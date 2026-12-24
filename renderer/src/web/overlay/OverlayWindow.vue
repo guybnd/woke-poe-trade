@@ -50,6 +50,7 @@ import { addRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
 import { bindHintsConfig, setOverlayOpen } from '@/web/woke/shared/hints'
 import { installCtrlHeld } from '@/web/woke/ui/ctrl-held'
 import { installMouseBack } from '@/web/woke/ui/mouse-back-close'
+import { inNativeApp } from '@/web/woke/shared/native'
 import { CLICK_FLOOR } from '@/web/woke/ui/see-through'
 import { useBackdrop } from './backdrop'
 import type { WidgetManager } from './interfaces'
@@ -89,10 +90,23 @@ onMounted(() => {
   })
 })
 
+function openedOutside (wmId: number) {
+  // Not open yet, as when the page opens one: show() shuts an open Settings.
+  wm.hide(wmId)
+  wm.show(wmId)
+}
 // Only when the settings were swapped under it. The echo of our own save would
 // close a Settings window opened just after that save went out.
+// The native app's dock opens windows through the settings, so there it stays;
+// what else opening does (in front, Settings makes way) is done here.
+const openIds = () => wm.widgets.value.filter(w => w.wmWants === 'show').map(w => w.wmId)
+let wereOpen: number[] = []
+if (inNativeApp()) watch(openIds, (ids) => { wereOpen = ids }, { immediate: true })
 configReplaced.add(() => {
-  if (front.value.wmType === 'settings') wm.hide(front.value.wmId)
+  if (inNativeApp()) {
+    const before = wereOpen
+    for (const id of openIds()) if (!before.includes(id)) openedOutside(id)
+  } else if (front.value.wmType === 'settings') wm.hide(front.value.wmId)
   // Setup for the other game doesn't send this one's hotkeys itself.
   pushHostConfig()
 })

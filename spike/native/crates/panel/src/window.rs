@@ -1,7 +1,7 @@
 //! The price check in its window: what is in it, top to bottom.
 use super::frame::{Frame, Framed, note_box, plaque_left, shell};
 use super::{Escape, Panel};
-use gpui::{Context, MouseButton, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, MouseButton, Window, div, prelude::*, px};
 use woke_price::frame::Stop;
 use woke_ui::theme::*;
 
@@ -23,22 +23,27 @@ impl Panel {
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.tour_turn();
-        let head = self.header(window, cx);
-        let mods = self.mods(window, cx);
-        let maps = self.map_strips(window, cx);
-        let search = self.search_row(cx);
-        let results = self.results(window, cx);
-        let menu = self.menu_layer(cx);
-        let unit_menu = self.unit_menu(cx);
-        let online = self.online_menu(cx);
-        let item_menu = self.item_menu_layer(cx);
-        let (gem_strip, hover_card) = (self.gem_strip(cx), self.hover_card());
-        let strips = [gem_strip, self.viscera_strip(cx), self.deal_strip(), self.temple_strip(cx), self.drops_strip()].into_iter().flatten().collect::<Vec<_>>();
-        let (verdict, chart) = (self.price_verdict(cx), self.chart(cx));
-        let (unid, tour) = (self.unid_part(cx), self.tour_card(cx));
+        // Each on its own: a fault in one leaves the others.
+        let head = cx.part(self, window, |t, w, cx| t.header(w, cx));
+        let mods = cx.part(self, window, |t, w, cx| t.mods(w, cx));
+        let maps = cx.part_if_any(self, window, |t, w, cx| t.map_strips(w, cx));
+        let search = cx.part_if_any(self, window, |t, _, cx| t.search_row(cx));
+        let results = cx.part_if_any(self, window, |t, w, cx| t.results(w, cx));
+        let mut some = |t: &mut Self, draw: fn(&mut Self, &mut Context<Self>) -> Option<AnyElement>| cx.part_if_any(t, window, |t, _, cx| draw(t, cx));
+        let menu = some(self, |t, cx| t.menu_layer(cx));
+        let unit_menu = some(self, |t, cx| t.unit_menu(cx));
+        let online = some(self, |t, cx| t.online_menu(cx));
+        let item_menu = some(self, |t, cx| t.item_menu_layer(cx));
+        let hover_card = some(self, |t, _| t.hover_card());
+        let strips: [fn(&mut Self, &mut Context<Self>) -> Option<AnyElement>; 5] = [|t, cx| t.gem_strip(cx), |t, cx| t.viscera_strip(cx), |t, _| t.deal_strip(), |t, cx| t.temple_strip(cx), |t, _| t.drops_strip()];
+        let strips = strips.into_iter().filter_map(|s| some(self, s)).collect::<Vec<_>>();
+        let (verdict, chart) = (some(self, |t, cx| t.price_verdict(cx)), some(self, |t, cx| t.chart(cx)));
+        let (unid, tour) = (some(self, |t, cx| t.unid_part(cx)), some(self, |t, cx| t.tour_card(cx)));
+        let bulk = some(self, |t, _| t.bulk());
         let plaque = self.frame.at.get().origin.x + px(plaque_left(&self.frame, &self.title, window));
         self.fit_rate(plaque, cx);
-        let (rate, mark, note, scroll) = (self.rate_chip(), self.mark(), self.note.clone(), self.scroll.clone());
+        let (rate, note, scroll) = (self.rate_chip(), self.note.clone(), self.scroll.clone());
+        let right = [self.craft_button(cx), self.mark()].into_iter().flatten().collect::<Vec<_>>();
         let mods_spot = self.mark_spot(Stop::Mods).filter(|_| self.list_open && !self.stats().is_empty());
         let content = div().flex().flex_col().children(unid)
             .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note())
@@ -46,8 +51,8 @@ impl Render for Panel {
                     .child(head).children(chart).children(maps)
                     .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
                     .child(div().relative().pt(px(4.)).child(mods).children(mods_spot)))
-                .children(search).children(results).children(self.bulk()).children(self.warrant_hint()).children(self.stack_line()));
-        shell(self, &scroll, rate, mark, content, note, window, cx)
+                .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line()));
+        shell(self, &scroll, rate, right, content, note, window, cx)
             .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() { cx.notify() } else if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.menu.take().is_some() { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))

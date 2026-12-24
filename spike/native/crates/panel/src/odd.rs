@@ -268,7 +268,7 @@ impl Render for Odd {
             Kind::Bad { unknown, search } => self.bad(*unknown, search.as_ref(), cx),
         };
         let scroll = self.scroll.clone();
-        shell(self, &scroll, None, None, body, None, window, cx)
+        shell(self, &scroll, None, vec![], body, None, window, cx)
             .on_action(cx.listener(|this, _: &super::Escape, _, cx| if this.frame.shut() { cx.notify() } else { cx.propagate() }))
     }
 }

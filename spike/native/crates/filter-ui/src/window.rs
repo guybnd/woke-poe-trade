@@ -24,21 +24,22 @@ use woke_ui::widgets::{picture, shaded, tip};
 /// 68rem wide; as tall as 85% of the game's window, at most this.
 pub const SIZE: (f32, f32) = (1088., 860.);
 
-pub enum EditorEvent { Close }
+pub enum EditorEvent { Close, /** The mouse went down on the title bar: whoever shows the window moves it. */ Bar(gpui::MouseDownEvent) }
+/// What a note's Undo puts back.
+#[derive(Clone)]
+enum Undo { Settings(Arc<Part>), Level(crate::follow::Back) }
+
 pub struct Editor {
     p: PageCx,
     pages: HashMap<(Tab, Loot), AnyView>,
     ask: Entity<profiles::Ask>,
     share: Entity<ShareBox>,
     tour: Entity<Tour>,
-    reload: Entity<Option<Reload>>,
     find: Entity<Field>,
     finder: Entity<Finder>,
     focus: FocusHandle,
-    toast: Option<(SharedString, Option<Arc<Part>>)>,
+    toast: Option<(SharedString, Option<Undo>)>,
     toasts: usize,
-    /// The file the game hasn't listed yet, and whether its steps show.
-    unlisted: Option<(String, bool)>,
     _subs: Vec<Subscription>,
 }
 impl EventEmitter<EditorEvent> for Editor {}
@@ -46,6 +47,7 @@ impl Focusable for Editor { fn focus_handle(&self, _: &gpui::App) -> FocusHandle
 
 impl Editor {
     pub fn new(filter: Entity<Filter>, reload: Option<Reload>, window: &mut Window, cx: &mut Context<Self>) -> Editor {
+        filter.update(cx, |f, _| f.reloads_with(reload));
         let popups = cx.new(|cx| Popups::new(&filter, cx));
         let nav = cx.new(|_| Nav::default());
         let find = cx.new(|cx| Field::new("Find any item, or paste one", window, cx));
@@ -69,18 +71,13 @@ impl Editor {
             }),
             cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| match e {
                 FilterEvent::Toast(t) => this.say(t.clone(), None, cx),
-                FilterEvent::Undoable(t, part) => this.say(t.clone(), Some(part.clone()), cx),
-                // A save you asked for goes straight into the game.
-                FilterEvent::Written(s) => if let Some(r) = this.reload.read(cx).clone() {
-                    let file = this.p.filter.read(cx).file();
-                    if s.new { this.unlisted = Some((file.clone(), false)) }
-                    if !s.asked { return }
-                    match this.unlisted.as_mut().filter(|u| u.0 == file) { Some(u) => { u.1 = true; cx.notify() } None => r(&file, cx) }
-                },
+                FilterEvent::Undoable(t, part) => this.say(t.clone(), Some(Undo::Settings(part.clone())), cx),
+                FilterEvent::Switched(t, back) => this.say(t.clone(), Some(Undo::Level(*back)), cx),
+                FilterEvent::Written(_) => {}
             }),
         ];
         let finder = cx.new(|cx| Finder::new(&p, &find, window, cx));
-        Editor { p, pages: HashMap::new(), ask, share, tour, reload: cx.new(|_| reload), find, finder, focus: cx.focus_handle(), toast: None, toasts: 0, unlisted: None, _subs: subs }
+        Editor { p, pages: HashMap::new(), ask, share, tour, find, finder, focus: cx.focus_handle(), toast: None, toasts: 0, _subs: subs }
     }
     pub fn filter(&self) -> &Entity<Filter> { &self.p.filter }
     pub fn search_box(&self) -> &Entity<Field> { &self.find }
@@ -98,15 +95,14 @@ impl Editor {
         if self.p.popups.read(cx).any() { self.p.popups.update(cx, |p, cx| p.close(cx)); return true }
         if self.tour.read(cx).help_open() { self.tour.update(cx, |t, cx| t.toggle_help(cx)); return true }
         if self.ask.read(cx).any() { self.ask.update(cx, |a, cx| a.stop(cx)); return true }
-        if self.unlisted.as_ref().is_some_and(|u| u.1) { self.later(cx); return true }
+        if self.p.filter.read(cx).new_file_steps().is_some() { self.p.filter.update(cx, |f, cx| f.close_new_file(false, cx)); return true }
         if self.share.read(cx).is_open() { self.share.update(cx, |s, cx| s.close(cx)); return true }
         self.tour.update(cx, |t, cx| t.closed(cx));
         false
     }
     /// Shows the steps for a new file, as after its first save.
-    pub fn show_new_file(&mut self, file: String, cx: &mut Context<Self>) { self.unlisted = Some((file, true)); cx.notify() }
-    fn later(&mut self, cx: &mut Context<Self>) { if let Some(u) = &mut self.unlisted { u.1 = false } cx.notify() }
-    fn say(&mut self, t: SharedString, undo: Option<Arc<Part>>, cx: &mut Context<Self>) {
+    pub fn show_new_file(&mut self, cx: &mut Context<Self>) { self.p.filter.update(cx, |f, cx| f.show_new_file(cx)) }
+    fn say(&mut self, t: SharedString, undo: Option<Undo>, cx: &mut Context<Self>) {
         self.toast = Some((t, undo));
         self.toasts += 1;
         let mine = self.toasts;
@@ -150,16 +146,20 @@ impl Editor {
     /// Its problems, over the page.
     fn banner(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let f = self.p.filter.read(cx);
-        let n = f.homeless();
-        let text = match (&f.error, n) {
+        let bar = crate::warning;
+        let text = match (&f.error, f.homeless()) {
             (Some(e), _) => e.to_string(),
-            (None, 0) if f.rejected => "The game would reject this filter as it is. See Changes for the rule to fix.".into(),
-            (None, 0) => return None,
-            (None, n) => format!("{n} change{} a new home in this filter version. See Changes.", if n == 1 { " needs" } else { "s need" }),
+            (None, 0) if f.rejected => "The game would reject this filter as it is. See History for the rule to fix.".into(),
+            (None, 0) if f.game_failed() => return Some(bar("The game couldn't load your filter last time it tried. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Save again; the syntax check will name the rule if one is broken.".into())),
+            (None, 0) => {
+                let filter = self.p.filter.clone();
+                let text = format!("Your changes won't show in game: it's using \"{}\", not your saved copy \"{}\".", f.wrong_in_game()?, new_file::listed_as(&f.file()));
+                return Some(bar(text).children(f.reload().map(|_| crate::banner_button("use-mine").child("Use mine in game").on_click(move |_, _, cx| filter.update(cx, |f, cx| f.reload_now(cx))))));
+            }
+            (None, n) => format!("{n} change{} a new home in this filter version. See History.", if n == 1 { " needs" } else { "s need" }),
         };
         let nav = self.p.nav.clone();
-        Some(div().id("banner").flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(5.)).num(SM).text_color(WARN).bg(ca(0xe0a040, 0.1)).border_b_1().border_color(LINE).child(icon('\u{f071}', SM)).child(div().flex_1().child(text))
-            .child(ghost("review").child("Review changes").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(Tab::History, None, cx)))))
+        Some(bar(text).child(ghost("review").child("Review changes").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(Tab::History, None, cx)))))
     }
 }
 
@@ -192,35 +192,27 @@ impl Render for Editor {
             .when(dirty, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))
             .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().size_full())
             .child(div().absolute().top(px(40.)).left(px(11.)).right(px(11.)).bottom(px(11.)).flex().flex_col().overflow_hidden().bg(ca(0x0a0806, 0.55))
-                .child(self.tabs(cx)).child(tools).children(self.banner(cx)).child(body).child(footer(&self.p, &self.reload, cx)))
+                .child(self.tabs(cx)).child(tools).children(self.banner(cx)).child(body).child(footer(&self.p, cx)))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
                 let bar = bounds(b.origin, size(b.size.width, px(40.)));
                 art::title_bar(w, set, bar);
                 art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
             }).absolute().size_full())
-            .child(div().absolute().top_0().left_0().right_0().h(px(40.)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Loot filter".into())))
+            .child(div().absolute().top_0().left_0().right_0().h(px(40.)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Loot filter".into()))
+                .on_mouse_down(MouseButton::Left, cx.listener(|_, e: &gpui::MouseDownEvent, _, cx| cx.emit(EditorEvent::Bar(e.clone())))))
             .child(div().absolute().top_0().right(px(64.)).h(px(40.)).flex().items_center().gap(px(8.)).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))
             .child(div().id("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(close))
             .child(tour::mark("window")).child(self.tour.clone())
             .child(div().absolute().top(px(40.)).right(px(64.)).child(self.share.clone()))
             .children(self.toast.clone().map(|(t, undo)| div().absolute().bottom(px(62.)).left_0().right_0().flex().justify_center().child(
                 div().flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().child(div().min_w_0().child(t))
-                    .children(undo.map(|part| ghost("toast-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(move |this, _, _, cx| {
+                    .children(undo.map(|undo| ghost("toast-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(move |this, _, _, cx| {
                         this.toast = None;
-                        this.p.filter.update(cx, |f, cx| f.put_back(&part, cx));
+                        this.p.filter.update(cx, |f, cx| match &undo { Undo::Settings(p) => f.put_back(p, cx), Undo::Level(b) => f.undo_switch(*b, cx) });
                         cx.notify();
                     })))))))
-            .children(self.unlisted.clone().filter(|u| u.1).map(|(file, _)| {
-                let me = cx.entity();
-                let act = new_file::acts(move |done, _, cx| me.update(cx, |this, cx| {
-                    if !done { return this.later(cx) }
-                    let Some((file, _)) = this.unlisted.take() else { return };
-                    if let Some(r) = this.reload.read(cx).clone() { r(&file, cx) }
-                    cx.notify();
-                }));
-                div().absolute().top(gpui::relative(0.18)).left_0().right_0().flex().justify_center().child(new_file::new_file(new_file::listed_as(&file), poe2, act))
-            }))
+            .children(new_file::steps(&self.p.filter, cx).map(|s| div().absolute().top(gpui::relative(0.18)).left_0().right_0().flex().justify_center().child(s)))
             .child(self.p.popups.clone())
     }
 }

@@ -19,6 +19,7 @@ pub fn run(args: &[String]) {
     let shots = args.get(2).cloned();
     gpui_platform::application().run(move |cx| {
         crate::overlay::start(true, cx);
+        woke_panel::item_tip::set_data_root(crate::paths::data());
         let t = Instant::now();
         let books = Books::read(game).expect("data");
         println!("data {:.1} ms", ms(t.elapsed()));

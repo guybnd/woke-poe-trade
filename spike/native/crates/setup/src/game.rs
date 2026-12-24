@@ -85,3 +85,35 @@ pub fn after_setup(finished: Option<Game>, choice: Choice, now: Game) -> Option<
     });
     (game != now).then_some(game)
 }
+/// The window titles to look for, the first one first. `typed`: Settings ›
+/// Look's own title, which stands for the game picked. Ported from
+/// `windowTitleFor`; on Automatic both games are looked for, the last one
+/// played first, and no restart is needed for the other.
+pub fn titles(typed: &str, choice: Choice, last: Option<Game>) -> Vec<String> {
+    let typed = typed.trim();
+    if !typed.is_empty() && of_title(typed).is_none() {
+        return vec![typed.into()];
+    }
+    match (choice, last) {
+        (Choice::Fixed(g), _) => vec![folder(g).into()],
+        (_, Some(Game::Poe2)) => vec![folder(Game::Poe2).into(), folder(Game::Poe1).into()],
+        _ => vec![folder(Game::Poe1).into(), folder(Game::Poe2).into()],
+    }
+}
+pub fn of_title(title: &str) -> Option<Game> {
+    [Game::Poe1, Game::Poe2].into_iter().find(|&g| folder(g) == title)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_windows_looked_for() {
+        let both = titles("Path of Exile", Choice::Auto, None);
+        assert_eq!(both, ["Path of Exile", "Path of Exile 2"]);
+        assert_eq!(titles(" ", Choice::Auto, Some(Game::Poe2)), ["Path of Exile 2", "Path of Exile"]);
+        assert_eq!(titles("Path of Exile", Choice::Fixed(Game::Poe2), Some(Game::Poe1)), ["Path of Exile 2"]);
+        assert_eq!(titles(" GeForce NOW ", Choice::Auto, None), ["GeForce NOW"]);
+    }
+}

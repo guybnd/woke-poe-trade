@@ -5,7 +5,7 @@ use crate::pages::PageCx;
 use crate::parts::bits::{Spot, ghost, info};
 use crate::parts::on;
 use crate::parts::popup::{Entry, item, menu};
-use gpui::{AnyElement, App, Context, Entity, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, Window, div, prelude::*, px};
 use woke_loot::LEVEL_NAMES;
 use crate::look::*;
 use woke_ui::widgets::{button, tip};
@@ -22,7 +22,7 @@ impl Render for Changes {
     }
 }
 
-pub fn footer(p: &PageCx, reload: &Entity<Option<woke_reload::Reload>>, cx: &App) -> AnyElement {
+pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     let f = p.filter.read(cx);
     let changes = f.unsaved();
     let dirty = f.dirty();
@@ -55,9 +55,9 @@ pub fn footer(p: &PageCx, reload: &Entity<Option<woke_reload::Reload>>, cx: &App
         })
     };
     // The game reads a filter only when told to.
-    let can = reload.read(cx).clone();
+    let can = f.reload();
     let copy = can.clone().zip(f.copied.clone().filter(|c| !c.created)).map(|(r, c)| ghost("use-copy").child("Use it now").tooltip(tip("Type /itemfilter in chat now to play on the offline copy")).on_click(move |_, _, cx| r(&c.name, cx)));
-    let again = can.clone().filter(|_| saved && !dirty).map(|r| { let file = f.file(); ghost("reload").child("Reload now").tooltip(tip("Type /itemfilter in chat now to reload the saved filter")).on_click(move |_, _, cx| r(&file, cx)) });
+    let again = can.clone().filter(|_| saved && !dirty).map(|_| { let filter = p.filter.clone(); ghost("reload").child("Reload now").tooltip(tip("Type /itemfilter in chat now to reload the saved filter")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.reload_now(cx))) });
     let offered = f.copied.is_none();
     let save = {
         let filter = p.filter.clone();

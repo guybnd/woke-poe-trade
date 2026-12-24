@@ -3,8 +3,12 @@
 use crate::cookies::Jar;
 
 /// The only sites the app talks to, as today's proxy allows them.
-pub const HOSTS: [&str; 7] =
-    [crate::art::HOST, "www.pathofexile.com", "ru.pathofexile.com", "pathofexile.tw", "poe.kakaogames.com", "poe.ninja", "api.poeplanner.com"];
+pub const HOSTS: [&str; 19] =
+    [crate::art::HOST, "www.pathofexile.com", "ru.pathofexile.com", "pathofexile.tw", "poe.kakaogames.com", "poe.ninja", "api.poeplanner.com",
+    // Game data, the latest version, and the labyrinth of the day.
+    "raw.githubusercontent.com", "api.github.com", "www.poelab.com", "poelab.com",
+    // Where a pasted build link leads (woke_pob::HOSTS).
+    "pobb.in", "pastebin.com", "pastebinp.com", "maxroll.gg", "api.pob.codes", "rentry.co", "poedb.tw", "poe2db.tw"];
 
 /// What a page's fetch() says when there is no answer at all.
 pub const FAILED: &str = "Failed to fetch";
@@ -93,6 +97,16 @@ pub trait Transport: Send + Sync {
     /// The cookies its calls go with.
     fn jar(&self) -> Option<&Jar> {
         None
+    }
+}
+
+/// One connection for everyone who holds it.
+impl<T: Transport + ?Sized> Transport for std::sync::Arc<T> {
+    fn send(&self, req: &Request) -> Result<Response, String> {
+        (**self).send(req)
+    }
+    fn jar(&self) -> Option<&Jar> {
+        (**self).jar()
     }
 }
 
@@ -195,7 +209,8 @@ mod win {
             // Today's app hands the address to the browser, which encodes what it must.
             let path = escape_path(&req.path);
             let mut head = head(req);
-            if let Some(cookies) = self.jar.header(&req.host, &path) {
+            let (cookies, turn) = self.jar.header_now(&req.host, &path);
+            if let Some(cookies) = cookies {
                 head += &format!("\r\nCookie: {cookies}");
             }
             let (path, head) = (wide(&path), wide(&head));
@@ -211,7 +226,7 @@ mod win {
                 check(WinHttpReceiveResponse(call.0, null_mut()))?;
                 let (status, mut headers) = read_headers(&call)?;
                 for (_, set) in headers.0.iter().filter(|(k, _)| k == "set-cookie") {
-                    self.jar.take(&req.host, set);
+                    self.jar.take_for(&req.host, set, turn);
                 }
                 // Nothing past here sees a cookie.
                 headers.0.retain(|(k, _)| k != "set-cookie");

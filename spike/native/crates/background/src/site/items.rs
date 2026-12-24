@@ -1,0 +1,404 @@
+//! An item as pathofexile.com sends it, as the records the windows know.
+//! Ported from main/src/woke/personal/{stash-parse,trade-history,worn-items}.ts.
+use serde_json::{Map, Value, json};
+use std::borrow::Cow;
+use woke_core::js::trim;
+
+macro_rules! re {
+    ($name:ident, $re:expr) => {
+        pub(super) static $name: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new($re).expect("a pattern"));
+    };
+}
+pub(super) use re;
+
+re!(TERM_AS, r"\[([^\]|]*)\|([^\]]*)\]");
+re!(TERM, r"\[([^\]|]*)\]");
+re!(CATALYST, r"^Quality \([^\n\r\x{2028}\x{2029}]+\)$");
+
+/// A time or count, written as JavaScript does.
+pub fn jn(x: f64) -> Value {
+    if x.fract() == 0. && x.abs() < 9e15 { json!(x as i64) } else { json!(x) }
+}
+
+pub fn s(v: &Value) -> &str {
+    v.as_str().unwrap_or("")
+}
+
+/// Removes the <<set:MS>> tags the game marks some names with: /<<[^>]*>>/g.
+/// By hand, as are the numbers below: a pattern search for each of thousands of
+/// items, on several threads, was most of the time a big read took.
+pub fn clean(text: &str) -> String {
+    let (mut out, mut rest) = (String::with_capacity(text.len()), text);
+    while let Some(at) = rest.find("<<") {
+        let Some(end) = rest[at..].find('>').map(|e| at + e) else { break };
+        if rest[end..].starts_with(">>") {
+            out.push_str(&rest[..at]);
+            rest = &rest[end + 2..];
+        } else {
+            out.push_str(&rest[..=end]);
+            rest = &rest[end + 1..];
+        }
+    }
+    out.push_str(rest);
+    trim(&out).to_string()
+}
+
+fn list(v: &Value) -> &[Value] {
+    v.as_array().map_or(&[], |l| l)
+}
+
+fn first_value<'a>(item: &'a Value, is: impl Fn(&str) -> bool) -> &'a Value {
+    let p = list(&item["properties"]).iter().find(|p| p["name"].as_str().is_some_and(&is));
+    p.map_or(&Value::Null, |p| &p["values"][0][0])
+}
+
+/// /-?[0-9]+/
+fn first_number(text: &str) -> Option<f64> {
+    let at = text.find(|c: char| c.is_ascii_digit())?;
+    let end = text[at..].find(|c: char| !c.is_ascii_digit()).map_or(text.len(), |n| at + n);
+    text[if text[..at].ends_with('-') { at - 1 } else { at }..end].parse().ok()
+}
+
+/// /\(Tier ([0-9]+)\)/
+fn tier(text: &str) -> Option<f64> {
+    text.split("(Tier ").skip(1).find_map(|t| {
+        let n = t.split_once(')')?.0;
+        (!n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).then(|| n.parse().ok())?
+    })
+}
+
+/// "20 (Max)", "+20%": the first number.
+pub fn property(item: &Value, name: &str) -> Option<f64> {
+    first_number(first_value(item, |n| n == name).as_str()?)
+}
+
+/// What a sale takes: the first digits, with no sign.
+fn digits(item: &Value, name: &str) -> Option<f64> {
+    property(item, name).map(f64::abs)
+}
+
+fn more_than_one(v: &Value) -> Value {
+    if v.as_f64().is_some_and(|n| n > 1.) { v.clone() } else { json!(1) }
+}
+
+/// Sockets per linked group: the most of them.
+fn links(sockets: &Value, no_group: Option<f64>) -> usize {
+    let mut groups: Vec<(f64, usize)> = vec![];
+    for g in list(sockets).iter().filter_map(|s| s["group"].as_f64().or(no_group)) {
+        match groups.iter_mut().find(|(k, _)| *k == g) {
+            Some((_, n)) => *n += 1,
+            None => groups.push((g, 1)),
+        }
+    }
+    groups.iter().map(|g| g.1).max().unwrap_or(0)
+}
+
+/// A mod's text: a plain line, or { description, flags }.
+fn mod_text(m: &Value) -> Option<&str> {
+    m.as_str().or_else(|| m["description"].as_str())
+}
+
+/// What `stash_item` looks at.
+pub const STASH_FIELDS: [&str; 17] = [
+    "typeLine", "name", "baseType", "frameType", "stackSize", "icon", "ilvl", "properties", "sockets", "corrupted", "identified", "mutated",
+    "enchantMods", "implicitMods", "fracturedMods", "explicitMods", "craftedMods",
+];
+
+/// An item of a stash tab.
+pub fn stash_item(item: &Value) -> Option<Value> {
+    let type_line = clean(s(&item["typeLine"]));
+    if type_line.is_empty() {
+        return None;
+    }
+    let frame = if item["frameType"].is_number() { item["frameType"].clone() } else { json!(0) };
+    let base = clean(s(&item["baseType"]));
+    let mut out = Map::new();
+    let mut put = |k: &str, v: Value| out.insert(k.to_string(), v);
+    put("name", clean(s(&item["name"])).into());
+    put("typeLine", type_line.clone().into());
+    put("baseType", if base.is_empty() { type_line } else { base }.into());
+    put("frame", frame.clone());
+    put("stack", more_than_one(&item["stackSize"]));
+    put("icon", s(&item["icon"]).into());
+    if item["ilvl"].as_f64().is_some_and(|n| n != 0.) {
+        put("ilvl", item["ilvl"].clone());
+    }
+    let frame = frame.as_f64().unwrap_or(0.);
+    if frame == 4. {
+        if let Some(n) = property(item, "Level") {
+            put("gemLevel", jn(n));
+        }
+        put("quality", jn(property(item, "Quality").unwrap_or(0.)));
+    }
+    if let Some(n) = property(item, "Map Tier").filter(|n| *n != 0.) {
+        put("mapTier", jn(n));
+    }
+    if !list(&item["sockets"]).is_empty() {
+        put("links", links(&item["sockets"], Some(0.)).into());
+    }
+    for (key, from, when) in [("corrupted", "corrupted", true), ("unidentified", "identified", false), ("foulborn", "mutated", true)] {
+        if item[from] == json!(when) {
+            put(key, json!(true));
+        }
+    }
+    // Relics and foils are uniques too.
+    if [1., 2., 3., 9., 10.].contains(&frame) {
+        let keys = ["enchantMods", "implicitMods", "fracturedMods", "explicitMods", "craftedMods"];
+        let mods: Vec<&str> = keys.iter().flat_map(|k| list(&item[*k])).filter_map(mod_text).filter(|t| !t.is_empty()).collect();
+        if !mods.is_empty() {
+            put("mods", json!(mods));
+        }
+    }
+    Some(Value::Object(out))
+}
+
+/// Gear's mods and properties for the item tooltip. None for what its name
+/// alone gives: gems, currency, cards, and anything with no mods.
+fn tip(item: &Value) -> Option<Value> {
+    if [4., 5., 6., 7., 8.].contains(&item["frameType"].as_f64().unwrap_or(-1.)) {
+        return None;
+    }
+    let slim = |m: &Value| -> Option<Value> {
+        if m.is_string() {
+            return Some(m.clone());
+        }
+        if !m.is_object() && !m.is_array() {
+            return None;
+        }
+        let mut out = Map::new();
+        for k in ["description", "domain"] {
+            if m[k].is_string() {
+                out.insert(k.into(), m[k].clone());
+            }
+        }
+        if m["flags"].is_object() || m["flags"].is_array() {
+            out.insert("flags".into(), m["flags"].clone());
+        }
+        Some(Value::Object(out))
+    };
+    let mut out = Map::new();
+    for k in ["implicitMods", "enchantMods", "utilityMods", "fracturedMods", "explicitMods", "craftedMods"] {
+        let mods: Vec<Value> = list(&item[k]).iter().filter_map(slim).collect();
+        if !mods.is_empty() {
+            out.insert(k.into(), mods.into());
+        }
+    }
+    if out.is_empty() {
+        return None;
+    }
+    for k in ["name", "typeLine", "baseType", "frameType", "rarity", "ilvl", "corrupted", "mirrored", "influences", "sockets"] {
+        if let Some(v) = item.get(k) {
+            out.insert(k.into(), v.clone());
+        }
+    }
+    // Quality, whose name varies by kind.
+    let props: Vec<Value> = list(&item["properties"]).iter().filter(|p| p["type"].as_f64() == Some(6.)).cloned().collect();
+    if !props.is_empty() {
+        out.insert("properties".into(), props.into());
+    }
+    Some(Value::Object(out))
+}
+
+/// What a sale, or a listing of the PoE 2 stash, keeps of its item.
+pub fn sale_fields(item: &Value, out: &mut Map<String, Value>) {
+    let mut put = |k: &str, v: Value| {
+        out.insert(k.to_string(), v);
+    };
+    let type_line = clean(s(&item["typeLine"]));
+    let base = clean(Some(s(&item["baseType"])).filter(|b| !b.is_empty()).unwrap_or(s(&item["typeLine"])));
+    let frame = item["frameType"].as_f64().unwrap_or(0.);
+    let in_name = tier(&type_line).or_else(|| tier(&base));
+    put("name", clean(s(&item["name"])).into());
+    put("typeLine", type_line.into());
+    put("baseType", base.into());
+    put("frameType", if item["frameType"].is_number() { item["frameType"].clone() } else { json!(0) });
+    put("icon", s(&item["icon"]).into());
+    put("stack", more_than_one(&item["stackSize"]));
+    if item["ilvl"].as_f64().is_some_and(|n| n != 0.) {
+        put("ilvl", item["ilvl"].clone());
+    }
+    if item["corrupted"] == json!(true) {
+        put("corrupted", json!(true));
+    }
+    let mut number = |k: &str, n: Option<f64>| {
+        if let Some(n) = n.filter(|n| *n != 0.) {
+            put(k, jn(n));
+        }
+    };
+    if frame == 4. {
+        number("gemLevel", digits(item, "Level"));
+    }
+    number("quality", digits(item, "Quality"));
+    // PoE 2 has waystones, some with the tier only in the name.
+    number("mapTier", digits(item, "Map Tier").or_else(|| digits(item, "Waystone Tier")).or(in_name));
+    let links = links(&item["sockets"], None);
+    if links >= 5 {
+        put("links", links.into());
+    }
+    if let Some(tip) = tip(item) {
+        put("tip", tip);
+    }
+}
+
+/// "[ElementalDamage|Elemental Damage]" reads as "Elemental Damage".
+pub fn clean_mod(line: &str) -> String {
+    let line = TERM_AS.replace_all(line, "$2");
+    trim(&TERM.replace_all(&line, "$1")).to_string()
+}
+
+struct Line {
+    text: String,
+    kind: &'static str,
+    vestigial: bool,
+}
+
+fn mod_lines(v: &Value, kind: &'static str) -> Vec<Line> {
+    let one = |m: &Value| {
+        // A mod over two lines (a flask's two immunities) stays one.
+        let text = clean_mod(&mod_text(m)?.replace("\r\n", "\n"));
+        let on = |k: &str| !m.is_string() && m["flags"][k] == json!(true);
+        let kind = if on("fractured") { "fractured" } else if on("crafted") { "crafted" } else { kind };
+        (!text.is_empty()).then_some(Line { text, kind, vestigial: on("vestigial") })
+    };
+    list(v).iter().filter_map(one).collect()
+}
+
+/// R, G, B, W or A (abyss). Newer replies may only give the attribute.
+pub fn socket_colour(socket: &Value) -> &str {
+    match s(&socket["sColour"]) {
+        "" => match s(&socket["attr"]) {
+            "S" => "R",
+            "D" => "G",
+            "I" => "B",
+            "A" | "DV" => "A",
+            _ => "W",
+        },
+        "DV" => "A",
+        c => c,
+    }
+}
+
+/// "R-G-B G": sockets of one group are linked.
+fn socket_text(item: &Value) -> String {
+    let mut out = String::new();
+    let mut group: Option<&Value> = None;
+    for socket in list(&item["sockets"]) {
+        if !out.is_empty() {
+            out.push(if socket.get("group") == group { '-' } else { ' ' });
+        }
+        out.push_str(socket_colour(socket));
+        group = socket.get("group");
+    }
+    out
+}
+
+/// A worn item, in the shape of one from a PoB build.
+pub fn worn(raw: &Value) -> Value {
+    let rarity = match raw["frameType"].as_f64().unwrap_or(-1.) {
+        0. => "NORMAL",
+        1. => "MAGIC",
+        2. => "RARE",
+        9. => "RELIC",
+        // 3, and 10, a supporter's foil. One we don't know counts as a unique.
+        _ => "UNIQUE",
+    };
+    let type_line = clean(s(&raw["typeLine"]));
+    let base = Some(clean(s(&raw["baseType"]))).filter(|b| !b.is_empty()).unwrap_or_else(|| type_line.clone());
+    let named = matches!(rarity, "RARE" | "UNIQUE" | "RELIC");
+    let enchants = mod_lines(&raw["enchantMods"], "");
+    let implicits = mod_lines(&raw["implicitMods"], "");
+    // Fractured first, crafted last, as PoB orders them.
+    let mut mods = mod_lines(&raw["fracturedMods"], "fractured");
+    for (key, kind) in [("utilityMods", ""), ("explicitMods", ""), ("mutatedMods", ""), ("craftedMods", "crafted")] {
+        mods.extend(mod_lines(&raw[key], kind));
+    }
+    mods.sort_by_key(|m| match m.kind {
+        "fractured" => 0,
+        "crafted" => 2,
+        _ => 1,
+    });
+    let influence = |k: &str| {
+        Some(match k {
+            "shaper" => "Shaper",
+            "elder" => "Elder",
+            "crusader" => "Crusader",
+            "redeemer" => "Redeemer",
+            "hunter" => "Hunter",
+            "warlord" => "Warlord",
+            _ => return None,
+        })
+    };
+    let influences: Vec<&str> = raw["influences"].as_object().into_iter().flatten().filter(|(_, v)| **v == json!(true)).filter_map(|(k, _)| influence(k)).collect();
+    let texts = |lines: &[Line]| -> Vec<Value> { lines.iter().map(|m| m.text.clone().into()).collect() };
+    let radius = first_value(raw, |n| n == "Radius").as_str().map(trim).filter(|r| !r.is_empty());
+    let catalyst = first_value(raw, |n| CATALYST.is_match(n)).as_str().and_then(first_number).map(f64::abs);
+
+    let mut out = Map::new();
+    let mut put = |k: &str, v: Option<Value>| {
+        if let Some(v) = v {
+            out.insert(k.to_string(), v);
+        }
+    };
+    let flag = |k: &str| (raw[k] == json!(true)).then(|| json!(true));
+    let name = if named { clean(s(&raw["name"])) } else if rarity == "NORMAL" { base.clone() } else { type_line };
+    put("rarity", Some(rarity.into()));
+    put("name", Some(name.into()));
+    put("base", Some(if named { base } else { String::new() }.into()));
+    put("sockets", Some(socket_text(raw).into()));
+    put("radius", radius.map(Value::from));
+    put("implicits", Some([texts(&enchants), texts(&implicits)].concat().into()));
+    let kinds = enchants.iter().map(|_| "crafted").chain(implicits.iter().map(|m| if m.vestigial { "vestigial" } else { "" }));
+    put("implicitKinds", Some(kinds.collect()));
+    put("mods", Some(texts(&mods).into()));
+    put("modKinds", Some(mods.iter().map(|m| m.kind).collect()));
+    put("itemLevel", Some(raw["ilvl"].clone()).filter(Value::is_number));
+    put("quality", property(raw, "Quality").map(jn));
+    put("catalystQuality", catalyst.map(jn));
+    for (key, name) in [("armour", "Armour"), ("evasion", "Evasion Rating"), ("energyShield", "Energy Shield"), ("ward", "Ward")] {
+        put(key, property(raw, name).map(jn));
+    }
+    put("corrupted", flag("corrupted"));
+    put("mirrored", flag("duplicated"));
+    put("influences", (!influences.is_empty()).then(|| json!(influences)));
+    put("vestigial", flag("vestigial"));
+    Value::Object(out)
+}
+
+/// `URLSearchParams`' text.
+pub fn query(pairs: &[(&str, &str)]) -> String {
+    let enc = |v: &str| {
+        let mut out = String::new();
+        for b in v.bytes() {
+            match b {
+                b' ' => out.push('+'),
+                b if b.is_ascii_alphanumeric() || b"*-._".contains(&b) => out.push(b as char),
+                b => out.push_str(&format!("%{b:02X}")),
+            }
+        }
+        out
+    };
+    pairs.iter().map(|(k, v)| format!("{}={}", enc(k), enc(v))).collect::<Vec<_>>().join("&")
+}
+
+/// Text of a reply: a mark at its start isn't JSON to JavaScript either.
+pub fn body(bytes: &[u8]) -> Cow<'_, str> {
+    String::from_utf8_lossy(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn as_the_patterns_found_them() {
+        for (text, is) in [("<<set:MS>><<set:M>>Head hunter ", "Head hunter"), ("a<<b>c>>d<<e>>", "a<<b>c>>d"), ("<<<x>>y", "y"), ("<<x", "<<x"), ("<<a<<b>>c", "c"), ("", ""), ("1 << 2 >> 3", "1  3")] {
+            assert_eq!(clean(text), is, "{text}");
+        }
+        for (text, is) in [("20 (Max)", Some(20.)), ("+20%", Some(20.)), ("--5", Some(-5.)), ("5-3", Some(5.)), ("é-7é", Some(-7.)), ("none", None)] {
+            assert_eq!(first_number(text), is, "{text}");
+        }
+        for (text, is) in [("Waystone (Tier 15)", Some(15.)), ("(Tier x) (Tier 3)", Some(3.)), ("(Tier ) (Tier 3", None), ("Tier 4", None)] {
+            assert_eq!(tier(text), is, "{text}");
+        }
+    }
+}

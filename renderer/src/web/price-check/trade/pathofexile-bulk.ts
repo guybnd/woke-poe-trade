@@ -3,6 +3,7 @@
 import type { ParsedItem } from '@/parser'
 import { relativeTime } from '@/util/relative-time'
 import type { ItemFilters } from '../filters/interfaces'
+import type { AskAgain } from './ask-again'
 import { ANSWER_SECONDS, askTradeSite } from './ask-site'
 import { Cache } from './Cache'
 import { isOwnAccount, statusOf, tradeTag, type Account, type AccountStatus } from './common'
@@ -85,12 +86,14 @@ const answers = new Cache()
 /**
  * @param wait a search the app makes by itself takes its turn instead of failing
  * @param isCurrent false once the player has checked another item: a search is not spent on the old one
+ * @param again lets the player ask once more while it's awaited
  */
 export async function requestTradeResultList (
   body: TradeRequest,
   leagueId: string,
   wait = false,
-  isCurrent?: () => boolean
+  isCurrent?: () => boolean,
+  again?: AskAgain
 ): Promise<SearchResult> {
   const question = [body, leagueId]
   const known = answers.get<SearchResult>(question)
@@ -100,6 +103,7 @@ export async function requestTradeResultList (
   const found = await askTradeSite<SearchResult>(tradeApiPath('exchange', leagueId), {
     limits: RATE_LIMIT_RULES.EXCHANGE,
     body,
+    again,
     beforeSending () {
       if (isCurrent && !isCurrent()) throw new Error(BULK_SEARCH_STALE)
     }
@@ -135,9 +139,9 @@ export async function execBulkSearch (
   item: ParsedItem,
   filters: ItemFilters,
   have: string[],
-  opts: { accountName: string, wait?: boolean, isCurrent?: () => boolean }
+  opts: { accountName: string, wait?: boolean, isCurrent?: () => boolean, again?: AskAgain }
 ): Promise<Array<BulkSearch | null>> {
-  const found = await requestTradeResultList(createTradeRequest(filters, item, have), filters.trade.league, opts.wait, opts.isCurrent)
+  const found = await requestTradeResultList(createTradeRequest(filters, item, have), filters.trade.league, opts.wait, opts.isCurrent, opts.again)
 
   // An entry with several offers has no single price to show.
   const single = Object.values(found.result).filter(({ listing }) => listing.offers.length === 1)

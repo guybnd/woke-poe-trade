@@ -1,0 +1,119 @@
+//! Draws the marks over test screenshots, off screen, on the readings and the
+//! prices today's page had: `over <goldens/over's output> <out folder> [part of a name]`.
+//! Needs WOKE_NATIVE_ASSETS (tools/assets/pack.mjs).
+use gpui::*;
+use serde_json::{Value, json};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+use woke_over::{Over, Sources};
+use woke_settings::{Book, Game, Settings};
+
+struct Stage { game: Option<Arc<RenderImage>>, over: Entity<Over> }
+impl Render for Stage {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().relative().bg(rgb(0)).children(self.game.clone().map(|g| img(g).absolute().top_0().left_0().size_full())).child(self.over.clone())
+    }
+}
+fn repo(more: &str) -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..").join(more) }
+fn screen(name: &str) -> (Arc<RenderImage>, u32, u32) {
+    let mut p = image::open(repo("testing/fixtures/screens").join(format!("{name}.png"))).unwrap().into_rgba8();
+    for p in p.chunks_exact_mut(4) { p.swap(0, 2) }
+    let (w, h) = (p.width(), p.height());
+    (Arc::new(RenderImage::new(vec![image::Frame::new(p)])), w, h)
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let (today, out, only) = (PathBuf::from(&args[1]), PathBuf::from(&args[2]), args.get(3).cloned().unwrap_or_default());
+    std::fs::create_dir_all(&out).unwrap();
+    let mut read = vec![];
+    brotli_decompressor::Decompressor::new(std::fs::File::open(repo("spike/native/goldens/screen/today.json.br")).unwrap(), 1 << 16).read_to_end(&mut read).unwrap();
+    let read: Value = serde_json::from_slice(&read).unwrap();
+    let scene = move |name: &str| read["scenes"].as_array().unwrap().iter().find(|s| s["name"] == name).cloned().unwrap_or_default();
+    let had: Value = serde_json::from_slice(&std::fs::read(today.join("essence.json")).unwrap()).unwrap();
+    let saved = Value::Array(vec![had["prices"].clone()]).to_string();
+    let icons: HashMap<String, String> = std::fs::read_to_string(repo("renderer/public/data/en/items.ndjson")).unwrap().lines()
+        .filter_map(|l| { let v: Value = serde_json::from_str(l).ok()?; Some((v["refName"].as_str()?.into(), v["icon"].as_str()?.into())) }).collect();
+    woke_ui::art::set_fetch(|url| std::fs::read(repo("testing/fixtures/icons").join(url.split_once("poecdn.com/")?.1)).ok());
+    let assets = PathBuf::from(std::env::var_os("WOKE_NATIVE_ASSETS").expect("WOKE_NATIVE_ASSETS"));
+    let sources = move || Sources {
+        ask: Arc::new({ let saved = saved.clone(); move |op, _| (op == "market-latest").then(|| Ok(saved.clone())) }),
+        settings: Rc::new(RefCell::new(Settings::new(Game::Poe1, Book::of(Game::Poe1).default.clone()))),
+        book: Rc::new(|| None), unit: Rc::new(Default::default), icon: Rc::new({ let icons = icons.clone(); move |n| icons.get(n).map(|i| i.clone().into()) }),
+    };
+    let shots: Vec<Shot> = had["shots"].as_array().unwrap().iter().filter(|s| s["name"].as_str().unwrap().contains(&only)).map(|shot| {
+        let (name, kind) = (shot["name"].as_str().unwrap().to_owned(), shot["kind"].as_str().unwrap());
+        let (img, w, h) = screen(&name);
+        let feed: Box<dyn Fn(&mut Over, &mut Context<Over>)> = if kind == "card" {
+            let lines = scene(&name)["is"]["lines"].clone();
+            let at = json!({ "x": shot["cursor"]["x"].as_f64().unwrap_or(0.) / w as f64, "y": shot["cursor"]["y"].as_f64().unwrap_or(0.) / h as f64 });
+            Box::new(move |o, cx| for data in [json!({ "type": "state", "running": true }), json!({ "type": "reading", "reading": { "lines": lines, "at": at } })] { o.heard(&json!({ "topic": "essence-scan", "data": data }), cx) })
+        } else {
+            let answer = json!({ "labels": scene(&format!("{name} (all labels)"))["is"] });
+            Box::new(move |o, cx| o.labels(&answer, cx))
+        };
+        Shot { file: format!("{name}-{kind}.png"), img, size: size(px(w as f32), px(h as f32)), feed }
+    }).collect();
+    draw(&assets, &out, sources, shots);
+}
+
+struct Shot { file: String, img: Arc<RenderImage>, size: Size<Pixels>, feed: Box<dyn Fn(&mut Over, &mut Context<Over>)> }
+impl Shot {
+    fn show(&self, stage: &mut Stage, cx: &mut Context<Stage>) {
+        stage.game = Some(self.img.clone());
+        stage.over.update(cx, |o, cx| { o.clear(cx); (self.feed)(o, cx) });
+        cx.notify();
+    }
+}
+
+/// With the software drawing of the machine's Vulkan, no screen needed.
+#[cfg(target_os = "linux")]
+fn draw(assets: &Path, out: &Path, sources: impl Fn() -> Sources + 'static, shots: Vec<Shot>) {
+    let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("Inter"));
+    for shot in shots {
+        let mut cx = HeadlessAppContext::with_platform(text.clone(), Arc::new(()), gpui_platform::current_headless_renderer);
+        cx.allow_parking();
+        cx.update(|cx| woke_ui::init(assets, cx));
+        let from = sources();
+        let win = cx.open_window(shot.size, |_, cx| { let over = cx.new(|_| Over::new(from)); cx.new(|_| Stage { game: None, over }) }).unwrap();
+        cx.simulate_window_scale_factor_change(win.into(), std::env::var("WOKE_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1.));
+        cx.update_window(win.into(), |view, _, cx| view.downcast::<Stage>().unwrap().update(cx, |s, cx| shot.show(s, cx))).unwrap();
+        for _ in 0..4 {
+            cx.run_until_parked();
+            cx.update_window(win.into(), |_, w, cx| { w.refresh(); w.draw(cx).clear(cx) }).unwrap();
+        }
+        let img = cx.capture_screenshot(win.into()).unwrap();
+        img.save(out.join(&shot.file)).unwrap();
+        println!("{} {}x{}", shot.file, img.width(), img.height());
+    }
+}
+#[cfg(not(target_os = "linux"))]
+fn draw(assets: &Path, out: &Path, sources: impl Fn() -> Sources + 'static, shots: Vec<Shot>) {
+    let (assets, out) = (assets.to_owned(), out.to_owned());
+    gpui_platform::application().run(move |cx| {
+        woke_ui::init(&assets, cx);
+        let over = cx.new(|_| Over::new(sources()));
+        let opening = cx.open_window(WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1920.), px(1080.))))),
+            titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, ..Default::default()
+        }, |_, cx| cx.new(|_| Stage { game: None, over }));
+        cx.spawn(async move |cx| {
+            let win: AnyWindowHandle = opening.await.unwrap().into();
+            for shot in shots {
+                win.update(cx, |view, w, cx| { w.resize(shot.size); view.downcast::<Stage>().unwrap().update(cx, |s, cx| shot.show(s, cx)) }).unwrap();
+                for wait in [250, 100, 60] {
+                    cx.background_executor().timer(std::time::Duration::from_millis(wait)).await;
+                    win.update(cx, |_, w, cx| { w.refresh(); w.draw(cx).clear(cx) }).unwrap();
+                }
+                let img = win.update(cx, |_, w, _| w.render_to_image()).unwrap().unwrap();
+                img.save(out.join(&shot.file)).unwrap();
+                println!("{} {}x{}", shot.file, img.width(), img.height());
+            }
+            cx.update(|cx| cx.quit());
+        }).detach();
+    });
+}

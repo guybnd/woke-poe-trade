@@ -383,11 +383,12 @@ hostRequest('ocr-check', null)
 
 const events = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
   if (topic !== 'runeshape-scan') return
-  const d = data as { type: string, running?: boolean, paused?: boolean, message?: string, reading?: { data?: Panel }, at?: { x: number, y: number } }
+  const d = data as { type: string, running?: boolean, paused?: boolean, once?: boolean, message?: string, reading?: { data?: Panel }, at?: { x: number, y: number } }
   if (d.type === 'state') {
     running.value = Boolean(d.running)
     paused.value = Boolean(d.paused)
     message.value = d.message ?? null
+    tellOnce(d.once)
     if (!running.value) panelRead.value = null
   } else if (d.type === 'clear') {
     panelRead.value = null
@@ -427,6 +428,17 @@ async function toggle (once?: boolean) {
 // reads again; off, it scans until the panel or tooltip is gone (or nothing
 // shows at all), then stops by itself. Pressed again while reading: stops.
 const readOnce = shallowRef(false)
+// Started from here, so stopped from here. The native app takes the key itself,
+// stops its own reads, and says with each state which kind runs.
+let ownRead = false
+function tellOnce (once: boolean | undefined) {
+  if (once == null || !running.value) return
+  readOnce.value = once
+  if (once) return
+  ownRead = false
+  if (readTimer) clearTimeout(readTimer)
+  readTimer = null
+}
 let readTimer: ReturnType<typeof setTimeout> | null = null
 // Nothing of ours on screen this long after the key: the read stops.
 const NOTHING_MS = 3000
@@ -449,16 +461,17 @@ async function readNow () {
   }
   if (running.value) { await toggle(); return }
   readOnce.value = true
+  ownRead = true
   await toggle(true)
   // The first reading may be here already (it can beat the start's reply):
   // then the panel is up, and its going away stops the read.
   // Still a one-off read while it runs (main stops it at the next click):
   // only a read that didn't start is over.
-  if (!running.value) readOnce.value = false
+  if (!running.value) readOnce.value = ownRead = false
   else if (!panelRead.value) armReadStop(NOTHING_MS)
 }
 watch(panelRead, (p, was) => {
-  if (!readOnce.value) return
+  if (!readOnce.value || !ownRead) return
   if (p) {
     if (readTimer) clearTimeout(readTimer)
     readTimer = null
@@ -466,7 +479,7 @@ watch(panelRead, (p, was) => {
 })
 watch(running, (r) => {
   if (r) return
-  readOnce.value = false
+  readOnce.value = ownRead = false
   if (readTimer) clearTimeout(readTimer)
   readTimer = null
 })
@@ -510,7 +523,7 @@ const hotkeys = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {
 })
 
 hostRequest('runeshape-scan-status', null)
-  .then(s => { running.value = s.running; paused.value = Boolean(s.paused) })
+  .then(s => { running.value = s.running; paused.value = Boolean(s.paused); tellOnce(s.once) })
   .catch(() => {})
 
 onUnmounted(() => {

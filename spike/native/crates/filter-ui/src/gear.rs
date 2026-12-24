@@ -53,8 +53,10 @@ pub fn art(k: Wk) -> Option<&'static str> {
     })
 }
 /// A row's name on a drop's chip.
-pub fn chip_label(k: Wk) -> String {
+pub fn chip_label(k: Wk, poe2: bool) -> String {
     match k {
+        // PoE 2's item level bands are its own.
+        W86 if poe2 => "Craft 82", I68 if poe2 => "ilvl 65-74", I75 if poe2 => "ilvl 75-80", I83 if poe2 => "ilvl 81", I86 if poe2 => "ilvl 82",
         Wr => "Rare", Wm => "Magic", Wn => "White", W86 => "Craft 86", X1 => "Exotic top", X2 => "Exotic", R1 => "Rank 1", R2 => "Rank 2", R3 => "Rank 3", R0 => "No rank", Rj => "Don't care",
         I68 => "ilvl 68-74", I75 => "ilvl 75-82", I83 => "ilvl 83-85", I86 => "ilvl 86", Cp => "Corrupted", Ci => "Corr. implicit", Dc => "Double corr.", Big => "Large", Tiny => "Tiny", Old => "Old base",
         Rgb => "R-G-B", Strand => "Strands 70+", Mt1 => "Tier 1", Mt2 => "Tier 2", Mt3 => "Tier 3", Mt4 => "Tier 4", Mt5 => "Tier 5",

@@ -56,6 +56,8 @@ pub struct Frame {
     pub banner: Option<Banner>,
     /// The key that pins, when one is set.
     pub pin_key: Option<String>,
+    /// What the hammer says; none without the Craft tool.
+    pub craft: Option<SharedString>,
     pub(crate) leagues: Arc<[String]>,
     pub(crate) client: Option<Client>,
     look: Set,
@@ -63,7 +65,7 @@ pub struct Frame {
     kept: PathBuf,
     open: Option<Open>,
     /// Where the window was last drawn.
-    pub(crate) at: Rc<Cell<Bounds<Pixels>>>,
+    pub at: Rc<Cell<Bounds<Pixels>>>,
     allowance_at: Rc<Cell<Bounds<Pixels>>>,
     allowance_open: bool,
     tick: Option<Task<()>>,
@@ -84,7 +86,7 @@ impl Frame {
     /// `kept`: this game's own folder.
     pub fn new(poe2: bool, kept: &Path) -> Frame {
         Frame {
-            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, pin_key: None, leagues: Arc::new([]), client: None, look: look(poe2, kept), poe2, kept: kept.into(), open: None,
+            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, look: look(poe2, kept), poe2, kept: kept.into(), open: None,
             at: Rc::default(), allowance_at: Rc::default(), allowance_open: false, tick: None,
         }
     }
@@ -107,6 +109,7 @@ impl Frame {
             "allowance" => self.allowance_open = true,
             "wide" => (self.width, self.tall, self.moved) = (640., Some(700.), true),
             "moved" => (self.tall, self.moved) = (Some(700.), true),
+            "craft" => self.craft = Some("Craft this item: try currency on it (Alt + C on an item in game)".into()),
             "loading" => self.banner = Some(Banner::Loading),
             "failed" => self.banner = Some(Banner::Failed),
             "stale" => self.banner = Some(Banner::Stale),
@@ -141,14 +144,14 @@ pub(crate) fn plaque_left(f: &Frame, league: &str, window: &Window) -> f32 {
     f.width / 2. - (text_width(&title(league).0, LG, window) + 12.).max(least) / 2. - 30.
 }
 
-fn bar_button(id: &'static str, sign: char, on: bool) -> gpui::Stateful<Div> {
+pub(crate) fn bar_button(id: &'static str, sign: char, on: bool) -> gpui::Stateful<Div> {
     div().id(id).size(px(24.)).flex().flex_none().items_center().justify_center().cursor_pointer().text_color(if on { c(0xf0dcb2) } else { c(0xb39a73) })
         .hover(|s| s.text_color(c(0xf0dcb2))).child(icon(sign, px(12.)))
 }
 
 /// The window round `content`. `left` follows the pin in the title bar, `right` stands before the look menu.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option<AnyElement>, right: Option<AnyElement>, content: Div, note: Option<SharedString>, window: &mut Window, cx: &mut Context<T>) -> Div {
+pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option<AnyElement>, right: Vec<AnyElement>, content: Div, note: Option<SharedString>, window: &mut Window, cx: &mut Context<T>) -> Div {
     let (pinned, league) = (this.pinned(), this.league());
     let banners = banner(this.frame(), cx);
     let allowance = allowance_bar(this.frame(), cx);
@@ -164,7 +167,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     div().relative().w_full().map(|d| match f.tall { Some(h) => d.max_h(px(h)), None => d.max_h_full() }).flex().flex_col().pt(px(TITLE)).pb(px(11.)).px(px(11.))
         .bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).occlude()
         .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
-        .child(canvas(move |b, w, cx| if at.replace(b) != b { w.defer(cx, |w, _| w.refresh()) }, move |b, _, w, _| {
+        .child(canvas(move |b, w, cx| if { let was = at.replace(b); std::env::var_os("WOKE_TWICE").is_some() && was != b || was.origin != b.origin || was.size.width != b.size.width } { w.defer(cx, |w, _| w.refresh()) }, move |b, _, w, _| {
             if let Some(stone) = set.get("stone") {
                 let s = stone.size(0);
                 art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.));

@@ -1,0 +1,88 @@
+//! One of the app's windows on its own, to see it while working on it:
+//! `woke-look <price|filter|card|dock> [poe1|poe2] [item]`. The item is a file
+//! of testing/fixtures/items (poe2 for PoE 2), or a path. Saved prices, no network, and
+//! nothing of the real app's settings or filters. look.sh drives it.
+mod filter;
+
+use gpui::*;
+use std::cell::RefCell;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+use woke_core::{Game, GameData, parse};
+
+/// What to show, from the command line.
+pub struct Ask { poe2: bool, item: String, public: PathBuf, kept: PathBuf }
+impl Ask {
+    fn game(&self) -> Game { if self.poe2 { Game::Poe2 } else { Game::Poe1 } }
+    fn data(&self) -> Arc<GameData> { Arc::new(GameData::load(&self.public, self.game()).expect("the game data")) }
+    fn text(&self) -> String {
+        let named = self.public.join(format!("../../testing/fixtures/{}/{}.txt", if self.poe2 { "poe2" } else { "items" }, self.item));
+        std::fs::read_to_string(if named.exists() { &named } else { Path::new(&self.item) }).unwrap_or_else(|e| panic!("item {}: {e}", self.item))
+    }
+}
+
+struct Stage(AnyView, Option<Pixels>);
+impl Render for Stage {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let view = div().h_full().child(self.0.clone());
+        div().size_full().bg(rgb(0x30363c)).text_color(woke_ui::theme::FG).font_family("Inter").child(match self.1 { Some(w) => view.w(w), None => view.w_full() })
+    }
+}
+
+fn price(ask: &Ask, cx: &mut App) -> AnyView {
+    let (data, dir) = (ask.data(), ask.public.join("data"));
+    let item = Arc::new(parse(&data, &ask.text()).unwrap_or_else(|_| panic!("can't read the item {}", ask.item)));
+    let tables = woke_price::tables::Tables::load(&dir, ask.game()).unwrap();
+    let presets = woke_price::filters::create_presets(&data, &tables, &item, &woke_price::filters::Options::new("Standard")).unwrap();
+    let kit = Arc::new(woke_panel::Kit::new(data, tables, &dir, &ask.kept));
+    cx.new(|cx| woke_panel::Panel::new(kit, woke_price::filters::Check { item, presets }, "Standard".into(), cx)).into()
+}
+
+/// A few tools pinned, two of them open.
+fn dock(ask: &Ask, window: &mut Window, cx: &mut App) -> AnyView {
+    let game = if ask.poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 };
+    let mut s = woke_settings::Settings::new(game, woke_settings::Book::of(game).default.clone());
+    s.migrate_dock();
+    for kind in ["woke-market-tracker", "woke-boss-runs", "woke-map-mods", "woke-loot-filter", "woke-trade"] {
+        if s.book().tool(kind).is_none() { continue }
+        let id = s.place(kind);
+        if kind != "woke-trade" && !s.pinned().contains(&id) { s.toggle_pin(id) }
+        if matches!(kind, "woke-loot-filter" | "woke-trade") { s.set_open(id, true) }
+    }
+    cx.new(|cx| woke_dock::Dock::new(Rc::new(RefCell::new(s)), window, cx)).into()
+}
+
+fn main() {
+    env_logger::builder().filter_level(log::LevelFilter::Warn).parse_default_env().init();
+    // dx starts the window without arguments of ours.
+    let mut words: Vec<String> = std::env::args().skip(1).collect();
+    if words.is_empty() { words = std::env::var("LOOK").unwrap_or_default().split_whitespace().map(str::to_string).collect() }
+    let what = words.first().cloned().unwrap_or("price".into());
+    let poe2 = words.iter().any(|w| w == "poe2");
+    let own = words.into_iter().skip(1).find(|w| w != "poe1" && w != "poe2");
+    let folder = |name: &str| PathBuf::from(std::env::var_os(name).unwrap_or_else(|| panic!("{name} isn't set")));
+    let (public, assets) = (folder("WOKE_NATIVE_DATA"), folder("WOKE_NATIVE_ASSETS"));
+    let usual = match (what.as_str(), poe2) { ("card", false) => "currency-divine", (_, false) => "rare-body-armour-es", (_, true) => "ArmourHighValueRareItem" };
+    let ask = Ask { poe2, item: own.unwrap_or(usual.into()), public, kept: std::env::temp_dir().join(format!("woke-look-{}", std::process::id())) };
+    let icons = ask.public.join("../../testing/fixtures/icons");
+    woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
+    woke_panel::item_tip::set_data_root(ask.public.clone());
+    let (w, h, inner) = match what.as_str() {
+        "price" => (520., 860., Some(px(woke_panel::WIDTH))),
+        "filter" => (woke_filter_ui::SIZE.0, woke_filter_ui::SIZE.1, None),
+        "card" => (460., 640., None),
+        "dock" => (1600., 900., None),
+        other => panic!("{other}? One of price, filter, card, dock"),
+    };
+    gpui_platform::application().run(move |cx| {
+        woke_ui::init(assets.as_ref(), cx);
+        cx.open_window(WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(w), px(h))))),
+            titlebar: Some(TitlebarOptions { title: Some(format!("woke-look {what}").into()), ..Default::default() }), ..Default::default()
+        }, move |window, cx| {
+            let view = match what.as_str() { "filter" => filter::editor(&ask, window, cx), "card" => filter::card(&ask, window, cx), "dock" => dock(&ask, window, cx), _ => price(&ask, cx) };
+            cx.new(|_| Stage(view, inner))
+        }).detach();
+    });
+}

@@ -5,7 +5,7 @@ use super::ninja::{About, CARD_WELL, Kept, NINJA_BLUE, dot, line_and_fill, ninja
 use gpui::{Bounds, Context, Div, MouseMoveEvent, Pixels, SharedString, Window, anchored, canvas, deferred, div, point, prelude::*, px};
 use std::cell::Cell;
 use std::rc::Rc;
-use woke_net::js::{civil_from_days, days_from_civil};
+use woke_net::js::civil_from_days;
 use woke_net::prices::book::details_id;
 use woke_net::prices::card::data_age;
 use woke_net::prices::history::{
@@ -73,7 +73,18 @@ impl Shape {
 
 // ---- dates in the PC's time ----
 
+/// Minutes to add to UTC now, where the app is only looked at (woke-look).
+#[cfg(not(windows))]
+fn local_offset() -> f64 {
+    // SAFETY: both only fill what they are given; an all-zero `tm` is a valid one.
+    unsafe {
+        let (now, mut here) = (libc::time(std::ptr::null_mut()), std::mem::zeroed::<libc::tm>());
+        libc::localtime_r(&now, &mut here);
+        here.tm_gmtoff as f64 / 60.
+    }
+}
 /// Minutes to add to UTC now, from Windows.
+#[cfg(windows)]
 fn local_offset() -> f64 {
     #[repr(C)]
     #[derive(Default)]
@@ -90,7 +101,7 @@ fn local_offset() -> f64 {
         GetLocalTime(&mut here);
     }
     // year, month, weekday, day, hour, minute, second, ms
-    let minutes = |t: &Time| days_from_civil(i64::from(t.0[0]), i64::from(t.0[1]), i64::from(t.0[3])) as f64 * 1440. + f64::from(t.0[4]) * 60. + f64::from(t.0[5]);
+    let minutes = |t: &Time| woke_net::js::days_from_civil(i64::from(t.0[0]), i64::from(t.0[1]), i64::from(t.0[3])) as f64 * 1440. + f64::from(t.0[4]) * 60. + f64::from(t.0[5]);
     ((minutes(&here) - minutes(&utc)) / 15.).round() * 15.
 }
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

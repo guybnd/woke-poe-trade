@@ -215,11 +215,20 @@ impl Drop for Kill { fn drop(&mut self) { let _ = self.0.kill(); } }
 /// How far two pictures are apart, summed over their pixels.
 fn apart(a: &[u8], b: &[u8]) -> u64 { a.iter().zip(b).map(|(a, b)| a.abs_diff(*b) as u64).sum() }
 
+/// How far `one` still is from `end`, and how far the start was: on the window's own
+/// pixels alone. The game behind it is also shaded, a little and a little later.
+fn left(before: &[u8], one: &[u8], end: &[u8]) -> (u64, u64) {
+    let mut sum = (0, 0);
+    for ((b, o), e) in before.chunks_exact(4).zip(one.chunks_exact(4)).zip(end.chunks_exact(4)) {
+        let whole = apart(&b[..3], &e[..3]);
+        if whole > 75 { sum.0 += apart(&o[..3], &e[..3]); sum.1 += whole }
+    }
+    sum
+}
 /// The first picture within a tenth of the finished one.
 fn readable(before: &[u8], seen: &[(Duration, Vec<u8>)]) -> Option<Duration> {
     let end = &seen.last()?.1;
-    let whole = apart(before, end).max(1);
-    seen.iter().find(|s| apart(&s.1, end) * 10 <= whole).map(|s| s.0)
+    seen.iter().find(|s| { let (far, whole) = left(before, &s.1, end); far * 10 <= whole }).map(|s| s.0)
 }
 fn band() -> Option<(i32, i32)> { std::env::var("PRESS_BAND").ok().and_then(|b| { let (x, w) = b.split_once(',')?; Some((x.parse().ok()?, w.parse().ok()?)) }) }
 
@@ -245,8 +254,12 @@ fn settle(name: &str, count: usize, eye: &mut Eye, mut ready: impl FnMut(usize) 
         end();
         let all = apart(&before, &whole);
         let shown = all > before.len() as u64 / 2;
-        let there = shown && apart(&one, &whole) * 10 <= all;
-        println!("{{{tag}\"settle\":\"{name}\",\"n\":{},\"at\":{:.1},\"took\":{:.1},\"shown\":{shown},\"clean\":{clean},\"there\":{there},\"step\":{step}}}", n + 1, from.as_secs_f64() * 1000., (to - from).as_secs_f64() * 1000.);
+        let (far, own) = left(&before, &one, &whole);
+        let there = shown && far * 10 <= own;
+        // Neither the empty game nor the finished check: something else was seen.
+        let odd = shown && !there && far * 50 < own * 49;
+        if odd || !clean { let w = band().map_or(1, |b| b.1) as usize; let mut p = if odd { one.clone() } else { before.clone() }; for c in p.chunks_mut(4) { c.swap(0, 2); c[3] = 255 } let _ = image::save_buffer(format!("{}-{n}.png", if odd { "odd" } else { "unclean" }), &p, w as u32, (p.len() / 4 / w) as u32, image::ColorType::Rgba8); }
+        println!("{{{tag}\"odd\":{odd},\"settle\":\"{name}\",\"n\":{},\"at\":{:.1},\"took\":{:.1},\"shown\":{shown},\"clean\":{clean},\"there\":{there},\"step\":{step}}}", n + 1, from.as_secs_f64() * 1000., (to - from).as_secs_f64() * 1000.);
         if !shown || !clean { continue }
         if was.is_some_and(|w| w != there) { step = (step / 2.).max(3.) }
         was = Some(there);
@@ -739,10 +752,10 @@ fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
     // The filter last: what is left open doesn't lie over it.
     combo(&[VK_SHIFT, VK_SPACE]);
     wait(1500);
-    for n in 0..3 {
+    for n in 0..4 {
         let clear = look(middle);
         fine &= open(if n == 0 { "loot filter, first time" } else { "loot filter, again" }, "LOOT FILTER", &format!("act-filter-{n}"), middle);
-        if n == 2 { break }
+        if n == 3 { break }
         // The first-run tour lies over it: "Got it", then its own ×.
         click(got_it.0, got_it.1);
         wait(600);
@@ -753,6 +766,8 @@ fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
         let now = look(middle);
         save(&format!("{shots}/act-filter-shut.png"), 0, 0, sw, sh);
         if (0..now.len() / 4).filter(|i| away(&clear, &now, *i) > 90).count() * 20 > now.len() / 4 { println!("the filter didn't shut"); break }
+        combo(&[VK_SHIFT, VK_SPACE]);
+        wait(1500);
     }
     held("after all of it");
     fine
@@ -768,6 +783,49 @@ fn cpu(pid: u32) -> u64 {
         let _ = GetProcessTimes(h, a, b, k, u);
         let _ = CloseHandle(h);
         [t[2], t[3]].iter().map(|t| (t.dwHighDateTime as u64) << 32 | t.dwLowDateTime as u64).sum()
+    }
+}
+
+/// "key Shift+Space", "type map", "click 10 20", "move 10 20", "wheel -120", "drag 1 2 3 4",
+/// "shot name", "front", "got", "memory", "item <file>", "quit".
+fn drive(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) {
+    let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+    let mouse = |flags, data: i32| { let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, mouseData: data as u32, ..Default::default() } } }; unsafe { SendInput(&[one], size_of::<INPUT>() as i32) }; };
+    let go = |x: i32, y: i32| { unsafe { let _ = SetCursorPos(x, y); } nudge(1, 0); wait(60) };
+    let key = |name: &str| match name {
+        "Shift" => VK_SHIFT, "Ctrl" => VK_CONTROL, "Alt" => VK_MENU, "Space" => VK_SPACE, "Escape" => VK_ESCAPE, "Enter" => VK_RETURN, "Back" => VK_BACK, "F5" => VK_F5,
+        k => VIRTUAL_KEY(k.as_bytes().first().copied().unwrap_or(b'?').to_ascii_uppercase() as u16),
+    };
+    for line in std::io::stdin().lines().map_while(Result::ok) {
+        let (what, rest) = line.split_once(' ').unwrap_or((&line, ""));
+        let n: Vec<i32> = rest.split(' ').filter_map(|v| v.parse().ok()).collect();
+        let mut told = String::new();
+        match what {
+            "key" => {
+                let keys: Vec<_> = rest.split('+').map(key).collect();
+                press(&keys.iter().map(|k| (*k, true)).collect::<Vec<_>>());
+                wait(40);
+                press(&keys.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
+            }
+            "type" => for c in rest.chars() { let k = if c == ' ' { VK_SPACE } else { key(&c.to_string()) }; press(&[(k, true), (k, false)]); wait(30) },
+            "click" => { go(n[0], n[1]); mouse(MOUSEEVENTF_LEFTDOWN, 0); wait(40); mouse(MOUSEEVENTF_LEFTUP, 0) }
+            "move" => go(n[0], n[1]),
+            "wheel" => mouse(MOUSEEVENTF_WHEEL, n[0]),
+            "drag" => {
+                go(n[0], n[1]);
+                mouse(MOUSEEVENTF_LEFTDOWN, 0);
+                for i in 1..=10 { go(n[0] + (n[2] - n[0]) * i / 10, n[1] + (n[3] - n[1]) * i / 10) }
+                mouse(MOUSEEVENTF_LEFTUP, 0);
+            }
+            "shot" => save(&format!("{shots}/{rest}.png"), 0, 0, sw, sh),
+            "front" => told = (unsafe { GetForegroundWindow() }.0 as isize == h).to_string(),
+            "got" => told = std::mem::take(&mut *GOT.lock().unwrap()).join(" "),
+            "item" => *ITEM.lock().unwrap() = std::fs::read_to_string(rest).unwrap_or_default(),
+            "memory" => { let (set, own) = memory(app); told = format!("{set} {own}") }
+            "quit" => return,
+            _ => told = "?".into(),
+        }
+        println!("did {what} {told}");
     }
 }
 
@@ -848,6 +906,13 @@ fn main() {
         if fine { told("after") }
         drop(app);
         std::process::exit(if fine { 0 } else { IN_USE });
+    }
+    // Steps from another program, one a line, answered with one line each.
+    if word == "drive" {
+        std::thread::sleep(Duration::from_millis(wait));
+        drive(&shots, (sw, sh), h, pid);
+        drop(app);
+        return
     }
     if word == "actions" {
         std::thread::sleep(Duration::from_millis(wait));

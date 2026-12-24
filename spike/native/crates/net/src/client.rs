@@ -1,7 +1,7 @@
 //! The handle the window uses. One per app: every call shares its rate limits,
 //! cookies and caches.
 
-use crate::http::{Request, Response, Transport};
+use crate::http::{Headers, Request, Response, Transport};
 use crate::job::{CANCELLED, Cancel, Job, lock};
 use crate::js;
 use crate::trade::allowance::{self, Allowance, Ledger};
@@ -76,7 +76,43 @@ pub(crate) enum Policy {
     Fetch,
 }
 
+/// Told of every trade call, before it goes out and when it is over: the PoE 2
+/// stash sync gives way to them and reads what they say of the allowance.
+pub trait Watch: Send + Sync {
+    /// The number comes back in `ended`.
+    fn started(&self) -> u64;
+    /// `reply`: none when no answer came. `item`: what kind of item it was for, as the
+    /// allowance's card names it.
+    fn ended(&self, token: u64, reply: Option<(Trade, u16, &Headers)>, price_check: bool, item: Option<&str>);
+}
+/// What a trade call asks for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Trade { Search, Exchange, Fetch }
+impl Trade {
+    /// By the path of the site's API; none for one that isn't counted.
+    pub fn of(path: &str) -> Option<Trade> {
+        let rest = path.strip_prefix("/api/trade")?;
+        let rest = rest.strip_prefix('2').unwrap_or(rest).strip_prefix('/')?;
+        [("search/", Trade::Search), ("exchange/", Trade::Exchange), ("fetch/", Trade::Fetch)].into_iter().find(|(start, _)| rest.starts_with(start)).map(|(_, t)| t)
+    }
+    fn policy(self) -> Policy {
+        match self { Trade::Search => Policy::Search, Trade::Exchange => Policy::Exchange, Trade::Fetch => Policy::Fetch }
+    }
+}
+impl Policy {
+    fn trade(self) -> Trade {
+        match self { Policy::Search => Trade::Search, Policy::Exchange => Trade::Exchange, Policy::Fetch => Trade::Fetch }
+    }
+}
+/// Who asks, for the allowance's card and `Watch`.
+#[derive(Clone, Debug, Default)]
+pub struct Asker { pub price_check: bool, pub item: Option<String> }
+
+/// Longer than this a page's trade call isn't kept waiting for its turn.
+const PASS_WAIT_MS: f64 = 10_000.0;
+
 pub(crate) struct Inner {
+    watch: RwLock<Option<Arc<dyn Watch>>>,
     pub transport: Box<dyn Transport>,
     pub clock: Box<dyn Clock>,
     options: RwLock<ClientOptions>,
@@ -89,6 +125,7 @@ pub(crate) struct Inner {
     last_search: Mutex<f64>,
     pub trips: crate::travel::Trips,
     ledger: Mutex<Ledger>,
+    pub lists: crate::prices::shared::Shared,
     /// Pages standing in line for their turn.
     in_line: AtomicU32,
 }
@@ -118,6 +155,15 @@ fn site_error(answer: &Value) -> Result<(), String> {
     match answer.get("error").filter(|e| !e.is_null()) {
         Some(e) => Err(e.get("message").and_then(Value::as_str).unwrap_or("Unknown error").to_string()),
         None => Ok(()),
+    }
+}
+
+fn too_soon(wait: &str) -> Response {
+    let seconds = crate::trade::ratelimit::wait_named(wait).unwrap_or(60.0).max(1.0);
+    Response {
+        status: 429,
+        headers: Headers::new([("content-type", "application/json".to_string()), ("retry-after", js::num(seconds))]),
+        body: json!({ "error": { "code": 3, "message": "Rate limit exceeded" } }).to_string().into_bytes(),
     }
 }
 
@@ -168,7 +214,20 @@ impl Inner {
 
     /// `turn` is what `take_turn` gave.
     fn call(&self, policy: Policy, turn: u64, req: &Request) -> Result<Response, String> {
+        let about = lock(&self.ledger).about.clone();
+        let answer = self.send(policy, turn, req, &Asker { price_check: true, item: Some(about).filter(|a| !a.is_empty()) })?;
+        lock(self.limits(policy)).check_answer(&answer, self.clock.now())?;
+        Ok(answer)
+    }
+
+    /// One trade call that has its turn: the answer as it came, counted.
+    fn send(&self, policy: Policy, turn: u64, req: &Request, who: &Asker) -> Result<Response, String> {
+        let watch = self.watch.read().unwrap_or_else(|e| e.into_inner()).clone();
+        let token = watch.as_ref().map(|w| w.started());
         let answer = self.transport.send(req);
+        if let (Some(w), Some(token)) = (&watch, token) {
+            w.ended(token, answer.as_ref().ok().map(|a| (policy.trade(), a.status, &a.headers)), who.price_check, who.item.as_deref());
+        }
         let margin = self.options().api_latency_seconds;
         let now = self.clock.now();
         let answer = match answer {
@@ -178,15 +237,26 @@ impl Inner {
                 return Err(e);
             }
         };
-        match policy {
-            Policy::Search => lock(&self.ledger).record(allowance::Kind::Search, answer.status, &answer.headers, now),
-            Policy::Fetch => lock(&self.ledger).record(allowance::Kind::Fetch, answer.status, &answer.headers, now),
-            Policy::Exchange => {}
-        }
-        let mut limits = lock(self.limits(policy));
-        limits.answered(turn, Some(&answer.headers), margin, now);
-        limits.check_answer(&answer, now)?;
+        let kind = match policy { Policy::Search => Some(allowance::Kind::Search), Policy::Fetch => Some(allowance::Kind::Fetch), Policy::Exchange => None };
+        if let Some(kind) = kind { lock(&self.ledger).record_for(who.item.as_deref().unwrap_or(""), kind, answer.status, &answer.headers, now) }
+        lock(self.limits(policy)).answered(turn, Some(&answer.headers), margin, now);
         Ok(answer)
+    }
+
+    /// A trade call as a page of today's app words it, on the same count as
+    /// everything else. When its turn is too far off nothing is sent, and the
+    /// answer is the site's own way of saying how long to wait.
+    pub fn pass(&self, trade: Trade, req: &Request, who: &Asker) -> Result<Response, String> {
+        let policy = trade.policy();
+        if let Err(wait) = self.prevent(policy, PASS_WAIT_MS) { return Ok(too_soon(&wait)) }
+        match self.take_turn(policy, &Cancel::default()) {
+            Ok(turn) => self.send(policy, turn, req, who),
+            Err(wait) => Ok(too_soon(&wait)),
+        }
+    }
+    fn prevent(&self, policy: Policy, most: f64) -> Result<(), String> {
+        let now = self.clock.now();
+        prevent_wait(&mut [(1, &mut *lock(self.limits(policy)))], most, now)
     }
 
     pub fn search(&self, s: &Search, cancel: &Cancel) -> Result<Arc<SearchResult>, String> {
@@ -296,8 +366,14 @@ impl Client {
         Ok(Self::with(options, Box::new(crate::http::WinHttp::new(USER_AGENT)?), Box::new(SystemClock::default())))
     }
 
+    /// On a connection others use too, such as the one with the login.
+    pub fn on(options: ClientOptions, transport: Arc<dyn Transport>) -> Self {
+        Self::with(options, Box::new(transport), Box::new(SystemClock::default()))
+    }
+
     pub fn with(options: ClientOptions, transport: Box<dyn Transport>, clock: Box<dyn Clock>) -> Self {
         Client(Arc::new(Inner {
+            watch: RwLock::default(),
             transport,
             clock,
             options: RwLock::new(options),
@@ -310,6 +386,7 @@ impl Client {
             last_search: Mutex::new(0.0),
             trips: Default::default(),
             ledger: Mutex::default(),
+            lists: Default::default(),
             in_line: AtomicU32::new(0),
         }))
     }
@@ -319,6 +396,24 @@ impl Client {
     }
     pub fn set_options(&self, options: ClientOptions) {
         *self.0.options.write().unwrap_or_else(|e| e.into_inner()) = options;
+    }
+
+    /// Told of every trade call from here on, this client's own and those passed on.
+    pub fn watch(&self, watch: Arc<dyn Watch>) {
+        *self.0.watch.write().unwrap_or_else(|e| e.into_inner()) = Some(watch);
+    }
+    /// A page's own trade call, on this client's count. Waits for its turn, so
+    /// not for the window's thread.
+    pub fn pass(&self, trade: Trade, req: &Request, who: &Asker) -> Result<Response, String> {
+        self.0.pass(trade, req, who)
+    }
+    /// Anything else on the same connection and cookies.
+    pub fn send(&self, req: &Request) -> Result<Response, String> {
+        // The page loads the same price lists as the native windows.
+        if req.host == "poe.ninja" && req.body.is_none() && crate::prices::shared::is_list(&req.path) {
+            return self.0.lists.get(&self.0, req, true).map(|a| a.1);
+        }
+        self.0.transport.send(req)
     }
 
     /// Forgets kept searches and listings.

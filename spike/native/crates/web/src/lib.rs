@@ -14,15 +14,18 @@ pub mod page;
 pub mod vault;
 mod window;
 
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Place {
-    /// In the middle of the screen, with a title bar; sizes at 100% scale.
+    /// In the middle of the screen, with a title bar, over everything; sizes at 100% scale.
     Middle { w: i32, h: i32 },
+    /// The same as any program's window: it takes the keyboard, and others can cover it.
+    Window { w: i32, h: i32 },
     /// Exactly here, with no frame, in real pixels.
     At { x: i32, y: i32, w: i32, h: i32 },
     /// The same, hidden at first and see-through where the page is.
@@ -57,50 +60,121 @@ pub enum Event {
     /// A page of the site loaded, and this is its login cookie. It may be a
     /// visitor's: only the site can say whose.
     Login(String),
+    /// The site's account page opened, which a visitor is sent away from.
+    Account,
     /// The app's own page said this.
     Said(String),
     /// It wants this web page opened, in the player's own browser.
     Link(String),
+    /// It holds as little as it can from here (`Browser::lean`). On the window's thread.
+    Lean,
+    /// Its page is about to go: what stands on it goes first. On the window's thread.
+    Ending,
     /// It couldn't be made; `Closed` follows.
     Failed(String),
     /// The window is gone. False: its browser had to be ended by force.
     Closed { cleanly: bool },
 }
 
-enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Option<[i32; 4]>), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf) }
+enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Option<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), /** Little memory rather than speed. */ Lean, Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf) }
 
 #[derive(Default)]
 struct Line { window: isize, waiting: Vec<Cmd>, answers: Vec<(u64, page::Answer)>, over: bool }
 
+/// The open windows and their folders, and the folders being emptied.
+#[derive(Default)]
+struct Folders { open: Vec<(PathBuf, Arc<Mutex<Line>>)>, emptied: Vec<PathBuf> }
+static FOLDERS: Mutex<Folders> = Mutex::new(Folders { open: vec![], emptied: vec![] });
+static FREED: Condvar = Condvar::new();
+fn folders() -> MutexGuard<'static, Folders> { FOLDERS.lock().unwrap_or_else(|e| e.into_inner()) }
+
+/// A window's hold on its folder, for as long as its browser may write there.
+struct Hold(Arc<Mutex<Line>>);
+impl Hold {
+    fn new(data: &Path, line: &Arc<Mutex<Line>>) -> Hold {
+        let mut all = FREED.wait_while(folders(), |f| f.emptied.iter().any(|d| d == data)).unwrap_or_else(|e| e.into_inner());
+        all.open.push((data.into(), line.clone()));
+        Hold(line.clone())
+    }
+}
+impl Drop for Hold {
+    fn drop(&mut self) {
+        folders().open.retain(|(_, l)| !Arc::ptr_eq(l, &self.0));
+        FREED.notify_all();
+    }
+}
+
+/// Deletes all a browser kept in this folder: logins, cookies, saved pages.
+/// Closes the windows on it first, and one opened meanwhile waits. It takes
+/// seconds, so not for a window's thread. An error: some of it may be left.
+pub fn forget(data: &Path) -> std::io::Result<()> {
+    let lines: Vec<_> = {
+        let mut all = FREED.wait_while(folders(), |f| f.emptied.iter().any(|d| d == data)).unwrap_or_else(|e| e.into_inner());
+        all.emptied.push(data.into());
+        all.open.iter().filter(|(d, _)| d == data).map(|(_, l)| l.clone()).collect()
+    };
+    lines.iter().for_each(|l| send(l, Cmd::Close));
+    // Longer than a window waits for its browser before it ends it.
+    drop(FREED.wait_timeout_while(folders(), Duration::from_secs(20), |f| f.open.iter().any(|(d, _)| d == data)));
+    let until = Instant::now() + Duration::from_secs(5);
+    let done = loop {
+        match std::fs::remove_dir_all(data) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => break Ok(()),
+            // Its last processes let go of their files a moment after they end.
+            Err(_) if Instant::now() < until => std::thread::sleep(Duration::from_millis(100)),
+            done => break done,
+        }
+    };
+    folders().emptied.retain(|d| d != data);
+    FREED.notify_all();
+    done
+}
+
 /// Dropping it closes the window.
 pub struct Browser { line: Arc<Mutex<Line>> }
 
+/// Says things to the app's own page, from any thread. It keeps no window open.
+#[derive(Clone)]
+pub struct Mouth { line: Arc<Mutex<Line>> }
+impl Mouth { pub fn say(&self, words: impl Into<String>) { send(&self.line, Cmd::Say(words.into())) } }
+
 const WM_WAKE: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 1;
+
+fn send(line: &Mutex<Line>, cmd: Cmd) {
+    let mut line = line.lock().unwrap_or_else(|e| e.into_inner());
+    if line.over { return }
+    line.waiting.push(cmd);
+    if line.window != 0 { unsafe { let _ = PostMessageW(Some(HWND(line.window as _)), WM_WAKE, WPARAM(0), LPARAM(0)); } }
+}
 
 impl Browser {
     /// `heard` runs on the window's thread.
     pub fn open(options: Options, heard: impl FnMut(Event) + Send + 'static) -> std::io::Result<Browser> {
         let line = Arc::new(Mutex::new(Line::default()));
         let theirs = line.clone();
-        std::thread::Builder::new().name("woke-web".into()).spawn(move || window::run(options, theirs, Box::new(heard)))?;
+        std::thread::Builder::new().name("woke-web".into()).spawn(move || {
+            let _hold = Hold::new(&options.data, &theirs);
+            window::run(options, theirs, Box::new(heard))
+        })?;
         Ok(Browser { line })
     }
-    fn send(&self, cmd: Cmd) {
-        let mut line = self.line.lock().unwrap_or_else(|e| e.into_inner());
-        if line.over { return }
-        line.waiting.push(cmd);
-        if line.window != 0 { unsafe { let _ = PostMessageW(Some(HWND(line.window as _)), WM_WAKE, WPARAM(0), LPARAM(0)); } }
-    }
+    fn send(&self, cmd: Cmd) { send(&self.line, cmd) }
+    pub fn mouth(&self) -> Mouth { Mouth { line: self.line.clone() } }
     pub fn show(&self, on: bool) { self.send(Cmd::Show(on)) }
     /// Hidden with nothing on it, kept for the next time. `asleep`: Windows stops
     /// its page and takes back what memory it can; showing or telling it something wakes it.
     pub fn rest(&self, asleep: bool) { self.send(Cmd::Rest(asleep)) }
+    /// The page works on, and the engine lets go of what it can make again:
+    /// pictures, compiled scripts. Showing it ends that.
+    pub fn lean(&self) { self.send(Cmd::Lean) }
     pub fn go(&self, url: impl Into<String>) { self.send(Cmd::Go(url.into())) }
     /// To the app's own page.
     pub fn say(&self, words: impl Into<String>) { self.send(Cmd::Say(words.into())) }
     /// The app's own window at this place in it, if one is open: the one of the two
     /// that has the keyboard is in front.
     pub fn under(&self, front: Option<[i32; 4]>) { self.send(Cmd::Under(front)) }
+    /// Draws without a pixel on screen. `forget`: what it showed is over.
+    pub fn unseen(&self, on: bool, forget: bool) { self.send(Cmd::Unseen(on, forget)) }
     pub fn place(&self, x: i32, y: i32, w: i32, h: i32) { self.send(Cmd::Move([x, y, w, h])) }
     /// What the page shows, as a PNG file; for tests.
     pub fn picture(&self, file: PathBuf) { self.send(Cmd::Picture(file)) }
@@ -123,6 +197,11 @@ fn is_signed_in_page(url: &str, site: &str) -> bool {
     url.strip_prefix(site).is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#'])) && !url[site.len()..].contains("/login")
 }
 
+/// The account page itself. Signed out, the site sends you from it to the sign-in one.
+fn is_account_page(url: &str, site: &str) -> bool {
+    url.strip_prefix(site).and_then(|rest| rest.strip_prefix("/my-account")).is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#']))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,6 +210,30 @@ mod tests {
     fn only_web_pages() {
         for good in ["https://www.pathofexile.com/login", "HTTP://127.0.0.1:80/", "about:blank", ""] { assert!(is_page(good), "{good}") }
         for bad in ["file:///C:/x.html", "steam://run/238960", "javascript:alert(1)", "data:text/html,x", "ms-settings:"] { assert!(!is_page(bad), "{bad}") }
+    }
+    #[test]
+    fn the_account_page() {
+        let site = "https://www.pathofexile.com";
+        for yes in ["https://www.pathofexile.com/my-account", "https://www.pathofexile.com/my-account?x"] { assert!(is_account_page(yes, site), "{yes}") }
+        for no in ["https://www.pathofexile.com/", "https://www.pathofexile.com/my-accounts", "https://www.pathofexile.com/login?to=/my-account", "https://evil.example/my-account"] { assert!(!is_account_page(no, site), "{no}") }
+    }
+    /// No engine runs here: only the folder's part.
+    #[test]
+    fn a_folder_is_emptied_once_its_windows_are_gone() {
+        let data = std::env::temp_dir().join(format!("woke-forget-{}", std::process::id()));
+        std::fs::create_dir_all(data.join("EBWebView")).unwrap();
+        std::fs::write(data.join("EBWebView/Cookies"), "made up").unwrap();
+        let line = Arc::new(Mutex::new(Line::default()));
+        let hold = Hold::new(&data, &line);
+        let there = data.clone();
+        let done = std::thread::spawn(move || forget(&there));
+        while line.lock().unwrap().waiting.is_empty() { std::thread::yield_now() }
+        assert!(matches!(line.lock().unwrap().waiting[0], Cmd::Close));
+        assert!(data.exists());
+        drop(hold);
+        done.join().unwrap().unwrap();
+        assert!(!data.exists());
+        forget(&data).unwrap();
     }
     #[test]
     fn when_to_look_for_the_login() {

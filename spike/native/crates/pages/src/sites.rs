@@ -1,0 +1,71 @@
+//! Other sites shown inside a tool (<webview> in today's app): what the page
+//! asks of them, and what it hears back. `windows.rs` shows them; the rules
+//! here are today's (main/src/woke/web-guard.ts).
+use crate::desk::is_web;
+use serde_json::{Value, json};
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Site { pub id: u64, pub ask: Ask }
+#[derive(Clone, Debug, PartialEq)]
+pub enum Ask {
+    /// A new one, on its first address.
+    Open(String),
+    Go(String),
+    Reload,
+    /// Left, top, width and height in real pixels from the page's corner; none hides it.
+    Place(Option<[i32; 4]>),
+    /// Runs a script on it; answer with `value` or `failed`.
+    Run { call: u64, code: String },
+    Shut,
+}
+
+/// A web address, or the blank page one starts on.
+pub fn may_show(url: &str) -> bool { url.is_empty() || url == "about:blank" || is_web(url) }
+
+pub fn read(v: &Value) -> Option<Site> {
+    let id = v["id"].as_u64()?;
+    let text = |k: &str| v[k].as_str().map(str::to_string);
+    let safe = |url: String| if may_show(&url) { url } else { "about:blank".into() };
+    let call = v["call"].as_u64().unwrap_or(0);
+    let ask = if let Some(url) = text("open") { Ask::Open(safe(url)) }
+        else if let Some(url) = text("go") { Ask::Go(safe(url)) }
+        else if let Some(code) = text("run") { Ask::Run { call, code } }
+        else if let Some(css) = text("css") { Ask::Run { call, code: styles(&css) } }
+        else if v["reload"] == true { Ask::Reload }
+        else if v["shut"] == true { Ask::Shut }
+        else if let Some(p) = v.get("place") { Ask::Place(p.as_array().and_then(|p| p.iter().map(|n| n.as_i64().map(|n| n as i32)).collect::<Option<Vec<_>>>()?.try_into().ok())) }
+        else { return None };
+    Some(Site { id, ask })
+}
+/// A sheet of its own: a site's rules for inline styles don't stop it.
+fn styles(css: &str) -> String {
+    format!("(() => {{ const s = new CSSStyleSheet(); s.replaceSync({}); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; return '' }})()", json!(css))
+}
+
+fn line(v: Value) -> String { format!("!{}", json!({ "site": v })) }
+/// Electron's own event names: did-start-loading, did-navigate, dom-ready,
+/// did-finish-load, did-stop-loading, did-fail-load, did-navigate-in-page.
+pub fn event(id: u64, name: &str, url: &str, title: &str, mut detail: Value) -> String {
+    if !detail.is_object() { detail = json!({}) }
+    if name.starts_with("did-navigate") { detail["url"] = json!(url) }
+    line(json!({ "id": id, "event": name, "url": url, "title": title, "detail": detail }))
+}
+pub fn title(id: u64, title: &str) -> String { line(json!({ "id": id, "title": title })) }
+/// `result`: the script's own, as JSON.
+pub fn value(id: u64, call: u64, result: &str) -> String { line(json!({ "id": id, "call": call, "value": serde_json::from_str::<Value>(result).unwrap_or_default() })) }
+pub fn failed(id: u64, call: u64, why: &str) -> String { line(json!({ "id": id, "call": call, "error": why })) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn reads_what_the_page_asks() {
+        let r = |v: Value| read(&v).unwrap().ask;
+        assert_eq!(r(json!({ "id": 1, "open": "https://poe.re/" })), Ask::Open("https://poe.re/".into()));
+        assert_eq!(r(json!({ "id": 1, "go": "file:///c:/x" })), Ask::Go("about:blank".into()));
+        assert_eq!(r(json!({ "id": 1, "place": [1, 2, 3, 4] })), Ask::Place(Some([1, 2, 3, 4])));
+        assert_eq!(r(json!({ "id": 1, "place": null })), Ask::Place(None));
+        assert!(matches!(r(json!({ "id": 1, "call": 4, "css": "a{\"b\"}" })), Ask::Run { call: 4, code } if code.contains(r#"replaceSync("a{\"b\"}")"#)));
+        assert_eq!(read(&json!({ "id": 1 })), None);
+    }
+}

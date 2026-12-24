@@ -3,13 +3,13 @@
 use super::{Checked, Open, Overlay, Shown};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};
-use gpui::{Context, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, canvas, prelude::*};
+use gpui::{Context, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, canvas, point, px, size, prelude::*};
 use serde::{Serialize, de::DeserializeOwned};
 use woke_panel::Edge;
 use woke_price::frame::{DRAG_FROM, Floating, Position, Screen, Start, clamp_drag, floating, moved, resized};
 
 /// The mouse is down on the title bar or an edge.
-pub(super) struct Drag { edge: Edge, from: Point<Pixels>, start: Start, saved: Position, moving: bool }
+pub(super) struct Drag { pub edge: Edge, pub from: Point<Pixels>, pub start: Start, pub saved: Position, pub moving: bool, /** The loot filter's window, not the check's. */ pub loot: bool }
 
 /// A small file of the app's own folder. One that can't be read is as good as none.
 pub(super) fn load<T: DeserializeOwned>(name: &str) -> Option<T> {
@@ -24,7 +24,7 @@ const FILE: &str = "window.json";
 pub(super) fn saved_place() -> Option<Position> { load::<Option<Position>>(FILE).flatten() }
 
 impl Overlay {
-    fn screen(&self) -> Screen { Screen { w: (self.rect.w as f32 / self.scale) as f64, h: (self.rect.h as f32 / self.scale) as f64 } }
+    pub(super) fn screen(&self) -> Screen { Screen { w: (self.rect.w as f32 / self.scale) as f64, h: (self.rect.h as f32 / self.scale) as f64 } }
     pub(super) fn standing(&self, right: bool) -> Floating {
         let screen = self.screen();
         let width = woke_panel::WIDTH as f64;
@@ -54,8 +54,10 @@ impl Overlay {
         let Some(Open { shown: Shown::Window(Checked { view, right, .. }), .. }) = &self.open else { return };
         let (view, f) = (view.clone(), self.standing(*right));
         let (tall, moved) = (Some(f.tallest(self.screen()) as f32), self.place.is_some());
-        let (banner, key) = (self.banner(), self.pin_key());
-        view.frame(cx, |v| { (v.width, v.tall, v.moved, v.banner, v.pin_key) = (f.width as f32, tall, moved, banner, key) });
+        let (banner, key, craft) = (self.banner(), self.pin_key(), self.craft_help());
+        // Where it will be, so the first drawing is already right.
+        let at = gpui::bounds(point(px(f.left as f32), px(f.top as f32)), size(px(f.width as f32), px(0.)));
+        view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.pin_key, v.craft) = (f.width as f32, tall, moved, banner, key, craft) });
         cx.notify();
     }
 
@@ -65,7 +67,7 @@ impl Overlay {
         // One on a short check is drawn lower than its saved height, which a sideways drag must keep.
         let height = if edge == Edge::Bar { drawn } else { drawn.max(f.height.unwrap_or(0.)) };
         let start = Start { left: f.left, top: f.top, width: f.width, height };
-        self.drag = Some(Drag { edge, from: at, start, saved: self.place.unwrap_or_default(), moving: false });
+        self.drag = Some(Drag { edge, from: at, start, saved: self.place.unwrap_or_default(), moving: false, loot: false });
         cx.notify();
     }
     fn drag_to(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
@@ -74,19 +76,25 @@ impl Overlay {
         let (dx, dy) = (f32::from(at.x - d.from.x) as f64, f32::from(at.y - d.from.y) as f64);
         if !d.moving && d.edge == Edge::Bar && dx.hypot(dy) < DRAG_FROM { return }
         let first = !std::mem::replace(&mut d.moving, true);
-        let (edge, start, saved) = (d.edge, d.start, d.saved);
-        self.place = Some(match edge {
+        let (edge, start, saved, loot) = (d.edge, d.start, d.saved, d.loot);
+        let to = match edge {
             Edge::Bar => { let (dx, dy) = clamp_drag(start, dx, dy, screen); moved(saved, start, dx, dy, screen) }
             Edge::Right => resized(saved, start, Some(dx), None, screen),
             Edge::Bottom => resized(saved, start, None, Some(dy), screen),
             Edge::Corner => resized(saved, start, Some(dx), Some(dy), screen),
-        });
+        };
+        if loot { return self.loot_to(to, cx) }
+        self.place = Some(to);
         // The button coming up on the league's name is the drag's end, not a click.
         if first && let Some(Open { shown: Shown::Window(Checked { view, .. }), .. }) = &self.open { view.clone().frame(cx, |f| f.dragged = true) }
         self.stand(cx);
     }
     pub(super) fn drop_window(&mut self, cx: &mut Context<Self>) {
-        if self.drag.take().is_some_and(|d| d.moving) { self.placed_window(cx) }
+        match self.drag.take().filter(|d| d.moving) {
+            Some(d) if d.loot => self.loot_placed(),
+            Some(_) => self.placed_window(cx),
+            None => {}
+        }
         cx.notify();
     }
     pub(super) fn dock(&mut self, cx: &mut Context<Self>) {

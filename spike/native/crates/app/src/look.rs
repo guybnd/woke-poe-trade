@@ -11,10 +11,13 @@ pub fn run(args: &[String]) {
     let height = args.get(3).and_then(|h| h.parse().ok()).unwrap_or(1000.);
     gpui_platform::application().run(move |cx| {
         crate::overlay::start(false, cx);
+        woke_panel::item_tip::set_data_root(crate::paths::data());
         let books = Books::read(game).expect("data");
         let market = market(game == Game::Poe2, || ()).expect("trade client");
+        let signed_in = market.client.clone();
         let full = size(px(woke_panel::WIDTH), px(height));
         cx.spawn(async move |cx| {
+            println!("signed in: {}", cx.background_spawn(async move { matches!(signed_in.account().wait(), Ok(woke_net::session::Account::In(_))) }).await);
             let client = market.client.clone();
             let leagues = cx.background_spawn(async move { client.leagues().wait() }).await.expect("leagues");
             let ids: Vec<String> = leagues.into_iter().map(|l| l.id).collect();

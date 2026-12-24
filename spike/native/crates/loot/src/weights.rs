@@ -962,7 +962,7 @@ pub fn compile(cx: &Ctx, w: &Weights, bases: &[BaseRow], ids: &[IdGroup]) -> Vec
     let pinned = pinned(cx, w, &m);
     let mut pins: Vec<(Option<Wk>, Vec<Cond>, String)> = Vec::new();
     for k in &pinned {
-        pins.extend(pin_conds(cx, *k, &named).into_iter().map(|c| (Some(*k), c, k.note())));
+        pins.extend(pin_conds(cx, *k, &named).into_iter().map(|c| (Some(*k), c, score::label(cx, *k).to_lowercase())));
     }
     let of_mode = |mode: BaseMode| -> Vec<Str> { w.bases.iter().filter(|b| b.1 == mode).map(|b| b.0.clone()).collect() };
     let always = of_mode(BaseMode::Always);
