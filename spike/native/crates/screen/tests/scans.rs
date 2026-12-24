@@ -227,3 +227,43 @@ fn our_own_marks_are_never_read() {
     let again = d.said.lock().unwrap().iter().filter(|(_, d)| d["type"] == "reading").nth(1).unwrap().1["reading"]["data"].clone();
     assert_eq!((again, hides.load(Ordering::SeqCst)), (first, 1));
 }
+
+fn states(d: &Desk) -> Vec<(bool, bool)> { d.said.lock().unwrap().iter().filter(|(_, d)| d["type"] == "state").map(|(_, d)| (d["running"] == true, d["once"] == true)).collect() }
+fn once(d: &Desk) -> bool { d.ask("runeshape-scan-status", json!({}))["once"] == true }
+
+#[test]
+fn a_single_look_ends_by_itself() {
+    // 0.3 s with nothing found, 0.15 s once it's gone.
+    let d = desk(blank(), 6000);
+    d.ask("runeshape-scan-start", json!({ "once": true }));
+    assert!(once(&d));
+    wait("its end", || states(&d) == [(true, true), (false, false)]);
+    d.show(combos());
+    d.ask("runeshape-scan-start", json!({ "once": true }));
+    wait("a reading", || d.count("reading") == 1);
+    nap(600);
+    assert_eq!(states(&d).len(), 3, "it stays while there's something");
+    d.show(blank());
+    wait("its end", || states(&d).last() == Some(&(false, false)));
+}
+
+#[test]
+fn a_single_look_turns_into_watching() {
+    let d = desk(combos(), 6000);
+    d.ask("runeshape-scan-start", json!({ "once": true }));
+    wait("a reading", || d.count("reading") == 1);
+    d.ask("runeshape-scan-start", json!({}));
+    assert_eq!((states(&d), once(&d)), (vec![(true, true), (true, false)], false));
+    // Neither a click nor what's read going ends it now.
+    d.screen.input(Input::Down { button: 1, x: 50, y: 50 });
+    d.show(blank());
+    wait("the marks go", || d.count("clear") == 1);
+    nap(500);
+    assert_eq!(states(&d).len(), 2);
+    // Watching, the read key only reads again: it stays watching.
+    d.show(combos());
+    wait("it back", || d.count("reading") == 2);
+    d.ask("runeshape-scan-reread", json!({}));
+    wait("read again", || d.count("reading") == 3);
+    assert_eq!((states(&d).len(), once(&d)), (2, false));
+}

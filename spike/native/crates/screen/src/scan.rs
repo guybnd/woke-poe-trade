@@ -38,6 +38,8 @@ struct One {
     auto: bool,
     /// A single look: any click in the game puts it away.
     once: bool,
+    /// When a single look ends by itself: nothing found, or what it found is gone.
+    ends: Option<Instant>,
     /// Counts starts and stops, so a frame of an older run is dropped.
     run: u64,
     /// Counts Escs, so a frame from before one is dropped.
@@ -74,7 +76,7 @@ pub struct Seen { pub sig: Option<String>, pub lines: Option<Vec<String>>, pub d
 impl Scans {
     pub fn new(game: Arc<dyn Game>, emit: Emit, ocr: Arc<Ocr>, minute: Duration) -> Scans {
         let now = Instant::now();
-        let one = |kind| One { kind, running: false, paused: false, auto: false, once: false, run: 0, hidden: 0, due: now, in_frame: false, soon: false, instant: false, mouse: (0, 0), empty_at: None, prev: None, read: None, read_at: now, active_at: now, failures: 0, clean: None, filled: None };
+        let one = |kind| One { kind, running: false, paused: false, auto: false, once: false, ends: None, run: 0, hidden: 0, due: now, in_frame: false, soon: false, instant: false, mouse: (0, 0), empty_at: None, prev: None, read: None, read_at: now, active_at: now, failures: 0, clean: None, filled: None };
         let all = Mutex::new(All { scans: KINDS.map(one), owner: None, waiting: vec![], area: None, threads: vec![], gone: false });
         let reader = ocr.clone();
         Scans(Arc::new(Inner { marks: Arc::default(), game, emit, ocr, all, wake: Condvar::new(), rest: Later::new(move || reader.rest()), listening: AtomicBool::new(false), minute }))
@@ -87,8 +89,10 @@ impl Scans {
         me.check()?;
         let mut all = me.all.lock().unwrap();
         let s = &mut all.scans[kind as usize];
-        // Started to watch from here on, a single look no longer ends at a click.
+        // Started to watch from here on, a single look no longer ends at a click or by itself.
+        let other = s.running && s.once != once;
         (s.auto, s.once) = (auto, once);
+        if !once { s.ends = None } else if other || !s.running || s.paused { s.ends = Some(Instant::now() + me.nothing()) }
         if !s.running {
             (s.running, s.paused, s.in_frame, s.soon, s.instant) = (true, false, false, false, true);
             s.run += 1;
@@ -106,7 +110,7 @@ impl Scans {
             s.paused = false;
             me.fresh(s);
             me.state(s, None);
-        }
+        } else if other { me.state(s, None) }
         me.listen(&all);
         drop(all);
         me.wake.notify_all();
@@ -144,7 +148,7 @@ impl Scans {
     pub fn status(&self, kind: Kind) -> Value {
         let all = self.0.all.lock().unwrap();
         let s = &all.scans[kind as usize];
-        json!({ "running": s.running, "paused": s.paused, "auto": s.auto })
+        json!({ "running": s.running, "paused": s.paused, "auto": s.auto, "once": s.once })
     }
     /// Where Runeshape scan looks, set by hand as parts of the window; what
     /// isn't an area puts back its own place, which is the answer.
@@ -180,6 +184,7 @@ impl Scans {
                 Input::Key { key: Key::Esc, .. } if quick && s.read.is_some() && me.game.active() => {
                     (s.read, s.prev, s.instant) = (None, None, true);
                     s.hidden += 1;
+                    me.over(s);
                     me.send(kind, json!({ "type": "clear" }));
                     me.soon(s);
                 }
@@ -266,10 +271,13 @@ impl Inner {
     }
     fn send(&self, kind: Kind, data: Value) { (self.emit)("MAIN->CLIENT::woke-event", json!({ "topic": kind.topic(), "data": data })) }
     fn state(&self, s: &One, message: Option<String>) {
-        let mut data = json!({ "type": "state", "running": s.running, "paused": s.paused, "auto": s.auto });
+        let mut data = json!({ "type": "state", "running": s.running, "paused": s.paused, "auto": s.auto, "once": s.once });
         if let Some(m) = message { data["message"] = m.into() }
         self.send(s.kind, data);
     }
+    /// A single look with nothing to show stops after 3 seconds, and 1.5 after what it showed is gone.
+    fn nothing(&self) -> Duration { self.minute / 20 }
+    fn over(&self, s: &mut One) { if s.once { s.ends = Some(Instant::now() + self.minute / 40) } }
     fn listen(&self, all: &All) { self.listening.store(all.scans.iter().any(|s| s.running && (s.once || s.kind == Kind::Runeshape)), Ordering::Relaxed) }
 
     /// Reads from scratch, where the mouse is now.
@@ -298,7 +306,7 @@ impl Inner {
     }
     fn stop(&self, all: &mut All, kind: Kind, reason: Option<&str>) {
         let s = &mut all.scans[kind as usize];
-        (s.auto, s.once) = (false, false);
+        (s.auto, s.once, s.ends) = (false, false, None);
         if s.running {
             (s.running, s.paused, s.clean) = (false, false, None);
             s.run += 1;
@@ -325,9 +333,11 @@ impl Inner {
             let gone = all.gone;
             let s = &mut all.scans[kind as usize];
             if gone || !s.running || s.run != run { return }
-            if s.paused { all = self.wake.wait(all).unwrap(); continue }
             let now = Instant::now();
-            if now < s.due { let wait = s.due - now; all = self.wake.wait_timeout(all, wait).unwrap().0; continue }
+            if s.ends.is_some_and(|e| e <= now) { self.stop(&mut all, kind, None); return }
+            let left = s.ends.map(|e| e - now);
+            if s.paused { all = match left { Some(l) => self.wake.wait_timeout(all, l).unwrap().0, None => self.wake.wait(all).unwrap() }; continue }
+            if now < s.due { let wait = (s.due - now).min(left.unwrap_or(Duration::MAX)); all = self.wake.wait_timeout(all, wait).unwrap().0; continue }
             s.in_frame = true;
             all = self.frame(all, kind, run);
             let s = &mut all.scans[kind as usize];
@@ -424,7 +434,7 @@ impl Inner {
         s.empty_at = (seen.sig.is_none() && picture.is_some()).then_some(s.mouse);
         let Some(sig) = seen.sig else {
             (s.prev, s.clean, s.filled) = (None, None, None);
-            if s.read.take().is_some() { self.send(kind, json!({ "type": "clear" })) }
+            if s.read.take().is_some() { self.over(s); self.send(kind, json!({ "type": "clear" })) }
             return all;
         };
         // An item's tooltip doesn't keep Runeshape scan going.
@@ -436,7 +446,7 @@ impl Inner {
         if let Some(lines) = seen.lines {
             s.read = Some(sig.clone());
             let mut reading = json!({ "lines": lines, "at": { "x": mouse.0 as f64 / b.w as f64, "y": mouse.1 as f64 / b.h as f64 }, "sig": sig, "ocrMs": round(from.elapsed().as_secs_f64() * 1e3) });
-            if let Some(d) = seen.data { reading["data"] = d }
+            if let Some(d) = seen.data { reading["data"] = d; s.ends = None } else if s.ends.is_none() { self.over(s) }
             self.send(kind, json!({ "type": "reading", "reading": reading }));
         }
         all

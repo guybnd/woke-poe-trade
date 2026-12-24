@@ -1,0 +1,240 @@
+//! Expedition over the game (PoE 2): the gilded runes to take, what each row
+//! pays, and how good the island rumours are. Its reading is kept, and what is
+//! drawn of it worked out again when the prices or the player's list change.
+use crate::look::*;
+use crate::rules::rumour::{self, Rumour};
+use crate::rules::rune::{self, FoundRow, Mark, Place, Reward, Row, Rules, SAME, Table};
+use crate::{Over, OverEvent, Sources};
+use gpui::{AnyElement, Context, Div, Pixels, Rgba, Size, div, prelude::*, px, relative};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::sync::Arc;
+use woke_net::prices::book::Query;
+use woke_net::prices::units::Rates;
+use woke_ui::theme::*;
+
+pub const KIND: &str = "woke-runeshape-scan";
+const TABLE: &str = "runeshape-combinations.json";
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+enum Found { Combos { rows: Vec<FoundRow> }, Rumours { body: Place, lines: Vec<Line> }, Map { title: String, rect: Place, mods: Option<Place> } }
+#[derive(Deserialize)]
+struct Line { text: String, rect: Place }
+
+/// What there is to draw of it.
+enum Seen {
+    Combos { rows: Vec<(Row, Place, Option<(Reward, Option<f64>)>)>, best: Option<f64>, priced: bool },
+    Rumours { right: f64, lines: Vec<(Place, Option<&'static Rumour>)>, best: Option<usize> },
+    Map { title: String, rect: Place, mods: Option<Place>, rumour: Option<&'static Rumour> },
+}
+#[derive(Default)]
+pub(crate) struct Expedition { running: bool, found: Option<Found>, seen: Option<Seen>, table: Arc<Table>, /** The list before it was cleared. */ before: Option<Vec<String>> }
+
+fn rules(w: &Value) -> Rules {
+    let named = |g: &Value| Some((g[0].as_str()?.to_owned(), g[1].as_i64()?, g[2].as_str()?.to_owned())).filter(|_| g.as_array().is_some_and(|g| g.len() == 3));
+    Rules {
+        weights: w["weights"].as_object().map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_f64()?))).collect()).unwrap_or_default(),
+        carried: carried(w),
+        glyphs: w["glyphs"].as_array().map(|g| g.iter().filter_map(named).collect()).unwrap_or_default(),
+    }
+}
+fn carried(w: &Value) -> Vec<String> { w["carried"].as_array().map(|l| l.iter().filter_map(|c| c.as_str().map(str::to_owned)).collect()).unwrap_or_default() }
+
+impl Expedition {
+    pub fn any(&self) -> bool { self.running && self.seen.is_some() }
+    pub fn clear(&mut self) { (self.found, self.seen, self.before) = (None, None, None) }
+    /// The scan's event, as the page gets it. True: something changed.
+    pub fn heard(&mut self, d: &Value, s: &Sources) -> bool {
+        let had = self.any();
+        match d["type"].as_str() {
+            Some("state") => { self.running = d["running"] == true; if !self.running { (self.found, self.seen) = (None, None) } }
+            Some("clear") => (self.found, self.seen) = (None, None),
+            Some("reading") => { self.found = serde_json::from_value(d["reading"]["data"].clone()).ok(); self.work_out(s); return had || self.any() }
+            _ => {}
+        }
+        had && !self.any()
+    }
+    pub fn table(&mut self, table: Table) { self.table = Arc::new(table) }
+
+    /// From the reading, with the prices, the list and the settings of now.
+    pub fn work_out(&mut self, s: &Sources) {
+        let settings = s.settings.borrow();
+        let w = settings.widget(KIND);
+        // Both are on unless switched off.
+        let (priced, rumours) = (w["showPrices"] != false, w["showRumours"] != false);
+        self.seen = match &self.found {
+            Some(Found::Combos { rows }) => {
+                let book = (s.book)();
+                let each = |name: &str| { let b = book.as_ref()?; if name == "Chaos Orb" && b.updated_at.is_some() { Some(1.) } else { b.find(&Query::item(name)).map(|f| f.row.chaos) } };
+                let rows: Vec<_> = rune::score(rows, &self.table, &rules(w)).into_iter().zip(rows).map(|(r, f)| {
+                    (r, f.text_rect, self.table.reward(&f.text).map(|r| { let p = each(&r.name).map(|p| p * r.quantity as f64); (r, p) }))
+                }).collect();
+                let best = rune::best_price(rows.iter().map(|r| r.2.as_ref()?.1));
+                Some(Seen::Combos { rows, best, priced })
+            }
+            Some(Found::Rumours { body, lines }) if rumours => {
+                let (rated, best) = rumour::rate(lines.iter().map(|l| l.text.as_str()));
+                Some(Seen::Rumours { right: 1. - body.x + 0.006, lines: lines.iter().map(|l| l.rect).zip(rated).collect(), best })
+            }
+            Some(Found::Map { title, rect, mods }) if rumours => Some(Seen::Map { title: title.clone(), rect: *rect, mods: *mods, rumour: rumour::of_map(title) }),
+            _ => None,
+        };
+    }
+
+    /// The gilded rune at a point: on its cell, or just beside it.
+    fn key_at(&self, x: f64, y: f64) -> Option<String> {
+        let Some(Seen::Combos { rows, .. }) = &self.seen else { return None };
+        let off = |r: &Place| ((x - r.x - r.width / 2.) / r.width).hypot((y - r.y - r.height / 2.) / r.height);
+        rows.iter().flat_map(|r| &r.0.keys).map(|k| (off(&k.rect), k)).filter(|k| k.0 < 0.75).min_by(|a, b| a.0.total_cmp(&b.0)).map(|k| k.1.carry_id.clone())
+    }
+
+    pub fn draw(&self, s: &Sources, rates: &Rates, all: Size<Pixels>, places: &Places, cx: &mut Context<Over>) -> Vec<AnyElement> {
+        let poe2 = s.settings.borrow().poe2();
+        match &self.seen {
+            _ if !self.running => vec![],
+            None => vec![],
+            Some(Seen::Combos { rows, best, priced }) => {
+                // One column of prices, right of the widest row.
+                let column = rows.iter().map(|r| r.1.x + r.1.width).fold(0., f64::max);
+                let is_best = |p: &Option<f64>| best.zip(*p).is_some_and(|(b, p)| p >= b * SAME);
+                rows.iter().enumerate().flat_map(|(i, (row, text, pays))| {
+                    let chip = pays.as_ref().filter(|_| *priced).map(|(reward, p)| {
+                        let (lit, name) = (is_best(p), reward.name.clone());
+                        beside(column, text.y + text.height / 2.).pl(px(8.)).child(
+                            div().id(("over-price", i)).relative().flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).h(LG * LINE_HEIGHT + px(if lit { 8. } else { 6. })).rounded(px(2.)).bg(ca(0x0c0a08, 0.92)).text_color(FG)
+                                .map(|d| if lit { d.border_2().border_color(UP).text_color(UP).children(glow(UP, 0.55, 8., 1., 2., 2.)) } else { d.border_1().border_color(LINE_STRONG) })
+                                .children(lit.then(|| icon('\u{f062}', LG)))
+                                .child(price(rates, *p, LG, poe2).semibold())
+                                // Only over the open overlay: the game keeps its mouse.
+                                .on_hover(cx.listener(move |_, on: &bool, _, cx| cx.emit(OverEvent::Tip(on.then(|| name.clone())))))
+                                .child(places.note_with(if lit { 9. } else { 1. }, if lit { 9. } else { 1. }))).into_any_element()
+                    });
+                    let around = (*priced && pays.as_ref().is_some_and(|p| is_best(&p.1))).then(|| at(text).border_2().border_color(UP).rounded(px(2.)).children(glow(UP, 0.45, 8., 1., 2., 2.)).child(places.note_with(9., 9.)).into_any_element());
+                    row.keys.iter().map(|k| mark(k, places)).chain(around).chain(chip).collect::<Vec<_>>()
+                }).collect()
+            }
+            Some(Seen::Rumours { right, lines, best }) => lines.iter().enumerate().map(|(i, (at, r))| {
+                div().absolute().right(relative(*right as f32)).top(relative((at.y + at.height / 2.) as f32)).h_0().flex().items_center().child(match r {
+                    Some(r) => rated(false).child(div().flex_none().text_color(MAP).child(r.map.as_str())).child(mods(r)).child(tier(&r.rating, *best == Some(i), false)),
+                    None => rated(false).child(div().text_color(FAINT).child("Can't read this one")),
+                }.child(places.note())).into_any_element()
+            }).collect(),
+            Some(Seen::Map { title, rect, mods: under, rumour }) => {
+                let said = match rumour {
+                    Some(r) => rated(true).child(div().flex_none().text_color(MAP).child(r.name.as_str())).child(mods(r)).child(tier(&r.rating, false, true)),
+                    None => rated(true).child(div().flex_none().text_color(MAP).child(title.clone())).child(div().text_color(FAINT).child("not rated")),
+                }.child(places.note());
+                let right = |p: &Place| p.x + p.width;
+                vec![match under {
+                    // Beside the tooltip, clear of the mouse on the island above it.
+                    Some(m) => beside(right(rect).max(right(m)), rect.y + rect.height / 2.).pl(all.height * 0.04).child(said),
+                    None => div().absolute().left(relative((rect.x + rect.width / 2.) as f32)).bottom(relative((1. - rect.y) as f32)).pb(px(8.)).w_0().flex().justify_center().child(said),
+                }.into_any_element()]
+            }
+        }
+    }
+}
+
+const MAP: Rgba = c(0xe8d3a0);
+
+fn at(r: &Place) -> Div { div().absolute().left(relative(r.x as f32)).top(relative(r.y as f32)).w(relative(r.width as f32)).h(relative(r.height as f32)) }
+/// Starts at a point, centred on its height.
+fn beside(x: f64, y: f64) -> Div { div().absolute().left(relative(x as f32)).top(relative(y as f32)).h_0().flex().items_center() }
+
+fn mark(k: &rune::Key, places: &Places) -> AnyElement {
+    let round = |size: f32, off: f32| div().absolute().top(px(off)).right(px(off)).size(px(size)).rounded_full().flex().items_center().justify_center();
+    at(&k.rect).rounded(px(2.)).map(|d| match k.mark {
+        // Dimmed, with a slash from corner to corner.
+        Mark::Carried => d.child(div().absolute().inset_0().overflow_hidden().rounded(px(2.)).bg(ca(0x050404, 0.62)).child(slash(BAD_FG)))
+            .child(ring(1., 1., BAD_LINE, 2.)),
+        Mark::Valuable => d.children(glow(GOLD_HI, 0.55, 10., 2., 2., 0.)).child(ring(3., 3., ca(0x0a0806, 0.85), 2.)).child(ring(2., 2., GOLD_HI, 2.)),
+        Mark::New => d.child(div().absolute().left(relative(0.18)).right(relative(0.18)).bottom(px(-5.)).h(px(2.)).rounded(px(1.)).bg(c(0x6fd36f)).shadow(vec![shadow(0., 0., 2., 0., c(0), false)])),
+    }).children(if k.top_pick {
+        Some(round(20., -9.).shadow(vec![shadow(0., 0., 4., 0., c(0), false)]).child(star_ground().absolute().inset_0().size_full()).child(icon('\u{f005}', XS).relative().text_color(STAR)))
+    } else if k.rune_id.is_none() {
+        Some(round(16., -8.).bg(ca(0x0c0a08, 0.9)).border_1().border_color(LINE_STRONG).body(XS).line_height(XS).bold().text_color(DIM).child("?"))
+    } else { None }).child(places.note_with(14., 14.)).into_any_element()
+}
+
+/// The game's look: gold Fontin on black.
+fn rated(big: bool) -> Div {
+    div().relative().flex().flex_none().items_center().whitespace_nowrap().rounded(px(2.)).bg(ca(0x0c0a08, 0.9)).border_1().border_color(LINE_STRONG).shadow(panel_shadow()).text_color(GOLD)
+        .map(|d| if big { d.body(XL).line_height(XL * LINE_HEIGHT).gap(px(10.)).pt(px(6.)).pr(px(6.)).pb(px(6.)).pl(px(12.)).max_w(px(640.)) } else { d.body(LG).line_height(LG * LINE_HEIGHT).gap(px(6.)).pt(px(2.)).pr(px(3.)).pb(px(2.)).pl(px(7.)).max_w(px(416.)) })
+}
+fn mods(r: &Rumour) -> Div { div().min_w_0().truncate().text_color(DIM).child(r.mods.clone()) }
+fn tier(rating: &str, best: bool, big: bool) -> Div {
+    let colour = match rating.trim().chars().next().map(|c| c.to_ascii_uppercase()) { Some('S') => c(0xf480f6), Some('A') if rating.contains('+') => c(0xffec6e), Some('A') => c(0x78d878), Some('B') => c(0x60b0e8), Some('D') => c(0xd66060), _ => c(0xb0b0b0) };
+    div().relative().flex_none().flex().items_center().justify_center().gap(px(4.)).rounded(px(2.)).label(if big { XL } else { LG }).bg(PANEL_SOLID).border_1().border_color(if best { FRAME_HI } else { FRAME }).text_color(colour)
+        .map(|d| if big { d.min_w(px(40.)).px(px(8.)).py(px(2.)) } else { d.min_w(px(26.)).px(px(5.)).py(px(1.)) })
+        .when(best, |d| d.children(glow(GOLD_HI, 0.45, 6., 0., 2., 1.)).child(icon('\u{f005}', LG).text_color(STAR)))
+        .child(rating.to_owned())
+}
+
+/// What a key asks the reader, off the drawing thread.
+type Reply = Option<Result<String, String>>;
+pub(crate) fn value(r: Reply) -> Result<Value, String> { r.unwrap_or(Ok("null".into())).map(|t| serde_json::from_str(&t).unwrap_or_default()) }
+
+impl Over {
+    /// Read once: again while it watches, off when one read is up already.
+    pub(crate) fn expedition_read(&mut self, cx: &mut Context<Self>) {
+        let ask = self.from.ask.clone();
+        self.asked_for(cx, move || {
+            let is = value(ask("runeshape-scan-status", &Value::Null))?;
+            let op = match (is["running"] == true, is["once"] == true, is["paused"] == true) { (true, false, _) => "reread", (true, true, false) => "stop", _ => "start" };
+            value(ask(&format!("runeshape-scan-{op}"), &if op == "start" { json!({ "once": true }) } else { Value::Null }))
+        }, |_, _, _| {});
+    }
+    /// The rune under the mouse, by its cell or by a socketed one's tooltip.
+    pub(crate) fn expedition_carry(&mut self, cx: &mut Context<Self>) {
+        let ask = self.from.ask.clone();
+        let tip = { let ask = ask.clone(); move || value(ask("runeshape-scan-tooltip", &Value::Null)) };
+        let by_tip = move |o: &mut Over, cx: &mut Context<Over>| o.asked_for(cx, tip, |o, is, cx| {
+            let lines: Vec<String> = serde_json::from_value(is["lines"].clone()).unwrap_or_default();
+            let Some(r) = rune::of_tooltip(&lines) else { return cx.emit(OverEvent::Say { text: "No rune under the mouse: hover a gilded rune or a socketed rune's tooltip".into(), undo: false }) };
+            let on = o.toggle(&r.id, cx);
+            cx.emit(OverEvent::Say { text: if on { format!("{}: taking to the next Remnant", r.name) } else { format!("{}: off the list", r.name) }, undo: false });
+        });
+        if !matches!(self.expedition.seen, Some(Seen::Combos { .. })) { return by_tip(self, cx) }
+        self.asked_for(cx, move || value(ask("runeshape-scan-cursor", &Value::Null)), move |o, at, cx| {
+            match at["x"].as_f64().zip(at["y"].as_f64()).and_then(|(x, y)| o.expedition.key_at(x, y)) { Some(id) => { o.toggle(&id, cx); } None => by_tip(o, cx) }
+        });
+    }
+    /// A right-click on a gilded rune: taken, or not after all.
+    pub(crate) fn expedition_click(&mut self, at: &Value, cx: &mut Context<Self>) {
+        if let Some(id) = at["x"].as_f64().zip(at["y"].as_f64()).and_then(|(x, y)| self.expedition.key_at(x, y)) { self.toggle(&id, cx); }
+    }
+    pub(crate) fn expedition_reset(&mut self, cx: &mut Context<Self>) {
+        let was = carried(self.from.settings.borrow().widget(KIND));
+        if was.is_empty() { return }
+        self.expedition.before = Some(was);
+        self.carry(vec![], cx);
+        cx.emit(OverEvent::Say { text: "Taking to the next Remnant: list cleared".into(), undo: true });
+    }
+    /// Undo on the note that the list was cleared.
+    pub fn undo(&mut self, cx: &mut Context<Self>) { if let Some(l) = self.expedition.before.take() { self.carry(l, cx) } }
+
+    /// True: it's on the list now.
+    fn toggle(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
+        let mut list = carried(self.from.settings.borrow().widget(KIND));
+        let was = list.len();
+        list.retain(|c| c != id);
+        let on = list.len() == was;
+        if on { list.push(id.into()) }
+        self.carry(list, cx);
+        on
+    }
+    fn carry(&mut self, list: Vec<String>, cx: &mut Context<Self>) {
+        if let Some(w) = self.from.settings.borrow_mut().widget_mut(KIND) { w["carried"] = json!(list) }
+        cx.emit(OverEvent::Settings);
+        self.known(cx);
+    }
+    /// The Combinations table, read anew with each start: the app may have got a newer one.
+    pub(crate) fn want_table(&mut self, cx: &mut Context<Self>) {
+        let file = self.from.file.clone();
+        cx.spawn(async move |this, cx| {
+            let Some(t) = cx.background_executor().spawn(async move { Table::parse(&file(TABLE)?) }).await else { return };
+            let _ = this.update(cx, |o, cx| { o.expedition.table(t); o.known(cx) });
+        }).detach();
+    }
+}
