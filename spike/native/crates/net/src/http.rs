@@ -111,6 +111,7 @@ impl<T: Transport + ?Sized> Transport for std::sync::Arc<T> {
 }
 
 /// Where a redirect leads: one of our sites and a path there, or nowhere we go.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn hop(host: &str, to: &str) -> Option<(String, String)> {
     let to = to.split('#').next()?;
     if to.starts_with('/') && !to.starts_with("//") { return Some((host.into(), to.into())) }
@@ -121,6 +122,7 @@ fn hop(host: &str, to: &str) -> Option<(String, String)> {
 }
 
 /// The header lines of a request, its cookies aside.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn head(req: &Request) -> String {
     let usual: &[(&str, &str)] = if req.body.is_some() { &[("Accept", "application/json"), ("Content-Type", "application/json")] } else { &[("Accept", "*/*")] };
     let usual = usual.iter().filter(|(k, _)| !req.headers.iter().any(|(own, _)| own.eq_ignore_ascii_case(k))).copied();

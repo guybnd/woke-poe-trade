@@ -298,11 +298,6 @@ impl PriceBook {
         out
     }
 
-    /// The first variant listed.
-    pub fn first_variant(&self, ns: &str, name: &str) -> Option<Row> {
-        self.variants(ns, name).into_iter().next()
-    }
-
     /// An item known only by name: its plain row, else a map drop's row for
     /// one listed by level, else its first variant,
     /// never a PoE 2 unique's runic copy while it has a row on its own base.

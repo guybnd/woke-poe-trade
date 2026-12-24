@@ -71,17 +71,6 @@ impl Reports {
             "game": if (self.poe2)() { "poe2" } else { "poe1" }
         })
     }
-    /// From here on a panic anywhere in the app leaves a report.
-    pub fn catch_panics(self: &Arc<Self>) {
-        let (this, usual) = (Arc::downgrade(self), std::panic::take_hook());
-        std::panic::set_hook(Box::new(move |info| {
-            if let Some(this) = this.upgrade() {
-                let said = info.payload().downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| info.payload().downcast_ref::<String>().cloned()).unwrap_or_default();
-                this.broke("main-error", &format!("Error in the app: {said}"), &format!("{info}\n{}", std::backtrace::Backtrace::force_capture()));
-            }
-            usual(info);
-        }));
-    }
 
     fn unseen(&self) -> Vec<Value> {
         self.files().iter().filter_map(|f| self.read(f.strip_suffix(".json")?)).filter(|r| r["seen"] != true && r["session"] != json!(self.session)).collect()

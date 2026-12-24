@@ -429,11 +429,6 @@ impl Client {
         lock(&self.0.pages).clear();
     }
 
-    /// When the last trade search went out (ms since 1970; 0: none yet).
-    pub fn last_search_at(&self) -> f64 {
-        *lock(&self.0.last_search)
-    }
-
     /// Runs `work` with this client on a thread of its own.
     pub(crate) fn job<T: Send + 'static>(&self, work: impl FnOnce(&Arc<Inner>, &Cancel) -> Result<T, String> + Send + 'static) -> Job<T> {
         let inner = self.0.clone();

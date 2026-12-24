@@ -94,6 +94,18 @@ pub fn base64(bytes: &[u8]) -> String { sixes(bytes, *b"+/", true) }
 /// For links and codes: `-` and `_`, and nothing at the end.
 pub fn base64_url(bytes: &[u8]) -> String { sixes(bytes, *b"-_", false) }
 
+/// Both alphabets; whatever else is in it is skipped.
+pub fn from_base64(s: &str) -> Vec<u8> {
+    let (mut out, mut bits, mut have) = (Vec::with_capacity(s.len() * 3 / 4), 0u32, 0);
+    for b in s.bytes() {
+        let v = match b { b'A'..=b'Z' => b - b'A', b'a'..=b'z' => b - b'a' + 26, b'0'..=b'9' => b - b'0' + 52, b'+' | b'-' => 62, b'/' | b'_' => 63, _ => continue };
+        bits = bits << 6 | u32::from(v);
+        have += 6;
+        if have >= 8 { have -= 8; out.push((bits >> have) as u8) }
+    }
+    out
+}
+
 /// Text for a Windows call, with its end.
 #[cfg(windows)]
 pub fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> { std::os::windows::ffi::OsStrExt::encode_wide(s.as_ref()).chain([0]).collect() }
@@ -122,6 +134,7 @@ mod tests {
         assert_eq!((base36(0), base36(35), base36(36), base36(u32::MAX)), ("0".into(), "z".into(), "10".into(), "1z141z3".into()));
         for (bytes, plain, url) in [(&b""[..], "", ""), (b"a", "YQ==", "YQ"), (b"ab", "YWI=", "YWI"), (b"abc", "YWJj", "YWJj"), (&[0xfb, 0xff, 0xfe], "+//+", "-__-")] {
             assert_eq!((base64(bytes).as_str(), base64_url(bytes).as_str()), (plain, url));
+            assert_eq!((from_base64(plain), from_base64(url)), (bytes.to_vec(), bytes.to_vec()));
         }
     }
 }

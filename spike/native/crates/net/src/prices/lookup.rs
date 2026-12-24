@@ -3,7 +3,6 @@
 use super::book::{Found, PriceBook, Query};
 use super::variable::is_variable;
 use crate::js;
-use woke_core::GameData;
 use woke_core::data::{BaseType, Namespace};
 use woke_core::parser::item::{ItemInfluence, ItemRarity, ParsedItem};
 use woke_core::parser::meta::{ItemCategory, is_corpse};
@@ -88,15 +87,6 @@ pub fn flasks_variant(count: f64) -> String {
     format!("{} Flask{}", js::num(count), if count == 1.0 { "" } else { "s" })
 }
 
-/// The flask count on a Mageblood's own mod line.
-pub fn mageblood_flasks(lines: &[&str]) -> Option<f64> {
-    lines.iter().find_map(|l| {
-        let (n, rest) = l.strip_prefix("Leftmost ")?.split_once(' ')?;
-        let known = ["Magic Utility Flask constantly appl", "Magic Utility Flasks constantly appl"].iter().any(|t| rest.starts_with(t));
-        n.parse::<u32>().ok().filter(|_| known).map(f64::from)
-    })
-}
-
 /// An identified Forbidden Flame's or Flesh's row: its notable, with the jewel's name.
 pub fn forbidden_query(jewel: &str, lines: &[&str]) -> Option<Query> {
     if !FORBIDDEN_JEWELS.contains(&jewel) {
@@ -141,14 +131,6 @@ fn is_vaal(b: &BaseType) -> bool {
 }
 fn is_transfigured(b: &BaseType) -> bool {
     b.gem.as_ref().is_some_and(|g| g.transfigured == Some(true))
-}
-
-/// "Vaal Ice Nova (Ice Nova of Frostbolts)" for a transfigured gem whose own
-/// gem has a Vaal form.
-pub fn vaal_transfigured_name(data: &GameData, gem: &BaseType) -> Option<String> {
-    let normal = gem.gem.as_ref().filter(|_| is_transfigured(gem))?.normal_variant.as_ref()?;
-    let vaal = data.items_by_ref(Namespace::Gem, &format!("Vaal {normal}"))?.into_iter().next()?;
-    is_vaal(&vaal).then(|| format!("{} ({})", vaal.ref_name, gem.ref_name))
 }
 
 /// The gem's poe.ninja name. A Vaal gem's copy names both its forms.

@@ -22,4 +22,9 @@ from there.
 - `setup`'s `write_atomic` also takes "busy" for held, and tells which call failed.
 - `pob`'s error words: the page looks for its codes, which are fewer than Node's.
 - `num::round` and `num::half_up`: they differ just under a half.
-- The base64 readers of `pob`, `net` and `loot`: each forgives other things.
+- `net`'s reader of a travel pass and `loot`'s of a shared code: they refuse
+  what isn't base64, each in its own way, where `text::from_base64` skips it.
+- `price::maps::num` and `pob::text::show`: no "1e+21", unlike `net`'s `num`;
+  `loot`'s `num` goes through ryu-js, on which the filter's bytes depend.
+- `loot`'s `number`: it reads "Infinity", `core`'s doesn't.
+- `price`'s `fixed`: it finds a half by scaling, `net`'s in the exact digits.

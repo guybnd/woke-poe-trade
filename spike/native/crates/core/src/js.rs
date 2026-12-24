@@ -96,10 +96,6 @@ pub fn ser_slice<S: Serializer>(x: &[f64], s: S) -> Result<S::Ok, S::Error> {
     s.collect_seq(x.iter().map(|&x| Num(x)))
 }
 
-pub fn ser_pair<S: Serializer>(x: &[f64; 2], s: S) -> Result<S::Ok, S::Error> {
-    ser_slice(x, s)
-}
-
 pub fn ser_opt_pair<S: Serializer>(x: &Option<[f64; 2]>, s: S) -> Result<S::Ok, S::Error> {
     x.map(|x| x.map(Num)).serialize(s)
 }
