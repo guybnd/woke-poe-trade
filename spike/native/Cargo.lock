@@ -7333,6 +7333,7 @@ dependencies = [
  "woke-screen",
  "woke-settings",
  "woke-setup",
+ "woke-signin",
  "woke-ui",
  "woke-web",
 ]
@@ -7485,6 +7486,7 @@ dependencies = [
  "regex",
  "serde_json",
  "sha2",
+ "url",
  "webview2-com",
  "windows 0.62.2",
  "woke-net",
@@ -7570,6 +7572,19 @@ dependencies = [
  "woke-loot",
  "woke-prefs-lock",
  "woke-settings",
+]
+
+[[package]]
+name = "woke-signin"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "windows 0.62.2",
+ "woke-background",
+ "woke-core",
+ "woke-net",
+ "woke-pages",
+ "woke-web",
 ]
 
 [[package]]

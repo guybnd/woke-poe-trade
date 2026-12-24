@@ -228,7 +228,7 @@ mod tests {
     use std::sync::mpsc::{Receiver, channel};
     use std::time::{Duration, Instant};
     use woke_core::{Game, GameData, parse};
-    use woke_price::tables::Tables;
+    use woke_price::{Options, tables::Tables};
 
     const RING: &str = "Item Class: Rings\r\nRarity: Unique\r\nTwo-Stone Ring\r\n--------\r\nItem Level: 85\r\n--------\r\nUnidentified\r\n";
     fn public() -> PathBuf {

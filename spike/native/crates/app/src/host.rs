@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::thread::ThreadId;
 use std::time::Duration;
-use woke_background::Background;
+use woke_background::{Background, PcClock, Signed};
 use woke_core::Game;
 use woke_net::Client;
 use woke_net::http::{Transport, WinHttp};
@@ -128,6 +128,7 @@ impl woke_background::Events for Events {
         }
         self.mouths.say(&woke_pages::event(name, payload))
     }
+    fn log(&self, line: &str) { let _ = self.tell.unbounded_send(Word::Log(line.into())); }
 }
 
 /// What only the app can do for the settings and the setup window.
@@ -227,7 +228,14 @@ impl Host {
     }
     fn make_desk(&self, poe2: bool, client: Option<Client>, sight: Option<Arc<Sight>>) -> Desk {
         let events: Arc<dyn woke_background::Events> = Arc::new(Events { mouths: self.mouths.clone(), tell: self.tell.clone(), host: Arc::default() });
-        let background = Arc::new(Background::new(paths::kept(), if poe2 { woke_background::Game::Poe2 } else { woke_background::Game::Poe1 }, events));
+        let background = Background::new(paths::kept(), if poe2 { woke_background::Game::Poe2 } else { woke_background::Game::Poe1 }, events);
+        // Stash, sales and your character, on the app's one login.
+        let login = client.as_ref().and_then(|_| crate::web::login().ok());
+        let background = Arc::new(match &login {
+            Some(l) => background.signed(Signed { transport: l.transport(), login: Arc::new(l.clone()), clock: Arc::new(PcClock) }),
+            None => background,
+        });
+        if let Some(l) = &login { l.follow(&background) }
         background.start();
         if let Some(c) = &client { c.watch(Arc::new(Counted(background.clone()))) }
         // Links to builds lead to other sites, and never with the login.

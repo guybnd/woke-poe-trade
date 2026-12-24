@@ -117,7 +117,7 @@ impl woke_screen::Game for Game {
     fn cursor(&self) -> (i32, i32) { WORLD.read().unwrap().cursor }
     fn shot(&self, part: Rect) -> Result<Image, String> {
         let w = WORLD.read().unwrap();
-        Ok(match &w.screen { Some(s) => s.crop(part), None => Image { w: part.w, h: part.h, data: vec![0; (part.w * part.h * 4) as usize] } })
+        Ok(match &w.screen { Some(s) => s.crop(part), None => Image { w: part.w, h: part.h, data: vec![0; (part.w * part.h * 4) as usize].into() } })
     }
 }
 fn picture(file: &str) -> Option<Image> {
@@ -125,7 +125,7 @@ fn picture(file: &str) -> Option<Image> {
     let (w, h) = (img.width() as i32, img.height() as i32);
     let mut data = img.into_raw();
     for p in data.as_chunks_mut::<4>().0 { p.swap(0, 2) }
-    Some(Image { w, h, data })
+    Some(Image { w, h, data: data.into() })
 }
 
 // ---- the parts ----

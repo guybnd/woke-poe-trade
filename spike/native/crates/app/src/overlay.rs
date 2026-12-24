@@ -37,7 +37,7 @@ use woke_core::parser::item::ItemRarity;
 use woke_core::{BaseType, Game, GameData, Namespace, ParsedItem};
 use woke_filter_ui::{CardEvent, Disk, Editor, EditorEvent, Filter, FilterEvent, ItemCard};
 use woke_net::art::Pictures;
-use woke_net::http::{Transport, WinHttp};
+use woke_net::http::Transport;
 use woke_net::prices::clusters::Clusters;
 use woke_net::prices::store::Prices;
 use woke_net::{Client, ClientOptions};
@@ -148,7 +148,7 @@ impl Books {
 
 /// The trade client and price book of one game.
 pub fn market(poe2: bool, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
-    let client = Client::new(ClientOptions { poe2, ..Default::default() })?;
+    let client = Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?);
     let prices = Prices::new(&client, paths::kept(), paths::data().join("data"), changed);
     Ok(Market { client, prices: Arc::new(prices) })
 }
@@ -273,7 +273,7 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, _| t.shut()); self.close(cx); self.last = None; self.books = None; self.market = None; self.forget_filter(); self.marks_clear(cx) }
+            Event::GameGone => { (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.market = None; self.forget_filter(); self.marks_clear(cx) }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
                 self.marks_front(game || overlay, cx);
@@ -377,6 +377,12 @@ impl Overlay {
         let s = self.settings.borrow();
         let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
         crate::tray::set(crate::tray::Now { found: self.found, key: text("overlayKey"), icon: text("appIcon") });
+    }
+    /// The price check's hammer: with its key, as the player set it.
+    fn craft_help(&self) -> Option<SharedString> {
+        let s = self.settings.borrow();
+        let key = match &s.widget("woke-craft")["hotkey"] { serde_json::Value::Null if s.widget("woke-craft").is_null() => "Alt + C", k => k.as_str().unwrap_or("") };
+        s.widget_on("woke-craft").then(|| if key.is_empty() { "Craft this item: try currency on it".into() } else { format!("Craft this item: try currency on it ({key} on an item in game)").into() })
     }
     fn pin_key(&self) -> Option<String> { self.settings.borrow().widget("price-check")["wokePinKey"].as_str().filter(|k| !k.is_empty()).map(Into::into) }
     fn docked(&mut self, e: &DockEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -932,6 +938,7 @@ impl Overlay {
             PanelEvent::Leagues(act) => this.league_act(*act, cx),
             PanelEvent::TourOver => this.tour_over(),
             PanelEvent::Close => this.shut(cx),
+            PanelEvent::Craft { text, at } => this.craft(text, *at, cx),
             // `hear` has the window it needs.
             PanelEvent::Check(_) => {}
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
@@ -939,6 +946,14 @@ impl Overlay {
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
             PanelEvent::Chat { text, from } => { this.whisper = Some((from.clone(), text.clone())); platform::send(Cmd::Chat { text: text.clone(), idle: false }) }
         })
+    }
+
+    /// Craft on the checked item, as its own key's copy would open it. The tools don't show under a price check.
+    fn craft(&mut self, text: &str, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let at = ((f32::from(at.x) * self.scale) as i32, (f32::from(at.y) * self.scale) as i32);
+        if !game_actions::hand(game_actions::item("woke-craft-item", text, at, (0, 0), true, Instant::now())) { return self.say("no tools to open Craft in".into()) }
+        if !self.pinned { self.close(cx) }
+        platform::send(Cmd::OpenOverlay);
     }
 
     /// From the card to the window, with a search.
@@ -1072,8 +1087,11 @@ impl Overlay {
                 return Some(View::Odd(odd));
             }
         };
+        // The picture under the mouse at the key press, for which unique an unidentified one is.
+        let host = self.host.clone();
+        let art: woke_panel::ArtLook = Arc::new(move |args| host.ask("unid-art-guess", &args).and_then(Result::ok).and_then(|a| serde_json::from_str(&a).ok()).unwrap_or_default());
         Some(View::Check(cx.new(|cx| {
-            let mut panel = Panel::new(kit, check, league, cx).with_web(web).with_unid(cx);
+            let mut panel = Panel::new(kit, check, league, cx).with_web(web).with_art(art).with_unid(cx);
             if let Some((m, s)) = market { panel = panel.with_market(m).with_prices(s, cx) }
             panel.set_pinned(pinned, cx);
             panel.stays_open(stays);
@@ -1361,8 +1379,7 @@ impl Render for Overlay {
 /// The internet, or a test's saved answers.
 fn internet(offline: bool) -> Option<Arc<dyn Transport>> {
     if offline { return None }
-    if let Some(saved) = woke_net::saved::Saved::wanted() { return Some(Arc::new(saved)) }
-    WinHttp::new(woke_net::client::USER_AGENT).ok().map(|h| Arc::new(h) as Arc<dyn Transport>)
+    crate::web::connection().ok()
 }
 
 /// Fonts, art, and where item pictures come from.
@@ -1434,8 +1451,9 @@ pub fn run(args: &[String]) {
             ];
             let marks = marks::new(host.clone(), settings.clone(), window, cx);
             let web = cx.new(Web::new);
-            let _web = cx.subscribe(&web, |this: &mut Overlay, _, e: &WebEvent, cx| match e {
+            let _web = cx.subscribe_in(&web, window, |this: &mut Overlay, _, e: &WebEvent, w, cx| match e {
                 WebEvent::SignIn(how) => this.signed_in(*how, cx),
+                WebEvent::Expired(words) => { this.say(words.to_string()); this.note(*words, w, cx) }
                 WebEvent::Log(line) => this.say(line.clone()),
             });
             let tools = cx.new(|cx| Tools::new(settings.clone(), host.clone(), cx));

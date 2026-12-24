@@ -1,0 +1,141 @@
+//! The app's own trade client and background work, each game's, on the one
+//! login: what they see of it as it comes, ends and goes.
+mod rig;
+mod site;
+use rig::*;
+use serde_json::{Value, json};
+use site::*;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use woke_background::{Background, Game, PcClock, Signed};
+use woke_net::client::Search;
+use woke_net::{Client, ClientOptions};
+use woke_signin::*;
+
+struct App { client: Client, back: Arc<Background>, said: Arc<Mutex<Vec<(String, Value)>>> }
+
+fn app(r: &Rig, game: Game) -> App {
+    let said = Arc::new(Mutex::new(vec![]));
+    let to = said.clone();
+    let events = move |name: &str, v: Value| to.lock().unwrap().push((name.to_string(), v));
+    let signed = Signed { transport: r.login.transport(), login: Arc::new(r.login.clone()), clock: Arc::new(PcClock) };
+    let back = Arc::new(Background::new(r.dir.join("kept"), game, Arc::new(events)).signed(signed));
+    App { client: Client::on(ClientOptions { poe2: game == Game::Poe2, ..Default::default() }, r.login.transport()), back, said }
+}
+impl App {
+    fn ask(&self, op: &str, args: Value) -> Value { self.back.answer(op, &args).expect("one of its ops").expect("an answer") }
+    fn who(&self) -> Value { self.ask("stash-auth-status", json!({})) }
+    /// A trade search's first listing: signed in, it comes with a travel pass.
+    fn pass(&self) -> Option<String> {
+        self.client.clear_trade_cache();
+        let found = self.client.search(Search { body: json!({ "query": {} }), league: "L".into(), fresh: true, ..Default::default() }).wait().unwrap();
+        let rows = self.client.fetch(found.id.clone(), found.result.clone(), true).wait().unwrap();
+        rows[0].hideout_token.as_ref().map(|t| t.to_string())
+    }
+}
+const GAMES: [(Game, &str); 2] = [(Game::Poe1, "/api/trade/"), (Game::Poe2, "/api/trade2/")];
+
+#[test]
+fn a_sign_in_from_net_worth_is_everyones() {
+    for (game, trade) in GAMES {
+        let r = start(&Site::new(), folder("net-worth"), QUICK);
+        let a = Arc::new(app(&r, game));
+        assert_eq!(a.who()["signedIn"], false);
+        assert_eq!(a.pass(), None);
+        let it = a.clone();
+        let over = std::thread::spawn(move || it.ask("stash-sign-in", json!({})));
+        r.window(1);
+        r.site.session("new", Some("Made#0001"));
+        r.shown.says(Seen::Login("new".into()));
+        assert_eq!(over.join().unwrap(), json!({ "signedIn": true, "account": "Made#0001" }));
+        assert_eq!(a.ask("stash-auth-status", json!({ "verify": true })), json!({ "signedIn": true, "account": "Made#0001" }));
+        // Trade, sales and the character all go with it.
+        std::thread::sleep(Duration::from_millis(20));
+        assert_eq!(a.pass().as_deref(), Some("made.up.pass"));
+        assert!(r.site.asked(trade).iter().rev().take(2).all(|c| c.cookie.as_deref() == Some("new")));
+        let sales = a.ask("trade-history", json!({ "league": "L", "read": "manual" }));
+        assert!(sales["error"].is_null(), "{sales}");
+        a.ask("character-sync", json!({ "read": "now" }));
+        for path in ["/history/", "/character-window/"] {
+            let calls = r.site.asked(path);
+            assert!(!calls.is_empty() && calls.iter().all(|c| c.cookie.as_deref() == Some("new")), "{path} {calls:?}");
+        }
+        // Net worth's sign-out is everyone's too.
+        assert_eq!(a.ask("stash-sign-out", json!({})), json!({ "signedIn": false, "account": null }));
+        assert_eq!((r.login.status(), a.pass(), r.kept()), (Status::Out, None, None));
+    }
+}
+
+#[test]
+fn a_sign_in_from_a_price_check_is_net_worths_too() {
+    for (game, _) in GAMES {
+        // As after the first start with a login kept from before.
+        let r = signed_in("price-check");
+        let a = app(&r, game);
+        assert_eq!(a.who()["signedIn"], false);
+        r.login.tell(&a.back);
+        assert_eq!(a.who(), json!({ "signedIn": true, "account": "Made#0001" }));
+        assert_eq!(a.ask("personal-flag", json!({}))["signedIn"], true);
+        // Told again it says nothing more.
+        let n = a.said.lock().unwrap().len();
+        r.login.tell(&a.back);
+        assert_eq!(a.said.lock().unwrap().len(), n);
+        // Ended, then good again, then out.
+        r.site.end("good");
+        r.login.check();
+        r.login.tell(&a.back);
+        assert_eq!(a.who()["signedIn"], false);
+        assert_eq!(a.ask("stash-reader-status", json!({}))["error"]["kind"], "signed-out");
+        r.site.session("good", Some("Made#0001"));
+        r.login.check();
+        r.login.tell(&a.back);
+        assert_eq!(a.who()["signedIn"], true);
+        r.login.sign_out().unwrap();
+        r.login.tell(&a.back);
+        assert_eq!((a.who()["signedIn"].clone(), a.ask("personal-flag", json!({}))["signedIn"].clone()), (json!(false), json!(false)));
+    }
+}
+
+#[test]
+fn a_private_profile_is_not_signed_out() {
+    for (game, _) in GAMES {
+        let r = signed_in("private");
+        let a = app(&r, game);
+        r.login.tell(&a.back);
+        r.site.set(|w| w.private = true);
+        a.ask("stash-reader-config", json!({ "league": "L" }));
+        let c = a.ask("character-sync", json!({ "read": "now" }));
+        assert_eq!(c["error"], "pathofexile.com answered 403.");
+        let list = a.ask("stash-tab-list", json!({}));
+        assert_eq!(list["error"], "pathofexile.com answered 403.");
+        assert_eq!((a.who()["signedIn"].clone(), r.login.status()), (json!(true), me()));
+        // The same answers once the login has ended.
+        r.site.end("good");
+        // A question from just before may still be under way: its answer is of then.
+        until("noticed", || r.login.check() == Status::Expired);
+        a.ask("stash-tab-list", json!({}));
+        assert_eq!(a.who()["signedIn"], false);
+        assert_eq!(a.pass(), None);
+    }
+}
+
+#[test]
+fn travel_goes_with_the_login() {
+    for (game, trade) in GAMES {
+        let r = signed_in("travel");
+        let a = app(&r, game);
+        a.client.travel("made.up.pass").expect("a request").wait().unwrap();
+        let call = r.site.asked(&format!("{trade}whisper")).pop().expect("a call");
+        assert_eq!((call.host.as_str(), call.cookie.as_deref()), ("www.pathofexile.com", Some("good")));
+        assert!(matches!(a.client.trips().get("made.up.pass"), Some(woke_net::travel::Trip::Travelling(_))));
+    }
+}
+
+#[test]
+fn both_games_in_turn_on_one_login() {
+    let r = signed_in("turns");
+    let (one, two) = (app(&r, Game::Poe1), app(&r, Game::Poe2));
+    assert!(one.pass().is_some() && two.pass().is_some());
+    r.login.sign_out().unwrap();
+    assert!(one.pass().is_none() && two.pass().is_none());
+}

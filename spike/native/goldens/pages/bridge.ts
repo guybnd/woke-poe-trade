@@ -173,6 +173,17 @@ const CHANNEL = `(() => {
 })();
 `
 
+// WOKE_HIDDEN=1: as a page in a hidden window has it (measured in Chromium): no
+// frames, repeating timers once a second at most, and nothing comes into view.
+const HIDDEN = `(() => {
+  for (const [k, v] of [['hidden', true], ['visibilityState', 'hidden']]) Object.defineProperty(document, k, { get: () => v })
+  window.requestAnimationFrame = () => 0
+  const every = window.setInterval
+  window.setInterval = (f, ms, ...a) => every(f, Math.max(1000, ms ?? 0), ...a)
+  window.IntersectionObserver = class { observe () {} unobserve () {} disconnect () {} takeRecords () { return [] } }
+})();
+`
+
 export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   if (!HOST) throw new Error('Start this through run.sh')
   // Before today's parts take hold of them.
@@ -215,7 +226,7 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
     if (SHIM && (bare === '/index.html' || bare === '/')) {
       // Today's app takes Escape before the page hears it, and so does the page
       // script; the fake app doesn't, and specs close menus with it.
-      const script = CHANNEL + native!.script.replace("code === 'Escape' || code === 'Ctrl + W' || code === overlayKey", 'false').replace("'wss://woke.invalid/events'", "'ws://' + location.host + '/events'")
+      const script = (process.env.WOKE_HIDDEN ? HIDDEN : '') + CHANNEL + native!.script.replace("code === 'Escape' || code === 'Ctrl + W' || code === overlayKey", 'false').replace("'wss://woke.invalid/events'", "'ws://' + location.host + '/events'")
       out = Buffer.from(out.toString('utf8').replace(/<head[^>]*>/, h => `${h}<script>${script.replaceAll('</script', '<\\/script')}</script>`))
     }
     res.statusCode = a.status

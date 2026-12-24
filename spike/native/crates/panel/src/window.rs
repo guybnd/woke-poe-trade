@@ -43,7 +43,8 @@ impl Render for Panel {
         let bulk = some(self, |t, _| t.bulk());
         let plaque = self.frame.at.get().origin.x + px(plaque_left(&self.frame, &self.title, window));
         self.fit_rate(plaque, cx);
-        let (rate, mark, note, scroll) = (self.rate_chip(), self.mark(), self.note.clone(), self.scroll.clone());
+        let (rate, note, scroll) = (self.rate_chip(), self.note.clone(), self.scroll.clone());
+        let right = [self.craft_button(cx), self.mark()].into_iter().flatten().collect::<Vec<_>>();
         let mods_spot = self.mark_spot(Stop::Mods).filter(|_| self.list_open && !self.stats().is_empty());
         let content = div().flex().flex_col().children(unid)
             .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note())
@@ -52,7 +53,7 @@ impl Render for Panel {
                     .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
                     .child(div().relative().pt(px(4.)).child(mods).children(mods_spot)))
                 .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line()));
-        shell(self, &scroll, rate, mark, content, note, window, cx)
+        shell(self, &scroll, rate, right, content, note, window, cx)
             .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() { cx.notify() } else if this.shut_save(cx) {} else if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.menu.take().is_some() || this.shut_picker(w, cx) { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
