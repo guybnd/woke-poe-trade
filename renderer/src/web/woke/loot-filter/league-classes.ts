@@ -5,7 +5,8 @@
 import { cond } from './filter-parts'
 import type { FilterCondition } from './parse'
 import type { LootCategory } from './fragment-classes'
-import type { SectionMode } from './currency-settings'
+import type { ItemEdit, SectionMode } from './currency-settings'
+import { WOMBGIFT_LEVELS } from '../shared/price-row'
 
 export interface LeagueSection { id: string, name: string, conds: FilterCondition[] }
 export const LEAGUE_SECTIONS: LeagueSection[] = [
@@ -118,9 +119,34 @@ export const LEAGUE_ROWS: LeagueRow[] = [
 // Corpses (NeverSink retirement M4a): priced by name on poe.ninja's Corpse
 // page; the names from the game data's lists, else the filter's. A guess by
 // its grade while poe.ninja has no line. Wombgifts: priced by name on
-// poe.ninja's Wombgift page (the item level a map drops), else a guess.
+// poe.ninja's Wombgift page, a row per item level it lists, else a guess.
 // The game data's list wins over this one.
 export const WOMBGIFTS = ['Mysterious Wombgift', 'Lavish Wombgift', 'Provisioning Wombgift', 'Ancient Wombgift']
+// PoE 1's levels as the filter reads them: under 68, 68 to 74, 75 to 83, 84+.
+export const WOMBGIFT_BANDS = WOMBGIFT_LEVELS.map((from, i) => {
+  const next = WOMBGIFT_LEVELS[i + 1] as number | undefined
+  const first = i === 0
+  return {
+    level: String(from),
+    text: first ? `under ${next}` : next ? `${from} to ${next - 1}` : `${from}+`,
+    conds: [...(first ? [] : [ilvl('>=', from)]), ...(next ? [ilvl('<', next)] : [])]
+  }
+})
+export const wombgiftRow = (name: string, text: string) => `${name}, item level ${text}`
+
+// What you set on a Wombgift while it was one row goes to each of its levels.
+// Null when there is nothing to move.
+export function splitGiftEdits (items: Record<string, ItemEdit>): Record<string, ItemEdit> | null {
+  const old = WOMBGIFTS.filter(n => items[n])
+  if (!old.length) return null
+  const out = { ...items }
+  for (const n of old) {
+    for (const b of WOMBGIFT_BANDS) out[wombgiftRow(n, b.text)] ??= JSON.parse(JSON.stringify(items[n]))
+    delete out[n] // eslint-disable-line @typescript-eslint/no-dynamic-delete
+  }
+  return out
+}
+
 export function wombgiftGuess (name: string): number {
   return /^Ancient /.test(name) ? 3 : 1
 }

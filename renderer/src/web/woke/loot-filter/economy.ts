@@ -21,6 +21,8 @@ export interface EconomyGroup {
   // 6-link lines.
   special?: boolean
   links?: boolean
+  // Only the row of this item level (Wombgifts: "40").
+  level?: string
 }
 
 const UNIQUE_TYPES = ['UniqueArmour', 'UniqueWeapon', 'UniqueAccessory', 'UniqueJewel', 'UniqueFlask', 'UniqueRelic', 'UniqueTincture']
@@ -129,10 +131,11 @@ function priceFinder (items: PriceItem[], rule: VariantRule = 'market', links = 
     }
   }
   const best = (list: PriceItem[]) => list.reduce((a, b) => (rule === 'drop' ? b.chaos < a.chaos : b.chaos > a.chaos) ? b : a)
-  return (types: string[], name: string, base?: string) => {
+  return (types: string[], name: string, base?: string, level?: string) => {
     for (const t of types) {
       const lines = byName.get(`${t}\u0000${name}`)
       if (!lines) continue
+      if (level) return lines.find(i => i.variant === level)
       const plain = all ? undefined : lines.find(i => !i.variant)
       if (plain) return plain
       const drop = rule !== 'safety' && !all ? lines.find(isMapDropRow) : undefined
@@ -181,7 +184,7 @@ export function priceLookup (
   }
   return memoLookup((group, base) => {
     if (!group.unique) {
-      const hit = find(group.ninja, base)
+      const hit = find(group.ninja, base, undefined, group.level)
       return hit ? point(hit) : null
     }
     // Replicas have their own rules above the unique tiers, so they never
