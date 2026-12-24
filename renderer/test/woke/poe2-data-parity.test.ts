@@ -34,7 +34,7 @@ import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 const SNAPSHOT = path.join(FIXTURES, 'poe2-parity/parse.json')
 const KINDS = path.join(FIXTURES, 'poe2-parity/kinds.json')
 const DATA = path.join(__dirname, '../../public/data/poe2')
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 // The reader can't read this old Delirium tablet (poe2-reader.test.ts).
 const KNOWN_GAPS = new Set(['TwoLineOneImplicitItem.txt'])
 
@@ -65,7 +65,7 @@ describe('PoE 2 data rebuild: real items read as before', () => {
   const now: Record<string, unknown> = {}
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     for (const f of fixtureFiles('poe2', '.txt')) {
       if (!KNOWN_GAPS.has(f)) now[f] = JSON.parse(JSON.stringify(summary(parseItem(fixture(`poe2/${f}`)))))

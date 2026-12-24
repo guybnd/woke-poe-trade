@@ -43,7 +43,6 @@ import { registry } from './widget-registry.js'
 import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { AppConfig, configReplaced, pushHostConfig, saveConfig, type Config } from '@/web/Config'
-import { handleLine } from '@/web/client-log/client-log'
 import { WokeOverlay } from '@/web/woke'
 import { isModuleOn, isWidgetTypeOn } from '@/web/woke/modules'
 import { addEssenceScanWidget } from '@/web/woke/essence-scan/widget'
@@ -81,7 +80,6 @@ const tellUsed = () => {
 
 Host.onEvent('MAIN->OVERLAY::focus-change', ({ overlay }) => { setActive(overlay) })
 Host.onEvent('MAIN->OVERLAY::visibility', ({ isVisible }) => { setUiHidden(!isVisible) })
-Host.onEvent('MAIN->CLIENT::game-log', ({ lines }) => { lines.forEach(line => { handleLine(line) }) })
 window.addEventListener('focus', tellUsed)
 window.addEventListener('blur', () => { nextTick(() => { saveConfig() }) })
 onMounted(() => {

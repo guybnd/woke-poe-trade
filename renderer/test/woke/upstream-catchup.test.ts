@@ -18,7 +18,7 @@ import { useGameReader } from '@/parser/Parser'
 import { POE2_READER } from '@/parser/poe2/steps'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 const SHIELD = `Item Class: Shields
 Rarity: Rare
@@ -78,7 +78,7 @@ describe('PoE 1: upstream parser fixes', () => {
 describe('PoE 2: 1.0 items, uniques and stats from the trade site', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(() => {

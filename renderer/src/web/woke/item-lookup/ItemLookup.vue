@@ -167,11 +167,10 @@ const tabOptions = computed(() => [
 ])
 
 const urls = computed(() => {
-  const language = AppConfig().language
   const out: Partial<Record<PanelTab, string>> = {}
   const { item } = props.request
   if (item) {
-    for (const t of itemTabs.value) out[t] = lookupUrl(t, item, language)
+    for (const t of itemTabs.value) out[t] = lookupUrl(t, item)
   }
   if (page.value) out.page = page.value.url
   return out

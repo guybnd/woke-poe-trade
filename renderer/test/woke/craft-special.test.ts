@@ -56,7 +56,7 @@ const soulTether = (): SimItem => ({
 
 describe('PoE 2 special corruptions', () => {
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
   })

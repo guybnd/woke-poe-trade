@@ -268,7 +268,7 @@ export default defineComponent({
       const parsed = (e.item ? ok(e.item as ParsedItem) : parseClipboard(e.clipboard))
       // A quest item the parser doesn't know gets its quest card. One it knows (PoE 1 invitations,
       // PoE 2 Breachstones) is traded: it keeps its price check.
-      questName.value = AppConfig().language === 'en' && !parsed.isOk() ? questItemName(e.clipboard) : null
+      questName.value = !parsed.isOk() ? questItemName(e.clipboard) : null
       // For both price check hotkeys (quick and locked). A check started in the overlay
       // (a menu, Ctrl+Space, a pasted item) comes with `live` and opens the window.
       // The hotkey again on the item the card shows: live offers, without moving to the card.
@@ -340,9 +340,8 @@ export default defineComponent({
       if (wm.active.value) { warmLater(); return }
       const { warmItems, warmParts, warmPause } = await import('./warm-check')
       warmParts(questGame)
-      // The samples are English. A check that came first (a small card, a quest item) leaves
+      // A check that came first (a small card, a quest item) leaves
       // the window's code ready at least; its item stays.
-      if (AppConfig().language !== 'en') return
       for (const sample of warmItems(questGame)) {
         if (gone || warmOver()) return
         if (wm.active.value) { warmDown(); warmLater(); return }
@@ -508,7 +507,7 @@ export default defineComponent({
     // woke: a new league's item, before the item data has it.
     const newItem = computed(() => {
       const res = item.value
-      if (!res?.isErr() || res.error.name !== 'item.unknown' || res.error.unsupported || AppConfig().language !== 'en') return null
+      if (!res?.isErr() || res.error.name !== 'item.unknown' || res.error.unsupported) return null
       return newItemQuery(res.error.rawText)
     })
 

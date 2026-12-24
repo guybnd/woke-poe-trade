@@ -42,14 +42,14 @@ const has = (item: SimItem, text: string) => item.mods.find(m => m.lines.some(l 
 let p1: Record<string, Read> = {}
 let p2: Record<string, Read> = {}
 beforeAll(async () => {
-  await Data.init('en')
+  await Data.init()
   p1 = {
     ring: read('poe1', poe1File, 'items/magic-ring.txt'),
     body: read('poe1', poe1File, 'items/rare-body-armour-tiers.txt'),
     white: read('poe1', poe1File, 'items/normal-glorious-plate.txt')
   }
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
   useGameReader(POE2_READER)
   p2 = {
     ring: read('poe2', poe2File, 'poe2/RareRingResLife.txt'),

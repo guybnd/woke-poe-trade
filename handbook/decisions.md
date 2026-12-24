@@ -8,7 +8,7 @@ Standing product rules Guy has decided. Change them only with his say. Process r
 - **Both games.** Every feature works in PoE 1 and PoE 2. One app with a game switch (the overlay attaches to one game, so switching restarts the app). PoE 1 paths that would run in PoE 2 are tested there or hidden there.
 - **Ctrl+Space is the hub.** Almost every feature feeds its info into Ctrl+Space, and PoE 2 Ctrl+Space keeps full parity with PoE 1.
 - **Game first.** Nothing stays on screen during play. Situational info lives behind a hover icon; only one-off popups tied to an action (price check, map check) show by themselves.
-- **English only** for now. Other languages come later, built from game files.
+- **English only.** Russian, Korean and Chinese went in December 2026 (Guy's pick): the game has to be set to English.
 - **A release is a clean slate.** No backwards compatibility and no migration of old settings.
 - **Fewer, better tools.** A feature Guy cuts goes with its code, settings and keys (`DELETED_TYPES` in `renderer/src/web/woke/modules.ts` keeps its window from coming back). The player's own data files stay on disk.
 - **Features stay free.**

@@ -28,7 +28,7 @@ import { pickList } from '@/web/price-check/filters/pickers/options'
 import ItemPicker from '@/web/price-check/filters/pickers/ItemPicker.vue'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 function check (text: string) {
   const item = parseItem(text)
@@ -56,7 +56,7 @@ async function matchSwitch (filter: PickerFilter, item: ParsedItem): Promise<str
 describe('PoE 1: item pickers', () => {
   beforeAll(async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it("Thread of Hope: its ring is the picker's, searched as that ring", async () => {
@@ -158,7 +158,7 @@ describe('PoE 1: item pickers', () => {
 describe('PoE 2: item pickers', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     usePoe2PriceRows(POE2_PRICE_ROWS)
   })
@@ -166,7 +166,7 @@ describe('PoE 2: item pickers', () => {
     usePoe2PriceRows(null)
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('Controlled Metamorphosis: its ring, as an option of "# Ring"', async () => {

@@ -135,14 +135,5 @@ export default {
   MAP_AREA: 'Map Area: ',
   CHART_SULPHUR: "Dead Man's Sulphur: ",
   MERCENARY_LEVEL: 'Mercenary Level: ',
-  MERCENARY_BUILD: 'Build: ',
-  // ---
-  CHAT_SYSTEM: /^: (?<body>.+)$/,
-  CHAT_TRADE: /^\$(?:<(?<guild_tag>.+?)> )?(?<char_name>.+?): (?<body>.+)$/,
-  CHAT_GLOBAL: /^#(?:<(?<guild_tag>.+?)> )?(?<char_name>.+?): (?<body>.+)$/,
-  CHAT_PARTY: /^%(?:<(?<guild_tag>.+?)> )?(?<char_name>.+?): (?<body>.+)$/,
-  CHAT_GUILD: /^&(?:<(?<guild_tag>.+?)> )?(?<char_name>.+?): (?<body>.+)$/,
-  CHAT_WHISPER_TO: /^@To (?<char_name>.+?): (?<body>.+)$/,
-  CHAT_WHISPER_FROM: /^@From (?:<(?<guild_tag>.+?)> )?(?<char_name>.+?): (?<body>.+)$/,
-  CHAT_WEBTRADE_GEM: /^level (?<gem_lvl>\d+) (?<gem_qual>\d+)% (?<gem_name>.+)$/
+  MERCENARY_BUILD: 'Build: '
 }

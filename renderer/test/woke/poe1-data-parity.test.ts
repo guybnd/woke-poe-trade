@@ -32,7 +32,7 @@ import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 
 const SNAPSHOT = path.join(FIXTURES, 'poe1-parity/parse.json')
 const DATA = path.join(__dirname, '../../public/data/en')
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 const DIRS = ['items', 'items-new-league']
 
 function summary (item: ParsedItem) {
@@ -61,9 +61,9 @@ function summary (item: ParsedItem) {
 describe('PoE 1 data refresh: real items read as before', () => {
   const now: Record<string, unknown> = {}
   beforeAll(async () => {
-    await Data.init('en')
+    await Data.init()
     if (process.env.WOKE_PARITY_STATS) {
-      Data.useLiveData('en', fs.readFileSync(path.join(DATA, 'items.ndjson'), 'utf8'), fs.readFileSync(process.env.WOKE_PARITY_STATS, 'utf8'))
+      Data.useLiveData(fs.readFileSync(path.join(DATA, 'items.ndjson'), 'utf8'), fs.readFileSync(process.env.WOKE_PARITY_STATS, 'utf8'))
     }
     for (const dir of DIRS) {
       for (const f of fixtureFiles(dir, '.txt')) {
@@ -102,8 +102,8 @@ describe('PoE 1 data refresh: old wordings and searches stay', () => {
   const key = (s: string) => s.replace(/[+-]?\d+(\.\d+)?/g, '#').replace(/[+-]#/g, '#').toLowerCase()
 
   it('every old wording finds the line it found before', async () => {
-    await Data.init('en')
-    if (process.env.WOKE_PARITY_STATS) Data.useLiveData('en', fs.readFileSync(path.join(DATA, 'items.ndjson'), 'utf8'), fs.readFileSync(process.env.WOKE_PARITY_STATS, 'utf8'))
+    await Data.init()
+    if (process.env.WOKE_PARITY_STATS) Data.useLiveData(fs.readFileSync(path.join(DATA, 'items.ndjson'), 'utf8'), fs.readFileSync(process.env.WOKE_PARITY_STATS, 'utf8'))
     const problems: string[] = []
     let checked = 0
     for (const [ref, { m }] of Object.entries(before)) {

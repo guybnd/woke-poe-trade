@@ -25,7 +25,7 @@ import { POE2_FAMILY_RULES } from '@/web/woke/related-family/poe2/family'
 import { poeLook } from '@/web/woke/price-insight/poe-kind'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 interface Req { query: { stats: Array<{ filters: Array<{ id: string, value?: { min?: number }, disabled?: boolean }> }>, filters?: Record<string, { filters: Record<string, { option?: string, min?: number }> }> } }
 
@@ -47,7 +47,7 @@ const statIds = (req: Req) => req.query.stats.flatMap(g => g.filters).filter(f =
 describe('PoE 2 price check picks', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     usePoe2PriceRows(POE2_PRICE_ROWS)
     usePoe2FamilyRules(POE2_FAMILY_RULES)

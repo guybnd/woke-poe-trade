@@ -28,10 +28,10 @@ import { priceCheckRequest } from '@/web/woke/ui/tooltip/item-price-check'
 /* eslint-enable import-x/first */
 
 const U: Record<string, Poe2UniqueInfo> = JSON.parse(readFileSync('public/data/poe2/uniques.json', 'utf8')).uniques
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: true }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 beforeAll(async () => {
-  Data.useGameData('poe2'); await Data.init('en')
+  Data.useGameData('poe2'); await Data.init()
   useGameReader(POE2_READER)
   usePoe2PriceRows(POE2_PRICE_ROWS)
 })

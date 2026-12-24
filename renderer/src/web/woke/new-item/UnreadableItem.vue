@@ -21,7 +21,6 @@ const props = defineProps<{
   unsupported?: boolean
 }>()
 
-// Read from English text only; other languages name the lines differently.
 const query = computed(() => newItemQuery(props.rawText))
 const { copied, copy } = useCopy()
 

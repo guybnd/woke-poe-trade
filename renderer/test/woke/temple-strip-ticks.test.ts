@@ -17,7 +17,7 @@ vi.mock('@/web/Config', () => ({
 
 beforeAll(loadGameData)
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: true }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 // Temple Nexus (Tier 3) is a room the search leaves out (atzoatl-rules.ts removes it);
 // Storm of Corruption (Tier 3) is one it folds away.

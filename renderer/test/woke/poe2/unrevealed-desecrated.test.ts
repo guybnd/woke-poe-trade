@@ -16,13 +16,13 @@ const COLD = '{ Suffix Modifier "of the Ice" (Tier: 2) — Elemental, Cold, Resi
 describe('PoE 2: an unrevealed desecrated mod', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(async () => {
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   for (const header of ['{ Unrevealed Desecrated Suffix Modifier }', '{ Desecrated Suffix Modifier }', '{ Unrevealed Desecrated Suffix Modifier "of the Abyss" }']) {
@@ -40,7 +40,7 @@ describe('PoE 2: an unrevealed desecrated mod', () => {
 describe('PoE 1: a veiled mod with no name', () => {
   beforeAll(async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('reads as a veiled prefix, and the named one still finds its stat', () => {

@@ -19,7 +19,7 @@ import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 const AMULET = ['Item Class: Amulets', 'Rarity: Rare', 'Grim Pendant', 'Gold Amulet', '--------', 'Item Level: 80', '--------',
   '{ Prefix Modifier "Test" (Tier: 1) }', '+3 to Level of all Arc Skills',
   '{ Suffix Modifier "of Test" (Tier: 1) }', '+5 to Level of all Comet Skills'].join('\n')
@@ -27,7 +27,7 @@ const AMULET = ['Item Class: Amulets', 'Rarity: Rare', 'Grim Pendant', 'Gold Amu
 describe('PoE 2 skill-level options', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
 

@@ -47,7 +47,7 @@ const roomy = (item: CraftItem): CraftItem => {
 
 describe('PoE 2', () => {
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader(POE2_READER)
   })
 
@@ -86,7 +86,7 @@ describe('PoE 2', () => {
 })
 
 describe('PoE 1', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('a magic ring keeps its chances and is never marked unknown', () => {
     const { item, pool } = read('poe1', 'items/magic-ring.txt')
@@ -101,7 +101,7 @@ describe('PoE 1', () => {
 
 describe('PoE 2, partly weighted gear', () => {
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader(POE2_READER)
   })
   it('a can-roll row with no weight gets a dash; weighted rows keep their share', () => {

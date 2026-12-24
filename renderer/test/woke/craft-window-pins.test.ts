@@ -40,7 +40,7 @@ for (const [game, rare, unique, ops] of [
 ] as const) {
   describe(`the Craft window, ${game}`, () => {
     beforeAll(async () => {
-      Data.useGameData(game); await Data.init('en')
+      Data.useGameData(game); await Data.init()
       if (game === 'poe2') useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     })
 

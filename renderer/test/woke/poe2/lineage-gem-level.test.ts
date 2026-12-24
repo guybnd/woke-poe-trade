@@ -18,11 +18,11 @@ import { usePoe2PriceRows } from '@/web/price-check/filters/poe2-hooks'
 import { POE2_PRICE_ROWS } from '@/web/price-check/filters/poe2/rows'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 describe('PoE 2: a lineage support gem', () => {
-  beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en'); useGameReader(POE2_READER); usePoe2PriceRows(POE2_PRICE_ROWS) })
-  afterAll(async () => { usePoe2PriceRows(null); useGameReader(null); Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe2'); await Data.init(); useGameReader(POE2_READER); usePoe2PriceRows(POE2_PRICE_ROWS) })
+  afterAll(async () => { usePoe2PriceRows(null); useGameReader(null); Data.useGameData('poe1'); await Data.init() })
   it('a lineage support gem without a Level line has no empty Gem Level box', () => {
     const item = parseItem(fixture('poe2/LineageSupportGem-1.0.txt'))
     const out = createPresets(item, OPTS)

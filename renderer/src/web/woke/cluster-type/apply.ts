@@ -36,7 +36,7 @@ let builtFor: unknown = null
 
 /** A size's types with a trade id, in the game's order (old attribute ones have none). */
 export function clusterTypes (size: ClusterSize): ClusterPick[] {
-  // Rebuilt when the stat data reloads (another language, a data update).
+  // Rebuilt when the stat data reloads (a data update).
   if (builtFor !== STAT_BY_REF_V2) { bySize.clear(); builtFor = STAT_BY_REF_V2 }
   let list = bySize.get(size)
   if (!list) {
@@ -147,7 +147,7 @@ export function applyClusterType (filters: ItemFilters, stats: FilterOrGroup[], 
   const isOwn = size === own.size && (own.enchant ? own.enchant.statRef === type.ref : false)
   PICKED.set(filters, size)
 
-  // Base type: this size. The search names it in the same language the copy used.
+  // Base type: this size.
   if (size === own.size) {
     filters.searchExact.baseType = own.baseType
     filters.searchExact.baseTypeTrade = own.baseTypeTrade

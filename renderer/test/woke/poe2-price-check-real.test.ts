@@ -30,7 +30,7 @@ import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 
 interface Req { query: { type?: string | { option: string }, name?: string | { option: string }, stats: Array<{ filters: Array<{ id: string }> }>, filters?: Record<string, { filters: Record<string, unknown> }> } }
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 // The reader can't read this old Delirium tablet yet (poe2-reader.test.ts).
 const KNOWN_GAPS = new Set(['TwoLineOneImplicitItem.txt'])
 
@@ -60,7 +60,7 @@ describe('PoE 2 price check on real items, against trade2', () => {
   const items = new Map<string, ParsedItem>()
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     for (const f of fixtureFiles('poe2', '.txt')) if (!KNOWN_GAPS.has(f)) items.set(f, parseItem(fixture(`poe2/${f}`)))
   })

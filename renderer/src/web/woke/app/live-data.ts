@@ -19,19 +19,19 @@ export function checkDelay (leagueStartedAt: number | null, now = Date.now()): n
 }
 
 // Tooltips and the tree, when a download has newer ones than the app's own.
-// `language` is the download's folder: a language, or 'poe2' in PoE 2.
+// `dir` is the download's folder: 'en' in PoE 1, 'poe2' in PoE 2.
 // `items`: the download's items and stats hashes, '' for the app's own.
-let sharedInUse: { language: string, version: number, files: Set<string>, items: string } | null = null
-// PoE 2 has its own items, stats and tables, in one language: a folder of its
-// own (main's POE2_DIR), never PoE 1's files.
-const dirOf = (language: string) => isPoe2Data() ? 'poe2' : language
-const ownLang = (language: string) => isPoe2Data() ? 'poe2/en' : language
+let sharedInUse: { dir: string, version: number, files: Set<string>, items: string } | null = null
+// PoE 2 has its own items, stats and tables: a folder of its own (main's
+// POE2_DIR), never PoE 1's files.
+const downloadDir = () => isPoe2Data() ? 'poe2' : 'en'
+const ownDir = () => isPoe2Data() ? 'poe2/en' : 'en'
 const changeListeners = new Set<() => void>()
 
 // Where to read a file of public/data from: the download, or the app's own.
 export function dataFileUrl (file: string): string {
   return sharedInUse?.files.has(file)
-    ? `/live-data/${sharedInUse.language}/${file}`
+    ? `/live-data/${sharedInUse.dir}/${file}`
     : `${import.meta.env.BASE_URL}data/${file}`
 }
 
@@ -44,7 +44,7 @@ export function onSharedDataChange (fn: () => void): () => void {
 
 // A newer download can change a file under the same name, so the version
 // counts too.
-const sharedKey = (s: typeof sharedInUse) => s && (s.files.size || s.items) ? `${s.language}@${s.version}:${[...s.files].join()}:${s.items}` : ''
+const sharedKey = (s: typeof sharedInUse) => s && (s.files.size || s.items) ? `${s.dir}@${s.version}:${[...s.files].join()}:${s.items}` : ''
 
 function setShared (next: typeof sharedInUse) {
   const before = sharedKey(sharedInUse)
@@ -52,10 +52,9 @@ function setShared (next: typeof sharedInUse) {
   if (sharedKey(next) !== before) for (const fn of changeListeners) fn()
 }
 
-let inUse: { language: string, version: number } | null = null
-// A newer request, or a language change, makes one still fetching stand down.
+let inUse: { dir: string, version: number } | null = null
+// A newer request makes one still fetching stand down.
 let latestRequest = 0
-let currentLanguage: (() => string) | null = null
 
 interface BundledManifest { version: number, shared?: Record<string, string>, files?: Record<string, Record<string, string>> }
 
@@ -73,9 +72,9 @@ const ITEM_FILES = ['items', 'stats'] as const
 
 // Which item files the download has, by hash; null when its list is missing
 // or unreadable (downloads from before the list, or a damaged one).
-async function itemList (language: string): Promise<Partial<Record<typeof ITEM_FILES[number], string>> | null> {
+async function itemList (dir: string): Promise<Partial<Record<typeof ITEM_FILES[number], string>> | null> {
   try {
-    const res = await fetch(`/live-data/${language}/files.json`)
+    const res = await fetch(`/live-data/${dir}/files.json`)
     if (!res.ok) return null
     const list = await res.json() as unknown
     if (!list || typeof list !== 'object' || Array.isArray(list)) return null
@@ -95,9 +94,9 @@ async function bundledVersion (): Promise<number> {
 }
 
 // Which tooltip and tree files the download has. None from older downloads.
-async function sharedList (language: string): Promise<string[]> {
+async function sharedList (dir: string): Promise<string[]> {
   try {
-    const res = await fetch(`/live-data/${language}/shared.json`)
+    const res = await fetch(`/live-data/${dir}/shared.json`)
     if (!res.ok) return []
     const list = await res.json() as unknown
     return Array.isArray(list) ? list.filter((f): f is string => typeof f === 'string') : []
@@ -106,11 +105,11 @@ async function sharedList (language: string): Promise<string[]> {
   }
 }
 
-async function apply (appLanguage: string, version: number) {
-  const language = dirOf(appLanguage)
+async function apply (version: number) {
+  const dir = downloadDir()
   const mine = ++latestRequest
-  const [files, shared] = await Promise.all([itemList(language), sharedList(language)])
-  const own = (name: typeof ITEM_FILES[number]) => `${import.meta.env.BASE_URL}data/${ownLang(appLanguage)}/${name}.ndjson`
+  const [files, shared] = await Promise.all([itemList(dir), sharedList(dir)])
+  const own = (name: typeof ITEM_FILES[number]) => `${import.meta.env.BASE_URL}data/${ownDir()}/${name}.ndjson`
   const read = async (url: string, name: string) => {
     const res = await fetch(url)
     if (!res.ok) throw new Error(`Couldn't read ${name}: ${res.status}`)
@@ -120,10 +119,10 @@ async function apply (appLanguage: string, version: number) {
     const key = Object.keys(files).length ? JSON.stringify(files) : ''
     if (key !== itemsInUse) {
       // A file the download doesn't have is the same as the app's own.
-      const get = async (name: typeof ITEM_FILES[number]) => await read(files[name] ? `/live-data/${language}/${name}.ndjson` : own(name), name)
+      const get = async (name: typeof ITEM_FILES[number]) => await read(files[name] ? `/live-data/${dir}/${name}.ndjson` : own(name), name)
       const [items, stats] = await Promise.all([get('items'), get('stats')])
       if (mine !== latestRequest) return
-      useLiveData(appLanguage, items, stats)
+      useLiveData(items, stats)
       itemsInUse = key
     }
   } else {
@@ -131,7 +130,7 @@ async function apply (appLanguage: string, version: number) {
     // else the app's own is used.
     const live: string[] = []
     const get = async (name: typeof ITEM_FILES[number]) => {
-      const res = await fetch(`/live-data/${language}/${name}.ndjson`).catch(() => null)
+      const res = await fetch(`/live-data/${dir}/${name}.ndjson`).catch(() => null)
       if (res?.ok) { live.push(name); return await res.text() }
       return await read(own(name), name)
     }
@@ -139,28 +138,27 @@ async function apply (appLanguage: string, version: number) {
     if (mine !== latestRequest) return
     const key = live.length ? JSON.stringify(Object.fromEntries(live.sort().map(name => [name, `v${version}`]))) : ''
     if (key !== itemsInUse) {
-      useLiveData(appLanguage, items, stats)
+      useLiveData(items, stats)
       itemsInUse = key
     }
   }
   if (mine !== latestRequest) return
-  inUse = { language, version }
-  setShared({ language, version, files: new Set(shared), items: itemsInUse })
+  inUse = { dir, version }
+  setShared({ dir, version, files: new Set(shared), items: itemsInUse })
 }
 
-// Data downloaded on an earlier run. Before anything needs it, at startup and
-// after a language change (which goes back to the bundled data).
-export async function useDownloadedData (language: string) {
+// Data downloaded on an earlier run, at startup, before anything needs it.
+export async function useDownloadedData () {
   if (!MainProcess.isElectron) return
   inUse = null
-  // The language's own data was just loaded (startup, or a language change).
+  // The app's own data was just loaded.
   itemsInUse = ''
   setShared(null)
   latestRequest++
   try {
     // Short: the overlay waits for this at startup.
-    const version = await hostRequest('live-data-cached', { language, bundled: await bundledVersion(), ...gameArg() }, 3000)
-    if (version != null) await apply(language, version)
+    const version = await hostRequest('live-data-cached', { bundled: await bundledVersion(), ...gameArg() }, 3000)
+    if (version != null) await apply(version)
   } catch (e) {
     console.warn('[live data] Staying on the bundled data', e)
   }
@@ -168,23 +166,17 @@ export async function useDownloadedData (language: string) {
 
 const gameArg = () => isPoe2Data() ? { game: 'poe2' } : {}
 
-async function check (getLanguage: () => string) {
-  const language = getLanguage()
+async function check () {
   try {
     const bundled = await bundledManifest()
-    const version = await hostRequest('live-data-check', { language, bundled: bundled.version, bundledShared: bundled.shared ?? {}, bundledFiles: bundled.files?.[ownLang(language)] ?? {}, ...gameArg() }, 120_000)
-    if (version == null || language !== getLanguage()) return
-    if (inUse?.language === dirOf(language) && inUse.version === version) return
-    await apply(language, version)
+    const version = await hostRequest('live-data-check', { bundled: bundled.version, bundledShared: bundled.shared ?? {}, bundledFiles: bundled.files?.[ownDir()] ?? {}, ...gameArg() }, 120_000)
+    if (version == null) return
+    if (inUse?.dir === downloadDir() && inUse.version === version) return
+    await apply(version)
     console.info(`[live data] Data is now version ${version}`)
   } catch (e) {
     console.warn('[live data] Update failed', e)
   }
-}
-
-// After a language change: it may have no download yet.
-export function checkLiveDataNow () {
-  if (currentLanguage) check(currentLanguage).catch(() => {})
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -197,13 +189,12 @@ function leagueStart (): number | null {
 }
 
 // Every 6 hours, or every 30 minutes in the picked league's first two weeks.
-export function startLiveDataChecks (getLanguage: () => string, leagueStartedAt: () => number | null = () => null) {
+export function startLiveDataChecks (leagueStartedAt: () => number | null = () => null) {
   if (!MainProcess.isElectron) return
-  currentLanguage = getLanguage
   startedAtOf = leagueStartedAt
   tick = () => {
     lastCheckAt = Date.now()
-    check(getLanguage).catch(() => {})
+    check().catch(() => {})
     timer = setTimeout(tick!, checkDelay(leagueStart()))
   }
   timer = setTimeout(tick, FIRST_CHECK_AFTER_MS)

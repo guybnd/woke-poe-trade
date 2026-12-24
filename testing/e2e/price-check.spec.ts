@@ -700,9 +700,46 @@ test('an Expedition Logbook switches between its areas', async ({ overlay }) => 
   await expect(panel.locator('[data-stat-row]').filter({ hasText: 'Black Scythe Mercenaries' })).toHaveCount(0)
 })
 
-test('a rare offers no preset switch', async ({ overlay }) => {
+// Gear to craft on (item level 82 and up, not finished) can be searched as a base.
+test('a rare ring switches to Base item and back', async ({ overlay }) => {
   await overlay.boot()
   await overlay.copyItem('items/rare-ring.txt')
+  const panel = overlay.widget('price-check')
+  const tabs = panel.locator('[data-trade-presets]')
+  const life = panel.locator('[data-stat-row]').filter({ hasText: /maximum Life/i })
+  await expect(tabs.getByRole('button')).toHaveText(['Pseudo', 'Base item'])
+  await expect(life.first()).toBeVisible()
+  await expect(panel.locator('[data-base-preset]')).toBeVisible()
+  await overlay.snap('preset switch, pseudo')
+  await tabs.getByText('Base item', { exact: true }).click()
+  await expect(tabs.getByRole('button', { name: 'Base item' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(life).toHaveCount(0)
+  // The Base step does the same to the Pseudo search: not offered twice.
+  await expect(panel.locator('[data-base-preset]')).toHaveCount(0)
+  await overlay.snap('preset switch, base item')
+  await tabs.getByText('Pseudo', { exact: true }).click()
+  await expect(life.first()).toBeVisible()
+  expect(overlay.errors).toEqual([])
+})
+
+test('a rare map switches to Bulk and back', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/map-rare-t16.txt')
+  const panel = overlay.widget('price-check')
+  const tabs = panel.locator('[data-trade-presets]')
+  await expect(tabs.getByRole('button')).toHaveText(['Pseudo', 'Bulk'])
+  await overlay.snap('preset switch, map')
+  await tabs.getByText('Bulk', { exact: true }).click()
+  await expect(tabs.getByRole('button', { name: 'Bulk' })).toHaveAttribute('aria-pressed', 'true')
+  await overlay.snap('preset switch, map bulk')
+  await tabs.getByText('Pseudo', { exact: true }).click()
+  await expect(tabs.getByRole('button', { name: 'Pseudo' })).toHaveAttribute('aria-pressed', 'true')
+  expect(overlay.errors).toEqual([])
+})
+
+test('a finished item offers no preset switch', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem(`${readFileSync(new URL('../fixtures/items/rare-ring.txt', import.meta.url), 'utf-8').trimEnd()}\n--------\nCorrupted\n`)
   const panel = overlay.widget('price-check')
   await expect(panel.locator('[data-stat-row]').first()).toBeVisible()
   await expect(panel.locator('[data-trade-presets]')).toHaveCount(0)

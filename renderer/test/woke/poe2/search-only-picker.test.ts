@@ -27,7 +27,7 @@ import { provideStatActions } from '@/web/woke/price-insight/stat-actions'
 import { addedModFrom, buildAddIndex } from '@/web/woke/price-insight/add-mod-search'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 function searchedAfterSearchOnly (file: string, rowRef: string) {
   const item = parseItem(fixture(file))
@@ -82,7 +82,7 @@ function expectOnlyTheRow (r: ReturnType<typeof searchedWithAddedMods>) {
 
 describe('Search only this, on an item with a picker', () => {
   describe('PoE 1', () => {
-    beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+    beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
     it('Thread of Hope: only the resistance line is searched, not the ring too', () => {
       const { sent, wanted } = searchedAfterSearchOnly('pickers/poe1/thread-of-hope.txt', '+#% to all Elemental Resistances')
       expect(sent).toEqual(wanted)
@@ -92,8 +92,8 @@ describe('Search only this, on an item with a picker', () => {
     })
   })
   describe('PoE 2', () => {
-    beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en'); useGameReader(POE2_READER); usePoe2PriceRows(POE2_PRICE_ROWS) })
-    afterAll(async () => { usePoe2PriceRows(null); useGameReader(null); Data.useGameData('poe1'); await Data.init('en') })
+    beforeAll(async () => { Data.useGameData('poe2'); await Data.init(); useGameReader(POE2_READER); usePoe2PriceRows(POE2_PRICE_ROWS) })
+    afterAll(async () => { usePoe2PriceRows(null); useGameReader(null); Data.useGameData('poe1'); await Data.init() })
     it('Controlled Metamorphosis: only the resistance line is searched, not the ring too', () => {
       const { sent, wanted } = searchedAfterSearchOnly('poe2/ControlledMetamorphosisAdvanced.txt', '#% to all Elemental Resistances')
       expect(sent).toEqual(wanted)

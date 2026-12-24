@@ -26,7 +26,7 @@ import { applyTickPrefs, setTickPref } from '@/web/woke/price-insight/tick-prefs
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 const MS = 'stat_2250533757'
 
 function sent (text: string, poe2: boolean) {
@@ -92,7 +92,7 @@ const POE2_ENCHANTED = POE2_BOOTS
 describe('Movement Speed searches the mod, not the total', () => {
   it('a choice saved on the old pseudo row still ticks the mod row; forgetting it drops both', async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     cfg.wokeTickPrefs = { 'pseudo|#% increased Movement Speed': 'off' }
     const out = createPresets(parseItem(POE1_BOOTS), OPTS)
     const stats = out.presets.find(p => p.id === out.active)!.stats
@@ -107,7 +107,7 @@ describe('Movement Speed searches the mod, not the total', () => {
 
   it('PoE 1 boots: explicit Movement Speed, no pseudo total', async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     const { row, stats } = sent(POE1_BOOTS, false)
     expect(row.tag).toBe('explicit')
     expect(stats.some(f => f.id === 'pseudo.pseudo_increased_movement_speed')).toBe(false)
@@ -117,7 +117,7 @@ describe('Movement Speed searches the mod, not the total', () => {
   describe('PoE 2', () => {
     beforeAll(async () => {
       Data.useGameData('poe2')
-      await Data.init('en')
+      await Data.init()
       useGameReader(POE2_READER)
       usePoe2PriceRows(POE2_PRICE_ROWS)
     })
@@ -125,7 +125,7 @@ describe('Movement Speed searches the mod, not the total', () => {
       usePoe2PriceRows(null)
       useGameReader(null)
       Data.useGameData('poe1')
-      await Data.init('en')
+      await Data.init()
     })
 
     it('PoE 2 boots with a 35% roll: explicit Movement Speed min 35, no pseudo total', () => {

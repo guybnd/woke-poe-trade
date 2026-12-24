@@ -29,7 +29,7 @@ import { pickAllColumns, pickAddedColumns, listingStatValue, formatStatValue, st
 import type { ListingItem } from '@/web/woke/price-insight/listing-tip'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 interface Setup { item: ParsedItem, filters: ItemFilters, stats: FilterOrGroup[], index: AddEntry[] }
 
@@ -62,7 +62,7 @@ const read = (s: Setup, col: StatColumn, listing: ListingItem) => listingStatVal
 describe('PoE 1: added mods get a column', () => {
   beforeAll(async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('an added explicit mod: its column reads each listing, and Yours shows none', () => {
@@ -192,14 +192,14 @@ describe('PoE 1: added mods get a column', () => {
 describe('PoE 2: added mods and rune rows get a column', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     usePoe2PriceRows(POE2_PRICE_ROWS)
   })
   afterAll(async () => {
     usePoe2PriceRows(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     useGameReader(null)
   })
 

@@ -24,7 +24,7 @@ import { virtualUnique } from '@/web/woke/ui/tooltip/item-menu-logic'
 import { rolledSwap, swapRolledUnique } from '@/web/woke/price-insight/rolled-unique-swap'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: true }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 // The data files as the app fetches them, from public/.
 const realFetch = globalThis.fetch
@@ -44,7 +44,7 @@ const preset = (item: Parameters<typeof createPresets>[0]) => {
 for (const game of ['poe1', 'poe2'] as const) {
   describe(`${game}: a rolled unique's Unidentified chip`, () => {
     beforeAll(async () => {
-      Data.useGameData(game); await Data.init('en')
+      Data.useGameData(game); await Data.init()
       useGameReader(game === 'poe2' ? (await import('@/parser/poe2/steps')).POE2_READER : null)
       usePoe2PriceRows(game === 'poe2' ? (await import('@/web/price-check/filters/poe2/rows')).POE2_PRICE_ROWS : null)
     })
@@ -82,7 +82,7 @@ for (const game of ['poe1', 'poe2'] as const) {
 
 describe('poe2: Mageblood unticked', () => {
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     usePoe2PriceRows((await import('@/web/price-check/filters/poe2/rows')).POE2_PRICE_ROWS)
   })

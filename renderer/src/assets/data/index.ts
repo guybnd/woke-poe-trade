@@ -1,5 +1,5 @@
 // The game's items, stats and texts, as every tool of the app looks them up.
-// One game and one language at a time. The lookups are replaced whole when other
+// One game at a time. The lookups are replaced whole when other
 // data takes over, so a tool that keeps something made from them can tell by the
 // lookup itself that it's out of date.
 import type { DropEntry, Stat, TranslationDict } from './interfaces'
@@ -17,8 +17,6 @@ export function useGameData (game: 'poe1' | 'poe2') { DATA_GAME = game }
 export const isPoe2Data = () => DATA_GAME === 'poe2'
 
 export let CLIENT_STRINGS: TranslationDict
-/** The English texts, whatever language the game is in. */
-export let CLIENT_STRINGS_REF: TranslationDict
 export let ITEM_DROP: DropEntry[]
 export let APP_PATRONS: Array<{ from: string, months: number, style: number }>
 
@@ -61,25 +59,23 @@ export function stat (ref: string) {
 }
 
 // @throws when the data lacks one of these
-function checkStats (refs: Iterable<string>, byRef: StatLookups['STAT_BY_REF_V2'], lang: string) {
+function checkStats (refs: Iterable<string>, byRef: StatLookups['STAT_BY_REF_V2']) {
   for (const ref of refs) {
     const found = byRef(ref)
     if (!found) throw new Error(`Cannot find stat: ${ref}`)
-    // Other languages can have other stats under the same text.
-    if (lang === 'en' && 'stats' in found && found.stats.some(stat => stat.ref !== ref)) {
+    if ('stats' in found && found.stats.some(stat => stat.ref !== ref)) {
       throw new Error(`Some stats have different ref text: ${ref}`)
     }
   }
 }
 
-export async function init (lang: string) {
+export async function init () {
   await Promise.all([
-    loadTexts('en').then(texts => { CLIENT_STRINGS_REF = texts }),
     // PoE 1's drop groups. PoE 2 has none: its names can be the same (its
     // Headhunter read as The Doctor's reward).
     isPoe2Data() ? (ITEM_DROP = []) : loadJson<DropEntry[]>('item-drop.json').then(groups => { ITEM_DROP = groups }),
     loadJson<typeof APP_PATRONS>('patrons.json').then(patrons => { APP_PATRONS = patrons }),
-    loadForLang(lang)
+    loadGameData()
   ])
 
   if (isPoe2Data()) {
@@ -88,16 +84,16 @@ export async function init (lang: string) {
     const missing = Array.from(named).filter(ref => !STAT_BY_REF_V2(ref))
     if (missing.length) console.info(`[data] PoE 2 data lacks ${missing.length} PoE 1 stats`)
   } else {
-    checkStats(named, STAT_BY_REF_V2, lang)
+    checkStats(named, STAT_BY_REF_V2)
   }
   for (const ref of named) checked.add(ref)
   named.clear()
 }
 
-export async function loadForLang (lang: string) {
-  const dir = langDir(lang)
+async function loadGameData () {
+  const dir = isPoe2Data() ? 'poe2/en' : 'en'
   await Promise.all([
-    loadTexts(lang).then(texts => { CLIENT_STRINGS = texts }),
+    import(/* @vite-ignore */`${import.meta.env.BASE_URL}data/${dir}/client_strings.js`).then(texts => { CLIENT_STRINGS = texts.default }),
     Promise.all([
       loadFile(`${dir}/items.ndjson`).then(async r => await r.text()),
       loadTable(`${dir}/items-name.index.bin`),
@@ -112,22 +108,15 @@ export async function loadForLang (lang: string) {
   ])
 }
 
-// PoE 2's data is our own build, English only.
-const langDir = (lang: string) => isPoe2Data() ? 'poe2/en' : lang
-
 const loadFile = async (file: string) => await fetch(`${import.meta.env.BASE_URL}data/${file}`)
 const loadJson = async <T>(file: string) => await (await loadFile(file)).json() as T
 const loadTable = async (file: string) => new Uint32Array(await (await loadFile(file)).arrayBuffer())
-async function loadTexts (lang: string): Promise<TranslationDict> {
-  const module = await import(/* @vite-ignore */`${import.meta.env.BASE_URL}data/${langDir(lang)}/client_strings.js`)
-  return module.default
-}
 
 /**
  * Item and stat data the app downloaded, in place of what it's using.
  * @throws when it doesn't pass the checks the app's own data does; then nothing changes
  */
-export function useLiveData (lang: string, itemsText: string, statsText: string) {
+export function useLiveData (itemsText: string, statsText: string) {
   if (!itemsText || !statsText) throw new Error('Empty data')
   const itemTables = buildItemIndexes(itemsText)
   const statTables = buildStatIndexes(statsText)
@@ -143,7 +132,7 @@ export function useLiveData (lang: string, itemsText: string, statsText: string)
     if (!hasItem('Divine Orb')) throw new Error('Cannot find item: Divine Orb')
     if (hasItem('Map')) throw new Error('This is PoE 1 data')
   } else {
-    checkStats([...checked, ...named], stats.STAT_BY_REF_V2, lang)
+    checkStats([...checked, ...named], stats.STAT_BY_REF_V2)
     // The price check relies on this one being there.
     if (!hasItem('Map')) throw new Error('Cannot find item: Map')
   }

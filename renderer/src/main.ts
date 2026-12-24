@@ -6,7 +6,7 @@ import { initConfig, AppConfig, onConfigTaken } from './web/Config'
 import { Host } from './web/background/IPC'
 import { perfMark, perfTimeAsync } from './web/woke/shared/perf'
 import { captureRendererErrors, captureVueError } from './web/woke/app/report'
-import { checkLiveDataNow, rescheduleLiveDataChecks, startLiveDataChecks, useDownloadedData } from './web/woke/app/live-data'
+import { rescheduleLiveDataChecks, startLiveDataChecks, useDownloadedData } from './web/woke/app/live-data'
 import { useLeagues } from './web/background/Leagues'
 import { loadPersonal, tidyPersonal } from './web/woke/personal'
 import { activeGame, loadGame } from './web/woke/game'
@@ -46,24 +46,15 @@ const isSetupWindow = window.location.hash === '#setup'
   })
   // woke: these two don't depend on each other, so load them side by side.
   await Promise.all([
-    perfTimeAsync('Startup: load translations', I18n.init(AppConfig().language)),
-    isSetupWindow ? Promise.resolve() : perfTimeAsync('Startup: load item + stat data', Data.init(AppConfig().language))
+    perfTimeAsync('Startup: load translations', I18n.init()),
+    isSetupWindow ? Promise.resolve() : perfTimeAsync('Startup: load item + stat data', Data.init())
   ])
   captureRendererErrors()
   if (!isSetupWindow) {
-    await useDownloadedData(AppConfig().language)
-    startLiveDataChecks(() => AppConfig().language, () => useLeagues().startedAt.value)
+    await useDownloadedData()
+    startLiveDataChecks(() => useLeagues().startedAt.value)
     watch(() => useLeagues().startedAt.value, () => { rescheduleLiveDataChecks() })
   }
-
-  watch(() => AppConfig().language, async () => {
-    if (!isSetupWindow) {
-      await Data.loadForLang(AppConfig().language)
-      await useDownloadedData(AppConfig().language)
-      checkLiveDataNow()
-    }
-    await I18n.loadLang(AppConfig().language)
-  })
 
   // woke: page-wide hooks (ui/page-hooks.ts): the mouse wheel steps number
   // boxes, and title hovers show in the app's card. Their own chunk, so

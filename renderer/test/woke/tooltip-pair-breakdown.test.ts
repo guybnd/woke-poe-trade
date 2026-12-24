@@ -45,7 +45,7 @@ describe.each(['poe1', 'poe2'] as const)('%s: a compared pair', (game) => {
   beforeAll(async () => {
     stubPage()
     Data.useGameData(game)
-    await Data.init('en')
+    await Data.init()
     const C = await import('@/web/Config')
     await import('@/web/background/Prices')
     C.updateConfig(C.defaultConfig())

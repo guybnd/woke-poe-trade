@@ -65,7 +65,7 @@ function load (game: 'poe1' | 'poe2', name: string) {
 
 describe('PoE 2', () => {
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
     Emo = await import('@/web/woke/craft/poe2/emotions')
@@ -184,7 +184,7 @@ describe('PoE 2', () => {
 })
 
 describe('PoE 1', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('1: a PoE 1 copy gets no extra room (no rune lines, no room lines)', () => {
     const pool = new ModPool('poe1', 'Rings', poe1File)

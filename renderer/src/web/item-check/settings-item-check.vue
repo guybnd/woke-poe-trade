@@ -31,8 +31,7 @@ const hotkeys = computed(() => {
   return [
     key('open_on_wiki', 'wikiKey'),
     key('open_on_poedb', 'poedbKey'),
-    // Craft of Exile reads English items only.
-    ...(props.config.language === 'en' ? [key('open_on_craftofexile', 'craftOfExileKey')] : []),
+    key('open_on_craftofexile', 'craftOfExileKey'),
     key('find_in_stash', 'stashSearchKey'),
     key('open_bookmarks', 'bookmarksKey')
   ]

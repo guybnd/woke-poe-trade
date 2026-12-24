@@ -40,7 +40,7 @@ for (const game of ['poe1', 'poe2'] as const) {
   describe(`${game}: Megalomaniac's Add box`, () => {
     let options: PickOption[]
     beforeAll(async () => {
-      Data.useGameData(game); await Data.init('en')
+      Data.useGameData(game); await Data.init()
       const item = virtualUnique(Data.ITEM_BY_REF('UNIQUE', 'Megalomaniac')![0])
       options = (await pickList('megalo', item, treeLines(game))).options
       expect(options.filter(o => o.lines?.length).length).toBeGreaterThan(50)

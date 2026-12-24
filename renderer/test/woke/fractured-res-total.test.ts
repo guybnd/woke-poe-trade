@@ -23,7 +23,7 @@ import { pickStatColumns } from '@/web/woke/price-insight/stat-columns'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 // PoE 2's stat refs have no leading +.
 const TOTAL = '#% total Elemental Resistance'
 const isTotal = (f: StatFilter) => f.statRef.replace(/^\+/, '') === TOTAL
@@ -100,12 +100,12 @@ describe('PoE 1: fractured res counts in the total res', () => {
 describe('PoE 2: fractured res counts in the total res', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     useGameReader(null)
   })
 

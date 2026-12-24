@@ -19,7 +19,7 @@ const headings = (text: string) => parseItem(text).newMods.map(m => sourceModTex
 describe('PoE 1: the mod heading under a total', () => {
   beforeAll(async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('names prefixes, suffixes, the implicit and a crafted mod\'s side', () => {
@@ -34,26 +34,18 @@ describe('PoE 1: the mod heading under a total', () => {
     const crafted = fixture('items/rare-ring.txt').replace('{ Prefix Modifier "Rotund" (Tier: 3) — Life }', '{ Master Crafted Prefix Modifier "Upgraded" (Rank: 1) — Life }')
     expect(headings(crafted)[1]).toBe('Crafted Prefix "Upgraded" (Rank: 1)')
   })
-
-  it('every language has the two words', () => {
-    for (const lang of ['en', 'ru', 'ko']) {
-      const msgs = JSON.parse(readFileSync(resolve(__dirname, `../../public/data/${lang}/app_i18n.json`), 'utf8'))
-      expect(msgs.item.mod_prefix, lang).toBeTruthy()
-      expect(msgs.item.mod_suffix, lang).toBeTruthy()
-    }
-  })
 })
 
 describe('PoE 2: the mod heading under a total', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(async () => {
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('a fractured suffix, a desecrated suffix and a crafted prefix name their side', () => {

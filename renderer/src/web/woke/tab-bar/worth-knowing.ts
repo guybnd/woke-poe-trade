@@ -26,7 +26,7 @@ export interface WorthLine {
   retiredBy?: string
   // Skipped while this What's new line is listed, so the card never says it twice.
   sameAs?: string
-  // Its Show me is a price check by name (English clients only).
+  // Its Show me is a sample price check, of a PoE 1 item.
   byName?: true
   // Net worth: needs a sign-in to pathofexile.com.
   reader?: true

@@ -49,7 +49,7 @@ function read (game: CraftGame, rel: string, kindOf: KindOf) {
 }
 
 describe('PoE 1', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('each jewel base has its own list, with the game\'s weights', () => {
     for (const k of ['Jewels_Crimson', 'Jewels_Viridian', 'Jewels_Cobalt', 'Jewels_Prismatic', 'Abyss_Jewels_Murderous', 'Abyss_Jewels_Searching', 'Abyss_Jewels_Hypnotic', 'Abyss_Jewels_Ghastly']) {
@@ -103,7 +103,7 @@ describe('PoE 1', () => {
 
 describe('PoE 2', () => {
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader(POE2_READER)
   })
 

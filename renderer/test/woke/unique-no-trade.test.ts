@@ -31,7 +31,7 @@ describe('PoE 1', () => {
 
   it('reads the list', async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     useGameReader(null)
     expect(set.size).toBeGreaterThan(100)
     // A unique line the game has (MeleeDamageTakenUniqueAmulet12) and the trade site has no stat for.
@@ -72,7 +72,7 @@ describe('PoE 2', () => {
 
   it('Berek\'s Grip\'s old-wording lines show orange', async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     const item = parseItem(BEREK)
     expect(looks(item, set)).toEqual([
