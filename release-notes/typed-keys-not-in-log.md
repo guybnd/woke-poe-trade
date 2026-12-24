@@ -1,0 +1,1 @@
+- **Report an issue:** With "Record all key presses" on, what you type can no longer be read in the log or in a report. Letters, digits and signs only show as "a key", unless they are one of your hotkeys or you hold Ctrl or Alt.

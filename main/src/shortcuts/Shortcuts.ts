@@ -3,6 +3,7 @@ import { uIOhook, UiohookKey, UiohookWheelEvent } from '../../native/uiohook'
 import { noteHotkeyFailures } from '../woke/hotkey-failures'
 import { pickActions } from './pick-actions'
 import { makeRepeatGuard } from './repeat-guard'
+import { KeyLog } from './key-log'
 import { isModKey, KeyToElectron, mergeTwoHotkeys, RESERVED_SHORTCUTS, RESCUE_HOTKEY } from '../../../ipc/KeyToCode'
 import { typeInChat, stashSearch } from './text-box'
 import { WidgetAreaTracker } from '../windowing/WidgetAreaTracker'
@@ -29,7 +30,6 @@ const DOUBLE_CLICK_MS = 500
 
 type LineKind = 'stash search' | 'chat command'
 interface GameLine { key: string, at: number, ids: string[] }
-const UiohookToName = Object.fromEntries(Object.entries(UiohookKey).map(([k, v]) => ([v, k])))
 
 export class Shortcuts {
   // woke: last key press anywhere, for whenKeysIdle.
@@ -141,6 +141,7 @@ export class Shortcuts {
   private hotkeysOn = false
   private stashScroll = false
   private logKeys = false
+  private readonly keyLog = new KeyLog()
   private areaTracker: WidgetAreaTracker
   private clipboard: HostClipboard
 
@@ -199,12 +200,12 @@ export class Shortcuts {
     uIOhook.on('keydown', () => { this.lastKeyAt = Date.now() })
     uIOhook.on('keydown', (e) => {
       if (!this.logKeys) return
-      const pressed = eventToString(e)
+      const pressed = this.keyLog.keydown(e, this.actions.map(action => action.shortcut))
       this.logger.write(`debug [Shortcuts] Keydown ${pressed}`)
     })
     uIOhook.on('keyup', (e) => {
       if (!this.logKeys) return
-      this.logger.write(`debug [Shortcuts] Keyup ${UiohookToName[e.keycode] || 'not_supported_key'}`)
+      this.logger.write(`debug [Shortcuts] Keyup ${this.keyLog.keyup(e)}`)
     })
 
     uIOhook.on('wheel', (e) => {
@@ -227,6 +228,7 @@ export class Shortcuts {
     restoreClipboard: boolean
   ) {
     this.stashScroll = stashScroll
+    if (this.logKeys !== logKeys) this.keyLog.reset()
     this.logKeys = logKeys
     this.clipboard.updateOptions(restoreClipboard)
 
@@ -416,25 +418,6 @@ function isStashArea (mouse: UiohookWheelEvent, poeWindow: GameWindow): boolean 
 
   return (mouse.y > (poeWindow.bounds.y + poeWindow.bounds.height * 154 / 1600) &&
           mouse.y < (poeWindow.bounds.y + poeWindow.bounds.height * 1192 / 1600))
-}
-
-function eventToString (e: { keycode: number, ctrlKey: boolean, altKey: boolean, shiftKey: boolean }) {
-  const { ctrlKey, shiftKey, altKey } = e
-
-  let code = UiohookToName[e.keycode]
-  if (!code) return 'not_supported_key'
-
-  if (code === 'Shift' || code === 'Alt' || code === 'Ctrl') return code
-
-  if (ctrlKey && shiftKey && altKey) code = `Ctrl + Shift + Alt + ${code}`
-  else if (shiftKey && altKey) code = `Shift + Alt + ${code}`
-  else if (ctrlKey && shiftKey) code = `Ctrl + Shift + ${code}`
-  else if (ctrlKey && altKey) code = `Ctrl + Alt + ${code}`
-  else if (altKey) code = `Alt + ${code}`
-  else if (ctrlKey) code = `Ctrl + ${code}`
-  else if (shiftKey) code = `Shift + ${code}`
-
-  return code
 }
 
 function shortcutToElectron (shortcut: string) {
