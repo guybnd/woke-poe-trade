@@ -1,6 +1,7 @@
 import { watch } from 'vue'
 import { configTaken } from './apply-config'
 import type { Widget } from '@/web/overlay/widgets'
+import type { WidgetManager } from '@/web/overlay/interfaces'
 
 // One made from the tool list starts bare, and a config can lack fields added
 // later: fill in whatever is missing, keeping what's there. `nullIsSet`: a null
@@ -39,4 +40,12 @@ export function fillTool<W extends Widget> (config: W, init: (w: W) => void): bo
   else fillHalfSaved(config, init)
   watch(configTaken, () => { fillHalfSaved(config, init) }, { flush: 'sync' })
   return isNew
+}
+
+// Campaign and the run timer it brings along, on their first sight. The native
+// app opens Campaign's page in Settings with the same click, and showing a
+// window shuts Settings: then they wait behind it.
+export function showNew (wm: WidgetManager, config: Widget): void {
+  if (wm.widgets.value.some(w => w.wmId !== config.wmId && w.wmZorder === 'exclusive' && w.wmWants === 'show')) config.wmWants = 'show'
+  else wm.show(config.wmId)
 }

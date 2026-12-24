@@ -255,6 +255,8 @@ pub struct Overlay {
     pinned: bool,
     /// The mouse is on the pinned window; the overlay has the keyboard.
     hovered: bool,
+    /// Whether it has rested there long enough to open the overlay.
+    rest: woke_desktop::front::Rest,
     active: bool,
     /// The last check in the window, for the key with nothing under the mouse.
     last: Option<Checked>,
@@ -316,6 +318,8 @@ pub struct Overlay {
     loot_place: Option<Position>,
     /// Its window closed: its pages go in a while, unless it opens again.
     loot_rest: Option<Task<()>>,
+    /// When the overlay's own key last came as one still held.
+    held_key: Option<Instant>,
     /// Runs since the last window closed: then unused memory goes back.
     unused: Option<Task<()>>,
     /// Cluster jewels' prices, only the filter's.
@@ -378,6 +382,7 @@ impl Overlay {
             Event::Focus { game, overlay } => {
                 if overlay { self.host.tabs().overlay_used() }
                 self.active = overlay;
+                if game { self.rest.game_in_front() }
                 self.kept_opened(overlay, cx);
                 crate::performance::in_game(game);
                 self.marks_front(game || overlay, overlay, cx);
@@ -1039,6 +1044,7 @@ impl Overlay {
     /// file it was last saved to, once they've settled.
     fn loot_prices(&mut self, cx: &mut Context<Self>) {
         let Some((market, sources)) = self.market.clone() else { return };
+        if self.loot_off() { return }
         let clusters = self.clusters.clone();
         let (league, game, filter, root) = (self.league.clone(), self.game, self.filter.clone(), self.root());
         let folder = self.loot_folder();
@@ -1121,7 +1127,7 @@ impl Overlay {
     }
     /// A filter you saved is read at the start: its icon says when it needs you.
     fn saved_filter(&mut self, cx: &mut Context<Self>) {
-        if self.disk().dir.join("settings.json").exists() { self.filter(cx); }
+        if !self.loot_off() && self.disk().dir.join("settings.json").exists() { self.filter(cx); }
     }
     /// Lines of the game's log that name an area: the filter follows your maps.
     fn zones(&mut self, lines: &[String], cx: &mut Context<Self>) {
@@ -1669,10 +1675,11 @@ impl Overlay {
     fn hover(&mut self, on: bool, cx: &mut Context<Self>) {
         self.hovered = on;
         cx.notify();
-        if !on { if self.active { platform::send(Cmd::FocusGame) } return }
+        let Some(asked) = self.rest.mouse(on) else { if self.active { platform::send(Cmd::FocusGame) } return };
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_millis(250)).await;
-            let _ = this.update(cx, |this, _| if this.pinned && this.hovered { platform::send(Cmd::OpenOverlay) });
+            const REST: Duration = Duration::from_millis(250);
+            cx.background_executor().timer(REST).await;
+            let _ = this.update(cx, |this, _| if this.pinned && this.rest.opens(asked) { platform::send(Cmd::OpenRested(REST)) });
         }).detach();
     }
     /// The key with no item under the mouse: the last check comes back as it was left, to be used.
@@ -1838,6 +1845,8 @@ impl Render for Overlay {
                 let pressed: String = [(m.control, "ctrl + "), (m.shift, "shift + "), (m.alt, "alt + ")].iter().filter(|k| k.0).map(|k| k.1).chain([e.keystroke.key.as_str()]).collect();
                 let own = this.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed.to_lowercase());
                 if own && !e.is_held { cx.stop_propagation(); return this.leave(cx) }
+                // Said once a hold: a press that comes as one, with nobody holding it, does nothing here.
+                if own && this.held_key.replace(Instant::now()).is_none_or(|t| t.elapsed() > Duration::from_secs(1)) { this.say("the overlay's own key came as one still held, so it does nothing".into()) }
                 // The hotkeys are the game's, off while the overlay has the keyboard: its button names this one.
                 let pin = this.pin_key().is_some_and(|k| keys::key_id(&k) == pressed.to_lowercase());
                 if pin && matches!(&this.open, Some(Open { shown: Shown::Window(_), .. })) && !this.hidden {
@@ -2090,6 +2099,7 @@ pub fn run(args: &[String]) {
                 keys: cx.focus_handle(),
                 pinned: false,
                 hovered: false,
+                rest: Default::default(),
                 active: false,
                 last: None,
                 folds: Arc::new(Folds::open(&paths::kept())),
@@ -2112,6 +2122,7 @@ pub fn run(args: &[String]) {
                 loot_up: None,
                 loot_place: loot_window::saved_place(),
                 loot_rest: None,
+                held_key: None,
                 unused: None,
                 clusters: None,
                 filter: None,

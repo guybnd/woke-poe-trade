@@ -12,7 +12,7 @@
         </p>
       </div>
     </div>
-    <w-setting-section v-for="g in CREDIT_GROUPS" :key="g.id" :title="g.title">
+    <w-setting-section v-for="g in groups" :key="g.id" :title="g.title">
       <div v-for="c in g.credits" :key="c.name" :class="$style.row" :data-setting="c.name">
         <div :class="$style.text">
           <a :href="c.url" target="_blank" class="w-accent hover:underline">{{ c.name }}</a>
@@ -42,9 +42,12 @@
 import { ref } from 'vue'
 import type { Config } from '@/web/Config'
 import { WButton, WSettingSection } from '../ui'
-import { CREDIT_GROUPS } from './credits'
+import { creditGroups } from './credits'
+import { inNativeApp } from '../shared/native'
 
 defineProps<{ config: Config }>()
+
+const groups = creditGroups(inNativeApp())
 
 // THIRD_PARTY_NOTICES.txt is written at packaging time (main/build/notices.mjs),
 // so a dev build has none.

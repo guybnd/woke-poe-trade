@@ -25,6 +25,8 @@ pub(super) struct Ties {
     /// PoE 1: the last read of your character, and the tree's nodes that cost no point, with where they were read.
     character: Option<Value>,
     free: Option<(PathBuf, Arc<HashSet<u64>>)>,
+    /// The tool was switched off, as last heard.
+    off: bool,
 }
 
 impl Overlay {
@@ -83,8 +85,22 @@ impl Overlay {
     }
     /// The folder for this game's filters in Settings; none named is the game's own.
     pub(super) fn loot_folder(&self) -> String { page_of(self.settings.borrow().widget("woke-loot-filter"), self.two())["folder"].as_str().unwrap_or("").into() }
+    /// Switched off, it has no say anywhere and its file isn't touched.
+    pub(crate) fn loot_off(&self) -> bool { !self.settings.borrow().widget_on("woke-loot-filter") }
+    fn loot_switched(&mut self, cx: &mut Context<Self>) {
+        let off = self.loot_off();
+        let was = std::mem::replace(&mut self.ties.off, off);
+        if off { self.pricing = None }
+        if off && self.filter.is_some() {
+            // On again it still knows where you've been.
+            let areas = std::mem::take(&mut self.areas);
+            self.forget_filter(cx);
+            self.areas = areas;
+        } else if was && !off && self.books.is_some() { self.saved_filter(cx) }
+    }
     /// The settings changed: the filter's page, or the build in use.
     pub(super) fn loot_settings(&mut self, cx: &mut Context<Self>) {
+        self.loot_switched(cx);
         self.offer_build();
         // Before anything is saved there: a test ends if that's no folder of its own.
         woke_ui::places::say(|| format!("filters where {}", self.disk().filters().display()));
@@ -152,6 +168,8 @@ impl Overlay {
 
     /// Ctrl + Space names items (PoE 2): what the filter does with each, once it's read. Never set up, it has no say.
     pub(super) fn filter_takes(&mut self, items: Value, cx: &mut Context<Self>) {
+        // Nothing is an answer too: the page may still have the one from before.
+        if self.loot_off() { return self.host.filter_takes(json!({})) }
         if self.filter.is_none() && !self.disk().dir.join("settings.json").exists() { return }
         let (filter, host) = (self.filter(cx), self.host.clone());
         cx.spawn(async move |_, cx| {
