@@ -42,7 +42,6 @@ use woke_net::prices::clusters::Clusters;
 use woke_net::prices::store::Prices;
 use woke_net::{Client, ClientOptions};
 use woke_net::prices::history::History;
-use woke_net::prices::lookup::is_unid_variable_unique;
 use woke_net::prices::trust::CardChances;
 use woke_net::prices::unid::UnidPrices;
 use woke_net::prices::units::PriceUnit;
@@ -133,17 +132,9 @@ impl Books {
         if item.category == Some(ItemCategory::Sentinel) && item.rarity != Some(ItemRarity::Unique) { return Err(UNSUPPORTED.into()) }
         self.check_item(item, league)
     }
-    /// A check of an item known by name only: a unique as it drops, anything else as a stack of one.
-    /// Today's also lists a unique's mods from its tooltip data.
+    /// A check of an item known by name only. It may read a file: not on the window's thread.
     fn check_named(&self, info: &Arc<BaseType>, league: &str) -> Result<Check, String> {
-        if info.namespace != Namespace::Unique {
-            let (rarity, class) = if info.namespace == Namespace::DivinationCard { ("Divination Card", "Divination Cards") } else { ("Currency", "Stackable Currency") };
-            return self.check(&format!("Item Class: {class}\nRarity: {rarity}\n{}\n--------\nStack Size: 1/1\n", info.ref_name), league);
-        }
-        let base = info.unique.as_ref().and_then(|u| self.kit.data.items_by_ref(Namespace::Item, &u.base)?.first().cloned());
-        let mut item = ParsedItem { rarity: Some(ItemRarity::Unique), category: base.as_ref().and_then(|b| Some(b.craftable.as_ref()?.category.clone())), unique_base: base, is_unidentified: true, ..ParsedItem::from_info(info.clone()) };
-        item.is_unidentified = is_unid_variable_unique(&item, self.kit.data.is_poe2());
-        self.check_item(item, league)
+        self.check_item(woke_panel::by_name::made(&self.kit.data, info).ok_or("It can't be checked by its name.")?, league)
     }
     /// The same for an item made from its name.
     pub fn check_item(&self, item: ParsedItem, league: &str) -> Result<Check, String> { self.check_in(Arc::new(item), league, None) }
@@ -444,8 +435,7 @@ impl Overlay {
                 let found = [Namespace::Item, Namespace::Unique, Namespace::DivinationCard, Namespace::Gem].into_iter().find(|n| n.as_str() == kind)
                     .and_then(|n| books.kit.data.items_by_ref(n, name)?.first().cloned());
                 let Some(info) = found else { return self.say(format!("not priced: {name}")) };
-                let made = books.check_named(&info, &self.league);
-                self.open_window(made, at, true, false, Instant::now(), Duration::ZERO, window, cx);
+                self.check_named(&info, at, window, cx);
             }
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),
@@ -923,7 +913,10 @@ impl Overlay {
         let card = cx.new(|cx| { let c = InstantCard::new(about, span, vec![]); c.load(cx); c });
         let events = cx.subscribe_in(&card, window, |this: &mut Overlay, _, e: &NinjaEvent, w, cx| match e {
             NinjaEvent::Search => this.live(false, w, cx),
-            NinjaEvent::Check(item) => this.check_named(item, w, cx),
+            NinjaEvent::Check(item) => {
+                let Some(Open { shown: Shown::Card { mouse, .. }, .. }) = &this.open else { return };
+                this.check_named(item, *mouse, w, cx);
+            }
         });
         let shown = Shown::Card { card, mouse: at, size: Default::default(), side, side_size: Default::default(), tracked: None, text: text.into(), focus, since: Instant::now() };
         self.show(shown, vec![events, side_events], pressed, copied, window);
@@ -960,12 +953,17 @@ impl Overlay {
         self.open_window(made, at, focus || !by_key, true, now, Duration::ZERO, window, cx);
     }
 
-    /// From a card's reward to its own price check.
-    fn check_named(&mut self, item: &Arc<BaseType>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(Open { shown: Shown::Card { mouse, .. }, .. }) = &self.open else { return };
-        let at = *mouse;
-        let Some(Ok(check)) = self.books.clone().map(|b| b.check_named(item, &self.league)) else { return };
-        self.open_window(Ok(check), at, true, false, Instant::now(), Duration::ZERO, window, cx);
+    /// From a card's reward, or a page's list, to its own price check.
+    fn check_named(&mut self, item: &Arc<BaseType>, at: (i32, i32), window: &mut Window, cx: &mut Context<Self>) {
+        let Some(books) = self.books.clone() else { return };
+        let (item, league, asked) = (item.clone(), self.league.clone(), Instant::now());
+        cx.spawn_in(window, async move |this, cx| {
+            let made = cx.background_spawn(async move { books.check_named(&item, &league) }).await;
+            let _ = this.update_in(cx, |this, w, cx| match made {
+                Ok(check) => this.open_window(Ok(check), at, true, false, asked, Duration::ZERO, w, cx),
+                Err(e) => this.note(e, w, cx),
+            });
+        }).detach();
     }
 
     fn show(&mut self, shown: Shown, events: Vec<Subscription>, pressed: Instant, copied: Duration, window: &mut Window) {
