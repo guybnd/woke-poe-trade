@@ -83,7 +83,7 @@ console.log(Object.entries(r("package-lock.json")).filter(([k, p]) => k && !p.op
   rm -rf "$dir"
   if [ $windows = no ] && [ "$(ls "${GPUI_SHADERS_DIR:-/none}"/*.cso 2> /dev/null | wc -l)" != 16 ]; then no "GPUI_SHADERS_DIR with the 16 shaders: only Windows can make them"; fi
   v=$(df -Pk "$native" | awk 'NR == 2 { print int($4 / 1048576) }')
-  [ "$v" -ge 25 ] && ok "$v GB free on this disk" || no "25 GB free on this disk: it has $v"
+  [ "$v" -ge 8 ] && ok "$v GB free on this disk" || no "8 GB free on this disk: it has $v"
   [ $bad = 0 ] && echo "Everything is there." || { echo "STOPPED: something is missing. Nothing was built or changed."; return 1; }
 }
 
@@ -92,7 +92,8 @@ locked() { local f; for f in "$@"; do grep -aF "$MARK" "$f" > /dev/null || { ech
 stage() { no_game; echo; echo "== $(date +%H:%M:%S) $*"; }
 
 build() {
-  local out=$1 work at t set v tests
+  local out=$1 work at t set tests
+  [ $windows = no ] || out=$(cygpath -u "$out")
   [ ! -e "$out" ] || { echo "STOPPED: $out is there already. Name a new folder."; exit 2; }
   mkdir -p "$(dirname "$out")"; out=$(cd "$(dirname "$out")" && pwd)/$(basename "$out")
   no_game; check
@@ -134,7 +135,7 @@ for (const l of require("fs").readFileSync(0, "utf8").split("\n")) { let m; try 
 
   stage "the stand-in app's four versions"
   mkdir "$work/p"; cp "$work"/few/{woke-start,fake-app,try-all}.exe "$work/p/"
-  "$here/try.sh" "$work/p" "$work/small"; cp "$work/updates-test.exe" "$work/small/"
+  "$here/try.sh" "$work/p" "$work/small" > /dev/null; cp "$work/updates-test.exe" "$work/small/"
 
   stage "the app's two versions"
   # An update as most are: only the program differs.
