@@ -308,7 +308,7 @@ mod tests {
     use super::*;
     #[test]
     fn rules_name_their_step() {
-        let r = |kind: &str, tier: &str| Rule { kind: kind.into(), tier: tier.into(), line: 1, added: true, edit_id: None, visibility: Visibility::Show, note: Default::default(), conds: vec![], look: Patch::default(), signature: Default::default(), place: String::new() };
+        let r = |kind: &str, tier: &str| Rule { kind: kind.into(), tier: tier.into(), class: None, line: 1, added: true, edit_id: None, visibility: Visibility::Show, note: Default::default(), conds: vec![], look: Patch::default(), signature: Default::default(), place: String::new() };
         assert_eq!((step_of(&r(STEPS, "s4")), step_of(&r(STEPS, "faint")), step_of(&r(WEIGHTS, "flasktinc2"))), (Some(4), Some(0), Some(2)));
         assert_eq!((step_of(&r(STEPS, "u-t1")), step_of(&r("woke->rest", "s4")), step_of(&r(WEIGHTS, "s9"))), (None, None, None));
     }

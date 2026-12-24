@@ -8,6 +8,7 @@ use crate::parts::extra_score::{Extra, extra_ink, extra_score};
 use crate::parts::item::name_tip;
 use crate::parts::number::points;
 use crate::parts::on;
+use crate::parts::reach::ByKey;
 use crate::parts::rank_glyph::rank_glyph;
 use gpui::{AnyElement, AnyView, App, Bounds, Context, Entity, FocusHandle, KeyDownEvent, MouseButton, Pixels, Point, Rgba, ScrollHandle, SharedString, Window, canvas, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use std::cell::Cell;
@@ -17,7 +18,7 @@ use woke_loot::Str;
 use woke_loot::weight_settings::Wk;
 use woke_loot::weights::gear_classes;
 use woke_ui::text_input::{Field, FieldEvent};
-use woke_ui::widgets::{item_picture, tip};
+use woke_ui::widgets::{button, item_picture, tip};
 
 pub fn view(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyView {
     let p = p.clone();
@@ -45,6 +46,10 @@ struct Ranks {
     scored: bool,
     /// How wide the ranks are: exotic bases have one more.
     wide: f32,
+    /// Bases your build has no use for, and whose build that is.
+    off_build: (Vec<usize>, String),
+    /// Show me asked for the extra score of a class.
+    asked: bool,
     moves: usize,
     defence: Option<&'static str>,
     level: u16,
@@ -76,7 +81,7 @@ impl Ranks {
         let find = cx.new(|cx| Field::new("Find a base…", window, cx));
         cx.subscribe(&find, |this, _, e: &FieldEvent, cx| if matches!(e, FieldEvent::Changed) { this.fresh(cx) }).detach();
         let mut out = Ranks {
-            p, find, focus: cx.focus_handle(), key: None, bases: None, lanes: vec![], own: vec![], own_extra: vec![], classes: vec![], scored: false, wide: 122., moves: 0, defence: None, level: 0, slot: None, kind: None, only: None, open: HashSet::from(["Helmet".to_string()]), cap: MOST,
+            p, find, focus: cx.focus_handle(), key: None, bases: None, lanes: vec![], own: vec![], own_extra: vec![], classes: vec![], scored: false, wide: 122., off_build: Default::default(), asked: false, moves: 0, defence: None, level: 0, slot: None, kind: None, only: None, open: HashSet::from(["Helmet".to_string()]), cap: MOST,
             scope: vec![], shown: vec![], rows: vec![], picked: vec![], anchor: None, brush: None, frozen: None, scroll: ScrollHandle::new(), area: Rc::default(), marquee: None,
         };
         out.heard(cx);
@@ -88,7 +93,7 @@ impl Ranks {
         // Show me: a class, where the number for all of it shows.
         if self.p.nav.read(cx).focus == Some(crate::nav::Focus::ExtraScore) {
             self.p.nav.update(cx, |n, _| n.focus = None);
-            (self.slot, self.kind, self.key) = (Some("weapon"), Some("Bow"), None);
+            (self.slot, self.kind, self.key, self.asked) = (Some("weapon"), Some("Bow"), None, true);
         }
         self.read(cx)
     }
@@ -100,6 +105,7 @@ impl Ranks {
         let bases = self.bases.get_or_insert_with(|| Bases::new(&c, |n| f.icon(n).map(|i| i.to_string())));
         self.lanes = bases.lanes(gear, w);
         self.moves = base_ranks::moved_count(gear, w);
+        self.off_build = f.build().map(|x| (bases.off_build(&self.lanes, &x.rare_bases, f.poe2()), x.build_name.to_string())).unwrap_or_default();
         self.scored = w.on;
         self.own_extra = if w.on { w.extra.iter().map(|x| (x.0.clone(), x.1, gear_classes(&c).contains(&x.0))).collect() } else { vec![] };
         self.own_extra.sort_by_key(|x| (!x.2, x.0.to_lowercase()));
@@ -266,7 +272,12 @@ impl Ranks {
                 .children(extra)
                 .child(tool("bulk-clear", "Clear the picks · Esc").cursor_pointer().child(icon('\u{f00d}', XS)).on_click(cx.listener(|this, _, _, cx| { this.unpick(); cx.notify() })))
         });
-        div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).child(field).child(group().children(kinds)).child(div().flex_1()).children(bulk)
+        let off_build = (n == 0 && !self.off_build.0.is_empty()).then(|| {
+            let (list, name) = &self.off_build;
+            button("off-build").child(format!("{} off-build to Never", list.len())).tooltip(tip(format!("Not for {name}: {}", self.names(&list[..list.len().min(12)]).join(", "))))
+                .on_click(cx.listener(|this, _, _, cx| { let list = this.off_build.0.clone(); this.rank(&list, Lane::Never, false, cx) }))
+        });
+        div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).child(field).child(group().children(kinds)).child(div().flex_1()).children(bulk).children(off_build)
             .child(tool("reset", "Reset ranks").child(icon('\u{f0e2}', XS)).map(|d| if self.moves == 0 { d.opacity(0.4) } else { d.cursor_pointer().hover(|s| s.text_color(GOLD_HI).border_color(ACCENT)).on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.edit(cx, |c| reset(&mut c.presets.gear, &mut c.presets.weights))))) }))
             .into_any_element()
     }
@@ -329,7 +340,7 @@ impl Ranks {
         let Some(b) = &self.bases else { return div().into_any_element() };
         let f = self.p.filter.read(cx);
         let poe2 = f.poe2();
-        let line = |ink: Rgba| div().id(at).flex().flex_none().items_center().gap(px(6.)).h(px(ROW)).pl(px(5.)).pr(px(8.)).border_l(px(3.)).border_color(ink).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.04)));
+        let line = |ink: Rgba| div().id(at).reach().flex().flex_none().items_center().gap(px(6.)).h(px(ROW)).pl(px(5.)).pr(px(8.)).border_l(px(3.)).border_color(ink).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.04)));
         let art = |a: Option<&str>| match a { Some(a) => item_picture(a, 26.), None => div().flex_none().size(px(26.)).into_any_element() };
         let name = |open: bool, words: &'static str, n: usize| div().flex().flex_1().min_w_0().items_center().gap(px(6.)).label(MD).text_color(GOLD_HI).child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS).w(px(9.))).child(words).child(div().num(XS).text_color(FAINT).child(n.to_string()));
         let picked = |d: gpui::Stateful<gpui::Div>| d.bg(ca(0xe6c88a, 0.12)).shadow(vec![shadow(0., 0., 0., 1., GOLD_HI, true)]);
@@ -383,7 +394,8 @@ impl Ranks {
             div().relative().child(crate::tour::mark(crate::show_me::EXTRA)).flex().flex_none().items_center().gap(px(6.)).child(div().num(XS).text_color(DIM).whitespace_nowrap().child("Extra score for all"))
                 .child(extra_score("class-extra", now, says, on(move |e, _, cx: &mut App| me.update(cx, |this, cx| this.extra(&names, e, cx))), window, cx))
         });
-        let head = div().flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(4.)).min_h(px(36.)).border_b_1().border_color(c(0x2a2218)).bg(vertical(c(0x1c1710), c(0x120e0a))).children(art.map(|a| item_picture(a, 28.))).child(div().label(MD).text_color(GOLD_HI).child(title)).child(div().num(XS).text_color(FAINT).child(format!("{} bases", self.shown.len()))).child(div().flex_1()).children(all)
+        let needs_score = (self.asked && !self.scored).then(|| div().relative().child(crate::tour::mark(crate::show_me::EXTRA)).num(XS).text_color(DIM).child("Extra scores need Rare gear's score on"));
+        let head = div().flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(4.)).min_h(px(36.)).border_b_1().border_color(c(0x2a2218)).bg(vertical(c(0x1c1710), c(0x120e0a))).children(art.map(|a| item_picture(a, 28.))).child(div().label(MD).text_color(GOLD_HI).child(title)).child(div().num(XS).text_color(FAINT).child(format!("{} bases", self.shown.len()))).child(div().flex_1()).children(needs_score).children(all)
             .child(icon_button("pick-all", '\u{f5fd}', "Pick every base shown · Ctrl+A").border_1().border_color(LINE).on_click(cx.listener(|this, _, _, cx| { let l = this.on_screen(); this.add(l); cx.notify() })))
             .child(group().children([0u16, 60, 68].into_iter().enumerate().map(|(i, v)| seg(["All", "60+", "68+"][i], self.level == v, i == 0).child(["All", "60+", "68+"][i]).tooltip(tip("Drop level")).on_click(cx.listener(move |this, _, _, cx| { this.level = v; this.fresh(cx) })))));
         // Only the rows in sight are made; the rest is room.

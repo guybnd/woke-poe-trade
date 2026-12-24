@@ -25,3 +25,10 @@ export function showMeNatively (wmType: string, spot?: string): boolean {
   app?.postMessage('!' + JSON.stringify({ showMe: wmType, spot }))
   return app != null
 }
+// Ctrl+Space's loot filter commands: the native app steps the filter it draws.
+export function filterKeyNatively (what: 'stricter' | 'looser' | 'reload'): boolean {
+  if (!drawnNatively('woke-loot-filter')) return false
+  const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
+  app?.postMessage('!' + JSON.stringify({ filterKey: what }))
+  return app != null
+}

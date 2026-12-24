@@ -99,11 +99,13 @@ pub fn tip_acts(text: impl Into<SharedString>, acts: Vec<(Act, SharedString)>, k
 }
 
 /// An item's picture: the game's own (`/images/…`) or from its site, empty until it's in.
+/// Square even so: gpui gives a picture its own shape, and in a plain box that
+/// beats the height, so a dagger hung out of its tile.
 pub fn item_picture(icon: &str, size: f32) -> AnyElement {
     if let Some(own) = icon.strip_prefix("/images/") { return picture(own, size) }
     let url: SharedString = icon.to_owned().into();
     let source = gpui::ImageSource::Custom(std::sync::Arc::new(move |w: &mut Window, cx: &mut App| super::art::web(&url, w, cx).map(Ok)));
-    gpui::img(source).size(px(size)).object_fit(gpui::ObjectFit::Contain).flex_none().into_any_element()
+    gpui::img(source).size(px(size)).aspect_square().object_fit(gpui::ObjectFit::Contain).flex_none().into_any_element()
 }
 /// The same, with something to show when the picture can't be had.
 pub fn picture_or(icon: &str, size: f32, instead: impl Fn() -> AnyElement + 'static) -> AnyElement {
@@ -113,11 +115,11 @@ pub fn picture_or(icon: &str, size: f32, instead: impl Fn() -> AnyElement + 'sta
         if super::art::web_failed(&url, w, cx) { return Some(Err(gpui::ImageCacheError::Asset("no picture".into()))) }
         super::art::web(&url, w, cx).map(Ok)
     }));
-    gpui::img(source).size(px(size)).object_fit(gpui::ObjectFit::Contain).flex_none().with_fallback(instead).into_any_element()
+    gpui::img(source).size(px(size)).aspect_square().object_fit(gpui::ObjectFit::Contain).flex_none().with_fallback(instead).into_any_element()
 }
 pub fn picture(path: &str, size: f32) -> AnyElement {
     match super::art::image(path) {
-        Some(img) => gpui::img(img).w(px(size)).h(px(size)).flex_none().into_any_element(),
+        Some(img) => gpui::img(img).size(px(size)).aspect_square().flex_none().into_any_element(),
         None => div().size(px(size)).flex_none().into_any_element(),
     }
 }
