@@ -11,7 +11,9 @@ pub enum Welcome { /** The card, until it's closed or a tool is opened. */ Card,
 /// "Next time: Alt + G from the game", once a window was opened by hand. The
 /// page says it for its own windows (shared/key-peek.ts).
 #[derive(Clone, PartialEq, Debug)]
-pub struct NextTime(pub String);
+pub struct NextTime { pub keys: String, /** What it does. */ pub what: &'static str }
+/// Those that say it: the entry's key, what it does, and whether opening the tool's window from the game says it was used.
+const PEEKS: [(&str, &str, &str, bool); 3] = [("woke-loot-filter", "editorHotkey", "from the game", false), ("woke-map-mods", "hotkey", "on a map checks it", false), ("woke-challenges", "hotkey", "from the game", true)];
 
 impl Settings {
     pub fn welcome(&self) -> Option<Welcome> {
@@ -40,9 +42,8 @@ impl Settings {
     /// The tool's key, if there is one to say and it wasn't said often enough. Counts as said.
     pub fn next_time(&mut self, id: i64) -> Option<NextTime> {
         let w = self.widget_by_id(id)?.clone();
-        let kind = text(&w["wmType"]);
-        if kind != "woke-loot-filter" { return None }
-        let keys = Some(text(&w["editorHotkey"]).to_string()).filter(|k| !k.is_empty())?;
+        let (kind, key, what, _) = PEEKS.iter().find(|p| w["wmType"] == p.0)?;
+        let keys = Some(text(&w[*key]).to_string()).filter(|k| !k.is_empty())?;
         let tip = format!("key-peek:{kind}");
         let woke = &mut self.value["woke"];
         let hints = &woke["hints"];
@@ -51,7 +52,18 @@ impl Settings {
         if !woke["hints"].is_object() { woke["hints"] = json!({}) }
         if !woke["hints"]["shows"].is_object() { woke["hints"]["shows"] = json!({}) }
         woke["hints"]["shows"][&tip] = (shown + 1).into();
-        Some(NextTime(keys))
+        Some(NextTime { keys, what })
+    }
+    /// The tool's window was opened from the game: its key is known, and isn't said again. False: nothing changed.
+    pub fn key_known(&mut self, kind: &str) -> bool {
+        if !PEEKS.iter().any(|p| p.0 == kind && p.3) || !self.value["woke"].is_object() { return false }
+        let tip = format!("key-peek:{kind}");
+        let hints = &mut self.value["woke"]["hints"];
+        if !hints.is_object() { *hints = json!({}) }
+        if !hints["done"].is_array() { hints["done"] = json!([]) }
+        let Some(done) = hints["done"].as_array_mut().filter(|d| !d.iter().any(|d| *d == *tip)) else { return false };
+        done.push(tip.into());
+        true
     }
 }
 
@@ -84,7 +96,7 @@ mod tests {
             s.widget_by_id(id).unwrap()["editorHotkey"] = "".into();
             assert_eq!(s.next_time(id), None);
             s.widget_by_id(id).unwrap()["editorHotkey"] = "Alt + G".into();
-            for _ in 0..3 { assert_eq!(s.next_time(id), Some(NextTime("Alt + G".into()))) }
+            for _ in 0..3 { assert_eq!(s.next_time(id), Some(NextTime { keys: "Alt + G".into(), what: "from the game" })) }
             assert_eq!(s.next_time(id), None);
             let mut s = new(game);
             let id = s.place("woke-loot-filter");

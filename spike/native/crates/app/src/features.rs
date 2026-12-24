@@ -6,15 +6,20 @@ use crate::platform;
 use futures::channel::mpsc::UnboundedSender;
 use serde_json::{Value, json};
 use std::collections::HashSet;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_settings::Game;
+use woke_window::Windows;
 
 /// Every feature of the app, a line each.
 ///
 /// Trades (woke_trades) and Trade searches (woke_searches) join with their windows:
 /// as long as today's pages do the same work, each line would be heard twice.
 fn all(_to: &Features) {}
+/// Every window that is drawn here, a line each. Today's page leaves those out by itself.
+pub fn windows(_of: &Features, _to: &mut Windows) {}
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
     let chats: Arc<Chats> = Arc::default();
@@ -30,6 +35,20 @@ pub struct Chats(Mutex<HashSet<u32>>);
 impl Chats {
     /// True, once: it was a feature's.
     pub fn take(&self, number: u32) -> bool { lock(&self.0).remove(&number) }
+}
+
+/// Where the data in use is, for each game, once it's other than the app's own.
+static ROOTS: Mutex<[Option<PathBuf>; 2]> = Mutex::new([None, None]);
+static UP: AtomicBool = AtomicBool::new(false);
+/// The overlay opened over the game, or went.
+pub fn overlay_is(up: bool) { UP.store(up, Relaxed) }
+/// That data is used from now on. True: it's another than before.
+pub fn data_is(game: Game, root: &std::path::Path) -> bool {
+    let mut all = lock(&ROOTS);
+    let now = &mut all[usize::from(game == Game::Poe2)];
+    if now.as_deref().map_or_else(|| root == crate::paths::data(), |n| n == root) { return false }
+    *now = Some(root.into());
+    true
 }
 
 struct Ours { host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>, chats: Arc<Chats>, changing: Mutex<()> }
@@ -68,6 +87,8 @@ impl App for Ours {
     }
     fn alert(&self, title: &str, body: &str) { crate::tray::say(title, body) }
     fn tell_page(&self, topic: &str, data: Value) { if let Some(h) = self.host() { h.tell_pages("MAIN->CLIENT::woke-event", json!({ "topic": topic, "data": data })) } }
+    fn data_root(&self, game: Game) -> PathBuf { lock(&ROOTS)[usize::from(game == Game::Poe2)].clone().unwrap_or_else(crate::paths::data) }
+    fn overlay_up(&self) -> bool { UP.load(Relaxed) }
     fn log(&self, line: &str) { self.say(Word::Log(line.into())) }
 }
 

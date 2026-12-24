@@ -587,7 +587,7 @@ impl Host {
         };
         // The looks brought over from today's app go in before the page reads them.
         let looks = self.setup.page_script().unwrap_or_default();
-        Own { desk: Arc::new(desk), script: format!("{looks}\n{}", pages.script(key, &NATIVE, &woke_ui::look::KEYS)) }
+        Own { desk: Arc::new(desk), script: format!("{looks}\n{}", pages.script(key, &[&NATIVE, woke_settings::opens::drawn()].concat(), &woke_ui::look::KEYS)) }
     }
 
     /// Before the app ends: what the features and the pages hold is written. 3 s at most.
