@@ -52,6 +52,8 @@ pub struct Tools {
     /// No tool is open, and the page has every setting as it is here.
     resting: bool,
     rests: u64,
+    /// The loot filter's window, in real pixels from the game's corner.
+    front: Option<[i32; 4]>,
 }
 impl EventEmitter<ToolsEvent> for Tools {}
 
@@ -61,7 +63,7 @@ impl Tools {
         cx.spawn(async move |this, cx| while let Some((id, h)) = heard.next().await {
             if this.update(cx, |this: &mut Tools, cx| this.heard(id, h, cx)).is_err() { break }
         }).detach();
-        Tools { settings, window: None, todo: vec![], seen: false, rect: Rect::default(), http: None, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0 }
+        Tools { settings, window: None, todo: vec![], seen: false, rect: Rect::default(), http: None, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, front: None }
     }
 
     /// Opens or shuts a tool's window.
@@ -184,12 +186,19 @@ impl Tools {
             let _ = tell.unbounded_send((id, heard));
         });
         match browser {
-            Ok(browser) => self.window = Some(Window { id, browser, page: s.value.clone(), ready: false, shown: vec![] }),
+            Ok(browser) => {
+                browser.under(self.front);
+                self.window = Some(Window { id, browser, page: s.value.clone(), ready: false, shown: vec![] })
+            }
             Err(e) => cx.emit(ToolsEvent::Log(format!("tools: {e}"))),
         }
     }
     pub fn shut(&mut self) { (self.window, self.todo, self.resting) = (None, vec![], false) }
 
+    /// A native window that lies in front while it has the keyboard, or none.
+    pub fn under(&mut self, front: Option<[i32; 4]>) {
+        if std::mem::replace(&mut self.front, front) != front && let Some(w) = &self.window { w.browser.under(front) }
+    }
     pub fn placed(&mut self, r: Rect) {
         self.rect = r;
         if let Some(w) = &self.window { w.browser.place(r.x, r.y, r.w, r.h) }

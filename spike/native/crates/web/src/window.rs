@@ -170,6 +170,10 @@ extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             let r = *(lp.0 as *const RECT);
             let _ = SetWindowPos(window, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
         },
+        WM_ACTIVATE => {
+            page::active(wp.0 as u16 != WA_INACTIVE as u16);
+            return unsafe { DefWindowProcW(window, msg, wp, lp) }
+        }
         WM_CLOSE => shut(),
         WM_DESTROY => unsafe { PostQuitMessage(0) },
         _ => return unsafe { DefWindowProcW(window, msg, wp, lp) },
@@ -189,6 +193,7 @@ fn obey(cmd: Cmd) {
     let Some((window, controller, view)) = with(|s| (s.window, s.controller.clone(), s.view.clone())) else { return };
     unsafe {
         match cmd {
+            Cmd::Under(front) => page::under(front),
             Cmd::Rest(asleep) => {
                 page::spots(Some(&[]));
                 if let Some(c) = controller { let _ = c.SetIsVisible(false); }

@@ -245,7 +245,7 @@ impl Overlay {
                 // Only the dock was up: with the game in front there's nothing to show.
                 if game && self.open.is_none() { platform::send(Cmd::Show(false)) }
                 if game { self.web.read(cx).show_trade(false) } else if overlay && self.open.is_some() { self.web.read(cx).show_trade(true) }
-                self.see_tools(cx);
+                self.see_tools(window.viewport_size(), cx);
                 cx.notify();
             }
             Event::ItemText { target, focus_overlay, text, at, pressed } => match target.as_str() {
@@ -319,9 +319,13 @@ impl Overlay {
         if !open { platform::send(Cmd::OpenOverlay) }
     }
     /// The other tools show beside the dock, but not over a price check.
-    fn see_tools(&self, cx: &mut Context<Self>) {
+    fn see_tools(&self, screen: Size<Pixels>, cx: &mut Context<Self>) {
         let on = self.dock_up();
-        self.tools.update(cx, |t, _| t.show(on));
+        let front = matches!(&self.open, Some(Open { shown: Shown::Loot(_), .. })).then(|| {
+            let b = loot_place(screen);
+            [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32)
+        });
+        self.tools.update(cx, |t, _| { t.under(front); t.show(on) });
     }
     fn tool_said(&mut self, e: &ToolsEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {
@@ -968,12 +972,18 @@ fn beside(mouse: Point<Pixels>, card: Size<Pixels>, side: Size<Pixels>, screen: 
     (at, x, size(card.width + more, card.height.max(side.height)))
 }
 
+/// The loot filter's window: in the middle.
+fn loot_place(screen: Size<Pixels>) -> Bounds<Pixels> {
+    let (w, h) = (px(woke_filter_ui::SIZE.0).min(screen.width - px(16.)), (screen.height * 0.85).min(px(woke_filter_ui::SIZE.1)));
+    bounds(point((screen.width - w) / 2., (screen.height - h) / 2.), size(w, h))
+}
+
 fn ms(d: Duration) -> f64 { d.as_secs_f64() * 1000. }
 
 impl Render for Overlay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.see_tools(cx);
         let screen = window.viewport_size();
+        self.see_tools(screen, cx);
         let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
         div().id("overlay").track_focus(&self.keys)
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
@@ -1021,8 +1031,8 @@ impl Render for Overlay {
                             .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH)).child(s)))
                     }
                     Shown::Loot(editor) => {
-                        let (w, h) = (px(woke_filter_ui::SIZE.0).min(screen.width - px(16.)), (screen.height * 0.85).min(px(woke_filter_ui::SIZE.1)));
-                        div().absolute().left((screen.width - w) / 2.).top((screen.height - h) / 2.).w(w).h(h).occlude().child(editor.clone())
+                        let b = loot_place(screen);
+                        div().absolute().left(b.origin.x).top(b.origin.y).w(b.size.width).h(b.size.height).occlude().child(editor.clone())
                     }
                     Shown::Rule { card, right } => {
                         // Beside the game's side panel, half way down.

@@ -10,7 +10,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{CapturePreviewCompletedHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler, WebMessageReceivedEventHandler, WebResourceRequestedEventHandler};
-use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_OR, SetWindowRgn};
+use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_DIFF, RGN_OR, SetWindowRgn};
 use windows::Win32::System::Com::{ISequentialStream, IStream, STREAM_SEEK_SET};
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::core::{HSTRING, Interface, Result};
@@ -120,18 +120,40 @@ pub fn hand_over() {
 pub fn say(words: &str) {
     if let Some(v) = view_of() { unsafe { let _ = v.PostWebMessageAsString(&HSTRING::from(words)); } }
 }
+#[derive(Clone, Default)]
+struct Region { spots: Option<Vec<[i32; 4]>>, under: Option<[i32; 4]>, active: bool }
+thread_local! {
+    static REGION: RefCell<Region> = RefCell::default();
+}
 /// Where the window is at all: the rest of it isn't drawn, and clicks there go
 /// to what is behind. None is the whole of it.
 pub fn spots(list: Option<&[[i32; 4]]>) {
+    REGION.with(|r| r.borrow_mut().spots = list.map(Into::into));
+    cut();
+}
+pub fn under(front: Option<[i32; 4]>) {
+    REGION.with(|r| r.borrow_mut().under = front);
+    cut();
+}
+pub fn active(on: bool) {
+    REGION.with(|r| r.borrow_mut().active = on);
+    // Only with something to lie under does it change anything.
+    if REGION.with(|r| r.borrow().under.is_some()) { cut() }
+}
+fn cut() {
     let Some(window) = window_of() else { return };
+    let Region { spots, under, active } = REGION.with(|r| r.borrow().clone());
     unsafe {
-        let Some(list) = list else { SetWindowRgn(window, None, false); return };
+        // Held: the whole of it, while something on it is dragged.
+        let Some(list) = spots else { SetWindowRgn(window, None, false); return };
         let all = CreateRectRgn(0, 0, 0, 0);
-        for [x, y, w, h] in list {
-            let one = CreateRectRgn(*x, *y, x + w, y + h);
-            CombineRgn(Some(all), Some(all), Some(one), RGN_OR);
+        let mix = |[x, y, w, h]: [i32; 4], how| {
+            let one = CreateRectRgn(x, y, x + w, y + h);
+            CombineRgn(Some(all), Some(all), Some(one), how);
             let _ = DeleteObject(one.into());
-        }
+        };
+        for spot in list { mix(spot, RGN_OR) }
+        if let Some(front) = under.filter(|_| !active) { mix(front, RGN_DIFF) }
         // The window owns it from here.
         if SetWindowRgn(window, Some(all), false) == 0 { let _ = DeleteObject(all.into()); }
     }
