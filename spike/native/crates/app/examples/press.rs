@@ -609,9 +609,11 @@ fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isiz
     fine
 }
 
-/// How long a tool that isn't native takes to come up, and what closing it gives
-/// back. The same clicks work in today's app, whose tools these are.
-fn tools(shots: &str, (sw, sh): (i32, i32), app: u32) -> bool {
+/// Everything else a player waits for, in either app: the dock, the loot filter,
+/// and tools that are today's own page. The same clicks work in both. A line a
+/// time, and the memory and the processor time while nothing is open.
+fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
+    let tag = std::env::var("PRESS_TAG").unwrap_or_default();
     let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
     let combo = |keys: &[VIRTUAL_KEY]| {
         press(&keys.iter().map(|k| (*k, true)).collect::<Vec<_>>());
@@ -628,61 +630,119 @@ fn tools(shots: &str, (sw, sh): (i32, i32), app: u32) -> bool {
             wait(40);
         }
     };
+    let look = || grab(0, 0, sw, sh);
+    let away = |a: &[u8], b: &[u8], i: usize| apart(&a[i * 4..i * 4 + 3], &b[i * 4..i * 4 + 3]);
+    // From `go` to a picture within a tenth of the final one, looked at only where
+    // the final one differs from `bare`: what else goes or comes doesn't count.
+    let time = |what: &str, bare: &[u8], least: usize, go: &dyn Fn()| -> bool {
+        let t = Instant::now();
+        go();
+        let mut seen: Vec<(Duration, Vec<u8>)> = vec![];
+        loop {
+            let p = look();
+            let now = t.elapsed();
+            if seen.last().is_none_or(|s| s.1 != p) { seen.push((now, p)) }
+            if seen.len() > 300 { seen.drain(..100); }
+            if now > Duration::from_secs(20) || now > Duration::from_millis(2500) && now - seen.last().unwrap().0 > Duration::from_millis(1200) { break }
+            wait(1);
+        }
+        let end = seen.last().unwrap().1.clone();
+        let there: Vec<usize> = (0..end.len() / 4).filter(|i| away(bare, &end, *i) > 24).collect();
+        let off = |p: &[u8]| there.iter().map(|i| away(p, &end, *i)).sum::<u64>();
+        let whole = off(bare);
+        let up = there.len() * least > end.len() / 4;
+        let at = seen.iter().find(|s| off(&s.1) * 10 <= whole).filter(|_| up).map(|s| s.0.as_secs_f64() * 1000.);
+        println!("{{{tag}\"action\":\"{what}\",\"ms\":{}}}", at.map_or("null".into(), |ms| format!("{ms:.0}")));
+        up
+    };
+    let held = |when: &str| {
+        let busy = || tree(app).iter().map(|p| cpu(*p)).sum::<u64>();
+        let from = busy();
+        wait(10_000);
+        let used = busy().saturating_sub(from) as f64 / 10_000. / 10.;
+        let (set, own) = memory(app);
+        println!("{{{tag}\"idle\":\"{when}\",\"working\":{set},\"private\":{own},\"processes\":{},\"cpu\":{used:.2}}}", tree(app).len());
+    };
     let list = (sh as f64 * 0.105) as i32 + 94;
-    // From Enter in All tools to the tool's window within a tenth of its final picture,
-    // looked at only where that window is.
-    let open = |name: &str, what: &str, shot: &str| -> bool {
-        unsafe { let _ = SetCursorPos(27, list); }
-        wait(400);
-        let bare = grab(0, 0, sw, sh);
+    let find = |name: &str| {
         click(27, list);
         wait(700);
         for c in name.bytes() { combo(&[VIRTUAL_KEY(c as u16)]); wait(30) }
         wait(500);
-        let t = Instant::now();
-        press(&[(VK_RETURN, true), (VK_RETURN, false)]);
-        let mut seen: Vec<(Duration, Vec<u8>)> = vec![];
-        loop {
-            let p = grab(0, 0, sw, sh);
-            let now = t.elapsed();
-            if seen.last().is_none_or(|s| s.1 != p) { seen.push((now, p)) }
-            if seen.len() > 200 { seen.drain(..100); }
-            if now > Duration::from_secs(20) || now > Duration::from_secs(4) && now - seen.last().unwrap().0 > Duration::from_millis(1500) { break }
-            wait(1);
-        }
+    };
+    let enter = || press(&[(VK_RETURN, true), (VK_RETURN, false)]);
+    let open = |what: &str, name: &str, shot: &str| -> bool {
+        unsafe { let _ = SetCursorPos(27, list); }
+        wait(400);
+        let bare = look();
+        find(name);
+        let up = time(what, &bare, 50, &enter);
         save(&format!("{shots}/{shot}.png"), 0, 0, sw, sh);
-        let end = seen.last().unwrap().1.clone();
-        let there: Vec<usize> = (0..end.len() / 4).filter(|i| apart(&bare[i * 4..i * 4 + 3], &end[i * 4..i * 4 + 3]) > 24).collect();
-        let off = |p: &[u8]| there.iter().map(|i| apart(&p[i * 4..i * 4 + 3], &end[i * 4..i * 4 + 3])).sum::<u64>();
-        let whole = off(&bare);
-        let up = there.len() * 50 > end.len() / 4;
-        match seen.iter().find(|s| off(&s.1) * 10 <= whole).filter(|_| up) {
-            Some(s) => println!("TOOLS {what}: {:.0} ms", s.0.as_secs_f64() * 1000.),
-            None => println!("TOOLS {what}: it never came up"),
-        }
         up
     };
-    let held = |what: &str| { let (_, own) = memory(app); println!("TOOLS {what}: {own} MB of its own, {} processes", tree(app).len()) };
-    held("before any");
-    let (alone, mut fine) = (tree(app).len(), true);
-    combo(&[VK_SHIFT, VK_SPACE]);
-    wait(1500);
-    for n in 1..=4 {
-        fine &= open("REGEX", &format!("open, time {n}"), &format!("tool-{n}"));
-        held("while open");
+    held("nothing opened yet");
+    if !in_front(h, app) { return false }
+    let mut fine = true;
+    for n in 0..6 {
+        unsafe { let _ = SetCursorPos(sw / 2, sh / 2); }
+        wait(300);
+        let bare = look();
+        fine &= time(if n == 0 { "dock, first time" } else { "dock, again" }, &bare, 200, &|| combo(&[VK_SHIFT, VK_SPACE]));
+        if n == 0 { save(&format!("{shots}/act-dock.png"), 0, 0, sw, sh) }
+        if n < 5 { combo(&[VK_ESCAPE]); wait(900) }
+    }
+    let alone = tree(app).len();
+    for n in 0..4 {
+        fine &= open(if n == 0 { "browser window, first time" } else { "browser window, again after closing" }, "REGEX", &format!("act-tool-{n}"));
+        if n == 0 { held("a browser window open") }
         let shut = Instant::now();
         click(446, 111);
-        while tree(app).len() > alone && shut.elapsed() < Duration::from_secs(5) { wait(20) }
-        println!("TOOLS shut: {} processes left after {:.0} ms", tree(app).len(), shut.elapsed().as_secs_f64() * 1000.);
-        wait(3000);
-        held("after it is shut");
+        while tree(app).len() > alone && shut.elapsed() < Duration::from_secs(4) { wait(20) }
+        println!("{{{tag}\"left\":{},\"ms\":{:.0}}}", tree(app).len() as i64 - alone as i64, shut.elapsed().as_secs_f64() * 1000.);
+        wait(2000);
     }
-    save(&format!("{shots}/tool-shut.png"), 0, 0, sw, sh);
-    fine &= open("REGEX", "open, time 5", "tool-5");
-    fine &= open("TRADE SEARCHES", "a second tool beside it", "tool-second");
-    held("with two open");
+    save(&format!("{shots}/act-tool-shut.png"), 0, 0, sw, sh);
     combo(&[VK_ESCAPE]);
+    wait(3000);
+    held("the browser window shut");
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(1500);
+    fine &= open("browser window, again after closing", "REGEX", "act-tool-5");
+    fine &= open("browser window, beside another", "TRADE SEARCHES", "act-tool-second");
+    combo(&[VK_ESCAPE]);
+    wait(1500);
+    // The filter last: what is left open doesn't lie over it.
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(1500);
+    for n in 0..3 {
+        let clear = look();
+        fine &= open(if n == 0 { "loot filter, first time" } else { "loot filter, again" }, "LOOT FILTER", &format!("act-filter-{n}"));
+        if n == 2 { break }
+        // Its own row in All tools shuts it.
+        find("LOOT FILTER");
+        click(400, 204);
+        wait(700);
+        combo(&[VK_ESCAPE]);
+        wait(1200);
+        let now = look();
+        save(&format!("{shots}/act-filter-shut.png"), 0, 0, sw, sh);
+        if (0..now.len() / 4).filter(|i| away(&clear, &now, *i) > 24).count() * 20 > now.len() / 4 { println!("the filter didn't shut"); break }
+    }
+    held("after all of it");
     fine
+}
+/// Processor time a program has used, in tenths of a microsecond.
+fn cpu(pid: u32) -> u64 {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::GetProcessTimes;
+    unsafe {
+        let Ok(h) = OpenProcess(PROCESS_QUERY_INFORMATION, false, pid) else { return 0 };
+        let mut t = [FILETIME::default(); 4];
+        let [a, b, k, u] = &mut t;
+        let _ = GetProcessTimes(h, a, b, k, u);
+        let _ = CloseHandle(h);
+        [t[2], t[3]].iter().map(|t| (t.dwHighDateTime as u64) << 32 | t.dwLowDateTime as u64).sum()
+    }
 }
 
 fn main() {
@@ -763,6 +823,12 @@ fn main() {
         drop(app);
         std::process::exit(if fine { 0 } else { IN_USE });
     }
+    if word == "actions" {
+        std::thread::sleep(Duration::from_millis(wait));
+        let fine = actions(&shots, (sw, sh), h, pid);
+        drop(app);
+        std::process::exit(if fine { 0 } else { 1 });
+    }
     if word == "launch" {
         *ITEM.lock().unwrap() = std::fs::read_to_string(&files[0]).unwrap();
         unsafe { let _ = SetCursorPos(sw * 3 / 4, sh / 2); }
@@ -796,17 +862,12 @@ fn main() {
     }
     let ready = loop {
         let left = Duration::from_millis(wait).saturating_sub(start.elapsed());
-        match lines.recv_timeout(left) { Ok((t, l)) if if word == "tools" { l == "ready" } else { l.contains(if word == "keys" || word == "long" { "ready" } else { &word }) } => break Some(t - start), Ok(_) => {} Err(_) => break None }
+        match lines.recv_timeout(left) { Ok((t, l)) if l.contains(if word == "keys" || word == "long" { "ready" } else { &word }) => break Some(t - start), Ok(_) => {} Err(_) => break None }
     };
     match ready { Some(t) => println!("ready {:.0} ms after start", t.as_secs_f64() * 1000.), None => println!("no \"{word}\" line in {wait} ms; going on") }
     std::thread::sleep(Duration::from_millis(1500));
     println!("stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
     memory(pid);
-    if word == "tools" {
-        let fine = tools(&shots, (sw, sh), pid);
-        drop(app);
-        std::process::exit(if fine { 0 } else { 1 });
-    }
     if word == "keys" {
         let fine = play(&shots, &std::fs::read_to_string(&files[0]).unwrap(), (sw, sh), h, pid);
         drop(app);

@@ -67,7 +67,7 @@ pub enum Event {
     Closed { cleanly: bool },
 }
 
-enum Cmd { Show(bool), Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf) }
+enum Cmd { Show(bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf) }
 
 #[derive(Default)]
 struct Line { window: isize, waiting: Vec<Cmd>, answers: Vec<(u64, page::Answer)>, over: bool }
@@ -92,6 +92,9 @@ impl Browser {
         if line.window != 0 { unsafe { let _ = PostMessageW(Some(HWND(line.window as _)), WM_WAKE, WPARAM(0), LPARAM(0)); } }
     }
     pub fn show(&self, on: bool) { self.send(Cmd::Show(on)) }
+    /// Hidden with nothing on it, kept for the next time. `asleep`: Windows stops
+    /// its page and takes back what memory it can; showing or telling it something wakes it.
+    pub fn rest(&self, asleep: bool) { self.send(Cmd::Rest(asleep)) }
     pub fn go(&self, url: impl Into<String>) { self.send(Cmd::Go(url.into())) }
     /// To the app's own page.
     pub fn say(&self, words: impl Into<String>) { self.send(Cmd::Say(words.into())) }

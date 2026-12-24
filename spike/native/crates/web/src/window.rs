@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
     CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler, GetCookiesCompletedHandler, NavigationCompletedEventHandler,
-    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, take_pwstr,
+    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, TrySuspendCompletedHandler, take_pwstr,
 };
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::{DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND, DwmEnableBlurBehindWindow};
@@ -189,7 +189,14 @@ fn obey(cmd: Cmd) {
     let Some((window, controller, view)) = with(|s| (s.window, s.controller.clone(), s.view.clone())) else { return };
     unsafe {
         match cmd {
+            Cmd::Rest(asleep) => {
+                page::spots(Some(&[]));
+                if let Some(c) = controller { let _ = c.SetIsVisible(false); }
+                let _ = ShowWindow(window, SW_HIDE);
+                if let Some(v) = view.filter(|_| asleep) { let _ = sleep(&v); }
+            }
             Cmd::Show(on) => {
+                if on && let Some(v) = &view { wake(v) }
                 if let Some(c) = controller { let _ = c.SetIsVisible(on); }
                 let _ = ShowWindow(window, if on { SW_SHOWNOACTIVATE } else { SW_HIDE });
             }
@@ -204,10 +211,29 @@ fn obey(cmd: Cmd) {
                 if let Some(c) = controller { let _ = c.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC); }
             }
             Cmd::Close => shut(),
-            Cmd::Say(words) => page::say(&words),
+            Cmd::Say(words) => {
+                if let Some(v) = &view { wake(v) }
+                page::say(&words)
+            }
             Cmd::Picture(file) => page::picture(file),
             Cmd::Move([x, y, w, h]) => { let _ = SetWindowPos(window, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE); }
         }
+    }
+}
+
+/// Only a hidden page can sleep. Edge too old for it stays awake.
+fn sleep(view: &ICoreWebView2) -> Result<()> {
+    unsafe {
+        if let Ok(v) = view.cast::<ICoreWebView2_19>() { let _ = v.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW); }
+        view.cast::<ICoreWebView2_3>()?.TrySuspend(&TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(()))))
+    }
+}
+fn wake(view: &ICoreWebView2) {
+    unsafe {
+        let Ok(v) = view.cast::<ICoreWebView2_3>() else { return };
+        let mut asleep = Default::default();
+        if v.IsSuspended(&mut asleep).is_ok() && asleep.as_bool() { let _ = v.Resume(); }
+        if let Ok(v) = view.cast::<ICoreWebView2_19>() { let _ = v.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL); }
     }
 }
 

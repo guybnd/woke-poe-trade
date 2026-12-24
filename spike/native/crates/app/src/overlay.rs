@@ -354,6 +354,7 @@ impl Overlay {
                 // A real check may have come first.
                 if this.open.as_ref().is_some_and(|o| o.fade.is_none()) { this.open = None }
                 this.say("ready".into());
+                this.tools.update(cx, |t, cx| t.warm(cx));
                 cx.notify();
                 if let Some(b) = this.books.clone() {
                     let tiers = cx.background_spawn(async move { b.read_tiers() });
