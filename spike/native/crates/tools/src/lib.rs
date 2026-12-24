@@ -191,7 +191,7 @@ mod tests {
         }
     }
     fn home() -> Home { Home { page: "C:/page".into(), kept: "C:/none".into(), poe2: true, http: Some(Arc::new(Site)), key: None } }
-    fn ask(path: &str) -> Answer { home().answer(&Ask { method: "GET".into(), path: path.into(), body: vec![] }, &Arc::new(Mutex::new("{}".into()))) }
+    fn ask(path: &str) -> Answer { home().answer(&Ask { method: "GET".into(), path: path.into(), headers: vec![], body: vec![] }, &Arc::new(Mutex::new("{}".into()))) }
 
     #[test]
     fn files_stay_in_their_folder() {

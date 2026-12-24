@@ -71,6 +71,7 @@ impl Overlay {
         if picked != self.league {
             if self.log { println!("league: {picked}") }
             self.league = picked;
+            self.marks_clear(cx);
             // Once what is running now is done: the window can't be reached from here.
             if let Some(win) = self.win {
                 let me = cx.weak_entity();

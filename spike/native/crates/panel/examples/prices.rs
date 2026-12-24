@@ -377,7 +377,7 @@ fn main() {
     let full = size(px(1240.), px(800.));
     let icons = fixtures.join("icons");
     woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
-    gpui_platform::application().run(move |cx| {
+    run(move |cx, done| {
         woke_ui::init(assets.as_ref(), cx);
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), full))),
@@ -406,7 +406,7 @@ fn main() {
                     std::fs::write(out.join(format!("{}-{i}.txt", shot.name)), text).unwrap();
                 }
             }
-            cx.update(|cx| cx.quit());
+            cx.update(done);
         }).detach();
     });
 }
@@ -667,7 +667,8 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
     let magic = "Item Class: Belts\r\nRarity: Magic\r\nStout Something of Nowhere\r\n--------\r\nItem Level: 80\r\n--------\r\n+20 to maximum Life\r\n";
     let shaped = "Item Class: Amulets\r\nRarity: Unique\r\nOnyx Amulet\r\n--------\r\nRequirements:\r\nLevel: 20\r\n--------\r\nItem Level: 85\r\n--------\r\n+12 to all Attributes (implicit)\r\n--------\r\nUnidentified\r\n";
     let framed: Vec<Framed> = vec![
-        ("frame-wide", false, armour.clone(), Site::Listed, "Covens", &["wide", "search"]), ("frame-wide-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["wide", "search"]),
+        ("frame-wide", false, armour.clone(), Site::Listed, "Covens", &["wide", "search", "craft"]), ("frame-wide-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["wide", "search", "craft"]),
+        ("frame-seller", false, armour.clone(), Site::Listed, "Covens", &["search"]), ("frame-seller-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["search"]),
         ("frame-short", false, own("Orb of Annulment", "14/20"), Site::Offers, "Covens", &["moved"]),
         ("frame-look", false, armour.clone(), Site::Listed, "Covens", &["look"]), ("frame-look-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["look"]),
         ("frame-league", false, armour.clone(), Site::Listed, "Hardcore Covens of the Long Name", &["league"]), ("frame-league-poe2", true, poe2_rare.clone(), Site::Listed, "Conquerors of Wraeclast", &["league"]),
@@ -683,7 +684,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("odd-new-gem", false, read("items-new-league/gem-transfigured"), Site::Listed, "Covens", &[]), ("odd-new-fails", false, read("items-new-league/unique"), Site::Busy, "Covens", &[]),
         ("odd-unknown", false, magic.into(), Site::Empty, "Covens", &[]), ("odd-unreadable", true, "Not an item at all\r\nJust some words\r\n".into(), Site::Empty, "Forbidden Rites", &[]),
         ("tabs-pseudo", false, one.item("rare-eldritch"), Site::Listed, "Covens", &[]), ("tabs-base", false, one.item("rare-eldritch"), Site::Listed, "Covens", &["area=filters.preset_base_item"]),
-        ("tabs-map", false, one.item("map-rare-t16"), Site::Listed, "Covens", &[]), ("tabs-map-bulk", false, one.item("map-rare-t16"), Site::Listed, "Covens", &["area=filters.preset_bulk"]),
+        ("tabs-map", false, one.item("map-rare-t16"), Site::Listed, "Covens", &["craft"]), ("tabs-map-bulk", false, one.item("map-rare-t16"), Site::Listed, "Covens", &["area=filters.preset_bulk"]),
         ("tabs-waystone-poe2", true, read("poe2/RareWaystoneT15Corrupted"), Site::Listed, "Forbidden Rites", &[]), ("tabs-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["area=filters.preset_base_item"]),
         ("unid-pick", false, one.item("unique-mageblood-unid"), Site::Listed, "Covens", &[]), ("unid-taken", false, one.item("unique-mageblood-unid"), Site::Listed, "Covens", &["take", "list"]),
         ("unid-pick-poe2", true, read("poe2/UnidentifiedUnique"), Site::Listed, "Forbidden Rites", &[]), ("unid-taken-poe2", true, read("poe2/UnidentifiedUnique"), Site::Listed, "Forbidden Rites", &["take", "list"]),
@@ -698,6 +699,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             let tables = Tables::load(&shop.public.join("data"), if poe2 { Game::Poe2 } else { Game::Poe1 }).unwrap();
             let kit = Arc::new(Kit::new(shop.data.clone(), tables, &shop.public.join("data"), &kept.join(name).join("kit")));
             kit.read_unid_rules();
+            if name.starts_with("frame-seller") { kit.set_player(woke_choices::Choices::read(&json!({ "widgets": [{ "wmType": "price-check", "showSeller": if poe2 { "ign" } else { "account" } }] }), poe2)) }
             let sources = Sources {
                 history: History::new(&market.client, &kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances: None, league_start: None, leagues: Arc::from([shop.league.into(), "Standard".into(), "Hardcore".into()]),
             };
@@ -830,4 +832,24 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         (parts, false)
     }));
     all
+}
+
+/// `go` calls its second argument when it's through.
+#[cfg(not(target_os = "linux"))]
+fn run(go: impl FnOnce(&mut App, fn(&mut App)) + 'static) { gpui_platform::application().run(move |cx| go(cx, |cx| cx.quit())) }
+/// Linux: no display needed. Drawn by Vulkan (Mesa's software one will do), on a clock of its own.
+#[cfg(target_os = "linux")]
+fn run(go: impl FnOnce(&mut App, fn(&mut App)) + 'static) {
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
+    let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), gpui_platform::current_headless_renderer);
+    cx.allow_parking();
+    cx.update(|cx| go(cx, |_| DONE.store(true, Ordering::Relaxed)));
+    while !DONE.load(Ordering::Relaxed) {
+        cx.run_until_parked();
+        // Answers and pictures come from threads that don't follow this clock.
+        std::thread::sleep(Duration::from_millis(1));
+        cx.advance_clock(Duration::from_millis(5));
+    }
+    std::process::exit(0);
 }

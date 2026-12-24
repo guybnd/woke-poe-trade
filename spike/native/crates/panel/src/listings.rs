@@ -4,7 +4,7 @@ use super::travel::{Way, Ways, trade_links};
 use super::item_menu::{self, Act, Entry, ItemMenu, MenuHost};
 use super::maps::rating_box;
 use futures::StreamExt;
-use gpui::{AnyElement, Context, FontWeight, Rgba, SharedString, Window, div, linear_color_stop, linear_gradient, prelude::*, px};
+use gpui::{AnyElement, Context, FontWeight, Rgba, SharedString, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -101,8 +101,9 @@ struct Table {
     bulk_sellers: usize,
 }
 
-/// The least room for a seller's name, when Settings has it on every line.
+/// Room for a seller's name, when Settings has it on every line; short of room, its least.
 const SELLER: f32 = 92.;
+const SELLER_LEAST: f32 = 54.;
 /// "20% keep" on a beast.
 const KEEP: f32 = 66.;
 /// The least room a line's rated mods get. They shrink to what the other columns leave; a tooltip has each whole.
@@ -389,6 +390,9 @@ impl Panel {
         };
         table.all_shops = table.lines.iter().all(|l| table.listings[l.row.members[0]].listing.has_fee);
         if self.used(&table) > self.frame.inner() { table.ways.tighten() }
+        // Still too wide for the names that were asked for: they go before your own coin's price.
+        let names_need = self.used(&table) - (SELLER - SELLER_LEAST) - if table.any_yours { 28. } else { 0. } - if table.tags { 28. } else { 0. };
+        if self.seller != Seller::No && names_need > self.frame.inner() { table.any_yours = false }
         // Still too wide: the rated mods are cut shorter.
         let over = (self.used(&table) - self.frame.inner()).max(0.);
         table.marks -= over.min(table.marks);
@@ -671,11 +675,11 @@ impl Panel {
         let mut d = div().flex().items_center().w_full().h(px(24.))
             .child(give(price, if t.any_yours { 28. } else { 0. }, first)).child(give(count, if t.tags { 28. } else { 0. }, second));
         for (on, what) in [(self.item.stack_size.is_some(), "stack"), (self.shows_level(), "level"), (self.is_gem(), "gem"), (self.shows_quality(), "quality"), (self.six_sockets(), "sockets")] {
-            if on { d = d.child(slot(NUMBER, number(what))) }
+            if on { d = d.child(give(NUMBER, if self.seller == Seller::No { 0. } else { 10. }, number(what))) }
         }
         if t.runes > 0 { d = d.child(slot(16. + 18. * t.runes as f32, number("runes"))) }
         d.children(stats.into_iter().zip(&t.columns).map(|(s, c)| slot(stat_width(c), s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(px(22.))))
-            .child(div().flex_1().min_w(px(if self.seller == Seller::No { 54. } else { 54. + SELLER })).h_full().flex().items_center().justify_end().child(last))
+            .child(div().flex_1().min_w(px(if self.seller == Seller::No { 54. } else { 54. + SELLER_LEAST })).h_full().flex().items_center().justify_end().child(last))
     }
 
     fn head(&self, t: &Table) -> AnyElement {
@@ -685,14 +689,18 @@ impl Panel {
             div().id(("head", i)).w_full().flex().justify_end().px(px(4.)).tooltip(tip(c.title.clone())).child(word(&c.label)).children(self.range_here(c).map(here_chip)).into_any_element()
         }).collect();
         let hidden = t.columns.len() - t.fit;
+        let names = self.seller != Seller::No;
+        // Left of the last column.
+        let more = (hidden > 0).then(|| {
+            let titles = t.columns[t.fit..].iter().map(|c| c.title.as_str()).collect::<Vec<_>>().join("\n");
+            div().id("more-stats").absolute().top(px(3.)).map(|d| if names { d.right(relative(1.)) } else { d.right(px(58.)) }).num(XS).text_color(ACCENT).tooltip(tip(titles)).flex().child(format!("+{hidden}"))
+                .children(t.columns[t.fit..].iter().filter_map(|c| self.range_here(c).map(|r| here_chip(format!("{} {r}", c.label)))))
+        });
+        let (inside, outside) = if names { (more, None) } else { (None, more) };
         div().relative().child(self.cells(t, right(word("Price")), div().into_any_element(), |w| right(word(match w {
             "stack" => "Stock", "level" => "iLvl", "gem" => "Level", "quality" => "Q", "runes" => "Runes", _ => "Sockets",
-        })), stats, div().when(self.seller != Seller::No, |d| d.w_full().flex().justify_between().child(div().pl(px(8.)).child(word("Seller")))).child(div().px(px(8.)).child(word("Listed"))).into_any_element()).h(px(21.)).border_b_1().border_color(LINE_STRONG))
-            .when(hidden > 0, |d| {
-                let titles = t.columns[t.fit..].iter().map(|c| c.title.as_str()).collect::<Vec<_>>().join("\n");
-                d.child(div().id("more-stats").absolute().top(px(3.)).right(px(58.)).num(XS).text_color(ACCENT).tooltip(tip(titles)).flex().child(format!("+{hidden}"))
-                    .children(t.columns[t.fit..].iter().filter_map(|c| self.range_here(c).map(|r| here_chip(format!("{} {r}", c.label))))))
-            }).children(self.mark_spot(woke_price::frame::Stop::Listings)).into_any_element()
+        })), stats, div().when(names, |d| d.relative().w_full().h_full().flex().items_center().justify_between().children(inside).child(div().pl(px(8.)).child(word("Seller")))).child(div().px(px(8.)).child(word("Listed"))).into_any_element()).h(px(21.)).border_b_1().border_color(LINE_STRONG))
+            .children(outside).children(self.mark_spot(woke_price::frame::Stop::Listings)).into_any_element()
     }
 
     fn dots(dots: &[SocketDot]) -> AnyElement {

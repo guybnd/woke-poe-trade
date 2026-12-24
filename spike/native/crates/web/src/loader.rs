@@ -6,16 +6,15 @@ use webview2_com::CoreWebView2EnvironmentOptions;
 use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2EnvironmentOptions;
 use windows::core::{HSTRING, PCWSTR, Result};
 
-/// The same for every window: those that share a folder have to agree.
-/// - The covered window check: our own window over the game covers the page's,
-///   and Edge then stops drawing it, also when only that one shows it.
-/// - A spare page process kept ready for another site, the page before kept
-///   for "back", and Edge's own extras: memory for nothing here.
-const FLAGS: &str = "--disable-features=CalculateNativeWinOcclusion,SpareRendererForSitePerProcess,BackForwardCache,Translate,MediaRouter,OptimizationHints --disable-backgrounding-occluded-windows";
+/// The same for every window: those that share a folder have to agree. No page
+/// process kept ready for another site, no page kept for "back": memory for nothing here.
+const FLAGS: &str = "--disable-features=SpareRendererForSitePerProcess,BackForwardCache";
+/// `WOKE_WEB_FLAGS`: more of them, to try one on a PC without a new build.
 fn options() -> ICoreWebView2EnvironmentOptions {
+    let flags = match std::env::var("WOKE_WEB_FLAGS") { Ok(more) => format!("{FLAGS} {more}"), Err(_) => FLAGS.to_string() };
     let o = CoreWebView2EnvironmentOptions::default();
     // SAFETY: nobody else has it yet.
-    unsafe { o.set_additional_browser_arguments(FLAGS.into()) }
+    unsafe { o.set_additional_browser_arguments(flags) }
     o.into()
 }
 

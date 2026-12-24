@@ -5,7 +5,7 @@ use gpui::{AppContext, Context, Entity, Subscription, Task, Window};
 use std::sync::Arc;
 use std::time::Duration;
 use woke_core::ParsedItem;
-use woke_filter_ui::altf::{self, AREA, Found, Rule, Source};
+use woke_filter_ui::altf::{self, Found, Rule, Source};
 use woke_filter_ui::item_facts::item_facts;
 use woke_loot::compose::Built;
 use woke_loot::rows::Row;
@@ -80,7 +80,7 @@ impl Overlay {
         if j.built.as_ref().is_some_and(|b| Arc::ptr_eq(b, &built)) { return }
         j.built = Some(built.clone());
         let mut facts = item_facts(&c, &j.item.raw_text, Some(&j.item));
-        facts.area_level = Some(AREA);
+        facts.area_level = Some(f.area_level());
         let (prices, line, price) = (f.currency().on, f.cfg.safety_net.min_chaos, j.price);
         let job = cx.background_spawn(async move { let x = altf::find(&built, &facts, prices); (verdict(&x, price, line), x) });
         j.job = Some(cx.spawn(async move |this, cx| {

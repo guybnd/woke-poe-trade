@@ -148,7 +148,7 @@ pub fn facts(f: &Found, t: &GameTables, rarity: &str, classes: &HashMap<Str, Str
 
 /// A copied item: its title for the box, the base found in it, and what its own
 /// lines say. Its mods aren't read.
-pub fn copied(text: &str, list: &[Found], t: &GameTables, classes: &HashMap<Str, Str>) -> Option<(String, Found, Facts)> {
+pub fn copied(text: &str, list: &[Found], t: &GameTables, classes: &HashMap<Str, Str>, area: f64) -> Option<(String, Found, Facts)> {
     let lines: Vec<&str> = text.lines().map(str::trim).collect();
     let after = |k: &str| lines.iter().find_map(|l| l.strip_prefix(k)).map(str::trim);
     let number = |k: &str| after(k).and_then(|v| v.trim_start_matches('+').split(|c: char| !c.is_ascii_digit()).next()?.parse::<f64>().ok());
@@ -161,7 +161,7 @@ pub fn copied(text: &str, list: &[Found], t: &GameTables, classes: &HashMap<Str,
     let plain = last.strip_prefix("Superior ").unwrap_or(last);
     let f = of(plain).or_else(|| inside(list, &format!("{} ", plain.to_lowercase())).into_iter().find(|f| f.sort != Sort::Unique))?.clone();
     let is = |l: &str| lines.contains(&l);
-    let mut out = facts(&f, t, rarity, classes, AREA);
+    let mut out = facts(&f, t, rarity, classes, area);
     (out.item_class, out.rarity) = (Some(class.into()), Some(rarity.into()));
     out.item_level = number("Item Level:").or(out.item_level);
     out.quality = number("Quality:").or(out.quality);

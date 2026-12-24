@@ -1,6 +1,6 @@
 //! The tools that aren't native yet: one browser window over the game with
 //! today's own windows in it. Its page stays loaded, unseen, with none open.
-use crate::game_actions::{self, Hand};
+use crate::game_actions::{self, Give, Hand, Page, Waiting, give};
 use crate::host::{Host, NATIVE};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};
@@ -21,9 +21,8 @@ use woke_settings::merge::merge;
 use woke_web::{Browser, Event, Options, Place, page};
 
 /// The windows whose calls are all answered. The rest say they aren't in the native app yet:
-/// - trades, net worth: stash and sales need the one login (crates/signin)
 /// - campaign: an icon and its card on the dock, no window
-pub const READY: [&str; 30] = ["woke-session-analytics", "woke-stacked-decks", "woke-market-tracker", "woke-essence-scan", "woke-runeshape-scan",
+pub const READY: [&str; 32] = ["woke-net-worth", "woke-trade", "woke-session-analytics", "woke-stacked-decks", "woke-market-tracker", "woke-essence-scan", "woke-runeshape-scan",
     "settings", "woke-regex-library", "woke-poe-re", "woke-trade-searches", "woke-boss-runs", "woke-map-mods", "woke-map-check", "woke-megalo", "woke-forbidden",
     "woke-watchers-eye", "woke-lab-gems", "woke-lab", "woke-challenges", "woke-disenchant", "woke-soul-cores", "woke-wickerman", "woke-scrying", "woke-scarab-flip", "woke-pob-builds",
     "woke-mechanics", "woke-run-timer", "woke-atlas-strategies", "woke-craft", "woke-search", "item-check"];
@@ -43,6 +42,7 @@ fn show_site(ask: Site) {
     });
     if let Some(all) = all { all.hear(ask) }
 }
+fn rest_sites() { if let Some(all) = SITES.with(|s| s.borrow().clone()) { all.rest() } }
 fn drop_sites() { if let Some(all) = SITES.with(|s| s.borrow_mut().take()) { all.clear() } }
 
 pub enum ToolsEvent {
@@ -85,7 +85,7 @@ pub struct Tools {
     /// To open or shut once the page's own settings are in.
     todo: Vec<(i64, bool)>,
     /// Items and keys from the game for a page that isn't there yet.
-    hands: Vec<String>,
+    hands: Waiting,
     seen: bool,
     rect: Rect,
     host: Arc<Host>,
@@ -101,6 +101,8 @@ pub struct Tools {
     front: Option<[i32; 4]>,
     /// When the browser broke, the last few minutes.
     ends: Vec<Instant>,
+    /// The game is gone: the window ends once the page's last changes are in.
+    leaving: Option<u64>,
 }
 impl EventEmitter<ToolsEvent> for Tools {}
 
@@ -112,11 +114,12 @@ impl Tools {
         }).detach();
         let hands = tell.clone();
         game_actions::on_hand(move |h| { let _ = hands.unbounded_send((0, Heard::Hand(h))); });
-        Tools { settings, window: None, todo: vec![], hands: vec![], seen: false, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: None, ends: vec![] }
+        Tools { settings, window: None, todo: vec![], hands: Waiting::default(), seen: false, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: None, ends: vec![], leaving: None }
     }
 
     /// Opens or shuts a tool's window.
     pub fn set(&mut self, id: i64, open: bool, cx: &mut Context<Self>) {
+        if self.leaving.is_some() { self.shut() }
         self.seen |= open;
         if self.window.is_none() {
             self.settings.borrow_mut().set_open(id, open);
@@ -132,6 +135,8 @@ impl Tools {
             let tried = self.trying.take();
             self.settings.borrow_mut().set_open(id, true);
             cx.emit(ToolsEvent::Changed);
+            // Its last changes first, without waiting for them: `before` puts them together.
+            self.ask();
             self.pass();
             if let (Some(t), Some(w)) = (tried, &self.window) { w.browser.unseen(false, t != id) }
             if let Some(w) = self.window.as_ref().filter(|_| self.seen) {
@@ -191,6 +196,7 @@ impl Tools {
     }
     /// The app is up: a browser that is kept starts now, unseen.
     pub fn warm(&mut self, cx: &mut Context<Self>) {
+        if self.leaving.is_some() { self.shut() }
         if matches!(self.keep, Keep::Loaded | Keep::Asleep) && self.window.is_none() { self.start(cx) }
     }
     /// The browser broke: what it writes down while you play goes on. Not for
@@ -247,6 +253,7 @@ impl Tools {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(1500)).await;
             let _ = this.update(cx, |this, cx| if this.trying.take().is_some() {
+                this.ask();
                 this.rest(cx);
                 if let Some(w) = &this.window { w.browser.unseen(false, true) }
             });
@@ -273,6 +280,7 @@ impl Tools {
                         Heard::Said(said)
                     }
                 },
+                Event::Lean => return rest_sites(),
                 Event::Ending => return drop_sites(),
                 e => Heard::Web(e),
             };
@@ -288,8 +296,18 @@ impl Tools {
         }
     }
     pub fn shut(&mut self) {
-        (self.window, self.todo, self.hands, self.resting, self.trying) = (None, vec![], vec![], false, None);
+        (self.window, self.todo, self.hands, self.resting, self.trying, self.leaving) = (None, vec![], Waiting::default(), false, None, None);
         self.host.rest();
+    }
+    /// The game is gone. What the page changed in its last seconds is saved first.
+    pub fn leave(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.window.as_ref().filter(|w| w.ready).map(|w| w.id) else { return self.shut() };
+        if self.leaving.replace(id).is_some() { return }
+        self.ask();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis(500)).await;
+            let _ = this.update(cx, |this, _| if this.leaving == Some(id) { this.shut() });
+        }).detach();
     }
 
     /// A native window that lies in front while it has the keyboard, or none.
@@ -321,25 +339,34 @@ impl Tools {
         self.settings.borrow().widgets().iter().any(|w| w["wmWants"] == "show" && !w["wmType"].as_str().is_some_and(|k| NATIVE.contains(&k)))
     }
 
+    /// Back from its rest, on screen if the overlay is open.
+    fn wake(&mut self) {
+        self.resting = false;
+        let tried = self.trying.take().is_some();
+        self.ask();
+        self.pass();
+        let Some(w) = &self.window else { return };
+        if tried { w.browser.unseen(false, true) }
+        if self.seen {
+            w.browser.say(focus(true));
+            w.browser.show(true);
+            w.browser.focus();
+        } else { w.browser.show(false) }
+    }
     /// An item or a tool's key: the page opens what it's for by itself.
     fn hand(&mut self, h: Hand, cx: &mut Context<Self>) {
-        if !self.window.as_ref().is_some_and(|w| w.ready) {
-            if h.wake {
-                self.hands.push(h.words);
-                if self.window.is_none() { self.start(cx) }
+        if self.leaving.is_some() { self.shut() }
+        let page = match &self.window { None => Page::None, Some(w) if !w.ready => Page::Starting, _ if self.resting => Page::Resting, _ => Page::Up };
+        let give = give(h.wake, page);
+        match give {
+            Give::Drop => return,
+            Give::Keep | Give::KeepAndStart => {
+                self.hands.keep(h.words, Instant::now());
+                if give == Give::KeepAndStart { self.start(cx) }
+                return
             }
-            return
-        }
-        if h.wake && std::mem::take(&mut self.resting) {
-            let tried = self.trying.take().is_some();
-            self.pass();
-            let Some(w) = &self.window else { return };
-            if tried { w.browser.unseen(false, true) }
-            if self.seen {
-                w.browser.say(focus(true));
-                w.browser.show(true);
-                w.browser.focus();
-            } else { w.browser.show(false) }
+            Give::WakeAndSay => self.wake(),
+            Give::Say => {}
         }
         if let Some(w) = &self.window { w.browser.say(h.words) }
     }
@@ -361,14 +388,14 @@ impl Tools {
             }
             Heard::Web(_) | Heard::Hand(_) => {}
             Heard::Said(Said::Ready) => if !std::mem::replace(&mut w.ready, true) {
-                if !self.any_open() && self.todo.is_empty() && self.hands.is_empty() { return if matches!(self.keep, Keep::Loaded | Keep::Asleep) { self.try_out(cx) } else { self.rest(cx) } }
+                if !self.any_open() && self.todo.is_empty() && !self.hands.any(Instant::now()) { return if matches!(self.keep, Keep::Loaded | Keep::Asleep) { self.try_out(cx) } else { self.rest(cx) } }
                 let Some(w) = self.window.as_mut() else { return };
                 w.browser.say(focus(self.seen));
                 if self.seen {
                     w.browser.show(true);
                     w.browser.focus();
                 }
-                for words in std::mem::take(&mut self.hands) { w.browser.say(words) }
+                for words in self.hands.take(Instant::now()) { w.browser.say(words) }
                 if !self.todo.is_empty() || *self.settings.borrow().value.as_object().unwrap() != *w.page.as_object().unwrap() { self.ask() }
             },
             Heard::Said(Said::Save { value, text, temporary, quiet }) => {
@@ -392,12 +419,17 @@ impl Tools {
                 cx.emit(ToolsEvent::Changed);
             }
             Heard::Said(Said::Flushed) => {
+                if self.leaving.is_some() {
+                    cx.emit(ToolsEvent::Saved);
+                    return self.shut()
+                }
                 if self.trying.is_some() { return }
                 let todo = std::mem::take(&mut self.todo);
                 for (id, open) in &todo { self.settings.borrow_mut().set_open(*id, *open) }
                 if !todo.is_empty() { cx.emit(ToolsEvent::Changed) }
                 cx.emit(ToolsEvent::Saved);
-                if !self.any_open() { return self.rest(cx) }
+                // At rest already: its new settings, and no new rest.
+                if !self.any_open() { return if self.resting { self.pass() } else { self.rest(cx) } }
                 self.pass();
                 let Some(w) = self.window.as_mut() else { return };
                 if todo.iter().any(|t| t.1) && self.seen { w.browser.focus() }

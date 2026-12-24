@@ -72,7 +72,8 @@ pub const XL: Pixels = px(18.);
 pub const NUM: &str = "Inter";
 pub const BODY: &str = "Fontin";
 pub const LABEL: &str = "Fontin SmallCaps";
-pub const ICONS: &str = "Font Awesome 6 Free Solid";
+// Windows goes by the font's own name, Linux (pictures only) by its family.
+pub const ICONS: &str = if cfg!(windows) { "Font Awesome 6 Free Solid" } else { "Font Awesome 6 Free" };
 
 static TABULAR: LazyLock<FontFeatures> = LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".into(), 1)])));
 

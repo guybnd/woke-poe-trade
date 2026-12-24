@@ -27,12 +27,21 @@ fn objects(b: &Map<String, Value>, o: &Map<String, Value>, t: &Map<String, Value
 fn one(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Option<Value> {
     match (b, o, t) {
         (Some(b), Some(o), Some(t)) => Some(merge(b, o, t)),
+        // The dock adds a tool bare, the page fills it in: only whether it's open is ours.
+        (None, Some(o), Some(t)) if bare(o) && !bare(t) && t["wmId"].is_i64() => {
+            let mut t = t.clone();
+            t["wmWants"] = o["wmWants"].clone();
+            Some(t)
+        }
         (None, Some(o), Some(_)) => Some(o.clone()),
         (Some(b), Some(kept), None) | (Some(b), None, Some(kept)) => (kept != b).then(|| kept.clone()),
         (None, o, t) => o.or(t).cloned(),
         (Some(_), None, None) => None,
     }
 }
+
+/// A window as `Settings::place` adds it.
+fn bare(v: &Value) -> bool { v["wmFlags"].as_array().is_some_and(|f| f.iter().any(|f| f == "uninitialized")) }
 
 /// None unless every entry of all three is a window with an id.
 fn windows(b: &[Value], o: &[Value], t: &[Value]) -> Option<Value> {
@@ -60,6 +69,16 @@ mod tests {
         let theirs = json!({ "size": 18, "note": 1, "widgets": [{ "wmId": 1, "pinned": [1], "x": 5 }, { "wmId": 2, "wmWants": "hide", "list": ["a"] }] });
         assert_eq!(merge(&base, &ours, &theirs), json!({ "size": 18, "note": 1, "widgets": [
             { "wmId": 1, "pinned": [1, 2], "x": 5 }, { "wmId": 2, "wmWants": "show", "list": ["a"] }, { "wmId": 4 }] }));
+    }
+    /// A page that saves right after gets the settings from before the tool as `base`.
+    #[test]
+    fn a_tool_opened_for_the_first_time_keeps_what_the_page_filled_in() {
+        let base = json!({ "widgets": [{ "wmId": 1 }] });
+        let ours = json!({ "widgets": [{ "wmId": 1 }, { "wmId": 2, "wmType": "woke-atlas-strategies", "wmTitle": "", "wmWants": "show", "wmZorder": null, "wmFlags": ["uninitialized"] }] });
+        let full = |wants: &str| json!({ "wmId": 2, "wmType": "woke-atlas-strategies", "wmTitle": "Atlas", "wmWants": wants, "wmZorder": 5, "wmFlags": ["hide-on-blur"], "anchor": { "x": 1 } });
+        for page in ["hide", "show"] {
+            assert_eq!(merge(&base, &ours, &json!({ "widgets": [{ "wmId": 1 }, full(page)] })), json!({ "widgets": [{ "wmId": 1 }, full("show")] }));
+        }
     }
     #[test]
     fn one_side_alone_is_taken_whole() {

@@ -29,6 +29,47 @@ fn name(own: bool, line: &str) -> &'static str {
     else if is("crashpad-handler") { "crash" } else if is("utility") { if line.contains("NetworkService") { "network" } else if line.contains("StorageService") { "storage" } else { "other" } } else { "browser" }
 }
 
+/// What this process holds, in MB: its heaps, the pieces of 4 MB and more
+/// beside them, and what the graphics card keeps for it.
+fn own() -> String {
+    use windows::Win32::Graphics::Dxgi::*;
+    use windows::Win32::System::Memory::*;
+    use windows::core::Interface;
+    let mb = |n: u64| n as f64 / 1048576.;
+    // SAFETY: each call fills a struct of ours whose size it knows; the walk only asks about addresses.
+    unsafe {
+        let mut heaps = [HANDLE::default(); 64];
+        let n = (GetProcessHeaps(&mut heaps) as usize).min(heaps.len());
+        let (mut used, mut held) = (0, 0);
+        for h in &heaps[..n] {
+            let mut s = HEAP_SUMMARY { cb: size_of::<HEAP_SUMMARY>() as u32, ..Default::default() };
+            if HeapSummary(*h, 0, &mut s).as_bool() { used += s.cbAllocated as u64; held += s.cbCommitted as u64 }
+        }
+        let (mut at, mut pieces) = (0usize, std::collections::BTreeMap::<usize, u64>::new());
+        let mut info = MEMORY_BASIC_INFORMATION::default();
+        while VirtualQuery(Some(at as *const _), &mut info, size_of::<MEMORY_BASIC_INFORMATION>()) != 0 {
+            if info.State == MEM_COMMIT && info.Type == MEM_PRIVATE { *pieces.entry(info.AllocationBase as usize).or_default() += info.RegionSize as u64 }
+            let Some(next) = (info.BaseAddress as usize).checked_add(info.RegionSize) else { break };
+            at = next;
+        }
+        let mut big: Vec<u64> = pieces.values().copied().filter(|n| *n >= 4 << 20).collect();
+        big.sort_unstable_by(|a, b| b.cmp(a));
+        let big: Vec<String> = big.iter().take(12).map(|n| format!("{:.0}", mb(*n))).collect();
+        let mut card = vec![];
+        if let Ok(f) = CreateDXGIFactory1::<IDXGIFactory1>() {
+            for i in 0.. {
+                let Ok(a) = f.EnumAdapters1(i) else { break };
+                let Ok(a) = a.cast::<IDXGIAdapter3>() else { continue };
+                for (what, group) in [("its own", DXGI_MEMORY_SEGMENT_GROUP_LOCAL), ("shared", DXGI_MEMORY_SEGMENT_GROUP_NON_LOCAL)] {
+                    let mut m = DXGI_QUERY_VIDEO_MEMORY_INFO::default();
+                    if a.QueryVideoMemoryInfo(0, group, &mut m).is_ok() && m.CurrentUsage > 0 { card.push(format!("{:.0} {what}", mb(m.CurrentUsage))) }
+                }
+            }
+        }
+        format!("app: heaps {:.0} of {:.0}, pieces {}, graphics card {}", mb(used), mb(held), big.join("+"), if card.is_empty() { "none".into() } else { card.join(", ") })
+    }
+}
+
 /// Takes some 10 ms: not on the window's thread.
 pub fn line() -> String {
     let me = unsafe { GetCurrentProcessId() };
@@ -62,7 +103,7 @@ pub fn line() -> String {
     }).collect();
     found.sort_by(|a, b| b.1.total_cmp(&a.1));
     let each: Vec<String> = found.iter().map(|(n, mb)| format!("{n} {mb:.0}")).collect();
-    format!("{:.0} MB ({})", found.iter().map(|f| f.1).sum::<f64>(), each.join(", "))
+    format!("{:.0} MB ({}); {}", found.iter().map(|f| f.1).sum::<f64>(), each.join(", "), own())
 }
 
 #[cfg(test)]
