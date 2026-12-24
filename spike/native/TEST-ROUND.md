@@ -17,7 +17,7 @@ What comes out goes in PROVEN.md: build, game, result, one line each. A failure 
 | Part | How | Passes when |
 |---|---|---|
 | Windows tests | `cargo test --release` for app, web, signin, screen, capture, setup | all pass |
-| Hotkeys and typing into the game | `press.exe … keys` | every line says PASS, no key left held |
+| Hotkeys, typing into the game, the dock's places, Alt and Back | `tools/stand-in.md`, part 1: `acts.exe` and `press.exe … keys` | `ALL PASS` in both games, no key left held |
 | Every item kind opens a price check | `press.exe … measure` over all fixture items | none unread, none fails, no fault shield in the log |
 | Every tool window | each opened, closed, opened from All tools, and a picture of each looked at | contents drawn, closes, comes back; Settings and Atlas strategies too |
 | Settings | one switch on each page, app started again | kept, and the native windows follow it |
@@ -27,6 +27,7 @@ What comes out goes in PROVEN.md: build, game, result, one line each. A failure 
 | Restart after a crash | end the app's process and its browser process | back by itself, nothing lost, the report offered |
 | Update | an older installed build with a local update feed | updates on quit, goes back to the previous one, settings kept |
 | Long session | `press.exe … long`, 300 checks and 100 windows | memory level at the end, no growth after the first round |
+| Browser windows without the graphics card (the default; `WOKE_WEB_FLAGS=" "` turns it back on) | open a tool, click beside it, drag its rows, open poe.re and the trade site | see-through as before, clicks beside it reach the game, letting a row go over an empty place ends the drag, processor use no higher, no Cloudflare check that never ends; the switch in Settings turns the card on after the restart it asks for |
 
 ## 2. Speed and memory, against today's app
 

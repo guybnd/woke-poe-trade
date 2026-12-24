@@ -131,6 +131,11 @@ const OVER: &[Shot] = &[
         s.start(true, w, cx);
         s.paste(&friends_code(), cx);
     }))]),
+    // What's new's Show me: the page, and the gold frame on its spot.
+    ("show-extra", &[Ui(|e, _, cx| { e.back_out(cx); e.show_me("base-extra", cx) })]),
+    ("show-section", &[Ui(|e, _, cx| e.show_me("jewels-no-price", cx))]),
+    ("show-item", &[Ui(|e, _, cx| e.show_me("loot-pin", cx))]),
+    ("show-footer", &[Ui(|e, _, cx| e.show_me("noapp-copy", cx))]),
 ];
 /// Your own ranks and extra scores, a base in Never, a step by hand.
 fn some_ranks(c: &mut Config) {

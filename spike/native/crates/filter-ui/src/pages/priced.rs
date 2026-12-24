@@ -10,10 +10,10 @@ use crate::names;
 use crate::nav::Focus;
 use crate::parts::bits::{NAME, NONE, STEP_CSS, css, empty, game_colour, ghost, icon_button, info, measured, text_width, toggle};
 use crate::parts::item::{name_tip, picture, section_picture};
-use crate::parts::label::{SIZE, label, text_px};
+use crate::parts::label::{SIZE, as_in_game, label, text_px};
 use crate::parts::style_editor::{Edits, Reach, StyleEditor, style_editor};
 use crate::parts::ruler::{RulerOpts, ruler};
-use crate::parts::section::{bar, card, count, header, name};
+use crate::parts::section::{bar, card, count, count_w, header, name};
 use crate::parts::slider::bias;
 use crate::parts::state_chip::{Choice, MODES, state_chip};
 use crate::parts::tick::tick;
@@ -105,6 +105,8 @@ pub struct Priced {
     scroll: ScrollHandle,
     /// Its row comes to the middle once it's drawn.
     bring: bool,
+    /// The section a link opened, for Show me's flash.
+    brought: Option<Cat>,
     only: Only,
     open: HashSet<(Cat, &'static str)>,
     panel: Option<(Cat, Panel)>,
@@ -117,11 +119,15 @@ pub struct Priced {
 
 impl Priced {
     fn new(p: PageCx, kind: Kind, cx: &mut Context<Self>) -> Priced {
-        cx.observe(&p.filter, |this, _, cx| this.read(cx)).detach();
-        cx.observe(&p.nav, |this, _, cx| this.read(cx)).detach();
-        let mut out = Priced { p, kind, key: None, facts: Arc::default(), rows: Arc::default(), notes: vec![], jewels: vec![], scroll: ScrollHandle::new(), bring: false, only: Only::All, open: if kind == Kind::Gold { HashSet::from([(Cat::Gold, "")]) } else { HashSet::new() }, panel: None, picked: None, seed: 1, ghosts: true, pile: None, alone: None };
+        cx.observe(&p.filter, |this, _, cx| this.heard(cx)).detach();
+        cx.observe(&p.nav, |this, _, cx| this.heard(cx)).detach();
+        let mut out = Priced { p, kind, key: None, facts: Arc::default(), rows: Arc::default(), notes: vec![], jewels: vec![], scroll: ScrollHandle::new(), bring: false, brought: None, only: Only::All, open: if kind == Kind::Gold { HashSet::from([(Cat::Gold, "")]) } else { HashSet::new() }, panel: None, picked: None, seed: 1, ghosts: true, pile: None, alone: None };
         out.read(cx);
         out
+    }
+    fn heard(&mut self, cx: &mut Context<Self>) {
+        let page = if self.alone.is_some() { crate::nav::Loot::AlwaysOn } else { crate::nav::Loot::Priced(self.kind) };
+        if self.p.nav.read(cx).on(page) { self.read(cx) }
     }
     /// Works the page out again when the filter, the search or the chip changed.
     fn read(&mut self, cx: &mut Context<Self>) {
@@ -145,8 +151,8 @@ impl Priced {
         if nav.loot != crate::nav::Loot::Priced(self.kind) || nav.focus.is_none() || self.alone.is_some() { return }
         match self.p.nav.update(cx, |n, _| n.focus.take()) {
             Some(Focus::Item(name)) => self.go_to(&name, cx),
-            Some(Focus::Section(cat)) => { self.open.insert((cat, "")); self.picked = None; cx.notify() }
-            None => {}
+            Some(Focus::Section(cat)) => { self.open.insert((cat, "")); (self.picked, self.brought, self.bring) = (None, Some(cat), true); cx.notify() }
+            Some(Focus::ExtraScore) | None => {}
         }
     }
     /// Opens an item's row, with its card.
@@ -157,7 +163,7 @@ impl Priced {
         if let Some(r) = self.facts.rows.iter().find(|r| r.name == *name) {
             self.open.insert((r.cat, ""));
             self.open.insert((r.cat, names::group_of(name, r.cat)));
-            self.picked = Some(name.clone());
+            (self.picked, self.brought) = (Some(name.clone()), Some(r.cat));
             self.bring = true;
         }
         cx.notify();
@@ -245,9 +251,22 @@ impl Priced {
         div().flex().flex_none().items_center().gap(px(10.)).px(px(9.)).max_w(px(960.)).num(XS).text_color(FAINT)
             .child(div().flex_none().w(px(10.))).child(div().flex_none().w(px(18.))).child(div().w(px(NAME_W)).min_w(px(112.)).flex_shrink(1.))
             .child(div().flex_none().w(px(LADDER)).child(h("looks", '\u{f53f}', "Looks: the section's label on each step")))
-            .child(div().flex_none().w(px(67.)).flex().justify_end().child(h("shows", '\u{f06e}', "Shows: how many of its items can show")))
+            .child(div().flex_none().w(count_w()).flex().justify_end().child(h("shows", '\u{f06e}', "Shows: how many of its items can show")))
             .child(div().flex_1().min_w(px(64.)).child(h("by-step", '\u{f5fd}', "By step: its items on each step")))
-            .child(div().flex_none().w(px(MODE_W)).child(h("when", '\u{f1de}', "When they show: by price, always or hidden"))).into_any_element()
+            .child(div().flex_none().w(mode_w()).child(h("when", '\u{f1de}', "When they show: by price, always or hidden"))).into_any_element()
+    }
+
+    /// Brings what it lies in to the middle of the page, once.
+    fn brings(&self, this: Entity<Self>) -> Option<impl IntoElement + use<>> {
+        self.bring.then(|| {
+            let scroll = self.scroll.clone();
+            canvas(move |b, _, cx| {
+                let (page, at) = (scroll.bounds(), scroll.offset());
+                let y = (at.y - (b.center().y - page.center().y)).min(px(0.)).max(-scroll.max_offset().y);
+                scroll.set_offset(point(at.x, y));
+                cx.defer(move |cx| this.update(cx, |p, cx| { p.bring = false; cx.notify() }));
+            }, |_, _, _, _| ()).absolute().size_full()
+        })
     }
 
     // ---- sections ----
@@ -280,12 +299,13 @@ impl Priced {
             .child(section_picture(f, s.icon, 18.))
             .child(div().relative().flex().flex_none().items_center().w(px(NAME_W)).min_w(px(112.)).min_h(px(22.)).flex_shrink(1.).overflow_hidden().child(name(s.name, s.edited).flex_1().min_w_0()).child(tools))
             .child(ladder).child(count(s.shown, s.all)).child(bar(&s.steps))
-            .child(if cat == Cat::Mapnormal { normal_maps("mode-mapnormal", &self.p, cx).flex_none().w(px(MODE_W)) } else { div().relative().child(crate::tour::mark("mode")).flex().flex_none().w(px(MODE_W)).child(state_chip(format!("mode-{}", cat.as_str()), s.name, Some(mode), &MODES, mode != cat.mode(), &self.p.popups, set)) });
+            .child(if cat == Cat::Mapnormal { normal_maps("mode-mapnormal", &self.p, cx).flex_none().w(mode_w()) } else { div().relative().child(crate::tour::mark("mode")).flex().flex_none().w(mode_w()).child(state_chip(format!("mode-{}", cat.as_str()), s.name, Some(mode), &MODES, mode != cat.mode(), &self.p.popups, set)) });
         let body = is_open.then(|| {
             let panel = self.panel.filter(|p| p.0 == cat).map(|p| match p.1 { Panel::Look => self.look_panel(s, window, cx), Panel::Steps => self.steps_panel(s, window, cx) });
             div().px(px(8.)).pb(px(6.)).flex().flex_col().children(panel).when(self.kind != Kind::Gold, |d| d.child(self.row_head(cx))).children(s.groups.iter().map(|g| self.group(s, g, window, cx)).collect::<Vec<_>>())
         });
-        card().child(head).children(body).into_any_element()
+        let led = (self.brought == Some(cat) && self.picked.is_none()).then(|| div().absolute().top_0().left_0().right_0().h(px(32.)).children(self.brings(cx.entity())).child(crate::tour::mark(crate::show_me::FOCUS)));
+        card().relative().children(led).child(head).children(body).into_any_element()
     }
     fn custom_words(&self, c: &woke_loot::currency::Currency, cat: Cat) -> String {
         let mut out = vec![];
@@ -414,15 +434,7 @@ impl Priced {
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); let name = name.clone(); this.edit(cx, move |c| uniques::collect(c, &name)) }))
         });
         // A link's row comes to the middle of the page.
-        let bring = (picked && self.bring).then(|| {
-            let (scroll, this) = (self.scroll.clone(), cx.entity());
-            canvas(move |b, _, cx| {
-                let (page, at) = (scroll.bounds(), scroll.offset());
-                let y = (at.y - (b.center().y - page.center().y)).min(px(0.)).max(-scroll.max_offset().y);
-                scroll.set_offset(point(at.x, y));
-                cx.defer(move |cx| this.update(cx, |p, cx| { p.bring = false; cx.notify() }));
-            }, |_, _, _, _| ()).absolute().size_full()
-        });
+        let bring = picked.then(|| self.brings(cx.entity()));
         let steps = match &r.segs {
             Some(segs) => {
                 let pin = r.pinnable && !r.pinned;
@@ -447,7 +459,7 @@ impl Priced {
             }
             None => div().flex().flex_1().min_w_0().flex_wrap().gap(px(3.)).children(r.pills.iter().map(|p| div().px(px(5.)).rounded(px(2.)).num(XS).bg(STEP_CSS[p.step as usize]).text_color(if p.step >= 3 { c_(0x140f08) } else { c_(0xefe4cc) }).child(p.text.clone()))),
         };
-        line().id(SharedString::from(format!("row-{}", r.name))).relative().children(bring).group("row").cursor_pointer().rounded(px(2.)).hover(|s| s.bg(PANEL_2)).when(picked, |d| d.bg(PANEL_2))
+        line().id(SharedString::from(format!("row-{}", r.name))).relative().children(bring.flatten()).when(picked && self.brought.is_some(), |d| d.child(crate::tour::mark(crate::show_me::FOCUS))).group("row").cursor_pointer().rounded(px(2.)).hover(|s| s.bg(PANEL_2)).when(picked, |d| d.bg(PANEL_2))
             .child(match r.cat { Cat::Gold => section_picture(f, "/images/gold.png", 20.), _ => picture(f, picture_name(it), 20.) })
             .child(div().flex().flex_1().min_w(px(128.)).max_w(px(240.)).items_center().overflow_hidden().child(if gold { div().flex_none().w(px(22.)).into_any_element() } else { state.into_any_element() }).children(star)
                 .child(div().id("name").flex_none().max_w_full().truncate().when(r.never, |d| d.opacity(0.5)).text_color(NAME).child(names::row_name(&r.name, r.cat).to_string()).map(|d| if gold { d } else { d.tooltip(uniques::row_tip(&self.p.filter, it)) }))
@@ -500,7 +512,7 @@ impl Priced {
         };
         let hidden = fallen.iter().filter(|x| x.hidden).count();
         fallen.retain(|x| self.ghosts || !x.hidden);
-        let size = |x: &Fallen, fit: f32| { let h = text_px(x.look.font_size.unwrap_or(SIZE), fit); ((text_width(&x.words, LABEL, h, window) + 18.).ceil(), (h * 1.35 + 4.).ceil()) };
+        let size = |x: &Fallen, fit: f32| { let h = text_px(x.look.font_size.unwrap_or(SIZE), fit); ((text_width(&x.words, LABEL, as_in_game(h), window) + 18.).ceil(), (h * 1.35 + 4.).ceil()) };
         let sizes: Vec<(f32, f32)> = fallen.iter_mut().map(|x| {
             // A label wider than the ground shrinks just enough, never cut.
             x.fit = pile::fit(size(x, 1.).0, width);
@@ -562,7 +574,8 @@ impl Priced {
 const TAG_H: f32 = 13.;
 const NAME_W: f32 = 224.;
 const LADDER: f32 = 90.;
-const MODE_W: f32 = 168.;
+/// Room for "By price estimate", also with a big "Text size".
+fn mode_w() -> gpui::Pixels { px(168.).max(woke_ui::look::tall(130.)) }
 const PRICE: f32 = 64.;
 const TAG: f32 = 42.;
 /// The item a row's picture is of: a gem band's gem, a map kind's map.

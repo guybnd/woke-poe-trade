@@ -2641,7 +2641,10 @@ impl Interactivity {
                 if let Some(debug_selector) = &self.debug_selector {
                     window
                         .next_frame
-                        .record_debug_bounds(debug_selector.clone(), bounds);
+                        .record_debug_bounds(
+                            debug_selector.clone(),
+                            crate::zoom::zoom_bounds(bounds, window.zoom),
+                        );
                 }
 
                 self.paint_hover_group_handler(window, cx);
@@ -3124,6 +3127,7 @@ impl Interactivity {
                                 view: drag,
                                 value: listener.value,
                                 cursor_offset,
+                                zoom: window.zoom(),
                                 cursor_style: drag_cursor_style,
                                 external_payload_source,
                             });
@@ -4064,7 +4068,8 @@ fn show_tooltip(
         ActiveTooltip::Visible {
             tooltip: AnyTooltip {
                 view,
-                mouse_position: window.mouse_position(),
+                // In the window's own pixels: this may run from a task.
+                mouse_position: window.mouse_position() * window.zoom(),
                 check_visible_and_update: Rc::new(move |tooltip_bounds, window, cx| {
                     if long_press_tooltip_active
                         .as_ref()

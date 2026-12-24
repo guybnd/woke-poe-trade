@@ -144,7 +144,7 @@ fn tree(root: u32) -> Vec<u32> {
         let _ = CloseHandle(snap);
         let mut tree = vec![root];
         let mut i = 0;
-        while i < tree.len() { let (p, from) = (tree[i], born(tree[i])); tree.extend(all.iter().filter(|a| a.1 == p && a.0 != p && born(a.0) >= from).map(|a| a.0)); i += 1 }
+        while i < tree.len() { let (p, from) = (tree[i], born(tree[i])); tree.extend(all.iter().filter(|a| a.1 == p && a.0 != p && from.is_some_and(|f| born(a.0).is_some_and(|b| b >= f))).map(|a| a.0)); i += 1 }
         tree
     }
 }
@@ -634,7 +634,8 @@ fn still_ours(app: u32) {
     let mut title = [0u16; 80];
     let t = unsafe { GetWindowTextW(front, &mut title) };
     println!("in front: \"{}\", process {pid}", String::from_utf16_lossy(&title[..t.max(0) as usize]));
-    let _ = Command::new("taskkill").args(["/F", "/T", "/PID", &app.to_string()]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    // Not `taskkill /T`: it goes by numbers alone, and could end somebody else's program.
+    for pid in tree(app) { unsafe { if let Ok(p) = OpenProcess(PROCESS_TERMINATE, false, pid) { let _ = TerminateProcess(p, 1); let _ = CloseHandle(p); } } }
     std::process::exit(IN_USE)
 }
 /// Where to click on this screen: `PRESS_AT` is "x,y" of the tool's ×, the

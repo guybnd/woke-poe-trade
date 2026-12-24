@@ -11,6 +11,7 @@ use crate::game::Game;
 use crate::spread;
 use crate::json::{Out, checked, fields, num, rows, shown, string, text, text_to, there};
 use crate::time::{iso, utc_date};
+use memchr::memmem::Finder;
 use memmap2::Mmap;
 use serde::Deserialize;
 use serde_json::value::RawValue;
@@ -175,11 +176,30 @@ impl Day {
         Day { rows, map: map(file) }
     }
 
+    /// Hashes are spread evenly: one is close to its share of the way.
+    fn guess(&self, name: u32) -> usize {
+        (u64::from(name) * self.rows.len() as u64 >> 32) as usize
+    }
+
+    /// Asks the processor for what `of` will look at, so that many days wait
+    /// for memory together and not one after the other.
+    fn soon(&self, name: u32) {
+        let guess = self.guess(name);
+        for i in (guess.saturating_sub(48)..(guess + 48).min(self.rows.len())).step_by(5) {
+            prefetch(&self.rows[i]);
+        }
+    }
+
+    /// The same for the row at a place.
+    fn row_soon(&self, (from, len): (u32, u32)) {
+        if let Some(row) = self.map.as_deref().and_then(|m| m.get(from as usize..(from + len) as usize)) {
+            row.iter().step_by(64).for_each(prefetch);
+        }
+    }
+
     /// Where the rows of a name are, by its hash.
     fn of(&self, name: u32) -> impl Iterator<Item = (u32, u32)> {
-        // Hashes are spread evenly: it is close to its share of the way.
-        let n = self.rows.len();
-        let guess = (u64::from(name) * n as u64 >> 32) as usize;
+        let (n, guess) = (self.rows.len(), self.guess(name));
         let (a, b) = (guess.saturating_sub(128), (guess + 128).min(n));
         let near = (a == 0 || self.rows[a - 1].0 < name) && (b == n || self.rows[b].0 >= name);
         let (a, b) = if near { (a, b) } else { (0, n) };
@@ -213,6 +233,16 @@ fn long(v: &Value) -> String {
 
 fn day_file(dir: &Path, date: &str) -> PathBuf {
     dir.join("daily").join(format!("{date}.json"))
+}
+
+fn prefetch<T>(at: &T) {
+    #[cfg(target_arch = "x86_64")]
+    // SAFETY: only a hint, and a place that is there.
+    unsafe {
+        std::arch::x86_64::_mm_prefetch(std::ptr::from_ref(at).cast(), std::arch::x86_64::_MM_HINT_T0)
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    let _ = at;
 }
 
 /// None is read the ordinary way.
@@ -405,12 +435,16 @@ impl Market {
         let dates = dates.unwrap_or_else(|| Arc::new(stems(&dir.join("daily"), ".json")));
         // As the app writes them: no need to take such a row apart.
         let plain = [("type", kind), ("name", name), ("variant", variant)].map(|(k, v)| format!("\"{k}\":{}", text(&v))).join(",");
+        let (plain, date_key) = (Finder::new(&plain), Finder::new("\"date\":\""));
         let h = hash(name);
         // One text for all, and where each day's row is in it.
         let mut all = String::from("[");
         let mut found: Vec<(Cow<str>, std::ops::Range<usize>)> = Vec::with_capacity(dates.len());
         self.days(&league, &dir, &dates, |days| {
-            for (date, day) in dates.iter().filter_map(|d| Some((d, days.get(d)?))) {
+            let days: Vec<(&String, &Day)> = dates.iter().filter_map(|d| Some((d, days.get(d)?))).collect();
+            days.iter().for_each(|(_, day)| day.soon(h));
+            days.iter().for_each(|(_, day)| day.of(h).take(4).for_each(|at| day.row_soon(at)));
+            for (date, day) in days {
                 let mut put = |date, t: &str| {
                     if !found.is_empty() {
                         all.push(',');
@@ -419,7 +453,8 @@ impl Market {
                     all.push_str(t);
                 };
                 day.find(|| day_file(&dir, date), day.of(h), |t| {
-                    if t.contains(&plain) && t.split_once("\"date\":\"").is_some_and(|(_, d)| d.strip_prefix(&**date).is_some_and(|d| d.starts_with('"'))) {
+                    let dated = |at: usize| t[at..].strip_prefix(&**date).is_some_and(|d| d.starts_with('"'));
+                    if plain.find(t.as_bytes()).is_some() && date_key.find(t.as_bytes()).is_some_and(|at| dated(at + date_key.needle().len())) {
                         put(Cow::Borrowed(date), t);
                         return Some(());
                     }

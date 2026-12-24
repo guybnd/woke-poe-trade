@@ -117,6 +117,7 @@ import type { LootFilterWidget } from './widget'
 import { RELOAD_STEPS } from './new-file'
 import type { Anchor } from '@/web/overlay/widgets'
 import { activeGame } from '../game'
+import { drawnNatively } from '../shared/native'
 import { lootGame } from './loot-game'
 import { autoNote } from './auto-note'
 
@@ -196,6 +197,8 @@ const gameMatch = computed(() => {
 // One load at a time: store.loading only turns on after listFiles resolves.
 let loading: Promise<void> | null = null
 function ensureLoaded () {
+  // The native app reads, shows and saves the filter itself.
+  if (drawnNatively('woke-loot-filter')) return null
   if (store.doc.value || store.loading.value || loading) return loading
   loading = (async () => {
     try {

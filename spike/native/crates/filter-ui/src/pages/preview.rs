@@ -8,7 +8,7 @@ use crate::nav::Tab;
 use crate::parts::bits::{css, empty, game_colour, ghost, glyph, info, measured, text_width, toggle};
 use crate::parts::choose::{choose, segmented};
 use crate::parts::item::name_tip;
-use crate::parts::label::{SIZE, label, sound_name, text_px};
+use crate::parts::label::{SIZE, as_in_game, label, sound_name, text_px};
 use crate::parts::popup::{Entry, item, menu};
 use crate::parts::on;
 use crate::pile::{self, Rect};
@@ -145,7 +145,7 @@ impl Preview {
                 .map(|(at, d)| Placed { at, rect: Rect { x: 0., y: 0., w: 0., h: 0. }, fit: SCALE, differs: against.is_some_and(|a| a.get(at).is_some_and(|h| *h != d.hidden())) }).collect();
             let sizes: Vec<(f32, f32)> = placed.iter_mut().map(|x| {
                 let d = &side.list[x.at];
-                let size = |scale: f32| { let h = text_px(d.look.font_size.unwrap_or(SIZE), scale); ((text_width(&d.drop.label, LABEL, h, window) + 18.).ceil(), (h * 1.35 + 4.).ceil()) };
+                let size = |scale: f32| { let h = text_px(d.look.font_size.unwrap_or(SIZE), scale); ((text_width(&d.drop.label, LABEL, as_in_game(h), window) + 18.).ceil(), (h * 1.35 + 4.).ceil()) };
                 x.fit = SCALE * pile::fit(size(SCALE).0, width);
                 size(x.fit)
             }).collect();
@@ -241,7 +241,7 @@ impl Preview {
                 let m = d.look.icon.clone().flatten().filter(|_| !d.hidden())?;
                 let s = [15., 11., 8.][(m.size as usize).min(2)];
                 let (cx_, cy) = ((x.rect.x + x.rect.w / 2.) / w * 92., (x.rect.y + x.rect.h / 2.) / h.max(1.) * 70.);
-                Some(div().absolute().left(px(cx_ - s / 2.)).top(px(cy - s / 2.)).text_size(px(s)).line_height(px(s)).text_color(game_colour(&m.color)).child(glyph(&m.shape)))
+                Some(div().absolute().left(px(cx_ - s / 2.)).top(px(cy - s / 2.)).text_size(px(as_in_game(s))).line_height(px(as_in_game(s))).text_color(game_colour(&m.color)).child(glyph(&m.shape)))
             })));
         let sounds = (!sounds.is_empty()).then(|| div().flex().flex_wrap().items_center().gap(px(6.)).num(XS).child(div().text_color(DIM).child("Sounds")).children(sounds.into_iter().enumerate().map(|(i, (id, volume, k))| {
             let (ok, name, filter) = (can_play(&id), sound_name(&id), self.p.filter.clone());

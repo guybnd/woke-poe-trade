@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Makes a release from built parts: native.json, the pack, setup and what the
+# local test server needs. It builds nothing and publishes nothing.
+#
+#   build.sh --who test.json --version 1.0.1 [--before 1.0.0] --bin <folder of the programs> --out <folder>
+#            [--app <the app's exe>] [--page <built page>] [--assets <pictures>] [--data <renderer/public>]
+#
+# --bin has woke-app.exe, woke-start.exe and any DLL they need; --app takes
+# another program for the app. Needs makensis, python3 and woke-pack ($PACK, or `cargo run`).
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+before= page= assets= data= app=
+while [ $# -gt 0 ]; do
+  case $1 in --who|--version|--before|--bin|--out|--app|--page|--assets|--data) declare "${1#--}=$2"; shift 2 ;; *) echo "what is $1?" >&2; exit 2 ;; esac
+done
+: "${who:?--who}" "${version:?--version}" "${bin:?--bin}" "${out:?--out}"
+get() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))[sys.argv[2]])' "$who" "$1"; }
+work=$(mktemp -d "${out%/}.XXXX"); trap 'rm -rf "$work"' EXIT
+mkdir -p "$out" "$work/app" "$work/setup"
+
+cp "${app:-$bin/woke-app.exe}" "$work/app/woke-app.exe"
+cp "$bin/woke-start.exe" "$work/app/"
+find "$bin" -maxdepth 1 -iname '*.dll' -exec cp {} "$work/app/" \;
+[ -z "$page" ] || cp -rL "$page" "$work/app/page"
+[ -z "$assets" ] || cp -rL "$assets" "$work/app/assets"
+# English only: the other languages' data stays in the repository.
+if [ -n "$data" ]; then
+  mkdir -p "$work/app/public"
+  cp -rL "$data/data" "$work/app/public/"
+  # What crates/app itself reads: the icon by the clock, and pictures for PoE 2 scans.
+  mkdir -p "$work/app/public/images"
+  cp -rL "$data/images/app-icons" "$data/images/poe2-art" "$work/app/public/images/"
+  for l in ru ko cmn-Hant; do rm -rf "$work/app/public/data/$l" "$work/app/public/data/poe2/$l" "$work/app/page/data/$l" "$work/app/page/data/poe2/$l"; done
+fi
+# Symbols and source maps never ship; keep the .pdb of a release beside it instead.
+find "$work/app" \( -name '*.map' -o -name '*.pdb' \) -delete
+
+${PACK:-cargo run -q --release --manifest-path "$here/../Cargo.toml" -p woke-install --bin woke-pack --} "$work/app" "$version" "$out" ${before:+--before "$before"}
+cp "$out/native.json" "$out/woke-$version.pack" "$bin/woke-start.exe" "$work/setup/"
+cp "$who" "$work/setup/install.json"
+name=$(get name)
+"${MAKENSIS:-makensis}" -V2 -NOCD -DNAME="$name" -DFOLDER="$(get folder)" -DDATA="$(get data)" -DPUBLISHER="$(get publisher)" -DVERSION="$version" \
+  -DFROM="$work/setup" -DICON="$here/../../../main/build/icons/icon.ico" -DOUT="$out/${name// /-}-$version-setup.exe" "$here/setup.nsi"
+ls -l "$out"

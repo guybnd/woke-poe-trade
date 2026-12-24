@@ -23,8 +23,9 @@ for (const game of ['poe1', 'poe2'] as const) {
       const money = (o: { type: string }) => o.type === 'Currency' || o.type === 'Fragment'
       await page.route('**/dense/overviews*', route => route.fulfill({ json: { currencyOverviews: all.filter(money), itemOverviews: all.filter(o => !money(o)) } }))
     } else await routePoe2(overlay)
-    const folder = filterFolder()
-    await overlay.boot({ ...(game === 'poe2' ? { game, patch: poe2League } : {}), widgets: [lootFilter(folder)] })
+    const folder = game === 'poe2' ? path.join(fakeApp.opts.userData, 'Documents', 'My Games', 'Path of Exile 2') : filterFolder()
+    fs.mkdirSync(folder, { recursive: true })
+    await overlay.boot({ ...(game === 'poe2' ? { game, patch: poe2League } : {}), widgets: [{ ...lootFilter(folder), presets: { currency: { on: true }, weights: { on: true } } }] })
     await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+Shift+F')
     await page.waitForTimeout(6000)
 
@@ -80,7 +81,9 @@ for (const game of ['poe1', 'poe2'] as const) {
       say(name, { shown, ...r })
     }
     await open('open, first time')
-    await page.keyboard.press('Escape')
+    // Escape ends the tour first, then the window; the hotkey works with the game in front.
+    for (let i = 0; i < 3 && await page.locator('[data-loot-class="currency"]').isVisible(); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(400) }
+    fakeApp.focusGame(true)
     await page.waitForTimeout(800)
     await open('open again')
     const cls = (id: string): Act => ({ click: `[data-loot-class="${id}"]` })
@@ -134,6 +137,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     await page.keyboard.press('Escape')
     const save = page.getByRole('button', { name: /^Save/ }).first()
     if (await save.count()) { await save.evaluate(e => { e.setAttribute('data-speed-save', '') }); await time('save', { click: '[data-speed-save]' }) }
+    await page.waitForTimeout(3000)
     const files = fs.readdirSync(folder)
     console.log(`${game} files ${files.join(', ')} ${files.map(f => fs.statSync(path.join(folder, f)).size).join(' ')}`)
     await page.screenshot({ path: `/home/guy/work/rust/speed/today-${game}.png` })

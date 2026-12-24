@@ -177,8 +177,10 @@ for (const game of ['poe1', 'poe2']) {
   await step('and written on', add('more\n'))
   await step('cleared to nothing', i => fs.truncateSync(at(i), 0))
   await step('and written on again', add('again\n'))
-  await step('deleted', i => fs.rmSync(at(i)))
-  await step('made again', async i => await again(() => fs.writeFileSync(at(i), 'new file\n')))
+  // The new one is there before the old one goes: Linux may give a file made
+  // after it the same id, and both apps then read on from the old place.
+  await step('deleted', i => { fs.writeFileSync(at(i, 'next'), 'new file\n'); fs.rmSync(at(i)) })
+  await step('made again', async i => await again(() => fs.renameSync(at(i, 'next'), at(i))))
   await step('and written on after that', add('newer\n'))
   await step('swapped for a small file', async i => { fs.writeFileSync(at(i, 'swap'), 'swapped in, and long enough to pass the size it had\n'); await again(() => fs.renameSync(at(i), at(i, 'old1.txt'))); await again(() => fs.renameSync(at(i, 'swap'), at(i))) })
   await step('and written on after the swap', add('after swap\n'))

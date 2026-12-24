@@ -106,6 +106,10 @@ fn main() {
                 let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(woke_filter_ui::store::now()), ..Default::default() };
                 let r = Run { win, gap: gap.clone(), tag };
                 let (public, disk) = (public.clone(), Disk::new(&kept, game));
+                let dir = disk.filters();
+                // The whole filter, by price and by score, as for today's app.
+                std::fs::create_dir_all(&disk.dir).unwrap();
+                std::fs::write(disk.dir.join("settings.json"), r#"{"neversink":{"level":1},"presets":{"currency":{"on":true},"weights":{"on":true}}}"#).unwrap();
                 let slot: Rc<std::cell::RefCell<Option<Entity<Editor>>>> = Rc::default();
                 let filter: Rc<std::cell::RefCell<Option<Entity<Filter>>>> = Rc::default();
                 let still = { let filter = filter.clone(); move |cx: &App| filter.borrow().as_ref().is_some_and(|f| { let f = f.read(cx); f.error.is_some() || f.built.is_some() && !f.building && !f.saving }) };
@@ -174,6 +178,7 @@ fn main() {
                     println!("{tag:<5} scroll {name:<27} 90 steps in {:.0} ms, middle {:.1}, slow end {:.1}, worst {:.1}", ms(start.elapsed()), times[45], times[85], times[89]);
                 }
                 r.time(cx, "save", { let f = f.clone(); move |_, cx| f.update(cx, |f, cx| f.save(cx)) }, &still).await;
+                for x in std::fs::read_dir(&dir).into_iter().flatten().flatten().filter(|x| x.path().extension().is_some_and(|e| e == "filter")) { println!("{tag:<5} file {} bytes", x.metadata().unwrap().len()) }
                 if let Some(e) = cx.update(|cx| f.read(cx).error.clone()) { println!("{tag}: {e}") }
             }
             let _ = std::fs::remove_dir_all(&kept);

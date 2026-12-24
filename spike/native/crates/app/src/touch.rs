@@ -103,6 +103,7 @@ impl Touch {
     /// The mouse has to be watched. False: nothing in here needs to run.
     pub fn live(&self) -> bool { self.live }
     /// Clicks land on our window because of an area.
+    #[cfg(test)]
     pub fn taken(&self) -> bool { self.ours }
     /// Our window may be in front for a box, not as the open overlay.
     pub fn typing(&self) -> bool { self.claim.is_some() }

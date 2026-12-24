@@ -23,9 +23,9 @@ closed, copy `login.bin` and `web` together, for the same Windows user.
 
 - `crates/app/src/web.rs`: `login()` is the one `Signin` of the run. Its news goes to `NEWS`.
 - `overlay.rs`, `market()`: the price check's client is made on `connection()`.
-- `host.rs`, `make_desk`: `Background::signed(...)`, then `login.follow(&background)`. From then on the background hears of every change, and passes it to the pages through its own events, also with no window open.
+- `host.rs`, `make_desk`: `Background::signed(...)`, then `login.follow(&background)`. From then on the background hears of every change, and passes it to the pages through its own events, also with no window open. A page at rest or asleep hears it at once (`Mouth::say` wakes it); one still loading asks as it starts. So login news needs no waiting list.
 - `main.rs`: `sign-in`, `signed-in`, `sign-out`.
-- `web.rs` shows `Status::note()` when the login has ended.
+- `web.rs` passes the overlay `Status::note()` when the login has ended, and `Event::Note` when a sign-out couldn't delete everything. `overlay.rs` shows them once no check is up.
 
 Never on this connection: poecdn.com and the build sites (`Sight`, Path of Building).
 
@@ -50,7 +50,7 @@ Never run: nothing here has run on Windows, or against the real site.
 No real login needed:
 
 1. `cargo test -p woke-signin -p woke-web -p woke-net`.
-2. `cargo run -p woke-signin --example window`: ends with "all good" in about 15 s.
+2. `cargo run -p woke-signin --example window`: ends with "all good" in under a minute. It also puts a page to sleep and checks that login news wakes it.
 
 With the login that is there (`WOKE_NATIVE_KEPT` as usual), in this order:
 
@@ -66,7 +66,9 @@ new empty folder for all of these. Only the player can do the sign-in.
 8. Sign in from Net worth: the window opens in front of the game, takes the keyboard, and closes by itself. The price check has Travel then too. Once more with Steam.
 9. Close the window without signing in, and press Sign in twice: one window.
 10. With the trade site open beside a check, sign out from Net worth: `login.bin` and `web` are gone, Travel is gone, Net worth asks you to sign in. Also with Net worth closed.
-11. Sign in, end the login on the site itself (its "log out everywhere"), check a price: a note says the login has ended.
-12. End the app in Task Manager during a sign-out, and start it: `web` is gone.
+11. End the app in Task Manager during a sign-out, and start it: `web` is gone.
+12. Sign in, end the login on the site itself (its "log out everywhere"), check a price: a note says the login has ended.
 
-Step 11 ends the login in every browser and folder, the real one included. Do it last.
+Step 12 ends the login in every browser and folder, the real one included. Do it last.
+
+Don't switch the stash reader off in the real folder either: as in today's app, that signs out.

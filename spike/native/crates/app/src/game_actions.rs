@@ -40,7 +40,7 @@
 //! | Item to the app's own: price check, loot filter rule | both |
 //! | Stash search: Regex library entries, the map regex (waystone or tablet in PoE 2) | both |
 //! | Chat: the player's own commands, Trades replies (through its page) | both |
-//! | Action: search, bookmarks, hide all, Campaign, Run timer, Trades, Net worth, Trade searches | both |
+//! | Action: search, bookmarks, Campaign, Run timer, Trades, Net worth, Trade searches | both |
 //! | Action: Lab, Challenges, Essence scan, Faustus listings, passive tree | PoE 1 |
 //! | Action: Expedition Solver | PoE 2 |
 //!

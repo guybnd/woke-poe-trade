@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
 image = { version = "0.25", default-features = false, features = ["png", "webp", "jpeg"] }
+serde_json = { workspace = true }
 
 [dev-dependencies]
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }

@@ -315,13 +315,13 @@ impl ItemCard {
         let key = |k: &Key, cx: &mut Context<Self>| {
             let (auto, off) = (k.key == 9, k.act.is_none() && k.key != 9);
             let top = if auto { div().text_color(DIM).child(icon('\u{f0e2}', XS)) } else { Self::cap(k.key.to_string(), lit) };
-            div().id(("key", k.key as usize)).map(|d| if auto { d.flex_none().w(px(58.)) } else { d.flex_auto().min_w_0().whitespace_nowrap() }).flex().flex_col().items_center().gap(px(2.)).px(px(2.)).py(px(4.)).border_1().rounded(px(2.)).num(XS)
+            div().id(("key", k.key as usize)).map(|d| if auto { d.flex_none().w(woke_ui::look::tall(58.)) } else { d.flex_auto().whitespace_nowrap() }).flex().flex_col().items_center().gap(px(2.)).px(px(2.)).py(px(4.)).border_1().rounded(px(2.)).num(XS)
                 .border_color(if k.on { ACCENT } else { LINE }).bg(if k.on { ACCENT_SOFT } else { PANEL_2 }).tooltip(tip(k.title.clone())).when(off, |d| d.opacity(0.4))
                 .child(top).child(div().max_w_full().flex().items_center().justify_center().gap(px(4.)).text_center().line_height(px(14.)).children(k.css.map(|ink| div().flex_none().size(px(7.)).rounded_full().bg(ink))).child(div().min_w_0().child(k.label.clone())))
                 .when_some(k.act.clone(), |d, act| d.cursor_pointer().hover(|s| s.border_color(ACCENT)).on_click(cx.listener(move |this, _, _, cx| this.run(act.clone(), cx))))
         };
         let last = s.keys.last().map_or(1, |k| k.key);
-        div().flex().flex_col().gap(px(4.)).child(div().flex().gap(px(4.)).child(key(&s.auto, cx)).child(key(&s.hide, cx)).children(s.keys.iter().map(|k| key(k, cx))))
+        div().flex().flex_col().gap(px(4.)).child(div().flex().flex_wrap().gap(px(4.)).child(key(&s.auto, cx)).child(key(&s.hide, cx)).children(s.keys.iter().map(|k| key(k, cx))))
             .when(!lit, |d| d.child(div().num(XS).text_color(FAINT).child(format!("Move the mouse onto this card, then press {}, or 0 to hide it.", if last > 1 { format!("1-{last}") } else { "1".into() }))))
     }
     /// The tour's card under the part it is about.

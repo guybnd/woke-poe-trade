@@ -60,6 +60,7 @@ mod text_system;
 mod util;
 mod view;
 mod window;
+mod zoom;
 
 #[cfg(feature = "profiler")]
 mod debug_overlay;
@@ -149,6 +150,7 @@ pub use text_system::*;
 pub use util::{FutureExt, Timeout};
 pub use view::*;
 pub use window::*;
+pub use zoom::{Palette, Zoomed, recolored, set_text_scale, text_scale, with_text, zoomed};
 
 #[cfg(not(target_family = "wasm"))]
 pub use pollster::block_on;

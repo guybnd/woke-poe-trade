@@ -106,6 +106,8 @@ pub enum Said {
     Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
     /// A window the app draws itself, asked for on the page.
     OpenNative(String),
+    /// What's new's Show me on such a window: the spot to show, if the line has one.
+    ShowMe { kind: String, spot: String },
     /// An item to price in the native price check, at a place in real pixels
     /// from the page's corner. `item`: the page's own reading of it, for one
     /// that has no game text of its own.
@@ -122,6 +124,8 @@ pub enum Said {
     HostConfig(Value),
     /// Give these to `Hover::zones`.
     Zones(Value),
+    /// What the page keeps of its look, by name: as it starts, and on every change.
+    Look(Value),
     Site(sites::Site),
     /// What the dock's icons show while you play, and their cards.
     Dock(Value),
@@ -171,8 +175,10 @@ impl Pages {
 
     /// The script the page starts with. `key` opens and closes the overlay;
     /// `native`: the windows the app draws itself, by type.
-    pub fn script(&self, key: Option<&str>, native: &[&str]) -> String {
+    /// `looks`: the names in the page's storage that `Said::Look` tells.
+    pub fn script(&self, key: Option<&str>, native: &[&str], looks: &[&str]) -> String {
         include_str!("shim.js").replacen("/*setup*/{ key: null, native: [] }", &json!({ "key": key, "native": native }).to_string(), 1)
+            .replacen("/*looks*/[]", &json!(looks).to_string(), 1)
     }
 
     // ---- requests ----
@@ -280,6 +286,8 @@ impl Pages {
             return Said::Nothing;
         }
         if let Some(site) = v.get("site") { return sites::read(site).map_or(Said::Nothing, Said::Site) }
+        if let Some(all) = v.get("look") { return Said::Look(all.clone()) }
+        if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), spot: v["spot"].as_str().unwrap_or("").into() } }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative(kind.into()) }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);
