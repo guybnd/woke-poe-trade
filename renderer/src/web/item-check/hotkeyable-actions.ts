@@ -1,5 +1,4 @@
 import { Host } from '@/web/background/IPC'
-import { AppConfig } from '@/web/Config'
 import { ParsedItem, parseClipboard } from '@/parser'
 import { ok } from '@/util/result'
 import { BOOKMARKS_TARGET, lookupRequest, lookupUrl, namePlateItem } from '@/web/woke/item-lookup/lookup'
@@ -47,7 +46,7 @@ function openLookup (item: ParsedItem, tab: LookupTab, position?: { x: number, y
   if (Host.isElectron) {
     lookupRequest.value = { item, tab, position }
   } else {
-    window.open(lookupUrl(tab, item, AppConfig().language))
+    window.open(lookupUrl(tab, item))
   }
 }
 

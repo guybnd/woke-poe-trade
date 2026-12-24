@@ -1,4 +1,4 @@
-// The items of one game in one language: found by name, or by words in their line.
+// The items of one game: found by name, or by words in their line.
 import type { BaseType } from './interfaces'
 import { GameLines, lineOf } from './game-lines'
 import { withArt } from './item-art'

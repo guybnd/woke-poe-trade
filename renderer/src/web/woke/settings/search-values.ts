@@ -6,7 +6,6 @@ import type { Game } from '../game-profile'
 import { priceUnitFor, priceUnitOptions } from '../ui/price-unit'
 import { backdropPercent, parsePanelOpacity } from '../ui/see-through'
 
-const LANGUAGE: Record<string, string> = { 'en': 'English', 'ru': 'Русский', 'cmn-Hant': '正體中文', 'ko': '한국어' }
 const onOff = (v: boolean) => v ? 'On' : 'Off'
 function storedRaw (key: string): string | null {
   try { return typeof localStorage === 'undefined' ? null : localStorage.getItem(key) } catch { return null }
@@ -20,7 +19,7 @@ const VALUES: Record<string, (c: Config, game: Game) => string | null> = {
   'League': (c, g) => leagueOf(c, g) ?? null,
   'Private league': (c, g) => { const id = leagueOf(c, g) ?? ''; return /\(PL\d+\)$/.test(id) ? id : null },
   'Prices in': (c, g) => priceUnitOptions(g).find(o => o.unit === priceUnitFor(c, g))?.label ?? null,
-  'Game language': (c, g) => g === 'poe1' ? LANGUAGE[c.language] ?? c.language : 'English',
+  'Game language': () => 'English',
   'Account name': c => c.accountName.trim() || 'Not set',
   // Read as panel-opacity.ts stores it, without loading that module's page styles here.
   'Panel opacity': () => `${parsePanelOpacity(storedRaw('woke.panelOpacity'))}%`,

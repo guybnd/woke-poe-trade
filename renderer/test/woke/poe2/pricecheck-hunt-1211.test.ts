@@ -29,7 +29,7 @@ describe('PoE 2', () => {
   beforeAll(async () => {
     vi.stubGlobal('localStorage', { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v) })
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
   })
   afterAll(() => {
     Data.useArtFallback(null)
@@ -100,7 +100,7 @@ describe('PRICECHECK-7: "You have N" says PoE 2 counts public tabs only', () => 
 describe('PoE 1', () => {
   beforeAll(async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('PRICECHECK-1: the plain Ring has no art: null, not "%NOT_FOUND%", so callers fall back', () => {

@@ -21,7 +21,7 @@ import { getDetailsId } from '@/web/price-check/trends/getDetailsId'
 describe('poe.ninja rows keyed by a mod, PoE 2', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
 

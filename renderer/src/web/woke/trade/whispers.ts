@@ -3,8 +3,6 @@
 // English client lines only, like the other log readers.
 import { afkIn } from '../campaign/log-parse'
 import { lineTime } from '../campaign/log-tail'
-import { parseChatLine } from '@/web/client-log/parse-chat'
-import type { LogEntry } from '@/web/client-log/parse-chat'
 
 export interface TradePrice {
   amount: number
@@ -146,33 +144,10 @@ const JOINED_RE = /^: (?<who>\S+) has joined the area\.$/
 const LEFT_RE = /^: (?<who>\S+) has left the area\.$/
 const ENTERED_RE = /^: You have entered .+$/
 
-// Other client languages: APT's chat parser knows every language's whisper
-// and trade site formats.
-export function localizedWhisper (line: string, at: number, language: string): TradeEvent | null {
-  let entry: LogEntry | null
-  try { entry = parseChatLine(line, language) } catch { return null }
-  if (!entry?.charName) return null
-  const channel = entry.сhannel as string
-  if (channel !== 'whisper.from' && channel !== 'whisper.to') return null
-  const t = entry.trade
-  const offer: TradeOffer | null = t
-    ? {
-        item: t.item.name,
-        qty: t.item.amount ?? 1,
-        price: Number.isFinite(t.price.amount) ? { amount: t.price.amount, currency: currencyName(t.price.name) } : null,
-        league: '',
-        tab: t.tab ?? null,
-        note: '',
-        bulk: t.item.amount != null
-      }
-    : parseOffer(entry.body)
-  return { kind: channel === 'whisper.from' ? 'whisper-in' : 'whisper-out', at, who: entry.charName, body: entry.body, offer }
-}
-
 // PoE 2 swaps in its own reader at start (web/woke/game.ts, trade/poe2/):
 // its Client.txt and trade site write some lines differently.
 export interface TradeReader {
-  parse: (line: string, fallbackAt: number, language: string) => TradeEvent | null
+  parse: (line: string, fallbackAt: number) => TradeEvent | null
   // Short price unit for a currency ("div"), or null for PoE 1's.
   unit?: (currency: string) => string | null
 }
@@ -181,12 +156,11 @@ let reader = POE1_READER
 // null: back to PoE 1's.
 export function useTradeReader (r: TradeReader | null) { reader = r ?? POE1_READER }
 
-// `language`: the game client's (Settings → Game), for whispers in other languages.
-export function parseTradeLine (line: string, fallbackAt = Date.now(), language = 'en'): TradeEvent | null {
-  return reader.parse(line, fallbackAt, language)
+export function parseTradeLine (line: string, fallbackAt = Date.now()): TradeEvent | null {
+  return reader.parse(line, fallbackAt)
 }
 
-function parsePoe1TradeLine (line: string, fallbackAt: number, language: string): TradeEvent | null {
+function parsePoe1TradeLine (line: string, fallbackAt: number): TradeEvent | null {
   const cut = line.indexOf('] ')
   if (cut < 0) return null
   const text = line.slice(cut + 2).trimEnd()
@@ -201,7 +175,7 @@ function parsePoe1TradeLine (line: string, fallbackAt: number, language: string)
       const body = m.groups!.body
       return { kind: 'whisper-out', at, who: m.groups!.who, body, offer: parseOffer(body) }
     }
-    return localizedWhisper(line, at, language)
+    return null
   }
   if (!text.startsWith(': ')) return null
   if ((m = JOINED_RE.exec(text))) return { kind: 'joined', at, who: m.groups!.who }

@@ -147,9 +147,9 @@ import { JEWELS, JEWEL_IDS, Timeless } from './engine'
 import type { JewelId, PassiveType, TimelessFile } from './engine'
 import { rank, rolledLines, scan, seededTypes, statOptions } from './find'
 import type { Ranked, Scan, Seed, StatOption } from './find'
-import { priceSeeds, seedPrice, siteQuery } from './prices'
+import { priceSeeds, seedPrice } from './prices'
 import type { PriceScope } from './prices'
-import { readSeed, seedsPerSearch } from './query'
+import { readSeed, seedQuery, seedsPerSearch } from './query'
 import type { Listed, SeedPrice } from './query'
 import RingView from './RingView.vue'
 import SeedDots from './SeedDots.vue'
@@ -510,7 +510,7 @@ function priceTitle (seed: number): string {
 function link (seeds: number[]): string {
   const { league, status, ...search } = priceScope.value
   if (!league) { toast('Pick a league in the settings first', { anchor: props.anchor() }); return '' }
-  return tradeUrl(league, { ...siteQuery({ ...search, seeds }), status: { option: status as 'securable' | 'available' } }, getTradeEndpoint())
+  return tradeUrl(league, { ...seedQuery({ ...search, seeds }), status: { option: status as 'securable' | 'available' } }, getTradeEndpoint())
 }
 function saveLink (): string { return batch.value.length ? link(batch.value) : '' }
 function open (seeds: number[]) { const url = seeds.length ? link(seeds) : ''; if (url) window.open(url) }

@@ -132,7 +132,7 @@ describe('PoE 1 gems', () => {
 describe('PoE 2 gems', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(() => { Data.useGameData('poe1') })

@@ -30,7 +30,7 @@ import { BETTER, describe as describeStat, storedInverted } from '../../../scrip
 import { currentStat, forReleasedApps } from '../../../scripts/released-apps.mjs'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 0, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 0 }
 const ROOT = path.join(FIXTURES, '../..')
 const json = (p: string) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'))
 // The lines as older apps read them, and with this app's values.
@@ -130,7 +130,7 @@ describe('stats older apps read', () => {
 })
 
 describe('PoE 1: the number the trade site stores', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('every stat is flagged by the site\'s own wording', () => {
     const trade = new Map((json('scripts/trade-baseline/stats.json') as Array<{ id: string, text: string }>).map(e => [e.id, e.text]))
@@ -182,8 +182,8 @@ describe('PoE 1: the number the trade site stores', () => {
 
 describe('PoE 2: the number the trade site stores', () => {
   const WAYSTONE = 'poe2/RareWaystoneT15Corrupted.txt'
-  beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en'); useGameReader(POE2_READER) })
-  afterAll(async () => { useGameReader(null); Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe2'); await Data.init(); useGameReader(POE2_READER) })
+  afterAll(async () => { useGameReader(null); Data.useGameData('poe1'); await Data.init() })
 
   it('every stat is flagged by the site\'s own wording', () => {
     expect(wrongFlags(shipped('poe2/en/stats.ndjson'), new Map(json('testing/fixtures/poe2-trade2/stats.json')))).toEqual([])

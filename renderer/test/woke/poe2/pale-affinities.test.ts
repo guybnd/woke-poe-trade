@@ -12,7 +12,7 @@ const file = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../public
 
 beforeAll(async () => {
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
 })
 
 describe('the search box', () => {

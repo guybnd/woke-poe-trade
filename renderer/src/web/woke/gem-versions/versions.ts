@@ -82,8 +82,7 @@ export function listVersions (
  * The price check's filters, changed to search one version: at least its level
  * and quality (the cheapest listings are then that version), corrupted or not.
  */
-export function versionFilters (filters: ItemFilters, v: GemVersion, forms: GemForms, useEn: boolean): ItemFilters {
-  const tradeName = (b: BaseType) => useEn ? b.refName : b.name
+export function versionFilters (filters: ItemFilters, v: GemVersion, forms: GemForms): ItemFilters {
   const f = rawClone(filters)
   f.searchRelaxed = undefined
   const exact = f.searchExact
@@ -92,14 +91,14 @@ export function versionFilters (filters: ItemFilters, v: GemVersion, forms: GemF
     if (exact.sub) {
       exact.sub = { ...exact.sub, disabled: false }
     } else if (exact.baseType !== vaal.name) {
-      exact.sub = { baseType: vaal.name, baseTypeTrade: tradeName(vaal), disabled: false }
+      exact.sub = { baseType: vaal.name, baseTypeTrade: vaal.name, disabled: false }
     }
   } else if (!v.vaal) {
     if (exact.sub) {
       exact.sub = { ...exact.sub, disabled: true }
     } else if (vaal && exact.baseType === vaal.name) {
       // The copied gem's own name is its Vaal form: search the normal one by name.
-      f.searchExact = { baseType: forms.base.name, baseTypeTrade: tradeName(forms.base) }
+      f.searchExact = { baseType: forms.base.name, baseTypeTrade: forms.base.name }
     }
   }
   f.gemLevel = { value: v.level, disabled: v.level <= 1 }

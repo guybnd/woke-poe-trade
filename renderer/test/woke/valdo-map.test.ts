@@ -16,7 +16,7 @@ import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 const VOID = 'explicit.stat_1095765106'
 
 beforeAll(loadGameData)

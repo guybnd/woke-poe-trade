@@ -1,17 +1,17 @@
 // woke: which league to offer when a new one opens. The list is read at launch
 // and now and then after (Leagues.ts); the leagues seen on earlier launches tell a new one apart.
 
-const PERMANENT = ['Standard', 'Hardcore', 'Early Access Standard', '標準模式', '專家模式']
+const PERMANENT = ['Standard', 'Hardcore', 'Early Access Standard']
 
 // PoE 1 names a challenge hardcore league "Hardcore <league>", PoE 2 "HC <league>".
 function isHardcore (id: string) {
-  return id === 'Hardcore' || id === '專家模式' || id.startsWith('Hardcore ') || id.startsWith('HC ')
+  return id === 'Hardcore' || id.startsWith('Hardcore ') || id.startsWith('HC ')
 }
 
 // The hardcore league listed beside a softcore one: "Hardcore Mirage" (PoE 1)
 // or "HC Conquerors of Wraeclast" (PoE 2), and Hardcore beside Standard.
 function hardcoreTwin (ids: readonly string[], id: string): string | undefined {
-  const names = id === 'Standard' ? ['Hardcore'] : id === '標準模式' ? ['專家模式'] : [`Hardcore ${id}`, `HC ${id}`]
+  const names = id === 'Standard' ? ['Hardcore'] : [`Hardcore ${id}`, `HC ${id}`]
   return ids.find(x => names.includes(x))
 }
 
@@ -25,7 +25,7 @@ export function fallbackLeague (ids: readonly string[], saved: string | undefine
   if (pick == null) return pick
   if (saved != null && isHardcore(saved)) return isHardcore(pick) ? pick : hardcoreTwin(ids, pick) ?? pick
   if (!isHardcore(pick)) return pick
-  return ids.find(id => id === 'Standard' || id === '標準模式') ?? ids.find(id => !isHardcore(id)) ?? pick
+  return ids.find(id => id === 'Standard') ?? ids.find(id => !isHardcore(id)) ?? pick
 }
 
 // A new league in the list, of the same kind (softcore or hardcore) as the one

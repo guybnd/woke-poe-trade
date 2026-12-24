@@ -8,13 +8,13 @@ const craftable = { info: { craftable: { category: 'Helmet' } }, isCorrupted: fa
 
 describe('lookupUrl', () => {
   it('links each site for the item', () => {
-    expect(lookupUrl('wiki', item, 'en')).toBe("https://www.poewiki.net/wiki/Maligaro's_Virtuosity")
-    expect(lookupUrl('poedb', item, 'ko')).toBe('https://poedb.tw/kr/Maligaros_Virtuosity')
-    expect(lookupUrl('coe', item, 'en')).toBe('https://craftofexile.com/?game=poe1&eimport=Rarity%3A%20Rare%0A%2B1%25%20%26%20more')
+    expect(lookupUrl('wiki', item)).toBe("https://www.poewiki.net/wiki/Maligaro's_Virtuosity")
+    expect(lookupUrl('poedb', item)).toBe('https://poedb.tw/us/Maligaros_Virtuosity')
+    expect(lookupUrl('coe', item)).toBe('https://craftofexile.com/?game=poe1&eimport=Rarity%3A%20Rare%0A%2B1%25%20%26%20more')
   })
 
   it('keeps a name with a query character inside the path', () => {
-    expect(lookupUrl('wiki', { rawText: '', info: { refName: 'What? Item' } }, 'en')).toBe('https://www.poewiki.net/wiki/What%3F_Item')
+    expect(lookupUrl('wiki', { rawText: '', info: { refName: 'What? Item' } })).toBe('https://www.poewiki.net/wiki/What%3F_Item')
   })
 })
 
@@ -124,8 +124,8 @@ describe('bookmarks', () => {
 describe('namePlateItem', () => {
   it('names the page from the copy when the full read fails', () => {
     const unique = 'Item Class: Belts\r\nRarity: Unique\r\nMade Up Cord\r\nLeather Belt\r\n--------\r\nItem Level: 84\r\n'
-    expect(lookupUrl('wiki', namePlateItem(unique)!, 'en')).toBe('https://www.poewiki.net/wiki/Made_Up_Cord')
-    expect(lookupUrl('wiki', namePlateItem('Rarity: Rare\nDoom Loop\nLeather Belt\n--------\nItem Level: 84')!, 'en')).toBe('https://www.poewiki.net/wiki/Leather_Belt')
+    expect(lookupUrl('wiki', namePlateItem(unique)!)).toBe('https://www.poewiki.net/wiki/Made_Up_Cord')
+    expect(lookupUrl('wiki', namePlateItem('Rarity: Rare\nDoom Loop\nLeather Belt\n--------\nItem Level: 84')!)).toBe('https://www.poewiki.net/wiki/Leather_Belt')
     expect(namePlateItem('Rarity: Unique\nMade Up Cord')!.isCorrupted).toBe(false)
     expect(namePlateItem('Rarity: Normal\nSuperior Made Up Belt\n--------\nQuality: +20%')!.info.refName).toBe('Made Up Belt')
     expect(namePlateItem('Rarity: Unique\n<<set:MS>><<set:M>><<set:S>>Made Up Cord')!.info.refName).toBe('Made Up Cord')

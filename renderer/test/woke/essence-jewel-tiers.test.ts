@@ -32,7 +32,7 @@ const poe2Tiers = JSON.parse(readFileSync(join(DATA, 'poe2/mod-tiers.json'), 'ut
 const rows = (f: StatFilter[]) => f.filter((x): x is StatFilter => !x.group)
 
 describe('PoE 1 essence-only lines', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it("a PoB Hubris Circlet with Essence of Horror's line: the line reads Essence, the others keep their tiers", () => {
     // A PoB/character item's mod lines, as the tooltip gets them.
@@ -79,7 +79,7 @@ describe('PoE 1 essence-only lines', () => {
 })
 
 describe('PoE 1 jewel tiers', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('each jewel base has its own tier class; cluster jewels and unknown bases have none', () => {
     expect(tierClassKey('Jewel', undefined, 'Cobalt Jewel')).toBe('Jewels_Cobalt')
@@ -133,7 +133,7 @@ describe('PoE 1 jewel tiers', () => {
 
 describe('PoE 2 keeps its own tier table', () => {
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
   })
 

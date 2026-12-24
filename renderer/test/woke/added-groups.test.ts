@@ -18,7 +18,7 @@ import { addGroup, addedGroupsOf, addedShown, groupRange, removeGroup, usesWeigh
 import type { AddedMod, ItemFilters } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 let index: AddEntry[]
 beforeAll(async () => {

@@ -93,27 +93,26 @@ describe('two-number lines searched by their first number', () => {
     // (searchedNumber) or stored as the average. A new stat of this shape
     // fails here until someone checks it and adds it to one list.
     const PERCENTAGE = ['stat_723388324', 'stat_2513998383', 'stat_144887967', 'stat_3102860761']
-    const AVERAGE = ['stat_3788412017'] // idols: "#% chance for up to # Rare Monsters to be Possessed"
-    // Lab enchant "Caustic Arrow has 14% chance to inflict Withered on Hit for
-    // 2 seconds" (8 and 11 find listings, 14, 20 and 2 none). Its line was
-    // added by hand to en only.
-    const AVERAGE_EN = ['stat_1993913925']
-    for (const lang of ['en', 'ru', 'ko', 'cmn-Hant']) {
-      const file = path.resolve(__dirname, `../../public/data/${lang}/stats.ndjson`)
-      const found = new Set<string>()
-      for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
-        if (!line) continue
-        const stat = JSON.parse(line) as Stat
-        for (const m of stat.matchers ?? []) {
-          const pct = m.string.split('#').slice(1).map(s => s[0] === '%')
-          if (pct.length !== 2 || pct[0] === pct[1]) continue
-          const ids = Object.values(stat.trade.ids).flat().map(id => id.split('.')[1])
-          ids.forEach(id => found.add(id))
-          // The parser's rule agrees: percentage index for the checked ones only.
-          expect(searchedNumber(stat, m.string), `${lang} ${m.string}`).toBe(ids.some(id => PERCENTAGE.includes(id)) ? pct.indexOf(true) : -1)
-        }
+    const AVERAGE = [
+      'stat_3788412017', // idols: "#% chance for up to # Rare Monsters to be Possessed"
+      // Lab enchant "Caustic Arrow has 14% chance to inflict Withered on Hit
+      // for 2 seconds" (8 and 11 find listings, 14, 20 and 2 none).
+      'stat_1993913925'
+    ]
+    const file = path.resolve(__dirname, '../../public/data/en/stats.ndjson')
+    const found = new Set<string>()
+    for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+      if (!line) continue
+      const stat = JSON.parse(line) as Stat
+      for (const m of stat.matchers ?? []) {
+        const pct = m.string.split('#').slice(1).map(s => s[0] === '%')
+        if (pct.length !== 2 || pct[0] === pct[1]) continue
+        const ids = Object.values(stat.trade.ids).flat().map(id => id.split('.')[1])
+        ids.forEach(id => found.add(id))
+        // The parser's rule agrees: percentage index for the checked ones only.
+        expect(searchedNumber(stat, m.string), m.string).toBe(ids.some(id => PERCENTAGE.includes(id)) ? pct.indexOf(true) : -1)
       }
-      expect([...found].sort(), lang).toEqual([...PERCENTAGE, ...AVERAGE, ...(lang === 'en' ? AVERAGE_EN : [])].sort())
     }
+    expect([...found].sort()).toEqual([...PERCENTAGE, ...AVERAGE].sort())
   })
 })

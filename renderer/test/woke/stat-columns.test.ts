@@ -155,7 +155,7 @@ describe('listing values', () => {
 
   it('reads the same mods the same as the filter, rounding included', () => {
     const armour = parseItem(fixture('items/rare-body-armour-es.txt'))
-    const { presets, active } = createPresets(armour, { league: 'x', merchantOnly: true, currency: null, collapseListings: 'api', activateStockFilter: false, searchStatRange: 10, useEn: false })
+    const { presets, active } = createPresets(armour, { league: 'x', merchantOnly: true, currency: null, collapseListings: 'api', activateStockFilter: false, searchStatRange: 10 })
     const stats = presets.find(p => p.id === active)!.stats
     for (const f of stats) if (f.group == null) f.disabled = false
     const columns = pickStatColumns(stats)

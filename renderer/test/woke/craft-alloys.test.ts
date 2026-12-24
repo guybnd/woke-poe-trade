@@ -26,7 +26,7 @@ const apply = (item: CraftItem, pool: ModPool, e: EssenceMod) =>
   essenceOutcome(item, pool, e, { id: 'essence', name: e.essence, game: item.game, group: 'other', takes: ['rare'], op: 'essence', text: '' }, [])
 
 describe('PoE 1', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('has no alloys: the essence list and grid are as before', () => {
     const { pool } = read('poe1', 'items/rare-body-armour-tiers.txt', poe1KindOf)
@@ -38,7 +38,7 @@ describe('PoE 1', () => {
 describe('PoE 2', () => {
   let poe2KindOf: KindOf
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
   })

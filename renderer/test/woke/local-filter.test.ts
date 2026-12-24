@@ -17,7 +17,7 @@ import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { compareToSearched, listingFits, LocalCheck } from '@/web/woke/price-insight/local-filter'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'x', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'x', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 let armour: ParsedItem
 function setup (prep?: (stats: FilterOrGroup[]) => void) {

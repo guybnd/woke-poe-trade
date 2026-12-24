@@ -567,8 +567,7 @@ function getUniqueInfo (item: ParsedItem, data: UniquePack): UniqueInfo | null {
   return data.mod.uniqueInfo({
     name,
     foulborn: !!item.isFoulborn,
-    // The tooltip data is English: a copy in another language matches none of it.
-    rawText: AppConfig().language === 'en' ? item.rawText : '',
+    rawText: item.rawText,
     uniques: data.uniques,
     vestigial: data.vestigial,
     foulPrices,

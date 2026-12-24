@@ -9,7 +9,7 @@
 import { isPoe2Data } from '@/assets/data'
 import type { ParsedItem } from '@/parser'
 
-const PERMANENT = new Set(['Standard', 'Hardcore', 'SSF Standard', 'SSF Hardcore', '標準模式', '專家模式'])
+const PERMANENT = new Set(['Standard', 'Hardcore', 'SSF Standard', 'SSF Hardcore'])
 
 export function isPermanentLeague (league: string | undefined): boolean {
   return league != null && PERMANENT.has(league)

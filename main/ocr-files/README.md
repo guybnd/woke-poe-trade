@@ -9,7 +9,7 @@ one's plain size and SHA-256. They came from Awakened PoE Trade's
 | `opencv.js`, `opencv_js.wasm` | OpenCV 4.7.0 built for the web |
 | `tesseract-core-simd.js`, `.wasm` | Tesseract 5.1.0 built for the web |
 | `eng.traineddata` | Tesseract's English data (tessdata_fast 4.1.0), loaded before our own model |
-| `rus.traineddata` (tessdata_fast 4.1.0), `heist-lock.bmp` | Nothing reads them today; the installer has always shipped them |
+| `heist-lock.bmp` | Nothing reads it today; the installer has always shipped it |
 
 OpenCV, Tesseract and Tesseract's trained data are under the Apache License
 2.0: `../build/notices/texts/apache-2.0.txt`. Only the compression is ours.

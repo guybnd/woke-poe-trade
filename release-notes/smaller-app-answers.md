@@ -1,0 +1,4 @@
+- Settings: Russian, Korean and Chinese are gone. The app reads the English game only, in PoE 1 and PoE 2: if you play in one of those languages, set the game client to English for price checks.
+- Price check: "Base item" is back on gear to craft on, and "Bulk" on rare maps.
+- Loot filter: Alt + F on gear while levelling says which rule shows or hides it.
+- PoE 2: Settings › Search lists only the result groups PoE 2 has.

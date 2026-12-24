@@ -106,7 +106,7 @@ describe('PoE 2 art learned while the app runs', () => {
       return new Response((await res.text()).replace(/"localArt":/g, '"noLocArt":'), { status: 200 })
     })
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     startListedArt()
   })
   afterAll(() => {
@@ -163,7 +163,7 @@ describe('PoE 2 art learned while the app runs', () => {
 
   it('PoE 1: with the hooks in place, lookups on its real data are unchanged and nothing is learned', async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     expect(poe2ListingSeen()).toBeNull()
     const p1 = fs.readFileSync(path.join(ROOT, 'renderer/public/data/en/items.ndjson'), 'utf8').split(/\r?\n/).filter(Boolean)
     const noArt1 = p1.map(l => JSON.parse(l)).filter(i => i.icon === '%NOT_FOUND%')

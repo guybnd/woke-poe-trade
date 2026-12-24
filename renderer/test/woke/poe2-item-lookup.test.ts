@@ -19,7 +19,7 @@ describe('Item info in PoE 2, on real items', () => {
   const items = new Map<string, ParsedItem>()
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     useGameLookupUrl(poe2LookupUrl)
     useGameCraftable(poe2Craftable)
@@ -38,28 +38,28 @@ describe('Item info in PoE 2, on real items', () => {
   it('opens PoE 2 sites for every item, never a tier or level page', () => {
     expect(items.size).toBeGreaterThan(50)
     for (const [f, it] of items) {
-      const wiki = lookupUrl('wiki', it, 'en')
-      const db = lookupUrl('poedb', it, 'en')
+      const wiki = lookupUrl('wiki', it)
+      const db = lookupUrl('poedb', it)
       expect(wiki, f).toMatch(/^https:\/\/www\.poe2wiki\.net\/wiki\//)
       expect(db, f).toMatch(/^https:\/\/poe2db\.tw\/us\//)
       expect(wiki + db, f).not.toMatch(/\((Tier|Level)/)
-      expect(lookupUrl('coe', it, 'en'), f).toMatch(/^https:\/\/craftofexile\.com\/\?game=poe2&eimport=/)
+      expect(lookupUrl('coe', it), f).toMatch(/^https:\/\/craftofexile\.com\/\?game=poe2&eimport=/)
     }
   })
 
   it('a waystone and an uncut gem go to their one page', () => {
-    expect(lookupUrl('poedb', item('RareMap.txt'), 'en')).toBe('https://poe2db.tw/us/Waystone')
-    expect(lookupUrl('wiki', item('WaystoneMagic.txt'), 'en')).toBe('https://www.poe2wiki.net/wiki/Waystone')
-    expect(lookupUrl('poedb', item('UncutSkillGem.txt'), 'en')).toBe('https://poe2db.tw/us/Uncut_Skill_Gem')
-    expect(lookupUrl('poedb', item('UncutSupportGem.txt'), 'ko')).toBe('https://poe2db.tw/kr/Uncut_Support_Gem')
+    expect(lookupUrl('poedb', item('RareMap.txt'))).toBe('https://poe2db.tw/us/Waystone')
+    expect(lookupUrl('wiki', item('WaystoneMagic.txt'))).toBe('https://www.poe2wiki.net/wiki/Waystone')
+    expect(lookupUrl('poedb', item('UncutSkillGem.txt'))).toBe('https://poe2db.tw/us/Uncut_Skill_Gem')
+    expect(lookupUrl('poedb', item('UncutSupportGem.txt'))).toBe('https://poe2db.tw/us/Uncut_Support_Gem')
     expect(pageName('Mageblood')).toBe('Mageblood')
   })
 
   it('names, uniques and lineage gems keep their own page', () => {
-    expect(lookupUrl('wiki', item('UniqueMageblood.txt'), 'en')).toBe('https://www.poe2wiki.net/wiki/Mageblood')
-    expect(lookupUrl('poedb', item('LineageSupportGem.txt'), 'en')).toBe('https://poe2db.tw/us/Ahns_Citadel')
-    expect(lookupUrl('poedb', item('SagaOlroth.txt'), 'en')).toBe('https://poe2db.tw/us/Olroths_Saga')
-    expect(lookupUrl('wiki', item('RareItem.txt'), 'en')).toBe('https://www.poe2wiki.net/wiki/Rider_Bow')
+    expect(lookupUrl('wiki', item('UniqueMageblood.txt'))).toBe('https://www.poe2wiki.net/wiki/Mageblood')
+    expect(lookupUrl('poedb', item('LineageSupportGem.txt'))).toBe('https://poe2db.tw/us/Ahns_Citadel')
+    expect(lookupUrl('poedb', item('SagaOlroth.txt'))).toBe('https://poe2db.tw/us/Olroths_Saga')
+    expect(lookupUrl('wiki', item('RareItem.txt'))).toBe('https://www.poe2wiki.net/wiki/Rider_Bow')
   })
 
   it('offers Craft of Exile for gear, jewellery, charms, waystones and tablets', () => {
@@ -91,12 +91,12 @@ describe('Item info in PoE 2, on real items', () => {
     const rare = 'Item Class: Helmets\r\nRarity: Rare\r\nGrim Crown\r\nShimmering Visage\r\n--------\r\nArmour: 42\r\n'
     const currency = 'Item Class: Stackable Currency\r\nRarity: Currency\r\nOrb of Imaginings\r\n--------\r\nStack Size: 1/20\r\n'
     for (const text of [unique, rare, currency]) expect(parseClipboard(text).isOk()).toBe(false)
-    expect(lookupUrl('wiki', namePlateItem(unique)!, 'en')).toBe('https://www.poe2wiki.net/wiki/The_Made_Up_Crown')
+    expect(lookupUrl('wiki', namePlateItem(unique)!)).toBe('https://www.poe2wiki.net/wiki/The_Made_Up_Crown')
     expect(namePlateItem(unique)!.isCorrupted).toBe(true)
-    expect(lookupUrl('wiki', namePlateItem(rare)!, 'en')).toBe('https://www.poe2wiki.net/wiki/Shimmering_Visage')
-    expect(lookupUrl('poedb', namePlateItem(currency)!, 'en')).toBe('https://poe2db.tw/us/Orb_of_Imaginings')
+    expect(lookupUrl('wiki', namePlateItem(rare)!)).toBe('https://www.poe2wiki.net/wiki/Shimmering_Visage')
+    expect(lookupUrl('poedb', namePlateItem(currency)!)).toBe('https://poe2db.tw/us/Orb_of_Imaginings')
     expect(lookupTabs(namePlateItem(rare), 'wiki')).toEqual(['wiki', 'poedb'])
-    expect(lookupUrl('coe', namePlateItem(rare)!, 'en')).toBe(`https://craftofexile.com/?game=poe2&eimport=${encodeURIComponent(rare)}`)
+    expect(lookupUrl('coe', namePlateItem(rare)!)).toBe(`https://craftofexile.com/?game=poe2&eimport=${encodeURIComponent(rare)}`)
   })
 
   it('the name on every real copy gives the page the full read finds', () => {
@@ -112,7 +112,7 @@ describe('Item info in PoE 2, on real items', () => {
       if (it.rarity === 'Unique' && it.isUnidentified) continue
       const plate = namePlateItem(text)
       expect(plate, f).not.toBeNull()
-      expect(lookupUrl('wiki', plate!, 'en'), f).toBe(lookupUrl('wiki', it, 'en'))
+      expect(lookupUrl('wiki', plate!), f).toBe(lookupUrl('wiki', it))
       checked++
     }
     expect(checked).toBeGreaterThan(20)
@@ -122,7 +122,7 @@ describe('Item info in PoE 2, on real items', () => {
     useGameCraftable(null)
     useGameLookupUrl(null)
     try {
-      expect(lookupUrl('wiki', { rawText: '', info: { refName: 'Mageblood' } }, 'en')).toBe('https://www.poewiki.net/wiki/Mageblood')
+      expect(lookupUrl('wiki', { rawText: '', info: { refName: 'Mageblood' } })).toBe('https://www.poewiki.net/wiki/Mageblood')
       expect(canCraft({ info: { craftable: { category: 'Omen' } }, isCorrupted: false })).toBe(true)
     } finally {
       useGameLookupUrl(poe2LookupUrl)

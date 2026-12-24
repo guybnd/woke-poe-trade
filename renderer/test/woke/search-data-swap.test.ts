@@ -51,7 +51,7 @@ beforeAll(async () => {
 afterEach(() => { vi.stubGlobal('fetch', realFetch) })
 
 describe('PoE 2: the older file arrives last', () => {
-  beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en') }, 60_000)
+  beforeAll(async () => { Data.useGameData('poe2'); await Data.init() }, 60_000)
   const text = JSON.parse(publicData('poe2/item-text.json'))
 
   it('charms', async () => {
@@ -78,7 +78,7 @@ describe('PoE 2: the older file arrives last', () => {
 })
 
 describe('PoE 1: "a vs b", the older file arrives last', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') }, 60_000)
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() }, 60_000)
   it('keeps the newer uniques', async () => {
     const { loadCompareData } = await import('@/web/woke/search/lookups/compare-data')
     const newer = { Headhunter: JSON.parse(publicData('tips/uniques.json')).Headhunter }
@@ -104,10 +104,10 @@ describe.each(['poe1', 'poe2'] as const)('%s: an item new in a download', (game)
   const stats = publicData(`${dir}/stats.ndjson`)
   beforeAll(async () => {
     Data.useGameData(game)
-    await Data.init('en')
+    await Data.init()
     download() // The app reloads when the game changes.
   }, 60_000)
-  afterAll(() => { Data.useLiveData('en', items, stats) })
+  afterAll(() => { Data.useLiveData(items, stats) })
 
   it('is in Ctrl+Space without a restart', async () => {
     const { gameItems } = await import('@/web/woke/search/game-items')
@@ -115,7 +115,7 @@ describe.each(['poe1', 'poe2'] as const)('%s: an item new in a download', (game)
     expect(names()).toContain('Orb of Chance')
     expect(names()).not.toContain('Orb of Chancy')
     // As a patch would add it: the same length, so the file stays in step with its index.
-    Data.useLiveData('en', items.replaceAll('Orb of Chance"', 'Orb of Chancy"'), stats)
+    Data.useLiveData(items.replaceAll('Orb of Chance"', 'Orb of Chancy"'), stats)
     download()
     expect(names()).toContain('Orb of Chancy')
   })

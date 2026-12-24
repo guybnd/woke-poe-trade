@@ -1,5 +1,5 @@
 // Newer item and stat data from this repo, so a league's new items work without a
-// release. Fixed address, fixed languages and every file checked against the
+// release. Fixed address, fixed names and every file checked against the
 // hashes in the version file. The page decides whether to use what's here.
 import { createHash } from 'crypto'
 import { promises as fs } from 'fs'
@@ -8,9 +8,8 @@ import { dataDir } from './data-files'
 
 const RAW = 'https://raw.githubusercontent.com/guybnd/woke-poe-trade/master/renderer/public/data'
 const FORMAT = 1
-const LANGUAGES = ['en', 'ru', 'cmn-Hant', 'ko']
 const FILES = ['items', 'stats'] as const
-// Data every language shares: item tooltips and the passive tree. Only these
+// PoE 1's other data: item tooltips and the passive tree. Only these
 // names are ever fetched, and only when they differ from the app's own copy.
 export const SHARED_FILES = ['tips/bases.json', 'tips/base-extras.json', 'tips/drops.json', 'tips/gems.json', 'tips/items.json', 'tips/uniques.json', 'tips/unique-extras.json', 'tips/vestigial.json',
   'tips/essences.json', 'tips/corpses.json', 'tips/unique-drop-tiers.json', 'tree/passive-tree.json', 'tree/timeless.json', 'league/viscera.json', 'mod-tiers.json', 'craft-mods.json', 'corrupted-implicits.json', 'league/ninja-icons.json', 'league/vaults.json', 'map-bonuses.json', 'league/patches.json', 'tips/keywords.json']
@@ -20,13 +19,11 @@ export const SHARED_FILES = ['tips/bases.json', 'tips/base-extras.json', 'tips/d
 export const POE2_FILES = ['poe2/affinities.json', 'poe2/bespoke-pools.json', 'poe2/areas.json', 'poe2/base-drops.json', 'poe2/bosses.json', 'poe2/campaign-route.json', 'poe2/corruption.json', 'poe2/forgemarks.json', 'poe2/emotions.json', 'poe2/corruption-special.json', 'poe2/expedition-mods.json', 'poe2/filter-names.json', 'poe2/gem-levels.json', 'poe2/item-text.json',
   'poe2/maps.json', 'poe2/mod-tiers.json', 'poe2/explicit-pools.json', 'poe2/passive-tree.json', 'poe2/trials.json', 'poe2/uniques.json', 'poe2/waystone-mods.json', 'league/patches.json', 'poe2/day1-prices.json', 'poe2/exchange-groups.json', 'poe2/unique-no-trade.json', 'poe2/quest-items.json', 'poe2/keywords.json']
 export const POE2_DIR = 'poe2'
-// PoE 2's items and stats in the version file and on GitHub: English only.
-const POE2_LANG = 'poe2/en'
 // Raised with formats.poe2 in the version file when PoE 2's data needs a newer
 // app, without stopping PoE 1's updates.
 const POE2_FORMAT = 1
-// Where a PoE 2 app before this kept the patch list.
-const OLD_POE2_DIR = 'all-games'
+// Downloads of older versions: the patch list, and the languages the app had.
+const OLD_DIRS = ['all-games', 'ru', 'cmn-Hant', 'ko']
 const MAX_FILE_BYTES = 32 * 1024 * 1024
 // A stalled download must not hold up every later check.
 const DOWNLOAD_TIMEOUT_MS = 90_000
@@ -42,23 +39,21 @@ interface Manifest {
   formats?: { poe2?: number }
 }
 
-// What a game's download is: its folder, its item files' key, its other files.
-interface Source { dir: string, lang: string, names: readonly string[], poe2: boolean }
+// What a game's download is: its folder, where its items and stats are in the
+// version file and on GitHub, its other files.
+interface Source { dir: string, items: string, names: readonly string[], poe2: boolean }
 
-const sourceOf = (args: { game?: unknown, language: unknown }): Source => {
-  if (args.game === 'poe2') return { dir: POE2_DIR, lang: POE2_LANG, names: POE2_FILES, poe2: true }
-  const lang = language(args.language)
-  return { dir: lang, lang, names: SHARED_FILES, poe2: false }
-}
+const sourceOf = (args: { game?: unknown }): Source => args.game === 'poe2'
+  ? { dir: POE2_DIR, items: 'poe2/en', names: POE2_FILES, poe2: true }
+  : { dir: 'en', items: 'en', names: SHARED_FILES, poe2: false }
 
 export interface CheckArgs {
-  language: unknown
-  // 'poe2': PoE 2's items, stats and POE2_FILES, whatever the language.
+  // 'poe2': PoE 2's items, stats and POE2_FILES. Anything else: PoE 1's.
   game?: unknown
   bundled: number
   // The app's own hashes of the shared files, from its data-version.json.
   bundledShared?: unknown
-  // The app's own items/stats hashes for this language: a file the same as
+  // The app's own items/stats hashes: a file the same as
   // the app's isn't downloaded (a version bump for the patch list alone
   // fetches no item data, and the page rebuilds nothing).
   bundledFiles?: unknown
@@ -77,19 +72,14 @@ function sharedHashes (value: unknown, names: readonly string[]): Record<string,
 
 export const liveDataRoot = () => dataDir('live-data')
 
-function language (value: unknown): string {
-  if (typeof value !== 'string' || !LANGUAGES.includes(value)) throw new Error('Unknown language')
-  return value
-}
-
 // Without carriage returns, as bump-data-version.mjs hashes them.
 function hashOf (text: string): string {
   return createHash('sha256').update(text.replace(/\r\n/g, '\n')).digest('hex')
 }
 
-async function cachedVersion (lang: string): Promise<number | null> {
+async function cachedVersion (dir: string): Promise<number | null> {
   try {
-    const { version } = JSON.parse(await fs.readFile(path.join(liveDataRoot(), lang, 'version.json'), 'utf8')) as { version: unknown }
+    const { version } = JSON.parse(await fs.readFile(path.join(liveDataRoot(), dir, 'version.json'), 'utf8')) as { version: unknown }
     return typeof version === 'number' ? version : null
   } catch {
     return null
@@ -104,14 +94,14 @@ async function getText (fetcher: Fetcher, url: string): Promise<string> {
   return text
 }
 
-// The version to use for this language, if it's newer than the app's own data.
+// The version to use for this game, if it's newer than the app's own data.
 // An app update can bring newer data than the download, which then just goes.
-export async function cachedLiveData (args: { language: unknown, bundled: number, game?: unknown }): Promise<number | null> {
+export async function cachedLiveData (args: { bundled: number, game?: unknown }): Promise<number | null> {
   return await cachedFor(sourceOf(args), args.bundled)
 }
 
 async function cachedFor (source: Source, bundled: number): Promise<number | null> {
-  if (source.poe2) await fs.rm(path.join(liveDataRoot(), OLD_POE2_DIR), { recursive: true, force: true }).catch(() => {})
+  for (const dir of OLD_DIRS) await fs.rm(path.join(liveDataRoot(), dir), { recursive: true, force: true }).catch(() => {})
   const version = await cachedVersion(source.dir)
   if (version == null) return null
   if (version > bundled) return version
@@ -121,9 +111,9 @@ async function cachedFor (source: Source, bundled: number): Promise<number | nul
 
 const checking = new Map<string, Promise<number | null>>()
 
-function isManifest (value: Manifest | null, lang: string): value is Manifest {
+function isManifest (value: Manifest | null, items: string): value is Manifest {
   return value != null && Number.isInteger(value.format) && Number.isInteger(value.version) &&
-    FILES.every(name => typeof value.files?.[lang]?.[name] === 'string')
+    FILES.every(name => typeof value.files?.[items]?.[name] === 'string')
 }
 
 // Windows refuses to move a folder while antivirus reads the files just written
@@ -184,21 +174,21 @@ function fileHashes (value: unknown): Partial<Record<typeof FILES[number], strin
 
 async function download (source: Source, bundled: number, bundledShared: Record<string, string>, bundledFiles: Partial<Record<typeof FILES[number], string>>, fetcher: Fetcher): Promise<number | null> {
   const manifest = JSON.parse(await getText(fetcher, `${RAW}/data-version.json`)) as Manifest | null
-  const { dir, lang } = source
-  if (!isManifest(manifest, lang)) throw new Error('The version file is not usable')
+  const { dir } = source
+  if (!isManifest(manifest, source.items)) throw new Error('The version file is not usable')
   const have = Math.max(bundled, await cachedVersion(dir) ?? 0)
   // A new format needs a new app: leave it to the next release.
   const readable = manifest.format === FORMAT && (!source.poe2 || (manifest.formats?.poe2 ?? POE2_FORMAT) === POE2_FORMAT)
   if (!readable || !(manifest.version > have)) return await cachedFor(source, bundled)
 
-  const hashes = manifest.files[lang]
+  const hashes = manifest.files[source.items]
   const root = liveDataRoot()
   const target = path.join(root, dir)
   // Items and stats: only those that differ from the app's own, taken from
   // the last download when it already has them.
   const itemFiles = FILES.filter(name => bundledFiles[name] !== hashes[name])
   const texts = await Promise.all(itemFiles.map(async (name) => {
-    const text = await readIfHash(path.join(target, `${name}.ndjson`), hashes[name]) ?? await getText(fetcher, `${RAW}/${lang}/${name}.ndjson`)
+    const text = await readIfHash(path.join(target, `${name}.ndjson`), hashes[name]) ?? await getText(fetcher, `${RAW}/${source.items}/${name}.ndjson`)
     if (hashOf(text) !== hashes[name]) throw new Error(`${name}.ndjson doesn't match its hash`)
     return text
   }))

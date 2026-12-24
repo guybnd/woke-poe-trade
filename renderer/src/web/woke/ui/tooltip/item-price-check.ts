@@ -2,7 +2,6 @@
 // menu's Price button, item rows, Search, build gear, the side window).
 import { isPoe2Data } from '@/assets/data'
 import type { BaseType } from '@/assets/data'
-import { AppConfig } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
 import { hideTip } from './tooltip'
 import { infoOf, kindOf, poe2UniqueModLines, priceCheckInput } from './item-menu-logic'
@@ -12,13 +11,13 @@ import type { ItemMenuRef, PriceCheckInput, UniqueModLines } from './item-menu-l
 // several bases); otherwise it's looked up by name.
 function resolve (ref: ItemMenuRef, info?: BaseType) {
   const kind = kindOf(ref)
-  return { kind, info: info ?? infoOf(ref, kind), english: AppConfig().language === 'en' }
+  return { kind, info: info ?? infoOf(ref, kind) }
 }
 
 // Whether the item can be price checked by name at all.
 export function canPriceCheck (ref: ItemMenuRef, info?: BaseType): boolean {
   const r = resolve(ref, info)
-  return priceCheckInput(ref, r.kind, r.info, r.english) != null
+  return priceCheckInput(ref, r.kind, r.info) != null
 }
 
 // What the price check reads. A unique gets its mods as stat rows, once the
@@ -26,14 +25,14 @@ export function canPriceCheck (ref: ItemMenuRef, info?: BaseType): boolean {
 export async function priceCheckRequest (ref: ItemMenuRef, info?: BaseType): Promise<PriceCheckInput | null> {
   const r = resolve(ref, info)
   // woke: PoE 1's mods are the tooltip data's, PoE 2's data/poe2/uniques.json's.
-  if (!ref.text && r.kind === 'unique' && r.english && r.info) {
+  if (!ref.text && r.kind === 'unique' && r.info) {
     try {
       const mods = await loadUniqueModLines(r.info, ref.variant)
-      const withMods = priceCheckInput(ref, r.kind, r.info, r.english, mods)
+      const withMods = priceCheckInput(ref, r.kind, r.info, mods)
       if (withMods) return withMods
     } catch {}
   }
-  return priceCheckInput(ref, r.kind, r.info, r.english)
+  return priceCheckInput(ref, r.kind, r.info)
 }
 
 // A unique's mod lines from data: PoE 1's tooltip data, PoE 2's

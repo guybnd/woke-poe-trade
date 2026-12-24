@@ -13,7 +13,7 @@ const parse = (text: string) => parseClipboard(text)
 describe('PoE 2: Exceptional gear reads as its base', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(() => useGameReader(null))
@@ -50,7 +50,7 @@ describe('PoE 1: unchanged', () => {
   beforeAll(async () => {
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('Exceptional Eldritch Ember keeps its name', () => {

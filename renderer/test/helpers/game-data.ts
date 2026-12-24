@@ -9,7 +9,7 @@ import type { ParsedItem } from '@/parser'
 let loading: Promise<void> | null = null
 
 export function loadGameData (): Promise<void> {
-  if (!loading) loading = Data.init('en')
+  if (!loading) loading = Data.init()
   return loading
 }
 

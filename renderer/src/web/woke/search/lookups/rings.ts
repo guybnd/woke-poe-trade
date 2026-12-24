@@ -10,8 +10,7 @@ export interface RingAnoint {
   text: string
   // The two oils, lowest tier first.
   oils: string[]
-  // What a query matches: the text, the English line (so English words work
-  // on any language's data) and "tower", which "Glacial Cage" lacks.
+  // What a query matches: the text, and "tower", which "Glacial Cage" lacks.
   match: string
 }
 

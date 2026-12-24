@@ -28,7 +28,7 @@ title: FAQ
 
 - **Will my language be supported?**
 
-  Price check works with the game in English, Russian, Korean or Traditional Chinese, and follows your game's language. Settings and the newer tools are in English only for now.
+  The app is in English and reads the game in English only. Set the game's language to English in its options and everything works.
 
 - **I downloaded a zip with a bunch of files, but no .exe inside?**
 

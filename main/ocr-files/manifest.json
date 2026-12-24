@@ -25,12 +25,6 @@
       "sha256": "89c7be7efc9ff043af2ba519beb339e2fcdae48b44b667a117f357035286ed41"
     },
     {
-      "name": "rus.traineddata",
-      "needed": false,
-      "bytes": 3861738,
-      "sha256": "e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225"
-    },
-    {
       "name": "tesseract-core-simd.js",
       "needed": true,
       "bytes": 125771,

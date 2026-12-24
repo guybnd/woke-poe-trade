@@ -21,7 +21,7 @@ import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 interface Req { query: { stats: Array<{ filters: Array<{ id: string, value?: { min?: number } }> }>, filters?: Record<string, { filters: Record<string, { option?: string, min?: number }> }> } }
 
@@ -40,7 +40,7 @@ const row = (stats: StatFilter[], tradeId: string) => stats.find(s => s.tradeId?
 describe('PoE 2 price check rows', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
 

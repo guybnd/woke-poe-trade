@@ -1,20 +1,18 @@
-// The app's words: found by path, English where the language has none, the
-// path itself where English has none either, and values put in their places.
+// The app's words: found by path, the path itself where there is none, and
+// values put in their places.
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { I18nT, init, loadLang, t, te, useI18nNs } from '@/web/i18n'
+import { I18nT, init, t, te, useI18nNs } from '@/web/i18n'
 import type { Messages } from '@/web/i18n'
 
-const read = (lang: string): Messages => JSON.parse(readFileSync(resolve(__dirname, `../../public/data/${lang}/app_i18n.json`), 'utf8'))
-const page = { documentElement: { lang: '' } }
+const read = (file: string): Messages => JSON.parse(readFileSync(resolve(__dirname, '../../public', file), 'utf8'))
 
 beforeAll(async () => {
-  vi.stubGlobal('document', page)
-  vi.stubGlobal('fetch', async (url: string) => ({ json: async () => read(/data\/([^/]+)\//.exec(url)![1]) }))
-  await init('en')
+  vi.stubGlobal('fetch', async (url: string) => ({ json: async () => read(url.slice(url.indexOf('data/'))) }))
+  await init()
 })
 afterAll(() => { vi.unstubAllGlobals() })
 
@@ -38,16 +36,6 @@ describe('t', () => {
     expect(own(':offline_toggle')).toBe(t('online_filter.offline_toggle'))
     expect(own(':offline_toggle')).not.toContain('online_filter')
     expect(own('app.version', [1])).toBe('Version 1')
-  })
-  it('follows the language, with English for what it lacks', async () => {
-    await loadLang('ko')
-    expect(page.documentElement.lang).toBe('ko')
-    expect(t('filters.selected_some', [1, 5])).toBe('5 중 1개 선택')
-    expect(te('item.heist_wings_total')).toBe(false)
-    expect(te('item.heist_wings_total', 'en')).toBe(true)
-    expect(t('item.heist_wings_total', [4])).toBe('Total Wings: 4')
-    await loadLang('en')
-    expect(t('filters.selected_some', [1, 5])).toBe('Mods 1 of 5')
   })
 })
 

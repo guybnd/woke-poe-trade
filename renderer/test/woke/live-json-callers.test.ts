@@ -345,7 +345,7 @@ describe('readers that kept the old file when newer data arrived', () => {
 
   it('PoE 2 loot filter day-one prices', async () => {
     await useGame('poe2')
-    await (await import('@/assets/data')).init('en')
+    await (await import('@/assets/data')).init()
     download('poe2/day1-prices.json', d => { for (const row of d.items) row[3] *= 2 })
     ;(await import('@/web/woke/loot-filter/loot-game')).lootGame.value = 'poe2'
     const { loadOwnTables, ownTables } = await import('@/web/woke/loot-filter/own-lists')
@@ -367,7 +367,7 @@ describe('readers that kept the old file when newer data arrived', () => {
 
   it('PoE 2 day-one prices stay when the newer file fails to read, and it is tried again', async () => {
     await useGame('poe2')
-    await (await import('@/assets/data')).init('en')
+    await (await import('@/assets/data')).init()
     ;(await import('@/web/woke/loot-filter/loot-game')).lootGame.value = 'poe2'
     const { loadOwnTables, ownTables } = await import('@/web/woke/loot-filter/own-lists')
     await loadOwnTables()

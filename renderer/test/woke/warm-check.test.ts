@@ -22,7 +22,7 @@ function samples (game: 'poe1' | 'poe2') {
 }
 
 describe('PoE 1 warm-up samples', () => {
-  beforeAll(async () => { await Data.init('en') })
+  beforeAll(async () => { await Data.init() })
 
   it('read as a map, a unique and a rare, the rare last', () => {
     const items = samples('poe1')
@@ -38,7 +38,7 @@ describe('PoE 1 warm-up samples', () => {
 describe('PoE 2 warm-up samples', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
   })
 

@@ -31,7 +31,7 @@ import { fracturedOnlyIds, isFracturedOnly, setFracturedOnly } from '@/web/woke/
 import { provideStatActions } from '@/web/woke/price-insight/stat-actions'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 interface Entry { label?: string, heading?: string, checked?: boolean, action?: () => void, options?: Array<{ label: string, on: boolean, action: () => void }> }
 
@@ -122,14 +122,14 @@ function suite (file: string) {
 }
 
 describe('PoE 1: the mod menu', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
   suite('items/rare-body-armour-es.txt')
 })
 
 describe('PoE 2: the mod menu', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     usePoe2PriceRows(POE2_PRICE_ROWS)
   })
@@ -137,7 +137,7 @@ describe('PoE 2: the mod menu', () => {
     usePoe2PriceRows(null)
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
   suite('poe2/ArmourHighValueRareItem.txt')
 })

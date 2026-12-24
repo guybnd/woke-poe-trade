@@ -82,7 +82,6 @@
 import { computed, inject, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
-import { AppConfig } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
 import { getTradeEndpoint } from '@/web/price-check/trade/common'
 import { WBanner, WButton, WChip, WEmpty, WField, WIcon, WInfo, WPanel, WPrice, WSegmented, WSkeleton, agoPhrase, openMenu, toast, vItemTip } from '../ui'
@@ -205,7 +204,7 @@ function clearBought () {
 
 function openTrade (r: DustRow) {
   if (!league.value) { toast('Pick a league in the settings first'); return }
-  window.open(tradeLink(league.value, r, props.config.tradeIlvl || 84, getTradeEndpoint(), AppConfig().language === 'en'))
+  window.open(tradeLink(league.value, r, props.config.tradeIlvl || 84, getTradeEndpoint()))
 }
 
 function rowMenu (e: MouseEvent, r: DustRow) {

@@ -15,7 +15,7 @@
 // in PoE 1; see poe2/client-log.md for which of those a live log has shown.
 import { lineTime } from '../../campaign/log-tail'
 import { parsePoe2Line } from '../../poe2/client-log'
-import { localizedWhisper, parseOffer, parsePrice } from '../whispers'
+import { parseOffer, parsePrice } from '../whispers'
 import type { TradeEvent, TradeOffer, TradePrice, TradeReader } from '../whispers'
 
 // trade2's currency tags (api/trade2/data/static, "Currency").
@@ -89,7 +89,7 @@ export function parsePoe2Offer (body: string): TradeOffer | null {
 
 const OFFLINE_RE = /^: (\S+) is not online\.$/
 
-export function parsePoe2TradeLine (line: string, fallbackAt: number, language: string): TradeEvent | null {
+export function parsePoe2TradeLine (line: string, fallbackAt: number): TradeEvent | null {
   const ev = parsePoe2Line(line)
   const at = lineTime(line) ?? fallbackAt
   if (!ev) {
@@ -100,14 +100,6 @@ export function parsePoe2TradeLine (line: string, fallbackAt: number, language: 
     const off = OFFLINE_RE.exec(text)
     if (off) return { kind: 'offline', at, who: off[1] }
     if (text === ': That character is not online.') return { kind: 'offline', at }
-    // Whispers in another client language: APT's chat parser.
-    if (text.startsWith('@') && language !== 'en') {
-      const loc = localizedWhisper(line, at, language)
-      if (loc && (loc.kind === 'whisper-in' || loc.kind === 'whisper-out') && loc.offer) {
-        loc.offer = { ...loc.offer, price: poe2Price(loc.offer.price) }
-      }
-      return loc
-    }
     return null
   }
   switch (ev.kind) {
