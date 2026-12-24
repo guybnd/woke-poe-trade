@@ -50,7 +50,7 @@ impl Clock for World {
         let until = self.now() + ms;
         self.asleep.lock().unwrap().push((until, me));
         let (mut still, from) = (0, Instant::now());
-        while still < 2 && from.elapsed() < Duration::from_millis(500) {
+        while still < 4 && from.elapsed() < Duration::from_millis(500) {
             let first = {
                 let asleep = self.asleep.lock().unwrap();
                 asleep.iter().min_by(|a, b| a.0.total_cmp(&b.0)).is_some_and(|a| a.1 == me) && reads() <= asleep.len()
@@ -112,7 +112,11 @@ fn reads() -> usize {
 }
 fn reading() -> bool {
     if cfg!(target_os = "linux") {
-        return reads() > 0;
+        // The list of threads can miss one while others end.
+        return (0..5).any(|_| {
+            std::thread::sleep(Duration::from_millis(1));
+            reads() > 0
+        });
     }
     std::thread::sleep(Duration::from_millis(300));
     false

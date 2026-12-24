@@ -12,6 +12,7 @@ woke-choices = { path = "../choices" }
 futures = "0.3"
 serde = { workspace = true }
 serde_json = { workspace = true }
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
 woke-ui = { path = "../ui" }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
 

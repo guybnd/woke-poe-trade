@@ -23,6 +23,7 @@ mod platform;
 mod sight;
 mod sign_in;
 mod tools;
+mod touch;
 mod tray;
 mod verdict;
 mod web;
@@ -34,7 +35,7 @@ fn main() {
     if args.first().is_some_and(|a| a == "bench") { return bench::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "draw") { return draw::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "look") { return look::run(&args[1..]) }
-    if args.first().is_some_and(|a| a == "sign-out") { return if let Err(e) = web::sign_out() { eprintln!("{e}") } }
+    if args.first().is_some_and(|a| a == "sign-out") { return if let Err(e) = web::login().and_then(|l| l.sign_out()) { eprintln!("{e}") } }
     if args.first().is_some_and(|a| a == "loot") { return loot::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "sign-in" || a == "signed-in") { return sign_in::run(args[0] == "signed-in") }
     if faults::watch(&args) { return }

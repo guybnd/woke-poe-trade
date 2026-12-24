@@ -53,7 +53,7 @@ impl Overlay {
 
     /// Over the check it stands beside, or under it: whichever was clicked last.
     pub(super) fn loot_drawn(&self, front: bool, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let w = self.loot_up.as_ref().filter(|w| self.active && w.front == front)?;
+        let w = self.loot_up.as_ref().filter(|w| self.active && !self.hidden && w.front == front)?;
         let b = self.loot_standing(screen);
         let edge = |id: &'static str, edge: Edge, cursor: CursorStyle| div().id(id).absolute().occlude().cursor(cursor).on_mouse_down(MouseButton::Left, cx.listener(move |this, e, _, cx| { this.grab_loot(edge, e, cx); cx.stop_propagation() }));
         let (fade, opened) = (super::fade_now(), w.opened);

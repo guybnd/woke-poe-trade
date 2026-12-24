@@ -1,0 +1,138 @@
+//! The card beside an essence monolith while it's scanned, and the pins on
+//! every monolith after one read of the screen.
+use crate::look::*;
+use crate::prices::Prices;
+use crate::rules::essence::{Rated, Verdict, parse, rate};
+use crate::{Over, Sources};
+use gpui::{AnyElement, Context, Div, Pixels, Rgba, Task, div, prelude::*, px, relative};
+use serde_json::Value;
+use std::time::Duration;
+use woke_net::prices::units::Rates;
+use woke_ui::theme::*;
+use woke_ui::widgets::{picture, picture_or};
+
+pub const KIND: &str = "woke-essence-scan";
+const PINS_STAY: Duration = Duration::from_secs(10);
+
+/// What was read at a place, given in shares of the game's picture.
+struct Label { lines: Vec<String>, at: (f32, f32), rated: Rated }
+#[derive(Default)]
+pub(crate) struct Essence { running: bool, now: Option<Label>, pins: Vec<Label>, reading: Option<Task<()>>, ending: Option<Task<()>> }
+
+/// What the page's settings say of it.
+struct Rules { flags: Vec<String>, alert: f64 }
+fn rules(s: &Sources) -> Rules {
+    let set = s.settings.borrow();
+    let w = set.widget(KIND);
+    let flags = w["flagTypes"].as_array().map(|f| f.iter().filter_map(|t| t.as_str().map(str::to_owned)).collect());
+    Rules { flags: flags.unwrap_or_else(|| crate::rules::essence::MEDS.map(str::to_owned).to_vec()), alert: w["valueAlertChaos"].as_f64().unwrap_or(50.) }
+}
+fn label(v: &Value, flags: &[String], prices: &Prices) -> Option<Label> {
+    let lines: Vec<String> = v["lines"].as_array()?.iter().filter_map(|l| l.as_str().map(str::to_owned)).collect();
+    let rated = rate(&parse(&lines)?, flags, &|n| prices.essence(n), prices.vaal());
+    Some(Label { lines, at: (v["at"]["x"].as_f64()? as f32, v["at"]["y"].as_f64()? as f32), rated })
+}
+
+impl Essence {
+    pub fn any(&self) -> bool { self.now.is_some() || !self.pins.is_empty() }
+    pub fn clear(&mut self) { (self.now, self.pins, self.ending, self.reading) = (None, vec![], None, None) }
+    /// The scan's event, as the page gets it. True: something changed.
+    pub fn heard(&mut self, d: &Value, s: &Sources, prices: &Prices) -> bool {
+        let had = self.now.is_some();
+        match d["type"].as_str() {
+            Some("state") => {
+                self.running = d["running"] == true;
+                if !self.running { self.now = None }
+            }
+            Some("clear") => self.now = None,
+            // One that comes late, after the stop, isn't drawn.
+            Some("reading") => { self.now = label(&d["reading"], &rules(s).flags, prices).filter(|_| self.running); return had || self.now.is_some() }
+            _ => {}
+        }
+        had && self.now.is_none()
+    }
+    /// The answer of one read of the screen.
+    pub fn pin(&mut self, answer: &Value, s: &Sources, prices: &Prices, cx: &mut Context<Over>) {
+        let flags = rules(s).flags;
+        self.pins = answer["labels"].as_array().map_or(&[][..], |l| l).iter().filter_map(|l| label(l, &flags, prices)).collect();
+        self.ending = (!self.pins.is_empty()).then(|| cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(PINS_STAY).await;
+            let _ = this.update(cx, |o, cx| { o.essence.pins.clear(); o.changed(cx) });
+        }));
+    }
+    pub fn read(&mut self, task: Task<()>) { self.reading = Some(task) }
+    /// The prices came after the reading.
+    pub fn rate_again(&mut self, s: &Sources, prices: &Prices) {
+        let flags = rules(s).flags;
+        for l in self.now.iter_mut().chain(&mut self.pins) {
+            if let Some(m) = parse(&l.lines) { l.rated = rate(&m, &flags, &|n| prices.essence(n), prices.vaal()) }
+        }
+    }
+    pub fn draw(&self, s: &Sources, prices: &Prices, rates: &Rates) -> Vec<AnyElement> {
+        let d = Draw { s, rates };
+        self.now.iter().map(|l| d.card(l, rules(s).alert, prices.has_essences())).chain(self.pins.iter().map(|l| d.pin(l))).collect()
+    }
+}
+
+struct Draw<'a> { s: &'a Sources, rates: &'a Rates }
+fn colour(v: Verdict) -> Rgba { match v { Verdict::Corrupt => CORRUPT, Verdict::Open => UP, Verdict::Done => FAINT } }
+
+impl Draw<'_> {
+    fn price(&self, chaos: Option<f64>, size: Pixels) -> Div { price(self.rates, chaos, size, false) }
+    fn art(&self, name: &str) -> AnyElement {
+        match (self.s.icon)(name) {
+            Some(url) => picture_or(&url, 16., || icon('\u{f0c3}', px(12.)).size(px(16.)).flex().items_center().justify_center().text_color(DIM).into_any_element()),
+            None => div().size(px(16.)).flex_none().into_any_element(),
+        }
+    }
+    fn total(&self, r: &Rated) -> Div { self.price(Some(r.total_chaos).filter(|t| *t != 0.), MD) }
+
+    fn verdict(&self, v: Verdict) -> Div {
+        let (word, sign) = match v {
+            Verdict::Corrupt => ("Corrupt", self.art("Vaal Orb")),
+            Verdict::Open => ("Open", picture("essence.png", 16.)),
+            Verdict::Done => ("Done", icon('\u{f00c}', px(11.2)).size(px(16.)).flex().items_center().justify_center().into_any_element()),
+        };
+        div().flex().flex_none().items_center().gap(px(4.)).min_w(px(68.)).text_color(colour(v)).child(sign).child(heavy(word))
+    }
+
+    fn card(&self, l: &Label, alert: f64, priced: bool) -> AnyElement {
+        let r = &l.rated;
+        let big = alert > 0. && r.total_chaos >= alert;
+        let row = |size: Pixels| div().flex().justify_between().items_center().gap(px(8.)).h(size * LINE_HEIGHT).text_size(size);
+        let head = div().flex().items_center().gap(px(8.)).h(MD * LINE_HEIGHT).child(self.verdict(r.verdict))
+            .child(div().flex_1().text_size(px(12.)).line_height(px(16.)).text_color(DIM).children((big && r.verdict == Verdict::Open).then_some("worth opening")))
+            .child(self.total(r).text_color(ACCENT).semibold());
+        let rows = r.rows.iter().map(|x| row(MD)
+            .child(div().when(x.flagged, |d| d.text_color(CORRUPT).semibold()).child(x.essence.short()))
+            .child(self.price(x.chaos, MD).when(!x.flagged, |d| d.text_color(DIM))));
+        let faint = |t: &'static str| div().text_color(FAINT).child(t);
+        let strip = r.estimate.as_ref().map(|e| div().flex().items_center().gap(px(5.)).py(px(3.)).mt(px(2.)).border_t_1().border_color(LINE_SOFT).h(SM * LINE_HEIGHT + px(7.)).text_size(SM)
+            .child(faint("now")).child(self.price(Some(e.now), SM)).child(faint("→")).child(self.art("Vaal Orb")).child(faint("best")).child(self.price(Some(e.best), SM))
+            .child(signed(self.rates, e.best_gain, SM, false).ml_auto().text_color(if e.best_gain >= 0. { UP } else { DOWN })));
+        let specials = r.specials.iter().map(|x| row(SM)
+            .child(div().flex().items_center().gap(px(4.)).child(self.art("Vaal Orb")).child(faint("→"))
+                .child(div().flex().items_center().gap(px(4.)).text_color(CORRUPT).semibold().child(self.art(&x.name)).child(x.name.trim_start_matches("Essence of ").to_owned())))
+            .child(self.price(x.chaos, SM)));
+        let top = relative((l.at.1 - 0.18).max(0.02));
+        panel().absolute().top(top).map(|d| if l.at.0 < 0.75 { d.left(relative(l.at.0 + 0.06)) } else { d.right(relative(1. - l.at.0 + 0.06)) })
+            .w(px(240.)).flex().flex_col().gap(px(2.)).px(px(9.)).py(px(7.))
+            .when(r.verdict == Verdict::Corrupt, |d| d.border_color(faded(CORRUPT, 0.7))).when(big, |d| d.border_color(faded(UP, 0.6)))
+            .child(head).children(rows).children(strip).children(specials)
+            .children((!priced).then(|| div().h(XS * LINE_HEIGHT).text_size(XS).text_color(FAINT).child("Waiting for poe.ninja prices.")))
+            .into_any_element()
+    }
+
+    /// Centred over its label, its foot a little above it.
+    fn pin(&self, l: &Label) -> AnyElement {
+        const WIDE: f32 = 600.;
+        let r = &l.rated;
+        let tall = MD.as_f32() * LINE_HEIGHT + 8.;
+        let gain = r.estimate.as_ref().filter(|e| e.best_gain > 0.)
+            .map(|e| div().flex().items_center().gap(px(3.)).ml_auto().child(self.art("Vaal Orb")).child(signed(self.rates, e.best_gain, SM, false).text_color(UP)));
+        div().absolute().left(relative(l.at.0)).top(relative(l.at.1)).ml(px(-WIDE / 2.)).mt(px(-1.4 * tall)).w(px(WIDE)).flex().justify_center()
+            .child(panel().flex().flex_none().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).when(r.verdict == Verdict::Corrupt, |d| d.border_color(faded(CORRUPT, 0.7)))
+                .child(self.verdict(r.verdict)).child(self.total(r)).children(gain))
+            .into_any_element()
+    }
+}

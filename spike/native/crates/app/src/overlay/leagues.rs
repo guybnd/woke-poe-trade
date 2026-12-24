@@ -60,17 +60,20 @@ impl Overlay {
     fn use_league(&mut self, cx: &mut Context<Self>) {
         let Some(l) = &self.leagues else { return };
         let (picked, start, poe2) = (l.selected().unwrap_or_default().to_string(), l.started_at(), l.poe2);
+        // None: poe.ninja has no prices for it, and isn't asked.
+        let priced = l.popular().map(String::from);
         if let Some((market, s)) = &mut self.market {
             s.leagues = l.list.iter().map(|l| l.id.clone()).collect::<Vec<_>>().into();
             s.league_start = start;
-            if !picked.is_empty() && picked != self.league {
-                market.prices.set_league(Some(&picked), poe2);
-                market.prices.want();
+            if !picked.is_empty() {
+                market.prices.set_league(priced.as_deref(), poe2);
+                if picked != self.league { market.prices.want() }
             }
         }
         if picked != self.league {
             if self.log { println!("league: {picked}") }
             self.league = picked;
+            self.marks_clear(cx);
             // Once what is running now is done: the window can't be reached from here.
             if let Some(win) = self.win {
                 let me = cx.weak_entity();

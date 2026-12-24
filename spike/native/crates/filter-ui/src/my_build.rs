@@ -5,7 +5,6 @@
 use regex::Regex;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 use std::sync::{Arc, LazyLock};
 use woke_core::{GameData, Namespace};
 use woke_loot::Str;
@@ -31,11 +30,9 @@ pub struct Live { pub have: i64, /** Counts a tree's points as `have` was. */ pu
 /// A build in use: its file under PoB's builds folder, and how to read it.
 #[derive(Clone)]
 pub struct Using { pub rel: String, pub xml: Arc<dyn Fn() -> Result<String, String> + Send + Sync>, pub now: Progress, pub live: Option<Live> }
-/// None for a file that can't be read, as with no build. PoE 1 also waits for the
-/// gem table: a filter is never saved without the build's gems and links.
-pub fn read(b: &Using, public: &Path, data: &GameData, poe2: bool) -> Option<BuildInput> {
-    let gems = if poe2 { None } else { Some(Gems::load(public).ok()?) };
-    Some(input(&(b.xml)().ok()?, &b.rel, &b.now, b.live.as_ref(), gems.as_ref(), data, poe2))
+/// None for a file that can't be read, as with no build.
+pub fn read(b: &Using, data: &GameData, poe2: bool) -> Option<BuildInput> {
+    Some(input(&(b.xml)().ok()?, &b.rel, &b.now, b.live.as_ref(), (!poe2).then(Gems::load), data, poe2))
 }
 
 // ---- stages: "Act 2", "Level 12-28", "lvl 40", "Endgame" ----
@@ -182,8 +179,11 @@ impl Reader<'_> {
 struct GemRow { #[serde(default)] a: Option<Str> }
 pub struct Gems(HashMap<String, GemRow>);
 impl Gems {
-    /// `public`: the app's public folder.
-    pub fn load(public: &Path) -> std::io::Result<Gems> { woke_loot::ranks::json(&public.join("../src/web/woke/pob-builds/gem-sources.json")).map(Gems) }
+    /// Packed with the app, as the page's own table is.
+    pub fn load() -> &'static Gems {
+        static ALL: LazyLock<Gems> = LazyLock::new(|| Gems(serde_json::from_str(include_str!("../../../../../renderer/src/web/woke/pob-builds/gem-sources.json")).unwrap()));
+        &ALL
+    }
     /// The gem's own name, and its colour.
     fn find(&self, name: &str) -> Option<(String, Str)> {
         let colour = |g: &GemRow| g.a.clone().unwrap_or_else(|| "w".into());

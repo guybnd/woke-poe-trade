@@ -54,10 +54,10 @@ impl Overlay {
         let Some(Open { shown: Shown::Window(Checked { view, right, .. }), .. }) = &self.open else { return };
         let (view, f) = (view.clone(), self.standing(*right));
         let (tall, moved) = (Some(f.tallest(self.screen()) as f32), self.place.is_some());
-        let (banner, key) = (self.banner(), self.pin_key());
+        let (banner, key, craft) = (self.banner(), self.pin_key(), self.craft_help());
         // Where it will be, so the first drawing is already right.
         let at = gpui::bounds(point(px(f.left as f32), px(f.top as f32)), size(px(f.width as f32), px(0.)));
-        view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.pin_key) = (f.width as f32, tall, moved, banner, key) });
+        view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.pin_key, v.craft) = (f.width as f32, tall, moved, banner, key, craft) });
         cx.notify();
     }
 
