@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::thread::ThreadId;
 use std::time::Duration;
-use woke_background::Background;
+use woke_background::{Background, PcClock, Signed};
 use woke_core::Game;
 use woke_net::Client;
 use woke_net::http::{Transport, WinHttp};
@@ -40,6 +40,8 @@ pub enum Word {
     Prefs,
     /// Areas entered, as the game's log has them, while you play.
     Zones(Vec<String>),
+    /// What a scan of the game's screen said, as the page gets it.
+    Scan(Value),
     Log(String),
 }
 
@@ -126,6 +128,7 @@ impl woke_background::Events for Events {
         }
         self.mouths.say(&woke_pages::event(name, payload))
     }
+    fn log(&self, line: &str) { let _ = self.tell.unbounded_send(Word::Log(line.into())); }
 }
 
 /// What only the app can do for the settings and the setup window.
@@ -182,8 +185,11 @@ impl Host {
     pub fn play(&self, game: Game, client: Option<Client>) {
         let sight = {
             let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
-            let mouths = self.mouths.clone();
-            Sight::new(Arc::new(move |name: &str, payload| mouths.say(&woke_pages::event(name, payload))), web)
+            let (mouths, tell) = (self.mouths.clone(), self.tell.clone());
+            Sight::new(Arc::new(move |name: &str, payload: Value| {
+                if payload["topic"] == "essence-scan" { let _ = tell.unbounded_send(Word::Scan(payload.clone())); }
+                mouths.say(&woke_pages::event(name, payload))
+            }), web)
         };
         *lock(&self.playing) = Playing { poe2: game == Game::Poe2, client, desk: None, sight: Some(sight) };
         let setup = self.setup.clone();
@@ -208,6 +214,10 @@ impl Host {
 
     /// What reads the game's screen.
     pub fn sight(&self) -> Option<Arc<Sight>> { lock(&self.playing).sight.clone() }
+    /// What the page would be told, for a native window. It may take long.
+    pub fn ask(&self, op: &str, args: &Value) -> Option<Result<String, String>> {
+        self.sight().and_then(|s| s.answer_text(op, args)).or_else(|| self.desk().background.answer_text(op, args))
+    }
 
     fn desk(&self) -> Arc<Desk> {
         let mut now = lock(&self.playing);
@@ -218,7 +228,14 @@ impl Host {
     }
     fn make_desk(&self, poe2: bool, client: Option<Client>, sight: Option<Arc<Sight>>) -> Desk {
         let events: Arc<dyn woke_background::Events> = Arc::new(Events { mouths: self.mouths.clone(), tell: self.tell.clone(), host: Arc::default() });
-        let background = Arc::new(Background::new(paths::kept(), if poe2 { woke_background::Game::Poe2 } else { woke_background::Game::Poe1 }, events));
+        let background = Background::new(paths::kept(), if poe2 { woke_background::Game::Poe2 } else { woke_background::Game::Poe1 }, events);
+        // Stash, sales and your character, on the app's one login.
+        let login = client.as_ref().and_then(|_| crate::web::login().ok());
+        let background = Arc::new(match &login {
+            Some(l) => background.signed(Signed { transport: l.transport(), login: Arc::new(l.clone()), clock: Arc::new(PcClock) }),
+            None => background,
+        });
+        if let Some(l) = &login { l.follow(&background) }
         background.start();
         if let Some(c) = &client { c.watch(Arc::new(Counted(background.clone()))) }
         // Links to builds lead to other sites, and never with the login.

@@ -813,7 +813,7 @@ impl Sync<'_> {
         match reply.status {
             200 => Ok(reply),
             429 => Err(Fail::new("rate-limited", SLOW).until(blocked)),
-            401 | 300..=399 => Err(Fail::new("signed-out", SIGNED_OUT)),
+            401 | 300..=399 if !reply.only_this => Err(Fail::new("signed-out", SIGNED_OUT)),
             n => {
                 r.site.log(&format!("warn [poe2-stash] HTTP {n}"));
                 Err(Fail::new("failed", &format!("The trade site answered {n}.")))

@@ -10,7 +10,7 @@ const repo = path.join(native, '../..')
 const out = path.join(here, 'out')
 const world = path.join(out, 'world')
 
-// The other parts as they were on these commits: not on this branch.
+// Parts newer than what is merged here, as they were on these commits.
 const parts = JSON.parse(fs.readFileSync(path.join(here, 'parts.json'), 'utf8'))
 fs.mkdirSync(path.join(world, 'crates'), { recursive: true })
 for (const [name, commit] of Object.entries(parts)) {

@@ -51,7 +51,9 @@ const CLIENT_EVENTS: Array<IpcEvent['name']> = [
   'OVERLAY->MAIN::track-area',
   'OVERLAY->MAIN::stop-track-area',
   'OVERLAY->MAIN::woke-open-overlay',
-  'OVERLAY->MAIN::woke-hover-zones'
+  'OVERLAY->MAIN::woke-hover-zones',
+  'OVERLAY->MAIN::woke-dock',
+  'CLIENT->MAIN::config-flushed'
 ]
 
 const UiohookToName = Object.fromEntries(Object.entries(UiohookKey).map(([k, v]) => [v, k]))

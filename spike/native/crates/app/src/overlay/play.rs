@@ -22,7 +22,7 @@ impl Overlay {
     /// The game is there, the overlay has the keyboard, the settings are open:
     /// after anything that may have changed one of them.
     pub(super) fn playing(&mut self, cx: &mut Context<Self>) {
-        let covered = self.active && self.settings.borrow().widget("settings")["wmWants"] == "show";
+        let covered = self.hidden || self.active && self.settings.borrow().widget("settings")["wmWants"] == "show";
         let (found, active) = (self.found, self.active);
         let seen = self.play.update(cx, |p, cx| { p.state(found, active, covered, cx); p.core().wanted() });
         self.see_play(seen);
@@ -72,16 +72,7 @@ impl Overlay {
         if !self.active { platform::send(Cmd::OpenOverlay) }
     }
     fn open_page(&mut self, page: &str, cx: &mut Context<Self>) {
-        let id = {
-            let mut s = self.settings.borrow_mut();
-            let Some(w) = s.widget_mut("settings") else { return };
-            let mut flags: Vec<Value> = w["wmFlags"].as_array().cloned().unwrap_or_default();
-            flags.retain(|f| !f.as_str().is_some_and(|f| f.starts_with("settings::page=")));
-            flags.push(format!("settings::page={page}").into());
-            w["wmFlags"] = flags.into();
-            w["wmId"].as_i64()
-        };
-        if let Some(id) = id { self.tools.update(cx, |t, cx| t.set(id, true, cx)) }
+        self.settings_page(Some(page), cx);
         if !self.active { platform::send(Cmd::OpenOverlay) }
     }
 }

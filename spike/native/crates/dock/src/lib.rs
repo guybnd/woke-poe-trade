@@ -108,7 +108,7 @@ fn tool_icon(art: Option<&str>, sign: &str, size: f32, sign_size: f32) -> AnyEle
 }
 
 /// Keys as caps: "Alt + M".
-fn caps(keys: &str, z: f32) -> Div {
+pub fn caps(keys: &str, z: f32) -> Div {
     div().flex().gap(px(3. * z)).children(keys.split(" + ").map(|k| {
         div().num(XS * z).line_height(px(14. * z)).px(px(5. * z)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).text_color(FG).child(k.to_string())
     }))
@@ -394,6 +394,8 @@ impl Dock {
         div().id("dock").absolute().left(at.x).top(at.y).flex().flex_col().occlude().p(px(EDGE * z)).cursor_default()
             .map(|d| if flat { d.max_w(most(room.0, screen.width)) } else { d.max_h(most(room.1, screen.height)) })
             .child(sheet(self.set(), EDGE * z, z))
+            // The mouse's Back closes windows, and the dock isn't one.
+            .on_mouse_up(MouseButton::Navigate(NavigationDirection::Back), |_, _, cx| cx.stop_propagation())
             .on_hover(cx.listener(|this, over: &bool, _, cx| { this.over = *over; cx.notify() }))
             .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| {
                 this.dragged = false;

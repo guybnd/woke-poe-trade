@@ -8,9 +8,17 @@ use super::related::{read_tips, tips_ready, unique_json};
 use gpui::{AnyView, App, Context, Div, Rgba, Window, div, prelude::*, px};
 use std::sync::Arc;
 use woke_core::{BaseType, GameData, Namespace};
-use woke_net::related::made::unique_mods;
+use woke_core::ParsedItem;
+use woke_net::related::made::{make, unique_mods};
 use woke_ui::theme::*;
 use woke_ui::widgets::tip_frame;
+
+/// What a check of the item reads: a unique with its mods, a base as a white
+/// copy. Reads the uniques' file the first time, so off the window's thread.
+pub fn made(data: &GameData, info: &Arc<BaseType>) -> Option<ParsedItem> {
+    let mods = (info.namespace == Namespace::Unique).then(|| read_tips(data)).flatten().and_then(|t| unique_mods(data, t, info, None));
+    make(data, info, false, mods.as_ref())
+}
 
 /// For `.tooltip(name_tip(data, "Iron Rune"))`.
 pub fn name_tip(data: &Arc<GameData>, name: impl Into<String>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
