@@ -4,6 +4,9 @@
 //!
 //! `front.exe` runs for about 20 s and prints. It takes the mouse and the front
 //! meanwhile. Each case has one line that starts with RESULT.
+//!
+//! `front.exe nobody` does the other half instead, for about two minutes: which
+//! ways leave the front to nobody, and what brings the game back from there?
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering::SeqCst};
@@ -13,6 +16,7 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Threading::*;
 use windows::Win32::UI::HiDpi::*;
+use windows::Win32::UI::Input::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
@@ -67,6 +71,64 @@ fn window(class: PCWSTR, proc: WNDPROC, ex: WINDOW_EX_STYLE, at: (i32, i32, i32,
 
 // ---- The app's part ----
 
+static GAME: AtomicIsize = AtomicIsize::new(0);
+static PLATFORM: AtomicIsize = AtomicIsize::new(0);
+/// The way back to try at the next trigger, and what has to set it off.
+static ARMED: Mutex<Option<(String, String)>> = Mutex::new(None);
+const WM_BACK: u32 = WM_APP + 2;
+
+fn ask(what: &str, h: HWND) {
+    unsafe {
+        SetLastError(WIN32_ERROR(0));
+        let ok = SetForegroundWindow(h).as_bool();
+        let e = GetLastError().0;
+        println!("  app: SetForegroundWindow({what}) returned {ok}, last error {e}; right after it {}", now());
+    }
+}
+/// `by` has happened in this program: asks the game back, if that's what was waited for.
+fn back(by: &str) {
+    let Some((_, way)) = ARMED.lock().unwrap().take_if(|a| a.0 == by) else { return };
+    let (game, big) = (hwnd(GAME.load(SeqCst)), hwnd(BIG.load(SeqCst)));
+    println!("  app: {by} has come; {}", now());
+    // As the app: never over a program that is in front.
+    if !front().is_invalid() { println!("  app: somebody is in front, so nothing is asked"); return }
+    match way.as_str() {
+        "attached" => unsafe {
+            let (me, it) = (GetCurrentThreadId(), GetWindowThreadProcessId(game, None));
+            println!("  app: AttachThreadInput to the game's thread returned {}", AttachThreadInput(me, it, true).as_bool());
+            ask("game", game);
+            let _ = AttachThreadInput(me, it, false);
+        },
+        "ours-first" => { ask("ours", big); ask("game", game) }
+        _ => ask("game", game),
+    }
+}
+/// As the app's platform thread: a hotkey, and every key as raw input.
+fn platform() {
+    unsafe {
+        let h = CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), w!("ProbePlatform"), WS_POPUP, 0, 0, 0, 0, None, None, None, None).unwrap();
+        PLATFORM.store(h.0 as isize, SeqCst);
+        let raw = RegisterRawInputDevices(&[RAWINPUTDEVICE { usUsagePage: 1, usUsage: 6, dwFlags: RIDEV_INPUTSINK, hwndTarget: h }], size_of::<RAWINPUTDEVICE>() as u32);
+        let hot = RegisterHotKey(None, 1, MOD_NOREPEAT, VK_F9.0 as u32);
+        println!("app: raw input {raw:?}, hotkey F9 {hot:?}");
+        let mut m = MSG::default();
+        while GetMessageW(&mut m, None, 0, 0).as_bool() {
+            match m.message {
+                WM_HOTKEY => back("hotkey"),
+                WM_BACK => back("nothing"),
+                WM_INPUT => {
+                    let mut r = RAWINPUT::default();
+                    let mut n = size_of::<RAWINPUT>() as u32;
+                    GetRawInputData(HRAWINPUT(m.lParam.0 as *mut _), RID_INPUT, Some(&mut r as *mut _ as *mut _), &mut n, size_of::<RAWINPUTHEADER>() as u32);
+                    if r.header.dwType == RIM_TYPEKEYBOARD.0 && r.data.keyboard.VKey == VK_ESCAPE.0 && r.data.keyboard.Message == WM_KEYDOWN { back("escape") }
+                }
+                _ => {}
+            }
+            DispatchMessageW(&m);
+        }
+    }
+}
+
 static BIG: AtomicIsize = AtomicIsize::new(0);
 static SMALL: AtomicIsize = AtomicIsize::new(0);
 /// What the big window answers to WM_MOUSEACTIVATE.
@@ -96,6 +158,7 @@ unsafe extern "system" fn small(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESUL
             println!("  small: handed on as {},{}", at[0].x, at[0].y);
             let _ = PostMessageW(Some(hwnd(BIG.load(SeqCst))), m, w, LPARAM((at[0].y as isize) << 16 | at[0].x as isize));
         }
+        if m == WM_LBUTTONUP { back("click") }
         return LRESULT(0);
     }
     unsafe { DefWindowProcW(h, m, w, l) }
@@ -128,10 +191,37 @@ fn app() {
             "alpha" => { let r = unsafe { SetLayeredWindowAttributes(hwnd(BIG.load(SeqCst)), COLORREF(0), rest[0].parse().unwrap(), LWA_ALPHA) }; println!("  app: alpha {}: {r:?}", rest[0]) }
             // What the app does for a box to type in.
             "keys" => to_front(hwnd(BIG.load(SeqCst))),
+            "game" => { GAME.store(rest[0].parse().unwrap(), SeqCst); std::thread::spawn(platform); }
+            "arm" => *ARMED.lock().unwrap() = Some((rest[0].into(), rest[1].into())),
+            "ask" => unsafe { let _ = PostMessageW(Some(hwnd(PLATFORM.load(SeqCst))), WM_BACK, WPARAM(0), LPARAM(0)); },
             "gone" => for w in [&BIG, &SMALL] { let h = w.swap(0, SeqCst); if h != 0 { unsafe { let _ = ShowWindowAsync(hwnd(h), SW_HIDE); } } },
             _ => {}
         }
         println!("did {line}");
+    }
+}
+
+// ---- Another program ----
+
+const THEIRS: (i32, i32, i32, i32) = (600, 400, 300, 200);
+static SHY: AtomicBool = AtomicBool::new(false);
+unsafe extern "system" fn theirs(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if m == WM_MOUSEACTIVATE && SHY.load(SeqCst) { return LRESULT(MA_NOACTIVATE as isize) }
+    unsafe { DefWindowProcW(h, m, w, l) }
+}
+/// `shy`: an overlay of theirs that takes clicks and doesn't want the front.
+fn other(shy: bool) {
+    SHY.store(shy, SeqCst);
+    let h = window(w!("ProbeOther"), Some(theirs), WS_EX_TOPMOST, THEIRS, None, true, 0x0080_4020);
+    println!("ready");
+    for line in std::io::stdin().lines().map_while(Result::ok) {
+        unsafe {
+            match line.as_str() {
+                "close" => { let _ = PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0)); }
+                "minimise" => { let _ = ShowWindowAsync(h, SW_MINIMIZE); }
+                _ => {}
+            }
+        }
     }
 }
 
@@ -146,6 +236,109 @@ unsafe extern "system" fn game(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 fn mouse(flags: MOUSE_EVENT_FLAGS, dx: i32, dy: i32) {
     let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, dwFlags: flags, ..Default::default() } } };
     unsafe { SendInput(&[one], size_of::<INPUT>() as i32) };
+}
+fn key(vk: VIRTUAL_KEY, down: bool) {
+    let one = INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: unsafe { MapVirtualKeyW(vk.0 as u32, MAPVK_VK_TO_VSC) } as u16, dwFlags: if down { KEYBD_EVENT_FLAGS(0) } else { KEYEVENTF_KEYUP }, ..Default::default() } } };
+    unsafe { SendInput(&[one], size_of::<INPUT>() as i32) };
+}
+fn tap(vk: VIRTUAL_KEY) { key(vk, true); wait(30); key(vk, false) }
+fn press() { mouse(MOUSEEVENTF_LEFTDOWN, 0, 0); wait(40); mouse(MOUSEEVENTF_LEFTUP, 0, 0); wait(150) }
+
+struct Theirs(Child);
+impl Theirs {
+    fn new(shy: bool) -> Self {
+        let mut c = Command::new(std::env::current_exe().unwrap()).args(["other", if shy { "shy" } else { "plain" }]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let _ = BufReader::new(c.stdout.take().unwrap()).read_line(&mut String::new());
+        wait(150);
+        Self(c)
+    }
+    fn tell(&mut self, line: &str) { let i = self.0.stdin.as_mut().unwrap(); let _ = writeln!(i, "{line}"); let _ = i.flush(); }
+}
+impl Drop for Theirs { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
+
+const STATES: [&str; 6] = [
+    "a click on another program's overlay that doesn't want the front",
+    "the program in front closes its window",
+    "the program in front is killed",
+    "the program in front is minimised",
+    "our own window has the front and hides",
+    "Alt + Tab half way",
+];
+impl Hand {
+    /// The game in front the way a player gets there: by a click on it.
+    fn play(&mut self) {
+        self.tell("gone");
+        self.go(OFF);
+        press();
+        if front() != self.game { to_front(self.game); wait(300) }
+        if front() != self.game { println!("NOTE the game isn't in front to begin with: {}", now()) }
+        self.tell("big noactivate");
+        self.tell("small");
+    }
+    /// Does it, and says who had the front meanwhile. Keep what it returns: that's the other program.
+    fn leave(&mut self, state: usize, loud: bool) -> Option<Theirs> {
+        let mut it = (state < 4).then(|| Theirs::new(state == 0));
+        if it.is_some() { self.go((750, 500)); press(); self.go(OFF) }
+        if loud { println!("  before: {}", now()) }
+        match state {
+            1 => it.as_mut().unwrap().tell("close"),
+            2 => drop(it.take()),
+            3 => it.as_mut().unwrap().tell("minimise"),
+            4 => { self.tell("keys"); wait(200); if loud { println!("  ours asked for: {}", now()) } self.tell("gone") }
+            5 => { key(VK_MENU, true); wait(30); tap(VK_TAB) }
+            _ => {}
+        }
+        if loud {
+            let (from, mut last) = (Instant::now(), String::new());
+            while from.elapsed() < Duration::from_millis(800) {
+                let n = named(front());
+                if n != last { println!("  {} ms: {n}", from.elapsed().as_millis()); last = n }
+                wait(2);
+            }
+            println!("  then: {}", now());
+        } else { wait(500) }
+        it
+    }
+    fn nobody(&mut self) {
+        let mut ms = 0u32;
+        let read = unsafe { SystemParametersInfoW(SPI_GETFOREGROUNDLOCKTIMEOUT, 0, Some(&mut ms as *mut _ as *mut _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) };
+        println!("the foreground lock timeout: {ms} ms ({read:?})");
+        let game = self.game.0 as isize;
+        self.tell(&format!("game {game}"));
+        for (n, state) in STATES.iter().enumerate() {
+            self.play();
+            println!("\nWho has the front after: {state}");
+            let it = self.leave(n, true);
+            let none = front().is_invalid();
+            println!("RESULT {state}: in front is {}", named(front()));
+            // Escape first, so the switcher closes without going anywhere.
+            if n == 5 { tap(VK_ESCAPE); key(VK_MENU, false); wait(300) }
+            drop(it);
+            if !none || n == 5 { continue }
+            for by in ["nothing", "escape", "hotkey", "click"] {
+                for way in ["plain", "attached", "ours-first"] {
+                    self.play();
+                    let it = self.leave(n, false);
+                    println!("\nNobody by {state}; then {by}, {way}");
+                    if n == 4 { self.tell("big noactivate"); self.tell("small") }
+                    if !front().is_invalid() { println!("RESULT skipped, in front is {}", named(front())); continue }
+                    self.tell(&format!("arm {by} {way}"));
+                    match by {
+                        "nothing" => self.tell("ask"),
+                        "escape" => tap(VK_ESCAPE),
+                        "hotkey" => tap(VK_F9),
+                        _ => { self.go(ON); press(); self.go(OFF) }
+                    }
+                    let mut seen = vec![];
+                    for ms in [30, 170, 400] { wait(ms); seen.push(named(front())) }
+                    println!("  then: {}", now());
+                    println!("RESULT after {by}, {way}: the game {} (30, 200 and 600 ms after: {})", if front() == self.game { "CAME BACK" } else { "did NOT come back" }, seen.join(" | "));
+                    drop(it);
+                }
+            }
+        }
+        self.tell("gone");
+    }
 }
 struct Hand { app: Child, game: HWND }
 impl Hand {
@@ -182,6 +375,7 @@ impl Hand {
 fn main() {
     unsafe { let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); }
     if std::env::args().nth(1).as_deref() == Some("app") { return app() }
+    if std::env::args().nth(1).as_deref() == Some("other") { return other(std::env::args().nth(2).as_deref() == Some("shy")) }
     for real in [w!("Path of Exile"), w!("Path of Exile 2")] {
         if unsafe { FindWindowW(None, real) }.is_ok_and(|h| !h.is_invalid()) { eprintln!("The game is open: close it first."); std::process::exit(2) }
     }
@@ -192,6 +386,7 @@ fn main() {
     let out = BufReader::new(app.stdout.take().unwrap());
     std::thread::spawn(move || for l in out.lines().map_while(Result::ok) { println!("  {l}") });
     let mut h = Hand { app, game };
+    if std::env::args().nth(1).as_deref() == Some("nobody") { h.nobody(); let _ = h.app.kill(); return }
 
     for (name, big) in [("A. as the app is now: MA_NOACTIVATE", "big"), ("B. the same with WS_EX_NOACTIVATE", "big noactivate"), ("Control: MA_ACTIVATE, has to lose it", "big activate")] {
         h.fresh(name);
