@@ -12,7 +12,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 /// A lost device, a window cloaked or shown with no message, a wake-up that was missed.
-pub const TICK: Duration = Duration::from_secs(1);
+pub const TICK: Duration = Duration::from_secs(2);
 /// Refreshes with nothing wanted before it rests. While it's awake every frame waits for the
 /// screen, so a fast mouse can't have the app draw more often than the screen shows.
 pub const LINGER: u32 = 4;

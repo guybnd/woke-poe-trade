@@ -7,8 +7,12 @@ import { NotReached } from '../runner.mjs'
 import { part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
 
-/** Today's app, measured on the laptop: ms of processor time in such a minute, all its processes together. */
-export const TODAY = 78
+/**
+ * Today's app, measured on the laptop: ms of processor time in such a minute, all its processes together.
+ * Never raised. By Windows' clock, which counts in steps of 15.6 ms: there is no figure by cycles for today's
+ * app, so the native app's is only told.
+ */
+export const TODAY = { 1: { start: 78, tools: 188 }, 2: { start: 31, tools: 78 } }
 const ITEM = { 1: 'items/rare-belt-catalysed.txt', 2: 'poe2/RareWaystoneT15Corrupted.txt' }
 const LIB = 'woke-regex-library'
 
@@ -21,11 +25,11 @@ export function read (line) {
   return { seconds: Number(m[1]), ms: Number(m[2]), cycles: Number(m[3]), split: m[4], counts }
 }
 /** What is said of a minute: `[name, ok, what was seen]`. */
-export function judge (when, r) {
+export function judge (when, r, most) {
   const drawn = Object.entries(r.counts).filter(([what]) => what.startsWith('frame drawn')), missed = r.counts['frame nobody asked for'] ?? 0
   const all = Object.entries(r.counts).toSorted((a, b) => b[1] - a[1]).map(([what, n]) => `${what} ${n}`).join(', ')
   return [
-    [`${when}: ${TODAY} ms or less in a minute, as today's app`, r.seconds === 60 && r.ms <= TODAY, `${r.ms} ms, by cycles ${r.cycles} (${r.split}). Woken by: ${all || 'nothing'}`],
+    [`${when}: ${most} ms or less in a minute, as today's app`, r.seconds === 60 && r.ms <= most, `${r.ms} ms, by cycles ${r.cycles} (${r.split}). Woken by: ${all || 'nothing'}`],
     [`${when}: no frame is drawn`, !drawn.length, drawn.map(([what, n]) => `${what} ${n}`).join(', ')],
     [`${when}: no window needed a frame that nobody asked for`, !missed, `${missed}`]
   ]
@@ -43,17 +47,17 @@ export default [{
   name: 'idle-cost', page: true, start: 60000,
   open: start(({ game }) => ({ run: 'check', title: `Woke idle ${game}`, saved: true, env: { WOKE_WAKES: '1' } })),
   parts: [
-    part('idle-cost', 720, `With nothing open and the game in front, all processes of the app use ${TODAY} ms of processor time or less in a minute and draw nothing: after the start, and after a tool and a price check were used and closed.`,
+    part('idle-cost', 720, "With nothing open and the game in front, all processes of the app use no more processor time in a minute than today's app, and draw nothing: after the start, and after a tool and a price check were used and closed.",
       "The game itself was a stand-in, without a log being written. The first process, that starts the app again after a crash, isn't there in a test: it only waits.", async (p, finds, ctx, s) => {
         const said = []
-        const rests = async (when, n) => {
+        const rests = async (when, n, most) => {
           await p.act('move 5 5')
           if (!await p.front()) throw new NotReached("the game isn't in front")
           const r = await minute(p, s, n)
           said.push(`PoE ${ctx.game}, ${when}: ${r.ms} ms, by cycles ${r.cycles} (${r.split}). ${Object.entries(r.counts).map(([what, k]) => `${what} ${k}`).join(', ')}`)
-          for (const c of judge(when, r)) finds.check(...c)
+          for (const c of judge(when, r, most)) finds.check(...c)
         }
-        await rests('after the start', 2)
+        await rests('after the start', 2, TODAY[ctx.game].start)
 
         await p.must(LIB, 'regex library')
         await p.tidy()
@@ -69,7 +73,7 @@ export default [{
         await p.tidy()
         if (!finds.check('it is closed again', !p.place('overlay', 'close') && !p.place('overlay', 'instant-name'))) return
         // The tools' page gives back its memory after half a minute, and the app says what it holds after another: once.
-        await rests('after a tool and a price check', 3)
+        await rests('after a tool and a price check', 3, TODAY[ctx.game].tools)
         fs.appendFileSync(path.join(ctx.results, 'idle-cost.md'), `${said.join('\n\n')}\n\n`)
       }, { covers: [] })
   ]

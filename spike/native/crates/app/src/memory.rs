@@ -210,11 +210,12 @@ pub fn line() -> String {
 }
 
 /// What each of our processes is, its processor ms so far, and the cycles: Windows counts the ms
-/// in steps of 15.6, which says little of work that takes a few millionths of a second.
+/// in steps of 15.6, which says little of work that takes a few millionths of a second. Without
+/// what the thread that asks has used: in play nobody asks.
 pub fn busy() -> std::collections::BTreeMap<u32, (&'static str, f64, u64)> {
     use windows::Win32::Foundation::FILETIME;
-    use windows::Win32::System::Threading::GetProcessTimes;
-    use windows::Win32::System::WindowsProgramming::QueryProcessCycleTime;
+    use windows::Win32::System::Threading::{GetCurrentThread, GetProcessTimes, GetThreadTimes};
+    use windows::Win32::System::WindowsProgramming::{QueryProcessCycleTime, QueryThreadCycleTime};
     let me = unsafe { GetCurrentProcessId() };
     // SAFETY: four plain structs to fill in, and every handle closed.
     woke_pages::desk::family(|_| true).into_iter().filter_map(|id| unsafe {
@@ -226,8 +227,42 @@ pub fn busy() -> std::collections::BTreeMap<u32, (&'static str, f64, u64)> {
         let kind = name(id == me, &started_with(p));
         let _ = CloseHandle(p);
         let ms = |t: FILETIME| ((t.dwHighDateTime as u64) << 32 | t.dwLowDateTime as u64) as f64 / 1e4;
-        got.then_some((id, (kind, ms(kernel) + ms(user), cycles)))
+        let mut used = ms(kernel) + ms(user);
+        if id == me {
+            let mut mine = 0;
+            if GetThreadTimes(GetCurrentThread(), &mut made, &mut ended, &mut kernel, &mut user).is_ok() { used -= ms(kernel) + ms(user) }
+            if QueryThreadCycleTime(GetCurrentThread(), &mut mine).is_ok() { cycles = cycles.saturating_sub(mine) }
+        }
+        got.then_some((id, (kind, used, cycles)))
     }).collect()
+}
+
+/// The threads of this process but the one that asks: its name, and its cycles.
+pub fn threads() -> std::collections::BTreeMap<u32, (String, u64)> {
+    use windows::Win32::Foundation::{HLOCAL, LocalFree};
+    use windows::Win32::System::Diagnostics::ToolHelp::*;
+    use windows::Win32::System::Threading::{GetCurrentThreadId, GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION};
+    use windows::Win32::System::WindowsProgramming::QueryThreadCycleTime;
+    let mut all = std::collections::BTreeMap::new();
+    // SAFETY: the entry's size is given, and every handle and text is given back.
+    unsafe {
+        let (me, asks) = (GetCurrentProcessId(), GetCurrentThreadId());
+        let Ok(shot) = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) else { return all };
+        let mut e = THREADENTRY32 { dwSize: size_of::<THREADENTRY32>() as u32, ..Default::default() };
+        let mut more = Thread32First(shot, &mut e).is_ok();
+        while more {
+            if e.th32OwnerProcessID == me && e.th32ThreadID != asks && let Ok(t) = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, false, e.th32ThreadID) {
+                let mut cycles = 0;
+                let _ = QueryThreadCycleTime(t, &mut cycles);
+                let name = GetThreadDescription(t).map(|p| { let s = p.to_string().unwrap_or_default(); LocalFree(Some(HLOCAL(p.0.cast()))); s }).unwrap_or_default();
+                let _ = CloseHandle(t);
+                all.insert(e.th32ThreadID, (if name.is_empty() { "unnamed".into() } else { name }, cycles));
+            }
+            more = Thread32Next(shot, &mut e).is_ok();
+        }
+        let _ = CloseHandle(shot);
+    }
+    all
 }
 
 /// What the largest page holds, in MB: the tools' own, unless a site in a tool holds more.

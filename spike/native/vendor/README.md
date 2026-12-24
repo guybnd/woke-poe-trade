@@ -35,7 +35,7 @@ The fifth is `idle.patch`: the screen refresh thread rests while no window needs
 frame. The published crate asks every window to paint at every refresh of the screen,
 14,400 times a minute at 240 Hz, with nothing to draw. Now a window says that it wants a
 frame, by GPUI's own frame waker, which the Windows side never used, and the thread
-sleeps when none does. How it works, and what the slow look once a second is for, is
+sleeps when none does. How it works, and what the slow look every two seconds is for, is
 written at the top of `gpui_platform_windows/src/rest.rs`; `crates/ui/tests/rest.rs`
 proves it. What wants a frame:
 

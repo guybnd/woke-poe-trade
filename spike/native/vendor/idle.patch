@@ -54,7 +54,7 @@ index f41bae982..a1011a2f4 100644
      fn on_active_status_change(&self, callback: Box<dyn FnMut(bool)>);
 diff --git a/vendor/gpui/src/wakes.rs b/vendor/gpui/src/wakes.rs
 new file mode 100644
-index 000000000..1bbe3f6ec
+index 000000000..9a65f0a5a
 --- /dev/null
 +++ b/vendor/gpui/src/wakes.rs
 @@ -0,0 +1,64 @@
@@ -110,7 +110,7 @@ index 000000000..1bbe3f6ec
 +    std::mem::take(&mut *COUNTS.lock().unwrap_or_else(PoisonError::into_inner)).into_iter().collect()
 +}
 +
-+/// Told when a window needed a frame that nobody had asked for: it stood still for up to a second.
++/// Told when a window needed a frame that nobody had asked for: it stood still for up to two seconds.
 +pub fn on_missed_frame(tell: impl Fn() + Send + Sync + 'static) {
 +    _ = MISSED.set(Box::new(tell));
 +}
@@ -585,7 +585,7 @@ index 71a81cbf3..35ce4b8d5 100644
  struct PlatformWindowCreateContext {
 diff --git a/vendor/gpui_platform_windows/src/rest.rs b/vendor/gpui_platform_windows/src/rest.rs
 new file mode 100644
-index 000000000..828663ae9
+index 000000000..af3eb56d4
 --- /dev/null
 +++ b/vendor/gpui_platform_windows/src/rest.rs
 @@ -0,0 +1,176 @@
@@ -603,7 +603,7 @@ index 000000000..828663ae9
 +use std::time::{Duration, Instant};
 +
 +/// A lost device, a window cloaked or shown with no message, a wake-up that was missed.
-+pub const TICK: Duration = Duration::from_secs(1);
++pub const TICK: Duration = Duration::from_secs(2);
 +/// Refreshes with nothing wanted before it rests. While it's awake every frame waits for the
 +/// screen, so a fast mouse can't have the app draw more often than the screen shows.
 +pub const LINGER: u32 = 4;

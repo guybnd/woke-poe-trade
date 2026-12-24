@@ -100,6 +100,9 @@ pub enum ToolsEvent {
 }
 /// With no tool open for this long, memory counts for more than how fast the next one opens.
 const LEAN: Duration = Duration::from_secs(30);
+/// After the start, once the page has drawn its unseen tool: what loading left behind goes at once.
+/// Left to itself the engine goes through all of it twice in the next half minute, and again at `LEAN`.
+const LEAN_AT_START: Duration = Duration::from_secs(8);
 /// A closed tool's garbage goes this long after it, with none open and with
 /// another one still in use: opening one after the other isn't held up.
 const TIDY: [Duration; 2] = [Duration::from_secs(3), Duration::from_secs(10)];
@@ -107,8 +110,8 @@ const TIDY: [Duration; 2] = [Duration::from_secs(3), Duration::from_secs(10)];
 /// (some 60 to 70 MB on Windows, if it was never measured then).
 const WORTH: f64 = 25.;
 const AT_START: f64 = 70.;
-/// Not yet: a whisper that comes while the new one loads has to be proven safe first.
-const FRESH: bool = false;
+/// A whisper that comes while the new one loads is heard, once (testing/e2e/alert-sounds.spec.ts).
+const FRESH: bool = true;
 /// It holds something a new one couldn't know: asked again after this long.
 const ASK_AGAIN: Duration = Duration::from_secs(120);
 /// What becomes of the browser when no tool is open. Loaded, as Guy chose for
@@ -153,6 +156,8 @@ pub struct Tools {
     /// One was opened on this page, and whether that was before it was last weighed.
     visited: bool,
     weighed: bool,
+    /// This page gave back once what loading left behind.
+    cleared: bool,
     /// What the page held at its start, in MB.
     at_start: Option<f64>,
     /// When a tool was opened that hasn't drawn yet.
@@ -183,7 +188,7 @@ impl Tools {
         }).detach();
         let hands = tell.clone();
         game_actions::on_hand(move |h| { let _ = hands.unbounded_send((0, Heard::Hand(h))); });
-        Tools { settings, live: false, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, litter: false, waits: 0, used: true, visited: false, weighed: true, at_start: None, opened: None, trying: None, front: vec![], ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default() }
+        Tools { settings, live: false, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, litter: false, waits: 0, used: true, visited: false, weighed: true, cleared: false, at_start: None, opened: None, trying: None, front: vec![], ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default() }
     }
 
     /// Opens or shuts a tool's window.
@@ -340,12 +345,13 @@ impl Tools {
             return
         }
         cx.emit(ToolsEvent::Log("tools: none open, the browser window rests".into()));
-        let (nap, keep) = (self.rests, self.keep);
+        let (nap, keep, at_start) = (self.rests, self.keep, !std::mem::replace(&mut self.cleared, true) && !self.visited);
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(if keep == Keep::Minute { Duration::from_secs(60) } else { LEAN }).await;
+            cx.background_executor().timer(if keep == Keep::Minute { Duration::from_secs(60) } else if at_start { LEAN_AT_START } else { LEAN }).await;
             let still = this.update(cx, |this, cx| {
                 if !this.resting || this.rests != nap { return false }
                 this.used = false;
+                gpui::wakes::count("the page gives back memory");
                 if keep == Keep::Minute { this.shut() } else if let Some(w) = &this.window { w.browser.lean(true) }
                 cx.emit(ToolsEvent::Quiet);
                 true
@@ -413,6 +419,7 @@ impl Tools {
     }
 
     fn start(&mut self, cx: &mut Context<Self>) {
+        self.cleared = false;
         woke_pages::desk::changed();
         let s = self.settings.borrow();
         let key = s.value["overlayKey"].as_str().filter(|k| !k.is_empty());

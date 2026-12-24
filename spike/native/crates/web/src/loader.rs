@@ -10,12 +10,12 @@ use windows::core::{HSTRING, PCWSTR, Result};
 
 /// The same for every window: those that share a folder have to agree. No page
 /// process kept ready for another site, no page kept for "back": memory for nothing here.
-/// And nobody watches every window on the PC, also with ours hidden, to see
-/// whether one covers ours: the app itself says when they show.
-const FLAGS: &str = "--disable-features=SpareRendererForSitePerProcess,BackForwardCache,CalculateNativeWinOcclusion";
+const FLAGS: &str = "--disable-features=SpareRendererForSitePerProcess,BackForwardCache";
 /// Drawn without the graphics card, as today's app does: its process holds 24 MB
-/// then, not 78, and it stays out of the game's way.
-const NO_CARD: &str = "--disable-gpu --disable-software-rasterizer";
+/// then, not 78, and it stays out of the game's way. What is left of that process
+/// and the network's then lives in the browser's own, and none waits for a crash:
+/// 20 to 26 MB less, and every tool as fast (laptop, PoE 1).
+const NO_CARD: &str = "--disable-gpu --disable-software-rasterizer --in-process-gpu --enable-features=NetworkServiceInProcess2 --disable-breakpad";
 /// Our own pages play a whisper's or a live search's sound before the first click,
 /// as in today's app. Only in their folder: the trade site and the sign-in have
 /// another, and a site inside a tool is silent until it is clicked
