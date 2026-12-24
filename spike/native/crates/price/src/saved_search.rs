@@ -175,8 +175,8 @@ fn name_from_url(url: &str) -> String {
 /// "+#% to Fire Resistance" as "Fire Resistance".
 pub fn short_label(text: &str) -> String {
     static NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[+-]?#%?").unwrap());
-    static LEAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(to|increased|total) ").unwrap());
-    static ADDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^Adds to ").unwrap());
+    static LEAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i-u)^(to|increased|total) ").unwrap());
+    static ADDS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i-u)^Adds to ").unwrap());
     let bare = NUMBER.replace_all(text, " ").split_whitespace().collect::<Vec<_>>().join(" ");
     let bare = ADDS.replace(&bare, "Adds ").into_owned();
     let bare = LEAD.replace(&bare, "").into_owned();
