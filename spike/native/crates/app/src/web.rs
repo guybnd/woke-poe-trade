@@ -24,6 +24,10 @@ fn login_file() -> PathBuf { paths::kept().join("login.bin") }
 /// Both windows share it, so the trade site is signed in too.
 fn data_folder() -> PathBuf { paths::kept().join("web") }
 
+/// The client's calls go with the kept login.
+pub fn give_login(client: &Client) {
+    if let Some(kept) = vault::load(&login_file()).and_then(Secret::new) { client.set_session(Some(&kept)) }
+}
 /// Forgets the login: the kept one, and all the browser window kept.
 pub fn sign_out() -> std::io::Result<()> {
     vault::forget(&login_file())?;
@@ -81,7 +85,7 @@ impl Web {
 
     /// The game's client: from here on its calls go with the kept login.
     pub fn connected(&mut self, client: &Client) {
-        if let Some(kept) = vault::load(&login_file()).and_then(Secret::new) { client.set_session(Some(&kept)) }
+        give_login(client);
         self.client = Some(client.clone());
     }
     /// The game closed.
