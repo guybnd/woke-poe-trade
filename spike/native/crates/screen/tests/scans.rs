@@ -12,11 +12,11 @@ fn load(file: &str) -> Image { picture::decode(&std::fs::read(at("testing/fixtur
 fn combos() -> Image { load("screens/runeshape-combos-1080p.png") }
 fn blank() -> Image { Image { w: 1280, h: 720, data: vec![20; 1280 * 720 * 4].into() } }
 
-struct Fake { img: Mutex<Image>, mouse: Mutex<(i32, i32)>, active: Mutex<bool>, shots: AtomicUsize, parts: Mutex<Vec<Rect>>, rests: AtomicUsize }
+struct Fake { img: Mutex<Image>, mouse: Mutex<(i32, i32)>, active: Mutex<bool>, focused: Mutex<bool>, shots: AtomicUsize, parts: Mutex<Vec<Rect>>, rests: AtomicUsize }
 impl Game for Fake {
     fn bounds(&self) -> Option<Rect> { let i = self.img.lock().unwrap(); Some(Rect { x: 0, y: 0, w: i.w, h: i.h }) }
     fn active(&self) -> bool { *self.active.lock().unwrap() }
-    fn focused(&self) -> bool { self.active() }
+    fn focused(&self) -> bool { self.active() && *self.focused.lock().unwrap() }
     fn shot(&self, part: Rect) -> Result<Image, String> { self.shots.fetch_add(1, Ordering::SeqCst); self.parts.lock().unwrap().push(part); Ok(self.img.lock().unwrap().crop(part)) }
     fn cursor(&self) -> (i32, i32) { *self.mouse.lock().unwrap() }
     fn rest(&self) { self.rests.fetch_add(1, Ordering::SeqCst); }
@@ -30,7 +30,7 @@ fn desk(img: Image, minute: u64) -> Desk { desk_with(img, minute, model().into()
 fn model() -> PathBuf { at("renderer/public/data/ocr/poe.traineddata") }
 fn desk_with(img: Image, minute: u64, reader: Ocr) -> Desk {
     let one = ONE.lock().unwrap_or_else(|e| e.into_inner());
-    let game = Arc::new(Fake { img: Mutex::new(img), mouse: Mutex::new((5, 5)), active: Mutex::new(true), shots: AtomicUsize::new(0), parts: Mutex::default(), rests: AtomicUsize::new(0) });
+    let game = Arc::new(Fake { img: Mutex::new(img), mouse: Mutex::new((5, 5)), active: Mutex::new(true), focused: Mutex::new(true), shots: AtomicUsize::new(0), parts: Mutex::default(), rests: AtomicUsize::new(0) });
     let said = Said::default();
     let to = said.clone();
     let emit = Arc::new(move |name: &str, v: Value| {
@@ -347,4 +347,37 @@ fn something_new_is_read_soon() {
     // The look that saw it first, and the one that read it.
     let gap = at[at.len() - 1] - at[at.len() - 2];
     assert!(gap < Duration::from_millis(380), "{gap:?}");
+}
+
+#[test]
+fn with_the_app_open_over_the_game_what_was_read_stays() {
+    let d = desk(combos(), 60_000);
+    d.ask("runeshape-scan-start", json!({}));
+    wait("a reading", || d.count("reading") == 1);
+    // The app's own window lies on the panel, and its Esc closes that.
+    *d.game.focused.lock().unwrap() = false;
+    d.show(blank());
+    d.screen.input(Input::Key { key: Key::Esc, held: false });
+    let shots = d.shots();
+    nap(1000);
+    assert_eq!((d.count("reading"), d.count("clear"), d.shots() - shots <= 1), (1, 0, true));
+    d.show(combos());
+    *d.game.focused.lock().unwrap() = true;
+    nap(900);
+    assert_eq!((d.count("reading"), d.count("clear")), (1, 0));
+    // Back in the game it's looked at as ever.
+    d.show(blank());
+    wait("the marks go", || d.count("clear") == 1);
+}
+
+#[test]
+fn labels_read_again_off_the_same_screen_leave_the_marks_up() {
+    let d = desk(load("screens/essence-real-17.png"), 60_000);
+    let was = d.ask("essence-scan-once", json!({}));
+    assert!(!was["labels"].as_array().unwrap().is_empty());
+    let (_marks, hides) = mark(&d, vec![Rect { x: 1700, y: 60, w: 200, h: 80 }]);
+    assert_eq!((d.ask("essence-scan-once", json!({})), hides.load(Ordering::SeqCst)), (was.clone(), 0));
+    // One spot of the game is another: read anew, without them.
+    d.game.img.lock().unwrap().fill(Rect { x: 40, y: 1300, w: 3, h: 3 }, None);
+    assert_eq!((d.ask("essence-scan-once", json!({})), hides.load(Ordering::SeqCst)), (was, 1));
 }
