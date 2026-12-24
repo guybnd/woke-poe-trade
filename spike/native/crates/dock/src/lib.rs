@@ -233,7 +233,10 @@ pub(crate) fn price(text: &str, poe2: bool, z: f32) -> Div {
 /// Keys as caps: "Alt + M".
 pub fn caps(keys: &str, z: f32) -> Div {
     div().flex().gap(px(3. * z)).children(keys.split(" + ").map(|k| {
-        div().num(XS * z).line_height(px(14. * z)).px(px(5. * z)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).text_color(FG).child(k.to_string())
+        div().num(XS * z).line_height(px(14. * z)).px(px(5. * z)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).text_color(FG).flex().items_center().gap(px(3. * z))
+            .children(k.eq_ignore_ascii_case("wheel").then(|| div().relative().w(px(9. * z)).h(px(12. * z)).rounded(px(4. * z)).border_1().border_color(Rgba { a: 0.75, ..FG })
+                .child(div().absolute().left(px(2.5 * z)).top(px(1.5 * z)).w(px(2. * z)).h(px(3. * z)).rounded(px(1. * z)).bg(ACCENT))))
+            .child(k.to_string())
     }))
 }
 
