@@ -14,6 +14,35 @@ for (const name of ['appData', 'documents', 'crashDumps', 'logs']) {
   app.setPath(name, dir)
 }
 app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1')
+// DIAG: every call and event that shows, hides or focuses the overlay.
+const T = (m) => { process.stdout.write(`@${Date.now()} APP ${m}\n`) }
+const from = () => new Error().stack.split('\n').slice(3, 8).map(l => l.trim().replace(/^at /, '').replace(/\(.*[\\/]/, '(')).join(' < ')
+const NAMES = { 1: 'ATTACH', 2: 'FOCUS', 3: 'BLUR', 4: 'DETACH', 6: 'MOVERESIZE' }
+const dlopen = process.dlopen
+process.dlopen = function (module, file, ...rest) {
+  const r = dlopen.call(this, module, file, ...rest)
+  if (String(file).includes('overlay-window')) {
+    const real = module.exports
+    module.exports = {
+      ...real,
+      start: (h, t, cb) => real.start(h, t, (e) => { T(`native ${NAMES[e.type] ?? e.type} {`); cb(e); T('}') }),
+      focusTarget: () => { T(`focusTarget < ${from()}`); real.focusTarget() }
+    }
+  }
+  return r
+}
+app.on('browser-window-created', (_e, w) => {
+  T(`window created ${w.id}`)
+  for (const name of ['hide', 'show', 'showInactive', 'focus', 'setIgnoreMouseEvents', 'setAlwaysOnTop']) {
+    const real = w[name].bind(w)
+    w[name] = (...a) => { T(`${w.id}.${name}(${a.join()}) vis=${w.isVisible()} < ${from()}`); const r = real(...a); T(`${w.id}.${name} done vis=${w.isVisible()}`); return r }
+  }
+  const isFocused = w.isFocused.bind(w)
+  w.isFocused = () => { const r = isFocused(); T(`${w.id}.isFocused() = ${r}`); return r }
+  for (const e of ['focus', 'blur', 'show', 'hide']) w.prependListener(e, () => T(`${w.id} event ${e}`))
+  w.webContents.on('focus', () => T(`${w.id} page focus`))
+  w.webContents.on('blur', () => T(`${w.id} page blur`))
+})
 require('./main.js')
 
 const page = () => BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('/index.html'))
@@ -49,7 +78,7 @@ const doors = {
     return true
   },
   // Asks Windows for the front, as the app does. Windows may say no.
-  async askFront () { page().focus(); return true },
+  async askFront () { T('askFront'); page().focus(); return true },
   async quit () { setTimeout(() => app.quit(), 50); return true }
 }
 app.whenReady().then(() => {

@@ -41,6 +41,9 @@ static struct ow_overlay_window overlay_info = {
 };
 
 static VOID CALLBACK hook_proc(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD);
+static long long diag_now(void) { FILETIME f; GetSystemTimePreciseAsFileTime(&f); return (long long)((((unsigned long long)f.dwHighDateTime << 32 | f.dwLowDateTime) / 10000ULL) - 11644473600000ULL); }
+static FILE* diag_file = NULL;
+#define DIAG(...) do { if (!diag_file) { char* p = getenv("WOKE_DIAG"); if (p) diag_file = fopen(p, "a"); } if (diag_file) { fprintf(diag_file, "@%lld C ", diag_now()); fprintf(diag_file, __VA_ARGS__); fprintf(diag_file, "\n"); fflush(diag_file); } } while (0)
 
 static bool has_uipi_access(HWND hwnd) {
   SetLastError(ERROR_SUCCESS);
@@ -140,6 +143,7 @@ static void handle_movesize_event(struct ow_target_window* target_info) {
 
 static void check_and_handle_window(HWND hwnd, struct ow_target_window* target_info) {
   // ignore fake ghost windows
+  DIAG("check hwnd=%p target=%p focused=%d hung=%d", hwnd, target_info->hwnd, target_info->is_focused, IsHungAppWindow(hwnd));
   if (IsHungAppWindow(hwnd)) {
     return;
   }
@@ -280,13 +284,15 @@ static VOID CALLBACK hook_proc(
     //         Windows sends EVENT_SYSTEM_FOREGROUND for them but MAY NOT actually
     //         focus window, so the focus is left on previous foreground window,
     //         but from the point of hook we think that focus is changed.
+    HWND diag_fg = GetForegroundWindow();
+    DIAG("event %lx hwnd=%p front=%p age=%ld", event, hwnd, diag_fg, (long)(GetTickCount() - dwmsEventTime));
     if (GetForegroundWindow() == hwnd) {
       // printf("[1] EVENT_SYSTEM_FOREGROUND: OK, hwnd == GetForegroundWindow\n");
     } else {
       if (MSAA_check_window_focused_state(hwnd)) {
         // printf("[2] EVENT_SYSTEM_FOREGROUND: OK, GetForegroundWindow corrected by MSAA\n");
       } else {
-        // printf("[2] EVENT_SYSTEM_FOREGROUND: FALSE POSITIVE\n");
+        DIAG("event dropped hwnd=%p front now=%p", hwnd, GetForegroundWindow());
 
         return;
       }
@@ -301,6 +307,7 @@ static VOID CALLBACK hook_proc(
 static VOID CALLBACK foreground_timer_proc(HWND _hwnd, UINT msg, UINT_PTR timerId, DWORD dwmsEventTime)
 {
   HWND system_foreground = GetForegroundWindow();
+  if (foreground_window != system_foreground) DIAG("timer sees front=%p, known=%p, msaa=%d", system_foreground, foreground_window, MSAA_check_window_focused_state(system_foreground));
 
   if (
     foreground_window != system_foreground &&

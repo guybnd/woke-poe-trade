@@ -82,6 +82,7 @@ async function run (game, deskExe) {
   for (const f of ['main.js', 'vision.js', 'picture.js']) fs.copyFileSync(path.join(mainDir, 'dist', f), path.join(appDir, f))
   fs.cpSync(path.join(root, 'renderer/dist'), appDir, { recursive: true })
   fs.cpSync(path.join(mainDir, 'native'), path.join(appDir, 'native'), { recursive: true, filter: f => !/[\\/](source|linux-x64)$/.test(f) })
+  if (process.env.STRESS) fs.copyFileSync(path.join(here, 'logging.node'), path.join(appDir, 'native/overlay-window/prebuilds/win32-x64/electron-overlay-window.node'))
   fs.copyFileSync(path.join(here, 'probe.cjs'), path.join(appDir, 'probe.cjs'))
   const settings = path.join(data, 'appData/woke-poe-trade/apt-data')
   fs.mkdirSync(settings, { recursive: true })
@@ -89,7 +90,7 @@ async function run (game, deskExe) {
 
   console.log(`\n${title}${hidden ? ' (hidden desktop)' : ''}`)
   let failed = 0
-  const check = (ok, what, more = '') => { if (!ok) failed++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${ok || !more ? '' : `: ${more}`}`) }
+  const check = (ok, what, more = '') => { if (!ok) failed++; console.log(`@${Date.now()} ${ok ? 'ok   ' : 'WRONG'} ${what}${ok || !more ? '' : `: ${more}`}`) }
 
   const desk = spawn(deskExe, [], { stdio: ['pipe', 'pipe', 'inherit'] })
   const lines = readline.createInterface({ input: desk.stdout })[Symbol.asyncIterator]()
@@ -97,6 +98,7 @@ async function run (game, deskExe) {
   const ask = async (...parts) => {
     if (stopped) throw new Error('stopped by Ctrl+C')
     if (deskLost) throw new Error('the stand-in stopped answering')
+    if (!['windows', 'inFront', 'got', 'held', 'picture'].includes(parts[0])) console.log(`@${Date.now()} DO ${parts[0]} ${parts[0] === 'item' ? '' : parts.slice(1).join(' ')}`)
     desk.stdin.write(parts.join('\t') + '\n')
     // An answer that comes late would be taken for the next one's: give up on it.
     const { value } = await within(10000, parts[0], lines.next()).catch(e => { deskLost = true; throw e })
@@ -105,7 +107,7 @@ async function run (game, deskExe) {
     return answer.ok
   }
   const start = () => spawn(path.join(mainDir, 'node_modules/electron/dist/electron.exe'), [appDir], {
-    env: { ...process.env, WOKE_GAME_TEST_DATA: data, ELECTRON_RUN_AS_NODE: undefined, VITE_DEV_SERVER_URL: '' }, stdio: ['ignore', 'pipe', 'pipe']
+    env: { ...process.env, WOKE_GAME_TEST_DATA: data, WOKE_DIAG: path.join(dir, 'c.log'), ELECTRON_RUN_AS_NODE: undefined, VITE_DEV_SERVER_URL: '' }, stdio: ['ignore', 'pipe', 'pipe']
   })
   let app = start()
   let log = ''
@@ -194,6 +196,23 @@ async function run (game, deskExe) {
     await ask('move', 'game', ...at(200, 100, 1160, 640))
     await expect('the overlay follows a resize', onGame)
 
+    if (process.env.STRESS) {
+      const load = Array.from({ length: Number(process.env.LOAD) }, () => spawn(process.execPath, ['-e', 'const e = Date.now() + 240000; while (Date.now() < e);'], { stdio: 'ignore' }))
+      const quick = async (what, i, f) => { const end = Date.now() + 1500; let r; while ((r = await f()) !== true && Date.now() < end) await wait(5); if (r !== true) check(false, `${what} #${i}`, JSON.stringify(r)); return r === true }
+      try {
+        await ask('open', 'other', 'Some other program', ...at(400, 200, 600, 400)); await ask('front', 'game'); await quick('back', -1, onGame)
+        for (let i = 0; i < 300; i++) {
+          await ask('press', i % 3 ? 'Shift+Space' : 'Ctrl+D')
+          await until(() => inFront('app'), 1000)
+          if (await ask('inFront') === 'app') { await ask('press', 'Escape'); await quick('game in front', i, () => inFront('game')) }
+          await wait([0, 30, 100, 200, 250][i % 5])
+          await ask('front', 'other'); await quick('HIDE', i, gone)
+          await ask('front', 'game'); await quick('back', i, onGame)
+        }
+      } finally { load.forEach(l => l.kill()) }
+      return failed
+    }
+
     await ask('got', 'game')
     await ask('press', 'Shift+Space')
     await expect('Shift + Space opens the overlay and gives it focus', () => inFront('app'))
@@ -277,6 +296,6 @@ async function run (game, deskExe) {
     if (desk.exitCode === null) desk.kill()
   }
   console.log(failed ? `${failed} wrong` : 'all right')
-  if (failed) console.log(log.slice(-2500))
+  console.log(log); if (process.env.STRESS) console.log(fs.readFileSync(path.join(dir, 'c.log'), 'utf8'))
   return failed
 }

@@ -54,6 +54,27 @@ public static class Desk {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText (IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] static extern bool EnumWindows (EnumProc f, IntPtr l);
 
+  // DIAG
+  [StructLayout(LayoutKind.Sequential)] struct GUI { public int size; public uint flags; public IntPtr active, focus, capture, menu, move, caret; public RECT r; }
+  [DllImport("user32.dll")] static extern bool GetGUIThreadInfo (uint t, ref GUI g);
+  [DllImport("user32.dll")] static extern bool IsHungAppWindow (IntPtr h);
+  static string Name (IntPtr h) { return h == IntPtr.Zero ? "none" : h.ToInt64().ToString("x") + "/" + PidOf(h) + "/" + TitleOfSafe(h); }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int InternalGetWindowText (IntPtr h, StringBuilder s, int n);
+  static string TitleOfSafe (IntPtr h) { if (!Ours(h)) return "not ours"; var s = new StringBuilder(64); InternalGetWindowText(h, s, 64); return s.ToString(); }
+  static long Now () { return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; }
+  static void Watch () {
+    string last = "";
+    while (true) {
+      IntPtr f = GetForegroundWindow(); string now = "front=" + Name(f) + " hung=" + IsHungAppWindow(f);
+      if (appPid != 0) EnumWindows(delegate (IntPtr h, IntPtr l) {
+        if (PidOf(h) != appPid || (GetWindowLongPtr(h, -20).ToInt64() & 8) == 0 || TitleOfSafe(h) != "Woke PoE Trade") return true;
+        uint pid; var g = new GUI(); g.size = Marshal.SizeOf(typeof(GUI)); GetGUIThreadInfo(GetWindowThreadProcessId(h, out pid), ref g);
+        now += " | overlay " + h.ToInt64().ToString("x") + " vis=" + IsWindowVisible(h) + " active=" + Name(g.active) + " focus=" + Name(g.focus); return true;
+      }, IntPtr.Zero);
+      if (now != last) { Console.Error.WriteLine("@" + Now() + " WIN " + now); last = now; }
+      Thread.Sleep(2);
+    }
+  }
   static readonly Dictionary<string, Win> wins = new Dictionary<string, Win>();
   static Form pump;
   static IntPtr frontBefore;
@@ -151,6 +172,7 @@ public static class Desk {
     // Ctrl+C ends the test, which then closes our input: tidy up first.
     Console.CancelKeyPress += delegate (object o, ConsoleCancelEventArgs e) { e.Cancel = true; };
     frontBefore = GetForegroundWindow();
+    var watch = new Thread(Watch); watch.IsBackground = true; watch.Start();
     pump = new Form(); IntPtr force = pump.Handle; // never shown
     var reader = new Thread(delegate () {
       string line;
