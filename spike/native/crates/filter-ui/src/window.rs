@@ -108,6 +108,8 @@ impl Editor {
         let finder = cx.new(|cx| Finder::new(&p, &find, window, cx));
         Editor { p, pages: HashMap::new(), ask, share, tour, find, finder, focus: cx.focus_handle(), had: false, toast: None, toast_at: std::time::Instant::now(), toasts: 0, then: None, small: false, sized: false, _subs: subs }
     }
+    /// The window was closed: it doesn't take the keyboard back, or every key would end in nothing.
+    pub fn put_away(&mut self) { self.had = false }
     pub fn filter(&self) -> &Entity<Filter> { &self.p.filter }
     pub fn search_box(&self) -> &Entity<Field> { &self.find }
     pub fn nav(&self) -> &Entity<Nav> { &self.p.nav }

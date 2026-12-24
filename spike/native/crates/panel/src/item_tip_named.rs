@@ -360,6 +360,7 @@ mod tests {
     #[test]
     fn where_a_gem_comes_from() {
         assert!(DROPS.is_sorted_by_key(|d| d.0));
+        crate::item_tip::set_data_root(public());
         read(false);
         let from = |n: &str| source(n, &TEXTS.get().unwrap().sources);
         assert_eq!(from("Fireball").as_deref(), Some("Sold by Nessa, Act 1"));

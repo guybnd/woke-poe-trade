@@ -661,10 +661,17 @@ impl Tools {
                 cx.emit(ToolsEvent::Dock(what))
             }
             Heard::Said(Said::ToGame) => cx.emit(ToolsEvent::ToGame),
-            Heard::Said(Said::Showing { kinds, took, .. }) => if self.seen && w.held.ready() && self.trying.is_none() && w.shown != kinds {
-                if kinds.len() > w.shown.len() && let Some(t) = self.opened.take() { cx.emit(ToolsEvent::Log(format!("tools: drawn {} ms after it was opened{}", t.elapsed().as_millis(), took.map(|t| format!(", {t}")).unwrap_or_default()))) }
+            Heard::Said(Said::Showing { kinds, .. }) => if self.seen && w.held.ready() && self.trying.is_none() && w.shown != kinds {
                 w.shown = kinds;
                 self.ask();
+            },
+            Heard::Said(Said::Filled { kind, empty, took }) => if self.trying.is_none() {
+                let line = match self.opened.take_if(|_| !empty) {
+                    Some(t) => format!("tools: drawn {} ms after it was opened ({kind}), {took}", t.elapsed().as_millis()),
+                    None if empty => format!("tools: still empty 2 s after it came up ({kind}), {took}"),
+                    None => return,
+                };
+                cx.emit(ToolsEvent::Log(line));
             },
             // Its settings follow; the window doesn't wait for them.
             Heard::Said(Said::Opened { id: tool, kind }) => {

@@ -375,8 +375,31 @@
     for (const kind of now) if (!asked.has(kind)) tellApp({ open: kind })
     asked = now
   }
+  // For the log: a window that came up with something to read in it, or still has nothing
+  // after a while. One of that says what went wrong meanwhile.
+  const EMPTY_AFTER = 2000
+  const filled = new Set()
+  const empty = new Map()
+  const wrong = []
+  window.addEventListener('error', e => { if (empty.size) wrong.push(e.message || e.target?.src || e.target?.href) }, true)
+  window.addEventListener('unhandledrejection', e => { if (empty.size) wrong.push(e.reason) })
+  function contents (kinds) {
+    for (const kind of filled) if (!kinds.includes(kind)) filled.delete(kind)
+    for (const [kind, wait] of empty) if (!kinds.includes(kind)) { clearTimeout(wait); empty.delete(kind) }
+    for (const kind of kinds) {
+      if (filled.has(kind) || native.includes(kind)) continue
+      const says = () => document.querySelector(`#overlay-window > [data-wm-type="${kind}"]`)?.textContent.trim()
+      if (says()) {
+        clearTimeout(empty.get(kind))
+        empty.delete(kind)
+        filled.add(kind)
+        tellApp({ came: kind, took: took() })
+      } else if (!empty.has(kind)) {
+        empty.set(kind, post(() => { if (!says()) tellApp({ empty: kind, took: [took(), ...wrong.splice(0).map(String)].join('; ') }) }, EMPTY_AFTER))
+      }
+    }
+  }
   let last = ''
-  let showed = 0
   let held = false
   let due = 0
   function tell () {
@@ -386,12 +409,12 @@
     askedFor()
     // Held: a window being dragged moves faster than its place is told.
     const kinds = shown()
+    contents(kinds)
     const now = { shown: kinds, spots: held ? null : spots() }
     const text = JSON.stringify(now)
     if (text === last) return
     last = text
-    tellApp(kinds.length > showed ? { ...now, took: took() } : now)
-    showed = kinds.length
+    tellApp(now)
   }
   const soon = () => { due ||= requestAnimationFrame(tell) }
   const grown = new ResizeObserver(soon)
