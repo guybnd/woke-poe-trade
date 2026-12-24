@@ -29,6 +29,11 @@ function stir () {
   }, 1)
 }
 
+// Files being read as the app starts: done.
+export function started (then: () => void, quiet = 0) {
+  real(() => { if (quiet >= 3 && !onDisk()) then(); else started(then, onDisk() ? 0 : quiet + 1) }, 2)
+}
+
 // Done when nothing waits any more and no file is being read or written, six
 // looks in a row.
 export function settled (then: () => void, quiet = 0) {
