@@ -2,3 +2,4 @@
 - Alerts: their sounds wait until your PC is ready to play them, so the first one isn't lost.
 - Live searches: one result is no longer counted twice.
 - Trades: after a restart, the newest buyer is on top of the messages.
+- Run timer: opening it from All tools while the Campaign icon shows now opens its splits. Before, nothing came up. Shutting the splits no longer takes the timer away: its strip is still there in your hideout.

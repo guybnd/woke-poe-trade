@@ -1,5 +1,5 @@
 <template>
-  <Widget :config="config" move-handles="corners" :inline-edit="false" :readonly="true">
+  <Widget :config="config" move-handles="corners" :inline-edit="false" :readonly="true" @open="onOpen">
     <!-- With the campaign tracker placed, the run time is in its icon. -->
     <DockItem :menu="dockMenu" id="run-timer" title="Run timer" :show="!docked && !!run && !run.finished"
       :badge="delta != null ? formatDelta(delta) : null" :tone="delta == null ? 'accent' : delta <= 0 ? 'up' : 'down'"
@@ -285,6 +285,31 @@ const docked = computed(() => {
   // Past the campaign: nothing from the timer either. While levelling, it shows
   // on its own only where the campaign icon doesn't (hideouts, maps).
   return campaign.state?.asleep === true || dockIconShowing('campaign')
+})
+
+// Docked, only the splits can show, so a click that opens the window opens them.
+// Shutting them puts the window back as it was: shut when it was opened by hand,
+// else open with nothing to see, so its strip is there where the campaign icon
+// isn't. A click on its icon, which shuts an open window, opens the splits then.
+function pastCampaign () {
+  const campaign = AppConfig().widgets.find(w => w.wmType === CAMPAIGN_TYPE) as CampaignWidget | undefined
+  return campaign?.state?.asleep === true
+}
+let byHand = false
+let back = false
+function onOpen () { if (docked.value && !back) props.config.expanded = true }
+watch(() => props.config.wmWants, (wants) => {
+  if (wants === 'show') {
+    if (!back) byHand = docked.value
+    back = false
+    return
+  }
+  const { expanded } = props.config
+  // Past the campaign no strip is coming back.
+  if (!docked.value || (expanded && (byHand || pastCampaign()))) return
+  back = true
+  props.config.expanded = !expanded
+  wm.show(props.config.wmId)
 })
 
 const tab = shallowRef<'splits' | 'timeline' | 'history'>('splits')
