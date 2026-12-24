@@ -4,14 +4,14 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 
 | Group | Rows |
 |---|---|
-| a: needs no Windows test | 3 |
-| b: can be scripted | 107 |
+| a: needs no Windows test | 4 |
+| b: can be scripted | 118 |
 | c: needs a person at the laptop | 7 |
 | d: needs the real game or Guy's sign-in | 12 |
 
-**a** (3): First-day prices, PoE 2 filter names, Not needed in native.
+**a** (4): First-day prices, PoE 2 filter names, Not needed in native, What's new at each release.
 
-**b** (107): Price check window, Price check size, League choice, League list, Private league, Price check settings, Price check switches, Listing texts, Trade allowance, Kept tooltips, Tooltips by name, Small price check bits, Trade site down, Search errors, 24 h prices, Your listed price, Magic item bases, Unidentified chip, Uniques by name, Craft button, Number tiles, Gem tooltips, Disenchant verdict, Filter step on uniques, Filter chip menu, poe.ninja card, Map and item strips, Jewel and ring pickers, Cluster jewels, Mageblood, Mod tiers, Save search, Unidentified uniques, Filter window, Filter editor, Filter editor keys, Alt + F card, Filter in Ctrl + Space, Small filter bits, Filter notices, Filter price refresh, Old price warning, Auto strictness, Area level, Filter in the game folder, Reload filter, Filter warnings, Filter settings page, Sound packs, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Stacked decks, Tool data, F5 and zoom in tools, App in a browser tab, Pop-ups with no tool open, Game log, Sessions, Trades, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, New league items, Screenshots, Ctrl + W, Tips and tours, Hovered item keys, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Mouse Back, Dock layout, Pins, Dock cards, Notes over the game, What's new, First-run help, All tools search, Dock size and theme, Wickerman icon, Filter dock icon, Cut-off names on the toolbar, Map mods off the screen, Build on the tree, Atlas tree, Scan tooltips, Quick rescans.
+**b** (118): Price check window, Price check size, League choice, League list, Private league, Price check settings, Price check switches, Listing texts, Trade allowance, Kept tooltips, Tooltips by name, Small price check bits, Trade site down, Search errors, 24 h prices, Your listed price, Magic item bases, Unidentified chip, Uniques by name, Craft button, Number tiles, Gem tooltips, Disenchant verdict, Filter step on uniques, Filter chip menu, poe.ninja card, Map and item strips, Jewel and ring pickers, Cluster jewels, Mageblood, Mod tiers, Save search, Unidentified uniques, Filter window, Filter editor, Filter editor keys, Alt + F card, Filter in Ctrl + Space, Small filter bits, Filter notices, Filter price refresh, Old price warning, Auto strictness, Area level, Filter in the game folder, Reload filter, Filter warnings, Filter settings page, Sound packs, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Stacked decks, Tool data, F5 and zoom in tools, App in a browser tab, Pop-ups with no tool open, Game log, Sessions, Trades, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, New league items, Screenshots, Ctrl + W, Tips and tours, Hovered item keys, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Dock layout, Dock cards, Mouse Back, Pins, Notes over the game, What's new, First-run help, All tools search, Dock size and theme, Wickerman icon, Filter dock icon, Cut-off names on the toolbar, Map mods off the screen, Build on the tree, Atlas tree, Scan tooltips, Quick rescans, Keys in price boxes, Exchange and Bulk stay, Nightmare by your numbers, Your own Stacked Deck results, Wiki in Item info, Your prices as a check, Item menu on every name, Prices in on poe.ninja prices, Undo after Exclude, Small toolbar bits, Save from poe.re.
 
 **c** (7): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon.
 
@@ -26,6 +26,7 @@ On the devbox, no Windows.
 | `first-day-prices` | First-day prices | a | PoE 1 | test | none | `crates/loot/tests/compose.rs` (its `day1` cases) builds the whole filter from the built-in first-day list and compares it with today's. The list is compiled into the program, so no Windows file is read. |  | nothing |
 | `poe-2-filter-names` | PoE 2 filter names | a | PoE 2 | test | none | `crates/loot/tests/compose.rs` (PoE 2) compares the whole written filter, names left out included, with today's. Only text is made; no window, key or Windows file. |  | nothing |
 | `not-needed-in-native` | Not needed in native | a | both | test | none | Nothing is built for this row: it lists parts of today's app that exist only because of Electron. There is nothing to run. |  | nothing |
+| `what-s-new-at-each-release` | What's new at each release | a | both | test | none | A test or the packaging compares crates/dock/data with the app's own list of news. |  | nothing |
 
 ## Run `check`
 
@@ -71,6 +72,15 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `shared-trade-limit` | Shared trade limit | b | both | script | Eight price checks in a row, then open Trade searches and refresh. | `js`: the page's count includes the price check's calls; nothing is sent past the limit of the made-up answers. |  | nothing |
 | `screenshots` | Screenshots | b | both | script | Price check pinned; send Win + Shift + S, wait, Escape; then Print Screen; then bring another window to the front. | Log `a screen snip: the overlay stays`, `the screen snip is over`; the picture on the clipboard has the panel in it; behind another program it's hidden. |  | nothing |
 | `ctrl-w` | Ctrl + W | b | both | script | Ctrl + W in the price check, in the filter editor, in a tool. | Each shuts that window only; the game got no key (`got`). |  | nothing |
+| `keys-in-price-boxes` | Keys in price boxes | b | both | script | Click into a mod's minimum, Up, Down, Escape; roll the wheel down the list with the mouse over the boxes; the wheel on How many. | The number goes up and back, the check stays open; a scroll changes no number; How many steps by one lot. |  | nothing |
+| `exchange-and-bulk-stay` | Exchange and Bulk stay | b | both | script | Tick Bulk, search, press the round arrow. PoE 1: check a map and search. | Bulk is still ticked; Exchange is still there beside the map's listings. |  | nothing |
+| `nightmare-by-your-numbers` | Nightmare by your numbers | b | PoE 1 | script | Settings with own numbers in Boss runs; check a nightmare map. | Picture: Worth running changes with those numbers. |  | nothing |
+| `your-own-stacked-deck-results` | Your own Stacked Deck results | b | PoE 1 | script | Settings with 500 decks of your own; check a Stacked Deck. | Picture: the verdict names your own results. |  | nothing |
+| `wiki-in-item-info` | Wiki in Item info | b | both | script | Right-click a unique in Related, Wiki. | Item info opens on its wiki tab; no browser starts. |  | nothing |
+| `your-prices-as-a-check` | Your prices as a check | b | both | script | A kept day of prices far from poe.ninja's made-up one; check the item. | Picture: the price is marked as doubtful, as today. |  | nothing |
+| `item-menu-on-every-name` | Item menu on every name | b | both | script | Right-click an item's name in a strip, a card and the unidentified list. | The same menu each time. |  | nothing |
+| `prices-in-on-poe-ninja-prices` | Prices in on poe.ninja prices | b | both | script | Right-click the poe.ninja price, pick another currency. | Every price in the check follows. |  | nothing |
+| `undo-after-exclude` | Undo after Exclude | b | PoE 2 | script | Trade allowance card: Exclude a tab, press Undo. | The tab is back in the list and in `config.json`. |  | nothing |
 
 ## Run `check-bad`
 
@@ -115,6 +125,10 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `app-log` | App log | b | both | script | Settings › Debug: turn Log keys on, press three keys, copy the log. | `native-log.txt` and the page show the same lines, one for each key; off again: no more. |  | nothing |
 | `performance-page` | Performance page | b | both | script | Open Settings › Performance, wait 5 s. | `js`: memory and time numbers that aren't 0 or NaN; picture. |  | nothing |
 | `tips-and-tours` | Tips and tours | b | both | script | Turn Tips off on Settings, hover icons and buttons, open the filter editor for the first time; on again. | Pictures: no tips and no tour while off, both back when on, also after a restart. |  | nothing |
+| `tool-hotkeys/switched-off` | Tool hotkeys | b | both | script | Switch a tool off that the price check shows (PoE 1: Stacked decks, Nightmare; both: Craft), check an item of its kind; on again. | Pictures: its card, strip or button is gone, then back. |  | nothing |
+| `map-and-item-strips/one-set` | Map and item strips | b | both | script | Rate a mod in the Map mods page, check a map (PoE 2: waystone) with it; change the rating in the price check, look at the page; restart. | Both show the same rating each time, also after the restart. |  | nothing |
+| `look-settings/motion` | Look settings | b | both | script | Animations off, then with Windows' own Animation effects off instead: open a check, the filter's Preview, a group with nothing ticked. Own colours: look at the icons over the game. A note with Undo at Panel size 160 %. | Two shots 200 ms apart are the same; the icons wear the colours, their cards don't; the note is as big as the panels. |  | nothing |
+| `tips-and-tours/map` | Tips and tours | b | both | script | New profile, a map line in Client.txt, three checks by the hotkey; then a hideout line and one more. | No tip or tour in the map; both in the hideout. |  | nothing |
 
 ## Run `import`
 
@@ -170,6 +184,9 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `tool-hotkeys/expedition-key` | Tool hotkeys | b | PoE 2 | script | Give Expedition mode a key (`woke-runeshape-scan`'s own) and press it twice with the stand-in in front. | `front` stays true; no window opens; `runeshape-scan-status` says running, then not. |  | nothing |
 | `tool-hotkeys/odd-keys` | Tool hotkeys | b | both | script | Keys on Caps Lock and Numpad + - * / . ; press each with Num Lock on, then off. | Log `hotkey …` for each press, no `hotkeys taken:`; Caps Lock's light does the same as with today's app. |  | nothing |
 | `taken-key-warning/goes` | Taken key warning | b | both | script | The small program holds a key of the settings, then lets go; bring another program to the front and the stand-in back, without a restart. | Pictures: the warning on the Toolkit icon, then none. |  | nothing |
+| `overlay-on-the-game/other-program` | Overlay on the game | d | both | script | With a check open and not pinned, bring another program to the front; then press the check key in the game and go to the other program before the copy is back. | The check is gone from over the other program; log `the item for … is dropped: another program is in front`; that program gets its clicks. |  | nothing |
+| `overlay-on-the-game/same-name` | Overlay on the game | d | both | script | Two stand-ins of the game's name, one of them a folder window called `Path of Exile`; go from one to the other. | The overlay and hotkeys follow the game's own window, never the folder. |  | nothing |
+| `app-log/other-program` | App log | b | both | script | Log keys on: press keys in the game and in another program; look at the log file and make a report; turn it off and press again. | On screen the other program's keys start with `outside the game:`; the log file and the report have none of them; nothing is heard once it's off. |  | nothing |
 | `overlay-on-the-game/refused` | Overlay on the game | d | both | script | Make Windows refuse the front (`LockSetForegroundWindow` from the stand-in), open the overlay from the app, not by a hotkey; press the check key, then the overlay key; do it again and bring another program to the front. | Log `Windows refused to change who is in front`, then `hotkey …` for each press; the overlay key shuts the overlay; no hotkey works in the other program. |  | nothing |
 | `mouse-back` | Mouse Back | b | both | script | `back` over a price check, the filter editor and a tool with a second page. | The window goes one step back or shuts; the game gets no Back. |  | nothing |
 | `overlay-on-the-game` | Overlay on the game | d | both | script | Move and resize the stand-in, put it on a second screen size, minimise and bring it back, Alt + Tab. | Pictures: the overlay lies exactly over it each time and is gone when another program is in front. |  | nothing |
@@ -201,6 +218,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `stacked-decks-price` | Dock cards | b | PoE 1 | script | Two cards drawn in the log; on the Stacked decks card over the game click The Doctor's price, type 777: once Escape, once Enter. | Escape keeps the old price, Enter saves 777; the game has the keyboard back after both and got no key or click. | One card of many, PoE 1 only. The Stacked decks window is a row of its own. | nothing |
 | `notes-over-the-game` | Notes over the game | b | both | script | Remove a saved search in the Regex library, shut the overlay, press Undo on the note. | The note is in `dock where`; `js`: the search is back; the game got no click and stays in front. | Only the note with Undo. Cards, pins and kept tooltips taking the mouse over the game are in `dock-while-playing`, `pins` and `kept-tooltips`: the row needs those passed too. | nothing |
 | `undo-with-nothing-open` | Notes over the game | b | both | script | Remove a saved search, shut its window, the last one open, and press Undo on the note with the overlay still open. | The search is back and the note goes. | The overlay is open here, so it says nothing of the mouse over the game. | nothing |
+| `save-from-poe-re` | Save from poe.re | b | both | script | The page of this PC in poe.re's place copies a text and says so; press Save to library. | The text is in the Regex library. |  | nothing |
 
 ## Run `dock`
 
@@ -209,6 +227,8 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
 | `kept-tooltips/toolbar` | Kept tooltips | b | both | script | Drag an item's tooltip off a toolbar card, drop a second one on it; then Alt + click a word in one that isn't dragged off yet. | Pictures: both stay side by side, the word's card stays too. Known: in one already dragged off, words don't open their card. |  | nothing |
+| `dock-layout/typing-and-pasting` | Dock layout | b | both | script | Steps 24 to 26 of PLAY-LATER.md: type `head` on the open overlay; Ctrl + V an item from the game, Path of Building and poe.ninja; a note while a price check is up. | Search has all four letters; three price checks; the note is at the foot and the check stays. |  | nothing |
+| `dock-cards/hovers` | Dock cards | b | both | script | Step 27 of PLAY-LATER.md: the Sessions card's tiles and bar; PoE 1: Net worth's chart, hover, click, click beside. | Pictures: what each one is; the point under the mouse, kept by a click, let go by the next. |  | nothing |
 | `dock-layout` | Dock layout | b | both | script | Layout mode: move an icon, pin and unpin a tool, move the row; restart. | Pictures before and after the restart are the same; `config.json` has it. |  | nothing |
 | `dock-while-playing` | Dock while playing | d | both | script | Hover each real icon, click one button on its card, right-click to dismiss, an area line. PoE 1 passed most of it (results/d5b434d9e): PoE 2 whole, PoE 1 only League mechanics, Boss runs and the overlay shut over 5 minutes. | Picture of each card; `front` stays true; `got` holds no click or key; the dismissed icon is back after the area line. |  | nothing |
 | `pins` | Pins | b | both | script | Pin a card, sweep over it, rest on it, press its button, drag it by the head, set see-through, unpin; once more after an area line. | Pictures; `pins.json` has the place; clicks on the see-through part reach the game (`got`). |  | nothing |
@@ -221,6 +241,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `wickerman-icon` | Wickerman icon | b | PoE 1 | script | An area line of its map (see dock/src/play/tools/wickerman.rs). | Picture: the icon is there in that map and gone in the next. |  | nothing |
 | `filter-dock-icon` | Filter dock icon | b | both | script | Hover, pick a level, wheel one step, Rebuild; start again already in a map. | Pictures; `<kept>/loot/…/settings.json` has the level; Rebuild says what it did; the icon is there at once. |  | nothing |
 | `cut-off-names-on-the-toolbar` | Cut-off names on the toolbar | b | both | script | Hover a name that's cut off on a shelf and in All tools. | Picture: the whole name. |  | nothing |
+| `small-toolbar-bits` | Small toolbar bits | b | both | script | A note with Undo, Ctrl + Z; Up and Down on a pin's see-through button; Hide all during a tree scan. PoE 1: hover the Challenges card's head and its synced chip. | The Undo happens; the pin's level moves by 5; the log says the scan stopped; two hints. |  | nothing |
 
 ## Run `desktop`
 
@@ -270,15 +291,15 @@ One short session of Guy's, signed in, with the real game: about 20 minutes a ga
 
 ## Run `filter-in-game`
 
-**Don't run this yet**, not before native-spike-test-guard is in the build: until then it would use the real user's folders. Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_NATIVE_KEPT` (the app's own), both full paths, new for each run; the app stops with code 78 without them. As `filter`. The made-up home has `Documents/My Games/Path of Exile` and `Path of Exile 2`; the app stops if its filter folder is anywhere else. Only after Guy's yes: it needs a build with `IN_GAME` on.
+**Don't run this yet**, not before native-spike-test-guard is in the build: until then it would use the real user's folders. Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_NATIVE_KEPT` (the app's own), both full paths, new for each run; the app stops with code 78 without them. As `filter`. The made-up home has `Documents/My Games/Path of Exile` and `Path of Exile 2`; the app stops if its filter folder is anywhere else. Always with `--title` too, and never as an installed copy. Put a filter of the player's in that folder first, under the name native saves to.
 
 | Id | Row | Group | Games | Who | Steps | What proves it | What it leaves open | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| `filter-in-the-game-folder` | Filter in the game folder | b | both | script | Save in the editor. | The filter is in the made-up `My Games` folder, whole, and the game's own copy kept beside it. |  | switched off (`IN_GAME` in app/src/loot.rs) until Guy says yes |
-| `reload-filter` | Reload filter | b | both | script | Press the reload key. | `got`: the game's reload line once. |  | switched off (`IN_GAME` in app/src/loot.rs) until Guy says yes |
-| `filter-warnings` | Filter warnings | b | both | script | Change the filter's file from outside; pick another filter in the made-up game settings. | Picture of each warning on the dock's icon. |  | switched off (`IN_GAME` in app/src/loot.rs) until Guy says yes |
-| `filter-settings-page` | Filter settings page | b | both | script | Pick another folder on Settings › Loot filter, turn reload on. | The next save goes there; `config.json` has it. |  | switched off (`IN_GAME` in app/src/loot.rs) until Guy says yes |
-| `sound-packs` | Sound packs | b | both | script | Install a sound pack. | Its files are in the made-up folder; the filter names them. |  | switched off (`IN_GAME` in app/src/loot.rs) until Guy says yes |
+| `filter-in-the-game-folder` | Filter in the game folder | b | both | script | Save in the editor. | The filter is in the made-up `My Games` folder, whole. What lay there before is in `<kept>/filters-before/poe1\|poe2/`, the same to the byte, and still is after a second save; the clock in the editor's foot puts it back. |  | a build with 053603b70, and tools/test/safe.mjs letting this run start |
+| `reload-filter` | Reload filter | b | both | script | Press the reload key. | `got`: the game's reload line once. |  | a build with 053603b70, and tools/test/safe.mjs letting this run start |
+| `filter-warnings` | Filter warnings | b | both | script | Change the filter's file from outside; pick another filter in the made-up game settings. | Picture of each warning on the dock's icon. |  | a build with 053603b70, and tools/test/safe.mjs letting this run start |
+| `filter-settings-page` | Filter settings page | b | both | script | Pick another folder on Settings › Loot filter, turn reload on. | The next save goes there; `config.json` has it. |  | a build with 053603b70, and tools/test/safe.mjs letting this run start |
+| `sound-packs` | Sound packs | b | both | script | Save a filter that plays a pack's sounds, with a file of one of those names there already. | The missing sounds are beside the filter; the file that was there is unchanged. |  | a build with 053603b70, and tools/test/safe.mjs letting this run start |
 
 ## Run `win-tests`
 
