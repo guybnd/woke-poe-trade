@@ -674,7 +674,7 @@ impl Filter {
                             if f.profiles.active() == profile { again(&mut f.cfg.rest) } else { f.profiles.change(profile, |c| again(&mut c.rest)); }
                             f.keep(cx);
                         }
-                        f.error = Some(format!("Not put back: {e}").into());
+                        f.error = Some(format!("Not put back: {}", in_words(e, "Try again in a moment.")).into());
                     }
                 }
                 f.look_before(cx);
@@ -701,7 +701,7 @@ impl Filter {
             });
             let text = store::checked(&b).map_err(|e| format!("the game would reject it: {e}"))?;
             if disk.in_game() { let _ = sound::install_all(&public, &disk.filters(), &b.doc); }
-            store::write_filter(&disk, &name, &text, None, place).map_err(|e| e.to_string())
+            store::write_filter(&disk, &name, &text, None, place).map_err(|e| in_words(e, "Try again in a moment."))
         });
         cx.spawn(async move |this, cx| {
             let done = job.await;
@@ -932,12 +932,12 @@ impl Filter {
         self.writes += 1;
         let yours = asked || std::mem::take(&mut self.picked);
         self.picked = false;
-        let (public, place, folder) = (self.public.clone(), before::place(yours), self.folder());
+        let (public, place, folder, press) = (self.public.clone(), before::place(yours), self.folder(), format!("Press {}{} in a moment.", self.save_name(), if asked { " again" } else { "" }));
         let job = cx.background_spawn(async move {
             let text = store::checked(&b).map_err(|e| format!("the game would reject it: {e}"))?;
             // Its sounds go first, so the game finds them.
             let silent = disk.in_game() && disk.filters().is_dir() && sound::install_all(&public, &disk.filters(), &b.doc).is_err();
-            store::write_filter(&disk, &name, &text, keep, place).map(|w| (w, silent)).map_err(|e| e.to_string())
+            store::write_filter(&disk, &name, &text, keep, place).map(|w| (w, silent)).map_err(|e| in_words(e, &press))
         });
         cx.spawn(async move |this, cx| {
             let done = job.await;
@@ -974,6 +974,11 @@ impl Filter {
             });
         }).detach();
     }
+}
+
+/// Why a file wasn't written, for the player. `next`: what to do when it was only held for a while.
+fn in_words(e: std::io::Error, next: &str) -> String {
+    if e.kind() == std::io::ErrorKind::ResourceBusy { format!("another program is using the filter file. {next}") } else { e.to_string() }
 }
 
 /// What a profile is made with: its Strictness level.

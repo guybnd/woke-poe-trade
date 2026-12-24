@@ -6,7 +6,7 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
-use woke_base::file::{How, LONG, beside, patient, whole};
+use woke_base::file::{Call, How, beside, held, patient, whole};
 
 const ONLINE: &str = "OnlineFilters";
 const MAX_ONLINE: u64 = 8 * 1024 * 1024;
@@ -94,14 +94,25 @@ pub fn read(dir: &Path, name: &str, online: bool) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&fs::read(path)?).into_owned())
 }
 
-/// A file's bytes, waiting out a moment in which the game or a virus scanner holds it.
-pub fn bytes(path: &Path) -> io::Result<Vec<u8>> { patient(&[50, 150, 400], || fs::read(path)) }
+/// How long a file in use is waited for, in ms: the game holds its filter while it reloads.
+const WAITS: [u64; 6] = [50, 100, 200, 400, 700, 1000];
+/// A file's bytes, waiting out a moment in which another program holds it.
+pub fn bytes(path: &Path) -> io::Result<Vec<u8>> {
+    patient(&WAITS[..4], || fs::read(path)).map_err(|e| if matches!(e.raw_os_error(), Some(32 | 33)) { in_use(e) } else { e })
+}
+/// Still held after all that waiting. Its kind is `ResourceBusy`.
+fn in_use(e: io::Error) -> io::Error {
+    if cfg!(windows) { io::Error::new(io::ErrorKind::ResourceBusy, "another program is using the file") } else { e }
+}
 /// Writes beside the file, then swaps it in: whoever reads it, and a crash at
 /// any moment, finds the old file or the new one, never half of one.
 pub fn put(path: &Path, bytes: &[u8]) -> io::Result<()> {
     // Whoever named the folder: a test build only writes in its own.
     if !woke_made_up::may(path) { return refuse(OUTSIDE) }
-    whole(path, &How { beside: &beside(path, ".tmp"), waits: LONG, flush: true }, |f| f.write_all(bytes)).map_err(|e| e.1)
+    whole(path, &How { beside: &beside(path, ".tmp"), waits: &WAITS, flush: true }, |f| f.write_all(bytes)).map_err(|(call, e)| {
+        let shut = fs::metadata(path).is_ok_and(|m| m.permissions().readonly());
+        if call == Call::Rename && held(&e) && !shut { in_use(e) } else { e }
+    })
 }
 /// Writes a filter as `put` does. True when the file is new.
 pub fn write(dir: &Path, name: &str, text: &str) -> io::Result<bool> {
@@ -139,4 +150,32 @@ pub fn sounds(dir: &Path) -> Vec<(String, u64)> {
     sounds_in(dir, "", &mut out);
     out.sort_by(|a, b| js::locale_cmp(&a.0, &b.0));
     out
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::os::windows::fs::OpenOptionsExt;
+    /// As a program that reads the file and lets no one replace it.
+    #[test]
+    fn a_file_another_program_reads() {
+        let dir = std::env::temp_dir().join(format!("woke-held-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.filter");
+        fs::write(&path, "old").unwrap();
+        let open = || fs::OpenOptions::new().read(true).share_mode(1).open(&path).unwrap();
+        // For a moment: the write waits it out.
+        let reads = open();
+        let lets_go = std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(600)); drop(reads) });
+        put(&path, b"new").unwrap();
+        lets_go.join().unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        // For good: it says so, and nothing is lost or left behind.
+        let reads = open();
+        assert_eq!(put(&path, b"newer").unwrap_err().kind(), io::ErrorKind::ResourceBusy);
+        drop(reads);
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = fs::remove_dir_all(dir);
+    }
 }
