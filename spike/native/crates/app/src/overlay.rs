@@ -303,6 +303,8 @@ pub struct Overlay {
     marks: marks::Marks,
     /// Every panel is hidden, until the same key. Not kept.
     hidden: bool,
+    /// Alt is held to see the game: only a tooltip left over it is drawn.
+    peek: bool,
     /// What keeps the window over the game, as last said in the log.
     holding: std::cell::RefCell<String>,
     /// Only for `examples/acts.rs`.
@@ -449,6 +451,7 @@ impl Overlay {
             Event::KeyboardLost => self.play.icons.update(cx, |p, cx| p.keyboard_lost(cx)),
             // A tooltip left over the game takes the mouse while it's held. With the overlay open it hears the key itself.
             Event::Alt(on) => self.kept_alt(on, cx),
+            Event::Peek(on) => { self.peek = on; cx.notify() }
             // For whoever asked with `platform::type_line`: Lost says it for everyone.
             Event::Line { number, sent: Ok(()) } => if self.host.chats.take(number) { self.host.features.sent(number, Ok(())) },
             Event::Line { .. } => {}
@@ -1274,7 +1277,8 @@ impl Overlay {
         if let Some(w) = self.loot_up.as_ref().filter(|_| !self.hidden) && w.editor.clone().update(cx, |e, cx| e.back_out(cx)) { return }
         if let Some(Open { shown: Shown::Rule { card, .. }, .. }) = &self.open && card.clone().update(cx, |c, cx| c.back_out(cx)) { return }
         if self.shut_side_menu(cx) { return }
-        self.shut(cx);
+        // A pinned one stays: the game gets the keyboard back, as with the overlay's own key.
+        self.leave(cx);
     }
 
     /// A menu or list open over the check goes before the check itself.
@@ -1856,6 +1860,9 @@ impl Render for Overlay {
         self.see_tools(screen, cx);
         self.tips_here(cx);
         let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
+        if self.peek && !self.active {
+            return div().id("overlay").track_focus(&self.keys).key_context("Overlay").size_full().children(self.kept_drawn(cx)).children(woke_ui::places::told()).into_any_element()
+        }
         div().id("overlay").track_focus(&self.keys)
             // Before what is under the mouse hears it: a click that asks the page for a tool counts anew.
             .capture_any_mouse_down(cx.listener(|this, _, _, cx| this.tools.update(cx, |t, _| t.went_elsewhere())))
@@ -1979,7 +1986,7 @@ impl Render for Overlay {
             .children({
                 if let Some(b) = self.dock.read(cx).popup_at().filter(|_| self.dock_up()) { woke_ui::places::put("popup", b, self.scale) }
                 woke_ui::places::told()
-            })
+            }).into_any_element()
     }
 }
 
@@ -2123,6 +2130,7 @@ pub fn run(args: &[String]) {
                 lost: LostLines::default(),
                 keys: cx.focus_handle(),
                 pinned: false,
+                peek: false,
                 leaves: false,
                 hovered: false,
                 rest: Default::default(),
