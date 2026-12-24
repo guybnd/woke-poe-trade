@@ -7600,6 +7600,7 @@ dependencies = [
  "woke-pages",
  "woke-prefs-lock",
  "woke-settings",
+ "woke-ui",
 ]
 
 [[package]]
