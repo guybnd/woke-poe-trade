@@ -73,6 +73,7 @@ pub struct Options {
 
 /// `Event::Failed` with this: only its page, which loads again unless it keeps ending.
 pub const PAGE_ENDED: &str = "the page ended by itself";
+const PAGE_KEEPS_ENDING: &str = "the page keeps ending by itself";
 /// Not `Debug`: a login must not end up in a log.
 pub enum Event {
     /// On screen, still empty.
@@ -318,6 +319,36 @@ mod tests {
         send(&shut, Cmd::Close);
         assert!(enter(&data, &shut, Some(&slow(1, false))).is_none());
         assert_eq!(held(), 0);
+    }
+    /// In a window of another thread that goes while the browser still starts,
+    /// or can't start (Wine has none): it ends by itself, and lets go of its folder.
+    #[test]
+    fn one_inside_another_ends_with_it() {
+        use windows::Win32::UI::WindowsAndMessaging::*;
+        use windows::core::w;
+        let data = std::env::temp_dir().join(format!("woke-inside-{}", std::process::id()));
+        let around = unsafe { CreateWindowExW(Default::default(), w!("STATIC"), None, WS_POPUP, 0, 0, 50, 50, None, None, None, None) }.unwrap();
+        let (tell, seen) = std::sync::mpsc::channel();
+        let o = Options { title: String::new(), url: "about:blank".into(), place: Place::Inside { parent: around.0 as isize }, data: data.clone(), new_windows_here: false, login: None, own: None };
+        let _b = Browser::open(o, move |e| { let _ = tell.send(match e { Event::Opened { window } => window, Event::Closed { .. } => -1, _ => 0 }); }).unwrap();
+        let mut around = Some(around);
+        let until = Instant::now() + Duration::from_secs(40);
+        loop {
+            // The two windows talk to each other.
+            let mut m = MSG::default();
+            while unsafe { PeekMessageW(&mut m, None, 0, 0, PM_REMOVE) }.as_bool() { unsafe { DispatchMessageW(&m); } }
+            match seen.try_recv() {
+                Ok(-1) => break,
+                Ok(0) => {}
+                Ok(w) => if let Some(a) = around.take() {
+                    unsafe { assert_eq!(GetParent(HWND(w as _)).unwrap(), a); DestroyWindow(a).unwrap() }
+                },
+                Err(_) => std::thread::sleep(Duration::from_millis(5)),
+            }
+            assert!(Instant::now() < until, "it never ended");
+        }
+        while folders().open.iter().any(|(d, _)| *d == data) { std::thread::yield_now() }
+        let _ = std::fs::remove_dir_all(&data);
     }
     #[test]
     fn a_shut_gate_is_a_failure_and_no_browser() {

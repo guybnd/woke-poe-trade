@@ -8,6 +8,7 @@
 //! tools' own browser, which has none, whichever way a link leads.
 use crate::sites::{self, Ask, may_show};
 use serde_json::json;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 use url::{Origin, Url};
 
@@ -47,37 +48,54 @@ pub struct Flow {
     home: Home,
     /// The page that is there now is the login page.
     at_login: bool,
+    /// The page that is there now is another site's.
+    is_abroad: bool,
     /// Elsewhere for a sign-in, since then.
     since: Option<Instant>,
-    /// The address under way, and whether it came by the login page or back from elsewhere.
-    chain: (u64, bool, bool),
+    chain: Chain,
     /// It was at the login page or elsewhere since the last page of the site.
     was: bool,
+    /// The sites that sign-ins led to: their addresses can hold a pass.
+    met: Vec<Origin>,
 }
+/// The address under way, with all that it is sent on to.
+#[derive(Default)]
+struct Chain { id: u64, /** The site's last page on it is the login page. */ by_login: Option<bool>, /** It came back from elsewhere. */ is_back: bool }
 impl Flow {
-    pub fn new(home: Home) -> Flow { Flow { home, at_login: false, since: None, chain: (0, false, false), was: false } }
+    pub fn new(home: Home) -> Flow { Flow { home, at_login: false, is_abroad: false, since: None, chain: Chain::default(), was: false, met: vec![] } }
     /// The page is about to go there. `chain`: the browser's number of it, the
     /// same for each address one is sent on to.
     pub fn step(&mut self, chain: u64, url: &str, now: Instant) -> Goes {
-        if chain != self.chain.0 { self.chain = (chain, false, false) }
+        if chain != self.chain.id { self.chain = Chain { id: chain, ..Chain::default() } }
         if !may_show(url) { return Goes::Nowhere }
         if self.home.has(url) {
             // Back: from here on it is a page of the site as any other.
-            if self.since.take().is_some() { self.chain.2 = true }
-            self.chain.1 |= self.home.is_login(url);
+            self.chain.is_back |= self.since.take().is_some();
+            let login = self.home.is_login(url);
+            self.chain.by_login = Some(login);
+            self.was |= login;
             return Goes::Here
         }
         if url.is_empty() || url == "about:blank" { return Goes::Here }
         self.since = self.since.filter(|s| now.duration_since(*s) < SIGN_IN);
-        let from_login = (self.at_login || self.chain.1) && !self.chain.2;
+        let from_login = self.chain.by_login.unwrap_or(self.at_login) && !self.chain.is_back;
         if !(url.to_ascii_lowercase().starts_with("https://") || self.home.is_made_up()) || !from_login && self.since.is_none() { return Goes::Away }
         self.since.get_or_insert(now);
+        self.was = true;
+        if let Ok(u) = Url::parse(url) && !self.met.contains(&u.origin()) { self.met.push(u.origin()) }
         Goes::Here
     }
-    /// The page is there. True: one of the site's, right after a sign-in may have gone well.
-    pub fn arrived(&mut self, url: &str) -> bool {
-        self.at_login = self.home.is_login(url);
-        let past = self.home.has(url) && !self.at_login;
+    /// An address that is `Away`, as the tool may know it: out of a sign-in only its site.
+    pub fn leaves(&self, url: &str) -> String {
+        let private = self.is_abroad || self.at_login || self.chain.by_login == Some(true) || self.chain.is_back || Url::parse(url).is_ok_and(|u| self.met.contains(&u.origin()));
+        if private { self.home.told(url) } else { url.into() }
+    }
+    /// The page is there; `new`: not the same one under another address.
+    /// True: one of the site's, right after a sign-in may have gone well.
+    pub fn arrived(&mut self, url: &str, new: bool) -> bool {
+        (self.at_login, self.is_abroad) = (self.home.is_login(url), !self.home.has(url));
+        if !new { return false }
+        let past = !self.is_abroad && !self.at_login;
         if past { self.since = None }
         std::mem::replace(&mut self.was, !past) && past
     }
@@ -142,8 +160,16 @@ impl Opener for Never {
 pub enum News {
     /// Words for the tool.
     Say(String),
+    /// The words that answer a script.
+    Answer(u64, String),
+    /// It can be read (`dom-ready`).
+    Ready,
+    /// It ended by itself, and loads again.
+    Again,
     /// It shows this address of the site.
     At(String),
+    /// It shows another site, for a sign-in; or no longer.
+    Abroad(bool),
     /// A link leads out of the site.
     Away(String),
     /// It broke, or may not be opened. `Closed` follows.
@@ -153,16 +179,37 @@ pub enum News {
 
 /// Out of sight this long with nothing asked of it: it sleeps.
 pub const IDLE: Duration = Duration::from_secs(5);
+/// A page that can't be read after this long is taken as it is.
+pub const LOAD: Duration = Duration::from_secs(60);
 
+/// A live search, as the tool sees it (`isLiveSearch` in trade-searches/widget.ts).
+fn is_live(url: &str) -> bool { Url::parse(url).is_ok_and(|u| u.path().trim_end_matches('/').ends_with("/live")) }
+
+/// Where a `Tab` is.
+pub struct Where {
+    pub id: u64,
+    /// Beyond any that another one of this `id` had, whose last words may still come.
+    pub turns: u64,
+    /// The window it goes in.
+    pub frame: isize,
+    /// The tools are on screen.
+    pub seen: bool,
+    /// Its tool is open.
+    pub open: bool,
+}
 /// One place in a tool that shows the site. It has a page there only while the
 /// tool is open, or a live search in it is being read.
 pub struct Tab {
     id: u64,
     frame: isize,
+    /// To the tool's page.
+    say: Rc<dyn Fn(String)>,
     view: Option<Box<dyn View>>,
     /// Counts its pages: what an earlier one still says is no news.
     turn: u64,
     url: String,
+    /// The tool opened a live search: its dock icon is on until it hears `OVER`.
+    live: bool,
     /// Its place in the tool; and whether the tools are on screen at all.
     size: Option<(i32, i32)>,
     seen: bool,
@@ -174,56 +221,106 @@ pub struct Tab {
     failed: bool,
     asleep: bool,
     hid: Instant,
+    /// It loads, since then.
+    loads: Option<Instant>,
     ran: Option<Instant>,
+    /// Scripts with no answer yet.
+    calls: Vec<u64>,
+    /// At another site for a sign-in, since then.
+    abroad: Option<Instant>,
     /// When it broke while it was read, the last few minutes.
     ends: Vec<Instant>,
 }
 impl Tab {
-    /// `turns`: beyond any that another one of this `id` had, whose last words may still come.
-    pub fn new(o: &dyn Opener, id: u64, turns: u64, frame: isize, url: &str, seen: bool, now: Instant) -> Tab {
-        let mut t = Tab { id, frame, view: None, turn: turns, url: url.into(), size: None, seen, told: None, tool_open: true, broken: false, failed: false, asleep: false, hid: now, ran: None, ends: vec![] };
-        t.start(o, now);
+    pub fn new(o: &dyn Opener, at: Where, url: &str, say: Rc<dyn Fn(String)>, now: Instant) -> Tab {
+        let Where { id, turns, frame, seen, open } = at;
+        let mut t = Tab {
+            id, frame, say, view: None, turn: turns, url: url.into(), live: is_live(url), size: None, seen, told: None, tool_open: open, broken: false, failed: false, asleep: false,
+            hid: now, loads: None, ran: None, calls: vec![], abroad: None, ends: vec![],
+        };
+        // In a closed tool a link of a page's own opens nothing, until the tool is.
+        if open || t.live { t.start(o, now) }
         t
     }
     pub fn moved(&self) { if let Some(v) = &self.view { v.moved() } }
-    pub fn has_page(&self) -> bool { self.view.is_some() }
+    /// The page it has: each has another number.
+    pub fn page(&self) -> Option<u64> { self.view.as_ref().map(|_| self.turn) }
     fn shows(&self) -> Option<(i32, i32)> { self.size.filter(|_| self.seen) }
     fn start(&mut self, o: &dyn Opener, now: Instant) {
         // The old one first: never two of one place.
-        self.view = None;
+        self.end();
         self.turn += 1;
-        (self.failed, self.broken, self.asleep, self.told, self.hid) = (false, false, false, None, now);
+        (self.failed, self.broken, self.asleep, self.told, self.hid, self.loads) = (false, false, false, None, now, Some(now));
         self.view = o.open(self.id, self.turn, self.frame, &self.url);
-        self.broken = self.view.is_none();
+        if self.view.is_none() { return self.fail(o) }
         if let (Some(v), Some(size)) = (&self.view, self.shows()) { v.place(Some(size)); self.told = Some(size) }
     }
-    fn is_read(&self, now: Instant) -> bool { self.ran.is_some_and(|at| now.duration_since(at) < IDLE) }
+    /// Lets go of its page. Whoever waits for an answer of it gets none.
+    fn end(&mut self) {
+        self.view = None;
+        (self.loads, self.abroad) = (None, None);
+        self.unanswered();
+    }
+    fn unanswered(&mut self) { for call in std::mem::take(&mut self.calls) { (self.say)(sites::failed(self.id, call, "The page is closed")) } }
+    /// It broke, and stays so.
+    fn fail(&mut self, o: &dyn Opener) {
+        self.end();
+        self.broken = true;
+        let url = o.home().told(&self.url);
+        (self.say)(sites::event(self.id, "did-fail-load", &url, "", json!({ "errorCode": -2, "isMainFrame": true })));
+        (self.say)(sites::event(self.id, "did-stop-loading", &url, "", json!({})));
+        self.over_if_read(o)
+    }
+    /// Nothing reads it from here on: the tool ends its live search, dock icon and all.
+    fn over(&mut self, o: &dyn Opener) {
+        (self.ran, self.live) = (None, false);
+        (self.say)(sites::event(self.id, sites::OVER, &o.home().told(&self.url), "", json!({})))
+    }
+    fn over_if_read(&mut self, o: &dyn Opener) { if self.live || self.ran.is_some() { self.over(o) } }
+
+    fn was_read(&self, now: Instant) -> bool { self.ran.is_some_and(|at| now.duration_since(at) < IDLE) }
+    fn is_loading(&self, now: Instant) -> bool { self.loads.is_some_and(|at| now.duration_since(at) < LOAD) }
+    /// A live search can't be read before it is there.
+    fn is_read(&self, now: Instant) -> bool { self.was_read(now) || self.live && self.is_loading(now) }
 
     /// What its page asks of it; `Open` and `Shut` are the caller's.
-    pub fn ask(&mut self, o: &dyn Opener, ask: Ask, now: Instant, say: &dyn Fn(String)) {
+    pub fn ask(&mut self, o: &dyn Opener, ask: Ask, now: Instant) {
         match ask {
             Ask::Go(url) => {
-                self.url = url;
-                match &self.view { Some(v) => { self.asleep = false; v.go(&self.url) } None => self.start(o, now) }
+                (self.live, self.url) = (is_live(&url), url);
+                if self.view.is_none() { return self.start(o, now) }
+                self.go(now)
             }
-            Ask::Reload => match &self.view { Some(v) => { self.asleep = false; v.reload() } None => self.start(o, now) },
+            Ask::Reload => match &self.view {
+                Some(v) => {
+                    v.reload();
+                    (self.asleep, self.loads) = (false, Some(now))
+                }
+                None => self.start(o, now),
+            },
             Ask::Place(p) => {
                 self.size = p.map(|p| (p.at[2], p.at[3]));
                 self.settle(o, now);
             }
             Ask::Run { call, code } => {
-                if !may_run(&code) { return say(sites::failed(self.id, call, "Not on this site")) }
+                if !may_run(&code) { return (self.say)(sites::failed(self.id, call, "Not on this site")) }
                 // One the tool reads again after all; one that can't be is over, and says so.
                 if self.view.is_none() && !self.broken { self.start(o, now) }
                 let Some(v) = &self.view else {
-                    say(sites::failed(self.id, call, "The page is closed"));
-                    return self.over(say)
+                    (self.say)(sites::failed(self.id, call, "The page is closed"));
+                    return self.over(o)
                 };
-                (self.ran, self.asleep) = (Some(now), false);
-                v.run(call, &code)
+                v.run(call, &code);
+                self.calls.push(call);
+                (self.ran, self.asleep) = (Some(now), false)
             }
             Ask::Open(_) | Ask::Shut => {}
         }
+    }
+    /// Its page goes to its address.
+    fn go(&mut self, now: Instant) {
+        if let Some(v) = &self.view { v.go(&self.url) }
+        (self.asleep, self.loads, self.abroad) = (false, Some(now), None)
     }
     /// The tools are on screen, or away.
     pub fn seen(&mut self, o: &dyn Opener, on: bool, now: Instant) { self.seen = on; self.settle(o, now) }
@@ -234,7 +331,11 @@ impl Tab {
         self.settle(o, now)
     }
     /// Every second or so.
-    pub fn tick(&mut self, o: &dyn Opener, now: Instant) { self.settle(o, now) }
+    pub fn tick(&mut self, o: &dyn Opener, now: Instant) {
+        // Left at Steam for too long: a sign-in is over, and the site is back.
+        if self.abroad.is_some_and(|at| now.duration_since(at) >= SIGN_IN) { self.go(now) }
+        self.settle(o, now)
+    }
 
     fn settle(&mut self, o: &dyn Opener, now: Instant) {
         let shows = self.shows();
@@ -248,45 +349,51 @@ impl Tab {
                 None => {}
             }
         }
-        if shows.is_some() || self.is_read(now) { return }
-        if !self.tool_open { self.view = None; return }
-        if !self.asleep && now.duration_since(self.hid) >= IDLE && let Some(v) = &self.view {
+        if shows.is_some() || self.is_read(now) || self.view.is_none() { return }
+        if !self.tool_open {
+            self.end();
+            return self.over_if_read(o)
+        }
+        if !self.asleep && !self.is_loading(now) && now.duration_since(self.hid) >= IDLE && let Some(v) = &self.view {
             self.asleep = true;
             v.sleep()
         }
     }
-    /// Nothing reads it from here on: the tool ends its live search, dock icon and all.
-    fn over(&mut self, say: &dyn Fn(String)) {
-        self.ran = None;
-        say(sites::event(self.id, sites::OVER, &self.url, "", json!({})))
-    }
     /// The address to show in the tools' own browser instead, if it leaves.
-    pub fn heard(&mut self, o: &dyn Opener, turn: u64, news: News, now: Instant, say: &dyn Fn(String)) -> Option<String> {
+    pub fn heard(&mut self, o: &dyn Opener, turn: u64, news: News, now: Instant) -> Option<String> {
         if turn != self.turn || self.view.is_none() { return None }
         match news {
-            News::Say(words) => say(words),
+            News::Say(words) => (self.say)(words),
+            News::Answer(call, words) => if let Some(i) = self.calls.iter().position(|c| *c == call) {
+                self.calls.swap_remove(i);
+                (self.say)(words)
+            },
+            News::Ready => {
+                self.loads = None;
+                // From here on the tool has its time to begin.
+                if self.live { self.ran = Some(now) }
+            }
+            News::Again => {
+                self.loads = Some(now);
+                self.unanswered()
+            }
             News::At(url) => if o.home().has(&url) { self.url = url },
+            News::Abroad(on) => self.abroad = on.then(|| self.abroad.unwrap_or(now)),
             News::Away(url) => return Some(url),
             News::Failed => self.failed = true,
+            News::Closed if self.failed => {
+                if !self.was_read(now) { self.fail(o); return None }
+                self.ends.retain(|e| now.duration_since(*e) < Duration::from_secs(300));
+                self.ends.push(now);
+                if self.ends.len() <= 3 { self.start(o, now) } else { self.fail(o) }
+            }
+            // A sign-out closed it, and the site runs a live search only for those signed in.
             News::Closed => {
-                self.view = None;
-                if self.failed && self.is_read(now) {
-                    self.ends.retain(|e| now.duration_since(*e) < Duration::from_secs(300));
-                    self.ends.push(now);
-                    if self.ends.len() <= 3 { self.start(o, now) } else { self.broken = true }
-                    if self.broken { self.over(say) }
-                } else if self.failed {
-                    self.broken = true;
-                    say(sites::event(self.id, "did-fail-load", &self.url, "", json!({ "errorCode": -2, "isMainFrame": true })));
-                    say(sites::event(self.id, "did-stop-loading", &self.url, "", json!({})));
-                } else if self.is_read(now) {
-                    // A sign-out closed it, and the site runs a live search only for those signed in.
-                    self.broken = true;
-                    self.over(say)
-                } else if self.shows().is_some() {
-                    // The new one waits until all is deleted, and is a visitor's.
-                    self.start(o, now)
-                }
+                let read = self.is_read(now);
+                self.end();
+                self.over_if_read(o);
+                // The new one waits until all is deleted, and is a visitor's.
+                if self.shows().is_some() { self.start(o, now) } else { self.broken = read }
             }
         }
         None
@@ -298,7 +405,6 @@ mod tests {
     use super::*;
     use crate::sites::Placed;
     use std::cell::RefCell;
-    use std::rc::Rc;
 
     const TRADES: [&str; 2] = ["https://www.pathofexile.com/trade/search/L/abc/live", "https://www.pathofexile.com/trade2/search/poe2/L/abc/live"];
 
@@ -332,7 +438,7 @@ mod tests {
         for (url, goes) in urls {
             *chain += 1;
             assert_eq!(f.step(*chain, url, now), *goes, "{url}");
-            if *goes == Goes::Here { f.arrived(url); }
+            if *goes == Goes::Here { f.arrived(url, true); }
         }
     }
     #[test]
@@ -364,24 +470,63 @@ mod tests {
         let (mut f, now) = (Flow::new(Home::poe()), Instant::now());
         // A click on the trade page: /login/steam sends on to Steam at once.
         f.step(1, TRADES[0], now);
-        f.arrived(TRADES[0]);
+        f.arrived(TRADES[0], true);
         assert_eq!((f.step(2, "https://www.pathofexile.com/login/steam", now), f.step(2, STEAM, now)), (Goes::Here, Goes::Here));
-        assert!(!f.arrived(STEAM));
+        assert!(!f.arrived(STEAM, true));
         // Back by the login page, and from there sent on to a stranger: that's no sign-in.
         assert_eq!((f.step(3, "https://www.pathofexile.com/login/steam/back", now), f.step(3, "https://evil.example/", now)), (Goes::Here, Goes::Away));
         // The site's own page at last: now there may be a new login.
         assert_eq!(f.step(4, TRADES[0], now), Goes::Here);
-        assert!(f.arrived(TRADES[0]));
-        assert!(!f.arrived(TRADES[0]));
+        assert!(f.arrived(TRADES[0], true));
+        assert!(!f.arrived(TRADES[0], true));
         // An address by the login page that never arrived opens nothing later.
         assert_eq!((f.step(5, LOGIN, now), f.step(6, STEAM, now)), (Goes::Here, Goes::Away));
         // Signed in with the site's own form.
-        f.arrived(LOGIN);
-        assert!(f.arrived("https://www.pathofexile.com/my-account"));
+        f.arrived(LOGIN, true);
+        assert!(f.arrived("https://www.pathofexile.com/my-account", true));
         // A look at the login page from the tool, without a sign-in.
-        f.arrived(LOGIN);
+        f.arrived(LOGIN, true);
         f.sent();
-        assert!(!f.arrived(TRADES[1]));
+        assert!(!f.arrived(TRADES[1], true));
+    }
+    /// A chain counts by the site's last page on it.
+    #[test]
+    fn a_chain_past_the_login_page_leads_nowhere_else() {
+        let (mut f, now) = (Flow::new(Home::poe()), Instant::now());
+        let evil = "https://evil.example/a?b";
+        // Signed in already: the login page sends on to the account, and that to a stranger.
+        for (n, url, goes) in [(1, LOGIN, Goes::Here), (1, "https://www.pathofexile.com/my-account", Goes::Here), (1, evil, Goes::Away)] { assert_eq!(f.step(n, url, now), goes, "{url}") }
+        f.arrived(LOGIN, true);
+        for (url, goes) in [("https://www.pathofexile.com/my-account", Goes::Here), (evil, Goes::Away)] { assert_eq!(f.step(2, url, now), goes, "{url}") }
+        // A page that asks for a login.
+        f.arrived(TRADES[0], true);
+        for (url, goes) in [("https://www.pathofexile.com/my-account", Goes::Here), (LOGIN, Goes::Here), (STEAM, Goes::Here)] { assert_eq!(f.step(3, url, now), goes, "{url}") }
+    }
+    #[test]
+    fn a_sign_in_of_nothing_but_redirects_counts() {
+        let (mut f, now) = (Flow::new(Home::poe()), Instant::now());
+        f.arrived(TRADES[1], true);
+        assert!(!f.arrived(TRADES[1], true));
+        // Steam knows the player, and sends on at once.
+        for url in ["https://www.pathofexile.com/login/steam", STEAM, "https://www.pathofexile.com/login/steam/back", TRADES[1]] { assert_eq!(f.step(1, url, now), Goes::Here, "{url}") }
+        // The old page changes its address meanwhile: that isn't it.
+        assert!(!f.arrived(TRADES[1], false));
+        assert!(f.arrived(TRADES[1], true));
+    }
+    #[test]
+    fn what_leaves_a_sign_in_is_only_a_site() {
+        let (mut f, now) = (Flow::new(Home::poe()), Instant::now());
+        let video = "https://www.youtube.com/watch?v=made-up";
+        f.arrived(TRADES[0], true);
+        assert_eq!((f.step(1, STEAM, now), f.leaves(STEAM)), (Goes::Away, STEAM.to_string()));
+        for url in [LOGIN, STEAM] { f.step(2, url, now); f.arrived(url, true); }
+        // Too late, from Steam's page.
+        assert_eq!((f.step(3, video, now + SIGN_IN), f.leaves(video)), (Goes::Away, "https://www.youtube.com/".into()));
+        // Back on the site: a video is a video, and Steam's old address still holds a pass.
+        f.step(4, TRADES[0], now + SIGN_IN);
+        f.arrived(TRADES[0], true);
+        assert_eq!((f.step(5, video, now + SIGN_IN), f.leaves(video)), (Goes::Away, video.into()));
+        assert_eq!((f.step(6, STEAM, now + SIGN_IN), f.leaves(STEAM)), (Goes::Away, "https://steamcommunity.com/".into()));
     }
 
     #[test]
@@ -422,15 +567,22 @@ mod tests {
     }
     impl Fake { fn took(&self) -> Vec<String> { std::mem::take(&mut self.asked.borrow_mut()) } }
     fn at(w: i32, h: i32) -> Ask { Ask::Place(Some(Placed { at: [5, 5, w, h], cuts: vec![] })) }
-    fn mute(_: String) {}
+    type Said = Rc<RefCell<Vec<String>>>;
+    fn tab(o: &Fake, turns: u64, url: &str, seen: bool, now: Instant, said: &Said) -> Tab {
+        let said = said.clone();
+        Tab::new(o, Where { id: 1, turns, frame: 9, seen, open: true }, url, Rc::new(move |w| said.borrow_mut().push(w)), now)
+    }
+    fn overs(said: &Said) -> usize { said.borrow().iter().filter(|w| w.contains(sites::OVER)).count() }
+    const READ: &str = SCRIPTS[0];
+    fn read(call: u64) -> Ask { Ask::Run { call, code: READ.into() } }
     fn s(n: u64) -> Duration { Duration::from_secs(n) }
 
     #[test]
     fn a_search_left_for_the_game_is_as_it_was() {
         for url in TRADES {
-            let (o, t0) = (Fake::default(), Instant::now());
-            let mut t = Tab::new(&o, 1, 0, 9, url, true, t0);
-            t.ask(&o, at(800, 600), t0, &mute);
+            let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+            let mut t = tab(&o, 0, url, true, t0, &said);
+            t.ask(&o, at(800, 600), t0);
             assert_eq!(o.took(), [format!("1 open {url}"), "1 show 800x600".into()]);
             // The overlay goes, for minutes; the tool stays open.
             t.seen(&o, false, t0);
@@ -442,37 +594,37 @@ mod tests {
             t.tick(&o, t0 + s(700));
             assert_eq!(o.took(), ["1 show 800x600"]);
             // The same when another window of the page hides it.
-            t.ask(&o, Ask::Place(None), t0 + s(700), &mute);
+            t.ask(&o, Ask::Place(None), t0 + s(700));
             t.tick(&o, t0 + s(705));
-            t.ask(&o, at(700, 600), t0 + s(706), &mute);
+            t.ask(&o, at(700, 600), t0 + s(706));
             assert_eq!(o.took(), ["1 hide", "1 sleep", "1 show 700x600"]);
         }
     }
     #[test]
     fn closed_with_its_tool() {
-        let (o, t0) = (Fake::default(), Instant::now());
-        let mut t = Tab::new(&o, 1, 0, 9, TRADES[0], true, t0);
-        t.ask(&o, at(8, 6), t0, &mute);
-        t.heard(&o, 1, News::At("https://www.pathofexile.com/trade/search/L/new".into()), t0, &mute);
+        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+        let mut t = tab(&o, 0, "https://www.pathofexile.com/trade/search/L/abc", true, t0, &said);
+        t.ask(&o, at(8, 6), t0);
+        t.heard(&o, 1, News::At("https://www.pathofexile.com/trade/search/L/new".into()), t0);
         o.took();
         // The word that the tool is shut can come before the page has hidden it, or after.
         t.tool(&o, false, t0);
         assert_eq!(o.took(), [""; 0]);
-        t.ask(&o, Ask::Place(None), t0, &mute);
+        t.ask(&o, Ask::Place(None), t0);
         assert_eq!(o.took(), ["1 hide", "1 close"]);
-        assert!(!t.has_page());
+        assert!(t.page().is_none());
         t.tick(&o, t0 + s(9));
         // What it still said on its way out is no news.
-        assert_eq!(t.heard(&o, 1, News::Closed, t0, &|w| panic!("{w}")), None);
+        assert_eq!(t.heard(&o, 1, News::Closed, t0), None);
         assert_eq!(o.took(), [""; 0]);
         // Opened again: at the address it was left on, once.
         t.tool(&o, true, t0 + s(20));
-        t.ask(&o, at(8, 6), t0 + s(20), &mute);
+        t.ask(&o, at(8, 6), t0 + s(20));
         assert_eq!(o.took(), ["2 open https://www.pathofexile.com/trade/search/L/new", "2 show 8x6"]);
         // Or the page is there first.
-        t.ask(&o, Ask::Place(None), t0 + s(30), &mute);
+        t.ask(&o, Ask::Place(None), t0 + s(30));
         t.tool(&o, false, t0 + s(30));
-        t.ask(&o, at(8, 6), t0 + s(40), &mute);
+        t.ask(&o, at(8, 6), t0 + s(40));
         t.tool(&o, true, t0 + s(40));
         assert_eq!(o.took(), ["2 hide", "2 close", "3 open https://www.pathofexile.com/trade/search/L/new", "3 show 8x6"]);
         // Gone from the tool, also while it loads.
@@ -481,13 +633,13 @@ mod tests {
     }
     #[test]
     fn a_live_search_is_read_on() {
-        let (o, t0) = (Fake::default(), Instant::now());
-        let mut t = Tab::new(&o, 1, 0, 9, TRADES[1], true, t0);
-        t.ask(&o, at(8, 6), t0, &mute);
-        t.ask(&o, Ask::Place(None), t0, &mute);
+        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+        let mut t = tab(&o, 0, TRADES[1], true, t0, &said);
+        t.ask(&o, at(8, 6), t0);
+        t.ask(&o, Ask::Place(None), t0);
         o.took();
         let poll = |t: &mut Tab, from: u64, to: u64| for n in from..to {
-            t.ask(&o, Ask::Run { call: n, code: SCRIPTS[0].into() }, t0 + s(n), &mute);
+            t.ask(&o, Ask::Run { call: n, code: SCRIPTS[0].into() }, t0 + s(n));
             t.tick(&o, t0 + s(n));
         };
         poll(&mut t, 0, 60);
@@ -496,7 +648,7 @@ mod tests {
         assert!(o.took().iter().all(|w| w.contains(" run ")));
         // No longer read: gone with its tool.
         t.tick(&o, t0 + s(123));
-        assert!(t.has_page());
+        assert!(t.page().is_some());
         t.tick(&o, t0 + s(124));
         assert_eq!(o.took(), ["1 close"]);
         // Read again after all, as after a stop of the tools' own page.
@@ -506,79 +658,196 @@ mod tests {
     /// The dock icon is on for as long as the tool believes its live search runs.
     #[test]
     fn a_live_search_that_is_gone_says_so() {
-        for tool_open in [true, false] {
-            let live = |o: &Fake, t0| {
-                let mut t = Tab::new(o, 1, 0, 9, TRADES[0], false, t0);
-                t.ask(o, Ask::Run { call: 1, code: SCRIPTS[0].into() }, t0, &mute);
-                t.tool(o, tool_open, t0);
+        for url in TRADES { for tool_open in [true, false] {
+            let t0 = Instant::now();
+            let live = || {
+                let (o, said) = (Fake::default(), Said::default());
+                let mut t = tab(&o, 0, url, false, t0, &said);
+                t.heard(&o, 1, News::Ready, t0);
+                t.ask(&o, read(1), t0);
+                t.tool(&o, tool_open, t0);
                 o.took();
-                t
+                (o, t, said)
             };
-            let (t0, said) = (Instant::now(), RefCell::new(vec![]));
-            let say = |w: String| said.borrow_mut().push(w);
-            let overs = || said.borrow().iter().filter(|w| w.contains(sites::OVER)).count();
             // Signed out: it stops, and isn't opened again.
-            let o = Fake::default();
-            let mut t = live(&o, t0);
-            t.heard(&o, 1, News::Closed, t0, &say);
+            let (o, mut t, said) = live();
+            t.heard(&o, 1, News::Closed, t0);
             for n in 0..60 { t.tick(&o, t0 + s(n)) }
-            assert_eq!((o.took(), overs()), (vec!["1 close".to_string()], 1));
+            assert_eq!((o.took(), overs(&said)), (vec!["1 close".to_string()], 1));
             // Should the tool read on, it hears it again.
-            t.ask(&o, Ask::Run { call: 2, code: SCRIPTS[0].into() }, t0, &say);
-            assert_eq!((o.took().len(), overs()), (0, 2));
+            t.ask(&o, read(2), t0);
+            assert_eq!((o.took().len(), overs(&said)), (0, 2));
             // Crashed: it runs on in a new page, but not for ever.
-            said.borrow_mut().clear();
-            let mut t = live(&o, t0);
+            let (o, mut t, said) = live();
             for turn in 1..=4 {
-                assert_eq!(overs(), 0);
-                t.ask(&o, Ask::Run { call: 9, code: SCRIPTS[0].into() }, t0, &say);
-                t.heard(&o, turn, News::Failed, t0, &say);
-                t.heard(&o, turn, News::Closed, t0, &say);
-                assert_eq!(t.has_page(), turn < 4);
+                assert_eq!(overs(&said), 0);
+                t.heard(&o, turn, News::Ready, t0);
+                t.heard(&o, turn, News::Failed, t0);
+                t.heard(&o, turn, News::Closed, t0);
+                assert_eq!(t.page().is_some(), turn < 4);
             }
-            assert_eq!(overs(), 1);
+            assert_eq!(overs(&said), 1);
+            // No longer read, as when the tools' own page stands still: only a closed tool's goes.
+            let (o, mut t, said) = live();
+            t.tick(&o, t0 + s(5));
+            assert_eq!((t.page().is_none(), overs(&said)), (!tool_open, usize::from(!tool_open)));
             // It can't be opened at all.
-            drop(t);
-            said.borrow_mut().clear();
+            let (o, said) = (Fake::default(), Said::default());
             o.refuses.set(true);
-            let mut t = Tab::new(&o, 1, 0, 9, TRADES[0], false, t0);
-            t.ask(&o, Ask::Run { call: 1, code: SCRIPTS[0].into() }, t0, &say);
-            assert_eq!(overs(), 1);
-            drop(t);
+            let t = tab(&o, 0, url, false, t0, &said);
+            assert_eq!((t.page(), overs(&said)), (None, 1));
+        } }
+    }
+    /// The tool can only read it from `dom-ready` on, and its icon is on before.
+    #[test]
+    fn a_live_search_that_never_was_there_says_so() {
+        for url in TRADES {
+            let t0 = Instant::now();
+            let new = |shown: bool| {
+                let (o, said) = (Fake::default(), Said::default());
+                let mut t = tab(&o, 0, url, true, t0, &said);
+                if shown { t.ask(&o, at(8, 6), t0) }
+                (o, t, said)
+            };
+            // The tool is closed while it loads: it loads on, and then is read.
+            let (o, mut t, said) = new(false);
+            t.tool(&o, false, t0);
+            for n in 0..20 { t.tick(&o, t0 + s(n)) }
+            t.heard(&o, 1, News::Ready, t0 + s(20));
+            t.tick(&o, t0 + s(24));
+            assert_eq!((t.page().is_some(), overs(&said)), (true, 0));
+            t.ask(&o, read(1), t0 + s(24));
+            t.tick(&o, t0 + s(28));
+            assert_eq!((t.page().is_some(), overs(&said)), (true, 0));
+            // It never comes.
+            let (o, mut t, said) = new(false);
+            t.tool(&o, false, t0);
+            t.tick(&o, t0 + LOAD - s(1));
+            assert_eq!((t.page().is_some(), overs(&said)), (true, 0));
+            t.tick(&o, t0 + LOAD);
+            assert_eq!((t.page().is_some(), overs(&said)), (false, 1));
+            // It may not be opened (a sign-out that isn't finished): once is enough.
+            let (o, mut t, said) = new(true);
+            t.heard(&o, 1, News::Failed, t0);
+            t.heard(&o, 1, News::Closed, t0);
+            assert_eq!((t.page().is_some(), overs(&said)), (false, 1));
+            // Signed out, on screen and not.
+            for shown in [true, false] {
+                let (o, mut t, said) = new(shown);
+                t.heard(&o, 1, News::Closed, t0);
+                assert_eq!((t.page().is_some(), overs(&said)), (shown, 1));
+            }
         }
+        // A plain search has no icon.
+        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+        let mut t = tab(&o, 0, "https://www.pathofexile.com/trade/search/L/abc", true, t0, &said);
+        t.tool(&o, false, t0);
+        assert_eq!((t.page(), overs(&said)), (None, 0));
+        for (url, live) in [("https://a.b/trade/x/live/", true), ("https://a.b/live?x#y", true), ("https://a.b/alive", false), ("https://a.b/?/live", false), ("", false)] { assert_eq!(is_live(url), live, "{url}") }
+    }
+    #[test]
+    fn it_loads_before_it_sleeps() {
+        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+        let mut t = tab(&o, 0, "https://www.pathofexile.com/trade", true, t0, &said);
+        t.ask(&o, at(8, 6), t0);
+        t.seen(&o, false, t0);
+        o.took();
+        t.tick(&o, t0 + s(20));
+        assert_eq!(o.took(), [""; 0]);
+        t.heard(&o, 1, News::Ready, t0 + s(21));
+        t.tick(&o, t0 + s(21));
+        assert_eq!(o.took(), ["1 sleep"]);
+        // Sent on by the tool: the same again. And one that never ends its load sleeps at last.
+        t.ask(&o, Ask::Reload, t0 + s(30));
+        t.tick(&o, t0 + s(30) + LOAD - s(1));
+        assert_eq!(o.took(), ["1 reload"]);
+        t.tick(&o, t0 + s(30) + LOAD);
+        assert_eq!(o.took(), ["1 sleep"]);
+    }
+    #[test]
+    fn a_sign_in_left_at_steam_ends_by_itself() {
+        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+        let mut t = tab(&o, 0, "https://www.pathofexile.com/trade", true, t0, &said);
+        t.ask(&o, at(8, 6), t0);
+        o.took();
+        t.heard(&o, 1, News::Abroad(true), t0);
+        // Its next page there is the same sign-in.
+        t.heard(&o, 1, News::Abroad(true), t0 + s(500));
+        t.tick(&o, t0 + SIGN_IN - s(1));
+        assert_eq!(o.took(), [""; 0]);
+        t.tick(&o, t0 + SIGN_IN);
+        t.tick(&o, t0 + SIGN_IN + s(1));
+        assert_eq!(o.took(), ["1 go https://www.pathofexile.com/trade"]);
+        // Back in time.
+        t.heard(&o, 1, News::Abroad(true), t0 + s(1000));
+        t.heard(&o, 1, News::Abroad(false), t0 + s(1100));
+        t.tick(&o, t0 + s(5000));
+        assert_eq!(o.took(), [""; 0]);
+    }
+    #[test]
+    fn each_script_has_an_answer() {
+        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+        let mut t = tab(&o, 0, TRADES[0], true, t0, &said);
+        let gone = |call| sites::failed(1, call, "The page is closed");
+        for call in 1..=3 { t.ask(&o, read(call), t0) }
+        t.heard(&o, 1, News::Answer(2, "two".into()), t0);
+        assert_eq!(*said.borrow(), ["two"]);
+        // Its page ended and loads again.
+        t.heard(&o, 1, News::Again, t0);
+        assert_eq!(said.borrow()[1..], [gone(1), gone(3)]);
+        // Said already.
+        t.heard(&o, 1, News::Answer(1, "one".into()), t0);
+        t.ask(&o, read(4), t0);
+        assert_eq!(said.borrow().len(), 3);
+        t.heard(&o, 1, News::Closed, t0);
+        assert_eq!(said.borrow()[3], gone(4));
+    }
+    /// A page of a closed tool sends itself to the site.
+    #[test]
+    fn a_link_in_a_closed_tool_opens_nothing() {
+        let (o, t0) = (Fake::default(), Instant::now());
+        let new = |url| Tab::new(&o, Where { id: 1, turns: 0, frame: 9, seen: true, open: false }, url, Rc::new(|_| ()), t0);
+        let mut t = new("https://www.pathofexile.com/trade");
+        t.tick(&o, t0 + s(1));
+        assert_eq!(o.took(), [""; 0]);
+        t.tool(&o, true, t0 + s(2));
+        assert_eq!(o.took(), ["1 open https://www.pathofexile.com/trade"]);
+        drop(t);
+        o.took();
+        // Its icon is on, should the tool have asked for it.
+        assert!(new(TRADES[0]).page().is_some());
     }
     /// A link out of the site and one back, quicker than a browser ends.
     #[test]
     fn an_earlier_ones_end_is_no_news() {
-        let (o, t0) = (Fake::default(), Instant::now());
-        let was = Tab::new(&o, 1, 0, 9, TRADES[0], true, t0);
+        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+        let was = tab(&o, 0, TRADES[0], true, t0, &said);
         drop(was);
-        let mut t = Tab::new(&o, 1, 1 << 20, 9, TRADES[0], true, t0);
-        t.heard(&o, 1, News::Closed, t0, &|w| panic!("{w}"));
-        assert!(t.has_page());
+        let mut t = tab(&o, 1 << 20, TRADES[0], true, t0, &said);
+        t.heard(&o, 1, News::Closed, t0);
+        assert!(t.page().is_some());
     }
     #[test]
     fn no_other_script() {
-        let (o, t0) = (Fake::default(), Instant::now());
-        let mut t = Tab::new(&o, 1, 0, 9, TRADES[0], true, t0);
+        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+        let mut t = tab(&o, 0, TRADES[0], true, t0, &said);
         o.took();
-        let said = RefCell::new(String::new());
-        t.ask(&o, Ask::Run { call: 3, code: "document.cookie".into() }, t0, &|w| *said.borrow_mut() = w);
-        assert_eq!(*said.borrow(), sites::failed(1, 3, "Not on this site"));
+        t.ask(&o, Ask::Run { call: 3, code: "document.cookie".into() }, t0);
+        assert_eq!(*said.borrow(), [sites::failed(1, 3, "Not on this site")]);
         assert!(o.took().is_empty());
     }
     #[test]
     fn a_sign_out_closes_it_and_it_comes_back() {
-        let (o, t0) = (Fake::default(), Instant::now());
-        let mut t = Tab::new(&o, 1, 0, 9, TRADES[0], true, t0);
-        t.ask(&o, at(8, 6), t0, &mute);
+        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+        let mut t = tab(&o, 0, TRADES[0], true, t0, &said);
+        t.ask(&o, at(8, 6), t0);
         o.took();
-        t.heard(&o, 1, News::Closed, t0, &|w| panic!("{w}"));
+        t.heard(&o, 1, News::Closed, t0);
         assert_eq!(o.took(), ["1 close".to_string(), format!("2 open {}", TRADES[0]), "2 show 8x6".into()]);
         // Out of sight it comes back when it is looked at.
         t.seen(&o, false, t0);
         o.took();
-        t.heard(&o, 2, News::Closed, t0, &mute);
+        t.heard(&o, 2, News::Closed, t0);
         t.tick(&o, t0 + s(9));
         assert_eq!(o.took(), ["2 close"]);
         t.seen(&o, true, t0 + s(9));
@@ -586,26 +855,24 @@ mod tests {
     }
     #[test]
     fn one_that_broke_waits_to_be_asked() {
-        let (o, t0) = (Fake::default(), Instant::now());
-        let mut t = Tab::new(&o, 1, 0, 9, TRADES[0], true, t0);
-        t.ask(&o, at(8, 6), t0, &mute);
+        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+        let mut t = tab(&o, 0, TRADES[0], true, t0, &said);
+        t.ask(&o, at(8, 6), t0);
         o.took();
-        let said = RefCell::new(vec![]);
-        let say = |w: String| said.borrow_mut().push(w);
-        t.heard(&o, 1, News::Failed, t0, &say);
-        t.heard(&o, 1, News::Closed, t0, &say);
-        assert!(said.borrow().len() == 2 && said.borrow()[0].contains("did-fail-load"));
+        t.heard(&o, 1, News::Failed, t0);
+        t.heard(&o, 1, News::Closed, t0);
+        assert!(said.borrow().len() == 3 && overs(&said) == 1 && said.borrow()[0].contains("did-fail-load"));
         for n in 0..60 { t.tick(&o, t0 + s(n)) }
-        t.ask(&o, at(9, 6), t0, &mute);
+        t.ask(&o, at(9, 6), t0);
         assert_eq!(o.took(), ["1 close"]);
-        t.ask(&o, Ask::Reload, t0, &mute);
+        t.ask(&o, Ask::Reload, t0);
         assert_eq!(o.took(), [format!("2 open {}", TRADES[0]), "2 show 9x6".into()]);
     }
     #[test]
     fn a_link_out_of_the_site_is_handed_on() {
-        let (o, t0) = (Fake::default(), Instant::now());
-        let mut t = Tab::new(&o, 1, 0, 9, TRADES[0], true, t0);
-        assert_eq!(t.heard(&o, 1, News::Away("https://poedb.tw/".into()), t0, &mute), Some("https://poedb.tw/".into()));
-        assert_eq!(t.heard(&o, 0, News::Away("https://poedb.tw/".into()), t0, &mute), None);
+        let (o, t0, said) = (Fake::default(), Instant::now(), Said::default());
+        let mut t = tab(&o, 0, TRADES[0], true, t0, &said);
+        assert_eq!(t.heard(&o, 1, News::Away("https://poedb.tw/".into()), t0), Some("https://poedb.tw/".into()));
+        assert_eq!(t.heard(&o, 0, News::Away("https://poedb.tw/".into()), t0), None);
     }
 }

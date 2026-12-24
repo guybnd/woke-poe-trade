@@ -44,16 +44,18 @@ impl signed::Opener for Opener {
             let flow = Rc::new(RefCell::new(Flow::new(home.clone())));
             FLOW.with(|f| *f.borrow_mut() = Some(flow.clone()));
             let (steps, links) = (flow.clone(), words.clone());
-            let goes = move |chain, url: &str| match steps.borrow_mut().step(chain, url, Instant::now()) {
-                Goes::Here => true,
-                Goes::Away => { links(News::Away(url.into())); false }
-                Goes::Nowhere => false,
+            let goes = move |chain, url: &str| {
+                let mut flow = steps.borrow_mut();
+                let to = flow.step(chain, url, Instant::now());
+                if to == Goes::Away { links(News::Away(flow.leaves(url))) }
+                to == Goes::Here
             };
-            let (at, tells) = (words.clone(), home.clone());
-            let arrived = move |v: &_, url: &str| {
+            let (at, tells, readable) = (words.clone(), home.clone(), words.clone());
+            let arrived = move |v: &_, url: &str, new| {
                 let told = tells.told(url);
+                at(News::Abroad(!tells.has(url) && told != url));
                 if told == url { at(News::At(told)) }
-                if !flow.borrow_mut().arrived(url) { return }
+                if !flow.borrow_mut().arrived(url, new) { return }
                 let pass = pass.clone();
                 // Whose it is only the site can say, and that takes a while.
                 let _ = read_login(v, &site, SESSION, move |value| {
@@ -62,15 +64,14 @@ impl signed::Opener for Opener {
                 });
             };
             let say: woke_pages::windows::Say = Rc::new(move |w| words(News::Say(w)));
-            dress(c, v, &keys, Ways { id, say, goes: Box::new(goes), arrived: Box::new(arrived), told: Box::new(move |url| home.told(url)) })
+            dress(c, v, &keys, Ways { id, say, goes: Box::new(goes), arrived: Box::new(arrived), ready: Box::new(move || readable(News::Ready)), told: Box::new(move |url| home.told(url)) })
         };
         let log = self.log.clone();
         let news = tell.clone();
         let opened = Browser::open_with(options, Extra { gate: Some(Arc::new(gate)), fill: Some(Box::new(fill)) }, move |e| match e {
             Event::Failed(why) => {
                 log(format!("the trade site in a tool: {why}"));
-                // One whose page ended by itself loads again; the window's end says when it's over.
-                if why != woke_web::PAGE_ENDED { news(News::Failed) }
+                news(if why == woke_web::PAGE_ENDED { News::Again } else { News::Failed })
             }
             Event::Closed { cleanly } => {
                 FLOW.with(|f| f.borrow_mut().take());
@@ -106,9 +107,10 @@ impl signed::View for View {
             wake(v);
             // On the way of a sign-in it is someone else's page.
             let there = woke_web::address(v).is_ok_and(|url| home.has(&url));
-            let say = move |w| tell(News::Say(w));
+            let say = move |w| tell(News::Answer(call, w));
             if !there { return say(woke_pages::sites::failed(id, call, "Not on this page")) }
-            let _ = unsafe { run(id, call, v, &code, Rc::new(say)) };
+            let say: woke_pages::windows::Say = Rc::new(say);
+            if let Err(e) = unsafe { run(id, call, v, &code, say.clone()) } { say(woke_pages::sites::failed(id, call, &e.message())) }
         })
     }
     fn sleep(&self) { self.browser.page(|_, v| sleep(v)) }

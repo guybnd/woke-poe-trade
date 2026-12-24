@@ -370,7 +370,18 @@ impl Inner {
     /// Once no sign-out is under way, what an earlier one left is deleted.
     fn cleared(&self) -> io::Result<()> {
         let mut core = self.settled(lock(&self.core));
-        if !core.left && !self.parts.disk.is_unfinished() { return Ok(()) }
+        if !core.left {
+            if !self.parts.disk.is_unfinished() { return Ok(()) }
+            // Signed in since, and only the note stayed: this login isn't the one to delete.
+            if core.status != Status::Out {
+                drop(core);
+                let _files = lock(&self.files);
+                // A sign-out just begun writes its own once this is let go of.
+                if lock(&self.core).wiping { return Ok(()) }
+                if let Err(e) = self.parts.disk.end_forgetting() { self.log(format!("the note of a sign-out is still there: {e}")) }
+                return Ok(())
+            }
+        }
         core.wiping = true;
         drop(core);
         self.finish_forgetting()

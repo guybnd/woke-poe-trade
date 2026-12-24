@@ -2,13 +2,14 @@
 //! frame of ours: a child of the page's window, on the window's own thread. The
 //! frame moves at once and can be cut; the browser's own window does neither.
 //! WebView2 is only on Windows: only a PC with it can prove this file.
-use crate::signed::{News, Opener, Tab};
+use crate::signed::{News, Opener, Tab, Where};
 use crate::sites::{self, Ask, Placed, Site, Spot, may_show};
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::*;
@@ -40,9 +41,11 @@ pub struct Keys {
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pressed { pub ctrl: bool, pub shift: bool, pub alt: bool, /** Windows' number of it. */ pub key: u32 }
-pub struct Sites { env: ICoreWebView2Environment, window: HWND, keys: Keys, say: Rc<dyn Fn(String)>, all: RefCell<HashMap<u64, Held>>, signed: Box<dyn Opener>, /** The tools are on screen. */ seen: Cell<bool>, /** Ticks while there is a `Signed` one. */ clock: Cell<usize>, turns: Cell<u64> }
+pub struct Sites { env: ICoreWebView2Environment, window: HWND, keys: Keys, say: Rc<dyn Fn(String)>, all: RefCell<HashMap<u64, Held>>, signed: Box<dyn Opener>, /** The tools are on screen. */ seen: Cell<bool>, /** Ticks while there is a `Signed` one. */ clock: Cell<usize> }
 // In this order: a page in another browser is let go of before the frame it stands in.
-struct Held { state: State, frame: Frame, tool: Option<i64> }
+struct Held { state: State, frame: Frame, tool: Option<i64>, /** That tool is, as last heard; one that just asked is. */ open: bool }
+/// Never back to a number that was used: the page around the sites may have loaded again.
+static TURNS: AtomicU64 = AtomicU64::new(0);
 thread_local! {
     /// Those of this thread's window, for what comes from another one.
     static HERE: RefCell<Weak<Sites>> = const { RefCell::new(Weak::new()) };
@@ -55,11 +58,18 @@ struct Frame { window: HWND, now: Option<Placed> }
 impl Drop for Frame {
     fn drop(&mut self) {
         unsafe {
-            // Another thread's window in it ends in its own time: its browser may still be starting.
-            while let Ok(w) = GetWindow(self.window, GW_CHILD) {
-                if GetWindowThreadProcessId(w, None) == GetCurrentThreadId() || SetParent(w, Some(HWND_MESSAGE)).is_err() { break }
-            }
+            empty(self.window);
             let _ = DestroyWindow(self.window);
+        }
+    }
+}
+/// Another thread's window in it ends in its own time: its browser may still be starting.
+unsafe fn empty(frame: HWND) {
+    unsafe {
+        let mut next = GetWindow(frame, GW_CHILD);
+        while let Ok(w) = next {
+            next = GetWindow(w, GW_HWNDNEXT);
+            if GetWindowThreadProcessId(w, None) != GetCurrentThreadId() { let _ = SetParent(w, Some(HWND_MESSAGE)); }
         }
     }
 }
@@ -74,22 +84,25 @@ impl Sites {
     /// `env`, `window`: the page's own. `say` goes to the page, on this thread.
     /// `signed` opens what belongs in the browser with the login.
     pub fn new(env: ICoreWebView2Environment, window: HWND, keys: Keys, signed: Box<dyn Opener>, seen: bool, say: impl Fn(String) + 'static) -> Rc<Sites> {
-        let all = Rc::new(Sites { env, window, keys, say: Rc::new(say), all: RefCell::default(), signed, seen: Cell::new(seen), clock: Cell::new(0), turns: Cell::new(0) });
+        let all = Rc::new(Sites { env, window, keys, say: Rc::new(say), all: RefCell::default(), signed, seen: Cell::new(seen), clock: Cell::new(0) });
         HERE.with(|h| *h.borrow_mut() = Rc::downgrade(&all));
         all
     }
     /// `Said::Site`, on the window's thread.
     pub fn hear(self: &Rc<Self>, site: Site) {
         let Site { id, ask, tool } = site;
+        // In the middle of something for it, and Windows called back: after that.
+        if self.is_busy(id) { return self.signed.later(Box::new(move || here(|s| s.hear(Site { id, ask, tool })))) }
         if let Ask::Open(url) = ask {
             let Ok(window) = frame(self.window) else { return self.lost(id) };
-            self.all.borrow_mut().insert(id, Held { state: State::Making(vec![]), frame: Frame { window, now: None }, tool });
+            self.all.borrow_mut().insert(id, Held { state: State::Making(vec![]), frame: Frame { window, now: None }, tool, open: true });
             return self.put(id, url)
         }
         if ask == Ask::Shut {
             self.stand(id, None);
             let gone = self.all.borrow_mut().remove(&id);
             self.ticks();
+            if let Some(Held { state: State::Making(later), .. }) = &gone { self.no_answer(id, later) }
             if let Some(Held { state: State::Shown(c, _), .. }) = &gone { let _ = unsafe { c.Close() }; }
             // One that goes with the keyboard on it says nothing of that.
             (self.keys.held)(false);
@@ -99,10 +112,10 @@ impl Sites {
         if let Ask::Go(url) = &ask && self.is_signed(id).is_some_and(|now| now != self.signed.home().has(url)) { return self.put(id, url.clone()) }
         if self.is_signed(id) == Some(true) {
             if let Ask::Place(p) = &ask { self.stand(id, p.clone()); }
-            return self.tab(id, |t| t.ask(&*self.signed, ask, Instant::now(), &*self.say))
+            return self.tab(id, |t| t.ask(&*self.signed, ask, Instant::now()))
         }
         let shown = match self.all.borrow_mut().get_mut(&id).map(|h| &mut h.state) {
-            None | Some(State::Signed(_) | State::Busy) => return,
+            None | Some(State::Signed(_) | State::Busy) => return self.no_answer(id, &[ask]),
             Some(State::Making(later)) => { later.push(ask); return }
             Some(State::Shown(c, v)) => (c.clone(), v.clone()),
         };
@@ -134,14 +147,12 @@ impl Sites {
     }
     /// The tools that are open. A site with the login ends with its own.
     pub fn open(&self, tools: &[i64]) {
-        self.tabs(|t, tool| if let Some(tool) = tool { t.tool(&*self.signed, tools.contains(&tool), Instant::now()) })
+        for h in self.all.borrow_mut().values_mut() { if let Some(t) = h.tool { h.open = tools.contains(&t) } }
+        self.tabs(|t, open| t.tool(&*self.signed, open, Instant::now()))
     }
-    fn tabs(&self, mut f: impl FnMut(&mut Tab, Option<i64>)) {
-        let ids: Vec<u64> = self.all.borrow().keys().copied().collect();
-        for id in ids {
-            let tool = self.all.borrow().get(&id).and_then(|h| h.tool);
-            self.tab(id, |t| f(t, tool));
-        }
+    fn tabs(&self, mut f: impl FnMut(&mut Tab, bool)) {
+        let ids: Vec<(u64, bool)> = self.all.borrow().iter().map(|(id, h)| (*id, h.open)).collect();
+        for (id, open) in ids { self.tab(id, |t| f(t, open)) }
     }
     /// Taken out while it runs: opening and closing windows may call back.
     fn tab(&self, id: u64, f: impl FnOnce(&mut Tab)) {
@@ -149,19 +160,28 @@ impl Sites {
             State::Signed(t) => Some(t),
             other => { h.state = other; None }
         }) else { return };
+        let page = t.page();
         f(&mut t);
+        // A page that went with the keyboard on it says nothing of that.
+        if page.is_some() && t.page() != page { (self.keys.held)(false) }
         let mut left = Some(t);
         if let Some(h) = self.all.borrow_mut().get_mut(&id) { h.state = State::Signed(left.take().expect("just put there")) }
     }
+    fn is_busy(&self, id: u64) -> bool { self.all.borrow().get(&id).is_some_and(|h| matches!(h.state, State::Busy)) }
+    /// Scripts for a site that is gone.
+    fn no_answer(&self, id: u64, asks: &[Ask]) {
+        for a in asks { if let Ask::Run { call, .. } = a { (self.say)(sites::failed(id, *call, "The page is closed")) } }
+    }
     fn is_signed(&self, id: u64) -> Option<bool> { self.all.borrow().get(&id).map(|h| matches!(h.state, State::Signed(_) | State::Busy)) }
     fn news(self: &Rc<Self>, id: u64, turn: u64, news: News) {
+        if self.is_busy(id) { return self.signed.later(Box::new(move || heard(id, turn, news))) }
         let mut away = None;
-        self.tab(id, |t| away = t.heard(&*self.signed, turn, news, Instant::now(), &*self.say));
+        self.tab(id, |t| away = t.heard(&*self.signed, turn, news, Instant::now()));
         if let Some(url) = away { self.put(id, url) }
     }
     /// Shows this address in the browser it belongs to, in the place it has.
     fn put(self: &Rc<Self>, id: u64, url: String) {
-        let Some((window, at)) = self.all.borrow().get(&id).map(|h| (h.frame.window, h.frame.now.clone())) else { return };
+        let Some((window, at, open)) = self.all.borrow().get(&id).map(|h| (h.frame.window, h.frame.now.clone(), h.open)) else { return };
         let signed = self.signed.home().has(&url);
         let later = if signed { vec![] } else {
             // Placed anew: the new page hasn't its size yet.
@@ -170,18 +190,21 @@ impl Sites {
         };
         let was = self.all.borrow_mut().get_mut(&id).map(|h| std::mem::replace(&mut h.state, State::Making(later)));
         if let Some(State::Shown(c, _)) = &was { let _ = unsafe { c.Close() }; }
+        if let Some(State::Making(asks)) = &was { self.no_answer(id, asks) }
+        if matches!(was, Some(State::Shown(..) | State::Signed(_))) { (self.keys.held)(false) }
         drop(was);
+        unsafe { empty(window) }
         if signed {
-            self.turns.set(self.turns.get() + (1 << 20));
-            let mut t = Tab::new(&*self.signed, id, self.turns.get(), window.0 as isize, &url, self.seen.get(), Instant::now());
-            if at.is_some() { t.ask(&*self.signed, Ask::Place(at), Instant::now(), &*self.say) }
+            let at_it = Where { id, turns: TURNS.fetch_add(1 << 20, Relaxed), frame: window.0 as isize, seen: self.seen.get(), open };
+            let mut t = Tab::new(&*self.signed, at_it, &url, self.say.clone(), Instant::now());
+            if at.is_some() { t.ask(&*self.signed, Ask::Place(at), Instant::now()) }
             if let Some(h) = self.all.borrow_mut().get_mut(&id) { h.state = State::Signed(t) }
         } else if self.make(id, window).is_err() { self.lost(id) }
         self.ticks();
     }
     /// The clock runs only while something needs it.
     fn ticks(&self) {
-        unsafe extern "system" fn tick(_: HWND, _: u32, _: usize, _: u32) { here(|s| s.tabs(|t, _| t.tick(&*s.signed, Instant::now()))) }
+        unsafe extern "system" fn tick(_: HWND, _: u32, _: usize, _: u32) { here(|s| s.tabs(|t, _| { t.seen(&*s.signed, s.seen.get(), Instant::now()); t.tick(&*s.signed, Instant::now()) })) }
         let any = self.all.borrow().values().any(|h| matches!(h.state, State::Signed(_)));
         match (any, self.clock.get()) {
             (true, 0) => self.clock.set(unsafe { SetTimer(None, 0, 1000, Some(tick)) }),
@@ -192,6 +215,7 @@ impl Sites {
 
     fn lost(&self, id: u64) {
         let gone = self.all.borrow_mut().remove(&id);
+        if let Some(Held { state: State::Making(later), .. }) = &gone { self.no_answer(id, later) }
         drop(gone);
         (self.say)(sites::event(id, "did-fail-load", "", "", json!({ "errorCode": -2, "isMainFrame": true })));
         (self.say)(sites::event(id, "did-stop-loading", "", "", json!({})));
@@ -228,7 +252,7 @@ impl Sites {
                 }
                 stays
             };
-            dress(&c, &v, &self.keys, Ways { id, say: self.say.clone(), goes: Box::new(goes), arrived: Box::new(|_, _| ()), told: Box::new(str::to_string) })?;
+            dress(&c, &v, &self.keys, Ways { id, say: self.say.clone(), goes: Box::new(goes), arrived: Box::new(|_, _, _| ()), ready: Box::new(|| ()), told: Box::new(str::to_string) })?;
         }
         for ask in later { self.act(id, &c, &v, ask)? }
         Ok(())
@@ -247,7 +271,7 @@ impl Sites {
                     c.NotifyParentWindowPositionChanged()?;
                     c.SetIsVisible(true)
                 }
-                Ask::Run { call, code } => run(id, call, v, &code, self.say.clone()),
+                Ask::Run { call, code } => run(id, call, v, &code, self.say.clone()).inspect_err(|_| self.no_answer(id, &[Ask::Run { call, code: String::new() }])),
                 Ask::Open(_) | Ask::Shut => Ok(()),
             }
         }
@@ -295,8 +319,10 @@ pub struct Ways {
     pub say: Say,
     /// It is about to go there, with the browser's number of that: false stops it.
     pub goes: Box<dyn Fn(u64, &str) -> bool>,
-    /// It is there.
-    pub arrived: Box<dyn Fn(&ICoreWebView2, &str)>,
+    /// It is there; and whether that is a new page, not the same one under another address.
+    pub arrived: Box<dyn Fn(&ICoreWebView2, &str, bool)>,
+    /// It can be read.
+    pub ready: Box<dyn Fn()>,
     /// Its address as the page around it may know it.
     pub told: Box<dyn Fn(&str) -> String>,
 }
@@ -448,11 +474,13 @@ unsafe fn lock(v: &ICoreWebView2) -> Result<()> {
 /// WebView2's events under Electron's names.
 unsafe fn watch(v: &ICoreWebView2, ways: Ways) -> Result<()> {
     let mut token = 0;
-    let Ways { id, say: tell, goes, arrived, told } = ways;
+    let Ways { id, say: tell, goes, arrived, ready, told } = ways;
     let say = move |v: Option<ICoreWebView2>, name: &str, detail: serde_json::Value| {
         let Some(v) = v else { return Ok(()) };
         let (url, title) = unsafe { (text(|p| v.Source(p))?, text(|p| v.DocumentTitle(p))?) };
-        tell(sites::event(id, name, &told(&url), &title, detail));
+        // An address that isn't for the tool can be in the title too: it is one until the page has its own.
+        let known = told(&url);
+        tell(sites::event(id, name, &known, if known == url { &title } else { "" }, detail));
         Ok(())
     };
     let say = Rc::new(say);
@@ -469,11 +497,14 @@ unsafe fn watch(v: &ICoreWebView2, ways: Ways) -> Result<()> {
         v.add_SourceChanged(&SourceChangedEventHandler::create(Box::new(move |v, a| {
             let mut new = BOOL(0);
             if let Some(a) = a { a.IsNewDocument(&mut new)? }
-            if let Some(v) = &v { arrived(v, &text(|p| v.Source(p))?) }
+            if let Some(v) = &v { arrived(v, &text(|p| v.Source(p))?, new.as_bool()) }
             s(v, if new.as_bool() { "did-navigate" } else { "did-navigate-in-page" }, json!({ "isMainFrame": true }))
         })), &mut token)?;
         let s = say.clone();
-        v.cast::<ICoreWebView2_2>()?.add_DOMContentLoaded(&DOMContentLoadedEventHandler::create(Box::new(move |v, _| s(v, "dom-ready", json!({})))), &mut token)?;
+        v.cast::<ICoreWebView2_2>()?.add_DOMContentLoaded(&DOMContentLoadedEventHandler::create(Box::new(move |v, _| {
+            ready();
+            s(v, "dom-ready", json!({}))
+        })), &mut token)?;
         let s = say.clone();
         v.add_NavigationCompleted(&NavigationCompletedEventHandler::create(Box::new(move |v, a| {
             let Some(a) = a else { return Ok(()) };

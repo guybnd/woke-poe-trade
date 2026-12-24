@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use woke_pages::signed::{Home, News, Opener, SCRIPTS, Tab, View};
+use woke_pages::signed::{Home, News, Opener, SCRIPTS, Tab, View, Where};
 use woke_pages::sites::{self, Ask, Placed};
 use woke_signin::*;
 
@@ -59,6 +59,24 @@ fn shut_after_an_unfinished_sign_out() {
         assert!(p.waits() && p.is_open());
         assert!(!r.dir.join("web").exists() && !note.exists());
     }
+}
+
+/// The note of an earlier sign-out can't be deleted, and someone signed in since.
+#[test]
+fn a_note_that_stays_costs_no_good_login() {
+    let r = signed_in("note");
+    let (note, stuck) = (r.dir.join("sign-out-unfinished"), r.dir.join("stuck-sign-out-unfinished"));
+    std::fs::create_dir_all(r.dir.join("web")).unwrap();
+    std::fs::write(r.dir.join("web/Cookies"), "made-up browser cookies").unwrap();
+    std::fs::write(&note, "").unwrap();
+    for is_stuck in [true, false] {
+        if is_stuck { std::fs::write(&stuck, "").unwrap() } else { std::fs::remove_file(&stuck).unwrap() }
+        let p = r.login.pass();
+        assert!(p.waits() && p.is_open());
+        assert_eq!((r.login.status(), r.kept().as_deref(), r.dir.join("web/Cookies").exists(), note.exists()), (me(), Some("good"), true, is_stuck));
+    }
+    r.login.sign_out().unwrap();
+    assert!(!r.dir.join("web").exists() && r.kept().is_none());
 }
 
 #[test]
@@ -143,10 +161,15 @@ impl Browser {
     fn new(r: &Rig) -> Browser { Browser { pass: r.login.pass(), dir: r.dir.clone(), news: Arc::default(), open: Arc::default(), opened: Rc::default() } }
     /// What a sign-out does to the windows on the folder: each says it closed.
     fn swept(&self) { for t in self.open.lock().unwrap().drain(..) { self.news.lock().unwrap().push((t, News::Closed)) } }
-    fn hear(&self, t: &mut Tab, now: Instant, said: &RefCell<Vec<String>>) {
+    fn hear(&self, t: &mut Tab, now: Instant) {
         let news = std::mem::take(&mut *self.news.lock().unwrap());
-        for (turn, n) in news { t.heard(self, turn, n, now, &|w| said.borrow_mut().push(w)); }
+        for (turn, n) in news { t.heard(self, turn, n, now); }
     }
+}
+type Said = Rc<RefCell<Vec<String>>>;
+fn tab(b: &Browser, url: &str, now: Instant, said: &Said) -> Tab {
+    let said = said.clone();
+    Tab::new(b, Where { id: 1, turns: 0, frame: 9, seen: true, open: true }, url, Rc::new(move |w| said.borrow_mut().push(w)), now)
 }
 fn shown() -> Ask { Ask::Place(Some(Placed { at: [0, 0, 8, 6], cuts: vec![] })) }
 
@@ -155,23 +178,24 @@ fn a_sign_out_with_the_tool_open_leaves_nothing() {
     for url in TRADES {
         for live in [false, true] {
             let r = signed_in("tool");
-            let (b, now, said) = (Browser::new(&r), Instant::now(), RefCell::new(vec![]));
-            let mut t = Tab::new(&b, 1, 0, 9, url, true, now);
-            t.ask(&b, shown(), now, &|_| ());
+            let (b, now, said) = (Browser::new(&r), Instant::now(), Said::default());
+            let mut t = tab(&b, url, now, &said);
+            t.ask(&b, shown(), now);
             // The tool is closed and its live search goes on.
             if live {
-                t.ask(&b, Ask::Run { call: 1, code: SCRIPTS[0].into() }, now, &|_| ());
-                t.ask(&b, Ask::Place(None), now, &|_| ());
+                t.ask(&b, Ask::Run { call: 1, code: SCRIPTS[0].into() }, now);
+                t.ask(&b, Ask::Place(None), now);
                 t.tool(&b, false, now);
-                assert!(t.has_page());
+                assert!(t.page().is_some());
             }
             r.login.sign_out().unwrap();
             b.swept();
             assert!(!r.dir.join("web").exists() && !r.dir.join("login.bin").exists());
-            b.hear(&mut t, now, &said);
+            b.hear(&mut t, now);
             // Looked at, it is a visitor's page. A live search is over, and its icon with it.
-            assert_eq!((t.has_page(), b.opened.borrow().len()), (!live, if live { 1 } else { 2 }));
-            assert_eq!(said.borrow().iter().any(|w| w.contains(sites::OVER)), live);
+            assert_eq!((t.page().is_some(), b.opened.borrow().len()), (!live, if live { 1 } else { 2 }));
+            // On screen too: the icon says it runs from the moment it is opened.
+            assert_eq!(said.borrow().iter().filter(|w| w.contains(sites::OVER)).count(), 1);
             assert_eq!((r.login.status(), r.kept(), r.carries(), r.dir.join("web").exists()), (Status::Out, None, None, !live));
         }
     }
@@ -180,20 +204,20 @@ fn a_sign_out_with_the_tool_open_leaves_nothing() {
 fn an_unfinished_sign_out_keeps_the_tool_shut() {
     for url in TRADES {
         let r = signed_in("tool-stuck");
-        let (b, now, said) = (Browser::new(&r), Instant::now(), RefCell::new(vec![]));
-        let mut t = Tab::new(&b, 1, 0, 9, url, true, now);
-        t.ask(&b, shown(), now, &|_| ());
+        let (b, now, said) = (Browser::new(&r), Instant::now(), Said::default());
+        let mut t = tab(&b, url, now, &said);
+        t.ask(&b, shown(), now);
         let lock = r.dir.join("web/locked");
         std::fs::write(&lock, "").unwrap();
         assert!(r.login.sign_out().is_err());
         b.swept();
-        b.hear(&mut t, now, &said);
-        b.hear(&mut t, now, &said);
-        assert!(!t.has_page() && said.borrow().iter().any(|w| w.contains("did-fail-load")));
+        b.hear(&mut t, now);
+        b.hear(&mut t, now);
+        assert!(!t.page().is_some() && said.borrow().iter().any(|w| w.contains("did-fail-load")));
         // "Reload" in the tool once the file is free.
         std::fs::remove_file(&lock).unwrap();
-        t.ask(&b, Ask::Reload, now, &|_| ());
-        assert!(t.has_page() && b.news.lock().unwrap().is_empty());
+        t.ask(&b, Ask::Reload, now);
+        assert!(t.page().is_some() && b.news.lock().unwrap().is_empty());
         assert_eq!(r.login.status(), Status::Out);
     }
 }
