@@ -1,0 +1,49 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.68    app: overlay where {"areas":[],"words":[]}
+   0.68    app: dock where {"areas":[],"words":[]}
+   0.68    app: game: Woke windows 1
+   0.68    app: window kept up by: dock
+   0.68    app: dock over the game: whats-new
+   0.69    app: data: read in 12.0 ms
+   0.71    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.71    app: ready
+   1.58  did front true
+   2.67    app: tools: none open, the browser window rests
+   4.41  did sound 0
+   5.92  did sound 50
+   5.92  did front true
+   5.93    app: window kept up by: the open overlay
+   5.93    app: dock over the game: put away
+   5.93    app: hotkey Shift + Space
+   5.96  did key 
+   5.96  did front false
+   6.07  did click 
+   6.08    app: overlay where {"areas":[["popup",[107,151,2040,876]]],"words":[]}
+   6.53    app: overlay where {"areas":[["popup",[107,151,2040,624]]],"words":[]}
+   6.56    app: overlay where {"areas":[["popup",[107,151,2040,309]]],"words":[]}
+   6.92  did type 
+   7.29    app: tools: 6 opens the browser window, shown
+   7.29    app: overlay where {"areas":[],"words":[]}
+   7.33  did key 
+   7.97  did click 
+   7.97    app: tools: the page opened woke-poe-re (11)
+  11.04  did sound 0
+  11.14  did click 
+  12.75  did sound 50
+  13.12  did move 
+  13.12  did up 
+  13.12  did up 
+  13.12  did up 
+  13.12  did front false
+  13.57    app: tools: none open, the browser window rests
+  13.69  did front false
+  13.69  did front false
+  13.69    app: window kept up by: dock
+  13.69    app: dock over the game: whats-new
+  13.73  did key 
+  13.73  did front true
+  13.79  did move 
+  13.79  did got 
+  13.79  did front true
+  14.10  ## left keys=[] clipboard=untouched
