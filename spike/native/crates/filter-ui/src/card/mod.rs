@@ -80,6 +80,12 @@ pub struct ItemCard {
     grab: Option<(Point<Pixels>, Point<Pixels>)>,
     _subs: Vec<Subscription>,
 }
+/// How far you moved the card from where it opens, kept with the settings.
+const PLACE: &str = "cardMoved";
+fn placed(f: &Filter) -> Option<Point<Pixels>> {
+    let at = f.cfg.rest.get(PLACE)?;
+    Some(gpui::point(px(at[0].as_f64()? as f32), px(at[1].as_f64()? as f32)))
+}
 impl EventEmitter<CardEvent> for ItemCard {}
 impl Focusable for ItemCard { fn focus_handle(&self, _: &App) -> FocusHandle { self.focus.clone() } }
 
@@ -89,13 +95,19 @@ impl ItemCard {
         let popups = cx.new(|cx| Popups::new(&filter, cx));
         let nav = cx.new(|_| Nav::default());
         let subs = vec![
-            cx.observe(&filter, |this, _, cx| { this.work(cx); cx.notify() }),
+            cx.observe(&filter, |this, f, cx| {
+                // Where you left it, once the settings are in.
+                if this.grab.is_none() && let Some(at) = placed(f.read(cx)) { this.moved = at }
+                this.work(cx);
+                cx.notify()
+            }),
             cx.observe(&popups, |_, _, cx| cx.notify()),
             cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| if let FilterEvent::Toast(t) | FilterEvent::Switched(t, _) = e { this.say(t.clone(), cx) }),
         ];
+        let moved = placed(filter.read(cx)).unwrap_or_default();
         ItemCard {
             p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), copy: None, area: None, found: None, of: None, older: None, finding: None, stamp: None, score: None, says: None,
-            trail: None, tour: 0, toast: None, toasts: 0, moved: Point::default(), grab: None, _subs: subs,
+            trail: None, tour: 0, toast: None, toasts: 0, moved, grab: None, _subs: subs,
         }
     }
     /// Another item under the mouse.
@@ -377,7 +389,14 @@ impl Render for ItemCard {
             let Some((from, was)) = held else { return };
             let up = me.clone();
             window.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| if phase == DispatchPhase::Capture { let _ = me.update(cx, |this, cx| { this.moved = was + (e.position - from); cx.notify() }); });
-            window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| if phase == DispatchPhase::Capture { let _ = up.update(cx, |this, cx| { this.grab = None; cx.notify() }); });
+            window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| if phase == DispatchPhase::Capture { let _ = up.update(cx, |this, cx| {
+                let was = this.grab.take();
+                if was.is_some_and(|g| g.1 != this.moved) {
+                    let at = [f32::from(this.moved.x), f32::from(this.moved.y)];
+                    this.p.filter.update(cx, |f, cx| if f.ready() { f.keep_apart(PLACE, serde_json::json!(at), cx) });
+                }
+                cx.notify()
+            }); });
         }).absolute().size_0();
         div().id("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y).w(px(WIDTH)).pt(px(40.)).px(px(11.)).pb(px(11.)).bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
             .when(dirty, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))

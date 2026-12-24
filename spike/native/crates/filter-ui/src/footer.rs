@@ -42,7 +42,7 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
             .tooltip(tip(format!("Undo: {l} (Ctrl + Z)"))).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.undo(cx)))
     });
     let discard = (dirty && saved).then(|| { let filter = p.filter.clone(); ghost("discard").text_color(DOWN).child("Discard").tooltip(tip("Back to what your last save wrote; Undo brings it all back")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.discard(cx))) });
-    let folder = { let dir = f.folder(); ghost("folder").child(icon('\u{f07c}', SM)).tooltip(tip("Open the filter folder")).on_click(move |_, _, cx| { let _ = std::fs::create_dir_all(&dir); cx.reveal_path(&dir) }) };
+    let folder = { let (dir, in_game) = (f.folder(), f.disk_in_game()); ghost("folder").child(icon('\u{f07c}', SM)).tooltip(tip("Open the filter folder")).on_click(move |_, _, cx| { if !in_game { let _ = std::fs::create_dir_all(&dir); } cx.reveal_path(&dir) }) };
     let spot = Spot::default();
     let offline = {
         let (popups, filter, at) = (p.popups.clone(), p.filter.clone(), spot.clone());

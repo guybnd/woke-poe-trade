@@ -7402,6 +7402,7 @@ dependencies = [
  "gpui_renderer_wgpu",
  "image",
  "indexmap",
+ "regex",
  "rodio",
  "serde",
  "serde_json",
@@ -7409,6 +7410,7 @@ dependencies = [
  "woke-loot",
  "woke-net",
  "woke-panel",
+ "woke-pob",
  "woke-ui",
 ]
 

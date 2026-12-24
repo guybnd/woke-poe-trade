@@ -7,9 +7,9 @@
 //! See README.md for the ops by window.
 mod disk;
 mod folder;
-mod item;
+pub mod item;
 pub mod launch;
-mod parse;
+pub mod parse;
 mod share;
 mod text;
 mod timeless;

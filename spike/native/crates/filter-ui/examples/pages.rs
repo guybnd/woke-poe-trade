@@ -298,6 +298,8 @@ fn run(go: impl FnOnce(&mut App, fn(&mut App)) + 'static) {
     let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
     let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), gpui_platform::current_headless_renderer);
     cx.allow_parking();
+    // Pictures of what has landed, not of what falls.
+    cx.update(|cx| cx.set_reduce_motion(true));
     cx.update(|cx| go(cx, |_| DONE.store(true, std::sync::atomic::Ordering::Relaxed)));
     while !DONE.load(std::sync::atomic::Ordering::Relaxed) {
         cx.run_until_parked();
@@ -334,7 +336,7 @@ fn main() {
             for (poe2, in_game, shots) in [(false, false, all(GEAR1, MORE, CARD1)), (true, false, all(GEAR2, MORE2, CARD2)), (false, true, [IN_GAME, IN_GAME1].concat()), (true, true, [IN_GAME, IN_GAME2].concat())] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);
-                let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None, book: None };
+                let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None, book: None, build: None };
                 let public = public.clone();
                 let there = kept.join(format!("game-{tag}"));
                 let (disk, reload): (_, Option<Reload>) = if in_game { let _ = std::fs::create_dir_all(there.join("filters")); (Disk::for_game(&there, game, there.join("filters")), Some(Rc::new(|_, _| {}))) } else { (Disk::new(&kept, game), None) };

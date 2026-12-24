@@ -9,6 +9,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
+use woke_loot::build_rules::{BuildInput, Switches};
 use woke_loot::compose::{Built, Config, HoldInput, Input, Mods, Snapshot, build};
 use woke_loot::history::{self, Part, Timeline};
 use woke_loot::id_mods::AffixTable;
@@ -60,21 +61,36 @@ pub struct Market {
     pub start: Option<(usize, u32)>,
     /// poe.ninja's own rows: a price's week, and whether to doubt it.
     pub book: Option<Arc<PriceBook>>,
+    /// The build in use, as its rules read it: none in use is `Some(None)`,
+    /// and `None` that nobody has looked yet.
+    pub build: Option<Option<Arc<BuildInput>>>,
 }
 
 impl Market {
     /// Without league start mode when it's turned off for this league.
     pub fn heeding(mut self, cfg: &Config) -> Market {
+        // A median move crossing the line again must not switch the mode on and off.
+        static SETTLED: Mutex<std::collections::BTreeSet<String>> = Mutex::new(std::collections::BTreeSet::new());
+        let mut settled = SETTLED.lock().unwrap();
+        if self.start.is_none() && self.prices.as_ref().is_some_and(|p| woke_loot::compose::settled(&p.items)) { settled.insert(self.league.clone()); }
+        if settled.contains(&self.league) { self.start = None }
         if cfg.presets.currency.start_off.as_deref() == Some(self.league.as_str()) { self.start = None }
         self
     }
+    /// Another build in use, or another switch of its rules, is another mark (store.ts, `buildSig`).
+    pub fn build_mark(&self, on: &Switches) -> String {
+        let said = self.build.as_ref().and_then(|b| b.as_deref()).map_or_else(|| "null".into(), |b| serde_json::to_string(&(b, on)).unwrap_or_default());
+        js::base36(js::hash(&said))
+    }
+    /// A filter saved with a build isn't written again before that one is read.
+    pub fn build_waits(&self, saved: &LastSave) -> bool { self.build.is_none() && saved.build.as_deref().is_some_and(|b| b != self.build_mark(&Switches::default())) }
 }
 
 pub fn make(t: &Tables, cfg: &Config, m: &Market, hold: Option<&StepHold>, start: bool, now: f64) -> Built {
     let doubt = |r: &Row| m.book.as_deref().is_some_and(|b| price_review::doubtful(r, b));
     build(&t.game, cfg, &Input {
         prices: m.prices.as_deref(),
-        build: None,
+        build: m.build.as_ref().and_then(|b| b.as_deref()),
         mods: t.affixes.as_ref().map(|table| Mods { table, seed: None }),
         hold: m.prices.as_ref().map(|_| HoldInput { hold, league: &m.league, now, doubt: Some(&doubt) }),
         start: m.start.map(|s| s.0).filter(|_| start),
@@ -111,6 +127,11 @@ impl Disk {
         let disk = Disk::new(kept, game);
         let named = disk.read("settings.json")["folder"].as_str().map(str::trim).filter(|f| !f.is_empty()).map(PathBuf::from);
         Disk { games: Some(Games { filters: named.unwrap_or_else(|| home.clone()), home }), ..disk }
+    }
+    /// The same, with filters in another folder, or where the game has them.
+    pub fn in_folder(&self, named: Option<&str>) -> Disk {
+        let games = self.games.as_ref().map(|g| Games { home: g.home.clone(), filters: named.map(str::trim).filter(|f| !f.is_empty()).map_or_else(|| g.home.clone(), PathBuf::from) });
+        Disk { games, ..self.clone() }
     }
     pub fn home(&self) -> Option<PathBuf> { Some(self.games.as_ref()?.home.clone()) }
     pub fn in_game(&self) -> bool { self.games.is_some() }
@@ -198,7 +219,7 @@ pub fn read(disk: &Disk, t: &Tables) -> Saved {
 
 /// What the last save wrote, kept in the settings.
 #[derive(Debug, Clone, PartialEq)]
-pub struct LastSave { pub settings: Part, pub level: usize, pub step: f64, pub prices_at: Option<f64>, pub league: Option<String>, pub defaults: Option<String> }
+pub struct LastSave { pub settings: Part, pub level: usize, pub step: f64, pub prices_at: Option<f64>, pub league: Option<String>, pub defaults: Option<String>, /** `Market::build_mark`. */ pub build: Option<String> }
 pub fn last_save(rest: &serde_json::Map<String, Value>) -> Option<LastSave> {
     Some(LastSave {
         settings: rest.get("savedSettings")?.as_object()?.clone(),
@@ -207,14 +228,15 @@ pub fn last_save(rest: &serde_json::Map<String, Value>) -> Option<LastSave> {
         prices_at: rest.get("savedPricesAt").and_then(Value::as_f64),
         league: rest.get("savedPricesLeague").and_then(Value::as_str).map(Into::into),
         defaults: rest.get("savedDefaultsSig").and_then(Value::as_str).map(Into::into),
+        build: rest.get("savedBuildSig").and_then(Value::as_str).map(Into::into),
     })
 }
 pub fn put_last_save(rest: &mut serde_json::Map<String, Value>, s: Option<LastSave>) {
-    let (a, b, c, d, e, f) = match s {
-        Some(s) => (Value::Object(s.settings), json!(s.level), json!(s.step), json!(s.prices_at), json!(s.league), json!(s.defaults)),
+    let (a, b, c, d, e, f, g) = match s {
+        Some(s) => (Value::Object(s.settings), json!(s.level), json!(s.step), json!(s.prices_at), json!(s.league), json!(s.defaults), json!(s.build)),
         None => Default::default(),
     };
-    for (k, v) in [("savedSettings", a), ("savedLevel", b), ("savedStepTs", c), ("savedPricesAt", d), ("savedPricesLeague", e), ("savedDefaultsSig", f)] { rest.insert(k.into(), v); }
+    for (k, v) in [("savedSettings", a), ("savedLevel", b), ("savedStepTs", c), ("savedPricesAt", d), ("savedPricesLeague", e), ("savedDefaultsSig", f), ("savedBuildSig", g)] { rest.insert(k.into(), v); }
 }
 /// The settings the file in the game was written with.
 fn as_saved(profiles: &Profiles, game: Game) -> Option<Config> {
@@ -235,12 +257,15 @@ pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::R
     let mut kept = v.clone();
     let profiles = Profiles::read(v, game);
     let Some(cfg) = as_saved(&profiles, game) else { return Ok(false) };
+    // Another build than it was saved with waits for Save, as your changes do.
+    let saved = kept.as_object().and_then(last_save);
+    if saved.as_ref().is_some_and(|s| m.build_waits(s) || m.build.is_some() && s.build.as_ref().is_some_and(|b| *b != m.build_mark(&cfg.build_rules))) { return Ok(false) }
     let t = Tables::load(public, game)?;
     let m = &m.clone().heeding(&cfg);
     let hold = StepHold::read(&disk.read("hold.json"));
     let turn = disk.turn("hold.json");
     let b = make(&t, &cfg, m, hold.as_ref(), true, now());
-    let why = kept.as_object().and_then(last_save).map(|s| Why::since(&s, &t.stamp, m.at)).unwrap_or_default();
+    let why = saved.map(|s| Why::since(&s, &t.stamp, m.at)).unwrap_or_default();
     let text = checked(&b).map_err(io::Error::other)?;
     if disk.in_game() { let _ = sound::install_all(public, &disk.filters(), &b.doc); }
     write_filter(disk, &profiles.file(profiles.active()), &text, disk.in_game().then_some(why))?;
@@ -302,7 +327,7 @@ mod tests {
     fn a_save_is_remembered() {
         let mut rest = serde_json::Map::new();
         assert_eq!(last_save(&rest), None);
-        let s = LastSave { settings: Part::new(), level: 3, step: 5., prices_at: None, league: None, defaults: Some("x".into()) };
+        let s = LastSave { settings: Part::new(), level: 3, step: 5., prices_at: None, league: None, defaults: Some("x".into()), build: Some("y".into()) };
         put_last_save(&mut rest, Some(s.clone()));
         assert_eq!(last_save(&rest), Some(s));
         put_last_save(&mut rest, None);

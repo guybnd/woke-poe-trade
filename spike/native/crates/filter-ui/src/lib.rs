@@ -24,6 +24,7 @@ pub mod level;
 pub mod look;
 pub mod model;
 pub mod move_log;
+pub mod my_build;
 pub mod names;
 pub mod nav;
 mod new_file;

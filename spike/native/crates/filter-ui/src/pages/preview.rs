@@ -13,7 +13,7 @@ use crate::parts::popup::{Entry, item, menu};
 use crate::parts::on;
 use crate::pile::{self, Rect};
 use crate::sound::can_play;
-use gpui::{AnyElement, AnyView, App, Context, MouseButton, SharedString, Window, div, prelude::*, px};
+use gpui::{Animation, AnimationExt, AnyElement, AnyView, App, Context, MouseButton, SharedString, Window, div, prelude::*, px};
 use std::sync::Arc;
 use woke_loot::currency::STEP_NAMES;
 use woke_loot::doc::Doc;
@@ -63,6 +63,8 @@ struct Preview {
     other: Option<(Against, usize, Arc<Doc>)>,
     comparing: bool,
     turn: usize,
+    /// Grows with each new pile: its labels fall.
+    fell: usize,
 }
 
 pub fn view(p: &PageCx, _: &mut Window, cx: &mut App) -> AnyView {
@@ -72,7 +74,7 @@ pub fn view(p: &PageCx, _: &mut Window, cx: &mut App) -> AnyView {
         cx.observe(&p.nav, |this, _, cx| this.read(cx)).detach();
         let f = p.filter.read(cx);
         let area = f.area_now().map_or_else(|| first_area(f.poe2(), f.area_level() as u16), |a| a as u16);
-        let mut out = Preview { p, area, seed: 1, pile: Pile::Steps, against: Against::Off, ghosts: true, drops: vec![], picks: 0, sides: vec![], asked: None, other: None, comparing: false, turn: 0 };
+        let mut out = Preview { p, area, seed: 1, pile: Pile::Steps, against: Against::Off, ghosts: true, drops: vec![], picks: 0, sides: vec![], asked: None, other: None, comparing: false, turn: 0, fell: 0 };
         out.read(cx);
         out
     }).into()
@@ -94,6 +96,7 @@ impl Preview {
         let ask: Asked = (built, self.area, self.seed, self.pile, self.against, picks);
         if self.asked.as_ref() == Some(&ask) { return }
         let same = self.asked.as_ref().is_some_and(|a| (a.1, a.2, a.3) == (ask.1, ask.2, ask.3));
+        let fresh = !same;
         let kept = same.then(|| self.drops.clone()).filter(|d| !d.is_empty());
         let had = self.other.clone().filter(|o| o.0 == self.against && o.1 == built).map(|o| o.2);
         let make = match (self.against, &had) {
@@ -125,6 +128,7 @@ impl Preview {
             let _ = this.update(cx, |this, cx| {
                 if this.turn != turn { return }
                 (this.drops, this.picks, this.comparing) = (drops, picks, false);
+                if fresh { this.fell += 1 }
                 if other.is_some() { this.other = other }
                 this.sides = [Some(mine), theirs].into_iter().flatten().map(|list| Side { list, ..Side::default() }).collect();
                 cx.notify();
@@ -225,7 +229,11 @@ impl Preview {
                 let d = &side.list[x.at];
                 let fx = d.look.effect.clone().flatten().filter(|_| !d.hidden())?;
                 let ink = game_colour(&fx.color);
-                Some(div().absolute().top_0().left(px(x.rect.x + x.rect.w / 2. - 1.)).w(px(3.)).h(px(x.rect.y + 2.)).opacity(if fx.temp { 0.4 } else { 0.85 }).bg(vertical(gpui::Rgba { a: 0., ..ink }, ink)))
+                Some(div().absolute().top_0().left(px(x.rect.x + x.rect.w / 2. - 1.)).w(px(3.)).h(px(x.rect.y + 2.)).opacity(if fx.temp { 0.4 } else { 0.85 }).bg(vertical(gpui::Rgba { a: 0., ..ink }, ink))
+                    .with_animation(format!("beam {n} {} {}", self.fell, x.at), falls(x.at), {
+                        let (y, full) = (0., if fx.temp { 0.4 } else { 0.85 });
+                        move |d, t| if t < 1. { d.opacity(t * full).top(px(y - 8. * (1. - t))) } else { d }
+                    }))
             }))
             .children(side.placed.iter().map(|x| self.drop(n, x, cx)))
             .child(div().absolute().right(px(8.)).top(px(8.)).w(px(92.)).h(px(70.)).rounded(px(2.)).bg(ca(0, 0.55)).border_1().border_color(ca(0xffffff, 0.12)).children(side.placed.iter().filter_map(|x| {
@@ -262,8 +270,15 @@ impl Preview {
                 let Some(d) = this.sides.get(n).and_then(|s| s.list.get(at)).cloned() else { return };
                 let (p, poe2) = (this.p.clone(), this.p.filter.read(cx).poe2());
                 this.p.popups.update(cx, |pop, cx| pop.show("drop-menu", e.position, cx, move |_, _| menu(&p.popups, choices(&p, &d, poe2))));
-            })).into_any_element()
+            }))
+            .with_animation(format!("falls {n} {} {at}", self.fell), falls(at), move |d, t| if t < 1. { d.opacity(t).top(px(r.y - 8. * (1. - t))) } else { d })
+            .into_any_element()
     }
+}
+/// A new pile's labels and beams fall into place one after the other: 0.28 s each, 14 ms apart.
+fn falls(at: usize) -> Animation {
+    let (wait, fall) = (at as f32 * 0.014, 0.28);
+    Animation::new(std::time::Duration::from_secs_f32(wait + fall)).with_easing(move |t| { let left = 1. - ((t * (wait + fall) - wait) / fall).clamp(0., 1.); 1. - left * left })
 }
 fn frame(d: &Drop) -> &'static str {
     match (d.facts.rarity.as_deref(), d.facts.item_class.as_deref().unwrap_or_default()) {

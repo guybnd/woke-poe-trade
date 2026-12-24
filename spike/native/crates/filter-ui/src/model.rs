@@ -6,6 +6,7 @@ use crate::follow::{Back, Follow};
 use crate::level;
 use crate::edit::{self, Do, Scope};
 use crate::move_log::{self, Logged, Who};
+use crate::my_build::{self, Using};
 use crate::notes::Notes;
 use crate::price::{PriceUnit, Rates};
 use crate::sound;
@@ -92,10 +93,14 @@ pub struct Filter {
     public: PathBuf,
     disk: Disk,
     tables: Option<Arc<Tables>>,
+    /// The Settings page's, told before the settings were in.
+    page: Option<Value>,
     /// `cfg`'s undoable part, and what it was when this profile was opened.
     part: Part,
     first: (Part, usize),
     generation: u64,
+    /// Grows with each build told: only the newest one read counts.
+    asked_build: u64,
     /// Save once the build in hand lands: true when you asked for it.
     save_next: Option<bool>,
     pub(crate) game_side: crate::in_game::InGame,
@@ -109,31 +114,13 @@ impl Filter {
     pub fn open(public: PathBuf, disk: Disk, game: Game, data: Option<Arc<GameData>>, market: Market, cx: &mut App) -> Entity<Filter> {
         cx.new(|cx| {
             let own = public.clone();
-            let (from, here) = (disk.clone(), public.clone());
+            let here = public.clone();
             let words = cx.background_spawn(async move { Texts::load(&here, game == Game::Poe2) });
             cx.spawn(async move |this, cx| {
                 let t = words.await;
                 let _ = this.update(cx, |f: &mut Filter, _| f.texts = Arc::new(t));
             }).detach();
-            let load = cx.background_spawn(async move { Tables::load(&public, game).map(|t| { let s = store::read(&from, &t); (Arc::new(t), s, serde_json::from_value(from.read("folds.json")).unwrap_or_default(), from.read("new-filters.json")) }) });
-            cx.spawn(async move |this, cx| {
-                let done = load.await;
-                let _ = this.update(cx, |f: &mut Filter, cx| {
-                    match done {
-                        Ok((t, s, shut, made)) => {
-                            f.shut = shut;
-                            f.tables = Some(t);
-                            (f.cfg, f.profiles, f.timeline, f.saves, f.hold) = (s.cfg, s.profiles, s.timeline, s.saves, s.hold);
-                            f.market = f.market.clone().heeding(&f.cfg);
-                            f.opened();
-                            f.start_in_game(made, cx);
-                            f.rebuild(cx);
-                        }
-                        Err(e) => f.error = Some(format!("The filter's tables didn't load: {e}").into()),
-                    }
-                    cx.notify();
-                });
-            }).detach();
+            Filter::load(public, disk.clone(), game, cx);
             let cfg = Config::fresh(game);
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(crate::notes::SETTLED).await;
@@ -141,9 +128,58 @@ impl Filter {
             }).detach();
             Filter {
                 game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
-                saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, part: Part::new(), first: Default::default(), generation: 0, save_next: None, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
+                saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
             }
         })
+    }
+
+    fn load(public: PathBuf, disk: Disk, game: Game, cx: &mut Context<Self>) {
+        let load = cx.background_spawn(async move { Tables::load(&public, game).map(|t| { let s = store::read(&disk, &t); (Arc::new(t), s, serde_json::from_value(disk.read("folds.json")).unwrap_or_default(), disk.read("new-filters.json")) }) });
+        cx.spawn(async move |this, cx| {
+            let done = load.await;
+            let _ = this.update(cx, |f: &mut Filter, cx| {
+                match done {
+                    Ok((t, s, shut, made)) => {
+                        f.shut = shut;
+                        f.tables = Some(t);
+                        (f.cfg, f.profiles, f.timeline, f.saves, f.hold) = (s.cfg, s.profiles, s.timeline, s.saves, s.hold);
+                        f.market = f.market.clone().heeding(&f.cfg);
+                        f.opened();
+                        if let Some(w) = f.page.take() { f.page_settings(&w, cx) }
+                        f.start_in_game(made, cx);
+                        f.rebuild(cx);
+                    }
+                    Err(e) => f.error = Some(format!("The filter's tables didn't load: {e}").into()),
+                }
+                cx.notify();
+            });
+        }).detach();
+    }
+    /// Loads again after a load that failed.
+    pub fn retry(&mut self, cx: &mut Context<Self>) {
+        if self.ready() || self.error.take().is_none() { return }
+        Filter::load(self.public.clone(), self.disk.clone(), self.game, cx);
+        cx.notify();
+    }
+    /// What the filter's page in Settings holds, as this game has it: tell it
+    /// at the start and on each change there. The folder, the area level when
+    /// unknown, and how the game reloads; all else of `widget` is left alone.
+    pub fn page_settings(&mut self, widget: &Value, cx: &mut Context<Self>) {
+        if !self.ready() { self.page = Some(widget.clone()); return }
+        let mut other = false;
+        for k in ["folder", "fallbackAreaLevel", "reloadViaChat", "reloadWhenSafe"] {
+            let Some(v) = widget.get(k).filter(|v| self.cfg.rest.get(k) != Some(v)) else { continue };
+            // No folder named is the game's own, as an empty one is.
+            if k == "folder" && self.cfg.rest.get(k).is_none() && v.as_str().is_none_or(str::is_empty) { continue }
+            self.cfg.rest.insert(k.into(), v.clone());
+            other |= k == "folder";
+            self.keep(cx);
+        }
+        if other {
+            self.disk = self.disk.in_folder(self.cfg.rest.get("folder").and_then(Value::as_str));
+            self.game_reset();
+        }
+        cx.notify();
     }
 
     // ---- reading ----
@@ -202,17 +238,23 @@ impl Filter {
     pub fn dirty(&self) -> bool {
         if !self.ready() { return false }
         match self.last_save() {
-            Some(s) => s.level != self.cfg.level || history::changed_since(&s.settings, &self.part, self.game),
+            Some(s) => s.level != self.cfg.level || self.other_build(&s) || history::changed_since(&s.settings, &self.part, self.game),
             None => self.first.1 != self.cfg.level || history::changed_since(&self.first.0, &self.part, self.game),
         }
     }
+    /// Your build isn't the one the file was saved with.
+    fn other_build(&self, s: &LastSave) -> bool { self.market.build.is_some() && s.build.as_ref().is_some_and(|b| *b != self.market.build_mark(&self.cfg.build_rules)) }
+    /// Whether the file may follow by itself: nothing of yours waits for Save.
+    fn follows(&self) -> bool { self.last_save().is_some_and(|s| !self.market.build_waits(&s)) && !self.dirty() }
+    pub fn build(&self) -> Option<&woke_loot::build_rules::BuildInput> { self.market.build.as_ref()?.as_deref() }
     /// The saved filter was written with what the app shipped before.
     fn new_defaults(&self) -> bool { self.last_save().zip(self.tables.as_ref()).is_some_and(|(s, t)| s.defaults.as_ref() != Some(&t.stamp)) }
     /// They wait for changes of yours to be saved.
     pub(crate) fn update_waits(&self) -> bool { self.new_defaults() && self.dirty() }
     /// The same, Strictness aside.
     pub(crate) fn edited(&self) -> bool {
-        self.ready() && history::changed_since(&self.last_save().map_or_else(|| self.first.0.clone(), |s| s.settings), &self.part, self.game)
+        let last = self.last_save();
+        self.ready() && (last.as_ref().is_some_and(|s| self.other_build(s)) || history::changed_since(&last.map_or_else(|| self.first.0.clone(), |s| s.settings), &self.part, self.game))
     }
     /// What changed since the last save, newest first.
     pub fn unsaved(&self) -> Vec<String> {
@@ -399,11 +441,30 @@ impl Filter {
         cx.emit(FilterEvent::Undoable(format!("Discarded {what}, back to your last save").into(), before));
     }
     pub fn set_market(&mut self, market: Market, cx: &mut Context<Self>) {
-        self.market = market.heeding(&self.cfg);
+        let build = market.build.clone().or(self.market.build.take());
+        self.market = Market { build, ..market }.heeding(&self.cfg);
         // The file keeps up with prices, unless changes of yours wait for Save.
-        if self.last_save().is_some() && !self.dirty() && !Filter::too_old(self.market.at) { self.save_next.get_or_insert(false); }
+        if self.follows() && !Filter::too_old(self.market.at) { self.save_next.get_or_insert(false); }
         self.rebuild(cx);
         cx.notify();
+    }
+
+    /// The Path of Building build in use, or none. Tell it again when another
+    /// one is, its file changed, or you got further: its rules go by your level
+    /// and act. The file waits for Save, as with any change of yours.
+    pub fn use_build(&mut self, build: Option<Using>, cx: &mut Context<Self>) {
+        self.asked_build += 1;
+        let (n, public, data, two) = (self.asked_build, self.public.clone(), self.data.clone(), self.poe2());
+        let job = cx.background_spawn(async move { build.and_then(|b| my_build::read(&b, &public, data.as_deref()?, two)).map(Arc::new) });
+        cx.spawn(async move |this, cx| {
+            let b = job.await;
+            let _ = this.update(cx, |f, cx| {
+                if f.asked_build != n || f.market.build.as_ref() == Some(&b) { return }
+                f.market.build = Some(b);
+                f.rebuild(cx);
+                cx.notify();
+            });
+        }).detach();
     }
 
     // ---- waiting prices ----
@@ -438,7 +499,7 @@ impl Filter {
     fn put_hold(&mut self, hold: StepHold, cx: &mut Context<Self>) {
         self.hold = Some(hold);
         self.keep_hold(cx);
-        if self.last_save().is_some() && !self.dirty() { self.save_next.get_or_insert(false); }
+        if self.follows() { self.save_next.get_or_insert(false); }
         self.rebuild(cx);
         cx.notify();
     }
@@ -669,7 +730,7 @@ impl Filter {
         self.built = Some(Arc::new(built));
         // An update's new defaults reach a saved filter by themselves, as prices do, with those in.
         let priced = !self.currency().on || self.market.prices.is_some() && !Filter::too_old(self.market.at);
-        if self.save_next.is_none() && priced && !self.rejected && self.new_defaults() && !self.dirty() { self.save_next = Some(false) }
+        if self.save_next.is_none() && priced && !self.rejected && self.new_defaults() && self.follows() { self.save_next = Some(false) }
         if self.save_next.is_some() { self.write(cx) }
         cx.notify();
     }
@@ -682,6 +743,7 @@ impl Filter {
             step: self.timeline.at.checked_sub(1).map_or(0., |i| self.timeline.steps[i].ts),
             prices_at: self.market.at.filter(|_| self.market.prices.is_some()), league: Some(self.market.league.clone()).filter(|l| !l.is_empty()),
             defaults: self.tables.as_ref().map(|t| t.stamp.clone()),
+            build: Some(self.market.build_mark(&self.cfg.build_rules)),
         };
         let why = self.last_save().zip(save.defaults.as_deref()).map(|(s, stamp)| store::Why::since(&s, stamp, save.prices_at)).unwrap_or_default();
         let level = save.level;
