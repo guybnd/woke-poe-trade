@@ -167,7 +167,7 @@
    "run": "check",
    "steps": "Hover a unique in Related, `down Alt`, `drag` its tooltip by the name bar and drop it; the same with a second unique, dropped on the first; `up Alt`; Escape with the mouse on each.",
    "proof": "Pictures: each stays where it's dropped with Alt up; the two stand side by side, lines the other lacks are lit; Escape shuts the one under the mouse.",
-   "needs": "claude/project-thread-418rx4 284e7bc55 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -181,7 +181,7 @@
    "run": "check",
    "steps": "Drag one off, click its pin, shut the overlay. `click` on it, then `down Alt`, `click` it, `drag` it, `up Alt`.",
    "proof": "Pictures: it stays over the game. `got`: the first click is the game's; with Alt held the game gets no click and the tooltip moves. `front` stays true.",
-   "needs": "claude/project-thread-418rx4 284e7bc55 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -195,7 +195,7 @@
    "run": "check",
    "steps": "Hover a mod with a keyword, `down Alt`, click the keyword, `up Alt`.",
    "proof": "Pictures: the foot says \"Alt + click: keep open\"; the keyword's card stays after Alt is up.",
-   "needs": "claude/project-thread-418rx4 284e7bc55 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -207,9 +207,9 @@
     2
    ],
    "run": "dock",
-   "steps": "Drag an item's tooltip off a toolbar card, the same way.",
-   "proof": "Picture: it stays as the price check's does.",
-   "needs": "not built (toolbar thread)",
+   "steps": "Drag an item's tooltip off a toolbar card, drop a second one on it; then Alt + click a word in one that isn't dragged off yet.",
+   "proof": "Pictures: both stay side by side, the word's card stays too. Known: in one already dragged off, words don't open their card.",
+   "needs": "claude/project-thread-94w2i5 3fb70bc3b merged",
    "group": "b"
   },
   {
@@ -236,7 +236,7 @@
    "run": "check",
    "steps": "Hover Foulborn Carcass Jack, a Glorious Vanity and a Viscera in Related (`unique-carcass-jack-foulborn.txt`, `unique-glorious-vanity-historic.txt`, `viscera-molten-core.txt`).",
    "proof": "Pictures: Foulborn shows its own line; the jewel its conquerors with their keystones; the Viscera a price for each effect; a unique the cards that give it.",
-   "needs": "claude/project-thread-418rx4 284e7bc55 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -249,7 +249,7 @@
    "run": "check",
    "steps": "Hover a gem named in the panel, `wheel 120`, `wheel -120`.",
    "proof": "Pictures: the level in the tooltip goes up and down, and the list behind doesn't scroll.",
-   "needs": "claude/project-thread-418rx4 284e7bc55 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -263,7 +263,7 @@
    "run": "check",
    "steps": "A made-up saved stash in the kept folder (PoE 1 `stash-cache`, PoE 2 `poe2-stash` of `crates/background`; no call to the site), hover a currency in it.",
    "proof": "Picture: \"You have N\" with that number.",
-   "needs": "claude/project-thread-418rx4 284e7bc55 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -277,7 +277,7 @@
    "run": "check",
    "steps": "Open a group with nothing ticked: three shots 200 ms apart. Ten checks in a row, hover the allowance circle. Click Watch on a small card.",
    "proof": "Pictures: the group's tick box changes colour between shots; the circle's card says how many wait; the small card says \"Watching\" and the item's name.",
-   "needs": "claude/project-thread-418rx4 284e7bc55 merged",
+   "needs": "",
    "group": "b"
   },
   {
