@@ -5,7 +5,7 @@ use super::limit::{Limiter, MAP_TAB, STASH};
 use super::tabs::{Refused, api_id, chosen, is_remove_only, parse_api, parse_stash};
 use super::{Fail, Reader, Reply, SIGNED_OUT, SITE, is_signed_out};
 use crate::files::{league_name, read_file, read_strict, write};
-use crate::json::{checked, num, parse, string, text, text_to, there};
+use crate::json::{num, parse, string, text, text_to, there, utf8};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
@@ -159,8 +159,10 @@ impl Stash {
 
     /// A league's last read, as the file has it.
     pub fn cache(&self, league: &str) -> Option<String> {
-        let file = checked(std::fs::read(self.file(league)).ok()?)?;
-        self.head(&file).map(|_| file.clone())
+        // Looked through once: megabytes.
+        let file = utf8(std::fs::read(self.file(league)).ok()?);
+        let ours = self.head(&file).is_some();
+        ours.then_some(file)
     }
 
     fn head<'a>(&self, file: &'a str) -> Option<Head<'a>> {
