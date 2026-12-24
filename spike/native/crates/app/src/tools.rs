@@ -22,8 +22,9 @@ use woke_pages::windows::{Keys, Pressed, Sites};
 use woke_pages::{Said, tell};
 use woke_web::{Browser, Event, Options, Place, page};
 
-/// The windows whose calls are all answered. The rest say they aren't in the native app yet:
-/// - campaign: an icon and its card on the dock, no window
+/// An icon and its card on the dock, no window.
+pub const ICON_ONLY: &str = "woke-campaign";
+/// The windows whose calls are all answered. The rest say they aren't in the native app yet.
 pub const READY: [&str; 32] = ["woke-net-worth", "woke-trade", "woke-session-analytics", "woke-stacked-decks", "woke-market-tracker", "woke-essence-scan", "woke-runeshape-scan",
     "settings", "woke-regex-library", "woke-poe-re", "woke-trade-searches", "woke-boss-runs", "woke-map-mods", "woke-map-check", "woke-megalo", "woke-forbidden",
     "woke-watchers-eye", "woke-lab-gems", "woke-lab", "woke-challenges", "woke-disenchant", "woke-soul-cores", "woke-wickerman", "woke-scrying", "woke-scarab-flip", "woke-pob-builds",
