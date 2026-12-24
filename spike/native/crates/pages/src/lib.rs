@@ -342,7 +342,10 @@ impl Pages {
         let lane = lane(&op);
         let job: Job = Box::new(move || {
             let _done = done;
-            let words = match this.answer(&op, &p["args"]) {
+            // A page that is never answered waits for good.
+            let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| this.answer(&op, &p["args"])))
+                .unwrap_or_else(|_| { this.log.write(&format!("error [pages] {op} failed")); Err(format!("{op} failed. The app's log says why.")) });
+            let words = match answer {
                 Ok(data) => format!(r#"{{"name":"MAIN->CLIENT::woke-response","payload":{{"id":{},"ok":true,"data":{data}}}}}"#, p["id"]),
                 Err(e) => event("MAIN->CLIENT::woke-response", json!({ "id": p["id"], "ok": false, "error": e })),
             };

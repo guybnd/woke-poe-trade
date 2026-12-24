@@ -203,3 +203,25 @@ fn another_device_or_an_old_tab_cannot_turn_log_keys_on() {
         let _ = std::fs::remove_dir_all(kept);
     }
 }
+
+/// The other game's keys are never shown for this one, also when it has no file yet.
+#[test]
+fn each_game_has_its_own_keys() {
+    use woke_setup::game_config::{GameConfig, Places};
+    let at = folder("keys");
+    let of = |g| if g == Game::Poe2 { "Path of Exile 2/poe2_production_Config.ini" } else { "Path of Exile/production_Config.ini" };
+    for (one, two) in [(Game::Poe1, Game::Poe2), (Game::Poe2, Game::Poe1)] {
+        let _ = std::fs::remove_dir_all(&at);
+        let file = at.join("My Games").join(of(one));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "[ACTION_KEYS]\nopen_map=77\n").unwrap();
+        let (places, c) = (Places { documents: at.clone(), home: at.clone() }, GameConfig::new(Arc::new(Heard::default())));
+        c.read("", &places, one);
+        assert_eq!(c.binds().len(), 1, "{one:?}");
+        c.read("", &places, two);
+        assert!(c.binds().is_empty() && c.path().is_none(), "{two:?}");
+        c.read("", &places, one);
+        assert_eq!(c.binds().len(), 1);
+    }
+    let _ = std::fs::remove_dir_all(at);
+}
