@@ -71,6 +71,12 @@ pub enum Word {
     Log(String),
 }
 
+/// To other sites, without the login. A test with saved answers asks no real one.
+fn outside() -> Option<Arc<dyn Transport>> {
+    if let Some(saved) = woke_net::saved::Saved::wanted() { return Some(Arc::new(saved)) }
+    WinHttp::new(woke_net::client::USER_AGENT).ok().map(|h| Arc::new(h) as Arc<dyn Transport>)
+}
+
 /// The pages that are open.
 #[derive(Default)]
 struct Mouths { tools: Mutex<Option<Mouth>>, setup: Mutex<Option<Mouth>>, tabs: Tabs }
@@ -309,7 +315,7 @@ impl Host {
         crate::faults::playing(poe2);
         let mut now = lock(&self.playing);
         if now.sight.is_some() && now.poe2 == poe2 && now.client.is_some() == client.is_some() && now.desk.is_some() { return now.desk.clone() }
-        let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
+        let web = client.as_ref().and_then(|_| outside());
         let (mouths, tell) = (self.mouths.clone(), self.tell.clone());
         let sight = Sight::new(Arc::new(move |name: &str, payload: Value| {
             if payload["topic"].as_str().is_some_and(|t| DRAWN.contains(&t)) { let _ = tell.unbounded_send(Word::Scan(payload.clone())); }
@@ -362,7 +368,7 @@ impl Host {
         background.start();
         if let Some(c) = &client { c.watch(Arc::new(Counted(background.clone()))) }
         // Links to builds lead to other sites, and never with the login.
-        let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
+        let web = client.as_ref().and_then(|_| outside());
         let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(updates::Updates), Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone(), self.tell.clone()))];
         if let Some(s) = sight { parts.push(s) }
         let mouths = self.mouths.clone();

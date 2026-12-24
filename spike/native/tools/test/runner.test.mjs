@@ -5,6 +5,7 @@ import path from 'node:path'
 import { describe, test as one } from 'node:test'
 import { badFolder, badMoment, changed, look, mayStart, real } from './safe.mjs'
 import { AREAS, badNames } from './run.mjs'
+import { fileURLToPath } from 'node:url'
 import { cross, grown } from './png.mjs'
 import { begin, of, pc, play, results } from './fake/pc.mjs'
 
@@ -248,32 +249,87 @@ test("today's app from its source is caught by where it runs, another program is
 })
 test('a program opened half way ends the run there, and what passed stays', async () => {
   const root = pc(), dev = 'E:\\Git\\woke\\woke-poe-trade-dev\\electron.exe'
-  // Looks: the start, the guard's four, then one a start.
-  const { code, said } = await play(root, ['--game', '1'], {}, { later: { from: 7, tasks: [{ name: 'electron.exe', path: dev }] } })
+  // Looks: the start, the guard's seven, then one a start.
+  const { code, said } = await play(root, ['--game', '1'], {}, { later: { from: 10, tasks: [{ name: 'electron.exe', path: dev }] } })
   assert.equal(code, 1)
   assert.ok(said.includes('THE RUN FAILED: A copy of today') && said.includes(dev))
   const r = results(root)
   assert.deepEqual(['guard-stops', 'item-keys', 'overlay-keys', 'essence-marks'].map(id => of(r, id, 1).result), ['PASS', 'PASS', 'NOT REACHED', 'NOT REACHED'])
   assert.deepEqual(alive(root), [])
 })
-test('the app only starts with a title, in a folder of the run, and never as a run that is shut', () => {
-  const home = path.join(pc(), 'data'), kept = path.join(home, 'a'), made = new Set()
-  fs.mkdirSync(kept, { recursive: true })
-  const ask = (args, more = {}, run = 'game') => mayStart({ run, args, env: { WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: kept, ...more }, home, made })
+test('the app only starts with a title, and in a folder of the run', () => {
+  const home = path.join(pc(), 'data'), kept = path.join(home, 'a')
+  fs.mkdirSync(path.join(kept, 'apt-data'), { recursive: true })
+  const ask = (args, more = {}, run = 'game') => mayStart({ run, args, env: { WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: kept, ...more }, home })
   ask(['--log', '--title', 'Woke test 1'])
-  assert.throws(() => ask(['--log']), /without --title/)
-  assert.throws(() => ask(['--title']), /without --title/)
-  assert.throws(() => ask(['--title', '--log']), /without --title/)
+  for (const args of [['--log'], ['--title'], ['--title', '--log'], ['--log', '--test']]) assert.throws(() => ask(args), /without --title only import and desktop may start/, args.join(' '))
   assert.throws(() => ask(['--title', 'Path of Exile 2']), /real game/)
-  fs.mkdirSync(path.join(kept, 'apt-data'))
-  assert.throws(() => ask(['--log']), /without --title/, "settings that weren't the run's own")
-  made.add(real(kept))
-  ask(['--log'])
-  fs.rmdirSync(path.join(kept, 'apt-data'))
-  assert.throws(() => ask(['--log']), /without --title/, 'an empty folder takes over the real settings')
   for (const bad of [undefined, home, path.dirname(home), path.join(home, '../other'), 'data/a']) assert.throws(() => ask(['--title', 'x'], { WOKE_NATIVE_KEPT: bad }), /its folder/, String(bad))
   for (const bad of [undefined, 'data/a', path.dirname(home), path.join(home, 'missing')]) assert.throws(() => ask(['--title', 'x'], { WOKE_TEST_HOME: bad }), /WOKE_TEST_HOME/, String(bad))
-  for (const run of ['import', 'filter-in-game', 'desktop']) assert.throws(() => ask(['--title', 'x'], { WOKE_TEST_ROAMING: kept }, run), /real folders/)
+  for (const run of ['import', 'filter-in-game', 'desktop']) assert.throws(() => ask(['--title', 'x', '--test'], {}, run), /checks of a whole run/)
+})
+test('a start as a player makes it needs every one of its conditions', () => {
+  const root = pc(), home = path.join(root, 'data'), at = (...p) => path.join(home, ...p)
+  const [kept, user, web] = [at('kept'), at('user'), at('web')]
+  for (const d of [at('kept/user'), at('user/AppData/Roaming/woke-poe-trade'), at('user/kept'), at('web/http'), at('other')]) fs.mkdirSync(d, { recursive: true })
+  fs.writeFileSync(at('user/AppData/Roaming/woke-poe-trade/config.json'), '{}')
+  const made = new Set([kept, user].map(real)), put = look({ user })
+  const all = { run: 'import', args: ['--log', '--test'], env: { WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: user, WOKE_SAVED_WEB: web }, home, open: { passed: 'abc', build: 'abc', knows: true, made, put, now: null } }
+  const ask = (more = {}, open = {}, env = {}) => mayStart({ ...all, ...more, env: { ...all.env, ...env }, open: { ...all.open, ...open } })
+  ask(); ask({ run: 'desktop' }); ask({ run: 'filter-in-game', args: ['--test', '--title', 'Woke filter 1'] })
+  const no = (why, ...a) => assert.throws(() => ask(...a), why, String(why))
+  no(/guard-stops hasn't passed/, {}, { passed: null })
+  no(/guard-stops hasn't passed/, {}, { build: 'built again' })
+  no(/lacks the text/, {}, { knows: false })
+  no(/needs --test in its arguments/, { args: ['--log'] })
+  no(/needs --test in its arguments/, { run: 'filter-in-game', args: ['--title', 'Woke filter 1'] })
+  no(/"filter-in-game" needs --title/, { run: 'filter-in-game' })
+  no(/isn't a folder this run made/, {}, { made: new Set([real(kept)]) })
+  no(/isn't a folder this run made/, {}, { made: new Set([real(user)]) })
+  no(/isn't a folder this run made/, {}, {}, { WOKE_TEST_HOME: at('other') })
+  // Of the run by name, and somewhere else in truth.
+  fs.symlinkSync(path.join(root, 'real'), at('linked'))
+  no(/WOKE_TEST_HOME has to be/, {}, {}, { WOKE_TEST_HOME: at('linked/documents') })
+  const both = new Set([...made, real(at('kept/user')), real(at('user/kept'))])
+  no(/may not lie in each other/, {}, { made: both }, { WOKE_TEST_HOME: at('kept/user') })
+  no(/may not lie in each other/, {}, { made: both }, { WOKE_NATIVE_KEPT: at('user/kept') })
+  no(/may not lie in each other/, {}, { made: both }, { WOKE_NATIVE_KEPT: user })
+  no(/in place of the internet/, {}, {}, { WOKE_SAVED_WEB: undefined })
+  no(/in place of the internet/, {}, {}, { WOKE_SAVED_WEB: at('other') })
+  no(/Path of Exile is running/, {}, { now: 'Path of Exile is running (x): close it first.' })
+  no(/nothing says what was put/, {}, { put: undefined })
+  fs.writeFileSync(at('user/AppData/Roaming/more.txt'), 'x')
+  no(/isn't as the part left it: new: user\/AppData\/Roaming\/more\.txt/)
+  fs.unlinkSync(at('user/AppData/Roaming/more.txt'))
+  fs.symlinkSync(path.join(root, 'real/roaming/woke-poe-trade'), at('user/AppData/Roaming/awakened-poe-trade'))
+  no(/has links that lead elsewhere: .*awakened/, {}, { put: look({ user }) })
+})
+test("a part starts it as a player does by naming the run, and what goes wrong there ends all of it", { timeout: 120000 }, async () => {
+  const parts = { FAKE_PARTS: fileURLToPath(new URL('fake/open.mjs', import.meta.url)), FAKE_DRIVE: fileURLToPath(new URL('fake/open-app.mjs', import.meta.url)) }
+  const go = async (how, root = pc()) => { const r = await play(root, ['--game', '1'], { ...parts, FAKE_HOW: how }); return { ...r, root, results: results(root) } }
+  const fine = await go('')
+  assert.equal(fine.code, 0, fine.said)
+  const s = starts(fine.root), untitled = s.filter(x => !x.args.includes('--title'))
+  assert.equal(s.length, 7)
+  assert.equal(untitled.length, 4)
+  assert.ok(untitled.every(x => x.args.includes('--test') && x.title === 'Path of Exile' && !x.home.startsWith(x.kept) && [x.kept, x.home].every(f => f.startsWith(path.join(fine.root, 'out/data')))))
+  assert.deepEqual(fs.readdirSync(path.join(fine.root, 'out/data')), [])
+  assert.equal(of(fine.results, 'guard-stops', 1).checks.length, 7 * 3)
+  for (const [how, why] of [['crash', /real folders changed during it/], ['alone', /without --test/]]) {
+    const { code, said, results: r } = await go(how)
+    assert.equal(code, 1, how)
+    assert.match(r.stopped ?? '', why, said)
+    assert.equal(of(r, 'after-it', 1).result, 'NOT REACHED', 'nothing is started after it')
+  }
+  // A build that doesn't know the word: none of those starts, and the rest goes on.
+  const old = pc(), app = path.join(old, 'bin/woke-app'), text = fs.readFileSync(app, 'utf8')
+  fs.unlinkSync(app); fs.writeFileSync(app, text.replace('[woke-home] --test', ''), { mode: 0o755 })
+  const { code, said, results: r } = await go('', old)
+  assert.equal(code, 1)
+  assert.match(said, /This build lacks the text/)
+  assert.deepEqual(['guard-stops', 'import-opens', 'desktop-opens', 'filter-in-game-opens', 'after-it'].map(id => of(r, id, 1).result), ['PASS', 'NOT REACHED', 'NOT REACHED', 'NOT REACHED', 'PASS'], said)
+  assert.match(of(r, 'desktop-opens', 1).why, /this build lacks the text/)
+  assert.equal(starts(old).length, 1)
 })
 test('the list tells what is not written yet, apart from the rest', async () => {
   const root = pc(), list = path.join(root, 'list.json')
@@ -282,7 +338,7 @@ test('the list tells what is not written yet, apart from the rest', async () => 
   assert.match((await play(root, ['--list', '--windows-list', list])).said, /league-list/)
   assert.equal((await play(root, ['--windows-list', path.join(root, 'gone.json')])).code, 2)
   assert.match(listed.said, /league-list .*Not written yet\.\n/)
-  assert.match(listed.said, /first-setup .*shut/)
+  assert.match(listed.said, /first-setup .*Not written yet/)
   const { code } = await play(root, [], {}, { list })
   assert.equal(code, 0)
   assert.deepEqual(results(root).results.filter(x => x.result === 'NOT WRITTEN').map(x => `${x.id} ${x.game}`), ['league-list 1', 'league-list 2', 'first-setup 1'])
@@ -314,7 +370,7 @@ test('two parts of one name, or one that is not on the list, end the run before 
 test('a tool may wait for two stand-ins, never for the game', () => {
   const home = path.join(pc(), 'data'), kept = path.join(home, 'a')
   fs.mkdirSync(kept, { recursive: true })
-  const ask = title => mayStart({ run: 'tools', args: ['--title', title], env: { WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: kept }, home, made: new Set() })
+  const ask = title => mayStart({ run: 'tools', args: ['--title', title], env: { WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: kept }, home })
   ask('Woke windows 1|Woke windows 2')
   assert.throws(() => ask('Woke windows 1|Path of Exile'), /real game/)
   assert.throws(() => ask('Woke windows 1|'), /titles is empty/)

@@ -1901,8 +1901,10 @@ pub fn run(args: &[String]) {
     let stand_in = after("--title");
     let listen: Vec<String> = args.iter().filter(|a| a.starts_with("--listen")).cloned().collect();
     let rigged = stand_in.is_some() && flag("--rig");
-    let quits = stand_in.is_some() && !rigged && flag("--quits");
-    if log && stand_in.is_some() { woke_ui::places::on() }
+    // A run of the test script: over a stand-in by its title, or as a player starts it with `--test`.
+    let told = stand_in.is_some() || flag(woke_home::TEST);
+    let quits = told && !rigged && flag("--quits");
+    if log && told { woke_ui::places::on() }
     gpui_platform::application().run(move |cx| {
         let _starting = crate::faults::Starting;
         start(offline, cx);
@@ -1938,7 +1940,7 @@ pub fn run(args: &[String]) {
                 // A box that had the keyboard is gone: Escape and the overlay's key still work.
                 cx.on_focus_lost(window, |this: &mut Overlay, w, cx| w.focus(&this.keys, cx)),
             ];
-            let play = play::new(settings.clone(), log && titled, window, cx);
+            let play = play::new(settings.clone(), log && told, window, cx);
             let kept = kept::new(cx);
             let marks = marks::new(host.clone(), settings.clone(), window, cx);
             let web = cx.new(Web::new);
