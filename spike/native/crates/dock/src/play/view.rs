@@ -33,8 +33,25 @@ fn clock() -> f64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |d| 
 /// What a picture of the page's is part of.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Lies { InCard, InTip, InMenu }
+/// The words on the page's cards and where they are, for a test on a real screen.
+#[derive(Clone, Default)]
+pub struct Words(Rc<RefCell<Vec<(SharedString, Bounds<DevicePixels>)>>>);
+impl Words {
+    /// Hears where a card came to lie: its words at their own places in it.
+    pub fn of(&self, texts: Vec<(SharedString, Bounds<Pixels>)>) -> impl IntoElement + use<> {
+        let kept = self.0.clone();
+        canvas(move |b, w, _| {
+            let (z, seen) = (w.scale_factor(), w.content_mask().bounds);
+            let real = |v: Pixels| DevicePixels((f32::from(v) * z).round() as i32);
+            kept.borrow_mut().extend(texts.iter().filter_map(|(t, r)| {
+                let r = Bounds::new(b.origin + r.origin, r.size);
+                seen.contains(&r.center()).then(|| (t.clone(), bounds(point(real(r.left()), real(r.top())), size(real(r.size.width), real(r.size.height)))))
+            }));
+        }, |_, _, _, _| ()).absolute().inset_0()
+    }
+}
 /// What a card is drawn with: a pinned one can be smaller.
-pub struct Ink { pub z: f32, pub id: Id, pub lies: Lies, scroll: Option<ScrollHandle>, pub poe2: bool, set: Set, play: WeakEntity<Play>, typing: Option<(u32, Entity<Field>)> }
+pub struct Ink { pub words: Option<Words>, pub z: f32, pub id: Id, pub lies: Lies, scroll: Option<ScrollHandle>, pub poe2: bool, set: Set, play: WeakEntity<Play>, typing: Option<(u32, Entity<Field>)> }
 impl Ink {
     /// The box typed in now, when it's this one.
     pub fn typing(&self, u: u32) -> Option<Entity<Field>> { self.typing.as_ref().filter(|t| t.0 == u).map(|t| t.1.clone()) }
@@ -147,6 +164,9 @@ pub struct Play {
     shelf: Rc<Cell<Bounds<Pixels>>>,
     shift: f32,
     areas: Rc<RefCell<Vec<HitArea>>>,
+    /// Kept only for a test, which clicks by them; and what was told of it.
+    words: Option<Words>,
+    told: String,
     sent: Vec<HitArea>,
     drag: Option<Drag>,
     /// The press that opened the overlay is still down.
@@ -187,12 +207,14 @@ impl Play {
     pub fn new(settings: Shared, offset: f64, cx: &mut Context<Self>) -> Play {
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., unseen: false, zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, press_at: Point::default(), alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, press_at: Point::default(), alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
     }
     pub fn core(&self) -> &Core { &self.core }
+    /// From now on `PlayEvent::Where` says where everything is.
+    pub fn tell_where(&mut self) { self.words = Some(Words::default()) }
 
     /// The one way to change anything: what comes of it goes to the app, and the clock is set again.
     pub fn with<R>(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut Core) -> R) -> R {
@@ -349,13 +371,21 @@ impl Play {
         if std::mem::take(&mut self.unseen) && wide > 0. { again = true }
         let now = if self.core.wanted() { self.areas.borrow().clone() } else { vec![] };
         if now != self.sent && !again { self.sent = now.clone(); cx.emit(PlayEvent::Areas(now)) }
+        if let Some(w) = self.words.as_ref().filter(|_| !again) {
+            let place = |r: &Bounds<DevicePixels>| [r.origin.x.0, r.origin.y.0, r.size.width.0, r.size.height.0];
+            let now = serde_json::json!({
+                "areas": self.areas.borrow().iter().filter_map(|a| Some((Spot::of(a.id)?.name(), place(&a.rect)))).collect::<Vec<_>>(),
+                "words": w.0.borrow().iter().map(|(t, r)| (t.to_string(), place(r))).collect::<Vec<_>>(),
+            }).to_string();
+            if now != self.told { self.told = now.clone(); cx.emit(PlayEvent::Where(now)) }
+        }
         if again { cx.notify() }
     }
 
     // ---- drawing ----
 
     fn set(&self) -> Set { woke_ui::look::art(self.core.world.poe2()) }
-    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { z, id, lies: Lies::InCard, scroll: None, set: self.set(), poe2: self.core.world.poe2(), play: cx.entity().downgrade(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())) } }
+    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { words: self.words.clone(), z, id, lies: Lies::InCard, scroll: None, set: self.set(), poe2: self.core.world.poe2(), play: cx.entity().downgrade(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())) } }
 
     fn icon(&self, g: &Group, screen: Size<Pixels>, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);
@@ -689,6 +719,7 @@ impl Render for Play {
         let screen = window.viewport_size();
         self.zoom = window.zoom();
         self.areas.borrow_mut().clear();
+        if let Some(w) = &self.words { w.0.borrow_mut().clear() }
         self.drawn.set(self.drawn.get() + 1);
         self.box_asked(window, cx);
         let seen = self.core.active || self.core.found;
@@ -766,6 +797,27 @@ mod tests {
         assert!(Act::read("").is_empty());
     }
     /// The mouse in a card of the page's, with the overlay open: its right button, its wheel, Alt.
+    /// What a test on a real screen clicks by.
+    #[gpui::test]
+    fn where_things_are(cx: &mut TestAppContext) {
+        for game in [Game::Poe1, Game::Poe2] {
+            let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
+            let (play, cx) = cx.add_window_view(|_, cx| { let mut p = Play::new(settings, 0., cx); p.tell_where(); p });
+            let last = Rc::new(RefCell::new(Value::Null));
+            let kept = last.clone();
+            cx.update(|_, cx| cx.subscribe(&play, move |_, e: &PlayEvent, _| if let PlayEvent::Where(v) = e { *kept.borrow_mut() = serde_json::from_str(v).unwrap() }).detach());
+            let page = json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "card": { "h": 60, "parts": [
+                { "k": "text", "r": [10, 20, 40, 16], "t": "Invite", "f": "body", "s": 13, "c": "#ffffff" }] } }] });
+            play.update(cx, |p, cx| { p.state(true, true, false, cx); p.from_page(page, cx); p.with(cx, |c| c.click("trade")) });
+            for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() }
+            let (all, z) = (last.borrow().clone(), cx.update(|w, _| w.scale_factor()));
+            let find = |of: &str, name: &str| all[of].as_array().unwrap().iter().find(|a| a[0] == name).unwrap_or_else(|| panic!("{game:?}: no {name} in {all}"))[1].clone();
+            let (icon, card, word) = (find("areas", "icon trade"), find("areas", "card trade"), find("words", "Invite"));
+            assert!(icon[2].as_i64().unwrap() > 0);
+            let inside = |i: usize| word[i].as_i64() >= card[i].as_i64() && word[i].as_i64().unwrap() + word[i + 2].as_i64().unwrap() <= card[i].as_i64().unwrap() + card[i + 2].as_i64().unwrap();
+            assert!(inside(0) && inside(1) && word[2].as_f64().unwrap() == (40. * z as f64).round(), "{game:?}: {word} in {card}");
+        }
+    }
     fn in_a_card(game: Game, cx: &mut TestAppContext) {
         let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
         let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));

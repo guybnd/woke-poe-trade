@@ -93,8 +93,7 @@ Ticket WOKEPOET-1148. The full list is `/home/guy/work/shrink-app-picks.md` on t
 
 ## Known gaps in the price check
 
-- Tooltips, not built: dragging one off to keep, compare or leave over the game (hold Alt keeps one in place and explains its keywords, defences and physical damage); a keyword's own card kept open with Alt + click; the mouse wheel's gem level on a PoE 2 gem; "You have N"; a unique's Foulborn and Vestigial versions, the cards that give it and its jewel's conquerors; a Viscera's effects; a keystone's picture.
-- Small, not built: the pulse of an unticked group that is open; "N waiting" in the trade allowance; the small card doesn't say what Watch did.
+- Tooltips and the small extras are all built, for both games: dragging one off to keep, compare or leave over the game, keyword cards kept with Alt + click, a PoE 2 gem's level by the wheel, "You have N", a unique's other versions, cards and conquerors, Viscera effects, keystones, the pulse of an open unticked group, "N waiting", and the small card saying what Watch did. None of it has run on Windows yet: the pinned tooltip over the game (clicks go through until Alt is held) is the part only a real game can prove.
 - Not in today's app any more, so not here: the build fit chip, Filters in the look menu, the Rows layout's fold headings.
 - Your own checks saved by today's app don't carry over: the search is named in another way there. New ones are kept.
 - Left as they are, side by side in `pictures/price-check-final`: the item level tile stands at the top right, so a cluster jewel's title is cut at another place; "Add a mod" isn't slanted; the lit Pseudo tab is brighter; "By value" has a ≈; the table's headings stand a little to the side while it is empty.

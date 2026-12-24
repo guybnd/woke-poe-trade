@@ -1,0 +1,71 @@
+diff --git a/spike/native/vendor/gpui_renderer_d3d11/src/directx_devices.rs b/spike/native/vendor/gpui_renderer_d3d11/src/directx_devices.rs
+index b198e88..0a6cbf8 100644
+--- a/spike/native/vendor/gpui_renderer_d3d11/src/directx_devices.rs
++++ b/spike/native/vendor/gpui_renderer_d3d11/src/directx_devices.rs
+@@ -10,12 +10,13 @@ use windows::Win32::{
+         },
+         Direct3D11::{
+             D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_CREATE_DEVICE_DEBUG,
++            D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS,
+             D3D11_FEATURE_D3D10_X_HARDWARE_OPTIONS, D3D11_FEATURE_DATA_D3D10_X_HARDWARE_OPTIONS,
+             D3D11_SDK_VERSION, D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext,
+         },
+         Dxgi::{
+             CreateDXGIFactory2, DXGI_CREATE_FACTORY_DEBUG, DXGI_CREATE_FACTORY_FLAGS,
+-            IDXGIAdapter1, IDXGIFactory6,
++            IDXGIAdapter1, IDXGIDevice3, IDXGIFactory6,
+         },
+     },
+ };
+@@ -63,6 +64,7 @@ impl DirectXDevices {
+             _ => unreachable!(),
+         }
+ 
++        *LATEST.lock() = Some(device.clone());
+         Ok(Self {
+             adapter,
+             dxgi_factory,
+@@ -72,6 +74,18 @@ impl DirectXDevices {
+     }
+ }
+ 
++static LATEST: parking_lot::Mutex<Option<ID3D11Device>> = parking_lot::Mutex::new(None);
++
++/// Asks the graphics driver to let go of the memory it set aside to draw faster.
++/// The next frame takes it again. On the thread that draws.
++pub fn trim() {
++    if let Some(device) = LATEST.lock().as_ref()
++        && let Ok(device) = device.cast::<IDXGIDevice3>()
++    {
++        unsafe { device.Trim() };
++    }
++}
++
+ #[inline]
+ fn check_debug_layer_available() -> bool {
+     #[cfg(debug_assertions)]
+@@ -152,6 +166,12 @@ fn get_device(
+     } else {
+         D3D11_CREATE_DEVICE_BGRA_SUPPORT
+     };
++    // To measure what the driver's own threads take: not set in what ships.
++    let device_flags = if std::env::var_os("WOKE_ONE_DRIVER_THREAD").is_some() {
++        device_flags | D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS
++    } else {
++        device_flags
++    };
+     unsafe {
+         D3D11CreateDevice(
+             adapter,
+diff --git a/spike/native/vendor/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs b/spike/native/vendor/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
+index ae8cac6..19bf923 100644
+--- a/spike/native/vendor/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
++++ b/spike/native/vendor/gpui_renderer_d3d11/src/gpui_renderer_d3d11.rs
+@@ -14,6 +14,7 @@ use anyhow::{Context, Result};
+ use windows::Win32::Foundation::HWND;
+ 
+ use directx_devices::{DirectXDevices, try_to_recover_from_device_lost};
++pub use directx_devices::trim;
+ pub use directx_renderer::D3D11Renderer;
+ 
+ /// Text rendering preferences used by the D3D11 glyph shaders.

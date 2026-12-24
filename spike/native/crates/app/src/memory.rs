@@ -1,5 +1,6 @@
 //! Private memory of this app and every process it started, by what each is,
 //! for the log: "memory after launch: 312 MB (app 84, reader 30, browser 28, …)".
+use std::time::Duration;
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX};
 use windows::Win32::System::Threading::{GetCurrentProcessId, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
@@ -69,6 +70,48 @@ fn own() -> String {
     }
 }
 
+/// Its line in the log every so many seconds, to see which tool takes what: `WOKE_MEMORY=5`.
+pub fn follow() {
+    let Some(each) = std::env::var("WOKE_MEMORY").ok().and_then(|s| s.parse().ok()).filter(|s| *s > 0) else { return };
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(each));
+        let line = format!("memory now: {}", line());
+        crate::faults::note(&line);
+        println!("{line}");
+    });
+}
+
+/// No window has been open for a while: the free parts of our heaps go back to
+/// Windows, and so does what the graphics driver keeps for its next frames. On
+/// the window's thread; a few ms. `WOKE_LET_GO=0` leaves it, to measure.
+pub fn let_go() {
+    if std::env::var("WOKE_LET_GO").is_ok_and(|v| v == "0") { return }
+    use windows::Win32::System::Memory::*;
+    gpui_renderer_d3d11::trim();
+    // HEAP_OPTIMIZE_RESOURCES_INFORMATION: version 1, no flags. For every heap at once.
+    let all = [1u32, 0];
+    // SAFETY: the struct is the one that word asks for, and its size is given.
+    unsafe {
+        let _ = HeapSetInformation(None, HeapOptimizeResources, Some(all.as_ptr().cast()), size_of_val(&all));
+        // Only the one we know is safe from every thread.
+        if let Ok(heap) = GetProcessHeap() { HeapCompact(heap, HEAP_FLAGS(0)); }
+    }
+}
+
+/// `line`, and in a build that knows (heap.rs) who holds it, in a file of its own.
+pub fn full(when: &str) -> String {
+    let line = line();
+    #[cfg(feature = "heap")]
+    {
+        static FILES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+        let name = format!("heap-{}-{}.txt", unsafe { GetCurrentProcessId() }, FILES.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+        let told = std::fs::write(crate::paths::kept().join(&name), crate::heap::list(&format!("{when}: {line}"))).map_or_else(|e| e.to_string(), |()| name);
+        return format!("{line}; {told}");
+    }
+    #[cfg(not(feature = "heap"))]
+    { let _ = when; line }
+}
+
 /// Takes some 10 ms: not on the window's thread.
 pub fn line() -> String {
     let me = unsafe { GetCurrentProcessId() };
@@ -83,7 +126,10 @@ pub fn line() -> String {
         got.then_some((kind, m.PrivateUsage as f64 / 1048576.))
     }).collect();
     found.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let each: Vec<String> = found.iter().map(|(n, mb)| format!("{n} {mb:.0}")).collect();
+    #[cfg_attr(not(feature = "heap"), expect(unused_mut))]
+    let mut each: Vec<String> = found.iter().map(|(n, mb)| format!("{n} {mb:.0}")).collect();
+    #[cfg(feature = "heap")]
+    each.push(format!("in Rust's hands {:.1}", crate::heap::held() as f64 / 1048576.));
     format!("{:.0} MB ({}); {}", found.iter().map(|f| f.1).sum::<f64>(), each.join(", "), own())
 }
 

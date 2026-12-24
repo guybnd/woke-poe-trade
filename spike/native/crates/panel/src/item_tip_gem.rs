@@ -2,7 +2,7 @@
 //! level and quality it is listed at, and a ring for each support socket.
 use super::text::*;
 use super::named::{STRIP, Strip};
-use super::{GAP, MIN, data_file, keywords};
+use super::{MIN, data_file, keywords};
 use gpui::{Bounds, Context, Div, Pixels, Rgba, Window, canvas, div, prelude::*, px};
 use serde_json::Value;
 use std::rc::Rc;
@@ -62,6 +62,13 @@ fn source(g: &Value) -> (String, Option<i64>) {
 }
 
 pub struct GemView {
+    item: Value,
+    /// The level shown, and the least and most the wheel takes it to.
+    level: Option<(i64, i64, i64)>,
+    /// Which of its tabs is in front.
+    tab: usize,
+    /// The wheel's turn so far, in pixels, and which way.
+    turned: (f32, i64),
     w: f32,
     name: Rc<Rich>,
     kind: Option<Rc<Rich>>,
@@ -77,7 +84,9 @@ pub struct GemView {
 }
 
 impl GemView {
-    pub fn read(item: &Value, window: &Window) -> Option<GemView> {
+    pub fn read(item: &Value, window: &Window) -> Option<GemView> { GemView::read_at(item, None, 0, window) }
+    /// `to`: the level the wheel chose.
+    fn read_at(item: &Value, to: Option<i64>, tab_at: usize, window: &Window) -> Option<GemView> {
         let first = |name: &str, kind: u64| item["properties"].as_array()?.iter().find(|p| p["name"] == name || p["type"] == kind)?.pointer("/values/0/0")?.as_str();
         // By name for the level: its type isn't the same on every gem.
         let tip = gem_tip(item, first("Level", u64::MAX), first("Quality", 6))?;
@@ -94,7 +103,7 @@ impl GemView {
         have.sort_unstable();
         // The lowest it can be is its uncut gem's level.
         let least = (have.len() > 1).then(|| have[have.len() - 1].min(have[0].max(g["tier"].as_i64().unwrap_or(1))));
-        let level = if variant.is_some() { Some(least.map_or(asked, |m| m.max(asked))) } else { least };
+        let level = if to.is_some() { to } else if variant.is_some() { Some(least.map_or(asked, |m| m.max(asked))) } else { least };
         let at = have.iter().rev().find(|h| **h <= level.unwrap_or(1)).or(have.first()).copied();
         let none = Value::Null;
         let row = at.map_or(&none, |a| &l["levels"][a.to_string()]);
@@ -118,7 +127,7 @@ impl GemView {
         if let Some(v) = shown(&row["cost"]) { pair("Cost", v, VALUE) }
         // The first tab's own damage and crit take the place of the gem's.
         let tabs = l["tabs"].as_array().filter(|t| t.len() > 1);
-        let tab = tabs.map_or(&none, |t| &t[0]);
+        let tab = tabs.map_or(&none, |t| &t[tab_at.min(t.len() - 1)]);
         let damage = at.and_then(|a| shown(&tab["damage"][a.to_string()]));
         if attack {
             if let Some(v) = shown(&row["speed"]) { pair("Attack Speed", format!("{v}% of base"), VALUE) }
@@ -148,6 +157,7 @@ impl GemView {
             None => list(&tab["static"]).collect(),
         };
         let names = tabs.into_iter().flatten().map(|t| shown(&t["name"]).unwrap_or_else(|| tip.name.clone())).collect::<Vec<_>>();
+        if names.len() > 1 { woke_ui::kept::says() }
         if !own.is_empty() { sections.push((names, own.iter().map(|t| mid(text(t, MOD))).collect())) }
         if let (Some(a), true) = (at, level != at && level.is_some() && (list(&row["lines"]).next().is_some() || !row["cost"].is_null())) {
             sections.push((vec![], vec![mid(text(&format!("Numbers at level {a}: the game data stops there"), DIMMED))]));
@@ -170,6 +180,7 @@ impl GemView {
         let head = name.w + 42. + if icon.is_some() { 68. } else { 0. };
         let inner = left.iter().chain(sections.iter().flat_map(|s| &s.1)).map(|r| r.w + 28.).fold(head, f32::max);
         Some(GemView {
+            item: item.clone(), tab: tab_at, turned: (0., 0), level: level.zip(least).map(|(at, least)| (at, least, have[have.len() - 1])),
             w: (inner + 2.).ceil().clamp(MIN, MAX), name, icon, scene: picture("poe2-gem-art"), left, sections,
             kind: tags.first().map(|t| Rc::new(lay(&text(t, GEM), LINE_FACE, MAX, true, window))),
             sockets: tip.sockets.unwrap_or(0), tier: tier.map(roman), strip: None,
@@ -179,6 +190,27 @@ impl GemView {
     pub fn sell(&mut self, strip: Option<Strip>) {
         if strip.is_some() { self.w = self.w.max(STRIP) }
         self.strip = strip;
+    }
+    fn change(&mut self, to: Option<i64>, tab: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(mut next) = GemView::read_at(&self.item, to, tab, window) else { return };
+        // Its box doesn't jump about under the pointer.
+        next.w = next.w.max(self.w);
+        (next.strip, next.turned) = (self.strip.take(), self.turned);
+        *self = next;
+        cx.notify();
+    }
+    #[cfg(test)]
+    pub(crate) fn levels(&self) -> Option<(i64, i64, i64)> { self.level }
+    /// A notch of the wheel is a level; a touchpad's small steps add up to one. False
+    /// at either end, where the list under the pointer scrolls on.
+    pub(crate) fn wheel(&mut self, up: f32, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some((at, least, most)) = self.level.filter(|_| up != 0.) else { return false };
+        let way = if up > 0. { 1 } else { -1 };
+        if !(least..=most).contains(&(at + way)) { self.turned.0 = 0.; return false }
+        if way != self.turned.1 { self.turned = (0., way) }
+        self.turned.0 += up.abs();
+        if self.turned.0 >= 50. { self.turned.0 = 0.; self.change(Some(at + way), self.tab, window, cx) }
+        true
     }
 
     fn head(&self) -> Div {
@@ -192,7 +224,7 @@ impl GemView {
             .children(self.icon.iter().map(|i| div().relative().flex_none().size(px(58.)).bg(c(0))
                 .child(div().absolute().top_0().left_0().child(picture("item-frame/poe2/skill-icon-frame.png", 58.)))
                 .child(div().absolute().top(px(5.)).left(px(5.)).child(picture(i, 48.)))))
-            .child(div().relative().flex().flex_col().child(self.name.draw()).children(self.kind.iter().map(Rich::draw)))
+            .child(div().relative().flex().flex_col().child(self.name.draw_plain()).children(self.kind.iter().map(Rich::draw_plain)))
             .child(div().absolute().top(px(8.)).right(px(if self.tier.is_some() { 46. } else { 10. })).flex().gap(px(2.)).children((0..self.sockets).map(|_| picture("item-frame/poe2/support-socket.png", 24.))))
             .children(self.tier.iter().map(|t| div().absolute().top(px(8.)).right(px(18.)).size(px(24.)).flex().items_center().justify_center()
                 .child(icon('\u{f3a5}', px(12.)).text_color(DIM))
@@ -200,11 +232,11 @@ impl GemView {
     }
 }
 
-/// The game's tabs. A tooltip takes no clicks, so the first is the one shown.
-fn tab_row(names: &[String]) -> Div {
+/// The game's tabs: a click with Alt held, or on a kept tooltip, brings one to the front.
+fn tab_row(names: &[String], front: usize, cx: &mut Context<GemView>) -> Div {
     div().flex().justify_center().gap(px(3.)).mb(px(6.)).children(names.iter().enumerate().map(|(i, name)| {
-        let kind = if i == 0 { "active" } else { "inactive" };
-        div().relative().flex().flex_none().items_center().h(look::tall(26.)).px(px(12.)).label(SM).text_color(if i == 0 { c(0xc8e8e0) } else { c(0x7d8f8a) })
+        let kind = if i == front { "active" } else { "inactive" };
+        div().id(("skill-tab", i)).debug_selector(move || format!("skill-tab-{i}")).relative().flex().flex_none().items_center().h(look::tall(26.)).px(px(12.)).label(SM).text_color(if i == front { c(0xc8e8e0) } else { c(0x7d8f8a) })
             .child(canvas(|_, _, _| (), move |b: Bounds<Pixels>, _, w, _| {
                 let get = |side: &str| art::image(&format!("item-frame/poe2/skill-tab-{kind}-{side}.png"));
                 let (Some(l), Some(m), Some(r)) = (get("left"), get("center"), get("right")) else { return };
@@ -214,7 +246,8 @@ fn tab_row(names: &[String]) -> Div {
                 art::whole(w, &r, art::rect(x + wide - end, y, end, h));
                 art::whole(w, &l, art::rect(x, y, end, h));
             }).absolute().top_0().left_0().size_full())
-            .child(div().relative().child(name.clone()))
+            .child(div().relative().child(name.clone())).cursor_pointer()
+            .on_mouse_down(gpui::MouseButton::Left, cx.listener(move |this, _, w, cx| { let level = this.level.map(|l| l.0); this.change(level, i, w, cx); cx.stop_propagation() }))
     }))
 }
 
@@ -227,17 +260,26 @@ fn divider() -> impl IntoElement {
 }
 
 impl Render for GemView {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let block = || div().relative().flex().flex_col().px(px(14.)).py(px(5.));
         let scene = self.scene.clone().and_then(|s| art::image(&s)).map(|img| {
             let s = img.size(0);
             let wide = (self.w - 2.) * 0.72;
             gpui::img(img).absolute().top_0().right_0().w(px(wide)).h(px(wide * s.height.0 as f32 / s.width.0 as f32)).opacity(0.6)
         });
-        div().p(px(GAP)).child(super::Look::new(true, "").shell(self.w).children(scene).child(self.head())
+        let me = cx.entity().downgrade();
+        let wheel = self.level.map(|_| canvas(|_, _, _| woke_ui::kept::is_kept(), move |b: Bounds<Pixels>, kept, w, _| {
+            if !kept { w.keep_tooltip_on_wheel() }
+            w.on_mouse_event(move |e: &gpui::ScrollEvent, phase, w, cx| {
+                if !phase.capture() || kept && !b.contains(&e.position) { return }
+                let up = f32::from(e.delta.pixel_delta(px(40.)).y);
+                if me.update(cx, |g, cx| g.wheel(up, w, cx)).unwrap_or(false) { cx.stop_propagation() } else if !kept { w.hide_tooltip() }
+            });
+        }).absolute().top_0().left_0().size_full());
+        super::Look::new(true, "").shell(self.w).children(wheel).children(scene).child(self.head())
             .child(block().children(self.left.iter().map(Rich::draw)))
             .children(self.sections.iter().map(|(tabs, lines)| block().items_center().child(divider())
-                .when(!tabs.is_empty(), |d| d.child(tab_row(tabs))).children(lines.iter().map(Rich::draw))))
-            .children(self.strip.as_ref().map(|s| s.draw(0x84c5bf)))).child(super::inspect::layer(true))
+                .when(!tabs.is_empty(), |d| d.child(tab_row(tabs, self.tab, cx))).children(lines.iter().map(Rich::draw))))
+            .children(self.strip.as_ref().map(|s| s.draw(0x84c5bf)))
     }
 }

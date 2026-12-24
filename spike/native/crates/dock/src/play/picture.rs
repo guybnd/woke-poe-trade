@@ -73,7 +73,10 @@ impl Picture {
     pub fn draw(&self, ink: &Ink) -> AnyElement { gpui::with_text(1., self.drawn(ink)).into_any_element() }
     fn drawn(&self, ink: &Ink) -> AnyElement {
         let at = |r: &Place| div().absolute().left(ink.px(r.0)).top(ink.px(r.1)).w(ink.px(r.2)).h(ink.px(r.3));
-        div().relative().map(|d| match self.w { Some(w) => d.w(ink.px(w)), None => d.w_full() }).h(ink.px(self.h)).when(ink.lies == Lies::InCard, |d| d.child(ink.presses())).children(self.parts.iter().map(|p| match p {
+        div().relative().map(|d| match self.w { Some(w) => d.w(ink.px(w)), None => d.w_full() }).h(ink.px(self.h)).when(ink.lies == Lies::InCard, |d| d.child(ink.presses())).children(ink.words.as_ref().map(|w| w.of(self.parts.iter().filter_map(|p| match p {
+            Part::Text { r, t, .. } => Some((t.clone(), Bounds::new(point(ink.px(r.0), ink.px(r.1)), gpui::size(ink.px(r.2), ink.px(r.3))))),
+            _ => None,
+        }).collect()))).children(self.parts.iter().map(|p| match p {
             Part::Box { r, bg, line, round } => {
                 let mut d = at(r).rounded(ink.px(*round));
                 if let Some(bg) = bg { d = d.bg(*bg) }

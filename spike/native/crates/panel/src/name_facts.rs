@@ -4,7 +4,7 @@
 //! base-tip-extras.ts, card-tip-extras.ts, essence-tip.ts and poe2/tip.ts.
 //! It reads files: off the window's thread.
 use super::files::{CARDS, DROPS, Lazy};
-use super::ties::Ties;
+use super::ties::{Stash, Ties};
 use gpui::Rgba;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -14,8 +14,11 @@ use woke_net::prices::cards;
 use woke_net::prices::trust::CardChances;
 use woke_net::prices::units::Rates;
 use woke_net::prices::variable::is_variable;
-use woke_net::prices::book::PriceBook;
+use woke_net::prices::book::{PriceBook, Row};
 use woke_net::related::made::make;
+use woke_net::related::recipe::cards_for;
+use woke_net::related::tables::{ABYSS, TIMELESS};
+use woke_net::related::unique::{foulborn, vestigial_of};
 use woke_net::related::{Tips, uniques_on};
 use woke_ui::theme::*;
 
@@ -23,12 +26,12 @@ pub(crate) type Line = Vec<(String, Rgba)>;
 type Group = Vec<Line>;
 
 /// The app's prices as they are when the tooltip opens.
-pub(crate) struct Asked { pub book: Arc<PriceBook>, pub rates: Rates, pub chances: Option<Arc<CardChances>>, pub kit: Option<Arc<super::edits::Kit>> }
+pub(crate) struct Asked { pub book: Arc<PriceBook>, pub rates: Rates, pub chances: Option<Arc<CardChances>>, pub kit: Option<Arc<super::edits::Kit>>, pub stash: Option<Arc<Stash>> }
 impl Asked {
     pub fn now(t: &Ties) -> Option<Asked> {
         let book = t.market.as_ref()?.prices.book();
         let rates = book.rates(t.kit.as_ref().map(|k| k.unit()).unwrap_or_default());
-        Some(Asked { rates, chances: t.sources.as_ref().and_then(|s| s.chances.clone()), kit: t.kit.clone(), book })
+        Some(Asked { rates, chances: t.sources.as_ref().and_then(|s| s.chances.clone()), kit: t.kit.clone(), stash: t.stash.clone(), book })
     }
 }
 
@@ -299,6 +302,72 @@ fn corpse(name: &str) -> Vec<Group> {
     vec![vec![words("Raise Spectre corpse", DIM), pair("Monster", c.c.clone())], c.a.iter().map(|l| words(l, MAGIC)).collect(), (c.m > 0).then(|| words("Mirage areas only", DIM)).into_iter().collect()]
 }
 
+/// What each effect of a Viscera sells for, the dearest first: one price for the name would only be one effect's.
+fn effects(mut rows: Vec<Row>, rates: &Rates) -> Group {
+    rows.retain(|r| r.variant.is_some());
+    rows.sort_by(|a, b| b.chaos.total_cmp(&a.chaos));
+    if rows.is_empty() { return vec![] }
+    let n = rows.len();
+    let mut out = vec![words(if n == 1 { "1 effect".into() } else { format!("{n} effects") }, DIM)];
+    out.extend(rows.into_iter().take(MOST).map(|r| vec![(r.variant.unwrap_or_default(), MAGIC), (format!("  {}", rates.price(r.chaos)), FG)]));
+    if n > MOST { out.push(words(format!("and {} more", n - MOST), FAINT)) }
+    out
+}
+
+/// "You have 34 · 1.2 div", from the last read of the stash. PoE 2's sees only public tabs.
+fn held(name: &str, ns: &'static str, a: &Asked, poe2: bool) -> Option<Line> {
+    let n = a.stash.as_ref()?.holds(&a.book.league, name)?;
+    let mut line = vec![("You have ".into(), DIM), (thousands(n), FG)];
+    if poe2 { line.push((" in public tabs".into(), DIM)) }
+    // A Wombgift's price goes by its level.
+    let known = !name.ends_with(" Wombgift") && !is_variable(name, poe2);
+    if let Some(r) = known.then(|| a.book.by_name(ns, name)).flatten() { line.push((format!(" \u{b7} {}", a.rates.price(r.chaos * n)), DIM)) }
+    Some(line)
+}
+fn thousands(n: f64) -> String {
+    let t = format!("{}", n.round());
+    t.chars().enumerate().flat_map(|(i, ch)| (i > 0 && (t.len() - i) % 3 == 0).then_some(',').into_iter().chain([ch])).collect()
+}
+
+/// What a unique's tooltip adds under its mods: what a Foulborn copy gives up, its
+/// conquerors' keystones, its Vestigial implicits, and the cards that turn into it.
+/// `kind`: poe.ninja's name for the Foulborn kind.
+pub(crate) fn unique(data: &GameData, tips: &Tips, name: &str, kind: Option<&str>, asked: Option<&Asked>) -> Vec<Group> {
+    if data.is_poe2() { return vec![] }
+    let mut out = vec![];
+    let (foul, plain) = (name.starts_with("Foulborn "), name.strip_prefix("Foulborn ").unwrap_or(name));
+    if foul {
+        let kinds = foulborn(tips, plain, false, "", &[], None);
+        if let Some(k) = kinds.iter().find(|k| k.name.is_some() && k.name.as_deref() == kind).or(kinds.first().filter(|_| kinds.len() == 1)) {
+            out.push(k.replaces.iter().enumerate().map(|(i, l)| vec![(if i > 0 { "and " } else { "Replaces: " }.into(), DIM), (l.clone(), MAGIC)]).collect());
+        }
+    }
+    let who: Vec<_> = TIMELESS.iter().filter(|t| t.0 == plain).flat_map(|t| &t.1).chain(ABYSS.iter().filter(|a| a.0 == plain).map(|a| &a.1)).filter_map(|c| Some((c.name, c.keystone?.0))).collect();
+    if !who.is_empty() {
+        let head = if who.len() > 1 { "The conqueror decides the keystone:" } else { "Its keystone:" };
+        out.push([words(head, DIM)].into_iter().chain(who.into_iter().map(|(name, key)| vec![(name.into(), FG), (format!(" \u{b7} {key}"), MAGIC)])).collect());
+    }
+    let left = vestigial_of(tips, plain);
+    out.push(left.iter().enumerate().map(|(i, l)| vec![(if left.len() > 1 { format!("Vestigial {}: ", i + 1) } else { "Vestigial: ".into() }, DIM), (l.join(", "), MAGIC)]).collect());
+    let info = data.items_by_ref(Namespace::Unique, plain).and_then(|l| l.first().cloned());
+    if let Some(info) = info.filter(|_| !foul) {
+        let one = asked.filter(|_| !is_variable(plain, false)).and_then(|a| a.book.by_name("UNIQUE", plain)).map(|r| r.chaos).filter(|c| *c > 0.);
+        out.push(cards_for(&info, &tips.items).into_iter().take(3).map(|c| {
+            let mut line = vec![("From card: ".into(), DIM), (c.card.into(), DIVINATION), (format!(" ({}){}", c.stack, if c.corrupted { ", corrupted" } else { "" }), DIM)];
+            if let Some((a, each)) = asked.and_then(|a| Some((a, cards::card_price(&a.book, a.chances.as_deref(), c.card)?))) {
+                let set = each * c.stack;
+                line.extend([(" \u{b7} set ".into(), DIM), (a.rates.price(set), FG)]);
+                // A corrupted reward isn't worth the plain unique's price.
+                let off = one.filter(|_| !c.corrupted).map_or(0., |w| ((1. - set / w) * 100.).round());
+                if off.abs() >= 3. { line.push((format!(" \u{b7} {}% {} than buying it", off.abs(), if off > 0. { "less" } else { "more" }), DIM)) }
+            }
+            line
+        }).collect());
+    }
+    out.retain(|g: &Group| !g.is_empty());
+    out
+}
+
 /// Everything of it, group by group. `info`: none for a name the data doesn't have.
 pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Asked>) -> Vec<Group> {
     let Some(info) = info else { return vec![] };
@@ -323,6 +392,14 @@ pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, aske
         }
         _ => vec![],
     };
+    // Not a gear base, whose tooltip is long enough.
+    let base = !matches!(info.namespace, Namespace::DivinationCard) && if poe2 { info.craftable.as_ref().is_some_and(|c| GEAR2.contains(&c.category.as_str())) } else {
+        BASES.read().is_some_and(|b| b.contains_key(name)) && !CORPSES.read().is_some_and(|c| c.contains_key(name))
+    };
+    if let Some(a) = asked.filter(|_| !base) && matches!(info.namespace, Namespace::Item | Namespace::DivinationCard) {
+        if info.craftable.as_ref().is_some_and(|c| c.category.as_str() == "Viscera") { out.push(effects(a.book.variants("ITEM", name), &a.rates)) }
+        out.push(held(name, info.namespace.as_str(), a, poe2).into_iter().collect());
+    }
     out.retain(|g| !g.is_empty());
     out
 }
@@ -361,5 +438,57 @@ mod tests {
         assert!(c.iter().any(|l| l.starts_with("Likeliest in ")), "{c:?}");
         let m = top_tiers(&[("MovementVelocity", 86.), ("FireResistance", 84.), ("ColdResistance", 80.), ("Else", 90.)], false);
         assert_eq!(m.iter().map(|l| l.iter().map(|p| p.0.as_str()).collect::<String>()).collect::<Vec<_>>(), ["Top tier needs", "Movement Speed: item level 86", "Resistances: item level 84"]);
+    }
+
+    fn said(g: Vec<Group>) -> Vec<String> { g.into_iter().flatten().map(|l| l.into_iter().map(|p| p.0).collect()).collect() }
+    fn asked(prices: serde_json::Value, poe2: bool) -> Asked {
+        let book = Arc::new(PriceBook::read(prices.to_string(), "L", poe2, 0.).unwrap());
+        let stash = Stash::new(|_| Some(serde_json::json!({ "tabs": [{ "items": [{ "typeLine": "Orb of Annulment", "stack": 1234 }, { "typeLine": "Iron Rune", "stack": 3 }] }] })));
+        Asked { rates: book.rates(Default::default()), book, chances: None, kit: None, stash: Some(Arc::new(stash)) }
+    }
+
+    /// What a unique's tooltip adds: its conquerors, the cards that give it, what a Foulborn copy gives up.
+    #[test]
+    fn a_uniques_other_facts() {
+        crate::item_tip::set_data_root(public());
+        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        let tips = crate::related::read_tips(&data).unwrap();
+        let a = asked(serde_json::json!([{ "type": "UniqueAccessory", "lines": [{ "name": "Headhunter", "chaos": 1000 }] }, { "type": "DivinationCard", "lines": [{ "name": "The Doctor", "chaos": 100 }] }]), false);
+        let hh = said(unique(&data, tips, "Headhunter", None, Some(&a)));
+        assert!(hh.iter().any(|l| l.starts_with("From card: The Doctor (8) \u{b7} set ") && l.ends_with(" \u{b7} 20% less than buying it")), "{hh:?}");
+        let glory = said(unique(&data, tips, "Glorious Vanity", None, None));
+        assert!(glory[0] == "The conqueror decides the keystone:" && glory.len() > 3, "{glory:?}");
+        let jack = said(unique(&data, tips, "Foulborn Carcass Jack", Some("Intensify"), None));
+        assert!(jack[0].starts_with("Replaces: "), "{jack:?}");
+        // Which kind it is isn't known, so neither is what it gives up.
+        assert!(said(unique(&data, tips, "Foulborn Carcass Jack", None, None)).iter().all(|l| !l.starts_with("Replaces")));
+    }
+
+    /// "You have N" in either game, and a Viscera's price for each effect.
+    #[test]
+    fn the_stash_and_the_effects() {
+        let one = asked(serde_json::json!([{ "type": "Currency", "lines": [{ "name": "Orb of Annulment", "chaos": 2 }] }]), false);
+        let line = said(vec![held("Orb of Annulment", "ITEM", &one, false).into_iter().collect()]);
+        assert!(line[0].starts_with("You have 1,234 \u{b7} "), "{line:?}");
+        assert!(held("Mirror of Kalandra", "ITEM", &one, false).is_none());
+        let two = asked(serde_json::json!([{ "type": "Runes", "lines": [{ "name": "Other Rune", "chaos": 2 }] }]), true);
+        assert_eq!(said(vec![held("Iron Rune", "ITEM", &two, true).into_iter().collect()]), ["You have 3 in public tabs"]);
+        let row = |v: &str, chaos| Row { variant: Some(v.into()), chaos, ..Default::default() };
+        let all = said(vec![effects(vec![row("Low", 1.), row("High", 9.)], &one.rates)]);
+        assert!(all[0] == "2 effects" && all[1].starts_with("High  ") && all[2].starts_with("Low  "), "{all:?}");
+    }
+    #[test]
+    fn a_foulborn_ones_own_lines() {
+        crate::item_tip::set_data_root(public());
+        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        let tips = crate::related::read_tips(&data).unwrap();
+        let (m, own) = woke_net::related::made::foul_mods(&tips.uniques["Foulborn Carcass Jack"], Some("Intensify")).unwrap();
+        assert_eq!(own, ["Socketed Gems are Supported by Level 20 Intensify"]);
+        let v = crate::related::foul_json("Foulborn Carcass Jack", &m, &own, Some("Intensify"));
+        let (first, all) = (&v["explicitMods"][0], v["explicitMods"].as_array().unwrap().len());
+        assert_eq!((first["description"].as_str(), all), (Some(&*own[0]), m.explicits.len() + 1));
+        let blood = data.items_by_ref(Namespace::Unique, "Mageblood").unwrap()[0].clone();
+        let m = woke_net::related::made::shown_mods(&data, tips, &blood).unwrap();
+        assert!(m.explicits.contains(&"+(30-60) to Dexterity".into()), "{m:?}");
     }
 }
