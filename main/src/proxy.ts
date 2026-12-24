@@ -83,6 +83,13 @@ export class HttpProxy {
         logger.write(`error [cors-proxy] ${err.message} (${host})`)
         res.destroy(err)
       })
+      // woke: the page gave up on the answer (trade/ask-site.ts), or closed: the
+      // site's side ends too, or it would stay open for good.
+      res.on('close', () => {
+        if (res.writableFinished) return
+        if (tradeOpen) { tradeOpen = false; tradeTraffic.failed(token) }
+        proxyReq.abort()
+      })
       req.pipe(proxyReq as unknown as NodeJS.WritableStream)
     })
 
