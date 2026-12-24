@@ -67,6 +67,22 @@ pub trait Part: Send + Sync {
     fn flush(&self, _within: Duration) -> bool { true }
 }
 
+/// A part as it is, but the app looks at each answer to `op` before the page has it.
+pub struct Watched<P, F> { pub part: P, pub op: &'static str, pub look: F }
+impl<P: Part, F: Fn(&Value) + Send + Sync> Part for Watched<P, F> {
+    fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
+        let got = self.part.answer(op, args);
+        if op == self.op && let Some(Ok(v)) = &got { (self.look)(v) }
+        got
+    }
+    /// What the page is answered with: the watched call too, or nobody answers it.
+    fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> {
+        if op == self.op { self.answer(op, args).map(|r| r.map(|v| v.to_string())) } else { self.part.answer_text(op, args) }
+    }
+    fn event(&self, name: &str, payload: &Value) -> bool { self.part.event(name, payload) }
+    fn flush(&self, within: Duration) -> bool { self.part.flush(within) }
+}
+
 pub struct Options {
     /// Today's page, built.
     pub page: PathBuf,
@@ -629,6 +645,27 @@ mod tests {
         }
         assert!(matches!(save(r#"{"woke":"x"}"#), Said::Nothing));
         for good in ["{}", r#"{"woke":{}}"#, r#"{"woke":null}"#] { assert!(matches!(save(good), Said::Save { .. }), "{good}") }
+    }
+    /// The setup window's saves begin with a call the app watches: with no answer to it
+    /// none was made, and Finish left the window open.
+    #[test]
+    fn a_watched_call_is_answered() {
+        struct Two;
+        impl Part for Two {
+            fn answer(&self, op: &str, _: &Value) -> Option<Result<Value, String>> { matches!(op, "one" | "two").then(|| Ok(json!(op))) }
+            fn answer_text(&self, op: &str, _: &Value) -> Option<Result<String, String>> { (op == "two").then(|| Ok("as text".into())) }
+        }
+        let kept = std::env::temp_dir().join(format!("woke-pages-watched-{}", std::process::id()));
+        let pages = Pages::new(Options {
+            page: kept.clone(), kept, poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+        }, Arc::new(|_| ()));
+        let (seen, saw) = std::sync::mpsc::channel();
+        pages.join(Arc::new(Watched { part: Two, op: "one", look: move |v: &Value| seen.send(v.clone()).unwrap() }));
+        assert_eq!(pages.answer("one", &Value::Null), Ok(r#""one""#.into()));
+        assert_eq!(pages.answer("two", &Value::Null), Ok("as text".into()));
+        assert!(pages.answer("three", &Value::Null).is_err());
+        assert_eq!(saw.try_iter().collect::<Vec<_>>(), [json!("one")]);
     }
     #[test]
     fn the_games_own_filter() {
