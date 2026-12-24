@@ -20,16 +20,20 @@ import type { Base } from '../helpers/loot-rows'
 import { BASES, LEVEL_TEXT, rowsCase, setupRows, teardownRows } from '../helpers/loot-rows'
 
 const LEVELS = [0, 1, 2, 3, 4, 5, 6]
+// Bases worth chancing: one at the default line, the others under it.
+const CHANCE = [{ base: 'Heavy Belt', avg: 1000, uniques: [] }, { base: 'Leather Belt', avg: 10, uniques: [] }, { base: 'Rawhide Belt', avg: 10, uniques: [] }]
 const build = { buildName: 'Test', gems: ['Fireball'], uniqueBases: ['Glorious Plate'], rareBases: ['Glorious Plate'], linkColours: ['r', 'g', 'b'], weaponClasses: ['Bows'] }
 
-function composed (base: Base, level: number, mapsFrom: number, all: boolean) {
+type Settings = ReturnType<typeof rowsCase>['config']['presets']
+function composed (base: Base, level: number, mapsFrom: number, all: boolean, tweak?: (p: Settings) => void) {
   const made = rowsCase(base, { level, tweak: c => { c.mapFrom = mapsFrom } })
+  tweak?.(made.config.presets)
   const presets = JSON.parse(JSON.stringify(made.config.presets))
   if (all) {
     for (const p of Object.values(presets) as Array<{ on?: boolean }>) if (p && typeof p === 'object' && 'on' in p) p.on = true
   }
   const text = base === 'poe2' ? ownBaseText2(LEVEL_TEXT[level], null, mapsFrom) : ownBaseText(LEVEL_TEXT[level])
-  return { made, ...composeFilter(text, { ...made.input, presets, edits: [], ...(all ? { dustList: null, build } : {}) } as typeof made.input) }
+  return { made, ...composeFilter(text, { ...made.input, presets, edits: [], ...(all ? { build, prices: { ...made.input.prices, chance: CHANCE, divine: 200 } } : {}) } as typeof made.input) }
 }
 
 describe.each(BASES)('the filter\'s rules in words, %s', base => {
@@ -47,11 +51,11 @@ describe.each(BASES)('the filter\'s rules in words, %s', base => {
           if (!type?.startsWith('woke->') || !tier) { bare.add(`${type}|${tier}`); continue }
           if (!EDITOR_GROUPS[type]) bare.add(type)
           const name = ownTierLabel(type, tier)
-          if (!name && !['woke->safety', 'woke->chancing', 'woke->look'].includes(type)) bare.add(`${type}|${tier}`)
+          if (!name && !['woke->safety', 'woke->look'].includes(type)) bare.add(`${type}|${tier}`)
           if (name) (names.get(`${type}: ${name}`) ?? names.set(`${type}: ${name}`, new Set()).get(`${type}: ${name}`)!).add(tier)
           if (type === OWN_REST_TYPE) {
             plain++
-            if (!/^[A-Z].+\.$/.test(restWhy(b, b.visibility !== 'Hide') ?? '')) bare.add(`why ${tier}`)
+            if (!/^[A-Z].+\.$/.test(restWhy(b, { visible: b.visibility !== 'Hide', loot: 'on', gear: true, newestFlasks: false }) ?? '')) bare.add(`why ${tier}`)
           }
           if (tier.startsWith('u-') && !/ always show, whatever their price\.$/.test(keptUniqueWhy(tier))) bare.add(`why ${tier}`)
         }
@@ -73,9 +77,10 @@ describe.each(BASES)('the filter\'s rules in words, %s', base => {
 
   const lines = (...l: string[]) => l.join('\n')
   let strict: ReturnType<typeof composed> | null = null
-  const card = (text: string, areaLevel: number) => {
-    const level = 3
-    const { made, doc } = strict ??= composed(base, level, 1, false)
+  type Case = { level?: number, mapsFrom?: number, all?: boolean, tweak?: (p: Settings) => void }
+  const card = (text: string, areaLevel: number, c?: Case) => {
+    const level = c?.level ?? 3
+    const { made, doc } = c ? composed(base, level, c.mapsFrom ?? 1, c.all ?? false, c.tweak) : strict ??= composed(base, level, 1, false)
     const store = made.store as any // eslint-disable-line @typescript-eslint/no-explicit-any
     const config = made.config
     config.edits = []
@@ -110,10 +115,55 @@ describe.each(BASES)('the filter\'s rules in words, %s', base => {
     expect(flask.match.visibility).toBe('Hide')
     expect(flask.card.why.value).not.toMatch(/Rule: |›|plainflasks/i)
   })
+
+  const item = (cls: string, rarity: string, name: string, ...more: string[]) => lines(`Item Class: ${cls}`, `Rarity: ${rarity}`, name, '--------', ...more)
+
+  it('a flask Gear would show says what hides it, not its score', () => {
+    const name = base === 'poe2' ? ['Charms', 'Silver Charm', 'charms'] : ['Utility Flasks', 'Quicksilver Flask', 'flasks']
+    const c = card(item(name[0], 'Normal', name[1], 'Item Level: 85'), 80)
+    expect(c.match.visibility).toBe('Hide')
+    expect(c.card.why.value).toBe(`From Strict up, white and magic ${name[2]} under 20% quality hide from area level 75, whatever their score.`)
+  })
+
+  it('with Loot or Gear off, or Loot in maps only, it says so', () => {
+    const orb = item('Stackable Currency', 'Currency', base === 'poe2' ? 'Exalted Orb' : 'Chaos Orb', 'Stack Size: 1/20')
+    expect(card(orb, 80, { tweak: p => { p.currency.on = false } }).card.why.value).toBe('Loot is off, so it shows in the plain currency look.')
+    expect(card(orb, 30, { tweak: p => { p.currency.catMode = { ...p.currency.catMode, lvgate: 0 as unknown as 'auto' } } }).card.why.value).toBe('Loot\'s rules don\'t run in this area yet, so it shows in the plain currency look.')
+    const rare = item('Boots', 'Rare', base === 'poe2' ? 'Rawhide Boots' : 'Two-Toned Boots', 'Item Level: 84', '--------', 'Unidentified')
+    expect(card(rare, 80, { tweak: p => { p.weights.on = false } }).card.why.value).toBe('Gear is off, so this rare shows in the plain rare look.')
+  })
+
+  it('a base worth chancing says what it is worth, or that you added it', () => {
+    const at = (name: string) => card(item('Belts', 'Normal', name, 'Item Level: 84'), 80, { all: true, level: 6, tweak: p => { p.chancing.extra = ['Leather Belt', 'Rawhide Belt'] } })
+    expect(at('Heavy Belt').match.final!.block.type).toBe('woke->chancing')
+    expect(at('Heavy Belt').card.why.value).toBe('Worth chancing: the uniques on this base average 2 div or more.')
+    expect(at(base === 'poe2' ? 'Rawhide Belt' : 'Leather Belt').card.why.value).toBe('You added this base to the ones worth chancing.')
+  })
+
+  if (base === 'poe1') {
+    it('a cheap 5-link unique says why it shows', () => {
+      const c = card(item('Body Armours', 'Unique', 'Plate Vest', 'Sockets: R-R-R-R-R', '--------', 'Item Level: 84', '--------', 'Unidentified'), 80)
+      expect(c.match.final!.block.tier).toBe('u-own5link')
+      expect(c.card.why.value).toBe('5-link uniques always show, whatever their price.')
+    })
+    it('a map under the Maps slider says so, not a price', () => {
+      expect(card(item('Maps', 'Normal', 'Map (Tier 3)', 'Map Tier: 3', '--------', 'Item Level: 70'), 80, { mapsFrom: 10 }).card.why.value).toMatch(/^Normal maps show from tier 10\. /)
+      expect(ruleLabel('woke->rest', 'maps16')).toBe('Everything else › Maps, tier 16 and up')
+    })
+    it('a big cheap unique counts its size', () => {
+      const why = card(item('Body Armours', 'Unique', 'Plate Vest', 'Item Level: 84', '--------', 'Unidentified'), 80).card.why.value
+      const m = /^Counts ([\d.]+)c.*under Small(?: for its size)? \(([\d.]+)c\)/.exec(why)!
+      expect(Number(m[1]), why).toBeLessThan(Number(m[2]))
+    })
+  } else {
+    it('no waystone shows: every plain one hides', () => {
+      expect(card(item('Waystones', 'Normal', 'Waystone (Tier 16)', 'Item Level: 80'), 80, { mapsFrom: 17 }).card.why.value).toContain('very plain waystone hides')
+    })
+  }
 })
 
 it('a filter rule with no words here still reads by its tag', () => {
   expect(ownTierLabel('currency', 't1exalted')).toBeNull()
   expect(ownTierLabel('woke->rest', 'somethingnew')).toBeNull()
-  expect(restWhy({ tier: 'somethingnew', conditions: [] } as unknown as FilterBlock, true)).toBeNull()
+  expect(restWhy({ tier: 'somethingnew', conditions: [] } as unknown as FilterBlock, { visible: true, loot: 'on', gear: true, newestFlasks: false })).toBeNull()
 })

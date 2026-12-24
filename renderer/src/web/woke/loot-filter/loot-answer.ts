@@ -6,8 +6,8 @@ import { CSTEP_NAMES } from './currency-settings'
 import type { CStep, CurrencySettings, ItemEdit, SectionMode } from './currency-settings'
 import { ALL_CATEGORIES, kindOf, sectionMode } from './loot-sections'
 import { faintOn, scaled, startCapped } from './loot-strictness'
-import { fixedOf, forcedHidden, offSteps, pileWorth, sizeCutNow, slotWeight, stacksFor, startShows, stepOfPile, stepStarts } from './loot-steps'
-import { lootPriceText } from './loot-game'
+import { fixedOf, forcedHidden, normalMapFrom, normalMapOn, offSteps, pileWorth, sizeCutNow, slotWeight, stacksFor, startShows, stepOfPile, stepStarts } from './loot-steps'
+import { isPoe2Loot, lootPriceText } from './loot-game'
 import { withEdit } from './loot-item'
 import type { CurrencyItem } from './loot-item'
 import { NORMAL_MAP_CAT } from './map-classes'
@@ -116,7 +116,12 @@ export function useLootAnswer (store: LootFilterStore, cfg: Get<CurrencySettings
     if (s !== 0) return `${w} → ${CSTEP_NAMES[s]}`
     const p = pileStep.value
     if (p !== 0) return `${w} → ${CSTEP_NAMES[p]}, which ${offWho.value} turns off`
-    return `${w}, under Small (${lootPriceText(starts.value[0])})${isFaint.value ? ': faint' : ''}`
+    if (normalMap.value && cfg.value.mapNormal !== 'auto' && !normalMapOn(i.name, cfg.value)) {
+      const from = normalMapFrom(cfg.value)
+      return `${isPoe2Loot() ? 'Waystones' : 'Normal maps'} ${from > 16 ? 'are all hidden' : `show from tier ${from}`}`
+    }
+    const small = liveWorth.value < slotFloor.value && byPrice !== 0 ? slotFloor.value : null
+    return `${w}, under Small${small == null ? '' : ' for its size'} (${lootPriceText(small ?? starts.value[0])})${isFaint.value ? ': faint' : ''}`
   })
   // What decides it: the item's own say, its section's, or All loot.
   const decides = computed(() => {
