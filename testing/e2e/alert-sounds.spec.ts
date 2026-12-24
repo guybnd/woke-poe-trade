@@ -161,6 +161,8 @@ async function acrossStarts (page: Page, app: FakeApp, ends: Ends, at: number[],
   }
   const wrong: string[] = []
   const comesBack = () => page.addInitScript((text) => {
+    // The empty page between the two has no storage.
+    if (location.protocol === 'about:') return
     const w = window as unknown as { wokeHeard?: string, wokeKeeps: (what: object) => void }
     sessionStorage.clear()
     Object.defineProperty(w, 'wokeHeard', { get: () => text, set: () => {}, configurable: true })
