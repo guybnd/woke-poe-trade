@@ -2,16 +2,34 @@
 //! as if the mouse were there, and what it shows for it (an item's tooltip) is
 //! drawn beside the mouse. After GameTooltip.vue.
 use super::*;
+use super::super::picture::Picture;
+use woke_ui::kept;
 
 /// How long the mouse rests on a part before its page hears (item-tip.ts).
 const REST: Duration = Duration::from_millis(60);
 /// From the mouse, and from the screen's edge.
 pub(super) const AWAY: f32 = 16.;
 const EDGE: f32 = 8.;
+/// What a tooltip has around it, for the way to the mouse (`kept::wrap`).
+const AROUND: f32 = 15.;
 /// A keyword's tooltip from its word.
 const WORD_AWAY: f32 = 6.;
 
 pub(super) struct Under { id: Id, n: u32, pub(super) at: Point<Pixels>, told: bool, _rest: Task<()> }
+
+/// The page's tooltip as a view of its own, so that it can be dragged off and kept.
+struct PageCard { ink: Ink, card: Picture }
+impl Render for PageCard {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        // Which of its lines the one beside it lacks, over the card's own ground.
+        let lines = Rc::new(self.card.lines().into_iter().map(|(t, r)| (t, Bounds::new(point(self.ink.px(r.0), self.ink.px(r.1)), size(self.ink.px(r.2), self.ink.px(r.3))))).collect::<Vec<_>>());
+        let read = lines.clone();
+        div().relative().child(self.card.draw(&self.ink)).child(canvas(move |_, _, _| for (t, _) in read.iter() { kept::line_placed(t) }, move |b, _, w, _| {
+            for (t, r) in lines.iter() { kept::light_line(t, Bounds::new(b.origin + r.origin, r.size), w) }
+        }).absolute().inset_0())
+    }
+}
+pub(super) struct Tip { of: (Id, u32), card: Entity<PageCard>, view: AnyView, _kept: Option<Subscription> }
 
 /// Right of the mouse and below it; on its other side only where that has room.
 fn beside(mouse: f32, size: f32, screen: f32) -> f32 {
@@ -72,6 +90,28 @@ impl Play {
         true
     }
 
+    /// The page showed a tooltip, or changed it.
+    pub(super) fn see_tip(&mut self, cx: &mut Context<Self>) {
+        let Some(t) = &self.core.page_tip else { self.tip = None; return };
+        let Some(id) = super::super::row::ORDER.iter().copied().find(|o| *o == t.id) else { self.tip = None; return };
+        // The page gave it as big as it is to be.
+        let (of, new) = ((id, t.n), PageCard { ink: Ink { lies: Lies::InTip, ..self.ink(id, 1. / self.zoom, cx) }, card: t.card.clone() });
+        if let Some(old) = self.tip.as_ref().filter(|o| o.of == of) { return old.card.update(cx, |c, cx| { *c = new; cx.notify() }) }
+        let card = cx.new(|_| new);
+        let view = kept::wrap(card.clone(), None, false, cx);
+        let _kept = kept::once_kept(&view, cx, |this: &mut Self, cx| this.tip_kept(cx));
+        self.tip = Some(Tip { of, card, view, _kept });
+    }
+    /// Dragged off: it is a picture from now on, and the page is done with its own.
+    fn tip_kept(&mut self, cx: &mut Context<Self>) {
+        let Some(t) = self.tip.take() else { return };
+        t.card.update(cx, |c, cx| { c.card.still(); c.ink.words = None; cx.notify() });
+        self.let_go(cx);
+        self.waiting = None;
+        self.leave_part(cx);
+        cx.notify();
+    }
+
     // ---- Alt, with the overlay open ----
 
     /// Alt went down or up, `alone` or with other keys: over a tooltip it holds that.
@@ -109,6 +149,7 @@ impl Play {
         let big = |c: &super::super::picture::Picture| (c.w.unwrap_or(0.) * ink.z, c.h * ink.z);
         let ((w, h), (wide, tall)) = (big(&t.card), (f32::from(screen.width), f32::from(screen.height)));
         let (x, y) = (beside(u.at.x.into(), w, wide), beside(u.at.y.into(), h, tall));
+        let own = self.tip.as_ref().filter(|o| o.of == (u.id, u.n))?;
         let shade = || vec![shadow(0., 6., 24., 0., ca(0, 0.7), false)];
         let held = self.core.tip_held();
         // Over its word, below only where there's no room (KeywordTips.vue).
@@ -117,10 +158,24 @@ impl Play {
             let (left, top) = (x + k.r.0 * z, y + k.r.1 * z);
             let above = top - WORD_AWAY - h;
             let top = if above >= EDGE { above } else { (top + k.r.3 * z + WORD_AWAY).min(tall - h - EDGE) };
-            div().absolute().left(px(left.min(wide - w - EDGE).max(EDGE))).top(px(top)).shadow(shade()).child(k.card.draw(&ink))
+            let at = point(px(left.min(wide - w - EDGE).max(EDGE)), px(top));
+            // Alt + click on the word keeps its card.
+            let word = Bounds::new(point(px(x + k.r.0 * z), px(y + k.r.1 * z)), size(px(k.r.2 * z), px(k.r.3 * z)));
+            let key = (k.r.0 as usize) << 16 | k.r.1 as usize;
+            let (card, own) = ({ let mut c = k.card.clone(); c.still(); c.cut(k.foot); Rc::new(c) }, Rc::new(Ink { lies: Lies::InTip, words: None, ..self.ink(u.id, z, cx) }));
+            let keep = canvas(|_, _, _| (), move |_, _, w, _| {
+                let (card, own) = (card.clone(), own.clone());
+                w.on_mouse_event(move |e: &MouseDownEvent, phase, w, cx| {
+                    if !phase.capture() || e.button != MouseButton::Left || !e.modifiers.alt || !word.contains(&e.position) || kept::word_kept(key, cx) { return }
+                    let (zoom, card, own) = (w.zoom(), card.clone(), own.clone());
+                    let one = kept::WordCard { key, draw: Rc::new(move || card.draw(&own)), layer: Rc::new(|_| div().into_any_element()), word: word.center() * zoom, at: at * zoom, size: Rc::default(), zoom };
+                    if kept::keep_word(one, false, cx) { cx.stop_propagation() }
+                });
+            }).absolute().size_0();
+            div().child(keep).when(!kept::word_kept(key, cx), |d| d.child(div().absolute().left(at.x).top(at.y).shadow(shade()).child(k.card.draw(&ink))))
         }).collect::<Vec<_>>();
         // Only a held one takes the mouse.
-        let tip = div().absolute().left(px(x)).top(px(y)).shadow(shade()).when(held, |d| d.occlude()).child(t.card.draw(&ink));
+        let tip = div().absolute().left(px(x - AROUND)).top(px(y - AROUND)).child(div().absolute().left(px(AROUND)).top(px(AROUND)).w(px(w)).h(px(h)).shadow(shade()).when(held, |d| d.occlude())).child(own.view.clone());
         Some(deferred(div().absolute().inset_0().child(tip).children(words)).with_priority(4).into_any_element())
     }
     /// The menu of something in a card, where the mouse asked for it (ui/OverlayLayer.vue).

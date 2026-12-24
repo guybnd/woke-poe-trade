@@ -75,7 +75,7 @@ impl Overlay {
             PlayEvent::Where(all) => if self.log { println!("dock where {all}") },
             PlayEvent::Areas(areas) => {
                 let areas: Vec<HitArea> = areas.iter().map(|a| HitArea { id: a.id, rect: Rect { x: a.rect.origin.x.0, y: a.rect.origin.y.0, w: a.rect.size.width.0, h: a.rect.size.height.0 }, takes: a.takes }).collect();
-                platform::set_hit_areas(&areas);
+                self.icon_areas(areas);
             }
         }
         // These change nothing here, and the page's clock comes by all the time.

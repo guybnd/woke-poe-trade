@@ -183,6 +183,8 @@ pub struct Play {
     dropped: Option<(Id, u32)>,
     /// The part of a card the mouse is on, once its page is to know.
     under: Option<hovered::Under>,
+    /// The tooltip the page shows for it, which Alt keeps.
+    tip: Option<hovered::Tip>,
     /// Where a card was last pressed: a menu that opens comes up there.
     press_at: Point<Pixels>,
     /// Told to the page: Alt is down over a tooltip.
@@ -207,7 +209,7 @@ impl Play {
     pub fn new(settings: Shared, offset: f64, cx: &mut Context<Self>) -> Play {
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., unseen: false, zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, press_at: Point::default(), alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, tip: None, press_at: Point::default(), alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
@@ -274,6 +276,7 @@ impl Play {
         let held = self.core.tip_held();
         self.with(cx, |c| c.from_page(&icons));
         self.page = icons;
+        self.see_tip(cx);
         if held && !self.core.tip_held() { self.tip_let_go(cx) }
     }
     /// What is on screen while you play, for the log.
@@ -907,6 +910,64 @@ mod tests {
         show(page(200, tip(false, 5)), cx);
         play.update(cx, |p, cx| { p.alt(true, true, cx); p.state(true, false, false, cx) });
         assert_eq!(take("alt").last().unwrap()["on"], json!(false));
+    }
+    /// Alt over a tooltip, then its name dragged: it stays there, and a word's card with a click.
+    #[gpui::test]
+    fn a_tooltip_dragged_off_is_kept(cx: &mut TestAppContext) {
+        use woke_ui::kept::KeptTips;
+        struct Both(Entity<Play>, Entity<KeptTips>);
+        impl Render for Both {
+            fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().child(self.0.clone()).child(self.1.clone()) }
+        }
+        for game in [Game::Poe1, Game::Poe2] {
+            let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
+            let (both, cx) = cx.add_window_view(|_, cx| Both(cx.new(|cx| Play::new(settings, 0., cx)), KeptTips::host(cx)));
+            let (play, tips) = both.read_with(cx, |b, _| (b.0.clone(), b.1.clone()));
+            let tip = |held: bool| json!({ "id": "trade", "n": 3, "held": held, "card": { "w": 200, "h": 120, "parts": [
+                    { "k": "text", "r": [10, 60, 60, 16], "t": "+40 to", "f": "body", "s": 13, "c": "#ffffff" }, { "k": "text", "r": [75, 60, 60, 16], "t": "Life", "f": "body", "s": 13, "c": "#ffffff" },
+                    { "k": "hit", "r": [75, 60, 60, 16], "n": 12, "over": true }] },
+                "words": if held { json!([{ "r": [75, 60, 60, 16], "foot": 10, "card": { "w": 100, "h": 40, "parts": [] } }]) } else { json!([]) } });
+            let show = |tip: Value, cx: &mut gpui::VisualTestContext| {
+                let all = json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "card": { "h": 200, "parts": [{ "k": "hit", "r": [10, 70, 200, 20], "n": 3, "over": true }] } }], "tip": tip });
+                play.update(cx, |p, cx| p.from_page(all, cx));
+                for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() }
+            };
+            play.update(cx, |p, cx| p.state(true, true, false, cx));
+            show(Value::Null, cx);
+            play.update(cx, |p, cx| p.with(cx, |c| c.click("trade")));
+            show(Value::Null, cx);
+            let card = play.read_with(cx, |p, _| p.scroll(Spot::Card("trade")).bounds());
+            cx.simulate_mouse_move(point(card.left() + px(20.), card.bottom() - px(200. - 80.)), None, Modifiers::none());
+            cx.run_until_parked();
+            show(tip(false), cx);
+            play.update(cx, |p, cx| p.alt(true, true, cx));
+            cx.simulate_modifiers_change(Modifiers::alt());
+            show(tip(true), cx);
+            // The word's card: Alt + click, and it is there without the page.
+            let corner = play.read_with(cx, |p, _| p.under.as_ref().unwrap().at) + point(px(AWAY), px(AWAY));
+            cx.simulate_click(corner + point(px(80.), px(66.)), Modifiers::alt());
+            cx.run_until_parked();
+            assert!(cx.debug_bounds("kept-word-0").is_some_and(|b| b.size.height == px(30.)), "{game:?}: {:?}", cx.debug_bounds("kept-word-0"));
+            // The name, dragged.
+            let name = corner + point(px(20.), px(10.));
+            cx.simulate_mouse_down(name, MouseButton::Left, Modifiers::alt());
+            cx.simulate_mouse_move(name + point(px(60.), px(90.)), Some(MouseButton::Left), Modifiers::alt());
+            cx.simulate_mouse_up(name + point(px(60.), px(90.)), MouseButton::Left, Modifiers::alt());
+            cx.run_until_parked();
+            assert_eq!(tips.read_with(cx, |t, _| t.pairs().len()), 1, "{game:?}");
+            assert!(play.read_with(cx, |p, _| p.tip.is_none() && p.under.is_none() && !p.alt), "{game:?}");
+            cx.simulate_modifiers_change(Modifiers::none());
+            show(Value::Null, cx);
+            assert!(cx.debug_bounds("kept-1").is_some_and(|b| b.size.width == px(200.) && b.size.height >= px(120.)), "{game:?}: {:?}", cx.debug_bounds("kept-1"));
+        }
+    }
+    /// What stands side by side is one line, to compare by.
+    #[test]
+    fn a_line_is_read_whole() {
+        let p: super::super::picture::Picture = serde_json::from_value(json!({ "h": 60, "parts": [
+            { "k": "text", "r": [10, 0, 60, 16], "t": "+40 to", "f": "body", "s": 13, "c": "#ffffff" }, { "k": "text", "r": [75, 1, 60, 14], "t": "Life", "f": "body", "s": 13, "c": "#ffffff" },
+            { "k": "text", "r": [10, 20, 60, 16], "t": "Fire", "f": "body", "s": 13, "c": "#ffffff" }] })).unwrap();
+        assert_eq!(p.lines().iter().map(|l| l.0.as_str()).collect::<Vec<_>>(), ["+40 to Life", "Fire"]);
     }
     #[gpui::test]
     fn the_mouse_in_a_card_poe1(cx: &mut TestAppContext) { in_a_card(Game::Poe1, cx) }

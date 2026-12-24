@@ -1568,6 +1568,10 @@ pub struct Window {
     next_native_view_id: u64,
     pub(crate) next_tooltip_id: TooltipId,
     pub(crate) tooltip_bounds: Option<TooltipBounds>,
+    /// The tooltip on screen goes, whatever is under the pointer.
+    pub(crate) tooltip_let_go: bool,
+    /// The tooltip on screen takes the mouse wheel: it stays while that turns.
+    pub(crate) tooltip_takes_wheel: bool,
     pub(crate) next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>>,
     pub(crate) dirty_views: FxHashSet<EntityId>,
     focus_listeners: SingleSubscriberSet<AnyWindowFocusListener>,
@@ -2776,6 +2780,8 @@ impl Window {
             next_native_view_id: 0,
             next_tooltip_id: TooltipId::default(),
             tooltip_bounds: None,
+            tooltip_let_go: false,
+            tooltip_takes_wheel: false,
             dirty_views: FxHashSet::default(),
             focus_listeners: SingleSubscriberSet::new(),
             focus_lost_listeners: SingleSubscriberSet::new(),
@@ -4482,6 +4488,7 @@ impl Window {
     fn draw_roots(&mut self, cx: &mut App) {
         self.invalidator.set_phase(DrawPhase::Prepaint);
         self.tooltip_bounds.take();
+        self.tooltip_takes_wheel = false;
 
         self.a11y.sync_active_flag();
         if self.a11y.is_active() {
@@ -4552,6 +4559,7 @@ impl Window {
             cx.active_drag = Some(active_drag);
         } else {
             tooltip_element = self.prepaint_tooltip(cx);
+            self.tooltip_let_go = false;
         }
 
         self.mouse_hit_test = self.next_frame.hit_test(self.mouse_position);
@@ -4612,6 +4620,16 @@ impl Window {
                 self.platform_window.a11y_tree_update(tree_update);
             }
         }
+    }
+
+    /// Closes the tooltip on screen, though the pointer is still on its row or Alt is held.
+    pub fn hide_tooltip(&mut self) {
+        self.tooltip_let_go = true;
+        self.refresh();
+    }
+    /// From a tooltip while it is painted: the wheel is its own this frame.
+    pub fn keep_tooltip_on_wheel(&mut self) {
+        self.tooltip_takes_wheel = true;
     }
 
     fn prepaint_tooltip(&mut self, cx: &mut App) -> Option<(AnyElement, crate::zoom::Drawn)> {
