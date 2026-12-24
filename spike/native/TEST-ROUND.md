@@ -99,7 +99,9 @@ Each run as in section 1, in both games:
 
 ```
 set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --in-process-gpu --enable-features=NetworkServiceInProcess2 --disable-breakpad --remote-debugging-port=9333
-node perf/live-memory.mjs collect save=poe2.json      (in testing; without collect first)
+node perf/live-memory.mjs steps                        (in testing; what collecting and a memory shortage give back)
+node perf/live-memory.mjs collect save=poe2.json
+node perf/heap-holders.mjs > holders-poe2.txt          (what the page's scripts hold, by name; no text of the player's in it)
 ```
 
 It lists every browser process with its largest parts: `cc` and `skia` are drawn pictures, `v8` the scripts, `malloc` and `partition_alloc` the page itself, `web_cache` loaded pictures.
