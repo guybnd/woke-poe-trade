@@ -17,7 +17,7 @@ const FORMAT: i64 = 1;
 const POE2_FORMAT: i64 = 1;
 const ITEMS: [&str; 2] = ["items", "stats"];
 /// Only these names are ever fetched. The same lists as today's app
-/// (tests/today.rs compares them).
+/// (goldens/pages/calls.mjs compares them).
 pub const SHARED: &[&str] = &[
     "tips/bases.json", "tips/base-extras.json", "tips/drops.json", "tips/gems.json", "tips/items.json", "tips/uniques.json", "tips/unique-extras.json",
     "tips/vestigial.json", "tips/essences.json", "tips/corpses.json", "tips/unique-drop-tiers.json", "tree/passive-tree.json", "tree/timeless.json",

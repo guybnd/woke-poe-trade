@@ -8,6 +8,7 @@ publish = false
 woke-net = { path = "../net" }
 serde_json = { workspace = true }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case", "unicode-gencat"] }
+url = "2"
 sha2 = { version = "0.11", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
