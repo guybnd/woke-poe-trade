@@ -463,7 +463,8 @@ const bar = [
     await sleep(3000)
     const again = await ctx.again()
     await sleep(2500)
-    finds.check('it stays away after a restart', !icon(again, 'whats-new'), icons(again).join(', '))
+    // With no icons told at all it would only seem to be away.
+    finds.check('it stays away after a restart', await again.wait(() => icons(again).length, 5000) && !icon(again, 'whats-new'), icons(again).join(', ') || 'no icons')
   }),
   part('dock-size-and-theme', 120, "The layout button's size and theme change the toolbar, a tool and Settings, and hold after a restart.", 'How a tool and Settings look: pictures of both, and of the toolbar before, after and after the restart.', async (p, finds, game, ctx, s) => {
     await p.overlay(true)
