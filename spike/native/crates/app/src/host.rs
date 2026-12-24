@@ -399,6 +399,8 @@ impl Host {
     pub fn doc_changed(&self, collection: &Value, key: &Value) {
         self.mouths.say(&woke_pages::event("MAIN->CLIENT::woke-event", json!({ "topic": "doc-changed", "data": { "collection": collection, "key": key } })));
     }
+    /// What the loot filter does with the items a page asked about.
+    pub fn filter_takes(&self, all: Value) { self.mouths.say(&woke_pages::event("MAIN->CLIENT::woke-event", json!({ "topic": "loot-filter-takes", "data": all }))) }
     pub fn speaks(&self, mouth: Mouth) { *lock(&self.mouths.tools) = Some(mouth) }
 
     /// The setup window: today's page in a window like any program's. True: a new one.
@@ -469,11 +471,25 @@ impl Host {
 fn today(setup: &Setup, tell: &UnboundedSender<Word>) {
     use woke_net::prices::poe2::DaysStore;
     let kept = paths::kept();
-    let Some((said, over)) = woke_setup::takeover::at_start(setup, &kept, woke_setup::windows::source) else { return };
+    // The price check keeps PoE 2's days of prices in files of its own.
+    let days = |all: &serde_json::Map<String, Value>| DaysStore(&kept).take_over(all.iter().filter_map(|(k, v)| Some((k.strip_prefix(woke_setup::storage::DAYS)?, v.as_str()?))));
+    let first = woke_setup::takeover::at_start(setup, &kept, woke_setup::windows::source);
+    // What a build from before the settings pages had set, also after a start that was cut short.
+    woke_setup::catch_up::older(&kept);
+    let note = || if let Some(n) = woke_setup::catch_up::note(&kept) { let _ = tell.unbounded_send(Word::Log(format!("{} {}", n.short, n.long.replace('\n', " ")))); };
+    let Some((said, over)) = first else {
+        // Used before it could take everything over: once, what is missing here.
+        let Some(added) = woke_setup::catch_up::once(&kept, woke_setup::windows::source) else { return };
+        let leagues = days(&added.days);
+        let left = if added.left.is_empty() { String::new() } else { format!("; couldn't read or write now: {}", added.left.join(", ")) };
+        let _ = tell.unbounded_send(Word::Log(format!("Added from the app you had: {} files, {} entries, {leagues} leagues' daily prices{left}", added.files, added.entries)));
+        note();
+        return;
+    };
     if over {
-        // The price check keeps PoE 2's days of prices in files of its own.
-        let all = setup.page_storage();
-        DaysStore(&kept).take_over(all.iter().filter_map(|(k, v)| Some((k.strip_prefix(woke_setup::storage::DAYS)?, v.as_str()?))));
+        days(&setup.page_storage());
+        woke_setup::catch_up::done(&kept);
     }
     let _ = tell.unbounded_send(Word::Log(said));
+    note();
 }

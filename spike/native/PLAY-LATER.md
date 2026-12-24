@@ -98,11 +98,18 @@ With the game (or the stand-in game) in front and the overlay shut:
 30. PoE 1: an atlas strategy or a build drawn on the game's tree, then the key
     that hides everything, twice: the drawing is gone and stays gone. The
     Challenges card explains "4m ago" on hover.
+31. Dismiss an icon, then copy an item's name from a right-click menu: both notes
+    show. Ctrl + Z brings the icon back and leaves the other note. The same over a
+    price check: the check stays.
 
 A scan that copies the screen sees the dock, as with today's app. The places
 that take the mouse are in `PlayEvent::Areas`, in real pixels.
 
 # The same steps for a script
+
+Written as parts of the Windows test in `tools/test/parts/toolbar.mjs`. They find nearly every button,
+menu row and tooltip of the toolbar by name in `overlay where`, with the overlay open too. The parts
+that don't ask the tools' page are tried on Linux by `tools/test/toolbar.test.mjs`.
 
 `tools/drive/drive.mjs` does the keys and clicks. With `--title` and `--log` the
 app also writes `dock where {"areas": [...], "words": [...]}` each time something
@@ -112,7 +119,7 @@ notes) and every word on a card of the page's, each with `[x, y, width, height]`
 in the screen's own pixels. Click the middle of one. `got` says which keys the
 game had, and with `WOKE_CLICKS=1` its clicks too. Run all of it once a game.
 What's new, Loot filter, Regex library, Challenges and Toolkit are drawn by the
-app, so their words aren't in it: those need a place read off a picture.
+app: their buttons and lines are in `overlay where`, each by its name.
 
 | Step | Do | It passes when |
 | --- | --- | --- |
@@ -144,5 +151,6 @@ app, so their words aren't in it: those need a place read off a picture.
 | 28 | right-click an icon, dismiss for this map, Ctrl + Z | the icon is in `dock where` again |
 | 29 | right-click `grip`, Up, Enter | the page opens Settings on Icon row |
 | 30 | PoE 1: a tree drawn, the hide key twice | a picture shows no lines on the tree |
+| 31 | dismiss an icon, then one more within 5 s; Ctrl + Z twice | a picture shows both notes; the last one dismissed is back first, then the other |
 
 By hand only: 13 to 15 (typing a search, the layout menu, a first start).

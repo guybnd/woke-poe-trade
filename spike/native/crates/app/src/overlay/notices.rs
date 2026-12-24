@@ -25,6 +25,8 @@ pub(super) struct Notices {
     pub left_open: LeftOpen,
     /// Today's settings didn't all come over.
     takeover: Option<Problem>,
+    /// What today's settings added to the ones that were here.
+    joined: Option<woke_setup::catch_up::Note>,
 }
 /// Settings was opened and the game is in front since: how to get back to it.
 /// Once an opening, as today: the overlay opened again, it's known.
@@ -62,6 +64,8 @@ impl Overlay {
         let host = self.host.clone();
         let asked = cx.background_spawn(async move { host.ask("crash-pending", &json!({})) });
         let over = cx.background_spawn(async { takeover::problem(&crate::paths::kept()).filter(|p| !p.closed) });
+        let joined = cx.background_spawn(async { woke_setup::catch_up::note(&crate::paths::kept()) });
+        cx.spawn(async move |this, cx| if let Some(n) = joined.await { let _ = this.update(cx, |this, cx| { this.notices.joined = Some(n); cx.notify() }); }).detach();
         cx.spawn(async move |this, cx| if let Some(p) = over.await { let _ = this.update(cx, |this, cx| { this.notices.takeover = Some(p); cx.notify() }); }).detach();
         cx.spawn(async move |this, cx| {
             let Some(Ok(text)) = asked.await else { return };
@@ -120,8 +124,14 @@ impl Overlay {
                 .child(button("takeover-again").child("Try again").tooltip(tip("Restarts the app and copies them once more. What you set here since is kept in a folder beside it.")).on_click(cx.listener(|this, _, _, cx| { takeover::ask(&crate::paths::kept()); this.end(true, cx) })))
                 .child(button("takeover-dismiss").child("Dismiss").tooltip(tip("The menu of the icon by the clock still has it")).on_click(cx.listener(|this, _, _, cx| { takeover::close(&crate::paths::kept()); this.notices.takeover = None; cx.notify() })))
         });
-        if update.is_none() && config.is_none() && crash.is_none() && takeover.is_none() { return None }
-        Some(div().absolute().top(px(36.)).left_0().right_0().flex().flex_col().items_center().gap(px(6.)).children(update).children(config).children(takeover).children(crash))
+        let joined = n.joined.as_ref().map(|n| {
+            let folder = n.folder.clone();
+            pill("notice-joined", '\u{f05a}', ACCENT, n.short.clone().into()).tooltip(tip(n.long.clone()))
+                .child(button("joined-folder").child("Old settings").tooltip(tip("Opens the folder with your settings as they were here before")).on_click(cx.listener(move |this, _, _, _| if let Err(e) = woke_pages::desk::Desk::open_folder(&woke_pages::desk::Windows, &folder) { this.say(e) })))
+                .child(button("joined-dismiss").child("Dismiss").on_click(cx.listener(|this, _, _, cx| { woke_setup::catch_up::close_note(&crate::paths::kept()); this.notices.joined = None; cx.notify() })))
+        });
+        if update.is_none() && config.is_none() && crash.is_none() && takeover.is_none() && joined.is_none() { return None }
+        Some(div().absolute().top(px(36.)).left_0().right_0().flex().flex_col().items_center().gap(px(6.)).children(update).children(config).children(takeover).children(joined).children(crash))
     }
 
     pub(super) fn reminder_drawn(&self) -> Option<impl IntoElement> {

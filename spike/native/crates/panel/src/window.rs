@@ -16,7 +16,7 @@ impl Framed for Panel {
 impl Panel {
     /// Its listings are often for signed-in players only.
     fn warrant_hint(&self) -> Option<gpui::Div> {
-        (self.item.info.ref_name == "Mercenary Warrant" && self.listings.is_none()).then(|| div().mt(px(16.)).child(
+        (self.item.info.ref_name == "Mercenary Warrant" && self.listings.is_none() && !self.web.builtin).then(|| div().mt(px(16.)).child(
             note_box(INFO, '\u{f05a}', "Price-checking this item will most likely require you to enable the built-in browser and log in to your account.", vec![]).bg(WELL).border_color(WELL).py(px(8.)).pr(px(12.)).pl(px(8.)),
         ))
     }
@@ -32,12 +32,8 @@ impl Panel {
 impl Panel {
     fn note_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let words = self.note.clone()?;
-        Some(div().flex().items_center().gap(px(12.)).child(words).children(self.undo.clone().map(|undo| {
-            woke_ui::widgets::button("note-undo").occlude().child("Undo").on_click(cx.listener(move |this, _, _, cx| {
-                (this.note, this.undo) = (None, None);
-                undo(cx);
-                cx.notify();
-            }))
+        Some(div().flex().items_center().gap(px(12.)).child(words).children(self.undo.as_ref().map(|_| {
+            woke_ui::widgets::button("note-undo").occlude().child("Undo").on_click(cx.listener(|this, _, _, cx| this.undo_note(cx)))
         })).into_any_element())
     }
 }
@@ -79,7 +75,9 @@ impl Render for Panel {
                 .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line()));
         // The bar for a new price stays in view under a long list.
         shell(self, &scroll, rate, right, content, listed, note, window, cx)
-            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() | this.menu.take().is_some() || this.magic_menu.take().is_some() || this.cluster.take().is_some() { cx.notify() } else if this.shut_save(cx) {} else if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.shut_picker(w, cx) { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
+            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() | this.menu.take().is_some() || this.magic_menu.take().is_some() || this.cluster.take().is_some() { cx.notify() } else if this.shut_save(cx) {} else if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.shut_picker(w, cx) { cx.notify() } else if this.clear_add_line(w, cx) {}
+                // Out of the box typed in first; the next one closes the check.
+                else if w.context_stack().iter().any(|c| c.contains("Field")) { w.blur(cx) } else { cx.propagate() }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))

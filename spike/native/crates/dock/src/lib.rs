@@ -14,6 +14,7 @@ use woke_settings::Settings;
 use woke_net::prices::{book::PriceBook, search::{Group, Names}, units::{PriceUnit, Rates, group_amount}};
 use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
+use woke_ui::places::Placed as _;
 use woke_ui::theme::*;
 use woke_ui::widgets::{Act, picture, picture_or, tip, tip_acts};
 
@@ -111,7 +112,7 @@ pub struct Dock {
     labelled: bool,
     /// Opened with Enter: no word about its key.
     quiet: bool,
-    undo: Option<(SharedString, Vec<Gone>)>,
+    undo: Option<(SharedString, Vec<Gone>, std::time::Instant)>,
     _undo: Option<Task<()>>,
     scroll: ScrollHandle,
     _fields: [Subscription; 2],
@@ -195,7 +196,7 @@ pub(crate) fn sheet(set: Set, edge: f32, z: f32) -> Div {
 /// The game's own button: carved ends, a stretched middle, lit under the mouse.
 pub(crate) fn plate(set: Set, id: impl Into<ElementId>, words: impl Into<SharedString>) -> Stateful<Div> {
     let (slice, end, ink) = if set == Set::Poe2 { (30., 20., c(0xe3cf9e)) } else { (21., 16., c(0xf1c48c)) };
-    div().id(id).relative().flex().flex_none().items_center().h(woke_ui::look::row_height()).px(px(end + 4.)).label(MD).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6)))
+    div().placed(id).relative().flex().flex_none().items_center().h(woke_ui::look::row_height()).px(px(end + 4.)).label(MD).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6)))
         .child(canvas(|_, _, _| (), move |b, _, w, _| {
             let lit = b.contains(&w.mouse_position());
             if let Some(img) = set.get(if lit { "button-hover" } else { "button" }) { art::plate(w, &img, b, slice, end) }
@@ -468,7 +469,7 @@ impl Dock {
         let ring = |line: Rgba| vec![shadow(0., 0., 0., 1., ca(0, 0.7), false), shadow(0., 0., 0., 1., line, true)];
         let mut edge = ring(if lit { c(0xa8834c) } else { SLOT_LINE });
         if lit { edge.push(shadow(0., 0., 12. * z, 0., ca(0xd6a050, 0.45), true)) }
-        div().id(id).relative().flex_none().size(px(34. * z)).flex().items_center().justify_center().cursor_pointer()
+        div().placed(id).relative().flex_none().size(px(34. * z)).flex().items_center().justify_center().cursor_pointer()
             .bg(ca(0x18110a, 0.45)).shadow(edge).text_color(if lit { c(0xfff3d6) } else { c(0xa38d6d) }).hover(|s| s.text_color(c(0xe7d3a8)))
             .child(div().absolute().inset_0().opacity(if lit { 0.75 } else { 0.5 }).child(
                 canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("slot") { art::whole(w, &img, b) }).size_full()))
@@ -510,7 +511,7 @@ impl Dock {
             .map(|d| if flat { d.w(px(2. * z)).h(px(26. * z)).mx(px(4. * z)) } else { d.h(px(2. * z)).w(px(26. * z)).my(px(4. * z)) });
         let picture = art::image(&format!("app-icons/{mark}.png")).or_else(|| art::image("app-icons/eternal-orb.png"));
         // The mark gives way to the dock's own settings while the mouse is on it.
-        let top = div().id("layout").relative().flex_none().w(px(34. * z)).h(px(24. * z)).flex().items_center().justify_center().cursor_pointer()
+        let top = div().placed("layout").relative().flex_none().w(px(34. * z)).h(px(24. * z)).flex().items_center().justify_center().cursor_pointer()
             .on_click(cx.listener(|this, _, w, cx| this.open_popup(Popup::Layout, Point::default(), w, cx)))
             .map(|d| if self.over { d.child(icon('\u{f1de}', px(13. * z)).text_color(c(0xa38d6d))) } else { d.children(picture.map(|p| img(p).size(px(20. * z)))) });
         let mut row: Vec<AnyElement> = vec![self.named(top, "Layout and size", false, None, cx).into_any_element(), sep().into_any_element()];
@@ -554,7 +555,7 @@ impl Dock {
         }
         if !rail.open.is_empty() { row.push(sep().into_any_element()) }
         for t in &rail.open { row.push(self.tab_slot(t, z, cx).into_any_element()) }
-        row.push(div().id("grip").flex_none().flex().items_center().justify_center().text_color(FAINT).hover(|s| s.text_color(DIM)).cursor_move()
+        row.push(div().placed("grip").flex_none().flex().items_center().justify_center().text_color(FAINT).hover(|s| s.text_color(DIM)).cursor_move()
             .map(|d| if flat { d.w(px(14. * z)).h(px(32. * z)) } else { d.w(px(34. * z)).h(px(14. * z)) })
             .on_mouse_down(MouseButton::Right, cx.listener(|this, _, w, cx| { cx.stop_propagation(); this.open_popup(Popup::Layout, Point::default(), w, cx) }))
             .tooltip(tip_acts("Toolbar", Act::read("drag:Move|right:Layout and size"), None))
@@ -604,7 +605,7 @@ impl Dock {
         let (rail, flat) = (self.rail.get(), self.settings.borrow().dock_flat());
         let tip = div().flex().items_center().gap(px(8.)).px(px(10.)).py(px(4.)).bg(TIP_BG).border_1().border_color(LINE_STRONG).rounded(px(2.)).label(LG).text_color(FG).whitespace_nowrap()
             .when(t.open, |d| d.child(div().flex_none().size(px(6.)).rounded_full().bg(ACCENT).shadow(vec![shadow(0., 0., 4., 0., ACCENT, false)])))
-            .child(t.name.clone()).children(t.keys.as_ref().map(|k| caps(k, 1.)));
+            .child(t.name.clone()).children(woke_ui::places::spot(|| format!("tip {}", t.name))).children(t.keys.as_ref().map(|k| caps(k, 1.)));
         // Boxes that centre it on the icon, whatever its size.
         let place = if flat {
             let x = t.at.center().x.max(px(100.)).min(screen.width - px(100.));
@@ -633,7 +634,7 @@ impl Dock {
         let mut gone = vec![];
         self.change(cx, |s| gone = s.remove(ids));
         self.close_popup(cx);
-        self.undo = Some((said.into(), gone));
+        self.undo = Some((said.into(), gone, std::time::Instant::now()));
         self._undo = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(UNDO).await;
             let _ = this.update(cx, |this, cx| { this.undo = None; cx.notify() });
@@ -642,14 +643,16 @@ impl Dock {
     /// The Undo of its note, by its button or Ctrl + Z. False: no note is up.
     pub fn undo_note(&mut self, cx: &mut Context<Self>) -> bool {
         self._undo = None;
-        let Some((_, gone)) = self.undo.take() else { return false };
+        let Some((_, gone, _)) = self.undo.take() else { return false };
         self.change(cx, |s| s.put_back(gone));
         true
     }
+    /// When that note came up.
+    pub fn undo_since(&self) -> Option<std::time::Instant> { self.undo.as_ref().map(|u| u.2) }
     fn undo_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (said, _) = self.undo.as_ref()?;
+        let (said, ..) = self.undo.as_ref()?;
         Some(div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(
-            div().id("undo").occlude().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(said.clone())
+            div().placed("undo").occlude().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(said.clone())
                 .child(woke_ui::widgets::button("undo-button").child("Undo").on_click(cx.listener(|this, _, _, cx| { this.undo_note(cx); })))).into_any_element())
     }
 }

@@ -55,7 +55,7 @@ impl Dock {
         });
         // The game's window round it: Settings' sizes are for windows, not for the dock.
         let (z, set) = (look::now().panel_zoom(screen.height.into()), self.set());
-        let ghost = |id: &'static str, words: &'static str| div().id(id).flex().flex_none().items_center().gap(px(6.)).px(px(8.)).label(MD).text_color(c(0xab774c)).cursor_pointer().hover(|s| s.text_color(c(0xf0dcb2))).child(words);
+        let ghost = |id: &'static str, words: &'static str| div().placed(id).flex().flex_none().items_center().gap(px(6.)).px(px(8.)).label(MD).text_color(c(0xab774c)).cursor_pointer().hover(|s| s.text_color(c(0xf0dcb2))).child(words);
         // The signs and keys stand in one column, as wide as the widest key.
         let run = |k: &str| TextRun { len: k.len(), font: font(NUM), color: FG.into(), background_color: None, underline: None, strikethrough: None };
         let cap = |k: &str| f32::from(window.text_system().shape_line(k.to_string().into(), XS, &[run(k)], None).width) * gpui::text_scale() + 12.;
@@ -75,7 +75,7 @@ impl Dock {
         let fold = |this: &mut Self, cx: &mut Context<Self>| { this.folded = !this.folded; cx.notify() };
         let title = div().id("welcome-title").absolute().top_0().left_0().right_0().h(px(40.)).pl(px(52.)).pr(px(62.)).flex().items_center().gap(px(6.)).label(LG).text_color(c(0xf3e2bd)).child(div().flex_1().child("Getting started"))
             .children((!small).then(|| div().id("welcome-keys").size(look::tall(24.)).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("info") { art::whole(w, &img, b) }).size_full()).tooltip(tip("Double-click the title: minimize"))))
-            .child(div().id("welcome-fold").size(px(22.)).flex().items_center().justify_center().text_color(c(0xb39a73)).cursor_pointer().hover(|s| s.text_color(c(0xf0dcb2))).child(icon('\u{f068}', px(9.))).on_click(cx.listener(move |this, e: &ClickEvent, _, cx| { cx.stop_propagation(); if e.click_count() == 1 { fold(this, cx) } })))
+            .child(div().placed("welcome-fold").size(px(22.)).flex().items_center().justify_center().text_color(c(0xb39a73)).cursor_pointer().hover(|s| s.text_color(c(0xf0dcb2))).child(icon('\u{f068}', px(9.))).on_click(cx.listener(move |this, e: &ClickEvent, _, cx| { cx.stop_propagation(); if e.click_count() == 1 { fold(this, cx) } })))
             .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| if e.click_count() == 2 { fold(this, cx) }));
         let card = div().id("welcome").relative().w((w - px(12.)) / z).occlude().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .pt(px(40.)).px(px(11.)).pb(px(11.)).bg(PANEL_SOLID).shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 30., 0., ca(0, 0.6), false)])
