@@ -18,7 +18,7 @@ pub fn read(answer: &str) -> Option<Rows> {
     let v: Value = serde_json::from_str(answer).ok()?;
     // A page can say anything: no more than a card has room for.
     let short = |v: &Value, most| v.as_str().unwrap_or("").chars().take(most).collect();
-    Some(Rows { count: v["count"].as_u64()? as usize, latest: v["latest"].as_array().into_iter().flatten().take(3).map(|r| Found { name: short(&r["name"], 120), price: short(&r["price"], 60) }).collect() })
+    Some(Rows { count: v["count"].as_u64()?.min(100_000) as usize, latest: v["latest"].as_array().into_iter().flatten().take(3).map(|r| Found { name: short(&r["name"], 120), price: short(&r["price"], 60) }).collect() })
 }
 
 /// Since it was opened.
@@ -40,7 +40,7 @@ impl Live {
         let more = self.total.map_or(0, |had| rows.count.saturating_sub(had));
         self.total = Some(rows.count);
         if more == 0 { return false }
-        self.unseen += more;
+        self.unseen = self.unseen.saturating_add(more);
         self.latest = rows.latest;
         self.came += 1;
         true

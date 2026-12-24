@@ -40,13 +40,13 @@ pub struct Set {
     pub ping: bool,
     /// Offers you make too, not only those you get.
     pub buying: bool,
-    /// How long the lines in the dock stay after the last thing that happened. 0: until no offer is open.
-    pub seconds: i64,
+    /// How long the lines in the dock stay after the last thing that happened, in ms. 0: until no offer is open.
+    pub stay: i64,
 }
 impl Set {
     pub fn of(tool: &Value) -> Set {
         let on = |k: &str| tool[k] != false;
-        Set { replies: tool["replies"].clone(), ping: on("ping"), buying: on("trackBuying"), seconds: tool["bubbleSeconds"].as_f64().map_or(30, |s| s.max(0.) as i64) }
+        Set { replies: tool["replies"].clone(), ping: on("ping"), buying: on("trackBuying"), stay: (tool["bubbleSeconds"].as_f64().unwrap_or(30.) * 1000.).ceil().clamp(0., 7. * 86_400_000.) as i64 }
     }
 }
 
@@ -123,7 +123,7 @@ impl Desk {
     pub fn new(game: Game, set: Set) -> Desk {
         Desk {
             game, set, book: Book::default(), history: History::default(), sales: Arc::default(), sales_error: None, sales_read: false, open: Open::Front, unseen: vec![], bubble: None, lingers: None, put_away: HashSet::new(),
-            said: vec![], unsent: HashMap::new(), waiting: vec![], last_sent: 0, note: None, notes: 0, removed_until: 0, kept: vec![], replayed: false, card: false, window: false, on_offers: false,
+            said: vec![], unsent: HashMap::new(), waiting: vec![], last_sent: 0, note: None, notes: game as u32, removed_until: 0, kept: vec![], replayed: false, card: false, window: false, on_offers: false,
         }
     }
 
@@ -226,9 +226,9 @@ impl Desk {
         for id in news { if self.shown().iter().any(|o| o.id == id && o.is_open()) { self.announce(&id, h) } }
         // Open since before the restart: no sound, but their lines, for as long as after a new one.
         // A later read doesn't bring back lines whose time was over.
-        if self.bubble.is_none() && (!self.replayed || self.set.seconds <= 0) && let Some(id) = self.buyers().first().map(|o| o.id.clone()) {
+        if self.bubble.is_none() && (!self.replayed || self.set.stay == 0) && let Some(id) = self.buyers().first().map(|o| o.id.clone()) {
             self.bubble = Some(id);
-            if self.set.seconds > 0 { self.touched(now) }
+            if self.set.stay > 0 { self.touched(now) }
         }
         self.replayed = true;
         self.settle(h);
@@ -244,7 +244,7 @@ impl Desk {
 
     // ---- the lines in the dock ----
 
-    fn touched(&mut self, now: i64) { self.lingers = (self.set.seconds > 0).then(|| now + self.set.seconds * 1000) }
+    fn touched(&mut self, now: i64) { self.lingers = (self.set.stay > 0).then(|| now + self.set.stay) }
     fn end_bubble(&mut self) {
         self.bubble = None;
         self.put_away.clear();
@@ -259,11 +259,7 @@ impl Desk {
     pub fn line_closed(&mut self, key: &str, h: &mut impl Hands) {
         let had = self.said.len();
         self.said.retain(|l| l.key != key);
-        if had == self.said.len() && self.bubble.is_some() {
-            self.put_away.insert(key.into());
-            // All of them: an offer you didn't look at gets its "!" now.
-            if self.buyers().iter().all(|o| self.put_away.contains(&o.id)) { self.end_bubble() }
-        }
+        if had == self.said.len() && self.bubble.is_some() { self.put_away.insert(key.into()); }
         self.settle(h);
     }
 
@@ -272,12 +268,14 @@ impl Desk {
         // Closed ones are dealt with: opened again they bring no "!" back.
         let open: HashSet<&str> = self.book.offers.iter().filter(|o| o.is_open()).map(|o| o.id.as_str()).collect();
         self.unseen.retain(|id| open.contains(id.as_str()));
+        self.put_away.retain(|id| open.contains(id.as_str()));
         // The next one opens by itself after there was none.
         if self.front().is_none() { self.open = Open::Front }
-        // The last one's line is over: the next takes its place.
+        // The last one's line is over: the next takes its place. None left, or you closed
+        // the line of each: an offer you didn't look at gets its "!" now.
         if let Some(id) = &self.bubble {
-            let buyers: Vec<String> = self.buyers().iter().map(|o| o.id.clone()).collect();
-            if buyers.is_empty() { self.end_bubble() } else if !buyers.contains(id) { self.bubble = Some(buyers[0].clone()) }
+            let lines: Vec<String> = self.buyers().iter().map(|o| o.id.clone()).filter(|o| !self.put_away.contains(o)).collect();
+            if lines.is_empty() { self.end_bubble() } else if !lines.contains(id) { self.bubble = Some(lines[0].clone()) }
         }
         let over: Vec<String> = self.unsent.iter().filter(|(id, u)| self.book.get(id).is_none_or(|o| state(o) != u.state)).map(|(id, _)| id.clone()).collect();
         for id in over { self.clear_unsent(&id) }
@@ -449,7 +447,7 @@ impl Desk {
                 if let Some(o) = self.book.get_mut(&id) { o.skip(now) }
                 self.touched(now);
                 if let Some(o) = self.front().filter(|o| o.id != id).cloned() {
-                    if self.bubble.is_some() && o.dir == Dir::Sell { self.bubble = Some(o.id) }
+                    if self.bubble.is_some() && o.dir == Dir::Sell { self.put_away.remove(&o.id); self.bubble = Some(o.id) }
                     else { self.say("next".into(), format!("Next: {}, {}", o.who, label(&o.item, o.qty, o.bulk)), Stays::Until(now + 2500)) }
                 }
                 self.settle(h);
@@ -486,11 +484,13 @@ impl Desk {
 
     /// A new one takes the last one's place.
     fn tell(&mut self, text: impl Into<String>, undo: Option<Undo>) {
-        self.notes += 1;
+        // By twos: the two games' desks never use the same number.
+        self.notes += 2;
         self.note = Some(Note { n: self.notes, text: text.into(), undo });
     }
     pub fn trouble(&mut self, text: String) { self.tell(text, None) }
     /// Its time was over, or its x. One that was replaced since is no longer meant.
+    pub fn no_note(&mut self) { self.note = None }
     pub fn note_over(&mut self, n: u32) { self.note.take_if(|m| m.n == n); }
     pub fn undo(&mut self, n: u32, h: &mut impl Hands) {
         let Some(Note { undo: Some(undo), .. }) = self.note.take_if(|m| m.n == n) else { return };

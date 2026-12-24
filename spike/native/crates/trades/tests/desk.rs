@@ -439,3 +439,29 @@ fn a_reply_with_no_text_says_so() {
     assert!(p.h.chat.is_empty() && p.offer(&id).is_open());
     assert_eq!(p.d.note().unwrap().text, "That reply has no text. Set it in Settings › Trades.");
 }
+
+#[test]
+fn an_offer_whose_line_you_closed_isnt_lost_when_the_other_ends() {
+    for g in BOTH {
+        let mut p = play_with(g, json!({ "bubbleSeconds": 0 }));
+        let one = p.whisper("One");
+        p.wait(1000);
+        let two = p.whisper("Two");
+        p.d.line_closed(&one, &mut p.h);
+        p.d.dismiss(&two, &mut p.h);
+        assert_eq!((p.said().len(), p.d.unseen(), p.d.count()), (0, true, 1));
+        // Closed and opened again, it has its line back.
+        p.d.dismiss(&one, &mut p.h);
+        p.d.reopen(&one, &mut p.h);
+        assert_eq!(p.said().len(), 1);
+    }
+}
+
+#[test]
+fn any_time_the_settings_hold_is_taken() {
+    for (seconds, stays) in [(json!(0.5), Stays::Until(T + 500)), (json!(-3), Stays::Listed), (json!(1e18), Stays::Until(T + 7 * 86_400_000)), (Value::Null, Stays::Until(T + 30_000))] {
+        let mut p = play_with(Game::Poe1, json!({ "bubbleSeconds": seconds }));
+        p.whisper("Kaltenhalt");
+        assert_eq!(p.d.lines()[0].stays, stays);
+    }
+}

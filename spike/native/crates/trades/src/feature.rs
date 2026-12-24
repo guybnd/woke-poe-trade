@@ -102,7 +102,11 @@ struct Held { line: Line, live: bool }
 /// The desk of a game, and how far its files were read.
 struct Table { desk: Desk, ready: bool, tries: u8, held: Vec<Held>, /** The log was read back meanwhile. */ back: bool, league: Arc<Vec<Sale>>, /** What `league` was made of. */ made_of: (Arc<Vec<Sale>>, String) }
 
-pub struct Trades { around: Arc<Around>, now: Game, tables: [Option<Table>; 2], prices: Arc<PriceBook>, unit: PriceUnit }
+pub struct Trades { around: Arc<Around>, now: Game, tables: [Option<Table>; 2], prices: Arc<PriceBook>, unit: PriceUnit, look: Look }
+/// What of it is on screen, whichever game is played.
+#[derive(Clone, Copy, Default)]
+struct Look { card: bool, window: bool, on_offers: bool }
+impl Look { fn tell(self, d: &mut Desk) { d.card(self.card); d.window(self.window, self.on_offers) } }
 
 const TRIES: u8 = 3;
 const AGAIN: Duration = Duration::from_secs(2);
@@ -145,7 +149,7 @@ fn records<T: serde::de::DeserializeOwned>(text: &str) -> Result<Vec<T>, String>
 }
 
 impl Trades {
-    pub fn new(around: Arc<Around>) -> Trades { Trades { around, now: Game::Poe1, tables: [None, None], prices: Arc::default(), unit: PriceUnit::default() } }
+    pub fn new(around: Arc<Around>) -> Trades { Trades { around, now: Game::Poe1, tables: [None, None], prices: Arc::default(), unit: PriceUnit::default(), look: Look::default() } }
     fn table(&self) -> Option<&Table> { self.tables[self.now as usize].as_ref() }
     /// Something the desk of the game you play does.
     fn at_desk(&mut self, cx: &mut Cx<Self>, f: impl FnOnce(&mut Desk, &mut Here)) {
@@ -174,13 +178,14 @@ impl Trades {
         cx.changed();
     }
     /// The files of the game you play. The offers closed before come first: a line read
-    /// back is measured against them.
-    fn read(&mut self, cx: &mut Cx<Self>) {
+    /// back is measured against them. `again`: the wait after a failed try is over.
+    fn read(&mut self, again: bool, cx: &mut Cx<Self>) {
         let game = self.now;
         let set = Set::of(&cx.tool(KIND));
         let t = self.tables[game as usize].get_or_insert_with(|| Table { desk: Desk::new(game, set.clone()), ready: false, tries: 0, held: vec![], back: false, league: Arc::default(), made_of: (Arc::default(), String::new()) });
         t.desk.set = set;
-        if t.ready { return }
+        self.look.tell(&mut t.desk);
+        if t.ready || (t.tries > 0 && !again) { return }
         if !t.desk.sales_read { Self::read_sales(&mut t.desk, cx) }
         let said = cx.ask("offer-history-list", &json!({})).and_then(|s| records::<Offer>(&s));
         let mut here = Here { cx, around: &self.around, game };
@@ -237,7 +242,7 @@ impl Feature for Trades {
             prices_at: self.prices.updated_at.map(|t| t as i64),
         }
     }
-    fn start(&mut self, cx: &mut Cx<Self>) { self.now = game_of(cx.played()); self.read(cx); self.done(cx) }
+    fn start(&mut self, cx: &mut Cx<Self>) { self.now = game_of(cx.played()); self.read(false, cx); self.done(cx) }
     fn back_to(&self, cx: &Cx<Self>) -> Option<i64> { Some(cx.now() - crate::book::REPLAY) }
     fn log(&mut self, log: Log<'_>, cx: &mut Cx<Self>) {
         if let Some(t) = &mut self.tables[self.now as usize] && !t.ready { t.back |= !log.live(); t.held.extend(log.lines().iter().map(|l| Held { line: l.clone(), live: log.live() })); return }
@@ -250,8 +255,10 @@ impl Feature for Trades {
     }
     fn played(&mut self, _was: &Played, cx: &mut Cx<Self>) {
         // The other game's desk stays as it is: back there, the log says what it missed.
-        self.now = game_of(cx.played());
-        self.read(cx);
+        let now = game_of(cx.played());
+        if now != self.now && let Some(t) = &mut self.tables[self.now as usize] { t.desk.no_note() }
+        self.now = now;
+        self.read(false, cx);
         self.done(cx);
     }
     fn settings(&mut self, cx: &mut Cx<Self>) {
@@ -260,16 +267,21 @@ impl Feature for Trades {
     }
     fn key(&mut self, _: &str, _: i64, what: &str, cx: &mut Cx<Self>) { self.at_desk(cx, |d, h| d.key(what, h)) }
     fn sent(&mut self, id: u32, how: Result<(), Unsent>, cx: &mut Cx<Self>) {
-        if let Err(why) = how { self.at_desk(cx, |d, h| d.dropped(id, why == Unsent::Busy, h)) }
+        let Err(why) = how else { return };
+        // You may have gone to the other game since; only one desk knows the number.
+        for t in self.tables.iter_mut().flatten() { let game = t.desk.game; t.desk.dropped(id, why == Unsent::Busy, &mut Here { cx, around: &self.around, game }) }
+        self.done(cx);
     }
     fn prices(&mut self, cx: &mut Cx<Self>) { self.done(cx) }
     fn tick(&mut self, cx: &mut Cx<Self>) {
-        if self.table().is_some_and(|t| !t.ready) { self.read(cx) }
+        if self.table().is_some_and(|t| !t.ready) { self.read(true, cx) }
         self.at_desk(cx, |d, h| d.tick(h));
     }
     fn act(&mut self, what: Do, cx: &mut Cx<Self>) {
         if let Do::Ping(on) = what { return cx.change_tool(KIND, |w| w["ping"] = on.into()) }
         if what == Do::ReadSales && let Some(t) = &mut self.tables[self.now as usize] { Self::read_sales(&mut t.desk, cx) }
+        match what { Do::Card(open) => self.look.card = open, Do::Window { shown, on_offers } => (self.look.window, self.look.on_offers) = (shown, on_offers), _ => {} }
+        let look = self.look;
         self.at_desk(cx, |d, h| match what {
             Do::Reply(id, r) => d.reply(&id, r, h),
             Do::Traded(id) => d.traded(&id, h),
@@ -282,8 +294,7 @@ impl Feature for Trades {
             Do::Undo(n) => d.undo(n, h),
             Do::NoteOver(n) => d.note_over(n),
             Do::LineClosed(key) => d.line_closed(&key, h),
-            Do::Card(open) => d.card(open),
-            Do::Window { shown, on_offers } => d.window(shown, on_offers),
+            Do::Card(_) | Do::Window { .. } => look.tell(d),
             Do::ReadSales | Do::Ping(_) => {}
         })
     }

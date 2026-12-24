@@ -210,3 +210,59 @@ fn a_file_that_stays_shut_says_so_and_offers_still_come() {
     r.until("read", |s| s.sales_error.is_none() && s.sales_read);
     r.stop();
 }
+
+#[test]
+fn events_at_startup_dont_use_up_the_tries() {
+    let app = Arc::<Fake>::default();
+    let mut r = run(Game::Poe1, app.clone());
+    r.write(&wants(Game::Poe1, "Closed"));
+    let s = r.until("came", |s| s.count == 1);
+    r.h.act(Do::Dismiss(s.offers[0].offer.id.clone()));
+    r.until("closed", |s| s.count == 0);
+    r.stop();
+    app.locked.store(true, SeqCst);
+    let r = run(Game::Poe1, app.clone());
+    for league in ["Standard", "Mirage", "Standard", "Mirage"] { r.all.played(Played::new(Game::Poe1, league)) }
+    std::thread::sleep(Duration::from_millis(200));
+    app.locked.store(false, SeqCst);
+    let s = r.until("read", |s| s.older.len() + s.offers.len() > 0);
+    assert_eq!((s.count, &s.note), (0, &None), "{s:?}");
+    r.stop();
+}
+
+#[test]
+fn what_you_did_in_one_game_holds_after_going_to_the_other() {
+    for (g, other) in [(Game::Poe1, Game::Poe2), (Game::Poe2, Game::Poe1)] {
+        let is = |g: Game| move |s: &Shown| two(g) == (s.game == woke_core::Game::Poe2) as usize;
+        let mut r = run(g, Arc::default());
+        r.h.act(Do::Window { shown: true, on_offers: true });
+        r.write(&wants(g, "Kaltenhalt"));
+        let s = r.until("came", |s| s.count == 1);
+        r.h.act(Do::Reply(s.offers[0].offer.id.clone(), Reply::Sold));
+        r.until("sold", |s| s.count == 0);
+        // The line never went out, and says so once you're in the other game.
+        r.switch(other);
+        r.until("there", is(other));
+        r.all.sent(1, Err(Unsent::Away));
+        // The window is still open: one that comes in is seen, and removing it can be undone.
+        r.write(&wants(other, "Other"));
+        let s = r.until("came there", |s| s.count == 1);
+        r.h.act(Do::Dismiss(s.offers[0].offer.id.clone()));
+        let s = r.until("a note", |s| s.note.is_some());
+        let n = s.note.as_ref().unwrap().n;
+        r.h.act(Do::Window { shown: false, on_offers: true });
+        r.switch(g);
+        let s = r.until("back", |s| is(g)(s) && s.count == 1);
+        assert!(s.offers[0].unsent.is_some() && s.note.is_none(), "{s:?}");
+        // Closed there is closed here.
+        r.h.act(Do::Undo(n));
+        r.write(&wants(g, "Later"));
+        let s = r.until("later", |s| s.count == 2);
+        for o in &s.offers { r.h.act(Do::LineClosed(o.offer.id.clone())) }
+        r.until("not looked at", |s| s.unseen);
+        r.switch(other);
+        let s = r.until("there again", is(other));
+        assert!(s.note.is_none() && s.count == 0, "{s:?}");
+        r.stop();
+    }
+}
