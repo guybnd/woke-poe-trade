@@ -32,21 +32,35 @@ pub(crate) struct Group {
     value: Option<Map<String, Value>>,
     disabled: Option<bool>,
     filters: Vec<Value>,
+    /// "disabled" stands before "value", as today's app writes it.
+    off_first: bool,
 }
 impl Group {
     fn json(self) -> Value {
-        let mut out = json!({ "type": self.kind, "filters": self.filters });
-        if let Some(value) = self.value {
-            out["value"] = value.into();
+        let mut out = json!({ "type": self.kind });
+        let value = |out: &mut Value| {
+            if let Some(value) = self.value {
+                out["value"] = value.into();
+            }
+        };
+        let off = |out: &mut Value| {
+            if let Some(disabled) = self.disabled {
+                out["disabled"] = disabled.into();
+            }
+        };
+        if self.off_first {
+            off(&mut out);
+            value(&mut out);
+        } else {
+            value(&mut out);
+            off(&mut out);
         }
-        if let Some(disabled) = self.disabled {
-            out["disabled"] = disabled.into();
-        }
+        out["filters"] = self.filters.into();
         out
     }
 }
 fn count(min: f64, disabled: Option<bool>, filters: Vec<Value>) -> Group {
-    Group { kind: "count", value: Some(range(Some(min), None)), disabled, filters }
+    Group { kind: "count", value: Some(range(Some(min), None)), disabled, filters, off_first: false }
 }
 
 struct Query {
@@ -151,13 +165,21 @@ fn with_disc(name: &str, disc: Option<&String>) -> Value {
 /// The body of a search, laid out for the open game's site. Fails where
 /// today's app throws.
 pub fn search_body(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGroup]) -> Result<Value, Error> {
+    let body = search_request(data, filters, stats)?;
+    Ok(if data.is_poe2() { poe2::lay_out(body) } else { body })
+}
+
+/// The same in PoE 1's layout, in both games: today's createTradeRequest, to
+/// the letter. Its text names a search in the player's own price checks, so
+/// the order of everything in it must stay today's.
+pub fn search_request(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGroup]) -> Result<Value, Error> {
     let trade = &filters.trade;
     let mut q = Query { filters: Map::new(), and: Vec::new(), not: Vec::new(), groups: Vec::new() };
     let mut query = json!({ "status": { "option": match trade {
         t if t.offline => "any",
         t if t.merchant_only => "securable",
         _ => "available",
-    } } });
+    } }, "stats": [], "filters": {} });
 
     let relaxed = filters.search_relaxed.as_ref().filter(|r| !r.disabled);
     let mut search = relaxed.map_or(&filters.search_exact, |r| &r.search);
@@ -171,6 +193,7 @@ pub fn search_body(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGrou
     if let Some(base) = set(&search.base_type_trade).or(set(&search.base_type)) {
         query["type"] = with_disc(&base, search.discriminator_trade.as_ref());
     }
+    how_to_trade(&mut q, filters);
     if let Some(category) = &search.category {
         let own = search.category_trade.as_deref();
         let id = own.or(category::trade_id(category)).ok_or(Error("a category the trade site doesn't have"))?;
@@ -183,11 +206,18 @@ pub fn search_body(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGrou
             if id == "item.has_empty_modifier" {
                 open_affix(data, &mut q, row)?;
             } else if id.starts_with("item.") && !row.disabled {
-                item_number(&mut q, id, row, data.is_poe2())?;
+                item_number(&mut q, id, row)?;
             }
         }
     }
     if data.is_poe2() {
+        for stat in stats {
+            if let FilterOrGroup::Row(row) = stat
+                && !row.disabled
+            {
+                poe2_number(&mut q, row);
+            }
+        }
         if filters.sanctified.is_some_and(|s| !s.disabled) {
             q.option("misc_filters", "sanctified", "true");
         }
@@ -205,7 +235,7 @@ pub fn search_body(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGrou
             let off = group.meta.disabled;
             match group.kind {
                 GroupKind::Not => {
-                    q.groups.push(Group { kind: "not", value: None, disabled: Some(off), filters: all() });
+                    q.groups.push(Group { kind: "not", value: None, disabled: Some(off), filters: all(), ..Group::default() });
                 }
                 GroupKind::One => {
                     let off = off || group.stats.iter().all(|s| s.disabled);
@@ -247,12 +277,10 @@ pub fn search_body(data: &GameData, filters: &ItemFilters, stats: &[FilterOrGrou
     let not = (!not.filters.is_empty()).then_some(not);
     query["stats"] = std::iter::once(and).chain(q.groups).chain(not).map(Group::json).collect();
     query["filters"] = q.filters.into();
-    let body = json!({ "query": query, "sort": { "price": "asc" } });
-    Ok(if data.is_poe2() { poe2::lay_out(body) } else { body })
+    Ok(json!({ "query": query, "sort": { "price": "asc" } }))
 }
 
-/// Everything the chips say, how to trade included.
-fn chips(q: &mut Query, f: &ItemFilters) {
+fn how_to_trade(q: &mut Query, f: &ItemFilters) {
     let trade = &f.trade;
     if let Some(currency) = js::filled(trade.currency.as_deref()) {
         q.option("trade_filters", "price", currency);
@@ -271,7 +299,10 @@ fn chips(q: &mut Query, f: &ItemFilters) {
     } else if let Some(rarity) = &f.rarity {
         q.option("type_filters", "rarity", if rarity.disabled { "nonunique" } else { &rarity.value });
     }
+}
 
+/// Everything the chips say.
+fn chips(q: &mut Query, f: &ItemFilters) {
     let misc = "misc_filters";
     let yes_no = |b: bool| if b { "true" } else { "false" };
     if let Some(c) = f.corrupted.filter(|c| c.search != CorruptedSearch::Any) {
@@ -292,9 +323,6 @@ fn chips(q: &mut Query, f: &ItemFilters) {
     }
     if f.mirrored.is_some_and(|s| s.disabled) {
         q.option(misc, "mirrored", "false");
-    }
-    if f.unidentified.is_some_and(|s| !s.disabled) {
-        q.option(misc, "identified", "false");
     }
     q.at_least(misc, "gem_level", f.gem_level, false);
     if f.not_catalysed.is_some_and(|s| !s.disabled) {
@@ -334,12 +362,15 @@ fn chips(q: &mut Query, f: &ItemFilters) {
     if let Some(reward) = f.map_completion_reward.as_ref().filter(|r| !r.disabled) {
         q.option(map, "map_completion_reward", reward.name_trade.as_str());
     }
+    if f.unidentified.is_some_and(|s| !s.disabled) {
+        q.option(misc, "identified", "false");
+    }
     q.at_least(map, "area_level", f.area_level, true);
     q.at_least("sentinel_filters", "sentinel_durability", f.sentinel_charge, false);
 }
 
 /// A row that is a number of the item, not a mod: one of the site's own filters.
-fn item_number(q: &mut Query, id: &str, row: &StatFilter, poe2: bool) -> Result<(), Error> {
+fn item_number(q: &mut Query, id: &str, row: &StatFilter) -> Result<(), Error> {
     if id == "item.heist_target_priceless" {
         q.option("heist_filters", "heist_objective_value", "priceless");
         return Ok(());
@@ -377,9 +408,6 @@ fn item_number(q: &mut Query, id: &str, row: &StatFilter, poe2: bool) -> Result<
         "item.heist_job_trapdisarmament" => ("heist_filters", "heist_trap_disarmament"),
         "item.heist_wings_revealed" => ("heist_filters", "heist_wings"),
         "item.heist_wings_total" => ("heist_filters", "heist_max_wings"),
-        "item.spirit" if poe2 => ("equipment_filters", "spirit"),
-        "item.rune_sockets" if poe2 => ("equipment_filters", "rune_sockets"),
-        "item.gem_sockets" if poe2 => ("misc_filters", "gem_sockets"),
         _ => return Ok(()),
     };
     let roll = row.roll.as_ref().ok_or(Error("a number row without its number"))?;
@@ -393,6 +421,19 @@ fn item_number(q: &mut Query, id: &str, row: &StatFilter, poe2: bool) -> Result<
     }
     q.range(group, key, min, max);
     Ok(())
+}
+
+/// The numbers only PoE 2's items have, which go in after all others.
+fn poe2_number(q: &mut Query, row: &StatFilter) {
+    let (group, key) = match row.trade_id.first().map_or("", String::as_str) {
+        "item.spirit" => ("equipment_filters", "spirit"),
+        "item.rune_sockets" => ("equipment_filters", "rune_sockets"),
+        "item.gem_sockets" => ("misc_filters", "gem_sockets"),
+        _ => return,
+    };
+    if let Some(roll) = &row.roll {
+        q.range(group, key, roll.min, roll.max);
+    }
 }
 
 /// The open-affix row: how many empty slots, and on which side.
@@ -414,7 +455,7 @@ fn open_affix(data: &GameData, q: &mut Query, row: &StatFilter) -> Result<(), Er
     let roll = row.roll.as_ref();
     let wanted = roll.and_then(|r| r.min).filter(|&n| n >= 1.0).map_or(1.0, f64::floor);
     let cap = roll.and_then(|r| r.max).filter(|&max| max >= wanted);
-    let and = |filters| Group { kind: "and", value: None, disabled: Some(off), filters };
+    let and = |filters| Group { kind: "and", value: None, disabled: Some(off), filters, off_first: false };
 
     let empty = id_of(&format!("# Empty {side}Modifiers"));
     if data.is_poe2() {
@@ -441,7 +482,7 @@ fn open_affix(data: &GameData, q: &mut Query, row: &StatFilter) -> Result<(), Er
     for (id, min) in [(&crafted, 1.0), (&total, 6.0)] {
         let filters = vec![filter(&empty, Some(1.0), Some(1.0)), filter(id, Some(min), None)];
         let value = Some(range(Some(1.0), Some(1.0)));
-        q.groups.push(Group { kind: "count", value, disabled: Some(off), filters });
+        q.groups.push(Group { kind: "count", value, disabled: Some(off), filters, off_first: false });
     }
     Ok(())
 }
@@ -510,6 +551,7 @@ fn weighted(all: &[&[String]], min: f64, some: &[Vec<String>]) -> Group {
         value: Some(range(Some(min + all.len() as f64 * weight), None)),
         disabled: Some(false),
         filters: ids.into_iter().map(|id| json!({ "id": id })).collect(),
+        off_first: true,
     }
 }
 
@@ -559,6 +601,7 @@ fn mercenary(q: &mut Query, skill: &StatFilter, stats: &[StatFilter]) -> Result<
         value: some.then(|| range(Some(1.0 + required.len() as f64), None)),
         disabled: Some(skill.disabled || required.is_empty()),
         filters,
+        off_first: false,
     });
     Ok(())
 }
@@ -660,6 +703,7 @@ fn added_mods(q: &mut Query, filters: &ItemFilters) {
             value: Some(range(min, group.max)).filter(|r| has_range && !r.is_empty()),
             disabled: Some(mods.iter().all(|m| m.disabled)),
             filters: all,
+            off_first: false,
         });
     }
 }
@@ -675,10 +719,8 @@ fn picks(q: &mut Query, picker: &PickerFilter) {
     let level = level.map_or_else(Map::new, |(min, max)| range(finite(min), finite(max)));
     let filters = |key: &String| -> Vec<Value> {
         let one = |(id, option): (String, Option<f64>)| {
-            let mut value = level.clone();
-            if let Some(option) = option {
-                value.insert("option".into(), number(option));
-            }
+            let mut value: Map<_, _> = option.map(|o| ("option".into(), number(o))).into_iter().collect();
+            value.extend(level.clone());
             json!({ "id": id, "value": value, "disabled": false })
         };
         pickers::key_filters(key).into_iter().map(one).collect()
@@ -729,6 +771,6 @@ fn mageblood(q: &mut Query, filter: &MagebloodFilter) {
     } else {
         // N copies among 4 lines leave 4 - N different legacies.
         let value = Some(range(None, Some(f64::from(slots - extra))));
-        q.groups.push(Group { kind: "count", value, disabled: None, filters: (1..=14).map(there).collect() });
+        q.groups.push(Group { kind: "count", value, disabled: None, filters: (1..=14).map(there).collect(), off_first: false });
     }
 }

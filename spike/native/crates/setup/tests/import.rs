@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use woke_setup::{Desk, Game, Places, Setup, import, takeover};
+use woke_setup::{Desk, Game, Places, Setup, catch_up, import, takeover};
 
 struct Folder(PathBuf);
 impl Folder {
@@ -419,4 +419,118 @@ fn whose_settings_come_over() {
     assert_eq!(takeover::source(&d.0), Some(own.clone()));
     d.put("woke-poe-trade/apt-data/config.json", config(18));
     assert_eq!(takeover::source(&d.0), Some(own));
+}
+
+/// Used before it could take everything over: what is missing comes in once,
+/// what was here stays, and today's folder is only read.
+#[test]
+fn a_player_who_was_here_already_gets_what_is_missing() {
+    let (from, _) = player("late");
+    let _ = std::fs::remove_dir_all(from.0.join("Local Storage"));
+    let kept = Folder::new("late-kept");
+    let both = |at: &str, theirs: Value, mine: Value| {
+        from.put(at, theirs.to_string());
+        kept.put(at, mine.to_string());
+    };
+    kept.put("apt-data/config.json", "{\"widgets\":[],\"mine\":1}");
+    kept.put("loot/poe1/settings.json", "{\"mine\":5}");
+    for g in ["", "-poe2"] {
+        both(&format!("woke-trades{g}/L.json"), json!([{ "id": "a", "at": 1 }, { "id": "b", "at": 3, "chaos": 9 }, { "id": "d", "at": 5 }]), json!([{ "id": "b", "at": 3, "chaos": 1 }, { "id": "c", "at": 4 }]));
+        both(&format!("woke-death-recap{g}/deaths.json"), json!({ "deaths": [{ "id": "y", "at": 9 }, { "id": "x", "at": 1 }], "runs": [] }), json!({ "deaths": [{ "id": "z", "at": 5 }, { "id": "w", "at": 4 }], "runs": [] }));
+        both(&format!("woke-market{g}/L/daily/2026-12-01.json"), json!([{ "type": "T", "name": "A", "variant": "", "chaos": 1 }, { "type": "T", "name": "B", "variant": "" }]), json!([{ "type": "T", "name": "A", "variant": "", "chaos": 2 }]));
+        both(&format!("woke-docs/net-worth{g}/L.json"), json!({ "days": { "2026-12-01": 1, "2026-12-02": 2 }, "today": 7 }), json!({ "days": { "2026-12-02": 3 }, "today": 8 }));
+        both(&format!("woke-docs/net-worth{g}/L-gains.json"), json!([{ "at": 1 }, { "at": 5 }, { "at": 9 }]), json!([{ "at": 4 }, { "at": 6 }]));
+        both(&format!("woke-docs/session-story{g}/nights.json"), json!([{ "id": "n3", "startedAt": 50, "endedAt": 60 }, { "id": "n1", "startedAt": 1, "endedAt": 5 }]), json!([{ "id": "m", "startedAt": 55, "endedAt": 70 }]));
+    }
+    both("woke-docs/price-log/checks.json", json!([{ "key": "k", "ts": 1, "fair": 1 }, { "key": "k", "ts": 5, "fair": 2 }]), json!([{ "key": "k", "ts": 5, "fair": 3 }]));
+    // Another shape than ours, and one of ours that broke: both stay as they are.
+    both("woke-docs/net-worth/M-runs.json", json!({ "live": null, "done": [{ "id": "1" }] }), json!([1]));
+    from.put("woke-docs/net-worth/N.json", "{\"days\":{\"a\":1}}");
+    kept.put("woke-docs/net-worth/N.json", "{half");
+    from.put("woke-sessions/L/broken.json", "{half");
+    let before = from.all();
+
+    assert_eq!(start(&kept, Some(&from.0)), None);
+    // Cut short before: what it left is no trouble.
+    kept.put("catch-up-copy/file", "half");
+    let out = catch_up::once(&kept.0, || Some(from.0.clone())).unwrap();
+    assert_eq!(from.all(), before);
+    assert_eq!(out.left, Vec::<String>::new());
+    for g in ["", "-poe2"] {
+        assert_eq!(kept.json(&format!("woke-trades{g}/L.json")), json!([{ "id": "a", "at": 1 }, { "id": "b", "at": 3, "chaos": 1 }, { "id": "c", "at": 4 }, { "id": "d", "at": 5 }]));
+        assert_eq!(kept.json(&format!("woke-death-recap{g}/deaths.json"))["deaths"], json!([{ "id": "y", "at": 9 }, { "id": "z", "at": 5 }, { "id": "w", "at": 4 }, { "id": "x", "at": 1 }]));
+        assert_eq!(kept.json(&format!("woke-market{g}/L/daily/2026-12-01.json")), json!([{ "type": "T", "name": "A", "variant": "", "chaos": 2 }, { "type": "T", "name": "B", "variant": "" }]));
+        assert_eq!(kept.json(&format!("woke-docs/net-worth{g}/L.json")), json!({ "days": { "2026-12-01": 1, "2026-12-02": 3 }, "today": 8 }));
+        assert_eq!(kept.json(&format!("woke-docs/net-worth{g}/L-gains.json")), json!([{ "at": 1 }, { "at": 4 }, { "at": 6 }]));
+        assert_eq!(kept.json(&format!("woke-docs/session-story{g}/nights.json")).as_array().unwrap().iter().map(|n| n["id"].as_str().unwrap()).collect::<Vec<_>>(), ["m", "n1"]);
+    }
+    assert_eq!(kept.json("woke-docs/price-log/checks.json"), json!([{ "key": "k", "ts": 1, "fair": 1 }, { "key": "k", "ts": 5, "fair": 3 }]));
+    assert_eq!((kept.json("woke-docs/net-worth/M-runs.json"), kept.text("woke-docs/net-worth/N.json").unwrap()), (json!([1]), "{half".into()));
+    // Whole files that weren't here, never a damaged or half one.
+    assert!(kept.0.join("woke-sessions/one.json").is_file() && kept.0.join("woke-personal-poe2/deep/er/two.json").is_file() && kept.0.join("woke-character/x.json").is_file());
+    assert!(!kept.0.join("woke-sessions/L/broken.json").exists() && !kept.names().iter().any(|n| n.ends_with(".tmp") || n.contains(".broken-") || n.starts_with("catch-up-copy")));
+    // The settings and a used filter are ours; the other game's filter comes.
+    assert_eq!((kept.json("apt-data/config.json")["mine"].clone(), kept.json("loot/poe1/settings.json")), (json!(1), json!({ "mine": 5 })));
+    assert_eq!(kept.json("loot/poe2/settings.json")["neversink"]["level"], 3);
+    assert!(kept.0.join("loot/poe2/history.json").is_file() && !kept.0.join("woke-docs/loot-filter").exists());
+    // What a joined list was before is kept.
+    assert!(kept.all().iter().any(|(n, _)| n.starts_with("before-import-") && n.ends_with("woke-trades/L.json")));
+    assert!(kept.names().iter().all(|n| !std::fs::read(kept.0.join(n)).is_ok_and(|b| String::from_utf8_lossy(&b).contains("MADE-UP-"))));
+
+    // Once: something removed here since doesn't come back.
+    std::fs::remove_file(kept.0.join("woke-character/x.json")).unwrap();
+    assert_eq!(catch_up::once(&kept.0, || panic!("not again")), None);
+    assert!(!kept.0.join("woke-character/x.json").exists());
+    // Cut short at the very end: the same again adds nothing twice.
+    std::fs::remove_file(kept.0.join("caught-up.json")).unwrap();
+    let again = catch_up::once(&kept.0, || Some(from.0.clone())).unwrap();
+    assert_eq!((again.files, again.entries), (1, 0));
+}
+
+#[test]
+fn nothing_is_added_before_or_after_a_takeover() {
+    let (from, _) = player("never");
+    // A new player: the first start's own work.
+    let new = Folder::new("never-new");
+    assert_eq!(catch_up::once(&new.0, || Some(from.0.clone())), None);
+    // One whose takeover failed is asked first.
+    let bad = Folder::new("never-bad");
+    bad.put("apt-data/config.json", "{\"widgets\":[]}");
+    bad.put("takeover.json", "{\"why\":\"made up\",\"partly\":false}");
+    assert_eq!(catch_up::once(&bad.0, || Some(from.0.clone())), None);
+    // After one that worked.
+    let kept = Folder::new("never-kept");
+    import::run(&from.0, &kept.0).unwrap();
+    catch_up::done(&kept.0);
+    assert_eq!(catch_up::once(&kept.0, || panic!("done already")), None);
+    // Not onto itself.
+    let before = from.all();
+    assert_eq!(catch_up::once(&from.0, || Some(from.0.clone())), None);
+    assert_eq!(from.all(), before);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_locked_file_is_tried_at_three_starts() {
+    use std::os::unix::fs::PermissionsExt;
+    let (from, _) = player("held");
+    let kept = Folder::new("held-kept");
+    kept.put("apt-data/config.json", "{\"widgets\":[]}");
+    std::fs::set_permissions(from.0.join("woke-trades/one.json"), std::fs::Permissions::from_mode(0)).unwrap();
+    for _ in 0..3 {
+        assert_eq!(catch_up::once(&kept.0, || Some(from.0.clone())).unwrap().left, ["woke-trades/one.json"]);
+    }
+    assert_eq!(catch_up::once(&kept.0, || Some(from.0.clone())), None);
+}
+
+/// personal.flag kept the reader on whatever the switch said.
+#[test]
+fn a_reader_kept_on_by_hand_stays_on() {
+    let (from, _) = player("flag");
+    from.put("apt-data/woke-app.json", json!({ "stashReader": false, "stashReaderChosen": true }).to_string());
+    from.put("personal.flag", "");
+    let kept = Folder::new("flag-kept");
+    import::run(&from.0, &kept.0).unwrap();
+    let p = kept.json("apt-data/woke-app.json");
+    assert_eq!((&p["stashReader"], &p["stashSignedIn"], kept.0.join("personal.flag").exists()), (&json!(true), &json!(false), false));
 }
