@@ -1,0 +1,132 @@
+//! Every tool's window: which are open, and which bodies are kept for a while.
+//! Whoever draws them says in which order. They go by the number of their
+//! entry in the settings, since a player can have a tool twice.
+use crate::frame::{Frame, FrameEvent};
+use crate::place::Kept;
+use crate::{At, Body, Held, Spec};
+use gpui::{App, Bounds, Context, Entity, EventEmitter, Pixels, SharedString, Subscription, Task, Window, prelude::*};
+use serde_json::Value;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+use woke_ui::parts::popup::Popups;
+
+/// Closed this long, a window's body is let go.
+const REST: Duration = Duration::from_secs(60);
+
+type Make = Rc<dyn Fn(At, &mut Window, &mut App) -> Rc<dyn Held>>;
+struct Kind { name: &'static str, spec: fn(bool) -> Spec, make: Make }
+struct One { id: i64, frame: Entity<Frame>, open: bool, /** Lets it go. */ rest: Option<Task<()>>, _heard: Subscription }
+
+/// What the app does for them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Told {
+    /** Opened, or pressed: it goes over the others. */ Front(i64),
+    /** Its place, size or being small is another: `Windows::keep` writes it. */ Kept(i64),
+    /** Closed in its own window. With `undo` the player gets a way back. */ Shut { id: i64, undo: bool },
+    ToGame,
+}
+
+pub struct Windows { kinds: Vec<Kind>, all: Vec<One>, poe2: bool, /** The overlay is up. */ seen: bool, count: usize }
+impl EventEmitter<Told> for Windows {}
+
+impl Windows {
+    pub fn new(poe2: bool) -> Windows { Windows { kinds: vec![], all: vec![], poe2, seen: false, count: 0 } }
+    /// One line per tool, in crates/app/src/features.rs.
+    pub fn add<B: Body>(&mut self, make: impl Fn(At, &mut Window, &mut Context<B>) -> B + 'static) {
+        let make = Rc::new(make);
+        self.kinds.push(Kind { name: B::KIND, spec: B::spec, make: Rc::new(move |at, w, cx| { let make = make.clone(); Rc::new(cx.new(|cx| make(at, w, cx))) }) });
+    }
+    /// It's drawn here, not by today's page.
+    pub fn has(&self, kind: &str) -> bool { self.kinds.iter().any(|k| k.name == kind) }
+    pub fn is_open(&self, id: i64) -> bool { self.frame(id).is_some() }
+    /// Of an open one.
+    pub fn frame(&self, id: i64) -> Option<&Entity<Frame>> { self.all.iter().find(|o| o.id == id && o.open).map(|o| &o.frame) }
+    pub fn open_ones(&self) -> impl Iterator<Item = i64> + '_ { self.all.iter().filter(|o| o.open).map(|o| o.id) }
+
+    /// Asked for: on the screen, in front, whole, with the keyboard, and at `to`.
+    /// `entry`: the tool's in the settings. False: no window of ours.
+    pub fn open(&mut self, entry: &Value, to: Option<&Value>, fade: Duration, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(id) = self.bring(entry, fade, w, cx) else { return false };
+        let Some(frame) = self.frame(id).cloned() else { return false };
+        frame.update(cx, |f, cx| {
+            f.small(false, cx);
+            let body = f.body.clone();
+            let focus = body.focus(cx);
+            w.focus(&focus, cx);
+            if let Some(to) = to { body.go(to, w, cx) }
+        });
+        cx.emit(Told::Front(id));
+        true
+    }
+    /// On the screen as it was left.
+    fn bring(&mut self, entry: &Value, fade: Duration, w: &mut Window, cx: &mut Context<Self>) -> Option<i64> {
+        let id = entry["wmId"].as_i64()?;
+        let k = self.kinds.iter().find(|k| entry["wmType"] == k.name)?;
+        if !self.all.iter().any(|o| o.id == id) {
+            let popups = cx.new(|_| Popups::alone());
+            let (poe2, kept) = (self.poe2, Kept::read(entry));
+            let (name, spec, body) = (k.name, (k.spec)(poe2), (k.make)(At { id, poe2, popups: popups.clone() }, w, cx));
+            let frame = cx.new(|cx| Frame::new(name, spec, poe2, body, popups, kept, cx));
+            let _heard = cx.subscribe(&frame, move |this: &mut Windows, _, e: &FrameEvent, cx| match e {
+                FrameEvent::Raised => cx.emit(Told::Front(id)),
+                FrameEvent::Kept => cx.emit(Told::Kept(id)),
+                FrameEvent::ToGame => cx.emit(Told::ToGame),
+                FrameEvent::Shut { undo } => { this.shut(id, cx); cx.emit(Told::Shut { id, undo: *undo }) }
+            });
+            self.all.push(One { id, frame, open: false, rest: None, _heard });
+        }
+        let one = self.all.iter_mut().find(|o| o.id == id)?;
+        one.rest = None;
+        if !std::mem::replace(&mut one.open, true) {
+            self.count += 1;
+            let (n, seen) = (self.count, self.seen);
+            one.frame.update(cx, |f, cx| { f.fade = (n, fade); f.sight(seen, cx) });
+            cx.notify();
+        }
+        Some(id)
+    }
+    /// Off the screen. Its body stays a while, with what was typed in it.
+    pub fn shut(&mut self, id: i64, cx: &mut Context<Self>) {
+        let Some(one) = self.all.iter_mut().find(|o| o.id == id && o.open) else { return };
+        one.open = false;
+        one.frame.update(cx, |f, cx| f.sight(false, cx));
+        one.rest = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(REST).await;
+            let _ = this.update(cx, |this, _| this.all.retain(|o| o.id != id || o.open));
+        }));
+        cx.notify();
+    }
+    /// The settings changed, or were read for another game: windows open and
+    /// shut as they say, each where it is kept. `on`: the tool isn't switched off.
+    pub fn follow(&mut self, widgets: &[Value], poe2: bool, on: impl Fn(&str) -> bool, fade: Duration, w: &mut Window, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.poe2, poe2) != poe2 {
+            for id in self.open_ones().collect::<Vec<_>>() { self.shut(id, cx) }
+            self.all.clear();
+        }
+        let wanted = |e: &&Value| e["wmWants"] == "show" && e["wmType"].as_str().is_some_and(|k| self.has(k) && on(k));
+        let wanted: Vec<&Value> = widgets.iter().filter(wanted).collect();
+        for id in self.open_ones().collect::<Vec<_>>() { if !wanted.iter().any(|e| e["wmId"] == id) { self.shut(id, cx) } }
+        for e in wanted {
+            let Some(id) = self.bring(e, fade, w, cx) else { continue };
+            let kept = Kept::read(e);
+            if let Some(f) = self.frame(id) { f.update(cx, |f, cx| f.keeps(kept, cx)) }
+        }
+        // Taken off the list: nothing of it comes back.
+        self.all.retain(|o| o.open || widgets.iter().any(|e| e["wmId"] == o.id));
+    }
+    /// Writes where the window is into its entry.
+    pub fn keep(&self, id: i64, entry: &mut Value, cx: &App) { if let Some(o) = self.all.iter().find(|o| o.id == id) { o.frame.read(cx).kept.write(entry) } }
+    /// The overlay came up, or went. Asked on every draw.
+    pub fn see(&mut self, on: bool, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.seen, on) == on { return }
+        for o in self.all.iter().filter(|o| o.open) { o.frame.update(cx, |f, cx| f.sight(on, cx)) }
+    }
+    /// "Next time: Alt + G from the game".
+    pub fn next_time(&self, id: i64, keys: SharedString, cx: &mut App) { if let Some(f) = self.frame(id) { f.update(cx, |f, cx| f.next_time(keys, cx)) } }
+    /// Escape, for the one in front. False: it had nothing open.
+    pub fn back_out(&self, id: i64, w: &mut Window, cx: &mut App) -> bool { self.frame(id).cloned().is_some_and(|f| f.update(cx, |f, cx| f.back_out(w, cx))) }
+    /// What they cover, their menus too, on the screen.
+    pub fn cover(&self, cx: &App) -> Vec<Bounds<Pixels>> { self.all.iter().filter(|o| o.open).flat_map(|o| { let (at, menu) = o.frame.read(cx).place(cx); std::iter::once(at).chain(menu) }).filter(|b| b.size.width > Pixels::ZERO).collect() }
+    /// The newest note with an Undo.
+    pub fn undo_since(&self, cx: &App) -> Option<(Instant, Entity<Frame>)> { self.all.iter().filter(|o| o.open).filter_map(|o| Some((o.frame.read(cx).undo_since()?, o.frame.clone()))).max_by_key(|a| a.0) }
+}

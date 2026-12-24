@@ -3,6 +3,7 @@
 pub mod bits;
 pub mod choose;
 pub mod drag;
+pub mod help;
 pub mod in_sight;
 pub mod look;
 pub mod number;
