@@ -96,6 +96,8 @@ pub struct Host {
     window: Mutex<Option<Browser>>,
     /// Nothing is asked of the internet, for tests.
     offline: bool,
+    /// Which alerts you heard, over a new browser and the other game.
+    heard: woke_pages::Heard,
     ui: ThreadId,
 }
 /// What goes with the game that runs. Made when a page first asks.
@@ -251,7 +253,7 @@ impl Host {
         let read = setup.clone();
         let switches = move || { read.wait_for_prefs(); let p = read.prefs(); (p.auto_update, p.update_while_playing) };
         updates::start((prefs.auto_update, prefs.update_while_playing), switches, move |name, payload| open.say(&woke_pages::event(name, payload)), tell.clone());
-        let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), had: Mutex::default(), setup_has: Mutex::default(), window: Mutex::default(), offline, ui });
+        let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), had: Mutex::default(), setup_has: Mutex::default(), window: Mutex::default(), offline, heard: woke_pages::Heard::new(), ui });
         let _ = own.set(Arc::downgrade(&host));
         host
     }
@@ -431,7 +433,7 @@ impl Host {
         };
         let pages = Pages::new(woke_pages::Options {
             page: paths::page(), kept: paths::kept(), poe2, version: updates::version(), http: client, desk: Arc::new(woke_pages::desk::Windows),
-            config: Arc::new(config), ask_about_crashes: Box::new(move || prefs.prefs().crash_prompt), log: Some(crate::faults::log()), perf: Some(crate::performance::all()),
+            config: Arc::new(config), ask_about_crashes: Box::new(move || prefs.prefs().crash_prompt), log: Some(crate::faults::log()), perf: Some(crate::performance::all()), heard: self.heard.clone(),
         }, Arc::new(say));
         for p in parts { pages.join(p.clone()) }
         pages

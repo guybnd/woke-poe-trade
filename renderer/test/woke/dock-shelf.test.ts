@@ -31,6 +31,13 @@ describe('dock message shelf', () => {
     expect(shelfLines([{ owner: 'trade', messages: trade.slice(0, 2) }], 5000, false)).toMatchObject({ more: 0 })
   })
 
+  it('puts the last one on top of those put up together', () => {
+    let m = putMessage([], 'a', T1, 1000, 30_000)
+    m = putMessage(m, 'b', T2, 1000, 30_000)
+    m = putMessage(m, 'c', T3, 1000, 30_000)
+    expect(shelfLines([{ owner: 'trade', messages: m }], 1000, false)).toMatchObject({ lines: [{ msg: { text: T3 } }, { msg: { text: T2 } }], more: 1 })
+  })
+
   it('drops lines whose time ran out, and counts down the rest', () => {
     const m = putMessage([], 'a', T1, 0, 30_000)[0]
     expect(secondsLeft(m, 0)).toBe(30)

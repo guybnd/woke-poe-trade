@@ -84,7 +84,7 @@ fn main() {
             let pages = Pages::new(woke_pages::Options {
                 page: s["page"].as_str().unwrap().into(), kept, poe2: game == woke_setup::Game::Poe2, version: "0.0.0-test".into(), http: None, desk: Arc::new(Paper),
                 config: Arc::new(move || json!({ "version": "0.0.0-test", "updater": woke_pages::updater(), "contents": config.settings().to_string(), "configNotice": config.notice() })),
-                ask_about_crashes: Box::new(|| true), log: None, perf: None,
+                ask_about_crashes: Box::new(|| true), log: None, perf: None, heard: Default::default(),
             }, Arc::new(|words| out(json!({ "say": words }))));
             *fresh.lock().unwrap() = setup.settings();
             let has = fresh.clone();

@@ -269,15 +269,18 @@ async function hears (p, long = 5000) {
 let buyers = 0
 const buyer = () => `Woke_test_${String.fromCharCode(65 + buyers++ % 26)}${buyers}`
 const whisper = who => `@From ${who}: Hi, I would like to buy your Headhunter Leather Belt listed for 5 divine in Standard (stash tab "Sale"; position: left 3, top 5)`
+/** The page's own words are in the app's file, not among the lines `said` looks through. */
+const unplayed = s => fs.readdirSync(s.kept).filter(n => n.startsWith('native-log')).reduce((n, f) => n + fs.readFileSync(path.join(s.kept, f), 'utf8').split('alert sound not played').length - 1, 0)
 /** The tool's own alert, by a line of the game's log. Late and lost are told apart by the page's own word. */
 async function alerts (p, finds, s, name, line) {
   await p.js(EAR)
   await p.js('window.__ear.length = 0; 0')
   if ((await hears(p, 600)).first !== null) throw new NotReached('something of the app is playing already')
   p.mark()
+  const was = unplayed(s)
   s.lines(line)
   const got = await hears(p), said = await heardBy(p)
-  finds.check(`${name}: heard`, got.first !== null, `${got.first === null ? 'nothing in 5 s' : `after ${got.first} ms, ${got.top} of 1000`}; the page: ${show(said)}${p.said('alert sound not played') ? '; the log says it was not played' : ''}`)
+  finds.check(`${name}: heard`, got.first !== null, `${got.first === null ? 'nothing in 5 s' : `after ${got.first} ms, ${got.top} of 1000`}; the page: ${show(said)}${unplayed(s) > was ? '; the log says it was not played' : ''}`)
   await sleep(1500)
   const after = await heardBy(p) ?? []
   finds.check(`${name}: one sound, closed after`, after.length > 0 && after.every(l => l.includes('now closed')) && after.filter(l => !l.includes(' 0 notes')).length === 1, show(after))
@@ -313,25 +316,27 @@ const alarms = [
     p.mark()
     await alone(p)
     await p.overlay(false)
-    if (!await p.wait(() => p.said('the browser window rests'), 8000)) throw new NotReached("the tools' page never went to rest")
+    if (!await p.wait(() => p.said('tools: none open, the browser window rests'), 8000)) throw new NotReached("the tools' page never went to rest")
     // After 30 s it gives back what memory it can.
     await sleep(33000)
     await alerts(p, finds, s, "with the tools' page at rest", whisper(buyer()))
   }, { covers: [] }),
-  part('alert-while-loading', 60, "A whisper written while the tools' page loads anew is heard once it is up, once, and the toolbar shows it.", '', async (p, finds, ctx, s) => {
+  part('alert-while-loading', 100, "A whisper written while the tools' page loads anew is heard once it is up, once, and the toolbar shows it: right after the page went, and a second later.", '', async (p, finds, ctx, s) => {
     if (await p.act('sound 300') === 'none') throw new NotReached('this PC has nothing to play sound on')
-    p.mark()
-    await p.js('setTimeout(() => location.reload(), 50); 0')
-    // The log has whole seconds: this one is in the next, with the page still loading.
-    await sleep(1050)
-    const who = buyer()
-    s.lines(whisper(who))
-    const got = await hears(p, 15000)
-    finds.check('the page loaded anew', p.said('the page loads again'))
-    finds.check('it is heard', got.first !== null, `${got.first} ms, ${got.top} of 1000`)
-    finds.check('the toolbar shows it', await p.wait(() => p.place('dock', 'icon trade'), 5000), p.places('dock').map(a => a[0]).join(', '))
-    const more = await hears(p, 4000)
-    finds.check('and no second time', got.first !== null && more.first === null, `${more.first} ms, ${more.top} of 1000`)
+    for (const [name, after] of [['right after the page went', 150], ['a second later', 1050]]) {
+      // The log has whole seconds: the page goes in the middle of one, so the first is in the same.
+      await sleep(1400 - Date.now() % 1000)
+      p.mark()
+      await p.js('setTimeout(() => location.reload(), 50); 0')
+      await sleep(after)
+      s.lines(whisper(buyer()))
+      const got = await hears(p, 15000)
+      finds.check(`${name}: the page loaded anew`, p.said('tools: the page loads again'))
+      finds.check(`${name}: it is heard`, got.first !== null, `${got.first} ms, ${got.top} of 1000`)
+      finds.check(`${name}: the toolbar shows it`, await p.wait(() => p.place('dock', 'icon trade'), 5000), p.places('dock').map(a => a[0]).join(', '))
+      const more = await hears(p, 4000)
+      finds.check(`${name}: and no second time`, got.first !== null && more.first === null, `${more.first} ms, ${more.top} of 1000`)
+    }
   }, { covers: [] })
 ]
 /** A big card, with the saved prices: The Doctor is worth more than any limit here. */
