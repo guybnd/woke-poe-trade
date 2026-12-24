@@ -1,5 +1,5 @@
 // Lines that only change what the item can roll: no use on a unique, which
-// never rolls modifiers (Guy, 20 Dec: such runes fold away on a unique).
+// never rolls modifiers (such runes fold away on a unique).
 const CRAFT_ONLY = /^\d+ (?:Prefix|Suffix) Modifiers? allowed$|^Can roll \w+ modifiers$|^Can have \d+ additional Crafted Modifiers?$/i
 
 /** True when every line of the rune only matters for crafting. Aldur's

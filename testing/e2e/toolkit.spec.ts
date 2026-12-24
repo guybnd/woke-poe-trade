@@ -19,9 +19,8 @@ test('every module\'s widget mounts and shows without errors', async ({ overlay 
   for (const wmType of WIDGET_TYPES) {
     await expect(overlay.widget(wmType), wmType).toBeAttached()
     // Dock icon until opened: mechanics in a league mechanic zone, the campaign
-    // tracker during the campaign (its panel went in #117). Session story has
-    // only its dock icon (its window is Session analytics).
-    if (wmType === 'woke-mechanics' || wmType === 'woke-campaign' || wmType === 'woke-session-story') continue
+    // tracker during the campaign (its panel went in #117).
+    if (wmType === 'woke-mechanics' || wmType === 'woke-campaign') continue
     // Each panel draws something (not an empty shell).
     await expect.poll(async () => (await overlay.widget(wmType).innerText()).trim().length, { message: wmType }).toBeGreaterThan(0)
   }
@@ -38,8 +37,7 @@ test('a module switched off: no widget, no hotkeys', async ({ overlay, fakeApp }
   await expect(overlay.widget('woke-map-mods')).not.toBeAttached()
   await expect.poll(() => fakeApp.registeredHotkeys()).toContain('Alt+V')
   const keys = fakeApp.registeredHotkeys()
-  expect(keys).not.toContain('Alt+S') // map scan
-  expect(keys).not.toContain('Alt+R') // map scan rolling
+  expect(keys).not.toContain('Alt+M') // map check
   // Price check (an APT feature) switched off: both of its keys.
   expect(keys).not.toContain('Ctrl+D')
   expect(keys).not.toContain('Ctrl+Alt+D')

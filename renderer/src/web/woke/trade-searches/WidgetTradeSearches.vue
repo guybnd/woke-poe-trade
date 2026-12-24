@@ -51,7 +51,7 @@
             <div v-if="tree.rows.value.length" :class="$style.head"><span>Name</span><span>Opened</span><span>Times</span></div>
             <!-- The list (shared/SavedTree): nested folders that fold, drag, Ctrl /
                  Shift picks, Alt + arrows, F2. A click opens the search here. -->
-            <SavedTree :tree="tree" list-id="trade-folders" :active-id="openId" :copy="copyLinks" :title-of="tooltip"
+            <SavedTree v-if="drawn" ref="rowsEl" :tree="tree" list-id="trade-folders" :active-id="openId" :copy="copyLinks" :title-of="tooltip"
               :folder-icon="path => iconSrc(folderIcon(searchList, path))" @item-act="onRowAct" @item-menu="rowMenu" @folder-menu="folderMenu" @item-key="onEntryKey">
               <template #item="{ item: entry }">
                 <!-- ts-art: the searched item's art, else the folder's icon, faint. -->
@@ -59,7 +59,7 @@
                 <span v-else :class="$style.rowArt" />
                 <i v-if="entry.pinned" class="fas fa-thumbtack w-accent text-xs" title="Pinned" />
                 <i v-if="isLiveSearch(entry.url)" class="fas fa-bolt w-accent" title="Live search" />
-                <span class="w-trunc grow">{{ entry.name || entry.url }}</span>
+                <span v-item-tip="searchItem(entry)" class="w-trunc grow">{{ entry.name || entry.url }}</span>
                 <!-- ts-league: the league it was saved in (the clock icon means Recently opened). -->
                 <span v-if="otherLeague(entry)" class="w-chip" :class="$style.lchip" :title="`Saved in ${otherLeague(entry)}. Opens in ${league}.`" data-league-chip>{{ otherLeague(entry) }}</span>
                 <WKbd v-if="config.enableHotkeys && entry.hotkeyOverlay" :keys="entry.hotkeyOverlay" />
@@ -89,6 +89,7 @@
                 </div>
               </template>
             </SavedTree>
+            <div v-else :style="{ height: `${rowsHeight}px` }" data-rows-away />
             <WNoMatch v-if="!tree.rows.value.length && filter" :query="filter" @clear="filter = ''" />
             <WEmpty v-else-if="!tree.rows.value.length && searchList.entries.length" icon="far fa-folder-open" data-empty="view">
               Nothing here yet
@@ -96,7 +97,7 @@
                 <WButton size="sm" @click="pickView('all')"><i class="fas fa-list" /> Show all</WButton>
               </template>
             </WEmpty>
-            <WEmpty v-else-if="!tree.rows.value.length && !(searchList.folders ?? []).length" :art="{ currency: 'exalted' }" data-empty="searches" title="Save one with the bookmark next to Trade in price check, or paste a trade link in Settings.">
+            <WEmpty v-else-if="!tree.rows.value.length && !(searchList.folders ?? []).length && !seeding" :art="{ currency: 'exalted' }" data-empty="searches" title="Save one with the bookmark next to Trade in price check, or paste a trade link in Settings.">
               No saved searches
               <span :class="$style.how" title="The bookmark next to Trade in price check saves its search into a folder here">
                 <i class="far fa-bookmark" /> in price check <i class="fas fa-long-arrow-alt-right" /> a folder here
@@ -139,6 +140,8 @@ export default { widget: widgetTradeSearchesSpec }
 
 <script setup lang="ts">
 import { savedListKeys } from '../shared/saved-list'
+import { useWidgetVisible } from '../shared/visible-clock'
+import { useGoto } from '../tab-bar/goto'
 import { popupAnchor } from '../ui/window-anchor'
 import { inject, computed, watch, shallowRef, nextTick, onUnmounted } from 'vue'
 import { removeEntries } from '../shared/saved-list'
@@ -158,7 +161,7 @@ import WNoMatch from '../ui/WNoMatch.vue'
 import { WPanel, WChip, WKbd, WEmpty, WButton, WIcon, ago, gameIcon, mechanicIcon, itemRefFromText, openMenu, toast, vItemTip } from '../ui'
 import GlyphCue from '../trade/GlyphCue.vue'
 import { tradeArt } from '../trade/art'
-import { searchArt } from './search-art'
+import { searchArt, searchItem } from './search-art'
 import { copyText } from '../ui/copy'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
@@ -193,21 +196,53 @@ if (props.config.wmFlags[0] === 'uninitialized') {
 // PoE 2's list is made here, before the computed reads it.
 if (isPoe2Data()) gameList(props.config, true)
 const searchList = computed(() => gameList(props.config))
+// Past the window's closing fade (OverlayWindow's w-close, 120 ms).
+const AWAY_MS = 400
+// The rows are drawn only while the window is on screen: a list left open keeps
+// no page elements while you play. An empty box their height holds the scroll.
+const onScreen = useWidgetVisible(() => props.config)
+const rowsEl = shallowRef<{ $el: HTMLElement } | null>(null)
+const rowsHeight = shallowRef(0)
+const drawn = shallowRef(onScreen.value)
+let awayTimer: ReturnType<typeof setTimeout> | undefined
+watch(onScreen, (on) => {
+  clearTimeout(awayTimer)
+  if (on) { drawn.value = true; return }
+  rowsHeight.value = rowsEl.value?.$el.offsetHeight ?? rowsHeight.value
+  awayTimer = setTimeout(() => {
+    // A drag whose row goes may never hear its end.
+    if (tree.drag.value) tree.dragEnd()
+    drawn.value = false
+  }, AWAY_MS)
+})
+onUnmounted(() => { clearTimeout(awayTimer) })
+const leagues = useLeagues()
+const league = computed(() => leagues.selectedId.value)
+// The ready-made Levelling folder (levelling.ts), added once per game the first
+// time the window shows.
+const seeding = shallowRef(false)
+watch(() => props.config.wmWants === 'show' && wm.active.value ? searchList.value : null, (list) => {
+  if (!list || list.levelling || seeding.value) return
+  seeding.value = true
+  import('./levelling')
+    .then(m => m.seedLevelling(list, league.value ?? 'Standard'))
+    .then(() => { saveConfig() })
+    .catch(e => { console.warn('[trade searches] Levelling folder', e) })
+    .finally(() => { seeding.value = false })
+}, { immediate: true })
 const filter = shallowRef('')
 const openId = shallowRef<number | null>(null)
 const webviewEl = shallowRef<HTMLElement & { src: string, executeJavaScript?: (code: string) => Promise<unknown> } | null>(null)
-const leagues = useLeagues()
-const league = computed(() => leagues.selectedId.value)
 
 // Saved league differs from the current one (and we'll rewrite it).
 function otherLeague (entry: TradeSearchEntry): string | null {
-  if (props.config.followLeague === false || !league.value) return null
+  if (props.config.followLeague === false || entry.preset || !league.value) return null
   const saved = gameLeagueOf(entry.url)
   return saved && saved !== league.value ? saved : null
 }
 
 function urlFor (entry: TradeSearchEntry): string {
-  return props.config.followLeague === false ? entry.url : gameWithLeague(entry.url, league.value)
+  return props.config.followLeague === false && !entry.preset ? entry.url : gameWithLeague(entry.url, league.value)
 }
 
 // Live-search ping: counts result rows on the page that's already open (no
@@ -362,6 +397,8 @@ const tree = useSavedTree<TradeSearchEntry>({
     saveConfig()
   }
 })
+// What's new's Show me: the ready-made folder, open in the full list.
+useGoto(props.config, 'woke-trade-searches', { list: () => { pickView('all') }, spots: { levelling: () => { tree.openFolder('Levelling') } } })
 // The anchor for Shift picks: the last row clicked.
 const pickedFrom = shallowRef<number | null>(null)
 

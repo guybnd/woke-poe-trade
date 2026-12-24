@@ -1,8 +1,8 @@
-// Turns the flat list of trade listings into table rows for the improved view:
-// one row per seller and price, with a count, an age range and how stale the row looks.
-// Only one seller's listings share a row (Guy's rule): a row is one place to travel
-// to, and listings from different sellers can't be bought together.
-// Pure functions, no Vue, so the grouping rules can be checked in isolation.
+// Turns the flat list of trade listings into table rows: one row per seller and price,
+// with a count, an age range and how stale the row looks. Only one seller's listings
+// share a row: a row is one place to travel to, and listings from different sellers
+// can't be bought together. Pure functions, no Vue, so the grouping rules can be
+// checked in isolation.
 import { DROP_LABEL, DropReason } from './insight'
 
 export interface RowListing {
@@ -82,22 +82,18 @@ function ageOf (l: RowListing, now: number): number | null {
 export interface GroupOptions<T extends RowListing> {
   now: number
   dropped?: ReadonlyMap<string, DropReason>
-  /** False keeps one row per listing, for the classic view. */
-  merge: boolean
   /** Everything else a row shows (seller, item level, quality...). Listings only merge when it matches. */
   detail?: (l: T) => string
 }
 
 export function groupListings<T extends RowListing> (listings: readonly T[], opts: GroupOptions<T>): Array<ListingRow<T>> {
   const groups = new Map<string, T[]>()
-  listings.forEach((l, idx) => {
-    const key = opts.merge
-      ? [l.accountName, l.priceAmount, l.priceCurrency, l.hasFee, l.hasNote, l.isMine, opts.dropped?.get(l.id) ?? '', opts.detail?.(l) ?? ''].join('|')
-      : `${idx}|${l.id}`
+  for (const l of listings) {
+    const key = [l.accountName, l.priceAmount, l.priceCurrency, l.hasFee, l.hasNote, l.isMine, opts.dropped?.get(l.id) ?? '', opts.detail?.(l) ?? ''].join('|')
     const members = groups.get(key)
     if (members) members.push(l)
     else groups.set(key, [l])
-  })
+  }
   return Array.from(groups, ([key, members]) => buildRow(key, members, opts))
 }
 

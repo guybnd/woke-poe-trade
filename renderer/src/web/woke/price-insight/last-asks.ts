@@ -28,7 +28,7 @@ export interface AskListing { id?: string, priceAmount: number, priceCurrency: s
 
 // Asks the price check's verdict set aside as not a real price: bait from a
 // price fixer, a wall or dump, a ghost listing. A suggestion never undercuts
-// them (Guy, 2026-12-02: a 15c bait under 15 div asks gave "Set 14c").
+// them (a 15c bait under 15 div asks gave "Set 14c").
 const NOT_REAL = new Set(['fixer', 'underbuy', 'wall', 'dump', 'stale'])
 
 // `exalt`: PoE 2's Exalted Orb in chaos (small-unit.ts), so asks in exalts count (PoE 1: none).

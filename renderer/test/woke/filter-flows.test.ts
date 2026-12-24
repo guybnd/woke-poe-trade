@@ -1,18 +1,22 @@
-// The whole road from a key press to the file the game reads: pick a filter,
-// change something, save, reload. The real store runs against a fake folder and
+// The whole road from a key press to the file the game reads: open our own
+// filter, change something, save, reload. The real store runs against a fake folder and
 // game, and every result is checked by parsing what was written.
 import { LEVEL_IDS } from '@/web/woke/loot-filter/strictness'
-import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { reactive, ref, shallowRef } from 'vue'
-import { formatBlock, parseFilter, parseFilterCopy, ruleLabel, serializeFilter, tierName } from '@/web/woke/loot-filter/parse'
+import { ownBaseText } from '@/web/woke/loot-filter/own-base'
+import { formatBlock, parseFilter, parseFilterCopy, ruleLabel, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { matchItem } from '@/web/woke/loot-filter/match'
-import { OWN_RULE_TYPE, conditionSignature, describeEdit as describeOf, moveTargets, readStyle, rehomeOptions } from '@/web/woke/loot-filter/edits'
+import { OWN_RULE_TYPE, conditionSignature, describeEdit as describeOf, readStyle, rehomeOptions } from '@/web/woke/loot-filter/edits'
 import type { FilterEdit } from '@/web/woke/loot-filter/edits'
 import { WOKE_MARK, useLootFilter } from '@/web/woke/loot-filter/store'
-import { initLootFilterWidget, outputName } from '@/web/woke/loot-filter/widget'
+import { initLootFilterWidget, normalizeLootFilterWidget, outputName } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { addProfile, switchProfileData } from '@/web/woke/loot-filter/profiles'
+import { newFilePopup } from '@/web/woke/loot-filter/new-file'
+import { setOverlayOpen } from '@/web/woke/shared/hints'
 import { parseClipboard } from '@/parser'
 import { fixture, loadGameData } from '../helpers/game-data'
 import { LEVELS, neverSink, neverSinkDoc } from '../helpers/neversink'
@@ -61,9 +65,9 @@ function widget (over: Partial<LootFilterWidget> = {}): LootFilterWidget {
 
 const config0 = () => widget()
 
-async function opened (text = neverSink('1-REGULAR'), over: Partial<LootFilterWidget> = {}) {
-  host.files.set('NeverSink.filter', text)
-  const config = widget({ sourceName: 'NeverSink.filter', ...over })
+// Our own filter with nothing on it yet: Loot is off, as there are no prices here.
+async function opened (over: Partial<LootFilterWidget> = {}) {
+  const config = widget({ ownBase: true, neversink: { ...config0().neversink, on: true, level: 1 }, ...over })
   const store = useLootFilter(() => config)
   await store.listFiles()
   await store.load()
@@ -81,7 +85,7 @@ function inGame (name = 'NeverSink (woke).filter') {
   return parseFilter(host.files.get(name)!)
 }
 
-// The card's "just this item", as SampleCard builds it.
+// The card's "just this item", as item-card.ts builds it.
 function ownRule (doc: ReturnType<typeof parseFilter>, f: ItemFacts, change: { visibility?: 'Show' | 'Hide', fontSize?: number, pin?: boolean }): Omit<Extract<FilterEdit, { kind: 'item' }>, 'id'> {
   const m = matchItem(doc, f)
   const b = m.final!.block
@@ -98,50 +102,35 @@ function ownRule (doc: ReturnType<typeof parseFilter>, f: ItemFacts, change: { v
 }
 
 describe('saving', () => {
-  it('an untouched filter is saved as it was, under a marker header', async () => {
-    const source = neverSink('1-REGULAR')
-    const { store } = await opened(source)
+  it('an untouched filter is saved with every rule it came with, under a marker header', async () => {
+    const { store } = await opened({ safetyNet: { ...config0().safetyNet, on: false } })
     expect(await store.save()).toBe(true)
     const written = host.files.get('NeverSink (woke).filter')!
     expect(written.startsWith(WOKE_MARK)).toBe(true)
-    expect(written.endsWith(source)).toBe(true)
-    expect(host.files.get('NeverSink.filter')).toBe(source)
-  })
-
-  it('overwrite mode keeps the original as a .bak, once', async () => {
-    const source = neverSink('1-REGULAR')
-    const { store, config } = await opened(source, { saveMode: 'overwrite' })
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't1exalted', visibility: 'Hide' })
-    await store.save()
-    expect(host.files.get('NeverSink.filter.bak')).toBe(source)
-    expect(host.files.get('NeverSink.filter')!.startsWith(WOKE_MARK)).toBe(true)
-    // Reopening starts from the original, not from our output.
-    const again = useLootFilter(() => config)
-    await again.load()
-    await again.save()
-    expect(host.files.get('NeverSink.filter.bak')).toBe(source)
-    expect(host.files.get('NeverSink.filter')!.match(new RegExp(WOKE_MARK, 'g'))).toHaveLength(1)
+    const rules = (text: string) => parseFilter(text).blocks.map(b => `${b.visibility} ${b.tier}`)
+    // Bases that are always worth a look go on top of every filter.
+    expect(rules(written).filter(r => r !== 'Show exoticgear')).toEqual(rules(ownBaseText('1-REGULAR')))
   })
 
   it('two quick saves run in turn, and the file ends up with the latest edits', async () => {
     const { store } = await opened()
     let release!: () => void
     host.writeGate = new Promise<void>(resolve => { release = resolve })
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't1exalted', visibility: 'Hide' })
+    store.edit({ kind: 'visibility', type: 'woke->rest', tier: 'currency', visibility: 'Hide' })
     const first = store.save()
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't2divine', visibility: 'Hide' })
+    store.edit({ kind: 'visibility', type: 'woke->rest', tier: 'cards', visibility: 'Hide' })
     const second = store.save()
     release()
     expect(await first).toBe(true)
     expect(await second).toBe(true)
     expect(host.writes).toHaveLength(2)
     const doc = inGame()
-    expect(doc.blocks.find(b => b.tier === 't2divine')?.visibility).toBe('Hide')
+    expect(doc.blocks.find(b => b.tier === 'cards')?.visibility).toBe('Hide')
   })
 
   it('a failed write says so and stays unsaved', async () => {
     const { store } = await opened()
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't1exalted', visibility: 'Hide' })
+    store.edit({ kind: 'visibility', type: 'woke->rest', tier: 'currency', visibility: 'Hide' })
     host.writeFails = 1
     expect(await store.save()).toBe(false)
     expect(store.error.value).toMatch(/EPERM/)
@@ -155,7 +144,7 @@ describe('saving', () => {
     const { store } = await opened()
     await store.save()
     const before = host.files.get('NeverSink (woke).filter')
-    store.edit({ kind: 'style', type: 'currency', tier: 't1exalted', patch: { fontSize: 99 } })
+    store.edit({ kind: 'style', type: 'woke->rest', tier: 'currency', patch: { fontSize: 99 } })
     expect(await store.save()).toBe(false)
     expect(store.error.value).toMatch(/font size/)
     expect(host.files.get('NeverSink (woke).filter')).toBe(before)
@@ -164,7 +153,7 @@ describe('saving', () => {
   it('tells what is unsaved', async () => {
     const { store } = await opened()
     expect(store.dirty.value).toBe(false)
-    const undo = store.editWithUndo({ kind: 'visibility', type: 'currency', tier: 't1exalted', visibility: 'Hide' })
+    const undo = store.editWithUndo({ kind: 'visibility', type: 'woke->rest', tier: 'currency', visibility: 'Hide' })
     expect(store.dirty.value).toBe(true)
     undo()
     expect(store.dirty.value).toBe(false)
@@ -182,14 +171,148 @@ describe('reloading in game', () => {
     const { store } = await opened()
     await store.save({ reloadNow: true })
     expect(sent.chat).toEqual([])
+    // The dock's Reload card stays up with the steps, not just a short note.
+    expect(store.pendingReload.value).toBe(true)
+    expect(store.newInGame.value).toBe(true)
+    host.reportCreated = false
     await store.save({ auto: true })
     store.reloadInGame()
     expect(sent.chat).toEqual([])
+    // Saving again (another Strictness, say) isn't the refresh.
+    await store.save({ reloadNow: true })
+    expect(sent.chat).toEqual([])
+    expect(store.newInGame.value).toBe(true)
     store.reloadInGame(true)
+    expect(store.newInGame.value).toBe(false)
     expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
     // Known to the game from now on: the next save reloads as usual.
     await store.save({ reloadNow: true })
     expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)', '/itemfilter NeverSink (woke)'])
+  })
+
+  // A pop-up on the first save, not a note that goes by itself.
+  describe('the pop-up, with the overlay open', () => {
+    beforeEach(() => { setOverlayOpen(true) })
+    afterEach(() => { setOverlayOpen(false); newFilePopup.value = null })
+    const popupName = () => newFilePopup.value?.name
+
+    it('shows at each Save + reload until "I\'ve done it", which loads the filter', async () => {
+      host.reportCreated = true
+      const { store } = await opened()
+      await store.save()
+      expect(popupName()).toBe('NeverSink (woke)')
+      // Later: closed until the next save.
+      newFilePopup.value = null
+      host.reportCreated = false
+      await store.save({ auto: true })
+      expect(newFilePopup.value).toBeNull()
+      await store.save({ reloadNow: true })
+      expect(popupName()).toBe('NeverSink (woke)')
+      expect(sent.chat).toEqual([])
+      newFilePopup.value!.done()
+      expect(newFilePopup.value).toBeNull()
+      expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+      expect(store.pendingReload.value).toBe(false)
+      await store.save({ reloadNow: true })
+      expect(newFilePopup.value).toBeNull()
+    })
+
+    it('is not shown again once the game has loaded the file by itself', async () => {
+      host.reportCreated = true
+      const { store } = await opened()
+      await store.save()
+      newFilePopup.value = null
+      host.reportCreated = false
+      // Reloaded and picked in the game's options, without telling us.
+      host.gameFilter = { name: 'NeverSink (woke).filter', loaded: true }
+      await store.save({ reloadNow: true })
+      expect(newFilePopup.value).toBeNull()
+      expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+    })
+
+    it('is not shown again after the game started anew, which lists the file', async () => {
+      host.reportCreated = true
+      const { store } = await opened()
+      await store.save({ reloadNow: true })
+      newFilePopup.value = null
+      host.reportCreated = false
+      // What the app answers then: the game is younger than the file.
+      host.unlisted.clear()
+      await store.save({ reloadNow: true })
+      expect(newFilePopup.value).toBeNull()
+      expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+    })
+
+    it('goes away when the game turns out to have loaded the file', async () => {
+      host.reportCreated = true
+      const { store } = await opened()
+      await store.save()
+      expect(newFilePopup.value).not.toBeNull()
+      host.reportCreated = false
+      host.gameFilter = { name: 'NeverSink (woke).filter', loaded: true }
+      sent.log!([{ ev: { kind: 'area', areaId: 'HideoutFelled', areaLevel: 1 } }])
+      await vi.waitFor(() => expect(newFilePopup.value).toBeNull())
+      expect(store.newInGame.value).toBe(false)
+    })
+
+    it('without the chat command: says the steps, and "I\'ve done it" types nothing', async () => {
+      host.reportCreated = true
+      const { store, config } = await opened()
+      config.reloadViaChat = false
+      await store.save()
+      expect(newFilePopup.value).not.toBeNull()
+      newFilePopup.value!.done()
+      expect(store.newInGame.value).toBe(false)
+      expect(sent.chat).toEqual([])
+      host.reportCreated = false
+      await store.save()
+      expect(newFilePopup.value).toBeNull()
+    })
+  })
+
+  // Nobody was told about the refresh yet, so the press tells instead of failing.
+  it('a new file written by itself: the first Reload press names the refresh, the next one sends', async () => {
+    const { store, config } = await opened()
+    await store.save()
+    host.files.delete('NeverSink (woke).filter')
+    host.reportCreated = true
+    config.savedDefaultsSig = 'an older version'
+    expect(await store.save({ noReload: true, follow: true })).toBe(true)
+    expect(store.newInGame.value).toBe(true)
+    store.reloadInGame(true)
+    expect(sent.chat).toEqual([])
+    store.reloadInGame(true)
+    expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+  })
+
+  it('still knows after an app restart with the game open (a first setup ends with one)', async () => {
+    host.reportCreated = true
+    const { store, config } = await opened()
+    await store.save({ reloadNow: true })
+    // The app starts again: a new store on the same settings and folder.
+    host.reportCreated = false
+    const again = useLootFilter(() => config)
+    await again.load()
+    await vi.waitFor(() => expect(again.newInGame.value).toBe(true))
+    expect(again.pendingReload.value).toBe(true)
+    await again.save({ reloadNow: true })
+    expect(sent.chat).toEqual([])
+    again.reloadInGame(true)
+    expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+    // Listed now, so a third start doesn't ask again.
+    expect(host.unlisted.size).toBe(0)
+  })
+
+  it('a new file the game has loaded reloads as usual', async () => {
+    host.reportCreated = true
+    const { store } = await opened()
+    await store.save({ reloadNow: true })
+    host.reportCreated = false
+    host.gameFilter = { name: 'NeverSink (woke).filter', loaded: true }
+    area('HideoutFelled', 1)
+    await vi.waitFor(() => expect(store.newInGame.value).toBe(false))
+    await store.save({ reloadNow: true })
+    expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
   })
 
   it('Save + reload sends the command at once, even in a map (regression)', async () => {
@@ -240,20 +363,9 @@ describe('reloading in game', () => {
   })
 
   it('sends nothing with chat reload off', async () => {
-    const { store } = await opened(undefined, { reloadViaChat: false })
+    const { store } = await opened({ reloadViaChat: false })
     await store.save({ reloadNow: true })
     expect(sent.chat).toEqual([])
-  })
-
-  it('names the copy of an online filter, with its odd characters cleaned', async () => {
-    host.online.set('qX78', { title: 'My: "best" filter', text: neverSink('1-REGULAR') })
-    const config = widget({ sourceName: 'qX78', sourceOnline: true, sourceTitle: 'My: "best" filter' })
-    const store = useLootFilter(() => config)
-    await store.load()
-    await store.save({ reloadNow: true })
-    expect(outputName(config)).toBe('My best filter (woke).filter')
-    expect(host.files.has('My best filter (woke).filter')).toBe(true)
-    expect(sent.chat).toEqual(['/itemfilter My best filter (woke)'])
   })
 
   it('warns when the game has another filter selected, until we switch it', async () => {
@@ -271,34 +383,34 @@ describe('the step-by-step list', () => {
 
   it('records a change, undoes and redoes it, and the file only changes on save', async () => {
     const { store, config } = await opened()
-    store.edit({ kind: 'style', type: 'currency', tier: 't1exalted', patch: { fontSize: 44 } })
+    store.edit({ kind: 'style', type: 'woke->rest', tier: 'currency', patch: { fontSize: 44 } })
     await wait()
     expect(store.timeline.value.steps).toHaveLength(1)
-    expect(store.timeline.value.steps[0].label).toMatch(/General currency › Tier 1: font size \d+ → 44/)
-    expect(readStyle(store.doc.value!.blocks.find(b => b.tier === 't1exalted')!.actions).fontSize).toBe(44)
+    expect(store.timeline.value.steps[0].label).toMatch(/font size \d+ → 44/)
+    expect(readStyle(store.doc.value!.blocks.find(b => b.tier === 'currency')!.actions).fontSize).toBe(44)
 
     store.undoStep()
     expect(config.edits).toEqual([])
     expect(store.timeline.value.at).toBe(0)
-    expect(readStyle(store.doc.value!.blocks.find(b => b.tier === 't1exalted')!.actions).fontSize).not.toBe(44)
+    expect(readStyle(store.doc.value!.blocks.find(b => b.tier === 'currency')!.actions).fontSize).not.toBe(44)
 
     store.redoStep()
     expect(config.edits).toHaveLength(1)
     expect(store.timeline.value.at).toBe(1)
-    expect(readStyle(store.doc.value!.blocks.find(b => b.tier === 't1exalted')!.actions).fontSize).toBe(44)
+    expect(readStyle(store.doc.value!.blocks.find(b => b.tier === 'currency')!.actions).fontSize).toBe(44)
     expect(host.writes).toEqual([])
   })
 
   it('quick changes to one setting gather into one step', async () => {
     const { store, config } = await opened()
-    for (const fontSize of [30, 31, 32, 33]) store.edit({ kind: 'style', type: 'currency', tier: 't1exalted', patch: { fontSize } })
+    for (const fontSize of [30, 31, 32, 33]) store.edit({ kind: 'style', type: 'woke->rest', tier: 'currency', patch: { fontSize } })
     await wait()
     expect(store.timeline.value.steps).toHaveLength(1)
   })
 
   it('an Undo note taking a change back keeps the list in step', async () => {
     const { store, config } = await opened()
-    const undo = store.editWithUndo({ kind: 'visibility', type: 'currency', tier: 't1exalted', visibility: 'Hide' })
+    const undo = store.editWithUndo({ kind: 'visibility', type: 'woke->rest', tier: 'currency', visibility: 'Hide' })
     await wait()
     undo()
     await wait()
@@ -308,48 +420,28 @@ describe('the step-by-step list', () => {
     expect(config.edits).toHaveLength(1)
   })
 
-  it('goes back to any step, across price moves and rules too, and forward again', async () => {
-    const { store, config } = await opened()
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't1exalted', visibility: 'Hide' })
-    await wait()
-    store.applyPrices([{ type: 'currency', base: 'Chaos Orb', from: 't4chaos', to: 't1exalted', chaos: 1 }])
-    await wait()
-    store.changeWithUndo(c => { c.presets.quiet.on = true })
-    await wait()
-    expect(store.timeline.value.steps).toHaveLength(3)
-    store.goToStep(1)
-    expect(config.edits).toHaveLength(1)
-    expect(config.priceTiers.moves).toEqual([])
-    expect(config.presets.quiet.on).toBe(false)
-    await wait()
-    expect(store.timeline.value.steps).toHaveLength(3)
-    store.goToStep(3)
-    expect(config.priceTiers.moves).toHaveLength(1)
-    expect(config.presets.quiet.on).toBe(true)
-  })
-
   it('a new change after going back drops the steps ahead', async () => {
     const { store, config } = await opened()
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't1exalted', visibility: 'Hide' })
+    store.edit({ kind: 'visibility', type: 'woke->rest', tier: 'currency', visibility: 'Hide' })
     await wait()
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't2divine', visibility: 'Hide' })
+    store.edit({ kind: 'visibility', type: 'woke->rest', tier: 'cards', visibility: 'Hide' })
     await wait()
     store.undoStep()
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't4chaos', visibility: 'Hide' })
+    store.edit({ kind: 'visibility', type: 'woke->rest', tier: 'gems', visibility: 'Hide' })
     await wait()
     expect(store.timeline.value.steps).toHaveLength(2)
     expect(store.timeline.value.at).toBe(2)
-    expect(config.edits.map(e => (e as { tier: string }).tier)).toEqual(['t1exalted', 't4chaos'])
+    expect(config.edits.map(e => (e as { tier: string }).tier)).toEqual(['currency', 'gems'])
   })
 
   // Bug hunt 2026-12-15 (16): a step from before Rare weights went on for
   // everyone (v9) and Extra socket was pinned (v10) came back with both.
   it('going back to a step saved before an update keeps its Rare weights off and Extra socket unpinned', async () => {
-    const { store, config } = await opened(undefined, { presets: { ...config0().presets, weights: { ...config0().presets.weights, on: false, always: [], v: 8 } } })
+    const { store, config } = await opened({ presets: { ...config0().presets, weights: { ...config0().presets.weights, on: false, always: [], v: 8 } } })
     store.changeWithUndo(c => { c.presets.quiet.on = true })
     await wait()
     expect(store.timeline.value.steps).toHaveLength(1)
-    store.goToStep(0)
+    store.undoStep()
     expect(config.presets.quiet.on).toBe(false)
     expect(config.presets.weights.on).toBe(false)
     expect(config.presets.weights.always).not.toContain('xsock')
@@ -357,7 +449,7 @@ describe('the step-by-step list', () => {
 
   it('undoing right away, before the step settled, still works', async () => {
     const { store, config } = await opened()
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't1exalted', visibility: 'Hide' })
+    store.edit({ kind: 'visibility', type: 'woke->rest', tier: 'currency', visibility: 'Hide' })
     store.undoStep()
     expect(config.edits).toEqual([])
     await wait()
@@ -366,71 +458,199 @@ describe('the step-by-step list', () => {
 
   it('a change in the last moment before the window closes still becomes a step', async () => {
     const { store, config } = await opened()
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't1exalted', visibility: 'Hide' })
+    store.edit({ kind: 'visibility', type: 'woke->rest', tier: 'currency', visibility: 'Hide' })
     store.redoStep()
     expect(store.timeline.value.steps).toHaveLength(1)
   })
 
   it('presets count as how the filter came, so they show no changes to reset', async () => {
     const { store, config } = await opened()
-    const size = store.sourceLook('currency', 't9armour').fontSize ?? 32
-    config.presets.bigger = { on: true, size: Math.max(size + 1, 44) }
-    expect(store.sourceLook('currency', 't9armour').fontSize).toBe(Math.max(size + 1, 44))
+    const { volume } = store.sourceLook('woke->rest', 'maps16').sound!
+    config.presets.volume = { on: true, percent: 50 }
+    expect(store.sourceLook('woke->rest', 'maps16').sound!.volume).toBe(volume / 2)
   })
 
   it('tells the look in the filter as it came', async () => {
     const { store } = await opened()
-    const before = store.sourceLook('currency', 't1exalted').fontSize
-    store.edit({ kind: 'style', type: 'currency', tier: 't1exalted', patch: { fontSize: 20 } })
-    expect(store.sourceLook('currency', 't1exalted').fontSize).toBe(before)
+    const before = store.sourceLook('woke->rest', 'currency').fontSize
+    store.edit({ kind: 'style', type: 'woke->rest', tier: 'currency', patch: { fontSize: 20 } })
+    expect(store.sourceLook('woke->rest', 'currency').fontSize).toBe(before)
     expect(store.sourceLook('nope', 'nope')).toEqual({})
   })
 })
 
-describe('sources', () => {
-  it('an online filter is read only: saves go to a copy', async () => {
-    const text = neverSink('1-REGULAR')
-    host.online.set('qX78', { title: '329', text })
-    const config = widget({ sourceName: 'qX78', sourceOnline: true, sourceTitle: '329' })
+// Filters made from somebody else's file, from before the app only made its own.
+describe('a filter made from another file', () => {
+  const theirs = 'Show # $type->currency $tier->t1\n\tBaseType == "Chaos Orb"\n'
+  const landed = async (over: Partial<LootFilterWidget>) => {
+    // As the settings are read when the app starts.
+    const config = widget({ sourceName: 'Mine.filter', savedExtraSig: 'saved before', neversink: { on: false, level: 3 }, ...over })
+    normalizeLootFilterWidget(config)
     const store = useLootFilter(() => config)
     await store.load()
+    expect(store.error.value).toBeNull()
+    // The save it makes by itself isn't waited for.
+    await new Promise(resolve => setTimeout(resolve, 50))
+    return { store, config }
+  }
+
+  it('opens as our own filter, at its strictness, and leaves the other file alone', async () => {
+    host.files.set('Mine.filter', theirs)
+    const { store, config } = await landed({})
+    expect(config.ownBase).toBe(true)
+    expect(store.doc.value?.blocks.some(b => b.type === 'woke->rest')).toBe(true)
+    expect(outputName(config)).toBe('Mine (woke).filter')
+    expect(inGame('Mine (woke).filter').strictness).toBe(LEVEL_IDS[3])
+    expect(host.files.get('Mine.filter')).toBe(theirs)
+    // Nobody pressed a key: nothing is typed into the game.
+    expect(sent.chat).toEqual([])
+  })
+
+  it('one that saved over that file writes a copy from now on, and the .bak stays', async () => {
+    host.files.set('Mine.filter', `${WOKE_MARK}\n${theirs}`)
+    host.files.set('Mine.filter.bak', theirs)
+    const { store, config } = await landed({ saveMode: 'overwrite' })
+    expect(outputName(config)).toBe('Mine (woke).filter')
     await store.save()
-    expect(host.online.get('qX78')!.text).toBe(text)
-    expect(host.files.get('329 (woke).filter')!.endsWith(text)).toBe(true)
+    expect([...host.files.keys()].sort()).toEqual(['Mine (woke).filter', 'Mine.filter', 'Mine.filter.bak'])
+    expect(host.files.get('Mine.filter')).toBe(`${WOKE_MARK}\n${theirs}`)
+    expect(host.files.get('Mine.filter.bak')).toBe(theirs)
   })
 
-  it('opening our copy of a local filter goes back to the original', async () => {
-    const { store } = await opened()
-    await store.save()
-    const config = widget({ sourceName: 'NeverSink (woke).filter' })
-    const again = useLootFilter(() => config)
-    await again.load()
-    expect(again.error.value).toBeNull()
-    expect(config.sourceName).toBe('NeverSink.filter')
+  it('one never saved writes nothing until you save', async () => {
+    host.files.set('Mine.filter', theirs)
+    await landed({ savedExtraSig: undefined })
+    expect(host.writes).toEqual([])
   })
 
-  it('opening our copy of an online filter goes back to the online one', async () => {
-    host.online.set('qX78', { title: '329', text: neverSink('1-REGULAR') })
-    const made = widget({ sourceName: 'qX78', sourceOnline: true, sourceTitle: '329' })
-    const first = useLootFilter(() => made)
-    await first.load()
-    await first.save()
-    const config = widget({ sourceName: '329 (woke).filter' })
-    const again = useLootFilter(() => config)
-    await again.listFiles()
-    await again.load()
-    expect(again.error.value).toBeNull()
-    expect(config).toMatchObject({ sourceName: 'qX78', sourceOnline: true, sourceTitle: '329' })
+  it('opens when that file is gone, or was one followed on the website', async () => {
+    const gone = await landed({})
+    expect(gone.store.doc.value).toBeTruthy()
+    const online = await landed({ sourceName: 'qX78', sourceOnline: true, sourceTitle: 'My: "best" filter' })
+    expect(outputName(online.config)).toBe('My best filter (woke).filter')
+    expect(host.files.has('My best filter (woke).filter')).toBe(true)
   })
 
-  it('a copy with no way back says what to do', async () => {
-    host.files.set('Lost.filter', `${WOKE_MARK}\n# Made from something no longer here\nShow\n`)
-    const config = widget({ sourceName: 'Lost.filter' })
-    const store = useLootFilter(() => config)
-    await store.load()
-    expect(store.error.value).toMatch(/Pick the filter it was made from/)
+  it('keeps its rules, presets and own changes; ones for the other file\'s rules go', async () => {
+    const rules = [{ id: 7, name: 'Six links', on: true, conditions: [{ key: 'LinkedSockets', op: '=', values: ['6'] }], visibility: 'Show', patch: { fontSize: 45 } }] as unknown as LootFilterWidget['rules']
+    const { store, config } = await landed({
+      rules,
+      presets: { ...config0().presets, volume: { on: true, percent: 40 } },
+      edits: [{ id: 1, kind: 'visibility', type: 'currency', tier: 't1', visibility: 'Hide' }, { id: 2, kind: 'group', type: 'woke->rest', hidden: true }]
+    })
+    expect(config.rules.map(r => r.id)).toEqual([7])
+    expect(config.presets.volume).toEqual({ on: true, percent: 40 })
+    expect(config.edits.map(e => e.id)).toEqual([2])
+    expect(store.failed.value).toEqual([])
   })
 
+  // Every preset and the safety net moved off what a new filter has.
+  const moved = () => {
+    const w = config0()
+    const p = w.presets as unknown as Record<string, Record<string, unknown>>
+    for (const v of Object.values(p)) v.on = !v.on
+    w.presets.quiet.keepTiers = 4
+    w.presets.weapons = { on: true, archetype: 'bow', classes: [] }
+    w.presets.cheapCurrency.chaos = 3
+    w.presets.lowMaps.tier = 9
+    return { presets: w.presets, safetyNet: { on: false, minChaos: 77 } }
+  }
+  const NO_CONTROL = ['quiet', 'beams', 'hideFlasks', 'sixSockets', 'vendorQuality', 'dust'] as const
+
+  it('switches with no control here start as a new filter has them; the others stay', () => {
+    const was = moved()
+    const config = widget({ sourceName: 'Mine.filter', ...moved() })
+    normalizeLootFilterWidget(config)
+    expect(config.ownBase).toBe(true)
+    const fresh = config0()
+    for (const k of NO_CONTROL) expect(config.presets[k], k).toEqual(fresh.presets[k])
+    expect(config.safetyNet).toEqual(fresh.safetyNet)
+    expect(config.presets.weapons).toEqual({ on: false, archetype: 'bow', classes: [] })
+    for (const k of ['bigger', 'colourBlind', 'volume', 'chaosRecipe', 'msBoots', 'look', 'weights'] as const) expect(config.presets[k].on, k).toBe(was.presets[k].on)
+    // These three have one, on the Loot tab: they went there.
+    expect(config.presets.currency).toMatchObject({ line: 3, mapFrom: 9, catMode: { rcrgb: 0 } })
+  })
+
+  it('a filter already ours drops them too, once, and keeps the rest and saving over its file', () => {
+    const last = { plain: ['Chaos Orb'], unique: [], line: 20 }
+    const was = moved()
+    const config = widget({ sourceName: 'Mine.filter', ownBase: true, saveMode: 'overwrite', ...moved(), safetyNet: { on: false, minChaos: 77, last } as never })
+    normalizeLootFilterWidget(config)
+    for (const k of NO_CONTROL) expect(config.presets[k], k).toEqual(config0().presets[k])
+    expect(config.presets.weapons).toEqual({ on: false, archetype: 'bow', classes: [] })
+    expect(config.safetyNet).toEqual({ ...config0().safetyNet, last })
+    for (const k of ['bigger', 'colourBlind', 'volume', 'chaosRecipe', 'msBoots', 'look', 'weights', 'cheapCurrency', 'lowMaps', 'hideRgb'] as const) expect(config.presets[k].on, k).toBe(was.presets[k].on)
+    expect(config.saveMode).toBe('overwrite')
+    const once = JSON.stringify(config)
+    normalizeLootFilterWidget(config)
+    expect(JSON.stringify(config)).toBe(once)
+  })
+
+  it('and so does a profile put away with them, once it comes back', () => {
+    const config = widget({ ownBase: true })
+    normalizeLootFilterWidget(config)
+    const away = addProfile(config, 'Old', 'copy')
+    Object.assign(away.data!, moved())
+    switchProfileData(config, away.id)
+    for (const k of NO_CONTROL) expect(config.presets[k].on, k).toBe(false)
+    expect(config.safetyNet.on).toBe(true)
+  })
+})
+
+describe('earlier saves', () => {
+  const HISTORY = 'loot-filter/history'
+  const rule = (id: number, name: string) => ({ id, name, on: true, conditions: [{ key: 'LinkedSockets', op: '=', values: ['6'] }], visibility: 'Show', patch: { fontSize: 45 } }) as unknown as LootFilterWidget['rules'][number]
+  const setup = (c: LootFilterWidget) => JSON.parse(JSON.stringify({ edits: c.edits, rules: c.rules, presets: c.presets }))
+
+  it('going back to one brings the whole filter back, also after a restart, with one Undo', async () => {
+    const { store, config } = await opened({ rules: [rule(1, 'Six links')] })
+    await store.historyReady
+    config.presets.currency.items = { 'Chaos Orb': { step: 5, look: { fontSize: 40 } } }
+    config.presets.weights.ranks = { 'Two-Toned Boots': 'x1' }
+    config.presets.look.size = 120
+    expect(await store.save()).toBe(true)
+    const first = setup(config)
+
+    config.presets.currency.items = { 'Divine Orb': { step: 0 } }
+    config.presets.weights.ranks = {}
+    config.presets.look.size = 90
+    config.rules = [rule(2, 'Another')]
+    expect(await store.save()).toBe(true)
+    const second = setup(config)
+    // Nothing of yours changed since: no point for it. How prices update isn't part of it.
+    store.setPriceMode('drops')
+    expect(await store.save()).toBe(true)
+    expect(store.saves.value).toHaveLength(2)
+    expect(store.saves.value[0].label).toContain('Changed your rules')
+
+    store.flushHistory()
+    await vi.waitFor(() => { expect((host.docs.get(HISTORY) as { saves: unknown[] }).saves).toHaveLength(2) })
+    const again = reactive(JSON.parse(JSON.stringify(config))) as LootFilterWidget
+    normalizeLootFilterWidget(again)
+    const next = useLootFilter(() => again)
+    await next.load()
+    await next.historyReady
+    const undo = next.restore(next.saves.value[1].ts)
+    first.presets.currency.review = second.presets.currency.review = 'drops'
+    expect(setup(again)).toEqual(first)
+    expect(next.lastStep.value).toBeTruthy()
+    undo()
+    expect(setup(again)).toEqual(second)
+  })
+
+  it('one an older version kept holds only the changes to rules: the rest stays', async () => {
+    const edits: FilterEdit[] = [{ id: 1, kind: 'visibility', type: 'woke->rest', tier: 'currency', visibility: 'Hide' }]
+    host.docs.set(HISTORY, { timeline: { steps: [], at: 0 }, saves: [{ ts: 5, label: '1 change', edits }] })
+    const { store, config } = await opened({ rules: [rule(1, 'Six links')] })
+    await store.historyReady
+    config.presets.currency.items = { 'Chaos Orb': { step: 5 } }
+    const before = setup(config)
+    store.restore(5)
+    expect(setup(config)).toEqual({ ...before, edits })
+  })
+})
+
+describe('strictness on our own filter', () => {
   // Picking our copy of GitHub's NeverSink from the file list: an old .bak
   // beside it (8.20.2, from a past overwrite save) once passed for the source.
   // NeverSink is retired: it opens as our own filter.
@@ -438,34 +658,12 @@ describe('sources', () => {
     host.files.set('NeverSink (woke).filter', `${WOKE_MARK}\n# Made from NeverSink 8.21.0a Very strict, downloaded from GitHub, with 15 changes.\nShow\n`)
     host.files.set('NeverSink (woke).filter.bak', neverSink('1-REGULAR'))
     const config = widget({ sourceName: 'NeverSink (woke).filter' })
+    normalizeLootFilterWidget(config)
     const store = useLootFilter(() => config)
     await store.load()
     expect(config.ownBase).toBe(true)
     expect(store.doc.value?.blocks.some(b => b.type === 'woke->rest')).toBe(true)
     expect(store.error.value).toBeNull()
-  })
-
-  it('a copy whose original is gone (the game empties OnlineFilters) recovers from itself', async () => {
-    host.online.set('qX78', { title: '329', text: neverSink('1-REGULAR') })
-    const made = widget({ sourceName: 'qX78', sourceOnline: true, sourceTitle: '329' })
-    const first = useLootFilter(() => made)
-    await first.load()
-    await first.save()
-    host.online.clear()
-    const config = widget({ sourceName: '329 (woke).filter' })
-    const again = useLootFilter(() => config)
-    await again.load()
-    expect(again.error.value).toBeNull()
-    const source = parseFilter(neverSink('1-REGULAR'))
-    expect(again.doc.value!.blocks.map(b => b.raw)).toEqual(source.blocks.map(b => b.raw))
-  })
-
-    it('a missing file is an error you can act on, not a blank screen', async () => {
-    const config = widget({ sourceName: 'Gone.filter' })
-    const store = useLootFilter(() => config)
-    await store.load()
-    expect(store.error.value).toMatch(/Can't open Gone.filter/)
-    expect(store.doc.value).toBeNull()
   })
 
   it('with no filter picked, no NeverSink file is picked for you; our own filter loads once chosen (NeverSink retired)', async () => {
@@ -483,6 +681,7 @@ describe('sources', () => {
 
   it('a filter still on NeverSink from GitHub moves onto our own, keeping its file name (NeverSink retired)', async () => {
     const config = widget({ neversink: { ...widget().neversink, on: true, level: 3 } })
+    normalizeLootFilterWidget(config)
     const store = useLootFilter(() => config)
     await store.load()
     expect(config.ownBase).toBe(true)
@@ -544,21 +743,6 @@ describe('sources', () => {
     await store.pickLevel(4)
     expect(config.neversink.level).toBe(4)
     expect(inGame().strictness).toBe('4-VERY-STRICT')
-  })
-
-  it('a stack size set back to NeverSink\'s drops the edit, and undoes', async () => {
-    host.files.set('NeverSink.filter', neverSink('1-REGULAR'))
-    const config = widget({ sourceName: 'NeverSink.filter' })
-    const store = useLootFilter(() => config)
-    await store.load()
-    store.edit({ kind: 'stack', type: 'currency->harvest', tier: 't1lifeforce', size: 3000 })
-    expect(config.edits).toHaveLength(1)
-    expect(store.sourceStack('currency->harvest', 't1lifeforce')).toBe(4000)
-    expect(store.sourceStack('currency->harvest', 't6lifeforce')).toBeNull()
-    const undo = store.removeEdit(config.edits[0].id)
-    expect(config.edits).toHaveLength(0)
-    undo()
-    expect(config.edits).toHaveLength(1)
   })
 
   it('a dock card pick past either end stays on the last level', async () => {
@@ -660,7 +844,7 @@ describe('the edit you made is the edit the game sees', () => {
     let tried = 0
     const types = [...new Set(start.blocks.filter(b => !b.disabled && b.type).map(b => b.type!))]
     for (const type of types) {
-      const targets = moveTargets(start, type)
+      const targets = [...new Set(start.blocks.filter(b => b.type === type && b.tier && !b.tier.startsWith('#') && b.conditions.some(c => c.key === 'BaseType' && c.op === '==')).map(b => b.tier!))]
       if (targets.length < 2) continue
       const from = start.blocks.find(b => b.type === type && !b.disabled && b.conditions.some(c => c.key === 'BaseType' && c.op === '==' && c.values.length))
       if (!from) continue
@@ -765,7 +949,6 @@ describe('regressions', () => {
   it('moving into a tier commented out for being empty brings it back', () => {
     const source = 'Show # $type->currency $tier->t1\n\tBaseType == "Mirror of Kalandra"\n\n#Show # $type->currency $tier->t2\n#\tBaseType == \n#\tSetFontSize 40\n'
     const doc = parseFilter(source)
-    expect(moveTargets(doc, 'currency')).toEqual(['t1', 't2'])
     const [res] = applyAll(doc, [{ id: 1, kind: 'move', type: 'currency', base: 'Mirror of Kalandra', from: 't1', to: 't2' }])
     expect(res.ok).toBe(true)
     const out = parseFilter(serializeFilter(doc))
@@ -798,7 +981,6 @@ describe('regressions', () => {
     const off = start.blocks.find(b => b.disabled && b.type === 'rr' && b.conditions.some(c => c.key === 'BaseType' && c.values.length > 5))!
     const live = start.blocks.find(b => !b.disabled && b.type === 'rr' && b.conditions.some(c => c.key === 'BaseType' && c.values.length))!
     const base = live.conditions.find(c => c.key === 'BaseType')!.values[0]
-    expect(moveTargets(start, 'rr')).toContain(off.tier)
     const doc = parseFilter(source)
     const [res] = applyAll(doc, [{ id: 1, kind: 'move', type: 'rr', base, from: live.tier!, to: off.tier! }])
     expect(res.ok).toBe(true)
@@ -842,22 +1024,21 @@ describe('regressions', () => {
     const { store } = await opened()
     let release!: () => void
     host.writeGate = new Promise<void>(resolve => { release = resolve })
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't1exalted', visibility: 'Hide' })
+    store.edit({ kind: 'visibility', type: 'woke->rest', tier: 'currency', visibility: 'Hide' })
     const saving = store.save()
     await new Promise(resolve => setTimeout(resolve, 0))
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't2divine', visibility: 'Hide' })
+    store.edit({ kind: 'visibility', type: 'woke->rest', tier: 'cards', visibility: 'Hide' })
     release()
     await saving
     expect(store.dirty.value).toBe(true)
     await store.save()
     expect(store.dirty.value).toBe(false)
-    expect(inGame().blocks.find(b => b.tier === 't2divine')?.visibility).toBe('Hide')
+    expect(inGame().blocks.find(b => b.tier === 'cards')?.visibility).toBe('Hide')
   })
 
-  it('rules with no tags are not tiers to move items between, and read in words', () => {
+  it('rules with no tags read in words', () => {
     const doc = parseFilter('#[[1000]] Mine\nShow\n\tBaseType == "A"\n\nShow\n\tBaseType == "B"\n')
     const type = doc.blocks[0].type!
-    expect(moveTargets(doc, type)).toEqual([])
     const label = describeOf({ id: 1, kind: 'style', type, tier: doc.blocks[0].tier!, patch: {} })
     expect(label).toBe('Restyled Mine')
     expect(rehomeLabels(doc, { id: 1, kind: 'style', type, tier: '#gone', patch: {} }).every(l => !l.includes('#') && !l.includes('untagged'))).toBe(true)
@@ -903,17 +1084,6 @@ describe('regressions', () => {
     expect(list).toHaveLength(1)
   })
 
-  it('the store tells a base in several tiers from one in a single tier', async () => {
-    const { store, config } = await opened('Show # $type->h $tier->a\n\tBaseType == "X" "O"\n\nShow # $type->h $tier->b\n\tBaseType == "X"\n\nShow # $type->h $tier->d\n\tBaseType == "Z"\n')
-    store.edit({ kind: 'move', type: 'h', base: 'X', from: 'b', to: 'a' })
-    store.edit({ kind: 'move', type: 'h', base: 'X', from: 'a', to: 'd' })
-    expect(config.edits).toHaveLength(2)
-    store.edit({ kind: 'move', type: 'h', base: 'O', from: 'a', to: 'b' })
-    store.edit({ kind: 'move', type: 'h', base: 'O', from: 'b', to: 'd' })
-    expect(config.edits).toHaveLength(3)
-    expect(config.edits[2]).toMatchObject({ base: 'O', from: 'a', to: 'd' })
-  })
-
   it('two own rules with the same tier name in different groups stay apart', () => {
     const doc = parseFilter('Show # $type->x $tier->t2\n\tRarity Rare\n\nShow # $type->y $tier->t2\n\tRarity Magic\n')
     applyAll(doc, [
@@ -928,9 +1098,7 @@ describe('regressions', () => {
     applyAll(doc, [{ id: 1, kind: 'item', type: doc.blocks[0].type!, tier: doc.blocks[0].tier!, base: 'Mask', visibility: 'Hide', patch: { fontSize: 99 } }])
     const own = doc.blocks[0]
     expect(own.type).toBe(OWN_RULE_TYPE)
-    expect(tierName(own)).toBe('Mask')
     expect(ruleLabel(own.type, own.tier)).toBe('Your own rules')
-    expect(tierName(doc.blocks[1])).toBe('Rule')
     expect(describeOf({ id: 1, kind: 'style', type: 'woke->build', tier: 'gems', patch: {} })).toBe('Restyled Your build › Gems')
     const homes = rehomeLabels(doc, { id: 1, kind: 'move', type: doc.blocks[1].type!, base: 'A', from: 'x', to: 'y' })
     expect(homes.every(h => !h.includes('#'))).toBe(true)
@@ -989,7 +1157,7 @@ import { addEdit as addTo, applyEdits as applyAll } from '@/web/woke/loot-filter
 describe('a change to the safety net with nothing on it', () => {
   // A new league's first day: no prices, so the net has no rules yet.
   it('waits for the rule instead of reading as broken', async () => {
-    const { store, config } = await opened(neverSink('1-REGULAR'), {
+    const { store, config } = await opened({
       edits: [{ kind: 'visibility', type: 'woke->safety', tier: 'items', visibility: 'Hide', id: 1 }]
     })
     expect(config.safetyNet.on).toBe(true)
@@ -997,7 +1165,7 @@ describe('a change to the safety net with nothing on it', () => {
   })
 
   it('a net rule that never exists still reads as broken', async () => {
-    const { store } = await opened(neverSink('1-REGULAR'), {
+    const { store } = await opened({
       edits: [{ kind: 'visibility', type: 'woke->safety', tier: 'nothing', visibility: 'Hide', id: 1 }]
     })
     expect(store.failed.value).toHaveLength(1)
@@ -1006,7 +1174,7 @@ describe('a change to the safety net with nothing on it', () => {
 
 describe('a change to the safety net while the net is off', () => {
   it('still reads as broken: the rule will never come', async () => {
-    const { store, config } = await opened(neverSink('1-REGULAR'), {
+    const { store, config } = await opened({
       edits: [{ kind: 'visibility', type: 'woke->safety', tier: 'items', visibility: 'Hide', id: 1 }]
     })
     config.safetyNet.on = false

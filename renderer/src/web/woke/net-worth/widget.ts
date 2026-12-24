@@ -1,4 +1,5 @@
 import type { ShortcutAction } from '@ipc/types'
+import type { WidgetSpec } from '@/web/overlay/interfaces'
 import type { Widget, Anchor } from '@/web/overlay/widgets'
 import { hotkeyShortcuts, toolHotkeys } from '../shared/hotkey-def'
 import type { GlanceShows } from './glance'
@@ -8,13 +9,11 @@ import type { SaleRange, SaleSort } from './sales'
 
 export const NET_WORTH_TYPE = 'woke-net-worth'
 export const NET_WORTH_MODULE = 'net-worth'
+export const NET_WORTH_SPEC: WidgetSpec = { type: NET_WORTH_TYPE, instances: 'multi', trNameKey: 'Net worth' }
 
 export interface NetWorthWidget extends Widget {
   anchor: Anchor
   hotkey: string | null
-  // Adds the hovered item to the run going, as held outside the stash
-  // (left out: RUN_HOLD_KEY; null: off).
-  runHotkey?: string | null
   // Opens the window straight on the Listed tab (pending sales).
   listedHotkey?: string | null
   dockIcon: boolean
@@ -43,13 +42,13 @@ export interface NetWorthWidget extends Widget {
   rateWithHub?: boolean
   // Section sizes dragged under Details (layout.ts).
   layout?: PanelLayout
-  // What the window shows: your stash (default) or your sales (pick C), and
-  // the Sales view's range.
+  // What the window shows: your stash (default) or your sales, and the
+  // Sales view's range.
   view?: 'holdings' | 'sales' | 'listed' | 'runs'
   salesRange?: SaleRange
   // The Sales table's sort (default When, newest first).
   salesSort?: SaleSort
-  // PoE 2's Sales-only window: totals in divines or chaos (pick B; default divines).
+  // PoE 2's Sales-only window: totals in divines or chaos (default divines).
   salesUnit?: 'd' | 'c'
   // PoE 2 with stash sync on: the Stash (public tabs), Listed (their priced
   // items) or Sales view.
@@ -67,7 +66,7 @@ export interface NetWorthWidget extends Widget {
   listedAuto?: boolean
   // Your Faustus listings count in the total (undefined: yes).
   countListed?: boolean
-  // Your maps as columns behind the chart's line (pick D; undefined: off).
+  // Your maps as columns behind the chart's line (undefined: off).
   chartMaps?: boolean
 }
 
@@ -128,26 +127,20 @@ export function parseListedTarget (target: string): number | null {
   return m ? Number(m[1]) : null
 }
 
-export const RUN_HOLD_TARGET = 'woke-net-worth-run-hold'
-export const RUN_HOLD_KEY = 'Alt + H'
-export const runHotkeyOf = (w: NetWorthWidget): string | null => w.runHotkey === undefined ? RUN_HOLD_KEY : w.runHotkey
-
 // Its hotkeys, as hotkey-defs.ts has the other tools'. PoE 2's window (your
 // sales only) has just its own: no Listed tab, no runs.
 export const NET_WORTH_HOTKEYS = toolHotkeys<NetWorthWidget>('net-worth', [
   // The hotkey also gives the overlay focus, so you can click right away.
   { prop: 'hotkey', label: 'Net worth: show / hide', keepModKeys: true, action: w => ({ type: 'trigger-event', target: hotkeyTarget(w.wmId), focusOverlay: true }) },
-  { prop: 'listedHotkey', label: 'Net worth: open your Faustus listings', games: ['poe1'], keepModKeys: true, action: w => ({ type: 'trigger-event', target: listedTarget(w.wmId), focusOverlay: true }) },
-  // Strategy runs: the hovered item, held outside the stash (K1).
-  { prop: 'runHotkey', unset: RUN_HOLD_KEY, label: 'Net worth: add the hovered item to the run going', games: ['poe1'], action: () => ({ type: 'copy-item', target: RUN_HOLD_TARGET }) }
+  { prop: 'listedHotkey', label: 'Net worth: open your Faustus listings', games: ['poe1'], keepModKeys: true, action: w => ({ type: 'trigger-event', target: listedTarget(w.wmId), focusOverlay: true }) }
 ])
 
 // Registered by enable.ts while the stash reader is on.
 export function netWorthShortcuts (widget: Widget): ShortcutAction[] {
-  return hotkeyShortcuts(NET_WORTH_HOTKEYS.keys, widget, [widget], 'poe1')
+  return hotkeyShortcuts(NET_WORTH_HOTKEYS.keys, widget, 'poe1')
 }
 export function netWorthShortcutsPoe2 (widget: Widget): ShortcutAction[] {
-  return hotkeyShortcuts(NET_WORTH_HOTKEYS.keys, widget, [widget], 'poe2')
+  return hotkeyShortcuts(NET_WORTH_HOTKEYS.keys, widget, 'poe2')
 }
 
 // What main reports about reading (main/src/woke/personal/stash-reader.ts).

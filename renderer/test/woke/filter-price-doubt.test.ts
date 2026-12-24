@@ -1,11 +1,14 @@
-// Needs a second look (Guy's pick, 2026-12-15, WOKEPOET-997): a price move
-// on few listings, a fake-price sign or a 10x jump never moves an item by
-// itself. Automatic holds it until it has held 3 days; the Prices tab lists
-// it in its own fold. Launch week's Runemastered Hunting Shoes went
-// 1.2 ex → 1,586 ex on the top unique's few listings and moved at once.
+// Needs a second look: a price move on few listings, a fake-price sign or a
+// 10x jump never moves an item by itself. Automatic holds it until it has
+// held 3 days; the Prices tab lists it in its own fold. Launch week's
+// Runemastered Hunting Shoes went 1.2 ex → 1,586 ex on the top unique's few
+// listings and moved at once.
 import { describe, it, expect } from 'vitest'
-import { defaultCurrency, scaled, stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem, CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import { DOUBT_MS, HOLD_MS, bigJump, heldTitle, holdKey, holdSteps } from '@/web/woke/loot-filter/step-hold'
 import type { StepHold } from '@/web/woke/loot-filter/step-hold'
 import { SURE_LISTINGS, itemDoubt, rowDoubt } from '@/web/woke/loot-filter/price-review'
@@ -35,8 +38,8 @@ describe('needs a second look: Automatic', () => {
     expect(r3.next.p[holdKey(low)]).toBe(line * 6)
   })
 
-  // Guy's pick, 2026-12-15 (WOKEPOET-1002): launch week's Iron Greaves went
-  // 20 ex (a thin guess) → 1.3 ex (the real price). Not doubtful: one day.
+  // Launch week's Iron Greaves went 20 ex (a thin guess) → 1.3 ex (the real
+  // price). Not doubtful: one day.
   it('a solid 15x drop waits the normal day, not 3 days, and isn\'t doubtful', () => {
     const hi = card(line * 6)
     const hold0 = run(hi, null, T0).next

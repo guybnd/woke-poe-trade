@@ -1,5 +1,5 @@
-// Prefix/suffix sides in the shipped mod data match the game files (Guy, 21 Dec:
-// "any other such critical mistakes?").
+// Prefix/suffix sides in the shipped mod data match the game files ("any other
+// such critical mistakes?").
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

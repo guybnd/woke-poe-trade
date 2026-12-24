@@ -1,8 +1,8 @@
 // PoE 2: a unique priced by name (Ctrl+Space, item menus) gets its mods as stat
 // rows from data/poe2/uniques.json, as PoE 1's does from the tooltip data
 // (unique-mods-by-name.test.ts): each at the bottom of its roll range,
-// unticked, so the first search still finds every copy. Guy, 22 Dec: "it
-// doesnt bring up its modifiers for me to adjust".
+// unticked, so the first search still finds every copy. "it doesnt bring up its
+// modifiers for me to adjust".
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 

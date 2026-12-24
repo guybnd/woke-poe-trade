@@ -8,7 +8,7 @@
 //   gets an item level chip too (its skill level comes from item level).
 // - Augmentable sockets: ticked when the item has more than its base can have
 //   without corruption (two on two-handed weapons and body armour, else one).
-// - Each row says which folding section it sits in (StatFilter.fold).
+// - Each row says what it is: an item number, a granted skill or a rune (StatFilter.fold).
 // - Spirit, augmentable (rune) sockets, a skill gem's support sockets, and the
 //   socketed runes' and soul cores' lines (trade2's rune.* ids).
 // - Desecrated and crafted mods marked, for their look and hover. They keep
@@ -33,6 +33,7 @@ import type { Poe2PriceRows, PresetOptions } from '../poe2-hooks'
 import type { TradeRequest } from '../../trade/pathofexile-trade'
 import { magebloodRequest, useMagebloodLookup } from './mageblood'
 import { takesRuneSockets, usualRuneSockets } from '../socket-box'
+import { tickUses } from '../uses-box'
 
 export { usualRuneSockets }
 
@@ -135,7 +136,7 @@ function topRows (item: ParsedItem, opts: PresetOptions, base: boolean): StatFil
   const rows: StatFilter[] = []
   if (item.spirit && !base) rows.push(spiritRow(item, ctx))
   // Gear with no sockets gets the row too, at 0 and off, so a search can ask
-  // for sockets the item hasn't got (Guy's pick A, 22 Dec): the Sockets box.
+  // for sockets the item hasn't got: the Sockets box.
   if (item.runeSockets || takesRuneSockets(item)) {
     const n = item.runeSockets ?? 0
     const extra = n > usualRuneSockets(item)
@@ -208,6 +209,7 @@ function presets (item: ParsedItem, out: { presets: FilterPreset[], active: stri
     tweakFilters(item, preset.filters, preset.id === 'filters.preset_base_item')
     preset.stats = useMagebloodLookup(item, preset.filters, preset.stats)
     markOrigins(preset.stats)
+    tickUses(preset.stats)
     const rows = topRows(item, opts, preset.id === 'filters.preset_base_item')
     if (!rows.length) continue
     // Under the item's own properties.

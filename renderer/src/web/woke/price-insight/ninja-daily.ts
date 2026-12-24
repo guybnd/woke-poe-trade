@@ -1,9 +1,9 @@
 // poe.ninja's own daily prices for one item, from its details endpoint (the
 // one its item pages read). Two users, both loaded on demand so none of this
 // is in startup JS:
-// - last-league.ts: a finished league's prices (WOKEPOET-912);
+// - last-league.ts: a finished league's prices;
 // - useSmartPrice: this league's prices when the Market module saved none
-//   for the item (WOKEPOET-922).
+//   for the item.
 //
 // PoE 1: stackables on the exchange endpoint (`pairs[].history`, dated), the
 // rest on the stash one (`history`, days before `leagueEndAt`, or before
@@ -17,12 +17,15 @@
 // one more request a day per league), else at the answer's rate.
 //
 // One request per item per day, kept in memory and in localStorage. A 429
-// pauses every request here, doubling each time (1 min to 1 h); a 5xx skips
+// pauses every poe.ninja reader, doubling each time (1 min to 1 h); a 5xx skips
 // just that item for the day.
 import { Host } from '@/web/background/IPC'
 import { chaosPerOrb, divinesPerOrb } from '@/web/background/ninja-units'
 import { DAY_MS } from '../shared/poe1-leagues'
+import { NinjaBusy, ninjaAnswered, ninjaApi, ninjaPausedFor, ninjaTooMany, resetNinjaPause } from '../shared/ninja-overview'
 import type { HistoryPoint } from './history'
+
+export { NinjaBusy, ninjaPausedFor }
 
 type Game = 'poe1' | 'poe2'
 
@@ -120,9 +123,9 @@ export function poe2NinjaType (type: string): string {
 export function detailsUrls (league: string, type: string, id: string, game: Game = 'poe1', poe2Exchange: readonly string[] = []): string[] {
   if (game === 'poe2') type = poe2NinjaType(type)
   const q = `league=${encodeURIComponent(league)}&type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`
-  if (game === 'poe2') return poe2Exchange.includes(type) ? [`poe.ninja/poe2/api/economy/exchange/current/details?${q}`] : []
+  if (game === 'poe2') return poe2Exchange.includes(type) ? [`${ninjaApi('poe2')}/exchange/current/details?${q}`] : []
   const order = STASH_TYPES.test(type) ? KINDS : [KINDS[1], KINDS[0]]
-  return order.map(kind => `poe.ninja/poe1/api/economy/${kind}/details?${q}`)
+  return order.map(kind => `${ninjaApi('poe1')}/${kind}/details?${q}`)
 }
 
 /** The item id in an app poe.ninja page link (…/economy/<league>/<slug>/<id>). */
@@ -151,31 +154,15 @@ function keep (store: string, max: number, key: string, points: HistoryPoint[], 
   } catch {}
 }
 
-// ---- back off when poe.ninja is busy or down ----
-// A 429 pauses every request (1 min, doubling to 1 h); answers to requests
-// already in flight during a pause don't double it again. A 5xx skips only
-// that item until tomorrow.
-const PAUSE_MS = 60_000
-const MAX_PAUSE_MS = 60 * 60_000
-let busy = { n: 0, until: 0 }
+// A 429 pauses every poe.ninja reader (shared/ninja-overview.ts). A 5xx skips
+// only that item until tomorrow.
 const failed = new Map<string, string>()
 
-/** Milliseconds left before poe.ninja is asked again (0 = not paused). */
-export function ninjaPausedFor (now = Date.now()): number {
-  return Math.max(0, busy.until - now)
-}
 /** Tests: forget the pause, the skipped items and the memory copies. */
 export function resetNinjaDaily () {
-  busy = { n: 0, until: 0 }
+  resetNinjaPause()
   failed.clear()
   asked.clear()
-}
-
-export class NinjaBusy extends Error {}
-
-function tooMany (now: number) {
-  if (now < busy.until) return
-  busy = { n: busy.n + 1, until: now + Math.min(PAUSE_MS * 2 ** busy.n, MAX_PAUSE_MS) }
 }
 
 interface Ask {
@@ -213,14 +200,18 @@ export function ninjaDailyPrices (x: Ask): Promise<HistoryPoint[]> {
     asked.set(memKey, Promise.resolve(points))
     return Promise.resolve(points)
   }
-  if (now < busy.until) return Promise.reject(new NinjaBusy(`poe.ninja paused for ${Math.ceil((busy.until - now) / 1000)} s`))
+  const wait = ninjaPausedFor(now)
+  if (wait) return Promise.reject(new NinjaBusy(`poe.ninja paused for ${Math.ceil(wait / 1000)} s`))
   if (failed.get(keptKey) === day) return Promise.reject(new NinjaBusy('poe.ninja failed this item today'))
+  // The time an answer arrives, for the pause.
+  const started = Date.now()
+  const at = () => now + Date.now() - started
   const p = (async () => {
     for (const url of detailsUrls(x.league, x.type, x.id, game, x.poe2Exchange)) {
       const res = await Host.proxy(url)
       if (res.status === 404) continue
       if (res.status === 429) {
-        tooMany(now)
+        ninjaTooMany(at())
         throw new NinjaBusy('poe.ninja answered 429')
       }
       if (res.status >= 500) {
@@ -228,7 +219,7 @@ export function ninjaDailyPrices (x: Ask): Promise<HistoryPoint[]> {
         throw new NinjaBusy(`poe.ninja answered ${res.status}`)
       }
       if (!res.ok) throw new Error(`poe.ninja answered ${res.status}`)
-      busy = { n: 0, until: 0 }
+      ninjaAnswered(at())
       const body: unknown = await res.json()
       // Read on the divine pair (PoE 1): each day at that day's Divine Orb price.
       let divineByDate: Map<string, number> | undefined

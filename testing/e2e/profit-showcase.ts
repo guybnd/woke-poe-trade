@@ -11,7 +11,7 @@
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { expect } from './harness'
+import { expect, signInStash } from './harness'
 import type { FakeApp, Overlay } from './harness'
 
 const LEAGUE = 'Testleague'
@@ -110,9 +110,10 @@ function tabList (after: boolean) {
 }
 const tabDump = (after: boolean) => JSON.stringify({ numTabs: 2, items: items(DUMP, after, 'd') })
 
-// A day of sales from the trade history, newest first.
-function sales () {
-  const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
+// A day of sales from the trade history, newest first. `now` stays the same for
+// every read: a sale is known by its item and time, so a moving one is a new sale.
+function sales (now: number) {
+  const ago = (m: number) => new Date(now - m * 60_000).toISOString()
   const sale = (m: number, name: string, amount: number, currency: string, frameType: number, more: Record<string, unknown> = {}) =>
     ({ time: ago(m), item_id: `s${m}`, price: { amount, currency }, item: { typeLine: name, baseType: name, frameType, icon: iconOf(name), ...more } })
   return JSON.stringify({
@@ -140,9 +141,8 @@ const area = (ago: number, level: number, id: string, seed: number) =>
 const entered = (ago: number, name: string) => `${stamp(ago)} 3727812 cffb065b [INFO Client 25552] : You have entered ${name}.`
 const slain = (ago: number) => `${stamp(ago)} 3727812 cffb065b [INFO Client 25552] : Tester has been slain.`
 
-// Ten Strand maps over the run's two hours, hideout between; one death. The
-// last ends a few minutes ago, so its card is up (a map is saved to the
-// history when the next one starts: nine there).
+// Ten Strand maps over the run's two hours, hideout between; one death. A
+// map is saved to the history when the next one starts: nine there.
 export function mapLog (): string[] {
   const lines: string[] = []
   const times = [8.2, 7.6, 9.1, 7.9, 8.4, 7.4, 8.8, 7.7, 8.0, 7.5]
@@ -156,42 +156,32 @@ export function mapLog (): string[] {
   })
   return lines
 }
-// The way out of the last map, logged apart: a map is saved when the next one
-// starts, before this leave compares to it (as map-toast-resize.spec.ts does).
-export function lastLeave (): string[] {
-  const at = 112 - 10 * 2.5 - [8.2, 7.6, 9.1, 7.9, 8.4, 7.4, 8.8, 7.7, 8.0, 7.5].reduce((a, b) => a + b, 0)
-  return [area(at, 60, 'HideoutArenaSearingExarch', 1), entered(at, 'Searing Hideout')]
-}
-
 // A clean start: the worker's fake app keeps saved docs between tests.
 export function clearDocs (fakeApp: FakeApp) {
   fs.rmSync(path.join(fakeApp.opts.userData, 'woke-docs'), { recursive: true, force: true })
 }
 
+// One time for the whole worker: its fake app keeps the sales it read in an
+// earlier test, so a new time per test would add each of them again.
+const SALES_NOW = Date.now()
 export async function showcaseSite (fakeApp: FakeApp) {
   const state = { after: false }
   fakeApp.site.reply = (url) => {
     const u = new URL(url)
     if (u.pathname === '/my-account') return { status: 200, body: '<html><title>View Profile - Path of Exile - Tester#1234</title></html>' }
     if (u.pathname === '/character-window/get-stash-items') return { status: 200, body: u.searchParams.get('tabIndex') === '0' ? tabList(state.after) : tabDump(state.after) }
-    if (u.pathname.startsWith('/api/trade/history/')) return { status: 200, body: sales() }
+    if (u.pathname.startsWith('/api/trade/history/')) return { status: 200, body: sales(SALES_NOW) }
     return null
   }
   return state
 }
 
-// Turns the stash reader on and reads both tabs once. Returns the window.
+// Signs in to the stash reader and reads both tabs once. Returns the window.
 export async function firstRead (overlay: Overlay) {
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
-  // The fake app keeps the reader on from an earlier test in the worker.
-  const reader = settings.getByRole('switch', { name: 'Net worth' })
-  if (await reader.getAttribute('aria-checked') !== 'true') {
-    await reader.click()
-    await settings.getByRole('button', { name: 'Turn on' }).click()
-  }
-  await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+  await signInStash(settings)
   await settings.getByTitle('Close').first().click()
   await expect(settings).toBeHidden()
   await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()

@@ -1,7 +1,7 @@
-// PoE 2 Net worth (pick A, 2026-12-17): the synced public tabs (poe2-stash.ts)
-// as PoE 1's window shows a stash: item table lines, value by kind, and the
-// per-sync history (main's poe2-stash-history.ts) for the chart, Per hour and
-// Since last sync. Pure: no Vue, no requests.
+// PoE 2 Net worth: the synced public tabs (poe2-stash.ts) as PoE 1's window
+// shows a stash: item table lines, value by kind, and the per-sync history
+// (main's poe2-stash-history.ts) for the chart, Per hour and Since last sync.
+// Pure: no Vue, no requests.
 import type { Category } from '../shared/price-trust'
 import type { ValuedLine } from './valuation'
 import type { SeriesPoint } from './ledger'

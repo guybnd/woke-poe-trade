@@ -13,7 +13,7 @@
       <WSkeleton v-if="!items.length && !starredGlance.length" :rows="3" />
       <template v-else>
         <div v-for="row in glanceBetrayal" :key="row.key" class="w-row" :class="$style.grid">
-          <span class="w-trunc"><span class="w-accent">{{ row.member }}</span> · {{ row.reward }}</span>
+          <span class="w-trunc" :title="row.reward"><span class="w-accent">{{ row.member }}</span> · {{ rewardFirst(row.reward) }}</span>
           <WPrice :chaos="row.chaos" :divine="divine" class="justify-end" />
         </div>
       </template>
@@ -32,7 +32,7 @@ import { WPrice, WSkeleton } from '../ui'
 import type { PriceItem } from '../market/types'
 import MechanicPrices from './MechanicPrices.vue'
 import ExpeditionGlance from './ExpeditionGlance.vue'
-import { DIVISIONS } from './betrayal'
+import { DIVISIONS, rewardFirst } from './betrayal'
 import { useBetrayalSlots } from './betrayal-slots'
 import type { Mechanic } from './data'
 import type { MechanicsWidget } from './widget'
@@ -52,6 +52,6 @@ const { starredGlance, glanceBetrayal, goals, goalRows, goalsDone } = useBetraya
 </script>
 
 <style module>
-.grid { grid-template-columns: minmax(0, 1fr) 64px; }
+.grid { grid-template-columns: minmax(0, 1fr) auto; }
 .pad { padding: 4px var(--w-pad) 8px; }
 </style>

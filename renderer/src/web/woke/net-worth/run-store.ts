@@ -119,8 +119,8 @@ async function readRunDays (run: Run, now: number): Promise<MapRecord[]> {
     if (!keys.includes(k)) keys.push(k)
     if (d.getTime() >= end || keys.length > 60) break
   }
-  // Session story's recent maps too: the same list the glance bar counts, so
-  // a day file that can't be read (or isn't written yet) never reads 0.
+  // Sessions' recent maps too, so a day file that can't be read (or isn't
+  // written yet) never reads 0.
   const [days, recent] = await Promise.all([
     Promise.all(keys.map(k => readMapDay(k).catch(() => []))),
     readMapDay(RECENT_MAPS_KEY, nightsCollection()).catch(() => [])
@@ -131,7 +131,7 @@ async function readRunDays (run: Run, now: number): Promise<MapRecord[]> {
     // Later wins a tie: the recent list comes last and holds a map's visits merged.
     byKey.set(m.key, was ? (m.leftAt >= was.leftAt ? m : was) : m)
   }
-  // Device maps only: Session story also keeps logbook runs (logbook-runs.ts).
+  // Device maps only: Sessions also keeps logbook runs (logbook-runs.ts).
   return [...byKey.values()].filter(m => !isSkippedArea(m.name) && !isLogbookKey(m.key))
 }
 
@@ -187,26 +187,18 @@ async function saveGlance (league: string, run: Run | null, points: readonly Led
   if (run) {
     const now = Date.now()
     const logged = await readRunMaps(run, now)
-    // The newest map counted: the glance bar adds the maps logged after it.
-    const end = run.stoppedAt ?? now
-    const counted = logged.filter(m => m.leftAt > run.startAt && m.enteredAt <= end)
     // Profit runs to the last read, so its time does too (Start and edits
     // save the glance between reads).
     const timeTo = Math.max(run.startAt, points[points.length - 1]?.at ?? run.startAt)
     const spent = await runSpent(run.startAt, timeTo)
     const history = mapsIn(run, logged, now)
     const maps = runMapCount(history, spent?.maps) ?? 0
-    // Client.txt counts a map when it opens, map history once it's over:
-    // when Client.txt's count is the one used, the cut is its newest map, so
-    // the glance bar doesn't add that map again once Session story saves it.
-    const lastMapAt = maps > history && spent?.lastMapAt ? spent.lastMapAt : counted.reduce((t, m) => Math.max(t, m.enteredAt), 0)
     const fights = spent?.fights ?? 0
     const time = spent?.ms
     const t = runTotals(run, points, { maps, fights }, now, undefined, await glanceOutside(league, run))
     g = { league, name: run.name, startAt: run.startAt, at: now, profitChaos: t.profitChaos, maps, perHourChaos: t.perHourChaos, costPerMapChaos: t.costPerMapChaos, divine }
     if (fights) g.fights = fights
     if (run.kind === 'craft') g.craft = true
-    if (lastMapAt) g.lastMapAt = lastMapAt
     const top = topDrop(run)
     if (top) g.top = top
     if (time) { g.time = time; g.timeTo = timeTo }
@@ -218,8 +210,8 @@ async function saveGlance (league: string, run: Run | null, points: readonly Led
 export const runGlance = shallowRef<RunGlance | null>(null)
 
 // A run that just stopped (run-stop.ts): the Runs view opens its summary
-// (pick W1) and clears it.
-// Only for a minute: a summary nobody opened by then doesn't jump in later.
+// and clears it. Only for a minute: a summary nobody opened by then doesn't
+// jump in later.
 export const summaryFor = shallowRef<{ id: string, at: number } | null>(null)
 export const SUMMARY_FOR_MS = 60_000
 // What Stop is doing (run-stop.ts): its final stash read, then your Faustus
@@ -236,7 +228,7 @@ let pendingStop: { id: string, at: number } | null = null
 export function setPendingStop (p: { id: string, at: number } | null) { pendingStop = p }
 
 // A counted read (store.ts): into the live run's tally, and its kit lines at
-// this read's prices (`price`, pick K1).
+// this read's prices (`price`).
 export function recordRunRead (league: string, diff: StashDiff | null, points: readonly LedgerPoint[], divine: number | null, price?: LivePrice): Promise<void> {
   return queue(async () => {
     await loadRuns(league)
@@ -295,7 +287,7 @@ async function withFinal (run: Run, points: readonly LedgerPoint[]): Promise<Run
   const spent = read && Object.values(read.ms).some(ms => ms > 0) ? read : null
   const fights = spent ? spent.fights : (run.final?.fights ?? 0)
   // Map history or Client.txt, whichever has more; an edit never loses maps
-  // the run had (Session story's history may be gone, Client.txt too).
+  // the run had (Sessions' history may be gone, Client.txt too).
   const maps = Math.max(runMapCount(mapsIn(run, await readRunMaps(run, run.stoppedAt), run.stoppedAt), spent?.maps) ?? 0, run.final?.maps ?? 0)
   const t = runTotals(run, points, { maps, fights }, run.stoppedAt, undefined, outsideOf(run))
   const final: Run['final'] = { profitChaos: t.profitChaos, maps, perMapChaos: t.perMapChaos, perHourChaos: t.perHourChaos, stashChaos: t.stashChaos }
@@ -342,8 +334,4 @@ export function deleteRun (league: string, id: string) {
     const last = await (hostRequest('doc-get', { collection: netWorthDocs(), key: lastRunKey(league) }) as Promise<unknown>).catch(() => null)
     if (isLastRun(last) && last.id === id) await hostRequest('doc-put', { collection: netWorthDocs(), key: lastRunKey(league), value: null }).catch(() => {})
   })
-}
-
-export function addCost (r: Run, c: Omit<CostLine, 'id'>): Run {
-  return { ...r, costs: [...r.costs, { ...c, id: newId() }] }
 }

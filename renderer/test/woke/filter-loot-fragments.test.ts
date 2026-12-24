@@ -1,12 +1,15 @@
-// Fragments on the Loot tab (Guy's pick A, 2026-11-27): priced on the
-// currency ladder, folded by boss; a fragment's worth is its own price (they
-// don't stack). League threads stay in Currency.
+// Fragments on the Loot tab: priced on the currency ladder, folded by boss;
+// a fragment's worth is its own price (they don't stack). League threads
+// stay in Currency.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { CURRENCY_TYPE, applyCurrency, categoryOf, currencyItems, defaultCurrency, kindOf } from '@/web/woke/loot-filter/currency-weights'
+import { CURRENCY_TYPE, defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { applyCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { categoryOf, kindOf } from '@/web/woke/loot-filter/loot-sections'
+import { currencyItems } from '@/web/woke/loot-filter/priced-rows'
 import { fragmentCategoryOf } from '@/web/woke/loot-filter/fragment-classes'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { neverSink } from '../helpers/neversink'

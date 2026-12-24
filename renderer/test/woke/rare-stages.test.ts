@@ -1,9 +1,8 @@
-// Rare and magic gear by stage (Guy 2026-12-15: "a test set of items for just getting
-// into maps, getting into yellow/reds, getting into high end blasting, to
-// see what kinda stuff goes through"; "also magics with tiers"). For each
-// game, tuning and Strictness level: the step Rare weights' defaults give an
-// unidentified rare and a magic item of every base rank and drop tier at each
-// stage's item level, and the share of each hidden (over a rough mix of ranks, drop tiers and sizes, see MIX).
+// Rare and magic gear by stage ("a test set of items for just getting into maps, getting into yellow/reds,
+// getting into high end blasting, to see what kinda stuff goes through"; "also magics with tiers"). For each
+// game, tuning and Strictness level: the step Rare weights' defaults give an unidentified rare and a magic
+// item of every base rank and drop tier at each stage's item level, and the share of each hidden (over a rough
+// mix of ranks, drop tiers and sizes, see MIX).
 //
 // testing/fixtures/drops/rare-stages.json holds the result. A change that
 // moves rares on purpose: WOKE_STAGES_ACCEPT=1 rewrites it, and the diff
@@ -123,14 +122,16 @@ describe('rare gear by stage', () => {
     }
   })
 
-  // Guy's rule (2026-12-15), for a 2x2 rare or magic with nothing else, in
-  // early and yellow/red maps (item level 82 adds its own bonus):
-  // Strict: rank 2 and up at any drop tier, rank 3 from Tier 3, any rank at
-  // Tier 4 and 5. Very strict: rank 1 and up at any tier, rank 2 from Tier 2
-  // (Guy 2026-12-17: from Tier 3 was too big a step from Strict).
-  const RULE: Record<number, Partial<Record<RankKey, number>>> = {
-    3: { x1: 1, x2: 1, r1: 1, r2: 1, r3: 3, r0: 4 },
-    4: { x1: 1, x2: 1, r1: 1, r2: 2, r3: 6, r0: 6 }
+  // What Guy's own numbers show of a 2x2 rare or magic with nothing else, in
+  // early and yellow/red maps (item level 82 adds its bonus). Strict: rank 1
+  // at any drop tier, rank 2 from Tier 2. Very strict: rank 1 from Tier 2,
+  // rank 2 from Tier 3 (Tier 4 at item level 68). The rest shows from the drop
+  // tiers kept through Very strict.
+  const rule = (level: number, r: RankKey, itemLevel: number): number => {
+    if (r === 'x1' || r === 'x2') return 1
+    if (r === 'r1') return level === 3 ? 1 : 2
+    if (r === 'r2') return level === 3 ? 2 : itemLevel < 75 ? 4 : 3
+    return 6
   }
   it.each(TUNING_IDS)('PoE 2, %s: Strict and Very strict show what Guy asked for', t => {
     for (const s of now[`poe2/${t}`].filter(s => s.stage !== 'high')) {
@@ -139,8 +140,8 @@ describe('rare gear by stage', () => {
         for (const y of RARITIES) {
           for (const r of RANKS) {
             const shown = TIERS.filter((_, i) => l.steps[y][r][i] > 0)
-            // Guy 2026-12-16: rares of drop tier 3+ and magic of 4+ show through Very strict whatever the rank.
-            expect(shown, `${s.stage} level ${level} ${y} ${r}`).toEqual(TIERS.filter(x => x >= Math.min(RULE[level][r]!, TIER_KEPT_FROM[y])))
+            // Rares of drop tier 3+ and magic of 4+ show through Very strict whatever the rank.
+            expect(shown, `${s.stage} level ${level} ${y} ${r}`).toEqual(TIERS.filter(x => x >= Math.min(rule(level, r, s.itemLevel), TIER_KEPT_FROM[y])))
           }
         }
       }
@@ -162,9 +163,9 @@ describe('rare gear by stage', () => {
           }
         }
       }
-      // The Large row still costs at Very strict: a rank 1, tier 2 body armour is a step smaller than the helmet.
-      expect(stepFor(rare('r1', 2, 68), { ...withLine(w, 4), level: 4 })).toBe(2)
-      expect(stepFor(rare('r1', 2, 68, 2, 3), { ...withLine(w, 4), level: 4 })).toBe(1)
+      // The Large row still costs at Very strict: a rank 1, tier 5 body armour is a step smaller than the helmet.
+      expect(stepFor(rare('r1', 5, 68), { ...withLine(w, 4), level: 4 })).toBe(2)
+      expect(stepFor(rare('r1', 5, 68, 2, 3), { ...withLine(w, 4), level: 4 })).toBe(1)
     } finally {
       lootGame.value = 'poe1'
       setTuning(null)

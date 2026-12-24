@@ -1,10 +1,10 @@
 // PoE 2's area rules (shared/area-rules.ts), from its area table
 // (data/poe2/areas.json): which areas are waystone maps, which are hideouts,
 // towns and hubs, and how a map's tier reads. Loaded only in PoE 2
-// (web/woke/game.ts). Session story reads maps and hideout time through these.
+// (web/woke/game.ts). Sessions reads maps and hideout time through these.
 //
 // Ids the table doesn't know (a newer game version) fall back to the shape of
-// the id: "Map..." is a map unless it's a hideout or a boss arena.
+// the id: "Map..." is a map unless NOT_A_MAP or a side area says otherwise.
 import { loadPoe2Areas, type Poe2Areas } from '@/assets/data/poe2/areas'
 import { onSharedDataChange } from '../app/live-data'
 import { useAreaRules, type AreaRules } from '../shared/area-rules'
@@ -24,9 +24,8 @@ export function poe2TierOf (areaLevel: number): number | null {
 // the same map (48 of 51), and so does the Delirium boss. Expedition's
 // sub-areas too, but not its logbook bosses (ExpeditionSubArea_*Boss), run
 // from the hideout, nor the Vaal Ruins (IncursionHub), a hub of its own.
-// The act ones are campaign side zones. Death recap reads the same list.
-export const POE2_SIDE_AREA = /^(?:Abyss_Depths|Abyss_Boss|Delirium_HungerBoss$|ExpeditionSubArea_(?!Kalguur_Act|\w*Boss$))/
-const SIDE_RE = POE2_SIDE_AREA
+// The act ones are campaign side zones. The death log reads the same list.
+const SIDE_RE = /^(?:Abyss_Depths|Abyss_Boss|Delirium_HungerBoss$|ExpeditionSubArea_(?!Kalguur_Act|\w*Boss$))/
 
 // A hideout you can claim ("MapHideoutFelled_Claimable") is run from the map
 // device with a waystone first: Guy's PoE 2 log has ten of them at area level
@@ -45,6 +44,10 @@ export function isClaimable (areaId: string): boolean {
 export function isLeagueRun (areaId: string): boolean {
   return /^Conquerors_/.test(areaId)
 }
+
+// Area ids that start with "Map" but aren't a map run from the device:
+// hideouts, the boss arenas, the league portal hub, the reliquary vault.
+const NOT_A_MAP = /hideout|uberboss|^MapLeaguePortal|^MapVoidReliquary/i
 
 // "MapAlpineRidge" -> "Alpine Ridge", "MapUniqueLake" -> "Lake".
 function nameFromId (areaId: string): string {
@@ -69,7 +72,7 @@ export function poe2AreaRules (areas: Poe2Areas | null): AreaRules {
     if (isClaimable(id)) return true
     const k = kind(id)
     if (k) return k === 'map' || k === 'unique-map'
-    return /^Map/i.test(id) && !/hideout|uberboss/i.test(id) && !isSide(id)
+    return /^Map/i.test(id) && !NOT_A_MAP.test(id) && !isSide(id)
   }
   const isBoss = (id: string) => {
     const k = kind(id)

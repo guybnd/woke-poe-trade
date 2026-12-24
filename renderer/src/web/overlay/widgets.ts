@@ -23,7 +23,6 @@ export type WellKnownFlag =
   'has-browser' |
   'invisible-on-blur' |
   'hide-on-blur' |
-  'hide-on-focus' |
   'ignore-ui-visibility'
 
 export interface Anchor {
@@ -56,10 +55,7 @@ export interface PriceCheckWidget extends Widget {
   merchantOnly: boolean
   defaultCurrency: string | null
   showCursor: boolean
-  requestPricePrediction: boolean
   builtinBrowser: boolean
-  // woke: 'standard' is the window as it was; 'poe' (and unset) draws the filters like the game's tooltip (price-insight/window-style.ts).
-  wokeWindowStyle?: 'standard' | 'poe'
   // woke: the right-click menu's Always tick / Never tick, by row kind and stat (price-insight/tick-prefs.ts).
   wokeTickPrefs?: Record<string, 'on' | 'off'>
   // woke: what a rare's price check ticks from the start: its gear's wanted mods (unset), or nothing (filters/wanted-mods.ts).
@@ -70,22 +66,4 @@ export interface PriceCheckWidget extends Widget {
   wokeNinjaFirst?: boolean
   // woke: …and as a small card by the item instead of the window (unset = on; price-insight/InstantNinjaCard.vue).
   wokeNinjaInstant?: boolean
-}
-
-export interface StopwatchWidget extends Widget {
-  anchor: Anchor
-  toggleKey: string | null
-  resetKey: string | null
-}
-
-export interface DelveGridWidget extends Widget {
-  toggleKey: string | null
-}
-
-export interface ImageStripWidget extends Widget {
-  anchor: Anchor
-  images: Array<{
-    id: number
-    url: string
-  }>
 }

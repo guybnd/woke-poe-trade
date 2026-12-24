@@ -80,10 +80,10 @@ export function weMods (lines: readonly string[]): WeMod[] {
   return out.sort((a, b) => WE_AURAS.indexOf(a.aura) - WE_AURAS.indexOf(b.aura))
 }
 
-// The row's two parts (Guy's pick, jewel polish 2): the line with its roll as
-// "#" as the trade site writes it, and the range for the column beside it
-// ("12–15", low to high). A fixed line keeps its text and has no range; a line
-// with two ranges keeps its numbers, as one cell can't hold both.
+// The row's two parts (jewel polish 2): the line with its roll as "#" as the
+// trade site writes it, and the range for the column beside it ("12–15", low
+// to high). A fixed line keeps its text and has no range; a line with two
+// ranges keeps its numbers, as one cell can't hold both.
 export function weRowParts (mod: Pick<WeMod, 'line' | 'ranges'>): { text: string, range: string } {
   if (mod.ranges.length !== 1) return { text: mod.line, range: '' }
   const { lo, hi } = mod.ranges[0]

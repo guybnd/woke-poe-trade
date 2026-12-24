@@ -17,8 +17,7 @@ const MECHANICS = {
   wmType: 'woke-mechanics',
   wmWants: 'show',
   wmFlags: ['invisible-on-blur'],
-  // The old default spot, under the tool rail: the config fix-up moves it.
-  anchor: { pos: 'tl', x: 2, y: 8 },
+  anchor: { pos: 'tl', x: 20, y: 12 },
   tab: 'breach',
   expanded: true,
   autoSwitch: true,
@@ -44,8 +43,6 @@ test("PoE 2's league mechanics: its own list, prices and tips", async ({ overlay
   await expect(panel.getByText(/Refined catalysts add quality to jewels/)).toBeVisible()
   // PoE 1's guide version chip isn't on PoE 2's tips.
   await expect(panel.locator('[data-guide-version]')).toHaveCount(0)
-  // A saved panel on the old default spot moves clear of the tool rail.
-  await expectTabsClearOfRail(overlay)
   await overlay.snap('poe2 mechanics breach')
   await rail.getByRole('tab', { name: /Delirium|DLR/ }).click()
   await expect(panel.getByText(/Potent ones from area level 65/)).toBeVisible()
@@ -100,8 +97,8 @@ test("Ctrl+Space shows a PoE 2 mechanic's prices", async ({ overlay }) => {
   await overlay.snap('poe2 search breach prices')
 })
 
-// poe.ninja's real 1.0 replies (12 Dec 2026): its Abyss category holds only the
-// bones; the Abyss omens are filed under Ritual with every other omen.
+// poe.ninja's real 1.0 replies: its Abyss category holds only the bones; the
+// Abyss omens are filed under Ritual with every other omen.
 const NINJA_1_0: Record<string, string> = {
   Abyss: fs.readFileSync(fileURLToPath(new URL('../fixtures/http/poe.ninja/poe2/1.0-abyss.json', import.meta.url)), 'utf8'),
   Ritual: fs.readFileSync(fileURLToPath(new URL('../fixtures/http/poe.ninja/poe2/1.0-ritual.json', import.meta.url)), 'utf8')

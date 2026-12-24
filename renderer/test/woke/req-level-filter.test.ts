@@ -1,6 +1,6 @@
-// Guy, 2026-12-22: "how do I filter a rare by level requirement". The price
-// check had no way to. A rare now has a "Req ≤" chip, off at first, holding the
-// item's level requirement; on, it searches req_filters.lvl.max in both games.
+// "how do I filter a rare by level requirement". The price check had no way to.
+// A rare now has a "Req ≤" chip, off at first, holding the item's level
+// requirement; on, it searches req_filters.lvl.max in both games.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { parseItem } from '../helpers/game-data'
@@ -100,9 +100,9 @@ describe('Level requirement chip', () => {
     expect(check(POE1_RARE_ONE_LINE, false, false).filter).toEqual({ value: 69, disabled: true })
   })
 
-  // Guy, 2026-12-22: "rare item searches shouldn't default to the base type".
-  // A plain rare searches its item class; only fractured, unidentified,
-  // over-20%-quality items and the Base item search start on the base.
+  // "rare item searches shouldn't default to the base type". A plain rare
+  // searches its item class; only fractured, unidentified, over-20%-quality
+  // items and the Base item search start on the base.
   it('PoE 1 plain rare searches its item class, not its base type', async () => {
     Data.useGameData('poe1')
     await Data.init('en')

@@ -1,5 +1,5 @@
 // Areas opened from the map device that aren't maps you farm: the 3.30 vaults.
-// They're left out of the map toast, the night's maps, its map and hideout
+// They're left out of the night's maps, its map and hideout
 // time, its averages and its strip. Matched by the name the game logs on entry
 // ("You have entered Zealot's Vault."), so a player can add any area by name.
 //
@@ -20,7 +20,7 @@ let skipped = new Set(DEFAULT_SKIP_AREAS.map(norm))
 // Bumped when the list changes, for anything that caches a summary.
 let version = 0
 
-// The list in use, from the Session story settings (undefined: the defaults).
+// The list in use, from the Sessions settings (undefined: the defaults).
 export function setSkipAreas (list: readonly string[] | undefined): void {
   skipped = new Set((list ?? DEFAULT_SKIP_AREAS).map(norm).filter(Boolean))
   version++

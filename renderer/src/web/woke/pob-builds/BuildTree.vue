@@ -1,17 +1,6 @@
 <template>
-  <!-- Pinned: only the tree, with what's still to take lit. -->
-  <div v-if="bare" :class="$style.bare">
-    <WEmpty v-if="error" icon="fas fa-exclamation-triangle">{{ error }}</WEmpty>
-    <WEmpty v-else-if="!tree" icon="fas fa-spinner fa-spin">Loading…</WEmpty>
-    <div v-else ref="box" :class="$style.map">
-      <canvas ref="base" :class="$style.layer" role="img" :aria-label="`Passive tree for ${shown?.title}`" />
-      <canvas ref="ring" :class="$style.layer" :style="{ cursor: panning ? 'grabbing' : hovered ? 'var(--w-cur-hand, pointer)' : 'grab' }"
-        @wheel.prevent="zoom" @mousedown="startPan" @mousemove="moved" @mouseleave="left" @dblclick="fit" />
-    </div>
-  </div>
-  <WPanel v-else title="Passive tree" size-key="tree" width="60rem" max-height="85vh">
+  <WPanel title="Passive tree" size-key="tree" width="60rem" max-height="85vh">
     <template #actions>
-      <PinButton v-if="pin" :make="pin" title="Pin the tree: keep it on screen while you allocate points" />
       <button class="w-icon-btn" title="Fit the build (or double-click the tree)" @click="fit"><i class="fas fa-compress-arrows-alt" /></button>
       <button v-if="webUrl" class="w-icon-btn" title="Open on the website" @click="openWeb"><i class="fas fa-external-link-alt" /></button>
       <button class="w-icon-btn" title="Close" @click="emit('close')"><i class="fas fa-times" /></button>
@@ -95,15 +84,13 @@ import type { TimelessAnswer } from './tree-jewels'
 import { hostRequest } from '../shared/host'
 import type { Sheets } from './tree-draw'
 import type { PobTreeSpec } from './widget'
-import PinButton from '../pins/PinButton.vue'
-import type { Pin } from '../pins/pins'
 
 const activeBuild = useActiveBuild()
 const treeKey = computed(() => treeDrawnHere() && activeBuild.pobWidget.value ? treeHotkeyOf(activeBuild.pobWidget.value) : null)
 
 // A new `start` object means go to that tree, even if it's the same title again.
-// `bare`: only the tree, for a pin. `from`: the tree to show changes from.
-const props = defineProps<{ specs: PobTreeSpec[], start: { title: string }, bare?: boolean, from?: string, pin?: () => Omit<Pin, 'opacity' | 'spots'> }>()
+// `from`: the tree to show changes from.
+const props = defineProps<{ specs: PobTreeSpec[], start: { title: string }, from?: string }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
 const trees = computed(() => realSets(props.specs))
@@ -480,8 +467,6 @@ function openWeb () {
   overflow: hidden;
   border-right: 1px solid var(--w-line);
 }
-.bare { display: flex; width: 26rem; height: 20rem; }
-.bare .map { border-right: 0; }
 .layer {
   position: absolute;
   inset: 0;

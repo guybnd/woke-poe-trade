@@ -1,4 +1,4 @@
-// PoE 2's item and stat data loads in place of PoE 1's (WOKEPOET-731).
+// PoE 2's item and stat data loads in place of PoE 1's.
 import { describe, it, expect } from 'vitest'
 import * as Data from '@/assets/data'
 

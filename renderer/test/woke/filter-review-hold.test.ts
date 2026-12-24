@@ -1,13 +1,15 @@
-// Price review's hold, ticks and the Prices tab (bug hunt 2026-12-15,
-// WOKEPOET-1010): a league switch keeps each league's Keeps and waits, the
-// Loot tab marks only what review held, a Keep is for the move you kept, Undo
-// stays in its league, default ticks follow the row, a folded list's ticks
-// count, and each price notice opens its own tab. Run with a PoE 1 card and
-// a PoE 2 omen.
+// Price review's hold, ticks and the Prices tab: a league switch keeps each
+// league's Keeps and waits, the Loot tab marks only what review held, a Keep
+// is for the move you kept, Undo stays in its league, default ticks follow
+// the row, a folded list's ticks count, and each price notice opens its own
+// tab. Run with a PoE 1 card and a PoE 2 omen.
 import { describe, it, expect, afterAll } from 'vitest'
 import { nextTick, ref } from 'vue'
-import { defaultCurrency, scaled, stacksFor } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem, CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import { HOLD_MS, OTHER_LEAGUES, SNOOZE_MS, answerReview, heldTitle, holdKey, holdSteps, lastUndo, normalizeHold, oneStep, reviewUndo, undoReview, withHold } from '@/web/woke/loot-filter/step-hold'
 import type { ReviewMode, StepHold } from '@/web/woke/loot-filter/step-hold'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
@@ -254,11 +256,8 @@ describe('a folded list\'s ticks', () => {
 // the Loot tab unless the mode was Review all; under Review all the safety
 // net and old-prices notices opened the review list.
 describe('each price notice opens its own tab', () => {
-  it('our own filter: moves waiting on Prices, the safety net and old prices on Loot', () => {
-    expect(priceNoticeTab('prices', true)).toBe('prices')
-    for (const id of ['safety', 'net-prices', 'prices-old']) expect(priceNoticeTab(id, true)).toBe('currency')
-  })
-  it('a filter file: all on its Prices tab', () => {
-    for (const id of ['prices', 'safety', 'net-prices', 'prices-old']) expect(priceNoticeTab(id, false)).toBe('prices')
+  it('moves waiting on Price updates, old prices on Loot', () => {
+    expect(priceNoticeTab('prices')).toBe('prices')
+    expect(priceNoticeTab('prices-old')).toBe('currency')
   })
 })

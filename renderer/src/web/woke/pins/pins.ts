@@ -1,15 +1,12 @@
-// Pins: things you asked to keep on screen while you play (a dock card, a piece
-// of a PoB build). Nothing else stays up on its own. Each pin floats where you
-// drag it, has its own see-through level, and keeps a separate spot for towns
-// and hideouts than for maps and the rest ("hideout repo", WOKEPOET-207).
-// Stored like the theme: per origin in localStorage.
+// Pins: the dock cards you asked to keep on screen while you play. Nothing
+// else stays up on its own. Each pin floats where you drag it, has its own
+// see-through level, and keeps a separate spot for towns and hideouts than
+// for maps and the rest ("hideout repo"). Stored like the theme: per origin
+// in localStorage.
 import { computed } from 'vue'
 import { storedPref } from '../ui/stored-pref'
 import { zone } from '../shared/zone'
 import type { ZoneKind } from '../shared/zone'
-
-// item-price: an item dragged out of a list, with its poe.ninja price (drag-pin.ts).
-export type PinKind = 'dock' | 'pob-tree' | 'pob-slot' | 'pob-gems' | 'pob-next' | 'atlas-tree' | 'item-price'
 
 // Where a pin sits, in percent of the window, so a resolution change keeps it on screen.
 export interface PinSpot { x: number, y: number }
@@ -21,14 +18,14 @@ export type PinPlace = 'town' | 'field'
 export interface Pin {
   // Unique per thing pinned: pinning it again unpins it.
   id: string
-  kind: PinKind
+  kind: 'dock'
   title: string
   // Font Awesome class shown in the pin's head.
   icon: string
   // 20 to 100.
   opacity: number
   spots: Partial<Record<PinPlace, PinSpot>>
-  // What the pin shows, per kind (a dock id, a build path and slot...).
+  // What the pin shows: the dock card's `id`.
   data: Record<string, string>
 }
 
@@ -61,7 +58,8 @@ function clampSpot (s: unknown): PinSpot | undefined {
   return { x: Math.min(98, Math.max(0, x)), y: Math.min(98, Math.max(0, y)) }
 }
 
-// Reads what was stored, dropping anything malformed.
+// Reads what was stored, dropping anything malformed and the kinds that can't
+// be pinned any more (build pieces, atlas trees, items).
 export function parsePins (raw: string | null): Pin[] {
   if (!raw) return []
   let list: unknown
@@ -71,8 +69,17 @@ export function parsePins (raw: string | null): Pin[] {
   const seen = new Set<string>()
   for (const p of list) {
     if (!p || typeof p !== 'object') continue
-    const { id, kind, title, icon, opacity, spots, data } = p as Pin
-    if (typeof id !== 'string' || seen.has(id) || typeof kind !== 'string') continue
+    const { kind, opacity, spots } = p as Pin
+    let { id, title, icon, data } = p as Pin
+    // Death recap's icon is gone; Session story's is the Sessions icon now.
+    if (id === 'dock:death-recap') continue
+    if (id === 'dock:session-story') {
+      id = 'dock:session-analytics'
+      title = 'Sessions'
+      icon = 'fas fa-chart-bar'
+      data = { id: 'session-analytics' }
+    }
+    if (typeof id !== 'string' || seen.has(id) || kind !== 'dock') continue
     seen.add(id)
     const town = clampSpot(spots?.town)
     const field = clampSpot(spots?.field)
@@ -92,7 +99,7 @@ export function parsePins (raw: string | null): Pin[] {
 }
 
 export const pins = storedPref<Pin[]>('woke.pins', parsePins, JSON.stringify)
-// Size of pinned things, apart from the rest of the toolkit (pick B).
+// Size of pinned things, apart from the rest of the toolkit.
 export const pinScale = storedPref('woke.pinScale', parsePinScale)
 
 export const place = computed<PinPlace>(() => placeOf(zone.kind))
@@ -115,11 +122,6 @@ export function addPin (pin: Omit<Pin, 'opacity' | 'spots'> & { at?: PinSpot }) 
 
 export function removePin (id: string) {
   pins.value = pins.value.filter(p => p.id !== id)
-}
-
-export function togglePin (pin: Omit<Pin, 'opacity' | 'spots'> & { at?: PinSpot }) {
-  if (isPinned(pin.id)) removePin(pin.id)
-  else addPin(pin)
 }
 
 function patch (id: string, f: (p: Pin) => Pin) {

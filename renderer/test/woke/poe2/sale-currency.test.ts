@@ -1,7 +1,7 @@
 // PoE 2 sales paid in PoE 2's own orbs (greater-exalted-orb, artificers...)
 // are valued at poe.ninja's price for that orb, and labelled in PoE 2's unit.
 // Before, only PoE 1's trade tags had a rate, so such a sale counted 0 in Net
-// worth's totals and in Session analytics' profit.
+// worth's totals and in Sessions' profit.
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { readFileSync } from 'fs'
@@ -37,7 +37,7 @@ describe('PoE 2 sale currencies', () => {
     ;(await import('@/assets/data')).useGameData('poe2')
     const store = await import('@/web/woke/net-worth/sales-store')
     const { saleChaos } = await import('@/web/woke/net-worth/sales')
-    // Opening the sales (Net worth, Session analytics, Ctrl+Space) is all it takes.
+    // Opening the sales (Net worth, Sessions, Ctrl+Space) is all it takes.
     await store.loadSales('Conquerors of Wraeclast')
     await vi.waitFor(() => expect(saleChaos({ price: { amount: 2, currency: 'greater-exalted-orb' } }, store.rates.value)).toBeCloseTo(2 * chaosOf('Greater Exalted Orb')!, 5))
     const r = store.rates.value
@@ -72,9 +72,9 @@ describe('PoE 2 sale currencies', () => {
   })
 })
 
-// MONEY-3 (bug hunt 2026-12-12): Ctrl+Space's "sold" and sale rows priced only
-// PoE 1's tags, so a PoE 2 sale in a Greater Exalted Orb showed no value and
-// was left out of Today and Last 7 days, while Net worth counted it.
+// MONEY-3: Ctrl+Space's "sold" and sale rows priced only PoE 1's tags, so a
+// PoE 2 sale in a Greater Exalted Orb showed no value and was left out of
+// Today and Last 7 days, while Net worth counted it.
 describe('PoE 2 sales in Ctrl+Space', () => {
   const NOW = Date.parse('2026-12-12T10:00:00Z')
   const sale = (id: string, amount: number, currency: string) => ({

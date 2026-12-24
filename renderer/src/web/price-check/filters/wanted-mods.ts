@@ -1,10 +1,9 @@
-// woke: which mods a rare's price check ticks from the start (Guy, 2026-12-16).
-// Tier alone ticked T1 accuracy or stun recovery over a T3 life roll, so each
-// kind of gear has a list (public/data/wanted-mods.json, tuned on a pick page): wanted
-// mods go first, never mods are never ticked, and the rest are ranked by how
-// rare they spawn. The price check's right-click Always / Never tick
-// (price-insight/tick-prefs.ts) beats the list, and the setting can turn
-// auto-ticking on rares off.
+// woke: which mods a rare's price check ticks from the start. Tier alone ticked T1
+// accuracy or stun recovery over a T3 life roll, so each kind of gear has a list
+// (public/data/wanted-mods.json, tuned on a pick page): wanted mods go first, never
+// mods are never ticked, and the rest are ranked by how rare they spawn. The price
+// check's right-click Always / Never tick (price-insight/tick-prefs.ts) beats the
+// list, and the setting can turn auto-ticking on rares off.
 import { ItemCategory, ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
 import { AppConfig } from '@/web/Config'
@@ -104,7 +103,7 @@ const bestTier = (f: StatFilter, ok: (s: Source) => boolean) =>
 const byGoodness = (a: StatFilter, b: StatFilter) => (b.roll?.goodness ?? 1) - (a.roll?.goodness ?? 1)
 
 const MAX_TICKED = 4
-// Guy (2026-12-16): a PoE 2 belt with more than one charm slot sells on it.
+// A PoE 2 belt with more than one charm slot sells on it.
 const CHARM_SLOTS = 'Has # Charm Slot'
 
 function settings () {

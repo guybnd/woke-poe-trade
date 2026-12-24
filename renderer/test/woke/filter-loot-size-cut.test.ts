@@ -1,10 +1,10 @@
-// The size cut on big uniques (Guy's picks S2, Z1, W2, E1, 2026-11-28):
-// 2x2 counts 75% of its price, 2x3 60%, 2x4 50%; Auto turns it on from
-// Strict; Always sections skip it.
+// The size cut on big uniques: 2x2 counts 75% of its price, 2x3 60%, 2x4
+// 50%; Auto turns it on from Strict; Always sections skip it.
 import { describe, it, expect } from 'vitest'
-import { defaultCurrency, scaled, sizeCut, sizeCutNow, stacksFor } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
-import { normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { sizeCut, sizeCutNow, stacksFor } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 
 const axe = { name: 'Ezomyte Axe', cls: 'Rarity Unique', type: 'uniques', tier: 't3', cat: 'uniqplain', chaos: 12, full: 1, size: '2x4' } as CurrencyItem
 

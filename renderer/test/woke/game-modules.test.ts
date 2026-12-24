@@ -1,4 +1,4 @@
-// PoE 2 lists only the tools that work there (web/woke/game.ts, WOKEPOET-730).
+// PoE 2 lists only the tools that work there (web/woke/game.ts).
 import { describe, it, expect, vi } from 'vitest'
 
 const load = async () => {
@@ -48,7 +48,7 @@ describe('tools in PoE 2', () => {
     // Exactly the tools that list PoE 2 (each port adds 'poe2' to its games), so
     // a new port doesn't have to edit a list here.
     const ids = m.MODULES.map(x => x.id)
-    expect(ids).toEqual(expect.arrayContaining(['apt-item-info', 'apt-price-check', 'campaign', 'death-recap', 'loot-filter', 'map-mods', 'market', 'pob-builds', 'regex-library', 'session-analytics', 'session-story', 'trade', 'trade-searches']))
+    expect(ids).toEqual(expect.arrayContaining(['apt-item-info', 'apt-price-check', 'campaign', 'loot-filter', 'map-mods', 'market', 'pob-builds', 'regex-library', 'session-analytics', 'trade', 'trade-searches']))
     expect(m.MODULES.every(x => x.games?.includes('poe2'))).toBe(true)
     expect(ids).not.toContain('atlas')
     const config = { widgets: [{ wmType: 'woke-atlas-strategies' }], woke: { setupDone: true, off: [] } }
@@ -75,15 +75,16 @@ describe('tools in PoE 2', () => {
     expect(m.isHiddenByGame('woke-atlas-strategies')).toBe(true)
     expect(m.isHiddenByGame('woke-net-worth')).toBe(true)
     expect(m.isHiddenByGame('woke-regex-library')).toBe(false)
-    // APT's own windows (stopwatch, images) work in either game.
-    expect(m.isHiddenByGame('stopwatch')).toBe(false)
+    // APT's own windows work in either game.
+    expect(m.isHiddenByGame('item-search')).toBe(false)
   })
 
-  it('a fresh config made in PoE 2 still gets the first preset for PoE 1', async () => {
-    const m = await load()
-    m.hideForGame('poe2')
-    const config = m.ensureWokeConfig({ widgets: [] })
-    expect(config.woke.off).toContain('scarab-flip')
+  it('a fresh config starts with every tool on, in either game', async () => {
+    for (const game of ['poe1', 'poe2'] as const) {
+      const m = await load()
+      m.hideForGame(game)
+      expect(m.ensureWokeConfig({ widgets: [] }).woke.off).toEqual([])
+    }
   })
 
   it('a preset picked in PoE 2 keeps PoE 1 tools that were off', async () => {
@@ -92,5 +93,15 @@ describe('tools in PoE 2', () => {
     const config = { widgets: [], woke: { setupDone: true, off: ['atlas', 'apt-item-info'] } }
     m.applyPreset(config, { id: 'everything', label: 'Everything', on: 'all' })
     expect(config.woke.off.sort()).toEqual(['apt-item-info', 'atlas'])
+  })
+
+  it("trying a preset, then Everything, leaves the other game's tools on", async () => {
+    for (const game of ['poe1', 'poe2'] as const) {
+      const m = await load()
+      m.hideForGame(game)
+      const config = m.ensureWokeConfig({ widgets: [] })
+      for (const id of ['mapper', 'price-check-only', 'everything']) m.applyPreset(config, m.PRESETS.find(p => p.id === id)!)
+      expect(config.woke.off, game).toEqual([])
+    }
   })
 })

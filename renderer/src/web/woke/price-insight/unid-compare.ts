@@ -1,9 +1,9 @@
 // Identify it or sell it unidentified, for uniques whose roll sets the price
 // (Watcher's Eye, Forbidden Flame and Flesh, Timeless jewels...): the unid
-// price beside the spread of identified versions poe.ninja lists
-// (WOKEPOET-542). poe.ninja lists only versions that trade, each once, not by
-// how often they roll, so the median runs high: the read says it's rough.
-// Pure apart from the player's unit pick (small-unit.ts): no IO.
+// price beside the spread of identified versions poe.ninja lists. poe.ninja
+// lists only versions that trade, each once, not by how often they roll, so
+// the median runs high: the read says it's rough. Pure apart from the
+// player's unit pick (small-unit.ts): no IO.
 
 import { worthADivine } from '../ui/format'
 import { inDivines } from '../ui/small-unit'

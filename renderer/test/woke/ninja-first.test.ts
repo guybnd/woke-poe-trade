@@ -1,6 +1,6 @@
 // Exchange items poe.ninja prices show that price first; the exchange search waits for a click.
 import { describe, expect, it } from 'vitest'
-import { holdBulkSearch, fixedPriceItem, ninjaPrice, ninjaTotal, divineTenths, chaosOrbRow, invertGraph, invertSaved, ninjaRates } from '@/web/woke/price-insight/ninja-first'
+import { holdBulkSearch, fixedPriceItem, ninjaPrice, ninjaTotal, chaosOrbRow, invertGraph, invertSaved, ninjaRates } from '@/web/woke/price-insight/ninja-first'
 
 const base = { api: 'bulk' as const, enabled: undefined, live: false, chaos: 34 }
 
@@ -46,7 +46,7 @@ describe('fixedPriceItem', () => {
   it('leaves out fixed items whose price follows their text', () => {
     expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: 'Forbidden Tome' }, areaLevel: 70 })).toBe(false)
     expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: "Facetor's Lens" }, storedExperience: 5e9 })).toBe(false)
-    // A PoE 1 Scrying Orb is priced by its map area now (getDetailsId; pick A, 2026-12-20).
+    // A PoE 1 Scrying Orb is priced by its map area now (getDetailsId).
     expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: 'Scrying Orb' }, mapArea: {} })).toBe(true)
     expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: 'Decaying Reliquary Key' }, itemLevel: 84 })).toBe(false)
     expect(fixedPriceItem({ info: { namespace: 'ITEM', refName: 'Ancient Wombgift' }, itemLevel: 84 })).toBe(true)
@@ -99,14 +99,7 @@ describe('ninjaPrice', () => {
     expect(ninjaTotal(2 * 0.002, 180)).toBe('0.004c')
     expect(ninjaTotal(238, 180)).toBe('1.3 div')
   })
-  it('splits a divine into chaos', () => {
-    const tenths = divineTenths(180)
-    expect(tenths).toHaveLength(10)
-    expect(tenths[0]).toEqual({ div: '0.1 div', chaos: '18c' })
-    expect(tenths[2]).toEqual({ div: '0.3 div', chaos: '54c' })
-    expect(tenths[9]).toEqual({ div: '1 div', chaos: '180c' })
-    // A Chaos Orb, the other way round.
-    expect(divineTenths(2500)[6].chaos).toBe('1,750c')
+  it('prices a Chaos Orb at 1c', () => {
     expect(chaosOrbRow({ info: { refName: 'Chaos Orb', namespace: 'ITEM' } }, 180)?.chaos).toBe(1)
     // Without poe.ninja's rate (not loaded, or a league it doesn't cover) it checks like other currency.
     expect(chaosOrbRow({ info: { refName: 'Chaos Orb', namespace: 'ITEM' } }, undefined)).toBeNull()
@@ -139,7 +132,7 @@ describe('ninjaRates', () => {
     expect(ninjaRates(34, undefined).map(t)).toEqual(['1 item = 34 c'])
     expect(ninjaRates(0, 180)).toEqual([])
   })
-  // PoE 2 (Forbidden Rites, 2026-11-30): a divine 14c, an exalt 1/29c.
+  // PoE 2 (Forbidden Rites): a divine 14c, an exalt 1/29c.
   it('in PoE 2, prices against an Exalted Orb first, but not an exalt against itself', () => {
     const ex = 14.05 / 404.3
     expect(ninjaRates(1 / 30.9, 14.05, null, ex).map(t)).toEqual(['1 ex = 1.1 item', '1 c = 30.9 item', '1 div = 434 item'])

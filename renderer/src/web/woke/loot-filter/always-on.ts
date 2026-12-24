@@ -1,13 +1,17 @@
-// The Always on page (Guy's pick A1, 2026-11-29): everything Strictness and
-// prices don't decide, in one list. Sections set Always, rows that always
-// show (a step, a Collecting star or a supply stack set by hand, a floor
-// like 6-links at Big), and on its second tab what's hidden by hand.
-// Shown by page with a reason icon per row (Guy's tidy-up C, 2026-11-30).
+// The Always on page: everything Strictness and prices don't decide, in one
+// list. Sections set Always, rows that always show (a step, a Collecting
+// star or a supply stack set by hand, a floor like 6-links at Big), and on
+// its second tab what's hidden by hand. Shown by page with a reason icon
+// per row.
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 import { setItemField, withKey } from './currency-edit'
-import { ALL_CATEGORIES, CSTEP_NAMES, kindOf, sectionMode } from './currency-weights'
-import type { CStep, CurrencyItem, CurrencySettings, LootKind } from './currency-weights'
+import { ALL_CATEGORIES, kindOf, sectionMode } from './loot-sections'
+import { CSTEP_NAMES } from './currency-settings'
+import type { CStep, CurrencySettings } from './currency-settings'
+import type { CurrencyItem } from './loot-item'
+import type { LootKind } from './loot-sections'
+import { sectionInGame } from './loot-game'
 import { PAGE_LABEL } from './page-names'
 
 // Why a row is on the page: a section Always (or Hide) by default, something
@@ -53,13 +57,14 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
   for (const it of items) count.set(it.cat, (count.get(it.cat) ?? 0) + 1)
   const sections = (mode: 'always' | 'off'): AlwaysRow[] => ALL_CATEGORIES
     // Special gear lives on the Gear tab, where its own list is.
-    .filter(x => sectionMode(c, x.id) === mode && kindOf(x.id) !== 'special')
+    .filter(x => sectionMode(c, x.id) === mode && kindOf(x.id) !== 'special' && sectionInGame(x.id, kindOf(x.id)))
     .map(x => {
       const mine = c.catMode?.[x.id] != null
       const n = count.get(x.id) ?? null
       const what = mode === 'always' ? 'Always' : 'Hide'
       return { key: `sec:${x.id}`, name: catName(x.id), item: null, cat: x.id, kind: kindOf(x.id), why: `${mine ? `You set this section ${what}` : `${what} by default`}${n ? ` · ${items$(n, 'item')}` : ''}`, step: null, mine, reset: mine ? 'mode' : null, open: true, reason: mine ? 'mine' : 'default', art: x.art, count: n }
     })
+  const shownSections = sections('always')
   const own: AlwaysRow[] = []
   const hid: AlwaysRow[] = []
   for (const [name, e] of Object.entries(c.items ?? {})) {
@@ -78,7 +83,7 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
   // Floors a row has of its own (6-linked uniques at Big, fractured jewels
   // at Decent), one row per section: they hold until you set its price, step
   // or Collecting, or turn the section Off. Named by the row it floors when
-  // there's one (Guy: "Cluster jewels" read like every cluster jewel).
+  // there's one ("Cluster jewels" read like every cluster jewel).
   const floorBy = new Map<string, { step: CStep, rows: CurrencyItem[] }>()
   for (const it of items) {
     const e = c.items?.[it.name]
@@ -87,8 +92,17 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
     if (f) f.rows.push(it)
     else floorBy.set(it.cat, { step: it.floor, rows: [it] })
   }
-  const floors: AlwaysRow[] = [...floorBy].map(([cat, f]) => {
+  const floors: AlwaysRow[] = [...floorBy].flatMap(([cat, f]) => {
     const one = f.rows.length === 1 ? f.rows[0] : null
+    // A section that's Always already has its row: the floor goes on that one,
+    // or the list names the section twice (PoE 2's Lineage supports).
+    const section = one ? undefined : shownSections.find(r => r.cat === cat)
+    if (section) {
+      const all = f.rows.length === count.get(cat)
+      section.why += ` · ${all ? '' : `${items$(f.rows.length, 'row')} `}at least ${CSTEP_NAMES[f.step]}`
+      if (all) section.step = f.step
+      return []
+    }
     return { key: `floor:${cat}`, name: one ? one.name : catName(cat), item: one ? one.name : null, cat, kind: kindOf(cat), why: `Shows at least ${CSTEP_NAMES[f.step]}${f.rows.every(r => r.floorTo === 4) ? ' up to Very strict' : ''}, even with that step turned off${one ? '' : ` · ${items$(f.rows.length, 'row')}`}`, step: f.step, mine: false, reset: null, open: kindOf(cat) !== 'special', reason: 'floor', art: one ? artOf(one, one.name) : catOf(cat)?.art ?? null, count: one ? null : f.rows.length }
   })
   // Pages and sections that set their own steps or ruler, over All loot's.
@@ -110,7 +124,7 @@ export function alwaysLists (c: Pick<CurrencySettings, 'catMode' | 'items'> & Pa
   const sortRows = (l: AlwaysRow[]) => l.sort((a, b) => a.name.localeCompare(b.name))
   const groups = (list: Array<[string, string, AlwaysRow[]]>) => list.filter(([, , rows]) => rows.length).map(([id, name, rows]) => ({ id, name, rows: sortRows(rows) }))
   return {
-    shown: groups([['sections', 'Sections set Always', sections('always')], ['floors', 'Floors that always show', floors], ['own', 'Rows you set', own], ['ownsteps', 'Their own steps or ruler', ownSteps]]),
+    shown: groups([['sections', 'Sections set Always', shownSections], ['floors', 'Floors that always show', floors], ['own', 'Rows you set', own], ['ownsteps', 'Their own steps or ruler', ownSteps]]),
     hidden: groups([['sections', 'Sections set Hide', sections('off')], ['own', 'Rows you hid', hid]])
   }
 }
@@ -161,8 +175,8 @@ export const mineCount = (l: { shown: readonly AlwaysGroup[], hidden: readonly A
 // What you set yourself on one tab (K2: the tab's gold "yours" part).
 export const mineIn = (l: readonly AlwaysGroup[]): number => l.reduce((a, g) => a + g.rows.filter(r => r.mine).length, 0)
 
-// Inline changes (Guy's 2C, 2026-11-30): a section's mode, or an item's own
-// step, set from the Always on page. Back to the default drops the entry.
+// Inline changes: a section's mode, or an item's own step, set from the
+// Always on page. Back to the default drops the entry.
 export { setItemStep, setSectionMode } from './currency-edit'
 export const isSection = (r: AlwaysRow) => r.key.startsWith('sec:')
 export const isStepRow = (r: AlwaysRow) => r.key.startsWith('step:') || r.key.startsWith('hid:')

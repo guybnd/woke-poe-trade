@@ -1,5 +1,5 @@
 // PoE 2 essences: their one-paragraph text split into a line per gear group,
-// each with its tags (Guy's tooltip colour pick 5C, 2026-12-19, WOKEPOET-1076).
+// each with its tags.
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

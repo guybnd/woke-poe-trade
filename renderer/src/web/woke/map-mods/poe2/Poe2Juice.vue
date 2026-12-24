@@ -1,7 +1,7 @@
 <template>
-  <!-- Map mods' Juice tab in PoE 2 (Guy's pick B, 2026-12-01): pick what you
-       want more of, see the tablet mods that give it and the waystone mods
-       that add the same reward. The Ctrl+Space juice advisor's lists
+  <!-- Map mods' Juice tab in PoE 2: pick what you want more of, see the
+       tablet mods that give it and the waystone mods that add the same
+       reward. The Ctrl+Space juice advisor's lists
        (search/poe2/juice-plan.ts), rated like the other tabs. -->
   <div :class="$style.juice" data-testid="poe2-juice">
     <div :class="$style.tools" data-testid="poe2-juice-goals">

@@ -7,16 +7,12 @@ import type { Logger } from '../RemoteLogger'
 import type { GameWindow } from '../windowing/GameWindow'
 import { deleteBuild, duplicateBuild, importBuild, listBuilds, moveBuild, moveBuildFolder, openBuild, readBuild, renameBuild, restoreBuild, saveLiveBuild, showBuild } from './pob-builds'
 import { timelessRewrites } from './pob-timeless'
-import { listFilters, readFilter, writeFilter, showFilterFolder, listSounds, readSound, installSound } from './loot-filter'
-import { downloadNeverSink2, latestNeverSink2, pruneNeverSink2, readNeverSink2 } from './poe2/neversink'
-import { ScreenScanner, MAP_SCAN, ESSENCE_SCAN, RUNESHAPE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods, readTooltipByCursor, setRuneshapeArea } from './map-scan'
+import { listFilters, readFilter, filterUnlisted, writeFilter, showFilterFolder, listSounds, readSound, installSound } from './loot-filter'
+import { ScreenScanner, ESSENCE_SCAN, RUNESHAPE_SCAN, ensureOcr, readAllEssenceLabels, readAreaMods, readTooltipByCursor, setRuneshapeArea } from './map-scan'
 import { combinationsRegion } from './runeshape-vision'
 import { WokeHoverTracker } from './hover'
-import { readStashTab } from './stash-read'
-import { StashWatch } from './stash-watch'
 import { TreeOverlay } from './tree-overlay'
 import { ATLAS_FIT, ATLAS_PICTURE_FIT } from './tree-fit'
-import { perfRecord } from './perf'
 import type { OverlayWindow } from '../windowing/OverlayWindow'
 import type { GameLogWatcher } from '../host-files/GameLogWatcher'
 import { readGameLogTail } from './game-log-tail'
@@ -33,7 +29,6 @@ import { browsePath, openTextFile, pathStat, saveTextFile } from './settings-fil
 import { cachedLiveData, checkLiveData } from './live-data'
 import { initPersonal } from './personal'
 import { guessUnidArt, cursorInScreenPixels } from './unid-art'
-import { initClaudeLink } from './claude-link'
 import { userIssue } from './crash-reports'
 import { tradeTraffic } from './trade-traffic'
 import { tradeAllowance } from './trade-allowance'
@@ -58,14 +53,11 @@ const handlers: Partial<WokeHandlers> = {
   'filter-list': listFilters,
   'filter-read': readFilter,
   'filter-write': writeFilter,
+  'filter-unlisted': async (args) => await filterUnlisted(args),
   'filter-folder': showFilterFolder,
   'filter-sounds': listSounds,
   'filter-sound-read': readSound,
   'filter-sound-install': installSound,
-  'ns2-latest': async () => await latestNeverSink2(),
-  'ns2-download': downloadNeverSink2,
-  'ns2-read': readNeverSink2,
-  'ns2-prune': pruneNeverSink2,
   'perf-stats': async () => perfSnapshot(),
   'ocr-check': async () => await ensureOcr(),
   'hotkey-failures': async () => hotkeyFailures(),
@@ -114,7 +106,7 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
   // library) instead of a stale copy in a default folder.
   poeWindow.onAttach(() => { gameLog.gameStarted().catch(() => {}) })
   let runeshapeScanner: ScreenScanner | null = null
-  for (const kind of [MAP_SCAN, ESSENCE_SCAN, RUNESHAPE_SCAN]) {
+  for (const kind of [ESSENCE_SCAN, RUNESHAPE_SCAN]) {
     const scanner = new ScreenScanner(server, logger, poeWindow, kind)
     if (kind === RUNESHAPE_SCAN) runeshapeScanner = scanner
     const topic = kind.topic
@@ -126,10 +118,9 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
     })
     registerWokeHandler(`${topic}-stop`, async () => scanner.stop())
     registerWokeHandler(`${topic}-reread`, async () => scanner.reread())
-    registerWokeHandler(`${topic}-status`, async () => ({ running: scanner.isRunning, paused: scanner.isPaused, rolling: scanner.isRolling, auto: scanner.isAuto }))
+    registerWokeHandler(`${topic}-status`, async () => ({ running: scanner.isRunning, paused: scanner.isPaused, auto: scanner.isAuto }))
     registerWokeHandler(`${topic}-auto-start`, async () => await scanner.autoStart())
     registerWokeHandler(`${topic}-auto-stop`, async () => scanner.autoStop())
-    if (kind.canRoll && topic === 'map-scan') registerWokeHandler('map-scan-roll', async () => await scanner.roll())
   }
   registerWokeHandler('essence-scan-once', async () => await readAllEssenceLabels(poeWindow))
   // Expedition Solver's scan area: set by hand, or back to the built-in place.
@@ -148,20 +139,6 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
     return { x: (p.x - b.x) / b.width, y: (p.y - b.y) / b.height }
   })
   registerWokeHandler('area-mods-read', async (args) => await readAreaMods(poeWindow, Number(args?.delayMs) || 0))
-  const stashWatch = new StashWatch(() => {
-    server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'stash-clear', data: null } })
-  })
-  registerWokeHandler('stash-read', async () => {
-    const { width, height } = poeWindow.bounds
-    if (!width || !height) return { found: false }
-    const t0 = performance.now()
-    const res = readStashTab(poeWindow.screenshot(), width, height)
-    perfRecord('Stash outlines: read', performance.now() - t0)
-    if (res.found) stashWatch.start()
-    return res
-  })
-  registerWokeHandler('stash-watch-stop', async () => { stashWatch.stop(); return null })
-
   // The trade allowance from the site's own replies (trade-allowance.ts):
   // price checks through the proxy and the PoE 2 stash sync, both games.
   tradeTraffic.listen((kind, status, headers, tag) => { tradeAllowance.record(kind, status, headers, { source: 'overlay', tool: tag.tool, category: tag.type }) })
@@ -191,7 +168,7 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
   registerWokeHandler('atlas-shot-points', async (args) => { atlasShots.setPoints(args); return null })
   registerWokeHandler('atlas-shot-read', async (args) => atlasShots.readImage(args, ATLAS_PICTURE_FIT))
 
-  // The stash reader: off unless the player turned it on (or personal.flag).
+  // The stash reader: on unless the player turned it off, silent until they sign in.
   // Off, nothing is registered but these three answers.
   const personalOps = new Set<WokeOp>()
   const personal = initPersonal({
@@ -214,23 +191,7 @@ export function initWoke (server: ServerEvents, logger: Logger, poeWindow: GameW
   registerWokeHandler('personal-flag', async () => personal.state())
   registerWokeHandler('personal-set', async (args) => await personal.setOn(args?.on === true))
   registerWokeHandler('experimental-set', async (args) => {
-    const unlocked = args?.unlocked === true
-    if (!unlocked) await claudeLink.turnOff()
-    return await personal.setUnlocked(unlocked)
-  })
-
-  // The Claude link: read-only calls into the same handlers the overlay uses.
-  const claudeLink = initClaudeLink({
-    server,
-    logger,
-    register: registerWokeHandler,
-    op: async (op, args) => {
-      const handler = Object.prototype.hasOwnProperty.call(handlers, op)
-        ? handlers[op as WokeOp] as ((args: unknown) => Promise<unknown>) | undefined
-        : undefined
-      if (!handler) throw new Error(`Not available now: ${op}`)
-      return await handler(args)
-    }
+    return await personal.setUnlocked(args?.unlocked === true)
   })
 
   server.onEventAnyClient('CLIENT->MAIN::woke-request', ({ id, op, args }) => {

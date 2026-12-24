@@ -1,6 +1,6 @@
-// Guy's pick C1 (2026-12-21): on a magic or rare item, the rarity chip's Normal
-// step prices its base as a white (mods off, item level and influence on), and
-// stepping on puts the item's own ticks back. PoE 2: poe2/white-route.test.ts.
+// On a magic or rare item, the rarity chip's Normal step prices its base as a
+// white (mods off, item level and influence on), and stepping on puts the
+// item's own ticks back. PoE 2: poe2/white-route.test.ts.
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { fixture, loadGameData, parseItem } from '../helpers/game-data'
 
@@ -15,7 +15,7 @@ import { createFilters } from '@/web/price-check/filters/create-item-filters'
 import { createPresets } from '@/web/price-check/filters/create-presets'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
-import { stepRarityChip, isWhiteRoute } from '@/web/woke/price-insight/white-route'
+import { stepRarityChip } from '@/web/woke/price-insight/white-route'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
@@ -38,7 +38,6 @@ describe('PoE 1: Normal on a rare prices its base as a white', () => {
     expect(before.length).toBeGreaterThan(0)
     stepRarityChip(item, filters, stats)
     expect(filters.rarity).toEqual({ value: 'normal', disabled: false })
-    expect(isWhiteRoute(filters)).toBe(true)
     expect(ticked(stats)).toEqual([])
     expect(filters.itemLevel?.disabled).toBe(false)
     expect(filters.searchRelaxed?.disabled ?? true).toBe(true)
@@ -48,7 +47,6 @@ describe('PoE 1: Normal on a rare prices its base as a white', () => {
 
     stepRarityChip(item, filters, stats)
     expect(filters.rarity).toEqual({ value: 'magic', disabled: false })
-    expect(isWhiteRoute(filters)).toBe(false)
     expect(ticked(stats)).toEqual(before)
   })
 
@@ -69,7 +67,6 @@ describe('PoE 1: Normal on a rare prices its base as a white', () => {
     const ilvl = filters.itemLevel?.disabled
     stepRarityChip(item, filters, stats)
     expect(filters.rarity?.value).toBe('magic')
-    expect(isWhiteRoute(filters)).toBe(false)
     expect(filters.itemLevel?.disabled).toBe(ilvl)
   })
 

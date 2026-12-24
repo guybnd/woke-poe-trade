@@ -1,5 +1,5 @@
-// Mouse shortcuts (WOKEPOET-1039): what mouse Back closes, and which rows a
-// paint-to-tick sweep covers.
+// Mouse shortcuts: what mouse Back closes, and which rows a paint-to-tick
+// sweep covers.
 import { describe, it, expect } from 'vitest'
 import { backAction, isBackClosable, type BackWidget } from '@/web/woke/ui/mouse-back-close'
 import { sweptRange, paintable } from '@/web/woke/price-insight/paint-tick'
@@ -36,8 +36,7 @@ describe('paint to tick', () => {
     expect(sweptRange(rows, 'c', 'z')).toEqual([])
   })
 
-  it('skips a mod taken off the item', () => {
-    expect(paintable({ removedMod: true } as StatFilter)).toBe(false)
+  it('skips an empty row', () => {
     expect(paintable({} as StatFilter)).toBe(true)
     expect(paintable(undefined)).toBe(false)
   })

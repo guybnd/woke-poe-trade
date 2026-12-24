@@ -1,6 +1,6 @@
 <template>
-  <!-- What a unique base can be (can-be.ts): the Alt+F card and the Loot
-       tab's row panel show the same list (Guy's layout A, 2026-11-30). -->
+  <!-- What a unique base can be (can-be.ts): the Loot tab's row panel show
+       the same list. -->
   <div :class="$style.uq" data-currency-card-uniques>
     <div :class="$style.uqRow" class="w-faint" aria-hidden="true" data-no-item-tip="column heads">
       <span /><span /><span :class="$style.head">Can be<WInfo :text="HELP" /></span><span :class="[$style.uqNum, $style.head]">Chance</span><span :class="[$style.uqNum, $style.head]">Price</span><span :class="$style.head">Step</span>
@@ -46,7 +46,7 @@
 <script setup lang="ts">
 import { lootToShown, lootUnit } from './loot-game'
 import { WIcon, WInfo, vItemTip } from '../ui'
-import { CSTEP_NAMES } from './currency-weights'
+import { CSTEP_NAMES } from './currency-settings'
 import type { CanBe } from './can-be'
 
 defineProps<{ rows: readonly CanBe[] }>()
@@ -60,7 +60,7 @@ const HELP = `Every unique this base can drop as, with its chance, price and the
 </script>
 
 <style module>
-/* Unique art is tall: a bigger box so it reads (Guy 2026-12-16). */
+/* Unique art is tall: a bigger box so it reads. */
 .uq { --w-icon-md: 28px; display: flex; flex-direction: column; gap: 1px; font-size: var(--w-fs-sm); }
 .uqRow { display: grid; grid-template-columns: 16px var(--w-icon-md) minmax(0, 1fr) auto 3.6em 3.6em; align-items: center; gap: 6px; padding: 1px 0; cursor: pointer; }
 .uqRow input { accent-color: #c8a565; margin: 0; }

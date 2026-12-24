@@ -37,6 +37,19 @@ for (const game of GAMES) {
   test(`${game}: the loot filter editor, page by page`, async ({ overlay, fakeApp }) => {
     test.setTimeout(400_000)
     const page = await editor(overlay, fakeApp, game)
+    // The Strictness that follows your maps, opened out.
+    const maps = page.locator('[data-loot-strict-maps]')
+    if (await maps.count()) {
+      await maps.click()
+      const follow = page.locator('[data-loot-strict-ladder]').getByRole('switch').first()
+      const off = await follow.getAttribute('aria-checked') !== 'true'
+      if (off) await follow.click()
+      await page.waitForTimeout(400)
+      await away(overlay)
+      await overlay.snap(`${game} filter follows maps`)
+      if (off) await follow.click()
+      await maps.click()
+    }
     const loot = await page.locator('[data-loot-class]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.lootClass!))
     for (const id of loot) {
       await page.locator(`[data-loot-class="${id}"]`).click()
@@ -62,6 +75,15 @@ for (const game of GAMES) {
       await overlay.snap(`${game} gear ${id}`)
     }
     for (const tab of ['Style', 'Preview', 'Legend', 'History', 'Price updates']) {
+      // A few changes of different kinds for it to list.
+      if (tab === 'History') {
+        await page.getByRole('tab', { name: /^Loot/ }).click()
+        await page.locator('[data-loot-class="gold"]').click()
+        await page.locator('[data-loot-gold-sound]').first().click()
+        await page.waitForTimeout(400)
+        await page.getByRole('slider', { name: 'Strictness' }).first().fill('3')
+        await page.waitForTimeout(600)
+      }
       await page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
       await page.waitForTimeout(1200)
       await away(overlay)
@@ -81,10 +103,10 @@ for (const game of GAMES) {
   // result is picked: it isn't the first one.
   const QUERIES: Record<Game, Array<[query: string, pick?: RegExp]>> = {
     poe1: [
-      ['mageblood'], ['mageblood vs headhunter'], ['item rarity 50'], ['ring mods', /Mods: ring/], ['onslaught', /keyword|what it means/i], ['anoint life', /Anoints: life/], ['2 div + 30c'],
+      ['mageblood'], ['mageblood vs headhunter'], ['movement speed 30'], ['ring mods', /Mods: ring/], ['onslaught', /keyword|what it means/i], ['anoint life', /Anoints: life/], ['2 div + 30c'],
       ['dps 45-87 1.5 + 10-20'], ['xp 92 t16'], ['headhunter history'], ['unique bow', /Unique bows/i], ['bow under 5 div'], ['lightning arrow', /^Lightning Arrow/], ['bow skills', /Bow skills\s*\d/],
       ['awakened enlighten', /drops from/], ['uber maven', /Uber Maven/], ['life leech', /keystone|notable/i], ['necromancer', /ascendancy/i], ['rustic sash', /Vendor: /], ['life ring', /to maximum Life/], ['cold to fire', /Cold Damage mod/],
-      ['aisling'], ['strand map', /cards/i], ['quality ring'], ['reload filter'], ['two-toned boots', /^Two-Toned Boots/], ['craicic chimeral'], ['regex movement speed 25'], ['trade ring 70 life 30 fire res']
+      ['aisling'], ['burial chambers', /cards/i], ['strand map', /cards/i], ['quality ring'], ['reload filter'], ['two-toned boots', /^Two-Toned Boots/], ['craicic chimeral'], ['regex movement speed 25'], ['trade ring 70 life 30 fire res']
     ],
     poe2: [
       ['mageblood'], ['headhunter vs ingenuity'], ['item rarity'], ['ring mods', /Mods: ring/], ['freeze', /keyword|what it means/i], ['anoint life', /Anoints: life/], ['2 div + 30 ex'],
@@ -108,6 +130,8 @@ for (const game of GAMES) {
     for (const [q, pick] of QUERIES[game]) {
       await box.fill(q)
       await overlay.page.waitForTimeout(900)
+      // Flips reads each currency's pairs first.
+      if (q === 'flip') await expect(panel).not.toContainText(/Reading each/, { timeout: 60_000 }).catch(() => {})
       if (pick) {
         const row = panel.locator('[data-search-palette] .w-scroll').first().getByRole('button', { name: pick }).first()
         if (await row.count()) await row.click()
@@ -122,7 +146,7 @@ for (const game of GAMES) {
 
 // Today's poe.ninja prices: the recording the checks use has only some items.
 async function livePoe1 (overlay: Overlay) {
-  const reply = await fetch('https://poe.ninja/poe1/api/economy/current/dense/overviews?league=Allflame')
+  const reply = await fetch('https://poe.ninja/poe1/api/economy/current/dense/overviews?league=Covens')
   if (!reply.ok) return
   const body = await reply.text()
   await overlay.page.route('**/dense/overviews*', route => route.fulfill({ contentType: 'application/json', body }))
@@ -184,7 +208,8 @@ test('poe2: a currency\'s own look, from Alt+F', async ({ overlay, fakeApp }) =>
   await overlay.boot({ game: 'poe2', patch: poe2League, widgets: [FILTER] })
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
   await overlay.copyItem(DIVINE, 'Alt + F')
-  const card = overlay.page.locator('[data-currency-card]')
+  await overlay.page.locator('[data-altf-goto]').click()
+  const card = overlay.page.locator('[data-currency-editor] [data-currency-card]')
   await card.locator('[data-currency-card-look]').click()
   await card.locator('[data-look-box] [data-look-box-size]').fill('24')
   await overlay.snap('poe2 look box')

@@ -47,6 +47,29 @@ export function slotsOf (item: CraftItem, rarity: Rarity = item.rarity) {
   return { limits, used, free: { prefix: Math.max(0, limits.prefix - used.prefix), suffix: Math.max(0, limits.suffix - used.suffix) } }
 }
 
+/** The least rarity with room for one more mod on that side: its own, else the one
+ *  adding it by hand makes it (Normal to Magic to Rare); null: no room even on a Rare.
+ *  `rare`: a mod only a Rare can have (a bone's, a Bloodmark's). */
+export function rarityFor (item: CraftItem, side: Gen, rare = false): Rarity | null {
+  const up: Rarity[] = magicOnly(item.kind) ? ['normal', 'magic'] : ['normal', 'magic', 'rare']
+  const at = up.indexOf(item.rarity)
+  if (at < 0) return null
+  return up.slice(at).find((r) => {
+    const { free, used, limits } = slotsOf(item, r)
+    // The other side's mods must fit it too (fractured ones stay on a Normal item).
+    const other = side === 'prefix' ? 'suffix' : 'prefix'
+    return free[side] > 0 && (r === item.rarity || used[other] <= limits[other]) && (!rare || r === 'rare')
+  }) ?? null
+}
+
+/** One side's slots, for the pips. */
+export interface SlotUse { used: number, limit: number, full: boolean, text: string }
+export function slotUse (item: CraftItem): Record<Gen, SlotUse> {
+  const { used, limits } = slotsOf(item)
+  const of = (g: Gen) => ({ used: used[g], limit: limits[g], full: used[g] >= limits[g], text: `${used[g]}/${limits[g]}` })
+  return { prefix: of('prefix'), suffix: of('suffix') }
+}
+
 /** A ladder of one mod (same side, family and wording) and the chance of each tier. */
 export interface AddLine {
   gen: Gen
@@ -84,6 +107,9 @@ export interface Outcome {
   // What a PoE 1 bench mod on the item makes of this currency, in a few words ("keeps suffixes").
   says: string[]
 }
+
+/** The mods it can really add now: those with a chance. */
+export const addsOf = (o: Outcome) => [...o.adds.prefix, ...o.adds.suffix].filter(l => l.tiers.some(t => t.chance))
 
 interface State {
   free: Record<Gen, number>
@@ -561,8 +587,8 @@ export function essenceOutcome (item: CraftItem, pool: ModPool, essence: Essence
   if (sidesOf(essence).length > 1) o.notes.push(`Adds ${sidesOf(essence).map(g => `a ${g}`).join(' or ')} (${essence.text.replace(/\n/g, ' / ')}).`)
   if (magicOnly(item.kind)) return refuse(o, NO_RARE)
   if (item.game === 'poe2') {
-    // One essence modifier per item (Guy, 17 Dec).
-    // Alloys share the essences' table, so Craft counts them in this rule (open: the game's own rule isn't published).
+    // One essence modifier per item. Alloys share the essences' table, so Craft counts them in this rule (open: the
+    // game's own rule isn't published).
     if (hasEssenceMod(item, pool)) return refuse(o, 'The item already has an essence or alloy modifier: one per item.')
     const swap = POE2_SWAP_ESSENCE.test(essence.essence)
     const takes: Rarity = swap ? 'rare' : 'magic'

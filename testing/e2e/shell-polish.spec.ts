@@ -1,8 +1,8 @@
-// The app's shell in the game look (shell polish picks, 2026-12-19), both games:
-// a hotkey problem shows once, on the Toolkit icon (not also on the toolbar);
-// icon row icons sit in the game's bag slot with the one count badge; the
-// toolbar's grip and the icon row's tips name what each mouse gesture does;
-// What's new's Dismiss all sits in its card head, with no hint line.
+// The app's shell in the game look (shell polish picks), both games: a hotkey
+// problem shows once, on the Toolkit icon (not also on the toolbar); icon row
+// icons sit in the game's bag slot with the one count badge; the toolbar's grip
+// and the icon row's tips name what each mouse gesture does; What's new's
+// Dismiss all sits in its card head, with no hint line.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 
@@ -13,7 +13,7 @@ const slotArt = (overlay: Overlay, sel: string) => overlay.page.evaluate((s) => 
   const root = document.querySelector(s)
   if (!root) return 'missing'
   for (const el of [root, ...root.querySelectorAll('*')]) {
-    // The art sits on ::before since the smoked slot (pick A, 2026-12-20).
+    // The art sits on ::before since the smoked slot.
     for (const pseudo of [null, '::before']) {
       const bg = getComputedStyle(el, pseudo).backgroundImage
       if (/slot\.png/.test(bg)) return bg.match(/poe2?-ui/)?.[0] ?? bg

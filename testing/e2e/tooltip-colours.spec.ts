@@ -1,8 +1,7 @@
-// Coloured words in tooltips (Guy's tooltip colour picks, 2026-12-19,
-// WOKEPOET-1076): damage types, Life/Mana/ES and ailments in full colour,
-// buff keywords in gold, and an essence's gear groups as tags with art. PoE 2
-// with the Perfect Essence of Flames (Guy's screenshot), PoE 1 with
-// Dawnbreaker, a PoE 1 essence and Kongor's Onslaught.
+// Coloured words in tooltips: damage types, Life/Mana/ES and ailments in full
+// colour, buff keywords in gold, and an essence's gear groups as tags with
+// art. PoE 2 with the Perfect Essence of Flames, PoE 1 with Dawnbreaker, a
+// PoE 1 essence and Kongor's Onslaught.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 import type { Locator } from '@playwright/test'
@@ -18,6 +17,7 @@ async function palette (overlay: Overlay, game: 'poe1' | 'poe2') {
     if (!await box.isVisible()) await overlay.pressHotkey('Ctrl + Space')
     await expect(box).toBeFocused({ timeout: 1000 })
   }).toPass({ timeout: 15_000 })
+  await overlay.searchReady(game)
   return { panel, box }
 }
 

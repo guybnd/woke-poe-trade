@@ -1,12 +1,11 @@
-// The right-click menu's tier lines (Next tier up, All tiers) and remembered ticks.
+// A price check row's tiers (its tooltip's table) and remembered ticks.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadGameData, parseItem } from '../helpers/game-data'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
-import { boundAt, splitFilters } from '@/web/woke/price-insight/pseudo-split'
-import { tierLadder } from '@/web/woke/ui/tooltip/mod-tiers'
+import { lineLadder } from '@/web/woke/ui/tooltip/mod-tiers'
 import type { TierData } from '@/web/woke/ui/tooltip/mod-tiers'
 import { rowLadder } from '@/web/woke/price-insight/tier-ladder'
 
@@ -36,7 +35,7 @@ describe('tier ladder', () => {
   beforeAll(loadGameData)
 
   it("lists a ring's life tiers best first and marks the roll's tier", () => {
-    const ladder = tierLadder(DATA, 'Rings', '# to maximum Life', 64, 'prefix')!
+    const ladder = lineLadder(DATA, 'Rings', '# to maximum Life', [64], 'prefix')!
     expect(ladder.steps[ladder.mine - 1]).toMatchObject({ min: 55, max: 69 })
     expect(ladder.steps[0].min).toBeGreaterThan(69)
     // Best first, no tier repeated.
@@ -49,11 +48,6 @@ describe('tier ladder', () => {
     const total = all.find(f => f.statRef === '+# total maximum Life')!
     const ladder = rowLadder(DATA, item, total)!
     expect(ladder.mine).toBe(4)
-    const up = ladder.steps[1]
-    expect(boundAt(total, up.min, up.max)).toBe(up.min)
-    // The split row (one line per mod) has them too.
-    const row = splitFilters(total, all, item, 10)[0]
-    expect(rowLadder(DATA, item, row)?.mine).toBe(4)
   })
 
   it('gives none when the item shows a different tier than the data', () => {

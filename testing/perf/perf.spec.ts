@@ -21,10 +21,11 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const RESULTS = path.resolve(here, '../perf-results')
 const BUDGETS = path.join(here, 'budgets.json')
 // All JS (lazy chunks too): a fixed target (Guy raised 5120 to 5600 KB on
-// 2026-11-28, for the loot filter work, to 7000 KB on 2026-11-30 and to 7100 KB on 2026-12-17 and to 7500 KB on 2026-12-20: the
+// 2026-11-28, for the loot filter work, to 7000 KB on 2026-11-30 and to 7100 KB on 2026-12-17 and to 7500 KB on 2026-12-20;
+// trimmed to 7000 KB on 2026-12-23, when eight packages left: the
 // headroom is for PoE 2's lazy chunks, which PoE 1 never loads). Startup JS
 // is the strict one.
-const ALL_JS_TARGET_KB = 7500
+const ALL_JS_TARGET_KB = 7000
 const RENDERER_DIST = path.resolve(here, '../../renderer/dist')
 
 const WINDOW_MS = 10_000
@@ -176,7 +177,7 @@ test('every module on: startup, a map, a price check, memory', async ({ overlay,
   // ---- memory ----
   fakeApp.focusGame(true)
   await page.waitForTimeout(500)
-  // Map scan, essence scan and death recap load theirs on first use.
+  // Essence scan and Sessions load theirs on first use.
   record('memory.ocrWorkers', 'OCR workers loaded (no scan used yet)', fakeApp.ocrWorkers(), '', 'count')
   record('memory.heap', 'Overlay JS heap after GC', await heapAfterGc(cdp), 'MB', 'size')
   const m = await cdpMetrics(cdp)

@@ -76,18 +76,18 @@ export function saleName (s: Pick<Sale, 'name' | 'typeLine' | 'stack' | 'gemLeve
   return `${s.stack > 1 ? `${s.stack} × ` : ''}${base}${gem}`
 }
 
-// The Holdings chart card's name for a sale (Guy, 2026-11-25): a rare's own
-// name ("Doom Gambit") says nothing there, so magic and rare items show their
-// base ("Sapphire Ring"), without a magic item's affixes. The rest as saleName.
+// The Holdings chart card's name for a sale: a rare's own name ("Doom Gambit")
+// says nothing there, so magic and rare items show their base ("Sapphire
+// Ring"), without a magic item's affixes. The rest as saleName.
 export function saleBaseName (s: Pick<Sale, 'name' | 'typeLine' | 'baseType' | 'stack' | 'gemLevel' | 'quality' | 'frameType'>): string {
   // A blighted map keeps "Blighted", which the API's baseType leaves out.
   if ((s.frameType === 1 || s.frameType === 2) && s.baseType) return `${s.stack > 1 ? `${s.stack} × ` : ''}${mapBase(s)}`
   return saleName(s)
 }
 
-// One dim fact beside a magic or rare sale's base in the chart card (Guy's
-// pick C, 2026-11-25): its map tier, else 5 or 6 links, else corrupted, else
-// its item level. Nothing for the rest, whose name says enough.
+// One dim fact beside a magic or rare sale's base in the chart card: its map
+// tier, else 5 or 6 links, else corrupted, else its item level. Nothing for
+// the rest, whose name says enough.
 export function saleFact (s: Pick<Sale, 'frameType' | 'mapTier' | 'links' | 'corrupted' | 'ilvl'>): string {
   if (s.frameType !== 1 && s.frameType !== 2) return ''
   if (s.mapTier) return `T${s.mapTier}`

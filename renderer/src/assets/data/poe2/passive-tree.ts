@@ -1,6 +1,6 @@
 // PoE 2's passive tree and ascendancies, read from data/poe2/passive-tree.json
-// (built from GGG's export by scripts/build-poe2-tree.mjs, WOKEPOET-801).
-// Groundwork for PoE 2 builds (WOKEPOET-735): nothing draws it yet.
+// (built from GGG's export by scripts/build-poe2-tree.mjs). Groundwork for PoE
+// 2 builds: nothing draws it yet.
 //
 // PoE 2 only: the file is fetched the first time a PoE 2 tool asks, never in
 // PoE 1. Import this module dynamically so PoE 1's startup JS doesn't carry it.

@@ -9,7 +9,6 @@ import { gearClassOf } from './gear-classes2'
 export type Slot = 'Helmet' | 'Body' | 'Gloves' | 'Boots' | 'Shield' | 'Quiver' | 'Ring' | 'Amulet' | 'Belt' | '1H' | '2H' | 'Caster' | 'Bow'
 export type Defence = 'AR' | 'EV' | 'ES' | 'AR/EV' | 'AR/ES' | 'EV/ES' | 'Ward' | 'All'
 
-export const SLOTS: Slot[] = ['Helmet', 'Body', 'Gloves', 'Boots', 'Shield', 'Quiver', 'Ring', 'Amulet', 'Belt', '1H', '2H', 'Caster', 'Bow']
 export const DEFENCES: Defence[] = ['AR', 'EV', 'ES', 'AR/EV', 'AR/ES', 'EV/ES', 'Ward']
 // What each defence asks of you, to match a build's main attribute.
 export const DEFENCE_ATTR: Record<Defence, string> = { 'AR': 'Str', 'EV': 'Dex', 'ES': 'Int', 'AR/EV': 'Str/Dex', 'AR/ES': 'Str/Int', 'EV/ES': 'Dex/Int', 'Ward': 'Dex/Int', 'All': 'All' }
@@ -52,13 +51,6 @@ const ARMOUR_CLASS: Record<string, string> = {
   'Belt': 'Belts'
 }
 
-// The picker's kinds, grouped, with the game's category names.
-export const KIND_GROUPS: Array<{ label: string, kinds: Array<{ category: string, label: string }> }> = [
-  { label: 'Armour', kinds: [{ category: 'Helmet', label: 'Helmets' }, { category: 'Body Armour', label: 'Body' }, { category: 'Gloves', label: 'Gloves' }, { category: 'Boots', label: 'Boots' }, { category: 'Shield', label: 'Shields' }] },
-  { label: 'Jewellery', kinds: [{ category: 'Ring', label: 'Rings' }, { category: 'Amulet', label: 'Amulets' }, { category: 'Belt', label: 'Belts' }, { category: 'Quiver', label: 'Quivers' }] },
-  { label: 'One hand', kinds: [{ category: 'Claw', label: 'Claws' }, { category: 'Dagger', label: 'Daggers' }, { category: 'Rune Dagger', label: 'Rune daggers' }, { category: 'One-Handed Sword', label: 'Swords' }, { category: 'One-Handed Axe', label: 'Axes' }, { category: 'One-Handed Mace', label: 'Maces' }, { category: 'Sceptre', label: 'Sceptres' }, { category: 'Wand', label: 'Wands' }] },
-  { label: 'Two hand', kinds: [{ category: 'Bow', label: 'Bows' }, { category: 'Staff', label: 'Staves' }, { category: 'Warstaff', label: 'Warstaves' }, { category: 'Two-Handed Sword', label: 'Swords' }, { category: 'Two-Handed Axe', label: 'Axes' }, { category: 'Two-Handed Mace', label: 'Maces' }] }
-]
 // Defence colours, as the game draws armour, evasion and energy shield.
 export const DEFENCE_COLOURS: Record<string, string> = { AR: '#d0503c', EV: '#4caf50', ES: '#5a8cff', Ward: '#c8a050' }
 
@@ -119,8 +111,8 @@ function cacheNow (): Map<string, BaseInfo> {
 }
 
 // Bases that only exist as one unique (poewiki: can't drop as a base, the
-// unique can't be bricked into one). They have no art of their own, so
-// they show the unique's (Guy, 2026-12-01).
+// unique can't be bricked into one). They have no art of their own, so they
+// show the unique's.
 export const UNIQUE_ONLY: Readonly<Record<string, string>> = { 'Ring': 'Kalandra\'s Touch', 'Ruby Amulet': 'Star of Wraeclast' }
 
 export function baseInfo (name: string): BaseInfo {

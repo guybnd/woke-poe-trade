@@ -1,9 +1,9 @@
-// Item pickers (Guy's picks, 21 Dec 2026): items whose worth is in which of a
-// short, known list they rolled get a picker in the price check in place of
-// those rows, the way PoE 2's Mageblood has its lookup (poe2/mageblood.ts).
-// A Thread of Hope's ring, an Impossible Escape's keystone, a Forbidden
-// jewel's notable by class, a cluster jewel's notables from its enchant's
-// pool, a Kulemak unique's mods from its own pool...
+// Item pickers: items whose worth is in which of a short, known list they
+// rolled get a picker in the price check in place of those rows, the way PoE
+// 2's Mageblood has its lookup (poe2/mageblood.ts). A Thread of Hope's ring,
+// an Impossible Escape's keystone, a Forbidden jewel's notable by class, a
+// cluster jewel's notables from its enchant's pool, a Kulemak unique's mods
+// from its own pool...
 //
 // This file is the search side, with no data loading, so tests and the
 // request build use it alone: which items get which picker, which of their

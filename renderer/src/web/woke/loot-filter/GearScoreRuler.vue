@@ -1,9 +1,9 @@
 <template>
-  <!-- The Gear score ruler on the one ruler (LootRuler, Guy's pick A "Track
-       and tags", 2026-11-30): Hidden, Small, Normal, Big and Beam as
-       stretches by points, a gold handle on each join (the line, then where
-       Normal, Big and Beam start), its points under it to click and type. A
-       drag only moves the ruler; the setting changes once, on release. -->
+  <!-- The Gear score ruler on the one ruler (LootRuler): Hidden, Small,
+       Normal, Big and Beam as stretches by points, a gold handle on each
+       join (the line, then where Normal, Big and Beam start), its points
+       under it to click and type. A drag only moves the ruler; the setting
+       changes once, on release. -->
   <div :class="$style.ruler" role="group" aria-label="Where each gear step starts" data-gear-ruler>
     <LootRuler ref="lr" :segs="segs" :joins="joins">
       <button v-for="h in handles" :key="h.key" type="button" role="slider" :class="[$style.handle, { [$style.drag]: drag?.key === h.key }]" :style="{ left: `${x(h.p)}%` }"

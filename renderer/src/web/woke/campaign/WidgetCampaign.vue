@@ -32,7 +32,7 @@
             </div>
             </div>
           </div>
-          <!-- PoE 2's route is still loading: grey rows in the steps' place (pick C1). -->
+          <!-- PoE 2's route is still loading: grey rows in the steps' place. -->
           <div v-else-if="routeLoad === 'loading'" :class="$style.steps" data-testid="campaign-route-loading">
             <div :class="$style.actHead"><span>&nbsp;</span></div>
             <div :class="$style.prog" />
@@ -46,8 +46,8 @@
           <div v-if="note" :class="$style.callout" class="whitespace-pre-wrap">{{ note }}</div>
           <!-- 3.30 Wickerman module: the Viscera this zone's boss drops (remove with the league). -->
           <CampaignViscera v-if="wickermanOn" :zone="s.zone" :act="areaAct" />
-          <!-- The Run timer strip's look: same labels, order and colours (pick C6).
-               The line opens Splits; Splits and Runs open their tabs (pick B). -->
+          <!-- The Run timer strip's look: same labels, order and colours. The line
+               opens Splits; Splits and Runs open their tabs. -->
           <div v-if="timer" class="flex items-center gap-1.5" :class="[$style.build, $style.runLine]" data-testid="campaign-run-line">
             <button type="button" class="flex items-center gap-1.5 min-w-0" :class="$style.runOpen" title="Open your splits" @click="openRuns('splits')">
               <span :class="$style.k">Run</span><span class="w-num">{{ formatClock(timer.total) }}</span>
@@ -61,7 +61,7 @@
             <button type="button" class="w-icon-btn" :class="$style.textBtn" data-run-open="history" title="Past runs" @click="openRuns('history')">
               <i class="fas fa-list text-xs" /> Runs<span v-if="timer.runs" class="w-faint w-num">{{ timer.runs }}</span></button>
           </div>
-          <!-- No run going: your best and past runs stay one click away (pick N1). -->
+          <!-- No run going: your best and past runs stay one click away. -->
           <div v-else-if="idle" class="flex items-center gap-1.5" :class="[$style.build, $style.runLine]" data-testid="campaign-run-idle">
             <template v-if="idle.runs">
               <span :class="$style.k">No run going</span>
@@ -87,7 +87,7 @@
               <i class="fas fa-exchange-alt text-xs" /> {{ otherChar.charName }}
             </button>
           </div>
-          <!-- What the wheel and step keys do, with the keys you set (pick C5). -->
+          <!-- What the wheel and step keys do, with the keys you set. -->
           <div v-if="expanded" :class="$style.keys" class="w-faint" data-testid="campaign-keys">
             <span><span :class="$style.glyph" v-html="MOUSE_GLYPHS.wheel" /> Step</span>
             <span v-if="config.hotkeyPrev || config.hotkeyNext"><WKbd v-if="config.hotkeyPrev" :keys="config.hotkeyPrev" /> <WKbd v-if="config.hotkeyNext" :keys="config.hotkeyNext" /> Step</span>
@@ -135,7 +135,7 @@ import { emitStepChange } from './step-bus'
 import type { StepChange } from './step-bus'
 import { addQuestPoints, emptyState, markStepStart, migrateCampaign, migrateFoldedCrafts, parseHotkeyTarget, saveCharacter, shouldSwitch, stepTook, switchCharacter } from './widget'
 import type { CampaignWidget } from './widget'
-import { actProgress, advanceOnEnter, advanceOnKill, enterListedZone, nextTownTrip, stepAfterTrip, skipTicked, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, stepInLateActs, upcoming, xpState } from './route-parse'
+import { actProgress, advanceOnEnter, advanceOnKill, enterListedZone, nextTownTrip, stepAfterTrip, skipTicked, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, stepInLateActs, stepNear, upcoming, xpState } from './route-parse'
 import { DEFAULT_ROUTE_OPTIONS } from './route-parse'
 import type { Route, RouteStep } from './route-parse'
 import { POE1_CAMPAIGN, loadCampaignGame, progressFor } from './campaign-game'
@@ -236,7 +236,23 @@ watch(() => game.value?.lateActs?.(), (now) => {
   for (const c of [p, ...Object.values(p.chars ?? {})]) { c.state.listDone = []; c.state.townTrip = undefined }
   if (!now) return
   for (const c of [p, ...Object.values(p.chars ?? {})]) {
-    const step = stepInLateActs(route.value, c.step, c.state.areaId)
+    const step = stepInLateActs(route.value, c.step, c.state.areaId, game.value?.actOf(c.state.areaId))
+    if (step === c.step) continue
+    c.step = step
+    c.state.stepStarts = {}
+  }
+  lastOwn.charName = ''
+}, { immediate: true })
+
+// A new edition of PoE 2's guide has other step numbers: each character's place
+// is found again by the zone they were last in.
+watch(() => game.value?.edition?.(), (now) => {
+  const p = P()
+  if (!now || now === p.edition) return
+  p.edition = now
+  for (const c of [p, ...Object.values(p.chars ?? {})]) {
+    if (!c.step || !c.state.areaId) continue
+    const step = stepNear(route.value, c.step, c.state.areaId)
     if (step === c.step) continue
     c.step = step
     c.state.stepStarts = {}
@@ -376,7 +392,7 @@ const xpPenalty = computed(() => (!game.value?.levelPill && s.value.level != nul
   : null)
 // The pill beside your level: band and gap, whichever game.
 const xp = computed(() => levelPill.value ?? xpPenalty.value)
-// The square chip's words (pick C4); the full sentence is the hover.
+// The square chip's words; the full sentence is the hover.
 const xpChip = computed(() => {
   if (levelPill.value) return levelPill.value.chip
   return xpPenalty.value ? xpChipText(xpPenalty.value) : ''
@@ -479,7 +495,7 @@ const idle = computed(() => {
 const dockShow = computed(() => !s.value.asleep && (
   (areaAct.value != null && (current.value != null || areaAct.value === 11)) ||
   // PoE 2's route still loading or failed, last seen in a campaign zone: the
-  // icon stays, with grey rows or Try again (pick C1). Maps and hideouts don't.
+  // icon stays, with grey rows or Try again. Maps and hideouts don't.
   (routeLoad.value !== 'ok' && /^[GP]\d/i.test(s.value.areaId ?? ''))))
 // Ticks only while the card is open, or the icon shows a pinned time.
 onUnmounted(tickWhile(() => cardShown.value || (dockShow.value && pinsTick(props.config.pins)), () => { now.value = Date.now() }, 1000))
@@ -631,7 +647,7 @@ function apply (ev: LogEvent, at: number): boolean {
     state.className = ev.className
     state.level = ev.level
     remember()
-  }
+  } else return false
   return true
 }
 
@@ -772,12 +788,12 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 </script>
 
 <style module>
-/* The XP chip: the app's square chip with a dot in the band's colour (pick C4). */
+/* The XP chip: the app's square chip with a dot in the band's colour. */
 .xpChip { --band: var(--w-up); display: inline-flex; align-items: center; gap: 4px; margin-left: 2px; font-family: var(--w-num); color: var(--w-fg); cursor: help; }
 .xpChip[data-band="edge"] { --band: var(--w-warn); }
 .xpChip[data-band="penalty"] { --band: var(--w-down); color: var(--w-down); }
 .xpDot { width: 6px; height: 6px; border-radius: 50%; background: var(--band); flex: none; }
-/* The steps as a path (pick C2): a thin line joins the markers. */
+/* The steps as a path: a thin line joins the markers. */
 .rail { position: relative; display: flex; flex-direction: column; gap: 3px; }
 .rail::before { content: ''; position: absolute; left: 4.5px; top: 8px; bottom: 8px; width: 1px; background: var(--w-line); }
 .mk { position: relative; z-index: 1; flex: none; width: 10px; height: 1.4em; display: inline-flex; align-items: center; justify-content: center; }

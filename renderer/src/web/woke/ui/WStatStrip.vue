@@ -1,6 +1,6 @@
 <template>
-  <!-- A row of labelled numbers (round-2 polish, 19 Dec): small caption over
-       each value, one cell can be `big`. Replaces sentence summaries. -->
+  <!-- A row of labelled numbers (round-2 polish): small caption over each
+       value, one cell can be `big`. Replaces sentence summaries. -->
   <div :class="$style.strip" data-stat-strip>
     <div v-for="c in cells" :key="c.label" :class="[$style.cell, c.big && $style.big]" :title="c.title" :data-stat="c.label">
       <span :class="$style.label">{{ c.label }}</span>

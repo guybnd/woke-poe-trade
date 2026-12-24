@@ -22,7 +22,7 @@ describe('net worth docs per game', () => {
     activeGame.value = 'poe2'
     expect(netWorthDocs()).toBe('net-worth-poe2')
   })
-  it('stash gains (read by Session story) follow the game', async () => {
+  it('stash gains (read by Sessions) follow the game', async () => {
     activeGame.value = 'poe2'
     await stashGains('Standard')
     expect(calls[0]).toMatchObject({ collection: 'net-worth-poe2', key: 'Standard-gains' })

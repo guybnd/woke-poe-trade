@@ -7,7 +7,7 @@ import type { LookupContext } from '@/web/woke/search/lookups/types'
 
 const areas = JSON.parse(readFileSync(join(__dirname, '../../public/data/poe2/areas.json'), 'utf8')).areas as Record<string, AtlasArea>
 const towers = Object.values(areas).filter(a => a.tower && a.kind === 'map').map(a => a.name)
-const ctx: LookupContext = { price: () => null, items: [], tools: new Set(['woke-session-story']), divine: null, now: 0, league: null }
+const ctx: LookupContext = { price: () => null, items: [], tools: new Set(['woke-session-analytics']), divine: null, now: 0, league: null }
 const map = (key: string, name: string, areaLevel: number, league = 'Dawn', enteredAt = 1): AtlasMap => ({ key, name, areaLevel, league, enteredAt })
 const maps = [
   map('MapAlpineRidge:1', 'Alpine Ridge', 79),
@@ -33,6 +33,12 @@ describe('PoE 2 atlas progress', () => {
     expect(p.towerRuns).toBe(5)
     expect(p.towersLeft).not.toContain('Bluff')
     expect(p.towersLeft.length).toBeGreaterThan(0)
+  })
+  it('counts a map once when a patch renamed it between two runs', () => {
+    // MapMezzanine was "Decay" in 1.0.0.2 and is "Mezzanine" since 1.0.0.5.3.
+    const p = atlasProgress([map('MapMezzanine:1', 'Decay', 70), map('MapMezzanine:2', 'Mezzanine', 71), map('MapDecay:3', 'Decay', 70)], 'Dawn', id => areas[id], towers)
+    expect(p.maps).toBe(3)
+    expect(p.distinct).toBe(2)
   })
   it('"atlas" and "towers" answer; a card says when nothing is logged', () => {
     expect(asksForAtlas('atla')).toBe(true)

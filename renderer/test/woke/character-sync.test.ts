@@ -398,8 +398,8 @@ describe('socket colours', () => {
 describe('gemHave', () => {
   it('says what you socket for the gem tooltip', async () => {
     const { characterStatus, gemHave } = await import('@/web/woke/pob-builds/character')
-    const { personalOn } = await import('@/web/woke/personal')
-    personalOn.value = true
+    const { takePersonal } = await import('@/web/woke/personal')
+    takePersonal({ on: true, signedIn: true })
     characterStatus.value = {
       snapshot: { version: 2, account: 'a', readAt: 0, character: { name: 'whekq', league: 'Covens', class: 'Gladiator', level: 81 }, gear: [], gems: [{ slot: 'Helmet', gems: [{ name: 'Elemental Hit', level: 19, quality: 5, support: false, colour: 'G' }] }], tree: { nodes: [], clusterNodes: [], masteries: {}, jewels: [] } },
       error: null,

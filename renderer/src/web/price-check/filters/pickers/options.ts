@@ -50,10 +50,6 @@ const NUM = /\((-?[\d.]+)-(-?[\d.]+)\)|(-?[\d.]+)/g
 function lowRoll (line: string) {
   return line.replace(NUM, (_m, lo: string | undefined, _hi, n: string | undefined) => lo ?? n ?? '')
 }
-// "(28-56)% increased X" -> "#% increased X": the line as its stat reads.
-export function lineRef (line: string) {
-  return line.replace(NUM, '#')
-}
 
 /** A mod's lines as trade filters, or null when a line has no stat. */
 export function modFilters (lines: readonly string[]): PickFilter[] | null {
@@ -193,7 +189,7 @@ export async function pickList (kind: PickerKind, item: ParsedItem, notableLines
     case 'keystone': {
       const opts = statOptions(STATS_ITERATOR('can be Allocated'), s => /^Passive(s| Skills) in Radius of .+ can be Allocated/.test(s.ref),
         (_s, text) => /Radius of (.+?) can be/.exec(text)?.[1] ?? text).sort(byLabel)
-      // Each keystone's icon and lines from the tree (Guy's art pick): the option is its node.
+      // Each keystone's icon and lines from the tree: the option is its node.
       const tree = await loadTree()
       return plain(opts.map(o => {
         const id = Number(/[#|](\d+)$/.exec(o.key)?.[1])

@@ -22,8 +22,3 @@ function searchPage (league: string, { host = INTL_SITE, poe2 = isPoe2Data() }: 
 export function tradeSearchUrl (league: string, body: object, opts: TradeUrlOptions = {}): string {
   return `${searchPage(league, opts)}?q=${encodeURIComponent(JSON.stringify(body))}`
 }
-
-// A search the trade site already ran, by the id it gave.
-export function tradeResultUrl (league: string, id: string, opts: TradeUrlOptions = {}): string {
-  return `${searchPage(league, opts)}/${id}`
-}

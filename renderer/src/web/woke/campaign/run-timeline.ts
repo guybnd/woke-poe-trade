@@ -5,8 +5,8 @@
 // Pure functions here; WidgetRunTimer records and RunReview shows.
 
 import type { CampaignRun } from './run-timer'
-import { LOG_OPENING, POE1_TIMELINE, afkLine } from './run-timer'
-import { isTownLike, parseLogLine, slainName } from './log-parse'
+import { POE1_TIMELINE } from './run-timer'
+import { isTownLike, parseLogLine } from './log-parse'
 import { formatClock } from '../ui/format'
 
 export const TIMELINE_COLLECTION = 'run-timeline'
@@ -200,7 +200,10 @@ export function rebuildTimeline (run: CampaignRun, raw: Array<{ line: string, at
   const runMs = wallToRun(run, lines)
   let level: number | null = null
   let pastAct1 = false
-  for (const { line, at, ev, entered, end } of lines) {
+  let lastAt: number | null = null
+  for (const { at, ev, entered, end } of lines) {
+    const prevAt = lastAt
+    lastAt = at
     if (ev?.kind === 'area') {
       // The start area after act 1 is a new character (walking back to it
       // in act 1 isn't), the same rule as the live timer.
@@ -214,11 +217,14 @@ export function rebuildTimeline (run: CampaignRun, raw: Array<{ line: string, at
         level = ev.level
         recordStep(tl, { kind: 'level', level: ev.level }, runMs(at), at)
       }
-    } else if (run.charName && slainName(line) === run.charName) recordStep(tl, { kind: 'death' }, runMs(at), at)
-    else if (!ev) {
-      // AFK ends with the game: the next start never says it's off.
-      const afk = line.includes(LOG_OPENING) ? false : afkLine(line)
-      if (afk != null) recordStep(tl, { kind: 'afk', on: afk }, runMs(at), at)
+    } else if (ev?.kind === 'death') {
+      if (run.charName && ev.charName === run.charName) recordStep(tl, { kind: 'death' }, runMs(at), at)
+    } else if (ev?.kind === 'afk') recordStep(tl, { kind: 'afk', on: ev.on }, runMs(at), at)
+    else if (ev?.kind === 'opening') {
+      // AFK ends with the game, at its last line: the next start never says
+      // it's off, and the time closed isn't AFK.
+      const closed = Math.max(prevAt ?? at, tl.lastAt)
+      recordStep(tl, { kind: 'afk', on: false }, runMs(closed), closed)
     }
   }
   return tl
@@ -404,8 +410,8 @@ export function townSec (visits: ZoneVisit[]): number {
   return visits.reduce((s, v) => s + (v.town ? v.dur ?? 0 : 0), 0)
 }
 
-// The line under the Timeline's bars when no block is pointed at (pick R3):
-// the run's own totals, "22 zones · 3:10 in town · ☠ 2".
+// The line under the Timeline's bars when no block is pointed at: the run's
+// own totals, "22 zones · 3:10 in town · ☠ 2".
 export function idleSummary (visits: ZoneVisit[] | null, deaths: number | null): string {
   if (!visits) return ''
   const zones = new Set(visits.filter(v => !v.town).map(v => v.areaId)).size

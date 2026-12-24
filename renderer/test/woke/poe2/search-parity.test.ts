@@ -1,7 +1,7 @@
-// Ctrl+Space and item tooltip parity fixes for PoE 2 (parity audit, 2026-12-12):
-// traps as gear (CS-7), 1.0's gear words in mod tiers, the league's day (CS-9),
-// where a unique comes from in its tooltip (CS-10), and 1.0's act zones in the
-// campaign table (CS-3, CAMP-5).
+// Ctrl+Space and item tooltip parity fixes for PoE 2 (parity audit): traps as
+// gear (CS-7), 1.0's gear words in mod tiers, the league's day (CS-9), where a
+// unique comes from in its tooltip (CS-10), and 1.0's act zones in the campaign
+// table (CS-3, CAMP-5).
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -95,7 +95,10 @@ describe('PoE 2 campaign zones from the area table (CS-3, CAMP-5)', () => {
   const guide = read('campaign-route.json')
   const areas = read('areas.json').areas as Record<string, Poe2Area>
   const file = withZoneActs(guide, areas)
-  it('adds 1.0\'s zones in Acts 1-4 the guide lacks', () => {
+  it('has 1.0\'s zones the guide has no steps for, from the file or the table', () => {
+    const { G2_8a: gone, ...fewer } = guide.areas
+    expect(gone[0]).toBe('Deshar')
+    expect(withZoneActs({ ...guide, areas: fewer }, areas).areas.G2_8a?.[0]).toBe('Deshar')
     expect(file.areas.G2_8a?.[0]).toBe('Deshar')
     expect(file.areas.G3_15?.slice(0, 2)).toEqual(['Library of Kamasa', 3])
     expect(file.areas.G4_14?.[0]).toBe('Brinerot Cove')

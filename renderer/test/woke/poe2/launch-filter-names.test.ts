@@ -7,8 +7,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { droppedNames, filterNames, keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
 import type { FilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
-import { applyEdits2, defaultPoe2Loot, normalizePoe2Loot } from '@/web/woke/loot-filter/poe2/edits'
-import { poe2NameCheck } from '@/web/woke/loot-filter/poe2/names2'
+import { ruleBlocks } from '@/web/woke/loot-filter/rules'
+import { insertBuildBlocks } from '@/web/woke/loot-filter/build-rules'
+import { fixture, fixtureFiles } from '../../helpers/game-data'
 import { buildFilterNames, checkNotes, neverSinkNames } from '../../../scripts/build-poe2-filter-names.mjs'
 
 const DIR = path.join(__dirname, '../../../../testing/fixtures/filters/neversink2')
@@ -129,50 +130,37 @@ describe('PoE 2 filter names', () => {
     const shipped = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/filter-names.json'), 'utf8'))
     expect(readFilterNames(shipped) !== null).toBe(shipped.version !== null)
   })
-
-  it('is in every filter the app writes, and an own rule can name the new classes', () => {
-    const text = texts[1]
-    filterNames.value = launch(text)
-    const source = parseFilter(text)
-    const out = serializeFilter(applyEdits2(source, defaultPoe2Loot()))
-    expect(namesOf(out).classes.has('Shields')).toBe(false)
-    // NeverSink's own copy isn't touched.
-    expect(serializeFilter(source)).toBe(text)
-    expect(poe2NameCheck(source)('Class', 'Targes')).toBe(true)
-  })
 })
 
 describe('your own changes on top', () => {
   const text = texts[1]
   it('put no dropped name back, and follow a rename', () => {
-    filterNames.value = launch(text)
-    const source = parseFilter(text)
-    const s = defaultPoe2Loot()
+    const doc = parseFilter(text)
     const rule = (id: number, key: string, value: string) => ({ id, name: 'r', on: true, visibility: 'Show' as const, patch: {}, conditions: [{ key, op: '==', count: null, values: [value] }] })
-    s.gearRanks = { 'Sword Spear': 1 }
-    s.moves = [{ type: 'rr', base: 'Sword Spear', to: 't1_top' }]
-    s.rules = [rule(1, 'Class', 'Shields'), rule(2, 'BaseType', 'Sword Spear'), rule(3, 'BaseType', 'Never Was')]
-    const doc = applyEdits2(source, s)
-    const out = serializeFilter(doc)
-    const live = namesOf(out)
+    const rules = [rule(1, 'Class', 'Shields'), rule(2, 'BaseType', 'Sword Spear'), rule(3, 'BaseType', 'Never Was')]
+    insertBuildBlocks(doc, ruleBlocks(rules))
+    keepGameNames(doc, launch(text))
+    const live = namesOf(serializeFilter(doc))
     expect([live.classes.has('Shields'), live.bases.has('Sword Spear'), live.bases.has('Never Was')]).toEqual([false, false, false])
     // Two rules kept, in today's names.
     const mine = doc.blocks.filter(b => b.added && !b.disabled).map(b => b.conditions[0].values)
     expect(mine).toEqual([['Tower Shields', 'Crest Shields', 'Targes'], ['Bladed Spear']])
-    expect(s.rules[0].conditions[0].values).toEqual(['Shields'])
-  })
-
-  it('a rule NeverSink has switched off vouches for nothing', () => {
-    filterNames.value = launch(text)
-    const off = parseFilter(text.replace(/^Show/gm, '#Show'))
-    expect(poe2NameCheck(off)('BaseType', 'Never Was')).toBe(false)
-    expect(poe2NameCheck(parseFilter('#Show\n#\tBaseType == "Never Was"\n'))('BaseType', 'Never Was')).toBe(false)
+    expect(rules[0].conditions[0].values).toEqual(['Shields'])
   })
 
   it('says which names a saved filter lost', () => {
     expect(droppedNames(parseFilter(text))).toBe('')
     expect(droppedNames(parseFilter(text), launch(text))).toBe('Shields')
-    expect(normalizePoe2Loot({ ...defaultPoe2Loot(), savedNames: 'Shields' }).savedNames).toBe('Shields')
+  })
+
+  it('knows the class of every real PoE 2 item copy', () => {
+    const shipped = readFilterNames(JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/filter-names.json'), 'utf8')))!
+    const classes = fixtureFiles('poe2', '.txt')
+      .map(f => /^Item Class: (.+)$/m.exec(fixture(`poe2/${f}`))?.[1].trim())
+      .filter((c): c is string => Boolean(c))
+    expect(classes.length).toBeGreaterThan(40)
+    // The game's own class list has no Inscribed Ultimatums, though the copy says it.
+    expect([...new Set(classes)].filter(c => !shipped.classes.has(c))).toEqual(['Inscribed Ultimatums'])
   })
 })
 
@@ -236,9 +224,9 @@ describe('the names file build', () => {
     expect(file.classes).not.toContain('Shields')
   })
 
-  // Patch 1.0.1 (2026-12-17) renamed the Upgrading Forgemarks. NeverSink's
-  // 1.0.0c, still in players' caches, names the old ones, which the game now
-  // refuses; his 1.0.1 names the new ones (both blocks as he wrote them).
+  // Patch 1.0.1 renamed the Upgrading Forgemarks. NeverSink's 1.0.0c, still
+  // in players' caches, names the old ones, which the game now refuses; his
+  // 1.0.1 names the new ones (both blocks as he wrote them).
   it("1.0.1's real names file: a 1.0.0 filter's Crimson Forgemarks become Sanguar ones, and 1.0.1's stay", () => {
     const file = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/filter-names.json'), 'utf8'))
     const names = readFilterNames(file)!

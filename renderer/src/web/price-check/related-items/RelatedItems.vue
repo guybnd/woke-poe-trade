@@ -22,7 +22,7 @@
          item menu's Price button does; nothing searches before that. -->
     <!-- woke: each group folds to one line with its count and what matters (the
          priciest row, or the set's total); as many open as fit on screen, the rest
-         folded (Guy's pick S1, 2026-11-25). A click opens or folds one. -->
+         folded. A click opens or folds one. -->
     <template v-for="sec in sections" :key="sec.key">
       <button type="button" :class="[$style.hd, $style.fold]" :aria-expanded="isOpen(sec)" data-related-head @click="toggle(sec)">
         <span :class="$style.chev">▶</span>
@@ -34,7 +34,7 @@
       <!-- woke: a unique's Foulborn kinds: the mod each adds and the one it
            gives up, priced, against a plain copy. Hover: the Foulborn copy's
            tooltip. Click: the trade site's search for that kind. Folded to the
-           first few kinds, one line per mod, until "N more" (WOKEPOET-933). -->
+           first few kinds, one line per mod, until "N more". -->
       <template v-if="sec.foul">
       <div :class="[$style.list, { [$style.short]: !expanded.has(sec.key) }]" data-goto-spot="foulborn">
         <button v-for="(k, i) in shownFoul(sec)" :key="i" type="button" v-item-tip="foulTip(k)" data-foul-kind :data-own="k.own ? 'true' : undefined"
@@ -142,8 +142,13 @@ import { Host } from '@/web/background/IPC'
 import type { PriceCheckWidget } from '@/web/overlay/widgets'
 import { storedPref } from '@/web/woke/ui/stored-pref'
 
-const { findPriceByQuery, findPricesByName, autoCurrency, xchgRate } = usePoeninja()
-const { rewardOf: rewardOfPrice } = usePrice()
+// Asked for on each call, never as this file loads: the settings file loads every
+// window, so this one can come in before the prices are ready to be used.
+type Prices = ReturnType<typeof usePoeninja>
+const findPriceByQuery: Prices['findPriceByQuery'] = (...args) => usePoeninja().findPriceByQuery(...args)
+const findPricesByName: Prices['findPricesByName'] = (...args) => usePoeninja().findPricesByName(...args)
+const autoCurrency: Prices['autoCurrency'] = (...args) => usePoeninja().autoCurrency(...args)
+const rewardOfPrice: ReturnType<typeof usePrice>['rewardOf'] = (...args) => usePrice().rewardOf(...args)
 
 function findItemByQueryId (queryId: string): BaseType | undefined {
   const [ns, encodedName] = queryId.split('::')
@@ -324,12 +329,12 @@ function getGemKinds (item: ParsedItem, variant: string | undefined) {
   }]
 }
 
-// woke: a gear base lists the uniques it can become (Guy, 12 Dec, pick B:
-// normal, magic and rare, both games), priciest first, each priced on this
-// base. A normal one that isn't corrupted or mirrored is what an Orb of
-// Chance works on: with the drop data (PoE 1) it lists only those that drop
-// at random on that base (a boss-only or league unique never comes from one),
-// and says so. A Heist replica never drops as the base.
+// woke: a gear base lists the uniques it can become (normal, magic and rare,
+// both games), priciest first, each priced on this base. A normal one that
+// isn't corrupted or mirrored is what an Orb of Chance works on: with the
+// drop data (PoE 1) it lists only those that drop at random on that base (a
+// boss-only or league unique never comes from one), and says so. A Heist
+// replica never drops as the base.
 function getChanceTargets (item: ParsedItem, drops: TipPack['drops'] | null, dropTiers: Record<string, number> | null) {
   const normal = item.rarity === ItemRarity.Normal
   if (!normal && !checksBase(item)) return []
@@ -348,7 +353,7 @@ function getChanceTargets (item: ParsedItem, drops: TipPack['drops'] | null, dro
     if (!info) continue
     const chaos = findPriceByQuery({ ns: 'UNIQUE', name, variant: base })?.chaos ?? chaosOf(info)
     const row = sideRow(info, chaos != null ? autoCurrency(chaos) : undefined, false, `chance:${name}`)
-    // How rare a drop each is (Guy, 2026-11-27): the odds aren't known, only which are rarer.
+    // How rare a drop each is: the odds aren't known, only which are rarer.
     const tier = dropTiers?.[name]
     rows.push(tier != null ? { ...row, tag: `T${tier}`, ownTag: true } : row)
   }
@@ -363,11 +368,11 @@ function getChanceTargets (item: ParsedItem, drops: TipPack['drops'] | null, dro
 }
 
 // woke: a Templar Vault reward: the vault that gives it and its other
-// rewards that are one item, each priced as the vault table prices it
-// (gems at level 1). A vault with no other such reward (Machinist's: only
-// Stacked Decks) adds nothing, so it isn't listed. A Nightmare Map gets
-// none while Boss runs is on: its map check's Worth running shows the vaults
-// (Guy, 2026-11-28: Arkhon's rewards beside it were a duplicate).
+// rewards that are one item, each priced as the vault table prices it (gems
+// at level 1). A vault with no other such reward (Machinist's: only Stacked
+// Decks) adds nothing, so it isn't listed. A Nightmare Map gets none while
+// Boss runs is on: its map check's Worth running shows the vaults (Arkhon's
+// rewards beside it were a duplicate).
 function getVaults (item: ParsedItem, vaults: Vault[]) {
   const own = item.info.refName
   if (own === 'Nightmare Map' && isModuleOn(AppConfig(), 'boss-runs')) return []
@@ -421,12 +426,12 @@ function setSum (group: DropEntry): SumLine | undefined {
 }
 
 // woke: where the item drops: each drop group that lists it, with what opens it
-// (Nimis: the Devouring Fragment), then what else that boss drops, priciest
-// first (Dawnbreaker: Forbidden Flame, Dawnstrider...). Recipe groups are
-// recipes, not drops. A group of only cards (The Doctor, The Nurse, The
-// Patient) goes when the cards that give the item are listed already.
-// A drop group named by its league mechanic when one opener says it (Guy,
-// 2026-11-25: "should just say 'sanctum'... reads less weird" than "Drops from").
+// (Nimis: the Devouring Fragment), then what else that boss drops, priciest first
+// (Dawnbreaker: Forbidden Flame, Dawnstrider...). Recipe groups are recipes, not
+// drops. A group of only cards (The Doctor, The Nurse, The Patient) goes when the
+// cards that give the item are listed already. A drop group named by its league
+// mechanic when one opener says it ("should just say 'sanctum'... reads less
+// weird" than "Drops from").
 const DROP_CONTENT: Record<string, string> = {
   'ITEM::Forbidden Tome': 'Sanctum',
   'ITEM::Expedition Logbook': 'Expedition'
@@ -481,7 +486,7 @@ function getBossDrops (item: ParsedItem) {
 
 // A row's price in chaos, for sorting: unpriced last.
 function chaosOfPrice (price?: CurrencyValue) {
-  return !price ? -1 : chaosOfValue(price, xchgRate.value)
+  return !price ? -1 : chaosOfValue(price, usePoeninja().xchgRate.value)
 }
 
 // woke: a keystone's tooltip, framed as the passive tree frames keystones.
@@ -576,7 +581,7 @@ function getUniqueInfo (item: ParsedItem, data: UniquePack): UniqueInfo | null {
   })
 }
 
-// The unique's versions, priced by poe.ninja (Guy's pick 4): two or more.
+// The unique's versions, priced by poe.ninja: two or more.
 function getVersions (item: ParsedItem, data: UniquePack): VersionRow[] {
   if (item.rarity !== ItemRarity.Unique || item.info.namespace !== 'UNIQUE') return []
   const name = item.info.refName
@@ -589,7 +594,7 @@ function getVersions (item: ParsedItem, data: UniquePack): VersionRow[] {
   return data.mod.uniqueVersions(name, findPricesByName('UNIQUE', name).map(r => ({ variant: r.variant, chaos: r.chaos })), getDetailsId(item)?.variant, data.uniques, oneBase)
 }
 
-// Whether an Orb of Chance can make it, on its base (Guy's pick 3).
+// Whether an Orb of Chance can make it, on its base.
 function getChance (item: ParsedItem, data: UniquePack): ChanceInfo | null {
   if (item.rarity !== ItemRarity.Unique || item.info.namespace !== 'UNIQUE') return null
   // Without the drop file a boss-only unique would read as a random drop.
@@ -598,7 +603,7 @@ function getChance (item: ParsedItem, data: UniquePack): ChanceInfo | null {
 }
 
 // The open or folded state the player last gave a unique's own groups, kept
-// across price checks (Guy, 2026-11-26).
+// across price checks.
 const UNIQUE_FOLD_KEYS = new Set(['versions', 'foulborn', 'vestigial', 'vestigial-from', 'chance-it'])
 const uniqueFolds = storedPref<Record<string, boolean>>('woke.uniqueSideFolds', raw => {
   try { const v = JSON.parse(raw ?? '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} }
@@ -674,7 +679,7 @@ function getItemPrices (queryId: string) {
 
     out.related.push(sideRow(dbItem, findPriceByQueryId(itemId), itemId === queryId, itemId))
   }
-  const chaosOf = (price?: CurrencyValue) => !price ? -1 : chaosOfValue(price, xchgRate.value)
+  const chaosOf = (price?: CurrencyValue) => !price ? -1 : chaosOfValue(price, usePoeninja().xchgRate.value)
   // A recipe group's items are what it makes, which the recipe list shows.
   for (const itemId of book().used.has(dropEntry) ? [] : realDrops(dropEntry)) {
     const dbItem = findItemByQueryId(itemId)
@@ -705,8 +710,8 @@ export default defineComponent({
       type: String,
       required: true
     },
-    // Beside the instant card, whose Full set line says what the stack gives
-    // and checks the reward on a click: no Full stack group (Guy's pick B, 2026-11-29).
+    // Beside the instant card, whose Full set line says what the stack gives and checks
+    // the reward on a click: no Full stack group.
     noFullStack: {
       type: Boolean,
       default: false
@@ -850,7 +855,7 @@ export default defineComponent({
       for (const fam of otherFamilies(props.item!)) out.push({ key: `family:${fam.label}`, title: fam.label, family: true, rows: fam.related })
       const dropRelated = 'dropRelated' in res ? res.dropRelated.filter(r => !r.highlight) : []
       if (dropRelated.length) out.push({ key: 'drop-related', title: `Related to ${props.item!.info.name}`, rows: dropRelated })
-      // A card doesn't drop its reward, it's turned in for it (Guy: "what does this drops in even mean").
+      // A card doesn't drop its reward, it's turned in for it ("what does this drops in even mean").
       const card = props.item!.category === ItemCategory.DivinationCard
       if (res.items.length) out.push({ key: 'drops', title: card ? `${props.item!.info.name} gives` : `Drops in ${props.item!.info.name}`, rows: res.items })
       return out
@@ -931,8 +936,8 @@ export default defineComponent({
     // as its click uses.
     const tipOf = (row: SideRow): ItemTipRef => ({ name: row.ref.name, type: row.ref.type, menu: row.ref })
 
-    // woke: folding (Guy's pick S1). A family shows its first FAMILY_ROWS (and the
-    // checked item); what a boss "also drops" waits behind "N more".
+    // woke: folding. A family shows its first FAMILY_ROWS (and the checked item);
+    // what a boss "also drops" waits behind "N more".
     const FAMILY_ROWS = 6
     const expanded = shallowRef(new Set<string>())
     const opened = shallowRef(new Set<string>())
@@ -1081,7 +1086,8 @@ export default defineComponent({
 .fold:hover { filter: brightness(1.15); }
 .chev { flex: none; width: 10px; font-size: var(--w-fs-xs); color: var(--w-faint); transition: transform .12s; }
 .fold[aria-expanded="true"] .chev { transform: rotate(90deg); }
-.title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* "Uniques on Runemastered Knight Armour" wraps rather than losing the base. */
+.title { min-width: 0; overflow-wrap: anywhere; }
 .top { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font-family: var(--w-body); font-size: var(--w-fs-sm); color: var(--w-dim); white-space: nowrap; }
 .more { display: block; width: 100%; padding: 3px 12px 4px 48px; text-align: left; font-size: var(--w-fs-sm); color: var(--w-faint); cursor: pointer; }
 .more:hover { color: var(--w-fg); }

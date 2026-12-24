@@ -1,7 +1,7 @@
 // PoE 2 Ctrl+Space on a new league's first days, and league castles as runs
-// (parity review, 2026-12-12): an item row shows its loaded price (a stand-in
-// as an estimate) or why it has none, never "loading" once poe.ninja answered;
-// a Conquerors castle run is no item to price.
+// (parity review): an item row shows its loaded price (a stand-in as an
+// estimate) or why it has none, never "loading" once poe.ninja answered; a
+// Conquerors castle run is no item to price.
 import { afterEach, describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'

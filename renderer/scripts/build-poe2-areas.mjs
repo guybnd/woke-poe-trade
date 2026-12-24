@@ -1,6 +1,6 @@
 // Builds PoE 2's area list (public/data/poe2/areas.json) from the game's
 // WorldAreas table (WOKEPOET-729, F4), read from the game's own files
-// (scripts/game-data), or from RePoE's PoE 2 export of it. Keyed by the area
+// (scripts/game-data). Keyed by the area
 // id Client.txt logs ('Generating level 1 area "G1_1"'), so log readers know
 // what kind of place a player entered without a list of names in code.
 //
@@ -10,15 +10,12 @@
 // and league areas. Left out: test worlds and the world map screens. The 1.0
 // swap (WOKEPOET-736) is a rerun of this script on the new export.
 //
-//   node scripts/build-poe2-areas.mjs --game        (GGG's patch servers, or the
-//                                                     Steam install with GAME_DATA_SOURCE=steam)
-//   curl -o world_areas.json https://repoe-fork.github.io/poe2/world_areas.json
-//   node scripts/build-poe2-areas.mjs world_areas.json <game version, e.g. 0.5.5.10>
+//   node scripts/build-poe2-areas.mjs        (GGG's patch servers, or the
+//                                              Steam install with GAME_DATA_SOURCE=steam)
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
-const SOURCE_REPOE = 'RePoE PoE 2 export of WorldAreas (https://repoe-fork.github.io/poe2/world_areas.json)'
 const SOURCE_GAME = "the game's WorldAreas table (scripts/game-data)"
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '../public/data/poe2/areas.json')
 
@@ -50,7 +47,7 @@ export function kindOf (a) {
   // maps, the Recruitment Outpost) are screens like the world maps: left out.
   if (/^Conquerors_/.test(id) && a.area_level > 1) {
     // Its castles (level 80): run like a map, so they count as map runs in
-    // Session story, Drop counter and Death recap.
+    // Sessions.
     if (/^Conquerors_Castle_/.test(id)) return 'map'
     // The endgame copies of its points of interest: the ones the game tags
     // "map" are maps; the rest (defences) are league areas.
@@ -86,7 +83,7 @@ export async function gameWorldAreas () {
   }
 }
 
-export function buildAreas (worldAreas, version, source = SOURCE_REPOE) {
+export function buildAreas (worldAreas, version, source = SOURCE_GAME) {
   const areas = {}
   const rows = Array.isArray(worldAreas) ? worldAreas : Object.values(worldAreas)
   for (const a of rows) {
@@ -125,13 +122,8 @@ export function buildAreas (worldAreas, version, source = SOURCE_REPOE) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const [file, version] = process.argv.slice(2)
-  if (file !== '--game' && (!file || !version)) {
-    console.error('usage: node scripts/build-poe2-areas.mjs --game | <world_areas.json> <game version>')
-    process.exit(1)
-  }
-  const game = file === '--game' ? await gameWorldAreas() : null
-  const { skipped, unplaced, ...out } = game ? buildAreas(game.rows, game.version, SOURCE_GAME) : buildAreas(JSON.parse(fs.readFileSync(file, 'utf8')), version)
+  const { rows, version } = await gameWorldAreas()
+  const { skipped, unplaced, ...out } = buildAreas(rows, version)
   // One area a line: small diffs when the game changes.
   const lines = Object.entries(out.areas).map(([id, row]) => `    ${JSON.stringify(id)}: ${JSON.stringify(row)}`)
   const text = `{\n  "source": ${JSON.stringify(out.source)},\n  "version": ${JSON.stringify(out.version)},\n  "areas": {\n${lines.join(',\n')}\n  }\n}\n`

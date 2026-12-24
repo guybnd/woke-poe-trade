@@ -1,9 +1,10 @@
-// Atlas progress in PoE 2's Ctrl+Space, from the maps Session story logged
+// Atlas progress in PoE 2's Ctrl+Space, from the maps Sessions logged
 // (Client.txt): this league's maps, the Precursor Towers among them, unique
 // maps, and how high your waystones have reached. Plain functions, so they
 // test without the app; atlas.ts is the provider.
 import type { Lookup, LookupCard, LookupSection } from '../lookups/types'
 import { isLogbookKey } from '../../session-story/logbook-runs'
+import { ANALYTICS_TYPE } from '../../analytics/types'
 import { isLeagueRun } from '../../poe2/area-rules'
 
 export interface AtlasArea { name: string, kind: string, tower?: true }
@@ -30,7 +31,7 @@ export interface AtlasProgress {
 }
 
 export function atlasProgress (maps: readonly AtlasMap[], league: string | null, area: (id: string) => AtlasArea | undefined, allTowers: readonly string[]): AtlasProgress {
-  // Session story also keeps logbook runs: not maps here.
+  // Sessions also keeps logbook runs: not maps here.
   const mine = maps.filter(m => (!league || m.league === league) && !isLogbookKey(m.key))
   const names = new Set<string>()
   const towers = new Set<string>()
@@ -41,8 +42,9 @@ export function atlasProgress (maps: readonly AtlasMap[], league: string | null,
   let first: number | null = null
   let last: number | null = null
   for (const m of mine) {
-    names.add(m.name)
     const a = area(areaIdOf(m.key))
+    // By the area's name now: a run saved before a patch renamed its map is the same map.
+    names.add(a?.name ?? m.name)
     if (a?.tower) { towers.add(a.name); towerRuns++ }
     if (a?.kind === 'unique-map') uniques.add(a.name)
     // 1.0's league areas (castles at level 80) count as maps, in no waystone tier.
@@ -83,7 +85,7 @@ export const ATLAS_GROUP = 'Atlas'
 export function atlasCard (p: AtlasProgress, league: string | null, storyOn = true): LookupCard {
   const sections: LookupSection[] = []
   if (!p.maps) {
-    sections.push({ text: [`No maps logged${league ? ` in ${league}` : ''} yet. Session story logs each map you run from Client.txt${storyOn ? '' : ': switch it on in All tools'}; this fills in as you play.`] })
+    sections.push({ text: [`No maps logged${league ? ` in ${league}` : ''} yet. Sessions logs each map you run from Client.txt${storyOn ? '' : ': switch it on in All tools'}; this fills in as you play.`] })
   } else {
     sections.push({
       rows: [
@@ -98,7 +100,7 @@ export function atlasCard (p: AtlasProgress, league: string | null, storyOn = tr
     if (p.towers.length) sections.push({ label: 'Towers run', text: [p.towers.join(', ')] })
     if (p.uniques.length) sections.push({ label: 'Unique maps run', text: [p.uniques.join(', ')] })
   }
-  sections.push({ text: ['From the maps Session story logs. Citadels and the atlas layout aren\'t in the game log, so they aren\'t shown.'] })
+  sections.push({ text: ['From the maps Sessions logs. Citadels and the atlas layout aren\'t in the game log, so they aren\'t shown.'] })
   return {
     id: 'poe2:atlas',
     group: ATLAS_GROUP,
@@ -106,17 +108,17 @@ export function atlasCard (p: AtlasProgress, league: string | null, storyOn = tr
     sub: p.maps ? `${p.maps} maps · top tier ${p.above ? '16+' : p.topTier ?? '—'} · ${p.towers.length} towers${league ? ` · ${league}` : ''}` : 'Nothing logged yet',
     icon: 'fas fa-map',
     sections,
-    actions: storyOn ? [{ label: 'Open Session story', tool: 'woke-session-story' }] : []
+    actions: storyOn ? [{ label: 'Open Sessions', tool: ANALYTICS_TYPE }] : []
   }
 }
 
 function readingCard (failed: boolean): LookupCard {
-  return { id: 'poe2:atlas', group: ATLAS_GROUP, name: 'Atlas progress', sub: failed ? "The map log didn't read" : 'Reading your map log…', icon: 'fas fa-map', sections: [{ text: [failed ? "Session story's map log didn't read. Ask again in a minute." : 'Reading every map Session story has logged.'] }], actions: [] }
+  return { id: 'poe2:atlas', group: ATLAS_GROUP, name: 'Atlas progress', sub: failed ? "The map log didn't read" : 'Reading your map log…', icon: 'fas fa-map', sections: [{ text: [failed ? "The map log didn't read. Ask again in a minute." : 'Reading every map Sessions has logged.'] }], actions: [] }
 }
 
 export function atlasLookup (p: AtlasProgress | null, league: string | null, failed = false): Lookup {
   return (query, ctx) => {
     if (!asksForAtlas(query)) return []
-    return [p ? atlasCard(p, league, ctx.tools.has('woke-session-story')) : readingCard(failed)]
+    return [p ? atlasCard(p, league, ctx.tools.has(ANALYTICS_TYPE)) : readingCard(failed)]
   }
 }

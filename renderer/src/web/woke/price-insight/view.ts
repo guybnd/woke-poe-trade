@@ -1,12 +1,6 @@
 import { shallowRef } from 'vue'
 import { storedPref } from '../ui/stored-pref'
 
-// Which price check view to show. 'classic' is APT's listing table untouched;
-// 'improved' adds the verdict card and marks listings the verdict ignored.
-export type PriceView = 'classic' | 'improved'
-
-export const priceView = storedPref<PriceView>('woke.priceView', v => v === 'classic' ? 'classic' : 'improved')
-
 // Verdict card: one line by default; expanded shows notes, poe.ninja and
 // the price drivers. The chart opens from the sparkline.
 export const verdictExpanded = shallowRef(false)

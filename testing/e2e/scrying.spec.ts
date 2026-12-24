@@ -99,9 +99,9 @@ test('Scrying ranks maps by card value, and Price orbs shows the orb and its pay
   await expect(panel.locator('[data-qa="scry-cards"]')).toHaveText(/3 cards/)
 })
 
-// Scrying Orbs pick A (2026-12-20): poe.ninja's ScryingOrb rows (one per map
-// area, real Covens prices) price the orb at once; Price orbs searches trade
-// only for maps poe.ninja has no row for.
+// Scrying Orbs pick A: poe.ninja's ScryingOrb rows (one per map area, real
+// Covens prices) price the orb at once; Price orbs searches trade only for
+// maps poe.ninja has no row for.
 test('Scrying shows poe.ninja\'s orb price at once, and Price orbs skips those maps', async ({ overlay }) => {
   const recorded = fs.readFileSync(DENSE, 'utf8')
   const SCRY = JSON.stringify({ type: 'ScryingOrb', lines: [{ name: 'Necropolis', chaos: 234.4, graph: FLAT }, { name: 'Bone Crypt', chaos: 11, graph: FLAT }] })

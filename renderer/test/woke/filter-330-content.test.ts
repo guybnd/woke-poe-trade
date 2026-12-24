@@ -1,11 +1,12 @@
-// 3.30 (Covens of Umbra) in our own loot filter lists (WOKEPOET-191): the
-// preview's drop table, the safety net and NeverSink 8.21's real filter.
+// 3.30 (Covens of Umbra) in our own loot filter lists: the preview's drop
+// table, the safety net and NeverSink 8.21's real filter.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { ITEM_BY_REF } from '@/assets/data'
 import { dropWindows, everyDrop, rollDrops, tableNames, THREADS } from '@/web/woke/loot-filter/drops'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
-import { auditBases, safetyBases, safetyBlocks, stackNet, SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
+import { safetyBases } from '../helpers/safety-bases'
+import { auditBases, safetyBlocks, stackNet, SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
 import { insertBuildBlocks } from '@/web/woke/loot-filter/build-rules'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
@@ -64,7 +65,7 @@ describe('the preview drop table', () => {
 
   it('gives a base the game\'s own DropLevel, not the area it starts in', () => {
     const vise = everyDrop(83).find(d => d.facts.baseType === 'Stygian Vise')!
-    expect(vise.facts.dropLevel).toBe(1)
+    expect(vise.facts.dropLevel).toBe(75)
     expect(everyDrop(83).find(d => d.facts.baseType === 'Simplex Amulet')!.facts.dropLevel).toBe(80)
   })
 

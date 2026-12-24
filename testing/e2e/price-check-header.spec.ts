@@ -1,4 +1,4 @@
-// The price check's title bar and chip row (Guy, 16 Dec 2026):
+// The price check's title bar and chip row:
 // - the league sits in the middle of the bar, however wide the side buttons are;
 // - the divine rate reads "<divine> = N<unit>" in the player's unit in both games (pick 5 A,
 //   2026-12-20): hover shows a 0.1–0.9 div ladder in the app's card, right-click the unit menu,
@@ -39,7 +39,7 @@ async function captionFits (panel: Locator, chip: Locator) {
 }
 
 // The caption is no wider than its chip, so it never runs into the next chip's
-// ("CORRUPTEDRARITY" over a short "Not", Guy 16 Dec).
+// ("CORRUPTEDRARITY" over a short "Not").
 async function captionInsideChip (chip: Locator) {
   const { cap, chipWidth } = await chip.evaluate(el => {
     const cs = getComputedStyle(el, '::before')
@@ -173,7 +173,7 @@ test('PoE 2: the loot filter chip reads Filter: ✓ or Filter: ✗, and opens it
   const chip = panel.locator('[data-filter-verdict]')
   await expect(chip).toHaveText(/^Filter: [✓✗]$/, { timeout: 30_000 })
   const shown = (await chip.textContent())!.includes('✓')
-  await expect(chip).toHaveAttribute('aria-label', shown ? 'Loot filter: go to rule or hide it' : 'Loot filter: go to rule or show it')
+  await expect(chip).toHaveAttribute('aria-label', 'Loot filter: go to rule')
   await expect(chip).toHaveAttribute('title', shown ? /^Your filter shows this: / : /^Hidden by /)
   // The mark is in colour: green for shown, red for hidden.
   const colour = await chip.locator('b').evaluate(el => getComputedStyle(el).color)

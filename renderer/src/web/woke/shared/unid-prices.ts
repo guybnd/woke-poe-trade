@@ -6,12 +6,13 @@
 //
 // Kept apart from the boss tables so the tooltip can read quotes without
 // loading them.
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
 import { forActiveGame } from '@/web/price-check/trade/poe2-trade'
 import type { TradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { createTradePrices, quoteFromListings, SHOW_MS } from './trade-quotes'
 import { tradeSearchUrl } from './trade-url'
+import { exaltRateRaw } from '../ui/small-unit'
 import { VARIABLE_UNIQUE_BASES } from './variable-uniques'
 import { VARIABLE_ITEMS } from './variable-set'
 import type { Stored } from './trade-quotes'
@@ -63,14 +64,26 @@ export function unidentifiedTradeUrl (league: string, name: string): string {
 }
 
 // Official trade search for identified copies, cheapest first: the other side
-// of the price check's unid or identify read (WOKEPOET-542).
+// of the price check's unid or identify read.
 export function identifiedTradeUrl (league: string, name: string): string {
   const q = tradeQuery(name, false)
   const body = { ...q, query: { ...q.query, filters: { misc_filters: { filters: { identified: { option: 'true' as const } } } } } }
   return tradeSearchUrl(league, forActiveGame(body as unknown as TradeRequest))
 }
 
-const STORAGE_KEY = 'woke-boss-trade-prices'
+// Kept per game: both games have a Standard league and uniques of the same name.
+// The app restarts to change game, so the game holds from the first read on.
+const storageKey = () => isPoe2Data() ? 'woke-trade-quotes-poe2' : 'woke-trade-quotes'
+// Before that split both games wrote here. Its permanent leagues can hold either
+// game's prices, so only the challenge leagues' quotes carry over.
+const OLD_STORAGE_KEY = 'woke-boss-trade-prices'
+const BOTH_GAMES = /^(Hardcore |Ruthless |SSF )*(Standard|Hardcore|Ruthless)$/
+function storedQuotes (): Stored {
+  const own = localStorage.getItem(storageKey())
+  if (own != null) return JSON.parse(own) as Stored
+  const old = JSON.parse(localStorage.getItem(OLD_STORAGE_KEY) ?? '{}') as Stored
+  return Object.fromEntries(Object.entries(old).filter(([league]) => !BOTH_GAMES.test(league)))
+}
 const SAMPLE = 10
 // An unidentified price replaces poe.ninja's, so it needs a few real listings.
 const MIN_UNIDENTIFIED = 3
@@ -78,11 +91,16 @@ const MIN_UNIDENTIFIED = 3
 async function lookup (league: string, name: string, divine: number) {
   const { requestResults, requestTradeResultList } = await import('@/web/price-check/trade/pathofexile-trade')
   const unidentified = VARIABLE_ITEMS.has(name)
+  // Read before the requests: a league switch during them changes the rate.
+  const exalt = exaltRateRaw.value
   const body = tradeQuery(name, unidentified) as unknown as TradeRequest
   const search = await requestTradeResultList(body, league)
   if (!search.result.length) return { chaos: null, listings: 0 }
   const listings = await requestResults(search.id, search.result.slice(0, SAMPLE), { accountName: '' })
-  return { chaos: quoteFromListings(listings, divine, unidentified ? MIN_UNIDENTIFIED : 1), listings: search.total }
+  // PoE 2 before poe.ninja's prices load: tried again later, rather than keeping
+  // a price that leaves the exalted listings out.
+  if (isPoe2Data() && !exalt && listings.some(l => l.priceCurrency === 'exalted')) throw new Error('No exalt rate yet')
+  return { chaos: quoteFromListings(listings, divine, unidentified ? MIN_UNIDENTIFIED : 1, exalt), listings: search.total }
 }
 
 function pruned (data: Stored): Stored {
@@ -112,14 +130,14 @@ export const useTradePrices = createGlobalState(() => {
     leagueStart: league => leagueStartOf?.(league) ?? null,
     read () {
       try {
-        return pruned(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Stored)
+        return pruned(storedQuotes())
       } catch {
         return {}
       }
     },
     write (data) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+        localStorage.setItem(storageKey(), JSON.stringify(data))
       } catch {}
     }
   })

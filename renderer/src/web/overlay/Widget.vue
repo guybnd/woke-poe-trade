@@ -4,15 +4,7 @@
       @animationend="handleAnimationEnd">
       <slot :isEditing="isEditing" :isMoving="isMoving" />
       <div v-if="isMoving">
-        <div v-if="isHandleShown('tl')" :class="$style.mover" @mousedown="startMove('tl', $event)" style="left: -0.5rem; top: -0.5rem;"></div>
-        <div v-if="isHandleShown('tc')" :class="$style.mover" @mousedown="startMove('tc', $event)" style="left: calc(50%  - 0.5rem); top: -0.5rem;"></div>
-        <div v-if="isHandleShown('tr')" :class="$style.mover" @mousedown="startMove('tr', $event)" style="left: calc(100% - 0.5rem); top: -0.5rem;"></div>
-        <div v-if="isHandleShown('cr')" :class="$style.mover" @mousedown="startMove('cr', $event)" style="left: calc(100% - 0.5rem); top: calc(50% - 0.5rem);"></div>
-        <div v-if="isHandleShown('br')" :class="$style.mover" @mousedown="startMove('br', $event)" style="left: calc(100% - 0.5rem); top: calc(100% - 0.5rem);"></div>
-        <div v-if="isHandleShown('bc')" :class="$style.mover" @mousedown="startMove('bc', $event)" style="left: calc(50%  - 0.5rem); top: calc(100% - 0.5rem);"></div>
-        <div v-if="isHandleShown('bl')" :class="$style.mover" @mousedown="startMove('bl', $event)" style="left: -0.5rem; top: calc(100% - 0.5rem);"></div>
-        <div v-if="isHandleShown('cl')" :class="$style.mover" @mousedown="startMove('cl', $event)" style="left: -0.5rem; top: calc(50%  - 0.5rem);"></div>
-        <div v-if="isHandleShown('cc')" :class="$style.mover" @mousedown="startMove('cc', $event)" style="left: calc(50%  - 0.5rem); top: calc(50%  - 0.5rem);"></div>
+        <div v-for="pos of otherPoints" :key="pos" :class="$style.mover" :style="handleOnWidget(pos)" @mousedown="startMove(pos, $event)"></div>
       </div>
     </div>
     <div v-if="isMoving" :class="[$style.mover, $style.active]" :style="moverPosition" @mousedown="startMove(config.anchor.pos, $event)"></div>
@@ -21,8 +13,9 @@
 
 <script lang="ts">
 import { defineComponent, PropType, computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
-import { Widget, Anchor, WidgetManager } from './interfaces'
-import { useI18n } from 'vue-i18n'
+import type { Widget, Anchor, WidgetManager } from './interfaces'
+import { allowedPoints, anchoredStyle, handleOnScreen, handleOnWidget } from './anchor'
+import { useI18n } from '@/web/i18n'
 import { clampDrag, releaseWebviewsForDrag, swallowNextClick } from '@/web/woke/ui/drag'
 import { openMenu, toast } from '@/web/woke/ui/layer'
 import type { MenuEntry } from '@/web/woke/ui/layer'
@@ -325,98 +318,39 @@ export default defineComponent({
       isPrimaryPanel (id: symbol) { return panels.value[0] === id }
     })
 
-    const moverPosition = computed(() => {
-      const { anchor, wmZorder } = props.config
-      return {
-        'top': `max(0%, min(calc(${anchor.y}% - (1rem/2)), calc(100% - 1rem)))`,
-        'left': `max(0%, min(calc(${anchor.x}% - (1rem/2)), calc(100% - 1rem)))`,
-        'z-index': (typeof wmZorder === 'number') ? wmZorder : undefined
-      }
+    const layer = computed(() => {
+      const { wmZorder } = props.config
+      return typeof wmZorder === 'number' ? wmZorder : undefined
     })
+    const moverPosition = computed(() => ({ ...handleOnScreen(props.config.anchor), zIndex: layer.value }))
+    // Near a screen edge the widget keeps a usable size and fitToScreen moves
+    // it, instead of being crushed to nothing.
+    const widgetPosition = computed(() => ({
+      ...anchoredStyle(props.config.anchor, fitShift.value, { w: MIN_ROOM_W_PX, h: MIN_ROOM_H_PX }),
+      zIndex: layer.value
+    }))
+    const otherPoints = computed(() => allowedPoints(props.moveHandles).filter(pos => pos !== props.config.anchor.pos))
 
-    const widgetPosition = computed(() => {
-      const { anchor, wmZorder } = props.config
-      const shift = fitShift.value
-
-      // <top, center, bottom><left, center, right>
-      let translate: string | undefined
-      let max = { w: 100, h: 100 }
-      if (anchor.pos === 'tl') {
-        translate = undefined
-        max = { w: 100 - anchor.x, h: 100 - anchor.y }
-      } else if (anchor.pos === 'tc') {
-        translate = 'translate(-50%, 0%)'
-        max = { w: 2 * Math.min(100 - anchor.x, anchor.x), h: 100 - anchor.y }
-      } else if (anchor.pos === 'tr') {
-        translate = 'translate(-100%, 0%)'
-        max = { w: anchor.x, h: 100 - anchor.y }
-      } else if (anchor.pos === 'cr') {
-        translate = 'translate(-100%, -50%)'
-        max = { w: anchor.x, h: 2 * Math.min(100 - anchor.y, anchor.y) }
-      } else if (anchor.pos === 'br') {
-        translate = 'translate(-100%, -100%)'
-        max = { w: anchor.x, h: anchor.y }
-      } else if (anchor.pos === 'bc') {
-        translate = 'translate(-50%, -100%)'
-        max = { w: 2 * Math.min(100 - anchor.x, anchor.x), h: anchor.y }
-      } else if (anchor.pos === 'bl') {
-        translate = 'translate(0%, -100%)'
-        max = { w: 100 - anchor.x, h: anchor.y }
-      } else if (anchor.pos === 'cl') {
-        translate = 'translate(0%, -50%)'
-        max = { w: 100 - anchor.x, h: 2 * Math.min(100 - anchor.y, anchor.y) }
-      } else if (anchor.pos === 'cc') {
-        translate = 'translate(-50%, -50%)'
-        max = { w: 2 * Math.min(100 - anchor.x, anchor.x), h: 2 * Math.min(100 - anchor.y, anchor.y) }
-      }
-
-      return {
-        'top': shift.y ? `calc(${anchor.y}% + ${shift.y}px)` : `${anchor.y}%`,
-        'left': shift.x ? `calc(${anchor.x}% + ${shift.x}px)` : `${anchor.x}%`,
-        // With a floor: near a screen edge the widget keeps a usable size and
-        // fitToScreen moves it, instead of being crushed to nothing.
-        'max-width': `max(${max.w}%, ${MIN_ROOM_W_PX}px)`,
-        'max-height': `max(${max.h}%, ${MIN_ROOM_H_PX}px)`,
-        'transform': translate,
-        'z-index': (typeof wmZorder === 'number') ? wmZorder : undefined
-      }
-    })
-
-    const shownHandles = computed(() => {
-      if (Array.isArray(props.moveHandles)) {
-        return props.moveHandles
-      }
-      if (!props.moveHandles) {
-        return ['tl', 'tc', 'tr', 'cr', 'br', 'bc', 'bl', 'cl', 'cc']
-      }
-      if (props.moveHandles === 'center') {
-        return ['cc']
-      }
-      if (props.moveHandles === 'corners') {
-        return ['tl', 'tr', 'br', 'bl']
-      }
-      if (props.moveHandles === 'top-bottom') {
-        return ['tl', 'tc', 'tr', 'br', 'bc', 'bl']
-      }
-      return []
-    })
-
-    function startMove (pos: string, e: MouseEvent) {
+    // One of the anchor handles: hold the widget by that point, at the pointer.
+    function startMove (pos: string, down: MouseEvent) {
       const restoreWebviews = releaseWebviewsForDrag()
+      const stop = new AbortController()
+      const end = () => {
+        stop.abort()
+        restoreWebviews()
+      }
+      const follow = (e: MouseEvent) => {
+        const percent = (at: number, size: number) => 100 * Math.min(1, Math.max(0, at / size))
+        props.config.anchor.x = percent(e.clientX, window.innerWidth)
+        props.config.anchor.y = percent(e.clientY, window.innerHeight)
+      }
       fitShift.value = { x: 0, y: 0 }
       emit('moved')
       props.config.anchor.pos = pos
-      updatePosition(e)
-      document.addEventListener('mousemove', updatePosition)
-      document.addEventListener('mouseup', endMove)
-      window.addEventListener('blur', endMove)
-
-      function endMove () {
-        restoreWebviews()
-        document.removeEventListener('mousemove', updatePosition)
-        document.removeEventListener('mouseup', endMove)
-        window.removeEventListener('blur', endMove)
-      }
+      follow(down)
+      document.addEventListener('mousemove', follow, { signal: stop.signal })
+      document.addEventListener('mouseup', end, { signal: stop.signal })
+      window.addEventListener('blur', end, { signal: stop.signal })
     }
 
     // woke: drag a widget directly instead of going through its Move handles.
@@ -472,7 +406,7 @@ export default defineComponent({
             fitShift.value = { x: 0, y: 0 }
           }
           anchorAtStart = props.config.anchor
-          // Stays solid and lifts on a deeper shadow while it moves (pick B, 22 Dec).
+          // Stays solid and lifts on a deeper shadow while it moves.
           el.dataset.wLifted = ''
           emit('moved')
         }
@@ -508,11 +442,6 @@ export default defineComponent({
       window.addEventListener('blur', onUp)
     }
 
-    function updatePosition (e: MouseEvent) {
-      props.config.anchor.x = Math.min(Math.max(e.clientX / window.innerWidth, 0), 1) * 100
-      props.config.anchor.y = Math.min(Math.max(e.clientY / window.innerHeight, 0), 1) * 100
-    }
-
     return {
       moverPosition,
       widgetPosition,
@@ -524,19 +453,15 @@ export default defineComponent({
         if (e.animationName === 'w-enter') fitToScreen()
       },
       handleMouseDown (e: MouseEvent) {
-        // @TODO: why null check?
-        if (props.config.wmId != null) {
-          wm.bringToTop(props.config.wmId)
-        }
+        // A widget drawn fixed in place can be a copy without an id.
+        if (props.config.wmId != null) wm.bringToTop(props.config.wmId)
         startDrag(e)
       },
       startMove,
       isMoving,
       isEditing,
-      isHandleShown (pos: string) {
-        return props.config.anchor.pos !== pos &&
-          shownHandles.value.includes(pos)
-      }
+      otherPoints,
+      handleOnWidget
     }
   }
 })
@@ -548,10 +473,10 @@ export default defineComponent({
   display: flex;
 }
 
-/* A window being moved: solid, on a deeper shadow (pick B, 22 Dec; it used to
-   turn see-through). The shadow is its own layer under the window so the
-   window's frame keeps its own. No transition: the overlay draws without the
-   GPU, and a growing shadow would redraw the whole window every frame. */
+/* A window being moved: solid, on a deeper shadow (it used to turn
+   see-through). The shadow is its own layer under the window so the window's
+   frame keeps its own. No transition: the overlay draws without the GPU, and
+   a growing shadow would redraw the whole window every frame. */
 .widget[data-w-lifted] { isolation: isolate; }
 .widget[data-w-lifted]::before {
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
@@ -564,29 +489,25 @@ export default defineComponent({
 
 .mover {
   position: absolute;
-  /* top: max(0%, min(calc(y% - (1rem/2)), calc(100% - 1rem))); */
-  /* left: max(0%, min(calc(x% - (1rem/2)), calc(100% - 1rem))); */
   width: 1rem;
   height: 1rem;
+  background: rgba(0, 0, 0, 0.2);
   border: 0.25rem solid rgba(0, 0, 0, 0.6);
-  background: rgba(0,0,0,0.2);
   cursor: move;
   user-select: none;
+}
 
-  &.active {
-    position: fixed;
-    border-color: #fff;
-    box-shadow: 0 1px 3px 0 rgb(0, 0, 0),
-                0 1px 2px 0 rgb(0, 0, 0);
-  }
+/* The one at the anchor itself. */
+.active {
+  position: fixed;
+  border-color: #fff;
+  box-shadow: 0 1px 3px #000, 0 1px 2px #000;
 }
 </style>
 
 <style lang="postcss">
 .widget-default-style {
-  @apply rounded;
-  @apply bg-gray-900;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.75),
-              0 1px 2px 0 rgba(0, 0, 0, 0.75);
+  @apply bg-gray-900 rounded;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 1px 2px rgba(0, 0, 0, 0.75);
 }
 </style>

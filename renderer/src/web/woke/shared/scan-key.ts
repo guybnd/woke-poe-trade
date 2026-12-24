@@ -1,8 +1,7 @@
-// The screen-scan tools share one key (Guy, 2026-12-17): Alt + V turns on
-// whichever scan the game has, Expedition Solver in PoE 2 and Essence scan in
-// PoE 1. They never run in the same game, so they don't clash, and seeding one
-// doesn't count the other's keys as taken.
-import { sortKeys } from '../loot-filter/hotkey-match'
+// The screen-scan tools share one key: Alt + V turns on whichever scan the
+// game has, Expedition Solver in PoE 2 and Essence scan in PoE 1. They never
+// run in the same game, so they don't clash, and seeding one doesn't count the
+// other's keys as taken.
 
 export const SCAN_KEY = 'Alt + V'
 export const SCAN_TYPES: readonly string[] = ['woke-essence-scan', 'woke-runeshape-scan']
@@ -15,14 +14,4 @@ export function keysTakenOutsideScans (config: { widgets: unknown[] }, extra: Ar
   const taken = [...JSON.stringify(rest).matchAll(KEY_RE)].map(m => m[1])
   for (const k of extra) if (k) taken.push(k)
   return taken
-}
-
-// A scan widget still on its old default key moves to the shared one, once,
-// unless that key does something else already.
-export function moveToScanKey (w: { hotkey: string | null, keysCV?: boolean }, oldDefault: string, taken: string[]): void {
-  if (w.keysCV) return
-  w.keysCV = true
-  if (w.hotkey !== oldDefault) return
-  if (taken.some(k => sortKeys(k) === sortKeys(SCAN_KEY))) return
-  w.hotkey = SCAN_KEY
 }

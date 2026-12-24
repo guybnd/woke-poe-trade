@@ -1,7 +1,7 @@
-// The price chart's views (WOKEPOET-933, Guy's pick A comments): 24h, 3 days,
-// 7 days, League, My checks, in that order, opening on the view for the league's
-// age (24h on day 1, 3 days on days 2-3, 7 days to day 7, then League). Plain
-// time maths: the same for PoE 1 and PoE 2 leagues.
+// The price chart's views: 24h, 3 days, 7 days, League, My checks, in that
+// order, opening on the view for the league's age (24h on day 1, 3 days on days
+// 2-3, 7 days to day 7, then League). Plain time maths: the same for PoE 1 and
+// PoE 2 leagues.
 import { describe, it, expect } from 'vitest'
 import { lastDays, openingRange, orderRanges, pointReadout, rangeForLeagueAge, savedSeries, RANGE_LABEL } from '@/web/woke/price-insight/history'
 
@@ -61,7 +61,7 @@ describe('savedSeries', () => {
   })
 })
 
-// Hovering a point (Guy, 14 Dec): its time, then its price in div, ex (PoE 2) and chaos.
+// Hovering a point: its time, then its price in div, ex (PoE 2) and chaos.
 describe('pointReadout', () => {
   const at = Date.UTC(2026, 11, 13, 1, 51)
   it('PoE 1: divines and chaos, a 24h point with its time of day', () => {

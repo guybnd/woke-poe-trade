@@ -1,8 +1,8 @@
 <template>
-  <!-- The stash search as one card (Guy's pick A, map mods polish 2026-12-19),
-       the same in PoE 1 (Maps, Heist, Charts) and PoE 2 (Waystones, Tablets):
-       the meter sits on the box, what was trimmed or is too long shows as
-       chips you can click, and Copy, Paste and Save share one row. -->
+  <!-- The stash search as one card, the same in PoE 1 (Maps, Heist, Charts)
+       and PoE 2 (Waystones, Tablets): the meter sits on the box, what was
+       trimmed or is too long shows as chips you can click, and Copy, Paste and
+       Save share one row. -->
   <section :class="$style.card">
     <div :class="$style.head">
       <span class="w-group-label" style="padding: 0;">Stash search</span>

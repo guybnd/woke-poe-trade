@@ -51,7 +51,7 @@ export interface LedgerPoint {
   counted?: number
   spent?: number
   // What your unsold Faustus listings were worth at the read, chaos (the
-  // chart's band, pick A). Left out: not known then.
+  // chart's band). Left out: not known then.
   listed?: number
 }
 
@@ -168,10 +168,6 @@ export function priceGlitches (points: LedgerPoint[]): Map<number, number> {
   return out
 }
 
-export function priceSpikes (points: LedgerPoint[]): Set<number> {
-  return new Set(priceGlitches(points).keys())
-}
-
 // A glitched read without the glitch, taken off the categories that rose
 // (or fell) with it since the read before. What changed and spends stay.
 export function unglitched (points: LedgerPoint[]): LedgerPoint[] {
@@ -199,7 +195,7 @@ export function unglitched (points: LedgerPoint[]): LedgerPoint[] {
 
 // Refresh points in range, with days before the first one filled from the
 // daily snapshots. Values in divines, each at its own day's rate. A read a
-// price glitch moved (priceSpikes) shows at the read before's prices.
+// price glitch moved (priceGlitches) shows at the read before's prices.
 export function seriesFor (allPoints: LedgerPoint[], days: Record<string, DaySnapshot>, range: ChartRange, now: number, divineNow: number | null): SeriesPoint[] {
   const points = unglitched(allPoints)
   const from = now - RANGE_MS[range]
@@ -290,8 +286,8 @@ export function change7d (graph: Array<number | null> | undefined): number | nul
 
 export interface SellLine { key: string, name: string, icon: string, count: number, chaos: number, d1: number, d7: number, lostChaos: number }
 
-// Falling (pick R1): down 5% today and 15% over the week, or a sharp 20% today
-// with the week down too. A one-day dip on a steady item isn't a trend.
+// Falling: down 5% today and 15% over the week, or a sharp 20% today with the
+// week down too. A one-day dip on a steady item isn't a trend.
 export const SELL_DAY = -0.05
 export const SELL_WEEK = -0.15
 export const SELL_SHARP = -0.2

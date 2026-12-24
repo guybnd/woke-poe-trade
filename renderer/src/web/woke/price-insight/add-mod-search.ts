@@ -17,8 +17,8 @@ export const ADD_KINDS: ReadonlyArray<{ kind: AddedModKind, label: string, title
   { kind: 'rune', label: 'Augment', title: 'A line from a rune or soul core in the item\'s sockets' }
 ]
 
-// A map's mods are area mods (Guy, 2026-11-24): "Add a mod" on a map offers only the
-// stats a map can roll (regular, Originator, Nightmare...), as prefix/suffix or implicit.
+// A map's mods are area mods: "Add a mod" on a map offers only the stats a map can roll
+// (regular, Originator, Nightmare...), as prefix/suffix or implicit.
 export const MAP_ADD_KINDS: ReadonlyArray<AddedModKind> = ['explicit', 'implicit']
 export type AddScope = 'item' | 'map'
 function inScope (stat: Stat, scope: AddScope): boolean {
@@ -35,6 +35,8 @@ export interface AddHit {
   rune?: RuneLine
   /** An explicit or fractured line outside the item's mod pool: listed last, under "Not usually on this item". */
   unusual?: true
+  /** A stat your active PoB build has (add-mod-suggest.ts): listed first, with a mark. */
+  build?: true
 }
 
 export interface AddEntry {
@@ -79,6 +81,24 @@ export function sharedAddIndex (src: (includes: string) => Iterable<Stat>, scope
   return shared[scope]!.index
 }
 
+/** A stat line's wording without its numbers or their plus: "+(30-39) to
+ *  maximum Life" and "+# to maximum Life" are both "# to maximum life". */
+export const statKey = (text: string) => text.replace(/\+?\(-?[\d.]+--?[\d.]+\)|[+-]?\d+(?:\.\d+)?/g, '#').replace(/\+#/g, '#').toLowerCase().trim()
+
+const keyed = new WeakMap<object, Map<string, AddEntry>>()
+/** Every wording (statKey) of a stat with an explicit version, to its entry. */
+export function entriesByText (index: readonly AddEntry[]): ReadonlyMap<string, AddEntry> {
+  let map = keyed.get(index)
+  if (!map) {
+    map = new Map()
+    const explicit = index.filter(e => e.ids.explicit)
+    for (const e of explicit) map.set(statKey(e.ref), e)
+    for (const e of explicit) for (const line of e.hay.split('\n')) if (!map.has(statKey(line))) map.set(statKey(line), e)
+    keyed.set(index, map)
+  }
+  return map
+}
+
 function words (query: string): string[] {
   return query.toLowerCase().split(/[\s#%+]+/).filter(Boolean)
 }
@@ -102,7 +122,7 @@ export function isUnusual (e: AddEntry, kind: AddedModKind, pool: ReadonlySet<nu
   return !!ids?.length && !ids.some(id => pool.has(Number(id.slice(id.lastIndexOf('_') + 1))))
 }
 
-export function searchAddIndex (index: readonly AddEntry[], query: string, filter: AddFilter, limit = 12, runes: readonly RuneLine[] = [], off?: ReadonlySet<string>, pool?: ReadonlySet<number>): AddHit[] {
+export function searchAddIndex (index: readonly AddEntry[], query: string, filter: AddFilter, limit = 12, runes: readonly RuneLine[] = [], off?: ReadonlySet<string>, pool?: ReadonlySet<number>, build?: ReadonlySet<string>): AddHit[] {
   const ws = words(query)
   if (!ws.length) return []
   // A rune's or soul core's name ("iron rune") first: its line on this gear, as an Augment row.
@@ -125,7 +145,9 @@ export function searchAddIndex (index: readonly AddEntry[], query: string, filte
   // With every kind, mods with a pseudo total come first: otherwise a total-only
   // mod (one kind) sinks under every multi-kind one and never shows.
   const lead = (e: AddEntry) => (filter === 'all' && e.ids.pseudo) ? 0 : 1
-  hits.sort((a, b) => a.score - b.score || lead(a.e) - lead(b.e) || reach(b.e) - reach(a.e) ||
+  // Your build's stats before all others, where the words start its words.
+  const mine = (h: { e: AddEntry, score: number }) => h.score === 0 && build?.has(h.e.ref) ? 0 : 1
+  hits.sort((a, b) => mine(a) - mine(b) || a.score - b.score || lead(a.e) - lead(b.e) || reach(b.e) - reach(a.e) ||
     a.e.ref.length - b.e.ref.length || a.e.ref.localeCompare(b.e.ref))
   const out: AddHit[] = byName.slice(0, limit)
   const last: AddHit[] = []
@@ -136,7 +158,7 @@ export function searchAddIndex (index: readonly AddEntry[], query: string, filte
     const kinds = filter === 'all' ? ADD_KINDS.map(k => k.kind).filter(k => own.includes(k)) : [filter]
     for (const kind of kinds) {
       if (isUnusual(e, kind, pool)) last.push({ entry: e, kind, unusual: true })
-      else if (out.length < limit) out.push({ entry: e, kind })
+      else if (out.length < limit) out.push({ entry: e, kind, ...build?.has(e.ref) ? { build: true as const } : {} })
     }
   }
   // The unusual lines keep up to UNUSUAL_SHOWN rows at the end, so a long

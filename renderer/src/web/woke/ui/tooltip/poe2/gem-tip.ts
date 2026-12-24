@@ -14,9 +14,9 @@ import { POE2_GEM_ART, POE2_SKILL_ICON } from '@/assets/data/poe2/gem-art'
 
 const line = (text: string, tone: TipTone): TipLine => [{ text, tone }]
 
-// The Gemling quality heading: short and dim, so it reads as extra and not
-// as the game's own heading; its line keeps the game's mod blue (Guy, 13 Dec,
-// pick B). Without a normal quality line it says it's quality.
+// The Gemling quality heading: short and dim, so it reads as extra and not as
+// the game's own heading; its line keeps the game's mod blue. Without a
+// normal quality line it says it's quality.
 export const GEMLING_LABEL = 'Gemling (Advanced Thaumaturgy):'
 export const GEMLING_ONLY_LABEL = 'Gemling (Advanced Thaumaturgy), 20% Quality:'
 
@@ -26,7 +26,7 @@ const GEM_FRAME: Record<NonNullable<Poe2Gem['attr']>, TipFrame> = { strength: 'g
 // crit, cooldown, requirement, description, then what it does at this level
 // (the game files' numbers, data/poe2/gem-levels.json: every level 1 to 20;
 // a corrupted 21 shows 20's, and says so) and what quality adds. GGG's
-// recommended supports are left out (Guy: redundant).
+// recommended supports are left out (redundant).
 export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLevels, variant?: string } = {}): TipModel {
   const L = more.levels
   const { level: asked, quality } = parseGemVariant(more.variant)
@@ -100,8 +100,8 @@ export function poe2GemTip (name: string, g: Poe2Gem, more: { levels?: Poe2GemLe
     // Thaumaturgy (the game files' second quality stats).
     L?.altQuality ? [line(L.quality ? GEMLING_LABEL : GEMLING_ONLY_LABEL, 'dim'), line(L.altQuality, 'mod')] : [],
     // Where it comes from, in words: the hover tooltip ignores the mouse, so
-    // the badge's own title can't be read there (Guy, 13 Dec, pick A). With
-    // no uncut gem (lineage, granted), this line is all there is.
+    // the badge's own title can't be read there. With no uncut gem (lineage,
+    // granted), this line is all there is.
     [line(source.title, 'dim')]
   ])
   return {

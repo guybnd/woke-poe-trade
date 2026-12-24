@@ -1,7 +1,7 @@
 // Deaths and checked maps. Saved by main (main/src/woke/death-recap-store.ts);
 // checks waiting for their map stay in memory.
 import { computed, shallowRef } from 'vue'
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { ItemCategory, ItemRarity } from '@/parser'
 import type { ParsedItem } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
@@ -38,15 +38,12 @@ export const useDeathRecap = createGlobalState(() => {
   const deaths = shallowRef<DeathRecord[]>([])
   const runs = shallowRef<RunRecord[]>([])
   const loadError = shallowRef('')
-  // Deaths since the app started are what the dock icon shows.
-  const startedAt = Date.now()
   let checks: MapCheck[] = []
   let loaded = false
   let loading = false
   let dirty = false
   let saveTimer: ReturnType<typeof setTimeout> | null = null
 
-  const sessionDeaths = computed(() => deaths.value.filter(d => d.at >= startedAt).length)
   const runByKey = computed(() => new Map(runs.value.map(r => [r.key, r])))
 
   function write () {
@@ -172,5 +169,5 @@ export const useDeathRecap = createGlobalState(() => {
     save()
   }
 
-  return { deaths, runs, runByKey, sessionDeaths, loadError, load, addCheck, enterMap, readFromScreen, addDeath }
+  return { deaths, runs, runByKey, loadError, load, addCheck, enterMap, readFromScreen, addDeath }
 })

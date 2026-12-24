@@ -12,6 +12,8 @@ export interface LookupRow {
   value?: string
   // A price in chaos, drawn as chaos or divines.
   chaos?: number | null
+  // The dearest of its versions, when `chaos` is the cheapest: "50 to 2,247".
+  high?: number | null
   // `content`: a tooltip of the lookup's own, for a name the item data
   // doesn't have (a map's cards).
   item?: { name: string, type?: string, content?: TipContent }
@@ -39,7 +41,7 @@ export interface LookupTableRow {
   cells: Array<string | { text: string, sub?: string, items?: LookupCellItem[], hi?: boolean }>
   chaos?: number | null
   // Every tier of the row's mod, best first: a click on the row opens them
-  // under it (a base's affixes, Guy 12 Dec).
+  // under it (a base's affixes).
   ladder?: LadderRow[]
 }
 
@@ -59,8 +61,18 @@ export interface LookupSort {
   options: Array<{ label: string, search: string, active?: boolean }>
 }
 
+// A number box on a card ("Max level", "Uses left"): it writes the search
+// again with the number in it, or without it when emptied.
+export interface LookupField {
+  label: string
+  value: number | null
+  max: number
+  search: (value: number | null) => string
+}
+
 export interface LookupSection {
   label?: string
+  fields?: LookupField[]
   rows?: LookupRow[]
   text?: string[]
   // Columns of plain cells; the price, when given, goes in at `priceAt`.
@@ -80,7 +92,8 @@ export interface LookupSection {
 export type LookupAction =
   { label: string, url: string } |
   { label: string, copy: string } |
-  { label: string, search: string } |
+  // `keep`: the cursor stays where it is (a card's number box).
+  { label: string, search: string, keep?: boolean } |
   // A trade search for a captured beast by its English name.
   { label: string, trade: string } |
   // Opens a tool by its widget type, when it's switched on.

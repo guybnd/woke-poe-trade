@@ -1,6 +1,6 @@
 // The message shelf: one strip beside the icon row that holds every icon's
-// messages (an offer, a step, a new layout), so the icons never move or grow
-// (Guy's pick A, 21 Dec 2026). Each message counts down and can be closed.
+// messages (an offer, a step, a new layout), so the icons never move or
+// grow. Each message counts down and can be closed.
 
 export interface DockMessage {
   // One line per key: a new message with the same key replaces the old one.
@@ -38,8 +38,8 @@ export function liveMessages (list: readonly DockMessage[], now: number): DockMe
 
 export interface ShelfLine<T> { owner: T, msg: DockMessage }
 
-// Every icon's live lines, newest first. Two show; the rest fold into
-// "+N more" until it's clicked open (Guy's pick 1).
+// Every icon's live lines, newest first. Two show; the rest fold into "+N
+// more" until it's clicked open.
 export const SHELF_SHOWN = 2
 export function shelfLines<T> (owners: ReadonlyArray<{ owner: T, messages: readonly DockMessage[] }>, now: number, open: boolean): { lines: Array<ShelfLine<T>>, more: number } {
   const all = owners.flatMap(o => liveMessages(o.messages, now).map(msg => ({ owner: o.owner, msg })))

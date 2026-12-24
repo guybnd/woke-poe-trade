@@ -74,8 +74,8 @@ export const RENAMED_REMNANT_KEYS: Record<string, string[]> = {
   'Runic Monsters apply 1 random Curse on Hit': ['Runic Monsters apply a random Curse on Hit']
 }
 
-// A fresh profile rates no remnant mods (Guy's pick B, 2026-12-01): which
-// ones hurt depends on the build, so the player marks them.
+// A fresh profile rates no remnant mods: which ones hurt depends on the
+// build, so the player marks them.
 export function defaultRemnantRatings (): Record<string, ModRating> {
   return {}
 }
@@ -103,7 +103,7 @@ const file = liveJson<ExpeditionData>('poe2/expedition-mods.json', undefined, {
   orNull: true,
   use: d => { expeditionData.value = d; expeditionFailed.value = false },
   // A failed read is tried again on the next ask; the tabs show it failed
-  // and offer Try again (map mods polish, pick A).
+  // and offer Try again (map mods polish).
   failed: () => { expeditionFailed.value = true },
   // A read in flight when the data changes is dropped: read again, or the tab
   // would wait for it forever.

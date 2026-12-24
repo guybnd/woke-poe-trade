@@ -11,6 +11,7 @@ import { moduleIcon } from '../ui/game-icons'
 import { Host } from '@/web/background/IPC'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { zone } from '../shared/zone'
+import { configTaken } from '../shared/apply-config'
 import { endOfToday, hereEnded, hereScope, timeLeft } from './dismiss-rules'
 import type { HereScope } from './dismiss-rules'
 import type { DockMessage } from './shelf'
@@ -99,8 +100,8 @@ export interface DockEntry {
 
 // Fixed order, so icons don't jump around as they come and go.
 export const DOCK_ORDER = [
-  'toolkit', 'whats-new', 'claude', 'trade', 'campaign', 'run-timer', 'lab', 'lab-gems', 'challenges', 'mechanics', 'drop-counter', 'stacked-decks', 'boss-runs', 'death-recap', 'session-story',
-  'map-scan', 'essence-scan', 'runeshape-scan', 'trade-live', 'atlas', 'regex-library', 'market', 'scarab-flip', 'loot-filter', 'wickerman',
+  'toolkit', 'whats-new', 'trade', 'campaign', 'run-timer', 'lab', 'lab-gems', 'challenges', 'mechanics', 'stacked-decks', 'boss-runs', 'session-analytics',
+  'essence-scan', 'runeshape-scan', 'trade-live', 'atlas', 'regex-library', 'market', 'scarab-flip', 'loot-filter', 'wickerman',
   // Last, where they sat before they were listed: an icon missing here can't
   // be brought back once dismissed (dismissedIcons, Settings › Icon row).
   'pob-builds', 'net-worth'
@@ -108,12 +109,11 @@ export const DOCK_ORDER = [
 
 // Icons that grow into a line when something happens: "no pop-ups" means
 // something for these.
-export const DOCK_PEEKS = new Set(['campaign', 'session-story', 'drop-counter', 'lab', 'loot-filter', 'trade', 'trade-live'])
+export const DOCK_PEEKS = new Set(['campaign', 'lab', 'loot-filter', 'trade', 'trade-live'])
 
 export const DOCK_NAMES: Record<string, string> = {
   'toolkit': 'Toolkit health',
   'whats-new': "What's new",
-  'claude': 'Suggestions',
   'trade': 'Trades',
   'campaign': 'Campaign',
   'run-timer': 'Run timer',
@@ -122,12 +122,9 @@ export const DOCK_NAMES: Record<string, string> = {
   'challenges': 'Challenge guide',
   'mechanics': 'League mechanics',
   'wickerman': 'Wickerman',
-  'death-recap': 'Death recap',
-  'session-story': 'Session analytics',
-  'drop-counter': 'Drop counter',
+  'session-analytics': 'Sessions',
   'stacked-decks': 'Stacked decks',
   'boss-runs': 'Boss runs',
-  'map-scan': 'Map scan',
   'essence-scan': 'Essence scan',
   'runeshape-scan': 'Expedition Solver',
   'trade-live': 'Live search',
@@ -150,6 +147,8 @@ export interface DockConfig {
   // Top-left of the row, in % of the screen.
   x: number
   y: number
+  // x is the row's middle instead, until it's dragged.
+  centred?: boolean
   vertical: boolean
   // Icons put up a message line in the shelf when something happens.
   peeks: boolean
@@ -168,9 +167,10 @@ export interface DockConfig {
 }
 
 export const DEFAULT_DOCK: DockConfig = {
-  // Right of the stash and inventory, above where you fight.
-  x: 35,
-  y: 1.2,
+  // Bottom middle, above the experience bar, between flasks and skills.
+  x: 50,
+  y: 92,
+  centred: true,
   vertical: false,
   peeks: true,
   noPeek: [],
@@ -208,7 +208,7 @@ export function closeTip (id: string) {
   saveDock()
 }
 
-// Guy's pick (21 Dec 2026): a message counts down for 30 seconds, unless closed.
+// A message counts down for 30 seconds, unless closed.
 export const DEFAULT_MESSAGE_SECONDS = 30
 export function messageMs (): number {
   return (dockConfig().messageSeconds ?? DEFAULT_MESSAGE_SECONDS) * 1000
@@ -400,7 +400,7 @@ export function runDismissals (): () => void {
     const left = Object.entries(dismissedHere.value).filter(([, s]) => !hereEnded(s, zone))
     if (left.length !== Object.keys(dismissedHere.value).length) dismissedHere.value = Object.fromEntries(left)
   })
-  const stopTimer = watch([() => dockConfig().dismissed, dismissClock], ([timed]) => {
+  const stopTimer = watch([() => dockConfig().dismissed, dismissClock, configTaken], ([timed]) => {
     clearTimeout(timer)
     const times = Object.values(timed ?? {}).filter(t => t > Date.now())
     if (!times.length) return

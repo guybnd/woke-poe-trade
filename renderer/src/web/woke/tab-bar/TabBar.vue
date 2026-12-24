@@ -140,7 +140,7 @@
           <div :class="$style.sectionHead">Tools look and size</div>
           <div :class="$style.chipHead">Theme</div>
           <div :class="[$style.chips, $style.chipsWrap]" data-rail-theme>
-            <button v-for="t in WOKE_LOOKS" :key="t.id" type="button" class="w-chip" :class="[$style.chip, { on: isLookPicked(t) }]" :aria-pressed="isLookPicked(t)" :title="`${t.label}: ${t.hint}`" @click="pickLook(t)">{{ t.short }}</button>
+            <button v-for="t in WOKE_LOOKS" :key="t.id" type="button" class="w-chip" :class="[$style.chip, { on: uiArt === t.id }]" :aria-pressed="uiArt === t.id" :title="`${t.label}: ${t.hint}`" @click="uiArt = t.id">{{ t.label }}</button>
           </div>
           <div :class="$style.chipHead">UI size</div>
           <div :class="$style.chips" data-rail-ui-size>
@@ -177,9 +177,6 @@
             <button :class="$style.iconBtn" title="Save" @click="commitRename"><i class="fas fa-check" /></button>
           </div>
           <button v-else-if="!menuTab.iconOnly" :class="$style.item" @click="startRename"><i class="fas fa-pen" />Rename</button>
-          <button v-if="canAddCopy(menuTab.wmType)" :class="$style.item" @click="placeNew(menuTab.wmType); closePopup()">
-            <i class="fas fa-plus" />Add another copy
-          </button>
           <template v-if="menuTab.removable">
             <hr :class="$style.rule">
             <button v-if="menuTab.copies > 1" :class="[$style.item, $style.danger]" @click="removeCopies(menuTab)">
@@ -205,14 +202,15 @@ import { registry } from '@/web/overlay/widget-registry'
 import { AppConfig, pushHostConfig, saveConfigQuietly } from '@/web/Config'
 import { appIconUrl } from '../ui/app-icon'
 import { MODULES, ensureWokeConfig, isHiddenByGame, isRetiredWidgetType, isWidgetTypeOn, setModuleOn } from '@/web/woke/modules'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import ToolIcon from './ToolIcon.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
 import { MAX_UI_SIZE, MIN_UI_SIZE, nudgeUiSize, uiSize } from '../ui/ui-size'
-import { ICON_TOOL_NAMES, moduleSettingsPage, RAIL_DEFAULT_SIZE, RAIL_SIZES, RAIL_ZOOM, movePin, railAnchor, railDropEdge, stepRailSize, artFor, iconFor, allowsCopies, groupByModule, launcherEntries, migrateToRail, parseWidgetTitle, pickStarterPins, toolDescription } from './tools'
+import { ICON_TOOL_NAMES, moduleSettingsPage, RAIL_DEFAULT_SIZE, RAIL_SIZES, RAIL_ZOOM, movePin, railAnchor, railDropEdge, stepRailSize, artFor, iconFor, groupByModule, launcherEntries, migrateToRail, parseWidgetTitle, pickStarterPins, toolDescription } from './tools'
+import { loadAllIcons, namesOwnIcon } from './all-icons'
 import { pastedItemText } from '../search/pasted-item'
 import type { LauncherEntry, LauncherState, RailSize, TabBarConfig } from './tools'
-import { WIcon, WKbd, WPrice, ninjaIcon, WOKE_LOOKS, isLookPicked, pickLook, toast, vItemTip } from '../ui'
+import { WIcon, WKbd, WPrice, ninjaIcon, WOKE_LOOKS, uiArt, toast, vItemTip } from '../ui'
 import { holdPricesForSearch, useSearchSnapshot } from '../market/price-index'
 import { groupKey, groupTip, rarityClass, searchPrices } from '../search/search'
 import { SEARCH_TYPE, searchRequest } from '../search/widget'
@@ -270,6 +268,9 @@ const listed = computed(() => wm.widgets.value.filter(w =>
 // All tools, even switched-off ones: their pins just don't show until they're on.
 migrateToRail(props.config, wm.widgets.value.filter(w => !w.wmFlags.includes('menu::skip')))
 
+const ownIcons = computed(() => namesOwnIcon(listed.value.map(w => parseWidgetTitle(w.wmTitle).icon)))
+watch(ownIcons, (own) => { if (own) loadAllIcons().catch(() => {}) }, { immediate: true })
+
 const tabs = computed<Tab[]>(() => {
   const counts = new Map<string, number>()
   for (const w of listed.value) counts.set(w.wmType, (counts.get(w.wmType) ?? 0) + 1)
@@ -287,7 +288,7 @@ const tabs = computed<Tab[]>(() => {
       iconOnly: !title && !!parsed.icon,
       open: w.wmWants === 'show',
       pinned: pinned.includes(w.wmId),
-      copies: allowsCopies(w.wmType) ? 1 : counts.get(w.wmType)!,
+      copies: counts.get(w.wmType)!,
       removable: w.wmType !== 'settings',
       hasAnchor: 'anchor' in w,
       hotkey: openKeyOf(w)
@@ -750,8 +751,8 @@ const launcherAll = computed(() => launcherEntries(
   tabs.value,
   wmType => !isWidgetTypeOn(AppConfig(), wmType),
   wmType => AppConfig().widgets.some(w => w.wmType === wmType && w.wmFlags.includes('menu::skip'))
-).concat(personalOn.value || isHiddenByGame(NET_WORTH_OFF.wmType) ? [] : [NET_WORTH_OFF]))
-// Net worth's code loads only once its stash reader is on, so while it's off
+).concat(personalOn.value ? [] : [NET_WORTH_OFF]))
+// Net worth's code loads only once its stash reader is on, so for a player who turned it off
 // the launcher lists it by hand. Turning it on asks first, in Settings.
 const NET_WORTH_OFF: LauncherEntry<Tab> = {
   key: 'net-worth-off', wmType: 'woke-net-worth', name: 'Net worth', icon: 'fa-scale-balanced', art: null, state: 'off', tab: null
@@ -872,11 +873,6 @@ function placeNew (wmType: string) {
   setLabel(created.wmId, '')
   afterMount(() => wm.show(created.wmId))
 }
-// Only tools that can hold different content: a second Settings can't work.
-function canAddCopy (wmType: string) {
-  if (!allowsCopies(wmType) || wmType === 'stash-search') return false
-  return registry.widgets.some(({ widget }) => widget.type === wmType && widget.instances === 'multi')
-}
 
 // Prices for what's typed. Clicking one opens the full search on it.
 const snapshot = useSearchSnapshot()
@@ -955,9 +951,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onOverlayKey))
 .rail {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 3px;
   border-radius: var(--w-r-md);
   overflow-y: auto;
   scrollbar-width: none;
@@ -969,16 +962,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onOverlayKey))
 .ic {
   position: relative;
   flex: none;
-  display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 32px;
-  border-radius: var(--w-r-sm);
-  color: var(--w-dim);
 }
-.ic:hover { background: var(--w-panel-3); color: var(--w-fg); }
-.ic.open { background: var(--w-accent-soft); color: var(--w-fg); }
 .ic.open::after {
   content: "";
   position: absolute;
@@ -992,15 +978,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onOverlayKey))
 .onRight .ic.open::after { right: auto; left: 1px; }
 .flat .ic.open::after { left: 6px; right: 6px; top: auto; bottom: 1px; width: auto; height: 2px; }
 .dragged { opacity: 0.35; }
-.dropBefore { box-shadow: 0 -2px 0 var(--w-accent); }
-.dropAfter { box-shadow: 0 2px 0 var(--w-accent); }
-.flat .dropBefore { box-shadow: -2px 0 0 var(--w-accent); }
-.flat .dropAfter { box-shadow: 2px 0 0 var(--w-accent); }
 .ghost {
   position: fixed; z-index: 9999; transform: translate(-50%, -50%); pointer-events: none;
-  color: var(--w-fg); background: var(--w-panel); border: 1px solid var(--w-accent); box-shadow: var(--w-shadow);
+  color: var(--w-fg); background: var(--w-panel); border: 1px solid var(--w-accent);
 }
-.tools { background: var(--w-panel-3); color: var(--w-fg); }
+.tools { background: var(--w-panel-3); }
 .tools:hover, .toolsOn { background: color-mix(in srgb, var(--w-accent) 22%, transparent); }
 .flat .grip { width: 14px; height: 32px; }
 .flat .grip i { transform: rotate(90deg); }
@@ -1011,13 +993,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onOverlayKey))
 .cfg { position: absolute; left: 0; top: 50%; transform: translateY(-50%); opacity: 0; pointer-events: none; }
 .rail:hover .cfg, .cfg:focus-visible { opacity: 1; pointer-events: auto; }
 .rail:hover .mark { visibility: hidden; }
-.sep { flex: none; width: 22px; height: 1px; margin: 4px 0; background: var(--w-line); }
+.sep { flex: none; margin: 4px 0; }
 /* The game look: each tool sits in a bag slot; an open one glows copper. */
 :global([data-woke-art]) .rail { padding: 3px 1px; gap: 3px; align-items: center; }
 /* Slots are square, the icon centred in each. */
 :global([data-woke-art]) .ic { width: 34px; height: 34px; display: grid; place-items: center; }
-/* Smoked slot, as on the icon row (Guy's pick A, 2026-12-20): half-strength art
-   over a warm tint, a bronze line inside, a dark edge outside. */
+/* Smoked slot, as on the icon row: half-strength art over a warm tint, a bronze
+   line inside, a dark edge outside. */
 :global([data-woke-art]) .ic {
   border-radius: 0; isolation: isolate; color: #a38d6d;
   background: rgba(24, 17, 10, 0.45); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(168, 136, 79, 0.6);
@@ -1042,7 +1024,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onOverlayKey))
 :global([data-woke-art]) .ghost { box-shadow: var(--w-shadow); }
 :global([data-woke-art]) .sep { width: 26px; height: 2px; background: #3d3121; box-shadow: 0 1px 0 #000; }
 :global([data-woke-art]) .flat .sep { width: 2px; height: 26px; }
-.flat .sep { width: 1px; height: 22px; margin: 0 4px; }
+.flat .sep { margin: 0 4px; }
 
 .tip {
   position: fixed;

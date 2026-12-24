@@ -1,7 +1,7 @@
 // A tighter stat range filters the listings already loaded, with no new trade
 // search; a wider one keeps them, dimmed, until you search again.
 import type { Page } from '@playwright/test'
-import { test, expect, pressSearch } from './harness'
+import { test, expect, pressSearch, pickedMod } from './harness'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
@@ -57,7 +57,7 @@ test('a raised min filters the loaded listings here; a lowered one asks for a ne
   const searches = calls.search
   const fetches = calls.fetch
 
-  const lifeRow = panel.locator('[data-stat-row]').filter({ hasText: 'total maximum Life' }).first()
+  const lifeRow = await pickedMod(panel, 'total maximum Life')
   const lifeMin = lifeRow.locator('input.w-roll-input').first()
   await lifeMin.fill('121')
 

@@ -163,7 +163,7 @@ export function sameSenseOf (matchers: ReadonlyArray<{ string: string, negate?: 
 }
 
 // Every same-sense wording of a map mod's stat, from one of them: for mods
-// saved as text only (the death recap), where a rating on such a wording counts.
+// saved as text only (your deaths), where a rating on such a wording counts.
 export function statWordings (matcher: string): string[] {
   const stat = areaStatOf(matcher)
   return stat ? sameSenseOf(stat.matchers, matcher) : []

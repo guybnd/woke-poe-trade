@@ -1,16 +1,8 @@
 <template>
-  <!-- Pinned: only the tree, with the plan and the lit mechanics. -->
-  <div v-if="bare" :class="$style.bare">
-    <div ref="box" :class="$style.map">
-      <canvas ref="base" :class="$style.layer" role="img" aria-label="Atlas passive tree" />
-      <canvas ref="ring" :class="$style.layer" />
-    </div>
-  </div>
-  <WPanel v-else title="Atlas tree" :class="{ [$style.dirtyFrame]: dirty }" size-key="tree" width="44rem" height="36rem" max-height="85vh" :scroll="false" fill>
+  <WPanel title="Atlas tree" :class="{ [$style.dirtyFrame]: dirty }" size-key="tree" width="44rem" height="36rem" max-height="85vh" :scroll="false" fill>
     <template #actions>
       <button v-if="dirty" class="w-icon-btn" title="Save as a new strategy, leaving this one as it was" @click="startSaveAs"><i class="far fa-clone" /></button>
       <button class="w-icon-btn" :class="{ 'w-icon-btn--on': listOpen }" title="Mechanics: light a mechanic's passives" @click="emit('update:listOpen', !listOpen)"><i class="fas fa-list" /></button>
-      <PinButton v-if="pin" :make="pin" title="Pin the tree over the game: clicks go through to the game's atlas" />
       <button class="w-icon-btn" title="Undo (Ctrl + Z)" :disabled="!undoStack.length" @click="undo"><i class="fas fa-undo" /></button>
       <button class="w-icon-btn" title="Redo (Ctrl + Y)" :disabled="!redoStack.length" @click="redo"><i class="fas fa-redo" /></button>
       <button class="w-icon-btn" title="Fit the allocated part (or double-click the tree)" @click="fit"><i class="fas fa-compress-arrows-alt" /></button>
@@ -55,7 +47,7 @@
       <canvas ref="base" :class="$style.layer" role="img" aria-label="Atlas passive tree" />
       <canvas ref="ring" :class="$style.layer" :style="{ cursor: panning ? 'grabbing' : hovered ? 'var(--w-cur-hand, pointer)' : 'grab' }"
         @wheel.prevent="zoom" @mousedown="startPan" @mousemove="hover" @mouseleave="setHovered(null)" @dblclick="fit" @contextmenu.prevent />
-      <!-- The mechanics (pick A): click to light a mechanic's passives in its own colour. -->
+      <!-- The mechanics: click to light a mechanic's passives in its own colour. -->
       <div v-if="listOpen" :class="[$style.mechs, { [$style.belowStamp]: dirty }]" @wheel.stop>
         <div :class="$style.mechsHead">
           <span>Mechanics</span>
@@ -73,8 +65,8 @@
           </button>
         </div>
       </div>
-      <!-- Unsaved edits (pick U2): the window gets a gold frame, and a label
-           with Save and Discard sits in the tree's corner; nothing moves. -->
+      <!-- Unsaved edits: the window gets a gold frame, and a label with Save
+           and Discard sits in the tree's corner; nothing moves. -->
       <div v-if="dirty" :class="$style.unsaved" role="status" title="The tree has changes you haven't saved">
         <span :class="$style.dot" />
         <span :class="$style.stamp">Unsaved</span>
@@ -105,20 +97,16 @@ import { treeWarnings } from './loadout'
 import { litColour } from './mechanic-colours'
 import { totalsHover, treeFocus } from './totals-hover'
 import { planMarks } from './plan-marks'
-import PinButton from '../pins/PinButton.vue'
-import type { Pin } from '../pins/pins'
 import type { ThreadSlot } from './widget'
 import { windowKeyAction } from '../ui/window-keys'
 
-// `lit`: mechanics lit, in picked order. `bare`: only the tree, for a pin.
+// `lit`: mechanics lit, in picked order.
 const props = defineProps<{
   model: AtlasTreeModel
   treeUrl: string
   threads: ThreadSlot[]
   lit: string[]
   listOpen?: boolean
-  bare?: boolean
-  pin?: () => Omit<Pin, 'opacity' | 'spots'>
   // The tree differs from what's saved.
   dirty?: boolean
   // The name Save as suggests.
@@ -475,8 +463,7 @@ function drawRing () {
     ctx.restore()
   }
   for (const n of hits.value) circle(n, found, 3, 2.5)
-  // A pinned tree doesn't follow the window's hover.
-  for (const id of (props.bare ? null : totalsHover.value) ?? []) {
+  for (const id of totalsHover.value ?? []) {
     const n = props.model.nodes.get(id)
     if (n) circle(n, css.getPropertyValue('--w-fg').trim(), 4, 2.5)
   }
@@ -533,7 +520,7 @@ function focusNode (id: number): boolean {
   return true
 }
 watch(treeFocus, (f) => {
-  if (!f || props.bare) return
+  if (!f) return
   treeFocus.value = null
   focusWaiting = focusNode(f.id) ? null : f.id
 }, { immediate: true })
@@ -621,7 +608,7 @@ function endPan (e?: MouseEvent) {
 }
 
 function click (e: MouseEvent, button: number) {
-  if (unreadable.value || props.bare) return
+  if (unreadable.value) return
   const p = canvasPoint(e)
   const n = nodeAt(props.model.nodes.values(), p.x, p.y, view.value, 14 * pxRatio())
   if (!n || n.kind === 'mastery' || n.kind === 'start') return
@@ -634,8 +621,8 @@ function click (e: MouseEvent, button: number) {
     emit('update:pointsAt', null)
     return
   }
-  // A notable with types (Guy's pick T1): its types open at it, to take it
-  // with one, change it, or refund it.
+  // A notable with types: its types open at it, to take it with one, change
+  // it, or refund it.
   if (choices) {
     if (taken || pathTo(props.model, alloc.value.nodes, n.id).length) variantMenu(e, n, choices, taken)
     return
@@ -778,8 +765,6 @@ function openWeb () {
 }
 @keyframes unsavedPulse { 50% { opacity: 0.35; } }
 .name { width: 11rem; }
-.bare { display: flex; width: 30rem; height: 26rem; }
-.bare .map { height: 100%; }
 .mechs {
   position: absolute;
   left: 8px;

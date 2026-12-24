@@ -1,9 +1,9 @@
 // The Prices tab's doubt and week read poe.ninja's row for each item by name
-// (loot-filter/ninja-find.ts). Bug hunt 2026-12-15 (WOKEPOET-1009): the
-// lookup only found rows with a variant, so it missed PoE 1's currency, cards
-// and most uniques and every PoE 2 exchange row: no item there ever needed a
-// second look for a thin market or a fake-price sign, and most rows drew no
-// week. Run on poe.ninja's real replies (testing/fixtures/http/poe.ninja).
+// (loot-filter/ninja-find.ts). Bug hunt 2026-12-15: the lookup only found
+// rows with a variant, so it missed PoE 1's currency, cards and most uniques
+// and every PoE 2 exchange row: no item there ever needed a second look for a
+// thin market or a fake-price sign, and most rows drew no week. Run on
+// poe.ninja's real replies (testing/fixtures/http/poe.ninja).
 import fs from 'fs'
 import path from 'path'
 import { describe, it, expect, vi, afterAll } from 'vitest'
@@ -25,7 +25,7 @@ const { denseBlock, exchangeBlock, itemRows } = await import('@/web/background/p
 const { lootNinjaFind } = await import('@/web/woke/loot-filter/ninja-find')
 const { itemDoubt, moveTrust } = await import('@/web/woke/loot-filter/price-review')
 const { lootGame } = await import('@/web/woke/loot-filter/loot-game')
-type CurrencyItem = import('@/web/woke/loot-filter/currency-weights').CurrencyItem
+type CurrencyItem = import('@/web/woke/loot-filter/loot-item').CurrencyItem
 type PriceReview = import('@/web/woke/loot-filter/step-hold').PriceReview
 type NinjaFind = import('@/web/woke/loot-filter/price-review').NinjaFind
 

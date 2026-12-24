@@ -1,10 +1,10 @@
 <template>
-  <!-- Where a PoE 2 gem comes from, in the header's corner (Guy, 13 Dec: a
-       chip under the name was too intrusive): the uncut gem's art with the
-       lowest level that cuts it as a roman numeral in its corner, as the game
-       draws uncut gems in the stash (Guy, 13 Dec screenshot), and as it numbers gem
-       tiers. The whole sentence is its title and label. `inline`: in a
-       line of text, as Ctrl+Space's result rows show it (Guy, 13 Dec). -->
+  <!-- Where a PoE 2 gem comes from, in the header's corner (a chip under the name
+       was too intrusive): the uncut gem's art with the lowest level that cuts it as
+       a roman numeral in its corner, as the game draws uncut gems in the stash (13
+       Dec screenshot), and as it numbers gem tiers. The whole sentence is its title
+       and label. `inline`: in a line of text, as Ctrl+Space's result rows show it.
+       -->
   <span v-item-tip="{ name: source.item }" :class="[$style.badge, { [$style.inline]: inline }]" :data-tip="inline ? 'gem-source-inline' : 'gem-source'" :title="source.title" :aria-label="source.title" role="img">
     <WIcon :item="source.item" :size="inline ? 'md' : 'lg'" title="" fallback="fas fa-gem" />
     <span :class="$style.tier">{{ roman(source.level) }}</span>

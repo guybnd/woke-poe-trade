@@ -16,7 +16,6 @@ import type { ServerEvents } from '../server'
 import { perfRecord } from '../woke/perf'
 import { noteOverlayUse } from '../woke/overlay-use'
 import { liftAltForCopy, restoreAltAfterCopy } from './synthetic-keys'
-import { noteItemText } from '../woke/claude-link/last-item'
 import { cursorInScreenPixels, forgetUnidArt, keepUnidArt } from '../woke/unid-art'
 
 type UiohookKeyT = keyof typeof UiohookKey
@@ -28,6 +27,10 @@ export class Shortcuts {
   // woke: last key press anywhere, for whenKeysIdle.
   private lastKeyAt = 0
   private rescueWarned = false
+  // woke: the stay-open price check's key leaves Ctrl held at the press, so a second
+  // D isn't a plain D in the game. It's let go as the overlay opens, for plain
+  // clicks and keys there.
+  private ctrlKept = false
 
   private whenKeysIdle (run: () => void, idleMs = 1500, maxWaitMs = 30000) {
     const started = Date.now()
@@ -137,6 +140,15 @@ export class Shortcuts {
       }
     })
 
+    // The check just read, or the last one back after a press on empty space.
+    this.overlay.beforeOpen = () => {
+      if (!this.ctrlKept) return
+      this.ctrlKept = false
+      uIOhook.keyToggle(UiohookKey.Ctrl, 'up')
+    }
+    uIOhook.on('keyup', (e) => {
+      if (e.keycode === UiohookKey.Ctrl || e.keycode === UiohookKey.CtrlRight) this.ctrlKept = false
+    })
     uIOhook.on('keydown', () => { this.lastKeyAt = Date.now() })
     uIOhook.on('keydown', (e) => {
       if (!this.logKeys) return
@@ -238,6 +250,7 @@ export class Shortcuts {
           stashSearch(entry.action.text, this.clipboard, this.overlay)
         } else if (entry.action.type === 'copy-item') {
           const { action } = entry
+          this.ctrlKept = Boolean(entry.keepModKeys && action.focusOverlay && action.target === 'price-check' && entry.shortcut.startsWith('Ctrl + '))
 
           const pressPosition = screen.getCursorScreenPoint()
           // woke: in screen pixels, for the art square (unid-art.ts).
@@ -247,7 +260,6 @@ export class Shortcuts {
           this.clipboard.readItemText()
             .then(clipboard => {
               perfRecord('Item hotkey → item text copied', performance.now() - pressTime)
-              noteItemText(clipboard)
               // woke: an unidentified unique's art, before the overlay covers it.
               keepUnidArt(this.poeWindow, clipboard, pressPixels)
               this.areaTracker.removeListeners()

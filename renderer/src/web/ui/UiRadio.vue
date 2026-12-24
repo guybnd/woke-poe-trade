@@ -1,49 +1,24 @@
 <template>
-  <button @click="updateInput" :class="[$style.radio, 'w-apt-choice', { on: isChecked }]">
-    <i v-if="!isChecked" class="far fa-circle"></i>
-    <i v-else class="fas fa-check-circle"></i>
+  <button class="w-apt-choice" :class="[$style.radio, { on: picked }]" @click="emit('update:modelValue', value)">
+    <i v-if="picked" class="fas fa-check-circle"></i>
+    <i v-else class="far fa-circle"></i>
     <slot />
   </button>
 </template>
 
-<script lang="ts">
-import { defineComponent, computed } from 'vue'
+<script setup lang="ts">
+import { computed } from 'vue'
 
-export default defineComponent({
-  name: 'UiRadio',
-  emits: ['update:modelValue'],
-  props: {
-    value: {
-      type: null,
-      required: true
-    },
-    modelValue: {
-      type: null,
-      required: true
-    }
-  },
-  setup (props, ctx) {
-    return {
-      isChecked: computed(() => {
-        return props.modelValue === props.value
-      }),
-      updateInput () {
-        ctx.emit('update:modelValue', props.value)
-      }
-    }
-  }
+const props = defineProps({
+  /** What this choice stands for. */
+  value: { type: null, required: true },
+  modelValue: { type: null, required: true }
 })
+const emit = defineEmits<{ 'update:modelValue': [value: any] }>() // eslint-disable-line @typescript-eslint/no-explicit-any
+const picked = computed(() => props.modelValue === props.value)
 </script>
 
 <style lang="postcss" module>
-.radio {
-  display: flex;
-  @apply gap-x-1;
-  align-items: baseline;
-  text-align: left;
-
-  &:disabled, &:disabled > i {
-    @apply text-gray-600;
-  }
-}
+.radio { @apply flex gap-x-1 items-baseline text-left; }
+.radio:disabled, .radio:disabled > i { @apply text-gray-600; }
 </style>

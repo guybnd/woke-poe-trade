@@ -1,12 +1,13 @@
-// Same day, last league (WOKEPOET-912): the price check's League chart draws
-// last league's poe.ninja price as a faint dashed line, lined up by league
-// day, with "day N" at the end of this league's line. PoE 2: exchange items
-// only; a unique asks for nothing and draws no line.
+// Same day, last league: the price check's League chart draws last league's
+// poe.ninja price as a faint dashed line, lined up by league day, with "day
+// N" at the end of this league's line. PoE 2: exchange items only; a unique
+// asks for nothing and draws no line.
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
+import { siteDir } from './site-snap'
 
 const DAY = 24 * 3600e3
 // The check searches Covens, which GGG's league list says opened 8½ days ago
@@ -83,7 +84,7 @@ test('PoE 1: last league as a dashed line on the League chart, "day 9" at today'
   await expect(panel.locator('[data-league-day]')).toHaveText(/^day 9$/)
   expect(asked).toHaveLength(1)
   expect(asked[0]).toContain('/stash/current/item/details?league=Allflame&type=UniqueAccessory&id=headhunter-leather-belt')
-  // No legend: the hover names each line (Guy, Dec 3).
+  // No legend: the hover names each line.
   await expect(panel.locator('[data-chart-legend]')).toHaveCount(0)
   // Last league runs on past today: this league's line ends mid-chart.
   const chart = (await panel.locator('svg[aria-label="Price history, League"]').boundingBox())!
@@ -141,7 +142,7 @@ test('PoE 1: last league as a dashed line on the League chart, "day 9" at today'
   await expect(panel.locator('[data-league-day]')).toHaveCount(0)
   await expect(panel.locator('[data-chart-legend]')).toHaveCount(0)
   // No two-league card here: the hover reads the point under the mouse, its
-  // date and its price in divines and chaos (Guy, 14 Dec).
+  // date and its price in divines and chaos.
   const week = (await panel.locator('svg[aria-label="Price history, 7 days"]').boundingBox())!
   await overlay.page.mouse.move(week.x + week.width / 2, week.y + week.height / 2)
   await expect(panel.locator('[data-chart-guide]')).toHaveCount(1)
@@ -182,16 +183,16 @@ async function routeConquerors (overlay: Parameters<typeof routePoe2>[0]): Promi
   }))
   await page.route('**/poe.ninja/poe2/api/economy/exchange/current/overview*', (route) => {
     if (new URL(route.request().url()).searchParams.get('type') !== 'Fragments') return route.fallback()
-    return route.fulfill({ json: { core, items: [{ id: 'the-triskelion-reforged', name: 'The Triskelion Reforged', category: 'Fragments', detailsId: 'the-triskelion-reforged' }], lines: [{ id: 'the-triskelion-reforged', primaryValue: 3.6, volumePrimaryValue: 20 }] } })
+    return route.fulfill({ json: { core, items: [{ id: 'the-triskelion-reforged', name: 'The Triskelion Reforged', category: 'Fragments', detailsId: 'the-triskelion-reforged' }], lines: [{ id: 'the-triskelion-reforged', primaryValue: siteDir ? 1.42 : 3.6, volumePrimaryValue: 20 }] } })
   })
-  // Details: Forbidden Rites' real answer; Conquerors' own first days (a stand-in, priced in divines).
+  // Details: Forbidden Rites' real answer; Conquerors' own first days (a stand-in, priced in divines; near Forbidden Rites' for the website's picture).
   const asked: string[] = []
   const rites = JSON.parse(fs.readFileSync(TRISK_RITES, 'utf8'))
   const opened = Date.parse('2026-12-12T00:00:00Z')
   const days = Math.floor((CONQ_NOW - opened) / DAY) + 1
   const conq = {
     core,
-    pairs: [{ id: 'divine', history: Array.from({ length: days }, (_, i) => ({ timestamp: new Date(opened + i * DAY).toISOString().slice(0, 19) + 'Z', rate: Number((6 - 2.4 * Math.min(1, i / 6)).toFixed(2)), volumePrimaryValue: 30 })) }]
+    pairs: [{ id: 'divine', history: Array.from({ length: days }, (_, i) => ({ timestamp: new Date(opened + i * DAY).toISOString().slice(0, 19) + 'Z', rate: siteDir ? [2.1, 1.75, 1.6, 1.72, 1.5, 1.42][Math.min(i, 5)] : Number((6 - 2.4 * Math.min(1, i / 6)).toFixed(2)), volumePrimaryValue: 30 })) }]
   }
   await page.route('**/poe.ninja/poe2/api/economy/exchange/current/details*', (route) => {
     const q = new URL(route.request().url()).searchParams

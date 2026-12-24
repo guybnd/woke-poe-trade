@@ -4,8 +4,6 @@
   <PinLayer />
   <ToolkitHealth />
   <WhatsNew v-if="newsUnseen" />
-  <ClaudeSuggestions />
-  <StashOutlines />
   <TreeOverlay />
   <AtlasOverlay />
   <OverlayLayer />
@@ -15,6 +13,7 @@
   <HelpCard />
   <AppNotices />
   <ReportDialog v-if="reportDialogOpen" />
+  <NewFilePopup v-if="newFilePopup" />
   <!-- 3.30 Wickerman module (remove with the league). -->
   <WickermanDock v-if="wickermanOn" />
 </template>
@@ -24,9 +23,7 @@ import HiddenNote from './switchboard/HiddenNote.vue'
 import Dock from './dock/Dock.vue'
 import PinLayer from './pins/PinLayer.vue'
 import ToolkitHealth from './dock/ToolkitHealth.vue'
-import ClaudeSuggestions from './claude-link/ClaudeSuggestions.vue'
 import OverlayLayer from './ui/OverlayLayer.vue'
-import StashOutlines from './scarab-flip/StashOutlines.vue'
 import TreeOverlay from './pob-builds/TreeOverlay.vue'
 import AtlasOverlay from './atlas/AtlasOverlay.vue'
 import GameTooltip from './ui/tooltip/GameTooltip.vue'
@@ -41,12 +38,13 @@ import { isModuleOn, isWidgetTypeOn } from './modules'
 import type { WokeModulesConfig } from './modules'
 import { toast } from './ui'
 import { LOOT_FILTER_SAMPLE_TARGET } from './loot-filter/widget'
+import { newFilePopup } from './loot-filter/new-file'
 import { hasLastCheck, reopensOnMiss } from '@/web/price-check/pin'
 import { newsIsOff, unseenNews } from './tab-bar/news'
 import { dayOf, refreshWorth, worthLine } from './tab-bar/worth-knowing'
 import { hintPlaceOk, overlayOpen } from './shared/hints'
 import { zone } from './shared/zone'
-import { personalOn } from './personal'
+import { personalSignedIn } from './personal'
 
 // What's new in the dock, loaded only after an update brings some, or with a
 // Worth knowing line (tab-bar/worth-knowing.ts) due.
@@ -55,7 +53,7 @@ function worthCtx (woke: WokeModulesConfig) {
   return {
     unseenNews: new Set(unseenNews(woke, MainProcess.version.value).map(n => n.id)),
     byName: AppConfig().language === 'en',
-    reader: personalOn.value,
+    reader: personalSignedIn.value,
     toolOn: (t: string) => isWidgetTypeOn(AppConfig(), t)
   }
 }
@@ -75,6 +73,7 @@ watch([overlayOpen, () => zone.kind], ([open, kind]) => {
 
 // Loaded when first opened: kept out of the startup JS (perf budget).
 const ReportDialog = defineAsyncComponent(() => import('./app/ReportDialog.vue'))
+const NewFilePopup = defineAsyncComponent(() => import('./loot-filter/NewFilePopup.vue'))
 const WickermanDock = defineAsyncComponent(() => import('./wickerman/WickermanDock.vue'))
 const wickermanOn = computed(() => isModuleOn(AppConfig(), 'wickerman'))
 

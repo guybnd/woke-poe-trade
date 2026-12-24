@@ -1,6 +1,6 @@
-// Item pickers (filters/pickers, Guy's picks 21 Dec 2026): a jewel's ring,
-// keystone, notables, a Kulemak unique's mods... picked in one box in place
-// of their rows, and searched as picked. Both games, with items from each.
+// Item pickers (filters/pickers): a jewel's ring, keystone, notables, a
+// Kulemak unique's mods... picked in one box in place of their rows, and
+// searched as picked. Both games, with items from each.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
@@ -79,7 +79,7 @@ describe('PoE 1: item pickers', () => {
     expect(list.options.length).toBeGreaterThan(40)
     const own = list.options.find(o => o.key === preset.filters.picker!.picks[0])!
     expect(own.label).toBe('Point Blank')
-    // Its tree icon and lines (Guy's art pick: keystone icons, with a hover).
+    // Its tree icon and lines (keystone icons, with a hover).
     expect(own.passive).toMatchObject({ kind: 'key' })
     expect(own.lines?.join(' ')).toMatch(/Projectile/)
   })
@@ -179,8 +179,8 @@ describe('PoE 2: item pickers', () => {
     expect(list.options.length).toBeGreaterThanOrEqual(6)
   })
 
-  // One drops with 2 or 3 notables, so several Wants ask for 2 unless you say 3 (Guy, 23 Dec 2026).
-  // The copy is put together from the unique's data in a real jewel's layout (From Nothing): no real one is saved yet.
+  // One drops with 2 or 3 notables, so several Wants ask for 2 unless you say 3. The copy is put together from the
+  // unique's data in a real jewel's layout (From Nothing): no real one is saved yet.
   it('Megalomaniac: Wants ask for at least 2, or 3 with the switch', async () => {
     const { item, preset, request } = check(fixture('pickers/poe2/megalomaniac.txt'))
     const f = preset.filters.picker!

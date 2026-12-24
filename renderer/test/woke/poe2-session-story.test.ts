@@ -1,4 +1,4 @@
-// Session story in PoE 2: waystone maps, hideout time and the map toast's
+// Sessions in PoE 2: waystone maps, hideout time and Map history's
 // records, read from PoE 2's Client.txt shape (poe2/client-log.ts) with PoE 2's
 // area rules (poe2/area-rules.ts). PoE 1's rules come back with none set.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -51,7 +51,7 @@ const NIGHT = [
 
 let areas: Poe2Areas
 
-describe('Session story in PoE 2', () => {
+describe('Sessions in PoE 2', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
     areas = await loadPoe2Areas()
@@ -135,7 +135,7 @@ describe('Session story in PoE 2', () => {
   it('counts a claimable hideout run with a waystone as a map, with its tier', () => {
     usePoe2()
     const finished: MapRecord[] = []
-    const log = new MapLog({ onLeave: () => {}, onDone: r => finished.push({ ...r }) })
+    const log = new MapLog(r => finished.push({ ...r }))
     for (const line of [
       area('22:00:00', 'HideoutFelled', '1', 65),
       area('22:01:00', 'MapHideoutShrine_Claimable', '21', 72),
@@ -149,9 +149,8 @@ describe('Session story in PoE 2', () => {
   it('an Abyss boss arena or the Delirium boss is the map\'s time, not a new map', () => {
     usePoe2()
     for (const side of ['Abyss_Boss2', 'Delirium_HungerBoss']) {
-      const left: MapRecord[] = []
       const finished: MapRecord[] = []
-      const log = new MapLog({ onLeave: r => left.push({ ...r }), onDone: r => finished.push({ ...r }) })
+      const log = new MapLog(r => finished.push({ ...r }))
       // Real PoE 2 log, 2025/09/20: MapCenotes, Abyss_Boss2, the same map, the hideout.
       for (const line of [
         area('13:13:03', 'MapCenotes', '485314174', 79),
@@ -160,7 +159,6 @@ describe('Session story in PoE 2', () => {
         area('13:17:25', 'HideoutShoreline', '1', 65)
       ]) log.feed(line, 0)
       log.finish(at('13:17:25'))
-      expect(left).toHaveLength(1)
       expect(finished.map(m => m.mapMs / 1000)).toEqual([262])
     }
   })
@@ -176,19 +174,16 @@ describe('Session story in PoE 2', () => {
     expect(isGameStart('2025/12/12 22:30:53 1 abc [INFO Client 1] Connected to fra.login.pathofexile3.com in 16ms.')).toBe(false)
   })
 
-  it('gives the map toast its records, the world map adding nothing', () => {
+  it('gives Map history its records, the world map adding nothing', () => {
     usePoe2()
-    const left: MapRecord[] = []
     const finished: MapRecord[] = []
-    const log = new MapLog({ onLeave: r => left.push({ ...r }), onDone: r => finished.push({ ...r }) })
+    const log = new MapLog(r => finished.push({ ...r }))
     for (const line of NIGHT) log.feed(line, 0)
     log.finish(at('21:23:00'))
     expect(finished.map(m => [m.name, tierText(m.areaLevel), m.mapMs / 60_000, m.deaths])).toEqual([
       ['Alpine Ridge', 'T15', 9, 1],
       ['Bluff', 'T16', 6, 0]
     ])
-    // Out to the hideout twice and the Realmgate once from Alpine Ridge, once from Bluff.
-    expect(left.map(m => m.name)).toEqual(['Alpine Ridge', 'Alpine Ridge', 'Bluff'])
   })
 
   it('keeps PoE 1 rules when none are set', () => {

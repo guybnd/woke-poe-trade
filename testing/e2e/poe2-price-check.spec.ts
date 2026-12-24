@@ -14,6 +14,8 @@ const RING = poe2Item('RareRingResLife')
 // A rare waits for Search unless the check searches by itself.
 async function search (panel: Locator) {
   const button = panel.getByRole('button', { name: 'Search', exact: true })
+  // The window shows before its item does: wait for Search, or for results if it searched by itself.
+  await expect(button.or(panel.locator('[data-listing-count]')).first()).toBeVisible(SLOW)
   if (await button.isVisible()) await button.click()
 }
 
@@ -50,10 +52,10 @@ test('mod filters: a PoE 2 rare\'s mods search by their own stat ids, and an unt
   await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem(RING)
   const panel = overlay.widget('price-check')
-  const life = panel.locator('[data-pc-mod]', { hasText: 'total maximum Life' }).first()
+  const life = panel.locator('[data-stat-row]', { hasText: 'total maximum Life' }).first()
   await expect(life).toBeVisible(SLOW)
   for (const text of ['total maximum Mana', 'total Elemental Resistance', 'increased Rarity of Items found']) {
-    await expect(panel.locator('[data-pc-mod]', { hasText: text }).first()).toBeVisible()
+    await expect(panel.locator('[data-stat-row]', { hasText: text }).first()).toBeVisible()
   }
   await search(panel)
   await expect.poll(() => trade.searches.length, SLOW).toBeGreaterThan(0)
@@ -67,7 +69,7 @@ test('mod filters: a PoE 2 rare\'s mods search by their own stat ids, and an unt
   expect(lifeId?.value?.min).toBeGreaterThan(0)
 
   const before = trade.searches.length
-  await life.locator('.w-pc-check').click()
+  await life.locator('.w-pc-modtext').click()
   await search(panel)
   await expect.poll(() => trade.searches.length, SLOW).toBeGreaterThan(before)
   const after = statsOf(trade.searches[trade.searches.length - 1].body)
@@ -76,7 +78,7 @@ test('mod filters: a PoE 2 rare\'s mods search by their own stat ids, and an unt
   await overlay.snap('poe2 price check mod filters')
 })
 
-test('instant card: a PoE 2 Divine Orb shows poe.ninja\'s price and a divine in exalts, with no search', async ({ overlay }) => {
+test('instant card: a PoE 2 Divine Orb shows poe.ninja\'s price in exalts, with no search', async ({ overlay }) => {
   const trade = await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })
   const card = overlay.page.getByTestId('instant-ninja-card')
@@ -88,11 +90,6 @@ test('instant card: a PoE 2 Divine Orb shows poe.ninja\'s price and a divine in 
   const asked = trade.searches.length + trade.exchanges.length
   await expect(card).toContainText('Divine Orb')
   await expect(card.getByTestId('instant-ninja-price')).toContainText('404')
-  // PoE 2 pays small sums in exalts: 0.1 to 1 div in ex.
-  await expect(card).toContainText('Divine in exalts')
-  const tenths = card.getByTestId('instant-ninja-tenths').locator('tr')
-  await expect(tenths).toHaveCount(10)
-  await expect(tenths.last()).toContainText('404')
   // A retry above can land as "the key again" (a live check) under load: count from the card on.
   expect(trade.searches.length + trade.exchanges.length).toBe(asked)
   await overlay.snap('poe2 instant card divine')
@@ -127,7 +124,7 @@ test('bulk: Space on the card asks PoE 2\'s Currency Exchange, exalts first', as
 })
 
 // The trade site's PoE 2 bulk exchange is nearly empty (one AFK seller of
-// Divine Orbs on 2 Dec 2026): the list says too few to trust (Guy's pick A).
+// Divine Orbs on 2 Dec 2026): the list says too few to trust.
 test('bulk: one seller online says too few to trust', async ({ overlay }) => {
   await routePoe2(overlay, { offers: [{ pay: 'exalted', amount: 12, stock: 40 }] })
   await overlay.boot({ game: 'poe2', patch: poe2League })
@@ -165,8 +162,8 @@ test('window: a PoE 2 check reads a divine in exalts, and its trade page is PoE 
 })
 
 // PoE 2's own rows (Augmentable Sockets, Spirit, Gem Sockets) have no app string:
-// they read their own words, never the raw key "ITEM.RUNE_SOCKETS" (Guy, Dec 3).
-// Augmentable sockets are the Sockets box by iLvl (Guy's pick A, 22 Dec).
+// they read their own words, never the raw key "ITEM.RUNE_SOCKETS". Augmentable
+// sockets are the Sockets box by iLvl.
 test('rows: a PoE 2 bow with three augment sockets shows a Sockets box, not its raw key', async ({ overlay }) => {
   await routePoe2(overlay)
   await overlay.boot({ game: 'poe2', patch: poe2League })

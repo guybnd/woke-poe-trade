@@ -1,7 +1,7 @@
-// Big's sound (Guy 2026-12-18): Big played game sound 1, too close to Tink's
-// sound 6. Big now plays sound 3, the calmer one; Tink keeps 6. Same in both games.
+// Big's sound: Big played game sound 1, too close to Tink's sound 6. Big now plays
+// sound 3, the calmer one; Tink keeps 6. Same in both games.
 import { afterEach, describe, expect, it } from 'vitest'
-import { currencyActions } from '@/web/woke/loot-filter/currency-weights'
+import { currencyActions } from '@/web/woke/loot-filter/loot-looks'
 import { stepActions } from '@/web/woke/loot-filter/weights'
 import { topStepActions } from '@/web/woke/loot-filter/top-step'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'

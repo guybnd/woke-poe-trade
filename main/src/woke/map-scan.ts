@@ -1,16 +1,15 @@
 // Scan modes, main side: while one is on and the game is focused, it takes a
 // screenshot a few times a second, asks the vision worker to read the text
 // under the cursor, and sends new readings to the overlay. Text is re-read
-// whenever it changes, so rerolling the same map gives a new reading.
-// Used by map scan (map tooltips) and essence scan (essence monolith labels).
+// whenever it changes, so a changed label gives a new reading.
+// Used by essence scan (essence monolith labels) and Expedition Solver (its panels).
 import fs from 'fs'
-import os from 'os'
 import path from 'path'
 import type { ServerEvents } from '../server'
 import type { Logger } from '../RemoteLogger'
 import type { GameWindow } from '../windowing/GameWindow'
 import { OcrWorker } from '../vision/link-main'
-import type { ScanOptions, ScanResult, LineImage } from './map-scan-vision'
+import type { ScanOptions, ScanResult } from './map-scan-vision'
 import { perfRecord } from './perf'
 import { uIOhook } from '../../native/uiohook'
 import { UiohookKey } from '../../native/uiohook'
@@ -22,8 +21,6 @@ import { ocrDir, USER_OCR_DIR, OCR_GUIDE_URL, missingOcrFiles, ensureOcrFiles, l
 // closing has to have drawn).
 const QUICK_LOOK_MS = 120
 
-// About one quad-tab cell, as a fraction of the game window height.
-const LOCK_LEAVE = 0.024
 // Stop after this long without the game focused, so it can't run forever.
 const IDLE_STOP_MS = 30 * 60 * 1000
 // A scan started by entering a map stops sooner once the game is left
@@ -72,8 +69,6 @@ export interface MapScanReading {
   at: { x: number, y: number }
   sig: string
   ocrMs: number
-  // Read from the locked box in rolling mode.
-  rolling?: boolean
   // What a scan mode found besides text lines (Runeshape scan's panels).
   data?: unknown
 }
@@ -82,8 +77,8 @@ interface Rect { x: number, y: number, width: number, height: number }
 
 export interface ScannerKind {
   // Event topic for the overlay, and the start of its op names.
-  topic: 'map-scan' | 'essence-scan' | 'runeshape-scan'
-  // Shown in errors, e.g. 'Map scan mode'.
+  topic: 'essence-scan' | 'runeshape-scan'
+  // Shown in errors, e.g. 'Essence scan mode'.
   name: string
   frameMs: number
   // Stop when nothing has been read for this long (e.g. the stash was closed).
@@ -104,29 +99,9 @@ export interface ScannerKind {
   // What counts as something to read for noReadingStopMs (default: any
   // frame that found something).
   keepsAlive?: (res: ScanResult) => boolean
-  // Rolling mode: lock onto the hovered tooltip and read only that box.
-  canRoll?: boolean
-  // The worker returns line images, OCR'd here across the worker pool.
-  pooledLines?: boolean
-  // Start the extra pool workers with the scan. Each is a full tesseract
-  // instance (hundreds of MB): worth it for a map's long mod list, not for an
-  // essence label's few lines, which the scan's own worker reads.
-  warmPool?: boolean
   read: (worker: OcrWorker, image: { width: number, height: number, data: Uint8Array }, opts: ScanOptions) => Promise<ScanResult>
   // More options for every frame (Expedition Solver's scan area).
   extraOpts?: () => Partial<ScanOptions>
-}
-
-export const MAP_SCAN: ScannerKind = {
-  topic: 'map-scan',
-  name: 'Map scan mode',
-  frameMs: 150,
-  noReadingStopMs: 3 * 60 * 1000,
-  cropHalfWidth: 0.6,
-  canRoll: true,
-  pooledLines: true,
-  warmPool: true,
-  read: async (worker, image, opts) => await worker.scanMapTooltip(image, opts)
 }
 
 export const ESSENCE_SCAN: ScannerKind = {
@@ -134,7 +109,6 @@ export const ESSENCE_SCAN: ScannerKind = {
   name: 'Essence scan mode',
   frameMs: 200,
   cropHalfWidth: 0.3,
-  pooledLines: true,
   read: async (worker, image, opts) => await worker.scanEssenceLabel(image, opts)
 }
 
@@ -214,45 +188,6 @@ async function getWorker (): Promise<OcrWorker> {
   return await sharedWorker
 }
 
-// Extra workers that only OCR text lines, so a tooltip's ~15 lines are read
-// in parallel. Each holds its own tesseract + opencv (100-200 MB), so they
-// only exist while map scan runs, and stop with the shared worker.
-const POOL_SIZE = Math.max(1, Math.min(3, os.cpus().length - 2))
-let linePool: Array<Promise<OcrWorker | null>> = []
-
-function warmLinePool () {
-  if (linePool.length) return
-  for (let i = 0; i < POOL_SIZE; i++) {
-    linePool.push(OcrWorker.create()
-      .then(async (w) => { await w.updateOptions('en'); await useScanModel(w); return w })
-      .catch(() => null))
-  }
-}
-
-function stopLinePool () {
-  const pool = linePool
-  linePool = []
-  for (const p of pool) p.then(async w => { await w?.terminate() }).catch(() => {})
-}
-
-// OCRs line images on the main worker plus every pool worker that's loaded,
-// each pulling the next line, and returns the text in the original order.
-async function ocrLinesPooled (lines: LineImage[], main: OcrWorker): Promise<string[]> {
-  const pool = await Promise.all(linePool.map(async p => await Promise.race([p, Promise.resolve(null)])))
-  const workers = [main, ...pool.filter((w): w is OcrWorker => w != null)]
-  const out = new Array<string>(lines.length).fill('')
-  // Longest lines first, so no worker is left with a big one at the end.
-  const order = lines.map((_, i) => i).sort((a, b) => lines[b].width - lines[a].width)
-  let next = 0
-  await Promise.all(workers.map(async (w) => {
-    while (next < order.length) {
-      const i = order[next++]
-      out[i] = (await w.ocrLines([lines[i]]))[0]
-    }
-  }))
-  return out
-}
-
 function scannerStopped (scanner: ScreenScanner) {
   runningScanners.delete(scanner)
   releaseOcr(scanner)
@@ -296,7 +231,6 @@ function releaseWorker () {
     const worker = sharedWorker
     sharedWorker = null
     worker.then(async w => { await w.terminate() }).catch(() => {})
-    stopLinePool()
   }, WORKER_IDLE_MS)
 }
 
@@ -316,13 +250,8 @@ export class ScreenScanner {
   // Bumped on every start/stop so a frame still in flight from an earlier
   // run doesn't schedule a second loop.
   private loopId = 0
-  // Rolling mode: once the tooltip is found, only `lock` (window pixels) is
-  // sent to the worker, and readings are pinned to the cursor at lock time.
-  private rolling = false
   // Another scan mode has the screen (see claimOcr).
   private paused = false
-  private lock: Rect | null = null
-  private lockAt: { x: number, y: number } | null = null
   // Started by entering a map (autoStart), not by hand: town stops it again.
   private auto = false
   // start() waits for the worker before it runs. A stop or a newer start in
@@ -341,11 +270,10 @@ export class ScreenScanner {
     private readonly server: ServerEvents,
     private readonly logger: Logger,
     private readonly poeWindow: GameWindow,
-    private readonly kind: ScannerKind = MAP_SCAN
+    private readonly kind: ScannerKind
   ) {}
 
   get isRunning () { return this.running }
-  get isRolling () { return this.rolling }
   get isPaused () { return this.paused }
   get isAuto () { return this.auto }
 
@@ -371,7 +299,6 @@ export class ScreenScanner {
   pause (by: string) {
     if (!this.running || this.paused) return
     this.paused = true
-    this.unlock()
     this.send({ type: 'clear' })
     this.emitState(`Paused while ${by} is on. Resumes when it stops.`)
   }
@@ -396,31 +323,6 @@ export class ScreenScanner {
     this.emptyAt = null
     this.failures = 0
     this.mouse = cursorInScreenPixels()
-  }
-
-  // Toggles rolling mode, starting the scanner if it's off.
-  async roll (): Promise<{ running: boolean, rolling: boolean }> {
-    if (!this.kind.canRoll) throw new Error(`${this.kind.name} has no rolling mode.`)
-    if (this.rolling) {
-      this.unlock()
-      this.emitState()
-      return { running: this.running, rolling: false }
-    }
-    // Stopped while the worker loaded: nothing to roll with.
-    if (!(await this.start()).running) return { running: false, rolling: false }
-    this.rolling = true
-    this.lock = null
-    this.lockAt = null
-    this.prevSig = null
-    this.lastReadSig = null
-    this.emitState()
-    return { running: true, rolling: true }
-  }
-
-  private unlock () {
-    this.rolling = false
-    this.lock = null
-    this.lockAt = null
   }
 
   async start (auto = false): Promise<{ running: boolean }> {
@@ -449,7 +351,6 @@ export class ScreenScanner {
     }
     this.autoPending = false
     this.auto = auto
-    if (this.kind.warmPool) warmLinePool()
     if (!this.running) {
       this.running = true
       this.paused = false
@@ -519,7 +420,6 @@ export class ScreenScanner {
         uIOhook.removeListener('keydown', this.onQuickKey)
         uIOhook.removeListener('mousedown', this.onQuickClick)
       }
-      this.unlock()
       this.loopId++
       clearTimeout(this.timer)
       scannerStopped(this)
@@ -609,23 +509,8 @@ export class ScreenScanner {
     const moved = now.x !== this.mouse.x || now.y !== this.mouse.y
     this.mouse = now
     const cursor = { x: this.mouse.x - bounds.x, y: this.mouse.y - bounds.y }
-    // Rolling: a lock holds while the cursor stays on that item. Once it moves
-    // about a quad-tab cell away it may be on another one, so the tooltip is
-    // found again when it rests. Small drift between clicks keeps the lock.
-    if (this.lock && this.lockAt && moved) {
-      const dx = cursor.x - this.lockAt.x * bounds.width
-      const dy = cursor.y - this.lockAt.y * bounds.height
-      if (Math.hypot(dx, dy) > bounds.height * LOCK_LEAVE) {
-        this.lock = null
-        this.lockAt = null
-        this.prevSig = null
-        this.lastReadSig = null
-        this.emitState()
-      }
-    }
-    const lock = this.lock
     const whole = this.kind.wholeWindow === true
-    if (!lock && !whole && (cursor.x < 0 || cursor.y < 0 || cursor.x >= bounds.width || cursor.y >= bounds.height)) {
+    if (!whole && (cursor.x < 0 || cursor.y < 0 || cursor.x >= bounds.width || cursor.y >= bounds.height)) {
       this.lastReadingAt = Date.now()
       return
     }
@@ -633,7 +518,7 @@ export class ScreenScanner {
       this.stop(`Stopped: nothing to read for ${Math.round(this.kind.noReadingStopMs / 60000)} minutes.`)
       return
     }
-    if (!lock && !whole) {
+    if (!whole) {
       // Wait for the cursor to rest, and skip frames while it sits where
       // there was nothing to read.
       if (moved) return
@@ -644,12 +529,10 @@ export class ScreenScanner {
       const t0 = performance.now()
       const hide = this.hideSeq
       const shot = this.poeWindow.screenshot()
-      // Send only part of the screen: a vertical strip around the cursor, or
-      // the locked tooltip box. Less to copy into the worker and convert there.
+      // Send only part of the screen, a vertical strip around the cursor: less
+      // to copy into the worker and convert there.
       let crop: Rect
-      if (lock) {
-        crop = lock
-      } else if (whole) {
+      if (whole) {
         crop = { x: 0, y: 0, width: bounds.width, height: bounds.height }
       } else {
         const half = Math.round(bounds.height * this.kind.cropHalfWidth)
@@ -665,7 +548,6 @@ export class ScreenScanner {
         originX: crop.x,
         originY: crop.y,
         refHeight: bounds.height,
-        whole: Boolean(lock),
         stableSig: this.prevSig,
         lastReadSig: this.lastReadSig,
         instant,
@@ -677,26 +559,11 @@ export class ScreenScanner {
       if (again && res.sig != null && !res.lines && !res.lineImages && this.running && !this.paused) {
         res = await this.kind.read(this.worker!, { width: crop.width, height: crop.height, data: again }, { ...opts, stableSig: res.sig })
       }
-      perfRecord(`${this.kind.name}: ${lock ? 'locked frame' : 'frame'}`, performance.now() - t0)
+      perfRecord(`${this.kind.name}: frame`, performance.now() - t0)
       // Stopped or paused while the worker was reading, or Esc took it down
       // since the shot: drop the result.
       if (!this.running || this.paused || hide !== this.hideSeq) return
       this.failures = 0
-      if (this.rolling && res.rect) {
-        const found = { ...res.rect, x: res.rect.x + crop.x, y: res.rect.y + crop.y }
-        if (!lock) {
-          // First sight of the tooltip: lock onto it.
-          this.lock = lockAround(found, bounds)
-          this.lockAt = { x: cursor.x / bounds.width, y: cursor.y / bounds.height }
-          this.emitState()
-        } else if (touchesEdge(res.rect, crop, bounds)) {
-          // The tooltip grew past the box (more mods): re-lock, read next frame.
-          this.lock = lockAround(found, bounds)
-          this.prevSig = null
-          this.lastReadSig = null
-          return
-        }
-      }
       this.prevSig = res.sig
       this.emptyAt = res.sig == null ? { ...this.mouse } : null
       if (res.sig != null && (!this.kind.keepsAlive || this.kind.keepsAlive(res))) this.lastReadingAt = Date.now()
@@ -710,7 +577,7 @@ export class ScreenScanner {
       }
       if (res.lineImages) {
         const t1 = performance.now()
-        res.lines = res.lineImages.length ? await ocrLinesPooled(res.lineImages, this.worker!) : []
+        res.lines = res.lineImages.length ? await this.worker!.ocrLines(res.lineImages) : []
         const rows = (res.data as { rows?: Array<{ text: string }> } | undefined)?.rows
         if (res.lineRows && rows) {
           // Expedition Solver's reward texts: each goes back in its row.
@@ -727,10 +594,9 @@ export class ScreenScanner {
         this.lastReadSig = res.sig
         const reading: MapScanReading = {
           lines: res.lines,
-          at: this.lockAt ?? { x: cursor.x / bounds.width, y: cursor.y / bounds.height },
+          at: { x: cursor.x / bounds.width, y: cursor.y / bounds.height },
           sig: res.sig,
           ocrMs: Math.round(res.elapsed),
-          rolling: this.rolling,
           data: res.data
         }
         if (this.startedAt) {
@@ -749,7 +615,7 @@ export class ScreenScanner {
   }
 
   private emitState (message?: string) {
-    this.send({ type: 'state', running: this.running, paused: this.paused, rolling: this.rolling, locked: this.lock != null, auto: this.auto, message })
+    this.send({ type: 'state', running: this.running, paused: this.paused, auto: this.auto, message })
   }
 
   private send (data: unknown) {
@@ -814,7 +680,7 @@ export async function readTooltipByCursor (poeWindow: GameWindow): Promise<{ lin
   }
 }
 
-// Death recap's read of the game's own map mod list (top right, when open).
+// Sessions' read of the game's own map mod list (top right, when open).
 // Only looks at the screen and reads it; no input goes to the game. Null when
 // the list isn't showing. The worker only loads once blue text is there, so a
 // collapsed list costs one screenshot.
@@ -844,7 +710,7 @@ export async function readAreaMods (poeWindow: GameWindow, delayMs = 0): Promise
   }
   try {
     const lines = await worker.scanAreaModList({ width, height, data: corner }, bounds.height)
-    perfRecord('Death recap: map mod list', performance.now() - t0)
+    perfRecord('Sessions: map mod list', performance.now() - t0)
     return { lines }
   } finally {
     releaseWorker()
@@ -871,29 +737,4 @@ function cropRegion (data: Uint8Array, width: number, height: number, r: Rect): 
     out.set(data.subarray(from, from + rowBytes), y * rowBytes)
   }
   return out
-}
-
-// The box read while rolling: the tooltip plus room to grow, since a reroll
-// can add mods (taller) or longer lines (wider).
-function lockAround (r: Rect, bounds: { width: number, height: number }): Rect {
-  const padX = Math.round(bounds.height * 0.05)
-  const padY = Math.round(bounds.height * 0.12)
-  const x = Math.max(0, r.x - padX)
-  const y = Math.max(0, r.y - padY)
-  return {
-    x,
-    y,
-    width: Math.min(bounds.width, r.x + r.width + padX) - x,
-    height: Math.min(bounds.height, r.y + r.height + padY) - y
-  }
-}
-
-// Whether the text found (crop pixels) runs into a side of the locked crop
-// that isn't also the window's edge.
-function touchesEdge (r: Rect, crop: Rect, bounds: { width: number, height: number }): boolean {
-  const m = 2
-  return (r.x <= m && crop.x > 0) ||
-    (r.y <= m && crop.y > 0) ||
-    (r.x + r.width >= crop.width - m && crop.x + crop.width < bounds.width) ||
-    (r.y + r.height >= crop.height - m && crop.y + crop.height < bounds.height)
 }

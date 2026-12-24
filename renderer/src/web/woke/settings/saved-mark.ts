@@ -1,6 +1,6 @@
-// Settings: the tick beside a row just saved, and the row's name for Undo
-// (settings polish pick A). The tick sits in the page's right margin
-// (.w-saved in theme.css), so nothing moves.
+// Settings: the tick beside a row just saved, and the row's name for Undo.
+// The tick sits in the page's right margin (.w-saved in theme.css), so
+// nothing moves.
 const TICK_MS = 1200
 const timers = new WeakMap<Element, ReturnType<typeof setTimeout>>()
 

@@ -16,10 +16,9 @@
 
 <script setup lang="ts">
 // A tooltip line with the game's keywords underlined (keywords.ts), buffs and
-// conditions among them in gold, and its damage, Life/Mana/ES and ailment
-// words and rolled numbers coloured (WordText.vue; Guy's picks 2026-12-19). While the
-// tooltip is pinned (Alt), or drawn in a panel (live), hovering one opens its
-// keyword tooltip.
+// conditions among them in gold, and its damage, Life/Mana/ES and ailment words and
+// rolled numbers coloured (WordText.vue). While the tooltip is pinned (Alt), or drawn
+// in a panel (live), hovering one opens its keyword tooltip.
 import { computed, inject } from 'vue'
 import { BUFFS, keywords } from './keywords'
 import WordText from './WordText.vue'

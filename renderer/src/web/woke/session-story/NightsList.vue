@@ -1,5 +1,5 @@
 <template>
-  <!-- Session analytics › Nights: one strip per night; a click shows it on top. -->
+  <!-- Play sessions: one strip per night; a click shows it on top. -->
   <div class="flex flex-col" data-nights-list>
     <!-- Pick a5 A: ghost strips in the final shape, two words, the reason in the tip. -->
     <GhostRows v-if="store.loadError.value && !list.length" shape="nights" state="error" line="Couldn't read" retry
@@ -23,7 +23,6 @@
 </template>
 
 <script setup lang="ts">
-// Session analytics gets this through WidgetSessionStory.vue's export, like TonightBand.
 import GhostRows from './GhostRows.vue'
 import { useNights } from './store'
 import { formatChaos, formatDuration } from '../ui/format'

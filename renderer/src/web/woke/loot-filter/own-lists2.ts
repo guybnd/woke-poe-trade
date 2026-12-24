@@ -6,7 +6,7 @@
 // PoE 2 prices on the Loot tab are in Exalted Orbs, the orb PoE 2 players
 // count in (small-unit.ts): its rulers, steps and guesses all read exalts.
 import type { ListRow, OwnTables } from './own-lists'
-import type { Poe2DataItem } from './poe2/shadow/lists2'
+import type { Poe2DataItem } from './item-lists2'
 import { POE2_LOOT } from './loot-numbers2'
 
 // Each PoE 2 row's type: `p2->` and its Loot tab category (categoryOf).
@@ -80,7 +80,7 @@ export function category2 (cat: string, name: string): string | null {
       // The data files one copy of the logbook as a fragment.
       return name === 'Expedition Logbook' ? 'logbook2' : 'frag2'
     case 'VaultKey': return 'keys2'
-    // Its own League section, orange, as PoE 1's (Guy 2026-12-18).
+    // Its own League section, orange, as PoE 1's.
     case 'ExpeditionLogbook': return 'logbook2'
   }
   return null
@@ -91,12 +91,12 @@ export interface GemText2 { tags?: string[], tier?: number | null }
 
 // Lineage supports (Seraph's Heart, Uul-Netol's Embrace...) drop from bosses
 // and league content, and some sell for many divines. They had no row, so one
-// fell to the filter's plain gem rule and looked like trash (Guy 2026-12-22,
-// a 4 div one). The game data tags most "Lineage"; a few it doesn't tag
-// (Lundara's Gale, Zarokh's Revolt) are supports no uncut gem cuts (no tier)
-// whose art sits in Lineage/ or whose name is a person's ("Silas' Hunger").
-// Supports with such names that an uncut gem cuts (Master's Will) aren't.
-// Without the game data, the art alone.
+// fell to the filter's plain gem rule and looked like trash (a 4 div one).
+// The game data tags most "Lineage"; a few it doesn't tag (Lundara's Gale,
+// Zarokh's Revolt) are supports no uncut gem cuts (no tier) whose art sits in
+// Lineage/ or whose name is a person's ("Silas' Hunger"). Supports with such
+// names that an uncut gem cuts (Master's Will) aren't. Without the game data,
+// the art alone.
 const LINEAGE_NAME = /^\p{Lu}[\p{L}-]*'s? /u
 function lineageArt (icon: string | undefined): boolean {
   const m = /\/image\/([^/]+)\//.exec(icon ?? '')

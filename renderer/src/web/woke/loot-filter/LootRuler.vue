@@ -1,10 +1,10 @@
 <template>
-  <!-- The one ruler (Guy's pick A "Track and tags", 2026-11-30): a slim price
-       track, each step a stretch in its label colour at its price width
-       (hidden ones hatched over their own colour), its tag in its real label
-       look floating over the middle of it, handles (a slot) on the joins, the
-       prices under them, and needles (Alt+F) over the track. Used by every
-       ruler: All loot, page, section, Alt+F and the gear score. -->
+  <!-- The one ruler: a slim price track, each step a stretch in its label
+       colour at its price width (hidden ones hatched over their own colour),
+       its tag in its real label look floating over the middle of it, handles
+       (a slot) on the joins, the prices under them, and needles (Alt+F) over
+       the track. Used by every ruler: All loot, page, section, Alt+F and the
+       gear score. -->
   <div ref="root" :class="[$style.ruler, { [$style.withNeedles]: needles.length }]">
     <div :class="$style.tags">
       <span v-for="t in placed" :key="t.seg.key" :ref="el => tagRef(t.seg.key, el)" :class="[$style.tag, { [$style.off]: t.seg.off || t.seg.ghost, [$style.cur]: t.seg.cur, [$style.click]: !!t.seg.clickable }]"
@@ -78,9 +78,9 @@ function tagRef (k: number, el: Element | ComponentPublicInstance | null) {
 const tagEl = (k: number) => tagEls.get(k) ?? null
 defineExpose({ barEl, tagEl })
 
-// A hidden step keeps its own colour under the hatching (Guy 2026-11-30:
-// "Normal and Small and hidden should look distinct even when hidden");
-// Faint's zone is a plain dark hatch.
+// A hidden step keeps its own colour under the hatching ("Normal and Small
+// and hidden should look distinct even when hidden"); Faint's zone is a
+// plain dark hatch.
 function stretchCss (s: RulerSeg): Record<string, string> {
   const bg = s.css.background ?? '#2a251e'
   if (s.zone) return { background: 'repeating-linear-gradient(135deg, rgba(255, 255, 255, .07) 0 3px, transparent 3px 7px), #15120e' }
@@ -154,7 +154,7 @@ const placed = computed(() => {
 })
 
 // Each needle's tag next to its own needle, nudged apart from the other and
-// kept inside the ruler (Guy 2026-11-30: two needles, two tags).
+// kept inside the ruler (two needles, two tags).
 const ntagLeft = computed(() => {
   const W = width.value || 400
   const est = (n: RulerNeedle) => n.price != null ? 16 + String(n.count ?? '').length * 7 + 22 + n.price.length * 7 + (n.avg ? 24 : 0) : textPx(n.label ?? '') + 6
@@ -225,7 +225,7 @@ const joinShown = computed(() => {
 /* Something to grab: a few px either side, a grab cursor. */
 .needle.grab { pointer-events: auto; cursor: grab; }
 .needle.grab::before { content: ''; position: absolute; top: 0; bottom: 0; left: -5px; width: 12px; }
-/* A needle you can drag wears a bigger knob: it reads as a handle (Guy 2026-12-16). */
+/* A needle you can drag wears a bigger knob: it reads as a handle. */
 .needle.grab::after { top: -8px; left: -6px; width: 14px; height: 14px; }
 .ghost { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed rgba(255, 255, 255, .5); pointer-events: none; z-index: 2; }
 .drag { cursor: ew-resize; touch-action: none; user-select: none; }

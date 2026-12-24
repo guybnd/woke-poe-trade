@@ -1,15 +1,11 @@
-// Guy's picks (2026-12-16/17): a shorter mod list in Tooltip lines, so the listings
-// get the room. The item's numbers sit on one header line, sockets, runes and a
-// granted skill are chips beside them, a picked number or chip is a one-line row,
-// every picked row's slider and Any / Near / Top open on hover, only the
-// Prefixes / Suffixes headings are left, and the Pre ≤ / Suf ≤ boxes are gone.
-// Checked in PoE 1 and PoE 2.
+// A shorter mod list, so the listings get the room. The item's numbers sit on one
+// header line, sockets, runes and a granted skill are chips beside them, a picked
+// number or chip is a one-line row, every picked row's slider and Any / Near /
+// Top open on hover, only the Prefixes / Suffixes headings are left, and the Pre
+// ≤ / Suf ≤ boxes are gone. Checked in PoE 1 and PoE 2.
 import type { Page } from '@playwright/test'
-import { test, expect, pressButton } from './harness'
-
-const lines = (config: any) => {
-  config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
-}
+import { test, expect, fixtureText, pressButton } from './harness'
+import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
@@ -36,24 +32,23 @@ async function search (page: Page) {
 
 test('PoE 2 rare armour: sockets in their box, rune as a chip, no sections, rows one line', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page, 'trade2')
-  await overlay.boot({ game: 'poe2', patch: lines })
+  await overlay.boot({ game: 'poe2' })
   await overlay.copyItem('poe2/ArmourHighValueRareItem.txt')
   const win = overlay.page.locator('#price-window')
   const top = win.locator('[data-pc-top]')
   await expect(top.locator('[data-stat-header] [data-cell="armour"]')).toBeVisible()
 
-  // The rune: a chip beside the numbers. Sockets: their own box beside iLvl (Guy's pick A, 22 Dec).
+  // The rune: a chip beside the numbers. Sockets: their own box beside iLvl.
   const sockets = win.locator('[data-socket-box]')
   await expect(sockets.locator('input')).toHaveValue('3')
   await expect(top.locator('[data-chip="item.rune_sockets"]')).toHaveCount(0)
   const rune = top.locator('[data-item-chip]', { hasText: '54%' })
   await expect(rune).toBeVisible()
   await expect(rune).toHaveAttribute('aria-pressed', 'false')
-  // Its art and number; the words are on hover (Guy's pick B, 23 Dec).
+  // Its art and number; the words are on hover.
   await expect(rune).toHaveText('54%')
   await expect(rune).toHaveAttribute('aria-label', '54% increased Armour, Evasion and Energy Shield')
   expect(await rune.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
-  await expect(win.locator('[data-fold]')).toHaveCount(0)
   // A third socket is one past the base, so it starts picked: the box lit, and no row in the list.
   const socketsOn = sockets.locator('.w-poe-nlab')
   await expect(socketsOn).toHaveAttribute('aria-pressed', 'true')
@@ -63,7 +58,7 @@ test('PoE 2 rare armour: sockets in their box, rune as a chip, no sections, rows
   await expect(win.locator('[data-affix-cap]')).toHaveCount(0)
 
   // A picked mod row shows its slider and Any / Near / Top on its second line, always, and
-  // the next row sits below it: a hover changes nothing (Guy, 2026-12-17).
+  // the next row sits below it: a hover changes nothing.
   await overlay.page.mouse.move(0, 0)
   const row = win.locator('form > .w-poe-row', { has: overlay.page.locator('.w-poe-more') }).first()
   await expect(row).toBeVisible()
@@ -92,7 +87,7 @@ test('PoE 2 rare armour: sockets in their box, rune as a chip, no sections, rows
 
 test('PoE 1 rare armour: a picked number is lit in the header and a one-line row in the list', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page, 'trade')
-  await overlay.boot({ patch: lines })
+  await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-es.txt')
   const win = overlay.page.locator('#price-window')
   const es = win.locator('[data-stat-header] [data-cell="es"]')
@@ -102,7 +97,6 @@ test('PoE 1 rare armour: a picked number is lit in the header and a one-line row
 
   // One line: the number, its low, bar and high. No Item section; its row is one line in the list.
   expect((await es.boundingBox())!.height).toBeLessThan(36)
-  await expect(win.locator('[data-fold]')).toHaveCount(0)
   await expect(win.locator('[data-affix-cap]')).toHaveCount(0)
   await overlay.page.mouse.move(0, 0)
   const row = win.locator('form > [data-pc-mod]', { hasText: 'Energy Shield:' })
@@ -126,11 +120,11 @@ test('PoE 1 rare armour: a picked number is lit in the header and a one-line row
   expect(overlay.errors).toEqual([])
 })
 
-// Hovering a row opens its slider, so its tier ladder opens from the tier only (Guy, 2026-12-17).
+// Hovering a row opens its slider, so its tier ladder opens from the tier only.
 for (const c of [{ game: 'poe1', item: 'items/rare-body-armour-tiers.txt', text: /maximum Life/i }, { game: 'poe2', item: 'poe2/ArmourHighValueRareItem.txt', text: /Strength/i }] as const) {
   test(`${c.game}: a row's tier ladder opens from its tier, not its text`, async ({ overlay }) => {
     await fakeTrade(overlay.page, c.game === 'poe2' ? 'trade2' : 'trade')
-    await overlay.boot(c.game === 'poe2' ? { game: 'poe2', patch: lines } : { patch: lines })
+    await overlay.boot(c.game === 'poe2' ? { game: 'poe2' } : {})
     await overlay.copyItem(c.item)
     const win = overlay.page.locator('#price-window')
     const row = win.locator('form > :is(.w-poe-row, .w-poe-line)', { hasText: c.text }).first()
@@ -141,5 +135,32 @@ for (const c of [{ game: 'poe1', item: 'items/rare-body-armour-tiers.txt', text:
     await expect(tip.locator('[data-mod-ladder]')).toHaveCount(0)
     await row.locator('.w-poe-tier').first().hover()
     await expect(tip.locator('[data-mod-ladder]')).toContainText('T1')
+  })
+}
+
+// A total of three mods has a wide tier ("T1/2/2"): it keeps clear of the text, and
+// the worth tag beside the boxes does too.
+// The PoE 1 ring without its implicit, so three mods are behind the total.
+const threeRes = () => fixtureText('items/rare-ring.txt').replace(/\{ Implicit[^\n]*\n[^\n]*\n-+\r?\n/, '')
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: a total's wide tier doesn't touch its text`, async ({ overlay }) => {
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.boot(game === 'poe2' ? { game, patch: poe2League } : {})
+    await overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : threeRes())
+    const row = overlay.page.locator('#price-window .w-poe-row').filter({ hasText: /total Elemental Resistance/i }).first()
+    await expect(row).toBeVisible({ timeout: 30_000 })
+    await expect(row.locator('.w-poe-tier')).toHaveText(/^T\d+\/\d+\/\d+$/)
+    const gaps = await row.evaluate(el => {
+      const range = document.createRange()
+      range.selectNodeContents(el.querySelector('.w-pc-modtext')!)
+      const text = [...range.getClientRects()]
+      const tier = document.createRange()
+      tier.selectNodeContents(el.querySelector('.w-poe-tier')!)
+      const nums = el.querySelector('.w-roll-input')!.closest('.ml-auto')!.getBoundingClientRect()
+      return { left: Math.min(...text.map(r => r.left)) - tier.getBoundingClientRect().right, right: nums.left - Math.max(...text.map(r => r.right)) }
+    })
+    expect(gaps.left).toBeGreaterThanOrEqual(3)
+    expect(gaps.right).toBeGreaterThanOrEqual(3)
+    await overlay.snap(`${game} wide tier`)
   })
 }

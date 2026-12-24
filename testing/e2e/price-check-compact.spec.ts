@@ -1,5 +1,5 @@
-// Guy's compact price check picks (12 Dec, from his PoE 2 Rampart Raptor screenshot):
-// - the facts (loot filter mark, dust, premiums) ride the switches' row: two lines under the name, not three;
+// Guy's compact price check picks (from his PoE 2 Rampart Raptor screenshot):
+// - the facts (loot filter mark, dust) ride the switches' row: two lines under the name, not three;
 // - "Mods N of M" counts the lines on show, the box says "All", hidden filters are "+N hidden" up top,
 //   and there is no second Collapse under the list;
 // - a one-damage-type weapon shows its DPS once (no "phys" line repeating it), APS/crit name their low/high on hover;
@@ -9,11 +9,6 @@ import type { Page } from '@playwright/test'
 import { poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
-
-const poe = (config: any) => {
-  const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-  pc.wokeWindowStyle = 'poe'
-}
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 
@@ -50,8 +45,8 @@ for (const c of CASES) {
     if (c.game === 'poe2') await routePoe2(overlay)
     else await fakePoe1Trade(overlay.page)
     await overlay.boot(c.game === 'poe2'
-      ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
-      : { patch: poe })
+      ? { game: 'poe2', patch: poe2League }
+      : {})
     await overlay.copyItem(c.item)
     const win = overlay.page.locator('#price-window')
     const head = win.locator('[data-stat-header]')
@@ -102,7 +97,7 @@ for (const c of CASES) {
       win.evaluate(el => getComputedStyle(el).getPropertyValue('--w-label').trim())
     ])
     if (labelFont) expect(barFont.replace(/["']/g, '')).toContain(labelFont.replace(/["']/g, '').split(',')[0].trim())
-    // Each priced row names its coin in a short word (pick B).
+    // Each priced row names its coin in a short word.
     const word = win.locator('[data-coin-word]').first()
     await expect(word).toBeVisible({ timeout: 15_000 })
     await expect(word).toHaveText(/^(ex|c|div)$/)

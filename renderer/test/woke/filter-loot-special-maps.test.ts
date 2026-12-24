@@ -1,12 +1,16 @@
-// Special maps on the Loot tab (Guy's M1, 2026-11-28): blighted and
-// blight-ravaged maps priced by tier, in NeverSink's blighted section, never
-// touching plain maps of the same tier.
+// Special maps on the Loot tab: blighted and blight-ravaged maps priced by
+// tier, in NeverSink's blighted section, never touching plain maps of the
+// same tier.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { CURRENCY_TYPE, applyCurrency, currencyItems, defaultCurrency, kindOf, offSteps } from '@/web/woke/loot-filter/currency-weights'
+import { CURRENCY_TYPE, defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { applyCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { currencyItems } from '@/web/woke/loot-filter/priced-rows'
+import { kindOf } from '@/web/woke/loot-filter/loot-sections'
+import { offSteps } from '@/web/woke/loot-filter/loot-steps'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { neverSink } from '../helpers/neversink'
 
@@ -92,7 +96,7 @@ describe('special maps on the Loot tab', () => {
     applyCurrency(strict, { ...cfg, mult: 50, mapFrom: 14 }, lookup)
     const corr = matchItem(strict, map(16, { corruptedMods: 1, corrupted: true }))
     expect(corr.visibility).toBe('Show')
-    // Never under a plain T16's look (Guy's pick A, 2026-12-01): Big, in its kind's tint.
+    // Never under a plain T16's look: Big, in its kind's tint.
     expect(corr.final?.block.tier).toBe('s4')
     expect(corr.final?.block.comment).toMatch(/mapcorr, as a plain tier 11\+ map/)
     // Under the slider's tier nothing of ours shows it.

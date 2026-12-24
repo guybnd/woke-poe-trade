@@ -1,7 +1,7 @@
 <template>
-  <!-- As the game draws an item (Guy, 17 Dec): its header bar with a small art
-       beside the name and base (his pick B), then each section centred between
-       the game's separators. -->
+  <!-- As the game draws an item: its header bar with a small art beside the
+       name and base, then each section centred between the game's separators.
+       -->
   <div :key="tick" :class="[$style.card, $style[item.rarity], fresh && $style.thump]" :style="sepStyle" data-craft-card>
     <div v-if="fresh" :class="$style.burst" :style="{ '--burst': burst }" />
     <header :class="[$style.head, double && $style.double, headArt && $style.headArt]" :style="headArt" data-craft-head>
@@ -50,14 +50,14 @@
         :data-craft-glow="m.mod && glows(m.mod) ? '' : undefined"
         @click.stop="!rollDragBusy() && emit('pick', m.mod ?? null)"
         @contextmenu.prevent.stop="m.mod && emit('menu', m.mod, $event)">
-        <!-- Side in its colour, tier as a badge (better = brighter); the range shows on hover (Guy, 17 Dec, pick A). -->
+        <!-- Side in its colour, tier as a badge (better = brighter); the range shows on hover. -->
         <span :class="$style.tag"><span :style="{ color: m.tagColour }">{{ m.side }}</span><span v-if="m.tier" :class="[$style.tb, $style[tierClass(m.tier)]]" data-craft-tier-badge>{{ m.tier }}</span></span>
         <span :class="$style.lines">
           <span v-for="(l, j) in m.lines" :key="j" :class="['block', m.rolls[j]?.length && m.mod && $style.withRolls]">
             <CraftText :text="m.rolls[j]?.length ? noRange(draftLine(m, j, l)) : l" />
-            <!-- Each number's place in its range: drag it or scroll over it to set the roll.
-                 Shown while the row is hovered, with the range's ends beside it (Guy, 19 Dec).
-                 Kept on a row that just changed: a set roll is a step too, and its bar must stay. -->
+            <!-- Each number's place in its range: drag it or scroll over it to set the roll. Shown
+                 while the row is hovered, with the range's ends beside it. Kept on a row that just
+                 changed: a set roll is a step too, and its bar must stay. -->
             <span v-if="m.rolls[j]?.length && m.mod" :class="[$style.rolls, !rollable && $style.rollsOff, isDraft(m, j) && $style.rollsOn]" data-craft-rolls>
               <span v-for="(v, k) in m.rolls[j]" :key="k" :class="$style.rollSet">
                 <span :class="$style.rollEnd" data-craft-roll-lo>{{ v.lo }}</span>
@@ -113,7 +113,7 @@ import { vItemTip, WIcon } from '../ui'
 import { gameIcon } from '../ui/game-icons'
 import type { WeaponStats } from '@/web/woke/ui/tooltip/weapon-stats'
 import CraftText from './CraftText.vue'
-import { markLabel, transformLine, type SimItem } from './sim'
+import { copiedSockets, markLabel, transformLine, type SimItem } from './sim'
 import type { ItemMod } from './item'
 import { cleanLine } from './weapon'
 import { slotsOf } from './engine'
@@ -158,8 +158,8 @@ const glows = (m: ItemMod) => props.glow === 'all' ? !m.unique : !!props.glow?.i
 // A tier badge's tone: T1 gold, then fading the lower it goes.
 const tierClass = (t: number) => t <= 1 ? 't1' : t <= 3 ? 't3' : t <= 5 ? 't5' : 't8'
 // While a bar is dragged, the line and the bar follow it here and nothing is
-// committed: one step goes in when the mouse lets go (Guy, 17 Dec: a commit on
-// every move redrew the card and ended the drag after one notch).
+// committed: one step goes in when the mouse lets go (a commit on every move
+// redrew the card and ended the drag after one notch).
 const draft = shallowRef<{ mod: ItemMod, j: number, k: number, value: number } | null>(null)
 const isDraft = (m: { mod: ItemMod | null }, j: number, k?: number) => !!draft.value && draft.value.mod === m.mod && draft.value.j === j && (k == null || draft.value.k === k)
 const shown = (m: { mod: ItemMod | null }, j: number, k: number, v: LineRoll) => isDraft(m, j, k) ? draft.value!.value : v.now
@@ -213,9 +213,12 @@ const weaponProps = computed(() => {
   return out
 })
 const socketList = computed(() => Array.from({ length: props.item.sockets }, (_, i) => {
-  const name = props.item.runes[i]
-  const full = !!name || props.item.runeLines.length > 0
-  return { name: name ?? (full ? 'A rune (the copy doesn\'t say which)' : 'Empty socket'), colour: full ? 'linear-gradient(135deg, #bfe6ff, #1f5a8a)' : 'var(--w-well, #14120d)', fresh: props.fresh && !!name && i >= (props.prev?.runes.length ?? 0) }
+  // The copy's own first, then those socketed here.
+  const copied = copiedSockets(props.item)
+  const at = i - copied
+  const name = props.item.runes[at]
+  const full = !!name || i < copied
+  return { name: name ?? (full ? 'A rune (the copy doesn\'t say which)' : 'Empty socket'), colour: full ? 'linear-gradient(135deg, #bfe6ff, #1f5a8a)' : 'var(--w-well, #14120d)', fresh: props.fresh && !!name && at >= (props.prev?.runes.length ?? 0) }
 }))
 
 const runeLines = computed(() => {
@@ -306,7 +309,7 @@ const openText = computed(() => {
 .head { padding: 5px 34px; color: var(--tip); background: linear-gradient(90deg, rgba(var(--tip-rgb), 0.08), rgba(var(--tip-rgb), 0.26) 22%, rgba(var(--tip-rgb), 0.26) 78%, rgba(var(--tip-rgb), 0.08)); border-bottom: 1px solid rgba(var(--tip-rgb), 0.7); }
 .headArt { display: flex; flex-direction: row; align-items: center; justify-content: center; min-height: 34px; padding: 2px 34px; background-position: left center, right center, center; background-size: auto 100%; background-repeat: no-repeat, no-repeat, repeat-x; border-bottom: 0; }
 .headArt.double { min-height: 54px; padding: 2px 46px; }
-/* The art: a small icon left of the name and base, as a PoE 2 skill gem's tooltip has it (Guy's pick B). */
+/* The art: a small icon left of the name and base, as a PoE 2 skill gem's tooltip has it. */
 .head { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: var(--w-s2); }
 .names { display: flex; flex-direction: column; min-width: 0; }
 .name { font-size: var(--w-fs-xl, var(--w-fs-lg)); line-height: 1.2; }
@@ -327,6 +330,10 @@ const openText = computed(() => {
 .rune { color: var(--w-mod-enchant); display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem; }
 /* The tag in a left gutter and the chips in a right one as wide: the line stays centred, as in game. */
 .mod { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem; align-items: baseline; gap: var(--w-s1); border-radius: var(--w-r-sm); }
+/* A marked line: its tag and chip level with the words, not with the room its roll bar takes; a chip as wide as it needs, never over the words. */
+.mod.fractured, .mod.marked { align-items: center; }
+.mod:is(.fractured, .marked):has(.withRolls) > :is(.tag, .chips) { padding-bottom: 7px; }
+.mod:has(.fracChip, .markChip) { grid-template-columns: 3.2rem minmax(0, 1fr) minmax(3.2rem, auto); }
 .chips { display: flex; justify-content: flex-end; align-self: center; min-width: 0; }
 .mod.uniq { display: block; text-align: center; }
 .mod.uniq .tag { display: none; }
@@ -368,12 +375,12 @@ const openText = computed(() => {
 .delta { font-size: var(--w-fs-sm); }
 .magic { color: var(--w-r-magic, #8888ff); }
 .crafted { color: var(--w-mod-crafted); }
-.fractured { color: var(--w-mod-fractured); box-shadow: inset 3px 0 0 var(--w-mod-fractured); background: rgba(162, 145, 98, 0.12); }
+.fractured { color: var(--w-mod-fractured); box-shadow: -3px 0 0 var(--w-mod-fractured); background: rgba(162, 145, 98, 0.12); }
 .fracChip { margin-left: auto; align-self: center; flex: none; padding: 0 6px; font-size: var(--w-fs-xs); font-weight: 600; border-radius: 999px; color: #d8c48c; border: 1px solid rgba(216, 196, 140, 0.6); background: rgba(162, 145, 98, 0.18); }
 .fracturedItem { color: #d8c48c; font-weight: 600; }
 .desecrated { color: var(--w-mod-desecrated); }
 .veiled { color: var(--w-mod-desecrated); font-style: italic; }
-.marked { color: #e0624f; font-style: italic; box-shadow: inset 3px 0 0 #e0624f; background: rgba(224, 98, 79, 0.1); }
+.marked { color: #e0624f; font-style: italic; box-shadow: -3px 0 0 #e0624f; background: rgba(224, 98, 79, 0.1); }
 .markChip { margin-left: auto; align-self: center; flex: none; padding: 0 6px; font-size: var(--w-fs-xs); font-weight: 600; border-radius: 999px; color: #f08a78; border: 1px solid rgba(224, 98, 79, 0.6); background: rgba(224, 98, 79, 0.15); }
 .preview { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr) 3.2rem; color: var(--tone); border: 1px dashed var(--tone); border-radius: var(--w-r-sm); padding: 0 var(--w-s1); }
 .corrupted { color: var(--w-mod-corrupted); font-weight: 600; }

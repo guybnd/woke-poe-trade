@@ -1,5 +1,5 @@
 // Jewellery without catalyst quality gets a "Not Catalysed" chip (upstream 35b967e5),
-// off by default (Guy's pick). On, the search asks for quality 0.
+// off by default. On, the search asks for quality 0.
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadGameData, fixture, parseItem } from '../helpers/game-data'
 

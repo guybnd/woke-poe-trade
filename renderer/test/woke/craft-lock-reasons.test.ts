@@ -1,7 +1,6 @@
-// Craft's mod rows say why a mod can't roll (Guy, 19 Dec, pick A): a full
-// side keeps each row's odds as if room opened (faded, no lock), a mod group
-// on the item is a link, a too-low item level its level, a too-high orb grade
-// the grade. Both games.
+// Craft's mod rows say why a mod can't roll: a full side keeps each row's
+// odds as if room opened (faded, no lock), a mod group on the item is a link,
+// a too-low item level its level, a too-high orb grade the grade. Both games.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'

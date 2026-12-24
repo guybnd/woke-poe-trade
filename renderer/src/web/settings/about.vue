@@ -13,7 +13,7 @@
         <a class="border-b" href="#" @click.prevent="openCrashFolder()">Crash reports folder</a>
       </div>
     </div>
-    <!-- woke: the version's updates live on Install & updates (one place, settings polish pick A). -->
+    <!-- woke: the version's updates live on Install & updates (one place). -->
     <button type="button" class="btn" data-updates-link @click="emit('open', 'install')">Updates <i class="fas fa-arrow-right" /></button>
     <div class="text-center mt-auto py-8">
       <p>{{ t('app.contact_me') }} <br><span class="font-sans text-gray-500 select-all">@whec</span></p>
@@ -26,7 +26,7 @@
 
 <script lang="ts">
 import { defineComponent, computed } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { Host } from '@/web/background/IPC'
 import { openReportDialog, openCrashFolder, DISCORD_URL } from '@/web/woke/app/report'
 import { AppConfig } from '@/web/Config'

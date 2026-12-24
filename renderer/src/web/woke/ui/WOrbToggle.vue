@@ -1,6 +1,6 @@
 <template>
-  <!-- Chaos or divine as one button with the orb's picture; a click swaps
-       (Guy's audit D1, 2026-11-29). -->
+  <!-- Chaos or divine as one button with the orb's picture; a click swaps.
+       -->
   <button type="button" class="w-dropchip" :title="`${cur.label}. Click for ${other.label.toLowerCase()}`" :aria-label="`Values in ${cur.label.toLowerCase()}`"
     data-no-item-tip="a unit switch, not an item" data-orb-toggle @click="emit('update:modelValue', other.value)">
     <WIcon :currency="cur.orb" size="sm" />

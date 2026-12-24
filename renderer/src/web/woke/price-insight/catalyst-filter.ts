@@ -1,7 +1,7 @@
-// The price check's Q tag (Guy's pick C): a stat row a catalyst raised shows
-// "Q20", and clicking it switches the item's catalyst quality filter, so the
-// search only finds items with the same catalyst at that quality or more. The
-// trade site filters the item, not single lines, so every tag shares one filter.
+// The price check's Q tag: a stat row a catalyst raised shows "Q20", and
+// clicking it switches the item's catalyst quality filter, so the search only
+// finds items with the same catalyst at that quality or more. The trade site
+// filters the item, not single lines, so every tag shares one filter.
 
 import { computed, inject, InjectionKey, provide, Ref } from 'vue'
 import type { FilterOrGroup, StatFilter } from '@/web/price-check/filters/interfaces'

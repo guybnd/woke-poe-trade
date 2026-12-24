@@ -1,18 +1,6 @@
 <template>
-  <!-- Pinned: only the tree. -->
-  <div v-if="bare" :class="$style.bare">
-    <WEmpty v-if="error" icon="fas fa-exclamation-triangle">{{ error }}</WEmpty>
-    <WEmpty v-else-if="!tree" icon="fas fa-spinner fa-spin">Loading…</WEmpty>
-    <div v-else ref="box" :class="$style.map">
-      <canvas ref="base" :class="$style.layer" aria-hidden="true" />
-      <canvas ref="canvas" :class="$style.layer" role="img" :aria-label="`Passive tree for ${shown?.title}`"
-        :style="{ cursor: panning ? 'grabbing' : hovered ? 'var(--w-cur-hand, pointer)' : 'grab' }"
-        @wheel.prevent="wheel" @mousedown="startPan" @mousemove="hover" @mouseleave="setHovered(null)" @dblclick="fit" />
-    </div>
-  </div>
-  <WPanel v-else title="Passive tree" size-key="tree" width="60rem" max-height="85vh">
+  <WPanel title="Passive tree" size-key="tree" width="60rem" max-height="85vh">
     <template #actions>
-      <PinButton v-if="pin" :make="pin" title="Pin the tree: keep it on screen while you allocate points" />
       <button class="w-icon-btn" title="Fit the build (or double-click the tree)" @click="fit"><i class="fas fa-compress-arrows-alt" /></button>
       <button v-if="webUrl" class="w-icon-btn" title="Open on the website" @click="openWeb"><i class="fas fa-external-link-alt" /></button>
       <button class="w-icon-btn" title="Close" @click="emit('close')"><i class="fas fa-times" /></button>
@@ -71,10 +59,10 @@
 </template>
 
 <script setup lang="ts">
-// PoE 2's passive tree for a build, drawn from PoE 2's own tree data
-// (WOKEPOET-801) the way PoE 1's build tree reads: the build's points lit,
-// what it adds over the tree before it, Totals, pan and zoom, a tooltip per
-// passive. The build's ascendancy sits in the middle, as in game.
+// PoE 2's passive tree for a build, drawn from PoE 2's own tree data the
+// way PoE 1's build tree reads: the build's points lit, what it adds over
+// the tree before it, Totals, pan and zoom, a tooltip per passive. The
+// build's ascendancy sits in the middle, as in game.
 import { computed, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { WButton, WChip, WEmpty, WField, WPanel } from '../../ui'
 import { hideTip, showTipAt, tip } from '../../ui/tooltip/tooltip'
@@ -84,9 +72,7 @@ import type { TreeNode } from '../passive-tree'
 import { useTreeCanvas } from '../tree-canvas'
 import { filterTotals, groupTotals, matchingNodes, treeTotals } from '../tree-totals'
 import type { PobTreeSpec } from '../widget'
-import PinButton from '../../pins/PinButton.vue'
 import { passiveFrame } from '../../ui/tooltip/passive-frame'
-import type { Pin } from '../../pins/pins'
 import { loadPoe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import type { Poe2PassiveTree } from '@/assets/data/poe2/passive-tree'
 import { ascendancyIn, ascendancyScale, nodeRadius, placedNodes, withAttributes } from './tree-view'
@@ -99,7 +85,7 @@ import { WEAPON_SET_COLOUR, WEAPON_SET_NAME, heldIds, weaponSetAdded as addedByS
 
 // `className`: the build's class (PoB's), for its own passives and its picture
 // in the middle.
-const props = defineProps<{ specs: PobTreeSpec[], start: { title: string }, bare?: boolean, from?: string, className?: string, pin?: () => Omit<Pin, 'opacity' | 'spots'> }>()
+const props = defineProps<{ specs: PobTreeSpec[], start: { title: string }, from?: string, className?: string }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
 const trees = computed(() => realSets(props.specs))
@@ -378,8 +364,6 @@ function openWeb () {
   overflow: hidden;
   border-right: 1px solid var(--w-line);
 }
-.bare { display: flex; width: 26rem; height: 20rem; }
-.bare .map { border-right: 0; }
 .layer {
   position: absolute;
   inset: 0;

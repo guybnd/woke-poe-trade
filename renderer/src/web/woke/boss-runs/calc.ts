@@ -5,7 +5,7 @@ import { formatClock } from '../ui/format'
 import type { Boss, BossDrop } from './bosses'
 import { isThin } from '../market/types'
 import type { PriceItem } from '../market/types'
-import { pickRow } from '../shared/price-row'
+import { pickRow, rowsByName } from '../shared/price-row'
 
 export interface KillDrop {
   name: string
@@ -50,10 +50,10 @@ export interface BossPrefs {
 
 // 'unid' = unidentified trade listings; 'median' is the poe.ninja price.
 export type PriceMode = 'unid' | 'min' | 'median' | 'custom'
-// Where the price on a row came from.
-// 'thin': poe.ninja's row is a thin market and Skip low confidence counts it as 0.
-// 'varies': a rolled unique with no unidentified trade price yet. It counts
-// as 0 rather than at poe.ninja's one misleading price (Guy's pick C1).
+// Where the price on a row came from. 'thin': poe.ninja's row is a thin market and
+// Skip low confidence counts it as 0. 'varies': a rolled unique with no
+// unidentified trade price yet. It counts as 0 rather than at poe.ninja's one
+// misleading price.
 export type PriceSource = 'trade' | 'ninja' | 'custom' | 'thin' | 'varies'
 
 // Price found on official trade, for drops poe.ninja can't price properly.
@@ -130,12 +130,7 @@ export interface BossResult {
 // (level/quality, links); take the requested one, else the plain one,
 // else the cheapest, so values lean conservative.
 export function priceResolver (items: PriceItem[], trade: (name: string) => TradeQuote | null = () => null): Prices {
-  const byName = new Map<string, PriceItem[]>()
-  for (const item of items) {
-    const list = byName.get(item.name)
-    if (list) list.push(item)
-    else byName.set(item.name, [item])
-  }
+  const byName = rowsByName(items)
   const variants = (name: string, skipThin = false): VariantStats | null => {
     const list = byName.get(name)?.filter(i => !skipThin || !isThin(i))
     if (!list?.length) return null

@@ -1,13 +1,9 @@
-// PoE 2's Augment lines (runes and soul cores) in the price check (Guy's picks
-// 2026-12-19, WOKEPOET-1101): right-click a rune chip, Exclude it, and the search
-// leaves out listings with that line; "Add a mod" finds a line by the rune's name.
-// PoE 1 has no augment sockets: its Add a mod offers no Augment kind.
+// PoE 2's Augment lines (runes and soul cores) in the price check: right-click a
+// rune chip, Leave it out, and the search leaves out listings with that line; "Add
+// a mod" finds a line by the rune's name. PoE 1 has no augment sockets: its Add a
+// mod offers no Augment kind.
 import type { Page } from '@playwright/test'
 import { test, expect, pressButton } from './harness'
-
-const lines = (config: any) => {
-  config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
-}
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 const AES_RUNE = 'rune.stat_3523867985'
@@ -28,9 +24,9 @@ async function fakeTrade (page: Page, api: 'trade' | 'trade2'): Promise<() => an
   return () => searches
 }
 
-test('PoE 2: right-click a rune chip, Exclude it; add Iron Rune by name', async ({ overlay }) => {
+test('PoE 2: right-click a rune chip, Leave it out; add Iron Rune by name', async ({ overlay }) => {
   const searches = await fakeTrade(overlay.page, 'trade2')
-  await overlay.boot({ game: 'poe2', patch: lines })
+  await overlay.boot({ game: 'poe2' })
   await overlay.copyItem('poe2/ArmourHighValueRareItem.txt')
   const win = overlay.page.locator('#price-window')
   const search = win.getByRole('button', { name: 'Search', exact: true })
@@ -40,7 +36,7 @@ test('PoE 2: right-click a rune chip, Exclude it; add Iron Rune by name', async 
   await expect(rune).toHaveText('54%')
   await rune.click({ button: 'right' })
   await overlay.snap('poe2 rune chip menu')
-  await overlay.page.getByText('Exclude it', { exact: true }).click()
+  await overlay.page.getByText('Leave it out', { exact: true }).click()
   await expect(rune).toHaveText('Not54%')
   await overlay.snap('poe2 rune chip excluded')
 
@@ -80,7 +76,7 @@ test('PoE 2: right-click a rune chip, Exclude it; add Iron Rune by name', async 
 
 test('PoE 1: Add a mod has no Augment kind', async ({ overlay }) => {
   await fakeTrade(overlay.page, 'trade')
-  await overlay.boot({ patch: lines })
+  await overlay.boot()
   await overlay.copyItem('items/rare-ring.txt')
   const win = overlay.page.locator('#price-window')
   await win.getByRole('button', { name: 'Search', exact: true }).waitFor()
@@ -97,11 +93,11 @@ test('PoE 1: Add a mod has no Augment kind', async ({ overlay }) => {
 })
 
 // Explicit mods the item's kind doesn't roll go last, under "Not usually on
-// this item" (Guy, 2026-12-22): a body armour's "fire" lists Fire Resistance
-// first and a weapon's "Adds # to # Fire Damage" below. Nothing is hidden.
+// this item": a body armour's "fire" lists Fire Resistance first and a
+// weapon's "Adds # to # Fire Damage" below. Nothing is hidden.
 test('PoE 2: Add a mod lists mods the item can roll first, the rest under Not usually on this item', async ({ overlay }) => {
   await fakeTrade(overlay.page, 'trade2')
-  await overlay.boot({ game: 'poe2', patch: lines })
+  await overlay.boot({ game: 'poe2' })
   await overlay.copyItem('poe2/ArmourHighValueRareItem.txt')
   const win = overlay.page.locator('#price-window')
   await win.getByRole('button', { name: 'Search', exact: true }).waitFor()

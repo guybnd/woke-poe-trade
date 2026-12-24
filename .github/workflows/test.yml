@@ -3,6 +3,11 @@ name: Tests
 # Runs on every pull request: unit tests, type checks, and the fake-game
 # tests (the real app driven by a fake Path of Exile; see testing/README.md).
 # A pull request that only touches the website skips the work: see `changes`.
+# Master gets every test after a merge, at most every 2 hours: on a busy day a
+# run per merge had each one cancel the run before it, and none ever finished.
+# The schedule is for the last merges of a day. GitHub starts this repo's
+# schedules 6 to 19 hours late, so it can't be the only trigger. A failure
+# opens an issue (see `master-result`).
 # A run started by hand on a branch (scripts/woke-check.ps1, before there's a
 # pull request) tests what the branch changed since master, as its pull request
 # would; that pull request then skips its own run for the same commit.
@@ -11,6 +16,8 @@ on:
   push:
     branches:
       - 'master'
+  schedule:
+    - cron: '17 */2 * * *'
   workflow_dispatch:
     inputs:
       full:
@@ -19,13 +26,16 @@ on:
         default: false
 
 concurrency:
-  group: tests-${{ github.ref }}
-  cancel-in-progress: true
+  # A run of master always finishes; the newest one waits for it. Merges wait
+  # in a line of their own: one could otherwise push out a waiting run someone
+  # asked for, then skip.
+  group: tests-${{ github.ref }}${{ github.event_name == 'push' && '-merge' || '' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
   # Decides what a pull request needs. If a master ruleset requires the checks
   # below, they can't use a path filter: a check that never reports blocks the merge
-  # forever, while a job skipped by its `if` reports as passed. Pushes to master
+  # forever, while a job skipped by its `if` reports as passed. Runs of master
   # always run everything. If this job fails, its outputs are empty and all
   # jobs still run (they test `!= 'false'`). So a landing spec that no longer
   # loads fails here and sends the pull request through the full tests, where
@@ -33,10 +43,12 @@ jobs:
   #
   # Guy's own runs go to his machines when the repo variable WOKE_DEVBOX says so
   # ("Runners on the devbox" in DEVELOPING.md); the condition here is the guard's
-  # (scripts/devbox-runner/job-started.sh), which refuses anything else there.
+  # (scripts/devbox-runner/job-started.sh), which refuses anything else there,
+  # the schedule included. Master's own runs stay on GitHub's, so a devbox
+  # that is down can't hold them up.
   changes:
     name: What changed
-    runs-on: ${{ github.repository == 'guybnd/woke-poe-trade' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'guybnd')) && (vars.WOKE_DEVBOX == 'spill' || vars.WOKE_DEVBOX == 'always') && fromJSON('["self-hosted", "woke-devbox-small"]') || 'ubuntu-latest' }}
+    runs-on: ${{ github.repository == 'guybnd/woke-poe-trade' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && github.event_name != 'schedule' && github.event_name != 'push' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'guybnd')) && (vars.WOKE_DEVBOX == 'spill' || vars.WOKE_DEVBOX == 'always') && fromJSON('["self-hosted", "woke-devbox-small"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -48,7 +60,7 @@ jobs:
       package: ${{ steps.result.outputs.package }}
       site: ${{ steps.files.outputs.site }}
       # A pull request's own share of the tests (testing/tools/ci-scope.mjs):
-      # "all", nothing (""), or a space-separated list. Pushes run everything.
+      # "all", nothing (""), or a space-separated list. Master runs everything.
       e2e: ${{ steps.scope.outputs.e2e }}
       unitFiles: ${{ steps.scope.outputs.unit }}
       # Where the jobs run (see the where step), as JSON for runs-on. Empty means
@@ -58,8 +70,11 @@ jobs:
       checksOn: ${{ steps.where.outputs.checks }}
       siteOn: ${{ steps.where.outputs.site }}
       smallOn: ${{ steps.where.outputs.small }}
-      shards: ${{ steps.where.outputs.e2e && '[1]' || '[1,2,3,4]' }}
-      shardCount: ${{ steps.where.outputs.e2e && '1' || '4' }}
+      windowsOn: ${{ steps.where.outputs.windows }}
+      # On GitHub's, as many as this run's tests fill (see the scope step).
+      shards: ${{ steps.where.outputs.e2e && '[1]' || steps.scope.outputs.shards || '[1,2,3,4]' }}
+      shardCount: ${{ steps.where.outputs.e2e && '1' || steps.scope.outputs.shardCount || '4' }}
+      skip: ${{ steps.files.outputs.skip }}
     steps:
     # Whose machines take this run. Only the owner's runs from this repo leave
     # GitHub's: a fork's code never reaches ours.
@@ -73,6 +88,9 @@ jobs:
     #     has test jobs there. The e2e and performance jobs measure time, and the
     #     devbox is busy with other work, so GitHub keeps those. "always": every
     #     job the PC doesn't take. Anything else is off.
+    #   - The laptop (scripts/windows-runner) takes "Windows package" when its
+    #     heartbeat (WOKE_WINDOWS_SEEN, set only while it is free) is under 150 s
+    #     old and no other run has a job for it.
     # Otherwise, or on an error here, GitHub's runners.
     - id: where
       continue-on-error: true
@@ -81,8 +99,9 @@ jobs:
         REPO: ${{ github.repository }}
         SEEN: ${{ vars.WOKE_PC_SEEN }}
         SLOTS: ${{ vars.WOKE_PC_SLOTS || '2' }}
+        WINDOWS_SEEN: ${{ vars.WOKE_WINDOWS_SEEN }}
         DEVBOX: ${{ vars.WOKE_DEVBOX }}
-        OWN: ${{ github.repository == 'guybnd/woke-poe-trade' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'guybnd')) }}
+        OWN: ${{ github.repository == 'guybnd/woke-poe-trade' && github.actor == 'guybnd' && github.triggering_actor == 'guybnd' && github.event_name != 'schedule' && github.event_name != 'push' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == 'guybnd')) }}
       run: |
         [ "$OWN" = true ] || exit 0
         # Jobs with this label, queued or running, in the other runs.
@@ -110,6 +129,11 @@ jobs:
           echo "PC jobs queued or running: $n of $SLOTS"
           if [ $((n + 2)) -le "$SLOTS" ]; then on woke-pc 'unit e2e'; fi
         fi
+        if [ -n "$WINDOWS_SEEN" ] && [ $(( $(date +%s) - WINDOWS_SEEN )) -lt 150 ]; then
+          n=$(busy woke-windows)
+          echo "Laptop jobs queued or running: $n"
+          if [ "$n" = 0 ]; then on woke-windows windows; fi
+        fi
     - id: files
       env:
         GH_TOKEN: ${{ github.token }}
@@ -125,7 +149,29 @@ jobs:
         site=true
         files=
         listed=false
-        if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+        skip_all () {
+          {
+            echo "unit=false"; echo "game=false"; echo "package=false"; echo "landing=false"; echo "site=false"; echo "skip=true"
+          } >> "$GITHUB_OUTPUT"
+          exit 0
+        }
+        if [ "$GITHUB_EVENT_NAME" = schedule ] || [ "$GITHUB_EVENT_NAME" = push ]; then
+          # Master's tip already had its full run (it passed, or its failure has
+          # an issue), or after a merge, a full run passed in the last 2 hours. A
+          # failed one doesn't hold back the merge that may fix it. A cancelled
+          # run doesn't count, nor one that skipped its jobs here.
+          since=$(date -u -d '2 hours ago' +%FT%TZ)
+          runs=$(gh api "repos/$REPO/actions/workflows/test.yml/runs?branch=master&status=completed&per_page=50" --jq '.workflow_runs[] | select(.event != "pull_request") | select(.conclusion == "success" or .conclusion == "failure") | "\(.id) \(.head_sha) \(.created_at) \(.conclusion)"') || runs=
+          while read -r id sha at how; do
+            [ -n "$id" ] || continue
+            [ "$sha" = "$HEAD_SHA" ] || { [ "$GITHUB_EVENT_NAME" = push ] && [ "$how" = success ] && [[ "$at" > "$since" ]]; } || continue
+            full=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=50" --jq '[.jobs[] | select(.name == "Fake-game OCR, perf, Electron" and (.conclusion == "success" or .conclusion == "failure"))] | length') || full=0
+            if [ "${full:-0}" -gt 0 ]; then
+              echo "::notice::Master had its full run at $at ($GITHUB_SERVER_URL/$REPO/actions/runs/$id), so this one skips. If that run failed, there is an open issue."
+              skip_all
+            fi
+          done <<< "$runs"
+        elif [ "$GITHUB_EVENT_NAME" = pull_request ]; then
           # A run started by hand already passed on this very commit (woke-check
           # before the pull request was opened): every job skips, which counts
           # as passed, and that run's checks stand for this commit.
@@ -138,13 +184,15 @@ jobs:
           fi
           if [ "${passed:-0}" -gt 0 ] && [ "${behind:-1}" = 0 ]; then
             echo "This commit already passed a run started by hand, so this run skips."
-            {
-              echo "unit=false"; echo "game=false"; echo "package=false"; echo "landing=false"; echo "site=false"; echo "skip=true"
-            } >> "$GITHUB_OUTPUT"
-            exit 0
+            skip_all
           fi
           # GitHub lists at most 3000 files, so a list that long may be cut short.
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)') || files=
+          # main's code that can change what the installer has to hold: a file
+          # added, removed or renamed, or a changed line about imports, workers
+          # or bundled files. A diff too long to list counts too, and so does
+          # an answer that never came.
+          bundles=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | select(.filename | startswith("main/src/")) | select(.status != "modified" or .patch == null or (.patch | split("\n") | any(test("^[-+].*(\\bimport\\b|\\brequire\\b|\\bfrom [^a-z]|__dirname|resourcesPath|isPackaged|Worker|[.]node\\b)")))) | .filename') || bundles=unknown
           [ -n "$files" ] && [ "$(printf '%s\n' "$files" | wc -l)" -lt 3000 ] && listed=true
         elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF_NAME" != master ] && [ -z "$FULL" ]; then
           # A branch started by hand: what it changed since master. A comparison
@@ -160,21 +208,32 @@ jobs:
           game=false
           package=false
           site=false
+          # By hand there's no list of changed lines: any of main's code counts.
+          [ -z "${bundles-unknown}" ] || package=main
           while IFS= read -r file; do
             case "$file" in
               # Only the website and its screenshots use these.
+              # A unit test checks the help page's module table.
+              docs/tools.md) unit=true; site=true ;;
               docs/*) site=true ;;
               testing/fixtures/screens/frames/*|testing/fixtures/lab-layout.jpg) ;;
               testing/e2e/landing-*.spec.ts) landing=true ;;
               # Unit tests only: nothing the overlay runs. Before renderer/*,
               # which would match them too.
               renderer/test/*) unit=true ;;
-              # The landing page reads the module list, fonts and frame art
-              # from the app, and the version from main.
-              renderer/*) unit=true; game=true; site=true ;;
-              # Install and packaging live in main/ and the workflows.
+              # What the website reads from the app: the credits, a font, and
+              # the version from main (docs/scripts/app-reads.mjs checks this list). Its
+              # build also needs the renderer's packages.
+              renderer/src/web/woke/settings/credits.ts|renderer/src/assets/font/*|renderer/package.json|renderer/package-lock.json|renderer/tsconfig*.json) unit=true; game=true; site=true ;;
+              renderer/*) unit=true; game=true ;;
               main/package.json) unit=true; game=true; site=true; package=true ;;
-              main/*|.github/workflows/*) unit=true; game=true; package=true ;;
+              # main's code only when it touches what gets packaged (above).
+              # The OCR, perf, Electron job builds and starts it either way.
+              main/src/*) unit=true; game=true; [ "$package" = false ] || package=true ;;
+              main/*|.github/workflows/test.yml|.github/workflows/release.yml|.github/actions/*) unit=true; game=true; package=true ;;
+              # The other workflows and our machines' own scripts: no test
+              # here reads them.
+              .github/workflows/*|scripts/woke-check.*|scripts/woke-dev.*|scripts/pc-runner.*|scripts/devbox-runner/*|scripts/windows-runner/*) ;;
               # A unit test checks the README's module table.
               README.md) unit=true ;;
               # Release notes and other top-level docs: nothing runs them.
@@ -182,6 +241,7 @@ jobs:
               *) unit=true; game=true ;;
             esac
           done <<< "$files"
+          [ "$package" = true ] || package=false
         fi
         echo "Unit tests: $unit, fake-game tests: $game, Windows package: $package"
         echo "unit=$unit" >> "$GITHUB_OUTPUT"
@@ -204,7 +264,7 @@ jobs:
       run: |
         npm ci
         npx playwright test --list e2e/landing- > /dev/null
-    - if: steps.files.outputs.landing != 'true' && steps.files.outputs.skip != 'true' && github.event_name != 'push'
+    - if: steps.files.outputs.landing != 'true' && steps.files.outputs.skip != 'true'
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       with:
         # In a folder of its own: on a runner that keeps its workspace, the next
@@ -212,7 +272,9 @@ jobs:
         path: .scope
         sparse-checkout: |
           testing/tools/ci-scope.mjs
+          testing/tools/shard-specs.mjs
           testing/e2e/scope.json
+          testing/e2e/times.json
         sparse-checkout-cone-mode: false
     # On a pull request or a branch run by hand, with its whole file list: only
     # the tests it can reach.
@@ -241,6 +303,17 @@ jobs:
           echo "Scope: $out"
           e2e=$(node -e 'const s = JSON.parse(process.argv[1]).e2e; console.log(s === "all" ? "all" : s.length ? s.map(f => "e2e/" + f).join(" ") : "none")' "$out")
           unit=$(node -e 'const s = JSON.parse(process.argv[1]).unit; console.log(s === "all" ? "all" : s.length ? s.join(" ") : "none")' "$out")
+          # Few tests don't fill four machines: each takes a place in GitHub's
+          # queue and a minute to set up. No answer: four.
+          case "$e2e" in
+            all) parts=4 ;;
+            none) parts=1 ;;
+            *) parts=$(node "$dir/testing/tools/shard-specs.mjs" --parts 4 $e2e) || parts=4 ;;
+          esac
+          case "$parts" in [1-4]) ;; *) parts=4 ;; esac
+          echo "Fake-game e2e parts: $parts"
+          echo "shardCount=$parts" >> "$GITHUB_OUTPUT"
+          echo "shards=[$(seq -s, 1 "$parts")]" >> "$GITHUB_OUTPUT"
         fi
         echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
         echo "unit=$unit" >> "$GITHUB_OUTPUT"
@@ -255,7 +328,8 @@ jobs:
         echo "package=$PACKAGE" >> "$GITHUB_OUTPUT"
 
   # The website built as Pages builds it, then checked at phone and desktop
-  # sizes (docs/scripts/check-phone.mjs). Only when docs/ changed.
+  # sizes (docs/scripts/check-phone.mjs). Only when docs/ or
+  # what it reads from the app changed.
   site:
     name: Website on phones
     needs: changes
@@ -276,6 +350,8 @@ jobs:
         cache-dependency-path: |
           docs/package-lock.json
           renderer/package-lock.json
+    - name: The app files the website reads are the listed ones
+      run: node docs/scripts/app-reads.mjs
     - run: npm ci
       working-directory: ./docs
     # The landing page reads the module list from the app.
@@ -347,7 +423,7 @@ jobs:
         ( turn lint.code; cd renderer; npm run typecheck:test > "$RUNNER_TEMP/checks/types.log" 2>&1; done_code types $?
           cd ../main; npx tsc --noEmit > "$RUNNER_TEMP/checks/main.log" 2>&1; done_code main $? ) </dev/null >/dev/null 2>&1 &
     # A pull request runs the tests that import what it changed (vitest
-    # related); "all" (or no answer) runs every test, as pushes always do.
+    # related); "all" (or no answer) runs every test, as master always does.
     - name: Unit tests
       run: |
         # Second try: the files that failed run once more on their own.
@@ -376,8 +452,6 @@ jobs:
         # test that only ran out of time gets a second try, as the e2e tests do.
         VITEST_MAX_FORKS: ${{ runner.environment == 'self-hosted' && runner.os == 'Linux' && '5' || '' }}
         SECOND_TRY: ${{ runner.environment == 'self-hosted' && runner.os == 'Linux' && '1' || '' }}
-        # The loot filter guard's pairs and random mixes: master, or a full run by hand.
-        WOKE_FULL_GUARD: ${{ (github.event_name == 'push' || inputs.full || github.ref_name == 'master') && '1' || '' }}
     # Runs even when the unit tests failed, so one run shows every problem.
     - name: Lint and type checks
       if: ${{ !cancelled() }}
@@ -399,7 +473,7 @@ jobs:
         done
         exit $failed
 
-  # The fake-game tests run side by side: the overlay tests in four parts
+  # The fake-game tests run side by side: the overlay tests in up to four parts
   # (game-e2e) and the OCR, performance and real Electron checks
   # (game-checks). "Fake-game tests" waits for them all and fails if any did.
   # A master ruleset requires that name, so keep it on the last job.
@@ -416,7 +490,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # One part on our own runners (more cores), four on GitHub's.
+        # One part on our own runners (more cores), up to four on GitHub's.
         shard: ${{ fromJSON(needs.changes.outputs.shards || '[1,2,3,4]') }}
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -606,13 +680,13 @@ jobs:
 
   # The Windows installer built as release.yml builds it, without publishing,
   # so a broken install or package step fails a pull request instead of the
-  # next release tag. Only when main/ or a workflow changed (and on master):
-  # the Windows runner is slow. Windows only, since nothing else is released.
+  # next release tag. Only when packaging can have changed (see the files
+  # step; and on master): the Windows runner is slow. Windows only, since nothing else is released.
   package:
     name: Windows package
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.package != 'false' }}
-    runs-on: windows-2022
+    runs-on: ${{ fromJSON(needs.changes.outputs.windowsOn || '"windows-2022"') }}
     timeout-minutes: 40
     # Electron's zip comes from GitHub releases, which sometimes answers 504.
     # Keep it between runs (npm ci and electron-builder both read this cache).
@@ -651,3 +725,48 @@ jobs:
         name: windows-test-build
         path: main/dist/*.exe
         retention-days: 7
+
+  # Master's full run has nobody watching it, so a failure opens an issue
+  # assigned to the owner (GitHub mails that), later failures update it, and
+  # the next pass closes it.
+  master-result:
+    name: Master's full run
+    needs: [changes, site, unit, game, package]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && needs.changes.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+    - name: Say so when it failed
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        RESULTS: |
+          What changed: ${{ needs.changes.result }}
+          Website on phones: ${{ needs.site.result }}
+          Unit tests, lint, types: ${{ needs.unit.result }}
+          Fake-game tests: ${{ needs.game.result }}
+          Windows package: ${{ needs.package.result }}
+      run: |
+        title="Master's full test run failed"
+        run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        num=$(gh issue list --state open --author 'github-actions[bot]' --limit 100 --json number,title --jq "[.[] | select(.title == \"$title\") | .number][0] // empty") || num=
+        failed=$(printf '%s' "$RESULTS" | grep -v ': success$' | grep . || true)
+        if [ -z "$failed" ]; then
+          # An old run started again says nothing about master now.
+          tip=$(gh api "repos/$GH_REPO/commits/master" --jq .sha) || tip=
+          if [ -n "$num" ] && { [ "$GITHUB_RUN_ATTEMPT" = 1 ] || [ "$tip" = "$GITHUB_SHA" ]; }; then gh issue close "$num" --comment "Passes again at $GITHUB_SHA: $run"; fi
+          exit 0
+        fi
+        printf 'At %s:\n\n%s\n\n[The run](%s). This closes by itself when a full run of master passes.\n' "$GITHUB_SHA" "$(printf '%s\n' "$failed" | sed 's/^/- /')" "$run" > "$RUNNER_TEMP/issue.md"
+        if [ -n "$num" ]; then gh issue edit "$num" --body-file "$RUNNER_TEMP/issue.md"
+        else
+          # This commit isn't tested again, so try more than once.
+          for try in 1 2 3; do
+            gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" --body-file "$RUNNER_TEMP/issue.md" && exit 0
+            sleep $((try * 20))
+          done
+          gh issue create --title "$title" --body-file "$RUNNER_TEMP/issue.md"
+        fi

@@ -18,50 +18,47 @@ Every listing beside yours, stat by stat, and each listing's tiers and rolls on 
 </p>
 
 ### Loot filter
-Your own filter, priced from poe.ninja every day. One Strictness slider for every drop, and a Gear page that ranks rares by base and mods. Alt+F on any drop opens its rule beside it, with every unique an unidentified base can be.
+Your own filter, priced from poe.ninja every day. One Strictness slider for every drop, and a Gear page that ranks rares by base and mods. Alt+F on any drop says if it shows, why, and sets how loud it is.
 
 <p>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#altf"><img src="docs/public/f/altf-1.webp" width="49%" alt="An unidentified Studded Belt on the ground beside its filter card, with the uniques it can be"></a>
+  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#altf"><img src="docs/public/f/altf-1.webp" width="49%" alt="An unidentified Studded Belt on the ground beside its filter card"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#loot-filter"><img src="docs/public/f/loot-filter-1.webp" width="49%" alt="The Loot tab of the filter editor with one Strictness slider"></a>
 </p>
 
 ### Path of Building
-Your gear, gem links and gems by level, from your PoB folder. See what your next tree, gems and gear change and what each stage's uniques cost, open the passive tree in the overlay, draw your build's missing points over the game's own passive tree (Alt+T, or click the build's dock icon with the tree open), price check a build's item, compare a checked item to what you wear, and compare two builds.
+Your gear, gem links and gems by level, from your PoB folder. See what your next tree, gems and gear change and what each stage's uniques cost, open the passive tree in the overlay, draw your build's missing points over the game's own passive tree (Alt+T, or click the build's dock icon with the tree open), and price check a build's item.
 
 <p>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-gear"><img src="docs/public/f/pob-gear-1.webp" width="49%" alt="A build's gear tab with an item tooltip"></a>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-next"><img src="docs/public/f/pob-next-1.webp" width="49%" alt="A build's Next section with new points, gems and gear"></a>
+  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-costs"><img src="docs/public/f/pob-costs-1.webp" width="49%" alt="What each stage of a build costs, with its uniques"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#tree"><img src="docs/public/f/tree-1.webp" width="49%" alt="Passive tree panel with new points and respecs"></a>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#build-fit"><img src="docs/public/f/build-fit-1.webp" width="49%" alt="Price check comparing a body armour to the build's"></a>
+  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#pob-next"><img src="docs/public/f/pob-next-1.webp" width="49%" alt="What the build's next loadout changes: passives, gems and gear"></a>
 </p>
 
 ### Market
-Flips that pay today, outlined in your stash tab (Scarab, plus Delirium, Delve, Essence and Blight at 1440p), plus boss runs and lab gems.
+Flips that pay today, plus boss runs and lab gems.
 
 <p>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#flips"><img src="docs/public/f/flips-1.webp" width="49%" alt="Flips window: scarabs worth vendoring"></a>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#stash-outlines"><img src="docs/public/f/stash-outlines-1.webp" width="49%" alt="A scarab stash tab with the worthwhile stacks outlined"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#boss-runs"><img src="docs/public/f/boss-runs-1.webp" width="49%" alt="Boss runs window: Uber Atziri profit and luck check"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#lab-gems"><img src="docs/public/f/lab-gems-1.webp" width="49%" alt="Lab gems window: gem values by colour and level"></a>
 </p>
 
 ### On your screen
-Small icons that open when they matter: trades, league mechanics, campaign, challenges, the lab, your drop tally, your last death.
+Small icons that open when they matter: trades, league mechanics, campaign, challenges and the lab.
 
 <p>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#trades"><img src="docs/public/f/trades-1.webp" width="49%" alt="Trade card with buyers and the stash position"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#expedition"><img src="docs/public/f/expedition-1.webp" width="49%" alt="Expedition card with vendor currencies priced"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#campaign"><img src="docs/public/f/campaign-1.webp" width="49%" alt="Campaign card with the zone and next steps"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#lab"><img src="docs/public/f/lab-1.webp" width="49%" alt="Today's labyrinth layout in a card"></a>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#drop-counter"><img src="docs/public/f/drop-counter-1.webp" width="49%" alt="Drop counter card with drop counts and maps run"></a>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#death-recap"><img src="docs/public/f/death-recap-1.webp" width="49%" alt="Death recap card with the map's mods"></a>
 </p>
 
 ### Regex
 Make a map stash search from the mods you pick, and keep your saved strings a click away.
 
 <p>
-  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#map-regex"><img src="docs/public/f/map-regex-1.webp" width="49%" alt="Map mods window and the search string it builds"></a>
+  <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1"><img src="docs/public/f/map-regex-1.webp" width="49%" alt="Map mods window and the search string it builds"></a>
   <a href="https://guybnd.github.io/woke-poe-trade/?game=poe1#regex-library"><img src="docs/public/f/regex-library-1.webp" width="49%" alt="Regex library with saved stash searches"></a>
 </p>
 
@@ -76,15 +73,12 @@ Pick a preset on first run (Mapper, Leveling, Trader, Everything or Price check 
 | Economy | Flips | Vendor recipes and Harvest rerolls worth doing: threads, catalysts, delirium orbs and more |
 | Economy | Disenchant | Uniques with the most Thaumaturgic Dust per chaos, to buy and disenchant |
 | Economy | Soul cores | Which skill gems pay most with each Soul Core |
-| Economy | Drop counter | A tally of the drops you choose, and maps run |
 | Economy | Stacked decks | Cards from the Stacked Decks you open: profit, big hits and luck |
-| Economy | Session analytics | Profit per map, strategy and hour over time |
+| Economy | Sessions | Your play sessions and every map you ran: profit, time, deaths and what killed you |
 | Economy | Wickerman (3.30) | Viscera versions and drop sources: price check, Ctrl+Space, and a dock icon where a boss drops one |
 | Economy | Scrying | Which map to scry: the divination cards a Scrying Orb adds per map, against what the orb costs |
 | Economy | Boss runs | Profit per boss kill |
-| Mapping | Map mods | Danger strip on price check, map regex, and map scan (reads hovered maps on screen) |
-| Mapping | Session story | A summary card when you log off, a per map run toast, and your map history |
-| Mapping | Death recap | Where you died, and the mods of maps you checked |
+| Mapping | Map mods | Danger strip on price check, and map regex |
 | Mapping | Expedition Solver | PoE 2: marks the gilded runes worth carrying, prices the rewards and rates Island Rumours |
 | Mapping | Essence scan | Reads essence monoliths and flags MEDS |
 | Mapping | Loot filter editor | Your own filter priced daily; Alt+F on a drop opens its rule |
@@ -117,11 +111,11 @@ Run Path of Exile in Windowed or Windowed Fullscreen. The game can be in English
 ## Privacy and safety
 
 - **Nothing is sent to the developer.** No accounts, no analytics, no tracking. Crash reports stay on your PC; Report opens a GitHub issue you read and send yourself.
-- **Sites it uses, only when a tool needs them:** pathofexile.com (trade, your public profile for the challenge guide), poe.ninja and poeprices.info (prices), poelab, the wiki, poedb, Craft of Exile, poe.how, pobb.in and pastebin (build imports), GitHub (updates, new item data, NeverSink filters and GGG's atlas tree). Switched-off tools make no requests.
+- **Sites it uses, only when a tool needs them:** pathofexile.com (trade, your public profile for the challenge guide), poe.ninja (prices), poelab, the wiki, poedb, Craft of Exile, poe.how, pobb.in and pastebin (build imports), GitHub (updates, new item data, NeverSink filters and GGG's atlas tree). Switched-off tools make no requests.
 - **Keyboard and clipboard.** A keyboard hook listens for the hotkeys you set. A price check presses Ctrl+C once to copy the item; stash searches and chat commands are pasted when you press a key or click. One press, one action, as in Awakened PoE Trade. It never moves or clicks the mouse.
 - **Game files.** It never touches the game's install. It follows `Client.txt` for zones, trades and deaths, reads the PoB builds and loot filters in folders you pick, and writes only what you ask for: a loot filter you edit, a build you import. Screen reading (map and essence scans, the passive tree overlay) works on screenshots that never leave your PC.
 - **Local only.** The overlay talks to the app through a server on 127.0.0.1 that refuses other web pages.
-- **Your stash, only if you opt in.** An experimental stash reader is off by default (Settings › Modules › Economy › Net worth). If you turn it on, you sign in to pathofexile.com inside the app and it reads your own stash tabs for the Net worth window. It uses a pathofexile.com page GGG doesn't support for tools, so it's at your own risk: their terms don't allow it, no bans are known, and it can stop working any time. Your login stays in the app and is never shared; turning it off signs you out.
+- **Your stash, only once you sign in.** Net worth reads nothing until you sign in to pathofexile.com inside the app; then it reads your own stash tabs for its window. Its switch is in Settings › Modules › Economy. It uses a pathofexile.com page GGG doesn't support for tools, so it's at your own risk: their terms don't allow it, no bans are known, and it can stop working any time. Your login stays in the app and is never shared; signing out or turning it off removes it.
 - **Builds.** Installers are built by [GitHub Actions](.github/workflows/release.yml) from the tagged commit, with a `SHA256SUMS.txt` and [build provenance](https://github.com/guybnd/woke-poe-trade/attestations) (`gh attestation verify <file> -R guybnd/woke-poe-trade`). The app is not code-signed, so Windows shows a SmartScreen warning: click **More info > Run anyway**.
 
 To report a security problem, see [SECURITY.md](SECURITY.md).
@@ -130,7 +124,7 @@ To report a security problem, see [SECURITY.md](SECURITY.md).
 
 See [DEVELOPING.md](DEVELOPING.md) for running the app from source, and [testing/README.md](testing/README.md) for the tests, including the fake game every pull request runs against.
 
-The website lives in [docs/](docs) (VitePress) and deploys to GitHub Pages on push. The app's name and links on it are in one file, `docs/.vitepress/theme/landing/site.js`. Each feature is a line in `features.js` beside it, with one text and one picture for each game.
+The website lives in [docs/](docs) (VitePress) and deploys to GitHub Pages on push. The app's name and links on it are in one file, `docs/.vitepress/theme/landing/site.js`. The features are in `features.js` beside it: the headlines with their subsections, then each feature with one text and one picture for each game.
 
 The pictures are the tests' own snapshots of the real overlay, taken at double resolution and cropped as `shots.json` says. To retake them, run **Actions > Website shots > Run workflow** on a branch: it commits only the pictures that look different. Or locally, for some specs:
 

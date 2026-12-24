@@ -7,11 +7,15 @@ import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { CURRENCY_TYPE, applyCurrency, currencyItems, defaultCurrency, kindOf, sectionMode } from '@/web/woke/loot-filter/currency-weights'
+import { CURRENCY_TYPE, defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { applyCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { currencyItems } from '@/web/woke/loot-filter/priced-rows'
+import { kindOf, sectionMode } from '@/web/woke/loot-filter/loot-sections'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { SPECIAL_CATEGORIES, SPECIAL_NS_TYPE, SPECIAL_ROWS } from '@/web/woke/loot-filter/special-gear'
 import { LEVELS, neverSink } from '../helpers/neversink'
 import { loadGameData } from '../helpers/game-data'
+import { rowsCase, setupRows, teardownRows } from '../helpers/loot-rows'
 import { WEIGHT_TYPE, applyWeights, defaultWeights, filterBases } from '@/web/woke/loot-filter/weights'
 import { specialCaseEdits } from '@/web/woke/loot-filter/compose'
 import { idGroups } from '@/web/woke/loot-filter/id-mods'
@@ -145,5 +149,19 @@ describe('special gear on the Loot tab', () => {
     // Strictness moves the line: at Uber plus a Small row hides.
     expect(specialCaseEdits({ ...w, cases: { Trinket: 25 } }, {}, 6).Trinket.gone).toBe(true)
     expect(SPECIAL_ROWS.some(r => r.name === 'Voidstone')).toBe(false)
+  })
+
+  it('a row set to Hide hides its white and magic gear over the rare weights, and its wider row leaves it alone', async () => {
+    await setupRows('poe1')
+    const influenced = gear('Hubris Circlet', 'Helmets', { rarity: 'Normal', identified: false, itemLevel: 86, influences: ['Shaper'], quality: 0 })
+    const relic = gear('Urn Relic', 'Relics', { rarity: 'Magic', identified: false })
+    const was = rowsCase('poe1').out.doc
+    const now = rowsCase('poe1', { items: { 'Influenced, item level 86+': { step: 0 }, 'Relic, the good kinds': { step: 0 }, 'Relic': { step: 4 } } }).out.doc
+    for (const f of [influenced, relic]) {
+      expect(matchItem(was, f).visibility, f.name).toBe('Show')
+      expect(matchItem(now, f).visibility, f.name).toBe('Hide')
+    }
+    expect(Number(matchItem(now, { ...relic, name: 'Other', baseType: 'Sanctified Relic' }).final?.block.tier?.slice(1))).toBe(4)
+    teardownRows('poe1')
   })
 })

@@ -1,5 +1,6 @@
 import { SKIPPED_TYPES, typeForSlug } from './types'
 import type { PriceItem } from './types'
+import { lastWokePrices } from './hook'
 import { categoryOfType, heldPrice } from '../shared/price-trust'
 import { STACKED_DECK, cardChance, withDropRate } from '../shared/card-cap'
 
@@ -141,6 +142,12 @@ export function feedDays (chunks: DenseChunk[]): number {
     } catch {}
   }
   return GRAPH_DAYS
+}
+
+// feedDays of the live prices, undefined before they load.
+export function loadedDays (): number | undefined {
+  const loaded = lastWokePrices()
+  return loaded ? feedDays(loaded.chunks) : undefined
 }
 
 // poe.ninja's 7-day graph uses null for days without a price and can be

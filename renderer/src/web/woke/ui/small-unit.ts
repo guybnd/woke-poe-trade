@@ -1,21 +1,21 @@
-// PoE 2's small price unit (Guy's pick P1 A, 2026-12-01): under a divine,
-// prices read in Exalted Orbs, the orb PoE 2 players count in, not chaos.
-// Prices.ts sets it from poe.ninja's Exalted Orb row, in PoE 2 only, so in
-// PoE 1 it stays unset and every price reads as before.
+// PoE 2's small price unit: under a divine, prices read in Exalted Orbs,
+// the orb PoE 2 players count in, not chaos. Prices.ts sets it from
+// poe.ninja's Exalted Orb row, in PoE 2 only, so in PoE 1 it stays unset
+// and every price reads as before.
 import { shallowRef } from 'vue'
 
 /** An Exalted Orb's chaos price for showing prices: PoE 2 only, unset before
  * prices load, and unset when the player shows the small unit in chaos
- * (Settings > Price check, Guy's pick B, 2026-12-01). Every price display reads it. */
+ * (Settings > Price check). Every price display reads it. */
 export const exaltChaos = shallowRef<number | undefined>(undefined)
 /** The same rate whatever the player shows: for turning an exalt amount into
  * chaos (an exalt listing, an exchange quote). */
 export const exaltRateRaw = shallowRef<number | undefined>(undefined)
 
-// The unit the player reads prices in (Guy's picks, 2026-12-19): PoE 2
-// Exalted (the default), Chaos or Divines; PoE 1 Chaos (the default) or
-// Divines. Divines shows every price in divines, however small. One pick per
-// game (price-unit.ts keeps it), the same in every window.
+// The unit the player reads prices in: PoE 2 Exalted (the default), Chaos or
+// Divines; PoE 1 Chaos (the default) or Divines. Divines shows every price
+// in divines, however small. One pick per game (price-unit.ts keeps it), the
+// same in every window.
 export type PriceUnit = 'ex' | 'chaos' | 'div'
 let pick: PriceUnit = 'ex'
 /** The player's unit as picked. PoE 1 is never 'ex': it has no exalt rate, so 'ex' reads as chaos there. */
@@ -47,7 +47,7 @@ export function setSmallUnitPick (p: PriceUnit | null | undefined): void {
 export function exaltFor (name: string | undefined, exalt = exaltChaos.value): number | undefined {
   return name === 'Exalted Orb' ? 0 : exalt
 }
-/** PoE 2 with Chaos picked mixes by size (Guy 2026-12-19): an amount under
+/** PoE 2 with Chaos picked mixes by size: an amount under
  * 1c reads in exalts. The exalt rate for it, or undefined. `exalt` 0 is an
  * Exalted Orb's own price (exaltFor): it stays in chaos. */
 export function mixedExalt (chaos: number | null | undefined, exalt?: number | null): number | undefined {
@@ -82,20 +82,15 @@ export function toSmall (chaos: number, exalt = exaltChaos.value): number {
   return exalt ? chaos / exalt : chaos
 }
 
-/** An amount typed in the small unit back in chaos, as it's saved. */
-export function fromSmall (n: number, exalt = exaltChaos.value): number {
-  return exalt ? n * exalt : n
-}
-
 /** What follows a small-unit number written tight: "40c", or "40 ex" in PoE 2. */
 export function smallSuffix (exalt = exaltChaos.value): string {
   return exalt ? ' ex' : 'c'
 }
 
-// Typed prices (Guy's pick typed A, 2026-12-19): a price the player types
-// reads in their unit, whatever it is kept in. TypedUnit is that unit, with
-// its chaos price. An item priced in its own orb (an Exalted Orb in exalts, a
-// Divine Orb in divines) reads in the next unit down, never "1".
+// Typed prices: a price the player types reads in their unit, whatever it is
+// kept in. TypedUnit is that unit, with its chaos price. An item priced in
+// its own orb (an Exalted Orb in exalts, a Divine Orb in divines) reads in
+// the next unit down, never "1".
 export interface TypedUnit { label: 'c' | 'ex' | 'div', chaos: number }
 export interface UnitRates { divine?: number | null, exalt?: number | null }
 
@@ -117,6 +112,18 @@ export function typedWord (u: TypedUnit): string {
 /** A number for a typed box: no float tails, and what was typed reads back as typed. */
 export function typedNumber (n: number): number {
   return Number(n.toPrecision(6))
+}
+
+/**
+ * A price beside the boxes (chips, tooltips, notifications), with no more
+ * digits than a price has: 8 chaos kept in divines comes back as 7.8637 once
+ * the divine has moved, and reads "7.86". Never for a typed box, where a
+ * rounded number would replace what is being typed.
+ */
+export function priceText (n: number): string {
+  const size = Math.abs(n)
+  const short = size < 1 ? Number(n.toPrecision(3)) : Number(n.toFixed(size >= 1000 ? 0 : size >= 100 ? 1 : 2))
+  return short.toLocaleString('en-US', { maximumFractionDigits: 6 })
 }
 
 /** A price kept in divines, as typed in `u`; null with no divine rate (show it in divines then). */

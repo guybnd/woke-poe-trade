@@ -2,7 +2,7 @@
   <div :class="$style.page">
     <w-setting-section title="League">
       <w-setting-row label="League" :hint="poe1 ? 'Price check, market, lab gems, trade searches and sessions all use this one.' : 'Price check, market, trade searches and your sales all use this one.'">
-        <!-- One chip row, private leagues included, as in setup (settings polish pick A). -->
+        <!-- One chip row, private leagues included, as in setup. -->
         <league-chips v-if="listIds.length || leagueId" :model-value="leagueId" :leagues="listIds" @update:model-value="leagueId = $event">
           <span v-if="!listIds.length" class="w-dim" :class="$style.small">{{ leagues.isLoading.value ? 'Loading leagues…' : 'Couldn\'t load the league list' }}</span>
           <w-button size="sm" icon="fas fa-sync-alt" :disabled="leagues.isLoading.value" title="Load the league list again" @click="leagues.load()" />
@@ -18,8 +18,8 @@
         <w-select :model-value="config.language" :options="LANGUAGES" @update:model-value="setLanguage($event as Config['language'])" />
       </w-setting-row>
       <p v-else class="w-dim" :class="$style.small" style="margin: 0;" data-qa="poe2-english">{{ profile.name }} is read in English: set the game client to English for price checks.</p>
-      <!-- woke: the log-reading tools only know the English game text (WOKEPOET-91). -->
-      <!-- One line; what the log tools miss is in its "?" (settings polish pick A). -->
+      <!-- woke: the log-reading tools only know the English game text. -->
+      <!-- One line; what the log tools miss is in its "?". -->
       <p v-if="poe1 && config.language !== 'en'" class="text-xs" :class="$style.warnLine" data-qa="log-language-warning">
         <i class="fas fa-exclamation-triangle" /> Log tools read English only
         <w-info :text="LOG_LANGUAGE_HELP" />
@@ -106,7 +106,7 @@ import { gamePath, setGamePath } from '../game-paths'
 import { followChar, setFollowChar } from '../campaign/follow-char'
 import type { FollowHolder } from '../campaign/follow-char'
 
-// Personal only (personal.flag): never loaded otherwise.
+// Only while the stash reader is on.
 const StashSignIn = defineAsyncComponent(() => import('../net-worth/StashSignIn.vue'))
 
 const props = defineProps<{ config: Config }>()
@@ -149,7 +149,7 @@ const leagueId = computed<string | undefined>({
 
 const followHint = `The campaign guide and run timer follow this ${poe1 ? '' : `${profile.name} `}character's level-ups. Empty: whoever you played last.`
 // PoE 2 has no stash reader or strategy runs: its per hour numbers are the sessions'.
-const rateHint = `Every per hour number uses this: ${poe1 ? 'Net worth, strategy runs, ' : ''}Session story, Session analytics and [[Ctrl + Space]].
+const rateHint = `Every per hour number uses this: ${poe1 ? 'Net worth, strategy runs, ' : ''}Sessions and [[Ctrl + Space]].
 - **Play** counts only maps and other areas.
 - **Play + hideout** adds hideout and town.
 - **All time** also counts AFK and the game closed.`
@@ -168,9 +168,9 @@ const leagues = useLeagues()
 if (!leagues.list.value.length && !leagues.isLoading.value) leagues.load()
 const listIds = computed(() => leagues.list.value.map(l => l.id))
 
-const LOG_LANGUAGE_HELP = `Tools that read the game's log know English game text only: campaign, run timer, trades, death recap, drop counter and league mechanics.
+const LOG_LANGUAGE_HELP = `Tools that read the game's log know English game text only: campaign, run timer, trades, Sessions and league mechanics.
 - With the game in another language they still follow zone changes and map counts.
-- They miss zone names, level-ups, boss splits, whispers, deaths and the death recap's map list.`
+- They miss zone names, level-ups, boss splits, whispers, deaths and the game's map mod list.`
 
 const forcedIntl = computed(() => props.config.realm === 'pc-ggg' && props.config.language === 'cmn-Hant')
 function setLanguage (value: Config['language']) {

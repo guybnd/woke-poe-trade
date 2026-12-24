@@ -1,7 +1,7 @@
 // Precursor tablets show at every strictness, in their own Loot sections
 // (Precursor tablets, Unique tablets), and an item with no price now or last
-// league always shows (Guy, 18 Dec). PoE 1's side: filter-loot-price-audit.test.ts
-// and loot-unpriced-shows.test.ts.
+// league always shows. PoE 1's side: filter-loot-price-audit.test.ts and
+// loot-unpriced-shows.test.ts.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'
@@ -9,7 +9,7 @@ import * as Data from '@/assets/data'
 import { composeFilter } from '@/web/woke/loot-filter/compose'
 import { DEFAULT_BUILD_RULES } from '@/web/woke/loot-filter/build-rules'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
-import { ALL_CATEGORIES, kindOf, sectionMode } from '@/web/woke/loot-filter/currency-weights'
+import { ALL_CATEGORIES, kindOf, sectionMode } from '@/web/woke/loot-filter/loot-sections'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { ownTables2 } from '@/web/woke/loot-filter/own-lists2'
 import * as ownRules from '@/web/woke/loot-filter/own-rules'
@@ -18,7 +18,7 @@ import { matchItem } from '@/web/woke/loot-filter/match'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
-import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
+import type { Poe2DataItem } from '@/web/woke/loot-filter/item-lists2'
 import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
 import { fixture } from '../../helpers/game-data'
 
@@ -81,14 +81,12 @@ function compose (level = '3-STRICT', uniqueEx: Record<string, number> = {}, twe
     edits: [],
     buildRules: { ...DEFAULT_BUILD_RULES },
     build: null,
-    moves: [],
     safetyNet: { on: true, minChaos: 20 },
-    prices: { lookup: l.lookup, loot: l.loot, safety: null, breakdown: null },
+    prices: { lookup: l.lookup, loot: l.loot, safety: null },
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false,
     own,
-    ownBase: true,
     game: 'poe2',
     gameNames: d => keepGameNames(d, NAMES)
   })
@@ -111,7 +109,7 @@ describe('Precursor tablets: their own section, always shown (PoE 2)', () => {
     expect(sectionMode(defaultCurrency(), 'uniqtablet2')).toBe('always')
   })
 
-  // Guy 18 Dec: an Irradiated Tablet at 0.3 ex hid with Small off.
+  // An Irradiated Tablet at 0.3 ex hid with Small off.
   it('shows tablets at every strictness, priced cheap and with Small and Normal off', () => {
     const hidden: string[] = []
     for (const level of LEVELS) {
@@ -144,7 +142,7 @@ describe('Precursor tablets: their own section, always shown (PoE 2)', () => {
   })
 })
 
-// Guy 18 Dec: "we should show if we do not know price" (Calamity fragments hid).
+// "we should show if we do not know price" (Calamity fragments hid).
 describe('an item with no price now or last league shows (PoE 2)', () => {
   it('Calamity fragments show at every strictness, with Small off', () => {
     const hidden: string[] = []

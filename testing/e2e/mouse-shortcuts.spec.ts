@@ -1,4 +1,4 @@
-// Mouse shortcuts in the overlay (WOKEPOET-1039), both games:
+// Mouse shortcuts in the overlay, both games:
 // - Ctrl+click a price check mod line searches it alone, and Ctrl shows a lens;
 // - paint to tick: hold on a mod and sweep, the mods glow, release sets them all;
 // - middle-click a listing copies the trade site's whisper;
@@ -10,10 +10,9 @@ import { poe2Item, poe2League, routePoe2 } from './poe2-world'
 
 test.describe.configure({ mode: 'parallel' })
 
-// The Tooltip lines layout (PoE mode), where mods are lines and picked rows.
+// The window for every item, where mods are lines and picked rows.
 const poe = (config: any) => {
   const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-  pc.wokeWindowStyle = 'poe'
   pc.wokeNinjaInstant = false
 }
 const poe2 = (config: any) => { poe2League(config); poe(config) }
@@ -25,8 +24,8 @@ const poe2Leagues = (page: Page) => page.route('**/api/trade2/data/leagues', rou
 
 const ITEM = { poe1: 'items/rare-body-armour-tiers.txt', poe2: 'poe2/ArmourHighValueRareItem.txt' } as const
 
-// Plain mods (not a hybrid's line, not a split's part): all, not picked, picked.
-const PLAIN = '[data-stat-row]:not(.w-poe-hybrid):not(.w-poe-child)'
+// The mod rows: all, not picked, picked.
+const PLAIN = '[data-stat-row]'
 const LINE = `.w-poe-line${PLAIN}`
 const ROW = `.w-poe-row${PLAIN}`
 // A mod by its place in the list (FiltersBlock's data-stat-row): its line or row.
@@ -55,7 +54,7 @@ for (const game of ['poe1', 'poe2'] as const) {
 
     // Only that mod searches now.
     await expect.poll(() => isPicked(mod(win, i))).toBe(true)
-    await expect(win.locator('.w-poe-row:not(.w-poe-child)')).toHaveCount(1)
+    await expect(win.locator('.w-poe-row')).toHaveCount(1)
   })
 
   test(`paint to tick: hold on a mod, sweep, release sets them all (${game})`, async ({ overlay }) => {

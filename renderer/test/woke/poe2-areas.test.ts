@@ -1,4 +1,4 @@
-// PoE 2's area table (data/poe2/areas.json), loaded only in PoE 2 (WOKEPOET-729 F4).
+// PoE 2's area table (data/poe2/areas.json), loaded only in PoE 2.
 import { describe, it, expect, afterEach } from 'vitest'
 import * as Data from '@/assets/data'
 import { loadPoe2Areas } from '@/assets/data/poe2/areas'

@@ -1,11 +1,12 @@
-// Unique bases by their average drop, and Chase uniques (Guy's picks A, K1,
-// S1, 2026-11-28): Leather Belt is mostly 1c uniques plus a rare Headhunter,
-// so it's worth its average (only T0 is a chase) and goes to Chase uniques (Always, own look); a
-// boss base that also drops world uniques is priced by those.
+// Unique bases by their average drop, and Chase uniques: Leather Belt is mostly 1c uniques plus
+// a rare Headhunter, so it's worth its average (only T0 is a chase) and goes to Chase uniques
+// (Always, own look); a boss base that also drops world uniques is priced by those.
 import { describe, it, expect } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
-import { currencyItems, currencyLook, defaultCurrency, sectionMode } from '@/web/woke/loot-filter/currency-weights'
-import { normalizeCurrency, toggleNotAvg } from '@/web/woke/loot-filter/currency-settings'
+import { currencyItems } from '@/web/woke/loot-filter/priced-rows'
+import { currencyLook } from '@/web/woke/loot-filter/loot-looks'
+import { defaultCurrency, normalizeCurrency, toggleNotAvg } from '@/web/woke/loot-filter/currency-settings'
+import { sectionMode } from '@/web/woke/loot-filter/loot-sections'
 import { NET_GROUPS, dropLookup } from '@/web/woke/loot-filter/economy'
 import type { PriceItem } from '@/web/woke/market/types'
 import { neverSink } from '../helpers/neversink'
@@ -87,7 +88,7 @@ describe('unique bases by their average drop', () => {
     const cfg = defaultCurrency()
     expect(sectionMode(cfg, 'uniqchase')).toBe('always')
     const small = currencyLook(1, 'uniqchase', cfg)
-    // Default style T6 sage (Guy's pick); a picked style changes ground and icon.
+    // Default style T6 sage; a picked style changes ground and icon.
     expect(small.icon).toMatchObject({ shape: 'Star', color: 'Green' })
     expect(small.background?.slice(0, 3)).toEqual([220, 235, 210])
     const teal = currencyLook(1, 'uniqchase', { ...cfg, chaseLook: 'T4' })

@@ -25,13 +25,15 @@ export function cleanLine (line: string) {
     .replace(/(\d)\(-?[\d.]+--?[\d.]+\)/g, '$1')
 }
 
-/** The implicit lines of an advanced copy ({ Implicit Modifier } sections). */
-export function implicitLines (text: string): string[] {
+/** The implicit lines of an advanced copy ({ Implicit Modifier } sections); `corrupted`: those a
+ *  Vaal Orb gave it instead ({ Corruption Implicit Modifier }, PoE 1). */
+export function implicitLines (text: string, corrupted = false): string[] {
   const out: string[] = []
+  const head = corrupted ? /^\{ Corruption Implicit Modifier\b/ : /^\{ Implicit Modifier\b/
   let on = false
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim()
-    if (line.startsWith('{')) { on = /^\{ Implicit Modifier\b/.test(line); continue }
+    if (line.startsWith('{')) { on = head.test(line); continue }
     if (line.startsWith('--------') || !line) { on = false; continue }
     if (on && !line.startsWith('(')) out.push(cleanLine(line))
   }
@@ -63,7 +65,7 @@ export function weaponBaseOf (text: string, lines: string[]): WeaponBase | null 
   const crit = prop(text, new RegExp(`^Critical (?:Hit|Strike) Chance: ${NUM}%`, 'm'))
   const q = prop(text, /^Quality: \+(\d+)%/m)
   const quality = q ? num(q[1]) : 0
-  const fixed = implicitLines(text)
+  const fixed = [...implicitLines(text), ...implicitLines(text, true)]
   const sum = (re: RegExp) => [...fixed, ...lines].reduce((n, l) => { const m = re.exec(l); return m ? n + Number(m[1]) * (m[2] === 'reduced' ? -1 : 1) : n }, 0)
   const incPhys = sum(/^(\d+(?:\.\d+)?)% (increased|reduced) Physical Damage$/)
   const incSpeed = sum(/^(\d+(?:\.\d+)?)% (increased|reduced) Attack Speed$/)

@@ -3,17 +3,20 @@
     <p v-if="config.presets.weights.on" class="w-dim text-xs" :class="$style.over" data-gear-weights-note>
       A move here also sets the base's rank for the score (Gear › Rare gear).
     </p>
-    <!-- Ranks you picked on a test drop (Gear › Rare gear), shown here with the rest of the ranks (Guy 2026-11-30). -->
-    <div v-if="ownRanks.length" :class="$style.ownRanks" data-gear-own-ranks>
-      <span class="w-dim text-xs" title="Ranks you set on a test drop in Rare gear"><i class="fas fa-user" /> Your ranks</span>
+    <!-- Ranks you picked on a test drop (Gear › Rare gear), shown here with the rest of the ranks. -->
+    <div v-if="ownRanks.length || ownExtra.length" :class="$style.ownRanks" data-gear-own-ranks>
+      <span class="w-dim text-xs" title="Ranks you set on a test drop in Rare gear, and your extra scores"><i class="fas fa-user" /> Your ranks</span>
       <span v-for="r in ownRanks" :key="r.name" v-item-tip="{ name: r.name }" :class="$style.ownRank">{{ r.name }} <b>{{ OWN_RANK_TEXT[r.to] ?? r.to }}</b>
         <button type="button" :aria-label="`Back to the filter's rank for ${r.name}`" :title="`Back to the filter's rank for ${r.name}`" @click="dropOwnRank(r.name)"><i class="fas fa-xmark" /></button>
       </span>
-      <button type="button" :class="$style.ownReset" title="Back to the filter's ranks for all of these" @click="config.presets.weights.ranks = Object.fromEntries(Object.entries(config.presets.weights.ranks).filter(([n]) => !isGearRank(n)))"><i class="fas fa-rotate-left" /> All</button>
+      <span v-for="r in ownExtra" :key="`x:${r.name}`" v-item-tip="r.cls ? null : { name: r.name }" :class="$style.ownRank" data-own-extra>{{ r.cls ? `All ${r.name}` : r.name }} <b :class="r.pts > 0 ? $style.up : $style.down">{{ signed(r.pts) }}</b>
+        <button type="button" :aria-label="`No extra score for ${r.name}`" :title="`No extra score for ${r.name}`" @click="setExtra(config, [r.name], 0)"><i class="fas fa-xmark" /></button>
+      </span>
+      <button type="button" :class="$style.ownReset" title="Back to the filter's ranks, no extra scores" @click="resetOwn"><i class="fas fa-rotate-left" /> All</button>
     </div>
 
     <div :class="$style.bar" data-layout-ok-rules="row-wrap" data-layout-ok="with bases picked, the bulk buttons wrap under the search in a narrow editor (flex-wrap)">
-      <WField v-model="search" placeholder="Find a base…" style="width: 10rem;" aria-label="Find a base" />
+      <WField v-model="search" placeholder="Find a base…" style="width: 10rem;" label="Find a base" />
       <span class="w-seg" data-gear-defences>
         <button type="button" :aria-pressed="!def" title="Every armour" @click="def = null">All</button>
         <button v-for="d in DEFENCES" :key="d" type="button" :aria-pressed="def === d" :title="`${d} armour: needs ${DEFENCE_ATTR[d]}. Weapons and jewellery stay as they are.`" @click="def = def === d ? null : d">
@@ -24,19 +27,13 @@
       <span v-if="picked.length" :class="$style.bulk" data-base-bulk>
         <span>{{ picked.length }} picked</span>
         <span class="w-seg">
-          <button v-for="k in bulkChoices" :key="k" type="button" :title="`${LANE_BY_KEY[k].label} · ${LANE_BY_KEY[k].key1}`" :aria-label="`Picked to ${LANE_BY_KEY[k].label}`" @click="moveBases([...picked], k)"><RankGlyph :glyph="LANE_BY_KEY[k].glyph" :colour="LANE_BY_KEY[k].colour" /></button>
+          <button v-for="k in bulkChoices" :key="k" type="button" :title="laneTip(LANE_BY_KEY[k], `${LANE_BY_KEY[k].label} · ${LANE_BY_KEY[k].key1}`)" :aria-label="`Picked to ${LANE_BY_KEY[k].label}`" @click="moveBases([...picked], k)"><RankGlyph :glyph="LANE_BY_KEY[k].glyph" :colour="LANE_BY_KEY[k].colour" /></button>
         </span>
-        <button type="button" :class="$style.ib" title="Add the picked to Build" aria-label="Add the picked to Build" @click="buildMove([...picked], true)"><RankGlyph glyph="pob" colour="#7fd6a4" /></button>
+        <ExtraScore v-if="scored" :value="pickedExtra ?? 0" :mixed="pickedExtra == null" label="Extra score for the picked" :title="pickedExtra == null ? 'Extra score: the picked have different ones' : 'Extra score, on top of the rank'" data-bulk-extra @set="n => setExtra(config, picked, n)" @step="n => stepExtra(config, picked, n)" />
         <button type="button" :class="$style.ib" title="Clear the picks · Esc" aria-label="Clear the picks" @click="clearPicks"><i class="fas fa-xmark" /></button>
       </span>
-      <template v-else>
-        <span :class="$style.build" :title="buildName ? `${buildCount} rare bases from ${buildName}` : 'Link a PoB build to fill Build'">
-          <RankGlyph glyph="pob" colour="#7fd6a4" />{{ buildName ? buildName : 'No build' }}
-        </span>
-        <WToggle v-if="buildName" :model-value="g.build.auto" @update:model-value="v => change(x => { x.build.auto = v })">Take its rare bases</WToggle>
-        <WButton v-if="buildName && offBuild.length" size="sm" :title="offBuild.slice(0, 12).join(', ')" @click="neverOffBuild">{{ offBuild.length }} off-build to Never</WButton>
-      </template>
-      <button type="button" :class="$style.ib" :disabled="!movedCount" title="Reset ranks" aria-label="Reset ranks" @click="change(x => { x.moves = {} })"><i class="fas fa-rotate-left" /></button>
+      <WButton v-else-if="offBuild.length" size="sm" :title="`Not for ${buildName}: ${offBuild.slice(0, 12).join(', ')}`" @click="moveBases(offBuild, 'never')">{{ offBuild.length }} off-build to Never</WButton>
+      <button type="button" :class="$style.ib" :disabled="!movedCount" title="Reset ranks" aria-label="Reset ranks" @click="resetRanks(config)"><i class="fas fa-rotate-left" /></button>
     </div>
 
     <div :class="$style.body">
@@ -56,17 +53,16 @@
         </div>
         <div :class="$style.legend">
           <div v-for="l in LANES" :key="l.key" role="button" tabindex="0" :class="[$style.lane, rf === l.key && $style.laneOn, brush === l.key && $style.brushOn, dropOver === l.key && $style.dropOver]" :style="{ '--c': l.colour }"
-            :data-lane="l.key" :aria-pressed="rf === l.key" :title="rf === l.key ? 'Show every rank' : `Show only ${l.label}`"
+            :data-lane="l.key" :aria-pressed="rf === l.key" :title="laneTip(l, rf === l.key ? 'Show every rank' : `Show only ${l.label}`)"
             @click="rf = rf === l.key ? null : l.key" @keydown.enter.prevent="rf = rf === l.key ? null : l.key"
             @dragover="onDragOver($event, l.key)" @dragleave="dropOver = null" @drop="onDrop($event, l.key)">
             <RankGlyph :glyph="l.glyph" :colour="l.colour" />
             <span>{{ l.label }}</span>
             <b>{{ laneCount(l.key) }}</b>
-            <button v-if="l.key !== 'build'" type="button" :class="$style.brush" :aria-pressed="brush === l.key"
-              :title="picked.length ? `Rank the ${picked.length} picked ${l.label}` : `Paint ${l.label}: click or sweep bases · key ${l.key1}`" :aria-label="`Paint ${l.label}`" @click.stop="onBrush(l.key as RankLane)">
+            <button type="button" :class="$style.brush" :aria-pressed="brush === l.key"
+              :title="picked.length ? `Rank the ${picked.length} picked ${l.label}` : `Paint ${l.label}: click or sweep bases · key ${l.key1}`" :aria-label="`Paint ${l.label}`" @click.stop="onBrush(l.key)">
               <i class="fas fa-paintbrush" />
             </button>
-            <span v-else :class="$style.brush" />
           </div>
         </div>
       </div>
@@ -75,15 +71,27 @@
         <div :class="$style.head">
           <img v-if="headArt" :src="headArt" alt="" :class="$style.headArt">
           <span :class="$style.title">{{ title }}</span>
-          <span class="w-faint text-xs">{{ viewBases.length }}</span>
+          <span class="w-faint text-xs">{{ viewBases.length }} bases</span>
           <span style="flex: 1;" />
+          <span v-if="!scored && extraAsked" class="w-dim text-xs" data-goto-spot="base-extra">Extra scores need Rare gear's score on</span>
+          <span v-if="scored && scopeCls.length" :class="$style.clsExtra" data-class-extra data-goto-spot="base-extra">
+            <span class="w-dim text-xs">Extra score for all</span>
+            <ExtraScore :value="clsExtra ?? 0" :mixed="clsExtra == null" :label="`Extra score for all ${title}`" :title="clsExtra == null ? 'These classes have different extra scores' : `Extra score for every base in ${scopeCls.join(', ')}. A base's own adds to it.`" @set="n => setExtra(config, scopeCls, n)" @step="n => stepExtra(config, scopeCls, n)" />
+          </span>
           <button type="button" :class="$style.ib" title="Pick every base shown · Ctrl+A" aria-label="Pick every base shown" @click="pickAll"><i class="fas fa-layer-group" /></button>
           <span class="w-seg">
             <button v-for="v in LEVELS" :key="v" type="button" :aria-pressed="lvl === v" title="Drop level" @click="lvl = v">{{ v ? `${v}+` : 'All' }}</button>
           </span>
         </div>
-        <div ref="rowsEl" :class="[$style.rows, brush && $style.painting]" class="w-scroll" :style="brush ? { '--bc': LANE_BY_KEY[brush].colour } : {}" data-base-rows
+        <div ref="rowsEl" :class="[$style.rows, brush && $style.painting]" class="w-scroll" :style="{ '--ranks': rankCols, ...(brush ? { '--bc': LANE_BY_KEY[brush].colour } : {}) }" data-base-rows
           @mousedown="onBoxStart">
+          <div v-if="shownRows.some(r => r.kind === 'base')" :class="[$style.row, $style.colHead]" data-base-columns>
+            <span /><span>Base</span>
+            <span :class="$style.lvl" title="Drop level: the lowest area level it drops in">Level</span>
+            <span />
+            <span style="text-align: right;"><span v-if="scored" title="Extra score in points, on top of the rank">Extra</span></span>
+            <span :class="$style.rankHead" title="Its rank in the filter">Rank</span>
+          </div>
           <template v-for="r in shownRows" :key="r.id">
             <div v-if="r.kind === 'group'" role="button" tabindex="0" :class="[$style.row, $style.group]" :aria-expanded="openGroups.has(r.key)" :data-group="r.key"
               @click="toggleSet(openGroups, r.key)" @keydown.enter.prevent="toggleSet(openGroups, r.key)">
@@ -98,7 +106,7 @@
               <span :class="$style.famName"><WFoldCaret :open="openFams.has(r.key)" />{{ r.family.label }}<span class="w-faint text-xs">{{ r.bases.length }}</span></span>
               <span class="w-seg" :class="$style.choices" @click.stop>
                 <button v-for="k in choicesFor(r.bases.every(b => exotics.has(b)))" :key="k" type="button" :aria-pressed="r.bases.every(b => laneOfB(b) === k)" :style="{ '--c': LANE_BY_KEY[k].colour }"
-                  :title="`${LANE_BY_KEY[k].label}: all ${r.bases.length}`" :aria-label="`${r.family.label} to ${LANE_BY_KEY[k].label}`" @click="moveBases(r.bases, k)">
+                  :title="laneTip(LANE_BY_KEY[k], `${LANE_BY_KEY[k].label}: all ${r.bases.length}`)" :aria-label="`${r.family.label} to ${LANE_BY_KEY[k].label}`" @click="moveBases(r.bases, k)">
                   <RankGlyph :glyph="LANE_BY_KEY[k].glyph" :colour="r.bases.every(b => laneOfB(b) === k) ? LANE_BY_KEY[k].colour : '#8a7a60'" />
                 </button>
               </span>
@@ -110,11 +118,12 @@
               <span :class="$style.name">{{ r.base }}</span>
               <span :class="$style.lvl">{{ info(r.base).dropLevel ?? '' }}</span>
               <span :class="$style.defs"><span v-for="part in defParts(r.base)" :key="part" :class="$style.dot" :style="{ background: DEFENCE_COLOURS[part] }" /></span>
-              <button type="button" :class="[$style.pob, inBuild.has(r.base) && $style.pobOn]" :aria-pressed="inBuild.has(r.base)" :title="inBuild.has(r.base) ? 'Take out of Build' : 'Add to Build'" :aria-label="`${r.base}: ${inBuild.has(r.base) ? 'out of' : 'into'} Build`" @click.stop="buildMove(picked.includes(r.base) ? [...picked] : [r.base], !inBuild.has(r.base))">
-                <RankGlyph glyph="pob" :colour="inBuild.has(r.base) ? '#7fd6a4' : '#5a5040'" />
-              </button>
+              <span v-if="scored" :class="[$style.extra, extraOf(r.base) > 0 && $style.up, extraOf(r.base) < 0 && $style.down, !extraOf(r.base) && $style.noExtra]" data-row-extra @click.stop @mousedown.stop>
+                <ClickNum :value="extraOf(r.base)" signed clearable :always="picked.length > 1 && picked.includes(r.base)" :step="1" :label="`Extra score for ${r.base}`" title="Extra score, on top of the rank" :style="{ width: `${String(extraOf(r.base)).length + 0.3}ch` }" @set="n => setExtra(config, picked.includes(r.base) ? picked : [r.base], n)" @clear="setExtra(config, picked.includes(r.base) ? picked : [r.base], 0)" />
+              </span>
+              <span v-else />
               <span class="w-seg" :class="$style.choices" @click.stop>
-                <button v-for="k in choicesFor(exotics.has(r.base))" :key="k" type="button" :aria-pressed="laneOfB(r.base) === k" :style="{ '--c': LANE_BY_KEY[k].colour }" :title="LANE_BY_KEY[k].label" :aria-label="`${r.base} to ${LANE_BY_KEY[k].label}`"
+                <button v-for="k in choicesFor(exotics.has(r.base))" :key="k" type="button" :aria-pressed="laneOfB(r.base) === k" :style="{ '--c': LANE_BY_KEY[k].colour }" :title="laneTip(LANE_BY_KEY[k])" :aria-label="`${r.base} to ${LANE_BY_KEY[k].label}`"
                   @click="moveBases(picked.includes(r.base) ? [...picked] : [r.base], k)">
                   <RankGlyph :glyph="LANE_BY_KEY[k].glyph" :colour="laneOfB(r.base) === k ? LANE_BY_KEY[k].colour : '#8a7a60'" />
                 </button>
@@ -132,22 +141,25 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useCssModule, watch } from 'vue'
-import { isExoticLane, moveExotics, moveWeightRanks, valuableExotics } from './weight-rank'
-import { WButton, WField, WToggle, vItemTip } from '../ui'
+import { moveOnRanks, movedBases, neverBases, resetRanks, setExtra, stepExtra, valuableExotics } from './weight-rank'
+import { WButton, WField, vItemTip } from '../ui'
 import { hideTip } from '../ui/tooltip/tooltip'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
-import { RANKS, buildBases, exoticBases, laneOf, rankLists, rankSource, takeOver } from './gear'
-import type { GearSettings, Lane } from './gear'
+import { RANKS, exoticBases, laneOf, rankLists } from './gear'
 import { DEFENCES, DEFENCE_ATTR, DEFENCE_COLOURS, UNIQUE_ONLY, allGearBases, baseInfo, kindIcon } from './gear-bases'
 import type { BaseInfo, Defence } from './gear-bases'
 import { familyOf, foldFamilies } from './base-families'
 import type { Family } from './base-families'
 import { tierLabel } from './names'
 import type { GearMove } from './gear-drop'
+import { baseExtraAsk } from './gear-drag'
+import { gearClasses } from './weights'
 import WFoldCaret from '../ui/WFoldCaret.vue'
 import RankGlyph from './RankGlyph.vue'
-import { LANES, LANE_BY_KEY, catsOf, gearView, kindLabel, choicesFor, laneOfKey, movesFor, slotKey, sortBases } from './base-ranks-view'
+import ClickNum from './ClickNum.vue'
+import ExtraScore from './ExtraScore.vue'
+import { LANES, LANE_BY_KEY, laneTip, catsOf, gearView, kindLabel, choicesFor, laneOfKey, movesFor, slotKey, sortBases } from './base-ranks-view'
 import type { DollSlot, RankLane } from './base-ranks-view'
 
 const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget }>()
@@ -161,15 +173,13 @@ const KIND_ROW = computed(() => view.value.kindRow)
 
 const g = computed(() => props.config.presets.gear)
 const info = (b: string): BaseInfo => baseInfo(b)
-const source = computed(() => props.store.doc.value ? rankSource(props.store.doc.value) : null)
-const lists = computed(() => source.value ? rankLists(source.value, g.value) : { r1: [], r2: [], r3: [], never: [] })
+// The rank lists come in with the filter (base-ranks.ts).
+const lists = computed(() => props.store.doc.value ? rankLists(g.value) : { r1: [], r2: [], r3: [] })
+const nevers = computed(() => neverBases(props.config))
 const buildName = computed(() => props.store.buildInput.value?.buildName ?? '')
 const autoBases = computed(() => props.store.buildInput.value?.rareBases ?? [])
-const build = computed(() => buildBases(g.value, autoBases.value))
-const inBuild = computed(() => new Set(build.value))
-const buildCount = computed(() => build.value.length)
-const movedCount = computed(() => Object.keys(g.value.moves).length)
-const exotics = computed(() => props.store.doc.value ? exoticBases(props.store.doc.value) : new Map<string, string[]>())
+const movedCount = computed(() => movedBases(props.config).length)
+const exotics = computed(() => props.store.doc.value ? exoticBases() : new Map<string, string[]>())
 const universe = computed(() => {
   const set = new Set(allGearBases())
   for (const r of RANKS) lists.value[r].forEach(b => set.add(b))
@@ -180,48 +190,14 @@ const universe = computed(() => {
 const laneMap = computed(() => {
   const out = new Map<string, RankLane>()
   for (const r of RANKS) for (const b of lists.value[r]) out.set(b, r)
-  for (const b of lists.value.never) out.set(b, 'never')
   const exotic = [...exotics.value.keys()].filter(b => !out.has(b))
-  const doc = props.store.doc.value
-  const hi = doc ? valuableExotics(doc, props.config.presets.weights.ranks, exotic) : new Set<string>()
+  const hi = valuableExotics(props.config.presets.weights.ranks, exotic)
   for (const b of exotic) out.set(b, hi.has(b) ? 'exotichi' : 'exotic')
+  for (const b of nevers.value) out.set(b, 'never')
   return out
 })
 const laneOfB = (b: string): RankLane => laneMap.value.get(b) ?? 'none'
 
-// Takes the filter's numbers first, so the first change is the only change.
-function change (fn: (x: GearSettings) => void) {
-  const x = g.value
-  const doc = props.store.doc.value
-  if (doc) takeOver(x, doc)
-  else x.on = true
-  fn(x)
-}
-function applyMove (x: GearSettings, lane: GearMove, bases: string[]) {
-  if (isExoticLane(lane)) {
-    moveExotics(props.store, props.config, bases.filter(b => exotics.value.has(b)), lane)
-    return
-  }
-  if (lane === 'build') {
-    x.build.removed = x.build.removed.filter(b => !bases.includes(b))
-    x.moves = Object.fromEntries(Object.entries(x.moves).filter(([b, l]) => !(l === 'never' && bases.includes(b))))
-    x.build.extra = [...new Set([...x.build.extra, ...bases.filter(b => !autoBases.value.includes(b))])]
-    return
-  }
-  if (lane === 'unbuild') {
-    x.build.extra = x.build.extra.filter(b => !bases.includes(b))
-    x.build.removed = [...new Set([...x.build.removed, ...bases.filter(b => autoBases.value.includes(b))])]
-    return
-  }
-  const moves: Record<string, Lane> = Object.fromEntries(Object.entries(x.moves).filter(([b]) => !bases.includes(b)))
-  for (const b of bases) {
-    // Back where the filter had it: no move to remember.
-    const orig = source.value ? laneOf(source.value, { ...x, moves: {} }, b) : 'none'
-    if (orig !== lane) moves[b] = lane
-  }
-  x.moves = moves
-  moveWeightRanks(props.store, props.config, bases, lane)
-}
 // A rank for these bases: each takes the moves from its own lane.
 function moveBases (bases: string[], to: RankLane, keepPicks = false) {
   const plan = new Map<string, string[]>()
@@ -229,11 +205,8 @@ function moveBases (bases: string[], to: RankLane, keepPicks = false) {
     const ms = movesFor(laneOfB(b), to, exotics.value.has(b))
     if (ms.length) plan.set(ms.join(','), [...(plan.get(ms.join(',')) ?? []), b])
   }
-  if (plan.size) change(x => { for (const [ms, bs] of plan) for (const m of ms.split(',')) applyMove(x, m as GearMove, bs) })
+  for (const [ms, bs] of plan) for (const m of ms.split(',')) moveOnRanks(props.store, props.config, bs, m as GearMove)
   if (!keepPicks) clearPicks()
-}
-function buildMove (bases: string[], into: boolean) {
-  change(x => { applyMove(x, into ? 'build' : 'unbuild', bases) })
 }
 
 // ---- What the ladder shows ----
@@ -242,7 +215,7 @@ const def = ref<Defence | null>(null)
 const lvl = ref(0)
 const slot = ref<string | null>(null)
 const kind = ref<string | null>(null)
-const rf = ref<RankLane | 'build' | null>(null)
+const rf = ref<RankLane | null>(null)
 const ARMOUR = new Set(['Helmet', 'Body Armour', 'Gloves', 'Boots', 'Shield'])
 const inCats = (cats: string[]) => universe.value.filter(b => cats.includes(info(b).category ?? ''))
 function passes (b: string): boolean {
@@ -256,10 +229,9 @@ function passes (b: string): boolean {
 const scope = computed(() => { const cats = catsOf(slot.value, kind.value); return cats ? inCats(cats) : universe.value })
 const viewBases = computed(() => {
   const list = scope.value.filter(passes)
-  if (rf.value === 'build') return list.filter(b => inBuild.value.has(b))
   return rf.value ? list.filter(b => laneOfB(b) === rf.value) : list
 })
-const laneCount = (k: RankLane | 'build') => k === 'build' ? scope.value.filter(b => inBuild.value.has(b)).length : scope.value.filter(b => laneOfB(b) === k).length
+const laneCount = (k: RankLane) => scope.value.filter(b => laneOfB(b) === k).length
 const title = computed(() => kind.value ? kindLabel(kind.value) : slot.value === 'weapon' ? 'Weapons' : slot.value ? DOLL.value.find(d => slotKey(d.key) === slot.value)?.label ?? '' : 'All gear')
 const headArt = computed(() => slot.value || kind.value ? topArt(scope.value) : null)
 const slotOn = (d: DollSlot) => d.key === 'weapon' ? slot.value === 'weapon' || WEAPON_SET.value.has(kind.value ?? '') : !kind.value && slot.value === slotKey(d.key)
@@ -282,7 +254,7 @@ function topArt (list: string[]): string | null {
 const slotArt = (d: DollSlot) => d.key === 'weapon' ? kindIcon(view.value.weaponArt) : topArt(inCats(d.cats))
 function mixOf (list: string[]) {
   const n = list.length || 1
-  return LANES.filter(l => l.key !== 'build').map(l => ({ key: l.key, colour: l.colour, pct: list.filter(b => laneOfB(b) === l.key).length / n * 100 })).filter(m => m.pct)
+  return LANES.map(l => ({ key: l.key, colour: l.colour, pct: list.filter(b => laneOfB(b) === l.key).length / n * 100 })).filter(m => m.pct)
 }
 const defParts = (b: string) => { const d = info(b).defence; return !d ? [] : d === 'All' ? ['AR', 'EV', 'ES'] : d.split('/') }
 
@@ -297,7 +269,7 @@ type Row = { kind: 'base', id: string, base: string, inFam: boolean }
 const openGroups = ref(new Set<string>(['helm']))
 const openFams = ref(new Set<string>())
 function toggleSet (s: Set<string>, k: string) { if (!s.delete(k)) s.add(k) }
-// Families of 3 or more in one rank fold into one row (Guy, 2026-11-28).
+// Families of 3 or more in one rank fold into one row.
 function folded (bases: string[], where: string): Row[] {
   const sorted = sortBases(bases, sortLane, level)
   const byLane = new Map<string, string[]>()
@@ -323,19 +295,21 @@ const rows = computed<Row[]>(() => {
 const cap = ref(300)
 watch([slot, kind, rf, search, def, lvl], () => { cap.value = 300 })
 const shownRows = computed(() => rows.value.slice(0, cap.value))
+// The most rank buttons a listed base has (exotic ones have more), so every
+// row's columns line up and stay put as groups unfold.
+const rankCols = computed(() => viewBases.value.some(b => exotics.value.has(b)) ? choicesFor(true).length : choicesFor(false).length)
 // The bases on screen, in order (for shift runs, Ctrl+A and the box).
 const onScreen = computed(() => shownRows.value.flatMap(r => r.kind === 'base' ? [r.base] : r.kind === 'family' && !openFams.value.has(r.key) ? r.bases : []))
 
 function baseNote (b: string): string {
   const lane = LANE_BY_KEY[laneOfB(b)]
   const parts = [lane.label]
+  if (scored.value && extraOf(b)) parts.push(`extra score ${signed(extraOf(b))}`)
+  const cls = baseInfo(b).cls
+  if (scored.value && cls && extraOf(cls)) parts.push(`all ${cls} ${signed(extraOf(cls))}`)
   // Ring, Ruby Amulet: only ever their unique (poewiki), so a rank changes nothing.
   if (UNIQUE_ONLY[b]) parts.push(`only exists as ${UNIQUE_ONLY[b]}, never drops as a base`)
-  if (inBuild.value.has(b)) parts.push('in Build')
-  if (g.value.moves[b] && source.value) {
-    const orig = RANKS.find(r => source.value!.ranks[r].includes(b))
-    parts.push(`was ${orig ? LANE_BY_KEY[orig].label : 'Unranked'}`)
-  }
+  if (g.value.moves[b]) parts.push(`was ${LANE_BY_KEY[laneOf({ moves: {} }, b)].label}`)
   const fam = familyOf(b, info(b).icon)
   if (fam) parts.push(fam.label)
   const ex = exotics.value.get(b)
@@ -347,6 +321,24 @@ function baseNote (b: string): string {
 const picked = ref<string[]>([])
 let anchor: string | null = null
 function clearPicks () { picked.value = []; anchor = null }
+// ---- A base's own extra score, on top of its rank's (Rare gear on only) ----
+const scored = computed(() => props.config.presets.weights.on)
+const extraOf = (b: string) => props.config.presets.weights.extra?.[b] ?? 0
+const signed = (p: number) => p > 0 ? `+${p}` : String(p)
+// The picked bases' extra score, null when they differ.
+const pickedExtra = computed(() => { const all = new Set(picked.value.map(extraOf)); return all.size === 1 ? [...all][0] : null })
+const ownExtra = computed(() => scored.value ? Object.entries(props.config.presets.weights.extra ?? {}).map(([name, pts]) => ({ name, pts, cls: gearClasses().includes(name) })).sort((x, y) => Number(y.cls) - Number(x.cls) || x.name.localeCompare(y.name)) : [])
+// The classes the list is on (a slot or a kind), and their extra score: null when they differ.
+const scopeCls = computed(() => slot.value || kind.value ? [...new Set(scope.value.map(b => baseInfo(b).cls).filter((c): c is string => !!c && gearClasses().includes(c)))] : [])
+const clsExtra = computed(() => { const all = new Set(scopeCls.value.map(extraOf)); return all.size === 1 ? [...all][0] : null })
+// What's new's Show me: a class, where the number for all of it shows.
+const extraAsked = ref(false)
+watch(baseExtraAsk, at => {
+  if (Date.now() - at > 15_000) return
+  extraAsked.value = true
+  slot.value = 'weapon'
+  kind.value = 'Bow'
+}, { immediate: true })
 const bulkChoices = computed(() => choicesFor(picked.value.length > 0 && picked.value.every(b => exotics.value.has(b))))
 function onRow (b: string, e: MouseEvent) {
   if (brush.value) { moveBases([b], brush.value, true); return }
@@ -468,33 +460,33 @@ function onDrop (e: DragEvent, k: string) {
   onDragEnd()
   if (!bases) return
   e.preventDefault()
-  if (k === 'build') buildMove(bases, true)
-  else moveBases(bases, k as RankLane)
+  moveBases(bases, k as RankLane)
 }
 
 // Armour your build doesn't wear (by defence) and weapons it doesn't use.
 const offBuild = computed(() => {
-  const own = build.value.map(info)
+  const own = autoBases.value.map(info)
   const wears = new Set(own.filter(i => i.defence).map(i => i.defence))
   const weapons = new Set(own.filter(i => i.slot && ['1H', '2H', 'Caster', 'Bow'].includes(i.slot)).map(i => i.slot))
   if (!wears.size && !weapons.size) return []
   return universe.value.filter(b => {
-    if (lists.value.never.includes(b) || inBuild.value.has(b)) return false
+    if (laneOfB(b) === 'never' || autoBases.value.includes(b)) return false
     const i = info(b)
     if (wears.size && i.defence && !wears.has(i.defence)) return true
     if (weapons.size && i.slot && ['1H', '2H', 'Caster', 'Bow'].includes(i.slot) && !weapons.has(i.slot)) return true
     return false
   })
 })
-function neverOffBuild () {
-  const bases = offBuild.value
-  change(x => { for (const b of bases) x.moves[b] = 'never' })
-}
 
 // Your own base ranks from Rare gear's test drops (flasks and tinctures have their own pages).
 const isGearRank = (n: string) => !/ (Flask|Tincture)$/.test(n)
 const OWN_RANK_TEXT: Record<string, string> = { x1: 'X1', x2: 'X2', r1: 'Rank 1', r2: 'Rank 2', r3: 'Rank 3', r0: 'Rank –', rj: "Don't care" }
 const ownRanks = computed(() => Object.entries(props.config.presets.weights.ranks ?? {}).filter(([n]) => isGearRank(n)).map(([name, to]) => ({ name, to: to as string })).sort((x, y) => x.name.localeCompare(y.name)))
+function resetOwn () {
+  const w = props.config.presets.weights
+  w.ranks = Object.fromEntries(Object.entries(w.ranks).filter(([n]) => !isGearRank(n)))
+  if (scored.value) w.extra = undefined
+}
 function dropOwnRank (name: string) {
   props.config.presets.weights.ranks = Object.fromEntries(Object.entries(props.config.presets.weights.ranks).filter(([n]) => n !== name))
 }
@@ -514,7 +506,6 @@ function dropOwnRank (name: string) {
 .ib:hover:not(:disabled) { color: var(--w-gold-hi, #e6c98a); border-color: var(--w-accent); }
 .ib:disabled { opacity: 0.4; cursor: default; }
 .bulk { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 8px; border: 1px solid var(--w-gold, #c8a45c); background: rgb(200 164 92 / 10%); font-variant: small-caps; color: var(--w-gold-hi, #e6c98a); white-space: nowrap; }
-.build { display: inline-flex; align-items: center; gap: 5px; font-size: var(--w-fs-xs); color: var(--w-dim); white-space: nowrap; }
 .body { display: grid; grid-template-columns: 258px minmax(0, 1fr); gap: 8px; min-height: 0; flex: 1 1 auto; }
 .left { display: flex; flex-direction: column; gap: 6px; }
 .doll { position: relative; width: 252px; height: 224px; border: 1px solid var(--w-frame, #4a3a26); background: radial-gradient(ellipse at 50% 40%, #231d15, #0b0907 75%); }
@@ -546,11 +537,22 @@ function dropOwnRank (name: string) {
 :global([data-w-sized]) .rows { max-height: none; }
 .painting { box-shadow: inset 0 0 0 1px var(--bc); }
 .painting .row { cursor: crosshair; }
-.row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 28px 30px 22px auto; gap: 6px; align-items: center; min-height: 30px; padding: 1px 8px 1px 5px; border-left: 3px solid var(--c, transparent); border-bottom: 1px solid #17130e; cursor: pointer; user-select: none; }
+.row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 34px 30px 38px calc(var(--ranks, 5) * 24px + 2px); gap: 6px; align-items: center; min-height: 30px; padding: 1px 8px 1px 5px; border-left: 3px solid var(--c, transparent); border-bottom: 1px solid #17130e; cursor: pointer; user-select: none; }
 .row:hover { background: rgb(255 255 255 / 4%); }
 .picked { background: rgb(230 200 138 / 12%) !important; box-shadow: inset 0 0 0 1px var(--w-gold-hi, #e6c98a); }
+.row.colHead { position: sticky; top: 0; z-index: 1; min-height: 22px; border-left-color: transparent; background: #14100c; color: var(--w-dim); font-size: var(--w-fs-xs); white-space: nowrap; cursor: default; }
+.colHead .lvl { color: inherit; }
+.rankHead { justify-self: center; }
 .kid { padding-left: 19px; }
 .kid { background: rgb(200 164 92 / 4%); }
+.extra { justify-self: end; font-size: var(--w-fs-sm); color: var(--w-faint); }
+.up, .ownRank b.up { color: #8fd18a; }
+.down, .ownRank b.down { color: #e08a8a; }
+/* None yet: there when you're on the row. */
+.extra input:focus { min-width: 3.3ch; }
+.clsExtra { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.noExtra { opacity: 0; }
+.row:hover .noExtra, .picked .noExtra, .noExtra:focus-within { opacity: 1; }
 .fam, .group { grid-template-columns: 30px minmax(0, 1fr) auto; }
 .group { border-left-color: #5a4630; background: linear-gradient(90deg, rgb(200 164 92 / 8%), transparent 60%); }
 .famName { display: flex; align-items: center; gap: 6px; font-variant: small-caps; color: var(--w-gold-hi, #e6c98a); }
@@ -560,9 +562,6 @@ function dropOwnRank (name: string) {
 .name { color: #c8c8c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lvl { text-align: right; font-size: var(--w-fs-xs); color: var(--w-faint); }
 .defs { display: flex; gap: 1px; }
-.pob { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 1px solid transparent; background: none; cursor: pointer; }
-.pob:hover { border-color: #3a3026; }
-.pobOn { border-color: #3a5a44; }
 .choices { justify-self: end; }
 .choices > button { min-width: 24px; justify-content: center; padding: 0 4px !important; }
 .choices > button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--c) !important; }

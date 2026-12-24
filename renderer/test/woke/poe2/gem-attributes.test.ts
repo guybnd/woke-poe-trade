@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { attributeAt, gemAttributes } from '@/web/woke/ui/tooltip/poe2/gem-attributes'
 import gemLevels from '../../../public/data/poe2/gem-levels.json'
 
-// What the game shows (poe2wiki's skill_levels, 1.0, 13 Dec 2026) by character
-// level for each split: the formula has to give every one of these.
+// What the game shows (poe2wiki's skill_levels, 1.0) by character level for
+// each split: the formula has to give every one of these.
 const WIKI: Record<number, Array<[number, number]>> = {
   100: [[0, 0], [3, 9], [6, 14], [10, 21], [14, 28], [18, 35], [22, 41], [26, 48], [31, 57], [36, 65], [41, 74], [46, 82], [52, 92], [58, 103], [64, 113], [66, 116], [72, 126], [78, 137], [84, 147], [90, 157]],
   75: [[0, 0], [3, 8], [6, 12], [10, 17], [14, 22], [18, 28], [22, 33], [26, 38], [31, 45], [36, 51], [41, 58], [46, 64], [52, 72], [58, 80], [64, 88], [66, 91], [72, 98], [78, 106], [84, 114], [90, 122]],

@@ -1,7 +1,7 @@
 <template>
   <!-- woke: a captured beast's Blood Altar recipes, beside the price check and
-       under the instant card (WOKEPOET-485). The same table Ctrl+Space shows
-       under a beast's price; a click on another beast price checks it. -->
+       under the instant card. The same table Ctrl+Space shows under a beast's
+       price; a click on another beast price checks it. -->
   <div v-if="recipes.length || keep != null" :class="$style.wrapper" class="w-pc-side" data-testid="beast-altar">
     <div :class="$style.hd">
       <span>Blood Altar</span>

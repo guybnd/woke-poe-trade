@@ -1,10 +1,11 @@
-// A special map never looks quieter than a plain map of its tier (Guy's pick
-// A, 2026-12-01, WOKEPOET-859): a corrupted-implicit T16 at a 1c guess sat at
-// Normal under a plain T16's Big. PoE 1 only: the PoE 2 filter has its own
-// waystone rules and never compiles these.
+// A special map never looks quieter than a plain map of its tier: a
+// corrupted-implicit T16 at a 1c guess sat at Normal under a plain T16's Big.
+// PoE 1 only: the PoE 2 filter has its own waystone rules and never compiles
+// these.
 import { describe, it, expect } from 'vitest'
 import { PLAIN_MAP_STEPS, withPlainMapFloor } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyCompiled, CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
+import type { CurrencyCompiled } from '@/web/woke/loot-filter/loot-rules'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { FilterBlock, FilterDoc } from '@/web/woke/loot-filter/parse'

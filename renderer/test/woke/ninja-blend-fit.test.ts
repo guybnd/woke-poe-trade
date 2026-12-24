@@ -44,7 +44,7 @@ function headline (listings: InsightListing[], ninja: { chaos: number, gaps: num
 
 describe('headline', () => {
   it('never sits below the cheapest trusted listing', () => {
-    // Instant buyouts lead when listings are thin (pick B1).
+    // Instant buyouts lead when listings are thin.
     expect(headline(rows(1000, 4), { chaos: 100, gaps: 0 })).toEqual({ chaos: 1000, from: 'buyout' })
     expect(headline(rows(1000, 4, { hasFee: false }), { chaos: 100, gaps: 0 })).toEqual({ chaos: 1000, from: 'listings' })
   })

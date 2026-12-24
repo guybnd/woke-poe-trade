@@ -36,7 +36,7 @@ describe('hotkey fields', () => {
   })
 
   it('warns when another action takes the tree key', () => {
-    const c = config([{ wmType: 'woke-pob-builds' }, { wmType: 'woke-drop-counter', hotkey: 'Alt + T' }])
+    const c = config([{ wmType: 'woke-pob-builds' }, { wmType: 'woke-craft', hotkey: 'Alt + T' }])
     expect(hotkeyUses(hotkeyFields(c)).get(normalizeKey('Alt + T'))).toHaveLength(2)
   })
 
@@ -51,10 +51,9 @@ describe('hotkey fields', () => {
     expect(hotkeyUses(hotkeyFields(c)).get(normalizeKey('Alt + T'))).toHaveLength(1)
   })
 
-  it('lists the bookmarks, map chip and Net worth listing / run keys', () => {
+  it('lists the bookmarks and Net worth listing keys', () => {
     const c = config([
       { wmType: 'item-check', bookmarksKey: 'Alt + B' },
-      { wmType: 'woke-session-story', chipKey: 'Alt + C' },
       { wmType: 'woke-net-worth', listedHotkey: 'Alt + L' }
     ])
     // Net worth counts only while the stash reader is on.
@@ -62,18 +61,10 @@ describe('hotkey fields', () => {
     try {
       const keys = hotkeyFields(c).map(fieldKey)
       expect(keys).toContain('Alt + B')
-      expect(keys).toContain('Alt + C')
       expect(keys).toContain('Alt + L')
-      // The run key's default, which netWorthShortcuts registers when unset.
-      expect(keys).toContain('Alt + H')
     } finally {
       removeModule('net-worth')
     }
-  })
-
-  it('leaves the map chip key out while the chip is off', () => {
-    const c = config([{ wmType: 'woke-session-story', chipKey: 'Alt + C', chipPlace: 'off' }])
-    expect(hotkeyFields(c).find(f => f.id.endsWith('-chipKey'))?.off).toBe(true)
   })
 
   it('places Map mods from its key past the live widget ids too', () => {

@@ -1,14 +1,14 @@
 // The loot filter store against a fake folder and game: strictness switches
 // that can't save, and the safety net's remembered stacks without prices.
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
-import { reactive, ref, shallowRef } from 'vue'
+import { nextTick, reactive, ref, shallowRef } from 'vue'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
+import { migrateLootPresets } from '@/web/woke/loot-filter/loot-presets'
 import { useLootFilter } from '@/web/woke/loot-filter/store'
 import { initLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
 import { loadGameData } from '../helpers/game-data'
-import { neverSink } from '../helpers/neversink'
 import { fakeHost } from '../helpers/filter-host'
 import type { FakeHost } from '../helpers/filter-host'
 
@@ -21,7 +21,7 @@ vi.mock('@/web/background/IPC', () => ({
 }))
 vi.mock('@/web/woke/shared/game-log', () => ({ onGameLog: (fn: (lines: unknown[]) => void) => { sent.log = fn; return () => {} } }))
 vi.mock('@/web/woke/loot-filter/build-input', () => ({ useBuildRuleInput: () => ref(null) }))
-vi.mock('@/web/woke/loot-filter/prices', () => ({ useFilterPrices: () => ({ lookup: shallowRef(null), lootLookup: shallowRef(null), safety: shallowRef(null), currentLeague: shallowRef('Test'), updatedAt: shallowRef(null), wantPrices () {} }) }))
+vi.mock('@/web/woke/loot-filter/prices', () => ({ useFilterPrices: () => ({ lookup: shallowRef(null), lootLookup: shallowRef(null), safety: shallowRef(null), items: shallowRef([]), currentLeague: shallowRef('Test'), updatedAt: shallowRef(null), wantPrices () {} }) }))
 vi.mock('@/web/woke/loot-filter/active-filter', () => ({ publishActiveFilter () {} }))
 vi.mock('@/web/woke/loot-filter/sounds', () => ({ customSoundsIn: () => [], installPackSounds: async () => 0 }))
 vi.mock('@/web/woke/ui', () => ({ toast: (text: string) => { sent.toasts.push(text) } }))
@@ -47,15 +47,6 @@ async function fromGitHub (level = 1) {
   const config = widget({ ownBase: true })
   config.neversink.on = true
   config.neversink.level = level
-  const store = useLootFilter(() => config)
-  await store.load()
-  return { store, config }
-}
-
-// NeverSink's text as a filter file: what the safety net and profiles work on.
-async function fromFile () {
-  host.files.set('NeverSink.filter', neverSink('1-REGULAR'))
-  const config = widget({ sourceName: 'NeverSink.filter' })
   const store = useLootFilter(() => config)
   await store.load()
   return { store, config }
@@ -91,19 +82,19 @@ describe('strictness switches that can\'t save (L3)', () => {
 })
 
 describe('the safety net without prices', () => {
-  const netStacks = (store: Awaited<ReturnType<typeof fromFile>>['store']) =>
+  const netStacks = (store: Awaited<ReturnType<typeof fromGitHub>>['store']) =>
     store.doc.value!.blocks.filter(b => b.type === SAFETY_RULE_TYPE && b.tier?.startsWith('stacks'))
 
   async function withRemembered (line: number) {
-    const { store, config } = await fromFile()
-    config.safetyNet = { on: true, minChaos: 20, last: { plain: [], unique: [], line, stacks: { 10: ['Orb of Alchemy', 'Chaos Orb'] } } }
+    const { store, config } = await fromGitHub()
+    config.safetyNet = { on: true, minChaos: 20, last: { plain: [], unique: [], line, stacks: { 10: ['Whispering Essence of Greed', 'Whispering Essence of Hatred'] } } }
     await store.load()
     return { store, config }
   }
 
   it('keeps remembered stacks at the line they were worked out for (L8)', async () => {
     const { store } = await withRemembered(20)
-    expect(netStacks(store).flatMap(b => b.conditions.find(c => c.key === 'BaseType')!.values)).toEqual(['Orb of Alchemy', 'Chaos Orb'])
+    expect(netStacks(store).flatMap(b => b.conditions.find(c => c.key === 'BaseType')!.values)).toEqual(['Whispering Essence of Greed', 'Whispering Essence of Hatred'])
   })
 
   it('drops remembered stacks once the line is raised (L8)', async () => {
@@ -115,9 +106,9 @@ describe('the safety net without prices', () => {
 
   it('leaves out a remembered stack you said isn\'t for you (L8)', async () => {
     const { store, config } = await withRemembered(20)
-    config.netDismissed = { 'currency|Chaos Orb': Date.now() }
+    config.netDismissed = { 'currency|Whispering Essence of Hatred': Date.now() }
     await store.load()
-    expect(netStacks(store).flatMap(b => b.conditions.find(c => c.key === 'BaseType')!.values)).toEqual(['Orb of Alchemy'])
+    expect(netStacks(store).flatMap(b => b.conditions.find(c => c.key === 'BaseType')!.values)).toEqual(['Whispering Essence of Greed'])
   })
 
   it('the drop sound volume preset turns the net\'s sound down too (M5)', async () => {
@@ -133,12 +124,12 @@ describe('filter profiles', () => {
   it('switching keeps your unsaved changes in the one you leave, then saves and loads the other in its own file', async () => {
     const { normalizeLootFilterWidget } = await import('@/web/woke/loot-filter/widget')
     const { addProfile } = await import('@/web/woke/loot-filter/profiles')
-    const { store, config } = await fromFile()
+    const { store, config } = await fromGitHub()
     normalizeLootFilterWidget(config)
     await store.save()
     const boss = addProfile(config, 'Bossing', 'copy')
     // A change on the first profile, not saved yet.
-    store.edit({ kind: 'visibility', type: 'currency', tier: 't1', visibility: 'Hide' } as never)
+    store.edit({ kind: 'visibility', type: 'woke->rest', tier: 'currency', visibility: 'Hide' } as never)
     const edited = config.edits.length
     const before = host.writes.length
     expect(await store.switchProfile(boss.id)).toBe(true)
@@ -177,5 +168,78 @@ describe('filter profiles', () => {
     expect(last.name).toBe('Bossing (woke).filter')
     expect(parseFilter(last.text).strictness).toBe('1-REGULAR')
     expect(host.writes.filter(w => w.name === 'Bossing (woke).filter').every(w => parseFilter(w.text).strictness === '1-REGULAR')).toBe(true)
+  })
+})
+
+describe('the Loot tab opened for the first time after a save', () => {
+  it('leaves the filter saved, and puts nothing in History', async () => {
+    const { store, config } = await fromGitHub()
+    config.presets.currency.on = true
+    await nextTick()
+    expect(await store.save()).toBeTruthy()
+    expect(store.dirty.value).toBe(false)
+    // Undo settles a change still on its way into the list.
+    store.undoStep()
+    store.redoStep()
+    expect(store.timeline.value.steps).toHaveLength(1)
+    migrateLootPresets(config.presets)
+    expect((config.presets.currency.catMode as Record<string, unknown>).rcmig).toBe(2)
+    await nextTick()
+    store.undoStep()
+    store.redoStep()
+    expect(store.dirty.value).toBe(false)
+    expect(store.timeline.value.steps).toHaveLength(1)
+    config.presets.currency.line = 4
+    await nextTick()
+    expect(store.dirty.value).toBe(true)
+  })
+  // The review of PR 1870: with an old preset to carry over, a filter without
+  // the mark is another filter than the same settings with it.
+  it('a carried-over value put back by hand is still unsaved, with a row of its own', async () => {
+    const { store, config } = await fromGitHub()
+    config.presets.currency.on = true
+    config.presets.lowMaps = { ...config.presets.lowMaps, on: true, tier: 14 }
+    await nextTick()
+    expect(await store.save()).toBeTruthy()
+    store.undoStep()
+    store.redoStep()
+    migrateLootPresets(config.presets)
+    expect(config.presets.currency.mapFrom).toBe(14)
+    await nextTick()
+    expect(store.dirty.value).toBe(true)
+    store.undoStep()
+    store.redoStep()
+    expect(config.presets.currency.mapFrom).toBe(14)
+    const steps = store.timeline.value.steps.length
+    config.presets.currency.mapFrom = 1
+    await nextTick()
+    expect(store.dirty.value).toBe(true)
+    store.undoStep()
+    store.redoStep()
+    expect(store.timeline.value.steps).toHaveLength(steps + 1)
+    expect(store.timeline.value.at).toBe(steps + 1)
+  })
+
+  it('going back past the carry-over is unsaved', async () => {
+    const { store, config } = await fromGitHub()
+    config.presets.currency.on = true
+    config.presets.lowMaps = { ...config.presets.lowMaps, on: true, tier: 14 }
+    await nextTick()
+    store.undoStep()
+    store.redoStep()
+    migrateLootPresets(config.presets)
+    await nextTick()
+    store.undoStep()
+    store.redoStep()
+    expect(store.timeline.value.steps).toHaveLength(2)
+    config.presets.currency.mapFrom = 1
+    await nextTick()
+    expect(await store.save()).toBeTruthy()
+    expect(store.dirty.value).toBe(false)
+    store.undoStep()
+    while (store.timeline.value.at > 1) store.undoStep()
+    expect((config.presets.currency.catMode as Record<string, unknown>).rcmig).toBeUndefined()
+    expect(config.presets.currency.mapFrom).toBe(1)
+    expect(store.dirty.value).toBe(true)
   })
 })

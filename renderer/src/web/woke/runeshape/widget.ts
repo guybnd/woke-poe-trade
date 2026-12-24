@@ -15,8 +15,6 @@ export interface RuneshapeScanWidget extends Widget {
   // Reads what's on screen once (Alt + Q): the Combinations panel, an
   // island, else Essence scan's labels. Any click in the game puts it away.
   scanHotkey: string | null
-  // Moved once to these keys (dev builds before the first release).
-  keysQ1?: boolean
   // Marks the gilded rune under the mouse as carried this run (or unmarks it).
   carryHotkey: string | null
   // Forgets the carried runes: a new run.
@@ -39,7 +37,6 @@ export interface RuneshapeScanWidget extends Widget {
   area: { x: number, y: number, width: number, height: number } | null
 }
 
-export const MODE_KEY = 'Alt + Q'
 export const READ_KEY = 'Alt + Q'
 type KeyWhat = 'scan' | 'read' | 'carry' | 'reset'
 
@@ -52,24 +49,13 @@ export function parseRuneshapeHotkeyTarget (target: string): { id: number, what:
   return m ? { id: Number(m[2]), what: m[1] as KeyWhat } : null
 }
 
-// Before the first release, dev builds had the mode on Alt + U, Alt + V or
-// Alt + Q: Alt + Q reads once now and the mode has no key. Once; a key you
-// set yourself stays, and a key in use stays free.
-export function moveRuneshapeKeys (w: RuneshapeScanWidget, taken: string[]): void {
-  if (w.keysQ1) return
-  w.keysQ1 = true
-  if (!['Alt + U', 'Alt + V', MODE_KEY].includes(w.hotkey ?? '') || taken.some(k => sortKeys(k) === sortKeys(READ_KEY))) return
-  w.hotkey = null
-  w.scanHotkey = READ_KEY
-}
-
 export function initRuneshapeScanWidget (w: RuneshapeScanWidget) {
   w.wmTitle = 'Expedition Solver'
   w.wmFlags = ['invisible-on-blur']
   w.anchor = { pos: 'tr', x: 98, y: 30 }
   w.hotkey = null
   w.scanHotkey = READ_KEY
-  w.carryHotkey = 'Alt + G'
+  w.carryHotkey = 'Alt + U'
   w.resetHotkey = 'Ctrl + Alt + G'
   w.weights = {}
   w.carried = []
@@ -83,7 +69,6 @@ export function initRuneshapeScanWidget (w: RuneshapeScanWidget) {
 export function seedRuneshapeScanWidget (wmId: number, taken: string[] = []): RuneshapeScanWidget {
   const w = { wmId, wmType: RUNESHAPE_SCAN_TYPE, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [] } as unknown as RuneshapeScanWidget
   initRuneshapeScanWidget(w)
-  w.keysQ1 = true
   const used = new Set(taken.map(sortKeys))
   if (w.hotkey && used.has(sortKeys(w.hotkey))) w.hotkey = null
   if (w.scanHotkey && used.has(sortKeys(w.scanHotkey))) w.scanHotkey = null

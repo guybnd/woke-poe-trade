@@ -5,7 +5,6 @@ import { shallowRef } from 'vue'
 import { tipZoom } from '../popup-zoom'
 import type { PobItem } from '../../pob-builds/widget'
 import type { ListingDetail } from '../../price-insight/listing-tip-detail'
-import type { SwapResult } from '../../pob-builds/swap-check'
 import type { DropSource, TipModel } from './tip-content'
 
 export interface GemTip {
@@ -22,8 +21,6 @@ export interface ItemTip {
   item: PobItem
   // A trade listing also has its tiers, rolls and weapon stats.
   listing?: ListingDetail
-  // A build's item against the one you wear in its slot, shown under it.
-  compare?: { title: string, source?: string, result: SwapResult }
 }
 
 // The market strip at the foot of a looked-up item.
@@ -77,15 +74,6 @@ export interface TipEffect {
   hovered?: boolean
 }
 
-// A checked item against the one your build wears there.
-export interface SwapTip {
-  kind: 'swap'
-  title: string
-  // Where "Yours" came from: the game, or a PoB set.
-  source?: string
-  result: SwapResult
-}
-
 // A passive tree node, framed as the game frames its kind.
 export interface PassiveTip {
   kind: 'passive'
@@ -118,12 +106,14 @@ export interface ModTip {
 // One tier of a mod's ladder (TierLadder.vue); weight: its spawn weight, where known.
 export type LadderRow = ModTip['steps'][number] & { weight?: number }
 
-export type TipContent = GemTip | ItemTip | LookupTip | SwapTip | PassiveTip | ModTip
+export type TipContent = GemTip | ItemTip | LookupTip | PassiveTip | ModTip
 
 // `menu`: a right-click on the hovered row opens the item's menu (item-tip.ts),
 // so the tooltip can say so (shared/hints.ts).
 // `zoom`: the tooltip's size, that of the window it came from (popup-zoom.ts).
-export const tip = shallowRef<{ content: TipContent, anchor: DOMRect, menu?: boolean, zoom: number } | null>(null)
+// `el`: the row itself, to tell whether the pointer is still on it (a kept one
+// lets go of it: parkTip).
+export const tip = shallowRef<{ content: TipContent, anchor: DOMRect, el?: HTMLElement, menu?: boolean, zoom: number } | null>(null)
 
 // Holding Alt pins the tooltip, as the game's Alt "Inspect" does: it stays
 // where it is, takes the mouse so its underlined keywords open their own
@@ -139,7 +129,7 @@ export function pinTip (on: boolean = !tipPinned.value) {
 
 export function showTipAt (target: HTMLElement, content: TipContent, opts: { menu?: boolean } = {}) {
   if (tipPinned.value) return
-  tip.value = { content, anchor: target.getBoundingClientRect(), menu: opts.menu, zoom: tipZoom(target) }
+  tip.value = { content, anchor: target.getBoundingClientRect(), el: target, menu: opts.menu, zoom: tipZoom(target) }
 }
 
 export function showTip (e: Event, content: TipContent) {
@@ -207,7 +197,7 @@ export interface ParkedTip {
   // A skill's tab it was kept on (TipSections.vue).
   tab?: number
   // Stays up over the game when the overlay closes: click-through, Alt to
-  // move or close it (Guy's pick, 20 Dec).
+  // move or close it.
   overGame?: boolean
   // Snapped beside another kept one to compare: that one's id.
   pair?: number
@@ -217,7 +207,7 @@ let parkedId = 0
 export const parkedTips = shallowRef<ParkedTip[]>([])
 
 export function parkTip (entry: TipEntry, at: ParkedTip['at'], fit: number, drag?: ParkedTip['drag'], tab?: number) {
-  const list = [...parkedTips.value, { id: ++parkedId, entry, at, fit, drag, tab }].slice(-MOST_PARKED)
+  const list = [...parkedTips.value, { id: ++parkedId, entry: { ...entry, el: undefined }, at, fit, drag, tab }].slice(-MOST_PARKED)
   // One pushed out by the limit frees its pair.
   const ids = new Set(list.map(p => p.id))
   parkedTips.value = list.map(p => p.pair != null && !ids.has(p.pair) ? { ...p, pair: undefined } : p)

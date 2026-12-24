@@ -156,7 +156,7 @@
         @change="pasteLink(($event.target as HTMLInputElement).value)">
       <WSkeleton v-else-if="!atlasData && !decodeError && !atlasDataError" :rows="3" :value="false" />
       <template v-else-if="config.totalsFolded" />
-      <!-- What the taken passives add up to, by mechanic (Guy's pick). Hover lights them on the tree. -->
+      <!-- What the taken passives add up to, by mechanic. Hover lights them on the tree. -->
       <template v-else-if="totals">
         <WField v-if="totals.length > 1" v-model="totalsQuery" icon="fas fa-search" placeholder="Find a stat" />
         <div v-for="g in shownTotals" :key="g.mechanic" :class="$style.group">

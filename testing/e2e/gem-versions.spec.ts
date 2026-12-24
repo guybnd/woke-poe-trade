@@ -88,7 +88,7 @@ test('a gem lists its other versions with poe.ninja prices and searches one only
   await expect(table.getByRole('row')).toHaveCount(7)
   await expect(row).toContainText('25')
   await expect(row).toContainText('20')
-  // Your row: the gold edge, no word (Guy's pick A, 2026-12-20); the word stays on hover.
+  // Your row: the gold edge, no word; the word stays on hover.
   await expect(table.locator('[data-version-row="21/20"]')).toHaveAttribute('data-own', 'true')
   await expect(table.locator('[data-version-row="21/20"] td').first()).toHaveAttribute('title', 'yours')
   await expect(table).not.toContainText('yours')

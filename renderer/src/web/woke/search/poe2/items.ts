@@ -1,5 +1,5 @@
-// PoE 2's item answers (WOKEPOET-803), a Ctrl+Space provider (registry.ts):
-// reads PoE 2's item data, poe.ninja's PoE 2 prices and the trade site's league.
+// PoE 2's item answers, a Ctrl+Space provider (registry.ts): reads PoE 2's item
+// data, poe.ninja's PoE 2 prices and the trade site's league.
 import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { liveJson } from '@/web/woke/app/live-json'
 import { shallowRef } from 'vue'

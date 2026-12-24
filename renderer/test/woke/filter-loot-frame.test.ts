@@ -1,14 +1,17 @@
-// The Loot tab's shared frame (Guy's round 1 and 2 picks, 2026-11-27): every
-// section has Off / Weighted / Always, an item's own Off or Always wins over
-// its section's, and the Faint step shows piles under the line small and
-// see-through until the Strictness it's set for.
+// The Loot tab's shared frame: every section has Off / Weighted / Always, an
+// item's own Off or Always wins over its section's, and the Faint step shows
+// piles under the line small and see-through until the Strictness it's set
+// for.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { CURRENCY_TYPE, applyCurrency, defaultCurrency, faintOn, forcedHidden, normalizeCurrency } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { CURRENCY_TYPE, defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { applyCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { faintOn } from '@/web/woke/loot-filter/loot-strictness'
+import { forcedHidden } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { neverSink } from '../helpers/neversink'
 

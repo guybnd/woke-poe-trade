@@ -1,13 +1,12 @@
 <template>
-  <!-- PoE 2's Map mods window (Guy's picks A, 2026-11-30): PoE 1's layout, with
-       a Waystones and a Tablets tab. Left: rate mods, each row showing what the
-       mod adds. Right: the stash search and, on waystones, its minimums. Juice
-       (pick B, 2026-12-01): tablet and waystone mods by what you want more of. Trials: your own trial modifier ratings. -->
+  <!-- PoE 2's Map mods window: PoE 1's layout, with a Waystones and a Tablets tab. Left: rate mods, each row showing what
+       the mod adds. Right: the stash search and, on waystones, its minimums. Juice: tablet and waystone mods by what you
+       want more of. Trials: your own trial modifier ratings. -->
   <WPanel :title="config.wmTitle || 'Map mods'" :icon="panelIcon" width="60rem" max-height="85vh" :scroll="false" fill>
     <template #tabs>
       <WTabs :model-value="state.tab" :options="tabList" @update:model-value="state.tab = $event as Poe2Tab" />
     </template>
-    <!-- The Planner tab (Guy picked Build on the feature map, 2026-12-01). -->
+    <!-- The Planner tab (Guy picked Build on the feature map). -->
     <Poe2Planner v-if="state.tab === 'planner'" :state="state" />
     <Poe2Juice v-else-if="state.tab === 'juice'" :state="state" />
     <Poe2Trials v-else-if="state.tab === 'trials'" :state="state" />
@@ -19,7 +18,7 @@
             <WField v-model="search" type="search" icon="fas fa-search" :placeholder="tab === 'waystone' ? 'Find a waystone mod' : 'Find a tablet mod'" class="flex-1" />
             <WSegmented v-model="filter" :options="filterOptions" title="Which mods to list" />
           </div>
-          <!-- Build weaknesses rated together, as PoE 1's presets (WOKEPOET-865). -->
+          <!-- Build weaknesses rated together, as PoE 1's presets. -->
           <div v-if="tab === 'waystone'" class="flex items-center gap-1 flex-wrap w-full" data-testid="poe2-waystone-presets" data-goto-spot="poe2-presets">
             <button type="button" :class="$style.fold" :aria-expanded="presetsOpen" title="Groups of mods rated together"
               @click="presetsOpen = !presetsOpen">
@@ -41,8 +40,8 @@
         </div>
         <div :class="$style.list" class="w-scroll">
           <MapLoadState v-if="!data" :failed="failed" :what="tab === 'waystone' ? 'the waystone mods' : 'the tablet mods'" @retry="retry" />
-          <!-- What each waystone mod adds, in columns under its icon (Guy's pick A,
-               map mods polish 2026-12-19), the same grid as PoE 1's Maps list. -->
+          <!-- What each waystone mod adds, in columns under its icon, the same grid
+               as PoE 1's Maps list. -->
           <div v-if="data && tab === 'waystone'" :class="[$style.row, $style.colHead]" data-testid="poe2-mods-columns">
             <span class="w-rate" :class="$style.ghost" />
             <span class="flex-1 min-w-0 w-faint">Mod</span>
@@ -82,8 +81,7 @@
           @jump="jumpTo" @show-dropped="filter = 'trimmed'" />
 
         <section v-if="tab === 'waystone'" :class="$style.pane" data-testid="poe2-waystone-mins">
-          <!-- Guy's pick A (map mods polish 2026-12-19): the how-to in the (i),
-               and the off state as one lock chip. -->
+          <!-- The how-to in the (i), and the off state as one lock chip. -->
           <div class="flex items-center gap-2">
             <span class="w-group-label" style="padding: 0;">Rewards</span>
             <WInfo :text="MINS_HELP" />
@@ -163,10 +161,10 @@ function retry () {
   waystoneFailed.value = false
   loadWaystoneData()
 }
-// The header shows the module's own art, as in PoE 1 (Guy's pick A, map mods polish 2026-12-19).
+// The header shows the module's own art, as in PoE 1.
 const panelIcon = moduleIcon('map-mods').art ?? 'map'
 
-// Each tab with what you rated on it, as PoE 1's tabs show (pick A).
+// Each tab with what you rated on it, as PoE 1's tabs show.
 const rated = (r: Record<string, unknown> | undefined) => Object.keys(r ?? {}).length || undefined
 const tabList = computed(() => [
   { value: 'waystone', label: 'Waystones', count: rated(state.value.waystone.ratings), title: 'Waystone mods: rate them, see what each adds, and search the stash' },
@@ -193,7 +191,6 @@ useGoto(props.config, 'woke-map-mods', {
   heist: toWaystones,
   charts: toWaystones,
   planner: () => { state.value.tab = 'planner' },
-  scan: toWaystones,
   juice: () => { state.value.tab = 'juice' },
   trials: () => { state.value.tab = 'trials' },
   expedition: () => { state.value.tab = 'expedition' },
@@ -374,7 +371,7 @@ watch(() => mapModsPasteText(props.config, true), () => {
 .colHead { position: sticky; top: 0; z-index: 1; font-size: var(--w-fs-xs); background: var(--w-head-ground, var(--w-panel-2)); border-bottom: 1px solid var(--w-line); content-visibility: visible; }
 .ghost { visibility: hidden; }
 .modText { line-height: 1.35; }
-/* Fixed columns so the numbers line up row to row (pick A). */
+/* Fixed columns so the numbers line up row to row. */
 .num { width: 2.6em; flex: none; text-align: right; font-size: var(--w-fs-sm); display: inline-flex; justify-content: flex-end; align-items: center; }
 .tokCol { width: 4.5em; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rarity { color: #e3b95a; }

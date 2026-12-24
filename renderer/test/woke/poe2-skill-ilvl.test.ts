@@ -1,6 +1,6 @@
-// PoE 2: a unique's granted skill level and item level (Guy 2026-12-15, Screamcatcher):
-// skill rows read "(Max Level 18)", ticked when the level stands out; an item level
-// chip on skill-granting uniques; folding sections; the listing tooltip and columns.
+// PoE 2: a unique's granted skill level and item level (Screamcatcher): skill rows read
+// "(Max Level 18)", ticked when the level stands out; an item level chip on
+// skill-granting uniques; folding sections; the listing tooltip and columns.
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../helpers/game-data'
@@ -20,7 +20,6 @@ import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 import { usePoe2PriceRows } from '@/web/price-check/filters/poe2-hooks'
 import { POE2_PRICE_ROWS, parseSkillLine } from '@/web/price-check/filters/poe2/rows'
-import { foldOf, autoOpen } from '@/web/price-check/filters/folds'
 import { listingTipItem, type ListingItem } from '@/web/woke/price-insight/listing-tip'
 import { pickStatColumns, listingStatValue } from '@/web/woke/price-insight/stat-columns'
 /* eslint-enable import-x/first */
@@ -100,16 +99,12 @@ describe('PoE 2: granted skill level and item level', () => {
     expect(row(three.stats, 'item.rune_sockets')).toMatchObject({ disabled: false, roll: { value: 3, min: 3 } })
   })
 
-  it('sorts rows into folding sections and opens the ones with a ticked row', () => {
+  it('marks runes and granted skills, and ticks a skill at its cap', () => {
     const { stats } = rowsOf(SCREAM())
-    const rune = stats.find(s => s.origin === 'rune')!
-    expect(foldOf(rune)).toBe('rune')
-    expect(foldOf(row(stats, 'skill.unleash')!)).toBe('skill')
-    expect(foldOf(row(stats, 'item.rune_sockets')!)).toBe('item')
-    // Nothing in item, skill or rune is ticked on a plain Screamcatcher: they stay folded.
-    expect([...autoOpen(stats)].filter(k => k !== 'mods')).toEqual([])
+    expect(stats.find(s => s.origin === 'rune')).toMatchObject({ fold: 'rune', disabled: true })
+    expect(row(stats, 'skill.unleash')).toMatchObject({ fold: 'skill', disabled: true })
     const capped = rowsOf(SCREAM().replace('Level 17 Eternal Screams', 'Level 18 Eternal Screams'))
-    expect(autoOpen(capped.stats).has('skill')).toBe(true)
+    expect(row(capped.stats, 'skill.eternal_screams')).toMatchObject({ fold: 'skill', disabled: false })
   })
 
   it("the listing's tooltip lists its granted skills", () => {

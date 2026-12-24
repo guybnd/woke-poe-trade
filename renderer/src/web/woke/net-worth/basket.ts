@@ -1,9 +1,9 @@
-// Which side moved: the divine or chaos (WOKEPOET-905). Inflation is measured
-// against divines (inflation.ts), but a divine at more chaos can mean the
-// divine got pricier or chaos got cheaper. A fixed basket of everyday
-// currencies, priced in chaos and in divines from the app's own saved price
-// snapshots (market-store.ts) over the same window, tells which: the side the
-// basket held still against is the one that kept its value. Pure: no Vue, no
+// Which side moved: the divine or chaos. Inflation is measured against
+// divines (inflation.ts), but a divine at more chaos can mean the divine got
+// pricier or chaos got cheaper. A fixed basket of everyday currencies, priced
+// in chaos and in divines from the app's own saved price snapshots
+// (market-store.ts) over the same window, tells which: the side the basket
+// held still against is the one that kept its value. Pure: no Vue, no
 // requests. PoE 1 only, like Net worth (basket-now.ts checks the game).
 
 // The basket: staple orbs players use up every day, so poe.ninja prices them

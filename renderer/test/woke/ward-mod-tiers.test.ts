@@ -10,7 +10,7 @@ import { join } from 'path'
 import * as Data from '@/assets/data'
 import { useGameReader } from '@/parser/Parser'
 import { fixture, parseItem } from '../helpers/game-data'
-import { tierClassKey, tierOfLine, tiersOfMods, type TierData } from '@/web/woke/ui/tooltip/mod-tiers'
+import { tierClassKey, tiersOfMods, type TierData } from '@/web/woke/ui/tooltip/mod-tiers'
 import { tipTierKey } from '@/web/woke/ui/tooltip/tip-tiers'
 import { ModPool, type CraftModFile } from '@/web/woke/craft/pool'
 import { readCraftItem, poe1KindOf, type KindOf } from '@/web/woke/craft/item'
@@ -47,13 +47,13 @@ describe('PoE 1 ward bases', () => {
   it('a PoB or character Runic Crown: its Ward, life and resistance rolls get tiers', () => {
     const key = tipTierKey(tiers, 'Runic Crown', { wd: [164, 189] })
     expect(key).toBe('Helmets_ward')
-    const ward = tierOfLine(tiers, key!, '+80 to Ward')!
+    const ward = tiersOfMods(tiers, key!, ['+80 to Ward'])[0]!
     expect(ward.gen).toBe('prefix')
     expect(ward.ranges).toEqual([[70, 84]])
-    expect(tierOfLine(tiers, key!, '+52 to maximum Life')?.gen).toBe('prefix')
-    expect(tierOfLine(tiers, key!, '+21% to Fire Resistance')?.gen).toBe('suffix')
+    expect(tiersOfMods(tiers, key!, ['+52 to maximum Life'])[0]?.gen).toBe('prefix')
+    expect(tiersOfMods(tiers, key!, ['+21% to Fire Resistance'])[0]?.gen).toBe('suffix')
     // Ward mods are ward bases' own: an Energy Shield helmet has none.
-    expect(tierOfLine(tiers, 'Helmets_int', '+80 to Ward')).toBeNull()
+    expect(tiersOfMods(tiers, 'Helmets_int', ['+80 to Ward'])[0]).toBeNull()
     expect(tiersOfMods(tiers, key!, ['+80 to Ward', '+52 to maximum Life']).every(t => t != null)).toBe(true)
   })
 

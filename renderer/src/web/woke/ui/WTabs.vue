@@ -7,7 +7,7 @@
       @click="pick(opt.value)">
       <i v-if="opt.icon" :class="[opt.icon, $style.icon]" aria-hidden="true" />{{ opt.label }}<WKbd v-if="opt.keys" :keys="opt.keys" :class="$style.keys" /><span v-if="opt.count != null" :class="badges ? $style.badge : $style.count" :data-tab-count="opt.count">{{ opt.count }}</span>
     </button>
-    <!-- The game looks' lit bar, one for the whole row: it glides to the tab picked (pick C, 22 Dec). -->
+    <!-- The game looks' lit bar, one for the whole row: it glides to the tab picked. -->
     <span class="w-tab-lit" :data-glide="glide ? '' : undefined" :style="marker ?? undefined" aria-hidden="true" />
   </div>
 </template>
@@ -26,14 +26,14 @@ const props = defineProps<{
   // glyph before the name (FA classes). keys: the tab's hotkey as key caps after it.
   options: Array<{ value: string, label: string, count?: number | string, colour?: string, title?: string, tip?: ItemTipRef, icon?: string, keys?: string | null }>
   // Counts as a small gold badge instead of faint text (the Loot filter's
-  // tabs, Guy's pick, WOKEPOET-1093): something waiting, not a figure.
+  // tabs): something waiting, not a figure.
   badges?: boolean
 }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 
 const bar = shallowRef<HTMLElement | null>(null)
 
-// A click on another tab slides its page in from that tab's side (pick C, 22 Dec).
+// A click on another tab slides its page in from that tab's side.
 function pick (value: string) {
   const from = props.options.findIndex(o => o.value === props.modelValue)
   const to = props.options.findIndex(o => o.value === value)
@@ -82,8 +82,7 @@ watch(() => props.modelValue, v => panelTabs?.(tabsId, v), { immediate: true })
 <style module>
 .icon { font-size: 0.85em; margin-right: 6px; opacity: 0.8; }
 .keys { margin-left: 6px; align-self: center; font-family: var(--w-num); letter-spacing: 0; text-transform: none; }
-/* Boxed tabs on a baseline for the Modern look; the game looks restyle them as a
-   lit underline (controls.css). Too many for the width wraps to a second row. */
+/* controls.css draws the tabs as text with a lit underline. Too many for the width wraps to a second row. */
 .tabs {
   position: relative;
   display: flex;
@@ -121,8 +120,4 @@ watch(() => props.modelValue, v => panelTabs?.(tabsId, v), { immediate: true })
 .count { margin-left: 5px; font-size: var(--w-fs-xs); color: var(--w-faint); }
 .active .count { color: color-mix(in srgb, var(--w-accent) 80%, var(--w-fg)); }
 .badge { display: inline-grid; place-items: center; min-width: 1.35em; height: 1.35em; margin-left: 5px; padding: 0 0.3em; border-radius: 0.7em; background: var(--w-accent); color: var(--w-accent-fg, #1a120a); font-family: var(--w-num); font-size: var(--w-fs-xs); line-height: 1; vertical-align: 0.1em; letter-spacing: 0; text-transform: none; }
-:global([data-woke-theme="native"]) .tab { font-family: var(--w-head); letter-spacing: 0.05em; }
-:global([data-woke-theme="modern"]) .tabs { border: 0; }
-:global([data-woke-theme="modern"]) .tab { border: 0; border-radius: 6px; padding: 3px 10px; margin: 0 0 4px; background: none; box-shadow: none; }
-:global([data-woke-theme="modern"]) .active { background: var(--w-panel-3); color: var(--w-fg); }
 </style>

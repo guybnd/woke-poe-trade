@@ -13,8 +13,8 @@
 
 <script setup lang="ts">
 // The trade site's own limits, as the limiter sees them now: what the old
-// "Rate limiting" tab beside the price check showed, in the allowance card
-// (Guy's pick A, 2026-12-19). Loaded with the card, never at startup.
+// "Rate limiting" tab beside the price check showed, in the allowance card.
+// Loaded with the card, never at startup.
 import { computed } from 'vue'
 import { RATE_LIMIT_RULES } from '@/web/price-check/trade/common'
 

@@ -1,6 +1,6 @@
 // Where a jump to the Loot tab lands (Alt+F's "Open on the Loot tab", a
 // rule's tier): which class, and which item to scroll to.
-import { kindOf } from './currency-weights'
+import { kindOf } from './loot-sections'
 import { LEAGUE_SECTIONS } from './league-classes'
 import { gemBand } from './gem-classes'
 import { isPoe2Loot } from './loot-game'
@@ -58,7 +58,7 @@ export function notItsRarity (i: { type?: string }, rarity: string | null | unde
 
 // A row of several bases (jewels, special gear) fits any of them: a magic
 // Crimson Jewel is the "Magic or white jewel" row, whose `bt` names only its
-// first base, never the unique Crimson Jewel row (Guy 2026-11-28).
+// first base, never the unique Crimson Jewel row.
 export function itemFor<T extends { name: string, bt?: string, bts?: string[], conds?: FilterCondition[] }> (items: readonly T[], name: string, rule?: readonly FilterCondition[] | null): T | null {
   const has = new Set((rule ?? []).map(condKey))
   const own = (i: T) => (i.bt ?? i.name) === name ? 1 : 0

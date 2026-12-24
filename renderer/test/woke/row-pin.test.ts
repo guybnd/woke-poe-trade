@@ -5,8 +5,9 @@ import fs from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
 import { cycleEdit, pinEdit, pinnable, pinnedOf, rowState, tickEdit, withoutOff } from '@/web/woke/loot-filter/row-pin'
-import { stacksFor, defaultCurrency } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
+import { stacksFor } from '@/web/woke/loot-filter/loot-steps'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 
 const row = { gold: false, fixed: false }
@@ -32,6 +33,8 @@ describe('Loot tab row: tick and pin', () => {
     // On master the pin needed no step at all, so it vanished once unticked.
     expect(pinnable({ step: 0 }, row)).toBe(true)
     expect(pinEdit({ step: 0, mult: 2 })).toEqual({ mult: 2, supply: 1 })
+    // Its own By price estimate goes, as on the item's card: every stack shows.
+    expect(pinEdit({ priced: true, mult: 2 })).toEqual({ mult: 2, supply: 1 })
     // A step of its own or a set step still decides the row: no pin.
     expect(pinnable({ step: 3 }, row)).toBe(false)
     expect(pinnable(undefined, { gold: false, fixed: true })).toBe(false)
@@ -49,8 +52,8 @@ describe('Loot tab row: tick and pin', () => {
     expect(pinEdit({ supply: 1 })).toBeNull()
   })
 
-  // Guy's pick (WOKEPOET-1093): one spot per row steps price -> hidden ->
-  // always -> price; a row the pin isn't offered on steps price <-> hidden.
+  // One spot per row steps price -> hidden -> always -> price; a row the
+  // pin isn't offered on steps price <-> hidden.
   it('the state spot cycles price, hidden, always, and back', () => {
     let e: ReturnType<typeof cycleEdit> = null
     expect(rowState(e ?? undefined)).toBe('price')

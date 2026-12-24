@@ -1,7 +1,7 @@
-// Guy's pick (2026-12-16): a rare's mods sit under Prefixes and Suffixes in
-// the price check. sideOf reads a row's side from the item mods behind it;
-// groupBySide gathers the side rows, prefixes first, each side's open-affix
-// row last, and leaves every other row where it was.
+// A rare's mods sit under Prefixes and Suffixes in the price check. sideOf
+// reads a row's side from the item mods behind it; groupBySide gathers the
+// side rows, prefixes first, each side's open-affix row last, and leaves
+// every other row where it was.
 import { describe, it, expect } from 'vitest'
 import { ModifierType } from '@/parser/modifiers'
 import { FilterTag, ItemHasEmptyModifier, type StatFilter } from '@/web/price-check/filters/interfaces'

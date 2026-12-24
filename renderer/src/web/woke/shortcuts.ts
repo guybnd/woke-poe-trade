@@ -85,5 +85,5 @@ export function wokeShortcutsFor (widget: Widget, config: { woke?: { setupDone: 
   const extra = extraShortcuts.get(widget.wmType)
   if (extra) return extra(widget)
   const tool = toolHotkeysFor(widget.wmType)
-  return tool ? hotkeyShortcuts(tool.keys, widget, config.widgets, isPoe2Data() ? 'poe2' : 'poe1') : []
+  return tool ? hotkeyShortcuts(tool.keys, widget, isPoe2Data() ? 'poe2' : 'poe1') : []
 }

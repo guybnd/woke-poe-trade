@@ -1,6 +1,7 @@
 <template>
   <span v-if="w" :class="[$style.tag, $style[band]]" :title="title">{{ text }}</span>
-  <span v-else-if="priceView === 'improved' && item.rarity === ItemRarity.Rare" :class="$style.room" />
+  <!-- Room for a worth still to come. PoE 2 has none (CheckedItem). -->
+  <span v-else-if="item.rarity === ItemRarity.Rare && !isPoe2Data()" :class="$style.room" />
 </template>
 
 <script setup lang="ts">
@@ -8,9 +9,9 @@ import { computed } from 'vue'
 import { formatAmount, worthADivine } from '../ui/format'
 import { divineChaos, inDivines, smallSuffix, toSmall } from '../ui/small-unit'
 import { ItemRarity, ParsedItem } from '@/parser'
+import { isPoe2Data } from '@/assets/data'
 import { modWorth } from './check-state'
-import { priceView } from './view'
-import { worthBand, WORTH_SOURCE_LABEL } from './mod-worth'
+import { worthBand } from './mod-worth'
 
 // Small "~24c" tag on a mod row: how much of the price this mod carries.
 const props = defineProps<{ statRef: string, item: ParsedItem }>()
@@ -23,7 +24,6 @@ const band = computed(() => w.value ? worthBand(w.value) : 'adds')
 
 const text = computed(() => {
   const v = w.value!
-  if (band.value === 'nothing') return '~0'
   // In the small unit: chaos, or exalts in PoE 2; divines from one up.
   if (v.chaos != null) {
     const d = divineChaos.value
@@ -38,10 +38,8 @@ const title = computed(() => {
   const v = w.value!
   const what = band.value === 'carry'
     ? 'Carries the price: By value keeps its min close to this roll'
-    : band.value === 'nothing'
-      ? 'Adds nothing: By value unticks it'
-      : 'Adds some value: By value sets its min to the bottom of its tier'
-  return `About ${Math.round(v.share * 100)}% of the price, ${WORTH_SOURCE_LABEL[v.source]}.\n${what}.`
+    : 'Adds some value: By value sets its min to the bottom of its tier'
+  return `About ${Math.round(v.share * 100)}% of the price, a rough guess from the mod and its roll.\n${what}.`
 })
 </script>
 
@@ -61,5 +59,4 @@ const title = computed(() => {
 .room { flex: none; width: calc(40px * var(--w-text-scale, 1)); }
 .carry { background: var(--w-accent-soft); color: var(--w-accent); }
 .adds { background: var(--w-panel-3); color: var(--w-fg); }
-.nothing { color: var(--w-faint); }
 </style>

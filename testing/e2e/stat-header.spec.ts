@@ -1,15 +1,11 @@
-// PoE mode's weapon/armour stat header (Guy's pick F1): the numbers sit at the top of
-// the filter well; clicking one picks its filter and opens its row under the header,
-// clicking it again unpicks it. Neither spends a search.
+// The price check's weapon/armour stat header: the numbers sit at the top of the filter
+// well; clicking one picks its filter and opens its row under the header, clicking it again
+// unpicks it. Neither spends a search.
 import { test, expect } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
-const poe = (config: any) => {
-  config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeWindowStyle = 'poe'
-}
-
 test('weapon header: DPS split, click to pick and unpick, no search', async ({ overlay, fakeApp }) => {
-  await overlay.boot({ patch: poe })
+  await overlay.boot()
   await overlay.copyItem('items/rare-sword-ele-chaos.txt')
   const win = overlay.page.locator('#price-window')
   const head = win.locator('[data-stat-header]')
@@ -27,7 +23,7 @@ test('weapon header: DPS split, click to pick and unpick, no search', async ({ o
   const aps = head.locator('[data-cell="aps"]')
   await aps.click()
   await expect(aps).toHaveClass(/sel/)
-  // Its row is a one-line row in the list (Guy's pick 2026-12-17).
+  // Its row is a one-line row in the list.
   const row = win.locator('.w-poe-row', { hasText: 'Attacks per Second' })
   await expect(row).toBeVisible()
   // Picked by the header: a phys row, hidden by default for its small share.
@@ -44,7 +40,7 @@ test('weapon header: DPS split, click to pick and unpick, no search', async ({ o
 })
 
 test('armour header: one number per defence', async ({ overlay }) => {
-  await overlay.boot({ patch: poe })
+  await overlay.boot()
   await overlay.copyItem('items/rare-body-armour-ar-ev.txt')
   const head = overlay.page.locator('#price-window [data-stat-header]')
   await expect(head.locator('[data-cell="armour"]')).toBeVisible()
@@ -54,15 +50,15 @@ test('armour header: one number per defence', async ({ overlay }) => {
   await overlay.snap('stat header armour')
 })
 
-// Bug report (2026-12-13): a 288 DPS weapon (278-347) looked like it had no bar: a
-// low roll left a few pixels of fill. The big numbers' bars mark the value with a lit
-// tick at the fill's end, in both games.
+// Bug report: a 288 DPS weapon (278-347) looked like it had no bar: a low roll left a
+// few pixels of fill. The big numbers' bars mark the value with a lit tick at the
+// fill's end, in both games.
 for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: the DPS bar marks where the value sits in its range`, async ({ overlay }) => {
     if (game === 'poe2') await routePoe2(overlay)
     await overlay.boot(game === 'poe2'
-      ? { game, patch: (config: any) => { poe(config); poe2League(config) } }
-      : { patch: poe })
+      ? { game, patch: poe2League }
+      : {})
     await overlay.copyItem(game === 'poe2' ? 'poe2/RareSpear.txt' : 'items/rare-sword-ele-chaos.txt')
     const dps = overlay.page.locator('#price-window [data-stat-header] [data-cell="dps"]')
     await expect(dps).toBeVisible()
@@ -81,10 +77,10 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 }
 
-// Guy (2026-12-18): Morior Invictus's armour, evasion and ES boxes took two lines. They
-// read AR / EV / ES with shorter bars now, so all three sit on one line, in both games.
-// Guy picked B (2026-12-18): with three defences the boxes drop their low and high
-// numbers (bar only); the hover still names the range.
+// Morior Invictus's armour, evasion and ES boxes took two lines. They read AR / EV / ES
+// with shorter bars now, so all three sit on one line, in both games. Guy picked B:
+// with three defences the boxes drop their low and high numbers (bar only); the hover
+// still names the range.
 for (const c of [
   { game: 'poe1' as const, item: 'items/rare-body-armour-ar-ev-es.txt' },
   { game: 'poe2' as const, item: 'poe2/MoriorInvictus.txt' }
@@ -92,8 +88,8 @@ for (const c of [
   test(`${c.game}: armour, evasion and ES on one line as AR / EV / ES`, async ({ overlay }) => {
     if (c.game === 'poe2') await routePoe2(overlay)
     await overlay.boot(c.game === 'poe2'
-      ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
-      : { patch: poe })
+      ? { game: 'poe2', patch: poe2League }
+      : {})
     await overlay.copyItem(c.item)
     const head = overlay.page.locator('#price-window [data-stat-header]')
     const cells = ['armour', 'evasion', 'es'].map(k => head.locator(`[data-cell="${k}"]`))
@@ -110,9 +106,9 @@ for (const c of [
   })
 }
 
-// Guy's picks D and B (23 Dec): the numbers, runes and skills are tiles, damages in one strip.
-// Each picked tile opens a full row in the list under the tiles, like any mod, and the tiles
-// themselves hold no search numbers and never move.
+// The numbers, runes and skills are tiles, damages in one strip. Each picked tile opens a full
+// row in the list under the tiles, like any mod, and the tiles themselves hold no search
+// numbers and never move.
 for (const c of [
   { game: 'poe1' as const, item: 'items/rare-sword-ele-chaos.txt', cell: 'dps', other: 'ele', strip: ['dps', 'phys', 'ele', 'chaos'], rows: ['Total DPS', 'Physical DPS', 'Elemental DPS', 'Attacks per Second', 'Critical Strike Chance'] },
   { game: 'poe2' as const, item: 'poe2/ItemAllTheModifierTypes.txt', cell: 'dps', other: 'ele', strip: ['dps', 'phys', 'ele'], rows: ['Total DPS', 'Physical DPS', 'Elemental DPS', 'Attacks per Second', 'Critical Strike Chance'] },
@@ -121,8 +117,8 @@ for (const c of [
   test(`${c.game} ${c.rows[0]}: every picked tile has its full row, and works like any line`, async ({ overlay }) => {
     if (c.game === 'poe2') await routePoe2(overlay)
     await overlay.boot(c.game === 'poe2'
-      ? { game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } }
-      : { patch: poe })
+      ? { game: 'poe2', patch: poe2League }
+      : {})
     await overlay.copyItem(c.item)
     const page = overlay.page
     const win = page.locator('#price-window')
@@ -161,22 +157,22 @@ for (const c of [
     // Right click on a tile: the usual menu, on a searched one and one that isn't.
     const other = head.locator(`[data-cell="${c.other}"]`)
     await tile.click({ button: 'right' })
-    await expect(page.getByText('My roll', { exact: true })).toBeVisible()
+    await expect(page.getByText('Search only this', { exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(page.getByText('My roll', { exact: true })).toHaveCount(0)
+    await expect(page.getByText('Search only this', { exact: true })).toHaveCount(0)
     await other.click({ modifiers: ['Control'] })
     await expect(other).toHaveAttribute('aria-pressed', 'true')
     await expect(head.locator('[data-cell][aria-pressed="true"]')).toHaveCount(1)
     await expect(win.getByText(/^(Mods )?1 of \d+$/)).toBeVisible()
     await expect(row).toHaveCount(0)
     await tile.click({ button: 'right' })
-    await expect(page.getByText('My roll', { exact: true })).toBeVisible()
+    await expect(page.getByText('Search only this', { exact: true })).toBeVisible()
     expect(overlay.errors).toEqual([])
   })
 }
 
 test('poe1: a number that never rolls, searched from the row menu, asks for at least this one', async ({ overlay }) => {
-  await overlay.boot({ patch: poe })
+  await overlay.boot()
   await overlay.copyItem('items/unique-kaoms-heart.txt')
   const page = overlay.page
   const tile = page.locator('#price-window [data-stat-header] [data-cell="armour"]')
@@ -190,7 +186,7 @@ test('poe1: a number that never rolls, searched from the row menu, asks for at l
 
 test('poe2: rune and skill tiles say their words on hover', async ({ overlay }) => {
   await routePoe2(overlay)
-  await overlay.boot({ game: 'poe2', patch: (config: any) => { poe(config); poe2League(config) } })
+  await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem('poe2/ItemAllTheModifierTypes.txt')
   const page = overlay.page
   const win = page.locator('#price-window')

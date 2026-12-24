@@ -1,6 +1,6 @@
 <template>
   <WPanel :title="entry.name" size-key="detail" width="30rem" max-height="70vh">
-    <!-- Not the build in use: a small "preview" by the name, and Use build glows (Guy's round 2 pick). -->
+    <!-- Not the build in use: a small "preview" by the name, and Use build glows. -->
     <template #title>{{ entry.name }}<span v-if="!isActive" :class="$style.preview" data-build-preview :title="useHint">preview</span></template>
     <template v-if="readError" #banner>
       <!-- The read failed: the detail stays at its size, with a way back. -->
@@ -77,30 +77,28 @@
           <template v-else>Level unknown: Campaign reads it from Client.txt.</template>
         </div>
         <NextSection v-if="nextTree || nextGems_ || gearStep" :config="config" :tree="nextTree ?? null" :diff="treeData ? nextTreeDiff : null"
-          :gems="nextGems_" :gear="gearStep" :pin="() => nextPin(entry.relPath, entry.name)" @tree="emit('tree', $event)" />
+          :gems="nextGems_" :gear="gearStep" @tree="emit('tree', $event)" />
         <!-- Two views of the build's gems: its skills with their supports, or the list you tick off (PoE 2 by uncut gem, PoE 1 in campaign order). -->
         <WSegmented v-if="hasGemList" :model-value="gemView" :options="gemViewOptions" @update:model-value="pickGemView" :class="$style.gemSwitch" data-goto-spot="gem-view" />
         <template v-if="gemView === 'skills' || !hasGemList">
         <div :class="$style.heading" class="flex items-center">
           <span>{{ poe2 ? 'Skills' : 'Links' }}<template v-if="shownSet && skillSets.length > 1"> · {{ shownSet.title }}</template></span>
-          <WChip v-if="personalOn && character" clickable class="ml-auto normal-case tracking-normal" :active="config.characterGemMarks === true" data-gem-mine
+          <WChip v-if="personalSignedIn && character" clickable class="ml-auto normal-case tracking-normal" :active="config.characterGemMarks === true" data-gem-mine
             :aria-pressed="config.characterGemMarks === true" :title="config.characterGemMarks === true ? 'Hide the marks for your character\'s gems' : 'Show your level beside gems where yours is lower or missing'"
             @click="toggleGemMarks"><i class="fas fa-user text-xs" /> Mine</WChip>
         </div>
         <div v-for="g in shownLinks" :key="groupKey(shownSet!.groups, g)" :class="$style.linkGroup">
-          <!-- PoE 2 with no item named: no row of its own, the pin sits on the skill line. -->
+          <!-- PoE 2 with no item named: no row of its own. -->
           <div v-if="!poe2 || g.label || g.slot" :class="$style.link">
             <!-- PoE 2 has no linked sockets: supports sit in the skill gem. -->
             <SocketDots v-if="!poe2" :colours="linkColours(g)" />
             <span v-if="linkItem(g)" :class="$style.linkItem" class="ml-auto text-xs whitespace-nowrap"
               data-item-tip @mouseenter="showTip($event, { kind: 'item', item: linkItem(g)! })" @mouseleave="hideTip">{{ g.label || slotLabel(g.slot) }}</span>
             <span v-else-if="g.label || g.slot" class="ml-auto w-faint text-xs whitespace-nowrap">{{ g.label || slotLabel(g.slot) }}</span>
-            <PinButton :class="$style.rowPin" :make="() => gemsPin(entry.relPath, shownSet!.groups, g)" title="Pin this gem chain: keep it on screen while you play" />
           </div>
           <!-- The skill(s), then its supports under it, each with its icon. -->
           <div :class="$style.skills">
             <GemName v-for="(x, j) in chain(g).skills" :key="j" :name="x.name" :level="x.level" :quality="x.quality" />
-            <PinButton v-if="poe2 && !g.label && !g.slot" :class="$style.rowPin" class="ml-auto" :make="() => gemsPin(entry.relPath, shownSet!.groups, g)" title="Pin this gem chain: keep it on screen while you play" />
           </div>
           <div v-if="chain(g).supports.length" :class="$style.supports">
             <GemName v-for="(x, j) in chain(g).supports" :key="j" :name="x.name" :level="x.level" :quality="x.quality" />
@@ -153,7 +151,6 @@
 
         <template v-if="layout.main">
           <div :class="[$style.rowWrap, $style.main]">
-            <PinButton :class="$style.cornerPin" :make="() => slotPin(entry.relPath, layout.main!.slot)" title="Pin this item: keep it on screen while you shop" />
             <GearRowHead :row="layout.main" main />
             <div :class="$style.chains">
               <GemChain v-for="(g, i) in layout.main.groups" :key="i" :group="g" />
@@ -164,7 +161,6 @@
         <template v-if="layout.loose.length">
           <div :class="$style.heading">{{ poe2 ? 'Skills' : "Gems PoB doesn't tie to an item" }}</div>
           <div v-for="(g, i) in layout.loose" :key="i" :class="$style.loose">
-            <PinButton :class="$style.cornerPin" :make="() => gemsPin(entry.relPath, shownSet!.groups, g)" title="Pin this gem chain: keep it on screen while you play" />
             <div v-if="g === mainLink" class="w-accent text-xs">Main skill</div>
             <GemChain :group="g" />
           </div>
@@ -173,7 +169,6 @@
         <template v-if="layout.linked.length">
           <div :class="$style.heading">{{ layout.main || layout.loose.length ? 'Other links' : 'Gear' }}<template v-if="shownItemSet && itemSets.length > 1"> · {{ shownItemSet.title }}</template></div>
           <div v-for="r in layout.linked" :key="r.slot" :class="$style.rowWrap">
-            <PinButton :class="$style.cornerPin" :make="() => slotPin(entry.relPath, r.slot)" title="Pin this item: keep it on screen while you shop" />
             <GearRowHead :row="r" />
             <div v-if="r.groups.length" :class="$style.chains">
               <GemChain v-for="(g, i) in r.groups" :key="i" :group="g" />
@@ -186,7 +181,6 @@
           <div :class="$style.plain">
             <div v-for="r in layout.plain" :key="r.slot" :class="$style.plainRow">
               <GearRowHead :row="r" small />
-              <PinButton :class="$style.cornerPin" :make="() => slotPin(entry.relPath, r.slot)" title="Pin this item: keep it on screen while you shop" />
             </div>
           </div>
         </template>
@@ -204,7 +198,7 @@
 
       <!-- Filter -->
       <template v-else-if="details && tab === 'filter'">
-        <WEmpty v-if="!filterWidget || (poe2 && !poe2Rules)" icon="fas fa-filter">Add the Loot filter editor to put rules for this build into your NeverSink filter.</WEmpty>
+        <WEmpty v-if="!filterWidget || (poe2 && !poe2Rules)" icon="fas fa-filter">Add the Loot filter editor to put rules for this build into your loot filter.</WEmpty>
         <template v-else>
           <div :class="$style.heading" class="flex items-center gap-1" data-build-filter-head>
             <span>Loot filter rules</span>
@@ -265,27 +259,23 @@ import { activeGame } from '../game'
 import { isHiddenByGame } from '../modules'
 import type { LootFilterWidget } from '../loot-filter/widget'
 import type { BuildRuleSwitches } from '../loot-filter/build-rules'
-import type { Poe2LootState } from '../loot-filter/poe2/edits'
-import type { Build2Key } from '../loot-filter/poe2/build-rules2'
 import BuildCosts from './BuildCosts.vue'
 import BuildTrades from './BuildTrades.vue'
 import CharacterTab from './CharacterTab.vue'
 // PoE 2's reads your character from its PoB import: its own chunk.
 const CharacterTabPoe2 = defineAsyncComponent(() => import('./poe2/CharacterTabPoe2.vue'))
 import { CHARACTER_GEMS_ON, character } from './character'
-import { personalOn } from '../personal'
+import { personalSignedIn } from '../personal'
 import GearRowHead from './GearRowHead.vue'
 import GemChain from './GemChain.vue'
 import GemName from './GemName.vue'
 import NextSection from './NextSection.vue'
 import SocketDots from './SocketDots.vue'
-import PinButton from '../pins/PinButton.vue'
-import { gemsPin, groupKey, nextPin, slotPin } from './build-pins'
 import { GEM_CLASS, gemWhere, nextGems, poe2Gems, uncutGroups, usePoe2Gems } from './gems'
 import type { NextGem } from './gems'
 import {
   RES_CAP, statCellsOf, allLinkGroups, gearLayout, itemSetsOf, linkColours, loadoutOf, mainGroupOf, noteRuns, skillChain,
-  gearChange, gemChange, nextSet, realSets, relevantGems, skillSetsOf, slotLabel, treeStep
+  gearChange, gemChange, groupKey, nextSet, realSets, relevantGems, skillSetsOf, slotLabel, treeStep
 } from './build-model'
 import { hideTip, showTip } from '../ui/tooltip/tooltip'
 import { vItemTip } from '../ui/tooltip/item-tip'
@@ -303,7 +293,7 @@ const props = defineProps<{
   // The build file couldn't be read: the detail shows it with Try again.
   readError?: string
 }>()
-const emit = defineEmits<{ (e: 'close' | 'retry'): void, (e: 'tree' | 'compare' | 'tree-character', value: string): void }>()
+const emit = defineEmits<{ (e: 'close' | 'retry'): void, (e: 'tree' | 'tree-character', value: string): void }>()
 
 const build = useActiveBuild()
 const level = build.level
@@ -315,7 +305,7 @@ const error = shallowRef('')
 const poe2 = activeGame.value === 'poe2'
 const tab = shallowRef<'leveling' | 'gear' | 'filter' | 'notes' | 'trades' | 'character'>('leveling')
 // Signed out of the stash reader: the tab goes with it.
-watch(personalOn, (on) => { if (!on && !poe2 && tab.value === 'character') tab.value = 'leveling' })
+watch(personalSignedIn, (on) => { if (!on && !poe2 && tab.value === 'character') tab.value = 'leveling' })
 // The hovered row leaves with the tab, so no mouseleave comes.
 watch(tab, hideTip)
 // What's new Show me for the uncut gem list: it sits on Leveling.
@@ -328,7 +318,7 @@ const tabOptions = computed(() => [
   { value: 'notes', label: 'Notes' },
   ...(isHiddenByGame('woke-trade-searches') ? [] : [{ value: 'trades', label: 'Trades' }]),
   // PoE 1: only with the stash reader on, which reads your character.
-  ...(poe2 || personalOn.value ? [{ value: 'character', label: 'Character' }] : [])
+  ...(poe2 || personalSignedIn.value ? [{ value: 'character', label: 'Character' }] : [])
 ])
 
 const isActive = computed(() => props.config.activeBuild === props.entry.relPath)
@@ -355,7 +345,6 @@ const wm = inject<WidgetManager>('wm')!
 function moreMenu (e: MouseEvent) {
   const name = charName.value
   openMenu(e, [
-    { label: 'Compare with another build', icon: 'fas fa-balance-scale', action: () => emit('compare', props.entry.relPath) },
     { label: 'Show file', icon: 'fas fa-folder-open', action: () => run(pobApi.show(props.config, props.entry.relPath)) },
     // PoE 1's jewels.
     ...(poe2
@@ -481,7 +470,7 @@ const className = computed(() => build.className.value || props.details?.ascendC
 if (!poe2) provide(GEM_CLASS, className)
 // Your character's gems on every gem name here (character-sync), when the
 // Links heading's toggle is on (off to start).
-provide(CHARACTER_GEMS_ON, computed(() => personalOn.value && character.value != null && props.config.characterGemMarks === true))
+provide(CHARACTER_GEMS_ON, computed(() => personalSignedIn.value && character.value != null && props.config.characterGemMarks === true))
 function toggleGemMarks () {
   props.config.characterGemMarks = props.config.characterGemMarks !== true
   saveConfig()
@@ -712,9 +701,9 @@ const filterWidget = computed(() => {
   return w?.buildRules ? w : undefined
 })
 // PoE 2's switches, kept with its own filter settings (no gem or link rules).
-const poe2Rules = computed(() => poe2 ? (filterWidget.value as (LootFilterWidget & { poe2Loot?: Poe2LootState }) | undefined)?.poe2Loot?.buildRules : undefined)
+const poe2Rules = computed(() => poe2 ? filterWidget.value?.buildRules : undefined)
 // PoE 2 has no gem or link rules: gems drop uncut, sockets have no colours.
-const BUILD2_ROWS: Array<{ key: Build2Key, label: string }> = [
+const BUILD2_ROWS: Array<{ key: keyof BuildRuleSwitches, label: string }> = [
   { key: 'uniques', label: 'My uniques' },
   { key: 'bases', label: 'My rare bases' },
   { key: 'hideWeapons', label: 'Hide other weapon types while levelling' }
@@ -873,13 +862,7 @@ function run (p: Promise<unknown>) {
   min-width: 0;
   padding: 3px 0;
 }
-/* Pins show on the row under the mouse, or once pinned. */
-.cornerPin { position: absolute; top: 2px; right: 0; z-index: 1; }
-.plainRow { position: relative; min-width: 0; }
-.rowPin { flex: none; }
-.cornerPin:not([aria-pressed="true"]), .rowPin:not([aria-pressed="true"]) { opacity: 0; }
-.rowWrap:hover .cornerPin, .loose:hover .cornerPin, .plainRow:hover .cornerPin, .linkGroup:hover .rowPin,
-.cornerPin:focus-visible, .rowPin:focus-visible { opacity: 1; }
+.plainRow { min-width: 0; }
 .linkGroup {
   padding: 3px 0 5px;
   border-bottom: 1px solid var(--w-line-soft);
@@ -920,7 +903,6 @@ function run (p: Promise<unknown>) {
 .src { min-width: 0; }
 button.next:hover { border-color: var(--w-line-strong); }
 .rowWrap {
-  position: relative;
   padding: 4px 0 5px;
   border-bottom: 1px solid var(--w-line-soft);
   min-width: 0;
@@ -941,7 +923,6 @@ button.next:hover { border-color: var(--w-line-strong); }
   min-width: 0;
 }
 .loose {
-  position: relative;
   padding: 4px 0 5px;
   border-bottom: 1px solid var(--w-line-soft);
 }

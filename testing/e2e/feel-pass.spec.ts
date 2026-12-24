@@ -1,7 +1,7 @@
-// Guy's feel picks (22 Dec): the price check shows in one piece, windows fade
-// shut, tab pages slide in, folds glide, Ctrl+Space keeps one size while you
-// type, tool windows hold their height while they fill, and a dragged window
-// stays solid. Both games where the screen exists in both.
+// Guy's feel picks: the price check shows in one piece, windows fade shut,
+// tab pages slide in, folds glide, Ctrl+Space keeps one size while you type,
+// tool windows hold their height while they fill, and a dragged window stays
+// solid. Both games where the screen exists in both.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
@@ -65,8 +65,14 @@ for (const game of ['poe1', 'poe2'] as const) {
     await overlay.page.addInitScript(FRAMES)
     if (game === 'poe2') await routePoe2(overlay)
     for (let tries = 1; ; tries++) {
-      if (game === 'poe2') await overlay.boot({ game: 'poe2', patch: poe2League })
-      else await overlay.boot()
+      await overlay.boot({
+        game,
+        patch: (config) => {
+          if (game === 'poe2') poe2League(config)
+          // The check that closes on a mouse move has no key by default.
+          Object.assign(config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check'), { hotkey: 'D', hotkeyHold: 'Ctrl', hotkeyLocked: null })
+        }
+      })
       await overlay.priceCheckReady()
       const frames = await framesOf(overlay, () => overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-body-armour-es.txt'))
       // eslint-disable-next-line no-console
@@ -183,10 +189,10 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 }
 
-// The backdrop behind open windows (Guy, 22 Dec): it used to snap on and off.
-// Now it fades in with the window and out with it, while the game gets its
-// focus back at once. Checked by the transition the page starts (a snap starts
-// none); sampling frames can't tell, since a busy frame hides the in-between ones.
+// The backdrop behind open windows: it used to snap on and off. Now it fades in
+// with the window and out with it, while the game gets its focus back at once.
+// Checked by the transition the page starts (a snap starts none); sampling frames
+// can't tell, since a busy frame hides the in-between ones.
 const BACKDROP = () => {
   const w = window as unknown as { __bd?: { start: () => void, stop: () => Array<{ ms: number, to: string }> } }
   let log: Array<{ ms: number, to: string }> = []

@@ -2,7 +2,7 @@
 // magic bases with its mods (to craft or recombine), and the chip turns amber
 // when Magic can't match the ticked prefixes and suffixes.
 import type { Page } from '@playwright/test'
-import { test, expect, pressSearch, pressButton } from './harness'
+import { test, expect, pressSearch, pressButton, pickedMod } from './harness'
 import { poe2Item, routePoe2 } from './poe2-world'
 
 const LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
@@ -33,11 +33,11 @@ test('rare armour: the rarity chip searches magic, then rare, then any', async (
   await pressButton(search)
   await expect.poll(rarity).toBe('nonunique')
 
-  // Guy's pick C1: Normal on a rare searches its base as a white: mods off, item level on.
+  // Normal on a rare searches its base as a white: mods off, item level on.
   await chip.click()
   await expect(chip.locator('span.shown')).toHaveText('Normal')
   await overlay.snap('rare armour as a white base')
-  // The title takes the searched rarity's colour (Guy, 21 Dec).
+  // The title takes the searched rarity's colour.
   const title = panel.locator('.filter-name-label').first()
   await expect(title).toHaveAttribute('data-rarity', 'Normal')
   await pressButton(search)
@@ -79,10 +79,7 @@ test('rare armour: Magic with two prefixes ticked turns the chip amber', async (
   await expect(chip.locator('span.shown')).toHaveText('Magic')
   // Life and Stun and Block Recovery are two prefixes: tick both if they're off.
   for (const text of ['total maximum Life', 'Stun and Block Recovery']) {
-    const row = panel.locator('[data-stat-row]').filter({ hasText: text }).first()
-    await expect(row).toBeVisible()
-    const box = row.locator('.w-pc-check').first()
-    if (await box.locator('.fa-square').count()) await box.click()
+    await pickedMod(panel, text)
   }
   await expect(chip).toHaveClass(/clash/)
   await expect(chip).toHaveAttribute('title', /2 prefixes are ticked/)
@@ -98,8 +95,8 @@ test('uniques have no rarity chip', async ({ overlay }) => {
   await expect(panel.locator('[data-rarity-chip]')).toHaveCount(0)
 })
 
-// Guy's pick B (2026-12-21): a white base opens on Normal, and when few whites
-// are listed one click searches any rarity.
+// A white base opens on Normal, and when few whites are listed one click
+// searches any rarity.
 test('white base: opens on Normal, few whites offers any rarity', async ({ overlay }) => {
   await fakeTrade(overlay.page)
   const searches: any[] = []
@@ -147,8 +144,8 @@ test('PoE 2 white base: opens on Normal, one white listed offers any rarity', as
   expect(rarity()).toBe('nonunique')
 })
 
-// Guy, 22 Dec: "searching tablets, I can't search a normal rarity". Tablets,
-// waystones, charms, relics, flasks and maps get the chip too.
+// "searching tablets, I can't search a normal rarity". Tablets, waystones,
+// charms, relics, flasks and maps get the chip too.
 test('PoE 2 normal tablet: the chip opens on Normal and steps to Magic, Rare, Any', async ({ overlay }) => {
   const trade = await routePoe2(overlay, { listings: [{ amount: 2, currency: 'exalted' }, { amount: 3, currency: 'exalted' }, { amount: 4, currency: 'exalted' }] })
   await overlay.boot({ game: 'poe2' })

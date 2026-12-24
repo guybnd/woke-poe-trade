@@ -1,5 +1,5 @@
-// PoE 2 side of Guy's pick C1 (2026-12-21): Normal on a rare prices its base as
-// a white on trade2. Real item: a PoE 2 rare ring.
+// PoE 2 side of Guy's pick C1: Normal on a rare prices its base as a white on
+// trade2. Real item: a PoE 2 rare ring.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../../helpers/game-data'

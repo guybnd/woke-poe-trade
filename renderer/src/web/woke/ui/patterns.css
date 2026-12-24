@@ -16,15 +16,15 @@
 
 /* The game look's panels are grained, like the game's, never flat. The colour
  * stays the panel's own (theme, app colours, see-through). */
-:root[data-woke-look="game"] :is(.w-surface, [data-w-settings]) {
+:root[data-woke-art] :is(.w-surface, [data-w-settings]) {
   background-image: var(--w-pattern-texture);
   background-position: var(--w-pattern-texture-pos);
 }
 
 /* Profit line items (ui/line-item.ts): the hover actions show on hover or
    focus, laid over the row's right edge on a shaded backing, so they take no
-   room and never move a number (Guy, 2026-11-24). A left-out row stays in
-   place, dimmed, its number struck (pick S1); hover it to count it again. */
+   room and never move a number. A left-out row stays in place, dimmed, its
+   number struck; hover it to count it again. */
 .w-line { position: relative; }
 .w-line-acts { visibility: hidden; position: absolute; right: 0; top: 50%; transform: translateY(-50%); z-index: 2; }
 .w-line:hover .w-line-acts, .w-line:focus-within .w-line-acts, .w-line-acts.w-line-acts-on { visibility: visible; }
@@ -32,15 +32,3 @@
 .w-line-tag { font-size: var(--w-fs-xs); color: var(--w-dim); border: 1px dashed var(--w-line-strong); border-radius: var(--w-r-sm); padding: 0 4px; white-space: nowrap; }
 .w-line:focus-visible { outline: 1px solid var(--w-gold); outline-offset: -1px; }
 
-/* Dragging an item row out to pin it (pins/drag-pin.ts): its name follows the
-   mouse, gold once it's past the window's edge, where letting go pins it. */
-.w-pin-ghost {
-  position: fixed; left: 0; top: 0; z-index: 2000; pointer-events: none;
-  padding: 3px 8px; border-radius: var(--w-r-sm, 4px);
-  background: var(--w-panel, #1b1712); border: 1px dashed var(--w-line-strong, #555);
-  color: var(--w-dim, #aaa); font-family: var(--w-caps-face, serif); font-size: var(--w-fs-md, 13px);
-  box-shadow: var(--w-shadow); white-space: nowrap;
-}
-.w-pin-ghost[data-out] { border: 1px solid var(--w-gold, #c9a45a); color: var(--w-gold-hi, #e2c07a); }
-.w-pin-ghost[data-out]::before { content: "\f08d"; font: var(--fa-font-solid); margin-right: 6px; }
-html.w-pin-dragging, html.w-pin-dragging * { user-select: none !important; }

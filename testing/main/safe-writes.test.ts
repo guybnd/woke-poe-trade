@@ -1,23 +1,19 @@
 // Files main writes whole or not at all, through data-files.ts: the loot
-// filter, the live PoB build, the PoE 2 filter cache, the update note, the
-// Claude link's key and the character record. Real filters and builds from
-// both games.
+// filter, the live PoB build, the PoE 2 filter cache, the update note
+// and the character record. Real filters and builds from both games.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import zlib from 'zlib'
 import { site } from '../fake-host/stubs/electron'
-import { defaultFilterDir, listFilters, readFilter, writeFilter } from '../../main/src/woke/loot-filter'
+import { defaultFilterDir, filterUnlisted, listFilters, readFilter, writeFilter } from '../../main/src/woke/loot-filter'
 import { LIVE_FOLDER, saveLiveBuild } from '../../main/src/woke/pob-builds'
-import { cachedNeverSink2, downloadNeverSink2, readNeverSink2 } from '../../main/src/woke/poe2/neversink'
 import { pointPobAtBuild } from '../../main/src/woke/pob-launch'
 import { pobFlavour } from '../../main/src/woke/pob-game'
 import { takeUpdateNote, writeUpdateNote } from '../../main/src/woke/rollback'
-import { initClaudeLink } from '../../main/src/woke/claude-link'
 import { fileStore } from '../../main/src/woke/personal/character-sync'
 import type { CharacterSnapshot } from '../../main/src/woke/personal/character-sync'
-import { LEVELS } from '../../main/src/woke/neversink'
 import { setActiveGame, type Game } from '../../main/src/woke/game'
 
 const FIXTURES = path.join(__dirname, '../fixtures')
@@ -57,6 +53,29 @@ for (const game of ['poe1', 'poe2'] as const) {
       expect((await readFilter({ name: 'Woke.filter' })).text).toBe(text)
       expect((await listFilters({})).files.map(f => f.name)).toEqual(['Woke.filter'])
       expect(fs.readdirSync(dir)).toEqual(['Woke.filter'])
+    })
+
+    it('remembers a file made while the game ran, until that game closes or lists it', async () => {
+      const file = path.join(userData(), 'apt-data', 'woke-new-filters.json')
+      const madeAt = 1_000_000
+      const note = () => {
+        fs.mkdirSync(path.dirname(file), { recursive: true })
+        fs.writeFileSync(file, JSON.stringify({ [path.join(defaultFilterDir(), 'Woke.filter').toLowerCase()]: madeAt }))
+      }
+      const ask = async (start: number | null, listed?: boolean) => (await filterUnlisted({ name: 'Woke.filter', listed }, async () => start)).unlisted
+      note()
+      expect(await ask(madeAt - 1)).toBe(true)
+      // Windows won't say when it started: keep the reminder.
+      expect(await ask(NaN)).toBe(true)
+      expect((await filterUnlisted({ name: 'Other.filter' }, async () => 0)).unlisted).toBe(false)
+      // Started after the file was made, or not running: it lists it.
+      expect(await ask(madeAt + 1)).toBe(false)
+      expect(await ask(madeAt - 1)).toBe(false)
+      note()
+      expect(await ask(null)).toBe(false)
+      note()
+      expect(await ask(madeAt - 1, true)).toBe(false)
+      expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({})
     })
 
     // A folder that isn't there is a wrong folder: the game would never see a
@@ -132,34 +151,6 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 }
 
-// PoE 2's filter releases, answered from the fixtures.
-const levelTexts = LEVELS.map(name => gunzip('filters', 'neversink2-1.0', `${name}.filter.gz`))
-const filterSite = (url: string) => {
-  if (url.includes('api.github.com')) return { status: 200, body: JSON.stringify({ tag_name: '1.0' }) }
-  const level = LEVELS.findIndex(name => decodeURIComponent(url).endsWith(`- ${name}.filter`))
-  return level < 0 ? null : { status: 200, body: levelTexts[level] }
-}
-
-describe("poe2: the filter author's levels", () => {
-  it('are cached whole, one file a level', async () => {
-    site.reply = filterSite
-    const { version } = await downloadNeverSink2({})
-    expect(await cachedNeverSink2()).toEqual([version])
-    for (let level = 0; level < LEVELS.length; level++) {
-      expect((await readNeverSink2({ version, level })).text).toBe(levelTexts[level])
-    }
-    const dir = path.join(userData(), 'woke', 'neversink-poe2', version, 'DEFAULT')
-    expect(fs.readdirSync(dir).sort()).toEqual(LEVELS.map(l => `${l}.filter`).sort())
-  })
-
-  it('wait while another program holds one', async () => {
-    site.reply = filterSite
-    vi.spyOn(fs.promises, 'rename').mockRejectedValueOnce(busy())
-    const { version } = await downloadNeverSink2({})
-    expect((await readNeverSink2({ version, level: 0 })).text).toBe(levelTexts[0])
-  })
-})
-
 describe('small files kept beside the settings', () => {
   const aptData = () => path.join(userData(), 'apt-data')
 
@@ -169,20 +160,6 @@ describe('small files kept beside the settings', () => {
     expect(takeUpdateNote('1.330.46')).toEqual({ shown: '1.330.46', failed: null })
     expect(takeUpdateNote('1.330.46')).toEqual({ shown: null, failed: null })
     expect(fs.readdirSync(aptData())).toEqual([])
-  })
-
-  it("the Claude link's new key is the one on disk", async () => {
-    const ops = new Map<string, (args: unknown) => Promise<unknown>>()
-    initClaudeLink({
-      server: { sendEventTo () {} } as never,
-      logger: { write () {} } as never,
-      op: async () => null,
-      register: ((op: string, fn: never) => { ops.set(op, fn) }) as never
-    })
-    await ops.get('claude-link-new-key')!({})
-    const { token } = JSON.parse(fs.readFileSync(path.join(aptData(), 'woke-claude-link.json'), 'utf8'))
-    expect(token).toMatch(/^[\w-]{32}$/)
-    expect(fs.readdirSync(aptData())).toEqual(['woke-claude-link.json'])
   })
 
   it('the character record is written over whole', async () => {

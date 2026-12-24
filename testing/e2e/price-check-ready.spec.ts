@@ -1,5 +1,5 @@
-// The price check is ready before the first key press (Guy, 23 Dec): drawn
-// within 150 ms of it, the first time too. The time itself is measured in
+// The price check is ready before the first key press: drawn within 150 ms of
+// it, the first time too. The time itself is measured in
 // perf/price-check-open.spec.ts; this holds what makes the first one quick:
 // hidden sample items drawn after launch, so it has no code left to load. That
 // nothing holds the drawn window back is renderer/test/woke/one-piece.test.ts.
@@ -10,7 +10,7 @@ import { ANNUL, poe2Item, poe2League, routePoe2 } from './poe2-world'
 test.describe.configure({ mode: 'parallel' })
 
 const ROOT = '[data-wm-type="price-check"]'
-const ASKS = /\/api\/trade2?\/(search|fetch|exchange)\/|poeprices|\/character-window\//
+const ASKS = /\/api\/trade2?\/(search|fetch|exchange)\/|\/character-window\//
 
 // The length of the window's fade-in, as it starts.
 const FADE = (root: string) => {
@@ -61,7 +61,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     expect(asked).toEqual([])
     expect(await page.evaluate(() => (window as unknown as { __seen: number }).__seen), 'frames it could be seen or clicked').toBe(0)
     await expect(page.locator('#price-window')).toBeHidden()
-    await expect(page.locator(`${ROOT} [data-pc-mod]`), 'no sample left behind').toHaveCount(0)
+    await expect(page.locator(`${ROOT} [data-stat-row]`), 'no sample left behind').toHaveCount(0)
   })
 
   // The samples' parts closed whatever tooltip was up as they were taken down.

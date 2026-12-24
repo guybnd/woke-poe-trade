@@ -19,13 +19,13 @@ Woke PoE Trade is an overlay for Path of Exile 1, built on [Awakened PoE Trade](
 | `Client.txt` (read only) | Zones, trade whispers, deaths for the run timer, trades and farming | `main/src/host-files/GameLogWatcher.ts` |
 | Folders you choose | Reading PoB builds and loot filters; writing only a loot filter you edit or a build you import | `main/src/woke/pob-builds.ts`, `loot-filter.ts` |
 | Local server on 127.0.0.1:8585 | The overlay page talks to the app. Requests from other web pages and other host names are refused | `main/src/server.ts`, `main/src/host-files/request-guard.ts` |
-| Your stash tabs, only if you turn it on | The stash reader (Settings › Modules › Economy › Net worth, off by default) reads your own stash tabs from pathofexile.com for the Net worth window. You sign in inside the app; the login cookie stays in the app's own cookie store, is never shown, copied or put in a crash report, and is removed when you turn it off | `main/src/woke/personal/` |
+| Your stash tabs, only once you sign in | The stash reader (Net worth; its switch is in Settings › Modules › Economy) sends nothing until you sign in to pathofexile.com, then reads your own stash tabs from pathofexile.com for the Net worth window. You sign in inside the app; the login cookie stays in the app's own cookie store, is never shown, copied or put in a crash report, and is removed when you sign out or turn it off | `main/src/woke/personal/` |
 
 Nothing is sent to the developer: no telemetry, analytics or accounts. Crash reports are written to `%APPDATA%\woke-poe-trade\crash-reports`; Report opens a pre-filled GitHub issue with your Windows user name removed, which you read and send yourself.
 
 ## Network
 
-The app fetches from, or opens pages of, only the sites a tool you switched on needs: pathofexile.com, poe.ninja, poeprices.info, poelab.com, wealthyexile.com, poewiki.net, poedb.tw, craftofexile.com, poe.how, pathofkalandra.com, pobb.in and pastebin.com (when you import a build), and GitHub (app updates, item data from this repository's `master`, NeverSink filters, GGG's atlas tree export).
+The app fetches from, or opens pages of, only the sites a tool you switched on needs: pathofexile.com, poe.ninja, poelab.com, wealthyexile.com, poewiki.net, poedb.tw, craftofexile.com, poe.how, pathofkalandra.com, pobb.in and pastebin.com (when you import a build), and GitHub (app updates, item data from this repository's `master`, NeverSink filters, GGG's atlas tree export).
 
 Pages from other sites (lab, Wealthy Exile, the trade site, the wiki) open in sandboxed `<webview>` tags: no Node.js, no preload, no permissions beyond copying text, no popups, and no navigation to anything but web pages (`main/src/woke/web-guard.ts`). Links leave the app only as http(s) addresses.
 

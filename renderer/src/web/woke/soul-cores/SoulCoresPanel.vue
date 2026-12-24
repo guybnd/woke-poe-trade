@@ -3,7 +3,7 @@
     <WPanel :title="config.wmTitle || 'Soul cores'" :updated="pricesTs" :fresh-min="70" :stale-min="180" width="50rem" resizable>
       <template #toolbar>
         <div :class="$style.bar">
-        <!-- Guy's pick soul-cores A: each core with its art and price. -->
+        <!-- Each core with its art and price. -->
         <span class="w-seg" :class="$style.cores">
           <button v-for="c in coreOptions" :key="c.id" v-item-tip="{ name: c.name }" type="button" :aria-pressed="c.id === core" :data-soul-core="c.id"
             @click="pickCore(c.id)">
@@ -41,7 +41,7 @@
             <span class="text-right w-num w-dim">{{ pct(r.result.badChance) }}</span>
             <span class="text-right w-num">{{ r.result.profitChance == null ? '' : pct(r.result.profitChance) }}</span>
             <WPrice :chaos="r.result.average" :divine="divine" class="text-right" />
-            <!-- Guy's pick soul-table A: the shared price text, in the player's unit. -->
+            <!-- The shared price text, in the player's unit. -->
             <WPrice v-if="r.result.profit == null" :chaos="null" class="text-right" />
             <span v-else class="text-right w-num" :class="[tone(r.result.profit), $style.signed]" data-soul-vs><WPriceText :text="signed(r.result.profit)" /></span>
           </div>
@@ -52,7 +52,7 @@
               <WPrice v-if="o.chaos != null" :chaos="o.chaos" :divine="divine" class="text-right" />
               <span v-else class="text-right w-faint" :title="`Under ${MIN_LISTINGS} poe.ninja listings: counted as 0`" data-soul-thin>·</span>
             </div>
-            <!-- Guy's pick soul-rolls A: the rest in a fold, bad supports as red chips. -->
+            <!-- The rest in a fold, bad supports as red chips. -->
             <WFoldHead v-if="rolls.more" v-model="moreOpen" :class="$style.more" data-soul-more>
               +{{ rolls.more }} more
             </WFoldHead>
@@ -78,9 +78,9 @@
 
 <script setup lang="ts">
 // Soul cores (PoE 1): which skill gems pay most when imbued with each Soul
-// Core, by average profit with the chance to profit beside it (Guy's pick
-// H3). The supports that fit come from the game's files; the odds are the
-// community estimate in imbue.ts; prices are poe.ninja's.
+// Core, by average profit with the chance to profit beside it. The supports
+// that fit come from the game's files; the odds are the community estimate
+// in imbue.ts; prices are poe.ninja's.
 import { computed, inject, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'

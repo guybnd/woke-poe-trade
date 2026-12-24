@@ -1,0 +1,1 @@
+- Price check: the Harvest swap button on mods, its Flip tab and its settings are gone.

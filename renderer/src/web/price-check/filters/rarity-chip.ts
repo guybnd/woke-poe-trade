@@ -26,9 +26,9 @@ export function rarityStepsFor (item: Pick<ParsedItem, 'category'>): Step[] {
   return item.category && MAGIC_ONLY_OR_UNIQUE_ITEM.has(item.category) ? NO_RARE : RARITY_STEPS
 }
 
-// The chip's orb shows the step (Guy, 21 Dec): Chaos for Any, Scouring for Normal,
-// Alteration for Magic, Alchemy for Rare. PoE 2 has no Scouring or Alteration:
-// Annulment and Transmutation stand in.
+// The chip's orb shows the step: Chaos for Any, Scouring for Normal, Alteration
+// for Magic, Alchemy for Rare. PoE 2 has no Scouring or Alteration: Annulment and
+// Transmutation stand in.
 const STEP_ICON: Record<RarityStep, [poe1: string, poe2: string]> = {
   nonunique: ['Chaos Orb', 'Chaos Orb'],
   normal: ['Orb of Scouring', 'Orb of Annulment'],

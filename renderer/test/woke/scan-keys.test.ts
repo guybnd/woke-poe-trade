@@ -1,11 +1,10 @@
-// Alt + C is the crafter, Alt + V the screen scans (Guy, 2026-12-17): fresh
-// installs get them, old default keys move once, keys you set stay.
+// Alt + C is the crafter, Alt + V the screen scans: fresh installs get
+// them, keys you set stay.
 import { describe, it, expect } from 'vitest'
 import { initCraftWidget, moveCraftKey } from '@/web/woke/craft/widget'
 import { addEssenceScanWidget } from '@/web/woke/essence-scan/widget'
-import { addRuneshapeScanWidget, moveRuneshapeKeys } from '@/web/woke/runeshape/widget'
-import type { RuneshapeScanWidget } from '@/web/woke/runeshape/widget'
-import { SCAN_KEY, keysTakenOutsideScans, moveToScanKey } from '@/web/woke/shared/scan-key'
+import { addRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
+import { SCAN_KEY, keysTakenOutsideScans } from '@/web/woke/shared/scan-key'
 
 describe('the crafter on Alt + C', () => {
   it('is Alt + C on a fresh install', () => {
@@ -65,40 +64,6 @@ describe('the scans on Alt + V', () => {
     const config = { widgets: [{ wmId: 1, wmType: 'woke-craft', hotkey: 'Alt + Q' }] as object[] }
     addRuneshapeScanWidget(config, null)
     expect((config.widgets[1] as { scanHotkey: string | null }).scanHotkey).toBeNull()
-  })
-
-  it('Expedition Solver (dev builds) moves once: Alt + Q reads, the mode loses its key; a chosen or used key stays', () => {
-    const fromU = { hotkey: 'Alt + U' } as unknown as RuneshapeScanWidget
-    moveRuneshapeKeys(fromU, [])
-    expect([fromU.hotkey, fromU.scanHotkey]).toEqual([null, 'Alt + Q'])
-    // The earlier split (Alt + Q mode, Alt + V read): Alt + Q reads.
-    const split = { hotkey: 'Alt + Q', scanHotkey: 'Alt + V' } as unknown as RuneshapeScanWidget
-    moveRuneshapeKeys(split, [])
-    expect([split.hotkey, split.scanHotkey]).toEqual([null, 'Alt + Q'])
-    // Once: keys set after it stay.
-    split.hotkey = 'Alt + Q'
-    split.scanHotkey = 'F5'
-    moveRuneshapeKeys(split, [])
-    expect([split.hotkey, split.scanHotkey]).toEqual(['Alt + Q', 'F5'])
-    const mine = { hotkey: 'F4', scanHotkey: 'F6' } as unknown as RuneshapeScanWidget
-    moveRuneshapeKeys(mine, [])
-    expect([mine.hotkey, mine.scanHotkey]).toEqual(['F4', 'F6'])
-    const busy = { hotkey: 'Alt + V', scanHotkey: null } as unknown as RuneshapeScanWidget
-    moveRuneshapeKeys(busy, ['Alt + Q'])
-    expect([busy.hotkey, busy.scanHotkey]).toEqual(['Alt + V', null])
-  })
-
-  it('old defaults move once (Essence Alt + E, Runeshape Alt + U); a chosen key stays', () => {
-    const essence = { hotkey: 'Alt + E' as string | null }
-    const rune = { hotkey: 'Alt + U' as string | null }
-    const mine = { hotkey: 'Ctrl + F2' as string | null }
-    moveToScanKey(essence, 'Alt + E', [])
-    moveToScanKey(rune, 'Alt + U', [])
-    moveToScanKey(mine, 'Alt + E', [])
-    expect([essence.hotkey, rune.hotkey, mine.hotkey]).toEqual(['Alt + V', 'Alt + V', 'Ctrl + F2'])
-    const busy = { hotkey: 'Alt + E' as string | null }
-    moveToScanKey(busy, 'Alt + E', ['Alt + V'])
-    expect(busy.hotkey).toBe('Alt + E')
   })
 
   it('counts every key but the scans\' own as taken', () => {

@@ -1,4 +1,4 @@
-// Price check on PoE 2's trade site (price-check/trade/poe2-trade.ts, WOKEPOET-732).
+// Price check on PoE 2's trade site (price-check/trade/poe2-trade.ts).
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, fixtureFiles, parseItem } from '../helpers/game-data'

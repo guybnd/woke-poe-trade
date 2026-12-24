@@ -1,4 +1,4 @@
-// The Alt+F card's price box (CurrencyCard.vue): what leaving it does.
+// A Loot row's price box (CurrencyCard.vue): what leaving it does.
 // It opens on the price rounded to 3 figures, so leaving it as it opened
 // (blur or Enter) changes nothing: it never pins the rounded price over
 // poe.ninja's. Typing poe.ninja's exact price is poe.ninja's again.

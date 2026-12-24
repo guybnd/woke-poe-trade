@@ -1,11 +1,11 @@
-// The trade allowance (WOKEPOET-942, Guy's picks D2 / A2 / L2 and his item
-// type chart with Exclude): the price check's thin bar past half, its hover
-// card by tool and item type, the lockout error that says why, and in PoE 2
-// the stash sync's Exclude and Pause sync, and the Net worth meter. The
-// fixture proxy stands in for main's own, so the spec feeds the store the
-// trade site's real headers (as of 8 Dec) itself.
+// The trade allowance (Guy's picks D2 / A2 / L2 and his item type chart
+// with Exclude): the price check's thin bar past half, its hover card by
+// tool and item type, the lockout error that says why, and in PoE 2 the
+// stash sync's Exclude and Pause sync, and the Net worth meter. The fixture
+// proxy stands in for main's own, so the spec feeds the store the trade
+// site's real headers (as of 8 Dec) itself.
 import type { Page } from '@playwright/test'
-import { test, expect, type FakeApp, pressSearch } from './harness'
+import { test, expect, type FakeApp, pressSearch, signInStash } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
 const FETCH = (hits: number) => ({ 'x-rate-limit-policy': 'trade-fetch-request-limit', 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '12:4:60,100:300:300', 'x-rate-limit-ip-state': `2:4:0,${hits}:300:0` })
@@ -94,9 +94,7 @@ test('PoE 2: Exclude a stash sync type and Pause sync from the card; the Net wor
     await overlay.widget('menu').locator('.fa-cog').click()
     const settings = overlay.widget('settings')
     await settings.getByText('All modules', { exact: true }).first().click()
-    await settings.getByRole('switch', { name: 'Net worth' }).click()
-    await settings.getByRole('button', { name: 'Turn on' }).click()
-    await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+    await signInStash(settings)
     // The rows above can still be settling: a press that slid off the switch is tried again.
     const confirmOn = settings.locator('[data-poe2-stash-confirm-on]')
     await expect(async () => {

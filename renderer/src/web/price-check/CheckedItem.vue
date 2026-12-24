@@ -1,15 +1,21 @@
 <template>
-  <!-- woke: in PoE mode the rows wait for its code (one chunk), so they never redraw from Standard.
-       If that code fails to load, Rows (poeKitFailed) rather than an empty window. -->
-  <div v-if="show && (!poeMode || poeOn || poeKitFailed)" class="p-4 layout-column min-h-0">
-    <!-- woke: the first thing in the window: an exchange item's cached poe.ninja card, or the bulk
-         card (TradeBulk puts it here). No price row for single items: people price check anyway
-         (WOKEPOET-933, Guy, Dec 5). -->
+  <!-- woke: the rows' code is one chunk (window-style.ts): the window's body waits for it.
+       If it fails to load, the window says so rather than staying empty. -->
+  <div v-if="show && !poeKit && poeKitFailed" class="p-4">
+    <div :class="$style.retired" data-price-load-failed>
+      <span :class="$style.retiredHead">The price check didn't load</span>
+      Reload the overlay, then check the item again. If this keeps happening, restart the app.
+      <button type="button" class="btn mt-2 block" @click="reloadPage">Reload</button>
+    </div>
+  </div>
+  <div v-else-if="show && poeKit" class="p-4 layout-column min-h-0">
+    <!-- woke: the first thing in the window: an exchange item's cached poe.ninja card.
+         No price row for single items: people price check anyway. -->
     <div ref="verdictSlot" class="w-pc-verdict-slot" :class="{ 'w-pc-results-stale': resultsDimmed }">
       <woke-ninja-verdict v-if="ninjaVerdictShown" :item="item" :filters="itemFilters" :api="tradeAPI" />
     </div>
-    <!-- woke: an item the trade site no longer lists (PoE 1's old scarabs and fragments, Guy's pick B,
-         2026-12-20): said plainly, and nothing searches. -->
+    <!-- woke: an item the trade site no longer lists (PoE 1's old scarabs and fragments): said
+         plainly, and nothing searches. -->
     <p v-if="retired" :class="$style.retired" data-retired-item>
       <span :class="$style.retiredHead">Retired item</span>
       The trade site no longer lists it, so there is nothing to search.
@@ -19,8 +25,8 @@
       :filters="itemFilters"
       :stats="itemStats"
       :item="item">
-      <!-- woke: poe.ninja's mark, icon only (pick N1): the price and change in its hover, a click opens
-           the chart. Before a search it's PriceTrend's; after, PriceVerdict's (teleported in here). -->
+      <!-- woke: poe.ninja's mark, icon only: the price and change in its hover, a click opens the
+           chart. Before a search it's PriceTrend's; after, PriceVerdict's (teleported in here). -->
       <template #ninja>
         <price-trend v-if="showTrendCard" inline
           :item="item"
@@ -31,36 +37,24 @@
         <woke-dust-chip v-if="item.dustEquivalent" :amount="item.dustEquivalent" />
         <woke-dust-verdict-chip v-if="item.dustEquivalent" :item="item" />
       </template>
-      <template #build><woke-build-fit-chip :item="item" /></template>
       <woke-filter-verdict-chip :item="item" />
       <woke-deck-verdict-chip v-if="item.info.refName === 'Stacked Deck'" :item="item" />
-      <!-- woke: Vaal it? on a max-level 20% one of this gem; outcomes on hover (Guy's pick V3, 2026-11-21). -->
+      <!-- woke: Vaal it? on a max-level 20% one of this gem; outcomes on hover. -->
       <woke-vaal-chip v-if="isGem && tradeAPI === 'trade'" :item="item" :league="itemFilters.trade.league" />
       <!-- woke: Imbue it? which Soul Core pays on this gem (PoE 1 only: PoE 2 has no imbuing). -->
       <woke-imbue-chip v-if="isGem && !isPoe2 && tradeAPI === 'trade'" :item="item" />
-      <!-- woke: Roll presets, High roll and Base price are PoE 1 only (PoE 2 gaps pick A, 2026-12-01). -->
+      <!-- woke: Roll presets, High roll and Base price are PoE 1 only. -->
       <woke-high-roll-chip v-if="!isPoe2 && item.rarity === 'Unique'" :item="item" :stats="itemStats" @search="searchAfterPreset" />
-      <!-- woke: a unique: what 6-link, 5-link, Corrupted, Foil, Foulborn (PoE 2: Corrupted, sockets)
-           copies sell for against a plain one; a chip's click searches that version (WOKEPOET-901, pick A). -->
-      <template v-if="item.rarity === 'Unique'" #versions>
-        <woke-unique-premiums :item="item" :league="itemFilters.trade.league" :searched="searched"
-          :filters="itemFilters" :stats="itemStats" @search="searchAfterPreset" />
-      </template>
       <woke-base-ninja-chip v-if="!isPoe2 && item.rarity !== 'Unique'" :item="item" :league="itemFilters.trade.league" @search="rollPresets?.runBase()" />
     </filter-name>
     <!-- woke: poe.ninja's chart, under the name line whose mark opened it (PriceVerdict puts it here). -->
     <div ref="chartSlot" class="w-pc-chart-slot" :class="{ 'w-pc-results-stale': resultsDimmed }" />
-    <!-- woke: before a search, the same mark opens poe.ninja's 7-day card here. poeprices' guess shows
-         only with its setting on (off by default). -->
-    <template v-if="!wokeVerdictShown">
-      <price-prediction v-if="showPredictedPrice" class="mb-4"
-        :item="item" />
-      <price-trend v-else-if="ninjaCardOpen && !ninjaVerdictShown"
-        :item="item"
-        :filters="itemFilters" />
-    </template>
+    <!-- woke: before a search, the same mark opens poe.ninja's 7-day card here. -->
+    <price-trend v-if="!wokeVerdictShown && ninjaCardOpen && !ninjaVerdictShown"
+      :item="item"
+      :filters="itemFilters" />
     <woke-map-strip v-if="!isPoe2" :item="item" :stats="itemStats" :filters="itemFilters" :worth="isNightmareMap" :add-mods="!presets.some(p => p.active && p.id === 'filters.preset_bulk')" class="mb-2">
-      <!-- woke: a Nightmare Map's worth sits under the map section (Guy's pick A, 2026-11-21). -->
+      <!-- woke: a Nightmare Map's worth sits under the map section. -->
       <template v-if="isNightmareMap" #worth><woke-nightmare-strip :item="item" /></template>
     </woke-map-strip>
     <!-- woke: PoE 2 waystones and precursor tablets (map-mods/poe2, its own chunk). -->
@@ -91,7 +85,7 @@
       @preset="selectPreset"
       @submit="doSearch = true">
       <template #rolls>
-        <woke-roll-presets v-if="!isPoe2" ref="rollPresets" :stats="rowStats" :item="item" :filters="itemFilters" :league="itemFilters.trade.league" @apply="searchAfterPreset" />
+        <woke-roll-presets v-if="!isPoe2" ref="rollPresets" :stats="rowStats" :item="item" :filters="itemFilters" @apply="searchAfterPreset" />
       </template>
     </filters-block>
     <!-- woke: over the old results' toolbar, so the listings stay where they are. -->
@@ -105,7 +99,7 @@
       <button v-if="canSearchBulk" class="btn ml-1 mr-auto whitespace-nowrap" data-search-bulk
         title="Search, then show only sellers with 2 or more copies at one price. Loads more listings (up to 100) if fewer than 10 sellers show."
         @click="cancelSearchHover(); searchBulk()">Search bulk</button>
-      <!-- woke: maps on the bulk exchange: each seller once with their stock (WOKEPOET-523). One exchange search, on the click. -->
+      <!-- woke: maps on the bulk exchange: each seller once with their stock. One exchange search, on the click. -->
       <button v-if="mapEx" class="btn ml-1 whitespace-nowrap" :class="{ 'mr-auto': !canSearchBulk }" data-search-exchange
         :title="exchangeTitle" @click="cancelSearchHover(); searchExchange()">Exchange</button>
       <!-- woke: TradeListing says here whether the old results were filtered here or need a search. -->
@@ -113,17 +107,9 @@
       <trade-links v-if="tradeAPI === 'trade'"
         :get-link="makeTradeLink" :suggest-name="() => proposeSearchName(item, itemStats)" />
     </div>
-    <!-- woke: the Flip tab, only for items with a mod a swap can change. It searches only on a click. -->
-    <!-- woke: the picked tab sits a few px higher by design, which the layout gate's row check can read as a wrap. -->
-    <w-tabs v-if="showFlipTab" class="mt-2" data-layout-ok="two tabs; the picked one is raised by design, never wrapped"
-      :model-value="swap.view.value"
-      :options="[{ value: 'results', label: 'Results' }, { value: 'flip', label: 'Flip', count: swap.candidates.value.length }]"
-      @update:model-value="v => { swap.view.value = v as 'results' | 'flip' }" />
-    <woke-swap-flip v-if="showFlipTab && swap.view.value === 'flip'" :swap="swap" />
     <!-- woke: shows the last search until the next one, however the filters change meanwhile. -->
     <trade-listing
       v-if="tradeAPI === 'trade' && searched && !exchangeView"
-      v-show="!(showFlipTab && swap.view.value === 'flip')"
       ref="tradeService"
       :filters="searched.filters"
       :stats="searched.stats"
@@ -159,7 +145,7 @@
       {{ t('item.complexity_hint') }}
     </p>
     <stack-value :filters="itemFilters" :item="item"/>
-    <!-- woke: upstream's Patreon box is gone from the price check; Settings › Credits thanks Awakened PoE Trade, poe.ninja and poeprices. -->
+    <!-- woke: upstream's Patreon box is gone from the price check; Settings › Credits thanks Awakened PoE Trade and poe.ninja. -->
   </div>
 </template>
 
@@ -167,8 +153,9 @@
 import { defineComponent, PropType, watch, ref, nextTick, computed, provide, inject, shallowRef, onUnmounted, ComponentPublicInstance, toRaw } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
 import { isWarmItem } from '@/web/price-check/warm-state'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { ItemRarity, ItemCategory, ParsedItem } from '@/parser'
+import { failureReason } from '@/parser/Parser'
 import { uiTrace } from '../woke/app/ui-trace'
 import TradeListing from './trade/TradeListing.vue'
 import TradeLinks from './trade/TradeLinks.vue'
@@ -177,12 +164,10 @@ import { apiToSatisfySearch, getTradeEndpoint } from './trade/common'
 import PriceTrend from './trends/PriceTrend.vue'
 import FiltersBlock from './filters/FiltersBlock.vue'
 import { createPresets } from './filters/create-presets'
-import PricePrediction from './price-prediction/PricePrediction.vue'
 import StackValue from './expected-value/StackValue.vue'
 import WokeRollPresets from '@/web/woke/price-insight/RollPresets.vue'
 import WokeFilterVerdictChip from '@/web/woke/loot-filter/FilterVerdictChip.vue'
 import FilterName from './filters/FilterName.vue'
-import { provideSwap } from '@/web/woke/harvest-swap/useSwap'
 import { provideStatActions } from '@/web/woke/price-insight/stat-actions'
 import { applyConquestPick, conquestPick } from '@/web/woke/related-family/conquest-pick'
 import { applyTickPrefs } from '@/web/woke/price-insight/tick-prefs'
@@ -190,7 +175,6 @@ import { applyMagicBase } from '@/web/woke/price-insight/magic-base'
 import { implicitTable } from '@/web/woke/price-insight/eldritch-listing'
 import { refillEldritchRows } from '@/web/woke/price-insight/eldritch-refill'
 import { provideCatalystFilter } from '@/web/woke/price-insight/catalyst-filter'
-import { WTabs } from '@/web/woke/ui'
 import { CATEGORY_TO_TRADE_ID, createTradeRequest } from './trade/pathofexile-trade'
 import { forActiveGame, tradeSitePath } from './trade/poe2-trade'
 import { isPoe2Data } from '@/assets/data'
@@ -202,17 +186,17 @@ import type { ResultsState } from '@/web/woke/price-insight/local-filter'
 // woke: loaded with the first search, not at startup (the startup JS budget).
 type LocalFilter = typeof import('@/web/woke/price-insight/local-filter')
 const loadLocalFilter = () => import('@/web/woke/price-insight/local-filter')
-import { AppConfig } from '@/web/Config'
+import { AppConfig, saveConfig } from '@/web/Config'
 import { poe2DefaultCurrency } from './trade/poe2-currency'
 import { isModuleOn, isWidgetTypeOn } from '@/web/woke/modules'
 import { FilterOrGroup, FilterPreset, ItemFilters } from './filters/interfaces'
 import { PriceCheckWidget } from '../overlay/interfaces'
 import { useLeagues } from '@/web/background/Leagues'
-import { priceView, ninjaCardOpen } from '@/web/woke/price-insight/view'
+import { ninjaCardOpen } from '@/web/woke/price-insight/view'
 import { holdBulkSearch, fixedPriceItem, isUnidUniqueJewel, isUnidVariableUnique, isPoe2UnidUnique, chaosOrbRow } from '@/web/woke/price-insight/ninja-first'
 import { exactDetailsId } from './trends/getDetailsId'
 import { usePoeninja } from '@/web/background/Prices'
-import { poeMode, poeOn, poeKitFailed, loadPoeKit } from '@/web/woke/price-insight/window-style'
+import { poeKit, poeKitFailed, loadPoeKit } from '@/web/woke/price-insight/window-style'
 
 const SEARCH_HOVER_MS = 150
 
@@ -225,8 +209,6 @@ export default defineComponent({
     WokePoe2ExpeditionStrip: lazyPart(() => import('@/web/woke/map-mods/poe2/Poe2ExpeditionStrip.vue')),
     WokeListedPriceBar: lazyPart(() => import('@/web/woke/net-worth/ListedPriceBar.vue')),
     WokeValdoStrip: lazyPart(() => import('@/web/woke/valdo/ValdoStrip.vue')),
-    // Loads when the Flip tab is first opened.
-    WokeSwapFlip: lazyPart(() => import('@/web/woke/harvest-swap/SwapFlip.vue')),
     WokeGemVersions: lazyPart(() => import('@/web/woke/gem-versions/GemVersions.vue')),
     WokeVaalChip: lazyPart(() => import('@/web/woke/gem-versions/VaalChip.vue')),
     WokeImbueChip: lazyPart(() => import('@/web/woke/soul-cores/ImbueChip.vue')),
@@ -235,21 +217,16 @@ export default defineComponent({
     WokeTempleStrip: lazyPart(() => import('@/web/woke/special-items/TempleStrip.vue')),
     WokeCardDrops: lazyPart(() => import('@/web/woke/card-drops/CardDrops.vue')),
     WokeNightmareStrip: lazyPart(() => import('@/web/woke/boss-runs/NightmareStrip.vue')),
-    // The poe.ninja verdict before an exchange search (WOKEPOET-479).
+    // The poe.ninja verdict before an exchange search.
     WokeNinjaVerdict: lazyPart(() => import('@/web/woke/price-insight/NinjaVerdict.vue')),
-    WTabs,
     // woke: chips for a few kinds of item load with their first check (the startup JS budget).
     WokeDustChip: lazyPart(() => import('@/web/woke/price-insight/DustChip.vue')),
     WokeDustVerdictChip: lazyPart(() => import('@/web/woke/disenchant/DustVerdictChip.vue')),
     WokeRollPresets,
-    // Loaded on the first check: out of startup (it brings the build model).
-    WokeBuildFitChip: lazyPart(() => import('@/web/woke/pob-builds/BuildFitChip.vue')),
-    WokeUniquePremiums: lazyPart(() => import('@/web/woke/price-insight/UniquePremiums.vue')),
     WokeHighRollChip: lazyPart(() => import('@/web/woke/price-insight/HighRollChip.vue')),
     WokeBaseNinjaChip: lazyPart(() => import('@/web/woke/price-insight/BaseNinjaChip.vue')),
     WokeFilterVerdictChip,
     WokeDeckVerdictChip: lazyPart(() => import('@/web/woke/stacked-decks/DeckVerdictChip.vue')),
-    PricePrediction,
     TradeListing,
     // woke: only exchange items need it, so it loads when one is checked (startup JS budget).
     TradeBulk: lazyPart(() => import('./trade/TradeBulk.vue')),
@@ -331,12 +308,11 @@ export default defineComponent({
       return itemStats.value.some(onStrip) ? itemStats.value.filter(s => !onStrip(s)) : itemStats.value
     })
     const doSearch = ref(false)
-    // woke: chaos for divines trades in the game's Currency Exchange; the trade site's
-    // offers are mostly stray "1 div per chaos" notes, so a Chaos Orb never searches
-    // there (Guy's pick Z, WOKEPOET-768). Sync, so no search starts in between.
-    // Only while poe.ninja's verdict shows instead (ninjaHolds): with poe.ninja first off, or
-    // another league than poe.ninja's, a Chaos Orb searches as before.
-    // woke: PoE 1's exchange items the trade site dropped (items.ndjson tradeRetired,
+    // woke: chaos for divines trades in the game's Currency Exchange; the trade site's offers
+    // are mostly stray "1 div per chaos" notes, so a Chaos Orb never searches there. Sync, so
+    // no search starts in between. Only while poe.ninja's verdict shows instead (ninjaHolds):
+    // with poe.ninja first off, or another league than poe.ninja's, a Chaos Orb searches as
+    // before. woke: PoE 1's exchange items the trade site dropped (items.ndjson tradeRetired,
     // scripts/trade-retired.mjs): no search at all, the window says it's retired.
     const retired = computed(() => isRetiredItem(props.item, leagues.selectedId.value))
     const noLiveSearch = computed(() => props.warm || retired.value || (widget.value.wokeNinjaFirst !== false &&
@@ -348,11 +324,11 @@ export default defineComponent({
     }
     onUnmounted(cancelSearchHover)
 
-    // woke: PoE mode searches on Enter, wherever focus is in the window (or nowhere,
+    // woke: Enter searches, wherever focus is in the window (or nowhere,
     // as when the overlay has just opened or a clicked line turned into a row).
     // A button reached with Tab keeps its own Enter; one the mouse clicked doesn't.
     function searchOnEnter (e: KeyboardEvent) {
-      if (e.key !== 'Enter' || !poeOn.value || e.repeat || e.isComposing || e.defaultPrevented) return
+      if (e.key !== 'Enter' || !poeKit.value || e.repeat || e.isComposing || e.defaultPrevented) return
       const win = document.getElementById('price-window')
       // Hidden, the window keeps its last item: Enter must never search for it.
       if (!win || win.offsetParent == null) return
@@ -364,13 +340,14 @@ export default defineComponent({
       e.preventDefault()
       doSearch.value = true
     }
-    // Listening only while PoE mode is on.
-    watch(poeOn, (on) => {
-      if (on) document.addEventListener('keydown', searchOnEnter)
-      else document.removeEventListener('keydown', searchOnEnter)
-    }, { immediate: true })
-    watch(poeMode, (on) => { if (on) loadPoeKit().catch(() => {}) }, { immediate: true })
+    document.addEventListener('keydown', searchOnEnter)
     onUnmounted(() => document.removeEventListener('keydown', searchOnEnter))
+    loadPoeKit().catch(() => {})
+    // The page keeps a chunk that failed as failed, so only a fresh page is sure to load it.
+    function reloadPage () {
+      saveConfig()
+      window.location.reload()
+    }
     // woke: what the listings on screen were searched with. A copy, so ticking a mod
     // can't reach them before the next search. Trade options are shared: the listing's
     // own controls change them, and that searches again (see the watcher below).
@@ -379,8 +356,8 @@ export default defineComponent({
     const tradeAPI = ref<'trade' | 'bulk'>('bulk')
 
     // woke: a map's bulk exchange entry, shown by TradeBulk instead of the listings
-    // after the Exchange click (WOKEPOET-523). Any other search goes back to listings.
-    // Loaded with the first map checked, not at startup (startup JS budget).
+    // after the Exchange click. Any other search goes back to listings. Loaded with
+    // the first map checked, not at startup (startup JS budget).
     const mapExMod = shallowRef<typeof import('@/web/woke/price-insight/map-exchange') | null>(null)
     watch(() => props.item, (item) => {
       if (item.category === ItemCategory.Map && !mapExMod.value) {
@@ -436,7 +413,7 @@ export default defineComponent({
     // woke: a rolled unique priced by name opens unidentified; a click on its
     // Unidentified chip (FilterName) swaps in an identified copy with its mods
     // and picker, another swaps back (price-insight/rolled-unique-swap.ts).
-    // Only the click: other code sets the chip too (a premium chip's variant).
+    // Only the click: other code can set the chip too.
     const replaceItem = inject<((other: ParsedItem) => void) | null>('price-check-replace-item', null)
     let swapHold = false
     provide('price-check-unid-clicked', () => {
@@ -477,7 +454,7 @@ export default defineComponent({
           presets.value = { active: 'filters.preset_exact', presets: [{ id: 'filters.preset_exact', filters, stats: [] }] }
         }
         const why = e instanceof Error ? e.message : String(e)
-        uiTrace(`price check: rows failed for ${item.info.refName}: ${why}`)
+        uiTrace(`price check: rows failed: ${failureReason(e)}`)
         emit('build-error', why)
       }
     }, { immediate: true })
@@ -516,7 +493,7 @@ export default defineComponent({
         doSearch.value = false
       } else if (item.category === ItemCategory.Map) {
         // woke: maps get checked by habit (danger, juice): no trade search
-        // until you press Search (Guy, 2026-11-20).
+        // until you press Search.
         doSearch.value = false
       } else {
         doSearch.value = Boolean(
@@ -547,7 +524,7 @@ export default defineComponent({
       tradeAPI.value = apiToSatisfySearch(props.item, itemStats.value, itemFilters.value)
 
       // woke: an exchange item poe.ninja prices exactly shows that price and
-      // searches only on a click (ninja-first.ts, WOKEPOET-479).
+      // searches only on a click (ninja-first.ts).
       ninjaChaos.value = readNinjaChaos(item)
       waitingForPrices = false
       if (!doSearch.value) return
@@ -572,15 +549,10 @@ export default defineComponent({
       if (ninjaChaos.value == null) doSearch.value = true
     })
 
-    // woke: swappable mods (harvest-swap/). Made after the presets exist.
-    const swap = provideSwap(computed(() => props.item), itemFilters, itemStats, computed(() => tradeAPI.value === 'trade'))
-    const showFlipTab = computed(() => swap.candidates.value.length > 0)
     // woke: the Q tag on rows a catalyst raised.
     provideCatalystFilter(itemStats)
-    // woke: pseudo split and the stat rows' right-click menu.
-    provideStatActions(computed(() => props.item), itemStats,
-      // The same range the item's other rows got (create-stat-filters.ts).
-      () => props.item.rarity === ItemRarity.Normal ? 100 : widget.value.searchStatRange, swap, itemFilters)
+    // woke: the stat rows' right-click menu.
+    provideStatActions(computed(() => props.item), itemStats, itemFilters)
 
     // woke: a keystone clicked in the side list: that conqueror's line alone,
     // any number, and the one search the click asked for.
@@ -622,7 +594,7 @@ export default defineComponent({
     }, { deep: false, immediate: true })
 
     // woke: the window's body (and so the trade listing) can mount after the search
-    // started: PoE mode holds it back until its code loads. The first check after
+    // started: it waits for the rows' code to load. The first check after
     // the overlay starts then searched into nothing and sat at "Matched: ..." for good.
     watch(tradeService, (service) => {
       if (!service) return
@@ -640,7 +612,7 @@ export default defineComponent({
         // woke: an eldritch implicit's range arriving late (eldritch-refill.ts) isn't an edit.
         if (eldritchRefill) return
         // woke: the exchange search reads none of the item's filters, only the trade
-        // options, which the watcher below re-searches (WOKEPOET-523).
+        // options, which the watcher below re-searches.
         if (exchangeView.value) return
         // force user to press Search button on change
         doSearch.value = false
@@ -706,24 +678,6 @@ export default defineComponent({
       }
     }, { deep: false })
 
-    const showPredictedPrice = computed(() => {
-      if (props.warm || !widget.value.requestPricePrediction ||
-          AppConfig().language !== 'en' ||
-          !leagues.selected.value!.isPopular) return false
-
-      if (presets.value.active === 'filters.preset_base_item') return false
-
-      return props.item.rarity === ItemRarity.Rare &&
-        props.item.category !== ItemCategory.Map &&
-        props.item.category !== ItemCategory.CapturedBeast &&
-        props.item.category !== ItemCategory.HeistContract &&
-        props.item.category !== ItemCategory.HeistBlueprint &&
-        props.item.category !== ItemCategory.Chart &&
-        props.item.category !== ItemCategory.Invitation &&
-        props.item.info.refName !== 'Expedition Logbook' &&
-        !props.item.isUnidentified
-    })
-
     const show = computed(() => {
       return !buildFailed.value && !(props.item.rarity === ItemRarity.Unique &&
         props.item.isUnidentified &&
@@ -731,7 +685,7 @@ export default defineComponent({
     })
 
     function handleSearchMouseenter (e: MouseEvent) {
-      // woke: an exchange item poe.ninja prices searches only on a click (WOKEPOET-479).
+      // woke: an exchange item poe.ninja prices searches only on a click.
       if (ninjaHolds.value) return
       const from = e.relatedTarget as HTMLElement
       if ((filtersComponent.value.$el as HTMLElement).contains(from) ||
@@ -750,11 +704,10 @@ export default defineComponent({
 
     const { t } = useI18n()
 
-    const wokeVerdictShown = computed(() => priceView.value === 'improved' && tradeAPI.value === 'trade' && searched.value != null)
-    // woke: before an exchange search, poe.ninja's price is the verdict.
-    // In Classic view too: it holds the search the same way.
-    // An unidentified unique jewel too (WOKEPOET-481), and any unidentified
-    // variable unique: their price is unidentified listings, on a click.
+    const wokeVerdictShown = computed(() => tradeAPI.value === 'trade' && searched.value != null)
+    // woke: before an exchange search, poe.ninja's price is the verdict. An
+    // unidentified unique jewel too, and any unidentified variable unique:
+    // their price is unidentified listings, on a click.
     const isFixed = computed(() => fixedPriceItem(props.item) || isUnidUniqueJewel(props.item) || isUnidVariableUnique(props.item) || isPoe2UnidUnique(props.item))
     // An item poe.ninja prices whose search waits for a click: exchange items, and fixed ones (cards, beasts, keys).
     const ninjaHolds = computed(() => ninjaChaos.value != null && widget.value.wokeNinjaFirst !== false &&
@@ -777,11 +730,9 @@ export default defineComponent({
       poe2MapItem,
       poe2ExpeditionItem,
       proposeSearchName,
-      poeMode,
-      poeOn,
+      poeKit,
       poeKitFailed,
-      swap,
-      showFlipTab,
+      reloadPage,
       verdictSlot,
       ninjaSlot,
       chartSlot,
@@ -791,11 +742,12 @@ export default defineComponent({
       special: computed(() => specialPanel(props.item.info.refName, isPoe2)),
       isDivCard: computed(() => props.item.category === ItemCategory.DivinationCard),
       // Net worth's type, written out: its widget module stays out of startup.
-      listedBarOn: computed(() => isWidgetTypeOn(AppConfig(), 'woke-net-worth')),
+      // Only once its window is placed: no listing is known before that.
+      listedBarOn: computed(() => isWidgetTypeOn(AppConfig(), 'woke-net-worth') && AppConfig().widgets.some(w => w.wmType === 'woke-net-worth')),
       isNightmareMap: computed(() => props.item.info.refName === 'Nightmare Map' && isModuleOn(AppConfig(), 'boss-runs')),
       ninjaCardOpen,
       ninjaVerdictShown,
-      showTrendCard: computed(() => !wokeVerdictShown.value && !ninjaVerdictShown.value && !showPredictedPrice.value),
+      showTrendCard: computed(() => !wokeVerdictShown.value && !ninjaVerdictShown.value),
       t,
       itemFilters,
       itemStats,
@@ -826,7 +778,6 @@ export default defineComponent({
       filtersComponent,
       nameComponent,
       rollPresets,
-      showPredictedPrice,
       show,
       handleSearchMouseenter,
       cancelSearchHover,
@@ -859,7 +810,7 @@ export default defineComponent({
 </script>
 
 <style lang="postcss" module>
-/* Plain text: what a retired item is, no search controls under it. */
+/* Plain text: what a retired item is (or that the window didn't load), no search controls under it. */
 .retired {
   margin: 0 0 theme('spacing.2');
   padding: theme('spacing.2') theme('spacing.3');

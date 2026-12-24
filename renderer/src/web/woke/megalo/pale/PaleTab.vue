@@ -185,7 +185,7 @@ function saveName (): string {
 .head { display: flex; align-items: center; gap: 6px; color: var(--w-label); border-bottom: 1px solid var(--w-line); padding-bottom: 2px; }
 .end { margin-left: auto; }
 .dim { color: var(--w-dim); }
-.n { color: var(--w-dim); margin-left: 4px; font-size: 0.9em; }
+.n { color: var(--w-dim); margin-left: 4px; font-size: var(--w-fs-xs); }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 4px; }
 .row { display: flex; align-items: center; gap: 8px; min-height: 24px; padding: 1px 4px; border-bottom: 1px solid var(--w-line-soft); }
 .row:hover { background: var(--w-well); }

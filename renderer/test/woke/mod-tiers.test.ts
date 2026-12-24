@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { tierClassKey, tierOfLine, tiersOfMods } from '@/web/woke/ui/tooltip/mod-tiers'
+import { tierClassKey, tiersOfMods } from '@/web/woke/ui/tooltip/mod-tiers'
 import type { TierData } from '@/web/woke/ui/tooltip/mod-tiers'
 import { Poe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import { poe2TierData } from '@/web/woke/price-insight/poe2/tier-data'
@@ -18,18 +18,18 @@ describe('mod tiers', () => {
   })
 
   it('gives a belt life roll its tier and roll', () => {
-    const t = tierOfLine(data, 'Belts', '+80 to maximum Life')!
+    const t = tiersOfMods(data, 'Belts', ['+80 to maximum Life'])[0]!
     expect(t.gen).toBe('prefix')
     expect(t.tier).toBeGreaterThan(0)
     expect(t.roll).not.toBeNull()
     // The highest tier is T1.
-    const best = tierOfLine(data, 'Belts', '+29% to Fire Resistance')!
+    const best = tiersOfMods(data, 'Belts', ['+29% to Fire Resistance'])[0]!
     expect(best.gen).toBe('suffix')
   })
 
   it('gives no tier to a line no mod rolls', () => {
-    expect(tierOfLine(data, 'Belts', 'Has 1 Abyssal Socket')).toBeNull()
-    expect(tierOfLine(data, 'Belts', '+500 to maximum Life')).toBeNull()
+    expect(tiersOfMods(data, 'Belts', ['Has 1 Abyssal Socket'])[0]).toBeNull()
+    expect(tiersOfMods(data, 'Belts', ['+500 to maximum Life'])[0]).toBeNull()
   })
 })
 
@@ -43,8 +43,8 @@ describe('tiersOfMods', () => {
   })
 })
 
-// Affix audit (Dec 21): a line a prefix and a suffix both roll can't say which it is
-// on a headerless item (PoB, Character tab), so it gets no P or S.
+// Affix audit: a line a prefix and a suffix both roll can't say which it is on a
+// headerless item (PoB, Character tab), so it gets no P or S.
 describe('tiersOfMods: lines both sides roll', () => {
   const poe2 = poe2TierData(new Poe2ModTiers(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/poe2/mod-tiers.json'), 'utf8'))))
 

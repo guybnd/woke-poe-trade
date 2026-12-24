@@ -1,4 +1,4 @@
-// PoE mode (window-style.ts): how a stat row looks as a tooltip line. The kind
+// How a stat row looks as a tooltip line. The kind
 // sets the colour, the game icon and the name shown on hover; the section puts
 // gold separators between properties, enchants, implicits and the rest.
 
@@ -66,8 +66,8 @@ function baseLook (filter: StatFilter): PoeLook {
   if (icon) return { kind: 'explicit', label: `${icon[1]} modifier`, icon: icon[0] }
   switch (tag) {
     case FilterTag.Property: return { kind: 'local', label: 'Property' }
-    // Only a total several mods add up to gets the total's colour (Guy's call);
-    // one mod's total looks like that mod.
+    // Only a total several mods add up to gets the total's colour; one mod's
+    // total looks like that mod.
     case FilterTag.Pseudo: {
       if (filter.sources.length > 1) return { kind: 'pseudo', label: 'Pseudo total' }
       const type = filter.sources[0]?.modifier.info.type
@@ -130,6 +130,12 @@ export function poeTier (filter: StatFilter): string {
   return marks.every(m => m[0] === 'T')
     ? `T${marks.map(m => m.slice(1)).join('/')}`
     : marks.join('/')
+}
+
+/** "×3": how many mods a total adds up, for one whose mods don't all have a tier. */
+export function poeModCount (filter: StatFilter): string {
+  const total = filter.tag === FilterTag.Pseudo || filter.inTotal
+  return total && filter.sources.length > 1 ? `×${filter.sources.length}` : ''
 }
 
 /** Gold, as T1 in the Alt tooltip: every mod behind the line is tier 1. */

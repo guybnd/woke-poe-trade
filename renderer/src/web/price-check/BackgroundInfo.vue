@@ -1,6 +1,6 @@
 <template>
-  <!-- woke: every message here is a one-line banner in the game look (Guy's
-       pick 6 A, 2026-12-20): amber for a notice, red for a failure. -->
+  <!-- woke: every message here is a one-line banner in the game look: amber
+       for a notice, red for a failure. -->
   <WBanner v-if="updateInfo" tone="warn" :class="$style.banner" data-testid="update-notice">
     {{ updateInfo.str1 }} <span :class="$style.dim">{{ updateInfo.str2 }}</span>
   </WBanner>
@@ -32,7 +32,7 @@
 
 <script setup lang="ts">
 import { computed, inject } from 'vue'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { useLeagues } from '@/web/background/Leagues'
 import { Host } from '@/web/background/IPC'
 import { poeWebApi } from '@/web/Config'

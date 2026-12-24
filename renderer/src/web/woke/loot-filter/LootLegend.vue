@@ -1,7 +1,7 @@
 <template>
-  <!-- One legend for everything (Guy 2026-11-29, idea 7): each class's
-       sections from Small to Tink with their map icon, from your own Loot
-       settings; Rare gear has its own legend. -->
+  <!-- One legend for everything (idea 7): each class's sections from Small
+       to Tink with their map icon, from your own Loot settings; Rare gear
+       has its own legend. -->
   <div :class="$style.wrap" data-loot-legend>
     <div :class="$style.tabs" role="tablist">
       <button v-for="k in KINDS" :key="k.id" type="button" role="tab" :aria-selected="kind === k.id" :class="[$style.tab, { [$style.on]: kind === k.id }]" :data-legend-kind="k.id" @click="kind = k.id">
@@ -30,8 +30,11 @@
 import { computed, ref } from 'vue'
 import LabelPreview from './LabelPreview.vue'
 import RareLegend from './RareLegend.vue'
-import { ALL_CATEGORIES, CLASS_ICON, CSTEP_NAMES, currencyFullLook, kindOf, rarityTextOn } from './currency-weights'
-import type { CStep, LootKind } from './currency-weights'
+import { ALL_CATEGORIES, kindOf } from './loot-sections'
+import { CLASS_ICON, currencyFullLook, rarityTextOn } from './loot-looks'
+import { CSTEP_NAMES } from './currency-settings'
+import type { CStep } from './currency-settings'
+import type { LootKind } from './loot-sections'
 import { filterBases } from './weights'
 import { poeColour, shapeGlyph } from './colours'
 import { sectionInGame } from './loot-game'
@@ -59,7 +62,7 @@ function iconOf (s: CStep, cat: string) {
 const bases = computed(() => {
   if (props.store.weightBases.value.length) return props.store.weightBases.value
   const doc = props.store.doc.value
-  return doc ? filterBases(doc, props.config.presets.weights.ranks) : []
+  return doc ? filterBases(doc, props.config.presets.weights.ranks, props.config.presets.weights.extra) : []
 })
 </script>
 

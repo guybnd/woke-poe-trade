@@ -1,9 +1,9 @@
-// The price check's one-off tour (hidden-features audit P6, Guy's pick): on the
-// 3rd check in the window, three small cards point at the mod rows, poe.ninja's
-// price and a listing, one after another. Got it, ×, or reaching the last card
-// ends it for good; a check closed earlier shows it once more (TOUR_SHOWS).
-// No Vue here: PriceCheckWindow reads the two constants at startup, so this
-// takes only types from the shared tour (TourCard.vue draws it).
+// The price check's one-off tour (hidden-features audit P6): on the 3rd check
+// in the window, three small cards point at the mod rows, poe.ninja's price and
+// a listing, one after another. Got it, ×, or reaching the last card ends it
+// for good; a check closed earlier shows it once more (TOUR_SHOWS). No Vue
+// here: PriceCheckWindow reads the two constants at startup, so this takes only
+// types from the shared tour (TourCard.vue draws it).
 import type { TourStep as SharedStep } from '../shared/tour'
 import { isPoe2Data } from '@/assets/data'
 export type { TourBit, TourTone } from '../shared/tour'
@@ -24,7 +24,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'mods',
     title: 'Mod rows',
     target: '#price-window [data-tour="mods"]:has([data-pc-mod])',
-    text: ['Click a mod to switch it on or off. ', { kbd: 'Ctrl + Click' }, ' searches only that one. ', { kbd: 'Right-click' }, ' for its tiers and more.']
+    text: ['Click a mod to switch it on or off. ', { kbd: 'Ctrl + Click' }, ' searches only that one. ', { kbd: 'Right-click' }, ' to always tick it.']
   },
   {
     id: 'price',
@@ -35,7 +35,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: 'listing',
     title: 'Listings',
-    // The item listings in the Improved view (not the exchange's, not Classic).
+    // The item listings (not the exchange's).
     target: '#price-window [data-tour="listings"] tbody tr:not(.w-pc-yours):not(:has(.w-pc-skel))',
     // Over the list, so it hides none of it.
     anchor: '#price-window [data-tour="listings"] thead',
@@ -55,12 +55,4 @@ const POE2_PRICE_TEXT = "poe.ninja's price, with no trade search spent. When it 
 export function tourSteps (): TourStep[] {
   if (!isPoe2Data()) return TOUR_STEPS
   return TOUR_STEPS.map(step => step.id === 'price' ? { ...step, text: [POE2_PRICE_TEXT] } : step)
-}
-
-// The next step at or after `from` whose target is on screen, or -1.
-export function nextStep (from: number, onScreen: (step: TourStep) => boolean): number {
-  for (let i = from; i < TOUR_STEPS.length; i++) {
-    if (onScreen(TOUR_STEPS[i])) return i
-  }
-  return -1
 }

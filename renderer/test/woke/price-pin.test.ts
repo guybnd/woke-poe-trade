@@ -1,5 +1,5 @@
-// A pinned price check (WOKEPOET-1092): its flags, the reopen-on-miss rule and
-// the optional pin key (unset by default, listed on the Hotkeys page).
+// A pinned price check: its flags, the reopen-on-miss rule and the optional
+// pin key (unset by default, listed on the Hotkeys page).
 import { describe, expect, it, vi } from 'vitest'
 import { pinFlags, reopensOnMiss } from '@/web/price-check/pin'
 import { hotkeyFields } from '@/web/woke/settings/hotkey-fields'

@@ -1,4 +1,4 @@
-// The note shown when the app hooks onto the game (Guy's pick B, the stone strip, with a version line).
+// The note shown when the app hooks onto the game (the stone strip, with a version line).
 import { test, expect } from './harness'
 
 const attach = (overlay: import('./harness').Overlay) =>

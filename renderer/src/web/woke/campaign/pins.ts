@@ -63,7 +63,7 @@ export function nextBoss (run: CampaignRun, cmp: CampaignRun | null, now: number
 export function pinnedReadouts (input: PinInputs): Readout[] {
   const { run, now } = input
   // Raced against (or timed as) a run that still has time in that was to be
-  // left out: its ± and boss countdown are rough (Guy's Fix, 20 Dec).
+  // left out: its ± and boss countdown are rough.
   const approx = input.approx ? '~' : ''
   const out: Readout[] = []
   const add = (id: PinId, text: string, tone: ReadoutTone = null) => { out.push({ id, text, tone, ...(MIN_CH[id] ? { minCh: MIN_CH[id] } : {}) }) }
@@ -97,7 +97,7 @@ export function pinnedReadouts (input: PinInputs): Readout[] {
 
 // The current step, and its area hint when that's pinned too: a steady line in
 // the message shelf under the icon row, so the icon itself stays small and the
-// same size every step (Guy's pick 2, 21 Dec 2026).
+// same size every step.
 export function pinnedStep (input: Pick<PinInputs, 'pins' | 'step' | 'hint'>): { text: string, sub: string | null } | null {
   if (!input.pins.includes('step') || !input.step) return null
   return { text: input.step, sub: input.pins.includes('hint') ? input.hint ?? null : null }

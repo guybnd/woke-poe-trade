@@ -3,8 +3,8 @@
     <button type="button" :class="$style.fold" :aria-expanded="open" @click="open = !open">
       <WFoldCaret :open="open" />
       <span :class="$style.count">{{ versions.length }} versions</span>
-      <!-- Folded (Guy's pick A, 2026-12-20): low, a range bar with a tick where
-           your gem's price sits, high, then your price. -->
+      <!-- Folded: low, a range bar with a tick where your gem's price sits,
+           high, then your price. -->
       <span v-if="!open && range" :class="$style.span" data-version-range>
         <w-price :chaos="range.low" :divine="divine" />
         <span :class="$style.rbar" :title="rangeTitle" aria-hidden="true"><i v-if="range.at != null" :style="{ left: `${range.at * 100}%` }" data-own-tick /></span>

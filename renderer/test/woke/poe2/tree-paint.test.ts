@@ -1,8 +1,8 @@
 // PoE 2's tree drawing (pob-builds/poe2/tree-paint.ts) stays cheap: the
 // overlay draws without the graphics card by default, and a tree that redrew
-// every node's art on each mouse move froze it (13 Dec). Zoomed out, specks
-// are dots in one path per colour; panning inside the cache draws nothing new;
-// the mouse finds a node anywhere on its art. Real PoE 2 tree data and art.
+// every node's art on each mouse move froze it. Zoomed out, specks are dots in
+// one path per colour; panning inside the cache draws nothing new; the mouse
+// finds a node anywhere on its art. Real PoE 2 tree data and art.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -13,7 +13,7 @@ import type { TreeNode } from '@/web/woke/pob-builds/passive-tree'
 import { nodeAt } from '@/web/woke/pob-builds/passive-tree'
 import { middleKey } from '@/web/woke/pob-builds/poe2/tree-art'
 import type { Poe2TreeArt, Poe2TreeArtFile } from '@/web/woke/pob-builds/poe2/tree-art'
-import { artRadius, cacheBoxFor, cacheCovers, COLOUR, drawPlan, hoverRadius, MIDDLE_RADIUS, PAD, paintTree, scaledCovers, startRadius } from '@/web/woke/pob-builds/poe2/tree-paint'
+import { artRadius, cacheBoxFor, cacheCovers, COLOUR, drawPlan, hoverRadius, MIDDLE_RADIUS, PAD, paintTree, startRadius } from '@/web/woke/pob-builds/poe2/tree-paint'
 import { ascendancyScale, HOLE, placedNodes } from '@/web/woke/pob-builds/poe2/tree-view'
 import { MIDDLE } from '../../../scripts/build-poe2-tree-art.mjs'
 import { encodeJpeg } from '../../../scripts/jpeg-encode.mjs'
@@ -98,17 +98,6 @@ describe('PoE 2 tree drawing cost', () => {
     expect(cacheCovers(box, v, 900, 600, 1)).toBe(false)
     expect(cacheCovers(null, v, 800, 600, 1)).toBe(false)
   })
-
-  it('a wheel step in keeps the scaled picture standing in; a step out that would leave a gap draws at once', () => {
-    const v = { zoom: 0.05, ox: 400, oy: 300 }
-    const box = cacheBoxFor(v, 800, 600, 1)
-    // In, around the panel's middle.
-    const k = 1.2
-    expect(scaledCovers(box, { zoom: v.zoom * k, ox: 400 - (400 - v.ox) * k, oy: 300 - (300 - v.oy) * k }, 800, 600, 1)).toBe(true)
-    // Out, around the left edge: the scaled picture no longer reaches the right edge.
-    const out = 1 / 1.2
-    expect(scaledCovers(cacheBoxFor(v, 2000, 600, 1), { zoom: v.zoom * out, ox: v.ox * out, oy: v.oy }, 2000, 600, 1)).toBe(false)
-  })
 })
 
 describe('PoE 2 tree hover and art sizes', () => {
@@ -168,11 +157,6 @@ describe('PoE 2 tree cache and ascendancy sizes (bug hunt 13 Dec)', () => {
     expect(cacheCovers(box, v, 800, 600, 1.5)).toBe(true)
     expect(cacheCovers(box, v, 800, 600, 1)).toBe(false)
     expect(cacheCovers(box, v, 800, 600, 2)).toBe(false)
-    // Nor does the old picture stand in scaled while the wheel turns.
-    const k = 1.2
-    const zoomed = { zoom: v.zoom * k, ox: 400 - (400 - v.ox) * k, oy: 300 - (300 - v.oy) * k }
-    expect(scaledCovers(box, zoomed, 800, 600, 1.5)).toBe(true)
-    expect(scaledCovers(box, zoomed, 800, 600, 1)).toBe(false)
   })
 
   it('a placed ascendancy node is reached and ringed at its shrunk size, art loaded or not', () => {
@@ -244,7 +228,6 @@ describe('PoE 2 tree cache and ascendancy sizes (bug hunt 13 Dec)', () => {
     const box = cacheBoxFor(v, 2000, 600, 1)
     const out = 1 / 1.2 ** 3
     const zoomed = { zoom: v.zoom * out, ox: 1000 - (1000 - v.ox) * out, oy: 300 - (300 - v.oy) * out }
-    expect(scaledCovers(box, zoomed, 2000, 600, 1)).toBe(false)
     // Still the stand-in while the wheel turns: no full repaint per notch.
     expect(drawPlan({ box, fresh: true, wheeling: true, view: zoomed, width: 2000, height: 600, px: 1 })).toEqual({ plan: 'scaled', wheeling: true })
     // Once the wheel rests (the 150 ms timer ends wheeling), it's drawn sharp.

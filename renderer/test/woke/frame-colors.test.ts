@@ -18,12 +18,11 @@ describe('app colours', () => {
 
   it('colours only the frame, and derives the panel tokens there', () => {
     const css = frameColorCss({ accent: '#3fa7ff', panel: '#101820', fg: '#f0f0f0' })
-    // Every rule lands on the frame elements; :root only picks the look.
+    // Every rule lands on the frame elements; :root only adds weight.
     const selectors = [...css.matchAll(/^([^\s{}/*-][^{]*)\{/gm)].map(m => m[1].trim())
     expect(selectors).toEqual([
       FRAME_SELECTOR,
-      `:root[data-woke-look="game"] :is(${FRAME_SELECTOR})`,
-      `:root[data-woke-look="plain"] :is(${FRAME_SELECTOR})`
+      `:root[data-woke-art] :is(${FRAME_SELECTOR})`
     ])
     expect(css).toContain('--w-accent: #3fa7ff;')
     expect(css).toContain('--w-panel-solid-base: #101820;')

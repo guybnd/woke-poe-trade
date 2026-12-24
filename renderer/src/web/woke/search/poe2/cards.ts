@@ -1,7 +1,7 @@
-// Ctrl+Space's item answers in PoE 2 (WOKEPOET-803): uniques, bases, gems,
-// waystones, runes and soul cores, omens and the rest, from PoE 2's own item
-// data (data/poe2), each a card with its facts, poe.ninja's price and links.
-// A rune's or soul core's mods are searched too: "dexterity" lists the ones
+// Ctrl+Space's item answers in PoE 2: uniques, bases, gems, waystones, runes
+// and soul cores, omens and the rest, from PoE 2's own item data
+// (data/poe2), each a card with its facts, poe.ninja's price and links. A
+// rune's or soul core's mods are searched too: "dexterity" lists the ones
 // that give it. Plain functions, so they test without the palette; index.ts
 // feeds them the live data. Loaded only in PoE 2, as its own chunk.
 import { defenceLines } from './defences'
@@ -280,11 +280,10 @@ export interface Poe2GemLevels {
 // A gem's numbers by level, as poedb lays them out: a row per level, a
 // column per number that changes (what it needs, costs, deals). A changing
 // line's column is headed by the game's own wording ("Limit # Fissures"),
-// wrapped; lines sharing a column list the rest on hover (Guy, 13 Dec, pick
-// B). A column that holds
-// still for some levels and then steps up (Entangle's fissure limit: 4, 4,
-// 4, 4, 5) is lit only where it steps, and its header lists the levels it
-// steps at; a column that changes every level isn't lit (Guy, 13 Dec, pick
+// wrapped; lines sharing a column list the rest on hover. A column that
+// holds still for some levels and then steps up (Entangle's fissure limit:
+// 4, 4, 4, 4, 5) is lit only where it steps, and its header lists the
+// levels it steps at; a column that changes every level isn't lit (pick
 // page Ls5SzWpjXWRoDMUbB1BVqg). Levels past 20 (corruption, +levels) fold
 // away. What stays the same is in the gem's tooltip above it.
 const NUM = /-?\d+(?:\.\d+)?/g
@@ -298,13 +297,13 @@ export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
   const cols: Array<{ head: string, pre?: string, title?: string, cell: LevelCell }> = []
   const varies = (f: LevelCell) => new Set(levels.map(([l, r]) => f(l, r))).size > 1
   const add = (head: string, cell: LevelCell, title?: string) => { if (varies(cell)) cols.push({ head, cell, ...(title ? { title } : {}) }) }
-  // The character level it needs ("Requires" read as "requires what", Guy).
-  // The game's table stops at 20: past it, 20's. Level 1 needs nothing,
-  // which is level 1.
+  // The character level it needs ("Requires" read as "requires what"). The
+  // game's table stops at 20: past it, 20's. Level 1 needs nothing, which
+  // is level 1.
   const charLevel = (l: number) => g.requires?.[Math.min(l, g.requires.length - 1)] ?? 0
   add('Char level', l => g.requires ? String(charLevel(l) || 1) : '')
-  // What it needs of each attribute at that character level (Guy, 13 Dec:
-  // "what about stat requirement?").
+  // What it needs of each attribute at that character level ("what about
+  // stat requirement?").
   ;(g.attributes ?? []).forEach((p, k) => { if (p) add(ATTRIBUTE_NAMES[k], l => String(attributeAt(charLevel(l), p) || '')) })
   // "5 Mana": the number under a "Mana" heading when every cost is mana.
   const mana = levels.every(([, r]) => !r.cost || / Mana$/.test(r.cost))
@@ -356,7 +355,7 @@ export function gemLevelSections (g: Poe2GemLevels, from = 1): LookupSection[] {
       return acc
     }, [])
   // "Vines: Deals # to # Physical Damage": the part ("Vines") on a small line
-  // over the wording, so the header wraps less (Guy, 13 Dec, Delivered page).
+  // over the wording, so the header wraps less (Delivered page).
   lineCols.forEach(c => {
     const first = c.shape.split(' · ')[0]
     const part = first.match(/^([^:]{1,30}): (.+)$/)
@@ -597,9 +596,9 @@ export function modTierSections (mods: readonly Poe2Mod[]): LookupSection[] {
   return out
 }
 
-// Every tier of one affix, best first, for its row's dropdown (Guy, 12 Dec):
-// the values ("125–149", a hybrid's "39–42 / 33–39"), the item level and the
-// spawn weight. A tier rolled both plainly and from a desecrated mod shows once.
+// Every tier of one affix, best first, for its row's dropdown: the values
+// ("125–149", a hybrid's "39–42 / 33–39"), the item level and the spawn weight.
+// A tier rolled both plainly and from a desecrated mod shows once.
 export function modLadder (all: readonly Poe2Mod[]): LadderRow[] {
   const byTier = new Map<number, Poe2Mod>()
   for (const m of [...all].sort((a, b) => Number(!!a.desecrated) - Number(!!b.desecrated))) {

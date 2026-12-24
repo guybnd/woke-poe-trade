@@ -1,7 +1,7 @@
 // What's new in the dock (renderer/src/web/woke/dock/WhatsNew.vue): players
 // who update see what's new while they play, can open each feature, and
 // dismiss each line.
-import { test, expect } from './harness'
+import { test, expect, signInStash } from './harness'
 import { newsInGame } from '../../renderer/src/web/woke/tab-bar/news'
 import { ALL_NEWS } from './news-all'
 import { MODULES } from './woke-modules'
@@ -41,13 +41,14 @@ test('with the overlay open: Show me opens the tool, dismiss takes a line off, t
   await expect(lines).toHaveCount(NEWS.length - 2)
   await expect(overlay.page.getByRole('button', { name: TAB_LINE.name, exact: true })).toHaveClass(/open/)
 
-  // Net worth's reader is off: its line still shows, with nothing to show, so no
-  // Show me (Guy: show it, or don't offer to). Dismiss all takes the icon.
+  // Not signed in for Net worth: its older lines have nothing to show, so no
+  // Show me (show it, or don't offer to). The one that says it's there now
+  // opens on the sign-in. Dismiss all takes the icon.
   const netWorth = icon.locator('[data-whats-new-group]').filter({ hasText: 'Net worth' })
   // Opened, if it isn't already (the newest tool's group opens by itself).
   if (await netWorth.first().getAttribute('data-open') === null) await netWorth.locator('[data-whats-new-group-head]').click()
   await expect(netWorth.locator('[data-whats-new-line]').first()).toBeVisible()
-  await expect(netWorth.getByRole('button', { name: 'Show me' })).toHaveCount(0)
+  await expect(netWorth.locator('[data-whats-new-line]').filter({ has: overlay.page.getByRole('button', { name: 'Show me' }) })).toHaveText(/All tools from the start/)
   // Two workers share the app's port: its notice sits over the card head.
   const notice = overlay.page.locator('[role="alert"][data-w-popup]').getByRole('button', { name: 'Dismiss', exact: true }).first()
   if (await notice.isVisible()) await notice.click()
@@ -100,7 +101,7 @@ test('a fresh install gets no What\'s new icon, even before setup is finished', 
 })
 
 // Every line's Show me lands on the tab it names (tab-bar/goto.ts). Net worth's
-// lines have none here, since the stash reader is off (tested below with it on).
+// lines have none here, signed out (tested below signed in).
 // A tool with no tabs flashes its spot instead (atlas-strategies.spec.ts).
 // PoE 2-only lines boot PoE 2 in their own specs (poe2-map-mods-juice.spec.ts).
 for (const n of NEWS.filter(n => n.goto && n.wmType !== 'woke-net-worth' && !NEWS_DEMOS[n.id] && !NO_TABS.includes(n.wmType) && (!n.games || n.games.includes('poe1')))) {
@@ -136,7 +137,7 @@ test('Show me on a switched-off tool turns it on and opens the line\'s tab', asy
   await expect(overlay.page.getByRole('tab', { name: gotoTargets(TAB_LINE.wmType)![TAB_LINE.goto!], selected: true }).first()).toBeVisible()
 })
 
-test('with the stash reader on, each Net worth line\'s Show me opens its tab', async ({ overlay, fakeApp }) => {
+test('signed in to pathofexile.com, each Net worth line\'s Show me opens its tab', async ({ overlay, fakeApp }) => {
   fakeApp.site.reply = (url) => new URL(url).pathname === '/my-account'
     ? { status: 200, body: '<html><title>View Profile - Path of Exile - Tester#1234</title></html>' }
     : null
@@ -144,9 +145,7 @@ test('with the stash reader on, each Net worth line\'s Show me opens its tab', a
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
-  await settings.getByRole('switch', { name: 'Net worth' }).click()
-  await settings.getByRole('button', { name: 'Turn on' }).click()
-  await expect(settings.getByRole('switch', { name: 'Net worth' })).toHaveAttribute('aria-checked', 'true')
+  await signInStash(settings)
   await settings.getByTitle('Close').first().click()
   await expect(settings).toBeHidden()
 

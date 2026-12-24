@@ -1,9 +1,11 @@
-// Big step (Guy 2026-12-18): in PoE 2 Big starts at 25 ex from Strict and
-// 50 ex from Uber strict, kept in divines from 2026-12-19 (0.1 and 0.2 div,
-// 20 and 40 loot units); PoE 1 keeps its prices. Unique Big no longer looks
-// like Tink (white ground).
+// Big step: in PoE 2 Big starts at 25 ex from Strict and 50 ex from Uber
+// strict, kept in divines from 2026-12-19 (0.1 and 0.2 div, 20 and 40 loot
+// units); PoE 1 keeps its prices. Unique Big no longer looks like Tink
+// (white ground).
 import { afterEach, describe, expect, it } from 'vitest'
-import { currencyLook, scaled, stepStarts } from '@/web/woke/loot-filter/currency-weights'
+import { currencyLook } from '@/web/woke/loot-filter/loot-looks'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stepStarts } from '@/web/woke/loot-filter/loot-steps'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 

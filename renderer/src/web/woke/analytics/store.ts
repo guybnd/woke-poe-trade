@@ -1,7 +1,7 @@
-// Saved sessions, shared by Farming (writes) and Session analytics
+// Saved sessions, shared by Farming (writes) and Sessions
 // (reads). Files live in the main process (main/src/woke/session-store.ts).
 import { shallowRef } from 'vue'
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { hostRequest } from '../shared/host'
 import type { SessionRecord } from './types'
 

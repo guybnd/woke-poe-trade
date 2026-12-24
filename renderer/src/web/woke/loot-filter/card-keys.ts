@@ -1,15 +1,10 @@
-// An Alt+F card's one-key fixes (1-5, G): keys reach the overlay only while
-// it has focus, so they never drink a flask. Game-neutral: PoE 1's card
-// (SampleCard.vue) and PoE 2's (poe2/Loot2Card.vue) both use it.
+// An Alt+F card's one-key fixes (0-5, G): keys reach the overlay only while
+// it has focus, so they never drink a flask. Both games' (SampleCard.vue).
 import { onMounted, onUnmounted, ref } from 'vue'
 
-export interface CardKey {
+interface CardKey {
   key: string
-  label: string
-  title: string
   disabled: boolean
-  // An icon shown in place of the label while the key can't act (the bar shrinks it).
-  arrow?: string
   run: () => void
 }
 

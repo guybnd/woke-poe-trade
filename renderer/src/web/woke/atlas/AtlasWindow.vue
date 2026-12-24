@@ -76,7 +76,7 @@
 
       <template v-if="selected">
         <AtlasTree v-if="!config.treeHidden && atlasTree" :key="selected.id" :model="atlasTree" :tree-url="workingTree(config, selected)" :threads="selected.threads"
-          :lit="config.lit ?? []" :list-open="!config.mechanicsHidden" :pin="() => atlasTreePin(config, selected!)"
+          :lit="config.lit ?? []" :list-open="!config.mechanicsHidden"
           :dirty="isDirty(config, selected)" :name="selected.name"
           :points-at="config.pointsAt?.[selected.id] ?? null" @update:points-at="setPointsAt(config, selected!, $event)"
           @update:tree-url="setDraft(config, selected!, $event)" @update:lit="config.lit = $event" @update:list-open="config.mechanicsHidden = !$event"
@@ -104,9 +104,9 @@
           @retry="retryAtlasData(config.dataUrl)" @search="pasteSearch" />
       </template>
 
-      <!-- Closing with unsaved trees (pick W1): ask first. Closing without
-           saving keeps the edits as drafts, like before. On the overlay's
-           layer, so it's on screen whatever the window's size or place. -->
+      <!-- Closing with unsaved trees: ask first. Closing without saving
+           keeps the edits as drafts, like before. On the overlay's layer,
+           so it's on screen whatever the window's size or place. -->
       <Teleport to="body">
         <div v-if="asking && askList.length" :class="$style.scrim" @mousedown.self.stop="keepEditing">
           <div ref="askBox" :class="$style.ask" class="w-surface" role="alertdialog" aria-modal="true" aria-labelledby="atlas-unsaved-title" @keydown="askKeys">
@@ -131,6 +131,7 @@
 
 <script setup lang="ts">
 import { savedListKeys } from '../shared/saved-list'
+import { isTakingConfig } from '../shared/apply-config'
 // The Atlas strategies window: the list with folders, the tree, the loadout.
 // Loads the first time the window opens (WidgetAtlas.vue is the shell).
 import { computed, defineAsyncComponent, inject, nextTick, shallowRef, watch } from 'vue'
@@ -149,7 +150,7 @@ import {
   allFolders, claimRegexFolders, setPointsAt, takePointsAt, dropDraft, isDirty, saveDraft, setDraft, strategyBack, takeDrafts, workingTree, cleanFolder, emptyStrategy, regexFolderOf, isStrategyCode,
   strategyMatches, useAtlasData, retryAtlasData, atlasDataState
 } from './widget'
-import { isUnder } from './list-order'
+import { isUnder } from '../shared/saved-tree'
 import { useWidgetVisible } from '../shared/visible-clock'
 import { parseGuideText } from './guide'
 import { usePriceIndex } from '../market/price-index'
@@ -164,8 +165,6 @@ import type { ShotRead } from './shot-import'
 import ShotTray from './ShotTray.vue'
 import { addRegex, joinFolder, libraryOn, regexesIn } from '../regex-library/folders'
 import { claimNewRegexFolder, copyRegexes, refileRegexes } from './strategy-ops'
-import { atlasTreePin } from './atlas-pin'
-import { pins } from '../pins/pins'
 import { folderMenuEntries } from '../shared/folder-menu'
 
 // The window's "?": the saved list's keys.
@@ -279,7 +278,7 @@ let watched: AtlasWidget | null = null
 watch(() => [props.config, props.config.wmWants] as const, ([config, now], [, was]) => {
   const same = watched === config
   watched = config
-  if (!same || closing || now !== 'hide' || was !== 'show') return
+  if (!same || isTakingConfig() || closing || now !== 'hide' || was !== 'show') return
   if (!wm.active.value || !unsavedTrees.value.length) return
   config.wmWants = 'show'
   ask('window')
@@ -402,24 +401,6 @@ function addStrategy (folder: string) {
 
 // ---- menus ----
 
-// The tree pins of strategies being removed, as they were then: a strategy
-// made since may take one's id and pin it, and that pin isn't theirs.
-function pinsOf (list: AtlasStrategy[]) {
-  const ids = new Set(list.map(s => atlasTreePin(props.config, s).id))
-  return new Set(pins.value.filter(p => ids.has(p.id)))
-}
-
-// Put back under new ids: their tree pins follow, all in one pass so one
-// strategy's new id can't catch another's pin.
-function movePins (moves: Array<{ old: AtlasStrategy, back: AtlasStrategy }>, before: Set<unknown>) {
-  const to = new Map(moves.filter(m => m.old.id !== m.back.id).map(m => [atlasTreePin(props.config, m.old).id, m.back]))
-  if (!to.size) return
-  pins.value = pins.value.map(p => {
-    const back = before.has(p) ? to.get(p.id) : undefined
-    return back ? { ...p, ...atlasTreePin(props.config, back) } : p
-  })
-}
-
 // No "are you sure": remove now, offer Undo. Their regexes stay in the library.
 function remove (s: AtlasStrategy) { removeMany([s]) }
 
@@ -432,7 +413,6 @@ function removeMany (list: AtlasStrategy[]) {
   if (selectedBefore != null && ids.has(selectedBefore)) props.config.selectedId = null
   tree.forgetPicks(ids)
   const drafts = takeDrafts(props.config, ids)
-  const pinned = pinsOf(list)
   const sliders = takePointsAt(props.config, ids)
   const text = list.length === 1 ? `Removed "${list[0].name || 'Untitled'}"` : `Removed ${list.length} strategies`
   // Undo puts back these strategies only, so anything made since stays.
@@ -440,17 +420,14 @@ function removeMany (list: AtlasStrategy[]) {
     anchor: panel.value?.el,
     undo: () => {
       const back = [...list].sort((x, y) => at.get(x.id)! - at.get(y.id)!)
-      const moves: Array<{ old: AtlasStrategy, back: AtlasStrategy }> = []
       for (const s of back) {
         // One made since may hold its old id: it comes back under a new one.
         const b = strategyBack(props.config, s, drafts, sliders)
         const next = [...props.config.strategies]
         next.splice(Math.min(at.get(s.id)!, next.length), 0, b)
         props.config.strategies = next
-        moves.push({ old: s, back: b })
         if (s.id === selectedBefore) props.config.selectedId = b.id
       }
-      movePins(moves, pinned)
     }
   })
 }
@@ -533,20 +510,16 @@ function removeFolder (path: string) {
   if (orderBefore) props.config.folderOrder = orderBefore.filter(f => !isUnder(f, path))
   if (selectedBefore != null && gone.has(selectedBefore)) props.config.selectedId = null
   const drafts = takeDrafts(props.config, gone)
-  const pinned = pinsOf(removed)
   const sliders = takePointsAt(props.config, gone)
   toast(gone.size ? `Removed "${path}" and ${gone.size} ${gone.size === 1 ? 'strategy' : 'strategies'}` : `Removed "${path}"`, {
     anchor: panel.value?.el,
     undo: () => {
       let selectedBack: number | null = null
-      const moves: Array<{ old: AtlasStrategy, back: AtlasStrategy }> = []
       for (const s of removed) {
         const back = strategyBack(props.config, s, drafts, sliders)
         props.config.strategies = [...props.config.strategies, back]
-        moves.push({ old: s, back })
         if (s.id === selectedBefore) selectedBack = back.id
       }
-      movePins(moves, pinned)
       props.config.folders = [...new Set([...(props.config.folders ?? []), ...goneFolders])]
       if (orderBefore && !props.config.folderOrder?.some(f => isUnder(f, path))) props.config.folderOrder = orderBefore
       if (selectedBack != null) props.config.selectedId = selectedBack
@@ -590,8 +563,8 @@ async function fetchProxied (url: string): Promise<string> {
 
 const shotTray = shallowRef<{ add: (files: Iterable<File>) => boolean, clear: () => void }>()
 const shotRead = shallowRef<ShotRead | null>(null)
-// The imported strategy's name (Guy: "allow to set a name"). Empty: the
-// guide's own name, else "From screenshot" / "Imported tree".
+// The imported strategy's name ("allow to set a name"). Empty: the guide's
+// own name, else "From screenshot" / "Imported tree".
 const importName = shallowRef('')
 watch(importOpen, (on) => { if (!on) { shotRead.value = null; importName.value = '' } })
 

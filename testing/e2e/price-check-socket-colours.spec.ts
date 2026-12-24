@@ -1,5 +1,5 @@
-// Socket colour tiles (Guy's pick B): a Skin of the Lords searches its colours by default,
-// listings show their colours as dots, and right-click on Links offers the tiles on any linked item.
+// Socket colour tiles: a Skin of the Lords searches its colours by default, listings show their
+// colours as dots, and right-click on Links offers the tiles on any linked item.
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
 
@@ -121,11 +121,10 @@ test('right-click Links shows colour tiles on any linked item, off until switche
   await expect(panel.locator('[data-socket-colour]')).toHaveCount(0)
 })
 
-test('Tooltip lines: the colour tiles from right-click wrap inside the window', async ({ overlay }) => {
+test('the colour tiles from right-click wrap inside the window', async ({ overlay }) => {
   await overlay.boot({
     patch: (config: any) => {
       const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-      pc.wokeWindowStyle = 'poe'
       pc.wokeNinjaInstant = false
     }
   })

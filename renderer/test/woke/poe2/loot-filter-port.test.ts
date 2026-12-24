@@ -1,7 +1,7 @@
-// PoE 1's loot filter running in PoE 2 (WOKEPOET-952 M1): its own settings
-// per game, PoE 2's skeleton and item lists, prices in exalts, and the Alt+F
-// matcher on real PoE 2 items. PoE 1's filter is checked unchanged by its own
-// tests (filter-own-base.test.ts and the rest).
+// PoE 1's loot filter running in PoE 2: its own settings per game, PoE 2's
+// skeleton and item lists, prices in exalts, and the Alt+F matcher on real
+// PoE 2 items. PoE 1's filter is checked unchanged by its own tests
+// (filter-own-base.test.ts and the rest).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'
@@ -9,7 +9,8 @@ import * as Data from '@/assets/data'
 import { composeFilter } from '@/web/woke/loot-filter/compose'
 import { DEFAULT_BUILD_RULES, CATEGORY_CLASSES2, WEAPON_CLASSES2 } from '@/web/woke/loot-filter/build-rules'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
-import { ALL_CATEGORIES, CURRENCY_TYPE, kindOf } from '@/web/woke/loot-filter/currency-weights'
+import { ALL_CATEGORIES, kindOf } from '@/web/woke/loot-filter/loot-sections'
+import { CURRENCY_TYPE } from '@/web/woke/loot-filter/currency-settings'
 import { OWN_REST_TYPE } from '@/web/woke/loot-filter/own-base'
 import { LV_GEAR_TYPE } from '@/web/woke/loot-filter/levelling-gear'
 import { ALL_CLASSES_2, ownBaseText2 } from '@/web/woke/loot-filter/own-base2'
@@ -25,8 +26,8 @@ import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { freshLootFields, swapLootGameFields } from '@/web/woke/loot-filter/game-fields'
 import type { LootGameFieldsWidget } from '@/web/woke/loot-filter/game-fields'
 import { keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
-import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
-import { gearClassOf } from '@/web/woke/loot-filter/poe2/shadow/lists2'
+import type { Poe2DataItem } from '@/web/woke/loot-filter/item-lists2'
+import { gearClassOf } from '@/web/woke/loot-filter/gear-classes2'
 import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
 import { fixture, fixtureFiles } from '../../helpers/game-data'
 
@@ -101,14 +102,12 @@ function compose (level = '3-STRICT', uniqueEx: Record<string, number> = {}, twe
     edits: [],
     buildRules: { ...DEFAULT_BUILD_RULES },
     build: null,
-    moves: [],
     safetyNet: { on: true, minChaos: 20 },
-    prices: { lookup: l.lookup, loot: l.loot, safety: null, breakdown: null },
+    prices: { lookup: l.lookup, loot: l.loot, safety: null },
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false,
     own,
-    ownBase: true,
     game: 'poe2',
     gameNames: d => keepGameNames(d, NAMES)
   })
@@ -252,7 +251,7 @@ describe('PoE 2 uniques sort like PoE 1 uniques', () => {
     expect(p.drop?.uniques.find(u => u.name === 'Veilpiercer')).toMatchObject({ boss: true, counted: false })
   })
 
-  // Guy 2026-12-19: a chase is a Mythic unique (mythic2.ts), never a price test.
+  // A chase is a Mythic unique (mythic2.ts), never a price test.
   it('makes a Mythic unique a chase on a base with one other world unique', () => {
     for (const n of ['Headhunter', 'Waistgate', "Zerphi's Genesis"]) expect(own.bases?.().get('Heavy Belt')).toContain(n)
     const p = prices(UNIQUE_EX).loot(UNIQUE, 'Heavy Belt')!
@@ -486,9 +485,9 @@ describe('PoE 2 sections come from its own item classes and poe.ninja categories
 })
 
 describe('no PoE 2 drop falls to the unknown look', () => {
-  // A white Pathfinder Coat in Act 2 showed magenta (Guy 2026-12-12): plain
-  // gear below waystones had no rule. Every base the game drops, at each
-  // rarity, in the campaign and in maps, must meet a real rule.
+  // A white Pathfinder Coat in Act 2 showed magenta: plain gear below
+  // waystones had no rule. Every base the game drops, at each rarity, in
+  // the campaign and in maps, must meet a real rule.
   it('every gear and flask base, normal, magic and rare, in Act 2 and at a waystone', () => {
     const bases = items.filter(it => it.namespace === 'ITEM' && !/^\[DNT\]/.test(it.name))
       .map(it => ({ name: it.name, cls: gearClassOf(it.craftable?.category, it.name, (it as { tags?: string[] }).tags ?? []) }))

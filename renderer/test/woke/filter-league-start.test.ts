@@ -1,20 +1,21 @@
-// League start mode (Guy's pick A, 2026-12-01, WOKEPOET-860): a new league's
-// first 3 days show every currency and fragment and cap Strictness at
-// Semi-strict, until poe.ninja's currency prices settle. PoE 1 only: PoE 2's
-// loot filter is its own tool, and the mode never turns on there.
+// League start mode: a new league's first 3 days show every currency and
+// fragment and cap Strictness at Semi-strict, until poe.ninja's currency
+// prices settle. PoE 1 only: PoE 2's loot filter is its own tool, and the
+// mode never turns on there.
 import fs from 'fs'
 import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { START_CAP, START_DAYS, leagueStartMode, pricesSettled, startDaysLeft } from '@/web/woke/loot-filter/league-start'
-import { defaultCurrency, offSteps, scaled, shownLevel, stacksFor, startCapped, withStart } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
-import { normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { offSteps, stacksFor } from '@/web/woke/loot-filter/loot-steps'
+import { scaled, shownLevel, startCapped, withStart } from '@/web/woke/loot-filter/loot-strictness'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 import { composeFilter } from '@/web/woke/loot-filter/compose'
 import type { ComposeInput } from '@/web/woke/loot-filter/compose'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { DEFAULT_BUILD_RULES } from '@/web/woke/loot-filter/build-rules'
 import { defaultPresets, normalizePresets } from '@/web/woke/loot-filter/presets'
-import { dropLookup, priceBreakdown, priceLookup, safetyLookup } from '@/web/woke/loot-filter/economy'
+import { dropLookup, priceLookup, safetyLookup } from '@/web/woke/loot-filter/economy'
 import { loadOwnTables, ownTables } from '@/web/woke/loot-filter/own-lists'
 import { randomDropsOnBase } from '@/web/woke/loot-filter/random-drops'
 import { uniquesOnBase } from '@/web/woke/shared/uniques-on-base'
@@ -152,14 +153,12 @@ describe('the filter it writes', () => {
       edits: [],
       buildRules: { ...DEFAULT_BUILD_RULES },
       build: null,
-      moves: [],
       safetyNet: { on: true, minChaos: 20 },
-      prices: { lookup: priceLookup(poe1Items, random, 'max'), safety: safetyLookup(poe1Items, random), breakdown: priceBreakdown(poe1Items, uniquesOnBase), loot: dropLookup(poe1Items, random, null, new Set(), uniquesOnBase), pricedTypes: new Set(poe1Items.map(i => i.type)) },
+      prices: { lookup: priceLookup(poe1Items, random), safety: safetyLookup(poe1Items, random), loot: dropLookup(poe1Items, random, null, new Set(), uniquesOnBase), pricedTypes: new Set(poe1Items.map(i => i.type)) },
       dustList: null,
       heldBack: () => false,
       stackHeld: () => false,
       own: ownTables.value,
-      ownBase: true,
       startCap
     } as ComposeInput).doc
   }

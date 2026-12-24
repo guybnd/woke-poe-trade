@@ -1,10 +1,10 @@
 // Right-click on any price: "Prices in" Exalted / Chaos / Divines (PoE 1:
 // Chaos / Divines). A pick here is the same as Settings > General's: it is
-// saved, and every window switches (Guy's pick "where" A, 2026-12-19).
+// saved, and every window switches.
 import { AppConfig, saveConfig, saveConfigQuietly } from '@/web/Config'
 import { activeGame } from '../game'
 import { coinSrc } from './coins'
-import { menuState, offerMenuEntries, refreshMenu, setPriceMenu, type MenuEntry } from './layer'
+import { menuState, refreshMenu, setPriceMenu, type MenuEntry } from './layer'
 import { priceUnitOptions, setPriceUnitFor } from './price-unit'
 import { priceUnit, setSmallUnitPick, type PriceUnit } from './small-unit'
 
@@ -47,8 +47,3 @@ export function priceUnitEntries (): MenuEntry[] {
 }
 
 setPriceMenu(priceUnitEntries)
-
-/** A right-click that offers the switch (WPrice goes through layer.ts). */
-export function offerPriceUnit (e: MouseEvent): void {
-  offerMenuEntries(e, priceUnitEntries)
-}

@@ -1,6 +1,6 @@
-// Craft on a unique (Guy, 20 Dec, picks A and B): one view with no tabs:
-// Implicits, Rolls, Socketed (PoE 2), and what corrupting it can do; runes that
-// only change crafting fold away at the end. Real uniques from each game.
+// Craft on a unique: one view with no tabs: Implicits, Rolls, Socketed (PoE 2),
+// and what corrupting it can do; runes that only change crafting fold away at
+// the end. Real uniques from each game.
 import { test, expect, type Overlay } from './harness'
 
 const SLOW = { timeout: 20_000 }
@@ -40,7 +40,7 @@ test('Craft uniques, poe2: Briskwrap (corrupted, 3 sockets): one view, Architect
   await overlay.snap('craft-uniques-briskwrap-poe2')
 })
 
-test('Craft uniques, poe2: The Eternal Spark (not corrupted): the Vaal Orb block; holding the orb shows its own list instead', async ({ overlay }) => {
+test('Craft uniques, poe2: The Eternal Spark (not corrupted): the Vaal Orb block; holding the orb lights it and unfolds its lists', async ({ overlay }) => {
   const win = await open(overlay, 'poe2/UniqueItem.txt', 'poe2')
   await expect(win.locator('[data-craft-card]')).toContainText('The Eternal Spark', SLOW)
   await expect(win.locator('[data-craft-tabs]')).toHaveCount(0)
@@ -50,8 +50,11 @@ test('Craft uniques, poe2: The Eternal Spark (not corrupted): the Vaal Orb block
   await expect(vaal.locator('[data-craft-vaal-outcome="multiply"]')).toContainText('×0.78')
   await overlay.snap('craft-uniques-spark-poe2')
   await win.locator('[data-craft-action="vaal"]').click()
-  await expect(win.locator('[data-craft-unique-vaal]')).toHaveCount(0)
-  await expect(win.locator('[data-craft-outcomes] [data-craft-corrupt]').first()).toBeVisible()
+  // Its results stay on the right, in the same place, never under the item.
+  await expect(vaal).toHaveClass(/lit/)
+  await expect(vaal.locator('[data-craft-vaal-list]')).toBeVisible()
+  await expect(vaal).toBeInViewport()
+  await expect(win.locator('[data-craft-left] [data-craft-corrupt]')).toHaveCount(0)
 })
 
 test('Craft uniques, poe1: Carcass Jack: one view, no Socketed, the Vaal Orb block', async ({ overlay }) => {

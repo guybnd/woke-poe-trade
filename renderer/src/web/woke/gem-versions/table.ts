@@ -1,6 +1,6 @@
-// The versions table laid out as Guy picked (C, 2026-11-21): one row per
-// level and quality, a Clean and a Corrupted price side by side (and the Vaal
-// form's when it has one), and how far each row is from your gem.
+// The versions table laid out as Guy picked: one row per level and quality, a
+// Clean and a Corrupted price side by side (and the Vaal form's when it has
+// one), and how far each row is from your gem.
 import type { GemVersion } from './versions'
 
 export interface VersionRow {
@@ -40,10 +40,10 @@ export function versionRows (versions: GemVersion[]): VersionRow[] {
   return rows
 }
 
-// The folded line's range bar (Guy's pick A, 2026-12-20): the cheapest and
-// dearest version, and where your gem's price sits between them. Gem prices
-// run from a few chaos to divines, so the spot is on a log scale: a 40c gem
-// between 3c and 400c sits near the middle, not squeezed against the low end.
+// The folded line's range bar: the cheapest and dearest version, and where
+// your gem's price sits between them. Gem prices run from a few chaos to
+// divines, so the spot is on a log scale: a 40c gem between 3c and 400c sits
+// near the middle, not squeezed against the low end.
 export interface VersionRange {
   low: number
   high: number

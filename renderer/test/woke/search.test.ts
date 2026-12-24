@@ -1,9 +1,9 @@
 // The search boxes: ranking, grouping, duplicates, the corrupted filter and
 // the trade links.
 import { describe, it, expect } from 'vitest'
-import { baseUniqueName, changeSince, matchRank, passesCorrupted, searchNamed, searchPrices, tradeUrl, uniqueBaseIndex, uniquePrices } from '@/web/woke/search/search'
+import { baseUniqueName, changeSince, matchRank, passesCorrupted, searchNamed, searchPrices, tradeUrl, uniqueBaseIndex, uniquePrices, variantLabels } from '@/web/woke/search/search'
 import { computeMovers } from '@/web/woke/market/analysis'
-import { SEARCH_DEFAULT_KEY, initSearchWidget, moveSearchKey } from '@/web/woke/search/widget'
+import { SEARCH_DEFAULT_KEY, initSearchWidget } from '@/web/woke/search/widget'
 import { isCorrupted } from '@/web/woke/market/types'
 import type { PriceItem } from '@/web/woke/market/types'
 
@@ -29,6 +29,34 @@ describe('matchRank', () => {
   })
   it('matches nothing on an empty query', () => {
     expect(matchRank('Mageblood', '   ')).toBe(-1)
+  })
+})
+
+describe('variantLabels', () => {
+  const labels = (type: string, bases: string[], ...variants: string[]) => {
+    const rows = variants.map(v => item('Mageblood', 10, v, type))
+    return [...variantLabels({ type, name: 'Mageblood', variants: rows, high: 10, low: 10 }, bases).values()]
+  }
+  it('leaves out the base when every row has the same one', () => {
+    expect(labels('UniqueAccessory', ['Heavy Belt'], '5 Flasks, Heavy Belt', '4 Flasks, Heavy Belt')).toEqual(['5 Flasks', '4 Flasks'])
+    expect(labels('UniqueJewel', ['Crimson Jewel'], 'Fire Lucky, Fire Life, Crimson Jewel', 'Fire Life, Crimson Jewel')).toEqual(['Fire Lucky, Fire Life', 'Fire Life'])
+  })
+  it('leaves out a base in the middle and keeps the links', () => {
+    expect(labels('UniqueArmour', ['Sacrificial Garb'], 'Fire, Sacrificial Garb', 'Chaos, Sacrificial Garb, 6L')).toEqual(['Fire', 'Chaos, 6L'])
+  })
+  it('keeps it when the bases differ, a row is only the base, or there is one row', () => {
+    const jewels = ['Crimson Jewel', 'Cobalt Jewel']
+    expect(labels('UniqueJewel', jewels, 'Life, Crimson Jewel', 'Power, Cobalt Jewel')).toEqual(['Life, Crimson Jewel', 'Power, Cobalt Jewel'])
+    expect(labels('UniqueJewel', ['Large Cluster Jewel'], 'Large Cluster Jewel', '3 passives, Large Cluster Jewel')).toEqual(['Large Cluster Jewel', '3 passives, Large Cluster Jewel'])
+    expect(labels('UniqueAccessory', ['Heavy Belt'], '5 Flasks, Heavy Belt')).toEqual(['5 Flasks, Heavy Belt'])
+  })
+  it('keeps a shared part that is no base of it, and other types as they are', () => {
+    expect(labels('UniqueAccessory', ['Onyx Amulet'], 'Fire, Life', 'Cold, Life')).toEqual(['Fire, Life', 'Cold, Life'])
+    expect(labels('UniqueArmour', ['Sacrificial Garb'], 'Fire, 6L', 'Cold, 6L')).toEqual(['Fire, 6L', 'Cold, 6L'])
+    expect(labels('ClusterJewel', ['Small'], '4 passives, Small', '5 passives, Small')).toEqual(['4 passives, Small', '5 passives, Small'])
+  })
+  it('falls back to the name', () => {
+    expect(labels('UniqueAccessory', [], '')).toEqual(['Mageblood'])
   })
 })
 
@@ -165,34 +193,10 @@ describe('searchNamed', () => {
 })
 
 describe('search hotkey', () => {
-  const old = (hotkey: string | null) => ({ ...initSearchWidget(1), hotkey, keyMoved: undefined })
-
   it('defaults to Ctrl + Space, unless that key is in use', () => {
     expect(initSearchWidget(1).hotkey).toBe('Ctrl + Space')
     expect(SEARCH_DEFAULT_KEY).toBe('Ctrl + Space')
     expect(initSearchWidget(1, ['Ctrl + Space']).hotkey).toBeNull()
-  })
-  it('moves the old default once', () => {
-    const w = old('Alt + P')
-    moveSearchKey(w, [])
-    expect(w.hotkey).toBe('Ctrl + Space')
-    w.hotkey = 'Alt + P' // chosen again later
-    moveSearchKey(w, [])
-    expect(w.hotkey).toBe('Alt + P')
-  })
-  it('leaves a key you chose, and a new key that is taken', () => {
-    const chosen = old('Ctrl + K')
-    moveSearchKey(chosen, [])
-    expect(chosen.hotkey).toBe('Ctrl + K')
-    const clash = old('Alt + P')
-    moveSearchKey(clash, ['Ctrl + Space'])
-    expect(clash.hotkey).toBe('Alt + P')
-  })
-  it('never moves a key on a new window', () => {
-    const w = initSearchWidget(1)
-    w.hotkey = 'Alt + P'
-    moveSearchKey(w, [])
-    expect(w.hotkey).toBe('Alt + P')
   })
 })
 

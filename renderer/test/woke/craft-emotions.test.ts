@@ -1,7 +1,7 @@
-// Liquid Emotions on PoE 2 jewels (Guy, 18 Dec, pick A2): the game's
-// LiquidEmotionOutcomes table, listed for the jewel's colour; held like a
-// Perfect essence, an emotion removes a random mod and adds its own, crafted.
-// PoE 1 has no emotions on jewels.
+// Liquid Emotions on PoE 2 jewels: the game's LiquidEmotionOutcomes table,
+// listed for the jewel's colour; held like a Perfect essence, an emotion
+// removes a random mod and adds its own, crafted. PoE 1 has no emotions on
+// jewels.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'

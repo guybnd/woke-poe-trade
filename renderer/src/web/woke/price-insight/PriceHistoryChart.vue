@@ -4,7 +4,7 @@
       <w-segmented v-if="ranges.length > 1" :model-value="range" :options="options" @update:model-value="pick" />
       <span v-else class="w-dim text-xs">{{ RANGE_LABEL[range] }}</span>
       <span class="flex-1" />
-      <!-- woke: the one link to poe.ninja's page (WOKEPOET-933, Guy's pick A): its icon, no words. -->
+      <!-- woke: the one link to poe.ninja's page: its icon, no words. -->
       <a v-if="ninjaUrl" :href="ninjaUrl" target="_blank" :class="$style.ninjaLink" data-ninja-link
         title="Open this item on poe.ninja"><w-ninja-mark /><i class="fas fa-external-link-alt" /></a>
     </div>
@@ -77,8 +77,8 @@ const options = computed(() => shownRanges.value.map(r => ({ value: r, label: RA
 function pick (v: string) { picked.value = v as HistoryRange }
 
 const points = computed(() => props.series(range.value))
-// Same day, last league (Guy's pick A, WOKEPOET-912): a faint dashed line,
-// "day N" at the end of this league's line.
+// Same day, last league: a faint dashed line, "day N" at the end of this
+// league's line.
 const lastPoints = computed(() => range.value === 'league' ? sameDayExtend(props.lastLeague?.points, points.value) : [])
 const lastLine = computed(() => geo.value && lastPoints.value.length ? sameDayPath(geo.value, lastPoints.value) : '')
 const dayLabel = computed(() => geo.value ? dayLabelAt(geo.value, W) : null)
@@ -172,11 +172,10 @@ const windowShown = inject<Ref<boolean>>('price-check-shown', computed(() => tru
 watch(windowShown, (on) => { if (on) measure().catch(() => {}) })
 watch(() => shownMarks.value.some(m => m.showLabel), (on) => { if (on) measureLabels() }, { flush: 'post' })
 
-// League range with last league drawn (WOKEPOET-912 follow-up, Guy Dec 3: the
-// hover says what each line is, no legend): hovering the chart puts a guide at
-// the nearest day, a dot on each line, and the app's card beside the chart
-// naming each line's league, its date and its price on that league day. Other ranges and the Market's chart
-// read the nearest point instead (pointHover). Patch marks keep their own hover.
+// League range with last league drawn (the hover says what each line is, no legend): hovering the chart
+// puts a guide at the nearest day, a dot on each line, and the app's card beside the chart naming each
+// line's league, its date and its price on that league day. Other ranges and the Market's chart read the
+// nearest point instead (pointHover). Patch marks keep their own hover.
 const DAY = 86_400_000
 const tipOwner = {}
 const readout = computed(() => range.value === 'league' && Boolean(lastLine.value && props.lastLeague))
@@ -297,7 +296,7 @@ const emptyText = computed(() => {
 .line { fill: none; stroke: var(--w-accent); stroke-width: 1.6; stroke-linejoin: round; pointer-events: none; }
 .pt { fill: var(--w-accent); }
 .quiet { pointer-events: none; }
-/* Patch marks (Guy's pick A): a light blue dashed line, the version beside it. */
+/* Patch marks: a light blue dashed line, the version beside it. */
 .patch { --patch: #7fb5d6; }
 .patchLine { stroke: var(--patch); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.8; pointer-events: none; }
 .patchLab { fill: var(--patch); font-family: var(--w-small, Inter, system-ui, sans-serif); font-size: var(--w-fs-xs); pointer-events: none; }

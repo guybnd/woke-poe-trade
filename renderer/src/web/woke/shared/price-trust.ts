@@ -134,7 +134,7 @@ export interface TrustInput {
   est?: 'day1' | 'tier'
 }
 
-/** PoE 2: an exchange row traded under this many divines is thin straight away (Guy's pick P3 A, 2026-12-01). */
+/** PoE 2: an exchange row traded under this many divines is thin straight away. */
 export { THIN_VOLUME_DIV }
 
 /** Why poe.ninja's price may be wrong, or null when nothing points that way. */

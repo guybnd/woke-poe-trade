@@ -1,6 +1,6 @@
 // Two real nights from Guy's PoE 2 Client.txt (testing/fixtures/client-logs/poe2-real-nights.txt)
-// through every tool that reads the log in PoE 2: the Drop counter's map count,
-// Session story, Death recap, Boss runs' arena look-up and the shared zone kind.
+// through every tool that reads the log in PoE 2: the shared map count,
+// Sessions, its deaths, Boss runs' arena look-up and the shared zone kind.
 // Night 1: waystone maps, Expedition logbooks (with a death in one) and a unique
 // map. Night 2: pinnacle bosses between maps. PoE 1 runs on its own rules
 // (game-log.test.ts, session-story.test.ts, death-recap.test.ts).
@@ -19,7 +19,7 @@ import type { Poe2AreaFile } from '@/assets/data/poe2/areas'
 import { poe2AreaRules } from '@/web/woke/poe2/area-rules'
 import { poe2LogEvent, parsePoe2Line } from '@/web/woke/poe2/client-log'
 import { useAreaRules } from '@/web/woke/shared/area-rules'
-import { countNewMap } from '@/web/woke/shared/map-runs'
+import { MapRuns } from '@/web/woke/shared/map-runs'
 import { zoneKind } from '@/web/woke/shared/zone'
 import { parseLogLine, useLogReader } from '@/web/woke/campaign/log-parse'
 import { MapLog, runItemName, tierText, usualMapMs } from '@/web/woke/session-story/map-log'
@@ -30,7 +30,6 @@ import type { NightDraft } from '@/web/woke/session-story/story'
 import { DeathTracker } from '@/web/woke/death-recap/death-log'
 import type { DeathRecord, MapEntry } from '@/web/woke/death-recap/death-log'
 import { poe2AreaRules as deathRules } from '@/web/woke/death-recap/poe2/rules'
-import { isPoe2Map } from '@/web/woke/drop-counter/poe2/drops-logic'
 import { POE2_PINNACLES, poe2ArenaIndex } from '@/web/woke/boss-runs/poe2/bosses'
 /* eslint-enable import-x/first */
 
@@ -51,14 +50,15 @@ function areaIds (lines: string[]): string[] {
   return out
 }
 
-// As WidgetDropCounter.vue counts maps run.
-function dropCounterMaps (lines: string[]) {
-  const s: { recentMaps?: string[] } = {}
+// The maps the shared tracker counts as new runs, by area id.
+function newRuns (lines: string[]) {
+  const runs = new MapRuns()
   const out: string[] = []
   for (const line of lines) {
     const ev = parseLogLine(line)
-    if (ev?.kind !== 'area' || !isPoe2Map(AREAS, ev.areaId)) continue
-    if (countNewMap(s, ev.areaId, ev.seed)) out.push(ev.areaId)
+    if (ev?.kind !== 'area') continue
+    const step = runs.enter(ev.areaId, ev.seed)
+    if (step.kind === 'map' && step.farmed && step.isNew) out.push(ev.areaId)
   }
   return out
 }
@@ -105,20 +105,20 @@ describe('two real PoE 2 nights', () => {
     }
   })
 
-  it('Drop counter: each new waystone or unique map counts once, never a logbook, hideout or boss arena', () => {
-    expect(dropCounterMaps(night(1))).toEqual([
+  it('map runs: each new waystone or unique map counts once, never a logbook, hideout or boss arena', () => {
+    expect(newRuns(night(1))).toEqual([
       'MapVaalFactory', 'MapMarrow', 'MapOvergrown', 'MapBastille', 'MapSnowfall', 'MapRiverhold',
       'MapVaalFactory', 'MapSump', 'MapRazedFields', 'MapRiverhold', 'MapUniqueReactor_04'
     ])
     // Grimhaven twice through its portal (one seed) is one map; the Origin Tower,
     // the Withered Willow and four Kingsmarch runs are pinnacle fights.
-    expect(dropCounterMaps(night(2))).toEqual([
+    expect(newRuns(night(2))).toEqual([
       'MapVaalCity', 'MapNecropolis', 'MapOrnateChambers', 'MapSteppe', 'MapGrimhaven',
       'MapSandspit', 'MapRugosa', 'MapRazedFields', 'MapExcavation'
     ])
   })
 
-  it("Death recap: maps by their scene names; the death in a logbook is no map's", () => {
+  it("Deaths: maps by their scene names; the death in a logbook is no map's", () => {
     const one = deaths(night(1))
     expect(one.maps.map(m => m.name)).toEqual(NIGHT1_MAPS)
     expect(one.died).toHaveLength(1)
@@ -131,8 +131,8 @@ describe('two real PoE 2 nights', () => {
     expect(two.died).toEqual([])
   })
 
-  // Session story counts logbook runs as maps (Guy's pick B, session-story/logbook-runs.ts).
-  it('Session story: one night of eleven maps and eleven logbook runs, the death in Frigid Bluffs', () => {
+  // Sessions counts logbook runs as maps (session-story/logbook-runs.ts).
+  it('Sessions: one night of eleven maps and eleven logbook runs, the death in Frigid Bluffs', () => {
     const { done, open } = story(night(1))
     expect(done).toEqual([])
     const s = summarize(open!)
@@ -151,7 +151,7 @@ describe('two real PoE 2 nights', () => {
     expect(Math.round(s.mapMs / 60_000)).toBe(314)
   })
 
-  it('Session story: the boss evening is two nights, Grimhaven once, the fights outside maps', () => {
+  it('Sessions: the boss evening is two nights, Grimhaven once, the fights outside maps', () => {
     const { done, open } = story(night(2))
     expect(done).toHaveLength(1)
     const first = summarize(done[0])
@@ -181,9 +181,9 @@ describe('two real PoE 2 nights', () => {
     expect(usualMapMs([rec('ExpeditionLogBook_Tundra:9', 30), ...maps])).toBe(7 * 60_000)
   })
 
-  it("Session story's map toast: waystone tiers from the area level", () => {
+  it("Map history: waystone tiers from the area level", () => {
     const finished: MapRecord[] = []
-    const log = new MapLog({ onLeave: () => {}, onDone: r => finished.push({ ...r }) })
+    const log = new MapLog(r => finished.push({ ...r }))
     for (const line of night(2)) log.feed(line, 0)
     expect(finished.slice(0, 5).map(m => [m.name, tierText(m.areaLevel)])).toEqual([
       ['Vaal City', 'T11'], ['Necropolis', 'T11'], ['Ornate Chambers', 'T11'], ['Steppe', 'T11'], ['Grimhaven', 'T12']

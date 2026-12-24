@@ -1,14 +1,16 @@
-// Guy 2026-12-16 (WOKEPOET-1025), PoE 2: league-mechanic currency shows
-// through Very strict, rares of drop tier 3+ and magic of drop tier 4+ show
-// through Very strict, and an exceptional unique counts as its base's price
-// times its kind's multiplier (twice corrupted ×50, extra socket ×25,
-// quality 21%+ ×5 rising), at least Small through Uber strict.
+// Guy 2026-12-16, PoE 2: league-mechanic currency shows through Very
+// strict, rares of drop tier 3+ and magic of drop tier 4+ show through Very
+// strict, and an exceptional unique counts as its base's price times its
+// kind's multiplier (twice corrupted ×50, extra socket ×25, quality 21%+ ×5
+// rising), at least Small through Uber strict.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../../helpers/poe2/poe2-filter'
 import { setTuning } from '@/web/woke/loot-filter/tuning'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
-import { EXCEPTIONAL_KINDS, scaled, stacksFor } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
+import { EXCEPTIONAL_KINDS } from '@/web/woke/loot-filter/exceptional-uniques'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 
 beforeAll(setupPoe2Filter, 60000)

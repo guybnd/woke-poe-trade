@@ -25,7 +25,7 @@
     <div v-if="char && isImport" class="w-dim pt-2">This build is your character's import: pick the build you follow to compare with it.</div>
     <template v-else-if="diff">
       <CharDiffRows :diff="diff" :no-socket="{ short: 'Socket', title: 'A jewel socket' }" buy-testid="poe2-char-buy" @tree="emit('tree', $event)">
-        <!-- Resists and attributes (Guy's pick B), from PoB's own numbers. -->
+        <!-- Resists and attributes, from PoB's own numbers. -->
         <template v-if="defences">
           <div :class="$style.heading">Resists and attributes</div>
           <div :class="$style.defGrid" data-testid="poe2-char-defences">
@@ -72,7 +72,7 @@
 import { computed, onBeforeUnmount, onMounted, shallowRef, toRef, watch } from 'vue'
 import { WButton, WSelect } from '../../ui'
 import { pobApi } from '../widget'
-import { readAgo } from '../character'
+import { agoLong } from '../../ui/format'
 import type { LoadoutPick, PobBuildsWidget, PobDetails } from '../widget'
 import CharDiffRows from '../CharDiffRows.vue'
 import GemName from '../GemName.vue'
@@ -115,7 +115,7 @@ function pickBuild (relPath: string) {
 const now = shallowRef(Date.now())
 const tick = setInterval(() => { now.value = Date.now() }, 30_000)
 onBeforeUnmount(() => clearInterval(tick))
-const ago = computed(() => char.value ? readAgo(char.value.entry.mtime, now.value) : '')
+const ago = computed(() => char.value ? agoLong(char.value.entry.mtime, now.value) : '')
 
 const openError = shallowRef('')
 function openImport () {

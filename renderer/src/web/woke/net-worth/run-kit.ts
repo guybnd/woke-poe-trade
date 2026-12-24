@@ -1,7 +1,8 @@
-// Cost kits priced live (pick K1): a kit line's price is its stash item's
-// (the valued line, with Net worth's holds on fake prices), else poe.ninja's
-// by name. Never a trade search.
+// Cost kits priced live: a kit line's price is its stash item's (the valued
+// line, with Net worth's holds on fake prices), else poe.ninja's by name.
+// Never a trade search.
 import { usePoeninja } from '@/web/background/Prices'
+import { itemChaos } from '../shared/price-row'
 import type { LivePrice } from './runs'
 import type { ValuedLine } from './valuation'
 
@@ -20,9 +21,8 @@ export function kitPrice (lines: readonly ValuedLine[]): LivePrice {
     if (k != null) return k
     const n = byName.get(name.toLowerCase())
     if (n != null) return n
-    if (name === 'Chaos Orb') return 1
     if (name === 'Divine Orb') return ninja.xchgRate.value ?? null
-    const row = ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })
-    return row && row.chaos > 0 ? row.chaos : null
+    const chaos = itemChaos(ninja, name)
+    return chaos != null && chaos > 0 ? chaos : null
   }
 }

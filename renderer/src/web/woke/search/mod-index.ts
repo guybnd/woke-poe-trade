@@ -241,10 +241,6 @@ export function readMods (index: readonly ModLine[], query: string): ModReading 
   return { hits: run(index, plain, least), notes: [], words }
 }
 
-// The hits alone.
-export function searchMods (index: readonly ModLine[], query: string): ModHit[] {
-  return readMods(index, query).hits
-}
 // A unique's own mods before its Vestigial one, a pool's lines last, then the
 // words in order before words anywhere.
 function order (h: ModHit): number {

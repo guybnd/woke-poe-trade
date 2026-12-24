@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countsInflation, inflationByRead, inflationShared, readGain, splitSince, todayDiv, todayOf } from '@/web/woke/net-worth/inflation'
+import { countsInflation, inflationByRead, inflationShared, readGain, splitSince, todayOf } from '@/web/woke/net-worth/inflation'
 import type { LedgerPoint } from '@/web/woke/net-worth/ledger'
 import type { Category } from '@/web/woke/net-worth/valuation'
 
@@ -59,9 +59,9 @@ describe('net worth inflation', () => {
     expect(splitSince(pts, 10, 30)).toEqual({ loot: 60, inflation: 240 })
     expect(splitSince(pts, 5, 30)).toBeNull()
     // Loot in divines; whole change when inflation counts or the ledger is short.
-    expect(todayDiv(3, pts, 10, 30, 100, false)).toBeCloseTo(0.6)
-    expect(todayDiv(3, pts, 10, 30, 100, true)).toBe(3)
-    expect(todayDiv(3, pts, 5, 30, 100, false)).toBe(3)
+    expect(todayOf(3, pts, 10, 30, 100, false).div).toBeCloseTo(0.6)
+    expect(todayOf(3, pts, 10, 30, 100, true).div).toBe(3)
+    expect(todayOf(3, pts, 5, 30, 100, false).div).toBe(3)
     expect(todayOf(3, pts, 5, 30, 100, false).split).toBeNull()
   })
 

@@ -1,10 +1,9 @@
-// Expedition logbook runs count as maps in Session story (Guy's pick B,
-// 2026-12-02): a night of logbooks read as one long break and two hours of
-// "Other". Only Session story (the night card, map history, the map toast and
-// its Ctrl+Space list) reads them this way. Session story's saved records hold
-// them, so readers that want device maps only leave them out by `isLogbookKey`:
-// Net worth's runs (run-store.ts), PoE 2's atlas progress and map cards, the
-// usual map time. The Drop counter and Death recap count from Client.txt with
+// Expedition logbook runs count as maps in Sessions: a night of logbooks read
+// as one long break and two hours of "Other". Only Sessions (the night card,
+// map history and its Ctrl+Space list) reads them this way. Sessions' saved
+// records hold them, so readers that want device maps only leave them out by
+// `isLogbookKey`: Net worth's runs (run-store.ts), PoE 2's atlas progress and
+// map cards, the usual map time. The death log counts from Client.txt with
 // shared/map-runs.ts GAME_RULES.
 //
 // Area ids from real logs:

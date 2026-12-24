@@ -1,7 +1,7 @@
-// The open-affix search, one row per side with room (Guy's pick 2026-12-16:
-// the mods sit under Prefixes and Suffixes, and a side with room has a
-// "1 empty" chip that adds its row). Every uncorrupted rare gets a row for each
-// open side, unticked, in both games; PoE 1 counts a crafted mod's slot as open.
+// The open-affix search, one row per side with room (the mods sit under Prefixes
+// and Suffixes, and a side with room has a "1 empty" chip that adds its row).
+// Every uncorrupted rare gets a row for each open side, unticked, in both games;
+// PoE 1 counts a crafted mod's slot as open.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { loadGameData, fixture, parseItem } from '../../helpers/game-data'
@@ -94,7 +94,7 @@ describe('PoE 2: the open-affix rows', () => {
     expect(sent).toMatchObject({ value: { min: 1 }, disabled: false })
   })
 
-  // Guy, 2026-12-16: "doesnt let me change the number either".
+  // "doesnt let me change the number either".
   it('the count is the min box: 2 searches at least two empty suffixes, and the row says so', () => {
     const { suffix } = openRows(fixture('poe2/RareItem.txt'))
     expect(rowLabel(EN, suffix!.tradeId[0], suffix!.text, suffix!.roll)).toBe('1 Empty Suffix')
@@ -109,7 +109,7 @@ describe('PoE 2: the open-affix rows', () => {
     expect(sent).toMatchObject({ value: { min: 1 } })
   })
 
-  // Guy's pick: one line per side, so both can be searched for at once.
+  // One line per side, so both can be searched for at once.
   it('both sides open: a prefix row and a suffix row; ticking both sends both counts, no either-side count', () => {
     let text = fixture(FULL)
     text = withoutBlock(text, /^\{ Prefix Modifier/)

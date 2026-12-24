@@ -17,7 +17,7 @@ export const FORBIDDEN_JEWELS = ['Forbidden Flame', 'Forbidden Flesh']
 export const MOD_KEYED_UNIQUES = new Set([MAGEBLOOD, GRAND_SPECTRUM])
 
 // poe.ninja's word for each Grand Spectrum mod. Armour and Mana had no row in
-// Covens (2026-12-20): their words follow the others' pattern, unchecked.
+// Covens: their words follow the others' pattern, unchecked.
 const GRAND_SPECTRUM_KINDS: Array<[RegExp, string]> = [
   [/Minimum Endurance Charges per Grand Spectrum/, 'Endurance'],
   [/Minimum Frenzy Charges per Grand Spectrum/, 'Frenzy'],

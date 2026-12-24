@@ -93,8 +93,8 @@ const JEWEL = 'Cobalt Jewel'
 const BOW = 'Spine Bow'
 
 // Steps: 1 Small, 2 Normal, 3 Decent, 4 Big; guesses at the default steps
-// (20 Big, 5 Decent, 1.5 Normal, 0.4 Small). Rows of a section can overlap:
-// the louder one wins (applySpecial puts it first).
+// (20 Big, 1.5 Normal, 0.4 Small). Rows of a section can overlap: the
+// louder one wins (applySpecial puts it first).
 type Row = [name: string, cls: string | string[], tip: string, fixed: CStep, conds: FilterCondition[], bts?: string[]]
 const sec = (cat: string, ...rows: Row[]): SpecialRow[] => rows.map(([name, c, tip, fixed, conds, bts = []]) =>
   ({ cat, name, cls: typeof c === 'string' ? c : c.join('|'), bts, tip, fixed, guess: [0, 0.4, 1.5, 5, 20][fixed] ?? 0, conds }))
@@ -194,11 +194,22 @@ export function specialAnchor (doc: FilterDoc): number {
   return bottom < 0 ? doc.chunks.length : bottom
 }
 
-// Special cases on Rare gear (Guy's S5, 2026-11-30): each row scores points on
-// the Gear line instead of a fixed step. A row's points until you type your
-// own: from its step (or the step you gave it on the old Special gear page).
-// Each sits inside its step on the Strict rung of the ladder (38/50/62/80).
+// Whether everything row `a` takes, row `b` takes too: the good kinds of
+// relic are relics.
+export function rowInside (a: SpecialRow, b: SpecialRow): boolean {
+  const all = (x: string[], y: string[]) => x.length > 0 && x.every(v => y.includes(v))
+  if (b.cls && !(a.cls && all(a.cls.split('|'), b.cls.split('|')))) return false
+  if (b.bts.length && !all(a.bts, b.bts)) return false
+  return b.conds.every(y => a.conds.some(x => x.key === y.key && x.op === y.op && x.count === y.count && (y.op === '' ? all(x.values, y.values) : x.values.join() === y.values.join())))
+}
+
+// Special cases on Rare gear: each row scores points on the Gear line instead
+// of a fixed step. A row's points until you type your own: from its step. Each
+// sits inside its step on the Strict rung of the ladder (38/50/62/80).
 export const CASE_PTS: Record<number, number> = { 0: 0, 1: 42, 2: 54, 3: 56, 4: 66, 5: 80 }
 // Gear's steps (Hidden, Small, Normal, Big, Beam) on Loot's ladder.
 export const GEAR_TO_LOOT: CStep[] = [0, 1, 2, 4, 5]
-export const casePts = (r: Pick<SpecialRow, 'name' | 'fixed'>, cases: Record<string, number> | undefined, step?: CStep): number => cases?.[r.name] ?? CASE_PTS[step ?? r.fixed]
+// The step you gave a row on the Loot tab or its Alt+F card: it stays as it is
+// until you type points, which decide over it.
+export const caseStep = (name: string, cases: Record<string, number> | undefined, items: Record<string, { step?: CStep }>): CStep | undefined => cases?.[name] == null ? items[name]?.step : undefined
+export const casePts = (r: Pick<SpecialRow, 'name' | 'fixed'>, cases: Record<string, number> | undefined): number => cases?.[r.name] ?? CASE_PTS[r.fixed]

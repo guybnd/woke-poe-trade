@@ -4,7 +4,7 @@
   <div v-table-keys :class="$style.wrap">
     <div :class="$style.tools">
       <WSearchField v-model="query" :things="category ? category.label : 'prices'" class="grow" />
-      <WSegmented v-model="range" aria-label="Time range for the price line and change" :options="rangeOptions" data-time-window />
+      <WSegmented v-model="range" role="group" aria-label="Time range for the price line and change" :options="rangeOptions" data-time-window />
       <WCorruptedFilter v-if="category?.type === 'SkillGem'" v-model="corrupted" />
       <WChip clickable :active="config.priceSkipThin" :title="skipThinTitle()"
         @click="config.priceSkipThin = !config.priceSkipThin">Skip low confidence</WChip>
@@ -136,6 +136,7 @@ import { thinMark, thinTip, skipThinTitle } from '../shared/thin-market'
 import type { CorruptedFilter } from './types'
 import { PRICE_RANGES, rangeInfo, rowRange, rowRangeTimes } from './ranges'
 import { usePatchMarks } from '../shared/use-patch-marks'
+import { itemChaos } from '../shared/price-row'
 import type { PriceRange } from './ranges'
 import { savedPriceSeries } from './db'
 import { priceUnit } from '../ui/small-unit'
@@ -307,7 +308,7 @@ const patchMarks = usePatchMarks(() => {
 const divine = computed(() => chunks.value ? poeninja.xchgRate.value || null : null)
 // PoE 2: prices in Exalted Orbs (its everyday unit), an Exalted Orb's in chaos.
 const exalt = computed(() => chunks.value && isPoe2Data()
-  ? poeninja.findPriceByQuery({ ns: 'ITEM', name: 'Exalted Orb', variant: undefined })?.chaos || null
+  ? itemChaos(poeninja, 'Exalted Orb') || null
   : null)
 // The Exalted Orb's own row reads as what a divine buys ("1 div / 250").
 function exaltFor (r: MarketRow): number | null {
@@ -315,7 +316,7 @@ function exaltFor (r: MarketRow): number | null {
 }
 
 const query = shallowRef('')
-// The player's unit (small-unit.ts), the same in every window (Guy's pick where A, 2026-12-19).
+// The player's unit (small-unit.ts), the same in every window.
 const unit = computed(() => priceUnit.value === 'div' ? 'div' : 'chaos')
 const corrupted = computed({
   get: () => props.config.priceCorrupted ?? 'any',
@@ -378,8 +379,8 @@ function sortBy (sort: MarketSort) {
 // Under 1c it is 'auto', so WPrice's bulk shows "1 div / N" as poe.ninja does.
 function mainUnit (r: MarketRow): 'chaos' | 'div' | 'auto' {
   if (r.chaos < (exaltFor(r) || 1) && divine.value) return 'auto'
-  // Divines from one up, whatever the pick (Guy 2026-12-22); the small unit
-  // stays beside it, faint (subUnit).
+  // Divines from one up, whatever the pick; the small unit stays beside it,
+  // faint (subUnit).
   if (!divine.value || r.name === 'Divine Orb') return 'chaos'
   return unit.value === 'div' || worthADivine(r.chaos, divine.value) ? 'div' : 'chaos'
 }

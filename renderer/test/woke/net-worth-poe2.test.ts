@@ -1,5 +1,5 @@
-// Net worth in PoE 2 (WOKEPOET-805, pick C): with the stash reader on, the
-// tool is offered in PoE 2 as your sales only, with just its own hotkey.
+// Net worth in PoE 2: with the stash reader on, the tool is offered in PoE
+// 2 as your sales only, with just its own hotkey.
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('@/web/Config', () => ({
@@ -13,8 +13,8 @@ vi.mock('@/web/woke/settings/pages', () => {
   const pages = new Map<string, { description: string }>()
   return { PAGE_BY_ID: pages, addPage: (p: { id: string, description: string }) => { pages.set(p.id, p) }, removePage: (id: string) => { pages.delete(id) } }
 })
-vi.mock('@/web/woke/net-worth/WidgetNetWorth.vue', () => ({ default: { widget: { type: 'woke-net-worth', instances: 'multi' }, which: 'poe1' } }))
-vi.mock('@/web/woke/net-worth/WidgetSalesPoe2.vue', () => ({ default: { widget: { type: 'woke-net-worth', instances: 'multi' }, which: 'poe2' } }))
+// Which window's code the tool loads when it opens.
+vi.mock('@/web/woke/lazy-widget', () => ({ lazyWidget: (spec: { type: string }, load: () => unknown) => ({ widget: spec, which: String(load).includes('WidgetSalesPoe2') ? 'poe2' : 'poe1' }) }))
 vi.mock('@/web/woke/editors', () => ({ addEditor () {}, removeEditor () {} }))
 vi.mock('@/web/woke/net-worth/net-worth-editor.vue', () => ({ default: {} }))
 vi.mock('@/web/woke/ui/window-anchor', () => ({ popupAnchor: () => ({ pos: 'cc', x: 50, y: 50 }) }))
@@ -44,11 +44,11 @@ describe('Net worth in PoE 2', () => {
     expect(registry.widgets).toEqual([])
   })
 
-  it("PoE 2's hotkeys: show / hide only, no run hold or Listed key", () => {
+  it("PoE 2's hotkeys: show / hide only, no Listed key", () => {
     const w = { wmId: 3, wmType: 'woke-net-worth', hotkey: 'Ctrl + N', listedHotkey: 'Ctrl + L' }
     expect(netWorthShortcutsPoe2(w as never)).toEqual([{ shortcut: 'Ctrl + N', keepModKeys: true, action: { type: 'trigger-event', target: 'woke-net-worth:3', focusOverlay: true } }])
     expect(netWorthShortcutsPoe2({ ...w, hotkey: null } as never)).toEqual([])
-    // PoE 1 keeps all three.
-    expect(netWorthShortcuts(w as never)).toHaveLength(3)
+    // PoE 1 keeps both.
+    expect(netWorthShortcuts(w as never)).toHaveLength(2)
   })
 })

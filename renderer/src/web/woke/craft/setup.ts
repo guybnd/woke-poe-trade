@@ -1,7 +1,7 @@
-// The Craft tool's item setup (Guy, 16 Dec): pick a type, a base and an item
-// level, change the rarity, go back to white, or start with no hovered item.
-// A base becomes an item the usual way: a made-up advanced copy of it, white,
-// read like any other (its defences pick PoE 1's mod list). Pure, both games.
+// The Craft tool's item setup: pick a type, a base and an item level, change
+// the rarity, go back to white, or start with no hovered item. A base becomes
+// an item the usual way: a made-up advanced copy of it, white, read like any
+// other (its defences pick PoE 1's mod list). Pure, both games.
 import type { BaseType } from '@/assets/data/interfaces'
 import type { CraftGame, CraftModFile, ModPool } from './pool'
 import { sidesOf, template } from './pool'
@@ -90,7 +90,7 @@ export function craftBases (game: CraftGame, items: Iterable<BaseType>, file: Cr
   for (const b of items) {
     const category = b.craftable?.category
     if (b.namespace !== 'ITEM' || !category || b.craftable?.uniqueOnly || seen.has(b.refName)) continue
-    // PoE 2's Runeforged and Runemastered bases only come as uniques (Guy, 16 Dec): not a base to craft on.
+    // PoE 2's Runeforged and Runemastered bases only come as uniques: not a base to craft on.
     if (game === 'poe2' && /^Rune(?:forged|mastered) /.test(b.refName)) continue
     const itemClass = itemClassOf(game, category)
     // Jewels have a list per base (PoE 2's is named after it, "Time-Lost_Ruby"):
@@ -185,7 +185,7 @@ export function carryMods (mods: ItemMod[], pool: ModPool, cannotRoll: readonly 
     // An essence's own mod: kept where an essence gives it on this base too.
     const next = all.find(x => same(x) && x.tier === m.mod!.tier) ?? all.find(same) ??
       (pool.essences.some(e => sidesOf(e).some(gen => same({ gen, text: e.text }))) ? m.mod : undefined)
-    if (next) keep.push({ ...m, mod: next }); else gone.push(m)
+    if (next) keep.push({ ...m, mod: next, ...(next === m.mod ? {} : { tier: next.tier }) }); else gone.push(m)
   }
   return { keep, gone }
 }

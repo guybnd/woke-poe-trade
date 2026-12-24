@@ -1,4 +1,4 @@
-// PoE mode: drag a min box sideways to change it, as the number chips do. A press
+// Drag a min box sideways to change it, as the number chips do. A press
 // that doesn't move types in the box instead. A box already being typed in keeps
 // its caret and selection.
 

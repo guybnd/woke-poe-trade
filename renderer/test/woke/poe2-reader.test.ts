@@ -1,12 +1,12 @@
-// PoE 2's item reader (parser/poe2/steps.ts, WOKEPOET-731) on real PoE 2
-// copies (testing/fixtures/poe2, from Exiled Exchange 2's tests).
+// PoE 2's item reader (parser/poe2/steps.ts) on real PoE 2 copies
+// (testing/fixtures/poe2, from Exiled Exchange 2's tests).
 import { describe, it, expect, beforeAll } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, fixtureFiles, parseItem } from '../helpers/game-data'
 import { ItemCategory, ItemRarity } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
-import { POE1_STEPS, useGameReader } from '@/parser/Parser'
-import { buildSteps, POE2_READER } from '@/parser/poe2/steps'
+import { useGameReader } from '@/parser/Parser'
+import { POE2_READER } from '@/parser/poe2/steps'
 
 const read = (name: string) => parseItem(fixture(`poe2/${name}.txt`))
 
@@ -135,12 +135,6 @@ describe('PoE 1 is untouched', () => {
       const kind = (v: unknown) => v instanceof RegExp ? 'regexp' : Array.isArray(v) ? 'array' : typeof v
       expect(kind(poe2[key]), key).toBe(kind(value))
     }
-  })
-
-  it('builds PoE 2\'s list from PoE 1\'s without changing it', () => {
-    const before = [...POE1_STEPS]
-    buildSteps()
-    expect(POE1_STEPS).toEqual(before)
   })
 
   // Last: it puts PoE 1's data back.

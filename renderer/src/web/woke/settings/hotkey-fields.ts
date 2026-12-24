@@ -57,7 +57,6 @@ export function hotkeyFields (config: Config): HotkeyField[] {
   const out: HotkeyField[] = []
   const widgets = config.widgets as W[]
   const find = (type: string) => widgets.find(w => w.wmType === type)
-  const many = (type: string) => widgets.filter(w => w.wmType === type)
 
   out.push({
     id: 'overlay',
@@ -85,9 +84,10 @@ export function hotkeyFields (config: Config): HotkeyField[] {
   const pc = find('price-check')
   if (pc) {
     const off = !isModuleOn(config, 'apt-price-check')
+    out.push({ id: 'pc-locked', label: 'Price check', group: 'Price check', page: 'price-check', off, ...field(pc, 'hotkeyLocked') })
     out.push({
       id: 'pc',
-      label: 'Price check',
+      label: 'Price check (closes when the mouse moves away)',
       group: 'Price check',
       page: 'price-check',
       off,
@@ -95,7 +95,6 @@ export function hotkeyFields (config: Config): HotkeyField[] {
       ...field(pc, 'hotkey'),
       hold: { get: () => (pc.hotkeyHold as string) || 'Ctrl', set: (v) => { pc.hotkeyHold = v } }
     })
-    out.push({ id: 'pc-locked', label: 'Price check (stays open)', group: 'Price check', page: 'price-check', off, ...field(pc, 'hotkeyLocked') })
     out.push({ id: 'pc-pin', label: 'Price check: pin open / unpin', group: 'Price check', page: 'price-check', off, ...field(pc, 'wokePinKey') })
   }
   const ic = find('item-check')
@@ -103,13 +102,6 @@ export function hotkeyFields (config: Config): HotkeyField[] {
     const off = !isModuleOn(config, 'apt-item-info')
     const rows: Array<[string, string]> = [['hotkey', 'Item info'], ['wikiKey', 'Open item on the wiki'], ['poedbKey', 'Open item on poedb'], ['craftOfExileKey', 'Open item on Craft of Exile'], ['stashSearchKey', 'Search similar items in stash'], ['bookmarksKey', 'Open bookmarks']]
     for (const [prop, label] of rows) out.push({ id: `ic-${prop}`, label, group: 'Item info', page: 'item-info', off, ...field(ic, prop) })
-  }
-  const delve = find('delve-grid')
-  if (delve) out.push({ id: 'delve', label: 'Delve grid', group: 'Tools', page: null, off: false, ...field(delve, 'toggleKey') })
-  for (const sw of many('timer')) {
-    const name = sw.wmTitle || 'Stopwatch'
-    out.push({ id: `sw-${sw.wmId}-t`, label: `${name}: start / stop`, group: 'Tools', page: `widget:${sw.wmId}`, off: false, ...field(sw, 'toggleKey') })
-    out.push({ id: `sw-${sw.wmId}-r`, label: `${name}: reset`, group: 'Tools', page: `widget:${sw.wmId}`, off: false, ...field(sw, 'resetKey') })
   }
   config.commands.forEach((cmd, i) => {
     out.push({
@@ -158,7 +150,7 @@ export function hotkeyFields (config: Config): HotkeyField[] {
     if (spec) {
       // A tool this game doesn't have keeps its rows, as off; a tool it has
       // lists only the keys the game has.
-      const keys = isHiddenByGame(w.wmType) ? spec.keys : hotkeysHere(spec.keys, w, widgets, activeGame.value)
+      const keys = isHiddenByGame(w.wmType) ? spec.keys : hotkeysHere(spec.keys, activeGame.value)
       for (const d of keys) {
         out.push({
           id: `${w.wmId}-${d.prop}`,
@@ -224,4 +216,16 @@ export function hotkeyUses (fields: HotkeyField[]): Map<string, string[]> {
     map.set(norm, [...(map.get(norm) ?? []), f.label])
   }
   return map
+}
+
+// The tools right after the price check on the Hotkeys page. One this game doesn't
+// have, or that's switched off, keeps its place further down.
+const LIFTED = ['Toolkit', 'Craft', 'Loot filter editor', 'Expedition Solver']
+export function liftGroups<G extends { name: string, fields: HotkeyField[] }> (groups: G[]): G[] {
+  const up = LIFTED.flatMap(name => groups.filter(g => g.name === name && g.fields.some(f => !f.off)))
+  if (!up.length) return groups
+  const rest = groups.filter(g => !up.includes(g))
+  // Searching or with the price check out of the list: after what comes before it.
+  const at = rest.reduce((n, g, i) => ['Clashes', 'Overlay', 'Price check'].includes(g.name) ? i + 1 : n, 0)
+  return [...rest.slice(0, at), ...up, ...rest.slice(at)]
 }

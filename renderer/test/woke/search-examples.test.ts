@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { EXAMPLES, exampleCards } from '@/web/woke/search/lookups/examples'
 import { recipeLookup } from '@/web/woke/search/lookups/recipes'
 import { countdownLookup, currencyLookup } from '@/web/woke/search/lookups/answers'
-import { dropLookup } from '@/web/woke/search/lookups/bosses'
+import { dropLookupWith } from '@/web/woke/search/lookups/bosses'
 import { keystoneUniques, passiveList, treeLookup } from '@/web/woke/search/lookups/tree'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 
@@ -34,7 +34,7 @@ describe('exampleCards', () => {
   it('only suggests searches that answer', () => {
     expect(currencyLookup(['Divine Orb', 'Mirror of Kalandra'])('1 mirror in div', ctx)).toHaveLength(1)
     expect(countdownLookup('lab reset', ctx)).toHaveLength(1)
-    expect(dropLookup('awakened enlighten', ctx)).toHaveLength(1)
+    expect(dropLookupWith(null)('awakened enlighten', ctx)).toHaveLength(1)
     expect(recipeLookup('rustic sash', ctx)[0].title).toBe('Weapon with 40% to 84% physical damage')
   })
 })

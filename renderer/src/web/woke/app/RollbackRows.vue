@@ -11,8 +11,8 @@
 </template>
 
 <script setup lang="ts">
-// Settings › Install & updates: going back to the previous release (WOKEPOET-53, pick A).
-// Main does the work (main/src/woke/rollback.ts); the tray offers it too.
+// Settings › Install & updates: going back to the previous release. Main does the work
+// (main/src/woke/rollback.ts); the tray offers it too.
 import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
 import { hostRequest } from '@/web/woke/shared/host'

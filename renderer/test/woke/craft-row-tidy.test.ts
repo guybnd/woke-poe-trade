@@ -1,6 +1,6 @@
-// Craft's lists (Guy, 20 Dec, picks B / C / A): radius jewel mods lead with a
-// Notable / Small tag, the Delirium list groups by side, and every list drops
-// the columns that say nothing (one tier on every row, no odds). Both games.
+// Craft's lists (picks B / C / A): radius jewel mods lead with a Notable /
+// Small tag, the Delirium list groups by side, and every list drops the
+// columns that say nothing (one tier on every row, no odds). Both games.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
@@ -70,7 +70,7 @@ describe('PoE 2', () => {
     expect(l.caret).toBe(true)
     expect(l.tier).toBe(true)
     expect(l.odds).toBe(true)
-    // "T1–T8" in small text (0.85 of the row's ch), the item's own "T2" in its chip, or an essence's icon: no wider than that (Guy, 20 Dec: no gap before the mod).
+    // "T1–T8" in small text (0.85 of the row's ch), the item's own "T2" in its chip, or an essence's icon: no wider than that (no gap before the mod).
     expect(l.tierW).toBe('max(calc(4.25ch + 2px), calc(1.7ch + 14px), 20px)')
     expect(layoutCols(l)).toBe(`1em ${l.tierW} minmax(0, 1fr) minmax(2.6rem, auto)`)
   })

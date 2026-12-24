@@ -1,8 +1,8 @@
 // The price check's chips under the item name light up while they narrow the
-// search and stay dim while they don't (Guy, 14 Dec: "must be highlighted when
-// it is applying"). Corrupted Not and Corr both apply; Any doesn't. Checked on a
-// magic ring in PoE 1 and PoE 2, where Magic, the corrupted chip and Not
-// Catalysed all show.
+// search and stay dim while they don't ("must be highlighted when it is
+// applying"). Corrupted Not and Corr both apply; Any doesn't. Checked on a magic
+// ring in PoE 1 and PoE 2, where Magic, the corrupted chip and Not Catalysed all
+// show.
 import type { Locator, Page } from '@playwright/test'
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
@@ -75,30 +75,29 @@ async function checkChips (overlay: Overlay, label: string) {
   await overlay.snap(`${label} chips flipped`)
 }
 
-// Hybrid (the game look) is the default theme; Modern is the plain look.
-for (const theme of ['hybrid', 'modern']) {
-  test(`PoE 1 magic ring, ${theme}: chips are lit while they apply, dim while they don't`, async ({ overlay }) => {
+// Each game in its own look and in the other's.
+for (const art of ['poe1', 'poe2']) {
+  test(`PoE 1 magic ring, ${art} look: chips are lit while they apply, dim while they don't`, async ({ overlay }) => {
     await fakeTrade(overlay.page)
-    await overlay.page.addInitScript(t => { localStorage.setItem('woke.theme', t) }, theme)
+    await overlay.page.addInitScript(a => { localStorage.setItem('woke.uiArt', a); localStorage.setItem('woke.uiArt.poe2', a) }, art)
     await overlay.boot()
     await overlay.copyItem('items/magic-ring.txt')
-    await checkChips(overlay, `poe1 ${theme}`)
+    await checkChips(overlay, `poe1 in ${art} look`)
   })
 
-  test(`PoE 2 magic ring, ${theme}: chips are lit while they apply, dim while they don't`, async ({ overlay }) => {
+  test(`PoE 2 magic ring, ${art} look: chips are lit while they apply, dim while they don't`, async ({ overlay }) => {
     await fakeTrade(overlay.page)
-    await overlay.page.addInitScript(t => { localStorage.setItem('woke.theme', t) }, theme)
+    await overlay.page.addInitScript(a => { localStorage.setItem('woke.uiArt', a); localStorage.setItem('woke.uiArt.poe2', a) }, art)
     await overlay.boot({ game: 'poe2' })
     await overlay.copyItem('poe2/MagicRingLifeCast.txt')
-    await checkChips(overlay, `poe2 ${theme}`)
+    await checkChips(overlay, `poe2 in ${art} look`)
   })
 }
 
-// The window as a rare first opens (Guy's PoE 2 wand, 14 Dec): a resized window
-// hugs its filters until there are results.
+// The window as a rare first opens: a resized window hugs its filters until
+// there are results.
 const firstLook = (config: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
   const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-  pc.wokeWindowStyle = 'poe'
   pc.wokeNinjaInstant = false
   pc.wokeWindow = { x: 600, y: 20, h: 1000 }
 }

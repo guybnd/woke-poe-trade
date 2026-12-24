@@ -1,8 +1,8 @@
-// Day-1 prices (Guy 2026-11-27): what each item was worth over a league's
-// first three days (scripts/gen-day1-prices.mjs, run by day1-prices.yml).
-// They stand in for an item poe.ninja has no live line for yet, so on the
-// first day of a league the filter still has a realistic price for it.
-// Only for names the live prices lack; marked day1, shown as a guess.
+// Day-1 prices: what each item was worth over a league's first three days
+// (scripts/gen-day1-prices.mjs, run by day1-prices.yml). They stand in for
+// an item poe.ninja has no live line for yet, so on the first day of a
+// league the filter still has a realistic price for it. Only for names the
+// live prices lack; marked day1, shown as a guess.
 import type { PriceItem } from '../market/types'
 
 export interface Day1Table {

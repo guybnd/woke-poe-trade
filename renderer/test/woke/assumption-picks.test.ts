@@ -1,10 +1,9 @@
-// Guy's picks from the assumptions audit (2026-11-26).
+// Guy's picks from the assumptions audit.
 import { describe, expect, it } from 'vitest'
 import { DIVINE_ON, divineOnFrom, saleChaos } from '@/web/woke/net-worth/sales'
 import type { Rates } from '@/web/woke/net-worth/sales'
 import { emptyHistory, lastDivine } from '@/web/woke/net-worth/valuation'
 import { EARLY_SHOW_MS, SHOW_MS, showMsFor } from '@/web/woke/shared/trade-quotes'
-import { stashSearch } from '@/web/woke/price-insight/tier-ladder'
 
 const H = 3_600_000
 const DAY = 24 * H
@@ -41,12 +40,5 @@ describe('unid quotes in a league\'s first week', () => {
     expect(showMsFor(start + 3 * DAY, start)).toBe(EARLY_SHOW_MS)
     expect(showMsFor(start + 8 * DAY, start)).toBe(SHOW_MS)
     expect(showMsFor(start + 3 * DAY, null)).toBe(SHOW_MS)
-  })
-})
-
-describe('stash search length', () => {
-  it('keeps mod text up to the box\'s 250 characters', () => {
-    const text = 'Adds # to # Physical Damage to Attacks against Enemies that are on Low Life'
-    expect(stashSearch(text)).toBe('"physical damage to attacks against enemies that are on low life"')
   })
 })

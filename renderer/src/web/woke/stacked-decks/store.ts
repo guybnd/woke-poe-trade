@@ -1,9 +1,9 @@
 // Saved Stacked Deck sessions: written by the tracker, read by its window,
-// Session analytics' Stacked decks tab and the price check's verdict. Files
+// Sessions' Stacked decks tab and the price check's verdict. Files
 // live in the main process, beside the farming sessions
 // (main/src/woke/session-store.ts).
 import { shallowRef } from 'vue'
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { hostRequest } from '../shared/host'
 import type { DeckRecord } from './deck'
 

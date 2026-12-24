@@ -1,0 +1,1 @@
+- Price check: a seller's listings at different prices each get their own row, and their stack size no longer reads "NaN". PoE 2: unidentified prices count listings in exalts, and prices from Standard no longer mix between the two games. The map strip shows on the first map you check. Loot filter: Preview uses PoE 2's own area levels.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { LOOT_FILTER_TYPE, baseFromCopy, outputName, seedLootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { LOOT_FILTER_TYPE, outputName, seedLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import type { ParsedItem } from '@/parser'
 
@@ -17,6 +17,7 @@ describe('seedLootFilterWidget', () => {
     const w = seedLootFilterWidget(1, ['Alt + F'])
     expect(w.sampleHotkey).toBeNull()
     expect(w.editorHotkey).toBe('Alt + Shift + F')
+    expect(w.reloadHotkey).toBe('Ctrl + Alt + F')
     expect(seedLootFilterWidget(1, ['Shift + Alt + F']).editorHotkey).toBeNull()
   })
 })
@@ -41,44 +42,9 @@ describe('map base type', () => {
   })
 })
 
-describe('working from an edited copy', () => {
-  const copy = [
-    '# WOKE-LOOT-FILTER-EDITOR',
-    '# Made from "329 (online filter, this copy doesn\'t auto-update)" with 1 change(s).',
-    '# This file is rewritten on every save from the loot filter editor; change it there.',
-    '',
-    '#Online Item Filter',
-    '#name:329',
-    '',
-    'Show # $type->woke->safety $tier->items woke: safety net',
-    '\tBaseType == "Mirror of Kalandra"',
-    '\tSetFontSize 45',
-    '',
-    '# A section',
-    '',
-    'Show # $type->woke->own $tier->map woke: own rule',
-    '\tClass == "Maps"',
-    '\tSetFontSize 35',
-    'Show # $type->uniques->maps $tier->multispecial',
-    '\tClass == "Maps"',
-    '\tSetFontSize 21',
-    ''
-  ].join('\r\n')
-
-  it('recovers the original without our header and rules', () => {
-    const base = baseFromCopy(copy)
-    expect(base.startsWith('#Online Item Filter')).toBe(true)
-    expect(base).not.toContain('woke')
-    expect(base).toContain('# A section')
-    expect(base).toContain('$type->uniques->maps $tier->multispecial\n\tClass == "Maps"\n\tSetFontSize 21')
-  })
-
-  it('leaves a filter without our rules unchanged', () => {
-    expect(baseFromCopy('#x\nShow\n\tClass == "Maps"\n')).toBe('#x\nShow\n\tClass == "Maps"\n')
-  })
-
+describe('the saved file\'s name', () => {
   const names = { saveMode: 'copy' as const, sourceOnline: false, sourceTitle: '' }
-  it('saves a copy back to itself, not to a copy of the copy', () => {
+  it('a copy saves back to itself, not to a copy of the copy', () => {
     expect(outputName({ ...names, sourceName: '329 (woke).filter' })).toBe('329 (woke).filter')
     expect(outputName({ ...names, sourceName: 'Mine.filter' })).toBe('Mine (woke).filter')
   })

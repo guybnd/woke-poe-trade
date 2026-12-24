@@ -7,11 +7,11 @@
 </template>
 
 <script setup lang="ts">
-// Any / Near / Top for one mod, under its min and max boxes. A pick only sets
-// the range, like typing in the boxes: results on screen dim (or filter, when the
+// Any / Near / Top for one mod, under its min and max boxes. A pick only sets the
+// range, like typing in the boxes: results on screen dim (or filter, when the
 // range got tighter) until Search. Searching on each pick spent a trade search per
-// click and hit the rate limit when setting several mods in a row (Discord report,
-// 2026-11-25). The presets for all mods still search: that's one click for all.
+// click and hit the rate limit when setting several mods in a row (Discord
+// report). The presets for all mods still search: that's one click for all.
 import { computed } from 'vue'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { applyRollToFilter, activeRollOf, RollPreset } from './roll-presets'

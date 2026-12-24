@@ -1,12 +1,9 @@
 // The mouse wheel steps number boxes without clicking into them first: price
-// check's roll boxes (min and max), a loot filter number, and boxes with a
-// wheel of their own still step once a notch, never twice. Over a box the
-// wheel doesn't scroll the panel behind it.
+// check's roll boxes (min and max), and boxes with a wheel of their own still
+// step once a notch, never twice. Over a box the wheel doesn't scroll the
+// panel behind it. (The loot filter's: loot-filter-wheel.spec.ts.)
 import type { Locator, Page } from '@playwright/test'
-import fs from 'fs'
-import path from 'path'
-import zlib from 'zlib'
-import { test, expect, FIXTURES, tempDir, pressSearch } from './harness'
+import { test, expect, pressSearch, pickedMod } from './harness'
 
 // One notch, as Chrome sends it with Windows' default 3 lines. A box takes
 // the wheel only when no scroll was going on, so this waits that out first.
@@ -51,8 +48,7 @@ test('price check: the wheel steps a mod row min and max boxes without a click',
   await overlay.copyItem('items/unique-belt-catalysed.txt')
   const win = overlay.page.locator('#price-window')
   await expect(win).toContainText('Elemental Damage with Attack Skills')
-  const row = win.locator('div', { has: overlay.page.locator('[data-catalyst-band]') })
-    .filter({ hasText: 'Elemental Damage with Attack Skills' }).last()
+  const row = await pickedMod(win, 'Elemental Damage with Attack Skills')
   const min = row.locator('input.w-roll-input').first()
   const max = row.locator('input.w-roll-input').nth(1)
   await min.fill('25')
@@ -91,37 +87,8 @@ test('price check: boxes that had their own wheel still step once a notch', asyn
   await expect(panel.locator('[data-listing-count]')).toHaveAttribute('data-found', '1')
 
   // A number tile (item level, quality and the like).
-  const tile = panel.locator('[role="button"][aria-pressed] input[type="number"]:visible').first()
+  const tile = panel.locator('.w-poe-nlab ~ input[type="number"]:visible').first()
   const before = Number(await tile.inputValue())
   await wheel(overlay.page, tile, -1)
   await expect(tile).toHaveValue(String(before - 1))
-})
-
-test('loot filter: the wheel steps a rule\'s number box without a click', async ({ overlay, fakeApp }) => {
-  const folder = tempDir('woke-filters-')
-  fs.writeFileSync(path.join(folder, 'NeverSink.filter'),
-    zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters', 'neversink', '1-REGULAR.filter.gz'))))
-  await overlay.boot({ widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', folder, sourceName: 'NeverSink.filter' }] })
-  await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+Shift+F')
-  await overlay.pressHotkey('Alt + Shift + F')
-  const page = overlay.page
-  await watchScroll(page)
-  await page.getByRole('tab', { name: 'Rules' }).click()
-  await page.getByPlaceholder('Filter groups').fill('cluster')
-  await page.getByText('Jewels › Cluster', { exact: true }).click()
-
-  const box = page.getByRole('spinbutton', { name: 'High large: highest passives', exact: true })
-  await expect(box).toHaveValue('8')
-
-  // A scroll that drifts onto the box carries on: the box doesn't take it.
-  await page.locator('[data-tiers="highlarge"]').getByText('Large Cluster Jewel').hover()
-  await page.mouse.wheel(0, 100)
-  await box.hover()
-  await page.mouse.wheel(0, 100)
-  await expect(box).toHaveValue('8')
-  expect(await page.evaluate(() => (window as any).__wheelStopped)).toBe(false)
-  await page.waitForTimeout(600)
-  await wheel(page, box, -1)
-  await expect(page.getByRole('spinbutton', { name: 'High large: highest passives', exact: true })).toHaveValue('7')
-  expect(await page.evaluate(() => (window as any).__wheelStopped)).toBe(true)
 })

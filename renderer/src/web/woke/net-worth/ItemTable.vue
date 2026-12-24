@@ -33,7 +33,7 @@
         <td v-else class="w-num" :class="l.mine ? '' : 'w-dim'">
           <i v-if="!l.mine && l.heldSince != null" class="fas fa-pause-circle" :class="$style.held" /><WLineNum :mine="l.mine" :out="l.state === 'ignored'" :title="unitTitle(l)" :label="`${l.mine ? 'Change my' : 'Set my'} price for one ${l.name}`" data-nw-price @edit="startEdit(l)">{{ l.state === 'unpriced' ? '—' : show('unit', l.unitChaos) }}</WLineNum>
         </td>
-        <!-- Share is a hairline under Total (Guy's pick A, 2026-12-19): inside the row's own height, its % in the hover. -->
+        <!-- Share is a hairline under Total: inside the row's own height, its % in the hover. -->
         <td class="w-num" :class="[$style.totalCell, { [$style.struck]: l.state === 'ignored' }]" :title="totalTitle(l)" data-nw-total>{{ l.state === 'unpriced' ? '—' : show('chaos', l.chaos) }}<i v-if="!l.state" :class="$style.shareLine" :style="{ width: `calc((100% - 12px) * ${Math.min(1, Math.max(0.02, share(l.chaos))).toFixed(3)})` }" :data-nw-share="shareText(l.chaos)" aria-hidden="true" /></td>
         <td class="w-num" :class="tone(changes.get(l.key))">{{ pct(changes.get(l.key)) }}</td>
         <td v-if="week" class="w-num" :class="tone(week.get(l.key))" data-nw-week>{{ pct(week.get(l.key)) }}</td>
@@ -61,6 +61,7 @@ import type { ItemMenuRef } from '../ui/tooltip/item-menu'
 import type { ItemTipRef } from '../ui/tooltip/item-tip'
 import type { ValuedLine } from './valuation'
 import Coin from './Coin.vue'
+import { moneyTone, useMoney } from './money'
 import WSortHead from '../ui/WSortHead.vue'
 import { frameRarity, heldNote, lineTip } from './tips'
 import { HOLD_RATIO } from './valuation'
@@ -143,8 +144,8 @@ const sorted = computed(() => {
     }
   }
   const dir = desc.value ? -1 : 1
-  // Unpriced rows stay under the rest; left-out ones keep their place (pick S1).
-  // No 24h change ("—") sorts last either way.
+  // Unpriced rows stay under the rest; left-out ones keep their place. No 24h
+  // change ("—") sorts last either way.
   const missing = (x: number | string) => typeof x === 'number' && Number.isNaN(x)
   return [...props.lines].sort((a, b) => {
     const ua = a.state === 'unpriced'
@@ -176,17 +177,13 @@ function shareText (chaos: number) {
   return p >= 10 ? `${Math.round(p)}%` : p >= 0.1 ? `${p.toFixed(1)}%` : p > 0 ? '<0.1%' : '0%'
 }
 
-const div = (chaos: number) => {
-  // The unit is in the column header.
-  if (!props.divine) return formatAmount(chaos)
-  const d = chaos / props.divine
-  return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d >= 0.01 ? d.toFixed(2) : formatAmount(d)
-}
+// The unit is in the column header.
+const { div } = useMoney(() => props.divine)
 const qty = (n: number) => formatAmount(n)
 const pct = (c: number | null | undefined) => c == null ? '—' : formatSigned(c, x => `${(x * 100).toFixed(1)}%`)
-// Coloured only when it moved 2% or more: small moves stay dim (Guy's pick A, 2026-12-19).
+// Coloured only when it moved 2% or more: small moves stay dim.
 const MOVE_SHOWN = 0.02
-const tone = (c: number | null | undefined) => c == null || Math.abs(c) < MOVE_SHOWN ? 'w-dim' : c > 0 ? 'w-up' : 'w-down'
+const tone = (c: number | null | undefined) => moneyTone(c, 'w-dim', MOVE_SHOWN)
 
 function colourOf (l: ValuedLine) {
   switch (l.frame) {

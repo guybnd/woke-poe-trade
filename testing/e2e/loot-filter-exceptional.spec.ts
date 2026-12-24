@@ -1,9 +1,6 @@
 // PoE 2's Uniques page: a box per exceptional unique kind to set its
-// multiplier (WOKEPOET-1026). PoE 1 has no exceptional uniques: no boxes.
-import fs from 'fs'
-import path from 'path'
-import zlib from 'zlib'
-import { test, expect, FIXTURES, tempDir } from './harness'
+// multiplier. PoE 1 has no exceptional uniques: no boxes.
+import { test, expect, tempDir } from './harness'
 import { lootFilter, openEditor } from './loot-filter-kit'
 import { poe2League, routePoe2 } from './poe2-world'
 
@@ -58,8 +55,7 @@ test('PoE 2 What\'s new: Show me opens the Uniques page and flashes the boxes', 
 
 test('PoE 1 Uniques page has no exceptional unique boxes', async ({ overlay, fakeApp }) => {
   const folder = tempDir('woke-filters-')
-  fs.writeFileSync(path.join(folder, 'NeverSink.filter'), zlib.gunzipSync(fs.readFileSync(path.join(FIXTURES, 'filters/neversink/3-STRICT.filter.gz'))))
-  await overlay.boot({ widgets: [{ ...lootFilter(folder), presets: { currency: { on: true } } }] })
+  await overlay.boot({ widgets: [{ ...lootFilter(folder, 3), presets: { currency: { on: true } } }] })
   await openEditor(overlay, fakeApp)
   const page = overlay.page
   await page.getByRole('tab', { name: /^Loot/ }).click()

@@ -1,13 +1,13 @@
 <template>
-  <!-- The Gear page (Guy's S5, 2026-11-30): one screen. Strictness and the
-       score ruler on top, the marks as cards under it, the marks that compete
-       in one "Best one counts" box, and the test drops in a side panel that
-       opens over the cards from the right edge. -->
+  <!-- The Gear page: one screen. Strictness and the score ruler on top, the
+       marks as cards under it, the marks that compete in one "Best one
+       counts" box, and the test drops in a side panel that opens over the
+       cards from the right edge. -->
   <div :class="$style.wrap" @paste="onPaste">
     <div :class="$style.top">
-      <WToggle v-model="w.on" :title="w.on ? 'Weights decide endgame gear' : 'Off: NeverSink decides'" aria-label="Weights decide endgame gear" />
+      <WToggle v-model="w.on" :title="w.on ? 'Weights decide endgame gear' : 'Off: our own gear rules decide'" aria-label="Weights decide endgame gear" />
       <WInfo :text="infoText" />
-      <!-- One Strictness (Guy's A, 2026-11-29): the same slider as All loot; the Gear line follows it, and a dragged line is a bias over it. -->
+      <!-- One Strictness: the same slider as All loot; the Gear line follows it, and a dragged line is a bias over it. -->
       <span :class="$style.strict" data-gear-strictness data-goto-spot="gear-strictness">
         <StrictnessSlider :store="store" :config="config" />
         <span :class="$style.bias" data-gear-line-bias :title="`The line is ${pointsText(needPoints)} at ${LEVEL_NAMES[lineLevel]}: where Strictness puts it${lineBias ? `, ${pointsText(lineBias)} from dragging it` : ''}. Strictness still moves it.`">as Strictness{{ lineBias ? ` ${pointsText(lineBias)}` : '' }}</span>
@@ -45,7 +45,7 @@
       </div>
       <RareLegend v-else-if="panel === 'legend'" :look="w.look" :bases="bases" :swatch="LOOK_SWATCH" />
 
-      <!-- Guy 2026-11-30: the sections on top, every mark that competes in one box under them. -->
+      <!-- The sections on top, every mark that competes in one box under them. -->
       <div v-else :class="$style.cards">
         <div :class="$style.top4">
           <div :class="$style.col">
@@ -72,7 +72,7 @@
           </div>
           <div :class="$style.col">
             <div :class="$style.card">
-              <h4 :class="$style.head" title="NeverSink's tier for the base and item level"><WIcon item="Chaos Orb" size="sm" /> Drop tier</h4>
+              <h4 :class="$style.head" title="The game's drop tier for the base and item level"><WIcon item="Chaos Orb" size="sm" /> Drop tier</h4>
               <div :class="$style.tierGrid">
                 <span />
                 <span v-for="n in 5" :key="n" :class="$style.tierHead" :title="n === 1 ? 'No drop tier: the label shows no tier' : `Tier ${n}`">{{ n === 1 ? 'None' : `T${n}` }}</span>
@@ -96,7 +96,7 @@
             </div>
             <div v-if="CASES.kinds.length" :class="$style.card" data-gear-cases="kinds">
               <h4 :class="$style.head" title="Not rare gear: their points are their whole score"><WIcon item="Thief's Trinket" size="sm" /> Item kinds</h4>
-              <ScoreRow v-for="c in CASES.kinds" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <ScoreRow v-for="c in CASES.kinds" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)" @clear-hand="setItemStep(cur, c.name, null)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
           </div>
         </div>
@@ -127,36 +127,36 @@
             <div :class="[$style.card, $style.legacy]">
               <h4 :class="$style.head" title="Marks from past leagues: still scored when one drops"><WIcon item="Simulacrum Splinter" size="sm" /> Legacy</h4>
               <ScoreRow v-for="r in LEGACY_ROWS" :key="r.key" v-bind="rowProps(r)" @set="p => setPts(r.key, p)" @pin="togglePin(r.key)" @toggle="toggleOff(r.key)" @clear="clearPts(r.key)" />
-              <ScoreRow v-for="c in CASES.legacy" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <ScoreRow v-for="c in CASES.legacy" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)" @clear-hand="setItemStep(cur, c.name, null)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
           </div>
           <div v-if="!POE2" :class="$style.col">
-            <!-- Special gear's rows, as points on this line (Guy's S5): off has no rule, the pin always shows. -->
-            <!-- League mods as three cards (Guy 2026-12-01: pack tighter). -->
+            <!-- Special gear's rows, as points on this line: off has no rule, the pin always shows. -->
+            <!-- League mods as three cards (pack tighter). -->
             <div :class="$style.card" data-gear-cases="league" data-goto-spot="loot-special">
               <h4 :class="$style.head" title="Veiled mods" style="color: #00f0be"><WIcon :src="LEAGUE_ART.veiled" size="sm" title="Veiled" /> Veiled</h4>
-              <ScoreRow v-for="c in CASES.veiled" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <ScoreRow v-for="c in CASES.veiled" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)" @clear-hand="setItemStep(cur, c.name, null)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
             <div :class="$style.card" data-gear-cases="temple">
               <h4 :class="$style.head" title="Temple mods"><WIcon :src="LEAGUE_ART.temple" size="sm" title="Temple" /> Temple</h4>
-              <ScoreRow v-for="c in CASES.temple" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <ScoreRow v-for="c in CASES.temple" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)" @clear-hand="setItemStep(cur, c.name, null)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
             <div :class="$style.card" data-gear-cases="delve">
               <h4 :class="$style.head" title="Delve, beast and mercenary mods"><WIcon :src="LEAGUE_ART.delve" size="sm" title="Delve" /> Delve, beasts, mercenaries</h4>
-              <ScoreRow v-for="c in CASES.league" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <ScoreRow v-for="c in CASES.league" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)" @clear-hand="setItemStep(cur, c.name, null)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
           </div>
           <div v-if="!POE2" :class="$style.col">
             <div :class="$style.card" data-gear-cases="more">
               <h4 :class="$style.head" title="Special gear's rules for fractured, corrupted, enchanted and influenced gear"><WIcon item="Vaal Orb" size="sm" /> More special gear</h4>
-              <ScoreRow v-for="c in CASES.more" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
+              <ScoreRow v-for="c in CASES.more" :key="c.name" v-bind="caseProps(c)" @set="p => setCase(c.name, p)" @pin="toggleCase('caseAlways', c.name)" @toggle="toggleCase('caseOff', c.name)" @clear-hand="setItemStep(cur, c.name, null)"><span :title="c.name">{{ c.short }}</span></ScoreRow>
             </div>
           </div>
         </div>
       </div>
       </div>
 
-      <!-- The drops preview: a tab on the right edge; it opens over the cards (Guy's S5). -->
+      <!-- The drops preview: a tab on the right edge; it opens over the cards. -->
       <button v-if="!previewOpen" type="button" :class="$style.ajar" :aria-expanded="false" :aria-label="`Drops preview: ${shownCount} of ${samples.length} shown`" title="Drops preview: click to slide it open. The test drops, best first, and why each one shows." data-gear-preview-tab @click="previewOpen = true">
         <span :class="$style.ajarHead"><i class="fas fa-chevron-left" /> {{ shownCount }} of {{ samples.length }}</span>
         <span :class="$style.ajarList" aria-hidden="true">
@@ -185,10 +185,13 @@
           <span v-for="t in shown.terms" :key="t.key" :class="[$style.chip, { [$style.off]: !t.counts }]" :title="t.counts ? WEIGHT_LABEL[t.key] : `${WEIGHT_LABEL[t.key]}: doesn't count here (only the biggest mark counts, and none on a corrupted or mirrored item)`">
             <i :class="KEY_ICON[t.key]?.[0] ?? ICON_OF[t.key]" :style="{ color: KEY_ICON[t.key]?.[1] }" /> {{ CHIP_LABEL[t.key] ?? WEIGHT_LABEL[t.key] }} <b :class="ptsOf(t.key) < 0 ? $style.negText : ''">{{ pointsText(shownFit[t.key] ?? ptsOf(t.key)) }}</b>
           </span>
+          <span v-if="shown.it.extra" :class="$style.chip" title="Your extra score for this base and its class, on top of its rank" data-weights-extra>
+            <i class="fas fa-plus-minus" /> {{ EXTRA_LABEL }} <b :class="shown.it.extra < 0 ? $style.negText : ''">{{ pointsText(shownFit.extra ?? shown.it.extra) }}</b>
+          </span>
           <span :class="$style.total" :style="{ color: STEP_CSS[Math.max(1, shown.step)] }">= {{ pointsText(shown.pts) }} · {{ STEP_NAMES[shown.step] }}</span>
           <span v-if="shownOther" class="text-xs w-faint">{{ shownOther }}</span>
         </div>
-        <div v-if="!samples.length" class="w-faint text-sm">Load a NeverSink filter to see the test drops.</div>
+        <div v-if="!samples.length" class="w-faint text-sm">Start your loot filter to see the test drops.</div>
         <div :class="$style.list">
           <div v-for="d in previewRows" :key="d.i" v-item-tip="samples[d.i].tip" :data-drop="d.i" :class="[$style.drop, { [$style.ghost]: d.hidden, [$style.focus]: d.i === (pinned ?? focus) }]"
             :style="{ borderLeftColor: d.hidden ? 'transparent' : STEP_CSS[samples[d.i].step] }" @mouseenter="focus = d.i" @click="pinned = pinned === d.i ? null : d.i">
@@ -218,8 +221,10 @@ import RareLegend from './RareLegend.vue'
 import ClickNum from './ClickNum.vue'
 import ScoreRow from './ScoreRow.vue'
 import GearScoreRuler from './GearScoreRuler.vue'
-import { SPECIAL_ROWS as SPECIAL_ROWS_ALL, casePts } from './special-gear'
+import { SPECIAL_ROWS as SPECIAL_ROWS_ALL, casePts, caseStep } from './special-gear'
 import type { SpecialRow } from './special-gear'
+import { setItemStep } from './currency-edit'
+import { CSTEP_NAMES } from './currency-settings'
 import StrictnessSlider from './StrictnessSlider.vue'
 import { LEVEL_NAMES } from './strictness'
 import { LOOK_SWATCH } from './look-swatch'
@@ -229,7 +234,7 @@ import type { LootFilterWidget } from './widget'
 import { matchItem, settleDoc } from './match'
 import { ruleLabel } from './parse'
 import type { Colour } from './edits'
-import { LOOK_CHANNELS, LOOK_DEFAULT, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, rowInGame, lookInGame, loudAt, setLoud, setLine, withLine, weightLook, stepper, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys, weightLabel } from './weights'
+import { EXTRA_LABEL, LOOK_CHANNELS, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult, NEED_MAX, multRange, NEED_MIN, ORDERED_ROWS, gearRung, GEAR_NEED_DEFAULT, STEP_NAMES, WEIGHT_GROUPS, WEIGHT_LABEL, WEIGHT_TYPE, countedTerms, defaultWeights, filterBases, rowInGame, lookInGame, loudAt, setLoud, setLine, withLine, weightLook, stepper, stepOf, PIN_ROWS, termsOf, weightOf, pinnedKeys, resetWeights, weightLabel, weightsChanged } from './weights'
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
@@ -266,7 +271,7 @@ const needPoints = computed({
 const bases = computed(() => {
   if (props.store.weightBases.value.length) return props.store.weightBases.value
   const doc = props.store.doc.value
-  return doc ? filterBases(doc, w.value.ranks) : []
+  return doc ? filterBases(doc, w.value.ranks, w.value.extra) : []
 })
 const pile = computed(() => samplePile(bases.value))
 // While a ruler mark is dragged, only the ruler previews the move; the
@@ -349,13 +354,16 @@ async function pasteFromClipboard () {
 
 // The drops' scores. Matching them against the filter (the NeverSink side,
 // "decided by") is left to nsLooks and shownOther, only when needed: it ran
-// on every edit for every drop, twice (Gear page perf, 2026-12-01).
+// on every edit for every drop, twice (Gear page perf).
 const samples = computed(() => {
   if (!props.store.doc.value) return []
   const m = live.value
   const step = stepper(wl.value)
   return drops.value.flatMap(d => {
-    const { row, it, label } = d
+    const { row, label } = d
+    // A pasted drop follows its base's rank and extra score as they are now.
+    const now = bases.value.find(b => b.name === row.name) ?? row
+    const it: WeightItem = d.facts ? { ...d.it, rank: now.rank, extra: now.extra, extraCls: now.extraCls } : d.it
     const spec = { label }
     const counted = new Set(countedTerms(it, m))
     const terms = termsOf(it).map(key => ({ key, counts: counted.has(key) }))
@@ -397,24 +405,23 @@ const shownOther = computed(() => {
   return hit && hit.type !== WEIGHT_TYPE ? `decided by ${ruleLabel(hit.type, hit.tier)}` : ''
 })
 
-// ---- The drops preview: the test rares, best first (Guy's S5) ------------------
+// ---- The drops preview: the test rares, best first ------------------
 
 const focus = ref(0)
 const pinned = ref<number | null>(null)
 const shown = computed(() => samples.value[pinned.value ?? focus.value] ?? null)
-// The shown drop's counted chips as whole points that add up to its total
-// (Guy 2026-12-01).
-const shownFit = computed<Partial<Record<WeightKey, number>>>(() => {
+// The shown drop's counted chips as whole points that add up to its total.
+const shownFit = computed<Partial<Record<WeightKey | 'extra', number>>>(() => {
   const d = shown.value
   if (!d) return {}
-  const keys = d.terms.filter(t => t.counts).map(t => t.key)
-  const out = fitPoints(keys.map(k => points(live.value[k])), d.pts)
+  const keys: Array<WeightKey | 'extra'> = [...d.terms.filter(t => t.counts).map(t => t.key), ...(d.it.extra ? ['extra' as const] : [])]
+  const out = fitPoints(keys.map(k => k === 'extra' ? d.it.extra ?? 0 : points(live.value[k])), d.pts)
   return Object.fromEntries(keys.map((k, i) => [k, out[i]]))
 })
 const previewOpen = ref(false)
 const GROUND_SIDES = [
   { key: 'weights', icon: 'fas fa-star', tip: 'Weights: how this page shows them' },
-  { key: 'ns', icon: 'fas fa-filter', tip: 'NeverSink now: how the filter shows them without the weights' }
+  { key: 'ns', icon: 'fas fa-filter', tip: 'How the filter shows them without the weights' }
 ] as const
 const side = ref<'weights' | 'ns'>('weights')
 // '' = the item level itself.
@@ -517,7 +524,7 @@ function setHandle (key: number, p: number) {
 // While a handle is dragged only the ruler and its shares move.
 function previewHandle (key: number | null, p: number) { drag.value = key == null ? null : { key, p } }
 
-// ---- The cards (Guy's S5): each mark's icon, bar and points -------------------
+// ---- The cards: each mark's icon, bar and points -------------------
 
 // Each row's icon and its colour.
 const KEY_ICON: Partial<Record<WeightKey, [string, string]>> = {
@@ -576,10 +583,10 @@ const pick = (keys: WeightKey[]) => keys.flatMap(k => ROW_BY_KEY.get(k) ?? []).f
 // The marks that compete (weights.ts MARKS), as Special and Sockets; past
 // leagues' marks fold under Legacy. Mirrored always counts: with Corruption.
 const SPECIAL_ROWS = pick(['xsock', 'fract', 'abyss', 'strand', 'ench', 'infl', 'eld'])
-// Special gear's rows as special cases (Guy's S5), by card. Names stay the
-// rows' own (your edits are kept by name); a subhead shortens them.
+// Special gear's rows as special cases, by card. Names stay the rows' own
+// (your edits are kept by name); a subhead shortens them.
 const CASE_ICON: Record<string, [string, string]> = { sgveil: ['fas fa-wand-sparkles', '#00f0be'], sgmods: ['fas fa-crown', '#82e696'], sgvar: ['fas fa-bolt', '#96beff'], sginfl: ['fas fa-crown', '#c8a0ff'], sgclass: ['fas fa-star', '#ffaa5a'], sgshroud: ['fas fa-circle-dot', '#e6b478'], sgidol: ['fas fa-circle-dot', '#e6b478'] }
-// Guy's icon picks (2026-12-01): league icons for league mods, the game's own synthesised symbol.
+// Guy's icon picks: league icons for league mods, the game's own synthesised symbol.
 const LEAGUE_ART = { veiled: '/images/veiled.png', temple: '/images/incursion.png', delve: '/images/delve.png', mercenary: '/images/mercenary.png', beast: '/images/league/bestiary.png', synth: '/images/league/synthesised.png' }
 const CASE_ART: Record<string, string> = { sgveil: LEAGUE_ART.veiled, sginfl: "Awakener's Orb", sgidol: 'Minor Idol', sgshroud: 'Enshrouded Quiver' }
 const caseArt = (r: SpecialRow): string | undefined => /[Tt]emple/.test(r.name) ? LEAGUE_ART.temple : /Imbued/.test(r.name) ? "Gemcutter's Prism" : /Mercenary/.test(r.name) ? LEAGUE_ART.mercenary : /^Unique/.test(r.name) ? 'Tabula Rasa' : /Trinket/.test(r.name) ? "Thief's Trinket" : /Fishing/.test(r.name) ? 'Fishing Rod' : /Relic/.test(r.name) ? 'Urn Relic' : /Delve/.test(r.name) ? LEAGUE_ART.delve : /Haunted/.test(r.name) ? 'Allflame Ember of the Gilded' : /Double corrupted/.test(r.name) ? 'Tainted Chaos Orb' : /corrupt/i.test(r.name) ? 'Vaal Orb' : /Enchanted|Anointed/.test(r.name) ? 'Golden Oil' : /Fractured/.test(r.name) ? 'Fracturing Orb' : /Abyss/.test(r.name) ? 'Searching Eye Jewel' : /Synthesised/.test(r.name) ? LEAGUE_ART.synth : /Beast/.test(r.name) ? LEAGUE_ART.beast : CASE_ART[r.cat]
@@ -596,10 +603,12 @@ const CASES = {
   more: caseList(r => r.cat === 'sgvar' || r.cat === 'sginfl')
 }
 const cur = computed(() => props.config.presets.currency)
-const casePtsOf = (r: SpecialRow) => casePts(r, w.value.cases, cur.value.items[r.name]?.step)
+const casePtsOf = (r: SpecialRow) => casePts(r, w.value.cases)
 function caseProps (r: SpecialRow) {
   const [icon, color] = CASE_ICON[r.cat] ?? ['fas fa-star', 'var(--w-dim)']
-  return { art: caseArt(r), k: r.name, label: r.name, pts: casePtsOf(r), icon, color, pinnable: true, pinned: !!w.value.caseAlways?.includes(r.name), off: !!w.value.caseOff?.includes(r.name), mark: true, title: `${r.name}: its points on this line set its step. Off: no rule, the rest decides.` }
+  const step = caseStep(r.name, w.value.cases, cur.value.items)
+  const hand = step == null ? undefined : CSTEP_NAMES[w.value.caseAlways?.includes(r.name) ? Math.max(1, step) : step]
+  return { art: caseArt(r), k: r.name, hand, label: r.name, pts: casePtsOf(r), icon, color, pinnable: true, pinned: !!w.value.caseAlways?.includes(r.name), off: !!w.value.caseOff?.includes(r.name), mark: true, title: `${r.name}: ${hand ? `set by hand: ${hand}, whatever its points` : 'its points on this line set its step'}. Off: no rule, the rest decides.` }
 }
 function setCase (name: string, p: number) { w.value.cases = { ...w.value.cases, [name]: Math.max(-99, Math.min(300, Math.round(p))) } }
 function toggleCase (list: 'caseOff' | 'caseAlways', name: string) {
@@ -627,7 +636,7 @@ function setPts (k: WeightKey, p: number) {
   const m = p <= PTS_FLOOR ? 0 : Number(fromPoints(p).toPrecision(4))
   w.value.mult[k] = Math.min(hi, Math.max(lo, m))
 }
-// Game art per row (Guy 2026-11-30: thematic PoE art, not font icons).
+// Game art per row (thematic PoE art, not font icons).
 const ROW_ART: Partial<Record<string, string>> = { wr: 'Regal Orb', wm: 'Orb of Transmutation', wn: 'Orb of Scouring', wc: "Armourer's Scrap", corr: 'Vaal Orb', mirr: 'Mirror of Kalandra', fract: 'Fracturing Orb', abyss: 'Searching Eye Jewel', ench: 'Golden Oil', infl: "Awakener's Orb", eld: 'Eldritch Chaos Orb', synth: LEAGUE_ART.synth, links: 'Orb of Fusing', rgb: 'Chromatic Orb', id1: 'Scroll of Wisdom', id2: 'Scroll of Wisdom', id3: 'Scroll of Wisdom' }
 function rowProps (r: { key: WeightKey, label: string, dflt: number }) {
   const [icon, color] = KEY_ICON[r.key] ?? [ICON_OF[r.key], 'var(--w-dim)']
@@ -639,8 +648,8 @@ function toggleOff (k: WeightKey) {
   const off = w.value.off ?? []
   w.value.off = off.includes(k) ? off.filter(x => x !== k) : [...off, k]
 }
-// An emptied box on an ordered row (Guy 2026-11-30): the step before's value;
-// the first step, its default.
+// An emptied box on an ordered row: the step before's value; the first step,
+// its default.
 function clearPts (k: WeightKey) {
   const row = ORDERED_ROWS.find(r => r.includes(k))
   const i = row?.indexOf(k) ?? -1
@@ -656,17 +665,14 @@ const infoText = computed(() => `Scores white, unidentified magic and unidentifi
 - Its rarity and base rank give points, plus each thing it has: drop tier, item level, corruption, size, best mark.
 - Under the **line** it hides. Above it, **Normal**, **Big** and **Beam** start where you set them.
 
-${w.value.on ? `${props.store.weightRules.value.toLocaleString()} rules · ${sizeText.value}` : (POE2 ? 'Off: our own gear rules decide' : 'Off: NeverSink decides')}. Only this profile; your own rules, build rules and presets still win.`)
+${w.value.on ? `${props.store.weightRules.value.toLocaleString()} rules · ${sizeText.value}` : 'Off: our own gear rules decide'}. Only this profile; your own rules, build rules and presets still win.`)
 
 function togglePin (key: WeightKey) {
   const a = w.value.always
   w.value.always = a.includes(key) ? a.filter(k => k !== key) : [...a, key]
 }
 
-const changed = computed(() => {
-  const d = defaultWeights()
-  return w.value.need !== d.need || w.value.always.length > 0 || (w.value.off?.length ?? 0) > 0 || Object.keys(w.value.cases ?? {}).length > 0 || (w.value.caseOff?.length ?? 0) > 0 || (w.value.caseAlways?.length ?? 0) > 0 || w.value.loud.some((v, i) => v !== d.loud[i]) || lookChanged.value || Object.keys(w.value.ranks).length > 0 || (Object.keys(d.mult) as WeightKey[]).some(k => w.value.mult[k] !== d.mult[k])
-})
+const changed = computed(() => weightsChanged(w.value, cur.value.items))
 // Look channels: drag rows to rank them or move them between channels.
 type LookCol = LookChannel | 'unused'
 const dragKey = ref<LookKey | null>(null)
@@ -722,22 +728,8 @@ const lookSummary = computed(() => LOOK_CHANNELS.map(c => {
   const l = w.value.look[c.key]
   return `${c.label.toLowerCase()}: ${l.length ? l.slice(0, 2).map(k => LOOK_LABEL[k].toLowerCase()).join(', ') + (l.length > 2 ? '…' : '') : 'none'}`
 }).join(' · '))
-const lookChanged = computed(() => LOOK_CHANNELS.some(c => w.value.look[c.key].join() !== LOOK_DEFAULT[c.key].join()))
 
-function reset () {
-  const d = defaultWeights()
-  w.value.look = d.look
-  w.value.ranks = {}
-  w.value.need = d.need
-  w.value.lineV = d.lineV
-  Object.assign(w.value.mult, d.mult)
-  w.value.always = []
-  w.value.off = []
-  w.value.cases = {}
-  w.value.caseOff = []
-  w.value.caseAlways = []
-  w.value.loud = [...d.loud]
-}
+function reset () { resetWeights(w.value, cur.value) }
 </script>
 
 <style module>
@@ -764,7 +756,7 @@ function reset () {
 .stage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding-right: 62px; }
 .cards { display: flex; flex-direction: column; gap: 6px; }
-/* Guy 2026-12-01: cards pack into balanced columns, no dead space under short ones. */
+/* Cards pack into balanced columns, no dead space under short ones. */
 .top4 { columns: 4 200px; column-gap: 6px; }
 .top4 .col, .marks .col { display: contents; }
 .top4 .card, .marks .card { break-inside: avoid; margin-bottom: 6px; }

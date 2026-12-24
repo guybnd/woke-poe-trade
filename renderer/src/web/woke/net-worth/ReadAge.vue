@@ -1,6 +1,6 @@
 <template>
-  <!-- How fresh the numbers are (polish pick A): a dot (green fresh, amber past
-       an hour), then the read's age and poe.ninja's: "4m · ninja 12m". -->
+  <!-- How fresh the numbers are: a dot (green fresh, amber past an hour), then
+       the read's age and poe.ninja's: "4m · ninja 12m". -->
   <span :class="$style.age" :title="tip" data-read-age>
     <i :class="[$style.dot, $style[tone]]" data-read-dot :data-tone="tone" /><i class="fas fa-sync-alt" :class="$style.icon" />{{ reading ? 'reading…' : at ? ago(at) : 'not read' }}<template v-if="ninjaAt"> · ninja {{ ago(ninjaAt) }}</template>
   </span>

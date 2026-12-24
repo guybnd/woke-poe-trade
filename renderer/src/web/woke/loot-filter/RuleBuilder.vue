@@ -1,10 +1,10 @@
 <template>
   <div :class="$style.builder">
     <div class="flex items-center gap-2">
-      <WField :model-value="rule.name" aria-label="Rule name" style="flex: 1; min-width: 0;" @update:model-value="v => rule.name = cleanValue(String(v)) || rule.name" />
+      <WField :model-value="rule.name" label="Rule name" style="flex: 1; min-width: 0;" @update:model-value="v => rule.name = cleanValue(String(v)) || rule.name" />
       <WToggle v-model="rule.on" :title="rule.on ? 'Switch this rule off' : 'Switch it on'" />
       <button class="w-icon-btn" title="Remove this rule" aria-label="Remove this rule" @click="emit('delete')"><i class="fas fa-trash" /></button>
-      <WInfo text="Goes above NeverSink's rules, so it wins for every item it catches." />
+      <WInfo text="Goes above the filter's other rules, so it wins for every item it catches." />
     </div>
 
     <div class="w-group-label" :class="$style.label">When the item is</div>
@@ -70,12 +70,12 @@
     </select>
 
     <div v-if="problem" class="text-xs" style="color: var(--w-warn);"><i class="fas fa-exclamation-triangle" /> {{ problem }}. The rule is left out until then.</div>
-    <div v-else-if="!poe2 || testCatches" class="text-xs w-dim" data-rule-catches>
-      Catches {{ catches.count }} of {{ catches.total }} test items {{ testCatches ? testAt : TEST_AT }}<template v-if="catches.examples.length">: {{ catches.examples.join(', ') }}</template>.
+    <div v-else class="text-xs w-dim" data-rule-catches>
+      Catches {{ catches.count }} of {{ catches.total }} test items {{ TEST_AT }}<template v-if="catches.examples.length">: {{ catches.examples.join(', ') }}</template>.
     </div>
 
     <div class="w-group-label" :class="$style.label">Show it like</div>
-    <StyleEditor :look="rule.patch" :visibility="rule.visibility" :preview-text="previewText" :copy-from="copyFrom" :own-folder="poe2"
+    <StyleEditor :look="rule.patch" :visibility="rule.visibility" :preview-text="previewText"
       @patch="p => rule.patch = { ...rule.patch, ...p }" @visibility="v => rule.visibility = v" />
   </div>
 </template>
@@ -85,48 +85,33 @@ import { computed } from 'vue'
 import { WChip, WField, WInfo, WSegmented, WToggle, vItemTip } from '../ui'
 import StyleEditor from './StyleEditor.vue'
 import type { FilterCondition, FilterDoc } from './parse'
-import { readStyle } from './edits'
-import { ownActions } from './look'
-import type { StylePatch } from './edits'
 import { CONDITION_KINDS, INFLUENCES, ITEM_TIERS, NUMBER_OPS, POE2_CONDITION_KINDS, RARITIES, RULE_TYPE, cleanValue, conditionKind, knownValues, nameCheck, newCondition, ruleProblem, ruleTier, tierLit } from './rules'
-import type { NameCheck } from './rules'
 import type { OwnRule } from './rules'
 import { everyDrop } from './drops'
 import { gearDrops2 } from './step-pile'
 import { baseFactsVersion } from './base-facts'
 import { isPoe2Loot } from './loot-game'
 import { matchItem } from './match'
-import { groupName } from './groups'
-import { ruleLabel } from './parse'
 
 const props = defineProps<{
-  // PoE 1's or PoE 2's store: only its filter as it is now is read.
   store: { doc: { readonly value: FilterDoc | null } }
   rule: OwnRule
-  // PoE 2's editor: PoE 2's conditions and names, no PoE 1 test drops.
-  poe2?: boolean
-  checkNames?: (doc: FilterDoc | null) => NameCheck
-  // PoE 2's test items (its item data's samples): the rule's catch count.
-  testCatches?: (doc: FilterDoc, tier: string) => { count: number, total: number, examples: string[] }
-  // Where they drop, for the line ("at area level 80").
-  testAt?: string
 }>()
 
 const emit = defineEmits<{ (e: 'delete'): void }>()
 
 const uid = `rb${Math.random().toString(36).slice(2, 8)}`
-// The shared editor in PoE 2 takes PoE 2's conditions too.
-const game2 = props.poe2 || isPoe2Loot()
+// PoE 2 has its own conditions.
+const game2 = isPoe2Loot()
 const kinds = game2 ? POE2_CONDITION_KINDS : CONDITION_KINDS
 // Pretend map drops: PoE 1's drop table at T16; PoE 2's gear, flasks, charms
 // and waystones at area level 80 (every third base, so a change stays quick).
-// The old PoE 2 editor counts its own samples (testCatches).
 const TEST_AT = game2 ? 'at area level 80' : 'at T16'
-const TEST_SET1 = props.poe2 || game2 ? [] : everyDrop(83)
+const TEST_SET1 = game2 ? [] : everyDrop(83)
 // PoE 2's base table loads with the filter: read again once it's in.
 let set2: { v: number, drops: ReturnType<typeof gearDrops2> } | null = null
 function testSet () {
-  if (!game2 || props.poe2) return TEST_SET1
+  if (!game2) return TEST_SET1
   const v = baseFactsVersion()
   if (set2?.v !== v) set2 = { v, drops: gearDrops2(80).filter((_, i) => i % 3 === 0) }
   return set2.drops
@@ -161,7 +146,7 @@ const known = computed(() => ({
   BaseType: knownValues(props.store.doc.value, 'BaseType')
 }))
 
-const names = computed(() => (props.checkNames ?? nameCheck)(props.store.doc.value))
+const names = computed(() => nameCheck(props.store.doc.value))
 function unknownNames (key: 'BaseType' | 'Class', values: string[]): string[] {
   return values.filter(v => !names.value(key, v))
 }
@@ -179,8 +164,6 @@ const catches = computed(() => {
   const none = { count: 0, total: set.length, examples: [] as string[] }
   if (!doc || problem.value || !props.rule.on) return none
   const tier = ruleTier(props.rule)
-  if (props.testCatches) return props.testCatches(doc, tier)
-  if (props.poe2) return none
   const hit = set.filter(d => {
     const b = matchItem(doc, d.facts).final?.block
     return b?.type === RULE_TYPE && b.tier === tier
@@ -190,21 +173,6 @@ const catches = computed(() => {
 })
 
 const previewText = computed(() => props.rule.conditions.find(c => c.key === 'BaseType')?.values[0] ?? props.rule.name)
-
-// Looks to copy: every shown tier of the filter, by group.
-const copyFrom = computed(() => {
-  const doc = props.store.doc.value
-  const out: Array<{ tier: string, look: StylePatch }> = []
-  const seen = new Set<string>()
-  for (const b of doc?.blocks ?? []) {
-    if (b.disabled || b.visibility === 'Hide' || !b.type || !b.tier || b.type.startsWith('woke->')) continue
-    const label = b.tier.startsWith('#') ? `${groupName(b.type)}, line ${b.line}` : ruleLabel(b.type, b.tier)
-    if (seen.has(label)) continue
-    seen.add(label)
-    out.push({ tier: label, look: readStyle(ownActions(b)) })
-  }
-  return out
-})
 </script>
 
 <style module>

@@ -1,7 +1,7 @@
-// What a divination card's tooltip adds (Guy's pick I4 in the tooltip audit,
-// 2026-11-25): the full set's cost against its reward's price, and the maps
-// where it is likeliest among the map's own cards. Pure: item-tip.ts passes
-// the data and prices. Loaded on the first card hover.
+// What a divination card's tooltip adds: the full set's cost against its
+// reward's price, and the maps where it is likeliest among the map's own
+// cards. Pure: item-tip.ts passes the data and prices. Loaded on the first
+// card hover.
 import { mapsByChance, oneInText } from '../../card-drops/card-drops'
 import type { CardDropData, CardDropFacts } from '../../card-drops/card-drops'
 import type { TipItem, TipLine, TipPart } from './tip-content'

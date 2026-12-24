@@ -1,9 +1,9 @@
-// woke: a pinned price check (WOKEPOET-1092, Guy's picks A + C, 20 Dec).
-// Pinned, the window stays open when the game takes focus back (a whisper, a
-// trip to the seller's hideout), see-through while the mouse is off it, so you
-// can buy several items from one search. Unpinned, the price check key with
-// nothing under the mouse brings the last check back as it was.
-// No app imports: WokeOverlay reads `hasLastCheck` at startup (startup JS budget).
+// woke: a pinned price check. Pinned, the window stays open when the game takes
+// focus back (a whisper, a trip to the seller's hideout), see-through while the
+// mouse is off it, so you can buy several items from one search. Unpinned, the
+// price check key with nothing under the mouse brings the last check back as it
+// was. No app imports: WokeOverlay reads `hasLastCheck` at startup (startup JS
+// budget).
 import { shallowRef } from 'vue'
 
 export const pricePinned = shallowRef(false)

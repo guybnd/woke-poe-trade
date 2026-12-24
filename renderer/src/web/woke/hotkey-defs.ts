@@ -12,7 +12,6 @@ import { CHALLENGES_TYPE, hotkeyTarget as challengesHotkeyTarget } from './chall
 import type { ChallengesWidget } from './challenges/widget'
 import { MAP_MODS_TYPE, MAP_MODS_TARGET, mapModsPasteText } from './map-mods/widget'
 import type { MapModsWidget } from './map-mods/widget'
-import { rollHotkeyTarget, scanHotkeyTarget } from './map-mods/scan'
 import { ESSENCE_SCAN_TYPE, essenceHotkeyTarget, essenceOnceTarget } from './essence-scan/widget'
 import type { EssenceScanWidget } from './essence-scan/widget'
 import { RUNESHAPE_SCAN_TYPE, runeshapeHotkeyTarget } from './runeshape/widget'
@@ -23,24 +22,17 @@ import { CAMPAIGN_TYPE, hotkeyTarget as campaignHotkeyTarget } from './campaign/
 import type { CampaignWidget } from './campaign/widget'
 import { RUN_TIMER_TYPE, hotkeyTarget as timerHotkeyTarget } from './campaign/run-timer'
 import type { RunTimerWidget } from './campaign/run-timer'
-import { DROP_COUNTER_TYPE, DROP_COUNTER_TARGET } from './drop-counter/drop-counter'
-import type { DropCounterWidget } from './drop-counter/drop-counter'
-import { SCARAB_FLIP_TYPE, stashHotkeyTarget } from './scarab-flip/widget'
-import type { ScarabFlipWidget } from './scarab-flip/widget'
 import { TRADE_TYPE, hotkeyTarget as tradeHotkeyTarget } from './trade/widget'
 import type { TradeWidget } from './trade/widget'
 import { CRAFT_TYPE, CRAFT_TARGET } from './craft/widget'
 import type { CraftWidget } from './craft/widget'
 import { SEARCH_TYPE, SEARCH_TARGET } from './search/widget'
 import type { SearchWidget } from './search/widget'
-import { SESSION_STORY_TYPE, CHIP_CLOSE_TARGET } from './session-story/widget'
-import type { SessionStoryWidget } from './session-story/widget'
 
 type Action = ShortcutAction['action']
 const event = (target: string): Action => ({ type: 'trigger-event', target })
 // Gives the overlay focus too, so you can click or type right away.
 const focusEvent = (target: string): Action => ({ type: 'trigger-event', target, focusOverlay: true })
-const copyItem = (target: string): Action => ({ type: 'copy-item', target })
 const focusCopyItem = (target: string): Action => ({ type: 'copy-item', target, focusOverlay: true })
 
 // Strictness steps: our own filter, or NeverSink from GitHub (always, in PoE 2).
@@ -76,24 +68,10 @@ const buildTable = (): Record<string, ToolHotkeys> => ({
       label: 'Paste the map regex',
       when: w => !!mapModsPasteText(w, isPoe2Data()),
       action: w => ({ type: 'stash-search', text: mapModsPasteText(w, isPoe2Data()) })
-    },
-    // Map scan runs in the first Map mods window only (scan-session.ts). PoE 2
-    // has no map scan (no screen reading there), so its keys stay free.
-    { prop: 'scanHotkey', label: 'Map scan on / off', games: ['poe1'], firstOnly: true, scan: true, keepModKeys: true, action: w => event(scanHotkeyTarget(w.wmId)), command: 'Map scan on or off' },
-    { prop: 'scanRollHotkey', label: 'Map scan: rolling mode', games: ['poe1'], firstOnly: true, scan: true, keepModKeys: true, action: w => event(rollHotkeyTarget(w.wmId)), command: 'Map scan: rolling mode on or off' }
-  ]),
-  [SESSION_STORY_TYPE]: toolHotkeys<SessionStoryWidget>('farming', [
-    { prop: 'chipKey', label: 'Sessions: close the map chip', when: w => w.chipPlace !== 'off', freeUnlessWhen: true, keepModKeys: true, action: () => event(CHIP_CLOSE_TARGET) }
-  ]),
-  [DROP_COUNTER_TYPE]: toolHotkeys<DropCounterWidget>('drop-counter', [
-    { prop: 'hotkey', label: 'Drop counter: +1 the hovered item', action: () => copyItem(DROP_COUNTER_TARGET) }
+    }
   ]),
   [CRAFT_TYPE]: toolHotkeys<CraftWidget>('hotkeys', [
     { prop: 'hotkey', label: 'Craft: what each currency can do to the hovered item', action: () => focusCopyItem(CRAFT_TARGET) }
-  ]),
-  [SCARAB_FLIP_TYPE]: toolHotkeys<ScarabFlipWidget>('market', [
-    // Stash outlines read PoE 1's stash tabs: in PoE 2 the key stays free.
-    { prop: 'stashHotkey', label: 'Flips: outline flips in the open stash tab', games: ['poe1'], keepModKeys: true, action: w => event(stashHotkeyTarget(w.wmId)) }
   ]),
   // Its panels are PoE 2's: in PoE 1 the keys stay free.
   [RUNESHAPE_SCAN_TYPE]: toolHotkeys<RuneshapeScanWidget>('runeshape-scan', [

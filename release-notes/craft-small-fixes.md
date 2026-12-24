@@ -1,0 +1,1 @@
+- Craft: a picked omen is lit instead of dim (PoE 2), a rune's mods and tiers you can click say so (PoE 2), and taking a mod off reads "Remove" in the history from its right-click menu too.

@@ -26,9 +26,9 @@ const FORGEMARK = new Set(FORGEMARKS)
 
 const TIER_LABEL: Record<string, string> = { Lesser: 'Lesser', Greater: 'Greater', Perfect: 'Perfect' }
 
-// An omen's siblings: the omens that change the same craft (Guy's pick B,
-// 2026-12-01), by the word its name carries. Ctrl+Space's omen guide
-// (search/poe2/omens.ts) groups them the same way, by their effect text.
+// An omen's siblings: the omens that change the same craft, by the word its
+// name carries. Ctrl+Space's omen guide (search/poe2/omens.ts) groups them
+// the same way, by their effect text.
 const OMEN_CRAFTS: Array<[RegExp, string, string]> = [
   [/Exaltation$/, 'exalt', 'Exalted Orb'],
   [/Coronation$/, 'regal', 'Regal Orb'],

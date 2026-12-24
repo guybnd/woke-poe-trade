@@ -1,7 +1,7 @@
 <template>
-  <!-- One button for a long row of choices (Guy's audit D2 and R1, T1 look,
-       2026-11-29): the picked one's icon and name with a caret; a click
-       opens the list, each line drawn as what it stands for when it can be. -->
+  <!-- One button for a long row of choices (T1 look): the picked one's icon and
+       name with a caret; a click opens the list, each line drawn as what it
+       stands for when it can be. -->
   <button ref="btn" type="button" class="w-dropchip" :style="cur?.labelStyle" :title="cur?.title ?? title" :aria-label="`${title ?? ''}${title ? ': ' : ''}${cur?.label ?? ''}`"
     aria-haspopup="menu" v-bind="cur?.attrs" @click="open">
     <img v-if="cur?.img" :src="cur.img" class="w-game-icon w-dropchip-img" alt=""><i v-else-if="cur?.icon" :class="cur.icon" aria-hidden="true" />

@@ -4,18 +4,16 @@
       :tip="errTip(`Couldn't read your map history: ${readError}`)" @retry="read" />
     <GhostRows v-else-if="store.mapsError.value" shape="maps" state="error" line="Couldn't read"
       :tip="errTip(`Couldn't read your recent maps: ${store.mapsError.value}`)" retry @retry="store.retryMaps()" />
-    <GhostRows v-else-if="!on" shape="maps" state="empty" :art="{ mechanic: 'map' }" line="Session story off"
-      tip="Turn on Session story (Settings › Sessions) to keep a history of every map you run." />
     <GhostRows v-else-if="loading" shape="maps" state="loading" :rows="4" />
-    <GhostRows v-else-if="!inView.length" shape="maps" state="empty" :art="{ mechanic: 'map' }" line="Run a map"
+    <GhostRows v-else-if="!inView.length && !looseDeaths.length" shape="maps" state="empty" :art="{ mechanic: 'map' }" line="Run a map"
       tip="Maps show here as you run them. They're read from the game's log." />
     <template v-else>
-      <!-- Four fixed cells (Guy's pick a2 A); the range is the switch above, named in the Maps tip. -->
+      <!-- Four fixed cells; the range is the switch above, named in the Maps tip. -->
       <div class="flex items-center gap-2">
         <div :class="$style.cells" class="w-num" data-history-summary>
           <div data-cell="maps" :title="`Maps ${rangeText}`"><span :class="$style.k">Maps</span><b>{{ mapCount }}</b></div>
           <div data-cell="avg" title="Average map time; quick looks under 30 s left out"><span :class="$style.k">Avg map</span><b>{{ counted.length ? formatClock(avgMs) : '—' }}</b></div>
-          <div data-cell="deaths" :title="diedIn ? `${deaths} ${deaths === 1 ? 'death' : 'deaths'} in ${diedIn} ${diedIn === 1 ? 'map' : 'maps'}` : 'No deaths'">
+          <div data-cell="deaths" :title="diedIn ? `${deaths} ${deaths === 1 ? 'death' : 'deaths'} in ${diedIn} ${diedIn === 1 ? 'map' : 'maps'}` : 'No deaths in these maps'">
             <span :class="$style.k">Deaths</span><span><b :class="{ 'w-down': deaths }">{{ deaths }}</b><span v-if="diedIn" class="w-dim text-xs"> in {{ diedIn }}</span></span>
           </div>
           <div data-cell="vaults" title="Vaults and other side areas are never counted. Filter › Also list vaults shows them."><span :class="$style.k">Vaults</span><b class="w-dim">{{ vaultCount ? `${vaultCount} out` : '—' }}</b></div>
@@ -51,18 +49,32 @@
             <span class="w-dim">{{ line.read.sales != null ? `${line.read.sales} sold` : 'Stash read' }}<template v-if="line.read.maps"> · {{ line.read.maps }} {{ line.read.maps === 1 ? 'map' : 'maps' }}</template><template v-if="line.read.purchase"> · purchase<template v-if="line.read.spent"> ({{ money(line.read.spent, line.read.rate) }} spent)</template></template><template v-if="line.read.perHour != null && !line.read.purchase"> · {{ money(line.read.perHour, line.read.rate) }}/h</template></span>
             <span class="ml-auto" :class="line.read.chaos >= 0 ? 'w-up' : 'w-down'">{{ signed(line.read.chaos, line.read.rate) }}</span>
           </div>
-          <div v-else class="w-row px-0" :class="[$style.grid, $style.mapRow, { [$style.sel]: isFocus(line.map) }]" data-map-row
-            :data-map-at="line.map.enteredAt" v-item-tip="mapTip(line.map)" @click="emit('select', line.map.enteredAt)">
-            <span class="w-dim w-num">{{ clockTime(line.map.enteredAt) }}</span>
-            <span class="w-trunc" :class="{ 'w-dim': skippedRow(line.map) }">{{ line.map.name }} <span class="w-dim">{{ skippedRow(line.map) ? 'not counted' : tierText(line.map.areaLevel, line.map.name) }}</span><span v-for="n in line.map.npcs" :key="n" :class="$style.mech" data-history-mech><WIcon v-if="logMechanic(n)" :mechanic="logMechanic(n)" title="" size="sm" />{{ n }}</span><span v-if="line.map.levelsGained" :class="$style.mech" class="w-accent">+{{ line.map.levelsGained }} {{ line.map.levelsGained === 1 ? 'level' : 'levels' }}</span></span>
-            <!-- Deaths keep their own column, so the times stay lined up. -->
-            <span class="text-right w-num w-down" data-history-deaths><template v-if="line.map.deaths"><i class="fas fa-skull" :class="$style.skull" aria-label="Deaths" /> {{ line.map.deaths }}</template></span>
-            <!-- Pick a3 A: green when faster than your usual for this map, amber when slower, a hairline from the usual (the tick) to this run. -->
-            <span :class="$style.pace" :data-pace="paceOf(line.map)?.tone">
-              <span class="w-num" :class="paceTone(paceOf(line.map))">{{ formatClock(line.map.mapMs) }}</span>
-              <s v-if="paceOf(line.map)" :class="$style.track" aria-hidden="true"><i :class="$style[paceOf(line.map)!.tone]" :style="{ left: `${paceOf(line.map)!.left}%`, width: `${paceOf(line.map)!.width}%` }" /><u /></s>
-            </span>
-          </div>
+          <!-- A death outside the listed maps. -->
+          <template v-else-if="line.kind === 'death'">
+            <div class="w-row px-0" :class="[$style.grid, $style.mapRow]" data-death-row v-item-tip="deathTip(line.death)" @click="toggleOpen(line.death.id)">
+              <span class="w-dim w-num">{{ clockTime(line.death.at) }}</span>
+              <span class="w-trunc">{{ line.death.name }} <span class="w-dim">{{ line.death.runKey ? tierText(line.death.level, line.death.name) : `Level ${line.death.level}` }}</span><WFoldCaret :open="openRow === line.death.id" :class="$style.unfold" /></span>
+              <span class="text-right w-num w-down"><i class="fas fa-skull" :class="$style.skull" aria-label="Death" /></span>
+              <span />
+            </div>
+            <MapDeaths v-if="openRow === line.death.id" :deaths="[line.death]" :run="runOf(line.death.runKey)" :in-map="!!line.death.runKey" :char="null" />
+          </template>
+          <template v-else>
+            <div class="w-row px-0" :class="[$style.grid, $style.mapRow, { [$style.sel]: isFocus(line.map) }]" data-map-row
+              :data-map-at="line.map.enteredAt" v-item-tip="mapTip(line.map)" @click="pickRow(line.map)">
+              <span class="w-dim w-num">{{ clockTime(line.map.enteredAt) }}</span>
+              <span class="w-trunc" :class="{ 'w-dim': skippedRow(line.map) }">{{ line.map.name }} <span class="w-dim">{{ skippedRow(line.map) ? 'not counted' : tierText(line.map.areaLevel, line.map.name) }}</span><span v-for="n in line.map.npcs" :key="n" :class="$style.mech" data-history-mech><WIcon v-if="logMechanic(n)" :mechanic="logMechanic(n)" title="" size="sm" />{{ n }}</span><span v-if="line.map.levelsGained" :class="$style.mech" class="w-accent">+{{ line.map.levelsGained }} {{ line.map.levelsGained === 1 ? 'level' : 'levels' }}</span><WFoldCaret v-if="deathsIn(line.map).length" :open="openRow === line.map.key" :class="$style.unfold" /></span>
+              <!-- Deaths keep their own column, so the times stay lined up. -->
+              <!-- Dimmed: only a party member died there. -->
+              <span class="text-right w-num" :class="line.map.deaths ? 'w-down' : 'w-dim'" data-history-deaths><template v-if="line.map.deaths || deathsIn(line.map).length"><i class="fas fa-skull" :class="$style.skull" aria-label="Deaths" /> {{ line.map.deaths || deathsIn(line.map).length }}</template></span>
+              <!-- Pick a3 A: green when faster than your usual for this map, amber when slower, a hairline from the usual (the tick) to this run. -->
+              <span :class="$style.pace" :data-pace="paceOf(line.map)?.tone">
+                <span class="w-num" :class="paceTone(paceOf(line.map))">{{ formatClock(line.map.mapMs) }}</span>
+                <s v-if="paceOf(line.map)" :class="$style.track" aria-hidden="true"><i :class="$style[paceOf(line.map)!.tone]" :style="{ left: `${paceOf(line.map)!.left}%`, width: `${paceOf(line.map)!.width}%` }" /><u /></s>
+              </span>
+            </div>
+            <MapDeaths v-if="openRow === line.map.key && deathsIn(line.map).length" :deaths="deathsIn(line.map)" :run="runOf(line.map.key)" in-map :char="line.map.char" />
+          </template>
         </template>
         <button v-if="drawn.more" type="button" class="w-accent text-xs pt-1" @click="limit += PAGE">
           Show more ({{ drawn.more }} older)
@@ -72,20 +84,20 @@
   </div>
 </template>
 <script setup lang="ts">
-// Session analytics' Map history tab: every map read from Client.txt by Session story.
+// The Sessions window's Map history tab: every map read from Client.txt, with
+// what killed you in it.
 import { computed, nextTick, onUnmounted, shallowRef, watch } from 'vue'
 import { AppConfig } from '@/web/Config'
 import { saveConfig } from '@/web/Config'
 import { WButton, WIcon, openMenu, vItemTip } from '../ui'
 import GhostRows from './GhostRows.vue'
-import { compareMap } from './chip'
+import { usualFor } from './usual'
 import { logMechanic } from '../ui/game-icons'
 import type { ItemTipRef } from '../ui/tooltip/item-tip'
 import { hideHelp, showHelp } from '../ui/help-tip'
 import { formatChaos, formatClock, formatSigned } from '../ui/format'
 import { inRange } from '../analytics/stats'
 import type { AnalyticsRange } from '../analytics/types'
-import { isWidgetTypeOn } from '../modules'
 import { runIsItem, runItemName, tierText } from './map-log'
 import { incomeRows, interleave } from './income'
 import type { IncomeRow } from './income'
@@ -98,8 +110,11 @@ import { salesIncome } from '../analytics/sales-income-ref'
 import type { MapRecord } from './map-log'
 import { useNights } from './store'
 import { lastDays, readAllMaps, readMapDay } from '../shared/map-history'
-import { SESSION_STORY_TYPE } from './widget'
-import type { SessionStoryWidget } from './widget'
+import { ANALYTICS_TYPE } from '../analytics/types'
+import type { AnalyticsWidget } from '../analytics/types'
+import MapDeaths from '../death-recap/MapDeaths.vue'
+import { useDeathRecap } from '../death-recap/store'
+import type { DeathRecord, RunRecord } from '../death-recap/death-log'
 import WFoldCaret from '../ui/WFoldCaret.vue'
 const props = defineProps<{
   range: AnalyticsRange
@@ -114,7 +129,6 @@ const props = defineProps<{
 const emit = defineEmits<{ select: [enteredAt: number] }>()
 const root = shallowRef<HTMLElement | null>(null)
 const store = useNights()
-const on = computed(() => isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE))
 // Read from disk while the tab is open, and let go when it closes. Seven days
 // read only their own files; League and All read every day.
 const all = shallowRef<MapRecord[]>([])
@@ -123,7 +137,6 @@ const readError = shallowRef('')
 let readId = 0
 // Also Try again after a failed read.
 async function read () {
-  if (!on.value) return
   const range = props.range
   const id = ++readId
   loading.value = true
@@ -141,19 +154,19 @@ async function read () {
     if (id === readId) loading.value = false
   }
 }
-watch(() => [props.range, on.value] as const, read, { immediate: true })
+watch(() => props.range, read, { immediate: true })
 // A map finished while the tab is open: add it, without reading every day again.
 watch(() => store.lastSaved.value, (rec) => {
   // The newest saved copy already holds any earlier visit to the same map.
   if (rec) all.value = [rec, ...all.value.filter(m => m.key !== rec.key)]
 }, { flush: 'sync' }) // several saved at once (a day that was locked) come one by one
 // Vaults and other skipped areas: listed only when asked for, never counted.
-// Kept on Session story's settings, next to the list itself.
-const storyConfig = () => AppConfig().widgets.find(w => w.wmType === SESSION_STORY_TYPE) as SessionStoryWidget | undefined
+// Kept on the window's settings, next to the list itself.
+const sessionsConfig = () => AppConfig().widgets.find(w => w.wmType === ANALYTICS_TYPE) as AnalyticsWidget | undefined
 const showSkipped = computed({
-  get: () => storyConfig()?.historySkipped === true,
+  get: () => sessionsConfig()?.historySkipped === true,
   set: (v: boolean) => {
-    const c = storyConfig()
+    const c = sessionsConfig()
     if (!c) return
     c.historySkipped = v
     saveConfig()
@@ -207,15 +220,51 @@ async function readGains () {
   const got = props.league ? await stashGains(props.league) : []
   if (id === gainsId) gains.value = got
 }
-watch(() => [props.league, on.value] as const, () => { if (on.value) readGains() }, { immediate: true })
+watch(() => props.league, readGains, { immediate: true })
 // A read lands a few minutes after a map, and a purchase can be marked later
 // on the Net worth chart: look again each minute while the tab is open.
-watch(() => [store.lastSaved.value, props.now], () => { if (on.value) readGains() })
+watch(() => [store.lastSaved.value, props.now], readGains)
 // Purchases are worked out over every read, then cut to the range.
 // PoE 2 has no stash reads: your sales on the trade site stand in for them.
 const sales = salesIncome()
 const reads = computed(() => (sales.value ? sales.value.rows(maps.value) : incomeRows(gains.value, maps.value)).filter(r => inRange(r.at, props.range, props.now)))
-const items = computed(() => interleave(list.value, reads.value))
+// Deaths belong to their map's row (one map instance, by its area and seed).
+// The rest get a row of their own: the campaign, a boss, a vault that isn't
+// listed, a map that's still going.
+const deathStore = useDeathRecap()
+deathStore.load()
+// A logbook or a listed vault is a row here, but no map to the death log.
+const rowKey = (d: DeathRecord) => d.rowKey ?? d.runKey ?? d.key
+const deathsByRun = computed(() => {
+  const out = new Map<string, DeathRecord[]>()
+  // Saved newest first; read oldest first under a map.
+  for (const d of [...deathStore.deaths.value].reverse()) {
+    out.set(rowKey(d), [...(out.get(rowKey(d)) ?? []), d])
+  }
+  return out
+})
+const deathsIn = (m: MapRecord): readonly DeathRecord[] => deathsByRun.value.get(m.key) ?? []
+const runOf = (key: string | null): RunRecord | null => key ? deathStore.runByKey.value.get(key) ?? null : null
+const looseDeaths = computed(() => {
+  const known = new Map(all.value.map(m => [m.key, m]))
+  const vaults = new Set(inView.value.filter(skippedRow).map(m => m.key))
+  // One in a map of another league or range stays out with its map. Deaths
+  // don't note their league: this one's are those since the last map of another.
+  const shown = new Set(inView.value)
+  const since = props.range !== 'all' ? Math.max(0, ...all.value.filter(m => !shown.has(m)).map(m => m.enteredAt)) : 0
+  return deathStore.deaths.value.filter(d => d.at > since && inRange(d.at, props.range, props.now) &&
+    (!known.has(rowKey(d)) || (!showSkipped.value && vaults.has(rowKey(d)))))
+})
+// A mechanic's filter is about maps: only "a death" keeps these rows.
+const items = computed(() => interleave(list.value, reads.value, !filter.value || filter.value === DEATHS ? looseDeaths.value : []))
+// The row whose deaths and mods are unfolded: a map's key, or a death's id.
+const openRow = shallowRef<string | null>(null)
+function toggleOpen (key: string) { openRow.value = openRow.value === key ? null : key }
+function pickRow (m: MapRecord) {
+  // Picking another map unfolds it (showPick).
+  if (isFocus(m)) toggleOpen(m.key)
+  else emit('select', m.enteredAt)
+}
 // Days fold with a click on their header. Today (or the newest day) starts
 // open and older days folded; a click flips a day from that.
 const flipped = shallowRef<ReadonlySet<number>>(new Set())
@@ -240,7 +289,7 @@ function dayMoney (d: DayLine): string {
   return signed(d.chaos, d.rate)
 }
 const lines = computed(() => drawn.value.lines)
-const lineKey = (l: HistoryLine) => l.kind === 'day' || l.kind === 'char' ? l.key : `${l.kind}:${l.at}`
+const lineKey = (l: HistoryLine) => l.kind === 'day' || l.kind === 'char' ? l.key : l.kind === 'death' ? l.death.id : `${l.kind}:${l.at}`
 const RANGE_TEXT: Record<AnalyticsRange, string> = { '7d': 'in the last 7 days', 'league': 'this league', 'all': 'in all leagues' }
 // PoE 2: the sales rows are this league's only (see analytics/poe2/sales-income.ts).
 const rangeText = computed(() => props.range === 'all' && sales.value ? 'in all leagues, sales from this league' : RANGE_TEXT[props.range])
@@ -248,7 +297,7 @@ const rangeText = computed(() => props.range === 'all' && sales.value ? 'in all 
 const isFocus = (m: MapRecord) => props.focus != null && m.enteredAt === props.focus
 // A pick waits for the maps to load, then shows once (later loads don't jump back).
 let pending: number | null = null
-// A pick with no row: not saved yet (Session story saves a map when you start
+// A pick with no row: not saved yet (a map is saved when you start
 // the next one), or outside the range or league picked above.
 const notSaved = shallowRef<false | 'range' | 'later'>(false)
 async function showPick () {
@@ -258,11 +307,13 @@ async function showPick () {
   // A chip that hides the map lets go; then page down to it and scroll there.
   const source = showSkipped.value ? inView.value : maps.value
   if (filter.value && !source.some(m => m.enteredAt === at && matches(m))) filter.value = null
-  if (!items.value.some(it => it.kind === 'map' && it.map.enteredAt === at)) {
+  const picked = items.value.find(it => it.kind === 'map' && it.map.enteredAt === at)
+  if (picked?.kind !== 'map') {
     notSaved.value = all.value.some(m => m.enteredAt === at) || !inRange(at, props.range, props.now) ? 'range' : 'later'
     return
   }
   notSaved.value = false
+  openRow.value = picked.map.key
   // Its day opens, then the page reaches it.
   openDay(dayStart(at))
   const idx = openIndex(items.value, folded.value, it => it.kind === 'map' && it.map.enteredAt === at)
@@ -275,14 +326,13 @@ watch(loading, () => { showPick() })
 // In the window's unit: a read's own divine rate, else today's.
 const money = (chaos: number, rate: number | null) => formatChaos(chaos, rate ?? props.divine ?? null, props.unit)
 const signed = (chaos: number, rate: number | null) => formatSigned(chaos, x => money(x, rate))
-// As the chip counts it: maps under 30 s (a quick look in) left out.
+// As the usual time counts it: maps under 30 s (a quick look in) left out.
 const counted = computed(() => maps.value.filter(m => m.mapMs > 30_000))
 const avgMs = computed(() => counted.value.reduce((s, m) => s + m.mapMs, 0) / Math.max(1, counted.value.length))
 const deaths = computed(() => maps.value.reduce((s, m) => s + m.deaths, 0))
 const diedIn = computed(() => maps.value.filter(m => m.deaths > 0).length)
-// Each drawn map against your usual time for it: the same comparison as the
-// map toast and the Glance bar (chip.ts compareMap: the hour's runs of this
-// map, else your last few maps). Only the maps on screen are worked out.
+// Each drawn map against your usual time for it (usual.ts). Only the maps on
+// screen are worked out.
 const PACE_LOOKBACK = 120
 const paces = computed(() => {
   const at = new Map(all.value.map((m, i) => [m.key, i]))
@@ -291,8 +341,7 @@ const paces = computed(() => {
     if (l.kind !== 'map' || skippedRow(l.map)) continue
     const i = at.get(l.map.key)
     const older = i != null ? all.value.slice(i + 1, i + 1 + PACE_LOOKBACK) : all.value.filter(m => m.enteredAt < l.map.enteredAt).slice(0, PACE_LOOKBACK)
-    const cmp = compareMap(l.map, older)
-    out.set(l.map.key, mapPace(l.map.mapMs, cmp.hourAvg ?? cmp.usual))
+    out.set(l.map.key, mapPace(l.map.mapMs, usualFor(l.map, older)))
   }
   return out
 })
@@ -317,6 +366,10 @@ function mapTip (m: MapRecord): ItemTipRef {
   // name and run, with its poe.ninja price when it has one.
   // A PoE 2 league castle is no item: its name and run, no price look-up.
   return skippedRow(m) || !runIsItem(m) ? { name: m.name, note: run, noPrice: true, noMenu: true } : { name: item, note: run, noMenu: true }
+}
+// An area's name isn't an item's, so the card is the name and the death.
+function deathTip (d: DeathRecord): ItemTipRef {
+  return { name: d.name, note: `Died at ${clockTime(d.at)}\n${d.character}`, noPrice: true, noMenu: true }
 }
 function readTip (r: IncomeRow): string {
   if (r.sales != null) {
@@ -346,6 +399,7 @@ onUnmounted(untip)
   align-items: baseline;
 }
 .mapRow { cursor: pointer; }
+.unfold { margin-left: 6px; }
 /* Four fixed summary cells (pick a2 A). */
 .cells { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--w-line); border-radius: var(--w-r-sm); }
 .cells > div { display: flex; flex-direction: column; padding: 3px 8px; white-space: nowrap; overflow: hidden; }

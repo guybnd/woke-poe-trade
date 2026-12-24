@@ -21,20 +21,19 @@
     </instant-ninja-card>
     <template v-else>
     <!-- The circle on the checked item: outside the window, so it stays on the
-      item while the window is dragged (Guy, 22 Dec). Under the window, the side
-      cards and the trade site, as before (z-index -1); zoomed like the window's
-      body, so it keeps its size. -->
+      item while the window is dragged. Under the window, the side cards and the
+      trade site, as before (z-index -1); zoomed like the window's body, so it
+      keeps its size. -->
     <div v-if="showCheckPos" class="absolute" style="z-index: -1;" :class="$style.zoomed">
       <check-position-circle :position="checkPosition" />
     </div>
     <div v-if="!isBrowserShown" class="layout-column shrink-0"
       :style="{ width: floating ? `${floating.gap}px` : 'var(--game-panel)' }">
     </div>
-    <div id="price-window" ref="windowEl" data-w-window-sized class="layout-column shrink-0 text-gray-200 pointer-events-auto relative"
-      :class="{ [$style.movable]: !isBrowserShown, 'w-poe': poeOn }" :style="windowStyle" @mousedown="startMove"
-      v-on="poeOn ? { keydown: onEsc } : {}">
+    <div id="price-window" ref="windowEl" data-w-window-sized class="layout-column shrink-0 text-gray-200 pointer-events-auto relative w-poe"
+      :class="{ [$style.movable]: !isBrowserShown }" :style="windowStyle" @mousedown="startMove" @keydown="onEsc">
       <AppTitleBar :class="$style.zoomed" @close="closePriceCheck" @click="openLeagueSelection" :title="title" :hint="titleHint">
-        <!-- woke: pinned, the window stays open while you go and buy (WOKEPOET-1092, pick A). -->
+        <!-- woke: pinned, the window stays open while you go and buy. -->
         <button v-if="!isBrowserShown" data-testid="price-window-pin" :class="$style.pin" :data-on="pinned ? '' : undefined"
           :title="pinTitle" :aria-label="pinned ? 'Unpin the price check' : 'Pin the price check open'" :aria-pressed="pinned"
           @click="togglePin($event)"><i class="fas fa-thumbtack" /></button>
@@ -47,7 +46,7 @@
           <!-- woke: Craft on the checked item (pick 1 A): the Craft key's window, from here. -->
           <!-- Packed right, beside the look menu (which drops its own auto margin): after the divine chip it sat under the centred league name. -->
           <button v-if="craftText" data-testid="price-window-craft" class="whitespace-nowrap ml-auto" :title="craftTitle" aria-label="Craft" @click="craftIt"><i class="fas fa-hammer" /></button>
-          <!-- woke (Guy, 22 Dec): poe.ninja's mark for the checked item (FilterName teleports it here). -->
+          <!-- woke: poe.ninja's mark for the checked item (FilterName teleports it here). -->
           <span data-pc-title-ninja class="flex items-center" :class="{ 'ml-auto': !craftText }" />
           <price-style-menu :style="{ marginLeft: '0' }" />
         </template>
@@ -74,9 +73,9 @@
             :item="item.value" :advanced-check="advancedCheck" :live="liveCheck" :warm="warming" @build-error="buildError" />
         </template>
         <div v-if="isBrowserShown" class="bg-gray-900 px-6 py-2 truncate">
-          <i18n-t keypath="app.toggle_browser_hint" tag="div">
+          <I18nT keypath="app.toggle_browser_hint" tag="div">
             <span class="bg-gray-400 text-gray-900 rounded px-1">{{ overlayKey }}</span>
-          </i18n-t>
+          </I18nT>
         </div>
         <!-- woke: the trade allowance, only once past half (placement B). -->
         <allowance-meter v-if="item?.isOk()" variant="bar" />
@@ -112,8 +111,8 @@
 <script lang="ts">
 import { defineComponent, inject, PropType, shallowRef, watch, computed, nextTick, onUnmounted, provide } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
-import { Result, ok, err } from 'neverthrow'
-import { useI18n } from 'vue-i18n'
+import { Result, ok, err } from '@/util/result'
+import { I18nT, useI18n } from '@/web/i18n'
 import UiErrorBox from '@/web/ui/UiErrorBox.vue'
 import CheckedItem from './CheckedItem.vue'
 import BackgroundInfo from './BackgroundInfo.vue'
@@ -122,6 +121,8 @@ import { usePoeninja } from '../background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { AppConfig, rootFontPx } from '@/web/Config'
 import { ItemCategory, ItemRarity, parseClipboard, ParsedItem } from '@/parser'
+import { lastParseFailure } from '@/parser/Parser'
+import { uiTrace } from '@/web/woke/app/ui-trace'
 import RelatedItems from './related-items/RelatedItems.vue'
 import CheckPositionCircle from './CheckPositionCircle.vue'
 import UnreadableItem from '@/web/woke/new-item/UnreadableItem.vue'
@@ -134,8 +135,7 @@ import PriceStyleMenu from '@/web/woke/price-insight/PriceStyleMenu.vue'
 import DivRateChip from '@/web/woke/price-insight/DivRateChip.vue'
 import { PriceCheckWidget, WidgetManager, WidgetSpec } from '../overlay/interfaces'
 import { clampDrag, releaseWebviewsForDrag, swallowNextClick } from '@/web/woke/ui/drag'
-import { poeOn } from '@/web/woke/price-insight/window-style'
-import { artShown, ART_FRAME_INSET } from '@/web/woke/ui/theme'
+import { ART_FRAME_INSET } from '@/web/woke/ui/theme'
 import { uiZoom } from '@/web/woke/ui/ui-size'
 import '@/web/woke/price-insight/poe-mode.css'
 import { watchTitleBar } from './title-bar-fit'
@@ -166,7 +166,7 @@ const RELATED_REM = 18.5
 // The game art keeps a buffer inside the frame; the window grows by it so the table keeps its room.
 // Screen px: UI size zooms the title bar and body (.zoomed), not the frame.
 function windowWidth () {
-  return WINDOW_REM * rootFontPx() * uiZoom() + (artShown() ? 2 * ART_FRAME_INSET : 0)
+  return WINDOW_REM * rootFontPx() * uiZoom() + 2 * ART_FRAME_INSET
 }
 
 export default defineComponent({
@@ -188,22 +188,23 @@ export default defineComponent({
         lockedInitialSearch: true,
         activateStockFilter: false,
         builtinBrowser: false,
-        hotkey: 'D',
+        // The check that stays open; the one that closes on a mouse move has no key.
+        hotkey: null,
         hotkeyHold: 'Ctrl',
-        hotkeyLocked: 'Ctrl + Alt + D',
+        hotkeyLocked: 'Ctrl + D',
         showSeller: false,
         searchStatRange: 10,
         showCursor: true,
-        requestPricePrediction: false,
         merchantOnly: true,
         defaultCurrency: null
       }
     }
   } satisfies WidgetSpec,
   components: {
+    I18nT,
     AppTitleBar,
     CheckedItem,
-    // woke: loaded on the first price check, not at startup (it guesses from the art, WOKEPOET-481).
+    // woke: loaded on the first price check, not at startup (it guesses from the art).
     UnidentifiedResolver: lazyPart(() => import('./unidentified-resolver/UnidentifiedResolver.vue')),
     BackgroundInfo,
     RelatedItems,
@@ -217,7 +218,7 @@ export default defineComponent({
     // A quest item's card: loaded on the first one checked.
     QuestItemCheck: lazyPart(() => import('@/web/woke/quest-items/QuestItemCheck.vue')),
     InstantNinjaCard: lazyPart(() => import('@/web/woke/price-insight/InstantNinjaCard.vue')),
-    // A captured beast's Blood Altar recipes (WOKEPOET-485).
+    // A captured beast's Blood Altar recipes.
     BeastAltar: lazyPart(() => import('@/web/woke/price-insight/BeastAltar.vue')),
     PriceCheckTour: lazyPart(() => import('@/web/woke/price-insight/PriceCheckTour.vue')),
     // A Stacked Deck's open-or-sell verdict on its instant card.
@@ -252,7 +253,7 @@ export default defineComponent({
     const liveCheck = shallowRef(false)
     const checkPosition = shallowRef({ x: 1, y: 1 })
 
-    // woke: the window shows in one piece once its parts have drawn (one-piece.ts, pick B).
+    // woke: the window shows in one piece once its parts have drawn (one-piece.ts).
     const pieceEl = shallowRef<HTMLElement | null>(null)
     const { settling, start: settleThenShow, cancel: stopSettling } = useOnePiece(pieceEl)
 
@@ -309,6 +310,9 @@ export default defineComponent({
       if (item.value.isOk()) {
         queuePricesFetch()
         if (!quick) countPriceCheck()
+      } else if (item.value.error.name === 'item.parse_error') {
+        // Seen once in PoE 2 right after start and never again: the log says why next time.
+        uiTrace(`price check: item not read: ${lastParseFailure()}`)
       }
     })
 
@@ -387,7 +391,7 @@ export default defineComponent({
       if (!instantCardKind(it, q?.variant) || !leagues.selectedId.value) return false
       if (chaosOrbRow(it, poeninja.xchgRate.value) ?? (q && (poeninja.findPriceByQuery(q)?.chaos ?? 0) > 0)) return true
       // A divination card poe.ninja doesn't price yet (a new league) still gets the
-      // card, for what its set gives; a search waits for Space (Guy, 2026-11-28).
+      // card, for what its set gives; a search waits for Space.
       return it.info.namespace === 'DIVINATION_CARD' && poeninja.updatedAt.value != null
     }
     // A new card each check, so it measures itself and reports its area again.
@@ -463,7 +467,7 @@ export default defineComponent({
     }
     // woke: a panel prices a version of the item it doesn't hold (a Viscera tier).
     provide<(other: ParsedItem) => void>('price-check-replace-item', (other) => { item.value = ok(other) })
-    // woke: lets the price history fetch only while the window is on screen (WOKEPOET-922).
+    // woke: lets the price history fetch only while the window is on screen.
     provide('price-check-shown', computed(() => props.config.wmWants === 'show'))
 
     MainProcess.onEvent('MAIN->OVERLAY::hide-exclusive-widget', () => {
@@ -526,7 +530,7 @@ export default defineComponent({
       if (isBrowserShown.value) return { width: `${windowWidth()}px` }
       const f = floating.value
       // A resized window's height is the most it grows to, so a check with no
-      // results yet hugs its filters instead of a tall empty frame (Guy, 14 Dec).
+      // results yet hugs its filters instead of a tall empty frame.
       return {
         width: `${f ? f.width : windowWidth()}px`,
         height: (resizing.value && f?.height) ? `${f.height}px` : 'auto',
@@ -542,10 +546,10 @@ export default defineComponent({
       if (bar) onCleanup(watchTitleBar(bar))
     }, { flush: 'post' })
 
-    // woke: pinned (WOKEPOET-1092, pick A). It stops hiding when the game takes
-    // focus, and stops being the exclusive window, so your other panels and pins
-    // stay up beside it while you play. See-through with the mouse off it, solid
-    // on hover; resting the mouse on it takes the mouse, so its buttons work.
+    // woke: pinned. It stops hiding when the game takes focus, and stops being
+    // the exclusive window, so your other panels and pins stay up beside it
+    // while you play. See-through with the mouse off it, solid on hover; resting
+    // the mouse on it takes the mouse, so its buttons work.
     const pinned = pricePinned
     // `at`: where the mouse is when unpinned by a click (screen px).
     function setPinned (on: boolean, at?: { x: number, y: number }) {
@@ -592,7 +596,7 @@ export default defineComponent({
     })
     const pinFaded = computed(() => pinned.value && !wm.active.value && !pinHovered.value)
 
-    // woke: the last check, to show again (pick C).
+    // woke: the last check, to show again.
     watch(item, (it) => { hasLastCheck.value = !warming.value && it?.isOk() === true }, { immediate: true })
     // The price check key with no item under the mouse: the last check comes back
     // as you left it (its listings, travel marks and ticks), not a toast.
@@ -603,7 +607,7 @@ export default defineComponent({
       wm.show(props.config.wmId)
       // It comes back to be used, as the locked key's check (Alt+D): the overlay
       // takes the mouse and the window stays until closed or the game is clicked.
-      // Tracked like a quick check, any mouse move closed it (Guy, 20 Dec).
+      // Tracked like a quick check, any mouse move closed it.
       advancedCheck.value = true
       // The last check's tracking is stopped first, or it closes this one on the next move.
       if (Host.isElectron && !pinned.value) {
@@ -647,7 +651,7 @@ export default defineComponent({
       const target = e.target as Element
       if (!el || e.button !== 0 || isBrowserShown.value || !target.closest('[data-price-title]')) return
       // Popovers render inside the title bar but aren't part of it.
-      if (target.closest('[data-tippy-root]')) return
+      if (target.closest('[data-w-popover]')) return
       const button = target.closest('button')
       if (button && !button.hasAttribute('data-price-title-text')) return
       e.preventDefault()
@@ -655,11 +659,11 @@ export default defineComponent({
       // The window and the cards beside it (Uniques on this base, related cards)
       // move together: shifting only the window left the cards behind until the
       // drop, where they jumped to it. Not the whole full-screen check: shifting
-      // that kept the window from reaching the screen edges in game (Guy, 22 Dec).
-      // The cards' column sits under UI size zoom, which scales its shift, so
-      // its shift is divided by it. It reads the shift from a variable on the
-      // check, so a card drawn again mid-drag keeps it. The circle on the
-      // checked item sits outside the window and stays on the item.
+      // that kept the window from reaching the screen edges in game. The cards'
+      // column sits under UI size zoom, which scales its shift, so its shift is
+      // divided by it. It reads the shift from a variable on the check, so a card
+      // drawn again mid-drag keeps it. The circle on the checked item sits outside
+      // the window and stays on the item.
       const piece = pieceEl.value
       const zoom = uiZoom()
       const rect = el.getBoundingClientRect()
@@ -753,7 +757,7 @@ export default defineComponent({
       }
     })
 
-    // woke: PoE mode closes on Esc; in a box being typed in, Esc only leaves the box.
+    // woke: Esc closes the window; in a box being typed in, Esc only leaves the box.
     function onEsc (e: KeyboardEvent) {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       const el = e.target as HTMLElement
@@ -822,7 +826,6 @@ export default defineComponent({
       craftText,
       craftTitle,
       craftIt,
-      poeOn,
       onEsc,
       t,
       clickPosition,

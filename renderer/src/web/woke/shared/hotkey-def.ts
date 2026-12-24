@@ -9,15 +9,11 @@ import type { Game } from '../game-profile'
 export interface HotkeyDef<W extends Widget = Widget> {
   // The window's setting that holds the key.
   prop: keyof W & string
-  // The key while that setting was never set. Left out: no key.
-  unset?: string
   // Its name in Settings.
   label: string
   // The games that have it, when its window works in both. Left out: every
   // game the window works in.
   games?: Game[]
-  // Only the first window of its type has it.
-  firstOnly?: boolean
   // It does something now: while false it isn't registered.
   when?: (w: W) => boolean
   // Settings marks the key as free too while `when` is false.
@@ -25,7 +21,7 @@ export interface HotkeyDef<W extends Widget = Widget> {
   action: (w: W) => ShortcutAction['action']
   keepModKeys?: true
   // Its name in Ctrl + Space, for one that can be run from there. Read by
-  // Ctrl + Space once it moves over (WidgetSearch.vue still keeps its own list).
+  // Ctrl + Space once it moves over (search/rows/commands.ts still keeps its own list).
   command?: string
   // It opens the tool's own window: the tab bar shows it on the tool's tab.
   opensWindow?: boolean
@@ -44,19 +40,17 @@ export function toolHotkeys<W extends Widget> (page: string, keys: Array<HotkeyD
 }
 
 export function hotkeyOf (def: HotkeyDef, w: Widget): string | null {
-  const key = (w as unknown as Record<string, string | null | undefined>)[def.prop]
-  return (key === undefined ? def.unset : key) ?? null
+  return (w as unknown as Record<string, string | null | undefined>)[def.prop] ?? null
 }
 
-// The keys this window has in this game. `widgets`: the config's.
-export function hotkeysHere (keys: HotkeyDef[], w: Widget, widgets: Widget[], game: Game): HotkeyDef[] {
-  return keys.filter(d => (!d.games || d.games.includes(game)) &&
-    (!d.firstOnly || widgets.find(_ => _.wmType === w.wmType)?.wmId === w.wmId))
+// The keys a window has in this game.
+export function hotkeysHere (keys: HotkeyDef[], game: Game): HotkeyDef[] {
+  return keys.filter(d => !d.games || d.games.includes(game))
 }
 
-export function hotkeyShortcuts (keys: HotkeyDef[], w: Widget, widgets: Widget[], game: Game): ShortcutAction[] {
+export function hotkeyShortcuts (keys: HotkeyDef[], w: Widget, game: Game): ShortcutAction[] {
   const out: ShortcutAction[] = []
-  for (const d of hotkeysHere(keys, w, widgets, game)) {
+  for (const d of hotkeysHere(keys, game)) {
     const shortcut = hotkeyOf(d, w)
     if (!shortcut || (d.when && !d.when(w))) continue
     out.push({ shortcut, ...(d.keepModKeys && { keepModKeys: true }), action: d.action(w) })

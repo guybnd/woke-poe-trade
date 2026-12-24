@@ -1,6 +1,6 @@
-// The same keys in every table (ui/table-keys.ts, WOKEPOET-917): "/" to the
-// filter box, ↑ ↓ to move, Enter for the row's action, Shift + ← → for the time
-// window. Market's Prices tab, in PoE 1 and in PoE 2.
+// The same keys in every table (ui/table-keys.ts): "/" to the filter box, ↑ ↓
+// to move, Enter for the row's action, Shift + ← → for the time window.
+// Market's Prices tab, in PoE 1 and in PoE 2.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
@@ -117,7 +117,7 @@ test('PoE 2 Market prices: the same keys', async ({ overlay }) => {
   await pricesKeys(overlay, 'Divine Orb', 'orb')
 })
 
-// Big prices read "90,000", like the rest of the app, not "90000" (Guy, Dec 3).
+// Big prices read "90,000", like the rest of the app, not "90000".
 async function noBareThousands (overlay: Overlay, row: string) {
   const panel = overlay.widget('woke-market-tracker')
   await expect(panel.locator('.w-row', { hasText: row }).first()).toBeVisible({ timeout: 20_000 })

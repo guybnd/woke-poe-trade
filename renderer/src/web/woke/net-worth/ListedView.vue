@@ -1,6 +1,6 @@
 <template>
   <div v-table-keys :class="$style.body" data-listed @table-search="search.onAsk">
-    <!-- The quiet refresh, said where it acts (Guy: "should be clear on the page"). -->
+    <!-- The quiet refresh, said where it acts ("should be clear on the page"). -->
     <section v-if="poe2" :class="$style.autoLine" data-listed-poe2-source>
       <span class="w-dim text-xs" title="Each hourly sync reads priced items again: a reprice shows on the next. A new note on an item already read shows within a day. Listed days are rough">From your public tabs' price notes · synced hourly, so listed days are rough</span>
       <span class="w-dim text-xs">{{ doc ? `Synced ${agoPhrase(doc.readAt)}` : 'Not synced yet' }}</span>
@@ -110,6 +110,7 @@ import { itemMenuHead } from '../ui/tooltip/item-menu'
 import { lineOutDoc, loadLineOut, outIdsOf, setLineOut } from './line-out-store'
 import { agoPhrase, formatAmount, nowMinute } from '../ui/format'
 import Coin from './Coin.vue'
+import { useMoney } from './money'
 import { saleMenuRef, saleTip } from './sale-tip'
 import { saleColour, saleName, saleType, SALE_TYPES } from './sales'
 import type { SaleType } from './sales'
@@ -224,12 +225,7 @@ const headTitle = computed(() => filter.value
 watch(chipped, (list) => { if (filter.value && !list.length) filter.value = null })
 
 const fmt = (n: number) => formatAmount(n)
-const inChaos = (chaos: number) => `${formatAmount(Math.round(toSmall(chaos)))} ${exaltChaos.value ? 'ex' : 'chaos'}`
-const unit = computed(() => props.divine ? 'd' : exaltChaos.value ? 'ex' : 'c')
-const div = (chaos: number) => {
-  const d = props.divine ? chaos / props.divine : toSmall(chaos)
-  return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
-}
+const { div, unit, inChaos } = useMoney(() => props.divine)
 // A price as the trade site would take it: divines from 1 div up, else chaos
 // (exalts in PoE 2).
 function priceText (chaos: number) {
@@ -276,8 +272,8 @@ function checkTitle (r: PendingRow) {
   ]
   return lines.join('\n')
 }
-// Reprice (Guy's R1): the price check opens on the listing, and its foot
-// sets a new price, shown here until a read sees it.
+// Reprice: the price check opens on the listing, and its foot sets a new
+// price, shown here until a read sees it.
 function targetOf (r: PendingRow) {
   const t = checkDoc.value?.targets?.[r.item.id]
   return targetOpen(t, r.item) ? t : null

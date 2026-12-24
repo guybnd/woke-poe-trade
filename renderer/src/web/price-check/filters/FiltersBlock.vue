@@ -1,12 +1,12 @@
 <template>
   <div>
-    <!-- The roll presets stay mounted without stats: they ask poeprices for the item. -->
     <div :class="hasStats ? [$style.statHead, { [$style.open]: !statsVisibility.disabled }] : 'hidden'">
-      <w-segmented v-if="presets.length > 1" data-trade-presets
-        :model-value="activePreset" :options="presetOptions"
+      <!-- woke: an Expedition Logbook's areas, I to III. An item's Base item and a map's Bulk aren't offered. -->
+      <w-segmented v-if="areaPresets.length > 1" data-trade-presets
+        :model-value="activePreset" :options="areaPresets"
         @update:model-value="selectPreset" />
       <!-- woke: one box for every row. Unticks all; again brings back the picks it cleared. Never searches. -->
-      <button v-if="stats.some(s => !isSocketBoxRow(s))" type="button" role="checkbox" :aria-checked="allState === 'mixed' ? 'mixed' : allState === 'all'"
+      <button v-if="stats.some(s => !isHeaderBoxRow(s))" type="button" role="checkbox" :aria-checked="allState === 'mixed' ? 'mixed' : allState === 'all'"
         :class="[$style.allBox, { [$style.allOn]: allState !== 'none' }]" data-all-box
         :title="(allState !== 'none') ? 'Untick every mod. Searches only when you press Search.' : 'Tick the mods back. Searches only when you press Search.'"
         aria-label="All mods"
@@ -14,7 +14,7 @@
         <i :class="(allState === 'none') ? 'far fa-square' : (allState === 'all') ? 'fas fa-check-square' : 'fas fa-minus-square'" />
         <span :class="$style.allWord">All</span>
       </button>
-      <!-- woke: a map whose numbers and mods all sit on the strip has no rows here: just the presets. -->
+      <!-- woke: a map whose numbers and mods all sit on the strip has no rows here. -->
       <button v-if="!(onStrip && !stats.length)" type="button" :class="$style.statBtn" :aria-expanded="!statsVisibility.disabled"
         @click="statsVisibility.disabled = !statsVisibility.disabled">
         <span>{{ countedRows
@@ -27,7 +27,7 @@
         v-model="showFilterSources" :class="$style.headToggle">{{ t('filters.mods_toggle') }}</ui-toggle>
       <slot name="rolls" />
       <!-- woke: the filters kept out of the way, counted up here; a click fades them in among the
-           rest (Guy's compact pick A, Dec 12: one collapse, no bar under the list). -->
+           rest (one collapse, no bar under the list). -->
       <button v-if="!statsVisibility.disabled && hiddenCount > 0" type="button" data-hidden-toggle
         :class="[$style.hiddenBtn, { [$style.hiddenOn]: showHidden }]" :aria-pressed="showHidden"
         title="The filters the price check keeps out of the way, such as rolls that can't vary. Click to show them faded in among the others. Doesn't change the search."
@@ -36,11 +36,10 @@
     <div v-if="!statsVisibility.disabled && hasStats && !(onStrip && !stats.length)" class="mb-3">
       <!-- woke: one right-click listener for every row (price-insight/stat-actions.ts). -->
       <!-- woke: paint to tick (paint-tick.ts) listens on the form: a wrapper would break `form > row` rules. -->
-      <form ref="paintRoot" data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" :class="{ 'w-poe-well': poeMode }"
+      <form ref="paintRoot" data-tour="mods" @submit.prevent="handleStatsSubmit" @contextmenu="openRowMenu" class="w-poe-well"
         @mousedown="paint.down" @mouseover="paint.over" @click.capture="paint.click">
         <!-- woke: weapon/armour numbers (stat-header.ts), a granted skill and runes (item-chips.ts)
-             as tiles (Guy's picks D and B, 23 Dec). A picked one is a full row at the top of the
-             list, like any picked mod. -->
+             as tiles. A picked one is a full row at the top of the list, like any picked mod. -->
         <div v-if="statHeader || chips.length" :class="$style.top" data-pc-top>
           <component :is="poeKit!.StatHeader" :model="statHeader" :chips="chips" :item="item"
             @chip="chipClick" @menu="tileMenu">
@@ -61,21 +60,12 @@
         <mageblood-lookup v-if="filters.mageblood" :filter="filters.mageblood" />
         <!-- woke: an item picker in place of its rows (pickers/pickers.ts): a ring, a keystone, notables, mods. -->
         <item-picker v-if="filters.picker" :filter="filters.picker" :item="item" />
-        <template v-for="{ filter, i, fold, head, sideHead, sepAt } of foldRows">
-          <!-- woke: PoE mode's gold lines between properties, enchants, implicits and the rest. -->
-          <div v-if="poeMode && (sideHead ? sepBefore.has(sepAt!) : (sepBefore.has(i) && !afterHead.has(i)))" :key="`sep_${sideHead ?? ''}${i}`" class="w-poe-sep" />
-          <!-- woke: a folding section's heading (folds.ts), with how many of its rows search. -->
-          <button v-if="head" :key="`fold_${fold}`" type="button" :class="$style.foldHead" :data-fold="fold"
-            :data-goto-spot="fold === 'skill' ? 'skill-fold' : undefined"
-            :aria-expanded="isOpen(fold)" @click="toggleFold(fold)">
-            <i :class="isOpen(fold) ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" />
-            <span>{{ FOLD_LABEL[fold] }}</span>
-            <span :class="$style.foldCount">{{ foldCount(fold) }}</span>
-          </button>
-          <template v-if="!isOpen(fold)" />
-          <!-- woke: a rare's mods under Prefixes and Suffixes (Guy's pick 2026-12-16); a side
-               with room has a "1 empty" chip that adds or takes off its open-affix row. -->
-          <div v-else-if="sideHead" :key="`side_${sideHead}`" :class="$style.sideHead" :data-side-head="sideHead">
+        <template v-for="{ filter, i, sideHead, sepAt } of listRows">
+          <!-- woke: gold lines between properties, enchants, implicits and the rest. -->
+          <div v-if="sideHead ? sepBefore.has(sepAt!) : (sepBefore.has(i) && !afterHead.has(i))" :key="`sep_${sideHead ?? ''}${i}`" class="w-poe-sep" />
+          <!-- woke: a rare's mods under Prefixes and Suffixes; a side with room has a "1
+               empty" chip that adds or takes off its open-affix row. -->
+          <div v-if="sideHead" :key="`side_${sideHead}`" :class="$style.sideHead" :data-side-head="sideHead">
             <span>{{ SIDE_LABEL[sideHead] }}</span>
             <span v-if="sideHead !== 'both' && slots" :class="$style.sideCount">{{ slots[sideHead].used }}/{{ slots[sideHead].max }}</span>
             <span :class="$style.sideLine" />
@@ -90,37 +80,37 @@
             :class="{ [$style.hiddenRow]: isHiddenRow(filter) }"
             :group="filter"
             :item="item" />
-          <component :is="poeKit!.FilterLinePoe" v-else-if="poeMode && filter.disabled" :key="`line_${filter.tag}_${filter.text}`"
+          <component :is="poeKit!.FilterLinePoe" v-else-if="filter.disabled" :key="`line_${filter.tag}_${filter.text}`"
             :class="{ [$style.hiddenRow]: isHiddenRow(filter), 'w-pc-local-row': isLocalRow(filter) }"
             :data-stat-row="i"
             :filter="filter"
             :item="item" />
-          <filter-modifier v-else :key="`${filter.tag}_${filter.text}_${poeMode}`"
+          <filter-modifier v-else :key="`${filter.tag}_${filter.text}`"
             :class="{ [$style.hiddenRow]: isHiddenRow(filter), 'w-pc-local-row': isLocalRow(filter) }"
             :data-stat-row="i"
             :filter="filter"
             :item="item"
-            :poe="poeMode" />
-          <filter-sources v-if="isOpen(fold) && filter && !filter.group && sourcesShown.has(filter)"
+            poe />
+          <filter-sources v-if="filter && !filter.group && sourcesShown.has(filter)"
             :key="`src_${filter.tag}_${filter.text}`"
             :class="{ [$style.hiddenRow]: isHiddenRow(filter) }"
             :filter="filter"
             :sources="sourcesShown.get(filter)!" />
         </template>
         <div v-if="!filteredStats.length && !showUnknownMods && !(onStrip && !stats.length) && !filters.mageblood && !filters.picker"
-          class="border-b border-gray-700 py-2">{{ t('filters.empty') }}</div>
+          class="border-b border-gray-700 py-2 px-2">{{ t('filters.empty') }}</div>
         <template v-if="showUnknownMods">
           <unknown-modifier v-for="stat of item.unknownModifiers" :key="stat.type + '/' + stat.text"
             :stat="stat" :plain="isKnownNoTrade(item, stat, noTradeList())" />
         </template>
         <!-- woke: mods the item doesn't have, to search for on top of its own. -->
         <!-- woke: on a map the strip's mod list holds this (MapModStrip.vue). -->
-        <filter-add-mod v-if="canAddMods && !onStrip" :filters="filters" :map="isMap" :category="item.category" :item="item" />
+        <filter-add-mod v-if="canAddMods && !onStrip" :filters="filters" :map="isMap" :category="item.category" :item="item" :stats="stats" />
         <input type="submit" class="hidden" />
       </form>
       <!-- woke: teaches the row keys until one is used (shared/hints.ts). -->
       <w-tip-line v-if="hasActions && filteredStats.length > 1" :id="MOD_KEYS_HINT">
-        <w-kbd keys="Ctrl + Click" /> a mod: search only it<template v-if="anyExcludable"> · <w-kbd keys="Alt + Click" /> leave it out</template> · <w-kbd keys="Right-click" /> tiers and more
+        <w-kbd keys="Ctrl + Click" /> a mod: search only it<template v-if="anyExcludable"> · <w-kbd keys="Alt + Click" /> leave it out</template> · <w-kbd keys="Right-click" /> always tick it
       </w-tip-line>
     </div>
   </div>
@@ -129,29 +119,29 @@
 <script lang="ts">
 import { defineComponent, watch, ref, shallowRef, shallowReactive, computed, PropType, toRaw } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import UiToggle from '@/web/ui/UiToggle.vue'
 import FilterModifier from './FilterModifier.vue'
 import FilterGroup from './FilterGroup.vue'
 import FilterSources, { hasSourceInfo } from './FilterSources.vue'
 import FilterAddMod from './FilterAddMod.vue'
-import { poeOn as poeMode, poeKit } from '@/web/woke/price-insight/window-style'
+import { poeKit } from '@/web/woke/price-insight/window-style'
 import type { PoeSection } from '@/web/woke/price-insight/poe-kind'
 import UnknownModifier from './UnknownModifier.vue'
 import { WSegmented, WKbd } from '@/web/woke/ui'
 import WTipLine from '@/web/woke/ui/WTipLine.vue'
-import { ItemFilters, FilterOrGroup, StatFilter } from './interfaces'
+import { ItemFilters, FilterOrGroup, FilterTag, StatFilter } from './interfaces'
 import { ParsedItem, ItemRarity, ItemCategory } from '@/parser'
 import { isKnownNoTrade, noTradeList } from './unique-no-trade'
 import { useStatActions, MOD_KEYS_HINT } from '@/web/woke/price-insight/stat-actions'
 import { usePaintTick } from '@/web/woke/price-insight/paint-tick'
-import { folded, foldOf, autoOpen, FOLD_LABEL, type FoldKey } from './folds'
 import { affixSlots } from './create-stat-filters'
-import { sideOf, groupBySide, isEmptyRow, removedModCount, SIDE_LABEL, type Side } from './affix-sides'
+import { sideOf, groupBySide, isEmptyRow, SIDE_LABEL, type Side } from './affix-sides'
 import { isPoe2Data } from '@/assets/data'
 import { isChipRow, itemChip, type ItemChip } from './item-chips'
-import { isSocketBoxRow } from './socket-box'
+import { isHeaderBoxRow } from './uses-box'
 import { lookupsOf } from './util'
+import { tradeTag } from '../trade/common'
 import { runesGiving } from '@/web/woke/price-insight/augment-runes'
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 
@@ -205,7 +195,7 @@ export default defineComponent({
   setup (props, ctx) {
     const statsVisibility = shallowReactive({ disabled: false })
     const showHidden = shallowRef(false)
-    // Off by default (Guy's call): the toggle opens each total's mods.
+    // Off by default: the toggle opens each total's mods.
     const showFilterSources = shallowRef(false)
 
     // The picks the box last cleared, per preset's list, so a second click brings them back.
@@ -215,15 +205,13 @@ export default defineComponent({
       if (s.group) s.meta.disabled = !on
       else s.disabled = !on
     }
-    // An open split's total stays off while its parts are listed.
-    const isSplitTotal = (s: FilterOrGroup) => !s.group && Boolean(actions?.isSplit(s))
     // PoE 2's Mageblood lookup and an item picker count as one more row each.
     const lookups = () => lookupsOf(props.filters)
     const lookupOn = () => lookups().some(l => !l.disabled)
     let clearedLookup = false
     function toggleAll () {
       const list = toRaw(props.stats)
-      const ticked = props.stats.filter(s => isTicked(s) && !isSocketBoxRow(s))
+      const ticked = props.stats.filter(s => isTicked(s) && !isHeaderBoxRow(s))
       if (ticked.length || lookupOn()) {
         clearedPicks.set(list, ticked)
         ticked.forEach(s => { setTicked(s, false) })
@@ -236,15 +224,15 @@ export default defineComponent({
         const saved = clearedPicks.get(list)
         const back = saved
           ? saved.filter(s => props.stats.includes(s))
-          : props.stats.filter(s => !isHiddenFilter(s) && !(!s.group && s.inTotal) && !isEmptyRow(s) && !isSocketBoxRow(s))
-        back.filter(s => !isSplitTotal(s)).forEach(s => { setTicked(s, true) })
+          : props.stats.filter(s => !isHiddenFilter(s) && !(!s.group && s.inTotal) && !isEmptyRow(s) && !isHeaderBoxRow(s))
+        back.forEach(s => { setTicked(s, true) })
         clearedPicks.delete(list)
       }
     }
     // Judged on the rows on show: a hidden constant roll doesn't make it "some".
     const allState = computed(() => {
-      const shown = listed.value.filter(s => !isHiddenFilter(s) && !isSplitTotal(s))
-      const on = props.stats.filter(s => isTicked(s) && !isSocketBoxRow(s)).length + lookups().filter(l => !l.disabled).length
+      const shown = listed.value.filter(s => !isHiddenFilter(s))
+      const on = props.stats.filter(s => isTicked(s) && !isHeaderBoxRow(s)).length + lookups().filter(l => !l.disabled).length
       if (!on) return 'none'
       return shown.every(isTicked) && lookups().every(l => !l.disabled) ? 'all' : 'mixed'
     })
@@ -271,48 +259,37 @@ export default defineComponent({
     const isMap = computed(() => props.item.category === ItemCategory.Map)
     const canAddMods = computed(() =>
       !isBeast.value &&
+      // Sold on the currency exchange (a scarab, a rune): no mods to search by. An old
+      // Logbook has its areas' mods.
+      (tradeTag(props.item) == null || Boolean(props.item.logbookAreaMods?.length)) &&
       (Object.values(ItemRarity) as string[]).includes(props.item.rarity as string) &&
       !props.presets.some(p => p.active && p.id === 'filters.preset_bulk'))
 
     const { t } = useI18n()
+    // The areas' ids are numerals (create-presets.ts), every other preset's a text key.
+    const areaPresets = computed(() => props.presets
+      .filter(p => !p.id.startsWith('filters.')).map(p => ({ value: p.id, label: p.id })))
     const actions = useStatActions()
-    // woke: hold and sweep down the rows to tick or untick them all (paint-tick.ts, WOKEPOET-1039).
+    // woke: hold and sweep down the rows to tick or untick them all (paint-tick.ts).
     const paintRoot = ref<HTMLElement | null>(null)
     const paint = usePaintTick(paintRoot, (i) => {
-      const f = foldRows.value.find(r => r.i === i && !r.head && !r.sideHead)?.filter
+      const f = listRows.value.find(r => r.i === i && !r.sideHead)?.filter
       if (!f || ('group' in f && f.group)) return undefined
-      const sf = f as StatFilter
-      if (actions?.hybridPart(sf) || actions?.isSplit(sf) || actions?.isChild(sf)) return undefined
-      return sf
+      return f as StatFilter
     })
     // woke: a rare's prefix and suffix slots (affixSlots); null leaves the list ungrouped.
-    // A mod taken off by "Remove from item" frees its slot (Guy, 2026-12-17).
-    const slots = computed(() => {
-      const s = affixSlots(props.item)
-      if (!s) return s
-      for (const side of ['prefix', 'suffix'] as const) {
-        const n = removedModCount(props.stats, side)
-        s[side] = { ...s[side], used: s[side].used - n, open: s[side].open + n }
-      }
-      return s
-    })
+    const slots = computed(() => affixSlots(props.item))
 
-    // PoE mode's weapon/armour header (stat-header.ts) and the property filters it draws.
-    const statHeader = computed(() => (poeMode.value && poeKit.value)
-      ? poeKit.value.buildStatHeader(props.item, props.stats)
-      : null)
+    // The weapon/armour header (stat-header.ts) and the property filters it draws.
+    const statHeader = computed(() => poeKit.value?.buildStatHeader(props.item, props.stats) ?? null)
     const headerOwned = computed(() => poeKit.value?.headerFilters(statHeader.value) ?? new Set<StatFilter>())
     const headerPicks = computed(() => poeKit.value?.headerCellFilters(statHeader.value) ?? new Set<StatFilter>())
     const headerPickOrder = (s: FilterOrGroup) => (!s.group && headerOwned.value.has(s)) ? poeKit.value!.pickOrder(s) : 0
-    // Tooltip lines: sockets, runes and a granted skill are chips (item-chips.ts), not rows.
-    const isChip = (s: FilterOrGroup): s is StatFilter => poeMode.value && isChipRow(s)
-    const atTop = (s: FilterOrGroup) => !s.group && (headerOwned.value.has(s) || isChip(s))
+    const atTop = (s: FilterOrGroup) => !s.group && (headerOwned.value.has(s) || isChipRow(s))
 
     // A filter the price check keeps out of the way. The box that ticks every row skips these.
     function isHiddenFilter (s: FilterOrGroup): boolean {
-      if (s.group) return Boolean(s.meta.hidden)
-      // A local mod already in a property total is a hidden row in Standard only.
-      return Boolean(s.hidden || (s.inTotal && !poeMode.value))
+      return Boolean(s.group ? s.meta.hidden : s.hidden)
     }
     // The header shows every DPS part, so a part's row is never hidden once picked there.
     function isHiddenRow (s: FilterOrGroup): boolean {
@@ -321,7 +298,7 @@ export default defineComponent({
     }
     // An unticked open-affix row isn't listed: its side's heading chip stands for it.
     // PoE 2's sockets row is the Sockets box beside iLvl (socket-box.ts), not a row or chip.
-    const listed = computed(() => props.stats.filter(s => !(isEmptyRow(s) && s.disabled) && !isSocketBoxRow(s)))
+    const listed = computed(() => props.stats.filter(s => !(isEmptyRow(s) && s.disabled) && !isHeaderBoxRow(s)))
     const hiddenCount = computed(() => listed.value.filter(isHiddenRow).length)
     // What "Mods 0 of 2" counts: the rows on show (hidden ones while they're faded in, or ticked,
     // as they search too), and not a header number left unpicked, which the header draws instead.
@@ -332,21 +309,14 @@ export default defineComponent({
       ? listed.value
       : listed.value.filter(s => !isHiddenRow(s)))
 
-    // PoE mode lists rows in the tooltip's order: properties, enchants, implicits, the rest.
+    // Rows go in the tooltip's order: properties, enchants, implicits, the rest.
     // `i` stays the row's place in filteredStats, which the right-click menu reads.
     const SECTION_ORDER = { property: 0, enchant: 1, implicit: 2, explicit: 3 }
     const shownStats = computed(() => {
-      let parent: PoeSection = 'explicit'
       const rows = filteredStats.value.map((filter, i) => {
-        // A split total's mods stay under it, whatever kind each one is.
-        const kit = poeKit.value
-        if (!kit) return { filter, i, section: parent }
-        const section = (!filter.group && actions?.isChild(filter))
-          ? parent
-          : (parent = kit.poeSection(filter.group ? filter.meta : filter))
+        const section: PoeSection = poeKit.value?.poeSection(filter.group ? filter.meta : filter) ?? 'explicit'
         return { filter, i, section }
       })
-      if (!poeMode.value) return groupBySide(rows, Boolean(slots.value))
       // The header's tiles stand for their unpicked rows; picked ones are rows at the top,
       // those picked by default first, then the clicked ones in the order they were clicked.
       const sorted = rows
@@ -357,15 +327,15 @@ export default defineComponent({
       return groupBySide(sorted, Boolean(slots.value))
     })
     // The chips beside the header's numbers.
-    const chips = computed<ItemChip[]>(() => poeMode.value ? listed.value.filter(isChip).map(itemChip) : [])
+    const chips = computed<ItemChip[]>(() => listed.value.filter(isChipRow).map(itemChip))
     function chipHint (c: ItemChip): string {
-      const more = actions?.canExclude(c.filter) ? ' Alt + Click or right-click: exclude it.' : ''
+      const more = actions?.canExclude(c.filter) ? ' Alt + Click or right-click: leave it out.' : ''
       return `Click to search for it. Searches when you press Search.${more}`
     }
-    // An excluded rune line names the runes the Not leaves out (Guy's pick 2026-12-19).
+    // An excluded rune line names the runes the Not leaves out.
     const notRunes = (c: ItemChip) => runesGiving(c.filter.statRef, props.item)
     // A left click turns the chip on or off; on an excluded one it ends the Not.
-    // Alt + Click and the right-click menu's Exclude it, as on mod rows.
+    // Alt + Click and the right-click menu's Leave it out, as on mod rows.
     function chipClick (e: MouseEvent, c: ItemChip) {
       const f = c.filter
       if (e.ctrlKey && actions) {
@@ -403,22 +373,19 @@ export default defineComponent({
       // Visible lines claim their mods first; a faded hidden line only gets what's left.
       const rows = shownStats.value.map(r => r.filter)
       for (const filter of [...rows.filter(f => !isHiddenRow(f)), ...rows.filter(isHiddenRow)]) {
-        // A split total already lists its mods as their own rows.
-        if (filter.group || !hasSourceInfo(filter) || actions?.isSplit(filter)) continue
+        if (filter.group || !hasSourceInfo(filter)) continue
         const fresh = filter.sources.filter(s => !seen.has(s.modifier))
         for (const s of fresh) seen.add(s.modifier)
         if (fresh.length) out.set(filter, fresh)
       }
       return out
     })
-    // Folding sections (folds.ts). Headings only when the list has more than one section,
-    // so an item with just mods looks as it did.
-    const foldRows = computed(() => {
-      type Row = { filter: FilterOrGroup, i: number, fold: FoldKey, head: boolean, sideHead?: Side, sepAt?: number }
-      const rows: Row[] = shownStats.value.map((r, k, all) => {
-        const fold = foldOf(r.filter)
-        return { filter: r.filter, i: r.i, fold, head: foldHeads.value && (k === 0 || foldOf(all[k - 1].filter) !== fold) }
-      })
+    // An item number, a granted skill or a rune isn't one of the item's mods.
+    const isModRow = (s: FilterOrGroup) => s.group || (!s.fold && s.tag !== FilterTag.Property)
+    // The rows with a rare's Prefixes and Suffixes headings among them.
+    const listRows = computed(() => {
+      type Row = { filter: FilterOrGroup, i: number, sideHead?: Side, sepAt?: number }
+      const rows: Row[] = shownStats.value.map(r => ({ filter: r.filter, i: r.i }))
       if (!slots.value) return rows
       // Prefixes and Suffixes always get their heading (counts, the chip), a total
       // of both sides only when it has rows. A heading goes before its first row,
@@ -426,7 +393,7 @@ export default defineComponent({
       const out: Row[] = []
       // Only the first of headings in a row takes the gold line above it.
       const heading = (side: Side, at: Row | undefined): Row =>
-        ({ filter: null as unknown as FilterOrGroup, i: -1, fold: 'mods', head: false, sideHead: side, sepAt: out.at(-1)?.sideHead ? undefined : at?.i })
+        ({ filter: null as unknown as FilterOrGroup, i: -1, sideHead: side, sepAt: out.at(-1)?.sideHead ? undefined : at?.i })
       const RANK: Side[] = ['prefix', 'suffix', 'both']
       let done = -1
       const headsUpTo = (rank: number, at: Row | undefined) => {
@@ -447,7 +414,7 @@ export default defineComponent({
       }
       // No side rows on show, or the block was last: the rest at the end of the mods.
       if (done < 1) {
-        const lastMods = out.map(r => r.fold).lastIndexOf('mods')
+        const lastMods = out.findLastIndex(r => r.sideHead || isModRow(r.filter))
         const tail = out.splice(lastMods + 1)
         headsUpTo(1, undefined)
         out.push(...tail)
@@ -455,34 +422,7 @@ export default defineComponent({
       return out
     })
     // Rows right after a side heading: the gold line goes above the heading instead.
-    const afterHead = computed(() => new Set(foldRows.value.filter((r, k, all) => k > 0 && all[k - 1].sideHead).map(r => r.i)))
-    const foldHeads = computed(() => !poeMode.value && new Set(shownStats.value.map(r => foldOf(r.filter))).size > 1)
-    // Sections with a row ticked: open, whatever was left folded. Set when the item (or preset)
-    // loads, and grown when a row gets ticked later (a stat header click); never shrunk by an
-    // untick, so a row doesn't vanish under the pointer. Folding by the heading takes it off.
-    const forcedOpen = shallowRef(new Set<FoldKey>())
-    watch(() => props.stats, stats => { forcedOpen.value = autoOpen(stats) }, { immediate: true })
-    watch(() => [...autoOpen(props.stats)].sort().join(), (now, before) => {
-      const was = new Set((before ?? '').split(','))
-      const fresh = now.split(',').filter(k => k && !was.has(k)) as FoldKey[]
-      if (fresh.length) forcedOpen.value = new Set([...forcedOpen.value, ...fresh])
-    })
-    const isOpen = (key: FoldKey) => !foldHeads.value || !folded.value[key] || forcedOpen.value.has(key)
-    function toggleFold (key: FoldKey) {
-      const open = isOpen(key)
-      folded.value = { ...folded.value, [key]: open }
-      if (open && forcedOpen.value.has(key)) {
-        const next = new Set(forcedOpen.value)
-        next.delete(key)
-        forcedOpen.value = next
-      }
-    }
-    // "1/3": rows that search, of the section's rows on show.
-    function foldCount (key: FoldKey): string {
-      const rows = shownStats.value.filter(r => foldOf(r.filter) === key).map(r => r.filter)
-      return `${rows.filter(isTicked).length}/${rows.length}`
-    }
-
+    const afterHead = computed(() => new Set(listRows.value.filter((r, k, all) => k > 0 && all[k - 1].sideHead).map(r => r.i)))
     // The rows a gold separator goes above.
     const sepBefore = computed(() => {
       const out = new Set<number>()
@@ -519,7 +459,6 @@ export default defineComponent({
       firstOpenSide: computed(() => (['prefix', 'suffix'] as const).find(side => emptyRowOf(side))),
       hasActions: !!actions,
       anyExcludable: computed(() => !!actions && filteredStats.value.some(f => !f.group && actions.canExclude(f))),
-      poeMode,
       poeKit,
       statHeader,
       chips,
@@ -528,11 +467,7 @@ export default defineComponent({
       chipClick,
       tileMenu,
       shownStats,
-      foldRows,
-      isOpen,
-      toggleFold,
-      foldCount,
-      FOLD_LABEL,
+      listRows,
       sepBefore,
       openRowMenu (e: MouseEvent) {
         const row = (e.target as HTMLElement).closest<HTMLElement>('[data-stat-row]')
@@ -553,25 +488,27 @@ export default defineComponent({
       isLocalRow: (filter: object) => props.localRows.includes(toRaw(filter)),
       hiddenCount,
       sourcesShown: computed(() => showFilterSources.value ? sourcesFound.value : new Map<StatFilter, StatFilter['sources']>()),
-      // No toggle when it would list nothing, a split total's mods being their own rows.
+      // No toggle when it would list nothing.
       hasAnySources: computed(() => sourcesFound.value.size > 0),
-      // "Mods 0 of 2": the lines on show, never the hidden ones (Guy's compact pick A, Dec 12).
-      totalSelectedMods: computed(() => countedStats.value.filter(isTicked).length),
-      countedRows: computed(() => countedStats.value.length),
+      // "Mods 0 of 2": the lines on show, never the hidden ones. The Mageblood lookup and an
+      // item picker are one more line each, as for the All box. A picker with nothing picked
+      // counts only when it's all there is.
+      totalSelectedMods: computed(() => countedStats.value.filter(isTicked).length + lookups().filter(l => !l.disabled).length),
+      countedRows: computed(() => (countedStats.value.length + lookups().length) || Number(props.filters.picker != null)),
       filteredStats,
       activePreset: computed(() => props.presets.find(preset => preset.active)?.id ?? ''),
-      presetOptions: computed(() => props.presets.map(preset => ({ value: preset.id, label: t(preset.id) }))),
+      areaPresets,
       showUnknownMods,
       isKnownNoTrade,
       noTradeList,
       canAddMods,
       isMap,
-      isSocketBoxRow,
+      isHeaderBoxRow,
       hasStats: computed(() =>
         props.stats.length ||
         (canAddMods.value && !props.onStrip) ||
         (showUnknownMods.value && props.item.rarity === ItemRarity.Unique) ||
-        props.presets.length > 1),
+        areaPresets.value.length > 1),
       handleStatsSubmit () {
         ctx.emit('submit')
       },
@@ -623,22 +560,6 @@ export default defineComponent({
   white-space: nowrap;
   color: var(--w-dim);
 }
-/* A folding section's heading (folds.ts). */
-.foldHead {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 3px 2px;
-  font-size: var(--w-fs-xs);
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--w-dim);
-  border-bottom: 1px solid var(--w-line);
-}
-.foldHead:hover { color: var(--w-fg); }
-.foldHead i { width: 10px; font-size: .9em; }
-.foldCount { margin-left: auto; text-transform: none; }
 /* A rare's Prefixes / Suffixes heading, with its "1 empty" chip at the far end. */
 .sideHead {
   display: flex;

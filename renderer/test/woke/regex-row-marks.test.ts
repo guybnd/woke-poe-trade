@@ -1,6 +1,6 @@
-// Regex library rows (Guy's pick A, 2026-12-19): an old patch is a clock chip, a string
-// past the game's 250 limit a red scissors chip, and a thin meter under any string from
-// 200 characters. One rule for PoE 1 and PoE 2 (both lists use the same row).
+// Regex library rows: an old patch is a clock chip, a string past the game's 250 limit
+// a red scissors chip, and a thin meter under any string from 200 characters. One rule
+// for PoE 1 and PoE 2 (both lists use the same row).
 import { describe, it, expect } from 'vitest'
 import { GAME_PATCH, LENGTH_METER_FROM, MAX_SEARCH_LENGTH, rowMarks, starterEntries } from '@/web/woke/regex-library/widget'
 import { POE2_STARTERS } from '@/web/woke/regex-library/poe2/starters'

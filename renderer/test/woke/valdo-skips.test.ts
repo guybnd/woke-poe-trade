@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/web/Config', () => ({ AppConfig: () => ({ widgets: [], woke: { off: [] } }) }))
 
 /* eslint-disable import-x/first */
-import { isSkipped, listingMarks, listingModLines, profileSkips, rememberSeen, setSkipped, skipKey, skippedBy, valdoHides, VOID_TEXT } from '@/web/woke/valdo/skips'
+import { isSkipped, listingMarks, listingModLines, profileSkips, rememberSeen, setSkipped, skipKey, valdoHides, VOID_TEXT } from '@/web/woke/valdo/skips'
 import { copyOfProfile, defaultProfile } from '@/web/woke/map-mods/rules'
 import type { MapModProfile } from '@/web/woke/map-mods/rules'
 /* eslint-enable import-x/first */
@@ -55,14 +55,12 @@ describe('Valdo skips', () => {
     expect(isSkipped(p, VOID_TEXT)).toBe(false)
   })
 
-  it('finds a skipped mod on a listing, by any line of any mod', () => {
-    const keys = new Set([skipKey('Players cannot gain Flask Charges')])
-    expect(skippedBy({ explicitMods: [VOID_TEXT, { description: 'Players cannot gain Flask Charges' }] }, keys)).not.toBeNull()
-    expect(skippedBy({ explicitMods: ['Area contains The Feared'] }, keys)).toBeNull()
-    expect(skippedBy({ explicitMods: ['Players cannot gain Flask Charges'] }, new Set())).toBeNull()
-    expect(skippedBy(undefined, keys)).toBeNull()
+  it('hides by any line of any mod, plain or with its details', () => {
+    const none = new Set<string>()
+    expect(valdoHides({ explicitMods: [VOID_TEXT, { description: 'Players cannot gain Flask Charges' }] }, new Set([skipKey('Players cannot gain Flask Charges')]), none)).toBe(true)
+    expect(valdoHides(undefined, new Set([skipKey('Players cannot gain Flask Charges')]), none)).toBe(false)
     const minions = new Set([skipKey('Players\' Minions deal 10% less Damage per Item Equipped by their Master')])
-    expect(skippedBy({ explicitMods: ['Players deal 10% less Damage per Equipped Item\nPlayers\' Minions deal 10% less Damage per Item Equipped by their Master'] }, minions)).not.toBeNull()
+    expect(valdoHides({ explicitMods: ['Players deal 10% less Damage per Equipped Item\nPlayers\' Minions deal 10% less Damage per Item Equipped by their Master'] }, minions, none)).toBe(true)
   })
 
   it('hides a listing with a Not mod, or without a Has mod', () => {

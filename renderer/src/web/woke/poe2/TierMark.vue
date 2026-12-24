@@ -13,8 +13,8 @@ const tier = computed(() => props.name ? currencyTier(props.name) : null)
 </script>
 
 <style module>
-/* As the game draws it on the item in your stash (Guy's screenshot,
-   2026-11-30): light grey numerals with a black edge, like a stack's count. */
+/* As the game draws it on the item in your stash: light grey numerals with a
+   black edge, like a stack's count. */
 .mark {
   position: absolute; right: -0.1em; bottom: -0.15em;
   font: 700 max(calc(11px * var(--w-text-scale, 1)), 0.6em)/1 Arial, sans-serif; letter-spacing: 0.02em;

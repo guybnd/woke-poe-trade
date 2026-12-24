@@ -1,11 +1,11 @@
 // Which areas are maps, from Client.txt area ids ("MapWorldsStrand"). Used by
-// Session story, Map history, Net worth, Drop counter, Death recap and the loot filter.
+// Sessions, Map history, Net worth and the loot filter.
 import { isBossArea } from './boss-areas'
 import { areaRules } from './area-rules'
 
-// Session story's skip list (the 3.30 vaults), by area id, handed in when
+// Sessions' skip list (the 3.30 vaults), by area id, handed in when
 // that module loads so its code stays out of startup JS; until then the vaults.
-// Areas added to the list by name are left out in Session story only.
+// Areas added to the list by name are left out in Sessions only.
 let skipArea = (areaId: string) => /^MapWorldsMemoryVault\d$/.test(areaId)
 export function setAreaSkip (check: (areaId: string) => boolean): void { skipArea = check }
 

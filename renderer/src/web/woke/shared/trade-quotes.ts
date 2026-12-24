@@ -15,11 +15,11 @@ export interface TradeQuote {
 }
 
 // Refetched (on a click) when older than this; still used, over poe.ninja,
-// by every window until a week old (Guy's pick C1, 2026-11-24).
+// by every window until a week old.
 const FRESH_MS = 60 * 60 * 1000
 export const SHOW_MS = 7 * 24 * 60 * 60 * 1000
 // In a league's first week prices move many-fold in days: a quote taken
-// then is used for 2 days only (Guy's pick, 2026-11-26).
+// then is used for 2 days only.
 export const EARLY_SHOW_MS = 2 * 24 * 60 * 60 * 1000
 const LEAGUE_WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -46,10 +46,12 @@ export function quoteFromListings (
   listings: Array<{ priceAmount: number, priceCurrency: string }>,
   divine: number,
   // Needed before the price counts; a thin market shouldn't beat poe.ninja.
-  minListings = 1
+  minListings = 1,
+  // An Exalted Orb in chaos (PoE 2, where most listings ask in exalts); without it they don't count.
+  exalt?: number | null
 ): number | null {
   const chaos = listings
-    .map(l => l.priceCurrency === 'chaos' ? l.priceAmount : l.priceCurrency === 'divine' ? l.priceAmount * divine : null)
+    .map(l => l.priceCurrency === 'chaos' ? l.priceAmount : l.priceCurrency === 'divine' ? l.priceAmount * divine : l.priceCurrency === 'exalted' && exalt ? l.priceAmount * exalt : null)
     .filter((n): n is number => n != null && n > 0)
     .sort((a, b) => a - b)
   if (!chaos.length || chaos.length < minListings) return null

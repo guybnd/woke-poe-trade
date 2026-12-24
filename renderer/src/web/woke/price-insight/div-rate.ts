@@ -1,6 +1,6 @@
-// The price check title bar's divine rate (pick 5 A, 2026-12-20): one chip
-// in both games, "<divine> = 150<chaos>" in PoE 1 and "<divine> = 404<exalt>"
-// in PoE 2, with a ladder of divine fractions on hover (DivRateChip.vue).
+// The price check title bar's divine rate (pick 5 A): one chip in both games,
+// "<divine> = 150<chaos>" in PoE 1 and "<divine> = 404<exalt>" in PoE 2, with
+// a ladder of divine fractions on hover (DivRateChip.vue).
 //
 // The chip follows the player's one price unit (price-unit.ts; Settings ›
 // General or a right-click on any price), never a toggle of its own. A divine
@@ -14,7 +14,7 @@ import type { PriceUnit } from '../ui/small-unit'
 
 export type DivRateUnit = 'chaos' | 'ex'
 
-/** The divine fractions the hover lists (Guy's pick: 0.1, 0.2, 0.3, 0.5, 0.7, 0.9). */
+/** The divine fractions the hover lists (0.1, 0.2, 0.3, 0.5, 0.7, 0.9). */
 export const DIV_LADDER = [0.1, 0.2, 0.3, 0.5, 0.7, 0.9] as const
 
 export interface DivRateInput {

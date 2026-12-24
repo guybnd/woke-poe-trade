@@ -1,7 +1,7 @@
 import type { AddedGroup, AddedGroupType, AddedMod, ItemFilters } from './interfaces'
 
-// woke: the trade site's stat groups for the mods added under the stats (Guy's pick B:
-// groups like the trade site). Filters from before groups have none: one And group.
+// woke: the trade site's stat groups for the mods added under the stats (groups like
+// the trade site). Filters from before groups have none: one And group.
 
 export const FIRST_GROUP = 0
 

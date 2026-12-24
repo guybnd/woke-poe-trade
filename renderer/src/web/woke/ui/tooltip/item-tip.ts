@@ -4,6 +4,7 @@
 //
 // `type` is the poe.ninja row type; leave it out and it's worked out from the
 // name. The text loads from public/data/tips on the first hover.
+import { statLines } from '../../shared/stat-lines'
 import type { ObjectDirective } from 'vue'
 import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
 import { focusGear } from './gear-focus'
@@ -11,7 +12,7 @@ import { Host } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
 import { buildTip, dropOf, dropSource, kindOfNinjaType, packFiles, parseGemVariant, randomDropsFirst, tieredMapBase } from './tip-content'
 import { isNinjaRowType } from './ninja-row-types'
-import type { TipCorpse, TipKind, TipModel, TipPack } from './tip-content'
+import type { TipKind, TipModel, TipPack } from './tip-content'
 import { isCorpse } from '../../shared/corpses'
 import { hideTip, marketFromRow, onTipHide, showTipAt, tip } from './tooltip'
 import { levelWheel } from './level-wheel'
@@ -53,7 +54,7 @@ export interface ItemTipRef {
   delay?: number
   // How many of it (a stack, a stash line): the price strip adds their value.
   count?: number
-  // The row's right-click is its own (the drop counter's take-one-back): no item menu.
+  // The row's right-click is its own (a run in Map history): no item menu.
   noMenu?: boolean
   // Shown as it is, with no lookup: an item whose own mods are known (a sold
   // item from the trade history).
@@ -144,13 +145,6 @@ export async function loadTipBases (): Promise<TipPack['bases'] | null> {
   return pack.bases ?? null
 }
 
-// A corpse's spectre: its category and abilities (tips/corpses.json), only
-// read for a corpse.
-export async function loadTipCorpse (name: string): Promise<TipCorpse | null> {
-  await loadFile('corpses')
-  return pack.corpses?.[name] ?? null
-}
-
 // Card rewards and stack sizes, currency texts: the tooltip's item file.
 export async function loadTipItems (): Promise<TipPack['items'] | null> {
   await loadFile('items')
@@ -170,8 +164,8 @@ export function marketFor (ref: ItemTipRef, kind: TipKind): TipMarket | null {
   // price only from a quote on hand: hovering never spends a trade search.
   price ??= usePrice()
   // A rolled unique by name alone (no variant): poe.ninja's one price is a
-  // guess at a hidden roll. Its saved unidentified trade price, else "varies"
-  // (Guy's pick C1, 2026-11-24).
+  // guess at a hidden roll. Its saved unidentified trade price, else
+  // "varies".
   if (kind === 'unique' && !ref.variant) {
     const unid = price.unidOf(ref.name)
     if (unid) return { chaos: unid.chaos, change: null, graph: [], unid, unidOnly: true }
@@ -313,13 +307,13 @@ async function forbiddenNotable (name: string): Promise<{ cls: string, group: st
       if (n.name !== name) continue
       const cls = notableClass(n.name, n.asc)
       if (!cls) continue
-      return { cls, group: ascendancyShown(n.asc), stats: n.stats.flatMap(s => s.split('\n')).map(s => s.trim()).filter(Boolean) }
+      return { cls, group: ascendancyShown(n.asc), stats: n.stats.flatMap(statLines) }
     }
   } catch {}
   return null
 }
 
-// "You have 34 · 1.2 div" from Net worth's last stash read (Guy's pick I9).
+// "You have 34 · 1.2 div" from Net worth's last stash read.
 async function withHeld (model: TipModel, name: string, market: TipMarket | null): Promise<TipModel> {
   try {
     const { heldCount, heldParts } = await import('./held')
@@ -334,7 +328,7 @@ async function withHeld (model: TipModel, name: string, market: TipMarket | null
   }
 }
 
-// An essence: the mod it forces on each slot (Guy's pick I6, essence-tip.ts).
+// An essence: the mod it forces on each slot (essence-tip.ts).
 async function withEssence (model: TipModel, name: string): Promise<TipModel> {
   try {
     const [{ essenceSections }] = await Promise.all([import('./essence-tip'), loadFile('essences')])
@@ -346,8 +340,8 @@ async function withEssence (model: TipModel, name: string): Promise<TipModel> {
 }
 
 // A map by name: its tier and the cards that drop there, priciest first, as
-// Map history and Card drops show it (Guy's pick I8). Without the drop data
-// the tooltip shows as it was.
+// Map history and Card drops show it. Without the drop data the tooltip
+// shows as it was.
 async function withMapCards (model: TipModel | null, map: string): Promise<TipModel | null> {
   try {
     const { loadCardDrops, mapTip } = await import('../../card-drops/card-drops')
@@ -363,7 +357,7 @@ async function withMapCards (model: TipModel | null, map: string): Promise<TipMo
 }
 
 // A gear base: the item level its best tiers need, and the uniques it drops
-// as with their prices, ones that aren't random drops marked (Guy's pick I7).
+// as with their prices, ones that aren't random drops marked.
 async function withBaseExtras (model: TipModel, ref: ItemTipRef, market: TipMarket | null): Promise<{ model: TipModel, market: TipMarket | null, uniques?: TipBaseUnique[] }> {
   const category = ITEM_BY_REF('ITEM', ref.name)?.[0]?.craftable?.category
   // A flask, jewel or ward base has no tier line, but still its uniques.
@@ -385,7 +379,7 @@ async function withBaseExtras (model: TipModel, ref: ItemTipRef, market: TipMark
     const found = p.isVariable(name) ? null : p.priceOf(name, { ns: 'UNIQUE' })
     return { name, chaos: found?.chaos ?? null, grade: 'unknown', label: '', thin: false }
   }).sort((a, b) => (b.chaos ?? -1) - (a.chaos ?? -1))
-  // How often each turns up and which is the chase (Guy's V1, 2026-11-28).
+  // How often each turns up and which is the chase.
   const marked = (await extras)?.rarityLabels(listed, pack['unique-drop-tiers']) ?? listed
   return { model, market, uniques: withDrops(marked, pack.drops) }
 }
@@ -413,9 +407,9 @@ async function withUniqueExtras (model: TipModel, ref: ItemTipRef, market: TipMa
 
 // A divination card's tooltip ends with how rare it is among all card drops
 // (stacked-deck drop weights). The drop data loads on the first card hover;
-// without it the tooltip shows as it was.
-// A gem's versions with their prices and where to get it (Guy's pick I5,
-// gem-tip-extras.ts). Without the data the tooltip shows as it was.
+// without it the tooltip shows as it was. A gem's versions with their
+// prices and where to get it (gem-tip-extras.ts). Without the data the
+// tooltip shows as it was.
 async function withGemExtras (model: TipModel, ref: ItemTipRef): Promise<TipModel> {
   try {
     const [{ gemLadder, gemSource }, sources] = await Promise.all([
@@ -435,7 +429,7 @@ async function withGemExtras (model: TipModel, ref: ItemTipRef): Promise<TipMode
 }
 
 // Then the set's cost against its reward and the maps it is likeliest in
-// (Guy's pick I4, card-tip-extras.ts).
+// (card-tip-extras.ts).
 async function withCardRarity (model: TipModel, card: string, market: TipMarket | null): Promise<TipModel> {
   try {
     const [{ cardDropFacts, loadCardDrops, rarityText }, { cardExtraSections }] = await Promise.all([import('../../card-drops/card-drops'), import('./card-tip-extras')])
@@ -691,13 +685,6 @@ function menuOwner (target: EventTarget | null): HTMLElement | null {
 // (testing/e2e/tip-audit.ts): a row naming an item must be inside one.
 /** The tooltip v-item-tip would show for `ref`, for a row whose hover is its own
  *  (a trade listing's): shown at `el` once loaded, if the pointer is still on it. */
-// The item a row's tooltip is for (v-item-tip), for code that acts on the row
-// as a whole, such as dragging it out to pin it (pins/drag-pin.ts).
-export function itemTipRefOf (el: Element | null): ItemTipRef | null {
-  const row = el?.closest<HTMLElement>('[data-item-tip]')
-  return (row && refs.get(row)) ?? null
-}
-
 export async function showRefTipAt (el: HTMLElement, ref: ItemTipRef): Promise<void> {
   const { model, market } = await tipFor(ref)
   if (!model || !el.isConnected || !el.matches(':hover')) return

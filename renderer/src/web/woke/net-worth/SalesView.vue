@@ -46,7 +46,7 @@
           <tr v-for="s in sorted.slice(0, limit)" :key="s.id" :class="['w-line', { 'w-line-out': isOut(s) }]" tabindex="0" data-sale-row
             @contextmenu="onMenu($event, s)" @keydown="onKeys($event, s)">
             <td :class="$style.left">
-              <span :class="$style.name"><img v-if="s.icon" :src="s.icon" alt="" :class="$style.icon"><span v-item-tip="saleTip(s)" class="w-trunc w-line-name" :style="{ color: colourOf(s.frameType) }">{{ saleName(s) }}</span><span v-if="isOut(s)" class="w-line-tag">left out</span></span>
+              <span :class="$style.name"><img v-if="s.icon" :src="s.icon" alt="" :class="$style.icon"><span v-item-tip="saleTip(s)" class="w-trunc w-line-name" :style="{ color: saleColour(s.frameType) }">{{ saleName(s) }}</span><span v-if="isOut(s)" class="w-line-tag">left out</span></span>
             </td>
             <td class="w-num w-dim">{{ fmt(s.price.amount) }} {{ saleUnit(s.price.currency) }}</td>
             <td class="w-num" :class="[$style.sale, { [$style.struck]: isOut(s) }]">{{ chaosOf(s) == null ? '—' : div(chaosOf(s)!) }}</td>
@@ -63,8 +63,8 @@
 </template>
 
 <script setup lang="ts">
-// The Sales view (pick C): your sales for a range, a ranked bar per type that
-// filters the table under it, and every sale kept.
+// The Sales view: your sales for a range, a ranked bar per type that filters
+// the table under it, and every sale kept.
 import { computed, shallowRef, watch } from 'vue'
 import { WButton, WChip, WEmpty, WLineActs, vItemTip } from '../ui'
 import ReadProgress from './ReadProgress.vue'
@@ -73,13 +73,14 @@ import { vTableKeys } from '../ui/table-keys'
 import { saleTip } from './sale-tip'
 import { useSaleLines } from './sale-lines'
 import { formatAmount, nowMinute, formatTimeOfDay } from '../ui/format'
-import { exaltChaos, toSmall } from '../ui/small-unit'
+import { exaltChaos } from '../ui/small-unit'
 import WSegmented from '../ui/WSegmented.vue'
 import Coin from './Coin.vue'
+import { useMoney } from './money'
 import WSortHead from '../ui/WSortHead.vue'
 import WSearchField from '../ui/WSearchField.vue'
 import WNoMatch from '../ui/WNoMatch.vue'
-import { byType, inRange, marketText, nextSaleSort, saleChaos, saleName, saleSortOf, saleType, sortSales, totals, SALE_TYPES } from './sales'
+import { byType, inRange, marketText, nextSaleSort, saleChaos, saleColour, saleName, saleSortOf, saleType, sortSales, totals, SALE_TYPES } from './sales'
 import type { Sale, SaleRange, SaleSort, SaleSortKey, SaleType, TypeRow } from './sales'
 import { marketOf, rates, saleUnit, sales, salesReading } from './sales-store'
 
@@ -133,15 +134,7 @@ const fmt = (n: number) => formatAmount(n)
 // Without a divine rate amounts read in the small unit: exalts in PoE 2
 // (exaltChaos is set only there), chaos in PoE 1.
 const smallEx = computed(() => !props.divine && !!exaltChaos.value)
-const inChaos = (chaos: number) => exaltChaos.value
-  ? `${formatAmount(Math.round(toSmall(chaos) * 10) / 10)} exalted`
-  : `${formatAmount(Math.round(chaos))} chaos`
-const toDiv = (chaos: number) => props.divine ? chaos / props.divine : toSmall(chaos)
-const div = (chaos: number) => {
-  const d = toDiv(chaos)
-  return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
-}
-const unit = computed(() => props.divine ? 'd' : smallEx.value ? 'ex' : 'c')
+const { div, unit, inChaos } = useMoney(() => props.divine)
 function typeTip (t: TypeRow) {
   const priced = t.count - t.unpriced
   const lines = [`${t.label}: ${div(t.chaos)} ${unit.value} from ${t.count} ${t.count === 1 ? 'sale' : 'sales'}`]
@@ -163,17 +156,6 @@ function when (at: number) {
   const t = formatTimeOfDay(d)
   return d.toDateString() === new Date().toDateString() ? t : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${t}`
 }
-function colourOf (frame: number) {
-  switch (frame) {
-    case 1: return 'var(--w-r-magic)'
-    case 2: return 'var(--w-r-rare)'
-    case 3: return 'var(--w-r-unique)'
-    case 4: return 'var(--w-r-gem)'
-    case 5: return 'var(--w-r-currency)'
-    case 6: return 'var(--w-r-divination)'
-    default: return 'var(--w-fg)'
-  }
-}
 // A type that's gone from the range drops its filter.
 watch(types, (list) => { if (type.value && !list.some(t => t.id === type.value)) type.value = null })
 </script>
@@ -186,7 +168,7 @@ watch(types, (list) => { if (type.value && !list.some(t => t.id === type.value))
 .bars { display: flex; flex-direction: column; padding: 4px var(--w-pad); border-bottom: 1px solid var(--w-line); }
 .bar { display: grid; grid-template-columns: 10em minmax(0, 1fr) 5.5em 2.5em; gap: 8px; align-items: center; width: 100%; padding: 2px 4px; font-size: var(--w-fs-sm); color: var(--w-fg); text-align: left; border-radius: var(--w-r-sm); cursor: pointer; }
 .bar:hover { background: var(--w-panel-2); }
-/* Each type shows its best sale's art (Guy 2026-11-25: icons on chips). */
+/* Each type shows its best sale's art (icons on chips). */
 .typeIcon { width: 16px; height: 16px; object-fit: contain; flex: none; }
 .bar i { display: block; height: 8px; min-width: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--w-gold) 50%, transparent), var(--w-gold)); }
 .bar b { text-align: right; font-weight: 500; color: var(--w-gold); }

@@ -1,15 +1,17 @@
-// Sticky steps (step-hold.ts, WOKEPOET-858): an item changes step only once
-// its price clears the line by 20% up or 50% down and stays there a day.
+// Sticky steps (step-hold.ts): an item changes step only once its price
+// clears the line by 20% up or 50% down and stays there a day.
 import { describe, it, expect } from 'vitest'
-import { defaultCurrency, scaled, stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem, CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import { HOLD_MS, heldTitle, holdKey, holdSteps, normalizeHold, withHold } from '@/web/woke/loot-filter/step-hold'
 import type { StepHold } from '@/web/woke/loot-filter/step-hold'
 import { composeFilter } from '@/web/woke/loot-filter/compose'
 import { normalizePresets } from '@/web/woke/loot-filter/presets'
-import { neverSink } from '../helpers/neversink'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { ownBaseText } from '@/web/woke/loot-filter/own-base'
+import { loadOwnTables, ownTables } from '@/web/woke/loot-filter/own-lists'
 
 const cfg: CurrencySettings = scaled({ ...defaultCurrency(), on: true }, null)
 // One card (a PoE 1 item that doesn't stack in a pile of more than one).
@@ -87,7 +89,7 @@ describe('sticky steps', () => {
     expect(r3.items[0].held).toBeUndefined()
   })
 
-  // Guy 2026-12-12: a PoE 2 unique base held at 0.28 ex while its uniques sold for 2 ex.
+  // A PoE 2 unique base held at 0.28 ex while its uniques sold for 2 ex.
   it('a price three times higher or lower is a move, not a wobble: it applies at once', () => {
     const hold0 = run(line * 0.9, null, T0).next
     const up = run(line * 0.9 * 3, hold0, T0 + 3_600_000)
@@ -151,22 +153,23 @@ describe('sticky steps', () => {
     expect(normalizeHold({ league: 1 })).toBeNull()
   })
 
-  it('runs in a real PoE 1 build and holds a card there', () => {
+  it('runs in a real PoE 1 build and holds a card there', async () => {
+    await loadOwnTables()
     const presets = normalizePresets({})
     presets.currency.on = true
     const prices = (chaos: number) => (_g: unknown, base: string) => base === 'The Apothecary' ? { chaos, thin: false } : base === 'Divine Orb' ? { chaos: 160, thin: false } : null
-    const build = (chaos: number, hold: StepHold | null, now: number) => composeFilter(neverSink('2-SEMI-STRICT'), {
+    const build = (chaos: number, hold: StepHold | null, now: number) => composeFilter(ownBaseText('2-SEMI-STRICT'), {
       presets,
       rules: [],
       edits: [],
       buildRules: {} as never,
       build: null,
-      moves: [],
       safetyNet: { on: false } as never,
-      prices: { lookup: prices(chaos), loot: prices(chaos), safety: null, breakdown: null },
+      prices: { lookup: prices(chaos), loot: prices(chaos), safety: null },
       dustList: null,
       heldBack: () => false,
       stackHeld: () => false,
+      own: ownTables.value,
       stepHold: { hold, league: 'Keepers', now }
     })
     const a = build(8, null, T0)
@@ -211,17 +214,5 @@ describe('sticky steps', () => {
     const r2 = run(mid * 0.6, r1.next, T0 + HOLD_MS / 2)
     expect(r2.items[0].held?.since).toBe(T0 + HOLD_MS / 2)
     expect(run(mid * 0.6, r2.next, T0 + HOLD_MS).items[0].held).toBeDefined()
-  })
-
-  // PoE 2's filter (loot-filter/poe2) is its own widget with its own price
-  // ruler: PoE 1's sticky steps must not reach it (its own filter has its
-  // own, shadow/step-hold2.ts).
-  it('PoE 2 filter stays on its own price ruler', () => {
-    const dir = join(__dirname, '../../src/web/woke/loot-filter/poe2')
-    for (const f of readdirSync(dir, { recursive: true }) as string[]) {
-      if (!/\.(ts|vue)$/.test(f)) continue
-      const text = readFileSync(join(dir, f), 'utf8')
-      expect(text, f).not.toMatch(/\/step-hold'|from '\.\.\/compose'|from '\.\.\/currency-weights'/)
-    }
   })
 })

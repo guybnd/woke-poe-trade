@@ -1,4 +1,4 @@
-// Our own filter skeleton (NeverSink retirement M3, WOKEPOET-716): the file
+// Our own filter skeleton (NeverSink retirement M3): the file
 // woke writes its rules into when NeverSink's isn't used. Every rule woke
 // makes goes on top of it, as it goes on top of NeverSink's file today; this
 // only holds what is left once ours have had their say:
@@ -29,6 +29,8 @@ import { baseRankTable } from './base-ranks'
 import { FIVELINK_LOOK, SIXLINK_LOOK } from './unique-classes'
 
 export const OWN_REST_TYPE = 'woke->rest'
+// Its tiers for white, magic and rare gear: the Gear tab's.
+export const PLAIN_GEAR = /^(rares|plaingear)$/
 
 const GEAR_CLASSES = [...WEAPON_CLASSES, 'Body Armours', 'Helmets', 'Gloves', 'Boots', 'Shields', 'Quivers', 'Rings', 'Amulets', 'Belts']
 
@@ -64,9 +66,9 @@ const UNIQUE_SPECIALS: Array<[tier: string, conds: string[]]> = [
   ['5link', ['LinkedSockets 5']],
   ['vestige', ['Vestigial True']]
 ]
-// 6-links green, 5-links cyan (Guy 2026-11-29, as the Loot tab's 6-links
-// section); the other specials the game's own unique brown text (Guy
-// 2026-11-29: text says the rarity) on maroon, a white edge.
+// 6-links green, 5-links cyan (as the Loot tab's 6-links section); the
+// other specials the game's own unique brown text (text says the rarity) on
+// maroon, a white edge.
 function specialLook (tier: string): string[] {
   const l = tier === '6link' ? SIXLINK_LOOK : tier === '5link' ? FIVELINK_LOOK : null
   if (!l) return ['\tSetBorderColor 255 255 255 255', '\tSetBackgroundColor 53 13 13 255', '\tMinimapIcon 1 Brown Star']
@@ -135,14 +137,9 @@ function levelIn (strictness: string | null): number {
   const n = Number(/^(\d)/.exec(strictness ?? '')?.[1])
   return Number.isFinite(n) && n >= 0 && n <= 6 ? n : 2
 }
-// From Very strict, every life, mana and hybrid flask under 20% quality hides
-// in maps, identified magic ones too (Guy 2026-11-30).
-export const FLASKS_OFF_FROM = 4
 // The newest life and mana flask sizes show in maps even without quality,
 // through the tuning's newestFlasksUntil (Woke tuned: through Regular).
 const NEWEST_FLASKS = ['Divine Life Flask', 'Eternal Life Flask', 'Divine Mana Flask', 'Eternal Mana Flask']
-// From Uber strict, rare jewels no Loot row took hide (Guy 2026-11-30).
-export const RARE_JEWELS_OFF_FROM = 5
 
 // `cap`: league start mode's strictest level (league-start.ts); the header
 // keeps the filter's own level, the rules read the capped one.
@@ -153,7 +150,7 @@ export function ownBaseText (strictness: string | null, cap: number | null = nul
   const jewelsOff = level >= t.rareJewelsOffFrom
   const newestFlasks = level <= t.newestFlasksUntil
   // A tuning whose Soft shows everything: the skeleton's hides show small
-  // and plain instead (neither tuning does now: Guy's pick B, 2026-12-02).
+  // and plain instead (neither tuning does now: Guy's pick B).
   const soft = level === 0 && t.softShowsAll
   const hideOr = (tier: string) => soft ? `Show # $type->${OWN_REST_TYPE} $tier->${tier}` : `Hide # $type->${OWN_REST_TYPE} $tier->${tier}`
   return [
@@ -266,10 +263,10 @@ export function ownBaseText (strictness: string | null, cap: number | null = nul
     // Gold piles under the Gold ruler's first step, and anything a class of
     // the game's has that no Loot row took (unpriced, or a kind the tab has
     // no section for yet): shown in their class's plain look, not the pink
-    // catch-all (Guy's walk, 2026-11-28: shards, small gold, Wombgifts).
-    // The cheapest shards and essences hide in maps, as NeverSink's did.
-    // Rare gear no rule above took (the rare weights off, or a mark they
-    // don't score): the game's rare look.
+    // catch-all (shards, small gold, Wombgifts). The cheapest shards and
+    // essences hide in maps, as NeverSink's did. Rare gear no rule above
+    // took (the rare weights off, or a mark they don't score): the game's
+    // rare look.
     `Show # $type->${OWN_REST_TYPE} $tier->rares`,
     '\tRarity Rare',
     `\tClass == ${quoted(GEAR_CLASSES)}`,

@@ -26,7 +26,7 @@ const shipped = fs.readFileSync(path.join(POE2, 'en/items.ndjson'), 'utf8').spli
 const src = finishSources() as unknown as { names: NonNullable<Parameters<typeof itemGone>[0]> }
 const goneOf = (ns: string, name: string) => shipped.filter(i => i.namespace === ns && i.name === name).map(i => !!i.gone)
 
-// The old names the game and trade2 no longer have (2026-12-20, game 1.0.0.5.3).
+// The old names the game and trade2 no longer have (game 1.0.0.5.3).
 const OLD_BASES = ['Ancient Greatblade', 'Arcane Dirk', 'Arced Longsword', 'Armoured Cap', 'Armoured Vest', 'Blessed Claymore', 'Broad Greatsword',
   'Flanged Greatblade', 'Iron Greatsword', 'Keen Greatsword', 'Kris Knife', 'Obsidian Greatsword', 'Plated Raiment', 'Rippled Greatsword',
   'Runeforged Steeltoe Boots', 'Runemastered Armoured Cap', 'Runemastered Armoured Vest', 'Runemastered Enlightened Robe', 'Runemastered Plated Raiment',

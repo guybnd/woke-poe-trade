@@ -15,8 +15,8 @@
           <template v-else>From {{ when(startAt) }} <i class="fas fa-info-circle" :class="$style.info" title="The last stash read. To start earlier, click a point on the chart." /></template>
         </span>
       </div>
-      <!-- The kit (pick K1): last time's per-map costs for this name, priced
-           live where they came from the stash or poe.ninja. -->
+      <!-- The kit: last time's per-map costs for this name, priced live
+           where they came from the stash or poe.ninja. -->
       <div v-if="lastCosts.length && !craft" :class="$style.kit" data-run-kit>
         <div :class="$style.kitHead"><span :class="$style.caps">Kit, per map</span><span class="w-dim w-num text-xs">{{ amount(kitPerMap) }}<Coin :chaos="!divine" /> a map · from your last {{ name.trim() || 'Run' }} run</span></div>
         <!-- Each a shared profit line (ui/line-item.ts): ⊘ leaves it out of
@@ -31,7 +31,7 @@
       </div>
     </section>
 
-    <!-- The run going now, or a finished one you opened (pick L1: in and out side by side). -->
+    <!-- The run going now, or a finished one you opened (in and out side by side). -->
     <section v-if="shownRun && totals" :class="$style.card" data-run-card>
       <div :class="$style.head">
         <!-- A finished run you opened: back to the runs (and the mouse's back button). -->
@@ -55,14 +55,14 @@
       </div>
       <RunTimeBar :start-at="shownRun.startAt" :end="timeEnd" :maps="totals.runs" :unit="unit" :kept="shownRun.final?.time" @spent="spent = $event" />
 
-      <!-- A stopped run's summary (pick W1 + T1): opens on Stop. -->
+      <!-- A stopped run's summary: opens on Stop. -->
       <RunSummary v-if="showSummary && totals" :key="shownRun.id" :run="shownRun" :done="doc.done" :totals="totals" :per-hour="perHour" :spent="spent" :tips="tips" :divine="divine" :map-cost-keys="mapCostKeys" :league="league" @details="summaryId = null"
         @drop-price="dropPrice" @drop-out="(d, on) => leaveOut(rowKey.tally(d.key), on, d.name)" @drop-remove="d => d.manualId && removeManual(d.manualId)" />
       <div v-if="!showSummary && changedCount" :class="$style.changedBar">
-        <WChip clickable :active="onlyChanged" :title="onlyChanged ? 'Show every row' : 'Only the rows you edited or left out, and the ones you added'" data-run-changed @click="onlyChanged = !onlyChanged">Changed {{ changedCount }}</WChip>
+        <WChip clickable :active="onlyChanged" :title="onlyChanged ? 'Show every row' : `Only the rows you edited or left out${manualIn.length || manualOut.length ? ', and the ones you added' : ''}`" data-run-changed @click="onlyChanged = !onlyChanged">Changed {{ changedCount }}</WChip>
       </div>
       <div v-if="!showSummary" :class="$style.cols">
-        <!-- In: what came into the stash, and what you added. -->
+        <!-- In: what came into the stash (and lines older runs had added by hand). -->
         <div :class="$style.col" data-run-in>
           <div :class="$style.colHead"><span :class="$style.colTitleBox"><span :class="$style.colTitle">{{ isCraft ? 'Made' : 'In' }}</span></span><span class="w-num w-up" :class="$style.colSum">{{ signed(inSum) }}<Coin :chaos="!divine" /></span></div>
           <!-- A crafting run's new unpriced items: price them by hand. -->
@@ -77,13 +77,12 @@
             @edit="editManual(m.id, $event)" @remove="removeManual(m.id)" />
           <button v-if="came.length > cameShown" type="button" :class="$style.link" class="text-xs" @click="cameShown += 15">+{{ came.length - cameShown }} more</button>
           <div v-if="!came.length && !manualIn.length && !madeRows.length" class="w-dim text-xs">{{ onlyChanged ? 'Nothing changed here' : 'Nothing yet' }}</div>
-          <RunAdd :known="knownItems" :lines="lines" :divine="divine" label="Add an item" @add="addManual('in', $event)" />
         </div>
 
-        <!-- Out: costs you typed, and what the stash says was used up. -->
+        <!-- Out: what the stash says was used up, and an older run's typed costs. -->
         <div :class="$style.col" data-run-out>
           <div :class="$style.colHead"><span :class="$style.colTitleBox"><span :class="$style.colTitle">{{ isCraft ? 'Used' : 'Out' }}</span>
-            <span v-if="totals.costPerMapChaos != null && !isCraft" class="w-dim w-num text-xs" :title="`Typed costs, plus maps, scarabs and fragments used up, per ${unit === 'run' ? 'map or fight' : unit}`">{{ amount(totals.costPerMapChaos) }} a {{ unit }}</span></span><span class="w-num w-down" :class="$style.colSum">{{ outSum > 0 ? '−' : '' }}{{ amount(outSum) }}<Coin :chaos="!divine" /></span></div>
+            <span v-if="totals.costPerMapChaos != null && !isCraft" class="w-dim w-num text-xs" :title="`Maps, scarabs and fragments used up${manualOut.length ? ', plus the costs you typed' : ''}, per ${unit === 'run' ? 'map or fight' : unit}`">{{ amount(totals.costPerMapChaos) }} a {{ unit }}</span></span><span class="w-num w-down" :class="$style.colSum">{{ outSum > 0 ? '−' : '' }}{{ amount(outSum) }}<Coin :chaos="!divine" /></span></div>
           <RunRow v-for="c in shownRun.costs" :key="c.id" :name="c.name" :tip="tipOf(c.key, c.name)" :count="c.qty" :each="c.unitChaos" :chaos="lineCost(c, totals.runs)" sign="−" :sub="costSub(c)" :divine="divine" :bought="c.bought ?? null" :can-leave-out="false" removable data-run-cost
             @edit="editCost(c.id, $event)" @remove="removeCost(c.id)">
             <template #sub>
@@ -102,10 +101,9 @@
           <div v-if="otherOut && !onlyChanged" :class="$style.otherOut" class="text-xs w-num" title="Taken off Profit with no row of its own: last run's held items, collected left-out sales, oversized pre-run listings, small rows." data-run-other>
             <span class="w-dim">Other, not this run's</span><span :class="otherOut > 0 ? 'w-down' : 'w-up'">{{ otherOut > 0 ? '−' : '+' }}{{ amount(Math.abs(otherOut)) }}</span>
           </div>
-          <RunAdd :known="knownItems" :lines="lines" :divine="divine" label="Add a cost" :per-map="!isCraft" :unit="unit" @add="addManual('out', $event)" @per-map="addPerMap" />
         </div>
 
-        <!-- Faustus: listed and sold, not in your stash yet; items you hold. -->
+        <!-- Faustus: listed and sold, not in your stash yet; items an older run held. -->
         <div :class="$style.col" data-run-faustus>
           <div :class="$style.colHead"><span :class="$style.colTitleBox"><span :class="$style.colTitle">{{ isCraft ? 'Sold' : 'Faustus' }}</span>
             <i class="fas fa-info-circle" :class="$style.info" :title="faustusInfo" /></span><span class="w-num" :class="[$style.colSum, totals.faustusChaos ? 'w-up' : 'w-dim']">{{ signed(totals.faustusChaos) }}<Coin :chaos="!divine" /></span></div>
@@ -134,19 +132,18 @@
           </template>
           <button v-if="listed.length > listedShown" type="button" :class="$style.link" class="text-xs" @click="listedShown += 15">+{{ listed.length - listedShown }} more listed</button>
           <button v-if="runSold.length > soldShown" type="button" :class="$style.link" class="text-xs" @click="soldShown += 15">+{{ runSold.length - soldShown }} more sold</button>
-          <div v-if="!listed.length && !held.length && !sold.length" class="w-dim text-xs">{{ onlyChanged ? 'Nothing changed here' : 'Nothing listed or held' }}</div>
+          <div v-if="!listed.length && !held.length && !sold.length" class="w-dim text-xs">{{ onlyChanged ? 'Nothing changed here' : 'Nothing listed' }}</div>
           <div :class="$style.colFoot" class="w-dim text-xs">
             <span v-if="shownRun.faustus">Read {{ clock(shownRun.faustus.at) }}<template v-if="shownRun.faustus.more"> · newest 100</template></span>
             <span v-if="outside.unpriced">{{ outside.unpriced }} unpriced</span>
             <button v-if="shownRun === live" type="button" :class="$style.link" :disabled="faustusReading" title="One trade search on your account, plus a fetch per 10 listings" @click="readListings">{{ faustusReading ? 'Reading…' : 'Read now' }}</button>
-            <span v-if="holdKey && shownRun === live">· hold an item: <WKbd :keys="holdKey" /></span>
           </div>
         </div>
       </div>
       <div v-if="shownRun.tallyPartial" class="w-dim text-xs">Started in the past: small items before Start may be missing <i class="fas fa-info-circle" :class="$style.info" title="Reads before you pressed Start keep only their biggest changes." /></div>
     </section>
 
-    <!-- Finished runs compared (pick C2): one row a run, or by strategy. -->
+    <!-- Finished runs compared: one row a run, or by strategy. -->
     <section v-if="doc.done.length" :class="$style.past" data-past-runs data-goto-spot="past-runs">
       <div :class="$style.head">
         <span :class="$style.caps">Past runs</span>
@@ -187,35 +184,32 @@
 </template>
 
 <script setup lang="ts">
-// Strategy runs (WOKEPOET-515), the Runs view of Net worth: start a run from
-// the last read or a chart point, see profit since then with what got used
-// up, type the costs the stash can't see, and look back at finished runs.
+// Strategy runs, the Runs view of Net worth: start a run from the last read
+// or a chart point, see profit since then with what got used up, and look
+// back at finished runs.
 import { computed, defineAsyncComponent, nextTick, onUnmounted, shallowRef, watch } from 'vue'
-import { WButton, WChip, WKbd, WLineActs, WSegmented, lineKeys, lineMenu, lineToast, openMenu, toast, vItemTip } from '../ui'
+import { WButton, WChip, WLineActs, WSegmented, lineKeys, lineMenu, lineToast, openMenu, toast, vItemTip } from '../ui'
 import type { MenuEntry } from '../ui'
 import { itemMenuHead } from '../ui/tooltip/item-menu'
-import { AppConfig } from '@/web/Config'
-import { NET_WORTH_TYPE, runHotkeyOf } from './widget'
-import type { NetWorthWidget } from './widget'
-import { formatAmount, nowMinute, formatSigned, formatTimeOfDay } from '../ui/format'
+import { nowMinute, formatSigned, formatTimeOfDay } from '../ui/format'
 import { tipFor } from './tips'
 import type { TipIndex } from './tips'
 import type { SummaryDrop } from './run-summary'
 import { span } from './play-time'
 import Coin from './Coin.vue'
+import { moneyTone, useMoney } from './money'
 import WSortHead from '../ui/WSortHead.vue'
 import WBackLink from '../ui/WBackLink.vue'
-import { compareRows, countLabel, craftTime, shownFights, shownMaps, isMapCostItem, leftOf, lineCost, mapsIn, runMapCount, runPerHour, runTotals, smallSample, sortCompare, tallyRows, tallyValue, topDrop, unitOf, worthWithout, SAMPLE_MIN_RUNS } from './runs'
+import { craftTime } from '../shared/per-hour'
+import { compareRows, countLabel, shownFights, shownMaps, isMapCostItem, leftOf, lineCost, mapsIn, runMapCount, runPerHour, runTotals, smallSample, sortCompare, tallyRows, tallyValue, topDrop, unitOf, worthWithout, SAMPLE_MIN_RUNS } from './runs'
 import { kitPrice } from './run-kit'
 import { leftOutText, RATE_TIME_WHERE } from '../shared/rate-time'
 import { rateTime } from '../shared/rate-time-now'
-import type { CompareSort, CostLine, ManualLine, Run, SmallSample, TallyRow, TopDrop } from './runs'
+import type { CompareSort, CostLine, Run, SmallSample, TallyRow, TopDrop } from './runs'
 import RunRow from './RunRow.vue'
-import RunAdd from './RunAdd.vue'
-import type { AddedLine, KnownItem } from './RunAdd.vue'
 import RunTimeBar from './RunTimeBar.vue'
 import type { RunTime } from './run-time'
-import { addCost, deleteRun, editRun, loadRuns, refreshRunMaps, runMaps, runsDoc, setOutside, stopPhase, summaryFor, SUMMARY_FOR_MS } from './run-store'
+import { deleteRun, editRun, loadRuns, refreshRunMaps, runMaps, runsDoc, setOutside, stopPhase, summaryFor, SUMMARY_FOR_MS } from './run-store'
 import { stopLiveRun } from './run-stop'
 import { lastCostsOf, startRunAt } from './run-start'
 import { outsideSums, outsideTotals, preRunByKey, rowKey, setBefore, setEdit } from './faustus'
@@ -246,7 +240,7 @@ const live = computed(() => doc.value.live?.league === props.league ? doc.value.
 const opened = shallowRef<string | null>(null)
 const shownRun = computed<Run | null>(() => (opened.value ? doc.value.done.find(r => r.id === opened.value) : null) ?? live.value)
 watch(() => [shownRun.value?.id, shownRun.value?.stoppedAt], () => { refreshRunMaps(shownRun.value).catch(() => {}) }, { immediate: true })
-// The summary (pick W1): its own chunk, loaded when a run stops or you ask.
+// The summary: its own chunk, loaded when a run stops or you ask.
 const RunSummary = defineAsyncComponent(() => import('./RunSummary.vue'))
 const summaryId = shallowRef<string | null>(null)
 // The two views of a stopped run; data-* hooks for the e2e specs.
@@ -266,12 +260,11 @@ watch([summaryFor, () => doc.value.done], ([want]) => {
 watch(() => props.points.length, () => { if (shownRun.value && !shownRun.value.stoppedAt) refreshRunMaps(shownRun.value).catch(() => {}) })
 
 // ---------- numbers ----------
-const toDiv = (chaos: number) => props.divine ? chaos / props.divine : chaos
-const amount = (chaos: number) => { const d = toDiv(chaos); return Math.abs(d) >= 100 ? formatAmount(d) : d.toFixed(Math.abs(d) < 1 && props.divine ? 2 : 1) }
+const { div: amount } = useMoney(() => props.divine)
 // With its unit, for hover text.
 const amountU = (chaos: number) => `${amount(chaos)}${props.divine ? ' div' : 'c'}`
 const signed = (chaos: number) => formatSigned(chaos, amount)
-const tone = (n: number | null | undefined) => n == null || Math.abs(n) < 0.05 ? '' : n > 0 ? 'w-up' : 'w-down'
+const tone = (n: number | null | undefined) => moneyTone(n, '', 0.05)
 const clock = formatTimeOfDay
 const day = (ms: number) => new Date(ms).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + clock(ms)
 // A clock time today, the day too for anything older.
@@ -295,9 +288,9 @@ const listedSub = (l: Sale) => {
   const ninja = stale(l) ? ninjaOf(l) : null
   return `listed ${when(l.at)}${stale(l) ? ` · ninja ${ninja != null ? amount(ninja) : '—'}` : ''}`
 }
-const faustusInfo = 'Listed at Faustus during the run (your price), sold but not collected, and items you hold. A sale counts in Profit once its currency is in your stash.'
+const faustusInfo = 'Listed at Faustus during the run (your price), and sold but not collected. A sale counts in Profit once its currency is in your stash.'
 
-// ---------- your edits (L1): leave out, count and price, added by hand ----------
+// ---------- your edits (L1): leave out, count and price ----------
 const editOf = (key: string) => shownRun.value?.edits?.[key]
 const isOut = (key: string) => editOf(key)?.out === true
 const isEdited = (key: string) => { const e = editOf(key); return e != null && (e.count != null || e.each != null) }
@@ -311,13 +304,9 @@ function editRow (key: string, v: { count?: number, each?: number }) { edit(r =>
 function resetRow (key: string) { edit(r => setEdit(r, key, { count: undefined, each: undefined })) }
 const tallyVal = (r: TallyRow) => tallyValue(r.line, editOf(rowKey.tally(r.key)))
 const tallyCount = (r: TallyRow) => editOf(rowKey.tally(r.key))?.count ?? Math.abs(r.net)
+// Lines older runs had added by hand: they still count, and can be changed.
 const manualIn = computed(() => (shownRun.value?.manual ?? []).filter(m => m.side === 'in'))
 const manualOut = computed(() => (shownRun.value?.manual ?? []).filter(m => m.side === 'out'))
-let manualSeq = 0
-function addManual (side: 'in' | 'out', l: AddedLine) {
-  const m: ManualLine = { id: `m${Date.now().toString(36)}${(manualSeq++).toString(36)}`, name: l.name, key: l.key, ...(l.icon ? { icon: l.icon } : {}), count: l.count, each: l.each, side }
-  edit(r => ({ ...r, manual: [...(r.manual ?? []), m] }))
-}
 function editManual (id: string, v: { count?: number, each?: number }) { edit(r => ({ ...r, manual: (r.manual ?? []).map(m => m.id === id ? { ...m, count: v.count ?? m.count, each: v.each ?? m.each } : m) })) }
 // The run summary's best drops: your price each, or back to as read.
 function dropPrice (d: SummaryDrop, each: number | null) {
@@ -372,7 +361,6 @@ const profitTitle = computed(() => {
 })
 
 // ---------- time (Client.txt) and per hour ----------
-const netWorthWidget = () => AppConfig().widgets.find(x => x.wmType === NET_WORTH_TYPE) as NetWorthWidget | undefined
 const spent = shallowRef<RunTime | null>(null)
 watch(() => shownRun.value?.id, () => { spent.value = null })
 const timeEnd = computed(() => shownRun.value?.stoppedAt ?? props.points[props.points.length - 1]?.at ?? nowMinute.value)
@@ -386,7 +374,6 @@ const perHour = computed(() => {
   return runPerHour(t.profitChaos, clock, spent.value?.ms, rateTime(), r.kind === 'craft')
 })
 const perHourTip = computed(() => spent.value ? `Per hour, ${leftOutText(craftTime(rateTime(), shownRun.value?.kind === 'craft'))}. ${RATE_TIME_WHERE}` : 'Per hour of the whole run: Client.txt not read')
-const holdKey = computed(() => { const w = netWorthWidget(); return w ? runHotkeyOf(w) : null })
 function removeHeld (id: string, carried: boolean) {
   const list = (carried ? shownRun.value?.carried : shownRun.value?.held) ?? []
   const at = list.findIndex(h => h.id === id)
@@ -424,7 +411,7 @@ const totals = computed(() => {
   return runTotals(r, props.points, { maps, fights: shownFights(r, spent.value) }, now, mapCostKeys.value, outsideSums(outside.value))
 })
 const unit = computed(() => totals.value ? unitOf(totals.value.maps, totals.value.fights) : 'map')
-// Small sample (pick S1): few maps, or one drop over half the profit.
+// Small sample: few maps, or one drop over half the profit.
 const top = computed(() => shownRun.value ? topDrop(shownRun.value) : null)
 const sample = computed(() => totals.value ? smallSample(totals.value.runs, totals.value.profitChaos, top.value) : null)
 function sampleTextOf (runs: number, profit: number, t: TopDrop | null, s: SmallSample, one: string = unit.value): string {
@@ -474,7 +461,7 @@ const cameRaw = (r: TallyRow) => Math.abs(isOut(rowKey.tally(r.key)) ? r.netChao
 const cameTaken = (r: TallyRow) => Math.min(cameRaw(r), preOf(r)?.chaos ?? 0)
 const cameVal = (r: TallyRow) => cameRaw(r) - cameTaken(r)
 // The row shows the run's own part; how many is the stash's count less the
-// pre-run listings' (Guy's pick: "9 × Divine Orb +9.1", then the 16 crossed).
+// pre-run listings' ("9 × Divine Orb +9.1", then the 16 crossed).
 const cameCount = (r: TallyRow) => {
   const n = tallyCount(r)
   return preOf(r) ? Math.max(0, Math.round((n - preCount(r, true)) * 100) / 100) : n
@@ -506,15 +493,15 @@ watch(() => shownRun.value?.id, () => { usedShown.value = 8; cameShown.value = 8
 
 // ---------- start ----------
 const name = shallowRef('')
-// Start a crafting session (pick B) instead of a map run.
+// Start a crafting session instead of a map run.
 const craft = shallowRef(false)
 const pastNames = computed(() => [...new Set(doc.value.done.map(r => r.name))].filter(n => n !== 'Run').slice(0, 6))
 const lastPoint = computed(() => props.points[props.points.length - 1]?.at ?? null)
 const startAt = computed(() => props.from ?? lastPoint.value)
 const startTitle = 'Reads your Faustus listings (one trade search): what is listed now is from before the run'
 
-// The kit (pick K1): the costs typed for the same name last time come along,
-// less the ones you take off before Start.
+// The kit: the costs typed for the same name last time come along, less the
+// ones you take off before Start.
 const lastCosts = computed<CostLine[]>(() => lastCostsOf(name.value))
 const dropped = shallowRef<string[]>([])
 watch(name, () => { dropped.value = [] })
@@ -596,14 +583,14 @@ function removeId (id: string) {
   toast(`Deleted ${r.name}`)
 }
 
-// ---------- past runs compared (pick C2) ----------
+// ---------- past runs compared ----------
 const COLUMNS: Array<{ id: CompareSort, label: string, tip: string }> = [
   { id: 'new', label: 'Run', tip: 'Newest first' },
   { id: 'maps', label: 'Maps', tip: 'Most maps and boss fights first' },
   { id: 'profit', label: 'Profit', tip: 'Biggest profit first' },
   { id: 'perMap', label: 'Per map', tip: 'Best per map or fight first' },
   { id: 'perHour', label: 'Per hour', tip: 'Best per hour first' },
-  { id: 'cost', label: 'Cost', tip: 'Cost a map: typed costs plus maps, scarabs and fragments used up. Cheapest first' },
+  { id: 'cost', label: 'Cost', tip: 'Cost a map: maps, scarabs and fragments used up, plus costs typed on older runs. Cheapest first' },
   { id: 'noTop', label: 'Per map, no best drop', tip: 'Per map with the run\'s single biggest drop taken out (currency and plain maps aren\'t drops), so one lucky drop doesn\'t decide it. The drop shows under the number. Best first' }
 ]
 const byName = shallowRef(false)
@@ -652,16 +639,6 @@ function removeOnce (id: string) {
   edit(r => ({ ...r, once: r.once.filter(x => x.id !== id) }))
   lineToast('remove', o.name, editLater(r => ({ ...r, once: putBack(r.once, at, o) })))
 }
-
-// Items the run has seen (its tally), with their stash key and price each,
-// for the add form's suggestions (items used up are no longer in the stash).
-const knownItems = computed<KnownItem[]>(() => Object.entries(shownRun.value?.tally ?? {}).map(([key, t]) => {
-  const n = t.added + t.removed
-  return { name: t.name, key, icon: t.icon || null, chaos: n > 0 ? (t.addedChaos + t.removedChaos) / n : null }
-}).slice(0, 400))
-function addPerMap (l: AddedLine) {
-  edit(r => addCost(r, { key: l.key, name: l.name, qty: l.count, unitChaos: l.each, ...(l.live ? { live: true as const } : {}) }))
-}
 </script>
 
 <style module>
@@ -689,8 +666,8 @@ function addPerMap (l: AddedLine) {
 .changedBar { display: flex; justify-content: flex-end; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--w-s2) calc(var(--w-s3) * 1.5); align-items: start; }
 /* One grid per column: every row (RunRow) and the head share its value
-   column (subgrid), so the totals and values line up (Guy, 2026-11-24). The
-   hover actions lie over the row and take no room. */
+   column (subgrid), so the totals and values line up. The hover actions lie
+   over the row and take no room. */
 .col { display: grid; grid-template-columns: 18px minmax(0, 1fr) max-content; column-gap: 6px; row-gap: 2px; align-content: start; min-width: 0; }
 .col > * { grid-column: 1 / -1; min-width: 0; }
 .col > [data-run-row], .col > .colHead { display: grid; grid-template-columns: subgrid; }

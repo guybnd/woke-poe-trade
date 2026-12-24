@@ -1,6 +1,6 @@
 <template>
-  <!-- One footer cue (polish pick A): an icon and a short count, its
-       explanation in the hover. Clickable cues show or hide those rows. -->
+  <!-- One footer cue: an icon and a short count, its explanation in the
+       hover. Clickable cues show or hide those rows. -->
   <button v-if="clickable" type="button" :class="[$style.cue, $style.click, { [$style.on]: on }]" :aria-pressed="on" :title="tip" data-foot-cue @click="emit('click')">
     <i :class="[icon, $style.icon]" />{{ text }}
   </button>
@@ -13,7 +13,7 @@ const emit = defineEmits<{ (e: 'click'): void }>()
 </script>
 
 <style module>
-.cue { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--w-dim); font-size: var(--w-fs-xs); }
+.cue { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: var(--w-dim); font-size: var(--w-fs-xs); }
 .icon { font-size: .9em; color: var(--w-faint); }
 .click { cursor: pointer; text-decoration: underline dotted color-mix(in srgb, var(--w-dim) 60%, transparent); text-underline-offset: 3px; }
 .click:hover, .click:focus-visible { color: var(--w-fg); }

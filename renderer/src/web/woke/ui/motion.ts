@@ -1,7 +1,7 @@
-// Small motions from Guy's feel picks (22 Dec): tab pages slide in from the
-// side of the tab picked, folds glide open and shut, numbers roll when they
-// change. All are short, transform/opacity or one box's height, and every one
-// is skipped when the system asks for less motion.
+// Small motions from Guy's feel picks: tab pages slide in from the side of
+// the tab picked, folds glide open and shut, numbers roll when they change.
+// All are short, transform/opacity or one box's height, and every one is
+// skipped when the system asks for less motion.
 //
 // The overlay draws without the GPU, so each animated frame is a repaint:
 // keep them short, and never leave an animation holding its last frame

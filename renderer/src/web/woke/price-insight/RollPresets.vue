@@ -8,26 +8,25 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch, onUnmounted } from 'vue'
 import { ItemRarity, ParsedItem } from '@/parser'
-import { useLeagues } from '@/web/background/Leagues'
 import { WSegmented } from '../ui'
 import type { FilterOrGroup, ItemFilters } from '@/web/price-check/filters/interfaces'
 import { applyRollPreset, activeRollPreset, canUseHighRolls, canUseRollPresets, RollPreset } from './roll-presets'
-import { estimateWorth, valueChanges, applyValueChanges, WORTH_SOURCE_LABEL } from './mod-worth'
+import { estimateWorth, valueChanges, applyValueChanges } from './mod-worth'
 import { driverSeed } from './drivers'
-import { priceView } from './view'
-import { poepricesState, measuredDrivers, checkedFair, modWorth, loadPoeprices } from './check-state'
+import { checkedFair, modWorth } from './check-state'
 import { isValuableBasetype } from '@/web/price-check/trends/getDetailsId'
 import type { BaseState } from './base-preset'
 
-const props = defineProps<{ stats: FilterOrGroup[], item: ParsedItem, league: string, filters?: ItemFilters }>()
-const { selectedId } = useLeagues()
+const props = defineProps<{ stats: FilterOrGroup[], item: ParsedItem, filters?: ItemFilters }>()
 const emit = defineEmits<{ (e: 'apply', preset: RollPreset | 'value' | 'base'): void }>()
 
-const showValue = computed(() => priceView.value === 'improved' && props.item.rarity === ItemRarity.Rare)
+const showValue = computed(() => props.item.rarity === ItemRarity.Rare)
 
 // Gear that isn't unique (base-preset.ts, loaded on the first click).
 const showBase = computed(() => props.filters != null && !props.item.isUnidentified && isValuableBasetype(props.item))
 const BASE_TITLE = 'Price it as its base: base, item level, influence, quality over 20; mods off. Click again to undo.'
+
+const VALUE_TITLE = 'Tight on mods that carry the price, loose on the rest: a rough guess from each mod and its roll. Runs the search.'
 
 // One short title per button, for every ticked mod; each runs the search.
 const options = computed(() => [
@@ -35,24 +34,16 @@ const options = computed(() => [
   { value: 'low', label: 'Any', title: 'Any roll of each ticked mod. Runs the search.' },
   { value: 'current', label: 'Near', title: 'Close to this item\'s rolls (map stats: this roll or better). Runs the search.' },
   ...(canUseHighRolls(props.stats) ? [{ value: 'high', label: 'Top', title: 'The best quarter of each ticked mod\'s range. Runs the search.' }] : []),
-  ...(showValue.value ? [{ value: 'value', label: sourceText.value === 'measured' ? 'By value\u00a0\u00a0' : 'By value ≈', title: valueTitle.value }] : [])
+  ...(showValue.value ? [{ value: 'value', label: 'By value ≈', title: VALUE_TITLE }] : [])
 ])
 
 const show = computed(() => showBase.value || canUseRollPresets(props.stats))
 
-// poeprices is free, so ask as soon as a rare is opened; the worth tags use it.
-watch(() => props.item, (it) => { if (showValue.value) loadPoeprices(it) }, { immediate: true })
-
 const worth = computed(() => {
   if (!showValue.value) return null
   const it = props.item
-  const pp = poepricesState.value
-  const md = measuredDrivers.value
   const fair = checkedFair.value
   return estimateWorth(props.stats, {
-    measured: md?.item === it ? md.list : undefined,
-    // poeprices answered for the league picked in settings.
-    explanation: pp?.item === it && pp.price && props.league === selectedId.value ? pp.price.explanation : undefined,
     seed: driverSeed.value,
     fair: fair?.item === it ? fair.chaos : null
   })
@@ -63,20 +54,6 @@ watch(worth, (map) => {
 }, { immediate: true })
 onUnmounted(() => {
   if (modWorth.value?.item === props.item) modWorth.value = null
-})
-
-const sources = computed(() => new Set(Array.from(worth.value?.values() ?? []).map(w => w.source)))
-const sourceText = computed(() => {
-  if (sources.value.has('measured')) return 'measured'
-  if (sources.value.has('poeprices')) return 'via poeprices'
-  const pp = poepricesState.value
-  if (pp?.item === props.item && pp.status === 'loading') return 'asking poeprices…'
-  return 'rough guess'
-})
-// A ≈ on By value marks worth that isn't measured; the source is on hover.
-const valueTitle = computed(() => {
-  const known = Array.from(sources.value).map(s => WORTH_SOURCE_LABEL[s]).join(', ')
-  return 'Tight on mods that carry the price, loose on the rest, worthless ones unticked. Worth: ' + (known || sourceText.value) + '.'
 })
 
 // "By value" stays highlighted until a box or tick is changed by hand.

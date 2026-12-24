@@ -1,12 +1,12 @@
-// A strategy run's items outside the stash (WOKEPOET-515, part 2): what you
-// listed at Faustus during the run and sales the stash hasn't seen yet.
+// A strategy run's items outside the stash (part 2): what you listed at
+// Faustus during the run and sales the stash hasn't seen yet.
 //
-// Guy's rule (2026-11-23): profit counts only what the stash sees, so a sale
+// Profit counts only what the stash sees, so a sale
 // counts once its currency is collected into a read tab. "In Faustus" is a
 // separate line, and the run's total is profit plus that line:
 // - a listing made during the run: its asking price;
 // - a sale during the run, not collected yet: its price.
-// Nothing to tick (Guy: "too manual"): a read that sees the sale's currency
+// Nothing to tick ("too manual"): a read that sees the sale's currency
 // come in collects it (collectedOf, a guess by amount; see there), and a sale of an item that was listed
 // when the run started is from before: no profit of the run, so once its
 // currency is collected it comes off profit.
@@ -41,7 +41,7 @@ export interface SaleMark {
 // is collected when an arrival after the sale covers it.
 export interface Arrival { at: number, c: string, n: number }
 
-// An item you added with the hotkey (K1): in your inventory or headed for
+// An item a saved run was given with the hotkey it had then: in your inventory or headed for
 // Faustus, worth its price until the stash, a listing or a sale shows it.
 export interface HeldItem {
   id: string
@@ -144,7 +144,7 @@ export interface OutsideTotals {
 }
 
 // Trade currency ids and the stash item each is.
-export const CURRENCY_ITEM: Record<string, string> = { chaos: 'Chaos Orb', divine: 'Divine Orb', ...NINJA_CURRENCY }
+const CURRENCY_ITEM: Record<string, string> = { chaos: 'Chaos Orb', divine: 'Divine Orb', ...NINJA_CURRENCY }
 const CURRENCY_OF: Record<string, string> = Object.fromEntries(Object.entries(CURRENCY_ITEM).map(([id, name]) => [name, id]))
 
 // One read's currency arrivals (net in, per currency).

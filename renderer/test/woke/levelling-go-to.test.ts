@@ -1,7 +1,7 @@
-// Go to rule on a levelling gear rule (Guy, 13 Dec): his magic Omen Sceptre
-// was hidden by "white and blue gear for other builds", and Go to rule opened
-// the top of Loot › Levelling, far from the reason. The rule now carries the
-// item's class and the jump lands on its tile in Your build (levelling-spot.ts).
+// Go to rule on a levelling gear rule: his magic Omen Sceptre was hidden by
+// "white and blue gear for other builds", and Go to rule opened the top of Loot
+// › Levelling, far from the reason. The rule now carries the item's class and
+// the jump lands on its tile in Your build (levelling-spot.ts).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { levellingSpots } from '@/web/woke/loot-filter/levelling-spot'
 import { LV_GEAR_TYPE, offHandKinds } from '@/web/woke/loot-filter/levelling-gear'
@@ -41,7 +41,7 @@ describe("Guy's magic Omen Sceptre in his own PoE 2 filter", () => {
   it('a build without sceptres hides it by a levelling gear rule, with the class the jump needs', () => {
     const doc = poe2Filter('1-REGULAR', p => { p.weapons = { on: false, archetype: 'melee', classes: [] } })
     const text = fixture('poe2/MagicOmenSceptre.txt')
-    const facts = { ...checkedItemFacts(doc, text, null), areaLevel: 30 }
+    const facts = { ...checkedItemFacts(text, null), areaLevel: 30 }
     expect(facts.itemClass).toBe('Sceptres')
     const m = matchItem(doc, facts)
     expect(m.visibility).toBe('Hide')

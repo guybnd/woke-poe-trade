@@ -30,14 +30,6 @@
         <input v-model="accountName" class="rounded bg-gray-900 px-1 block w-full mb-1 font-poe" />
       </div>
     </div>
-    <div class="mb-4" data-window-style>
-      <div class="flex-1 mb-1">Filter layout</div>
-      <div class="flex">
-        <ui-radio v-model="windowStyle" value="poe" class="mr-4">Tooltip lines</ui-radio>
-        <ui-radio v-model="windowStyle" value="standard">Rows</ui-radio>
-      </div>
-      <div class="italic text-gray-500">Tooltip lines draws the filters like the game's item tooltip: click a line to search for it. The look follows your theme.</div>
-    </div>
     <div class="mb-4" data-rare-auto-tick>
       <div class="flex-1 mb-1">Mods ticked on rares</div>
       <div class="flex">
@@ -45,14 +37,6 @@
         <ui-radio v-model="rareAutoTick" value="off">None</ui-radio>
       </div>
       <div class="italic text-gray-500">Best mods ticks up to 4 mods buyers look for on that kind of gear. None starts every rare with nothing ticked. Right-click a mod for Always tick or Never tick.</div>
-    </div>
-    <div class="mb-4" data-price-view>
-      <div class="flex-1 mb-1">Listings</div>
-      <div class="flex">
-        <ui-radio v-model="priceView" value="improved" class="mr-4">Improved</ui-radio>
-        <ui-radio v-model="priceView" value="classic">Classic</ui-radio>
-      </div>
-      <div class="italic text-gray-500">Improved adds a verdict and a fair price over the listings; Classic is APT's plain listing table.</div>
     </div>
     <div class="mb-2">
       <div class="flex-1 mb-1">{{ t(':show_seller') }}</div>
@@ -76,9 +60,6 @@
     </div>
     <ui-checkbox class="mb-4"
       v-model="activateStockFilter">{{ t(':select_stock') }}</ui-checkbox>
-    <!-- woke: poeprices.info is PoE 1 only, so no switch in PoE 2. -->
-    <ui-checkbox v-if="!poe2" class="mb-4"
-      v-model="requestPricePrediction">{{ t(':show_prediction') }} <span class="bg-gray-700 px-1 rounded">www.poeprices.info</span></ui-checkbox>
     <ui-checkbox class="mb-4"
       v-model="showCursor">{{ t(':cursor_pos') }}</ui-checkbox>
     <div class="border-2 rounded border-gray-700 mb-4">
@@ -142,7 +123,6 @@ import type { PriceCheckWidget } from '@/web/overlay/interfaces'
 import { useLeagues } from '../background/Leagues'
 import { isPoe2Data } from '@/assets/data'
 import { poe2DefaultCurrency, setPoe2DefaultCurrency } from './trade/poe2-currency'
-import { priceView } from '@/web/woke/price-insight/view'
 
 export default defineComponent({
   name: 'price_check.name',
@@ -164,7 +144,6 @@ export default defineComponent({
 
     return {
       t,
-      poe2,
       leagueId: poe2 ? computed<string | undefined>({ get: currentLeague, set: setLeague }) : configModelValue(() => props.config, 'leagueId'),
       customLeagueId: computed<string>({
         get: () => !leagues.list.value.some(league => league.id === currentLeague())
@@ -174,11 +153,6 @@ export default defineComponent({
       }),
       accountName: configModelValue(() => props.config, 'accountName'),
       showSeller: configModelValue(() => configWidget.value, 'showSeller'),
-      priceView,
-      windowStyle: computed<'standard' | 'poe'>({
-        get: () => configWidget.value.wokeWindowStyle ?? 'poe',
-        set: (value) => { configWidget.value.wokeWindowStyle = value }
-      }),
       rareAutoTick: computed<'wanted' | 'off'>({
         get: () => configWidget.value.wokeRareAutoTick ?? 'wanted',
         set: (value) => { configWidget.value.wokeRareAutoTick = value }
@@ -186,7 +160,6 @@ export default defineComponent({
       activateStockFilter: configModelValue(() => configWidget.value, 'activateStockFilter'),
       showCursor: configModelValue(() => configWidget.value, 'showCursor'),
       builtinBrowser: configModelValue(() => configWidget.value, 'builtinBrowser'),
-      requestPricePrediction: configModelValue(() => configWidget.value, 'requestPricePrediction'),
       collapseListings: configModelValue(() => configWidget.value, 'collapseListings'),
       hotkeyQuick: computed(() => configWidget.value.hotkey
         ? `${configWidget.value.hotkeyHold} + ${configWidget.value.hotkey}`

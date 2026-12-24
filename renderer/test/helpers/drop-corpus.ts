@@ -1,6 +1,6 @@
-// The drop corpus (WOKEPOET-859): real PoE 1 items, each with the step our
-// own filter should put it on at a fresh profile's defaults and fixed
-// prices. See testing/fixtures/drops/README.md.
+// The drop corpus: real PoE 1 items, each with the step our own filter
+// should put it on at a fresh profile's defaults and fixed prices. See
+// testing/fixtures/drops/README.md.
 import fs from 'fs'
 import path from 'path'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'

@@ -1,4 +1,4 @@
-// How far to trust poe.ninja's price on the instant card and cached verdict (WOKEPOET-534).
+// How far to trust poe.ninja's price on the instant card and cached verdict.
 import { describe, expect, it } from 'vitest'
 import { ninjaDoubt, dailySeries, categoryOfType, doubtText, savedStep } from '@/web/woke/price-insight/ninja-trust'
 

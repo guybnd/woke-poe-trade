@@ -1,8 +1,8 @@
-// Trades in PoE 2 (WOKEPOET-729): the Client.txt lines the trade assistant
-// reads, as PoE 2 writes them. Loaded only when the overlay runs for PoE 2
-// (web/woke/game.ts swaps it in with useTradeReader); PoE 1 keeps whispers.ts.
+// Trades in PoE 2: the Client.txt lines the trade assistant reads, as PoE 2
+// writes them. Loaded only when the overlay runs for PoE 2 (web/woke/game.ts
+// swaps it in with useTradeReader); PoE 1 keeps whispers.ts.
 //
-// What differs from PoE 1 (checked against live trade2 listings, 2026-12-01):
+// What differs from PoE 1 (checked against live trade2 listings):
 // - Item whispers from trade2's whisper button use PoE 1's text word for word:
 //   "Hi, I would like to buy your <item> listed for <n> <tag> in <league>
 //   (stash tab "<tab>"; position: left <x>, top <y>)".
@@ -18,7 +18,7 @@ import { parsePoe2Line } from '../../poe2/client-log'
 import { localizedWhisper, parseOffer, parsePrice } from '../whispers'
 import type { TradeEvent, TradeOffer, TradePrice, TradeReader } from '../whispers'
 
-// trade2's currency tags (api/trade2/data/static, "Currency", 2026-12-01).
+// trade2's currency tags (api/trade2/data/static, "Currency").
 export const POE2_CURRENCY_TAGS: Record<string, string> = {
   'wisdom': 'Scroll of Wisdom',
   'transmute': 'Orb of Transmutation',
@@ -128,8 +128,8 @@ export function parsePoe2TradeLine (line: string, fallbackAt: number, language: 
   }
 }
 
-// Price units: div and c as in PoE 1, ex for the Exalted Orb PoE 2 trades in
-// (pick A), the trade site's tag when it's short, else the full name.
+// Price units: div and c as in PoE 1, ex for the Exalted Orb PoE 2 trades
+// in, the trade site's tag when it's short, else the full name.
 export function poe2Unit (currency: string): string {
   if (currency === 'Divine Orb') return 'div'
   if (currency === 'Chaos Orb') return 'c'

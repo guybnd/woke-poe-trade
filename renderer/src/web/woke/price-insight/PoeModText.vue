@@ -12,11 +12,11 @@
 </template>
 
 <script setup lang="ts">
-// woke: ItemModifierText for PoE mode (poe-kit.ts), with a unique's ranges
-// after each number as the game's Alt view shows them (WOKEPOET-420). Kept out
-// of ItemModifierText so startup never loads it.
+// woke: ItemModifierText for the price check's lines (poe-kit.ts), with a unique's ranges
+// after each number as the game's Alt view shows them. Kept out of ItemModifierText so
+// startup never loads it.
 import { computed } from 'vue'
-// woke: element words get a CSS hook (coloured only in PoE mode).
+// woke: element words get a CSS hook (coloured only in the price check).
 import { elementParts } from '@/web/woke/ui/element-words'
 import { isPoe2Data } from '@/assets/data'
 

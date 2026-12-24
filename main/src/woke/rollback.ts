@@ -1,10 +1,9 @@
-// woke: going back to the previous release, from Settings › Install & updates or the tray
-// (WOKEPOET-53, Guy's picks A + B). The installer comes from the release on
-// GitHub and must match the SHA-512 in that release's latest.yml. It installs
-// under the same rules as an update (AppUpdater.tryInstall): Path of Exile
-// closed by two checks for 3 minutes, no app window in use, installer readable.
-// The version gone back from is then skipped by automatic updates; newer ones
-// install as usual.
+// woke: going back to the previous release, from Settings › Install & updates or the
+// tray. The installer comes from the release on GitHub and must match the SHA-512 in that
+// release's latest.yml. It installs under the same rules as an update
+// (AppUpdater.tryInstall): Path of Exile closed by two checks for 3 minutes, no app
+// window in use, installer readable. The version gone back from is then skipped by
+// automatic updates; newer ones install as usual.
 import { app, net } from 'electron'
 import { spawn } from 'child_process'
 import crypto from 'crypto'
@@ -140,7 +139,7 @@ export function skipStillNeeded (current: string, skip: string | null): boolean 
   return compareVersions(current, skip) < 0
 }
 
-// ---------- The tray's entry (pick B) ----------
+// ---------- The tray's entry ----------
 
 // "Go back to X", "Stop going back to X", or nothing: never for the portable
 // exe or a dev build, nor while installing or with no earlier release.

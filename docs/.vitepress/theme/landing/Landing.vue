@@ -1,45 +1,85 @@
 <script setup>
-// The landing page (index.md, layout: landing), "Loot pile": every feature of
-// the picked game drops as a loot label, coloured and sized by how much it
-// matters. Strictness hides the small ones, as it does in the game, and a label
-// jumps to its card in the wall below. Features and texts are in features.js,
-// pictures in shots.json, the app's name and links in site.js.
-import { computed, nextTick, onMounted, ref } from 'vue'
+// The landing page (index.md, layout: landing), "Loot pile": what the overlay
+// does for the picked game drops as loot labels, coloured and sized by how much
+// each matters. A headline unfolds under its own row: its features by
+// subsection, with one picture that follows the picked feature. Headlines,
+// features and texts are in features.js, pictures in shots.json, the app's name
+// and links in site.js.
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { withBase } from 'vitepress'
 import { CREDIT_GROUPS } from '../../../../renderer/src/web/woke/settings/credits.ts'
-import { NAME, SHORT_NAME, TAGLINE, REPO, DOWNLOAD, DISCORD } from './site.js'
-import { AREAS, STEPS, featuresOf } from './features.js'
+import { NAME, SHORT_NAME, TAGLINE, LEAD, PC_NOTE, PHONE_NOTE, HOW, REPO, DOWNLOAD, DISCORD } from './site.js'
+import { FOLDED, headlinesOf } from './features.js'
 import SIZES from './shot-sizes.json'
 
-const LEVELS = ['Soft', 'Regular', 'Strict', 'Very strict', 'Uber strict']
 const GAMES = [['poe1', 'PoE 1'], ['poe2', 'PoE 2']]
-// How many labels a phone shows before "Show all".
-const PHONE_LABELS = 26
+// The tallest a feature's picture gets on the page; a click shows it whole.
+const TALLEST = 560
 
 // The built page is PoE 1's; the head script (config.js) knows the asked game
 // before the first paint, and `ready` shows the page once it is that game's.
 const game = ref('poe1')
 const ready = ref(false)
-const strictness = ref(0)
-const allLabels = ref(false)
+const open = ref(null)
+// The feature picked in each subsection, by headline and name.
+const picked = ref({})
 
-const all = computed(() => featuresOf(game.value))
-const shown = computed(() => all.value.filter(f => STEPS.indexOf(f.step) >= strictness.value))
-const groups = computed(() => AREAS
-  .map(a => ({ ...a, features: shown.value.filter(f => f.area === a.id) }))
-  .filter(a => a.features.length))
-
-// A pile, not a list: the order is mixed, the same on every visit. The biggest
-// labels come first on a phone, which shows only some.
-const mixed = (id) => { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 9973; return h }
-const pile = computed(() => {
-  const rows = [...shown.value].sort((a, b) => mixed(a.id) - mixed(b.id))
-  const first = new Set([...rows].sort((a, b) => STEPS.indexOf(b.step) - STEPS.indexOf(a.step)).slice(0, PHONE_LABELS))
-  return rows.map(f => ({ ...f, more: !first.has(f) }))
-})
+const headlines = computed(() => headlinesOf(game.value).map(h => ({
+  ...h,
+  count: h.subs.reduce((n, s) => n + s.features.length, 0),
+  subs: h.subs.map(s => ({ ...s, now: s.features.find(f => f.id === picked.value[`${h.id}/${s.name}`]) ?? s.features[0] }))
+})))
 
 const picture = (name) => withBase(`/f/${name}.webp`)
 const size = (name) => SIZES[name] ?? [1100, 800]
+const width = (name) => { const [w, h] = size(name); return { width: `${Math.round(Math.min(w, TALLEST * w / h))}px` } }
+
+// Where a link points: a headline, or a feature under one.
+function find (id) {
+  const want = FOLDED[id] ?? id
+  for (const h of headlines.value) {
+    if (h.id === want) return { headline: h }
+    const sub = h.subs.find(s => s.features.some(f => f.id === want))
+    if (sub) return { headline: h, sub, feature: want }
+  }
+}
+
+function setHash (id) {
+  const url = new URL(location.href)
+  url.hash = id
+  history.replaceState(history.state, '', url)
+}
+
+async function show (id, behavior) {
+  const at = find(id)
+  if (!at) return
+  open.value = at.headline.id
+  if (at.feature) picked.value[`${at.headline.id}/${at.sub.name}`] = at.feature
+  await nextTick()
+  const row = document.getElementById(at.headline.id)
+  const target = at.feature ? document.getElementById(at.feature).closest('.sub') : row
+  target.scrollIntoView({ behavior })
+}
+
+// Opening a row closes the one above it: the row stays where it was clicked.
+async function toggle (h, e) {
+  const row = e.currentTarget.closest('.row')
+  const before = row.getBoundingClientRect().top
+  open.value = open.value === h.id ? null : h.id
+  setHash(open.value ?? '')
+  await nextTick()
+  scrollBy({ top: row.getBoundingClientRect().top - before, behavior: 'instant' })
+}
+
+function pickLabel (h) {
+  setHash(h.id)
+  show(h.id, matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth')
+}
+
+function pickFeature (h, s, f) {
+  picked.value[`${h.id}/${s.name}`] = f.id
+  setHash(f.id)
+}
 
 function pick (g) {
   if (g === game.value) return
@@ -48,7 +88,7 @@ function pick (g) {
   try { localStorage.setItem('site.game', g) } catch {}
   const url = new URL(location.href)
   url.searchParams.set('game', g)
-  if (!all.value.some(f => `#${f.id}` === url.hash)) url.hash = ''
+  if (!find(url.hash.slice(1))) url.hash = open.value ?? ''
   history.replaceState(history.state, '', url)
 }
 
@@ -59,18 +99,20 @@ function view (f) {
   viewer.value.showModal()
 }
 
+const onHash = () => show(location.hash.slice(1), 'instant')
 onMounted(async () => {
+  addEventListener('hashchange', onHash)
   const asked = document.documentElement.dataset.game
   if (asked === 'poe2') game.value = asked
   await nextTick()
   ready.value = true
-  // A link to one feature: its card is only there once its game is.
-  const target = location.hash && document.getElementById(location.hash.slice(1))
-  if (!target) return
+  // A link to one feature: it is only there once its game is.
+  if (!location.hash) return
   await document.fonts.ready
-  // The browser moves the page once more for the cards that changed above it.
-  requestAnimationFrame(() => requestAnimationFrame(() => target.scrollIntoView()))
+  // The router moves the page once more after this.
+  requestAnimationFrame(() => requestAnimationFrame(onHash))
 })
+onBeforeUnmount(() => removeEventListener('hashchange', onHash))
 </script>
 
 <template>
@@ -91,40 +133,46 @@ onMounted(async () => {
         </picture>
         <div class="intro">
           <h1>{{ TAGLINE }}</h1>
-          <p class="lead">Price checks, loot filter, builds and map tools, drawn over the game. Free, for Windows 10 and up.</p>
+          <p class="lead">{{ LEAD }}</p>
           <p class="links">
             <a class="btn" :href="DOWNLOAD">Download</a>
             <a :href="REPO">Source on GitHub</a>
             <a :href="DISCORD">Discord</a>
           </p>
-          <p class="note pc-only">Windows SmartScreen may warn on first run: click More info &gt; Run anyway.</p>
-          <p class="note phone-only">On a phone? Open this page on your PC to install.</p>
+          <p class="note pc-only">{{ PC_NOTE }}</p>
+          <p class="note phone-only">{{ PHONE_NOTE }}</p>
         </div>
-        <p class="how">Every label below is a feature. The bigger and brighter it is, the more it matters. Pick one to see it.</p>
+        <p class="how">{{ HOW }}</p>
       </div>
 
-      <div class="bar">
-        <label for="strictness">Strictness</label>
-        <input id="strictness" v-model.number="strictness" type="range" min="0" :max="LEVELS.length - 1" :aria-valuetext="LEVELS[strictness]">
-        <output for="strictness"><b>{{ LEVELS[strictness] }}</b> {{ shown.length === all.length ? `All ${all.length} features` : `${shown.length} of ${all.length} features` }}</output>
-        <span class="bar-how">Hides the small labels, as a loot filter does with drops.</span>
-      </div>
-
-      <nav :key="game" class="pile" :class="{ all: allLabels }" aria-label="Features">
-        <a v-for="(f, i) in pile" :key="f.id" class="label" :class="[f.step, { more: f.more }]" :style="{ '--i': i }" :href="`#${f.id}`">{{ f.name }}</a>
-        <button v-if="pile.some(f => f.more)" type="button" class="show-all" @click="allLabels = !allLabels">{{ allLabels ? 'Show fewer' : `Show all ${pile.length}` }}</button>
+      <nav :key="game" class="pile" aria-label="Features">
+        <a v-for="(h, i) in headlines" :key="h.id" class="label vp-raw" :class="h.step" :style="{ '--i': i }" :href="`#${h.id}`" @click.prevent="pickLabel(h)">{{ h.name }}</a>
       </nav>
 
-      <section v-for="g in groups" :key="g.id" class="area" :aria-labelledby="`area-${g.id}`">
-        <h2 :id="`area-${g.id}`">{{ g.name }}</h2>
-        <div class="wall">
-          <article v-for="f in g.features" :id="f.id" :key="f.id">
-            <h3><span class="label" :class="f.step">{{ f.name }}</span><span v-if="f.keys" class="keys"><kbd v-for="k in f.keys" :key="k">{{ k }}</kbd></span></h3>
-            <button type="button" class="shot" :aria-label="`Enlarge the ${f.name} picture`" @click="view(f)">
-              <img :key="f.shot" :src="picture(f.shot)" :width="size(f.shot)[0]" :height="size(f.shot)[1]" :alt="f.name" loading="lazy" decoding="async">
-            </button>
-            <p>{{ f.text }}</p>
-          </article>
+      <section v-for="h in headlines" :id="h.id" :key="h.id" class="row" :class="{ open: h.id === open }">
+        <div class="head">
+          <img class="thumb" :key="h.subs[0].features[0].shot" :src="picture(h.subs[0].features[0].shot)" width="180" height="92" alt="" loading="lazy" decoding="async">
+          <div class="what">
+            <h2><button type="button" class="label" :class="h.step" :aria-expanded="h.id === open" :aria-controls="`in-${h.id}`" @click="toggle(h, $event)">{{ h.name }}</button></h2>
+            <p>{{ h.line }}</p>
+          </div>
+          <span class="count" aria-hidden="true">{{ h.id === open ? 'Close' : `${h.count} features` }}</span>
+        </div>
+        <div v-show="h.id === open" :id="`in-${h.id}`" class="subs">
+          <div v-for="s in h.subs" :key="s.name" class="sub">
+            <h3>{{ s.name }}</h3>
+            <ul>
+              <li v-for="f in s.features" :key="f.id"><a class="vp-raw" :href="`#${f.id}`" :aria-current="f === s.now ? 'true' : undefined" @click.prevent="pickFeature(h, s, f)">{{ f.name }}</a></li>
+            </ul>
+            <div class="shows">
+              <div v-for="f in s.features" v-show="f === s.now" :id="f.id" :key="f.shot" class="feature">
+                <button type="button" class="shot" :style="width(f.shot)" :aria-label="`Enlarge the ${f.name} picture`" @click="view(f)">
+                  <img :src="picture(f.shot)" :width="size(f.shot)[0]" :height="size(f.shot)[1]" :alt="f.name" loading="lazy" decoding="async">
+                </button>
+                <p><span v-if="f.keys" class="keys"><kbd v-for="k in f.keys" :key="k">{{ k }}</kbd></span>{{ f.text }}</p>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
     </main>
@@ -225,18 +273,6 @@ h1 { font: clamp(40px, 5.4vw, 76px)/1 var(--caps); color: #fff; }
 .landing .phone-only { display: none; }
 .how { margin: 40px auto 0; font-size: 19px; color: #fff; }
 
-.bar {
-  position: sticky; top: 64px; z-index: 4;
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 18px;
-  padding: 9px var(--side);
-  background: #100e0df5; border-block: 1px solid var(--line);
-}
-.bar label { font: 19px var(--caps); }
-.bar input { width: 260px; height: 32px; accent-color: #cdb184; cursor: pointer; }
-.bar output { min-width: 15.5em; color: var(--dim); font-variant-numeric: tabular-nums; }
-.bar output b { margin-right: 6px; font-weight: 600; color: var(--ink); }
-.bar-how { color: var(--dim); }
-
 .label {
   display: inline-block; padding: .38em .6em .42em; border: 1px solid;
   font: 400 var(--size, 19px)/1 var(--caps); white-space: nowrap; text-decoration: none;
@@ -245,31 +281,42 @@ h1 { font: clamp(40px, 5.4vw, 76px)/1 var(--caps); color: #fff; }
 .landing .big { --size: 24px; background: #e8622c; color: #000; border-color: #000; }
 .landing .decent { --size: 21px; background: #d9a520; color: #000; border-color: #000; }
 .landing .normal { --size: 19px; background: #cdb184; color: #000; border-color: #000; }
-.landing .small { --size: 17px; background: #000c; color: #d8c39a; border-color: #8f7a52; }
 
 .pile {
   position: relative;
   display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 6px 7px;
-  max-width: 1500px; margin: 0 auto; padding: 26px var(--side) 40px;
+  max-width: 1300px; margin: 0 auto; padding: 26px var(--side) 48px;
 }
-.pile .label { animation: drop .45s calc(var(--i) * 9ms) both cubic-bezier(.2, 1.3, .5, 1); }
+.pile .label { max-width: 100%; white-space: normal; animation: drop .45s calc(var(--i) * 35ms) both cubic-bezier(.2, 1.3, .5, 1); }
 .pile .label:hover { outline: 2px solid #fff; outline-offset: 1px; z-index: 1; }
 @keyframes drop { from { opacity: 0; transform: translateY(-60px); } }
-.landing .show-all { display: none; }
 
-.area { max-width: 1500px; margin: 0 auto; padding: 34px var(--side) 0; }
-.area h2 { padding-bottom: 8px; border-bottom: 1px solid var(--line); font: 34px/1.1 var(--caps); color: #fff; }
-.wall { columns: 3 340px; column-gap: 28px; padding-top: 26px; }
-article { break-inside: avoid; padding-bottom: 38px; text-align: center; scroll-margin-top: 134px; }
-article h3 { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; }
-article h3 .label { white-space: normal; }
-.keys { display: inline-flex; gap: 4px; }
-kbd { padding: 5px 8px; font: 600 14px/1 Barlow, sans-serif; background: #2b2621; color: var(--ink); }
-.shot { display: block; width: 100%; margin-top: 10px !important; background: #000 !important; cursor: zoom-in !important; }
-.shot img { width: 100%; max-height: 560px; object-fit: cover; object-position: 50% 0; }
-article p { margin-top: 10px; text-align: left; color: #d2cabd; }
+.row { max-width: 1300px; margin: 0 auto; border-top: 1px solid var(--line); scroll-margin-top: 64px; }
+.head { position: relative; display: grid; grid-template-columns: 180px 1fr auto; align-items: center; gap: 6px 22px; padding: 14px var(--side); }
+.head:hover { background: #1a1714; }
+.thumb { width: 180px; height: 92px; object-fit: cover; object-position: 50% 0; }
+.what { display: grid; justify-items: start; gap: 8px; }
+.head .label { white-space: normal; text-align: left; }
+/* The whole row opens it. */
+.head .label::after { content: ''; position: absolute; inset: 0; }
+.what p { max-width: 64ch; color: #d2cabd; }
+.count { font: 18px var(--caps); color: var(--gold); white-space: nowrap; }
+.head:hover .count { color: #fff; }
 
-.last { padding: 20px var(--side) 60px; text-align: center; }
+.subs { padding: 8px var(--side) 40px; }
+.sub { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 14px 24px; align-items: start; padding-top: 18px; scroll-margin-top: 64px; }
+.sub h3 { grid-column: 1 / -1; padding-bottom: 6px; border-bottom: 1px solid var(--line); font: 25px/1.1 var(--caps); color: #fff; }
+.sub ul { margin: 0; padding: 0; list-style: none; }
+.sub li a { display: block; padding: 7px 12px; border-left: 2px solid var(--line); color: #d2cabd; text-decoration: none; }
+.sub li a:hover { color: #fff; }
+.sub li a[aria-current] { border-color: var(--gold); background: #1f1b17; color: #fff; }
+.shot { display: block; max-width: 100%; background: #000 !important; cursor: zoom-in !important; }
+.shot img { width: 100%; }
+.feature p { max-width: 70ch; margin-top: 10px; color: #d2cabd; }
+.keys { display: inline-flex; gap: 4px; margin-right: 10px; }
+kbd { padding: 4px 7px; font: 600 14px/1 Barlow, sans-serif; background: #2b2621; color: var(--ink); }
+
+.last { padding: 44px var(--side) 60px; text-align: center; }
 .last .btn { font-size: 22px; padding: 9px 26px; }
 .credits { max-width: 1500px; margin: 0 auto; padding: 24px var(--side); border-top: 1px solid var(--line); font-size: 15px; color: var(--dim); }
 .credits h2 { font: 21px var(--caps); color: var(--ink); }
@@ -296,18 +343,17 @@ article p { margin-top: 10px; text-align: left; color: #d2cabd; }
   .landing .phone-only { display: block; }
   .landing .pc-only { display: none; }
   .how { margin-top: 26px; font-size: 17px; }
-  .bar { position: relative; top: 0; justify-content: flex-start; }
-  .bar input { flex: 1; width: auto; min-width: 0; height: 44px; }
-  .bar output { width: 100%; }
-  .pile { padding-block: 18px 26px; gap: 7px 6px; }
-  .pile .label { font-size: calc(var(--size, 19px) * .84); padding-block: .6em .64em; }
-  .pile:not(.all) .label.more { display: none; }
-  .landing .show-all { display: block; width: 100%; min-height: 46px; margin-top: 8px; font: 18px var(--caps); color: var(--gold); border: 1px solid var(--gold); }
-  .area h2 { font-size: 28px; }
-  .area { padding-top: 24px; }
-  article { scroll-margin-top: 76px; }
+  .pile { padding-block: 18px 30px; gap: 7px 6px; }
+  .pile .label, .head .label { font-size: calc(var(--size, 19px) * .84); padding-block: .6em .64em; }
+  .row { scroll-margin-top: 58px; }
+  .head { grid-template-columns: minmax(0, 1fr); }
+  .thumb { display: none; }
+  .count { font-size: 16px; }
+  .sub { grid-template-columns: minmax(0, 1fr); scroll-margin-top: 58px; }
+  .sub ul { display: flex; flex-wrap: wrap; gap: 7px; }
+  .sub li a { display: flex; align-items: center; min-height: 42px; border: 1px solid var(--line); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pile .label { animation: none; }
+  .pile .label { max-width: 100%; white-space: normal; animation: none; }
 }
 </style>

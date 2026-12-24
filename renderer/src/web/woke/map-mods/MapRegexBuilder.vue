@@ -8,12 +8,8 @@
     <template #tabs>
       <WTabs v-model="tab" :options="tabList" />
     </template>
-    <!-- Scan: map scan's controls and every map it read (first window only). -->
-    <div v-if="scanTab" :class="$style.scanTab" class="w-scroll">
-      <MapScanBox :config="config" full />
-    </div>
     <!-- Planner: pick a bonus, tick the T17 mods that give it, say how many a map needs. -->
-    <MapPlanner v-else-if="plannerTab" :profile="profile" :ratings="mapRatings" />
+    <MapPlanner v-if="plannerTab" :profile="profile" :ratings="mapRatings" />
     <div v-else :class="$style.split">
       <!-- Left: find and rate mods. -->
       <div :class="$style.left">
@@ -53,8 +49,8 @@
           <div v-if="t17Kept" class="w-warn text-xs w-full">T17 picks are kept but left out of the search. Checking a T17 map still flags them.</div>
         </div>
         <div :class="$style.list" class="w-scroll">
-          <!-- What each mod adds, in columns under the game's art (Guy's pick A,
-               map mods polish 2026-12-19): the numbers line up row to row. -->
+          <!-- What each mod adds, in columns under the game's art: the numbers
+               line up row to row. -->
           <div v-if="showColumns" :class="[$style.row, $style.colHead]" data-testid="map-mods-columns">
             <span class="w-rate" :class="$style.ghost" />
             <span class="flex-1 min-w-0 w-faint">Mod</span>
@@ -102,8 +98,8 @@
           @trim="setSearchOption(profile, mode, { autoTrim: $event })"
           @jump="jumpTo" @show-dropped="filter = 'trimmed'" />
 
-        <!-- Rewards (Guy's pick A, map mods polish 2026-12-19): each stat with its
-             art, the every / any one switch beside the heading, the how-to in the (i). -->
+        <!-- Rewards: each stat with its art, the every / any one switch beside the
+             heading, the how-to in the (i). -->
         <section v-if="mode === 'maps'" ref="rewardsEl" :class="[$style.pane, { [$style.flash]: flash }]" data-testid="map-rewards-table">
           <div class="flex items-center gap-2">
             <span class="w-group-label" style="padding: 0;">Rewards</span>
@@ -176,11 +172,9 @@ import { profileRegex } from './search'
 import { activeProfile, rewardsAsk } from './widget'
 import type { MapModsWidget } from './widget'
 import { moduleIcon } from '../ui/game-icons'
-import MapScanBox from './MapScanBox.vue'
 import MapPlanner from './MapPlanner.vue'
 import MapSearchCard from './MapSearchCard.vue'
 import { bonusIcon, minIcon } from './stat-icons'
-import { entries as scanEntries, isScanOwner } from './scan-session'
 // The header shows the module's own art, the same as the dock and tab bar.
 const panelIcon = moduleIcon('map-mods').art ?? 'map'
 
@@ -195,8 +189,8 @@ const MINS_MODE_OPTIONS = [
   { value: 'any', label: 'Any one' }
 ]
 const MIN_KEYS: MinStat[] = ['quantity', 'rarity', 'packSize', 'currency', 'scarabs', 'maps', 'divCards', 'quality']
-// The hint line that sat above the table lives here now (Guy's pick A, map
-// mods polish 2026-12-19), with the juice score's own help.
+// The hint line that sat above the table lives here now, with the juice
+// score's own help.
 const REWARDS_HELP = 'What you want from a map.\n' +
   '- **Map must have**: the lowest roll you accept, like 40 under More currency. Blank: no minimum.\n' +
   '- **Must meet every / any one**: all the minimums you set, or just one of them.\n' +
@@ -234,30 +228,23 @@ function modHead (matcher: string): string {
   if (mode.value === 'charts') return 'Chart mod'
   return t17.value.has(matcher) ? 'T17 map mod' : 'Map mod'
 }
-// Map scan lives in the first Map mods window only.
-const scanOwner = computed(() => isScanOwner(props.config))
-// The Scan tab sits beside Maps, Heist and Charts; mode keeps the last of those.
-const scanTab = shallowRef(false)
-watch(scanOwner, (own) => { if (!own) scanTab.value = false })
 // The Planner works on T17 maps, with the Maps ratings.
 const plannerTab = shallowRef(false)
 const mapRatings = computed(() => modRatings(profile.value, 'maps'))
 const tab = computed<string>({
-  get: () => scanTab.value ? 'scan' : plannerTab.value ? 'planner' : mode.value,
+  get: () => plannerTab.value ? 'planner' : mode.value,
   set: (v) => {
-    scanTab.value = v === 'scan'
     plannerTab.value = v === 'planner'
-    if (v !== 'scan' && v !== 'planner') mode.value = v as ModMode
+    if (v !== 'planner') mode.value = v as ModMode
   }
 })
 
-// What's new's Show me opens a tab by name (Scan only in the scanning window).
+// What's new's Show me opens a tab by name.
 useGoto(props.config, 'woke-map-mods', {
   maps: () => { tab.value = 'maps' },
   heist: () => { tab.value = 'heist' },
   charts: () => { tab.value = 'charts' },
   planner: () => { tab.value = 'planner' },
-  scan: () => { if (scanOwner.value) tab.value = 'scan' },
   // PoE 2's tabs (poe2/Poe2MapMods.vue): nothing here.
   juice: () => {},
   trials: () => {},
@@ -288,10 +275,7 @@ const modeOptions = computed(() => (['maps', 'heist', 'charts'] as const).map(va
 
 const tabList = computed(() => [
   ...modeOptions.value,
-  { value: 'planner', label: TAB.planner, title: 'Pick a bonus and how many T17 mods give it, get a stash and trade search' },
-  ...(scanOwner.value
-    ? [{ value: 'scan', label: TAB.scan, count: scanEntries.value.length || undefined, title: 'Map scan: read hovered maps on screen and see each verdict' }]
-    : [])
+  { value: 'planner', label: TAB.planner, title: 'Pick a bonus and how many T17 mods give it, get a stash and trade search' }
 ])
 
 const filterOptions = computed(() => [
@@ -465,7 +449,6 @@ const rewardsEl = shallowRef<HTMLElement | null>(null)
 const flash = shallowRef(false)
 let flashTimer: ReturnType<typeof setTimeout> | undefined
 watch(rewardsAsk, async () => {
-  scanTab.value = false
   plannerTab.value = false
   mode.value = 'maps'
   await nextTick()
@@ -482,7 +465,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style module>
-.scanTab { flex: 1; min-height: 0; }
 .split {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 21rem;
@@ -613,7 +595,7 @@ onBeforeUnmount(() => {
 }
 .ghost { visibility: hidden; }
 .modText { line-height: 1.35; }
-/* Fixed columns so the numbers line up row to row (pick A). */
+/* Fixed columns so the numbers line up row to row. */
 .num { width: 2.6em; flex: none; text-align: right; font-size: var(--w-fs-sm); display: inline-flex; justify-content: flex-end; align-items: center; }
 .moreCol { width: 3.8em; gap: 2px; color: var(--w-accent); font-weight: 600; }
 .nums { display: flex; flex: none; gap: 8px; width: calc(3 * 2.6em + 3.8em + 24px); }

@@ -22,6 +22,15 @@ export function agoPhrase (ts: number | null | undefined): string {
   return !a || a === 'just now' ? a : `${a} ago`
 }
 
+// Written out, for a line on its own: "just now", "4 min ago", "2 h ago", "3 d ago".
+export function agoLong (ts: number, now = Date.now()): string {
+  const mins = Math.max(0, Math.round((now - ts) / 60_000))
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins} min ago`
+  const h = Math.round(mins / 60)
+  return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`
+}
+
 export type Freshness = 'fresh' | 'aging' | 'stale'
 
 // fresh under `freshMin` minutes, stale past `staleMin`.
@@ -73,23 +82,23 @@ export function formatChaos (chaos: number, divine: number | null | undefined, u
   const useDiv = !!divine && unit !== 'chaos' && (unit === 'div' || worthADivine(chaos, divine))
   if (useDiv) return `${formatAmount(chaos / divine!)} div`
   if (exalt) return `${formatAmount(chaos / exalt)} ex`
-  // PoE 2 with Chaos picked mixes by size (Guy 2026-12-19): under 1c in
-  // exalts, so a price never reads "0.1 c". A column (unit 'chaos') keeps one
-  // unit; an Exalted Orb's own price stays in chaos.
+  // PoE 2 with Chaos picked mixes by size: under 1c in exalts, so a price
+  // never reads "0.1 c". A column (unit 'chaos') keeps one unit; an Exalted
+  // Orb's own price stays in chaos.
   const mix = unit === 'auto' ? mixedExalt(chaos, exalt) : undefined
   if (mix) return `${formatAmount(chaos / mix)} ex`
   return `${formatAmount(chaos)} c`
 }
 
-// A price in the player's unit (small-unit.ts, Guy's pick where A, 2026-12-19)
-// with poe.ninja's divine rate when none is passed: the one helper for any
-// text that names a price, so the unit pick reaches it.
+// A price in the player's unit (small-unit.ts) with poe.ninja's divine rate
+// when none is passed: the one helper for any text that names a price, so the
+// unit pick reaches it.
 export function formatPrice (chaos: number, divine?: number | null): string {
   return formatChaos(chaos, divine || divineChaos.value)
 }
 
-// No "one unit down a column" variant any more (Guy 2026-12-22): a list of
-// "25,298 ex" says nothing, so lists read in divines from one up too.
+// No "one unit down a column" variant any more: a list of "25,298 ex" says
+// nothing, so lists read in divines from one up too.
 
 // Bulk items worth under 1c (lifeforce, low currency) read better as how many
 // a divine buys than as "0.009c". Returns that count, rounded so it reads at a

@@ -1,6 +1,6 @@
-// Identified gear in Rare weights (NeverSink retirement M6, Guy's picks A,
-// W1 and M1, 2026-11-28): each mod from the price check's list of valuable
-// mods adds to the item's score by its tier, the top of the list most.
+// Identified gear in Rare weights (NeverSink retirement M6): each mod from
+// the price check's list of valuable mods adds to the item's score by its
+// tier, the top of the list most.
 //
 // A filter sees a mod only by its name (HasExplicitMod "Merciless"), and the
 // name tells the stat and the tier on that kind of item (affix-tiers.json,

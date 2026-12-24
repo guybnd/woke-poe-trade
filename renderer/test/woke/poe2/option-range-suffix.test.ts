@@ -1,9 +1,9 @@
-// Guy's report (21 Dec): a Controlled Metamorphosis didn't show its size. The
-// advanced copy writes the ring size with the list's range after it, "Only
-// affects Passives in Medium-Large Ring(Very Small-Massive)", and nothing in
-// the stat data matched that, so the line was an unknown mod and the price
-// check had no size row. stat-translations.ts reads the line without the range
-// when the stat is a choice (option) stat.
+// Guy's report: a Controlled Metamorphosis didn't show its size. The advanced
+// copy writes the ring size with the list's range after it, "Only affects
+// Passives in Medium-Large Ring(Very Small-Massive)", and nothing in the stat
+// data matched that, so the line was an unknown mod and the price check had no
+// size row. stat-translations.ts reads the line without the range when the
+// stat is a choice (option) stat.
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../../helpers/game-data'

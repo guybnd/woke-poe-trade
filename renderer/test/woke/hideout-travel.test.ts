@@ -204,8 +204,8 @@ describe('sign-in door', () => {
   })
 })
 
-// The door carries the trip (picks H1 B, H2 A, H3 A); the Listed time never
-// changes. The same trade site answers in PoE 1 (trade) and PoE 2 (trade2).
+// The door carries the trip; the Listed time never changes. The same trade
+// site answers in PoE 1 (trade) and PoE 2 (trade2).
 describe('the door', () => {
   const now = 1_700_000_000_000
   const pass = fakeToken({ exp: now / 1000 + 240 })

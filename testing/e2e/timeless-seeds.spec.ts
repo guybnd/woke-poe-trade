@@ -1,6 +1,6 @@
-// The Jewel searcher's Timeless tab (WOKEPOET-1138): it opens on the jewel in
-// your build, lists the best seeds for the stats you want beside the ring they
-// change, and looks their prices up in one trade search. PoE 1 only.
+// The Jewel searcher's Timeless tab: it opens on the jewel in your build,
+// lists the best seeds for the stats you want beside the ring they change, and
+// looks their prices up in one trade search. PoE 1 only.
 import fs from 'fs'
 import path from 'path'
 import type { Route } from '@playwright/test'

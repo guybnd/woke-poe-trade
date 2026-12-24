@@ -1,4 +1,4 @@
-// What a death recap can know, worked out from Client.txt lines and map checks.
+// What can be known about a death, worked out from Client.txt lines and map checks.
 // Pure apart from the shared log parser, so it can be tested on real lines.
 //
 // The game logs "<name> has been slain." and nothing else about a death: no
@@ -7,6 +7,7 @@
 // name and level, and a match says how sure it is.
 import { isFarmedMap } from '../shared/map-areas'
 import { MapRuns, staysInRun } from '../shared/map-runs'
+import { STORY_RULES } from '../session-story/logbook-runs'
 import { parseLogLine, slainName, speakerOf } from '../campaign/log-parse'
 import { lineTime } from '../campaign/log-tail'
 import { formatTimeOfDay } from '../ui/format'
@@ -61,6 +62,9 @@ export interface DeathRecord {
   key: string
   // The map this happened in, side areas included. Null outside maps.
   runKey: string | null
+  // Its row in Sessions, when that's neither: a side area of a logbook run,
+  // which is no map here (session-story/logbook-runs.ts).
+  rowKey?: string
   name: string
   level: number
   // Which death this was in the instance.
@@ -192,6 +196,7 @@ export class DeathTracker {
   private enteredAt = 0
   private returned = false
   private runKey: string | null = null
+  private rowKey: string | undefined
   // This visit's map already went to onMap: PoE 2 logs the zone's name again
   // each time the world map closes.
   private mapSent = false
@@ -200,6 +205,8 @@ export class DeathTracker {
   private readonly visited = new Set<string>()
   // Which map run you're in, side areas included (shared/map-runs.ts).
   private readonly runs: MapRuns
+  // The same with logbooks as runs, as Sessions lists them.
+  private readonly rows = new MapRuns([], STORY_RULES)
 
   constructor (private readonly events: LogEvents, private readonly areas: AreaRules = POE1_AREA_RULES) {
     this.runs = new MapRuns([], { isMap: areas.isMap, staysInRun: areas.staysInRun })
@@ -225,6 +232,8 @@ export class DeathTracker {
       this.returned = step.kind === 'map' ? !step.isNew : this.visited.has(this.key)
       if (step.kind !== 'map') this.visited.add(this.key)
       this.runKey = step.kind === 'map' ? step.key : step.kind === 'side' ? step.runKey : null
+      const row = this.rows.enter(ev.areaId, ev.seed)
+      this.rowKey = !this.runKey && row.kind === 'side' && row.runKey ? row.runKey : undefined
       return
     }
     if (ev?.kind === 'zone') {
@@ -235,9 +244,8 @@ export class DeathTracker {
       }
       return
     }
-    if (ev) return
-    const slain = slainName(line)
-    if (slain) {
+    if (ev?.kind === 'death') {
+      const slain = ev.charName
       if (!this.areaId) return
       // Your own skills speak too, under your name.
       const heard = this.voices.findLast(v => v.name !== slain && at - v.at <= VOICE_WINDOW_MS)
@@ -248,6 +256,7 @@ export class DeathTracker {
         areaId: this.areaId,
         key: this.key,
         runKey: this.runKey,
+        ...(this.rowKey ? { rowKey: this.rowKey } : {}),
         name: this.name || this.areas.name?.(this.areaId) || this.areaId,
         level: this.level,
         sinceEnterMs: Math.max(0, at - this.enteredAt),
@@ -256,54 +265,10 @@ export class DeathTracker {
       })
       return
     }
+    if (ev) return
     const speaker = VOICE_LINE_RE.test(line) ? speakerOf(line) : null
     if (speaker) this.voices = [...this.voices.slice(-5), { name: speaker, at }]
   }
-}
-
-export interface ModDeaths {
-  matcher: string
-  deaths: number
-  maps: number
-  rate: number
-}
-
-export interface ModDeathStats {
-  rows: ModDeaths[]
-  maps: number
-  deaths: number
-  // Deaths per checked map, over all of them.
-  usual: number
-}
-
-const MIN_DEATHS = 2
-
-// Mods that come with more deaths than your usual checked map.
-export function modDeathStats (runs: RunRecord[], deaths: DeathRecord[]): ModDeathStats {
-  const withMods = runs.filter(r => r.mods)
-  const byRun = new Map<string, number>()
-  for (const d of deaths) {
-    if (d.runKey) byRun.set(d.runKey, (byRun.get(d.runKey) ?? 0) + 1)
-  }
-  const mods = new Map<string, { deaths: number, maps: number }>()
-  let total = 0
-  for (const run of withMods) {
-    const died = byRun.get(run.key) ?? 0
-    total += died
-    // A mod twice on one map still counts one map.
-    for (const matcher of new Set(run.mods!.map(m => m.matcher))) {
-      const m = mods.get(matcher) ?? { deaths: 0, maps: 0 }
-      m.deaths += died
-      m.maps += 1
-      mods.set(matcher, m)
-    }
-  }
-  const usual = withMods.length ? total / withMods.length : 0
-  const rows = [...mods]
-    .map(([matcher, m]) => ({ matcher, ...m, rate: m.deaths / m.maps }))
-    .filter(r => r.deaths >= MIN_DEATHS && r.rate > usual)
-    .sort((a, b) => b.rate - a.rate || b.deaths - a.deaths)
-  return { rows, maps: withMods.length, deaths: total, usual }
 }
 
 export function ordinal (n: number): string {
@@ -326,11 +291,4 @@ export function whenText (at: number, now = Date.now()): string {
   const time = formatTimeOfDay(d)
   if (d.toDateString() === new Date(now).toDateString()) return `today ${time}`
   return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time}`
-}
-
-// `noun`: what you check, "map" (PoE 1) or "waystone" (PoE 2).
-export function usualText (usual: number, noun = 'map'): string {
-  if (usual <= 0) return ''
-  const per = 1 / usual
-  return per >= 1.5 ? `1 death in ${Math.round(per)} checked ${noun}s` : `${usual.toFixed(1)} deaths per checked ${noun}`
 }

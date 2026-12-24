@@ -98,8 +98,7 @@ export const MECHANICS: Mechanic[] = [
     scarabs: /Sulphite/,
     tips: [
       'Fossil nodes show their fossil icon on the mine map; detour only for the ones at the top of this list.',
-      'Walls hide extra fossil and resonator chests; flares reveal them from the cart path.',
-      'APT\'s Delve grid widget is still there for marking the map.'
+      'Walls hide extra fossil and resonator chests; flares reveal them from the cart path.'
     ],
     zone: /^Delve|Azurite Mine/i
   },
@@ -128,6 +127,8 @@ export const MECHANICS: Mechanic[] = [
         types: ['Currency'],
         match: /^(Vivid|Primal|Wild) Crystallised Lifeforce$/,
         unit: 100,
+        // The three differ in their first word, which a dock card has room for.
+        rowName: i => i.name.replace(' Crystallised', ''),
         tag: i => LIFEFORCE_COLOUR[i.name]
       },
       { label: 'Sacred lifeforce', types: ['Currency'], match: /^Sacred Crystallised Lifeforce$/ }
@@ -423,7 +424,7 @@ export function priceGroup (group: PriceGroup, items: PriceItem[], leaveOut?: (i
     return { item, chaos: item.chaos * unit, unit, tag: group.tag?.(item), kind: group.itemIcons ? undefined : group.kinds?.find(k => k.id === kind), rowName: group.rowName?.(item) }
   })
   // Live prices first: a league-start estimate (day1) is last league's price,
-  // often far above today's, so it goes under them (Guy, 12 Dec).
+  // often far above today's, so it goes under them.
   rows.sort((a, b) => Number(Boolean(a.item.day1)) - Number(Boolean(b.item.day1)) || b.chaos - a.chaos)
   return rows.slice(0, group.limit ?? 20)
 }

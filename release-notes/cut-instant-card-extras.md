@@ -1,0 +1,1 @@
+- Price check: the quick price card is simpler: the price, what your stack is worth, the graph and the related items. The 0.1 to 1 divine table, the Vaal results on gems, a corpse's spectre and PoE 2's exchange pairs are gone.

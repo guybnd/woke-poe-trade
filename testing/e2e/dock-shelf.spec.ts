@@ -1,7 +1,7 @@
-// The icon row's message shelf (Guy's picks, 21 Dec 2026): messages go in one
-// strip under the row (above it when the row is low), so the icons never move;
-// two lines then "+N more"; each counts down and closes with its x. The
-// Campaign step is a steady line there, hidden for this run or always.
+// The icon row's message shelf: messages go in one strip under the row (above
+// it when the row is low), so the icons never move; two lines then "+N more";
+// each counts down and closes with its x. The Campaign step is a steady line
+// there, hidden for this run or always.
 import { test, expect, logFixture } from './harness'
 import type { Overlay } from './harness'
 
@@ -34,10 +34,11 @@ for (const game of ['poe1', 'poe2'] as const) {
     const after = await box(overlay, 'trade')
     expect(after.width).toBe(before.width)
     expect(after.x).toBe(before.x)
-    // Under the row.
+    // Above the row, which is at the bottom of the screen.
     const shelf = overlay.page.locator('[data-dock-shelf]')
-    await expect(shelf).toHaveAttribute('data-side', 'below')
-    expect((await shelf.boundingBox())!.y).toBeGreaterThan(after.y + after.height)
+    await expect(shelf).toHaveAttribute('data-side', 'above')
+    const s = (await shelf.boundingBox())!
+    expect(s.y + s.height).toBeLessThan(after.y)
     await overlay.snap(`${game} message shelf two offers`)
 
     // The x closes one line, and it stays closed.
@@ -60,18 +61,18 @@ test('three messages: two show, then "+1 more" opens the rest', async ({ overlay
   await expect(lines).toHaveCount(3)
 })
 
-test('a low row gets the shelf above it', async ({ overlay }) => {
+test('a high row gets the shelf under it', async ({ overlay }) => {
   await overlay.boot({
     widgets: [TRADE],
-    patch: (config) => { config.woke.dock = { x: 30, y: 85, vertical: false, peeks: true, noPeek: [], hidden: [], dismissed: {} } }
+    patch: (config) => { config.woke.dock = { x: 30, y: 4, vertical: false, peeks: true, noPeek: [], hidden: [], dismissed: {} } }
   })
   await overlay.log(upTo('Kaltenhalt: Hi, I would like to buy your Headhunter'))
   const shelf = overlay.page.locator('[data-dock-shelf]')
-  await expect(shelf).toHaveAttribute('data-side', 'above')
+  await expect(shelf).toHaveAttribute('data-side', 'below')
   const icon = await box(overlay, 'trade')
   const s = (await shelf.boundingBox())!
-  expect(s.y + s.height).toBeLessThan(icon.y)
-  await overlay.snap('message shelf above a low row')
+  expect(s.y).toBeGreaterThan(icon.y + icon.height)
+  await overlay.snap('message shelf under a high row')
 })
 
 test('poe1: the pinned step is a steady shelf line, hidden for this run from its x', async ({ overlay, fakeApp }) => {

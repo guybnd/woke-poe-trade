@@ -1,5 +1,5 @@
 // Base ranks: What's new's Show me asks the editor to open it. The drag and
-// drop itself is gear-drop.ts.
+// drop itself is BaseRanks.vue's.
 import { ref } from 'vue'
 
 // What's new's Show me: opens the editor on its Base ranks tab. The reader
@@ -19,6 +19,10 @@ export function takeRanksAsk (reader: keyof typeof seen): boolean {
   seen[reader] = gearRanksAsk.value
   return true
 }
+
+// What's new's Show me for extra scores: Base ranks opens a class.
+export const baseExtraAsk = ref(0)
+export function askBaseExtra () { baseExtraAsk.value = Date.now(); askGearRanks() }
 
 // What's new's Show me for the rare Legend: the Rare gear tab opens its fold
 // when it's asked within a few seconds.

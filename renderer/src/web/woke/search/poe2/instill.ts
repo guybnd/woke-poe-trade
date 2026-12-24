@@ -10,7 +10,7 @@ import { shallowRef } from 'vue'
 import { loadPoe2PassiveTreeFile } from '@/assets/data/poe2/passive-tree'
 import { poe2Passives } from '../lookups/tree'
 import type { Passive } from '../lookups/tree'
-import { anointListLookup, anointRecipes, recipeCost } from '../lookups/anoint-list'
+import { anointListLookup, anointRecipes } from '../lookups/anoint-list'
 import type { AnointGame } from '../lookups/anoint-list'
 import type { Lookup } from '../lookups/types'
 import type { Poe2SearchProvider } from './registry'
@@ -36,10 +36,6 @@ export function shortEmotion (name: string): string {
   if (!m) return name
   const grade = [m[1]?.trim(), m[2]].filter(Boolean).join(' ')
   return grade ? `${m[3]} (${grade})` : m[3]
-}
-
-export function anointCost (a: Anoint, price: (name: string) => number | null): number | null {
-  return recipeCost(a.emotions, price)
 }
 
 export const ANOINT_GROUP = 'Instilling'

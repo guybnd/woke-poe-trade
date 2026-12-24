@@ -1,6 +1,6 @@
 // Game art for a map number (Atlas drops, rarity, pack size, more-X), as
 // WIcon props: the mod list's column heads and the Rewards table use the same
-// art (Guy's picks, map mods polish 2026-12-19).
+// art.
 import { MAP_NUMBER_ICONS } from '../ui/game-icons'
 import type { BonusKey } from './bonuses'
 import type { MinStat } from './regex'

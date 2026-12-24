@@ -25,7 +25,7 @@ const TITLES: Record<CorruptedFilter, string> = {
 </script>
 
 <style module>
-/* The plain look; the game look reskins .w-skin-chip (ui/controls.css). */
+/* Sizes; ui/controls.css draws .w-skin-chip over them. */
 .btn {
   display: inline-flex;
   align-items: center;

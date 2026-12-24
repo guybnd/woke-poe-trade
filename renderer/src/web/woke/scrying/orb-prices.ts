@@ -3,7 +3,7 @@
 // one row per map area, since 3.30): the Scrying window shows that at once
 // (scry.ts orbQuote) and looks an area up on trade only on a click, spaced
 // like Boss runs' lookups.
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { ITEM_BY_REF } from '@/assets/data'
 import type { TradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import { createTradePrices, quoteFromListings, SHOW_MS } from '../shared/trade-quotes'

@@ -2,7 +2,7 @@
 // (lookups/card-drops.ts, nightmare.ts): a map's name or its boss's
 // ("burial bog", "grudgelash") gives the map: its boss fights, a unique map's
 // rules, whether it's a Precursor Tower, and your runs of it this league
-// (Session story). "unique maps" lists the unique maps. Plain functions, so
+// (Sessions). "unique maps" lists the unique maps. Plain functions, so
 // tests read them; maps.ts is the provider.
 import { matchRank } from '../search'
 import { agoPhrase } from '../../ui/format'
@@ -60,7 +60,7 @@ export function runsOf (m: MapInfo, byMap: Map<string, MapRuns>): MapRuns | unde
 export const MAP_GROUP = 'Maps'
 const poe2dbUrl = (name: string) => `https://poe2db.tw/us/${encodeURIComponent(name.replace(/ /g, '_'))}`
 
-// `runs`: null when Session story's maps aren't read (or it's off).
+// `runs`: null when Sessions' maps aren't read (or it's off).
 export function mapCard (m: MapInfo, runs: MapRuns | undefined | null): LookupCard {
   const sections: LookupSection[] = []
   const facts = [

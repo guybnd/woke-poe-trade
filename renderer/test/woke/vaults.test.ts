@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { nightmareMapsFor, rewardIcon, rewardPrice, topReward, typicalPick, vaultForFragment, vaultForNightmare, vaultsGiving } from '@/web/woke/vaults/vaults'
+import { nightmareMapsFor, rewardIcon, rewardPrice, typicalPick, vaultForFragment, vaultForNightmare, vaultsGiving } from '@/web/woke/vaults/vaults'
 import type { Vault, VaultTable } from '@/web/woke/vaults/vaults'
 import { vaultLookup } from '@/web/woke/search/lookups/vaults'
 import { nightmareLookup } from '@/web/woke/search/lookups/nightmare'
@@ -97,8 +97,7 @@ describe('prices and the typical pick', () => {
     expect(typicalPick({ ...v, rewards: [{ text: 'b', kind: 'c' }] }, () => null)).toBeNull()
   })
 
-  it('puts Reflecting Mist at the top of the Scholar’s Vault', () => {
-    expect(topReward(vault("Scholar's Vault"), price)?.reward.text).toBe('Reflecting Mist')
+  it('prices the Scholar’s Vault’s pick over 100c', () => {
     expect(typicalPick(vault("Scholar's Vault"), price)!).toBeGreaterThan(100)
   })
 })
@@ -167,7 +166,7 @@ describe('search', () => {
     expect(lookup("arkhon's vault", ctx)[0].sections[0].label!.startsWith("Arkhon's Vault")).toBe(true)
     expect(lookup('zea', ctx)).toEqual([])
     expect(vaultLookup(null)('vault', ctx)).toEqual([])
-    // No spawn rate: it depends on how you play (Guy, 2026-11-21).
+    // No spawn rate: it depends on how you play.
     expect(JSON.stringify(card)).not.toMatch(/\d+% of/)
   })
 

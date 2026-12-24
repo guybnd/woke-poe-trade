@@ -1,10 +1,13 @@
-// Guy's price audit (2026-11-28): Loot rows priced from poe.ninja data the
-// filter used to skip (flasks by item level, Chronicles by room, the Sanctum
-// relics), and an honest "no price" where there's none.
+// Guy's price audit: Loot rows priced from poe.ninja data the filter used to
+// skip (flasks by item level, Chronicles by room, the Sanctum relics), and
+// an honest "no price" where there's none.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { ownBaseText } from '@/web/woke/loot-filter/own-base'
-import { currencyItems, defaultCurrency, forcedHidden, scaled, stacksFor } from '@/web/woke/loot-filter/currency-weights'
+import { currencyItems } from '@/web/woke/loot-filter/priced-rows'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { forcedHidden, stacksFor } from '@/web/woke/loot-filter/loot-steps'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
 import { dropLookup } from '@/web/woke/loot-filter/economy'
 import { RETIRED } from '@/web/woke/loot-filter/own-rules'
 import { loadOwnTables, ownTables } from '@/web/woke/loot-filter/own-lists'

@@ -40,18 +40,17 @@ test('the card closes when the game takes focus, even with the mouse still on th
   await expect(card).toHaveCount(0)
 })
 
-test('clicking a ? inside a radio label does not pick that radio', async ({ overlay }) => {
-  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F' }] })
+test('clicking a ? inside a label does not go to its field', async ({ overlay }) => {
+  await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-campaign' }] })
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
-  await settings.getByRole('button', { name: /Loot filter/ }).first().click()
-  const overwrite = settings.locator('label', { hasText: 'Overwrite the NeverSink file' })
-  await expect(overwrite).toBeVisible()
-  await overwrite.getByRole('img').click()
-  await expect(overlay.page.getByRole('tooltip')).toContainText('Keeps your in-game filter choice')
-  await expect(overwrite.locator('input')).not.toBeChecked()
-  await overwrite.locator('input').click()
-  await expect(overwrite.locator('input')).toBeChecked()
+  await settings.getByRole('button', { name: /Campaign/ }).first().click()
+  const row = settings.locator('label', { hasText: 'Finished steps on the card' })
+  await row.getByRole('img').click()
+  await expect(overlay.page.getByRole('tooltip')).toContainText('Shown faded above the current step')
+  await expect(row.locator('input')).not.toBeFocused()
+  await row.locator('input').click()
+  await expect(row.locator('input')).toBeFocused()
 })
 
 test('a long ? reads as a lead line and bullets, with bold names and boxed keys', async ({ overlay }) => {

@@ -370,10 +370,10 @@ export interface AreaMove {
   to: string
 }
 
-// The step after an area change, given the town trip it may end (Guy's PoE 2
-// log, 2026-12-12: a portal home from Ogham Manor's first floor jumped to Act
-// 2's "Hooded One: Vastiri Outskirts", and going back in left it there).
-// When the zone is the route's next stop anyway, the move forward stands.
+// The step after an area change, given the town trip it may end (a portal
+// home from Ogham Manor's first floor jumped to Act 2's "Hooded One: Vastiri
+// Outskirts", and going back in left it there). When the zone is the route's
+// next stop anyway, the move forward stands.
 export function stepAfterTrip (m: AreaMove, trip: TownTrip | undefined): number {
   return trip && m.to === trip.area && m.step === m.prev ? trip.step : m.step
 }
@@ -391,10 +391,10 @@ export function nextTownTrip (m: AreaMove, trip: TownTrip | undefined, data: Rou
 
 // PoE 2's acts that are a plain zone list (no guide steps yet: Acts 5 and 6
 // at 1.0's launch). Their zones can be played in any order, so entering one
-// ticks that zone's step only (Guy's pick): `done` keeps it, and the route
-// moves on only when it was the current step, then past steps ticked before.
-// LOOKAHEAD isn't used here. null: not a zone of a listed act (a town, or a
-// guided act), for advanceOnEnter.
+// ticks that zone's step only: `done` keeps it, and the route moves on only
+// when it was the current step, then past steps ticked before. LOOKAHEAD
+// isn't used here. null: not a zone of a listed act (a town, or a guided
+// act), for advanceOnEnter.
 export function enterListedZone (route: Route, current: number, areaId: string, data: RouteData, listedActs: readonly number[], done: readonly number[]): { step: number, done: number[] } | null {
   if (!listedActs.length) return null
   const row = data.areas[areaId]
@@ -496,11 +496,24 @@ export function resyncTo (route: Route, areaId: string): number {
 }
 
 // A saved step from before Acts 5 and 6 were on the route, or were laid out
-// another way: past Act 4 it's the last zone's step, else Act 5's first.
-export function stepInLateActs (route: Route, step: number, areaId: string): number {
+// another way: past Act 4 it's the last zone's step, else the start of its act
+// (a zone the guide only names, Asala's Dream), else Act 5's first.
+export function stepInLateActs (route: Route, step: number, areaId: string, act: number | null = null): number {
   const from = route.actStarts.get(5)
   if (from == null || step <= from) return step
-  return Math.max(from, resyncTo(route, areaId))
+  return Math.max(from, resyncTo(route, areaId) || (route.actStarts.get(act ?? 0) ?? 0))
+}
+
+// A saved step on a route that got new steps: the nearest one taken in the
+// zone you were last in, or the same number when the route has none there.
+export function stepNear (route: Route, step: number, areaId: string): number {
+  let best = step
+  let off = Infinity
+  for (const s of route.steps) {
+    const d = Math.abs(s.index - step)
+    if (s.areaBefore === areaId && d < off) { best = s.index; off = d }
+  }
+  return best
 }
 
 export function actOfArea (areaId: string, data: RouteData): number | null {

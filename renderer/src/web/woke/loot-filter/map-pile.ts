@@ -1,9 +1,9 @@
-// The Maps page's sample pile (Guy 2026-11-28): every kind of map a player
-// meets in red maps, not only the priced ones. Normal maps of every tier
-// (mostly high), Originator maps, blighted and blight-ravaged, Nightmare,
-// Vaal Temple, guardian and citadel maps, Valdo maps, and maps with the
-// rare-only content mods, corrupted implicits or 8 mods. Each is an ItemFacts
-// the matcher runs through the filter as it is now.
+// The Maps page's sample pile: every kind of map a player meets in red maps,
+// not only the priced ones. Normal maps of every tier (mostly high),
+// Originator maps, blighted and blight-ravaged, Nightmare, Vaal Temple,
+// guardian and citadel maps, Valdo maps, and maps with the rare-only content
+// mods, corrupted implicits or 8 mods. Each is an ItemFacts the matcher runs
+// through the filter as it is now.
 import type { FilterRarity, ItemFacts } from './item-facts'
 
 export interface MapDrop {

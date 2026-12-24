@@ -1,12 +1,13 @@
-// The Loot page's rows (loot-page.ts, 2026-12-23): kept between visits, so
-// opening the page again doesn't work them out again. Kept rows must be the
-// same objects while nothing moved, and exactly what a fresh page gives after
-// anything they come from has. Both games (here for the PoE 2 helpers).
+// The Loot page's rows (loot-page.ts): kept between visits, so opening the
+// page again doesn't work them out again. Kept rows must be the same objects
+// while nothing moved, and exactly what a fresh page gives after anything
+// they come from has. Both games (here for the PoE 2 helpers).
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, reactive, ref, shallowRef, watchEffect } from 'vue'
 import { alwaysLists, alwaysOf } from '@/web/woke/loot-filter/always-on'
-import { currencyItems, defaultCurrency } from '@/web/woke/loot-filter/currency-weights'
-import type { LootKind } from '@/web/woke/loot-filter/currency-weights'
+import { currencyItems } from '@/web/woke/loot-filter/priced-rows'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import type { LootKind } from '@/web/woke/loot-filter/loot-sections'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { lootPage } from '@/web/woke/loot-filter/loot-page'

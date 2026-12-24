@@ -1,5 +1,5 @@
-// Real poe.ninja rows (Covens, 2026-12-20) for the PoE 1 price picks: imbued
-// gems (ImbuedGem), Scrying Orbs by map area (ScryingOrb), Screams of the
+// Real poe.ninja rows (Covens) for the PoE 1 price picks: imbued gems
+// (ImbuedGem), Scrying Orbs by map area (ScryingOrb), Screams of the
 // Desiccated by shrine buff (ShrineBelt) and Vaal transfigured gems
 // (SkillGem). A lookup that answers like Prices.ts findPriceByQuery /
 // findPricesByName, by namespace.

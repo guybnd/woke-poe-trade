@@ -1,13 +1,17 @@
-// Uniques on the Loot tab (Guy's picks, 2026-11-27): a base is priced by the
-// most valuable unique that drops on it, folded by NeverSink's tier kinds,
-// with NeverSink's special rules (corrupted implicits, links) kept above the
-// priced ones and boss-only bases Always.
+// Uniques on the Loot tab: a base is priced by the most valuable unique that
+// drops on it, folded by NeverSink's tier kinds, with NeverSink's special
+// rules (corrupted implicits, links) kept above the priced ones and
+// boss-only bases Always.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { CURRENCY_TYPE, applyCurrency, currencyItems, defaultCurrency, kindOf, sectionMode, stacksFor } from '@/web/woke/loot-filter/currency-weights'
+import { CURRENCY_TYPE, defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { applyCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { currencyItems } from '@/web/woke/loot-filter/priced-rows'
+import { kindOf, sectionMode } from '@/web/woke/loot-filter/loot-sections'
+import { stacksFor } from '@/web/woke/loot-filter/loot-steps'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { neverSink } from '../helpers/neversink'
 

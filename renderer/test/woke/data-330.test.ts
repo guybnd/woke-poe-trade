@@ -1,5 +1,5 @@
-// 3.30 item and stat data from the trade site (WOKEPOET-154): reworded mods
-// and new items are read by the parser.
+// 3.30 item and stat data from the trade site: reworded mods and new items
+// are read by the parser.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { parseClipboard } from '@/parser'
 import { pobItemText } from '@/web/woke/pob-builds/item-text'

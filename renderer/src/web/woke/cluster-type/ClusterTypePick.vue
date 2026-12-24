@@ -1,6 +1,6 @@
 <template>
-  <!-- woke: a cluster jewel's title picks the size and type to search (Guy's pick C).
-       Picking never searches: the Search button lights up for it. -->
+  <!-- woke: a cluster jewel's title picks the size and type to search. Picking never
+       searches: the Search button lights up for it. -->
   <div class="w-ctp" data-cluster-type>
     <button type="button" class="filter-name-label w-ctp-title" :data-rarity="item.rarity"
       :aria-expanded="open" aria-haspopup="listbox"
@@ -42,7 +42,7 @@ import { CLUSTER_SIZES, applyClusterType, clusterTypes, currentType, enchantRow,
 
 const props = defineProps<{ item: ParsedItem, filters: ItemFilters, stats: FilterOrGroup[], ownSize: ClusterSize }>()
 
-// Each size tab carries its jewel's art (Guy's pick A, jewel polish).
+// Each size tab carries its jewel's art (jewel polish).
 const ART = Object.fromEntries(CLUSTER_SIZES.map(s => [s, itemArt({ name: `${s} Cluster Jewel` })])) as Record<ClusterSize, string | null>
 
 // The copied jewel's type, and the size searched now. Both are kept with the

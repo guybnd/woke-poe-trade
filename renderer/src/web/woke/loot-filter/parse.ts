@@ -204,7 +204,7 @@ export const EDITOR_GROUPS: Record<string, string> = {
   'woke->weights': 'Rare weights',
   'woke->currency': 'Currency weights',
   // Our own filter's skeleton (own-base.ts OWN_REST_TYPE): read "Woke › The
-  // rest" on Alt+F, the code's name (Guy 2026-12-15).
+  // rest" on Alt+F, the code's name.
   'woke->rest': 'Everything else'
 }
 
@@ -216,13 +216,6 @@ export function ruleLabel (type: string | null, tier: string | null): string {
     ? (type.slice(UNTAGGED_PREFIX.length) || 'Rule')
     : groupLabel(type))
   return tier && !tier.startsWith('#') && type !== 'woke->own' ? `${group} › ${tierLabel(tier)}` : group
-}
-
-// A tier's name for a person: an own rule goes by its item, an untagged rule
-// has no name.
-export function tierName (b: Pick<FilterBlock, 'tier' | 'editId' | 'conditions'>): string {
-  if (b.editId != null) return b.conditions.find(c => c.key === 'BaseType')?.values[0] ?? 'own rule'
-  return !b.tier || b.tier.startsWith('#') ? 'Rule' : tierLabel(b.tier)
 }
 
 export function parseFilter (source: string): FilterDoc {

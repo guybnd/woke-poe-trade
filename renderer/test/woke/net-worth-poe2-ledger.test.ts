@@ -1,7 +1,7 @@
-// PoE 2 Net worth as PoE 1's window (poe2-ledger.ts, pick A 2026-12-17):
-// real PoE 2 items from a public-tab sync (icons as the trade site sends
-// them) grouped into item table lines, Where it is kinds, the per-sync
-// history's chart points, Since last sync and Per hour's read points.
+// PoE 2 Net worth as PoE 1's window (poe2-ledger.ts): real PoE 2 items from
+// a public-tab sync (icons as the trade site sends them) grouped into item
+// table lines, Where it is kinds, the per-sync history's chart points,
+// Since last sync and Per hour's read points.
 import { describe, it, expect } from 'vitest'
 import { categoryOfKind, iconPath, kindOf, lineKey, poe2Ledger, pointOf, readPointsOf, seriesOf, sinceLastSync } from '@/web/woke/net-worth/poe2-ledger'
 import type { Poe2HistoryPoint } from '@/web/woke/net-worth/poe2-ledger'

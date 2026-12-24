@@ -1,10 +1,10 @@
-// What a unique base can be (Guy 2026-11-28, layout A 2026-11-30): every
-// unique on it with its chance, price and the step that price gets, and the
-// average the filter prices it by between them, at its price. One list for
-// the Alt+F card and the Loot tab's row panel.
+// What a unique base can be (layout A 2026-11-30): every unique on it with
+// its chance, price and the step that price gets, and the average the
+// filter prices it by between them, at its price. For the Loot tab's row
+// panel.
 import { DROP_WEIGHT } from './economy'
 import type { DropUnique } from './economy'
-import type { CStep } from './currency-weights'
+import type { CStep } from './currency-settings'
 
 export interface CanBe {
   key: string
@@ -37,7 +37,7 @@ export function canBeRows (list: readonly DropUnique[], avg: number, mult: numbe
   const drops = rows.filter(u => !u.noDrop).sort((a, b) => b.chaos - a.chaos)
   const rest = rows.filter(u => u.noDrop).sort((a, b) => Number(Boolean(b.boss)) - Number(Boolean(a.boss)) || b.chaos - a.chaos)
   // One unique in the average is its own price: no Average row to repeat it
-  // (Guy 2026-12-16, the Briskwrap card).
+  // (the Briskwrap card).
   if (rows.filter(r => r.counted && !r.noDrop).length === 1) return [...drops, ...rest]
   const at = drops.findIndex(u => u.chaos < avg)
   drops.splice(at < 0 ? drops.length : at, 0, { key: '~avg', avg: true, name: '', chaos: avg, step: stepAt(avg), chance: '', counted: true, chase: false, out: false })

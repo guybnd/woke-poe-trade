@@ -41,6 +41,62 @@ describe('graphics-card drawing default', () => {
   })
 })
 
+describe('stash reader (Net worth) default', () => {
+  const config = (widgets: string[]) => {
+    fs.mkdirSync(path.dirname(prefsFile()), { recursive: true })
+    fs.writeFileSync(path.join(path.dirname(prefsFile()), 'config.json'), JSON.stringify({ widgets: widgets.map((wmType, i) => ({ wmId: i + 1, wmType })) }, null, 2))
+  }
+  beforeEach(() => {
+    process.env.WOKE_FAKE_USER_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-prefs-'))
+  })
+
+  it('is on for a fresh install, not signed in', async () => {
+    expect((await load()).appPrefs()).toMatchObject({ stashReader: true, stashReaderChosen: false, stashSignedIn: false, poe2StashSync: false })
+  })
+
+  it('turns on for an older file that only holds the old default', async () => {
+    write({ autoUpdate: true, stashReader: false })
+    config(['woke-search'])
+    expect((await load()).appPrefs()).toMatchObject({ stashReader: true, stashSignedIn: false })
+  })
+
+  it('stays off for a player who had it on once and turned it off', async () => {
+    write({ autoUpdate: true, stashReader: false })
+    config(['woke-search', 'woke-net-worth'])
+    expect((await load()).appPrefs().stashReader).toBe(false)
+  })
+
+  it('a player who had it on keeps it, signed in or not', async () => {
+    write({ stashReader: true })
+    expect((await load()).appPrefs()).toMatchObject({ stashReader: true, stashReaderChosen: true, stashSignedIn: true })
+  })
+
+  it('opening Net worth after the update is not taken for turning it off', async () => {
+    write({ autoUpdate: true, stashReader: false })
+    expect((await load()).appPrefs().stashReader).toBe(true)
+    config(['woke-net-worth'])
+    expect((await load()).appPrefs().stashReader).toBe(true)
+  })
+
+  it("off stays off while config.json can't be read, and is asked again at the next start", async () => {
+    write({ autoUpdate: true, stashReader: false })
+    const at = path.join(process.env.WOKE_FAKE_USER_DATA!, 'apt-data', 'config.json')
+    fs.mkdirSync(at)
+    expect((await load()).appPrefs().stashReader).toBe(false)
+    fs.rmdirSync(at)
+    config(['woke-search'])
+    expect((await load()).appPrefs().stashReader).toBe(true)
+  })
+
+  it('off stays off across starts', async () => {
+    (await load()).setAppPrefs({ stashReader: false })
+    const again = await load()
+    expect(again.appPrefs().stashReader).toBe(false)
+    again.setAppPrefs({ autoUpdate: false })
+    expect((await load()).appPrefs().stashReader).toBe(false)
+  })
+})
+
 // The player's choices, in each game: a file that can't be read is never
 // replaced with the defaults.
 describe('a preferences file that cannot be read', () => {
@@ -90,8 +146,8 @@ describe('a preferences file that cannot be read', () => {
       const p = await load()
       p.setAppPrefs({ crashPrompt: false })
       vi.restoreAllMocks()
-      const next = p.setAppPrefs({ claudeLink: true })
-      expect(next).toMatchObject({ ...MINE[game], crashPrompt: false, claudeLink: true })
+      const next = p.setAppPrefs({ alwaysAdmin: true })
+      expect(next).toMatchObject({ ...MINE[game], crashPrompt: false, alwaysAdmin: true })
       expect(p.appPrefs()).toEqual(next)
       expect(onDisk()).toEqual(next)
     })

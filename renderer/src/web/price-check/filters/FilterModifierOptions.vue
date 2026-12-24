@@ -3,7 +3,7 @@
     [$style.filterChecked]: !filter.disabled,
     [$style.alwaysChecked]: (showChecked === 'always')
   }]">
-    <!-- woke: in Tooltip lines the game's own chips, the picked one lit (Guy, 2026-12-16). -->
+    <!-- woke: on the list's rows the game's own chips, the picked one lit. -->
     <button v-for="option of options" :key="option.value" type="submit"
       @click="handleOptionClick($event, option.value)"
       :class="poe

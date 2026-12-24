@@ -1,6 +1,6 @@
-// A captured beast's poe.ninja row is its name, unique beasts too (Discord,
-// 2026-12-02): Black Mórrigan parsed as a unique had no row, so it skipped the
-// instant card that Wild Brambleback got and opened the trade window.
+// A captured beast's poe.ninja row is its name, unique beasts too (Discord):
+// Black Mórrigan parsed as a unique had no row, so it skipped the instant card
+// that Wild Brambleback got and opened the trade window.
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { loadGameData, fixture, parseItem } from '../helpers/game-data'
 

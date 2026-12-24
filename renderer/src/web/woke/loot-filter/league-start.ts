@@ -1,10 +1,9 @@
-// League start mode (Guy's pick A on the NeverSink gap page, 2026-12-01,
-// WOKEPOET-860): in a new league's first 3 days poe.ninja's prices are thin
-// and jump around, so the Loot tab shows every currency and fragment (at
-// least Small) and Strictness goes no stricter than Semi-strict. It turns
-// itself off at 3 days, or sooner once poe.ninja's currency prices have
-// settled, or when you turn it off for the league. PoE 1 only: PoE 2's loot
-// filter is its own tool (loot-filter/poe2).
+// League start mode (Guy's pick A on the NeverSink gap page): in a new
+// league's first 3 days poe.ninja's prices are thin and jump around, so the
+// Loot tab shows every currency and fragment (at least Small) and
+// Strictness goes no stricter than Semi-strict. It turns itself off at 3
+// days, or sooner once poe.ninja's currency prices have settled, or when
+// you turn it off for the league. PoE 1 only.
 import type { PriceItem } from '../market/types'
 
 export const START_DAYS = 3

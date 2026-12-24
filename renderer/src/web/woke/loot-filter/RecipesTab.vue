@@ -1,7 +1,7 @@
 <template>
-  <!-- Vendor recipes on the Loot tab (Guy's pick A, 2026-11-28): one row per
-       recipe, Off or the step its items show at in maps. By price (the
-       default) follows what the vendor gives; a step picked by hand wins. -->
+  <!-- Vendor recipes on the Loot tab: one row per recipe, Off or the step its
+       items show at in maps. By price (the default) follows what the vendor
+       gives; a step picked by hand wins. -->
   <div :class="$style.wrap" class="w-scroll" data-loot-recipes>
     <div :class="$style.top">
       <WToggle v-model="c.on">Prices decide endgame loot</WToggle>
@@ -30,8 +30,11 @@ import { formatPrice } from '../ui/format'
 import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
 import { cssColour } from './label-style'
 import LabelPreview from './LabelPreview.vue'
-import { CSTEP_NAMES, RECIPES, currencyFullLook, recipePicked, recipeStep, recipeWorth, scaled, setRecipeStep } from './currency-weights'
-import type { CStep } from './currency-weights'
+import { CSTEP_NAMES } from './currency-settings'
+import { RECIPES, recipePicked, recipeStep, recipeWorth, setRecipeStep } from './loot-recipes'
+import { currencyFullLook } from './loot-looks'
+import { scaled } from './loot-strictness'
+import type { CStep } from './currency-settings'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
 
@@ -39,12 +42,11 @@ const props = defineProps<{ store: LootFilterStore, config: LootFilterWidget }>(
 const c = computed(() => props.config.presets.currency)
 const INFO = `Items worth vendoring for currency, shown in maps (area level 68+).
 - By price: the step the reward's price reaches, like that currency's own.
-- Pick a step to set it by hand. Off leaves the item to NeverSink.
-- R-G-B Off also stops NeverSink's chromatic rules in maps.
-- Equipment and NeverSink's valuable rules come first, so a recipe never makes a better item quieter.
+- Pick a step to set it by hand. Off leaves the item to the filter's plain rules.
+- Equipment and the valuable rules come first, so a recipe never makes a better item quieter.
 - While levelling, the presets (6 sockets, vendor quality) still decide.`
-// One button per recipe (Guy's audit R1, 2026-11-29): By price, Off or a
-// step, drawn in that step's look; a click opens the list.
+// One button per recipe: By price, Off or a step, drawn in that step's
+// look; a click opens the list.
 function stepCss (s: CStep) {
   const look = currencyFullLook(s, 'other', c.value)
   const border = look.border ? cssColour(look.border) : 'transparent'
@@ -65,7 +67,7 @@ function chaosText (v: number): string {
   return formatPrice(v)
 }
 const note = computed(() => {
-  if (!c.value.on) return 'Off: presets and NeverSink decide recipe items.'
+  if (!c.value.on) return 'Off: presets and the filter\'s plain rules decide recipe items.'
   const on = rows.value.filter(r => r.step).length
   return `${on} of ${rows.value.length} recipes show in maps.`
 })

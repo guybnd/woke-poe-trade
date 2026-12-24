@@ -3,27 +3,28 @@
     :hotkey="config.hotkey" :busy="view === 'sales' ? salesReading : view === 'listed' ? listedReading : status?.running === true" :stale="view === 'sales' ? !!salesError : view === 'listed' ? false : !!status?.error && !!v">
     <template #actions>
       <!-- The read's age is in the footer: beside the title it ran into the game look's plaque. -->
-      <WButton v-if="view === 'listed'" size="sm" icon="fas fa-sync-alt" :disabled="listedReading || !salesLeague" title="Read your Faustus listings: one trade search" @click="refreshListed">Refresh</WButton>
-      <WButton v-else-if="view === 'sales'" size="sm" icon="fas fa-sync-alt" :disabled="salesReading" :title="salesReadLine ? `Sales ${salesReadLine}` : undefined" @click="refreshSales">Refresh</WButton>
-      <WButton v-else size="sm" icon="fas fa-sync-alt" :disabled="status?.running || showPicker" :title="readLine ? `Stash ${readLine}` : undefined" @click="refresh">Refresh</WButton>
+      <WButton v-if="view === 'listed'" size="sm" icon="fas fa-sync-alt" :disabled="listedReading || !salesLeague || asking" title="Read your Faustus listings: one trade search" @click="refreshListed">Refresh</WButton>
+      <WButton v-else-if="view === 'sales'" size="sm" icon="fas fa-sync-alt" :disabled="salesReading || asking" :title="salesReadLine ? `Sales ${salesReadLine}` : undefined" @click="refreshSales">Refresh</WButton>
+      <WButton v-else size="sm" icon="fas fa-sync-alt" :disabled="status?.running || showPicker || asking" :title="readLine ? `Stash ${readLine}` : undefined" @click="refresh">Refresh</WButton>
       <WButton v-if="view !== 'sales' && view !== 'listed'" size="sm" variant="ghost" icon="fas fa-layer-group" title="Choose which tabs to read" aria-label="Choose which tabs to read" :disabled="!status?.account || status?.running" @click="picking = true" />
       <WButton size="sm" variant="ghost" icon="fas fa-sliders-h" title="Sections to show" aria-label="Sections to show" @click="openSections" />
     </template>
-    <!-- Your stash or your sales (pick C), as window tabs: in the title bar the
-         switch ran under the game look's title plaque. -->
+    <!-- Your stash or your sales, as window tabs: in the title bar the switch
+         ran under the game look's title plaque. -->
     <template #tabs>
       <WTabs v-model="view" :options="VIEW_OPTIONS" />
     </template>
-    <template v-if="view === 'sales' && salesError" #banner>
+    <template v-if="view === 'sales' && salesError && !asking" #banner>
       <WBanner :tone="salesError?.kind === 'rate-limited' ? 'warn' : 'error'">{{ salesErrorLine }}</WBanner>
     </template>
-    <template v-else-if="view !== 'sales' && view !== 'listed' && status?.error && !showPicker" #banner>
+    <template v-else-if="view !== 'sales' && view !== 'listed' && status?.error && !showPicker && !asking" #banner>
       <WBanner :tone="status?.error?.kind === 'rate-limited' ? 'warn' : 'error'">{{ errorLine }}</WBanner>
     </template>
 
-    <!-- Listed at Faustus and not sold yet (pending.ts, pick B). -->
+    <!-- Listed at Faustus and not sold yet (pending.ts). -->
     <div v-if="view === 'listed'" :class="$style.body">
       <WEmpty v-if="!salesLeague" icon="fas fa-store">Pick a league under Settings › Game & league.</WEmpty>
+      <SignInPrompt v-else-if="asking" text="Sign in to pathofexile.com to see your Faustus listings." />
       <ListedView v-else :wm-id="config.wmId" :league="salesLeague" :divine="divine" :stale-days="config.staleDays" :auto="config.listedAuto !== false"
         @stale-days="config.staleDays = $event" @auto="config.listedAuto = $event" @refresh="refreshListed" />
       <div :class="$style.foot">
@@ -32,7 +33,7 @@
       </div>
     </div>
     <div v-else-if="view === 'sales'" :class="$style.body">
-      <WEmpty v-if="!status?.account && !sales.length" icon="fas fa-coins">Sign in under Settings › Game & league, then press Refresh.</WEmpty>
+      <SignInPrompt v-if="asking" text="Sign in to pathofexile.com to see your sales." />
       <SalesView v-else :divine="divine" @refresh="refreshSales" :range="config.salesRange" @range="config.salesRange = $event" :sort="config.salesSort" @sort="config.salesSort = $event" />
       <div :class="$style.foot">
         <FootCue icon="fas fa-info-circle" text="Last 100 sales" tip="pathofexile.com sends your last 100 sales; older ones stay here once read" />
@@ -43,11 +44,12 @@
       <RunsView :league="runLeague" :divine="divine" :points="ledger.points" :diffs="ledger.diffs" :lines="v.lines" :tips="tips" :from="runFrom" @clear-from="runFrom = null" />
     </div>
     <TabPicker v-else-if="showPicker" :key="status?.league ?? ''" :can-cancel="!needsPick" :remove-only="status?.skipped ?? 0" :running="status?.running === true" @done="onPicked" />
-    <!-- The first read: tab by tab (polish pick A). -->
+    <!-- The first read: tab by tab. -->
     <ReadProgress v-else-if="!v && status?.running" label="Reading your tabs" :done="status.progress?.done" :total="status.progress?.total" />
+    <SignInPrompt v-else-if="asking" text="Sign in to pathofexile.com to see what your stash is worth." />
     <WEmpty v-else-if="!v && !status?.lastReadAt" icon="fas fa-box-open">
-      {{ status?.account ? 'Not read yet' : 'Sign in under Settings › Game & league, then press Refresh.' }}
-      <template v-if="status?.account" #actions>
+      Not read yet
+      <template #actions>
         <WButton size="sm" icon="fas fa-sync-alt" data-nw-empty-refresh @click="refresh">Read now</WButton>
         <WButton size="sm" variant="ghost" icon="fas fa-layer-group" @click="picking = true">Choose tabs</WButton>
       </template>
@@ -101,7 +103,7 @@
                 <template v-else>no ETA yet</template>
               </span>
               <span :class="$style.chartRight">
-                <!-- Maps behind the line (pick D): off until switched on. -->
+                <!-- Maps behind the line: off until switched on. -->
                 <button v-if="chartMode === 'total' && farming?.runs.length" type="button" :class="[$style.mapsBtn, { [$style.mapsOn]: mapsOn }]" :aria-pressed="mapsOn"
                   :title="mapsOn ? 'Hide your maps behind the line' : 'Show your maps behind the line'" data-chart-maps @click="config.chartMaps = !mapsOn">Maps</button>
                 <WSegmented v-model="range" :options="RANGE_OPTIONS" title="How far back the chart goes" data-time-window />
@@ -111,7 +113,7 @@
             <div v-if="chartMode === 'category' && !fold.chart" :class="$style.legend">
               <span v-for="c in CATEGORIES" :key="c.id"><i :style="{ background: CAT_COLOUR[c.id] }" />{{ c.label }}</span>
             </div>
-            <!-- What each mark on the line is (Guy, 2026-11-24). -->
+            <!-- What each mark on the line is. -->
             <div v-if="chartMode === 'total' && !fold.chart && chartLegend.length" :class="$style.legend" data-chart-legend>
               <span v-for="l in chartLegend" :key="l.id" :title="l.tip"><i :class="[$style.key, $style['key-' + l.id]]" />{{ l.label }}</span>
             </div>
@@ -203,8 +205,8 @@
             </div>
           </div>
           <div v-if="showSide" :class="$style.sideCol">
-            <!-- One chip per section (pick A): shows or hides it, so every
-                 section is in view even when the open ones fill the column. -->
+            <!-- One chip per section: shows or hides it, so every section is in
+                 view even when the open ones fill the column. -->
             <div :class="$style.sideChips" data-side-chips>
               <WChip v-for="c in sideChips" :key="c.id" clickable :active="!fold[c.id]" :aria-pressed="!fold[c.id]" :data-side-chip="c.id" @click="flipFold(c.id)">{{ c.label }}<span v-if="c.count" class="w-num" :class="$style.chipCount">{{ c.count }}</span></WChip>
             </div>
@@ -272,8 +274,8 @@
       <section :class="$style.chips">
         <WSearchField v-model="query" things="items" :class="$style.search" />
         <WChip v-if="changedCount" clickable :active="onlyChanged" :title="onlyChanged ? 'Show every item' : 'Only the items you priced yourself or left out'" data-nw-changed @click="onlyChanged = !onlyChanged; onlyFalling = false">Changed {{ changedCount }}</WChip>
-        <!-- Worth selling (pick B, rule R1): what you hold 1 div or more of
-             that has been falling all week (ledger.ts worthSelling). -->
+        <!-- Worth selling (rule R1): what you hold 1 div or more of that
+             has been falling all week (ledger.ts worthSelling). -->
         <WChip v-if="selling.length || sellRevealed" clickable :active="onlyFalling" :title="fallingTitle" data-goto-spot="worth-selling" data-nw-falling @click="onlyFalling = !onlyFalling; onlyChanged = false">Falling {{ selling.length }}</WChip>
         <WChip v-if="cat !== 'all'" clickable active :title="`Only ${catLabel}. Click to show every category`" @click="cat = 'all'">{{ catLabel }} ×</WChip>
         <HideChip v-if="divine" :value="hideBelow" :on="config.hideDivOn === true" :idle="floor.limiting === 'chaos'"
@@ -292,8 +294,8 @@
       <WTableKeys v-if="tableLines.length" data-goto-spot="table-keys" :time="detailsOpen && anyDetails && shown.chart && !fold.chart" />
 
       <AllowanceMeter variant="meter" data-goto-spot="trade-allowance" />
-      <!-- Icon cues, as PoE 2's (polish pick A): the counts click to list
-           those rows, their explanation is in the hover. -->
+      <!-- Icon cues, as PoE 2's: the counts click to list those rows, their
+           explanation is in the hover. -->
       <div :class="$style.foot" data-nw-foot>
         <span :class="$style.cues">
           <FootCue icon="fas fa-layer-group" :text="`${status?.listed ? `${status.chosen}/${status.listed}` : sum?.tabs} tabs`" :tip="status?.listed ? `${status.chosen} of your ${status.listed} tabs are read. The layers button picks them` : 'Tabs read'" />
@@ -318,7 +320,7 @@ import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import { usePoeninja } from '@/web/background/Prices'
 import { WBanner, WButton, WChip, WEmpty, WKbd, WLineActs, WPanel, WSpark, WTabs, lineToast, openMenu, toast, vItemTip } from '../ui'
 import { lineTip, tipFor, tipIndex } from './tips'
-// Headline figures roll when they change (pick C, 22 Dec).
+// Headline figures roll when they change.
 import { vRoll } from '../ui/motion'
 import { agoPhrase, formatAmount, nowMinute, formatSigned, formatTimeOfDay, formatDuration } from '../ui/format'
 import { hostRequest } from '../shared/host'
@@ -326,7 +328,7 @@ import { netWorthDocs } from '../shared/net-worth-docs'
 import { isWidgetTypeOn } from '../modules'
 import { useNights } from '../session-story/store'
 import { sinceLabel } from './glance'
-import { SESSION_STORY_TYPE } from '../session-story/widget'
+import { ANALYTICS_TYPE } from '../analytics/types'
 import { stashGainsBetween } from '../shared/stash-gains'
 import { CATEGORIES } from './valuation'
 import type { Category } from './valuation'
@@ -357,12 +359,14 @@ import { basketLine, basketSentence, moveCaret, movePct, moveSize } from './bask
 import type { BasketMove } from './basket'
 import { loadBasket } from './basket-now'
 import { activeGame } from '../game'
+import { MIN_RATE_MS, ratePerHour } from '../shared/per-hour'
 import { leftOutText, RATE_TIME_WHERE } from '../shared/rate-time'
 import { rateTime } from '../shared/rate-time-now'
 import { nightRateMs } from '../session-story/night-rate'
 import type { RateWindow } from './play-time'
 import LedgerChart from './LedgerChart.vue'
 import Coin from './Coin.vue'
+import { moneyTone, useMoney } from './money'
 import ItemTable from './ItemTable.vue'
 import WTableKeys from '../ui/WTableKeys.vue'
 import { vTableKeys } from '../ui/table-keys'
@@ -371,6 +375,7 @@ import { hideHelp, showHelp } from '../ui/help-tip'
 import { LINE_HINT } from '../ui/line-item'
 import HideChip from './HideChip.vue'
 import ReadProgress from './ReadProgress.vue'
+import SignInPrompt from './SignInPrompt.vue'
 import FootCue from './FootCue.vue'
 import ReadAge from './ReadAge.vue'
 import SalesView from './SalesView.vue'
@@ -415,7 +420,7 @@ const CAT_COLOUR: Record<Category, string> = {
 const MODE_OPTIONS = [{ value: 'total', label: 'Total' }, { value: 'category', label: 'By category' }]
 const RANGE_OPTIONS = [{ value: '3h', label: '3h' }, { value: '24h', label: '24h' }, { value: '7d', label: '7d' }, { value: 'league', label: 'League' }]
 
-// ---------- the tab picker (WOKEPOET-209) ----------
+// ---------- the tab picker ----------
 const picking = shallowRef(false)
 const picked = shallowRef(false)
 const needsPick = computed(() => {
@@ -432,17 +437,9 @@ watch(() => props.status?.league, () => { picked.value = false; picking.value = 
 
 // ---------- numbers ----------
 const fmt = (n: number) => formatAmount(n)
-// The chaos behind a divine figure, for hover titles.
-const inChaos = (chaos: number) => `${formatAmount(Math.round(chaos))} chaos`
-const unit = computed(() => divine.value ? 'd' : 'c')
-const toDiv = (chaos: number) => divine.value ? chaos / divine.value : chaos
-const div = (chaos: number) => {
-  const d = toDiv(chaos)
-  return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
-}
-const signed = (n: number) => formatSigned(n, x => x >= 100 ? formatAmount(x) : x.toFixed(1))
+const { toDiv, div, unit, signed, inChaos } = useMoney(() => divine.value)
 const signedPct = (c: number) => formatSigned(c, x => `${(x * 100).toFixed(1)}%`)
-const tone = (n: number | null | undefined) => n == null || n === 0 ? '' : n > 0 ? 'w-up' : 'w-down'
+const tone = (n: number | null | undefined) => moneyTone(n)
 const duration = formatDuration
 const moveText = (m: PriceMove) => `${m.name} ${signedPct(m.change)} (${signed(toDiv(m.valueChaos))} ${unit.value})`
 const etaText = (days: number) => days < 1 ? `${Math.max(1, Math.round(days * 24))} h` : days < 60 ? `${Math.round(days)} days` : `${Math.round(days / 30)} months`
@@ -522,8 +519,8 @@ const inflationLines = computed(() => [
   `**Inflation** (${INFLATION_TIP.replace(/^Inflation: /, '')}): ${inflationNow() ? 'counted' : 'left out'}. The **Loot / + Inflation** switch in Per hour's chip changes it`,
   ...(basket.value ? [basketLine(basket.value, basket.value.span)] : [])
 ])
-// A hover in the app's help card (the WInfo "?" card, help-tip.ts): a lead line,
-// then bullets, not a wall of text (Guy, Dec 3: the old title "doesn't fit our protocol").
+// A hover in the app's help card (the WInfo "?" card, help-tip.ts): a lead line, then
+// bullets, not a wall of text (the old title "doesn't fit our protocol").
 function helpText (lead: string, bullets: string[]): string {
   const rows = bullets.filter(Boolean)
   return rows.length ? `${lead}\n\n${rows.map(x => `- ${x}`).join('\n')}` : lead
@@ -602,7 +599,7 @@ function openSections (e: MouseEvent) {
 const showMoves = computed(() => shown.value.moves && moves.value.length > 0)
 const showSold = computed(() => shown.value.sold && recentSales.value.length > 0)
 const showSide = computed(() => shown.value.where || showMoves.value || showSold.value)
-// The side column's chips (pick A), in the order the sections show.
+// The side column's chips, in the order the sections show.
 const sideChips = computed(() => [
   ...(showSold.value ? [{ id: 'sold' as const, label: 'Sold', count: recentSales.value.length }] : []),
   ...(shown.value.where ? [{ id: 'where' as const, label: 'Where it is', count: 0 }] : []),
@@ -746,7 +743,7 @@ const fallingTitle = computed(() => selling.value.length
 const sellRevealed = computed(() => now.value - sellingRevealedAt.value < SELL_REVEAL_MS)
 
 // ---------- what changed (C2, C1) ----------
-// The session is tonight's night from Session story: it starts and ends by
+// The session is tonight's night from Sessions: it starts and ends by
 // itself, with its maps as runs.
 const nightStore = useNights()
 // The night's time (AFK left out) runs to its last log line; past that, at
@@ -754,7 +751,7 @@ const nightStore = useNights()
 const NIGHT_TAIL_MS = 2 * 60_000
 interface PanelSession { startedAt: number, maps: number, runs: Array<{ name: string, enteredAt: number, mapMs: number }>, ms: (now: number) => number }
 const farming = computed<PanelSession | null>(() => {
-  const n = isWidgetTypeOn(AppConfig(), SESSION_STORY_TYPE) ? nightStore.live.value : null
+  const n = isWidgetTypeOn(AppConfig(), ANALYTICS_TYPE) ? nightStore.live.value : null
   if (!n) return null
   // The time the Per hour choice counts (night-rate.ts), as on the night card.
   return { startedAt: n.startedAt, maps: n.maps.length, runs: n.maps, ms: now => nightRateMs(n, rateTime()) + Math.min(Math.max(0, now - n.endedAt), NIGHT_TAIL_MS) }
@@ -784,7 +781,7 @@ const session = computed(() => {
   const ms = s.ms(now.value)
   const divVal = toDiv(sessionChaos.value)
   const tip = `Per hour, ${leftOutText(rateTime())}. ${RATE_TIME_WHERE}`
-  return { div: divVal, ms, maps: s.maps, perHour: ms >= 10 * 60_000 ? divVal / (ms / 3_600_000) : null, spent: sessionSpent.value, tip }
+  return { div: divVal, ms, maps: s.maps, perHour: ratePerHour(divVal, ms, MIN_RATE_MS), spent: sessionSpent.value, tip }
 })
 const gainAt = computed(() => new Map(gainsNow.value.map(g => [g.at, g])))
 // Every refresh's share of profit (spend.ts), worked out in time order.
@@ -819,7 +816,7 @@ function spendRows (g: ChangeGroup) {
       : r?.back
         ? `${when}Back from a purchase, ${div(r.back)} ${unit.value} not counted`
         : x.netChaos < 0 ? `${when}Counted as a loss` : `${when}Counted as profit`
-    return [{ at, action, spent, text, tip: 'Purchases count 0 toward profit per hour, the session and the session story' }]
+    return [{ at, action, spent, text, tip: 'Purchases count 0 toward profit per hour or in Sessions' }]
   })
 }
 const groups = computed(() => {
@@ -927,7 +924,7 @@ watch(tabValues, (list) => {
 // Unpriced and ignored items, shown dimmed under the rest from the footer.
 const showUnpriced = shallowRef(false)
 const showIgnored = shallowRef(false)
-// Left out from the table just now: stays in place, dimmed (pick S1).
+// Left out from the table just now: stays in place, dimmed.
 const justOut = shallowRef<ReadonlySet<string>>(new Set())
 // The Changed chip: only your own prices and what you left out.
 const onlyChanged = shallowRef(false)
@@ -978,7 +975,7 @@ function onIgnore (key: string, name: string, on: boolean) {
   lineToast(on ? 'out' : 'in', name, () => { if (setIgnored(key, !on) && !on) keep() })
 }
 
-// ---------- sales (pick A: Sold section, sale lines, chart dots; pick C: the Sales view) ----------
+// ---------- sales (Sold section, sale lines, chart dots; pick C: the Sales view) ----------
 // Labels shared with What's new's Show me (tab-bar/goto.ts).
 const VIEW_OPTIONS = (['holdings', 'sales', 'listed', 'runs'] as const).map(value => ({ value, label: GOTO_TARGETS['woke-net-worth'][value] }))
 const view = computed<string>({
@@ -986,7 +983,7 @@ const view = computed<string>({
   set: (x) => { props.config.view = x === 'sales' || x === 'runs' || x === 'listed' ? x : 'holdings' }
 })
 
-// ---------- strategy runs (runs.ts, WOKEPOET-515) ----------
+// ---------- strategy runs (runs.ts) ----------
 // A chart point's "Start a run from here": the Runs view starts from it.
 const runFrom = shallowRef<number | null>(null)
 function onChartRun (at: number) {
@@ -1005,6 +1002,18 @@ const runChip = computed(() => {
 const salesLeague = computed(() => props.status?.league ?? leagueNow.value ?? null)
 const listedReading = computed(() => pendingReading.value.has(salesLeague.value ?? ''))
 watch(salesLeague, (id) => { loadSales(id).catch(() => {}) }, { immediate: true })
+// Signed out with nothing kept to show in this view: the sign-in prompt, in
+// place of the banner and Refresh.
+const asking = computed(() => {
+  if (props.status?.account) return false
+  if (view.value === 'sales') return !sales.value.length
+  if (view.value === 'listed') return !!salesLeague.value && pendingDoc.value?.league !== salesLeague.value
+  return !v.value && !props.status?.lastReadAt && !props.status?.running && !showPicker.value
+})
+// Signed in while Sales waits for it: read them.
+watch(() => props.status && (props.status.account ?? ''), (now, was) => {
+  if (now && was === '' && view.value === 'sales' && !sales.value.length) refreshSales()
+})
 function refreshSales () {
   loadSales(salesLeague.value, 'manual').catch(() => {})
 }
@@ -1015,9 +1024,9 @@ function refreshListed () {
   // Sales that came in since drop their listings off.
   loadSales(league).catch(() => {})
 }
-// Your listings count in your net worth (pick E2): at poe.ninja's price where
-// it can be trusted, else the ask. The chart and per hour stay the stash's.
-// Listings you left out (line-out-store.ts) don't count, as in the Listed view.
+// Your listings count in your net worth: at poe.ninja's price where it can be
+// trusted, else the ask. The chart and per hour stay the stash's. Listings you
+// left out (line-out-store.ts) don't count, as in the Listed view.
 watch(salesLeague, (l) => { if (l) { loadPending(l).catch(() => {}); loadLineOut(l).catch(() => {}) } }, { immediate: true })
 const listedRows = computed(() => {
   const d = pendingDoc.value
@@ -1041,7 +1050,7 @@ watch(listedRows, (rows) => {
 })
 const countListed = computed(() => props.config.countListed !== false)
 const listedWorth = computed(() => countListed.value ? listed.value.worthChaos : 0)
-// The two summary hovers, in the help card: a lead line, then bullets (Guy's pick A, 2026-12-19).
+// The two summary hovers, in the help card: a lead line, then bullets.
 const totalTitle = computed(() => {
   const stash = v.value?.chaos ?? 0
   return helpText(`**${div(stash + listedWorth.value)} ${unit.value}** · ${inChaos(stash + listedWorth.value)}`, [
@@ -1096,8 +1105,8 @@ const chartSales = computed<ChartSale[]>(() => sales.value.map(s => {
   const c = saleChaosOf(s)
   return { at: s.at, text: saleBaseName(s), tip: saleTip(s), price: `${salePrice(s)}${c == null ? '' : ` ${unit.value}`}`, icon: s.icon || undefined, colour: saleColour(s.frameType), fact: saleFact(s) || undefined, name: saleName(s), div: c == null ? null : toDiv(c), ...(saleOut(s) ? { out: true } : {}) }
 }))
-// The chart's Faustus band (pick A), when listings count in your total: what
-// each refresh saved, else rebuilt from the listings and sales (listedAt).
+// The chart's Faustus band, when listings count in your total: what each
+// refresh saved, else rebuilt from the listings and sales (listedAt).
 const chartListed = computed(() => {
   if (!countListed.value || chartMode.value !== 'total') return undefined
   const s = series.value
@@ -1121,7 +1130,7 @@ const chartLegend = computed(() => {
   if (chartMaps.value?.some(m => m.to > t0 && m.from < t1)) out.push({ id: 'maps', label: 'Maps', tip: 'Your maps this session' })
   return out
 })
-// Your maps behind the line (pick D), each with what the refreshes after it added.
+// Your maps behind the line, each with what the refreshes after it added.
 const mapsOn = computed(() => props.config.chartMaps === true)
 const chartMaps = computed<ChartMap[] | undefined>(() => {
   const f = farming.value

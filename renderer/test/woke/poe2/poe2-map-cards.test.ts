@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { mapCard, mapLookup, runsByMap, runsOf } from '@/web/woke/search/poe2/map-cards'
-import { idsByName, parseMaps } from '../../../scripts/build-poe2-maps.mjs'
+import { mapList } from '../../../scripts/build-poe2-maps.mjs'
 import type { MapsFile } from '@/web/woke/search/poe2/map-cards'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 
@@ -53,13 +53,30 @@ describe('PoE 2 map cards', () => {
     const runs = runsByMap([{ key: 'MapPrecursorTowerSwamp:1', name: 'Precursor Tower', areaLevel: 70, enteredAt: now, league: 'Rise' }, { key: 'MapPrecursorTowerDesert:1', name: 'Precursor Tower', areaLevel: 72, enteredAt: now - H, league: 'Rise' }], 'Rise')
     expect(runsOf(tower, runs)).toEqual({ runs: 2, topTier: 8, last: now })
   })
+  it('goes by the names the maps have now, each under its own boss', () => {
+    // 1.0.0.5.3 renamed 18 areas: these had no card, their runs counted on another map's.
+    const look = mapLookup(file.maps, null)
+    for (const [name, boss] of [['Domicile', 'Netor'], ['Plaza', 'The Heinous Violation'], ['Wharf', 'Raynor'], ['Septic', 'The Rabid King']]) {
+      expect(look(name, ctx)[0].name).toBe(name)
+      expect(look(boss, ctx).map(c => c.name)).toContain(name)
+    }
+    expect(file.maps.map(m => m.name)).not.toContain('Suburb')
+    // Every card and its copies go by the area list's names.
+    for (const m of file.maps) for (const id of [m.id, ...m.alt ?? []]) expect(areas[id].name).toBe(m.name)
+  })
+  it('a run saved under a map\'s old name counts on the map it was', () => {
+    const run = (key: string, name: string) => ({ key, name, areaLevel: 70, enteredAt: now, league: 'Rise' })
+    const runs = runsByMap([run('MapMezzanine:1', 'Decay'), run('MapSuburb:2', 'Suburb'), run('MapNecropolis:3', 'Necropolis')], 'Rise')
+    const of = (name: string) => runsOf(file.maps.find(m => m.name === name)!, runs)?.runs
+    expect([of('Mezzanine'), of('Decay'), of('Necropolis')]).toEqual([1, undefined, 2])
+  })
   it('a unique map shows its rules', () => {
     const [card] = mapLookup(file.maps, null)('castaway', ctx)
     expect(card.sub).toMatch(/^Unique map/)
     expect(card.sections.find(s => s.label === 'Rules')?.text).toContain('All items dropped are converted to Gold')
     expect(mapLookup(file.maps, null)('unique maps', ctx)[0].sections.length).toBe(file.maps.filter(m => m.unique).length)
   })
-  it('counts your runs this league from Session story', () => {
+  it('counts your runs this league from Sessions', () => {
     const runs = runsByMap(logged, 'Rise')
     expect(runs.get('MapBurialBog')).toEqual({ runs: 2, topTier: 15, last: now - 2 * H })
     const card = mapCard(file.maps.find(m => m.id === 'MapBurialBog')!, runs.get('MapBurialBog'))
@@ -75,22 +92,41 @@ describe('PoE 2 map cards', () => {
 })
 
 describe('build-poe2-maps', () => {
-  const link = (ref: string, name: string, rest: string) => `<a class="WorldAreas" data-hover="?s=${ref}" href="x">${name}</a>${rest}`
-  const boss = (n: string) => `<div>Boss Fights: <a href="y">${n}</a></div>`
+  const kinds = {
+    MapNecropolis: { kind: 'map', name: 'Necropolis' },
+    MapSuburb: { kind: 'map', name: 'Necropolis' },
+    MapTower: { kind: 'map', name: 'Tower', tower: true },
+    MapUniqueFirstTower: { kind: 'unique-map', name: 'Tower' },
+    MapUniqueFreight: { kind: 'unique-map', name: 'Freight' },
+    MapUniqueIsle: { kind: 'unique-map', name: 'Isle' },
+    MapHideout: { kind: 'hideout', name: 'Hideout' },
+    Conquerors_Castle: { kind: 'map', name: 'Castle' }
+  }
+  const area = (id: string, bosses: string[] = [], rules: string[] = []) => ({ id, bosses, rules })
+  const maps = mapList(kinds, [
+    area('MapSuburb', ['Old Boss']), area('MapNecropolis', ['New Boss ']),
+    area('MapTower', ['Displacer']), area('MapUniqueFirstTower', ['Karash']),
+    area('MapUniqueFreight'), area('MapUniqueIsle', ['[DNT-UNUSED] Dog Trader'], ['Area allows unlimited [LimitedRespawn|Revivals]', '[DNT] note']),
+    area('MapHideout'), area('Conquerors_Castle', ['Eldra']), area('NotInAreasJson', ['Nobody'])
+  ], new Map([
+    ['MapUniqueIsle', { flavour: '<i>{"Sons from}\n<i>{foreign shores"}\r\n- Folklore', rumour: 'Reflective waters...' }],
+    ['MapUniqueFirstTower', { flavour: '' }],
+    ['MapTower', { flavour: '[DNT] Flavour Text' }]
+  ]))
 
-  it('reads a map by its id, or by its name when the link hides it (poe2db, December 2026)', () => {
-    const idOf = idsByName(areas, file.maps)
-    const maps = parseMaps(
-      link('Data%5CWorldAreas%2FMapAugury', 'Augury', boss('Gressor-Kul, the Apex')) +
-      link('LZ4ujEwczHgdoxYCIX5uOaSwAi1lsCxGvkZGroaPA%3D%3D', 'Burial Bog', boss('Grudgelash, Vile Thorn')) +
-      link('LZ4ujEwczHgdoxYCIX5uOaSwAi1lsCxG', 'The Ziggurat Refuge', ''), idOf)
-    expect(maps).toEqual([
-      { id: 'MapAugury', name: 'Augury', bosses: ['Gressor-Kul, the Apex'] },
-      { id: 'MapBurialBog', name: 'Burial Bog', bosses: ['Grudgelash, Vile Thorn'] }
-    ])
+  it('one card a name: the area named after the map leads, a one-off version adds its boss', () => {
+    expect(maps.map(m => m.name)).toEqual(['Isle', 'Necropolis', 'Tower'])
+    expect(maps[1]).toEqual({ id: 'MapNecropolis', name: 'Necropolis', bosses: ['New Boss'], alt: ['MapSuburb'] })
+    expect(maps[2]).toEqual({ id: 'MapTower', name: 'Tower', bosses: ['Displacer', 'Karash'], tower: true, alt: ['MapUniqueFirstTower'] })
   })
-  it('gives the areas sharing a name one each, then none', () => {
-    const idOf = idsByName({ MapTowerA: { name: 'Tower' }, MapTowerB: { name: 'Tower' }, G1_1: { name: 'Beach' } }, [{ id: 'MapTowerB', name: 'Tower' }])
-    expect([idOf('Tower'), idOf('Tower'), idOf('Tower'), idOf('Beach')]).toEqual(['MapTowerB', 'MapTowerA', undefined, undefined])
+  it('plain words, and no placeholder bosses, rules or flavour', () => {
+    expect(maps[0]).toEqual({
+      id: 'MapUniqueIsle',
+      name: 'Isle',
+      unique: true,
+      rules: ['Area allows unlimited Revivals'],
+      rumour: 'Reflective waters...',
+      flavour: '"Sons from foreign shores" - Folklore'
+    })
   })
 })

@@ -9,13 +9,14 @@ import { dayOf } from '@/web/woke/loot-filter/move-log'
 import { initLootFilterWidget, normalizeLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import { normalizePresets } from '@/web/woke/loot-filter/presets'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
+import { newFilePopup } from '@/web/woke/loot-filter/new-file'
+import { setOverlayOpen } from '@/web/woke/shared/hints'
 import { SAFETY_RULE_TYPE } from '@/web/woke/loot-filter/safety'
 import type { NetList } from '@/web/woke/loot-filter/safety'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { activeGame } from '@/web/woke/game'
-import { ECONOMY_GROUPS, applyPriceMoves, isVolatile, mergeMoves, planRetier, priceLookup, priceSwing, swingText } from '@/web/woke/loot-filter/economy'
-import type { PriceLookup, PriceMove } from '@/web/woke/loot-filter/economy'
+import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { loadGameData } from '../helpers/game-data'
 import { fakeHost } from '../helpers/filter-host'
 import type { FakeHost } from '../helpers/filter-host'
@@ -54,25 +55,7 @@ const P = {
 }
 
 const OUTPUT = 'NeverSink (woke).filter'
-const SOURCE = [
-  'Show # $type->divination $tier->t1',
-  '\tClass == "Divination Cards"',
-  '\tBaseType == "House of Mirrors" "The Doctor"',
-  '\tSetFontSize 45',
-  '',
-  'Show # $type->divination $tier->t2',
-  '\tClass == "Divination Cards"',
-  '\tBaseType == "The Hermit" "The Lover"',
-  '\tSetFontSize 40',
-  '',
-  'Hide # $type->divination $tier->t3',
-  '\tClass == "Divination Cards"',
-  '\tBaseType == "Rain of Chaos" "The Carrion Crow"',
-  ''
-].join('\n')
-
 const prices = (list: Record<string, number>): PriceLookup => (_, base) => list[base] != null ? { chaos: list[base], thin: false } : null
-const VALUABLE = prices({ 'House of Mirrors': 1000, 'The Doctor': 900, 'The Hermit': 50, 'The Lover': 40, 'Rain of Chaos': 300, 'The Carrion Crow': 0.01 })
 
 let host: FakeHost
 import { poe2, setupPoe2Filter } from '../helpers/poe2/poe2-filter'
@@ -113,8 +96,7 @@ function widget (over: Partial<LootFilterWidget> = {}): LootFilterWidget {
 }
 
 async function opened (over: Partial<LootFilterWidget> = {}) {
-  host.files.set('NeverSink.filter', SOURCE)
-  const config = widget({ sourceName: 'NeverSink.filter', ...over })
+  const config = widget({ ownBase: true, sourceName: OUTPUT, ...over })
   const store = make(() => config)
   await store.listFiles()
   await store.load()
@@ -273,8 +255,8 @@ describe('PoE 2: review price moves', () => {
   })
 })
 
-// How prices update saves by itself (Guy's pick, 2026-12-23): it changes
-// nothing in the file, so it never holds price moves back as an unsaved edit.
+// How prices update saves by itself: it changes nothing in the file, so it
+// never holds price moves back as an unsaved edit.
 describe('PoE 2: how prices update saves by itself', () => {
   const flush = async () => { await settled(); await settled() }
   const start = async () => {
@@ -397,5 +379,121 @@ describe('PoE 2: an offline copy in a league\'s first days', () => {
     expect(got).toMatchObject({ level: 4, leagueStart: false })
     expect(rules()).toBe(wanted)
     expect(host.files.get(COPY)).toContain('# Very strict.')
+  })
+})
+
+// Guy, 2026-12-23, first save on a new PC with PoE 2 running: Save + reload,
+// then again on another Strictness, and the game said "Failed to load Item
+// Filter". Its list only has the files it found at start-up or on a refresh.
+describe('a filter file the game has not listed yet', () => {
+  // A pop-up on the first save, not a note that goes by itself.
+  describe('the pop-up, with the overlay open', () => {
+    beforeEach(() => { setOverlayOpen(true) })
+    afterEach(() => { setOverlayOpen(false); newFilePopup.value = null })
+    const popupName = () => newFilePopup.value?.name
+
+    it('shows at each Save + reload until "I\'ve done it", which loads the filter', async () => {
+      host.reportCreated = true
+      const { store } = await opened()
+      await store.save()
+      expect(popupName()).toBe('NeverSink (woke)')
+      // Later: closed until the next save.
+      newFilePopup.value = null
+      host.reportCreated = false
+      await store.save({ auto: true })
+      expect(newFilePopup.value).toBeNull()
+      await store.save({ reloadNow: true })
+      expect(popupName()).toBe('NeverSink (woke)')
+      expect(sent.chat).toEqual([])
+      newFilePopup.value!.done()
+      expect(newFilePopup.value).toBeNull()
+      expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+      expect(store.pendingReload.value).toBe(false)
+      await store.save({ reloadNow: true })
+      expect(newFilePopup.value).toBeNull()
+    })
+
+    it('is not shown again once the game has loaded the file by itself', async () => {
+      host.reportCreated = true
+      const { store } = await opened()
+      await store.save()
+      newFilePopup.value = null
+      host.reportCreated = false
+      // Reloaded and picked in the game's options, without telling us.
+      host.gameFilter = { name: 'NeverSink (woke).filter', loaded: true }
+      await store.save({ reloadNow: true })
+      expect(newFilePopup.value).toBeNull()
+      expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+    })
+
+    it('is not shown again after the game started anew, which lists the file', async () => {
+      host.reportCreated = true
+      const { store } = await opened()
+      await store.save({ reloadNow: true })
+      newFilePopup.value = null
+      host.reportCreated = false
+      // What the app answers then: the game is younger than the file.
+      host.unlisted.clear()
+      await store.save({ reloadNow: true })
+      expect(newFilePopup.value).toBeNull()
+      expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+    })
+
+    it('goes away when the game turns out to have loaded the file', async () => {
+      host.reportCreated = true
+      const { store } = await opened()
+      await store.save()
+      expect(newFilePopup.value).not.toBeNull()
+      host.reportCreated = false
+      host.gameFilter = { name: 'NeverSink (woke).filter', loaded: true }
+      sent.log!([{ ev: { kind: 'area', areaId: 'HideoutFelled', areaLevel: 1 } }])
+      await vi.waitFor(() => expect(newFilePopup.value).toBeNull())
+      expect(store.newInGame.value).toBe(false)
+    })
+
+    it('without the chat command: says the steps, and "I\'ve done it" types nothing', async () => {
+      host.reportCreated = true
+      const { store, config } = await opened()
+      config.reloadViaChat = false
+      await store.save()
+      expect(newFilePopup.value).not.toBeNull()
+      newFilePopup.value!.done()
+      expect(store.newInGame.value).toBe(false)
+      expect(sent.chat).toEqual([])
+      host.reportCreated = false
+      await store.save()
+      expect(newFilePopup.value).toBeNull()
+    })
+  })
+
+  it('saving again does not send the command; Reload now, after the refresh, does', async () => {
+    host.reportCreated = true
+    const { store } = await opened()
+    await store.save({ reloadNow: true })
+    host.reportCreated = false
+    await store.save({ reloadNow: true })
+    expect(sent.chat).toEqual([])
+    expect(sent.toasts.filter(t => t.includes('press Reload next to Item Filter'))).toHaveLength(2)
+    expect(store.pendingReload.value).toBe(true)
+    store.reloadInGame(true)
+    expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+    expect(store.pendingReload.value).toBe(false)
+  })
+  it('still knows after an app restart with the game open (a first setup ends with one)', async () => {
+    host.reportCreated = true
+    const { store, config } = await opened()
+    await store.save({ reloadNow: true })
+    // The app starts again: a new store on the same settings and folder.
+    host.reportCreated = false
+    const again = make(() => config)
+    await again.load()
+    await vi.waitFor(() => expect(again.newInGame.value).toBe(true))
+    expect(again.pendingReload.value).toBe(true)
+    await again.save({ reloadNow: true })
+    expect(sent.chat).toEqual([])
+    again.reloadInGame(true)
+    expect(sent.chat).toEqual(['/itemfilter NeverSink (woke)'])
+    // Listed now, so a third start doesn't ask again.
+    expect(host.unlisted.size).toBe(0)
   })
 })

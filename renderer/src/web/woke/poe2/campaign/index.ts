@@ -1,7 +1,7 @@
-// PoE 2's campaign for the Campaign tool (WOKEPOET-729): Exile-UI's PoE 2 act
-// tracker guide (MIT, see LICENSE-exile-ui.txt), rewritten into the route
-// syntax PoE 1's route uses by scripts/build-poe2-route.mjs, so the same
-// parser and step rules run it. Client.txt's area lines ("G1_4") move it on.
+// PoE 2's campaign for the Campaign tool: Exile-UI's PoE 2 act tracker guide
+// (MIT, see LICENSE-exile-ui.txt), rewritten into the route syntax PoE 1's
+// route uses by scripts/build-poe2-route.mjs, so the same parser and step
+// rules run it. Client.txt's area lines ("G1_4") move it on.
 //
 // Its own chunk: loaded only in PoE 2 (campaign/campaign-game.ts). The route
 // itself is data (public/data/poe2/campaign-route.json), fetched on first use,
@@ -152,6 +152,7 @@ export const POE2_CAMPAIGN: CampaignGame = {
     const { actStarts } = poe2Route({ ...DEFAULT_ROUTE_OPTIONS, leagueStart: true })
     return actStarts.has(5) ? (file.listed ? 'list' : 'guide') : ''
   },
+  edition: () => file.commit,
   listedActs: () => file.listedActs ?? [],
   source: { name: 'Exile-UI', url: 'https://github.com/Lailloken/Exile-UI' },
   options: ['leagueStart']

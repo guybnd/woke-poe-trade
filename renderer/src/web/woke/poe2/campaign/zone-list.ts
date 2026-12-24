@@ -1,8 +1,8 @@
-// Acts the route has no steps for (Guy's pick, 2026-12-10): 1.0 opened with
-// Acts 5 and 6 and without the interludes, before Exile-UI's guide covered
-// them. Those acts get a plain list of their zones and levels from the game's
-// area table, and the guide's interlude steps go. A route that has the acts
-// replaces the list by itself.
+// Zones the game has and the guide doesn't: added to the area list, with no steps.
+// Acts the route has no steps for: 1.0 opened with Acts 5 and 6 and without the
+// interludes, before Exile-UI's guide covered them. Those acts get a plain list of
+// their zones and levels from the game's area table, and the guide's interlude steps
+// go. A route that has the acts replaces the list by itself.
 import type { Poe2RouteFile } from '.'
 import type { Poe2Area } from '@/assets/data/poe2/areas'
 
@@ -39,7 +39,8 @@ export function withZoneActs (file: Poe2RouteFile, areas: Record<string, Poe2Are
     if (a.kind === 'town') towns.set(a.act, [id, a])
     else if (a.kind === 'act') acts.set(a.act, [...(acts.get(a.act) ?? []), [id, a]])
   }
-  if (!acts.size) return file
+  // Areas and a guide from before 1.0: nothing to add.
+  if (!acts.size && !inGuide.has(5)) return file
 
   // Interludes went when Act 5 came: a guide that has Act 5 knows that. Their
   // zones too, once the game's table no longer has them: Ctrl+Space and the
@@ -50,10 +51,11 @@ export function withZoneActs (file: Poe2RouteFile, areas: Record<string, Poe2Are
   // Zones the game added to the guide's acts (Deshar, Library of Kamasa): an
   // area with no steps, so Ctrl+Space finds them and Client.txt names them.
   for (const [id, a] of Object.entries(areas)) {
-    if (a.kind !== 'act' || a.act == null || a.act >= 5 || out.areas[id]) continue
+    if (a.kind !== 'act' || a.act == null || acts.has(a.act) || out.areas[id]) continue
     const town = `G${a.act}_town`
     out.areas[id] = [a.name, a.act, a.level, false, a.waypoint === true, out.areas[town] ? town : null, []]
   }
+  if (!acts.size) return out
   if (route && !route.endsWith('\n')) route += '\n'
   for (const act of [...acts.keys()].sort((a, b) => a - b)) {
     const town = towns.get(act)

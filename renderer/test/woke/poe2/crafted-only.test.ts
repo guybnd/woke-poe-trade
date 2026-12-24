@@ -1,12 +1,16 @@
-// Items nobody finds on the ground (crafted2.ts, WOKEPOET-1005): PoE 2's Legacy
-// runes and uniques on Runeforged or Runemastered bases get sections of their
-// own on the Loot tab, and their price moves never wait on the Prices tab.
-// PoE 1 is run alongside: its items still wait as before.
+// Items nobody finds on the ground (crafted2.ts): PoE 2's Legacy runes and
+// uniques on Runeforged or Runemastered bases get sections of their own on the
+// Loot tab, and their price moves never wait on the Prices tab. PoE 1 is run
+// alongside: its items still wait as before.
 import { describe, it, expect, afterAll } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { ALL_CATEGORIES, defaultCurrency, kindOf, scaled, stacksFor, stepStarts } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem, CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { ALL_CATEGORIES, kindOf } from '@/web/woke/loot-filter/loot-sections'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor, stepStarts } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import { HOLD_JUMP, HOLD_MS, holdSteps } from '@/web/woke/loot-filter/step-hold'
 import { category2 } from '@/web/woke/loot-filter/own-lists2'
 import { CRAFTED_CATS, craftedOnly2 } from '@/web/woke/loot-filter/crafted2'

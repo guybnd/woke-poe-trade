@@ -1,8 +1,9 @@
-// One minimap shape per class (Guy 2026-11-28: "square map icons should be
-// reserved for maps, cards need a different one"): a shape on the minimap
-// tells the class at a glance.
+// One minimap shape per class ("square map icons should be reserved for
+// maps, cards need a different one"): a shape on the minimap tells the
+// class at a glance.
 import { describe, it, expect } from 'vitest'
-import { ALL_CATEGORIES, CAT_LOOK, CLASS_ICON, catColour, currencyLook, kindOf } from '@/web/woke/loot-filter/currency-weights'
+import { ALL_CATEGORIES, kindOf } from '@/web/woke/loot-filter/loot-sections'
+import { CAT_LOOK, CLASS_ICON, catColour, currencyLook } from '@/web/woke/loot-filter/loot-looks'
 import { SPECIAL_LOOK } from '@/web/woke/loot-filter/special-gear'
 import { FLASK_LOOK } from '@/web/woke/loot-filter/flask-classes'
 import { CARD_LOOK } from '@/web/woke/loot-filter/card-classes'
@@ -25,8 +26,8 @@ describe('minimap shapes', () => {
   it('gives each class one shape, and no two classes the same one', () => {
     const byKind = new Map<string, Set<string>>()
     for (const t of [CAT_LOOK, CARD_LOOK, FRAGMENT_LOOK, UNIQUE_LOOK, GEM_LOOK, MAP_LOOK, JEWEL_LOOK, LEAGUE_LOOK]) {
-      // Lineage supports: Guy's pick B (2026-12-22), a cyan star, the one
-      // section that borrows another class's shape (uniques' star, in brown).
+      // Lineage supports: Guy's pick B, a cyan star, the one section that
+      // borrows another class's shape (uniques' star, in brown).
       for (const [cat, l] of Object.entries(t)) if (cat !== LINEAGE_CAT) byKind.set(kindOf(cat), new Set([...(byKind.get(kindOf(cat)) ?? []), l.shape]))
     }
     for (const [cls, a] of Object.entries(TOP_ACCENTS)) byKind.set(cls, new Set([...(byKind.get(cls) ?? []), a.shape]))
@@ -40,8 +41,8 @@ describe('minimap shapes', () => {
     expect([GEM_LOOK[LINEAGE_CAT].shape, GEM_LOOK[LINEAGE_CAT].color]).toEqual(['Star', 'Cyan'])
   })
 
-  // Guy 2026-12-12: PoE 2's new sections (Orbs, Runes, Soul cores...) had no
-  // look and all fell back to Other's grey. Every section names its own.
+  // PoE 2's new sections (Orbs, Runes, Soul cores...) had no look and all
+  // fell back to Other's grey. Every section names its own.
   it('gives every section, in both games and every new one, a look of its own', () => {
     const own = { ...CAT_LOOK, ...CARD_LOOK, ...FRAGMENT_LOOK, ...UNIQUE_LOOK, ...GEM_LOOK, ...MAP_LOOK, ...JEWEL_LOOK, ...LEAGUE_LOOK, ...SPECIAL_LOOK, ...FLASK_LOOK }
     // Plain maps: the map card's white (mapCard), no section colour.
@@ -49,8 +50,8 @@ describe('minimap shapes', () => {
     expect(ALL_CATEGORIES.filter(c => !own[c.id] && !exempt.has(c.id)).map(c => c.id)).toEqual([])
   })
 
-  // Guy 2026-12-12: "why do sanctum relics not have a special color". On
-  // Classic every league section looked the same (steel ground, grey icon).
+  // "why do sanctum relics not have a special color". On Classic every
+  // league section looked the same (steel ground, grey icon).
   it('league sections keep their own colour on Classic: icon and a tinted ground', () => {
     const c = { steps: {}, cats: {}, chaseLook: undefined, mapLook: undefined } as unknown as Parameters<typeof currencyLook>[2]
     expect(catColour('relics2', c).color).toBe('Cyan')
@@ -64,5 +65,5 @@ describe('minimap shapes', () => {
     expect(catColour('essences2', c).color).toBe(CLASS_ICON.currency!.color)
   })
   // PoE 2 league currency, PoE 1 mechanic currency and league items:
-  // filter-mechanic-colours.test.ts (Guy's picks 2026-12-18).
+  // filter-mechanic-colours.test.ts.
 })

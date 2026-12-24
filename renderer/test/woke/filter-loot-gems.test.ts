@@ -1,13 +1,16 @@
-// Gems on the Loot tab (Guy's picks, 2026-11-27): each poe.ninja line is a
-// band the filter matches by level, quality and corruption; Exceptional,
-// Awakened and Transfigured are Always; 20% quality shows at least Small.
+// Gems on the Loot tab: each poe.ninja line is a band the filter matches by
+// level, quality and corruption; Exceptional, Awakened and Transfigured are
+// Always; 20% quality shows at least Small.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { renameBases } from '@/web/woke/loot-filter/gem-bases'
-import { CURRENCY_TYPE, applyCurrency, currencyItems, defaultCurrency, kindOf } from '@/web/woke/loot-filter/currency-weights'
+import { CURRENCY_TYPE, defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { applyCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { currencyItems } from '@/web/woke/loot-filter/priced-rows'
+import { kindOf } from '@/web/woke/loot-filter/loot-sections'
 import { gemBand, gemCategoryOf } from '@/web/woke/loot-filter/gem-classes'
 import type { GemLine } from '@/web/woke/loot-filter/gem-classes'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
@@ -41,6 +44,8 @@ describe('gems on the Loot tab', () => {
     const names = new Set(GEMS.map(g => g.name))
     expect(gemCategoryOf('Ice Nova of Frostbolts', names)).toBe('gemtrans')
     expect(gemCategoryOf('Herald of Ice', names)).toBe('gemskill')
+    expect(gemCategoryOf('Orb of Storms of Squalls', new Set(['Orb of Storms', 'Orb of Storms of Squalls']))).toBe('gemtrans')
+    expect(gemCategoryOf('Orb of Storms', new Set(['Orb of Storms', 'Orb of Storms of Squalls']))).toBe('gemskill')
     expect(gemCategoryOf('Awakened Enlighten Support', names)).toBe('gemexc')
     expect(gemCategoryOf('Greater Spell Echo Support', names)).toBe('gemexc')
     expect(gemCategoryOf('Eclipse Support', names)).toBe('gemexc')
@@ -55,7 +60,7 @@ describe('gems on the Loot tab', () => {
     expect(items.find(i => i.name === 'Arc 21/20c')).toMatchObject({ bt: 'Arc', chaos: 40, cls: 'Skill Gems', cat: 'gemskill' })
   })
 
-  // Guy 2026-11-30: By price estimate on one gem of an Always section.
+  // By price estimate on one gem of an Always section.
   it('a transfigured gem set to By price estimate hides under the line, before its section Always rule', () => {
     const cfg = defaultCurrency()
     cfg.on = true

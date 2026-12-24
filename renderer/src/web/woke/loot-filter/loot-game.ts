@@ -11,19 +11,19 @@ export const lootGame = shallowRef<LootGame>('poe1')
 export const isPoe2Loot = (): boolean => lootGame.value === 'poe2'
 
 // The Loot tab's own price unit, what every saved step price and Woke's
-// floors are in: chaos, in both games (Guy 2026-12-19; PoE 2's numbers are
-// in loot-numbers2.ts). Shown in the player's unit.
+// floors are in: chaos, in both games (PoE 2's numbers are in
+// loot-numbers2.ts). Shown in the player's unit.
 export function lootUnitChaos (): number | null {
   return 1
 }
 
 // The unit the Loot tab shows and types a price in: the player's pick
 // (small-unit.ts), with the rates it needs; else chaos. PoE 2 with Chaos
-// picked mixes by size (Guy 2026-12-19): under 1c in exalts, so a price
-// never reads "0.1c". Give the price (in chaos) to get its unit: worth a
-// divine or more, it reads in divines in both games, whatever the pick (Guy
-// 2026-12-22: "25,298 ex" says nothing; 1.9 div does). A Divine Orb is never
-// priced in itself: give its name and it stays in the small unit.
+// picked mixes by size: under 1c in exalts, so a price never reads "0.1c".
+// Give the price (in chaos) to get its unit: worth a divine or more, it
+// reads in divines in both games, whatever the pick ("25,298 ex" says
+// nothing; 1.9 div does). A Divine Orb is never priced in itself: give its
+// name and it stays in the small unit.
 export type LootLabel = 'c' | 'ex' | 'div'
 type Shown = { label: LootLabel, per: number }
 function shownUnit (v?: number, name?: string): Shown {
@@ -58,10 +58,9 @@ export function lootPriceText (v: number, name?: string): string {
   return `${Number(v.toPrecision(2))}${sep}${u}`
 }
 
-// A Prices tab price (Guy's pick unit=A, 2026-12-15): in divines once it's
-// worth one, the price check's rule ("5.3 div", "31 div"), else as
-// lootPriceText. `divine`: a Divine Orb in this unit (chaos in PoE 1,
-// exalts in PoE 2); none yet, the unit alone.
+// A Prices tab price: in divines once it's worth one, the price check's
+// rule ("5.3 div", "31 div"), else as lootPriceText. `divine`: a Divine Orb
+// in this unit (chaos in PoE 1, exalts in PoE 2); none yet, the unit alone.
 export function lootPriceDiv (v: number, divine: number | null | undefined): string {
   if (!(divine != null && divine > 0) || !(v >= divine) || lootUnit() === 'div') return lootPriceText(v)
   const d = v / divine
@@ -76,10 +75,12 @@ export function lootDivine (divineChaos: number | null | undefined): number | nu
 // A Loot tab section shown in this game: PoE 2's own currency and fragment
 // sections end in "2" (own-lists2.ts) and stand in for PoE 1's there; the
 // rest (uniques, gold, maps, rares) are shared.
+// Uniques PoE 2 doesn't have: Foulborn, replicas, special rolls and linked sockets.
+const POE1_UNIQUES = new Set(['uniqfoul', 'uniqrep', 'uniqspec', 'uniqlinks'])
 export function sectionInGame (id: string, kind: string): boolean {
   const own2 = /2$/.test(id)
   if (!isPoe2Loot()) return !own2
   // Uniques and gold use the same sections in both games; every other page
   // lists only PoE 2's own.
-  return own2 || kind === 'uniques' || kind === 'gold'
+  return own2 || (kind === 'uniques' && !POE1_UNIQUES.has(id)) || kind === 'gold'
 }

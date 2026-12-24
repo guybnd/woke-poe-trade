@@ -19,23 +19,16 @@
     <main :class="$style.body">
       <!-- 1. Game -->
       <section v-if="STEPS[step].id === 'game'" :class="$style.page">
-        <!-- Which game: only once a Path of Exile 2 install is in sight, so a
-             PoE 1-only player sees the step as it always was. -->
+        <!-- Which game: unless only a Path of Exile 1 install is in sight. -->
         <template v-if="showGamePick">
           <h1 :class="$style.h">Which game do you play?</h1>
           <div :class="$style.chips" role="radiogroup" aria-label="Game" data-qa="setup-game">
             <button v-for="g in GAME_OPTIONS" :key="g.id" type="button" role="radio"
               :aria-checked="gameChoice === g.id"
               :class="[$style.chip, { [$style.chipOn]: gameChoice === g.id }]"
-              @click="setPref({ game: g.id })">{{ g.label }}</button>
+              @click="pickGame(g.id)">{{ g.label }}</button>
           </div>
-          <p v-if="restartFor" :class="$style.note" data-qa="setup-game-restart">
-            <i class="fas fa-info-circle" />
-            {{ gameChoice === 'auto' ? `Only ${GAME_PROFILES[restartFor].name} was found on this PC, and this setup is for ${profile.name}.` : `This setup is for ${profile.name}.` }}
-            <w-button v-if="prefs?.canRestart" size="sm" variant="primary" @click="restartInto">Set up {{ GAME_PROFILES[restartFor].name }}</w-button>
-            <span v-else class="w-dim">{{ GAME_PROFILES[restartFor].name }} takes over at the next start.</span>
-          </p>
-          <p v-else class="w-faint">{{ choiceHint }}</p>
+          <p class="w-faint">{{ choiceHint }}</p>
         </template>
         <h1 :class="$style.h">Where is {{ profile.name }}?</h1>
         <p v-if="game === 'poe1'" class="w-dim">
@@ -90,6 +83,7 @@
       <section v-else-if="STEPS[step].id === 'league'" :class="$style.page">
         <h1 :class="$style.h">Which league do you play?</h1>
         <p class="w-dim">Price checks, poe.ninja prices and trade searches use this league.</p>
+        <h2 v-if="bothGames" :class="$style.h2">{{ profile.name }}</h2>
         <div v-if="leagues.isLoading.value" class="w-dim"><i class="fas fa-circle-notch fa-spin" /> Loading leagues…</div>
         <div v-else-if="leagues.error.value" :class="$style.note">
           <i class="fas fa-exclamation-triangle w-down" /> Couldn't load the league list from pathofexile.com.
@@ -99,9 +93,14 @@
         <!-- The same league chips as Settings › Game & league, private leagues included. -->
         <league-chips v-else align="start" :chip-class="$style.chip" :chip-on-class="$style.chipOn" :model-value="leagues.selectedId.value" :leagues="leagues.list.value.map(l => l.id)"
           @update:model-value="leagues.selectedId.value = $event; persist()" />
+        <!-- Automatic with both games here: the other one's league too. -->
+        <template v-if="bothGames">
+          <h2 :class="$style.h2">{{ GAME_PROFILES[otherGame].name }}</h2>
+          <other-league :game="otherGame" :chip-class="$style.chip" :chip-on-class="$style.chipOn" :note-class="$style.note" data-qa="setup-other-league" @save="persist()" />
+        </template>
 
         <!-- PoE 2's item data is English only (assets/data langDir). -->
-        <template v-if="game === 'poe1'">
+        <template v-if="game === 'poe1' || bothGames">
           <h2 :class="$style.h2">Game language</h2>
           <div :class="$style.chips" role="radiogroup" aria-label="Game language">
             <button v-for="l in LANGUAGES" :key="l.id" type="button" role="radio"
@@ -111,7 +110,7 @@
           </div>
           <p class="w-faint">Must match the game client's language, or price checks can't read items.</p>
         </template>
-        <p v-else class="w-faint" data-qa="setup-poe2-english">Path of Exile 2 is read in English: set the game client to English for price checks.</p>
+        <p v-if="game === 'poe2' || bothGames" class="w-faint" data-qa="setup-poe2-english">Path of Exile 2 is read in English: set the game client to English for price checks.</p>
       </section>
 
       <!-- 3. Tools -->
@@ -119,6 +118,7 @@
         <div :class="$style.pad">
           <h1 :class="$style.h">Which tools do you want?</h1>
           <p class="w-dim">Switched-off tools don't load, don't take hotkeys and don't poll anything. Price check is always on.</p>
+          <p v-if="bothGames" class="w-faint" data-qa="setup-tools-game">These are {{ profile.name }}'s tools. Tools only {{ GAME_PROFILES[otherGame].name }} has are in Settings while you play it.</p>
         </div>
         <preset-bar :config="wokeConfig" />
         <module-list :config="wokeConfig" />
@@ -163,6 +163,10 @@
       <section v-else :class="$style.page">
         <h1 :class="$style.h">You're set</h1>
         <p class="w-dim">Open {{ profile.name }}, then use these keys in game:</p>
+        <p v-if="prefs && game !== appGame" :class="$style.note" data-qa="setup-restart-note">
+          <i class="fas fa-info-circle" />
+          {{ prefs.canRestart ? `The app restarts for ${profile.name} when you press Finish.` : `Quit the app and start it again to use it with ${profile.name}.` }}
+        </p>
         <div :class="$style.keys">
           <template v-for="k in keys" :key="k.label + k.key">
             <w-kbd :keys="k.key" />
@@ -188,14 +192,16 @@
 
 <script setup lang="ts">
 import { computed, shallowRef, watch } from 'vue'
-import { DateTime } from 'luxon'
+import { relativeTime } from '@/util/relative-time'
 import { AppConfig, saveConfig, pushHostConfig, updateConfig, upgradedConfig } from '@/web/Config'
 import type { Config } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
 import { WButton, WKbd, WToggle } from '../ui'
 import LeagueChips from '../settings/LeagueChips.vue'
+import OtherLeague from './OtherLeague.vue'
 import { hostRequest } from '../shared/host'
+import { configTaken } from '../shared/apply-config'
 import { appIconUrl } from '../ui/app-icon'
 import { ensureWokeConfig, WOKE_CONFIG_VERSION } from '../modules'
 import PresetBar from '../switchboard/PresetBar.vue'
@@ -203,7 +209,7 @@ import ModuleList from '../switchboard/ModuleList.vue'
 import { fieldKey, hotkeyFields } from '../settings/hotkey-fields'
 import { startWelcome } from '../tab-bar/welcome'
 import { mergeConfigs } from '../settings/merge-live'
-import { activeGame, gameProfile } from '../game'
+import { SETUP_GAME_PARAM, activeGame, appGame, gameProfile } from '../game'
 import { GAME_PROFILES, type Game, type GameChoice } from '../game-profile'
 import { gamePath, setGamePath } from '../game-paths'
 
@@ -218,9 +224,8 @@ interface Prefs {
   version: string
   platform: string
   migration: 'none' | 'toolkit' | 'apt-settings'
-  // The game picked (next start's), and the one this start is for.
+  // The game picked (next start's).
   game: GameChoice
-  gameNow: Game
   canRestart: boolean
 }
 
@@ -259,7 +264,7 @@ const LANGUAGES: Array<{ id: Config['language'], label: string }> = [
 ]
 
 // Always read through AppConfig(): another window's save comes back as
-// config-changed, which swaps in a fresh config object.
+// config-changed, and is written into it.
 const config = computed(() => AppConfig())
 const wokeConfig = computed(() => ensureWokeConfig(AppConfig()))
 // The settings as this window last saved, loaded or was sent them. The overlay
@@ -272,12 +277,15 @@ let base = JSON.stringify(AppConfig())
 const saveError = shallowRef('')
 const version = Host.version
 
-const step = shallowRef(0)
+// Kept in the address, so a switch of game (a page reload) stays on its step.
+const STEP_PARAM = 'setup-step'
+const step = shallowRef(Math.max(0, STEPS.findIndex(s => s.id === new URLSearchParams(window.location.search).get(STEP_PARAM))))
 const finishing = shallowRef(false)
 
 // ── Game ───────────────────────────────────────────────
-// This start's game: the whole setup is for it. Picking the other one
-// restarts the app on it, with setup open again.
+// The whole setup is for one game (game.ts setupGame). Its tools, leagues and
+// art are set when the page loads, so picking the other game loads it again.
+// The app itself changes over at Finish.
 const game = activeGame.value
 const profile = gameProfile()
 const gameChoice = computed<GameChoice>(() => prefs.value?.game ?? 'auto')
@@ -285,35 +293,43 @@ const gameChoice = computed<GameChoice>(() => prefs.value?.game ?? 'auto')
 const otherLogs = shallowRef<FoundLog[]>([])
 const otherGame: Game = game === 'poe1' ? 'poe2' : 'poe1'
 hostRequest('setup-game-logs', { game: otherGame, quick: true }, 60_000).then(l => { otherLogs.value = l }).catch(() => {})
-const showGamePick = computed(() => game === 'poe2' || otherLogs.value.length > 0 || gameChoice.value === 'poe2')
-// A fixed pick of the other game, or Automatic when only the other game is
-// on this PC (Automatic would start on this one until that game runs).
-const restartFor = computed<Game | null>(() => {
-  const p = prefs.value
-  if (!p) return null
-  if (p.game !== 'auto') return p.game !== p.gameNow ? p.game : null
-  return otherLogs.value.length && !searching.value && !logs.value.length ? otherGame : null
-})
-
+// This game's search has answered (a failed one says nothing).
+const searched = shallowRef(false)
+const showGamePick = computed(() => game === 'poe2' || otherLogs.value.length > 0 || gameChoice.value !== 'auto' || (searched.value && !logs.value.length))
+// Automatic plays both: each gets its league.
+const bothGames = computed(() => prefs.value?.game === 'auto' && (logs.value.length > 0 || !!logChoice.value) && otherLogs.value.length > 0)
 const choiceHint = computed(() => {
   const c = gameChoice.value
   return c === 'auto'
     ? 'Automatic follows the game you start, and switches when you start the other one.'
     : `Always ${GAME_PROFILES[c].name}, even when the other game is running.`
 })
-// Saves what this window holds, pins the game (Automatic would start on this
-// one again until the other runs), then starts again with setup open.
-async function restartInto () {
-  const g = restartFor.value
-  if (!g) return
-  try { await persist() } catch { return }
+// Saves what this window holds and loads it again for the game picked, or on
+// Automatic for the one `found` here.
+// False when the save failed: the page stays, and the error shows by Next.
+async function loadFor (found?: Game): Promise<boolean> {
   try {
-    prefs.value = await (hostRequest('setup-prefs-set', { game: g }) as Promise<Prefs>)
-  } catch (e) {
-    saveError.value = e instanceof Error ? e.message : String(e)
-    return
-  }
-  hostRequest('setup-restart', null).catch(() => {})
+    await persist()
+    // An answer after the save says main has it: the new page reads it back.
+    await hostRequest('setup-prefs', {})
+  } catch { return false }
+  const url = new URL(window.location.href)
+  url.search = ''
+  if (found) url.searchParams.set(SETUP_GAME_PARAM, found)
+  if (step.value > 0) url.searchParams.set(STEP_PARAM, STEPS[step.value].id)
+  // Not location.search: the same address again wouldn't load.
+  history.replaceState(null, '', url)
+  window.location.reload()
+  return true
+}
+
+async function pickGame (choice: GameChoice) {
+  const before = gameChoice.value
+  if (choice === before && (choice === 'auto' || choice === game)) return
+  await setPref({ game: choice })
+  if (gameChoice.value !== choice) return
+  // Not switched: the pick goes back too, so it never says a game this page isn't on.
+  if ((choice === 'auto' ? appGame.value : choice) !== game && !await loadFor()) await setPref({ game: before })
 }
 
 const logs = shallowRef<FoundLog[]>([])
@@ -324,7 +340,8 @@ const logChoice = shallowRef<string>(gamePath(AppConfig(), 'clientLog', game) ??
 async function findLogs () {
   searching.value = true
   try {
-    logs.value = await hostRequest('setup-game-logs', {}, 60_000)
+    logs.value = await hostRequest('setup-game-logs', { game }, 60_000)
+    searched.value = true
   } catch {
     logs.value = []
   } finally {
@@ -347,7 +364,8 @@ watch(logChoice, (choice) => {
 })
 // Another window's save swaps this window's settings: that is the new
 // starting point, and the log shown follows it.
-watch(() => AppConfig(), (c) => {
+watch(configTaken, () => {
+  const c = AppConfig()
   ensureWokeConfig(c)
   base = JSON.stringify(c)
   logChoice.value = gamePath(c, 'clientLog', game) ?? ''
@@ -356,7 +374,7 @@ watch(() => AppConfig(), (c) => {
 watch(() => JSON.stringify(AppConfig().woke?.off ?? []), () => { persist() })
 
 function ago (ms: number) {
-  return DateTime.fromMillis(ms).toRelative() ?? 'a while ago'
+  return relativeTime(ms) ?? 'a while ago'
 }
 
 // ── League ─────────────────────────────────────────────
@@ -376,11 +394,21 @@ const prefs = shallowRef<Prefs | null>(null)
 ;(hostRequest('setup-prefs', {}) as Promise<Prefs>).then(p => { prefs.value = p }).catch(() => {})
 
 async function setPref (patch: Partial<Prefs>) {
+  const before = prefs.value
   if (prefs.value) prefs.value = { ...prefs.value, ...patch }
   try {
     prefs.value = await (hostRequest('setup-prefs-set', patch) as Promise<Prefs>)
-  } catch {}
+  } catch {
+    prefs.value = before
+  }
 }
+
+// Automatic when only the other game is on this PC: setup is for that one.
+// Once per pick of Automatic (the address says so), so it can't go back and forth.
+// Only on a first setup: later on, a game not found here may still be played.
+watch(() => prefs.value?.game === 'auto' && !AppConfig().woke?.setupDone && !finishing.value && searched.value && !searching.value && !logs.value.length && !logChoice.value && otherLogs.value.length > 0, (onlyOther) => {
+  if (onlyOther && !new URLSearchParams(window.location.search).has(SETUP_GAME_PARAM)) loadFor(otherGame)
+})
 
 // ── Ready ──────────────────────────────────────────────
 const keys = computed(() => {
@@ -388,7 +416,7 @@ const keys = computed(() => {
   if (STEPS[step.value].id !== 'ready') return []
   const fields = hotkeyFields(AppConfig()).filter(f => !f.off && fieldKey(f))
   const out: Array<{ key: string, label: string }> = [{ key: AppConfig().overlayKey, label: 'Open or close the overlay' }]
-  const pc = fields.find(f => f.id === 'pc')
+  const pc = fields.find(f => f.id === 'pc') ?? fields.find(f => f.id === 'pc-locked')
   if (pc) out.push({ key: fieldKey(pc)!, label: 'Price check the item under your cursor' })
   // Then the toolkit's own keys (fields of a placed widget: "<wmId>-…").
   for (const f of fields) {
@@ -434,7 +462,8 @@ async function saveMerged () {
     updateConfig(next)
   }
   saveConfig()
-  pushHostConfig()
+  // Hotkeys and game files are the running app's: not from a setup for the other game.
+  if (game === appGame.value) pushHostConfig()
   base = JSON.stringify(AppConfig())
 }
 
@@ -459,7 +488,7 @@ async function finish () {
     return
   }
   try {
-    await hostRequest('setup-finish', {})
+    await hostRequest('setup-finish', { game })
   } catch {
     window.close()
   }
@@ -482,24 +511,17 @@ async function finish () {
   flex-direction: column;
   gap: 2px;
   padding: 16px 10px;
-  background: var(--w-panel);
   border-right: 1px solid var(--w-line);
 }
 .brand { display: flex; gap: 10px; align-items: center; padding: 0 6px 16px; }
 .logo { width: 32px; height: 32px; }
-.name { white-space: nowrap; font-family: var(--w-head); font-size: var(--w-fs-lg); color: var(--w-accent); letter-spacing: var(--w-head-track); }
+.name { white-space: nowrap; font-size: var(--w-fs-lg); letter-spacing: var(--w-head-track); }
 .stepBtn {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  border-radius: var(--w-radius-sm);
-  color: var(--w-dim);
   text-align: left;
 }
-.stepBtn:hover { color: var(--w-fg); }
-.on { background: var(--w-accent-soft); color: var(--w-fg); }
-.done { color: var(--w-up); }
 .n { width: 16px; font-family: var(--w-num); font-size: var(--w-fs-xs); text-align: center; }
 .body { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .page {
@@ -513,8 +535,8 @@ async function finish () {
 .pageFlush { padding: 0 0 12px; gap: 0; }
 .pad { padding: 22px 26px 0; display: flex; flex-direction: column; gap: 8px; }
 .page p { max-width: 62ch; }
-.h { font-family: var(--w-head); font-size: var(--w-fs-xl); color: var(--w-fg); letter-spacing: var(--w-head-track); }
-.h2 { font-family: var(--w-head); font-size: var(--w-fs-lg); color: var(--w-fg); margin-top: 10px; }
+.h { letter-spacing: var(--w-head-track); }
+.h2 { font-size: var(--w-fs-lg); margin-top: 10px; }
 .note {
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
   padding: 8px 10px;
@@ -522,7 +544,7 @@ async function finish () {
   border-radius: var(--w-radius-sm);
   background: var(--w-panel);
 }
-.rec { margin-left: 6px; font-size: var(--w-fs-caps); letter-spacing: 0.06em; text-transform: var(--w-caps-case); color: var(--w-accent); font-family: var(--w-caps-face); }
+.rec { margin-left: 6px; font-size: var(--w-fs-caps); letter-spacing: 0.06em; text-transform: var(--w-caps-case); font-family: var(--w-caps-face); }
 .list { display: flex; flex-direction: column; border: 1px solid var(--w-line); border-radius: var(--w-radius-sm); overflow: hidden; }
 .opt, .toggle {
   display: flex;
@@ -534,12 +556,9 @@ async function finish () {
 }
 .opt:first-child, .toggle:first-child { border-top: 0; }
 .opt input { accent-color: var(--w-accent); flex: none; }
-.optOn { background: var(--w-accent-soft); }
 .toggle { justify-content: space-between; cursor: default; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { padding: 3px 12px; border-radius: var(--w-r-pill); border: 1px solid var(--w-line); color: var(--w-dim); }
-.chip:hover { color: var(--w-fg); }
-.chipOn { border-color: var(--w-accent); color: var(--w-accent); background: var(--w-accent-soft); }
+.chipOn { border-color: var(--w-accent); }
 /* The game look: the steps read like the Options window's list, the open one lit
    with the game's copper arrow; lists and notes sit in bag slots; choices are
    the game's button plates. Floor, rule and slots are poe-content.css's. */
@@ -579,7 +598,5 @@ async function finish () {
   gap: 8px;
   align-items: center;
   padding: 10px 16px;
-  border-top: 1px solid var(--w-line);
-  background: var(--w-panel);
 }
 </style>

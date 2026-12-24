@@ -64,7 +64,7 @@ const backdropPct = computed(() => backdropPercent(props.config.overlayBackgroun
 const hasBackdrop = computed(() => backdropPct.value > 0)
 function setBackdrop (pct: number) { props.config.overlayBackground = backdropColour(pct) }
 
-// Changed-from-default marks (settings polish pick A).
+// Changed-from-default marks.
 const DEF = defaultConfig()
 const pct = (v: number) => `${v}%`
 const resets = computed(() => ({

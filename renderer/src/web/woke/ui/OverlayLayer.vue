@@ -17,8 +17,8 @@
       </div>
       <div v-if="menu.items.length" :class="$style.sep" role="separator" />
     </template>
-    <!-- Guy's pick A (2026-12-17): gold headings with an icon, every row's icon in a
-         small framed square (lit when on), numbers boxed at the right. -->
+    <!-- Gold headings with an icon, every row's icon in a small framed square (lit
+         when on), numbers boxed at the right. -->
     <template v-for="(item, i) in menu.items" :key="i">
       <div v-if="'separator' in item && item.heading" :class="[$style.heading, { [$style.first]: i === 0 }]" role="separator">
         <i v-if="item.headingIcon ?? headingIcon(item.heading)" :class="[item.headingIcon ?? headingIcon(item.heading), $style.hic]" aria-hidden="true" />{{ item.heading }}
@@ -49,7 +49,7 @@
     </template>
   </div>
 
-  <!-- A note slides in from the side and fades out (pick B, 22 Dec). -->
+  <!-- A note slides in from the side and fades out. -->
   <TransitionGroup name="w-toast" @before-leave="quietLeaving"><ToastRow v-for="t in list" :key="t.id" :toast="t" /></TransitionGroup>
 </template>
 
@@ -203,7 +203,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .menu.wide { max-width: 440px; }
 .menu {
   position: fixed; z-index: 1001; min-width: 200px; max-width: 320px; padding: var(--w-s1);
-  background: var(--w-panel); backdrop-filter: var(--w-blur);
+  background: var(--w-panel);
   border: 1px solid var(--w-line-strong); border-radius: var(--w-r-md); box-shadow: var(--w-shadow);
   font-family: var(--w-body); font-size: var(--w-fs-md); color: var(--w-fg);
   outline: none;
@@ -247,7 +247,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 .tall { height: auto; min-height: var(--w-row-h); padding-top: 4px; padding-bottom: 4px; }
 .hl { background: var(--w-accent-soft); }
 /* Each line set apart from the next by a hairline, and the one under the mouse
-   framed in gold (WOKEPOET-1039): drawn as shadows, so no line grows or moves. */
+   framed in gold: drawn as shadows, so no line grows or moves. */
 .item + .item:not(.hl) { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--w-line) 75%, transparent); }
 .item.hl:not(:disabled) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--w-gold, var(--w-accent)) 60%, transparent); }
 .label { flex: 1; }

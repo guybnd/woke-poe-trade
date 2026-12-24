@@ -1,6 +1,6 @@
-// Base ranks, the paper doll (Guy's pick B, 2026-12-01): which bases a view
-// shows, in what order, and which moves a rank choice makes. Kept apart from
-// BaseRanks.vue so it can be tested.
+// Base ranks, the paper doll: which bases a view shows, in what order, and
+// which moves a rank choice makes. Kept apart from BaseRanks.vue so it can
+// be tested.
 import type { GearMove } from './gear-drop'
 import { isPoe2Loot } from './loot-game'
 
@@ -8,10 +8,9 @@ import { isPoe2Loot } from './loot-game'
 export type RankLane = 'exotichi' | 'exotic' | 'r1' | 'r2' | 'r3' | 'none' | 'never'
 export const LANE_ORDER: RankLane[] = ['exotichi', 'exotic', 'r1', 'r2', 'r3', 'none', 'never']
 
-export interface LaneDef { key: RankLane | 'build', label: string, colour: string, glyph: 'pob' | 'star' | 'star2' | 'hex1' | 'hex2' | 'hex3' | 'dash' | 'cross', key1?: string }
+export interface LaneDef { key: RankLane, label: string, colour: string, glyph: 'star' | 'star2' | 'hex1' | 'hex2' | 'hex3' | 'dash' | 'cross', key1?: string }
 // Classic colours: exotic pink as the filter paints it, ranks gold to bronze.
 export const LANES: LaneDef[] = [
-  { key: 'build', label: 'Build', colour: '#7fd6a4', glyph: 'pob' },
   { key: 'exotichi', label: 'Exotic, valuable', colour: '#ff4fd0', glyph: 'star', key1: 'Shift+1' },
   { key: 'exotic', label: 'Exotic', colour: '#ff8fc0', glyph: 'star2', key1: 'Shift+2' },
   { key: 'r1', label: 'Rank 1', colour: '#f0d27a', glyph: 'hex1', key1: '1' },
@@ -20,7 +19,12 @@ export const LANES: LaneDef[] = [
   { key: 'none', label: 'Unranked', colour: '#8a8070', glyph: 'dash', key1: '0' },
   { key: 'never', label: 'Never', colour: '#d46a5a', glyph: 'cross', key1: 'X' }
 ]
-export const LANE_BY_KEY = Object.fromEntries(LANES.map(l => [l.key, l])) as Record<RankLane | 'build', LaneDef>
+export const LANE_BY_KEY = Object.fromEntries(LANES.map(l => [l.key, l])) as Record<RankLane, LaneDef>
+
+// A lane in a tooltip, Never with what it does: levelling and special gear
+// (PoE 1's) keep their own rules, which come first.
+const NEVER_TIP = () => isPoe2Loot() ? 'Hides the base in maps.' : 'Hides the base in maps, except special ones such as white influenced gear.'
+export const laneTip = (l: LaneDef, first = l.label): string => l.key === 'never' ? `${first}\n${NEVER_TIP()}` : first
 
 // The ranks a base can take: exotic bases have the two exotic lanes and no
 // Unranked (an unranked exotic base is just Exotic); the rest have no exotic.
@@ -126,9 +130,9 @@ export function catsOf (slot: string | null, kind: string | null): string[] | nu
   return v.doll.find(d => slotKey(d.key) === slot)?.cats ?? v.groups.find(g => g.key === slot)?.cats ?? null
 }
 
-// PoE 2's weapon kinds (Guy 2026-12-12: the doll's weapon slot and most kind
-// tiles were empty, PoE 1's "One-Handed Sword" isn't a PoE 2 category). Off
-// hands: shields, bucklers and foci share the right hand cell.
+// PoE 2's weapon kinds (the doll's weapon slot and most kind tiles were
+// empty, PoE 1's "One-Handed Sword" isn't a PoE 2 category). Off hands:
+// shields, bucklers and foci share the right hand cell.
 export const ONE_HAND2 = ['Dagger', 'One Hand Sword', 'One Hand Axe', 'One Hand Mace', 'Flail', 'Spear', 'Sceptre', 'Wand', 'TrapTool']
 export const TWO_HAND2 = ['Bow', 'Crossbow', 'Staff', 'Warstaff', 'Talisman', 'Two Hand Sword', 'Two Hand Axe', 'Two Hand Mace']
 const WEAPONS2 = [...ONE_HAND2, ...TWO_HAND2]

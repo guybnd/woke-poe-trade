@@ -1,21 +1,24 @@
-// Levelling (levelling.ts, Guy's picks 2026-11-28): the Loot tab's rules
-// apply everywhere by default, the hideout (area level 60) too, and below
-// maps a leveller's supplies, gems and uniques never hide by price.
+// Levelling (levelling.ts): the Loot tab's rules apply everywhere by
+// default, the hideout (area level 60) too, and below maps a leveller's
+// supplies, gems and uniques never hide by price.
 import { afterAll, beforeAll, describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { CURRENCY_TYPE, applyCurrency, defaultCurrency } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { CURRENCY_TYPE, defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { applyCurrency } from '@/web/woke/loot-filter/currency-weights'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import { gateConds, isLvDefault, lvAdded, lvConds, lvCurrencyOf, lvGate, lvOn, lvSocketTest, lvSockets, setLvCurrency, setLvEssences, setLvGate, setLvOn, setLvSockets } from '@/web/woke/loot-filter/levelling'
 import { poe2Filter, setupPoe2Filter, teardownPoe2Filter, verdict } from '../helpers/poe2/poe2-filter'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { neverSink } from '../helpers/neversink'
 import { loadGameData } from '../helpers/game-data'
+import { ownFilter } from '../helpers/own-filter'
+import { ownBaseText } from '@/web/woke/loot-filter/own-base'
 import { insertBuildBlocks } from '@/web/woke/loot-filter/build-rules'
-import { DEF_ALL, DEF_AR, DEF_ES, DEF_EV, LV_GEAR_TYPE, levellingGearBlocks, lvDefences, questlikeBlocks, retireNeverSinkLevelling, setLvDefences } from '@/web/woke/loot-filter/levelling-gear'
+import { DEF_ALL, DEF_AR, DEF_ES, DEF_EV, LV_GEAR_TYPE, levellingGearBlocks, lvDefences, questlikeBlocks, setLvDefences } from '@/web/woke/loot-filter/levelling-gear'
 import type { Presets } from '@/web/woke/loot-filter/presets'
 
 const SEMI = neverSink('2-SEMI-STRICT')
@@ -301,8 +304,8 @@ describe('levelling flasks', () => {
     expect(lvStep(flask('Life Flasks', 'Grand Life Flask', 70))).toBeNull()
   })
 
-  // Guy 2026-12-14: the gear's white hexagon on a flask was loud and read as
-  // gear; flasks get a small grey raindrop and no sound (picks B, B).
+  // The gear's white hexagon on a flask was loud and read as gear; flasks
+  // get a small grey raindrop and no sound.
   it('a loud levelling flask gets the small grey raindrop and no sound, never the gear hexagon', () => {
     const sound = (f: ItemFacts) => matchItem(doc, f).final?.block.actions.some(x => x.key === 'PlayAlertSound')
     expect(sound(flask('Life Flasks', 'Grand Life Flask', 20))).toBe(false)
@@ -324,49 +327,29 @@ describe('levelling flasks', () => {
   })
 })
 
-describe('NeverSink levelling retired, quest-like items', () => {
+describe('below maps, and quest-like items', () => {
   beforeAll(() => loadGameData(), 60_000)
-  const build = (f?: (c: CurrencySettings) => void) => {
-    const d = parseFilter(SEMI)
-    const cfg = on(f)
+  const build = () => {
+    const d = parseFilter(ownBaseText('2-SEMI-STRICT'))
+    const cfg = on()
     applyCurrency(d, cfg, lookup)
-    const n = retireNeverSinkLevelling(d, cfg)
     insertBuildBlocks(d, [...questlikeBlocks(), ...levellingGearBlocks(cfg, { on: false, archetype: 'caster', classes: [] }, null)])
-    return { d, n }
+    return d
   }
   const item = (itemClass: string, baseType: string, rarity: string, areaLevel: number, more: Partial<ItemFacts> = {}): ItemFacts => ({
     name: baseType, baseType, itemClass, rarity, areaLevel, itemLevel: areaLevel, influences: [], explicitModNames: [], identified: true, ...more
   } as ItemFacts)
 
-  it('turns NeverSink\'s levelling sections off, but keeps its last layers', () => {
-    const { d, n } = build()
-    expect(n).toBeGreaterThan(100)
-    const ns = d.blocks.filter(b => !b.added && /Leveling - /.test(b.section))
-    expect(ns.some(b => !b.disabled && /Hide All known/i.test(b.subsection))).toBe(true)
-    expect(ns.filter(b => !b.disabled && !/Hide All known|Show All unknown/i.test(b.subsection))).toEqual([])
-    expect(validateFilter(parseFilter(serializeFilter(d))).map(p => p.message)).toEqual([])
-  })
-
   it('what our rules don\'t show below maps hides; your Act 1 armour shows', () => {
-    const { d } = build()
+    const d = ownFilter('2-SEMI-STRICT')
     // An old energy shield helmet in Act 6 hides; a new one shows Small.
     expect(matchItem(d, item('Helmets', 'Vine Circlet', 'Normal', 50, { dropLevel: 1, width: 2, height: 2 })).visibility).toBe('Hide')
     expect(matchItem(d, item('Helmets', 'Vine Circlet', 'Normal', 50, { dropLevel: 48, width: 2, height: 2 })).final?.block.type).toBe(LV_GEAR_TYPE)
     expect(matchItem(d, item('Body Armours', 'Plate Vest', 'Normal', 5, { dropLevel: 1, width: 2, height: 3 })).visibility).toBe('Show')
   })
 
-  it('from the hideout: NeverSink keeps acts 1 to 8', () => {
-    const { d, n } = build(c => setLvGate(c, 1))
-    expect(n).toBeGreaterThan(100)
-    const kept = d.blocks.filter(b => !b.added && !b.disabled && /Leveling - Rules/.test(b.section))
-    expect(kept.length).toBeGreaterThan(10)
-    expect(kept.every(b => b.conditions.some(x => x.key === 'AreaLevel' && x.op === '<' && x.values[0] === '60'))).toBe(true)
-    expect(build(c => setLvGate(c, 0)).n).toBe(0)
-    expect(build(c => setLvOn(c, false)).n).toBe(0)
-  })
-
   it('quest-like items are green with the moon icon everywhere', () => {
-    const { d } = build()
+    const d = build()
     for (const area of [10, 80]) {
       const m = matchItem(d, item('Labyrinth Trinkets', 'Dummy', 'Normal', area))
       expect(m.final?.block.actions.find(x => x.key === 'MinimapIcon')?.args).toEqual(['0', 'Green', 'Moon'])
@@ -414,7 +397,7 @@ describe('soul cores and runes switch', () => {
       // At least Small; one worth currency's Normal (0.25c) shows Normal.
       expect(at(n), n).toMatchObject({ visibility: 'Show' })
       expect(['s1', 's2'], n).toContain(at(n).tier)
-      // One with no price now or last league shows from its own row first (Guy 18 Dec).
+      // One with no price now or last league shows from its own row first.
       expect(at(n).note, n).toMatch(/levelling|^(small|normal): (runes2|cores2)$/)
     }
   })
@@ -450,11 +433,11 @@ describe('soul cores and runes switch', () => {
   })
 })
 
-// Guy 2026-12-14: in PoE 2 an Orb of Transmutation showed in Normal's tan
-// label, the same step and look as a Chaos Orb. The levelling floor (PoE 1's
-// Normal, 3+ Decent) was ported as is; PoE 2's cheap orbs are worth a few
-// hundredths of an Exalted Orb, so their floor is Small and only their price
-// makes them louder. PoE 1 keeps Normal.
+// In PoE 2 an Orb of Transmutation showed in Normal's tan label, the same
+// step and look as a Chaos Orb. The levelling floor (PoE 1's Normal, 3+
+// Decent) was ported as is; PoE 2's cheap orbs are worth a few hundredths of
+// an Exalted Orb, so their floor is Small and only their price makes them
+// louder. PoE 1 keeps Normal.
 describe('PoE 2 levelling floor is Small', () => {
   beforeAll(setupPoe2Filter, 60000)
   afterAll(teardownPoe2Filter)

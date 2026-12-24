@@ -8,13 +8,13 @@ import type { LedgerPoint } from './ledger'
 export interface InflationHolder { woke?: { inflation?: boolean } }
 export const countsInflation = (config: InflationHolder) => config.woke?.inflation === true
 
-// Each read's price moves, against divines (Guy, 2026-12-01): the value change
-// from the read before minus what came or went, with what you held before
-// counted at the new divine price. A divine going up in chaos isn't a gain on
-// the divines you hold. Each move is in divines, given in chaos at the newest
-// read's divine price, so a sum of moves is a sum in divines (a divine that
-// goes up and back adds to 0). Reads after a tab change (no netChaos) have
-// none, and a price glitch the chart leaves out is left out here too.
+// Each read's price moves, against divines: the value change from the read
+// before minus what came or went, with what you held before counted at the new
+// divine price. A divine going up in chaos isn't a gain on the divines you
+// hold. Each move is in divines, given in chaos at the newest read's divine
+// price, so a sum of moves is a sum in divines (a divine that goes up and back
+// adds to 0). Reads after a tab change (no netChaos) have none, and a price
+// glitch the chart leaves out is left out here too.
 export function inflationByRead (points: readonly LedgerPoint[]): Map<number, number> {
   const clean = unglitched([...points])
   const out = new Map<number, number>()
@@ -73,9 +73,6 @@ export function todayOf (wholeDiv: number | null, points: readonly LedgerPoint[]
   const split = { lootDiv: s.loot / divine!, inflationDiv: s.inflation / divine! }
   return { div: withInflation ? split.lootDiv + split.inflationDiv : split.lootDiv, split }
 }
-
-export const todayDiv = (wholeDiv: number | null, points: readonly LedgerPoint[], fromAt: number | null, at: number, divine: number | null, withInflation: boolean) =>
-  todayOf(wholeDiv, points, fromAt, at, divine, withInflation).div
 
 // Per hour with inflation: a read's price moves count only for the share of
 // its stretch whose time counts (`countedShare`, 0..1), so prices that moved

@@ -1,15 +1,15 @@
-// Prices tab polish (Guy's picks, 2026-12-15): Ask me later, Review drops
-// only, kept drift, rows that only change stacks, and what the tab reads off
-// poe.ninja (the week's line, thin markets). Run with a PoE 1 card and a
-// PoE 2 omen.
+// Prices tab polish: Ask me later, Review drops only, kept drift, rows that
+// only change stacks, and what the tab reads off poe.ninja (the week's line,
+// thin markets). Run with a PoE 1 card and a PoE 2 omen.
 import { describe, it, expect, afterAll } from 'vitest'
-import { defaultCurrency, scaled, stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem, CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import { SNOOZE_MS, answerReview, heldTitle, holdKey, holdSteps, normalizeHold, oneStep, reviewUndo, undoReview, withHold } from '@/web/woke/loot-filter/step-hold'
 import type { PriceReview, ReviewMode, StepHold } from '@/web/woke/loot-filter/step-hold'
-import { normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { lootDivine, lootGame, lootPriceDiv } from '@/web/woke/loot-filter/loot-game'
-import { stepChanges } from '@/web/woke/loot-filter/history-words'
 import { DAY_MS, byJump, byWorth, changeText, driftText, isUp, keptDrift, movePct, moveTrust, ninjaRowOf, sparkPoints, weekRowOf } from '@/web/woke/loot-filter/price-review'
 import type { NinjaRow } from '@/web/woke/loot-filter/price-review'
 
@@ -136,14 +136,6 @@ for (const { game, item } of GAMES) {
       expect(run(line * 4, back, T0 + 2 * H).review).toHaveLength(1)
       expect(undoReview({ ...since, league: 'Other' }, undo)).toBeNull()
     })
-
-    it('History names the three modes', () => {
-      setup()
-      const cfg = (v?: true | 'drops') => ({ presets: { currency: { ...defaultCurrency(), on: true, ...(v ? { review: v } : {}) } } })
-      const words = (from?: true | 'drops', to?: true | 'drops') => stepChanges(cfg(from) as never, cfg(to) as never).find(c => c.key === 'cur.review')
-      expect(words(undefined, 'drops')).toMatchObject({ from: 'Automatic', to: 'Review drops only' })
-      expect(words('drops', true)).toMatchObject({ from: 'Review drops only', to: 'Review first' })
-    })
   })
 }
 
@@ -206,7 +198,7 @@ describe('what the Prices tab reads off poe.ninja', () => {
     expect(thin.doubt?.kind).toBe('thin')
   })
 
-  // WOKEPOET-998 (Guy's picks change=A, trend=A, 2026-12-15).
+  // WOKEPOET-998.
   it('the change chip: ×N from three times up, % below', () => {
     // Launch week's PoE 2 Runemastered Hunting Shoes: 1.2 ex → 1,586 ex.
     expect(changeText(move({ ref: 1.2, live: 1586 }))).toBe('×1,300')
@@ -248,7 +240,7 @@ describe('what the Prices tab reads off poe.ninja', () => {
     lootGame.value = 'poe1'
   })
 
-  // WOKEPOET-999 (Guy's picks unit=A, group=A, 2026-12-15).
+  // WOKEPOET-999.
   it('PoE 2: each price in divines once it is worth one; the Loot tab counts in chaos', () => {
     lootGame.value = 'poe2'
     const div = lootDivine(30)

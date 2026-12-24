@@ -1,5 +1,5 @@
-// The overlay backdrop's look (Guy, 22 Dec): the Darken slider's strength sets
-// how dark, the look sets where. Today's stored grey keeps working.
+// The overlay backdrop's look: the Darken slider's strength sets how dark, the
+// look sets where. Today's stored grey keeps working.
 import { describe, expect, it } from 'vitest'
 import { backdropPaint, backdropColour, NO_BACKDROP } from '../../renderer/src/web/woke/ui/see-through'
 

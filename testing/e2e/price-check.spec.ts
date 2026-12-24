@@ -3,13 +3,13 @@
 // recorded trade site and poe.ninja responses.
 import { readFileSync } from 'fs'
 import type { Page } from '@playwright/test'
-import { test, expect } from './harness'
+import { test, expect, pickedMod } from './harness'
 
 // Each test boots its own overlay: the file's tests can spread over workers
 // and shards (one file alone otherwise sets how short a shard can be).
 test.describe.configure({ mode: 'parallel' })
 
-// The full window for currency, not the instant card by the item (WOKEPOET-480).
+// The full window for currency, not the instant card by the item.
 const windowCheck = (config: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
   config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check').wokeNinjaInstant = false
 }
@@ -17,28 +17,22 @@ const windowCheck = (config: any) => { // eslint-disable-line @typescript-eslint
 test('currency: Ctrl+D shows the poe.ninja price by the item, and exchange offers on a click', async ({ overlay, fakeApp }) => {
   await overlay.boot()
   await overlay.copyItem('items/currency-divine.txt')
-  // The instant check: a small card by the item, no window and no search (WOKEPOET-480).
+  // The instant check: a small card by the item, no window and no search.
   const card = overlay.page.getByTestId('instant-ninja-card')
   await expect(card).toContainText('Divine Orb')
-  // The exchange rate, as the game's Currency Exchange shows it (Guy's pick I2, 2026-11-25).
+  // The exchange rate, as the game's Currency Exchange shows it.
   await expect(card.getByTestId('instant-ninja-price')).toHaveText('1⇄180')
   // Its badge says what the price is and which key gets live data.
   const badge = card.getByTestId('instant-ninja-badge')
   await expect(badge).toHaveAttribute('title', /instant pricing without any delay\. For live data, press the price check key again/)
   await expect(badge).toHaveAttribute('data-tip-keys', 'Ctrl + D')
-  // A divine's parts in chaos, for paying in div.
-  // Beside it, 0.1 to 1 div in chaos (Guy, 2026-11-23).
-  const tenths = card.getByTestId('instant-ninja-tenths').locator('tr')
-  await expect(tenths).toHaveCount(10)
-  await expect(tenths.first()).toHaveText('0.1 div18c')
-  await expect(tenths.last()).toHaveText('1 div180c')
   // The graph box starts on 24h: poe.ninja's last two days, 104% to 105%.
   const graph = card.getByTestId('instant-ninja-graph')
   await expect(graph.getByTestId('instant-ninja-range-24h')).toHaveClass(/on/)
-  // The graph box and the table beside it span the card's width; the graph stretches with the box.
-  const [gb, tb, cb, pb] = await Promise.all([graph, card.getByTestId('instant-ninja-tenths'), card.locator('[data-card]'), card.getByTestId('instant-ninja-plot')].map(l => l.boundingBox()))
-  expect(Math.abs(Math.min(gb!.x, tb!.x) - cb!.x)).toBeLessThan(2)
-  expect(Math.abs(Math.max(gb!.x + gb!.width, tb!.x + tb!.width) - (cb!.x + cb!.width))).toBeLessThan(2)
+  // The graph box spans the card's width; the graph stretches with the box.
+  const [gb, cb, pb] = await Promise.all([graph, card.locator('[data-card]'), card.getByTestId('instant-ninja-plot')].map(l => l.boundingBox()))
+  expect(Math.abs(gb!.x - cb!.x)).toBeLessThan(2)
+  expect(Math.abs(gb!.width - cb!.width)).toBeLessThan(2)
   expect(pb!.width).toBeGreaterThan(gb!.width * 0.8)
   await expect(card.getByTestId('instant-ninja-change')).toHaveText('▲1%')
   await expect(card.getByTestId('instant-ninja-change')).toHaveAttribute('title', /last 24 hours/)
@@ -55,7 +49,7 @@ test('currency: Ctrl+D shows the poe.ninja price by the item, and exchange offer
   await overlay.snap('divine orb instant check')
   // The mouse is tracked into the card, not the window.
   const tracked = await fakeApp.waitForReceived('OVERLAY->MAIN::track-area') as { area: { width: number } }
-  // The card and its Divine in chaos panel beside it (plus the tracking pad), not the window.
+  // The card (plus the tracking pad), not the window.
   const shown = await card.boundingBox()
   expect(tracked.area.width).toBeLessThan(shown!.width + 60)
   expect(fakeApp.requests.some(r => r.url.includes('/api/trade/exchange/'))).toBe(false)
@@ -65,8 +59,6 @@ test('currency: Ctrl+D shows the poe.ninja price by the item, and exchange offer
   // The five recorded exchange offers, cheapest first.
   await expect(panel).toContainText('Chaos 5')
   await expect(panel.getByTestId('bulk-each').first()).toHaveText('178')
-  // The live verdict says how far it is from poe.ninja.
-  await expect(panel.getByTestId('bulk-verdict-info')).toHaveAttribute('aria-label', /poe\.ninja 180c each/)
   // The game copied with Ctrl held (advanced mod text), and nothing else was typed.
   expect(fakeApp.game.keyTaps).toEqual([{ key: 'C', mods: ['Ctrl'] }])
   await overlay.snap('divine orb price check')
@@ -76,17 +68,14 @@ test('currency: Ctrl+D shows the poe.ninja price by the item, and exchange offer
 })
 
 // poe.ninja has no row for a Chaos Orb (it prices in chaos): it gets the card
-// anyway, at 1c, with what chaos amounts are in div (Guy, 2026-11-23).
-test('currency: a Chaos Orb gets the instant card with the same 0.1 to 1 div panel', async ({ overlay, fakeApp }) => {
+// anyway, at 1c.
+test('currency: a Chaos Orb gets the instant card', async ({ overlay, fakeApp }) => {
   await overlay.boot()
   await overlay.copyItem('items/currency-chaos.txt')
   const card = overlay.page.getByTestId('instant-ninja-card')
   // One line: what a divine buys (a chaos against itself says nothing).
   await expect(card.getByTestId('instant-ninja-price')).toHaveText('1⇄180')
   await expect(card.getByTestId('instant-ninja-rate')).toHaveCount(0)
-  const tenths = card.getByTestId('instant-ninja-tenths').locator('tr')
-  await expect(tenths).toHaveCount(10)
-  await expect(tenths.nth(4)).toHaveText('0.5 div90c')
   // Its graph is the Divine Orb's turned over: divine 4% → 5% up means a chaos ~1% down.
   await expect(card.getByTestId('instant-ninja-plot')).toBeVisible()
   await expect(card.getByTestId('instant-ninja-change')).toHaveText('▼1%')
@@ -97,7 +86,7 @@ test('currency: a Chaos Orb gets the instant card with the same 0.1 to 1 div pan
 test('currency: in the window, the cached price reads per divine with Divines picked', async ({ overlay, fakeApp }) => {
   await overlay.boot({ patch: windowCheck })
   await overlay.copyItem('items/currency-chaos.txt')
-  // The unit pick (Guy's pick where A, 2026-12-19): right-click the price for the switch.
+  // The unit pick: right-click the price for the switch.
   const verdictPrice = overlay.widget('price-check').getByTestId('ninja-verdict-price')
   await expect(verdictPrice).toHaveText('1c')
   await verdictPrice.click({ button: 'right' })
@@ -107,8 +96,8 @@ test('currency: in the window, the cached price reads per divine with Divines pi
   await expect(verdictPrice).toHaveText('180 per div')
   await menu.getByRole('menuitemradio', { name: 'Chaos' }).click()
   await expect(verdictPrice).toHaveText('1c')
-  // Chaos for divines trades in the Currency Exchange, not the trade site (Guy's pick Z,
-  // WOKEPOET-768): no live button, no Search, and Enter searches nothing.
+  // Chaos for divines trades in the Currency Exchange, not the trade site: no live
+  // button, no Search, and Enter searches nothing.
   const panel = overlay.widget('price-check')
   await expect(panel.getByTestId('ninja-verdict-exchange')).toBeVisible()
   await expect(panel.getByTestId('ninja-verdict-live')).toHaveCount(0)
@@ -131,7 +120,7 @@ test('divination card: the instant card shows the poe.ninja price and no trade s
   const card = overlay.page.getByTestId('instant-ninja-card')
   await expect(card).toContainText('The Doctor')
   await expect(card.getByTestId('instant-ninja-stack')).toContainText('Your 2 =')
-  // What the full set gives, and its price against the reward's (Guy, 2026-11-28).
+  // What the full set gives, and its price against the reward's.
   const set = card.getByTestId('instant-card-set')
   await expect(set).toContainText('Full set of 8 gives')
   await expect(set).toContainText('Headhunter')
@@ -220,7 +209,7 @@ test('the window can be dragged, resized, saved and put back', async ({ overlay,
   await overlay.copyItem('items/currency-divine.txt')
   const panel = overlay.page.locator('#price-window')
   await expect(panel).toContainText('Divine Orb')
-  // An exchange item poe.ninja prices waits for a click before searching (WOKEPOET-479).
+  // An exchange item poe.ninja prices waits for a click before searching.
   await panel.getByTestId('ninja-verdict-live').click()
   // Offers arriving later would grow the window between measuring and resizing.
   // "Chaos 5" shows while they are still being read (a slow runner put the grip
@@ -288,14 +277,13 @@ test('the window can be dragged, resized, saved and put back', async ({ overlay,
   await expect(page.getByTestId('price-window-dock')).toHaveCount(0)
 })
 
-// Hiding the window starts a delayed chart redraw. A new check removes the chart first,
-// and the redraw then has nothing to measure: NaN in the svg, page errors.
+// The chart is drawn again by a check right after the window closed, with real numbers in it.
 test('a price check right after closing the window draws no broken chart', async ({ overlay, fakeApp }) => {
   await overlay.boot({ patch: windowCheck })
   await overlay.copyItem('items/currency-divine.txt')
   const panel = overlay.widget('price-check')
-  const chart = panel.locator('.apexcharts-canvas svg')
-  // An exchange item poe.ninja prices waits for a click before searching (WOKEPOET-479).
+  const chart = panel.getByTestId('week-line')
+  // An exchange item poe.ninja prices waits for a click before searching.
   await panel.getByTestId('ninja-verdict-live').click()
   // The poe.ninja card starts folded into the title bar; open it to draw the chart.
   await panel.getByTestId('price-trend-mark').click()
@@ -307,7 +295,7 @@ test('a price check right after closing the window draws no broken chart', async
   await overlay.copyItem('items/currency-divine.txt')
   await panel.getByTestId('ninja-verdict-live').click()
   await expect(chart).toBeVisible()
-  await expect(chart).toHaveAttribute('width', /^\d+(\.\d+)?$/)
+  await expect(chart.locator('path').first()).toHaveAttribute('d', /^M0,[\d.]+( C[\d., ]+)+ L100,100 L0,100 Z$/)
 })
 
 test('rare: roll presets search with the item\'s rolls', async ({ overlay, fakeApp }) => {
@@ -398,67 +386,68 @@ test('unique: the Corrupted chip cycles Any, Corr, Not at one width', async ({ o
   expect((await chip.boundingBox())!.width).toBe(width)
 })
 
-test('filter tiles change by scrolling or dragging', async ({ overlay, page }) => {
+test('number chips change by scrolling or dragging', async ({ overlay, page }) => {
   await overlay.boot()
   await overlay.copyItem('items/rare-ring.txt')
   const panel = overlay.widget('price-check')
-  const value = panel.locator('.filter-name-tiles input').first()
+  const chip = panel.locator('.filter-name-tiles [data-own-wheel]').first()
+  const label = chip.locator('.w-poe-nlab')
+  const value = chip.locator('input').first()
   await expect(value).toHaveValue('84')
-  const tile = panel.locator('.filter-name-tiles [data-own-wheel]').first()
-  const box = (await tile.boundingBox())!
-  const x = box.x + box.width / 2
-  const y = box.y + 8 // the label
 
-  await page.mouse.move(x, y)
+  await label.hover()
   await page.mouse.wheel(0, -100)
   await expect(value).toHaveValue('85')
   await page.mouse.wheel(0, 100)
   await page.mouse.wheel(0, 100)
   await expect(value).toHaveValue('83')
+  await expect(label).toHaveAttribute('aria-pressed', 'true')
 
   // Only the number drags: pressing the label and moving does nothing to the value.
-  const atRest = await tile.getAttribute('class')
+  const at = (await label.boundingBox())!
+  const x = at.x + at.width / 2
+  const y = at.y + at.height / 2
+  await page.mouse.move(x, y)
   await page.mouse.down()
-  await page.mouse.move(x, y - 40, { steps: 5 })
+  await page.mouse.move(x + 40, y, { steps: 5 })
   await expect(value).toHaveValue('83')
-  await page.mouse.move(x + 400, y - 40, { steps: 2 }) // let go outside, so it's no click
+  await page.mouse.move(x + 400, y + 200, { steps: 2 }) // let go outside, so it's no click
   await page.mouse.up()
-  await expect(tile).toHaveAttribute('class', atRest!)
+  await expect(label).toHaveAttribute('aria-pressed', 'true')
 
+  // Sideways, 8 px a step.
   const num = (await value.boundingBox())!
   const nx = num.x + num.width / 2
   const ny = num.y + num.height / 2
   await page.mouse.move(nx, ny)
   await page.mouse.down()
-  await page.mouse.move(nx, ny - 40, { steps: 5 })
+  await page.mouse.move(nx + 20, ny, { steps: 5 })
   await expect(value).toHaveValue('85')
-  await page.mouse.move(nx, ny - 24, { steps: 3 })
+  await page.mouse.move(nx + 12, ny, { steps: 3 })
   await expect(value).toHaveValue('84')
   await page.mouse.up()
 
-  // Letting go of a drag isn't a click on the box, which would switch the filter off.
-  await expect(tile).toHaveAttribute('class', atRest!)
-
-  // A press that starts on the number and lets go beside it doesn't switch it either.
+  // Letting go of a drag, or of a press that began on the number, isn't a click on the label.
+  await expect(label).toHaveAttribute('aria-pressed', 'true')
   await page.mouse.move(nx, ny)
   await page.mouse.down()
   await page.mouse.move(x, y, { steps: 2 })
   await page.mouse.up()
-  await expect(tile).toHaveAttribute('class', atRest!)
+  await expect(label).toHaveAttribute('aria-pressed', 'true')
   await value.blur()
 
-  // Clicking anywhere else in the box, label or edge, switches it off and on, always item level.
+  // The label switches it off and on, always item level.
   const kind = panel.locator('[data-level-chip]')
-  await page.mouse.click(x, y)
-  await expect(tile).not.toHaveAttribute('class', atRest!)
+  await label.click()
+  await expect(label).toHaveAttribute('aria-pressed', 'false')
   await expect(kind).toHaveAttribute('data-level-kind', 'ilvl')
-  await page.mouse.click(box.x + 3, box.y + box.height - 3)
-  await expect(tile).toHaveAttribute('class', atRest!)
+  await label.click()
+  await expect(label).toHaveAttribute('aria-pressed', 'true')
   await expect(kind).toHaveAttribute('data-level-kind', 'ilvl')
-  // Its ⇄ swaps to the requirement, still on: the click isn't one on the box.
-  await tile.locator('.w-num-swap').click()
+  // Its ⇄ swaps to the requirement, still on: the click isn't one on the label.
+  await chip.locator('.w-num-swap').click()
   await expect(kind).toHaveAttribute('data-level-kind', 'req')
-  await expect(tile).toHaveAttribute('class', atRest!)
+  await expect(label).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('map: price check shows the map mod verdict strip', async ({ overlay }) => {
@@ -482,9 +471,9 @@ test('map check hotkey (Alt+M) opens the verdict card, even before the widget is
   await overlay.snap('map check card')
 })
 
-test('unique: improved merges same prices with a count, classic lists every listing', async ({ overlay }) => {
+test('unique: same prices from one seller share a row with a count', async ({ overlay }) => {
   // Only one seller's listings share a row: the default listings' 1 div pair
-  // becomes one seller's two instant buyouts (classic lists those apart).
+  // becomes one seller's two instant buyouts.
   const fetched = JSON.parse(readFileSync(new URL('../fixtures/http/www.pathofexile.com/api/trade/fetch/_any.json', import.meta.url), 'utf-8'))
   for (const r of fetched.result.slice(0, 2)) {
     r.listing.account = { ...fetched.result[0].listing.account }
@@ -498,20 +487,9 @@ test('unique: improved merges same prices with a count, classic lists every list
   await overlay.boot({ widgets: [{ wmType: 'woke-trade-searches' }] })
   await overlay.copyItem('items/unique-kaoms-heart.txt')
   const panel = overlay.widget('price-check')
-  const rows = panel.locator('.w-pc-table tbody tr')
   await expect(panel.locator('[data-listing-count][data-settled]')).toBeVisible()
   // Rows without a count keep an empty slot, so the tags after it line up.
   await expect(panel.locator('.w-pc-count-n').filter({ hasText: '×' }).first()).toBeVisible()
-  const merged = await rows.count()
-
-  // The switch lives in Settings > Price check > Listings, not in the window.
-  await expect(panel.getByRole('button', { name: 'Classic' })).toHaveCount(0)
-  await setPriceView(overlay.page, 'classic')
-  await expect.poll(() => rows.count()).toBeGreaterThan(merged)
-  await expect(panel.locator('.w-pc-foot')).toHaveCount(0)
-  // Classic colours the listed time by age too.
-  await expect(rows.locator('td.w-pc-age:is(.w-pc-age-new, .w-pc-age-day, .w-pc-age-week, .w-pc-age-old)').first()).toBeVisible()
-  await setPriceView(overlay.page, 'improved')
 
   // The toolbar fits: nothing runs past the window, the toggle's labels aren't clipped.
   const edge = (await overlay.page.locator('#price-window').boundingBox())!
@@ -556,19 +534,6 @@ test('the 3rd price check shows a short tour once, and the mod tip waits for it'
   await expect(tour).toHaveCount(0)
 })
 
-test('Settings > Price check > Listings switches Classic and Improved', async ({ overlay }) => {
-  await overlay.boot({ overlayActive: true })
-  await overlay.widget('menu').locator('.fa-cog').click()
-  const settings = overlay.widget('settings')
-  await settings.getByText('Price check', { exact: true }).first().click()
-  const row = settings.locator('[data-price-view]')
-  await expect(row).toContainText('Listings')
-  await row.getByText('Classic', { exact: true }).click()
-  await expect.poll(() => overlay.page.evaluate(() => localStorage.getItem('woke.priceView'))).toBe('classic')
-  await row.getByText('Improved', { exact: true }).click()
-  await expect.poll(() => overlay.page.evaluate(() => localStorage.getItem('woke.priceView'))).toBe('improved')
-})
-
 test('the poe.ninja card folds into the title bar and stays as left', async ({ overlay }) => {
   await overlay.boot({ patch: windowCheck })
   await overlay.copyItem('items/currency-divine.txt')
@@ -577,7 +542,7 @@ test('the poe.ninja card folds into the title bar and stays as left', async ({ o
   const fold = panel.getByTitle('Fold into the title bar')
   // Before a search the poe.ninja verdict shows the price; the mark opens its 7-day card.
   await panel.getByTestId('ninja-verdict-live').click()
-  // Folded by default: poe.ninja's mark, icon only, sits in the title bar (Guy, 22 Dec).
+  // Folded by default: poe.ninja's mark, icon only, sits in the title bar.
   await expect(chip).toBeVisible()
   await expect(fold).toHaveCount(0)
   await expect(panel.locator('[data-price-title]').getByTestId('price-trend-mark')).toBeVisible()
@@ -603,14 +568,6 @@ test('a rare shows no poe.ninja chip: poe.ninja only prices its base', async ({ 
   await expect(panel.getByTestId('price-trend-mark')).toHaveCount(0)
 })
 
-// What Settings > Price check > Listings does, without opening Settings.
-async function setPriceView (page: import('@playwright/test').Page, v: 'classic' | 'improved') {
-  await page.evaluate((v) => {
-    localStorage.setItem('woke.priceView', v)
-    window.dispatchEvent(new StorageEvent('storage', { key: 'woke.priceView', newValue: v }))
-  }, v)
-}
-
 test('an item price check can\'t read offers its copied text to copy', async ({ overlay }) => {
   await overlay.boot()
   await overlay.copyItem(['Item Class: Woven Things', 'Woven Thread of Testing', '--------', 'Stack Size: 1/10', ''].join('\n'))
@@ -624,7 +581,7 @@ test('an item price check can\'t read offers its copied text to copy', async ({ 
 // Sellers asking divines often ask "1 div" for items worth a few chaos. The first
 // search (both currencies, sorted by the raw number) then holds the chaos side
 // back. The check never spends a second search by itself: it leads with what came
-// back, and loads the chaos offers when the player picks them (WOKEPOET-487).
+// back, and loads the chaos offers when the player picks them.
 const XCHG_LIMITS = { 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '100:1:0', 'x-rate-limit-ip-state': '1:1:0' }
 const xchgOffer = (id: string, currency: string, amount: number, stock: number, ageDays = 0) => ({
   id,
@@ -666,26 +623,21 @@ test('bulk: a held-back chaos side costs no search until picked, then shows the 
   await overlay.boot()
   await overlay.copyItem('items/currency-originators-exalted.txt')
   const panel = overlay.widget('price-check')
-  const price = panel.getByTestId('bulk-verdict-price')
+  const each = panel.getByTestId('bulk-each').first()
+  const coin = each.locator('img')
   // Only the first search ran: the divine offers lead, and nothing waits on the chaos side.
-  await expect(price).toHaveText('1 div')
-  await expect(panel.getByTestId('bulk-verdict-info')).toHaveAttribute('aria-label', /Chaos offers weren't searched yet/)
+  await expect(each).toHaveText('1')
+  await expect(coin).toHaveAttribute('alt', 'divine')
   await expect(panel.locator('.w-pc-matched button').nth(0)).toContainText('?')
   // The divine count isn't double-reduced: the first search's total less the chaos rows it had.
   await expect(panel.locator('.w-pc-matched button').nth(1)).toContainText('1207')
   await expect(panel.locator('.w-pc-table .w-pc-skel')).toHaveCount(0)
-  await expect(panel.getByTestId('bulk-each').first()).toBeVisible()
   expect(haves).toEqual([['divine', 'chaos']])
   // Picking chaos loads those offers: one search, from the click.
   await panel.locator('.w-pc-matched button').nth(0).click()
-  await expect(price).toHaveText('1c')
-  await expect(panel).toContainText('Chaos offers, with stock for your 3')
-  // The divine offers are named, with their chaos value.
-  await expect(panel.getByTestId('bulk-verdict-info')).toHaveAttribute('aria-label', /Divine offers ask 1 div each \(≈ 180c\), 180× as much\./)
   // Every price in the table carries its currency's icon.
-  const each = panel.getByTestId('bulk-each').first()
+  await expect(coin).toHaveAttribute('alt', 'chaos')
   await expect(each).toHaveText('1')
-  await expect(each.locator('img')).toHaveAttribute('alt', 'chaos')
   expect(haves).toEqual([['divine', 'chaos'], ['chaos']])
   // Once chaos loaded, divine's count is the first search's total less chaos's.
   await expect(panel.locator('.w-pc-matched button').nth(1)).toContainText('311')
@@ -693,11 +645,9 @@ test('bulk: a held-back chaos side costs no search until picked, then shows the 
   await expect(panel.locator('.w-pc-table td.w-pc-age.w-pc-age-new').first()).toBeVisible()
   await expect(panel.locator('.w-pc-table td.w-pc-age.w-pc-age-old').first()).toBeVisible()
   await overlay.snap('bulk check after picking chaos offers')
-  // Picking divine again shows those offers, priced in div with their chaos value, with no new search.
+  // Picking divine again shows those offers, with no new search.
   await panel.locator('.w-pc-matched button').nth(1).click()
-  await expect(price).toHaveText('1 div')
-  await expect(panel.getByTestId('bulk-verdict-info')).toHaveAttribute('aria-label', /^1 div each ≈ 180c\. .*Chaos offers ask 1c each/)
-  await expect(each.locator('img')).toHaveAttribute('alt', 'divine')
+  await expect(coin).toHaveAttribute('alt', 'divine')
   expect(haves).toHaveLength(2)
 })
 
@@ -706,13 +656,14 @@ test('bulk: when the picked chaos offers fail to load, it says so and Retry gets
   await overlay.boot()
   await overlay.copyItem('items/currency-originators-exalted.txt')
   const panel = overlay.widget('price-check')
-  await expect(panel.getByTestId('bulk-verdict-price')).toHaveText('1 div')
+  const coin = panel.getByTestId('bulk-each').first().locator('img')
+  await expect(coin).toHaveAttribute('alt', 'divine')
   await panel.locator('.w-pc-matched button').nth(0).click()
   await expect(panel).toContainText('Test failure')
   await panel.getByRole('button', { name: 'Retry' }).click()
-  await expect(panel.getByTestId('bulk-verdict-price')).toHaveText('1 div')
+  await expect(coin).toHaveAttribute('alt', 'divine')
   await panel.locator('.w-pc-matched button').nth(0).click()
-  await expect(panel.getByTestId('bulk-verdict-price')).toHaveText('1c')
+  await expect(coin).toHaveAttribute('alt', 'chaos')
   // Each chaos search came from a click.
   expect(haves.filter(have => have.length === 1)).toHaveLength(2)
 })
@@ -721,9 +672,38 @@ test('clicking into a mod number peeks that the wheel steps it, with a wheel ico
   await overlay.boot({ tips: true })
   await overlay.copyItem('items/unique-kaoms-heart.txt')
   const panel = overlay.widget('price-check')
-  await panel.locator('[data-pc-mod] input[type="number"]').first().click()
+  const row = await pickedMod(panel, /Fire Damage/)
+  await row.locator('input[type="number"]').first().click()
   const peek = overlay.page.locator('.w-wheel-peek')
   await expect(peek).toContainText('Wheel')
   await expect(peek.locator('svg.w-mouse-glyph')).toHaveCount(1)
   await overlay.snap('wheel peek')
+})
+
+// An Expedition Logbook (PoE 1; PoE 2's has no areas) lists its areas in separate
+// searches: the switch over the mods picks which one.
+test('an Expedition Logbook switches between its areas', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem([
+    'Item Class: Expedition Logbooks', 'Rarity: Normal', 'Expedition Logbook', '--------', 'Area Level: 81', '--------', 'Item Level: 81', '--------',
+    'Forest Ruins', 'Black Scythe Mercenaries', 'Area contains 20% increased number of Runic Monster Markers (implicit)', '--------',
+    'Cemetery', 'Knights of the Sun', 'Area contains 25% increased number of Runic Monster Markers (implicit)', '--------',
+    'Take this item to Dannig in your Hideout to open portals to an expedition.', ''
+  ].join('\n'))
+  const panel = overlay.widget('price-check')
+  const areas = panel.locator('[data-trade-presets]')
+  await expect(areas).toBeVisible()
+  await expect(panel.locator('[data-stat-row]').filter({ hasText: 'Black Scythe Mercenaries' })).toBeVisible()
+  await overlay.snap('logbook areas')
+  await areas.getByText('II', { exact: true }).click()
+  await expect(panel.locator('[data-stat-row]').filter({ hasText: 'Knights of the Sun' })).toBeVisible()
+  await expect(panel.locator('[data-stat-row]').filter({ hasText: 'Black Scythe Mercenaries' })).toHaveCount(0)
+})
+
+test('a rare offers no preset switch', async ({ overlay }) => {
+  await overlay.boot()
+  await overlay.copyItem('items/rare-ring.txt')
+  const panel = overlay.widget('price-check')
+  await expect(panel.locator('[data-stat-row]').first()).toBeVisible()
+  await expect(panel.locator('[data-trade-presets]')).toHaveCount(0)
 })

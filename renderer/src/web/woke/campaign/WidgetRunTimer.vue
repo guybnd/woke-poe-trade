@@ -22,9 +22,9 @@
       </template>
     </DockItem>
     <!-- Docked with the panel shut there is nothing to show: no empty framed box. -->
-    <div v-if="!docked || config.expanded" class="flex flex-col items-start gap-1" data-w-panel>
+    <div v-if="!docked || config.expanded" class="flex flex-col items-start gap-1">
       <!-- HUD strip: with the campaign tracker placed, its card has the run time. -->
-      <div v-if="!docked" data-widget-drag :class="[$style.strip, paused && $style.paused]" :data-paused="paused || undefined">
+      <div v-if="!docked" data-widget-drag data-w-strip :class="[$style.strip, paused && $style.paused]" :data-paused="paused || undefined">
         <template v-if="run">
           <span :class="$style.where" class="w-head-font w-accent w-trunc">
             {{ run.finished ? (R.isComplete(run) ? 'Campaign done' : 'Run ended') : R.label(run.act) }}<template v-if="!run.finished && run.zone"> · {{ run.zone }}</template>
@@ -42,7 +42,7 @@
             <span class="w-dim">Zone <span class="w-num" style="color: var(--w-fg);">{{ formatClock(total - run.zoneSinceMs) }}</span></span>
           </template>
         </template>
-        <!-- Not started: a stopwatch and the zone it starts in (pick R5). -->
+        <!-- Not started: a stopwatch and the zone it starts in. -->
         <span v-else class="flex items-center gap-2" :title="`Campaign timer: starts on ${R.startZone}`" data-testid="run-timer-idle">
           <i class="fas fa-stopwatch w-faint" />
           <span :class="$style.where" class="w-head-font w-dim w-trunc">{{ cap(R.startZone) }}</span>
@@ -85,8 +85,8 @@
           <WTabs v-model="tab" :options="tabOptions" />
         </template>
 
-        <!-- Leave town and hideout, or AFK, time out of every time here (pick T1):
-             Splits and Timeline alike. Lit with a tick: counted. Struck out: left out. -->
+        <!-- Leave town and hideout, or AFK, time out of every time here: Splits and
+             Timeline alike. Lit with a tick: counted. Struck out: left out. -->
         <template v-if="tab === 'splits' || tab === 'timeline' || reviewRun">
           <div :class="$style.leave" data-testid="run-timer-leave" data-goto-spot="leave-out">
             <span class="w-faint">Count</span>
@@ -156,7 +156,7 @@
             <div class="w-row w-row--head" :class="$style.histGrid">
               <span>Character</span><span class="text-right">Time</span><span class="text-right">Date</span><span />
             </div>
-            <!-- Finished runs read as a list of times; quit runs fold below (pick R4). -->
+            <!-- Finished runs read as a list of times; quit runs fold below. -->
             <!-- Past runs (pick t5 A): gold PB seal and time, a race flag on the
                  run you race, the act a run was quit in as a chip. Remove is in
                  the hover ⋯ and the row's right-click menu. -->
@@ -184,7 +184,7 @@
 
         <template v-if="reviewRun" #footer>
           <WBackLink to="Runs" @back="reviewId = null" />
-          <!-- The same marks as the Past runs rows (one look for PB and racing, pick R2). -->
+          <!-- The same marks as the Past runs rows (one look for PB and racing). -->
           <span v-if="pb?.id === reviewRun.id" class="ml-auto" :class="$style.pbSeal" title="Personal best">PB</span>
           <span v-else-if="cmp?.id === reviewRun.id" class="ml-auto w-dim" title="Racing this run"><i :class="$style.raceFlag" class="fas fa-flag-checkered" /> Racing</span>
           <button v-else-if="R.isComplete(reviewRun)" class="ml-auto w-accent hover:underline" @click="pickCompare(reviewRun)">Race this run</button>
@@ -225,7 +225,6 @@ import { useWindowKeys } from '../ui/window-keys'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { dockIconShowing, hideWhilePlaying, tickWhile } from '../dock/dock'
-import { slainName } from './log-parse'
 import type { LogEvent } from './log-parse'
 import RunReview from './RunReview.vue'
 import { openMenu } from '../ui/layer'
@@ -237,8 +236,8 @@ import type { StepChange } from './step-bus'
 import { deleteTimelines, loadTimeline, rebuildFromLog, timelineMissing, timelineRecorder } from './run-timeline-store'
 import { backfillAway } from './run-timeline'
 import {
-  POE1_TIMELINE, adjustedStore, afkLine, applyAfk, hasAway, isApprox, leaveOutOf,
-  gameRestarted, LOG_OPENING, formatDelta, headlineDelta, migrateRunTimer, parseHotkeyTarget, pauseRun, resumeRun, runElapsed,
+  POE1_TIMELINE, adjustedStore, applyAfk, hasAway, isApprox, leaveOutOf,
+  gameRestarted, formatDelta, headlineDelta, migrateRunTimer, parseHotkeyTarget, pauseRun, resumeRun, runElapsed,
   runRules, timerStore, townElapsed
 } from './run-timer'
 import { CAMPAIGN_TYPE } from './widget'
@@ -306,7 +305,7 @@ const reviewRun = computed(() => tab.value === 'history' && reviewId.value != nu
   : null)
 // What's new's Show me: the Timeline of the run you're on, else Past runs.
 useGoto(props.config, 'woke-run-timer', {
-  // The Campaign card's Splits and Runs buttons (pick B).
+  // The Campaign card's Splits and Runs buttons.
   splits: () => { props.config.expanded = true; reviewId.value = null; tab.value = 'splits' },
   history: () => { props.config.expanded = true; reviewId.value = null; tab.value = 'history' },
   // The Town and AFK switches sit at the top of Splits, which the line opens.
@@ -395,7 +394,7 @@ const shownOf = (r: CampaignRun) => shown.value.history.find(x => x.id === r.id)
 const cmp = computed(() => R.value.comparisonRun(shown.value))
 const pb = computed(() => R.value.personalBest(shown.value.history))
 const pbTotal = computed(() => pb.value ? R.value.runTotal(pb.value) : null)
-const sob = computed(() => R.value.sumOfBest(shown.value.history))
+const sob = computed(() => R.value.sumOfBestNow(shown.value))
 const rows = computed(() => R.value.splitRows(shown.value.run, cmp.value, shown.value.history, now.value))
 const cmpApprox = computed(() => isApprox(cmp.value, leave.value))
 const approxTitle = 'Timed before town and AFK time were kept: this still has them in'
@@ -527,14 +526,23 @@ const windowKeys = useWindowKeys(() => panel.value?.el, { back: () => { if (tab.
 // No "are you sure": delete now, offer Undo (P9).
 function removeRun (id: number) {
   const st = S.value
-  const before = st.history
+  const at = st.history.findIndex(r => r.id === id)
+  if (at < 0) return
+  const run = st.history[at]
+  const older = st.history.slice(at + 1).map(r => r.id)
   const compareBefore = st.compareTo
-  st.history = before.filter(r => r.id !== id)
+  st.history = st.history.filter(r => r.id !== id)
   st.timelineTrash = [...(st.timelineTrash ?? []), id]
   if (st.compareTo === id) st.compareTo = null
   toast('Run deleted', {
     anchor: panel.value?.el,
-    undo: () => { st.history = before; st.compareTo = compareBefore; st.timelineTrash = (st.timelineTrash ?? []).filter(x => x !== id) }
+    undo: () => {
+      // Only this run goes back: another may have been saved since.
+      const after = st.history.findIndex(r => older.includes(r.id))
+      st.history = after < 0 ? [...st.history, run] : [...st.history.slice(0, after), run, ...st.history.slice(after)]
+      if (compareBefore === id && st.compareTo == null) st.compareTo = id
+      st.timelineTrash = (st.timelineTrash ?? []).filter(x => x !== id)
+    }
   })
 }
 function lastSplit (r: CampaignRun) {
@@ -560,7 +568,7 @@ function eventHolder (st: RunTimerStore) {
 }
 
 // Adds a line to the run's timeline, after the run timer applied it.
-function recordLine (ev: LogEvent | null, line: string, at: number, prevLevel: number | null) {
+function recordLine (ev: LogEvent | null, at: number, prevLevel: number | null) {
   const r = S.value.run
   if (!r || r.finished) return
   const runMs = runElapsed(r, at)
@@ -571,7 +579,7 @@ function recordLine (ev: LogEvent | null, line: string, at: number, prevLevel: n
     if (r.charName === ev.charName && r.level === ev.level && prevLevel !== ev.level) {
       recorder.record(r.id, { kind: 'level', level: ev.level }, runMs, at)
     }
-  } else if (!ev && r.charName && slainName(line) === r.charName) {
+  } else if (ev?.kind === 'death' && r.charName && ev.charName === r.charName) {
     recorder.record(r.id, { kind: 'death' }, runMs, at)
   }
 }
@@ -587,7 +595,7 @@ function applyLines (lines: LogLine[]) {
   for (const { ev, at, line } of lines) {
     const prevAt = lastAt
     lastAt = at
-    if (!ev && line.includes(LOG_OPENING) && gameRestarted(st, prevAt)) {
+    if (ev?.kind === 'opening' && gameRestarted(st, prevAt)) {
       // The timeline's AFK ends with the game too.
       const r = st.run
       if (r) recorder.record(r.id, { kind: 'afk', on: false }, r.elapsedMs, at)
@@ -595,11 +603,10 @@ function applyLines (lines: LogLine[]) {
       continue
     }
     // AFK on and off: kept so the Splits tab can leave it out.
-    const afk = ev ? null : afkLine(line)
-    if (afk != null) {
-      if (applyAfk(st, afk, at)) changed = true
+    if (ev?.kind === 'afk') {
+      if (applyAfk(st, ev.on, at)) changed = true
       const r = st.run
-      if (r && !r.finished) recorder.record(r.id, { kind: 'afk', on: afk }, runElapsed(r, at), at)
+      if (r && !r.finished) recorder.record(r.id, { kind: 'afk', on: ev.on }, runElapsed(r, at), at)
       continue
     }
     const before = st.run
@@ -609,7 +616,7 @@ function applyLines (lines: LogLine[]) {
     if (ev ? rules.applyRunEvent(w, ev, at) : rules.applyBossSpeech(w, line, at)) changed = true
     // A run that just ended (Epilogue, or a new run replacing it) is written now.
     if (wasOpen && (st.run?.id !== prevId || st.run?.finished)) recorder.flush()
-    recordLine(ev, line, at, st.run?.id === prevId ? prevLevel : null)
+    recordLine(ev, at, st.run?.id === prevId ? prevLevel : null)
   }
   if (lines.length) st.lastLogAt = lines[lines.length - 1].at
   if (changed) {
@@ -674,7 +681,7 @@ const dockMenu = computed<DockMenuAction[]>(() => run.value
   text-transform: var(--w-caps-case);
   letter-spacing: 0.08em;
   color: var(--w-faint);
-  /* No face of its own: the HUD strip is small caps in every theme. */
+  /* No face of its own: the HUD strip is always small caps. */
 }
 .time { font-size: var(--w-fs-lg); }
 .hero {
@@ -699,14 +706,14 @@ const dockMenu = computed<DockMenuAction[]>(() => run.value
 /* The ⋯ keeps its column: hidden until the row is hovered, so nothing moves. */
 .rowMore { visibility: hidden; }
 [data-run-row]:hover .rowMore, [data-run-row]:focus-within .rowMore, .rowMore[aria-expanded="true"] { visibility: visible; }
-/* A best-ever split (pick R2). */
+/* A best-ever split. */
 .crown { font-size: calc(9px * var(--w-text-scale, 1)); margin-right: 3px; color: var(--w-warn); vertical-align: 1px; }
 .leave { display: flex; align-items: center; gap: 5px; padding: 6px var(--w-pad) 0; font-size: var(--w-fs-sm); }
 .tilde { margin-right: 2px; color: var(--w-faint); cursor: help; }
 .chipOut { text-decoration: line-through; opacity: 0.55; }
 .leaveNote { padding: 3px var(--w-pad) 0; font-size: var(--w-fs-xs); color: var(--w-faint); }
 .quitHead { padding: 4px var(--w-pad); color: var(--w-dim); }
-/* Paused (pick R5): an amber edge, the clock dimmed, a pause mark. */
+/* Paused: an amber edge, the clock dimmed, a pause mark. */
 .paused { border-color: color-mix(in srgb, var(--w-warn) 55%, var(--w-line)); box-shadow: var(--w-shadow), inset 3px 0 0 var(--w-warn); }
 .paused .time { opacity: 0.5; }
 .pauseMark { margin-left: 6px; font-size: calc(10px * var(--w-text-scale, 1)); color: var(--w-warn); }

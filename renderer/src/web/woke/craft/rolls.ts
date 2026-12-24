@@ -1,6 +1,6 @@
 // A mod line's numbers with their tier ranges, as an advanced copy shows them
-// ("106(85-109)% increased Physical Damage"), for the card's roll bars (Guy,
-// 17 Dec): read each one, show the line without them, and set one in place.
+// ("106(85-109)% increased Physical Damage"), for the card's roll bars: read
+// each one, show the line without them, and set one in place.
 
 export interface LineRoll { now: number, lo: number, hi: number, step: number }
 
@@ -18,9 +18,6 @@ export function rollsOf (line: string): LineRoll[] {
 
 /** The line as the game shows it without Alt: the ranges taken off. */
 export const noRange = (line: string) => line.replace(/(\d)\(-?[\d.]+--?[\d.]+\)/g, '$1')
-
-/** The line with its ranges spaced out for a tooltip: "106 (85–109)%". */
-export const spacedRange = (line: string) => line.replace(/(\d)\((-?[\d.]+)-(-?[\d.]+)\)/g, '$1 ($2–$3)')
 
 /**
  * The line with its `k`-th ranged number (counting only ranges that span more

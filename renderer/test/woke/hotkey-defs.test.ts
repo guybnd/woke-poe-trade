@@ -25,9 +25,7 @@ type AnyWidget = Record<string, unknown> & { wmId: number, wmType: string }
 const base = (wmType: string) => ({ wmId: 0, wmType, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [] })
 const APT: WidgetSpec[] = [
   { type: 'price-check', instances: 'single', initInstance: () => ({ ...base('price-check'), hotkey: 'D', hotkeyHold: 'Ctrl', hotkeyLocked: 'Ctrl + Alt + D' }) },
-  { type: 'item-check', instances: 'single', initInstance: () => ({ ...base('item-check'), hotkey: null, wikiKey: null, poedbKey: null, craftOfExileKey: null, stashSearchKey: null, bookmarksKey: null }) },
-  { type: 'delve-grid', instances: 'single', initInstance: () => ({ ...base('delve-grid'), toggleKey: null }) },
-  { type: 'timer', instances: 'multi' }
+  { type: 'item-check', instances: 'single', initInstance: () => ({ ...base('item-check'), hotkey: null, wikiKey: null, poedbKey: null, craftOfExileKey: null, stashSearchKey: null, bookmarksKey: null }) }
 ] as unknown as WidgetSpec[]
 
 // A fresh copy of the app's modules, started in one game as game.ts loadGame does.
@@ -57,10 +55,9 @@ async function start (game: Game) {
       'woke-map-mods': (await import('@/web/woke/map-mods/widget')).initMapModsWidget,
       'woke-loot-filter': (await import('@/web/woke/loot-filter/widget')).initLootFilterWidget,
       'woke-essence-scan': (await import('@/web/woke/essence-scan/widget')).initEssenceScanWidget,
-      'woke-runeshape-scan': (await import('@/web/woke/runeshape/widget')).initRuneshapeScanWidget,
-      'woke-drop-counter': (await import('@/web/woke/drop-counter/drop-counter')).initDropCounter
+      'woke-runeshape-scan': (await import('@/web/woke/runeshape/widget')).initRuneshapeScanWidget
     }
-    for (const type of ['timer', ...specs.map(s => s.type), 'woke-net-worth']) {
+    for (const type of [...specs.map(s => s.type), 'woke-net-worth']) {
       if (c.widgets.some(w => w.wmType === type)) continue
       const w = { ...base(type), wmId: Math.max(...c.widgets.map(w => w.wmId)) + 1 }
       inits[type]?.(w as never)
@@ -79,7 +76,8 @@ async function start (game: Game) {
     C.updateConfig(c)
     return C.getConfigForHost().shortcuts
   }
-  return { defaults, allOn, registered, fields: hotkeyFields, fieldKey }
+  const reload = (c: Config) => C.upgradedConfig(JSON.stringify(c))!
+  return { defaults, allOn, registered, reload, fields: hotkeyFields, fieldKey }
 }
 
 // Every tool key set, to its own name ("woke-lab.hotkeyOverlay").
@@ -87,22 +85,19 @@ const KEY_PROPS: Record<string, string[]> = {
   'woke-search': ['hotkey'],
   'woke-lab': ['hotkeyOverlay', 'hotkeyExternal'],
   'woke-challenges': ['hotkey'],
-  'woke-map-mods': ['hotkey', 'regexHotkey', 'scanHotkey', 'scanRollHotkey'],
-  'woke-session-story': ['chipKey'],
-  'woke-drop-counter': ['hotkey'],
+  'woke-map-mods': ['hotkey', 'regexHotkey'],
   'woke-craft': ['hotkey'],
-  'woke-scarab-flip': ['stashHotkey'],
   'woke-runeshape-scan': ['hotkey', 'scanHotkey', 'carryHotkey', 'resetHotkey'],
   'woke-essence-scan': ['hotkey', 'onceHotkey'],
   'woke-loot-filter': ['sampleHotkey', 'editorHotkey', 'reloadHotkey', 'stricterHotkey', 'looserHotkey'],
   'woke-campaign': ['hotkeyCard', 'hotkeyNext', 'hotkeyPrev'],
   'woke-run-timer': ['hotkeyPause', 'hotkeySplits'],
   'woke-trade': ['stepHotkey', 'busyHotkey', 'skipHotkey'],
-  'woke-net-worth': ['hotkey', 'listedHotkey', 'runHotkey'],
+  'woke-net-worth': ['hotkey', 'listedHotkey'],
   'woke-pob-builds': ['treeHotkey']
 }
 function everyKey (): Config {
-  const widgets: AnyWidget[] = [...APT.slice(0, 3).map(s => s.initInstance!() as unknown as AnyWidget), ...Object.keys(KEY_PROPS).map(base)]
+  const widgets: AnyWidget[] = [...APT.map(s => s.initInstance!() as unknown as AnyWidget), ...Object.keys(KEY_PROPS).map(base)]
   widgets.forEach((w, i) => {
     w.wmId = i + 1
     for (const p of KEY_PROPS[w.wmType] ?? []) w[p] = `${w.wmType}.${p}`
@@ -144,9 +139,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     })
 
     it('lists these in Settings, in this order', () => {
-      // Map scan's keys in PoE 2 are the gate's: they were listed there by mistake.
-      const lines = listedLines(g, everyKey()).filter(l => game === 'poe1' || !l.includes('woke-map-mods.scan'))
-      expect(lines).toMatchSnapshot()
+      expect(listedLines(g, everyKey())).toMatchSnapshot()
     })
 
     it('a key whose switch is off, or with nothing to do, is not registered', () => {
@@ -154,31 +147,41 @@ for (const game of ['poe1', 'poe2'] as const) {
       const set = (type: string, props: object) => Object.assign(c.widgets.find(w => w.wmType === type)!, props)
       set('woke-map-mods', { regexText: '', poe2: undefined })
       set('woke-loot-filter', { reloadViaChat: false, ownBase: false })
-      set('woke-session-story', { chipPlace: 'off' })
-      const gone = ['woke-map-mods.regexHotkey', 'woke-session-story.chipKey', 'woke-loot-filter.reloadHotkey',
+      const gone = ['woke-map-mods.regexHotkey', 'woke-loot-filter.reloadHotkey',
         // PoE 2's filter always has its levels.
         ...(game === 'poe1' ? ['woke-loot-filter.stricterHotkey', 'woke-loot-filter.looserHotkey'] : [])]
       const before = g.registered(everyKey()).map(s => s.shortcut)
       expect(g.registered(c).map(s => s.shortcut)).toEqual(before.filter(k => !gone.includes(k)))
-      // Settings marks only the map chip's key as free.
+      // Settings marks none of them as free.
       const off = (c: Config) => g.fields(c).filter(f => f.off).map(f => g.fieldKey(f))
-      expect(off(c).filter(k => !off(everyKey()).includes(k))).toEqual(['woke-session-story.chipKey'])
+      expect(off(c).filter(k => !off(everyKey()).includes(k))).toEqual([])
     })
 
-    it('a key left unset registers nothing, but for the two with a default', () => {
+    it('a key left unset registers nothing, but for the one with a default', () => {
       const c = everyKey()
       for (const w of c.widgets as unknown as AnyWidget[]) for (const p of KEY_PROPS[w.wmType] ?? []) w[p] = undefined
       const tools = g.registered(c).slice(g.registered({ ...c, widgets: c.widgets.slice(0, 3), woke: { setupDone: true, off: ['map-mods'] } } as Config).length)
-      expect(tools.map(s => s.shortcut)).toEqual(game === 'poe1' ? ['Alt + T', 'Alt + H'] : [])
+      expect(tools.map(s => s.shortcut)).toEqual(game === 'poe1' ? ['Alt + T'] : [])
     })
 
-    it('only the first Map mods window has the map scan keys', () => {
-      const c = everyKey()
-      const second = { ...base('woke-map-mods'), wmId: 90, hotkey: 'second.hotkey', scanHotkey: 'second.scan', scanRollHotkey: 'second.roll' }
-      c.widgets.push(second as never)
-      const isSecond = (k: string | null) => !!k?.startsWith('second.')
-      expect(g.registered(c).map(s => s.shortcut).filter(isSecond)).toEqual(['second.hotkey'])
-      expect(g.fields(c).map(g.fieldKey).filter(isSecond)).toEqual(['second.hotkey'])
+    it('the key that held items for a run is dropped from saved settings', async () => {
+      const c = await g.allOn()
+      Object.assign(c.widgets.find(w => w.wmType === 'woke-net-worth')!, { hotkey: 'Ctrl + Alt + N', runHotkey: 'Ctrl + Alt + J' })
+      const loaded = g.reload(c)
+      expect(JSON.stringify(loaded)).not.toContain('Ctrl + Alt + J')
+      expect(g.registered(loaded).map(s => s.shortcut)).toContain('Ctrl + Alt + N')
+      expect(g.registered(loaded).map(s => s.shortcut)).not.toContain('Alt + H')
+    })
+
+    it('the price check that stays open keeps a plain Ctrl held for the copy, never Alt or Shift', () => {
+      const kept = (key: string) => {
+        const c = everyKey()
+        const pc = c.widgets.find(w => w.wmType === 'price-check') as unknown as AnyWidget
+        Object.assign(pc, { hotkey: null, hotkeyLocked: key })
+        return g.registered(c).find(s => s.shortcut === key)!.keepModKeys
+      }
+      expect(kept('Ctrl + D')).toBe(true)
+      for (const key of ['Ctrl + Alt + D', 'Ctrl + Shift + D', 'Shift + D', 'Alt + D', 'F5']) expect(kept(key), key).toBeUndefined()
     })
 
     // Listed keys == registered keys, Settings' switched-off rows aside.

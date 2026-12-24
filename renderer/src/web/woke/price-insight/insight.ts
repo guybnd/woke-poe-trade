@@ -64,7 +64,7 @@ export interface Insight {
   floor?: number
   /**
    * The cheapest trusted instant buyout at or above the floor: a price anyone
-   * can buy at right now. Leads the verdict when listings are thin (pick B1).
+   * can buy at right now. Leads the verdict when listings are thin.
    */
   buyout?: number
   /** Price to list at to sell fast (just under the floor) and when patient (the fair price). */
@@ -91,9 +91,9 @@ const OLD_MS = 7 * 24 * 60 * 60 * 1000
 const WINDOW = 6
 const FIXER_RATIO = 0.5
 const THIN_FIXER_RATIO = 0.25
-// A whisper listing under this share of the cheapest instant buyout is bait
-// (WOKEPOET-541): anyone can buy the buyouts now, so a real seller asks about
-// that. Needs buyouts from at least 2 sellers, so one odd buyout sets nothing.
+// A whisper listing under this share of the cheapest instant buyout is bait:
+// anyone can buy the buyouts now, so a real seller asks about that. Needs
+// buyouts from at least 2 sellers, so one odd buyout sets nothing.
 const UNDER_BUYOUT_RATIO = 0.6
 const UNDER_BUYOUT_SELLERS = 2
 const MAX_ROWS_PER_SELLER = 2
@@ -120,7 +120,7 @@ export function toChaos (amount: number, currency: string, opts: InsightOptions)
 
 // A listing's price in the player's unit (small-unit.ts), or null when it
 // already reads in it or can't be valued: listings stay as listed, with this
-// dimmed beside them (Guy's pick listings A, 2026-12-19).
+// dimmed beside them.
 const LISTED_UNIT: Record<string, string> = { chaos: 'c', divine: 'div', exalted: 'ex' }
 export function yourUnitText (amount: number, currency: string, opts: InsightOptions): string | null {
   const chaos = toChaos(amount, currency, opts)
@@ -345,15 +345,19 @@ function capPerSeller (rows: KeptRow[], keepBuyouts: boolean): KeptRow[] {
 function dropWalls (kept: KeptRow[], dropped: Map<string, DropReason>): KeptRow[] {
   const bottom = kept.slice(0, WINDOW)
   const walls = new Set<string>()
-  // A seller's copies can be on separate rows when their stats differ.
-  const pile = (row: KeptRow) => kept
-    .filter(k => !k.instant && k.account === row.account && k.chaos === row.chaos)
-    .reduce((copies, k) => copies + k.copies, 0)
+  // A pile is WALL_COPIES at one price (on separate rows when their stats
+  // differ), or a ladder of that many prices (10, 11, 12c), all under the line.
+  const isPile = (row: KeptRow, line: number) => {
+    const under = kept.filter(k => !k.instant && k.account === row.account && k.chaos < line)
+    const copies = under.filter(k => k.chaos === row.chaos).reduce((n, k) => n + k.copies, 0)
+    return copies >= WALL_COPIES || new Set(under.map(k => k.chaos)).size >= WALL_COPIES
+  }
   for (const row of bottom) {
-    if (row.instant || pile(row) < WALL_COPIES) continue
+    if (row.instant) continue
     const others = kept.filter(k => k.account !== row.account).slice(0, WINDOW).map(k => k.chaos)
     if (others.length < 3) continue
-    if (row.chaos < median(others) * WALL_RATIO) walls.add(row.account)
+    const line = median(others) * WALL_RATIO
+    if (row.chaos < line && isPile(row, line)) walls.add(row.account)
   }
   if (!walls.size) return kept
   return kept.filter(k => {
@@ -420,27 +424,4 @@ function fixRisk (kept: KeptRow[], dropped: Map<string, DropReason>, listings: I
   if (signals.some(s => s.kind === 'thin')) level = Math.min(level + 1, 3)
   const risk = LEVELS[level]
   return { risk, signals }
-}
-
-export interface NotePrice { amount: number, currency: 'chaos' | 'divine' | 'exalted' }
-
-/** Rounds a chaos value to a price a player would type, in chaos or divines.
- *  PoE 2 (`exalt` set) writes the small price in exalts: the game's note word
- *  for an Exalted Orb is "exalted" (~b/o 120 exalted). */
-export function notePrice (chaos: number, divine: number | undefined, exalt = exaltChaos.value): NotePrice {
-  if (divine && chaos >= divine) {
-    const div = chaos / divine
-    const amount = div >= 20 ? Math.floor(div) : Math.floor(div * 10) / 10
-    return { amount: Math.max(amount, 1), currency: 'divine' }
-  }
-  const n = exalt ? chaos / exalt : chaos
-  let amount: number
-  if (n >= 100) amount = Math.floor(n / 5) * 5
-  else if (n >= 2) amount = Math.floor(n)
-  else amount = 1
-  return { amount, currency: exalt ? 'exalted' : 'chaos' }
-}
-
-export function noteText (p: NotePrice): string {
-  return `~b/o ${p.amount} ${p.currency}`
 }

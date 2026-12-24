@@ -15,7 +15,7 @@
       </div>
       <slot name="totals" />
     </section>
-    <!-- Guy's pick (veteran review, 2026-11-24): the trade search first, since it can count; stash text after, only when it fits. -->
+    <!-- The trade search first, since it can count; stash text after, only when it fits. -->
     <section :class="$style.pane" :data-testid="`${testid}-trade`">
       <span class="w-group-label" style="padding: 0;">Trade search</span>
       <div class="w-dim text-xs">{{ tradeWords }}. The trade site counts the mods itself, so any number works.</div>

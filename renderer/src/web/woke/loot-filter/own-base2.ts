@@ -42,7 +42,7 @@ function levelIn (strictness: string | null): number {
 }
 
 // The area level a waystone of each tier opens: 64 + tier (T1 65 .. T16 80),
-// as the rest of the app (death recap, our own PoE 2 filter's hide).
+// as the rest of the app (your deaths, our own PoE 2 filter's hide).
 export const WAYSTONE_AREA = [0, ...Array.from({ length: 16 }, (_, i) => 65 + i)]
 // From Uber strict, normal and magic waystones this many tiers under the map
 // you're in hide (0: none hide), as our own PoE 2 filter's WAYSTONE_GAP.
@@ -119,11 +119,11 @@ function waystoneBlocks (from = 1, level = 2): string[] {
   ])]
 }
 
-// Vaal uniques (the parity table's unique specials, 2026-12-12): PoE 1's
-// special uniques (6-links, replicas, synthesised...) don't drop in PoE 2,
-// but a unique with a Vaal unique mod is worth a look whatever its base, and
-// a Vaal unique shows at least as a normal unique. Above the Loot tab's
-// unique rows (compose.ts), so a cheap base can't hide one.
+// Vaal uniques (the parity table's unique specials): PoE 1's special uniques
+// (6-links, replicas, synthesised...) don't drop in PoE 2, but a unique with
+// a Vaal unique mod is worth a look whatever its base, and a Vaal unique
+// shows at least as a normal unique. Above the Loot tab's unique rows
+// (compose.ts), so a cheap base can't hide one.
 export function vaalUniqueBlocks (): FilterBlock[] {
   const blocks = parseFilter([
     `Show # $type->${OWN_REST_TYPE} $tier->vaalmodunique`,
@@ -235,10 +235,10 @@ export function ownBaseText2 (strictness: string | null, cap: number | null = nu
     soft ? '\tSetFontSize 26' : '\tSetFontSize 18',
     '',
     // Below waystones (and on Soft) plain gear and flasks show in the game's
-    // own colours. Without these they fell to the unknown look (magenta),
-    // as a Pathfinder Coat in Act 2 did (Guy 2026-12-12).
-    // Quest items (Kabala Clan Relic, Book of Specialisation...) and the
-    // Sanctum keys always show, in the reference filter's quest look.
+    // own colours. Without these they fell to the unknown look (magenta), as
+    // a Pathfinder Coat in Act 2 did. Quest items (Kabala Clan Relic, Book
+    // of Specialisation...) and the Sanctum keys always show, in the
+    // reference filter's quest look.
     `Show # $type->${OWN_REST_TYPE} $tier->questitems`,
     '\tClass == "Instance Local Items" "Quest Items"',
     '\tSetFontSize 42',

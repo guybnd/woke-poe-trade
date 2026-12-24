@@ -1,6 +1,6 @@
 // Trade listings keep the price the seller asked, with the player's unit
-// dimmed beside it when the seller asked in another (Guy's pick listings A,
-// 2026-12-19). PoE 1 with Divines picked, PoE 2 with Chaos picked.
+// dimmed beside it when the seller asked in another. PoE 1 with Divines
+// picked, PoE 2 with Chaos picked.
 import { test, expect } from './harness'
 import type { Page } from '@playwright/test'
 import { poe2League, routePoe2 } from './poe2-world'
@@ -34,7 +34,6 @@ async function fakePoe1Trade (page: Page) {
 // The price check in the game-look window (as price-check-compact.spec.ts), with the unit picked.
 function pickUnit (config: any, unit: Record<string, string>) {
   const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-  pc.wokeWindowStyle = 'poe'
   config.woke = { ...(config.woke ?? {}), priceUnit: unit }
 }
 

@@ -1,11 +1,14 @@
-// Jewels on the Loot tab (Guy's Jewels A, 2026-11-28): Abyss and Jewels folds,
-// a row per rarity and item level band, above NeverSink's jewel rules.
+// Jewels on the Loot tab: Abyss and Jewels folds, a row per rarity and item
+// level band, above NeverSink's jewel rules.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { CURRENCY_TYPE, applyCurrency, currencyItems, defaultCurrency, kindOf } from '@/web/woke/loot-filter/currency-weights'
+import { CURRENCY_TYPE, defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { applyCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { currencyItems } from '@/web/woke/loot-filter/priced-rows'
+import { kindOf } from '@/web/woke/loot-filter/loot-sections'
 import { jewelPile } from '@/web/woke/loot-filter/jewel-pile'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { neverSink } from '../helpers/neversink'
@@ -51,9 +54,9 @@ describe('jewels on the Loot tab', () => {
     expect(validateFilter(parseFilter(serializeFilter(doc))).map(p => p.message)).toEqual([])
   })
 
-  // Guy 2026-11-28: a filter can't see which corruption implicit a jewel has,
-  // so those rows (and rare jewels) have a fixed step, not a price, and show
-  // with Small and Normal turned off.
+  // A filter can't see which corruption implicit a jewel has, so those rows
+  // (and rare jewels) have a fixed step, not a price, and show with Small and
+  // Normal turned off.
   it('shows the rows no price can judge whatever steps are off', () => {
     const cfg = defaultCurrency()
     cfg.on = true

@@ -1,7 +1,7 @@
-// A Chronicle of Atzoatl's open rooms with each room's usual price
-// (WOKEPOET-908). poe.ninja prices Chronicles by room (its IncursionTemple
-// page, variant "Temple"), so no trade search runs for them: a room's button
-// opens its trade search only when clicked.
+// A Chronicle of Atzoatl's open rooms with each room's usual price.
+// poe.ninja prices Chronicles by room (its IncursionTemple page, variant
+// "Temple"), so no trade search runs for them: a room's button opens its
+// trade search only when clicked.
 import { IncursionRoom } from '@/parser/ParsedItem'
 import type { ParsedItem } from '@/parser'
 import { ModifierType } from '@/parser/modifiers'
@@ -76,7 +76,7 @@ export interface StripRoom<F extends RoomFilter = RoomFilter> extends PricedRoom
 }
 
 /**
- * The strip's rows (Guy, 2026-12-03: pick several rooms and price that exact temple):
+ * The strip's rows (pick several rooms and price that exact temple):
  * the rooms worth listing (pricedRooms) and every other open room the search ticks by
  * default or shows as a row, priciest first. Each carries the price check's own filter
  * for it (`filters`: every room filter, folded ones too), so a tick there is the main
@@ -150,7 +150,7 @@ export function roomStat (r: TempleRoom): StatFilter {
   return { tradeId: r.tradeIds, statRef: r.ref, text: r.name, tag: ModifierType.Pseudo, sources: [], option: { value: IncursionRoom.Open }, disabled: false }
 }
 
-/** "Search all ticked" under the strip (Guy's pick A, 2026-12-19): every ticked room, the
+/** "Search all ticked" under the strip: every ticked room, the
  * exact temple, as one trade search. A Chronicle has no bulk exchange, so this replaced the
  * per-row bulk icon; its count is the badge beside the button. */
 export function tickedRooms<R extends StripRoom> (rows: R[]): R[] {

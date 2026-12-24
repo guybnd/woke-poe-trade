@@ -3,11 +3,11 @@
 //
 // Which supports fit each skill comes from the game's own files
 // (soul-cores.json, scripts/build-soul-cores.mjs). The odds don't: the server
-// rolls them. The community estimate used here (Guy's pick, 2026-12-05): the
-// twelve bad supports join the pool of supports that fit, and every outcome
-// is equally likely. That gives about 1 in 3 bad for the colour cores (the one
-// sample anyone has posted, 8 of 24) and about 1 in 8 for Instability on a
-// skill that fits most supports.
+// rolls them. The community estimate used here: the twelve bad supports join
+// the pool of supports that fit, and every outcome is equally likely. That
+// gives about 1 in 3 bad for the colour cores (the one sample anyone has
+// posted, 8 of 24) and about 1 in 8 for Instability on a skill that fits most
+// supports.
 //
 // Prices: poe.ninja's imbued gem list, by skill and support. Most rows have
 // one or two listings and some are joke asks, so a row needs MIN_LISTINGS to
@@ -176,9 +176,9 @@ export function rankSkills (
     a.skill.localeCompare(b.skill))
 }
 
-// An opened row's rolls (Guy's pick soul-rolls A, 2026-12-20): the first
-// `shown` good supports, how many more sit in the fold (all of them shown
-// when `open`), and the bad supports, which show as red chips.
+// An opened row's rolls: the first `shown` good supports, how many more sit
+// in the fold (all of them shown when `open`), and the bad supports, which
+// show as red chips.
 export function rollGroups (outcomes: ImbueOutcome[], shown: number, open: boolean): { good: ImbueOutcome[], more: number, bad: ImbueOutcome[] } {
   const good = outcomes.filter(o => !o.bad)
   return {

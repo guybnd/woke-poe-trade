@@ -12,15 +12,13 @@ export type Json = unknown
 // An op that takes nothing. Callers pass null or {}.
 export type NoArgs = null | undefined | Record<string, never>
 
-import type { ClaudeLinkState, ClaudeSuggestion } from './claude-link'
-
 interface Op<A, R> { args: A, result: R }
 
 // Expedition Solver's scan area, as fractions of the game window.
 export interface ScanArea { x: number, y: number, width: number, height: number }
 
 type Ok = boolean
-type ScanStatus = { running: boolean, paused?: boolean, rolling?: boolean, auto?: boolean }
+type ScanStatus = { running: boolean, paused?: boolean, auto?: boolean }
 type PobArgs = { dir?: string, relPath: string }
 type FilterDir = { dir?: string }
 type DocKey = { collection: string, key: string }
@@ -31,6 +29,8 @@ export interface WokePersonalState {
   // personal.flag: can't be turned off.
   forced: boolean
   unlocked: boolean
+  // The player has signed in to pathofexile.com here (an expired login counts).
+  signedIn: boolean
 }
 
 export interface WokeAuthStatus {
@@ -153,7 +153,7 @@ export interface WokeTradeUsage {
   // 'other': items of a kind outside the trade site's categories).
   byCategory: Record<string, WokeTradeCalls>
   // By tool: price checks, the stash sync, anything else (Net worth's
-  // Faustus read, Forbidden jewels, harvest swaps, the Claude link...).
+  // Faustus read, Forbidden jewels...).
   byTool: Record<'price-check' | 'stash-sync' | 'other', WokeTradeCalls>
   // By item type, most calls first: the stash sync's category key
   // ('gem', 'currency'...) or the price check's item type ("Rare belts").
@@ -186,8 +186,10 @@ export interface WokeOps {
 
   // Loot filter files and sounds
   'filter-list': Op<FilterDir, { dir: string, files: Json[] }>
-  'filter-read': Op<FilterDir & { name: string, online?: boolean }, { text: string, mtime: number }>
+  'filter-read': Op<FilterDir & { name: string }, { text: string, mtime: number }>
   'filter-write': Op<FilterDir & { name: string, text: string }, { path: string, created: boolean }>
+  // The running game can't list this file yet; listed: it can now.
+  'filter-unlisted': Op<FilterDir & { name: string, listed?: boolean }, { unlisted: boolean }>
   'filter-folder': Op<FilterDir, void>
   'filter-sounds': Op<FilterDir, { files: Array<{ name: string, size: number }> }>
   'filter-sound-read': Op<FilterDir & { name: string }, { data: string, mime: string }>
@@ -195,14 +197,6 @@ export interface WokeOps {
   // The game's master x item filter volume (0-1), for previews.
   'filter-sound-gain': Op<NoArgs, { gain: number }>
   'game-filter': Op<NoArgs, { name: string | null, loaded: boolean | null }>
-
-  // NeverSink filter downloads
-  // NeverSink's PoE 2 filter (its own repo and cache)
-  'ns2-latest': Op<NoArgs, { version: string, changes: string }>
-  // spare: a failed download may answer with an older copy, and says so.
-  'ns2-download': Op<{ style?: string, spare?: boolean }, { version: string, spare?: true }>
-  'ns2-read': Op<{ version: string, style?: string, level: number }, { text: string }>
-  'ns2-prune': Op<{ keep?: number }, void>
 
   // App and settings
   'perf-stats': Op<NoArgs, Json>
@@ -239,14 +233,13 @@ export interface WokeOps {
   'setup-prefs-set': Op<Record<string, unknown>, Json>
   'setup-open': Op<NoArgs, Ok>
   'app-restart': Op<NoArgs, Ok>
-  // Restart with the setup window open again (its Game step).
-  'setup-restart': Op<NoArgs, Ok>
   'update-check': Op<NoArgs, WokeUpdateCheck>
   'rollback-state': Op<NoArgs, WokeRollbackState>
   'rollback-start': Op<NoArgs, WokeRollbackState>
   'rollback-cancel': Op<NoArgs, WokeRollbackState>
   'rollback-undo-skip': Op<NoArgs, WokeRollbackState>
-  'setup-finish': Op<NoArgs, Ok>
+  // game: the one setup was for; the app restarts when it runs for the other.
+  'setup-finish': Op<{ game?: 'poe1' | 'poe2' } | NoArgs, Ok>
   // The settings file once the overlay has saved what it holds (setup window).
   'config-fresh': Op<{ waitMs?: number } | NoArgs, string | null>
   'crash-pending': Op<NoArgs, WokePendingCrash | null>
@@ -260,13 +253,6 @@ export interface WokeOps {
   'ui-trace': Op<{ text: string }, Ok>
 
   // Screen readers
-  'map-scan-start': Op<NoArgs, ScanStatus>
-  'map-scan-stop': Op<NoArgs, ScanStatus>
-  'map-scan-reread': Op<NoArgs, { ok: true }>
-  'map-scan-status': Op<NoArgs, ScanStatus>
-  'map-scan-auto-start': Op<NoArgs, ScanStatus>
-  'map-scan-auto-stop': Op<NoArgs, ScanStatus>
-  'map-scan-roll': Op<NoArgs, { running: boolean, rolling: boolean }>
   'essence-scan-start': Op<NoArgs, ScanStatus>
   'essence-scan-stop': Op<NoArgs, ScanStatus>
   'essence-scan-reread': Op<NoArgs, { ok: true }>
@@ -291,8 +277,6 @@ export interface WokeOps {
   // Which unique an unidentified item is, from its art at the hotkey (main/src/woke/unid-art.ts).
   'unid-art-guess': Op<{ itemText: string, candidates: Array<{ name: string, icon: string }>, size?: { w: number, h: number } }, { ranked: Array<{ name: string, score: number }>, sure: boolean } | { ranked: null, reason: 'no-art' | 'icons' }>
   'area-mods-read': Op<{ delayMs?: number }, { lines: string[] | null, ocrMissing?: boolean }>
-  'stash-read': Op<NoArgs, Json>
-  'stash-watch-stop': Op<NoArgs, null>
   'tree-overlay-points': Op<{ x: number[], y: number[], r: number[] }, null>
   'tree-overlay-fit': Op<{ probes: number[][], extra?: number[][], fresh?: boolean }, Json>
   'tree-overlay-stop': Op<NoArgs, null>
@@ -362,7 +346,6 @@ export interface WokeOps {
   // restoreAt: Undo of a delete puts the set back at that index and keeps the choice.
   'stash-tab-set-save': Op<{ league: string | undefined, name: string, ids: string[], restoreAt?: number }, Json>
   'stash-tab-set-delete': Op<{ league: string | undefined, name: string }, Json>
-  'worn-items': Op<{ character?: string }, Json>
   'character-sync': Op<{ character?: string, auto?: boolean, read?: 'now' }, Json>
   'trade-history': Op<{ league?: string, read?: 'manual' | 'auto' | 'none' }, Json>
   // PoE 2 stash sync: the file, or a sync (manual: Sync now). on: the switch.
@@ -376,15 +359,6 @@ export interface WokeOps {
   // Set all ({ exclude }), or one type on or off ({ category, excluded }).
   'poe2-sync-exclusions': Op<{ exclude?: string[], category?: string, excluded?: boolean } | NoArgs, { excluded: string[], options: Array<{ key: string, label: string }> }>
   'trade-allowance': Op<NoArgs, WokeTradeAllowance>
-
-  // Claude link (Settings › Experimental) and its Suggestions card
-  'claude-link-state': Op<NoArgs, ClaudeLinkState>
-  'claude-link-set': Op<{ on: boolean }, ClaudeLinkState>
-  'claude-link-new-key': Op<NoArgs, ClaudeLinkState>
-  // The overlay's answer to a claude-ask event.
-  'claude-answer': Op<{ id: string, ok: boolean, data?: Json, error?: string }, Ok>
-  'suggestions-list': Op<NoArgs, ClaudeSuggestion[]>
-  'suggestion-resolve': Op<{ id: string, status: 'applied' | 'dismissed' }, Ok>
 }
 
 export type WokeOp = keyof WokeOps

@@ -1,7 +1,7 @@
-// Odds unknown (Guy, 18 Dec, pick A): gear with no known spawn weights (PoE 2's
-// jewels) says "odds unknown" over its mod lists, never a guessed share. Gear
-// with weights keeps "share of the pool". With no odds on any row the list drops
-// its odds column and the dashes with it (Guy, 20 Dec, pick A). Both games.
+// Odds unknown: gear with no known spawn weights (PoE 2's jewels) says "odds
+// unknown" over its mod lists, never a guessed share. Gear with weights keeps
+// "share of the pool". With no odds on any row the list drops its odds column
+// and the dashes with it. Both games.
 import { test, expect, type Overlay } from './harness'
 
 const SLOW = { timeout: 20_000 }

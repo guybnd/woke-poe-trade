@@ -1,10 +1,10 @@
-// A tool window opens at the height it last had (Guy's pick B, 22 Dec).
-// Opening a tool, or switching its tab, used to make the window change size
-// over and over as each part drew in (up to 1.7 s after a tab switch), so its
-// bottom edge and whatever sat under it jumped. Now the window keeps the
-// height it had last time for that tool and tab while it fills, the empty
-// part shows faint placeholder rows (Guy's note: so it doesn't look
-// unfinished), and once its content stops changing it fits it exactly.
+// A tool window opens at the height it last had. Opening a tool, or switching
+// its tab, used to make the window change size over and over as each part
+// drew in (up to 1.7 s after a tab switch), so its bottom edge and whatever
+// sat under it jumped. Now the window keeps the height it had last time for
+// that tool and tab while it fills, the empty part shows faint placeholder
+// rows (Guy's note: so it doesn't look unfinished), and once its content
+// stops changing it fits it exactly.
 //
 // Only for windows that size themselves: one the player resized keeps that
 // size anyway. Styles are set on the elements directly, before the browser
@@ -36,9 +36,6 @@ function remember (key: string, h: number) {
   try { localStorage.setItem(STORE, JSON.stringify(heights)) } catch {}
 }
 
-/** For tests: forget every held height. */
-export function forgetPanelHeights () { heights = {} }
-
 export function usePanelHold (opts: {
   root: Ref<HTMLElement | null>
   body: Ref<HTMLElement | null>
@@ -54,10 +51,10 @@ export function usePanelHold (opts: {
   let lastNatural = -1
   let shown = false
   let sizes: ResizeObserver | null = null
-  // The height last measured, and for which window and tab. Measured where
-  // the layout is fresh anyway (the resize callbacks), so a tab switch needn't
-  // lay out the page it's leaving: that cost the loot filter's Gear page up to
-  // 70 ms a switch (2026-12-23).
+  // The height last measured, and for which window and tab. Measured where the
+  // layout is fresh anyway (the resize callbacks), so a tab switch needn't lay
+  // out the page it's leaving: that cost the loot filter's Gear page up to 70
+  // ms a switch.
   let seen: { key: string, h: number } | null = null
 
   // The window's height without the hold: its content's bottom, plus what

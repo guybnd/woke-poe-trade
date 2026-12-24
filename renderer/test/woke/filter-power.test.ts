@@ -12,8 +12,8 @@ import { insertBuildBlocks } from '@/web/woke/loot-filter/build-rules'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
 import { RULE_TYPE, newCondition, ruleBlocks, ruleProblem, ruleSummary } from '@/web/woke/loot-filter/rules'
 import type { OwnRule } from '@/web/woke/loot-filter/rules'
-import { applyPresetChanges, cheapCurrencyBases, defaultPresets, normalizePresets, presetBlocks } from '@/web/woke/loot-filter/presets'
-import type { PriceLookup } from '@/web/woke/loot-filter/economy'
+import { applyPresetChanges, presetBlocks } from '@/web/woke/loot-filter/preset-rules'
+import { defaultPresets, normalizePresets } from '@/web/woke/loot-filter/presets'
 import { decodeChanges, describeShared, encodeChanges } from '@/web/woke/loot-filter/share'
 import { everyDrop } from '@/web/woke/loot-filter/drops'
 
@@ -84,25 +84,10 @@ describe('own rules', () => {
 })
 
 describe('presets', () => {
-  const prices: Record<string, number> = { 'Portal Scroll': 0.05, 'Scroll of Wisdom': 0.03, 'Chaos Orb': 1, 'Orb of Alchemy': 0.4, 'Divine Orb': 200 }
-  const lookup: PriceLookup = (_g, base) => prices[base] != null ? { chaos: prices[base], thin: false } : null
-
-  it('hides cheap currency once you are in maps', () => {
-    const doc = parseFilter(SOURCE)
-    expect(cheapCurrencyBases(doc, lookup, 1)).toEqual(['Orb of Alchemy', 'Portal Scroll', 'Scroll of Wisdom'])
-    const p = { ...defaultPresets(), cheapCurrency: { on: true, chaos: 1 } }
-    insertBuildBlocks(doc, presetBlocks(doc, p, lookup))
-    const alch = (area: number) => matchItem(doc, item({ itemClass: 'Stackable Currency', baseType: 'Orb of Alchemy', areaLevel: area })).visibility
-    expect(alch(83)).toBe('Hide')
-    expect(alch(45)).toBe('Show')
-    expect(matchItem(doc, item({ itemClass: 'Stackable Currency', baseType: 'Chaos Orb' })).visibility).toBe('Show')
-    expect(validateFilter(doc)).toEqual([])
-  })
-
   it('chaos recipe shows unidentified ilvl 60-74 rares for the slots still wanted', () => {
     const doc = parseFilter(SOURCE)
     const p = { ...defaultPresets(), chaosRecipe: { on: true, slots: ['ring', 'boots'] } }
-    insertBuildBlocks(doc, presetBlocks(doc, p, null))
+    insertBuildBlocks(doc, presetBlocks(p))
     const ring = (ilvl: number, identified = false) => matchItem(doc, item({ itemClass: 'Rings', baseType: 'Iron Ring', rarity: 'Rare', itemLevel: ilvl, identified }))
     expect(ring(65).final?.block.tier).toBe('recipering')
     expect(ring(80).final?.block.tier).not.toBe('recipering')
@@ -117,8 +102,7 @@ describe('presets', () => {
     const p = normalizePresets({ quiet: { on: true, keepTiers: 0 }, bigger: { on: true, size: 42 }, colourBlind: { on: true } })
     // keepTiers is at least 2: tiers 1 and 2 both wear the red beam.
     expect(p.quiet.keepTiers).toBe(2)
-    const changed = applyPresetChanges(doc, p)
-    expect(changed).toBeGreaterThan(0)
+    applyPresetChanges(doc, p)
     const t1 = doc.blocks.find(b => b.tier === 't1exalted')!
     expect(t1.actions).toContainEqual({ key: 'PlayAlertSound', args: ['6', '300'] })
     expect(t1.actions).toContainEqual({ key: 'PlayEffect', args: ['Orange'] })
@@ -135,7 +119,7 @@ describe('presets', () => {
 
   it('6-sockets for the vendor', () => {
     const doc = parseFilter(SOURCE)
-    insertBuildBlocks(doc, presetBlocks(doc, { ...defaultPresets(), sixSockets: { on: true } }, null))
+    insertBuildBlocks(doc, presetBlocks({ ...defaultPresets(), sixSockets: { on: true } }))
     const m = matchItem(doc, item({ itemClass: 'Body Armours', baseType: 'Plate Vest', rarity: 'Normal', socketGroups: ['RGB', 'RGB'] }))
     expect(m.final?.block.tier).toBe('sixsockets')
   })
@@ -146,14 +130,13 @@ describe('share code', () => {
     const changes = {
       edits: [{ id: 5, kind: 'move' as const, type: 'currency', base: 'Chaos Orb', from: 't3chaos', to: 't2divine' }],
       rules: [rareRings],
-      presets: { ...defaultPresets(), quiet: { on: true, keepTiers: 2 } },
-      locks: ['currency|Chaos Orb']
+      presets: { ...defaultPresets(), quiet: { on: true, keepTiers: 2 } }
     }
     const code = await encodeChanges(changes)
     expect(code.startsWith('WOKEF1.')).toBe(true)
     const back = await decodeChanges(`  ${code}\n`)
     expect(back).toEqual(changes)
-    expect(describeShared(back)).toBe('1 change, 1 own rule, 1 preset, 1 locked price tier')
+    expect(describeShared(back)).toBe('1 change, 1 own rule, 1 preset')
   })
 
   it('refuses codes that are not ours or would write stray lines', async () => {
@@ -162,8 +145,7 @@ describe('share code', () => {
     const bad = await encodeChanges({
       edits: [{ id: 1, kind: 'style', type: 'currency', tier: 't1', patch: { sound: { id: 'x.mp3" 300\nShow', volume: 300 } } }],
       rules: [{ ...rareRings, conditions: [{ key: 'BaseType', op: '==', count: null, values: ['A"\nHide'] }] }],
-      presets: defaultPresets(),
-      locks: []
+      presets: defaultPresets()
     })
     const back = await decodeChanges(bad)
     expect(back.edits).toEqual([])

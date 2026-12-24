@@ -1,10 +1,10 @@
-// woke (Guy's pick C1, 2026-12-21): the rarity chip's Normal step on a magic or
-// rare item prices its base as a white: the Base step (base-preset.ts: exact
-// base, item level, influence; mods off except those that come with the base)
-// with the rarity on Normal. Stepping on from Normal puts the item's own ticks
-// back, unless they were changed meanwhile. Only where the Base button shows
-// (identified gear): a jewel or cluster jewel's chip only sets the rarity, since
-// the Base step would drop its enchant. So does a white item's.
+// woke: the rarity chip's Normal step on a magic or rare item prices its base as
+// a white: the Base step (base-preset.ts: exact base, item level, influence;
+// mods off except those that come with the base) with the rarity on Normal.
+// Stepping on from Normal puts the item's own ticks back, unless they were
+// changed meanwhile. Only where the Base button shows (identified gear): a jewel
+// or cluster jewel's chip only sets the rarity, since the Base step would drop
+// its enchant. So does a white item's.
 import { toRaw } from 'vue'
 import { ItemRarity, type ParsedItem } from '@/parser'
 import type { FilterOrGroup, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
@@ -16,8 +16,8 @@ import { applyBasePreset, restoreBasePreset, baseSignature, rows, type BaseSnaps
 
 const held = new WeakMap<object, { snap: BaseSnapshot | null, sig: string, fractured: ItemFilters['fractured'], fracRows: Array<{ f: StatFilter, disabled: boolean }> }>()
 
-// A white item has no fractured mod (Guy, 21 Dec): the Base step keeps it ticked,
-// so a white search turns it and the "fractured item" filter off.
+// A white item has no fractured mod: the Base step keeps it ticked, so a white
+// search turns it and the "fractured item" filter off.
 function dropFractured (filters: ItemFilters, stats: FilterOrGroup[]) {
   const fracRows = rows(stats).filter(f => f.fracLead || (f.sources.length > 0 && f.sources.every(s => s.modifier.info.type === ModifierType.Fractured)))
   const before = fracRows.map(f => ({ f, disabled: f.disabled }))
@@ -25,11 +25,6 @@ function dropFractured (filters: ItemFilters, stats: FilterOrGroup[]) {
   const fractured = filters.fractured && rawClone(filters.fractured)
   delete filters.fractured
   return { fractured, fracRows: before }
-}
-
-/** True while a magic or rare item's chip holds it as a white base search. */
-export function isWhiteRoute (filters: ItemFilters): boolean {
-  return held.has(toRaw(filters))
 }
 
 export function stepRarityChip (item: ParsedItem, filters: ItemFilters, stats: FilterOrGroup[]) {

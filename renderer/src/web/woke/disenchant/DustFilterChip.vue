@@ -1,5 +1,5 @@
 <template>
-  <!-- One filter as a chip with its art (pick A): click to type in place. -->
+  <!-- One filter as a chip with its art: click to type in place. -->
   <span v-if="editing" class="w-chip on" :class="$style.chip" :title="label">
     <WIcon :src="icon" :title="label" />
     <span>{{ sign }}</span>

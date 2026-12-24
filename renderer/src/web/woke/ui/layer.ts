@@ -1,5 +1,5 @@
-// Overlay-wide layer for the shared right-click menu (pick C1) and the
-// done/undo notes (pick T1). Both render in OverlayLayer.vue, mounted once.
+// Overlay-wide layer for the shared right-click menu and the done/undo
+// notes. Both render in OverlayLayer.vue, mounted once.
 import { shallowRef } from 'vue'
 
 export type MenuEntry =
@@ -21,8 +21,8 @@ export type MenuEntry =
   // With a heading: a small title over the lines that follow it, with its own
   // icon (menu-icons.ts picks one from the words when none is given).
   | { separator: true, heading?: string, headingIcon?: string }
-  // One choice with several states, as a switch (Guy's pick A, 2026-12-17):
-  // every state shows, the current one lit. A click keeps the menu open.
+  // One choice with several states, as a switch: every state shows, the
+  // current one lit. A click keeps the menu open.
   | { switch: true, options: MenuSwitchOption[] }
 
 export interface MenuSwitchOption {
@@ -34,8 +34,8 @@ export interface MenuSwitchOption {
   title?: string
 }
 
-// The item a menu is about (pick C): its name, art and price at the top, then a
-// strip of big icon buttons for what any item can do (item-menu.ts).
+// The item a menu is about: its name, art and price at the top, then a strip of
+// big icon buttons for what any item can do (item-menu.ts).
 export interface MenuItemAction {
   label: string
   icon: string // Font Awesome class
@@ -137,7 +137,7 @@ export interface Toast {
   // note fits itself to the window once it knows its size (see ToastRow).
   x: number
   y: number
-  // A dock icon's top and bottom: the note stands above it if there's room,
+  // A dock icon's (or the icon row's) top and bottom: the note stands above it if there's room,
   // else hangs below it.
   beside?: { top: number, bottom: number }
   // Takes the mouse while it's over it, so Undo can be clicked in game.
@@ -156,6 +156,9 @@ export function toast (text: string, opts: { undo?: () => void, anchor?: Element
   const box = opts.anchor?.getBoundingClientRect()
   // A hidden panel has no size: its corner would put the note off screen.
   const r = box && box.width > 0 && box.height > 0 ? box : undefined
+  // At the bottom of the screen, a note stands above an icon row kept there.
+  const row = r || opts.center ? undefined : window.document?.querySelector('[data-dock-row]')?.getBoundingClientRect()
+  const over = row && row.height > 0 && row.bottom > window.innerHeight - 140 ? row : undefined
   const t: Toast = {
     id: nextId++,
     text,
@@ -163,7 +166,7 @@ export function toast (text: string, opts: { undo?: () => void, anchor?: Element
     clickOnly: opts.clickOnly,
     x: r ? r.left + r.width / 2 : window.innerWidth / 2,
     y: r ? r.bottom - 10 : opts.center ? Math.round(window.innerHeight * 0.3) : window.innerHeight - 80,
-    beside: r && opts.dock ? { top: r.top, bottom: r.bottom } : undefined,
+    beside: r && opts.dock ? { top: r.top, bottom: r.bottom } : over && { top: over.top, bottom: over.bottom },
     clickable: opts.dock === true && opts.undo != null
   }
   toasts.value = [...toasts.value.filter(o => Math.abs(o.y - t.y) > 4 || Math.abs(o.x - t.x) > 4), t]

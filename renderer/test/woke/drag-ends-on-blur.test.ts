@@ -12,7 +12,7 @@ vi.stubGlobal('Element', class {})
 vi.stubGlobal('document', doc)
 vi.stubGlobal('window', win)
 vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '1' }))
-vi.mock('vue-i18n', async (orig) => ({ ...(await orig() as object), useI18n: () => ({ t: (s: string) => s }) }))
+vi.mock('@/web/i18n', async (orig) => ({ ...(await orig() as object), useI18n: () => ({ t: (s: string) => s }) }))
 vi.mock('@/web/Config', async () => {
   const { reactive } = await import('vue')
   const config = reactive({ widgets: [], commands: [], woke: { setupDone: true, off: [] } })
@@ -25,7 +25,8 @@ const { default: BaseRanks } = await import('@/web/woke/loot-filter/BaseRanks.vu
 
 const mouse = (type: string, x: number, y: number) => Object.assign(new Event(type), { clientX: x, clientY: y, button: 0 })
 const press = (x: number, y: number) => ({ button: 0, clientX: x, clientY: y, preventDefault () {}, stopPropagation () {}, target: { closest: () => null } })
-const move = (x: number, y: number) => { doc.dispatchEvent(mouse('mousemove', x, y)) }
+// A real mouse sends both.
+const move = (x: number, y: number) => { win.dispatchEvent(Object.assign(mouse('pointermove', x, y), { buttons: 1 })); doc.dispatchEvent(mouse('mousemove', x, y)) }
 const blur = () => { win.dispatchEvent(new Event('blur')) }
 
 // The component's own code, with nothing drawn.
@@ -90,16 +91,16 @@ it('the rail: a later click by a screen edge does not turn it', () => {
 // Loot filter's Base ranks: a brush sweep went on painting whatever row the
 // mouse passed, with no button held.
 it('a brush sweep and a box over the base ranks', () => {
-  const config: any = reactive({ presets: { gear: { on: false, moves: {}, build: { extra: [], removed: [] } }, weights: { on: false, ranks: {} } } })
+  const config: any = reactive({ presets: { gear: { on: false, moves: {}, build: { extra: [], removed: [] } }, weights: { on: false, ranks: {}, bases: {} } } })
   const s = mount(BaseRanks, { config, store: { doc: ref(null), buildInput: ref(null) } })
   const row = { button: 0, clientX: 0, clientY: 0, preventDefault () {}, target: { closest: () => ({}) } }
   s.onBrush('never')
   s.onBoxStart(row)
   s.onSweep('Vaal Regalia', { buttons: 1 })
-  expect(Object.keys(config.presets.gear.moves)).toEqual(['Vaal Regalia'])
+  expect(Object.keys(config.presets.weights.bases)).toEqual(['Vaal Regalia'])
   s.onSweep('Hubris Circlet', { buttons: 0 })
   s.onSweep('Titan Plate', { buttons: 1 })
-  expect(Object.keys(config.presets.gear.moves)).toEqual(['Vaal Regalia'])
+  expect(Object.keys(config.presets.weights.bases)).toEqual(['Vaal Regalia'])
 
   s.onBrush('never')
   s.onBoxStart({ ...row, target: { closest: () => null } })

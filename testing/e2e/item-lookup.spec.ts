@@ -1,6 +1,6 @@
-// Item lookup (polish round 2, pick A), both games: each tab has its site glyph
-// and its hotkey as a key cap (only set keys), the key hints sit in the footer,
-// and a page that fails to load shows a card with Try again. The test browser's
+// Item lookup (polish round 2), both games: each tab has its site glyph and its
+// hotkey as a key cap (only set keys), the key hints sit in the footer, and a
+// page that fails to load shows a card with Try again. The test browser's
 // <webview> fires no load events, so the failure is sent to it by hand.
 import { test, expect } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'

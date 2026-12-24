@@ -1,5 +1,5 @@
-// Guy's compact price check pick (Dec 12): a PoE 2 weapon with one damage type shows its
-// DPS once, not again as a "phys" line under it; the header still owns the type's filter.
+// Guy's compact price check pick: a PoE 2 weapon with one damage type shows its DPS once,
+// not again as a "phys" line under it; the header still owns the type's filter.
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../../helpers/game-data'
@@ -30,7 +30,7 @@ describe('PoE 2 stat header, one damage type', () => {
     expect(m.legend).toEqual([])
     const phys = stats.find((f): f is StatFilter => !f.group && f.tradeId[0] === 'item.physical_dps')
     if (phys) expect(headerFilters(m).has(phys)).toBe(true)
-    // Its attack speed mod rolls APS, so the chip's bar gets a low and a high (pick B).
+    // Its attack speed mod rolls APS, so the chip's bar gets a low and a high.
     const aps = m.chips.find(c => c.key === 'aps')!
     expect(aps.min).toBeDefined()
     expect(aps.max).toBeDefined()

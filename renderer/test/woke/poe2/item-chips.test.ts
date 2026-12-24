@@ -1,6 +1,6 @@
-// Tooltip lines' item chips (Guy's pick 2026-12-16): sockets, socketed runes and a
-// granted skill are chips beside the header, not rows. PoE 2 has them; a PoE 1 rare
-// has none, so its list is unchanged.
+// The price check's item chips: sockets, socketed runes and a granted skill are chips
+// beside the header, not rows. PoE 2 has them; a PoE 1 rare has none, so its list is
+// unchanged.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../../helpers/game-data'

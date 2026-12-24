@@ -1,10 +1,11 @@
-// PoE 2 strictness corpus (Guy 2026-12-02: "prepare the same checks for PoE 2
-// and tune the default accordingly"): our own PoE 2 filter (own2.ts) beside
-// NeverSink's PoE 2 filter (testing/fixtures/filters/neversink2-1.0, its newest
-// release, all seven levels) on PoE 2 items at campaign and map area levels.
+// PoE 2 strictness corpus ("prepare the same checks for PoE 2 and tune the
+// default accordingly"): our PoE 2 filter (compose.ts, with the day-one
+// prices) beside NeverSink's PoE 2 filter
+// (testing/fixtures/filters/neversink2-1.0, its newest release, all seven
+// levels) on PoE 2 items at campaign and map area levels.
 //
 // testing/fixtures/drops/poe2-levels.json, one item a line: `k` the sweep's
-// sample key (shadow/sweep.ts: every currency, rune, omen, fragment, unique
+// sample key (helpers/poe2/sweep.ts: every currency, rune, omen, fragment, unique
 // base, waystone, uncut gem, gold pile, and a third of the gear bases at four
 // rarities and item levels) or `fx:<file>` a real PoE 2 item from
 // testing/fixtures/poe2, `a` the area level, `s` the strictest level ours
@@ -14,54 +15,40 @@
 // WOKE_POE2_LEVELS_ACCEPT=1 rewrites `s`, read the diff), every item shows
 // below its strictest level, and how far ours is from NeverSink over all
 // items and levels may only go down. WOKE_POE2_LEVELS_GEN=1 rebuilds the file.
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'
 import zlib from 'zlib'
 import { parseFilter } from '@/web/woke/loot-filter/parse'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
-import { matchItem2, itemFacts2 } from '@/web/woke/loot-filter/poe2/match'
-import type { ItemFacts2 } from '@/web/woke/loot-filter/poe2/match'
-import { readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
-import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
-import { ownFilter2Text } from '@/web/woke/loot-filter/poe2/shadow/own2'
-import { sweepSamples } from '@/web/woke/loot-filter/poe2/shadow/sweep'
-import type { Sample2 } from '@/web/woke/loot-filter/poe2/shadow/sweep'
-import { fixture } from '../helpers/game-data'
+import { matchItem, settleDoc } from '@/web/woke/loot-filter/match'
+import { itemFacts } from '@/web/woke/loot-filter/item-facts'
+import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
+import { readLists2 } from '@/web/woke/loot-filter/item-lists2'
+import type { Poe2DataItem, Sample2 } from '@/web/woke/loot-filter/item-lists2'
+import { sweepSamples } from '../helpers/poe2/sweep'
+import { poe2Filter, setupPoe2Filter, teardownPoe2Filter } from '../helpers/poe2/poe2-filter'
 
 const FIX = path.join(__dirname, '../../../testing/fixtures')
 const FILE = path.join(FIX, 'drops/poe2-levels.json')
 const LEVELS = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']
 // Campaign (Acts 2 and 4), then waystones T3, T11 and T16.
-export const POE2_AREAS = [30, 60, 70, 78, 82] as const
-// The most item-levels ours may be from NeverSink's (only ever goes down).
-// Reset 2026-12-12 for his 1.0.0 file and 1.0's items (17,689): ours on master
-// was 10,322 from it; base ranks reseeded from his 1.0 ranks, 9,995.
-// 10,085 the same day on Guy's own ask ("all the new bases ... should be at least
-// rank 3 until we sort out their real rank"): 75 new rare bases show longer than his.
-// 10,143 on 2026-12-17, Guy's ask again: rings, belts and amulets are jewellery
-// rank 1 (but Iron Ring and the regen amulets), so their rares show longer than his.
-const GAP_BUDGET = 10143
+const POE2_AREAS = [30, 60, 70, 78, 82] as const
+// The most item-levels ours may be from the reference filter's (only ever goes down).
+// Set 2026-12-23, when this file moved from the retired PoE 2 editor's filter (10,143)
+// to the one players get since PR 1485. 21,818 to 21,821 on purpose: Guy's own weights
+// hide a plain white Divine Crown at Soft, which the reference filter shows. To 21,848
+// on purpose: from Uber no currency shows Small.
+const GAP_BUDGET = 21848
 
 const data = fs.readFileSync(path.join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l) as Poe2DataItem)
-export const lists2 = readLists2(data)
-
-// poe.ninja's PoE 2 exchange replies price in divines: a divine is 1.
-const prices = new Map<string, number>()
-for (const f of ['Currency', 'Runes']) {
-  const j = JSON.parse(fixture(`poe2-ninja/${f}.json`)) as { items: Array<{ id: string, name: string }>, lines: Array<{ id: string, primaryValue: number }> }
-  for (const it of j.items) {
-    const line = j.lines.find(l => l.id === it.id)
-    if (line) prices.set(it.name, line.primaryValue)
-  }
-}
-export const price2 = (n: string) => prices.get(n) ?? null
+const lists2 = readLists2(data)
 
 // A third of the gear bases, picked by a hash of the name, so new or
 // reordered game data doesn't shift which ones (review find).
 const third = (name: string) => [...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % 3 === 0
-export function samples2 (): Map<string, Sample2> {
+function samples2 (): Map<string, Sample2> {
   const out = new Map<string, Sample2>()
   for (const s of sweepSamples(lists2)) {
     if (s.key.startsWith('gear|') && !third(s.key.split('|')[1])) continue
@@ -70,21 +57,21 @@ export function samples2 (): Map<string, Sample2> {
   return out
 }
 // The real PoE 2 items under testing/fixtures/poe2.
-export function realItems2 (): Map<string, ItemFacts2> {
-  const out = new Map<string, ItemFacts2>()
+function realItems2 (): Map<string, ItemFacts> {
+  const out = new Map<string, ItemFacts>()
   for (const f of fs.readdirSync(path.join(FIX, 'poe2')).filter(f => f.endsWith('.txt')).sort()) {
     const text = fs.readFileSync(path.join(FIX, 'poe2', f), 'utf8')
     // The copied text alone, as the filter reads a drop (no parser needed).
-    out.set(`fx:${f}`, itemFacts2(text, null))
+    out.set(`fx:${f}`, itemFacts(text, null))
   }
   return out
 }
 
-export interface Level2 { k: string, a: number, s: number, ns: number }
-export function corpus2 (): Array<{ k: string, a: number, facts: ItemFacts2 }> {
+interface Level2 { k: string, a: number, s: number, ns: number }
+function corpus2 (): Array<{ k: string, a: number, facts: ItemFacts }> {
   const sm = samples2()
   const real = realItems2()
-  const out: Array<{ k: string, a: number, facts: ItemFacts2 }> = []
+  const out: Array<{ k: string, a: number, facts: ItemFacts }> = []
   for (const a of POE2_AREAS) {
     for (const [k, s] of sm) {
       // An item drops at most at the area's item level: the 72 sample is the
@@ -101,13 +88,16 @@ export function corpus2 (): Array<{ k: string, a: number, facts: ItemFacts2 }> {
   return out
 }
 
-export const ownDocs2 = (): FilterDoc[] => LEVELS.map((_, level) => parseFilter(ownFilter2Text({ level, lists: lists2, price: price2, divine: 1 })))
-export const nsDocs2 = (): FilterDoc[] => LEVELS.map(l => parseFilter(zlib.gunzipSync(fs.readFileSync(path.join(FIX, `filters/neversink2-1.0/${l}.filter.gz`))).toString('utf8')))
+const ownDocs2 = (): FilterDoc[] => LEVELS.map(l => settleDoc(poe2Filter(l)))
+const nsDocs2 = (): FilterDoc[] => LEVELS.map(l => parseFilter(zlib.gunzipSync(fs.readFileSync(path.join(FIX, `filters/neversink2-1.0/${l}.filter.gz`))).toString('utf8')))
 // Shown or not at each level.
-export const rows2 = (docs: FilterDoc[], facts: ItemFacts2[]) => facts.map(f => docs.map(d => matchItem2(d, f).visibility !== 'Hide'))
-export const shownAt = (row: boolean[]) => row.lastIndexOf(true)
+const rows2 = (docs: FilterDoc[], facts: ItemFacts[]) => facts.map(f => docs.map(d => matchItem(d, f).visibility !== 'Hide'))
+const shownAt = (row: boolean[]) => row.lastIndexOf(true)
 
 const write = (items: Level2[]) => fs.writeFileSync(FILE, '[\n' + items.map(i => JSON.stringify(i)).join(',\n') + '\n]\n')
+
+beforeAll(setupPoe2Filter, 60_000)
+afterAll(teardownPoe2Filter)
 
 describe('PoE 2 strictness corpus: our own filter beside NeverSink, every level', () => {
   it('every item at every level', () => {

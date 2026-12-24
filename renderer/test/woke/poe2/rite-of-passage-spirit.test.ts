@@ -1,7 +1,7 @@
 // Rite of Passage (PoE 2) rolls one of eight spirits ("Possessed by Spirit Of
 // The Ox for # seconds on use"), and each spirit prices differently. The price
-// check showed no row for it (Guy, 2026-12-20), so a search could not ask for
-// the spirit. Each spirit is its own trade stat: the line must get a row.
+// check showed no row for it, so a search could not ask for the spirit. Each
+// spirit is its own trade stat: the line must get a row.
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { useGameReader } from '@/parser/Parser'

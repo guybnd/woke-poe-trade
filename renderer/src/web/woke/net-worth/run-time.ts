@@ -15,10 +15,8 @@ export interface RunTime {
   fights: number
   // Maps opened in the run, by the same rule as Net worth's per hour
   // (play-time.ts): counted from Client.txt itself, so a run counts its maps
-  // with Session story off too (it used to read 0).
+  // with Sessions off too (it used to read 0).
   maps: number
-  // When the newest of those maps was opened (0: none).
-  lastMapAt?: number
 }
 
 // By the run's start: the live run and a past one opened in the Runs view
@@ -47,8 +45,7 @@ export async function runTimeIn (startAt: number, now: number): Promise<RunTime 
   keptBy.set(startAt, next)
   while (keptBy.size > KEEP) keptBy.delete(keptBy.keys().next().value!)
   const inRun = (at: number) => at >= startAt && at <= now
-  const maps = next.marks.maps.filter(inRun)
-  return { ms: timeIn(marksUntil(next.marks, now), startAt, now), fights: next.marks.fights.filter(inRun).length, maps: maps.length, lastMapAt: maps[maps.length - 1] ?? 0 }
+  return { ms: timeIn(marksUntil(next.marks, now), startAt, now), fights: next.marks.fights.filter(inRun).length, maps: next.marks.maps.filter(inRun).length }
 }
 
 // The read, unless the split kept with the run has more play in it: a past
@@ -61,9 +58,4 @@ export function timeOrKept (read: RunTime | null, kept: Record<PlayState, number
   if (!kept || !(played(kept) > 0)) return read
   const readPlay = read ? played(read.ms) : 0
   return readPlay === 0 || (stopped && played(kept) > readPlay) ? { ms: kept, fights: read?.fights ?? 0, maps: read?.maps ?? 0 } : read
-}
-
-// Boss fights only (0 without Client.txt).
-export async function fightsIn (startAt: number, now: number): Promise<number> {
-  return (await runTimeIn(startAt, now).catch(() => null))?.fights ?? 0
 }

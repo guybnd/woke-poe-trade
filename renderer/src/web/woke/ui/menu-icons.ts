@@ -1,7 +1,7 @@
-// Every right-click menu row shows an icon in a small framed square (Guy's pick A,
-// 2026-12-17). A row that names its own icon keeps it; the rest get one from the
-// first words of their label, so the ~150 rows across the app need no hand edits.
-// Font Awesome 6 class names.
+// Every right-click menu row shows an icon in a small framed square. A row that
+// names its own icon keeps it; the rest get one from the first words of their
+// label, so the ~150 rows across the app need no hand edits. Font Awesome 6 class
+// names.
 
 // First match wins, so the more specific words come first.
 const BY_WORD: Array<[RegExp, string]> = [
@@ -17,7 +17,6 @@ const BY_WORD: Array<[RegExp, string]> = [
   [/^(rename|edit)\b/i, 'fas fa-pen'],
   [/^(unpin)\b/i, 'fas fa-thumbtack-slash'],
   [/^(pin|keep on top)\b/i, 'fas fa-thumbtack'],
-  [/^(split|show the mod)/i, 'fas fa-code-branch'],
   [/\bhide\b|^never show\b/i, 'fas fa-eye-slash'],
   [/^(show|reveal)\b|\bshow$/i, 'fas fa-eye'],
   [/^(never|exclude|block|ignore)\b/i, 'fas fa-ban'],
@@ -32,19 +31,15 @@ const BY_WORD: Array<[RegExp, string]> = [
   [/^(duplicate|clone)\b/i, 'far fa-clone'],
   [/^fold\b/i, 'fas fa-compress'],
   [/^(change to|price as|swap)\b/i, 'fas fa-right-left'],
-  [/^my roll\b/i, 'fas fa-crosshairs'],
   [/\b(under|lower|bottom)\b/i, 'fas fa-arrow-down'],
-  [/\b(over|higher|top|next tier up)\b/i, 'fas fa-arrow-up'],
-  [/^all tiers\b/i, 'fas fa-layer-group'],
+  [/\b(over|higher|top)\b/i, 'fas fa-arrow-up'],
   [/^(sell|list|price)\b/i, 'fas fa-coins'],
-  [/\bfractured\b/i, 'fas fa-gem'],
   [/^(export|share)\b/i, 'fas fa-share-from-square'],
   [/^(import|paste)\b/i, 'fas fa-paste'],
   [/^(refresh|reload|rescan|scan)\b/i, 'fas fa-arrows-rotate'],
   [/^(settings|options)\b/i, 'fas fa-gear'],
   [/^(help|what)\b/i, 'fas fa-circle-question'],
-  [/^(close|dismiss)\b/i, 'fas fa-xmark'],
-  [/^(mod text|text)\b/i, 'fas fa-copy']
+  [/^(close|dismiss)\b/i, 'fas fa-xmark']
 ]
 
 /** The icon for a row that names none: from its label, else a small dot. */

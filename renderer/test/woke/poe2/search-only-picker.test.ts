@@ -1,6 +1,5 @@
-// "Search only this" (Ctrl+Click a mod row) and a unique's premium search ("Corrupted"...)
-// turn every other row off: the item picker's pick too, and with "Search only this" the
-// mods added with Add a mod (they stay in the list, unticked).
+// "Search only this" (Ctrl+Click a mod row) turns every other row off: the item picker's
+// pick too, and the mods added with Add a mod (they stay in the list, unticked).
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ref, type Ref } from 'vue'
 import * as Data from '@/assets/data'
@@ -13,7 +12,6 @@ vi.mock('@/web/Config', () => ({
   pushHostConfig: () => {}
 }))
 vi.mock('@/web/woke/ui', () => ({ openMenu: vi.fn(), copyText: vi.fn(), toast: vi.fn() }))
-vi.mock('@/web/woke/price-insight/window-style', () => ({ poeOn: { value: true } }))
 vi.mock('@/web/woke/shared/hints', () => ({ retireHint: vi.fn(), MOD_KEYS_HINT: 'x' }))
 
 /* eslint-disable import-x/first */
@@ -26,7 +24,6 @@ import { POE2_PRICE_ROWS } from '@/web/price-check/filters/poe2/rows'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 import type { FilterOrGroup, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
 import { provideStatActions } from '@/web/woke/price-insight/stat-actions'
-import { applyVariant } from '@/web/woke/price-insight/unique-premiums'
 import { addedModFrom, buildAddIndex } from '@/web/woke/price-insight/add-mod-search'
 /* eslint-enable import-x/first */
 
@@ -39,7 +36,7 @@ function searchedAfterSearchOnly (file: string, rowRef: string) {
   const stats = ref(preset.stats)
   const filters = ref(preset.filters)
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-  const actions = provideStatActions(ref(item) as Ref<ParsedItem>, stats as Ref<FilterOrGroup[]>, () => 10, undefined, filters as Ref<ItemFilters>)
+  const actions = provideStatActions(ref(item) as Ref<ParsedItem>, stats as Ref<FilterOrGroup[]>, filters as Ref<ItemFilters>)
   warn.mockRestore()
   const row = stats.value.find(s => !s.group && (s as StatFilter).statRef === rowRef) as StatFilter
   expect(row, `${rowRef} row`).toBeDefined()
@@ -48,15 +45,6 @@ function searchedAfterSearchOnly (file: string, rowRef: string) {
   const sent = createTradeRequest(filters.value as ItemFilters, stats.value as FilterOrGroup[]).query.stats
     .flatMap(g => g.filters).filter(f => !f.disabled).map(f => f.id)
   return { sent, wanted: row.tradeId }
-}
-
-function pickerIdsInPremiumSearch (file: string) {
-  const out = createPresets(parseItem(fixture(file)), OPTS)
-  const { filters, stats } = out.presets.find(p => p.id === out.active)!
-  const sent = () => createTradeRequest(filters, stats).query.stats.flatMap(g => g.filters).filter(f => !f.disabled).map(f => f.id)
-  expect(sent().length).toBeGreaterThan(0)
-  applyVariant({ key: 'corrupted' }, filters, stats)
-  return sent()
 }
 
 // A real ring with a mod added in the first group and one in a Not group.
@@ -73,7 +61,7 @@ function searchedWithAddedMods (file: string, rowRef: string) {
     { ...added('# to Strength'), group: 1 }
   ]
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-  const actions = provideStatActions(ref(item) as Ref<ParsedItem>, stats as Ref<FilterOrGroup[]>, () => 10, undefined, filters)
+  const actions = provideStatActions(ref(item) as Ref<ParsedItem>, stats as Ref<FilterOrGroup[]>, filters)
   warn.mockRestore()
   const row = stats.value.find(s => !s.group && (s as StatFilter).statRef === rowRef) as StatFilter
   expect(row, `${rowRef} row`).toBeDefined()
@@ -102,9 +90,6 @@ describe('Search only this, on an item with a picker', () => {
     it('a ring with mods added: they stay in the list, unticked', () => {
       expectOnlyTheRow(searchedWithAddedMods('items/rare-ring.txt', '+# total maximum Life'))
     })
-    it('Thread of Hope: a premium search asks for any copy, not this ring', () => {
-      expect(pickerIdsInPremiumSearch('pickers/poe1/thread-of-hope.txt')).toEqual([])
-    })
   })
   describe('PoE 2', () => {
     beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en'); useGameReader(POE2_READER); usePoe2PriceRows(POE2_PRICE_ROWS) })
@@ -115,9 +100,6 @@ describe('Search only this, on an item with a picker', () => {
     })
     it('a ring with mods added: they stay in the list, unticked', () => {
       expectOnlyTheRow(searchedWithAddedMods('poe2/RareRingResLife.txt', '+# total maximum Life'))
-    })
-    it('Controlled Metamorphosis: a premium search asks for any copy, not this ring', () => {
-      expect(pickerIdsInPremiumSearch('poe2/ControlledMetamorphosisAdvanced.txt')).toEqual([])
     })
   })
 })

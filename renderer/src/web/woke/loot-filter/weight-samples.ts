@@ -18,10 +18,10 @@ export function pointsText (p: number): string {
   return r > 0 ? `+${r}` : String(r)
 }
 
-// The parts of a score as whole points that add up to the rounded total
-// (Guy 2026-12-01: rows must sum to what Total says). Each part is rounded
-// down, then the ones closest to the next point get it until the sum fits.
-// Parts that don't add up to the total (or aren't finite) come back as they are.
+// The parts of a score as whole points that add up to the rounded total (rows
+// must sum to what Total says). Each part is rounded down, then the ones closest
+// to the next point get it until the sum fits. Parts that don't add up to the
+// total (or aren't finite) come back as they are.
 export function fitPoints (parts: readonly number[], total: number): number[] {
   if (!Number.isFinite(total) || !parts.every(Number.isFinite)) return [...parts]
   if (Math.abs(parts.reduce((s, p) => s + p, 0) - total) > 0.01) return [...parts]
@@ -116,7 +116,7 @@ export function sampleBase (spec: SampleSpec, bases: BaseRow[]): BaseRow | null 
 }
 
 export function itemOf (row: BaseRow, rest: Partial<WeightItem>): WeightItem {
-  const it = { ...PLAIN, ...rest, rank: row.rank, width: row.width, height: row.height, old: row.old }
+  const it: WeightItem = { ...PLAIN, ...rest, rank: row.rank, ...(row.extra ? { extra: row.extra } : {}), ...(row.extraCls ? { extraCls: row.extraCls } : {}), width: row.width, height: row.height, old: row.old }
   if (it.links < 3) it.rgb = false
   return it
 }

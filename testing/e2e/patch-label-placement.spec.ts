@@ -1,7 +1,7 @@
-// Patch labels on the price check's Price history stay off the price line
-// (WOKEPOET-925): a price that peaks at a patch (like The Doctor around
-// 3.30.0c) used to have the version written right over its line. The label
-// now moves to the bottom edge, or the other side of its mark, where no line runs.
+// Patch labels on the price check's Price history stay off the price line: a price
+// that peaks at a patch (like The Doctor around 3.30.0c) used to have the version
+// written right over its line. The label now moves to the bottom edge, or the
+// other side of its mark, where no line runs.
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from '@playwright/test'

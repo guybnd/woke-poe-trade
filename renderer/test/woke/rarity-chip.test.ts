@@ -35,7 +35,7 @@ describe('Rarity chip', () => {
     expect(hasRarityChip(parseItem(fixture('items/rare-ring.txt')))).toBe(true)
     expect(hasRarityChip(parseItem(fixture('items/rare-cluster-large.txt')))).toBe(true)
     expect(hasRarityChip(parseItem(fixture('items/unique-kaoms-heart.txt')))).toBe(false)
-    // Guy, 22 Dec: rolled items other than gear get the chip too.
+    // Rolled items other than gear get the chip too.
     expect(hasRarityChip(parseItem(fixture('items/magic-flask.txt')))).toBe(true)
     expect(hasRarityChip(parseItem(fixture('items/map-rare-t16.txt')))).toBe(true)
     expect(hasRarityChip(parseItem(fixture('items/unique-mageblood-4-flasks.txt')))).toBe(false)
@@ -161,8 +161,8 @@ describe('rarity chip icons (Guy, 21 Dec)', () => {
   })
 })
 
-// Guy, 22 Dec: "searching tablets, I can't search a normal rarity". Tablets,
-// waystones, charms and relics had a rarity filter (any non-unique) but no chip.
+// "searching tablets, I can't search a normal rarity". Tablets, waystones,
+// charms and relics had a rarity filter (any non-unique) but no chip.
 describe('rarity chip in PoE 2', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')

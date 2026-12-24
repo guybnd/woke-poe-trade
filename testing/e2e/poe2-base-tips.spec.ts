@@ -18,6 +18,7 @@ async function palette (overlay: Overlay) {
     if (!await box.isVisible()) await overlay.pressHotkey('Ctrl + Space')
     await expect(box).toBeFocused({ timeout: 1000 })
   }).toPass({ timeout: 15_000 })
+  await overlay.searchReady('poe2')
   return { panel, box }
 }
 
@@ -89,8 +90,8 @@ test("a PoE 2 base listed more than once: each version's defences, the same on i
   expect(overlay.errors).toEqual([])
 })
 
-// Guy (15 Dec): Conjurer Mantle showed no requirements or implicit, and its
-// tiers read like rolls.
+// Conjurer Mantle showed no requirements or implicit, and its tiers read
+// like rolls.
 test('a PoE 2 body armour: requirements, its implicit, one top tier a line', async ({ overlay }) => {
   const { panel, box } = await palette(overlay)
   const tip = overlay.page.getByRole('tooltip')

@@ -1,4 +1,4 @@
-// Death recap in PoE 2 (death-recap/poe2/rules.ts, search.ts): PoE 2's
+// Deaths in PoE 2 (death-recap/poe2/rules.ts, search.ts): PoE 2's
 // Client.txt lines, its area table and waystone checks.
 import { describe, expect, it, beforeAll, afterAll, vi } from 'vitest'
 import fs from 'fs'
@@ -133,6 +133,22 @@ describe('PoE 2 deaths from Client.txt', () => {
     }
   })
 
+  it('a side area of a logbook belongs to the logbook\'s row, but to no map', () => {
+    const { deaths } = follow([
+      area('10:01:00', 'ExpeditionLogBook_Tundra', '970', 79), scene('10:01:01', 'Frigid Bluffs'),
+      slain('10:02:00'),
+      area('10:03:00', 'ExpeditionSubArea_Cavern', '55', 79), scene('10:03:01', 'Cavern'),
+      slain('10:04:00'),
+      area('10:05:00', 'HideoutFelled', '1', 65), scene('10:05:01', 'Felled Hideout'),
+      slain('10:06:00')
+    ])
+    expect(deaths.map(d => [d.key, d.runKey, d.rowKey])).toEqual([
+      ['ExpeditionLogBook_Tundra:970', null, undefined],
+      ['ExpeditionSubArea_Cavern:55', null, 'ExpeditionLogBook_Tundra:970'],
+      ['HideoutFelled:1', null, undefined]
+    ])
+  })
+
   it('the Vaal Ruins from inside a map are not that map', () => {
     const { deaths } = follow([
       area('10:01:00', 'MapAugury', '12345', 79), scene('10:01:01', 'Augury'),
@@ -185,7 +201,7 @@ describe('waystone checks', () => {
       const c = checkFromItem(parseItem(fixture('poe2/RareMap.txt')), 1)!
       expect(c.tier).toBe(14)
       expect(c.mods).toContainEqual({ matcher: '#% increased Monster Damage', roll: 28 })
-      // The game's "to Monster Critical Damage Bonus" wording is read now (WOKEPOET-869).
+      // The game's "to Monster Critical Damage Bonus" wording is read now.
       expect(c.mods.filter(m => /Critical Damage Bonus/.test(m.matcher))).toEqual([{ matcher: expect.any(String), roll: 26 }])
       expect(c.unknown.map(cleanUnknown)).toEqual([])
       expect(cleanUnknown('+26(26-30)% to Monster Critical Damage Bonus')).toBe('+26% to Monster Critical Damage Bonus')
@@ -209,7 +225,7 @@ describe('Ctrl+Space card', () => {
     expect(card.sections[0].rows).toContainEqual({ label: 'Death', value: '2nd in this map' })
     expect(card.sections[0].rows).toContainEqual({ label: 'Waystone', value: 'Tier 15' })
     expect(card.sections[1].rows?.map(r => r.label)).toEqual(['22% more Monster Life', '+26% to Monster Critical Damage Bonus'])
-    expect(card.actions).toEqual([{ label: 'Open Death recap', tool: 'woke-death-recap' }])
+    expect(card.actions).toEqual([{ label: 'Open Sessions', open: { tool: 'woke-session-analytics', id: 'history' } }])
   })
 
   it('says how to get mods when none were checked, and nothing with no deaths', () => {

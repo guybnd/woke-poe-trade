@@ -20,16 +20,9 @@
 </template>
 
 <script lang="ts">
-import type { WidgetSpec } from '@/web/overlay/interfaces'
-import { NET_WORTH_TYPE } from './widget'
+import { NET_WORTH_SPEC } from './widget'
 
-export default {
-  widget: {
-    type: NET_WORTH_TYPE,
-    instances: 'multi',
-    trNameKey: 'Net worth'
-  } satisfies WidgetSpec
-}
+export default { widget: NET_WORTH_SPEC }
 </script>
 
 <script setup lang="ts">
@@ -47,7 +40,7 @@ import { popupAnchor } from '../ui/window-anchor'
 import { agoPhrase, nowMinute } from '../ui/format'
 import { hostRequest } from '../shared/host'
 import { toast } from '../ui/layer'
-import { RUN_HOLD_TARGET, parseHotkeyTarget, parseListedTarget, setSection } from './widget'
+import { parseHotkeyTarget, parseListedTarget, setSection } from './widget'
 import { glanceFromPoints, glanceLabel, glanceKey, glanceText, isGlance, ledgerKey, nextShows } from './glance'
 import type { Glance } from './glance'
 import { isRunGlance, runGlanceKey } from './runs'
@@ -187,21 +180,6 @@ watch(leagueId, (league) => {
     .catch(() => {})
 }, { immediate: true })
 const liveRun = computed(() => runG.value && runG.value.league === leagueId.value ? runG.value : null)
-// The run hotkey (K1, run-hold.ts): listened to only while a run goes.
-let holdListener: AbortController | null = null
-watch(() => !!liveRun.value, (on) => {
-  holdListener?.abort()
-  holdListener = null
-  if (!on) return
-  holdListener = MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
-    const league = leagueId.value
-    if (e.target !== RUN_HOLD_TARGET || !league) return
-    Promise.all([import('./run-hold'), store ? Promise.resolve(store) : import('./store')])
-      .then(([hold, s]) => hold.holdHovered(e.clipboard, league, s.ledger.value.points, s.divine.value))
-      .catch(() => {})
-  })
-}, { immediate: true })
-onUnmounted(() => { holdListener?.abort() })
 const stack = computed(() => {
   const r = liveRun.value
   if (r) return glanceText({ league: r.league, at: r.at, chaos: r.profitChaos, netChaos: r.profitChaos, divine: r.divine }, 'change', nowMinute.value)
@@ -248,7 +226,7 @@ onUnmounted(() => {
 })
 
 // Pending sales (pending-glance.ts): listings unsold past the stale line
-// count on the icon (pick R1: a count, no popup).
+// count on the icon (a count, no popup).
 const glanceSales = shallowRef<Array<{ id: string, at: number }>>([])
 watch(leagueId, (league) => {
   listedGlance.value = null
@@ -302,7 +280,7 @@ const staleNew = computed(() => {
 function hideStale () {
   props.config.staleHidden = [...staleList.value]
 }
-// On entering your hideout: the listings' quiet refresh (Guy, 2026-11-23).
+// On entering your hideout: the listings' quiet refresh.
 const zoneNow = useZone()
 watch(() => zoneNow.live && zoneNow.kind === 'hideout' ? zoneNow.enteredAt : 0, (at) => {
   const league = leagueId.value
@@ -317,7 +295,7 @@ watch(() => zoneNow.live && zoneNow.kind === 'hideout' ? zoneNow.enteredAt : 0, 
 let autoTimer: ReturnType<typeof setTimeout> | undefined
 onUnmounted(() => { salesEvents.abort(); clearTimeout(autoTimer) })
 
-// The stale count only in your hideout, where you can reprice (Guy, 2026-11-24).
+// The stale count only in your hideout, where you can reprice.
 const inHideout = computed(() => zoneNow.kind === 'hideout')
 const badge = computed(() => status.value?.running ? '…' : status.value?.error ? '!' : (inHideout.value && staleNew.value && staleListed.value) || null)
 const staleDaysShown = computed(() => Math.max(1, props.config.staleDays ?? DEFAULT_STALE_DAYS))
@@ -341,7 +319,7 @@ function refresh () {
   hostRequest('stash-reader-read', null, 15 * 60_000).catch(() => {})
 }
 
-// The card's Run tab (pick Q1): Stop, and Open run (the window's Runs view).
+// The card's Run tab: Stop, and Open run (the window's Runs view).
 const stopping = shallowRef(false)
 async function stopLive () {
   const league = leagueId.value
@@ -353,9 +331,9 @@ async function stopLive () {
     const id = await rs.stopLiveRun(league, () => s.ledger.value.points, s.divine.value)
     // The store may not be watched here yet (it loads with the window).
     if (leagueId.value === league) runG.value = s.runGlance.value
-    // The run's summary (pick W1), in the window. The final read can take a
-    // while: if you went back into a map meanwhile, it waits in the window
-    // instead of popping up over the game.
+    // The run's summary, in the window. The final read can take a while: if
+    // you went back into a map meanwhile, it waits in the window instead of
+    // popping up over the game.
     if (id && leagueId.value === league) {
       if (zoneNow.live && zoneNow.kind != null && !['hideout', 'town'].includes(zoneNow.kind)) {
         props.config.view = 'runs'

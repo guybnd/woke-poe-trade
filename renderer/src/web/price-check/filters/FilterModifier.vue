@@ -1,18 +1,15 @@
 <template>
-  <div data-pc-mod :class="[$style.filter, { [$style.grouped]: grouped, [$style.splitChild]: splitChild, 'w-poe-row': poe, 'w-mod-removed': filter.removedMod, 'w-poe-child': poe && (splitChild || hybridPart) }]">
+  <div data-pc-mod :class="[$style.filter, { [$style.grouped]: grouped, 'w-poe-row': poe }]">
     <div class="flex flex-col min-w-0 flex-1">
       <div class="flex items-baseline">
         <div class="flex items-baseline min-w-0 mr-2">
-          <button v-if="poe && canSplit" type="button" class="w-poe-tier w-poe-tier-open" :class="{ 'w-poe-t1': poeTierTop }"
-            :title="isSplit ? 'Fold its mods back into the total' : `Show the mods behind this line${fracInside ? FRAC_INSIDE : ''}`"
-            @click="actions!.toggleSplit(filter)">{{ poeTierText || `×${filter.sources.length}` }} {{ isSplit ? '▴' : '▾' }}</button>
-          <span v-else-if="poe && poeEldritch" class="w-poe-tier" @mouseenter="modTipEnterNow" @mouseleave="modTipLeave"><component :is="poeEldritchMark" v-bind="poeEldritch" /></span>
-          <span v-else-if="poe" class="w-poe-tier" :class="{ 'w-poe-t1': poeTierTop }" @mouseenter="modTipEnterNow" @mouseleave="modTipLeave">{{ poeTierText }}</span>
+          <span v-if="poe && poeEldritch" class="w-poe-tier" @mouseenter="modTipEnterNow" @mouseleave="modTipLeave"><component :is="poeEldritchMark" v-bind="poeEldritch" /></span>
+          <span v-else-if="poe" class="w-poe-tier" :class="{ 'w-poe-t1': poeTierTop }" @mouseenter="modTipEnterNow" @mouseleave="modTipLeave">{{ poeTierText || poeModCount }}</span>
           <button :class="[$style.checkbox, { [$style.checked]: !isDisabled, [$style.uncheckedHint]: isDisabled && groupExpanded }, 'w-pc-check']"
             @click="toggleFilter" type="submit">
             <i :class="isDisabled ? 'far fa-square' : 'fas fa-check-square'" />
           </button>
-          <!-- woke: a mercenary's skill row is a gem: its tooltip (Guy's rule, merc thread). -->
+          <!-- woke: a mercenary's skill row is a gem: its tooltip (merc thread). -->
           <!-- woke: a tiered mod's ladder on hover (tooltip audit G5/I1, price-insight/mod-tip.ts). -->
           <!-- A PoE 2 granted skill's row shows its gem (filters/poe2/rows.ts). -->
           <button v-item-tip="filter.mercenary?.icon ? { name: filter.text } : filter.itemTip ? { name: filter.itemTip } : null" :class="$style.labelBtn" @click="smartToggle" type="submit"
@@ -21,13 +18,13 @@
               :src="filter.mercenary.icon">
             <span v-if="filter.not && miniFilter"
               :class="[$style.tag, $style['tag-not']]">{{ t('filters.tag_not') }}</span>
-            <!-- woke: PoE mode wraps long mods in the game's colours, never cut short. -->
+            <!-- woke: long mods wrap in the game's colours, never cut short. -->
             <span v-if="poeKind" class="w-poe-row-text" :class="`w-poe-k-${poeKind.kind}`">
               <img v-if="poeKind.icon" class="w-poe-icon" :src="poeKind.icon" alt="">
               <span v-else-if="poeKind.corrupted" class="w-poe-corrupt" />
               <component :is="poeModText" class="w-pc-modtext" :text="text" :roll="roll?.value" :rolls="poePair" :ranges="poeRanges?.ranges" :top="poeRanges?.top" />
             </span>
-            <div v-else class="search-text flex-1 relative flex min-w-0" style="line-height: calc(1rem * var(--w-text-user, 1));" :title="filter.itemTip ? undefined : (filter.tip ?? originTag?.label)">
+            <div v-else class="search-text flex-1 relative flex min-w-0" style="line-height: calc(1rem * var(--w-text-user, 1));" :title="filter.itemTip ? undefined : filter.tip">
               <span class="truncate"><item-modifier-text :text="text" :roll="roll?.value" /></span>
               <span class="search-text-full whitespace-pre-wrap"><item-modifier-text :text="text" :roll="roll?.value" /></span>
             </div>
@@ -44,11 +41,9 @@
         <slot name="inputs">
           <div v-if="showInputs"
             class="flex items-baseline gap-x-1 shrink-0 ml-auto">
-            <!-- woke: Guy's pick B (12 Dec): a small Q20 tag; the words are on hover. -->
+            <!-- A small Q20 tag; the words are on hover. -->
             <span v-if="showQ20Notice" data-q20-tag
               :class="$style.qualityLabel" :title="`Compared at ${calcQuality}% quality, as the trade site does.`">Q{{ calcQuality }}</span>
-            <woke-swap-element v-if="hasSwap" :filter="filter" />
-            <woke-swap-marker v-if="hasSwap" :filter="filter" />
             <woke-mod-worth-tag v-if="!filter.group" :stat-ref="filter.statRef" :item="item" />
             <button v-if="qTag != null" type="button" data-catalyst-tag
               class="w-num" :class="[$style.qTag, { [$style.qOn]: qOn }]"
@@ -64,8 +59,8 @@
               <input :class="[$style['rollInput'], 'w-roll-input', { [$style.catOnly]: catOnly === 'below', 'w-roll-cat': catOnly === 'below' }]" :placeholder="t('max')" :title="maxTitle" :min="roll?.bounds?.min" :max="rollMax" :step="changeStep" type="number"
                 ref="inputMaxEl"
                 v-model.number="inputMax" :data-wheel-from="roll?.default.max" @focus="inputFocus($event, 'max')" @input="wheeled">
-              <!-- woke: keep the line, drop its numbers: one click on hover (Guy, timeless jewel thread).
-                   Last in the box, so the inputs keep :first-of-type / :last-of-type. -->
+              <!-- woke: keep the line, drop its numbers: one click on hover (timeless jewel thread). Last
+                   in the box, so the inputs keep :first-of-type / :last-of-type. -->
               <button v-if="hasNumbers" type="button" :class="$style.clearNums" data-clear-nums
                 title="Any value: empty both boxes" @click="clearNumbers">×</button>
             </div>
@@ -77,8 +72,8 @@
             :filter="filter" />
         </slot>
       </div>
-      <!-- woke: Tooltip lines: a picked row's slider and Any / Near / Top on its second line,
-           always on show (Guy, 2026-12-17); a row with nothing for it keeps one line. -->
+      <!-- woke: a picked row's slider and Any / Near / Top on its second line, always on
+           show; a row with nothing for it keeps one line. -->
       <div class="flex pt-px" :class="poe && !fracIds && !rollOptions && !filter.not && !isHidden ? ((roll?.bounds && showSlider) || showRollPick ? 'w-poe-more' : 'hidden') : ''" v-if="!miniFilter">
         <div class="w-5 flex flex-shrink-0 items-start">
           <ui-popover v-if="isHidden" tag-name="div" class="flex" placement="right-start" boundary="#price-window" append-to="#price-window">
@@ -95,22 +90,12 @@
         <div class="min-w-0 flex items-start gap-x-2" :class="showSlider ? 'flex-initial overflow-hidden' : 'flex-1'">
           <span v-if="filter.not"
             :class="[$style['tag'], $style['tag-not']]">{{ t('filters.tag_not') }}</span>
-          <!-- woke (Guy's pick 2026-12-16): the chip reads "fractured", struck through when off. -->
+          <!-- woke: the chip reads "fractured", struck through when off. -->
           <button v-if="poe && fracIds" type="button" class="w-poe-chip w-poe-frac-chip" :class="{ on: fracOnly }" data-frac-chip
             :title="fracTitle"
             @click="toggleFractured">fractured</button>
-          <template v-if="poe" />
-          <!-- woke: a total's tag splits it; a fractured mod's tag switches only the
-               fracture, the row keeping its tick and roll (Guy's pick 2026-12-16). -->
-          <button v-else-if="showTag && (canSplit || fracToggle)" type="button" :data-frac-tag="fracToggle ? '' : null"
-            :class="[$style['tag'], $style[`tag-${tag}`], $style.splitTag]"
-            :title="fracToggle ? fracTitle : isSplit ? 'Fold its mods back into the total' : 'Split into the mods behind this total, each with its own min and swap icon'"
-            @click="fracToggle ? toggleFractured() : actions!.toggleSplit(filter)">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}<template v-if="!fracToggle">{{ filter.sources.length > 1 ? ` x ${filter.sources.length}` : '' }} <i :class="isSplit ? 'fas fa-caret-up' : 'fas fa-caret-down'" /></template></button>
-          <!-- woke (PoE 2): a desecrated, crafted or rune row says so (filters/poe2/rows.ts). -->
-          <span v-else-if="originTag" data-origin-tag
-            :class="[$style['tag'], $style[`tag-${originTag.cls}`]]" :title="originTag.label">{{ originTag.word }}</span>
-          <span v-else-if="showTag"
-            :class="[$style['tag'], $style[`tag-${tag}`]]">{{ t(`filters.tag_${tag.replace('-', '_')}`) }}{{ (filter.sources.length > 1) ? ` x ${filter.sources.length}` : null }}</span>
+          <span v-if="!poe && showTag"
+            :class="[$style['tag'], $style[`tag-${filter.tag}`]]">{{ t(`filters.tag_${filter.tag.replace('-', '_')}`) }}{{ (filter.sources.length > 1) ? ` x ${filter.sources.length}` : null }}</span>
           <filter-modifier-tiers v-if="!showBounds() && !poe"
             :filter="filter" :item="item" @mouseenter="modTipEnterNow" @mouseleave="modTipLeave" />
           <filter-modifier-options v-if="rollOptions"
@@ -143,17 +128,10 @@
 
 <script lang="ts">
 import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
-
-// PoE 2 rows marked by where their mod comes from (filters/poe2/rows.ts).
-const ORIGIN_TAGS = {
-  desecrated: { word: 'Desecrated', cls: 'desecrated', label: 'Desecrated modifier' },
-  crafted: { word: 'Crafted', cls: 'crafted', label: 'Crafted modifier' },
-  rune: { word: 'Rune', cls: 'enchant', label: 'Rune or soul core modifier' }
-} as const
 import { mayHaveTiers, useModTipHover } from '@/web/woke/price-insight/mod-tip-hover'
 import { defineComponent, PropType, computed, ref, nextTick, useCssModule, watch } from 'vue'
 import { lazyPart } from '@/web/price-check/lazy-part'
-import { useI18n } from 'vue-i18n'
+import { useI18n } from '@/web/i18n'
 import { rowLabel } from './row-label'
 import UiPopover from '@/web/ui/Popover.vue'
 import StatRollSlider from '../../ui/StatRollSlider.vue'
@@ -163,9 +141,8 @@ import FilterModifierTiers from './FilterModifierTiers.vue'
 import WokeModWorthTag from '@/web/woke/price-insight/ModWorthTag.vue'
 import WokeRollPick from '@/web/woke/price-insight/RollPick.vue'
 import { canPickRoll, isOpenBound } from '@/web/woke/price-insight/roll-presets'
-import { useSwap } from '@/web/woke/harvest-swap/useSwap'
 import { useStatActions } from '@/web/woke/price-insight/stat-actions'
-import { fracturedOnlyIds, isFracturedOnly, setFracturedOnly } from '@/web/woke/price-insight/pseudo-split'
+import { isFracturedOnly, setFracturedOnly } from '@/web/woke/price-insight/row-search'
 import { tagQuality, useCatalystFilter } from '@/web/woke/price-insight/catalyst-filter'
 import { onlyCatalysed } from '@/web/ui/catalyst-zone'
 import { AppConfig } from '@/web/Config'
@@ -173,12 +150,11 @@ import { ItemCategory, ItemRarity, ParsedItem } from '@/parser'
 import { getTradeMaxQuality } from '@/parser/calc-q20.js'
 import { FilterTag, StatFilter, INTERNAL_TRADE_IDS } from './interfaces'
 import { SearchMode as MercSearchMode } from './pseudo/mercenary.js'
-import { ModifierType } from '@/parser/modifiers'
 import { poeKit } from '@/web/woke/price-insight/window-style'
 
 export default defineComponent({
   directives: { ItemTip: vItemTip },
-  components: { WokeModWorthTag, ClusterSpotTag: lazyPart(() => import('@/web/woke/cluster-type/ClusterSpotTag.vue')), WokeSwapMarker: lazyPart(() => import('@/web/woke/harvest-swap/SwapMarker.vue')), WokeSwapElement: lazyPart(() => import('@/web/woke/harvest-swap/SwapElementPick.vue')), WokeRollPick, ItemModifierText, ModifierAnointment: lazyPart(() => import('./FilterModifierAnointment.vue')), FilterModifierOptions, FilterModifierTiers, StatRollSlider, UiPopover },
+  components: { WokeModWorthTag, ClusterSpotTag: lazyPart(() => import('@/web/woke/cluster-type/ClusterSpotTag.vue')), WokeRollPick, ItemModifierText, ModifierAnointment: lazyPart(() => import('./FilterModifierAnointment.vue')), FilterModifierOptions, FilterModifierTiers, StatRollSlider, UiPopover },
   emits: ['update:groupExpanded'],
   props: {
     filter: {
@@ -196,23 +172,21 @@ export default defineComponent({
     grouped: {
       type: Boolean
     },
-    // woke: PoE mode (price-insight/window-style.ts).
+    // woke: a row of the list, drawn as the game's tooltip does (price-insight/window-style.ts).
+    // Off for the rows of a group (FilterGroup.vue).
     poe: {
       type: Boolean
     }
   },
   setup (props, ctx) {
-    // woke: the ⇄ marker's code only loads for a mod that can be swapped.
-    const swap = useSwap()
-    const hasSwap = computed(() => !props.filter.group && swap?.candidateFor(props.filter) != null)
-    // woke: pseudo split and the right-click menu (price-insight/stat-actions.ts).
+    // woke: the right-click menu and its keys (price-insight/stat-actions.ts).
     const actions = useStatActions()
     // woke: the Q tag on rows a catalyst raised (price-insight/catalyst-filter.ts).
     const catalyst = useCatalystFilter()
     const qTag = computed(() => catalyst?.filter.value ? tagQuality(props.filter, catalyst.filter.value) : undefined)
     const qOn = computed(() => catalyst?.filter.value?.disabled === false)
-    // woke: the search leaves out every item without catalyst quality (Guy's pick B).
-    // woke: the wheel runs past this copy's tier, up to the mod's best (price-insight/mod-tip.ts wheelTop).
+    // woke: the search leaves out every item without catalyst quality. woke: the wheel runs past this
+    // copy's tier, up to the mod's best (price-insight/mod-tip.ts wheelTop).
     const wheelMax = ref<number | null>(null)
     let wheelAsked: StatFilter | null = null
     function loadWheelTop () {
@@ -226,15 +200,6 @@ export default defineComponent({
     const catOnly = computed(() => props.filter.roll && !props.filter.disabled
       ? onlyCatalysed(props.filter.roll.min, props.filter.roll.max, props.filter.roll.plain, props.filter.roll.bounds)
       : undefined)
-    const canSplit = computed(() => actions?.canSplit(props.filter) ?? false)
-    // woke: a fractured mod folded into a total has no row of its own (one line
-    // per mod); the split lists it, with PoE mode's "Fractured only".
-    const fracInside = computed(() => props.poe && canSplit.value && props.filter.tag === FilterTag.Pseudo &&
-      props.filter.sources.some(s => s.modifier.info.type === ModifierType.Fractured))
-    const isSplit = computed(() => actions?.isSplit(props.filter) ?? false)
-    const splitChild = computed(() => actions?.isChild(props.filter) ?? false)
-    // A hybrid's other line, moved under its split row: indented with it.
-    const hybridPart = computed(() => actions?.hybridPart(props.filter) != null)
     const $style = useCssModule()
 
     watch(() => props.filter.disabled && props.groupExpanded, (uncheckedHint) => {
@@ -358,7 +323,6 @@ export default defineComponent({
       if (e.detail === 0) return
       e.preventDefault()
       if (modClick(e)) return
-      if (props.filter.removedMod) { actions?.restoreMod(props.filter); return }
 
       if (!props.filter.disabled && props.groupExpanded === true) {
         ctx.emit('update:groupExpanded', false)
@@ -373,24 +337,18 @@ export default defineComponent({
 
     const { t, te } = useI18n()
 
-    // woke: PoE mode's "Fractured only": the row searches the fractured copy of its mod.
-    // The chip sits on a fractured mod's row, and on any row the menu switched.
-    // PoE mode's code (poe-kit.ts) is loaded before a PoE row is drawn.
+    // woke: "Fractured only": the row searches the fractured copy of its mod.
+    // The chip sits on a fractured mod's row.
+    // The tooltip lines' code (poe-kit.ts) is loaded before any row is drawn.
     const kit = props.poe ? poeKit.value : null
     const fracOnly = computed(() => !props.filter.group && isFracturedOnly(props.filter, props.item))
-    // None on a Harvest swap pick: its search would mix fractured and any-copy ids.
-    const fracIds = computed(() => props.filter.swapPick ? undefined : kit?.fracturedIds(props.filter) ?? (fracOnly.value ? props.filter.tradeId : undefined))
-    // Standard mode: the tag of a fractured mod's row (or a row the menu made
-    // fractured only) is the switch, as PoE mode's chip is.
-    const fracToggle = computed(() => !props.poe && !props.filter.group && !props.filter.swapPick && (fracOnly.value ||
-      (props.filter.sources.length === 1 && props.filter.sources[0].modifier.info.type === ModifierType.Fractured &&
-        fracturedOnlyIds(props.filter, props.item) != null)))
+    const fracIds = computed(() => kit?.fracturedIds(props.filter) ?? (fracOnly.value ? props.filter.tradeId : undefined))
     const fracTitle = computed(() => fracOnly.value ? 'Fractured copies only: click for any copy' : 'Any copy: click for fractured only')
     function toggleFractured () {
       setFracturedOnly(props.filter, props.item, !fracOnly.value)
     }
 
-    // Only PoE rows listen for the drag.
+    // A group's rows don't listen for the drag.
     const drag = kit?.useDragNumber({
       get: () => {
         const roll = props.filter.roll!
@@ -434,27 +392,18 @@ export default defineComponent({
       fracIds,
       fracOnly,
       toggleFractured,
-      fracToggle,
       fracTitle,
       minDrag,
       poeKind: computed(() => kit?.poeLook(props.filter)),
-      originTag: computed(() => props.filter.origin ? ORIGIN_TAGS[props.filter.origin] : undefined),
+      poeModCount: computed(() => kit?.poeModCount(props.filter) ?? ''),
       poeTierText: computed(() => kit?.poeTier(props.filter) ?? ''),
-      // A unique's ranges in the line, as the game's Alt view shows them (pick C, WOKEPOET-420).
+      // A unique's ranges in the line, as the game's Alt view shows them.
       poeRanges: computed(() => kit?.uniqueLineRanges(props.filter, props.item)),
       poePair: computed(() => kit?.rollPair(props.filter)),
       poeModText: kit?.PoeModText,
       poeEldritch: computed(() => kit?.eldritchMark(props.filter) ?? null),
       poeEldritchMark: kit?.EldritchMark,
       poeTierTop: computed(() => kit?.isTopTier(kit.poeTier(props.filter)) ?? false),
-      actions,
-      canSplit,
-      fracInside,
-      FRAC_INSIDE: '. One of them is fractured: its row has the fractured switch.',
-      isSplit,
-      splitChild,
-      hybridPart,
-      hasSwap,
       t,
       showTag,
       showQ20Notice,
@@ -472,10 +421,6 @@ export default defineComponent({
         get () { return props.filter.roll!.max },
         set (value: '' | number | undefined) { props.filter.roll!.max = value }
       }),
-      // A fractured item's fractured row searches the fractured copy under its explicit tag.
-      tag: computed(() => (props.filter.tradeId[0]?.startsWith('fractured.') && String(props.filter.tag).startsWith('explicit'))
-        ? FilterTag.Fractured
-        : props.filter.tag),
       miniFilter: computed(() => !props.filter.hidden && (
         props.filter.tag === FilterTag.MercenarySupport ||
         (props.filter.tag === FilterTag.Property && props.item.info.refName === 'Mercenary Warrant') ||
@@ -500,13 +445,6 @@ export default defineComponent({
       isDisabled: computed(() => props.filter.disabled),
       text: computed(() => {
         if (!INTERNAL_TRADE_IDS.includes(props.filter.tradeId[0])) {
-          // woke: a swap pick searches other elements: the row says which.
-          const pick = props.filter.swapPick
-          if (pick) {
-            const words = pick.keys.map(k => k.label)
-            const said = words.length > 1 ? `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}` : words[0]
-            return props.filter.text.replace(pick.own, said)
-          }
           return props.filter.text
         } else {
           // woke: PoE 2's own rows (Spirit, Augmentable Sockets, Gem Sockets) have no app
@@ -566,16 +504,6 @@ export default defineComponent({
 </script>
 
 <style lang="postcss" module>
-.filter.splitChild {
-  padding-left: theme('spacing.5');
-  border-bottom-style: dashed;
-}
-
-.splitTag {
-  cursor: pointer;
-  &:hover { filter: brightness(1.25); }
-}
-
 .filter {
   padding: theme('spacing.2') 0;
   border-bottom: 1px solid theme('colors.gray.700');
@@ -711,72 +639,9 @@ export default defineComponent({
   overflow: hidden;
   text-overflow: clip;
 }
-.tag-variant {
-  @apply bg-yellow-700 text-yellow-100; }
-.tag-eldritch {
-  background: linear-gradient(to right, theme('colors.red.700'), theme('colors.blue.700'));
-}
-.tag-explicit-shaper,
-.tag-explicit-elder,
-.tag-explicit-crusader,
-.tag-explicit-hunter,
-.tag-explicit-redeemer,
-.tag-explicit-warlord,
-.tag-explicit-delve,
-.tag-explicit-veiled,
-.tag-explicit-incursion,
-.tag-explicit-infamous,
-.tag-explicit-essence,
-.tag-explicit-rareonly {
-  display: flex;
-  align-items: center;
-  @apply -mx-1 pl-0.5 gap-x-0.5 text-gray-600;
-  text-shadow: 0 0 4px var(--w-pc-well, theme('colors.gray.900'));
-  overflow: clip visible;
-  min-width: 0;
-
-  &::before {
-    background-size: contain;
-    @apply w-5 h-5 -my-5;
-    content: '';
-    flex-shrink: 0;
-  }
-}
-.tag-explicit-shaper::before {
-  background-image: url('/images/influence-Shaper.png'); }
-.tag-explicit-elder::before {
-  background-image: url('/images/influence-Elder.png'); }
-.tag-explicit-crusader::before {
-  background-image: url('/images/influence-Crusader.png'); }
-.tag-explicit-hunter::before {
-  background-image: url('/images/influence-Hunter.png'); }
-.tag-explicit-redeemer::before {
-  background-image: url('/images/influence-Redeemer.png'); }
-.tag-explicit-warlord::before {
-  background-image: url('/images/influence-Warlord.png'); }
-.tag-explicit-delve::before {
-  background-image: url('/images/delve.png'); }
-.tag-explicit-veiled::before {
-  background-image: url('/images/veiled.png'); }
-.tag-explicit-incursion::before {
-  background-image: url('/images/incursion.png'); }
-.tag-explicit-infamous::before {
-  background-image: url('/images/mercenary.png'); }
-.tag-explicit-essence::before {
-  background-image: url('/images/essence.png'); }
-.tag-explicit-rareonly::before {
-  background-image: url('/images/rareonly.png'); }
-
-.tag-corrupted,
+/* Only a group's rows have these (FilterGroup.vue). */
 .tag-brick {
   @apply bg-red-700 text-red-100; }
-.tag-fractured {
-  @apply bg-orange-300 text-black; }
-.tag-desecrated {
-  background: var(--w-mod-desecrated); color: #10180a; }
-.tag-crafted, .tag-synthesised {
-  @apply bg-blue-600 text-blue-100; }
-.tag-implicit,
 .tag-explicit,
 .tag-mercenary-primary,
 .tag-mercenary-secondary,
@@ -785,15 +650,6 @@ export default defineComponent({
   @apply -mx-1 text-gray-600;
   text-shadow: 0 0 4px var(--w-pc-well, theme('colors.gray.900'));
 }
-.tag-scourge {
-  @apply bg-orange-600 text-white; }
-.tag-foulborn {
-  @apply bg-pink-700 text-white; }
-/* The game's light purple for a Vestigial implicit. */
-.tag-vestigial {
-  background: var(--w-mod-vestigial); color: #1d1228; }
-.tag-enchant {
-  @apply bg-indigo-200 text-black; }
 .tag-pseudo,
 .tag-not {
   @apply bg-gray-700 text-black; }

@@ -1,13 +1,13 @@
 // PoE 2 stash sync (experimental): turned on in Settings after its warning,
 // then Net worth in PoE 2 reads your public tabs from a fake PoE 2 trade site
 // (real, sanitised trade2 fetch replies) and values them. Each item row has
-// the item tooltip; Sync now then waits out its 15-minute cooldown. The
-// Stash view is PoE 1's window (pick A, 2026-12-17): with two earlier syncs
-// in the history, the chart, Per hour, Since last sync, Where it is, the tab
-// labels and the item table show.
+// the item tooltip; Sync now then waits out its 15-minute cooldown. The Stash
+// view is PoE 1's window: with two earlier syncs in the history, the chart,
+// Per hour, Since last sync, Where it is, the tab labels and the item table
+// show.
 import fs from 'fs'
 import path from 'path'
-import { test, expect, FIXTURES } from './harness'
+import { test, expect, FIXTURES, signInStash } from './harness'
 import { POE2_LEAGUE, poe2League, routePoe2 } from './poe2-world'
 import { siteDir } from './site-snap'
 
@@ -71,11 +71,10 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   await overlay.widget('menu').locator('.fa-cog').click()
   const settings = overlay.widget('settings')
   await settings.getByText('All modules', { exact: true }).first().click()
-  // Only once the stash reader is on.
-  await expect(settings.getByRole('switch', { name: 'PoE 2 stash sync' })).toHaveCount(0)
-  await settings.getByRole('switch', { name: 'Net worth' }).click()
-  await settings.getByRole('button', { name: 'Turn on' }).click()
-  await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+  // Net worth is on from the start; nothing went to the site yet.
+  await expect(settings.getByRole('switch', { name: 'Net worth' })).toHaveAttribute('aria-checked', 'true')
+  expect(fakeApp.site.requests).toEqual([])
+  await signInStash(settings)
 
   const sync = settings.getByRole('switch', { name: 'PoE 2 stash sync' })
   await expect(sync).toHaveAttribute('aria-checked', 'false')
@@ -139,7 +138,7 @@ test('PoE 2: stash sync asks first, then Net worth values your public tabs', asy
   await expect(rows.filter({ hasText: 'Phoenix Turn' })).toHaveCount(0)
   await expect(rows.filter({ hasText: 'Uncut Skill Gem' }).first()).toBeVisible()
   await panel.getByRole('button', { name: 'All tabs' }).click()
-  // The window's views are tabs with PoE 1's names and order (WOKEPOET-1095, pick A).
+  // The window's views are tabs with PoE 1's names and order.
   await expect(overlay.page.locator('[data-poe2-view]').getByRole('tab')).toHaveText(['Holdings', 'Sales', 'Listed'])
   // No Share column: every row stays one line high (Share is a hairline under Total).
   await expect(panel.getByRole('columnheader', { name: /Share/ })).toHaveCount(0)

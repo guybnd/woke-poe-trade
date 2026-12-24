@@ -375,7 +375,7 @@ describe('PoE 2 runes', () => {
 })
 
 describe('the full mod lists', () => {
-  // Its "on item" note removes it by hand (Guy, 18 Dec): the row names the item's own mod.
+  // Its "on item" note removes it by hand: the row names the item's own mod.
   it('each row on the item carries that item mod, in PoE 1 and PoE 2', () => {
     for (const { item, pool } of [p1.body, p2.ring]) {
       for (const side of ['prefix', 'suffix'] as const) {
@@ -417,8 +417,8 @@ describe('the full mod lists', () => {
     expect(all.find(r => r.state === 'special' && /Dexterity/.test(r.text))?.why).toBe('Only from Essence of Sorrow')
   })
 
-  // One list per side (Guy, 16 Dec): each row carries its group, for the tabs
-  // that light excluded mods red, a steady weight order, and its tier range.
+  // One list per side: each row carries its group, for the tabs that light
+  // excluded mods red, a steady weight order, and its tier range.
   for (const [game, get] of [['PoE 1', () => p1.body], ['PoE 2', () => p2.ring]] as const) {
     it(`${game}: rows carry their mod group, weight and tier range`, () => {
       const { item, pool } = get()
@@ -433,7 +433,7 @@ describe('the full mod lists', () => {
     })
   }
 
-  // Clicking an essence-only row picks the essence that adds it (Guy, 16 Dec).
+  // Clicking an essence-only row picks the essence that adds it.
   const ess = (e: { essence: string }) => ({ id: 'essence', name: e.essence, game: 'poe2' as const, group: 'other' as const, takes: ['normal', 'magic', 'rare'] as const, op: 'essence' as const, text: '' })
   it('PoE 1: an essence-only row leads to its essences, best first', () => {
     const { item, pool } = p1.body

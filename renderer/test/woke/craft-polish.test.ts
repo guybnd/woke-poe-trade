@@ -1,10 +1,10 @@
-// Craft polish (Guy, 17 Dec): the card's roll bars read and set a line's
-// numbers in their ranges, and quality changes a weapon's numbers. Real lines
-// from a PoE 1 and a PoE 2 item.
+// Craft polish: the card's roll bars read and set a line's numbers in their
+// ranges, and quality changes a weapon's numbers. Real lines from a PoE 1 and
+// a PoE 2 item.
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { rollsOf, noRange, spacedRange, setRoll, stepRoll } from '@/web/woke/craft/rolls'
+import { rollsOf, noRange, setRoll, stepRoll } from '@/web/woke/craft/rolls'
 import { weaponBaseOf, weaponWith, implicitLines } from '@/web/woke/craft/weapon'
 import { defenceBaseOf, defenceWith } from '@/web/woke/craft/defence'
 
@@ -25,10 +25,9 @@ describe('roll bars', () => {
     expect(rollsOf(speed)).toEqual([{ now: 26, lo: 26, hi: 28, step: 1 }])
   })
 
-  it('shows the line without ranges, and spaces them for the tooltip', () => {
+  it('shows the line without ranges', () => {
     expect(noRange(life)).toBe('+170 to maximum Life')
     expect(noRange(phys)).toBe('160% increased Physical Damage')
-    expect(spacedRange(phys)).toBe('160 (155–169)% increased Physical Damage')
   })
 
   it('sets a roll in place and keeps it inside its range', () => {
@@ -62,7 +61,7 @@ describe('quality', () => {
     expect(at0.damage.physical).toEqual([40, 150])
     expect(at20.pdps).toBeGreaterThan(at0.pdps)
     // (1 + (160 + 20) / 100) / (1 + 160 / 100): the same base, 20 more increased.
-    // Quality is its own multiplier (live listings, 20 Dec): x1.2 at 20%.
+    // Quality is its own multiplier (live listings): x1.2 at 20%.
     expect(at20.pdps / at0.pdps).toBeCloseTo(1.2, 2)
   })
 

@@ -54,7 +54,7 @@
 :root[data-woke-art] #price-window#price-window [data-price-title] > * > button:hover { color: #f0dcb2; }
 
 /* Tight sides: the pin, the rate, Craft, poe.ninja's mark and the look menu all clear the
-   league's plaque in the middle (Guy, 23 Dec). */
+   league's plaque in the middle. */
 :root[data-woke-art] #price-window#price-window [data-price-title] > button,
 :root[data-woke-art] #price-window#price-window [data-price-title] > * > button:not([data-price-title-text]) { padding-inline: 4px; }
 

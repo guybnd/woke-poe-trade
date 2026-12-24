@@ -1,8 +1,8 @@
-// Bug report (2026-12-15): a PoE 2 price check searching total Life showed "–"
-// in the Life column on every listing. The column's pseudo rule is written in
-// PoE 1's wording ("+# to maximum Life") and PoE 2's mod is "# to maximum Life",
-// so no listing line matched. Total Elemental Resistance got no column at all:
-// its PoE 2 pseudo ref has no "+" either. Checked on a PoE 1 and a PoE 2 ring.
+// Bug report: a PoE 2 price check searching total Life showed "–" in the Life
+// column on every listing. The column's pseudo rule is written in PoE 1's
+// wording ("+# to maximum Life") and PoE 2's mod is "# to maximum Life", so no
+// listing line matched. Total Elemental Resistance got no column at all: its PoE
+// 2 pseudo ref has no "+" either. Checked on a PoE 1 and a PoE 2 ring.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, loadGameData, parseItem } from '../helpers/game-data'

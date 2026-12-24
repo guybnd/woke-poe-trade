@@ -1,15 +1,15 @@
 // The price check's stack value row and its messages in the game look (Guy's
-// picks 4 A and 6 A, 2026-12-20). The stack value draws its coin in the
-// player's unit, chaos in PoE 1 and exalts in PoE 2, with a real stackable
-// item from each game. The league messages and the related list's failure are
-// one-line banners that keep their texts and buttons.
+// picks 4 A and 6 A). The stack value draws its coin in the player's unit,
+// chaos in PoE 1 and exalts in PoE 2, with a real stackable item from each
+// game. The league messages and the related list's failure are one-line
+// banners that keep their texts and buttons.
 import fs from 'node:fs'
 import path from 'node:path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, h, shallowRef } from 'vue'
 import type { Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { createI18n } from 'vue-i18n'
+import { setMessages } from '@/web/i18n'
 
 const ninja = { chaos: 0.4, exalt: undefined as number | undefined }
 vi.mock('@/web/background/Prices', async (orig) => ({
@@ -46,10 +46,10 @@ const { default: RelatedError } = await import('@/web/price-check/related-items/
 type Item = ReturnType<typeof parseItem>
 
 const MESSAGES = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../public/data/en/app_i18n.json'), 'utf8'))
+setMessages('en', MESSAGES)
 
 async function render (c: Component, props: Record<string, unknown> = {}) {
   const app = createSSRApp({ render: () => h(c, props) })
-  app.use(createI18n({ legacy: false, locale: 'en', messages: { en: MESSAGES }, missingWarn: false, fallbackWarn: false }))
   app.provide('builtin-browser', () => {})
   return (await renderToString(app)).replace(/<!--[\s\S]*?-->/g, '')
 }

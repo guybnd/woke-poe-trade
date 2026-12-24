@@ -1,6 +1,6 @@
-// Market tracker alerts kept in divines (Guy's pick typed A, 2026-12-19): an
-// alert saved before in exalts (PoE 2) or chaos (PoE 1) reads the same number
-// after, typed in the player's unit, and is kept in divines.
+// Market tracker alerts kept in divines: an alert saved before in exalts (PoE
+// 2) or chaos (PoE 1) reads the same number after, typed in the player's
+// unit, and is kept in divines.
 import { test, expect } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 

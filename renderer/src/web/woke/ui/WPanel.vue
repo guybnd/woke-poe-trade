@@ -49,13 +49,14 @@
 </template>
 
 <script setup lang="ts">
-// Widget shell for every woke module (pick H2): game icon, title, data age and
-// the hotkey that opens it, then optional banner/tabs/toolbar/meta, a
-// scrolling body and a footer. Keyboard (P8): arrow keys move between rows,
-// "/" jumps to the first search field, Esc leaves a field.
+// Widget shell for every woke module: game icon, title, data age and the
+// hotkey that opens it, then optional banner/tabs/toolbar/meta, a scrolling
+// body and a footer. Keyboard (P8): arrow keys move between rows, "/" jumps to
+// the first search field, Esc leaves a field.
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useSlots, watch } from 'vue'
 import { usePanelHold } from './panel-hold'
 import { releaseWebviewsForDrag } from './drag'
+import { followPointer } from './pointer-drag'
 import { anchorShare, edgeSlack, heightCap, resizeAxis, unzoom } from './panel-fit'
 import type { Box, ResizeSide } from './panel-fit'
 import WIcon from './WIcon.vue'
@@ -90,12 +91,12 @@ const props = withDefaults(defineProps<{
   hotkey?: string | null
   // The window's own keys (useWindowKeys), listed under a "?" in the title.
   keys?: HelpKey[]
-  // A refresh is running: keeps the rows and shows a thin bar (pick L2).
+  // A refresh is running: keeps the rows and shows a thin bar.
   busy?: boolean
   // Rows are old data shown under an error banner: dims the body.
   stale?: boolean
-  // Edge resize (pick R2), remembered in the widget config under sizeKey.
-  // Give secondary panels in the same widget their own key.
+  // Edge resize, remembered in the widget config under sizeKey. Give
+  // secondary panels in the same widget their own key.
   resizable?: boolean
   sizeKey?: string
   // The smallest a resize makes it, in px at 100%.
@@ -186,7 +187,7 @@ const vSides = computed<ResizeSide[]>(() => cfg?.canMove ? BOTH_SIDES : [cfg?.an
 
 const MINIMIZED_WIDTH = '16rem'
 
-// ---- Holding its height while it fills (panel-hold.ts, pick B, 22 Dec) ----
+// ---- Holding its height while it fills (panel-hold.ts) ----
 // Kept per tool and per open tab: the tab rows inside tell the panel theirs.
 const bodyEl = ref<HTMLElement | null>(null)
 const openTabs = new Map<symbol, string>()
@@ -237,6 +238,9 @@ onBeforeUnmount(() => { if (head.value) unwatchTitle(head.value) })
 function uiScale () {
   return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--w-ui-scale')) || 1
 }
+
+let stopDrag: (() => void) | undefined
+onBeforeUnmount(() => stopDrag?.())
 
 // Drags one or two edges; the edges opposite stay where they are. The widget's
 // anchor moves to make that so: by the rule when it can be worked out, which
@@ -322,17 +326,10 @@ function startResize (e: MouseEvent, hSide: ResizeSide | null, vSide: ResizeSide
     if (hSide) anchor().x += (xFixed - (hSide === 'start' ? now.right : now.left)) / W * 100
     if (vSide) anchor().y += (yFixed - (vSide === 'start' ? now.bottom : now.top)) / H * 100
   }
-  // Losing focus mid-drag can swallow the mouseup: the resize ends there too.
-  function onUp () {
+  stopDrag = followPointer(onMove, () => {
     restoreWebviews()
-    document.removeEventListener('mousemove', onMove)
-    document.removeEventListener('mouseup', onUp)
-    window.removeEventListener('blur', onUp)
     stopResize?.()
-  }
-  document.addEventListener('mousemove', onMove)
-  document.addEventListener('mouseup', onUp)
-  window.addEventListener('blur', onUp)
+  })
 }
 
 // What a double-click on the title does: the word, then the double-click glyph
@@ -450,34 +447,20 @@ defineExpose({ el: root })
   gap: var(--w-s2);
   min-height: 32px;
   padding: 4px 6px 4px var(--w-pad);
-  background: var(--w-header-bg);
   border-bottom: 1px solid var(--w-line);
 }
 .icon { margin-left: -2px; }
 .title {
   flex: 1;
-  font-family: var(--w-head);
   font-size: var(--w-fs-lg);
-  letter-spacing: var(--w-head-track);
-  color: var(--w-fg);
-}
-/* Classic: a diamond marker when there's no game icon. */
-:global([data-woke-theme="classic"]) .head > .title:first-child::before {
-  content: "";
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin-right: 9px;
-  background: var(--w-accent);
-  transform: translateY(-2px) rotate(45deg);
 }
 /* The game look (P5): bronze frame with lit corner marks, a dark header with a
    gold line that fades at both ends, the title centred between two diamonds. */
-:global([data-woke-look="game"]) .panel {
+:global([data-woke-art]) .panel {
   border-color: var(--w-frame);
   box-shadow: var(--w-frame-shadow);
 }
-:global([data-woke-look="game"]) .panel::after {
+:global([data-woke-art]) .panel::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -489,11 +472,11 @@ defineExpose({ el: root })
   background-size: 10px 2px, 2px 10px, 10px 2px, 2px 10px, 10px 2px, 2px 10px, 10px 2px, 2px 10px;
   background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
 }
-:global([data-woke-look="game"]) .head {
+:global([data-woke-art]) .head {
   background: var(--w-head-ground);
   border-bottom-color: transparent;
 }
-:global([data-woke-look="game"]) .head::after {
+:global([data-woke-art]) .head::after {
   content: "";
   position: absolute;
   left: 12px;
@@ -503,14 +486,14 @@ defineExpose({ el: root })
   pointer-events: none;
   background: var(--w-gold-fade);
 }
-:global([data-woke-look="game"]) .title {
+:global([data-woke-art]) .title {
   font-family: var(--w-label);
   color: var(--w-gold);
   letter-spacing: 0.04em;
   text-align: center;
 }
-:global([data-woke-look="game"]) .title::before,
-:global([data-woke-look="game"]) .title::after {
+:global([data-woke-art]) .title::before,
+:global([data-woke-art]) .title::after {
   content: "";
   display: inline-block;
   width: 5px;
@@ -519,8 +502,7 @@ defineExpose({ el: root })
   background: var(--w-frame-lit);
   transform: translateY(-2px) rotate(45deg);
 }
-:global([data-woke-theme="modern"]) .title { font-size: var(--w-fs-md); }
-:global([data-woke-look="game"]) .footer { border-top-color: var(--w-well-line); }
+:global([data-woke-art]) .footer { border-top-color: var(--w-well-line); }
 .actions { display: flex; align-items: center; gap: var(--w-s1); }
 .controls { display: flex; align-items: center; flex: none; }
 /* Keeps a panel's own chips (hotkey, age) from reading as window buttons. */
@@ -557,7 +539,6 @@ defineExpose({ el: root })
 @keyframes busy { from { transform: translateX(-100%); } to { transform: translateX(285.7143%); } }
 @media (prefers-reduced-motion: reduce) { .busy { animation: none; left: 0; width: 100%; opacity: 0.5; } }
 .tabs { padding: 8px 8px 0; background: rgba(0, 0, 0, 0.18); }
-:global([data-woke-theme="modern"]) .tabs { padding-top: 4px; background: none; border-bottom: 1px solid var(--w-line); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; }
 .meta {
   display: flex;

@@ -1,7 +1,7 @@
 import { Host } from '@/web/background/IPC'
 import { AppConfig } from '@/web/Config'
 import { ParsedItem, parseClipboard } from '@/parser'
-import { ok } from 'neverthrow'
+import { ok } from '@/util/result'
 import { BOOKMARKS_TARGET, lookupRequest, lookupUrl, namePlateItem } from '@/web/woke/item-lookup/lookup'
 import type { LookupTab } from '@/web/woke/item-lookup/lookup'
 import { toast } from '@/web/woke/ui/layer'

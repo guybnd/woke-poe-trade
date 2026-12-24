@@ -1,8 +1,8 @@
-// Ctrl+Space polish (Guy's picks, 19 Dec, WOKEPOET-1100), in PoE 1 and PoE 2:
-// a typo gets a "nothing matched" line and its closest name, picked; each
-// heading counts its group and the fold row says only "N more"; a mod hit's
-// price sits on the name's line and "can roll" is a die; every key hint is in
-// the footer with arrow caps; the footer's dot says how old the prices are.
+// Ctrl+Space polish, in PoE 1 and PoE 2: a typo gets a "nothing matched" line
+// and its closest name, picked; each heading counts its group and the fold
+// row says only "N more"; a mod hit's price sits on the name's line and "can
+// roll" is a die; every key hint is in the footer with arrow caps; the
+// footer's dot says how old the prices are.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 

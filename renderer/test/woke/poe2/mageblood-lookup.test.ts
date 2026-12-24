@@ -1,7 +1,7 @@
-// The Mageblood lookup (filters/poe2/mageblood.ts, Guy's picks 21 Dec 2026):
-// tick legacies, ask for extra copies of them (or of any legacy). Real belts:
-// the 422 div Topaz x2 + Bismuth x2 listing (21 Dec) and the plain fixture.
-// PoE 1's Mageblood has no legacies and gets no lookup.
+// The Mageblood lookup (filters/poe2/mageblood.ts): tick legacies, ask for
+// extra copies of them (or of any legacy). Real belts: the 422 div Topaz x2 +
+// Bismuth x2 listing and the plain fixture. PoE 1's Mageblood has no legacies
+// and gets no lookup.
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../../helpers/game-data'
@@ -92,13 +92,6 @@ describe('PoE 2: Mageblood lookup', () => {
     preset.filters.mageblood!.disabled = true
     const ids = request().query.stats.flatMap(g => g.filters.map(f => f.id))
     expect(ids.some(id => id.startsWith(ID))).toBe(false)
-  })
-
-  it("a version chip (Corrupted) searches the version alone, not this belt's legacies", async () => {
-    const { applyVariant } = await import('@/web/woke/price-insight/unique-premiums')
-    const { preset, request } = check(fixture('poe2/UniqueMagebloodDuplicates.txt'))
-    applyVariant({ key: 'corrupted', s: 0 }, preset.filters, preset.stats)
-    expect(request().query.stats.flatMap(g => g.filters.map(f => f.id)).some(id => id.startsWith(ID))).toBe(false)
   })
 
   it('a Mageblood checked by name opens empty', () => {

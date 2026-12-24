@@ -89,14 +89,14 @@ describe('two-number lines searched by their first number', () => {
   })
 
   it('has every line with one percentage among two numbers checked on the trade site', () => {
-    // Checked on the live trade API (2026-11-22): searched by the percentage
+    // Checked on the live trade API: searched by the percentage
     // (searchedNumber) or stored as the average. A new stat of this shape
     // fails here until someone checks it and adds it to one list.
     const PERCENTAGE = ['stat_723388324', 'stat_2513998383', 'stat_144887967', 'stat_3102860761']
     const AVERAGE = ['stat_3788412017'] // idols: "#% chance for up to # Rare Monsters to be Possessed"
     // Lab enchant "Caustic Arrow has 14% chance to inflict Withered on Hit for
-    // 2 seconds" (2026-12-20: 8 and 11 find listings, 14, 20 and 2 none). Its
-    // line was added by hand to en only.
+    // 2 seconds" (8 and 11 find listings, 14, 20 and 2 none). Its line was
+    // added by hand to en only.
     const AVERAGE_EN = ['stat_1993913925']
     for (const lang of ['en', 'ru', 'ko', 'cmn-Hant']) {
       const file = path.resolve(__dirname, `../../public/data/${lang}/stats.ndjson`)

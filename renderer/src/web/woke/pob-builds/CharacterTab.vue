@@ -8,14 +8,14 @@
       <span v-else-if="status.pending" class="w-dim">Reading your character…</span>
       <span v-else class="w-dim">Your character hasn't been read yet.</span>
       <WButton size="sm" class="ml-auto" icon="fas fa-sync-alt" :disabled="status.pending" title="Read your character from pathofexile.com" @click="readNow">Read now</WButton>
-      <WButton v-if="snapshot && personalOn && config.characterLiveBuild !== false" size="sm" icon="fas fa-external-link-alt" :title="`Open ${snapshot.character.name} in Path of Building (${liveBuildPath(snapshot.character.name)})`" @click="openLive">Open in PoB</WButton>
+      <WButton v-if="snapshot && personalSignedIn && config.characterLiveBuild !== false" size="sm" icon="fas fa-external-link-alt" :title="`Open ${snapshot.character.name} in Path of Building (${liveBuildPath(snapshot.character.name)})`" @click="openLive">Open in PoB</WButton>
     </div>
     <div v-if="status.error" class="w-down text-xs pt-1">{{ status.error }}</div>
     <div v-if="openError" class="w-down text-xs pt-1">{{ openError }}</div>
     <div class="w-faint text-xs pt-1">Kept apart from the build: reading your character never changes it.</div>
 
     <template v-if="diff">
-      <CharDiffRows :diff="diff" :no-socket="{ short: 'Cluster', title: 'A socket on a cluster jewel' }" :compare="wornCompare" @tree="emit('tree', $event)">
+      <CharDiffRows :diff="diff" :no-socket="{ short: 'Cluster', title: 'A socket on a cluster jewel' }" @tree="emit('tree', $event)">
         <!-- Resists and attributes -->
         <template v-if="defences">
           <div :class="$style.heading">Resists and attributes</div>
@@ -38,7 +38,7 @@
           <template v-if="defences.needs.length">
             <div :class="$style.heading">Can't use yet</div>
             <div v-for="n in defences.needs" :key="n.key" :class="$style.need">
-              <span class="w-trunc" :class="n.kind === 'gem' ? 'w-rarity-gem' : ''">{{ n.what }}</span>
+              <span v-item-tip="n.kind === 'gem' ? gemTip(n.what.replace(/ \d+$/, '')) : itemRefFromName(n.what)" class="w-trunc" :class="n.kind === 'gem' ? 'w-rarity-gem' : ''">{{ n.what }}</span>
               <span class="w-down text-xs">needs {{ n.short.join(', ') }}</span>
             </div>
           </template>
@@ -62,19 +62,20 @@
 // The Character tab: this build against your character, slot by slot.
 import { computed, onBeforeUnmount, shallowRef, toRef } from 'vue'
 import { WButton } from '../ui'
+import { agoLong } from '../ui/format'
 import { vItemTip } from '../ui/tooltip/item-tip'
+import { itemRefFromName } from '../ui/tooltip/item-text-ref'
 import CharDiffRows from './CharDiffRows.vue'
 import { gemData } from './gems'
 import { liveBuildPath } from './live-pob'
-import { personalOn } from '../personal'
+import { personalSignedIn } from '../personal'
 import { pobApi } from './widget'
-import { wornCompare } from './worn-compare'
 import { ATTRIBUTES, RESISTS } from './char-defences'
 import type { Defences, Resist } from './char-defences'
 import { useCharacterDefences } from './char-defences-view'
 import { useActiveBuild } from './active'
 import { slotLabel } from './build-model'
-import { characterStatus, readAgo, readCharacterNow, useCharacterDiff } from './character'
+import { characterStatus, readCharacterNow, useCharacterDiff } from './character'
 import type { LoadoutPick, PobBuildsWidget, PobDetails } from './widget'
 
 const props = defineProps<{ config: PobBuildsWidget, details: PobDetails | null, pick: LoadoutPick | undefined }>()
@@ -104,7 +105,7 @@ function gemTip (name: string) {
 const now = shallowRef(Date.now())
 const tick = setInterval(() => { now.value = Date.now() }, 30_000)
 onBeforeUnmount(() => clearInterval(tick))
-const ago = computed(() => snapshot.value ? readAgo(snapshot.value.readAt, now.value) : '')
+const ago = computed(() => snapshot.value ? agoLong(snapshot.value.readAt, now.value) : '')
 
 // Your character's own build (Live/<name>.xml, saved on each read), not the one picked.
 const openError = shallowRef('')
@@ -113,7 +114,7 @@ function openLive () {
   if (!s) return
   openError.value = ''
   pobApi.open(props.config, liveBuildPath(s.character.name)).catch((e: Error) => {
-    openError.value = /no .* in the builds folder yet/.test(e.message) ? 'Not saved as a PoB build yet: press Read now (with the stash reader on).' : e.message
+    openError.value = /no .* in the builds folder yet/.test(e.message) ? 'Not saved as a PoB build yet: sign in under Net worth, then press Read now.' : e.message
   })
 }
 

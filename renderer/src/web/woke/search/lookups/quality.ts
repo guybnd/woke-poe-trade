@@ -1,6 +1,6 @@
-// "quality ring", "catalyst life", "quality boots" in Ctrl+Space (Guy's picks,
-// 17 Dec): which currency gives quality to that gear, or which catalyst
-// enhances that kind of mod, priced. PoE 2's list is read from its item text
+// "quality ring", "catalyst life", "quality boots" in Ctrl+Space: which
+// currency gives quality to that gear, or which catalyst enhances that kind of
+// mod, priced. PoE 2's list is read from its item text
 // (data/poe2/item-text.json); PoE 1's is the table below. Plain functions.
 import { parseClass } from './unique-lists'
 import type { Lookup, LookupRow } from './types'

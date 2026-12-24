@@ -1,7 +1,7 @@
-// Craft from the price check's title bar and from Ctrl + Space search (Guy's
-// picks, 16 Dec: 1 A, 2 C). The price check hands Craft the checked copy;
-// search a fresh one, a base Normal at item level 82 or a unique at typical
-// rolls, by the Craft button or the Craft key. Both games, real items.
+// Craft from the price check's title bar and from Ctrl + Space search (1 A,
+// 2 C). The price check hands Craft the checked copy; search a fresh one, a
+// base Normal at item level 82 or a unique at typical rolls, by the Craft
+// button or the Craft key. Both games, real items.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 

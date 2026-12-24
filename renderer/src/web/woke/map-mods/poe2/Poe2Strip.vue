@@ -1,7 +1,7 @@
 <template>
-  <!-- The Ctrl+D strip on a PoE 2 waystone or tablet (Guy's pick A): the
-       verdict, why, the four numbers, and the mods you rated, rateable here. -->
-  <div v-if="result" :class="[$style.strip, $style[result.verdict]]" data-testid="poe2-map-strip">
+  <!-- The Ctrl+D strip on a PoE 2 waystone or tablet: the verdict, why, the four
+       numbers, and the mods you rated, rateable here. -->
+  <div v-if="result" :class="[$style.strip, $style[result.verdict]]" data-testid="poe2-map-strip" @click.capture="ensureMapModsConfig()">
     <div :class="$style.row">
       <span :class="$style.badge">{{ VERDICT_LABEL[result.verdict] }}</span>
       <span class="w-trunc flex-1" :class="$style.headline">{{ poe2Headline(result) }}</span>
@@ -26,7 +26,7 @@ import WRateChip from '../../ui/WRateChip.vue'
 import { vModTip } from '../../ui/tooltip/mod-line-tip'
 import { RATE_TITLE, VERDICT_LABEL } from '../rules'
 import type { ModRating } from '../rules'
-import { findMapModsConfig } from '../check'
+import { ensureMapModsConfig, stripMapModsConfig } from '../check'
 import RewardIcons from './RewardIcons.vue'
 import { checkPoe2Item, poe2Headline } from './check'
 import { loadWaystoneData, poe2State, waystoneData } from './state'
@@ -38,7 +38,8 @@ import type { WaystoneMin } from './waystone-regex'
 const props = defineProps<{ item: ParsedItem }>()
 
 loadWaystoneData()
-const config = computed(() => findMapModsConfig())
+// A click in the strip sets Map mods up for good, as PoE 1's strip.
+const config = computed(() => stripMapModsConfig())
 const result = computed(() => {
   const data = waystoneData.value
   const c = config.value

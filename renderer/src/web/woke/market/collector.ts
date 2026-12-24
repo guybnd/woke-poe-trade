@@ -1,5 +1,5 @@
 import { shallowRef, getCurrentScope, onScopeDispose } from 'vue'
-import { createGlobalState } from '@vueuse/core'
+import { createGlobalState } from '@/util/vue'
 import { usePoeninja } from '@/web/background/Prices'
 import { onWokePricesLoaded, replayWokePrices } from './hook'
 import { findDivinePrice, parseDenseChunks } from './parse'

@@ -1,12 +1,15 @@
 // The Loot tab's sections for what NeverSink still decided (NeverSink
-// retirement M4a, 2026-11-28): replicas, unique maps, cluster jewel bases,
-// heist gear, corpses, life and mana flasks.
+// retirement M4a): replicas, unique maps, cluster jewel bases, heist gear,
+// corpses, life and mana flasks.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { CURRENCY_TYPE, applyCurrency, currencyItems, defaultCurrency, kindOf, sectionMode } from '@/web/woke/loot-filter/currency-weights'
+import { CURRENCY_TYPE, defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { applyCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { currencyItems } from '@/web/woke/loot-filter/priced-rows'
+import { kindOf, sectionMode } from '@/web/woke/loot-filter/loot-sections'
 import { CLUSTER_ROWS, clusterEnchantRows, clusterFloor, clusterSizeOf } from '@/web/woke/loot-filter/jewel-classes'
 import { TOP_LIFE_MANA } from '@/web/woke/loot-filter/flask-classes'
 import { BASE_FACTS } from '@/web/woke/loot-filter/base-facts'
@@ -27,7 +30,7 @@ beforeAll(() => loadGameData())
 
 describe('Loot sections for NeverSink\'s last gaps', () => {
   it('prices a replica base by its most valuable Replica, Always shown above NeverSink\'s replica rules', () => {
-    const lookup = priceLookup([priceItem('UniqueAccessory', 'Replica Headhunter', 900), priceItem('UniqueAccessory', 'Headhunter', 9000), priceItem('Currency', 'Divine Orb', 160)], uniquesOnBase, 'max', 'drop')
+    const lookup = priceLookup([priceItem('UniqueAccessory', 'Replica Headhunter', 900), priceItem('UniqueAccessory', 'Headhunter', 9000), priceItem('Currency', 'Divine Orb', 160)], uniquesOnBase, 'drop')
     const items = currencyItems(parseFilter(SEMI), lookup).filter(i => i.cat === 'uniqrep')
     const belt = items.find(i => i.bt === 'Leather Belt')!
     expect(belt).toMatchObject({ name: 'Replica Leather Belt', chaos: 900, est: false, top: 'Replica Headhunter' })
@@ -49,13 +52,13 @@ describe('Loot sections for NeverSink\'s last gaps', () => {
   it('shows every unique map, at least at what the cheapest one sells for', () => {
     const maps = uniquesOnBase('Map')
     expect(maps.length).toBeGreaterThan(10)
-    const lookup = priceLookup([priceItem('UniqueMap', maps[0], 4), priceItem('UniqueMap', maps[1], 40), priceItem('UniqueMap', maps[2], 0.5, { gaps: 7 })], uniquesOnBase, 'max', 'drop')
+    const lookup = priceLookup([priceItem('UniqueMap', maps[0], 4), priceItem('UniqueMap', maps[1], 40), priceItem('UniqueMap', maps[2], 0.5, { gaps: 7 })], uniquesOnBase, 'drop')
     const row = currencyItems(parseFilter(SEMI), lookup).find(i => i.cat === 'mapuniq')!
     expect(row).toMatchObject({ name: 'Unique map', chaos: 4, top: maps[1] })
     const doc = parseFilter(SEMI)
     applyCurrency(doc, on(), lookup)
     const hit = matchItem(doc, { ...facts('Map (Tier 16)', 'Maps', 'Unique', 83), mapTier: 16 })
-    // 4c is Decent, but never under a plain T16's Big (Guy's pick A, 2026-12-01).
+    // 4c is Decent, but never under a plain T16's Big.
     expect(hit.final?.block).toMatchObject({ type: CURRENCY_TYPE, visibility: 'Show', tier: 's4' })
   })
 
@@ -127,10 +130,10 @@ describe('Loot sections for NeverSink\'s last gaps', () => {
     applyCurrency(doc, on(), () => null)
     const step = (f: ItemFacts) => matchItem(doc, { corrupted: false, mirrored: false, quality: 0, ...f })
     expect(step(facts('Divine Life Flask', 'Life Flasks', 'Magic', 84, { quality: 30 })).final?.block).toMatchObject({ type: CURRENCY_TYPE, tier: 's3' })
-    // Any flask over 20% shows at least Decent (Guy 2026-11-28).
+    // Any flask over 20% shows at least Decent.
     expect(step(facts('Divine Life Flask', 'Life Flasks', 'Magic', 84, { quality: 23 })).final?.block).toMatchObject({ type: CURRENCY_TYPE, tier: 's3' })
-    // A white top base is our row's, and Off in maps by default (Guy's pick,
-    // 2026-12-13: it sells for little; a step or price of your own shows it).
+    // A white top base is our row's, and Off in maps by default (it sells for
+    // little; a step or price of your own shows it).
     const white = step(facts('Eternal Mana Flask', 'Mana Flasks', 'Normal', 84, { quality: 5 })).final?.block
     expect(white).toMatchObject({ type: CURRENCY_TYPE })
     expect(white?.visibility).toBe('Hide')

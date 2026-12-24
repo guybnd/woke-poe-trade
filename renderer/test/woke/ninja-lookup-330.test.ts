@@ -1,6 +1,6 @@
 // poe.ninja lookups as its 3.30 feed names rows (checked against the live
-// dense overview, 2026-11-19): tiered map names, gem top levels, Wombgift item
-// levels, double influence, unique tinctures, and rows it stopped splitting.
+// dense overview): tiered map names, gem top levels, Wombgift item levels,
+// double influence, unique tinctures, and rows it stopped splitting.
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { loadGameData, fixture, parseItem } from '../helpers/game-data'
 import type { ParsedItem } from '@/parser'

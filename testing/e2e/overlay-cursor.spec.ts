@@ -1,16 +1,15 @@
-// The overlay uses one game-style cursor everywhere (WOKEPOET-1039): every
-// `cursor: pointer` / `default` in our CSS becomes it (scripts/postcss-game-cursor.cjs),
-// so a clickable line and the words on it show the same arrow, not Windows'
-// hand on one and ours on the other. Clickable things glow gold on hover; the
-// roll boxes drag with the game-style arrows; text fields keep the text cursor. Both games.
+// The overlay uses one game-style cursor everywhere: every `cursor: pointer` / `default` in
+// our CSS becomes it (scripts/postcss-game-cursor.cjs), so a clickable line and the words
+// on it show the same arrow, not Windows' hand on one and ours on the other. Clickable
+// things glow gold on hover; the roll boxes drag with the game-style arrows; text fields
+// keep the text cursor. Both games.
 import { test, expect } from './harness'
 
 test.describe.configure({ mode: 'parallel' })
 
-// The Tooltip lines layout (PoE mode), and the window for every item.
+// The window for every item.
 const poe = (config: any) => {
   const pc = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-  pc.wokeWindowStyle = 'poe'
   pc.wokeNinjaInstant = false
 }
 
@@ -22,7 +21,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     const win = overlay.page.locator('#price-window')
     // A mod line not picked yet, else a picked row (a rare's wanted mods come
     // picked; PoE 2's sample rare has nothing else). Both are clickable.
-    const line = win.locator(':is(.w-poe-line:not(.w-poe-hybrid), .w-poe-row)').first()
+    const line = win.locator(':is(.w-poe-line, .w-poe-row)').first()
     await expect(line).toBeVisible()
 
     const body = await overlay.page.evaluate(() => getComputedStyle(document.body).cursor)

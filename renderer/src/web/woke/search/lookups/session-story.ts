@@ -1,4 +1,4 @@
-// The night so far, or the last one, from Session story.
+// The night so far, or the last one, from Sessions.
 import { formatChaos, formatClock, formatDuration, formatSigned } from '../../ui/format'
 import { ANALYTICS_TYPE } from '../../analytics/types'
 import { bestItem, outOfMapsRows } from '../../session-story/story'
@@ -8,11 +8,11 @@ import type { MapRecord } from '../../shared/map-history'
 import type { Lookup, LookupRow } from './types'
 import { isSkippedArea } from '../../shared/skip-areas'
 import { nightRateMs, playedMs } from '../../session-story/night-rate'
+import { MIN_NIGHT_RATE_MS, ratePerHour } from '../../shared/per-hour'
 import type { RateTime } from '../../shared/rate-time'
-import { gameIcon } from '../../ui/game-icons'
-import { NIGHT_ART } from '../../modules'
+import { moduleIcon } from '../../ui/game-icons'
 
-const WORDS = ['this session', 'tonight', 'last night', 'session story', 'session summary', 'night']
+const WORDS = ['this session', 'tonight', 'last night', 'sessions', 'session story', 'session summary', 'night']
 
 // Typed in full up to at least the first word: "ton" stays an item search.
 function wanted (query: string): boolean {
@@ -34,10 +34,10 @@ function rows (s: NightStory, time: RateTime): LookupRow[] {
   ]
   if (s.profitChaos != null) out.push({ label: 'Profit', value: signed(s.profitChaos, s.divine) })
   if (s.best) out.push({ label: 'Best drop', value: `${s.best.name} · ${formatChaos(s.best.chaos, s.divine)}`, item: { name: bestItem(s.best) } })
-  // The time the Per hour setting counts, as on the night card.
-  const hours = nightRateMs(s, time) / 3_600_000
   if (s.maps.length) out.push({ label: 'Average map', value: formatClock(s.mapMs / s.maps.length) })
-  if (hours >= 0.25 && s.maps.length) out.push({ label: 'Maps per hour', value: (s.maps.length / hours).toFixed(1) })
+  // The time the Per hour setting counts, as on the night card.
+  const mapsPerHour = ratePerHour(s.maps.length, nightRateMs(s, time), MIN_NIGHT_RATE_MS)
+  if (mapsPerHour) out.push({ label: 'Maps per hour', value: mapsPerHour.toFixed(1) })
   for (const l of s.levelUps ?? []) out.push({ label: s.levelUps!.length > 1 ? l.char : 'Level', value: `${l.from} → ${l.to}` })
   out.push({ label: 'Deaths', value: String(s.deathsAt.length) })
   for (const r of outOfMapsRows(s)) out.push({ label: r.label, value: formatDuration(r.ms) })
@@ -58,17 +58,17 @@ export function sessionStoryLookup (live: NightStory | null, last: NightStory | 
       group: 'Answer',
       name: live ? 'This session' : `Session of ${when}`,
       sub: `${formatDuration(played(s))} · ${s.maps.length} ${s.maps.length === 1 ? 'map' : 'maps'}${s.profitChaos != null ? ` · ${signed(s.profitChaos, s.divine)}` : ''}`,
-      icon: gameIcon(NIGHT_ART) ?? 'fas fa-moon',
+      icon: moduleIcon('session-analytics').art ?? 'fas fa-moon',
       sections: [{ rows: rows(s, time) }],
-      // Session analytics holds tonight and Map history: only offered while it's on.
-      actions: ctx.tools.has(ANALYTICS_TYPE) ? [{ label: 'Open Session analytics', open: { tool: ANALYTICS_TYPE, id: 'history' } }] : []
+      // Sessions holds tonight and Map history: only offered while it's on.
+      actions: ctx.tools.has(ANALYTICS_TYPE) ? [{ label: 'Open Sessions', open: { tool: ANALYTICS_TYPE, id: 'history' } }] : []
     }]
   }
 }
 
 const MAP_WORDS = ['maps', 'last maps', 'map history', 'map times']
 
-// The last maps you ran, from Session story's map history.
+// The last maps you ran, from Sessions' map history.
 export function mapsLookup (all: readonly MapRecord[]): Lookup {
   return (query, ctx) => {
     // Vaults saved before they were skipped don't count.
@@ -76,7 +76,7 @@ export function mapsLookup (all: readonly MapRecord[]): Lookup {
     const q = query.trim().toLowerCase().replace(/\s+/g, ' ')
     if (!maps.length || !MAP_WORDS.some(w => w.startsWith(q) && q.length >= 4)) return []
     const last = maps.slice(0, 8)
-    // Map history lives in Session analytics: its buttons only while that's on.
+    // Map history lives in Sessions: its buttons only while that's on.
     const history = ctx.tools.has(ANALYTICS_TYPE)
     const usual = usualMapMs(maps)
     return [{

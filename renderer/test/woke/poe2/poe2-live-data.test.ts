@@ -44,10 +44,10 @@ describe('PoE 2 data downloaded while the app runs', () => {
     expect(parseItem(fixture('poe2/NormalItem.txt')).info.refName).toBe('Divine Crown')
   })
 
-  it("Ctrl+Space's list (the Drop counter's too) and the loot filter's follow without a restart", async () => {
+  it("Ctrl+Space's list and the loot filter's follow without a restart", async () => {
     const { readIndex } = await import('@/web/woke/search/poe2/items')
-    const { poe2Samples } = await import('@/web/woke/loot-filter/poe2/data2')
-    const has = (name: string) => [readIndex()!.byName.has(name), JSON.stringify(poe2Samples()).includes(`"${name}"`)]
+    const { readLists } = await import('@/web/woke/loot-filter/item-lists2')
+    const has = (name: string) => [readIndex()!.byName.has(name), [...readLists()!.gear.values()].flat().includes(name)]
     expect(has('Divine Crown')).toEqual([true, true])
     Data.useLiveData('en', renamed, stats)
     for (const fn of listeners) fn()

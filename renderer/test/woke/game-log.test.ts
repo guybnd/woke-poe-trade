@@ -11,7 +11,7 @@ import { actProgress, advanceOnEnter, resyncTo, DEFAULT_ROUTE_OPTIONS, xpMultipl
 import { routeAsleepAfter } from '@/web/woke/campaign/widget'
 import type { RouteOptions } from '@/web/woke/campaign/route-parse'
 import { isMapArea, isMapSideArea } from '@/web/woke/shared/map-areas'
-import { countNewMap } from '@/web/woke/shared/map-runs'
+import { MapRuns } from '@/web/woke/shared/map-runs'
 import { expeditionVendorForSpeaker, mechanicForSpeaker, zoneTracker } from '@/web/woke/mechanics/zone'
 import { BOSS_AREAS, bossAreaIds } from '@/web/woke/shared/boss-areas'
 import { BOSS_ARENAS, arenaBosses, zoneKind } from '@/web/woke/shared/zone'
@@ -34,6 +34,15 @@ describe('Client.txt lines', () => {
     const levels = events.filter(e => e!.kind === 'level')
     expect(levels.at(-1)).toMatchObject({ charName: 'WokeTester', className: 'Witch', level: 13 })
     expect(parseLogLine('2026/11/04 20:04:10 300250000 cff94598 [INFO Client 21088] @From TradeBot: Hi, is now level 99')).toBeNull()
+  })
+
+  it('reads game starts, AFK and deaths, never from chat', () => {
+    const info = (text: string) => parseLogLine(`2026/11/04 20:04:10 300250000 cff94598 [INFO Client 21088] ${text}`)
+    expect(parseLogLine('2026/11/04 18:12:58 ***** LOG FILE OPENING *****')).toEqual({ kind: 'opening' })
+    expect(info(': AFK mode is now ON. Autoreply "This player is AFK."')).toEqual({ kind: 'afk', on: true })
+    expect(info(': AFK mode is now OFF.')).toEqual({ kind: 'afk', on: false })
+    expect(info(': WokeTester has been slain.')).toEqual({ kind: 'death', charName: 'WokeTester' })
+    for (const chat of ['#Someone: AFK mode is now ON', '@From Someone: AFK mode is now OFF.', '#Someone: bob has been slain.', ': DND mode is now ON.', ': WokeTester has committed suicide.']) expect(info(chat), chat).toBeNull()
   })
 
   it('area ids', () => {
@@ -105,22 +114,24 @@ describe('campaign route', () => {
 
 describe('map areas', () => {
   it('counts each map instance once, not each portal back in', () => {
-    const s: { recentMaps?: string[] } = {}
+    const runs = new MapRuns()
     let maps = 0
     for (const line of logLines('mapping-session.txt')) {
       const e = parseLogLine(line)
       if (e?.kind !== 'area') continue
-      if (isMapArea(e.areaId) && countNewMap(s, e.areaId, e.seed)) maps++
+      const step = runs.enter(e.areaId, e.seed)
+      if (step.kind === 'map' && step.isNew) maps++
     }
     // Strand (twice, same seed) + Cemetery. Azurite Mine and the hideout aren't maps.
     expect(maps).toBe(2)
   })
 
   it('a Vaal side area is part of the map, not a new one', () => {
-    const s: { recentMaps?: string[] } = {}
+    const runs = new MapRuns()
     let maps = 0
     const enter = (areaId: string, seed: string) => {
-      if (isMapArea(areaId) && countNewMap(s, areaId, seed)) maps++
+      const step = runs.enter(areaId, seed)
+      if (step.kind === 'map' && step.isNew) maps++
     }
     expect(isMapSideArea('MapSideArea_VaalTemple')).toBe(true)
     enter('MapWorldsStrand', '11')

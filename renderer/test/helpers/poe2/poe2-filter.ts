@@ -17,7 +17,7 @@ import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { setBaseFacts2 } from '@/web/woke/loot-filter/base-facts'
 import { ranks2, setBaseRanks2 } from '@/web/woke/loot-filter/base-ranks'
 import { filterNames, keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
-import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
+import type { Poe2DataItem } from '@/web/woke/loot-filter/item-lists2'
 import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
 import type { FilterDoc } from '@/web/woke/loot-filter/parse'
 
@@ -45,7 +45,7 @@ export function teardownPoe2Filter () {
   filterNames.value = null
 }
 
-function prices () {
+export function poe2Prices () {
   const div = new Map(DAY1.items.filter(r => !r[2]).map(r => [r[1], r[3]]))
   const chaos = (name: string) => div.has(name) ? div.get(name)! * DAY1.divineChaos : null
   return lookups2({ exalt: 1, item: chaos, unique: chaos, uniquesOn: b => poe2.own?.bases?.().get(b) ?? [], restricted: n => Boolean(UNIQUES.uniques[n]?.restricted) })
@@ -55,12 +55,12 @@ export type Presets = ReturnType<typeof defaultPresets>
 export function poe2Filter (level = '3-STRICT', tweak?: (p: Presets) => void, build: Parameters<typeof composeFilter>[1]['build'] = null): FilterDoc {
   return poe2Composed(level, tweak, build).doc
 }
-export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, build: Parameters<typeof composeFilter>[1]['build'] = null, net2: Parameters<typeof composeFilter>[1]['prices']['net2'] = null) {
+export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, build: Parameters<typeof composeFilter>[1]['build'] = null, net2: Parameters<typeof composeFilter>[1]['prices']['net2'] = null, more: Partial<Parameters<typeof composeFilter>[1]> = {}) {
   const p = defaultPresets()
   p.currency.on = true
   p.weights.on = true
   tweak?.(p)
-  const l = prices()
+  const l = poe2Prices()
   // Settled, as the store does with a finished filter.
   const out = composeFilter(`#TYPE: ${level}`, {
     presets: p,
@@ -68,19 +68,24 @@ export function poe2Composed (level = '3-STRICT', tweak?: (p: Presets) => void, 
     edits: [],
     buildRules: { ...DEFAULT_BUILD_RULES },
     build,
-    moves: [],
     safetyNet: { on: true, minChaos: 20 },
-    prices: { lookup: l.lookup, loot: l.loot, safety: null, breakdown: null, net2 },
+    prices: { lookup: l.lookup, loot: l.loot, safety: null, net2 },
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false,
     own: poe2.own,
-    ownBase: true,
     game: 'poe2',
-    gameNames: d => keepGameNames(d, NAMES)
+    gameNames: d => keepGameNames(d, NAMES),
+    ...more
   })
   settleDoc(out.doc)
   return out
+}
+
+// The same on a league's first day: nothing has a price.
+export function poe2Unpriced (level: string): FilterDoc {
+  const l = lookups2({ exalt: 1, item: () => null, unique: () => null, uniquesOn: b => poe2.own?.bases?.().get(b) ?? [], restricted: n => Boolean(UNIQUES.uniques[n]?.restricted) })
+  return poe2Composed(level, undefined, null, null, { prices: { lookup: l.lookup, loot: l.loot, safety: null, net2: null } }).doc
 }
 
 // An item copied in PoE 2 ("Item Class: Boots" ...), as the matcher reads it.

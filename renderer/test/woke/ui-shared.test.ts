@@ -157,7 +157,7 @@ describe('search and no match (WSearchField, WNoMatch)', () => {
   it('has one look: no funnel in filter boxes, no hand-made no-match lines', () => {
     expect(offenders(/<WField[^>]*icon="fas fa-filter"/)).toEqual([])
     // Finders' small dropdowns (an item picker, Valdo's pickers) say it in one dim line under the box.
-    const finders = ['ui/WNoMatch.vue', 'loot-filter/AddItemField.vue', 'loot-filter/ItemSearchField.vue', 'valdo/ValdoStrip.vue']
+    const finders = ['ui/WNoMatch.vue', 'loot-filter/ItemSearchField.vue', 'valdo/ValdoStrip.vue']
     expect(offenders(/Nothing matches "\{\{|No \w+ matches? "\{\{|>No mods match\.<|>Nothing matches\.<|>No tag matches\.</, finders)).toEqual([])
   })
 
@@ -191,7 +191,7 @@ describe('net worth on the shared pieces', () => {
   it('folds its sections with WFoldHead and its lists with WFoldCaret', () => {
     const s = src('net-worth/NetWorthPanel.vue')
     expect(s).not.toMatch(/fa-chevron-(down|right)/)
-    // No hand-made fold button; the side column's sections fold by their chips (pick A).
+    // No hand-made fold button; the side column's sections fold by their chips.
     expect(s).not.toMatch(/<button[^>]*@click="flipFold\(/)
     expect(s).toContain('@click="flipFold(c.id)"')
     // Chart and Per hour (folded and open), Session, Details.

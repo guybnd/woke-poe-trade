@@ -130,8 +130,8 @@ export const MANUAL_GAP_MS = 15 * 60 * 1000
 export const MAX_FETCHES = 100
 // Searches per sync at most: a stash that won't split stops here.
 export const MAX_SEARCHES = 80
-// Stop rather than wait longer than this for the limit (pick A, 2026-12-23):
-// the site's 5-minute window, so a sync that used its third of it carries on.
+// Stop rather than wait longer than this for the limit: the site's 5-minute
+// window, so a sync that used its third of it carries on.
 export const MAX_WAIT_MS = 5 * 60 * 1000
 // Price checks made during a pause use the same window and push its end out:
 // the sync stops once a pause has gone on this long.

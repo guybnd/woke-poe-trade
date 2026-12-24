@@ -1,6 +1,6 @@
 // Pending sales: what you have listed at Faustus and haven't sold yet, how
 // long each has sat, what it asks against poe.ninja, and a suggested price
-// where poe.ninja's is one to trust (Guy, 2026-11-23).
+// where poe.ninja's is one to trust.
 //
 // The listings come from a Faustus read (faustus-read.ts: one trade search on
 // your account, only on a click or a run's Start). Sales come in by
@@ -177,11 +177,11 @@ export function glanceOfPending (doc: PendingDoc): PendingGlance {
   return { league: doc.league, readAt: doc.readAt, items: doc.listings.map(l => [l.id, doc.firstSeen[l.id] ?? l.at, l.price.amount, l.price.currency]) }
 }
 
-// The chart's Faustus band before refreshes saved it (Guy's pick A,
-// 2026-11-24): the chaos at Faustus at each time. A listing counts from the
-// first time a read saw it until it sold: still listed, at `worthOf` (its
-// worth now); sold, at its sale price. A read drops what's gone from it, so
-// listings sold or taken down before the last read aren't counted.
+// The chart's Faustus band before refreshes saved it: the chaos at Faustus
+// at each time. A listing counts from the first time a read saw it until it
+// sold: still listed, at `worthOf` (its worth now); sold, at its sale
+// price. A read drops what's gone from it, so listings sold or taken down
+// before the last read aren't counted.
 export function listedAt (doc: PendingDoc | null, sales: readonly Sale[], rates: Rates, worthOf: (l: Listing) => number, times: readonly number[]): number[] {
   if (!doc) return times.map(() => 0)
   const soldAt = new Map<string, Sale>()

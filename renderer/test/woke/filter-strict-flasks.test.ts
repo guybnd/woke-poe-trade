@@ -1,7 +1,7 @@
-// From Strict, plain flasks hide deep in maps (Guy 2026-12-17: "stop showing
-// basic flasks past like level 75 and only show qualitied or special ones").
-// The rare weights' item level bonus put every size over the line there.
-// PoE 2's: poe2/loot-filter-strict-flasks.test.ts.
+// From Strict, plain flasks hide deep in maps ("stop showing basic flasks
+// past like level 75 and only show qualitied or special ones"). The rare
+// weights' item level bonus put every size over the line there. PoE 2's:
+// poe2/loot-filter-strict-flasks.test.ts.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'

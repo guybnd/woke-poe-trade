@@ -1,7 +1,7 @@
-// Base families (Guy, 2026-11-28): Base ranks folds the bases of one family
-// (Talismans, Runic, Heist gear...) in a column into one row you can drag as
-// a whole, or open to move single bases. The family comes from the item's
-// art (the same in every language), read from its icon URL.
+// Base families: Base ranks folds the bases of one family (Talismans, Runic,
+// Heist gear...) in a column into one row you can drag as a whole, or open
+// to move single bases. The family comes from the item's art (the same in
+// every language), read from its icon URL.
 
 export interface Family { id: string, label: string }
 
@@ -41,8 +41,8 @@ export function familyOf (name: string, icon: string | null | undefined): Family
   if (cache.has(name)) return cache.get(name)!
   const path = artPath(icon)
   // PoE 2's Runemastered and Runeforged bases share their plain base's art,
-  // so they fold by name (Guy 2026-12-12: "all the runeforged stuff under one
-  // line item drilldown").
+  // so they fold by name ("all the runeforged stuff under one line item
+  // drilldown").
   let fam = NAME_RULES.find(([re]) => re.test(name))?.[1] ?? (path ? RULES.find(([re]) => re.test(path))?.[1] ?? null : null)
   // Jet Amulet and an orb share talisman art.
   if (fam?.id === 'talisman' && !/Talisman$/.test(name)) fam = null
@@ -52,7 +52,7 @@ export function familyOf (name: string, icon: string | null | undefined): Family
 
 // A column's cards: bases, with each family of `min` or more folded into one
 // row at its first base's place.
-export type LaneRow = { kind: 'base', base: string } | { kind: 'family', family: Family, bases: string[] }
+type LaneRow = { kind: 'base', base: string } | { kind: 'family', family: Family, bases: string[] }
 export function foldFamilies (bases: readonly string[], fam: (b: string) => Family | null, min = 3): LaneRow[] {
   const groups = new Map<string, string[]>()
   for (const b of bases) { const f = fam(b); if (f) groups.set(f.id, [...(groups.get(f.id) ?? []), b]) }
@@ -79,16 +79,4 @@ export function familyIndex (bases: readonly string[], fam: (b: string) => Famil
     if (g) g.bases.push(b); else out.set(f.id, { family: f, bases: [b] })
   }
   return out
-}
-
-// The add box: families whose name matches the text, then those of bases it
-// found (typing "Mandible" offers all Talismans too).
-export function matchFamilies (query: string, found: readonly string[], index: Map<string, { family: Family, bases: string[] }>, fam: (b: string) => Family | null, limit = 2): Family[] {
-  const q = query.trim().toLowerCase()
-  if (q.length < 2) return []
-  const out: Family[] = []
-  const push = (f: Family | null | undefined) => { if (f && index.has(f.id) && !out.some(x => x.id === f.id)) out.push(f) }
-  for (const { family } of index.values()) if (family.label.toLowerCase().includes(q)) push(family)
-  for (const b of found) push(fam(b))
-  return out.slice(0, limit)
 }

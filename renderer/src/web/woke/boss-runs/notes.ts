@@ -1,8 +1,8 @@
-// The small cues of the Boss runs window (Guy's polish picks, 2026-12-20):
-// the Drops tab's notes as one chip row (b1), a glyph for where each chance
-// comes from (b2), the Luck check's top-drop bar (b3) and the settable
-// Run time / Fragments a kill cells (b4). Plain data, no Vue, so it's tested
-// on its own (renderer/test/woke/boss-runs-notes.test.ts).
+// The small cues of the Boss runs window: the Drops tab's notes as one chip
+// row (b1), a glyph for where each chance comes from (b2), the Luck check's
+// top-drop bar (b3) and the settable Run time / Fragments a kill cells (b4).
+// Plain data, no Vue, so it's tested on its own
+// (renderer/test/woke/boss-runs-notes.test.ts).
 import type { BossResult, KillRecord, RateSource } from './calc'
 import { OWN_RATE_KILLS } from './calc'
 

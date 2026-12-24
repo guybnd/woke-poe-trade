@@ -54,6 +54,18 @@ export interface PriceGroup {
   low: number
 }
 
+// A price row's name in its table. poe.ninja puts a unique's base in some
+// variants ("4 Flasks, Heavy Belt", "Fire, Onyx Amulet, 6L"): when every row
+// has the same one it says nothing, and it cut the part that differs.
+// `bases`: the bases the unique comes on.
+export function variantLabels (group: PriceGroup, bases: readonly string[]): Map<PriceItem, string> {
+  const parts = group.variants.map(v => v.variant.split(', '))
+  const base = parts.length > 1 && /^Unique/.test(group.type)
+    ? bases.find(b => parts.every(p => p.length > 1 && p.includes(b)))
+    : undefined
+  return new Map(group.variants.map((v, i) => [v, (base ? parts[i].filter(p => p !== base).join(', ') : v.variant) || group.name]))
+}
+
 // The item tooltip for a whole result: one price is that price, several a range.
 export function groupTip (group: PriceGroup): ItemTipRef {
   if (group.variants.length === 1) return group.variants[0]
@@ -202,12 +214,28 @@ export function tradeUrl (league: string, item: { name?: string | { option: stri
   return tradeSearchUrl(league, query, { host, poe2 })
 }
 
+// The group with exactly the name typed (the zone "The Ledge", PoE 2's map
+// "Hive") goes ahead of groups that only have the words inside others ("The
+// Hive of Knowledge", "Heatshiver"). A name the words start, with or without
+// their spaces ("prism weave"), or a row found by a mod keeps its place.
+function exactFirst<E> (query: string, sections: Array<ResultSection<E>>): Array<ResultSection<E>> {
+  const namesIn = (s: ResultSection<E>) => s.entries.map(e => (e as { name?: unknown }).name)
+  const inside = (n: unknown) => typeof n === 'string' && matchRank(n, query) === 2 && !letters(n).startsWith(letters(query))
+  const at = sections.findIndex(s => namesIn(s).some(n => typeof n === 'string' && normalize(n) === normalize(query)))
+  let to = at
+  while (to > 0 && namesIn(sections[to - 1]).every(inside)) to--
+  if (to === at) return sections
+  const out = [...sections]
+  out.splice(to, 0, ...out.splice(at, 1))
+  return out
+}
+
 // The palette's result groups in order. A tool whose name starts with the
-// query (4 letters or more) leads, ahead of prices (Guy's pick B): "watcher"
-// opens the Watcher's Eye finder, "market" Market, not The Marketplace zone.
-// An item named exactly what was typed ("stacked deck") keeps its price first,
-// and "reg" stays Regal Orb. Otherwise prices and items lead and Tools come
-// after the lookup cards.
+// query (4 letters or more) leads, ahead of prices: "watcher" opens the
+// Watcher's Eye finder, "market" Market, not The Marketplace zone. An item
+// named exactly what was typed ("stacked deck") keeps its price first, and
+// "reg" stays Regal Orb. Otherwise prices and items lead and Tools come after
+// the lookup cards.
 export interface ResultSection<E> { label: string, entries: E[], capped?: boolean }
 export function arrangeSections<E> (query: string, parts: {
   answer: Array<ResultSection<E>>
@@ -227,8 +255,7 @@ export function arrangeSections<E> (query: string, parts: {
   return [
     ...parts.answer,
     ...(lead ? [tools] : []),
-    ...parts.items,
-    ...parts.cards,
+    ...exactFirst(query, [...parts.items, ...parts.cards]),
     ...(lead ? [] : [tools]),
     ...parts.rest,
     ...parts.web
@@ -237,7 +264,7 @@ export function arrangeSections<E> (query: string, parts: {
 
 // ---- a typo's closest name ----
 // When a search finds nothing (only the web rows), the name one or two
-// letters away (Guy's pick, Ctrl+Space polish 19 Dec): "three step asault"
+// letters away (Ctrl+Space polish 19 Dec): "three step asault"
 // finds Three-step Assault, "kaltenhat" Kaltenhalt. Letters only, so a
 // hyphen or a space counts for nothing. Up to 1 letter off for short
 // queries, 2 from 10 letters. A name the query is the start of, with a

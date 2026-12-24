@@ -29,9 +29,9 @@
 </template>
 
 <script setup lang="ts">
-// One Saved button for a jewel tool's named setups (Guy's pick, jewel polish
-// 7): the round gold count badge, and a menu that lists them (click loads,
-// bin removes) and ends with a name box to save the current one.
+// One Saved button for a jewel tool's named setups (jewel polish 7): the
+// round gold count badge, and a menu that lists them (click loads, bin
+// removes) and ends with a name box to save the current one.
 import { inject, nextTick, onUnmounted, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { WButton } from '../ui'
@@ -98,7 +98,7 @@ onUnmounted(() => { window.removeEventListener('blur', onBlur) })
 .backdrop { position: fixed; inset: 0; z-index: 1000; }
 .box {
   position: fixed; z-index: 1001; width: 19rem; padding: var(--w-s1);
-  background: var(--w-panel); backdrop-filter: var(--w-blur);
+  background: var(--w-panel);
   border: 1px solid var(--w-line-strong); border-radius: var(--w-r-md); box-shadow: var(--w-shadow);
   font-family: var(--w-body); font-size: var(--w-fs-sm); color: var(--w-fg); zoom: var(--w-ui-scale, 1);
   display: grid; gap: 1px;

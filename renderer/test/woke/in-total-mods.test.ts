@@ -1,10 +1,9 @@
 // The local mods behind a property total (Energy Shield, weapon DPS) come back
-// as unticked rows, so PoE mode can list them as the game's tooltip does.
+// as unticked rows, so the price check can list them as the game's tooltip does.
 import { describe, it, expect, beforeAll } from 'vitest'
 import { loadGameData, fixture, parseItem } from '../helpers/game-data'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
-import { skipsTopMods } from '@/web/woke/price-insight/search-scope'
 
 function rows (name: string) {
   const item = parseItem(fixture(`items/${name}`))
@@ -52,12 +51,5 @@ describe('local mods in a property total, other uses', () => {
       expect(list.filter(o => o.sources === f.sources)).toHaveLength(1)
       expect(f.inTotal).toBeFalsy()
     }
-  })
-
-  it('an unticked local mod does not count as a skipped top mod', () => {
-    const item = parseItem(fixture('items/rare-body-armour-es.txt'))
-    const stats = initUiModFilters(item, { searchStatRange: 10 })
-    const plain = stats.filter(f => f.group || !f.inTotal)
-    expect(skipsTopMods(item, stats)).toBe(skipsTopMods(item, plain))
   })
 })

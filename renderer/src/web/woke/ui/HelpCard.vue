@@ -102,7 +102,7 @@ onUnmounted(() => {
 .card :global(kbd) { vertical-align: 1px; }
 /* The game look's lit corner marks, as .w-corners draws them (game-look.css).
    Here rather than that class on the card: startup JS has no room for it. */
-:global(:root[data-woke-look="game"]) .card::after {
+:global(:root[data-woke-art]) .card::after {
   content: "";
   position: absolute;
   inset: 0;

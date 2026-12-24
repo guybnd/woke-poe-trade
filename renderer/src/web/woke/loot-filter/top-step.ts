@@ -1,7 +1,8 @@
 // The top step (Beam) of every score-filter class: red text on white, the
 // classic chase look, with the border, beam and minimap icon in the class's
-// own colour so you can tell a mirror from a Headhunter at a glance
-// (Guy's pick T2, 2026-11-27). Currency is the classic all-red one.
+// own colour so you can tell a mirror from a Headhunter at a glance.
+// Currency is the classic all-red one.
+import { act as a } from './filter-parts'
 import type { FilterAction } from './parse'
 
 export type TopClass = 'currency' | 'uniques' | 'cards' | 'gems' | 'fragments' | 'maps' | 'jewels'
@@ -23,8 +24,6 @@ export const TOP_ACCENTS: Record<TopClass, Accent> = {
   maps: { border: [150, 110, 0], beam: 'Yellow', icon: 'Yellow', shape: 'Square' },
   jewels: { border: [0, 140, 40], beam: 'Green', icon: 'Green', shape: 'Raindrop' }
 }
-
-const a = (key: string, ...args: Array<string | number>): FilterAction => ({ key, args: args.map(String) })
 
 export function topStepActions (cls: TopClass): FilterAction[] {
   const t = TOP_ACCENTS[cls]

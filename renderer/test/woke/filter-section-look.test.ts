@@ -1,8 +1,10 @@
-// A section's full look (Guy 2026-11-30): size, edge, ground, sound and beam
-// on Small to Big for every item in it; Tink stays Tink; an item's own look wins.
+// A section's full look: size, edge, ground, sound and beam on Small to Big for
+// every item in it; Tink stays Tink; an item's own look wins.
 import { describe, it, expect } from 'vitest'
-import { compileCurrency, currencyLook, defaultCurrency } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
+import { compileCurrency } from '@/web/woke/loot-filter/loot-rules'
+import { currencyLook } from '@/web/woke/loot-filter/loot-looks'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 import { readStyle } from '@/web/woke/loot-filter/edits'
 
 const sec = { fontSize: 22, border: [10, 20, 30, 255] as [number, number, number, number], background: [40, 50, 60, 255] as [number, number, number, number], sound: { id: '7', volume: 200 }, effect: { color: 'Blue', temp: false } }

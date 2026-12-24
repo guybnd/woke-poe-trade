@@ -1,5 +1,5 @@
-// Timeless jewels read from the PoB install (WOKEPOET-205). Runs only where
-// Path of Building is installed.
+// Timeless jewels read from the PoB install. Runs only where Path of
+// Building is installed.
 import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'

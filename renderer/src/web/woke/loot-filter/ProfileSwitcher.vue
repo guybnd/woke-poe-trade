@@ -1,6 +1,6 @@
 <template>
-  <!-- Profiles as one chip in the title bar (Guy's P1, 2026-11-28): the one in
-       use, ▾ for the others and for new, copy, rename and remove. -->
+  <!-- Profiles as one chip in the title bar: the one in use, ▾ for the others
+       and for new, copy, rename and remove. -->
   <div ref="root" :class="$style.strip" data-goto-spot="profiles">
     <template v-if="naming">
       <input ref="field" v-model="draft" class="w-input" :class="[$style.field, { 'w-input-bad': draft && problem }]" :maxlength="PROFILE_NAME_MAX"
@@ -56,17 +56,14 @@ const byId = (id: number) => props.config.profiles.find(p => p.id === id)
 const fileOf = (p: FilterProfile) => profileFile(props.config, p)
 const problem = computed(() => naming.value ? profileNameProblem(props.config, draft.value, naming.value.kind === 'rename' ? naming.value.id! : null) : null)
 
-// What a profile is made from: NeverSink and its strictness, or the file.
-function sourceOf (p: FilterProfile): string {
+function levelOf (p: FilterProfile): string {
   const d = p.id === props.config.activeProfile ? props.config : (p.data ?? {})
-  if (d.ownBase) return `Our filter · ${LEVEL_NAMES[d.neversink?.level ?? 2] ?? ''}`
-  if (d.neversink?.on) return `NeverSink · ${LEVEL_NAMES[d.neversink.level] ?? ''}`
-  return d.sourceOnline ? (d.sourceTitle || 'Online filter') : (d.sourceName?.replace(/\.filter$/i, '') || 'No filter picked')
+  return LEVEL_NAMES[d.neversink?.level ?? 2] ?? ''
 }
 
 function tipOf (p: FilterProfile): string {
   const lead = p.id === props.config.activeProfile ? 'In use. Click for your other profiles, or to add, rename, share or remove one.' : 'Switch to it; the game loads it too.'
-  return `${p.name} · ${sourceOf(p)}\nSaves to ${fileOf(p)}\n${lead}`
+  return `${p.name} · ${levelOf(p)}\nSaves to ${fileOf(p)}\n${lead}`
 }
 
 function profileMenu (e: MouseEvent) {
@@ -112,10 +109,10 @@ async function swap (id: number) {
   } finally {
     switchingTo.value = null
   }
-  const game = props.store.pendingReload.value
+  const game = props.store.newInGame.value ? props.store.newFileHint() : props.store.pendingReload.value
     ? 'It loads in game once you\'re in town or your hideout.'
     : props.config.reloadViaChat && props.store.lastSaved.value != null ? 'The game is on it now.' : ''
-  toast(`Switched to ${current.value.name}. ${game}`.trim(), { anchor: anchor() })
+  toast(`Switched to ${current.value.name}. ${game.trim()}`.trim(), { anchor: anchor() })
 }
 
 async function commit () {

@@ -1,8 +1,8 @@
 <template>
-  <!-- A step price ruler on the one ruler (LootRuler, Guy's pick A "Track
-       and tags", 2026-11-30): each step a stretch at its price width, its tag
-       (eye, name) over it, a gold handle on each join, its price under it to
-       click and type. A tag opens the step's settings. -->
+  <!-- A step price ruler on the one ruler (LootRuler): each step a stretch at
+       its price width, its tag (eye, name) over it, a gold handle on each
+       join, its price under it to click and type. A tag opens the step's
+       settings. -->
   <div ref="root" :class="$style.ruler" role="group" :aria-label="gold ? 'Gold pile size where each step starts' : `${pfx}Where each step starts`" :data-currency-ruler="gold ? undefined : ''" :data-gold-ruler="gold ? '' : undefined">
     <LootRuler ref="lr" :segs="segs" :joins="joins" @eye="onEye" @tag="onTag">
       <!-- One handle per join that shows: the line, then each step. -->
@@ -16,11 +16,11 @@
         <ClickNum :value="shownNum(vals[join.key ?? 0])" :min="gold ? 1 : 0.0001" :step="gold ? 1 : 'any'" :unit="gold ? '' : lootUnit(vals[join.key ?? 0])" :label="`${pfx}${CSTEP_NAMES[joinStep(join.key ?? 0)]} from this many ${gold ? unit : lootUnitName(vals[join.key ?? 0])}`" @set="n => emit('set', join.key ?? 0, fromShownNum(n, vals[join.key ?? 0]))" />
       </template>
     </LootRuler>
-    <!-- A step's settings: a popover under its tag (Guy's pick A, 2026-11-30). -->
+    <!-- A step's settings: a popover under its tag. -->
     <StepPopover v-if="open != null && anchor" :s="open" :anchor="anchor" :c="c" :cat="cat" :pfx="pfx" :price="open ? shownRaw(vals[open - 1]) : undefined" :built-in="open && builtIn ? shownIn(builtIn[open - 1], vals[open - 1]) : undefined" :built-in-name="builtInName ?? 'Built-in'"
-      :unit="gold ? 'gold' : lootUnit(open ? vals[open - 1] : undefined)" :on="!isOff(open)" :can-toggle="!!toggles && open >= 1 && open <= 4" :bias="bias" :own-cat="ownCat" :own-cat-name="pageName" :sample-text="samples[open] ?? catArt(cat)" :others="others ?? []"
+      :unit="gold ? 'gold' : lootUnit(open ? vals[open - 1] : undefined)" :on="!isOff(open)" :can-toggle="!!toggles && open >= 1 && open <= 4" :bias="bias" :own-cat-name="pageName" :sample-text="samples[open] ?? catArt(cat)" :others="others ?? []"
       :faint-look="look(0)" :faint-active="faintActive ?? faintOn" :gold="gold"
-      @close="closePop" @toggle="eyeClick(open!)" @price="n => emit('set', open! - 1, fromShownNum(n, vals[open! - 1]))" @look="p => emit('look', open!, p)" @bias="n => emit('bias', n)" @faint="p => emit('faint', p)" @cat-icon="p => emit('catIcon', p)" />
+      @close="closePop" @toggle="eyeClick(open!)" @price="n => emit('set', open! - 1, fromShownNum(n, vals[open! - 1]))" @look="p => emit('look', open!, p)" @bias="n => emit('bias', n)" @faint="p => emit('faint', p)" />
   </div>
 </template>
 
@@ -32,10 +32,12 @@ import type { RulerSeg } from './price-scale'
 import LootRuler from './LootRuler.vue'
 import type { RulerJoin } from './LootRuler.vue'
 import ClickNum from './ClickNum.vue'
-import { ALL_CATEGORIES, CSTEP_NAMES, catMult, currencyFullLook, catColour, defaultCurrency, kindOf, stepStarts, stepStartsRaw } from './currency-weights'
-import type { CStep } from './currency-weights'
+import { ALL_CATEGORIES, kindOf } from './loot-sections'
+import { CSTEP_NAMES, defaultCurrency } from './currency-settings'
+import { catMult, stepStarts, stepStartsRaw } from './loot-steps'
+import { currencyFullLook, catColour } from './loot-looks'
+import type { CStep, CurrencySettings } from './currency-settings'
 import { tuning } from './tuning'
-import type { CurrencySettings } from './currency-settings'
 import type { Colour, StylePatch } from './edits'
 import { cssColour } from './label-style'
 import { DEFAULT_BG, DEFAULT_TEXT } from './edits'
@@ -54,7 +56,7 @@ const props = defineProps<{
   gold?: boolean
   // The main ruler: its own prices even when the sample section has its own ruler.
   main?: boolean
-  // A dot by Small to Big that turns the step on or off here (Guy's H1).
+  // A dot by Small to Big that turns the step on or off here.
   toggles?: boolean
   // A category's own bar (Currency, Uniques...): its own ruler, else All
   // loot's; its name goes in front of every control's name.
@@ -66,9 +68,8 @@ const props = defineProps<{
   // and what that is called ("Built-in", "All loot's").
   builtIn?: number[]
   builtInName?: string
-  // A section's ruler: its price bias, and the popover edits its icon colours.
+  // A section's ruler: its price bias.
   bias?: number
-  ownCat?: boolean
   // Other sections, for the popover's samples.
   others?: string[]
   // Faint shows at the Strictness now.
@@ -77,7 +78,7 @@ const props = defineProps<{
 // Prices come back as shown (after Strictness); the tab turns them into yours.
 // `strictness`: back to Strictness's line for this ruler (a step you turned on, off again).
 // The popover's: `look` a step's loudness (null: back to built-in), `bias`
-// the section's, `faint` Faint's switch, `catIcon` the section's icon colours.
+// the section's, `faint` Faint's switch.
 const emit = defineEmits<{
   set: [step: number, chaos: number]
   toggle: [step: number]
@@ -86,7 +87,6 @@ const emit = defineEmits<{
   look: [step: CStep, p: StylePatch | null]
   bias: [n: number]
   faint: [p: Partial<CurrencySettings['faint']>]
-  catIcon: [p: { shape?: string, color?: string }]
 }>()
 const StepPopover = defineAsyncComponent(() => import('./StepPopover.vue'))
 // The open popover's step, and the tag it hangs under.
@@ -118,9 +118,9 @@ function eyeClick (s: CStep) {
 }
 
 const isOff = (s: CStep) => s === 0 ? !props.faintOn : props.off.includes(s)
-// Faint's name is a real label like the other steps (Guy 2026-11-30: not an
-// icon, a label crossed out when off): its colour, solid, at Small's size,
-// on a thin edge so it reads as a label.
+// Faint's name is a real label like the other steps (not an icon, a label
+// crossed out when off): its colour, solid, at Small's size, on a thin edge
+// so it reads as a label.
 const look = (s: CStep): StylePatch => {
   if (s !== 0) return currencyFullLook(s, props.cat, props.c)
   const t = props.faintLook.text
@@ -131,7 +131,7 @@ const title = (s: CStep) => s === 0
   : `${CSTEP_NAMES[s]}${props.samples[s] ? `, e.g. ${props.samples[s]}` : ''}${isOff(s) ? ' (off)' : ''}`
 
 const drag = ref<{ i: number, v: number, id: number } | null>(null)
-// The picked section's real prices: its own Strictness on top (Guy 2026-11-28).
+// The picked section's real prices: its own Strictness on top.
 const unit = props.gold ? 'gold' : lootUnitName()
 const shown = computed(() => props.gold
   ? props.eff.gold
@@ -159,8 +159,8 @@ const nominal = (s: CStep) => s === 1 ? Math.min(smallAt.value, raw.value[0]) : 
 // was lowered to show it.
 // Only a step Strictness alone would squeeze out (it ends under its line).
 const onByYou = (s: CStep) => !props.gold && shown.value[0] < strictLine.value - 1e-9 && raw.value[s] <= strictLine.value + 1e-9 && shown.value[s] > shown.value[s - 1] + 1e-9
-// Turning a squeezed step on lowers this ruler's line to its price (Guy's
-// pick, 2026-11-30). Kept in one place so another meaning can swap in.
+// Turning a squeezed step on lowers this ruler's line to its price. Kept in
+// one place so another meaning can swap in.
 function turnOn (s: CStep) {
   emit('set', 0, nominal(s))
 }
@@ -332,7 +332,7 @@ watch(segs, () => {
 
 <style module>
 .ruler { display: flex; flex-direction: column; padding: 0 10px 2px; min-width: 30rem; font-size: var(--w-fs-xs); }
-/* Gold handles on the track's joins (Guy's pick A). */
+/* Gold handles on the track's joins. */
 .handle {
   position: absolute; top: 2px; width: 10px; height: 14px; margin-left: -5px; padding: 0; z-index: 3;
   background: linear-gradient(#e8c27a, #9a6a2a); border: 1px solid #000; border-radius: 2px; cursor: ew-resize; touch-action: none;

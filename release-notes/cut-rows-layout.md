@@ -1,0 +1,1 @@
+- Price check: mods always show as tooltip lines. The Rows filter layout and its setting are gone. An Expedition Logbook's areas can be picked again.

@@ -5,6 +5,7 @@ import { computed, shallowRef } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
 import { hostRequest } from '../shared/host'
+import { itemChaos } from '../shared/price-row'
 import { keptSales } from './pending-glance'
 import { ninjaPriceOf } from './prices'
 import { overCardCap } from './valuation'
@@ -57,8 +58,8 @@ export const rates = computed<Rates>(() => {
   // Read so a new price download values again.
   if (ninja.updatedAt.value == null) return { chaos: 1 }
   // A sale in divines counts at the rate of its own day where Net worth
-  // saved one, else today's (Guy's pick, 2026-11-26).
-  // Only that league's days: Net worth can be on another league than Sales.
+  // saved one, else today's. Only that league's days: Net worth can be on
+  // another league than Sales.
   const saved = divineDays.value
   const r: Rates = { chaos: 1, ...(saved.league != null && saved.league === loadedFor ? { [DIVINE_ON]: divineOnFrom(saved.days) } : {}) }
   const div = ninja.xchgRate.value
@@ -66,8 +67,8 @@ export const rates = computed<Rates>(() => {
   // PoE 2's own tags as well (Chaos and Divine have theirs above).
   for (const [id, name] of Object.entries(saleCurrencyNames())) {
     if (id === 'chaos' || id === 'divine') continue
-    const found = ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })
-    if (found && found.chaos > 0) r[id] = found.chaos
+    const chaos = itemChaos(ninja, name)
+    if (chaos != null && chaos > 0) r[id] = chaos
   }
   return r
 })

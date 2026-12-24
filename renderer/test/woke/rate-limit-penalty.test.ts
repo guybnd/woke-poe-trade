@@ -16,7 +16,6 @@ vi.mock('@/web/Config', () => ({
 import { RATE_LIMIT_RULES, adjustRateLimits, preventQueueCreation, restrictedMs } from '@/web/price-check/trade/common'
 import { requestResults, requestTradeResultList } from '@/web/price-check/trade/pathofexile-trade'
 import { RateLimiter } from '@/web/price-check/trade/RateLimiter'
-import { CANCELLED, pricedSearch, searchBudget } from '@/web/woke/price-insight/drivers'
 /* eslint-enable import/first */
 
 const RESTRICTED = {
@@ -83,7 +82,7 @@ describe('rate limit penalties', () => {
     expect(restrictedMs(RATE_LIMIT_RULES.SEARCH)).toBe(90_000)
   })
 
-  it('turns a 429 into the wait, in the form Measure knows how to wait out', async () => {
+  it('turns a 429 into the wait, saying how long to wait', async () => {
     nextResponse = () => tooMany()
     await expect(requestTradeResultList(body(1), 'Mirage')).rejects.toThrow('Retry after 60 seconds')
   })
@@ -117,22 +116,11 @@ describe('rate limit penalties', () => {
   it('does not send a request that was queued when the penalty started', async () => {
     const slot = new RateLimiter(1, 0.05)
     RATE_LIMIT_RULES.FETCH.add(slot)
-    void slot.wait()
+    slot.take()
     const queued = requestResults('q', ['queued'], { accountName: '' })
     adjustRateLimits(RATE_LIMIT_RULES.FETCH, new Headers({ 'retry-after': '30' }))
     await expect(queued).rejects.toThrow('Retry after 30 seconds')
     expect(proxyCalls).toHaveLength(0)
-  })
-
-  it('stops a waiting Measure once its panel is gone', async () => {
-    nextResponse = () => tooMany()
-    await expect(pricedSearch({ trade: {}, searchExact: {} } as never, [], { divine: 180 }, undefined, () => true)).rejects.toThrow(CANCELLED)
-    expect(proxyCalls).toHaveLength(0)
-  })
-
-  it('shows no free searches during a penalty', () => {
-    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, new Headers({ 'retry-after': '30' }))
-    expect(searchBudget(1)).toMatchObject({ left: 0, waitMs: 30_000 })
   })
 })
 
@@ -156,7 +144,7 @@ describe('the PC clock moved an hour while the app runs', () => {
 
   it('a taken slot is waited for no longer than its window', async () => {
     const limiter = new RateLimiter(1, 10)
-    await limiter.wait()
+    limiter.take()
     vi.setSystemTime(Date.now() - 3_600_000)
     expect(RateLimiter.estimateTime(1, [limiter])).toBe(10_000)
   })
@@ -171,7 +159,7 @@ describe('a limiter replaced by the server\'s new limits while a request waits o
       const free = new RateLimiter(5, 10)
       const full = new RateLimiter(1, 0.05)
       const limits = new Set([free, full])
-      await full.wait()
+      full.take()
       const sent = RateLimiter.waitMulti(limits)
       const fresh = new RateLimiter(8, 10)
       limits.delete(free)
@@ -188,11 +176,11 @@ describe('a limiter replaced by the server\'s new limits while a request waits o
   it('a rule added beside the ones kept is waited for too, and counts the request', async () => {
     const full = new RateLimiter(1, 0.05)
     const limits = new Set([full])
-    await full.wait()
+    full.take()
     let sent = false
     const request = RateLimiter.waitMulti(limits).then(() => { sent = true })
     const added = new RateLimiter(1, 0.2)
-    await added.wait()
+    added.take()
     limits.add(added)
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(sent).toBe(false)

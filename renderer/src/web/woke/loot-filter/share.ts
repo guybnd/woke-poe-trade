@@ -1,6 +1,7 @@
 // Your changes as a code to paste to a friend (or yourself on another PC):
-// edits, own rules, presets and locked price tiers, compressed. Folders,
-// hotkeys and the NeverSink download setting stay out of it.
+// edits, own rules and presets, compressed. Folders and hotkeys stay out of
+// it. (Older codes also hold `locks`, the locked price tiers of a filter file:
+// left out when read.)
 import { isPatch, isValidEdit } from './edits'
 import type { FilterEdit } from './edits'
 import type { OwnRule } from './rules'
@@ -11,8 +12,8 @@ import { isPoe2Loot, lootGame } from './loot-game'
 import type { LootGame } from './loot-game'
 import { POE2_LOOT } from './loot-numbers2'
 import { SECTION_ID } from './currency-settings'
-import { ALL_CATEGORIES, kindOf } from './currency-weights'
-import { POE1_DFLT, POE2_MULT } from './weight-settings'
+import { ALL_CATEGORIES, kindOf } from './loot-sections'
+import { WEIGHT_ROWS } from './weight-settings'
 import type { WeightKey } from './weight-settings'
 import { CHANCING_DIV } from './chancing'
 import type { SharePart } from './share-parts'
@@ -22,14 +23,12 @@ export interface SharedChanges {
   edits: FilterEdit[]
   rules: OwnRule[]
   presets: Presets
-  locks: string[]
-  // The parts this code holds (share-parts.ts); unset: all of them (codes
-  // from before parts, and whole profiles).
+  // The parts an older code holds (share-parts.ts); unset: the whole filter.
   parts?: SharePart[]
   // The profile it came from, as the name for a new one.
   name?: string
-  // Each item setting's Loot section as the sharer's filter had it, so the
-  // pages split the same way whatever prices the importer has loaded.
+  // In those older codes: each item setting's Loot section as the sharer's
+  // filter had it, so the parts split the same way whatever prices you have.
   itemCats?: Record<string, string>
 }
 
@@ -56,7 +55,7 @@ async function pipe (bytes: Uint8Array, stream: CompressionStream | Decompressio
 }
 
 // JSON as a short code: deflated and base64url'd, behind a prefix that says
-// what it is. PoE 2's codes (poe2/share2.ts) use their own prefixes.
+// what it is.
 export async function packCode (value: object, prefixes: { deflate: string, plain: string }): Promise<string> {
   const json = new TextEncoder().encode(JSON.stringify(value))
   if (typeof CompressionStream === 'function') {
@@ -102,6 +101,10 @@ const CLASSES_1 = new Set(['Maps', 'Warstaves', 'Rune Daggers', 'Thrusting One H
 const CLASSES_2 = new Set(['Waystones', 'Tablet', 'Augment', 'Omen', 'Quarterstaves', 'Crossbows', 'Spears', 'Flails', 'Talismans', 'Foci', 'Bucklers'])
 const record = (v: unknown): Record<string, unknown> => v && typeof v === 'object' ? v as Record<string, unknown> : {}
 
+// PoE 2's own weight defaults while codes were unmarked (they changed on
+// 2026-12-23, weight-settings.ts POE2_MULT): kept as they were to read those.
+const POE2_MULT_V11: Partial<Record<WeightKey, number>> = { wn: 0.5, mt2: 2, mt3: 3, mt4: 6, mt5: 8, i68: 1, i75: 1, r1: 12, r3: 1.2 }
+
 // The game an unmarked code (before 2026-12-23) came from, by what only one
 // game writes. Null when nothing tells, or it holds both games' settings (the
 // other game's code was imported before they were refused): such a code still
@@ -113,7 +116,7 @@ function guessGame (raw: Record<string, unknown>): LootGame | null {
   // PoE 2's prices in its own units (currency-settings.ts divV), its built-in
   // steps, its exceptional uniques.
   let two = c.divV != null || c.exceptional != null || JSON.stringify(c.from) === JSON.stringify(POE2_LOOT.from)
-  // Older than PoE 2's filter in this editor (2026-12-12).
+  // Older than PoE 2's filter in this editor.
   let one = raw.v === 1 || (typeof w.v === 'number' && w.v < 8)
   // Loot sections.
   const cats = [c.bias, c.cats, c.rulers, c.offBy, c.catMode].flatMap(r => Object.keys(record(r))).concat(Object.values(record(raw.itemCats)).filter((x): x is string => typeof x === 'string'))
@@ -127,7 +130,7 @@ function guessGame (raw: Record<string, unknown>): LootGame | null {
   // them all by hand lands on a few of the other game's numbers.
   const mult = record(w.mult)
   let lean = 0
-  for (const k of Object.keys(POE2_MULT) as WeightKey[]) lean += mult[k] === POE2_MULT[k] ? 1 : mult[k] === POE1_DFLT[k] ? -1 : 0
+  for (const { key, dflt } of WEIGHT_ROWS) if (key in POE2_MULT_V11) lean += mult[key] === POE2_MULT_V11[key] ? 1 : mult[key] === dflt ? -1 : 0
   if (lean >= 5) two = true
   else if (lean <= -5 && Number(w.v) >= 11) one = true
   // Your own rules: conditions and item classes.
@@ -164,8 +167,7 @@ export async function decodeChanges (code: string): Promise<SharedChanges> {
   }
   const edits = Array.isArray(raw.edits) ? raw.edits.filter(isEdit) : []
   const rules = Array.isArray(raw.rules) ? raw.rules.filter(isRule) : []
-  const locks = Array.isArray(raw.locks) ? raw.locks.filter((x): x is string => typeof x === 'string') : []
-  const out: SharedChanges = { edits, rules, presets: normalizePresets(raw.presets as Partial<Presets>, { restored: true }), locks }
+  const out: SharedChanges = { edits, rules, presets: normalizePresets(raw.presets as Partial<Presets>, { restored: true }) }
   if (Array.isArray(raw.parts)) out.parts = [...new Set(raw.parts.filter(isSharePart))]
   if (raw.itemCats && typeof raw.itemCats === 'object') {
     const cats: Record<string, string> = {}
@@ -211,6 +213,5 @@ export function describeShared (c: SharedChanges): string {
   const chancingSet = (p: { on: boolean, div?: number }) => !p.on || p.div !== CHANCING_DIV
   const presets = Object.entries(c.presets).filter(([k, p]) => k !== 'look' && k !== 'clusterPrices' && (k === 'chancing' ? chancingSet(p) : p.on)).length
   if (presets) parts.push(`${presets} preset${presets === 1 ? '' : 's'}`)
-  if (c.locks.length) parts.push(`${c.locks.length} locked price tier${c.locks.length === 1 ? '' : 's'}`)
   return parts.join(', ') || 'nothing'
 }

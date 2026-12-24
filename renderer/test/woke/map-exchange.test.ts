@@ -43,9 +43,9 @@ function kindQuery (file: string, preset = 'filters.preset_pseudo') {
   return { and: on('and').sort(), not: on('not').sort(), count: on('count').sort(), stats }
 }
 
-// Guy (2026-11-24): a map's kind is its influence, and the search finds only that kind
-// (it replaced No Elder, WOKEPOET-523). Each option goes in on its own: an option stat
-// with no option matched nothing (Guy's 29c Elder map).
+// A map's kind is its influence, and the search finds only that kind (it replaced No
+// Elder). Each option goes in on its own: an option stat with no option matched
+// nothing.
 describe('the map kind', () => {
   it('an Originator map: has the Originator, not Elder/Shaper, not a Citadel', () => {
     expect(kindQuery('map-originator-t16.txt')).toMatchObject({
@@ -170,8 +170,8 @@ describe('a map mod with sibling kinds', () => {
   })
 })
 
-// Guy (2026-11-24): one place for a map's lines. Its implicit and enchant lines join the
-// strip's list; its influence lines become the kind's filters.
+// One place for a map's lines. Its implicit and enchant lines join the strip's list; its
+// influence lines become the kind's filters.
 describe('a map\'s implicit lines are strip lines', () => {
   it('the Originator influence becomes the kind, not a line', () => {
     const item = parseItem(fixture('items/map-originator-implicit.txt'))
@@ -182,7 +182,7 @@ describe('a map\'s implicit lines are strip lines', () => {
   })
 })
 
-// Guy (2026-11-24): any map number can be searched, also one the map hasn't got.
+// Any map number can be searched, also one the map hasn't got.
 describe('a map number this map hasn\'t got', () => {
   it('starts off and out of the search, and searches its minimum once added', () => {
     const item = parseItem(fixture('items/map-rare-t16.txt'))

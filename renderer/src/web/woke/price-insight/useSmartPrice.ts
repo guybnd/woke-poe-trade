@@ -9,7 +9,7 @@ import type { Insight } from './insight'
 import { buildBlend, headlinePrice } from './sources'
 import { priceLog, previousCheck, entriesFor } from './price-log'
 import { ninjaWeek, leagueSeries, mineSeries, lastDays, savedSeries, rangeForLeagueAge, HistoryPoint, HistoryRange } from './history'
-import { poepricesState, poepricesChaos, loadPoeprices, checkedFair } from './check-state'
+import { checkedFair } from './check-state'
 import { useLeagues } from '@/web/background/Leagues'
 import { isPoe2Data } from '@/assets/data'
 import type { SameDayLine } from './last-league'
@@ -17,7 +17,7 @@ import type { SameDayLine } from './last-league'
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
 
-/** Everything the improved verdict shows beyond the listings themselves. */
+/** Everything the verdict shows beyond the listings themselves. */
 export function useSmartPrice (
   item: Ref<ParsedItem>,
   insight: Ref<Insight>,
@@ -50,10 +50,6 @@ export function useSmartPrice (
     }
   })
 
-  watch(item, (it) => { loadPoeprices(it) }, { immediate: true })
-  // No rate can mean another league than the one poeprices was asked about.
-  const poeprices = computed(() => divine.value == null ? null : poepricesChaos(poepricesState.value, item.value, divine.value))
-
   // Re-read when the log changes or a minute passes (the "before this
   // session" cut-off moves with time).
   const now = shallowRef(Date.now())
@@ -70,7 +66,6 @@ export function useSmartPrice (
   const blend = computed(() => buildBlend({
     insight: insight.value,
     ninja: ninjaInfo.value ? { chaos: ninjaInfo.value.chaos, gaps: ninjaInfo.value.gaps, fits: ninjaFits.value } : null,
-    poeprices: poeprices.value,
     mine: mine.value,
     now: now.value
   }))
@@ -127,8 +122,8 @@ export function useSmartPrice (
     }
     if (leagueFor !== n) return
     if (saved) return
-    // Nothing saved by the Market module: poe.ninja's own daily prices
-    // (WOKEPOET-922), asked only while the window is on screen.
+    // Nothing saved by the Market module: poe.ninja's own daily prices,
+    // asked only while the window is on screen.
     ninjaAsk = { n, type, today }
     askNinja()
   }
@@ -153,7 +148,7 @@ export function useSmartPrice (
   // Opened while hidden (or the window came back): ask once it's on screen.
   watch(shown, (on) => { if (on && ninjaAsk) askNinja() })
 
-  // Same day, last league (WOKEPOET-912): its code loaded here on demand.
+  // Same day, last league: its code loaded here on demand.
   const lastLeague = shallowRef<SameDayLine | null>(null)
   // GGG's start date for the league this check searches (not the picked one's).
   const leagueStart = computed(() => useLeagues().list.value.find(l => l.id === league.value)?.startAt ?? null)
@@ -229,7 +224,6 @@ export function useSmartPrice (
 
   return {
     ninjaInfo,
-    poeprices,
     blend,
     headline,
     week,

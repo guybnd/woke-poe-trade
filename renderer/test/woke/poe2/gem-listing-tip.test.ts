@@ -1,5 +1,5 @@
 // A listed PoE 2 gem's row shows the game's gem tooltip, with a ring per
-// support socket (Guy's Sunder shot: five rings, top right).
+// support socket (five rings, top right).
 import { describe, expect, it } from 'vitest'
 import { gemListingTip } from '@/web/woke/price-insight/gem-listing-tip'
 import type { ListingItem } from '@/web/woke/price-insight/listing-tip'

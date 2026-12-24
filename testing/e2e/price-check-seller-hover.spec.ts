@@ -1,5 +1,5 @@
 // Pointing at a listing's Listed time names its seller on each of their rows,
-// over the time, so no column moves (Guy's pick B).
+// over the time, so no column moves.
 import { readFileSync } from 'fs'
 import type { Locator, Page } from '@playwright/test'
 import { test, expect, pressSearch, pressButton } from './harness'
@@ -119,17 +119,17 @@ test('a seller with several listings is marked, and pointing at any of their row
 test('PoE 2: a repeat seller is marked and lit from any of their rows', async ({ overlay }) => {
   await routePoe2(overlay, {
     listings: [
-      { amount: 3, currency: 'exalted', seller: 'Vaalborn', fee: 1 },
-      { amount: 4, currency: 'exalted', seller: 'Solo', fee: 1 },
-      { amount: 5, currency: 'exalted', seller: 'Vaalborn', fee: 1 },
-      { amount: 6, currency: 'exalted', seller: 'Vaalborn', fee: 1 }
+      { amount: 45, currency: 'exalted', seller: 'Vaalborn', fee: 1 },
+      { amount: 50, currency: 'exalted', seller: 'Solo', fee: 1 },
+      { amount: 60, currency: 'exalted', seller: 'Vaalborn', fee: 1 },
+      { amount: 70, currency: 'exalted', seller: 'Vaalborn', fee: 1 }
     ]
   })
   await overlay.boot({ game: 'poe2', patch: poe2League })
   await overlay.copyItem(poe2Item('RareRingResLife'))
   const panel = overlay.widget('price-check')
   const button = panel.getByRole('button', { name: 'Search', exact: true })
-  await expect(panel.locator('[data-pc-mod]').first()).toBeVisible({ timeout: 20_000 })
+  await expect(panel.locator('[data-stat-row]').first()).toBeVisible({ timeout: 20_000 })
   if (await button.isVisible()) await pressButton(button)
   const rows = panel.locator('.w-pc-table tbody tr:has([data-seller-hover])')
   await expect(rows).toHaveCount(4, { timeout: 20_000 })

@@ -49,7 +49,7 @@
           <WListItem v-for="r in ranked.good" :key="r.boss.id" :active="r.boss.id === sel?.boss.id" @select="cfg.selected = r.boss.id" @contextmenu="bossMenu($event, r)">
             <span class="flex justify-between gap-2 w-full min-w-0">
               <span class="flex items-center gap-2 min-w-0"><WIcon :src="art(r.boss.entry[0]?.name)" fallback="fas fa-skull" /><span class="w-trunc">{{ r.boss.name }}</span></span>
-              <span :class="r.profit >= 0 ? 'w-up' : 'w-down'"><WPrice :chaos="config.sort === 'run' ? r.profit : r.perHour" :divine="divine" />{{ config.sort === 'run' ? '' : '/h' }}<span v-if="r.varies.length" class="w-faint" data-varies-mark :title="variesTitle(r)">*</span><span v-if="r.estimated" :class="$style.estMark" title="Uses estimated drop chances, not measured kills" data-estimate-mark>~</span></span>
+              <span class="flex-none whitespace-nowrap" :class="r.profit >= 0 ? 'w-up' : 'w-down'"><WPrice :chaos="config.sort === 'run' ? r.profit : r.perHour" :divine="divine" />{{ config.sort === 'run' ? '' : '/h' }}<span v-if="r.varies.length" class="w-faint" data-varies-mark :title="variesTitle(r)">*</span><span v-if="r.estimated" :class="$style.estMark" title="Uses estimated drop chances, not measured kills" data-estimate-mark>~</span></span>
             </span>
             <template #sub>{{ subline(r) }}</template>
           </WListItem>
@@ -59,7 +59,7 @@
             <WListItem v-for="r in ranked.losing" :key="r.boss.id" :active="r.boss.id === sel?.boss.id" @select="cfg.selected = r.boss.id" @contextmenu="bossMenu($event, r)">
               <span class="flex justify-between gap-2 w-full min-w-0">
                 <span class="flex items-center gap-2 min-w-0"><WIcon :src="art(r.boss.entry[0]?.name)" fallback="fas fa-skull" /><span class="w-trunc">{{ r.boss.name }}</span></span>
-                <span class="w-down"><WPrice :chaos="config.sort === 'run' ? r.profit : r.perHour" :divine="divine" />{{ config.sort === 'run' ? '' : '/h' }}<span v-if="r.varies.length" class="w-faint" data-varies-mark :title="variesTitle(r)">*</span><span v-if="r.estimated" :class="$style.estMark" title="Uses estimated drop chances, not measured kills" data-estimate-mark>~</span></span>
+                <span class="flex-none whitespace-nowrap w-down"><WPrice :chaos="config.sort === 'run' ? r.profit : r.perHour" :divine="divine" />{{ config.sort === 'run' ? '' : '/h' }}<span v-if="r.varies.length" class="w-faint" data-varies-mark :title="variesTitle(r)">*</span><span v-if="r.estimated" :class="$style.estMark" title="Uses estimated drop chances, not measured kills" data-estimate-mark>~</span></span>
               </span>
               <template #sub>{{ subline(r) }}</template>
             </WListItem>
@@ -71,7 +71,7 @@
               <span class="w-faint text-xs flex items-center gap-1">entry <WPrice :chaos="r.entryMissing.length ? null : r.entry" :divine="divine" /></span>
             </span>
           </WListItem>
-          <!-- Rolled uniques with no unidentified price count as 0: one click checks them all (Guy, 2026-11-24). -->
+          <!-- Rolled uniques with no unidentified price count as 0: one click checks them all. -->
           <div v-if="variesNames.length" class="text-xs w-dim" :class="$style.variesNote" data-testid="boss-varies-note">
             * Leaves out {{ variesNames.length }} unidentified {{ variesNames.length === 1 ? 'unique' : 'uniques' }} with no price yet.
             <button type="button" class="w-accent hover:underline" :disabled="variesBusy" @click="checkVaries">{{ variesBusy ? 'Checking…' : 'Check them' }}</button>
@@ -87,7 +87,7 @@
             <WChip v-if="sel.kills">{{ sel.kills }} of my kills</WChip>
           </div>
           <!-- Run time sits beside Per hour, which it drives; Fragments a kill
-               beside Loot / run (Guy's pick b4). Click to type, wheel to step. -->
+               beside Loot / run. Click to type, wheel to step. -->
           <div :class="$style.hero" :style="{ gridTemplateColumns: `repeat(${isNightmare(sel.boss) ? 6 : 5}, minmax(0, 1fr))` }">
             <div><div :class="$style.k">Entry</div><div :class="$style.big"><WPrice :chaos="sel.entryMissing.length ? null : sel.entry" :divine="divine" /></div></div>
             <div><div :class="$style.k">Loot / run</div><div :class="$style.big"><WPrice :chaos="sel.hasRates ? sel.loot : null" :divine="divine" /></div></div>
@@ -152,7 +152,7 @@
                   </div>
                   </template>
                   <!-- The notes under the table as one chip row: each chip short, its
-                       sentence in the tip, an action a click on it (Guy's pick b1). -->
+                       sentence in the tip, an action a click on it. -->
                   <div v-if="notes.length" :class="$style.notes" data-boss-notes>
                     <WChip v-for="n in notes" :key="n.key" :clickable="!!n.act" :class="n.warn ? $style.warnChip : ''" :title="n.tip"
                       :data-tip-acts="n.act ? `click:${n.act.label}` : undefined" :data-note="n.key" :data-testid="n.key === 'varies' ? 'boss-varies-drops' : undefined"
@@ -263,7 +263,7 @@ Prices are from poe.ninja. **Search trade** prices jewels from unidentified trad
                   </template>
                 </div>
                 <!-- The top drop's share of the value as a bar, a tick where Steady
-                     turns to Swingy, the advice in the tip (Guy's pick b3). -->
+                     turns to Swingy, the advice in the tip. -->
                 <div class="flex items-center gap-2" :title="luckBar(lk.topShare).tip" data-luck-bar>
                   <span class="w-dim text-xs">Top drop</span>
                   <span :class="$style.swing"><i :class="luckBar(lk.topShare).swingy ? $style.swingHot : ''" :style="{ width: luckBar(lk.topShare).share * 100 + '%' }" /><u :style="{ left: SWINGY_AT * 100 + '%' }" /></span>
@@ -514,7 +514,9 @@ const sel = computed(() => results.value.find(r => r.boss.id === cfg.value.selec
 const lk = computed(() => sel.value ? luckById.value.get(sel.value.boss.id) ?? null : null)
 
 const tab = shallowRef<'drops' | 'kills' | 'rates'>('drops')
-watch(() => cfg.value.selected, () => { logging.value = null })
+// The boss shown, not only the one picked: with none picked, new prices can
+// put another first, and the form's drops would go on that one.
+watch(() => sel.value?.boss.id, () => { logging.value = null })
 
 function subline (r: BossResult) {
   const l = luckById.value.get(r.boss.id)
@@ -623,9 +625,9 @@ const priceDraft = shallowRef<string | number>('')
 let priceOpened = ''
 // Your price is typed in the small unit: exalts in PoE 2 once the exalt rate
 // is known, chaos otherwise; it's saved in chaos either way. The rate is held
-// while a box is open, so the saved chaos matches what was shown.
-// The open box's label follows the held rate, not the live one.
-// Typed in the player's unit (Guy's pick typed A): chaos, exalts or divines.
+// while a box is open, so the saved chaos matches what was shown. The open
+// box's label follows the held rate, not the live one. Typed in the player's
+// unit: chaos, exalts or divines.
 const heldUnit = shallowRef<TypedUnit>(typedUnit())
 const smallWord = computed(() => typedWord(pricing.value ? heldUnit.value : typedUnit()))
 function startPrice (d: DropRow) {

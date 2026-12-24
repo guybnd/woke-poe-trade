@@ -1,0 +1,1 @@
+- Nothing changes in the app: the comments in its code are shorter.

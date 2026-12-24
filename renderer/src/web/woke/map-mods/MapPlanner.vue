@@ -73,7 +73,7 @@ import type { MapModProfile, ModRating } from './rules'
 import { plannerGoalFor } from './goal'
 import { farmGoal } from './goal-config'
 
-// Each goal chip draws what it brings (Guy 2026-11-25: icons on chips).
+// Each goal chip draws what it brings (icons on chips).
 const GOAL_ICON_KEY: Record<BonusKey, string> = { d: 'drops', r: 'rarity', p: 'pack', currency: 'currency', maps: 'maps', threads: 'threads', divCards: 'divCards', scarabs: 'scarabs' }
 function goalIcon (g: BonusKey): { src?: string, item?: string, fallback: string, title: string } {
   const i = MAP_NUMBER_ICONS[GOAL_ICON_KEY[g]]

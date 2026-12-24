@@ -1,11 +1,11 @@
-// poe.ninja's PoE 2 prices (WOKEPOET-732). PoE 2 has no dense overview like
-// PoE 1's: each category is its own reply, priced in Divine Orbs. Exchange
-// categories (currency, runes, uncut gems...) name their rows in `items`;
-// item categories (uniques, Precursor Tablets) name them on the row. They're
-// turned into the text PoE 1's reader already searches, priced in Chaos Orbs
-// (PoE 2's chaos is a real orb), so every price lookup works unchanged.
-// poe.ninja's PoE 2 rows have no 7-day line we can use, so the line comes from
-// our own daily record (price-days.ts).
+// poe.ninja's PoE 2 prices. PoE 2 has no dense overview like PoE 1's: each
+// category is its own reply, priced in Divine Orbs. Exchange categories
+// (currency, runes, uncut gems...) name their rows in `items`; item categories
+// (uniques, Precursor Tablets) name them on the row. They're turned into the
+// text PoE 1's reader already searches, priced in Chaos Orbs (PoE 2's chaos is
+// a real orb), so every price lookup works unchanged. poe.ninja's PoE 2 rows
+// have no 7-day line we can use, so the line comes from our own daily record
+// (price-days.ts).
 import { emptyDays, graphOf, recordDay, rowKey, type PriceDays } from './price-days'
 import { NINJA_OLD_NAME } from '../ninja-id'
 import { day1Rows, loadDay1Table2 } from './day1'
@@ -14,11 +14,11 @@ import { learnArt } from '@/web/woke/ui/poe2/listed-art'
 import { chaosPerOrb, chaosPerPrimary, divinesPerOrb, type NinjaCore } from '../ninja-units'
 import { BUNDLED_EXCHANGE_GROUPS, loadExchangeGroups, type ExchangeGroup } from './exchange-groups'
 
-// The exchange categories poe.ninja has for PoE 2 (2026-11-29). Gems are here
-// too: poe.ninja prices PoE 2's uncut gems by level ("Uncut Skill Gem (Level
-// 20)", the name the game gives them) and lineage supports by name. Cut skill
-// gems have no poe.ninja price. Kept first and in this order: a name priced in
-// two categories is found in the first.
+// The exchange categories poe.ninja has for PoE 2. Gems are here too:
+// poe.ninja prices PoE 2's uncut gems by level ("Uncut Skill Gem (Level 20)",
+// the name the game gives them) and lineage supports by name. Cut skill gems
+// have no poe.ninja price. Kept first and in this order: a name priced in two
+// categories is found in the first.
 const POE2_BASE_EXCHANGE_TYPES = [
   'Currency', 'Fragments', 'Runes', 'Essences', 'SoulCores', 'Abyss', 'UncutGems',
   'Delirium', 'Breach', 'Ritual', 'Expedition', 'LineageSupportGems', 'Idols', 'Verisium'
@@ -43,9 +43,9 @@ export function addPoe2ExchangeGroups (groups: ReadonlyArray<{ id: string }>): v
   for (const type of poe2ExchangeTypes(groups, POE2_EXCHANGE_TYPES)) if (!POE2_EXCHANGE_TYPES.includes(type)) POE2_EXCHANGE_TYPES.push(type)
 }
 
-// poe.ninja's PoE 2 unique categories (2026-12-01), each with the type name the
-// rows are filed under: PoE 1's where one exists (so the UNIQUE namespace and
-// the Market's slugs match), else poe.ninja's in the singular. Its Precursor
+// poe.ninja's PoE 2 unique categories, each with the type name the rows are
+// filed under: PoE 1's where one exists (so the UNIQUE namespace and the
+// Market's slugs match), else poe.ninja's in the singular. Its Precursor
 // Tablets category is left out: rows by rarity no lookup asks for, mostly
 // single listings.
 export const POE2_ITEM_TYPES: Record<string, string> = {
@@ -85,9 +85,9 @@ export function learnNinjaArt (kind: 'exchange' | 'item', reply: unknown): void 
 }
 
 // vol: what poe.ninja saw traded, in divines (volumePrimaryValue), exchange rows
-// only: under a little the price is thin straight away (Guy's pick P3 A).
-// list: how many are listed, unique rows only (the Market map's uniques map).
-// est: a stand-in for a price poe.ninja doesn't have yet (day1.ts).
+// only: under a little the price is thin straight away. list: how many are
+// listed, unique rows only (the Market map's uniques map). est: a stand-in for a
+// price poe.ninja doesn't have yet (day1.ts).
 export interface Row { name: string, variant?: string, chaos: number, vol?: number, list?: number, est?: Est }
 interface Category { type: string, rows: Row[] }
 
@@ -131,7 +131,7 @@ export function exchangeRows (type: string, reply: ExchangeReply): Row[] | null 
 // forUniqueItem): by its base, a flask by name alone, a Sanctum relic as
 // "Relic". Left out: a row poe.ninja splits further by its own variant (none
 // yet; it would read as the plain unique), and one priced from one or two
-// listings (5,601 divines for a Redbeak, 2026-12-01).
+// listings (5,601 divines for a Redbeak).
 const MIN_LISTINGS = 3
 const RUNIC_BASE = /^(Runemastered|Runeforged) /
 
@@ -140,9 +140,9 @@ export function itemRows (type: string, reply: ItemReply): Row[] | null {
   if (!perUnit) return null
   const rows: Row[] = []
   // A unique on a Runemastered or Runeforged base (1.0) goes after the rest:
-  // a lookup by name alone takes the first row, and that is the unique's
-  // own price, never the rare runic copy's (Guy, 13 Dec: Constricting
-  // Command's hover showed a Runemastered Viper Cap's 5.3 ex).
+  // a lookup by name alone takes the first row, and that is the unique's own
+  // price, never the rare runic copy's (Constricting Command's hover showed
+  // a Runemastered Viper Cap's 5.3 ex).
   const runic: Row[] = []
   const seen = new Set<string>()
   for (const line of reply.lines ?? []) {
@@ -329,16 +329,16 @@ export function orbsFromRates (kept: Category[], cores: Array<{ exchange: boolea
 }
 
 // The day-one stand-ins as blocks of their own, priced at poe.ninja's divine
-// when it has one, else at the last league's first days' divine.
-// No line: a stand-in has no week of prices, and an empty one reads as thin.
-// A unique poe.ninja prices on any base gets no stand-in on any base: 1.0
-// moved uniques to new bases and runic copies, and a lookup by name takes the
+// when it has one, else at the last league's first days' divine. No line: a
+// stand-in has no week of prices, and an empty one reads as thin. A unique
+// poe.ninja prices on any base gets no stand-in on any base: 1.0 moved
+// uniques to new bases and runic copies, and a lookup by name takes the
 // cheapest base, so last league's guess for one base undercut the live price
-// of another (15 Dec: 134 uniques, Alpha's Howl's Armoured Cap beside its
-// Plumed Cap). A unique with only thin rows (under MIN_LISTINGS) keeps its
-// stand-in: in a league's first hours that's most of them. So does one
-// priced only on a Runemastered or Runeforged copy: the copy's price isn't
-// the plain unique's, so its plain base keeps last league's guess.
+// of another (134 uniques, Alpha's Howl's Armoured Cap beside its Plumed
+// Cap). A unique with only thin rows (under MIN_LISTINGS) keeps its stand-in:
+// in a league's first hours that's most of them. So does one priced only on a
+// Runemastered or Runeforged copy: the copy's price isn't the plain unique's,
+// so its plain base keeps last league's guess.
 function estBlocks (table: Day1Table2, live: Category[]): string[] {
   const listed = new Set<string>()
   const priced = new Set<string>()

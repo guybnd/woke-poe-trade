@@ -10,7 +10,7 @@ Standing product rules Guy has decided. Change them only with his say. Process r
 - **Game first.** Nothing stays on screen during play. Situational info lives behind a hover icon; only one-off popups tied to an action (price check, map check) show by themselves.
 - **English only** for now. Other languages come later, built from game files.
 - **A release is a clean slate.** No backwards compatibility and no migration of old settings.
-- **Fewer, better tools.** Weak features are retired through `RETIRED_MODULES` in `renderer/src/web/woke/modules.ts`, never by deleting code or saved data.
+- **Fewer, better tools.** A feature Guy cuts goes with its code, settings and keys (`DELETED_TYPES` in `renderer/src/web/woke/modules.ts` keeps its window from coming back). The player's own data files stay on disk.
 - **Features stay free.**
 
 ## Data
@@ -45,7 +45,7 @@ MIT. The repo stays a GitHub fork of Awakened PoE Trade, with Guy's own copyrigh
 
 ## Net worth
 
-- PoE 1, plus an opt-in experimental PoE 2 stash sync.
+- On by default in both games since 2026-12-23. Nothing is read from or sent to pathofexile.com until the player signs in; the sign-in names the risk. PoE 2 stash sync (experimental) stays opt-in.
 - Inflation is measured against divines.
 - Per hour, Today and Since last read or sync count items gained and lost, in both games. Price moves on what you held show apart.
 - Suspicious poe.ninja prices (thin listings) are held, not trusted at once.
@@ -80,6 +80,7 @@ Levels: 0 Soft, 1 Regular, 2 Semi-strict, 3 Strict, 4 Very strict, 5 Uber strict
 - Soft to Strict covers the campaign into yellow maps, Very strict red maps, Uber strict the high end. At Strict on T16, cards under 2c and uniques under 5c hide.
 - Strictness sets a min price per inventory slot (big items need more value to show) and the lowest step per category. Step prices themselves stay fixed so loudness keeps its meaning.
 - Unpriced or guessed items count as 1c.
+- From Uber strict no currency shows at Small, in both games: it shows at Normal or louder, or hides (2026-12-23). PoE 2 items with no price at all still show.
 - Gear ladder (Small / Normal / Big / Beam): Soft 22/38/54/80, Regular 30/44/58/80, Semi-strict 34/47/60/80, Strict 38/50/62/80, Very strict hidden/55/64/80, Uber hidden/60/68/80, Uber plus hidden/65/72/80.
 - Two tunings: **Standard** (the default for new players, close to the reference filter level by level) and **Woke tuned** (Guy's own adjustments), one switch beside Strictness.
 - **League start mode** (PoE 1): for the first 3 days of a league, all currency and fragments show and Strictness is capped, until prices settle.

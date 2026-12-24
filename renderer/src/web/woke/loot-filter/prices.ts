@@ -5,7 +5,7 @@ import { usePoeninja } from '@/web/background/Prices'
 import { useLeagues } from '@/web/background/Leagues'
 import { usePriceIndex } from '../market/price-index'
 import { dropLookup, priceBreakdown, priceLookup, safetyLookup } from './economy'
-import type { PriceLookup, UniqueRule } from './economy'
+import type { PriceLookup } from './economy'
 import type { PriceItem } from '../market/types'
 
 import { uniqueBases, uniquesOnBase } from '../shared/uniques-on-base'
@@ -22,7 +22,7 @@ import { ownTables } from './own-lists'
 import type { Prices2 } from './poe2/safety2'
 import type { FilterDoc } from './parse'
 import type { NetList } from './safety'
-import type { Lists2 } from './poe2/shadow/lists2'
+import type { Lists2 } from './item-lists2'
 import { itemDoubt } from './price-review'
 import { lootNinjaFind } from './ninja-find'
 import { chanceBases } from './chancing'
@@ -30,7 +30,7 @@ import type { ChanceBase } from './chancing'
 
 export { uniquesOnBase, randomDropsOnBase }
 
-export function useFilterPrices (rule: () => UniqueRule, notAvg: () => string[] = () => [], bossIn: () => string[] = () => []) {
+export function useFilterPrices (notAvg: () => string[] = () => [], bossIn: () => string[] = () => []) {
   if (isPoe2Loot()) return useFilterPrices2(notAvg, bossIn)
   const index = usePriceIndex()
   const ninja = usePoeninja()
@@ -65,7 +65,7 @@ export function useFilterPrices (rule: () => UniqueRule, notAvg: () => string[] 
   const lookup = computed<PriceLookup | null>(() => {
     const snap = index.snapshot.value
     if (!snap?.items.length || !dropsReady.value) return null
-    return priceLookup(liveItems.value, randomOnBase.value, rule())
+    return priceLookup(liveItems.value, randomOnBase.value)
   })
   // One divine rate in every window: live poe.ninja's, else the saved prices'.
   const divine = computed(() => divineRate(ninja.xchgRate.value, index.snapshot.value?.divine))
@@ -147,7 +147,7 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
   const lists = shallowRef<Lists2 | null>(null)
   const net = shallowRef<typeof import('./poe2/safety2') | null>(null)
   function loadLists () {
-    Promise.all([import('./poe2/shadow/store'), import('./poe2/safety2')])
+    Promise.all([import('./item-lists2'), import('./poe2/safety2')])
       .then(([m, s]) => { net.value = s; lists.value = m.readLists() })
       .catch(() => {})
   }
@@ -210,9 +210,9 @@ function useFilterPrices2 (notAvg: () => string[], bossIn: () => string[]) {
   }
 }
 
-// Needs a second look (WOKEPOET-997): poe.ninja's row behind an item's
-// price, for the sticky steps to hold a move on few listings or a fake-price
-// sign. Read when the filter builds, so a price refresh is seen.
+// Needs a second look: poe.ninja's row behind an item's price, for the
+// sticky steps to hold a move on few listings or a fake-price sign. Read
+// when the filter builds, so a price refresh is seen.
 function doubtOf (ninja: ReturnType<typeof usePoeninja>) {
   return itemDoubt(lootNinjaFind(ninja))
 }

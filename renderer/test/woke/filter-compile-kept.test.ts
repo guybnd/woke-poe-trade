@@ -1,7 +1,7 @@
-// Gear page perf (2026-12-01): every edit rebuilds the whole filter, and the
-// Loot tab's compiles are reused when what goes in is the same (an edit on
-// the Gear page). The reused rules must be exactly the fresh ones, and each
-// rebuild gets its own copy (later steps change blocks in place).
+// Gear page perf: every edit rebuilds the whole filter, and the Loot tab's
+// compiles are reused when what goes in is the same (an edit on the Gear
+// page). The reused rules must be exactly the fresh ones, and each rebuild
+// gets its own copy (later steps change blocks in place).
 import fs from 'fs'
 import path from 'path'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -15,7 +15,8 @@ import { loadBaseRanks } from '@/web/woke/loot-filter/base-ranks'
 import { gemLinesOf } from '@/web/woke/loot-filter/gem-classes'
 import { randomDropsOnBase } from '@/web/woke/loot-filter/random-drops'
 import { uniquesOnBase } from '@/web/woke/shared/uniques-on-base'
-import { compileCurrencyKept, compiledKeptCount, currencyItems, forgetCompiled } from '@/web/woke/loot-filter/currency-weights'
+import { compileCurrencyKept, compiledKeptCount, forgetCompiled } from '@/web/woke/loot-filter/loot-rules'
+import { currencyItems } from '@/web/woke/loot-filter/priced-rows'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { parseFilterCopy, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { ownBaseText } from '@/web/woke/loot-filter/own-base'
@@ -46,15 +47,13 @@ function input (): ComposeInput {
     edits: [],
     buildRules: { ...DEFAULT_BUILD_RULES },
     build: null,
-    moves: [],
     safetyNet: { on: true, minChaos: 20 },
-    prices: { lookup: priceLookup(priceItems, random, 'max'), safety: safetyLookup(priceItems, random), breakdown: null, loot: dropLookup(priceItems, random, null, new Set(), uniquesOnBase), pricedTypes: new Set(priceItems.map(i => i.type)) },
+    prices: { lookup: priceLookup(priceItems, random), safety: safetyLookup(priceItems, random), loot: dropLookup(priceItems, random, null, new Set(), uniquesOnBase), pricedTypes: new Set(priceItems.map(i => i.type)) },
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false,
     gems: gemLinesOf(priceItems),
-    own: ownTables.value,
-    ownBase: true
+    own: ownTables.value
   } as ComposeInput
 }
 
@@ -83,7 +82,7 @@ describe('the Loot tab compiles kept between rebuilds', () => {
   it('hands out a copy each time, kept apart from what later steps change', () => {
     const cfg = defaultCurrency()
     const doc = parseFilterCopy(ownBaseText(LEVEL))
-    const items = currencyItems(doc, priceLookup(priceItems, randomDropsOnBase(drops), 'max'), {}, null, null, ownTables.value)
+    const items = currencyItems(doc, priceLookup(priceItems, randomDropsOnBase(drops)), {}, null, null, ownTables.value)
     forgetCompiled()
     const a = compileCurrencyKept(cfg, items)
     const b = compileCurrencyKept(cfg, items)

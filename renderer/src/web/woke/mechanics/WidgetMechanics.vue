@@ -44,8 +44,8 @@
                   <i :class="row.starred ? 'fas fa-star' : 'far fa-star'" />
                 </button>
                 <span class="w-trunc">{{ row.member }}</span>
-                <span class="w-trunc w-dim" :title="rewardTitle(row)">{{ row.reward }}</span>
-                <WPrice :chaos="row.chaos" :divine="divine" class="justify-end" :class="{ 'w-up': isHot(row.chaos) }" />
+                <span class="w-trunc w-dim" :title="rewardTitle(row)">{{ rewardFirst(row.reward) }}</span>
+                <WPrice v-if="row.chaos != null" :chaos="row.chaos" :divine="divine" class="justify-end" :class="{ 'w-up': isHot(row.chaos) }" />
               </div>
             </template>
             <template v-else>
@@ -173,7 +173,7 @@ import MechanicPrices from './MechanicPrices.vue'
 import MechanicGlance from './MechanicGlance.vue'
 import { gameMechanics, mechanicById, priceScarabs } from './data'
 import { hiddenOf, isPoe2Mechanics, setHidden, usePoe2PriceItems, useGameMechanics } from './poe2-set'
-import { DIVISIONS, DIVISION_SHORT, MEMBERS, adviceFor, slotKey } from './betrayal'
+import { DIVISIONS, DIVISION_SHORT, MEMBERS, adviceFor, rewardFirst, slotKey } from './betrayal'
 import { useBetrayalSlots } from './betrayal-slots'
 import type { AdviceKind } from './betrayal'
 import { useMechanicZone } from './zone'
@@ -337,10 +337,10 @@ const hotCut = computed(() => {
   const vals = slots.value.map(s => s.chaos).filter((c): c is number => c != null).sort((a, b) => b - a)
   return vals.length ? vals[Math.max(0, Math.ceil(vals.length * 0.1) - 1)] : Infinity
 })
-function rewardTitle (row: { bestName?: string, upTo?: number, count?: number, chaos: number | null }) {
-  if (!row.bestName || row.upTo == null) return undefined
-  if ((row.count ?? 1) <= 1) return row.bestName
-  return `Typical value (median of ${row.count} possible items). Up to ${formatPrice(row.upTo)}: ${row.bestName}`
+function rewardTitle (row: { reward: string, bestName?: string, upTo?: number, count?: number, chaos: number | null }) {
+  if (!row.bestName || row.upTo == null) return row.reward
+  if ((row.count ?? 1) <= 1) return row.bestName === row.reward ? row.reward : `${row.reward}\n${row.bestName}`
+  return `${row.reward}\nTypical value (median of ${row.count} possible items). Up to ${formatPrice(row.upTo)}: ${row.bestName}`
 }
 
 function boardPrice (m: string, di: number) { return slotByKey.value.get(slotKey(m, di))?.chaos ?? null }
@@ -438,8 +438,6 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   display: grid;
   place-items: center;
   padding: 2px 0;
-  border-radius: var(--w-r-sm);
-  color: var(--w-dim);
   font-size: var(--w-fs-sm);
 }
 /* Each mechanic sits in a bag slot; the open one glows. */
@@ -449,8 +447,6 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   width: 36px;
   height: 36px;
   background: rgba(0, 0, 0, 0.35);
-  box-shadow: inset 0 0 0 1px var(--w-slot-edge, var(--w-line)), inset 0 0 8px #000;
-  border-radius: var(--w-r-sm);
 }
 .slot > i { font-size: var(--w-fs-lg); }
 /* Full names: the slot and the name on one row. */
@@ -475,17 +471,10 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   border-top: 1px solid var(--w-line);
 }
 .railToggle:hover { color: var(--w-fg); }
-.railBtn:hover { color: var(--w-fg); }
 .railBtn:hover .slot { box-shadow: inset 0 0 0 1px var(--w-line-strong), inset 0 0 8px #000; }
-.railOn { color: var(--w-accent); }
-.railOn .slot, .railOn:hover .slot {
-  background: color-mix(in srgb, var(--w-accent) 14%, rgba(0, 0, 0, 0.55));
-  box-shadow: inset 0 0 0 1px var(--w-accent), inset 0 0 10px #000, 0 0 6px color-mix(in srgb, var(--w-accent) 45%, transparent);
-}
 /* Your zone: a green dot on the slot's corner. */
 .dot { position: absolute; top: 3px; left: 31px; width: 7px; height: 7px; border-radius: 50%; background: var(--w-up); box-shadow: 0 0 4px var(--w-up); pointer-events: none; }
 .col { min-height: 0; }
-.col + .col { border-left: 1px solid var(--w-line); }
 /* The game look: the open mechanic sits in a bag slot; the bronze bars between columns are poe-content.css's. */
 :global([data-woke-art]) .col + .col { border-left: 0; }
 :global([data-woke-art]) .railBtn { border-radius: 0; color: #ab774c; font-family: var(--w-label); }
@@ -499,7 +488,8 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 }
 :global([data-woke-art]) .tips li::marker { color: #ab774c; }
 .toolbar { display: flex; align-items: center; gap: 8px; padding: 8px var(--w-pad) 4px; }
-.btrGrid { grid-template-columns: 22px 70px minmax(0, 1fr) 60px; }
+/* A reward with no price leaves its text the whole row. */
+.btrGrid { grid-template-columns: 22px 70px minmax(0, 1fr) auto; }
 .scarabGrid { grid-template-columns: minmax(0, 1fr) minmax(64px, max-content); }
 .count { margin-left: 4px; font-family: var(--w-num); letter-spacing: 0; }
 .tipsHead { display: flex; white-space: nowrap; }
@@ -519,7 +509,6 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   display: grid;
   gap: 4px;
 }
-.tips li::marker { color: var(--w-accent); }
 
 .board {
   display: grid;

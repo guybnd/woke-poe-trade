@@ -1,7 +1,7 @@
-// The unit prices read in, one pick per game (Guy's picks, 2026-12-19):
-// PoE 2 Exalted (the default), Chaos or Divines; PoE 1 Chaos (the default)
-// or Divines. Kept in config.woke.priceUnit and set in Settings > General or
-// by right-clicking any price (price-unit-menu.ts): every window follows.
+// The unit prices read in, one pick per game: PoE 2 Exalted (the default),
+// Chaos or Divines; PoE 1 Chaos (the default) or Divines. Kept in
+// config.woke.priceUnit and set in Settings > General or by right-clicking
+// any price (price-unit-menu.ts): every window follows.
 import type { Game } from '../game-profile'
 import type { WokeModulesConfig } from '../modules'
 import type { PriceUnit } from './small-unit'

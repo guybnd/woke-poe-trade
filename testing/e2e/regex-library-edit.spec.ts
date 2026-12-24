@@ -1,5 +1,5 @@
-// The Regex library window edits its own list (pick A): pencil and bin on the
-// row under the mouse, "New" in the toolbar, and poe.re one click away.
+// The Regex library window edits its own list: pencil and bin on the row
+// under the mouse, "New" in the toolbar, and poe.re one click away.
 import { test, expect } from './harness'
 import type { FakeApp, Overlay } from './harness'
 

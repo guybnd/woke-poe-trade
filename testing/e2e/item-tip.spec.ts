@@ -1,10 +1,9 @@
 // The item tooltip on the market tracker: the rows that started it, on prices
 // with a real week of movement.
 import fs from 'node:fs'
-import path from 'node:path'
-import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { test, expect, tempDir } from './harness'
+import { lootFilter } from './loot-filter-kit'
 import type { Page } from '@playwright/test'
 
 type Row = [type: string, name: string, variant: string, chaos: number, graph: Array<number | null>, shows: string]
@@ -119,24 +118,18 @@ test('hovering a market row shows the item at the cursor, with its price', async
   expect(overlay.errors).toEqual([])
 })
 
-test('a base in a unique tier lists the uniques it can drop as, with their prices', async ({ overlay, fakeApp }) => {
-  const dir = tempDir('woke-filters-')
-  const gz = fs.readFileSync(fileURLToPath(new URL('../fixtures/filters/neversink/1-REGULAR.filter.gz', import.meta.url)))
-  fs.writeFileSync(path.join(dir, 'NeverSink.filter'), zlib.gunzipSync(gz))
-  await overlay.boot({
-    widgets: [{ wmType: 'woke-loot-filter', wmFlags: ['invisible-on-blur'], sampleHotkey: 'Alt + F', editorHotkey: 'Alt + Shift + F', folder: dir, sourceName: 'NeverSink.filter' }]
-  })
+test('a unique\'s base in the loot filter lists the uniques it can drop as, with their prices', async ({ overlay, fakeApp }) => {
+  await overlay.boot({ widgets: [{ ...lootFilter(tempDir('woke-filters-')), presets: { currency: { on: true } } }] })
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+Shift+F')
   await overlay.pressHotkey('Alt + Shift + F')
   const page = overlay.page
-  await page.getByRole('navigation', { name: /Where you are/ }).getByRole('button', { name: 'All' }).click()
-  await page.getByRole('button', { name: /^Uniques/ }).first().click()
-  await page.getByRole('button', { name: /^All uniques/ }).first().click()
+  const box = page.getByPlaceholder('Find any item, or paste one')
+  await box.fill('headhunt')
+  await box.press('Enter')
   const tip = page.getByRole('tooltip')
 
   // Many uniques on one base: the best in full, then each with its price and grade.
-  await page.locator('[data-tiers~="multispecialhigh"]').first().click()
-  const chip = page.getByText('Leather Belt', { exact: true }).first()
+  const chip = page.locator('[data-currency-item="Leather Belt"]').first()
   // Scrolling hides the tooltip. hover() scrolls the side panel to the chip and
   // its scroll event can land after the mouse enters, cancelling the tooltip:
   // scroll first and let the event pass, then hover.

@@ -1,6 +1,6 @@
-// One unit for every price, per game (Guy's picks, 2026-12-19): right-click
-// any price for Exalted / Chaos / Divines (PoE 1: Chaos / Divines). The pick
-// switches every price and is saved for that game only.
+// One unit for every price, per game: right-click any price for Exalted /
+// Chaos / Divines (PoE 1: Chaos / Divines). The pick switches every price
+// and is saved for that game only.
 import { test, expect } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 

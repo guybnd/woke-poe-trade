@@ -1,13 +1,11 @@
 // PoE 2 prices read in exalts and divines, never chaos: Ctrl+Space sums,
-// Session analytics' small unit, the price check's note. Stored prices stay
-// in chaos; with no exalt rate (PoE 1) everything reads as before.
+// Sessions' small unit. Stored prices stay in chaos; with no exalt rate (PoE 1) everything reads as before.
 import { afterEach, describe, expect, it } from 'vitest'
-import { exaltChaos, fromSmall, smallLabel, smallSuffix, toSmall } from '@/web/woke/ui/small-unit'
+import { exaltChaos, smallLabel, smallSuffix, toSmall } from '@/web/woke/ui/small-unit'
 import { currencyLookup } from '@/web/woke/search/lookups/answers'
 import { calcLookup } from '@/web/woke/search/lookups/calc'
 import { currencyConversions } from '@/web/woke/search/conversions'
 import { rateFor } from '@/web/woke/analytics/stats'
-import { notePrice, noteText } from '@/web/woke/price-insight/insight'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 
 // Round numbers: 1 chaos = 4 ex, 1 div = 100 chaos = 400 ex.
@@ -26,11 +24,11 @@ afterEach(() => { exaltChaos.value = undefined })
 
 describe('small unit helpers', () => {
   it('reads chaos without an exalt rate', () => {
-    expect([smallLabel(), smallSuffix(), toSmall(12), fromSmall(12)]).toEqual(['c', 'c', 12, 12])
+    expect([smallLabel(), smallSuffix(), toSmall(12)]).toEqual(['c', 'c', 12])
   })
   it('reads exalts with one', () => {
     exaltChaos.value = EX
-    expect([smallLabel(), smallSuffix(), toSmall(12), fromSmall(48)]).toEqual(['ex', ' ex', 48, 12])
+    expect([smallLabel(), smallSuffix(), toSmall(12)]).toEqual(['ex', ' ex', 48])
   })
 })
 
@@ -89,25 +87,12 @@ describe('currency conversions in PoE 2', () => {
   })
 })
 
-describe('Session analytics small unit', () => {
+describe('Sessions small unit', () => {
   it('rateFor is an exalt in PoE 2, 1 in PoE 1', () => {
     expect(rateFor({ divine: 90 }, 'chaos', null)).toBe(1)
     expect(rateFor({ divine: 90 }, 'chaos', null, EX)).toBe(EX)
     exaltChaos.value = EX
     expect(rateFor({ divine: 90 }, 'chaos', null)).toBe(EX)
     expect(rateFor({ divine: 90 }, 'div', null)).toBe(90)
-  })
-})
-
-describe('price check note in PoE 2', () => {
-  it('writes the game note word for exalts', () => {
-    exaltChaos.value = EX
-    expect(noteText(notePrice(30, DIV))).toBe('~b/o 120 exalted')
-    expect(noteText(notePrice(2.2, DIV))).toBe('~b/o 8 exalted')
-    expect(noteText(notePrice(0.3, DIV))).toBe('~b/o 1 exalted')
-    expect(noteText(notePrice(150, DIV))).toBe('~b/o 1.5 divine')
-  })
-  it('PoE 1 still writes chaos', () => {
-    expect(noteText(notePrice(30, DIV))).toBe('~b/o 30 chaos')
   })
 })

@@ -1,1 +1,0 @@
-- Loot filter editor: switching pages is quicker. The Gear page builds in about half the time, and when the overlay draws without the graphics card (the default), pages switch at once instead of sliding, so the screen no longer redraws in slow frames after each switch.

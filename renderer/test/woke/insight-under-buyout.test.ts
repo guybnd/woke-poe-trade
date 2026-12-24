@@ -1,4 +1,4 @@
-// Whisper listings far under the instant buyouts are bait (WOKEPOET-541).
+// Whisper listings far under the instant buyouts are bait.
 import { describe, expect, it } from 'vitest'
 import { buildInsight } from '@/web/woke/price-insight/insight'
 import type { InsightListing } from '@/web/woke/price-insight/insight'

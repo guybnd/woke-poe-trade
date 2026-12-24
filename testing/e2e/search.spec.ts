@@ -337,7 +337,7 @@ test('amulet anoints list their oils with prices, cheapest first', async ({ over
   const oil = table.locator('[data-item-tip]').first()
   await expect(oil).toBeVisible()
   await expect(table.locator('tbody tr').first().locator('[data-item-tip]')).toHaveCount(3)
-  // Each oil shows its game art before its short name, in recipe order (Guy, Dec 3).
+  // Each oil shows its game art before its short name, in recipe order.
   const oils = table.locator('tbody tr').first().locator('[data-cell-item]')
   await expect(oils.locator('img.w-game-icon')).toHaveCount(3)
   for (let i = 0; i < 3; i++) {

@@ -129,8 +129,8 @@ test('PoE 2: the Prices lines mark a PoE 2 patch, and a PoE 1 one never shows', 
   expect(overlay.errors).toEqual([])
 })
 
-// A mark's hover is the app's card (title-tip.ts reads the SVG <title>), not the
-// browser's grey box (Guy, Dec 3), in both games; its text is back once the pointer leaves.
+// A mark's hover is the app's card (title-tip.ts reads the SVG <title>), not the browser's
+// grey box, in both games; its text is back once the pointer leaves.
 for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: a patch mark's hover shows in the app's framed card`, async ({ overlay }) => {
     await overlay.page.setViewportSize({ width: 2560, height: 1440 })

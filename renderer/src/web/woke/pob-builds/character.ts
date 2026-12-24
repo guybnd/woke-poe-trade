@@ -5,7 +5,7 @@
 import { computed, effectScope, shallowRef, watch } from 'vue'
 import type { InjectionKey, Ref } from 'vue'
 import { MainProcess } from '@/web/background/IPC'
-import { personalOn } from '../personal'
+import { personalSignedIn } from '../personal'
 import { hostRequest } from '../shared/host'
 import { gearOrder, isGearSlot, itemBase, loadoutOf, orderedGems } from './build-model'
 import type { LivePoints } from './build-model'
@@ -38,7 +38,7 @@ export const character = computed(() => characterStatus.value.snapshot)
 
 function take (s: unknown) {
   // A reply landing after the stash reader was turned off.
-  if (!personalOn.value || !s || typeof s !== 'object') return
+  if (!personalSignedIn.value || !s || typeof s !== 'object') return
   const next = { ...EMPTY, ...(s as Partial<CharacterStatus>) }
   // Same read as before: keep the object, so nothing recalculates.
   const prev = characterStatus.value.snapshot
@@ -58,7 +58,7 @@ export function startCharacterSync (hint: () => string, auto: () => boolean) {
   })
   // Not the widget's scope: it outlives the widget that started it.
   effectScope(true).run(() => {
-    watch([personalOn, hint, auto], ([on, character, a]) => {
+    watch([personalSignedIn, hint, auto], ([on, character, a]) => {
       if (!on) { characterStatus.value = EMPTY; return }
       hostRequest('character-sync', { character, auto: a }, 10_000).then(take).catch(() => {})
     }, { immediate: true })
@@ -66,7 +66,7 @@ export function startCharacterSync (hint: () => string, auto: () => boolean) {
 }
 
 export function readCharacterNow (hint: string) {
-  if (!personalOn.value) return
+  if (!personalSignedIn.value) return
   characterStatus.value = { ...characterStatus.value, pending: true }
   hostRequest('character-sync', { character: hint, read: 'now' }, 60_000).then(take)
     .catch((e: Error) => { characterStatus.value = { ...characterStatus.value, pending: false, error: e.message } })
@@ -119,7 +119,7 @@ export function gemHave (name: string, level: number | null | undefined, quality
 const CLUSTER_ID_START = 0x10000
 const NOT_POINTS = ['asc', 'ascstart', 'start']
 export function livePointsFor (name: string, level: number | null): LivePoints | null {
-  const s = personalOn.value ? character.value : null
+  const s = personalSignedIn.value ? character.value : null
   if (!s || !name || name !== s.character.name) return null
   if (level == null || s.character.level == null || s.character.level < level) return null
   const nodes = treeNodes.value
@@ -292,14 +292,6 @@ export function characterDiff (s: CharacterSnapshot, d: PobDetails, nodes: Map<n
     treeTitle: treeSpec?.title ?? null,
     jewels: jewelDiff(treeSpec?.sockets ?? [], s.tree.jewels, passiveTreeJewelSlots(), nodes, treeSpec?.nodes)
   }
-}
-
-export function readAgo (readAt: number, now = Date.now()): string {
-  const mins = Math.max(0, Math.round((now - readAt) / 60_000))
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins} min ago`
-  const h = Math.round(mins / 60)
-  return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`
 }
 
 // Loaded once something compares; shared by the card and the tab.

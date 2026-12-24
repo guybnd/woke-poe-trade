@@ -6,9 +6,15 @@ import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { CURRENCY_TYPE, ALL_CATEGORIES, applyCurrency, categoryOf, currencyItems, defaultCurrency, minStack, normalizeCurrency, offSteps, pileWorth, stacksFor, stepOfPile, stepStarts, subgroupOf, currencyLook, currencyFullLook, levelOf, strictMult, scaled, tierGuess, divineChaos, withEdit, kindOf } from '@/web/woke/loot-filter/currency-weights'
-import { normalizeItemEdit } from '@/web/woke/loot-filter/currency-settings'
-import type { CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { CURRENCY_TYPE, defaultCurrency, normalizeCurrency, normalizeItemEdit } from '@/web/woke/loot-filter/currency-settings'
+import { ALL_CATEGORIES, categoryOf, subgroupOf, kindOf } from '@/web/woke/loot-filter/loot-sections'
+import { applyCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { currencyItems, tierGuess } from '@/web/woke/loot-filter/priced-rows'
+import { minStack, offSteps, pileWorth, stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/loot-steps'
+import { currencyLook, currencyFullLook } from '@/web/woke/loot-filter/loot-looks'
+import { levelOf, strictMult, scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { withEdit } from '@/web/woke/loot-filter/loot-item'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { fullStack } from '@/web/woke/loot-filter/stack-sizes'
 import { neverSink } from '../helpers/neversink'
@@ -44,7 +50,11 @@ const pile = (name: string, stackSize: number, areaLevel = 83): ItemFacts => ({
 
 describe('currency weights', () => {
   it('reads full stack sizes from the game data', () => {
-    expect(fullStack('Chaos Orb')).toBe(10)
+    expect(fullStack('Chaos Orb')).toBe(20)
+    expect(fullStack('Deafening Essence of Greed')).toBe(10)
+    expect(fullStack('Bestiary Scarab of Duplicating')).toBe(20)
+    // The game no longer has it.
+    expect(fullStack('Timeless Karui Emblem')).toBe(1)
     expect(fullStack('Orb of Transmutation')).toBe(40)
     expect(fullStack('Orb of Scouring')).toBe(30)
     expect(fullStack('Not an item')).toBe(10)
@@ -131,13 +141,12 @@ describe('currency weights', () => {
   it('finds NeverSink currency with prices, guesses marked', () => {
     const items = currencyItems(parseFilter(SEMI), lookup)
     const by = new Map(items.map(i => [i.name, i]))
-    expect(by.get('Chaos Orb')).toMatchObject({ chaos: 1, est: false, full: 10 })
+    expect(by.get('Chaos Orb')).toMatchObject({ chaos: 1, est: false, full: 20 })
     expect(by.get('Orb of Annulment')?.est).toBe(true)
     expect(by.has('Deafening Essence of Greed')).toBe(true)
     // Splinters wait for the fragments step.
     expect(by.has('Splinter of Xoph')).toBe(false)
     expect(new Set(items.map(i => i.name)).size).toBe(items.length)
-    expect(divineChaos(items)).toBe(160)
   })
 
   it('multiplies an item\'s worth by its own Worth ×', () => {
@@ -381,12 +390,12 @@ describe('currency weights', () => {
     expect(currencyLook(3, 'essences', c).border).not.toEqual(orb[2].border)
     // Each class its own ladder.
     expect(currencyLook(3, 'cardcur', c).background?.slice(0, 3)).toEqual([0, 220, 240])
-    // Unique Big: light brown on deep brown, white stays Tink's (2026-12-18).
+    // Unique Big: light brown on deep brown, white stays Tink's.
     expect(currencyLook(4, 'uniqplain', c).text?.slice(0, 3)).toEqual([255, 215, 170])
     expect(currencyLook(4, 'uniqplain', c).background?.slice(0, 3)).toEqual([125, 55, 15])
     // One map icon per class; red stays Tink's.
     const icon = (s: 3 | 4 | 5, cat: string) => currencyLook(s, cat, c).icon
-    // Core currency keeps the yellow circle; a mechanic's section shows its own colour (Guy 2026-12-18).
+    // Core currency keeps the yellow circle; a mechanic's section shows its own colour.
     expect(icon(3, 'orbs')).toMatchObject({ color: 'Yellow', shape: 'Circle' })
     expect(icon(3, 'essences')).toMatchObject({ color: 'Pink', shape: 'Circle' })
     expect(icon(3, 'cardgem')).toMatchObject({ color: 'Blue', shape: 'Moon' })
@@ -402,8 +411,8 @@ describe('currency weights', () => {
     const mine = { ...c, cats: { ...c.cats, oils: { text: [10, 200, 20, 255] as [number, number, number, number], icon: { size: 1, color: 'Green', shape: 'Star' } } } }
     expect(currencyLook(1, 'oils', mine).text?.slice(0, 3)).toEqual([10, 200, 20])
     expect(currencyLook(3, 'oils', mine).icon).toMatchObject({ color: 'Green', shape: 'Star' })
-    // League: each section's own colour on a dark ground of it (Guy 2026-12-12,
-    // relics had no colour of their own), jewels rose, special gear a white hexagon.
+    // League: each section's own colour on a dark ground of it (relics had no colour
+    // of their own), jewels rose, special gear a white hexagon.
     expect(currencyLook(3, 'lgheist', c).background?.slice(0, 3)).toEqual([88, 57, 42])
     // A white section (Mercenaries) stays a dark grey under white or yellow rarity text.
     expect(Math.max(...currencyLook(4, 'lgmerc', c).background!.slice(0, 3))).toBeLessThanOrEqual(100)
@@ -438,8 +447,8 @@ describe('currency weights', () => {
     const fills = (cat: string) => [3, 4].map(s => currencyLook(s as 3 | 4, cat, c).background?.slice(0, 3))
     const kinds = ['orbs', 'gemskill', 'uniqplain', 'cardcur', 'invites', 'mapblight']
     const all = kinds.filter(k => k !== 'mapblight').flatMap(fills).map(x => x!.join(','))
-    // Special maps (pick A): a pale tint card on Decent, the full tint on Big
-    // with a white edge, never a plain map's white.
+    // Special maps: a pale tint card on Decent, the full tint on Big with a
+    // white edge, never a plain map's white.
     expect(fills('mapblight')).toEqual([[182, 227, 143], [150, 215, 95]])
     expect(currencyLook(4, 'mapblight', c).border?.slice(0, 3)).toEqual([255, 255, 255])
     expect(currencyLook(4, 'mapblight', c).background).not.toEqual(currencyLook(4, 'maporig', c).background)
@@ -526,7 +535,7 @@ describe('currency weights', () => {
 
   it('normalizes saved settings', () => {
     // The first beta's normal/big/supplies/pins are no longer read (dropped
-    // to keep startup JS in budget, 2026-11-27).
+    // to keep startup JS in budget).
     expect(normalizeCurrency(undefined)).toEqual(defaultCurrency())
     expect(normalizeCurrency({ on: true, line: 99 } as never)).toMatchObject({ on: true, line: 0.2 })
     expect(normalizeCurrency({ items: { 'The Doctor': { min: 2 }, 'Rain of Chaos': { min: 9 } } } as never).items).toEqual({ 'The Doctor': { min: 2 } })

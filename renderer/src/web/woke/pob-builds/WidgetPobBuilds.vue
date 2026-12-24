@@ -64,11 +64,9 @@
         </WEmpty>
       </WPanel>
 
-      <BuildDetail v-if="selectedBuild" ref="detailEl" :config="config" :entry="selectedBuild" :details="details" :read-error="detailsError" @retry="loadDetails(selectedBuild!.relPath)" @close="selected = null" @tree="treeAt = { title: $event }" @tree-character="treeAt = { title: $event, from: CHARACTER_TREE }" @compare="comparing = { a: $event, b: '' }" />
-      <BuildCompare v-if="comparing" :config="config" :builds="comparePicks" :a="compareA" :b="compareB"
-        @pick="(a, b) => { comparing = { a, b } }" @close="comparing = null" />
+      <BuildDetail v-if="selectedBuild" ref="detailEl" :config="config" :entry="selectedBuild" :details="details" :read-error="detailsError" @retry="loadDetails(selectedBuild!.relPath)" @close="selected = null" @tree="treeAt = { title: $event }" @tree-character="treeAt = { title: $event, from: CHARACTER_TREE }" />
       <component :is="BuildTree" v-if="selectedBuild && details && treeAt != null" :specs="treeSpecs" :start="treeAt" :from="treeAt.from" :class-name="poe2 ? details.className : undefined"
-        :pin="() => treePin(selectedBuild!.relPath, selectedBuild!.name)" @close="treeAt = null" />
+        @close="treeAt = null" />
     </div>
   </Widget>
 </template>
@@ -96,7 +94,6 @@ import { isUnder, movedPath } from '../shared/saved-tree'
 import SavedTree from '../shared/SavedTree.vue'
 import { saveConfig } from '@/web/Config'
 import DockItem from '../dock/DockItem.vue'
-import BuildCompare from './BuildCompare.vue'
 import BuildDetail from './BuildDetail.vue'
 import BuildHoverCard from './BuildHoverCard.vue'
 import { CHARACTER_TREE, characterStatus, characterTreeNodes, characterTreeSpec, poe2CharacterTree, startCharacterSync } from './character'
@@ -104,10 +101,8 @@ import { liveBuildXml } from './live-pob'
 import { pastedBuildFile } from './import-paste'
 import { useGoto } from '../tab-bar/goto'
 import { passiveTreeJewelSlots } from './passive-tree'
-import { personalOn } from '../personal'
-import { buildPinChoices, moveBuildPins, treePin } from './build-pins'
+import { personalSignedIn } from '../personal'
 import { buildRegexFolder, moveRegexFolder } from '../regex-library/folders'
-import { isPinned as isPiecePinned, pins, togglePin as togglePinned } from '../pins/pins'
 import type { DockMenuAction } from '../dock/dock'
 import { showWithOverlay } from '../dock/dock'
 import { toggleBuildTree, treeOn } from './tree-toggle'
@@ -116,7 +111,7 @@ import { useActiveBuild } from './active'
 import { statLine } from './build-model'
 import { gemArt } from './item-art'
 import { gameIcon } from '../ui/game-icons'
-import { POB_BUILDS_TYPE, buildMatches, describe, groupBuilds, lastBuildList, migratePobWidget, moveBuildRefs, pobApi, sortBuilds, treeHotkeyOf } from './widget'
+import { POB_BUILDS_TYPE, buildMatches, describe, lastBuildList, migratePobWidget, moveBuildRefs, pobApi, sortBuilds, treeHotkeyOf } from './widget'
 import { onSavedOpen } from '../shared/saved-open'
 import type { PobBuildEntry, PobDetails } from './widget'
 import { folderMenuEntries } from '../shared/folder-menu'
@@ -165,12 +160,6 @@ const filter = shallowRef('')
 const selected = shallowRef<string | null>(null)
 // The tree panel, on this tree's title.
 const treeAt = shallowRef<{ title: string, from?: string } | null>(null)
-// Two builds side by side, by file.
-const comparing = shallowRef<{ a: string, b: string } | null>(null)
-const compareA = computed(() => builds.value.find(b => b.relPath === comparing.value?.a))
-const compareB = computed(() => builds.value.find(b => b.relPath === comparing.value?.b))
-// By folder, latest league first, as in the list.
-const comparePicks = computed(() => groupBuilds(builds.value, []).flatMap(g => g.builds))
 const details = shallowRef<PobDetails | null>(null)
 const detailsError = shallowRef('')
 // The main skill's gem art for a list row (PoE 2 by the name PoB 2 spells it).
@@ -189,26 +178,18 @@ const importMsg = shallowRef('')
 const importOk = shallowRef(false)
 
 const active = useActiveBuild()
-// Right-click the icon to pin any piece of the build in use.
-const pinMenu = computed<DockMenuAction[]>(() => {
-  const d = active.details.value
-  const rel = active.relPath.value
-  if (!d || !rel) return []
-  return buildPinChoices(rel, activeName.value, d, active.level.value, active.act.value, active.loadout.value)
-    .map(c => ({ label: c.label, icon: c.pin.icon, checked: isPiecePinned(c.pin.id), action: () => togglePinned(c.pin) }))
-})
-// The right-click menu: draw on the tree, then the pins.
+// The right-click menu's own row: draw on the game's tree.
 const dockMenu = computed<DockMenuAction[]>(() => {
+  // PoE 2: no drawing on the game's tree yet.
+  if (poe2) return []
   const key = treeHotkeyOf(props.config)
-  const draw: DockMenuAction = {
+  return [{
     label: `Draw on the game's tree${key ? ` (${key})` : ''}`,
     icon: 'fas fa-diagram-project',
     checked: treeOn.value,
     disabled: !active.details.value,
     action: () => { toggleBuildTree().catch(() => {}) }
-  }
-  // PoE 2: no drawing on the game's tree yet.
-  return poe2 ? pinMenu.value : [draw, ...pinMenu.value]
+  }]
 })
 
 // A click on the dock icon while playing: with the passive tree open, draws
@@ -218,9 +199,9 @@ async function iconClick () {
   showWithOverlay(wm, props.config.wmId)
 }
 
-// Your character (character.ts): read by main while the stash reader is on,
-// on Read now (or on area changes, if turned on), kept apart from every build.
-// PoE 2 has no character to read (WOKEPOET-800).
+// Your character (character.ts): read by main while the stash reader is on, on
+// Read now (or on area changes, if turned on), kept apart from every build.
+// PoE 2 has no character to read.
 if (!poe2) startCharacterSync(() => active.charName.value, () => props.config.characterAutoRead === true)
 
 // Each new read is saved as a PoB build of your character (live-pob.ts), once
@@ -229,7 +210,7 @@ if (!poe2) startCharacterSync(() => active.charName.value, () => props.config.ch
 let liveSaved = 0
 watch(() => {
   const s = characterStatus.value.snapshot
-  if (!s || !personalOn.value || props.config.characterLiveBuild === false) return null
+  if (!s || !personalSignedIn.value || props.config.characterLiveBuild === false) return null
   return characterTreeNodes() ? s : null
 }, (s) => {
   if (!s || s.readAt === liveSaved) return
@@ -494,13 +475,6 @@ function buildMenu (e: MouseEvent, b: PobBuildEntry) {
     { label: selected.value === b.relPath ? 'Hide details' : 'Show details', icon: 'fas fa-info-circle', keys: 'Enter', action: () => select(b) },
     { label: active ? 'In use' : 'Use build', icon: 'fas fa-check-circle', disabled: active, action: () => useBuild(b) },
     { label: pinned ? 'Unpin' : 'Pin to top', icon: 'fas fa-thumbtack', keys: 'P', action: () => togglePin(b.relPath) },
-    ...(selectedBuild.value && selectedBuild.value.relPath !== b.relPath
-      ? [{
-          label: `Compare with ${selectedBuild.value.name}`,
-          icon: 'fas fa-balance-scale',
-          action: () => { comparing.value = { a: selectedBuild.value!.relPath, b: b.relPath } }
-        }]
-      : []),
     { label: 'Rename', icon: 'fas fa-pen', keys: 'F2', action: () => startEdit(b, 'rename') },
     { label: 'Duplicate', icon: 'far fa-clone', action: () => duplicateBuild(b) },
     { label: 'Move to folder', icon: 'fas fa-folder-open', action: () => startEdit(b, 'move') },
@@ -628,8 +602,6 @@ function followFile (from: string, to: string) {
   moveBuildRefs(props.config, from, to)
   // Its regexes in the Regex library follow the file too.
   moveRegexFolder(buildRegexFolder(from), buildRegexFolder(to))
-  // So do its pinned pieces (tree, gear slot, gems, next step).
-  pins.value = moveBuildPins(pins.value, from, to).list
   if (selected.value === from) selected.value = to
   saveConfig()
 }
@@ -661,7 +633,8 @@ async function removeBuilds (list: PobBuildEntry[]) {
   if (!gone.length) return
   note(gone.length === 1 ? `Moved ${list[0].name} to the Recycle Bin` : `Moved ${gone.length} builds to the Recycle Bin`, () => {
     (async () => {
-      for (const back of gone) await back()
+      // Last first: each put its place down after the ones before it had gone.
+      for (const back of [...gone].reverse()) await back()
       saveConfig()
       await refresh()
     })().catch((err: Error) => note(err.message))
@@ -676,14 +649,10 @@ async function removeBuild (b: PobBuildEntry) {
 async function takeBuild (b: PobBuildEntry): Promise<() => Promise<void>> {
   const { xml } = await pobApi.delete(props.config, b.relPath)
   const putBack = moveBuildRefs(props.config, b.relPath, null)
-  // Its pinned pieces go with it, and come back on Undo.
-  const { list, dropped } = moveBuildPins(pins.value, b.relPath, null)
-  pins.value = list
   if (selected.value === b.relPath) selected.value = null
   return async () => {
     await pobApi.restore(props.config, b.relPath, xml)
     putBack()
-    pins.value = [...pins.value.filter(p => !dropped.some(d => d.id === p.id)), ...dropped]
   }
 }
 

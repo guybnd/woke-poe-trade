@@ -1,4 +1,4 @@
-// Two quick numbers in Ctrl+Space (Guy's B picks, 17 Dec), PoE 1 and PoE 2:
+// Two quick numbers in Ctrl+Space, PoE 1 and PoE 2:
 //   "dps 45-87 1.5", "dps 45-87 + 10-20 1.5": a weapon's DPS from its damage
 //     ranges and attacks a second, Enter copies it.
 //   "xp 92 t15", "xp 92 82": the experience you keep at your level in an

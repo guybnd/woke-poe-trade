@@ -1,15 +1,12 @@
 <template>
-  <!-- PoE 2's Alt+M card (Guy's pick A): PoE 1's map check card with a
-       waystone's four numbers in place of the juice score. -->
+  <!-- PoE 2's Alt+M card: PoE 1's map check card with a waystone's four
+       numbers in place of the juice score. -->
   <WPanel :title="result.name" size-key="verdict" :hotkey="config.hotkey" width="26rem" max-height="80vh" data-testid="poe2-check-card">
-    <template #actions>
-      <span class="w-dim text-xs whitespace-nowrap pr-2">{{ result.base !== result.name ? result.base : '' }}</span>
-    </template>
     <div :class="[$style.verdict, $style[result.verdict]]">
       <div :class="$style.badge">{{ VERDICT_LABEL[result.verdict] }}</div>
       <div class="flex flex-col min-w-0">
         <span :class="$style.headline">{{ poe2Headline(result) }}</span>
-        <span v-if="result.uses != null" class="w-dim text-xs">{{ result.uses }} {{ result.uses === 1 ? 'use' : 'uses' }} left</span>
+        <span v-if="factLine" class="w-dim text-xs">{{ factLine }}</span>
       </div>
     </div>
     <div v-if="result.numbers" :class="$style.numbers" data-testid="poe2-check-numbers">
@@ -54,6 +51,11 @@ import type { WaystoneMin } from './waystone-regex'
 const props = defineProps<{ result: Poe2CheckResult, config: MapModsWidget }>()
 const emit = defineEmits<{ (e: 'rated'): void }>()
 
+// Its base, when it has a name of its own, and a tablet's uses left.
+const factLine = computed(() => {
+  const { base, name, uses } = props.result
+  return [base !== name ? base : '', uses != null ? `${uses} ${uses === 1 ? 'use' : 'uses'} left` : ''].filter(Boolean).join(' · ')
+})
 const metCount = computed(() => props.result.mins.filter(m => m.met).length)
 const metAll = computed(() => metCount.value === props.result.mins.length)
 const minOf = (k: WaystoneMin) => props.result.mins.find(m => m.key === k)

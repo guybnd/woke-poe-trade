@@ -1,7 +1,7 @@
 <template>
-  <!-- A monolith's verdict: game icon + coloured word (Guy's pick ess-tags A,
-       2026-12-20). A Vaal Orb for Corrupt, the essence art for Open, a tick
-       for Done; the price beside it stays the strongest number. -->
+  <!-- A monolith's verdict: game icon + coloured word. A Vaal Orb for
+       Corrupt, the essence art for Open, a tick for Done; the price beside it
+       stays the strongest number. -->
   <span :class="[$style.tag, $style[verdict]]" :title="VERDICT_TIP[verdict]" :data-ess-verdict="verdict">
     <WIcon v-if="verdict === 'corrupt'" currency="Vaal Orb" title="" />
     <WIcon v-else-if="verdict === 'open'" mechanic="essence" title="" />

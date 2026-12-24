@@ -1,6 +1,6 @@
-// The Drops preview's labels fit the ground (Guy's pick, WOKEPOET-1093):
-// one wider than the column shrinks just enough, never cut; others keep
-// game size. Both games share the pile (CurrencyPile).
+// The Drops preview's labels fit the ground: one wider than the column
+// shrinks just enough, never cut; others keep game size. Both games share
+// the pile (CurrencyPile).
 import { describe, expect, it } from 'vitest'
 import { fitScale, labelBox } from '@/web/woke/loot-filter/shower'
 

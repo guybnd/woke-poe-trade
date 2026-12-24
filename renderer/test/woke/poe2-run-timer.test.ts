@@ -4,7 +4,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { parsePoe2Line } from '@/web/woke/poe2/client-log'
 import type { LogEvent } from '@/web/woke/campaign/log-parse'
 import {
-  CHAPTERS, POE2_RUN_RULES, applyRunEvent, chapterLabel, chapterOf, endRun, isComplete, personalBest, runTotal, segmentMs, splitRows, sumOfBest
+  CHAPTERS, POE2_RUN_RULES, applyRunEvent, chapterLabel, chapterOf, endRun, isComplete, personalBest, runTotal, segmentMs, splitRows, sumOfBest, sumOfBestNow
 } from '@/web/woke/poe2/run-timer'
 import { HISTORY_LIMIT, POE1_RUN_RULES, newRun, runRules, timerStore, useRunRules } from '@/web/woke/campaign/run-timer'
 import type { CampaignRun, RunTimerWidget } from '@/web/woke/campaign/run-timer'
@@ -216,6 +216,8 @@ describe('PoE 2 run timer', () => {
     // The quit run's 5 minute act 1 counts: it finished that act.
     expect(sumOfBest(history)).toBe((5 + 18 + 30 + 40 + 5 + 6) * MIN)
     expect(isComplete(quit.run!)).toBe(false)
+    // The same split counts while that run is still the current one.
+    expect(sumOfBestNow({ history: [a.run!, b.run!], run: { ...quit.run!, finished: false } })).toBe(sumOfBest(history))
   })
 
   it('shows the zone name without the trailing space PoE 2 can log', () => {

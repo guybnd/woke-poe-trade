@@ -1,11 +1,15 @@
-// Gold on the Loot tab (Guy 2026-11-28): its own page, one row, its piles
-// stepped by size on its own ruler; its rules only ever name Gold.
+// Gold on the Loot tab: its own page, one row, its piles stepped by size on
+// its own ruler; its rules only ever name Gold.
 import { describe, it, expect } from 'vitest'
 import { parseFilter, serializeFilter } from '@/web/woke/loot-filter/parse'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import type { ItemFacts } from '@/web/woke/loot-filter/item-facts'
 import { validateFilter } from '@/web/woke/loot-filter/validate'
-import { CURRENCY_TYPE, GOLD_SOUND, applyCurrency, currencyFullLook, currencyItems, defaultCurrency, kindOf, normalizeCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { CURRENCY_TYPE, defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { GOLD_SOUND, currencyFullLook } from '@/web/woke/loot-filter/loot-looks'
+import { applyCurrency } from '@/web/woke/loot-filter/currency-weights'
+import { currencyItems } from '@/web/woke/loot-filter/priced-rows'
+import { kindOf } from '@/web/woke/loot-filter/loot-sections'
 import type { PriceLookup } from '@/web/woke/loot-filter/economy'
 import { neverSink } from '../helpers/neversink'
 
@@ -59,8 +63,8 @@ describe('gold on the Loot tab', () => {
     expect(normalizeCurrency({ gold: [5, 400, 3000, 9000, 9001] }).gold).toEqual([5, 400, 3000, 9000, 9001])
   })
 
-  // Guy 2026-11-30 (picks C, 14, G1, T2): no edge, a see-through gold glass,
-  // gold text; only Big and Tink sound, with a sound no drop step uses.
+  // Guy 2026-11-30 (14): no edge, a see-through gold glass, gold text; only
+  // Big and Tink sound, with a sound no drop step uses.
   it('looks like gold glass and keeps its own sound', () => {
     const cfg = { ...defaultCurrency(), on: true }
     for (const step of [1, 2, 3, 4, 5] as const) {

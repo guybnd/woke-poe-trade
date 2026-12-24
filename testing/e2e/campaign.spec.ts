@@ -57,7 +57,7 @@ test('nothing from the tracker on screen with the overlay open but the icon, and
   await overlay.page.waitForTimeout(500)
   await icon.getByRole('button', { name: 'Step done' }).waitFor()
   await icon.getByRole('button', { name: 'Step back' }).waitFor()
-  // The wheel and step keys show in a footer; no keys set yet offers to set them (pick C5).
+  // The wheel and step keys show in a footer; no keys set yet offers to set them.
   await expect(icon.getByTestId('campaign-keys')).toContainText('Set keys')
 
   await icon.locator('span').first().click()

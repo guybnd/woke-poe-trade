@@ -21,7 +21,9 @@ import { installTipAudit, itemNames } from './tip-audit'
 import type { TipGap } from './tip-audit'
 import { installLayoutAudit, GATED_RULES, gateKey, normalizeGateKey } from './layout-audit'
 import type { LayoutIssue } from './layout-audit'
-import { saveSiteSnap, siteDir, siteWorld } from './site-snap'
+import { liveNinjaPoe2, saveSiteSnap, siteDir, siteWorld } from './site-snap'
+import { OWN_PRICES, dressRoutes, dressState, SITE_ITEMS } from './site-dress'
+import type { DressState } from './site-dress'
 import crypto from 'crypto'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -105,12 +107,20 @@ const IGNORED_ERRORS = [
   /^signal is aborted without reason/
 ]
 
+/** A mod's row in the price check, picked: an unpicked one is a plain tooltip line, with no number boxes. */
+export async function pickedMod (panel: Locator, text: string | RegExp): Promise<Locator> {
+  const row = panel.locator('[data-stat-row]').filter({ hasText: text }).first()
+  await expect(row).toBeVisible({ timeout: 20_000 })
+  if (await row.evaluate(el => el.classList.contains('w-poe-line'))) await row.locator('.w-poe-line-text').click()
+  await expect(row).toHaveClass(/w-poe-row/)
+  return row
+}
+
 export class Overlay {
   readonly errors: string[] = []
   // The config the overlay was booted with.
   config: any = null // eslint-disable-line @typescript-eslint/no-explicit-any
-  // The website's shots set this: the price check keeps the app's default layout
-  // (Tooltip lines) instead of the Rows layout the other specs check.
+  // The website's shots set this: the price check keeps the app's default keys.
   appDefaults = !!process.env.WOKE_APP_DEFAULTS
   // poe.ninja downloads in flight. A Set, not a count: a download a navigation cuts off
   // can end with no requestfailed, and would hold every later price check for 15 s.
@@ -120,7 +130,12 @@ export class Overlay {
   private firstCheck = true
   private slowCpu?: CDPSession
 
+  // The website's pictures only: the item checked last, and what was searched (site-dress.ts).
+  private readonly siteItem: DressState
+
   constructor (readonly page: Page, readonly app: FakeApp, private testInfo: TestInfo) {
+    this.siteItem = dressState(OWN_PRICES.test(`${path.basename(testInfo.file)} ${testInfo.title}`))
+    if (siteDir) dressRoutes(page, this.siteItem, liveNinjaPoe2)
     page.on('pageerror', (e) => {
       if (IGNORED_ERRORS.some(re => re.test(e.message))) return
       this.errors.push(`${e.message}\n${e.stack ?? ''}`)
@@ -236,7 +251,7 @@ export class Overlay {
       this.slowCpu ??= await this.page.context().newCDPSession(this.page)
       await this.slowCpu.send('Emulation.setCPUThrottlingRate', { rate: slow })
     }
-    // WOKE_UI_ART=poe1|poe2|simple runs a test in that UI style, to look over each.
+    // WOKE_UI_ART=poe1|poe2 runs a test in that UI style, to look over each.
     const art = process.env.WOKE_UI_ART
     if (art) await this.page.addInitScript(a => { try { localStorage.setItem('woke.uiArt', a); localStorage.setItem('woke.uiArt.poe2', a) } catch {} }, art)
     // WOKE_TEXT_SCALE=125 runs a test with Settings > Text size at 125%.
@@ -250,7 +265,6 @@ export class Overlay {
     // A test's loot filter keeps the presets it was given: the one-time
     // "Loot tab on for everyone" fix-up (Config.ts) is for real configs.
     config.woke.lootOnByDefault = true
-    config.woke.ownBaseByDefault = true
     // whatsNew: every line unseen, or just the ids listed.
     if (opts.whatsNew !== true) config.woke.seenNews = NEWS.map(n => n.id).filter(id => !(Array.isArray(opts.whatsNew) && opts.whatsNew.includes(id)))
     let nextId = Math.max(0, ...config.widgets.map((w: { wmId: number }) => w.wmId)) + 1
@@ -266,15 +280,18 @@ export class Overlay {
         wmWants: wmWants ?? 'hide',
         wmZorder: null,
         wmFlags: wmFlags ?? ['uninitialized'],
-        ...rest
+        ...rest,
+        // A given list stays as given: the ready-made Levelling folder has its own spec (smarter-search).
+        ...wmType === 'woke-trade-searches' && 'entries' in rest && !('levelling' in rest) ? { levelling: true, poe2: { entries: [], levelling: true, ...(rest as { poe2?: object }).poe2 } } : {}
       })
     }
-    // The price check's specs check the Standard layout; PoE mode (the default) has its own spec.
     const priceCheck = config.widgets.find((w: { wmType: string }) => w.wmType === 'price-check')
-    if (priceCheck && priceCheck.wokeWindowStyle == null && !this.appDefaults) priceCheck.wokeWindowStyle = 'standard'
+    // Both price check keys: Ctrl + D closes on a mouse move here, Ctrl + Alt + D stays.
+    // The app's default is Ctrl + D for the one that stays (new-defaults.spec.ts).
+    if (priceCheck && !this.appDefaults) Object.assign(priceCheck, { hotkey: 'D', hotkeyHold: 'Ctrl', hotkeyLocked: 'Ctrl + Alt + D' })
     opts.patch?.(config)
     // The website's pictures: real PoE 2 prices, a search window that fits a card.
-    await siteWorld(this.page, opts.game ?? 'poe1', config)
+    await siteWorld(this.page, opts.game ?? 'poe1', config, this.siteItem)
     // Leave the page that's open (the default config capture, or an earlier
     // boot) first: it can still save its own settings on the way out, which
     // would land over the config written here.
@@ -319,9 +336,9 @@ export class Overlay {
     // chunk has loaded and it listens; a key pressed in between is lost (the
     // loot filter editor flake, under CI load). Its element appears once it
     // has mounted. Bounded: a widget that renders nothing never shows one.
-    for (const id of seeded) {
-      await this.page.locator(`#widget-${id}`).waitFor({ state: 'attached', timeout: 15_000 }).catch(() => {})
-    }
+    // All at once, so two of the other game's widgets don't wait twice.
+    await Promise.all([...seeded].map(id =>
+      this.page.locator(`#widget-${id}`).waitFor({ state: 'attached', timeout: 15_000 }).catch(() => {})))
     if (opts.overlayActive) await this.pressHotkey(config.overlayKey)
     return config
   }
@@ -386,8 +403,9 @@ export class Overlay {
 
   // Hover an item in game and press a hotkey, e.g. price check (Ctrl + D).
   async copyItem (fixture: string, hotkey = 'Ctrl + D') {
-    const text = fixture.includes('\n') ? fixture : fixtureText(fixture)
+    const text = fixture.includes('\n') ? fixture : fixtureText((siteDir && SITE_ITEMS[fixture]) || fixture)
     this.app.hoverItem(text)
+    this.siteItem.item = text
     // The price check picks the instant card or the window when the key is
     // pressed, from the poe.ninja prices it has then. Pressed while the boot's
     // download is still running, it opens the window (the instant card flakes
@@ -436,6 +454,22 @@ export class Overlay {
   // have drawn (price-check/warm-check.ts) and are taken down again.
   async priceCheckReady () {
     await this.page.locator('[data-wm-type="price-check"][data-price-ready]').waitFor({ state: 'attached', timeout: 20_000 })
+  }
+
+  // Search (Ctrl + Space) has what lands after it first opens: poe.ninja's
+  // prices in PoE 1 (up to a second after a boot, priced rows go on top), its
+  // own answers in PoE 2. A row hovered before then slides away or is replaced
+  // under the mouse, and its tooltip closes or becomes the next row's.
+  async searchReady (game: 'poe1' | 'poe2') {
+    if (game === 'poe2') {
+      // Every answer's chunk is in: plain item rows turn into cards then. (No wait for prices: without routePoe2 there are none.)
+      await this.page.locator('[data-poe2-answers]').waitFor({ state: 'attached', timeout: 15_000 })
+    } else await this.searchPrices()
+  }
+
+  // Search's list has the prices: 'none' comes first, once they're downloaded.
+  async searchPrices () {
+    await expect(this.page.locator('[data-price-state]')).toHaveAttribute('data-price-state', /^(fresh|aging|stale)$/, { timeout: 15_000 })
   }
 
   // Waits for the short UI motions (rows falling in, a tab page sliding) to
@@ -489,14 +523,14 @@ export class Overlay {
     await this.moveMouse(x, y)
     this.app.pressMouse(x, y)
     this.app.releaseMouse()
-    await this.moveMouse(1000, 900)
+    await this.moveMouse(300, 500)
   }
 
   async clickDockIconAndLeave (moduleId: string) {
     const box = await this.dockIcon(moduleId).boundingBox()
     if (!box) throw new Error(`Dock icon ${moduleId} is not on screen`)
     this.app.pressMouse(Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2))
-    this.app.moveMouse(1000, 900)
+    this.app.moveMouse(300, 500)
   }
 }
 
@@ -508,6 +542,11 @@ function layoutBaseline () {
 
 // A temp folder for a test or a spec file, removed when its worker ends.
 const madeDirs: string[] = []
+// A boot patch that opens a window every config already has (a seed would place a second one).
+export const openWindow = (wmType: string) => (config: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+  config.widgets.find((w: { wmType: string }) => w.wmType === wmType).wmWants = 'show'
+}
+
 export function tempDir (prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
   madeDirs.push(dir)
@@ -551,8 +590,8 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
     }
     fakeApp.requests.length = 0
     expect(overlay.errors, 'errors in the overlay page').toEqual([])
-    // Guy's rule: an item named on screen shows the item tooltip on hover.
-    // Put v-item-tip (or WItemRow) on its row; see tip-audit.ts for the rare
+    // An item named on screen shows the item tooltip on hover. Put
+    // v-item-tip (or WItemRow) on its row; see tip-audit.ts for the rare
     // name that rightly has none.
     const gaps = (await overlay.tipGaps()).map(g => `${g.name} — in ${g.widget ?? 'the page'}: ${g.where}`)
     expect(gaps, 'items shown without the item tooltip (testing/e2e/tip-audit.ts)').toEqual([])
@@ -574,6 +613,13 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
     await fakeApp.signOut()
   }
 })
+
+// Settings › All modules is open: signs in to the test's pathofexile.com from
+// Net worth's row (`site.reply` answers /my-account as Tester#1234).
+export async function signInStash (settings: Locator) {
+  await settings.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(settings.getByText('Signed in as Tester#1234')).toBeVisible()
+}
 
 // Presses a price check's Search without moving the mouse. The mouse coming
 // onto the Search row from the filters searches at once (hover to search), so

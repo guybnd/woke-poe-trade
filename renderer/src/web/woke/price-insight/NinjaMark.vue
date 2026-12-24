@@ -1,7 +1,7 @@
 <template>
-  <!-- woke: poe.ninja's mark on the price check (WOKEPOET-933, Guy's pick A): the source
-       is named once, by this icon; its hover says the name. Drawn as poe.ninja's own
-       ninja face (Guy, 14 Dec), only ever beside poe.ninja's data or a link to its page. -->
+  <!-- woke: poe.ninja's mark on the price check: the source is named once, by this icon; its
+       hover says the name. Drawn as poe.ninja's own ninja face, only ever beside poe.ninja's
+       data or a link to its page. -->
   <svg :class="$style.mark" viewBox="0 0 32 32" role="img" aria-label="poe.ninja" data-ninja-face>
     <circle cx="16" cy="16" r="15" fill="#0b0b0b" stroke="#3a3a3a" stroke-width="1" />
     <path d="M3.5 12.5 L28.5 9.5 L28.5 17.5 L3.5 19.5 Z" fill="#f2f2f2" />

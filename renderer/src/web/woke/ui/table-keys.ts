@@ -1,4 +1,4 @@
-// The same keys in every table and list (pick A, WOKEPOET-917):
+// The same keys in every table and list:
 //   /            the table's filter box (a table without one shows one)
 //   ↑ ↓          move the row selection; Enter does what a click on the row does
 //   Shift ← →    step the time window, where the table has one

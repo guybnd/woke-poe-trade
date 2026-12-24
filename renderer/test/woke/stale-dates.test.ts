@@ -1,6 +1,6 @@
 // Hand-set patch and league facts go stale each league and nothing else
-// flags them (Guy's pick, 2026-11-26). These fail on purpose once a date has
-// passed, so the next league's bump isn't forgotten.
+// flags them. These fail on purpose once a date has passed, so the next
+// league's bump isn't forgotten.
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

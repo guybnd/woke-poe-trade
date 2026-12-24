@@ -1,7 +1,7 @@
-// Guy's Boss runs polish picks (2026-12-20), PoE 1 and PoE 2 (here in poe2/
-// so it may read PoE 2's boss table): the Drops tab's notes as chips
-// (b1), a glyph per chance source (b2), the Luck check bar (b3), the
-// settable Run time / Fragments a kill steps (b4) and kill icons (b5).
+// Guy's Boss runs polish picks, PoE 1 and PoE 2 (here in poe2/ so it may
+// read PoE 2's boss table): the Drops tab's notes as chips (b1), a glyph
+// per chance source (b2), the Luck check bar (b3), the settable Run time /
+// Fragments a kill steps (b4) and kill icons (b5).
 import { describe, expect, it } from 'vitest'
 import { BOSSES } from '@/web/woke/boss-runs/bosses'
 import { OWN_RATE_KILLS, evaluateBoss, priceResolver } from '@/web/woke/boss-runs/calc'

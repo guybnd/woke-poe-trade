@@ -1,9 +1,9 @@
-// The drop corpus (WOKEPOET-859, Guy's pick A on the NeverSink gap page):
-// real PoE 1 drops, from Guy's stash, his trade sales and the item fixtures,
-// each with the step it should land on. The real filter store builds the
-// filter a fresh profile gets (our own filter, Regular, Loot and Equipment
-// on, the safety net on) over a frozen price snapshot, saves it, and every
-// drop goes through the file the game would read.
+// The drop corpus (Guy's pick A on the NeverSink gap page): real PoE 1
+// drops, from Guy's stash, his trade sales and the item fixtures, each with
+// the step it should land on. The real filter store builds the filter a
+// fresh profile gets (our own filter, Regular, Loot and Equipment on, the
+// safety net on) over a frozen price snapshot, saves it, and every drop goes
+// through the file the game would read.
 //
 // A drop on another step fails with its name: either the filter broke, or
 // the change was meant and the drop's `expect` in
@@ -27,7 +27,8 @@ import { loadOwnTables } from '@/web/woke/loot-filter/own-lists'
 import { loadCardFacts } from '@/web/woke/loot-filter/card-facts'
 import { loadAffixTable } from '@/web/woke/loot-filter/id-mods'
 import { clusterPrices } from '@/web/woke/loot-filter/cluster-ninja'
-import { scaled, stacksFor } from '@/web/woke/loot-filter/currency-weights'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor } from '@/web/woke/loot-filter/loot-steps'
 import { readClusterLines } from '@/web/woke/loot-filter/cluster-prices'
 import { loadGameData } from '../helpers/game-data'
 import { fakeHost } from '../helpers/filter-host'

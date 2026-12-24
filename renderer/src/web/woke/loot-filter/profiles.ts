@@ -1,5 +1,5 @@
-// Named filter profiles: several whole filters (source, strictness, your
-// changes, rules, presets, price moves) in one editor, each saved to its own
+// Named filter profiles: several whole filters (strictness, your changes,
+// rules, presets) in one editor, each saved to its own
 // .filter file. The profile in use keeps its settings on the widget itself, so
 // everything else reads them as before; the others wait here as copies.
 import { toRaw } from 'vue'
@@ -9,12 +9,12 @@ import { cleanProfileName, PROFILE_NAME_MAX, initLootFilterWidget, normalizeLoot
 export type { FilterProfile }
 
 // What belongs to one profile. Everything else (hotkeys, folder, reload
-// behaviour, notices, the rule list's view) is shared.
+// behaviour, notices) is shared.
 export const PROFILE_KEYS = [
-  'sourceName', 'sourceOnline', 'sourceTitle', 'saveMode', 'edits', 'lastVersion',
-  'buildRules', 'savedBuildSig', 'savedExtraSig', 'savedClusterSig', 'savedLootSig', 'savedDefaultsSig', 'savedUserSig', 'savedSourceHash', 'savedSettings', 'savedStepTs', 'savedLevel', 'savedPricesAt', 'savedPricesLeague', 'noApp',
+  'sourceName', 'sourceOnline', 'sourceTitle', 'saveMode', 'edits',
+  'buildRules', 'savedBuildSig', 'savedExtraSig', 'savedLootSig', 'savedDefaultsSig', 'savedUserSig', 'savedSettings', 'savedStepTs', 'savedLevel', 'savedPricesAt', 'savedPricesLeague', 'noApp',
   'priceTiers', 'safetyNet', 'neversink', 'ownBase', 'strictAuto', 'rules', 'presets',
-  'healthDismissed', 'netDismissed'
+  'netDismissed'
 ] as const satisfies ReadonlyArray<keyof LootFilterWidget>
 
 export type ProfileKey = typeof PROFILE_KEYS[number]
@@ -53,7 +53,9 @@ export function profileFile (w: LootFilterWidget, p: FilterProfile): string {
   const d = p.data ?? {}
   return outputName({
     sourceName: d.sourceName ?? '',
-    saveMode: d.saveMode ?? 'copy',
+    // Not on our own filter yet: switching to it moves it there, and it never
+    // saves over its source again (widget.ts landOnOwnFilter).
+    saveMode: d.ownBase ? d.saveMode ?? 'copy' : 'copy',
     sourceOnline: d.sourceOnline ?? false,
     sourceTitle: d.sourceTitle ?? '',
     neversink: d.neversink,
@@ -90,21 +92,19 @@ export function blankProfileData (w: LootFilterWidget): ProfileData {
   // A new profile starts with the Loot and Equipment tabs on.
   fresh.presets.currency.on = true
   fresh.presets.weights.on = true
-  // On the same source as the profile it's made beside.
+  // On the same start as the profile it's made beside.
   fresh.ownBase = w.ownBase
   fresh.sourceName = w.sourceName
   fresh.sourceOnline = w.sourceOnline
   fresh.sourceTitle = w.sourceTitle
-  fresh.neversink = { ...clone(toRaw(w.neversink)), prevVersion: null }
+  fresh.neversink = clone(toRaw(w.neversink))
   const data = snapshotProfile(fresh)
   // Never saved: nothing to compare against yet.
   delete data.savedBuildSig
   delete data.savedExtraSig
-  delete data.savedClusterSig
   delete data.savedLootSig
   delete data.savedDefaultsSig
   delete data.savedUserSig
-  delete data.savedSourceHash
   delete data.savedSettings
   delete data.savedStepTs
   delete data.savedLevel
@@ -119,11 +119,9 @@ export function addProfile (w: LootFilterWidget, name: string, from: 'copy' | 'b
   const data = from === 'copy' ? snapshotProfile(w) : blankProfileData(w)
   // Its own file has never been written: it saves once you switch to it, and
   // reads unsaved until then.
-  delete data.savedSourceHash
   delete data.savedBuildSig
   delete data.savedExtraSig
   delete data.savedUserSig
-  delete data.savedClusterSig
   delete data.savedLootSig
   delete data.savedDefaultsSig
   delete data.savedSettings
@@ -133,7 +131,7 @@ export function addProfile (w: LootFilterWidget, name: string, from: 'copy' | 'b
   delete data.savedPricesLeague
   delete data.noApp
   if (from === 'copy') {
-    // Saved copies don't overwrite the source: the copy writes its own file.
+    // The copy writes its own file.
     data.saveMode = 'copy'
   }
   const p: FilterProfile = { id: nextId(w), name: cleanProfileName(name), data }

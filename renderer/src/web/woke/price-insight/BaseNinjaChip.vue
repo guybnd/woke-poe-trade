@@ -1,6 +1,6 @@
 <template>
   <!-- woke: poe.ninja's price of this item's base (base type, item level, influence), free on open.
-       A click runs the roll strip's Base step for live listings (Guy's pick D, 2026-11-28). -->
+       A click runs the roll strip's Base step for live listings. -->
   <button v-if="row" type="button" :class="$style.chip" data-base-ninja
     :title="title" @click="emit('search')">
     <span :class="$style.label">Base</span>

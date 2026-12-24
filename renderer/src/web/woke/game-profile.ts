@@ -29,7 +29,7 @@ export interface GameProfile {
   // readers parse, or null to drop it. PoE 1: as is. PoE 2: as is too, until
   // a log reader is ported and finds a line that differs.
   logLine: (line: string) => string | null
-  // Where a session's profit comes from (Session analytics, Session story):
+  // Where a session's profit comes from (Sessions):
   // Net worth's stash reads, or your trade site sales where the game has no
   // stash reader (PoE 2: analytics/poe2/sales-income.ts).
   income: 'stash' | 'sales'

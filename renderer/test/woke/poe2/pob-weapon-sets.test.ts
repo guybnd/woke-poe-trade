@@ -122,7 +122,7 @@ describe("PoE 2's full gem tooltip", () => {
   const gems = (JSON.parse(fs.readFileSync(path.join(POE2_DATA, 'gem-levels.json'), 'utf8')) as { gems: Record<string, Poe2GemLevels> }).gems
   const lines = (m: { sections: Array<Array<Array<{ text: string }>>> }) => m.sections.flat().map(l => l.map(p => p.text).join(''))
 
-  // Guy (17 Dec): the header shows the skill's own icon (Sunder's slashes), not the gem's orb.
+  // The header shows the skill's own icon (Sunder's slashes), not the gem's orb.
   it("heads Sunder with its skill icon, as the game's skill tooltip", () => {
     const icon = poe2GemTip('Sunder', text.gem('Sunder')!, { levels: gems.Sunder }).icon
     expect(icon).toBe('/images/poe2-skill-icons/Sunder.webp')
@@ -131,7 +131,7 @@ describe("PoE 2's full gem tooltip", () => {
     expect(separatorArt('gem-s', { poe2: false })).not.toContain('skill-divider')
   })
 
-  // Guy (17 Dec): the game's skill tooltip has the skill's picture top right.
+  // The game's skill tooltip has the skill's picture top right.
   it("gives Sunder the game's skill picture, and a gem without one (Incendiary Shot) none", () => {
     const art = poe2GemTip('Sunder', text.gem('Sunder')!, { levels: gems.Sunder }).skillArt
     expect(art).toBe('/images/poe2-gem-art/Sunder.webp')
@@ -139,8 +139,8 @@ describe("PoE 2's full gem tooltip", () => {
     expect(poe2GemTip('Incendiary Shot', text.gem('Incendiary Shot')!, { levels: gems['Incendiary Shot'] }).skillArt).toBeUndefined()
   })
 
-  // Guy (17 Dec): the game shows each tab's own Attack Damage; Sunder's
-  // Shockwave hits for less than its Wave.
+  // The game shows each tab's own Attack Damage; Sunder's Shockwave hits
+  // for less than its Wave.
   it("gives each of Sunder's tabs its own Attack Damage", () => {
     const tip = poe2GemTip('Sunder', text.gem('Sunder')!, { levels: gems.Sunder, variant: '10' })
     expect(lines(tip)).toContain('Attack Damage: 329%')
@@ -166,7 +166,7 @@ describe("PoE 2's full gem tooltip", () => {
     // Every PoE 2 gem tooltip names the uncut gem that makes it: a corner badge, and the same sentence as a dim line.
     expect(tip.source).toEqual({ text: 'Uncut Skill Gem', item: 'Uncut Skill Gem', level: 13, title: 'Cut from an Uncut Skill Gem of level 13 or higher' })
     expect(all).toContain('Cut from an Uncut Skill Gem of level 13 or higher')
-    // GGG's recommended supports are left out (Guy: redundant).
+    // GGG's recommended supports are left out (redundant).
     expect(all.join('\n')).not.toMatch(/Recommended supports/)
     expect(all.join('\n')).not.toMatch(/Numbers at level/)
   })
@@ -182,7 +182,7 @@ describe("PoE 2's full gem tooltip", () => {
     expect(gems['Blade Vortex'].quality).toBe('+2 Hits before disintegrating')
     const all = lines(poe2GemTip('Incendiary Shot', text.gem('Incendiary Shot')!, { levels: gems['Incendiary Shot'], variant: '5' }))
     const q = all.indexOf('Additional Effects From 20% Quality:')
-    // A short dim heading, the line in the game's mod blue (Guy, 13 Dec, pick B).
+    // A short dim heading, the line in the game's mod blue.
     expect(all.slice(q, q + 4)).toEqual([
       'Additional Effects From 20% Quality:',
       '+15% increased Ignite duration for each Fragment in a single hit',
@@ -215,8 +215,8 @@ describe("PoE 2's full gem tooltip", () => {
     expect(all.join('\n')).not.toMatch(/\+5% of;/)
     // Blade Vortex: "Blades: ... against" / "Normal and Magic monsters" is one line.
     expect(gems['Blade Vortex'].static).toContain('Blades: Blades disintegrate 65% slower against Normal and Magic monsters')
-    // Viper Strike (Guy's screenshot): "30%" / "less damage" is one line, and its
-    // Hidden set shows only what differs from the stab, not a "Hidden:" copy of each line.
+    // Viper Strike: "30%" / "less damage" is one line, and its Hidden set shows only what
+    // differs from the stab, not a "Hidden:" copy of each line.
     const viper = gems['Viper Strike'].static!
     expect(viper).toContain('While Dual Wielding, both weapons Hit separately with 30% less damage')
     expect(viper.filter(l => l.startsWith('Hidden: '))).toEqual(['Hidden: +0.8 metres to Melee Strike Range'])
@@ -243,7 +243,7 @@ describe("PoE 2's full gem tooltip", () => {
     expect(fb('40').join('\n')).not.toMatch(/Numbers at level/)
   })
 
-  // Review (12 Dec): a Hidden set's copy of a per-level line showed twice.
+  // Review: a Hidden set's copy of a per-level line showed twice.
   it('shows no Hidden copy of a line at any level', () => {
     for (const n of ['Viper Strike', 'Ice Nova', 'Permafrost Bolts', 'Shadow Assault']) {
       for (const [l, row] of Object.entries(gems[n].levels ?? {})) {
@@ -262,7 +262,7 @@ describe("PoE 2's full gem tooltip", () => {
     expect(lines(poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast, variant: '1' })).some(l => l.startsWith('Attack'))).toBe(false)
   })
 
-  // Guy (17 Dec): Earthshatter's tooltip in the game has Slam and Explosion tabs.
+  // Earthshatter's tooltip in the game has Slam and Explosion tabs.
   it("shows a skill's stat sets as the game's tabs", () => {
     const m = poe2GemTip('Earthshatter', text.gem('Earthshatter')!, { levels: gems.Earthshatter, variant: '18' })
     expect(m.tabs?.list.map(t => t.name)).toEqual(['Slam', 'Explosion'])
@@ -287,9 +287,9 @@ describe("PoE 2's full gem tooltip", () => {
     expect(gems.Earthshatter.weapons).toEqual(['One Hand Mace, Two Hand Mace'])
   })
 
-  // Guy's Rapid Attacks III (12 Dec): a gem Ctrl+Space offers with only its
-  // name and description. Every PoE 2 gem the app lists must have the game's
-  // numbers and the wiki's text; a 0.5 gem 1.0 removed is marked gone instead.
+  // Guy's Rapid Attacks III: a gem Ctrl+Space offers with only its name and
+  // description. Every PoE 2 gem the app lists must have the game's numbers
+  // and the wiki's text; a 0.5 gem 1.0 removed is marked gone instead.
   it('has full tooltip data for every PoE 2 gem the app lists', () => {
     const items = fs.readFileSync(path.join(POE2_DATA, 'en/items.ndjson'), 'utf8').split('\n').filter(Boolean)
       .map(l => JSON.parse(l) as { name: string, namespace: string, gone?: boolean })
@@ -312,7 +312,7 @@ describe("PoE 2's full gem tooltip", () => {
     expect(gems['Rapid Attacks II']).toBeTruthy()
   })
 
-  // Review (12 Dec): "Level 1" for a gem cut only from a level 13 uncut gem.
+  // Review: "Level 1" for a gem cut only from a level 13 uncut gem.
   it('with no level asked, starts at the lowest level the gem can be', () => {
     const tip = poe2GemTip('Flameblast', text.gem('Flameblast')!, { levels: gems.Flameblast })
     expect(tip.level).toEqual({ at: 13, min: 13, max: 40 })
@@ -326,7 +326,7 @@ describe("PoE 2's full gem tooltip", () => {
     expect(lines(daze).some(l => l.startsWith('Level:'))).toBe(false)
     // The uncut gem chip names that gem, for its art and tooltip.
     expect(tip.source?.item).toBe('Uncut Skill Gem')
-    // A support: the Uncut Support Gem at its tier (Guy's example, Magnified Area I and II).
+    // A support: the Uncut Support Gem at its tier (Magnified Area I and II).
     expect(poe2GemTip('Magnified Area I', text.gem('Magnified Area I')!).source).toMatchObject({ text: 'Uncut Support Gem', item: 'Uncut Support Gem', level: 1 })
     expect(poe2GemTip('Magnified Area II', text.gem('Magnified Area II')!).source?.level).toBe(3)
     // The badge's sentence also shows as a dim line in the body, since the hover tooltip can't show its title.

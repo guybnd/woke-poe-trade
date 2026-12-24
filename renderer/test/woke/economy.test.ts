@@ -188,7 +188,7 @@ describe('league mechanics', () => {
       for (const g of m.groups) {
         if (g.types?.includes('Incubator')) empty.push(`${m.id}: ${g.label}`)
         // 3.30's Wickerman trophies reach the item data with the launch-day
-        // trade-site patch (WOKEPOET-154); drop this once they're in.
+        // trade-site patch; drop this once they're in.
         if (m.id === 'covens' && ![...names].some(n => n === "Sirus' Head")) continue
         if (g.match && ![...names].some(n => g.match!.test(n))) empty.push(`${m.id}: ${g.label}`)
       }
@@ -214,7 +214,7 @@ describe('league mechanics', () => {
     expect(rows.map(r => [r.item.name, r.chaos])).toEqual([['Replica Mail', 300], ['Replica Robe', 40]])
   })
 
-  // poe.ninja's own list, as the live feed sends it (Allflame, 2026-11-05).
+  // poe.ninja's own list, as the live feed sends it (Allflame).
   const artifacts: PriceItem[] = [
     { type: 'Artifact', name: 'Burial Medallion', variant: '', chaos: 1, d7: 2.8 },
     { type: 'Artifact', name: 'Astragali', variant: '', chaos: 0.07 },

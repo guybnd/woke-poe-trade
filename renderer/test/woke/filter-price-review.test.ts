@@ -1,14 +1,15 @@
-// Review price moves (step-hold.ts, Guy 2026-12-15): an optional mode where a
-// price that would move a Loot item to other steps waits on the Prices tab
-// until you Apply or Keep it. Run with a PoE 1 card and a PoE 2 omen.
+// Review price moves (step-hold.ts): an optional mode where a price that
+// would move a Loot item to other steps waits on the Prices tab until you
+// Apply or Keep it. Run with a PoE 1 card and a PoE 2 omen.
 import { describe, it, expect, afterAll } from 'vitest'
-import { defaultCurrency, scaled, stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem, CurrencySettings } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor, stepOfPile, stepStarts } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
+import type { CurrencySettings } from '@/web/woke/loot-filter/currency-settings'
 import { HOLD_JUMP, HOLD_MS, answerReview, heldTitle, holdKey, holdSteps, normalizeHold, withHold } from '@/web/woke/loot-filter/step-hold'
 import type { StepHold } from '@/web/woke/loot-filter/step-hold'
-import { normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
-import { stepChanges } from '@/web/woke/loot-filter/history-words'
 
 afterAll(() => { lootGame.value = 'poe1' })
 
@@ -127,12 +128,3 @@ for (const { game, item } of GAMES) {
     })
   })
 }
-
-describe('review price moves in History', () => {
-  it('turning it on reads as a change on the Prices chip', () => {
-    const before = { presets: { currency: { ...defaultCurrency(), on: true } } }
-    const after = { presets: { currency: { ...defaultCurrency(), on: true, review: true as const } } }
-    const changes = stepChanges(before as never, after as never)
-    expect(changes).toContainEqual(expect.objectContaining({ tab: 'prices', what: 'price moves', from: 'Automatic', to: 'Review first' }))
-  })
-})

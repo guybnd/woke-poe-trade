@@ -1,4 +1,4 @@
-// Gear lists in Ctrl+Space, PoE 1 and PoE 2 alike (Guy's picks, 17 Dec):
+// Gear lists in Ctrl+Space, PoE 1 and PoE 2 alike:
 //
 //   "crossbow bases", "bases for boots": every base of that class, highest
 //     level first, with its damage or defences, implicits and uniques on it.

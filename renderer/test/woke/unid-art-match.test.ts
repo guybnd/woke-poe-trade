@@ -1,8 +1,14 @@
 // Guessing an unidentified unique from its art (main/src/woke/unid-art-match.ts).
 import { describe, expect, it } from 'vitest'
-import { makeTemplate, rankByArt, cropSquare, CELL, type Candidate, type Rgba } from '../../../main/src/woke/unid-art-match'
+import { makeTemplate, prepareShot, cellPxFor, scoreCandidate, finishGuess, cropSquare, CELL, type Candidate, type Rgba } from '../../../main/src/woke/unid-art-match'
 
 const SIZE = 47
+
+// Every candidate in one go; the app scores them a few at a time (unid-art.ts).
+function rankByArt (shot: Rgba, cellPx: number, candidates: Candidate[], cells = { w: 1, h: 1 }) {
+  const prepared = prepareShot(shot, cellPx, cellPxFor(cells.w, cells.h))
+  return finishGuess(candidates, candidates.map(c => scoreCandidate(prepared, c.template)), cells)
+}
 
 // A 47 px icon: a coloured shape on a see-through ground.
 function icon (paint: (x: number, y: number) => [number, number, number] | null): Rgba {

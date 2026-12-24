@@ -96,7 +96,7 @@ const file = liveJson<WaystoneData>('poe2/waystone-mods.json', undefined, {
   orNull: true,
   use: d => { waystoneData.value = d; waystoneFailed.value = false },
   // A failed read is tried again on the next ask; the tabs show it failed
-  // and offer Try again (map mods polish, pick A).
+  // and offer Try again (map mods polish).
   failed: () => { waystoneFailed.value = true },
   // A read in flight when the data changes is dropped: read again, or the tab
   // would wait for it forever.

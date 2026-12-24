@@ -1,8 +1,7 @@
 // The Taming (PoE 2) after another price check kept that item's name, mods,
-// item level and quality (Guy, 2026-12-19). Its Wind Skills lines are a stat
-// whose every wording in the data is a fixed-value one ("value": 0), so a
-// rolled 31% matched none and building the mod rows threw. The rows must build
-// in both games.
+// item level and quality. Its Wind Skills lines are a stat whose every wording
+// in the data is a fixed-value one ("value": 0), so a rolled 31% matched none
+// and building the mod rows threw. The rows must build in both games.
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { useGameReader } from '@/parser/Parser'

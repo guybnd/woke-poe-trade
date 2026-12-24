@@ -1,24 +1,9 @@
 // Helpers shared by the "saved list" modules (regex library, trade searches).
 
-export interface Categorized {
-  category: string
-}
-
 export function matchesQuery (fields: string[], query: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true
   return fields.some(field => field.toLowerCase().includes(q))
-}
-
-export function groupByCategory<T extends Categorized> (entries: T[]): Array<{ category: string, entries: T[] }> {
-  const groups = new Map<string, T[]>()
-  for (const entry of entries) {
-    const key = entry.category.trim() || 'Uncategorized'
-    const list = groups.get(key)
-    if (list) list.push(entry)
-    else groups.set(key, [entry])
-  }
-  return Array.from(groups, ([category, entries]) => ({ category, entries }))
 }
 
 export function nextId (entries: Array<{ id: number }>): number {

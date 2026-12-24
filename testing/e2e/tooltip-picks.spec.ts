@@ -1,6 +1,6 @@
-// Tooltip picks (Guy, 20 Dec): with Alt held, a listing's defence and damage
-// numbers break down into base, flat, increased and quality; two kept
-// tooltips dropped together compare, the lines the other lacks lit. Both games.
+// Tooltip picks: with Alt held, a listing's defence and damage numbers break
+// down into base, flat, increased and quality; two kept tooltips dropped
+// together compare, the lines the other lacks lit. Both games.
 import { readFileSync } from 'fs'
 import type { Locator, Page } from '@playwright/test'
 import { test, expect, pressSearch, pressButton } from './harness'
@@ -79,6 +79,7 @@ test('PoE 2: Alt over Morior Invictus Armour works back to its 182 base', async 
   await overlay.copyItem(poe2Item('MoriorInvictus'))
   const panel = overlay.widget('price-check')
   const search = panel.getByRole('button', { name: 'Search', exact: true })
+  await expect(search.or(panel.locator('[data-listing-count]')).first()).toBeVisible(SLOW)
   if (await search.isVisible()) await pressButton(search)
   await expect.poll(() => trade.fetches.length, SLOW).toBeGreaterThan(0)
   const rows = panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')
@@ -104,6 +105,7 @@ async function palette (overlay: Overlay, game: 'poe1' | 'poe2') {
     if (!await box.isVisible()) await overlay.pressHotkey('Ctrl + Space')
     await expect(box).toBeFocused({ timeout: 1000 })
   }).toPass({ timeout: 15_000 })
+  await overlay.searchReady(game)
   return { panel, box }
 }
 

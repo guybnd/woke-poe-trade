@@ -1,10 +1,12 @@
-// Strictness as a min price per inventory slot (Guy's pick F1, 2026-11-29):
-// 0.05 · 0.1 · 0.2 · 0.42 · 0.9 · 1.9 · 4c a slot from Soft to Uber plus;
-// Normal, Decent, Big and Tink stay at the ruler's prices on every level.
+// Strictness as a min price per inventory slot: 0.05 · 0.1 · 0.2 · 0.42 ·
+// 0.9 · 1.9 · 4c a slot from Soft to Uber plus; Normal, Decent, Big and
+// Tink stay at the ruler's prices on every level.
 import { describe, it, expect } from 'vitest'
-import { SLOT_FLOOR, defaultCurrency, scaled, slotFollows, slotMult, slotWeight, slotsOf, stacksFor } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
-import { normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { SLOT_FLOOR, scaled, slotMult } from '@/web/woke/loot-filter/loot-strictness'
+import { defaultCurrency, normalizeCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { slotFollows } from '@/web/woke/loot-filter/currency-migrate'
+import { slotWeight, slotsOf, stacksFor } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 import { mergeParts } from '@/web/woke/loot-filter/share-parts'
 import { defaultPresets, normalizePresets } from '@/web/woke/loot-filter/presets'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'

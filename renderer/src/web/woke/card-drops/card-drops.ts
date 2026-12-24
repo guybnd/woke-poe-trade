@@ -80,7 +80,7 @@ export function oneInText (n: number): string {
 
 // A short line under the maps: "Area level 75+ · 1 in 121k stacked decks".
 // The share is of stacked-deck draws (drop weights), not a drop rate in maps:
-// "cards" read as one card in so many map drops (Guy, 2026-11-29).
+// "cards" read as one card in so many map drops.
 export function factLine (f: CardDropFacts): string {
   if (f.disabled) return 'No longer drops'
   const parts: string[] = []
@@ -159,12 +159,12 @@ export function mapTip (data: CardDropData, map: string, price: (card: string) =
   }
 }
 
-// How likely a card from a map is to be a given card (Guy's pick, veteran
-// review 2026-11-24): the card's drop weight over the total weight of the
-// cards Divcord lists for that map. Cards Divcord ties to no map (bosses,
-// league content, unverified ones) are left out, so this ranks a map's own
-// cards against each other; it is not a drop rate. Cards with no weight are
-// left out too.
+// How likely a card from a map is to be a given card (veteran review
+// 2026-11-24): the card's drop weight over the total weight of the cards
+// Divcord lists for that map. Cards Divcord ties to no map (bosses, league
+// content, unverified ones) are left out, so this ranks a map's own cards
+// against each other; it is not a drop rate. Cards with no weight are left
+// out too.
 
 export interface PoolCard { name: string, weight: number }
 export interface MapPool { cards: PoolCard[], total: number }
@@ -218,8 +218,8 @@ export function mapsByChance (data: CardDropData, card: string, maps: DropMap[])
     .map(({ name, label, tier, oneIn }) => ({ name, label, tier, oneIn }))
 }
 
-// The hover on a "1 in 22": what the number means, for that map (Guy's
-// pick c1: the meaning moved from the source line into this tip).
+// The hover on a "1 in 22": what the number means, for that map (the
+// meaning moved from the source line into this tip).
 export const chanceWords = (oneIn: number, map?: string) =>
   `${oneInText(oneIn)}: how many of ${map ? `${map}'s` : "this map's"} own cards it takes, on average, to get this one (by drop weight)`
 

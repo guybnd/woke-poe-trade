@@ -1,7 +1,9 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import { alwaysCount, alwaysLists, byPage, mineIn, resetAlways, setItemStep, setSectionMode } from '@/web/woke/loot-filter/always-on'
-import { defaultCurrency, sectionMode } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
+import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
+import { sectionMode } from '@/web/woke/loot-filter/loot-sections'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
+import { lootGame } from '@/web/woke/loot-filter/loot-game'
 
 const item = (name: string, cat: string, more: Partial<CurrencyItem> = {}) => ({ name, cat, chaos: 1, full: 20, est: false, type: 'currency', cls: 'Stackable Currency', ...more }) as CurrencyItem
 
@@ -90,5 +92,30 @@ describe('Always on: inline changes (2C)', () => {
     expect(c.items['Divine Orb']).toEqual({ price: 100 })
     setItemStep(c, 'Portal Scroll', 0)
     expect(c.items['Portal Scroll']).toEqual({ step: 0 })
+  })
+})
+
+describe('Always on: a section named once', () => {
+  const rowsOf = (l: ReturnType<typeof alwaysLists>, cat: string) => l.shown.flatMap(g => g.rows).filter(r => r.cat === cat)
+  afterEach(() => { lootGame.value = 'poe1' })
+
+  it('PoE 2: Lineage supports are one row, with their floor on it', () => {
+    lootGame.value = 'poe2'
+    const items = ["Uul-Netol's Embrace", "Seraph's Heart"].map(n => item(n, 'gemlineage2', { floor: 3, type: 'gems' }))
+    const rows = rowsOf(alwaysLists(defaultCurrency(), items), 'gemlineage2')
+    expect(rows.map(r => [r.key, r.step])).toEqual([['sec:gemlineage2', 3]])
+    expect(rows[0].why).toBe('Always by default · 2 items · at least Decent')
+  })
+
+  it('PoE 1: a section you set Always takes its floor in; a floor on some rows is only told', () => {
+    lootGame.value = 'poe1'
+    const c = defaultCurrency()
+    c.catMode = { uniqlinks: 'always' }
+    const items = [item('Any unique, 6-link', 'uniqlinks', { floor: 4 }), item('Tabula Rasa', 'uniqlinks', { floor: 4 }), item('Any unique, 5-link', 'uniqlinks')]
+    const rows = rowsOf(alwaysLists(c, items), 'uniqlinks')
+    expect(rows.map(r => [r.key, r.step])).toEqual([['sec:uniqlinks', null]])
+    expect(rows[0].why).toBe('You set this section Always · 3 items · 2 rows at least Big')
+    // Not Always: the floor keeps its own row.
+    expect(rowsOf(alwaysLists(defaultCurrency(), items), 'uniqlinks').map(r => r.key)).toEqual(['floor:uniqlinks'])
   })
 })

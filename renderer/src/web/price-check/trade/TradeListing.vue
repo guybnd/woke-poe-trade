@@ -1,6 +1,6 @@
 <template>
   <div v-if="!error" class="layout-column min-h-0" :class="{ 'w-pc-results-stale': dim }" style="height: auto;">
-    <!-- woke: in the Search row, while the results are filtered here (Guy's pick C). -->
+    <!-- woke: in the Search row, while the results are filtered here. -->
     <teleport v-if="statusSlot && stale && list && narrow" :to="statusSlot">
       <span class="w-pc-status w-pc-status-local"
         :title="`Filtered from the ${loadedCount} listings already loaded, without a new search. They're still the cheapest that fit; the search found ${list.total}.`">
@@ -14,7 +14,7 @@
       {{ t(':legacy_bulk_xchg_msg') }}
     </div>
     <div v-show="!stale" class="w-pc-toolbar mb-2 flex pl-2">
-      <!-- woke: the count, said once: shown / found (Guy's pick A, 2026-12-19). The foot keeps only why rows are hidden. -->
+      <!-- woke: the count, said once: shown / found. The foot keeps only why rows are hidden. -->
       <span class="w-pc-matched w-pc-count mr-2" data-listing-count
         :data-found="list ? `${list.total}${list.inexact ? '+' : ''}` : undefined"
         :data-shown="list ? shownCount : undefined"
@@ -39,7 +39,7 @@
 <span v-if="currencyNote" class="ml-1">{{ currencyNote }}</span>
       </button>
       <!-- woke: the search found more than the 100 it handed back: search again from the
-           top price loaded, adding those listings (Guy's pick 2B, WOKEPOET-523). -->
+           top price loaded, adding those listings. -->
       <button v-if="canPricier || pricierNote" type="button" class="w-pc-bulk ml-1" data-pricier :disabled="fetching || !canPricier"
         :title="pricierTitle" @click="pricier">Pricier<span v-if="pricierNote" class="ml-1">{{ pricierNote }}</span></button>
       <!-- woke: a beast's listings with the Blood Altar keep mod only, from what's loaded (no search can ask for it). -->
@@ -47,7 +47,7 @@
         :class="{ invisible: !list, on: keepOnly }" :aria-pressed="keepOnly"
         title="Show only the loaded listings with a chance not to be consumed at the Blood Altar. The trade site can't search for this mod, so this filters the listings already loaded."
         @click="toggleKeepOnly"><i class="fas fa-recycle mr-1" />Keep only</button>
-      <!-- woke: the price check's own chips beside Bulk (a map's Exchange, WOKEPOET-523). -->
+      <!-- woke: the price check's own chips beside Bulk (a map's Exchange). -->
       <slot name="chips" />
       <div class="w-pc-grow flex-1"></div>
       <!-- woke: the price check's prefix / suffix caps, editing its live filters. -->
@@ -57,8 +57,8 @@
       <trade-links :class="{ invisible: !list }"
         :get-link="makeTradeLink" :suggest-name="suggestName" />
     </div>
-    <!-- woke: the trade site asked for a wait. The listings stay as they are, usable (Guy: "dont dim
-         the listings i may still want to interact with them"); at 0 it searches once by itself. -->
+    <!-- woke: the trade site asked for a wait. The listings stay as they are, usable ("dont dim the
+         listings i may still want to interact with them"); at 0 it searches once by itself. -->
     <div v-if="limitWait" class="w-pc-wait mb-2" role="status" data-trade-wait
       title="The trade site asked Woke to slow down. Searching again sooner makes the wait longer, so Woke searches again by itself when this reaches 0.">
       <div class="w-pc-wait-line">
@@ -72,8 +72,8 @@
       <span class="w-pc-wait-drain"><i :style="{ width: waitLeft }" /></span>
       <AllowanceWhy />
     </div>
-    <teleport v-if="improved && verdictSlot" :to="verdictSlot">
-      <!-- poe.ninja's mark (on the name line) and its chart; no price row (WOKEPOET-933). -->
+    <teleport v-if="verdictSlot" :to="verdictSlot">
+      <!-- poe.ninja's mark (on the name line) and its chart; no price row. -->
       <price-verdict
         :item="item"
         :insight="verdictInsight"
@@ -83,7 +83,7 @@
         :ninja-fits="ninjaFits" />
     </teleport>
     <div ref="scrollEl" class="w-pc-scroll layout-column overflow-y-auto overflow-x-hidden">
-      <table class="w-pc-table table-stripped w-full" :data-tour="improved ? 'listings' : undefined">
+      <table class="w-pc-table table-stripped w-full" data-tour="listings">
         <thead>
           <tr class="text-left">
             <th :class="[$style.tableHeading, 'text-right']">
@@ -98,11 +98,12 @@
             <th v-if="showItemLevel" :class="$style.tableHeading">
               <div class="px-2">{{ t(':item_level') }}</div>
             </th>
+            <!-- woke: a gem's list has two columns more beside its tags: closer together, or Listed is cut off. -->
             <th v-if="item.category === 'Gem'" :class="$style.tableHeading">
-              <div class="px-2">{{ t(':gem_level') }}</div>
+              <div class="px-1">{{ t(':gem_level') }}</div>
             </th>
             <th v-if="showQuality" :class="$style.tableHeading">
-              <div class="px-2">{{ t(':quality') }}</div>
+              <div :class="item.category === 'Gem' ? 'px-1' : 'px-2'">{{ t(':quality') }}</div>
             </th>
             <th v-if="showSockets" :class="$style.tableHeading" title="Sockets. Gold: all six linked. Blue: six sockets, not all linked.">
               <div class="px-2">Sockets</div>
@@ -148,13 +149,13 @@
           <template v-else>
             <tr v-for="row in rows" :key="row.key"
               :class="{
-                'w-pc-ignored': improved && row.dropped,
-                'w-pc-in-range': improved && inRange(row),
-                'w-pc-stale': improved && row.band === 'stale' && !row.dropped && !allStale,
+                'w-pc-ignored': row.dropped,
+                'w-pc-in-range': inRange(row),
+                'w-pc-stale': row.band === 'stale' && !row.dropped && !allStale,
                 'w-pc-same-seller': !!litSeller && row.lead.accountName === litSeller
               }"
               :style="sellerColour(row.lead) ? { '--w-seller': sellerColour(row.lead) } : undefined"
-              :title="improved && !row.lead.tipItem && !gemTip(row.lead) ? rowTitle(row) : undefined"
+              :title="!row.lead.tipItem && !gemTip(row.lead) ? rowTitle(row) : undefined"
               :data-item-tip="row.lead.tipItem || gemTip(row.lead) ? '' : undefined"
               @mouseenter="enterRow($event, row)"
               @mouseleave="leaveRow(row)"
@@ -166,15 +167,15 @@
                 <span class="w-pc-price">
                   <span class="w-pc-amount" :class="{ 'line-through': strikesAsk(row.lead.priceCurrency) }">{{ row.lead.priceAmount }}</span>
                   <img v-if="coinFor(row.lead.priceCurrency)" class="w-pc-coin" :src="coinFor(row.lead.priceCurrency)" :alt="row.lead.priceCurrency">
-                  <!-- woke: a short word after the coin, so an exalt never reads as a divine (Guy's compact pick B, Dec 12). -->
+                  <!-- woke: a short word after the coin, so an exalt never reads as a divine. -->
                   <span v-if="coinFor(row.lead.priceCurrency)" class="w-pc-unit w-pc-coin-word" data-coin-word>{{ COIN_WORD[row.lead.priceCurrency] }}</span>
                   <span v-else class="w-pc-unit">{{ row.lead.priceCurrency }}</span>
-                  <!-- woke: the price in your unit, dimmed, when the seller asked in another (Guy's pick listings A, 2026-12-19). -->
+                  <!-- woke: the price in your unit, dimmed, when the seller asked in another. -->
                   <!-- One slot on every row once any row has one, so the coins keep one edge. -->
                   <span v-if="anyYours" class="w-pc-unit w-pc-yours" :data-your-unit="yourUnit(row.lead) ? '' : undefined">{{ yourUnit(row.lead) }}</span>
                 </span>
               </td>
-              <td class="px-2">
+              <td :class="item.category === 'Gem' ? 'px-1' : 'px-2'">
                 <span class="w-pc-count">
                   <!-- woke: the hideout / stash icon first, so it stays in one place whatever the count. -->
                   <!-- woke: with any door in the list, the door and the count sit in a zone as wide as
@@ -197,9 +198,9 @@
                   <span v-else-if="anyIcon" class="w-pc-travel-gap" aria-hidden="true" />
                   <span v-if="showCountBar" class="w-pc-count-bar" :class="{ invisible: row.count < 2 }"><span :style="{ width: Math.round(row.count / maxCount * 100) + '%' }" /></span>
                   <!-- woke: the count keeps its slot on every row, so the tags after it line up. -->
-                  <span v-if="countSlot" class="w-pc-count-n"><template v-if="row.count >= countFrom"><span class="font-sans">×</span>{{ row.count }}</template></span>
+                  <span v-if="countSlot" class="w-pc-count-n"><template v-if="row.count > 1"><span class="font-sans">×</span>{{ row.count }}</template></span>
                   </span>
-                  <span v-if="improved && row.dropped && FIX_TAG[row.dropped]" class="w-pc-tag">{{ FIX_TAG[row.dropped] }}</span>
+                  <span v-if="row.dropped && FIX_TAG[row.dropped]" class="w-pc-tag">{{ FIX_TAG[row.dropped] }}</span>
                   <span v-if="row.lead.corrupted" class="w-pc-tag" :class="{ 'w-pc-tag-fit': anyTwice }" :data-fit="anyTwice ? 'Twice Corrupted' : undefined">{{ row.lead.twiceCorrupted ? 'Twice Corrupted' : 'Corrupted' }}</span>
                   <!-- woke: a beast's chance to survive the Blood Altar; the trade site can't filter by it. -->
                   <span v-if="beastKeep(row.lead) != null" class="w-pc-tag w-pc-tag-up" data-beast-keep
@@ -214,13 +215,13 @@
               </td>
               <td v-if="item.stackSize" class="px-2 text-right">{{ row.lead.stackSize }}</td>
               <td v-if="showItemLevel" class="px-2 whitespace-nowrap text-right">{{ row.lead.itemLevel }}</td>
-              <td v-if="item.category === 'Gem'" class="pl-2 whitespace-nowrap">{{ row.lead.level }}<span v-if="row.lead.corruptLevel" class="w-pc-corrupt-lvl" data-corrupt-level
+              <td v-if="item.category === 'Gem'" class="pl-1 whitespace-nowrap">{{ row.lead.level }}<span v-if="row.lead.corruptLevel" class="w-pc-corrupt-lvl" data-corrupt-level
                 :title="`${Number.parseInt(row.lead.level ?? '0', 10) - row.lead.corruptLevel} from the gem, +${row.lead.corruptLevel} from corruption`"> +{{ row.lead.corruptLevel }}</span></td>
-              <td v-if="showQuality" class="px-2 whitespace-nowrap text-blue-400 text-right">{{ row.lead.quality }}</td>
+              <td v-if="showQuality" class="whitespace-nowrap text-blue-400 text-right" :class="item.category === 'Gem' ? 'px-1' : 'px-2'">{{ row.lead.quality }}</td>
               <td v-if="showSockets && showColours" class="px-2 whitespace-nowrap w-pc-sockets" :title="socketSummary(row.lead.listedItem?.sockets).text"><span class="w-pc-sdots"><i v-for="(d, i) of socketDots(row.lead.listedItem?.sockets)" :key="i" :class="['w-pc-sdot', d.colour, { link: d.link }]" /></span></td>
               <td v-else-if="showSockets" class="px-2 whitespace-nowrap w-pc-sockets" :class="socketSummary(row.lead.listedItem?.sockets).tone">{{ socketSummary(row.lead.listedItem?.sockets).text }}</td>
               <td v-if="showRunes" class="px-2 whitespace-nowrap w-pc-sockets"><span class="w-pc-runes"><template v-for="(r, i) of runeSlots(row.lead.listedItem)" :key="i"><img v-if="r.name && r.icon" :src="r.icon" alt="" :title="r.name" class="w-pc-rune"><i v-else-if="r.name" :title="r.name" class="w-pc-rune-full" /><i v-else class="w-pc-rune-empty" title="Empty socket" /></template></span></td>
-              <td v-for="col in shownColumns" :key="col.key" class="w-pc-stat" :class="toneClass(row.lead, col)" :style="toneStyle(row.lead, col)">{{ formatStatValue(statValue(row.lead, col), col) }}<span v-if="statLabel(row.lead, col)" class="w-pc-stat-key">{{ statLabel(row.lead, col) }}</span></td>
+              <td v-for="col in shownColumns" :key="col.key" class="w-pc-stat" :class="toneClass(row.lead, col)" :style="toneStyle(row.lead, col)">{{ formatStatValue(statValue(row.lead, col), col) }}</td>
               <td v-if="hiddenColumns.length" />
               <td v-if="showSeller" class="px-2 whitespace-nowrap">
                 <span v-if="row.lead.isMine" class="w-pc-you">{{ t('You') }}</span>
@@ -233,11 +234,11 @@
                 <span class="w-pc-age-inner" data-seller-hover
                   @mouseenter="enterSeller(row.lead)"
                   @mouseleave="leaveSeller($event, row)">
-                  <!-- woke: a lit seller's name sits left of the time, so the time stays readable (Guy, Dec 13). -->
+                  <!-- woke: a lit seller's name sits left of the time, so the time stays readable. -->
                   <span v-if="namedRow(row)" class="w-pc-seller-over" data-no-item-tip="a seller's account name, not an item">{{ sellerShort(row.lead) }}</span>
                   <span :class="[$style.accountStatus, $style[row.status]]"></span>
                   <span v-if="sellerColour(row.lead)" class="w-pc-seller-n" data-seller-rows :title="`${sellerShort(row.lead)} has ${sellerRows.get(row.lead.accountName)} rows here. Point at one to light up the rest.`">×{{ sellerRows.get(row.lead.accountName) }}</span>
-                  <span>{{ improved && row.ageText ? row.ageText : row.lead.relativeDate }}</span>
+                  <span>{{ row.ageText || row.lead.relativeDate }}</span>
                 </span>
               </td>
             </tr>
@@ -256,8 +257,8 @@
                   @click="searchEveryone">Search every online seller</button>
               </td>
             </tr>
-            <!-- woke: a white base searched as Normal (Guy's pick B, 2026-12-21): whites are listed far
-                 less often than crafted copies of their base. Under 3 found, one click searches any rarity. -->
+            <!-- woke: a white base searched as Normal: whites are listed far less often than crafted copies of
+                 their base. Under 3 found, one click searches any rarity. -->
             <tr v-if="fewWhites" class="w-pc-local-hint" data-few-whites>
               <td colspan="100" class="px-2">
                 <span>{{ list!.total === 0 ? `No white ${whiteBase} listed${merchantOnly ? ' by Merchant sellers' : ''}.` : `Only ${list!.total} white ${whiteBase} listed.` }}</span>
@@ -286,8 +287,8 @@
             </tr>
           </template>
         </tbody>
-        <!-- woke: Load more (Guy, 22 Dec): just the button, no notes ("too much slop text"); under the last listing, on a click only. In the foot, so
-             tests and code counting the body's rows never count it. -->
+        <!-- woke: Load more: just the button, no notes ("too much slop text"); under the last listing, on a click only. In the foot, so tests and
+             code counting the body's rows never count it. -->
         <tfoot v-if="moreRow">
           <tr class="w-pc-local-hint w-pc-more" data-load-more-row>
             <td colspan="100" class="px-2">
@@ -307,11 +308,11 @@
       </table>
     </div>
     <!-- woke: what changes what these listings mean: bait, walls, one seller, no divine rate, a rare
-         searched with no mods. They sat under the price row's flag before it went (WOKEPOET-933). -->
-    <div v-if="improved && list && listSettled && listWarnings.length" class="w-pc-warnings" data-listing-warnings>
+         searched with no mods. They sat under the price row's flag before it went. -->
+    <div v-if="list && listSettled && listWarnings.length" class="w-pc-warnings" data-listing-warnings>
       <div v-for="w of listWarnings" :key="w"><span class="w-warn">⚑</span> {{ w }}</div>
     </div>
-    <div v-if="improved || bulk || currency !== 'all'" class="w-pc-foot" :class="{ invisible: !(listSettled && list && (rows.length || bulk || currency !== 'all')) }"
+    <div class="w-pc-foot" :class="{ invisible: !(listSettled && list && (rows.length || bulk || currency !== 'all')) }"
       title="Prices come from the cheapest listings the trade site returned"><!-- woke: only why rows are hidden or old; the count is the toolbar's (pick A, 2026-12-19). --><template v-if="list"><span v-if="allStale && !narrow" class="w-warn">{{ allInstant ? 'All unsold for over a week' : 'All over a week old, so they may be gone' }}</span><span v-if="currency !== 'all'">{{ currencyCount || 'None' }} in {{ currencyWhat(currency) }}</span><span v-if="bulk && !narrow">{{ bulkSellers || 'No' }} bulk {{ bulkSellers === 1 ? 'seller' : 'sellers' }}</span><span v-if="valdoHiddenCount && !narrow">{{ valdoHiddenCount }} hidden by your Valdo Has / Not</span><span v-if="keepHiddenCount && !narrow">{{ keepHiddenCount }} without the keep mod hidden</span></template>&nbsp;</div>
   </div>
   <ui-error-box v-else>
@@ -332,7 +333,7 @@ import { asksOf, lastAsks } from '@/web/woke/price-insight/last-asks'
 import { defineAsyncComponent, defineComponent, computed, nextTick, watch, onUnmounted, PropType, inject, shallowReactive, shallowRef, ShallowRef, toRaw } from 'vue'
 import { settleRows } from '@/web/woke/ui/motion'
 import { coinSrc, type CoinUnit } from '@/web/woke/ui/coins'
-import { useElementSize } from '@vueuse/core'
+import { useWidth } from '@/util/vue'
 import { hideTip, showTip, showTipAt } from '@/web/woke/ui/tooltip/tooltip'
 import { openItemMenu } from '@/web/woke/ui/tooltip/item-menu'
 import { copyText } from '@/web/woke/ui/copy'
@@ -347,7 +348,6 @@ import { requestTradeResultList, requestResults, createTradeRequest, clearTradeC
 import { getTradeEndpoint, preventQueueCreation, RATE_LIMIT_RULES } from './common'
 import { forActiveGame, tradeSitePath } from './poe2-trade'
 import { clearDriverCaches } from '@/web/woke/price-insight/drivers'
-import { measuredDrivers } from '@/web/woke/price-insight/check-state'
 import { AppConfig, rootFontPx } from '@/web/Config'
 import { PriceCheckWidget } from '@/web/overlay/interfaces'
 import { ItemFilters, FilterOrGroup } from '../filters/interfaces'
@@ -363,21 +363,20 @@ import OnlineFilter from './OnlineFilter.vue'
 import TradeLinks from './TradeLinks.vue'
 import { proposeSearchName } from '@/web/woke/trade-searches/propose-name'
 import PriceVerdict from '@/web/woke/price-insight/PriceVerdict.vue'
-import { priceView } from '@/web/woke/price-insight/view'
 import { useInsight } from '@/web/woke/price-insight/useInsight'
 import { buildInsight, FIX_TAG, toChaos, yourUnitText } from '@/web/woke/price-insight/insight'
 import { groupListings, sortByValue, rowTitle, ListingRow } from '@/web/woke/price-insight/listing-rows'
+import { foldSellerListings, sellerRuns } from '@/web/woke/price-insight/fold-seller'
 import type { ResultsState } from '@/web/woke/price-insight/local-filter'
-import { pickAllColumns, listingStatValue, listingStatLabel, formatStatValue, statTone, statColumnsThatFit, StatColumn } from '@/web/woke/price-insight/stat-columns'
+import { pickAllColumns, listingStatValue, formatStatValue, statTone, statColumnsThatFit, StatColumn } from '@/web/woke/price-insight/stat-columns'
 import { bulkOnly, bulkSellerCount, BULK_ENOUGH } from '@/web/woke/price-insight/bulk-sellers'
 import { CURRENCY_ENOUGH, CHAOS_HUNT_LIMIT, chaosMayHide, strikesAsk, hasCurrencyChoice, nextCurrencyView, inCurrency, currencyTitle, currencyCoins, currencySteps, currencyWhat, type CurrencyView } from '@/web/woke/price-insight/price-currency'
-import { useSwap } from '@/web/woke/harvest-swap/useSwap'
 import { nowMinute } from '@/web/woke/ui/format'
 import { textScale } from '@/web/woke/ui/text-scale'
 import '@/web/woke/price-insight/price-table.css'
 import { useCheckLog } from '@/web/woke/price-insight/useCheckLog'
 import { travelState, travelToHideout, travelDoor, travelNow, watchTravelPasses, travelNeedsSignIn, travelSignIn, signInForTravel } from '@/web/woke/hideout-travel/travel'
-import { personalOn } from '@/web/woke/personal'
+import { personalSignedIn } from '@/web/woke/personal'
 import { isBlankRareSearch, ninjaFitsSearch, socketColoursOn } from '@/web/woke/price-insight/search-scope'
 import { activeSkipKeys, listingMarks, listingModLines, valdoHides, valdoHidden, valdoListingMods, valdoNeed, valdoProfile } from '@/web/woke/valdo/skips'
 import type { ListingMark } from '@/web/woke/valdo/skips'
@@ -414,6 +413,9 @@ const WIDTH_SELLER_COUNT = 22 // a repeat seller's ×N by the Listed time
 const WIDTH_TAG = 60
 // "Twice Corrupted" is longer than the other tags.
 const WIDTH_TAG_TWICE = 40
+// A filtered column's range in its header ("≥121"); folded into "+N", its name goes with it.
+const WIDTH_LOCAL_CHIP = 11
+const WIDTH_LOCAL_CHAR = 7
 // Clean, corrupted and twice-corrupted copies sell differently: they never share a row.
 const corruptKind = (r: PricingResult) => r.corrupted ? (r.twiceCorrupted ? 2 : 1) : 0
 const WIDTH_STASH_ICON = 24
@@ -430,7 +432,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   let collapseMerchant = false
   const error = shallowRef<string | null>(null)
   // woke: the trade site asked for a wait ("Retry after N seconds"): the last listings
-  // stay on screen, at full strength, under a wait strip (Guy's pick A, 2026-12-19).
+  // stay on screen, at full strength, under a wait strip.
   const limitWait = shallowRef<string | null>(null)
   // The listings kept under the wait came from an earlier search of this item, not this one.
   const limitOld = shallowRef(false)
@@ -441,43 +443,14 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   const searchResult = shallowRef<SearchResult | null>(null)
   const fetchResults = shallowRef<PricingResult[]>([])
 
-  const groupedResults = computed(() => {
-    // memberIds: every listing folded into the row (woke: the Listed bar drops them all with it).
-    const out: Array<PricingResult & { listedTimes: number, memberIds: string[] }> = []
-    for (const result of fetchResults.value) {
-      if (result == null) break
-      if (out.length === 0 || (result.hasFee && !collapseMerchant)) {
-        out.push({ listedTimes: 1, ...result, memberIds: [result.id] })
-        continue
-      }
-      // woke: a seller's corrupted and clean copies stay apart.
-      const existingRes = out.find((added, idx) => corruptKind(added) === corruptKind(result) && sameStats(added, result) && (
-        (
-          added.accountName === result.accountName &&
-          added.priceCurrency === result.priceCurrency &&
-          added.priceAmount === result.priceAmount
-        ) ||
-        (
-          added.accountName === result.accountName &&
-          (out.length - idx) <= 2 // last or prev
-        )
-      ))
-      if (existingRes) {
-        existingRes.memberIds.push(result.id)
-        if (existingRes.stackSize) {
-          existingRes.stackSize += result.stackSize!
-        } else {
-          existingRes.listedTimes += 1
-        }
-      } else {
-        out.push({ listedTimes: 1, ...result, memberIds: [result.id] })
-      }
-    }
-    return out
-  })
+  // woke: a seller's corrupted and clean copies stay apart, and so do their different prices.
+  const groupedResults = computed(() => foldSellerListings(fetchResults.value, {
+    foldFee: collapseMerchant,
+    same: (added, result) => corruptKind(added) === corruptKind(result) && sameStats(added, result)
+  }))
 
   // The search the pages below belong to, and how many of its ids are fetched.
-  // woke: after Pricier, the pages come from its search instead (WOKEPOET-523).
+  // woke: after Pricier, the pages come from its search instead.
   let source: SearchResult | null = null
   // The trade site found more than the ids it handed back (it hands back 100 at most).
   const sourceCapped = shallowRef(false)
@@ -574,9 +547,10 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
 
       async function fetchMore (): Promise<void> {
         if (_searchId !== searchId) return
-        const totalGrouped = groupedResults.value.length
-        const totalNotGrouped = groupedResults.value.reduce((len, res) =>
-          res.listedTimes <= 2 ? len + 1 : len, 0)
+        // woke: by seller, so one seller's many prices don't end the loading.
+        const runs = sellerRuns(groupedResults.value)
+        const totalGrouped = runs.length
+        const totalNotGrouped = runs.filter(copies => copies <= 2).length
         if (
           (totalNotGrouped < MIN_NOT_GROUPED || totalGrouped < MIN_GROUPED) &&
           canFetchMore(_searchResult)
@@ -659,9 +633,9 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     return run
   }
 
-  // woke: on a click only (Pricier, WOKEPOET-523): the same search again from `min` up,
-  // its listings added after the ones loaded. One trade search. Resolves with a note
-  // when the trade site stopped it, 'none' when it found nothing not shown already.
+  // woke: on a click only (Pricier): the same search again from `min` up, its listings
+  // added after the ones loaded. One trade search. Resolves with a note when the trade
+  // site stopped it, 'none' when it found nothing not shown already.
   function loadPricier (filters: ItemFilters, stats: FilterOrGroup[], min: number): Promise<string | null> {
     const _searchId = searchId
     const run = pages.then(async (): Promise<string | null> => {
@@ -778,11 +752,7 @@ export default defineComponent({
     onUnmounted(hideTip)
     watch(searchResult, () => { hideTip() })
 
-    // woke: a swap pick's search prices the Flip tab from these same listings.
-    const swap = useSwap()
-    if (swap) watch(groupedResults, (list) => { swap.resultsChanged(list, props.stats) })
-
-    // woke: improved view reads the same listings, nothing extra is requested
+    // woke: the insight reads the same listings, nothing extra is requested
     // woke: tighter ranges hide what no longer fits; the verdict reads what's left.
     // woke: a Valdo map hides listings with a mod the build skips (valdo/skips.ts).
     const valdoSkips = computed(() => {
@@ -807,8 +777,8 @@ export default defineComponent({
     const beastKeep = (listing: PricingResult) => props.item.category === ItemCategory.CapturedBeast
       ? beastKeepChance(listing.listedItem?.explicitMods ?? [])
       : null
-    // woke: Keep only (Guy's pick A): the trade site can't search the keep mod, so the
-    // chip hides loaded listings without it. Off until clicked, and off for each new check.
+    // woke: Keep only: the trade site can't search the keep mod, so the chip hides loaded
+    // listings without it. Off until clicked, and off for each new check.
     const isBeast = computed(() => props.item.category === ItemCategory.CapturedBeast)
     const keepOnly = shallowRef(false)
     watch(() => props.item, () => { keepOnly.value = false })
@@ -817,7 +787,7 @@ export default defineComponent({
     const fits = (listing: PricingResult) => (!props.narrow || props.narrow.fits(listing.listedItem, props.item.category)) && !valdoSkipped(listing) && !keepMissing(listing)
     const filtering = computed(() => props.narrow != null || !!valdoSkips.value?.size || (keepOnly.value && isBeast.value))
     const fitResults = computed(() => filtering.value ? groupedResults.value.filter(fits) : groupedResults.value)
-    // woke: what these filters hid here (WOKEPOET-902).
+    // woke: what these filters hid here.
     const loadedCount = computed(() => fetchResults.value.filter(r => r != null).length)
     // woke: the row whose whisper a middle-click just copied, for a moment.
     const whisperCopied = shallowRef<string | null>(null)
@@ -885,8 +855,6 @@ export default defineComponent({
 
     const { t } = useI18nNs('trade_result')
 
-    const improved = computed(() => priceView.value === 'improved')
-
     const showItemLevel = computed(() => Boolean(props.filters.itemLevel && !props.filters.itemLevel.disabled))
     // Quality gets a column on gems, and on other items once the search asks for it:
     // most gear now has a Quality box, and an unused one mustn't take a stat column's room.
@@ -897,7 +865,7 @@ export default defineComponent({
     const showSockets = computed(() => !isPoe2Data() && props.item.category != null && SIX_SOCKETS.has(props.item.category))
     // woke: PoE 2 gear whose listings have augment sockets: a Runes column with the rune or
     // soul core in each socket. Your own sockets alone don't open it: a column empty on every
-    // listing only took room (Guy's compact pick, Dec 12).
+    // listing only took room.
     const runeMost = computed(() => {
       if (!isPoe2Data()) return 0
       const most = Math.max(0, ...groupedResults.value.map(r => runeSlots(r.listedItem).length))
@@ -907,15 +875,15 @@ export default defineComponent({
     // woke: where colours are searchable, the column shows each listing's colours instead.
     const showColours = computed(() => props.filters.socketColours != null)
     const scrollEl = shallowRef<HTMLElement | null>(null)
-    const { width: tableWidth } = useElementSize(scrollEl)
+    const tableWidth = useWidth(scrollEl)
 
     // A row without a stash or hideout icon keeps its room, so the counts line up.
-    // Signed out: merchant rows get a dim door that opens sign-in. Only with the
-    // Stash reader on: that's where the app signs in, and players without it
+    // Signed out: merchant rows get a dim door that opens sign-in. Only once
+    // the player has signed in here (their login ran out): anyone else
     // shouldn't get a dead door on every merchant row.
     // Set once the app turned out to be signed in: the door then stays away for this item.
     const signedInAnyway = shallowRef(false)
-    const needsSignIn = computed(() => personalOn.value && !signedInAnyway.value && travelNeedsSignIn(groupedResults.value))
+    const needsSignIn = computed(() => personalSignedIn.value && !signedInAnyway.value && travelNeedsSignIn(groupedResults.value))
     const anyIcon = computed(() => groupedResults.value.some(r => !r.hasFee || (!r.isMine && (r.hideoutToken || needsSignIn.value))))
     // A row with a door: hovering anywhere on it slides the door out to read
     // "Travel", over the count beside it. The cell keeps room for that, so it
@@ -955,16 +923,24 @@ export default defineComponent({
       // listings instead: it may leave room for a ×N that merged rows never show, never too little.
       const seen = new Set<string>()
       if (listings.some(r => { if (!r.accountName || r.isMine) return false; if (seen.has(r.accountName)) return true; seen.add(r.accountName); return false })) width += WIDTH_SELLER_COUNT
+      for (const col of allColumns.value) {
+        const range = localRange(col)
+        if (range) width += WIDTH_LOCAL_CHIP + range.length * WIDTH_LOCAL_CHAR
+      }
       if (anyTravel.value) width += countSlot.value ? WIDTH_TRAVEL_LABEL_BY_COUNT : WIDTH_TRAVEL_LABEL
       return width
     })
-    const columnCap = computed(() =>
+    const columnCap = computed(() => {
       // Text grows with Text size and, in this window, Size (theme.css [data-w-window-sized]).
-      statColumnsThatFit(tableWidth.value, otherColumnsWidth.value, textScale.value / 100 * rootFontPx() / 16, allColumns.value.length))
+      const fit = (names: number) => statColumnsThatFit(tableWidth.value, otherColumnsWidth.value + names, textScale.value / 100 * rootFontPx() / 16, allColumns.value.length)
+      const cap = fit(0)
+      const names = allColumns.value.slice(cap).filter(c => localRange(c)).reduce((n, c) => n + (c.label.length + 1) * WIDTH_LOCAL_CHAR, 0)
+      return names ? fit(names) : cap
+    })
     const shownColumns = computed(() => allColumns.value.slice(0, columnCap.value))
     const hiddenColumns = computed(() => allColumns.value.slice(columnCap.value))
 
-    // woke: improved merges a seller's listings at one price into one row; classic stays one row per listing.
+    // woke: a seller's listings at one price share one row.
     // The trade site orders by its own currency ratios; re-sort what's fetched by
     // poe.ninja's rates so chaos and divine prices interleave by real value.
     // woke: Bulk keeps sellers with two or more copies at a price. Off for each new search.
@@ -1049,13 +1025,13 @@ export default defineComponent({
       }
     }
 
-    // woke: Pricier (WOKEPOET-523). The floor is the priciest listing loaded, as its own
-    // amount, never converted: the trade site reads a "chaos or divine" min at its own
-    // divine rate, which lags poe.ninja's (price-currency.ts), so a converted floor
-    // could skip listings. Chaos searches use the priciest chaos listing, divine-only
-    // searches the priciest divine one. Overlap is fine: ids already loaded are dropped.
-    // PoE 2: its small unit is the Exalted Orb (trade2's default price is in exalts),
-    // so exalt searches use the priciest exalt listing.
+    // woke: Pricier. The floor is the priciest listing loaded, as its own amount, never
+    // converted: the trade site reads a "chaos or divine" min at its own divine rate,
+    // which lags poe.ninja's (price-currency.ts), so a converted floor could skip
+    // listings. Chaos searches use the priciest chaos listing, divine-only searches the
+    // priciest divine one. Overlap is fine: ids already loaded are dropped. PoE 2: its
+    // small unit is the Exalted Orb (trade2's default price is in exalts), so exalt
+    // searches use the priciest exalt listing.
     const poe2Prices = isPoe2Data()
     const PRICIER_CURRENCIES = new Set(poe2Prices
       // chaos_divine is what non-gear (waystones, tablets...) starts on: any currency in PoE 2.
@@ -1106,11 +1082,11 @@ export default defineComponent({
       if (note) setTimeout(() => { if (pricierNote.value) pricierNote.value = '' }, 4000)
     }
 
-    // woke: Load more (Guy, 22 Dec: "if i scroll all the way down to a list why not offer to load
-    // more"). A row under the last listing loads the next 20 of the same search on a click only,
-    // as each page is a trade request. A trade wait shows on the button and counts down.
-    // Once all the ids the search handed back are in, the row holds only Pricier (or the
-    // trade site) for the rest. No notes beside the buttons (Guy, 23 Dec).
+    // woke: Load more ("if i scroll all the way down to a list why not offer to load more"). A
+    // row under the last listing loads the next 20 of the same search on a click only, as each
+    // page is a trade request. A trade wait shows on the button and counts down. Once all the ids
+    // the search handed back are in, the row holds only Pricier (or the trade site) for the rest.
+    // No notes beside the buttons.
     const loadingMore = shallowRef(false)
     const moreNote = shallowRef<string | null>(null)
     const { retryIn: moreWaitIn } = useRetryCountdown(moreNote)
@@ -1139,7 +1115,6 @@ export default defineComponent({
 
     const rows = computed(() => sortByValue(groupListings(tableListings.value, {
       now: nowMinute.value,
-      merge: improved.value,
       dropped: insight.value.dropped,
       detail: (r) => {
         // Corrupted and clean copies sell differently, so they keep their own rows.
@@ -1161,9 +1136,8 @@ export default defineComponent({
     const allStale = computed(() => rows.value.length > 0 && rows.value.every(r => r.band === 'stale'))
 
     const maxCount = computed(() => Math.max(1, ...rows.value.map(r => r.count)))
-    // Counts show from 2 copies (3 on the plain table); when any row has one, every row keeps the slot.
-    const countFrom = computed(() => improved.value ? 2 : 3)
-    const countSlot = computed(() => rows.value.some(r => r.count >= countFrom.value))
+    // Counts show from 2 copies; when any row has one, every row keeps the slot.
+    const countSlot = computed(() => rows.value.some(r => r.count > 1))
     const anyTwice = computed(() => rows.value.some(r => r.lead.corrupted && r.lead.twiceCorrupted))
 
     function inRange (row: ListingRow<PricingResult & { listedTimes: number }>) {
@@ -1174,7 +1148,7 @@ export default defineComponent({
 
     const tableLoading = computed(() => !slowdown.isReady.value || (fetching.value && !rows.value.length))
     const listSettled = computed(() => !tableLoading.value && !fetching.value)
-    // Listings that arrive fall into place, a little after each other (pick B, 22 Dec).
+    // Listings that arrive fall into place, a little after each other.
     const listBody = shallowRef<HTMLElement | null>(null)
     watch(tableLoading, (now, was) => {
       if (!was || now) return
@@ -1311,7 +1285,6 @@ export default defineComponent({
       refreshNote.value = ''
       clearTradeCache()
       clearDriverCaches()
-      measuredDrivers.value = null
       bulkNext = bulk.value
       holdVerdictHeight()
       search(props.filters, props.stats)
@@ -1339,7 +1312,7 @@ export default defineComponent({
       // Every lit row shows the seller's name beside its time.
       namedRow: (row: ListingRow<PricingResult & { listedTimes: number }>) => !!litSeller.value && row.lead.accountName === litSeller.value,
       whisperCopied,
-      // woke: middle-click a listing copies the trade site's whisper (WOKEPOET-1039).
+      // woke: middle-click a listing copies the trade site's whisper.
       copyWhisper (e: MouseEvent, row: ListingRow<PricingResult & { listedTimes: number }>) {
         const text = row.lead.whisper
         if (!text) return
@@ -1384,7 +1357,6 @@ export default defineComponent({
       socketDots,
       ownSocketDots,
       list: searchResult,
-      improved,
       blankSearch,
       listWarnings,
       verdictInsight,
@@ -1411,7 +1383,6 @@ export default defineComponent({
       coinFor: (currency: string) => COINS[currency] ? coinSrc(COINS[currency]) : undefined,
       inRange,
       maxCount,
-      countFrom,
       countSlot,
       anyTwice,
       allStale,
@@ -1419,7 +1390,7 @@ export default defineComponent({
       // The stat columns need the bar's room.
       anyIcon,
       anyTravel,
-      showCountBar: computed(() => improved.value && maxCount.value > 1 && !shownColumns.value.length),
+      showCountBar: computed(() => maxCount.value > 1 && !shownColumns.value.length),
       showItemLevel,
       showQuality,
       scrollEl,
@@ -1427,7 +1398,6 @@ export default defineComponent({
       hiddenColumns,
       statValue,
       formatStatValue,
-      statLabel: (listing: PricingResult, col: StatColumn) => listingStatLabel(listing.listedItem, col, props.item.category),
       toneClass (listing: PricingResult, col: StatColumn) {
         const tone = statTone(statValue(listing, col), col)
         return tone ? `w-pc-stat-${tone.dir}` : undefined
@@ -1473,7 +1443,7 @@ export default defineComponent({
       currencyCount,
       stepCurrency,
       currencyTitle: computed(() => currencyTitle(currencyView.value, props.filters.trade.currency)),
-      // PoE 2: Exalted, Divine, Chaos (pick P2 A); PoE 1: Chaos, Divine.
+      // PoE 2: Exalted, Divine, Chaos; PoE 1: Chaos, Divine.
       chipCoins: computed(() => currencyCoins(undefined, props.filters.trade.currency)),
       currencyLabel: computed(() => currencySteps(undefined, props.filters.trade.currency).find(s => s.value === currencyView.value)?.label ?? 'All'),
       currencyWhat: (v: CurrencyView) => currencyWhat(v),

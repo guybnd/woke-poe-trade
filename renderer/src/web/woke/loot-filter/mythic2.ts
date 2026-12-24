@@ -1,6 +1,6 @@
 // PoE 2's chase uniques: the ones in GGG's top drop tier, "Mythic" (Common,
-// Uncommon, Rare, Mythic; devblog "Chase Uniques in 0.2.1"). Guy 2026-12-19:
-// a chase is a unique that can be T0, never one picked by its price.
+// Uncommon, Rare, Mythic; devblog "Chase Uniques in 0.2.1"). A chase is a
+// unique that can be T0, never one picked by its price.
 //
 // GGG publishes no full list (the devblog names Headhunter, Mjölner and
 // Astramentis), and no game table holds the tier. The game's UniqueGoldPrices,

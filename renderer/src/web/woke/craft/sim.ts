@@ -8,6 +8,7 @@ import type { CraftItem, ItemMod } from './item'
 import { keptMods, metamodsOf, sidesText } from './metamods'
 import type { CraftMod, EssenceMod, Gen, ModPool } from './pool'
 import { essenceAsMod, familyParts, itemLineWording, sidesOf, template } from './pool'
+import type { ImplicitRoll } from './implicits'
 import { cultivate, sacrifice, type SpecialData } from './special'
 
 export type Random = () => number
@@ -21,6 +22,13 @@ export interface SimItem extends CraftItem {
   // Runes the copy already had: their lines (sockets with them count as full).
   runeLines: string[]
   sockets: number
+  // How many of its sockets those fill (all the copy had); ones added here are free.
+  runeSockets?: number
+  // Its implicits where Craft changed them (a PoE 1 Vaal Orb's, or the base's own
+  // once uncorrupted); left out, the copy's.
+  implicits?: string[]
+  // The item just before Craft corrupted it: what Uncorrupt brings back.
+  before?: SimItem
   // Corrupted enchantment added by a Vaal Orb here.
   enchant: string | null
   // A second one, from an Architect's Orb (PoE 2).
@@ -131,7 +139,13 @@ function essenceMod (e: EssenceMod, rnd: Random): ItemMod {
 
 export const modText = (m: ItemMod) => m.unrevealed ? `Unrevealed desecrated ${m.gen}` : m.lines.join(' / ')
 
-const pct = (p: number) => p >= 0.1 ? `${(p * 100).toFixed(0)}%` : p >= 0.001 ? `${(p * 100).toFixed(1)}%` : '<0.1%'
+/** A chance as Craft writes it: "24%", "3.1%", "<0.1%". */
+export function pct (p: number) {
+  const v = p * 100
+  if (v >= 10) return `${v.toFixed(0)}%`
+  if (v >= 0.1) return `${v.toFixed(1)}%`
+  return v > 0 ? '<0.1%' : '0%'
+}
 
 /** What a press says when no weight is known for the mods it adds. */
 export const UNKNOWN_ODDS = 'Odds unknown: no weights for these mods (each taken as equally likely)'
@@ -190,6 +204,8 @@ export interface PressResult { item: SimItem, note: string, odds: string }
 /** One press of `action` on the item: a real result, drawn at random. null when it can't be used. */
 export interface PressExtra {
   corruptions?: string[]
+  // The implicits it can give (PoE 1), with their chances.
+  implicits?: ImplicitRoll[]
   game: 'poe1' | 'poe2'
   socketable?: boolean
   // The Vaal Orb's outcomes for this item (corruptShape).
@@ -198,6 +214,8 @@ export interface PressExtra {
   special?: SpecialData | null
   // The mod a Forgemark goes on: the one clicked.
   target?: ItemMod
+  // A unique's white base and its mods: what a Vaal Orb that makes it a Rare builds on.
+  white?: { item: SimItem, pool: ModPool } | null
 }
 
 /** public/data/poe2/forgemarks.json: the Bloodforged suffixes per mod-tiers kind, from the game files (scripts/build-poe2-forgemarks.mjs). */
@@ -207,6 +225,11 @@ export interface ForgeData {
 }
 
 export function press (item: SimItem, pool: ModPool, action: CraftAction, omens: CraftOmen[], rnd: Random, extra: PressExtra): PressResult | null {
+  const r = pressed(item, pool, action, omens, rnd, extra)
+  return r && !item.corrupted && r.item.corrupted ? { ...r, item: { ...r.item, before: item } } : r
+}
+
+function pressed (item: SimItem, pool: ModPool, action: CraftAction, omens: CraftOmen[], rnd: Random, extra: PressExtra): PressResult | null {
   if (item.destroyed) return null
   if (action.op === 'architect') return architect(item, rnd, extra)
   if (action.op === 'cultivate') return item.corrupted ? cultivate(item, extra.special ?? null, rnd) : null
@@ -441,7 +464,7 @@ export function corruptShape (itemClass: string, rarity: string, hasRunes: boole
 }
 
 /** The Vaal Orb's outcomes, as the window lists them. Their odds aren't published. */
-export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[], shape: CorruptShape | boolean = true): Array<{ id: string, label: string, list?: string[] }> {
+export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[], shape: CorruptShape | boolean = true, implicits: ImplicitRoll[] = []): Array<{ id: string, label: string, list?: string[], chances?: number[] }> {
   if (game === 'poe2') {
     const sh: CorruptShape = typeof shape === 'boolean' ? { socketable: shape, qualityUp: false, unique: false } : shape
     return [
@@ -458,11 +481,15 @@ export function corruptOutcomes (game: 'poe1' | 'poe2', enchants: string[], shap
   }
   return [
     { id: 'none', label: 'No change: only Corrupted' },
-    { id: 'implicit', label: 'Gains a corrupted implicit (the list is not in our data)' },
+    { id: 'implicit', label: 'Gains a corrupted implicit, in place of its own', ...(implicits.length ? { list: implicits.map(x => x.text), chances: implicits.map(x => x.chance) } : {}) },
     ...(typeof shape === 'object' && shape.socketless ? [] : [{ id: 'sockets', label: 'Sockets and links reroll' }]),
     { id: 'brick', label: 'Rerolled as a rare with new modifiers' }
   ]
 }
+
+/** Those it can really give: no enchantment where the class has none in the data. */
+export const vaalOutcomes = (game: 'poe1' | 'poe2', enchants: string[], shape: CorruptShape, implicits: ImplicitRoll[] = []) =>
+  corruptOutcomes(game, enchants, shape, implicits).filter(o => o.id !== 'enchant' || o.list?.length)
 
 /** The corruption enchantments an Architect's Orb can still give: not the one
  *  the item has, whatever it rolled ("45% increased X" is "(40-50)% increased X"). */
@@ -498,20 +525,19 @@ export function multiplied (m: ItemMod, k: number): ItemMod {
 function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: PressExtra): PressResult {
   const odds = 'Which outcome: not published, each taken as equally likely'
   const shape = extra.shape ?? { socketable: extra.socketable ?? true, qualityUp: false, unique: item.rarity === 'unique' }
-  const list = corruptOutcomes(extra.game, extra.corruptions ?? [], shape).filter(o => o.id !== 'enchant' || o.list?.length)
-  const o = one(list, rnd)
+  const o = one(vaalOutcomes(extra.game, extra.corruptions ?? [], shape, extra.implicits), rnd)
   const done: SimItem = { ...item, corrupted: true }
+  // As a Rare it is its base, with that base's mods.
+  const white = item.rarity === 'unique' ? extra.white : null
+  const asBase = white ? { kind: white.item.kind, base: white.item.base, cannotRoll: white.item.cannotRoll } : {}
   switch (o.id) {
-    case 'enchant': {
-      const e = rollText(one(o.list!, rnd), rnd)
-      return { item: { ...done, enchant: e }, note: `Corrupted: gained ${e}`, odds }
-    }
+    case 'enchant':
     case 'headhunter': {
       const e = rollText(one(o.list!, rnd), rnd)
       return { item: { ...done, enchant: e }, note: `Corrupted: gained ${e}`, odds }
     }
     case 'to-rare':
-      return { item: { ...done, rarity: 'rare', mods: item.mods.map(m => ({ ...m, unique: false })) }, note: 'Corrupted: became a Rare', odds }
+      return { item: { ...done, ...asBase, rarity: 'rare', mods: item.mods.map(m => ({ ...m, unique: false })) }, note: 'Corrupted: became a Rare', odds }
     case 'multiply': {
       const mods = item.mods.map(m => m.unrevealed ? m : multiplied(m, 0.78 + rnd() * 0.44))
       return { item: { ...done, mods }, note: 'Corrupted: each modifier\'s values multiplied (×0.78–1.22)', odds }
@@ -539,16 +565,20 @@ function corrupt (item: SimItem, pool: ModPool, rnd: Random, extra: PressExtra):
       return { item: { ...done, sockets: item.sockets + 1 }, note: 'Corrupted: gained an augment socket', odds }
     case 'brick': {
       // Any rarity (white, magic, unique) comes out a rare.
-      let next: SimItem = { ...done, corrupted: false, rarity: 'rare', mods: keptMods(item) }
+      let next: SimItem = { ...done, ...asBase, ...(white ? { name: white.item.base } : {}), corrupted: false, rarity: 'rare', mods: keptMods(item) }
       for (let i = next.mods.length, n = 4 + Math.floor(rnd() * 3); i < n; i++) {
-        const r = addOne(next, pool, { id: 'chaos', name: 'Chaos Orb', game: 'poe1', group: 'basic', takes: ['rare'], op: 'add', text: '' }, [], rnd)
+        const r = addOne(next, white?.pool ?? pool, { id: 'chaos', name: 'Chaos Orb', game: 'poe1', group: 'basic', takes: ['rare'], op: 'add', text: '' }, [], rnd)
         if (!r) break
         next = r.item
       }
       return { item: { ...next, corrupted: true }, note: `Corrupted: rerolled as a rare${keptNote(item)}`, odds }
     }
-    case 'implicit':
-      return { item: done, note: 'Corrupted: gained a corrupted implicit (which one is not in our data)', odds }
+    case 'implicit': {
+      const got = weighted((extra.implicits ?? []).map(x => ({ x, w: x.chance })), rnd)
+      if (!got) return { item: done, note: 'Corrupted: gained a corrupted implicit (which one is not in our data)', odds }
+      const lines = got.text.split('\n').map(l => rollText(l, rnd))
+      return { item: { ...done, implicits: lines }, note: `Corrupted: its implicit became ${lines.join(' / ')}`, odds: `${odds} · this implicit: ${pct(got.chance)}` }
+    }
     case 'sockets':
       return { item: done, note: 'Corrupted: sockets and links rerolled', odds }
   }
@@ -681,8 +711,13 @@ export function socket (item: SimItem, rune: { name: string, effect: { extra?: P
   return { ...item, runes: [...item.runes, rune.name], extraSlots }
 }
 
-/** Free rune sockets. A copy with rune lines has its sockets full: it doesn't say which runes, or how many. */
-export const freeSockets = (item: SimItem) => item.runeLines.length ? 0 : Math.max(0, item.sockets - item.runes.length)
+/** Whether this class of PoE 2 gear has augment sockets at all. */
+export const canSocket = (itemClass: string) => !NO_SOCKET.test(itemClass) && !/^(?:Life Flasks|Mana Flasks|Flasks|Charms)$/.test(itemClass)
+
+/** Sockets the copy's own runes fill: all it had, as it doesn't say which runes, or how many. */
+export const copiedSockets = (item: SimItem) => item.runeLines.length ? item.runeSockets ?? item.sockets : 0
+/** Free rune sockets. */
+export const freeSockets = (item: SimItem) => Math.max(0, item.sockets - copiedSockets(item) - item.runes.length)
 
 /** Anoint (PoE 2: instil) an amulet: its notable replaces the one it had. */
 export function anointStep (item: SimItem, recipe: { name: string, oils: string[] }, game: 'poe1' | 'poe2'): Step {
@@ -719,5 +754,5 @@ export function copiedExtraSlots (mods: readonly ItemMod[], runeLines: readonly 
 export function simItemOf (item: CraftItem, sockets: number, runeLines: string[]): SimItem {
   // A copy's room from its runes and a Liquid Emotion's crafted mod.
   const extraSlots = item.extraSlots ?? copiedExtraSlots(item.mods, runeLines)
-  return { ...item, ...(extraSlots ? { extraSlots } : {}), runes: [], runeLines, sockets, enchant: null }
+  return { ...item, ...(extraSlots ? { extraSlots } : {}), runes: [], runeLines, sockets, ...(runeLines.length ? { runeSockets: sockets } : {}), enchant: null }
 }

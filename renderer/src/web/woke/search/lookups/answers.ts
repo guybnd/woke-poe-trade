@@ -146,7 +146,7 @@ function wanted (query: string, phrases: string[]): boolean {
 }
 
 function localTime (ts: number): string {
-  return new Date(ts).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return new Date(ts).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 }
 
 function days (ms: number): string {

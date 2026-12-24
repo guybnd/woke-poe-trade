@@ -18,7 +18,7 @@ export const SHARED_STARTER_TEXTS: readonly string[] = ['unidentified']
 
 // PoE 1's own starters, by folder and string: today's, the Maps one as it
 // read before 3.30 renamed Item Quantity (renameQuantityStarter), and the
-// first ones (4 Nov). The same string in a folder of your own is yours.
+// first ones. The same string in a folder of your own is yours.
 const POE1_STARTERS = new Set([
   ...starterEntries().map(e => [e.category, e.text.trim()]),
   ['Maps', '"tity: \\+([89]\\d|\\d{3})%"'],

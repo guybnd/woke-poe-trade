@@ -1,8 +1,8 @@
-// The tooltip's Alt "Inspect", as the game's (Guy, 17 Dec: "make the various
-// tooltips look exactly like in game, with the tabs, alt to pin, keywords"):
-// Alt pins the tooltip, its underlined keywords then open their own tooltip,
-// a skill's stat sets are tabs, and Esc lets it go. PoE 2 with Earthshatter
-// (Guy's screenshot), PoE 1 with a unique that gives Onslaught.
+// The tooltip's Alt "Inspect", as the game's ("make the various tooltips
+// look exactly like in game, with the tabs, alt to pin, keywords"): Alt pins
+// the tooltip, its underlined keywords then open their own tooltip, a
+// skill's stat sets are tabs, and Esc lets it go. PoE 2 with Earthshatter,
+// PoE 1 with a unique that gives Onslaught.
 import { test, expect, pressButton } from './harness'
 import type { Overlay } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'
@@ -19,6 +19,7 @@ async function palette (overlay: Overlay, game: 'poe1' | 'poe2') {
     if (!await box.isVisible()) await overlay.pressHotkey('Ctrl + Space')
     await expect(box).toBeFocused({ timeout: 1000 })
   }).toPass({ timeout: 15_000 })
+  await overlay.searchReady(game)
   return { panel, box }
 }
 
@@ -61,8 +62,8 @@ test("PoE 2: a gem's tooltip has the game's tabs and keywords", async ({ overlay
   expect(overlay.errors).toEqual([])
 })
 
-// A row that isn't the picked one opens the hover tooltip. Held Alt inspects it,
-// as in the game (Guy, 17 Dec): letting go closes all but the Alt+clicked keywords.
+// A row that isn't the picked one opens the hover tooltip. Held Alt inspects it, as
+// in the game: letting go closes all but the Alt+clicked keywords.
 test('PoE 2: held Alt inspects a hover tooltip; Alt+click keeps a keyword past the release', async ({ overlay }) => {
   const { panel, box } = await palette(overlay, 'poe2')
   const tip = overlay.page.locator('[role="tooltip"]:not([data-keyword-tip])')
@@ -88,8 +89,8 @@ test('PoE 2: held Alt inspects a hover tooltip; Alt+click keeps a keyword past t
   const kws = overlay.page.locator('[data-keyword-tip]')
   await expect(kws).toBeVisible()
   await overlay.snap('poe2 hover tooltip, pinned, keyword open')
-  // Guy (17 Dec): it opens above its word, never under the pointer, so it can't
-  // chain into the next one by itself.
+  // It opens above its word, never under the pointer, so it can't chain into
+  // the next one by itself.
   const wordBox = (await word.boundingBox())!
   const kwBox = (await kws.first().boundingBox())!
   expect(kwBox.y + kwBox.height).toBeLessThanOrEqual(wordBox.y + 1)
@@ -102,7 +103,7 @@ test('PoE 2: held Alt inspects a hover tooltip; Alt+click keeps a keyword past t
   }
   await expect(kws.first().locator('[data-tip-close]')).toHaveCount(0)
   await expect(kws.first()).toContainText('click: keep open')
-  // Not kept, it closes the moment the pointer leaves, as the game's do (Guy, 17 Dec).
+  // Not kept, it closes the moment the pointer leaves, as the game's do.
   await overlay.page.mouse.move(4, 4)
   await expect(kws).toHaveCount(0, { timeout: 150 })
   // Alt+click keeps it: it stays with the pointer gone, and gets an X.
@@ -160,10 +161,10 @@ test('PoE 1: a unique\'s Onslaught opens the game\'s Onslaught tooltip once pinn
   expect(overlay.errors).toEqual([])
 })
 
-// PoE 2's look, item by item, against Guy's in-game screenshots (17 Dec):
-// each tooltip by itself, to lay over the game's. A gem is the game's skill
-// tooltip (icon and name on the left, "Level:" first, no bar); the others the
-// game's own header art per rarity.
+// PoE 2's look, item by item, against Guy's in-game screenshots: each tooltip
+// by itself, to lay over the game's. A gem is the game's skill tooltip (icon
+// and name on the left, "Level:" first, no bar); the others the game's own
+// header art per rarity.
 const LOOKS: Array<{ query: string, name: string, frame: string, has?: string }> = [
   { query: 'sunder', name: 'Sunder', frame: 'gem-' },
   { query: 'briskwrap', name: 'Briskwrap', frame: 'unique', has: 'Body Armour' },
@@ -188,7 +189,7 @@ test('PoE 2: gem, unique, base and currency tooltips in the game\'s look', async
     // The item class the game names first.
     if (look.has) await expect(tip).toContainText(look.has)
     if (look.frame.startsWith('gem-')) {
-      // The uncut-gem badge sits in the header's corner, clear of the icon (Guy, 17 Dec).
+      // The uncut-gem badge sits in the header's corner, clear of the icon.
       const badge = tip.locator('header [data-tip="gem-source"]')
       if (await badge.count()) {
         const b = (await badge.boundingBox())!

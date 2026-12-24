@@ -1,4 +1,4 @@
-// A run's map count with Session story off: its map history is empty, so the
+// A run's map count with Sessions off: its map history is empty, so the
 // maps come from Client.txt itself (a user's runs all read "0 maps").
 import { describe, it, expect, vi } from 'vitest'
 
@@ -50,7 +50,7 @@ describe('a run counts its maps from Client.txt', () => {
 
 describe('runMapCount', () => {
   it('takes the larger of map history and Client.txt', () => {
-    // Session story off: no history, Client.txt has them.
+    // Sessions off: no history, Client.txt has them.
     expect(runMapCount(0, 7)).toBe(7)
     // Client.txt no longer covers an old run: history stands.
     expect(runMapCount(5, 0)).toBe(5)

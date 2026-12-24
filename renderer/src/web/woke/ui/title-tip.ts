@@ -254,7 +254,7 @@ export function installTitleTips (doc: Document = document): () => void {
       }
     }
     if (muted || card || timer) return
-    // `data-tip-now` (a stack bar piece, Guy 2026-11-30): no wait, it's a quick read.
+    // `data-tip-now` (a stack bar piece): no wait, it's a quick read.
     if (Date.now() - lastShown < WARM_MS || held?.closest('[data-tip-now]')) show()
     else timer = setTimeout(() => { timer = undefined; show() }, COLD_MS)
   }

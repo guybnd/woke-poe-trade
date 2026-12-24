@@ -8,6 +8,8 @@ import type { GameFieldsWidget } from './game-fields'
 export const POB_BUILDS_TYPE = 'woke-pob-builds'
 
 export interface PobBuildsWidget extends Widget {
+  // Each window's size (ui/WPanel.vue).
+  wokeSizes?: Record<string, unknown>
   anchor: Anchor
   // Whose fields these are, and the other game's kept aside (game-fields.ts).
   fieldsGame?: Game
@@ -55,7 +57,7 @@ export interface PobBuildsWidget extends Widget {
   // have, to refund. Missing = on.
   treeRefunds?: boolean
   // Main also reads your character (Character tab) on entering an area, at
-  // most every 5 minutes. Off: only Read now. Missing = off (Guy's pick).
+  // most every 5 minutes. Off: only Read now. Missing = off.
   characterAutoRead?: boolean
   // Gem names in the build window marked against your character (yours where
   // lower or missing, numbers in the gem's tooltip). Missing = off.
@@ -109,6 +111,8 @@ export function migratePobWidget (w: PobBuildsWidget) {
   if (!Array.isArray(w.pinned)) w.pinned = []
   if (w.activeBuild === undefined) w.activeBuild = null
   if (!w.loadouts || typeof w.loadouts !== 'object') w.loadouts = {}
+  // The size kept for the Compare builds window, which is gone.
+  if (w.wokeSizes?.compare) w.wokeSizes = Object.fromEntries(Object.entries(w.wokeSizes).filter(([k]) => k !== 'compare'))
 }
 
 // Shapes returned by main/src/woke/pob-builds.ts
@@ -356,32 +360,6 @@ export function sortBuilds (builds: PobBuildEntry[], pinned: string[]): PobBuild
     return b.mtime - a.mtime
   })
 }
-
-export interface BuildGroup {
-  // The folder under the builds folder; '' for builds directly in it.
-  folder: string
-  label: string
-  builds: PobBuildEntry[]
-}
-
-// Pinned builds first, then a group per folder with the latest saved on top.
-export function groupBuilds (builds: PobBuildEntry[], pinned: string[]): BuildGroup[] {
-  const sorted = sortBuilds(builds, pinned)
-  const pins = sorted.filter(b => pinned.includes(b.relPath))
-  const byFolder = new Map<string, PobBuildEntry[]>()
-  for (const b of sorted) {
-    if (pinned.includes(b.relPath)) continue
-    // The top folder: subfolders of a league stay with that league.
-    const top = b.folder.split('/')[0]
-    byFolder.set(top, [...(byFolder.get(top) ?? []), b])
-  }
-  const groups = [...byFolder.entries()].map(([folder, list]) => ({ folder, label: folder || 'Other', builds: list }))
-  // Sorted by latest save, so each group's first build is its latest.
-  groups.sort((a, b) => b.builds[0].mtime - a.builds[0].mtime)
-  return pins.length ? [{ folder: PINNED_GROUP, label: 'Pinned', builds: pins }, ...groups] : groups
-}
-
-export const PINNED_GROUP = '\0pinned'
 
 export function describe (b: { className: string, ascendClassName: string, level: number | null, mainSkill: string }): string {
   return [

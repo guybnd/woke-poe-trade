@@ -1,8 +1,8 @@
 <template>
   <Teleport to="body">
-    <div v-if="tip && shown" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing || swap || itemCompare, [$style.pinned]: tipPinned, [$style.parked]: parked, [$style.dragging]: dragging, [$style.overGame]: overGameNow }]" :data-tip-over-game="parked?.overGame || undefined" :data-tip-pair="parked?.pair ?? undefined" :data-tip-parked="parked ? parked.id : undefined" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}, parkedZ]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined" :data-tip-frame="frameName">
+    <div v-if="tip && shown" ref="el" :class="[$style.tip, frame, { [$style.wide]: listing, [$style.pinned]: tipPinned, [$style.parked]: parked, [$style.dragging]: dragging, [$style.overGame]: overGameNow }]" :data-tip-over-game="parked?.overGame || undefined" :data-tip-pair="parked?.pair ?? undefined" :data-tip-parked="parked ? parked.id : undefined" :style="[pos, sepArt ? { '--sep': sepArt, '--sep-line': '0' } : {}, parkedZ]" role="tooltip" :data-tip-pinned="tipPinned || undefined" :data-tip-game="poe2 ? 'poe2' : 'poe1'" :data-tip-gem="frameName.startsWith('gem-') || undefined" :data-tip-frame="frameName">
       <img v-if="poe2 && lookup?.model.skillArt" :src="lookup.model.skillArt" alt="" :class="$style.skillArt" data-tip-art>
-      <!-- A kept one can stay up over the game: click-through, Alt to move it (Guy's pick). -->
+      <!-- A kept one can stay up over the game: click-through, Alt to move it. -->
       <button v-if="parked" type="button" :class="[$style.close, $style.keep, { [$style.keepOn]: parked.overGame }]" data-tip-over-game-btn
         :title="parked.overGame ? 'Stays over the game. Click to let it close with the overlay' : 'Keep it over the game while you play (Alt to move or close it there)'"
         :aria-pressed="!!parked.overGame" @click="setParkedOverGame(parked.id, !parked.overGame)"><i class="fas fa-thumbtack" /></button>
@@ -11,13 +11,12 @@
       <header :title="tipPinned && !parked ? 'Drag to keep it on screen' : undefined" @mousedown="onHeadDown" :class="[$style.head, { [$style.double]: lines.length > 1, [$style.art]: headArt, [$style.gemHead]: skillHead }]" :style="headArt" :data-skill-head="skillHead || undefined">
         <img v-for="(src, i) in influenceArt" :key="i" :src="src" alt="" :class="[$style.influence, i ? $style.right : $style.left]">
         <img v-if="lookup?.model.icon" :src="lookup.model.icon" alt="" :class="$style.headIcon" :data-skill-icon="skillHead || undefined">
-        <span v-if="poe2 && lookup?.model.sockets" :class="[$style.sockets, { [$style.besideBadge]: hasBadge(lookup.model.source) }]" :style="{ '--socket-art': `url(${SUPPORT_SOCKET_ART})` }" data-gem-sockets><i v-for="n in lookup.model.sockets" :key="n" /></span>
+        <span v-if="poe2 && lookup?.model.sockets" :class="[$style.gemSockets, { [$style.besideBadge]: hasBadge(lookup.model.source) }]" :style="{ '--socket-art': `url(${SUPPORT_SOCKET_ART})` }" data-gem-sockets><i v-for="n in lookup.model.sockets" :key="n" /></span>
         <div v-for="(l, i) in lines" :key="i" :class="{ [$style.sub]: i > 0 }" :data-skill-kind="skillHead && i > 0 || undefined"><KwText v-if="skillHead && i > 0" :text="l" /><template v-else>{{ l }}</template></div>
         <TipSourceBadge v-if="lookup && hasBadge(lookup.model.source)" :source="lookup.model.source" />
       </header>
 
-      <SwapCard v-if="swap" :swap="swap" />
-      <template v-else-if="modTip">
+      <template v-if="modTip">
         <section :class="$style.block">
           <div :class="$style.label">{{ modTip.sub }}</div>
         </section>
@@ -45,7 +44,7 @@
       <template v-else-if="item && listing">
         <section v-if="listing.props.length" :class="$style.block">
           <div v-for="(line, l) in listing.props" :key="l" :class="{ [$style.canBreak]: tipPinned && !!breakdownOf(line) }" @mouseenter="hoverProp = l" @mouseleave="hoverProp = -1"><span v-for="(p, i) in line" :key="i" :class="$style[`p-${p.tone}`]"><KwText v-if="p.tone === 'label'" :text="p.text" /><template v-else>{{ p.text }}</template></span>
-            <!-- With Alt held, how the number is made (Guy's pick, 20 Dec). -->
+            <!-- With Alt held, how the number is made. -->
             <div v-if="tipPinned && hoverProp === l && breakdownOf(line)" :class="$style.breakdown" data-tip-breakdown>
               <div v-for="s in breakdownOf(line)" :key="s.label" :class="{ [$style.bdTotal]: s.total }"><span>{{ s.label }}</span><span>{{ s.value }}</span></div>
             </div>
@@ -136,10 +135,6 @@
           <span v-if="weapon.edps"><span :class="$style.label">Ele </span><span :class="$style.value">{{ weapon.edps.toFixed(1) }}</span></span>
           <span v-if="weapon.cdps"><span :class="$style.label">Chaos </span><span :class="$style.value">{{ weapon.cdps.toFixed(1) }}</span></span>
         </footer>
-        <template v-if="itemCompare">
-          <div :class="$style.compareHead">{{ itemCompare.title }}</div>
-          <SwapCard :swap="itemCompare" />
-        </template>
       </template>
 
       <template v-else-if="gem">
@@ -163,7 +158,7 @@
         <TipSections v-model:tab="tab" :model="lookup.model" :block-class="$style.block" />
         <img v-if="lookup.model.art" :src="lookup.model.art" alt="" :class="$style.lookupArt">
         <footer v-if="lookup.uniques" :class="$style.uniques">
-          <!-- Guy 2026-12-12: the base's row showed 0.28 ex and this list 2 ex with nothing saying these are the uniques' prices. -->
+          <!-- The base's row showed 0.28 ex and this list 2 ex with nothing saying these are the uniques' prices. -->
           <div class="w-faint" data-uniques-head>Uniques that drop on this base</div>
           <div v-for="u in shownUniques" :key="u.name" :class="[$style.uniqueRow, { [$style.restrictedRow]: u.drop }]">
             <span :class="$style.uniqueCell">
@@ -246,7 +241,6 @@ import { socketGroups } from '../../pob-builds/build-model'
 import { gemData } from '../../pob-builds/gems'
 import type { GemColour } from '../../pob-builds/gems'
 import type { PobItem } from '../../pob-builds/widget'
-import SwapCard from '../../pob-builds/SwapCard.vue'
 // Only a trade listing's tooltip draws mod groups: loaded on first use.
 const ListingModGroup = defineAsyncComponent(() => import('./ListingModGroup.vue'))
 import WDelta from '../WDelta.vue'
@@ -283,7 +277,7 @@ import { onSharedDataChange } from '../../app/live-data'
 import type { TierData } from './mod-tiers'
 import type { ModLine } from '../../price-insight/listing-tip-detail'
 import { ITEM_BY_REF } from '@/assets/data'
-import type { GemTip, LookupTip, ModTip, PassiveTip, SwapTip } from './tooltip'
+import type { GemTip, LookupTip, ModTip, PassiveTip } from './tooltip'
 
 const props = defineProps<{
   // A tooltip dragged off its row (tooltip.ts parkTip): drawn where it was
@@ -309,7 +303,6 @@ const placed = shallowRef<{ left: number, top: number } | null>(props.parked?.at
 const menuHint = useHint(ITEM_MENU_HINT, { shows: 20, slot: false, when: () => tip.value?.menu === true })
 const item = computed<PobItem | null>(() => tip.value?.content.kind === 'item' ? tip.value.content.item : null)
 const listing = computed(() => tip.value?.content.kind === 'item' ? tip.value.content.listing ?? null : null)
-const itemCompare = computed(() => tip.value?.content.kind === 'item' ? tip.value.content.compare ?? null : null)
 
 // A weapon's damage block, worked out from its base (the tooltip's base file)
 // for items with no game numbers: a build's items, your character's. At once: a
@@ -391,7 +384,7 @@ const tieredMods = computed<ModLine[] | null>(() => {
   // Catalyst quality raises jewellery's rolls past their tiers: none then.
   if (i.catalystQuality) return null
   const found = tiersOfMods(data, key, i.mods)
-  // A line only an Essence adds: an "Essence" tag in place of a tier (pick A, 2026-12-20).
+  // A line only an Essence adds: an "Essence" tag in place of a tier.
   const essence = essenceOnlyLines(data, key, i.mods)
   const lines = i.mods.map((text, n): ModLine => {
     const kind = (i.modKinds?.[n] ?? '') as ModLine['kind']
@@ -415,7 +408,6 @@ const tieredMods = computed<ModLine[] | null>(() => {
 const enchantLines = computed(() => listing.value?.implicits.filter(l => l.kind === 'enchant') ?? [])
 const implicitLines = computed(() => listing.value?.implicits.filter(l => l.kind !== 'enchant') ?? [])
 const gem = computed<GemTip | null>(() => tip.value?.content.kind === 'gem' ? tip.value.content : null)
-const swap = computed<SwapTip | null>(() => tip.value?.content.kind === 'swap' ? tip.value.content : null)
 const passive = computed<PassiveTip | null>(() => tip.value?.content.kind === 'passive' ? tip.value.content : null)
 const modTip = computed<ModTip | null>(() => tip.value?.content.kind === 'mod' ? tip.value.content : null)
 // What the item's level lets it roll, when that's not every tier.
@@ -457,7 +449,6 @@ const frameName = computed<string>(() => passive.value ? passive.value.frame : l
 const frame = computed(() => $style[frameName.value])
 
 const lines = computed<string[]>(() => {
-  if (swap.value) return [swap.value.title]
   if (modTip.value) return [modTip.value.title]
   if (passive.value) return [passive.value.name]
   if (lookup.value) return [lookup.value.model.name, lookup.value.model.base ?? ''].filter(Boolean)
@@ -494,7 +485,7 @@ const sockets = computed<GemColour[][]>(() => socketGroups(item.value?.sockets ?
   .map(g => g.filter((c): c is GemColour => ['r', 'g', 'b', 'w'].includes(c)))
   .filter(g => g.length))
 
-// "5L · 6S" before the sockets (Guy's pick "count first, then clusters"); "6L" when all are linked.
+// "5L · 6S" before the sockets (then clusters"); "6L" when all are linked.
 const maxLink = computed(() => Math.max(0, ...sockets.value.map(g => g.length)))
 const linkText = computed(() => {
   const total = sockets.value.reduce((n, g) => n + g.length, 0)
@@ -825,7 +816,9 @@ function onKeyUp (e: KeyboardEvent) {
   pinTip(false)
   const t = tip.value
   const p = pointer.value
-  const onRow = t && p && p.x >= t.anchor.left && p.x <= t.anchor.right && p.y >= t.anchor.top && p.y <= t.anchor.bottom
+  // Where the row is now: it can have moved or gone meanwhile (prices landing in Search).
+  const r = t?.el?.getBoundingClientRect()
+  const onRow = r && p && t?.el?.isConnected && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom
   if (!onRow) hideTip()
 }
 function onBlurAll () {
@@ -1004,21 +997,21 @@ onUnmounted(() => {
 }
 .gemHead > .headIcon { position: static; grid-row: 1 / 3; width: 52px; height: 52px; transform: none; border: 1px solid #616161; background: #000; }
 .gemHead > .sub { align-self: start; }
-.gemHead > :not(.headIcon):not(.sub):not(.sockets) { align-self: end; }
+.gemHead > :not(.headIcon):not(.sub):not(.gemSockets) { align-self: end; }
 
 /* A listed PoE 2 gem's support sockets: the game's rings in the header's top right. */
-.sockets { position: absolute; top: 8px; right: 10px; display: flex; gap: 2px; }
+.gemSockets { position: absolute; top: 8px; right: 10px; display: flex; gap: 2px; }
 .besideBadge { right: 46px; }
 
 /* The badge and rings sit in the header's corner, not in the icon's grid cell
  * (an absolute grid child is placed in its own cell otherwise). */
-.gemHead > :global([data-tip="gem-source"]), .gemHead > .sockets { grid-column: 1 / -1; grid-row: 1 / -1; }
+.gemHead > :global([data-tip="gem-source"]), .gemHead > .gemSockets { grid-column: 1 / -1; grid-row: 1 / -1; }
 .gemHead > :global([data-tip="gem-source"]) { top: 8px; transform: none; }
 /* Pinned, the X takes the corner: the badge and rings move left of it. */
 .pinned .head > :global([data-tip="gem-source"]) { right: 30px; }
-.pinned .sockets { right: 30px; }
+.pinned .gemSockets { right: 30px; }
 .pinned .besideBadge { right: 72px; }
-.sockets > i { width: 24px; height: 24px; background: var(--socket-art) center / contain no-repeat; }
+.gemSockets > i { width: 24px; height: 24px; background: var(--socket-art) center / contain no-repeat; }
 .influence { position: absolute; top: 50%; width: 24px; height: 24px; transform: translateY(-50%); object-fit: contain; }
 .left { left: 5px; }
 .right { right: 5px; }
@@ -1036,20 +1029,13 @@ onUnmounted(() => {
 .vestigial { color: var(--w-mod-vestigial); }
 .corrupted { color: var(--tt-corrupted, var(--w-down)); }
 .note { color: var(--w-dim); font-family: var(--w-body); font-size: var(--w-fs-sm); white-space: pre-line; }
-.sockets { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.sockets { display: flex; align-items: center; justify-content: center; }
 /* Unlinked groups stand further apart. */
 :global(:root[data-woke-art]) .sockets { gap: 14px; }
 .links { padding: 0 6px; color: #e8dcc0; font-weight: 600; font-size: var(--w-fs-sm); line-height: 1.5; border: 1px solid #3a2c18; background: #0f0b07; }
 .links6 { color: #1a1209; background: linear-gradient(#e8c470, #a8792a); border-color: #7a5518; }
 
 /* A listing's headings and tags need the room. */
-.compareHead {
-  padding: 6px 10px 0;
-  border-top: 1px solid var(--tip-sep, rgba(200, 164, 106, 0.35));
-  color: var(--w-accent);
-  font-family: var(--w-caps-face);
-  text-align: center;
-}
 .wide { max-width: 736px; --tip-range: #d9c48f; }
 .modGap { height: 8px; }
 .p-label { color: var(--tt-label, var(--w-faint)); }

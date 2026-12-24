@@ -18,7 +18,7 @@ export function possibleLogPaths (game: Game = activeGame()): string[] {
     path.join(app.getPath('home'), `.local/share/Steam/steamapps/common/${folder}/logs/Client.txt`)
   ] : (process.platform === 'darwin') ? (
     // PoE 1's cache folder: PoE 2's isn't known, and PoE 1's log must not stand in for it.
-    activeGame() === 'poe1' ? [path.join(app.getPath('home'), 'Library/Caches/com.GGG.PathOfExile/Logs/Client.txt')] : []
+    game === 'poe1' ? [path.join(app.getPath('home'), 'Library/Caches/com.GGG.PathOfExile/Logs/Client.txt')] : []
   ) : []
 }
 

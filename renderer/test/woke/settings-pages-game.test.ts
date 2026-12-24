@@ -36,23 +36,41 @@ describe.each([['poe1', POE2_PAGES, POE1_PAGES], ['poe2', POE1_PAGES, POE2_PAGES
     expect(found('Gilded runes').includes('runeshape-scan')).toBe(game === 'poe2')
   })
 
-  it('tells of map scan only where Map mods has it', async () => {
-    const { MODULES } = await import('@/web/woke/modules')
-    expect(MODULES.find(m => m.id === 'map-mods')!.description.includes('map scan')).toBe(game === 'poe1')
-    shell.query = 'map scan'
-    expect(shell.results.some((r: any) => r.page.id === 'map-mods')).toBe(game === 'poe1')
+  it('finds the death recap on the Sessions page', async () => {
     shell.query = 'death recap'
-    expect(shell.results.some((r: any) => r.page.id === 'map-mods')).toBe(true)
+    expect(shell.results.map((r: any) => r.page.id)).toEqual(['farming'])
+  })
+
+  it('names Flips on the Market page only where the tool is', async () => {
+    const { PAGE_BY_ID, nameOf } = await import('@/web/woke/settings/pages')
+    expect(nameOf(PAGE_BY_ID.get('market')!, game)).toBe(game === 'poe1' ? 'Market & flips' : 'Market')
+    shell.query = 'flips'
+    expect(shell.results.some((r: any) => r.page.id === 'market')).toBe(game === 'poe1')
+    shell.query = 'watchlist'
+    expect(shell.results.some((r: any) => r.page.id === 'market')).toBe(true)
+  })
+
+  it('finds dust and the PoE 1 mechanics only in PoE 1', () => {
+    const found = (q: string) => { shell.query = q; return shell.results.map((r: any) => r.page.id) }
+    expect(found('Dust per chaos').includes('price-check')).toBe(game === 'poe1')
+    expect(found('Betrayal rewards').includes('mechanics')).toBe(game === 'poe1')
+    expect(found('Map mod weights').includes('map-mods')).toBe(game === 'poe1')
+    expect(found('Map regex')).toContain('map-mods')
+    expect(found('Ritual')).toContain('mechanics')
+    expect(found('Ultimatum')).toContain('mechanics')
+  })
+
+  it('has the Disenchant or sell setting only in PoE 1', async () => {
+    const C = await import('@/web/Config')
+    const Setting = (await import('@/web/woke/disenchant/DisenchantVerdictSetting.vue')).default
+    expect((mountSetup(Setting, { config: C.defaultConfig() }).state as any).here).toBe(game === 'poe1')
   })
 
   it('Ctrl+Space offers none of them', async () => {
-    const WidgetSearch = (await import('@/web/woke/search/WidgetSearch.vue')).default
-    const { state, unmount } = mountSetup(WidgetSearch, { config: { wmId: 1, wmType: 'woke-search', wmWants: 'hide', anchor: { pos: 'cc', x: 50, y: 50 } } }, { wm: { widgets: ref([]), active: ref(false) } })
-    const entries = state.settingEntries('settings')
-    expect(entries.find((e: any) => e.id === 's:map-mods').about.includes('map scan')).toBe(game === 'poe1')
-    const ids = entries.map((e: any) => e.id)
+    const { settingEntries } = await import('@/web/woke/search/rows/settings')
+    const entries = settingEntries({ widgets: ref([]) } as any, 'settings')
+    const ids = entries.map(e => e.id)
     for (const id of hidden) expect(ids).not.toContain(`s:${id}`)
     for (const id of own) expect(ids).toContain(`s:${id}`)
-    unmount()
   }, 30_000)
 })

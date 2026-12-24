@@ -4,7 +4,7 @@
     <DockItem :menu="dockMenu" id="regex-library" title="Regex library" :show="dockShow" :wm-id="config.wmId" card-width="20rem">
       <template #card>
         <div style="padding: 4px 0 6px;">
-          <!-- Pick A (2026-12-19): a search glyph per row and the click in the hover, no hint line. -->
+          <!-- Pick A: a search glyph per row and the click in the hover, no hint line. -->
           <button v-for="e in glance" :key="e.id" type="button" class="w-row w-full text-left" style="grid-template-columns: auto minmax(0, 1fr) auto;"
             :title="effectiveText(e)" data-tip-acts="click:Search stash" data-regex-card-row @click="stashSearch(effectiveText(e))">
             <i class="fas fa-search w-faint text-xs" aria-hidden="true" />
@@ -37,8 +37,8 @@
           <span class="w-trunc">{{ entry.name || effectiveText(entry) }}</span>
           <WChip v-if="entry.negate && canNegate(entry.text)" title="Highlights items WITHOUT this">not</WChip>
           <WChip v-for="tag in entry.tags.slice(0, 2)" :key="tag">{{ tag }}</WChip>
-          <!-- Pick A (2026-12-19): an old patch is a clock chip, a string past the limit a red
-               scissors chip; the words and numbers are in their hovers. -->
+          <!-- Pick A: an old patch is a clock chip, a string past the limit a red scissors
+               chip; the words and numbers are in their hovers. -->
           <WChip v-if="rowMarks(entry).oldPatch" :class="[$style.mark, $style.warn]" data-regex-old-patch
             :title="`Saved in ${entry.patch}: mods may be worded differently in ${GAME_PATCH}`"><i class="far fa-clock" aria-hidden="true" />{{ entry.patch }}</WChip>
           <WChip v-if="rowMarks(entry).tooLong" :class="[$style.mark, $style.bad]" data-regex-too-long
@@ -435,7 +435,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* Pick A (2026-12-19): the clock and scissors chips. */
+/* Pick A: the clock and scissors chips. */
 :root .mark.mark { flex: none; gap: 3px; }
 :root .warn.warn.warn { color: var(--w-warn); border-color: color-mix(in srgb, var(--w-warn) 55%, transparent); }
 :root .bad.bad.bad { color: var(--w-bad-fg, var(--w-down)); border-color: var(--w-bad-line, var(--w-down)); }

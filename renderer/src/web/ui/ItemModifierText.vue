@@ -11,7 +11,7 @@
 
 <script setup lang="ts">
 import { computed, defineProps } from 'vue'
-// woke: element words get a CSS hook (coloured only in PoE mode).
+// woke: element words get a CSS hook (coloured only in the price check).
 import { elementParts } from '@/web/woke/ui/element-words'
 import { isPoe2Data } from '@/assets/data'
 

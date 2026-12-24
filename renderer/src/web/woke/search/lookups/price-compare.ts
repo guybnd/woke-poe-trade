@@ -1,12 +1,13 @@
-// Two price answers in Ctrl+Space (Guy's B picks, 17 Dec), PoE 1 and PoE 2:
+// Two price answers in Ctrl+Space, PoE 1 and PoE 2:
 //   "mageblood history": today's price, yesterday's and a week ago, from
 //     poe.ninja's trend (the three points the saved prices keep).
 //   "mageblood vs headhunter": two items side by side: price, base, level,
 //     and for uniques their mod lines, the ones they share lined up.
 // Plain functions over the saved prices and a unique's lines.
 import { changeSince } from '../search'
+import { withoutRunicBases } from '../../shared/price-row'
 import type { PriceItem } from '../../market/types'
-import type { Lookup, LookupRow, LookupTableRow } from './types'
+import type { Lookup, LookupContext, LookupRow, LookupTableRow } from './types'
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
 
@@ -75,6 +76,15 @@ export function lineUp (a: readonly string[], b: readonly string[]): Array<[stri
   return [...shared, ...onlyA, ...rest.map((l): [string, string] => ['', l])]
 }
 
+// A unique poe.ninja prices by version (Mageblood's flasks) reads as the range
+// its result row shows, not as its cheapest version.
+function priceSpan (ctx: LookupContext, name: string): { chaos: number | null, high?: number } {
+  const all = withoutRunicBases(ctx.items.filter(i => i.name === name && i.chaos > 0 && !i.held)).map(i => i.chaos)
+  if (!all.length) return { chaos: ctx.price(name) }
+  const [low, high] = [Math.min(...all), Math.max(...all)]
+  return high > low ? { chaos: low, high } : { chaos: low }
+}
+
 export function compareLookup (factsOf: (name: string) => CompareFacts | null, namesOf: (typed: string) => string | null): Lookup {
   return (query, ctx) => {
     const m = /^(.+?) (?:vs\.?|versus) (.+)$/.exec(norm(query))
@@ -84,7 +94,7 @@ export function compareLookup (factsOf: (name: string) => CompareFacts | null, n
     if (!a || !b || a === b) return []
     const [fa, fb] = [factsOf(a), factsOf(b)]
     const note = (f: CompareFacts | null) => [f?.base, f?.level ? `level ${f.level}` : ''].filter(Boolean).join(' · ') || undefined
-    const priced: LookupRow[] = [a, b].map((n, k) => ({ label: n, item: { name: n }, chaos: ctx.price(n), note: note(k ? fb : fa) }))
+    const priced: LookupRow[] = [a, b].map((n, k) => ({ label: n, item: { name: n }, ...priceSpan(ctx, n), note: note(k ? fb : fa) }))
     const lines = lineUp(fa?.lines ?? [], fb?.lines ?? [])
     const shared = lines.filter(([x, y]) => x && y).length
     const rows: LookupTableRow[] = [

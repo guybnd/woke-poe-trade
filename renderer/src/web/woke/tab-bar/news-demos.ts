@@ -10,6 +10,19 @@ export type NewsDemo =
   // Ctrl+Space with this typed.
   | { search: string }
 
+// A white PoE 2 tablet with its 10 uses (fixture poe2/TabletNormal.txt).
+const TABLET_POE2 = `Item Class: Tablet
+Rarity: Normal
+Irradiated Tablet
+--------
+Item Level: 65
+--------
+{ Implicit Modifier }
+Adds Irradiated to a Map
+10 uses remaining
+--------
+Can be used in a personal Map Device to add modifiers to a Map.`
+
 // Its tiers match public/data/mod-tiers.json (mod-tip.test.ts checks), or the
 // rows show no ladder.
 export const MOD_TIERS_ITEM = `Item Class: Body Armours
@@ -286,6 +299,12 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'price-check-seller-hover': { check: { name: 'Tabula Rasa', rarity: 'unique' }, spot: 'seller-hover' },
   // A divination card: its full set's reward on the quick price card.
   'price-check-card-set': { check: { name: 'The Doctor', text: DOCTOR_CARD }, spot: 'card-set' },
+  // Add a mod's list, on the same rings; a tablet's Uses box.
+  'price-check-add-mod-build': { check: { name: 'Two-Stone Ring', rarity: 'magic', base: 'Two-Stone Ring', text: MAGIC_RING }, spot: 'add-mod' },
+  'price-check-add-mod-build-poe2': { check: { name: 'Topaz Ring', rarity: 'magic', base: 'Topaz Ring', text: MAGIC_RING_POE2 }, spot: 'add-mod' },
+  'price-check-tablet-uses-poe2': { check: { name: 'Irradiated Tablet', text: TABLET_POE2 }, spot: 'uses-box' },
+  'search-affix-names': { search: 'dictator bow' },
+  'search-trade-max-level': { search: 'trade boots 20 ms max level 30' },
   // A tooltip to pin (Alt), compare and use over the game.
   'tooltip-compare': { search: 'Mageblood' },
   'tooltip-over-game': { search: 'Mageblood' },
@@ -312,8 +331,8 @@ const WINDOWLESS = new Set(['price-check'])
 // searches): opening the tool shows nothing new, so no Show me.
 // A line about one part of a window without a spot to flash: opening the
 // window doesn't point at it (and does nothing when it's already open).
-// Alt+F's card needs an item under the mouse.
-const NOTHING_TO_SHOW = new Set(['scrying-ninja-orbs', 'search-recent-queries', 'craft-tip-focus', 'craft-bench-locks'])
+// Alt+F's card needs an item under the mouse, and Craft's own controls an item in Craft.
+const NOTHING_TO_SHOW = new Set(['scrying-ninja-orbs', 'search-recent-queries', 'craft-tip-focus', 'craft-by-hand', 'craft-bench-locks', 'campaign-poe2-acts-5-6'])
 // Lines about a whole new tool: opening its window is the show. Any other
 // line needs a tab, a spot, a sample or a Settings page (news.test.ts).
 export const WHOLE_TOOL = new Set<string>()
@@ -329,13 +348,14 @@ export const SHOW_ME_NEEDS: Record<string, ShowMeNeed> = {
 
 // Whether Show me has somewhere real to go: a tab, a sample, the Settings
 // page the feature lives on, or the tool's own window. `byName`: the client
-// can price check by name (English), which a sample check needs. `reader`: the
-// stash reader is on; without it Net worth has nothing to show. The sample
+// can price check by name (English), which a sample check needs. `reader`: signed
+// in for the stash reader; without it Net worth shows only its sign-in, which
+// is what the net-worth-default line is about. The sample
 // checks are PoE 1 items (Tabula Rasa, The Doctor), so the dock passes
 // byName false in PoE 2 (this file stays free of app imports: e2e reads it).
 // `has`: whether the player has what a SHOW_ME_NEEDS line needs.
 export function hasShowMe (n: { id: string, wmType: string, goto?: string, settingsPage?: string }, byName = true, reader = true, has: (need: ShowMeNeed) => boolean = () => true): boolean {
-  if (n.wmType === 'woke-net-worth' && !reader) return false
+  if (n.wmType === 'woke-net-worth' && !reader && n.id !== 'net-worth-default') return false
   const need = SHOW_ME_NEEDS[n.id]
   if (need && !has(need)) return false
   if (NOTHING_TO_SHOW.has(n.id)) return false

@@ -1,0 +1,1 @@
+- Flips no longer draws outlines over your stash tab, and its outline hotkey is gone. A click on its icon opens the Flips window. The buy list and the odds stay as they were.

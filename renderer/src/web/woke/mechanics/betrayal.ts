@@ -1,11 +1,9 @@
-// Immortal Syndicate safehouse rewards for the current league, checked
-// against Exile-UI's betrayal data (data/english/Betrayal.json, 2026-11-12,
-// 3.30) and the 3.30 patch notes: scarabs are gone, Intervention gives a
-// trapped chest of one class of uniques, the old scarab chests give one
-// Allflame Ember, and Rin's Fortification and Research give Threads.
-// The 3.24 sheet APT ships (renderer/public/images/syndicate.jpg) is out of
-// date. Users can override any slot's text in the widget, so a patch change
-// does not need a release.
+// Immortal Syndicate safehouse rewards for the current league, checked against
+// Exile-UI's betrayal data (data/english/Betrayal.json, 3.30) and the 3.30
+// patch notes: scarabs are gone, Intervention gives a trapped chest of one
+// class of uniques, the old scarab chests give one Allflame Ember, and Rin's
+// Fortification and Research give Threads. Users can override any slot's text
+// in the widget, so a patch change does not need a release.
 
 import type { PriceItem } from '../market/types'
 import { priceGroup } from './data'
@@ -87,6 +85,13 @@ export function priceReward (reward: string, items: PriceItem[]): PricedReward {
   const mid = pool.length >> 1
   const median = pool.length % 2 ? pool[mid] : (pool[mid - 1] + pool[mid]) / 2
   return { bestName: rows[0].item.name, upTo: rows[0].chaos, chaos: median, count: rows.length }
+}
+
+// A reward with what it is first and where it comes from last, so a narrow
+// row still says what you get: "Unique gloves, trapped chest".
+export function rewardFirst (reward: string): string {
+  const m = /^(Trapped chest|Crafting bench): (.+)$/.exec(reward)
+  return m ? `${m[2][0].toUpperCase()}${m[2].slice(1)}, ${m[1].toLowerCase()}` : reward
 }
 
 export function slotKey (member: string, division: number): string {

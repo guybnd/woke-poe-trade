@@ -1,10 +1,10 @@
-// Guy's Runeshape scan (PoE 2, 2026-12-18) showed no price on "1x Uncut Skill
-// Gem (Level 19)": the read's key drops the level, the Combinations table keeps
-// it ("Uncut Skill Gem (Level 19)"), so the reward was never named and its chip
-// never drawn. poe.ninja prices uncut gems by that same leveled name
-// (UncutGems), so naming the reward as the table does prices it. The whole path:
-// the row text as read, rewardOf, and the poe.ninja lookup the chip makes.
-// PoE 1: Runeshape is PoE 2 only; a PoE 1 currency still prices as before.
+// Guy's Runeshape scan (PoE 2) showed no price on "1x Uncut Skill Gem (Level
+// 19)": the read's key drops the level, the Combinations table keeps it ("Uncut
+// Skill Gem (Level 19)"), so the reward was never named and its chip never
+// drawn. poe.ninja prices uncut gems by that same leveled name (UncutGems), so
+// naming the reward as the table does prices it. The whole path: the row text as
+// read, rewardOf, and the poe.ninja lookup the chip makes. PoE 1: Runeshape is
+// PoE 2 only; a PoE 1 currency still prices as before.
 import { describe, it, expect, afterAll, vi } from 'vitest'
 import { nextTick, shallowRef } from 'vue'
 import fs from 'fs'

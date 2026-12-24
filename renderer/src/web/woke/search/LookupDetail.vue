@@ -9,15 +9,21 @@
     <slot />
     <div v-for="(section, i) in card.sections" :key="i" :class="$style.section">
       <div v-if="section.label" :class="$style.label">{{ section.label }}</div>
+      <div v-if="section.fields" :class="$style.fields">
+        <label v-for="f in section.fields" :key="f.label" class="w-chip" :class="[$style.field, { on: f.value != null }]" :data-card-field="f.label">{{ f.label }}
+          <input type="number" min="1" :max="f.max" placeholder="any" :value="f.value ?? ''" @change="setField(f, $event)" @keydown="fieldKey">
+        </label>
+      </div>
       <TipInline v-if="section.tip" :model="section.tip" :at="section.tipAt" @level="l => tipLevel = l" />
       <p v-for="(t, j) in section.text ?? []" :key="'t' + j" class="w-dim" :class="$style.text">{{ t }}</p>
-      <div v-for="(row, j) in shownRows(section)" :key="'r' + j" v-item-tip="row.item ?? null" :data-no-item-tip="row.notItem" :class="$style.row">
+      <div v-for="(row, j) in shownRows(section)" :key="'r' + j" v-item-tip="row.item ?? null" :data-no-item-tip="row.notItem" :class="[$style.row, { [$style.wordy]: wordy(row) }]">
         <span :class="$style.name">
           <WIcon v-if="row.item || hasItems(section)" :src="row.item ? rowIcon(row.item.name) : undefined" />
           <span class="w-trunc" :class="row.dim ? 'w-dim' : undefined">{{ row.label }}</span>
         </span>
-        <span v-if="row.note" class="w-dim w-num" :class="$style.note">{{ row.note }}</span>
-        <WPrice v-if="row.chaos !== undefined" :bulk="!!row.bulk" :chaos="row.chaos" :divine="divine" />
+        <span v-if="row.note" class="w-dim w-num" :class="$style.note" :title="wordy(row) ? row.note : undefined" :data-tip-now="wordy(row) ? '' : undefined">{{ row.note }}</span>
+        <span v-if="row.chaos !== undefined && row.high != null && row.high !== row.chaos" :class="$style.range"><WPrice :chaos="row.chaos" :divine="divine" /> to <WPrice :chaos="row.high" :divine="divine" /></span>
+        <WPrice v-else-if="row.chaos !== undefined" :bulk="!!row.bulk" :chaos="row.chaos" :divine="divine" />
         <span v-else-if="row.value" :class="[$style.value, row.dim ? 'w-dim' : undefined]">{{ row.value }}</span>
         <button v-if="row.action" class="w-icon-btn" :class="$style.rowAct" :title="row.action.label" :aria-label="row.action.label" @click="$emit('act', row.action)"><i :class="'trade' in row.action ? 'fas fa-search' : 'fas fa-arrow-right'" /></button>
       </div>
@@ -70,7 +76,7 @@ import TipInline from '../ui/tooltip/TipInline.vue'
 import TierLadder from '../ui/tooltip/TierLadder.vue'
 import { computed, ref, watch } from 'vue'
 import { isImageIcon } from './lookups/types'
-import type { LookupAction, LookupCard, LookupSection, LookupTableRow } from './lookups/types'
+import type { LookupAction, LookupCard, LookupField, LookupRow, LookupSection, LookupTableRow } from './lookups/types'
 
 const props = defineProps<{ card: LookupCard, divine: number | null, craft?: 'base' | 'unique' | null, craftKey?: string | null }>()
 
@@ -92,6 +98,9 @@ function rowIcon (name: string): string | undefined {
 // A row with nothing to say (a label whose value is empty, no price, item
 // or button) isn't shown: a bare label reads as missing data.
 const shownRows = (section: LookupSection) => (section.rows ?? []).filter(r => r.item || r.action || r.chaos !== undefined || r.note || r.value == null || r.value.trim() !== '')
+// An item with a line of text or a long note beside it: its name stays whole,
+// the text wraps and the note is the one cut (whole on hover).
+const wordy = (row: LookupRow) => !!row.item && ((row.value?.length ?? 0) > 24 || (row.note?.length ?? 0) > 20)
 // Rows without an item keep a blank icon box so the names line up.
 const hasItems = (section: LookupSection) => !!section.rows?.some(r => r.item)
 
@@ -123,7 +132,22 @@ function tableCells (row: LookupTableRow, priceAt?: number) {
 }
 // "15–25" or "12–14 / 8–9" stays on one line; words may wrap.
 const isNumber = (cell: unknown) => typeof cell === 'string' && /^[-\d.–\s/]+$/.test(cell)
-defineEmits<{ (e: 'act', action: LookupAction): void, (e: 'craft', ev: MouseEvent): void }>()
+const emit = defineEmits<{ (e: 'act', action: LookupAction): void, (e: 'done'): void, (e: 'craft', ev: MouseEvent): void }>()
+// A number box: the search again with its number, once typed in full (Enter, the arrows or leaving it).
+function setField (f: LookupField, e: Event) {
+  const el = e.target as HTMLInputElement
+  const n = Math.round(Number(el.value))
+  const value = el.value.trim() === '' || !(n > 0) ? null : Math.min(n, f.max)
+  el.value = value == null ? '' : String(value)
+  emit('act', { label: f.label, search: f.search(value), keep: true })
+}
+function fieldKey (e: KeyboardEvent) {
+  // The number typed: the search takes it, and the keyboard goes back to the search box.
+  if (e.key !== 'Enter') return
+  e.preventDefault()
+  ;(e.target as HTMLInputElement).blur()
+  emit('done')
+}
 // An item card prices here when its Enter action is a price check.
 const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.actions[0]
 </script>
@@ -132,11 +156,18 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .title { display: flex; align-items: center; gap: var(--w-s2); margin-bottom: var(--w-s2); font-size: var(--w-fs-lg); }
 .section { margin-top: var(--w-s2); }
 .label { font-size: var(--w-fs-caps); font-weight: var(--w-caps-weight); letter-spacing: 0.05em; text-transform: var(--w-caps-case); color: var(--w-dim); font-family: var(--w-caps-face); border-bottom: 1px solid var(--w-line); padding-bottom: 2px; }
+.fields { display: flex; flex-wrap: wrap; gap: var(--w-s2); margin: 4px 0; }
+.field { gap: 6px; }
+.field input { width: 3.2em; background: transparent; border: 0; outline: 0; color: var(--w-fg); font: inherit; font-family: var(--w-num); text-align: right; }
 .text { margin: 4px 0; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: var(--w-s3); min-height: var(--w-row-h); border-bottom: 1px solid var(--w-line-soft); }
 /* A long text value (a quest item's use or drop line) wraps before it squeezes the label to "U.". */
 .value { text-align: right; min-width: 0; max-width: 72%; }
+.wordy > .name { flex: none; max-width: 55%; }
+.wordy > .value { flex: 1 1 0; max-width: none; }
+.range { flex: none; white-space: nowrap; }
 .note { flex: none; margin-left: auto; font-size: var(--w-fs-sm); }
+.wordy > .note { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
 .rowAct { flex: none; }
 .name { flex: 1 1 auto; display: flex; align-items: center; gap: var(--w-s2); min-width: 0; }
 .table { width: 100%; border-collapse: collapse; margin-top: var(--w-s1); }
@@ -156,7 +187,7 @@ const canPrice = (card: LookupCard) => !!card.actions[0] && 'checkItem' in card.
 .wide { overflow-x: auto; }
 .numeric th { vertical-align: bottom; line-height: 1.2; }
 .worded { cursor: help; }
-/* A gem line's own wording as its column head, wrapped (Guy, 13 Dec). */
+/* A gem line's own wording as its column head, wrapped. */
 .numeric th.worded { white-space: normal; min-width: 5.5em; max-width: 11em; }
 .hpre { display: block; font-size: var(--w-fs-sm); opacity: 0.7; }
 .hsub { display: block; font-family: var(--w-num); font-size: var(--w-fs-sm); font-weight: normal; letter-spacing: 0; text-transform: none; color: var(--w-gold); white-space: normal; }

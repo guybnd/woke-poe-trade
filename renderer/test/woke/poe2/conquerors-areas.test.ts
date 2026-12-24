@@ -1,6 +1,6 @@
 // 1.0's league, Conquerors of Wraeclast: its areas are in the area table
 // (scripts/build-poe2-areas.mjs), so an endgame point of interest or a castle
-// counts as a map run in Session story, Drop counter and Death recap. Before,
+// counts as a map run in Sessions and its deaths. Before,
 // the table left every Conquerors_ area out and they read as plain endgame play.
 import { afterEach, describe, expect, it } from 'vitest'
 import fs from 'fs'
@@ -19,7 +19,6 @@ import { DeathTracker } from '@/web/woke/death-recap/death-log'
 import type { DeathRecord, MapCheck, MapEntry } from '@/web/woke/death-recap/death-log'
 import { matchWaystone, poe2AreaRules as poe2DeathRules } from '@/web/woke/death-recap/poe2/rules'
 import { atlasProgress } from '@/web/woke/search/poe2/atlas-progress'
-import { isPoe2Map } from '@/web/woke/drop-counter/poe2/drops-logic'
 import { buildAreas, kindOf } from '../../../scripts/build-poe2-areas.mjs'
 
 const AREAS = new Poe2Areas(JSON.parse(fs.readFileSync(path.join(__dirname, '../../../public/data/poe2/areas.json'), 'utf8')) as Poe2AreaFile)
@@ -62,7 +61,7 @@ describe('Conquerors of Wraeclast areas', () => {
     expect(AREAS.get('G5_WorldMap')).toBeUndefined()
   })
 
-  it('a point of interest and a castle are maps to Session story, with their names and tiers', () => {
+  it('a point of interest and a castle are maps to Sessions, with their names and tiers', () => {
     useAreaRules(poe2AreaRules(AREAS))
     useLogReader(poe2LogEvent)
     expect(isMapArea('Conquerors_Prison_Endgame')).toBe(true)
@@ -82,7 +81,7 @@ describe('Conquerors of Wraeclast areas', () => {
     expect(s.mapMs).toBe((5 + 8) * 60_000)
   })
 
-  it('a death in a point of interest is that map\'s in Death recap', () => {
+  it('a death in a point of interest is that map\'s in Sessions', () => {
     useLogReader(poe2LogEvent)
     const maps: MapEntry[] = []
     const deaths: Array<Omit<DeathRecord, 'nth'>> = []
@@ -106,7 +105,7 @@ describe('Conquerors of Wraeclast areas', () => {
     expect(mapItemName('Bluff', undefined, 80)).toBe('Waystone (Tier 16)')
   })
 
-  it('Death recap matches no waystone to a league area, a waystone map as before', () => {
+  it('Deaths: matches no waystone to a league area, a waystone map as before', () => {
     const check: MapCheck = { at: 1_000, tier: 16, mods: [] } as unknown as MapCheck
     expect(matchWaystone([check], { key: 'Conquerors_Castle_Ezomyte:777', level: 80, at: 2_000 })).toBeNull()
     expect(matchWaystone([check], { key: 'Conquerors_Prison_Endgame:4242', level: 80, at: 2_000 })).toBeNull()
@@ -123,10 +122,10 @@ describe('Conquerors of Wraeclast areas', () => {
     expect(p.topTier).toBe(6)
   })
 
-  it('Drop counter counts them as map runs', () => {
-    expect(isPoe2Map(AREAS, 'Conquerors_Prison_Endgame')).toBe(true)
-    expect(isPoe2Map(AREAS, 'Conquerors_Castle_Ezomyte')).toBe(true)
-    expect(isPoe2Map(AREAS, 'Conquerors_Prison')).toBe(false)
+  it('the area rules count them as map runs', () => {
+    expect(poe2AreaRules(AREAS).isMap('Conquerors_Prison_Endgame')).toBe(true)
+    expect(poe2AreaRules(AREAS).isMap('Conquerors_Castle_Ezomyte')).toBe(true)
+    expect(poe2AreaRules(AREAS).isMap('Conquerors_Prison')).toBe(false)
   })
 
   it('PoE 1 reads area ids as before', () => {

@@ -1,6 +1,6 @@
 <template>
   <!-- woke: the related list's failure as the app's red banner, with a fix
-       button (Guy's pick 6 A, 2026-12-20). -->
+       button. -->
   <WBanner tone="error" :class="$style.banner" data-related-error>
     {{ error }}
     <template #actions>

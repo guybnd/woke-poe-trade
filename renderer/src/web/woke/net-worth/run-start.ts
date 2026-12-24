@@ -1,7 +1,7 @@
 // Start for a run, from the Runs view or the dock card: your Faustus listings
 // are read first (what is listed now is from before the run), the costs typed
 // for the same name last time come along, and what the last run left outside
-// the stash is carried over (pick H1, not counted). A failed read still starts.
+// the stash is carried over (not counted). A failed read still starts.
 import { AppConfig } from '@/web/Config'
 import { toast } from '../ui/layer'
 import { leftOver, startListingIds } from './faustus'

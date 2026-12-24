@@ -1,12 +1,13 @@
-// Woke tuned's Strict in PoE 2 keeps a currency item at Small only from
-// 0.2 exalted a piece (Guy 2026-12-15: Regal and Greater Augmentation stay
-// while mapping, Wisdom and shards go by price). PoE 1, Standard, fragments
-// and the other levels are untouched.
+// Woke tuned's Strict in PoE 2 keeps a currency item at Small only from 0.2
+// exalted a piece (Regal and Greater Augmentation stay while mapping,
+// Wisdom and shards go by price). PoE 1, Standard, fragments and the other
+// levels are untouched.
 import { afterEach, describe, it, expect } from 'vitest'
 import { setTuning } from '@/web/woke/loot-filter/tuning'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
-import { scaled, stacksFor } from '@/web/woke/loot-filter/currency-weights'
-import type { CurrencyItem } from '@/web/woke/loot-filter/currency-weights'
+import { scaled } from '@/web/woke/loot-filter/loot-strictness'
+import { stacksFor } from '@/web/woke/loot-filter/loot-steps'
+import type { CurrencyItem } from '@/web/woke/loot-filter/loot-item'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 
 // PoE 2 prices below are written in exalts and given in chaos (the Loot tab

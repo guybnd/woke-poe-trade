@@ -1,8 +1,8 @@
 // The gear groups an essence, rune or other currency names before what it does
 // on them ("One Handed Melee Weapon or Bow: Gain ..."), as framed tags with a
-// starter base's art (Guy's tooltip colour pick 5C, 2026-12-19). The game's
-// text for PoE 2 essences runs every group into one paragraph; this splits it
-// back into one line per group. Pure: the tags are drawn by TipSections.vue.
+// starter base's art. The game's text for PoE 2 essences runs every group into
+// one paragraph; this splits it back into one line per group. Pure: the tags
+// are drawn by TipSections.vue.
 import type { TipLine, TipPart, TipTone } from './tip-content'
 
 export type GearTag = [label: string, art?: string]
@@ -99,7 +99,7 @@ const SPLIT = /, | or | and /
 
 /** A PoE 2 group run's tags, each with its art. */
 export function poe2Tags (run: string): GearTag[] {
-  // "Tower and Crest Shields": the first tag reads Tower Shields (Guy, 22 Dec), not Tower.
+  // "Tower and Crest Shields": the first tag reads Tower Shields, not Tower.
   return run.split(SPLIT).map(w => [w === 'Tower' ? 'Tower Shields' : w, ART2[single(w)]])
 }
 

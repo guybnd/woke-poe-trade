@@ -1,6 +1,6 @@
-// League variant names (Foulborn, Replica, Fated, transfigured gems): what each
+// League variant names (Foulborn, Replica, Fated): what each
 // tool makes of them. The first block pins how the tools read names, so the
-// shared reader can't change it; the second tests the reader itself.
+// shared reader can't change it; the second tests the reader's own checks.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { kindOfName, plainName, priceCheckInput, tradeQuery } from '@/web/woke/ui/tooltip/item-menu-logic'
 import { ITEM_BY_REF } from '@/assets/data'
@@ -8,8 +8,7 @@ import { baseUniqueName } from '@/web/woke/search/search'
 import { dropOf } from '@/web/woke/ui/tooltip/tip-content'
 import { cheapestPrices } from '@/web/woke/disenchant/calc'
 import { readCounts } from '@/web/woke/disenchant/listings'
-import { dropUniques, ownUnique } from '@/web/woke/loot-filter/drop-uniques'
-import { FOULBORN_ITEMS, dataUniqueName, isFated, isFoulborn, isReplica, readItemName, unfatedBase } from '@/web/woke/shared/item-identity'
+import { FOULBORN_ITEMS, dataUniqueName, isFated, isFoulborn, isReplica, unfatedBase } from '@/web/woke/shared/item-identity'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { loadGameData } from '../helpers/game-data'
@@ -55,34 +54,9 @@ describe('how the tools read variant names', () => {
     expect(cheapestPrices(items, false).get('Hat')?.chaos).toBe(5)
     expect(readCounts([{ lines: [{ name: 'Foulborn Hat', listingCount: 2 }, { name: 'Hat', listingCount: 3 }] }]).get('Hat')).toBe(5)
   })
-
-  it('Alt+F: an identified Foulborn copy is its plain unique; Foulborn lines group by name', () => {
-    expect(ownUnique('Foulborn Touch of Anguish Imperial Claw', 'Imperial Claw')).toBe('Touch of Anguish')
-    const out = dropUniques(
-      [{ name: 'X', chaos: 1 } as never],
-      [price('UniqueAccessory', 'Foulborn X', 7, 'Iron Ring'), price('UniqueAccessory', 'X', 1, 'Iron Ring')],
-      ['UniqueAccessory'], 'Iron Ring', null, null)
-    expect(out[0].foulborn?.max).toBe(7)
-  })
 })
 
-describe('readItemName', () => {
-  it('reads each league variant and its original', () => {
-    expect(readItemName('Foulborn Headhunter')).toEqual({ name: 'Foulborn Headhunter', plain: 'Headhunter', variant: 'foulborn' })
-    expect(readItemName('Replica Farrul\'s Fur')).toEqual({ name: 'Replica Farrul\'s Fur', plain: 'Farrul\'s Fur', variant: 'replica' })
-    expect(readItemName('Fated Lathi')).toEqual({ name: 'Fated Lathi', plain: 'Lathi', variant: 'fated' })
-    expect(readItemName('Headhunter')).toEqual({ name: 'Headhunter', plain: 'Headhunter', variant: null })
-  })
-
-  it('knows a transfigured gem only from the item data', () => {
-    const gem = ITEM_BY_REF('GEM', 'Ice Nova')![0]
-    const trans = ITEM_BY_REF('GEM', 'Ice Nova of Frostbolts')?.[0]
-    expect(trans?.gem?.transfigured).toBe(true)
-    expect(readItemName('Ice Nova of Frostbolts', ITEM_BY_REF)).toEqual({ name: 'Ice Nova of Frostbolts', plain: 'Ice Nova', variant: 'transfigured' })
-    expect(readItemName('Ice Nova of Frostbolts').variant).toBeNull()
-    expect(readItemName(gem.refName, ITEM_BY_REF).variant).toBeNull()
-  })
-
+describe('one-word checks', () => {
   it('has one-word checks the tools use', () => {
     expect(isFoulborn('Foulborn X')).toBe(true)
     expect(isFoulborn('X Foulborn')).toBe(false)
@@ -103,7 +77,6 @@ describe('readItemName', () => {
     expect(new Set(own)).toEqual(new Set(FOULBORN_ITEMS))
     expect(isFoulborn('Foulborn Exalted Orb')).toBe(false)
     expect(dataUniqueName('Foulborn Regal Orb')).toBe('Foulborn Regal Orb')
-    expect(readItemName('Foulborn Orb of Augmentation').variant).toBeNull()
     expect(kindOfName('Foulborn Exalted Orb')).not.toBe('unique')
   })
 })

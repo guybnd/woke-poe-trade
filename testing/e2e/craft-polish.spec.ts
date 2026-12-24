@@ -1,7 +1,7 @@
-// Craft polish (Guy, 17 Dec picks): one setup strip with rarity words and a
-// quality field, the steps as the history, I/II/III grades on the rail, tier
-// badges and roll bars on the card, outcomes that light the card, and the
-// search box holding the filters. A real rare from each game.
+// Craft polish: one setup strip with rarity words and a quality field, the
+// steps as the history, I/II/III grades on the rail, tier badges and roll
+// bars on the card, outcomes that light the card, and the search box holding
+// the filters. A real rare from each game.
 import { test, expect, type Overlay } from './harness'
 
 const SLOW = { timeout: 20_000 }
@@ -48,7 +48,7 @@ for (const [game, fixture, name, rollText, before, after, after2, lo, hi] of [
     await expect(card.locator('[data-craft-open]')).toHaveAttribute('title', /Open: \d prefix/)
     const line = card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first()
     await expect(line).toContainText(before)
-    // The range shows on the bar only, not as a second tooltip on the line (Guy, 17 Dec).
+    // The range shows on the bar only, not as a second tooltip on the line.
     await expect(line).not.toHaveAttribute('title', /./)
     await expect(line.locator('[data-craft-roll-bar]').first()).toHaveAttribute('title', /of \d+–\d+/)
 
@@ -65,7 +65,7 @@ for (const [game, fixture, name, rollText, before, after, after2, lo, hi] of [
     await expect(card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first()).toContainText(after2)
     await expect(steps.locator('[data-craft-step]', { hasText: 'Roll' })).toHaveCount(1)
 
-    // The bars show only while the row is hovered, with the range's ends beside them (Guy, 19 Dec).
+    // The bars show only while the row is hovered, with the range's ends beside them.
     const rolls = card.locator('[data-craft-mod] .block').filter({ hasText: rollText }).first().locator('[data-craft-rolls]')
     await expect(rolls).toHaveCSS('opacity', '1')
     await expect(rolls.locator('[data-craft-roll-bar]').first()).toBeVisible()
@@ -91,7 +91,6 @@ for (const [game, fixture, name, rollText, before, after, after2, lo, hi] of [
     // A Vaal Orb: the odds once in the heading; hovering the reroll lights every line.
     await win.locator('[data-craft-action="vaal"]').click()
     await expect(win.locator('[data-craft-outcomes] [data-craft-each]')).toContainText('each 25%')
-    await expect(win.locator('[data-craft-odds-strip]')).toBeVisible()
     const reroll = win.locator('[data-craft-corrupt]').filter({ hasText: /rerolled|Rerolled as a rare/ }).first()
     await reroll.locator('> div').first().hover()
     await expect(card.locator('[data-craft-glow]').first()).toBeVisible()
@@ -124,9 +123,9 @@ test('Craft polish, poe1: orbs without grades show no grade mark', async ({ over
   await expect(win.locator('[data-craft-grade-mark]')).toHaveCount(0)
 })
 
-// Guy, 17 Dec: a second click on the picked orb, or a right-click, let it go
-// (not lit, no bar, mod clicks don't use it); a roll bar drags freely and goes
-// in as one step on release, and the drag's end opens nothing.
+// A second click on the picked orb, or a right-click, let it go (not lit, no
+// bar, mod clicks don't use it); a roll bar drags freely and goes in as one
+// step on release, and the drag's end opens nothing.
 for (const [game, fixture, name, rollText, before] of [
   ['poe1', 'items/rare-body-armour-tiers.txt', 'Doom Shell', /to maximum Life/, '+170 to maximum Life'],
   ['poe2', 'poe2/RareFlail.txt', 'Dread Crack', /increased Physical Damage/, '160% increased Physical Damage']
@@ -178,9 +177,9 @@ for (const [game, fixture, name, rollText, before] of [
   })
 }
 
-// Guy, 17 Dec (left-side picks): essences in a grid under the card, the held
-// orb's outcomes under it, a folded craft log, the rail's real essence icon
-// and framed grades, and Prefixes beside Suffixes at this width.
+// Guy, 17 Dec (left-side picks): essences in a grid under the card, the held orb's
+// outcomes on the right, a folded craft log, the rail's real essence icon and framed
+// grades, and Prefixes beside Suffixes at this width.
 for (const [game, fixture, name] of [
   ['poe1', 'items/rare-body-armour-tiers.txt', 'Doom Shell'],
   ['poe2', 'poe2/RareFlail.txt', 'Dread Crack']
@@ -193,7 +192,7 @@ for (const [game, fixture, name] of [
     // The rail's Essence button is a real essence, not the generic crystal.
     await expect(win.locator('[data-craft-essences] img')).toHaveAttribute('src', /^(?!.*\/images\/essence\.png)/)
 
-    // The grid under the card; hovering an essence moves nothing (Guy: hover never moves the UI).
+    // The grid under the card; hovering an essence moves nothing (hover never moves the UI).
     const grid = win.locator('[data-craft-essence-grid]')
     const cell = grid.locator('[data-craft-essence]:not([data-craft-essence-dim])').first()
     await expect(cell).toBeVisible(SLOW)
@@ -208,7 +207,7 @@ for (const [game, fixture, name] of [
     await win.locator('[data-craft-tabs]').click({ button: 'right' })
     await expect(win.locator('[data-craft-picked]')).toHaveCount(0)
 
-    // The steps sit atop the left column; the right side starts level with them (Guy, 17 Dec).
+    // The steps sit atop the left column; the right side starts level with them.
     await expect(win.locator('[data-craft-left] [data-craft-steps]')).toBeVisible()
     const steps = (await win.locator('[data-craft-steps]').boundingBox())!
     const tabs = (await win.locator('[data-craft-tabs]').boundingBox())!
@@ -217,18 +216,18 @@ for (const [game, fixture, name] of [
     const pre = (await win.locator('[data-craft-side="prefix"]').boundingBox())!
     const suf = (await win.locator('[data-craft-side="suffix"]').boundingBox())!
     expect(Math.abs(pre.y - suf.y)).toBeLessThan(2)
-    // PoE 2's flails have no spawn weights in our data: their odds are unknown (Guy, 18 Dec).
+    // PoE 2's flails have no spawn weights in our data: their odds are unknown.
     await expect(win.locator('[data-craft-side="prefix"] [data-craft-list-note]')).toContainText(game === 'poe2' ? 'odds unknown' : 'share of the pool')
 
-    // A Vaal Orb's outcomes sit under the held orb, not in Implicits.
+    // A Vaal Orb's outcomes sit in the boxes on the right, not under the held orb.
     await win.locator('[data-craft-action="vaal"]').click()
-    await expect(win.locator('[data-craft-picked] [data-craft-outcomes] [data-craft-corrupt]').first()).toBeVisible()
-    // One thing held, one lit on the rail: the open essence grid doesn't light the Essence button (Guy, 17 Dec).
+    await expect(win.locator('[data-craft-boxes] [data-craft-outcomes] [data-craft-corrupt]').first()).toBeVisible()
+    // One thing held, one lit on the rail: the open essence grid doesn't light the Essence button.
     await expect(win.locator('[data-craft-rail] [class*="_on_"]')).toHaveCount(1)
     await expect(win.locator('[data-craft-essences]')).not.toHaveClass(/_on_/)
-    // Picking another currency folds the essence grid.
-    await expect(win.locator('[data-craft-essence-group]')).toHaveCount(0)
-    await expect(win.locator('[data-craft-implicits] [data-craft-outcomes]')).toHaveCount(0)
+    // Picking another currency leaves the essence grid as it was.
+    await expect(win.locator('[data-craft-essence-group]').first()).toBeAttached()
+    await expect(win.locator('[data-craft-left] [data-craft-outcomes]')).toHaveCount(0)
     await overlay.snap(`craft-left-vaal-${game}`)
     await win.locator('[data-craft-tabs]').click({ button: 'right' })
 
@@ -244,8 +243,8 @@ for (const [game, fixture, name] of [
   })
 }
 
-// Guy, 17 Dec: on a short window the left column fits the window and scrolls
-// on its own down to the last essence (when it has more than fits); and most mod rows fit on one line.
+// On a short window the left column fits the window and scrolls on its own down to the last essence
+// (when it has more than fits); and most mod rows fit on one line.
 for (const [game, fixture, name] of [
   ['poe1', 'items/rare-body-armour-tiers.txt', 'Doom Shell'],
   ['poe2', 'poe2/RareFlail.txt', 'Dread Crack']
@@ -277,8 +276,8 @@ for (const [game, fixture, name] of [
   })
 }
 
-// Guy, 19 Dec: a line with two rolls ("Adds 75(70-80) to 136(130-145) Fire
-// Damage") keeps both bars and all four ends inside the line, on hover only.
+// A line with two rolls ("Adds 75(70-80) to 136(130-145) Fire Damage") keeps
+// both bars and all four ends inside the line, on hover only.
 for (const [game, fixture, rollText, ends] of [
   ['poe1', 'items/rare-sword-ele-chaos.txt', /Adds \d+ to \d+ Fire Damage/, ['70', '80', '130', '145']],
   ['poe2', 'poe2/RareItem.txt', /Adds \d+ to \d+ Lightning Damage/, ['1', '5', '62', '89']]

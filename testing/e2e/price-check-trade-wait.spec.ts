@@ -1,7 +1,7 @@
-// The trade site's wait (Guy's pick A, 2026-12-19): a search the site refuses
-// for now (429) leaves the listings on screen, at full strength and usable,
-// under a "Trade site wait" strip that counts down and searches again by
-// itself at 0. The toolbar says the count once. PoE 1 and PoE 2.
+// The trade site's wait: a search the site refuses for now (429) leaves the
+// listings on screen, at full strength and usable, under a "Trade site wait"
+// strip that counts down and searches again by itself at 0. The toolbar says
+// the count once. PoE 1 and PoE 2.
 import type { Locator, Page, Route } from '@playwright/test'
 import { test, expect, pressSearch, pressButton } from './harness'
 import { poe2Item, poe2League, routePoe2 } from './poe2-world'

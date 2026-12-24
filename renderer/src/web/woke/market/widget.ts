@@ -6,9 +6,8 @@ import type { MarketSort } from './browser'
 import type { PriceRange } from './ranges'
 
 export const MARKET_TRACKER_TYPE = 'woke-market-tracker'
-// A separate Market window existed briefly (2026-11-15) before the Prices tab;
+// A separate Market window existed briefly before the Prices tab;
 // foldMarketWindow merges it back.
-export const MARKET_BROWSER_TYPE = 'woke-market'
 
 export type MoverPeriod = '6h' | '24h' | '7d'
 
@@ -22,10 +21,10 @@ export interface WatchedItem {
   type: string
   name: string
   variant: string
-  // Alert when the price goes above / below these, in divines (Guy's pick
-  // typed A, 2026-12-19): typed in the player's unit, kept in divines so an
-  // alert means the same later in a league. The Divine Orb's own, always 1
-  // div, in chaos (alertScale). null = off.
+  // Alert when the price goes above / below these, in divines: typed in the
+  // player's unit, kept in divines so an alert means the same later in a
+  // league. The Divine Orb's own, always 1 div, in chaos (alertScale). null
+  // = off.
   aboveDiv?: number | null
   belowDiv?: number | null
   // Before: the same in chaos (PoE 1) or exalts (PoE 2; an Exalted Orb's own
@@ -65,7 +64,7 @@ export interface MarketTrackerWidget extends Widget {
   minChaos: number
   typeFilter: string
   watchlist: WatchedItem[]
-  // No longer read (2026-12-19): moves follow the player's unit pick (small-unit.ts).
+  // No longer read: moves follow the player's unit pick (small-unit.ts).
   unit?: 'chaos' | 'div'
   // Show items poe.ninja barely saw trade on.
   showThin?: boolean
@@ -84,9 +83,9 @@ export interface MarketTrackerWidget extends Widget {
   poe2?: MarketGameState
 }
 
-// What each game keeps to itself. minDiv: Movers' lowest price, in divines
-// (2026-12-19). Before, minChaos: chaos in PoE 1, exalts in PoE 2; left
-// behind, so the lowest price starts again at MIN_DIV (Guy's pick move C).
+// What each game keeps to itself. minDiv: Movers' lowest price, in divines.
+// Before, minChaos: chaos in PoE 1, exalts in PoE 2; left behind, so the
+// lowest price starts again at MIN_DIV.
 export interface MarketGameState {
   watchlist: WatchedItem[]
   minChaos: number
@@ -138,58 +137,3 @@ export function marketState (w: MarketTrackerWidget, create = false): MarketGame
 
 // Opens the tracker on a search, from the search palette.
 export const marketSearchRequest = shallowRef<string | null>(null)
-
-type WidgetRecord = Record<string, unknown> & { wmId: number, wmType: string }
-
-// Once per config (WOKE_CONFIG_VERSION 3): Market is one window with Prices,
-// Movers and Watchlist tabs. A separate Market window from a dev build folds
-// into it, keeping its settings and its rail spot.
-export function foldMarketWindow (widgets: WidgetRecord[]): void {
-  const browsers = widgets.filter(w => w.wmType === MARKET_BROWSER_TYPE)
-  const browser = browsers[0] as WidgetRecord | undefined
-  let tracker = widgets.find(w => w.wmType === MARKET_TRACKER_TYPE)
-  if (browser && !tracker) {
-    // Only the price list was kept: it becomes the window.
-    tracker = browser
-    Object.assign(tracker, { wmType: MARKET_TRACKER_TYPE, view: 'prices', period: '24h', minChaos: 5, typeFilter: '', watchlist: [] })
-    const sizes = tracker.wokeSizes as Record<string, unknown> | undefined
-    if (sizes?.main) tracker.wokeSizes = { prices: sizes.main }
-  }
-  // Every other copy goes, its rail spot and name passing to the Market window.
-  const menu = widgets.find(w => w.wmType === 'menu') as { pinned?: number[], labels?: Record<number, string> } | undefined
-  for (const old of browsers) {
-    if (old === tracker || !tracker) continue
-    widgets.splice(widgets.indexOf(old), 1)
-    const pins = menu?.pinned
-    const at = pins?.indexOf(old.wmId) ?? -1
-    if (pins && at !== -1) {
-      if (pins.includes(tracker.wmId)) pins.splice(at, 1)
-      else pins.splice(at, 1, tracker.wmId)
-    }
-    if (menu?.labels?.[old.wmId] != null) {
-      menu.labels[tracker.wmId] ??= menu.labels[old.wmId]
-      menu.labels = Object.fromEntries(Object.entries(menu.labels).filter(([id]) => Number(id) !== old.wmId))
-    }
-  }
-  if (!tracker) return
-  if (browser && browser !== tracker) {
-    // Its size was the price list's.
-    const sizes = (browser.wokeSizes ?? {}) as Record<string, unknown>
-    if (sizes.main) tracker.wokeSizes = { ...(tracker.wokeSizes as Record<string, unknown> | undefined), prices: sizes.main }
-  }
-  if (browser) {
-    tracker.priceCategory = browser.category ?? browser.priceCategory
-    tracker.priceSort = browser.sort ?? browser.priceSort
-    tracker.priceDesc = browser.desc ?? browser.priceDesc
-    tracker.priceSkipThin = browser.hideThin ?? browser.priceSkipThin
-    tracker.priceCorrupted = browser.corrupted ?? browser.priceCorrupted
-    delete tracker.category
-    delete tracker.sort
-    delete tracker.desc
-    delete tracker.hideThin
-  }
-  // Opens on Prices after the fold; an old tracker stays on its tab.
-  if (browser || tracker.wmTitle === 'Movers') tracker.view = 'prices'
-  // A name you gave it stays.
-  if (!tracker.wmTitle || tracker.wmTitle === 'Movers') tracker.wmTitle = 'Market'
-}

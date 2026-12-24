@@ -1,11 +1,12 @@
-// Session analytics in PoE 2's Ctrl+Space, a provider (registry.ts): "profit",
+// Sessions in PoE 2's Ctrl+Space, a provider (registry.ts): "profit",
 // "per hour" or "per map" for this session's profit, per hour and per map,
 // from what you sold during it (analytics/poe2/sales-income.ts: PoE 2 has no
-// stash reads). The night is Session story's, as on the night card.
+// stash reads). The night is Sessions', as on the night card.
 import { formatChaos, formatDuration } from '../../ui/format'
 import { ANALYTICS_TYPE } from '../../analytics/types'
 import { useSalesIncome } from '../../analytics/poe2/sales-income'
 import { useNights } from '../../session-story/store'
+import { MIN_NIGHT_RATE_MS, ratePerHour } from '../../shared/per-hour'
 import { nightRateMs, playedMs } from '../../session-story/night-rate'
 import { rateTime } from '../../shared/rate-time-now'
 import type { NightStory } from '../../session-story/story'
@@ -21,15 +22,12 @@ export function wanted (query: string): boolean {
   return q.length >= 4 && WORDS.some(w => w.startsWith(q))
 }
 
-// Below this the per hour swings too much to show (the night card's rule).
-const MIN_HOURS = 0.25
-
 export function profitRows (s: NightStory, p: SalesProfit | null, rateMs: number): LookupRow[] {
-  const hours = rateMs / 3_600_000
   const rows: LookupRow[] = []
   if (p) {
     rows.push({ label: 'Sold', chaos: p.chaos, note: `${p.sessions} ${p.sessions === 1 ? 'sale' : 'sales'}` })
-    rows.push(hours >= MIN_HOURS ? { label: 'Per hour', chaos: p.chaos / hours } : { label: 'Per hour', value: 'under 15 min played', dim: true })
+    const perHour = ratePerHour(p.chaos, rateMs, MIN_NIGHT_RATE_MS)
+    rows.push(perHour != null ? { label: 'Per hour', chaos: perHour } : { label: 'Per hour', value: 'under 15 min played', dim: true })
     rows.push(s.maps.length ? { label: 'Per map', chaos: p.chaos / s.maps.length } : { label: 'Per map', value: 'no maps yet', dim: true })
     if (p.unpriced) rows.push({ label: 'Without a price', value: `${p.unpriced} left out`, dim: true })
   } else {
@@ -47,8 +45,7 @@ export function sessionProfitLookup (live: NightStory | null, last: NightStory |
     const p = profitOf(s)
     const money = (c: number) => formatChaos(c, ctx.divine)
     const time = rateTime()
-    const hours = nightRateMs(s, time) / 3_600_000
-    const perHour = p && hours >= MIN_HOURS ? p.chaos / hours : null
+    const perHour = p ? ratePerHour(p.chaos, nightRateMs(s, time), MIN_NIGHT_RATE_MS) : null
     return [{
       id: 'answer:session-profit',
       group: 'Answer',
@@ -59,7 +56,7 @@ export function sessionProfitLookup (live: NightStory | null, last: NightStory |
         { rows: profitRows(s, p, nightRateMs(s, time)) },
         { text: ['From your sales on the trade site: PoE 2 has no stash reads, so what you sold stands in for your loot.'] }
       ],
-      actions: ctx.tools.has(ANALYTICS_TYPE) ? [{ label: 'Open Session analytics', open: { tool: ANALYTICS_TYPE, id: 'history' } }] : []
+      actions: ctx.tools.has(ANALYTICS_TYPE) ? [{ label: 'Open Sessions', open: { tool: ANALYTICS_TYPE, id: 'history' } }] : []
     }]
   }
 }
@@ -67,7 +64,7 @@ export function sessionProfitLookup (live: NightStory | null, last: NightStory |
 let asked = false
 function lookup (): Lookup {
   const store = useNights()
-  // Once: Session story loads them too while it's on.
+  // Once: Sessions loads them too while it's on.
   if (!asked) { asked = true; store.load().catch(() => {}) }
   const income = useSalesIncome()
   const live = store.live.value
@@ -79,7 +76,7 @@ function lookup (): Lookup {
   }
   const inner = sessionProfitLookup(live, last, profitOf)
   return (query, ctx) => {
-    // Session analytics off: no answer, as its other answers.
+    // Sessions off: no answer, as its other answers.
     if (!ctx.tools.has(ANALYTICS_TYPE)) return []
     return inner(query, ctx)
   }

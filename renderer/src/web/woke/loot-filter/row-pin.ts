@@ -1,5 +1,5 @@
-// A Loot tab row's tick box and Always show pin (Guy's pin, 2026-12-15,
-// WOKEPOET-1004), as edits of its ItemEdit. null: no edit left.
+// A Loot tab row's tick box and Always show pin, as edits of its ItemEdit.
+// null: no edit left.
 import type { ItemEdit } from './currency-settings'
 
 const orNull = (e: ItemEdit): ItemEdit | null => Object.keys(e).length ? e : null
@@ -16,10 +16,10 @@ export function withoutOff (e: ItemEdit | undefined): ItemEdit | undefined {
 }
 
 // The pin on or off. Pinning a row you'd unticked shows it again: its Off
-// goes (a step of its own stays).
+// goes (a step of its own stays), and so does its own By price estimate.
 export function pinEdit (e: ItemEdit | undefined): ItemEdit | null {
   const keep = omit(e, 'supply', ...(e?.step === 0 ? ['step' as const] : []))
-  return pinnedOf(e) ? orNull(keep) : { ...keep, supply: 1 }
+  return pinnedOf(e) ? orNull(keep) : { ...omit(keep, 'priced'), supply: 1 }
 }
 
 // The row's tick: unticked hides it (its own Off), ticked again it follows
@@ -38,10 +38,10 @@ export function pinnable (e: ItemEdit | undefined, opts: { gold: boolean, fixed:
   return !opts.gold && (e?.step == null || e.step === 0) && !opts.fixed
 }
 
-// The row's one state spot (Guy's pick, 2026-12-19, WOKEPOET-1093): the price
-// decides, hidden by you, or always shown (pinned). A click steps to the next
-// one: price -> hidden -> always -> price. A row the pin isn't offered on
-// (gold, its own step, a set step) steps between its own look and hidden.
+// The row's one state spot: the price decides, hidden by you, or always shown
+// (pinned). A click steps to the next one: price -> hidden -> always ->
+// price. A row the pin isn't offered on (gold, its own step, a set step)
+// steps between its own look and hidden.
 export type RowState = 'price' | 'hidden' | 'always'
 export function rowState (e: ItemEdit | undefined): RowState {
   return e?.step === 0 ? 'hidden' : pinnedOf(e) ? 'always' : 'price'

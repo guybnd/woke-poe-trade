@@ -198,8 +198,8 @@ export function listingTipItem (item: ListingItem): PobItem | null {
   const implicitText = texts(implicits)
   const mods = [...fracturedText, ...plainText, ...craftedText]
   // White armour and weapons have no mods but still get their tooltip: base, item
-  // level, defences or damage (Guy, 21 Dec: a Normal search's rows had none). Maps,
-  // waystones, flasks and contracts keep their name lookup (map art, poe.ninja price).
+  // level, defences or damage (a Normal search's rows had none). Maps, waystones,
+  // flasks and contracts keep their name lookup (map art, poe.ninja price).
   const whiteGear = rarity === 'NORMAL' && !!item.ilvl && item.properties?.some(p => p.name && WHITE_GEAR_PROPS.has(stripLinks(p.name)))
   if (!mods.length && !implicitText.length && !whiteGear) return null
 

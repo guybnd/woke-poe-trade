@@ -10,9 +10,10 @@ vi.mock('@/web/woke/app/live-data', () => ({ dataFileUrl: (f: string) => f, onSh
 /* eslint-disable import-x/first */
 import { heldTier, otherTierText, pickPriceRow, searchViscera, tierItemName, visceraByName, visceraHere, visceraInZone, visceraItemText, wickermanIconShows } from '@/web/woke/wickerman/viscera'
 import type { Viscera, VisceraTable } from '@/web/woke/wickerman/viscera'
-import { ModifierType } from '@/parser/modifiers'
 import { visceraLookup } from '@/web/woke/search/lookups/viscera'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
+import { ModifierType } from '@/parser/modifiers'
+import { createExactStatFilters } from '@/web/price-check/filters/create-stat-filters'
 import { readViscera } from '../../scripts/build-viscera-data.mjs'
 /* eslint-enable import-x/first */
 
@@ -114,7 +115,7 @@ describe('price check by name', () => {
     expect(visceraByName(TABLE, "Eater of Worlds' Head", '#% to Quality of all Skill Gems')?.tier).toBe(1)
     expect(visceraByName(TABLE, "Eater of Worlds' Head")?.tier).toBe(0)
     expect(visceraByName(TABLE, "Greater Eater of Worlds' Head")?.v).toBe(eater)
-    // poe.ninja's row for the Uber version (Guy's screenshot, 2026-11-19).
+    // poe.ninja's row for the Uber version.
     expect(visceraByName(TABLE, "Greater Eater of Worlds' Head", '+#% to Quality of all Skill Gems')?.tier).toBe(1)
     const uber = visceraItemText(eater, 1, "Greater Eater of Worlds' Head")
     expect(parseItem(uber).info.refName).toBe("Eater of Worlds' Head")
@@ -147,6 +148,30 @@ describe('price check by name', () => {
         expect(held == null ? null : v.tiers[held].text, `${v.name} ${v.tiers[i].label}`).toBe(v.tiers[i].text)
       })
     }
+  })
+
+  it('a negative range is written as the game writes it', () => {
+    const skull = get('Hollowed Skull')
+    const med = skull.tiers.findIndex(t => t.label === 'Med')
+    expect(skull.tiers[med].text).toContain('-(30-20) ')
+    expect(visceraItemText(skull, med)).toContain('-20(-30--20) ')
+  })
+
+  it('a search from it finds the whole range of every version', () => {
+    let ranges = 0
+    for (const v of TABLE.viscera) {
+      v.tiers.forEach((t, i) => {
+        const item = parseItem(visceraItemText(v, i))
+        for (const { roll } of createExactStatFilters(item, item.statsByType, { searchStatRange: 0, mode: 'props' })) {
+          if (!roll?.bounds) continue
+          ranges += 1
+          const where = `${v.name} ${t.label}: ${t.text}`
+          if (typeof roll.min === 'number') expect(roll.min, where).toBeLessThanOrEqual(roll.bounds.min)
+          if (typeof roll.max === 'number') expect(roll.max, where).toBeGreaterThanOrEqual(roll.bounds.max)
+        }
+      })
+    }
+    expect(ranges).toBeGreaterThan(200)
   })
 })
 
@@ -320,7 +345,7 @@ describe('Viscera: price another version', () => {
 
 // Coven Queen's Crown (the Coven Queen's own drop) was missing from the table:
 // no versions, no "dropped by" and no price in the Wickerman window or the
-// Ctrl+Space card. poe.ninja (Covens, 2026-12-20) prices it by version.
+// Ctrl+Space card. poe.ninja (Covens) prices it by version.
 describe("Coven Queen's Crown", () => {
   const ROWS = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../testing/fixtures/ninja-mod-keyed/covens-rows.json'), 'utf8'))
     .blocks.flatMap((b: { lines: Array<{ name: string, variant?: string, chaos: number }> }) => b.lines)

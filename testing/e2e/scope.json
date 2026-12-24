@@ -5,14 +5,6 @@
   "in-game.spec.ts"
  ],
  "specs": {
-  "altf-rare-try.spec.ts": [
-   "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
-   "renderer/src/parser/",
-   "renderer/src/web/item-check/",
-   "renderer/src/web/price-check/",
-   "renderer/src/web/woke/loot-filter/"
-  ],
   "altf-card-head.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "main/src/woke/neversink.ts",
@@ -94,9 +86,6 @@
    "renderer/src/web/woke/ui/spark-geo.ts",
    "renderer/public/data/league/patches.json"
   ],
-  "chip-settings-layout.spec.ts": [
-   "renderer/src/web/woke/session-story/"
-  ],
   "cluster-type.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
@@ -104,7 +93,19 @@
    "renderer/src/web/woke/cluster-type/"
   ],
   "config-recovery.spec.ts": [],
+  "craft-by-hand.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
+  ],
   "craft-polish.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
+  ],
+  "craft-steady.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/craft/",
@@ -179,10 +180,10 @@
    "renderer/src/web/woke/search/"
   ],
   "craft-bench-locks.spec.ts": [
-    "renderer/public/data/craft-mods.json",
-    "renderer/public/data/poe2/mod-tiers.json",
-    "renderer/src/parser/",
-    "renderer/src/web/woke/craft/"
+   "renderer/public/data/craft-mods.json",
+   "renderer/public/data/poe2/mod-tiers.json",
+   "renderer/src/parser/",
+   "renderer/src/web/woke/craft/"
   ],
   "craft-fixes.spec.ts": [
    "renderer/src/parser/",
@@ -194,15 +195,18 @@
    "renderer/src/parser/",
    "renderer/src/web/woke/craft/"
   ],
-  "death-recap.spec.ts": [
+  "sessions-deaths.spec.ts": [
    "main/src/woke/death-recap-store.ts",
    "main/src/woke/map-scan-vision.ts",
    "main/src/woke/map-scan.ts",
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
+   "renderer/src/web/woke/analytics/",
    "renderer/src/web/woke/death-recap/",
-   "renderer/src/web/woke/map-mods/"
+   "renderer/src/web/woke/map-mods/",
+   "renderer/src/web/woke/session-story/",
+   "testing/e2e/poe2-world.ts"
   ],
   "disenchant.spec.ts": [
    "renderer/src/parser/",
@@ -221,9 +225,6 @@
    "renderer/src/web/woke/campaign/",
    "renderer/src/web/woke/dock/",
    "renderer/src/web/woke/trade/"
-  ],
-  "drop-counter.spec.ts": [
-   "renderer/src/web/woke/drop-counter/"
   ],
   "essence-scan.spec.ts": [
    "main/src/woke/essence-scan-vision.ts",
@@ -246,14 +247,6 @@
    "renderer/src/web/woke/runeshape/widget.ts",
    "renderer/src/web/woke/shared/hints.ts",
    "renderer/src/web/woke/ui/WTipLine.vue"
-  ],
-  "filter-numbers.spec.ts": [
-   "main/src/woke/loot-filter.ts",
-   "main/src/woke/neversink.ts",
-   "renderer/src/parser/",
-   "renderer/src/web/item-check/",
-   "renderer/src/web/price-check/",
-   "renderer/src/web/woke/loot-filter/"
   ],
   "folds.spec.ts": [
    "renderer/src/web/woke/mechanics/"
@@ -278,23 +271,6 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/gem-versions/"
-  ],
-  "glance-bar-drag.spec.ts": [
-   "renderer/src/web/woke/session-story/"
-  ],
-  "glance-bar-fields.spec.ts": [
-   "renderer/src/web/woke/session-story/"
-  ],
-  "glance-bar.spec.ts": [
-   "renderer/src/parser/",
-   "renderer/src/web/price-check/",
-   "renderer/src/web/woke/session-story/"
-  ],
-  "harvest-swap.spec.ts": [
-   "renderer/src/parser/",
-   "renderer/src/web/item-check/",
-   "renderer/src/web/price-check/",
-   "renderer/src/web/woke/harvest-swap/"
   ],
   "help-hint.spec.ts": [
    "main/src/woke/loot-filter.ts",
@@ -364,6 +340,7 @@
    "renderer/src/web/woke/lab/"
   ],
   "landing-highlights.spec.ts": [],
+  "landing-scenes.spec.ts": [],
   "landing-shots.spec.ts": [],
   "landing-website.spec.ts": [],
   "launch-toast.spec.ts": [],
@@ -402,6 +379,11 @@
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
+   "renderer/src/web/woke/loot-filter/"
+  ],
+  "loot-filter-new-file.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "renderer/src/web/woke/WokeOverlay.vue",
    "renderer/src/web/woke/loot-filter/"
   ],
   "loot-filter-noapp.spec.ts": [
@@ -443,6 +425,14 @@
    "renderer/src/web/woke/loot-filter/",
    "renderer/src/web/woke/ui/WTabs.vue"
   ],
+  "loot-filter-extra-score.spec.ts": [
+   "main/src/woke/loot-filter.ts",
+   "main/src/woke/neversink.ts",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/loot-filter/"
+  ],
   "loot-filter-poe2-weights.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "main/src/woke/neversink.ts",
@@ -477,6 +467,7 @@
   ],
   "map-history.spec.ts": [
    "renderer/src/web/woke/analytics/",
+   "renderer/src/web/woke/death-recap/",
    "renderer/src/web/woke/session-story/"
   ],
   "map-mod-search.spec.ts": [
@@ -492,6 +483,28 @@
   "map-mods-polish.spec.ts": [
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/regex-library/"
+  ],
+  "readable-headers.spec.ts": [
+   "renderer/public/data/poe2/waystone-mods.json",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/overlay/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/map-mods/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/ui/tooltip/"
+  ],
+  "map-check-late.spec.ts": [
+   "main/src/windowing/",
+   "renderer/public/data/poe2/waystone-mods.json",
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/overlay/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/index.ts",
+   "renderer/src/web/woke/map-mods/",
+   "renderer/src/web/woke/craft/",
+   "renderer/src/web/woke/search/"
   ],
   "map-mods-rewards.spec.ts": [
    "renderer/src/parser/",
@@ -531,13 +544,6 @@
    "renderer/public/data/poe2/trials.json",
    "renderer/src/web/woke/tab-bar/"
   ],
-  "map-mods-scan.spec.ts": [
-   "renderer/src/parser/",
-   "renderer/src/web/price-check/",
-   "renderer/src/web/woke/map-mods/",
-   "renderer/src/web/woke/search/",
-   "renderer/src/web/woke/settings/"
-  ],
   "map-mods-poe2-planner.spec.ts": [
    "renderer/src/web/woke/map-mods/",
    "renderer/public/data/poe2/waystone-mods.json"
@@ -565,18 +571,6 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/map-mods/"
   ],
-  "map-scan.spec.ts": [
-   "main/src/woke/map-scan-vision.ts",
-   "main/src/woke/map-scan.ts",
-   "renderer/src/web/woke/map-mods/"
-  ],
-  "map-toast-mechanics.spec.ts": [
-   "renderer/src/web/woke/session-story/",
-   "renderer/src/web/woke/ui/game-icons.ts"
-  ],
-  "map-toast-resize.spec.ts": [
-   "renderer/src/web/woke/session-story/"
-  ],
   "price-check-header.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
@@ -592,6 +586,12 @@
    "renderer/src/web/woke/ui/WSettingRow.vue",
    "renderer/src/web/woke/ui/SizeSettings.vue",
    "renderer/src/web/woke/ui/poe-frame.css"
+  ],
+  "setup-game.spec.ts": [
+   "renderer/src/web/woke/setup/",
+   "renderer/src/web/woke/switchboard/",
+   "renderer/src/web/background/",
+   "main/src/woke/setup.ts"
   ],
   "shell-polish.spec.ts": [
    "renderer/src/web/woke/dock/",
@@ -667,13 +667,25 @@
    "renderer/src/web/woke/market/db.ts",
    "renderer/src/web/woke/net-worth/"
   ],
+  "net-worth-default.spec.ts": [
+   "main/src/woke/app-prefs.ts",
+   "main/src/woke/personal/",
+   "renderer/src/web/woke/net-worth/",
+   "renderer/src/web/woke/personal.ts",
+   "renderer/src/web/woke/switchboard/"
+  ],
+  "new-defaults.spec.ts": [
+   "main/src/shortcuts/",
+   "renderer/src/parser/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/dock/",
+   "renderer/src/web/woke/hotkey-defs.ts",
+   "renderer/src/web/woke/loot-filter/widget.ts",
+   "renderer/src/web/woke/runeshape/widget.ts",
+   "renderer/src/web/woke/settings/"
+  ],
   "net-worth.spec.ts": [
    "main/src/woke/personal/",
-   "main/src/woke/stash-digits-data.ts",
-   "main/src/woke/stash-read.ts",
-   "main/src/woke/stash-scarab-data.ts",
-   "main/src/woke/stash-tabs-data.ts",
-   "main/src/woke/stash-watch.ts",
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/net-worth/"
@@ -740,7 +752,7 @@
    "main/src/woke/tree-drag.ts",
    "main/src/woke/tree-fit.ts",
    "main/src/woke/tree-overlay.ts",
-   "renderer/src/web/woke/drop-counter/",
+   "renderer/src/web/woke/challenges/",
    "renderer/src/web/woke/pins/",
    "renderer/src/web/woke/pob-builds/"
   ],
@@ -778,7 +790,7 @@
    "main/src/woke/pob-launch.ts",
    "main/src/woke/pob-parse.ts",
    "renderer/src/assets/data/poe2/passive-tree.ts",
-   "renderer/src/web/woke/loot-filter/poe2/build-rules2.ts",
+   "renderer/src/web/woke/loot-filter/build-rules.ts",
    "renderer/src/web/woke/pob-builds/",
    "renderer/src/web/woke/search/",
    "renderer/src/web/woke/trade-searches/game-list.ts",
@@ -867,12 +879,6 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/pob-builds/",
-   "renderer/src/web/woke/price-insight/"
-  ],
-  "price-check-folds.spec.ts": [
-   "renderer/src/parser/",
-   "renderer/src/web/item-check/",
-   "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/"
   ],
   "price-check-poekit-fallback.spec.ts": [
@@ -1063,11 +1069,6 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/"
   ],
-  "pseudo-split.spec.ts": [
-   "renderer/src/parser/",
-   "renderer/src/web/item-check/",
-   "renderer/src/web/price-check/"
-  ],
   "poe2-mageblood-lookup.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
@@ -1078,7 +1079,6 @@
    "renderer/src/parser/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
-   "renderer/src/web/woke/pob-builds/",
    "renderer/src/web/woke/price-insight/",
    "renderer/src/web/background/poe2/"
   ],
@@ -1105,13 +1105,6 @@
    "renderer/src/web/woke/regex-library/",
    "testing/e2e/poe2-world.ts"
   ],
-  "poe2-price-exchange.spec.ts": [
-   "renderer/src/web/woke/price-insight/InstantNinjaCard.vue",
-   "renderer/src/web/woke/search/poe2/exchange-read.ts",
-   "renderer/src/web/woke/search/poe2/exchange-flips.ts",
-   "renderer/src/web/background/poe2/ninja.ts",
-   "renderer/src/web/woke/market/types.ts"
-  ],
   "no-divine-rate.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/background/ninja-units.ts",
@@ -1136,21 +1129,14 @@
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/price-insight/",
-   "renderer/src/web/woke/search/poe2/exchange-flips.ts",
-   "renderer/src/web/woke/search/poe2/exchange-read.ts",
    "testing/e2e/poe2-world.ts"
   ],
   "poe2-tools.spec.ts": [
-   "main/src/woke/claude-link/",
-   "main/src/woke/death-recap-store.ts",
    "renderer/src/parser/",
    "renderer/src/web/background/poe2/",
    "renderer/src/web/item-check/",
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/boss-runs/",
-   "renderer/src/web/woke/claude-link/",
-   "renderer/src/web/woke/death-recap/",
-   "renderer/src/web/woke/drop-counter/",
    "renderer/src/web/woke/item-lookup/",
    "renderer/src/web/woke/loot-filter/",
    "renderer/src/web/woke/map-mods/",
@@ -1255,6 +1241,16 @@
   "poe2-search-socketables.spec.ts": [
    "renderer/src/web/woke/search/poe2/socketables.ts",
    "renderer/src/web/woke/search/poe2/cards.ts"
+  ],
+  "smarter-search.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/woke/pob-builds/",
+   "renderer/src/web/woke/price-insight/",
+   "renderer/src/web/woke/search/",
+   "renderer/src/web/woke/shared/",
+   "renderer/src/web/woke/trade-searches/"
   ],
   "search-ideas.spec.ts": [
    "renderer/src/web/woke/search/"
@@ -1444,12 +1440,6 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/pins/"
   ],
-  "unique-premiums.spec.ts": [
-   "renderer/src/parser/",
-   "renderer/src/web/item-check/",
-   "renderer/src/web/price-check/",
-   "renderer/src/web/woke/price-insight/"
-  ],
   "valdo-map.spec.ts": [
    "renderer/src/parser/",
    "renderer/src/web/price-check/",
@@ -1515,20 +1505,6 @@
    "renderer/src/web/woke/map-mods/",
    "renderer/src/web/woke/tab-bar/"
   ],
-  "drag-to-pin.spec.ts": [
-   "renderer/src/web/woke/pins/",
-   "renderer/src/web/woke/scarab-flip/",
-   "renderer/src/web/woke/ui/tooltip/item-tip.ts",
-   "renderer/src/web/woke/ui/WItemRow.vue",
-   "renderer/src/web/woke/ui/patterns.css",
-   "testing/e2e/ninja-exchange-route.ts",
-   "testing/fixtures/ninja-exchange/"
-  ],
-  "flips-sell-for.spec.ts": [
-   "renderer/src/web/woke/scarab-flip/",
-   "testing/fixtures/ninja-exchange/",
-   "testing/e2e/ninja-exchange-route.ts"
-  ],
   "quest-items.spec.ts": [
    "renderer/public/data/quest-items.json",
    "renderer/public/data/poe2/quest-items.json",
@@ -1567,6 +1543,14 @@
    "renderer/src/web/price-check/",
    "renderer/src/web/woke/cluster-type/",
    "renderer/src/web/woke/forbidden/"
+  ],
+  "popover-drag-list.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/",
+   "renderer/src/web/ui/",
+   "renderer/src/web/woke/trade-searches/",
+   "testing/e2e/poe2-world.ts"
   ]
  }
 }

@@ -1,7 +1,6 @@
-// What a gear base's tooltip adds (Guy's pick I7 in the tooltip audit,
-// 2026-11-25): the item level the top tiers of the mods players care about
-// need, from public/data/mod-tiers.json. The uniques on the base are listed
-// by item-tip.ts. Pure; loaded on the first base hover.
+// What a gear base's tooltip adds: the item level the top tiers of the mods
+// players care about need, from public/data/mod-tiers.json. The uniques on
+// the base are listed by item-tip.ts. Pure; loaded on the first base hover.
 import type { TierData } from './mod-tiers'
 import type { TipLine, TipPart } from './tip-content'
 import type { TipBaseUnique } from './tooltip'
@@ -42,7 +41,7 @@ const KEY_FAMILIES: Record<string, string> = {
  *    Movement Speed: item level 86
  *    Suppression: item level 85
  *  Each on its own line, the level marked as one: "86 Movement Speed" in a
- *  row read like a roll (Guy, 15 Dec). Null when the data doesn't know the class. */
+ *  row read like a roll. Null when the data doesn't know the class. */
 export function topTierLines (data: TierData, key: string): TipLine[] | null {
   const rows = data.classes[key]
   if (!rows) return null

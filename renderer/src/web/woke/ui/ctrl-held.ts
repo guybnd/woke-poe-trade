@@ -1,7 +1,7 @@
-// While Ctrl is held over the overlay, <html> carries `w-ctrl` (WOKEPOET-1039),
-// so CSS can show what a Ctrl+click would do: the price check's mod lines show
-// a lens, as Ctrl+click searches that mod alone. Dropped on release, on blur and
-// when a click arrives without Ctrl (the key went up over another window).
+// While Ctrl is held over the overlay, <html> carries `w-ctrl`, so CSS can show
+// what a Ctrl+click would do: the price check's mod lines show a lens, as
+// Ctrl+click searches that mod alone. Dropped on release, on blur and when a
+// click arrives without Ctrl (the key went up over another window).
 
 export const CTRL_CLASS = 'w-ctrl'
 

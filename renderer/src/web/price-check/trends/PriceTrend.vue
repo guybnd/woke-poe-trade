@@ -2,8 +2,8 @@
   <!-- woke: only for items poe.ninja prices exactly and has a 7-day line for. Rares (where it
        prices just the base) and maps show nothing. -->
   <template v-if="!exact || !trend?.change" />
-  <!-- Folded: poe.ninja's mark on the name line, icon only (WOKEPOET-933, pick N1): the price and
-       change in its hover, a click opens the card. -->
+  <!-- Folded: poe.ninja's mark on the name line, icon only: the price and change in its hover, a
+       click opens the card. -->
   <ninja-mark-button v-else-if="inline" :on="ninjaCardOpen"
     :title="chipTitle" data-testid="price-trend-mark" @click="ninjaCardOpen = !ninjaCardOpen" />
   <div v-else :class="$style.card">
@@ -21,42 +21,18 @@
       </button>
     </div>
     <div :class="$style.chart">
-      <vue-apexcharts
-        type="area"
-        height="100%"
-        :options="{
-          // Hiding the window starts a delayed redraw, and if a new check removed the
-          // chart by then, it has nothing to measure and writes NaN into the svg.
-          chart: { sparkline: { enabled: true }, animations: { enabled: false }, redrawOnParentResize: false, redrawOnWindowResize: false },
-          stroke: { curve: 'smooth', width: 1.5, colors: ['#7fb2e5'] },
-          fill: { colors: ['#7fb2e5'], type: 'solid', opacity: 0.12 },
-          tooltip: { enabled: false },
-          plotOptions: { area: { fillTo: 'end' } },
-          yaxis: {
-            show: false,
-            min: trend.change.graph.drawMin,
-            max: trend.change.graph.drawMax
-          }
-        }"
-        :series="[{
-          data: trend.change.graph.points
-        }]"
-      />
+      <week-line :points="trend.change.graph.points" :min="trend.change.graph.drawMin" :max="trend.change.graph.drawMax" />
     </div>
   </div>
 </template>
 
 <script lang="ts">
 import { defineComponent, PropType, computed } from 'vue'
-import { lazyPart } from '@/web/price-check/lazy-part'
 import { priceCoin } from '@/web/woke/ui/coins'
 import { useI18nNs } from '@/web/i18n'
 import { usePoeninja, displayRounding } from '@/web/background/Prices'
 import { isValuableBasetype, getDetailsId } from './getDetailsId'
-// woke: apexcharts is a quarter of the startup bundle (550 KB) and only draws
-// this sparkline, so it loads separately; app/prefetch.ts fetches it once the
-// overlay is idle after startup, before the first price check needs it.
-const VueApexcharts = lazyPart(() => import('vue3-apexcharts'))
+import WeekLine from './WeekLine.vue'
 import { ParsedItem } from '@/parser'
 import { ItemFilters } from '../filters/interfaces'
 import { useLeagues } from '@/web/background/Leagues'
@@ -66,7 +42,7 @@ import { ItemCategory } from '@/parser'
 
 export default defineComponent({
   components: {
-    VueApexcharts,
+    WeekLine,
     NinjaMarkButton
   },
   props: {

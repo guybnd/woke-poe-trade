@@ -20,7 +20,8 @@ import { GameConfig } from '../../main/src/host-files/GameConfig'
 import { GameLogWatcher } from '../../main/src/host-files/GameLogWatcher'
 import { Shortcuts } from '../../main/src/shortcuts/Shortcuts'
 import { initWoke, initWokeOverlay, registerWokeHandler, runWokeHandler } from '../../main/src/woke'
-import { activeGame, setActiveGame, type Game } from '../../main/src/woke/game'
+import { activeGame, setActiveGame, type Game, type GameChoice } from '../../main/src/woke/game'
+import { filterUnlisted, listFilters, writeFilter } from '../../main/src/woke/loot-filter'
 import { clearMarketStore } from '../../main/src/woke/market-store'
 import { KeyToElectron, RESCUE_HOTKEY } from '../../ipc/KeyToCode'
 import type { IpcEvent } from '../../ipc/types'
@@ -74,13 +75,27 @@ export class FakeApp {
   overlayWindow: OverlayWindow | null = null
   // What the 'draw-mode' op answers: false is a start without the graphics card.
   gpuDrawing = true
+  // The game is running and only lists filter files it has seen: a new one
+  // comes back as created, as on Windows with the game open. Reset per boot.
+  newFilterFiles = false
+  readonly unlistedFilters = new Set<string>()
   // Settles once the log watcher is following clientLogPath.
   logWatcherReady: Promise<unknown> = Promise.resolve()
 
   private logCount = 0
 
   // Which game the app runs for (main/src/woke/game.ts), set per boot.
-  setGame (g: Game) { setActiveGame(g) }
+  setGame (g: Game) {
+    setActiveGame(g)
+    this.newFilterFiles = false
+    this.unlistedFilters.clear()
+    this.setup = { game: 'auto', logs: { poe1: [], poe2: [] }, canRestart: true, finished: null }
+  }
+
+  // The setup window's ops (main/src/woke/setup.ts needs Electron windows): the
+  // game picked, each game's Client.txt found on this PC, and what Finish sent.
+  setup: { game: GameChoice, logs: Record<Game, string[]>, canRestart: boolean, finished: { game?: Game } | null } =
+    { game: 'auto', logs: { poe1: [], poe2: [] }, canRestart: true, finished: null }
 
   constructor (readonly opts: FakeAppOptions, readonly logger: Logger) {
     this.clientLogPath = ''
@@ -256,14 +271,14 @@ export class FakeApp {
   // reader on and signed in (pathofexile.com answering /my-account) left the
   // next test on the worker signed in: it saw no "needs a sign-in" notes
   // (the price check's Weighted sum v2 group). Each test ends with the reader
-  // off, which signs out, and with no pathofexile.com answers left set.
+  // as a new player has it (on, signed out), and with no pathofexile.com
+  // answers left set. Off and on again: a fresh reader, with no last error.
   // Not a full reset: PoE 2 stash sync and the experimental rows stay as set.
   async signOut () {
     site.reply = null
     site.requests.length = 0
-    // Only when on: a test that never turned it on is left exactly as it was.
-    const state = await runWokeHandler('personal-flag', undefined) as { on?: boolean } | undefined
-    if (state?.on) await runWokeHandler('personal-set', { on: false })
+    await runWokeHandler('personal-set', { on: false })
+    await runWokeHandler('personal-set', { on: true })
   }
 
   // OCR workers (opencv + tesseract, 100-200 MB each) loaded right now.
@@ -344,7 +359,25 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   initWoke(eventPipe, logger, poeWindow, gameLogWatcher)
   // The real app registers this in initSetup (setup.ts), which needs Electron windows.
   registerWokeHandler('update-check', async () => await fakeUpdater.checkNow())
-  registerWokeHandler('game', async () => ({ game: activeGame(), choice: 'auto' }))
+  registerWokeHandler('game', async () => ({ game: activeGame(), choice: app.setup.game }))
+  const setupPrefs = () => ({ wizardShown: true, autoUpdate: true, crashPrompt: true, openAtLogin: false, canOpenAtLogin: true, canAutoUpdate: true, version: '0.0.0-test', platform: 'win32', migration: 'none', game: app.setup.game, gameNow: activeGame(), canRestart: app.setup.canRestart })
+  registerWokeHandler('setup-prefs', async () => setupPrefs())
+  registerWokeHandler('setup-prefs-set', async (patch: { game?: GameChoice }) => { if (patch.game) app.setup.game = patch.game; return setupPrefs() })
+  registerWokeHandler('setup-game-logs', async (args: { game?: Game } | null) =>
+    app.setup.logs[args?.game ?? activeGame()].map(path => ({ path, source: 'steam' as const, modified: Date.now(), size: 1 })))
+  registerWokeHandler('setup-finish', async (args: { game?: Game } | null) => { app.setup.finished = args ?? {}; return true })
+  registerWokeHandler('filter-write', async (args) => {
+    const isNew = !(await listFilters(args)).files.some(f => f.name.toLowerCase() === args.name.toLowerCase())
+    const res = await writeFilter(args)
+    const created = res.created || (app.newFilterFiles && isNew)
+    if (created) app.unlistedFilters.add(res.path.toLowerCase())
+    return { ...res, created }
+  })
+  registerWokeHandler('filter-unlisted', async (args) => {
+    const file = [...app.unlistedFilters].find(f => path.basename(f) === args.name.toLowerCase())
+    if (file && args.listed) app.unlistedFilters.delete(file)
+    return file && !args.listed ? { unlisted: true } : await filterUnlisted(args)
+  })
   // Drawn with the graphics card unless a test says otherwise (app.gpuDrawing),
   // so the motion tests see every motion.
   registerWokeHandler('draw-mode', async () => ({ gpu: app.gpuDrawing }))

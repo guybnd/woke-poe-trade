@@ -1,0 +1,1 @@
+- Small tools: the Drop counter, the Stopwatch, the Cheat sheets image strip and the Delve grid are gone, with their hotkeys. Copies you had on screen go away by themselves; your picture files stay in the app's data folder.

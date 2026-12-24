@@ -30,7 +30,7 @@ test('PoE 2 Expedition card: the scan key tip, gone for good with ×', async ({ 
   await overlay.snap('poe2 expedition card, scan key tip')
   await tip.getByRole('button', { name: 'Close tip' }).click()
   await expect(tip).toHaveCount(0)
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await expect(async () => {
     await overlay.hoverDockIcon('mechanics')
     await expect(overlay.page.getByText('Logbooks and sagas')).toBeVisible({ timeout: 2000 })
@@ -46,7 +46,7 @@ test('PoE 2 Expedition card: pressing the read key retires the tip', async ({ ov
     await overlay.hoverDockIcon('mechanics')
     await expect(tip).toBeVisible({ timeout: 2000 })
   }).toPass(SLOW)
-  await overlay.moveMouse(1000, 900)
+  await overlay.moveMouse(300, 500)
   await overlay.pressHotkey('Alt + Q')
   await expect(async () => {
     await overlay.hoverDockIcon('mechanics')

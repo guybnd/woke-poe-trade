@@ -52,8 +52,8 @@ describe('usePicks', () => {
     expect(p.picked.value).toEqual([])
   })
 
-  // The Prices tab's gold tick (Guy's pick tick=A) is a role="checkbox"
-  // button: no checked state of its own, so a click flips the row.
+  // The Prices tab's gold tick is a role="checkbox" button: no checked
+  // state of its own, so a click flips the row.
   it('a tick button with no checked state flips its row, Shift too', () => {
     const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
     const p = usePicks(() => rows, r => r.id)
@@ -69,7 +69,7 @@ describe('usePicks', () => {
   })
 })
 
-// Guy, 2026-12-15: a tick box on each fold's header ticks that fold's rows.
+// A tick box on each fold's header ticks that fold's rows.
 describe('a fold\'s own tick box', () => {
   it('ticks every row of the fold, then clears them, and shows some', () => {
     const list = ref<Row[]>(['a', 'b', 'c', 'd'].map(id => ({ id })))
@@ -88,7 +88,7 @@ describe('a fold\'s own tick box', () => {
   })
 })
 
-// Guy, 2026-12-15: a move that would hide an item starts unticked.
+// A move that would hide an item starts unticked.
 describe('which moves start ticked', () => {
   it('a sure move to a step does; one to Hidden or a doubtful one does not', () => {
     expect(startsTicked({ to: 2 }, false)).toBe(true)

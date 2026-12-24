@@ -74,7 +74,7 @@ function onTab (line: TipLine): TipLine {
 }
 .tabOn { color: var(--tt-tab-on, #fff); border-color: var(--tt-tab-edge-on, rgba(var(--tip-rgb, 200, 200, 200), 0.8)); background: var(--tt-tab-bg, rgba(var(--tip-rgb, 200, 200, 200), 0.18)); }
 .left { text-align: left; }
-/* A gear group an essence or rune names ("Bow", "Gloves"): a small framed tag with its art (Guy's pick 5C, 2026-12-19). */
+/* A gear group an essence or rune names ("Bow", "Gloves"): a small framed tag with its art. */
 .tags { display: inline; }
 .tag {
   display: inline-flex; align-items: center; gap: 3px; vertical-align: 1px;
@@ -91,7 +91,7 @@ function onTab (line: TipLine): TipLine {
 .slots > div:not(.slotRow), .slots > .tabs { grid-column: 1 / -1; }
 .slotRow { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 3px 0; }
 .slotRow + .slotRow { background: linear-gradient(90deg, transparent, rgba(var(--tip-rgb, 200, 200, 200), 0.22) 15%, rgba(var(--tip-rgb, 200, 200, 200), 0.22) 85%, transparent) top / 100% 1px no-repeat; }
-/* The Craft window's item type (gear-focus.ts): its row first and lit gold, the others as ever (Guy's pick C, 2026-12-22). */
+/* The Craft window's item type (gear-focus.ts): its row first and lit gold, the others as ever. */
 .slotOn { background: rgba(227, 183, 95, 0.14) !important; box-shadow: inset 3px 0 0 var(--w-accent, #e3b75f); border-radius: 2px; }
 .slotOn .tag { color: var(--tt-tag-on, #ffe2a0); border-color: var(--w-accent, #e3b75f); background: rgba(227, 183, 95, 0.18); }
 .slotTags { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 3px; }

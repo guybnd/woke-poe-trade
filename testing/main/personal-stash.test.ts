@@ -1,10 +1,11 @@
-// The stash reader (main/src/woke/personal): off unless the player turns it
-// on (or personal.flag), on and off at runtime, the rate limiter, the reply parser and a whole read against
+// The stash reader (main/src/woke/personal): silent until the player signs in,
+// on and off at runtime, the rate limiter, the reply parser and a whole read against
 // fixtures. No live calls.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { net } from 'electron'
 import { initPersonal, personalFlagOn, PERSONAL_FLAG, READER_OPS } from '../../main/src/woke/personal'
 import { setActiveGame } from '../../main/src/woke/game'
 import type { PersonalPrefs } from '../../main/src/woke/personal'
@@ -44,18 +45,18 @@ beforeEach(() => {
 })
 
 describe('stash reader gate', () => {
-  it('registers nothing and leaves the game log alone for a player who never turned it on', () => {
+  it('registers nothing and leaves the game log alone for a player who turned it off', () => {
     const { ops, gameLog, ctx } = fakeContext()
     expect(personalFlagOn()).toBe(false)
     const control = initPersonal(ctx)
-    expect(control.state()).toEqual({ on: false, forced: false, unlocked: false })
+    expect(control.state()).toEqual({ on: false, forced: false, unlocked: false, signedIn: false })
     expect(ops).toEqual([])
     expect(gameLog.onLines).toBeNull()
   })
 
   it('unlocked but not turned on is still nothing', () => {
     const { ops, gameLog, ctx } = fakeContext({ experimental: true, stashReader: false })
-    expect(initPersonal(ctx).state()).toEqual({ on: false, forced: false, unlocked: true })
+    expect(initPersonal(ctx).state()).toEqual({ on: false, forced: false, unlocked: true, signedIn: false })
     expect(ops).toEqual([])
     expect(gameLog.onLines).toBeNull()
   })
@@ -69,7 +70,7 @@ describe('stash reader gate', () => {
     fs.writeFileSync(path.join(process.env.WOKE_FAKE_USER_DATA!, PERSONAL_FLAG), '')
     const { handlers, gameLog, ctx, signOuts } = fakeContext()
     const control = initPersonal(ctx)
-    expect(control.state()).toEqual({ on: true, forced: true, unlocked: true })
+    expect(control.state()).toEqual({ on: true, forced: true, unlocked: true, signedIn: true })
     expect([...handlers.keys()].sort()).toEqual([...READER_OPS].sort())
     expect(gameLog.onLines).toBeTypeOf('function')
     expect(await control.setOn(false)).toMatchObject({ on: true, forced: true })
@@ -87,13 +88,104 @@ describe('stash reader gate', () => {
 
   it('a stashReader pref starts it without the experimental unlock', () => {
     const { handlers, ctx } = fakeContext({ experimental: false, stashReader: true })
-    expect(initPersonal(ctx).state()).toEqual({ on: true, forced: false, unlocked: false })
+    expect(initPersonal(ctx).state()).toEqual({ on: true, forced: false, unlocked: false, signedIn: false })
     expect(handlers.has('stash-reader-read')).toBe(true)
   })
 
-  it('never takes the OCR stash read op name', () => {
-    expect(READER_OPS).not.toContain('stash-read')
-    expect(READER_OPS).not.toContain('stash-watch-stop')
+  // The Account name setting is what reads fall back on without a sign-in.
+  for (const game of ['poe1', 'poe2'] as const) {
+    it(`${game}: on but never signed in, no op or log line reaches the site`, async () => {
+      setActiveGame(game)
+      const request = vi.spyOn(net, 'request')
+      const { handlers, gameLog, ctx } = fakeContext({ experimental: false, stashReader: true, poe2StashSync: true })
+      const control = initPersonal(ctx)
+      const op = async (name: string, args: unknown = null) => await (handlers.get(name) as (a: unknown) => Promise<unknown>)(args)
+      await op('stash-reader-config', { league: 'Mercenaries', accountName: 'Guy#1234' })
+      await op('stash-tab-choice', { league: 'Mercenaries', template: 'league', ids: [] })
+      await op('character-sync', { character: 'Someone', auto: true })
+      expect(await op('stash-auth-status', { verify: true })).toEqual({ signedIn: false, account: null })
+      // No "signed out, sign in again" for someone who never signed in.
+      expect(await op('stash-reader-read')).toMatchObject({ error: null, running: false })
+      expect(await op('stash-tab-list')).toHaveProperty('error')
+      await op('character-sync', { read: 'now' })
+      expect(await op('trade-history', { league: 'Mercenaries', read: 'manual' })).toMatchObject({ error: null })
+      await op('poe2-stash', { league: 'Mercenaries', read: 'manual' })
+      const hideout = ['2026/12/23 10:00:00 1 a [DEBUG Client 1] Generating level 60 area "HideoutLuxurious" with seed 1']
+      gameLog.onLines!(hideout)
+      await new Promise(resolve => setTimeout(resolve, 50))
+      expect(request).not.toHaveBeenCalled()
+      expect(control.state().signedIn).toBe(false)
+
+      // The same read once signed in does ask.
+      await control.setOn(false)
+      const signed = fakeContext({ experimental: false, stashReader: true, stashSignedIn: true })
+      initPersonal(signed.ctx)
+      const signedOp = async (name: string, args: unknown) => await (signed.handlers.get(name) as (a: unknown) => Promise<unknown>)(args)
+      await signedOp('stash-reader-config', { league: 'Mercenaries', accountName: 'Guy#1234' })
+      await signedOp('stash-tab-choice', { league: 'Mercenaries', template: 'league', ids: [] })
+      signed.gameLog.onLines!(hideout)
+      await vi.waitFor(() => { expect(request).toHaveBeenCalled() })
+      request.mockRestore()
+    })
+  }
+
+  it('signing out, or turning it off, makes it silent again', async () => {
+    const { handlers, prefs, ctx } = fakeContext({ experimental: false, stashReader: true, stashSignedIn: true })
+    const control = initPersonal(ctx)
+    expect(control.state().signedIn).toBe(true)
+    await (handlers.get('stash-sign-out') as (a: unknown) => Promise<unknown>)(null)
+    expect(prefs.stashSignedIn).toBe(false)
+    expect(control.state()).toMatchObject({ on: true, signedIn: false })
+    prefs.stashSignedIn = true
+    await control.setOn(false)
+    expect(prefs.stashSignedIn).toBe(false)
+  })
+
+  it('closing the sign-in window without a login leaves you signed out, even when the site is down', async () => {
+    const request = vi.spyOn(net, 'request').mockImplementation((() => {
+      const on = new Map<string, (x: unknown) => void>()
+      return {
+        on: (e: string, fn: (x: unknown) => void) => { on.set(e, fn) },
+        end: () => { on.get('response')?.({ statusCode: 503, headers: {}, on: (e: string, fn: () => void) => { if (e === 'end') fn() } }) },
+        abort () {},
+        write () {}
+      }
+    }) as never)
+    const { handlers, prefs, ctx } = fakeContext({ experimental: false, stashReader: true })
+    const control = initPersonal(ctx)
+    const signIn = handlers.get('stash-sign-in') as (a: unknown) => Promise<unknown>
+    // Asked twice, from Settings and from Net worth: one window answers both.
+    expect(await Promise.all([signIn(null), signIn(null)])).toEqual([{ signedIn: false, account: null }, { signedIn: false, account: null }])
+    expect(request).toHaveBeenCalled()
+    expect(prefs.stashSignedIn).not.toBe(true)
+    expect(control.state().signedIn).toBe(false)
+    request.mockRestore()
+  })
+
+  it('a login check still on its way does not undo a sign-out', async () => {
+    let answer: ((r: unknown) => void) | null = null
+    const request = vi.spyOn(net, 'request').mockImplementation((() => {
+      const on = new Map<string, (x: unknown) => void>()
+      answer = () => {
+        const res = { statusCode: 200, headers: {}, on: (e: string, fn: (x?: unknown) => void) => {
+          if (e === 'data') fn(Buffer.from('<title>View Profile - Path of Exile - Tester#1234</title>'))
+          if (e === 'end') fn()
+        } }
+        on.get('response')?.(res)
+      }
+      return { on: (e: string, fn: (x: unknown) => void) => { on.set(e, fn) }, end () {}, abort () {}, write () {} }
+    }) as never)
+    const { handlers, prefs, ctx } = fakeContext({ experimental: false, stashReader: true, stashSignedIn: true })
+    initPersonal(ctx)
+    const op = async (name: string, args: unknown = null) => await (handlers.get(name) as (a: unknown) => Promise<unknown>)(args)
+    const check = op('stash-auth-status', { verify: true })
+    await vi.waitFor(() => { expect(answer).not.toBeNull() })
+    await op('stash-sign-out')
+    answer!(null)
+    expect(await check).toEqual({ signedIn: false, account: null })
+    expect(await op('stash-auth-status')).toEqual({ signedIn: false, account: null })
+    expect(prefs.stashSignedIn).toBe(false)
+    request.mockRestore()
   })
 })
 
@@ -101,16 +193,16 @@ describe('stash reader on and off at runtime', () => {
   it('turning on registers the reader and hooks the game log; off removes both and signs out', async () => {
     const { handlers, gameLog, prefs, ctx, signOuts } = fakeContext()
     const control = initPersonal(ctx)
-    expect(await control.setUnlocked(true)).toEqual({ on: false, forced: false, unlocked: true })
+    expect(await control.setUnlocked(true)).toEqual({ on: false, forced: false, unlocked: true, signedIn: false })
     expect(prefs.experimental).toBe(true)
     expect(handlers.size).toBe(0)
 
-    expect(await control.setOn(true)).toEqual({ on: true, forced: false, unlocked: true })
+    expect(await control.setOn(true)).toEqual({ on: true, forced: false, unlocked: true, signedIn: false })
     expect(prefs.stashReader).toBe(true)
     expect([...handlers.keys()].sort()).toEqual([...READER_OPS].sort())
     expect(gameLog.onLines).toBeTypeOf('function')
 
-    expect(await control.setOn(false)).toEqual({ on: false, forced: false, unlocked: true })
+    expect(await control.setOn(false)).toEqual({ on: false, forced: false, unlocked: true, signedIn: false })
     expect(prefs.stashReader).toBe(false)
     expect(handlers.size).toBe(0)
     expect(gameLog.onLines).toBeNull()
@@ -133,16 +225,16 @@ describe('stash reader on and off at runtime', () => {
   it('turns on while experimental settings are hidden', async () => {
     const { handlers, prefs, ctx } = fakeContext()
     const control = initPersonal(ctx)
-    expect(await control.setOn(true)).toEqual({ on: true, forced: false, unlocked: false })
-    expect(prefs).toEqual({ experimental: false, stashReader: true })
+    expect(await control.setOn(true)).toEqual({ on: true, forced: false, unlocked: false, signedIn: false })
+    expect(prefs).toMatchObject({ experimental: false, stashReader: true })
     expect(handlers.size).toBe(READER_OPS.length)
   })
 
   it('hiding experimental settings leaves the reader on', async () => {
     const { handlers, prefs, ctx, signOuts } = fakeContext({ experimental: true, stashReader: true })
     const control = initPersonal(ctx)
-    expect(await control.setUnlocked(false)).toEqual({ on: true, forced: false, unlocked: false })
-    expect(prefs).toEqual({ experimental: false, stashReader: true })
+    expect(await control.setUnlocked(false)).toEqual({ on: true, forced: false, unlocked: false, signedIn: false })
+    expect(prefs).toMatchObject({ experimental: false, stashReader: true })
     expect(handlers.size).toBe(READER_OPS.length)
     expect(signOuts()).toBe(0)
   })

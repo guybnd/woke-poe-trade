@@ -5,8 +5,6 @@
       <!-- When it began, so "1 map" reads right next to a list of earlier ones. -->
       <span class="w-dim text-xs w-num" data-night-span>{{ live ? `since ${clock(story.startedAt)}` : `${clock(story.startedAt)} → ${clock(story.endedAt)}` }}</span>
       <span class="ml-auto text-xs w-num">{{ formatDuration(played) }} · {{ story.maps.length }} {{ story.maps.length === 1 ? 'map' : 'maps' }}</span>
-      <!-- The dock card's settings cog (WidgetSessionStory). -->
-      <slot name="head" />
     </div>
     <div :class="$style.strip" data-night-strip>
       <span v-for="(p, i) in story.strip" :key="i"
@@ -60,7 +58,7 @@ const props = defineProps<{
   // didn't read. In PoE 2, your sales in the night (`from` says so, and
   // `perMap` adds the per map figure: PoE 2's analytics have no map rows).
   farm?: { chaos: number, sessions: number, from?: string, perMap?: true } | null
-  // Map segments can be clicked (Session analytics: opens that map's row).
+  // Map segments can be clicked (the Sessions window: opens that map's row).
   pickable?: boolean
   // The map shown as picked, by when you entered it.
   selected?: number | null

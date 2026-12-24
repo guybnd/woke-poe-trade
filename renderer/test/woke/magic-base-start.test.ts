@@ -1,5 +1,5 @@
-// Magic gear starts on its remembered base type or category (WOKEPOET-1006):
-// per group, Always or Never, from the name's click and right-click menu.
+// Magic gear starts on its remembered base type or category: per group,
+// Always or Never, from the name's click and right-click menu.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Data from '@/assets/data'
 import { fixture, parseItem } from '../helpers/game-data'

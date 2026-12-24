@@ -1,6 +1,6 @@
 <template>
-  <!-- One type's bases as long rows (Guy, 16 Dec): its art, level, base stats
-       and implicit; defence toggles, a search, best or by level. -->
+  <!-- One type's bases as long rows: its art, level, base stats and implicit;
+       defence toggles, a search, best or by level. -->
   <div :class="$style.pick" data-craft-base-pick>
     <div :class="$style.bar">
       <span v-if="defences.length > 1" :class="$style.defs">

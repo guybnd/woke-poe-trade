@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { MAIN_KEY, countdownText, dropMessage, putMessage, secondsLeft, shelfAlignEnd, shelfLines, shelfSide, staysClosed } from '@/web/woke/dock/shelf'
 
-// Guy's picks, 21 Dec 2026: one shelf of messages beside the icon row (A), two
-// lines then "+N more" (1), each counting down 30 s.
+// One shelf of messages beside the icon row (A), two lines then "+N more" (1),
+// each counting down 30 s.
 const T1 = 'HardStuckSkrub: Demon Grasp, Prismatic Ring · 14 ex'
 const T2 = 'Lilyth_RF: Prismatic Ring · 3 ex'
 const T3 = 'Xhelza: Demon Grasp · 9 ex'

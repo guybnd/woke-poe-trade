@@ -1,6 +1,6 @@
-// The new item search's listing rows (Guy's polish pick A, 2026-12-20): the
-// price with its coin, the price in your unit dim beside it when the seller
-// asked in another, and a short age ("5m", "2h") like the listings table.
+// The new item search's listing rows: the price with its coin, the price in
+// your unit dim beside it when the seller asked in another, and a short age
+// ("5m", "2h") like the listings table.
 import { shortAge } from '../price-insight/listing-rows'
 import type { CoinUnit } from '../ui/coins'
 

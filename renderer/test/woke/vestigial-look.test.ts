@@ -1,6 +1,6 @@
 // A Vestigial unique (Timeless Conflict variant): the game shows "Vestigial"
-// before its base and its inherited implicit in light purple. The price check
-// and the tooltips colour that implicit the same (Guy's pick C: no crystal icon).
+// before its base and its inherited implicit in light purple. The price check and
+// the tooltips colour that implicit the same (no crystal icon).
 import { beforeAll, describe, expect, it } from 'vitest'
 import { ModifierMechanic, ModifierType } from '@/parser/modifiers'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
@@ -52,7 +52,7 @@ Item Level: 86
 In the battle for honour, Geofri won.
 Not so, the battle for survival.`
 
-// The shape the trade API sent for a Vestigial Geofri's Crest (Covens, 2026-11-22).
+// The shape the trade API sent for a Vestigial Geofri's Crest (Covens).
 const LISTING: ListingItem = {
   frameType: 3,
   rarity: 'Unique',
@@ -86,7 +86,7 @@ describe('Vestigial unique', () => {
     expect(vest?.info.tags).toContain('Speed')
   })
 
-  it('draws the implicit row in the Vestigial look in PoE mode', () => {
+  it('draws the implicit row in the Vestigial look', () => {
     const item = parseItem(GEOFRI)
     const stats = initUiModFilters(item, { searchStatRange: 10 }).flatMap(f => 'stats' in f ? f.stats : [f])
     const row = stats.find(f => f.tag === FilterTag.Vestigial)!

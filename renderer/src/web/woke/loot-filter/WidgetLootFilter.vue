@@ -25,14 +25,15 @@
             </div>
           </template>
           <div v-if="reloadWaiting" :class="$style.reload">
-            <div class="text-xs">{{ store.pendingReload.value ? 'Loot filter saved.' : autoNote(store.autoWhy.value) }} The game still uses your old filter.</div>
+            <div v-if="store.newInGame.value" class="text-xs" data-filter-new-file>Loot filter saved as a new file, which the game can't see yet. In Options › Game, press Reload next to Item Filter, then reload here.</div>
+            <div v-else class="text-xs">{{ store.pendingReload.value ? 'Loot filter saved.' : autoNote(store.autoWhy.value) }} The game still uses your old filter.</div>
             <div class="flex items-center gap-2">
               <WButton size="sm" variant="primary" @click="store.reloadInGame(true)">Reload now</WButton>
               <span v-if="config.reloadHotkey" class="flex items-center gap-1 text-xs w-dim">or press <WKbd :keys="config.reloadHotkey" /></span>
             </div>
           </div>
           <div v-for="n in dockNotes" :key="n.id" class="text-xs" :style="n.warn ? 'color: var(--w-warn)' : ''">{{ n.text }}</div>
-          <!-- The saved file's prices, days old or another league's (WOKEPOET-861). -->
+          <!-- The saved file's prices, days old or another league's. -->
           <div v-if="fileNoteShown" class="w-actions" data-filter-prices-old>
             <WButton size="sm" variant="primary" :disabled="store.saving.value" @click="rebuild">{{ fileNote?.league ? `Rebuild for ${fileNote.league}` : 'Rebuild' }}</WButton>
             <WButton size="sm" variant="ghost" @click="otherLeague">Other league</WButton>
@@ -41,7 +42,7 @@
             <WButton size="sm" variant="primary" @click="switchBack">Switch back</WButton>
           </div>
           <div v-if="updateNoteShown" class="w-actions" data-filter-update-waits>
-            <!-- Guy 2026-12-23: "why not give me a reload button here?" -->
+            <!-- "why not give me a reload button here?" -->
             <WButton size="sm" variant="primary" :disabled="store.saving.value" data-filter-update-save @click="store.save({ reloadNow: true })">{{ config.reloadViaChat ? 'Save + reload' : 'Save' }}</WButton>
             <WButton size="sm" variant="ghost" @click="openUnsaved">Open editor</WButton>
           </div>
@@ -59,9 +60,7 @@
       </template>
     </DockItem>
     <template v-if="mode === 'card'">
-      <ScoreCard v-if="sample && match && scoreView" :store="store" :config="config" :facts="sample" :match="match"
-        @close="close" @open-editor="openEditorFromCard" />
-      <SampleCard v-else-if="sample && match" :store="store" :config="config" :facts="sample" :match="match" :game-match="gameMatch" :area-level="effectiveAreaLevel"
+      <SampleCard v-if="sample && match" :store="store" :config="config" :facts="sample" :match="match" :game-match="gameMatch" :area-level="effectiveAreaLevel"
         @close="close" @open-editor="openEditorFromCard" @area-level="areaOverride = $event" />
       <WPanel v-else title="Filter rule for this item" icon="wisdom" width="24rem" :resizable="false">
         <template v-if="store.error.value" #banner>
@@ -69,7 +68,7 @@
         </template>
         <WSkeleton v-if="store.loading.value" :rows="3" />
         <WEmpty v-else-if="!store.error.value" :art="{ item: 'Orb of Scouring' }">
-          No filter picked yet. Open the editor to start with our own filter.
+          No filter yet. Open the editor to start with Woke's filter.
         </WEmpty>
         <template #footer><WButton size="sm" variant="primary" @click="mode = 'editor'">Open editor</WButton></template>
       </WPanel>
@@ -85,7 +84,7 @@ export default { widget: widgetLootFilterSpec }
 </script>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, inject, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
+import { computed, inject, onUnmounted, reactive, ref, shallowRef, watch, watchEffect } from 'vue'
 import { beforeQuitSave } from '@/web/Config'
 import { MainProcess } from '@/web/background/IPC'
 import { parseClipboard } from '@/parser'
@@ -95,9 +94,10 @@ import { WPanel, WEmpty, WButton, WBanner, WSkeleton, WKbd, WInfo, gameIcon, toa
 import DockItem from '../dock/DockItem.vue'
 import { dockPinId, openSettingsPage, showWithOverlay } from '../dock/dock'
 import { isPinned } from '../pins/pins'
+import { configTaken } from '../shared/apply-config'
 import type { DockMenuAction } from '../dock/dock'
 import { LEVEL_NAMES, LEVEL_SHORT, clampLevel, stepLabel } from './strictness'
-import { canTurnOff, markSeen, noticeAction, priceNoticeTab, visibleNotices } from './notices'
+import { canTurnOff, markSeen, noticeAction, priceNoticeTab, visibleNotices, withButton } from './notices'
 import { choiceLabel, copyChoices, dayLabel, oldPricesDays } from './noapp'
 import type { Notice } from './notices'
 import SampleCard from './SampleCard.vue'
@@ -105,10 +105,8 @@ import { WEIGHT_TYPE as WEIGHT_TYPE_ID } from './weight-settings'
 import FilterEditor from './FilterEditor.vue'
 import { useGoto } from '../tab-bar/goto'
 import { askLegend } from './legend-ask'
-import { askGearRanks, askGearScore, askRareLegend } from './gear-drag'
+import { askBaseExtra, askGearRanks, askGearScore, askRareLegend } from './gear-drag'
 import { useLootFilter } from './store'
-import { isValidEdit } from './edits'
-import { cleanEdit, setFilterApplier } from '../claude-link/suggestions'
 import { setRuleOpener } from './open-rule'
 import { pressedKeys, sortKeys } from './hotkey-match'
 import { itemFacts } from './item-facts'
@@ -116,6 +114,7 @@ import type { ItemFacts } from './item-facts'
 import { matchItem, sameOutcome } from './match'
 import { LOOT_FILTER_SAMPLE_TARGET, initLootFilterWidget, levelsOn, normalizeLootFilterWidget, parseEditorHotkeyTarget, parseReloadHotkeyTarget, parseStrictnessTarget } from './widget'
 import type { LootFilterWidget } from './widget'
+import { RELOAD_STEPS } from './new-file'
 import type { Anchor } from '@/web/overlay/widgets'
 import { activeGame } from '../game'
 import { lootGame } from './loot-game'
@@ -150,8 +149,9 @@ if (props.config.lootFresh) {
 // Left over if the app closed while the sample card was open.
 if (props.config.wmZorder === 'exclusive') props.config.wmZorder = null
 props.config.wmFlags = props.config.wmFlags.filter(f => f !== 'hide-on-blur')
-// Settings can swap in a whole new config object; fill in any new fields.
-watch(() => props.config, (c) => normalizeLootFilterWidget(c))
+// Settings can bring in a whole new config; fill in any new fields, before
+// anything reads them.
+watch([() => props.config, configTaken], ([c]) => { normalizeLootFilterWidget(c) }, { flush: 'sync' })
 
 const store = useLootFilter(() => props.config)
 // Undo steps still waiting to be written go out before the app quits.
@@ -161,7 +161,7 @@ const mode = ref<'card' | 'editor'>('editor')
 const sample = shallowRef<ItemFacts | null>(null)
 const samplePosition = shallowRef({ x: 1, y: 1 })
 const focus = shallowRef<{ type: string, tier: string, itemClass?: string } | null>(null)
-const openTab = shallowRef<{ tab: 'prices' | 'currency' | 'changes' | 'gear' | 'weights' | 'preview' } | null>(null)
+const openTab = shallowRef<{ tab: 'prices' | 'currency' | 'changes' | 'weights' | 'preview' } | null>(null)
 const areaOverride = ref<number | null>(null)
 
 // The card shows alone, not with every open panel, and closes when you go back
@@ -178,12 +178,6 @@ watch(mode, (m) => {
 }, { flush: 'sync' })
 
 const effectiveAreaLevel = computed(() => areaOverride.value ?? store.areaLevel.value ?? props.config.fallbackAreaLevel)
-
-const ScoreCard = defineAsyncComponent(() => import('./ScoreCard.vue'))
-// Items Rare weights decide open the Score card (the rule card stays one key away).
-const nsView = ref(false)
-watch(sample, () => { nsView.value = false })
-const scoreView = computed(() => !nsView.value && match.value?.final?.block.type === WEIGHT_TYPE_ID)
 
 const match = computed(() => {
   const doc = store.doc.value
@@ -215,7 +209,7 @@ function ensureLoaded () {
 }
 // Never set up: read nothing until it's first used, so an overlay you haven't
 // touched stays quiet.
-if (props.config.sourceName || levelsOn(props.config) || props.config.wmWants === 'show') ensureLoaded()
+if (levelsOn(props.config) || props.config.wmWants === 'show') ensureLoaded()
 // Show me on a Loot tab section or item: open the editor there.
 const openEditor = () => { mode.value = 'editor'; ensureLoaded()?.catch(() => {}) }
 const lootSpot = (tier: string) => () => { openEditor(); focus.value = { type: 'woke->currency', tier } }
@@ -223,34 +217,8 @@ const lootSpot = (tier: string) => () => { openEditor(); focus.value = { type: '
 // (cat:sg...) opens on the Equipment tab.
 useGoto(props.config, 'woke-loot-filter', {
   editor: openEditor,
-  spots: { 'filter-help': () => { openEditor() }, 'editor-tabs': () => { openEditor() }, 'editor-footer': () => { openEditor() }, 'loot-gold': lootSpot('cat:gold:'), 'loot-levelling': lootSpot('levelling'), 'loot-always': lootSpot('always'), 'loot-special': lootSpot('cat:sgveil:'), 'loot-flasks': lootSpot('cat:flasklife:'), 'equip-tinctures': () => { openEditor(); focus.value = { type: WEIGHT_TYPE_ID, tier: 'flasktinc' } }, 'profiles': () => {}, 'gear-ranks': () => { openEditor(); askGearRanks() }, 'league-always': lootSpot('lgchron'), 'boss-world': lootSpot('cat:uniqbossmix:'), 'loot-kit': lootSpot('cat:orbs:Chaos Orb'), 'section-look': lootSpot('cat:orbs:Chaos Orb'), 'map-normal-mode': lootSpot('cat:mapnormal:'), 'section-steps': lootSpot('cat:orbs:Chaos Orb'), 'section-ruler': lootSpot('cat:orbs:Chaos Orb'), 'map-looks': lootSpot('mapfloor'), 'jewels-no-price': lootSpot('cat:jewplain:'), 'own-lists': lootSpot('cat:orbs:Divine Orb'), 'history': () => { openEditor(); openTab.value = { tab: 'changes' } }, 'recipes-by-price': lootSpot('recipes'), 'loot-strictness': lootSpot('cat:orbs:Chaos Orb'), 'id-mods': () => { openEditor(); askGearScore(); openTab.value = { tab: 'weights' } }, 'loot-on': lootSpot('cat:orbs:Chaos Orb'), 'own-filter': lootSpot('cat:orbs:Chaos Orb'), 'palette': lootSpot('cat:orbs:Chaos Orb'), 'loot-legend': () => { openEditor(); askLegend() }, 'rare-legend': () => { openEditor(); askRareLegend(); openTab.value = { tab: 'weights' } }, 'preview-steps': () => { openEditor(); openTab.value = { tab: 'preview' } }, 'gear-strictness': () => { openEditor(); openTab.value = { tab: 'weights' } }, 'poe2-pages': () => { openEditor() }, 'poe2-tiers': () => { openEditor() }, 'poe2-preview': () => { openEditor() }, 'poe2-charms': () => { openEditor() }, 'poe2-gear': () => { openEditor() }, 'poe2-safety': () => { openEditor() }, 'noapp-copy': () => { openEditor() }, 'price-review': () => { openEditor(); openTab.value = { tab: 'prices' } }, 'price-log': () => { openEditor(); openTab.value = { tab: 'prices' } }, 'gear-special': () => { openEditor(); openTab.value = { tab: 'weights' } }, 'loot-pin': lootSpot('cat:orbs:Regal Orb'), 'exceptional-uniques': lootSpot('cat:uniqplain:'), 'loot-chancing': lootSpot('chancing') }
+  spots: { 'filter-help': () => { openEditor() }, 'editor-tabs': () => { openEditor() }, 'editor-footer': () => { openEditor() }, 'loot-gold': lootSpot('cat:gold:'), 'loot-levelling': lootSpot('levelling'), 'loot-always': lootSpot('always'), 'loot-special': lootSpot('cat:sgveil:'), 'loot-flasks': lootSpot('cat:flasklife:'), 'equip-tinctures': () => { openEditor(); focus.value = { type: WEIGHT_TYPE_ID, tier: 'flasktinc' } }, 'profiles': () => {}, 'gear-ranks': () => { openEditor(); askGearRanks() }, 'base-extra': () => { openEditor(); askBaseExtra() }, 'league-always': lootSpot('lgchron'), 'boss-world': lootSpot('cat:uniqbossmix:'), 'loot-kit': lootSpot('cat:orbs:Chaos Orb'), 'section-look': lootSpot('cat:orbs:Chaos Orb'), 'map-normal-mode': lootSpot('cat:mapnormal:'), 'section-steps': lootSpot('cat:orbs:Chaos Orb'), 'section-ruler': lootSpot('cat:orbs:Chaos Orb'), 'map-looks': lootSpot('mapfloor'), 'jewels-no-price': lootSpot('cat:jewplain:'), 'own-lists': lootSpot('cat:orbs:Divine Orb'), 'history': () => { openEditor(); openTab.value = { tab: 'changes' } }, 'recipes-by-price': lootSpot('recipes'), 'loot-strictness': lootSpot('cat:orbs:Chaos Orb'), 'id-mods': () => { openEditor(); askGearScore(); openTab.value = { tab: 'weights' } }, 'loot-on': lootSpot('cat:orbs:Chaos Orb'), 'own-filter': lootSpot('cat:orbs:Chaos Orb'), 'palette': lootSpot('cat:orbs:Chaos Orb'), 'loot-legend': () => { openEditor(); askLegend() }, 'rare-legend': () => { openEditor(); askRareLegend(); openTab.value = { tab: 'weights' } }, 'preview-steps': () => { openEditor(); openTab.value = { tab: 'preview' } }, 'gear-strictness': () => { openEditor(); openTab.value = { tab: 'weights' } }, 'noapp-copy': () => { openEditor() }, 'price-review': () => { openEditor(); openTab.value = { tab: 'prices' } }, 'price-log': () => { openEditor(); openTab.value = { tab: 'prices' } }, 'gear-special': () => { openEditor(); openTab.value = { tab: 'weights' } }, 'loot-pin': lootSpot('cat:orbs:Regal Orb'), 'exceptional-uniques': lootSpot('cat:uniqplain:'), 'loot-chancing': lootSpot('chancing') }
 })
-
-// A change Claude suggested, applied from the Suggestions card: added like an
-// edit made here, kept only when the filter takes it, then saved.
-onUnmounted(setFilterApplier(async (raw) => {
-  const edit = { ...cleanEdit(raw), id: 0 }
-  if (!isValidEdit(edit)) throw new Error('The suggested change is not one the editor knows')
-  await ensureLoaded()
-  // Loading started elsewhere (store.loading) isn't ours to await: wait it out.
-  for (let i = 0; i < 100 && store.loading.value; i++) await new Promise(resolve => setTimeout(resolve, 100))
-  if (!store.doc.value) throw new Error('Set up the loot filter editor first')
-  // Saving writes every edit: never save half-done work of yours with it.
-  if (store.dirty.value) throw new Error('Save or undo your own loot filter changes first')
-  const failedBefore = new Set(store.failed.value.map(f => f.edit))
-  const undo = store.editWithUndo(edit)
-  const broke = store.failed.value.find(f => !failedBefore.has(f.edit))
-  if (broke) {
-    undo()
-    throw new Error(`Not applied: ${broke.message ?? 'it matches nothing in this filter'}`)
-  }
-  if (!await store.save()) {
-    const why = store.error.value
-    undo()
-    throw new Error(why || 'The filter did not save')
-  }
-  return { undo: () => { undo(); store.save().catch(() => {}) } }
-}))
 
 async function retry () {
   await store.listFiles()
@@ -395,36 +363,32 @@ const ladderAt = computed(() => LEVEL_SHORT.map((_, level) => sortedLadder.value
   .filter(Boolean).join(', ')))
 const allNotes = computed<Notice[]>(() => {
   const out: Notice[] = []
-  // Price moves re-tier a filter file that isn't ours; ours prices on Loot.
-  const moves = props.config.ownBase ? store.reviewCount.value : store.plan.value?.moves.length ?? 0
-  const tabOf = (id: string) => priceNoticeTab(id, props.config.ownBase === true)
-  if (moves) out.push({ id: 'prices', value: moves, tab: tabOf('prices'), text: `${moves} item${moves > 1 ? 's' : ''} would move to match today's prices.` })
+  const moves = store.reviewCount.value
+  if (moves) out.push({ id: 'prices', value: moves, tab: priceNoticeTab('prices'), text: `${moves} item${moves > 1 ? 's' : ''} would move to match today's prices.` })
   // Only what the Prices list shows: small stacks the net catches aren't listed
   // there, and a note about them opened onto nothing.
   const caught = store.safetyCount.value - store.safetyStackCount.value
-  if (caught > 0) out.push({ id: 'safety', value: caught, tab: tabOf('safety'), text: `Safety net shows ${caught} valuable item${caught > 1 ? 's' : ''} the filter hides.` })
+  if (caught > 0) out.push({ id: 'safety', value: caught, text: `Safety net shows ${caught} valuable item${caught > 1 ? 's' : ''} the filter hides.` })
   if (store.netWithoutPrices.value && pricesSettled.value) {
     out.push({
       id: 'net-prices',
       value: store.safetyCount.value,
-      tab: tabOf('net-prices'),
       text: store.safetyCount.value
         ? `No poe.ninja prices for this league yet. The safety net is using its last list of ${store.safetyCount.value}.`
         : 'No poe.ninja prices for this league yet, so the safety net is empty.'
     })
   } else if (store.pricesStale.value) {
     const hours = Math.round(store.priceAgeHours.value ?? 0)
-    out.push({ id: 'prices-old', value: Math.floor(hours / 24), warn: true, tab: tabOf('prices-old'), text: `Prices are ${hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} hours`} old, so the safety net and price moves may be off.` })
+    out.push({ id: 'prices-old', value: Math.floor(hours / 24), warn: true, tab: priceNoticeTab('prices-old'), text: `Prices are ${hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} hours`} old, so the safety net and price moves may be off.` })
   }
   const file = fileNote.value
   if (file) out.push({ id: 'prices-file', value: file.value, warn: true, text: file.text })
-  if (store.gameFilter.value.loaded === false) out.push({ id: 'load', value: 1, warn: true, tab: 'changes', text: 'The game couldn\'t load your filter. Open the editor and save again.' })
+  if (store.gameFilter.value.loaded === false) out.push({ id: 'load', value: 1, warn: true, tab: 'changes', text: 'The game couldn\'t load your filter. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Open the editor and save again.' })
   else if (store.gameOnNoApp.value) out.push({ id: 'noapp', value: props.config.noApp?.at ?? 1, warn: true, text: `The game uses your offline copy${props.config.noApp ? ` from ${dayLabel(props.config.noApp.at)}` : ''}.` })
   else if (store.wrongFilterInGame.value) out.push({ id: 'wrong', value: store.gameFilter.value.name ?? '', warn: true, text: `The game is using "${store.gameFilter.value.name}", not your saved copy.` })
-  if (store.failed.value.length) out.push({ id: 'failed', value: store.failed.value.length, warn: true, tab: 'changes', text: store.failed.value.length === 1 ? '1 of your changes no longer matches a rule in the filter, so it does nothing.' : `${store.failed.value.length} of your changes no longer match a rule in the filter, so they do nothing.` })
-  // Guy's pick N1: an update's changes wait for yours, until you save or undo.
+  if (store.failed.value.length) out.push({ id: 'failed', value: store.failed.value.length, warn: true, tab: 'changes', text: store.failed.value.length === 1 ? '1 of your changes does nothing in this filter.' : `${store.failed.value.length} of your changes do nothing in this filter.` })
+  // An update's changes wait for yours, until you save or undo.
   if (store.updateWaits.value) out.push({ id: 'update-waits', value: 1, passing: true, tab: 'changes', text: 'An update changed your filter. Save your changes to put it in game.' })
-  if (store.sourceChanged.value) out.push({ id: 'source-changed', value: 1, passing: true, tab: 'changes', text: 'The filter you started from has changed. Save to bring your copy up to date.' })
   return out
 })
 // Warnings' Got it lasts until a restart, so it isn't saved.
@@ -434,9 +398,7 @@ const dockNotes = computed(() => visibleNotices(allNotes.value, {
   seen: { ...props.config.noticesSeen, ...sessionSeen.value }
 }))
 const dismissable = computed(() => dockNotes.value.filter(n => !n.passing))
-// Notices with their own buttons above: the editor button is for the rest.
-const OWN_BUTTONS = ['prices-file', 'noapp']
-const seeable = computed(() => dismissable.value.filter(n => !OWN_BUTTONS.includes(n.id)))
+const seeable = computed(() => withButton(dockNotes.value))
 const noAppNote = computed(() => dockNotes.value.some(n => n.id === 'noapp'))
 const fileNoteShown = computed(() => dockNotes.value.some(n => n.id === 'prices-file'))
 const updateNoteShown = computed(() => dockNotes.value.some(n => n.id === 'update-waits'))
@@ -448,8 +410,8 @@ function openUnsaved () {
   ensureLoaded()
 }
 
-// ---- the saved file's prices (WOKEPOET-861) ----
-// Guy: on startup, when the saved filter's prices are over 3 days old, suggest
+// ---- the saved file's prices ----
+// On startup, when the saved filter's prices are over 3 days old, suggest
 // a rebuild, and confirm the league is the right one. Every save stamps the
 // prices it used (store.saveNow), so a rebuild clears it.
 const fileNow = ref(Date.now())
@@ -477,7 +439,7 @@ async function rebuild () {
     return
   }
   const priced = store.prices.lookup.value != null
-  if (await store.save()) toast(priced ? 'Loot filter rebuilt with today\'s prices.' : 'Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list.')
+  if (await store.save()) toast((priced ? 'Loot filter rebuilt with today\'s prices.' : 'Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list.') + store.newFileHint())
 }
 
 function otherLeague () {
@@ -489,9 +451,9 @@ function switchBack () {
 }
 
 // One Strictness looser, in a file of its own (noapp.ts).
-async function exportNoApp (level?: number) {
+async function exportNoApp (level: number) {
   const got = await store.exportNoApp(level)
-  if (got) toast(`Saved ${got.name}${got.level != null ? `, ${LEVEL_NAMES[got.level]}` : ''}. Pick it in game when you play without woke${got.created ? ' (press the refresh button by the item filter list first: the game only sees new filters after that)' : ''}.`, { ms: 10000 })
+  if (got) toast(`Saved ${got.name}, ${LEVEL_NAMES[got.level]}. Pick it in game when you play without woke${got.created ? ` (${RELOAD_STEPS} first: the game only sees new filters after that)` : ''}.`, { ms: 10000 })
 }
 
 function gotIt () {
@@ -529,13 +491,13 @@ const reloadWaiting = computed(() => props.config.reloadViaChat && (store.pendin
 const dockReadouts = computed(() => reloadWaiting.value ? [{ id: 'reload', text: 'Reload', tone: 'up' as const }] : undefined)
 // While you play, only when there's something to apply: a reload waiting or a
 // note that needs you. With the overlay open it stays, for the strictness
-// picker (Guy, 2026-11-24: no strictness chip on screen all the time).
-// A card you pinned stays too.
+// picker (no strictness chip on screen all the time). A card you pinned stays
+// too.
 const dockShow = computed(() => reloadWaiting.value || (Boolean(store.doc.value) &&
   (dockNotes.value.length > 0 || (levelsOn(props.config) &&
     (wm.active.value || isPinned(dockPinId('loot-filter')) || Boolean(dockRef.value?.pinned))))))
 const dockBadge = computed(() => dockNotes.value.length || null)
-const dockTone = computed(() => dockNotes.value.some(n => n.warn) ? 'warn' : (dockNotes.value.some(n => n.id === 'update') ? 'accent' : undefined))
+const dockTone = computed(() => dockNotes.value.some(n => n.warn) ? 'warn' : undefined)
 
 // Say it briefly when the strictness changes.
 watch(() => props.config.neversink.level, (l, old) => {
@@ -562,8 +524,8 @@ const cardAnchor = computed(() => {
       : ((width - poePanelWidth) / width) * 100
   }
 })
-// The card drags by its title bar (Guy 2026-12-12: "why cant i move it
-// around"): once moved, it opens where you left it.
+// The card drags by its title bar ("why cant i move it around"): once
+// moved, it opens where you left it.
 const cardPlace = reactive<Anchor>({ pos: 'cl', x: 0, y: 50 })
 const cardMoved = ref(false)
 watchEffect(() => {
@@ -583,10 +545,10 @@ const dockMenu = computed<DockMenuAction[]>(() => [
       ]
     : []),
   ...(store.doc.value
-    ? (props.config.ownBase ? copyChoices(props.config.neversink.level) : [{ level: -1, looser: 0 }]).map(c => ({
-        label: c.level < 0 ? 'Offline copy' : `Offline copy: ${choiceLabel(c, LEVEL_NAMES[c.level])}`,
+    ? copyChoices(props.config.neversink.level).map(c => ({
+        label: `Offline copy: ${choiceLabel(c, LEVEL_NAMES[c.level])}`,
         icon: 'fas fa-file-export',
-        action: () => { exportNoApp(c.level < 0 ? undefined : c.level).catch(() => {}) }
+        action: () => { exportNoApp(c.level).catch(() => {}) }
       }))
     : []),
   ...(dismissable.value.length

@@ -25,7 +25,7 @@ test('Lab gems: Skip low confidence takes thin gems out of the list, EV and spec
   }))
   await overlay.boot({ overlayActive: true, widgets: [{ wmType: 'woke-lab-gems', wmTitle: 'Lab gems', wmFlags: ['uninitialized'], anchor: { pos: 'tl', x: 40, y: 30 } }] })
   const w = overlay.widget('woke-lab-gems')
-  // Each pool's heading: socket colour, count chips, EV (Guy's pick A, 2026-12-20).
+  // Each pool's heading: socket colour, count chips, EV.
   const redPool = w.locator('[data-pool="r"]')
   const redEv = redPool.locator('[data-pool-ev]')
   // The two switches are icon buttons on the tab row, named for screen readers and hover.

@@ -1,8 +1,8 @@
-// Craft polish pass (Guy, 19 Dec picks): why a mod can't roll (faded odds on a
-// full side, a link for a group), one history box (the last press in the log's
-// heading), the essence grid's numbered ranks and side headings, tiers as quiet
-// text with their T, a rail with gaps and number keys, and the loose ends
-// (data source on an "i", empty Implicits on one line). A real rare from each game.
+// Craft polish pass: why a mod can't roll (faded odds on a full side, a link for a
+// group), one history box (the last press in the log's heading), the essence grid's
+// numbered ranks and side headings, tiers as quiet text with their T, a rail with
+// gaps and number keys, and the loose ends (data source on an "i", empty Implicits
+// on one line). A real rare from each game.
 import { test, expect, type Overlay } from './harness'
 
 const SLOW = { timeout: 20_000 }

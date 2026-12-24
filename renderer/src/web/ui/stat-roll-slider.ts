@@ -44,7 +44,7 @@ export function handleAt (range: SliderRange, bounds: { min: number, max: number
 }
 
 /**
- * The end a left click at `k` moves (Guy's pick B, 2026-12-17). With both ends set,
+ * The end a left click at `k` moves. With both ends set,
  * the nearer handle; otherwise the min, as before. A handle grabbed directly and
  * the right button (always the max) don't come here.
  */

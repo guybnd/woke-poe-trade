@@ -76,7 +76,7 @@ function areaMods (): string[] {
   return [...out]
 }
 
-// Map scan, as main runs it: a first frame finds the tooltip, the next
+// The shared tooltip reader, on map tooltips (long mod lists): a first frame finds the tooltip, the next
 // (unchanged) frame cuts it into lines, then each line is OCR'd.
 function readMapTooltip (screen: Screen): string[] {
   const img = loadScreen(screen.file)
@@ -98,7 +98,7 @@ describe.skipIf(!haveOcr)('OCR on game screenshots', () => {
   const matcher = new TooltipMatcher(areaMods())
 
   for (const screen of screens('map')) {
-    it(`map scan reads ${screen.file}`, () => {
+    it(`the tooltip reader reads ${screen.file}`, () => {
       const lines = readMapTooltip(screen)
       const parsed = matcher.parse(lines)
       const read = `read:\n${lines.join('\n')}`
@@ -143,7 +143,7 @@ describe.skipIf(!haveOcr)('OCR on game screenshots', () => {
   })
 
   for (const screen of screens('area-list')) {
-    it(`death recap reads the game's mod list in ${screen.file}`, () => {
+    it(`Sessions reads the game's mod list in ${screen.file}`, () => {
       const img = loadScreen(screen.file)
       const width = Math.round(img.height * 0.7)
       const height = Math.round(img.height * 0.75)

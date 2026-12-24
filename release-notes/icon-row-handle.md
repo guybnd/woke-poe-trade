@@ -1,0 +1,1 @@
+- The icon row's drag handle no longer shows on top of a long price check or Settings.

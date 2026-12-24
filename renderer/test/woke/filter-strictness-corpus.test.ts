@@ -1,8 +1,8 @@
-// Strictness corpus (Guy 2026-12-01): real PoE 1 items, each labelled with
-// the strictest level our own filter should still show it at, checked at
-// every level a fresh profile can pick (Soft .. Uber plus). Who each level is
-// for (Guy): Soft through Strict the campaign into yellow maps, Very strict
-// red maps, Uber and Uber plus the high end.
+// Strictness corpus: real PoE 1 items, each labelled with the strictest level
+// our own filter should still show it at, checked at every level a fresh
+// profile can pick (Soft .. Uber plus). Who each level is for: Soft through
+// Strict the campaign into yellow maps, Very strict red maps, Uber and Uber
+// plus the high end.
 //
 // testing/fixtures/drops/poe1-levels.json, one item a line:
 //   - {"corpus": i}: drop i of poe1-drops.json (Guy's stash and sales, the
@@ -70,8 +70,8 @@ interface LevelItem {
   now?: number
   why?: string
   // NeverSink's newest filter (testing/fixtures/filters/neversink-latest, its prices
-  // baked in): the strictest of its levels the item shows at, for comparing
-  // (Guy 2026-12-02). Written by GEN and ACCEPT, not checked.
+  // baked in): the strictest of its levels the item shows at, for comparing. Written
+  // by GEN and ACCEPT, not checked.
   ns?: number
   // Where the default tuning (Standard, tuning.ts) shows it: held
   // like `show`, written by GEN and ACCEPT. `show`/`now` are Woke tuned's.
@@ -79,20 +79,18 @@ interface LevelItem {
 }
 
 const FILE = path.join(DROPS_DIR, 'poe1-levels.json')
-// The most item-levels the default tuning may be from NeverSink (see above).
-// +23 on purpose (Guy 2026-12-16, WOKEPOET-1025): mechanic splinters and
-// lifeforce, and drop tier 3+ rares, show through Very strict where NeverSink stops sooner.
-// +98 on purpose (Guy 2026-12-17, WOKEPOET-1036): plain utility flasks in maps
-// 75+ hide from Strict where NeverSink shows them to Strict or Very strict.
-// +37 on purpose (Guy 2026-12-17, WOKEPOET-1037): Very strict's gear line 44 -> 31,
-// so magic gear with marked mods and low-tier rares show one level longer than NeverSink.
-// +34 on purpose (Guy 2026-12-17): rings, belts and amulets are rank 1 (but
+// The most item-levels the default tuning may be from NeverSink (see above). +23 on
+// purpose: mechanic splinters and lifeforce, and drop tier 3+ rares, show through Very
+// strict where NeverSink stops sooner. +98 on purpose: plain utility flasks in maps 75+
+// hide from Strict where NeverSink shows them to Strict or Very strict. +37 on purpose:
+// Very strict's gear line 44 -> 31, so magic gear with marked mods and low-tier rares show
+// one level longer than NeverSink. +34 on purpose: rings, belts and amulets are rank 1 (but
 // Iron and Paua Ring and the regen amulets), so their rares show longer than NeverSink's.
 const STD_GAP_BUDGET = 6879
 const LEVELS = LEVEL_IDS.length
 
-// Each level's filter, per tuning (Guy 2026-12-02: the default as close to
-// NeverSink as we can get, his own tuning as Woke tuned).
+// Each level's filter, per tuning (the default as close to NeverSink as we
+// can get, his own tuning as Woke tuned).
 const docsBy: Record<TuningId, FilterDoc[]> = { woke: [], std: [] }
 beforeAll(async () => {
   await loadGameData()

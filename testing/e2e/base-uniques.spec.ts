@@ -1,7 +1,7 @@
-// The uniques a gear base can become (Guy, 12 Dec, picks B/B): the price
-// check's side list "Uniques on <base>" for a normal, magic or rare base in
-// both games, and Ctrl+Space tucking a base's uniques, priced or not, under
-// the base's own row. Both games, real items.
+// The uniques a gear base can become: the price check's side list "Uniques
+// on <base>" for a normal, magic or rare base in both games, and Ctrl+Space
+// tucking a base's uniques, priced or not, under the base's own row. Both
+// games, real items.
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 

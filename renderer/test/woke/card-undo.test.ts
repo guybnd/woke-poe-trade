@@ -5,17 +5,20 @@ import type { LootFilterStore } from '@/web/woke/loot-filter/store'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
 import type { Settings, Timeline } from '@/web/woke/loot-filter/timeline'
 import { observe } from '@/web/woke/loot-filter/timeline'
+import { newRule } from '@/web/woke/loot-filter/rules'
+
+const mine = newRule(1, 1)
 
 // A store with just what the card's Undo uses: settings that change, and the
 // editor's list of steps observing them as the real store does.
 function fakeStore (items: Record<string, object> = {}) {
   const presets = defaultPresets()
   presets.currency.items = items as typeof presets.currency.items
-  let cur: Settings = { edits: [], rules: [], presets, moves: [], locks: [] }
+  let cur: Settings = { edits: [], rules: [], presets }
   const copy = (s: Settings): Settings => JSON.parse(JSON.stringify(s))
   // Yesterday's step is already on the list.
-  const timeline = ref<Timeline>({ steps: [{ ts: 1, label: 'Changed rare weights', before: { locks: [] }, after: { locks: ['x'] } }], at: 1 })
-  cur.locks = ['x']
+  const timeline = ref<Timeline>({ steps: [{ ts: 1, label: 'New rule: My rule 1', before: { rules: [] }, after: { rules: [mine] } }], at: 1 })
+  cur.rules = [mine]
   let settled = copy(cur)
   const settle = () => { timeline.value = observe(timeline.value, settled, cur, 'step'); settled = copy(cur) }
   let pending = false
@@ -56,7 +59,7 @@ describe('Alt+F card Undo', () => {
     // Yesterday's step is still in effect.
     expect(f.timeline.value.at).toBe(1)
     u.undo()
-    expect(f.now().locks).toEqual(['x'])
+    expect(f.now().rules).toEqual([mine])
     scope.stop()
   })
 
@@ -76,7 +79,7 @@ describe('Alt+F card Undo', () => {
     // Never past what the card changed.
     u.undo()
     u.undo()
-    expect(f.now().locks).toEqual(['x'])
+    expect(f.now().rules).toEqual([mine])
     expect(f.now().presets.currency.items.A).toEqual({ step: 0 })
     scope.stop()
   })
@@ -98,9 +101,9 @@ describe('Alt+F card Undo', () => {
     scope.stop()
   })
 
-  // CI on a slow runner (2026-12-02): a bias reset and a typed price within
-  // the editor's half second of gathering made one step, so the reset never
-  // cancelled the bias and the card read "Unsaved · 3 changes" for one.
+  // CI on a slow runner: a bias reset and a typed price within the editor's
+  // half second of gathering made one step, so the reset never cancelled
+  // the bias and the card read "Unsaved · 3 changes" for one.
   it('a change put back just before the next one still cancels out', async () => {
     const f = fakeStore()
     const scope = effectScope()
@@ -125,7 +128,7 @@ describe('Alt+F card Undo', () => {
     u.undo()
     expect(f.now().presets.currency.items['Chaos Orb']).toBeUndefined()
     expect(u.canUndo.value).toBe(false)
-    expect(f.now().locks).toEqual(['x'])
+    expect(f.now().rules).toEqual([mine])
     scope.stop()
   })
 

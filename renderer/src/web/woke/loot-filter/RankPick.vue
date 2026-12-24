@@ -1,7 +1,7 @@
 <template>
-  <!-- A test drop's base rank (Guy's pick A, 2026-11-29): the chip only opens
-       a menu; nothing changes until a rank is picked. Was click to lower and
-       right-click to raise, which moved ranks by accident. -->
+  <!-- A test drop's base rank: the chip only opens a menu; nothing changes
+       until a rank is picked. Was click to lower and right-click to raise,
+       which moved ranks by accident. -->
   <span :class="$style.wrap" @click.stop @contextmenu.stop @keydown.stop>
     <button ref="btn" type="button" :class="[$style.chip, cls, { [$style.own]: was }]" :title="title" aria-haspopup="menu" :aria-expanded="open"
       :aria-label="title" data-rank-pick @click="toggle">

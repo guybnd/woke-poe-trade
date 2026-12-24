@@ -1,6 +1,6 @@
-// The tier table on every mod row of a Manifold Ring (Guy, 2026-12-01): an
-// "Adds # to #" pair, an unveiled hybrid, a bench craft, and prefixes raised
-// 70% by the ring's magnitude implicit and quality.
+// The tier table on every mod row of a Manifold Ring: an "Adds # to #" pair,
+// an unveiled hybrid, a bench craft, and prefixes raised 70% by the ring's
+// magnitude implicit and quality.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -98,15 +98,6 @@ describe('Manifold Ring tier tables', () => {
     const chaos = (await tipOf('#% to Chaos Resistance'))!
     expect(chaos.mine).toBe(1)
     expect(chaos.raised).toBeUndefined()
-  })
-
-  // Every copy at the tier, raised or not (pseudo-split.test.ts's catalysed belt).
-  it('Min from tier stays the tier as rolled', async () => {
-    const { boundAt } = await import('@/web/woke/price-insight/pseudo-split')
-    const life = rows.find(r => r.sources.length === 1 && r.sources[0].stat.translation.string === '# to maximum Life')!
-    expect(boundAt(life, 100, 114)).toBe(100)
-    const chaos = rows.find(r => r.sources.length === 1 && r.sources[0].stat.translation.string === '#% to Chaos Resistance')!
-    expect(boundAt(chaos, 31, 35)).toBe(31)
   })
 
   it("a mod the tier list doesn't know still shows the copy's own range", async () => {

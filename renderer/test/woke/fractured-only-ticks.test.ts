@@ -1,5 +1,5 @@
-// Guy (2026-11-19): price checking a fractured item starts with only the
-// fractured mod and the base ticked; every other mod, total and property is off.
+// Price checking a fractured item starts with only the fractured mod and the
+// base ticked; every other mod, total and property is off.
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { loadGameData, fixture, parseItem } from '../helpers/game-data'
 import { createPresets } from '@/web/price-check/filters/create-presets'

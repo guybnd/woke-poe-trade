@@ -1,7 +1,7 @@
-// PoE 2's Client.txt lines (WOKEPOET-729, wave 1 F2). Loaded only when the
-// overlay runs for PoE 2 (web/woke/game.ts): PoE 1 keeps campaign/log-parse.ts
-// as it is. The full catalogue, with where each line was seen and what is
-// still unverified, is in client-log.md beside this file.
+// PoE 2's Client.txt lines (wave 1 F2). Loaded only when the overlay runs for
+// PoE 2 (web/woke/game.ts): PoE 1 keeps campaign/log-parse.ts as it is. The
+// full catalogue, with where each line was seen and what is still unverified,
+// is in client-log.md beside this file.
 //
 // What differs from PoE 1:
 // - No "You have entered <zone>." line. The zone's name comes from the scene

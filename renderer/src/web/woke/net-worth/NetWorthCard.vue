@@ -1,6 +1,6 @@
 <template>
-  <!-- The dock card (pick C1): am I up, and by what. The frame adds the title,
-       the pin and the Open row. -->
+  <!-- The dock card: am I up, and by what. The frame adds the title, the pin
+       and the Open row. -->
   <div :class="$style.card">
     <template v-if="signedOut">
       <div class="w-dim text-xs">Signed out of pathofexile.com.</div>
@@ -64,8 +64,8 @@
       </template>
       <template v-else>
       <template v-if="status?.lastReadAt">
-        <!-- The stat strip (Guy's pick A, 2026-12-19: on this always-on icon's card,
-             not in the window): each number in its own labelled cell. -->
+        <!-- The stat strip (on this always-on icon's card, not in the window): each
+             number in its own labelled cell. -->
         <div v-if="v" :class="$style.strip" data-card-strip>
           <div :class="$style.cell" :title="totalTip" data-card-total><span :class="$style.caps">Net worth</span><b class="w-num" :class="$style.big">{{ div(v.chaos + listedAdd) }}<Coin :chaos="!divineRate" /></b></div>
           <div v-if="today != null" :class="$style.cell" :title="since.tip" data-card-today><span :class="$style.caps">{{ since.label === 'today' ? 'Today' : since.label }}</span><b class="w-num" :class="tone(today)"><i :class="today >= 0 ? 'fas fa-caret-up' : 'fas fa-caret-down'" /> {{ signed(today) }}<Coin :chaos="!divineRate" /></b></div>
@@ -118,20 +118,22 @@
 import { computed, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { WSegmented, vItemTip } from '../ui'
 import { tipFor, tipIndex } from './tips'
-import { agoPhrase, formatAmount, formatDuration, formatSigned } from '../ui/format'
+import { agoPhrase, formatAmount, formatDuration } from '../ui/format'
 import { divine as divineRate, historyNow, ledger, onStatus, ratesAt, pricePrefs, setLeague, stashNow, summary, valuation, wantPrices } from './store'
 import { refreshWaitMs, seriesFor, topCardChanges } from './ledger'
 import type { SeriesPoint } from './ledger'
 import type { ReaderStatus } from './widget'
 import type { RunGlance } from './runs'
 import { sinceLabel } from './glance'
-import { countLabel, craftTime, runPerHour, tallyRows, unitOf } from './runs'
+import { craftTime } from '../shared/per-hour'
+import { countLabel, runPerHour, tallyRows, unitOf } from './runs'
 import { leftOutText, RATE_TIME_WHERE } from '../shared/rate-time'
 import { rateTime } from '../shared/rate-time-now'
 import RateTimePick from '../shared/RateTimePick.vue'
 import { loadRuns, runsDoc, stopPhase } from './run-store'
 import { runTimeIn, timeOrKept } from './run-time'
 import Coin from './Coin.vue'
+import { moneyTone, useMoney } from './money'
 import LedgerChart from './LedgerChart.vue'
 import { RATE_WINDOWS, rateTip, startOfDay } from './play-time'
 import type { RateWindow } from './play-time'
@@ -214,7 +216,7 @@ const rate = computed(() => {
   return { div: !sameLeague.value || x.perHour == null ? null : toDiv(x.perHour), hubOnly: sameLeague.value && x.hubOnly, tip: rateTip(win.value, x, r.fromLog, amount, r.withHub, r.withOff) }
 })
 
-// ---------- the run going (pick Q1) ----------
+// ---------- the run going ----------
 const TAB_OPTIONS = [{ value: 'run', label: 'Run' }, { value: 'worth', label: 'Net worth' }]
 const tab = shallowRef<'run' | 'worth'>('run')
 const runFor = computed(() => props.run ? formatDuration(Math.max(0, now.value - props.run.startAt)) : '')
@@ -287,14 +289,8 @@ const perHour = computed(() => {
 const perHourTip = computed(() => (spent.value ?? props.run?.time) ? `Per hour, ${leftOutText(craftTime(rateTime(), props.run?.craft === true))}. ${RATE_TIME_WHERE}` : 'Per hour of the whole run: Client.txt not read')
 
 const fmt = (n: number) => formatAmount(n)
-const toDiv = (chaos: number) => divineRate.value ? chaos / divineRate.value : chaos
-const div = (chaos: number) => {
-  const d = toDiv(chaos)
-  return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
-}
-const signed = (n: number) => formatSigned(n, x => x >= 100 ? formatAmount(x) : x.toFixed(1))
-const inChaos = (chaos: number) => `${formatAmount(Math.round(chaos))} chaos`
-const tone = (n: number | null | undefined) => n == null || n === 0 ? 'w-dim' : n > 0 ? 'w-up' : 'w-down'
+const { toDiv, div, signed, inChaos } = useMoney(() => divineRate.value)
+const tone = (n: number | null | undefined) => moneyTone(n, 'w-dim')
 </script>
 
 <style module>

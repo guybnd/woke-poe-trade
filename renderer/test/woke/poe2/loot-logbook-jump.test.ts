@@ -1,13 +1,13 @@
-// The Loot tab's search box on PoE 2 (Guy 2026-12-18): a click on an Expedition
-// Logbook went nowhere, the logbook showed purple as a fragment, and the box
-// offered Normal / Magic / Rare for it. PoE 1 checked alongside.
+// The Loot tab's search box on PoE 2: a click on an Expedition Logbook went
+// nowhere, the logbook showed purple as a fragment, and the box offered Normal
+// / Magic / Rare for it. PoE 1 checked alongside.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { BaseType } from '@/assets/data'
 import { lootFocus } from '@/web/woke/loot-filter/loot-focus'
 import { category2 } from '@/web/woke/loot-filter/own-lists2'
-import { kindOf } from '@/web/woke/loot-filter/currency-weights'
+import { kindOf } from '@/web/woke/loot-filter/loot-sections'
 import { LEAGUE_LOOK, LEAGUE_MODES } from '@/web/woke/loot-filter/league-classes'
 import { FRAGMENT_CATEGORIES } from '@/web/woke/loot-filter/fragment-classes'
 import { buildCatalog } from '@/web/woke/loot-filter/item-search'

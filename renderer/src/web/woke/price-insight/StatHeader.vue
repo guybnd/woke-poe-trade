@@ -1,10 +1,9 @@
 <template>
   <!-- woke: the weapon's or armour's numbers, granted skills and runes as one family of tiles at
-       the top of PoE mode's well (Guy's picks D and B, 23 Dec). A tile's bottom edge is its roll
-       bar; DPS and its damage types are one joined strip. A click picks a number's filter (gold
-       outline) and opens its full row in the list under the tiles, like any mod; again unpicks it.
-       A rune's words are on hover (header-pop.ts).
-       Never searches: Search stays manual. -->
+       the top of the filter well. A tile's bottom edge is its roll bar; DPS and its damage types
+       are one joined strip. A click picks a number's filter (gold outline) and opens its full row
+       in the list under the tiles, like any mod; again unpicks it. A rune's words are on hover
+       (header-pop.ts). Never searches: Search stays manual. -->
   <div ref="root" :class="$style.head" :data-stat-header="model ? '' : undefined"
     @click="onClick" @keydown.enter.space="onKey" @contextmenu="onMenu"
     @mouseover="onOver" @mouseleave="pop.leave()" @focusin="onFocus" @focusout="onBlur">
@@ -165,8 +164,6 @@ function onClick (e: MouseEvent | KeyboardEvent) {
   if (c) {
     const f = c.filter
     if (!f) return
-    // Taken off by "Remove from item": a click puts it back, as on its row.
-    if (f.removedMod && actions) { actions.restoreMod(f); return }
     // Ctrl + Click and Alt + Click, as on any line.
     if (e.ctrlKey && actions) {
       notePick(f)
@@ -202,7 +199,7 @@ function onClick (e: MouseEvent | KeyboardEvent) {
 }
 .tiles { display: flex; flex-wrap: wrap; gap: 4px; }
 .solo { display: flex; flex: 1 1 auto; }
-/* DPS with its damage types: one joined strip, on a line of its own (Guy, 23 Dec). */
+/* DPS with its damage types: one joined strip, on a line of its own. */
 .strip { display: flex; flex-wrap: wrap; flex: 1 1 100%; }
 .strip > .tile + .tile { margin-left: -1px; }
 .tile {
@@ -268,7 +265,7 @@ function onClick (e: MouseEvent | KeyboardEvent) {
 }
 .icon img { width: 20px; height: 20px; object-fit: contain; border-radius: 50%; }
 .noArt { font-size: var(--w-fs-sm); color: var(--w-mod-enchant); }
-/* An excluded rune line (right-click Exclude it): the "not" colours, struck through. */
+/* An excluded rune line (right-click Leave it out): the "not" colours, struck through. */
 .not, .not:hover { color: var(--w-bad-fg); border-color: var(--w-bad-line); background: var(--w-bad-ground); }
 .notWord { font: 600 var(--w-fs-xs) var(--w-small); }
 .struck { text-decoration: line-through; }

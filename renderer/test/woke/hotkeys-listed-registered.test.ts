@@ -22,9 +22,9 @@ function setup (game: 'poe1' | 'poe2') {
     woke: { setupDone: true, off: [] },
     // The keys a freshly placed Map mods and PoB builds get.
     widgets: [
-      w(1, 'woke-map-mods', { hotkey: 'Alt + M', regexHotkey: null, scanHotkey: 'Alt + S', scanRollHotkey: 'Alt + R' }),
+      w(1, 'woke-map-mods', { hotkey: 'Alt + M', regexHotkey: null }),
       w(2, 'woke-pob-builds', {}),
-      w(3, 'woke-drop-counter', { hotkey: 'Alt + S' })
+      w(3, 'woke-craft', { hotkey: 'Alt + S' })
     ]
   } as never as Parameters<typeof hotkeyFields>[0]
 }
@@ -37,12 +37,12 @@ it.each(['poe1', 'poe2'] as const)('%s: every listed key is registered', (game) 
   const c = setup(game)
   expect(listed(c)).toEqual(registered(c))
 })
-it('poe2: Drop counter on Alt + S clashes with nothing', () => {
+it('poe2: Craft on Alt + S clashes with nothing', () => {
   expect(hotkeyUses(hotkeyFields(setup('poe2'))).get(normalizeKey('Alt + S'))).toHaveLength(1)
 })
 
 // The same keys on each tool's own settings page.
-it.each(['poe1', 'poe2'] as const)('%s: the Map mods and PoB builds pages offer map scan and tree drawing only where they work', async (game) => {
+it.each(['poe1', 'poe2'] as const)('%s: the Map mods and PoB builds pages offer tree drawing only where it works', async (game) => {
   const { createSSRApp } = await import('vue')
   const { renderToString } = await import('vue/server-renderer')
   const { initMapModsWidget } = await import('@/web/woke/map-mods/widget')
@@ -56,9 +56,10 @@ it.each(['poe1', 'poe2'] as const)('%s: the Map mods and PoB builds pages offer 
   }
   const mapMods = w(1, 'woke-map-mods', { wmFlags: ['uninitialized'] }) as never
   initMapModsWidget(mapMods)
-  const scan = await page(MapMods, mapMods)
+  const maps = await page(MapMods, mapMods)
   const tree = await page(Pob, w(2, 'woke-pob-builds', {}))
-  expect([scan.includes('Hotkey: scan mode'), tree.includes('Hotkey: draw the build')]).toEqual(game === 'poe1' ? [true, true] : [false, false])
+  expect(tree.includes('Hotkey: draw the build')).toBe(game === 'poe1')
   expect(tree).toContain('Builds folder')
-  expect(scan).toContain('Juice weights')
+  expect(maps).toContain('check hovered map')
+  expect(maps.includes('Juice weights')).toBe(game === 'poe1')
 })

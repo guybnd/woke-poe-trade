@@ -15,15 +15,13 @@ vi.mock('@/web/Config', () => ({
 }))
 
 /* eslint-disable import-x/first */
-import { tradeSearchUrl as claudeUrl } from '@/web/woke/claude-link/suggestions'
 import { tradeLink } from '@/web/woke/disenchant/widget'
 import { poe2TradeUrl } from '@/web/woke/megalo/poe2/pool'
 import { newItemTradeUrl } from '@/web/woke/new-item/query'
 import { orbTradeUrl } from '@/web/woke/scrying/scry'
 import { tradeUrl } from '@/web/woke/search/search'
 import { identifiedTradeUrl, unidentifiedTradeUrl } from '@/web/woke/shared/unid-prices'
-import { tradeResultUrl, tradeSearchUrl } from '@/web/woke/shared/trade-url'
-import type { ClaudeSuggestion } from '@ipc/claude-link'
+import { tradeSearchUrl } from '@/web/woke/shared/trade-url'
 /* eslint-enable import-x/first */
 
 const SITE = 'https://www.pathofexile.com'
@@ -31,7 +29,6 @@ const SITE = 'https://www.pathofexile.com'
 const LEAGUE = 'My League (PL123)'
 const L = 'My%20League%20(PL123)'
 const q = (body: unknown) => encodeURIComponent(JSON.stringify(body))
-const suggestion = (query: unknown) => ({ id: 's', kind: 'trade-search', query }) as unknown as ClaudeSuggestion
 
 describe('trade links, PoE 1', () => {
   beforeAll(async () => {
@@ -64,11 +61,9 @@ describe('trade links, PoE 1', () => {
       .toBe(`${SITE}/trade/search/${L}?q=${q({ query: { status: { option: 'securable' }, type: { discriminator: 'scrying_orb', option: '2279' }, stats: [] }, sort: { price: 'asc' } })}`)
   })
 
-  it('an item the data lacks, and a search Claude suggests', () => {
+  it('an item the data lacks', () => {
     expect(newItemTradeUrl(LEAGUE, { name: 'A & B', type: 'C+D' }))
       .toBe(`${SITE}/trade/search/${L}?q=${q({ query: { status: { option: 'online' }, name: 'A & B', type: 'C+D', filters: {} }, sort: { price: 'asc' } })}`)
-    expect(claudeUrl(suggestion({ query: { term: '50% #1' } }), LEAGUE, 'www.pathofexile.com'))
-      .toBe(`${SITE}/trade/search/${L}?q=${q({ query: { term: '50% #1' } })}`)
   })
 })
 
@@ -100,11 +95,6 @@ describe('trade links, PoE 2', () => {
     expect(poe2TradeUrl(LEAGUE, { type: 'Diamond', name: 'Megalomaniac' }))
       .toBe(`${SITE}/trade2/search/poe2/${L}?q=${q({ query: { status: { option: 'online' }, type: 'Diamond', name: 'Megalomaniac' }, sort: { price: 'asc' } })}`)
   })
-
-  it('a search Claude suggests, sent as written', () => {
-    expect(claudeUrl(suggestion({ query: { type: 'Gold Ring' } }), LEAGUE, 'www.pathofexile.com'))
-      .toBe(`${SITE}/trade2/search/poe2/${L}?q=${q({ query: { type: 'Gold Ring' } })}`)
-  })
 })
 
 describe('the shared builder', () => {
@@ -112,15 +102,14 @@ describe('the shared builder', () => {
   it.each([
     ['PoE 1', false, `${SITE}/trade/search/${L}`],
     ['PoE 2', true, `${SITE}/trade2/search/poe2/${L}`]
-  ])('%s: a search by its body, and one by its id', (_, poe2, page) => {
+  ])('%s: a search by its body', (_, poe2, page) => {
     expect(tradeSearchUrl(LEAGUE, body, { poe2 })).toBe(`${page}?q=${q(body)}`)
-    expect(tradeResultUrl(LEAGUE, 'AbC123', { poe2 })).toBe(`${page}/AbC123`)
   })
   it('follows the game on screen and the host given', () => {
-    expect(tradeResultUrl('Standard', 'x', { host: 'ru.pathofexile.com' })).toBe('https://ru.pathofexile.com/trade/search/Standard/x')
+    expect(tradeSearchUrl('Standard', body, { host: 'ru.pathofexile.com' })).toBe(`https://ru.pathofexile.com/trade/search/Standard?q=${q(body)}`)
     Data.useGameData('poe2')
     try {
-      expect(tradeResultUrl('Standard', 'x')).toBe(`${SITE}/trade2/search/poe2/Standard/x`)
+      expect(tradeSearchUrl('Standard', body)).toBe(`${SITE}/trade2/search/poe2/Standard?q=${q(body)}`)
     } finally {
       Data.useGameData('poe1')
     }

@@ -11,8 +11,8 @@
       <slot name="head" />
     </section>
 
-    <!-- A sync under way (polish pick A): a thin bar under the numbers, or the
-         full one while nothing is read yet. -->
+    <!-- A sync under way: a thin bar under the numbers, or the full one while
+         nothing is read yet. -->
     <ReadProgress v-if="running" :thin="items.length > 0" :label="progress || 'Reading your public tabs'" :done="poe2Stash?.progress?.done" :total="poe2Stash?.progress?.total" :note="resume" data-poe2-stash-progress />
 
     <WEmpty v-if="!items.length && !running" icon="fas fa-box-open">
@@ -38,7 +38,7 @@
             <div title="Items gained and lost in this window, from sync to sync"><span :class="$style.caps">Stash</span><b class="w-num" :class="tone(rate.chaos)">{{ signed(toUnit(rate.chaos)) }}</b></div>
             <div><span :class="$style.caps">Played</span><b class="w-num">{{ span(rate.playMs) }}</b></div>
           </div>
-          <!-- Price changes on what you had, apart from Per hour (pick A, 2026-12-23). -->
+          <!-- Price changes on what you had, apart from Per hour. -->
           <div v-if="movedNow != null" :class="$style.moved" :title="movedTip" data-poe2-rate-moves><span>Price moves</span><span class="w-num" :class="tone(movedNow)">{{ signed(movedNow) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></span></div>
           <template v-if="splitTotal > 0">
             <!-- The labels sit inside the colours when they fit (split-fit.ts), as in PoE 1. -->
@@ -117,23 +117,23 @@
       </div>
     </template>
 
-    <!-- What wasn't counted, as cues (pick A); the same cues as PoE 1's footer. -->
+    <!-- What wasn't counted, as cues; the same cues as PoE 1's footer. -->
     <div :class="$style.cues" data-poe2-stash-note>
       <FootCue icon="fas fa-globe" :text="`${nw.ledger.value.tabs.length} public ${nw.ledger.value.tabs.length === 1 ? 'tab' : 'tabs'}`" tip="Only public tabs are read: the trade site never shows private ones. To count a tab, make it public in its tab settings." />
       <FootCue v-if="nw.ledger.value.unpriced" icon="fas fa-question-circle" :text="`${nw.ledger.value.unpriced} no price`" :tip="`No poe.ninja price. Click to ${showUnpriced ? 'hide them' : 'list them, to set your own'}`" clickable :on="showUnpriced" data-poe2-unpriced @click="showUnpriced = !showUnpriced" />
       <FootCue v-if="nw.ledger.value.ignored" icon="fas fa-ban" :text="`${nw.ledger.value.ignored} left out`" :tip="`Left out of the total by you. Click to ${showIgnored ? 'hide them' : 'list them'}`" clickable :on="showIgnored" @click="showIgnored = !showIgnored" />
       <FootCue v-if="unseen" icon="fas fa-eye-slash" :text="`${unseen} not seen`" :tip="rest" data-poe2-unseen />
       <FootCue v-else-if="rest" icon="fas fa-hourglass-half" :text="rest" :tip="rest" />
-      <FootCue v-if="excludedNote" icon="fas fa-filter" :text="excludedNote" :tip="excludedNote" data-poe2-stash-excluded />
+      <FootCue v-if="excludedNote" icon="fas fa-filter" :text="excludedNote" :tip="excludedNote" style="white-space: normal;" data-poe2-stash-excluded />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-// PoE 2 Net worth's stash (stash sync, experimental) as PoE 1's window (pick
-// A, 2026-12-17): summary, chart | per hour, Since last sync, Sold, Where it
-// is, Price moves, tab labels and PoE 1's item table, from your public tabs
-// as the trade site lists them and the per-sync history (poe2-ledger.ts).
+// PoE 2 Net worth's stash (stash sync, experimental) as PoE 1's window:
+// summary, chart | per hour, Since last sync, Sold, Where it is, Price
+// moves, tab labels and PoE 1's item table, from your public tabs as the
+// trade site lists them and the per-sync history (poe2-ledger.ts).
 import { computed, onMounted, shallowRef, watch } from 'vue'
 import { WButton, WChip, WEmpty, vItemTip } from '../ui'
 import ReadProgress from './ReadProgress.vue'
@@ -242,7 +242,7 @@ const priced = computed(() => {
   return { count, chaos }
 })
 
-// ---------- per hour (PoE 1's box, pick A) ----------
+// ---------- per hour (PoE 1's box) ----------
 const WINDOW_OPTIONS = [...RATE_WINDOWS.map(w => ({ value: w.id, label: w.label })), { value: 'today', label: 'today' }]
 // A saved window this build doesn't know reads as 1h (as PoE 1's does).
 const rateWindow = computed<RateWindow>(() => { const w = props.config.rateWindow; return w && w in props.nw.rates.value ? w : '1h' })
@@ -342,11 +342,11 @@ function clearFilters () {
 .hub { background: var(--w-gold); }
 .off { background: color-mix(in srgb, var(--w-fg) 22%, transparent); }
 .off .segText { color: var(--w-fg); }
-.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--w-line); }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); border-bottom: 1px solid var(--w-line); }
 .cols > div { padding: var(--w-s2) var(--w-pad); min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cols > div + div { border-left: 1px solid var(--w-line); }
 .sideHead { display: flex; justify-content: space-between; align-items: baseline; gap: var(--w-s2); margin-bottom: 4px; }
-.where { margin-top: var(--w-s2); }
+.where:not(:first-child) { margin-top: var(--w-s2); }
 .line { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 6px; align-items: center; font-size: var(--w-fs-sm); min-height: 20px; }
 .line > :last-child { white-space: nowrap; }
 .icon { width: 16px; height: 16px; object-fit: contain; flex: none; }

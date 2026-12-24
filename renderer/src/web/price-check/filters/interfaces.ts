@@ -34,7 +34,7 @@ export interface ItemFilters {
   }
   linkedSockets?: FilterNumeric
   whiteSockets?: FilterNumeric
-  // woke: one tile per red, green and blue, each "at least this many" (Guy's pick B).
+  // woke: one tile per red, green and blue, each "at least this many".
   socketColours?: Record<Exclude<keyof SocketColours, 'w'>, FilterNumeric>
   // Jewellery: on, the search asks for no quality (no catalyst).
   notCatalysed?: {
@@ -43,7 +43,7 @@ export interface ItemFilters {
   corrupted?: {
     search: CorruptedSearch
     // The item is twice corrupted: the chip says so. The search still finds
-    // once and twice corrupted items alike (Guy's pick).
+    // once and twice corrupted items alike.
     twice?: true
   }
   fractured?: {
@@ -66,9 +66,7 @@ export interface ItemFilters {
   }
   foulborn?: {
     value: boolean
-    // woke: Foulborn copies only (the unique premiums' Foulborn chip). Unset, a
-    // Foulborn item's search takes plain copies too; its Foulborn mod narrows it.
-    only?: true
+    // woke: a Foulborn item's search takes plain copies too; its Foulborn mod narrows it.
   }
   vestigial?: {
     value: boolean
@@ -210,8 +208,6 @@ export interface FilterGroup {
 
 export interface StatFilter {
   group?: never
-  /** woke: taken off the item by the row menu's "Remove from item" (price-insight/remove-mod.ts): off, struck through, its slot searched as open. */
-  removedMod?: boolean
   tradeId: string[]
   statRef: string
   text: string
@@ -257,23 +253,13 @@ export interface StatFilter {
     value: number // NOTE: mutable in UI
   }
   hidden?: string
-  /** woke: a local mod already counted in a property total; PoE mode lists it, Standard hides it. */
+  /** woke: a local mod already counted in a property total: listed, never ticked by the box that ticks all. */
   inTotal?: true
   // woke: a fractured item's fractured mod row, leading the list.
   fracLead?: true
-  // woke: a Harvest swap pick (harvest-swap/useSwap.ts): the row searches the mod
-  // as these keys' mods too. `tradeId` and `roll` are the row's own, to put back.
-  swapPick?: {
-    mode: string
-    /** The item's own key's word ("Lightning"), replaced in the row's text. */
-    own: string
-    keys: Array<{ label: string, ref: string }>
-    tradeId: string[]
-    roll?: { min: number | '' | undefined, max: number | '' | undefined }
-  }
   /** woke (PoE 2): a desecrated, crafted or rune row: its own look and a hover saying so. */
   origin?: 'desecrated' | 'crafted' | 'rune'
-  /** woke: the folding section the row sits in (FiltersBlock.vue): item numbers, a
+  /** woke: not one of the item's mods (FiltersBlock.vue): its numbers, a
    *  granted skill, socketed runes. Unset: a property row is 'item', the rest are mods. */
   fold?: 'item' | 'skill' | 'rune'
   /** woke: the row's hover, in place of its kind's. */

@@ -7,9 +7,9 @@ export function litColour (lit: string[], name: string): string {
   return LIT_COLOURS[(i < 0 ? 0 : i) % LIT_COLOURS.length]
 }
 
-// The atlas tree drawing over the game (AtlasOverlay.vue, Guy's pick C): each
-// mechanic in the order the strategy reaches it. No red, which marks points
-// to refund as on the passive tree, and no cyan, the paths between wheels.
+// The atlas tree drawing over the game (AtlasOverlay.vue): each mechanic in
+// the order the strategy reaches it. No red, which marks points to refund as
+// on the passive tree, and no cyan, the paths between wheels.
 export const NO_MECHANIC = 'rgba(70, 215, 255, 0.95)'
 const PLAN_COLOURS = ['#f0a040', '#7fd27a', '#c58dff', '#e6e05a', '#9aa8ff', '#ff8fc0', '#d9b27a', '#8ff0b0', '#e0a0ff', '#b8e05a']
 

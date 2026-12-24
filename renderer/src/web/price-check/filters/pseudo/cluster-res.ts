@@ -78,7 +78,7 @@ export function addClusterResPseudo (filters: StatFilter[], item: ParsedItem, pe
       disabled: false
     }
     allRes[0].disabled = false
-    // The line itself folds under the row; its Pseudo chip opens it again.
+    // The line itself folds under the row; Mod details shows it.
     filters.splice(filters.indexOf(plain), 1, any)
     return
   }
@@ -104,7 +104,7 @@ export function addClusterResPseudo (filters: StatFilter[], item: ParsedItem, pe
   }, percent, item)
   total.tradeId = [...CLUSTER_RES_TRADE_IDS]
   // Ticked like total resistance on other gear. The line folds under the row;
-  // its Pseudo chip opens it again.
+  // Mod details shows it.
   total.disabled = false
   filters.splice(filters.indexOf(plain), 1, total)
 }

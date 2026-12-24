@@ -10,16 +10,10 @@ import { reactive, shallowReactive } from 'vue'
 import type { HintsConfig } from './shared/hints'
 import { BOOKMARKS_TARGET } from './item-lookup/lookup'
 import { PRICE_PIN_TARGET } from '../price-check/pin'
-import type { HarvestSwapConfig } from './harvest-swap/families'
 import type { DockConfig } from './dock/dock'
 import type { RateTime } from './shared/rate-time'
 import type { ShortcutAction } from '@ipc/types'
 import type { Game } from './game-profile'
-
-// Session story's art: its tool, dock icon, card and Ctrl+Space answer all
-// show it. Session analytics has its own (Chronicle of Atzoatl), so the two
-// tools don't look alike.
-export const NIGHT_ART = 'Eternal Orb'
 
 export type ModuleGroup = 'economy' | 'mapping' | 'campaign' | 'builds' | 'apt'
 // poll: keeps poe.ninja prices refreshing to build history (every 10 min).
@@ -73,20 +67,17 @@ export const MODULE_GROUPS: Array<{ id: ModuleGroup, label: string }> = [
 // Reactive: the stash reader's module joins and leaves at runtime.
 export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   { id: 'market', name: 'Market', description: 'Every poe.ninja price by category, plus movers and a watchlist', group: 'economy', widgetTypes: ['woke-market-tracker'], icon: { fa: 'fas fa-chart-line', currency: 'divine' }, needs: ['poll'], games: ['poe1', 'poe2'] },
-  { id: 'scarab-flip', name: 'Flips', description: 'Vendor recipes and Harvest rerolls worth doing: threads, catalysts, delirium orbs and more', group: 'economy', widgetTypes: ['woke-scarab-flip'], icon: { fa: 'fas fa-recycle', item: 'Harvest Scarab' }, needs: ['poll', 'network'], games: ['poe1', 'poe2'] },
+  { id: 'scarab-flip', name: 'Flips', description: 'Vendor recipes and Harvest rerolls worth doing: threads, catalysts, delirium orbs and more', group: 'economy', widgetTypes: ['woke-scarab-flip'], icon: { fa: 'fas fa-recycle', item: 'Harvest Scarab' }, needs: ['poll', 'network'] },
   { id: 'disenchant', name: 'Disenchant', description: 'Uniques with the most Thaumaturgic Dust per chaos, to buy and disenchant', group: 'economy', widgetTypes: ['woke-disenchant'], icon: { fa: 'fas fa-hammer', currency: 'dust' }, needs: ['prices'] },
   { id: 'soul-cores', name: 'Soul cores', description: 'Which skill gems pay most with each Soul Core', group: 'economy', widgetTypes: ['woke-soul-cores'], icon: { fa: 'fas fa-gem', item: 'Soul Core of Instability' }, needs: ['prices', 'network'] },
-  { id: 'drop-counter', name: 'Drop counter', description: 'A tally of the drops you choose, and maps run', group: 'economy', widgetTypes: ['woke-drop-counter'], icon: { fa: 'fas fa-hashtag', item: 'Expedition Logbook' }, needs: ['log', 'prices', 'hotkeys'], games: ['poe1', 'poe2'] },
   { id: 'stacked-decks', name: 'Stacked decks', description: 'Cards from the Stacked Decks you open: profit, big hits and luck', group: 'economy', widgetTypes: ['woke-stacked-decks'], icon: { fa: 'fas fa-layer-group', item: 'Stacked Deck' }, needs: ['log', 'prices'] },
-  { id: 'session-analytics', name: 'Session analytics', description: 'Profit per map, strategy and hour over time', group: 'economy', widgetTypes: ['woke-session-analytics'], icon: { fa: 'fas fa-chart-bar', item: 'Chronicle of Atzoatl' }, needs: ['prices'], games: ['poe1', 'poe2'] },
+  { id: 'session-analytics', name: 'Sessions', description: 'Your play sessions and every map you ran: profit, time, deaths and what killed you', group: 'economy', widgetTypes: ['woke-session-analytics'], icon: { fa: 'fas fa-chart-bar', item: 'Chronicle of Atzoatl' }, needs: ['log', 'prices'], games: ['poe1', 'poe2'] },
   // 3.30 Covens of Umbra only: remove this entry and wickerman/ when the league ends.
   { id: 'wickerman', name: 'Wickerman (3.30)', description: 'Viscera versions and drop sources: price check, Ctrl+Space, and a dock icon where a boss drops one', group: 'economy', widgetTypes: ['woke-wickerman'], runsWithoutWidget: true, icon: { fa: 'fas fa-bone' }, needs: ['log'] },
   { id: 'scrying', name: 'Scrying', description: 'Which map to scry: the divination cards a Scrying Orb adds per map, against what the orb costs', group: 'economy', widgetTypes: ['woke-scrying'], icon: { fa: 'fas fa-eye', item: 'Scrying Orb' }, needs: ['prices'] },
   { id: 'boss-runs', name: 'Boss runs', description: 'Profit per boss kill', group: 'economy', widgetTypes: ['woke-boss-runs'], icon: { fa: 'fas fa-skull', mechanic: 'maven' }, needs: ['log', 'prices'], games: ['poe1', 'poe2'] },
 
-  { id: 'map-mods', name: 'Map mods', description: 'Danger strip on price check, map regex, and map scan (reads hovered maps on screen)', poe2Description: 'Danger strip on price check, and map regex', group: 'mapping', widgetTypes: ['woke-map-mods'], icon: { fa: 'fas fa-map', item: 'Nightmare Map' }, needs: ['hotkeys', 'ocr'], games: ['poe1', 'poe2'] },
-  { id: 'session-story', name: 'Session story', description: 'A summary card when you log off, a per map run toast, and your map history', group: 'mapping', widgetTypes: ['woke-session-story'], icon: { fa: 'fas fa-moon', item: NIGHT_ART }, needs: ['log'], games: ['poe1', 'poe2'] },
-  { id: 'death-recap', name: 'Death recap', description: 'Where you died, and the mods of maps you checked', group: 'mapping', widgetTypes: ['woke-death-recap'], icon: { fa: 'fas fa-skull', item: 'Portal Scroll' }, needs: ['log'], games: ['poe1', 'poe2'] },
+  { id: 'map-mods', name: 'Map mods', description: 'Danger strip on price check, and map regex', group: 'mapping', widgetTypes: ['woke-map-mods'], icon: { fa: 'fas fa-map', item: 'Nightmare Map' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] },
   { id: 'runeshape-scan', name: 'Expedition Solver', description: 'PoE 2: marks the gilded runes worth carrying, prices the rewards and rates Island Rumours', group: 'mapping', widgetTypes: ['woke-runeshape-scan'], icon: { fa: 'fas fa-gem', mechanic: 'runeshape' }, needs: ['ocr', 'hotkeys', 'prices'], games: ['poe2'] },
   { id: 'essence-scan', name: 'Essence scan', description: 'Reads essence monoliths and flags MEDS', group: 'mapping', widgetTypes: ['woke-essence-scan'], icon: { fa: 'fas fa-flask', mechanic: 'essence' }, needs: ['ocr', 'hotkeys', 'prices', 'log'] },
   { id: 'loot-filter', name: 'Loot filter editor', description: 'Your own filter priced daily; Alt+F on a drop opens its rule', group: 'mapping', widgetTypes: ['woke-loot-filter'], icon: { fa: 'fas fa-filter', item: 'Orb of Scouring' }, needs: ['log', 'hotkeys'], games: ['poe1', 'poe2'] },
@@ -112,23 +103,15 @@ export const MODULES: ModuleDef[] = shallowReactive<ModuleDef[]>([
   { id: 'apt-item-info', name: 'Item info hotkeys', description: 'Item info, wiki, poedb, Craft of Exile, similar items', group: 'apt', widgetTypes: [], icon: { fa: 'fas fa-info-circle', item: 'Scroll of Wisdom' }, needs: ['hotkeys'], games: ['poe1', 'poe2'] }
 ])
 
-// Retired for now (Guy, Nov 2026): kept off every list (launcher, dock,
-// Ctrl+Space, Settings, presets) with their code and saved data left alone.
-// Their placed windows stay in config but are never mounted, so their hotkeys
-// stay unregistered. To bring one back, move its entry into MODULES and drop
-// its widget type from removedTypes below.
-export const RETIRED_MODULES: ModuleDef[] = [
-  // Folded into Map mods (WOKEPOET-458): its keys moved there (Config.ts
-  // foldMapScan), so it isn't coming back as its own tool.
-  { id: 'map-scan', name: 'Map scan', description: 'Reads map tooltips on screen', group: 'mapping', widgetTypes: ['woke-map-scan'], icon: { fa: 'fas fa-crosshairs', mechanic: 'map' }, needs: ['ocr', 'hotkeys'] }
-]
-// Tools deleted for good (Guy 2026-11-26): Farming, League investments and the
+// Tools deleted for good: Map scan, Drop counter, Farming, League investments and the
 // Wealthy Exile window. Their placed windows and saved data stay in config, never mounted.
 // The Forbidden pair finder (Dec 2026) is the Jewel searcher's Forbidden tab
 // now: its window is never mounted, and its config keeps that tab's state
 // (forbidden/open.ts forbiddenConfig).
-const DELETED_TYPES = ['woke-farming', 'woke-league-invest', 'woke-wealthy-exile', 'woke-forbidden']
-const retiredTypes = new Set([...RETIRED_MODULES.flatMap(m => m.widgetTypes), ...DELETED_TYPES])
+// Session story and Death recap (Dec 2026) are part of Sessions now
+// (analytics/widget.ts foldIntoSessions).
+const DELETED_TYPES = ['woke-map-scan', 'woke-drop-counter', 'woke-farming', 'woke-league-invest', 'woke-wealthy-exile', 'woke-forbidden', 'woke-session-story', 'woke-death-recap']
+const retiredTypes = new Set(DELETED_TYPES)
 export function isRetiredWidgetType (wmType: string): boolean {
   return retiredTypes.has(wmType)
 }
@@ -146,7 +129,7 @@ export interface Preset {
 
 export const PRESETS: Preset[] = [
   { id: 'everything', label: 'Everything', on: 'all', games: ['poe1', 'poe2'] },
-  { id: 'mapper', label: 'Mapper', on: ['market', 'stacked-decks', 'session-analytics', 'boss-runs', 'map-mods', 'death-recap', 'session-story', 'essence-scan', 'loot-filter', 'atlas', 'mechanics', 'wickerman', 'trade-searches', 'trade', 'regex-library', 'megalo', 'watchers-eye', 'scrying'], games: ['poe1', 'poe2'] },
+  { id: 'mapper', label: 'Mapper', on: ['market', 'stacked-decks', 'session-analytics', 'boss-runs', 'map-mods', 'essence-scan', 'loot-filter', 'atlas', 'mechanics', 'wickerman', 'trade-searches', 'trade', 'regex-library', 'megalo', 'watchers-eye', 'scrying'], games: ['poe1', 'poe2'] },
   { id: 'leveling', label: 'Leveling', on: ['campaign', 'run-timer', 'lab', 'challenges', 'pob-builds', 'regex-library', 'wickerman', 'megalo'], games: ['poe1', 'poe2'] },
   { id: 'trader', label: 'Trader', on: ['market', 'lab-gems', 'scarab-flip', 'disenchant', 'soul-cores', 'stacked-decks', 'trade-searches', 'trade', 'regex-library', 'megalo', 'watchers-eye'], games: ['poe1', 'poe2'] },
   { id: 'price-check-only', label: 'Price check only', on: [], games: ['poe1', 'poe2'] }
@@ -170,8 +153,6 @@ export interface WokeModulesConfig {
   // The Loot tab has been switched on once for every filter profile, when
   // NeverSink's tab was retired (Config.ts, loot-filter/widget.ts lootOnForAll).
   lootOnByDefault?: boolean
-  // Every loot filter has been moved onto our own base once (Config.ts).
-  ownBaseByDefault?: boolean
   // The essence scan widget has been put on the overlay once (Config.ts).
   essenceScanSeeded?: boolean
   // The same for Runeshape scan.
@@ -181,8 +162,6 @@ export interface WokeModulesConfig {
   // Price check: dust per chaos and a "disenchant it" verdict for uniques,
   // at `line` dust per chaos or more. Off unless switched on.
   disenchantVerdict?: { on: boolean, line: number }
-  // Price check: swappable-mod families switched on or off, and the highlight limit (harvest-swap/).
-  harvestSwap?: HarvestSwapConfig
   // The league list from the last launch that read it, and every league seen,
   // so a failed read keeps a league and a new one can be offered (Leagues.ts).
   leagues?: { list: string[], known: string[] }
@@ -229,7 +208,7 @@ for (const m of MODULES) for (const t of m.widgetTypes) moduleByWidget.set(t, m)
 // Opt-in widget types start out removed, so a widget placed while the stash
 // reader was on stays off after a restart with it off (addModule clears it).
 // woke-market: a dev build's separate Market window, folded into Market's tabs.
-// Retired modules (RETIRED_MODULES) count as removed for good.
+// Deleted tools (DELETED_TYPES) count as removed for good.
 const removedTypes = reactive(new Set<string>(['woke-net-worth', 'woke-market', ...retiredTypes]))
 const optInIds = reactive(new Set<string>())
 
@@ -237,8 +216,8 @@ const optInIds = reactive(new Set<string>())
 // and only then.
 // Modules the current game has (game.ts). Others are taken off every list,
 // opt-in ones that join later included.
-// They count as off everywhere (hotkeys, price check strips, Ctrl+Space),
-// and presets still decide them for the other game (hiddenByGame).
+// They count as off everywhere (hotkeys, price check strips, Ctrl+Space).
+// Presets leave them as they are.
 let moduleAllowed: (def: ModuleDef) => boolean = () => true
 // The ids moduleAllowed let in, for checks by id (null: every id).
 let allowedIds: Set<string> | null = null
@@ -249,9 +228,11 @@ let gameLimited = false
 export function isHiddenByGame (wmType: string): boolean {
   return hiddenTypes.has(wmType) || (gameLimited && wmType.startsWith('woke-') && !moduleByWidget.has(wmType))
 }
-const hiddenByGame: ModuleDef[] = []
 // Windows of the tools taken off, by type.
 const hiddenTypes = new Set<string>()
+// A window of a tool only the other game has. Windows without a tool of their
+// own (Search) are in both.
+export const isOtherGamesWindow = (wmType: string): boolean => hiddenTypes.has(wmType)
 // `whole`: false in PoE 1, which takes off only its few PoE 2-only tools and
 // leaves opt-in tools as they are.
 export function limitModules (allowed: (def: ModuleDef) => boolean, whole = true) {
@@ -259,7 +240,6 @@ export function limitModules (allowed: (def: ModuleDef) => boolean, whole = true
   allowedIds = new Set(MODULES.filter(allowed).map(m => m.id))
   if (whole) gameLimited = true
   for (const m of MODULES.filter(m => !allowed(m))) {
-    if (!m.optIn) hiddenByGame.push(m)
     for (const t of m.widgetTypes) hiddenTypes.add(t)
     removeModule(m.id)
   }
@@ -319,11 +299,20 @@ export function modulesNeeding (config: ConfigLike, need: ModuleNeed): ModuleDef
   return MODULES.filter(m => m.needs.includes(need) && isModuleRunning(config, m))
 }
 
-// The woke modules a preset leaves off.
+// The woke modules a preset leaves off, of those this game has: picking Mapper,
+// then Everything, in one game must not leave the other game's tools off.
 function presetOff (preset: Preset): string[] {
   return preset.on === 'all'
     ? []
-    : [...MODULES, ...hiddenByGame].filter(m => m.group !== 'apt' && !m.optIn && !(preset.on as string[]).includes(m.id)).map(m => m.id)
+    : MODULES.filter(m => m.group !== 'apt' && !m.optIn && !(preset.on as string[]).includes(m.id)).map(m => m.id)
+}
+
+// The preset whose tools are the ones switched on, if any. A list also names
+// tools this game doesn't have (Mapper's Atlas strategies in PoE 2): those
+// don't count.
+export function activePreset (off: readonly string[], presets: readonly Preset[]): Preset | undefined {
+  const listed = MODULES.filter(m => m.group !== 'apt' && !m.optIn).map(m => m.id)
+  return presets.find(p => listed.every(id => (p.on === 'all' || p.on.includes(id)) === !off.includes(id)))
 }
 
 export function applyPreset (config: ConfigLike & { woke: WokeModulesConfig }, preset: Preset) {
@@ -333,31 +322,14 @@ export function applyPreset (config: ConfigLike & { woke: WokeModulesConfig }, p
   config.woke.off = [...kept, ...presetOff(preset)]
 }
 
-// A fresh config starts on this preset (veteran critique, Guy's pick C2,
-// 2026-11-25): setup's "Which tools do you want?" opens on it, and so does
-// anyone who skips setup. Configs that already have a module choice keep it.
-export const FIRST_PRESET = 'mapper'
+// A fresh config starts on this preset (Mapper before): setup's "Which tools do you want?" opens on it, and so does anyone who skips
+// setup. Configs that already have a module choice keep it.
+export const FIRST_PRESET = 'everything'
 
 export function setModuleOn (config: ConfigLike & { woke: WokeModulesConfig }, id: string, on: boolean) {
   const off = config.woke.off.filter(x => x !== id)
   if (!on) off.push(id)
   config.woke.off = off
-}
-
-// Default titles that saved configs may still hold. A title you typed stays.
-const OLD_DEFAULT_TITLES: Record<string, string> = {
-  'woke-market-tracker|Market tracker': 'Market',
-  'woke-map-mods|Map mod checker': 'Map mods',
-  'woke-campaign|Campaign tracker': 'Campaign',
-  'woke-run-timer|Campaign run timer': 'Run timer',
-  'woke-runeshape-scan|Runeshape scan': 'Expedition Solver'
-}
-
-export function renameOldDefaultTitles (widgets: Array<{ wmType: string, wmTitle?: string }>) {
-  for (const w of widgets) {
-    const title = OLD_DEFAULT_TITLES[`${w.wmType}|${w.wmTitle}`]
-    if (title) w.wmTitle = title
-  }
 }
 
 export function ensureWokeConfig<T extends ConfigLike> (config: T): T & { woke: WokeModulesConfig } {

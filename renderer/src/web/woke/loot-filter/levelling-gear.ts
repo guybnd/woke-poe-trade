@@ -1,12 +1,13 @@
-// Gear while levelling (milestone M5, Guy's picks 2026-11-28 on the
-// levelling design page): links, movement speed boots, weapons by base,
-// rares, jewellery, and a build template that picks weapon types and armour
-// defences ("templates for class archetypes for basetype filterings").
+// Gear while levelling (milestone M5): links, movement speed boots, weapons
+// by base, rares, jewellery, and a build template that picks weapon types
+// and armour defences ("templates for class archetypes for basetype
+// filterings").
 //
 // Every rule carries the levelling layer's area conditions (lvConds), so it
 // goes quiet at area 68 by itself. The filter can't read DPS or an item's
 // age, only its base's drop level, so "recent" means a base that starts
 // dropping within a few levels of the area, written per band of area levels.
+import { act as a, cond } from './filter-parts'
 import { tuning } from './tuning'
 import type { FilterAction, FilterBlock, FilterCondition } from './parse'
 import type { CStep, CurrencySettings } from './currency-settings'
@@ -16,7 +17,7 @@ import type { Presets } from './presets'
 import { gameWeaponClasses } from './build-rules'
 import { isPoe2Loot } from './loot-game'
 import { allGearBases, baseInfo } from './gear-bases'
-import { lvConds, lvGate, lvLast } from './levelling'
+import { lvConds, lvLast } from './levelling'
 import { baseRankTable } from './base-ranks'
 import { LEVEL_NAMES } from './strictness'
 
@@ -24,8 +25,6 @@ export const LV_GEAR_TYPE = 'woke->levelling'
 
 type Mode = Pick<CurrencySettings, 'catMode'>
 const mode = (c: Mode) => c.catMode as Record<string, unknown>
-const cond = (key: string, op: string, values: Array<string | number>): FilterCondition => ({ key, op, count: null, values: values.map(String) })
-const a = (key: string, ...args: Array<string | number>): FilterAction => ({ key, args: args.map(String) })
 
 // ---- the template ----
 
@@ -67,14 +66,11 @@ export function clearLvDefences (c: Mode) {
 }
 
 const ONE_HANDED = ['Claws', 'Daggers', 'Rune Daggers', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Thrusting One Hand Swords', 'Sceptres', 'Wands']
-const ONE_HANDED2 = ['Daggers', 'Flails', 'One Hand Axes', 'One Hand Maces', 'One Hand Swords', 'Sceptres', 'Spears', 'Wands']
-// This game's one-handed weapon classes (a shield goes with them).
-export const oneHandedClasses = (): string[] => isPoe2Loot() ? ONE_HANDED2 : ONE_HANDED
-// Off-hands while levelling (Guy 2026-12-12: "we should also be able to set
-// offhands"): one chip per kind, kept by your weapons unless picked by hand.
-// PoE 1: shields with a one-hander, quivers with a bow. PoE 2: shields and
-// bucklers with a one-handed melee weapon or sceptre, a focus with a wand or
-// sceptre, quivers with a bow (crossbows take none).
+// Off-hands while levelling ("we should also be able to set offhands"): one
+// chip per kind, kept by your weapons unless picked by hand. PoE 1: shields
+// with a one-hander, quivers with a bow. PoE 2: shields and bucklers with a
+// one-handed melee weapon or sceptre, a focus with a wand or sceptre,
+// quivers with a bow (crossbows take none).
 export interface OffHandKind { key: string, label: string, classes: string[], with: string[] }
 const OFF_HANDS1: OffHandKind[] = [
   { key: 'Shields', label: 'Shields', classes: ['Shields'], with: ONE_HANDED },
@@ -230,12 +226,11 @@ export const LV_FLASK_SIZES2: ReadonlyArray<{ cls: string, sizes: ReadonlyArray<
   { cls: 'Mana Flasks', sizes: sized(LIFE_SIZES2, 'Mana') }
 ]
 
-// Flasks (pick B): a life, mana or hybrid size shows while it is one of the
-// two newest that drop in the area, the newest louder with a sound in the
-// levels it is new; older sizes without quality hide. Every utility flask
-// until maps, Quicksilver louder.
-// A levelling flask's map icon is a small grey raindrop, the flasks' shape
-// kept quiet, and no drop sound (Guy's picks B and B, 2026-12-14: the gear's
+// Flasks: a life, mana or hybrid size shows while it is one of the two
+// newest that drop in the area, the newest louder with a sound in the levels
+// it is new; older sizes without quality hide. Every utility flask until
+// maps, Quicksilver louder. A levelling flask's map icon is a small grey
+// raindrop, the flasks' shape kept quiet, and no drop sound (the gear's
 // white hexagon was loud and read as gear).
 export const LV_FLASK_ICON = ['2', 'Grey', 'Raindrop']
 export function flaskLvActions (step: CStep, rgb: readonly number[]): FilterAction[] {
@@ -273,14 +268,6 @@ function flaskBlocks (cfg: CurrencySettings, push: (conds: FilterCondition[] | n
 }
 
 // Rules for gear below maps, highest first; empty when the layer is off.
-// The strictest level each levelling gear step still shows at (Guy's chart
-// comments on the strictness test, 2026-12-02: "what does a player who wants
-// to see less junk do during the campaign"): Small (old and big rares,
-// off-build pieces, small R-G-B) through Regular, Normal (recent rares,
-// weapons and armour on a new base, jewellery, 3-links) through Semi-strict,
-// Decent (4-links, movement speed boots) through Strict, 5- and 6-links always.
-export const LV_STEP_UNTIL: Readonly<Record<number, number>> = { 1: 1, 2: 2, 3: 3, 4: 6, 5: 6 }
-
 export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['weapons'], build: { weaponClasses: string[], rareBases: string[] } | null, level: number | null = null): FilterBlock[] {
   const lv = lvConds(cfg)
   if (!lv) return []
@@ -357,7 +344,7 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   // Your build's colours are louder on the Build tab.
   if (poe1) byRarity(lv, gear, 4, '5-links and 6-links', [cond('LinkedSockets', '>=', [5])])
   {
-    // Movement speed boots (pick A): 10 to 15% until Act 5, 20%+ until maps.
+    // Movement speed boots: 10 to 15% until Act 5, 20%+ until maps.
     const boots = (to: number, mods: string[], note: string) => {
       const c = until(to)
       for (const r of ['Magic', 'Rare']) {
@@ -427,15 +414,15 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
     byRarity(from(lo, hi), plain, 1, `your armour on a new base (area ${lo} to ${hi})`, [cond('Class', '==', myArmour), cond('DropLevel', '>=', [lo - WEAPON_RECENT])])
   }
 
-  // Jewellery (pick A): every white and blue piece until Act 2, the useful
-  // bases until Act 6.
+  // Jewellery: every white and blue piece until Act 2, the useful bases
+  // until Act 6.
   byRarity(until(A[2]), plain, 2, 'jewellery until Act 2', [cond('Class', '==', JEWELLERY)])
   byRarity(until(A[6]), plain, 2, 'useful jewellery bases until Act 6', [cond('Class', '==', JEWELLERY), cond('BaseType', '==', poe1 ? LV_JEWELLERY_BASES : LV_JEWELLERY_BASES2)])
   return out
 }
 
-// Quest-like items (pick A): one green look everywhere, with the minimap's
-// moon, which no other class uses. Quest items themselves are the game's.
+// Quest-like items: one green look everywhere, with the minimap's moon,
+// which no other class uses. Quest items themselves are the game's.
 export const QUESTLIKE_CLASSES = ['Heist Targets', 'Labyrinth Items', 'Labyrinth Trinkets', 'Incursion Items']
 const QUEST_RGB = [74, 230, 58]
 export function questlikeBlocks (): FilterBlock[] {
@@ -443,23 +430,4 @@ export function questlikeBlocks (): FilterBlock[] {
     a('SetFontSize', 45), a('SetTextColor', ...QUEST_RGB, 255), a('SetBorderColor', ...QUEST_RGB, 255), a('SetBackgroundColor', 20, 20, 0, 255),
     a('PlayAlertSound', 3, 300), a('PlayEffect', 'Green'), a('MinimapIcon', 0, 'Green', 'Moon')
   ])]
-}
-
-// NeverSink's own levelling sections, which the rules above replace (M5,
-// milestone 707). Its last layers (hide every known item, show the unknown)
-// stay. With the Loot rules from the hideout, they keep acts 1 to 8.
-const NS_LEVELLING = new Set(['Hide outdated leveling flasks', 'Leveling - Utility Flasks and Tinctures', 'Leveling - Life, Mana, Hybrid', 'Leveling - Rules', 'Leveling - Useful magic and normal items'])
-const NS_LAST_LAYERS = /^(Hide All known|Show All unknown)/i
-export function retireNeverSinkLevelling (doc: { blocks: FilterBlock[] }, cfg: CurrencySettings): number {
-  if (!lvConds(cfg)) return 0
-  const fromHideout = lvGate(cfg) === 1
-  let n = 0
-  for (const b of doc.blocks) {
-    if (b.added || b.disabled || !NS_LEVELLING.has(b.section.replace(/^\[\[\d+\]\]\s*/, '')) || NS_LAST_LAYERS.test(b.subsection)) continue
-    if (fromHideout) b.conditions = [...b.conditions, cond('AreaLevel', '<', [60])]
-    else b.disabled = true
-    b.dirty = true
-    n++
-  }
-  return n
 }

@@ -1,7 +1,6 @@
 <template>
-  <!-- The message shelf (Guy's pick A, 21 Dec 2026): every icon's messages in
-       one strip beside the row, so the icons never move. Only its buttons take
-       the mouse (ShelfHit). -->
+  <!-- The message shelf: every icon's messages in one strip beside the row, so
+       the icons never move. Only its buttons take the mouse (ShelfHit). -->
   <div v-if="steady.length || view.lines.length" ref="shelfEl" :style="shift ? { transform: `translateX(${shift}px)` } : undefined" data-woke-frame data-dock-shelf :data-side="side" :class="[$style.shelf, $style[side], alignEnd && $style.end]">
     <div v-for="s in steady" :key="'s' + s.entry.key" :class="[$style.line, $style.steady]" data-shelf-steady :data-shelf-from="s.entry.props.id">
       <ShelfHit><button type="button" :class="$style.ico" :title="`Open ${s.entry.props.title}`" @click="openCard(s.entry)"><img v-if="art(s.entry)" :src="art(s.entry)!" alt="" draggable="false"><i v-else :class="dockIcon(s.entry.props)" /></button></ShelfHit>
@@ -140,8 +139,6 @@ function openCard (e: DockEntry) {
   min-width: 16rem;
   max-width: 32rem;
   display: grid;
-  background: color-mix(in srgb, var(--w-panel) 92%, transparent);
-  border: 1px solid var(--w-line);
   font-size: calc(12px * var(--w-text-scale, 1));
   color: var(--w-fg);
 }

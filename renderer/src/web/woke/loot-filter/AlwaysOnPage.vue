@@ -1,7 +1,7 @@
 <template>
-  <!-- Always on (Guy's pick A1, 2026-11-29): what Strictness and prices don't
-       decide, from every page, with Reset on what you set. Tidy-up C
-       (2026-11-30): by page, art and a reason icon per row, detail on hover. -->
+  <!-- Always on: what Strictness and prices don't decide, from every page, with
+       Reset on what you set. Tidy-up C: by page, art and a reason icon per row,
+       detail on hover. -->
   <div :class="[$style.wrap, { [$style.wide]: anyUnfolded }]" class="w-scroll" data-always-on>
     <div :class="$style.head">
       <span :class="$style.title">Always on</span>
@@ -26,7 +26,7 @@
       </div>
       <template v-for="r in p.rows" :key="r.key">
       <div :class="$style.row" :data-always-row="r.key" @contextmenu="onMenu($event, r)">
-        <!-- 1A (Guy 2026-11-30): a section unfolds its own rows here. -->
+        <!-- 1A: a section unfolds its own rows here. -->
         <button v-if="canUnfold(r)" type="button" class="w-icon-btn" :class="$style.caret" :aria-expanded="unfolded.has(r.key)" :aria-label="`${unfolded.has(r.key) ? 'Fold' : 'Unfold'} ${r.name}`" :title="unfolded.has(r.key) ? 'Fold' : 'Unfold its rows here'" data-always-unfold @click="toggleUnfold(r)"><i :class="unfolded.has(r.key) ? 'fas fa-chevron-down' : 'fas fa-chevron-right'" aria-hidden="true" /></button>
         <span v-else :class="$style.caret" />
         <i :class="[REASON[r.reason].icon, $style.why, { [$style.whyMine]: r.mine }]" role="img" :title="`${REASON[r.reason].word}: ${r.why}`" :aria-label="`${REASON[r.reason].word}: ${r.why}`" />
@@ -37,7 +37,8 @@
         <span v-else :class="$style.name" data-no-item-tip="a section's name, not an item" :title="r.why">{{ r.name }}</span>
         <span :class="$style.fill" />
         <span v-if="r.count != null" :class="$style.count" :title="r.why">{{ r.count }}</span>
-        <!-- 2C (Guy 2026-11-30): change a section's mode or a row's step right here, or on right-click. -->
+        <span v-if="isSection(r) && r.step" :class="$style.step" :style="{ background: STEP_CSS[r.step], color: r.step >= 3 ? '#140f08' : '#efe4cc' }" :title="`Shows at least ${CSTEP_NAMES[r.step]}`">{{ CSTEP_NAMES[r.step] }}</span>
+        <!-- 2C: change a section's mode or a row's step right here, or on right-click. -->
         <StateChip v-if="isSection(r)" :model-value="sectionMode(c, r.cat)" :options="SECTION_MODES" :title="r.name" :dflt="sectionMode({ catMode: {} }, r.cat)" data-always-mode @update:model-value="v => setSectionMode(c, r.cat, v)" />
         <StateChip v-else-if="isStepRow(r) && r.item" :model-value="String(r.step ?? 0)" :options="STEP_OPTIONS" :title="r.item" data-always-step @update:model-value="v => setItemStep(c, r.item!, Number(v) as CStep)" />
         <span v-else-if="r.step" :class="$style.step" :style="{ background: STEP_CSS[r.step], color: r.step >= 3 ? '#140f08' : '#efe4cc' }" :title="r.why">{{ CSTEP_NAMES[r.step] }}</span>
@@ -63,12 +64,12 @@ import { WChip, WEmpty, WIcon, WInfo, openMenu, vItemTip } from '../ui'
 import type { MenuEntry } from '../ui/layer'
 import StateChip from './StateChip.vue'
 import { SECTION_MODES } from './section-modes'
-import { sectionMode } from './currency-weights'
-import type { CStep } from './currency-weights'
+import { sectionMode } from './loot-sections'
+import type { CStep } from './currency-settings'
 import WSearchField from '../ui/WSearchField.vue'
 import type { LootFilterStore } from './store'
 import type { LootFilterWidget } from './widget'
-import type { LootKind } from './currency-weights'
+import type { LootKind } from './loot-sections'
 import { CSTEP_NAMES } from './currency-settings'
 import { alwaysCount, alwaysOf, byPage, isSection, isStepRow, mineIn, resetAlways, setItemStep, setSectionMode } from './always-on'
 import type { AlwaysReason, AlwaysRow } from './always-on'

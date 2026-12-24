@@ -1,7 +1,7 @@
-// Louder Precursor tablet drops (Guy's picks 2026-12-19, WOKEPOET-1084): each
-// base in its mechanic's colour, never quieter than size 40 with a medium map
-// icon and game sound 5. PoE 1's filter has no Precursor tablets: its side is
-// the last test, which checks PoE 1's looks didn't change.
+// Louder Precursor tablet drops: each base in its mechanic's colour, never
+// quieter than size 40 with a medium map icon and game sound 5. PoE 1's
+// filter has no Precursor tablets: its side is the last test, which checks
+// PoE 1's looks didn't change.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import fs from 'fs'
 import path from 'path'
@@ -9,7 +9,7 @@ import * as Data from '@/assets/data'
 import { composeFilter } from '@/web/woke/loot-filter/compose'
 import { DEFAULT_BUILD_RULES } from '@/web/woke/loot-filter/build-rules'
 import { defaultPresets } from '@/web/woke/loot-filter/presets'
-import { TABLET_LOOK, currencyLook } from '@/web/woke/loot-filter/currency-weights'
+import { TABLET_LOOK, currencyLook } from '@/web/woke/loot-filter/loot-looks'
 import { defaultCurrency } from '@/web/woke/loot-filter/currency-settings'
 import { ownTables2 } from '@/web/woke/loot-filter/own-lists2'
 import * as ownRules from '@/web/woke/loot-filter/own-rules'
@@ -18,7 +18,7 @@ import { matchItem } from '@/web/woke/loot-filter/match'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { lootGame } from '@/web/woke/loot-filter/loot-game'
 import { keepGameNames, readFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
-import type { Poe2DataItem } from '@/web/woke/loot-filter/poe2/shadow/lists2'
+import type { Poe2DataItem } from '@/web/woke/loot-filter/item-lists2'
 import type { OwnTables } from '@/web/woke/loot-filter/own-lists'
 import { fixture } from '../../helpers/game-data'
 
@@ -67,14 +67,12 @@ function compose (level = '3-STRICT', uniqueEx: Record<string, number> = {}, twe
     edits: [],
     buildRules: { ...DEFAULT_BUILD_RULES },
     build: null,
-    moves: [],
     safetyNet: { on: true, minChaos: 20 },
-    prices: { lookup: l.lookup, loot: l.loot, safety: null, breakdown: null },
+    prices: { lookup: l.lookup, loot: l.loot, safety: null },
     dustList: null,
     heldBack: () => false,
     stackHeld: () => false,
     own,
-    ownBase: true,
     game: 'poe2',
     gameNames: d => keepGameNames(d, NAMES)
   })

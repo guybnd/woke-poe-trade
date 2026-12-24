@@ -1,7 +1,7 @@
-// A captured beast's Blood Altar recipes beside its price check (WOKEPOET-485):
-// under the instant card, and next to the full window. Craicic Vassal makes a
-// map's implicit on its own (3.30: no filler beasts) and corrupts a map twice
-// with a Fenumal Scorpion, whose row price checks the Scorpion.
+// A captured beast's Blood Altar recipes beside its price check: under the
+// instant card, and next to the full window. Craicic Vassal makes a map's
+// implicit on its own (3.30: no filler beasts) and corrupts a map twice with a
+// Fenumal Scorpion, whose row price checks the Scorpion.
 import { readFileSync } from 'fs'
 import { test, expect } from './harness'
 
@@ -19,7 +19,7 @@ test('captured beast: the instant card lists its Blood Altar recipes', async ({ 
   await expect(rows.nth(1)).toContainText('22')
   await expect(altar).not.toContainText('any rare')
   // The way to live trade offers shows on every beast card, not only when poe.ninja's
-  // price is in doubt: the recipe list read as the whole check (Discord, 2026-12-02).
+  // price is in doubt: the recipe list read as the whole check (Discord).
   await expect(card.getByTestId('instant-ninja-live')).toBeVisible()
   await expect(card.getByTestId('instant-ninja-live')).toContainText('Price check')
   await overlay.snap('craicic vassal instant card with recipes')
@@ -69,7 +69,7 @@ test('captured beast poe.ninja has no price for: the trade window opens at once'
 })
 
 test('unique beast poe.ninja prices: the quick card, like any other priced beast', async ({ overlay }) => {
-  // Black Mórrigan opened the trade window while Wild Brambleback got the card (Discord, 2026-12-02).
+  // Black Mórrigan opened the trade window while Wild Brambleback got the card (Discord).
   await overlay.boot()
   await overlay.copyItem('items/beast-black-morrigan.txt')
   const card = overlay.page.getByTestId('instant-ninja-card')

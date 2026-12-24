@@ -62,6 +62,9 @@ export interface EditStatus {
   // Blocks the edit changed (or added).
   blocks: number
   message?: string
+  // Its rule names an item the filter can't (compose.ts): the file is whole
+  // without it, so it doesn't hold back the app's own writes.
+  unnamed?: true
 }
 
 export const OWN_RULE_TYPE = 'woke->own'
@@ -248,7 +251,7 @@ function indexBlocks (doc: FilterDoc): Map<string | null, FilterBlock[]> {
 // Runs `fn` with blocksOf answered from an index of `doc`. Only for code
 // that adds blocks through applyOne (which keeps the index up to date) or
 // not at all.
-export function withBlockIndex<T> (doc: FilterDoc, fn: () => T): T {
+function withBlockIndex<T> (doc: FilterDoc, fn: () => T): T {
   if (blockIndex?.doc === doc) return fn()
   const outer = blockIndex
   blockIndex = { doc, byType: indexBlocks(doc) }
@@ -271,20 +274,8 @@ function baseTypeCondition (b: FilterBlock): FilterCondition | undefined {
   return b.conditions.find(c => c.key === 'BaseType' && c.op === '==')
 }
 
-export function blockHasBase (b: FilterBlock, base: string): boolean {
+function blockHasBase (b: FilterBlock, base: string): boolean {
   return baseTypeCondition(b)?.values.includes(base) ?? false
-}
-
-// Tiers of a group that list base types, i.e. where an item can be moved to.
-// That includes a tier this strictness level has commented out: moved there,
-// an item goes wherever that tier's items go. Rules with no tags aren't tiers
-// of anything, so items don't move between them.
-export function moveTargets (doc: FilterDoc, type: string): string[] {
-  const out: string[] = []
-  for (const b of blocksOf(doc, type)) {
-    if (b.tier && !b.tier.startsWith('#') && baseTypeCondition(b) && !out.includes(b.tier)) out.push(b.tier)
-  }
-  return out
 }
 
 // Identifies a block within its tier, leaving out the item list.
@@ -312,7 +303,8 @@ function applyOne (doc: FilterDoc, edit: FilterEdit): EditStatus {
       const blocks = blocksOf(doc, edit.type, edit.tier)
       if (!blocks.length) return { edit, ok: false, blocks: 0, message: 'Tier not found in this filter' }
       for (const b of blocks) {
-        if (edit.on !== undefined && b.disabled === edit.on) {
+        // Moves go first: a tier they emptied stays off (rule-rows.ts emptied).
+        if (edit.on !== undefined && b.disabled === edit.on && !(edit.on && b.conditions.some(c => c.key === 'BaseType' && !c.values.length))) {
           b.disabled = !edit.on
           b.dirty = true
         }

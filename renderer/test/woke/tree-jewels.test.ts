@@ -1,4 +1,4 @@
-// Jewels in the PoB tree view (WOKEPOET-205).
+// Jewels in the PoB tree view.
 import { describe, it, expect } from 'vitest'
 import { changedBy, jewelStats, nodesInRadius, rewritten, socketedJewels, timelessAsk, timelessByNode } from '@/web/woke/pob-builds/tree-jewels'
 import type { TreeNode } from '@/web/woke/pob-builds/passive-tree'

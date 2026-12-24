@@ -3,7 +3,7 @@
     <DockItem id="net-worth" title="Net worth" :show="config.dockIcon !== false" :wm-id="config.wmId" card-width="20rem">
       <template #card>
         <div class="text-xs" :class="$style.card" data-poe2-sales-card>
-          <!-- The stat strip, as PoE 1's card (Guy's pick A, 2026-12-19): labelled cells. -->
+          <!-- The stat strip, as PoE 1's card: labelled cells. -->
           <div v-if="today.count || cardStash" :class="$style.strip" data-card-strip>
             <div v-if="cardStash" :class="$style.cell" data-card-total><span :class="$style.caps">Public tabs</span><b class="w-num" :class="$style.big">{{ amount(cardStash) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></b></div>
             <div v-if="today.count" :class="$style.cell" :title="`From ${today.count} ${today.count === 1 ? 'sale' : 'sales'}`" data-card-sold><span :class="$style.caps">Sold today</span><b class="w-num">{{ amount(today.chaos) }}<Coin :chaos="!divine" :ex="!divine && !!exaltChaos" /></b></div>
@@ -20,20 +20,20 @@
     <WPanel v-if="started" size-key="net-worth" :title="config.wmTitle || 'Net worth'" icon="divine" width="40rem" max-height="85vh"
       :hotkey="config.hotkey" :busy="salesReading || stashRunning" :stale="!!shownError">
       <template #actions>
-        <WButton v-if="view !== 'sales'" size="sm" icon="fas fa-sync-alt" :disabled="stashRunning || coolingDown || !league" :title="coolingDown ? 'Sync now waits 15 minutes after the last sync, to go easy on the trade site' : 'Read your public tabs from the trade site now'" data-poe2-stash-sync @click="syncNow">{{ syncLabel }}</WButton>
-        <WButton v-else size="sm" icon="fas fa-sync-alt" :disabled="salesReading || !league" :title="readLine ? `Sales ${readLine}` : undefined" @click="refresh">Refresh</WButton>
+        <WButton v-if="view !== 'sales'" size="sm" icon="fas fa-sync-alt" :disabled="stashRunning || coolingDown || !league || asking" :title="coolingDown ? 'Sync now waits 15 minutes after the last sync, to go easy on the trade site' : 'Read your public tabs from the trade site now'" data-poe2-stash-sync @click="syncNow">{{ syncLabel }}</WButton>
+        <WButton v-else size="sm" icon="fas fa-sync-alt" :disabled="salesReading || !league || asking" :title="readLine ? `Sales ${readLine}` : undefined" @click="refresh">Refresh</WButton>
       </template>
-      <!-- PoE 1's window tabs, its names and order (polish pick A): Holdings is
-           the public tabs' view. -->
+      <!-- PoE 1's window tabs, its names and order: Holdings is the public
+           tabs' view. -->
       <template v-if="stashOn" #tabs>
         <WTabs :model-value="view" :options="VIEWS" data-poe2-view @update:model-value="config.poe2View = $event as 'stash' | 'listed' | 'sales'" />
       </template>
-      <template v-if="shownError" #banner>
+      <template v-if="shownError && !asking" #banner>
         <WBanner :tone="shownError.kind === 'rate-limited' || shownError.kind === 'busy' ? 'warn' : 'error'">{{ view !== 'sales' ? stashErrorLine : errorLine }}</WBanner>
       </template>
       <div :class="$style.body">
         <WEmpty v-if="!league" icon="fas fa-coins">Pick a league under Settings › Game & league.</WEmpty>
-        <WEmpty v-else-if="signedIn === false && !sales.length" icon="fas fa-coins">Sign in under Settings › Game & league, then press Refresh.</WEmpty>
+        <SignInPrompt v-else-if="asking" text="Sign in to pathofexile.com to see your sales." />
         <Poe2StashView v-else-if="view === 'stash'" :divine="divine" :config="config" :nw="nw" :can-sync="!stashRunning && !coolingDown && !!league" @view="config.poe2View = $event" @sync="syncNow">
           <template #head>
             <WSegmented :model-value="unit" :options="UNITS" title="Show values in divines or exalts" @update:model-value="config.salesUnit = $event as 'd' | 'c'" />
@@ -51,7 +51,7 @@
           <WButton size="sm" icon="fas fa-cog" data-poe2-sync-hint-open @click="openSettingsPage(wm, 'Net worth')">Turn on stash sync</WButton>
         </div>
         <AllowanceMeter v-if="league" variant="meter" :league="league" data-goto-spot="trade-allowance" />
-        <!-- PoE 1's footer: a cue, then how fresh it is (polish pick A). -->
+        <!-- PoE 1's footer: a cue, then how fresh it is. -->
         <div :class="$style.foot">
           <template v-if="view !== 'sales'">
             <FootCue icon="fas fa-globe" text="Public tabs" tip="Read from the trade site: only public tabs, synced hourly" />
@@ -68,24 +68,17 @@
 </template>
 
 <script lang="ts">
-import type { WidgetSpec } from '@/web/overlay/interfaces'
-import { NET_WORTH_TYPE } from './widget'
+import { NET_WORTH_SPEC } from './widget'
 
-export default {
-  widget: {
-    type: NET_WORTH_TYPE,
-    instances: 'multi',
-    trNameKey: 'Net worth'
-  } satisfies WidgetSpec
-}
+export default { widget: NET_WORTH_SPEC }
 </script>
 
 <script setup lang="ts">
-// Net worth in PoE 2 (pick C): only your sales. With stash sync on, your
-// public tabs (Stash) and the items you priced there (Listed, as PoE 1's
-// Faustus listings). PoE 2 has no full stash read with the site login, so
-// runs and the stash chart stay PoE 1's. Sales come
-// from the PoE 2 trade site's history (main reads /api/trade2/history).
+// Net worth in PoE 2: only your sales. With stash sync on, your public tabs
+// (Stash) and the items you priced there (Listed, as PoE 1's Faustus
+// listings). PoE 2 has no full stash read with the site login, so runs and
+// the stash chart stay PoE 1's. Sales come from the PoE 2 trade site's
+// history (main reads /api/trade2/history).
 import { computed, inject, onUnmounted, shallowRef, watch } from 'vue'
 import { Host, MainProcess } from '@/web/background/IPC'
 import { usePoeninja } from '@/web/background/Prices'
@@ -97,10 +90,11 @@ import { hideWhilePlaying, openSettingsPage } from '../dock/dock'
 import { popupAnchor } from '../ui/window-anchor'
 import { WBanner, WButton, WEmpty, WPanel, WTabs } from '../ui'
 import WSegmented from '../ui/WSegmented.vue'
-import { agoPhrase, formatAmount, nowMinute } from '../ui/format'
+import { agoPhrase, nowMinute } from '../ui/format'
 import { hostRequest } from '../shared/host'
-import { exaltChaos, toSmall } from '../ui/small-unit'
+import { exaltChaos } from '../ui/small-unit'
 import Coin from './Coin.vue'
+import { useMoney } from './money'
 import SalesView from './SalesView.vue'
 import { inRange, totals } from './sales'
 import { loadSales, rates, sales, salesFailed, salesReading, salesReply } from './sales-store'
@@ -110,6 +104,7 @@ import { useGoto } from '../tab-bar/goto'
 import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import { askPoe2StashOn, loadPoe2Stash, poe2Stash, poe2StashOn } from './poe2-stash-store'
 import Poe2StashView from './Poe2StashView.vue'
+import SignInPrompt from './SignInPrompt.vue'
 import FootCue from './FootCue.vue'
 import ReadAge from './ReadAge.vue'
 import { usePoe2Ledger } from './poe2-ledger-store'
@@ -155,14 +150,21 @@ watch(started, (yes) => {
     .then((s) => { signedIn.value = (s as { signedIn?: boolean } | null)?.signedIn === true })
     .catch(() => {})
 }, { immediate: true })
+const asking = computed(() => !!league.value && signedIn.value === false && !sales.value.length)
+// Signed in or out since, from here or from Settings.
+const signIns = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
+  if (topic !== 'stash-reader' || signedIn.value == null) return
+  const now = !!(data as { account?: string | null }).account
+  const read = now && asking.value
+  signedIn.value = now
+  if (read) refresh()
+})
+onUnmounted(() => { signIns.abort() })
 
 const ninja = usePoeninja()
 // The divine rate from poe.ninja's PoE 2 prices; the ex switch shows exalts.
 const divine = computed(() => unit.value === 'd' ? (ninja.xchgRate.value || null) : null)
-const amount = (chaos: number) => {
-  const d = divine.value ? chaos / divine.value : toSmall(chaos)
-  return d >= 100 ? formatAmount(d) : d >= 1 ? d.toFixed(1) : d.toFixed(2)
-}
+const { div: amount } = useMoney(() => divine.value)
 // Sales you left out stay out of the card, as in the window's totals.
 const { isOut } = useSaleLines()
 const today = computed(() => totals(inRange(sales.value, 'today', Math.max(nowMinute.value, Date.now())).filter(s => !isOut(s)), rates.value))
@@ -178,8 +180,8 @@ const stashRunning = computed(() => poe2Stash.value?.running === true)
 const isElectron = Host.isElectron
 if (isElectron && poe2StashOn.value == null) askPoe2StashOn().catch(() => {})
 watch([started, league, stashOn], ([yes, id]) => { if (yes && Host.isElectron) loadPoe2Stash(id).catch(() => {}) }, { immediate: true })
-// The Stash view as PoE 1's window (pick A): values, the per-sync history
-// (a point for each sync seen once prices are in) and Per hour.
+// The Stash view as PoE 1's window: values, the per-sync history (a point
+// for each sync seen once prices are in) and Per hour.
 const nw = usePoe2Ledger(props.config, league, computed(() => started.value && stashOn.value))
 // The card's stash cell: once the window has loaded the public tabs.
 const cardStash = computed(() => stashOn.value && nw.ledger.value.chaos > 0 ? nw.ledger.value.chaos : 0)

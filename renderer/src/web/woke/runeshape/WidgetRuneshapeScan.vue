@@ -169,6 +169,7 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { WPanel, WButton, WChip, WKbd, WPrice, toast, vItemTip } from '../ui'
 import { hostRequest } from '../shared/host'
+import { itemChaos } from '../shared/price-row'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { dockConfig, dockIconEl, hideWhilePlaying, isDismissed, openOverlay, openSettingsPage, wakeIcon } from '../dock/dock'
@@ -208,9 +209,7 @@ ninja.queuePricesFetch()
 const divine = computed(() => ninja.xchgRate.value ?? null)
 // Reads the prices' age, so chips follow a new download; none before the first.
 function priceOf (name: string): number | null {
-  if (ninja.updatedAt.value == null) return null
-  if (name === 'Chaos Orb') return 1
-  return ninja.findPriceByQuery({ ns: 'ITEM', name, variant: undefined })?.chaos ?? null
+  return ninja.updatedAt.value == null ? null : itemChaos(ninja, name)
 }
 
 type ComboRow = ScoredRow & { reward: { name: string, quantity: number } | null, price: number | null }
@@ -557,7 +556,7 @@ const dockMenu = computed<DockMenuAction[]>(() => [
 </script>
 
 <style module>
-/* The two scan tiles, as Map mods' (MapScanBox): lit gold while running,
+/* The two scan tiles: lit gold while running,
    the light inside. Hover only lights the edge. */
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 8px var(--w-pad) 2px; }
 .tile {

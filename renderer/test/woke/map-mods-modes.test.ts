@@ -350,9 +350,9 @@ describe('3.30 suffix wordings', () => {
     expect(names).not.toContain('Areas contain a Mirror of Delirium')
   })
 
-  // The death recap rates a map's saved mods: an old rating on the plural
+  // Sessions rates a map's saved mods: an old rating on the plural
   // wording read "ok" there once maps saved the singular one.
-  it('the death recap counts a rating on another wording, and can clear it', () => {
+  it('Sessions counts a rating on another wording, and can clear it', () => {
     const p = profile({ 'Areas contain a Mirror of Delirium': 'deadly' })
     const [mod] = rateSavedMods([{ matcher: 'Area contains a Mirror of Delirium' }], p)
     expect(mod.rating).toBe('deadly')
@@ -451,7 +451,7 @@ Travel to this Map by using it in a personal Map Device. Maps can only be used o
     expect(checkMap(item, widget(profile({}, { chartRatings: { [ACT]: 'deadly' } }))).verdict.verdict).toBe('skip')
   })
 
-  it('a saved map (death recap) counts a rating on a line', () => {
+  it('a saved map (Sessions) counts a rating on a line', () => {
     expect(rateSavedMods([{ matcher: `${ACT}\n${MOV}` }], profile({ [ACT]: 'deadly' }))[0].rating).toBe('deadly')
   })
 })

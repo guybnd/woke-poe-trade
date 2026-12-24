@@ -12,7 +12,7 @@ export const CURRENCY_STEPS: ReadonlyArray<{ value: CurrencyView, label: string,
   { value: 'divine', label: 'Divine', what: 'divines' }
 ]
 
-// PoE 2 pays in exalts first, then divines, and some in chaos (Guy's pick P2 A, 2026-12-01).
+// PoE 2 pays in exalts first, then divines, and some in chaos.
 export const POE2_CURRENCY_STEPS: ReadonlyArray<{ value: CurrencyView, label: string, what: string }> = [
   { value: 'all', label: 'All', what: 'every currency' },
   { value: 'exalted', label: 'Exalted', what: 'exalts' },

@@ -2,7 +2,7 @@
   <!-- A Nightmare Map goes into any of the five T17 maps: each one's boss
        fragments and unique, maps across (best first), drops down the side. -->
   <div v-if="cols.length" :class="$style.strip" data-woke-nightmare>
-    <!-- Folds to one line, the best three maps; remembered (Guy, 2026-11-20). -->
+    <!-- Folds to one line, the best three maps; remembered. -->
     <button type="button" :class="$style.fold" :aria-expanded="open" data-nightmare-fold @click="open = !open">
       <span :class="$style.title">Worth running</span>
       <span class="flex-1" />
@@ -10,13 +10,13 @@
       <i class="fas w-dim" :class="open ? 'fa-chevron-up' : 'fa-chevron-down'" />
     </button>
     <!-- Guy's holistic pick A: profit bars for the five maps, the grid one click further. -->
-    <!-- The grid takes the bars' place, so opening it doesn't push what's below out of the window (Guy, 2026-11-20). -->
+    <!-- The grid takes the bars' place, so opening it doesn't push what's below out of the window. -->
     <div v-if="open && !gridOpen" :class="$style.bars" data-nightmare-bars>
       <template v-for="c in cols" :key="c.id">
         <span :title="c.name">{{ c.short }}</span>
         <span :class="$style.bar"><i :class="(c.profit ?? c.loot) >= 0 ? $style.barUp : $style.barDown" :style="{ width: barWidth(c) }" /></span>
         <b :class="(c.profit ?? c.loot) >= 0 ? 'w-up' : 'w-down'"><WPriceText :text="c.profit == null ? chaos(c.loot) : signed(c.profit)" /></b>
-        <!-- The vault this map can spawn; a tag, not in profit (Guy's pick, 2026-11-21). -->
+        <!-- The vault this map can spawn; a tag, not in profit. -->
         <span :class="$style.vault" :data-nightmare-vault="c.id" @mouseenter="hoverVault(c.vault, $event)" @mouseleave="hovered = null">{{ c.vault?.short ?? '' }}</span>
       </template>
     </div>
@@ -25,7 +25,7 @@
     </button>
     <WSegmented v-if="open && gridOpen && vaultTable" v-model="bigTab" :class="$style.tabs" data-nightmare-tabs
       :options="[{ value: 'frags', label: 'Fragments' }, { value: 'vaults', label: 'Vaults' }]" />
-    <!-- Guy's pick A (2026-11-22): a button per vault, the chosen vault's rewards below as icon rows. -->
+    <!-- A button per vault, the chosen vault's rewards below as icon rows. -->
     <div v-if="open && gridOpen && bigTab === 'vaults' && vaultTable" :class="$style.vaults" data-nightmare-vaults>
       <div :class="$style.vchips">
         <button v-for="v in vaultBlocks" :key="v.id" type="button" :class="[$style.vchip, shownVault?.id === v.id && $style.vchipOn]"
@@ -170,7 +170,7 @@ const bigTab = shallowRef<'frags' | 'vaults'>('frags')
 const TYPICAL_TIP = '~ = the estimated typical pick: the best of four offers, no weights are published.'
 const priceOf = (name: string, variant?: string) => px.value.price(name, variant)
 // The hover card: the vault's reward options with art and prices, priciest
-// first (Guy, 2026-11-21).
+// first.
 const hovered = shallowRef<{ id: string, rect: DOMRect } | null>(null)
 function hoverVault (v: { id: string } | null, e: MouseEvent) {
   hovered.value = v ? { id: v.id, rect: (e.currentTarget as HTMLElement).getBoundingClientRect() } : null

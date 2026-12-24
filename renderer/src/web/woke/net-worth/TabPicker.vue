@@ -50,9 +50,9 @@
 </template>
 
 <script setup lang="ts">
-// Which tabs the reader reads (picks L1, T1-T4, F1, N1): a template, a saved
-// set or your own ticks. Shown before a league's first read, then from the
-// window's tab button.
+// Which tabs the reader reads (T1-T4): a template, a saved set or your own
+// ticks. Shown before a league's first read, then from the window's tab
+// button.
 import { computed, onMounted, shallowRef } from 'vue'
 import { WBanner, WButton, WChip, WEmpty, WField, WSelect, WSkeleton, toast } from '../ui'
 import { hostRequest } from '../shared/host'
@@ -200,9 +200,9 @@ function readThese () {
 .del:hover { opacity: 1; }
 .tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--w-s1); }
 .list { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; border: 1px solid var(--w-line); border-radius: var(--w-r-sm); }
-/* Rows at body size, each tinted with its tab's own colour (pick D). The tint
-   stays light and the text gets a shadow so names read on white or yellow
-   tabs too; a hairline keeps two tabs of one colour apart. */
+/* Rows at body size, each tinted with its tab's own colour. The tint stays
+   light and the text gets a shadow so names read on white or yellow tabs too;
+   a hairline keeps two tabs of one colour apart. */
 .row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--w-s2); align-items: center; padding: 5px var(--w-s2); cursor: pointer; font-size: var(--w-fs-md); background: color-mix(in srgb, var(--tab, transparent) 30%, transparent); box-shadow: inset 0 -1px 0 rgb(0 0 0 / .3); text-shadow: 0 1px 1px rgb(0 0 0 / .6); }
 .row:hover { background: color-mix(in srgb, var(--tab, var(--w-panel-2)) 36%, var(--w-panel-2)); }
 .name { color: var(--w-fg); }

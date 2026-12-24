@@ -265,8 +265,3 @@ export function tierLabel (tier: string): string {
   if (m) return !m[2] || ITEM_WORDS.has(m[2]) ? `Tier ${m[1]}` : tagWords(tier) ?? `Tier ${m[1]} ${m[2]}`
   return tagWords(tier) ?? capital(tier.replace(/_/g, ' '))
 }
-
-// NeverSink's chapter titles are often in capitals.
-export function sectionLabel (title: string): string {
-  return title === title.toUpperCase() ? capital(title.toLowerCase()) : title
-}

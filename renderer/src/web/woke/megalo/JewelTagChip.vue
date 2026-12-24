@@ -9,9 +9,9 @@
 </template>
 
 <script setup lang="ts">
-// One tag chip for every Jewel searcher tab (Guy's pick, jewel polish 4): the
-// Rare jewels tab's icon and colour per tag, a gold dot when your build has
-// it, a crown for your main skill's tags, and a count where the tab has one.
+// One tag chip for every Jewel searcher tab (jewel polish 4): the Rare jewels
+// tab's icon and colour per tag, a gold dot when your build has it, a crown
+// for your main skill's tags, and a count where the tab has one.
 import { computed } from 'vue'
 import { tagLook } from './rare/tags'
 import TagIcon from '../ui/TagIcon.vue'
@@ -26,5 +26,5 @@ const look = computed(() => tagLook(props.id))
 .chip:global(.on) .ico { opacity: 1; }
 .dot { color: var(--w-gold-hi); }
 .crown { color: var(--w-gold-hi); font-size: 0.7em; }
-.n { color: var(--w-dim); font-size: 0.9em; font-variant-numeric: tabular-nums; }
+.n { color: var(--w-dim); font-size: var(--w-fs-xs); font-variant-numeric: tabular-nums; }
 </style>

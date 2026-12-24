@@ -33,11 +33,9 @@ export const artFile = (name) => name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-
 
 const { openGame } = await import('../../scripts/game-data/game-data.mjs')
 const g = await openGame('poe2')
-const schema = JSON.parse(fs.readFileSync(path.join(HERE, '../../.game-data-cache/schema.min.json'), 'utf8'))
-const cols = t => schema.tables.find(x => x.name === t && (x.validFor & 2)).columns.map(c => c.name).filter(Boolean)
-const gems = await g.table('SkillGems', cols('SkillGems'))
+const gems = await g.table('SkillGems')
 const bases = await g.table('BaseItemTypes', ['Id', 'Name'])
-const effects = await g.table('GemEffects', cols('GemEffects'))
+const effects = await g.table('GemEffects')
 const granted = await g.table('GrantedEffects', ['Id', 'ActiveSkill'])
 const actives = await g.table('ActiveSkills', ['Id', 'Icon_DDSFile'])
 /** The skill's own icon: its first effect's active skill's. */

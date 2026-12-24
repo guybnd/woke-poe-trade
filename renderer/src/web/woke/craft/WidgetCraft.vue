@@ -18,6 +18,7 @@ import { defineAsyncComponent, inject, onUnmounted, shallowRef, watch } from 'vu
 import Widget from '@/web/overlay/Widget.vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { Host, MainProcess } from '@/web/background/IPC'
+import { fillDefaults } from '../shared/fill-defaults'
 import { CRAFT_TARGET, initCraftWidget } from './widget'
 import type { CraftWidget } from './widget'
 import { earlyCraft, EARLY_CRAFT_MS, type CraftPress } from './early'
@@ -28,17 +29,8 @@ const props = defineProps<{
   config: CraftWidget
 }>()
 
-// One made from the tool list starts bare, and a config can lack fields added
-// later: fill in whatever is missing, keeping what's there.
-{
-  const c = props.config as unknown as Record<string, unknown>
-  const defaults = initCraftWidget(props.config.wmId) as unknown as Record<string, unknown>
-  const fresh = !Array.isArray(c.wmFlags) || (c.wmFlags as string[]).includes('uninitialized')
-  for (const [k, v] of Object.entries(defaults)) {
-    if (k === 'wmId' || k === 'wmType' || k === 'wmWants' || k === 'wmZorder') continue
-    if (c[k] === undefined || (fresh && (k === 'wmFlags' || k === 'wmTitle'))) c[k] = v
-  }
-}
+// A cleared key stays cleared.
+fillDefaults(props.config, initCraftWidget, { nullIsSet: true })
 
 const wm = inject<WidgetManager>('wm')!
 
@@ -72,9 +64,9 @@ const handler = MainProcess.onEvent('MAIN->CLIENT::item-text', (e) => {
 // The key pressed before this code had loaded (just after start).
 earlyCraft.mounted = true
 {
-  const { press: early, at } = earlyCraft
+  const { press: early, at, left } = earlyCraft
   earlyCraft.press = null
-  if (early && Date.now() - at < EARLY_CRAFT_MS) open(early)
+  if (early && (!left || props.config.pinned) && Date.now() - at < EARLY_CRAFT_MS) open(early)
 }
 onUnmounted(() => {
   handler.abort()

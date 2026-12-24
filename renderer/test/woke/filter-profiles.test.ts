@@ -40,6 +40,17 @@ describe('loot filter profiles', () => {
     expect(outputName(w)).toBe('NeverSink Strict (woke).filter')
   })
 
+  it('a profile put away before our own filter names the file it will save to', () => {
+    const w = widget(w => { w.ownBase = true })
+    const old = addProfile(w, 'Old', 'copy')
+    old.legacyFile = true
+    Object.assign(old.data!, { ownBase: false, sourceName: 'Mine.filter', saveMode: 'overwrite' })
+    const said = profileFile(w, old)
+    expect(said).toBe('Mine (woke).filter')
+    switchProfileData(w, old.id)
+    expect(outputName(w)).toBe(said)
+  })
+
   it('gives each new profile its own file and keeps the settings apart', () => {
     const w = widget(w => { w.neversink.on = true; w.edits = [edit(1)] })
     const copy = addProfile(w, 'Bossing', 'copy')
@@ -163,7 +174,7 @@ describe('loot filter profile history', () => {
     expect(h.saves.value).toHaveLength(1)
     await h.switchTo(historyDocFor(2))
     expect(h.saves.value).toEqual([])
-    h.setSaves([{ ts: 2, label: 'two', edits: [], moves: [] }])
+    h.setSaves([{ ts: 2, label: 'two', edits: [] }])
     await h.switchTo(historyDocFor(1))
     expect(h.saves.value.map(s => s.label)).toEqual(['one'])
     expect((docs.get('loot-filter/history-2') as { saves: unknown[] }).saves).toHaveLength(1)

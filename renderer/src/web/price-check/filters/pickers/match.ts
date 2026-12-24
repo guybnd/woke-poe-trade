@@ -1,9 +1,9 @@
-// The picker's Add box: what a typed query lists. Names first (every word in
-// the name or its group), then options whose effect has the words, each with
-// the line that matched (Guy, 22 Dec 2026: "if i write attack speed give me
-// all the notables that have that ... with name match at the top"). Effect
-// text matches as Ctrl+Space's passive and unique mod search does (mod-words.ts):
-// each word starts a word of one line, in any order.
+// The picker's Add box: what a typed query lists. Names first (every word in the
+// name or its group), then options whose effect has the words, each with the line
+// that matched ("if i write attack speed give me all the notables that have that
+// ... with name match at the top"). Effect text matches as Ctrl+Space's passive
+// and unique mod search does (mod-words.ts): each word starts a word of one line,
+// in any order.
 import { modQueryWords, normText, startsWords, wordsOf } from '@/web/woke/search/mod-words'
 import type { PickOption } from './options'
 

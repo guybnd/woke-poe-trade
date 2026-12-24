@@ -1,5 +1,5 @@
-// How far a lookup tab's page has got (polish round 2, pick A): a thin gold
-// bar while it loads, grey text-shaped bars until it first shows, and a card
+// How far a lookup tab's page has got (polish round 2): a thin gold bar
+// while it loads, grey text-shaped bars until it first shows, and a card
 // with Try again when it fails. Fed by the Electron webview's load events.
 
 export interface LoadState {

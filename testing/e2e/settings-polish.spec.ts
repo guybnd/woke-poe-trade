@@ -1,5 +1,5 @@
-// Settings polish (WOKEPOET-1097, picks all A): grouped search with values and
-// arrow keys, a tick and a title-bar Undo instead of the "Change saved" note,
+// Settings polish (picks all A): grouped search with values and arrow keys, a
+// tick and a title-bar Undo instead of the "Change saved" note,
 // changed-from-default marks, hotkey clash chips that jump to the other row,
 // On/Off in the sidebar, league chips with "+ Private", and updates only on
 // Install & updates. Each runs in PoE 1 and PoE 2.

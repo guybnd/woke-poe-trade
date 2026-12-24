@@ -1,7 +1,7 @@
-// The Per hour time bar's labels sit inside its segments (Guy's pick A,
-// 2026-12-19): "Maps 2h 10m" when it fits, else "2h 10m", else nothing (the
-// segment's hover still says it). Widths are estimated from the text length
-// at the bar's 11px figures, so the bar never wraps or grows.
+// The Per hour time bar's labels sit inside its segments: "Maps 2h 10m"
+// when it fits, else "2h 10m", else nothing (the segment's hover still says
+// it). Widths are estimated from the text length at the bar's 11px figures,
+// so the bar never wraps or grows.
 
 import { shallowRef, watch, type Ref } from 'vue'
 
