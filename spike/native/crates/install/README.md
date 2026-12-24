@@ -38,9 +38,10 @@ page with the setup program. `build.sh` prints what it made.
   away and told.
 - **Switching** is one small file, swapped in one step. The version in use is
   never written to. The next start uses the new one; `rules.rs` (today's rules)
-  says when the app may start itself again. Over a running game only as today's
-  app does: just after the app was opened and before it is used, or with
-  "Restart to update while playing" on. Not when it was reopened after a crash.
+  says when the app may start itself again. Over a running game only with
+  "Restart to update while playing" on, or when the player presses Restart now.
+  Today's app also does it just after it was opened; this one then waits for the
+  game to close.
 - **Going back** uses the version before, kept on the disk; after a fresh
   install it is fetched. The version left is skipped until a newer one is out
   or the player undoes that.
