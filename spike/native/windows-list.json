@@ -210,7 +210,7 @@
    "run": "dock",
    "steps": "Drag an item's tooltip off a toolbar card, drop a second one on it; then Alt + click a word in one that isn't dragged off yet.",
    "proof": "Pictures: both stay side by side, the word's card stays too. Known: in one already dragged off, words don't open their card.",
-   "needs": "claude/project-thread-94w2i5 3fb70bc3b merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -652,7 +652,7 @@
    "run": "filter",
    "steps": "Change a step in the editor, click the dock so the keyboard is outside the editor, Ctrl + Z, Ctrl + Y. Then with a note's Undo on screen, Ctrl + Z.",
    "proof": "`settings.json` goes back and forward again; with the note up it is the note's Undo that happens.",
-   "needs": "native-spike-look d43b3d020 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -666,7 +666,7 @@
    "run": "filter",
    "steps": "Editor up and a step changed: Ctrl + Z in the editor's own search box; in a tool's text box after typing `abc`; and with the overlay shut and the stand-in in front.",
    "proof": "`settings.json` stays the same all three times; the boxes undo their own typing (`js` for the tool); the game got its Ctrl + Z (`got`).",
-   "needs": "native-spike-look d43b3d020 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -722,7 +722,7 @@
    "run": "win-tests",
    "steps": "The two tests in app/src/overlay/loot_ties.rs: `each_game_has_its_own_folder`, `the_build_in_use`.",
    "proof": "Both pass. They are in woke-app, whose tests don't run on the devbox.",
-   "needs": "native-spike-look d43b3d020 merged",
+   "needs": "",
    "group": "d"
   },
   {
@@ -735,7 +735,7 @@
    "run": "guy",
    "steps": "Signed in, stash reader on, a build picked and your character's name in Campaign: read the character, then open the filter's Bases.",
    "proof": "The set in use is the one for the passive points you really have, not the campaign's guess. Without a sign-in the script can only see the guess.",
-   "needs": "native-spike-look d43b3d020 merged",
+   "needs": "",
    "group": "d"
   },
   {
@@ -887,7 +887,7 @@
    "run": "settings",
    "steps": "Click the check key's field, press Ctrl + Alt + J; press the old key, then the new one; Escape in a waiting field.",
    "proof": "The field says Ctrl + Alt + J; only the new key gives `check:`; Escape leaves the field as it was and the window open.",
-   "needs": "native-spike-windows merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -1052,7 +1052,7 @@
    "run": "tools",
    "steps": "Regex builder's poe.re, Labyrinth's picture (PoE 1), the wiki and trade site tabs: click in the site, then Escape, Ctrl + W and Shift + Space.",
    "proof": "The debug port lists each site as a page of its own; picture: our window over it; each key works while the site has the keyboard.",
-   "needs": "native-spike-windows merged (b51420967). Opens real public sites, not signed in",
+   "needs": "Opens real public sites, not signed in",
    "group": "d"
   },
   {
@@ -1066,7 +1066,7 @@
    "run": "guy",
    "steps": "Signed in: open the trade site in a tool.",
    "proof": "It shows your account's name.",
-   "needs": "native-spike-signin 7aa5a3e60 and native-spike-windows b51420967 merged",
+   "needs": "native-spike-signin 7aa5a3e60 merged",
    "group": "d"
   },
   {
@@ -1094,7 +1094,7 @@
    "run": "log",
    "steps": "No tool open for 6 minutes, then an area line and a whisper line; then end the stand-in and start it again.",
    "proof": "The dock shows both at once; after the restart it goes on without opening a tool.",
-   "needs": "native-spike-windows merged",
+   "needs": "",
    "group": "c"
   },
   {
@@ -1108,7 +1108,7 @@
    "run": "eyes",
    "steps": "Fresh start, click nothing in a tool, let a whisper line come.",
    "proof": "Listen: the sound plays the first time.",
-   "needs": "native-spike-windows merged",
+   "needs": "",
    "group": "c"
   },
   {
@@ -1625,7 +1625,7 @@
    "run": "dock",
    "steps": "Delete a row in a tool, shut the overlay, press Undo on the note.",
    "proof": "Picture of the note over the game; `js`: the row is back; the game got no click.",
-   "needs": "native-spike-windows merged",
+   "needs": "",
    "group": "b"
   },
   {
