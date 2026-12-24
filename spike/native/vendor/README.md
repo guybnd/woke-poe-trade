@@ -1,11 +1,11 @@
 # GPUI, with the fault guards
 
-`gpui` and `gpui_platform_windows` are the published 0.3.0 crates (Apache-2.0),
-without their examples, tests and docs, plus three changes. A panic costs the part
+`gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
+crates (Apache-2.0), without their examples, tests and docs, plus four changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
-A newer GPUI: copy both crates from `~/.cargo/registry/src`, delete the same
+A newer GPUI: copy them from `~/.cargo/registry/src`, delete the same
 folders and the `[[example]]`, `[[test]]` and `[[bench]]` parts of `gpui/Cargo.toml`,
 then `git apply vendor/faults.patch`.
 
@@ -20,3 +20,8 @@ How it works is written at the top of `gpui/src/zoom.rs`;
 The third is `kept-tooltip.patch`: while Alt is held a tooltip stays where it is
 and no other takes its place, as with the game's own inspect. The tests named
 `alt_keeps_a_tooltip` in `crates/panel/src/testing.rs` prove it. Apply it last.
+
+The fourth is `trim.patch`, in the renderer only: `trim()` asks the graphics
+driver to give back the memory it keeps to draw faster, for when no window is open
+(`crates/app/src/memory.rs`), and `WOKE_ONE_DRIVER_THREAD=1` starts the driver
+without its own threads, to measure what they take.

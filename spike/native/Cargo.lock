@@ -2609,8 +2609,6 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_d3d11"
 version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "45d177a9bb51b2ce8ec40209b89bee463d9571e4cb6844546ee8455512e07447"
 dependencies = [
  "anyhow",
  "etagere",
@@ -7309,9 +7307,11 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 name = "woke-app"
 version = "0.0.0"
 dependencies = [
+ "backtrace",
  "futures",
  "gpui",
  "gpui_platform",
+ "gpui_renderer_d3d11",
  "image",
  "raw-window-handle",
  "serde",

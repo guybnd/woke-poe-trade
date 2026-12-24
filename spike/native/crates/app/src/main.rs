@@ -15,6 +15,8 @@ mod draw;
 mod game_actions;
 mod faults;
 mod held;
+#[cfg(feature = "heap")]
+mod heap;
 mod host;
 mod look;
 mod loot;
@@ -57,5 +59,6 @@ fn main() {
         if !again::alone() { return }
     }
     faults::keep_log();
+    memory::follow();
     overlay::run(&args);
 }

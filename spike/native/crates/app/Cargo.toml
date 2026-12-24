@@ -31,9 +31,11 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
 gpui_platform = { version = "=0.3.0", default-features = false }
+gpui_renderer_d3d11 = { version = "=0.3.0", default-features = false }
 raw-window-handle = "0.6"
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 futures = "0.3"
+backtrace = { version = "0.3", optional = true }
 windows = { version = "0.62", features = [
   "Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dwm", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Performance", "Win32_UI_Shell",
   "Win32_System_LibraryLoader", "Win32_Security", "Win32_System_ProcessStatus", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_UI_Accessibility", "Win32_UI_HiDpi",
@@ -43,6 +45,8 @@ windows = { version = "0.62", features = [
 [features]
 # Off-screen pictures of a check (`woke-app bench`), for checks only.
 shots = ["dep:image", "gpui/test-support", "gpui_platform/test-support"]
+# Beside each memory line in the log, a file that says who holds the memory Rust gave out: heap.rs.
+heap = ["dep:backtrace"]
 
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["png"] }

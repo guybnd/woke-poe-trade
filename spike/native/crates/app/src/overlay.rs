@@ -678,6 +678,13 @@ impl Overlay {
         platform::set_shown_without_focus(self.drawn_in_play());
         self.say_holding();
     }
+    /// Nothing was open for a while: memory nobody uses goes back to Windows.
+    fn give_back(&self) {
+        if self.open.is_some() || self.active { return }
+        let start = Instant::now();
+        crate::memory::let_go();
+        self.say(format!("memory: spare parts given back in {:.1} ms", ms(start.elapsed())));
+    }
     /// The dock shows whenever the overlay has the keyboard, but not over a price check.
     fn dock_up(&self) -> bool {
         self.active && !self.hidden && !matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }))
@@ -726,8 +733,11 @@ impl Overlay {
                 this.greeting = !this.titled;
                 this.tools.update(cx, |t, cx| t.warm(cx));
                 cx.spawn(async move |this, cx| {
-                    cx.background_executor().timer(Duration::from_secs(60)).await;
-                    let memory = cx.background_spawn(async { crate::memory::line() }).await;
+                    cx.background_executor().timer(Duration::from_secs(40)).await;
+                    // What reading the item data and starting up left behind.
+                    let _ = this.update(cx, |this, _| this.give_back());
+                    cx.background_executor().timer(Duration::from_secs(20)).await;
+                    let memory = cx.background_spawn(async { crate::memory::full("a minute after launch") }).await;
                     let _ = this.update(cx, |this, _| this.say(format!("memory a minute after launch: {memory}")));
                 }).detach();
                 cx.notify();
