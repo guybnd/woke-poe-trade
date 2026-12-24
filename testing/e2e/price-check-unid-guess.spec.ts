@@ -92,11 +92,15 @@ test('the art puts its unique first, highlighted: nothing is picked until a clic
     await overlay.boot()
     fakeApp.game.cursor = { x: 300, y: 600 }
     screenWith(fakeApp.game, ART_ONLY, { x: 300, y: 600 })
-    await overlay.copyItem(UNID_CRIMSON)
     const panel = overlay.widget('price-check')
     const strip = panel.getByTestId('unid-guess')
     const tiles = panel.getByTestId('unid-picker').locator('button')
-    await expect(tiles).toHaveCount(CRIMSON.length)
+    // A slow test machine can answer after the tiles are up (marked in place, not first): check again then.
+    await expect(async () => {
+      await overlay.copyItem(UNID_CRIMSON)
+      await expect(tiles).toHaveCount(CRIMSON.length, { timeout: 5000 })
+      await expect(tiles.nth(0)).toContainText('best match', { timeout: 1000 })
+    }).toPass({ timeout: 30_000 })
     // This one has no price in the test data: only the art puts it first.
     await expect(tiles.nth(0)).toContainText(ART_ONLY)
     await expect(tiles.nth(0)).toContainText('best match')

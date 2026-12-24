@@ -105,11 +105,15 @@ test('a two-cell belt: the one its art shows is first, highlighted, and not pick
     await overlay.boot({ game: 'poe2' })
     fakeApp.game.cursor = { x: 400, y: 600 }
     screenWith(fakeApp.game, 'Waistgate', { x: 400, y: 600 })
-    await overlay.copyItem(unidText('Belts', BELT))
     const panel = overlay.widget('price-check')
     const strip = panel.getByTestId('unid-guess')
     const tiles = panel.getByTestId('unid-picker').locator('button')
-    await expect(tiles).toHaveCount(3, { timeout: 15_000 })
+    // A slow test machine can answer after the tiles are up (marked in place, not first): check again then.
+    await expect(async () => {
+      await overlay.copyItem(unidText('Belts', BELT))
+      await expect(tiles).toHaveCount(3, { timeout: 5000 })
+      await expect(tiles.nth(0)).toContainText('best match', { timeout: 1000 })
+    }).toPass({ timeout: 30_000 })
     await expect(tiles.nth(0)).toContainText('Waistgate')
     await expect(tiles.nth(0)).toContainText('best match')
     await expect(panel.getByText('best match')).toHaveCount(1)

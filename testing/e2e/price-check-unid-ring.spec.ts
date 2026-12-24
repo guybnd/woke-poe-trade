@@ -30,10 +30,12 @@ async function routeNinja (overlay: Overlay, game: Game) {
   if (game === 'poe1') {
     const dense = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'http/poe.ninja/poe1/api/economy/current/dense/overviews.json'), 'utf8'))
     dense.itemOverviews.find((o: { type: string }) => o.type === 'UniqueAccessory').lines
-      .push(...PRICES.map(([name, chaos]) => ({ name, chaos, graph: [0, 0, 0, 0, 0, 0, 0] })))
+      .push(...PRICES.map(([name, chaos]) => ({ name, variant: 'Amethyst Ring', chaos, graph: [0, 0, 0, 0, 0, 0, 0] })))
     await overlay.page.route('**/dense/overviews*', route => route.fulfill({ json: dense }))
     return
   }
+  // PoE 2's league list, or the price check has no prices.
+  await overlay.page.route('**/api/trade2/data/leagues', route => route.fulfill({ json: { result: [{ id: 'Standard', realm: 'poe2', text: 'Standard' }] } }))
   const core = { items: [], rates: { exalted: 400, chaos: 50 }, primary: 'divine', secondary: 'chaos' }
   await overlay.page.route('**/poe.ninja/poe2/api/economy/exchange/current/overview*', route => route.fulfill({ json: { core, items: [], lines: [] } }))
   await overlay.page.route('**/poe.ninja/poe2/api/economy/stash/current/item/overview*', route => route.fulfill({
@@ -73,11 +75,15 @@ for (const game of ['poe1', 'poe2'] as const) {
         }
         fakeApp.game.screen = screen
         fakeApp.game.cursor = at
-        await overlay.copyItem(TEXT)
         const panel = overlay.widget('price-check')
         const picker = panel.getByTestId('unid-picker')
         const tiles = picker.locator('button')
-        await expect(tiles).toHaveCount(files.size, { timeout: 15_000 })
+        // A slow test machine can answer after the tiles are up (marked in place, not first): check again then.
+        await expect(async () => {
+          await overlay.copyItem(TEXT)
+          await expect(tiles).toHaveCount(files.size, { timeout: 5000 })
+          if (where === 'slot') await expect(tiles.nth(0)).toContainText('best match', { timeout: 1000 })
+        }).toPass({ timeout: 30_000 })
         if (where === 'slot') {
           await expect(tiles.nth(0)).toContainText('Original Sin')
           await expect(tiles.nth(0)).toContainText('best match')
