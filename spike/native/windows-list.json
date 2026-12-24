@@ -55,7 +55,7 @@
    "run": "check",
    "steps": "`drag` the panel's edge 200 px wider, Escape, check again, `quit`, start on the same folder, check again.",
    "proof": "Pictures: the same width all three times after the drag; `<kept>/window.json` changed.",
-   "needs": "56b6020bc merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -139,7 +139,7 @@
    "run": "check",
    "steps": "Rare with 40 listings: `move` over a seller, a price and Keep only; open the bulk table of Divine Orb and move over its menu.",
    "proof": "Pictures: each hint is whole on the screen, Keep only's too; the bulk menu opens on hover.",
-   "needs": "3f8703421 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -153,7 +153,7 @@
    "run": "check",
    "steps": "Six checks in a row, then `move` over the allowance circle.",
    "proof": "Pictures: the count goes down with each check; the card shows on hover.",
-   "needs": "56b6020bc merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -167,7 +167,7 @@
    "run": "check",
    "steps": "Hover a unique's name in Related, `down Alt`, move onto the card, `drag` it, `up Alt`.",
    "proof": "Pictures: the card stays while Alt is held and moves; it goes when Alt is up.",
-   "needs": "5729b6212 merged, and its open parts",
+   "needs": "dragging a tooltip off and the open parts in STATUS.md aren't built",
    "group": "b"
   },
   {
@@ -181,7 +181,7 @@
    "run": "check",
    "steps": "Hover, one by one, a unique, a base, a gem, a currency and a card named in the panel.",
    "proof": "One picture each: art, facts and price. `testing/e2e/tip-audit.ts` names what must have one.",
-   "needs": "5729b6212 merged, and its open parts",
+   "needs": "dragging a tooltip off and the open parts in STATUS.md aren't built",
    "group": "b"
   },
   {
@@ -321,7 +321,7 @@
    "run": "check",
    "steps": "Rare weapon and rare body armour: click a tile, change its number with `wheel` and by typing, press Escape in a box.",
    "proof": "Pictures: the number and the search follow; Escape keeps the old number (23e64583a) and the panel open.",
-   "needs": "23e64583a merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -541,7 +541,7 @@
    "run": "filter",
    "steps": "Open; change one group's look, drag one currency to another step, add an own rule, move Strictness, Undo, Redo, Discard, Undo; switch profile and back.",
    "proof": "Pictures after each; `<kept>/loot/poe1|poe2/settings.json` and `history.json` hold what is on screen; in PoE 2 a right own rule isn't struck through.",
-   "needs": "451307295 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -555,7 +555,7 @@
    "run": "filter",
    "steps": "With the editor open: arrow keys, Enter, Ctrl + Z, Ctrl + Y, Ctrl + F and `/`, as its help lists them.",
    "proof": "One picture a key; `got` stays empty.",
-   "needs": "451307295 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -569,7 +569,7 @@
    "run": "filter",
    "steps": "Copy a rare, Alt + F; press each button once; Go to rule; again with a low level item; `drag` its edge; Alt + F with no item.",
    "proof": "Pictures: the card names the item's rule; Go to rule opens the editor at that tile; with no item it says to click into the game first.",
-   "needs": "451307295 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -583,7 +583,7 @@
    "run": "filter",
    "steps": "Ctrl + Space, type `strict`, Enter; type a currency's name, use its filter line.",
    "proof": "Picture of the rows; `settings.json` has the new step; the dock icon's picture shows it.",
-   "needs": "451307295 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -597,7 +597,7 @@
    "run": "filter",
    "steps": "Give it the build folder `testing/fixtures/pob` (`pob-poe2`), pick a build, open Bases; press the button that puts other bases on Never, Undo.",
    "proof": "Pictures: your bases marked; `settings.json` changes and goes back.",
-   "needs": "451307295 merged; PoE 1's live passive points aren't built",
+   "needs": "PoE 1's live passive points aren't built",
    "group": "b"
   },
   {
@@ -1263,7 +1263,7 @@
    "run": "settings",
    "steps": "Turn Tips off on Settings, hover icons and buttons, open the filter editor for the first time; on again.",
    "proof": "Pictures: no tips and no tour while off, both back when on, also after a restart.",
-   "needs": "native-spike-settings merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -1333,7 +1333,7 @@
    "run": "rig",
    "steps": "Stand-in in front, `chat text` from a tool's page; ten lines close together; one with another program in front.",
    "proof": "`got`: all ten, whole and in order, once; the last one isn't typed and the page is told.",
-   "needs": "04f0fd095 merged for lines close together",
+   "needs": "",
    "group": "b"
   },
   {
@@ -1347,7 +1347,7 @@
    "run": "rig",
    "steps": "Each tool's own key opens and shuts it; Campaign and Lab (PoE 1) keys in play.",
    "proof": "Log `tools: … opens`; pictures: the card stays open until the same key.",
-   "needs": "4d4a15ebd merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -1473,7 +1473,7 @@
    "run": "dock",
    "steps": "Campaign card whole: Step done, character switch, gems. Right-click an item's name, Copy name. PoE 1: Log a kill.",
    "proof": "Pictures; clipboard holds the name; `js`: the kill's form is open.",
-   "needs": "4d4a15ebd merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -1501,7 +1501,7 @@
    "run": "dock",
    "steps": "Press Show me on each line, then Dismiss all.",
    "proof": "The named tool is open at the spot (`js` or picture); the icon is gone and stays gone after a restart.",
-   "needs": "418rx4 merged for the scroll and flash",
+   "needs": "",
    "group": "b"
   },
   {
@@ -1582,7 +1582,7 @@
    "run": "dock",
    "steps": "Hover, pick a level, wheel one step, Rebuild; start again already in a map.",
    "proof": "Pictures; `<kept>/loot/…/settings.json` has the level; Rebuild says what it did; the icon is there at once.",
-   "needs": "4d4a15ebd and 451307295 merged",
+   "needs": "",
    "group": "b"
   },
   {
@@ -1596,7 +1596,7 @@
    "run": "dock",
    "steps": "Hover a name that's cut off on a shelf and in All tools.",
    "proof": "Picture: the whole name.",
-   "needs": "not built (toolbar thread)",
+   "needs": "",
    "group": "b"
   },
   {
