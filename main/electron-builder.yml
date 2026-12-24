@@ -39,8 +39,10 @@ files:
   - from: "dist"
     to: "."
     filter: ["main.js", "vision.js", "picture.js"]
+  # Not the languages only 1.330.47 and older read, from master (handbook/decisions.md, "Data").
   - from: "../renderer/dist"
     to: "."
+    filter: ["**/*", "!data/ru/**", "!data/ko/**", "!data/cmn-Hant/**"]
   # Our two native addons (main/native): only the Windows binaries ship.
   - from: "native"
     to: "native"
