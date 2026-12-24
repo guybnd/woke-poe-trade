@@ -215,6 +215,76 @@ describe.each([
     expect(count('search')).toBe(1)
   })
 
+  it('Try again with Bulk on: a page given up on is the last one asked, and leaving stops it', async () => {
+    site.silent = ({ kind }) => kind === 'fetch'
+    mounted = mountSetup(TradeListing, inNewLeague(props))
+    mounted.state.execSearch(true)
+    await pass(30)
+    site.silent = ({ kind }, nth) => kind === 'fetch' && nth >= 4
+    mounted.state.tryAgain()
+    await pass(60)
+    expect(mounted.state).toMatchObject({ loadedCount: 10, moreFailed: "Trade site didn't answer", fetching: false })
+    expect(count('fetch')).toBe(4)
+
+    site.silent = () => false
+    mounted.state.tryAgain()
+    await pass(0.2)
+    mounted.unmount()
+    const sent = site.asked.length
+    await pass(20)
+    expect(site.asked.length).toBe(sent)
+    mounted = mountSetup(TradeListing, inNewLeague(props))
+  })
+
+  it('Try again that has to wait for the rate limit loads nothing more of the older listings', async () => {
+    await search()
+    await pass(3)
+    const { RateLimiter } = await import('@/web/price-check/trade/RateLimiter')
+    mounted.state.toggleBulk()
+    await pass(0.1)
+    site.silent = () => true
+    mounted.props.filters = inNewLeague(props).filters
+    await nextTick()
+    mounted.state.execSearch(true)
+    await pass(21)
+    expect(mounted.state).toMatchObject({ noAnswer: true, limitOld: true })
+    const full = new RateLimiter(1, 60)
+    full.take()
+    limits.RATE_LIMIT_RULES.SEARCH.add(full)
+    site.silent = () => false
+    const sent = site.asked.length
+    mounted.state.tryAgain()
+    await pass(10)
+    expect(mounted.state.limitWait).not.toBeNull()
+    expect(site.asked.length).toBe(sent)
+  })
+
+  it('a page of the search before, given up on, leaves the new search and its Bulk alone', async () => {
+    site.silent = ({ kind }, nth) => kind === 'fetch' && nth === 2
+    await search()
+    await pass(19.3)
+    mounted.props.filters = inNewLeague(props).filters
+    await nextTick()
+    mounted.state.execSearch(true)
+    await pass(15)
+    expect(mounted.state).toMatchObject({ bulk: true, loadedCount: 100, noAnswer: false, moreFailed: null })
+  })
+
+  it('Pricier given up on: Bulk pressed meanwhile sends nothing after it', async () => {
+    await search()
+    await pass(3)
+    mounted.state.list.total = 500
+    site.silent = ({ kind }) => kind === 'search'
+    mounted.state.pricier()
+    await pass(1)
+    mounted.state.toggleBulk()
+    const sent = site.asked.length
+    await pass(40)
+    expect(site.asked.length).toBe(sent)
+    // Bulk hides them all: the row under the table says why.
+    expect(mounted.state).toMatchObject({ fetching: false, moreRow: true, moreFailed: "Trade site didn't answer" })
+  })
+
   it('a chip pressed while a page is on its way sends nothing once that page is given up on; the row under the table says why', async () => {
     site.silent = ({ kind }, nth) => kind === 'fetch' && nth === 2
     await search()

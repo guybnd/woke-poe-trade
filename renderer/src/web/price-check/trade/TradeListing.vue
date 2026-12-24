@@ -449,7 +449,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   const noAnswer = shallowRef(false)
   // The same for a later page, under the listings that did load.
   const pageNoAnswer = shallowRef(false)
-  // Requests the site never answered. More pages asked for before one of those aren't
+  // This search's requests the site never answered. More pages asked for before one of those aren't
   // sent after it: the player presses again.
   let givenUp = 0
   // The listings kept under either came from an earlier search of this item, not this one.
@@ -484,9 +484,15 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     leftToLoad.value = src ? Math.max(0, Math.min(src.result.length, API_FETCH_LIMIT) - fetched) : 0
   }
 
+  // Said under the listings, unless the strip over them says it.
+  function sayNoAnswer (): string {
+    if (!noAnswer.value) pageNoAnswer.value = true
+    return NO_ANSWER
+  }
+
   function readPage (_searchId: number, { id }: SearchResult, ids: string[], mostWait: number, isWanted = () => true) {
     return requestResults(id, ids, { accountName: AppConfig().accountName, tag: tagOf(), mostWait, afterWaiting: mostWait === NEXT_PAGE_WAIT_MS, isCurrent: () => _searchId === searchId && isWanted() })
-      .catch(err => { if (isNoAnswer(err)) givenUp += 1; throw err })
+      .catch(err => { if (isNoAnswer(err) && _searchId === searchId) givenUp += 1; throw err })
   }
 
   function fetchPage (_searchId: number, _searchResult: SearchResult, into: PricingResult[]) {
@@ -626,8 +632,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       if (_searchId === searchId) {
         const message = (err as Error).message
         if (isRateLimitError(message) || isNoAnswer(err)) {
-          if (isNoAnswer(err)) noAnswer.value = true
-          else limitWait.value = message
+          if (isNoAnswer(err)) { noAnswer.value = true; givenUp += 1 } else limitWait.value = message
           if (kept.result && kept.rows.length && !fetchResults.value.length && kept.item === item) {
             searchResult.value = kept.result
             fetchResults.value = kept.rows
@@ -660,7 +665,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     const run = pages.then(async (): Promise<string | null> => {
       const _searchResult = source
       if (_searchId !== searchId || !_searchResult || error.value) return null
-      if (givenUp !== before) return NO_ANSWER
+      if (givenUp !== before) return sayNoAnswer()
       const into = fetchResults.value
       fetching.value = true
       try {
@@ -672,7 +677,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         return null
       } catch (err) {
         if (_searchId !== searchId) return null
-        if (isNoAnswer(err) && into.length) pageNoAnswer.value = true
+        if (isNoAnswer(err)) return sayNoAnswer()
         return (err as Error).message
       } finally {
         if (_searchId === searchId) {
@@ -693,7 +698,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     const before = givenUp
     const run = pages.then(async (): Promise<string | null> => {
       if (_searchId !== searchId || !searchResult.value || error.value) return null
-      if (givenUp !== before) return NO_ANSWER
+      if (givenUp !== before) return sayNoAnswer()
       const into = fetchResults.value
       fetching.value = true
       try {
@@ -718,7 +723,10 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         }
         return null
       } catch (err) {
-        return _searchId === searchId ? (err as Error).message : null
+        if (_searchId !== searchId) return null
+        if (!isNoAnswer(err)) return (err as Error).message
+        givenUp += 1
+        return sayNoAnswer()
       } finally {
         if (_searchId === searchId) {
           fetching.value = false
@@ -1568,12 +1576,13 @@ export default defineComponent({
       limitWait,
       noAnswer,
       // Asks for what's missing: a search answered in the last few minutes isn't sent again.
-      tryAgain: async () => {
+      tryAgain: () => {
         bulkNext = bulkWanted
         holdVerdictHeight()
-        await search(props.filters, props.stats, true)
-        // A search still known keeps Bulk on by itself, but may have too few sellers.
-        if (bulk.value && !noAnswer.value) await loadMore(() => !bulk.value || enoughShown())
+        search(props.filters, props.stats, true)
+        // Bulk may need more pages. In line behind the search, so that it goes with it:
+        // when that gets no answer or has to wait, or another item is checked.
+        if (bulkWanted) loadMore(() => !bulk.value || limitWait.value != null || enoughShown())
       },
       NO_ANSWER,
       limitOld,
