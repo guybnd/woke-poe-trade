@@ -11,9 +11,9 @@ import { loadOwnTables } from '@/web/woke/loot-filter/own-lists'
 import { facts2 } from '@/web/woke/loot-filter/item-lists2'
 import { defaultWeights, normalizeWeights } from '@/web/woke/loot-filter/weight-settings'
 import type { TuningId } from '@/web/woke/loot-filter/tuning'
-import { loadGameData } from '../helpers/game-data'
-import { ownFilter } from '../helpers/own-filter'
-import { poe2Filter, setupPoe2Filter, teardownPoe2Filter } from '../helpers/poe2/poe2-filter'
+import { loadGameData } from '../../helpers/game-data'
+import { ownFilter } from '../../helpers/own-filter'
+import { poe2Filter, setupPoe2Filter, teardownPoe2Filter } from '../../helpers/poe2/poe2-filter'
 
 const LEVELS = ['0-SOFT', '1-REGULAR', '2-SEMI-STRICT', '3-STRICT', '4-VERY-STRICT', '5-UBER-STRICT', '6-UBER-PLUS-STRICT']
 const TUNINGS: TuningId[] = ['std', 'woke']
