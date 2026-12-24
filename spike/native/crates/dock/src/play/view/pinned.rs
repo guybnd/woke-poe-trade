@@ -68,7 +68,7 @@ impl Play {
                 .child(canvas(move |b, w, cx| if Some(b.size) != was.map(|b| b.size) { let me = me.clone(); w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); }) }, |_, _, _, _| ()).absolute().size_full())
                 .child(head)
                 .child(div().id("pin-body").min_h_0().overflow_y_scroll().children(own).child(self.inside(id, z, cx)).children(more))
-                .on_hover(cx.listener(move |this, on: &bool, _, cx| this.hover(Spot::Pin(id), *on, cx)))
+                .on_hover(cx.listener(move |this, _, w, cx| { let at = w.mouse_position(); this.on_card(id, at, cx) }))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         ).into_any_element())
     }
