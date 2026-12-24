@@ -8,6 +8,7 @@ use gpui::{AnyElement, Div, Stateful, div, prelude::*, px, relative};
 use serde::Deserialize;
 use serde_json::Value;
 use woke_ui::look::tall;
+use woke_ui::places::Placed as _;
 use woke_ui::theme::*;
 use crate::{DIM, FAINT};
 use woke_ui::widgets::tip;
@@ -104,7 +105,7 @@ impl Tool for LootFilter {
         let ghost = |id: &'static str, act: &str, arg: &str| ink.does(ink.row(6.).flex_none().h(tall(22. * ink.z)).px(ink.px(7.)).rounded(px(2.)).label(ink.px(13.)).text_color(DIM), id, act, arg).hover(|s| s.text_color(FG));
         let main = |id: &'static str, act: &str, arg: &str, off: bool| {
             let d = ink.row(6.).flex_none().h(tall(24. * ink.z)).px(ink.px(7.)).label(ink.px(13.)).text_color(GOLD_HI).bg(BEVEL_PRIMARY).border_1().border_color(FRAME_LIT).rounded(px(2.)).shadow(bevel_shadow());
-            if off { d.id(id).opacity(0.5) } else { ink.does(d, id, act, arg) }
+            if off { d.placed(id).opacity(0.5) } else { ink.does(d, id, act, arg) }
         };
         let row = || ink.row(8.).whitespace_nowrap();
         let mut d = ink.col(5.).px(ink.px(12.)).pt(ink.px(6.)).pb(ink.px(8.));
@@ -112,7 +113,7 @@ impl Tool for LootFilter {
             let now = self.level();
             let keys: Vec<String> = [("sampleHotkey", "On an item: the rule that shows or hides it"), ("looserHotkey", "Looser"), ("stricterHotkey", "Stricter"), ("", "Over the levels: step through them"), ("reloadHotkey", "Reload it in game"), ("editorHotkey", "Editor")]
                 .into_iter().filter_map(|(k, words)| Some(format!("{}: {words}", if k.is_empty() { "Wheel".into() } else { key(k)? }))).collect();
-            d = d.child(row().min_h(ink.px(26.)).child(div().text_size(ink.px(15.)).child(NAMES[now]))
+            d = d.child(row().min_h(ink.px(26.)).child(div().text_size(ink.px(15.)).child(NAMES[now]).children(woke_ui::places::word(|| NAMES[now])))
                 .child(small().text_color(FAINT).child(if !s.auto { "manual" } else if s.paused { "auto paused" } else { "auto" })).child(div().flex_1())
                 .children((s.auto && s.paused).then(|| ghost("auto", "auto", "").child("Back to auto").tooltip(tip("Let your map tier pick the strictness again"))))
                 .child(ink.help("filter-keys", &keys.join("\n"))));
@@ -138,7 +139,7 @@ impl Tool for LootFilter {
             d = d.child(ink.col(6.).p(ink.px(8.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(ACCENT_SOFT).child(small().child(words))
                 .child(row().child(main("reload", "reload", "", false).child("Reload now")).children(key("reloadHotkey").map(|k| ink.row(4.).text_size(ink.px(11.5)).text_color(DIM).child("or press").child(ink.keys(&k))))));
         }
-        d = d.children(s.notes.iter().map(|n| small().when(n.warn, |d| d.text_color(WARN)).child(n.text.clone())));
+        d = d.children(s.notes.iter().map(|n| small().when(n.warn, |d| d.text_color(WARN)).child(n.text.clone()).children(woke_ui::places::word(|| n.text.clone()))));
         if self.has("prices-file") { d = d.child(row().child(main("rebuild", "rebuild", "", s.saving).child(s.league.as_ref().map_or("Rebuild".into(), |l| format!("Rebuild for {l}")))).child(ghost("league", "league", "").child("Other league"))) }
         if self.has("noapp") { d = d.child(row().child(main("back", "reload", "", false).child("Switch back"))) }
         if self.has("update-waits") { d = d.child(row().child(main("save", "save", "", s.saving).child(if s.via_chat { "Save + reload" } else { "Save" })).child(ghost("unsaved", "open", "changes").child("Open editor"))) }

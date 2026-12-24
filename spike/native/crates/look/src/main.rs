@@ -1,7 +1,8 @@
 //! One of the app's windows on its own, to see it while working on it:
 //! `woke-look <price|filter|card|dock|notes> [poe1|poe2] [item]`. The item is a file
 //! of testing/fixtures/items (poe2 for PoE 2), or a path. Saved prices, no network, and
-//! nothing of the real app's settings or filters. look.sh drives it.
+//! nothing of the real app's settings or filters. look.sh drives it. With LOOK_WHERE set it
+//! says where everything is, as the app does for a test (`overlay where`).
 mod filter;
 
 use gpui::*;
@@ -29,7 +30,7 @@ struct Stage(AnyView, Option<Pixels>, f32);
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let view = div().h_full().child(woke_ui::look::window(self.2, self.0.clone()));
-        div().size_full().bg(rgb(0x30363c)).text_color(woke_ui::theme::FG).font_family("Inter").child(match self.1 { Some(w) => view.w(w), None => view.w_full() })
+        div().size_full().bg(rgb(0x30363c)).text_color(woke_ui::theme::FG).font_family("Inter").child(match self.1 { Some(w) => view.w(w), None => view.w_full() }).children(woke_ui::places::told())
     }
 }
 
@@ -73,7 +74,8 @@ fn dock(ask: &Ask, window: &mut Window, cx: &mut App) -> AnyView {
 fn notes(ask: &Ask, cx: &mut App) -> AnyView {
     use woke_dock::play::notes::{Own, Place};
     let game = if ask.poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 };
-    let s = woke_settings::Settings::new(game, woke_settings::Book::of(game).default.clone());
+    let mut s = woke_settings::Settings::new(game, woke_settings::Book::of(game).default.clone());
+    s.value["woke"]["setupDone"] = true.into();
     cx.new(|cx| {
         let mut p = woke_dock::play::Play::new(Rc::new(RefCell::new(s)), 0., cx);
         p.state(true, true, false, cx);
@@ -116,6 +118,7 @@ fn main() {
     let (w, h, inner) = if what == "dock" || what == "notes" { (w, h, inner) } else { (w * zoom, h * zoom, inner.map(|v| v * zoom)) };
     gpui_platform::application().run(move |cx| {
         woke_ui::init(assets.as_ref(), cx);
+        if std::env::var_os("LOOK_WHERE").is_some() { woke_ui::places::on() }
         woke_ui::look::set(look, cx);
         cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(w), px(h))))),
