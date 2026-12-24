@@ -114,9 +114,11 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
     }
 }
 
+/// The arrows and the block above them, not the number pad's: with Shift held Windows would let go of it for those.
+fn side(k: VIRTUAL_KEY) -> KEYBD_EVENT_FLAGS { if matches!(k, VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN | VK_HOME | VK_END | VK_PRIOR | VK_NEXT | VK_INSERT | VK_DELETE) { KEYEVENTF_EXTENDEDKEY } else { Default::default() } }
 fn press(keys: &[(VIRTUAL_KEY, bool)]) {
     let list: Vec<INPUT> = keys.iter().map(|(k, down)| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT {
-        wVk: *k, wScan: unsafe { MapVirtualKeyW(k.0 as u32, MAPVK_VK_TO_VSC) } as u16, dwFlags: if *down { Default::default() } else { KEYEVENTF_KEYUP }, time: 0, dwExtraInfo: 0,
+        wVk: *k, wScan: unsafe { MapVirtualKeyW(k.0 as u32, MAPVK_VK_TO_VSC) } as u16, dwFlags: if *down { side(*k) } else { side(*k) | KEYEVENTF_KEYUP }, time: 0, dwExtraInfo: 0,
     } } }).collect();
     unsafe { SendInput(&list, size_of::<INPUT>() as i32) };
 }
@@ -853,37 +855,72 @@ fn family(app: u32) -> Vec<u32> {
     ours
 }
 
+/// A key by its name: a letter or number, or one of these. None for any other name.
+fn named(name: &str) -> Option<VIRTUAL_KEY> {
+    Some(match name {
+        "Tab" => VK_TAB, "Delete" => VK_DELETE, "Insert" => VK_INSERT, "Home" => VK_HOME, "End" => VK_END, "PageUp" => VK_PRIOR, "PageDown" => VK_NEXT,
+        "Up" => VK_UP, "Down" => VK_DOWN, "Left" => VK_LEFT, "Right" => VK_RIGHT, "Plus" => VK_OEM_PLUS, "Minus" => VK_OEM_MINUS,
+        "Shift" => VK_SHIFT, "Ctrl" => VK_CONTROL, "Alt" => VK_MENU, "Space" => VK_SPACE, "Escape" => VK_ESCAPE, "Enter" => VK_RETURN, "Back" => VK_BACK, "[" => VIRTUAL_KEY(0xDB), "]" => VIRTUAL_KEY(0xDD),
+        k if k.len() == 1 && k.as_bytes()[0].is_ascii_alphanumeric() => VIRTUAL_KEY(k.as_bytes()[0].to_ascii_uppercase() as u16),
+        k => VIRTUAL_KEY(VK_F1.0 - 1 + k.strip_prefix('F')?.parse::<u16>().ok().filter(|n| (1..=12).contains(n))?),
+    })
+}
+/// The keys that make a letter or sign on this PC's keyboard, in the order they go down.
+fn typed(c: char) -> Option<Vec<VIRTUAL_KEY>> {
+    let mut two = [0; 2];
+    let [one] = c.encode_utf16(&mut two) else { return None };
+    let n = unsafe { VkKeyScanW(*one) } as u16;
+    let (key, with) = (n & 255, n >> 8);
+    (n != u16::MAX && with < 8).then(|| [(1, VK_SHIFT), (2, VK_CONTROL), (4, VK_MENU)].into_iter().filter(|(bit, _)| with & bit != 0).map(|(_, k)| k).chain([VIRTUAL_KEY(key)]).collect())
+}
+/// Hotkeys another program has: this one, for the app to find them taken.
+fn take(chord: &str, n: i32) -> Result<(), String> {
+    let (mut with, mut last) = (MOD_NOREPEAT, None);
+    for k in chord.split('+') { match k { "Ctrl" => with |= MOD_CONTROL, "Alt" => with |= MOD_ALT, "Shift" => with |= MOD_SHIFT, k => last = named(k) } }
+    let last = last.ok_or_else(|| format!("no key {chord}"))?;
+    unsafe { RegisterHotKey(None, n, with, last.0 as u32) }.map_err(|e| e.message())
+}
+
 /// "key Shift+Space", "type map", "click 10 20", "move 10 20", "wheel -120", "drag 1 2 3 4",
 /// "shot name", "front", "got", "memory", "item <file>", "quit". "leave" shuts the game's
 /// window, "enter <title>" opens one, "sound 1500" is the loudest the app and its browsers were
-/// for that long, 0 to 1000, or "none" with nothing to play on.
-fn drive(shots: &str, app: u32) {
+/// for that long, 0 to 1000, or "none" with nothing to play on. "take Ctrl+Alt+J" is another program that
+/// has that hotkey, "give" lets go of them all. "end" has the app quit as its menu does and says whether it
+/// did. A key by a name it doesn't know: "?? <name>", and nothing is pressed.
+fn drive(shots: &str, child: &mut Kill, mut tell: std::process::ChildStdin, mut taken: i32) {
+    let app = child.0.id();
     let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
     let mouse = |flags, data: i32| { let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, mouseData: data as u32, ..Default::default() } } }; unsafe { SendInput(&[one], size_of::<INPUT>() as i32) }; };
     let go = |x: i32, y: i32| { unsafe { let _ = SetCursorPos(x, y); } nudge(1, 0); wait(60) };
-    let key = |name: &str| match name {
-        "Tab" => VK_TAB, "Delete" => VK_DELETE, "Home" => VK_HOME, "End" => VK_END, "+" => VK_OEM_PLUS, "Plus" => VK_OEM_PLUS, "Minus" => VK_OEM_MINUS,
-        "Shift" => VK_SHIFT, "Ctrl" => VK_CONTROL, "Alt" => VK_MENU, "Space" => VK_SPACE, "Escape" => VK_ESCAPE, "Enter" => VK_RETURN, "Back" => VK_BACK, "F5" => VK_F5, "F8" => VK_F8, "[" => VIRTUAL_KEY(0xDB), "]" => VIRTUAL_KEY(0xDD),
-        k => VIRTUAL_KEY(k.as_bytes().first().copied().unwrap_or(b'?').to_ascii_uppercase() as u16),
-    };
     for line in std::io::stdin().lines().map_while(Result::ok) {
         let (what, rest) = line.split_once(' ').unwrap_or((&line, ""));
         let n: Vec<i32> = rest.split(' ').filter_map(|v| v.parse().ok()).collect();
         let mut told = String::new();
         match what {
             "key" => {
-                let keys: Vec<_> = rest.split('+').map(key).collect();
+                let Some(keys) = rest.split('+').map(named).collect::<Option<Vec<_>>>() else { println!("did key ?? {rest}"); continue };
                 press(&keys.iter().map(|k| (*k, true)).collect::<Vec<_>>());
                 wait(40);
                 press(&keys.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
             }
-            "type" => for c in rest.chars() { let k = if c == ' ' { VK_SPACE } else { key(&c.to_string()) }; press(&[(k, true), (k, false)]); wait(30) },
+            "type" => {
+                let Some(all) = rest.chars().map(typed).collect::<Option<Vec<_>>>() else { println!("did type ?? {rest}"); continue };
+                for keys in all { press(&keys.iter().map(|k| (*k, true)).chain(keys.iter().rev().map(|k| (*k, false))).collect::<Vec<_>>()); wait(30) }
+            }
             "click" => { go(n[0], n[1]); mouse(MOUSEEVENTF_LEFTDOWN, 0); wait(40); mouse(MOUSEEVENTF_LEFTUP, 0) }
             "move" => go(n[0], n[1]),
             "right" => { go(n[0], n[1]); mouse(MOUSEEVENTF_RIGHTDOWN, 0); wait(40); mouse(MOUSEEVENTF_RIGHTUP, 0) }
             "back" => { mouse(MOUSEEVENTF_XDOWN, 1); wait(40); mouse(MOUSEEVENTF_XUP, 1) }
-            "down" => press(&[(key(rest), true)]),
-            "up" => press(&[(key(rest), false)]),
+            "down" | "up" => match named(rest) { Some(k) => press(&[(k, what == "down")]), None => told = format!("?? {rest}") },
+            "take" => { taken += 1; told = take(rest, taken).err().unwrap_or("true".into()) }
+            "give" => for n in 1..=std::mem::take(&mut taken) { let _ = unsafe { UnregisterHotKey(None, n) }; },
+            "end" => {
+                use std::io::Write;
+                let _ = writeln!(tell, "quit").and_then(|_| tell.flush());
+                let from = Instant::now();
+                while matches!(child.0.try_wait(), Ok(None)) && from.elapsed() < Duration::from_secs(12) { wait(50) }
+                told = matches!(child.0.try_wait(), Ok(Some(_))).to_string()
+            }
             "wheel" => mouse(MOUSEEVENTF_WHEEL, n[0]),
             "drag" => {
                 go(n[0], n[1]);
@@ -1091,6 +1128,11 @@ fn main() {
         std::fs::create_dir_all(&home).unwrap();
         run.env("WOKE_TEST_HOME", home);
     }
+    // Hotkeys that are gone before the app asks for them: "Ctrl+Alt+J,Ctrl+D".
+    let mut taken = 0;
+    for k in std::env::var("PRESS_TAKE").unwrap_or_default().split(',').filter(|k| !k.is_empty()) { taken += 1; println!("taken {k}: {:?}", take(k, taken)) }
+    // Only driven has the app words of ours to read: else it may share the input this one reads.
+    if word == "drive" { run.stdin(Stdio::piped()); }
     let mut app = Kill(run.args(&a[cut + 2..]).stdout(Stdio::piped()).spawn().expect("app"));
     let pid = app.0.id();
     let (line, lines) = mpsc::channel();
@@ -1118,7 +1160,8 @@ fn main() {
     // Steps from another program, one a line, answered with one line each.
     if word == "drive" {
         std::thread::sleep(Duration::from_millis(wait));
-        drive(&shots, pid);
+        let tell = app.0.stdin.take().expect("its input");
+        drive(&shots, &mut app, tell, taken);
         drop(app);
         return
     }

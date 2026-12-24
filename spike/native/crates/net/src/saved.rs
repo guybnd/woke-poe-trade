@@ -33,9 +33,27 @@ impl Saved {
         }
         let folder = format!("http/{}{path}", req.host);
         let any = format!("{}/_any", folder.rsplit_once('/')?.0);
+        // PoE 2's price lists are one address, told apart by their type alone.
+        let kind = req.path.split_once('?').and_then(|q| q.1.split('&').find_map(|p| p.strip_prefix("type="))).filter(|t| t.bytes().all(|b| b.is_ascii_alphanumeric()));
+        if let Some(had) = kind.and_then(|t| self.read(&format!("{folder}/{t}.json"))) { return Some(had) }
         let post = if req.body.is_some() { ".post" } else { "" };
         [format!("{folder}{post}.json"), format!("{any}{post}.json")].iter().find_map(|f| self.read(f))
     }
+}
+
+#[cfg(test)]
+#[test]
+fn a_price_list_by_its_type_comes_first() {
+    let dir = std::env::temp_dir().join(format!("woke-saved-{}", std::process::id()));
+    let at = dir.join("http/poe.ninja/poe2/api/economy/exchange/current/overview");
+    std::fs::create_dir_all(&at).unwrap();
+    std::fs::write(at.join("Runes.json"), "2").unwrap();
+    let get = |s: &Saved, t: &str| s.answer(&Request::get("poe.ninja", format!("/poe2/api/economy/exchange/current/overview?league=X&type={t}")));
+    let s = Saved(dir.clone());
+    assert_eq!((get(&s, "Runes"), get(&s, "Currency"), get(&s, "../../x")), (Some(json!(2)), None, None));
+    std::fs::write(at.with_extension("json"), "1").unwrap();
+    assert_eq!((get(&s, "Runes"), get(&s, "Currency")), (Some(json!(2)), Some(json!(1))));
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 impl Transport for Saved {

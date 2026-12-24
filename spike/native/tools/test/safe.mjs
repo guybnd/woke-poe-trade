@@ -6,9 +6,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 // `import` reads the settings today's app has on this PC, `filter-in-game` writes
-// to Path of Exile's own folder. Each stays shut until the app has variables that
+// to Path of Exile's own folder, `desktop` starts the app as a player does. Each stays shut until the app has variables that
 // put a made-up folder in place of the real one: name them here then.
-export const BLOCKED = { import: null, 'filter-in-game': null }
+export const BLOCKED = { import: null, 'filter-in-game': null, desktop: null }
 const REAL_TITLES = ['path of exile', 'path of exile 2']
 
 const low = p => (process.platform === 'win32' ? p.toLowerCase() : p)
