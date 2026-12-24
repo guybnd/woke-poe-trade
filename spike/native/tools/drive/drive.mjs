@@ -1,12 +1,19 @@
 // Drives the native app over the stand-in game: keys and clicks by press.exe, looks into the page by its debug port.
+import fs from 'node:fs'
+import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
+// tools/test/ gives the folders and the app by DRIVE_...; without those it's the laptop's checkout.
+const GIVEN = process.env.DRIVE_KEPT ? process.env : null
 export const sleep = ms => new Promise(r => setTimeout(r, ms))
 export async function start({ game, kept, shots, port = 9555, args = [], wait = 5000, today = null, exe = 'C:/GitHub/woke/wt/native-app/spike/native/target/release/' }) {
   const title = `Woke window test ${game}`, R = 'C:\\GitHub\\woke\\wt\\native-app\\'
-  const env = { ...process.env, WOKE_NATIVE_DATA: R + 'renderer\\public', WOKE_NATIVE_PAGE: R + 'renderer\\dist', WOKE_NATIVE_ASSETS: R + 'spike\\native\\out\\assets', WOKE_NATIVE_KEPT: kept, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }
+  if (GIVEN) { kept = GIVEN.DRIVE_KEPT; shots = GIVEN.DRIVE_SHOTS }
+  const env = GIVEN ? { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` } : { ...process.env, WOKE_NATIVE_DATA: R + 'renderer\\public', WOKE_NATIVE_PAGE: R + 'renderer\\dist', WOKE_NATIVE_ASSETS: R + 'spike\\native\\out\\assets', WOKE_NATIVE_KEPT: kept, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }
+  // A made-up user, for the native app's rule about tests.
+  if (!env.WOKE_TEST_HOME && env.WOKE_NATIVE_KEPT) { env.WOKE_TEST_HOME = path.resolve(kept, 'user'); fs.mkdirSync(env.WOKE_TEST_HOME, { recursive: true }) }
   if (today) { delete env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS; env.WOKE_USER_DATA = today.profile }
-  const p = spawn(exe + 'examples/press.exe', [title, `C:/GitHub/woke/wt/native-spike/spike/native/out/kit/items/poe${game}`, shots, 'drive', String(wait), '--', ...(today ? [today.exe, '--no-updates', `--remote-debugging-port=${port}`] : [exe + 'woke-app.exe', '--log', '--title', title]), ...args], { env, stdio: ['pipe', 'pipe', 'inherit'] })
+  const p = spawn(GIVEN?.DRIVE_PRESS ?? exe + 'examples/press.exe', [title, GIVEN?.DRIVE_ITEMS ?? `C:/GitHub/woke/wt/native-spike/spike/native/out/kit/items/poe${game}`, shots, 'drive', String(wait), '--', ...(GIVEN ? process.argv.slice(3) : today ? [today.exe, '--no-updates', `--remote-debugging-port=${port}`] : [exe + 'woke-app.exe', '--log', '--title', title]), ...args], { env, stdio: ['pipe', 'pipe', 'inherit'] })
   const log = [], waiting = []; let n = 0
   createInterface({ input: p.stdout }).on('line', l => { if (l.startsWith('did ')) waiting.shift()?.(l.split(' ').slice(2).join(' ')); else { log.push(l); if (process.env.LOUD) console.log(l) } })
   p.on('exit', c => { log.push('exit ' + c); while (waiting.length) waiting.shift()('gone') })

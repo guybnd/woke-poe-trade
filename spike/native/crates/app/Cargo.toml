@@ -46,3 +46,4 @@ shots = ["dep:image", "gpui/test-support", "gpui_platform/test-support"]
 
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["png"] }
+windows = { version = "0.62", features = ["Win32_System_Console", "Win32_System_JobObjects"] }

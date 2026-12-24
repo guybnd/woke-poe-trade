@@ -1,0 +1,61 @@
+# One command that tests the native app on Windows
+
+    node tools/test/run.mjs
+
+From `spike/native`, with Path of Exile, today's app and the native app closed. It
+plays every part in PoE 1, then in PoE 2, over a stand-in game. It takes the
+keyboard and the mouse: leave the PC alone meanwhile, unlocked. Ctrl+C ends it at
+any moment; what was done so far is written down.
+
+| | |
+|---|---|
+| `--failed` | only what failed or wasn't reached last time, each with a fresh start |
+| `--only game-lines,item-keys` | these parts, each with a fresh start |
+| `--game 1` | one game |
+| `--list` | every part, what its PASS shows and what it doesn't |
+| `--live` | also what asks the real internet. No part does yet |
+| `--app <folder>` | the programs from another folder than `target/release` |
+
+## Build first
+
+In Git Bash, from `spike/native`, with `renderer/dist` and `out/assets` there:
+
+    source env.sh
+    cargo build --release -p woke-app --bin woke-app --example acts --example press --example guard
+
+## What comes out
+
+`out/test/<date-time>/`: send that folder back whole. `summary.md` is for reading,
+`results.json` for programs, `logs/` has all the app said, `pictures/` the screen
+at each failure, `files/` pictures the parts made. A line for each part:
+
+- **PASS**: all it checked held.
+- **FAIL**: something didn't. Its picture and the log around it are in the summary.
+- **REFUSED**: the app found a real folder in its settings for a test and stopped
+  itself. A mistake in this script; the whole run stops.
+- **UNPROVEN**: it ran, but that doesn't show that the thing works.
+- **NOT REACHED**: it couldn't get to it. Counts as not passed.
+- **NOT WRITTEN**: on `windows-list.json`, with no script yet.
+
+It ends with 0 if all is well, 1 if not, 2 if it never started.
+
+## What it keeps its hands off
+
+- Each start of the app has a folder and a made-up user of its own under
+  `out/test/data`, `--title`, and is offline. It refuses to start otherwise.
+- The runs `import` and `filter-in-game` are shut by name (`safe.mjs`).
+- Names, sizes and times in today's app's settings, the native app's own folder,
+  Guy's login folder and both games' documents are compared after every start. Any
+  change fails the whole run.
+- `guard.exe` holds every program it starts: they end with it, held keys are let
+  go and the clipboard is put back, also when the script is killed.
+
+## A new part
+
+In `parts/`: an area has `open(ctx, parts)`, which starts the app through
+`ctx.start`, and parts with `id`, `limit`, `proves: { shows, not }` and `run`. Parts
+of an area share one start. `run` answers `rested` once nothing of ours is open,
+the game is in front, no key is down and the clipboard is set; anything else gives
+the next part a fresh start. The runner's own tests need no Windows:
+
+    node --test tools/test/*.test.mjs
