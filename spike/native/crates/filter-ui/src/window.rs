@@ -24,7 +24,7 @@ use woke_ui::widgets::{picture, shaded, tip};
 /// 68rem wide; as tall as 85% of the game's window, at most this.
 pub const SIZE: (f32, f32) = (1088., 860.);
 
-pub enum EditorEvent { Close }
+pub enum EditorEvent { Close, /** The mouse went down on the title bar: whoever shows the window moves it. */ Bar(gpui::MouseDownEvent) }
 pub struct Editor {
     p: PageCx,
     pages: HashMap<(Tab, Loot), AnyView>,
@@ -194,7 +194,8 @@ impl Render for Editor {
                 art::title_bar(w, set, bar);
                 art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
             }).absolute().size_full())
-            .child(div().absolute().top_0().left_0().right_0().h(px(40.)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Loot filter".into())))
+            .child(div().absolute().top_0().left_0().right_0().h(px(40.)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Loot filter".into()))
+                .on_mouse_down(MouseButton::Left, cx.listener(|_, e: &gpui::MouseDownEvent, _, cx| cx.emit(EditorEvent::Bar(e.clone())))))
             .child(div().absolute().top_0().right(px(64.)).h(px(40.)).flex().items_center().gap(px(8.)).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))
             .child(div().id("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(close))
             .child(tour::mark("window")).child(self.tour.clone())

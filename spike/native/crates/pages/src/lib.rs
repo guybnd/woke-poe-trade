@@ -13,7 +13,7 @@ pub mod log;
 pub mod perf;
 pub mod reports;
 pub mod sites;
-mod time;
+pub mod time;
 mod updates;
 mod web;
 #[cfg(windows)]
@@ -32,6 +32,10 @@ use std::time::Duration;
 use web::Fetch;
 use woke_net::client::{Asker, Trade};
 use woke_net::http::Request;
+
+/// The windows that open now: today's tests of each pass on this side.
+pub const READY: [&str; 13] = ["woke-regex-library", "woke-trade-searches", "woke-lab-gems", "woke-boss-runs", "woke-disenchant", "woke-soul-cores",
+    "woke-wickerman", "woke-scrying", "woke-challenges", "woke-map-mods", "woke-scarab-flip", "woke-watchers-eye", "woke-megalo"];
 
 /// A name no real site can have.
 pub const SITE: &str = "https://woke.invalid";
@@ -79,6 +83,8 @@ pub struct Options {
     pub config: Arc<dyn Fn() -> Value + Send + Sync>,
     /// "Ask about crashes" in Settings.
     pub ask_about_crashes: Box<dyn Fn() -> bool + Send + Sync>,
+    /// The app's own log, so its lines and the pages' are one. None: the pages' alone.
+    pub log: Option<Arc<Log>>,
 }
 /// `/config` without the settings crate. `contents`: the settings file's text.
 pub fn config(version: &str, contents: Option<&str>) -> Value { json!({ "version": version, "updater": updates::state(), "contents": contents, "configNotice": null }) }
@@ -117,6 +123,8 @@ pub enum Said {
     /// Give these to `Hover::zones`.
     Zones(Value),
     Site(sites::Site),
+    /// What the dock's icons show while you play, and their cards.
+    Dock(Value),
 }
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -148,7 +156,7 @@ fn lane(op: &str) -> Option<&'static str> {
 
 impl Pages {
     pub fn new(o: Options, say: Say) -> Arc<Pages> {
-        let log = Arc::new(Log::new(say.clone()));
+        let log = o.log.clone().unwrap_or_else(|| Arc::new(Log::new(say.clone())));
         let ask = std::sync::Arc::new(o.ask_about_crashes);
         let reports = Arc::new(Reports::new(&o.kept, o.poe2, o.version.clone(), o.desk.clone(), log.clone(), Box::new(move || ask())));
         let http = o.http.clone();
@@ -242,6 +250,7 @@ impl Pages {
             "OVERLAY->MAIN::focus-game" => Said::ToGame,
             "OVERLAY->MAIN::woke-open-overlay" => Said::OpenOverlay,
             "OVERLAY->MAIN::woke-hover-zones" => Said::Zones(p),
+            "OVERLAY->MAIN::woke-dock" => Said::Dock(p),
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
             "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),
             "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(|c| Some((serde_json::from_str(c).ok()?, c.to_string()))) {
@@ -334,12 +343,21 @@ impl Pages {
             "update-check" => updates::check(&self.fetch, &self.o.version),
             "rollback-state" | "rollback-start" | "rollback-cancel" | "rollback-undo-skip" => updates::rollback(&self.o.version),
             "perf-stats" => self.perf.snapshot(),
+            "game-filter" => {
+                let files = self.parts().iter().find_map(|p| p.answer("game-files", &Value::Null)).and_then(Result::ok).unwrap_or_default();
+                game_filter(files["config"].as_str().and_then(|f| std::fs::read(f).ok()).map(|b| String::from_utf8_lossy(&b).into_owned()).as_deref())
+            }
             // Until the crate that owns them is joined: what a page can start with.
             "game" => json!({ "game": if self.o.poe2 { "poe2" } else { "poe1" }, "choice": "auto" }),
             "draw-mode" => json!({ "gpu": true }),
             "personal-flag" => json!({ "on": false, "forced": false, "unlocked": false, "signedIn": false }),
             "hotkey-failures" => json!({ "failed": [] }),
             "game-binds" => json!([]),
+            "path-stat" => {
+                let at = args["path"].as_str().map(str::trim).filter(|p| !p.is_empty()).and_then(|p| std::fs::metadata(p).ok());
+                let modified = at.as_ref().and_then(|m| m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs_f64() * 1000.);
+                json!({ "exists": at.is_some(), "isDir": at.is_some_and(|m| m.is_dir()), "modified": modified })
+            }
             _ => return None,
         }))
     }
@@ -353,6 +371,23 @@ impl Pages {
         drop(count);
         self.parts().iter().fold(!late.timed_out(), |ok, p| p.flush(until.saturating_duration_since(std::time::Instant::now())) && ok)
     }
+}
+
+/// The loot filter the game itself has selected, from its settings file, and
+/// whether it loaded: null when it doesn't say.
+fn game_filter(ini: Option<&str>) -> Value {
+    let mut section = "";
+    let (mut name, mut raw) = (None, None);
+    for l in ini.unwrap_or("").trim_start_matches('\u{feff}').lines().map(str::trim) {
+        if let Some(s) = l.strip_prefix('[').and_then(|s| s.strip_suffix(']')) { section = s; continue }
+        let Some((k, v)) = l.split_once('=').filter(|_| section == "UI") else { continue };
+        let v = v.trim().trim_matches('"');
+        match k.trim() { "item_filter" => name = Some(v).filter(|v| !v.is_empty()), "item_filter_loaded_successfully" => raw = Some(v), _ => {} }
+    }
+    // It may write the name with or without its ending, in another case.
+    let stem = |s: &str| { let s = s.to_lowercase(); s.strip_suffix(".filter").map(str::to_string).unwrap_or(s) };
+    let loaded = raw.map(|r| r == "true" || !r.is_empty() && name.is_some_and(|n| stem(n) == stem(r)));
+    json!({ "name": name, "loaded": loaded })
 }
 
 /// The page's X-Woke-Trade: "price-check;<item type>" or "other".
@@ -409,4 +444,18 @@ pub mod tell {
     pub fn no_item(target: &str, at: [f64; 2]) -> String { event("MAIN->CLIENT::item-text-failed", json!({ "target": target, "px": { "x": at[0], "y": at[1] } })) }
     pub fn chat_dropped(text: &str) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "text": text } })) }
     pub fn hide_exclusive() -> String { event("MAIN->OVERLAY::hide-exclusive-widget", Value::Null) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn the_games_own_filter() {
+        let of = |s: &str| game_filter(Some(s));
+        assert_eq!(of("\u{feff}[UI]\r\nitem_filter=Mine.filter\r\nitem_filter_loaded_successfully=mine\r\n"), json!({ "name": "Mine.filter", "loaded": true }));
+        assert_eq!(of("[UI]\nitem_filter=Mine\nitem_filter_loaded_successfully=true"), json!({ "name": "Mine", "loaded": true }));
+        assert_eq!(of("[UI]\nitem_filter=Mine\nitem_filter_loaded_successfully="), json!({ "name": "Mine", "loaded": false }));
+        assert_eq!(of("[DISPLAY]\nitem_filter=Mine"), json!({ "name": null, "loaded": null }));
+        assert_eq!(game_filter(None), json!({ "name": null, "loaded": null }));
+    }
 }

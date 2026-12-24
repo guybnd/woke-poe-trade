@@ -21,8 +21,11 @@ use std::time::Duration;
 
 /// The first word of its command line.
 pub const FLAG: &str = "--woke-reader";
-/// More than any read takes: a reader this late is stuck.
-const LATE: Duration = Duration::from_secs(20);
+/// A reader this late is stuck. The longest read of our test pictures takes
+/// under half a second with four readers and a whole one with one.
+pub(crate) const LATE: Duration = Duration::from_secs(5);
+/// The first answer has the process's start in it: a cold disk, a virus scan.
+const START: Duration = Duration::from_secs(15);
 /// A 5K screenshot is 59 MB.
 const MOST: usize = 256 << 20;
 
@@ -51,9 +54,9 @@ fn receive(from: &mut impl Read) -> Option<(Value, Vec<u8>)> {
 }
 
 /// The process as the app sees it. Dropped, it's gone.
-pub(crate) struct Apart { child: Child, to: Option<ChildStdin>, answers: Receiver<Value>, _tied: tie::Tie }
+pub(crate) struct Apart { child: Child, to: Option<ChildStdin>, answers: Receiver<Value>, late: Duration, first: bool, _tied: tie::Tie }
 impl Apart {
-    pub fn start(helper: &Helper, model: &Path, readers: usize) -> Result<Apart, String> {
+    pub fn start(helper: &Helper, model: &Path, readers: usize, late: Duration) -> Result<Apart, String> {
         let mut c = Command::new(&helper.program);
         c.args(&helper.args).arg(FLAG).arg(model).arg(readers.to_string()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
         #[cfg(windows)]
@@ -64,7 +67,7 @@ impl Apart {
         let (tell, answers) = channel();
         // Ends with the process.
         let made = std::thread::Builder::new().name("woke-reader".into()).spawn(move || while let Some((v, _)) = receive(&mut from) { if tell.send(v).is_err() { break } });
-        let me = Apart { child, to, answers, _tied: tied };
+        let me = Apart { child, to, answers, late, first: true, _tied: tied };
         made.map_err(|e| e.to_string())?;
         Ok(me)
     }
@@ -73,7 +76,7 @@ impl Apart {
         let gone = |why: &str| format!("The text reader {why}. The next read starts it again.");
         let to = self.to.as_mut().ok_or_else(|| gone("stopped"))?;
         if send(to, head, parts).is_err() { return Err(gone("crashed")) }
-        match self.answers.recv_timeout(LATE) {
+        match self.answers.recv_timeout(self.late + if std::mem::take(&mut self.first) { START } else { Duration::ZERO }) {
             Ok(mut v) => Ok(match v["error"].as_str() { Some(e) => Err(e.into()), None => Ok(v["ok"].take()) }),
             Err(RecvTimeoutError::Timeout) => Err(gone("got stuck")),
             Err(RecvTimeoutError::Disconnected) => Err(gone("crashed")),
@@ -84,7 +87,7 @@ impl Apart {
         let said = self.ask(&head, &lines.iter().map(|l| l.data.as_slice()).collect::<Vec<_>>())?;
         Ok(said.map(|v| v.as_array().into_iter().flatten().map(|t| t.as_str().unwrap_or_default().to_string()).collect()))
     }
-    pub fn fault(&mut self) -> Result<Result<Value, String>, String> { self.ask(&json!({ "op": "fault" }), &[]) }
+    pub fn fault(&mut self, stuck: bool) -> Result<Result<Value, String>, String> { self.ask(&json!({ "op": "fault", "stuck": stuck }), &[]) }
     pub fn id(&self) -> u32 { self.child.id() }
 }
 impl Drop for Apart {
@@ -139,7 +142,10 @@ pub fn look(ocr: &Ocr, o: &Value, body: Vec<u8>) -> Result<Value, String> {
         }
         return Ok(json!(ocr.lines(&lines)?));
     }
-    if op == "fault" && std::env::var_os("WOKE_READER_FAULT").is_some() { unsafe { std::ptr::null_mut::<u8>().write_volatile(1) } }
+    if op == "fault" && std::env::var_os("WOKE_READER_FAULT").is_some() {
+        while o["stuck"] == true { std::hint::spin_loop() }
+        unsafe { std::ptr::null_mut::<u8>().write_volatile(1) }
+    }
     let (w, h) = (n(&o["w"]), n(&o["h"]));
     if w <= 0 || h <= 0 || body.len() != w as usize * h as usize * 4 { return Err("the screenshot's size is wrong".into()) }
     let img = Image { w, h, data: body.into() };

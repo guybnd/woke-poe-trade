@@ -39,6 +39,10 @@ fn main() {
     if faults::watch(&args) { return }
     faults::report(&args);
     again::wait_for_last(&args);
-    if !args.iter().any(|a| a == "--title") && !again::is_first() { return }
+    if !args.iter().any(|a| a == "--title") {
+        if !again::is_first() { return tray::tell_first() }
+        if !again::alone() { return }
+    }
+    faults::keep_log();
     overlay::run(&args);
 }
