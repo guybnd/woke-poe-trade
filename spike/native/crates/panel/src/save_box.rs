@@ -75,7 +75,7 @@ impl SaveBox {
 pub(crate) fn bookmark(high: f32, saved: bool, press: impl Fn(Bounds<Pixels>, &mut Window, &mut App) + 'static) -> AnyElement {
     let at: Rc<Cell<Bounds<Pixels>>> = Default::default();
     let seen = at.clone();
-    let mark = icon(if saved { '\u{f00c}' } else { '\u{f02e}' }, px(12.)).when(!saved, |d| d.font_family("Font Awesome 6 Free Regular"));
+    let mark = icon(if saved { '\u{f00c}' } else { '\u{f02e}' }, px(12.)).when(!saved, |d| d.font_family(if cfg!(windows) { "Font Awesome 6 Free" } else { "Font Awesome 6 Free Regular" }));
     div().id("save-search").relative().flex().flex_none().items_center().justify_center().h(px(high)).px(px(8.)).ml(px(4.)).border_1().border_color(LINE).rounded(px(2.)).cursor_pointer()
         .text_color(DIM).hover(|s| s.border_color(LINE_STRONG).bg(ACCENT_SOFT).text_color(FG))
         .tooltip(tip(if saved { "Saved to your trade searches" } else { "Save this search to your trade searches" }))
