@@ -29,6 +29,7 @@ impl Render for Panel {
         let maps = cx.part_if_any(self, window, |t, w, cx| t.map_strips(w, cx));
         let search = cx.part_if_any(self, window, |t, _, cx| t.search_row(cx));
         let results = cx.part_if_any(self, window, |t, w, cx| t.results(w, cx));
+        let save = cx.part_if_any(self, window, |t, w, cx| t.save_layer(w, cx));
         let mut some = |t: &mut Self, draw: fn(&mut Self, &mut Context<Self>) -> Option<AnyElement>| cx.part_if_any(t, window, |t, _, cx| draw(t, cx));
         let menu = some(self, |t, cx| t.menu_layer(cx));
         let unit_menu = some(self, |t, cx| t.unit_menu(cx));
@@ -52,11 +53,11 @@ impl Render for Panel {
                     .child(div().relative().pt(px(4.)).child(mods).children(mods_spot)))
                 .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line()));
         shell(self, &scroll, rate, mark, content, note, window, cx)
-            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() { cx.notify() } else if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.menu.take().is_some() { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
+            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() { cx.notify() } else if this.shut_save(cx) {} else if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.menu.take().is_some() || this.shut_picker(w, cx) { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
-            .children(menu).children(unit_menu).children(online).children(item_menu).children(hover_card).children(tour)
+            .children(menu).children(unit_menu).children(online).children(item_menu).children(hover_card).children(save).children(tour)
     }
 }

@@ -6,7 +6,7 @@ mod gem;
 #[path = "item_tip_mods.rs"]
 mod mods;
 #[path = "item_tip_text.rs"]
-mod text;
+pub(crate) mod text;
 
 use gpui::{AnyElement, AnyView, App, Bounds, Context, Div, FontWeight, Pixels, Rgba, Window, canvas, div, fill, linear_color_stop, linear_gradient, prelude::*, px};
 use mods::{Group, clusters};
@@ -118,6 +118,8 @@ enum Block {
     Lines(Vec<Rc<Rich>>),
     Sockets { label: Rc<Rich>, count: String, full: bool, groups: Vec<Vec<char>> },
     Mods(Vec<Group>),
+    /// A mod's tiers in three columns: which, its values, the item level it needs.
+    Ladder(Vec<[Rc<Rich>; 3]>),
 }
 
 struct Foot { stats: Vec<Rc<Rich>>, note: Option<Rc<Rich>> }
@@ -293,6 +295,7 @@ impl Block {
     fn width(&self, window: &Window) -> f32 {
         match self {
             Block::Lines(l) => l.iter().map(|l| l.w).fold(0., f32::max) + 28.,
+            Block::Ladder(rows) => (0..3).map(|i| rows.iter().map(|r| r[i].w).fold(0., f32::max)).sum::<f32>() + 24. + 28.,
             Block::Mods(g) => g.iter().map(Group::width).fold(0., f32::max),
             Block::Sockets { label, count, groups, .. } => {
                 let count = lay(&[span(count.as_str(), Face { size: 11.5, ..NUMBER_FACE }, FG)], LINE_FACE, MAX, false, window).w + 14.;
@@ -305,6 +308,10 @@ impl Block {
         let body = div().relative().flex().flex_col().items_center().px(px(14.)).py(px(5.));
         match self {
             Block::Lines(l) => body.child(stack(l)),
+            Block::Ladder(rows) => {
+                let column = |i: usize| div().flex().flex_col().gap(px(1.)).children(rows.iter().map(|r| r[i].draw()));
+                body.child(div().w_full().flex().gap(px(12.)).child(column(0)).child(column(1).flex_1()).child(column(2)))
+            }
             Block::Mods(g) => body.px(px(6.)).items_stretch().children(g.iter().map(Group::draw)),
             Block::Sockets { label, count, full, groups } => {
                 let count = div().flex_none().num(SM).font_weight(FontWeight::SEMIBOLD).line_height(px(17.25)).px(px(6.)).border_1().map(|d| if *full {
@@ -358,6 +365,19 @@ pub fn item_tip(data: Arc<GameData>, item: Arc<Value>) -> impl Fn(&mut Window, &
             None => cx.new(|_| gpui::EmptyView).into(),
         }
     }
+}
+
+/// A mod row's tiers (`ladder`: each tier's name, values and item level, with its colour).
+pub(crate) fn ladder_tip(poe2: bool, name: &str, sub: &str, ladder: &[([String; 3], Rgba)], sections: [Vec<(String, Rgba, Face)>; 2], window: &mut Window, cx: &mut App) -> AnyView {
+    let look = Look { name: MAGIC, ..Look::new(poe2, "NORMAL") };
+    let head = Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, &look, window);
+    let line = |text: &str, face: Face, color: Rgba| Rc::new(lay(&[span(text, face, color)], face, MAX - 2. - 28., false, window));
+    let cell = |text: &String, color: Rgba| Rc::new(lay(&[span(text.as_str(), FOOT_FACE, color)], FOOT_FACE, MAX, true, window));
+    let mut blocks = vec![Block::Lines(vec![line(sub, LINE_FACE, look.label)]), Block::Ladder(ladder.iter().map(|(t, color)| [cell(&t[0], *color), cell(&t[1], *color), cell(&t[2], *color)]).collect())];
+    blocks.extend(sections.iter().filter(|s| !s.is_empty()).map(|s| Block::Lines(s.iter().map(|(t, color, face)| line(t, *face, *color)).collect())));
+    let inner = blocks.iter().map(|b| b.width(window)).chain([head.width()]).fold(0., f32::max);
+    let view = ItemTip { w: (inner + 2.).ceil().clamp(MIN, MAX), look, head, blocks, foot: None };
+    cx.new(|_| view).into()
 }
 
 /// A tooltip from words alone, for a row that names an item no listing holds:

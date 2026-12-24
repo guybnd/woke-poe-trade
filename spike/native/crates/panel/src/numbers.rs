@@ -45,7 +45,7 @@ impl Num {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum NumberBox { Head(Num, bool), Row(RowId, End2), Add(AddBox) }
+pub enum NumberBox { Head(Num, bool), Row(RowId, End2), Add(AddBox), /** An item picker's. */ Pick(End2) }
 /// The boxes of the mods added by hand, by their place, and of their groups.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AddBox { Min(usize), Max(usize), Weight(usize), GroupMin(u32), GroupMax(u32) }
@@ -145,6 +145,10 @@ impl Panel {
                     AddBox::GroupMax(id) => of(id)?.max,
                 }
             }
+            NumberBox::Pick(end) => {
+                let (min, max) = self.preset().filters.picker.as_ref()?.num?;
+                if end == End2::Min { min } else { max }
+            }
         }
     }
 
@@ -172,6 +176,9 @@ impl Panel {
                     AddBox::GroupMax(id) => if let Some(g) = woke_price::add::group_mut(f, id) { g.max = v },
                 }
             }
+            NumberBox::Pick(end) => if let Some((min, max)) = self.preset_mut().filters.picker.as_mut().and_then(|p| p.num.as_mut()) {
+                *(if end == End2::Min { min } else { max }) = v;
+            },
         }
         self.changed(cx);
     }
@@ -200,12 +207,12 @@ impl Panel {
         match id {
             NumberBox::Head(n, max) => self.nudge(n, max, if y > 0. { 1. } else { -1. }, cx),
             NumberBox::Row(row, end) => self.wheel_row(row, end.into(), y > 0., cx),
-            NumberBox::Add(_) => {}
+            NumberBox::Add(_) | NumberBox::Pick(_) => {}
         }
     }
     fn press(&mut self, id: NumberBox, e: &MouseDownEvent, cx: &mut Context<Self>) {
         let start = match id {
-            NumberBox::Head(..) | NumberBox::Add(_) => self.number(id).unwrap_or(0.),
+            NumberBox::Head(..) | NumberBox::Add(_) | NumberBox::Pick(_) => self.number(id).unwrap_or(0.),
             NumberBox::Row(row, _) => self.row(row).and_then(number::drag_start).unwrap_or(0.),
         };
         self.drag = Some(Drag::Number { target: id, from: e.position, start, drag: number::Drag::default() });
@@ -228,7 +235,7 @@ impl Panel {
                         if let Some(r) = self.row_mut(row) { number::drag_row(r, start, steps) }
                         self.changed(cx);
                     }
-                    NumberBox::Row(..) | NumberBox::Add(_) => {}
+                    NumberBox::Row(..) | NumberBox::Add(_) | NumberBox::Pick(_) => {}
                 }
             }
             Some(Drag::Slide { row, end, track }) => {

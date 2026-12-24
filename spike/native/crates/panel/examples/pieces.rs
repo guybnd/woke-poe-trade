@@ -1,0 +1,209 @@
+//! Pictures of the price check's pickers, tier tables, slow trade site, save box,
+//! 24 h chart and best match, in both games: `pieces <out folder> [part of a name]`.
+//! Nothing goes online.
+use gpui::*;
+use serde_json::{Value, json};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+use woke_core::{Game, GameData, parse};
+use woke_net::http::{Headers, Request, Response, Transport};
+use woke_net::prices::history::History;
+use woke_net::prices::store::Prices;
+use woke_net::prices::unid::UnidPrices;
+use woke_net::{Client, ClientOptions};
+use woke_panel::ninja::{About, InstantCard, Span};
+use woke_panel::{Kit, Market, Panel, Sources};
+use woke_price::actions::Tiers;
+use woke_price::filters::{Check, Options, create_presets};
+use woke_price::tables::Tables;
+use woke_ui::theme::*;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Site { Sells, Silent }
+struct Saved { fixtures: PathBuf, site: Site }
+impl Transport for Saved {
+    fn send(&self, req: &Request) -> Result<Response, String> {
+        let headers = Headers::new([("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "100:10:60"), ("X-Rate-Limit-Ip-State", "1:10:0")]);
+        let ok = |v: Value| Ok(Response { status: 200, headers: headers.clone(), body: v.to_string().into_bytes() });
+        if req.host.contains("pathofexile.com") {
+            if self.site == Site::Silent { std::thread::sleep(Duration::from_secs(60)) }
+            if req.path.contains("/search/") { return ok(json!({ "id": "Q", "total": 12, "result": (0..12).map(|i| format!("row{i}")).collect::<Vec<_>>() })) }
+            let Some(ids) = req.path.split("/fetch/").nth(1) else { return ok(json!({})) };
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+            return ok(json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| {
+                let i: i64 = id[3..].parse().unwrap();
+                let s = now - i * i * 1800 - 60;
+                let (y, m, d) = woke_net::js::civil_from_days(s.div_euclid(86_400));
+                json!({ "id": id, "item": { "ilvl": 84, "identified": true }, "listing": {
+                    "indexed": format!("{y}-{m:02}-{d:02}T{:02}:{:02}:00Z", s / 3600 % 24, s / 60 % 60), "price": { "type": "~price", "amount": i + 1, "currency": "divine" },
+                    "account": { "name": format!("seller{i}#1234"), "lastCharacterName": format!("Seller{i}"), "online": {} }, "whisper": "@x hi" } })
+            }).collect::<Vec<_>>() }));
+        }
+        let file = if req.path.contains("/dense/overviews") { Some("http/poe.ninja/poe1/api/economy/current/dense/overviews.json".to_owned()) }
+            else if req.path.starts_with("/poe2") && !req.path.contains("/details") { req.path.split("type=").nth(1).and_then(|k| k.split('&').next()).map(|k| format!("poe2-ninja/{k}.json")) } else { None };
+        match file.and_then(|f| std::fs::read(self.fixtures.join(f)).ok()) {
+            Some(body) => Ok(Response { status: 200, headers, body }),
+            None => Ok(Response { status: 404, ..Default::default() }),
+        }
+    }
+}
+
+struct Bare(Option<AnyView>, f32);
+impl Render for Bare {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().bg(rgb(0x30363c)).text_color(FG).font_family("Inter").child(div().h_full().w(px(self.1)).children(self.0.clone()))
+    }
+}
+
+/// `steps`: what a player would do. `mouse` rests there at the end.
+struct Shot { name: &'static str, game: Game, item: String, site: Site, steps: &'static [&'static str], wait: u64, mouse: Option<(f32, f32)>, size: (f32, f32), card: bool }
+
+fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
+    let unid = |class: &str, base: &str| format!("Item Class: {class}\nRarity: Unique\n{base}\n--------\nItem Level: 84\n--------\nUnidentified");
+    let mut all = vec![];
+    let mut add = |name, game, item: String, steps, wait| all.push(Shot { name, game, item, site: Site::Sells, steps, wait, mouse: None, size: (woke_panel::WIDTH, 900.), card: false });
+    use Game::{Poe1, Poe2};
+    add("poe1-picker-ring", Poe1, read("pickers/poe1/thread-of-hope.txt"), &[], 900);
+    add("poe1-picker-megalomaniac", Poe1, read("pickers/poe1/megalomaniac.txt"), &["pick-type=heavy hitter"], 900);
+    add("poe1-picker-cluster", Poe1, read("pickers/poe1/cluster-large-fire.txt"), &["pick=Master of Fire", "pick=Burning Bright"], 900);
+    add("poe1-picker-keystone", Poe1, read("pickers/poe1/impossible-escape.txt"), &["pick-type=a"], 900);
+    add("poe1-picker-forbidden", Poe1, read("items/unique-forbidden-flame-unnatural-strength.txt"), &["pick-type=en"], 900);
+    add("poe1-mageblood", Poe1, read("items/unique-mageblood-4-flasks.txt"), &["legacies"], 900);
+    add("poe2-picker-megalomaniac", Poe2, read("pickers/poe2/megalomaniac.txt"), &["pick-type=a"], 900);
+    add("poe2-picker-kulemak", Poe2, read("pickers/poe2/grip-of-kulemak.txt"), &[], 900);
+    add("poe2-picker-from-nothing", Poe2, read("pickers/poe2/from-nothing.txt"), &["pick-type=a"], 900);
+    add("poe1-tiers", Poe1, read("items/rare-body-armour-tiers.txt"), &[], 900);
+    add("poe2-tiers", Poe2, read("poe2/RareRingResLife.txt"), &[], 900);
+    add("poe1-save", Poe1, read("items/rare-ring.txt"), &["save", "save-new=Rings to flip"], 900);
+    add("poe1-save-replace", Poe1, read("items/rare-ring.txt"), &["save", "save-list"], 900);
+    add("poe2-save", Poe2, read("poe2/RareRingResLife.txt"), &["save", "save-new=Rings to flip"], 900);
+    add("poe1-24h", Poe1, read("items/unique-will-of-uul-netol.txt"), &["chart"], 900);
+    add("poe2-24h", Poe2, read("poe2/UniqueMageblood.txt"), &["chart"], 900);
+    add("poe1-24h-card", Poe1, read("items/currency-divine.txt"), &[], 900);
+    add("poe1-best-match", Poe1, unid("Jewels", "Crimson Jewel"), &[], 900);
+    add("poe2-best-match", Poe2, unid("Belts", "Heavy Belt"), &[], 900);
+    add("poe1-slow", Poe1, read("items/rare-body-armour-es.txt"), &["search"], 6500);
+    add("poe2-slow", Poe2, read("poe2/RareRingResLife.txt"), &["search"], 6500);
+    add("poe1-no-answer", Poe1, read("items/rare-body-armour-es.txt"), &["search"], 12_000);
+    add("poe2-no-answer", Poe2, read("poe2/RareRingResLife.txt"), &["search"], 12_000);
+    for s in &mut all {
+        if s.name.contains("slow") || s.name.contains("no-answer") { s.site = Site::Silent }
+        if s.name.ends_with("card") { (s.card, s.size) = (true, (460., 420.)) }
+        if s.name.ends_with("tiers") {
+            // `at=x,y` moves it for a new item or look.
+            let at = std::env::var("WOKE_MOUSE").ok().and_then(|v| { let (x, y) = v.split_once(',')?; Some((x.parse().ok()?, y.parse().ok()?)) });
+            (s.mouse, s.size) = (Some(at.unwrap_or((200., 330.))), (980., 900.));
+        }
+    }
+    all
+}
+
+/// Prices of the last day as the app would have saved them: a slow climb with a gap.
+fn saved_day(q: Value) -> Option<Value> {
+    let n = q["points"].as_u64()? as usize;
+    let span = q["span"].as_f64()?;
+    let end = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as f64;
+    let times: Vec<f64> = (0..n).map(|i| end - span + span * i as f64 / (n - 1) as f64).collect();
+    let mut prices: Vec<Value> = (0..n).map(|i| json!(9000. + 260. * i as f64 + if i % 3 == 0 { -300. } else { 0. })).collect();
+    prices[2] = Value::Null;
+    let of = q["names"][0].as_str()?;
+    let rows: serde_json::Map<String, Value> = ["", "Organic Ring", "Utility Belt"].iter().map(|v| (format!("{of}\0{v}"), json!(prices))).collect();
+    Some(json!({ "times": times, "rows": rows }))
+}
+
+/// The last name on the list is the one the picture shows.
+fn look(q: Value) -> Value {
+    let names: Vec<&str> = q["candidates"].as_array().unwrap().iter().filter_map(|c| c["name"].as_str()).collect();
+    json!({ "ranked": names.iter().rev().enumerate().map(|(i, n)| json!({ "name": n, "score": 0.95 - 0.1 * i as f64 })).collect::<Vec<_>>(), "sure": true })
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let (out, only) = (PathBuf::from(&args[1]), args.get(2).cloned().unwrap_or_default());
+    std::fs::create_dir_all(&out).unwrap();
+    let public = PathBuf::from(std::env::var_os("WOKE_NATIVE_DATA").expect("WOKE_NATIVE_DATA"));
+    let assets = PathBuf::from(std::env::var_os("WOKE_NATIVE_ASSETS").expect("WOKE_NATIVE_ASSETS"));
+    let fixtures = public.join("../../testing/fixtures");
+    let kept = std::env::temp_dir().join(format!("woke-pieces-{}", std::process::id()));
+    woke_panel::item_tip::set_data_root(public.clone());
+    woke_panel::set_moving(false);
+    let folder = public.join("data");
+    let kits: Vec<Arc<Kit>> = [Game::Poe1, Game::Poe2].into_iter().map(|game| {
+        let kit = Arc::new(Kit::new(Arc::new(GameData::load(&public, game).unwrap()), Tables::load(&folder, game).unwrap(), &folder, &kept));
+        kit.read_unid_rules();
+        let _ = kit.tiers.set(Tiers::load(&folder, game).unwrap());
+        kit
+    }).collect();
+    let icons = fixtures.join("icons");
+    woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
+    let list: Vec<Shot> = shots(&|name| std::fs::read_to_string(fixtures.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))).into_iter().filter(|s| s.name.contains(&only)).collect();
+    gpui_platform::application().run(move |cx| {
+        woke_ui::init(assets.as_ref(), cx);
+        let opening = cx.open_window(WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(980.), px(900.))))),
+            titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, ..Default::default()
+        }, |_, cx| cx.new(|_| Bare(None, woke_panel::WIDTH)));
+        cx.spawn(async move |cx| {
+            let win: AnyWindowHandle = opening.await.unwrap().into();
+            for shot in &list {
+                let kit = kits[usize::from(shot.game == Game::Poe2)].clone();
+                let poe2 = shot.game == Game::Poe2;
+                let client = Client::with(ClientOptions { poe2, ..Default::default() }, Box::new(Saved { fixtures: fixtures.clone(), site: shot.site }), Box::new(woke_net::client::SystemClock::default()));
+                let prices = Prices::new(&client, kept.clone(), folder.clone(), || {});
+                prices.set_league(Some("Standard"), poe2);
+                while prices.book().is_empty() { std::thread::sleep(Duration::from_millis(10)) }
+                let sources = Sources { history: History::new(&client, &kept), unid: Arc::new(UnidPrices::new(&client, kept.clone(), || {})), chances: None, league_start: None, leagues: Arc::new(["Standard".into()]) };
+                let market = Market { client, prices: Arc::new(prices) };
+                let item = Arc::new(parse(&kit.data, &shot.item).unwrap());
+                let shelf = std::rc::Rc::new(std::cell::RefCell::new({
+                    let mine = json!([{ "id": 1, "name": "Life ring, two resistances", "url": "https://www.pathofexile.com/trade/search/Standard/a", "category": "Leveling" }]);
+                    json!({ "entries": mine, "poe2": { "entries": mine } })
+                }));
+                let panel = win.update(cx, |view, w, cx| {
+                    w.resize(size(px(shot.size.0), px(shot.size.1)));
+                    let stage = view.downcast::<Bare>().unwrap();
+                    if shot.card {
+                        let about = About { item, data: kit.data.clone(), market, league: "Standard".into(), unit: Default::default(), league_start: None, chances: None };
+                        let card = cx.new(|cx| { let mut c = InstantCard::new(about, Span::Day, vec![]); c.load(cx); c.read_day(Arc::new(saved_day), cx); c });
+                        stage.update(cx, |b, cx| { *b = Bare(Some(card.into()), shot.size.0); cx.notify() });
+                        return None;
+                    }
+                    let presets = create_presets(&kit.data, &kit.tables, &item, &Options::new("Standard")).unwrap();
+                    let panel = cx.new(|cx| Panel::new(kit.clone(), Check { item, presets }, "Standard".into(), cx)
+                        .with_searches(std::rc::Rc::new(move |edit, _| { edit(&mut shelf.borrow_mut()); }), cx)
+                        .with_saved(Arc::new(saved_day)).with_art(Arc::new(look)).with_unid(cx).with_market(market).with_prices(sources, cx));
+                    stage.update(cx, |b, cx| { *b = Bare(Some(panel.clone().into()), woke_panel::WIDTH); cx.notify() });
+                    w.draw(cx).clear(cx);
+                    Some(panel)
+                }).unwrap();
+                // The lists and prices come first, as they would for a player.
+                cx.background_executor().timer(Duration::from_millis(700)).await;
+                if let Some(panel) = &panel {
+                    for step in shot.steps {
+                        win.update(cx, |_, w, cx| { w.refresh(); w.draw(cx).clear(cx); panel.update(cx, |p, cx| p.show(step, w, cx)) }).unwrap();
+                        cx.background_executor().timer(Duration::from_millis(60)).await;
+                    }
+                }
+                cx.background_executor().timer(Duration::from_millis(shot.wait)).await;
+                win.update(cx, |_, w, cx| { w.refresh(); w.draw(cx).clear(cx) }).unwrap();
+                if let Some((x, y)) = shot.mouse {
+                    win.update(cx, |_, w, cx| { w.dispatch_event(PlatformInput::MouseMove(MouseMoveEvent { position: point(px(x), px(y)), pressed_button: None, modifiers: Default::default() }), cx); }).unwrap();
+                    cx.background_executor().timer(Duration::from_millis(1500)).await;
+                }
+                for _ in 0..2 {
+                    win.update(cx, |_, w, cx| { w.refresh(); w.draw(cx).clear(cx) }).unwrap();
+                    cx.background_executor().timer(Duration::from_millis(80)).await;
+                }
+                let img = win.update(cx, |_, w, _| w.render_to_image()).unwrap().unwrap();
+                let file = out.join(format!("{}.png", shot.name));
+                img.save(&file).unwrap();
+                println!("{} {}x{}", file.display(), img.width(), img.height());
+            }
+            let _ = std::fs::remove_dir_all(&kept);
+            cx.update(|cx| cx.quit());
+            // A silent site's requests are still asleep.
+            std::process::exit(0);
+        }).detach();
+    });
+}

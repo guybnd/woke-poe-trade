@@ -485,6 +485,24 @@ impl InstantCard {
     pub fn load(&self, cx: &mut Context<Self>) {
         Special::load(&self.about, true, cx, |this: &mut Self, _| this.special = Special::of(&this.about, true));
     }
+    /// Reads the app's own last 24 hours for the "24h" line. An answer after 0.4 s is
+    /// left out, so the line never changes under the eye.
+    pub fn read_day(&self, saved: super::saved_day::SavedPrices, cx: &mut Context<Self>) {
+        let Some(found) = self.about.found() else { return };
+        // A Chaos Orb reads the Divine Orb's prices, turned over.
+        let divine = if found.slug.is_empty() { self.about.market.prices.book().divine_orb() } else { None };
+        let of = divine.as_ref().unwrap_or(&found);
+        if matches!(self.about.kind(of).as_str(), "ClusterJewel" | "BaseType") { return }
+        let Some(ask) = super::saved_day::Ask::new(&self.about, of, 7, false) else { return };
+        let turned = divine.as_ref().map(|d| d.row.chaos);
+        let read = cx.background_spawn(async move { ask.prices(&saved) });
+        let late = cx.background_executor().timer(std::time::Duration::from_millis(400));
+        cx.spawn(async move |this, cx| {
+            let futures::future::Either::Left((Some(line), _)) = futures::future::select(read, late).await else { return };
+            let line = match turned { Some(d) => woke_net::prices::card::invert_saved(&line, d).unwrap_or_default(), None => line };
+            let _ = this.update(cx, |this, cx| { this.day = line.into_iter().map(|v| v.unwrap_or(0.)).collect(); cx.notify() });
+        }).detach();
+    }
     /// The price book changed.
     pub fn prices_changed(&mut self, cx: &mut Context<Self>) {
         self.special = Special::of(&self.about, true);

@@ -25,6 +25,7 @@ mod map_strip;
 mod maps;
 mod menu;
 mod nightmare_strip;
+mod no_answer;
 pub mod ninja;
 mod numbers;
 mod online;
@@ -33,13 +34,20 @@ mod patch_marks;
 mod prices;
 pub mod rate_chip;
 pub mod related;
+mod picker;
+mod save_box;
+mod saved_day;
+mod legacies;
 mod row;
 mod row_parts;
+mod tier_tip;
 mod slider;
 mod valdo_strip;
 mod strips;
 mod travel;
 mod window;
+#[cfg(test)]
+mod testing;
 mod worth;
 
 use gpui::{actions, Bounds, Context, Entity, EventEmitter, FocusHandle, Pixels, Point, ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, prelude::*};
@@ -60,6 +68,8 @@ pub use odd::{Odd, UNSUPPORTED, View};
 pub use listings::Market;
 pub use prices::{Sources, is_retired};
 pub use travel::{SignIn, Web};
+pub use save_box::Searches;
+pub use saved_day::SavedPrices;
 pub use unid_art::ArtLook;
 pub use frame::WIDTH;
 pub mod filter_chip;
@@ -143,6 +153,10 @@ pub struct Panel {
     /// The leagues a search can ask, the game's own order.
     leagues: Arc<[String]>,
     adding: add::Adding,
+    picking: picker::Picking,
+    saving: save_box::Saving,
+    /// PoE 2's Mageblood lookup is unfolded.
+    legacies_open: bool,
     web: Web,
     /// The site said so, though no listing came with a travel pass.
     signed_in_anyway: bool,
@@ -150,6 +164,7 @@ pub struct Panel {
     pub frame: Frame,
     unid: Option<unid::Picker>,
     art: Option<ArtLook>,
+    saved: Option<SavedPrices>,
     tour: tour::Guide,
     /// Your loot filter's word on the item, once the app has it.
     pub filter_chip: Option<Entity<filter_chip::FilterChip>>,
@@ -169,11 +184,11 @@ impl Panel {
     pub fn new(kit: Arc<Kit>, check: Check, title: String, cx: &mut Context<Self>) -> Panel {
         let frame = Frame::new(kit.data.is_poe2(), kit.kept());
         let mut panel = Panel {
-            frame, unid: None, art: None, tour: Default::default(), filter_chip: None,
+            frame, unid: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, who_hover: Default::default(), item_menu: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), maps: Default::default(), extras: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, who_hover: Default::default(), item_menu: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: Default::default(), extras: Default::default(),
             worth: Default::default(), oils: Default::default(), tip_line: Default::default(), no_trade: vec![],
             web: Web::default(), signed_in_anyway: false, door_clock: None,
         };

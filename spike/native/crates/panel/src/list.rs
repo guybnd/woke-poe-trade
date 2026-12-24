@@ -35,11 +35,13 @@ impl Panel {
         if rowless && self.searches().len() > 1 {
             return div().flex().items_center().min_h(px(32.)).pb(px(4.)).border_b_1().border_color(LINE).children(self.search_tabs(cx)).into_any_element()
         }
-        if rowless || (self.stats().is_empty() && !unread_unique && !self.can_add() && self.searches().len() < 2) { return div().into_any_element() }
+        if rowless || (self.stats().is_empty() && !unread_unique && !self.has_lookup() && !self.can_add() && self.searches().len() < 2) { return div().into_any_element() }
         let head = self.list_head(cx);
         if !self.list_open { return div().child(head).into_any_element() }
         let rows: Vec<FilterOrGroup> = self.stats().to_vec();
         let mut list: Vec<AnyElement> = Vec::new();
+        list.extend(cx.part_if_any(self, window, |t, _, cx| t.legacies(cx)));
+        list.extend(cx.part_if_any(self, window, |t, w, cx| t.picker_box(w, cx)));
         for line in &layout.lines {
             match line {
                 Line::Separator => list.push(separator().into_any_element()),

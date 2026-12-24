@@ -2,6 +2,7 @@
 //! instead of a trade search, and where their parts sit.
 use super::bulk_table::{Ask, BulkEvent, BulkTable};
 use super::ninja::{About, Kept, NinjaEvent, NinjaMark, NinjaVerdict, stack_value};
+use super::saved_day::SavedPrices;
 use super::rate_chip::{RateChip, RateEvent};
 use super::{Panel, PanelEvent};
 use gpui::{AnyElement, Context, Entity, Pixels, Point, Subscription, anchored, deferred, div, prelude::*, px};
@@ -57,6 +58,11 @@ impl Panel {
         self.set_prices(sources, cx);
         self
     }
+    /// The prices this app saved itself, for the chart's 24h view. Call it before `with_prices`.
+    pub fn with_saved(mut self, saved: SavedPrices) -> Panel {
+        self.saved = Some(saved);
+        self
+    }
     fn set_prices(&mut self, sources: Sources, cx: &mut Context<Self>) {
         let Some(market) = self.market.clone() else { return };
         let kept = sources.clone();
@@ -71,6 +77,7 @@ impl Panel {
         let need = self.stack_wanted();
         let tagged = self.has_tag();
         let mark = cx.new(|cx| NinjaMark::new(about.clone(), sources.history, Kept::default(), cx));
+        mark.read(cx).chart().update(cx, |c, cx| c.set_saved(self.saved.clone(), cx));
         let rate = cx.new(|_| RateChip::new(market, poe2, unit));
         let verdict = cx.new(|_| NinjaVerdict::new(about.clone(), Some(sources.unid), need, tagged));
         let events = [
@@ -210,7 +217,8 @@ impl Panel {
         if let Some((table, _)) = &p.bulk { table.update(cx, |t, cx| t.set_ask(ask, cx)); return cx.notify() }
         let about = About { league: league.clone(), ..p.about.clone() };
         let builtin = self.web.builtin;
-        let table = cx.new(|cx| { let mut t = BulkTable::new(about, ask, false, cx); t.builtin = builtin; t });
+        let save = self.bulk_save(cx);
+        let table = cx.new(|cx| { let mut t = BulkTable::new(about, ask, false, cx); t.builtin = builtin; t.save = save; t });
         let events = cx.subscribe(&table, |this: &mut Panel, table, e: &BulkEvent, cx| match e {
             BulkEvent::Whisper { text } => cx.emit(PanelEvent::Chat { text: text.clone(), from: table.downgrade() }),
             BulkEvent::OnlineMenu(at) => this.open_online(*at, true, cx),
@@ -273,6 +281,9 @@ impl Panel {
     pub(crate) fn mark(&self) -> Option<AnyElement> {
         Some(self.parts.as_ref()?.mark.clone().into_any_element())
     }
+    #[cfg(test)]
+    pub(crate) fn chart_view<'a>(&self, cx: &'a gpui::App) -> Option<&'a super::chart::Chart> { Some(self.parts.as_ref()?.mark.read(cx).chart().read(cx)) }
+    pub(crate) fn bulk_table(&self) -> Option<gpui::Entity<BulkTable>> { Some(self.parts.as_ref()?.bulk.as_ref()?.0.clone()) }
     pub(crate) fn bulk(&self) -> Option<AnyElement> {
         Some(self.parts.as_ref()?.bulk.as_ref()?.0.clone().into_any_element())
     }

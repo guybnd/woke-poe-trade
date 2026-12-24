@@ -3,6 +3,7 @@ use super::Panel;
 use super::travel::{Way, Ways, trade_links};
 use super::item_menu::{self, Act, Entry, ItemMenu, MenuHost};
 use super::maps::rating_box;
+use super::no_answer::{Slow, silent_strip};
 use futures::StreamExt;
 use gpui::{AnyElement, Context, FontWeight, Rgba, SharedString, Window, div, linear_color_stop, linear_gradient, prelude::*, px};
 use std::collections::HashMap;
@@ -20,7 +21,8 @@ use woke_net::table::local::{self, Change, Check, Results};
 use woke_net::table::rows::{self, AgeBand, AgeTone, Row};
 use woke_net::table::tip::{RuneSlot, SocketDot, own_socket_dots, rune_slots, socket_dots, socket_summary};
 use woke_net::trade::listing::{AccountStatus, Grouped};
-use woke_net::trade::ratelimit::{wait_clock, wait_named};
+use woke_net::trade::ask::NO_ANSWER;
+use woke_net::trade::ratelimit::wait_named;
 use woke_net::trade::search::{ListingQuery, ListingSearch, MORE_PAGES, View};
 use woke_price::filters::pseudo::totals::rule_parts;
 use woke_price::maps::settings::Rating;
@@ -70,7 +72,7 @@ struct Line {
 
 /// Everything the table draws, worked out once per change.
 #[derive(Default)]
-struct Table {
+pub(crate) struct Table {
     view: View,
     listings: Vec<Grouped>,
     lines: Vec<Line>,
@@ -125,7 +127,7 @@ pub(crate) struct Listings {
     note: Option<SharedString>,
     loading_more: bool,
     wait: Option<(Instant, Duration)>,
-    began: Instant,
+    slow: Slow,
     table: Table,
     lit: Option<String>,
     /// The row under the mouse.
@@ -182,17 +184,6 @@ fn mix(a: Rgba, b: Rgba, k: f32) -> Rgba {
     Rgba { r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b), a: 1. }
 }
 
-/// An answer usually takes about a second: this many without one is worth a word.
-const SLOW_AFTER: u64 = 4;
-/// The trade site hasn't answered since `began`.
-pub(crate) fn slow_strip(began: Instant) -> Option<impl IntoElement> {
-    let secs = began.elapsed().as_secs();
-    (secs >= SLOW_AFTER).then(|| div().id("slow-answer").mb(px(8.)).px(px(8.)).py(px(4.)).flex().items_center().gap(px(6.)).bg(WELL).border_1().border_color(CHIP_LINE).num(SM)
-        .tooltip(tip("The search went out and the trade site hasn't answered yet. It usually takes about a second."))
-        .child(Panel::icon("\u{f252}", 10.).text_color(WARN)).child(div().label(SM).text_color(WARN).child("Trade site slow to answer"))
-        .child(div().font_weight(FontWeight::SEMIBOLD).child(wait_clock(secs as f64))))
-}
-
 impl Panel {
     pub fn with_market(mut self, market: Market) -> Panel {
         self.frame.client = Some(market.client.clone());
@@ -223,7 +214,13 @@ impl Panel {
     }
 
     /// Searches by the ticked rows. Any wait the trade site asks for is kept by the client.
-    pub fn search(&mut self, bulk: bool, fresh: bool, cx: &mut Context<Self>) {
+    pub fn search(&mut self, bulk: bool, fresh: bool, cx: &mut Context<Self>) { self.run_search(bulk, fresh, false, cx) }
+    /// The trade site didn't answer: asks for what's missing. A search answered in the last few minutes isn't sent again.
+    fn try_again(&mut self, cx: &mut Context<Self>) {
+        let bulk = self.listings.as_ref().is_some_and(|l| l.bulk);
+        self.run_search(bulk, false, true, cx);
+    }
+    fn run_search(&mut self, bulk: bool, fresh: bool, again: bool, cx: &mut Context<Self>) {
         if self.answered_elsewhere(cx) { return }
         let (Some(market), Some(body)) = (self.market.clone(), self.body()) else { return };
         let columns = self.columns();
@@ -257,9 +254,9 @@ impl Panel {
                 ListingSearch::new(&market.client, move || { let _ = tell.unbounded_send(()); })
             }
         };
-        search.search(query.clone());
+        if again { search.try_again(query.clone()) } else { search.search(query.clone()) }
         self.listings = Some(Listings {
-            search, query, columns, asked: body, searched: rows, now: Results::Current, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, wait: None, began: Instant::now(), table: Table::default(), lit: None, over: None,
+            search, query, columns, asked: body, searched: rows, now: Results::Current, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, wait: None, slow: Slow::new(), table: Table::default(), lit: None, over: None,
         });
         self.recount(cx);
         self.count_up(cx);
@@ -410,16 +407,29 @@ impl Panel {
     fn unanswered(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.table.view.fetching && l.table.listings.is_empty() && l.wait.is_none()) }
     /// A tick a second while it's unanswered, for the slow answer's clock.
     fn count_up(&self, cx: &mut Context<Self>) {
-        let Some(began) = self.listings.as_ref().map(|l| l.began) else { return };
+        let Some(began) = self.listings.as_ref().map(|l| l.slow.began) else { return };
         cx.spawn(async move |this, cx| loop {
             cx.background_executor().timer(Duration::from_secs(1)).await;
             let more = this.update(cx, |this, cx| {
-                let more = this.unanswered() && this.listings.as_ref().is_some_and(|l| l.began == began);
+                let more = this.unanswered() && this.listings.as_ref().is_some_and(|l| l.slow.began == began);
                 if more { cx.notify() }
                 more
             });
             if !more.unwrap_or(false) { break }
         }).detach();
+    }
+
+    /// Asks the same once more; the first request stays open.
+    #[cfg(test)]
+    pub(crate) fn can_ask_again(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.search.stage() == woke_net::trade::ask::Stage::Ready) }
+    #[cfg(test)]
+    pub(crate) fn is_silent(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.table.view.no_answer) }
+    #[cfg(test)]
+    pub(crate) fn found_total(&self) -> Option<f64> { Some(self.listings.as_ref()?.table.view.result.as_ref()?.total) }
+    pub(crate) fn ask_again(&mut self, cx: &mut Context<Self>) {
+        let Some(l) = self.listings.as_mut() else { return };
+        l.slow.pressed(l.search.ask_again());
+        cx.notify();
     }
 
     /// The trade site's wait: a tick a second, then one search by itself.
@@ -440,7 +450,8 @@ impl Panel {
 
     /// Says a word by the button, then takes it back.
     fn say_there(&mut self, note: String, cx: &mut Context<Self>) {
-        let Some(l) = self.listings.as_mut() else { return };
+        // The strip or the button under the listings says that one, for as long as it's so.
+        let Some(l) = self.listings.as_mut().filter(|_| note != NO_ANSWER) else { return };
         let note: SharedString = note.into();
         l.note = Some(note.clone());
         cx.notify();
@@ -597,8 +608,9 @@ impl Panel {
 
     pub(crate) fn trade_button(&self, cx: &mut Context<Self>) -> AnyElement {
         let (inside, outside) = (cx.weak_entity(), cx.weak_entity());
-        trade_links(24., self.web.builtin, move |cx| { let _ = inside.update(cx, |this, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }); },
-            move |cx| { let _ = outside.update(cx, |this, cx| if let Some(url) = this.trade_link() { cx.open_url(&url) }); })
+        let links = trade_links(24., self.web.builtin, move |cx| { let _ = inside.update(cx, |this, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }); },
+            move |cx| { let _ = outside.update(cx, |this, cx| if let Some(url) = this.trade_link() { cx.open_url(&url) }); });
+        div().flex().flex_none().child(links).children(self.save_button(24., cx)).into_any_element()
     }
     pub(crate) fn ways(&self) -> impl Iterator<Item = &Way> {
         self.listings.iter().flat_map(|l| l.table.lines.iter().map(|l| &l.way))
@@ -870,9 +882,10 @@ impl Panel {
                     .when(v.limit_old, |d| d.child(div().text_size(XS).text_color(FAINT).child("last search"))).child(div().flex_1()).child(link(cx)))
                 .child(div().h(px(3.)).bg(BEVEL).child(div().h_full().bg(WARN).w(gpui::relative((left.as_secs_f32() / all.as_secs_f32().max(1.)).min(1.)))))
         });
-        let more = settled && !t.lines.is_empty() && (v.more_pages || v.source_capped);
+        let more = settled && (!t.lines.is_empty() || v.page_no_answer) && (v.more_pages || v.source_capped);
         Some(div().mt(px(8.)).when(matches!(l.now, Results::Stale), |d| d.opacity(0.45))
-            .when(!old, |d| d.child(self.bar(l, cx))).children(wait).children(self.unanswered().then(|| slow_strip(l.began)).flatten())
+            .when(!old, |d| d.child(self.bar(l, cx))).children(wait).children(v.no_answer.then(|| silent_strip(v.limit_old, cx.listener(|this, _, _, cx| this.try_again(cx)), link(cx))))
+            .children(self.unanswered().then(|| l.slow.strip(l.search.stage(), cx.listener(|this, _, _, cx| this.ask_again(cx)))).flatten())
             .child(self.head(t)).when(t.fit > 0, |d| d.child(self.own(t)))
             .map(|d| if loading {
                 d.children((0..WAITING_ROWS).map(|i| div().h(px(24.)).px(px(8.)).flex().items_center().border_b_1().border_color(LINE_SOFT)
@@ -909,10 +922,10 @@ impl Panel {
                     .when(!all, |d| d.child(div().text_color(ACCENT).child("Search for these filters ↑"))))
             })
             .when(more, |d| d.child(div().flex().justify_center().py(px(6.)).border_t_1().border_dashed().border_color(LINE).map(|d| if v.more_pages {
-                d.child(self.small("load-more", false).child(if l.loading_more { "Loading" } else { "Load more" }).on_click(cx.listener(|this, _, _, cx| this.load_more(cx))))
+                d.child(self.small("load-more", false).child(if l.loading_more { "Loading" } else if v.page_no_answer { "Try again" } else { "Load more" }).on_click(cx.listener(|this, _, _, cx| this.load_more(cx))))
             } else if self.floor().is_some() {
                 d.child(self.small("load-pricier", false).child("Pricier").on_click(cx.listener(|this, _, _, cx| this.pricier(cx))))
-            } else { d.child(link(cx)) })))
+            } else { d.child(link(cx)) }.when(v.page_no_answer && !l.loading_more, |d| d.items_center().gap(px(6.)).child(div().num(SM).text_color(WARN).child(NO_ANSWER))))))
             .when(settled && !t.warnings.is_empty(), |d| d.child(div().pt(px(4.)).px(px(8.)).num(SM).line_height(px(17.)).text_color(DIM)
                 .children(t.warnings.iter().map(|w| div().flex().gap(px(4.)).child(div().text_color(WARN).child("⚑")).child(w.clone())))))
             .children(self.foot(l).filter(|_| settled))
@@ -953,6 +966,6 @@ impl Panel {
     }
     /// The listings are in, or the search ended another way.
     pub fn settled(&self) -> bool {
-        self.listings.as_ref().is_some_and(|l| { let v = l.search.view(); !v.fetching && (v.result.is_some() || v.error.is_some() || v.limit_wait.is_some()) })
+        self.listings.as_ref().is_some_and(|l| { let v = l.search.view(); !v.fetching && (v.result.is_some() || v.error.is_some() || v.limit_wait.is_some() || v.no_answer) })
     }
 }

@@ -1,12 +1,14 @@
 //! The bulk exchange: offers for one kind of item, cheapest first, with
 //! poe.ninja's price among them and a whisper to each seller.
 use super::ninja::{About, coin_file};
+use super::no_answer::{Slow, silent_strip};
 use gpui::{
     AnyElement, ClickEvent, Context, Div, Entity, EventEmitter, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Subscription,
     Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative,
 };
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
+use woke_net::trade::ask::{AskAgain, NO_ANSWER};
 use woke_core::parser::meta::ItemCategory;
 use woke_net::client::number_text;
 use woke_net::js::date_parse;
@@ -55,6 +57,8 @@ pub enum BulkEvent {
 struct SideState {
     found: Option<BulkSearch>,
     failed: bool,
+    /// It failed because the trade site never answered.
+    unanswered: bool,
     loading: bool,
 }
 
@@ -81,8 +85,11 @@ pub struct BulkTable {
     searched: bool,
     error: Option<String>,
     retry_at: Option<Instant>,
-    /// When the first search went out.
-    began: Instant,
+    /// The trade site never answered: the player says when to ask again.
+    no_answer: bool,
+    /// What the trade site is taking its time over: the first search, or the shown side's own.
+    slow: Slow,
+    again: AskAgain,
     shown: Shown,
     /// Amounts typed for a seller, by offer, until the next search.
     typed: HashMap<String, f64>,
@@ -93,6 +100,8 @@ pub struct BulkTable {
     run: u32,
     /// "Trade" can open in the app too.
     pub(crate) builtin: bool,
+    /// The bookmark: just saved, and what a press does.
+    pub(crate) save: Option<(bool, super::save_box::SaveAt)>,
 }
 impl EventEmitter<BulkEvent> for BulkTable {}
 
@@ -101,7 +110,7 @@ impl BulkTable {
     pub fn new(about: About, ask: Ask, by_account: bool, cx: &mut Context<Self>) -> Self {
         let mut table = BulkTable {
             side: Side::all(about.poe2())[0], about, ask, by_account, asked: vec![], sides: HashMap::new(), picked: false, searched: false, error: None,
-            retry_at: None, began: Instant::now(), shown: Shown::default(), typed: HashMap::new(), boxes: HashMap::new(), note: None, run: 0, builtin: false,
+            retry_at: None, no_answer: false, slow: Slow::new(), again: AskAgain::default(), shown: Shown::default(), typed: HashMap::new(), boxes: HashMap::new(), note: None, run: 0, builtin: false, save: None,
         };
         table.search(cx);
         table
@@ -129,17 +138,12 @@ impl BulkTable {
         let run = self.run;
         self.asked = Side::first_search(self.about.name(), self.about.poe2());
         (self.searched, self.error, self.retry_at, self.picked) = (false, None, None, false);
-        self.began = Instant::now();
-        // The slow answer's clock.
-        cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(Duration::from_secs(1)).await;
-            let more = this.update(cx, |this, cx| { let more = this.run == run && !this.searched && this.error.is_none(); if more { cx.notify() } more });
-            if !more.unwrap_or(false) { break }
-        }).detach();
+        self.no_answer = false;
+        self.count_up(cx);
         self.sides.clear();
         self.typed.clear();
         self.boxes.clear();
-        let job = self.about.market.client.bulk(self.query(&self.asked), false);
+        let job = self.about.market.client.bulk_asked(self.query(&self.asked), self.again.clone());
         cx.spawn(async move |this, cx| {
             let answer = job.await;
             let _ = this.update(cx, |this, cx| {
@@ -153,12 +157,28 @@ impl BulkTable {
                         this.lead();
                     }
                     Err(e) if e == STALE => return,
+                    Err(e) if e == NO_ANSWER => this.no_answer = true,
                     Err(e) => this.fail(e, cx),
                 }
                 this.work(cx);
             });
         }).detach();
         self.work(cx);
+    }
+    /// A new question: a tick a second while it's unanswered, for the slow answer's clock.
+    fn count_up(&mut self, cx: &mut Context<Self>) {
+        (self.slow, self.again) = (Slow::new(), AskAgain::default());
+        let began = self.slow.began;
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let more = this.update(cx, |this, cx| { let more = this.slow.began == began && this.loading(); if more { cx.notify() } more });
+            if !more.unwrap_or(false) { break }
+        }).detach();
+    }
+    /// Asks the same once more; the first request stays open.
+    fn ask_again(&mut self, cx: &mut Context<Self>) {
+        self.slow.pressed(self.again.press());
+        cx.notify();
     }
     fn fail(&mut self, error: String, cx: &mut Context<Self>) {
         self.retry_at = wait_named(&error).map(|s| Instant::now() + Duration::from_secs_f64(s));
@@ -179,11 +199,13 @@ impl BulkTable {
         let state = self.sides.entry(side).or_default();
         if state.loading || state.found.is_some() { return }
         (state.loading, state.failed) = (true, false);
-        let (run, job) = (self.run, self.about.market.client.bulk(self.query(&[side]), false));
+        self.count_up(cx);
+        let (run, job) = (self.run, self.about.market.client.bulk_asked(self.query(&[side]), self.again.clone()));
         cx.spawn(async move |this, cx| {
             let answer = job.await;
             let _ = this.update(cx, |this, cx| {
                 if this.run != run { return }
+                let unanswered = matches!(&answer, Err(e) if e == NO_ANSWER);
                 let found = answer.ok().and_then(|list| list.into_iter().flatten().next());
                 if let Some(found) = &found
                     && let [other] = this.asked.iter().filter(|s| **s != side).copied().collect::<Vec<_>>()[..]
@@ -192,7 +214,7 @@ impl BulkTable {
                     // Its count was a guess: it is all that search found less this side.
                     rest.total = (rest.query_total - found.total).max(0.);
                 }
-                this.sides.insert(side, SideState { failed: found.is_none(), found, loading: false });
+                this.sides.insert(side, SideState { failed: found.is_none(), unanswered, found, loading: false });
                 this.lead();
                 this.work(cx);
             });
@@ -233,7 +255,7 @@ impl BulkTable {
 
     pub(crate) fn league(&self) -> &str { &self.about.league }
     pub(crate) fn loading(&self) -> bool {
-        self.error.is_none() && (!self.searched || self.sides.get(&self.side).is_some_and(|s| s.loading))
+        self.error.is_none() && !self.no_answer && (!self.searched || self.sides.get(&self.side).is_some_and(|s| s.loading))
     }
 
     /// Works the shown side out again.
@@ -346,8 +368,9 @@ impl BulkTable {
                 .on_mouse_down(MouseButton::Left, cx.listener(|_, e: &MouseDownEvent, _, cx| cx.emit(BulkEvent::OnlineMenu(e.position)))))
             .children(map))
             .child({
-                let (this, inside) = (cx.weak_entity(), link.clone());
-                super::travel::trade_links(22., self.builtin, move |cx| { let _ = this.update(cx, |_, cx| cx.emit(BulkEvent::Browse(inside.clone()))); }, move |cx| cx.open_url(&link))
+                let (this, inside, saved) = (cx.weak_entity(), link.clone(), link.clone());
+                let mark = self.save.clone().map(|(done, press)| super::save_box::bookmark(22., done, move |at, w, cx| press(at, saved.clone(), w, cx)));
+                div().flex().flex_none().child(super::travel::trade_links(22., self.builtin, move |cx| { let _ = this.update(cx, |_, cx| cx.emit(BulkEvent::Browse(inside.clone()))); }, move |cx| cx.open_url(&link))).children(mark)
             })
     }
 
@@ -439,14 +462,14 @@ impl Render for BulkTable {
         self.make_boxes(window, cx);
         let failed = self.sides.get(&self.side).is_some_and(|s| s.failed && s.found.is_none());
         let loading = self.loading();
-        let thin = (!loading && !failed).then(|| thin_note(&self.shown.offers, self.about.poe2(), self.ask.offline)).flatten();
+        let thin = (!loading && !failed && !self.no_answer).then(|| thin_note(&self.shown.offers, self.about.poe2(), self.ask.offline)).flatten();
         let mut rows: Vec<AnyElement> = vec![];
         if loading {
             rows.extend((1..=WAITING_ROWS).map(|i| div().h(px(ROW)).px(px(8.)).flex().items_center().border_b_1().border_color(LINE_SOFT)
                 .child(div().h(px(9.)).rounded(px(2.)).w(relative((30. + (i * 17 % 45) as f32) / 100.)).bg(linear_gradient(90., linear_color_stop(BEVEL, 0.), linear_color_stop(PRESSED, 1.)))).into_any_element()));
         } else if failed {
             let side = self.side;
-            rows.push(div().flex().items_center().gap(px(6.)).px(px(8.)).py(px(4.)).num(MD).child("These offers didn't load.")
+            rows.push(div().flex().items_center().gap(px(6.)).px(px(8.)).py(px(4.)).num(MD).child(if self.sides.get(&side).is_some_and(|s| s.unanswered) { format!("{NO_ANSWER}.") } else { "These offers didn't load.".into() })
                 .child(Self::small("bulk-again").child("Try again").on_click(cx.listener(move |this, _, _, cx| { this.load(side, cx); this.work(cx) }))).into_any_element());
         } else {
             for i in 0..self.shown.offers.len() {
@@ -459,7 +482,11 @@ impl Render for BulkTable {
             // Only what the game's own Currency Exchange trades: maps aren't.
             .when(self.about.item.info.exchangeable == Some(true), |d| d.child(div().mb(px(8.)).num(px(12.)).text_color(DIM).child("This item is available on the Currency Exchange Market")))
             .child(self.toolbar(cx))
-            .children((!self.searched).then(|| crate::listings::slow_strip(self.began)).flatten())
+            .children(self.no_answer.then(|| {
+                let link = self.trade_link();
+                silent_strip(false, cx.listener(|this, _, _, cx| this.search(cx)), Self::small("bulk-browser").child("Browser").on_click(cx.listener(move |_, _, _, cx| cx.emit(BulkEvent::Browse(link.clone())))))
+            }))
+            .children(loading.then(|| self.slow.strip(self.again.stage(), cx.listener(|this, _, _, cx| this.ask_again(cx)))).flatten())
             .children(thin.map(|t| div().px(px(8.)).mb(px(4.)).num(MD).text_color(DIM).child(t)))
             .child(self.head()).children(rows)
     }
