@@ -102,6 +102,8 @@ pub struct Tools {
     front: Option<[i32; 4]>,
     /// When the browser broke, the last few minutes.
     ends: Vec<Instant>,
+    /// The game is gone: the window ends once the page's last changes are in.
+    leaving: Option<u64>,
 }
 impl EventEmitter<ToolsEvent> for Tools {}
 
@@ -113,11 +115,12 @@ impl Tools {
         }).detach();
         let hands = tell.clone();
         game_actions::on_hand(move |h| { let _ = hands.unbounded_send((0, Heard::Hand(h))); });
-        Tools { settings, window: None, todo: vec![], hands: Waiting::default(), seen: false, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: None, ends: vec![] }
+        Tools { settings, window: None, todo: vec![], hands: Waiting::default(), seen: false, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: None, ends: vec![], leaving: None }
     }
 
     /// Opens or shuts a tool's window.
     pub fn set(&mut self, id: i64, open: bool, cx: &mut Context<Self>) {
+        if self.leaving.is_some() { self.shut() }
         self.seen |= open;
         if self.window.is_none() {
             self.settings.borrow_mut().set_open(id, open);
@@ -133,6 +136,8 @@ impl Tools {
             let tried = self.trying.take();
             self.settings.borrow_mut().set_open(id, true);
             cx.emit(ToolsEvent::Changed);
+            // Its last changes first, without waiting for them: `before` puts them together.
+            self.ask();
             self.pass();
             if let (Some(t), Some(w)) = (tried, &self.window) { w.browser.unseen(false, t != id) }
             if let Some(w) = self.window.as_ref().filter(|_| self.seen) {
@@ -192,6 +197,7 @@ impl Tools {
     }
     /// The app is up: a browser that is kept starts now, unseen.
     pub fn warm(&mut self, cx: &mut Context<Self>) {
+        if self.leaving.is_some() { self.shut() }
         if matches!(self.keep, Keep::Loaded | Keep::Asleep) && self.window.is_none() { self.start(cx) }
     }
     /// The browser broke: what it writes down while you play goes on. Not for
@@ -248,6 +254,7 @@ impl Tools {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(1500)).await;
             let _ = this.update(cx, |this, cx| if this.trying.take().is_some() {
+                this.ask();
                 this.rest(cx);
                 if let Some(w) = &this.window { w.browser.unseen(false, true) }
             });
@@ -290,8 +297,18 @@ impl Tools {
         }
     }
     pub fn shut(&mut self) {
-        (self.window, self.todo, self.hands, self.resting, self.trying) = (None, vec![], Waiting::default(), false, None);
+        (self.window, self.todo, self.hands, self.resting, self.trying, self.leaving) = (None, vec![], Waiting::default(), false, None, None);
         self.host.rest();
+    }
+    /// The game is gone. What the page changed in its last seconds is saved first.
+    pub fn leave(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.window.as_ref().filter(|w| w.ready).map(|w| w.id) else { return self.shut() };
+        if self.leaving.replace(id).is_some() { return }
+        self.ask();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis(500)).await;
+            let _ = this.update(cx, |this, _| if this.leaving == Some(id) { this.shut() });
+        }).detach();
     }
 
     /// A native window that lies in front while it has the keyboard, or none.
@@ -327,6 +344,7 @@ impl Tools {
     fn wake(&mut self) {
         self.resting = false;
         let tried = self.trying.take().is_some();
+        self.ask();
         self.pass();
         let Some(w) = &self.window else { return };
         if tried { w.browser.unseen(false, true) }
@@ -338,6 +356,7 @@ impl Tools {
     }
     /// An item or a tool's key: the page opens what it's for by itself.
     fn hand(&mut self, h: Hand, cx: &mut Context<Self>) {
+        if self.leaving.is_some() { self.shut() }
         let page = match &self.window { None => Page::None, Some(w) if !w.ready => Page::Starting, _ if self.resting => Page::Resting, _ => Page::Up };
         let give = give(h.wake, page);
         match give {
@@ -401,12 +420,17 @@ impl Tools {
                 cx.emit(ToolsEvent::Changed);
             }
             Heard::Said(Said::Flushed) => {
+                if self.leaving.is_some() {
+                    cx.emit(ToolsEvent::Saved);
+                    return self.shut()
+                }
                 if self.trying.is_some() { return }
                 let todo = std::mem::take(&mut self.todo);
                 for (id, open) in &todo { self.settings.borrow_mut().set_open(*id, *open) }
                 if !todo.is_empty() { cx.emit(ToolsEvent::Changed) }
                 cx.emit(ToolsEvent::Saved);
-                if !self.any_open() { return self.rest(cx) }
+                // At rest already: its new settings, and no new rest.
+                if !self.any_open() { return if self.resting { self.pass() } else { self.rest(cx) } }
                 self.pass();
                 let Some(w) = self.window.as_mut() else { return };
                 if todo.iter().any(|t| t.1) && self.seen { w.browser.focus() }

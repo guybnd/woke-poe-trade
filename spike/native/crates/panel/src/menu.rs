@@ -129,7 +129,7 @@ impl Panel {
             ("colours", _) => self.toggle_colour_tiles(cx),
             // The mouse on this row of the listings.
             ("over", _) => if let Some(l) = self.listings.as_mut() { l.over = text.parse().ok() },
-            ("look" | "league" | "allowance" | "wide" | "moved" | "loading" | "failed" | "stale" | "offer", _) => { self.frame.step(what); self.width_changed(cx) }
+            ("look" | "craft" | "league" | "allowance" | "wide" | "moved" | "loading" | "failed" | "stale" | "offer", _) => { self.frame.step(what); self.width_changed(cx) }
             ("list" | "take", _) => self.unid_step(what, cx),
             ("tour", _) => { self.start_tour(); cx.notify() }
             ("next", _) => self.tour_next(cx),

@@ -273,7 +273,7 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, _| t.shut()); self.close(cx); self.last = None; self.books = None; self.market = None; self.forget_filter(); self.marks_clear(cx) }
+            Event::GameGone => { (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.market = None; self.forget_filter(); self.marks_clear(cx) }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
                 self.marks_front(game || overlay, cx);
@@ -1087,8 +1087,11 @@ impl Overlay {
                 return Some(View::Odd(odd));
             }
         };
+        // The picture under the mouse at the key press, for which unique an unidentified one is.
+        let host = self.host.clone();
+        let art: woke_panel::ArtLook = Arc::new(move |args| host.ask("unid-art-guess", &args).and_then(Result::ok).and_then(|a| serde_json::from_str(&a).ok()).unwrap_or_default());
         Some(View::Check(cx.new(|cx| {
-            let mut panel = Panel::new(kit, check, league, cx).with_web(web).with_unid(cx);
+            let mut panel = Panel::new(kit, check, league, cx).with_web(web).with_art(art).with_unid(cx);
             if let Some((m, s)) = market { panel = panel.with_market(m).with_prices(s, cx) }
             panel.set_pinned(pinned, cx);
             panel.stays_open(stays);
