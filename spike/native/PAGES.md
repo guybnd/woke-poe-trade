@@ -92,9 +92,11 @@ searcher), Session story and Death recap (now part of Sessions).
 
 The page's script takes Escape, Ctrl + W, the overlay's own key and the tools' keys before the page does, as today's main process does. A field that waits for a new hotkey (`data-takes-hotkey`) now gets them all while it waits, also Escape, which cancels there (the few old plain fields leave Escape and Ctrl + W). The app holds no hotkeys while the overlay has the keyboard (`platform.rs`, `unregister` in `on_foreground`), except the rescue key. Left for Windows: Alt with a key in the real web view.
 
-## Hover zones
+## Hover zones and the page's notes
 
-Not needed. They let the page take the mouse while the game has the keyboard, and the app hides the page then. Dock cards and pins over the game are native (`crates/dock`) and answer the mouse themselves. A toast or a kept tooltip of the page goes with the page. `crates/pages/src/hover.rs` stays unused; it is only needed if the page is ever shown while you play.
+The page's hover zones let it take the mouse while the game has the keyboard. The app hides the page then, so what the page says of them is dropped. Dock cards and pins over the game are native and answer the mouse themselves; `crates/pages/src/hover.rs` stays for them (`app/src/touch.rs`).
+
+A note ("Window hidden", with Undo) made while the page is off screen, or still up when it goes, was seen by nobody. `web/woke/dock/notes-out.ts` hands it to the app: words, time left, Undo or not, and the dock icon it is about. The row over the game draws it by that icon while you play (`Core::note` in `dock/src/play`), the overlay draws it where its own notes stand (`page_note` in `app/src/overlay/marks.rs`). Undo goes back as `note-undo` and works while the page is hidden. Once the page is back on screen it shows its notes itself and the app's goes. One at a time: the newest.
 
 ## Sites inside a window
 
