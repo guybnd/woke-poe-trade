@@ -8,6 +8,7 @@
 //! `sign-out` forgets the pathofexile.com login.
 mod bench;
 mod draw;
+mod game_actions;
 mod look;
 mod loot;
 mod overlay;
