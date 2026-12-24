@@ -7,7 +7,7 @@ use crate::parts::on;
 use crate::parts::slider::{Range, slider};
 use gpui::{AnyElement, AnyView, App, Context, Window, div, prelude::*, px};
 
-const MAPS: &str = "Normal maps show by tier, not price: most are worth under a chaos.\n- Maps under the tier you pick hide. Past tier 16, only special maps show.\n- **Endgame**, **Guardian and Citadel** and **Blighted** maps are priced by poe.ninja.\n- **Originator**, **Content mods** and **Corrupted** have no price: they start from a guess (**est.**), and you set the step or price.\n- A guess under the line never hides a map: it shows small in its colour from your tier.\n\nUnique and Valdo maps stay with Uniques and NeverSink.";
+const MAPS: &str = "Normal maps show by tier, not price: most are worth under a chaos.\n- Maps under the tier you pick hide. Past tier 16, only special maps show.\n- **Endgame**, **Guardian and Citadel** and **Blighted** maps are priced by poe.ninja.\n- **Originator**, **Content mods** and **Corrupted** have no price: they start from a guess (**est.**), and you set the step or price.\n- A guess under the line never hides a map: it shows small in its colour from your tier.\n\nUnique maps stay with Uniques, and Valdo maps always show.";
 const WAYSTONES: &str = "Waystones show by tier: most are worth little.\n- Waystones under the tier you pick hide. Past tier 16, plain waystones hide.\n- A waystone above the map you're in (an upgrade) shows louder.\n- A corrupted waystone with 7 mods, or an enchanted one, always shows.\n- From Uber strict, normal and magic waystones 5 tiers under your map hide (4 on Uber plus).";
 
 struct Page { p: PageCx }
@@ -30,8 +30,8 @@ pub fn note(is_on: bool, from: i64, poe2: bool) -> String {
         (true, _, ..=1) => "Every waystone shows.".into(),
         (true, _, 17..) => "Plain waystones hide. Corrupted 7-mod and enchanted ones still show.".into(),
         (true, _, n) => format!("Waystones under tier {n} hide. Corrupted 7-mod and enchanted ones still show."),
-        (false, false, _) => "Off: NeverSink decides maps.".into(),
-        (false, _, ..=1) => "Every map shows, as NeverSink shows it.".into(),
+        (false, false, _) => "Off: the filter's plain map rules decide.".into(),
+        (false, _, ..=1) => "Every map shows.".into(),
         (false, _, 17..) => "Every normal map hides. Special maps still show.".into(),
         (false, _, n) => format!("Normal maps under tier {n} hide. Special maps still show."),
     }
@@ -61,7 +61,7 @@ mod tests {
     fn words_for_a_tier() {
         assert_eq!((tier_words(1, false), tier_words(12, true), tier_words(17, false), tier_words(17, true)), ("every tier".into(), "tier 12".into(), "none (special maps only)".into(), "none".into()));
         assert_eq!(note(true, 14, false), "Normal maps under tier 14 hide. Special maps still show.");
-        assert_eq!(note(false, 14, false), "Off: NeverSink decides maps.");
+        assert_eq!(note(false, 14, false), "Off: the filter's plain map rules decide.");
         assert_eq!(note(true, 17, true), "Plain waystones hide. Corrupted 7-mod and enchanted ones still show.");
     }
 }

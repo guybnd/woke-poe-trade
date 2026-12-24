@@ -78,7 +78,7 @@ impl Flasks {
         let p = self.p.clone();
         let tool = |id: &'static str, title: &'static str| icon_button(id, '\u{f0e2}', title).border_1().border_color(LINE).bg(PANEL_2);
         div().flex().flex_none().items_center().gap(px(8.))
-            .child(toggle("flasks-on", is_on, "", on(move |v, _, cx: &mut App| change(&p, cx, |_, w| w.on = v))).tooltip(tip(if is_on { "Score endgame rares, flasks and tinctures" } else { "Off: NeverSink decides" })))
+            .child(toggle("flasks-on", is_on, "", on(move |v, _, cx: &mut App| change(&p, cx, |_, w| w.on = v))).tooltip(tip(if is_on { "Score endgame rares, flasks and tinctures" } else { "Off: the filter's plain rules decide" })))
             .child(info("info", &words)).child(ladder)
             .child(div().id("bias").num(XS).text_color(DIM).whitespace_nowrap().child(format!("as Strictness{}", if bias != 0. { format!(" {}", points_text(bias)) } else { String::new() }))
                 .tooltip(tip(format!("The line is {} at {}: where Strictness puts it{}. Strictness still moves it.", points_text(pts(line_at(f.need, self.level))), LEVEL_NAMES[self.level], if bias != 0. { format!(", {} from dragging it", points_text(bias)) } else { String::new() }))))
@@ -103,13 +103,13 @@ impl Flasks {
     fn ranks(&self, f: &FlaskSettings, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let rows: Vec<_> = RANKS.iter().enumerate().map(|(i, r)| {
             let (k, p, set) = (r.value, self.p.clone(), self.set);
-            let row = ScoreRow { key: format!("flask-{}", k.as_str()).into(), label: r.label.into(), short: None, pts: pts(rank_of(f, k)).max(-99.), sign: if k == Wk::Rj { '\u{f00d}' } else { '\u{f3ed}' }, ink: RANK_INK[i], art: None, moved: false, pinnable: false, pinned: false, title: None, off: f.off.iter().any(|o| o == k.as_str()), mark: false, clearable: false };
+            let row = ScoreRow { key: format!("flask-{}", k.as_str()).into(), label: r.label.into(), short: None, pts: pts(rank_of(f, k)).max(-99.), sign: if k == Wk::Rj { '\u{f00d}' } else { '\u{f3ed}' }, ink: RANK_INK[i], art: None, moved: false, pinnable: false, pinned: false, title: None, off: f.off.iter().any(|o| o == k.as_str()), mark: false, clearable: false, hand: None };
             let act = on(move |d: RowDo, _, cx: &mut App| change(&p, cx, |_, w| {
                 let f = w.flasks.get_mut(set);
                 match d {
                     RowDo::Set(n) => *rank_mut(f, k) = if n <= -99. { 0. } else { js::precision(from_pts(n), 4) },
                     RowDo::Toggle => crate::gear::flip(&mut f.off, k.as_str().into()),
-                    RowDo::Pin | RowDo::Clear => {}
+                    RowDo::Pin | RowDo::Clear | RowDo::ClearHand => {}
                 }
             }));
             score_row(&self.p.filter, row, act, window, cx)

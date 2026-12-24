@@ -1,6 +1,8 @@
 //! Your own changes to a filter's rules, and putting them on (edits.ts).
 
 use crate::doc::{Action, Block, Chunk, Cond, Doc, Muted, Visibility};
+use crate::names::rule_label;
+use crate::tuning::Game;
 use crate::numbers::{self, Bound};
 use crate::style::{self, Patch, SOUND_KEYS, num, slot};
 use crate::{Str, act, cond, js, l};
@@ -108,6 +110,9 @@ pub struct Status {
     pub blocks: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<Str>,
+    /// It names an item the filter can't.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unnamed: bool,
 }
 
 fn loud(a: &Action) -> bool {
@@ -222,8 +227,10 @@ fn one(doc: &mut Doc, e: &Edit) -> Result<usize, Str> {
         What::Visibility { tier, visibility, on } => {
             let at = some(of(doc, &|b| b.tier == *tier))?;
             Ok(each(doc, &at, |b| {
+                // Moves go first: a tier they emptied stays off.
                 if let Some(on) = on
                     && b.disabled == *on
+                    && !(*on && b.conditions.iter().any(|c| c.key == "BaseType" && c.values.is_empty()))
                 {
                     b.disabled = !on;
                     b.dirty = true;
@@ -344,7 +351,7 @@ pub fn apply(doc: &mut Doc, edits: &[&Edit]) -> Vec<Status> {
         for (i, e) in edits.iter().enumerate() {
             if matches!(e.what, What::Move { .. }) == moves {
                 let r = one(doc, e);
-                out[i] = Some(Status { id: e.id, ok: r.is_ok(), blocks: *r.as_ref().unwrap_or(&0), message: r.err() });
+                out[i] = Some(Status { id: e.id, ok: r.is_ok(), blocks: *r.as_ref().unwrap_or(&0), message: r.err(), unnamed: false });
             }
         }
     }
@@ -402,4 +409,83 @@ pub fn add(list: &mut Vec<Edit>, edit: Edit, separate_moves: bool) {
             list.remove(at);
         }
     }
+}
+
+// ---- a new home ----
+
+/// A place in today's filter for an edit whose own rule is gone.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Home {
+    pub kind: Str,
+    pub tier: Str,
+    pub label: String,
+}
+/// Where it could go, best guesses first (rehomeOptions).
+pub fn homes(game: Game, doc: &Doc, edit: &Edit) -> Vec<Home> {
+    fn put(out: &mut Vec<Str>, s: &Str) {
+        if !s.is_empty() && !out.contains(s) {
+            out.push(s.clone());
+        }
+    }
+    fn of<'a>(doc: &'a Doc, kind: &'a Str) -> impl Iterator<Item = &'a Block> {
+        doc.blocks().filter(move |b| b.kind == *kind)
+    }
+    let mine = edit.rule.as_str();
+    let last = |s: &str| s.rsplit("->").next().unwrap_or("").to_string();
+    let under = |a: &str, b: &str| a.strip_prefix(b).is_some_and(|r| r.starts_with("->"));
+    // The same last word, or a parent or child of it.
+    let mut like = vec![];
+    for b in doc.blocks().filter(|b| b.kind != mine && (last(&b.kind) == last(mine) || under(&b.kind, mine) || under(mine, &b.kind))) {
+        put(&mut like, &b.kind);
+    }
+    if matches!(edit.what, What::Group { .. }) {
+        return like.into_iter().map(|kind| Home { label: rule_label(game, &kind, ""), kind, tier: Str::default() }).collect();
+    }
+    let mut kinds: Vec<Str> = vec![];
+    if let What::Move { base, .. } | What::Item { base, .. } = &edit.what {
+        for b in doc.blocks().filter(|b| !b.disabled && b.kind != mine && !like.contains(&b.kind) && has_base(b, base)) {
+            put(&mut kinds, &b.kind);
+        }
+    }
+    kinds.push(edit.rule.clone());
+    kinds.extend(like);
+    let mut out = vec![];
+    for kind in kinds {
+        let mut tiers = vec![];
+        for b in of(doc, &kind).filter(|b| !b.disabled && (!matches!(edit.what, What::Move { .. }) || list(b).is_some())) {
+            put(&mut tiers, &b.tier);
+        }
+        for tier in tiers {
+            let some = |ok: &dyn Fn(&Cond) -> bool| of(doc, &kind).filter(|b| b.tier == tier).any(|b| b.conditions.iter().any(ok));
+            let fits = match &edit.what {
+                What::Stack { .. } => some(&|c| c.key == "StackSize" && c.op == ">="),
+                What::Number { key, .. } => some(&|c| c.key == *key),
+                What::Move { .. } => !tier.starts_with('#'),
+                _ => true,
+            };
+            if !fits {
+                continue;
+            }
+            let mut label = rule_label(game, &kind, &tier);
+            // Rules with no tags all read the same, so say what each one is.
+            if tier.starts_with('#') {
+                let first = of(doc, &kind).find(|b| b.tier == tier);
+                let what: Vec<String> = first.into_iter().flat_map(|b| b.conditions.iter().take(2)).map(|c| format!("{} {}", c.key, c.values.iter().take(2).map(|v| v.as_str()).collect::<Vec<_>>().join(" "))).collect();
+                label = format!("{label}: {}", if what.is_empty() { "every item".to_string() } else { what.join(", ") });
+            }
+            out.push(Home { kind: kind.clone(), tier, label });
+        }
+    }
+    out
+}
+/// The edit pointed at another rule. A move keeps its base and goes to that tier.
+pub fn rehome(edit: &Edit, to: &Home) -> Edit {
+    let mut e = edit.clone();
+    e.rule = to.kind.clone();
+    match &mut e.what {
+        What::Group { .. } => {}
+        What::Move { to: t, .. } => *t = to.tier.clone(),
+        What::Style { tier, .. } | What::Visibility { tier, .. } | What::Stack { tier, .. } | What::Number { tier, .. } | What::Item { tier, .. } => *tier = to.tier.clone(),
+    }
+    e
 }

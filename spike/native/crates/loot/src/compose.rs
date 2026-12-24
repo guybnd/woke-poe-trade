@@ -80,6 +80,13 @@ impl Config {
         }
         Value::Object(out)
     }
+    /// Without what other filters or older versions could set and ours has no control for.
+    pub fn own(mut self, game: Game) -> Config {
+        self.presets = self.presets.own(game);
+        self.safety_net = SafetyNet { last: self.safety_net.last, ..SafetyNet::read(&Value::Null) };
+        self.rest.remove("priceTiers");
+        self
+    }
     /// Settings from before a change of units, moved once as the app does when it opens them.
     pub fn settle(&mut self, t: &GameTables) {
         let cx = t.ctx(self.presets.currency.tuning_id());
@@ -185,9 +192,17 @@ impl Built {
     }
 }
 
+/// The step you gave a special row; points you typed decide over it.
+pub fn case_step(w: &Weights, items: &Edits, name: &str) -> Option<u8> {
+    if w.cases.iter().any(|c| c.0 == name) { None } else { items.get(name)?.step }
+}
+/// A special row's points: your own, else its step's.
+pub fn case_pts(w: &Weights, r: &crate::tables::SetRow) -> f64 {
+    const PTS: [f64; 6] = [0.0, 42.0, 54.0, 56.0, 66.0, 80.0];
+    w.cases.iter().find(|c| c.0 == *r.name).map_or(PTS[r.fixed.unwrap_or(0) as usize], |c| c.1)
+}
 /// The rare weights' points for a gear drop with something special on it, as Loot steps.
 fn special_edits(cx: &Ctx, w: &Weights, items: &Edits, level: usize) -> Edits {
-    const PTS: [f64; 6] = [0.0, 42.0, 54.0, 56.0, 66.0, 80.0];
     const TO_LOOT: [u8; 5] = [0, 1, 2, 4, 5];
     let at = weight_settings::with_line(cx, w, level);
     let loud = weights::loud_at(at.need, &at.loud);
@@ -196,9 +211,11 @@ fn special_edits(cx: &Ctx, w: &Weights, items: &Edits, level: usize) -> Edits {
         let mut e = items.get(r.name).cloned().unwrap_or_default();
         if w.case_off.contains(r.name) {
             e.gone = true;
+        } else if let Some(hand) = case_step(w, items, r.name) {
+            // 0 hides it.
+            e.step = Some(if w.case_always.contains(r.name) { hand.max(1) } else { hand });
         } else {
-            let own = w.cases.iter().find(|c| c.0 == *r.name).map(|c| c.1);
-            let pts = own.unwrap_or_else(|| PTS[e.step.map_or(r.fixed.unwrap_or(0) as usize, usize::from)]);
+            let pts = case_pts(w, r);
             let mut step = TO_LOOT[weights::step_of(from_pts(pts), at.need, &loud) as usize];
             if w.case_always.contains(r.name) {
                 step = step.max(1);
@@ -307,6 +324,8 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
             _ => vec![],
         };
         d.insert_top(presets::blocks(cx, p, &list, &b.weapon_classes));
+    } else if p.ms_boots.on {
+        d.insert_top(vec![presets::speed_boots(cx)]);
     }
     let mut chances = vec![];
     if let Some(divine) = snap.and_then(|s| s.divine).filter(|v| p.chancing.on && *v > 0.0) {
@@ -334,6 +353,7 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
         if p.colour_blind.on {
             presets::colour_blind(b);
         }
+        presets::bigger_label(b, &p.bigger);
         if p.volume.on && p.volume.percent < 100.0 {
             presets::scale_volume(b, p.volume.percent);
         }
@@ -352,8 +372,7 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
         }
         statuses.push(s);
     }
-    let floor = p.bigger.on.then_some(p.bigger.size);
-    label_look::apply(&mut d, &p.look, |b| floor.filter(|_| !b.hidden() && !b.is_ours()));
+    label_look::apply(&mut d, &p.look, |b| presets::label_floor(b, &p.bigger));
     gem_bases::rename(cx, &mut d);
     names2::drop_unknown(cx, &mut d, c.on);
     if poe2 {
@@ -361,6 +380,12 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
             n.keep(&mut d);
         }
         names2::keep_conditions2(&mut d);
+    }
+    // An item's own rule that lost its only name is out of the file: say so.
+    for id in d.blocks().filter(|b| b.kind == edits::OWN && b.disabled).filter_map(|b| b.edit_id) {
+        if let Some(s) = statuses.iter_mut().find(|s| s.id == id && s.ok) {
+            (s.ok, s.unnamed, s.message) = (false, true, Some(crate::l!("The filter can't name this item, so its rule is left out")));
+        }
     }
     let mut rows = rows;
     if !poe2 && c.map_normal == Some(Mode::Auto) {

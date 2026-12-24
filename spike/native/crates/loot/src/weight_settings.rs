@@ -236,7 +236,7 @@ impl Look {
     }
 }
 words! {
-    pub enum BaseMode { Always "always", Off "off" }
+    pub enum BaseMode { Always "always", Off "off", Never "never" }
 }
 words! {
     pub enum FlaskSet { Flasks "flasks", Tinctures "tinctures", Charms "charms", LifeMana "lifemana" }
@@ -361,6 +361,9 @@ pub struct Weights {
     pub ranks: Vec<(Str, Wk)>,
     #[serde(serialize_with = "pairs")]
     pub bases: Vec<(Str, BaseMode)>,
+    /// Your own points for a base, or for every base of a class.
+    #[serde(serialize_with = "num_pairs", skip_serializing_if = "Vec::is_empty")]
+    pub extra: Vec<(Str, f64)>,
     pub off: Vec<Wk>,
     #[serde(serialize_with = "num_pairs")]
     pub cases: Vec<(Str, f64)>,
@@ -371,11 +374,29 @@ pub struct Weights {
     pub level: Option<usize>,
 }
 
+impl Weights {
+    /// Bases an older version put in Never, unless you already set their mode here.
+    pub fn with_never(&mut self, moves: &Value) {
+        let old = moves.as_object().into_iter().flatten().filter(|(b, l)| *l == "never" && !b.is_empty() && crate::js::len(b) <= 200 && !b.contains(['"', '\r', '\n']));
+        let mut out: Vec<(Str, BaseMode)> = old.map(|(b, _)| (Str::from(b.as_str()), BaseMode::Never)).collect();
+        if out.is_empty() {
+            return;
+        }
+        for (b, m) in std::mem::take(&mut self.bases) {
+            match out.iter_mut().find(|x| x.0 == b) {
+                Some(x) => x.1 = m,
+                None => out.push((b, m)),
+            }
+        }
+        self.bases = out;
+    }
+}
+
 pub const NEED_MIN: f64 = 1.0 / 16.0;
 pub const NEED_MAX: f64 = 1024.0;
 const SAVED_NEED_MIN: f64 = NEED_MIN / 16.0;
 const SAVED_NEED_MAX: f64 = NEED_MAX * 16.0;
-pub const VERSION: u32 = 11;
+pub const VERSION: u32 = 13;
 pub const REF_LEVEL: usize = 3;
 pub const STAGE_NEED: [f64; 7] = [0.25, 1.0, 2.0, 4.0, 8.0, 16.0, 48.0];
 const REF: Rung = (Some(38.0), 50.0, 62.0, 80.0);
@@ -384,11 +405,14 @@ const POE2_LADDER: [Rung; 7] = [
     (Some(0.0), 25.0, 44.0, 70.0),
     (Some(10.0), 30.0, 47.0, 70.0),
     (Some(15.0), 34.0, 50.0, 70.0),
-    (Some(24.0), 45.0, 58.0, 75.0),
+    (Some(25.0), 45.0, 58.0, 75.0),
     (Some(34.0), 50.0, 62.0, 78.0),
     (None, 55.0, 66.0, 80.0),
 ];
-const POE2_MULT: [(Wk, f64); 9] = [(Wn, 0.5), (Mt2, 2.0), (Mt3, 3.0), (Mt4, 6.0), (Mt5, 8.0), (I68, 1.0), (I75, 1.0), (R1, 12.0), (R3, 1.2)];
+const POE2_MULT: [(Wk, f64); 11] =
+    [(Wn, 0.5), (Mt2, 2.0), (Mt3, 3.0), (Mt4, 6.0), (Mt5, 8.0), (I68, 0.5743), (I75, 0.7071), (I86, 2.0), (R1, 5.278), (R2, 2.828), (R3, 1.2)];
+/// The most an extra score adds or takes.
+pub const EXTRA_MAX: f64 = 99.0;
 
 pub const RANKS: [Wk; 7] = [X1, X2, R1, R2, R3, R0, Rj];
 pub(crate) const PINS: &[Wk] = &[
@@ -523,7 +547,7 @@ impl Weights {
             need: need_default(),
             mult: default_mult(game),
             loud: loud_default(),
-            always: vec![Xsock],
+            always: vec![Xsock, X1, X2],
             look: Looks::default(),
             flask_line: 4.0,
             line_v: 1,
@@ -531,6 +555,7 @@ impl Weights {
             v: VERSION,
             ranks: Vec::new(),
             bases: Vec::new(),
+            extra: Vec::new(),
             off: Vec::new(),
             cases: Vec::new(),
             case_off: Vec::new(),
@@ -649,6 +674,11 @@ pub fn normalize(w: &Value, game: Game, restored: bool) -> Weights {
             }
         }
     }
+    let mut need = within(&w["need"], SAVED_NEED_MIN, SAVED_NEED_MAX).unwrap_or(d.need);
+    // Very strict's line went up a point in PoE 2: one dragged there is the default now.
+    if game == Game::Poe2 && w["lineV"].as_f64() == Some(1.0) && version < 12.0 && js::round(pts(need) - 38.0) == 1.0 {
+        need = d.need;
+    }
     for k in MARK_ROWS.iter().chain(ID_ROWS) {
         m[*k] = m[*k].max(1.0);
     }
@@ -686,13 +716,17 @@ pub fn normalize(w: &Value, game: Game, restored: bool) -> Weights {
             if once(10.0) {
                 add(Xsock);
             }
+            if once(13.0) {
+                add(X1);
+                add(X2);
+            }
             out
         }
     };
     let entries = |k: &str| w[k].as_object().into_iter().flatten().filter(|(n, _)| js::len(n) < 80);
     Weights {
         on: w["on"].as_bool().is_some_and(|on| on || once(9.0)),
-        need: within(&w["need"], SAVED_NEED_MIN, SAVED_NEED_MAX).unwrap_or(d.need),
+        need,
         mult: m,
         loud: rising(&w["loud"], NEED_MIN, NEED_MAX * 64.0).unwrap_or(d.loud),
         always,
@@ -708,6 +742,7 @@ pub fn normalize(w: &Value, game: Game, restored: bool) -> Weights {
         v: VERSION,
         ranks: entries("ranks").filter_map(|(n, r)| Some((Str::from(n.as_str()), r.as_str().and_then(Wk::parse).filter(|r| RANKS.contains(r))?))).collect(),
         bases: entries("bases").filter_map(|(n, m)| Some((Str::from(n.as_str()), m.as_str().and_then(BaseMode::parse)?))).collect(),
+        extra: entries("extra").filter_map(|(n, p)| Some((Str::from(n.as_str()), js::round(p.as_f64().filter(|p| p.abs() <= EXTRA_MAX)?)))).filter(|x| x.1 != 0.0).collect(),
         off: {
             let mut out = Vec::new();
             for k in w["off"].as_array().into_iter().flatten().filter_map(Value::as_str).filter_map(Wk::parse) {

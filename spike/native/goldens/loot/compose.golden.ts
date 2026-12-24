@@ -15,7 +15,7 @@ import { safetyLookup } from '@/web/woke/loot-filter/economy'
 import { isDismissed } from '@/web/woke/loot-filter/health'
 import { randomDropsOnBase } from '@/web/woke/loot-filter/random-drops'
 import { DEFAULT_SAFETY2, safetyNet2 } from '@/web/woke/loot-filter/poe2/safety2'
-import { readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
+import { readLists2 } from '@/web/woke/loot-filter/item-lists2'
 import { ARCHETYPES, OFF_HAND_KEYS, RECIPE_SLOTS } from '@/web/woke/loot-filter/presets'
 import { CONDITION_KINDS, INFLUENCES, POE2_CONDITION_KINDS, RARITIES } from '@/web/woke/loot-filter/rules'
 import { NUMBER_KEYS } from '@/web/woke/loot-filter/numbers'
@@ -147,13 +147,11 @@ for (const game of ['poe1', 'poe2'] as Game[]) {
         edits: w.edits,
         buildRules: w.buildRules,
         build: x.build,
-        moves: [],
         safetyNet: w.safetyNet,
         prices: {
           lookup: l.lookup,
           loot: l.loot,
           safety: game === 'poe1' && x.set !== 'none' ? safetyLookup(items, randomDropsOnBase(drops)) : null,
-          breakdown: null,
           pricedTypes: game === 'poe1' ? new Set(live.map((i: any) => i.type)) : null,
           net2: game === 'poe2' && x.set !== 'none' ? doc => safetyNet2(doc, { lists: lists2!, prices: p2, line: { on: true, minDiv: DEFAULT_SAFETY2.minDiv } }) : null,
           chance: w.presets.chancing.on && l.loot ? chanceBases(l.loot, uniqueBase) : null,

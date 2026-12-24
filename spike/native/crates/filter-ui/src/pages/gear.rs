@@ -48,7 +48,7 @@ impl Render for GearTab {
         }
         let f = self.p.filter.read(cx);
         let presets = &f.cfg.presets;
-        let moved = crate::base_ranks::moved(&presets.gear).len();
+        let moved = crate::base_ranks::moved_count(&presets.gear, &presets.weights);
         let rail = div().id("gear-rail").flex().flex_col().flex_none().w(px(176.)).h_full().overflow_y_scroll().gap(px(2.)).p(px(6.)).border_r_1().border_color(LINE)
             .children(if f.poe2() { &TWO } else { &ONE }.iter().map(|(page, name, art)| {
                 let (lit, nav, page) = (*page == now, self.p.nav.clone(), *page);

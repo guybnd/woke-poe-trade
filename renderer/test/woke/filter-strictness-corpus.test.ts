@@ -85,8 +85,9 @@ const FILE = path.join(DROPS_DIR, 'poe1-levels.json')
 // hide from Strict where NeverSink shows them to Strict or Very strict. +37 on purpose:
 // Very strict's gear line 44 -> 31, so magic gear with marked mods and low-tier rares show
 // one level longer than NeverSink. +34 on purpose: rings, belts and amulets are rank 1 (but
-// Iron and Paua Ring and the regen amulets), so their rares show longer than NeverSink's.
-const STD_GAP_BUDGET = 6879
+// Iron and Paua Ring and the regen amulets), so their rares show longer than NeverSink's. +26 on
+// purpose (Guy 2026-12-24): exotic bases show at Uber plus too.
+const STD_GAP_BUDGET = 6905
 const LEVELS = LEVEL_IDS.length
 
 // Each level's filter, per tuning (the default as close to NeverSink as we

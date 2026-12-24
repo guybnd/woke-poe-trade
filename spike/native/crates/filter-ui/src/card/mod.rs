@@ -1,24 +1,25 @@
-//! The Alt+F card over the game: what the filter does with the item under the
-//! mouse, and what you can change about it there (SampleCard.vue, ScoreCard.vue).
-//! `rule` draws the card of a rule, `score` that of a scored item, `try_drop`
-//! an identified rare's base as a drop to try. Facts are worked out in `work`,
-//! the rule off the window's thread; drawing only reads them.
-mod rule;
-mod score;
-mod try_drop;
+//! The Alt+F card over the game: whether the item under the mouse shows, why,
+//! what it's worth and its step, set with one key (SampleCard.vue). `says` works
+//! out the words; the rule is looked for off the window's thread.
+pub mod says;
 
 use crate::altf::{self, AREA, Found, Rule, Spot, Trail};
+use crate::edit::set_item;
 use crate::footer::woke_reload::Reload;
 use crate::item_facts::item_facts;
 use crate::look::*;
 use crate::model::{Filter, FilterEvent};
-use crate::nav::{Gear, Loot, Nav, Tab};
+use crate::nav::{Focus, Gear, Loot, Nav, Tab};
 use crate::pages::PageCx;
-use crate::parts::bits::{empty, ghost};
-use crate::parts::can_be::{CanBe, can_be};
+use crate::parts::bits::{empty, ghost, icon_button};
+use crate::parts::item::picture as item_art;
+use crate::parts::label::{extras, label};
+use crate::parts::number::number;
+use crate::parts::on;
 use crate::parts::popup::Popups;
-use crate::score_card::{self, View};
+use crate::score_card::{self, Score};
 use gpui::{AnyElement, App, Context, Entity, EventEmitter, FocusHandle, Focusable, DispatchPhase, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Subscription, Task, Window, bounds, canvas, div, point, prelude::*, px, size};
+use says::{Act, Key, Says, own_edit, says, stepped};
 use std::sync::Arc;
 use std::time::Duration;
 use woke_core::ParsedItem;
@@ -27,12 +28,9 @@ use woke_loot::cats::Kind;
 use woke_loot::compose::Built;
 use woke_loot::edits::{self, Edit, What};
 use woke_loot::history::Part;
-use woke_loot::id_mods::Counted;
 use woke_loot::matcher::Facts;
 use woke_loot::rows::Row;
-use woke_loot::weight_settings::{Mult, Weights, Wk};
-use woke_loot::weights::BaseRow;
-use woke_loot::weights::score::Item;
+use woke_loot::weight_settings::{BaseMode, Weights};
 use woke_ui::art::{self, Set};
 use woke_ui::widgets::{button, picture, shaded, tip};
 
@@ -46,7 +44,14 @@ pub enum CardEvent {
 }
 /// What was copied.
 struct Copy { text: String, parsed: Option<Arc<ParsedItem>>, facts: Option<Facts> }
-struct Toast { text: SharedString, undo: bool, n: usize }
+
+/// The first Alt+F's cards (filter-tour.ts), and what remembers they were seen.
+const TOUR: [(&str, &str); 3] = [
+    ("Shows or hidden", "What your filter does with the item, why, and its price."),
+    ("Its step", "Press 1 to 5 to set how loud it is, 0 to hide it. The first button gives it back to its price."),
+    ("Ctrl+Z", "Ctrl + Z undoes the last change."),
+];
+const SEEN: &str = "hint-loot-filter-altf";
 
 pub struct ItemCard {
     p: PageCx,
@@ -60,22 +65,11 @@ pub struct ItemCard {
     finding: Option<Task<()>>,
     /// The filter's settings when the facts below were worked out.
     stamp: Option<(u64, usize)>,
-    row: Option<(BaseRow, Item)>,
-    mods: Vec<Counted>,
-    score: Option<View>,
-    drops: Vec<CanBe>,
+    score: Option<Score>,
+    says: Option<Says>,
     trail: Option<Trail<Part>>,
-    /// The weights as they were when the item was copied.
-    mult: Option<Mult>,
-    rule_open: bool,
-    maybe_open: bool,
-    /// "As unidentified", and the drop tried there.
-    trying: bool,
-    drop: Option<Item>,
-    /// Changes are for this base, not for all rare gear.
-    on_base: bool,
-    section: Option<Wk>,
-    toast: Option<Toast>,
+    tour: usize,
+    toast: Option<(SharedString, usize)>,
     toasts: usize,
     /// How far its title bar was dragged, and a drag now: the mouse, and where it was then.
     moved: Point<Pixels>,
@@ -92,18 +86,17 @@ impl ItemCard {
         let subs = vec![
             cx.observe(&filter, |this, _, cx| { this.work(cx); cx.notify() }),
             cx.observe(&popups, |_, _, cx| cx.notify()),
-            cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| if let FilterEvent::Toast(t) = e { this.say(t.clone(), false, cx) }),
+            cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| if let FilterEvent::Toast(t) = e { this.say(t.clone(), cx) }),
         ];
         ItemCard {
-            p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), reload, copy: None, area: AREA, found: None, of: None, finding: None, stamp: None, row: None, mods: vec![], score: None, drops: vec![],
-            trail: None, mult: None, rule_open: false, maybe_open: false, trying: false, drop: None, on_base: true, section: None, toast: None, toasts: 0, moved: Point::default(), grab: None, _subs: subs,
+            p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), reload, copy: None, area: AREA, found: None, of: None, finding: None, stamp: None, score: None, says: None,
+            trail: None, tour: 0, toast: None, toasts: 0, moved: Point::default(), grab: None, _subs: subs,
         }
     }
     /// Another item under the mouse.
     pub fn show(&mut self, text: String, parsed: Option<Arc<ParsedItem>>, cx: &mut Context<Self>) {
         self.copy = Some(Copy { text, parsed, facts: None });
-        (self.found, self.of, self.finding, self.stamp, self.trail, self.mult, self.drop, self.section, self.toast) = (None, None, None, None, None, None, None, None, None);
-        (self.rule_open, self.maybe_open, self.trying, self.on_base) = (false, false, false, true);
+        (self.found, self.of, self.finding, self.stamp, self.trail, self.score, self.says, self.toast) = (None, None, None, None, None, None, None, None);
         self.p.popups.update(cx, |p, cx| if p.any() { p.close(cx) });
         self.work(cx);
         cx.notify();
@@ -114,13 +107,13 @@ impl ItemCard {
         if any { self.p.popups.update(cx, |p, cx| p.close(cx)) }
         any
     }
-    fn say(&mut self, text: impl Into<SharedString>, undo: bool, cx: &mut Context<Self>) {
+    fn say(&mut self, text: SharedString, cx: &mut Context<Self>) {
         self.toasts += 1;
         let n = self.toasts;
-        self.toast = Some(Toast { text: text.into(), undo, n });
+        self.toast = Some((text, n));
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_secs(5)).await;
-            let _ = this.update(cx, |this, cx| if this.toast.as_ref().is_some_and(|t| t.n == n) { this.toast = None; cx.notify() });
+            let _ = this.update(cx, |this, cx| if this.toast.as_ref().is_some_and(|t| t.1 == n) { this.toast = None; cx.notify() });
         }).detach();
         cx.notify();
     }
@@ -135,15 +128,11 @@ impl ItemCard {
         let facts = copy.facts.get_or_insert_with(|| item_facts(&c, &copy.text, copy.parsed.as_deref()));
         facts.area_level = Some(self.area);
         let now = f.settings_now();
-        self.mult.get_or_insert(f.cfg.presets.weights.mult);
         self.trail.get_or_insert_with(|| Trail::new(now.clone())).look(&now, |a, b| f.describe(a, b));
         if self.stamp != Some(f.stamp()) {
             self.stamp = Some(f.stamp());
-            let w = &f.cfg.presets.weights;
-            self.mods = f.mods_of(facts);
-            self.row = score_card::weight_row(&c, w, facts, facts.identified == Some(true));
-            self.score = self.found.as_ref().filter(|x| x.scored()).and_then(|x| score_card::view(&c, w, f.level(), facts, x.rule.as_ref()?, &self.mods, None));
-            self.drops = self.found.as_ref().map_or_else(Vec::new, |x| drops(f, x));
+            self.score = self.found.as_ref().filter(|x| x.scored()).and_then(|x| score_card::score(&c, &f.cfg.presets.weights, f.level(), facts, x.rule.as_ref()?, &f.mods_of(facts)));
+            self.says = self.found.as_ref().and_then(|x| says(f, facts, x, self.score.as_ref()));
         }
         let Some(built) = f.built.clone() else { return };
         if self.of.as_ref().is_some_and(|(b, area)| Arc::ptr_eq(b, &built) && *area == self.area) { return }
@@ -156,54 +145,58 @@ impl ItemCard {
         }));
     }
     fn facts(&self) -> Option<&Facts> { self.copy.as_ref()?.facts.as_ref() }
-    /// An identified rare whose base the weights score.
-    fn can_try(&self) -> bool { self.row.is_some() && self.facts().is_some_and(|f| f.identified == Some(true) && f.rarity.as_ref().is_some_and(|r| r == "Rare")) }
-    fn trying(&self) -> bool { self.trying && self.can_try() }
 
     // ---- changing ----
 
-    fn weights(&self, cx: &mut App, f: impl FnOnce(&woke_loot::Ctx, usize, &mut Weights)) {
-        self.p.filter.update(cx, |x, cx| {
-            let mut w = x.cfg.presets.weights.clone();
-            let Some(c) = x.ctx() else { return };
-            f(&c, x.level(), &mut w);
-            x.edit(cx, |c| c.presets.weights = w);
-        })
-    }
-    fn set_rank(&self, to: Wk, cx: &mut App) {
-        if let Some((row, _)) = &self.row { let row = row.clone(); self.weights(cx, move |_, _, w| score_card::set_rank(w, &row, to)) }
+    fn weights(&self, cx: &mut App, f: impl FnOnce(&mut Weights)) { self.p.filter.update(cx, |x, cx| x.edit(cx, |c| f(&mut c.presets.weights))) }
+    fn run(&mut self, act: Act, cx: &mut Context<Self>) {
+        let Some(found) = self.found.clone() else { return };
+        let base = self.score.as_ref().and_then(|s| Some((s.base.clone()?, s.ours, s.rank)));
+        match act {
+            Act::Step(_) | Act::Always | Act::Back => {
+                let Some(name) = found.row.as_ref().map(|r| r.name.clone()) else { return };
+                self.p.filter.update(cx, |f, cx| f.edit(cx, |c| {
+                    // A special row's points and Always on Gear would decide over the step.
+                    if matches!(act, Act::Step(_)) {
+                        let w = &mut c.presets.weights;
+                        w.cases.retain(|x| x.0 != name);
+                        w.case_off.retain(|x| *x != name);
+                        w.case_always.retain(|x| *x != name);
+                    }
+                    let items = &mut c.presets.currency.items;
+                    let to = stepped(&items.get(&name).cloned().unwrap_or_default(), &act);
+                    set_item(items, &name, Some(to));
+                }));
+            }
+            Act::Rank(to) => if let Some((base, ours, now)) = base {
+                self.weights(cx, |w| { w.bases.retain(|b| b.0 != base); if now != Some(to) { w.set_rank(&base, ours, to) } });
+            },
+            Act::HideBase => if let Some((base, ..)) = base { self.weights(cx, |w| { w.bases.retain(|b| b.0 != base); w.bases.push((base, BaseMode::Off)) }) },
+            Act::Unrank => if let Some((base, ..)) = base { self.weights(cx, |w| { w.bases.retain(|b| b.0 != base); w.ranks.retain(|r| r.0 != base) }) },
+            Act::Own(visibility, patch) => {
+                let pin = (visibility == woke_loot::doc::Visibility::Show || found.source == altf::Source::Net).then_some(true);
+                let (Some((rule, tier, anchor)), Some(base)) = (self.origin(cx), self.facts().and_then(|f| f.base_type.clone())) else { return };
+                self.p.filter.update(cx, |f, cx| f.edit(cx, |c| {
+                    let id = c.edits.iter().fold(crate::store::now(), |n, e| n.max(e.id + 1.));
+                    edits::add(&mut c.edits, Edit { id, rule, what: What::Item { tier, base, visibility, patch, anchor, pin } }, false);
+                }));
+            }
+            Act::DropOwn => {
+                let Some(id) = own_edit(&self.p.filter.read(cx).cfg.edits, &found).map(|e| e.id) else { return };
+                self.p.filter.update(cx, |f, cx| f.edit(cx, |c| c.edits.retain(|e| e.id != id)));
+            }
+        }
     }
     /// The rule a change of the item is written against.
     fn origin(&self, cx: &App) -> Option<(Str, Str, Option<Str>)> {
-        let rule = self.found.as_ref()?.rule.as_ref()?;
-        if rule.own() && let Some(Edit { rule: kind, what: What::Item { tier, anchor, .. }, .. }) = self.own_edit(cx) { return Some((kind.clone(), tier.clone(), anchor.clone())) }
-        Some((rule.kind.clone(), rule.tier.clone(), Some(rule.signature.clone())))
+        let found = self.found.as_ref()?;
+        if let Some(Edit { rule, what: What::Item { tier, anchor, .. }, .. }) = own_edit(&self.p.filter.read(cx).cfg.edits, found) { return Some((rule.clone(), tier.clone(), anchor.clone())) }
+        let r = found.rule.as_ref()?;
+        Some((r.kind.clone(), r.tier.clone(), Some(r.signature.clone())))
     }
-    fn own_edit<'a>(&self, cx: &'a App) -> Option<&'a Edit> {
-        let id = self.found.as_ref()?.rule.as_ref().filter(|r| r.own())?.edit_id?;
-        self.p.filter.read(cx).cfg.edits.iter().find(|e| e.id == id)
-    }
-    fn can_own(&self, cx: &App) -> bool { self.facts().is_some_and(|f| f.base_type.is_some()) && self.origin(cx).is_some_and(|o| !o.0.is_empty() && !o.1.is_empty()) }
-    /// A rule of yours for just this item.
-    fn own(&mut self, visibility: woke_loot::doc::Visibility, patch: woke_loot::style::Patch, pin: Option<bool>, cx: &mut Context<Self>) {
-        let (Some((rule, tier, anchor)), Some(base)) = (self.origin(cx), self.facts().and_then(|f| f.base_type.clone())) else { return };
-        self.p.filter.update(cx, |f, cx| f.edit(cx, |c| {
-            let id = c.edits.iter().fold(crate::store::now(), |n, e| n.max(e.id + 1.));
-            edits::add(&mut c.edits, Edit { id, rule, what: What::Item { tier, base, visibility, patch, anchor, pin } }, false);
-        }));
-    }
-    fn drop_own(&mut self, cx: &mut Context<Self>) {
-        let Some(id) = self.own_edit(cx).map(|e| e.id) else { return };
-        self.p.filter.update(cx, |f, cx| f.edit(cx, |c| c.edits.retain(|e| e.id != id)));
-    }
-    fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn save(&mut self, cx: &mut Context<Self>) {
         self.p.filter.update(cx, |f, cx| f.save(cx));
         if let Some(r) = self.reload.clone() { let file = self.p.filter.read(cx).file(); r(&file, cx) }
-    }
-    /// A one-key fix: saved at once, and its toast takes it back.
-    fn fixed(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
-        self.save(window, cx);
-        self.say(text, true, cx);
     }
     fn step_back(&mut self, redo: bool, cx: &mut Context<Self>) {
         let Some(to) = self.trail.as_mut().and_then(|t| if redo { t.redo() } else { t.undo() }) else { return };
@@ -215,12 +208,13 @@ impl ItemCard {
         cx.emit(CardEvent::Open(Some((rule, row))));
     }
     fn go_words(&self) -> Option<String> { self.found.as_ref()?.rule.as_ref().filter(|r| r.goes()).map(|r| format!("Open the editor on {} (G)", r.place)) }
+    pub fn end_tour(&mut self, cx: &mut Context<Self>) { self.p.filter.update(cx, |f, cx| if f.is_open(SEEN) { f.fold(SEEN, cx) }) }
 
     fn key(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let (k, m) = (e.keystroke.key.as_str(), &e.keystroke.modifiers);
         if m.control && !m.alt {
             match k {
-                "s" => self.save(window, cx),
+                "s" => { let f = self.p.filter.read(cx); if !e.is_held && f.dirty() && !f.saving { self.save(cx) } }
                 "z" => self.step_back(m.shift, cx),
                 "y" => self.step_back(true, cx),
                 _ => return,
@@ -231,7 +225,12 @@ impl ItemCard {
         if m.modified() || e.is_held || !self.focus.is_focused(window) { return }
         match k {
             "g" => self.go(cx),
-            "1" | "2" | "3" | "4" | "5" => if !self.trying() && !self.found.as_ref().is_some_and(|f| f.scored() || f.priced) { self.quick(k.as_bytes()[0] - b'0', window, cx) },
+            // The card's even when it can't act now.
+            "0" | "1" | "2" | "3" | "4" | "5" => {
+                let n = k.as_bytes()[0] - b'0';
+                let act = self.says.as_ref().and_then(|s| std::iter::once(&s.hide).chain(&s.keys).find(|k| k.key == n)?.act.clone());
+                if let Some(a) = act { self.run(a, cx) }
+            }
             _ => return,
         }
         cx.stop_propagation();
@@ -239,11 +238,72 @@ impl ItemCard {
 
     // ---- drawing ----
 
-    /// The gold button to the rule's own page.
-    fn go_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let words = self.go_words()?;
-        Some(div().id("go").flex().flex_none().items_center().gap(px(5.)).px(px(8.)).py(px(1.)).border_1().border_color(c(0xe0b860)).rounded(px(2.)).num(XS).text_color(c(0xf3d48a)).cursor_pointer().hover(|s| s.bg(ca(0xe0b860, 0.12)))
-            .child(div().px(px(4.)).border_1().border_color(c(0xe0b860)).rounded(px(3.)).child("G")).child("Go to rule ›").tooltip(tip(words)).on_click(cx.listener(|this, _, _, cx| this.go(cx))).into_any_element())
+    fn cap(key: impl Into<SharedString>, lit: bool) -> gpui::Div {
+        div().px(px(5.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).num(XS).bold().when(!lit, |d| d.opacity(0.55)).child(key.into())
+    }
+    /// The item: its art, its name in its rarity's colour, its base under it.
+    fn head(&self, facts: &Facts, levels: bool, lit: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let (title, sub) = named(facts);
+        let ink = match facts.rarity.as_deref() { Some("Unique") => c(0xaf6025), Some("Rare") => c(0xffff77), Some("Magic") => c(0x8888ff), _ => FG };
+        // An identified unique has its own art; anything else its base's.
+        let own = facts.rarity.as_deref() == Some("Unique") && !sub.is_empty();
+        let art = item_art(self.p.filter.read(cx), if own { title } else { facts.base_type.as_deref().unwrap_or(&facts.name) }, 40.);
+        let me = cx.entity();
+        let area = levels.then(|| {
+            let set = on(move |v: f64, _: &mut Window, cx: &mut App| me.update(cx, |this, cx| if (1. ..=86.).contains(&v) { this.area = v.round(); this.work(cx); cx.notify() }));
+            div().id("area").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(DIM).child("AL").child(number("area-level", self.area, set, window, cx)).tooltip(tip("Area level: AreaLevel conditions use it"))
+        });
+        let go = self.go_words().map(|words| div().id("go").flex().flex_none().items_center().gap(px(6.)).px(px(10.)).py(px(4.)).border_1().border_color(c(0xe0b860)).rounded(px(2.)).num(SM).text_color(c(0xf3d48a)).bg(ca(0xe0b860, 0.16)).cursor_pointer().hover(|s| s.bg(ca(0xe0b860, 0.26)))
+            .child(Self::cap("G", lit)).child("Go to rule ›").tooltip(tip(words)).on_click(cx.listener(|this, _, _, cx| this.go(cx))));
+        div().flex().items_center().gap(px(8.)).child(art)
+            .child(div().flex_1().min_w_0().flex().flex_col().child(div().label(LG).line_clamp(2).text_color(ink).child(title.to_string())).when(!sub.is_empty(), |d| d.child(div().num(XS).text_color(DIM).truncate().child(sub.to_string()))))
+            .children(area).children(go).into_any_element()
+    }
+    fn answer(&self, s: &Says, found: &Found, facts: &Facts) -> gpui::Div {
+        let up = s.visible || s.verdict == "Faint";
+        let stack = facts.stack_size.unwrap_or(1.);
+        let text = if s.look.is_some() && stack > 1. { format!("{}x {}", woke_loot::js::num(stack), s.name) } else { s.name.clone() };
+        let drawn = match &s.look { Some(l) => div().min_w_0().child(label(text, l, 0.6, !s.visible)), None => div().flex().min_w_0().items_center().gap(px(6.)).child(label(text, &found.look, 1.15, !s.visible)).child(extras(&found.look)) };
+        div().flex().flex_col().gap(px(4.)).px(px(10.)).py(px(8.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.))
+            .child(div().flex().items_center().gap(px(8.)).child(div().flex_none().label(LG).text_color(if s.maybe { WARN } else if up { UP } else { DOWN }).child(s.verdict.clone())).child(drawn))
+            .child(div().num(XS).text_color(DIM).child(s.why.clone()))
+            // Rules above that may catch it first, when the copy doesn't say (Vaal...).
+            .when(!found.maybe.is_empty(), |d| d.child(div().id("maybe").num(XS).text_color(WARN).child(found.maybe_label()).tooltip(tip(found.maybe_tip()))))
+            .child(div().num(XS).child(s.price.clone()))
+    }
+    /// What the filter picks, Hide, and the steps on their number keys.
+    fn bar(&self, s: &Says, lit: bool, cx: &mut Context<Self>) -> gpui::Div {
+        let key = |k: &Key, cx: &mut Context<Self>| {
+            let (auto, off) = (k.key == 9, k.act.is_none() && k.key != 9);
+            let top = if auto { div().text_color(DIM).child(icon('\u{f0e2}', XS)) } else { Self::cap(k.key.to_string(), lit) };
+            div().id(("key", k.key as usize)).map(|d| if auto { d.flex_none().w(px(58.)) } else { d.flex_auto().min_w_0().whitespace_nowrap() }).flex().flex_col().items_center().gap(px(2.)).px(px(2.)).py(px(4.)).border_1().rounded(px(2.)).num(XS)
+                .border_color(if k.on { ACCENT } else { LINE }).bg(if k.on { ACCENT_SOFT } else { PANEL_2 }).tooltip(tip(k.title.clone())).when(off, |d| d.opacity(0.4))
+                .child(top).child(div().max_w_full().flex().items_center().justify_center().gap(px(4.)).text_center().line_height(px(14.)).children(k.css.map(|ink| div().flex_none().size(px(7.)).rounded_full().bg(ink))).child(div().min_w_0().child(k.label.clone())))
+                .when_some(k.act.clone(), |d, act| d.cursor_pointer().hover(|s| s.border_color(ACCENT)).on_click(cx.listener(move |this, _, _, cx| this.run(act.clone(), cx))))
+        };
+        let last = s.keys.last().map_or(1, |k| k.key);
+        div().flex().flex_col().gap(px(4.)).child(div().flex().gap(px(4.)).child(key(&s.auto, cx)).child(key(&s.hide, cx)).children(s.keys.iter().map(|k| key(k, cx))))
+            .when(!lit, |d| d.child(div().num(XS).text_color(FAINT).child(format!("Move the mouse onto this card, then press {}, or 0 to hide it.", if last > 1 { format!("1-{last}") } else { "1".into() }))))
+    }
+    /// The tour's card under the part it is about.
+    fn tour(&self, at: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if at != self.tour || !self.p.filter.read(cx).is_open(SEEN) { return None }
+        let (title, text) = TOUR[at];
+        let more = at + 1 < TOUR.len();
+        Some(div().flex().flex_col().gap(px(4.)).px(px(8.)).py(px(6.)).bg(PANEL_SOLID).border_1().border_color(ACCENT).num(XS)
+            .child(div().flex().items_center().justify_between().label(XS).text_color(ACCENT).child(format!("{} of {} · {title}", at + 1, TOUR.len())).child(icon_button("tour-end", '\u{f00d}', "End the tour").on_click(cx.listener(|this, _, _, cx| this.end_tour(cx)))))
+            .child(div().body(XS).child(text))
+            .child(div().flex().justify_end().gap(px(4.)).child(ghost("tour-done").child("Got it").on_click(cx.listener(|this, _, _, cx| this.end_tour(cx))))
+                .when(more, |d| d.child(button("tour-next").child("Next").on_click(cx.listener(|this, _, _, cx| { this.tour += 1; cx.notify() }))))).into_any_element())
+    }
+    fn body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let (Some(s), Some(found), Some(facts)) = (self.says.clone(), self.found.clone(), self.facts().cloned()) else { return waiting() };
+        let lit = self.focus.contains_focused(window, cx);
+        let head = self.head(&facts, s.levels, lit, window, cx);
+        let answer = self.answer(&s, &found, &facts);
+        let bar = found.rule.is_some().then(|| self.bar(&s, lit, cx));
+        let [one, two, three] = [0, 1, 2].map(|i| self.tour(i, cx));
+        div().flex().flex_col().gap(px(12.)).px(px(12.)).py(px(10.)).child(head).child(answer).children(one).children(bar).children(two).children(three).into_any_element()
     }
     fn footer(&self, cx: &mut Context<Self>) -> AnyElement {
         let f = self.p.filter.read(cx);
@@ -264,13 +324,8 @@ impl ItemCard {
         div().flex().flex_none().items_center().gap(px(8.)).min_h(px(36.)).px(px(10.)).py(px(5.)).border_t_1().border_color(LINE).num(XS).text_color(DIM)
             .child(div().flex_1().min_w_0().child(left)).children(undo).children(open)
             .child(button("save").border_color(ACCENT).text_color(GOLD_HI).when(off, |d| d.opacity(0.5)).child(if self.reload.is_some() { "Save + reload" } else { "Save" }).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl + S"))
-                .when(!off, |d| d.on_click(cx.listener(|this, _, w, cx| this.save(w, cx))))).into_any_element()
+                .when(!off, |d| d.on_click(cx.listener(|this, _, _, cx| this.save(cx))))).into_any_element()
     }
-}
-/// The uniques the item's base can be, for a unique.
-fn drops(f: &Filter, x: &Found) -> Vec<CanBe> {
-    let (Some(r), Some(eff)) = (&x.drops, f.eff()) else { return vec![] };
-    r.pool.as_ref().map_or_else(Vec::new, |p| can_be(&p.uniques, r.chaos, &eff.starts(r.cat)))
 }
 /// Three grey bars while the filter loads.
 fn waiting() -> AnyElement { div().flex().flex_col().gap(px(8.)).p(px(12.)).children([0.6, 0.9, 0.75].map(|w| div().h(px(14.)).w(gpui::relative(w)).rounded(px(2.)).bg(PANEL_2))).into_any_element() }
@@ -285,12 +340,10 @@ impl Render for ItemCard {
         let body = match (&failed, self.found.is_some()) {
             (Some(e), _) => div().p(px(12.)).flex().child(empty(e.clone())).into_any_element(),
             (None, false) => waiting(),
-            _ if self.score.is_some() && !self.trying() => self.score_body(window, cx),
-            _ => self.rule_body(window, cx),
+            _ => self.body(window, cx),
         };
         let toast = self.toast.as_ref().map(|t| div().absolute().bottom(px(56.)).left_0().right_0().flex().justify_center().child(
-            div().flex().items_center().gap(px(10.)).max_w(px(400.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).child(t.text.clone())
-                .when(t.undo, |d| d.child(ghost("toast-undo").child("Undo").on_click(cx.listener(|this, _, w, cx| { this.toast = None; this.step_back(false, cx); this.save(w, cx) }))))));
+            div().max_w(px(400.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).child(t.0.clone())));
         let footer = self.footer(cx);
         let (me, held) = (cx.entity().downgrade(), self.grab);
         let follow = canvas(|_, _, _| (), move |_, _, window, _| {
@@ -315,6 +368,13 @@ impl Render for ItemCard {
     }
 }
 
+/// "Briskwrap Rhoahide Coat": the name on top, the base under it.
+fn named(f: &Facts) -> (&str, &str) {
+    let full: &str = if f.name.is_empty() { f.base_type.as_deref().unwrap_or_default() } else { &f.name };
+    let split = matches!(f.rarity.as_deref(), Some("Unique" | "Rare")).then_some(()).and(f.base_type.as_deref()).and_then(|b| Some((full.strip_suffix(b)?.strip_suffix(' ')?, b)));
+    split.unwrap_or((full, ""))
+}
+
 /// Opens the editor's page that owns a rule. Some: it has none, and what to say.
 pub fn land(filter: &Entity<Filter>, nav: &Entity<Nav>, rule: &Rule, row: Option<&Row>, cx: &mut App) -> Option<String> {
     let f = filter.read(cx);
@@ -327,6 +387,10 @@ pub fn land(filter: &Entity<Filter>, nav: &Entity<Nav>, rule: &Rule, row: Option
     let go = |tab: Tab, loot: Option<Loot>, find: Option<SharedString>, cx: &mut App| nav.update(cx, |n, cx| { n.go(tab, loot, cx); n.search(find.unwrap_or_default(), cx) });
     match altf::spot(&rule, row) {
         Spot::Row(kind, name) => go(Tab::Loot, Some(Loot::Priced(kind)), Some(name.to_string().into()), cx),
+        Spot::Section(cat) => { go(Tab::Loot, Some(Loot::Priced(cat.kind())), None, cx); nav.update(cx, |n, cx| n.open(cat.kind(), Focus::Section(cat), cx)) }
+        Spot::Kind(kind) => go(Tab::Loot, Some(Loot::Priced(kind)), None, cx),
+        Spot::Recipes => go(Tab::Loot, Some(Loot::Recipes), None, cx),
+        Spot::Chancing => go(Tab::Loot, Some(Loot::Chancing), None, cx),
         Spot::Maps => go(Tab::Loot, Some(if poe2 { Loot::Waystones } else { Loot::Priced(Kind::Maps) }), None, cx),
         Spot::Rares | Spot::Flasks => {
             go(Tab::Gear, None, None, cx);
@@ -336,16 +400,19 @@ pub fn land(filter: &Entity<Filter>, nav: &Entity<Nav>, rule: &Rule, row: Option
         Spot::Levelling => go(Tab::Loot, Some(Loot::Levelling), None, cx),
         Spot::Own => go(Tab::Loot, Some(Loot::OwnRules), None, cx),
         Spot::Style => go(Tab::Style, None, None, cx),
-        Spot::Priced => go(Tab::Loot, Some(Loot::Priced(Kind::Currency)), None, cx),
-        Spot::Nowhere => return Some(format!("{} has no page of its own", woke_loot::names::rule_label(&rule.kind, &rule.tier))),
+        Spot::Nowhere => return Some(format!("{} has no page of its own", woke_loot::names::rule_label(f.game, &rule.kind, &rule.tier))),
     }
     None
 }
 
-/// "Your price safety net shows it: worth 20c or more."
-fn net_price(f: &Filter) -> String {
-    if !f.poe2() { return format!("{}c", woke_loot::js::num(f.cfg.safety_net.min_chaos)) }
-    let rates = f.rates();
-    rates.text(0.1 * rates.divine.unwrap_or(20.), None)
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_name_over_its_base() {
+        let f = |name: &str, base: &str, rarity: &str| Facts { name: name.into(), base_type: Some(base.into()), rarity: Some(rarity.into()), ..Default::default() };
+        assert_eq!(named(&f("Briskwrap Rhoahide Coat", "Rhoahide Coat", "Rare")), ("Briskwrap", "Rhoahide Coat"));
+        assert_eq!(named(&f("Leather Belt", "Leather Belt", "Unique")), ("Leather Belt", ""));
+        assert_eq!(named(&f("Heated Iron Ring", "Iron Ring", "Magic")), ("Heated Iron Ring", ""));
+    }
 }
-fn is_own(f: &Found) -> bool { f.rule.as_ref().is_some_and(Rule::own) }

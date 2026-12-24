@@ -1,0 +1,1 @@
+- PoE 2 quick search (Ctrl+Space): a base shows its implicit, an essence has a line per item type, and runes, idols and soul cores say "Limited to: 1" instead of a bare 1. Their tooltips show the limit too.

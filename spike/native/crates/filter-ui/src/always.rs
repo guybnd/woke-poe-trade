@@ -54,6 +54,10 @@ const REST: [(Cat, &str, &str); 8] = [
 pub fn section(cat: Cat) -> (&'static str, &'static str) {
     names::section(cat).map(|s| (s.name, s.art)).or_else(|| REST.iter().find(|r| r.0 == cat).map(|r| (r.1, r.2))).unwrap_or((cat.as_str(), cat.as_str()))
 }
+/// What a row's section is called: Special gear and flask rows have one too.
+pub fn section_name(cat: Cat, poe2: bool) -> &'static str {
+    names::sections(cat.kind(), poe2).and_then(|s| s.iter().find(|s| s.cat == cat)).map(|s| s.name).or_else(|| REST.iter().find(|r| r.0 == cat).map(|r| r.1)).unwrap_or("Other")
+}
 /// The pages in the rail's order, and the art of each.
 pub const PAGES: [(Kind, &str); 11] = [
     (Kind::Currency, "Chaos Orb"), (Kind::Gold, "Gold"), (Kind::Fragments, "Fragment of the Phoenix"), (Kind::Cards, "The Doctor"), (Kind::League, "Expedition Logbook"), (Kind::Uniques, "Headhunter"),
@@ -88,7 +92,7 @@ pub fn lists(c: &Currency, rows: &[Row], poe2: bool) -> Lists {
         let row = by.get(name.as_str()).copied();
         let cat = row.map(|r| r.cat);
         let kind = cat.map_or(Kind::Currency, Cat::kind);
-        let mut add = |list: &mut Vec<Line>, is: Is, why: String, step: Option<u8>, reset: Reset| list.push(Line {
+        let add = |list: &mut Vec<Line>, is: Is, why: String, step: Option<u8>, reset: Reset| list.push(Line {
             is, key: name.clone(), name: name.clone(), item: true, cat, kind, why, step, reset: Some(reset), open: cat.is_some() && kind != Kind::Special, reason: Reason::Mine, art: art_of(row, name), count: None,
         });
         // A step of its own wins over everything else on the row.
@@ -110,11 +114,19 @@ pub fn lists(c: &Currency, rows: &[Row], poe2: bool) -> Lists {
         if e.is_some_and(|e| e.price.is_some() || e.step.is_some() || e.min.is_some()) || c.mode(r.cat) == Mode::Off { continue }
         match floors.iter_mut().find(|x| x.0 == r.cat) { Some(x) => x.2.push(r), None => floors.push((r.cat, f, vec![r])) }
     }
-    let floors = floors.into_iter().map(|(cat, step, rows)| {
+    let mut always = sections(Mode::Always);
+    let floors = floors.into_iter().filter_map(|(cat, step, rows)| {
         let one = (rows.len() == 1).then(|| rows[0]);
+        // A section that's Always has its row already: the floor goes on that one.
+        if let Some(s) = always.iter_mut().find(|s| one.is_none() && s.cat == Some(cat)) {
+            let all = count.get(&cat) == Some(&rows.len());
+            s.why += &format!(" · {}at least {}", if all { String::new() } else { format!("{} ", some(rows.len(), "row")) }, STEP_NAMES[step as usize]);
+            if all { s.step = Some(step) }
+            return None;
+        }
         let (name, art) = section(cat);
         let why = format!("Shows at least {}{}, even with that step turned off{}", STEP_NAMES[step as usize], if rows.iter().all(|r| r.floor_to == Some(4)) { " up to Very strict" } else { "" }, if one.is_some() { String::new() } else { format!(" · {}", some(rows.len(), "row")) });
-        Line { is: Is::Other, key: cat.as_str().into(), name: one.map_or(name.into(), |r| r.name.clone()), item: one.is_some(), cat: Some(cat), kind: cat.kind(), why, step: Some(step), reset: None, open: cat.kind() != Kind::Special, reason: Reason::Floor, art: one.map_or(art.into(), |r| art_of(Some(r), &r.name)), count: one.is_none().then_some(rows.len()) }
+        Some(Line { is: Is::Other, key: cat.as_str().into(), name: one.map_or(name.into(), |r| r.name.clone()), item: one.is_some(), cat: Some(cat), kind: cat.kind(), why, step: Some(step), reset: None, open: cat.kind() != Kind::Special, reason: Reason::Floor, art: one.map_or(art.into(), |r| art_of(Some(r), &r.name)), count: one.is_none().then_some(rows.len()) })
     }).collect::<Vec<_>>();
     // Pages and sections with steps or a ruler of their own.
     let steps_line = |key: &Str, why: String, reset: Reset| -> Option<Line> {
@@ -130,7 +142,7 @@ pub fn lists(c: &Currency, rows: &[Row], poe2: bool) -> Lists {
     }).chain(c.rulers.keys().filter_map(|k| steps_line(k, "Custom step prices".into(), Reset::Rulers))).collect();
     let sorted = |mut l: Vec<Line>| { l.sort_by(|a, b| js::locale_cmp(&a.name, &b.name)); l };
     steps = sorted(steps);
-    Lists { shown: [sorted(sections(Mode::Always)), sorted(floors), sorted(own)].concat(), hidden: [sorted(sections(Mode::Off)), sorted(hid)].concat(), steps }
+    Lists { shown: [sorted(always), sorted(floors), sorted(own)].concat(), hidden: [sorted(sections(Mode::Off)), sorted(hid)].concat(), steps }
 }
 /// By the page they live on, in the rail's order; only yours, and with `q` in the name.
 pub fn by_page<'a>(lines: &'a [Line], only: bool, q: &str) -> Vec<(Kind, &'static str, Vec<&'a Line>)> {

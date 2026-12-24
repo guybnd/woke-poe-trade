@@ -89,7 +89,7 @@ fn run(game: Game, name: &str) {
         let i: In = serde_json::from_value(c.input).unwrap();
         let mut raw = i.config;
         raw["neversink"] = json!({ "level": i.level });
-        let cfg = Config::read(&raw, game);
+        let cfg = Config::read(&raw, game).own(game);
         let set = match i.set.as_str() {
             "none" => prices::none(),
             "day1" => prices::day1(),

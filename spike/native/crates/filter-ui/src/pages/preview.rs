@@ -16,8 +16,8 @@ use crate::sound::can_play;
 use gpui::{AnyElement, AnyView, App, Context, MouseButton, SharedString, Window, div, prelude::*, px};
 use std::sync::Arc;
 use woke_loot::currency::STEP_NAMES;
-use woke_loot::doc::{Doc, Visibility};
-use woke_loot::edits::{Edit, What};
+use woke_loot::doc::Doc;
+use woke_loot::tuning::Game;
 use woke_loot::matcher::Matcher;
 use woke_loot::names::rule_label;
 use woke_loot::style::Patch;
@@ -28,7 +28,13 @@ const SCALE: f32 = 1.15;
 const DROPS: usize = 40;
 /// Room above the labels for beams.
 const BEAM_ROOM: f32 = 40.;
-const LV_NOTE: &str = "🌱 Kept by levelling: below area level 68 (hideouts excepted) the levelling rules keep supplies, uniques and gems visible, whatever the strictness. Loot › Levelling turns them off.";
+/// The area level maps start at, where the levelling rules end.
+fn maps_from(poe2: bool) -> u16 { if poe2 { 65 } else { 68 } }
+fn lv_note(poe2: bool) -> String { format!("🌱 Kept by levelling: below area level {} (hideouts excepted) the levelling rules keep supplies, uniques and gems visible, whatever the strictness. Loot › Levelling turns them off.", maps_from(poe2)) }
+/// The area level of a map tier.
+fn level_of(poe2: bool, tier: u16) -> u16 { if poe2 { 64 + tier } else { 67 + tier } }
+/// Where the pile drops with no area known: PoE 1's default is PoE 2's T16 as well.
+fn first_area(poe2: bool, fallback: u16) -> u16 { if poe2 && fallback == 83 { 80 } else { fallback } }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Pile { Steps, Real }
@@ -65,6 +71,7 @@ pub fn view(p: &PageCx, _: &mut Window, cx: &mut App) -> AnyView {
         cx.observe(&p.filter, |this: &mut Preview, _, cx| this.read(cx)).detach();
         cx.observe(&p.nav, |this, _, cx| this.read(cx)).detach();
         let area = p.filter.read(cx).cfg.rest.get("fallbackAreaLevel").and_then(|v| v.as_u64()).map_or(83, |n| n.clamp(1, 100) as u16);
+        let area = first_area(p.filter.read(cx).poe2(), area);
         let mut out = Preview { p, area, seed: 1, pile: Pile::Steps, against: Against::Off, ghosts: true, drops: vec![], picks: 0, sides: vec![], asked: None, other: None, comparing: false, turn: 0 };
         out.read(cx);
         out
@@ -155,7 +162,9 @@ impl Preview {
     }
     fn head(&self, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity();
-        let mut areas: Vec<(u16, SharedString)> = vec![(45, "Acts".into()), (68, "T1".into()), (77, "T10".into()), (83, "T16".into())];
+        let mut areas: Vec<(u16, SharedString)> = vec![(45, "Acts".into())];
+        let poe2 = self.p.filter.read(cx).poe2();
+        areas.extend([1, 10, 16].map(|t| (level_of(poe2, t), SharedString::from(format!("T{t}")))));
         if !areas.iter().any(|a| a.0 == self.area) { areas.push((self.area, self.area.to_string().into())) }
         let set = { let this = this.clone(); on(move |a, _: &mut Window, cx: &mut App| this.update(cx, |t, cx| { t.area = a; t.read(cx) })) };
         let area = choose("preview-area", &self.area, areas, &self.p.popups, set).tooltip(tip("Area level the pile drops in"));
@@ -207,7 +216,7 @@ impl Preview {
         let head = div().flex().flex_wrap().items_center().gap(px(8.)).child(div().font_weight(gpui::FontWeight::BOLD).child(title))
             .child(div().num(XS).text_color(DIM).child(format!("{} of {} shown · {beams} beam{} · {heard} with sound", shown.len(), side.list.len(), if beams == 1 { "" } else { "s" })))
             .when(only > 0, |d| d.child(div().num(XS).text_color(ACCENT).child(format!("· {only} shown here, hidden there"))))
-            .when(kept > 0, |d| d.child(div().id("levelling").flex().items_center().gap(px(4.)).num(XS).text_color(c(0xb8d48a)).child(icon('\u{f4d8}', XS)).child(format!("{kept} kept by levelling, whatever the strictness")).tooltip(tip("Shown by levelling rules below area level 68, whatever the strictness"))))
+            .when(kept > 0, |d| d.child(div().id("levelling").flex().items_center().gap(px(4.)).num(XS).text_color(c(0xb8d48a)).child(icon('\u{f4d8}', XS)).child(format!("{kept} kept by levelling, whatever the strictness")).tooltip(tip(format!("Shown by levelling rules below area level {}, whatever the strictness", maps_from(self.p.filter.read(cx).poe2()))))))
             .children(counts);
         let (w, h) = (side.width.max(1.), side.height);
         let ground = div().relative().w_full().h(px(h)).overflow_hidden().rounded(px(2.)).border_1().border_color(LINE).bg(vertical(c(0x24221d), c(0x191814)))
@@ -245,13 +254,13 @@ impl Preview {
         let ring = |far: f32, w: f32| div().absolute().left(px(-far)).top(px(-far)).w(px(r.w + 2. * far)).h(px(r.h + 2. * far)).border(px(w)).border_color(ACCENT);
         el.when(x.differs, |e| e.child(ring(2., 1.).border_dashed())).when(picked, |e| e.child(ring(4., 2.)))
             .when(d.levelling, |e| e.child(div().absolute().top(px(-6.)).right(px(-6.)).text_color(css(&woke_loot::style::Colour::new([184., 212., 138.], 255.))).child(icon('\u{f4d8}', XS))))
-            .tooltip(name_tip(&self.p.filter, d.drop.facts.name.to_string(), frame(&d.drop), Some(says(d))))
+            .tooltip(name_tip(&self.p.filter, d.drop.facts.name.to_string(), frame(&d.drop), Some(says(d, self.p.filter.read(cx).poe2()))))
             .on_click(cx.listener(move |this, _, _, cx| { if let Some(d) = this.sides.get(n).and_then(|s| s.list.get(at)).filter(|d| !d.kind.is_empty()).cloned() { open_rule(&this.p, &d, cx) } }))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| {
                 cx.stop_propagation();
                 let Some(d) = this.sides.get(n).and_then(|s| s.list.get(at)).cloned() else { return };
-                let p = this.p.clone();
-                this.p.popups.update(cx, |pop, cx| pop.show("drop-menu", e.position, cx, move |_, _| menu(&p.popups, choices(&p, &d))));
+                let (p, poe2) = (this.p.clone(), this.p.filter.read(cx).poe2());
+                this.p.popups.update(cx, |pop, cx| pop.show("drop-menu", e.position, cx, move |_, _| menu(&p.popups, choices(&p, &d, poe2))));
             })).into_any_element()
     }
 }
@@ -263,12 +272,12 @@ fn frame(d: &Drop) -> &'static str {
         _ => "normal",
     }
 }
-fn rule_of(d: &Shown) -> String { if d.kind.is_empty() { "no rule (shows by default)".into() } else { rule_label(&d.kind, &d.tier) } }
+fn rule_of(d: &Shown, poe2: bool) -> String { if d.kind.is_empty() { "no rule (shows by default)".into() } else { rule_label(if poe2 { Game::Poe2 } else { Game::Poe1 }, &d.kind, &d.tier) } }
 /// Which rule shows it, and how.
-fn says(d: &Shown) -> String {
+fn says(d: &Shown, poe2: bool) -> String {
     let f = &d.drop.facts;
     let how = if d.hidden() { "Hidden" } else { d.known().map_or("Shown", |s| STEP_NAMES[s as usize]) };
-    let mut out = vec![format!("{how} by {}", rule_of(d))];
+    let mut out = vec![format!("{how} by {}", rule_of(d, poe2))];
     let mut kind = format!("{} {}", f.rarity.as_deref().unwrap_or_default(), f.item_class.as_deref().unwrap_or_default());
     if let Some(t) = f.map_tier.filter(|t| *t > 0.) { kind += &format!(", tier {}", js::num(t)) }
     if let Some(g) = &f.socket_groups { kind += &format!(", sockets {}", g.iter().map(|s| s.to_string()).collect::<Vec<_>>().join("-")) }
@@ -276,33 +285,18 @@ fn says(d: &Shown) -> String {
     if let Some(s) = d.look.sound.clone().flatten() { out.push(sound_name(&s.id)) }
     if let Some(e) = d.look.effect.clone().flatten() { out.push(format!("{} beam{}", e.color, if e.temp { " on drop" } else { "" })) }
     if let Some(m) = d.look.icon.clone().flatten() { out.push(format!("Map icon: {} {}", m.color, m.shape.to_lowercase())) }
-    if d.levelling { out.push(LV_NOTE.into()) }
+    if d.levelling { out.push(lv_note(poe2)) }
     out.join("\n")
 }
-fn choices(p: &PageCx, d: &Shown) -> Vec<Entry> {
+fn choices(p: &PageCx, d: &Shown, poe2: bool) -> Vec<Entry> {
     let mut out: Vec<Entry> = vec![];
     if !d.kind.is_empty() {
         let (p, d) = (p.clone(), d.clone());
-        out.push(item(format!("Open {}", rule_of(&d)), on(move |(), _: &mut Window, cx: &mut App| open_rule(&p, &d, cx))).sign('\u{f35d}').into());
+        out.push(item(format!("Open {}", rule_of(&d, poe2)), on(move |(), _: &mut Window, cx: &mut App| open_rule(&p, &d, cx))).sign('\u{f35d}').into());
     }
     if let Some(s) = d.look.sound.clone().flatten().filter(|s| can_play(&s.id)) {
         let filter = p.filter.clone();
         out.push(item(format!("Play {}", sound_name(&s.id)), on(move |(), _: &mut Window, cx: &mut App| filter.update(cx, |f, cx| f.play(&s.id, s.volume, cx)))).sign('\u{f04b}').into());
-    }
-    if let Some(base) = d.drop.facts.base_type.clone().filter(|_| !d.kind.is_empty() && !d.tier.is_empty() && !d.kind.starts_with("woke->")) {
-        let show = d.hidden();
-        let (filter, d) = (p.filter.clone(), d.clone());
-        let words = if show { format!("Always show {base}") } else { format!("Hide {base}") };
-        out.push(item(words, on(move |(), _: &mut Window, cx: &mut App| {
-            let text = if show { format!("{base} now shows") } else { format!("{base} is hidden") };
-            let what = What::Item { tier: d.tier.clone(), base: base.clone(), visibility: if show { Visibility::Show } else { Visibility::Hide }, patch: Patch::default(), anchor: Some(d.anchor.as_str().into()), pin: Some(show) };
-            filter.update(cx, |f, cx| f.edit_saying(text, cx, |c| {
-                let id = c.edits.iter().map(|e| e.id).fold(0., f64::max) + 1.;
-                // One edit for an item in a rule: the newest wins.
-                c.edits.retain(|e| !(e.rule == d.kind && matches!(&e.what, What::Item { tier, base: b, .. } if *tier == d.tier && *b == base)));
-                c.edits.push(Edit { id, rule: d.kind.clone(), what });
-            }));
-        })).sign(if show { '\u{f06e}' } else { '\u{f070}' }).into());
     }
     out
 }
@@ -318,5 +312,16 @@ impl Render for Preview {
             .when(waits, |d| d.child(empty("Loading the filter…")))
             .when(self.comparing, |d| d.child(div().num(XS).text_color(FAINT).child(self.name(self.against, cx)).child(" …")))
             .child(div().flex().flex_none().items_center().gap(px(8.)).pt(px(2.)).num(XS).text_color(FAINT).child(format!("Area level {}", self.area)).child(info("preview-says", "Sample drops for this area level. Click a label to open its rule.")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn map_tiers_by_game() {
+        assert_eq!([1, 10, 16].map(|t| level_of(false, t)), [68, 77, 83]);
+        assert_eq!([1, 10, 16].map(|t| level_of(true, t)), [65, 74, 80]);
+        assert_eq!((first_area(true, 83), first_area(false, 83), first_area(true, 70)), (80, 83, 70));
     }
 }

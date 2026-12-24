@@ -4,9 +4,8 @@ use crate::look::*;
 use crate::parts::bits::{NAME, Spot, control, css, info, toggle};
 use crate::parts::item::{name_tip, picture};
 use crate::parts::label::label;
-use crate::parts::look_box::opener;
 use crate::parts::on;
-use crate::parts::popup::{Entry, item, menu};
+use crate::parts::popup::{Entry, item, menu, opener};
 use gpui::{AnyElement, AnyView, App, Context, Window, div, prelude::*, px};
 use woke_loot::Str;
 use woke_loot::cats::Cat;
@@ -16,7 +15,7 @@ use woke_loot::loot::{RECIPES, Recipe};
 use woke_loot::presets::SLOTS;
 use woke_ui::widgets::tip;
 
-const INFO_: &str = "Items worth vendoring for currency, shown in maps (area level 68+).\n- By price: the step the reward's price reaches, like that currency's own.\n- Pick a step to set it by hand. Off leaves the item to NeverSink.\n- R-G-B Off also stops NeverSink's chromatic rules in maps.\n- Equipment and NeverSink's valuable rules come first, so a recipe never makes a better item quieter.\n- While levelling, the presets (6 sockets, vendor quality) still decide.";
+const INFO_: &str = "Items worth vendoring for currency, shown in maps (area level 68+).\n- By price: the step the reward's price reaches, like that currency's own.\n- Pick a step to set it by hand. Off leaves the item to the filter's plain rules.\n- Equipment and the valuable rules come first, so a recipe never makes a better item quieter.\n- While levelling, the presets (6 sockets, vendor quality) still decide.";
 
 struct Page { p: PageCx }
 pub fn view(p: &PageCx, _: &mut Window, cx: &mut App) -> AnyView {
@@ -91,7 +90,7 @@ impl Render for Page {
         let c = f.currency();
         let is_on = c.on;
         let shows = RECIPES.iter().enumerate().filter(|(i, r)| picked(c, r.id).or_else(|| Some(f.built.as_ref()?.recipes.get(*i)?.0)).is_some_and(|s| s > 0)).count();
-        let note = if is_on { format!("{shows} of {} recipes show in maps.", RECIPES.len()) } else { "Off: presets and NeverSink decide recipe items.".into() };
+        let note = if is_on { format!("{shows} of {} recipes show in maps.", RECIPES.len()) } else { "Off: presets and the filter's plain rules decide recipe items.".into() };
         let filter = self.p.filter.clone();
         let set = on(move |v, _: &mut Window, cx: &mut App| filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.on = v)));
         let rows: Vec<_> = RECIPES.iter().enumerate().map(|(i, r)| self.row(i, r, cx)).collect();

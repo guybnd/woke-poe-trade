@@ -2,7 +2,7 @@
 //! CurrencyTab.vue's own): a value back at its default leaves no entry.
 use woke_loot::cats::{Cat, Kind, Mode, kind_of_key};
 use woke_loot::currency::{Currency, Edits, Eff, ItemEdit, poe2, slot_mult};
-use woke_loot::style::{Icon, Patch};
+use woke_loot::style::{Colour, Icon, Patch};
 use woke_loot::tuning::Game;
 use indexmap::IndexMap;
 use woke_loot::{Ctx, Str, js};
@@ -30,10 +30,28 @@ pub fn patch_look(c: &mut Currency, cat: Cat, p: Option<&Patch>) {
     let was = c.cats.shift_remove(cat.as_str()).unwrap_or_default();
     if let Some(p) = p { c.cats.insert(cat.as_str().into(), was.under(p)); }
 }
-pub fn set_icon(c: &mut Currency, cat: Cat, shape: Option<&str>, color: Option<&str>) {
-    let now = woke_loot::look::cat_colour(cat, c);
-    let icon = Icon { size: 1., color: color.map_or(now.color, Str::from), shape: shape.map_or(now.shape, Str::from) };
-    patch_look(c, cat, Some(&Patch { icon: Some(Some(icon)), ..Patch::default() }));
+/// Styles saved from the old Chase uniques and Special maps menus count as part
+/// of the section's look: they keep working until the section is reset. The
+/// maps style is one for every special map.
+fn old_style(c: &mut Currency, cat: Cat) -> Option<&mut Option<Str>> {
+    if cat == Cat::Uniqchase { Some(&mut c.chase_look) } else if cat.kind() == Kind::Maps && cat != Cat::Mapnormal { Some(&mut c.map_look) } else { None }
+}
+pub fn look_set(c: &Currency, cat: Cat) -> bool {
+    c.cats.contains_key(cat.as_str()) || if cat == Cat::Uniqchase { c.chase_look.is_some() } else { cat.kind() == Kind::Maps && cat != Cat::Mapnormal && c.map_look.is_some() }
+}
+pub fn reset_look(c: &mut Currency, cat: Cat) {
+    patch_look(c, cat, None);
+    if let Some(old) = old_style(c, cat) { *old = None }
+}
+/// What a reset goes back to, for its hover.
+pub fn look_back_to(c: &Currency, cat: Cat) -> &'static str {
+    if cat.kind() == Kind::Maps && cat != Cat::Mapnormal && c.map_look.is_some() { "its own colours, and every special map to the tinted card" } else { "its own colours" }
+}
+/// What a section's colour and icon are, on the look it draws at a step.
+pub fn section_look(c: &Currency, cat: Cat, drawn: Patch) -> Patch {
+    let own = woke_loot::look::cat_colour(cat, c);
+    let bare = c.cats.get(cat.as_str()).is_some_and(|p| p.icon == Some(None));
+    Patch { text: Some(Colour::new(own.rgb, 255.)), icon: Some((!bare).then_some(Icon { size: 1., color: own.color, shape: own.shape })), ..drawn }
 }
 /// A step's look for every section: how loud it is, never its colours.
 pub fn set_step_look(c: &mut Currency, step: u8, p: Option<&Patch>) {
@@ -330,8 +348,6 @@ pub enum Do {
     Bias(f64),
     Faint(bool),
     FaintUntil(f64),
-    Shape(&'static str),
-    Colour(&'static str),
 }
 /// `level`: the Strictness shown; `gold_mult`: what it does to Gold's sizes.
 pub fn ruler_do(c: &mut Currency, cx: &Ctx, level: usize, gold_mult: f64, scope: Scope, what: Do) {
@@ -344,8 +360,6 @@ pub fn ruler_do(c: &mut Currency, cx: &Ctx, level: usize, gold_mult: f64, scope:
         Do::Bias(n) => if let Some(cat) = scope.cat() { set_bias(c, cat, n) },
         Do::Faint(on) => c.faint.on = on,
         Do::FaintUntil(v) => c.faint.until = v,
-        Do::Shape(s) => if let Some(cat) = scope.cat() { set_icon(c, cat, Some(s), None) },
-        Do::Colour(s) => if let Some(cat) = scope.cat() { set_icon(c, cat, None, Some(s)) },
     }
 }
 

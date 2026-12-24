@@ -2,6 +2,7 @@
 //! config, and the numbers a Strictness level makes of them.
 
 use crate::cats::{Cat, Kind, Mode, kind_of_key};
+use crate::rows::{WOMBGIFTS, WOMBGIFT_BANDS, wombgift_row};
 use crate::style::Patch;
 use crate::tuning::{Game, TuningId};
 use crate::weight_settings::within;
@@ -20,7 +21,7 @@ pub mod poe2 {
     pub const FROM: [f64; 4] = [0.1, 0.3, 1.0, 6.0];
     pub const SLOT_FLOOR: [f64; 7] = [0.005, 0.01, 0.02, 0.1, 0.2, 0.4, 0.8];
     pub const CURRENCY: [f64; 5] = [0.1, 0.25, 1.0, 2.5, 10.0];
-    pub const CURRENCY_STRICT: [f64; 7] = [1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 4.0];
+    pub const CURRENCY_STRICT: [f64; 7] = [1.0, 1.0, 1.0, 1.0, 1.0, 2.5, 4.0];
     pub const BIG_FLOOR: [f64; 7] = [0.0, 0.0, 0.0, 2.0, 2.0, 4.0, 4.0];
     pub const KEPT_MIN: (usize, f64) = (3, 0.015);
     pub const MIN_CARDS: [f64; 7] = [0.0, 0.0, 0.0, 0.2, 0.2, 0.2, 0.2];
@@ -52,14 +53,16 @@ pub struct ItemEdit {
 impl ItemEdit {
     pub fn read(v: &Value) -> Option<ItemEdit> {
         let step = |k: &str, lo: f64| within(&v[k], lo, 5.0).filter(|n| n.fract() == 0.0).map(|n| n as u8);
+        let supply = within(&v["supply"], 1.0, 100_000.0).filter(|n| n.fract() == 0.0);
         let e = ItemEdit {
             step: step("step", 0.0),
             price: within(&v["price"], 0.0001, 1e7),
-            supply: within(&v["supply"], 1.0, 100_000.0).filter(|n| n.fract() == 0.0),
+            supply,
             mult: within(&v["mult"], 0.2, 4.0),
             look: Patch::read(&v["look"]),
             min: step("min", 1.0),
-            priced: false,
+            // Always show wins over it.
+            priced: v["priced"] == true && supply != Some(1.0),
             gone: false,
         };
         (e != ItemEdit::default()).then_some(e)
@@ -238,7 +241,7 @@ impl Currency {
             line,
             from,
             bias,
-            items: fields(&c["items"]).filter(|(n, _)| item_name(n)).filter_map(|(n, e)| Some((Str::from(n.as_str()), ItemEdit::read(e)?))).collect(),
+            items: split_gifts(game, fields(&c["items"]).filter(|(n, _)| item_name(n)).filter_map(|(n, e)| Some((Str::from(n.as_str()), ItemEdit::read(e)?))).collect()),
             steps,
             cats: fields(&c["cats"]).filter(|(k, v)| section_id(k) && v.as_object().is_some_and(|o| !o.is_empty())).filter_map(|(k, v)| Some((Str::from(k.as_str()), Patch::read(v)?))).collect(),
             mult: within(&c["mult"], 0.25, 4.0),
@@ -435,4 +438,19 @@ impl<'a> Eff<'a> {
     pub fn faint(&self) -> bool {
         self.c.faint.on && self.mult.unwrap_or_else(|| strict_mult(self.base_level)) < self.c.faint.until
     }
+}
+
+/// What you set on a PoE 1 Wombgift while it was one row goes to each of its item levels (one set on
+/// a level since stays).
+fn split_gifts(game: Game, mut items: Edits) -> Edits {
+    if game != Game::Poe1 {
+        return items;
+    }
+    let old: Vec<(Str, ItemEdit)> = WOMBGIFTS.iter().filter_map(|n| Some((n.clone(), items.shift_remove(n)?))).collect();
+    for (n, e) in old {
+        for (_, text) in WOMBGIFT_BANDS {
+            items.entry(wombgift_row(&n, text)).or_insert_with(|| e.clone());
+        }
+    }
+    items
 }

@@ -18,7 +18,7 @@ export async function useLootGame () {
       ['@/web/woke/cluster-type/types', 'CLUSTER_TYPES', { rs: M(L(S)).rs, put: v => M(L(S)).put(Object.fromEntries(Object.entries(v).map(([k, x]: any) => [k, x.map((t: any) => t.name)]))) }, 'CLUSTER_TYPE_NAMES'],
       ['levelling', 'LV_CURRENCY', L({ rs: '(Str, u8, Option<f64>)', put: v => `(${S.put(v.name)}, ${v.step}, ${v.stack ? `Some(${F.put(v.stack)})` : 'None'})` })],
       ['levelling', 'LV_CURRENCY2', L({ rs: '(Str, u8, Option<f64>)', put: v => `(${S.put(v.name)}, ${v.step}, None)` })],
-      ['currency-weights', 'ALL_CATEGORIES', L(S), 'ALL_CATEGORIES_IDS']
+      ['loot-sections', 'ALL_CATEGORIES', L(S), 'ALL_CATEGORIES_IDS']
     ].map(x => x[1] === 'ALL_CATEGORIES' ? [x[0], x[1], { rs: L(S).rs, put: (v: any[]) => L(S).put(v.map(c => c.id)) }, x[3]] : x) as any
   }
 }

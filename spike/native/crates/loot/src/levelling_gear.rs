@@ -178,7 +178,8 @@ struct Maker<'a> {
     level: Option<usize>,
     last: i64,
     bases: Vec<Str>,
-    spared: Option<Vec<Str>>,
+    /// The special bases a hidden rule leaves alone, and those whose name is in another base's.
+    spared: Option<(Vec<Str>, Vec<Str>)>,
     out: Vec<Block>,
 }
 type Conds = Option<Vec<Cond>>;
@@ -213,24 +214,26 @@ impl Maker<'_> {
             block(step, conds, note, own.unwrap_or_else(|| actions(step, c)))
         });
     }
-    /// What a rule hidden by the strictness still leaves alone.
-    fn spare(&mut self, conds: &[Cond]) -> Vec<Cond> {
+    /// The special bases these conditions could take: those a hidden rule leaves alone, and those
+    /// that need a rule of their own above it (`BaseType !=` looks for the name inside others too).
+    fn special(&mut self, conds: &[Cond]) -> (Vec<Str>, Vec<Str>) {
         let poe2 = self.cx.poe2();
-        let spared = self.spared.get_or_insert_with(|| {
+        let (spared, inside) = self.spared.get_or_insert_with(|| {
             let r = &self.cx.tables.ranks;
             let mut all: Vec<Str> = r.x1.iter().chain(&r.x2).cloned().collect();
             if !poe2 {
                 all.extend(ENSHROUDED);
             }
-            all.retain(|n| !self.bases.iter().any(|b| b != n && b.contains(n.as_str())));
-            all
+            all.into_iter().partition(|n| !self.bases.iter().any(|b| b != n && b.contains(n.as_str())))
         });
         let classes = conds.iter().find(|x| x.key == "Class").map(|c| &c.values);
         let up_to = area(conds, "<=").unwrap_or(self.last);
-        let names: Vec<&Str> = spared
-            .iter()
-            .filter(|n| classes.is_none_or(|c| self.cx.gear_class(n).is_some_and(|x| c.contains(&x))) && self.cx.facts.get(n).map_or(0, |f| f.0 as i64) <= up_to)
-            .collect();
+        let fits = |n: &&Str| classes.is_none_or(|c| self.cx.gear_class(n).is_some_and(|x| c.contains(&x))) && self.cx.facts.get(n).map_or(0, |f| f.0 as i64) <= up_to;
+        (spared.iter().filter(fits).cloned().collect(), inside.iter().filter(fits).cloned().collect())
+    }
+    /// What a rule hidden by the strictness still leaves alone.
+    fn spare(&self, names: &[Str]) -> Vec<Cond> {
+        let poe2 = self.cx.poe2();
         let mut out = Vec::new();
         if !names.is_empty() {
             out.push(cond!("BaseType", "!=", ..names));
@@ -245,11 +248,14 @@ impl Maker<'_> {
         let tune = self.cx.tuning;
         let until = tune.lv_step_until.get(step as usize).copied().unwrap_or(6.0).max(if my_rare { tune.lv_my_rares_until } else { -1.0 });
         if step > 0 && self.level.is_some_and(|l| l as f64 > until) {
-            let conds = conds.map(|mut c| {
-                c.extend(self.spare(&c));
-                c
-            });
-            self.put(conds, 0, &format!("{note} (hidden past {})", LEVEL_NAMES[until.min(6.0) as usize]), c, None);
+            let Some(mut conds) = conds else { return };
+            let (spared, show) = self.special(&conds);
+            if !show.is_empty() {
+                let mine = conds.iter().cloned().chain([cond!("BaseType", "==", ..&show)]).collect();
+                self.put(Some(mine), step, &format!("{note}, exotic"), c, own);
+            }
+            conds.extend(self.spare(&spared));
+            self.put(Some(conds), 0, &format!("{note} (hidden past {})", LEVEL_NAMES[until.min(6.0) as usize]), c, None);
         } else {
             self.put(conds, step, note, c, own);
         }
@@ -384,13 +390,19 @@ pub fn blocks(cx: &Ctx, c: &Currency, w: &Weapons, build: &Build, level: Option<
     m.out
 }
 
+pub const QUESTLIKE_NOTE: &str = "quest-like items";
+/// Why a rule of these shows or hides an item, from its comment: "4-links".
+pub fn note_of(comment: &str) -> &str {
+    comment.split_once(" woke: levelling, ").and_then(|c| c.1.split_once(": ")).map(|c| c.1).filter(|n| !n.is_empty()).unwrap_or("levelling gear")
+}
+
 /// PoE 1: heist targets, trial keys and the like.
 pub fn questlike() -> Block {
     let green = [74.0, 230.0, 58.0];
     block(
         4,
         vec![cond!("Class", "==", "Heist Targets", "Labyrinth Items", "Labyrinth Trinkets", "Incursion Items")],
-        "quest-like items",
+        QUESTLIKE_NOTE,
         vec![
             act!("SetFontSize", "45"),
             rgb(l!("SetTextColor"), &green),

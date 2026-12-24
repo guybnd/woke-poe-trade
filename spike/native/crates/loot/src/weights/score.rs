@@ -43,6 +43,8 @@ pub struct Item {
     pub width: u16,
     pub height: u16,
     pub old: bool,
+    /// Your extra points for its base.
+    pub extra: f64,
 }
 impl Item {
     /// A plain rare of item level 83 on this base.
@@ -70,6 +72,7 @@ impl Item {
             width: row.width,
             height: row.height,
             old: row.old,
+            extra: row.extra,
         }
     }
     pub fn rarity_name(&self) -> &'static str {
@@ -236,7 +239,7 @@ impl<'a> Scorer<'a> {
         out
     }
     pub fn weight(&self, it: &Item) -> f64 {
-        self.counted(it).into_iter().fold(1.0, |w, k| w * self.mult[k])
+        self.counted(it).into_iter().fold(extra_mult(it.extra), |w, k| w * self.mult[k])
     }
     pub fn step_of(&self, weight: f64) -> Step {
         step_of(weight, self.need, &self.loud)
@@ -272,7 +275,7 @@ pub struct IdParts {
 pub fn id_rare(s: &Scorer, it: &Item, mods: f64) -> IdParts {
     let mark = s.counted(it).into_iter().find(|k| is_mark(*k));
     let by_mark = mark.is_some_and(|k| s.mult[k] > mods);
-    IdParts { mark, by_mark, weight: s.mult[it.rank] * s.mult[Idr] * if by_mark { s.mult[mark.unwrap()] } else { mods } }
+    IdParts { mark, by_mark, weight: s.mult[it.rank] * extra_mult(it.extra) * s.mult[Idr] * if by_mark { s.mult[mark.unwrap()] } else { mods } }
 }
 
 // ---- its look -------------------------------------------------------------------

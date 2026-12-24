@@ -57,7 +57,7 @@ impl Rares {
             let (own, all) = (Matcher::without(game, &b.doc, TYPE), Matcher::new(game, &b.doc));
             Decided {
                 looks: facts.iter().map(|(x, r)| { let m = own.find(x); m.rule.map(|_| (patch_of(&m.actions().into_iter().cloned().collect::<Vec<_>>(), *r), m.hidden())) }).collect(),
-                by: facts.iter().map(|(x, _)| all.find(x).rule.filter(|r| r.kind != TYPE).map(|r| format!("decided by {}", rule_label(&r.kind, &r.tier))).unwrap_or_default()).collect(),
+                by: facts.iter().map(|(x, _)| all.find(x).rule.filter(|r| r.kind != TYPE).map(|r| format!("decided by {}", rule_label(game, &r.kind, &r.tier))).unwrap_or_default()).collect(),
             }
         });
         let n = self.drops.len();
@@ -83,8 +83,10 @@ impl Rares {
         }).collect();
         div().id("ajar").absolute().top_0().right_0().bottom_0().w(px(58.)).flex().flex_col().overflow_hidden().cursor_pointer().occlude().border_1().border_r_0().border_color(ca(0xc8a565, 0.45)).rounded_l(px(2.))
             .bg(vertical(c(0x1a150e), c(0x14100b))).shadow(vec![shadow(-8., 0., 16., 0., ca(0, 0.7), false)]).hover(|s| s.border_color(ACCENT))
-            .child(div().flex().flex_none().items_center().gap(px(4.)).px(px(5.)).py(px(3.)).border_b_1().border_color(LINE).num(XS).text_color(GOLD_HI).whitespace_nowrap().child(icon('\u{f053}', px(9.))).child(format!("{} of {}", self.shown(cx), self.drops.len())))
+            .child(div().flex().flex_none().items_center().gap(px(2.)).px(px(3.)).py(px(3.)).border_b_1().border_color(LINE).num(px(10.)).text_color(GOLD_HI).whitespace_nowrap().child(icon('\u{f053}', px(8.))).child(format!("{} of {}", self.shown(cx), self.drops.len())))
             .child(div().flex().flex_col().gap(px(2.)).pt(px(4.)).pl(px(4.)).children(list))
+            // The labels run out to the right instead of being cut.
+            .child(div().absolute().top(px(22.)).right_0().bottom_0().w(px(28.)).bg(gpui::linear_gradient(90., gpui::linear_color_stop(ca(0x14100b, 0.), 0.), gpui::linear_color_stop(c(0x14100b), 1.))))
             .tooltip(tip("Drops preview: click to slide it open. The test drops, best first, and why each one shows."))
             .on_click(cx.listener(|this, _, _, cx| { this.open = true; this.decide(cx); cx.notify() })).into_any_element()
     }
@@ -99,7 +101,7 @@ impl Rares {
         let n = self.pasted.len();
         let head = div().flex().flex_none().items_center().gap(px(4.))
             .child(icon_button("close", '\u{f054}', "Slide it back").on_click(cx.listener(|this, _, _, cx| { this.open = false; cx.notify() })))
-            .child(group().child(seg("weights", '\u{f005}', None, self.side == Side::Weights, "Weights: how this page shows them", |t, _| t.side = Side::Weights)).child(seg("now", '\u{f0b0}', None, self.side == Side::Now, "NeverSink now: how the filter shows them without the weights", |t, cx| { t.side = Side::Now; t.decide(cx) })))
+            .child(group().child(seg("weights", '\u{f005}', None, self.side == Side::Weights, "Weights: how this page shows them", |t, _| t.side = Side::Weights)).child(seg("now", '\u{f0b0}', None, self.side == Side::Now, "How the filter shows them without the weights", |t, cx| { t.side = Side::Now; t.decide(cx) })))
             .child(group().child(seg("set", '\u{f5fd}', None, self.source == Source::Set, "Test set: one of each kind of mark, and the mixes", |t, cx| t.pick_source(Source::Set, cx)))
                 .child(seg("random", '\u{f522}', None, self.source == Source::Random, "Random map drops, with rough odds for each mark. Click again to reroll.", |t, cx| t.pick_source(Source::Random, cx)))
                 .when(n > 0, |d| d.child(seg("pasted", '\u{f0ea}', Some(n.to_string()), self.source == Source::Pasted, "Only the items you pasted, newest first", |t, cx| t.pick_source(Source::Pasted, cx)))))
@@ -120,7 +122,10 @@ impl Rares {
     /// The parts of its score, as whole points that add up.
     fn why(&self, i: usize, d: &Drop) -> AnyElement {
         let counted: Vec<Wk> = d.terms.iter().filter(|t| t.1).map(|t| t.0).collect();
-        let fit = fit_points(&counted.iter().map(|k| pts(d.live[*k])).collect::<Vec<_>>(), d.pts);
+        // Your extra score for the base counts with the marks.
+        let own = (d.it.extra != 0.).then_some(d.it.extra);
+        let fit = fit_points(&counted.iter().map(|k| pts(d.live[*k])).chain(own).collect::<Vec<_>>(), d.pts);
+        let extra = own.map(|_| fit[counted.len()]);
         let chips = d.terms.iter().enumerate().map(|(n, (k, counts))| {
             let (sign, ink) = gear::sign(*k);
             let p = counted.iter().position(|x| x == k).map_or_else(|| gear::points_of(&d.live, *k), |i| fit[i]);
@@ -130,7 +135,9 @@ impl Rares {
         });
         let by = self.decided.as_ref().and_then(|x| x.by.get(i)).filter(|b| !b.is_empty()).cloned();
         // One height for all: the list under it never moves as the mouse goes over it.
-        div().flex_none().h(px(56.)).overflow_hidden().flex().flex_wrap().items_start().content_start().gap(px(3.)).p(px(3.)).border_b_1().border_color(LINE).children(chips)
+        div().flex_none().h(px(56.)).overflow_hidden().flex().flex_wrap().items_start().content_start().gap(px(3.)).p(px(3.)).border_b_1().border_color(LINE)
+            .children(chips).children(extra.map(|p| div().id("extra").flex().flex_none().items_center().gap(px(4.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.35)).num(XS).line_height(px(15.)).text_color(FG).whitespace_nowrap()
+                .child(icon('\u{e43c}', px(9.))).child("Extra").child(div().text_color(if p < 0. { NEG } else { GOLD_HI }).child(points_text(p))).tooltip(tip("Your extra score for this base and its class, on top of its rank"))))
             .child(div().ml_auto().num(XS).text_color(GEAR_CSS[d.step.max(1) as usize]).whitespace_nowrap().child(format!("= {} · {}", points_text(d.pts), STEP_NAMES[d.step as usize]))).children(by.map(|b| div().num(XS).text_color(FAINT).child(b))).into_any_element()
     }
     fn drop_row(&self, i: usize, lit: bool, cx: &mut Context<Self>) -> AnyElement {

@@ -54,7 +54,7 @@ export function category2 (cat: string, name: string): string | null {
       if (/Alloy$|Flux( \(Level \d+\))?$|Infuser$/.test(name)) return 'alloys2'
       if (/^(Crimson|Scarlet|Vermilion|Sanguine|Sovereign|Eternal|Auric|Incurable|Undying) |^Sanguar (Resin|Thread|Oil)$|^Bloodvial |^Raw Bloodstone$/.test(name)) return 'forge2'
       if (/Artifact$|^Exotic Coinage$/.test(name)) return 'exped2'
-      if (/Essence of /.test(name)) return 'essences2'
+      if (/Essence of |^Bloodbound Essence$/.test(name)) return 'essences2'
       if (/Catalyst$/.test(name)) return 'catalysts2'
       if (/ Liquid |^Liquid |^Distilled /.test(name)) return 'emotions2'
       if (/Splinter$/.test(name)) return 'splinters2'

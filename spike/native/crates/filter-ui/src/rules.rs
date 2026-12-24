@@ -1,9 +1,9 @@
 //! Your own rules in words, and what the builder offers (rules.ts).
 use std::collections::HashSet;
 use woke_loot::doc::{Cond, Doc, Visibility};
-use woke_loot::own_rules::{self, Input, KINDS, KINDS2, Kinds, OwnRule, cut, known_base};
-use woke_loot::style::{self, Patch};
-use woke_loot::{Ctx, Str, js, names, tables_gen};
+use woke_loot::own_rules::{Input, KINDS, KINDS2, Kinds, OwnRule, cut, known_base};
+use woke_loot::style::Patch;
+use woke_loot::{Ctx, Str, js, tables_gen};
 
 pub const RARITIES: [&str; 4] = ["Normal", "Magic", "Rare", "Unique"];
 pub const INFLUENCES: [&str; 6] = ["Shaper", "Elder", "Crusader", "Hunter", "Redeemer", "Warlord"];
@@ -76,18 +76,7 @@ impl Known {
     pub fn class(&self, v: &str) -> bool { self.class_set.is_empty() || self.class_set.contains(v) || CLASSES.contains(&v) || tables_gen::WEAPON_CLASSES.iter().any(|c| *c == v) }
 }
 /// Why the rule is left out, None when it's in.
-pub fn problem(cx: &Ctx, known: &Known, r: &OwnRule, kinds: Kinds) -> Option<String> { own_rules::problem(r, Some(&|v| known.base(cx, v)), kinds) }
-
-/// Looks to copy: every shown tier of the filter, once.
-pub fn looks(doc: &Doc) -> Vec<(String, Patch)> {
-    let (mut seen, mut out) = (HashSet::new(), vec![]);
-    for b in doc.blocks() {
-        if b.disabled || b.visibility == Visibility::Hide || b.kind.is_empty() || b.tier.is_empty() || b.kind.starts_with("woke->") { continue }
-        let label = if b.tier.starts_with('#') { format!("{}, line {}", names::group_label(&b.kind), b.line) } else { names::rule_label(&b.kind, &b.tier) };
-        if seen.insert(label.clone()) { out.push((label, style::read(b.unlooked.as_deref().unwrap_or(&b.actions)))) }
-    }
-    out
-}
+pub fn problem(cx: &Ctx, known: &Known, r: &OwnRule, kinds: Kinds) -> Option<String> { woke_loot::own_rules::problem(r, Some(&|v| known.base(cx, v)), kinds) }
 
 #[cfg(test)]
 mod tests {

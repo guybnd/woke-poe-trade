@@ -2,6 +2,8 @@
 
 1372 checkable lines, read from the code on this branch. The app was not run. 953 hold for both games, 165 for PoE 1 only, 254 for PoE 2 only.
 
+Updated 24 December 2026 after the big cut: 151 lines about parts the cut removed are gone (editing somebody else's filter file, price moves, the By strictness grid and As unidentified on the Alt+F card, the look box). Numbers keep their gaps, and the counts here and below are from before. Wording inside the lines that stayed was not reread.
+
 After the list: module map, how to capture goldens, order of work, what is left out.
 
 - "Own filter" is the filter the app builds itself, the default. "File only" means the behaviour exists only when the player edits a filter file that isn't ours.
@@ -63,7 +65,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-033 (both) Warning when the game runs another filter: "The game is using "X", not your saved copy." (`renderer/src/web/woke/loot-filter/WidgetLootFilter.vue`)
 - [ ] LF-034 (both) Warning when edits lost their rule: "1 of your changes no longer matches a rule in the filter, so it does nothing.", button "Fix it" / "Fix them" (`renderer/src/web/woke/loot-filter/WidgetLootFilter.vue`)
 - [ ] LF-035 (both) After an app update changed the filter: "An update changed your filter. Save your changes to put it in game.", buttons "Save + reload" (or "Save") and "Open editor", which opens History (`renderer/src/web/woke/loot-filter/WidgetLootFilter.vue`)
-- [ ] LF-036 (both) File only: "The filter you started from has changed. Save to bring your copy up to date." (`renderer/src/web/woke/loot-filter/WidgetLootFilter.vue`)
 - [ ] LF-037 (both) "Rebuild for <league>" / "Rebuild" saves with today's prices and toasts "Loot filter rebuilt with today's prices."; disabled while saving (`renderer/src/web/woke/loot-filter/WidgetLootFilter.vue`)
 - [ ] LF-038 (both) Rebuild with unsaved changes doesn't save: it opens the editor and toasts "Your filter has unsaved changes: save them in the editor, and today's prices go with them." (`renderer/src/web/woke/loot-filter/WidgetLootFilter.vue`)
 - [ ] LF-039 (both) Rebuild when the league has no prices toasts "Loot filter saved for this league. poe.ninja has no prices for it yet, so the safety net keeps its last list." (`renderer/src/web/woke/loot-filter/WidgetLootFilter.vue`)
@@ -107,9 +108,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 
 - [ ] LF-069 (both) Window titled "Loot filter", 68rem wide, at most 85% of the screen height (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 - [ ] LF-070 (both) Own filter tabs in order: Loot, Gear, Style, Price updates, Preview, Legend, History; opens on Loot (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
-- [ ] LF-071 (both) File only: tabs Rules, Drop tiers, Presets and Prices take the place of Price updates; opens on Rules (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
-- [ ] LF-072 (both) Price updates tab carries the number of moves waiting for review; file only: Prices carries the planned moves (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
-- [ ] LF-073 (both) History tab carries the number of edits plus active price moves; file only: Presets carries how many are on and Drop tiers a tick when on (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 - [ ] LF-074 (both) Switching to a profile without the open tab lands on Loot (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 - [ ] LF-075 (both) After a jump, a back link in the toolbar is named after the place it returns to, and brings back the tab, page and search (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 - [ ] LF-076 (both) The back trail keeps the last 20 places (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
@@ -124,7 +122,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-085 (both) "Your changes won't show in game: it's using "X", not your saved copy "Y"." has "Use mine in game" when chat reload is on (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 - [ ] LF-086 (both) A "Go to rule" on the own filter opens the item's place: own rules in Loot > Your rules, levelling and build in Loot > Levelling, looks in Style, rare and special gear in Gear, a step rule on the item's own row (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 - [ ] LF-087 (both) A rule with no page toasts "<rule> has no page of its own" and the editor stays where it was (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
-- [ ] LF-088 (both) File only: a "Go to rule" opens Rules with that tier picked and scrolled to (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 - [ ] LF-089 (both) "Show me" links in What's new open the matching tab and flash the control (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 
 ## Editor footer
@@ -143,10 +140,8 @@ After the list: module map, how to capture goldens, order of work, what is left 
 
 - [ ] LF-099 (both) "Offline copy" in the footer writes "<name> (offline).filter" next to the main file (`renderer/src/web/woke/loot-filter/FilterEditor.vue`, `renderer/src/web/woke/loot-filter/noapp.ts`)
 - [ ] LF-100 (both) Own filter: its menu offers your level, one looser and two looser, never below Soft and never the same level twice (`renderer/src/web/woke/loot-filter/noapp.ts`)
-- [ ] LF-101 (both) File only: the button writes the copy at once with no menu (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 - [ ] LF-102 (both) After writing, the footer shows "Saved <name>, <level> · League start: not included" for 20 seconds (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 - [ ] LF-103 (both) "Use it now" is offered only if the file already existed; for a new file a 12 second toast says to press refresh in Options > Game first (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
-- [ ] LF-104 (both) The copy keeps only price moves that show an item the same or better, and drops those that hide or lower it (`renderer/src/web/woke/loot-filter/noapp-moves.ts`)
 - [ ] LF-105 (both) The file starts with its own header text, so the app recognises it; files named "(no app)" or "(export)" are recognised too (`renderer/src/web/woke/loot-filter/noapp.ts`)
 
 ## Search box
@@ -240,8 +235,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-174 (both) Banner when the game runs another filter, with "Use mine in game" (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
 - [ ] LF-175 (both) Banner "Your game is still on an older version of this filter. There, this item ..." with "Save" or "Reload", when that version treats the item differently (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
 - [ ] LF-176 (both) A rule button says whose rule decides (Yours, Woke, Safety net or the reference filter), its place and its line number or "added" (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
-- [ ] LF-177 (both) Opening the rule button lists each condition with ✓, ✗ or ?, "Also styled by", "Show this rule in the editor" and up to 4 chips under "Also lists this base" (`renderer/src/web/woke/loot-filter/SampleCard.vue`, `renderer/src/web/woke/loot-filter/CondList.vue`)
-- [ ] LF-178 (both) A long item list in a condition reads "X and N more" (`renderer/src/web/woke/loot-filter/CondList.vue`, `renderer/src/web/woke/loot-filter/rule-conds.ts`)
 - [ ] LF-179 (both) Safety net line: "Your price safety net shows it: worth <price> or more." plus what would happen without it; 20c by default in PoE 1, 0.1 divine in PoE 2 (`renderer/src/web/woke/loot-filter/SampleCard.vue`, `renderer/src/web/woke/loot-filter/safety.ts`)
 - [ ] LF-180 (both) No rule: "No rule matches, so it drops with the game's default look." (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
 - [ ] LF-181 (both) A warning chip such as "If Vaal: 2 earlier rules" opens to the rules that might catch the item first; each chip opens that rule (`renderer/src/web/woke/loot-filter/SampleCard.vue`, `renderer/src/web/woke/loot-filter/rule-conds.ts`)
@@ -260,11 +253,8 @@ After the list: module map, how to capture goldens, order of work, what is left 
 
 ## Alt+F card: tiers and look
 
-- [ ] LF-191 (both) "Value tier" lists the price tiers best first: Top/Low, Top/Mid/Low, Top/High/Mid/Low, or "Tier 1..." for longer ladders (`renderer/src/web/woke/loot-filter/item-panel.ts`, `renderer/src/web/woke/loot-filter/SampleCard.vue`)
 - [ ] LF-192 (both) Each tier row shows its label, "Now", "Shows", "Hidden" or "Off here", and "hidden from <level>"; click moves the item there (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
 - [ ] LF-193 (both) An item outside the ladder gets its own row on top and "Pick a tier below to move it there." (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
-- [ ] LF-194 (both) "By strictness" fold shows a dot per tier at each of the seven levels: shows, hidden, or rule off; the current level's column is marked (`renderer/src/web/woke/loot-filter/SampleCard.vue`, `renderer/src/web/woke/loot-filter/LevelGrid.vue`)
-- [ ] LF-195 (both) "Special rules (N)" fold lists tiers that need more than the name, in plain words such as "6-linked" or "2+ corrupted mods" (`renderer/src/web/woke/loot-filter/SampleCard.vue`, `renderer/src/web/woke/loot-filter/item-panel.ts`)
 - [ ] LF-196 (both) Look editor switches between "Just this item" (default) and "Whole tier (N items)" (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
 - [ ] LF-197 (both) Whole tier lists its items by price; click picks, shift-click picks a run, "N picked" bar has "Move to" and Clear, right-click moves one item (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
 - [ ] LF-198 (both) "Remove my own rule for this item" shows when an own rule decides it (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
@@ -276,26 +266,12 @@ After the list: module map, how to capture goldens, order of work, what is left 
 
 ## Alt+F card: what a unique can be
 
-- [ ] LF-204 (both) An unidentified unique lists the uniques of its base under "Can be", 6 before folding, with prices and "poe.ninja · <time ago>" or "no poe.ninja prices yet" (`renderer/src/web/woke/loot-filter/DropUniques.vue`)
-- [ ] LF-205 (both) Random drops come first; boss, league and recipe uniques follow with their source named (`renderer/src/web/woke/loot-filter/DropUniques.vue`)
-- [ ] LF-206 (both) The unique that set the tier and the one you hold are marked; clicking one price checks it (`renderer/src/web/woke/loot-filter/DropUniques.vue`)
 - [ ] LF-207 (both) The Loot card's list has columns Can be, Chance, Price and Step with an Average row (`renderer/src/web/woke/loot-filter/CanBeList.vue`)
 - [ ] LF-208 (both) Unticking a unique leaves it out of the average; "boss only" ones start unticked and can be ticked (`renderer/src/web/woke/loot-filter/CanBeList.vue`)
 - [ ] LF-209 (both) "can't drop" ones carry a chip, and the chase unique's tick is disabled and never counts (`renderer/src/web/woke/loot-filter/CanBeList.vue`)
 - [ ] LF-210 (both) A unique base is priced by the uniques that drop at random; until drop data loads, every unique counts (`renderer/src/web/woke/loot-filter/random-drops.ts`)
 
 ## Alt+F card: try as unidentified
-
-- [ ] LF-211 (both) An identified rare whose base has a rank gets tabs "This item · Shows/Hidden" and "As unidentified"; it opens on This item (`renderer/src/web/woke/loot-filter/SampleCard.vue`)
-- [ ] LF-212 (both) As unidentified shows the base's label, its step, "Score N · line N" and the score ruler (`renderer/src/web/woke/loot-filter/RareTryCard.vue`)
-- [ ] LF-213 (both) Dragging the needle or clicking a rank changes the base's rank, which is saved with the filter; ↺ goes back to the filter's rank (`renderer/src/web/woke/loot-filter/RareTryCard.vue`)
-- [ ] LF-214 (both) "Try a drop" changes nothing in the filter: drop tier None, T1 to T5, item level slider and mark chips, each with its points (`renderer/src/web/woke/loot-filter/RareTryCard.vue`, `renderer/src/web/woke/loot-filter/rare-try.ts`)
-- [ ] LF-215 (PoE 1) Item level slider runs 68 to 86, quality 0 to 30%, links 0–3, 4L, 5L, 6L (`renderer/src/web/woke/loot-filter/rare-try.ts`, `renderer/src/web/woke/loot-filter/RareTryCard.vue`)
-- [ ] LF-216 (PoE 2) Item level slider runs 65 to 82; no quality or links rows (`renderer/src/web/woke/loot-filter/rare-try.ts`, `renderer/src/web/woke/loot-filter/RareTryCard.vue`)
-- [ ] LF-217 (both) A mark that doesn't score because a bigger one does is dimmed, with "only the biggest mark counts" on hover (`renderer/src/web/woke/loot-filter/RareTryCard.vue`)
-- [ ] LF-218 (both) Marks offered are the game's own: influence, eldritch, abyssal and so on in PoE 1, an extra socket in PoE 2 (`renderer/src/web/woke/loot-filter/rare-try.ts`)
-- [ ] LF-219 (both) "↺ From this item" resets every part to the copied item (`renderer/src/web/woke/loot-filter/RareTryCard.vue`)
-- [ ] LF-220 (both) Total line shows the rank's points, the total and the resulting step; keys 1-5 are off on this tab (`renderer/src/web/woke/loot-filter/RareTryCard.vue`, `renderer/src/web/woke/loot-filter/SampleCard.vue`)
 
 ## Price check chip
 
@@ -348,7 +324,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-258 (both) Hover says what the level does: "Loot shows from Xc a slot; Gear line N" (`renderer/src/web/woke/loot-filter/StrictnessSlider.vue`)
 - [ ] LF-259 (both) Buttons "Standard" (default) and "Woke tuned" pick the rule set, on the All loot card only (`renderer/src/web/woke/loot-filter/StrictnessSlider.vue`, `renderer/src/web/woke/loot-filter/tuning.ts`)
 - [ ] LF-260 (both) A person icon with a count says how many rows you set by hand and opens the Always on page (`renderer/src/web/woke/loot-filter/StrictnessSlider.vue`)
-- [ ] LF-261 (both) File only: it sets a multiplier instead, with a "Default" button (`renderer/src/web/woke/loot-filter/StrictnessSlider.vue`)
 - [ ] LF-262 (both) Slot price floors per level are 0.05, 0.1, 0.2, 0.42, 0.9, 1.9 and 4 in both rule sets (`renderer/src/web/woke/loot-filter/tuning.ts`)
 - [ ] LF-263 (both) Gear lines for Small are 18, 18, 18, 18, 31, 44 then hidden; Normal 38, 44, 47, 50, 55, 60, 65; Decent 54 to 72; Big 80 at every level (`renderer/src/web/woke/loot-filter/tuning.ts`)
 - [ ] LF-264 (both) Standard: cards and uniques have no minimum price, and currency is kept through Very strict (`renderer/src/web/woke/loot-filter/tuning.ts`)
@@ -381,16 +356,9 @@ After the list: module map, how to capture goldens, order of work, what is left 
 
 - [ ] LF-283 (both) Up to 6 problems the game would reject are listed first, each with "Open rule" (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 - [ ] LF-284 (both) Toggle "Tell me on the dock icon" turns the safety and prices notices on or off together (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
-- [ ] LF-285 (both) "History · newest first" with Undo and Redo buttons, off at either end (`renderer/src/web/woke/loot-filter/HistoryList.vue`)
-- [ ] LF-286 (both) Filter chips All, Loot, Equipment, Prices, Presets, Rules with counts, shown only when there is more than one kind (`renderer/src/web/woke/loot-filter/HistoryList.vue`)
-- [ ] LF-287 (both) A row says where, what, "from → to" and "and N more", how often, and how long ago (`renderer/src/web/woke/loot-filter/HistoryList.vue`, `renderer/src/web/woke/loot-filter/history-words.ts`)
-- [ ] LF-288 (both) Row button reads "Undo" on the step you are at, "Back to here" on older ones and "Redo to here" on undone ones, which are dimmed (`renderer/src/web/woke/loot-filter/HistoryList.vue`)
-- [ ] LF-289 (both) Click, Enter or Space opens a row to every value it went through (`renderer/src/web/woke/loot-filter/HistoryList.vue`)
-- [ ] LF-290 (both) Steps on the same control within 10 minutes fold into one row, never across the undo point (`renderer/src/web/woke/loot-filter/history-words.ts`)
 - [ ] LF-291 (both) Moving the same number again within 5 seconds joins the last step (`renderer/src/web/woke/loot-filter/timeline.ts`)
 - [ ] LF-292 (both) At most 50 steps or 500,000 letters are kept, oldest dropped first (`renderer/src/web/woke/loot-filter/timeline.ts`)
 - [ ] LF-293 (both) A new change after an undo drops the undone steps (`renderer/src/web/woke/loot-filter/timeline.ts`)
-- [ ] LF-294 (both) Empty: "No changes yet. Each change you make shows here, with what it moved." or "No changes on this tab yet." (`renderer/src/web/woke/loot-filter/HistoryList.vue`)
 - [ ] LF-295 (both) "In effect now" lists "N items moved by prices" and every edit, with "Drop" and an undo toast "Dropped: ..." (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 - [ ] LF-296 (both) A change that lost its rule shows a warning and a "Give it a new home..." list of up to 40 tiers (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 - [ ] LF-297 (both) No edits: "No changes yet. Sample an item with <key> or edit a tier here." (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
@@ -431,7 +399,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 
 ## Presets
 
-- [ ] LF-326 (both) File only: a Presets tab, "Common changes in one click", or "Adjusting N of the reference filter's rules" when some are on (`renderer/src/web/woke/loot-filter/PresetsTab.vue`)
 - [ ] LF-327 (both) Single presets also show as sections on the own filter's pages (`renderer/src/web/woke/loot-filter/PresetsTab.vue`, `renderer/src/web/woke/loot-filter/loot-presets.ts`)
 - [ ] LF-328 (both) With Loot on, a card lists the presets it replaces in maps (`renderer/src/web/woke/loot-filter/PresetsTab.vue`, `renderer/src/web/woke/loot-filter/loot-presets.ts`)
 - [ ] LF-329 (both) Presets never change your own rules (`renderer/src/web/woke/loot-filter/presets.ts`)
@@ -463,46 +430,18 @@ After the list: module map, how to capture goldens, order of work, what is left 
 
 ## Rules tab, left column (file only)
 
-- [ ] LF-355 (both) A look strip runs across the top of the tab (`renderer/src/web/woke/loot-filter/RulesTab.vue`)
-- [ ] LF-356 (both) "Your rules" with "New rule", and a "Rules you made" row with a count (`renderer/src/web/woke/loot-filter/RuleNav.vue`)
-- [ ] LF-357 (both) Search box "groups" and a switch Endgame (default) / Campaign / Both (`renderer/src/web/woke/loot-filter/RuleNav.vue`, `renderer/src/web/woke/loot-filter/nav.ts`)
 - [ ] LF-358 (both) 15 categories drill down to chapters and groups, with counts and "N edited"; a category under 8 groups is one list (`renderer/src/web/woke/loot-filter/nav.ts`)
-- [ ] LF-359 (both) Chip "Only what I changed N" (`renderer/src/web/woke/loot-filter/RuleNav.vue`)
-- [ ] LF-360 (both) A star pins a group to the top of the list (`renderer/src/web/woke/loot-filter/RuleNav.vue`)
-- [ ] LF-361 (both) Search results are one flat list with paths, and "N more outside Endgame · Show both" (`renderer/src/web/woke/loot-filter/RuleNav.vue`)
-- [ ] LF-362 (both) Up and Down walk the rows and wrap, Right opens, Left or Backspace goes up (`renderer/src/web/woke/loot-filter/RuleNav.vue`)
-- [ ] LF-363 (both) Mouse back and forward retrace up to 30 folder steps (`renderer/src/web/woke/loot-filter/RuleNav.vue`)
-- [ ] LF-364 (both) Right-click a group: Open, Hide whole group, Show group again (`renderer/src/web/woke/loot-filter/RuleNav.vue`)
 
 ## Rules tab, middle column (file only)
 
-- [ ] LF-365 (both) Group head says "N tiers · N rules" and has "Hide whole group" (`renderer/src/web/woke/loot-filter/RulesTab.vue`)
-- [ ] LF-366 (both) Tier rows show label, up to 6 item icons and Shown, Hidden, Off or a button to turn it on (`renderer/src/web/woke/loot-filter/RulesTab.vue`)
-- [ ] LF-367 (both) "Show from" hides every tier below the pick, with "Nothing (hide all)"; it reads "Mixed" when tiers don't line up (`renderer/src/web/woke/loot-filter/RulesTab.vue`, `renderer/src/web/woke/loot-filter/rule-tiers.ts`)
-- [ ] LF-368 (both) Groups that only hide things are plain switches (`renderer/src/web/woke/loot-filter/RulesTab.vue`)
-- [ ] LF-369 (both) Stack groups show a scale: drag a line or type a number per row; Enter or leaving saves, Esc restores (`renderer/src/web/woke/loot-filter/RulesTab.vue`, `renderer/src/web/woke/loot-filter/rule-stacks.ts`)
-- [ ] LF-370 (both) A warning shows when a stack size makes a tier unable to catch anything (`renderer/src/web/woke/loot-filter/RulesTab.vue`, `renderer/src/web/woke/loot-filter/rule-stacks.ts`)
-- [ ] LF-371 (both) Items can be dragged from one tier onto another (`renderer/src/web/woke/loot-filter/RulesTab.vue`, `renderer/src/web/woke/loot-filter/rule-items.ts`)
-- [ ] LF-372 (both) Right-click a tier: Hide or Show this tier, Copy item names (`renderer/src/web/woke/loot-filter/RulesTab.vue`)
-
 ## Rules tab, right column (file only)
 
-- [ ] LF-373 (both) Nothing picked: "Pick a tier to restyle it or move its items." (`renderer/src/web/woke/loot-filter/RulesTab.vue`)
-- [ ] LF-374 (both) Shows "Rule N of M", why a rule is off with "Turn on", and "Reset tier" when changed (`renderer/src/web/woke/loot-filter/RulesTab.vue`, `renderer/src/web/woke/loot-filter/rule-rows.ts`)
-- [ ] LF-375 (both) "Numbers it checks" edits, adds or removes at least, at most and exactly values, kept in range and in order (`renderer/src/web/woke/loot-filter/RulesTab.vue`, `renderer/src/web/woke/loot-filter/rule-numbers.ts`)
-- [ ] LF-376 (both) A hidden tier whose items another rule still shows says "Still showing" with "Hide that tier too" (`renderer/src/web/woke/loot-filter/RulesTab.vue`)
-- [ ] LF-377 (both) "Items in this tier · N" lists items by price; click picks, shift-click picks a run, right-click moves one (`renderer/src/web/woke/loot-filter/RulesTab.vue`, `renderer/src/web/woke/loot-filter/rule-select.ts`)
-- [ ] LF-378 (both) Picked items get a bar: Move to, Hide, Custom look, Take off, Clear, undone in one step (`renderer/src/web/woke/loot-filter/RulesTab.vue`, `renderer/src/web/woke/loot-filter/rule-items.ts`)
-- [ ] LF-379 (both) An add field puts any item in the tier by search (`renderer/src/web/woke/loot-filter/RulesTab.vue`)
-- [ ] LF-380 (both) A rule by class lists up to 60 bases, each can be hidden alone (`renderer/src/web/woke/loot-filter/RulesTab.vue`, `renderer/src/web/woke/loot-filter/rule-rows.ts`)
-- [ ] LF-381 (both) A rule you made has "Remove this custom rule" (`renderer/src/web/woke/loot-filter/RulesTab.vue`)
 
 ## Picks, grades and tooltips (shared logic)
 
 - [ ] LF-382 (both) Ticking with shift sets the whole run from the last click; a fold's box is ticked, empty or half (`renderer/src/web/woke/loot-filter/picks.ts`)
 - [ ] LF-383 (both) A row you ticked keeps your tick when the list changes; an untouched one follows its default (`renderer/src/web/woke/loot-filter/picks.ts`)
 - [ ] LF-384 (both) Prices grade as "worth it" (your safety net line or more), "some value" or "trash" (under 5c) (`renderer/src/web/woke/loot-filter/health.ts`)
-- [ ] LF-385 (both) File only: "Not for me" on a price row holds until its price doubles (`renderer/src/web/woke/loot-filter/health.ts`)
 - [ ] LF-386 (both) A unique base's tooltip lists its uniques with prices and grades (`renderer/src/web/woke/loot-filter/base-tip.ts`)
 
 # Loot and Gear tabs, looks, sounds, sections
@@ -638,11 +577,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 
 ## Look box (item or section look, in place)
 
-- [ ] LF-495 (both) The palette button opens it in place: old label → new label, who it applies to ("Chaos Orb only", "every item in Orbs"), and a reset greyed when nothing changed (`renderer/src/web/woke/loot-filter/LookBox.vue`)
-- [ ] LF-496 (both) Text size slider 18 to 45, and Text, Edge and Ground colour pickers (`renderer/src/web/woke/loot-filter/LookBox.vue`)
-- [ ] LF-497 (both) Sound chip menu: None and game sounds 1 to 16; picking one plays it (`renderer/src/web/woke/loot-filter/LookBox.vue`)
-- [ ] LF-498 (both) Beam chip menu: None or a colour; Map icon chip menu: None, Colour, Shape (`renderer/src/web/woke/loot-filter/LookBox.vue`)
-
 ## Style editor (rule and tier look)
 
 - [ ] LF-499 (both) Live sample label with Show / Hide; "Minimal" is offered only in a Ruthless filter or when already used (`renderer/src/web/woke/loot-filter/StyleEditor.vue`)
@@ -657,17 +591,12 @@ After the list: module map, how to capture goldens, order of work, what is left 
 
 ## Style tab (whole filter)
 
-- [ ] LF-508 (both) "Look" strip sliders: Text size 50–150%, Background 0–100%, Colour 0–150%, Volume 5–100%, all in 5s, default 100% (`renderer/src/web/woke/loot-filter/LookStrip.vue`)
-- [ ] LF-509 (both) A moved value is highlighted and "Reset" (every slider back to 100%) appears (`renderer/src/web/woke/loot-filter/LookStrip.vue`)
-- [ ] LF-510 (both) Sample labels follow the drag; the filter saves 250 ms after release, and leaving the tab still saves (`renderer/src/web/woke/loot-filter/LookStrip.vue`)
-- [ ] LF-511 (both) Samples are Divine Orb, Chaos Orb, Orb of Alteration, Headhunter and a rare Sapphire Ring, drawn by your filter as it is (`renderer/src/web/woke/loot-filter/LookStrip.vue`)
 - [ ] LF-512 (both) Text size never goes above 45 nor below 18, unless the label was already smaller (`renderer/src/web/woke/loot-filter/look.ts`)
 - [ ] LF-513 (both) Background scales only the ground's opacity; text stays opaque (`renderer/src/web/woke/loot-filter/look.ts`)
 - [ ] LF-514 (both) Colour mutes or boosts every label by the same share and keeps its opacity (`renderer/src/web/woke/loot-filter/look.ts`)
 - [ ] LF-515 (both) What shows, beeps and beams never changes from the Look sliders (only Volume touches sound) (`renderer/src/web/woke/loot-filter/look.ts`)
 - [ ] LF-516 (both) Labels with no size or background of their own get the scaled default from one Continue rule at the very top (`renderer/src/web/woke/loot-filter/look.ts`)
 - [ ] LF-517 (both) Rule editors show each rule's own look, before the strip, so it never compounds (`renderer/src/web/woke/loot-filter/look.ts`)
-- [ ] LF-518 (both) Volume writes the Drop sound volume preset, on below 100% and off at 100% (`renderer/src/web/woke/loot-filter/LookStrip.vue`)
 - [ ] LF-519 (both) Under the strip sit only the Bigger labels, Colour-blind and Drop sound volume presets (`renderer/src/web/woke/loot-filter/LookPage.vue`)
 
 ## Always on page
@@ -690,34 +619,15 @@ After the list: module map, how to capture goldens, order of work, what is left 
 
 ## Safety net control
 
-- [ ] LF-535 (both) "Always show anything worth" switch with a number box; beside it what it shows now, or "off" (`renderer/src/web/woke/loot-filter/SafetyNetControl.vue`)
-- [ ] LF-536 (PoE 1) On the Prices page the value is in chaos (`renderer/src/web/woke/loot-filter/SafetyNetControl.vue`)
-- [ ] LF-537 (PoE 2) On the Always page of a filter file the value is in divines, in 0.05 steps (`renderer/src/web/woke/loot-filter/SafetyNetControl.vue`)
-- [ ] LF-538 (both) Only numbers above 0 are accepted (`renderer/src/web/woke/loot-filter/SafetyNetControl.vue`)
-
 ## Item stacks
 
-- [ ] LF-539 (both) A stack ruler shows a stretch per stack size, on a log scale to twice the biggest size (at least 10) (`renderer/src/web/woke/loot-filter/StackScale.vue`)
 - [ ] LF-540 (both) Dragging a line between two sizes previews round numbers and commits on release; Left/Right move it 10%; stacks go up to 99,999 (`renderer/src/web/woke/loot-filter/stack.ts`)
-- [ ] LF-541 (both) The ruler appears only with 2 or more sizes over the same items; below them "Smaller stacks: the next rule that matches" (`renderer/src/web/woke/loot-filter/StackScale.vue`)
 - [ ] LF-542 (both) A tier no stack can reach is pointed out (`renderer/src/web/woke/loot-filter/stack.ts`)
 - [ ] LF-543 (both) An item row's stack bar runs from 1 to a full stack, in pieces by step ("1–4: hidden (under the min price)"); it turns logarithmic past 200 (`renderer/src/web/woke/loot-filter/stack-bar.ts`)
 - [ ] LF-544 (both) Full stack sizes come from a table, 10 when unknown (`renderer/src/web/woke/loot-filter/stack-sizes.ts`)
 
 ## Rule tiers, chips and numbers (Rules tab)
 
-- [ ] LF-545 (both) "Add an item to this tier" searches from 2 letters; Up/Down wrap, Enter adds, Esc clears (`renderer/src/web/woke/loot-filter/AddItemField.vue`)
-- [ ] LF-546 (both) Each result shows its current look, "now in <rule>" or "in no rule yet", and "Move here" or "Add here" (`renderer/src/web/woke/loot-filter/AddItemField.vue`)
-- [ ] LF-547 (both) Up to 2 family results offer "All <family>" with "Add all here"; no hit says `No item matches "x".` (`renderer/src/web/woke/loot-filter/AddItemField.vue`)
-- [ ] LF-548 (both) Item chips show art and price (under 0.1 as "<0.1c"), a ✕ to take off, and a lock on ones you placed: "You put it here, so prices won't move it" (`renderer/src/web/woke/loot-filter/TierItemChips.vue`)
-- [ ] LF-549 (both) Chips click to pick, drag between tiers and right-click for a menu (`renderer/src/web/woke/loot-filter/TierItemChips.vue`)
-- [ ] LF-550 (both) Families of 3 or more fold into one chip; click opens it, dragging or right-clicking moves all (`renderer/src/web/woke/loot-filter/TierItemChips.vue`)
-- [ ] LF-551 (both) Moving items toasts "Moved <item or N items> to <tier>" with Undo, as one undo step (`renderer/src/web/woke/loot-filter/tier-move.ts`)
-- [ ] LF-552 (both) "Move to" lists the other tiers in their own look, with " · hides it" where that is so (`renderer/src/web/woke/loot-filter/tier-move.ts`)
-- [ ] LF-553 (both) Rule numbers are boxes with "up to", "+" or "–"; Enter or leaving saves, Esc restores, values stay in range (`renderer/src/web/woke/loot-filter/NumberLine.vue`)
-- [ ] LF-554 (both) Tiers sharing a varying number line up as a ladder with range text ("T14+", "T11–13"); look-alike neighbours fold together (`renderer/src/web/woke/loot-filter/ladder.ts`)
-- [ ] LF-555 (both) Continue rules show as marks ("Red border"), not as ladder steps (`renderer/src/web/woke/loot-filter/ladder.ts`)
-- [ ] LF-556 (both) Conditions read in plain words, lists cut after 4 with "+N" (`renderer/src/web/woke/loot-filter/ladder.ts`)
 - [ ] LF-557 (both) Squashed tier tags read as words ("topilvl84" as "Top item level 84"); one that can't be fully split stays as it is (`renderer/src/web/woke/loot-filter/tag-words.ts`)
 - [ ] LF-558 (both) A dotted-underlined number turns into a box on click; Enter or leaving saves, Esc restores, an emptied box clears where allowed (`renderer/src/web/woke/loot-filter/ClickNum.vue`)
 - [ ] LF-559 (both) The wheel changes a number only after you click into it: one step a notch, saved 400 ms after the last; otherwise the page scrolls (`renderer/src/web/woke/loot-filter/click-num-wheel.ts`)
@@ -727,8 +637,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-560 (both) Quick fixes show keys 1 to 5; they work only while the overlay has focus and the card is visible, not in a text box or with a modifier (`renderer/src/web/woke/loot-filter/CardKeyBar.vue`)
 - [ ] LF-561 (both) Key caps dim to 55% without focus; a disabled key is still swallowed (`renderer/src/web/woke/loot-filter/card-keys.ts`)
 - [ ] LF-562 (both) The card has its own Undo and Redo with a count and the last change's name; changes made elsewhere don't count, a new item starts empty (`renderer/src/web/woke/loot-filter/card-undo.ts`)
-- [ ] LF-563 (both) "By strictness" grid: a dot per strictness level (shows, hidden, rule off), the level in use marked and the item's row marked ◂ (`renderer/src/web/woke/loot-filter/LevelGrid.vue`)
-- [ ] LF-564 (PoE 1) On a gear base: a "Gear table" line with ▲/▼ and Rank 1, Rank 2, Rank 3, Unranked, Never; it also moves the base's score rank; not for uniques (`renderer/src/web/woke/loot-filter/GearRankStrip.vue`)
 - [ ] LF-565 (both) The base rank chip (X1, X2, R1, R2, R3, R–, R✕) opens a "Base rank" menu with points per rank, and "Filter's rank" to undo yours (`renderer/src/web/woke/loot-filter/RankPick.vue`)
 
 ## Unique tier on the price check
@@ -816,9 +724,7 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-625 (PoE 1) An enchant gets its own row at 5c or more and 3 times its band's floor (`renderer/src/web/woke/loot-filter/jewel-classes.ts`)
 - [ ] LF-626 (both) "Unique jewels" fold, open by default: "N of M show · set in Uniques", dearest first, read-only; a click opens the row on Uniques (`renderer/src/web/woke/loot-filter/JewelsTab.vue`)
 - [ ] LF-627 (both) The jewels ground pile drops 24 (`renderer/src/web/woke/loot-filter/jewel-pile.ts`)
-- [ ] LF-628 (PoE 1) Rules tab, "Worth money" for clusters: "Follow poe.ninja" on by default, "Top at" 100c, "Good at" 15c (never above Top) (`renderer/src/web/woke/loot-filter/ClusterPriceBand.vue`)
 - [ ] LF-629 (PoE 1) Its status reads "Prices <ago>", "No prices: …" or "Waiting for prices…"; prices refresh hourly and retry 5 minutes after a failure (`renderer/src/web/woke/loot-filter/cluster-ninja.ts`)
-- [ ] LF-630 (PoE 1) "Passive types · pick your own": a click cycles by price, always top, always good, never (`renderer/src/web/woke/loot-filter/ClusterPriceBand.vue`)
 
 ## Life and mana flasks (Loot)
 
@@ -942,17 +848,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 ## Drop tiers (Gear table, filter files only)
 
 - [ ] LF-723 (both) The "Drop tiers" tab exists only when a filter file is used, not our own filter; ✓ marks it on (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
-- [ ] LF-724 (both) Rows Build bases, Exotic bases, Rank 1, 2, 3 and Unranked; columns Magic and Rare; steps Off, Always, 2, 3, 4, 5 (`renderer/src/web/woke/loot-filter/GearTab.vue`)
-- [ ] LF-725 (both) Starting values: Build and Exotic Always, Rank 1 3, Rank 2 4, Rank 3 5, Unranked 4 (`renderer/src/web/woke/loot-filter/GearTab.vue`)
-- [ ] LF-726 (both) The first change copies the filter's numbers and turns the table on (`renderer/src/web/woke/loot-filter/GearTab.vue`)
-- [ ] LF-727 (both) "Quick setups ▾": Magic off, Magic like rares, Only my build's bases (greyed without a build), Everything one tier stricter, Everything one tier looser (within 2 to 5) (`renderer/src/web/woke/loot-filter/GearTab.vue`)
-- [ ] LF-728 (both) Single slots can have their own line, in 5 groups, each with × to reset (`renderer/src/web/woke/loot-filter/GearTab.vue`)
-- [ ] LF-729 (both) "Looks" has "Game's rarity colour for the text" (on), and Change look and Reset per rarity (`renderer/src/web/woke/loot-filter/GearTab.vue`)
-- [ ] LF-730 (both) Over-quality bases (off by default): Off, 21, 24, 28 or 30% per rank; defaults Build 21, Rank 1 and 2 24, Rank 3 28, Unranked 30; pink border and beam (`renderer/src/web/woke/loot-filter/GearTab.vue`)
-- [ ] LF-731 (both) "How much gear this shows" counts bases per tier; a cell lists up to 40, then "+N more" (`renderer/src/web/woke/loot-filter/GearTab.vue`)
-- [ ] LF-732 (both) Test drops: 36 random items with "New drops", split into Shown and Hidden; clicking a drop's rule opens it (`renderer/src/web/woke/loot-filter/GearTab.vue`)
-- [ ] LF-733 (both) "Mix in" chips Influenced, Fractured, Synthesised, Corrupted, Over-quality; Influenced, Fractured and Corrupted start on (`renderer/src/web/woke/loot-filter/GearTab.vue`)
-- [ ] LF-734 (both) With rare weights on, a note says they decide gear from area 68 (`renderer/src/web/woke/loot-filter/GearTab.vue`)
 - [ ] LF-735 (both) The table replaces the reference filter's gear tier and quality rules; white bases follow the Rare column and the Never list comes first (`renderer/src/web/woke/loot-filter/gear.ts`)
 
 ## Flasks, tinctures, charms (Gear)
@@ -1161,10 +1056,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 ## Prices tab (a reference-filter file): re-tier
 
 - [ ] LF-907 (both) For a filter file that isn't ours this tab is named "Prices"; its count is the number of planned moves. (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
-- [ ] LF-908 (both) Toggle "Re-tier from poe.ninja prices" turns the applied moves on or off without deleting them. (`renderer/src/web/woke/loot-filter/PricesTab.vue`, `renderer/src/web/woke/loot-filter/compose.ts`)
-- [ ] LF-909 (both) Header reads "<league> · prices from <ago>" or "waiting for prices". (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
-- [ ] LF-910 (both) "Best unique / Cheapest unique" picks which unique prices a base; shown only while the Loot tab's prices are off. (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
-- [ ] LF-911 (both) With Loot prices on, a note says "The Loot tab is on: in maps it prices these items itself. Moves here only change levelling (area level under 68)." with "Open Loot ›". (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
 - [ ] LF-912 (PoE 1) Re-tiered groups: currency, divination cards, uniques, fragments, essences, fossils and resonators, oils, delirium orbs, omens, tattoos, ducats and map enchantments. (`renderer/src/web/woke/loot-filter/economy.ts`)
 - [ ] LF-913 (both) The price line between two tiers is the geometric mean of their median prices; thin prices don't count towards medians and a tier out of price order is left out. (`renderer/src/web/woke/loot-filter/economy.ts`)
 - [ ] LF-914 (both) A group with fewer than 2 usable tiers moves nothing: "Not enough priced tiers to compare". (`renderer/src/web/woke/loot-filter/economy.ts`)
@@ -1173,30 +1064,11 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-917 (both) Spiked or crashed means at least 3x or a third against 7 days ago, or at least 2x or half against yesterday; the bigger is shown ("spiked +N% in a week", "crashed −N% in a day"). (`renderer/src/web/woke/loot-filter/economy.ts`)
 - [ ] LF-918 (both) A base you moved by hand counts as locked, so prices never move it; items sharing a name with another item never move. (`renderer/src/web/woke/loot-filter/economy.ts`)
 - [ ] LF-919 (both) A stored move applies only while the item is still in the tier it was moved from or to, and only in the league it was made in; other leagues' moves are kept but inactive. (`renderer/src/web/woke/loot-filter/economy.ts`, `renderer/src/web/woke/loot-filter/store.ts`)
-- [ ] LF-920 (both) No moves are planned from prices older than 72 hours: "Prices are too old to move anything until they update". (`renderer/src/web/woke/loot-filter/store.ts`, `renderer/src/web/woke/loot-filter/PricesTab.vue`)
-- [ ] LF-921 (both) Summary: "N items would move" or "Nothing to move", plus "N held back" (click scrolls to them) and a fold "N moved so far". (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
-- [ ] LF-922 (both) With no prices: "No poe.ninja prices for this league yet...". (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
-- [ ] LF-923 (both) Every move starts ticked except ones that would hide the item ("would hide it"). (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
-- [ ] LF-924 (both) Tick bar: tick all, all, none, up only, down only; Shift+Click ticks a range. (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
-- [ ] LF-925 (both) "Apply N" adds the ticked moves to your unsaved changes; disabled when none are ticked. Undo or Ctrl+Z takes it back. (`renderer/src/web/woke/loot-filter/PricesTab.vue`, `renderer/src/web/woke/loot-filter/store.ts`)
-- [ ] LF-926 (both) "Keep" on a row locks the item where it is; "Keep all where they are" locks every listed one. (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
-- [ ] LF-927 (both) Right-click a row: move to the tier the price says, "Keep it where it is", or any other tier, which counts as a move by hand. (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
-- [ ] LF-928 (both) "Put back" on an applied move undoes it and locks the item. (`renderer/src/web/woke/loot-filter/PricesTab.vue`, `renderer/src/web/woke/loot-filter/store.ts`)
-- [ ] LF-929 (both) "Back to <reference filter>'s tiers" removes every price move, with undo. (`renderer/src/web/woke/loot-filter/PricesTab.vue`, `renderer/src/web/woke/loot-filter/store.ts`)
-- [ ] LF-930 (both) "Not moved" list has reason chips "kept by you", "thin market", "spiked or crashed" and group chips; 40 rows, then "Show all N"; "Nothing matches both filters." when empty. (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
-- [ ] LF-931 (both) "Unlock N" releases kept items and removes your own moves of them; "Move N anyway · M would hide" moves held-back ones. (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
 - [ ] LF-932 (both) Your own changes to rules are applied after price moves, so they win. (`renderer/src/web/woke/loot-filter/compose.ts`)
 
 ## Prices tab: safety net and hidden valuables
 
-- [ ] LF-933 (both) The safety net has a chaos line; 0 turns it off. "Tell me on the dock icon" turns its dock note on. (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
-- [ ] LF-934 (both) "Valuable items your filter hides or shows small" lists up to 40 items worth at least the smaller of the net line and 10c. (`renderer/src/web/woke/loot-filter/PricesTab.vue`, `renderer/src/web/woke/loot-filter/store.ts`)
-- [ ] LF-935 (both) Its empty text: "Nothing worth Nc or more is hidden or shown small." (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
-- [ ] LF-936 (both) A row opens to every unique on the base, priciest first, each marked worth it (at or over the line), some value, or trash (under 5c), with a log-scale bar at least 4% long. (`renderer/src/web/woke/loot-filter/health.ts`, `renderer/src/web/woke/loot-filter/PricesTab.vue`)
-- [ ] LF-937 (both) "Show it" adds your own rule above everything: a hidden item gets the safety net look, a small one text size 40. (`renderer/src/web/woke/loot-filter/PricesTab.vue`, `renderer/src/web/woke/loot-filter/health.ts`)
-- [ ] LF-938 (both) "Show it" saves the filter quietly when nothing else is unsaved; the done row offers Undo. (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
 - [ ] LF-939 (both) "Not for me" hides the row until its price is at least double what it was then. (`renderer/src/web/woke/loot-filter/health.ts`)
-- [ ] LF-940 (both) "Open the rule" jumps to the rule that hides it. (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
 
 ## Automatic writes
 
@@ -1323,19 +1195,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 
 ## Alt+F score card (gear)
 
-- [ ] LF-1043 (both) Title "Filter rule for this item"; the path is All loot › Rare gear or Flasks › the base, opening on the base. All loot is locked. (`renderer/src/web/woke/loot-filter/ScoreCard.vue`)
-- [ ] LF-1044 (both) It answers "Shows · <Step>" or "Hidden", with the score as "N pts" on the step ruler. (`renderer/src/web/woke/loot-filter/ScoreCard.vue`, `renderer/src/web/woke/loot-filter/ScoreRuler.vue`)
-- [ ] LF-1045 (both) On the base level, dragging the needle changes the base's rank to the nearest one, written on release. (`renderer/src/web/woke/loot-filter/ScoreCard.vue`, `renderer/src/web/woke/loot-filter/ScoreRuler.vue`)
-- [ ] LF-1046 (both) "Show it" for rares: By score, Always show, Always hide, saved for that base. (`renderer/src/web/woke/loot-filter/ScoreCard.vue`)
-- [ ] LF-1047 (both) On the Rare gear level a slider moves the line (−40 to 100 points), written on release. (`renderer/src/web/woke/loot-filter/ScoreCard.vue`)
-- [ ] LF-1048 (both) Each score row opens to every option of its section, this item's marked, with the default in the hover. (`renderer/src/web/woke/loot-filter/ScoreSection.vue`)
-- [ ] LF-1049 (both) On the Rare gear level ‹ and › step an option for every rare, disabled at the ends; in ordered sections neighbours move along. A line names what changed, with Undo. (`renderer/src/web/woke/loot-filter/ScoreCard.vue`, `renderer/src/web/woke/loot-filter/ScoreSection.vue`)
-- [ ] LF-1050 (both) On the base level clicking a rank option sets this base's rank. (`renderer/src/web/woke/loot-filter/ScoreSection.vue`, `renderer/src/web/woke/loot-filter/ScoreCard.vue`)
-- [ ] LF-1051 (both) An identified rare copied without mod names says "No mod names in the copied item: copy it with Ctrl+Alt+C."; an item weights don't cover says "Rare weights don't decide this item." (`renderer/src/web/woke/loot-filter/ScoreCard.vue`)
-- [ ] LF-1052 (both) Footer: "Unsaved changes", "Saved, not in the game until you reload" or "Saved", with "Save + reload" and "Save" (disabled while saving); Ctrl+S saves, Ctrl+Z and Ctrl+Y undo and redo, G opens the rule. (`renderer/src/web/woke/loot-filter/ScoreCard.vue`)
-- [ ] LF-1053 (both) The "Rare weights" strip on the item card shows score, line and step, ▲ and ▼ to move the base's rank, and a button per rank; an identified rare reads "not scored · identified" but its base's rank can still be changed. (`renderer/src/web/woke/loot-filter/WeightRankStrip.vue`)
-- [ ] LF-1054 (both) A rank you set reads "Your rank. The filter says X." with "Back to it"; picking the filter's own rank removes yours. (`renderer/src/web/woke/loot-filter/WeightRankStrip.vue`, `renderer/src/web/woke/loot-filter/weight-rank.ts`)
-
 ## Shared by these pages
 
 - [ ] LF-1055 (both) Number limits for rule conditions: map tier 1–17, waystone tier 1–16, gem level 1–21, quality 0–30, linked sockets 0–6, corrupted mods 0–6, memory strands 0–100, passives 1–12, item, drop and area level 1–100, base armour or evasion 0–5,000, energy shield or ward 0–1,000, unidentified tier 1–5. (`renderer/src/web/woke/loot-filter/numbers.ts`)
@@ -1396,7 +1255,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-1093 (both) Changes within 500 ms become one undo step (`renderer/src/web/woke/loot-filter/store.ts`, `renderer/src/web/woke/loot-filter/timeline.ts`)
 - [ ] LF-1094 (both) Discard restores settings and level of the last save as one step that can itself be undone (`renderer/src/web/woke/loot-filter/store.ts`)
 - [ ] LF-1095 (both) History lives in `history.json` (`history-<id>.json` per profile) in the filter's documents, separate per game (`renderer/src/web/woke/loot-filter/history-file.ts`)
-- [ ] LF-1096 (both) Another league: price moves of the old league stay stored but do nothing, and undo only touches the current league (`renderer/src/web/woke/loot-filter/store.ts`, `renderer/src/web/woke/loot-filter/step-hold.ts`)
 - [ ] LF-1097 (both) Step holds apply only when the price snapshot is for the selected league (`renderer/src/web/woke/loot-filter/store.ts`)
 - [ ] LF-1098 (both) Switching profile: settle pending work, save the old one if only prices moved, swap settings, load its history, load, save (`renderer/src/web/woke/loot-filter/profiles.ts`, `renderer/src/web/woke/loot-filter/store.ts`)
 - [ ] LF-1099 (both) Stricter and looser hotkeys save at once, toast with Undo and pause auto strictness; the slider does not save (`renderer/src/web/woke/loot-filter/store.ts`)
@@ -1437,7 +1295,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-1125 (both) Settings > Game has a "Loot filter folder" row (`renderer/src/web/woke/settings/GamePage.vue`)
 - [ ] LF-1126 (both) Search has commands to reload the filter and to go stricter or looser (`renderer/src/web/woke/search/WidgetSearch.vue`)
 - [ ] LF-1127 (PoE 1) Price check's related items show a unique's filter tier line (`renderer/src/web/woke/loot-filter/UniqueTierLine.vue`)
-- [ ] LF-1128 (both) Claude suggestions can propose filter edits that the player applies (`renderer/src/web/woke/claude-link/ClaudeSuggestions.vue`)
 - [ ] LF-1129 (both) What's new "Show me" buttons open filter pages (`renderer/src/web/woke/tab-bar/goto-targets.ts`)
 - [ ] LF-1130 (both) The loot shower (a pile of drops falling and laid out as labels) is used by the Preview tab and the piles on the Currency and Maps pages (`renderer/src/web/woke/loot-filter/shower.ts`, `renderer/src/web/woke/loot-filter/PreviewTab.vue`, `renderer/src/web/woke/loot-filter/CurrencyPile.vue`, `renderer/src/web/woke/loot-filter/MapsPile.vue`)
 
@@ -1450,8 +1307,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-1133 (PoE 2) PoE 2 always runs on our own base text (`ownBase` forced true); no filter file is read or downloaded to start from (`renderer/src/web/woke/loot-filter/store.ts`)
 - [ ] LF-1134 (PoE 2) Editor tabs are Loot, Gear, Style, Price updates (with a waiting count), Preview, Legend, History; the old Prices and Rules tabs never show in PoE 2 (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 - [ ] LF-1135 (PoE 2) Own rules from the old editor's saved state (`poe2Loot.rules`) are carried over once; nothing else of the old state is read by the filter (`renderer/src/web/woke/loot-filter/WidgetLootFilter.vue`)
-- [ ] LF-1136 (PoE 2) Dead, do not rebuild: the old editor's Tiers ladder chip, League start chip, Charms page, Always on page, Weights, Strict maps, Style, Share, History, Preview, verdict chip and Alt+F tour (`renderer/src/web/woke/loot-filter/poe2/Loot2Editor.vue`)
-- [ ] LF-1137 (PoE 2) Dead, do not rebuild: the shadow comparison panel (our filter against the reference filter, "Switch" button permanently disabled) (`renderer/src/web/woke/loot-filter/poe2/shadow/Loot2Shadow.vue`)
 - [ ] LF-1138 (PoE 2) The Ctrl+Space "Loot filter" provider (order 90, up to 3 cards) is registered in PoE 2 but always returns nothing, because only the dead window fills the store it reads (`renderer/src/web/woke/loot-filter/poe2/search.ts`)
 
 ## PoE 2: Settings per game
@@ -1703,7 +1558,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-1323 (PoE 2) What your rules, Loot rows, weights or flasks hide stays hidden: the net only overrides the base text (`renderer/src/web/woke/loot-filter/poe2/safety2.ts`)
 - [ ] LF-1324 (PoE 2) Waystones, gear, jewels and uncut gems are not covered (`renderer/src/web/woke/loot-filter/poe2/safety2.ts`)
 - [ ] LF-1325 (PoE 2) It needs real prices and a divine rate; before that no net rule is written (`renderer/src/web/woke/loot-filter/prices.ts`)
-- [ ] LF-1326 (PoE 2) It is on by default, and no live PoE 2 page has its switch or its line (`renderer/src/web/woke/loot-filter/PricesTab.vue`)
 - [ ] LF-1327 (PoE 2) The saved line (`safetyNet.minChaos`, default 20) is ignored by the PoE 2 net, which always uses 0.1 divine (`renderer/src/web/woke/loot-filter/prices.ts`)
 
 ## PoE 2: Name and rule checks
@@ -1750,9 +1604,6 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-1350 (both) `overrideTuning` is used only by a test (`renderer/src/web/woke/loot-filter/tuning.ts`)
 - [ ] LF-1351 (both) `pickSource` is only ever called with "own", so its other branches never run (`renderer/src/web/woke/loot-filter/FilterEditor.vue`)
 - [ ] LF-1352 (both) the "update" notice's button and tone exist, but nothing makes that notice (`renderer/src/web/woke/loot-filter/WidgetLootFilter.vue`)
-- [ ] LF-1353 (PoE 2) `WidgetLoot2.vue` and `Loot2VerdictChip.vue` have no importer: both games run `WidgetLootFilter.vue` and `FilterVerdictChip.vue` (`renderer/src/web/woke/loot-filter/poe2/WidgetLoot2.vue`)
-- [ ] LF-1354 (both) ModeTrack.vue (By price / Always show / Always hide track) has no importer (`renderer/src/web/woke/loot-filter/ModeTrack.vue`)
-- [ ] LF-1355 (both) CurrencyItemEditor.vue has no importer (`renderer/src/web/woke/loot-filter/CurrencyItemEditor.vue`)
 - [ ] LF-1356 (both) gear-drop.ts: `dragSet` and `dropMoves` are used only by filter-gear-drag.test.ts; live code imports just the `GearMove` type (`renderer/src/web/woke/loot-filter/gear-drop.ts`)
 - [ ] LF-1357 (both) top-step.ts: accents for uniques, cards, gems, fragments, maps and jewels are used only by tests; live code calls it for currency alone (`renderer/src/web/woke/loot-filter/top-step.ts`)
 - [ ] LF-1358 (both) levelling-gear.ts: `LV_STEP_UNTIL` is unused; tuning.ts holds the live numbers (`renderer/src/web/woke/loot-filter/levelling-gear.ts`)
@@ -1763,12 +1614,7 @@ After the list: module map, how to capture goldens, order of work, what is left 
 - [ ] LF-1363 (both) `doubtTitle` is exported but nothing calls it. (`renderer/src/web/woke/loot-filter/price-review.ts`)
 - [ ] LF-1364 (both) `segsOf` is used only by a test. (`renderer/src/web/woke/loot-filter/price-scale.ts`)
 - [ ] LF-1365 (both) `forgetCompiled` is used only by a test. (`renderer/src/web/woke/loot-filter/currency-weights.ts`)
-- [ ] LF-1366 (PoE 2) All 16 `.vue` files under `poe2/` are unreachable; the only entry, `WidgetLoot2.vue`, has no importer (`renderer/src/web/woke/loot-filter/poe2/WidgetLoot2.vue`)
-- [ ] LF-1367 (PoE 2) Unreachable with them: `active.ts`, `altf-tour.ts`, `always2.ts`, `build-input2.ts`, `card2.ts`, `level-grid2.ts`, `ns-auto.ts`, `preview2.ts`, `price-ruler.ts`, `rule-catch2.ts`, `verdict.ts` under `poe2/` (`renderer/src/web/woke/loot-filter/poe2/active.ts`)
-- [ ] LF-1368 (PoE 2) `useLoot2` is called only by the dead window and tests, so the PoE 2 store never runs (`renderer/src/web/woke/loot-filter/poe2/store.ts`)
 - [ ] LF-1369 (PoE 2) The search provider is registered by file name but always answers nothing, since it reads the dead editor's state (`renderer/src/web/woke/loot-filter/poe2/search.ts`)
-- [ ] LF-1370 (PoE 2) Shadow only: `Loot2Shadow.vue` and `active.ts` are unreachable; `own2.ts`, `judge.ts`, `log.ts`, `keys.ts` and `step-hold2.ts` are bundled but never run (`renderer/src/web/woke/loot-filter/poe2/shadow/own2.ts`)
-- [ ] LF-1371 (PoE 2) Live in the shadow folder, for every player: `lists2.ts`, `sweep.ts`, `readLists()` in `store.ts`, `base-ranks2.json` and `new-bases10.json` (`renderer/src/web/woke/loot-filter/poe2/shadow/lists2.ts`)
 - [ ] LF-1372 (PoE 2) Live under `poe2/`: `filter-names.ts`, `safety2.ts`, `match.ts` and `base-facts2.json` (`renderer/src/web/woke/loot-filter/poe2/safety2.ts`)
 
 ---

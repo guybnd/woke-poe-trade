@@ -35,7 +35,7 @@ const kindMinRow = (kind: LootKind): readonly number[] | undefined => {
   const row = (tuning().kindMin as Partial<Record<LootKind, readonly number[]>>)[kind]
   return isPoe2Loot() && row?.some(v => v > 0) ? (POE2_LOOT.kindMin as Partial<Record<LootKind, readonly number[]>>)[kind] : row
 }
-const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings, 'level'>): number =>
+export const kindMin = (it: Pick<CurrencyItem, 'cat'>, c: Pick<CurrencySettings, 'level'>): number =>
   c.level != null && !KIND_MIN_SKIP.has(it.cat) ? atLevel(kindMinRow(kindOf(it.cat)) ?? [], c.level) ?? 0 : 0
 // What shows whatever its price (Soft hides almost nothing, it's for
 // learning the looks; currency and fragments are picked up until Strict,

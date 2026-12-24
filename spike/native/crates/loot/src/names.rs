@@ -6,6 +6,8 @@ use crate::edits::{Edit, What};
 use crate::js;
 use crate::names_gen::{PARTS, WHOLE_TIERS, WHOLE_TYPES, WORDS};
 use crate::numbers::{self, Bound};
+use crate::rule_names::own_tier_label;
+use crate::tuning::Game;
 
 const EDITOR_GROUPS: &[(&str, &str)] = &[
     ("woke->own", "Your own rules"),
@@ -13,8 +15,12 @@ const EDITOR_GROUPS: &[(&str, &str)] = &[
     ("woke->safety", "Safety net"),
     ("woke->rule", "Rules you made"),
     ("woke->preset", "Presets"),
-    ("woke->weights", "Rare weights"),
-    ("woke->currency", "Currency weights"),
+    ("woke->levelling", "Levelling"),
+    ("woke->chancing", "Bases worth chancing"),
+    ("woke->look", "Label look"),
+    // By their tabs.
+    ("woke->weights", "Gear"),
+    ("woke->currency", "Loot"),
     ("woke->rest", "Everything else"),
 ];
 const ITEM_WORDS: [&str; 10] = ["exalted", "divine", "annul", "chaos", "alchemy", "chrom", "chance", "trans", "armour", "lifeforce"];
@@ -125,12 +131,6 @@ pub fn tier_label(tier: &str) -> String {
     if let Some(m) = shaped(tier, "n#_i#_t#") {
         return format!("{} nodes, item level {}, tier {}", m[0], m[1], m[2]);
     }
-    if let Some(m) = shaped(tier, "mapsup#") {
-        return format!("Tier {}, above this map", m[0]);
-    }
-    if let Some(m) = shaped(tier, "maps#") {
-        return format!("Tier band from {}", m[0]);
-    }
     if let Some(m) = ["maps_a_t#", "maps_b_t#", "maps_c_t#", "maps_d_t#"].iter().find_map(|f| shaped(tier, f)) {
         let n = js::number(m[0]);
         let colour = if n >= 11.0 { "red" } else if n >= 6.0 { "yellow" } else { "white" };
@@ -157,8 +157,11 @@ pub fn tier_label(tier: &str) -> String {
     tag_words(tier).unwrap_or_else(|| capital(&tier.replace('_', " ")))
 }
 
+fn tier_words(game: Game, kind: &str, tier: &str) -> String {
+    own_tier_label(game, kind, tier).unwrap_or_else(|| tier_label(tier))
+}
 /// A rule as the editor names it: its group, and its tier when it has one.
-pub fn rule_label(kind: &str, tier: &str) -> String {
+pub fn rule_label(game: Game, kind: &str, tier: &str) -> String {
     if kind.is_empty() {
         return "no rule".to_string();
     }
@@ -168,7 +171,7 @@ pub fn rule_label(kind: &str, tier: &str) -> String {
         (None, Some(rest)) => rest.to_string(),
         (None, None) => group_label(kind),
     };
-    if !tier.is_empty() && !tier.starts_with('#') && kind != "woke->own" { format!("{group} › {}", tier_label(tier)) } else { group }
+    if !tier.is_empty() && !tier.starts_with('#') && kind != "woke->own" { format!("{group} › {}", tier_words(game, kind, tier)) } else { group }
 }
 
 fn number_words(key: &str, bound: Bound, value: Option<f64>) -> String {
@@ -182,12 +185,12 @@ fn number_words(key: &str, bound: Bound, value: Option<f64>) -> String {
         (Some(v), Bound::Exact) => format!("{label} {v}"),
     }
 }
-pub fn describe_edit(e: &Edit) -> String {
-    let rule = |tier: &str| rule_label(&e.rule, tier);
+pub fn describe_edit(game: Game, e: &Edit) -> String {
+    let rule = |tier: &str| rule_label(game, &e.rule, tier);
     match &e.what {
         What::Move { base, from, to } if to.is_empty() => format!("{base}: taken off {}", rule(from)),
         What::Move { base, from, to } if from.is_empty() => format!("{base}: added to {}", rule(to)),
-        What::Move { base, from, to } => format!("{base}: {}, {} → {}", rule(""), tier_label(from), tier_label(to)),
+        What::Move { base, from, to } => format!("{base}: {}, {} → {}", rule(""), tier_words(game, &e.rule, from), tier_words(game, &e.rule, to)),
         What::Style { tier, .. } => format!("Restyled {}", rule(tier)),
         What::Visibility { tier, on: Some(on), .. } => format!("Turned {} {}", if *on { "on" } else { "off" }, rule(tier)),
         What::Visibility { tier, visibility, .. } => format!("{} {}", visibility.as_str(), rule(tier)),

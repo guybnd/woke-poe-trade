@@ -4,8 +4,10 @@
 use crate::doc::{Block, Doc, Visibility, is_action};
 use crate::js;
 use crate::names::{UNTAGGED, rule_label};
+use crate::tuning::Game;
 
 pub struct Problem<'a> {
+    game: Game,
     pub block: &'a Block,
     pub message: String,
 }
@@ -86,13 +88,13 @@ fn check(b: &Block) -> Vec<String> {
     }
     out
 }
-pub fn problems(doc: &Doc) -> Vec<Problem<'_>> {
+pub fn problems(game: Game, doc: &Doc) -> Vec<Problem<'_>> {
     let mut out = vec![];
     for block in doc.blocks().filter(|b| !b.disabled && b.dirty && !b.look_only) {
         if block.visibility == Visibility::Minimal && !doc.ruthless {
-            out.push(Problem { block, message: "Minimal only works in a Ruthless filter; use Show or Hide".to_string() });
+            out.push(Problem { game, block, message: "Minimal only works in a Ruthless filter; use Show or Hide".to_string() });
         }
-        out.extend(check(block).into_iter().map(|message| Problem { block, message }));
+        out.extend(check(block).into_iter().map(|message| Problem { game, block, message }));
     }
     out
 }
@@ -102,7 +104,7 @@ impl std::fmt::Display for Problem<'_> {
         if b.kind.is_empty() || b.kind.starts_with(UNTAGGED) {
             write!(f, "rule at line {}: {}", b.line, self.message)
         } else {
-            write!(f, "{}: {}", rule_label(&b.kind, &b.tier), self.message)
+            write!(f, "{}: {}", rule_label(self.game, &b.kind, &b.tier), self.message)
         }
     }
 }

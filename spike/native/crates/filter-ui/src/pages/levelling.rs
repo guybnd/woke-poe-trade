@@ -184,15 +184,15 @@ impl Render for Levelling {
         let gates: Vec<(u8, &'static str, &'static str)> = [
             (2, "Everywhere", if two { "From Act 1 to the endgame, hideouts too." } else { "From Act 1 to the endgame, hideouts too (area level 1, no levelling floor there)." }),
             (1, "From act 8", "Area level 60 and up: the Act 8 town and the Harbour Bridge, then maps."),
-            (0, "Maps only", if two { "Area level 65 and up (waystones). Below that, the filter rules decide." } else { "Area level 68 and up. Below that, and in the hideout, NeverSink decides." }),
+            (0, "Maps only", if two { "Area level 65 and up (waystones). Below that, the filter rules decide." } else { "Area level 68 and up. Below that, and in the hideout, the filter's plain rules decide." }),
         ].into_iter().filter(|g| !two || g.0 != 1).collect();
         let note = gates.iter().find(|g| g.0 == gate).map_or("", |g| g.2);
         let says = match (gate, two, layer) {
             (0, ..) => "Only with the Loot looks below maps.",
             (_, true, true) => "On: in the campaign your build template decides weapons and armour.",
             (_, true, false) => "Off: every weapon and armour type shows in the campaign.",
-            (_, false, true) => "On: below maps these rules replace NeverSink's levelling rules.",
-            (_, false, false) => "Off: prices and NeverSink's levelling rules decide below maps.",
+            (_, false, true) => "On: below maps these rules decide.",
+            (_, false, false) => "Off: prices and the filter's plain rules decide below maps.",
         };
         let (p1, p2, p3) = (self.p.clone(), self.p.clone(), self.p.clone());
         let small = |t: String| div().flex_none().num(XS).text_color(DIM).child(t);

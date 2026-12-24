@@ -30,7 +30,7 @@ impl Legend {
     fn rares(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let f = self.p.filter.read(cx);
         let at = f.stamp().0;
-        if self.bases.as_ref().is_none_or(|b| b.0 != at) && let Some(c) = f.ctx() { self.bases = Some((at, Arc::new(base_rows(&c, &f.cfg.presets.weights.ranks)))) }
+        if self.bases.as_ref().is_none_or(|b| b.0 != at) && let Some(c) = f.ctx() { self.bases = Some((at, Arc::new(base_rows(&c, &f.cfg.presets.weights)))) }
         self.bases.as_ref().map_or_else(|| div().into_any_element(), |b| gear_legend::legend(&self.p, &b.1, cx))
     }
     fn grid(&self, kind: Kind, cx: &mut Context<Self>) -> AnyElement {

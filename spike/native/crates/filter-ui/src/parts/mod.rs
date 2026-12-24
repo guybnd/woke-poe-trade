@@ -2,13 +2,11 @@
 //! is given and calls back; none of them knows a page.
 pub mod bits;
 pub mod choose;
-pub mod can_be;
 pub mod drag;
+pub mod extra_score;
 pub mod ink;
 pub mod item;
 pub mod label;
-pub mod look_box;
-pub mod needle_ruler;
 pub mod number;
 pub mod points_ruler;
 pub mod popup;

@@ -107,8 +107,9 @@ impl Always {
         let state = match (&l.is, l.cat) {
             (Is::Section, Some(cat)) => { let f = self.p.filter.clone(); state_chip(format!("mode-{id}"), l.name.to_string(), Some(c.mode(cat)), &MODES, c.mode(cat) != cat.mode(), pops, on(move |m: Mode, _, cx: &mut App| f.update(cx, |f, cx| f.edit_currency(cx, |c| edit::set_mode(c, cat, m))))) }
             (Is::Step, _) => { let (f, key) = (self.p.filter.clone(), l.key.clone()); state_chip(format!("step-{id}"), l.name.to_string(), Some(l.step.unwrap_or(0)), &STEPS, false, pops, on(move |s: u8, _, cx: &mut App| f.update(cx, |f, cx| f.edit_currency(cx, |c| always::set_step(c, &key, s))))) }
-            _ => match l.step { Some(s) => div().id("step").num(XS).px(px(6.)).rounded(px(2.)).bg(STEP_CSS[s as usize]).text_color(if s >= 3 { c_(0x140f08) } else { c_(0xefe4cc) }).child(STEP_NAMES[s as usize]).tooltip(tip(l.why.clone())).into_any_element(), None => div().into_any_element() },
+            _ => match l.step { Some(s) => step_chip(s).tooltip(tip(l.why.clone())).into_any_element(), None => div().into_any_element() },
         };
+        let least = l.step.filter(|_| l.is == Is::Section).map(|s| step_chip(s).tooltip(tip(format!("Shows at least {}", STEP_NAMES[s as usize]))));
         let (a, b, d_, e_) = (l.clone(), l.clone(), l.clone(), l.clone());
         let line = div().id(id.clone()).group(id.clone()).flex().items_center().gap(px(7.)).px(px(9.)).py(px(2.)).min_h(px(24.)).when(!last || open, |d| d.border_b_1().border_color(LINE))
             .child(div().w(px(14.)).flex_none().when(folds, |d| d.child(div().id("fold").text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child(icon(if open { '\u{f078}' } else { '\u{f054}' }, XS)).tooltip(tip(if open { "Fold" } else { "Unfold its rows here" }))
@@ -118,13 +119,14 @@ impl Always {
             .child(div().id("name").min_w_0().truncate().num(SM).text_color(NAME).child(l.name.to_string())
                 .map(|d| if l.item { d.tooltip(name_tip(&self.p.filter, l.name.to_string(), frame, None)) } else { d.tooltip(tip(if l.open { format!("{}. Click to open", l.why) } else { l.why.clone() })) })
                 .when(l.open, |d| d.cursor_pointer().hover(|s| s.underline()).on_click(cx.listener(move |this, _, _, cx| this.go(&b, cx)))))
-            .child(div().flex_1()).children(l.count.map(|n| div().id("count").num(XS).text_color(FAINT).child(n.to_string()).tooltip(tip(l.why.clone())))).child(state)
+            .child(div().flex_1()).children(l.count.map(|n| div().id("count").num(XS).text_color(FAINT).child(n.to_string()).tooltip(tip(l.why.clone())))).children(least).child(state)
             .when(l.mine(), |d| d.child(icon_button("reset", '\u{f0e2}', format!("Reset: back to what Strictness and prices say for {}", l.name)).opacity(0.45).group_hover(id, |s| s.opacity(1.)).on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |c| always::reset(c, &d_))))))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| this.menu(&e_, e, cx)));
         let body = self.open.as_ref().filter(|_| open).map(|o| div().border_b_1().border_color(LINE).bg(PANEL_2).child(o.1.clone()));
         div().flex().flex_col().child(line).children(body).into_any_element()
     }
 }
+fn step_chip(s: u8) -> gpui::Stateful<gpui::Div> { div().id("step").num(XS).px(px(6.)).rounded(px(2.)).bg(STEP_CSS[s as usize]).text_color(if s >= 3 { c_(0x140f08) } else { c_(0xefe4cc) }).child(STEP_NAMES[s as usize]) }
 fn c_(hex: u32) -> gpui::Rgba { c(hex) }
 impl Render for Always {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

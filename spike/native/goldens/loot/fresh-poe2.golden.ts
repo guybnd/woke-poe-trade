@@ -1,21 +1,21 @@
 // A new PoE 2 profile's files over the day-one prices, and what they do with
-// every item of testing/fixtures/drops/poe2-levels.json. The fixture's own
-// levels (`s`) are held to an older generator (poe2/shadow/own2.ts), so they
-// aren't compared. Importing the corpus runs its own check here too.
+// every item of testing/fixtures/drops/poe2-levels.json. Importing the corpus
+// runs its own check here too (corpus2: loot.config.mts exports it).
 import fs from 'fs'
 import path from 'path'
 import { beforeAll, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
 import * as Data from '@/assets/data'
 import { activeGame } from '@/web/woke/game'
-import { matchItem2 } from '@/web/woke/loot-filter/poe2/match'
+import { matchItem } from '@/web/woke/loot-filter/match'
 import { loadOwnTables, ownTables } from '@/web/woke/loot-filter/own-lists'
 import { loadAffixTable } from '@/web/woke/loot-filter/id-mods'
 import { lookups2 } from '@/web/woke/loot-filter/prices2'
 import { filterNames, loadFilterNames } from '@/web/woke/loot-filter/poe2/filter-names'
 import { DEFAULT_SAFETY2, safetyNet2 } from '@/web/woke/loot-filter/poe2/safety2'
-import { readLists2 } from '@/web/woke/loot-filter/poe2/shadow/lists2'
+import { readLists2 } from '@/web/woke/loot-filter/item-lists2'
 import type { FakeHost } from '../../../../renderer/test/helpers/filter-host'
+// @ts-expect-error the config exports it
 import { corpus2 } from '../../../../renderer/test/woke/poe2-strictness-corpus.test'
 import { saveFresh } from './fresh'
 import { loadLists } from './prices'
@@ -71,5 +71,5 @@ it('poe2', async () => {
   const all = new Map(corpus2().map(x => [`${x.k}@${x.a}`, x.facts]))
   const facts = held.map(h => all.get(`${h.k}@${h.a}`)!)
   expect(facts.filter(f => !f).length).toBe(0)
-  await saveFresh('poe2', host => { sent.host = host }, facts, (d, f) => matchItem2(d, f))
+  await saveFresh('poe2', host => { sent.host = host }, facts, (d, f) => matchItem(d, f))
 })

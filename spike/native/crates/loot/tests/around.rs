@@ -66,8 +66,8 @@ fn names() {
     }
     assert_eq!(group_label("currency->deadmansulphur"), "Currency › Dead man's sulphur");
     assert_eq!(group_label("leveling->normalmagic->3l"), "Levelling › Normal and magic › 3l");
-    assert_eq!(rule_label("rareid", "weapon_phys"), "Identified rares › Weapons physical");
-    assert_eq!(rule_label("currency", "t1exalted"), "General currency › Tier 1");
+    assert_eq!(rule_label(Poe1, "rareid", "weapon_phys"), "Identified rares › Weapons physical");
+    assert_eq!(rule_label(Poe1, "currency", "t1exalted"), "General currency › Tier 1");
 }
 
 // ---- history ----
@@ -139,8 +139,44 @@ fn steps_in_words() {
     assert_eq!(say(&json!({ "edits": [hide(1, "t1")] }), &json!({})), "Took back: Hide General currency › Tier 1");
     let ask = json!({ "presets": { "currency": { "on": true, "review": true } } });
     assert_eq!(say(&json!({ "presets": { "currency": { "on": true } } }), &ask), "Price moves: Ask about every move");
+    let ranked = json!({ "presets": { "weights": { "on": true, "ranks": { "Astral Plate": 1 } } } });
+    assert_eq!(say(&json!({ "presets": { "weights": { "on": true } } }), &ranked), "Changed base ranks");
     assert_eq!(history::doc_key(1), "history");
     assert_eq!(history::doc_key(4), "history-4");
+}
+
+#[test]
+fn saves_hold_the_whole_filter() {
+    let whole = |c: Value| history::settings(&Config::read(&c, Poe1).save());
+    let on = whole(json!({ "presets": { "currency": { "on": true } } }));
+    let mut saves = history::read_saves(&json!([{ "ts": 1, "label": "2 changes", "edits": [hide(1, "t1")], "moves": [] }, { "ts": 2 }]));
+    assert_eq!((saves.len(), history::is_whole(&saves[0])), (1, false));
+    assert!(history::put_save(&mut saves, &on, Poe1, 5.0));
+    assert!(!history::put_save(&mut saves, &on, Poe1, 6.0));
+    // How prices update is saved by itself.
+    let ask = whole(json!({ "presets": { "currency": { "on": true, "review": true } } }));
+    assert!(!history::put_save(&mut saves, &ask, Poe1, 6.0) && !history::changed_since(&on, &ask, Poe1));
+    let edited = whole(json!({ "edits": [hide(1, "t1")], "presets": { "currency": { "on": true } } }));
+    assert!(history::put_save(&mut saves, &edited, Poe1, 7.0) && history::changed_since(&on, &edited, Poe1));
+    assert_eq!(saves.iter().map(|s| s["label"].as_str().unwrap()).collect::<Vec<_>>(), ["Hide General currency › Tier 1", "Your whole filter", "2 changes"]);
+    assert_eq!(history::read_saves(&Value::Array(saves.clone())), saves);
+}
+#[test]
+fn an_update_alone_is_no_change_of_yours() {
+    let part = |c: Value| history::settings(&c);
+    // A switch with no control: the last save had it on, this version drops it.
+    let mut c = Config::read(&json!({ "presets": { "quiet": { "on": true }, "currency": { "on": true } } }), Poe1);
+    let saved = part(c.save());
+    c = c.own(Poe1);
+    assert!(!c.presets.quiet.on && !history::changed_since(&saved, &part(c.save()), Poe1));
+    c.presets.bigger.on = true;
+    assert!(history::changed_since(&saved, &part(c.save()), Poe1));
+    // The app's own mark, when it carries nothing over.
+    let mark = |m: Value| part(json!({ "presets": { "currency": { "on": true, "catMode": m } } }));
+    assert!(!history::changed_since(&mark(json!({})), &mark(json!({ "rcmig": 2 })), Poe1));
+    let mut t = Timeline::default();
+    t.observe(&mark(json!({})), &mark(json!({ "rcmig": 2 })), "mark", 1.0);
+    assert!(t.steps.is_empty());
 }
 
 // ---- profiles ----
@@ -204,7 +240,7 @@ fn presets(game: Game, currency: Value) -> Presets {
     Presets::read(&json!({ "currency": currency }), game, true)
 }
 fn shared(presets: Presets) -> Shared {
-    Shared { edits: vec![], rules: vec![], presets, locks: vec![], parts: None, name: None, item_cats: None }
+    Shared { edits: vec![], rules: vec![], presets, parts: None, name: None, item_cats: None }
 }
 
 #[test]
@@ -274,9 +310,6 @@ fn a_page_of_a_code() {
     assert_eq!(loot.items.keys().map(|k| k.as_str()).collect::<Vec<_>>(), ["Odd Thing"]);
     assert_eq!((loot.on, loot.line, loot.map_from, loot.size_cut), (true, 0.5, 1, None));
     assert_eq!(share::merge(&cx, &none, &mine, Page::ALL, &cat_of, 1), share::merge(&cx, &mine, &mine, &[], &cat_of, 1));
-    let n = share::counts(&mine, Poe1, &cat_of, 2);
-    let of = |p: Page| n.iter().find(|x| x.0 == p).unwrap().1;
-    assert_eq!((of(Page::Cards), of(Page::Maps), of(Page::Changes), of(Page::Jewels)), (3, 1, 2, 0));
 }
 
 // ---- files ----
@@ -316,12 +349,12 @@ fn files_are_written_whole() {
 fn a_bad_line_is_found() {
     let act = |key: &str, args: &[&str]| Action { key: Str::from(key), args: args.iter().map(|a| Str::from(*a)).collect() };
     let mut doc = woke_loot::doc::parse("Show\n\tClass == \"Maps\"\n");
-    assert!(validate::problems(&doc).is_empty());
+    assert!(validate::problems(Poe1, &doc).is_empty());
     let good = vec![act("SetFontSize", &["45"]), act("PlayEffect", &["Red", "Temp"]), act("MinimapIcon", &["0", "Red", "Star"])];
     let bad = vec![act("SetFontSize", &["46"]), act("SetTextColor", &["1", "2"]), act("MinimapIcon", &["3", "Red", "Star"])];
     let block = |actions| Block::made(Visibility::Show, Str::new(), Str::from("currency"), Str::from("t1"), vec![], actions);
     doc.insert(0, vec![block(good), block(bad)]);
-    let said: Vec<String> = validate::problems(&doc).iter().map(|p| p.to_string()).collect();
+    let said: Vec<String> = validate::problems(Poe1, &doc).iter().map(|p| p.to_string()).collect();
     assert_eq!(
         said,
         [

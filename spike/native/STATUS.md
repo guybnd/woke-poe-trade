@@ -42,6 +42,7 @@ Run of 24 December: i9-12900H, 2560x1440 at 240 Hz, both games, four starts a se
 
 - **Price check**, both games: item reading, trade searches, filters, presets, listings, bulk exchange, related items, map strips, chips, poe.ninja prices, item tooltips. Compared with today's TypeScript answers on real items ("goldens").
 - **Loot filter writer**: 21 of 21 test filters equal today's file for a fresh profile, in both games.
+- **Loot filter, 24 December**: brought in line with master after the big cut, on `native-spike-filter`: one Alt+F card, one style editor, whole-filter share codes, extra scores on Base ranks.
 - **Loot filter window**: all pages and the Alt+F card compile and are drawn in both games, 98 unit tests pass.
 
 Never tried by hand over a real game: dragging, pinning, saved places, sign-in and travel.
@@ -86,11 +87,8 @@ Ticket WOKEPOET-1148. The full list is `/home/guy/work/shrink-app-picks.md` on t
 
 - **Price check, whole:** harvest swap, unique premiums, price prediction (check first whether By value and the share tags go with it), the Rows layout, Classic results.
 - **Price check, smaller:** the bulk table (no bulk verdict, insight or ladder), the instant poe.ninja card, stat actions, removing a mod, pseudo split.
-- **Loot filter, whole:** the Rules and Prices tabs with the rule files and rule list, the cluster price band, stack scale, the add item field, the number line, the example item, the safety net control.
-- **Loot filter, in part:** gear, presets, ladder, navigation, names, economy, groups, the store. Later: one Alt+F card, one style editor, no single-change list in History, no choice of parts in share codes.
+- **Loot filter:** done, nothing of the cut is left in the native one.
 - **Elsewhere:** the Hybrid, PoE-native, Modern and Classic themes. Whether that touches the default look is still being checked.
-
-Much of the filter window may therefore not be worth finishing: compare its pages with the list first.
 
 ## Known gaps in the price check
 

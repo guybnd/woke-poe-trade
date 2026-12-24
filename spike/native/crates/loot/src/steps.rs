@@ -38,7 +38,8 @@ fn is_mechanic(r: &Row) -> bool {
 }
 
 impl Eff<'_> {
-    fn kind_min(&self, cat: Cat) -> f64 {
+    /// The least a card or a unique has to be worth to show, however few slots it takes.
+    pub fn kind_min(&self, cat: Cat) -> f64 {
         if matches!(cat, Cat::Uniqfoul | Cat::Uniqspec | Cat::Uniqrep | Cat::Uniqlinks) {
             return 0.0;
         }
@@ -92,7 +93,7 @@ impl Eff<'_> {
             _ => self.c.map_from,
         }
     }
-    fn map_on(&self, name: &str) -> bool {
+    pub fn map_on(&self, name: &str) -> bool {
         let e = self.edit(name);
         let step = e.and_then(|e| e.step);
         if step == Some(0) {
@@ -102,6 +103,11 @@ impl Eff<'_> {
         step.is_some() || e.is_some_and(|e| e.supply == Some(1.0)) || (from <= 16 && map_tier(name).unwrap_or(0) >= from)
     }
 
+    /// From Uber no currency shows Small, while its line is at Normal's price or over it.
+    fn small_gone(&self, r: &Row) -> bool {
+        let s = self.starts(r.cat);
+        self.level >= 5 && r.cat.kind() == Kind::Currency && s[0] >= s[1]
+    }
     /// The step from which a stack shows, by step; what a rule is made of.
     pub fn stacks(&self, r: &Row) -> Stacks {
         const NONE: Stacks = [None; 5];
@@ -133,7 +139,7 @@ impl Eff<'_> {
         let mut out: Stacks = if gold { self.gold.map(Some) } else { starts.map(|at| min_stack(r.chaos, r.full, at, decent)) };
         let est_min = if self.cx.poe2() { poe2::EST_MIN } else { 1.0 };
         let least = |a: Option<f64>, b: f64| Some(a.map_or(b, |a| a.min(b)));
-        if r.est && !gold && r.kind != "maps" && r.chaos < est_min && r.chaos >= self.est_line {
+        if r.est && !gold && r.kind != "maps" && !self.small_gone(r) && r.chaos < est_min && r.chaos >= self.est_line {
             if let Some(at) = min_stack(est_min, r.full, starts[0], decent) {
                 out[0] = least(out[0], at);
             }

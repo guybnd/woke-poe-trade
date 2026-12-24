@@ -89,7 +89,7 @@ import CardKeyBar from './CardKeyBar.vue'
 import { ALTF_TOUR, ALTF_TOUR_STEPS } from './filter-tour'
 import { WPanel, WBanner, WButton, WIcon, WKbd } from '../ui'
 import LabelPreview from './LabelPreview.vue'
-import { maybeLabel, unknownKeys } from './rule-conds'
+import { keyWord, maybeLabel, unknownKeys } from './rule-conds'
 import { loadAffixTable } from './id-mods'
 import { useItemCard } from './item-card'
 import type { LootFilterStore } from './store'
@@ -120,7 +120,7 @@ const emit = defineEmits<{
 onMounted(() => { loadAffixTable() })
 const { name, verdict, visible, maybe, why, price, steps, hide, auto, look, goTo, placeOf, onRow, byScore } = useItemCard(props)
 const labelText = computed(() => look.value && (props.facts.stackSize ?? 1) > 1 ? `${props.facts.stackSize}x ${name.value}` : name.value)
-const maybeTip = computed(() => props.match.uncertain.map(u => `Might be caught earlier by ${placeOf(u.block)} (the copy doesn't say ${unknownKeys(u).join(', ')})`).join('\n'))
+const maybeTip = computed(() => props.match.uncertain.map(u => `Might be caught earlier by ${placeOf(u.block)} (the copy doesn't say: ${[...new Set(unknownKeys(u).map(keyWord))].join(', ')})`).join('\n'))
 
 const gameVerdict = computed(() => {
   const g = props.gameMatch

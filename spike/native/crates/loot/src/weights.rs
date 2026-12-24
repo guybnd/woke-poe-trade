@@ -3,7 +3,7 @@
 
 use crate::doc::{Action, Block, Cond, Doc, Visibility};
 use crate::id_mods::{IdGroup, count_conds, minimal_counts};
-use crate::weight_settings::{BaseMode, Channel, Look, Mult, RANKS, TYPE, Weights, Looks, Wk, Wk::*, loud_default, pts};
+use crate::weight_settings::{BaseMode, Channel, Look, Mult, RANKS, TYPE, Weights, Looks, Wk, Wk::*, from_pts, loud_default, pts};
 use crate::{Ctx, Str, act, cond, js, l, tables_gen as t};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -19,9 +19,13 @@ pub fn loud_at(need: f64, loud: &[f64]) -> [f64; 3] {
     let b = loud[1].max(n);
     [n, b, loud[2].max(b)]
 }
+/// Saved lines and rows are rounded, so a line is reached from 0.05 points below it.
+fn reached(at: f64) -> f64 {
+    at * (1.0 - 3.5e-3)
+}
 pub fn step_of(weight: f64, need: f64, loud: &[f64]) -> Step {
-    let at = loud_at(need, loud);
-    if !(weight >= need) {
+    let at = loud_at(need, loud).map(reached);
+    if !(weight >= reached(need)) {
         0
     } else if weight >= at[2] {
         4
@@ -115,13 +119,24 @@ pub struct BaseRow {
     pub old: bool,
     /// Our rank, where you set another.
     pub was: Option<Wk>,
+    /// Your extra points for it, and how many of them are its class's.
+    pub extra: f64,
+    pub extra_class: f64,
+}
+/// Extra points as a factor.
+pub fn extra_mult(points: f64) -> f64 {
+    if points == 0.0 { 1.0 } else { from_pts(points) }
+}
+fn extra_note(points: f64) -> String {
+    format!("your {}{points}", if points > 0.0 { "+" } else { "" })
 }
 pub fn gear_classes(cx: &Ctx) -> &'static [Str] {
     if cx.poe2() { t::GEAR_CLASSES_POE2 } else { t::GEAR_CLASSES }
 }
 
 /// Every gear base with its rank, by name.
-pub fn base_rows(cx: &Ctx, own: &[(Str, Wk)]) -> Vec<BaseRow> {
+pub fn base_rows(cx: &Ctx, w: &Weights) -> Vec<BaseRow> {
+    let extra = |k: &Str| w.extra.iter().find(|x| x.0 == *k).map_or(0.0, |x| x.1);
     let mut rank: HashMap<&Str, Wk> = HashMap::new();
     for (r, list) in [(X1, &cx.ranks.x1), (X2, &cx.ranks.x2), (R1, &cx.ranks.r1), (R2, &cx.ranks.r2), (R3, &cx.ranks.r3)] {
         for b in list {
@@ -137,9 +152,12 @@ pub fn base_rows(cx: &Ctx, own: &[(Str, Wk)]) -> Vec<BaseRow> {
         let facts = cx.facts.get(name);
         let (drop, width, height) = facts.unwrap_or_default();
         let ours = rank.get(name).copied().unwrap_or(R0);
-        let mine = own.iter().find(|r| r.0 == *name).map(|r| r.1).filter(|r| *r != ours);
+        let mine = w.ranks.iter().find(|r| r.0 == *name).map(|r| r.1).filter(|r| *r != ours);
+        let extra_class = extra(&class);
         out.push(BaseRow {
             name: name.clone(),
+            extra: extra_class + extra(name),
+            extra_class,
             rank: mine.unwrap_or(ours),
             was: mine.map(|_| ours),
             width,
@@ -491,18 +509,19 @@ fn splits(cx: &Ctx, bases: &[BaseRow], m: &Mult) -> [Split; 4] {
     struct Group {
         keys: Vec<Wk>,
         names: Vec<Str>,
+        extra: f64,
     }
     let mut groups: Vec<Group> = Vec::new();
     for b in bases {
         let keys = base_terms(b);
-        match groups.iter_mut().find(|g| g.keys == keys) {
+        match groups.iter_mut().find(|g| g.keys == keys && g.extra == b.extra) {
             Some(g) => g.names.push(b.name.clone()),
-            None => groups.push(Group { keys, names: vec![b.name.clone()] }),
+            None => groups.push(Group { keys, names: vec![b.name.clone()], extra: b.extra }),
         }
     }
     let mut by_factor: Vec<(f64, Group)> = Vec::new();
     for g in groups {
-        let f = own(&g.keys);
+        let f = own(&g.keys) * extra_mult(g.extra);
         match by_factor.iter_mut().find(|x| x.0 == f) {
             Some(into) => into.1.names.extend(g.names),
             None => by_factor.push((f, g)),
@@ -530,7 +549,10 @@ fn splits(cx: &Ctx, bases: &[BaseRow], m: &Mult) -> [Split; 4] {
         ]
     };
     corruption.push(part(vec![no(l!("Corrupted"))], 1.0, ""));
-    let mut ranked: Vec<Part> = by_factor.into_iter().map(|(f, g)| part(vec![cond!("BaseType", "==", ..g.names)], f, &notes(&g.keys))).collect();
+    let mut ranked: Vec<Part> = by_factor.into_iter().map(|(f, g)| {
+        let extra = if g.extra == 0.0 { String::new() } else { extra_note(g.extra) };
+        part(vec![cond!("BaseType", "==", ..g.names)], f, &joined(&[&notes(&g.keys), &extra]))
+    }).collect();
     ranked.push(part(vec![], plain, ""));
     [
         Split { parts: rarity, rest: false },
@@ -562,7 +584,7 @@ struct Variant {
 
 impl Build<'_> {
     fn at(&self, step: Step) -> f64 {
-        if step == 1 { self.w.need } else { self.loud[step as usize - 2] }
+        reached(if step == 1 { self.w.need } else { self.loud[step as usize - 2] })
     }
     /// The steps some weight can land on: one whose line is the next one's is empty.
     fn steps(&self) -> Vec<(Step, f64)> {
@@ -643,7 +665,7 @@ impl Build<'_> {
 
     /// Every way a prefix of conditions reaches each step, loosest first.
     fn part(&mut self, prefix: &[Cond], start: f64, note: &str, d: &Dims) {
-        if start * d.hi[0] < self.w.need {
+        if start * d.hi[0] < self.at(1) {
             return;
         }
         struct Rule {
@@ -767,18 +789,23 @@ impl Build<'_> {
             .map(|(k, y)| (y.iter().cloned().chain([no(l!("Corrupted")), no(l!("Mirrored"))]).collect(), pts_of(m[*k]), k.note()))
             .collect();
         marks.push((vec![], 0.0, String::new()));
-        let mut by: Vec<(f64, Vec<Str>, Vec<Wk>)> = Vec::new();
-        for r in [X1, X2, R1, R2, R3, Rj] {
-            let names = self.named.get(&r).cloned().unwrap_or_default();
-            if names.is_empty() || m[r] == m[R0] {
-                continue;
-            }
-            match by.iter_mut().find(|x| x.0 == m[r]) {
-                Some(g) => {
-                    g.1.extend(names);
-                    g.2.push(r);
+        let mut by: Vec<(f64, Vec<Str>, Vec<String>)> = Vec::new();
+        for r in RANKS {
+            for b in bases.iter().filter(|b| b.rank == r) {
+                let f = m[r] * extra_mult(b.extra);
+                if f == m[R0] {
+                    continue;
                 }
-                None => by.push((m[r], names, vec![r])),
+                let note = if b.extra == 0.0 { r.note() } else { format!("{} {}", r.note(), extra_note(b.extra)) };
+                match by.iter_mut().find(|x| x.0 == f) {
+                    Some(g) => {
+                        g.1.push(b.name.clone());
+                        if !g.2.contains(&note) {
+                            g.2.push(note);
+                        }
+                    }
+                    None => by.push((f, vec![b.name.clone()], vec![note])),
+                }
             }
         }
         by.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -838,13 +865,14 @@ impl Build<'_> {
             }
         };
         let plain = m[R0];
-        for (f, names, keys) in by.iter().filter(|p| p.0 > plain) {
-            rules(self, names, pts_of(*f), &notes(keys));
+        for (f, names, said) in by.iter().filter(|p| p.0 > plain) {
+            rules(self, names, pts_of(*f), &said.join(", "));
         }
-        for (f, names, keys) in by.iter().filter(|p| p.0 < plain) {
-            rules(self, names, pts_of(*f), &notes(keys));
+        for (f, names, said) in by.iter().filter(|p| p.0 < plain) {
+            let said = said.join(", ");
+            rules(self, names, pts_of(*f), &said);
             let pre: Vec<Cond> = idc.iter().cloned().chain([cond!("BaseType", "==", ..names)]).collect();
-            self.hide(&pre, &format!("identified rare, {}", notes(keys)));
+            self.hide(&pre, &format!("identified rare, {said}"));
         }
         rules(self, &[], pts_of(plain), "");
     }
@@ -973,6 +1001,10 @@ pub fn compile(cx: &Ctx, w: &Weights, bases: &[BaseRow], ids: &[IdGroup]) -> Vec
     let up = up_marks(&m);
     let mut ups: Vec<(Wk, Vec<Cond>)> = marks().into_iter().filter(|x| up.contains(&x.0)).collect();
     ups.sort_by(|p, q| m[q.0].total_cmp(&m[p.0]));
+    let never = of_mode(BaseMode::Never);
+    if !never.is_empty() {
+        b.emit(vec![cond!("Rarity", "", "Normal", "Magic", "Rare"), cond!("BaseType", "==", ..never)], 0, "never: these bases");
+    }
     let off = of_mode(BaseMode::Off);
     if !off.is_empty() {
         b.emit(vec![cond!("Rarity", "", "Rare"), cond!("BaseType", "==", ..off)], 0, "always hide: these bases");
@@ -1081,7 +1113,7 @@ pub fn join_conds(pre: &[Cond], add: &[Cond]) -> Option<Vec<Cond>> {
 
 /// Puts the weights' rules on top of the file.
 pub fn apply(cx: &Ctx, doc: &mut Doc, w: &Weights, ids: &[IdGroup]) {
-    let bases = base_rows(cx, &w.ranks);
+    let bases = base_rows(cx, w);
     if w.on && !bases.is_empty() {
         doc.insert_top(compile(cx, w, &bases, ids));
     }

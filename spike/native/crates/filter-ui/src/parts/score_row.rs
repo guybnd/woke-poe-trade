@@ -12,7 +12,7 @@ use woke_ui::widgets::{item_picture, tip};
 
 pub const NEG: Rgba = c(0xe09080);
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum RowDo { Set(f64), Clear, Pin, Toggle }
+pub enum RowDo { Set(f64), Clear, Pin, Toggle, ClearHand }
 #[derive(Clone)]
 pub struct ScoreRow {
     pub key: SharedString,
@@ -33,6 +33,8 @@ pub struct ScoreRow {
     pub mark: bool,
     /// An emptied box takes the step before.
     pub clearable: bool,
+    /// The step it was given by hand, which decides instead of its points.
+    pub hand: Option<&'static str>,
 }
 
 pub fn score_row(filter: &Entity<Filter>, r: ScoreRow, act: On<RowDo>, window: &mut Window, cx: &mut App) -> AnyElement {
@@ -59,6 +61,7 @@ pub fn score_row(filter: &Entity<Filter>, r: ScoreRow, act: On<RowDo>, window: &
         let act = act.clone();
         points(format!("pts-{}", r.key), pts, on(move |n: Option<f64>, w, cx| match n { Some(n) => act(RowDo::Set(n), w, cx), None if r.clearable => act(RowDo::Clear, w, cx), None => {} }), window, cx)
     };
+    let act_hand = act.clone();
     let pin = (r.pinnable && !r.off).then(|| {
         let low = r.label.to_lowercase();
         div().id("pin").cursor_pointer().text_color(if r.pinned { ACCENT } else { NONE }).when(!r.pinned, |d| d.group_hover(hover.clone(), |s| s.text_color(FAINT))).hover(|s| s.text_color(FG)).child(icon('\u{f08d}', XS))
@@ -69,8 +72,12 @@ pub fn score_row(filter: &Entity<Filter>, r: ScoreRow, act: On<RowDo>, window: &
     div().id(SharedString::from(format!("row-{}", r.key))).group(hover).flex().flex_none().items_center().gap(px(6.)).px(px(8.)).h(px(19.)).num(XS).hover(|s| s.bg(PANEL)).when(r.off, |d| d.opacity(0.5))
         .child(toggle)
         .child(div().id("name").flex_1().min_w_0().truncate().text_color(FG).when(r.off, |d| d.line_through()).child(r.short.unwrap_or(r.label)).when_some(title, |d, t| d.tooltip(tip(t))))
-        .child(bar)
-        .child(div().flex().flex_none().justify_end().w(px(34.)).text_color(if pts < 0. { NEG } else if pts == 0. { FAINT } else { GOLD_HI }).when(r.moved, |d| d.semibold()).child(number))
+        .map(|d| match r.hand.filter(|_| !r.off) {
+            Some(step) => d.child(div().flex().flex_none().items_center().gap(px(4.)).whitespace_nowrap().text_color(GOLD_HI).child(format!("By hand: {step}"))
+                .child(div().id("hand").text_color(FAINT).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f00d}', px(9.))).tooltip(tip("Set by hand. Click to go back to its points")).on_click(move |_, w, cx| act_hand(RowDo::ClearHand, w, cx)))),
+            None => d.child(bar)
+                .child(div().flex().flex_none().justify_end().w(px(34.)).text_color(if pts < 0. { NEG } else if pts == 0. { FAINT } else { GOLD_HI }).when(r.moved, |d| d.semibold()).child(number)),
+        })
         .child(div().flex_none().w(px(12.)).children(pin))
         .into_any_element()
 }

@@ -10,7 +10,7 @@ use woke_loot::LEVEL_NAMES;
 use crate::look::*;
 use woke_ui::widgets::{button, tip};
 
-const NO_APP: &str = "A frozen copy of your filter for when woke isn't running. Woke never rewrites it, and your woke filter stays as it is.\n- Keeps your changes, build rules and the safety net at today's prices.\n- Pick its Strictness as you save it: yours, or looser for weeks off as prices drift. League start's looser rules aren't in it.\n- Leaves out price moves that hid or lowered an item: those go stale first.\n- Pick it in the game's item filter list. Back in woke, the loot filter icon offers Switch back.";
+const NO_APP: &str = "A frozen copy of your filter for when woke isn't running. Woke never rewrites it, and your woke filter stays as it is.\n- Keeps your changes, build rules and the safety net at today's prices.\n- Pick its Strictness as you save it: yours, or looser for weeks off as prices drift. League start's looser rules aren't in it.\n- Pick it in the game's item filter list. Back in woke, the loot filter icon offers Switch back.";
 
 struct Changes(Vec<String>);
 impl Render for Changes {

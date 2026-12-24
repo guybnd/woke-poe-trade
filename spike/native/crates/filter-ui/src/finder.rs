@@ -74,7 +74,7 @@ impl Finder {
             let acts: Vec<_> = got.actions().into_iter().cloned().collect();
             let mut look = woke_loot::style::read(&acts);
             if look.text.is_none() { look.text = Some(Colour::new(text_colour(facts), 255.)) }
-            let rule = got.rule.map_or("no rule, the game default".to_string(), |b| rule_label(&b.kind, &b.tier));
+            let rule = got.rule.map_or("no rule, the game default".to_string(), |r| rule_label(b.game, &r.kind, &r.tier));
             let hidden = if got.hidden() { "Hidden · " } else { "" };
             let unique = i.sort == find::Sort::Unique;
             let who = if pasted { format!("Pasted {}{} · ", facts.rarity.as_deref().unwrap_or("item"), facts.item_level.map(|n| format!(" · item level {}", woke_loot::js::num(n))).unwrap_or_default()) }
@@ -166,7 +166,7 @@ impl Render for Finder {
                 .tooltip(name_tip(filter, h.name.to_string(), h.frame, Some(h.title.clone())))
                 .on_mouse_move(cx.listener(move |this, _, _, cx| if this.at != i { this.at = i; cx.notify() })).on_click(cx.listener(move |this, _, _, cx| this.pick(i, cx)))
         }).collect();
-        let list = showing.then(|| deferred(div().id("found").occlude().absolute().top(px(26.)).right_0().w(px(416.)).max_h(px(480.)).overflow_y_scroll().flex().flex_col().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(PANEL_SOLID)
+        let list = showing.then(|| deferred(div().id("found").occlude().absolute().top(px(26.)).left_0().w(px(416.)).max_h(px(480.)).overflow_y_scroll().flex().flex_col().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(PANEL_SOLID)
             .shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.5), false)]).on_mouse_down(gpui::MouseButton::Left, |_, w, _| w.prevent_default()).children(chips).children(lines)
             .when(!any, |d| d.child(div().px(px(6.)).py(px(4.)).num(XS).text_color(FAINT).child(format!("No item matches \"{typed}\". A rare's name is random: search its base, or copy it in game (Ctrl + C) and paste it here."))))).with_priority(5));
         div().relative().flex_none().capture_action(cx.listener(|this, _: &Paste, _, cx| this.paste(cx))).on_key_down(cx.listener(Self::key)).child(search(&self.field, 304., window, cx)).children(list)
