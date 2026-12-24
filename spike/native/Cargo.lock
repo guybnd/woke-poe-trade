@@ -6665,6 +6665,7 @@ dependencies = [
  "woke-net",
  "woke-panel",
  "woke-price",
+ "woke-settings",
  "woke-ui",
  "woke-web",
 ]
@@ -6753,6 +6754,15 @@ dependencies = [
  "serde",
  "serde_json",
  "woke-core",
+]
+
+[[package]]
+name = "woke-settings"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -66,7 +66,7 @@ pub fn filter(game: Game, data: Option<Arc<GameData>>, cx: &mut App) -> Entity<F
 const IN_GAME: bool = false;
 fn reload_line(file: &str) -> String { format!("/itemfilter {}", file.strip_suffix(".filter").unwrap_or(file)) }
 /// Types it in the game's chat, once a click.
-fn reload(file: &str, _: &mut App) { crate::platform::send(crate::platform::Cmd::Chat(reload_line(file))) }
+fn reload(file: &str, _: &mut App) { crate::platform::send(crate::platform::Cmd::Chat { text: reload_line(file), idle: true }) }
 
 /// Memory this program uses now, in MB.
 fn memory() -> f64 {

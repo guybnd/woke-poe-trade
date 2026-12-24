@@ -54,7 +54,7 @@ impl Overlay {
         let Some(Open { shown: Shown::Window(Checked { view, right, .. }), .. }) = &self.open else { return };
         let (view, f) = (view.clone(), self.standing(*right));
         let (tall, moved) = (Some(f.tallest(self.screen()) as f32), self.place.is_some());
-        let (banner, key) = (self.banner(), self.pin_key.clone());
+        let (banner, key) = (self.banner(), self.pin_key());
         view.frame(cx, |v| { (v.width, v.tall, v.moved, v.banner, v.pin_key) = (f.width as f32, tall, moved, banner, key) });
         cx.notify();
     }

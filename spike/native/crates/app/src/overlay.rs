@@ -1,7 +1,8 @@
 //! The window over the game, and what a hotkey press does.
 use crate::{loot, paths};
 use crate::web::{Web, WebEvent};
-use crate::platform::{self, Action, Cmd, Event, Hold, Hotkey, Rect};
+use crate::platform::{self, Cmd, Event, Hold, Rect};
+use woke_settings::{Settings, keys};
 mod leagues;
 mod place;
 use futures::StreamExt;
@@ -39,10 +40,6 @@ use woke_price::actions::Tiers;
 use woke_price::filters::{Check, Options, create_presets};
 use woke_price::tables::Tables;
 
-const CHECK: &str = "price-check";
-const PIN: &str = "price-check-pin";
-const LOOT: &str = "loot-filter";
-const RULE: &str = "loot-filter-item";
 /// Prices come in parts: a saved filter is rewritten once they've settled.
 const SETTLE: Duration = Duration::from_secs(10);
 const FADE: Duration = Duration::from_millis(50);
@@ -180,7 +177,7 @@ pub struct Overlay {
     asking: bool,
     reading: Option<Task<()>>,
     hints: Hints,
-    pin_key: Option<String>,
+    pub(crate) settings: Settings,
     rect: Rect,
     scale: f32,
     /// The player clicked into the overlay, so the game taking focus back closes it.
@@ -223,20 +220,40 @@ impl Overlay {
                 if game { self.web.read(cx).show_trade(false) } else if overlay && self.open.is_some() { self.web.read(cx).show_trade(true) }
                 cx.notify();
             }
-            Event::ItemText { target: CHECK, focus_overlay, text, at, pressed } => self.check(&text, at, focus_overlay, pressed, window, cx),
-            Event::ItemText { target: RULE, text, at, pressed, .. } => self.open_rule(text, at, pressed, window, cx),
-            Event::ItemFailed { target: RULE, .. } => self.note("The game gave no item text for what is under the mouse.", window, cx),
-            Event::Trigger { target: LOOT } => self.open_loot_at(None, window, cx),
+            Event::ItemText { target, focus_overlay, text, at, pressed } => match target.as_str() {
+                keys::PRICE_CHECK => self.check(&text, at, focus_overlay, pressed, window, cx),
+                keys::FILTER_RULE => self.open_rule(text, at, pressed, window, cx),
+                _ => self.other(&target, window, cx),
+            },
+            Event::ItemFailed { target, .. } => match target.as_str() {
+                keys::PRICE_CHECK => self.reopen(window, cx),
+                _ => self.note("The game gave no item text for what is under the mouse.", window, cx),
+            },
+            Event::Trigger { target, .. } => match target.as_str() {
+                keys::PRICE_PIN => self.pin_pressed(window, cx),
+                t if t.strip_prefix("woke-loot-filter:").is_some_and(|id| id.parse::<i64>().is_ok()) => self.open_loot_at(None, window, cx),
+                _ => self.other(&target, window, cx),
+            },
             Event::HideExclusive => if !self.pinned { self.close(cx) },
             Event::InZone(on) => self.hover(on, cx),
-            Event::Trigger { target: PIN } => self.pin_pressed(window, cx),
-            Event::ItemFailed { target: CHECK, .. } => self.reopen(window, cx),
             Event::ChatFailed => if let Some(t) = self.whisper.take() { let _ = t.update(cx, |t, cx| t.not_sent(cx)); },
             Event::Log(line) => self.say(line),
             Event::HotkeysFailed(keys) => self.say(format!("hotkeys taken: {}", keys.join(", "))),
-            _ => {}
         }
     }
+    /// A key of a tool that has no native window yet.
+    fn other(&mut self, target: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.say(format!("no native window yet: {target}"));
+        self.note("This tool isn't in the native app yet.", window, cx);
+    }
+    /// The hotkeys and what else the game side needs, from the settings as they are now.
+    fn apply_settings(&self) {
+        let on = |k: &str| self.settings.value[k] == true;
+        platform::send(Cmd::RestoreClipboard(on("restoreClipboard")));
+        platform::send(Cmd::StashScroll(on("stashScroll")));
+        platform::send(Cmd::Hotkeys(self.settings.shortcuts()));
+    }
+    fn pin_key(&self) -> Option<String> { self.settings.widget("price-check")["wokePinKey"].as_str().filter(|k| !k.is_empty()).map(Into::into) }
     fn say(&self, line: String) {
         if self.log { println!("{line}") }
     }
@@ -514,7 +531,7 @@ impl Overlay {
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
             PanelEvent::Browse(url) => this.open_link(url, cx),
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
-            PanelEvent::Chat { text, from } => { this.whisper = Some(from.clone()); platform::send(Cmd::Chat(text.clone())) }
+            PanelEvent::Chat { text, from } => { this.whisper = Some(from.clone()); platform::send(Cmd::Chat { text: text.clone(), idle: false }) }
         })
     }
 
@@ -897,12 +914,24 @@ pub fn start(offline: bool, cx: &mut App) {
     woke_ui::art::set_fetch(move |url| pictures.get(url));
 }
 
+/// One file for both games, as today's.
+fn open_settings(game: Game) -> Settings {
+    let game = if game == Game::Poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 };
+    let mut s = Settings::open(&paths::kept().join("settings.json"), game);
+    s.migrate_dock();
+    s
+}
+
 pub fn run(args: &[String]) {
     let after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
     let log = args.iter().any(|a| a == "--log");
     let offline = args.iter().any(|a| a == "--offline");
-    // Not set on its own, as in today's app: "--pin-key Ctrl + P", or kept from last time.
-    let pin_key = after("--pin-key").inspect(|k| place::save("pin-key.json", k)).or_else(|| place::load::<String>("pin-key.json")).filter(|k| !k.is_empty());
+    // Hotkeys for this run only, for tests: "--key price-check.wokePinKey=Ctrl + P".
+    let set: Vec<(String, String, String)> = args.iter().enumerate().filter(|(_, a)| *a == "--key").filter_map(|(i, _)| {
+        let (at, key) = args.get(i + 1)?.split_once('=')?;
+        let (kind, prop) = at.split_once('.')?;
+        Some((kind.into(), prop.into(), key.into()))
+    }).collect();
     // A stand-in window's title, for tests.
     // `--title` ending in 2 is PoE 2's stand-in.
     let titles = after("--title").map_or_else(|| vec!["Path of Exile".into(), "Path of Exile 2".into()], |t| vec![t]);
@@ -914,7 +943,9 @@ pub fn run(args: &[String]) {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1280.), px(800.))))),
             titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, is_movable: false,
             window_background: WindowBackgroundAppearance::Transparent, ..Default::default()
-        }, { let pin_key = pin_key.clone(); move |_, cx| cx.new(|cx| {
+        }, move |_, cx| cx.new(|cx| {
+            let mut settings = open_settings(Game::Poe1);
+            for (kind, prop, key) in &set { if let Some(w) = settings.widget_mut(kind) { w[prop] = if key.is_empty() { serde_json::Value::Null } else { key.as_str().into() } } }
             let web = cx.new(Web::new);
             let _web = cx.subscribe(&web, |this: &mut Overlay, _, e: &WebEvent, cx| match e {
                 WebEvent::SignIn(how) => this.signed_in(*how, cx),
@@ -922,10 +953,10 @@ pub fn run(args: &[String]) {
             });
             Overlay {
                 web, _web, signing_in: None,
-                text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), pin_key,
+                text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings,
                 span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, clusters: None, filter: None, rule: None, judged: None, pricing: None, count: 0, log,
             }
-        }) });
+        }));
         cx.spawn(async move |cx| {
             let win = opening.await.expect("overlay window");
             let handle = win.update(cx, |_, w, _| match HasWindowHandle::window_handle(w).map(|h| h.as_raw()) {
@@ -934,12 +965,7 @@ pub fn run(args: &[String]) {
             }).unwrap_or(0);
             platform::start(titles, move |e| { let _ = tx.unbounded_send(e); });
             platform::send(Cmd::Overlay(handle));
-            let copy = |keys: &str, focus_overlay, keep_mods| Hotkey { keys: keys.into(), action: Action::CopyItem { target: CHECK, focus_overlay }, keep_mods };
-            let mut keys = vec![copy("Ctrl + D", false, true), copy("Ctrl + Alt + D", true, false),
-                Hotkey { keys: "Alt + F".into(), action: Action::CopyItem { target: RULE, focus_overlay: true }, keep_mods: true },
-                Hotkey { keys: "Shift + Alt + F".into(), action: Action::Trigger { target: LOOT, focus_overlay: true }, keep_mods: false }];
-            keys.extend(pin_key.map(|keys| Hotkey { keys, action: Action::Trigger { target: PIN, focus_overlay: false }, keep_mods: false }));
-            platform::send(Cmd::Hotkeys(keys));
+            let _ = win.update(cx, |this, _, _| this.apply_settings());
             while let Some(e) = heard.next().await {
                 if win.update(cx, |this, w, cx| this.heard(e, w, cx)).is_err() { break }
             }
