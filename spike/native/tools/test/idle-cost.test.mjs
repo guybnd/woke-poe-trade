@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { judge, read } from './parts/idle-cost.mjs'
 
-const line = (ms, more = '') => `  app: wakes in 60 s: ${ms} ms, by cycles 28.0 (app 30/25.0, page 4/3.0); front look 480, log look 600${more}`
+const line = (ms, more = '') => `  app: wakes in 60 s: ${ms} ms, by cycles 28.0 (app 30/25.0, page 4/3.0; threads: looks 20.0, main 5.0); front look 480, log look 600${more}`
 const wrong = l => judge('x', read(l)).filter(c => !c[1]).map(c => c[0]).join('; ')
 test('a minute with nothing drawn and little used passes', () => {
-  assert.deepEqual(read(line(34)), { seconds: 60, ms: 34, cycles: 28, split: 'app 30/25.0, page 4/3.0', counts: { 'front look': 480, 'log look': 600 } })
+  assert.deepEqual(read(line(34)), { seconds: 60, ms: 34, cycles: 28, split: 'app 30/25.0, page 4/3.0; threads: looks 20.0, main 5.0', counts: { 'front look': 480, 'log look': 600 } })
   assert.equal(wrong(line(78)), '')
-  assert.deepEqual(read('  app: wakes in 60 s: 0 ms, by cycles 0.0 (); nothing woke').counts, {})
+  assert.deepEqual(read('  app: wakes in 60 s: 0 ms, by cycles 0.0 (; threads: ); nothing woke').counts, {})
   assert.equal(read('  app: ready'), null)
 })
 test('more time, a frame drawn, and one nobody asked for do not', () => {

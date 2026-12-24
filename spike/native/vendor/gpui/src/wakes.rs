@@ -50,7 +50,7 @@ pub fn take() -> Vec<(String, u64)> {
     std::mem::take(&mut *COUNTS.lock().unwrap_or_else(PoisonError::into_inner)).into_iter().collect()
 }
 
-/// Told when a window needed a frame that nobody had asked for: it stood still for up to a second.
+/// Told when a window needed a frame that nobody had asked for: it stood still for up to two seconds.
 pub fn on_missed_frame(tell: impl Fn() + Send + Sync + 'static) {
     _ = MISSED.set(Box::new(tell));
 }
