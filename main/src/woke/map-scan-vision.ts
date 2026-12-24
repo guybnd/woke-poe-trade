@@ -3,30 +3,18 @@
 // cuts it into one enlarged image per text line. Each line is OCR'd on its own
 // (ocrLine below), which is much more accurate than the whole tooltip as one
 // block.
-// Runs in the vision worker (needs opencv + tesseract from ../vision).
+// Runs in the vision worker (needs tesseract from ../vision).
 import * as Bindings from '../vision/wasm-bindings'
-import { cv, tessApi } from '../vision/wasm-bindings'
-import { hsvToU8, timeIt } from '../vision/utils'
+import { tessApi } from '../vision/wasm-bindings'
+import { resizeGrey, textMasks } from '../vision/text-masks'
+import type { TextMasks } from '../vision/text-masks'
+import { timeIt } from '../vision/utils'
 import type { ImageData } from '../vision/utils'
-
-// Magic-blue modifier text (#8888FF), with room for anti-aliasing.
-const BLUE_MIN = hsvToU8(222, 25, 55)
-const BLUE_MAX = hsvToU8(258, 72, 100)
-// Light blue (#B8DAF1) implicit lines such as "Area contains a Blight
-// Encounter"; read like mods.
-const PALE_MIN = hsvToU8(195, 14, 60)
-const PALE_MAX = hsvToU8(220, 40, 100)
-// Red "Corrupted" (#D20000).
-const RED_MIN = hsvToU8(0, 70, 45)
-const RED_MAX = hsvToU8(10, 100, 100)
-// Grey/white property text ("Item Quantity: ", "Map Tier: ").
-const GREY_MIN = hsvToU8(0, 0, 42)
-const GREY_MAX = hsvToU8(360, 14, 100)
 
 export interface ScanOptions {
   cursor: { x: number, y: number }
   // A key press: read what's found on this frame without waiting for a
-  // second one to match (Expedition Solver).
+  // second one to match.
   instant?: boolean
   // Top-left of the image within the game window, when main sent a crop.
   originX?: number
@@ -68,39 +56,9 @@ export interface ScanResult {
   elapsed: number
 }
 
-function scalarMat (values: number[]) {
-  const m = new cv.Mat(3, 1, cv.CV_8U)
-  m.data.set(values)
-  return m
-}
-
-let blueMin: any, blueMax: any, paleMin: any, paleMax: any, greyMin: any, greyMax: any, redMin: any, redMax: any // eslint-disable-line @typescript-eslint/no-explicit-any
-
-function initRanges () {
-  if (blueMin) return
-  blueMin = scalarMat(BLUE_MIN)
-  blueMax = scalarMat(BLUE_MAX)
-  paleMin = scalarMat(PALE_MIN)
-  paleMax = scalarMat(PALE_MAX)
-  greyMin = scalarMat(GREY_MIN)
-  greyMax = scalarMat(GREY_MAX)
-  redMin = scalarMat(RED_MIN)
-  redMax = scalarMat(RED_MAX)
-}
-
-// Blue mod text (plus the pale blue of some implicit lines).
-function blueMask (hsv: any, blue: any) { // eslint-disable-line @typescript-eslint/no-explicit-any
-  cv.inRange(hsv, blueMin, blueMax, blue)
-  const pale = new cv.Mat()
-  cv.inRange(hsv, paleMin, paleMax, pale)
-  cv.bitwise_or(blue, pale, blue)
-  pale.delete()
-}
-
 // `kind` 'essence': an essence monster's label, whose essence lines are blue
 // like map mods; a red "Corrupted" line under them is read too.
 export function scanTooltip (img: ImageData, opts: ScanOptions, kind: 'map' | 'essence' = 'map'): ScanResult {
-  initRanges()
   let elapsed = 0
   const H = img.height
   const W = img.width
@@ -111,53 +69,26 @@ export function scanTooltip (img: ImageData, opts: ScanOptions, kind: 'map' | 'e
   const x0 = opts.whole ? 0 : Math.max(0, Math.min(W - 1, opts.cursor.x - halfW))
   const x1 = opts.whole ? W : Math.max(x0 + 1, Math.min(W, opts.cursor.x + halfW))
 
-  const full = Bindings.cvMatFromImage(img)
-  const area = full.roi(new cv.Rect(x0, 0, x1 - x0, H))
-  const hsv = new cv.Mat()
-  const blue = new cv.Mat()
-  elapsed += timeIt(() => {
-    cv.cvtColor(area, hsv, cv.COLOR_BGR2HSV_FULL)
-    blueMask(hsv, blue)
-  })
+  let masks!: TextMasks
+  elapsed += timeIt(() => { masks = textMasks(img, x0, x1) })
+  const { blue, red, cols, rows } = masks
 
   const minPixels = Math.round((refH / 1080) * (refH / 1080) * 400)
-  const count = cv.countNonZero(blue)
-  if (count < minPixels) {
-    hsv.delete(); blue.delete(); area.delete(); full.delete()
-    return { sig: null, elapsed }
-  }
+  if (masks.blues < minPixels) return { sig: null, elapsed }
 
   const lineH = Math.round(refH * 0.0185)
-  const grey = new cv.Mat()
-  const red = kind === 'essence' ? new cv.Mat() : null
   let found: TooltipLayout | null = null
   elapsed += timeIt(() => {
-    cv.inRange(hsv, greyMin, greyMax, grey)
-    if (red) cv.inRange(hsv, redMin, redMax, red)
     const cursor = { x: opts.cursor.x - x0, y: opts.cursor.y }
-    found = findTooltip(blue.data as Uint8Array, grey.data as Uint8Array, blue.cols, blue.rows, lineH, cursor,
-      red ? red.data as Uint8Array : undefined)
-    // Line images take any text colour.
-    if (red) cv.bitwise_or(grey, red, grey)
+    found = findTooltip(blue, masks.grey, cols, rows, lineH, cursor, kind === 'essence' ? red : undefined)
   })
-  red?.delete()
-  if (!found) {
-    grey.delete(); hsv.delete(); blue.delete(); area.delete(); full.delete()
-    return { sig: null, elapsed }
-  }
+  if (!found) return { sig: null, elapsed }
   const tip: TooltipLayout = found
 
   // Signature: coarse picture of the mod text, so a reroll (new mods)
   // changes it but cursor jitter doesn't.
-  const box = new cv.Rect(tip.mods.x0, tip.mods.y0, tip.mods.x1 - tip.mods.x0 + 1, tip.mods.y1 - tip.mods.y0 + 1)
-  const small = new cv.Mat()
-  const blueBox = blue.roi(box)
-  cv.resize(blueBox, small, new cv.Size(48, 24), 0, 0, cv.INTER_AREA)
-  blueBox.delete()
-  let bits = ''
-  for (let i = 0; i < small.data.length; i++) bits += small.data[i] > 40 ? '1' : '0'
-  small.delete()
-  const sig = `${Math.round(((opts.originX ?? 0) + x0 + box.x) / 8)},${Math.round(((opts.originY ?? 0) + box.y) / 8)}:${hashBits(bits)}`
+  const { mods } = tip
+  const sig = `${Math.round(((opts.originX ?? 0) + x0 + mods.x0) / 8)},${Math.round(((opts.originY ?? 0) + mods.y0) / 8)}:${hashBits(coarse(blue, cols, mods))}`
 
   const result: ScanResult = {
     sig,
@@ -165,18 +96,33 @@ export function scanTooltip (img: ImageData, opts: ScanOptions, kind: 'map' | 'e
     rect: { x: x0 + tip.x0, y: tip.y0, width: tip.x1 - tip.x0 + 1, height: tip.y1 - tip.y0 + 1 }
   }
 
-  if (sig === opts.stableSig && sig !== opts.lastReadSig) {
+  if ((opts.instant === true || sig === opts.stableSig) && sig !== opts.lastReadSig) {
     elapsed += timeIt(() => {
-      const lines = tip.lines.slice(0, MAX_LINES)
-      result.lineImages = lines.map(l => cutLine(blue.data as Uint8Array, grey.data as Uint8Array, hsv.data as Uint8Array, blue.cols, l, lineH))
+      const lines = (kind === 'essence' ? tip.lines.filter(l => coloured(masks, l)) : tip.lines).slice(0, MAX_LINES)
+      result.lineImages = lines.map(l => cutLine(masks, l, lineH, kind === 'essence'))
       result.lineRects = lines.map(l => ({ x: x0 + l.x0, y: l.y0, width: l.x1 - l.x0 + 1, height: l.y1 - l.y0 + 1 }))
     })
     result.elapsed = elapsed
   }
-
-  grey.delete()
-  hsv.delete(); blue.delete(); area.delete(); full.delete()
   return result
+}
+
+// A box of the mask as 48 x 24 cells, each 1 when a sixth of it is set.
+function coarse (mask: Uint8Array, cols: number, box: Span): string {
+  const [w, h] = [box.x1 - box.x0 + 1, box.y1 - box.y0 + 1]
+  let bits = ''
+  for (let cy = 0; cy < 24; cy++) {
+    const y0 = Math.floor(cy * h / 24)
+    const y1 = Math.max(y0 + 1, Math.floor((cy + 1) * h / 24))
+    for (let cx = 0; cx < 48; cx++) {
+      const x0 = Math.floor(cx * w / 48)
+      const x1 = Math.max(x0 + 1, Math.floor((cx + 1) * w / 48))
+      let n = 0
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) n += mask[(box.y0 + y) * cols + box.x0 + x]
+      bits += n * 6 > (x1 - x0) * (y1 - y0) ? '1' : '0'
+    }
+  }
+  return bits
 }
 
 // Essence scan's one-shot: reads every essence label on screen. Each label
@@ -185,34 +131,24 @@ export function scanTooltip (img: ImageData, opts: ScanOptions, kind: 'map' | 'e
 const MAX_LABELS = 12
 export function scanAllTooltips (img: ImageData, readLine: (l: LineImage) => string):
 { labels: Array<{ lines: string[], at: { x: number, y: number } }>, elapsed: number } {
-  initRanges()
   let elapsed = 0
   const lineH = Math.round(img.height * 0.0185)
-  const full = Bindings.cvMatFromImage(img)
-  const hsv = new cv.Mat()
-  const blue = new cv.Mat()
-  const grey = new cv.Mat()
-  const red = new cv.Mat()
+  let masks!: TextMasks
   let tips: TooltipLayout[] = []
   elapsed += timeIt(() => {
-    cv.cvtColor(full, hsv, cv.COLOR_BGR2HSV_FULL)
-    blueMask(hsv, blue)
-    cv.inRange(hsv, greyMin, greyMax, grey)
-    cv.inRange(hsv, redMin, redMax, red)
-    tips = findAllTooltips(blue.data as Uint8Array, grey.data as Uint8Array, blue.cols, blue.rows, lineH, MAX_LABELS, red.data as Uint8Array)
-    cv.bitwise_or(grey, red, grey)
+    masks = textMasks(img)
+    tips = findAllTooltips(masks.blue, masks.grey, masks.cols, masks.rows, lineH, MAX_LABELS, masks.red)
   })
   const labels: Array<{ lines: string[], at: { x: number, y: number } }> = []
   for (const t of tips) {
     let lines: string[] = []
     elapsed += timeIt(() => {
-      lines = t.lines.slice(0, MAX_LINES)
-        .map(l => readLine(cutLine(blue.data as Uint8Array, grey.data as Uint8Array, hsv.data as Uint8Array, blue.cols, l, lineH)))
+      lines = t.lines.filter(l => coloured(masks, l)).slice(0, MAX_LINES)
+        .map(l => readLine(cutLine(masks, l, lineH, true)))
         .filter(l => l.length > 2)
     })
     if (lines.length) labels.push({ lines, at: { x: (t.x0 + t.x1) / 2, y: (t.y0 + t.y1) / 2 } })
   }
-  red.delete(); grey.delete(); blue.delete(); hsv.delete(); full.delete()
   return { labels, elapsed }
 }
 
@@ -377,7 +313,6 @@ function stackLayout (stack: Span[], blue: Uint8Array, grey: Uint8Array, cols: n
 
 function redLineBelow (red: Uint8Array, cols: number, rows: number, mods: Span, cx: number,
   wx0: number, wx1: number, lineH: number): Span | null {
-  const none = new Uint8Array(red.length)
   let start = -1
   const end = Math.min(rows - 1, mods.y1 + Math.round(lineH * 6))
   for (let y = mods.y1 + 1; y <= end + 1; y++) {
@@ -388,7 +323,7 @@ function redLineBelow (red: Uint8Array, cols: number, rows: number, mods: Span, 
       const b = { x0: 0, x1: 0, y0: start, y1: y - 1 }
       const h = b.y1 - b.y0 + 1
       if (h >= lineH * 0.3 && h <= lineH * 1.4) {
-        const ext = centredExtent(red, none, cols, b, cx, wx0, wx1, lineH)
+        const ext = centredExtent(red, red, cols, b, cx, wx0, wx1, lineH)
         if (ext) return { ...b, ...ext }
       }
       start = -1
@@ -487,31 +422,37 @@ function textBlobs (mask: Uint8Array, cols: number, rows: number, lineH: number)
   return [...merged.values()]
 }
 
-function cutLine (blue: Uint8Array, grey: Uint8Array, hsv: Uint8Array, cols: number, l: Span, lineH: number): LineImage {
+// An essence is written in blue and "Corrupted" in red. A line with neither is
+// one of the monster's own mods, which nobody asks for: it isn't read.
+function coloured (m: TextMasks, l: Span): boolean {
+  for (let y = l.y0; y <= l.y1; y++) {
+    for (let i = y * m.cols + l.x0, end = y * m.cols + l.x1; i <= end; i++) if (m.blue[i] || m.red[i]) return true
+  }
+  return false
+}
+
+// `withRed`: the line can hold red text.
+function cutLine (m: TextMasks, l: Span, lineH: number, withRed: boolean): LineImage {
   // Dark text on white, keeping the glyphs' brightness for smooth edges.
+  const { blue, grey, red, value, cols, rows } = m
   const pad = Math.max(2, Math.round(lineH / 4))
-  const rows = hsv.length / 3 / cols
   const ox = Math.max(0, l.x0 - pad)
   const oy = Math.max(0, l.y0 - 2)
   const w = Math.min(cols, l.x1 + pad + 1) - ox
   const hh = Math.min(rows, l.y1 + 3) - oy
   const h = l.y1 - l.y0 + 1
-  const src = new cv.Mat(hh, w, cv.CV_8U)
-  const d = src.data as Uint8Array
+  const src = new Uint8Array(w * hh)
   for (let y = 0; y < hh; y++) {
     const off = (oy + y) * cols + ox
     for (let x = 0; x < w; x++) {
       const i = off + x
-      d[y * w + x] = (blue[i] || grey[i]) ? 255 - hsv[i * 3 + 2] : 255
+      src[y * w + x] = (blue[i] || grey[i] || (withRed && red[i])) ? 255 - value[i] : 255
     }
   }
   const scale = Math.min(4, Math.max(1, LINE_TARGET_H / Math.max(h, 1)))
-  const big = new cv.Mat()
-  cv.resize(src, big, new cv.Size(Math.round(w * scale), Math.round(hh * scale)), 0, 0, cv.INTER_LINEAR)
-  src.delete()
-  const img = { width: big.cols as number, height: big.rows as number, data: new Uint8Array(big.data as Uint8Array) }
-  big.delete()
-  return img
+  const width = Math.round(w * scale)
+  const height = Math.round(hh * scale)
+  return { width, height, data: resizeGrey(src, w, hh, width, height) }
 }
 
 // Reads one line image (see LineImage). Runs in any vision worker.
@@ -531,19 +472,9 @@ export function ocrLine (img: LineImage): string {
 // window's edge, top right. `img` is that corner of the window, `refH` the
 // window's height. Null when the list isn't open.
 export function scanAreaModList (img: ImageData, refH: number): LineImage[] | null {
-  initRanges()
-  const full = Bindings.cvMatFromImage(img)
-  const hsv = new cv.Mat()
-  const blue = new cv.Mat()
-  const grey = new cv.Mat()
-  cv.cvtColor(full, hsv, cv.COLOR_BGR2HSV_FULL)
-  cv.inRange(hsv, blueMin, blueMax, blue)
-  cv.inRange(hsv, greyMin, greyMax, grey)
+  const masks = textMasks(img, 0, img.width, false)
   const lineH = Math.round(refH * 0.0185)
-  const stack = areaModStack(blue.data as Uint8Array, blue.cols, blue.rows, lineH)
-  const lines = stack?.slice(0, MAX_LINES).map(l =>
-    cutLine(blue.data as Uint8Array, grey.data as Uint8Array, hsv.data as Uint8Array, blue.cols, l, lineH)) ?? null
-  grey.delete(); hsv.delete(); blue.delete(); full.delete()
+  const lines = areaModStack(masks.blue, masks.cols, masks.rows, lineH)?.slice(0, MAX_LINES).map(l => cutLine(masks, l, lineH, false)) ?? null
   return lines
 }
 

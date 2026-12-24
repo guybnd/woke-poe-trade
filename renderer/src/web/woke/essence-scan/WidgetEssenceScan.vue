@@ -184,6 +184,10 @@ function estimateTitle (r: PricedMonolith) {
 }
 
 const setupProblem = shallowRef<string | null>(null)
+// Opened, not just open since start-up: a read is likely next.
+watch(() => props.config.wmWants, (w) => {
+  if (w === 'show') hostRequest('ocr-warm', null).catch(() => {})
+})
 hostRequest('ocr-check', null)
   .then(c => { setupProblem.value = c.ok ? null : c.message })
   .catch(() => {})
