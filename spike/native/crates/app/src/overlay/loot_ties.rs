@@ -155,12 +155,8 @@ impl Overlay {
     }
     pub(super) fn undo_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         // In the game the mouse is the game's.
-        let back = self.undo.filter(|_| self.active)?;
-        Some(woke_ui::widgets::button("undo-switch").occlude().child("Undo").on_click(cx.listener(move |this, _, _, cx| {
-            this.undo = None;
-            if let Some(f) = &this.filter { f.update(cx, |f, cx| f.undo_switch(back, cx)) }
-            this.close(cx);
-        })).into_any_element())
+        self.undo.filter(|_| self.active)?;
+        Some(woke_ui::widgets::button("undo-switch").occlude().child("Undo").on_click(cx.listener(|this, _, _, cx| { this.press_undo(cx); })).into_any_element())
     }
 }
 
