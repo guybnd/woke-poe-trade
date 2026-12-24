@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
     CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler, GetCookiesCompletedHandler, NavigationCompletedEventHandler,
-    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, TrySuspendCompletedHandler, take_pwstr,
+    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, TrySuspendCompletedHandler, take_pwstr, CallDevToolsProtocolMethodCompletedHandler,
 };
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::{DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND, DwmEnableBlurBehindWindow};
@@ -249,6 +249,11 @@ fn wake(view: &ICoreWebView2) {
 fn lean(view: &ICoreWebView2, on: bool) {
     let level = if on { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
     if let Ok(v) = view.cast::<ICoreWebView2_19>() { unsafe { let _ = v.SetMemoryUsageTargetLevel(level); } }
+    // On trial, for the memory round: that level alone leaves the page's garbage where it is.
+    if on && std::env::var_os("WOKE_WEB_COLLECT").is_some() {
+        let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
+        unsafe { let _ = view.CallDevToolsProtocolMethod(w!("HeapProfiler.collectGarbage"), w!("{}"), &done); }
+    }
 }
 
 fn fail(e: &windows::core::Error) {
@@ -372,6 +377,7 @@ fn fill(controller: ICoreWebView2Controller) -> Result<()> {
         guard(&view, &options)?;
         if let Some(own) = options.own {
             let clear = COREWEBVIEW2_COLOR { A: 0, R: 0, G: 0, B: 0 };
+            no_browser_keys(&view)?;
             controller.cast::<ICoreWebView2Controller2>()?.SetDefaultBackgroundColor(clear)?;
             let Some(line) = with(|s| s.line.clone()) else { return Ok(()) };
             page::serve(&view, own.desk, &own.script, move |id, answer| {
@@ -399,6 +405,22 @@ unsafe fn lock_down(view: &ICoreWebView2) -> Result<()> {
         let s: ICoreWebView2Settings4 = s.cast()?;
         s.SetIsPasswordAutosaveEnabled(false)?;
         s.SetIsGeneralAutofillEnabled(false)
+    }
+}
+
+/// A tool is a window of the app, not a page in a browser: no reload (F5, Ctrl +
+/// R), find, print, zoom, or the browser's own menu, as in today's app. Keys that
+/// edit text stay: copy, cut, paste, select all, undo. The page still hears a
+/// right-click. The sites inside a tool have the same (crates/pages/src/windows.rs).
+unsafe fn no_browser_keys(view: &ICoreWebView2) -> Result<()> {
+    unsafe {
+        let s = view.Settings()?;
+        s.SetAreDefaultContextMenusEnabled(false)?;
+        s.SetIsZoomControlEnabled(false)?;
+        s.cast::<ICoreWebView2Settings3>()?.SetAreBrowserAcceleratorKeysEnabled(false)?;
+        // An Edge too old for it goes on as it was.
+        if let Ok(s) = s.cast::<ICoreWebView2Settings5>() { s.SetIsPinchZoomEnabled(false)? }
+        Ok(())
     }
 }
 

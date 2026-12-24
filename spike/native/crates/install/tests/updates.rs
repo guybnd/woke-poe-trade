@@ -126,7 +126,7 @@ fn who(at: &str) -> Identity {
 }
 fn install(root: &Root, out: &Path) {
     let m = Manifest::at(out).unwrap();
-    stage(&m, &root.incoming(m.version), None, &mut OnDisk(out.join(&m.pack.name)), &Watch::default()).unwrap();
+    stage(&m, &root.incoming(m.version), &[], &mut OnDisk(out.join(&m.pack.name)), &Watch::default()).unwrap();
     root.settle(&m).unwrap();
     root.change(|s| s.ready = Some(Ready { version: m.version, back: false })).unwrap();
     assert_eq!(root.choose().unwrap(), Some(m.version));
@@ -555,7 +555,7 @@ fn setup_again_cut_off_between_its_two_steps() {
     let pc = Pc::new();
     let m = Manifest::at(&pc.dir.0.join("out-1.0.0")).unwrap();
     for state in [true, false] {
-        stage(&m, &pc.root.incoming(m.version), None, &mut OnDisk(pc.dir.0.join("out-1.0.0").join(&m.pack.name)), &Watch::default()).unwrap();
+        stage(&m, &pc.root.incoming(m.version), &[], &mut OnDisk(pc.dir.0.join("out-1.0.0").join(&m.pack.name)), &Watch::default()).unwrap();
         std::fs::rename(pc.root.version(m.version), pc.root.0.join("incoming/old-1.0.0")).unwrap();
         if !state { std::fs::remove_file(pc.root.0.join("state.json")).unwrap() }
         assert_eq!(pc.root.choose().unwrap(), Some(v("1.0.0")));
@@ -564,7 +564,7 @@ fn setup_again_cut_off_between_its_two_steps() {
         assert!(!pc.root.0.join("incoming/old-1.0.0").exists());
     }
     // And whole: the same version goes over itself.
-    stage(&m, &pc.root.incoming(m.version), None, &mut OnDisk(pc.dir.0.join("out-1.0.0").join(&m.pack.name)), &Watch::default()).unwrap();
+    stage(&m, &pc.root.incoming(m.version), &[], &mut OnDisk(pc.dir.0.join("out-1.0.0").join(&m.pack.name)), &Watch::default()).unwrap();
     pc.root.settle(&m).unwrap();
     is_right(&pc.root, "1.0.0", &pc.dir.0);
 }
@@ -575,11 +575,129 @@ fn setup_again_cut_off_between_its_two_steps() {
 fn setup_again_over_a_file_in_use() {
     let pc = Pc::new();
     let m = Manifest::at(&pc.dir.0.join("out-1.0.0")).unwrap();
-    stage(&m, &pc.root.incoming(m.version), None, &mut OnDisk(pc.dir.0.join("out-1.0.0").join(&m.pack.name)), &Watch::default()).unwrap();
+    stage(&m, &pc.root.incoming(m.version), &[], &mut OnDisk(pc.dir.0.join("out-1.0.0").join(&m.pack.name)), &Watch::default()).unwrap();
     let open = std::fs::File::open(pc.root.version(m.version).join("woke-app.exe")).unwrap();
     assert!(pc.root.settle(&m).is_err());
     drop(open);
     is_right(&pc.root, "1.0.0", &pc.dir.0);
+}
+
+// ---------- Each file once on the disk ----------
+
+/// The same file on the disk under two names.
+fn is_one(a: &Path, b: &Path) -> bool {
+    // What is written through one name shows under the other. The bytes go back after.
+    let had = std::fs::read(a).unwrap();
+    let write = |b: &[u8]| { use std::io::Write; std::fs::File::options().write(true).open(a).unwrap().write_all(b).unwrap() };
+    write(&[!had[0]]);
+    let one = std::fs::read(b).unwrap()[0] == !had[0];
+    write(&had[..1]);
+    one
+}
+#[test]
+fn a_file_is_on_the_disk_once_and_programs_are_not_shared() {
+    let pc = updated();
+    let at = |ver: &str, f: &str| pc.root.version(v(ver)).join(f);
+    assert!(is_one(&at("1.0.1", "assets/same.bin"), &at("1.0.1", "assets/twice.bin")), "within a version");
+    assert!(is_one(&at("1.0.0", "assets/same.bin"), &at("1.0.1", "assets/same.bin")), "between two");
+    assert!(!is_one(&at("1.0.0", "woke-app.exe"), &at("1.0.1", "woke-app.exe")));
+    // The same program in both: still two.
+    let (m, into) = (Manifest::at(&pc.dir.0.join("out-1.0.1")).unwrap(), pc.dir.0.join("again"));
+    stage(&m, &into, &[pc.root.version(v("1.0.1"))], &mut OnDisk(pc.dir.0.join("out-1.0.1").join(&m.pack.name)), &Watch::default()).unwrap();
+    assert!(is_one(&into.join("assets/same.bin"), &at("1.0.1", "assets/same.bin")) && !is_one(&into.join("woke-app.exe"), &at("1.0.1", "woke-app.exe")));
+    is_right(&pc.root, "1.0.0", &pc.dir.0);
+    is_right(&pc.root, "1.0.1", &pc.dir.0);
+}
+#[test]
+fn removing_the_old_version_leaves_the_shared_files_of_the_other() {
+    let pc = updated();
+    pc.root.change(|s| s.previous = None).unwrap();
+    pc.root.tidy();
+    assert!(!pc.root.version(v("1.0.0")).exists());
+    is_right(&pc.root, "1.0.1", &pc.dir.0);
+}
+#[test]
+fn going_back_with_no_connection_and_then_removing_the_newer_one() {
+    let pc = updated();
+    pc.server.files.lock().unwrap().clear();
+    let (u, _) = pc.open(true);
+    u.answer("rollback-start", &Value::Null);
+    until("ready", || u.rollback_state()["phase"] == "ready");
+    u.end();
+    assert_eq!(pc.root.choose().unwrap(), Some(v("1.0.0")));
+    pc.root.tidy();
+    assert!(!pc.root.version(v("1.0.1")).exists());
+    is_right(&pc.root, "1.0.0", &pc.dir.0);
+    pc.data_is_whole();
+}
+/// A cleaner took a file of one version, or it was replaced: setup again repairs it.
+#[test]
+fn repairing_one_version_never_changes_the_other() {
+    let pc = updated();
+    let m = Manifest::at(&pc.dir.0.join("out-1.0.1")).unwrap();
+    let own = pc.root.version(v("1.0.1"));
+    std::fs::remove_file(own.join("assets/same.bin")).unwrap();
+    std::fs::remove_file(own.join("assets/twice.bin")).unwrap();
+    std::fs::write(own.join("assets/twice.bin"), b"not it").unwrap();
+    is_right(&pc.root, "1.0.0", &pc.dir.0);
+    stage(&m, &pc.root.incoming(m.version), &[own.clone()], &mut OnDisk(pc.dir.0.join("out-1.0.1").join(&m.pack.name)), &Watch::default()).unwrap();
+    pc.root.settle(&m).unwrap();
+    is_right(&pc.root, "1.0.1", &pc.dir.0);
+    is_right(&pc.root, "1.0.0", &pc.dir.0);
+}
+/// Damage inside a shared file is in both. Setup again mends its own version,
+/// from the pack, without writing through to the other; that one is seen as damaged when
+/// going back, and takes the right file from this version.
+#[test]
+fn damage_in_a_shared_file_is_seen_in_both_and_mended() {
+    let pc = updated();
+    let m = Manifest::at(&pc.dir.0.join("out-1.0.1")).unwrap();
+    let (new, old) = (pc.root.version(v("1.0.1")), pc.root.version(v("1.0.0")));
+    { use std::io::Write; std::fs::File::options().write(true).open(new.join("assets/same.bin")).unwrap().write_all(b"broken").unwrap() }
+    let broken = std::fs::read(old.join("assets/same.bin")).unwrap();
+    assert!(broken.starts_with(b"broken"));
+    stage(&m, &pc.root.incoming(m.version), &[new.clone()], &mut OnDisk(pc.dir.0.join("out-1.0.1").join(&m.pack.name)), &Watch::default()).unwrap();
+    pc.root.settle(&m).unwrap();
+    is_right(&pc.root, "1.0.1", &pc.dir.0);
+    assert_eq!(std::fs::read(old.join("assets/same.bin")).unwrap(), broken, "nothing is written in place");
+    // Also with no connection: this version has the right one again.
+    pc.server.files.lock().unwrap().clear();
+    let (u, _) = pc.open(true);
+    u.answer("rollback-start", &Value::Null);
+    until("ready", || u.rollback_state()["phase"] == "ready");
+    u.end();
+    is_right(&pc.root, "1.0.0", &pc.dir.0);
+    is_right(&pc.root, "1.0.1", &pc.dir.0);
+}
+/// Cut off while a file was being written: what is left is never written into.
+#[test]
+fn a_half_file_that_is_a_link_is_not_written_into() {
+    let pc = updated();
+    let (old, into) = (pc.root.version(v("1.0.1")).join("assets/same.bin"), pc.root.incoming(v("1.0.2")));
+    put(&into.join("page/x"), b"");
+    std::fs::hard_link(&old, into.join("page/index.html.part")).unwrap();
+    std::fs::hard_link(&old, into.join("page/index.html")).unwrap();
+    pc.out("1.0.2", Some("1.0.1"));
+    let (u, _) = pc.open(true);
+    u.begin();
+    reaches(&u, "update-downloaded");
+    for one in ["1.0.0", "1.0.1", "1.0.2"] { is_right(&pc.root, one, &pc.dir.0) }
+}
+#[test]
+fn a_disk_without_links_gets_copies() {
+    let pc = updated();
+    let m = Manifest::at(&pc.dir.0.join("out-1.0.1")).unwrap();
+    let none = |_: &Path, _: &Path| Err(std::io::Error::from(std::io::ErrorKind::Unsupported));
+    // From nothing, from the version in use, and gone on with.
+    for have in [vec![], vec![pc.root.version(v("1.0.1"))]] {
+        let into = pc.dir.0.join("copies");
+        let _ = std::fs::remove_dir_all(&into);
+        for _ in 0..2 {
+            pack::stage_with(&m, &into, &have, &mut OnDisk(pc.dir.0.join("out-1.0.1").join(&m.pack.name)), &Watch::default(), none).unwrap();
+            assert!(m.is_whole(&into));
+        }
+        assert!(!is_one(&into.join("assets/same.bin"), &into.join("assets/twice.bin")) && !is_one(&into.join("assets/same.bin"), &pc.root.version(v("1.0.1")).join("assets/same.bin")));
+    }
 }
 
 #[test]
@@ -644,9 +762,9 @@ fn a_full_stop_in_the_middle() {
     let (stop, into) = (AtomicBool::new(false), dir.0.join("into"));
     let told = |got: u64, _: u64| if got > 100_000 { stop.store(true, Relaxed) };
     let mut from = OnDisk(out.join(&m.pack.name));
-    assert_eq!(stage(&m, &into, None, &mut from, &Watch { stop: Some(&stop), told: Some(&told) }), Err(Fail::Stopped));
+    assert_eq!(stage(&m, &into, &[], &mut from, &Watch { stop: Some(&stop), told: Some(&told) }), Err(Fail::Stopped));
     assert!(!into.join(LIST).exists());
-    stage(&m, &into, None, &mut from, &Watch::default()).unwrap();
+    stage(&m, &into, &[], &mut from, &Watch::default()).unwrap();
     assert_eq!(Manifest::at(&into).unwrap(), m);
 }
 
@@ -658,7 +776,7 @@ fn a_setup_with_a_cut_pack_is_refused() {
     let pack = out.join(&m.pack.name);
     let bytes = std::fs::read(&pack).unwrap();
     std::fs::write(&pack, &bytes[..bytes.len() - 10]).unwrap();
-    assert!(stage(&m, &dir.0.join("into"), None, &mut OnDisk(pack), &Watch::default()).is_err());
+    assert!(stage(&m, &dir.0.join("into"), &[], &mut OnDisk(pack), &Watch::default()).is_err());
 }
 
 // ---------- The player's own files under an earlier name ----------

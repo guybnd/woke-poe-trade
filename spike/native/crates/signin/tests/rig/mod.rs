@@ -1,6 +1,7 @@
 //! The service on a made-up site, with a made-up browser window and disk.
 #![allow(dead_code)]
 use crate::site::{Site, until};
+use std::io::{ErrorKind, Result};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
@@ -9,20 +10,42 @@ use std::time::Duration;
 use woke_net::http::Transport;
 use woke_signin::*;
 
+/// As Windows says it, on Linux too: below a file in a folder's place, a path is "not found".
+fn said<T>(r: Result<T>) -> Result<T> { r.map_err(|e| if e.kind() == ErrorKind::NotADirectory { ErrorKind::NotFound.into() } else { e }) }
+/// With "stuck-<name>" beside it, a thing isn't deleted, and that is called "not found".
+fn delete(p: &Path, how: fn(&Path) -> Result<()>) -> Result<()> {
+    if p.with_file_name(format!("stuck-{}", p.file_name().unwrap().display())).exists() { return Err(ErrorKind::NotFound.into()) }
+    said(how(p))
+}
+/// As the app's own does: what wasn't there is no error.
+fn quietly(r: Result<()>) -> Result<()> { match r { Err(e) if e.kind() != ErrorKind::NotFound => Err(e), _ => Ok(()) } }
+
+pub const FILES: Files = Files {
+    write: |p, b| said((woke_signin::FILES.write)(p, b)),
+    remove: |p| delete(p, woke_signin::FILES.remove),
+    look: |p| said((woke_signin::FILES.look)(p)),
+    list: |p| said((woke_signin::FILES.list)(p)),
+};
+
 /// Windows' encryption can't run here. This only keeps the value out of plain sight.
 fn turned(b: &[u8]) -> Vec<u8> { b.iter().map(|b| b ^ 0x5a).collect() }
 pub const STAND_IN: Cipher = Cipher {
     save: |file, secret| {
         let dir = file.parent().unwrap();
-        std::fs::create_dir_all(dir)?;
+        if dir.join("no-save").exists() { return Err(ErrorKind::NotFound.into()) }
+        said(std::fs::create_dir_all(dir))?;
         // A slow disk: until the test takes this away.
         if dir.join("slow").exists() { std::fs::write(dir.join("writing"), "")? }
         while dir.join("slow").exists() { std::thread::sleep(Duration::from_millis(1)) }
-        std::fs::write(file, turned(secret.as_bytes()))
+        said(std::fs::write(file, turned(secret.as_bytes())))
     },
     load: |file| String::from_utf8(turned(&std::fs::read(file).ok()?)).ok(),
-    forget: |file| match std::fs::remove_file(file) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e), _ => Ok(()) },
-    wipe: |dir| if dir.join("locked").exists() { Err(std::io::Error::other("in use")) } else { match std::fs::remove_dir_all(dir) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e), _ => Ok(()) } },
+    forget: |file| quietly(delete(file, |p| std::fs::remove_file(p))),
+    // Tried for a while, as the app's own does.
+    wipe: |dir, gone| {
+        let once = || if dir.join("locked").exists() { Err(std::io::Error::other("in use")) } else { quietly(delete(dir, |p| std::fs::remove_dir_all(p))).and(gone(dir)) };
+        (0..50).find_map(|_| once().inspect_err(|_| std::thread::sleep(Duration::from_millis(10))).ok()).map_or_else(once, Ok)
+    },
 };
 
 /// The window as the player has it.
@@ -32,10 +55,12 @@ impl Shown {
     pub fn says(&self, s: Seen) { if let Some(h) = &mut *self.heard.lock().unwrap() { h(s) } }
     pub fn count(&self) -> (usize, usize) { (self.opened.load(SeqCst), self.closed.load(SeqCst)) }
 }
-struct Fake(Arc<Shown>);
+struct Fake(Arc<Shown>, usize);
 impl Window for Fake {
     fn focus(&self) { self.0.focused.fetch_add(1, SeqCst); }
     fn close(&self) {
+        // One closed late leaves the next one's alone.
+        if self.0.opened.load(SeqCst) != self.1 { return }
         // It says so later, as a real one does.
         if let Some(mut h) = self.0.heard.lock().unwrap().take() {
             self.0.closed.fetch_add(1, SeqCst);
@@ -44,15 +69,21 @@ impl Window for Fake {
     }
 }
 
-pub struct Rig { pub site: Site, pub dir: PathBuf, pub shown: Arc<Shown>, pub events: Arc<Mutex<Vec<Event>>>, pub login: Signin }
+pub struct Rig { pub site: Site, pub dir: PathBuf, pub shown: Arc<Shown>, pub events: Arc<Mutex<Vec<Event>>>, /** Run once, inside the next event told. */ pub then: Then, pub login: Signin }
+type Then = Arc<Mutex<Option<Box<dyn FnOnce() + Send>>>>;
 
 pub const QUICK: Times = Times {
     again: Duration::from_millis(30), patience: Duration::from_secs(20), fresh: Duration::from_secs(30), gap: Duration::ZERO, offer_gap: Duration::ZERO,
 };
 
+/// A new one each time: the background keeps the site's limits by folder, for
+/// as long as the app runs.
 pub fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("woke-signin-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    // Each its own: what an earlier one left running may still write into its folder.
+    static COUNT: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!("woke-signin-{name}-{}-{}", std::process::id(), COUNT.fetch_add(1, SeqCst)));
+    // Another process' of this number, which failed.
+    let _ = std::fs::remove_file(&dir).or_else(|_| std::fs::remove_dir_all(&dir));
     std::fs::create_dir_all(dir.join("web/EBWebView")).unwrap();
     std::fs::write(dir.join("web/EBWebView/Cookies"), "made-up browser cookies").unwrap();
     dir
@@ -62,15 +93,20 @@ pub fn keep(dir: &Path, secret: &str) { (STAND_IN.save)(&dir.join("login.bin"), 
 pub fn start(site: &Site, dir: PathBuf, times: Times) -> Rig { start_on(site, dir, times, site.wire(), site.wire()) }
 pub fn start_on(site: &Site, dir: PathBuf, times: Times, main: Arc<dyn Transport>, probe: Arc<dyn Transport>) -> Rig {
     let (shown, events) = (Arc::new(Shown::default()), Arc::new(Mutex::new(vec![])));
-    let (theirs, to) = (shown.clone(), events.clone());
+    let then = Then::default();
+    let (theirs, to, once) = (shown.clone(), events.clone(), then.clone());
     let open: Open = Box::new(move |mut heard| {
-        theirs.opened.fetch_add(1, SeqCst);
+        let n = theirs.opened.fetch_add(1, SeqCst) + 1;
         heard(Seen::Opened(7));
         *theirs.heard.lock().unwrap() = Some(heard);
-        Ok(Box::new(Fake(theirs.clone())))
+        Ok(Box::new(Fake(theirs.clone(), n)))
     });
-    let login = Signin::new(Parts { disk: Disk::new(dir.clone(), STAND_IN), open, main, probe, times, hear: Box::new(move |e| to.lock().unwrap().push(e)) });
-    Rig { site: site.clone(), dir, shown, events, login }
+    let login = Signin::new(Parts { disk: Disk::on(dir.clone(), STAND_IN, FILES), open, main, probe, times, hear: Box::new(move |e| {
+        to.lock().unwrap().push(e);
+        let then = once.lock().unwrap().take();
+        if let Some(f) = then { f() }
+    }) });
+    Rig { site: site.clone(), dir, shown, events, then, login }
 }
 /// Signed in as Made#0001 with the cookie "good", kept from before.
 pub fn signed_in(name: &str) -> Rig { signed_in_with(name, QUICK) }

@@ -928,6 +928,7 @@ mod tests {
                 let w = s.widget_mut(&t.kind).unwrap();
                 for k in &t.keys { w[&k.prop] = "Alt + F9".into() }
             }
+            s.reader = true;
             s.value["woke"]["off"] = serde_json::json!([]);
             let mut out: Vec<String> = s.shortcuts().into_iter().filter_map(|k| match k.action {
                 Action::CopyItem { target, .. } => Some(format!("item {target}")),
@@ -941,6 +942,8 @@ mod tests {
         let (one, two) = (targets(woke_settings::Game::Poe1), targets(woke_settings::Game::Poe2));
         println!("PoE 1: {one:?}\nPoE 2: {two:?}");
         for t in ["item price-check", "item woke-map-mods", "item woke-craft-item"] { assert!(one.iter().any(|x| x == t) && two.iter().any(|x| x == t), "{t}") }
+        // Both of its keys go to the page by name: the Listed one isn't the window's own.
+        assert!(one.contains(&"action woke-net-worth".into()) && two.contains(&"action woke-net-worth".into()));
         assert!(two.iter().any(|t| t.contains("runeshape")) && !one.iter().any(|t| t.contains("runeshape")));
     }
     #[test]

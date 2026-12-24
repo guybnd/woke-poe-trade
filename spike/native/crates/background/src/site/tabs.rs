@@ -1,17 +1,16 @@
 //! Which stash tabs are read, per league. Ported from
 //! main/src/woke/personal/{stash-parse,tab-choice}.ts.
 use super::items::{jn, re, s, stash_item, stash_item_text};
-use crate::files::{read_strict, write};
+use crate::files::{Turns, read_strict, write};
 use crate::json::{parse, text};
 use crate::{scan, spread_parts};
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 use std::path::PathBuf;
-use std::sync::Mutex;
 use woke_core::js::trim;
 
 re!(REMOVE_ONLY, r"(?i-u:\(Remove-only\))");
-re!(PRICED, r"^\s*(\$|(?i-u:~price)([^0-9A-Za-z_]|$)|(?i-u:~b/o)([^0-9A-Za-z_]|$))");
+re!(PRICED, r"^(?:[^\S\x{85}]|\x{feff})*(\$|(?i-u:~price)([^0-9A-Za-z_]|$)|(?i-u:~b/o)([^0-9A-Za-z_]|$))");
 
 pub const TEMPLATES: [&str; 3] = ["reasonable", "currency", "league"];
 
@@ -185,12 +184,12 @@ fn clean(league: Option<&Value>) -> Value {
 /// What is chosen, and the sets the player saved: one file for every league.
 pub struct Choices {
     file: PathBuf,
-    writing: Mutex<()>,
+    writing: Turns,
 }
 
 impl Choices {
     pub fn new(file: PathBuf) -> Self {
-        Choices { file, writing: Mutex::default() }
+        Choices { file, writing: Turns::default() }
     }
 
     pub fn read(&self, league: &str) -> Value {
@@ -199,7 +198,7 @@ impl Choices {
     }
 
     fn update(&self, league: &str, change: impl FnOnce(Value) -> Value) -> Result<Value, String> {
-        let _one = self.writing.lock().unwrap();
+        let _one = self.writing.wait();
         let mut store = match read_strict(&self.file)? {
             Some(Value::Object(m)) => m,
             _ => Map::new(),
@@ -247,5 +246,18 @@ impl Choices {
             }
             json!({ "sets": sets, "choice": choice })
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What JavaScript takes for a space, and what it doesn't.
+    #[test]
+    fn a_price_behind_odd_spaces() {
+        let fits = |name: &str| fits("reasonable", &json!({ "type": "NormalStash", "name": name }));
+        assert!(fits("~price 1 chaos") && fits("\u{feff} \u{a0}~b/o 1 div") && fits("\t$ cheap"));
+        assert!(!fits("\u{85}~price 1 chaos") && !fits("x ~price 1 chaos"));
     }
 }

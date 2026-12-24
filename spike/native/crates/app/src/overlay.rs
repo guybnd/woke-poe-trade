@@ -581,9 +581,14 @@ impl Overlay {
                 self.save_settings();
                 self.apply_settings(cx);
                 self.tools.read(cx).told();
+                crate::tray::say("Overlay key reset", &format!("Press {} in game to open the overlay.", crate::tray::FIRST_KEY));
             }
             Word::Look(all) => self.looks(&all, cx),
             Word::Prefs => self.apply_prefs(cx),
+            Word::Reader(on) => if std::mem::replace(&mut self.settings.borrow_mut().reader, on) != on {
+                self.apply_settings(cx);
+                self.dock.update(cx, |_, cx| cx.notify());
+            }
             Word::Update(waits) => { self.notices.update = waits.map(|(version, when)| notices::Update { version, when }); cx.notify() }
             Word::LogOpened => self.read_back(cx),
             Word::Zones(lines) => { self.moved = true; self.zones(&lines, cx); self.play.icons.update(cx, |p, cx| p.log(&lines, cx)) }
@@ -1108,6 +1113,7 @@ impl Overlay {
                 if let Some(f) = &this.filter { f.update(cx, |f, cx| f.show_in(*unit, cx)) }
                 this.keep_unit(*unit, cx)
             }
+            PanelEvent::Art(art) => this.keep_art(*art, cx),
             PanelEvent::Tick(row, choice) => this.keep_tick(row, *choice, cx),
             PanelEvent::Close => this.shut(cx),
             PanelEvent::Craft { text, at } => this.craft(text, *at, cx),
@@ -1498,8 +1504,8 @@ impl Render for Overlay {
             .child(canvas(|_, _, _| (), { let me = cx.entity().downgrade(); move |_, _, w, _| w.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
                 if phase == DispatchPhase::Bubble && e.button == BACK { let _ = me.update(cx, |this, cx| this.mouse_back(e.position, screen, cx)); }
             }) }).absolute().size_0())
-            // At the places read off the game, so never zoomed; its text and see-through grounds follow Settings › Look.
-            .children(self.marks_drawn().map(|m| div().absolute().top_0().left_0().size_full().child(look::window(1., m))))
+            // At the places read off the game, so never zoomed, and as solid as ever: only its text follows Settings › Look, as today.
+            .children(self.marks_drawn())
             .children(self.active.then(|| {
                 let s = self.settings.borrow();
                 // No shade behind the small poe.ninja card.
@@ -1571,7 +1577,7 @@ impl Render for Overlay {
                 };
                 let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return place.opacity(solid).into_any_element() };
                 place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity((SEEN + (1. - SEEN) * t) * solid)).into_any_element()
-            })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.drag_ears(cx)).children(self.rig_drawn(cx))
+            })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.reminder_drawn()).children(self.drag_ears(cx)).children(self.rig_drawn(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
     }
@@ -1597,6 +1603,7 @@ fn settings_game(game: Game) -> woke_settings::Game { if game == Game::Poe2 { wo
 /// One file for both games, as today's.
 fn open_settings(host: &Host, game: Game) -> Settings {
     let mut s = Settings::new(settings_game(game), (*host.setup.settings()).clone());
+    s.reader = host.reader();
     s.migrate_dock();
     // Windows start shut: which are open is this run's own.
     let open: Vec<i64> = s.widgets().iter().filter(|w| w["wmWants"] == "show").filter_map(|w| w["wmId"].as_i64()).collect();

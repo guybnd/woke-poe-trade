@@ -1,0 +1,247 @@
+game: process 9320, app: process 1352, screen 2560x1440, 144 dpi
+the foreground lock timeout: 2147483647 ms (Ok(()))
+  did game 14158366
+  app: raw input Ok(()), hotkey F9 Ok(())
+  did gone
+  did big noactivate
+  did small
+
+Who has the front after: a click on another program's overlay that doesn't want the front
+  before: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  0 ms: NOBODY
+  then: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+RESULT a click on another program's overlay that doesn't want the front: in front is NOBODY
+  did gone
+  did big noactivate
+  did small
+
+Nobody by a click on another program's overlay that doesn't want the front; then nothing, plain
+  did arm nothing plain
+  did ask
+    app: nothing has come; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: SetForegroundWindow(game) returned false, last error 0; right after it front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  then: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+RESULT after nothing, plain: the game did NOT come back (30, 200 and 600 ms after: NOBODY | NOBODY | NOBODY)
+  did gone
+  did big noactivate
+  did small
+
+Nobody by a click on another program's overlay that doesn't want the front; then nothing, attached
+  did arm nothing attached
+  did ask
+    app: nothing has come; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: AttachThreadInput to the game's thread returned true
+    app: SetForegroundWindow(game) returned true, last error 0; right after it front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+  then: front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+RESULT after nothing, attached: the game CAME BACK (30, 200 and 600 ms after: ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320)
+  did gone
+  did big noactivate
+  did small
+
+Nobody by a click on another program's overlay that doesn't want the front; then nothing, ours-first
+  did arm nothing ours-first
+  did ask
+    app: nothing has come; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: SetForegroundWindow(ours) returned false, last error 0; right after it front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x1); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: SetForegroundWindow(game) returned false, last error 0; right after it front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  then: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+RESULT after nothing, ours-first: the game did NOT come back (30, 200 and 600 ms after: NOBODY | NOBODY | NOBODY)
+  did gone
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+  did big noactivate
+  did small
+
+Nobody by a click on another program's overlay that doesn't want the front; then escape, plain
+  did arm escape plain
+    app: escape has come; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: SetForegroundWindow(game) returned false, last error 0; right after it front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  then: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+RESULT after escape, plain: the game did NOT come back (30, 200 and 600 ms after: NOBODY | NOBODY | NOBODY)
+  did gone
+  did big noactivate
+  did small
+
+Nobody by a click on another program's overlay that doesn't want the front; then escape, attached
+  did arm escape attached
+    app: escape has come; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: AttachThreadInput to the game's thread returned true
+    app: SetForegroundWindow(game) returned true, last error 0; right after it front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+  then: front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+RESULT after escape, attached: the game CAME BACK (30, 200 and 600 ms after: ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320)
+  did gone
+  did big noactivate
+  did small
+
+Nobody by a click on another program's overlay that doesn't want the front; then escape, ours-first
+  did arm escape ours-first
+    app: escape has come; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: SetForegroundWindow(ours) returned false, last error 0; right after it front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: SetForegroundWindow(game) returned false, last error 0; right after it front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x1); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  then: front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+RESULT after escape, ours-first: the game did NOT come back (30, 200 and 600 ms after: NOBODY | NOBODY | NOBODY)
+  did gone
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+  did big noactivate
+  did small
+
+Nobody by a click on another program's overlay that doesn't want the front; then hotkey, plain
+  did arm hotkey plain
+    app: hotkey has come; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: SetForegroundWindow(game) returned true, last error 0; right after it front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  then: front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+RESULT after hotkey, plain: the game CAME BACK (30, 200 and 600 ms after: ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320)
+  did gone
+  did big noactivate
+  did small
+
+Nobody by a click on another program's overlay that doesn't want the front; then hotkey, attached
+  did arm hotkey attached
+    app: hotkey has come; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: AttachThreadInput to the game's thread returned true
+    app: SetForegroundWindow(game) returned true, last error 0; right after it front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+  then: front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+RESULT after hotkey, attached: the game CAME BACK (30, 200 and 600 ms after: ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320)
+  did gone
+  did big noactivate
+  did small
+
+Nobody by a click on another program's overlay that doesn't want the front; then hotkey, ours-first
+  did arm hotkey ours-first
+    app: hotkey has come; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: SetForegroundWindow(ours) returned true, last error 0; right after it front: ProbeBig 0x11409a0 of process 1352; that thread's active: ProbeBig 0x11409a0 of process 1352, focus: NOBODY, capture: NOBODY
+    app: SetForegroundWindow(game) returned true, last error 0; right after it front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x1); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: NOBODY, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+    big: WM_ACTIVATE (0x0); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+  then: front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+RESULT after hotkey, ours-first: the game CAME BACK (30, 200 and 600 ms after: ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320)
+  did gone
+  did big noactivate
+  did small
+
+Nobody by a click on another program's overlay that doesn't want the front; then click, plain
+  did arm click plain
+    small: WM_MOUSEACTIVATE, answered 3
+    small: press; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    small: handed on as 200,250
+    big: press (0x1); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: WM_CAPTURECHANGED (0x0); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    small: let go; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    small: handed on as 200,250
+    app: click has come; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: let go (0x0); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: SetForegroundWindow(game) returned true, last error 0; right after it front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+  then: front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+RESULT after click, plain: the game CAME BACK (30, 200 and 600 ms after: ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320)
+  did gone
+  did big noactivate
+  did small
+
+Nobody by a click on another program's overlay that doesn't want the front; then click, attached
+  did arm click attached
+    small: WM_MOUSEACTIVATE, answered 3
+    small: press; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    small: handed on as 200,250
+    big: press (0x1); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: WM_CAPTURECHANGED (0x0); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    small: let go; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    small: handed on as 200,250
+    app: click has come; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: AttachThreadInput to the game's thread returned true
+    big: let go (0x0); front: NOBODY; that thread's active: ?, focus: ?, capture: ?
+    app: SetForegroundWindow(game) returned true, last error 0; right after it front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+  then: front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+RESULT after click, attached: the game CAME BACK (30, 200 and 600 ms after: ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320)
+  did gone
+  did big noactivate
+  did small
+
+Nobody by a click on another program's overlay that doesn't want the front; then click, ours-first
+  did arm click ours-first
+    small: WM_MOUSEACTIVATE, answered 3
+    small: press; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    small: handed on as 200,250
+    big: press (0x1); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: WM_CAPTURECHANGED (0x0); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    small: let go; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    small: handed on as 200,250
+    app: click has come; front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: let go (0x0); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: SetForegroundWindow(ours) returned true, last error 0; right after it front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    app: SetForegroundWindow(game) returned true, last error 0; right after it front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x1); front: NOBODY; that thread's active: NOBODY, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: NOBODY, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+    big: WM_ACTIVATE (0x0); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+  then: front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+RESULT after click, ours-first: the game CAME BACK (30, 200 and 600 ms after: ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320 | ProbeGame 0xd80a1e of process 9320)
+  did gone
+  did big noactivate
+  did small
+
+Who has the front after: the program in front closes its window
+  before: front: ProbeOther 0x10098c of process 18844; that thread's active: ProbeOther 0x10098c of process 18844, focus: ProbeOther 0x10098c of process 18844, capture: NOBODY
+  0 ms: ProbeOther 0x10098c of process 18844
+  2 ms: NOBODY
+  6 ms: ProbeGame 0xd80a1e of process 9320
+  then: front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+RESULT the program in front closes its window: in front is ProbeGame 0xd80a1e of process 9320
+  did gone
+  did big noactivate
+  did small
+
+Who has the front after: the program in front is killed
+  before: front: ProbeOther 0xd09f4 of process 9252; that thread's active: ProbeOther 0xd09f4 of process 9252, focus: ProbeOther 0xd09f4 of process 9252, capture: NOBODY
+  0 ms: ProbeGame 0xd80a1e of process 9320
+  then: front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+RESULT the program in front is killed: in front is ProbeGame 0xd80a1e of process 9320
+  did gone
+  did big noactivate
+  did small
+
+Who has the front after: the program in front is minimised
+  before: front: ProbeOther 0x430956 of process 11328; that thread's active: ProbeOther 0x430956 of process 11328, focus: ProbeOther 0x430956 of process 11328, capture: NOBODY
+  0 ms: ProbeOther 0x430956 of process 11328
+  5 ms: ProbeGame 0xd80a1e of process 9320
+  then: front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+RESULT the program in front is minimised: in front is ProbeGame 0xd80a1e of process 9320
+  did gone
+  did big noactivate
+  did small
+
+Who has the front after: our own window has the front and hides
+  before: front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x1); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+    big: WM_ACTIVATE (0x1); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+    big: WM_SETFOCUS (0x0); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+  did keys
+  ours asked for: front: ProbeBig 0x90688 of process 1352; that thread's active: ProbeBig 0x90688 of process 1352, focus: ProbeBig 0x90688 of process 1352, capture: NOBODY
+  did gone
+    big: WM_ACTIVATE (0x0); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: NOBODY, capture: NOBODY
+    big: WM_ACTIVATEAPP (0x0); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: NOBODY, capture: NOBODY
+    big: WM_KILLFOCUS (0x0); front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: NOBODY, capture: NOBODY
+  0 ms: ProbeGame 0xd80a1e of process 9320
+  then: front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+RESULT our own window has the front and hides: in front is ProbeGame 0xd80a1e of process 9320
+  did gone
+  did big noactivate
+  did small
+
+Who has the front after: Alt + Tab half way
+  before: front: ProbeGame 0xd80a1e of process 9320; that thread's active: ProbeGame 0xd80a1e of process 9320, focus: ProbeGame 0xd80a1e of process 9320, capture: NOBODY
+  0 ms: ForegroundStaging 0x1019c of process 2884
+  9 ms: XamlExplorerHostIslandWindow 0x20aae of process 2884
+  then: front: XamlExplorerHostIslandWindow 0x20aae of process 2884; that thread's active: XamlExplorerHostIslandWindow 0x20aae of process 2884, focus: Windows.UI.Input.InputSite.WindowClass 0x80a96 of process 2884, capture: NOBODY
+RESULT Alt + Tab half way: in front is XamlExplorerHostIslandWindow 0x20aae of process 2884
+  did gone

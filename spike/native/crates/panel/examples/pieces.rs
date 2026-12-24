@@ -1,6 +1,6 @@
 //! Pictures of the price check's pickers, tier tables, slow trade site, save box,
 //! 24 h chart and best match, in both games: `pieces <out folder> [part of a name]`.
-//! Nothing goes online.
+//! Nothing goes online. `LOOK_SET="woke.textScale=150 woke.density=compact"` draws them in another look.
 use gpui::*;
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -111,6 +111,13 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
         add(first, game, read(path), &["search"], 4000);
         add(then, game, read(path), &["search", "my-checks"], 1500);
     }
+    add("poe1-menu", Poe1, read("items/rare-body-armour-tiers.txt"), &["menu=Life"], 900);
+    add("poe2-menu", Poe2, read("poe2/HighDamageRareItem.txt"), &["menu=Damage"], 900);
+    add("poe1-groups", Poe1, read("items/rare-body-armour-tiers.txt"), &["add=maximum life", "group=Count", "add=fire res", "type=cold res"], 900);
+    add("poe1-map", Poe1, read("items/map-rare-t16-330.txt"), &["search"], 1500);
+    add("poe1-map-nightmare", Poe1, read("items/map-nightmare-330.txt"), &[], 900);
+    add("poe1-map-valdo", Poe1, read("items/map-valdo.txt"), &[], 900);
+    add("poe1-temple", Poe1, read("items/chronicle-atzoatl.txt"), &[], 900);
     let jewel = || read("items/rare-cluster-large.txt");
     add("poe1-cluster-notables", Poe1, read("pickers/poe1/cluster-large-fire.txt"), &[], 900);
     add("poe1-cluster-title", Poe1, jewel(), &["cluster"], 900);
@@ -221,6 +228,7 @@ fn main() {
     let assets = PathBuf::from(std::env::var_os("WOKE_NATIVE_ASSETS").expect("WOKE_NATIVE_ASSETS"));
     let fixtures = public.join("../../testing/fixtures");
     let kept = std::env::temp_dir().join(format!("woke-pieces-{}", std::process::id()));
+    std::fs::create_dir_all(&kept).unwrap();
     woke_panel::item_tip::set_data_root(public.clone());
     woke_panel::set_moving(false);
     let folder = public.join("data");
@@ -239,6 +247,7 @@ fn main() {
     let list: Vec<Shot> = shots(&|name| std::fs::read_to_string(fixtures.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))).into_iter().filter(|s| s.name.contains(&only)).collect();
     run(move |cx| {
         woke_ui::init(assets.as_ref(), cx);
+        woke_ui::look::set(woke_ui::look::Look::from_env(), cx);
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(980.), px(900.))))),
             titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, ..Default::default()

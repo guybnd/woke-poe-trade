@@ -1,0 +1,78 @@
+    Finished `release` profile [optimized] target(s) in 0.24s
+     Running tests\pages.rs (target\release\build\woke-signin/42647601f21920cd\out\pages-42647601f21920cd.exe)
+
+running 9 tests
+test a_game_started_later_knows ... ok
+test a_page_that_missed_it_asks_and_knows ... ok
+test an_unfinished_sign_out_is_said ... ok
+test a_slow_save_holds_nobody_up_and_no_sign_out_back ... ok
+test net_worth_and_trades_have_all_their_answers ... ok
+test a_page_with_no_window_open_hears_of_it ... ok
+test a_call_is_counted_once ... ok
+test a_reader_turned_on_later_knows ... FAILED
+test a_login_without_a_name_is_net_worths_too ... ok
+
+failures:
+
+---- a_reader_turned_on_later_knows stdout ----
+
+thread 'a_reader_turned_on_later_knows' (11184) panicked at crates\signin\tests\pages.rs:198:9:
+assertion `left == right` failed
+  left: Bool(false)
+ right: true
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    a_reader_turned_on_later_knows
+
+test result: FAILED. 8 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+
+error: test failed, to rerun pass `-p woke-signin --test pages`
+     Running tests\service.rs (target\release\build\woke-signin/db35045ab8db7f6f\out\service-db35045ab8db7f6f.exe)
+
+running 25 tests
+test offline_says_nothing_about_the_login ... ok
+test closed_just_as_the_login_came ... ok
+test an_unreadable_login_is_said_and_not_deleted ... ok
+test called_off_during_a_slow_answer ... ok
+test another_run_of_the_app_signed_in ... ok
+test signing_out_clears_everything ... ok
+test signing_in_with_the_window ... ok
+test an_old_question_after_a_fresh_sign_in ... ok
+test a_replaced_login_outlasts_a_busy_site ... ok
+test an_old_refusal_after_a_fresh_sign_in ... ok
+test a_cookie_the_site_gives ... ok
+test a_login_from_before_is_taken_up_and_left_alone ... ok
+test a_sign_out_that_could_not_finish ... ok
+test the_player_closes_it_or_it_is_called_off ... ok
+test signing_out_during_a_sign_in ... ok
+test the_login_goes_nowhere_else_and_into_no_words ... FAILED
+test two_login_cookies ... ok
+test signing_out_during_a_call_brings_nothing_back ... ok
+test a_window_left_open_closes ... ok
+test asked_again_after_closing_it ... ok
+test asked_twice_there_is_one_window ... ok
+test two_login_cookies_and_a_busy_site ... ok
+test many_refusals_ask_once ... ok
+test a_site_that_does_not_answer_us_while_the_browser_is_let_in ... ok
+test only_a_real_end_signs_out ... ok
+
+failures:
+
+---- the_login_goes_nowhere_else_and_into_no_words stdout ----
+
+thread 'the_login_goes_nowhere_else_and_into_no_words' (3632) panicked at crates\signin\tests\service.rs:400:5:
+[Changed, Changed, Window(7), Changed, Changed] Out
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    the_login_goes_nowhere_else_and_into_no_words
+
+test result: FAILED. 24 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.25s
+
+error: test failed, to rerun pass `-p woke-signin --test service`
+error: 2 targets failed:
+    `-p woke-signin --test pages`
+    `-p woke-signin --test service`

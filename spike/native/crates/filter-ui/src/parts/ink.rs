@@ -112,7 +112,7 @@ impl Render for Picker {
                 .child(ring(14.).left(relative(h as f32)).top(px(-1.)).ml(px(-7.)))
                 .on_mouse_down(MouseButton::Left, press(Grip::Hue, hue)).child(Self::follow(Grip::Hue, cx)))
             .child(div().flex().items_center().gap(px(8.)).child(div().size(px(22.)).border_1().border_color(LINE_STRONG).bg(ink(rgb(self.now))))
-                .child(well(focused).flex().items_center().h(px(24.)).w(px(92.)).px(px(6.)).child(self.field.clone())))
+                .child(well(focused).flex().items_center().h(woke_ui::look::tall(24.)).w(px(92.)).px(px(6.)).child(self.field.clone())))
     }
 }
 /// Opens the picker under `spot`. `moved` as it's dragged, `done` once it rests.

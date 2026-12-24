@@ -236,7 +236,7 @@ impl ShareBox {
         let none = o.code.as_ref().is_some_and(|s| parts_of(s).is_empty());
         let input = o.import.then(|| {
             let blank = o.field.read(cx).text().trim().is_empty();
-            let row = div().flex().items_center().gap(px(8.)).child(well(true).flex().items_center().flex_1().min_w_0().h(px(24.)).px(px(7.)).child(div().flex_1().min_w_0().overflow_hidden().child(o.field.clone())))
+            let row = div().flex().items_center().gap(px(8.)).child(well(true).flex().items_center().flex_1().min_w_0().h(woke_ui::look::tall(24.)).px(px(7.)).child(div().flex_1().min_w_0().overflow_hidden().child(o.field.clone())))
                 .child(button("read").when(blank, |d| d.opacity(0.5)).child("Read").on_click(cx.listener(|this, _, _, cx| this.read(cx))))
                 .child(ghost("open-file").relative().child(self.files.mark()).child(icon('\u{f07c}', XS)).child("Open file…").on_click(cx.listener(|this, _, _, cx| this.open_file(cx))));
             let what = o.code.as_ref().map(|s| {

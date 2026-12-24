@@ -19,6 +19,7 @@ use crate::parts::state_chip::{Choice, MODES, state_chip};
 use crate::parts::tick::tick;
 use crate::parts::on;
 use crate::pile::{self, Rect};
+use crate::parts::in_sight::in_sight;
 use gpui::{AnyElement, AnyView, App, Context, Entity, SharedString, Window, ScrollHandle, canvas, div, pattern_slash, point, prelude::*, px, relative};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -238,7 +239,7 @@ impl Priced {
         let all = self.facts.rows.len();
         let chip = |id: &'static str, only: Only, sign: char, n: usize, title: &'static str, cx: &mut Context<Self>| {
             let lit = self.only == only;
-            div().id(id).flex().items_center().gap(px(5.)).h(px(20.)).px(px(8.)).rounded(px(10.)).border_1().num(XS).cursor_pointer().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { GOLD_HI } else { DIM })
+            div().id(id).flex().items_center().gap(px(5.)).h(woke_ui::look::tall(20.)).px(px(8.)).rounded(px(10.)).border_1().num(XS).cursor_pointer().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { GOLD_HI } else { DIM })
                 .when(lit, |d| d.bg(ACCENT_SOFT)).hover(|s| s.text_color(FG)).child(icon(sign, XS)).child(n.to_string()).tooltip(tip(title)).on_click(cx.listener(move |this, _, _, cx| this.set_only(only, cx)))
         };
         div().flex().flex_none().items_center().gap(px(8.))
@@ -395,9 +396,15 @@ impl Priced {
         });
         let rows: Vec<AnyElement> = if is_open { g.rows.iter().flat_map(|i| {
             let cut = g.cuts.get(i).map(|c| self.cut(*c, s.cat, cx));
-            let row = self.row(*i, window, cx);
             let r = &self.facts.rows[*i];
-            let under = (self.picked.as_ref() == Some(&r.name)).then(|| item_card::card(&self.p, &self.rows[r.at], window, cx));
+            let open = self.picked.as_ref() == Some(&r.name);
+            // Gold's pills may take a second line.
+            let row = if open || r.segs.is_none() { self.row(*i, window, cx) } else {
+                let (this, facts, i) = (cx.entity(), self.facts.clone(), *i);
+                // Made in the same frame, so of the same page; checked all the same.
+                in_sight(ROW, move |w, cx| this.update(cx, |p, cx| if Arc::ptr_eq(&p.facts, &facts) { p.row(i, w, cx) } else { div().into_any_element() })).into_any_element()
+            };
+            let under = open.then(|| item_card::card(&self.p, &self.rows[r.at], window, cx));
             cut.into_iter().chain([row]).chain(under)
         }).collect() } else { vec![] };
         div().flex().flex_col().children(head).children(rows).into_any_element()
@@ -419,7 +426,7 @@ impl Priced {
         let gold = it.kind == "gold";
         let (sign, ink) = match r.state { State::Hidden => ('\u{f070}', DOWN), State::Always => ('\u{f08d}', UP), State::Price => ('\u{f06e}', if r.shows { DIM } else { FAINT }) };
         let (name, pinnable) = (r.name.clone(), r.pinnable);
-        let state = div().id("state").flex().flex_none().items_center().justify_center().w(px(18.)).h(px(18.)).mr(px(4.)).rounded(px(2.)).text_color(ink)
+        let state = div().id("state").flex().flex_none().items_center().justify_center().w(px(18.)).h(woke_ui::look::tall(18.)).mr(px(4.)).rounded(px(2.)).text_color(ink)
             .when(r.locked, |d| d.opacity(0.4)).when(!r.locked, |d| d.cursor_pointer().hover(|s| s.bg(PANEL_2).text_color(GOLD_HI)))
             .child(icon(sign, XS)).tooltip(tip(facts::state_tip(r))).when(!r.locked, |d| d.on_click(cx.listener({
                 let name = name.clone();
@@ -537,7 +544,7 @@ impl Priced {
         let hidden = self.pile.as_ref().map_or(0, |p| p.hidden);
         let ghosts = self.ghosts;
         let all = self.pile.as_ref().map_or(0, |p| p.drops.len()) + if ghosts { 0 } else { hidden };
-        let chip = |id: &'static str, sign: char, n: usize| div().id(id).flex().flex_none().items_center().gap(px(4.)).h(px(18.)).px(px(6.)).rounded(px(9.)).border_1().num(XS).border_color(LINE).text_color(DIM).child(icon(sign, XS)).child(n.to_string());
+        let chip = |id: &'static str, sign: char, n: usize| div().id(id).flex().flex_none().items_center().gap(px(4.)).h(woke_ui::look::tall(18.)).px(px(6.)).rounded(px(9.)).border_1().num(XS).border_color(LINE).text_color(DIM).child(icon(sign, XS)).child(n.to_string());
         let head = div().flex().flex_wrap().items_center().gap(px(4.)).pb(px(6.))
             .child(icon_button("fold", '\u{f054}', "Fold the drops preview to a strip").on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.fold("ground", cx)))))
             .child(div().label(MD).text_color(ACCENT).whitespace_nowrap().child("Drops preview"))
@@ -581,7 +588,9 @@ const TAG: f32 = 42.;
 /// The item a row's picture is of: a gem band's gem, a map kind's map.
 fn picture_name(it: &Row) -> &str { it.top.as_deref().or(it.bt.as_deref()).unwrap_or(&it.name) }
 fn c_(hex: u32) -> gpui::Rgba { c(hex) }
-fn line() -> gpui::Div { div().flex().flex_none().items_center().gap(px(8.)).px(px(2.)).py(px(1.)).min_h(px(23.)).num(SM) }
+/// How tall an item's row is.
+const ROW: f32 = 23.;
+fn line() -> gpui::Div { div().flex().flex_none().items_center().gap(px(8.)).px(px(2.)).py(px(1.)).min_h(px(ROW)).num(SM) }
 fn panel_box() -> gpui::Div { div().flex().flex_col().gap(px(6.)).mt(px(2.)).mb(px(4.)).px(px(8.)).py(px(6.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2) }
 fn chip_of(look: &Patch) -> gpui::Div {
     div().flex_none().border_1().text_color(look.text.as_ref().map_or(FG, css)).bg(look.background.as_ref().map_or(c(0), css)).border_color(look.border.as_ref().and_then(|b| b.as_ref()).map_or(NONE, css))

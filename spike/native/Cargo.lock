@@ -7403,6 +7403,7 @@ dependencies = [
  "flate2",
  "gpui",
  "gpui_platform",
+ "gpui_renderer_wgpu",
  "image",
  "serde",
  "serde_json",
@@ -7538,6 +7539,7 @@ dependencies = [
  "webview2-com",
  "windows 0.62.2",
  "woke-net",
+ "woke-settings",
 ]
 
 [[package]]

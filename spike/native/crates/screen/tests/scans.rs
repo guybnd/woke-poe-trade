@@ -51,6 +51,11 @@ fn wait(what: &str, f: impl Fn() -> bool) {
     let from = Instant::now();
     while !f() { assert!(from.elapsed() < Duration::from_secs(20), "never: {what}"); std::thread::sleep(Duration::from_millis(5)) }
 }
+#[track_caller]
+fn wait_with(what: &str, mut f: impl FnMut() -> bool) {
+    let from = Instant::now();
+    while !f() { assert!(from.elapsed() < Duration::from_secs(20), "never: {what}"); std::thread::sleep(Duration::from_millis(1)) }
+}
 fn nap(ms: u64) { std::thread::sleep(Duration::from_millis(ms)) }
 /// Our own threads still running.
 #[cfg(target_os = "linux")]
@@ -266,4 +271,53 @@ fn a_single_look_turns_into_watching() {
     d.ask("runeshape-scan-reread", json!({}));
     wait("read again", || d.count("reading") == 3);
     assert_eq!((states(&d).len(), once(&d)), (2, false));
+}
+
+/// The panel as it fades in: the first reward's start isn't there yet.
+fn fading(d: &Desk) -> Image {
+    let r = readings(d)[0]["rows"][0]["textRect"].clone();
+    let n = |k: &str, by: f64| (r[k].as_f64().unwrap() * by) as i32;
+    let (x, y, w, h) = (n("x", 1920.), n("y", 1080.), n("width", 1920.), n("height", 1080.));
+    let (mut img, from) = (combos(), combos());
+    img.fill(Rect { x, y: y - 2, w: w / 2, h: h + 4 }, Some((&from, x - w / 2 - 8, y - 2)));
+    img
+}
+fn readings(d: &Desk) -> Vec<Value> { d.said.lock().unwrap().iter().filter(|(_, d)| d["type"] == "reading").map(|(_, d)| d["reading"]["data"].clone()).collect() }
+
+#[test]
+fn a_panel_that_was_fading_in_is_read_again() {
+    let d = desk(combos(), 60_000);
+    d.ask("runeshape-scan-start", json!({}));
+    wait("a reading", || d.count("reading") == 1);
+    let whole = readings(&d)[0].clone();
+    d.show(fading(&d));
+    d.ask("runeshape-scan-stop", json!({}));
+    d.ask("runeshape-scan-start", json!({}));
+    wait("a reading", || d.count("reading") == 2);
+    assert_ne!(readings(&d)[1]["rows"][0]["text"], whole["rows"][0]["text"]);
+    // Our marks lie on it by then: they're taken off for that one look.
+    let (_marks, hides) = mark(&d, vec![Rect { x: 400, y: 600, w: 40, h: 40 }]);
+    d.show(combos());
+    wait("the right one", || d.count("reading") == 3);
+    assert_eq!((&readings(&d)[2], hides.load(Ordering::SeqCst)), (&whole, 1));
+    // Once: what changes in it later is as it is with any panel.
+    d.show(fading(&d));
+    nap(1300);
+    assert_eq!(d.count("reading"), 3);
+}
+#[test]
+fn something_new_is_read_soon() {
+    let d = desk(Image { w: 1920, h: 1080, data: vec![20; 1920 * 1080 * 4].into() }, 60_000);
+    d.ask("runeshape-scan-start", json!({}));
+    wait("looks", || d.shots() > 2);
+    let mut at = vec![];
+    d.show(combos());
+    let mut last = d.shots();
+    wait_with("a reading", || {
+        if d.shots() != last { last = d.shots(); at.push(Instant::now()) }
+        d.count("reading") == 1
+    });
+    // The look that saw it first, and the one that read it.
+    let gap = at[at.len() - 1] - at[at.len() - 2];
+    assert!(gap < Duration::from_millis(380), "{gap:?}");
 }

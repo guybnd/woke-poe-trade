@@ -14,6 +14,7 @@ use woke_price::maps::poe2::{self, Remnants, WaystoneMods};
 use woke_price::maps::settings::{Deleted, MapMods, Rating};
 use woke_price::maps::{State, strip, valdo};
 use woke_ui::text_input::Field;
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{tip, tip_frame};
 
@@ -264,7 +265,7 @@ impl Panel {
 
     /// The menu open over a strip: a rating to pick, or a profile.
     pub(crate) fn map_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let line = |id: usize, on: bool, text: SharedString| div().id(("map-menu", id)).flex().items_center().gap(px(8.)).h(px(24.)).px(px(8.)).rounded(px(2.)).cursor_pointer()
+        let line = |id: usize, on: bool, text: SharedString| div().id(("map-menu", id)).flex().items_center().gap(px(8.)).h(look::tall(24.)).px(px(8.)).rounded(px(2.)).cursor_pointer()
             .hover(|s| s.bg(ACCENT_SOFT)).child(div().w(px(12.)).when(on, |d| d.child(icon('\u{f00c}', px(11.)).text_color(GOLD)))).child(text);
         let (at, lines): (_, Vec<AnyElement>) = match self.maps.menu.as_ref()? {
             MapMenu::Rate { at, of, now } => (*at, Rating::ALL.into_iter().enumerate().map(|(i, r)| {

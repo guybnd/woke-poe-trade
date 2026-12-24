@@ -9,6 +9,7 @@ use woke_price::maps::settings::Rating;
 use woke_price::maps::valdo::{self, Row};
 use woke_price::maps::State;
 use woke_ui::text_input::{Field, FieldEvent};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
@@ -25,7 +26,7 @@ impl Panel {
             .when(!headline.is_empty(), |d| d.child(div().min_w_0().truncate().text_size(SM).font_weight(FontWeight::MEDIUM).child(headline)))
             .child(help("valdo-help", HELP)).child(chevron(open))
             .on_click(cx.listener(move |this, _, _, cx| { this.kit.maps.fold(VALDO, !open); cx.notify() }));
-        let label = |s: &'static str| div().flex_none().w(px(52.)).text_size(XS).text_color(DIM).child(s);
+        let label = |s: &'static str| div().flex_none().w(look::wide(52.)).text_size(XS).text_color(DIM).child(s);
         let mut zone = zone().child(head);
         if let Some(r) = &f.reward {
             let own = self.item.map_completion_reward.as_ref().map(|o| o.name.clone()).unwrap_or_default();
@@ -129,7 +130,7 @@ impl Panel {
         let lit = field.read(cx).is_focused(window);
         let option = |i: usize, words: String| div().id(("reward-option", i)).px(px(6.)).py(px(1.)).text_size(SM).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).child(words);
         Some(div().flex().flex_col().gap(px(2.)).pl(px(60.)).py(px(4.))
-            .child(div().h(px(22.)).px(px(6.)).body(SM).border_1().border_color(if lit { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(RAISED).child(field.clone()))
+            .child(div().h(look::tall(22.)).px(px(6.)).body(SM).border_1().border_color(if lit { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(RAISED).child(field.clone()))
             .child(option(0, "Any reward".into()).on_click(cx.listener(|this, _, _, cx| this.pick_reward(None, cx))))
             .children(self.maps.rewards.iter().enumerate().map(|(i, u)| {
                 let to = u.clone();
@@ -160,7 +161,7 @@ impl Panel {
         let hits = valdo::Strip::matches(&self.kit.maps.set(), f, &query);
         let lit = field.read(cx).is_focused(window);
         div().flex().flex_col().gap(px(2.)).pt(px(2.)).pl(px(13.))
-            .child(div().h(px(21.)).px(px(6.)).body(SM).when(!lit, |d| d.italic().border_dashed()).border_1().border_color(LINE_STRONG).rounded(px(2.)).child(field))
+            .child(div().h(look::tall(21.)).px(px(6.)).body(SM).when(!lit, |d| d.italic().border_dashed()).border_1().border_color(LINE_STRONG).rounded(px(2.)).child(field))
             .when(!query.is_empty() && hits.is_empty(), |d| d.child(div().text_size(XS).text_color(DIM).child(format!("No Valdo mod met yet matches \"{query}\". Enter adds it as typed."))))
             .children(hits.into_iter().enumerate().map(|(i, m)| div().id(("valdo-hit", i)).px(px(6.)).py(px(1.)).text_size(SM).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).child(m.clone())
                 .on_click(cx.listener(move |this, _, _, cx| this.add_valdo(&m, cx)))))

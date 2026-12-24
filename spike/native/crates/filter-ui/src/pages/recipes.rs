@@ -72,7 +72,7 @@ impl Page {
             let filter = self.p.filter.clone();
             let title = if lit { format!("Stop showing {name} (that slot is full)") } else { format!("Show {name} again") };
             let shown: String = name.chars().enumerate().map(|(i, c)| if i == 0 { c.to_ascii_uppercase() } else { c }).collect();
-            div().id(*key).flex().items_center().gap(px(5.)).h(px(22.)).px(px(8.)).rounded(px(2.)).border_1().num(XS).cursor_pointer().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { GOLD_HI } else { DIM })
+            div().id(*key).flex().items_center().gap(px(5.)).h(woke_ui::look::tall(22.)).px(px(8.)).rounded(px(2.)).border_1().num(XS).cursor_pointer().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { GOLD_HI } else { DIM })
                 .when(lit, |d| d.bg(ACCENT_SOFT)).hover(|s| s.text_color(FG)).child(div().size(px(8.)).rounded(px(2.)).bg(gpui::Rgba { r: (rgb[0] / 255.) as f32, g: (rgb[1] / 255.) as f32, b: (rgb[2] / 255.) as f32, a: 1. })).child(shown)
                 .tooltip(tip(title)).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.edit(cx, |c| {
                     let s = &mut c.presets.chaos_recipe.slots;
