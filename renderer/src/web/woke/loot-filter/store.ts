@@ -1261,7 +1261,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       }
       const text = serializeFilter(doc.value, header())
       const res = await hostRequest('filter-write', { dir: cfg().folder, name, text })
-      fileText = hash(text)
+      fileText = hash(`${name}\n${text}`)
       // A file the game hasn't listed yet: "/itemfilter" would fail with
       // "Failed to load Item Filter" until its filter list is refreshed.
       if (res?.created) notListed(name)
@@ -1446,7 +1446,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   // Another filter file in the game, from a click (the no-app copy's Use it now).
   function useFilter (name: string) {
-    MainProcess.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'paste-in-chat', text: `/itemfilter ${stem(name)}`, immediate: true } })
+    const text = `/itemfilter ${stem(name)}`
+    asked.push({ text, folder: cfg().folder, version: '', at: Date.now() })
+    MainProcess.sendEvent({ name: 'CLIENT->MAIN::user-action', payload: { action: 'paste-in-chat', text, immediate: true } })
   }
 
   // The game is on the no-app copy, not your woke filter.
@@ -1454,8 +1456,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   const reloadCommand = () => `/itemfilter ${stem(outputName(cfg()))}`
 
-  // Its name for main: lost, it goes back to waiting here instead of a note.
-  const RELOAD_LINE = 'filter-reload'
+  // Filter commands just asked for and not known lost, oldest first. A lost one
+  // is heard of within a second. One with an id goes back to waiting here when
+  // it's lost; the others get a note on screen.
+  interface Asked { id?: string, text: string, folder: string, version: string, at: number }
+  let asked: Asked[] = []
+  let reloads = 0
+  const ASKED_MS = 5000
   // What the file holds: a changed one is reloaded however soon it follows the last.
   let fileText = ''
   function sendReload () {
@@ -1463,19 +1470,34 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     // The game moves to the file as it is now.
     forgetGameFile()
     sentOver.value = gameFilter.value.name
+    const line = { id: `filter-reload:${++reloads}`, text: reloadCommand(), version: fileText }
+    const at = Date.now()
+    asked = asked.filter(a => at - a.at < ASKED_MS)
+    asked.push({ ...line, folder: cfg().folder, at })
     MainProcess.sendEvent({
       name: 'CLIENT->MAIN::user-action',
       // Right away: extra presses can't pile up and fire later, mid-fight.
-      payload: { action: 'paste-in-chat', text: reloadCommand(), immediate: true, id: RELOAD_LINE, version: fileText }
+      payload: { action: 'paste-in-chat', ...line, immediate: true }
     })
   }
 
-  // The game didn't have focus, so the command never went out: still waiting.
+  // The game didn't have focus, so the command never went out: still waiting,
+  // unless the last one that did go out brings it the file as it is now.
   const chatDropped = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
-    if (topic !== 'chat-dropped' || (data as { id?: string }).id !== RELOAD_LINE) return
-    // Another filter was picked meanwhile.
-    if ((data as { text: string }).text !== reloadCommand()) return
-    sentOver.value = null
+    if (topic !== 'chat-dropped') return
+    const { id, text } = data as { id?: string, text: string }
+    const lost = asked.find(a => a.id === id && a.text === text)
+    if (!lost) return
+    const now = Date.now()
+    asked = asked.filter(a => a !== lost && now - a.at < ASKED_MS)
+    // Another filter or folder was picked meanwhile.
+    const isMine = (a: Asked) => a.text === reloadCommand() && a.folder === cfg().folder
+    if (id == null || !isMine(lost)) return
+    const last = asked.at(-1)
+    const gotOlder = last != null && isMine(last)
+    if (gotOlder && last.version === fileText) return
+    // An older save of it did go out: the game is still on this filter.
+    if (!gotOlder) sentOver.value = null
     holdReload()
   })
   onUnmounted(() => { chatDropped.abort() })
