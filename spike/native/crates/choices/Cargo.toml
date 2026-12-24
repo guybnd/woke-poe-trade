@@ -1,0 +1,13 @@
+[package]
+name = "woke-choices"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-price = { path = "../price" }
+woke-net = { path = "../net" }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+flate2 = "1"
