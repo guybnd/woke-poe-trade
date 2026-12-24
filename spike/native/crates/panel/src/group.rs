@@ -17,8 +17,8 @@ const YELLOW: Rgba = c(0xecc94b);
 const GILDED: Rgba = c(0xb7791f);
 
 impl Panel {
-    pub(crate) fn stat_group(&mut self, g: &FilterGroup, at: usize, faded: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let mut rows = vec![cx.part(self, window, |t, w, cx| t.group_row(&g.meta, Some((g, at)), w, cx))];
+    pub(crate) fn stat_group(&mut self, g: &FilterGroup, faded: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let mut rows = vec![cx.part(self, window, |t, w, cx| t.group_row(&g.meta, Some(g), w, cx))];
         if g.expanded {
             for f in &g.stats { rows.push(cx.part(self, window, |t, w, cx| t.group_row(f, None, w, cx))) }
         }
@@ -26,12 +26,12 @@ impl Panel {
     }
 
     /// `head`: the group, on its own row.
-    fn group_row(&mut self, f: &StatFilter, head: Option<(&FilterGroup, usize)>, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn group_row(&mut self, f: &StatFilter, head: Option<&FilterGroup>, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (id, on) = (f.id, !f.disabled);
         let key = |what: &'static str| (what, id.0 as usize);
         let text = match head {
-            Some((g, _)) if g.kind == GroupKind::Not => "None of".into_any_element(),
-            Some((g, _)) if g.kind == GroupKind::One => "One of".into_any_element(),
+            Some(g) if g.kind == GroupKind::Not => "None of".into_any_element(),
+            Some(g) if g.kind == GroupKind::One => "One of".into_any_element(),
             _ => self.mod_text(f).into_any_element(),
         };
         let words = self.words_on_hover(div().id(key("words")), f, None).flex().items_center().gap(px(4.)).min_w_0().cursor_pointer()
@@ -39,9 +39,9 @@ impl Panel {
             .children(gem_icon(f))
             .when(f.not, |d| d.child(tag("not", SLATE, c(0))))
             .child(div().min_w_0().child(text));
-        let arrow = head.map(|(g, at)| div().id(key("arrow")).flex_none().pl(px(6.)).pr(px(4.)).cursor_pointer().text_color(GREY)
+        let arrow = head.map(|g| div().id(key("arrow")).flex_none().pl(px(6.)).pr(px(4.)).cursor_pointer().text_color(GREY)
             .child(icon(if g.expanded { '\u{f078}' } else { '\u{f054}' }, px(13.)))
-            .on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |p| p.open_group(at)))));
+            .on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |p| p.fold_group(id)))));
         let boxes = (f.roll.is_some() && f.option.is_none()).then(|| {
             let mut ends = div().group("boxes").relative().flex().flex_none().gap(px(1.));
             for (end, hint) in [(End2::Min, "min"), (End2::Max, "max")] {
@@ -51,7 +51,7 @@ impl Panel {
             ends.children(self.empty_boxes(f, cx))
         });
         let right = match head {
-            Some((g, _)) if g.kind == GroupKind::Mercenary => Some(links(g).into_any_element()),
+            Some(g) if g.kind == GroupKind::Mercenary => Some(links(g).into_any_element()),
             _ => boxes.map(|b| b.into_any_element()).or_else(|| self.support_choice(f, cx)),
         };
         // A skill's part in the build, or the kind of mod. A support gem and the 6-Link have none.

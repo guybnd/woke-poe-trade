@@ -781,6 +781,41 @@ mod header {
         assert_eq!(searches.load(std::sync::atomic::Ordering::Relaxed), 0);
     }
 
+    /// A group's arrow opens it and searches nothing new; its links show what is asked.
+    #[gpui::test]
+    fn a_warrants_group_opens_without_a_tick(cx: &mut TestAppContext) {
+        let text = "Item Class: Mercenary Warrants\nRarity: Normal\nMercenary Warrant\n--------\nMercenary Level: 84\nBuild: Bastion\n--------\nShield Crush\nGreater Pulverise\nGreater Fortify\nBrutality\nFaster Attacks\n--------\nDetermination\n--------\nDash";
+        let mut o = open(Game::Poe1, text, empty(), |p, _| p, cx);
+        let group = |o: &mut Open, at: usize| o.panel.read_with(o.cx, |p, _| {
+            let gs: Vec<_> = p.stats().iter().filter_map(|s| match s { woke_price::FilterOrGroup::Group(g) => Some(g), _ => None }).collect();
+            (gs[at].expanded, gs[at].meta.disabled, crate::group::gems(gs[at]))
+        });
+        let body = |o: &mut Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap());
+        let before = body(&mut o);
+        let (open, off, links) = group(&mut o, 0);
+        assert!(!open && off && !links.1 && links.0.len() == 5 && links.0.iter().all(|l| !l.asked), "{links:?}");
+        o.step("fold=Shield Crush");
+        assert_eq!((group(&mut o, 0).0, group(&mut o, 0).1), (true, true));
+        assert_eq!(body(&mut o), before);
+        o.step("fold=Shield Crush");
+        assert!(!group(&mut o, 0).0);
+        // A tick opens it, and a support's tick rings it.
+        o.step("click=Shield Crush");
+        o.step("click=Faster Attacks");
+        let (open, off, links) = group(&mut o, 0);
+        assert!(open && !off);
+        assert_eq!(links.0.iter().filter(|l| l.asked).count(), 1);
+        assert_ne!(body(&mut o), before, "the support is searched");
+        o.step("click=Faster Attacks");
+        assert!(group(&mut o, 0).2.0.iter().all(|l| !l.asked));
+        // Ctrl + Click on the group's own row leaves it alone on.
+        o.step("click=Determination");
+        o.step("only=Shield Crush");
+        let on = o.panel.read_with(o.cx, |p, _| p.stats().iter().filter(|s| !s.head().disabled).map(|s| s.head().text.clone()).collect::<Vec<_>>());
+        assert_eq!(on, ["Shield Crush"]);
+        assert_eq!((group(&mut o, 1).0, group(&mut o, 1).1), (false, true));
+    }
+
     fn on_base(o: &Open) -> bool { o.panel.read_with(o.cx, |p, _| p.preset().filters.search_relaxed.as_ref().unwrap().disabled) }
 
     fn magic_items_remember(game: Game, name: &str, group: &str, cx: &mut TestAppContext) {
@@ -983,7 +1018,7 @@ mod header {
             o.panel.update(o.cx, |p, cx| p.edit(cx, |a| a.tick(head)));
             assert_eq!(o.panel.read_with(o.cx, |p, _| first(p).expanded), open, "the box alone doesn't open it");
             if !mercenary { continue }
-            o.panel.update(o.cx, |p, cx| p.edit(cx, |a| a.open_group(0)));
+            o.panel.update(o.cx, |p, cx| p.edit(cx, |a| a.fold_group(head)));
             o.cx.run_until_parked();
             o.panel.read_with(o.cx, |p, _| {
                 let g = first(p);

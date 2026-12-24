@@ -47,7 +47,7 @@ impl Panel {
                 Line::Separator => list.push(separator().into_any_element()),
                 Line::Heading { side, slots, empty } => list.push(self.side_head(*side, *slots, *empty, cx)),
                 Line::Row { at, faded } => {
-                    if let FilterOrGroup::Group(g) = &rows[*at] { list.push(self.stat_group(g, *at, *faded, window, cx)); continue }
+                    if let FilterOrGroup::Group(g) = &rows[*at] { list.push(self.stat_group(g, *faded, window, cx)); continue }
                     list.push(self.mod_row(rows[*at].head(), *faded, window, cx));
                     if self.details && let Some(s) = self.facts.sources.get(&rows[*at].head().id) { list.push(sources(rows[*at].head(), s, *faded)) }
                 }
