@@ -127,10 +127,15 @@ export function uniqueModKind (unique: string, lines: readonly string[]): string
 }
 
 const KINDED = `(?:Foulborn )?(?:${[...MOD_KEYED_UNIQUES, ...FORBIDDEN_JEWELS, SCREAMS].join('|')})`
-const KINDED_KEY = new RegExp(`^(${KINDED} [^|]+)(\\|.+)?$`)
-const KINDED_LABEL = new RegExp(`^(${KINDED}) \\(.+\\)$`)
+// PoE 1's Wombgifts, kept apart by level the same way ("Ancient Wombgift|Level 40+").
+const WOMBGIFT = '(?:Mysterious|Lavish|Provisioning|Ancient) Wombgift'
+const KINDED_KEY = new RegExp(`^(${KINDED} [^|]+|${WOMBGIFT})(\\|.+)?$`)
+const KINDED_LABEL = new RegExp(`^(${KINDED}|${WOMBGIFT}) \\(.+\\)$`)
 
-// Net worth's key for one of these uniques (valuation.ts itemKey) without its
+const WOMBGIFT_KEY = new RegExp(`^${WOMBGIFT}$`)
+export const isWombgiftKey = (key: string): boolean => WOMBGIFT_KEY.test(key)
+
+// Net worth's key for one of these (valuation.ts itemKey) without its
 // kind: how reads before 2026-12-23 kept every kind, and how one whose mod is
 // unread (unidentified) is still kept. null: the key of anything else.
 export function kindlessKey (key: string): string | null {
