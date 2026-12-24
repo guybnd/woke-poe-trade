@@ -337,7 +337,7 @@ fn main() {
                 let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None, book: None };
                 let public = public.clone();
                 let there = kept.join(format!("game-{tag}"));
-                let (disk, reload): (_, Option<Reload>) = if in_game { (Disk::for_game(&there, game, there.join("filters")), Some(Rc::new(|_, _| {}))) } else { (Disk::new(&kept, game), None) };
+                let (disk, reload): (_, Option<Reload>) = if in_game { let _ = std::fs::create_dir_all(there.join("filters")); (Disk::for_game(&there, game, there.join("filters")), Some(Rc::new(|_, _| {}))) } else { (Disk::new(&kept, game), None) };
                 let read = data.clone();
                 let (editor, card) = win.update(cx, |_, w, cx| {
                     w.resize(full);

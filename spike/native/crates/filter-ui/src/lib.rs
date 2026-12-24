@@ -50,11 +50,11 @@ mod window;
 
 pub use card::{CardEvent, ItemCard};
 pub use follow::Back;
-pub use in_game::{GameFilter, game_filter};
+pub use in_game::{GameFilter, GameRun, game_filter};
 pub use model::{Filter, FilterEvent};
 pub use ladder::LEVEL_SHORT;
 pub use notes::{DockNote, DockReload};
-pub use store::{Disk, Market, keep_written};
+pub use store::{Disk, Market, app_version, keep_written};
 pub use window::{Editor, EditorEvent, SIZE};
 pub use footer::woke_reload::Reload;
 pub use woke_loot::LEVEL_NAMES;

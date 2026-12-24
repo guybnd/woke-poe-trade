@@ -115,17 +115,18 @@ impl Filter {
                 let t = words.await;
                 let _ = this.update(cx, |f: &mut Filter, _| f.texts = Arc::new(t));
             }).detach();
-            let load = cx.background_spawn(async move { Tables::load(&public, game).map(|t| { let s = store::read(&from, &t); (Arc::new(t), s, serde_json::from_value(from.read("folds.json")).unwrap_or_default()) }) });
+            let load = cx.background_spawn(async move { Tables::load(&public, game).map(|t| { let s = store::read(&from, &t); (Arc::new(t), s, serde_json::from_value(from.read("folds.json")).unwrap_or_default(), from.read("new-filters.json")) }) });
             cx.spawn(async move |this, cx| {
                 let done = load.await;
                 let _ = this.update(cx, |f: &mut Filter, cx| {
                     match done {
-                        Ok((t, s, shut)) => {
+                        Ok((t, s, shut, made)) => {
                             f.shut = shut;
                             f.tables = Some(t);
                             (f.cfg, f.profiles, f.timeline, f.saves, f.hold) = (s.cfg, s.profiles, s.timeline, s.saves, s.hold);
                             f.market = f.market.clone().heeding(&f.cfg);
                             f.opened();
+                            f.start_in_game(made, cx);
                             f.rebuild(cx);
                         }
                         Err(e) => f.error = Some(format!("The filter's tables didn't load: {e}").into()),
@@ -195,7 +196,7 @@ impl Filter {
     /// Prices that wait for your answer (the Price updates tab's count).
     pub fn waiting(&self) -> usize { self.built.as_ref().map_or(0, |b| b.review.iter().filter(|m| !m.kept && m.snoozed.is_none()).count()) }
     /// Where the filter's sounds are read from.
-    pub fn sounds(&self) -> sound::Places { sound::Places { public: self.public.clone(), folder: self.folder(), poe2: self.poe2() } }
+    pub fn sounds(&self) -> sound::Places { sound::Places { public: self.public.clone(), folder: self.folder(), home: self.disk.home(), poe2: self.poe2() } }
     pub fn last_save(&self) -> Option<LastSave> { store::last_save(&self.cfg.rest) }
     /// Unsaved changes: yours only, never new prices.
     pub fn dirty(&self) -> bool {
@@ -205,6 +206,10 @@ impl Filter {
             None => self.first.1 != self.cfg.level || history::changed_since(&self.first.0, &self.part, self.game),
         }
     }
+    /// The saved filter was written with what the app shipped before.
+    fn new_defaults(&self) -> bool { self.last_save().zip(self.tables.as_ref()).is_some_and(|(s, t)| s.defaults.as_ref() != Some(&t.stamp)) }
+    /// They wait for changes of yours to be saved.
+    pub(crate) fn update_waits(&self) -> bool { self.new_defaults() && self.dirty() }
     /// The same, Strictness aside.
     pub(crate) fn edited(&self) -> bool {
         self.ready() && history::changed_since(&self.last_save().map_or_else(|| self.first.0.clone(), |s| s.settings), &self.part, self.game)
@@ -336,6 +341,7 @@ impl Filter {
         let said = std::mem::replace(&mut self.said_mine, true);
         self.set_level(next, cx);
         self.said_mine = said;
+        self.game_side.by_key = true;
         self.save(cx);
         (format!("Loot filter: {}{}{}", LEVEL_NAMES[next], if auto.on && !paused { " · auto strictness paused" } else { "" }, if edits { ". Your unsaved edits were saved with it." } else { "" }), Some((level, paused)))
     }
@@ -477,7 +483,7 @@ impl Filter {
         let Some(t) = self.tables.clone().filter(|_| !self.saving) else { return };
         self.saving = true;
         let (mut cfg, market, hold, disk) = (self.cfg.clone(), self.market.clone(), self.hold.clone(), self.disk.clone());
-        let (from, name) = (cfg.level, level::copy_name(&self.file()));
+        let (from, name, public) = (cfg.level, level::copy_name(&self.file()), self.public.clone());
         cfg.level = level.min(from);
         let mut copied = Copied { name: name.clone(), level: cfg.level, no_start: market.start.is_some(), created: false };
         let job = cx.background_spawn(async move {
@@ -488,7 +494,8 @@ impl Filter {
                 prices_at: market.at.filter(|_| market.prices.is_some()), league_start: market.start.is_some(),
             });
             let text = store::checked(&b).map_err(|e| format!("the game would reject it: {e}"))?;
-            store::write_filter(&disk, &name, &text, false).map_err(|e| e.to_string())
+            if disk.in_game() { let _ = sound::install_all(&public, &disk.filters(), &b.doc); }
+            store::write_filter(&disk, &name, &text, None).map_err(|e| e.to_string())
         });
         cx.spawn(async move |this, cx| {
             let done = job.await;
@@ -611,7 +618,7 @@ impl Filter {
         let v = self.profiles.config.clone();
         self.write_later("settings.json", move || v.to_string(), cx);
     }
-    fn write_later(&self, name: &str, text: impl FnOnce() -> String + Send + 'static, cx: &mut Context<Self>) {
+    pub(crate) fn write_later(&self, name: &str, text: impl FnOnce() -> String + Send + 'static, cx: &mut Context<Self>) {
         let turn = self.disk.turn(name);
         let job = cx.background_spawn(async move { turn.write(&text()) });
         cx.spawn(async move |this, cx| {
@@ -660,6 +667,9 @@ impl Filter {
             self.keep_hold(cx);
         }
         self.built = Some(Arc::new(built));
+        // An update's new defaults reach a saved filter by themselves, as prices do, with those in.
+        let priced = !self.currency().on || self.market.prices.is_some() && !Filter::too_old(self.market.at);
+        if self.save_next.is_none() && priced && !self.rejected && self.new_defaults() && !self.dirty() { self.save_next = Some(false) }
         if self.save_next.is_some() { self.write(cx) }
         cx.notify();
     }
@@ -671,14 +681,24 @@ impl Filter {
             settings: self.part.clone(), level: self.cfg.level,
             step: self.timeline.at.checked_sub(1).map_or(0., |i| self.timeline.steps[i].ts),
             prices_at: self.market.at.filter(|_| self.market.prices.is_some()), league: Some(self.market.league.clone()).filter(|l| !l.is_empty()),
+            defaults: self.tables.as_ref().map(|t| t.stamp.clone()),
         };
+        let why = self.last_save().zip(save.defaults.as_deref()).map(|(s, stamp)| store::Why::since(&s, stamp, save.prices_at)).unwrap_or_default();
         let level = save.level;
-        let (profile, keep) = (self.profiles.active(), self.runs_on(asked));
-        let job = cx.background_spawn(async move { store::write_filter(&disk, &name, &store::checked(&b).map_err(|e| format!("the game would reject it: {e}"))?, keep).map_err(|e| e.to_string()) });
+        let (profile, keep) = (self.profiles.active(), self.runs_on(asked).then_some(why));
+        let public = self.public.clone();
+        let job = cx.background_spawn(async move {
+            let text = store::checked(&b).map_err(|e| format!("the game would reject it: {e}"))?;
+            // Its sounds go first, so the game finds them.
+            let silent = disk.in_game() && disk.filters().is_dir() && sound::install_all(&public, &disk.filters(), &b.doc).is_err();
+            store::write_filter(&disk, &name, &text, keep).map(|new| (new, silent)).map_err(|e| e.to_string())
+        });
         cx.spawn(async move |this, cx| {
             let done = job.await;
             let _ = this.update(cx, |f, cx| {
                 if asked { f.saving = false }
+                if matches!(done, Ok((_, true))) { cx.emit(FilterEvent::Toast("Couldn't copy the sound files into your filter folder, so those rules will be silent.".into())) }
+                let done = done.map(|d| d.0);
                 match done {
                     Ok(new) if f.profiles.active() == profile => {
                         if history::put_save(&mut f.saves, &save.settings, f.game, store::now()) { f.keep_history(cx) }
@@ -691,6 +711,7 @@ impl Filter {
                     Ok(_) => {}
                     Err(e) => { f.error = Some(format!("Not saved, {e}").into()); if level == f.cfg.level { f.switched(false, asked, cx) } }
                 }
+                if asked { f.game_side.by_key = false }
                 cx.notify();
             });
         }).detach();
