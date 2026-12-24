@@ -27,6 +27,14 @@ export function tellBox (name: string, on: boolean): void {
 export function tellFilePick (): void {
   (window as { wokeTell?: (what: object) => void }).wokeTell?.({ pickedFile: true })
 }
+/** What was heard so far (heard.ts), for the page after this one: the app keeps
+ *  it when the browser itself ends, and says when the app started. */
+export function tellHeard (heard: string): void {
+  (window as { wokeTell?: (what: object) => void }).wokeTell?.({ heard })
+}
+export function heardBefore (): string | undefined {
+  return (globalThis as { wokeHeard?: string }).wokeHeard
+}
 // What's new's Show me on a window the native app draws: the app opens it on
 // the spot. False: the page's own window does.
 export function showMeNatively (wmType: string, spot?: string): boolean {

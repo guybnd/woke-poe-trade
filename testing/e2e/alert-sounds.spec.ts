@@ -43,7 +43,11 @@ async function listen (page: Page, late = 0) {
       createOscillator () {
         const o = super.createOscillator()
         const start = o.start.bind(o)
-        o.start = (at) => { w.tap.freqs.push(o.frequency.value); start(at) }
+        o.start = (at) => {
+          w.tap.freqs.push(o.frequency.value)
+          ;(window as unknown as { wokeNote?: (freq: number) => void }).wokeNote?.(o.frequency.value)
+          start(at)
+        }
         return o
       }
     }
@@ -122,6 +126,87 @@ for (const game of ['poe1', 'poe2'] as const) {
     await page.waitForTimeout(1500)
     expect((await heard(page)).freqs).toEqual([])
   })
+}
+
+// A page that ends and comes back, with a line written at some moment around its
+// start: announced once, whichever page was there. Every 100 ms with
+// WOKE_EVERY_STEP=1, else a few; the start itself falls on other parts of the
+// second each time.
+const steps = (from: number, to: number) => {
+  const all = Array.from({ length: (to - from) / 100 + 1 }, (_, i) => from + i * 100)
+  return process.env.WOKE_EVERY_STEP ? all : all.filter((_, i) => i % 5 === 0)
+}
+type Ends = 'reload' | 'crash' | 'browser'
+async function acrossStarts (page: Page, app: FakeApp, ends: Ends, at: number[], freq: number, write: (i: number) => string, shown: (i: number) => Promise<void>) {
+  const notes: number[] = []
+  await page.exposeFunction('wokeNote', (f: number) => { if (f === freq) notes.push(f) })
+  let kept: string | undefined
+  if (ends === 'browser') {
+    // As the native app does when its browser ends: the page's own storage is
+    // gone, and the next one is handed what the last one told.
+    await page.exposeFunction('wokeKeeps', (what: { heard?: string }) => { kept = what.heard ?? kept })
+  }
+  const wrong: string[] = []
+  const comesBack = () => page.addInitScript((text) => {
+    const w = window as unknown as { wokeHeard?: string, wokeKeeps: (what: object) => void }
+    sessionStorage.clear()
+    Object.defineProperty(w, 'wokeHeard', { get: () => text, set: () => {}, configurable: true })
+    let tell: ((what: object) => void) | undefined
+    Object.defineProperty(w, 'wokeTell', { get: () => (what: object) => { w.wokeKeeps(what); tell?.(what) }, set: (t) => { tell = t }, configurable: true })
+  }, kept)
+  if (ends === 'browser') {
+    // One that tells, first.
+    await comesBack()
+    await page.reload()
+    await expect.poll(() => kept).toBeTruthy()
+    await page.waitForTimeout(1500)
+  }
+  for (const [i, step] of at.entries()) {
+    const end = Math.ceil(Date.now() / 1000) * 1000 + 2000 + (i * 370) % 1000
+    const before = notes.length
+    const line = (async () => {
+      await new Promise(resolve => setTimeout(resolve, end + step - Date.now()))
+      app.appendClientLog([write(i)])
+    })()
+    await new Promise(resolve => setTimeout(resolve, end - Date.now()))
+    if (ends === 'crash') {
+      // The page is gone at once and the app waits a second or two before it
+      // loads it again, in the same window: what it stored is still there. (Playwright
+      // can't go on with a page that really crashed; page-crash.mjs shows that
+      // the storage survives a real one.)
+      const url = page.url()
+      await page.goto('about:blank')
+      await new Promise(resolve => setTimeout(resolve, 2000))
+      page.goto(url, { waitUntil: 'commit' }).catch(() => {})
+    }
+    // What it told until now: a line in its last moments may still be on its way.
+    if (ends === 'browser') await comesBack()
+    if (ends !== 'crash') await page.reload({ waitUntil: 'commit' })
+    await line
+    await expect.poll(() => notes.length, { timeout: 15_000 }).toBeGreaterThan(before).catch(() => {})
+    await page.waitForTimeout(900)
+    if (notes.length !== before + 1) wrong.push(`written ${step} ms from the end, ${end % 1000} into the second: ${notes.length - before} times`)
+    else await shown(i)
+  }
+  expect(wrong).toEqual([])
+}
+for (const game of ['poe1', 'poe2'] as const) {
+  for (const [ends, name, at] of [
+    ['reload', 'loads again', steps(-1500, 2000)],
+    ['crash', 'crashed', steps(-1500, 3000)],
+    ['browser', 'comes back in a new browser', steps(-1500, 2000)]
+  ] as Array<[Ends, string, number[]]>) {
+    test(`${game}: a whisper around the moment the page ${name} is heard once`, async ({ overlay, page, fakeApp }) => {
+      test.setTimeout(60_000 + at.length * 25_000)
+      clear(fakeApp.opts.userData)
+      await listen(page)
+      await overlay.boot({ game, widgets: [{ wmType: 'woke-trade', ping: true }] })
+      await expect.poll(() => fakeApp.logFollowed).toBe(true)
+      await page.waitForTimeout(1500)
+      await acrossStarts(page, fakeApp, ends, at, 660, i => whisper(`Buyer_${i}`, game),
+        i => expect(overlay.shelfLines('trade').first()).toContainText(`Buyer_${i}`))
+    })
+  }
 }
 
 // A live search, with a made-up results page in the trade site's place: the
@@ -216,6 +301,22 @@ test('a big card drawn while the page loads is heard and shown, once', async ({ 
   await page.waitForTimeout(3000)
   expect((await heard(page)).freqs).toEqual([660, 880, 1320])
 })
+
+for (const [ends, name, at] of [
+  ['reload', 'loads again', steps(-1500, 2000)],
+  ['crash', 'crashed', steps(-1500, 3000)],
+  ['browser', 'comes back in a new browser', steps(-1500, 2000)]
+] as Array<[Ends, string, number[]]>) {
+  test(`a big card around the moment the page ${name} is heard once`, async ({ overlay, page, fakeApp }) => {
+    test.setTimeout(60_000 + at.length * 25_000)
+    await listen(page)
+    await overlay.boot({ patch: tracker })
+    await expect.poll(() => fakeApp.logFollowed).toBe(true)
+    await page.waitForTimeout(1500)
+    // Its first note.
+    await acrossStarts(page, fakeApp, ends, at, 660, () => card('The Doctor'), async () => {})
+  })
+}
 
 // What the browser does with notes given to a sound that isn't running yet, as
 // the tools did before: they wait for its clock, so they come late and aren't lost.

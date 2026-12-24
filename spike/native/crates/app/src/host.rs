@@ -16,6 +16,7 @@ use std::time::Duration;
 use woke_background::{Background, PcClock, Signed};
 use woke_core::Game;
 use woke_net::Client;
+use woke_setup::held::Held;
 use woke_pages::log::Goes;
 use woke_pages::{Pages, Part, Said, Watched};
 use woke_pob::Pob;
@@ -91,11 +92,13 @@ pub struct Host {
     /// The settings as the native windows last had them all: what they change is told from these.
     had: Mutex<Arc<Value>>,
     /// And as the setup window has them, while it's open.
-    setup_has: Mutex<Option<SetupHas>>,
+    setup_has: Mutex<Option<Held>>,
     /// The setup window, while it's open.
     window: Mutex<Option<Browser>>,
     /// Nothing is asked of the internet, for tests.
     offline: bool,
+    /// Which alerts you heard, over a new browser and the other game.
+    heard: woke_pages::Heard,
     ui: ThreadId,
 }
 /// What goes with the game that runs. Made when a page first asks.
@@ -215,10 +218,6 @@ impl woke_setup::Desk for Ours {
     fn set_opens_at_login(&self, on: bool) { updates::set_opens_at_login(on) }
 }
 
-/// The setup window works on a copy too. Before each save it asks for the settings as they
-/// are (`config-fresh`) and puts what was picked there into those: so what it changed is told
-/// from that answer, whatever it heard meanwhile.
-struct SetupHas { fresh: Arc<Value>, told: Arc<Value> }
 impl Host {
     /// For what else has news for the overlay.
     pub fn teller(&self) -> UnboundedSender<Word> { self.tell.clone() }
@@ -245,7 +244,7 @@ impl Host {
         crate::performance::watch();
         if bring_over {
             today(&setup, &tell);
-            if let Some(said) = woke_setup::poe_re::once(&paths::kept(), woke_setup::windows::source) { let _ = tell.unbounded_send(Word::Log(said)); }
+            for said in woke_setup::poe_re::once(&paths::kept(), woke_setup::windows::source) { let _ = tell.unbounded_send(Word::Log(said)); }
         }
         if let Some(script) = woke_setup::poe_re::script(&paths::kept()) { woke_pages::sites::start_with(script) }
         // Until a game's window is there: the one picked, else the last one played. Setup is for it.
@@ -255,7 +254,7 @@ impl Host {
         let read = setup.clone();
         let switches = move || { read.wait_for_prefs(); let p = read.prefs(); (p.auto_update, p.update_while_playing) };
         updates::start((prefs.auto_update, prefs.update_while_playing), switches, move |name, payload| open.say(&woke_pages::event(name, payload)), tell.clone());
-        let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), had: Mutex::default(), setup_has: Mutex::default(), window: Mutex::default(), offline, ui });
+        let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), had: Mutex::default(), setup_has: Mutex::default(), window: Mutex::default(), offline, heard: woke_pages::Heard::new(), ui });
         let _ = own.set(Arc::downgrade(&host));
         host
     }
@@ -293,19 +292,13 @@ impl Host {
         // Held while it's said, so that it hears of two changes in their order.
         let mut held = lock(&self.setup_has);
         let Some(has) = held.as_mut() else { return };
-        let now = self.setup.settings();
-        if *now != *has.told { self.say_setup(&now.to_string()) }
-        has.told = now;
+        if let Some(now) = has.news(&self.setup.settings()) { self.say_setup(&now) }
     }
     fn say_setup(&self, contents: &str) { if let Some(m) = &*lock(&self.mouths.setup) { m.say(woke_pages::tell::changed(contents)) } }
     /// The setup window saved.
     fn setup_saved(&self, value: Value, text: &str, quiet: bool) {
         let mut held = lock(&self.setup_has);
-        let fresh = held.as_ref().map_or_else(|| self.setup.settings(), |h| h.fresh.clone());
-        let now = self.setup.save_since(&fresh, &value);
-        // Its own words come back to it, unless there is more to tell: then all of it.
-        if *now != value { self.say_setup(&now.to_string()) } else if !quiet { self.say_setup(text) }
-        *held = Some(SetupHas { fresh: Arc::new(value), told: now });
+        if let Some(back) = held.get_or_insert_with(|| Held::new(self.setup.settings())).saved(&self.setup, value, text, quiet) { self.say_setup(&back) }
         drop(held);
         if !quiet { self.mouths.tabs.changed(&self.setup) }
     }
@@ -435,7 +428,7 @@ impl Host {
         };
         let pages = Pages::new(woke_pages::Options {
             page: paths::page(), kept: paths::kept(), poe2, version: updates::version(), http: client, desk: Arc::new(woke_pages::desk::Windows),
-            config: Arc::new(config), ask_about_crashes: Box::new(move || prefs.prefs().crash_prompt), log: Some(crate::faults::log()), perf: Some(crate::performance::all()),
+            config: Arc::new(config), ask_about_crashes: Box::new(move || prefs.prefs().crash_prompt), log: Some(crate::faults::log()), perf: Some(crate::performance::all()), heard: self.heard.clone(),
         }, Arc::new(say));
         for p in parts { pages.join(p.clone()) }
         pages
@@ -469,18 +462,16 @@ impl Host {
         // Its league list. The first setup is before any game, so there may be no client yet.
         let client = client.or_else(|| if self.offline { None } else { crate::overlay::client(poe2).inspect_err(|e| { let _ = self.tell.unbounded_send(Word::Log(format!("setup: {e}"))); }).ok() });
         let own = Arc::downgrade(self);
-        let fresh = {
+        let saves = {
             let own = own.clone();
-            move |v: &Value| if let Some(now) = v.as_str().and_then(woke_setup::files::parse)
-                && let Some(host) = own.upgrade()
-                && let Some(has) = lock(&host.setup_has).as_mut() { has.fresh = Arc::new(now) }
+            move |answer: Option<&Value>| if let Some(host) = own.upgrade() && let Some(has) = lock(&host.setup_has).as_mut() { has.begins(answer) }
         };
-        let parts: [Arc<dyn Part>; 1] = [Arc::new(Watched { part: Present(own.clone()), op: "config-fresh", look: fresh })];
+        let parts: [Arc<dyn Part>; 1] = [Arc::new(Watched { part: Present(own.clone()), op: "config-fresh", look: saves })];
         let contents = move || {
             let Some(host) = own.upgrade() else { return kept.settings().to_string() };
             let mut held = lock(&host.setup_has);
             let now = kept.settings();
-            *held = Some(SetupHas { fresh: now.clone(), told: now.clone() });
+            *held = Some(Held::new(now.clone()));
             now.to_string()
         };
         let pages = self.pages(poe2, client, contents, &parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
@@ -549,12 +540,21 @@ fn today(setup: &Setup, tell: &UnboundedSender<Word>) {
     // What a build from before the settings pages had set, also after a start that was cut short.
     woke_setup::catch_up::older(&kept);
     let note = || if let Some(n) = woke_setup::catch_up::note(&kept) { let _ = tell.unbounded_send(Word::Log(format!("{} {}", n.short, n.long.replace('\n', " ")))); };
+    // A filter from before today's could come over, or with a new player's settings gone wrong.
+    let filters = || {
+        let tables = |g| woke_loot::GameTables::load(paths::data().parent()?, g).ok();
+        for said in woke_setup::filter_again::once(&kept, woke_setup::windows::source, tables) { let _ = tell.unbounded_send(Word::Log(said)); }
+    };
     let Some((said, over)) = first else {
         // Used before it could take everything over: once, what is missing here.
-        let Some(added) = woke_setup::catch_up::once(&kept, woke_setup::windows::source) else { return };
+        let Some(added) = woke_setup::catch_up::once(&kept, woke_setup::windows::source) else {
+            filters();
+            return;
+        };
         let leagues = days(&added.days);
         let left = if added.left.is_empty() { String::new() } else { format!("; couldn't read or write now: {}", added.left.join(", ")) };
         let _ = tell.unbounded_send(Word::Log(format!("Added from the app you had: {} files, {} entries, {leagues} leagues' daily prices{left}", added.files, added.entries)));
+        filters();
         note();
         return;
     };
@@ -563,5 +563,6 @@ fn today(setup: &Setup, tell: &UnboundedSender<Word>) {
         woke_setup::catch_up::done(&kept);
     }
     let _ = tell.unbounded_send(Word::Log(said));
+    filters();
     note();
 }

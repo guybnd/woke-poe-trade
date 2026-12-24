@@ -66,6 +66,25 @@ test('PoE 1: the card\'s Runs button opens Past runs, Splits opens Splits', asyn
   await overlay.snap('poe1 runs from the card')
 })
 
+for (const game of ['poe1', 'poe2'] as const) {
+  // The campaign icon has the time, so the strip isn't there: this opened nothing.
+  test(`${game}: opened from All tools beside the campaign icon, the run timer shows its splits`, async ({ overlay }) => {
+    await overlay.boot({ game, widgets: [CAMPAIGN, { ...RUN_TIMER, wmWants: 'hide' as const }], overlayActive: true })
+    if (game === 'poe1') await overlay.replayLog('client-logs/campaign-act1.txt')
+    else await overlay.log([...enter('poe2', T0, 'G1_1', 'The Riverbank'), ...enter('poe2', T0 + MIN, 'G1_2', 'Clearfell')])
+    await expect(overlay.dockIcon('campaign')).toBeVisible()
+    const timer = overlay.widget('woke-run-timer')
+    for (let i = 0; i < 2; i++) {
+      await overlay.widget('menu').getByRole('button', { name: 'All tools' }).click()
+      await overlay.page.locator('[data-w-popup]').getByRole('button', { name: /Run timer/ }).first().click()
+      await expect(timer.getByRole('tab', { name: 'Splits' })).toBeVisible()
+      await overlay.page.waitForTimeout(700)
+      await timer.getByRole('button', { name: 'Hide', exact: true }).first().click()
+      await expect.poll(() => overlay.savedWidget('woke-run-timer').wmWants).toBe('hide')
+    }
+  })
+}
+
 test('PoE 1: no run going, the card shows your best and Runs', async ({ overlay }) => {
   await overlay.boot({ widgets: [CAMPAIGN, { ...RUN_TIMER, history: [finished(T0, POE1_ACTS, false)] }], overlayActive: true })
   await overlay.replayLog('client-logs/campaign-act1.txt')

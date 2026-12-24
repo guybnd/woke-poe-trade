@@ -25,7 +25,7 @@ const SPARE_MS = 5000
 
 // Held here so none is cleaned up before it has played.
 const open = new Set<AudioContext>()
-const waiting = new Map<string, Promise<boolean>>()
+const waiting = new Map<string, { playing: Promise<boolean>, starts: Array<() => void> }>()
 
 function shut (ctx: AudioContext) {
   // Each holds an audio thread until it's closed.
@@ -72,7 +72,7 @@ function playNotes (ctx: AudioContext, notes: Note[]): Promise<boolean> {
   })
 }
 
-async function play (name: string, notes: Note[], started: () => void): Promise<boolean> {
+async function play (name: string, notes: Note[], started: (plays: boolean) => void): Promise<boolean> {
   const tried: Array<AudioContext | null> = []
   let retry: ReturnType<typeof setTimeout> | undefined
   let giveUp: ReturnType<typeof setTimeout> | undefined
@@ -83,7 +83,7 @@ async function play (name: string, notes: Note[], started: () => void): Promise<
   })
   clearTimeout(retry)
   clearTimeout(giveUp)
-  started()
+  started(ctx != null)
   const states = tried.map(c => c?.state ?? 'none').join(', ')
   for (const other of tried) if (other && other !== ctx) shut(other)
   if (!ctx) {
@@ -99,11 +99,18 @@ async function play (name: string, notes: Note[], started: () => void): Promise<
 }
 
 // The same alert again while the first still waits for the sound to start is one
-// sound. Answers whether it played.
-export function playAlert (name: string, notes: Note[]): Promise<boolean> {
+// sound. `onStart`: its first note plays now. Answers whether it played.
+export function playAlert (name: string, notes: Note[], onStart?: () => void): Promise<boolean> {
   const same = waiting.get(name)
-  if (same) return same
-  const playing = play(name, notes, () => { waiting.delete(name) })
-  waiting.set(name, playing)
+  if (same) {
+    if (onStart) same.starts.push(onStart)
+    return same.playing
+  }
+  const starts = onStart ? [onStart] : []
+  const playing = play(name, notes, (plays) => {
+    waiting.delete(name)
+    if (plays) for (const start of starts) start()
+  })
+  waiting.set(name, { playing, starts })
   return playing
 }

@@ -56,7 +56,7 @@ fn main() {
             let http = Client::with(ClientOptions::default(), Box::new(made.clone()), Box::new(SystemClock::default()));
             let pages = Pages::new(Options {
                 page: kept.into(), kept: kept.into(), poe2: m["poe2"] == true, version: "1.330.47".into(), http: Some(http), desk: Arc::new(made.clone()),
-                config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| true), log: None, perf: None,
+                config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| true), log: None, perf: None, heard: Default::default(),
             }, Arc::new(|_| {}));
             now = Some((kept.into(), made, pages));
             println!("{{}}");
