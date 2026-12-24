@@ -241,13 +241,29 @@ impl Prefs {
         let _ = write_atomic(&self.file, &serde_json::to_string_pretty(p).expect("preferences are JSON"));
     }
 
-    /// As the file has them now, when it can be read: the stash reader's
-    /// switches change there without us.
-    fn reader_now(&self, p: &mut AppPrefs) {
-        let Some(saved) = read_text(&self.file).ok().and_then(|t| crate::files::parse(&t)) else { return };
+    /// As the file has them now: the stash reader's switches change there
+    /// without us. An error when it is there and can't be read, or isn't whole,
+    /// after `waits` too: what we knew may be old, so nothing is saved from it.
+    /// A file that is gone has nothing newer.
+    fn reader_now(&self, p: &mut AppPrefs, waits: &[u64]) -> Result<(), String> {
+        let read = || match read_text(&self.file) {
+            Ok(t) => crate::files::parse(&t).ok_or_else(|| "it is damaged".to_string()),
+            Err(e) if e.missing() => Ok(Value::Null),
+            Err(e) => Err(e.said),
+        };
+        let mut saved = read();
+        for ms in waits {
+            if saved.is_ok() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(*ms));
+            saved = read();
+        }
+        let saved = saved.map_err(|why| format!("Nothing was changed: the app's own settings file (woke-app.json) can't be read right now. Try again. ({why})"))?;
         if saved["stashReaderChosen"].is_boolean() {
             p.with_reader_of(AppPrefs::of_file(&saved, &self.file.with_file_name("config.json")).0);
         }
+        Ok(())
     }
 
     /// The file is another one now: read it again.
@@ -270,7 +286,8 @@ impl Prefs {
         let _file = woke_prefs_lock::hold();
         let mut p = self.loaded(&mut s);
         if s.unsaved.is_none() {
-            self.reader_now(&mut p);
+            // Only shown: as last known, when it can't be read.
+            let _ = self.reader_now(&mut p, &[]);
             s.now = Some(p.clone());
         }
         p
@@ -285,13 +302,13 @@ impl Prefs {
     }
 
     /// Changes some of them, by their names in the file. Anything else in
-    /// `patch`, or of the wrong kind, is left out.
-    pub fn set(&self, patch: &Value) -> AppPrefs {
+    /// `patch`, or of the wrong kind, is left out. An error: nothing changed.
+    pub fn set(&self, patch: &Value) -> Result<AppPrefs, String> {
         let mut s = self.state.lock().unwrap();
         let _file = woke_prefs_lock::hold();
         let mut from = self.loaded(&mut s);
         if s.unsaved.is_none() {
-            self.reader_now(&mut from);
+            self.reader_now(&mut from, SHORT_WAITS)?;
         }
         let mut next = from.patched(patch);
         if let Some(held) = &mut s.unsaved {
@@ -309,7 +326,7 @@ impl Prefs {
         if s.unsaved.is_none() {
             self.save(&next);
         }
-        next
+        Ok(next)
     }
 
     /// Waits a little for a file that couldn't be read at the start (about 3 s

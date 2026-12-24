@@ -19,7 +19,7 @@ impl Desk for Player {
     fn rights(&self) -> Rights { admin::rights() }
     fn can_restart(&self) -> bool { true }
     fn always(&self) -> bool { match &self.running { Some((s, _)) => s.prefs(), None => Prefs::new(&paths::kept()).get() }.always_admin }
-    fn set_always(&self, on: bool) { if let Some((s, _)) = &self.running { s.change_prefs(&json!({ "alwaysAdmin": on })); } }
+    fn set_always(&self, on: bool) { if let Some((s, _)) = &self.running { let _ = s.change_prefs(&json!({ "alwaysAdmin": on })); } }
     fn ask(&self, always: bool) -> Answer { admin::ask(always) }
     fn tell(&self, words: &str) { admin::tell(words) }
     fn start(&self) -> Started {
