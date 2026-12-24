@@ -7592,6 +7592,7 @@ dependencies = [
  "woke-net",
  "woke-price",
  "woke-settings",
+ "woke-web",
 ]
 
 [[package]]
