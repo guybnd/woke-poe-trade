@@ -134,6 +134,7 @@ impl Panel {
             ("save" | "save-folder" | "save-new" | "save-replace" | "save-list" | "save-now", _) => self.save_step(what, text, window, cx),
             ("listed-pick" | "listed-type" | "listed-save" | "listed-under" | "listed-match" | "listed-clear" | "listed-more", _) => self.listed_step(what, text, window, cx),
             ("list" | "take", _) => self.unid_step(what, cx),
+            ("magic-menu", _) => self.open_magic_menu(gpui::point(px(60.), px(60.)), cx),
             ("tour", _) => { self.start_tour(); cx.notify() }
             ("next", _) => self.tour_next(cx),
             ("details", _) => { self.details = !self.details; cx.notify() }
