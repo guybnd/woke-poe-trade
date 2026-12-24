@@ -5,6 +5,8 @@ import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
+import { readerOn } from './net-worth.mjs'
+import { config, widget } from './settings-page.mjs'
 import { library, wants } from './windows.mjs'
 
 const O = 'overlay', TRADES = 'woke-trade', INFO = 'item-check', LIB = 'woke-regex-library'
@@ -46,10 +48,10 @@ const LEFT_OUT = {
   hotkeyExternal: "opens the player's own browser", listedHotkey: 'is on the net worth list', stricterHotkey: 'saves the filter: filter-level-keys', looserHotkey: 'saves the filter: filter-level-keys',
   reloadHotkey: 'is only there with another setting on: filter-reload'
 }
-/** The tools' own keys, of the list the app itself reads: [tool, what it's called there, its action]. */
+/** The tools' own keys, of the list the app itself reads. Not those of tools this game hasn't; Net worth comes with the stash reader. */
 export function toolKeys (repo, game) {
   const book = JSON.parse(fs.readFileSync(path.join(repo, `spike/native/crates/settings/data/poe${game}.json`), 'utf8'))
-  return book.tools.flatMap(t => (t.keys ?? []).filter(k => (!k.games || k.games.includes(`poe${game}`)) && !LEFT_OUT[k.prop]).map(k => ({ tool: t.wmType ?? t.type, prop: k.prop, ...k.action, keep: !!k.keep, when: !!k.when })))
+  return book.tools.filter(t => t.type === 'woke-net-worth' || !book.removed.includes(t.type)).flatMap(t => (t.keys ?? []).filter(k => (!k.games || k.games.includes(`poe${game}`)) && !LEFT_OUT[k.prop]).map(k => ({ tool: t.type, prop: k.prop, ...k.action, keep: !!k.keep, when: !!k.when })))
 }
 /** Every key a player can set, with one each here: what it's called, the key, and what it does. */
 export function every (repo, game) {
@@ -64,6 +66,8 @@ export function every (repo, game) {
     { name: 'bookmarks', set: [INFO, 'bookmarksKey'], does: 'opens' },
     { name: 'a chat command', command: '/hideout', does: 'line' },
     { name: 'a saved search', search: true, does: 'line' },
+    { name: 'pin the price check', set: ['price-check', 'wokePinKey'], does: 'nothing' },
+    ...(game === 1 ? [{ name: 'the passive tree', set: ['woke-pob-builds', 'treeHotkey'], does: 'nothing' }] : []),
     { name: 'hide all', hide: true, does: 'nothing' }
   ]
   const tools = toolKeys(repo, game).map(k => ({
@@ -187,11 +191,11 @@ const trades = part('trade-keys', 150, "The Trades keys: nothing with no offer; 
 
 // ---- the tools' own keys ----
 
-const at = { map: 'Ctrl + Alt + M', craft: 'Ctrl + Alt + C', worth: 'Ctrl + Alt + W', guide: 'Ctrl + Alt + G', card: 'Ctrl + Alt + K', next: 'Ctrl + Alt + O', prev: 'Ctrl + Alt + I', splits: 'Ctrl + Alt + S', lab: 'Ctrl + Alt + L', find: 'Ctrl + Space' }
+const at = { map: 'Ctrl + Alt + M', craft: 'Ctrl + Alt + C', worth: 'Ctrl + Alt + Y', guide: 'Ctrl + Alt + G', card: 'Ctrl + Alt + K', next: 'Ctrl + Alt + O', prev: 'Ctrl + Alt + I', splits: 'Ctrl + Alt + Z', lab: 'Ctrl + Alt + L', find: 'Ctrl + Space' }
 const ZONES = { 1: [['1_1_1', 'The Twilight Strand', 1], ['1_1_2', 'The Coast', 2]], 2: [['G1_1', 'The Riverbank', 1], ['G1_2', 'Clearfell', 2]] }
 const enter = (game, [id, name, level], seed) => [`Generating level ${level} area "${id}" with seed ${seed}`, game === 2 ? `[SCENE] Set Source [${name}]` : `: You have entered ${name}.`]
 const campaign = p => p.js(`document.querySelector('[data-native-card="campaign"]')?.textContent.replace(/\\s+/g, ' ').trim() ?? ''`)
-const tools = part('tool-hotkeys', 240, "Each tool's own key opens its window and the same key shuts it, with the game back in front. In play, Campaign's key holds its card without the mouse until the same key, and step done and step back move it; the run timer's key shows and hides the splits; PoE 1's Lab key does as Campaign's.", 'Pause of the run timer is only heard, in hotkeys. The layout itself comes from a site that is off here.', async (p, finds, ctx, s) => {
+const tools = part('tool-hotkeys', 240, "Each tool's own key opens its window from the game, once more after the overlay was left, and with the overlay in front the key is the page's, not the app's. In play, Campaign's key holds its card without the mouse until the same key, and step done and step back move it; the run timer's key shows and hides the splits; PoE 1's Lab key does as Campaign's.", 'That the same key shuts a window: with the overlay in front the hotkeys are off, in today\'s app too, so Escape or the overlay key does that. Pause of the run timer is only heard, in hotkeys. The Lab layout itself comes from a site that is off here.', async (p, finds, ctx, s) => {
   const list = [['Craft', at.craft, ['woke-craft'], RARE[ctx.game][0]], ['Map mods', at.map, ['woke-map-mods', 'woke-map-check'], MAP[ctx.game]], ['Net worth', at.worth, ['woke-net-worth']], ['the search', at.find, ['woke-search']], ...(ctx.game === 1 ? [['Challenges', at.guide, ['woke-challenges']]] : [])]
   for (const [name, key, types, copied] of list) {
     if (copied) await item(p, copied)
@@ -201,9 +205,18 @@ const tools = part('tool-hotkeys', 240, "Each tool's own key opens its window an
     if (!finds.check(`${name}'s key opens it`, type && !await p.front(), `open: ${show(await p.tools())}, in front ${await p.front() ? 'the game' : 'the overlay'}`)) { await p.tidy(); continue }
     await p.keep(name.toLowerCase().replace(/\W+/g, '-'))
     await sleep(700)
-    await p.key(chord(key))
-    finds.check(`the same key shuts ${name}`, await p.wait(async () => !await open(), 4000), `open: ${show(await p.tools())}`)
-    finds.check(`and the game is in front after ${name}`, await p.wait(() => p.front(), 3000))
+    // The search takes its key itself, and shuts.
+    if (key !== at.find) {
+      p.mark()
+      await p.key(chord(key))
+      await sleep(500)
+      finds.check(`with ${name} in front its key is not the app's`, !heard(p, key) && !!await open(), `heard ${heard(p, key)} times, open: ${show(await p.tools())}`)
+    }
+    await p.key('Escape')
+    if (!await p.wait(() => p.front(), 3000) && !await p.overlay(false)) throw new NotReached(`${name} keeps the overlay in front`)
+    await sleep(400)
+    const once = await pressed(p, key, 300)
+    finds.check(`back in the game its key opens ${name} again`, once.heard === 1 && await p.wait(open, 5000) && !await p.front(), `heard ${once.heard} times, open: ${show(await p.tools())}`)
     await p.tidy()
   }
   // From here on the game stays in front.
@@ -236,10 +249,11 @@ const tools = part('tool-hotkeys', 240, "Each tool's own key opens its window an
     finds.check('step back moves it back', off.heard === 1 && now !== then && off.front && !off.got, `"${then.slice(0, 120)}", then "${now.slice(0, 120)}"`)
     await drop()
   }
-  const timer = () => p.js(`document.querySelector('#overlay-window > [data-wm-type="woke-run-timer"]')?.textContent.replace(/\\s+/g, ' ').trim().length ?? -1`)
-  const shut = await timer(), up = await pressed(p, at.splits, 900), wide = await timer(), down = await pressed(p, at.splits, 900), again = await timer()
-  if (shut < 0) finds.check('the run timer is there', false, 'it has no place on the page')
-  else finds.check("the run timer's key shows the splits, and hides them again", up.heard === 1 && down.heard === 1 && wide > shut && again < wide && !up.got && !down.got, `letters in it: ${shut}, ${wide}, ${again}`)
+  const splits = () => !!widget(config(s), 'woke-run-timer')?.expanded, was = splits()
+  for (const [name, want] of [['shows the splits', !was], ['hides them again', was]]) {
+    const r = await pressed(p, at.splits, 700)
+    finds.check(`the run timer's key ${name}`, r.heard === 1 && await p.wait(() => splits() === want, 6000, 150) && !r.got && r.front, `heard ${r.heard} times, shown: ${splits()}`)
+  }
   if (ctx.game === 1) {
     const go = await held('Lab', at.lab, 'lab')
     if (go) await go()
@@ -346,12 +360,12 @@ const set = (c, type, more) => Object.assign(wants(c, type, {}), more)
 export default [
   {
     name: 'play-keys', start: 90000,
-    open: start(ctx => ({ run: 'keys', title: `Woke play keys ${ctx.game}`, saved: true, change: c => bind(c, every(ctx.repo, ctx.game), ctx.game) })), parts: hotkeys
+    open: start(ctx => ({ run: 'keys', title: `Woke play keys ${ctx.game}`, saved: true, before: readerOn, change: c => bind(c, every(ctx.repo, ctx.game), ctx.game) })), parts: hotkeys
   },
   {
     name: 'play-tools', start: 90000,
     open: start(ctx => ({
-      run: 'keys', title: `Woke tool keys ${ctx.game}`, saved: true,
+      run: 'keys', title: `Woke tool keys ${ctx.game}`, saved: true, before: readerOn,
       change: c => {
         library(c)
         c.restoreClipboard = true

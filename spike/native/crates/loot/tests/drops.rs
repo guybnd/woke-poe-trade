@@ -106,3 +106,40 @@ fn new_player_poe1() {
 fn new_player_poe2() {
     fresh(Game::Poe2, "poe2", true);
 }
+
+/// Settings a native build from before the fix made come out as a new player's; today's app's stay as they are.
+#[test]
+fn a_line_set_too_high_is_mended_once() {
+    use woke_loot::profiles::Profiles;
+    for (game, name) in [(Game::Poe1, "poe1"), (Game::Poe2, "poe2")] {
+        let tables = tables(game);
+        let mut right = Config::fresh(game);
+        right.settle(&tables);
+        let right = right.save();
+        for level in 0..7 {
+            // As those builds had it: read as an old save, then moved.
+            let mut c = Config::read(&json!({ "ownBase": true, "neversink": { "level": level }, "presets": { "currency": { "on": true }, "weights": { "on": true } } }), game);
+            let unopened = c.save();
+            c.settle(&tables);
+            let mut old = c.save();
+            old["savedSettings"] = json!({ "presets": old["presets"] });
+            old["profiles"] = json!([{ "id": 1, "name": "One" }, { "id": 2, "name": "Two", "data": unopened }]);
+            old["activeProfile"] = json!(1);
+            let mended = Profiles::read(old.clone(), game);
+            assert_eq!(mended.config["presets"], right["presets"], "{name} level {level}");
+            assert_eq!(mended.config["savedSettings"]["presets"], right["presets"], "{name} level {level}: the last save");
+            let mut two = mended.clone();
+            assert!(two.switch(2));
+            let mut two = two.settings();
+            two.settle(&tables);
+            assert_eq!(two.save()["presets"], right["presets"], "{name} level {level}: another profile");
+            // Set there by you afterwards, it stays.
+            let mut again = mended.config.clone();
+            again["presets"]["weights"]["need"] = old["presets"]["weights"]["need"].clone();
+            assert_eq!(Profiles::read(again.clone(), game).config["presets"], again["presets"]);
+            // Brought over from today's app.
+            old["sourceName"] = json!("");
+            assert_eq!(Profiles::read(old.clone(), game).config["presets"], old["presets"]);
+        }
+    }
+}

@@ -24,6 +24,31 @@ fn of_last_save(k: &str) -> bool {
     k.starts_with("saved") || k == "noApp"
 }
 
+const LINE_MENDED: &str = "lineMended";
+/// What the line came to, by the Strictness at the time.
+fn too_high(need: f64, game: Game) -> bool {
+    let all: &[f64] = if game == Game::Poe2 { &[388.1, 194.0, 97.01, 68.6, 34.3, 18.38] } else { &[55.72, 22.63, 9.19] };
+    all.contains(&need)
+}
+fn mend_presets(presets: Option<&mut Value>, game: Game) {
+    let Some(w) = presets.and_then(|p| p.get_mut("weights")).filter(|w| w.is_object()) else { return };
+    let ours = crate::weight_settings::Weights::defaults(game);
+    // A profile that was added and never opened has yet to be moved, as an old save.
+    if w["lineV"].as_f64() != Some(1.0) || w["need"].as_f64().is_some_and(|n| too_high(n, game)) {
+        w["need"] = json!(ours.need);
+        w["lineV"] = json!(1);
+    }
+    if game == Game::Poe2 {
+        let good = serde_json::to_value(&ours.flasks).unwrap_or_default();
+        for k in ["flasks", "tinctures"] {
+            let rank = &w["flasks"][k]["rank"];
+            if [("r1", 5.278), ("r2", 2.828), ("r3", 1.2)].iter().all(|(r, n)| rank[*r].as_f64() == Some(*n)) {
+                w["flasks"][k]["rank"] = good[k]["rank"].clone();
+            }
+        }
+    }
+}
+
 /// Without what a file name can't have.
 fn file_words(name: &str) -> String {
     name.replace(['<', '>', ':', '"', '/', '\\', '|', '?', '*'], " ").split_whitespace().collect::<Vec<_>>().join(" ")
@@ -84,7 +109,31 @@ impl Profiles {
     pub fn read(config: Value, game: Game) -> Profiles {
         let mut out = Profiles { config: if config.is_object() { config } else { json!({}) }, game };
         out.settle();
+        out.mend_line();
         out
+    }
+    /// Once for a file: earlier builds of this app gave a new player a gear line far too high, and PoE 2
+    /// PoE 1's flask points. Settings of today's app never had that; they have a `sourceName`, ours have none.
+    fn mend_line(&mut self) {
+        let game = self.game;
+        let Some(w) = self.config.as_object_mut() else { return };
+        if w.insert(LINE_MENDED.to_string(), true.into()).is_some() {
+            return;
+        }
+        let mend = |block: &mut Map<String, Value>| {
+            if block.get("sourceName").is_some_and(Value::is_string) {
+                return;
+            }
+            mend_presets(block.get_mut("presets"), game);
+            // What the file in the game was written with: it is written again from this.
+            mend_presets(block.get_mut("savedSettings").and_then(|s| s.get_mut("presets")), game);
+        };
+        mend(w);
+        for p in w.get_mut("profiles").and_then(Value::as_array_mut).into_iter().flatten() {
+            if let Some(d) = p.get_mut("data").and_then(Value::as_object_mut) {
+                mend(d);
+            }
+        }
     }
     fn settle(&mut self) {
         let w = &mut self.config;
