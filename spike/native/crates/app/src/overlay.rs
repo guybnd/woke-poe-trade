@@ -165,10 +165,10 @@ impl Books {
 }
 
 /// The trade client and price book of one game.
-pub fn market(poe2: bool, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
+pub fn market(poe2: bool, kept: Option<Client>, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
     /// The trade site's limits, for both games and as long as the app runs.
     static OWED: LazyLock<Owed> = LazyLock::new(Owed::default);
-    let client = Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?, OWED.clone());
+    let client = match kept { Some(c) => { c.clear_trade_cache(); c } None => Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?, OWED.clone()) };
     let prices = Prices::new(&client, paths::kept(), paths::data().join("data"), changed);
     Ok(Market { client, prices: Arc::new(prices) })
 }
@@ -367,6 +367,7 @@ impl Overlay {
             // The dock's, once it asks for them (platform::set_hit_areas).
             Event::MouseOver(ids) => self.play.icons.update(cx, |p, cx| p.mouse_over(&ids, cx)),
             Event::Pressed { id, right } => self.play.icons.update(cx, |p, cx| p.pressed(id, right, cx)),
+            Event::SiteKey => self.leave(cx),
             Event::KeyboardLost => self.play.icons.update(cx, |p, cx| p.keyboard_lost(cx)),
             // For keywords in a tooltip that holds the mouse: none does while you play.
             Event::Alt(_) => {}
@@ -526,6 +527,7 @@ impl Overlay {
                 self.check_named(&info, at, window, cx);
             }
             Said::Look(all) => self.looks(all, cx),
+            Said::Alert { title, body } => crate::tray::say(title, body),
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),
             said => self.say(format!("not in the native app yet: {said:?}")),
@@ -663,7 +665,7 @@ impl Overlay {
             self.forget_filter();
             self.marks_clear(cx);
             // Its page is the other game's; a kept one starts again below.
-            self.tools.update(cx, |t, _| t.shut());
+            self.tools.update(cx, |t, cx| t.change_game(cx));
         }
         self.game = game;
         crate::performance::mark(if game == Game::Poe2 { "game poe2" } else { "game poe1" });
@@ -725,7 +727,7 @@ impl Overlay {
         if self.offline { return self.host.play(game, None) }
         let (tell, mut heard) = mpsc::unbounded();
         let (told, clusters) = (tell.clone(), tell.clone());
-        let market = match market(poe2, move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => return self.say(format!("trade: {e}")) };
+        let market = match market(poe2, self.host.client(game), move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => { self.say(format!("trade: {e}")); return self.host.play(game, None) } };
         let sources = sources(&market, move || { let _ = told.unbounded_send(()); });
         self.web.update(cx, |w, _| w.connected(&market.client));
         self.host.play(game, Some(market.client.clone()));

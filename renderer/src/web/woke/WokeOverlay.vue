@@ -35,7 +35,7 @@ import GameTooltip from './ui/tooltip/GameTooltip.vue'
 import { parkedTips } from './ui/tooltip/tooltip'
 import HelpCard from './ui/HelpCard.vue'
 import AppNotices from './app/AppNotices.vue'
-import { drawnNatively } from './shared/native'
+import { drawnNatively, inNativeApp, tellBox } from './shared/native'
 import { reportDialogOpen } from './app/report'
 import { MainProcess } from '@/web/background/IPC'
 import { AppConfig, pushHostConfig, saveConfigQuietly } from '@/web/Config'
@@ -78,6 +78,12 @@ watch([overlayOpen, () => zone.kind], ([open, kind]) => {
   woke.hints ??= {}
   if (refreshWorth(woke.hints, dayOf(new Date()), worthCtx(woke))) saveConfigQuietly()
 }, { immediate: true })
+
+// Up without a tool: from search, or left behind by the tool it came from.
+if (inNativeApp()) {
+  watch(reportDialogOpen, (on) => { tellBox('report', on) })
+  watch(() => parkedTips.value.length > 0, (on) => { tellBox('tips', on) })
+}
 
 // Loaded when first opened: kept out of the startup JS (perf budget).
 const ReportDialog = defineAsyncComponent(() => import('./app/ReportDialog.vue'))

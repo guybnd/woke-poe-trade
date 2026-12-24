@@ -167,7 +167,8 @@ impl Play {
         r
     }
     fn arm(&mut self, cx: &mut Context<Self>) {
-        let beat = self.core.page_clock.filter(|_| self.still.is_none() && (self.core.found || self.core.active));
+        // With the game closed too: a session ends then, and a live search goes on.
+        let beat = self.core.page_clock.filter(|_| self.still.is_none());
         if self.beat.as_ref().map(|b| b.0) != beat {
             // Draws nothing: what changed comes back from the page.
             self.beat = beat.map(|ms| (ms, cx.spawn(async move |this, cx| loop {

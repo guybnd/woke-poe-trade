@@ -59,6 +59,8 @@ pub fn event(id: u64, name: &str, url: &str, title: &str, mut detail: Value) -> 
     line(json!({ "id": id, "event": name, "url": url, "title": title, "detail": detail }))
 }
 pub fn title(id: u64, title: &str) -> String { line(json!({ "id": id, "title": title })) }
+/// A key pressed on a site that is the app's: the page acts on it (shim.js `pressed`).
+pub fn key(code: &str) -> String { format!("!{}", json!({ "key": code })) }
 /// `result`: the script's own, as JSON.
 pub fn value(id: u64, call: u64, result: &str) -> String { line(json!({ "id": id, "call": call, "value": serde_json::from_str::<Value>(result).unwrap_or_default() })) }
 pub fn failed(id: u64, call: u64, why: &str) -> String { line(json!({ "id": id, "call": call, "error": why })) }

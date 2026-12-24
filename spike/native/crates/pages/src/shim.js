@@ -12,6 +12,14 @@
   const tellApp = what => { say('!' + JSON.stringify(what)) }
   // renderer/src/web/woke/shared/native.ts says it when a tool opens.
   window.wokeTell = tellApp
+  // A price alert (market/WidgetMarketTracker.vue) comes from the icon by the
+  // clock: the browser itself may show none, whoever asks.
+  window.Notification = class {
+    static permission = 'granted'
+    static async requestPermission () { return 'granted' }
+    constructor (title, { body = '' } = {}) { tellApp({ alert: String(title), body: String(body) }) }
+    close () {}
+  }
   let overlayKey = key
   let panelKeys = new Set()
   const post = window.setTimeout
@@ -111,14 +119,20 @@
     if (field === 'all') return
     const plain = e.code.replace(/^(Key|Digit)/, '')
     const code = [[e.ctrlKey, 'Ctrl'], [e.shiftKey, 'Shift'], [e.altKey, 'Alt']].filter(k => k[0]).map(k => k[1] + ' + ').join('') + plain
-    if (code === 'Escape' || code === 'Ctrl + W' || (code === overlayKey && field == null)) {
-      say(JSON.stringify({ name: 'OVERLAY->MAIN::focus-game' }))
-    } else if (panelKeys.has(code) && field == null) {
-      if (!e.repeat) tellApp({ panelKey: code })
-    } else return
+    if (!pressed(code, field == null, e.repeat)) return
     e.preventDefault()
     e.stopImmediatePropagation()
   }, true)
+  // Also for one pressed on a site inside a tool, which the app hears first.
+  function pressed (code, all = true, again = false) {
+    if (code === 'Escape' || code === 'Ctrl + W' || (code === overlayKey && all)) {
+      say(JSON.stringify({ name: 'OVERLAY->MAIN::focus-game' }))
+      return true
+    }
+    if (!panelKeys.has(code) || !all) return false
+    if (!again) tellApp({ panelKey: code })
+    return true
+  }
 
   // ---- <webview>: another site inside a window ----
   //
@@ -253,7 +267,8 @@
   }
   const fills = (s, r) => s.content !== 'none' && s.position === 'absolute' && paints(s) && parseFloat(s.width) >= r.width * 0.9 && parseFloat(s.height) >= r.height * 0.9
 
-  function heard ({ site: said }) {
+  function heard ({ site: said, key }) {
+    if (key) pressed(key)
     if (!said) return
     if (said.call) {
       const w = waiting.get(said.call)

@@ -12,6 +12,7 @@ use webview2_com::*;
 use windows::Win32::Foundation::{E_POINTER, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, CombineRgn, CreateRectRgn, DCX_CACHE, DeleteObject, FillRgn, GetDCEx, GetStockObject, HBRUSH, HRGN, RGN_DIFF, ReleaseDC, SetWindowRgn};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_MENU, VK_SHIFT};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, HSTRING, Interface, PWSTR, Result, w};
 
@@ -20,7 +21,17 @@ enum State {
     Making(Vec<Ask>),
     Shown(ICoreWebView2Controller, ICoreWebView2),
 }
-pub struct Sites { env: ICoreWebView2Environment, window: HWND, say: Box<dyn Fn(String)>, all: RefCell<HashMap<u64, Held>> }
+/// What a site hands back of the keyboard and its sound.
+pub struct Keys {
+    /// The app's name for a key that is its own, or the page's: the site doesn't get it.
+    pub ours: Box<dyn Fn(Pressed) -> Option<String>>,
+    /// A site has the keyboard, or has it no longer. The keys that type
+    /// something (Shift + Space) are never told by the browser.
+    pub held: Box<dyn Fn(bool)>,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pressed { pub ctrl: bool, pub shift: bool, pub alt: bool, /** Windows' number of it. */ pub key: u32 }
+pub struct Sites { env: ICoreWebView2Environment, window: HWND, keys: Keys, say: Box<dyn Fn(String)>, all: RefCell<HashMap<u64, Held>> }
 struct Held { frame: Frame, state: State }
 /// Where it shows now, if it does.
 struct Frame { window: HWND, now: Option<Placed> }
@@ -34,8 +45,8 @@ fn text(get: impl FnOnce(*mut PWSTR) -> Result<()>) -> Result<String> {
 
 impl Sites {
     /// `env`, `window`: the page's own. `say` goes to the page, on this thread.
-    pub fn new(env: ICoreWebView2Environment, window: HWND, say: impl Fn(String) + 'static) -> Rc<Sites> {
-        Rc::new(Sites { env, window, say: Box::new(say), all: RefCell::default() })
+    pub fn new(env: ICoreWebView2Environment, window: HWND, keys: Keys, say: impl Fn(String) + 'static) -> Rc<Sites> {
+        Rc::new(Sites { env, window, keys, say: Box::new(say), all: RefCell::default() })
     }
     /// `Said::Site`, on the window's thread.
     pub fn hear(self: &Rc<Self>, site: Site) {
@@ -50,6 +61,8 @@ impl Sites {
             self.stand(id, None);
             let gone = self.all.borrow_mut().remove(&id);
             if let Some(Held { state: State::Shown(c, _), .. }) = &gone { let _ = unsafe { c.Close() }; }
+            // One that goes with the keyboard on it says nothing of that.
+            (self.keys.held)(false);
             return
         }
         let shown = match self.all.borrow_mut().get_mut(&id).map(|h| &mut h.state) {
@@ -62,6 +75,7 @@ impl Sites {
     /// The page loaded again or goes: its sites go too.
     pub fn clear(&self) {
         for (_, h) in self.all.take() { if let State::Shown(c, _) = &h.state { let _ = unsafe { c.Close() }; } }
+        (self.keys.held)(false);
     }
     /// No tool is open: those out of sight sleep until the page wants something of them.
     pub fn rest(&self) {
@@ -103,9 +117,47 @@ impl Sites {
             c.SetIsVisible(false)?;
             lock(&v)?;
             watch(&v, id, Rc::downgrade(self))?;
+            self.listen(&c, &v)?;
         }
         for ask in later { self.act(id, &c, &v, ask)? }
         Ok(())
+    }
+    /// Escape, Ctrl + W, the overlay's key and the page's own work with the
+    /// keyboard on a site too, as today. And a site plays no sound before the
+    /// player clicked into it: the browser is told to let pages, for our own.
+    unsafe fn listen(self: &Rc<Self>, c: &ICoreWebView2Controller, v: &ICoreWebView2) -> Result<()> {
+        let mut token = 0;
+        unsafe {
+            let this = Rc::downgrade(self);
+            c.add_AcceleratorKeyPressed(&AcceleratorKeyPressedEventHandler::create(Box::new(move |_, a| {
+                let (Some(this), Some(a)) = (this.upgrade(), a) else { return Ok(()) };
+                let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+                a.KeyEventKind(&mut kind)?;
+                if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN { return Ok(()) }
+                let mut key = 0;
+                a.VirtualKey(&mut key)?;
+                let down = |k: VIRTUAL_KEY| GetKeyState(i32::from(k.0)) < 0;
+                let Some(name) = (this.keys.ours)(Pressed { ctrl: down(VK_CONTROL), shift: down(VK_SHIFT), alt: down(VK_MENU), key }) else { return Ok(()) };
+                a.SetHandled(true)?;
+                let mut state = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
+                a.PhysicalKeyStatus(&mut state)?;
+                if !state.WasKeyDown.as_bool() { (this.say)(sites::key(&name)) }
+                Ok(())
+            })), &mut token)?;
+            let loud = v.cast::<ICoreWebView2_8>().ok();
+            if let Some(l) = &loud { l.SetIsMuted(true)? }
+            let this = Rc::downgrade(self);
+            c.add_GotFocus(&FocusChangedEventHandler::create(Box::new(move |_, _| {
+                if let Some(l) = &loud { l.SetIsMuted(false)? }
+                if let Some(t) = this.upgrade() { (t.keys.held)(true) }
+                Ok(())
+            })), &mut token)?;
+            let this = Rc::downgrade(self);
+            c.add_LostFocus(&FocusChangedEventHandler::create(Box::new(move |_, _| {
+                if let Some(t) = this.upgrade() { (t.keys.held)(false) }
+                Ok(())
+            })), &mut token)
+        }
     }
 
     fn act(self: &Rc<Self>, id: u64, c: &ICoreWebView2Controller, v: &ICoreWebView2, ask: Ask) -> Result<()> {

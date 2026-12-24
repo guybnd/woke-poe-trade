@@ -129,6 +129,12 @@ pub enum Said {
     Site(sites::Site),
     /// What the dock's icons show while you play, and their cards.
     Dock(Value),
+    /// A note of Windows' own, for a price alert: also with the game closed.
+    Alert { title: String, body: String },
+    /// A box of the page's own stands outside every tool (Report an issue, the scan's area), or the last one went.
+    Box(bool),
+    /// Keys the page wants also while a site inside a tool has the keyboard.
+    PanelKeys(Vec<String>),
 }
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -259,6 +265,7 @@ impl Pages {
             // Its places for the mouse during play: the dock has its own here.
             "OVERLAY->MAIN::woke-hover-zones" => Said::Nothing,
             "OVERLAY->MAIN::woke-dock" => Said::Dock(p),
+            "OVERLAY->MAIN::woke-panel-keys" => Said::PanelKeys(p["keys"].as_array().into_iter().flatten().filter_map(|k| k.as_str().map(Into::into)).collect()),
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
             "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),
             "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(|c| Some((serde_json::from_str(c).ok()?, c.to_string()))) {
@@ -290,6 +297,8 @@ impl Pages {
         if let Some(site) = v.get("site") { return sites::read(site).map_or(Said::Nothing, Said::Site) }
         if let Some(all) = v.get("look") { return Said::Look(all.clone()) }
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
+        if let Some(on) = v["box"].as_bool() { return Said::Box(on) }
+        if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }
         if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), spot: v["spot"].as_str().unwrap_or("").into() } }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative(kind.into()) }
         if let Some(p) = v.get("priceCheck") {
