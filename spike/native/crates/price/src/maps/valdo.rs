@@ -133,6 +133,8 @@ pub struct Strip { need: HashSet<String>, added: Vec<String> }
 fn void_row(stats: &[FilterOrGroup]) -> Option<&StatFilter> {
     stats.iter().find_map(|s| match s { FilterOrGroup::Row(f) if f.valdo_void => Some(f), _ => None })
 }
+/// The search finds maps with the Void mod and without.
+pub fn any_void(s: &mut FilterOrGroup) { if let FilterOrGroup::Row(f) = s && f.valdo_void { (f.disabled, f.not) = (true, false) } }
 /// The map's own mods, the Void mod first.
 pub fn map_mods(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup]) -> Vec<String> {
     let known = item.stats_by_type.iter().filter(|c| c.kind == ModifierType::Explicit)

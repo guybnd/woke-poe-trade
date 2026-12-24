@@ -31,9 +31,9 @@ pub struct Sources {
 
 pub(crate) struct Parts {
     pub about: About,
-    mark: Entity<NinjaMark>,
+    pub(crate) mark: Entity<NinjaMark>,
     rate: Entity<RateChip>,
-    verdict: Entity<NinjaVerdict>,
+    pub(crate) verdict: Entity<NinjaVerdict>,
     bulk: Option<(Entity<BulkTable>, Subscription)>,
     /// The bulk table shows a map's exchange entry, not the item's own.
     exchange: bool,
@@ -73,7 +73,7 @@ impl Panel {
         let (unit, poe2) = (self.kit.unit(), self.data.is_poe2());
         let about = About {
             item: self.item.clone(), data: self.data.clone(), market: market.clone(), league: self.preset().filters.trade.league.clone(),
-            unit, league_start: sources.league_start, chances: sources.chances,
+            unit, league_start: sources.league_start, chances: sources.chances, own: Default::default(),
         };
         let need = self.stack_wanted();
         let tagged = self.has_tag();
@@ -82,7 +82,11 @@ impl Panel {
         let rate = cx.new(|_| RateChip::new(market, poe2, unit));
         let verdict = cx.new(|_| NinjaVerdict::new(about.clone(), Some(sources.unid), need, tagged));
         let events = [
-            cx.subscribe(&verdict, |this: &mut Panel, _, e: &NinjaEvent, cx| match e { NinjaEvent::Search => this.search(false, false, cx), NinjaEvent::Check(_) => {} }),
+            cx.subscribe(&verdict, |this: &mut Panel, _, e: &NinjaEvent, cx| match e { 
+                NinjaEvent::Search => this.search(false, false, cx),
+                NinjaEvent::UnitMenu(at) => if let Some(p) = &mut this.parts { p.unit_menu = Some(*at); cx.notify() },
+                NinjaEvent::Check(_) | NinjaEvent::ItemMenu { .. } => {}
+            }),
             cx.subscribe(&rate, |this: &mut Panel, _, e: &RateEvent, cx| match e {
                 RateEvent::UnitMenu(at) => if let Some(p) = &mut this.parts { p.unit_menu = Some(*at); cx.notify() },
             }),

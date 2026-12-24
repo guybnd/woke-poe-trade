@@ -1,5 +1,8 @@
 //! What an item's right-click menu and its tooltip by name reach in the app:
 //! the stash's own search, Ctrl + Space, Market's watchlist, and the prices.
+use super::Shown;
+use crate::game_actions;
+use std::time::Instant;
 use super::Overlay;
 use crate::platform::{self, Cmd};
 use gpui::{App, Context, WeakEntity};
@@ -9,10 +12,12 @@ use std::sync::Arc;
 use std::cell::Cell;
 use woke_panel::ties::{MenuTies, Stash, Ties, Undo};
 use woke_dock::Shared;
+use woke_net::nightmare::BossRuns;
 use woke_settings::Settings;
 
 const MARKET: &str = "woke-market-tracker";
 const SEARCH: &str = "woke-search";
+const BOSS_RUNS: &str = "woke-boss-runs";
 
 /// This game's watchlist: PoE 1's is the window's own, PoE 2 has one beside it.
 fn watchlist(s: &Settings, poe2: bool) -> &Value { let w = s.widget(MARKET); if poe2 { &w["poe2"]["watchlist"] } else { &w["watchlist"] } }
@@ -45,6 +50,10 @@ impl MenuTies for Menu {
     fn search(&self, name: &str, cx: &mut App) {
         let name = name.to_owned();
         self.later(cx, move |o, cx| { platform::send(Cmd::OpenOverlay); o.search_for(&name, cx) });
+    }
+    fn wiki(&self, plate: &str, cx: &mut App) {
+        let plate = plate.to_owned();
+        self.later(cx, move |o, cx| o.open_wiki(&plate, cx));
     }
     fn watched(&self, kind: &str, name: &str) -> Option<bool> {
         let s = self.settings.borrow();
@@ -98,13 +107,22 @@ impl MenuTies for Menu {
 }
 
 impl Overlay {
+    /// As Item info's own wiki key opens it, on the side of the open check.
+    fn open_wiki(&mut self, plate: &str, cx: &mut Context<Self>) {
+        let at = match self.open.as_ref().map(|o| &o.shown) { Some(Shown::Window(c)) => c.at, Some(Shown::Card { mouse, .. }) => *mouse, _ => (0, 0) };
+        if !game_actions::hand(game_actions::item("open-wiki", plate, at, (0, 0), true, Instant::now())) { return self.say("no tools to open the wiki in".into()) }
+        if self.open.is_some() && !self.pinned { self.close(cx) }
+        platform::send(Cmd::OpenOverlay);
+    }
     pub(super) fn lend(&self, cx: &mut Context<Self>) {
         let menu = Menu { settings: self.settings.clone(), overlay: cx.weak_entity(), poe2: self.game == woke_core::Game::Poe2 };
         let (market, sources) = self.market.clone().unzip();
         // PoE 2: what stash sync read of the public tabs. Both are the saved copy, no call to the game's site.
+        let files = self.host.clone();
+        let bosses = BossRuns::read(self.settings.borrow().widget(BOSS_RUNS));
         let (host, op) = (self.host.clone(), if self.game == woke_core::Game::Poe2 { "poe2-stash" } else { "stash-cache" });
         let stash = Stash::new(move |league| super::checks::ask(&host, op, &json!({ "league": league })).filter(|v| op != "poe2-stash" || v["league"] == league));
-        cx.set_global(Ties { market, sources, kit: self.books.as_ref().map(|b| b.kit.clone()), menu: Some(Rc::new(menu)), stash: Some(Arc::new(stash)) });
+        cx.set_global(Ties { market, sources, kit: self.books.as_ref().map(|b| b.kit.clone()), menu: Some(Rc::new(menu)), stash: Some(Arc::new(stash)), files: Some(Arc::new(move |op, args| super::checks::ask(&files, op, args))), bosses: Arc::new(bosses) });
     }
     /// The gear of the build in use, for what "Add a mod" offers.
     pub(super) fn offer_build(&mut self) {

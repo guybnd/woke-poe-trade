@@ -112,6 +112,8 @@ pub(crate) trait Framed: Render + EventEmitter<PanelEvent> + Sized {
     fn pinned(&self) -> bool;
     /// The league's full name; empty without one.
     fn league(&self) -> String;
+    /// A short note at its foot, with a way back.
+    fn told(&mut self, words: &'static str, undo: super::ties::Undo, cx: &mut Context<Self>);
 }
 
 pub(crate) fn text_width(text: &str, size: Pixels, window: &Window) -> f32 {

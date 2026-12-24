@@ -1,6 +1,7 @@
 //! An unidentified unique: the pick between the uniques on its base, and the
 //! line that says which one is priced.
 use super::by_name::rolled;
+use super::item_tip::inspect::with_menu;
 use super::item_tip::{has_item_tip, item_tip};
 use super::unid_art::{self, ArtLook, Guess};
 use super::{Kit, Panel};
@@ -194,7 +195,8 @@ impl Panel {
     }
 
     fn unique_name(&self, id: (&'static str, usize), r: &Row) -> AnyElement {
-        div().id(id).child(r.base.name.clone()).when_some(r.tip.clone(), |d, t| d.tooltip(item_tip(self.data.clone(), t))).into_any_element()
+        let name = self.with_name_menu(div().id(id), super::item_menu::Named::Item(r.base.ref_name.clone())).child(r.base.name.clone());
+        name.when_some(r.tip.clone(), |d, t| d.tooltip(with_menu(item_tip(self.data.clone(), t)))).into_any_element()
     }
     /// Over the check: the pick, or the one that was taken with a way to change it.
     pub(crate) fn unid_part(&self, cx: &mut Context<Self>) -> Option<AnyElement> {

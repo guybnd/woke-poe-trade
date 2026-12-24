@@ -1,4 +1,7 @@
 //! A gem's other versions with their poe.ninja prices, and "Vaal it?".
+use super::by_name::version_tip;
+use super::item_menu::Named;
+use super::item_tip::inspect::with_menu;
 use super::Panel;
 use super::chips::{alpha, card, coined, coined_or_none, pill, signed, tone};
 use gpui::{AnyElement, Context, Div, SharedString, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
@@ -109,7 +112,8 @@ impl Panel {
                 cell().id(SharedString::from(key.clone())).flex_1().justify_end().rounded(px(2.)).cursor_pointer().text_color(ink)
                     .hover(|s| s.bg(CHIP_GROUND).shadow(vec![shadow(0., 0., 0., 1., LINE_STRONG, true)]))
                     .child(div().when(on, |d| d.px(px(4.)).rounded(px(2.)).bg(ACCENT_SOFT).shadow(vec![shadow(0., 0., 0., 1., FRAME_HI, true)])).child(coined(&rates, v.chaos, 11.5, 16., poe2)))
-                    .tooltip(tip(format!("{} {}\n{note}", gem.name, v.key)))
+                    .tooltip(with_menu(version_tip(&self.data, gem.ref_name.clone(), &v.key, note)))
+                    .map(|d| self.with_name_menu(d, Named::Item(gem.ref_name.clone())))
                     .on_click(cx.listener(move |this, _, _, cx| this.search_gem(&key, cx))).into_any_element()
             }).collect();
             div().flex().w_full().items_center().border_b_1().border_color(LINE_SOFT).when(r.first_of_level, |d| d.border_t_1().border_color(LINE))

@@ -7,8 +7,8 @@ use woke_ui::kept::lit;
 use super::name_facts;
 use super::ties::Ties;
 use super::files::{CARDS, POE2_TEXTS};
-use super::item_tip::bare;
-use super::item_tip::named::{self, Shop, gem_by_name};
+use super::item_tip::{bare, words_tip};
+use super::item_tip::named::{self, Shop, Version, gem_by_name};
 use super::related::{read_tips, tips_ready, foul_json, unique_json};
 use gpui::{AnyView, App, Context, Div, Rgba, Window, div, prelude::*, px};
 use std::sync::Arc;
@@ -41,13 +41,22 @@ pub(crate) fn priced_tip(data: &Arc<GameData>, name: impl Into<String>, shop: Op
     move |_, cx| {
         let (data, name, shop) = (data.clone(), name.clone(), shop.clone());
         let poe2 = data.is_poe2();
-        let view = cx.new(|cx| NameTip::new(data, name, shop, cx)).into();
+        let view = cx.new(|cx| NameTip::new(data, name, shop, None, cx)).into();
+        wrap(view, poe2, cx)
+    }
+}
+/// A gem at one of the versions poe.ninja lists, with what a click on it does.
+pub fn version_tip(data: &Arc<GameData>, name: String, key: &str, note: &'static str) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let (data, version) = (data.clone(), Version { key: key.into(), note });
+    move |_, cx| {
+        let (data, name, version, poe2) = (data.clone(), name.clone(), version.clone(), data.is_poe2());
+        let view = cx.new(|cx| NameTip::new(data, name, None, Some(version), cx)).into();
         wrap(view, poe2, cx)
     }
 }
 /// An Incursion temple's room: a Chronicle of Atzoatl with it.
-pub(crate) fn room_tip(room: &str) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-    woke_ui::widgets::tip(format!("Chronicle of Atzoatl\nRoom: {room}"))
+pub fn room_tip(room: &str) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    words_tip(false, "normal", super::strips::CHRONICLE.into(), vec![vec![(format!("Room: {room}"), NORMAL)]])
 }
 
 /// Spaces at a piece's ends hold its place beside the next one; a long piece still breaks.
@@ -62,6 +71,8 @@ struct NameTip {
     name: String,
     info: Option<Arc<BaseType>>,
     shop: Option<Shop>,
+    /// Which copy of a gem.
+    version: Option<Version>,
     /// What the files say of it past its own text.
     facts: Vec<Vec<name_facts::Line>>,
     /// Its price, as of when it opened.
@@ -70,10 +81,10 @@ struct NameTip {
     whole: Option<AnyView>,
 }
 impl NameTip {
-    fn new(data: Arc<GameData>, name: String, shop: Option<Shop>, cx: &mut Context<Self>) -> NameTip {
+    fn new(data: Arc<GameData>, name: String, shop: Option<Shop>, version: Option<Version>, cx: &mut Context<Self>) -> NameTip {
         // poe.ninja's Foulborn uniques share their unique's data.
         let plain = name.strip_prefix("Foulborn ").unwrap_or(&name);
-        let info = [Namespace::Unique, Namespace::Gem, Namespace::DivinationCard, Namespace::Item].into_iter()
+        let info = [Namespace::Unique, Namespace::Gem, Namespace::DivinationCard, Namespace::Item, Namespace::CapturedBeast].into_iter()
             .find_map(|ns| data.items_by_ref(ns, plain).and_then(|l| l.first().cloned()));
         match info.as_ref().map(|i| i.namespace) {
             Some(Namespace::Unique) => {
@@ -96,14 +107,14 @@ impl NameTip {
         }
         let kind = info.as_ref().map(|i| i.namespace);
         let price = if kind == Some(Namespace::Gem) { None } else { cx.try_global::<Ties>().and_then(|t| named::Priced::of(t, kind.unwrap_or_default().as_str(), &name, data.is_poe2())) };
-        if matches!(kind, Some(Namespace::Item | Namespace::DivinationCard)) {
+        if matches!(kind, Some(Namespace::Item | Namespace::DivinationCard | Namespace::CapturedBeast)) {
             let asked = cx.try_global::<Ties>().and_then(name_facts::Asked::now);
             let (data, info) = (data.clone(), info.clone());
             let read = cx.background_spawn(async move { name_facts::of(&data, info.as_ref().map_or("", |i| &i.ref_name), info.as_ref(), asked.as_ref()) });
             cx.spawn(async move |this, cx| { let facts = read.await; let _ = this.update(cx, |this, cx| { this.facts = facts; cx.notify() }); }).detach();
         }
         let shop = shop.or_else(|| cx.try_global::<Ties>().and_then(Shop::now));
-        NameTip { data, name, info, shop, facts: vec![], price, whole: None }
+        NameTip { data, name, info, shop, version, facts: vec![], price, whole: None }
     }
     fn unique(&self, window: &mut Window, cx: &mut App) -> Option<AnyView> {
         let info = self.info.as_ref().filter(|i| i.namespace == Namespace::Unique)?;
@@ -120,7 +131,7 @@ impl NameTip {
     }
     fn gem(&self, window: &mut Window, cx: &mut App) -> Option<AnyView> {
         if !self.data.is_poe2() { self.info.as_ref().filter(|i| i.namespace == Namespace::Gem)?; }
-        gem_by_name(&self.name, self.data.is_poe2(), self.shop.as_ref(), window, cx)
+        gem_by_name(&self.name, self.data.is_poe2(), self.version.as_ref(), self.shop.as_ref(), window, cx)
     }
     /// Its lines, group by group.
     fn words(&self) -> Vec<Vec<Div>> {
@@ -158,7 +169,8 @@ impl Render for NameTip {
             Some((_, true)) => CURRENCY,
             _ => NORMAL,
         };
-        let base = self.info.as_ref().and_then(|i| i.unique.as_ref()).map(|u| div().text_color(DIM).child(u.base.clone()));
+        let base = self.info.as_ref().and_then(|i| match &i.unique { Some(u) => Some(u.base.clone()), None => (i.namespace == Namespace::CapturedBeast).then(|| "Captured beast".into()) })
+            .map(|b| div().text_color(DIM).child(b));
         tip_frame().max_w(px(360.)).when(self.price.is_some(), |d| d.min_w(px(270.))).flex().flex_col().items_center().text_center()
             .child(div().label(LG).text_color(ink).child(self.name.clone())).children(base)
             .children(self.words().into_iter().map(|g| div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center().children(g)))

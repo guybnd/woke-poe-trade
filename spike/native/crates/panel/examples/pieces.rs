@@ -276,13 +276,13 @@ fn main() {
                     w.resize(size(px(shot.size.0), px(shot.size.1)));
                     let stage = view.downcast::<Bare>().unwrap();
                     if shot.card {
-                        let about = About { item, data: kit.data.clone(), market, league: "Standard".into(), unit: Default::default(), league_start: None, chances: None };
+                        let about = About { item, data: kit.data.clone(), market, league: "Standard".into(), unit: Default::default(), league_start: None, chances: None, own: Default::default() };
                         let card = cx.new(|cx| { let mut c = InstantCard::new(about, Span::Day, vec![]); c.load(cx); c.read_day(Arc::new(saved_day), cx); c });
                         stage.update(cx, |b, cx| { *b = Bare(Some(card.into()), shot.size.0); cx.notify() });
                         return None;
                     }
                     let beside = shot.name.contains("side-step").then(|| {
-                        let about = About { item: item.clone(), data: kit.data.clone(), market: market.clone(), league: "Standard".into(), unit: Default::default(), league_start: None, chances: None };
+                        let about = About { item: item.clone(), data: kit.data.clone(), market: market.clone(), league: "Standard".into(), unit: Default::default(), league_start: None, chances: None, own: Default::default() };
                         std::fs::write(kept.join("side-folds.json"), json!({ "tier": shot.name.ends_with("open") }).to_string()).unwrap();
                         cx.new(|cx| Side::new(about, Arc::new(Folds::open(&kept)), false, cx))
                     });

@@ -368,12 +368,23 @@ pub(crate) fn unique(data: &GameData, tips: &Tips, name: &str, kind: Option<&str
     out
 }
 
+/// What the Blood Altar makes of a beast, as the game words it.
+fn altar(all: &woke_net::related::beasts::Bestiary, beast: &str) -> Vec<Group> {
+    let recipes: Group = all.with(beast).flat_map(|r| {
+        let mut lines = r.words().lines().map(String::from).collect::<Vec<_>>().into_iter();
+        let first = lines.next().map(|l| vec![(l.replace("Modifer", "Modifier"), MAGIC)]);
+        first.into_iter().chain(lines.map(|l| vec![(l, DIM)]))
+    }).collect();
+    if recipes.is_empty() { vec![] } else { vec![vec![vec![("Blood Altar recipes".into(), DIM)]], recipes] }
+}
+
 /// Everything of it, group by group. `info`: none for a name the data doesn't have.
 pub(crate) fn of(data: &GameData, name: &str, info: Option<&Arc<BaseType>>, asked: Option<&Asked>) -> Vec<Group> {
     let Some(info) = info else { return vec![] };
     let poe2 = data.is_poe2();
     let mut out = match info.namespace {
         Namespace::DivinationCard if !poe2 => card(name, asked),
+        Namespace::CapturedBeast => super::related::read_tips(data).map_or(vec![], |t| altar(&t.bestiary, name)),
         Namespace::Item => {
             let copies = data.items_by_ref(Namespace::Item, name).unwrap_or_default();
             // PoE 2's runes, currency and the like have a class too.

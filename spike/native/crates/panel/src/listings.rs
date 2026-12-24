@@ -969,6 +969,8 @@ impl Panel {
         cx.notify();
     }
     pub(crate) fn item_menu_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        // Under a row's own menu it stands in that one.
+        if self.menu.is_some() { return None }
         Some(item_menu::layer(self.item_menu.as_ref()?, self.kit.unit(), self.data.is_poe2(), cx))
     }
     fn everyone(&mut self, cx: &mut Context<Self>) {
@@ -1080,6 +1082,7 @@ impl Panel {
 impl MenuHost for Panel {
     fn item_menu(&mut self) -> &mut Option<ItemMenu> { &mut self.item_menu }
     fn act(&mut self, act: Act, item: Entry, cx: &mut Context<Self>) {
+        self.menu = None;
         match act {
             Act::Price => if let Some(check) = item.check { cx.emit(super::PanelEvent::Check(check)) },
             Act::Trade => self.open_link(&item.trade, cx),
@@ -1097,17 +1100,18 @@ impl Panel {
         let item = &self.item;
         let player = self.kit.player();
         if !(if self.stays { player.auto_search_locked } else { player.auto_search }) || item.category == Some(Map) { return false }
+        // A click on a name asks for what's sold; a base has no mods to pick first.
         let bulk = self.presets.active == "filters.preset_bulk";
         let by_name = item.rarity == Some(woke_core::parser::item::ItemRarity::Unique) || bulk || item.map_completion_reward.is_some()
             || matches!(item.category, Some(HeistContract | HeistBlueprint | SanctumRelic | Charm | Idol | Viscera))
             || (item.category.as_ref().and_then(woke_price::trade::category::trade_id).is_none() && item.info.ref_name != "Mercenary Warrant")
-            || item.is_unidentified || item.is_veiled;
+            || item.is_unidentified || item.is_veiled || (self.clicked && item.raw_text == "VIRTUAL_ITEM");
         if !by_name { return false }
         let poe2 = self.data.is_poe2();
         use woke_net::prices::lookup::*;
         let fixed = is_fixed_price(item, poe2) || is_unid_unique_jewel(item) || is_unid_variable_unique(item, poe2) || is_poe2_unid_unique(item, poe2);
         let chaos = self.market.as_ref().and_then(|m| m.prices.book().for_item(item)).map(|f| f.row.chaos);
-        !hold_search(player.ninja_first, false, bulk, fixed, chaos)
+        !hold_search(player.ninja_first, self.clicked, bulk, fixed, chaos)
     }
     /// The listings are in, or the search ended another way.
     pub fn settled(&self) -> bool {

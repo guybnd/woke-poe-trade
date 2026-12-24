@@ -134,7 +134,7 @@ impl Panel {
             .child(option(0, "Any reward".into()).on_click(cx.listener(|this, _, _, cx| this.pick_reward(None, cx))))
             .children(self.maps.rewards.iter().enumerate().map(|(i, u)| {
                 let to = u.clone();
-                option(i + 1, format!("Foil {}", u.name)).tooltip(super::by_name::name_tip(&self.data, u.ref_name.clone())).on_click(cx.listener(move |this, _, _, cx| this.pick_reward(Some(&to), cx)))
+                self.names_item(option(i + 1, format!("Foil {}", u.name)), u.ref_name.clone()).on_click(cx.listener(move |this, _, _, cx| this.pick_reward(Some(&to), cx)))
             }))
             .when(!query.is_empty() && self.maps.rewards.is_empty(), |d| d.child(div().text_size(XS).text_color(DIM).child(format!("No unique matches \"{query}\""))))
             .into_any_element())

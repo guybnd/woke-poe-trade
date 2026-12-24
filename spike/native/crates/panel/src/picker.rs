@@ -1,7 +1,6 @@
 //! An item picker in place of the rows it stands in for (ItemPicker.vue): a
 //! short list as chips, a long one as picks with a box to add more by typing.
 //! Its list is read after the window is up, off its thread.
-use super::by_name::name_tip;
 use super::item_tip::{data_file, words_tip};
 use super::numbers::{End2, NumberBox};
 use super::{Panel, PanelEvent};
@@ -167,7 +166,7 @@ impl Panel {
 
     /// What an option is, on hover: a gem's own tooltip, or its lines on a card.
     fn pick_tip(&self, d: Stateful<Div>, o: &PickOption, always: bool) -> Stateful<Div> {
-        if let Some(gem) = &o.gem { return d.tooltip(name_tip(&self.data, gem.clone())) }
+        if let Some(gem) = &o.gem { return self.names_item(d, gem.clone()) }
         if o.lines.is_empty() { return if always { d.tooltip(tip(o.label.clone())) } else { d } }
         let head = match (&o.group, o.class) { (Some(g), Some(_)) => format!("{} \u{b7} {g}", o.label), _ => one_line(&o.label) };
         d.tooltip(words_tip(self.data.is_poe2(), "normal", head, vec![o.lines.iter().map(|l| (l.clone(), MAGIC)).collect()]))

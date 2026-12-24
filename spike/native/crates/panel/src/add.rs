@@ -258,7 +258,7 @@ impl Panel {
                     .on_click(cx.listener(move |this, _, w, cx| this.pick_added(group, i, w, cx)));
                 let text = div().flex_1().min_w_0().when(h.unusual, |d| d.opacity(0.7));
                 line = match &h.rune {
-                    Some(r) => line.child(item_picture(&r.icon, 22.)).child(text.flex().flex_wrap().gap_x(px(5.)).child(div().id(("rune", i)).text_color(GOLD_HI).tooltip(super::by_name::name_tip(&self.data, r.rune.clone())).child(r.rune.clone())).child(format!("\u{b7} {}", r.line))),
+                    Some(r) => line.child(item_picture(&r.icon, 22.)).child(text.flex().flex_wrap().gap_x(px(5.)).child(self.names_item(div().id(("rune", i)), r.rune.clone()).text_color(GOLD_HI).child(r.rune.clone())).child(format!("\u{b7} {}", r.line))),
                     None => line.child(text.child(index.entry(h).stat_ref.clone())),
                 };
                 let mine = h.rune.is_none() && !h.unusual && build.contains(&index.entry(h).stat_ref);

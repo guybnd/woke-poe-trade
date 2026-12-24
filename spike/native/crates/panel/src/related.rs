@@ -343,8 +343,21 @@ impl Side {
         entry.check = whole.and_then(|i| make(&a.data, &i, white, unique_mods(&a.data, l.tips, &i, None).as_ref())).map(Box::new);
         if let Some(t) = super::ties::menu(cx) { t.menu_known(cx) }
         self.menu = Some(ItemMenu { at, item: Some(entry), units });
+        if self.card { cx.emit(SideEvent::Laid) }
         cx.notify();
     }
+    /// The menu of an item named on the card beside it.
+    pub fn menu_of(&mut self, name: &str, at: Point<Pixels>, units: bool, cx: &mut Context<Self>) {
+        let a = &self.about;
+        let item = item_menu::named(&a.data, &a.market.client, &a.league, name, false);
+        if item.is_none() && !units { return }
+        if let Some(t) = super::ties::menu(cx) { t.menu_known(cx) }
+        self.menu = Some(ItemMenu { at, item, units });
+        cx.emit(SideEvent::Laid);
+        cx.notify();
+    }
+    /// Where its menu stands, which can reach past the lists.
+    pub fn menu_at(&self) -> Option<Point<Pixels>> { self.menu.as_ref().map(|m| m.at) }
     /// The menu of the first row that has one, for a picture.
     pub fn show_menu(&mut self, cx: &mut Context<Self>) {
         let first = self.loaded.as_ref().and_then(|l| l.list.sections.iter().flat_map(|s| &s.rows).find(|r| r.price.is_some())).cloned();
@@ -611,7 +624,7 @@ impl Side {
                 let name = beast.clone();
                 needs.push(plus());
                 needs.push(div().id(SharedString::from(format!("beast/{i}/{j}"))).text_color(NAME).border_b_1().border_dashed().border_color(NAME).cursor_pointer().hover(|s| s.text_color(ACCENT))
-                    .child(beasts::short_beast(beast).to_string()).tooltip(tip(beast.clone())).on_click(cx.listener(move |this, _, _, cx| this.check_beast(&name, cx)))
+                    .child(beasts::short_beast(beast).to_string()).tooltip(with_menu(name_tip(&self.about.data, beast.clone()))).on_click(cx.listener(move |this, _, _, cx| this.check_beast(&name, cx)))
                     .on_mouse_down(MouseButton::Right, cx.listener({ let name = beast.clone(); move |this, e: &MouseDownEvent, _, cx| {
                         let info = this.about.data.items_by_ref(Namespace::CapturedBeast, &name).and_then(|l| l.into_iter().next());
                         if let Some(i) = info { this.open_menu(&i, false, None, e.position, false, cx) }
@@ -677,7 +690,9 @@ impl MenuHost for Side {
 impl Render for Side {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.fitted && self.surely_fits(window.viewport_size().height.into()) { (self.fitted, self.shown) = (true, true) }
-        let Some(l) = self.loaded.as_ref().filter(|_| !self.is_empty()) else { return div() };
+        let menu = self.menu.as_ref().map(|m| item_menu::layer(m, self.about.unit, self.about.poe2(), cx));
+        // The card's own menu shows with no list too.
+        let Some(l) = self.loaded.as_ref().filter(|_| !self.is_empty()) else { return div().children(self.said_line(cx).map(|d| div().w(px(320.)).child(d))).children(menu) };
         let mut boxes: Vec<Div> = vec![];
         if !l.no_list() || self.filter.is_some() {
             let mut parts = vec![];
@@ -689,7 +704,6 @@ impl Render for Side {
         }
         if !l.altar.rows.is_empty() || l.altar.keep.is_some() { boxes.push(self.altar(&l.altar, window, cx)) }
 
-        let menu = self.menu.as_ref().map(|m| item_menu::layer(m, self.about.unit, self.about.poe2(), cx));
         let (screen, this) = (window.viewport_size().height, cx.entity().downgrade());
         let (fitted, card) = (self.fitted, self.card);
         let gap = if self.card { CARD_GAP } else { 24. };

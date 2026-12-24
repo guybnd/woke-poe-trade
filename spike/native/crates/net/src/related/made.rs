@@ -252,6 +252,43 @@ pub fn make(data: &GameData, info: &Arc<BaseType>, white: bool, mods: Option<&Mo
     by_stack(info).then(|| read(false)).flatten()
 }
 
+/// The item a tool's page asks a price check of, as it sent it (`createVirtualItem`, or a unique read
+/// from the data's lines). `text`: its text, "VIRTUAL_ITEM" for one that has none.
+pub fn from_page(data: &GameData, text: &str, v: &serde_json::Value) -> Option<ParsedItem> {
+    let word = |v: &serde_json::Value| v.as_str().map(str::to_owned);
+    let on = |k: &str| v[k] == true;
+    let mut item = if text != "VIRTUAL_ITEM" {
+        woke_core::parse(data, text).ok()?
+    } else {
+        let info = &v["info"];
+        let kind = info["namespace"].as_str()?;
+        let ns = [Namespace::Item, Namespace::Unique, Namespace::DivinationCard, Namespace::Gem, Namespace::CapturedBeast].into_iter().find(|n| n.as_str() == kind)?;
+        let named = data.items_by_ref(ns, info["refName"].as_str()?)?;
+        // A unique on several bases is one of each.
+        let base = info["unique"]["base"].as_str();
+        let one = named.iter().find(|i| i.unique.as_ref().map(|u| u.base.as_str()) == base).or(named.first())?.clone();
+        ParsedItem {
+            rarity: match v["rarity"].as_str() { Some("Normal") => Some(ItemRarity::Normal), Some("Magic") => Some(ItemRarity::Magic), Some("Rare") => Some(ItemRarity::Rare), Some("Unique") => Some(ItemRarity::Unique), _ => None },
+            category: v["category"].as_str().map(ItemCategory::from),
+            unique_base: word(&v["uniqueBase"]["refName"]).and_then(|b| data.items_by_ref(Namespace::Item, &b)?.into_iter().next()),
+            item_level: v["itemLevel"].as_f64(),
+            area_level: v["areaLevel"].as_f64(),
+            gem_level: v["gemLevel"].as_f64(),
+            logbook_area_mods: v["logbookAreaMods"].is_array().then(|| vec![vec![]]),
+            is_unidentified: on("isUnidentified"),
+            ..ParsedItem::from_info(one)
+        }
+    };
+    if on("rollsFromData") {
+        // Lines of the data, not of a copy: nothing in them is the game's own wording.
+        item.unknown_modifiers.clear();
+        item.rolls_from_data = true;
+    }
+    if on("isCorrupted") { item.is_corrupted = true }
+    item.unid_unticked = on("unidUnticked");
+    Some(item)
+}
+
 /// What trades in bulk, and what has no category: searched by name.
 fn by_stack(info: &BaseType) -> bool {
     info.trade_tag.is_some()
@@ -301,6 +338,33 @@ mod tests {
         let (data, tips) = load(Game::Poe2);
         assert!(of(&data, &tips, Namespace::Unique, "Headhunter").unwrap().rolls_from_data);
         assert_eq!(of(&data, &tips, Namespace::Item, "Exalted Orb").unwrap().info.ref_name, "Exalted Orb");
+    }
+
+    /// The page's item comes over as JSON of the same shape as ours.
+    #[test]
+    fn a_pages_item_is_the_same_one() {
+        for (game, all) in [
+            (Game::Poe1, &[(Namespace::Unique, "Headhunter"), (Namespace::Unique, "Watcher's Eye"), (Namespace::Unique, "Cortex"), (Namespace::Unique, "Mageblood"), (Namespace::Item, "Leather Belt"), (Namespace::Item, "Expedition Logbook"),
+                (Namespace::Item, "Chronicle of Atzoatl"), (Namespace::Item, "Divine Orb"), (Namespace::DivinationCard, "The Doctor"), (Namespace::Gem, "Enlighten Support"), (Namespace::Gem, "Vaal Grace"), (Namespace::CapturedBeast, "Craicic Croaker"),
+                (Namespace::Item, "Incandescent Invitation")][..]),
+            (Game::Poe2, &[(Namespace::Unique, "Headhunter"), (Namespace::Unique, "Mageblood"), (Namespace::Item, "Heavy Belt"), (Namespace::Item, "Exalted Orb"), (Namespace::Item, "Iron Rune"), (Namespace::Gem, "Fireball")][..]),
+        ] {
+            let (data, tips) = load(game);
+            for (ns, name) in all {
+                let ours = of(&data, &tips, *ns, name).unwrap_or_else(|| panic!("{name}"));
+                let sent = serde_json::to_value(&ours).unwrap();
+                let got = from_page(&data, &ours.raw_text, &sent).unwrap_or_else(|| panic!("{name}"));
+                assert_eq!(serde_json::to_value(&got).unwrap(), sent, "{name}");
+                assert_eq!((got.rolls_from_data, got.is_unidentified, got.info.unique.as_ref().map(|u| &u.base)), (ours.rolls_from_data, ours.is_unidentified, ours.info.unique.as_ref().map(|u| &u.base)));
+            }
+        }
+        // Each base of a unique on several is its own item.
+        let (data, _) = load(Game::Poe1);
+        for i in data.items_by_ref(Namespace::Unique, "Grand Spectrum").unwrap() {
+            let ours = virtual_unique(&data, &i, None, false);
+            let got = from_page(&data, &ours.raw_text, &serde_json::to_value(&ours).unwrap()).unwrap();
+            assert_eq!(got.info.unique.as_ref().unwrap().base, i.unique.as_ref().unwrap().base);
+        }
     }
 
     #[test]

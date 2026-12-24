@@ -1,7 +1,9 @@
 //! PoE 1's special items in the window: a Viscera's versions, an Inscribed
 //! Ultimatum's deal and a Chronicle of Atzoatl's rooms.
 use super::Panel;
-use super::by_name::{name_tip, room_tip};
+use super::by_name::room_tip;
+use super::item_menu::Named;
+use super::item_tip::inspect::with_menu;
 use super::chips::coined;
 use super::files::VISCERA;
 use gpui::{AnyElement, Context, Div, SharedString, Stateful, Task, div, prelude::*, px};
@@ -51,6 +53,9 @@ fn dotted(id: impl Into<gpui::ElementId>, text: String, unsure: bool) -> Statefu
     div().id(id).min_w_0().child(text).when(unsure, |d| d.underline().text_decoration_1().tooltip(tip("Not confirmed")))
 }
 
+/// What a temple's rooms are read from.
+pub(crate) const CHRONICLE: &str = "Chronicle of Atzoatl";
+
 impl Panel {
     /// The item, the prices or the preset changed.
     pub(crate) fn price_strips(&mut self) {
@@ -63,7 +68,7 @@ impl Panel {
         }
         match self.item.info.ref_name.as_str() {
             "Inscribed Ultimatum" => self.extras.strips.deal = read_deal(&self.item.raw_text).map(|d| { let v = book.map(|b| value_deal(&b, &d)); (d, v) }),
-            "Chronicle of Atzoatl" => {
+            CHRONICLE => {
                 let price = |name: &str| book.as_ref()?.find(&Query::new("ITEM", name, Some("Temple"))).map(|f| f.row.chaos);
                 let all = book.as_ref().map(|b| b.blocks.iter().filter(|k| k.kind == "IncursionTemple").flat_map(|k| b.rows(k)).filter(|r| r.variant.as_deref() == Some("Temple")).map(|r| r.chaos).collect());
                 let rooms = temple::rooms(&self.item, self.stats(), price, all.unwrap_or_default());
@@ -161,7 +166,7 @@ impl Panel {
                 (_, _, Some(c)) => Some(div().id(label).child(money(c))),
             };
             row().child(div().flex_none().min_w(px(63.)).label(SM).text_color(DIM).child(label))
-                .child(div().flex_1().min_w_0().flex().gap(px(3.)).when(p.count > 1., |d| d.child(div().num(SM).child(format!("{}×", p.count)))).child(div().id(SharedString::from(format!("{label}-name"))).min_w_0().tooltip(name_tip(&self.data, p.name.clone())).child(p.name.clone()))).children(price)
+                .child(div().flex_1().min_w_0().flex().gap(px(3.)).when(p.count > 1., |d| d.child(div().num(SM).child(format!("{}×", p.count)))).child(self.names_item(div().id(SharedString::from(format!("{label}-name"))), p.name.clone()).min_w_0().child(p.name.clone()))).children(price)
         };
         let net = value.as_ref().and_then(|v| Some((v.profit?, v.runs()?, v.own))).map(|(profit, runs, own)| {
             let against = if own.is_some() { "selling this Ultimatum" } else { "nothing (poe.ninja has no price for the Ultimatum itself)" };
@@ -233,7 +238,7 @@ impl Panel {
                 None => div().id(("room-tick", i)).w(px(13.)).flex_none().text_center().text_color(FAINT).child("–")
                     .tooltip(tip("Left out of the price check's search: it hardly changes a Chronicle's price. The search icon looks for it alone.")),
             };
-            row().when(first && i == 0, |d| d.border_t_0()).child(box_).child(div().flex_1().min_w_0().when(on == Some(false), |d| d.text_color(DIM)).flex().child(div().id(("room-name", i)).min_w_0().tooltip(room_tip(&r.name)).child(r.short().to_string()))).child(price)
+            row().when(first && i == 0, |d| d.border_t_0()).child(box_).child(div().flex_1().min_w_0().when(on == Some(false), |d| d.text_color(DIM)).flex().child(self.with_name_menu(div().id(("room-name", i)), Named::Room(r.name.clone())).min_w_0().tooltip(with_menu(room_tip(&r.name))).child(r.short().to_string()))).child(price)
                 .when(!r.trade_ids.is_empty(), |d| d.child(div().id(("room-trade", i)).flex_none().w(px(22.)).h(look::tall(20.)).flex().items_center().justify_center().text_color(GOLD).cursor_pointer()
                     .hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f002}', px(10.))).tooltip(tip(format!("Trade search: a Chronicle with {} open", r.short())))
                     .on_click(cx.listener(move |this, _, _, cx| if let Some(r) = this.extras.strips.rooms.get(i) { this.open_rooms(&[r], cx) })))).into_any_element()

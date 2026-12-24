@@ -48,6 +48,8 @@ impl Framed for Odd {
     fn frame(&mut self) -> &mut Frame { &mut self.frame }
     fn pinned(&self) -> bool { self.pinned }
     fn league(&self) -> String { self.league.clone() }
+    // An item that was read has its own window.
+    fn told(&mut self, _: &'static str, _: super::ties::Undo, _: &mut Context<Self>) {}
 }
 
 /// Each game's quest items, read the first time one is checked.

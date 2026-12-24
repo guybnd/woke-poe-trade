@@ -39,14 +39,15 @@ impl Panel {
             MenuItem::TickPref => self.tick_switch(m.row, cx),
             MenuItem::Entry(e) => self.menu_line(m, i, e, cx),
         }).collect();
-        let shut = |this: &mut Panel, cx: &mut Context<Panel>| { this.menu = None; cx.notify() };
+        let item = self.item_menu.as_ref().and_then(|i| i.item.as_ref()).map(|e| super::item_menu::strip(e, self.data.is_poe2(), cx).flex_none().border_b_1().border_color(LINE));
+        let shut = |this: &mut Panel, cx: &mut Context<Panel>| { this.shut_menu(); cx.notify() };
         Some(deferred(anchored().position(m.at).snap_to_window_with_margin(px(8.)).child(
-            div().id("menu").occlude().track_focus(&self.menu_focus).min_w(look::wide(200.)).max_w(look::wide(320.)).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
+            div().id("menu").occlude().track_focus(&self.menu_focus).min_w(look::wide(200.)).max_w(look::wide(if item.is_some() { 420. } else { 320. })).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
                 .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
                 .body(MD).text_color(FG)
                 .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.menu_key(e, cx)))
                 .on_mouse_down_out(cx.listener(move |this, _, _, cx| shut(this, cx)))
-                .children(lines))).with_priority(10).into_any_element())
+                .children(item).children(lines))).with_priority(10).into_any_element())
     }
 
     fn menu_line(&self, m: &Menu, i: usize, e: &Entry, cx: &mut Context<Self>) -> AnyElement {
@@ -94,7 +95,7 @@ impl Panel {
         match e.keystroke.key.as_str() {
             "down" => m.step(1),
             "up" => m.step(-1),
-            "escape" => self.menu = None,
+            "escape" => { self.shut_menu(); return self.menu_done(cx) },
             "enter" | "space" => {
                 let picked = m.lit.and_then(|i| match &m.items[i] { MenuItem::Entry(e) => Some(e.action), _ => None });
                 let row = m.row;
@@ -102,9 +103,9 @@ impl Panel {
             }
             _ => return,
         }
-        cx.stop_propagation();
-        cx.notify();
+        self.menu_done(cx);
     }
+    fn menu_done(&self, cx: &mut Context<Self>) { cx.stop_propagation(); cx.notify() }
 }
 
 impl Panel {

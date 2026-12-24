@@ -3,7 +3,8 @@
 use super::Market;
 use super::cards::Special;
 use super::chart::Chart;
-use gpui::{
+use super::item_tip::inspect::with_menu;
+use gpui::{MouseButton, MouseDownEvent,
     AnyElement, Context, Div, Entity, EventEmitter, Hsla, PathBuilder, Pixels, Point, RenderImage, Rgba, ScrollDelta, ScrollEvent,
     SharedString, Size, Window, canvas, div, linear_color_stop, linear_gradient, point, prelude::*, px, relative,
 };
@@ -42,6 +43,8 @@ pub struct About {
     pub league_start: Option<f64>,
     /// stacked-decks/pl-weights.json, for cards priced over what their drop rate allows.
     pub chances: Option<Arc<CardChances>>,
+    /// The player's own saved prices and decks, once read.
+    pub own: Arc<super::own::Own>,
 }
 
 impl About {
@@ -82,13 +85,14 @@ impl About {
     fn doubt(&self, f: &Found) -> Option<Doubt> {
         // No page of its own: a Chaos Orb is 1c by definition.
         if f.slug.is_empty() { return None }
+        let usual = self.own.usual(self, f)?;
         let book = self.market.prices.book();
         let kind = self.kind(f);
         if kind == "DivinationCard" {
             let cap = self.chances.as_ref().and_then(|c| card_cap(c.chance(&f.row.name), book.deck_price()));
             if cap.is_some_and(|cap| f.row.chaos > cap) { return Some(Doubt::DropRate) }
         }
-        doubt(&f.row, book.feed_days(), &[], category_of_type(&kind), self.poe2())
+        doubt(&f.row, book.feed_days(), &usual, category_of_type(&kind), self.poe2())
     }
     fn doubt_text(&self, d: &Doubt) -> String {
         let (text, rates) = (d.text(&self.rates()), self.own_rates());
@@ -405,6 +409,10 @@ pub enum NinjaEvent {
     Search,
     /// Price check what a card's set gives.
     Check(Arc<woke_core::BaseType>),
+    /// A right-click on a price.
+    UnitMenu(Point<Pixels>),
+    /// A right-click on an item's name, or on its price.
+    ItemMenu { name: String, at: Point<Pixels>, units: bool },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -412,6 +420,11 @@ pub enum Span {
     Day,
     ThreeDays,
     Week,
+}
+impl Span {
+    /// As today's app keeps it.
+    pub fn word(self) -> &'static str { SPANS.iter().find(|s| s.0 == self).map_or("24h", |s| s.1) }
+    pub fn of(word: &str) -> Option<Span> { SPANS.iter().find(|s| s.1 == word).map(|s| s.0) }
 }
 const SPANS: [(Span, &str); 3] = [(Span::Day, "24h"), (Span::ThreeDays, "3d"), (Span::Week, "7d")];
 
@@ -480,7 +493,9 @@ impl InstantCard {
     }
     /// Asks for the files this item needs beside its price. The card shows without them until then.
     pub fn load(&self, cx: &mut Context<Self>) {
-        Special::load(&self.about, true, cx, |this: &mut Self, _| this.special = Special::of(&this.about, true));
+        let again: fn(&mut Self, &mut Context<Self>) = |this, _| this.special = Special::of(&this.about, true);
+        Special::load(&self.about, true, cx, again);
+        super::own::Own::load(&self.about, cx, again);
     }
     /// Reads the app's own last 24 hours for the "24h" line. An answer after 0.4 s is
     /// left out, so the line never changes under the eye.
@@ -509,6 +524,11 @@ impl InstantCard {
     pub fn hover_imbue(&mut self, on: bool, cx: &mut Context<Self>) {
         self.imbue = on;
         cx.notify();
+    }
+    /// The item's menu, for a right-click on its name or its price.
+    fn menu(&self, units: bool, cx: &mut Context<Self>) -> impl Fn(&MouseDownEvent, &mut Window, &mut gpui::App) + 'static {
+        let name = self.about.item.info.ref_name.clone();
+        cx.listener(move |_, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); cx.emit(NinjaEvent::ItemMenu { name: name.clone(), at: e.position, units }) })
     }
     pub fn span(&self) -> Span {
         self.span
@@ -547,7 +567,7 @@ impl InstantCard {
         if change.is_none() { (vec![], None, false) } else { (line, change, false) }
     }
 
-    fn head(&self, tint: Rgba, art: Option<&'static str>) -> Div {
+    fn head(&self, tint: Rgba, art: Option<&'static str>, cx: &mut Context<Self>) -> Div {
         let soft = |a: f32| Rgba { a, ..tint };
         let head = div().relative().flex().items_center().justify_center().min_h(z(26.)).px(z(26.)).py(z(2.)).label(z(13.)).text_color(tint);
         let head = match art {
@@ -567,7 +587,7 @@ impl InstantCard {
                 .child(div().h_full().flex_1().bg(soft(0.26)))
                 .child(div().h_full().w(relative(0.22)).bg(linear_gradient(90., linear_color_stop(soft(0.26), 0.), linear_color_stop(soft(0.08), 1.))))),
         };
-        head.child(div().id("instant-name").tooltip(super::by_name::name_tip(&self.about.data, self.about.item.info.ref_name.clone())).relative().flex().items_center().min_w_0().whitespace_nowrap()
+        head.child(div().id("instant-name").on_mouse_down(MouseButton::Right, self.menu(false, cx)).tooltip(with_menu(super::by_name::name_tip(&self.about.data, self.about.item.info.ref_name.clone()))).relative().flex().items_center().min_w_0().whitespace_nowrap()
             .child(div().mr(z(4.)).child(self.about.picture(13. * 1.4 * BIG))).child(self.about.name().to_string()))
     }
 
@@ -654,12 +674,15 @@ impl Render for InstantCard {
         let imbue = self.special.imbue_chip(crate::cards::ZOOM).map(|d| d.child(canvas(move |b, _, _| spot.set(b), |_, _, _, _| ()).absolute().size_full())
             .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_imbue(*on, cx))).into_any_element());
         let me = cx.entity().downgrade();
-        let check: super::cards::Check = std::rc::Rc::new(move |item, cx| { let _ = me.update(cx, |_, cx| cx.emit(NinjaEvent::Check(item.clone()))); });
+        let check: super::cards::Check = std::rc::Rc::new(move |item, at, cx| {
+            let e = match at { Some(at) => NinjaEvent::ItemMenu { name: item.ref_name.clone(), at, units: false }, None => NinjaEvent::Check(item.clone()) };
+            let _ = me.update(cx, |_, cx| cx.emit(e));
+        });
         let b = self.spot.get();
         let open = self.special.imbue_card().filter(|_| self.imbue).map(|body| gpui::deferred(gpui::anchored().position(point(b.origin.x, b.origin.y + b.size.height + px(4.))).snap_to_window_with_margin(px(4.)).child(body)).with_priority(5));
         let card = div().flex().flex_col().min_w(z(240.)).max_w(z(320.)).border_1().border_color(edge).bg(c(0x060504))
             .shadow(vec![shadow(0., 6. * BIG, 24. * BIG, 0., ca(0, 0.7), false)]).text_color(DIM).label(z(11.5)).line_height(relative(1.3))
-            .child(self.head(tint, art)).child(self.rates(found.as_ref())).children(self.special.blocks(&self.about, tint, imbue, check))
+            .child(self.head(tint, art, cx)).child(self.rates(found.as_ref()).id("instant-price").on_mouse_down(MouseButton::Right, self.menu(true, cx))).children(self.special.blocks(&self.about, tint, imbue, check))
             .when(ask, |d| d.child(div().id("instant-live").flex().justify_center().items_center().gap(z(5.)).px(z(8.)).py(z(4.)).border_t_1().border_color(edge)
                 .bg(vertical(c(0x2a2117), c(0x1a140e))).text_color(CURRENCY).cursor_pointer().hover(|s| s.bg(vertical(c(0x3a2e20), c(0x241b12))))
                 .child("Price check").child(div().ml(z(2.)).child(key_cap("Space").text_size(z(11.)).line_height(z(14.)).px(z(5.))))
@@ -793,7 +816,7 @@ impl Render for NinjaVerdict {
             _ => return div().into_any_element(),
         };
         let row = div().flex().items_center().gap(px(10.)).num(SM).text_color(DIM);
-        verdict_box().child(body).child(if self.about.name() == "Chaos Orb" {
+        verdict_box().id("verdict").on_mouse_down(MouseButton::Right, cx.listener(|_, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); cx.emit(NinjaEvent::UnitMenu(e.position)) })).child(body).child(if self.about.name() == "Chaos Orb" {
             row.child("Chaos for divines trades in the game's Currency Exchange")
         } else {
             row.child(Self::button("live", "Check live offers").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child(key_cap("Enter"))

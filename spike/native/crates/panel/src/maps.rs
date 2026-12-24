@@ -215,8 +215,9 @@ impl Panel {
         if !self.is_nightmare() { return }
         let Some(market) = &self.market else { return };
         let (book, kit) = (market.prices.book(), self.kit.clone());
+        let mine = cx.try_global::<super::ties::Ties>().map(|t| t.bosses.clone()).unwrap_or_default();
         if book.is_empty() { return }
-        let done = cx.background_spawn(async move { nightmare::facts(&book, kit.maps.vaults()) });
+        let done = cx.background_spawn(async move { nightmare::facts(&book, kit.maps.vaults(), &mine) });
         cx.spawn(async move |this, cx| {
             let facts = done.await;
             let _ = this.update(cx, |this, cx| { this.maps.nightmare = Some(Rc::new(facts)); cx.notify() });

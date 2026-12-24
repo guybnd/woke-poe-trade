@@ -963,7 +963,7 @@ mod header {
         use crate::related::{FilterTier, Folds, Side};
         for name in ["unique-carcass-jack-6l", "rare-ring"] {
             let o = open(Game::Poe1, &item(Game::Poe1, name), empty(), |p, _| p, cx);
-            let about = o.panel.read_with(o.cx, |p, _| crate::ninja::About { item: p.item().clone(), data: p.data.clone(), market: p.market.clone().unwrap(), league: p.title.clone(), unit: p.kit.unit(), league_start: None, chances: None });
+            let about = o.panel.read_with(o.cx, |p, _| crate::ninja::About { item: p.item().clone(), data: p.data.clone(), market: p.market.clone().unwrap(), league: p.title.clone(), unit: p.kit.unit(), league_start: None, chances: None, own: Default::default() });
             let kept = std::env::temp_dir().join(format!("woke-side-{}", std::process::id()));
             std::fs::create_dir_all(&kept).unwrap();
             let words: Rc<RefCell<Vec<(String, bool)>>> = Default::default();
@@ -1042,7 +1042,7 @@ mod header {
             let (named, shop) = o.panel.read_with(o.cx, |p, _| (p.stats().iter().filter_map(|s| s.head().mercenary.as_ref().filter(|m| m.icon.is_some()).map(|_| s.head().text.clone()).or(s.head().item_tip.clone())).collect::<Vec<_>>(), p.shop()));
             assert_eq!(named, gems);
             for gem in gems {
-                o.cx.update(|w, cx| assert!(gem_by_name(gem, game == Game::Poe2, shop.as_ref(), w, cx).is_some(), "{gem}"));
+                o.cx.update(|w, cx| assert!(gem_by_name(gem, game == Game::Poe2, None, shop.as_ref(), w, cx).is_some(), "{gem}"));
             }
         }
     }
@@ -1086,6 +1086,25 @@ mod allowance {
             }
             assert!(!*paused.lock().unwrap());
         }
+    }
+
+    /// A kind left out of the stash sync comes back with Undo.
+    #[gpui::test]
+    fn exclude_can_be_undone(cx: &mut TestAppContext) {
+        let asked: Arc<Mutex<Vec<Value>>> = Default::default();
+        let log = asked.clone();
+        let ask: crate::allowance::Ask = Arc::new(move |op, args| {
+            if op == "poe2-sync-exclusions" && args["category"].is_string() { log.lock().unwrap().push(args.clone()) }
+            Some(json!({}))
+        });
+        let o = open(Game::Poe2, &item(Game::Poe2, "RareItem"), empty(), |p, _| p, cx);
+        o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); p.leave_out_of_sync("gem", cx) });
+        o.cx.run_until_parked();
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.note.clone()).as_deref(), Some("Left out of the stash sync"));
+        let undo = o.panel.update(o.cx, |p, _| p.undo.clone()).unwrap();
+        o.cx.update(|_, cx| undo(cx));
+        o.cx.run_until_parked();
+        assert_eq!(*asked.lock().unwrap(), [json!({ "category": "gem", "excluded": true }), json!({ "category": "gem", "excluded": false })]);
     }
 
     /// Size steps the window's text size and stops at the ends.
@@ -1322,6 +1341,39 @@ mod shown {
         assert_eq!(view.read_with(cx, |g, _| g.levels().unwrap().0), most);
     }
 
+    /// What a tool asks a check of searches as today's does: a base and currency at once, a map only by its button, nothing where auto search is off.
+    fn clicked_names_search(game: Game, all: [(&str, bool, bool); 4], cx: &mut TestAppContext) {
+        let data = GameData::load(&public(), game).unwrap();
+        super::super::item_tip::set_data_root(public());
+        let made = |name: &str| {
+            let info = [woke_core::Namespace::Unique, woke_core::Namespace::Item].into_iter().find_map(|ns| data.items_by_ref(ns, name)?.first().cloned()).unwrap();
+            let item = super::super::by_name::made(&data, &info).unwrap_or_else(|| woke_core::ParsedItem { category: info.craftable.as_ref().map(|c| c.category.clone()), rarity: Some(woke_core::parser::item::ItemRarity::Normal), ..woke_core::ParsedItem::from_info(info) });
+            woke_net::related::made::from_page(&data, &item.raw_text, &serde_json::to_value(&item).unwrap()).unwrap()
+        };
+        let shop = item(game, if game == Game::Poe2 { "RareItem" } else { "rare-ring" });
+        let o = open(game, &shop, empty(), |p, _| p, cx);
+        for (name, clicked, checked) in all {
+            let item = Arc::new(made(name));
+            o.panel.update(o.cx, |p, _| {
+                p.presets = create_presets(&p.data, &p.kit.tables, &item, &p.kit.player().options("L", None)).unwrap();
+                p.item = item;
+                p.clicked = true;
+                assert_eq!(p.searches_itself(), clicked, "{name}, clicked");
+                p.clicked = false;
+                assert_eq!(p.searches_itself(), checked, "{name}, checked");
+                let was = p.kit.player();
+                p.clicked = true;
+                p.kit.set_player(woke_choices::Choices { auto_search_locked: false, ..was.clone() });
+                assert!(!p.searches_itself(), "{name}, auto search off");
+                p.kit.set_player(was);
+            });
+        }
+    }
+    #[gpui::test]
+    fn clicked_names_search_poe1(cx: &mut TestAppContext) { clicked_names_search(Game::Poe1, [("Leather Belt", true, false), ("Headhunter", true, true), ("Divine Orb", true, true), ("Map", false, false)], cx) }
+    #[gpui::test]
+    fn clicked_names_search_poe2(cx: &mut TestAppContext) { clicked_names_search(Game::Poe2, [("Heavy Belt", true, false), ("Headhunter", true, true), ("Exalted Orb", true, true), ("Iron Rune", true, true)], cx) }
+
     /// A part below the window's edge is scrolled to, flashed, and left alone after.
     fn show_me(game: Game, name: &str, cx: &mut TestAppContext) {
         let o = open(game, &item(game, name), empty(), |p, _| p, cx);
@@ -1342,4 +1394,59 @@ mod shown {
     fn show_me_poe1(cx: &mut TestAppContext) { show_me(Game::Poe1, "rare-body-armour-tiers", cx) }
     #[gpui::test]
     fn show_me_poe2(cx: &mut TestAppContext) { show_me(Game::Poe2, "HighDamageRareItem", cx) }
+}
+
+/// Names in the window, and the menu of what they stand for.
+mod names {
+    use super::*;
+    use gpui::px;
+    use crate::item_menu::Named;
+
+    fn a_name_has_its_items_menu(game: Game, check: &str, names: &[(Named, &str, bool)], cx: &mut TestAppContext) {
+        let o = open(game, &item(game, check), empty(), |p, _| p, cx);
+        for (name, plate, priced) in names {
+            o.panel.update(o.cx, |p, cx| { p.item_menu = None; p.open_name_menu(name, gpui::point(px(40.), px(40.)), cx) });
+            o.cx.run_until_parked();
+            o.panel.read_with(o.cx, |p, _| {
+                let e = p.item_menu.as_ref().and_then(|m| m.item.as_ref()).unwrap_or_else(|| panic!("no menu for {plate}"));
+                assert_eq!((e.plate.as_str(), e.check.is_some()), (*plate, *priced));
+            });
+        }
+        o.panel.update(o.cx, |p, cx| { p.item_menu = None; p.open_name_menu(&Named::Item("Nothing Of The Kind".into()), Default::default(), cx) });
+        assert!(o.panel.read_with(o.cx, |p, _| p.item_menu.is_none()));
+    }
+    #[gpui::test]
+    fn a_name_has_its_items_menu_poe1(cx: &mut TestAppContext) {
+        let of = |n: &str| Named::Item(n.into());
+        a_name_has_its_items_menu(Game::Poe1, "rare-ring", &[
+            (of("Headhunter"), "Rarity: Unique\nHeadhunter", true), (of("Enlighten Support"), "Rarity: Gem\nEnlighten Support", true),
+            (of("Craicic Croaker"), "Rarity: Normal\nCraicic Croaker", true), (Named::Room("Locus of Corruption (Tier 3)".into()), "Rarity: Normal\nLocus of Corruption (Tier 3)", false),
+        ], cx)
+    }
+    #[gpui::test]
+    fn a_name_has_its_items_menu_poe2(cx: &mut TestAppContext) {
+        let of = |n: &str| Named::Item(n.into());
+        a_name_has_its_items_menu(Game::Poe2, "RareItem", &[(of("Iron Rune"), "Rarity: Normal\nIron Rune", true), (of("Mageblood"), "Rarity: Unique\nMageblood", true)], cx)
+    }
+
+    /// A row that names a gem opens both menus as one, and they close together.
+    #[gpui::test]
+    fn a_rows_item_stands_over_its_own_menu(cx: &mut TestAppContext) {
+        let o = open(Game::Poe1, &item(Game::Poe1, "rare-ring"), empty(), |p, _| p, cx);
+        let id = o.panel.update(o.cx, |p, cx| {
+            let id = woke_price::actions::rows(p.stats()).next().unwrap().id;
+            p.row_mut(id).unwrap().item_tip = Some("Fireball".into());
+            p.open_menu(id, gpui::point(px(40.), px(40.)), cx);
+            id
+        });
+        o.cx.run_until_parked();
+        o.panel.update(o.cx, |p, cx| {
+            assert!(p.menu.is_some() && p.item_menu.is_some() && p.item_menu_layer(cx).is_none());
+            p.shut_menu();
+            assert!(p.menu.is_none() && p.item_menu.is_none());
+            p.row_mut(id).unwrap().item_tip = None;
+            p.open_menu(id, Default::default(), cx);
+            assert!(p.menu.is_some() && p.item_menu.is_none());
+        });
+    }
 }
