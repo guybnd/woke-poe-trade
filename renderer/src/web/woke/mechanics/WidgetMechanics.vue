@@ -155,6 +155,7 @@ import { toast, WInfo, WPanel, WTabs, WButton, WPrice, WField, WSelect, WIcon, W
 import WFoldHead from '../ui/WFoldHead.vue'
 import { useFold } from '../ui/fold'
 import WTipLine from '../ui/WTipLine.vue'
+import { inNativeApp } from '../shared/native'
 import { retireHint } from '../shared/hints'
 import { MainProcess } from '@/web/background/IPC'
 import { RUNESHAPE_SCAN_TYPE, parseRuneshapeHotkeyTarget } from '../runeshape/widget'
@@ -236,7 +237,11 @@ hideWhilePlaying(props.config)
 
 // Open means the panel is showing, so the launcher opens it. The dock icon
 // doesn't depend on this: it stays while the widget is hidden.
-if (!props.config.expanded && props.config.wmWants === 'show') wm.hide(props.config.wmId)
+// The native app starts with every window shut: open already was just clicked.
+if (!props.config.expanded && props.config.wmWants === 'show') {
+  if (inNativeApp()) props.config.expanded = true
+  else wm.hide(props.config.wmId)
+}
 watch(() => [props.config.wmWants, props.config.expanded] as const, ([wants, expanded], [wantsBefore]) => {
   if (wants !== 'show') return
   if (wantsBefore !== 'show') props.config.expanded = true
