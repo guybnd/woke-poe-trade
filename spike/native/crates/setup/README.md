@@ -88,8 +88,7 @@ days, points, gains and runs). An entry here always wins. Net worth's gains and
 points come only from before the first read here, or loot would count twice.
 What a joined file was goes to `before-import-<time>`. `caught-up.json` says it
 is done; `catch_up::done` writes it after a takeover, so nothing deleted here
-comes back. The settings, and what is in them (notes, saved searches), are not
-joined.
+comes back.
 
 **Settings in both apps** (`join.rs`), in the same step and also only once, with a
 mark of its own (`settings` in `caught-up.json`):
