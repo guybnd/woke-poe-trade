@@ -49,7 +49,7 @@ class Desktop {
 
   addon = {
     start: (_h: unknown, _title: string, cb: (e: object) => void) => { this.send = cb },
-    focusTarget: () => { this.bring('game') },
+    focusTarget: () => { if (!this.refuses) this.bring('game') },
     overlayInFront: () => !this.lagging && this.front === 'overlay'
   }
 }
@@ -105,7 +105,7 @@ async function start (title: string) {
     },
     clipboard: {},
     dialog: {},
-    screen: { screenToDipRect: (_w: unknown, r: object) => r, getCursorScreenPoint: () => ({ x: 0, y: 0 }) }
+    screen: { screenToDipRect: (_w: unknown, r: object) => r, getCursorScreenPoint: () => ({ x: 0, y: 0 }), dipToScreenPoint: (p: object) => p, dipToScreenRect: (_w: unknown, r: object) => r }
   }
   vi.doMock('electron', () => ({ ...electron, default: electron }))
   vi.doMock('../../main/native/addon', () => ({
@@ -329,6 +329,41 @@ describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (titl
     desk.arrive()
     await settle()
     expect(on()).toBe(false)
+  })
+
+  // A price check follows the mouse, and gives the game the front back when it
+  // leaves the check. By then the player can be in another program.
+  it.each([true, false])('the mouse leaving a refused price check changes nothing in another program (Windows refuses again: %s)', async (again) => {
+    const { overlay, game, window } = await start(title)
+    const { Shortcuts } = await import('../../main/src/shortcuts/Shortcuts')
+    const { uIOhook } = await import('../../main/native/uiohook')
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const fromPage: Record<string, (e: any) => void> = {}
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const server = { onEventAnyClient (name: string, cb: (e: any) => void) { fromPage[name] = cb }, sendEventTo () {} } as any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const shortcuts = await Shortcuts.create({ write () {} } as any, overlay, game, {} as any, server)
+    shortcuts.updateActions([{ shortcut: 'Shift + Space', action: { type: 'toggle-overlay' }, keepModKeys: true }], false, false, true)
+    desk.refuses = true
+    overlay.assertOverlayActive()
+    fromPage['OVERLAY->MAIN::track-area']({ holdKey: 'Ctrl', closeThreshold: 40, dpr: 1, from: { x: 100, y: 100 }, area: { x: 50, y: 50, width: 200, height: 200 } })
+    desk.bring('other')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(hotkeys.has('Shift+Space')).toBe(false)
+
+    desk.refuses = again
+    uIOhook.emit('mousemove', { x: 900, y: 900, ctrlKey: false, altKey: false } as never)
+    await vi.advanceTimersByTimeAsync(0)
+    expect.soft(desk.front).toBe('other')
+    expect.soft(hotkeys.has('Shift+Space')).toBe(false)
+    expect.soft(game.isActive).toBe(false)
+    expect.soft(window.visible).toBe(false)
+
+    // And the game still works when the player is back in it.
+    desk.bring('game')
+    await vi.advanceTimersByTimeAsync(0)
+    expect.soft(hotkeys.has('Shift+Space')).toBe(true)
+    expect.soft(overlay.isInteractable).toBe(false)
   })
 
   it('a dock card that was refused the front never pulls the game over another program', async () => {
