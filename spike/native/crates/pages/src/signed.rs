@@ -29,6 +29,8 @@ impl Home {
         if url.is_empty() || url == "about:blank" || self.has(url) && !self.is_login(url) { return url.into() }
         Url::parse(url).map(|u| format!("{}/", u.origin().ascii_serialization())).unwrap_or_default()
     }
+    /// The tests' own, on this PC: it has no https.
+    fn is_made_up(&self) -> bool { self.0.iter().any(|o| matches!(o, Origin::Tuple(s, url::Host::Ipv4(ip), _) if s == "http" && ip.is_loopback())) }
     fn is_login(&self, url: &str) -> bool { self.read(url).is_some_and(|u| u.path() == "/login" || u.path().starts_with("/login/")) }
 }
 
@@ -68,7 +70,7 @@ impl Flow {
         if url.is_empty() || url == "about:blank" { return Goes::Here }
         self.since = self.since.filter(|s| now.duration_since(*s) < SIGN_IN);
         let from_login = (self.at_login || self.chain.1) && !self.chain.2;
-        if !url.to_ascii_lowercase().starts_with("https://") || !from_login && self.since.is_none() { return Goes::Away }
+        if !(url.to_ascii_lowercase().starts_with("https://") || self.home.is_made_up()) || !from_login && self.since.is_none() { return Goes::Away }
         self.since.get_or_insert(now);
         Goes::Here
     }
@@ -177,8 +179,9 @@ pub struct Tab {
     ends: Vec<Instant>,
 }
 impl Tab {
-    pub fn new(o: &dyn Opener, id: u64, frame: isize, url: &str, seen: bool, now: Instant) -> Tab {
-        let mut t = Tab { id, frame, view: None, turn: 0, url: url.into(), size: None, seen, told: None, tool_open: true, broken: false, failed: false, asleep: false, hid: now, ran: None, ends: vec![] };
+    /// `turns`: beyond any that another one of this `id` had, whose last words may still come.
+    pub fn new(o: &dyn Opener, id: u64, turns: u64, frame: isize, url: &str, seen: bool, now: Instant) -> Tab {
+        let mut t = Tab { id, frame, view: None, turn: turns, url: url.into(), size: None, seen, told: None, tool_open: true, broken: false, failed: false, asleep: false, hid: now, ran: None, ends: vec![] };
         t.start(o, now);
         t
     }
@@ -426,7 +429,7 @@ mod tests {
     fn a_search_left_for_the_game_is_as_it_was() {
         for url in TRADES {
             let (o, t0) = (Fake::default(), Instant::now());
-            let mut t = Tab::new(&o, 1, 9, url, true, t0);
+            let mut t = Tab::new(&o, 1, 0, 9, url, true, t0);
             t.ask(&o, at(800, 600), t0, &mute);
             assert_eq!(o.took(), [format!("1 open {url}"), "1 show 800x600".into()]);
             // The overlay goes, for minutes; the tool stays open.
@@ -448,7 +451,7 @@ mod tests {
     #[test]
     fn closed_with_its_tool() {
         let (o, t0) = (Fake::default(), Instant::now());
-        let mut t = Tab::new(&o, 1, 9, TRADES[0], true, t0);
+        let mut t = Tab::new(&o, 1, 0, 9, TRADES[0], true, t0);
         t.ask(&o, at(8, 6), t0, &mute);
         t.heard(&o, 1, News::At("https://www.pathofexile.com/trade/search/L/new".into()), t0, &mute);
         o.took();
@@ -479,7 +482,7 @@ mod tests {
     #[test]
     fn a_live_search_is_read_on() {
         let (o, t0) = (Fake::default(), Instant::now());
-        let mut t = Tab::new(&o, 1, 9, TRADES[1], true, t0);
+        let mut t = Tab::new(&o, 1, 0, 9, TRADES[1], true, t0);
         t.ask(&o, at(8, 6), t0, &mute);
         t.ask(&o, Ask::Place(None), t0, &mute);
         o.took();
@@ -505,7 +508,7 @@ mod tests {
     fn a_live_search_that_is_gone_says_so() {
         for tool_open in [true, false] {
             let live = |o: &Fake, t0| {
-                let mut t = Tab::new(o, 1, 9, TRADES[0], false, t0);
+                let mut t = Tab::new(o, 1, 0, 9, TRADES[0], false, t0);
                 t.ask(o, Ask::Run { call: 1, code: SCRIPTS[0].into() }, t0, &mute);
                 t.tool(o, tool_open, t0);
                 o.took();
@@ -538,16 +541,26 @@ mod tests {
             drop(t);
             said.borrow_mut().clear();
             o.refuses.set(true);
-            let mut t = Tab::new(&o, 1, 9, TRADES[0], false, t0);
+            let mut t = Tab::new(&o, 1, 0, 9, TRADES[0], false, t0);
             t.ask(&o, Ask::Run { call: 1, code: SCRIPTS[0].into() }, t0, &say);
             assert_eq!(overs(), 1);
             drop(t);
         }
     }
+    /// A link out of the site and one back, quicker than a browser ends.
+    #[test]
+    fn an_earlier_ones_end_is_no_news() {
+        let (o, t0) = (Fake::default(), Instant::now());
+        let was = Tab::new(&o, 1, 0, 9, TRADES[0], true, t0);
+        drop(was);
+        let mut t = Tab::new(&o, 1, 1 << 20, 9, TRADES[0], true, t0);
+        t.heard(&o, 1, News::Closed, t0, &|w| panic!("{w}"));
+        assert!(t.has_page());
+    }
     #[test]
     fn no_other_script() {
         let (o, t0) = (Fake::default(), Instant::now());
-        let mut t = Tab::new(&o, 1, 9, TRADES[0], true, t0);
+        let mut t = Tab::new(&o, 1, 0, 9, TRADES[0], true, t0);
         o.took();
         let said = RefCell::new(String::new());
         t.ask(&o, Ask::Run { call: 3, code: "document.cookie".into() }, t0, &|w| *said.borrow_mut() = w);
@@ -557,7 +570,7 @@ mod tests {
     #[test]
     fn a_sign_out_closes_it_and_it_comes_back() {
         let (o, t0) = (Fake::default(), Instant::now());
-        let mut t = Tab::new(&o, 1, 9, TRADES[0], true, t0);
+        let mut t = Tab::new(&o, 1, 0, 9, TRADES[0], true, t0);
         t.ask(&o, at(8, 6), t0, &mute);
         o.took();
         t.heard(&o, 1, News::Closed, t0, &|w| panic!("{w}"));
@@ -574,7 +587,7 @@ mod tests {
     #[test]
     fn one_that_broke_waits_to_be_asked() {
         let (o, t0) = (Fake::default(), Instant::now());
-        let mut t = Tab::new(&o, 1, 9, TRADES[0], true, t0);
+        let mut t = Tab::new(&o, 1, 0, 9, TRADES[0], true, t0);
         t.ask(&o, at(8, 6), t0, &mute);
         o.took();
         let said = RefCell::new(vec![]);
@@ -591,7 +604,7 @@ mod tests {
     #[test]
     fn a_link_out_of_the_site_is_handed_on() {
         let (o, t0) = (Fake::default(), Instant::now());
-        let mut t = Tab::new(&o, 1, 9, TRADES[0], true, t0);
+        let mut t = Tab::new(&o, 1, 0, 9, TRADES[0], true, t0);
         assert_eq!(t.heard(&o, 1, News::Away("https://poedb.tw/".into()), t0, &mute), Some("https://poedb.tw/".into()));
         assert_eq!(t.heard(&o, 0, News::Away("https://poedb.tw/".into()), t0, &mute), None);
     }

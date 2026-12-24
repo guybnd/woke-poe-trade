@@ -156,7 +156,7 @@ fn a_sign_out_with_the_tool_open_leaves_nothing() {
         for live in [false, true] {
             let r = signed_in("tool");
             let (b, now, said) = (Browser::new(&r), Instant::now(), RefCell::new(vec![]));
-            let mut t = Tab::new(&b, 1, 9, url, true, now);
+            let mut t = Tab::new(&b, 1, 0, 9, url, true, now);
             t.ask(&b, shown(), now, &|_| ());
             // The tool is closed and its live search goes on.
             if live {
@@ -181,7 +181,7 @@ fn an_unfinished_sign_out_keeps_the_tool_shut() {
     for url in TRADES {
         let r = signed_in("tool-stuck");
         let (b, now, said) = (Browser::new(&r), Instant::now(), RefCell::new(vec![]));
-        let mut t = Tab::new(&b, 1, 9, url, true, now);
+        let mut t = Tab::new(&b, 1, 0, 9, url, true, now);
         t.ask(&b, shown(), now, &|_| ());
         let lock = r.dir.join("web/locked");
         std::fs::write(&lock, "").unwrap();

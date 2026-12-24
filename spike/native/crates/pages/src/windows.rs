@@ -40,7 +40,7 @@ pub struct Keys {
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pressed { pub ctrl: bool, pub shift: bool, pub alt: bool, /** Windows' number of it. */ pub key: u32 }
-pub struct Sites { env: ICoreWebView2Environment, window: HWND, keys: Keys, say: Rc<dyn Fn(String)>, all: RefCell<HashMap<u64, Held>>, signed: Box<dyn Opener>, /** The tools are on screen. */ seen: Cell<bool>, /** Ticks while there is a `Signed` one. */ clock: Cell<usize> }
+pub struct Sites { env: ICoreWebView2Environment, window: HWND, keys: Keys, say: Rc<dyn Fn(String)>, all: RefCell<HashMap<u64, Held>>, signed: Box<dyn Opener>, /** The tools are on screen. */ seen: Cell<bool>, /** Ticks while there is a `Signed` one. */ clock: Cell<usize>, turns: Cell<u64> }
 // In this order: a page in another browser is let go of before the frame it stands in.
 struct Held { state: State, frame: Frame, tool: Option<i64> }
 thread_local! {
@@ -74,7 +74,7 @@ impl Sites {
     /// `env`, `window`: the page's own. `say` goes to the page, on this thread.
     /// `signed` opens what belongs in the browser with the login.
     pub fn new(env: ICoreWebView2Environment, window: HWND, keys: Keys, signed: Box<dyn Opener>, seen: bool, say: impl Fn(String) + 'static) -> Rc<Sites> {
-        let all = Rc::new(Sites { env, window, keys, say: Rc::new(say), all: RefCell::default(), signed, seen: Cell::new(seen), clock: Cell::new(0) });
+        let all = Rc::new(Sites { env, window, keys, say: Rc::new(say), all: RefCell::default(), signed, seen: Cell::new(seen), clock: Cell::new(0), turns: Cell::new(0) });
         HERE.with(|h| *h.borrow_mut() = Rc::downgrade(&all));
         all
     }
@@ -172,7 +172,8 @@ impl Sites {
         if let Some(State::Shown(c, _)) = &was { let _ = unsafe { c.Close() }; }
         drop(was);
         if signed {
-            let mut t = Tab::new(&*self.signed, id, window.0 as isize, &url, self.seen.get(), Instant::now());
+            self.turns.set(self.turns.get() + (1 << 20));
+            let mut t = Tab::new(&*self.signed, id, self.turns.get(), window.0 as isize, &url, self.seen.get(), Instant::now());
             if at.is_some() { t.ask(&*self.signed, Ask::Place(at), Instant::now(), &*self.say) }
             if let Some(h) = self.all.borrow_mut().get_mut(&id) { h.state = State::Signed(t) }
         } else if self.make(id, window).is_err() { self.lost(id) }
