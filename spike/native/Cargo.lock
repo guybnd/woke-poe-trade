@@ -7642,6 +7642,7 @@ dependencies = [
  "serde_json",
  "windows-sys 0.61.2",
  "woke-base",
+ "woke-feature",
 ]
 
 [[package]]
@@ -7699,7 +7700,10 @@ dependencies = [
  "serde_json",
  "woke-base",
  "woke-core",
+ "woke-feature",
  "woke-play",
+ "woke-price",
+ "woke-settings",
 ]
 
 [[package]]

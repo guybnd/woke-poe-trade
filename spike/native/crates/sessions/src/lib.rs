@@ -3,8 +3,10 @@
 //! from it; nothing is drawn here. The saved files are today's, unchanged: see
 //! README.md.
 pub mod deaths;
+pub mod feature;
 pub mod history;
 pub mod maps;
+pub mod modlist;
 pub mod night;
 pub mod rates;
 pub mod recorder;

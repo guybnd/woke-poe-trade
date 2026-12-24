@@ -11,7 +11,10 @@ use std::path::{Path, PathBuf};
 pub struct Lists {
     trades: PathBuf,
     offers: PathBuf,
-    deaths: PathBuf,
+    /// Both games': deaths can still be written after the player changed games.
+    deaths: [PathBuf; 2],
+    /// Which of them is this game's.
+    own: usize,
     writing: Turns,
     writing_deaths: Turns,
 }
@@ -58,11 +61,12 @@ where
 }
 
 impl Lists {
-    pub fn new(dir: &dyn Fn(&str) -> PathBuf) -> Self {
+    pub fn new(dir: &dyn Fn(&str) -> PathBuf, kept: &Path, poe2: bool) -> Self {
         Lists {
             trades: dir("woke-trades"),
             offers: dir("woke-offer-history").join("offers.json"),
-            deaths: dir("woke-death-recap").join("deaths.json"),
+            deaths: ["woke-death-recap", "woke-death-recap-poe2"].map(|d| kept.join(d).join("deaths.json")),
+            own: usize::from(poe2),
             writing: Turns::default(),
             writing_deaths: Turns::default(),
         }
@@ -97,6 +101,8 @@ impl Lists {
     pub fn answer(&self, op: &str, args: &Value) -> Option<Result<Out, String>> {
         let yes = |r: Result<(), String>| r.map(|_| Out::Value(json!(true)));
         let league = |l: &Value| self.trades.join(format!("{}.json", league_name(l)));
+        // The running game's, unless it's said which.
+        let deaths = &self.deaths[match args["game"].as_str() { Some("poe1") => 0, Some("poe2") => 1, _ => self.own }];
         Some(match op {
             "offer-history-list" => read(&self.offers, |t| Some(array(records(t)?.iter().map(|x| x.1)))).map(|t| Out::Text(if t.is_empty() { "[]".into() } else { t })),
             "offer-history-add" if !args["offer"]["id"].is_string() => Err("Offer has no id.".into()),
@@ -112,7 +118,7 @@ impl Lists {
             "trades-add" if !args["trade"]["id"].is_string() => Err("Trade has no id.".into()),
             "trades-add" => yes(self.add(&league(&args["trade"]["league"]), &args["trade"])),
             "trades-delete" => yes(self.delete(&league(&args["league"]), &args["id"])),
-            "death-recap-read" => read(&self.deaths, both).map(|t| Out::Text(if t.is_empty() { both("{}").unwrap_or_default() } else { t })),
+            "death-recap-read" => read(deaths, both).map(|t| Out::Text(if t.is_empty() { both("{}").unwrap_or_default() } else { t })),
             "death-recap-write" if !args["deaths"].is_array() || !args["runs"].is_array() => Err("Deaths history is malformed.".into()),
             "death-recap-write" => {
                 let _one = self.writing_deaths.wait();
@@ -122,7 +128,7 @@ impl Lists {
                 out.extend(b",\"runs\":");
                 text_to(&mut out, &args["runs"]);
                 out.push(b'}');
-                yes(String::from_utf8(out).map_err(|e| e.to_string()).and_then(|t| write(&self.deaths, &t)))
+                yes(String::from_utf8(out).map_err(|e| e.to_string()).and_then(|t| write(deaths, &t)))
             }
             _ => return None,
         })
