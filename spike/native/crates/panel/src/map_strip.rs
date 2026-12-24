@@ -1,5 +1,6 @@
 //! PoE 1's map strip: the verdict and juice, the farming goal, the map's kind,
 //! its numbers as tiles, and its mods with Any, Has and Not. Nothing here searches.
+use woke_ui::places::Placed as _;
 use super::Panel;
 use super::maps::*;
 use gpui::{AnyElement, ClickEvent, Context, FontWeight, MouseButton, ScrollDelta, ScrollEvent, Window, div, prelude::*, px};
@@ -51,7 +52,7 @@ impl Panel {
         let Some(f) = self.maps.facts.clone() else { return div().into_any_element() };
         let open = self.mods_open();
         let tone = verdict_colour(f.tone);
-        let head = div().id("map-head").flex().items_center().gap(px(8.)).cursor_pointer()
+        let head = div().placed("map-head").flex().items_center().gap(px(8.)).cursor_pointer()
             .child(div().flex_none().label(SM).text_color(GOLD).child("Trade search")).child(div().flex_1())
             .when(!f.headline.is_empty(), |d| d.child(div().min_w_0().truncate().font_weight(FontWeight::MEDIUM).when_some(tone, |d, t| d.text_color(t)).child(f.headline)))
             .child(div().flex_none().px(px(6.)).py(px(1.)).rounded(px(2.)).text_size(XS).line_height(px(15.)).semibold().map(|d| match tone { Some(t) => d.bg(t).text_color(ON_ACCENT), None => d.bg(HIGH).text_color(DIM) }).child(f.badge))
@@ -76,7 +77,7 @@ impl Panel {
             // Any other mod goes in from here: the list below keeps only what the strip doesn't hold.
             zone = zone.child(list.child(self.add_part(window, cx)));
         } else {
-            zone = zone.child(div().id("unfold").mt(px(4.)).py(px(3.)).flex().items_center().justify_center().gap(px(6.)).text_size(SM).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).cursor_pointer()
+            zone = zone.child(div().placed("unfold").mt(px(4.)).py(px(3.)).flex().items_center().justify_center().gap(px(6.)).text_size(SM).border_1().border_dashed().border_color(LINE_STRONG).rounded(px(2.)).cursor_pointer()
                 .hover(|s| s.bg(CHIP_GROUND)).child(icon('\u{f078}', XS).text_color(ACCENT)).child("Show the map mods")
                 .when(!f.rows.is_empty(), |d| d.child(div().text_color(DIM).child(f.rows.len().to_string())))
                 .on_click(cx.listener(|this, _, _, cx| this.open_mods(true, cx))));
@@ -88,7 +89,7 @@ impl Panel {
 
     fn farming(&mut self, f: &strip::Facts, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let naming = self.maps.naming.as_ref().map(|n| n.0.clone());
-        let part = |id: gpui::ElementId, on: bool, first: bool| div().id(id).flex().items_center().gap(px(3.)).px(px(6.)).text_size(XS).text_color(DIM).cursor_pointer()
+        let part = |id: gpui::ElementId, on: bool, first: bool| div().placed(id).flex().items_center().gap(px(3.)).px(px(6.)).text_size(XS).text_color(DIM).cursor_pointer()
             .when(!first, |d| d.border_l_1().border_color(LINE)).when(on, |d| d.bg(RAISED).text_color(FG)).when(!on, |d| d.hover(|s| s.bg(CHIP_GROUND)));
         let mut seg = segment();
         for (i, g) in Goal::ALL.into_iter().enumerate() {
@@ -105,7 +106,7 @@ impl Panel {
                         kit.maps.change(|set| this.strip_edit(|s, at| s.pick_template(at, set, &pick, &|f| kit.choices.get(f).is_some())));
                         this.changed(cx);
                     })))
-                .child(div().id(("drop-template", i)).px(px(4.)).text_size(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(DOWN)).tooltip(tip(format!("Delete the {} template", t.name)))
+                .child(div().placed(("drop-template", i)).px(px(4.)).text_size(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(DOWN)).tooltip(tip(format!("Delete the {} template", t.name)))
                     .child(icon('\u{f00d}', px(10.))).on_click(cx.listener(move |this, _, _, cx| this.drop_template(&gone, cx))));
         }
         div().flex().flex_wrap().items_center().gap_x(px(6.)).gap_y(px(4.))
@@ -162,7 +163,7 @@ impl Panel {
     fn undo_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let d = self.maps.deleted.as_ref()?;
         Some(div().flex().gap(px(8.)).text_size(XS).text_color(DIM).child(format!("{} template deleted", d.template.name))
-            .child(div().id("undo-template").text_color(ACCENT).cursor_pointer().child("Undo").on_click(cx.listener(|this, _, _, cx| {
+            .child(div().placed("undo-template").text_color(ACCENT).cursor_pointer().child("Undo").on_click(cx.listener(|this, _, _, cx| {
                 let since = this.maps.picked_since;
                 if let Some(d) = this.maps.deleted.take() { this.kit.maps.change(|set| set.put_back(d, since)) }
                 this.changed(cx);
@@ -194,10 +195,10 @@ impl Panel {
                 let any = k.current.as_deref() == Some("any");
                 let shown = k.shown.map(|i| &k.choices[i]);
                 row.child(div().min_w(px(39.6)).text_size(XS).text_color(DIM).child("Kind")).child(segment().text_size(XS)
-                    .child(div().id("kind").flex().items_center().gap(px(4.)).px(px(6.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).text_color(DIM).when(!any, |d| d.bg(RAISED).text_color(FG)).tooltip(tip(k.title.clone()))
+                    .child(div().placed("kind").flex().items_center().gap(px(4.)).px(px(6.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).text_color(DIM).when(!any, |d| d.bg(RAISED).text_color(FG)).tooltip(tip(k.title.clone()))
                         .children(shown.map(|c| self.kind_icons(k, &c.key)).unwrap_or_default()).child(shown.map_or("Your pick".to_owned(), |c| c.label.clone())).child(icon('\u{f0d7}', px(10.)).text_color(DIM))
                         .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.maps.kinds_open = !this.maps.just_shut(); cx.notify() })))
-                    .child(div().id("any-kind").px(px(6.)).border_l_1().border_color(LINE).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).text_color(DIM).when(any, |d| d.bg(RAISED).text_color(FG)).tooltip(tip("Search maps of every kind")).child("Any kind")
+                    .child(div().placed("any-kind").px(px(6.)).border_l_1().border_color(LINE).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).text_color(DIM).when(any, |d| d.bg(RAISED).text_color(FG)).tooltip(tip("Search maps of every kind")).child("Any kind")
                         .on_click(cx.listener(|this, _, _, cx| this.pick_kind("any", cx)))))
             }
         };
@@ -213,13 +214,13 @@ impl Panel {
         self.strip_step(cx, |s, at| s.pick_kind(at, key));
     }
     fn kind_menu(&self, k: &KindFacts, cx: &mut Context<Self>) -> AnyElement {
-        div().id("kinds").flex().flex_wrap().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(RAISED)
+        div().placed("kinds").flex().flex_wrap().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(RAISED)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.maps.shut_lists(); cx.notify() }))
             .child(div().w_full().px(px(8.)).py(px(2.)).label(XS).text_color(DIM).border_b_1().border_color(LINE).child("Search maps that are"))
             .children(k.choices.iter().enumerate().map(|(i, c)| {
                 let key = c.key.clone();
                 let on = k.current.as_ref() == Some(&c.key);
-                div().id(("kind-option", i)).flex().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).text_size(SM).cursor_pointer().hover(|s| s.bg(CHIP_GROUND))
+                div().placed(("kind-option", i)).flex().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).text_size(SM).cursor_pointer().hover(|s| s.bg(CHIP_GROUND))
                     .map(|d| if c.is_wide() { d.w_full().border_t_1().border_color(LINE) } else { d.w(gpui::relative(0.5)) }).when(on, |d| d.bg(ACCENT_SOFT).text_color(ACCENT))
                     .children(self.kind_icons(k, &c.key)).child(format!("{}{}", c.label, if c.key == k.own { " (this map)" } else { "" }))
                     .on_click(cx.listener(move |this, _, _, cx| this.pick_kind(&key, cx)))
@@ -242,13 +243,13 @@ impl Panel {
         for t in &f.tiles { row = row.child(self.map_tile(t, narrow, window, cx)) }
         if !f.extra_off.is_empty() {
             let open = self.maps.extras_open;
-            row = row.child(div().id("add-number").flex_none().w(px(24.)).flex().items_center().justify_center().border_1().border_dashed().border_color(if open { LINE_STRONG } else { LINE }).rounded(px(2.)).text_color(if open { FG } else { DIM }).cursor_pointer()
+            row = row.child(div().placed("add-number").flex_none().w(px(24.)).flex().items_center().justify_center().border_1().border_dashed().border_color(if open { LINE_STRONG } else { LINE }).rounded(px(2.)).text_color(if open { FG } else { DIM }).cursor_pointer()
                 .hover(|s| s.text_color(FG).border_color(LINE_STRONG)).tooltip(tip("Add a number this map hasn't got (Rarity, More Maps...)")).child(icon('\u{2b}', px(12.)))
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { this.maps.extras_open = !this.maps.just_shut(); cx.notify() })));
             if open {
-                row = row.child(gpui::deferred(div().id("extras").occlude().absolute().top_full().right_0().mt(px(2.)).min_w(px(120.)).flex().flex_col().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(RAISED)
+                row = row.child(gpui::deferred(div().placed("extras").occlude().absolute().top_full().right_0().mt(px(2.)).min_w(px(120.)).flex().flex_col().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(RAISED)
                     .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.maps.shut_lists(); cx.notify() }))
-                    .children(f.extra_off.iter().enumerate().map(|(i, &label)| div().id(("extra", i)).flex().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).text_size(SM).text_color(FG).whitespace_nowrap().cursor_pointer()
+                    .children(f.extra_off.iter().enumerate().map(|(i, &label)| div().placed(("extra", i)).flex().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).text_size(SM).text_color(FG).whitespace_nowrap().cursor_pointer()
                         .hover(|s| s.bg(CHIP_GROUND)).child(self.prop_icon(label)).child(label)
                         .on_click(cx.listener(move |this, _, _, cx| { this.maps.extras_open = false; this.strip_step(cx, |s, at| s.add_extra(at, label)) }))))).with_priority(5));
             }
@@ -261,7 +262,7 @@ impl Panel {
         let value = div().num(SM).semibold().text_color(if t.value.is_some() { FG } else { DIM }).child(strip::tile_text(t));
         let body = if narrow { div().flex().items_center().gap(px(3.)).child(self.prop_icon(label)).child(value) }
             else { div().flex().flex_col().gap(px(1.)).child(div().flex().items_center().gap(px(4.)).min_w_0().child(self.prop_icon(label)).child(div().min_w_0().truncate().label(XS).child(label))).child(value) };
-        let d = div().id(label).relative().flex_1().min_w_0().flex().flex_col().gap(px(1.)).px(px(5.)).pt(px(2.)).pb(px(3.)).border_1().border_color(LINE).rounded(px(2.)).bg(RAISED).text_color(DIM).text_size(SM)
+        let d = div().placed(label).relative().flex_1().min_w_0().flex().flex_col().gap(px(1.)).px(px(5.)).pt(px(2.)).pb(px(3.)).border_1().border_color(LINE).rounded(px(2.)).bg(RAISED).text_color(DIM).text_size(SM)
             .tooltip(tip(t.title.clone()));
         if t.filter.is_none() { return d.opacity(0.7).child(body).into_any_element() }
         let (on, faded) = (t.on, t.faded);
@@ -300,7 +301,7 @@ impl Panel {
         let field = self.maps.mins[label].0.clone();
         let focused = field.read(cx).is_focused(window);
         if !focused { field.update(cx, |f, cx| if f.value() != min { f.set_value(min, cx) }) }
-        div().id(("min", label.len())).flex().items_center().gap(px(1.)).text_size(XS).text_color(DIM).tooltip(tip(format!("Search at least this {label}")))
+        div().placed(("min", label.len())).flex().items_center().gap(px(1.)).text_size(XS).text_color(DIM).tooltip(tip(format!("Search at least this {label}")))
             .when(!narrow, |d| d.absolute().right(px(4.)).bottom(px(3.))).child(div().font_family(NUM).child("\u{2265}"))
             .child(div().h(look::tall(16.)).num(XS).border_1().border_color(if focused { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(ZONE).map(|d| if narrow { d.flex_1().min_w_0() } else { d.w(look::tall(34.)) }).child(field))
             .on_click(|_, _, cx| cx.stop_propagation())
@@ -317,14 +318,14 @@ impl Panel {
         let tint = match r.state { State::Has => Some(UP), State::Not => Some(DOWN), State::Any => None };
         let colour = if r.rare_only { c(0xe3b95a) } else if r.rating == Rating::Ok && r.filter.is_none() { DIM } else { FG };
         let (state, filter) = (r.state, r.filter);
-        div().id(("map-mod", i)).flex().items_center().gap(px(6.)).px(px(2.)).py(px(1.)).text_size(SM).line_height(px(16.)).rounded(px(2.)).border_l(px(3.)).border_color(gpui::transparent_black())
+        div().placed(("map-mod", i)).flex().items_center().gap(px(6.)).px(px(2.)).py(px(1.)).text_size(SM).line_height(px(16.)).rounded(px(2.)).border_l(px(3.)).border_color(gpui::transparent_black())
             .when_some(tint, |d, t| d.bg(faint(t, 0.11)).border_color(t))
             .when_some(filter, |d, id| d.cursor_pointer().hover(move |s| s.bg(tint.map_or(CHIP_GROUND, |t| faint(t, 0.19))))
                 .on_click(cx.listener(move |this, _, _, cx| this.strip_step(cx, |s, at| s.set_state(at, id, state.next())))))
             .child(if r.rated { self.rate_chip_for(("rate", i), Rated::Map(r.matcher.clone()), r.rating, Some(profile), cx) } else { div().flex_none().w(px(37.4)).into_any_element() })
-            .when(r.rare_only, |d| d.child(div().id(("rare-only", i)).flex_none().tooltip(tip("Rare-only map mod")).child(picture("rareonly.png", 14.))))
-            .child(div().id(("map-mod-text", i)).flex_1().min_w_0().text_color(colour).when(state == State::Not, |d| d.line_through()).tooltip(mod_tip("Map mod", &r.text, notes)).child(r.text.clone()))
-            .when_some(r.any_of.as_ref().zip(filter), |d, (a, id)| d.child(div().id(("any-of", i)).flex().flex_none().items_center().gap(px(3.)).text_size(XS).text_color(if a.on { FG } else { DIM }).whitespace_nowrap().cursor_pointer()
+            .when(r.rare_only, |d| d.child(div().placed(("rare-only", i)).flex_none().tooltip(tip("Rare-only map mod")).child(picture("rareonly.png", 14.))))
+            .child(div().placed(("map-mod-text", i)).flex_1().min_w_0().text_color(colour).when(state == State::Not, |d| d.line_through()).tooltip(mod_tip("Map mod", &r.text, notes)).child(r.text.clone()))
+            .when_some(r.any_of.as_ref().zip(filter), |d, (a, id)| d.child(div().placed(("any-of", i)).flex().flex_none().items_center().gap(px(3.)).text_size(XS).text_color(if a.on { FG } else { DIM }).whitespace_nowrap().cursor_pointer()
                 .tooltip(tip(a.title.clone())).child(tick_box(a.on, px(12.)).when(a.on, |d| d.text_color(ACCENT))).child(format!("any {}", a.label))
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); this.strip_step(cx, |s, at| s.toggle_any_of(at, id)) }))))
             .when_some(filter, |d, id| d.child(self.states(("map-state", i), state, state_title, cx, move |this, to, cx| this.strip_step(cx, |s, at| s.set_state(at, id, to)))))

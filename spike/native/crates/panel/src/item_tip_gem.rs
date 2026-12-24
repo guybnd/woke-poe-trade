@@ -1,5 +1,6 @@
 //! A listed PoE 2 gem, as the game's skill tooltip draws it: its numbers at the
 //! level and quality it is listed at, and a ring for each support socket.
+use woke_ui::places::Placed as _;
 use super::text::*;
 use super::named::{STRIP, Strip};
 use super::{MIN, data_file, keywords};
@@ -236,7 +237,7 @@ impl GemView {
 fn tab_row(names: &[String], front: usize, cx: &mut Context<GemView>) -> Div {
     div().flex().justify_center().gap(px(3.)).mb(px(6.)).children(names.iter().enumerate().map(|(i, name)| {
         let kind = if i == front { "active" } else { "inactive" };
-        div().id(("skill-tab", i)).debug_selector(move || format!("skill-tab-{i}")).relative().flex().flex_none().items_center().h(look::tall(26.)).px(px(12.)).label(SM).text_color(if i == front { c(0xc8e8e0) } else { c(0x7d8f8a) })
+        div().placed(("skill-tab", i)).debug_selector(move || format!("skill-tab-{i}")).relative().flex().flex_none().items_center().h(look::tall(26.)).px(px(12.)).label(SM).text_color(if i == front { c(0xc8e8e0) } else { c(0x7d8f8a) })
             .child(canvas(|_, _, _| (), move |b: Bounds<Pixels>, _, w, _| {
                 let get = |side: &str| art::image(&format!("item-frame/poe2/skill-tab-{kind}-{side}.png"));
                 let (Some(l), Some(m), Some(r)) = (get("left"), get("center"), get("right")) else { return };

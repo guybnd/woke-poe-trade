@@ -1,5 +1,6 @@
 //! What stands beside the price check window and the instant card: the item's
 //! family, recipes, drops and kinds, and under them a beast's Blood Altar.
+use woke_ui::places::Placed as _;
 use super::Panel;
 use super::item_menu::{self, Act, Entry, ItemMenu, MenuHost};
 use super::by_name::name_tip;
@@ -358,7 +359,7 @@ impl Side {
     }
     /// A price that only changes what prices are shown in.
     fn unit_price(&self, id: String, price: AnyElement, cx: &mut Context<Self>) -> AnyElement {
-        div().id(SharedString::from(id)).child(price).on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, _, cx| {
+        div().placed(SharedString::from(id)).child(price).on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, _, cx| {
             cx.stop_propagation();
             this.menu = Some(ItemMenu { at: e.position, item: None, units: true });
             cx.notify();
@@ -389,13 +390,13 @@ impl Side {
         div().flex_none().num(SM * self.k()).text_color(FAINT).whitespace_nowrap().child(text.into())
     }
     fn fold(&self, id: String, open: bool, first: bool, title: String) -> Stateful<Div> {
-        self.head().when(!first, |d| d.border_t_1()).id(SharedString::from(id)).cursor_pointer().hover(|s| s.bg(c(0x16120d)))
+        self.head().when(!first, |d| d.border_t_1()).placed(SharedString::from(id)).cursor_pointer().hover(|s| s.bg(c(0x16120d)))
             .child(div().w(self.z(10.)).flex_none().child(icon(if open { '\u{f0d7}' } else { '\u{f0da}' }, XS * self.k()).text_color(FAINT)))
             .child(div().min_w_0().truncate().child(title))
     }
     fn list(&self, id: String, window: &Window) -> Stateful<Div> {
         let most = (f32::from(window.viewport_size().height) * 0.6).min(416.);
-        div().id(SharedString::from(id)).flex().flex_col().max_h(px(most)).overflow_y_scroll()
+        div().placed(SharedString::from(id)).flex().flex_col().max_h(px(most)).overflow_y_scroll()
     }
     fn hovered(&self, d: Stateful<Div>, hover: Option<&Hover>) -> Stateful<Div> {
         match hover {
@@ -405,11 +406,11 @@ impl Side {
         }
     }
     fn no_price(&self, id: String, why: &'static str) -> AnyElement {
-        div().id(SharedString::from(id)).text_color(FAINT).child("?").tooltip(tip(why)).into_any_element()
+        div().placed(SharedString::from(id)).text_color(FAINT).child("?").tooltip(tip(why)).into_any_element()
     }
     fn more(&self, key: &str, n: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
         let key = key.to_string();
-        (n > 0).then(|| self.small().id(SharedString::from(format!("more/{key}"))).flex_none().pt(self.z(3.)).pb(self.z(4.)).pl(self.z(48.)).pr(self.z(12.)).text_color(FAINT).cursor_pointer()
+        (n > 0).then(|| self.small().placed(SharedString::from(format!("more/{key}"))).flex_none().pt(self.z(3.)).pb(self.z(4.)).pl(self.z(48.)).pr(self.z(12.)).text_color(FAINT).cursor_pointer()
             .hover(|s| s.text_color(FG)).child(format!("{n} more")).on_click(cx.listener(move |this, _, _, cx| this.show_all(&key, cx))).into_any_element())
     }
 
@@ -418,25 +419,25 @@ impl Side {
         let click = r.clickable && !r.own;
         let faint = |text: String| div().flex_none().text_color(FAINT).child(text);
         let tag = r.tag.clone().map(|t| {
-            let d = self.small().flex_none().ml(self.z(6.)).text_color(if r.plain_tag { FAINT } else { c(0xd20000) }).id(SharedString::from(format!("tag/{id}"))).child(t);
+            let d = self.small().flex_none().ml(self.z(6.)).text_color(if r.plain_tag { FAINT } else { c(0xd20000) }).placed(SharedString::from(format!("tag/{id}"))).child(t);
             match r.tag_tip.clone() { Some(t) => d.tooltip(tip(t)), None => d }
         });
         let sub = r.sub.as_ref().map(|s| {
-            let d = self.small().line_height(relative(1.2)).text_color(KEYSTONE).truncate().id(SharedString::from(format!("sub/{id}"))).child(s.text);
+            let d = self.small().line_height(relative(1.2)).text_color(KEYSTONE).truncate().placed(SharedString::from(format!("sub/{id}"))).child(s.text);
             match &s.tip { Some((lines, note)) => d.tooltip(keystone_tip(s.text.to_string(), lines.iter().map(|l| l.to_string()), note.to_string())), None => d }
         });
         let name = div().flex().flex_col().flex_1().min_w_0().child(
             div().flex().items_baseline().whitespace_nowrap().overflow_hidden()
                 .children(r.qty.filter(|q| *q > 1.).map(|q| faint(format!("{} ×", woke_net::js::num(q))).mr(self.z(4.))))
-                .child(div().min_w_0().truncate().text_color(NAME).child(r.info.name.clone()))
+                .child(div().min_w_0().truncate().text_color(NAME).child(r.info.name.clone()).children(woke_ui::places::word(|| r.info.name.clone())))
                 .children(r.gives.map(|g| faint(format!("→ {}", woke_net::js::num(g))).ml(self.z(6.)))).children(tag)).children(sub);
         let price = match &r.price { Some(p) => self.coins(p).semibold().into_any_element(), None => self.no_price(format!("none/{id}"), "poe.ninja has no price for this") };
         let white = r.white;
         let menu = |units: bool| { let (info, price) = (r.info.clone(), r.price.clone()); cx.listener(move |this: &mut Side, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.open_menu(&info, white, price.as_ref(), e.position, units, cx) }) };
         let (on_row, on_price) = (menu(false), menu(true));
-        let price = div().id(SharedString::from(format!("price/{id}"))).flex_none().child(price).on_mouse_down(MouseButton::Right, on_price);
+        let price = div().placed(SharedString::from(format!("price/{id}"))).flex_none().child(price).on_mouse_down(MouseButton::Right, on_price);
         let info = r.info.clone();
-        let row = div().id(SharedString::from(id)).flex().flex_none().items_center().gap(self.z(8.)).min_h(self.z(if sec.family { 30. } else { 36. })).px(self.z(12.)).py(self.z(2.))
+        let row = div().placed(SharedString::from(id)).flex().flex_none().items_center().gap(self.z(8.)).min_h(self.z(if sec.family { 30. } else { 36. })).px(self.z(12.)).py(self.z(2.))
             .when(!last, |d| d.border_b_1().border_color(LINE_SOFT)).when(r.own, |d| d.bg(ACCENT_SOFT))
             .child(item_picture(&r.info.icon, 28. * self.k())).child(name).child(price).on_mouse_down(MouseButton::Right, on_row)
             .when(click, |d| d.cursor_pointer().hover(|s| s.bg(PANEL_3)).on_click(cx.listener(move |this, _, _, cx| this.check_row(&info, white, cx))));
@@ -444,7 +445,7 @@ impl Side {
     }
     /// Text lines on the left, what they cost on the right.
     fn lines_row(&self, id: String, own: bool, last: bool, lines: Vec<AnyElement>, price: AnyElement) -> Stateful<Div> {
-        div().id(SharedString::from(id)).flex().flex_none().items_start().gap(self.z(8.)).min_h(self.z(36.)).px(self.z(12.)).py(self.z(5.))
+        div().placed(SharedString::from(id)).flex().flex_none().items_start().gap(self.z(8.)).min_h(self.z(36.)).px(self.z(12.)).py(self.z(5.))
             .when(!last, |d| d.border_b_1().border_color(LINE_SOFT)).when(own, |d| d.bg(ACCENT_SOFT))
             .child(self.small().line_height(relative(1.3)).flex().flex_col().flex_1().min_w_0().gap(self.z(1.)).children(lines))
             .child(div().flex_none().semibold().child(price))
@@ -454,7 +455,7 @@ impl Side {
         let lines = k.adds.iter().map(|l| line(l, false)).chain(k.replaces.iter().map(|l| line(l, true))).collect();
         let price = match k.chaos {
             Some(chaos) => div().flex().flex_col().items_end().child(self.coins(&self.about.rates().auto_currency(&[chaos])))
-                .children(k.ratio.map(|r| div().id(SharedString::from(format!("ratio/{id}"))).font_weight(gpui::FontWeight::NORMAL).text_size(XS * self.k()).text_color(FAINT)
+                .children(k.ratio.map(|r| div().placed(SharedString::from(format!("ratio/{id}"))).font_weight(gpui::FontWeight::NORMAL).text_size(XS * self.k()).text_color(FAINT)
                     .child(format!("×{}", ratio_text(r))).tooltip(tip("Against a plain copy's price")))).into_any_element(),
             None => self.no_price(format!("none/{id}"), "poe.ninja has no price for this kind"),
         };
@@ -541,10 +542,10 @@ impl Side {
         let mut top = div().ml_auto().flex().min_w_0().items_center().gap(self.z(8.));
         if let Some(t) = drop {
             let pips = div().flex().gap(self.z(2.)).children((1..=6u8).map(|n| div().w(self.z(5.)).h(self.z(10.)).bg(if n <= 6 - t.tier.min(6) { c(0xe0a050) } else { LINE_STRONG })));
-            top = top.child(div().id("drop-tier").flex().flex_none().items_center().gap(self.z(5.)).num(SM * self.k()).text_color(DIM).child(pips).child(format!("T{}", t.tier)).tooltip(tip(format!("Drop rarity: {}", t.word))));
+            top = top.child(div().placed("drop-tier").flex().flex_none().items_center().gap(self.z(5.)).num(SM * self.k()).text_color(DIM).child(pips).child(format!("T{}", t.tier)).tooltip(tip(format!("Drop rarity: {}", t.word))));
         }
         if let Some(f) = filter {
-            top = top.child(div().id("filter-tier").min_w_0().child((f.draw)(f.short.clone(), self.k() * 0.85, false)).tooltip(tip(format!("Loot filter: {}", f.place))));
+            top = top.child(div().placed("filter-tier").min_w_0().child((f.draw)(f.short.clone(), self.k() * 0.85, false)).tooltip(tip(format!("Loot filter: {}", f.place))));
         }
         let head = self.fold("head/tier".into(), open, true, "Tier".into()).child(top)
             .on_click(cx.listener(|this, _, _, cx| {
@@ -561,7 +562,7 @@ impl Side {
         if filter.is_some_and(|f| f.safety) { help += "\nSafety net: your filter would hide it, the safety net shows it." }
         let mut out = vec![head.into_any_element()];
         if !open { return out }
-        let line = |id: &'static str| self.small().id(id).flex().flex_wrap().items_center().gap(self.z(4.)).px(self.z(12.)).pt(self.z(6.)).pb(self.z(7.)).text_color(DIM).tooltip(tip(help.clone()));
+        let line = |id: &'static str| self.small().placed(id).flex().flex_wrap().items_center().gap(self.z(4.)).px(self.z(12.)).pt(self.z(6.)).pb(self.z(7.)).text_color(DIM).tooltip(tip(help.clone()));
         if let Some(t) = drop {
             let word = t.word[..1].to_uppercase() + &t.word[1..];
             out.push(line("drop-tier-note").child(div().semibold().text_color(FG).child(word)).child("drop").children(t.on_base.clone().map(|b| format!("· {b}"))).into_any_element());
@@ -572,7 +573,7 @@ impl Side {
             let name = info.unique.as_ref().filter(|_| self.about.item.is_unidentified).map_or(&info.name, |u| &u.base).clone();
             let place = if f.safety { "Safety net".into() } else if f.hidden { format!("{} · hidden", f.place) } else { f.place.to_string() };
             out.push(line("filter-tier-note").gap(self.z(6.)).child((f.draw)(name.into(), self.k(), true)).child(place)
-                .when(f.goes, |d| d.child(div().id("go-to-rule").text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(FG)).child("Go to rule \u{203a}")
+                .when(f.goes, |d| d.child(div().placed("go-to-rule").text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(FG)).child("Go to rule \u{203a}")
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(SideEvent::GoToRule))))).into_any_element());
         }
         out
@@ -587,7 +588,7 @@ impl Side {
             // The tree's round frame: no keystone art is bundled.
             let mark = div().flex_none().size(self.z(20.)).mx(self.z(4.)).rounded_full().border_2().border_color(c(0x9a8355))
                 .bg(linear_gradient(180., linear_color_stop(c(0x3b2f6b), 0.), linear_color_stop(c(0x14102a), 1.)));
-            div().id(k.id).flex().items_center().gap(self.z(8.)).min_h(self.z(36.)).px(self.z(12.)).py(self.z(2.)).cursor_pointer().hover(|s| s.bg(PANEL_3))
+            div().placed(k.id).flex().items_center().gap(self.z(8.)).min_h(self.z(36.)).px(self.z(12.)).py(self.z(2.)).cursor_pointer().hover(|s| s.bg(PANEL_3))
                 .when(i + 1 < list.len(), |d| d.border_b_1().border_color(LINE_SOFT)).when(k.own, |d| d.bg(ACCENT_SOFT)).child(mark)
                 .child(div().flex().items_baseline().flex_1().min_w_0().child(div().truncate().text_color(KEYSTONE).child(k.name)).child(self.small().flex_none().ml(self.z(6.)).text_color(FAINT).child(k.by)))
                 .tooltip(words).on_click(cx.listener(move |_, _, _, cx| cx.emit(SideEvent::Keystone(id)))).into_any_element()
@@ -610,7 +611,7 @@ impl Side {
             for (j, (beast, cost)) in r.others.iter().enumerate() {
                 let name = beast.clone();
                 needs.push(plus());
-                needs.push(div().id(SharedString::from(format!("beast/{i}/{j}"))).text_color(NAME).border_b_1().border_dashed().border_color(NAME).cursor_pointer().hover(|s| s.text_color(ACCENT))
+                needs.push(div().placed(SharedString::from(format!("beast/{i}/{j}"))).text_color(NAME).border_b_1().border_dashed().border_color(NAME).cursor_pointer().hover(|s| s.text_color(ACCENT))
                     .child(beasts::short_beast(beast).to_string()).tooltip(tip(beast.clone())).on_click(cx.listener(move |this, _, _, cx| this.check_beast(&name, cx)))
                     .on_mouse_down(MouseButton::Right, cx.listener({ let name = beast.clone(); move |this, e: &MouseDownEvent, _, cx| {
                         let info = this.about.data.items_by_ref(Namespace::CapturedBeast, &name).and_then(|l| l.into_iter().next());
@@ -621,11 +622,11 @@ impl Side {
             if let Some(red) = r.red { needs.push(plus()); needs.push(div().child(format!("{red} red beast of any kind")).into_any_element()) }
             if needs.is_empty() { needs.push(div().child("This beast alone").into_any_element()) }
             div().flex().flex_col().flex_none().gap(self.z(1.)).px(self.z(12.)).py(self.z(5.)).when(i + 1 < n, |d| d.border_b_1().border_color(LINE_SOFT))
-                .child(div().id(SharedString::from(format!("recipe/{i}"))).font_weight(gpui::FontWeight::MEDIUM).child(r.title.clone()).tooltip(tip(r.words.clone())))
+                .child(div().placed(SharedString::from(format!("recipe/{i}"))).font_weight(gpui::FontWeight::MEDIUM).child(r.title.clone()).tooltip(tip(r.words.clone())))
                 .child(self.small().flex().flex_wrap().items_baseline().gap_x(self.z(5.)).gap_y(self.z(2.)).text_color(DIM).children(needs))
                 .when(!r.others.is_empty(), |d| d.child(self.small().flex().items_baseline().gap(self.z(5.)).child(div().text_color(FAINT).child("All")).child(price(&r.cost))))
         }).collect();
-        let keep = a.keep.map(|k| self.small().id("keep").flex().items_center().gap(self.z(6.)).px(self.z(12.)).py(self.z(5.)).text_color(UP).when(n > 0, |d| d.border_b_1().border_color(LINE))
+        let keep = a.keep.map(|k| self.small().placed("keep").flex().items_center().gap(self.z(6.)).px(self.z(12.)).py(self.z(5.)).text_color(UP).when(n > 0, |d| d.border_b_1().border_color(LINE))
             .child(icon('\u{f1b8}', SM * self.k())).child(format!("{k}% chance this beast isn't used up"))
             .tooltip(tip(format!("{k}% chance not to be consumed when sacrificed at the Blood Altar. The trade site can't search for it: listings that have it show a {k}% keep tag."))));
         self.boxed().child(self.head().justify_between().child("Blood Altar").children((n > 0).then(|| self.count(format!("{n} recipe{}", if n > 1 { "s" } else { "" })))))
@@ -657,7 +658,7 @@ impl Side {
     fn said_line(&self, cx: &mut Context<Self>) -> Option<Div> {
         let (words, undo) = self.said.as_ref()?;
         Some(div().debug_selector(|| "side-said".into()).flex().items_center().gap(px(12.)).px(px(12.)).py(px(7.)).bg(gpui::Rgba { a: 1., ..TIP_BG }).border_1().border_color(LINE_STRONG).body(MD).text_color(FG)
-            .child(div().flex_1().min_w_0().child(words.clone())).children(undo.clone().map(|undo| div().id("side-undo").flex_none().text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Undo")
+            .child(div().flex_1().min_w_0().child(words.clone())).children(undo.clone().map(|undo| div().placed("side-undo").flex_none().text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Undo")
                 .on_click(cx.listener(move |this, _, _, cx| { (this.said, this.said_gone) = (None, None); undo(cx); cx.notify() })))))
     }
 }
