@@ -5,7 +5,9 @@ use super::ninja::{About, CARD_WELL, Kept, NINJA_BLUE, dot, line_and_fill, ninja
 use gpui::{Bounds, Context, Div, MouseMoveEvent, Pixels, SharedString, Window, anchored, canvas, deferred, div, point, prelude::*, px};
 use std::cell::Cell;
 use std::rc::Rc;
-use woke_net::js::{civil_from_days, days_from_civil};
+use woke_net::js::civil_from_days;
+#[cfg(windows)]
+use woke_net::js::days_from_civil;
 use woke_net::prices::book::details_id;
 use woke_net::prices::card::data_age;
 use woke_net::prices::history::{
