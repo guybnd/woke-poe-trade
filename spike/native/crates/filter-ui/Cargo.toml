@@ -22,3 +22,7 @@ gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "
 image = "0.25"
 brotli-decompressor = "5"
 flate2 = "1"
+
+# Draws the pages without a display (examples/pages.rs).
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_renderer_wgpu = { version = "=0.3.0", default-features = false, features = ["test-support"] }

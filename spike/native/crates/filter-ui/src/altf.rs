@@ -4,9 +4,9 @@
 use woke_loot::cats::{Cat, Kind};
 use woke_loot::compose::Built;
 use woke_loot::currency::{STEP_NAMES, TYPE as STEPS};
-use woke_loot::doc::{Block, Cond, Visibility};
+use woke_loot::doc::{Action, Block, Cond, Doc, Visibility};
 use woke_loot::edits::{OWN, signature};
-use woke_loot::matcher::{Facts, Matcher, eval};
+use woke_loot::matcher::{Facts, Match, Matcher, eval};
 use woke_loot::names::rule_label;
 use woke_loot::rule_names::{REST, key_word};
 use woke_loot::rows::Row;
@@ -167,7 +167,7 @@ pub fn find(b: &Built, f: &Facts, prices: bool) -> Found {
     let rule = behind.as_ref().and_then(|m| m.rule).or(m.rule);
     let plain_map = |r: &Block| prices && r.kind == REST && r.tier.strip_prefix("maps").is_some_and(digits);
     let priced = m.rule.is_some_and(|r| r.kind == STEPS || plain_map(r));
-    let row = row_of(b.game, &b.rows, f, rule.map_or(&[], |r| &r.conditions));
+    let row = row_of(b.game, b.item_rows(), f, rule.map_or(&[], |r| &r.conditions));
     let made = |r: &Block| Rule::of(b.game, r, row);
     let hidden = m.hidden();
     let maybe: Vec<(Rule, Vec<Str>)> = m.uncertain.iter().map(|r| {
@@ -175,7 +175,7 @@ pub fn find(b: &Built, f: &Facts, prices: bool) -> Found {
         for c in r.conditions.iter().filter(|c| eval(b.game, c, f).is_none()) { if !keys.contains(&c.key) { keys.push(c.key.clone()) } }
         (made(r), keys)
     }).collect();
-    let read = |a: Vec<&woke_loot::doc::Action>| style::read(&a.into_iter().cloned().collect::<Vec<_>>());
+    let read = |a: Vec<&Action>| style::read(&a.into_iter().cloned().collect::<Vec<_>>());
     Found {
         hidden, look: read(m.actions()), own_look: read(m.own_actions()), priced,
         source: match m.rule { None => Source::None, Some(r) if r.kind == NET => Source::Net, Some(r) if r.kind == OWN => Source::Own, _ => Source::Woke },
@@ -183,6 +183,19 @@ pub fn find(b: &Built, f: &Facts, prices: bool) -> Found {
         maybe_shown: hidden && m.uncertain.iter().any(|r| !r.hidden()), maybe, row: row.cloned(),
         newest_flasks: b.doc.blocks().any(|r| r.kind == REST && r.tier == "newestflasks"),
     }
+}
+/// What an older version of the filter, the one the game still runs, does with
+/// the item. None: the same as this one.
+pub fn in_older(b: &Built, old: &Doc, f: &Facts, row: Option<&Row>) -> Option<String> {
+    let (now, then) = (b.matcher().find(f), Matcher::new(b.game, old).find(f));
+    let same_rule = now.rule.map(|r| (&r.kind, &r.tier)) == then.rule.map(|r| (&r.kind, &r.tier));
+    let looks = |m: &Match| { let mut a: Vec<Action> = m.actions().into_iter().cloned().collect(); a.sort_by(|x, y| x.key.cmp(&y.key)); a };
+    if now.hidden() == then.hidden() && same_rule && looks(&now) == looks(&then) { return None }
+    let rule = then.rule.map_or_else(|| "no rule, the game default".into(), |r| place(b.game, &r.kind, &r.tier, row));
+    Some(if then.hidden() { format!("is hidden: {rule}") }
+        // Shown either way, so it's the look or sound that differs.
+        else if !now.hidden() && same_rule { format!("shows with that version's look or sound: {rule}") }
+        else { format!("shows: {rule}") })
 }
 impl Found {
     /// "If Vaal: 2 earlier rules".

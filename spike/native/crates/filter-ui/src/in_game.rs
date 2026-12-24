@@ -1,0 +1,199 @@
+//! What the game itself uses, when our filters lie in its folder: the filter it
+//! has selected, whether it still runs an older version of ours, and the reload
+//! that brings it up to date (store.ts's gameFilter, gameDoc and reloadInGame).
+//! It all stays quiet while the filters are in the app's own folder.
+use crate::footer::woke_reload::Reload;
+use crate::model::{Filter, Saved};
+use crate::store;
+use gpui::{Context, prelude::*};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use woke_loot::doc::{self, Doc};
+use woke_loot::files;
+
+/// The filter picked in the game's options, and whether the game could load it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct GameFilter { pub name: Option<String>, pub loaded: Option<bool> }
+/// Reads the text of the game's production_Config.ini.
+pub fn game_filter(config: &str) -> GameFilter {
+    let (mut ui, mut name, mut raw) = (false, None, None);
+    for l in config.lines().map(|l| l.trim_start_matches('\u{feff}').trim()) {
+        if l.starts_with('[') { ui = l == "[UI]"; continue }
+        let Some((k, v)) = l.split_once('=').filter(|_| ui) else { continue };
+        let v = v.trim();
+        let v = v.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(v);
+        match k.trim() {
+            "item_filter" => name = Some(v.to_string()).filter(|v| !v.is_empty()),
+            "item_filter_loaded_successfully" => raw = Some(v.to_string()),
+            _ => {}
+        }
+    }
+    // It holds the name of the filter that loaded; older games wrote true or false.
+    let loaded = raw.map(|r| r == "true" || !r.is_empty() && name.as_ref().is_some_and(|n| same_file(&r, n)));
+    GameFilter { name, loaded }
+}
+/// A filter's name as the game lists it: with or without ".filter", in any case.
+fn stem(s: &str) -> String { let s = s.to_lowercase(); s.strip_suffix(".filter").unwrap_or(&s).to_string() }
+fn same_file(a: &str, b: &str) -> bool { stem(a) == stem(b) }
+
+/// A file made while the game ran, which it can't load before its list is
+/// refreshed; `told`: you've seen the steps for that. `shown`: they're up now.
+struct NewFile { file: String, told: bool, shown: bool }
+#[derive(Default)]
+pub(crate) struct InGame {
+    uses: GameFilter,
+    /// The game's config is written now and then: what it named as we sent the
+    /// reload may still stand there after.
+    sent_over: Option<String>,
+    /// Saved by you, not in the game yet.
+    pending: bool,
+    new: Vec<NewFile>,
+    /// The version the game runs. Read when first asked for, let go when it's ours.
+    copy: Option<Arc<Doc>>,
+    reading: bool,
+    failed: Option<Instant>,
+    /// Grows as `copy` is let go: a read from before then doesn't land.
+    seq: u64,
+    reload: Option<Reload>,
+}
+
+impl Filter {
+    /// How to have the game read a filter; the editor and the item card share it.
+    pub fn reloads_with(&mut self, r: Option<Reload>) { if r.is_some() { self.game_side.reload = r } }
+    pub fn reload(&self) -> Option<Reload> { self.game_side.reload.clone() }
+    /// What the game's config says now: call it as it's read again, on start, in
+    /// town, and 8 and 60 seconds after a save.
+    pub fn game_uses(&mut self, uses: GameFilter, cx: &mut Context<Self>) {
+        if uses == self.game_side.uses { return }
+        // The game loaded it, so it's in its list.
+        if let Some(n) = uses.name.as_ref().filter(|_| uses.loaded == Some(true)) { self.game_side.new.retain(|x| !same_file(&x.file, n)) }
+        self.game_side.uses = uses;
+        cx.notify();
+    }
+    /// The game couldn't load its filter the last time it tried.
+    pub fn game_failed(&self) -> bool { self.in_game() && self.game_side.uses.loaded == Some(false) }
+    fn in_game(&self) -> bool { self.disk_in_game() && self.built.is_some() }
+    /// The filter the game uses in place of the one we save.
+    pub fn wrong_in_game(&self) -> Option<&str> {
+        let name = self.game_side.uses.name.as_deref()?;
+        let ours = !self.in_game() || self.last_save().is_none() || self.game_side.sent_over.as_deref() == Some(name) || same_file(&self.file(), name);
+        (!ours).then_some(name)
+    }
+    /// Saved by you, and the game waits for a reload.
+    pub fn waits_for_reload(&self) -> bool { self.game_side.pending }
+    fn stale(&self) -> bool {
+        self.in_game() && self.last_save().is_some() && (self.dirty() || self.game_side.pending || store::held(&self.disk(), &self.file()).is_some())
+    }
+    /// The version of this filter the game runs, while it isn't the one shown.
+    /// Read off the window's thread the first time, and told of when it's in.
+    pub fn older(&mut self, cx: &mut Context<Self>) -> Option<Arc<Doc>> {
+        if !self.stale() { self.let_go(); return None }
+        let g = &mut self.game_side;
+        if g.copy.is_some() { return g.copy.clone() }
+        if g.reading || g.failed.is_some_and(|t| t.elapsed() < Duration::from_secs(60)) { return None }
+        g.reading = true;
+        let (seq, disk, name) = (g.seq, self.disk(), self.file());
+        let job = cx.background_spawn(async move {
+            let text = match store::held(&disk, &name) { Some(t) => t, None => files::read(&disk.filters(), &name, false).ok()?.into() };
+            Some(Arc::new(doc::parse(&text)))
+        });
+        cx.spawn(async move |this, cx| {
+            let copy = job.await;
+            let _ = this.update(cx, |f, cx| {
+                let g = &mut f.game_side;
+                if g.seq != seq { return }
+                (g.reading, g.failed) = (false, copy.is_none().then(Instant::now));
+                g.copy = copy;
+                cx.notify();
+            });
+        }).detach();
+        None
+    }
+    fn let_go(&mut self) {
+        let g = &mut self.game_side;
+        g.seq += 1;
+        (g.copy, g.reading, g.failed) = (None, false, None);
+    }
+    /// The game's version is the file as it is now.
+    fn forget(&mut self) { self.let_go(); store::unhold(&self.disk(), &self.file()) }
+    /// Another profile's file.
+    pub(crate) fn game_reset(&mut self) {
+        self.forget();
+        (self.game_side.pending, self.game_side.sent_over) = (false, None);
+        for n in &mut self.game_side.new { n.shown = false }
+    }
+    /// Whether a save has to keep the version it writes over: the game runs on with it.
+    pub(crate) fn runs_on(&self, asked: bool) -> bool { self.disk_in_game() && (!asked || self.new_file().is_some()) }
+
+    fn new_file(&self) -> Option<&NewFile> { let f = self.file(); self.game_side.new.iter().find(|n| same_file(&n.file, &f)) }
+    fn new_file_mut(&mut self) -> Option<&mut NewFile> { let f = self.file(); self.game_side.new.iter_mut().find(|n| same_file(&n.file, &f)) }
+    /// The steps for a file the game hasn't listed, over the page: the file's name.
+    pub fn new_file_steps(&self) -> Option<&str> { self.new_file().filter(|n| n.shown).map(|n| n.file.as_str()) }
+    pub fn show_new_file(&mut self, cx: &mut Context<Self>) {
+        let file = self.file();
+        self.game_side.new.retain(|n| !same_file(&n.file, &file));
+        self.game_side.new.push(NewFile { file, told: true, shown: true });
+        cx.notify();
+    }
+    /// "Later", and "I've done it".
+    pub fn close_new_file(&mut self, done: bool, cx: &mut Context<Self>) {
+        if let Some(n) = self.new_file_mut() { n.shown = false }
+        if done {
+            if self.game_side.reload.is_some() { return self.reload_now(cx) }
+            let file = self.file();
+            self.game_side.new.retain(|n| !same_file(&n.file, &file));
+        }
+        cx.notify();
+    }
+    /// A save reached the file: one you asked for goes straight into the game.
+    pub(crate) fn landed_in_game(&mut self, s: Saved, cx: &mut Context<Self>) {
+        let can = self.game_side.reload.is_some();
+        if !self.disk_in_game() && !can { return }
+        if s.new { let file = self.file(); self.game_side.new.push(NewFile { file, told: false, shown: false }) }
+        // It wrote over the version kept here, or read here from the file.
+        self.let_go();
+        if !s.asked { return }
+        match self.new_file_mut() {
+            Some(n) => { (n.told, n.shown) = (true, true); self.game_side.pending = can }
+            None if can => self.reload_now(cx),
+            None => self.forget(),
+        }
+    }
+    /// Has the game read the saved file. One it can't know yet shows its steps first.
+    pub fn reload_now(&mut self, cx: &mut Context<Self>) {
+        let Some(r) = self.reload() else { return };
+        if let Some(n) = self.new_file_mut().filter(|n| !n.told) {
+            (n.told, n.shown) = (true, true);
+            self.game_side.pending = true;
+            return cx.notify();
+        }
+        let file = self.file();
+        self.forget();
+        let g = &mut self.game_side;
+        g.new.retain(|n| !same_file(&n.file, &file));
+        (g.pending, g.sent_over) = (false, g.uses.name.clone());
+        r(&file, cx);
+        cx.notify();
+    }
+    /// The game wasn't in front, so the reload never went out: it still waits.
+    pub fn reload_dropped(&mut self, cx: &mut Context<Self>) {
+        (self.game_side.pending, self.game_side.sent_over) = (true, None);
+        cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn the_games_config() {
+        let read = |s: &str| { let f = game_filter(s); (f.name, f.loaded) };
+        let mine = Some("Woke #1.filter".to_string());
+        assert_eq!(read("\u{feff}[DISPLAY]\nitem_filter=no\n[UI]\r\nitem_filter=Woke #1.filter\r\nitem_filter_loaded_successfully=woke #1\r\n[NOTIFY]\nitem_filter=x"), (mine.clone(), Some(true)));
+        assert_eq!(read("[UI]\nitem_filter = Woke #1.filter\nitem_filter_loaded_successfully = other"), (mine.clone(), Some(false)));
+        assert_eq!(read("[UI]\nitem_filter=Woke #1.filter\nitem_filter_loaded_successfully="), (mine.clone(), Some(false)));
+        assert_eq!(read("[UI]\nitem_filter=\nitem_filter_loaded_successfully=true"), (None, Some(true)));
+        assert_eq!(read("[UI]\nitem_filter=Woke #1.filter"), (mine, None));
+        assert_eq!(read(""), (None, None));
+    }
+}

@@ -241,3 +241,8 @@ impl Panel {
         field
     }
 }
+
+/// Settings › Look, "Animations": every fade and motion asks here.
+static MOVING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+pub fn moving() -> bool { MOVING.load(std::sync::atomic::Ordering::Relaxed) }
+pub fn set_moving(on: bool) { MOVING.store(on, std::sync::atomic::Ordering::Relaxed) }

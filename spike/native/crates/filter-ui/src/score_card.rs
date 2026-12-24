@@ -16,7 +16,7 @@ pub const FLASK_RANKS: [Wk; 4] = [R1, R2, R3, Rj];
 fn part_label(cx: &Ctx, k: Wk) -> String {
     let name = label(cx, k);
     if name.starts_with(|c: char| c.is_ascii_digit()) {
-        let group = match k { I68 | I75 | I83 | I86 => "Item level", Q21 | Q22 | Q23 | Q24 | Q25 | Q26 | Q27 | Q28 | Q29 | Q30 => "Quality", _ => "Links" };
+        let group = match k { I68 | I75 | I83 | I86 => "Item level", Q21 | Q22 | Q23 | Q24 | Q25 | Q26 | Q27 | Q28 | Q29 | Q30 => "Quality", _ => "Sockets" };
         return format!("{group} {name}");
     }
     if name.starts_with("Tier ") { format!("Drop {}", name.to_lowercase()) } else { name.into() }
