@@ -211,7 +211,7 @@ impl Inner {
                 let wait = a.headers.get("retry-after").and_then(|s| s.trim().parse::<f64>().ok()).filter(|s| s.is_finite() && *s > 0.0);
                 read_reply(a.status, serde_json::from_slice(&a.body).ok().as_ref(), wait, self.clock.wall())
             }
-            Err(e) if e.is_empty() => Trip::Failed("No answer from the trade site".into()),
+            Err(e) if e.is_empty() || e == crate::http::no_answer(opts.host()) => Trip::Failed("No answer from the trade site".into()),
             Err(e) => Trip::Failed(e),
         }
     }
@@ -236,19 +236,13 @@ impl Client {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use woke_base::text::base64_url;
 
     const NOW: f64 = 1_700_000_000_000.0;
 
-    fn to_base64(s: &str) -> String {
-        const ABC: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-        s.as_bytes().chunks(3).flat_map(|c| {
-            let v = c.iter().fold(0u32, |v, b| v << 8 | u32::from(*b)) << (8 * (3 - c.len()));
-            (0..=c.len()).map(move |i| ABC[(v >> (18 - 6 * i) & 63) as usize] as char)
-        }).collect()
-    }
     /// The shape of the site's pass: only the middle is read.
     fn pass(body: Value) -> String {
-        format!("{}.{}.sig", to_base64(r#"{"alg":"HS256"}"#), to_base64(&body.to_string()))
+        format!("{}.{}.sig", base64_url(br#"{"alg":"HS256"}"#), base64_url(body.to_string().as_bytes()))
     }
     fn ends(seconds: f64) -> String {
         pass(json!({ "exp": NOW / 1000.0 + seconds }))

@@ -3,6 +3,10 @@
 //! this run a test. It then needs both `WOKE_TEST_HOME`, a made-up user's folder, and
 //! `WOKE_NATIVE_KEPT`, the app's own, and stops with an error instead of
 //! falling back on what Windows says.
+//!
+//! An app built to be tried out on a player's PC (crates/made-up) goes before all
+//! of that: it has folders of its own built in, and no switch or variable here
+//! moves them.
 use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -78,7 +82,7 @@ impl Run {
 
 fn run() -> &'static (bool, Option<String>) {
     static RUN: OnceLock<(bool, Option<String>)> = OnceLock::new();
-    RUN.get_or_init(|| { let r = Run::now(); let test = r.is_test(); (test, if test { r.wrong() } else { None }) })
+    RUN.get_or_init(|| { let r = Run::now(); let test = !woke_made_up::TEST && r.is_test(); (test, if test { r.wrong() } else { None }) })
 }
 pub fn is_test() -> bool { run().0 }
 
@@ -96,12 +100,14 @@ pub fn check() { if let Some(why) = &run().1 { stop(why) } }
 
 /// In a test, the made-up user's folder. None: not a test, ask Windows.
 pub fn at(sub: &str) -> Option<PathBuf> {
+    if let Some(pc) = woke_made_up::pc() { return Some(if sub.is_empty() { pc.root.clone() } else { pc.root.join(sub) }) }
     if !is_test() { return None }
     check();
     match std::env::var_os(HOME) { Some(h) => Some(PathBuf::from(h).join(sub)), None => stop(&format!("asked for {sub}")) }
 }
 /// A path from the settings: a test's must lie in the made-up folders too.
 pub fn allow(what: &str, path: &Path) {
+    if !woke_made_up::may(path) { stop(&format!("{what} is {}, and this test build has only made-up folders", path.display())) }
     if !is_test() { return }
     check();
     let ours = [HOME, KEPT].iter().filter_map(std::env::var_os).any(|d| below(path, Path::new(&d)));
@@ -189,7 +195,7 @@ mod tests {
     fn nobody_else_asks_windows() {
         const ASKS: [&str; 10] = ["SHGetKnownFolderPath(", "SHGetFolderPath", "HKEY_CURRENT_USER", "\"USERPROFILE\"", "\"LOCALAPPDATA\"", "\"APPDATA\"", "\"HOMEPATH\"", "\"ProgramFiles", "ExpandEnvironmentStrings", "home_dir("];
         // The table in README.md.
-        const KNOWN: [&str; 9] = ["home/src/lib.rs", "app/src/paths.rs", "setup/src/windows.rs", "background/src/log/find.rs", "filter-ui/src/sound.rs", "pob/src/launch.rs", "install/src/win/mod.rs", "install/src/win/place.rs", "install/src/runtime.rs"];
+        const KNOWN: [&str; 11] = ["made-up/src/lib.rs", "app/src/made_up.rs", "home/src/lib.rs", "app/src/paths.rs", "setup/src/windows.rs", "background/src/log/find.rs", "filter-ui/src/sound.rs", "pob/src/launch.rs", "install/src/win/mod.rs", "install/src/win/place.rs", "install/src/runtime.rs"];
         const NAME_ONLY: &str = "pages/src/desk.rs";
         fn walk(d: &Path, found: &mut Vec<PathBuf>) {
             for e in std::fs::read_dir(d).unwrap().flatten() { let p = e.path(); if p.is_dir() { walk(&p, found) } else if p.extension().is_some_and(|x| x == "rs") { found.push(p) } }

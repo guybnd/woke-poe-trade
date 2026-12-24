@@ -38,7 +38,7 @@ pub fn fault(_: &mut Window, _: &mut App) -> AnyElement {
 struct Tip(SharedString);
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        tip_frame().debug_selector(|| "tip".into()).max_w(px(320.)).child(self.0.clone()).children(spot(|| format!("tip {}", self.0)))
+        tip_frame().debug_selector(|| "tip".into()).max_w(px(320.)).relative().children(spot(|| "hint")).children(word(|| self.0.clone())).children(spot(|| format!("tip {}", self.0))).child(self.0.clone())
     }
 }
 pub fn tip_frame() -> Div {
@@ -89,7 +89,7 @@ impl Act {
 struct Acts { text: SharedString, acts: Vec<(Act, SharedString)>, keys: Option<SharedString> }
 impl Render for Acts {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        tip_frame().max_w(px(300.)).child(self.text.clone()).children(spot(|| format!("tip {}", self.text))).children((!self.acts.is_empty()).then(|| div().flex().flex_wrap().gap_x(px(10.)).gap_y(px(4.)).mt(px(4.)).text_size(XS).text_color(DIM)
+        tip_frame().max_w(px(300.)).relative().children(spot(|| "hint")).children(word(|| self.text.clone())).children(spot(|| format!("tip {}", self.text))).child(self.text.clone()).children((!self.acts.is_empty()).then(|| div().flex().flex_wrap().gap_x(px(10.)).gap_y(px(4.)).mt(px(4.)).text_size(XS).text_color(DIM)
             .children(self.acts.iter().map(|(act, word)| div().flex().items_center().gap(px(4.)).whitespace_nowrap().child(act.sign()).child(word.clone())))))
             .children(self.keys.as_ref().map(|k| div().flex().gap(px(3.)).mt(px(5.)).children(k.split(" + ").map(|k| div().num(XS).line_height(px(14.)).px(px(5.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).child(k.to_string())))))
     }

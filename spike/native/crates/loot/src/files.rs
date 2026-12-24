@@ -5,11 +5,13 @@ use crate::js;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::thread::sleep;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
+use woke_base::file::{Call, How, beside, held, patient, whole};
 
 const ONLINE: &str = "OnlineFilters";
 const MAX_ONLINE: u64 = 8 * 1024 * 1024;
+/// A test build reads and writes only in its own, whoever named the folder.
+const OUTSIDE: &str = "Outside the test build's made-up folders";
 const SOUNDS: [&str; 3] = [".mp3", ".wav", ".ogg"];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -29,6 +31,10 @@ fn plain(name: &str) -> bool {
     !name.is_empty() && !name.contains(['/', '\\', ':', '\0']) && name != "." && name != ".."
 }
 pub fn filter_path(dir: &Path, name: &str) -> io::Result<PathBuf> {
+    // Before anything asks whether it is there.
+    if !woke_made_up::may(dir) {
+        return refuse(OUTSIDE);
+    }
     if name.is_empty() {
         return refuse("Missing filter name");
     }
@@ -45,6 +51,9 @@ fn entry(f: &fs::DirEntry) -> Option<Entry> {
 
 /// Your filters, newest first, then the ones you follow.
 pub fn list(dir: &Path) -> io::Result<Vec<Entry>> {
+    if !woke_made_up::may(dir) {
+        return refuse(OUTSIDE);
+    }
     let mut out: Vec<Entry> = fs::read_dir(dir)?.flatten().filter_map(|f| entry(&f)).filter(|e| e.name.to_lowercase().ends_with(".filter")).collect();
     out.sort_by_key(|e| std::cmp::Reverse(e.modified));
     let mut online: Vec<Entry> = match fs::read_dir(dir.join(ONLINE)) {
@@ -79,46 +88,31 @@ pub fn read(dir: &Path, name: &str, online: bool) -> io::Result<String> {
     } else {
         dir.join(ONLINE).join(name)
     };
+    if !woke_made_up::may(&path) {
+        return refuse(OUTSIDE);
+    }
     Ok(String::from_utf8_lossy(&fs::read(path)?).into_owned())
 }
 
-/// Held open for a moment by the game or a virus scanner.
-fn held(e: &io::Error) -> bool {
-    e.kind() == io::ErrorKind::PermissionDenied || (cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33)))
-}
+/// How long a file in use is waited for, in ms: the game holds its filter while it reloads.
+const WAITS: [u64; 6] = [50, 100, 200, 400, 700, 1000];
 /// A file's bytes, waiting out a moment in which another program holds it.
 pub fn bytes(path: &Path) -> io::Result<Vec<u8>> {
-    for wait in [50, 150, 400] {
-        match fs::read(path) {
-            Err(e) if held(&e) => sleep(Duration::from_millis(wait)),
-            done => return done,
-        }
-    }
-    fs::read(path)
+    patient(&WAITS[..4], || fs::read(path)).map_err(|e| if matches!(e.raw_os_error(), Some(32 | 33)) { in_use(e) } else { e })
 }
-fn save(tmp: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut f = File::create(tmp)?;
-    f.write_all(bytes)?;
-    f.sync_all()?;
-    drop(f);
-    for wait in [50, 150, 400, 1000] {
-        match fs::rename(tmp, path) {
-            Err(e) if held(&e) => sleep(Duration::from_millis(wait)),
-            done => return done,
-        }
-    }
-    fs::rename(tmp, path)
+/// Still held after all that waiting. Its kind is `ResourceBusy`.
+fn in_use(e: io::Error) -> io::Error {
+    if cfg!(windows) { io::Error::new(io::ErrorKind::ResourceBusy, "another program is using the file") } else { e }
 }
 /// Writes beside the file, then swaps it in: whoever reads it, and a crash at
 /// any moment, finds the old file or the new one, never half of one.
 pub fn put(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let done = save(Path::new(&tmp), path, bytes);
-    if done.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    done
+    // Whoever named the folder: a test build only writes in its own.
+    if !woke_made_up::may(path) { return refuse(OUTSIDE) }
+    whole(path, &How { beside: &beside(path, ".tmp"), waits: &WAITS, flush: true }, |f| f.write_all(bytes)).map_err(|(call, e)| {
+        let shut = fs::metadata(path).is_ok_and(|m| m.permissions().readonly());
+        if call == Call::Rename && held(&e) && !shut { in_use(e) } else { e }
+    })
 }
 /// Writes a filter as `put` does. True when the file is new.
 pub fn write(dir: &Path, name: &str, text: &str) -> io::Result<bool> {
@@ -150,7 +144,38 @@ fn sounds_in(dir: &Path, under: &str, out: &mut Vec<(String, u64)>) {
 /// Your own sounds, with their sizes: in the folder and one folder down.
 pub fn sounds(dir: &Path) -> Vec<(String, u64)> {
     let mut out = vec![];
+    if !woke_made_up::may(dir) {
+        return out;
+    }
     sounds_in(dir, "", &mut out);
     out.sort_by(|a, b| js::locale_cmp(&a.0, &b.0));
     out
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::os::windows::fs::OpenOptionsExt;
+    /// As a program that reads the file and lets no one replace it.
+    #[test]
+    fn a_file_another_program_reads() {
+        let dir = std::env::temp_dir().join(format!("woke-held-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.filter");
+        fs::write(&path, "old").unwrap();
+        let open = || fs::OpenOptions::new().read(true).share_mode(1).open(&path).unwrap();
+        // For a moment: the write waits it out.
+        let reads = open();
+        let lets_go = std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(600)); drop(reads) });
+        put(&path, b"new").unwrap();
+        lets_go.join().unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        // For good: it says so, and nothing is lost or left behind.
+        let reads = open();
+        assert_eq!(put(&path, b"newer").unwrap_err().kind(), io::ErrorKind::ResourceBusy);
+        drop(reads);
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = fs::remove_dir_all(dir);
+    }
 }

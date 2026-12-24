@@ -15,6 +15,7 @@ use flate2::Compression;
 use flate2::read::{DeflateDecoder, DeflateEncoder};
 use serde_json::{Map, Value, json};
 use std::io::Read;
+use woke_base::text::base64_url;
 
 const DEFLATED: &str = "WOKEF1.";
 const PLAIN: &str = "WOKEF0.";
@@ -74,16 +75,6 @@ pub struct Shared {
 
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-fn to_b64(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 4 / 3 + 3);
-    for c in bytes.chunks(3) {
-        let n = c.iter().fold(0u32, |n, b| (n << 8) | *b as u32) << (8 * (3 - c.len()));
-        for i in 0..=c.len() {
-            out.push(ALPHABET[(n >> (18 - 6 * i)) as usize & 63] as char);
-        }
-    }
-    out
-}
 fn from_b64(text: &str) -> Option<Vec<u8>> {
     let text = if text.len() % 4 == 0 { text.strip_suffix("==").or(text.strip_suffix('=')).unwrap_or(text) } else { text };
     if text.len() % 4 == 1 {
@@ -109,8 +100,8 @@ fn pack(v: &Value) -> String {
     let json = v.to_string();
     let mut out = vec![];
     match DeflateEncoder::new(json.as_bytes(), Compression::default()).read_to_end(&mut out) {
-        Ok(_) => format!("{DEFLATED}{}", to_b64(&out)),
-        Err(_) => format!("{PLAIN}{}", to_b64(json.as_bytes())),
+        Ok(_) => format!("{DEFLATED}{}", base64_url(&out)),
+        Err(_) => format!("{PLAIN}{}", base64_url(json.as_bytes())),
     }
 }
 

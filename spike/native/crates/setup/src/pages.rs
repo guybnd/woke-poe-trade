@@ -21,6 +21,7 @@ fn endings(v: &Value) -> Option<Vec<String>> {
 
 pub fn path_stat(args: &Value) -> Value {
     let p = trim(args["path"].as_str().unwrap_or(""));
+    let p = if woke_made_up::may(Path::new(p)) { p } else { "" };
     match std::fs::metadata(p) {
         Ok(m) if !p.is_empty() => {
             // Node's mtimeMs: whole milliseconds and a fraction, before 1970 too.

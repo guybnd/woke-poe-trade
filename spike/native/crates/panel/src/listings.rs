@@ -2,6 +2,7 @@
 use woke_ui::places::Placed as _;
 use super::Panel;
 use super::travel::{Way, Ways, trade_links};
+use super::listed::now_ms;
 use super::item_menu::{self, Act, Entry, ItemMenu, MenuHost};
 use super::listing_words as words;
 use super::maps::rating_box;
@@ -54,10 +55,6 @@ fn stat_width(c: &Column) -> f32 { STAT.max(c.label.chars().count() as f32 * 7.2
 const NUMBER: f32 = 44.;
 /// A seller with several rows gets one of these.
 const SELLERS: [Rgba; 4] = [LOWER, MOD_VESTIGIAL, MOD_PSEUDO, MOD_FOULBORN];
-
-fn now_ms() -> f64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0., |d| d.as_secs_f64() * 1000.)
-}
 
 struct Cell { text: SharedString, tone: Option<Tone> }
 struct Line {
@@ -634,15 +631,19 @@ impl Panel {
     fn pricier(&mut self, cx: &mut Context<Self>) {
         let (Some(floor), Some(l)) = (self.floor(), self.listings.as_ref()) else { return };
         if l.table.view.fetching { return }
-        let job = l.search.load_pricier(l.query.clone(), floor.min);
+        let (job, began) = (l.search.load_pricier(l.query.clone(), floor.min), l.slow.began);
         if let Some(l) = self.listings.as_mut() { l.note = None }
-        self.after(job, move |this, note, cx| match note.as_deref() {
-            Some("none") => {
-                if let Some(l) = this.listings.as_mut() { l.past = Some(floor.min) }
-                this.say_there(Spot::Pricier, floor.none_new(), cx);
+        self.after(job, move |this, note, cx| {
+            // A newer search has its own.
+            let Some(l) = this.listings.as_mut().filter(|l| l.slow.began == began) else { return };
+            match note.as_deref() {
+                Some("none") => {
+                    l.past = Some(floor.min);
+                    this.say_there(Spot::Pricier, floor.none_new(), cx);
+                }
+                Some(n) => this.say_there(Spot::Pricier, n.into(), cx),
+                None => {}
             }
-            Some(n) => this.say_there(Spot::Pricier, n.into(), cx),
-            None => {}
         }, cx);
     }
     /// The search on the trade site: the answer on screen, or the filters as they are.
@@ -747,6 +748,7 @@ impl Panel {
                 .child(div().text_size(XS).text_color(FAINT).child(format!("/ {}{}", r.total, plus(r)))),
             Some(r) => d.child(div().font_weight(FontWeight::SEMIBOLD).child(format!("{}{}", r.total, plus(r)))),
         });
+        let count = count.children(woke_ui::places::word(|| v.result.as_ref().map_or("…".into(), |r| format!("{shown} of {}{} found", r.total, plus(r)))));
         let bar = div().flex().items_center().gap(px(5.)).h(look::tall(24.)).mb(px(8.)).label(SM).whitespace_nowrap().child(count);
         // Until the answer: the dots alone.
         if v.result.is_none() { return bar.into_any_element() }
@@ -1018,7 +1020,7 @@ impl Panel {
         let why = |limited: bool, cx: &mut Context<Self>| if limited { super::allowance::why(&self.frame, cx) } else { None };
         if let Some(e) = &v.error {
             return Some(div().mt(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
-                .child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(e))
+                .relative().children(woke_ui::places::word(|| format!("failed {}", words::failure(e)))).child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(e))
                 .children(why(wait_named(e).is_some(), cx))
                 .child(div().flex().gap(px(6.)).child(self.small("retry", false).child("Retry").on_click(cx.listener(|this, _, _, cx| this.search(false, false, cx)))).child(link(cx)))
                 .into_any_element());
@@ -1036,7 +1038,7 @@ impl Panel {
         let wait = l.wait.map(|(from, all)| {
             let left = all.saturating_sub(from.elapsed());
             div().placed("trade-wait").tooltip(tip(words::WAIT)).mb(px(8.)).px(px(8.)).py(px(4.)).flex().flex_col().gap(px(3.)).bg(WELL).border_1().border_color(CHIP_LINE).num(SM)
-                .child(div().flex().items_center().gap(px(6.)).child(Self::icon("\u{f252}", 10.).text_color(WARN)).child(div().label(SM).text_color(WARN).child("Trade site wait"))
+                .child(div().flex().items_center().gap(px(6.)).child(Self::icon("\u{f252}", 10.).text_color(WARN)).child(div().label(SM).text_color(WARN).relative().children(woke_ui::places::spot(|| "trade-wait")).child("Trade site wait"))
                     .child(div().font_weight(FontWeight::SEMIBOLD).child(wait_clock(left.as_secs_f64())))
                     .when(v.limit_old, |d| d.child(div().placed("wait-old").text_size(XS).text_color(FAINT).child("last search")
                         .tooltip(tip("These listings are from your last search of this item. The new search runs when the wait ends.")))).child(div().flex_1()).child(link(cx)))

@@ -9,7 +9,7 @@
 use super::{Turns, names, now_ms, read_strict, remove, safe_name, stems, write, write_by};
 use crate::game::Game;
 use crate::{scan, spread, spread_parts};
-use crate::json::{Out, checked, fields, num, rows, shown, string, text, text_to, there};
+use crate::json::{Out, checked, fields, num, rows, shown, string, text, text_to, there, utf8};
 use crate::time::{iso, utc_date};
 use foldhash::quality::FixedState;
 use memchr::memmem::Finder;
@@ -785,7 +785,7 @@ impl Market {
         let missing: Vec<i64> = wanted.iter().map(|t| *t as i64).filter(|t| !prices.snaps.contains_key(t)).collect();
         let read = spread(&missing, 1, |&ts| {
             let bytes = std::fs::read(Self::snapshot_file(&dir, ts as f64)).ok()?;
-            let text = String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned());
+            let text = utf8(bytes);
             let list = Prices::read(&text)?;
             Some((text, list))
         });

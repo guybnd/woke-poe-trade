@@ -1,8 +1,7 @@
 //! Path of Building's files are read as today's app reads them, by looking for
 //! tags. These do what its patterns do, in one pass.
 
-/// JavaScript's trim: a byte order mark is a space too.
-pub fn trim(s: &str) -> &str { s.trim_matches(|c: char| c.is_whitespace() && c != '\u{85}' || c == '\u{feff}') }
+pub use woke_base::text::trim;
 
 fn word(b: u8) -> bool { b.is_ascii_alphanumeric() || b == b'_' }
 

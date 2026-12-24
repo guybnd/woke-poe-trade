@@ -209,7 +209,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
     try { now = sum(fs.readFileSync(tool('woke-app'))) } catch {}
     if (now !== build) throw new Halt('the app was built again during the run: guard-stops was about another program.')
   }
-  let folderNo = 0
+  let folderNo = 0, running = null
   const two = v => String(v).padStart(2, '0')
   const ctx = {
     screen: { w, h, dpi }, repo, native, tool, keys: pc.keys ?? path.join(native, 'tools/drive/keys.mjs'),
@@ -278,10 +278,13 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
       if (Object.hasOwn(OPEN, run) && !knows) throw new Shut(`this build lacks the text "${KNOWS_TEST}", so nothing is started as "${run}". Build a newer one.`)
       fs.mkdirSync(all.WOKE_TEST_HOME, { recursive: true })
       same()
+      // Its guard would take the new one for one that got away, and end the run.
+      if (running && !running.over) throw new Error('the start before this one still runs')
       // Last of all: what runs beside us.
       const now = free()
       mayStart({ run, args: app, env: all, home, open: { passed: guarded && tried.size === 3 ? build : null, build, knows, made, put: put.get(real(all.WOKE_TEST_HOME)), now } })
       const s = new Session(tool('examples/guard'), program, args([tool('woke-app'), ...app]), all, kept)
+      running = s
       Object.assign(s, { kept, user, filters: null })
       // Said before the first save: elsewhere than under this start's own user, nothing may be saved at all.
       s.until(l => {

@@ -4,6 +4,7 @@
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::Arc;
+use woke_base::num::half_up;
 use woke_net::js::num;
 use woke_net::table::asks::Asks;
 
@@ -220,14 +221,13 @@ impl Rates {
 
     /// Divines from one up, else the small unit.
     fn trade_price(&self, chaos: f64) -> Price {
-        let whole = |n: f64| (n + 0.5).floor();
         if let Some(divine) = self.divine.filter(|d| *d != 0. && chaos >= *d) {
             let d = chaos / divine;
-            return Price::new(if d >= 10. { whole(d) } else { whole(d * 10.) / 10. }, "divine");
+            return Price::new(if d >= 10. { half_up(d) } else { half_up(d * 10.) / 10. }, "divine");
         }
         match self.small.filter(|e| *e != 0.) {
-            Some(e) => Price::new(whole(chaos / e).max(1.), "exalted"),
-            None => Price::new(whole(chaos).max(1.), "chaos"),
+            Some(e) => Price::new(half_up(chaos / e).max(1.), "exalted"),
+            None => Price::new(half_up(chaos).max(1.), "chaos"),
         }
     }
     /// One less: 1c or 1 ex, 0.1 div, 1 div over 10.

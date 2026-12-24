@@ -5,6 +5,8 @@ edition = "2024"
 publish = false
 
 [dependencies]
+woke-base = { path = "../base" }
+woke-made-up = { path = "../made-up" }
 woke-net = { path = "../net" }
 serde_json = { workspace = true }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case", "unicode-gencat"] }

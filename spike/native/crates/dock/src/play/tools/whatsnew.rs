@@ -9,6 +9,7 @@ use super::super::{Id, PlayEvent, Tool, World};
 use crate::tool_icon;
 use gpui::{AnyElement, Div, div, prelude::*};
 use serde_json::{Value, json};
+use woke_base::time::utc_date;
 use woke_settings::Settings;
 use woke_ui::theme::*;
 use woke_ui::widgets::{tip, whole};
@@ -41,9 +42,7 @@ pub fn groups(lines: &[&'static News]) -> Vec<Lines> {
 }
 /// "New: a Planner tab…" reads "A Planner tab…" under the tool's name.
 fn sentence(note: &str) -> String {
-    let s = note.strip_prefix("New: ").unwrap_or(note);
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+    woke_base::text::capital(note.strip_prefix("New: ").unwrap_or(note))
 }
 fn has(v: &Value, id: &str) -> bool { v.as_array().is_some_and(|a| a.iter().any(|x| x == id)) }
 fn add(v: &mut Value, id: &str) {
@@ -86,7 +85,8 @@ impl WhatsNew {
     }
     fn seen(w: &mut World, ids: &[String]) {
         if ids.is_empty() { return }
-        let today = day(w.now + w.offset * 60_000.);
+        // The day on this PC's clock.
+        let today = utc_date(w.now + w.offset * 60_000.);
         w.change(|s| {
             let woke = &mut s.value["woke"];
             if !woke.is_object() { *woke = json!({}) }
@@ -99,17 +99,6 @@ impl WhatsNew {
             }
         });
     }
-}
-/// "2026-12-24", of a time already moved to this PC's zone.
-fn day(ms: f64) -> String {
-    let z = (ms / 86_400_000.).floor() as i64 + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    format!("{:04}-{m:02}-{:02}", yoe + era * 400 + i64::from(m <= 2), doy - (153 * mp + 2) / 5 + 1)
 }
 /// A note's keys as key caps; Ctrl + Space as the player's own key for Search.
 fn note(ink: &Ink, text: &str, key: Option<&str>) -> Div {
@@ -197,6 +186,3 @@ impl Tool for WhatsNew {
         }
     }
 }
-#[cfg(test)]
-#[test]
-fn days() { assert_eq!((day(1_766_532_600_000.), day(0.), day(951_782_400_000.)), ("2025-12-23".into(), "1970-01-01".into(), "2000-02-29".into())) }

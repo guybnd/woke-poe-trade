@@ -41,7 +41,3 @@ pub(crate) fn locale_cmp(a: &str, b: &str) -> Ordering {
     letters(a).cmp(&letters(b)).then_with(|| a.chars().map(char::is_uppercase).cmp(b.chars().map(char::is_uppercase)))
 }
 
-/// The game's words without their colour marks: "<uniqueitem>{Headhunter}".
-pub fn plain_words(text: &str) -> String {
-    re!(r"<[^>]*>|[{}]").replace_all(text, "").into_owned()
-}

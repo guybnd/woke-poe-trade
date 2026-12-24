@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Makes what `try-all.exe` needs: four small releases of the stand-in app under
 # the test app's own id. try.sh <folder of the built programs> <out folder>
+# (built with --features test-build)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); bin=$1; out=$2
 mkdir -p "$out/parts/programs" "$out/parts/pictures"

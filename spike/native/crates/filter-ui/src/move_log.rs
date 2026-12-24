@@ -4,7 +4,7 @@
 //! window's thread.
 use crate::store::Disk;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::json;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
 use std::sync::Mutex;
@@ -46,22 +46,14 @@ pub fn count(moves: &[Logged]) -> Count {
     moves.iter().fold([0; 3], |mut n, m| { n[if m.w == Who::Kept { 2 } else if m.t > m.f { 0 } else { 1 }] += 1; n })
 }
 
-/// A file that's there but can't be read is an error: nothing is written over it.
-fn strict(disk: &Disk, name: &str) -> io::Result<Value> {
-    match std::fs::read_to_string(disk.dir.join(name)) {
-        Ok(t) => serde_json::from_str(&t).map_err(io::Error::other),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Value::Null),
-        Err(e) => Err(e),
-    }
-}
 fn read_index(disk: &Disk) -> io::Result<Leagues> {
-    let v = strict(disk, INDEX)?;
+    let v = disk.strict(INDEX)?;
     Ok(v["leagues"].as_object().into_iter().flatten().map(|(l, days)| {
         (l.clone(), days.as_object().into_iter().flatten().filter(|(d, _)| is_day(d)).filter_map(|(d, n)| Some((d.clone(), serde_json::from_value(n.clone()).ok()?))).collect())
     }).collect())
 }
 fn read_day(disk: &Disk, day: &str) -> io::Result<Day> {
-    let v = strict(disk, &file(day))?;
+    let v = disk.strict(&file(day))?;
     Ok(v.as_object().into_iter().flatten().filter_map(|(l, list)| Some((l.clone(), list.as_array()?.iter().filter_map(|m| serde_json::from_value(m.clone()).ok()).collect()))).collect())
 }
 fn put_day(disk: &Disk, day: &str, d: &Day) -> io::Result<()> { disk.turn(&file(day)).write(&serde_json::to_string(d)?) }

@@ -12,6 +12,8 @@ use woke_price::frame::{Position, Screen, Start, floating};
 const FILE: &str = "loot-window.json";
 /// Smaller than this its pages don't fit.
 const LEAST: (f64, f64) = (760., 420.);
+/// Closed this long, its pages are let go.
+const REST: std::time::Duration = std::time::Duration::from_secs(60);
 pub(super) struct LootWindow { pub editor: Entity<Editor>, /** Clicked after the check beside it: drawn over it. */ pub front: bool, pub opened: usize, /** Its key, and what takes the line off again. */ pub next_time: Option<(String, Task<()>)>, pub small: Option<Small>, pub _events: Subscription }
 /// Minimized: where the bar is, and whether it was dragged there.
 #[derive(Clone, Copy)]
@@ -95,6 +97,13 @@ impl Overlay {
     pub(super) fn shut_loot(&mut self, cx: &mut Context<Self>) {
         if self.loot_up.take().is_none() { return }
         self.loot_open(false);
+        self.loot_rest = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(REST).await;
+            let _ = this.update(cx, |this, cx| {
+                if let Some(e) = &this.loot { e.update(cx, |e, cx| e.rest(cx)) }
+                this.give_back();
+            });
+        }));
         self.save_settings();
         self.dock.update(cx, |_, cx| cx.notify());
         cx.notify();

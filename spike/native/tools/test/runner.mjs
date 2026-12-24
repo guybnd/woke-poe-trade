@@ -101,7 +101,7 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
       first = session.log.length
       let over = false
       // Ends the app and starts it on the same folder: one part, two programs, one log.
-      const again = async ({ crash = false, ...more } = {}) => {
+      const again = async ({ crash = false, started = () => {}, ...more } = {}) => {
         const old = session
         if (!old?.redo) throw new Error("this area's app can't be started again on its folder")
         const quit = crash || !old.quit || await old.quit()
@@ -117,6 +117,7 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
           if (over || run.stopped) s.close()
           late()
           session = s
+          started(s)
         }, more)
       }
       try { rested = await limited('it', part.limit ?? 60000, () => part.run(session, finds, { ...ctx, game, again })) } finally { over = true }

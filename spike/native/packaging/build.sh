@@ -18,6 +18,12 @@ done
 get() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))[sys.argv[2]])' "$who" "$1"; }
 work=$(mktemp -d "${out%/}.XXXX"); trap 'rm -rf "$work"' EXIT
 mkdir -p "$out" "$work/app" "$work/setup"
+# The test app is only ever built to stay in folders of its own (crates/made-up), and a release never is.
+test=no; case $(get id) in *.native-test) test=yes ;; esac
+for f in "${app:-$bin/woke-app.exe}" "$bin/woke-start.exe"; do
+  mark=no; if grep -qaF 'Woke test build: made-up folders only' "$f"; then mark=old; if grep -qaF 'Woke test build: made-up folders only, lock 3' "$f"; then mark=yes; fi; fi
+  [ $test = $mark ] || { echo "$f: a test build is $mark, and $who wants $test. Build with --features test-build for the test app only." >&2; exit 1; }
+done
 
 # What's new, the areas and the icons are saved in crates/dock/data and built into
 # the app: neither the files nor the program may be older than the renderer's.

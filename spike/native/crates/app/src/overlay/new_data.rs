@@ -124,7 +124,9 @@ impl Overlay {
         }
         // Read again; the saved file gets the new items now.
         let areas = std::mem::take(&mut self.areas);
-        self.forget_filter();
+        // Settled, and the game still runs: not one to finish and go on with, but one to read anew.
+        self.filter = None;
+        self.forget_filter(cx);
         self.areas = areas;
         self.saved_filter(cx);
         self.loot_prices(cx);

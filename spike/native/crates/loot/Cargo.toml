@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+woke-base = { path = "../base" }
 arcstr = { version = "1", features = ["serde"] }
 flate2 = "1"
 indexmap = { version = "2", features = ["serde"] }
@@ -12,6 +13,7 @@ libm = "0.2"
 ryu-js = "1"
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["float_roundtrip", "preserve_order"] }
+woke-made-up = { path = "../made-up" }
 woke-net = { path = "../net" }
 
 [dev-dependencies]

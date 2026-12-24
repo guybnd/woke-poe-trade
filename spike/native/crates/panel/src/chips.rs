@@ -224,8 +224,7 @@ impl Folds {
     pub fn toggle(&self, id: &str) {
         let Ok(mut shut) = self.shut.lock() else { return };
         if !shut.remove(id) { shut.insert(id.into()); }
-        if let Some(dir) = self.file.parent() { let _ = std::fs::create_dir_all(dir); }
-        let _ = serde_json::to_vec(&*shut).map(|b| std::fs::write(&self.file, b));
+        let _ = serde_json::to_vec(&*shut).map(|b| woke_base::file::cache(&self.file, &b));
     }
 }
 

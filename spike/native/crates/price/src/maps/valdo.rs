@@ -25,9 +25,7 @@ fn hashed(text: &str) -> String {
 pub fn key(text: &str) -> String { hashed(text).split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase() }
 /// The same line to show.
 pub fn label(text: &str) -> String {
-    let t = hashed(text);
-    let mut c = t.trim().chars();
-    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+    woke_base::text::capital(hashed(text).trim())
 }
 
 struct Skip { key: String, label: String, auto: bool }
