@@ -58,6 +58,9 @@ pub enum Cmd {
     /// See [`set_hit_areas`] and [`set_shown_without_focus`].
     HitAreas(Vec<HitArea>),
     ShownWithoutFocus(bool),
+    /// See [`ask_keyboard`] and [`give_back_keyboard`].
+    AskKeyboard(u32),
+    GiveBackKeyboard,
     /// Says when the mouse goes in and out of here, with the game in front too.
     Zone(Option<Rect>),
     RestoreClipboard(bool),
@@ -89,6 +92,10 @@ pub enum Event {
     /// A press on a hit area that the game got. One on an area that has the
     /// mouse comes to the window as any click does.
     Pressed { id: u32, right: bool },
+    /// The box on a hit area has the keyboard no longer, or didn't get it: it closes.
+    KeyboardLost,
+    /// Alt went down or up in the game, which gets it too; only while there are hit areas.
+    Alt(bool),
     /// Hotkeys another program holds, or the game's own.
     HotkeysFailed(Vec<String>),
     /// The game didn't have the keyboard, so this wasn't typed.
@@ -145,6 +152,14 @@ pub fn set_hit_areas(areas: &[HitArea]) { send(Cmd::HitAreas(areas.to_vec())) }
 /// program in front.
 #[allow(dead_code)]
 pub fn set_shown_without_focus(on: bool) { send(Cmd::ShownWithoutFocus(on)) }
+/// A box to type in opened on this area after a click there: our window gets the
+/// keyboard, and the overlay doesn't open. [`Event::KeyboardLost`] when it can't,
+/// and when it ends by itself. The game's hotkeys are off meanwhile.
+#[allow(dead_code)]
+pub fn ask_keyboard(id: u32) { send(Cmd::AskKeyboard(id)) }
+/// The box closed: the game has the keyboard again once no key is down.
+#[allow(dead_code)]
+pub fn give_back_keyboard() { send(Cmd::GiveBackKeyboard) }
 
 pub fn send(c: Cmd) {
     CMDS.lock().unwrap().push_back(c);
@@ -182,6 +197,8 @@ struct State {
     /// On screen without `show` and without the keyboard.
     quiet: bool,
     touch: Touch,
+    /// Our window is in front for a box on one of its areas, not opened.
+    typing: bool,
     track: Option<Track>,
     zone: Option<Rect>,
     in_zone: bool,
@@ -229,7 +246,7 @@ fn run(titles: Vec<String>) {
         let mut actions = GameActions::default();
         // Ticks while something is on its way to the game or back, and how often.
         let (mut timer, mut every) = (0usize, None);
-        let mut watch_timer = 0usize;
+        let (mut watch_timer, mut watch_every) = (0usize, None);
         let find_timer = SetTimer(None, TIMER_FIND, 2000, None);
         find_game();
         wake();
@@ -258,7 +275,10 @@ fn run(titles: Vec<String>) {
                 }
                 WM_TIMER if watch_timer != 0 && msg.wParam.0 == watch_timer => watch(),
                 WM_INPUT => {
-                    if let Some((vk, down, ours)) = on_input(HRAWINPUT(msg.lParam.0 as *mut _)) { actions.key(vk, down, ours, pc.now()) }
+                    if let Some((vk, down, ours)) = on_input(HRAWINPUT(msg.lParam.0 as *mut _)) {
+                        actions.key(vk, down, ours, pc.now());
+                        if vk == VK_MENU.0 && !ours { touched(with(|s| s.touch.alt(down))) }
+                    }
                     DispatchMessageW(&msg);
                 }
                 WM_TIMER if msg.wParam.0 == find_timer => {
@@ -267,9 +287,12 @@ fn run(titles: Vec<String>) {
                 _ => { let _ = TranslateMessage(&msg); DispatchMessageW(&msg); }
             }
             if !with(|s| s.game_active) { actions.keys_unseen() }
-            let watched = with(|s| s.touch.taken()) || clicks::late();
-            if watched && watch_timer == 0 { watch_timer = SetTimer(None, TIMER_WATCH, WATCH, None) }
-            else if !watched && watch_timer != 0 { let _ = KillTimer(None, std::mem::take(&mut watch_timer)); }
+            let watched = with(|s| s.touch.watch()).or(clicks::late().then_some(WATCH));
+            if watched != watch_every {
+                if watch_timer != 0 { let _ = KillTimer(None, std::mem::take(&mut watch_timer)); }
+                if let Some(t) = watched { watch_timer = SetTimer(None, TIMER_WATCH, t, None) }
+                watch_every = watched;
+            }
             let next = actions.wait();
             if next != every {
                 if timer != 0 { let _ = KillTimer(None, std::mem::take(&mut timer)); }
@@ -339,6 +362,12 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
             touched(with(|s| s.touch.areas(&list, at, &down, clock())));
         }
         Cmd::ShownWithoutFocus(on) => if with(|s| std::mem::replace(&mut s.quiet, on)) != on { place() },
+        Cmd::AskKeyboard(id) => {
+            touched(with(|s| s.touch.ask(id, clock())));
+            // At once, unless a key is held.
+            watch_keys();
+        }
+        Cmd::GiveBackKeyboard => { with(|s| s.touch.done(clock())); watch_keys() }
         Cmd::Chat { text, idle } => done(actions.asked(What::Chat { text, send: true }, idle, pc)),
         Cmd::StashSearch(text) => done(actions.asked(What::Stash(text), false, pc)),
         Cmd::StashScroll(on) => { with(|s| s.stash_scroll = on); listen() }
@@ -388,15 +417,32 @@ fn touched(acts: Vec<Act>) {
             Act::Give => clicks::soon(true),
             Act::Over(ids) => emit(Event::MouseOver(ids)),
             Act::Pressed { id, right } => emit(Event::Pressed { id, right }),
+            Act::TakeKeys => force_foreground(hwnd(with(|s| s.overlay))),
+            Act::GiveKeys => keys_to_game(),
+            Act::KeysLost => emit(Event::KeyboardLost),
+            Act::Alt(down) => emit(Event::Alt(down)),
         }
     }
     if with(|s| s.touch.live()) { hook_mouse() } else { unhook_mouse() }
 }
 /// Who is in front or what is shown may have changed.
 fn touch_state() {
-    let (front, shown) = with(|s| (if s.open { touch::Front::Open } else if s.game_active { touch::Front::Game } else { touch::Front::Away }, s.overlay != 0 && (s.show || s.quiet)));
+    let (front, shown) = with(|s| (if s.open { touch::Front::Open } else if s.typing { touch::Front::Typing } else if s.game_active { touch::Front::Game } else { touch::Front::Away }, s.overlay != 0 && (s.show || s.quiet)));
     let (at, down) = (mouse_at(), buttons_down());
     touched(with(|s| s.touch.state(front, shown, at, &down, clock())));
+}
+/// The game gets the keyboard from a box, unless the player is somewhere else by now.
+fn keys_to_game() {
+    let (game, overlay, open) = with(|s| (s.game, s.overlay, s.open));
+    if open || game == 0 || unsafe { GetForegroundWindow() }.0 as isize != overlay { return }
+    with(|s| s.asked_front = Some(Instant::now()));
+    force_foreground(hwnd(game));
+}
+fn watch_keys() {
+    let down = |vk: u16| unsafe { GetAsyncKeyState(vk as i32) } < 0;
+    // The keys only: the first few are the mouse's buttons.
+    let any = with(|s| s.touch.typing()) && (0x08..0xFF).any(down);
+    touched(with(|s| s.touch.keys(any, down(VK_MENU.0), clock())));
 }
 /// An area has the mouse: does it still? And did the window hear that it hasn't?
 fn watch() {
@@ -407,6 +453,7 @@ fn watch() {
         if let Some(h) = with(|s| s.mouse_hook.take()) { unsafe { let _ = UnhookWindowsHookEx(h); } }
     }
     touched(acts);
+    watch_keys();
     clicks::check();
 }
 
@@ -511,7 +558,7 @@ unsafe extern "system" fn on_win_event(_h: HWINEVENTHOOK, ev: u32, w: HWND, obj:
     }
 }
 fn game_gone() {
-    with(|s| { s.game = 0; s.game_active = false; s.open = false; s.rect = Rect::default() });
+    with(|s| { s.game = 0; s.game_active = false; s.open = false; s.typing = false; s.rect = Rect::default() });
     stop_track();
     unregister();
     listen();
@@ -532,13 +579,18 @@ fn on_foreground() {
     if fg == overlay {
         for w in friends { unsafe { let _ = SetWindowPos(hwnd(w), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS); } }
     }
-    let open = is_overlay;
-    if is_game == was_game && open == was_open { place(); return }
+    // In front for a box on the dock: that doesn't open it.
+    let typing = fg == overlay && overlay != 0 && !was_open && with(|s| s.touch.typing());
+    let was_typing = with(|s| std::mem::replace(&mut s.typing, typing));
+    let open = is_overlay && !typing;
+    if is_game == was_game && open == was_open && typing == was_typing { place(); return }
     with(|s| { s.game_active = is_game; s.open = open });
     if was_open != open { click_through(!open) }
     if is_game != was_game { if is_game { register() } else { unregister() } listen() }
     if !is_game && !is_overlay { stop_track() }
     place();
+    // For the rest of the app the game was in front all along.
+    if typing || was_typing && is_game { return }
     emit(Event::Focus { game: is_game, overlay: open });
 }
 
@@ -547,7 +599,7 @@ static IS_OPEN: AtomicBool = AtomicBool::new(false);
 /// Over the game's picture, on screen only with something to show while the
 /// game or the overlay has focus.
 fn place() {
-    let (game, overlay, show, last) = with(|s| (s.game, s.overlay, (s.show || s.quiet) && (s.game_active || s.open), s.rect));
+    let (game, overlay, show, last) = with(|s| (s.game, s.overlay, (s.show || s.quiet) && (s.game_active || s.open || s.typing), s.rect));
     let ov = hwnd(overlay);
     IS_OPEN.store(with(|s| s.open), Ordering::SeqCst);
     touch_state();
@@ -635,7 +687,7 @@ fn open_overlay() {
     if ov == 0 || open { return }
     if with(|s| std::mem::take(&mut s.ctrl_kept)) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0 { send_keys(&[key(0x11, false)]); }
     // Clickable and on screen before it's focused.
-    with(|s| { s.open = true; s.show = true; s.game_active = false });
+    with(|s| { s.open = true; s.show = true; s.game_active = false; s.typing = false });
     click_through(false);
     unregister();
     listen();

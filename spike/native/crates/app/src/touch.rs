@@ -6,6 +6,13 @@
 //! (`woke_pages::hover`, ported from hover.ts). Two things differ, as the dock
 //! asks: a click never gives our window the keyboard, and after the rescue key
 //! an area under the mouse stays the game's until the mouse has left it.
+//!
+//! A box you type in on such an area gets the keyboard by asking ([`Touch::ask`]),
+//! only after a click on that area. It goes back when the box says so, or by
+//! itself: the mouse leaves the area, the area goes, the window hides, or the
+//! game or another program comes to the front. No key that is down crosses over,
+//! in either direction: half a press would stay stuck in the game, and an Enter
+//! still down would open its chat.
 //! No Windows in here, and no clock: `platform.rs` brings both.
 use woke_pages::hover::{Button, Do, Hover};
 
@@ -38,11 +45,35 @@ pub enum Act {
     Over(Vec<u32>),
     /// The game got this press.
     Pressed { id: u32, right: bool },
+    /// Our window comes to the front now, for a box on an area.
+    TakeKeys,
+    /// The game comes to the front, if our window still is there.
+    GiveKeys,
+    /// The box has the keyboard no longer, or didn't get it.
+    KeysLost,
+    /// Alt went down or up in the game.
+    Alt(bool),
 }
 
-/// Who has the keyboard; no areas count while neither the game nor the overlay does.
+/// A box asked for the keyboard this long after the click at most.
+const CLICK_MS: f64 = 1500.;
+/// Keys held in the game get this long to come up before a box has the keyboard.
+const HELD_MS: f64 = 1500.;
+/// Windows gets this long to bring a window to the front.
+const FRONT_MS: f64 = 600.;
+/// Then the game gets the keyboard back, keys held or not.
+const LEAVE_MS: f64 = 2000.;
+
+/// The keyboard, asked for by a box on the area `id`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Claim { id: u32, step: Step, since: f64 }
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Step { /** Until the held keys are up. */ Waiting, /** Windows was asked. */ Coming, Has, /** Until the held keys are up. */ Leaving, /** The game was asked to the front. */ Gone }
+
+/// Who has the keyboard; no areas count while nobody of ours or the game does.
+/// `Typing`: our window, only for a box on an area.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Front { Game, Open, Away }
+pub enum Front { Game, Typing, Open, Away }
 
 pub struct Touch {
     areas: Vec<HitArea>,
@@ -59,9 +90,13 @@ pub struct Touch {
     ours: bool,
     /// The rescue key was pressed, and the mouse hasn't left the areas since.
     rescued: bool,
+    /// The areas under the last left click our window got, and when.
+    clicked: (Vec<u32>, f64),
+    claim: Option<Claim>,
+    alt: bool,
 }
 impl Default for Touch {
-    fn default() -> Touch { Touch { areas: vec![], front: Front::Away, shown: false, hover: Hover::default(), live: false, told: None, mouse: None, over: vec![], held: vec![], ours: false, rescued: false } }
+    fn default() -> Touch { Touch { areas: vec![], front: Front::Away, shown: false, hover: Hover::default(), live: false, told: None, mouse: None, over: vec![], held: vec![], ours: false, rescued: false, clicked: (vec![], 0.), claim: None, alt: false } }
 }
 
 impl Touch {
@@ -69,18 +104,30 @@ impl Touch {
     pub fn live(&self) -> bool { self.live }
     /// Clicks land on our window because of an area.
     pub fn taken(&self) -> bool { self.ours }
+    /// Our window may be in front for a box, not as the open overlay.
+    pub fn typing(&self) -> bool { self.claim.is_some() }
+    /// How often [`Touch::check`] and [`Touch::keys`] are to be called, in ms. None: not at all.
+    pub fn watch(&self) -> Option<u32> {
+        match self.claim { Some(Claim { step: Step::Has, .. }) => Some(250), Some(_) => Some(30), None => (self.ours || self.alt).then_some(250) }
+    }
 
     /// `mouse` and `down`: where the mouse is and which buttons are held, right now.
     pub fn areas(&mut self, areas: &[HitArea], mouse: (i32, i32), down: &[Button], now: f64) -> Vec<Act> {
         if self.areas == areas { return vec![] }
         self.areas = areas.to_vec();
         self.rescued = false;
-        self.settle(mouse, down, now, true)
+        let mut out = self.settle(mouse, down, now, true);
+        self.hold(now, &mut out);
+        out
     }
     pub fn state(&mut self, front: Front, shown: bool, mouse: (i32, i32), down: &[Button], now: f64) -> Vec<Act> {
         if (self.front, self.shown) == (front, shown) { return vec![] }
         (self.front, self.shown) = (front, shown);
-        self.settle(mouse, down, now, false)
+        let mut out = self.settle(mouse, down, now, false);
+        if self.front != Front::Game && std::mem::take(&mut self.alt) { out.push(Act::Alt(false)) }
+        self.fronted(now, &mut out);
+        self.hold(now, &mut out);
+        out
     }
     fn settle(&mut self, mouse: (i32, i32), down: &[Button], now: f64, changed: bool) -> Vec<Act> {
         let live = !self.areas.is_empty() && self.shown && self.front != Front::Away;
@@ -122,6 +169,7 @@ impl Touch {
         self.held.clear();
         self.mouse = None;
         if std::mem::take(&mut self.ours) { out.push(Act::Give) }
+        if std::mem::take(&mut self.alt) { out.push(Act::Alt(false)) }
         self.look(out);
     }
     fn act(&mut self, done: Vec<Do>, out: &mut Vec<Act>) {
@@ -152,18 +200,20 @@ impl Touch {
         let done = self.hover.moved(at.0 as f64, at.1 as f64, now);
         self.act(done, &mut out);
         self.look(&mut out);
+        self.hold(now, &mut out);
         out
     }
     pub fn pressed(&mut self, button: Button, at: (i32, i32), now: f64) -> Vec<Act> {
         let mut out = vec![];
         if !self.live { return out }
         // Told before anything changes: this press went to whoever had the mouse until now.
-        let to_game = !self.ours && self.front == Front::Game;
+        let to_game = !self.ours && self.front != Front::Open;
         self.mouse = Some(at);
         self.look(&mut out);
         if !self.held.contains(&button) { self.held.push(button) }
         let done = self.hover.pressed(button, at.0 as f64, at.1 as f64, now);
         self.act(done, &mut out);
+        if button == Button::Left { self.clicked = if self.ours && !to_game { (self.over.clone(), now) } else { (vec![], 0.) } }
         if to_game && matches!(button, Button::Left | Button::Right) {
             out.extend(self.over.iter().map(|id| Act::Pressed { id: *id, right: button == Button::Right }));
         }
@@ -177,6 +227,7 @@ impl Touch {
         let done = self.hover.released(button, at.0 as f64, at.1 as f64, now);
         self.act(done, &mut out);
         self.look(&mut out);
+        self.hold(now, &mut out);
         out
     }
     /// A few times a second while [`Touch::taken`], with the mouse's real place:
@@ -186,7 +237,7 @@ impl Touch {
         if !self.live { return out }
         let done = self.hover.check(at.0 as f64, at.1 as f64, now);
         self.act(done, &mut out);
-        if !out.is_empty() { self.mouse = Some(at); self.held.clear(); self.hover.woke_up(); self.look(&mut out) }
+        if !out.is_empty() { self.mouse = Some(at); self.held.clear(); self.hover.woke_up(); self.look(&mut out); self.hold(now, &mut out) }
         out
     }
     /// The rescue key: every click is the game's, now.
@@ -197,7 +248,88 @@ impl Touch {
         let done = self.fill(now);
         self.act(done, &mut out);
         if std::mem::take(&mut self.ours) { out.push(Act::Give) }
+        if self.claim.is_some_and(|c| !matches!(c.step, Step::Leaving | Step::Gone)) { out.push(Act::KeysLost) }
+        // A stuck player's key: it doesn't wait for anything.
+        if let Some(c) = self.claim.take() && c.step != Step::Waiting { out.push(Act::GiveKeys) }
         out
+    }
+
+    // ---- The keyboard ----
+
+    fn step(&mut self, step: Step, now: f64) { if let Some(c) = &mut self.claim { (c.step, c.since) = (step, now) } }
+    /// A box opened on this area after a click on it.
+    pub fn ask(&mut self, id: u32, now: f64) -> Vec<Act> {
+        // The open overlay has the keyboard anyway.
+        if self.front == Front::Open { return vec![] }
+        let clicked = self.clicked.0.contains(&id) && now - self.clicked.1 < CLICK_MS;
+        let there = self.live && self.over.contains(&id) && self.areas.iter().any(|a| a.id == id && a.takes);
+        let mut out = vec![];
+        if !clicked || !there { self.lose(now, &mut out); if out.is_empty() { out.push(Act::KeysLost) } return out }
+        match &mut self.claim {
+            // From one box to the next.
+            Some(c) => { c.id = id; if c.step == Step::Leaving { c.step = Step::Has } else if c.step == Step::Gone { (c.step, c.since) = (Step::Waiting, now) } }
+            None => self.claim = Some(Claim { id, step: Step::Waiting, since: now }),
+        }
+        out
+    }
+    /// The box closed: the game gets the keyboard back.
+    pub fn done(&mut self, now: f64) { self.leave(now) }
+    fn leave(&mut self, now: f64) {
+        match self.claim.map(|c| c.step) {
+            Some(Step::Waiting) => self.claim = None,
+            Some(Step::Coming | Step::Has) => self.step(Step::Leaving, now),
+            _ => {}
+        }
+    }
+    fn lose(&mut self, now: f64, out: &mut Vec<Act>) {
+        if self.claim.is_none_or(|c| matches!(c.step, Step::Leaving | Step::Gone)) { return }
+        out.push(Act::KeysLost);
+        self.leave(now);
+    }
+    /// Who came to the front.
+    fn fronted(&mut self, now: f64, out: &mut Vec<Act>) {
+        let Some(c) = self.claim else { return };
+        match (self.front, c.step) {
+            (Front::Typing, Step::Coming) => self.step(Step::Has, now),
+            (Front::Typing, _) | (Front::Game, Step::Waiting | Step::Coming) => {}
+            // The overlay opened around the box: the box stays, as any in it.
+            (Front::Open, _) => self.claim = None,
+            // Not ours to give back: the player went there.
+            (Front::Game | Front::Away, step) => {
+                self.claim = None;
+                if !matches!(step, Step::Leaving | Step::Gone) { out.push(Act::KeysLost) }
+            }
+        }
+    }
+    /// The area with the box still has the mouse. A drag that began in it may leave it.
+    fn hold(&mut self, now: f64, out: &mut Vec<Act>) {
+        let Some(c) = self.claim else { return };
+        let there = self.live && self.areas.iter().any(|a| a.id == c.id && a.takes) && (self.over.contains(&c.id) || self.ours && !self.held.is_empty());
+        if !there { self.lose(now, out) }
+    }
+    /// Some keys are down (any but the mouse's), and Alt is.
+    pub fn keys(&mut self, down: bool, alt: bool, now: f64) -> Vec<Act> {
+        let mut out = vec![];
+        if !alt && std::mem::take(&mut self.alt) { out.push(Act::Alt(false)) }
+        let Some(c) = self.claim else { return out };
+        let past = now - c.since;
+        match c.step {
+            Step::Waiting if !down => { self.step(Step::Coming, now); out.push(Act::TakeKeys) }
+            Step::Waiting if past > HELD_MS => self.lose(now, &mut out),
+            // Windows didn't bring it to the front.
+            Step::Coming if past > FRONT_MS => { self.claim = None; out.push(Act::KeysLost) }
+            // A button still down belongs to a click in our window.
+            Step::Leaving if !down && !self.held.contains(&Button::Left) || past > LEAVE_MS => { self.step(Step::Gone, now); out.push(Act::GiveKeys) }
+            Step::Gone if past > FRONT_MS => { self.step(Step::Gone, now); out.push(Act::GiveKeys) }
+            _ => {}
+        }
+        out
+    }
+    /// The game's own Alt, repeats too.
+    pub fn alt(&mut self, down: bool) -> Vec<Act> {
+        if self.alt == down || down && !(self.live && self.front == Front::Game) { return vec![] }
+        self.alt = down;
+        vec![Act::Alt(down)]
     }
 }
 
@@ -346,5 +478,157 @@ mod tests {
         assert!(!t.taken());
         to(&mut t, OFF, 4.);
         assert_eq!(to(&mut t, ON, 5.), [Act::Take, Act::Over(vec![7])]);
+    }
+
+    /// A rig with a box open on the icon after a click there, and the keyboard with it.
+    fn typing() -> Touch {
+        let mut t = rig();
+        to(&mut t, ON, 1.);
+        t.pressed(Button::Left, ON, 2.);
+        t.released(Button::Left, ON, 3.);
+        assert_eq!(t.ask(7, 10.), []);
+        assert_eq!(t.keys(false, false, 11.), [Act::TakeKeys]);
+        assert_eq!(t.state(Front::Typing, true, ON, &[], 12.), []);
+        assert!(t.typing() && t.taken());
+        t
+    }
+    #[test]
+    fn a_box_gets_the_keyboard_and_gives_it_back() {
+        let mut t = typing();
+        assert_eq!(to(&mut t, (111, 11), 5000.), [], "it keeps it while the mouse is there");
+        t.done(6000.);
+        assert_eq!(t.keys(true, false, 6001.), [], "Enter is still down");
+        assert_eq!(t.keys(false, false, 6100.), [Act::GiveKeys]);
+        assert!(t.typing(), "until the game is in front, our window isn't the open overlay");
+        assert_eq!(t.state(Front::Game, true, ON, &[], 6110.), []);
+        assert!(!t.typing() && t.taken(), "the mouse is still on the icon");
+    }
+    #[test]
+    fn only_a_click_there_a_moment_ago_opens_one() {
+        let mut t = rig();
+        assert_eq!(t.ask(7, 1.), [Act::KeysLost], "never clicked");
+        to(&mut t, ON, 2.);
+        assert_eq!(t.ask(7, 3.), [Act::KeysLost], "only hovered");
+        t.pressed(Button::Left, ON, 4.);
+        t.released(Button::Left, ON, 5.);
+        assert_eq!(t.ask(8, 6.), [Act::KeysLost], "another one");
+        assert_eq!(t.ask(99, 6.), [Act::KeysLost], "not in the list");
+        assert_eq!(t.ask(7, 2000.), [Act::KeysLost], "too long ago");
+        t.pressed(Button::Left, ON, 2100.);
+        t.released(Button::Left, ON, 2101.);
+        to(&mut t, OFF, 2102.);
+        assert_eq!(t.ask(7, 2103.), [Act::KeysLost], "the mouse went on");
+        assert!(!t.typing());
+        // A click the game got isn't one of ours.
+        let mut t = rig();
+        t.areas(&[NOTE], (200, 30), &[], 1.);
+        t.pressed(Button::Left, (200, 30), 2.);
+        assert_eq!(t.ask(8, 3.), [Act::KeysLost]);
+        assert!(!t.typing());
+    }
+    #[test]
+    fn a_key_held_in_the_game_does_not_come_along() {
+        let mut t = rig();
+        to(&mut t, ON, 1.);
+        t.pressed(Button::Left, ON, 2.);
+        t.released(Button::Left, ON, 3.);
+        t.ask(7, 10.);
+        assert_eq!(t.keys(true, false, 500.), []);
+        assert_eq!(t.keys(false, false, 530.), [Act::TakeKeys]);
+        let mut t = rig();
+        to(&mut t, ON, 1.);
+        t.pressed(Button::Left, ON, 2.);
+        t.released(Button::Left, ON, 3.);
+        t.ask(7, 10.);
+        assert_eq!(t.keys(true, false, 1600.), [Act::KeysLost], "still walking");
+        assert!(!t.typing());
+        assert_eq!(t.keys(false, false, 1700.), []);
+    }
+    #[test]
+    fn the_mouse_leaving_or_the_area_going_ends_it() {
+        let mut t = typing();
+        assert_eq!(to(&mut t, OFF, 100.), [Act::Give, Act::Over(vec![]), Act::KeysLost]);
+        assert_eq!(t.keys(false, false, 130.), [Act::GiveKeys]);
+        t.done(131.);
+        assert_eq!(t.keys(false, false, 200.), [], "asked once");
+        assert_eq!(t.keys(false, false, 800.), [Act::GiveKeys], "and again if Windows didn't");
+        for list in [vec![], vec![NOTE], vec![HitArea { takes: false, ..ICON }]] {
+            let mut t = typing();
+            assert!(t.areas(&list, ON, &[], 100.).contains(&Act::KeysLost));
+            assert_eq!(t.keys(false, false, 130.), [Act::GiveKeys]);
+        }
+        let mut t = typing();
+        assert!(t.state(Front::Typing, false, ON, &[], 100.).contains(&Act::KeysLost), "hidden");
+        assert_eq!(t.keys(false, false, 130.), [Act::GiveKeys]);
+    }
+    #[test]
+    fn picking_text_out_of_the_box_keeps_it() {
+        let mut t = typing();
+        t.pressed(Button::Left, ON, 100.);
+        assert_eq!(to(&mut t, OFF, 101.), [Act::Over(vec![])]);
+        assert_eq!(t.released(Button::Left, OFF, 102.), [Act::Give, Act::KeysLost]);
+        assert_eq!(t.keys(false, false, 130.), [Act::GiveKeys]);
+    }
+    #[test]
+    fn another_program_or_the_game_itself_in_front_only_ends_the_claim() {
+        for front in [Front::Away, Front::Game] {
+            let mut t = typing();
+            assert!(t.state(front, true, ON, &[], 100.).contains(&Act::KeysLost));
+            assert!(!t.typing());
+            assert_eq!(t.keys(false, false, 200.), [], "nobody is pulled to the front");
+        }
+        // On its way back as the player goes elsewhere.
+        let mut t = typing();
+        t.done(100.);
+        assert!(!t.state(Front::Away, true, ON, &[], 101.).contains(&Act::KeysLost));
+        assert_eq!(t.keys(false, false, 130.), []);
+    }
+    #[test]
+    fn the_overlay_opening_around_the_box_leaves_it_alone() {
+        let mut t = typing();
+        assert_eq!(t.state(Front::Open, true, ON, &[], 100.), []);
+        assert!(!t.typing());
+        assert_eq!(to(&mut t, OFF, 101.), [Act::Over(vec![])]);
+        t.done(102.);
+        assert_eq!(t.keys(false, false, 103.), [], "Enter in it doesn't close the overlay");
+        to(&mut t, ON, 104.);
+        assert_eq!(t.ask(7, 105.), [], "it has the keyboard there");
+    }
+    #[test]
+    fn windows_not_bringing_it_to_the_front_is_told() {
+        let mut t = rig();
+        to(&mut t, ON, 1.);
+        t.pressed(Button::Left, ON, 2.);
+        t.released(Button::Left, ON, 3.);
+        t.ask(7, 10.);
+        assert_eq!(t.keys(false, false, 11.), [Act::TakeKeys]);
+        assert_eq!(t.keys(false, false, 300.), []);
+        assert_eq!(t.keys(false, false, 700.), [Act::KeysLost]);
+        assert!(!t.typing());
+    }
+    #[test]
+    fn the_rescue_key_takes_the_keyboard_back_too() {
+        let mut t = typing();
+        assert_eq!(t.rescue(100.), [Act::Give, Act::KeysLost, Act::GiveKeys]);
+        assert!(!t.typing());
+    }
+    #[test]
+    fn alt_is_told_only_with_areas_and_the_game_in_front() {
+        assert_eq!(Touch::default().alt(true), []);
+        let mut t = rig();
+        assert_eq!(t.alt(true), [Act::Alt(true)]);
+        assert_eq!(t.alt(true), [], "a repeat");
+        assert_eq!(t.watch(), Some(250));
+        assert_eq!(t.keys(true, true, 1.), []);
+        assert_eq!(t.alt(false), [Act::Alt(false)]);
+        t.alt(true);
+        assert_eq!(t.keys(false, false, 2.), [Act::Alt(false)], "its release went unseen");
+        t.alt(true);
+        assert_eq!(t.state(Front::Open, true, OFF, &[], 3.), [Act::Alt(false)]);
+        assert_eq!(t.alt(true), []);
+        assert_eq!(t.watch(), None);
+        let mut t = rig();
+        t.alt(true);
+        assert_eq!(t.areas(&[], OFF, &[], 3.), [Act::Alt(false)]);
     }
 }
