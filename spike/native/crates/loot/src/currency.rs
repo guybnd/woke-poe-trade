@@ -52,14 +52,16 @@ pub struct ItemEdit {
 impl ItemEdit {
     pub fn read(v: &Value) -> Option<ItemEdit> {
         let step = |k: &str, lo: f64| within(&v[k], lo, 5.0).filter(|n| n.fract() == 0.0).map(|n| n as u8);
+        let supply = within(&v["supply"], 1.0, 100_000.0).filter(|n| n.fract() == 0.0);
         let e = ItemEdit {
             step: step("step", 0.0),
             price: within(&v["price"], 0.0001, 1e7),
-            supply: within(&v["supply"], 1.0, 100_000.0).filter(|n| n.fract() == 0.0),
+            supply,
             mult: within(&v["mult"], 0.2, 4.0),
             look: Patch::read(&v["look"]),
             min: step("min", 1.0),
-            priced: false,
+            // Always show wins over it.
+            priced: v["priced"] == true && supply != Some(1.0),
             gone: false,
         };
         (e != ItemEdit::default()).then_some(e)

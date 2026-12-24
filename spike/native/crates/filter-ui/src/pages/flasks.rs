@@ -78,7 +78,7 @@ impl Flasks {
         let p = self.p.clone();
         let tool = |id: &'static str, title: &'static str| icon_button(id, '\u{f0e2}', title).border_1().border_color(LINE).bg(PANEL_2);
         div().flex().flex_none().items_center().gap(px(8.))
-            .child(toggle("flasks-on", is_on, "", on(move |v, _, cx: &mut App| change(&p, cx, |_, w| w.on = v))).tooltip(tip(if is_on { "Score endgame rares, flasks and tinctures" } else { "Off: NeverSink decides" })))
+            .child(toggle("flasks-on", is_on, "", on(move |v, _, cx: &mut App| change(&p, cx, |_, w| w.on = v))).tooltip(tip(if is_on { "Score endgame rares, flasks and tinctures" } else { "Off: the filter's plain rules decide" })))
             .child(info("info", &words)).child(ladder)
             .child(div().id("bias").num(XS).text_color(DIM).whitespace_nowrap().child(format!("as Strictness{}", if bias != 0. { format!(" {}", points_text(bias)) } else { String::new() }))
                 .tooltip(tip(format!("The line is {} at {}: where Strictness puts it{}. Strictness still moves it.", points_text(pts(line_at(f.need, self.level))), LEVEL_NAMES[self.level], if bias != 0. { format!(", {} from dragging it", points_text(bias)) } else { String::new() }))))

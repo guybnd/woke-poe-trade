@@ -8,7 +8,7 @@ use crate::parts::choose::{adder, choose, number_box, segmented, select};
 use crate::parts::item::name_tip;
 use crate::parts::label::{extras, label};
 use crate::parts::popup::{Entry, item, menu};
-use crate::parts::style_editor::{Sounds, StyleEditor, style_editor};
+use crate::parts::style_editor::{Edits, StyleEditor, style_editor};
 use crate::parts::on;
 use crate::rules::{self, Known};
 use crate::store;
@@ -25,7 +25,7 @@ pub fn view(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyView { let p = 
 
 /// What the filter as it is says: worked out off the window's thread.
 #[derive(Default)]
-struct Read { known: Known, classes: Arc<Vec<Str>>, bases: Arc<Vec<Str>>, looks: Arc<Vec<(String, Patch)>>, sounds: Arc<Sounds>, ruthless: bool }
+struct Read { known: Known, classes: Arc<Vec<Str>>, bases: Arc<Vec<Str>>, ruthless: bool }
 pub struct Rules {
     p: PageCx,
     picked: Option<f64>,
@@ -60,13 +60,13 @@ impl Rules {
         if self.done == Some(key) { return }
         let fresh = self.read_of != key.0;
         self.done = Some(key);
-        let (picked, folder) = (self.picked, f.folder());
+        let picked = self.picked;
         let work = cx.background_spawn(async move {
             let doc = &job.built.doc;
             let caught = picked.map(|id| (id, drops::caught(&job.ctx(), doc, &format!("r{}", js::num(id)))));
             let read = fresh.then(|| {
                 let known = Known::of(doc);
-                Read { classes: Arc::new(known.classes.clone()), bases: Arc::new(known.bases.clone()), known, looks: Arc::new(rules::looks(doc)), sounds: Arc::new(Sounds::of(doc, &folder)), ruthless: doc.ruthless }
+                Read { classes: Arc::new(known.classes.clone()), bases: Arc::new(known.bases.clone()), known, ruthless: doc.ruthless }
             });
             (caught, read)
         });
@@ -241,8 +241,7 @@ impl Rules {
         };
         let (a, b) = (me.clone(), me);
         let look = style_editor(StyleEditor {
-            id: format!("rule-{}", js::num(id)).into(), text: base_of(r).unwrap_or_else(|| r.name.clone()).to_string().into(), look: r.patch.clone(), visibility: r.visibility, ruthless: self.read.ruthless,
-            others: self.read.looks.clone(), sounds: self.read.sounds.clone(),
+            visibility: r.visibility, ruthless: self.read.ruthless, ..StyleEditor::new(Edits::Rule, format!("rule-{}", js::num(id)), base_of(r).unwrap_or_else(|| r.name.clone()).to_string(), r.patch.clone())
         }, &self.p.filter, &self.p.popups,
             on(move |p: Patch, _, cx| a.update(cx, |this, cx| this.change(id, cx, |r| r.patch = r.patch.clone().under(&p)))),
             on(move |v, _, cx| b.update(cx, |this, cx| this.change(id, cx, |r| r.visibility = v))), window, cx);
@@ -252,7 +251,7 @@ impl Rules {
             .child(div().flex().items_center().gap(px(8.)).child(well(focused).flex().flex_1().min_w_0().items_center().h(px(24.)).px(px(7.)).child(div().flex_1().min_w_0().child(self.name.clone())))
                 .child(switch("on", is_on).tooltip(tip(if is_on { "Switch this rule off" } else { "Switch it on" })).on_click(cx.listener(move |this, _, _, cx| this.change(id, cx, |r| r.on = !is_on))))
                 .child(icon_button("remove", '\u{f1f8}', "Remove this rule").on_click(cx.listener(move |this, _, _, cx| this.remove(id, cx))))
-                .child(info("first", "Goes above NeverSink's rules, so it wins for every item it catches.")))
+                .child(info("first", "Goes above every other rule, so it wins for every item it catches.")))
             .child(heading("When the item is")).children(conditions).child(div().flex().child(more)).child(line.num(XS))
             .child(heading("Show it like")).child(look).into_any_element()
     }

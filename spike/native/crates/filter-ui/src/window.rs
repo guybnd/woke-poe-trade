@@ -9,7 +9,7 @@ use crate::parts::bits::{NONE, empty, ghost};
 use crate::parts::popup::Popups;
 use crate::share_box::ShareBox;
 use crate::tour::{self, Sample, Tour};
-use crate::{profiles, rail};
+use crate::{new_file, profiles, rail};
 use gpui::{AnyView, Context, Entity, EventEmitter, FocusHandle, Focusable, KeyDownEvent, MouseButton, SharedString, Subscription, Window, bounds, canvas, div, point, prelude::*, px, size};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -37,6 +37,8 @@ pub struct Editor {
     focus: FocusHandle,
     toast: Option<(SharedString, Option<Arc<Part>>)>,
     toasts: usize,
+    /// The file the game hasn't listed yet, and whether its steps show.
+    unlisted: Option<(String, bool)>,
     _subs: Vec<Subscription>,
 }
 impl EventEmitter<EditorEvent> for Editor {}
@@ -69,12 +71,16 @@ impl Editor {
                 FilterEvent::Toast(t) => this.say(t.clone(), None, cx),
                 FilterEvent::Undoable(t, part) => this.say(t.clone(), Some(part.clone()), cx),
                 // A save you asked for goes straight into the game.
-                FilterEvent::Written(true) => if let Some(r) = this.reload.read(cx).clone() { let file = this.p.filter.read(cx).file(); r(&file, cx) },
-                FilterEvent::Written(false) => {}
+                FilterEvent::Written(s) => if let Some(r) = this.reload.read(cx).clone() {
+                    let file = this.p.filter.read(cx).file();
+                    if s.new { this.unlisted = Some((file.clone(), false)) }
+                    if !s.asked { return }
+                    match this.unlisted.as_mut().filter(|u| u.0 == file) { Some(u) => { u.1 = true; cx.notify() } None => r(&file, cx) }
+                },
             }),
         ];
         let finder = cx.new(|cx| Finder::new(&p, &find, window, cx));
-        Editor { p, pages: HashMap::new(), ask, share, tour, reload: cx.new(|_| reload), find, finder, focus: cx.focus_handle(), toast: None, toasts: 0, _subs: subs }
+        Editor { p, pages: HashMap::new(), ask, share, tour, reload: cx.new(|_| reload), find, finder, focus: cx.focus_handle(), toast: None, toasts: 0, unlisted: None, _subs: subs }
     }
     pub fn filter(&self) -> &Entity<Filter> { &self.p.filter }
     pub fn search_box(&self) -> &Entity<Field> { &self.find }
@@ -92,10 +98,14 @@ impl Editor {
         if self.p.popups.read(cx).any() { self.p.popups.update(cx, |p, cx| p.close(cx)); return true }
         if self.tour.read(cx).help_open() { self.tour.update(cx, |t, cx| t.toggle_help(cx)); return true }
         if self.ask.read(cx).any() { self.ask.update(cx, |a, cx| a.stop(cx)); return true }
+        if self.unlisted.as_ref().is_some_and(|u| u.1) { self.later(cx); return true }
         if self.share.read(cx).is_open() { self.share.update(cx, |s, cx| s.close(cx)); return true }
         self.tour.update(cx, |t, cx| t.closed(cx));
         false
     }
+    /// Shows the steps for a new file, as after its first save.
+    pub fn show_new_file(&mut self, file: String, cx: &mut Context<Self>) { self.unlisted = Some((file, true)); cx.notify() }
+    fn later(&mut self, cx: &mut Context<Self>) { if let Some(u) = &mut self.unlisted { u.1 = false } cx.notify() }
     fn say(&mut self, t: SharedString, undo: Option<Arc<Part>>, cx: &mut Context<Self>) {
         self.toast = Some((t, undo));
         self.toasts += 1;
@@ -120,7 +130,7 @@ impl Editor {
     }
     fn tabs(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let f = self.p.filter.read(cx);
-        let (poe2, now, steps, waits) = (f.poe2(), self.p.nav.read(cx).tab, f.timeline.steps.len(), f.waiting());
+        let (poe2, now, homeless, waits) = (f.poe2(), self.p.nav.read(cx).tab, f.homeless(), f.waiting());
         let gear = if poe2 { "Rare gear, charms and flasks by a score you tune, and base ranks" } else { "Rare gear, flasks and tinctures by a score you tune, base ranks and special gear" };
         let all = [
             (Tab::Loot, "Everything that drops, by what it is worth, with your own rules first"), (Tab::Gear, gear), (Tab::Style, "The look and sound of the whole filter"),
@@ -130,7 +140,7 @@ impl Editor {
         div().flex().flex_none().px(px(8.)).gap(px(2.)).border_b_1().border_color(LINE).children(all.map(|(t, says)| {
             let (lit, nav) = (t == now, self.p.nav.clone());
             let name = rail::name_of(t, Loot::OwnRules, poe2);
-            let n = match t { Tab::History => steps, Tab::Prices => waits, _ => 0 };
+            let n = match t { Tab::History => homeless, Tab::Prices => waits, _ => 0 };
             let spot = match t { Tab::Gear => Some("tab-gear"), Tab::Preview => Some("tab-preview"), _ => None };
             div().id(name).relative().children(spot.map(tour::mark)).flex().items_center().gap(px(5.)).px(px(11.)).py(px(6.)).label(MD).cursor_pointer().border_b_2().border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
                 .child(if t == Tab::Loot { "Loot" } else { name }).when(n > 0, |d| d.child(div().num(XS).text_color(FAINT).child(n.to_string())))
@@ -201,6 +211,16 @@ impl Render for Editor {
                         this.p.filter.update(cx, |f, cx| f.put_back(&part, cx));
                         cx.notify();
                     })))))))
+            .children(self.unlisted.clone().filter(|u| u.1).map(|(file, _)| {
+                let me = cx.entity();
+                let act = new_file::acts(move |done, _, cx| me.update(cx, |this, cx| {
+                    if !done { return this.later(cx) }
+                    let Some((file, _)) = this.unlisted.take() else { return };
+                    if let Some(r) = this.reload.read(cx).clone() { r(&file, cx) }
+                    cx.notify();
+                }));
+                div().absolute().top(gpui::relative(0.18)).left_0().right_0().flex().justify_center().child(new_file::new_file(new_file::listed_as(&file), poe2, act))
+            }))
             .child(self.p.popups.clone())
     }
 }

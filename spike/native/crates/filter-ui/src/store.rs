@@ -120,25 +120,13 @@ pub fn write_filter(disk: &Disk, name: &str, text: &str) -> io::Result<bool> {
 
 /// Saved settings, or a new player's.
 pub struct Saved { pub profiles: Profiles, pub cfg: Config, pub timeline: Timeline, pub saves: Vec<Value>, pub hold: Option<StepHold> }
-/// Adds a save point, 20 at most; none when nothing changed since the last.
-pub fn put_save(saves: &mut Vec<Value>, now: &history::Part, ts: f64) -> bool {
-    let list = |k: &str| now.get(k).cloned().unwrap_or_else(|| json!([]));
-    let (edits, moves) = (list("edits"), list("moves"));
-    if saves.first().is_some_and(|s| s["edits"] == edits && s["moves"] == moves) { return false }
-    let count = |v: &Value, what: &str| { let n = v.as_array().map_or(0, Vec::len); (n, format!("{n} {what}{}", if n == 1 { "" } else { "s" })) };
-    let (changes, moved) = (count(&edits, "change"), count(&moves, "price move"));
-    let label = if moved.0 > 0 { format!("{}, {}", changes.1, moved.1) } else { changes.1 };
-    saves.insert(0, json!({ "ts": ts, "label": label, "edits": edits, "moves": moves }));
-    saves.truncate(20);
-    true
-}
 pub fn history_file(profile: u64) -> String { format!("{}.json", history::doc_key(profile)) }
 pub fn read(disk: &Disk, t: &Tables) -> Saved {
     let game = t.game.game;
     let v = disk.read("settings.json");
     let fresh = !v.is_object();
     let mut profiles = Profiles::read(if fresh { json!({}) } else { v }, game);
-    let mut cfg = if fresh { Config::fresh(game) } else { profiles.settings() };
+    let mut cfg = if fresh { Config::fresh(game) } else { profiles.settings().own(game) };
     cfg.settle(&t.game);
     profiles.keep(&cfg);
     let kept = disk.read(&history_file(profiles.active()));
@@ -168,7 +156,7 @@ fn as_saved(profiles: &Profiles, game: Game) -> Option<Config> {
     let mut v = profiles.config.clone();
     let s = last_save(v.as_object()?)?;
     history::put(&mut v, &s.settings);
-    let mut cfg = Config::read(&v, game);
+    let mut cfg = Config::read(&v, game).own(game);
     cfg.level = s.level;
     Some(cfg)
 }

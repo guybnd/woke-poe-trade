@@ -214,6 +214,17 @@ impl Presets {
             cluster_prices: p["clusterPrices"].clone(),
         }
     }
+    /// Switches our own filter has no control for any more, back as a new
+    /// filter has them (dropOldSwitches): on, nobody could turn them off again.
+    pub fn own(mut self, game: Game) -> Presets {
+        let fresh = Presets::read(&Value::Null, game, false);
+        self.weapons.on = fresh.weapons.on;
+        macro_rules! back {
+            ($($f:ident)*) => { $(if self.$f.on != fresh.$f.on { self.$f = fresh.$f; })* };
+        }
+        back!(quiet beams hide_flasks six_sockets vendor_quality dust hide_gear low_tiers cheap_cards cheap_uniques cheap_splinters);
+        self
+    }
 }
 
 /// Settings older saves kept in presets, moved into the Loot settings (migratedPresets).

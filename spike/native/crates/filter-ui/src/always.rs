@@ -110,11 +110,19 @@ pub fn lists(c: &Currency, rows: &[Row], poe2: bool) -> Lists {
         if e.is_some_and(|e| e.price.is_some() || e.step.is_some() || e.min.is_some()) || c.mode(r.cat) == Mode::Off { continue }
         match floors.iter_mut().find(|x| x.0 == r.cat) { Some(x) => x.2.push(r), None => floors.push((r.cat, f, vec![r])) }
     }
-    let floors = floors.into_iter().map(|(cat, step, rows)| {
+    let mut always = sections(Mode::Always);
+    let floors = floors.into_iter().filter_map(|(cat, step, rows)| {
         let one = (rows.len() == 1).then(|| rows[0]);
+        // A section that's Always has its row already: the floor goes on that one.
+        if let Some(s) = always.iter_mut().find(|s| one.is_none() && s.cat == Some(cat)) {
+            let all = count.get(&cat) == Some(&rows.len());
+            s.why += &format!(" · {}at least {}", if all { String::new() } else { format!("{} ", some(rows.len(), "row")) }, STEP_NAMES[step as usize]);
+            if all { s.step = Some(step) }
+            return None;
+        }
         let (name, art) = section(cat);
         let why = format!("Shows at least {}{}, even with that step turned off{}", STEP_NAMES[step as usize], if rows.iter().all(|r| r.floor_to == Some(4)) { " up to Very strict" } else { "" }, if one.is_some() { String::new() } else { format!(" · {}", some(rows.len(), "row")) });
-        Line { is: Is::Other, key: cat.as_str().into(), name: one.map_or(name.into(), |r| r.name.clone()), item: one.is_some(), cat: Some(cat), kind: cat.kind(), why, step: Some(step), reset: None, open: cat.kind() != Kind::Special, reason: Reason::Floor, art: one.map_or(art.into(), |r| art_of(Some(r), &r.name)), count: one.is_none().then_some(rows.len()) }
+        Some(Line { is: Is::Other, key: cat.as_str().into(), name: one.map_or(name.into(), |r| r.name.clone()), item: one.is_some(), cat: Some(cat), kind: cat.kind(), why, step: Some(step), reset: None, open: cat.kind() != Kind::Special, reason: Reason::Floor, art: one.map_or(art.into(), |r| art_of(Some(r), &r.name)), count: one.is_none().then_some(rows.len()) })
     }).collect::<Vec<_>>();
     // Pages and sections with steps or a ruler of their own.
     let steps_line = |key: &Str, why: String, reset: Reset| -> Option<Line> {
@@ -130,7 +138,7 @@ pub fn lists(c: &Currency, rows: &[Row], poe2: bool) -> Lists {
     }).chain(c.rulers.keys().filter_map(|k| steps_line(k, "Custom step prices".into(), Reset::Rulers))).collect();
     let sorted = |mut l: Vec<Line>| { l.sort_by(|a, b| js::locale_cmp(&a.name, &b.name)); l };
     steps = sorted(steps);
-    Lists { shown: [sorted(sections(Mode::Always)), sorted(floors), sorted(own)].concat(), hidden: [sorted(sections(Mode::Off)), sorted(hid)].concat(), steps }
+    Lists { shown: [sorted(always), sorted(floors), sorted(own)].concat(), hidden: [sorted(sections(Mode::Off)), sorted(hid)].concat(), steps }
 }
 /// By the page they live on, in the rail's order; only yours, and with `q` in the name.
 pub fn by_page<'a>(lines: &'a [Line], only: bool, q: &str) -> Vec<(Kind, &'static str, Vec<&'a Line>)> {

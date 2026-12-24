@@ -12,7 +12,7 @@ use crate::parts::bits::{NAME, NONE, STEP_CSS, Spot, control, css, empty, game_c
 use crate::parts::item::{name_tip, picture, section_picture};
 use crate::parts::label::{SIZE, label, text_px};
 use crate::parts::ink;
-use crate::parts::look_box::{LookBox, inked, look_box, opener};
+use crate::parts::style_editor::{Edits, Reach, StyleEditor, style_editor};
 use crate::parts::popup::{Entry, item, menu};
 use crate::parts::ruler::{RulerOpts, ruler};
 use crate::parts::section::{bar, card, count, header, name};
@@ -32,16 +32,15 @@ use woke_loot::look::{cat_colour, faint, full};
 use woke_loot::rows::Row;
 use woke_loot::names::rule_label;
 use woke_loot::style::{Colour, Patch};
-use woke_loot::tables_gen::CHASE_LOOKS;
 use crate::look::*;
 use woke_ui::widgets::tip;
 
-const GOLD_INFO: &str = "In maps (area level 68+), a gold pile shows by its size, in place of NeverSink's tiers.\n- Slide where each step starts on the **ruler**: bigger piles get a louder step.\n- **Strictness** scales every size.\n- Untick **Show** on a step to hide its piles.\n- The section's chip sets **Hide**, **By price** or **Always**.\n\nOnly this profile. Your own rules, build rules and presets still win.";
+const GOLD_INFO: &str = "In maps (area level 68+), a gold pile shows by its size.\n- Slide where each step starts on the **ruler**: bigger piles get a louder step.\n- **Strictness** scales every size.\n- Untick **Show** on a step to hide its piles.\n- The section's chip sets **Hide**, **By price** or **Always**.\n\nOnly this profile. Your own rules, build rules and presets still win.";
 const NORMAL_MAP_HELP: &str = "Normal maps' Show it:\n- **From tier**: the tier slider decides (Loot › Maps).\n- **By price estimate**: each tier by its price; the slider is greyed.\n- **Always show** / **Always hide**: every tier.\n- A tier row set to Always show or Always hide wins over all of these.";
 fn info_text(kind: Kind) -> String {
     if kind == Kind::Gold { return GOLD_INFO.into() }
     let stacks = if matches!(kind, Kind::Currency | Kind::Fragments | Kind::Cards) { "- A stack counts at its whole price. Big stacks of cheap items count less.\n" } else { "" };
-    format!("In maps (area level 68+), {} show by poe.ninja price, in place of NeverSink's tiers.\n{stacks}- Under the **line** it hides. Above it, each step starts at the price you set.\n- A step's dot on the ruler hides it everywhere. A section can set its own.\n- Each section's chip sets **Hide**, **By price** or **Always**, and a **Price bias**.\n- [[Click]] an item to set its step, price or look by hand.\n- No solid price: a guess, marked **est.** None at all: **no price**.\n\nOnly this profile. Your own rules, build rules and presets still win.", names::page_name(kind).to_lowercase())
+    format!("In maps (area level 68+), {} show by poe.ninja price.\n{stacks}- Under the **line** it hides. Above it, each step starts at the price you set.\n- A step's dot on the ruler hides it everywhere. A section can set its own.\n- Each section's chip sets **Hide**, **By price** or **Always**, and a **Price bias**.\n- [[Click]] an item to set its step, price or look by hand.\n- No solid price: a guess, marked **est.** None at all: **no price**.\n\nOnly this profile. Your own rules, build rules and presets still win.", names::page_name(kind).to_lowercase())
 }
 fn empty_text(kind: Kind, built: bool, waits: bool) -> String {
     if !built { "Building your filter…".into() }
@@ -64,16 +63,6 @@ pub fn normal_maps(id: &'static str, p: &PageCx, cx: &App) -> gpui::Div {
     let now = p.filter.read(cx).currency().map_normal;
     div().flex().items_center().gap(px(4.)).child(state_chip(id, "Normal maps", Some(now), &NORMAL_MAPS, now.is_some(), &p.popups, set)).child(info("normal-maps-info", NORMAL_MAP_HELP))
 }
-const MAP_STYLES: [(&str, &str, &str); 3] = [
-    ("tint", "Tinted card", "Black on the kind’s colour: pale on Normal and Decent, full with a white edge on Big"),
-    ("dark", "Dark card", "The kind’s colour on a dark card of the same hue, white text on Big"),
-    ("edge", "White card", "Black on white, the kind’s colour only on the edge"),
-];
-const CHASE_NAMES: [(&str, &str); 10] = [
-    ("T1", "Ice blue"), ("T2", "Ice blue, blue edge"), ("T3", "Steel blue"), ("T4", "Teal"), ("T5", "Lavender"), ("T6", "Sage"),
-    ("C1", "Cream"), ("C2", "White (T1 unique)"), ("C3", "Brown slab"), ("C4", "Ember"),
-];
-pub(super) fn chase_name(id: &str) -> Option<&'static str> { CHASE_NAMES.iter().find(|x| x.0 == id).map(|x| x.1) }
 const SIDE: f32 = 352.;
 /// The page gives way with the drops preview, down to what its ruler needs.
 const PAGE: (f32, f32) = (960., 576.);
@@ -201,7 +190,7 @@ impl Priced {
         let f = self.p.filter.read(cx);
         let c = f.currency();
         let (is_on, waits, game) = (c.on, f.market.prices.is_none(), f.game);
-        let state = if !is_on { "Off: NeverSink decides" } else if waits { "Waiting for prices: NeverSink decides meanwhile" } else { "" };
+        let state = if !is_on { "Off: the filter's plain rules decide" } else if waits { "Waiting for prices: the filter's plain rules decide meanwhile" } else { "" };
         let changed = edit::page_changed(c, game, cats);
         let size = f.built.as_ref().map(|b| format!("{} rules", js::num(b.doc.blocks().count() as f64))).unwrap_or_default();
         let filter = self.p.filter.clone();
@@ -270,7 +259,7 @@ impl Priced {
         let is_open = self.is_open((cat, ""));
         let f = self.p.filter.read(cx);
         let c = f.currency();
-        let (mode, look_set, custom) = (c.mode(cat), c.cats.contains_key(cat.as_str()), edit::is_custom(c, Scope::Section(cat)));
+        let (mode, look_set, custom) = (c.mode(cat), edit::look_set(c, cat), edit::is_custom(c, Scope::Section(cat)));
         let group: SharedString = format!("sec-{}", cat.as_str()).into();
         let this = cx.entity();
         let tool = |which: Panel, sign: char, set: bool, title: String| {
@@ -287,7 +276,7 @@ impl Priced {
         let head = header(format!("head-{}", cat.as_str()), is_open, { let this = this.clone(); on(move |(), _, cx| this.update(cx, |p, cx| p.fold((cat, ""), cx))) }).group(group.clone())
             .child(section_picture(f, s.icon, 18.))
             .child(div().flex().flex_none().items_center().w(px(NAME_W)).min_w(px(112.)).flex_shrink(1.).child(name(s.name, s.edited).flex_1().min_w_0()).child(div().flex_none().w(px(2.)))
-                .child(tool(Panel::Look, '\u{f53f}', look_set, format!("Look: {}'s colour, map icon and beam{}", s.name, if look_set { " (custom)" } else { "" })))
+                .when(cat != Cat::Mapnormal, |d| d.child(tool(Panel::Look, '\u{f53f}', look_set, format!("Look: how every item in {} looks and sounds{}", s.name, if look_set { " (custom)" } else { "" }))))
                 .child(tool(Panel::Steps, '\u{f1de}', custom, if custom { format!("Customize (custom: {})", self.custom_words(c, cat)) } else { "Customize".into() })))
             .child(ladder).child(count(s.shown, s.all)).child(bar(&s.steps))
             .child(if cat == Cat::Mapnormal { normal_maps("mode-mapnormal", &self.p, cx).flex_none().w(px(MODE_W)) } else { div().relative().child(crate::tour::mark("mode")).flex().flex_none().w(px(MODE_W)).child(state_chip(format!("mode-{}", cat.as_str()), s.name, Some(mode), &MODES, mode != cat.mode(), &self.p.popups, set)) });
@@ -312,56 +301,14 @@ impl Priced {
         let sample = s.sample.map(|i| &self.rows[self.facts.rows[i].at]);
         let text: SharedString = sample.map_or(s.art.into(), |r| r.name.to_string().into());
         let look = |c: &woke_loot::currency::Currency| full(2, cat, c, sample.and_then(|r| r.conds.as_deref()), sample.map(|r| &*r.name), false);
-        let (now, own) = (look(c), c.cats.get(cat.as_str()).cloned());
         let mut plain = c.clone();
         plain.cats.shift_remove(cat.as_str());
-        let base = look(&plain);
-        let of = cat_colour(cat, c);
-        let lab = |t: &'static str| div().num(XS).text_color(c_(0xa89a7a)).child(t);
-        let drop = |id: &'static str, words: String, ink: gpui::Rgba| control(id).relative().cursor_pointer().child(div().text_color(ink).child(words)).child(icon('\u{f0d7}', XS).opacity(0.6));
-        let filter = self.p.filter.clone();
-        let pick = |shape: Option<&'static str>, color: Option<&'static str>| { let f = filter.clone(); on(move |(), _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.edit_currency(cx, |c| edit::set_icon(c, cat, shape, color)))) };
-        let (a, b) = (Spot::default(), Spot::default());
-        let shapes = { let shape = of.shape.clone(); let acts: Vec<_> = crate::parts::bits::SHAPES.iter().map(|x| (x, pick(Some(x.0), None))).collect(); opener(&a, &self.p.popups, format!("shape-{}", cat.as_str()), move |pop| menu(pop, acts.iter().map(|(x, act)| Entry::from(item(format!("{} {}", x.1, x.0), act.clone()).checked(*shape == *x.0))).collect())) };
-        let inks = { let color = of.color.clone(); let acts: Vec<_> = crate::parts::bits::COLOURS.iter().map(|x| (x, pick(None, Some(x.0)))).collect(); opener(&b, &self.p.popups, format!("ink-{}", cat.as_str()), move |pop| menu(pop, acts.iter().map(|(x, act)| Entry::from(item(x.0, act.clone()).ink(x.1).checked(*color == *x.0))).collect())) };
-        let set = { let f = filter.clone(); on(move |p: Option<Patch>, _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.edit_currency(cx, |c| edit::patch_look(c, cat, p.as_ref())))) };
-        let says = match sample { Some(r) => format!("How a Normal {} label looks: {} is on Normal now", s.name, r.name), None => format!("How a Normal {} label looks", s.name) };
-        // A style: every chase base's, or every special map's.
-        let at = Spot::default();
-        let style = |now: &str, title: String, opens: Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut App)>| div().flex().items_center().gap(px(8.)).child(lab("Style")).child(drop("style", now.to_string(), FG).child(at.mark()).tooltip(tip(title)).on_click(opens));
-        let style = if cat == Cat::Uniqchase {
-            let id = c.chase_look.as_deref().unwrap_or("T6").to_string();
-            let name = CHASE_NAMES.iter().find(|x| x.0 == id).map_or("Sage", |x| x.1);
-            let f = filter.clone();
-            let opens = opener(&at, &self.p.popups, "chase-style".into(), move |pop| menu(pop, CHASE_LOOKS.iter().map(|l| {
-                let f = f.clone();
-                // A picked style drops your own colours for the section.
-                let act = on(move |(), _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.edit_currency(cx, |c| { c.chase_look = Some(l.id.clone()); edit::patch_look(c, Cat::Uniqchase, None) })));
-                item(CHASE_NAMES.iter().find(|x| x.0 == &*l.id).map_or(&*l.id, |x| x.1).to_string(), act).ink(css(&Colour::new(l.bg, 255.))).checked(*l.id == *id).into()
-            }).collect()));
-            Some(style(name, "The ground, edge and icon colour every chase base gets".into(), Box::new(opens)))
-        } else if cat.kind() == Kind::Maps {
-            let id = c.map_look.as_deref().unwrap_or("tint").to_string();
-            let m = MAP_STYLES.iter().find(|x| x.0 == id).unwrap_or(&MAP_STYLES[0]);
-            let f = filter.clone();
-            let opens = opener(&at, &self.p.popups, "map-style".into(), move |pop| menu(pop, MAP_STYLES.iter().map(|m| {
-                let f = f.clone();
-                let act = on(move |(), _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.edit_currency(cx, |c| c.map_look = (m.0 != "tint").then(|| m.0.into()))));
-                item(m.1, act).title(m.2).checked(m.0 == id).into()
-            }).collect()));
-            Some(style(m.1, format!("{}. One style for every special map.", m.2), Box::new(opens)))
-        } else { None };
-        let ink_at = Spot::default();
-        let rgb = Colour::new(of.rgb, 255.);
-        let inks_ = { let set = set.clone(); ink::opens(&ink_at, &self.p.popups, format!("colour-{}", cat.as_str()), rgb, on(|_, _, _| ()), on(move |c, w: &mut Window, cx: &mut App| set(Some(inked(0, c)), w, cx))) };
-        let undo = own.is_some().then(|| { let set = set.clone(); icon_button("look-back", '\u{f0e2}', format!("{} back to its own colours", s.name)).on_click(move |_, w, cx| set(None, w, cx)) });
-        let row = div().flex().flex_wrap().items_center().gap(px(8.)).child(div().id("look-says").child(lab("Look")).tooltip(tip(says))).child(label(text.clone(), &now, 0.75, false)).children(style)
-            .child(lab("Colour")).child(div().id("colour").relative().flex_none().w(px(20.)).h(px(18.)).border_1().border_color(LINE).bg(css(&rgb)).cursor_pointer().child(ink_at.mark()).tooltip(tip(format!("{} colour", s.name))).on_click(inks_))
-            .child(lab("Icon")).child(drop("shape", format!("{} {}", glyph(&of.shape), of.shape), FG).child(a.mark()).tooltip(tip(format!("{} map icon shape", s.name))).on_click(shapes))
-            .child(drop("ink", format!("● {}", of.color), game_colour(&of.color)).child(b.mark()).tooltip(tip(format!("{} map icon and beam colour", s.name))).on_click(inks));
-        let bx = LookBox { id: format!("look-{}", cat.as_str()).into(), text, base, own, after: Some(now), scope: format!("every item in {}", s.name).into(), back_to: "its own colours".into() };
-        let full_ = (cat != Cat::Mapnormal).then(|| look_box(bx, &self.p.popups, set, window, cx));
-        panel_box().child(row.children(undo)).children(full_).into_any_element()
+        let (now, base, custom) = (look(c), look(&plain), edit::look_set(c, cat));
+        let (patch, reset) = (self.p.filter.clone(), self.p.filter.clone());
+        let reach = Reach { says: format!("every item in {}, here on Normal", s.name).into(), back_to: edit::look_back_to(c, cat).into(), custom, reset: on(move |(), _: &mut Window, cx: &mut App| reset.update(cx, |f, cx| f.edit_currency(cx, |c| edit::reset_look(c, cat)))) };
+        let e = StyleEditor { base, drawn: Some(now.clone()), reach: Some(reach), ..StyleEditor::new(Edits::Section, format!("look-{}", cat.as_str()), text, edit::section_look(c, cat, now)) };
+        let set = on(move |to: Patch, _: &mut Window, cx: &mut App| patch.update(cx, |f, cx| f.edit_currency(cx, |c| edit::patch_look(c, cat, Some(&to)))));
+        panel_box().child(style_editor(e, &self.p.filter, &self.p.popups, set, on(|_, _, _| ()), window, cx)).into_any_element()
     }
     fn steps_panel(&self, s: &Section, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let cat = s.cat;
@@ -529,7 +476,7 @@ impl Priced {
                 let acts: Vec<_> = hit.actions().into_iter().cloned().collect();
                 let mut look = woke_loot::style::read(&acts);
                 if look.text.is_none() { look.text = Some(Colour::new(ground::text_colour(&d.facts), 255.)) }
-                let by = match hit.rule { None => "no rule matched".into(), Some(b) => { let l = rule_label(&b.kind, &b.tier); if b.kind.starts_with("woke->") { format!("decided by {l}") } else { format!("NeverSink: {l}") } } };
+                let by = match hit.rule { None => "no rule matched".into(), Some(b) => format!("decided by {}", rule_label(&b.kind, &b.tier)) };
                 let row = d.row.filter(|n| self.rows.iter().any(|r| *r.name == **n)).map(Str::from);
                 Fallen { tip: d.tip.into(), words: d.label.into(), fit: 1., look, beam: !hit.hidden(), hidden: hit.hidden(), at: Rect { x: 0., y: 0., w: 0., h: 0. }, tag: d.kind.map(Into::into), by: Some(by.into()), row }
             }).collect(), 220.)

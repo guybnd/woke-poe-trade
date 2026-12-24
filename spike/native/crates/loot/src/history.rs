@@ -4,47 +4,37 @@
 use crate::edits::{Edit, What};
 use crate::js;
 use crate::json::{keys, of, same, same_or_none, tidy};
-use crate::names::{describe_edit, rule_label, tier_label};
-use crate::presets::Presets;
+use crate::names::{describe_edit, rule_label};
+use crate::presets::{Presets, migrated};
 use crate::style::{Patch, num};
 use crate::tuning::Game;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
-use std::collections::{HashMap, HashSet};
 
 pub const SIZE: usize = 50;
 pub const MAX_CHARS: usize = 500_000;
 pub const MERGE_MS: f64 = 5000.0;
+/// How many saves are kept, at most.
+pub const SAVES: usize = 20;
 /// What a step can hold.
-pub const PARTS: [&str; 5] = ["edits", "rules", "presets", "moves", "locks"];
+pub const PARTS: [&str; 3] = ["edits", "rules", "presets"];
 /// Some of the parts, by name.
 pub type Part = Map<String, Value>;
 
-/// All five parts of a saved config, for `observe`.
+/// All the parts of a saved config, for `observe`.
 pub fn settings(config: &Value) -> Part {
-    let part = |k: &str| {
-        let v = if matches!(k, "moves" | "locks") { &config["priceTiers"][k] } else { &config[k] };
-        match v {
-            Value::Null if k == "presets" => json!({}),
-            Value::Null => json!([]),
-            v => v.clone(),
-        }
+    let part = |k: &str| match &config[k] {
+        Value::Null if k == "presets" => json!({}),
+        Value::Null => json!([]),
+        v => v.clone(),
     };
     PARTS.iter().map(|k| (k.to_string(), part(k))).collect()
 }
 /// Puts a step's parts back on a saved config.
 pub fn put(config: &mut Value, part: &Part) {
     let now = settings(config);
-    for (k, v) in part {
-        let v = in_order_of(now.get(k).unwrap_or(&Value::Null), v.clone());
-        if matches!(k.as_str(), "moves" | "locks") {
-            if !config["priceTiers"].is_object() {
-                config["priceTiers"] = json!({});
-            }
-            config["priceTiers"][k.as_str()] = v;
-        } else {
-            config[k.as_str()] = v;
-        }
+    for (k, v) in part.iter().filter(|x| PARTS.contains(&x.0.as_str())) {
+        config[k.as_str()] = in_order_of(now.get(k).unwrap_or(&Value::Null), v.clone());
     }
 }
 
@@ -127,6 +117,10 @@ impl Timeline {
             steps.push(Step { ts, label: label.to_string(), before: before.clone(), after: after.clone() });
         }
         let at = v["at"].as_f64().map_or(steps.len(), |n| js::round(n).clamp(0.0, steps.len() as f64) as usize);
+        // Older versions kept steps that only set the app's own mark, or that only moved items by price.
+        let mine = |s: &Step| !only_mark(&s.before, &s.after) && PARTS.iter().any(|k| s.before.contains_key(*k));
+        let at = steps[..at].iter().filter(|s| mine(s)).count();
+        steps.retain(mine);
         Timeline { steps, at }
     }
     pub fn can_undo(&self) -> bool {
@@ -139,7 +133,7 @@ impl Timeline {
     /// burst on the same number, which grows the last step.
     pub fn observe(&mut self, before: &Part, after: &Part, label: &str, now: f64) {
         let parts = changed_parts(before, after);
-        if parts.is_empty() {
+        if parts.is_empty() || only_mark(before, after) {
             return;
         }
         let covers = |s: &Step| parts.iter().all(|k| s.before.contains_key(*k));
@@ -196,8 +190,6 @@ fn good(p: &Part) -> bool {
     let all = |k: &str, ok: &dyn Fn(&Value) -> bool| p.get(k).is_none_or(|v| v.as_array().is_some_and(|l| l.iter().all(ok)));
     all("edits", &|e| Edit::read(e).is_some())
         && all("rules", &|r| r["id"].is_number() && r["conditions"].is_array() && Patch::read(&r["patch"]).is_some())
-        && all("moves", &|m| m["type"].is_string() && m["base"].is_string())
-        && all("locks", &|k| k.is_string())
         && p.get("presets").is_none_or(|v| v.is_object() || v.is_array())
 }
 
@@ -208,15 +200,55 @@ fn without(v: &Value, k: &str) -> Value {
     }
     v
 }
+/// Presets without how prices update (the Prices tab's choice, which saves by itself).
+pub fn modeless(p: &Value) -> Value {
+    let mut p = p.clone();
+    if let Some(c) = p.get_mut("currency") {
+        *c = without(c, "review");
+    }
+    p
+}
+/// Presets without the app's own mark that the old presets carried over to the Loot tab.
+fn markless(p: &Value) -> Value {
+    let mut p = p.clone();
+    if let Some(m) = p.get_mut("currency").and_then(|c| c.get_mut("catMode")) {
+        *m = without(m, "rcmig");
+    }
+    p
+}
+fn only_mark(b: &Part, a: &Part) -> bool {
+    match (b.get("presets"), a.get("presets")) {
+        (Some(x), Some(y)) => changed_parts(b, a) == ["presets"] && same(&markless(x), &markless(y)),
+        _ => false,
+    }
+}
+/// Whether you changed something since `saved`: not how prices update, the
+/// app's own mark, or what an app update alone moved in the saved settings.
+pub fn changed_since(saved: &Part, now: &Part, game: Game) -> bool {
+    let parts = changed_parts(saved, now);
+    let (Some(was), Some(is), true) = (saved.get("presets"), now.get("presets"), parts == ["presets"]) else { return !parts.is_empty() };
+    let mark = |p: &Value| p["currency"]["catMode"]["rcmig"].as_f64() == Some(2.0);
+    let (bare, is_bare) = (modeless(was), modeless(is));
+    let (was, is) = if mark(was) != mark(is) {
+        // Marking counts when the carry-over moves something.
+        let p = Presets::read(if mark(was) { is } else { was }, game, false);
+        let same_mark = same(&markless(&json!({ "currency": of(&migrated(&p)) })), &markless(&json!({ "currency": of(&p.currency) })));
+        if same_mark { (markless(&bare), markless(&is_bare)) } else { (bare, is_bare) }
+    } else {
+        (bare, is_bare)
+    };
+    let like = |a: &Value, b: &Value| same(a, &in_order_of(a, b.clone()));
+    if like(&was, &is) {
+        return false;
+    }
+    let moved = |restored: bool| markless(&modeless(&of(&Presets::read(&was, game, restored).own(game))));
+    let is = markless(&is);
+    ![false, true].into_iter().map(moved).any(|moved| {
+        was.as_object().into_iter().flatten().filter(|(k, _)| is.get(k.as_str()).is_some()).all(|(k, _)| like(&moved[k.as_str()], &is[k.as_str()]))
+    })
+}
 /// A step that only changed how price moves are handled.
 pub fn only_price_mode(s: &Step) -> bool {
-    let modeless = |p: &Value| {
-        let mut p = p.clone();
-        if let Some(c) = p.get_mut("currency") {
-            *c = without(c, "review");
-        }
-        p
-    };
     match (s.before.get("presets"), s.after.get("presets")) {
         (Some(b), Some(a)) if s.before.len() == 1 => !same(b, a) && same(&modeless(b), &modeless(a)),
         _ => false,
@@ -231,11 +263,44 @@ pub fn doc_key(profile: u64) -> String {
 }
 /// Save points, the odd ones dropped.
 pub fn read_saves(v: &Value) -> Vec<Value> {
-    let every = |v: &Value, ok: &dyn Fn(&Value) -> bool| v.as_array().is_some_and(|l| l.iter().all(ok));
-    let ok = |s: &Value| {
-        s["ts"].is_number() && s["label"].is_string() && every(&s["edits"], &|e| Edit::read(e).is_some()) && every(&s["moves"], &|m| m["type"].is_string() && m["base"].is_string())
+    let ok = |s: &Value| s["ts"].is_number() && s["label"].is_string() && s["edits"].as_array().is_some_and(|l| l.iter().all(|e| Edit::read(e).is_some()));
+    // Damaged rules or settings: it still has its changes, as an older point.
+    let read = |s: &Value| if is_whole(s) && s.as_object().is_some_and(good) { s.clone() } else { json!({ "ts": s["ts"], "label": s["label"], "edits": s["edits"] }) };
+    v.as_array().into_iter().flatten().filter(|s| ok(s)).map(read).collect()
+}
+/// Holds everything you set; older ones hold only your changes to rules.
+pub fn is_whole(s: &Value) -> bool {
+    !s["rules"].is_null() && !s["presets"].is_null()
+}
+/// Puts this save in front of the others. False when it changed nothing of yours.
+pub fn put_save(saves: &mut Vec<Value>, now: &Part, game: Game, ts: f64) -> bool {
+    // What of the settings is yours, as this version reads them.
+    let yours = |s: &Part| {
+        let mut s: Part = PARTS.iter().filter_map(|k| Some((k.to_string(), s.get(*k)?.clone()))).collect();
+        if let Some(p) = s.get_mut("presets") {
+            *p = markless(&modeless(&of(&Presets::read(p, game, true))));
+        }
+        s
     };
-    v.as_array().into_iter().flatten().filter(|s| ok(s)).cloned().collect()
+    let mine = yours(now);
+    let last = saves.first().filter(|s| is_whole(s)).and_then(Value::as_object).map(yours);
+    if last.as_ref().is_some_and(|l| changed_parts(l, &mine).is_empty()) {
+        return false;
+    }
+    let label = last.map_or("Your whole filter".to_string(), |l| describe(&l, &mine, game, &|_, _| Patch::default()));
+    let mut save = json!({ "ts": ts, "label": label });
+    for k in PARTS {
+        save[k] = now.get(k).cloned().unwrap_or_default();
+    }
+    saves.insert(0, tidy(save));
+    saves.truncate(SAVES);
+    let mut size = 0;
+    let over = saves.iter().enumerate().position(|(i, s)| {
+        size += js::len(&s.to_string()) + 1;
+        size > MAX_CHARS && i > 0
+    });
+    saves.truncate(over.unwrap_or(SAVES));
+    true
 }
 
 // ---- a step in words ----
@@ -331,26 +396,6 @@ pub fn describe(before: &Part, after: &Part, game: Game, look_of: LookOf) -> Str
             _ => format!("{}; took back {}", list_of(&changed), list_of(&gone)),
         });
     }
-    if differ("moves") {
-        let (b, a) = (list(before, "moves"), list(after, "moves"));
-        let key = |m: &Value| (text(&m["type"]).to_string(), text(&m["base"]).to_string());
-        let was: HashMap<(String, String), &str> = b.iter().map(|m| (key(m), text(&m["to"]))).collect();
-        let has: HashSet<(String, String)> = a.iter().map(key).collect();
-        let mut added = vec![];
-        for m in a.iter().filter(|m| was.get(&key(m)).copied() != Some(text(&m["to"]))) {
-            added.push(format!("{} {} → {}", text(&m["base"]), tier_label(text(&m["from"])), tier_label(text(&m["to"]))));
-        }
-        let gone: Vec<String> = b.iter().filter(|m| !has.contains(&key(m))).map(|m| text(&m["base"]).to_string()).collect();
-        parts.push(if a.is_empty() {
-            "Back to NeverSink's tiers".to_string()
-        } else if !added.is_empty() {
-            format!("Prices moved {}{}", list_of(&added), if gone.is_empty() { String::new() } else { format!("; put back {}", list_of(&gone)) })
-        } else if !gone.is_empty() {
-            format!("Prices put back {}", list_of(&gone))
-        } else {
-            "Price moves changed".to_string()
-        });
-    }
     if differ("rules") {
         let (b, a) = (list(before, "rules"), list(after, "rules"));
         let added: Vec<&Value> = a.iter().filter(|r| twin(b, r).is_none()).collect();
@@ -376,26 +421,22 @@ pub fn describe(before: &Part, after: &Part, game: Game, look_of: LookOf) -> Str
                 let old = was(k);
                 let say = |on: &str, changed: &str, off: &str| if a[k]["on"] != true { off.to_string() } else if old["on"] == true { changed.to_string() } else { on.to_string() };
                 match k {
+                    "gear" => "Changed base ranks".to_string(),
+                    // Ranks set on Base ranks or an Alt + F card, and nothing else of the score.
+                    "weights" if same(&unranked(&old), &unranked(&a[k])) => "Changed base ranks".to_string(),
                     "weights" => say("Rare weights on", "Changed rare weights", "Rare weights off"),
                     "currency" => say("Currency weights on", item_step(&old, &a[k]).as_deref().unwrap_or("Changed currency weights"), "Currency weights off"),
-                    "gear" => say("Gear table on", "Changed the Gear table", "Gear back to NeverSink"),
                     _ => format!("Preset: {} {}", preset_name(k), say("on", "changed", "off")),
                 }
             }
         });
     }
-    if differ("locks") && parts.is_empty() {
-        let (b, a) = (list(before, "locks"), list(after, "locks"));
-        let only = |l: &[Value], not: &[Value]| l.iter().filter(|k| !not.contains(k)).map(|k| text(k).rsplit('|').next().unwrap_or("").to_string()).collect::<Vec<String>>();
-        let kept = only(a, b);
-        parts.push(match kept.len() {
-            0 => format!("Let prices move {} again", list_of(&only(b, a))),
-            n => format!("Kept {} where {}", list_of(&kept), if n == 1 { "it is" } else { "they are" }),
-        });
-    }
     if parts.is_empty() { "Changed settings".to_string() } else { parts.join("; ") }
 }
 
+fn unranked(w: &Value) -> Value {
+    without(&without(w, "ranks"), "bases")
+}
 fn item_step(before: &Value, after: &Value) -> Option<String> {
     if !same_or_none(before.get("review"), after.get("review")) && same(&without(before, "review"), &without(after, "review")) {
         let mode = match &after["review"] {
@@ -451,6 +492,9 @@ pub fn preset_name(k: &str) -> &str {
         "weapons" => "weapons for your build",
         "look" => "label look",
         "lowTiers" => "hide low item tiers",
+        "gear" => "base ranks",
+        "weights" => "rare weights",
+        "currency" => "currency weights",
         k => k,
     }
 }

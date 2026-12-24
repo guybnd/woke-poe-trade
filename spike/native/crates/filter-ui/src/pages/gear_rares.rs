@@ -14,8 +14,11 @@ use crate::parts::number::points;
 use crate::parts::on;
 use crate::parts::points_ruler::{GEAR_CSS, PointsRuler, points_ruler};
 use crate::parts::score_row::{NEG, RowDo, ScoreRow, score_row};
-use gpui::{AnyElement, AnyView, App, Context, FocusHandle, SharedString, Window, div, linear_color_stop, linear_gradient, prelude::*, px};
+use gpui::{AnyElement, AnyView, App, Context, FocusHandle, SharedString, Window, canvas, div, linear_color_stop, linear_gradient, prelude::*, px};
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
+use woke_loot::currency::STEP_NAMES;
 use woke_loot::tables::SetRow;
 use woke_loot::weight_settings::{Channel, Look, NEED_MAX, NEED_MIN, TYPE, Weights, Wk, default_mult, from_pts, pts, rung, set_line, set_loud, with_line};
 use woke_loot::weights::score::{self, Item, SAMPLES, Scorer, points_text};
@@ -37,7 +40,9 @@ struct Now { level: usize, pins: Vec<Wk>, need: f64, loud: Vec<f64>, held: bool,
 pub(super) struct Rares {
     pub p: PageCx,
     key: Option<(u64, usize)>,
-    ranks: Option<Vec<(Str, Wk)>>,
+    ranks: Option<(Vec<(Str, Wk)>, Vec<(Str, f64)>)>,
+    /// How wide the cards have it, from the last draw.
+    width: Rc<Cell<f32>>,
     pub bases: Arc<Vec<BaseRow>>,
     pile: Vec<Item>,
     now: Now,
@@ -60,7 +65,7 @@ impl Rares {
     fn new(p: PageCx, cx: &mut Context<Self>) -> Rares {
         cx.observe(&p.filter, |this, _, cx| this.read(cx)).detach();
         let mut out = Rares {
-            p, key: None, ranks: None, bases: Arc::default(), pile: vec![], now: Now::default(), panel: Panel::Score, open: false, side: Side::Weights, source: Source::Set, seed: 11,
+            p, key: None, ranks: None, width: Rc::new(Cell::new(0.)), bases: Arc::default(), pile: vec![], now: Now::default(), panel: Panel::Score, open: false, side: Side::Weights, source: Source::Set, seed: 11,
             pasted: vec![], note: "".into(), drops: vec![], order: vec![], decided: None, over: 0, pinned: None, focus: cx.focus_handle(),
         };
         out.read(cx);
@@ -72,10 +77,10 @@ impl Rares {
         if self.key == Some(f.stamp()) { return }
         let (Some(c), Some(eff)) = (f.ctx(), f.eff()) else { return };
         let w = &f.cfg.presets.weights;
-        if self.ranks.as_ref() != Some(&w.ranks) {
+        if self.ranks.as_ref().is_none_or(|r| r.0 != w.ranks || r.1 != w.extra) {
             self.bases = Arc::new(base_rows(&c, w));
             self.pile = score::pile(&c, &self.bases, 2000, 7).into_iter().map(|x| x.1).collect();
-            self.ranks = Some(w.ranks.clone());
+            self.ranks = Some((w.ranks.clone(), w.extra.clone()));
         }
         let wl = with_line(&c, w, eff.level);
         let s = Scorer::new(c, &wl);
@@ -86,7 +91,7 @@ impl Rares {
         own.sort_by_key(|r| r.0.to_lowercase());
         self.now = Now {
             level: eff.level, pins: s.pins().to_vec(), need: wl.need, loud: wl.loud.clone(), held: rung(&c, eff.level).0.is_none(), weights: self.pile.iter().map(|it| s.weight(it)).collect(), steps,
-            rules: gear::rules(&blocks), changed: gear::is_changed(w, &Weights::defaults(f.game)), own,
+            rules: gear::rules(&blocks), changed: gear::is_changed(w, &Weights::defaults(f.game), f.currency(), f.game), own,
         };
         self.key = Some(f.stamp());
         self.read_drops(cx);
@@ -97,7 +102,7 @@ impl Rares {
         let (Some(c), Some(eff)) = (f.ctx(), f.eff()) else { return };
         let s = Scorer::new(c, &with_line(&c, &f.cfg.presets.weights, eff.level));
         let live = |row: &BaseRow| self.bases.iter().find(|b| b.name == row.name).cloned().unwrap_or_else(|| row.clone());
-        let mine = self.pasted.iter().map(|(row, it, facts)| { let row = live(row); (row.clone(), Item { rank: row.rank, ..it.clone() }, facts.clone()) });
+        let mine = self.pasted.iter().map(|(row, it, facts)| { let row = live(row); (row.clone(), Item { rank: row.rank, extra: row.extra, ..it.clone() }, facts.clone()) });
         let made: Vec<(BaseRow, Item)> = match self.source {
             Source::Set => SAMPLES.iter().filter_map(|x| score::sample_on(&c, x, &self.bases)).collect(),
             Source::Random => score::pile(&c, &self.bases, 40, self.seed).into_iter().map(|(i, it)| (self.bases[i].clone(), it)).collect(),
@@ -147,7 +152,7 @@ impl Rares {
         let w = &f.cfg.presets.weights;
         let (is_on, two, bias, now) = (w.on, f.poe2(), (pts(w.need) - 38.).round(), &self.now);
         let line = points_text(pts(now.need));
-        let state = if is_on { format!("{} rules · {}", crate::price::grouped(now.rules.0 as f64), gear::size_text(now.rules.1)) } else if two { "Off: our own gear rules decide".into() } else { "Off: NeverSink decides".into() };
+        let state = if is_on { format!("{} rules · {}", crate::price::grouped(now.rules.0 as f64), gear::size_text(now.rules.1)) } else { "Off: our own gear rules decide".to_string() };
         let words = format!("Scores white, unidentified magic and unidentified rare gear of item level {}+.\n- Its rarity and base rank give points, plus each thing it has: drop tier, item level, corruption, size, best mark.\n- Under the **line** it hides. Above it, **Normal**, **Big** and **Beam** start where you set them.\n\n{state}. Only this profile; your own rules, build rules and presets still win.", if two { 65 } else { 68 });
         let looks = Channel::ALL.iter().map(|ch| {
             let l = w.look.get(*ch);
@@ -157,7 +162,7 @@ impl Rares {
         let p = self.p.clone();
         let tool = |id: &'static str, sign: char, title: String, lit: bool| icon_button(id, sign, title).border_1().border_color(if lit { ACCENT } else { LINE }).bg(if lit { ACCENT_SOFT } else { PANEL_2 }).when(lit, |d| d.text_color(GOLD_HI));
         div().flex().flex_none().items_center().gap(px(8.))
-            .child(toggle("weights-on", is_on, "", on(move |v, _, cx: &mut App| change(&p, cx, |_, w| w.on = v))).tooltip(tip(if is_on { "Weights decide endgame gear" } else { "Off: NeverSink decides" })))
+            .child(toggle("weights-on", is_on, "", on(move |v, _, cx: &mut App| change(&p, cx, |_, w| w.on = v))).tooltip(tip(if is_on { "Weights decide endgame gear" } else { "Off: our own gear rules decide" })))
             .child(info("info", &words)).child(ladder)
             .child(div().id("bias").num(XS).text_color(DIM).whitespace_nowrap().child(format!("as Strictness{}", if bias != 0. { format!(" {}", points_text(bias)) } else { String::new() }))
                 .tooltip(tip(format!("The line is {line} at {}: where Strictness puts it{}. Strictness still moves it.", LEVEL_NAMES[now.level], if bias != 0. { format!(", {} from dragging it", points_text(bias)) } else { String::new() }))))
@@ -165,7 +170,7 @@ impl Rares {
             .child(div().flex_1())
             .child(tool("looks", '\u{f53f}', format!("Looks: {looks}"), self.panel == Panel::Looks).on_click(cx.listener(|this, _, _, cx| this.show(Panel::Looks, cx))))
             .child(tool("legend", '\u{f518}', "Legend: every look a rare can get, and which edge wins".into(), self.panel == Panel::Legend).on_click(cx.listener(|this, _, _, cx| this.show(Panel::Legend, cx))))
-            .when(now.changed, |d| d.child(tool("defaults", '\u{f0e2}', "Back to the defaults".into(), false).on_click(cx.listener(|this, _, _, cx| change(&this.p, cx, |c, w| gear::reset(w, &Weights::defaults(c.game)))))))
+            .when(now.changed, |d| d.child(tool("defaults", '\u{f0e2}', "Back to the defaults".into(), false).on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| { let g = f.game; f.edit(cx, |c| gear::reset(&mut c.presets.weights, &Weights::defaults(g), &mut c.presets.currency, g)) })))))
             .into_any_element()
     }
     fn ruler(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -211,27 +216,30 @@ impl Rares {
             RowDo::Clear => gear::clear_points(&mut w.mult, k, &default_mult(c.game)),
             RowDo::Pin => gear::flip(&mut w.always, k),
             RowDo::Toggle => gear::flip(&mut w.off, k),
+            RowDo::ClearHand => {}
         }));
-        let row = ScoreRow { key: k.as_str().into(), label: r.label.into(), short: None, pts: r.pts, sign, ink, art: gear::art(k), moved: r.moved, pinnable: r.pinnable, pinned: r.pinned, title: r.title.map(Into::into), off: r.off, mark: r.mark, clearable: r.clearable };
+        let row = ScoreRow { key: k.as_str().into(), label: r.label.into(), short: None, pts: r.pts, sign, ink, art: gear::art(k), moved: r.moved, pinnable: r.pinnable, pinned: r.pinned, title: r.title.map(Into::into), off: r.off, mark: r.mark, clearable: r.clearable, hand: None };
         score_row(&self.p.filter, row, act, window, cx)
     }
     fn case(&self, r: &'static SetRow, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let f = self.p.filter.read(cx);
         let w = &f.cfg.presets.weights;
         let step = f.currency().items.get(r.name).and_then(|e| e.step).map(i64::from);
+        let pinned = w.case_always.contains(&r.name);
+        let hand = step.map(|s| STEP_NAMES[if pinned { s.max(1) } else { s }.clamp(0, 5) as usize]);
         let (sign, ink) = gear::case_sign(r.cat);
         let name = r.name;
         let row = ScoreRow {
             key: format!("case-{name}").into(), label: name.to_string().into(), short: Some(gear::case_short(name).into()), pts: gear::case_points(r, w, step), sign, ink, art: gear::case_art(r), moved: false, pinnable: true,
-            pinned: w.case_always.contains(name), off: w.case_off.contains(name), mark: true, clearable: false, title: Some(format!("{name}: its points on this line set its step. Off: no rule, the rest decides.").into()),
+            pinned, hand, off: w.case_off.contains(name), mark: true, clearable: false, title: Some(match hand { Some(h) => format!("{name}: set by hand: {h}, whatever its points. Off: no rule, the rest decides."), None => format!("{name}: its points on this line set its step. Off: no rule, the rest decides.") }.into()),
         };
         let p = self.p.clone();
-        let act = on(move |d: RowDo, _, cx: &mut App| change(&p, cx, |_, w| match d {
+        let act = on(move |d: RowDo, _, cx: &mut App| if d == RowDo::ClearHand { p.filter.update(cx, |f, cx| f.edit_currency(cx, |c| gear::clear_step(c, name))) } else { change(&p, cx, |_, w| match d {
             RowDo::Set(n) => gear::set_case(w, name, n),
             RowDo::Pin => gear::flip(&mut w.case_always, name.clone()),
             RowDo::Toggle => gear::flip(&mut w.case_off, name.clone()),
-            RowDo::Clear => {}
-        }));
+            RowDo::Clear | RowDo::ClearHand => {}
+        }) });
         score_row(&self.p.filter, row, act, window, cx)
     }
     /// A number on its own in a grid.
@@ -256,6 +264,8 @@ impl Rares {
         let f = self.p.filter.read(cx);
         let Some(c) = f.ctx() else { return div().into_any_element() };
         let two = f.poe2();
+        // As many as fit at 200 wide, four at most (two in a narrow page).
+        let cols = match self.width.get() { w if w <= 0. => 3, w if w <= 760. => 2, w => (((w + 6.) / 206.) as usize).clamp(2, 4) };
         let of = |keys: &'static [Wk]| gear::rows_in(&c, keys).collect::<Vec<_>>();
         let (rank, rarity, ilvl, size, corr, ids, special, links, legacy, quality) = (of(gear::RANK), of(gear::RARITY), of(gear::ILVL), of(gear::SIZE), of(gear::CORR), of(gear::ID_MODS), of(gear::SPECIAL), of(gear::LINKS), of(gear::LEGACY), of(gear::QUALITY));
         let cases = [Group::Kinds, Group::Legacy, Group::Veiled, Group::Temple, Group::League, Group::More].map(|g| gear::cases(&c, g));
@@ -278,7 +288,7 @@ impl Rares {
         let r = rows(self, size, window, cx);
         top.push(self.card(Art::Sign('\u{f009}'), "Size and age", "", r, cx));
         let r = self.tiers(window, cx);
-        top.push(self.card_of(Art::Of("Chaos Orb"), "Drop tier", "NeverSink's tier for the base and item level", None, 98., r, cx));
+        top.push(self.card_of(Art::Of("Chaos Orb"), "Drop tier", "The game's drop tier for the base and item level", None, 98., r, cx));
         let r = rows(self, corr, window, cx);
         top.push(self.card(Art::Of("Vaal Orb"), "Corruption", "", r, cx));
         if !two {
@@ -303,10 +313,10 @@ impl Rares {
                 marks.push(self.card(Art::Of(art), title, says, r, cx));
             }
         }
-        div().flex().flex_col().gap(px(6.)).child(columns(top, 4))
+        div().flex().flex_col().gap(px(6.)).child(columns(top, cols))
             .child(div().relative().pt(px(18.)).px(px(5.)).border_1().border_dashed().border_color(ca(0xc8a565, 0.55)).rounded(px(2.)).bg(ca(0xc8a565, 0.035))
                 .child(div().id("best").absolute().top(px(2.)).left(px(8.)).flex().items_center().gap(px(5.)).label(XS).text_color(GOLD_HI).child(icon('\u{f005}', XS)).child("Best one counts").tooltip(tip("A drop with several of these scores only its biggest. None count on corrupted or mirrored gear.")))
-                .child(columns(marks, 4))).into_any_element()
+                .child(columns(marks, cols))).into_any_element()
     }
     fn tiers(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let line = || div().flex().items_center().gap(px(3.));
@@ -393,8 +403,10 @@ impl Render for Rares {
         let ruler = self.ruler(window, cx);
         let body = match self.panel { Panel::Score => self.cards(window, cx), Panel::Looks => self.looks(cx), Panel::Legend => legend(&self.p, &self.bases, cx) };
         let side = if self.open { self.preview(cx) } else { self.ajar(cx) };
+        let (width, me) = (self.width.clone(), cx.entity());
         div().track_focus(&self.focus).on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, _, cx| if e.keystroke.modifiers.control && e.keystroke.key == "v" { this.paste(cx); cx.stop_propagation() }))
             .flex().flex_col().size_full().min_h_0().gap(px(6.)).px(px(10.)).pt(px(6.)).pb(px(8.)).child(top).child(ruler)
-            .child(div().relative().flex().flex_col().flex_1().min_h_0().child(div().id("gear-body").flex_1().min_h_0().overflow_y_scroll().pr(px(64.)).child(body)).child(side))
+            .child(div().relative().flex().flex_col().flex_1().min_h_0().child(canvas(move |b, _, cx| if (width.get() - f32::from(b.size.width) + 64.).abs() > 0.5 { width.set(f32::from(b.size.width) - 64.); me.update(cx, |_, cx| cx.notify()) }, |_, _, _, _| ()).absolute().size_full())
+                .child(div().id("gear-body").flex_1().min_h_0().overflow_y_scroll().pr(px(64.)).child(body)).child(side))
     }
 }

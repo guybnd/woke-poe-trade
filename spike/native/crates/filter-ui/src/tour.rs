@@ -79,7 +79,7 @@ static TILES: [Tile; 7] = [
     t("Custom steps", "Each page, and each section, can have custom steps. It wins over All loot; undo follows it again.", Picture::Steps, Show::At(Tab::Loot, "page-steps")),
     Tile { open: true, ..t("Steps", "Small to Tink: bigger, louder, a beam from Decent up.", Picture::Steps, Show::At(Tab::Loot, "all-steps")) },
     t("Section choice", "By price estimate, Always show or Always hide, for a whole section.", Picture::Mode, Show::At(Tab::Loot, "mode")),
-    t("Alt+F", "On an item in game: pick the level, drag the needle, Ctrl+Z undoes.", Picture::Keys, Show::Sample),
+    t("Alt+F", "On an item in game: why it shows, and its step on keys 0 to 5. Ctrl+Z undoes.", Picture::Keys, Show::Sample),
     t("Gear", "Base ranks in groups, and the mod weights that make a rare worth a look.", Picture::None, Show::At(Tab::Gear, "page")),
     t("Preview", "Sample drops with your filter, live.", Picture::None, Show::At(Tab::Preview, "page")),
 ];

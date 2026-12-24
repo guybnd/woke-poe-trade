@@ -78,17 +78,6 @@ impl Known {
 /// Why the rule is left out, None when it's in.
 pub fn problem(cx: &Ctx, known: &Known, r: &OwnRule, kinds: Kinds) -> Option<String> { own_rules::problem(r, Some(&|v| known.base(cx, v)), kinds) }
 
-/// Looks to copy: every shown tier of the filter, once.
-pub fn looks(doc: &Doc) -> Vec<(String, Patch)> {
-    let (mut seen, mut out) = (HashSet::new(), vec![]);
-    for b in doc.blocks() {
-        if b.disabled || b.visibility == Visibility::Hide || b.kind.is_empty() || b.tier.is_empty() || b.kind.starts_with("woke->") { continue }
-        let label = if b.tier.starts_with('#') { format!("{}, line {}", names::group_label(&b.kind), b.line) } else { names::rule_label(&b.kind, &b.tier) };
-        if seen.insert(label.clone()) { out.push((label, style::read(b.unlooked.as_deref().unwrap_or(&b.actions)))) }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

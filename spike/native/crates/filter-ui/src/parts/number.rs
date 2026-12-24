@@ -17,6 +17,10 @@ pub fn points(id: impl Into<SharedString>, v: f64, set: On<Option<f64>>, window:
     let v = v.round() + 0.;
     typed(id, if v > 0. { format!("+{v}") } else { format!("{v}") }, v, 30., set, window, cx)
 }
+/// Points for several things at once: "mixed" where they differ.
+pub fn points_for(id: impl Into<SharedString>, v: Option<f64>, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
+    match v { Some(v) => points(id, v, set, window, cx), None => typed(id, "mixed", f64::NAN, 30., set, window, cx) }
+}
 fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, width: f32, set: On<Option<f64>>, window: &mut Window, cx: &mut App) -> AnyElement {
     let id = id.into();
     let state = window.use_keyed_state(SharedString::from(format!("{id}-typing")), cx, |_, _| Typing::default());
@@ -26,14 +30,14 @@ fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, wid
             .on_key_down(move |e: &KeyDownEvent, _, cx| if e.keystroke.key == "escape" { esc.update(cx, |s, cx| { s.field = None; cx.notify() }); cx.stop_propagation() })
             .on_scroll_wheel(move |e: &ScrollWheelEvent, _, cx| {
                 let by = f64::from(e.delta.pixel_delta(px(20.)).y);
-                if by != 0. { wheel.update(cx, |f, cx| { let n = f.value().unwrap_or(v) + by.signum(); f.set_value(Some(n), cx) }) }
+                if by != 0. { wheel.update(cx, |f, cx| { let n = f.value().unwrap_or(if v.is_nan() { 0. } else { v }) + by.signum(); f.set_value(Some(n), cx) }) }
                 cx.stop_propagation();
             }).into_any_element();
     }
     div().id(id).cursor_pointer().hover(|s| s.underline()).child(text.into()).on_click(move |_, window, cx| {
         let set = set.clone();
         state.update(cx, |s, cx| {
-            let field = cx.new(|cx| { let mut f = Field::number("", window, cx); f.set_value(Some(v), cx); f.select_all_text(cx); f });
+            let field = cx.new(|cx| { let mut f = Field::number("", window, cx); f.set_value((!v.is_nan()).then_some(v), cx); f.select_all_text(cx); f });
             let focus = field.read(cx).focus_handle(cx);
             window.focus(&focus, cx);
             s._heard = Some(cx.subscribe_in(&field, window, move |s, field, e: &FieldEvent, w, cx| {
@@ -41,7 +45,7 @@ fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, wid
                 let (typed, empty) = (field.read(cx).value(), field.read(cx).text().trim().is_empty());
                 s.field = None;
                 cx.notify();
-                if empty || typed.is_some_and(|n| n != v) { let set = set.clone(); w.defer(cx, move |w, cx| set(typed, w, cx)) }
+                if (empty && !v.is_nan()) || typed.is_some_and(|n| n != v) { let set = set.clone(); w.defer(cx, move |w, cx| set(typed, w, cx)) }
             }));
             s.field = Some(field);
             cx.notify();

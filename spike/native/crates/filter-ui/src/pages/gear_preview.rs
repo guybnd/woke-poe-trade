@@ -99,7 +99,7 @@ impl Rares {
         let n = self.pasted.len();
         let head = div().flex().flex_none().items_center().gap(px(4.))
             .child(icon_button("close", '\u{f054}', "Slide it back").on_click(cx.listener(|this, _, _, cx| { this.open = false; cx.notify() })))
-            .child(group().child(seg("weights", '\u{f005}', None, self.side == Side::Weights, "Weights: how this page shows them", |t, _| t.side = Side::Weights)).child(seg("now", '\u{f0b0}', None, self.side == Side::Now, "NeverSink now: how the filter shows them without the weights", |t, cx| { t.side = Side::Now; t.decide(cx) })))
+            .child(group().child(seg("weights", '\u{f005}', None, self.side == Side::Weights, "Weights: how this page shows them", |t, _| t.side = Side::Weights)).child(seg("now", '\u{f0b0}', None, self.side == Side::Now, "How the filter shows them without the weights", |t, cx| { t.side = Side::Now; t.decide(cx) })))
             .child(group().child(seg("set", '\u{f5fd}', None, self.source == Source::Set, "Test set: one of each kind of mark, and the mixes", |t, cx| t.pick_source(Source::Set, cx)))
                 .child(seg("random", '\u{f522}', None, self.source == Source::Random, "Random map drops, with rough odds for each mark. Click again to reroll.", |t, cx| t.pick_source(Source::Random, cx)))
                 .when(n > 0, |d| d.child(seg("pasted", '\u{f0ea}', Some(n.to_string()), self.source == Source::Pasted, "Only the items you pasted, newest first", |t, cx| t.pick_source(Source::Pasted, cx)))))
@@ -120,7 +120,10 @@ impl Rares {
     /// The parts of its score, as whole points that add up.
     fn why(&self, i: usize, d: &Drop) -> AnyElement {
         let counted: Vec<Wk> = d.terms.iter().filter(|t| t.1).map(|t| t.0).collect();
-        let fit = fit_points(&counted.iter().map(|k| pts(d.live[*k])).collect::<Vec<_>>(), d.pts);
+        // Your extra score for the base counts with the marks.
+        let own = (d.it.extra != 0.).then_some(d.it.extra);
+        let fit = fit_points(&counted.iter().map(|k| pts(d.live[*k])).chain(own).collect::<Vec<_>>(), d.pts);
+        let extra = own.map(|_| fit[counted.len()]);
         let chips = d.terms.iter().enumerate().map(|(n, (k, counts))| {
             let (sign, ink) = gear::sign(*k);
             let p = counted.iter().position(|x| x == k).map_or_else(|| gear::points_of(&d.live, *k), |i| fit[i]);
@@ -130,7 +133,9 @@ impl Rares {
         });
         let by = self.decided.as_ref().and_then(|x| x.by.get(i)).filter(|b| !b.is_empty()).cloned();
         // One height for all: the list under it never moves as the mouse goes over it.
-        div().flex_none().h(px(56.)).overflow_hidden().flex().flex_wrap().items_start().content_start().gap(px(3.)).p(px(3.)).border_b_1().border_color(LINE).children(chips)
+        div().flex_none().h(px(56.)).overflow_hidden().flex().flex_wrap().items_start().content_start().gap(px(3.)).p(px(3.)).border_b_1().border_color(LINE)
+            .children(chips).children(extra.map(|p| div().id("extra").flex().flex_none().items_center().gap(px(4.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.35)).num(XS).line_height(px(15.)).text_color(FG).whitespace_nowrap()
+                .child(icon('\u{e43c}', px(9.))).child("Extra").child(div().text_color(if p < 0. { NEG } else { GOLD_HI }).child(points_text(p))).tooltip(tip("Your extra score for this base and its class, on top of its rank"))))
             .child(div().ml_auto().num(XS).text_color(GEAR_CSS[d.step.max(1) as usize]).whitespace_nowrap().child(format!("= {} · {}", points_text(d.pts), STEP_NAMES[d.step as usize]))).children(by.map(|b| div().num(XS).text_color(FAINT).child(b))).into_any_element()
     }
     fn drop_row(&self, i: usize, lit: bool, cx: &mut Context<Self>) -> AnyElement {

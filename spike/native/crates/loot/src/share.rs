@@ -4,7 +4,7 @@
 use crate::cats::{self, Cat, Kind};
 use crate::currency::{Currency, poe2, section_id};
 use crate::edits::Edit;
-use crate::json::{keys, of, same_or_none};
+use crate::json::{keys, of};
 use crate::loot::RECIPES;
 use crate::own_rules::{KINDS, KINDS2, Kinds, OwnRule, cut};
 use crate::presets::Presets;
@@ -42,7 +42,7 @@ crate::words! {
 impl Page {
     pub fn label(self) -> &'static str {
         match self {
-            Page::Loot => "All loot: ruler, steps, bias",
+            Page::Loot => "All loot (ruler, steps, bias)",
             Page::Currency => "Currency",
             Page::Fragments => "Fragments",
             Page::Cards => "Cards",
@@ -63,7 +63,6 @@ pub struct Shared {
     pub edits: Vec<Edit>,
     pub rules: Vec<OwnRule>,
     pub presets: Presets,
-    pub locks: Vec<String>,
     /// None: everything.
     pub parts: Option<Vec<Page>>,
     pub name: Option<String>,
@@ -135,7 +134,7 @@ fn unpack(text: &str) -> Result<Value, &'static str> {
 
 pub fn encode(s: &Shared, game: Game) -> String {
     let game = if game == Game::Poe2 { "poe2" } else { "poe1" };
-    let mut v = json!({ "v": 2, "game": game, "edits": of(&s.edits), "rules": of(&s.rules), "presets": of(&s.presets), "locks": &s.locks });
+    let mut v = json!({ "v": 2, "game": game, "edits": of(&s.edits), "rules": of(&s.rules), "presets": of(&s.presets) });
     if let Some(p) = &s.parts {
         v["parts"] = of(p);
     }
@@ -199,7 +198,6 @@ pub fn decode(code: &str, game: Game) -> Result<Shared, String> {
     Ok(Shared {
         edits: list("edits").iter().filter(|e| safe(e, 0)).filter_map(Edit::read).collect(),
         rules: list("rules").iter().filter(|r| safe(r, 0)).filter_map(|r| rule(r, &kinds)).collect(),
-        locks: list("locks").iter().filter_map(Value::as_str).map(String::from).collect(),
         parts,
         name: name.filter(|n| !n.is_empty()),
         item_cats,
@@ -248,11 +246,13 @@ fn guess_game(raw: &Value) -> Option<Game> {
             one = true;
         }
     }
-    let (d1, d2) = (default_mult(Game::Poe1), default_mult(Game::Poe2));
+    // PoE 2's own weights while codes were unmarked.
+    const MULT2: [(&str, f64); 9] = [("wn", 0.5), ("mt2", 2.0), ("mt3", 3.0), ("mt4", 6.0), ("mt5", 8.0), ("i68", 1.0), ("i75", 1.0), ("r1", 12.0), ("r3", 1.2)];
+    let one_mult = default_mult(Game::Poe1);
     let mut lean = 0;
-    for k in Wk::ALL.iter().copied().filter(|k| d1[*k] != d2[*k]) {
-        let v = w["mult"][k.as_str()].as_f64();
-        lean += if v == Some(d2[k]) { 1 } else if v == Some(d1[k]) { -1 } else { 0 };
+    for (k, two) in MULT2 {
+        let v = w["mult"][k].as_f64();
+        lean += if v == Some(two) { 1 } else if Wk::parse(k).is_some_and(|k| v == Some(one_mult[k])) { -1 } else { 0 };
     }
     if lean >= 5 {
         two = true;
@@ -286,7 +286,7 @@ pub fn describe(s: &Shared) -> String {
     };
     let presets = presets.as_object().map_or(0, |m| m.iter().filter(|(k, p)| on(k, p)).count());
     let mut parts = vec![];
-    for (n, one) in [(s.edits.len(), "change"), (s.rules.len(), "own rule"), (presets, "preset"), (s.locks.len(), "locked price tier")] {
+    for (n, one) in [(s.edits.len(), "change"), (s.rules.len(), "own rule"), (presets, "preset")] {
         if n > 0 {
             parts.push(format!("{n} {one}{}", if n == 1 { "" } else { "s" }));
         }
@@ -404,47 +404,6 @@ pub fn merge(cx: &Ctx, base: &Presets, from: &Presets, pages: &[Page], cat_of: C
         c.insert("review".to_string(), r.clone());
     }
     out.insert("currency".to_string(), Value::Object(c));
-    Presets::read(&Value::Object(out), cx.game, true)
-}
-
-/// How much on each page differs from the defaults. `changes`: your rule changes.
-pub fn counts(p: &Presets, game: Game, cat_of: CatOf, changes: usize) -> Vec<(Page, usize)> {
-    let mut out: Vec<(Page, usize)> = Page::ALL.iter().map(|p| (*p, 0)).collect();
-    let mut add = |p: Page| out[p as usize].1 += 1;
-    let (p, d) = (of(p), of(&Presets::read(&Value::Null, game, false)));
-    for (k, v) in p.as_object().into_iter().flatten() {
-        if let Some(page) = page_of_preset(k)
-            && !same_or_none(Some(v), d.get(k.as_str()))
-        {
-            add(page);
-        }
-    }
-    let d = &d["currency"];
-    for (k, v) in p["currency"].as_object().into_iter().flatten() {
-        if skipped(k) || k == "divV" {
-            continue;
-        }
-        let page = page_of_field(k);
-        match v.as_object() {
-            Some(m) if k == "items" => {
-                for n in m.keys() {
-                    add(page_of_key(&cat_of(n).unwrap_or_default()));
-                }
-            }
-            Some(m) if page.is_none() && k != "steps" && k != "faint" => {
-                for (key, v) in m {
-                    if !same_or_none(Some(v), d[k.as_str()].get(key.as_str())) {
-                        add(page_of_key(key));
-                    }
-                }
-            }
-            _ => {
-                if !same_or_none(Some(v), d.get(k.as_str())) {
-                    add(page.unwrap_or(Page::Loot));
-                }
-            }
-        }
-    }
-    out[Page::Changes as usize].1 = changes;
-    out
+    // A code from an older version can hold switches nobody could turn off here.
+    Presets::read(&Value::Object(out), cx.game, true).own(cx.game)
 }

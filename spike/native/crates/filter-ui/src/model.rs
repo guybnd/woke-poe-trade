@@ -28,13 +28,16 @@ use woke_loot::tuning::{Game, TuningId};
 use woke_loot::doc::{self, Doc};
 use woke_loot::{Ctx, LEVEL_NAMES, Str, own_base};
 
+/// A save that reached the file: one you asked for, and whether the file is new.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Saved { pub asked: bool, pub new: bool }
 pub enum FilterEvent {
     /// A line for the footer, for a few seconds.
     Toast(SharedString),
     /// The same, with a button that puts these settings back.
     Undoable(SharedString, Arc<Part>),
     /// The filter file is new or changed: `true` when you asked for it.
-    Written(bool),
+    Written(Saved),
 }
 #[derive(Clone)]
 pub struct Job { tables: Arc<Tables>, pub built: Arc<Built>, tuning: TuningId }
@@ -178,8 +181,8 @@ impl Filter {
     pub fn dirty(&self) -> bool {
         if !self.ready() { return false }
         match self.last_save() {
-            Some(s) => s.level != self.cfg.level || !history::changed_parts(&s.settings, &self.part).is_empty(),
-            None => self.first.1 != self.cfg.level || !history::changed_parts(&self.first.0, &self.part).is_empty(),
+            Some(s) => s.level != self.cfg.level || history::changed_since(&s.settings, &self.part, self.game),
+            None => self.first.1 != self.cfg.level || history::changed_since(&self.first.0, &self.part, self.game),
         }
     }
     /// What changed since the last save, newest first.
@@ -239,13 +242,17 @@ impl Filter {
         self.keep(cx);
         cx.notify();
     }
-    /// Your changes to single rules as they were at an earlier save.
+    /// Your filter as it was at an earlier save. How prices update stays as it is.
     pub fn restore_save(&mut self, ts: f64, cx: &mut Context<Self>) {
         let Some(s) = self.saves.iter().find(|s| s["ts"].as_f64() == Some(ts)).filter(|_| self.ready()) else { return };
-        let part: Part = ["edits", "moves"].map(|k| (k.to_string(), s[k].clone())).into_iter().collect();
+        let whole = history::is_whole(s);
+        let mut part: Part = history::PARTS.iter().filter(|k| !s[**k].is_null()).map(|k| (k.to_string(), s[*k].clone())).collect();
+        if let Some(c) = part.get_mut("presets").and_then(|p| p["currency"].as_object_mut()) {
+            match self.part["presets"]["currency"].get("review") { Some(r) => { c.insert("review".into(), r.clone()); } None => { c.shift_remove("review"); } }
+        }
         let before = Arc::new(self.part.clone());
         self.put_back(&part, cx);
-        cx.emit(FilterEvent::Undoable("Changes are back the way they were at that save".into(), before));
+        cx.emit(FilterEvent::Undoable((if whole { "Your filter is back the way it was at that save" } else { "Your rule changes are back the way they were. That older save holds nothing else" }).into(), before));
     }
     /// Plays a sound of the filter, and says so when it can't.
     pub fn play(&mut self, id: &str, volume: f64, cx: &mut Context<Self>) {
@@ -438,7 +445,7 @@ impl Filter {
                     Ok(created) => {
                         f.copied = Some(copied.clone());
                         // The game lists a new file only once its list is refreshed.
-                        if created { cx.emit(FilterEvent::Toast("Saved as a new filter file. To use it in game, press the refresh button by the item filter list in Options › Game, then pick it there.".into())) }
+                        if created { cx.emit(FilterEvent::Toast("Saved as a new filter file, which the game can't see yet: in Options › Game, press Reload next to Item Filter, then pick it in that list.".into())) }
                     }
                     Err(e) => f.error = Some(format!("Not saved, {e}").into()),
                 }
@@ -501,7 +508,7 @@ impl Filter {
         self.first = (self.part.clone(), self.cfg.level);
     }
     fn read_profile(&mut self, cx: &mut Context<Self>) {
-        self.cfg = self.profiles.settings();
+        self.cfg = self.profiles.settings().own(self.game);
         if let Some(t) = &self.tables { self.cfg.settle(&t.game) }
         self.profiles.keep(&self.cfg);
         let kept = self.disk.read(&store::history_file(self.profiles.active()));
@@ -517,7 +524,7 @@ impl Filter {
         let level = self.cfg.level;
         self.profiles.keep(&self.cfg);
         history::put(&mut self.profiles.config, part);
-        self.cfg = self.profiles.settings();
+        self.cfg = self.profiles.settings().own(self.game);
         self.cfg.level = level;
     }
     fn changed(&mut self, cx: &mut Context<Self>) {
@@ -615,11 +622,11 @@ impl Filter {
             let _ = this.update(cx, |f, cx| {
                 if asked { f.saving = false }
                 match done {
-                    Ok(_) if f.profiles.active() == profile => {
-                        if store::put_save(&mut f.saves, &save.settings, store::now()) { f.keep_history(cx) }
+                    Ok(new) if f.profiles.active() == profile => {
+                        if history::put_save(&mut f.saves, &save.settings, f.game, store::now()) { f.keep_history(cx) }
                         store::put_last_save(&mut f.cfg.rest, Some(save));
                         f.keep(cx);
-                        cx.emit(FilterEvent::Written(asked));
+                        cx.emit(FilterEvent::Written(Saved { asked, new }));
                     }
                     Ok(_) => {}
                     Err(e) => f.error = Some(format!("Not saved, {e}").into()),
@@ -630,8 +637,8 @@ impl Filter {
     }
 }
 
-/// The settings' own words for where a profile comes from: "Our filter · Regular".
+/// What a profile is made with: its Strictness level.
 pub fn source_of(p: &Value, active: bool, level: usize) -> String {
     let l = if active { level } else { p["data"]["neversink"]["level"].as_u64().unwrap_or(1).min(6) as usize };
-    format!("Our filter · {}", LEVEL_NAMES[l])
+    LEVEL_NAMES[l].into()
 }

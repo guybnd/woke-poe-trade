@@ -1,13 +1,13 @@
 //! What the filter does with one copied item, for the Alt+F card and the price
-//! check's chip (item-panel.ts, rule-conds.ts, loot-place.ts, loot-focus.ts).
+//! check's chip (rule-conds.ts, loot-place.ts, loot-focus.ts).
 //! It needs only the built filter, so it runs off the window's thread.
 use crate::names;
-use woke_loot::cats::Kind;
+use woke_loot::cats::{Cat, Kind};
 use woke_loot::compose::Built;
 use woke_loot::currency::{STEP_NAMES, TYPE as STEPS};
-use woke_loot::doc::{Block, Cond, Visibility, write_condition};
-use woke_loot::edits::{OWN, has_base, signature};
-use woke_loot::matcher::{Facts, Matcher, Tri, eval};
+use woke_loot::doc::{Block, Cond, Visibility};
+use woke_loot::edits::{OWN, signature};
+use woke_loot::matcher::{Facts, Matcher, eval};
 use woke_loot::names::rule_label;
 use woke_loot::rows::Row;
 use woke_loot::safety::TYPE as NET;
@@ -62,19 +62,13 @@ pub struct Found {
     /// What the item looks like in game, and before the look strip.
     pub look: Patch,
     pub own_look: Patch,
-    /// Rules that styled it on the way.
-    pub layers: Vec<String>,
     /// Earlier rules that might catch it, and what the copy doesn't say of each.
     pub maybe: Vec<(Rule, Vec<Str>)>,
     pub maybe_shown: bool,
-    /// Other rules that list its base.
-    pub also: Vec<Rule>,
     /// Its row on the Loot tab.
     pub row: Option<Row>,
     /// The Loot tab's own card shows it.
     pub priced: bool,
-    /// A unique's row, with what else its base can be.
-    pub drops: Option<Row>,
 }
 
 /// "s0" to "s5": the step rules every Loot section shares.
@@ -85,6 +79,8 @@ fn step_of(kind: &str, tier: &str) -> Option<usize> {
 fn digits(s: &str) -> bool { !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) }
 /// A normal map's or waystone's tier rule.
 pub fn map_band(kind: &str, tier: &str) -> bool { kind == REST && tier.strip_prefix("maps").is_some_and(|t| digits(t.strip_prefix("up").unwrap_or(t))) }
+/// A normal map's own tier rule.
+pub fn plain_map(r: &Rule) -> bool { r.kind == REST && r.tier.strip_prefix("maps").is_some_and(digits) }
 /// Rules whose item has a row of its own on the Loot tab.
 pub fn has_row(r: &Rule) -> bool { step_of(&r.kind, &r.tier).is_some() || map_band(&r.kind, &r.tier) }
 
@@ -170,8 +166,7 @@ pub fn find(b: &Built, f: &Facts, prices: bool) -> Found {
     let rule = behind.as_ref().and_then(|m| m.rule).or(m.rule);
     let plain_map = |r: &Block| prices && r.kind == REST && r.tier.strip_prefix("maps").is_some_and(digits);
     let priced = m.rule.is_some_and(|r| r.kind == STEPS || plain_map(r));
-    let stepped = |r: &Block| step_of(&r.kind, &r.tier).is_some() || map_band(&r.kind, &r.tier);
-    let row = rule.filter(|r| priced || stepped(r)).and_then(|r| row_of(b.game, &b.rows, f, &r.conditions));
+    let row = row_of(b.game, &b.rows, f, rule.map_or(&[], |r| &r.conditions));
     let made = |r: &Block| Rule::of(r, row);
     let hidden = m.hidden();
     let maybe: Vec<(Rule, Vec<Str>)> = m.uncertain.iter().map(|r| {
@@ -179,45 +174,20 @@ pub fn find(b: &Built, f: &Facts, prices: bool) -> Found {
         for c in r.conditions.iter().filter(|c| eval(b.game, c, f).is_none()) { if !keys.contains(&c.key) { keys.push(c.key.clone()) } }
         (made(r), keys)
     }).collect();
-    let mut also: Vec<Rule> = vec![];
-    if let Some(name) = &f.base_type {
-        for r in b.doc.blocks().filter(|r| !r.disabled && has_base(r, name)) {
-            if also.len() == 4 { break }
-            let now = rule.is_some_and(|x| x.kind == r.kind && x.tier == r.tier);
-            if now || r.kind.is_empty() || r.tier.is_empty() || also.iter().any(|a| a.kind == r.kind && a.tier == r.tier) { continue }
-            also.push(made(r));
-        }
-    }
     let read = |a: Vec<&woke_loot::doc::Action>| style::read(&a.into_iter().cloned().collect::<Vec<_>>());
     Found {
         hidden, look: read(m.actions()), own_look: read(m.own_actions()), priced,
         source: match m.rule { None => Source::None, Some(r) if r.kind == NET => Source::Net, Some(r) if r.kind == OWN => Source::Own, _ => Source::Woke },
-        rule: rule.map(made), without: behind.map(|m| m.hidden()), layers: m.layers.iter().map(|r| made(r).place).collect(),
-        maybe_shown: hidden && m.uncertain.iter().any(|r| !r.hidden()), maybe, also, row: row.cloned(),
-        drops: f.rarity.as_ref().filter(|r| *r == "Unique").and_then(|_| row.filter(|r| r.pool.is_some()).or_else(|| row_of(b.game, &b.rows, f, &[]))).filter(|r| r.kind == "uniques" && r.pool.is_some()).cloned(),
+        rule: rule.map(made), without: behind.map(|m| m.hidden()),
+        maybe_shown: hidden && m.uncertain.iter().any(|r| !r.hidden()), maybe, row: row.cloned(),
     }
 }
 impl Found {
-    /// The card's line about the rule. `min`: the safety net's price, as text.
-    pub fn why(&self, min: &str) -> String {
-        let place = self.rule.as_ref().map_or("", |r| r.place.as_str());
-        match self.source {
-            Source::None => "No rule matches, so it drops with the game's default look.".into(),
-            Source::Net => {
-                let net = format!("Your price safety net shows it: worth {min} or more.");
-                match self.without { Some(hides) => format!("{net} Without it: {place}, {}.", if hides { "hidden" } else { "shown" }), None => net }
-            }
-            Source::Own if self.hidden => "Your own rule hides it.".into(),
-            Source::Own => "Your own rule for this item.".into(),
-            Source::Woke => format!("Woke rule: {place}."),
-        }
-    }
-    pub fn who(&self) -> &'static str { match self.source { Source::Own => "Yours", Source::Net => "Safety net", _ => "Woke" } }
     /// "If Vaal: 2 earlier rules".
     pub fn maybe_label(&self) -> String {
         let mut words: Vec<&str> = vec![];
         for k in self.maybe.iter().flat_map(|m| &m.1) {
-            let w = match k.as_str() { "HasVaalUniqueMod" | "IsVaalUnique" => "Vaal", "Corrupted" => "corrupted", "Mirrored" => "mirrored", "Identified" => "identified", "Scourged" => "scourged", k => k };
+            let w = match k.as_str() { "HasVaalUniqueMod" | "IsVaalUnique" => "Vaal", "Corrupted" => "corrupted", "Mirrored" => "mirrored", "Identified" => "identified", "Scourged" => "scourged", "Foulborn" => "Foulborn", k => k };
             if !words.contains(&w) { words.push(w) }
         }
         let n = self.maybe.len();
@@ -232,101 +202,32 @@ impl Found {
 
 /// Where "Go to rule" lands.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Spot { Row(Kind, Str), Maps, Rares, Flasks, Levelling, Own, Style, Priced, Nowhere }
+pub enum Spot { Row(Kind, Str), Section(Cat), Kind(Kind), Maps, Recipes, Chancing, Rares, Flasks, Levelling, Own, Style, Nowhere }
 pub fn spot(r: &Rule, row: Option<&Row>) -> Spot {
-    if has_row(r) && let Some(row) = row { return Spot::Row(row.cat.kind(), row.name.clone()) }
+    let on_row = |row: &Row| Spot::Row(row.cat.kind(), row.name.clone());
+    let gem = crate::card::says::gem_rule(&r.note);
+    let own_row = has_row(r) || gem.is_some() || r.kind == STEPS && r.tier == "mapfloor";
+    if own_row && let Some(row) = row { return on_row(row) }
     match r.kind.as_str() {
         REST if r.tier.starts_with("maps") => Spot::Maps,
+        REST if matches!(r.tier.as_str(), "rares" | "plaingear") => Spot::Rares,
+        REST => row.map_or(Spot::Nowhere, on_row),
         WEIGHTS if r.tier.starts_with("flask") => Spot::Flasks,
         WEIGHTS => Spot::Rares,
         "woke->levelling" | "woke->build" => Spot::Levelling,
         "woke->rule" => Spot::Own,
         "woke->look" => Spot::Style,
-        STEPS => Spot::Priced,
+        STEPS => match r.tier.as_str() {
+            _ if r.note.contains(": recipe: ") => Spot::Recipes,
+            _ if gem.is_some() => gem.map_or(Spot::Nowhere, |g| Spot::Section(g.0)),
+            "mapfloor" => Spot::Maps,
+            "recipes" => Spot::Recipes,
+            "levelling" => Spot::Levelling,
+            "chancing" => Spot::Chancing,
+            t if t.starts_with("u-") => Spot::Kind(Kind::Uniques),
+            t => Spot::Kind(Cat::parse(t).map_or(Kind::Currency, Cat::kind)),
+        },
         _ => Spot::Nowhere,
-    }
-}
-
-// ---- conditions in words -------------------------------------------------------------
-
-pub fn tri(r: Tri) -> (&'static str, &'static str) {
-    match r { Some(true) => ("✓", "The item meets this"), Some(false) => ("✗", "The item fails this"), None => ("?", "The item's copy doesn't say") }
-}
-fn capital(s: &str) -> String { let mut c = s.chars(); c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect()) }
-fn axis(key: &str) -> String {
-    if key == "LinkedSockets" { return "links".into() }
-    let mut out = String::new();
-    let mut before = ' ';
-    for c in key.chars() {
-        if c.is_ascii_uppercase() && before.is_ascii_lowercase() { out.push(' ') }
-        out.push(c.to_ascii_lowercase());
-        before = c;
-    }
-    out
-}
-fn list(v: &[Str]) -> String { if v.len() > 4 { format!("{} +{}", v[..4].join(", "), v.len() - 4) } else { v.join(", ") } }
-fn negative(op: &str) -> bool { op == "!=" || op == "!" }
-/// "5RRG" as (5, "RRG").
-fn sockets(v: &str) -> Option<(&str, String)> {
-    let (n, letters) = v.split_at(v.bytes().take_while(u8::is_ascii_digit).count());
-    let letters = letters.to_ascii_uppercase();
-    letters.bytes().all(|b| b"RGBWAD".contains(&b)).then_some((n, letters))
-}
-fn socket_words(c: &Cond) -> Option<String> {
-    let all: Vec<(&str, String)> = c.values.iter().map(|v| sockets(v)).collect::<Option<_>>()?;
-    if !all.iter().any(|v| !v.1.is_empty()) { return None }
-    let say = |(n, letters): &(&str, String)| {
-        let words = [('R', "red"), ('G', "green"), ('B', "blue"), ('W', "white"), ('A', "abyss"), ('D', "delve")].iter()
-            .filter_map(|(l, w)| Some(letters.matches(*l).count()).filter(|n| *n > 0).map(|n| format!("{n} {w}"))).collect::<Vec<_>>().join(", ");
-        match (n.is_empty(), words.is_empty()) { (true, _) => words, (_, true) => format!("{n} sockets"), _ => format!("{n} sockets with {words}") }
-    };
-    let at = match c.op.as_str() { ">=" | ">" | "" => "at least ", "<" | "<=" => "at most ", op if negative(op) => "not ", _ => "" };
-    let linked = all.iter().all(|(n, l)| l.len() + n.parse::<usize>().unwrap_or(0) >= 2);
-    let head = if c.key == "Sockets" { "Sockets:" } else if linked { "Linked:" } else { "Socket:" };
-    Some(format!("{head} {at}{}", all.iter().map(say).collect::<Vec<_>>().join(" or ")))
-}
-fn plain(c: &Cond) -> String {
-    let mut out = c.key.to_string();
-    let op = format!("{}{}", c.op, c.count.map_or(String::new(), |n| n.to_string()));
-    if !op.is_empty() { out = format!("{out} {op}") }
-    for v in c.values.iter().take(3) { out = format!("{out} {v}") }
-    if c.values.len() > 3 { out.push_str(" …") }
-    out
-}
-/// One condition in words. A long item list names the item's own entry first.
-pub fn cond_words(c: &Cond, base: &str) -> String {
-    if c.key == "BaseType" && c.values.len() > 3 {
-        return match c.values.iter().find(|v| *v == base || !base.is_empty() && base.contains(v.as_str())) {
-            Some(hit) => format!("Item: {hit} and {} more", c.values.len() - 1),
-            None => format!("Item: {} more", c.values.len()),
-        };
-    }
-    if c.key == "HasExplicitMod" { let mut s = String::new(); write_condition(&mut s, c); return s.trim().to_string() }
-    let name = axis(&c.key);
-    if let [v] = c.values.as_slice() && (v == "True" || v == "False") {
-        return if (v == "True") != negative(&c.op) { capital(&name) } else { format!("Not {name}") };
-    }
-    match c.key.as_str() {
-        "Class" => return format!("Class: {}", list(&c.values)),
-        "BaseType" => return format!("Item: {}", list(&c.values)),
-        "Rarity" => return format!("Rarity: {}{}", list(&c.values), if matches!(c.op.as_str(), "" | "=" | "==") { String::new() } else { format!(" ({})", c.op) }),
-        "EnchantmentPassiveNode" => return format!("Cluster passive: {}", list(&c.values)),
-        "HasInfluence" if c.values.len() == 1 && c.has("None") => return "No influence".into(),
-        "HasInfluence" => return format!("Influence: {}{}", if c.op == "==" && c.values.len() > 1 { "all of " } else { "" }, list(&c.values)),
-        "SocketGroup" | "Sockets" => if let Some(s) = socket_words(c) { return s },
-        _ => {}
-    }
-    let one = match c.values.as_slice() { [v] if c.count.is_none() && digits(v) => Some(js::number(v)), _ => None };
-    let Some(n) = one else { return plain(c) };
-    let size = match c.key.as_str() { "Width" => Some("wide"), "Height" => Some("tall"), _ => None };
-    let (from, to) = match c.op.as_str() { ">=" => (Some(n), None), ">" => (Some(n + 1.), None), "<=" => (None, Some(n)), "<" => (None, Some(n - 1.)), "" | "=" | "==" => (Some(n), Some(n)), _ => return plain(c) };
-    match (size, from, to) {
-        (Some(w), Some(a), None) => format!("{a}+ {w}"),
-        (Some(w), None, Some(b)) => format!("Up to {b} {w}"),
-        (Some(w), ..) => format!("{n} {w}"),
-        (None, Some(a), None) => format!("{} {a}+", capital(&name)),
-        (None, None, Some(b)) => format!("{} up to {b}", capital(&name)),
-        _ => format!("{} {n}", capital(&name)),
     }
 }
 
@@ -366,26 +267,6 @@ impl<S: Clone + PartialEq> Trail<S> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use woke_loot::cond;
-
-    #[test]
-    fn conditions_read_as_words() {
-        let say = |c: Cond| cond_words(&c, "Vaal Regalia");
-        assert_eq!(say(cond!("ItemLevel", ">=", "68")), "Item level 68+");
-        assert_eq!(say(cond!("MapTier", "<", "14")), "Map tier up to 13");
-        assert_eq!(say(cond!("Mirrored", "", "False")), "Not mirrored");
-        assert_eq!(say(cond!("FracturedItem", "", "True")), "Fractured item");
-        assert_eq!(say(cond!("Rarity", "<=", "Rare")), "Rarity: Rare (<=)");
-        assert_eq!(say(cond!("Class", "==", "Amulets", "Belts", "Boots", "Gloves", "Rings")), "Class: Amulets, Belts, Boots, Gloves +1");
-        assert_eq!(say(cond!("BaseType", "==", "A", "B", "C", "Vaal Regalia")), "Item: Vaal Regalia and 3 more");
-        assert_eq!(say(cond!("BaseType", "==", "A", "B", "C", "D")), "Item: 4 more");
-        assert_eq!(say(cond!("LinkedSockets", ">=", "6")), "Links 6+");
-        assert_eq!(say(cond!("Height", "<=", "3")), "Up to 3 tall");
-        assert_eq!(say(cond!("SocketGroup", ">=", "RGB")), "Linked: at least 1 red, 1 green, 1 blue");
-        assert_eq!(say(cond!("SocketGroup", "", "A")), "Socket: at least 1 abyss");
-        assert_eq!(say(cond!("Sockets", ">=", "5RRG")), "Sockets: at least 5 sockets with 2 red, 1 green");
-        assert_eq!(say(cond!("HasInfluence", "", "None")), "No influence");
-    }
     #[test]
     fn gem_bands() {
         assert_eq!(gem_band("21/20c"), Some((21., 20., true)));

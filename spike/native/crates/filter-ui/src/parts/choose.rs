@@ -12,7 +12,7 @@ use woke_ui::text_input::{Field, FieldEvent, well};
 pub fn select(id: impl Into<SharedString>, shown: impl Into<SharedString>, popups: &Entity<Popups>, draw: impl Fn(&Entity<Popups>) -> AnyElement + 'static) -> Stateful<Div> {
     let id: SharedString = id.into();
     let spot = Spot::default();
-    let opens = super::look_box::opener(&spot, popups, id.to_string(), draw);
+    let opens = super::popup::opener(&spot, popups, id.to_string(), draw);
     div().id(id).relative().flex().flex_none().items_center().gap(px(5.)).h(px(22.)).px(px(6.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).num(SM).text_color(FG).cursor_pointer()
         .hover(|s| s.border_color(LINE_STRONG)).child(spot.mark()).child(div().flex_1().min_w_0().truncate().child(shown.into())).child(icon('\u{f0d7}', XS).text_color(DIM)).on_click(opens)
 }

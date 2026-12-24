@@ -6,7 +6,7 @@ use gpui::Rgba;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use woke_loot::items::{Defence, Ns};
-use woke_loot::weight_settings::{Weights, Wk};
+use woke_loot::weight_settings::{BaseMode, EXTRA_MAX, Weights, Wk};
 use woke_loot::weights::base_rows;
 use woke_loot::{Ctx, Str, levelling_gear, names};
 
@@ -19,10 +19,13 @@ impl Lane {
     pub fn key(self) -> &'static str { match self { Lane::Top => "Shift+1", Lane::Exotic => "Shift+2", Lane::R1 => "1", Lane::R2 => "2", Lane::R3 => "3", Lane::None => "0", Lane::Never => "X" } }
     fn exotic(self) -> bool { matches!(self, Lane::Top | Lane::Exotic) }
     /// Its name in the settings (gear.moves).
-    fn saved(self) -> &'static str { match self { Lane::R1 => "r1", Lane::R2 => "r2", Lane::R3 => "r3", Lane::Never => "never", _ => "none" } }
-    fn read(s: &str) -> Option<Lane> { Some(match s { "r1" => Lane::R1, "r2" => Lane::R2, "r3" => Lane::R3, "none" => Lane::None, "never" => Lane::Never, _ => return None }) }
+    fn saved(self) -> &'static str { match self { Lane::R1 => "r1", Lane::R2 => "r2", Lane::R3 => "r3", _ => "none" } }
+    fn read(s: &str) -> Option<Lane> { Some(match s { "r1" => Lane::R1, "r2" => Lane::R2, "r3" => Lane::R3, "none" => Lane::None, _ => return None }) }
 }
-pub const BUILD_INK: Rgba = c(0x7fd6a4);
+/// A lane in a tooltip, Never with what it does.
+pub fn lane_tip(l: Lane, first: &str, poe2: bool) -> String {
+    if l != Lane::Never { first.into() } else if poe2 { format!("{first}\nHides the base in maps.") } else { format!("{first}\nHides the base in maps, except special ones such as white influenced gear.") }
+}
 pub const DEFENCES: [&str; 7] = ["AR", "EV", "ES", "AR/EV", "AR/ES", "EV/ES", "Ward"];
 pub fn needs(d: &str) -> &'static str { match d { "AR" => "Str", "EV" => "Dex", "ES" => "Int", "AR/EV" => "Str/Dex", "AR/ES" => "Str/Int", _ => "Dex/Int" } }
 pub fn defence_ink(part: &str) -> Rgba { c(match part { "AR" => 0xd0503c, "EV" => 0x4caf50, "ES" => 0x5a8cff, _ => 0xc8a050 }) }
@@ -109,7 +112,6 @@ pub fn family(name: &str, icon: Option<&str>) -> Option<Family> {
 
 // ---- the settings -----------------------------------------------------------------------
 
-fn strings(v: &Value) -> Vec<Str> { v.as_array().into_iter().flatten().filter_map(|x| x.as_str()).map(Str::from).collect() }
 /// Bases with a lane of your own, from the saved gear settings.
 pub fn moved(gear: &Value) -> Vec<(Str, Lane)> { gear["moves"].as_object().into_iter().flatten().filter_map(|(k, v)| Some((Str::from(k.as_str()), Lane::read(v.as_str()?)?))).collect() }
 fn put(gear: &mut Value, f: impl FnOnce(&mut serde_json::Map<String, Value>)) {
@@ -119,26 +121,48 @@ fn put(gear: &mut Value, f: impl FnOnce(&mut serde_json::Map<String, Value>)) {
     f(o);
 }
 fn put_moves(gear: &mut Value, moves: &[(Str, Lane)]) { let v: serde_json::Map<String, Value> = moves.iter().map(|(b, l)| (b.to_string(), l.saved().into())).collect(); put(gear, |o| { o.insert("moves".into(), v.into()); }) }
-pub fn reset(gear: &mut Value) { put_moves(gear, &[]) }
-/// Bases of your own in Build, or out of it. There's no PoB build here yet.
-pub fn set_build(gear: &mut Value, bases: &[Str], into: bool) {
-    let mut extra = strings(&gear["build"]["extra"]);
-    extra.retain(|b| !bases.contains(b));
-    if into {
-        extra.extend(bases.iter().cloned());
-        let moves: Vec<_> = moved(gear).into_iter().filter(|(b, l)| *l != Lane::Never || !bases.contains(b)).collect();
-        put_moves(gear, &moves);
-    }
-    put(gear, |o| {
-        let b = o.entry("build").or_insert_with(|| json!({ "auto": true, "extra": [], "removed": [] }));
-        b["extra"] = extra.iter().map(|x| x.as_str()).collect::<Vec<_>>().into();
-        if into { b["removed"] = strings(&b["removed"]).iter().filter(|x| !bases.contains(x)).map(|x| x.as_str()).collect::<Vec<_>>().into() }
-    })
+/// Bases in Never: a mode of its own on top of the base's rank.
+pub fn nevers(w: &Weights) -> impl Iterator<Item = &Str> { w.bases.iter().filter(|b| b.1 == BaseMode::Never).map(|b| &b.0) }
+/// How many bases Reset ranks puts back.
+pub fn moved_count(gear: &Value, w: &Weights) -> usize {
+    let mut all: HashSet<Str> = moved(gear).into_iter().map(|m| m.0).collect();
+    all.extend(nevers(w).cloned());
+    all.len()
 }
+/// Back to the filter's ranks. A rank set on a test drop alone stays.
+pub fn reset(gear: &mut Value, w: &mut Weights) {
+    let moves = moved(gear);
+    w.bases.retain(|b| b.1 != BaseMode::Never);
+    w.ranks.retain(|r| !moves.iter().any(|m| m.0 == r.0));
+    put_moves(gear, &[]);
+}
+
+// ---- extra scores ---------------------------------------------------------------------------
+
+/// The extra score of a base, or of a whole class, in points.
+pub fn extra_of(w: &Weights, name: &str) -> f64 { w.extra.iter().find(|x| x.0 == *name).map_or(0., |x| x.1) }
+/// The one extra score they all have; None when they differ.
+pub fn same_extra<'a>(w: &Weights, names: impl IntoIterator<Item = &'a Str>) -> Option<f64> {
+    let mut all = names.into_iter().map(|n| extra_of(w, n));
+    let first = all.next()?;
+    all.all(|p| p == first).then_some(first)
+}
+/// A new extra score for each: 0 takes it off.
+pub fn put_extra(w: &mut Weights, names: &[Str], to: impl Fn(f64) -> f64) {
+    for n in names {
+        let p = woke_loot::js::round(to(extra_of(w, n))).clamp(-EXTRA_MAX, EXTRA_MAX) + 0.;
+        match w.extra.iter_mut().find(|x| x.0 == *n) {
+            Some(x) => x.1 = p,
+            None => w.extra.push((n.clone(), p)),
+        }
+    }
+    w.extra.retain(|x| x.1 != 0.);
+}
+pub fn signed(p: f64) -> String { if p > 0. { format!("+{p}") } else { format!("{}", p + 0.) } }
 
 // ---- the board ----------------------------------------------------------------------------
 
-pub struct Info { pub name: Str, pub cat: Str, pub defence: Option<&'static str>, pub drop: u16, pub icon: Option<String>, pub family: Option<Family>, pub exotic: bool }
+pub struct Info { pub name: Str, pub cat: Str, pub class: Option<Str>, pub defence: Option<&'static str>, pub drop: u16, pub icon: Option<String>, pub family: Option<Family>, pub exotic: bool }
 /// Every gear base and its facts: the same for as long as the game is.
 pub struct Bases { pub list: Vec<Info>, at: HashMap<Str, usize>, ours: HashMap<Str, Wk> }
 /// Bases that only exist as one unique, whose art stands in for theirs.
@@ -155,7 +179,7 @@ impl Bases {
         let list: Vec<Info> = names.into_iter().filter_map(|n| {
             let it = cx.items.get(Ns::Item, &n)?;
             let icon = icon(&n).or_else(|| icon(only_as(&n)?));
-            Some(Info { cat: it.category.clone()?, defence: it.defence.map(word), drop: cx.facts.get(&n).map_or(0, |f| f.0), family: family(&n, icon.as_deref()), icon, exotic: exotics.contains(&n), name: n })
+            Some(Info { cat: it.category.clone()?, class: cx.gear_class(&n), defence: it.defence.map(word), drop: cx.facts.get(&n).map_or(0, |f| f.0), family: family(&n, icon.as_deref()), icon, exotic: exotics.contains(&n), name: n })
         }).collect();
         Bases { at: list.iter().enumerate().map(|(i, b)| (b.name.clone(), i)).collect(), ours: base_rows(cx, &Weights::defaults(cx.tables.game)).into_iter().map(|r| (r.name, r.rank)).collect(), list }
     }
@@ -164,11 +188,12 @@ impl Bases {
     /// Every base's lane, as the settings have them.
     pub fn lanes(&self, gear: &Value, w: &Weights) -> Vec<Lane> {
         let moves: HashMap<Str, Lane> = moved(gear).into_iter().collect();
+        let never: HashSet<&Str> = nevers(w).collect();
         let own: HashMap<&Str, Wk> = w.ranks.iter().map(|r| (&r.0, r.1)).collect();
         self.list.iter().enumerate().map(|(i, b)| match moves.get(&b.name).copied().unwrap_or_else(|| self.our_lane(i)) {
             Lane::None if b.exotic => if own.get(&b.name).copied().or_else(|| self.ours.get(&b.name).copied()) == Some(Wk::X1) { Lane::Top } else { Lane::Exotic },
             l => l,
-        }).collect()
+        }).enumerate().map(|(i, l)| if never.contains(&self.list[i].name) { Lane::Never } else { l }).collect()
     }
     /// A rank for these bases, each by the moves its own lane needs; the rare
     /// score's rank follows. False: nothing moves.
@@ -179,6 +204,8 @@ impl Bases {
             let b = &self.list[*i];
             for m in moves_for(lanes[*i], to, b.exotic) {
                 any = true;
+                if to == Lane::Never || lanes[*i] == Lane::Never { w.bases.retain(|x| x.0 != b.name) }
+                if m == Lane::Never { w.bases.push((b.name.clone(), BaseMode::Never)); continue }
                 let ours = self.ours.get(&b.name).copied();
                 if m.exotic() {
                     let ours = if ours == Some(Wk::X1) { Wk::X1 } else { Wk::X2 };
@@ -194,16 +221,16 @@ impl Bases {
         if any { put_moves(gear, &moves) }
         any
     }
-    pub fn in_build(&self, gear: &Value) -> HashSet<usize> {
-        let (removed, never) = (strings(&gear["build"]["removed"]), moved(gear));
-        strings(&gear["build"]["extra"]).iter().filter(|b| !removed.contains(b) && !never.iter().any(|m| m.0 == **b && m.1 == Lane::Never)).filter_map(|b| self.find(b)).collect()
-    }
     /// Its tooltip's line.
-    pub fn note(&self, i: usize, lane: Lane, built: bool, gear: &Value) -> String {
+    pub fn note(&self, i: usize, lane: Lane, gear: &Value, w: &Weights) -> String {
         let b = &self.list[i];
         let mut out = vec![lane.label().to_string()];
+        if w.on {
+            let (own, class) = (extra_of(w, &b.name), b.class.as_ref().map(|c| (c, extra_of(w, c))).filter(|c| c.1 != 0.));
+            if own != 0. { out.push(format!("extra score {}", signed(own))) }
+            if let Some((c, p)) = class { out.push(format!("all {c} {}", signed(p))) }
+        }
         if let Some(u) = only_as(&b.name) { out.push(format!("only exists as {u}, never drops as a base")) }
-        if built { out.push("in Build".into()) }
         if moved(gear).iter().any(|m| m.0 == b.name) { out.push(format!("was {}", self.our_lane(i).label())) }
         out.extend(b.family.map(|f| f.1.to_string()));
         if b.exotic { out.push(format!("the Exotic bases rules show it first ({})", names::tier_label(if self.ours.get(&b.name) == Some(&Wk::X1) { "exotic_valuable" } else { "exotic" }))) }
@@ -271,7 +298,7 @@ mod tests {
         assert_eq!(family("Jet Amulet", Some("/images/poe2-art/Amulets/Talisman1.png")), None);
     }
     fn board(names: &[(&str, u16, Wk, bool)]) -> Bases {
-        let list: Vec<Info> = names.iter().map(|(n, drop, _, exotic)| Info { name: Str::from(*n), cat: "Helmet".into(), defence: Some("AR"), drop: *drop, icon: None, family: n.starts_with("Rune").then_some(("runic", "Runic (ward)")), exotic: *exotic }).collect();
+        let list: Vec<Info> = names.iter().map(|(n, drop, _, exotic)| Info { name: Str::from(*n), cat: "Helmet".into(), class: Some("Helmets".into()), defence: Some("AR"), drop: *drop, icon: None, family: n.starts_with("Rune").then_some(("runic", "Runic (ward)")), exotic: *exotic }).collect();
         Bases { at: list.iter().enumerate().map(|(i, b)| (b.name.clone(), i)).collect(), ours: names.iter().map(|x| (Str::from(x.0), x.2)).collect(), list }
     }
     #[test]
@@ -290,10 +317,26 @@ mod tests {
         b.rank(&[1], Lane::Top, &lanes, &mut gear, &mut w);
         assert_eq!((moved(&gear).len(), w.ranks.clone()), (0, vec![("Crown".into(), Wk::X1)]));
         assert_eq!(b.lanes(&gear, &w), [Lane::R2, Lane::Top]);
-        set_build(&mut gear, &["Hat".into()], true);
-        assert!(b.in_build(&gear).contains(&0) && gear["build"]["auto"] == true);
-        set_build(&mut gear, &["Hat".into()], false);
-        assert!(b.in_build(&gear).is_empty());
+        // Never sits on top of the rank, and any other move takes it off.
+        let lanes = b.lanes(&gear, &w);
+        b.rank(&[0, 1], Lane::Never, &lanes, &mut gear, &mut w);
+        let lanes = b.lanes(&gear, &w);
+        assert_eq!((lanes.clone(), moved(&gear).len(), moved_count(&gear, &w), w.ranks.len()), (vec![Lane::Never; 2], 0, 2, 1));
+        b.rank(&[0], Lane::R3, &lanes, &mut gear, &mut w);
+        assert_eq!((b.lanes(&gear, &w), w.bases.len()), (vec![Lane::R3, Lane::Never], 1));
+        reset(&mut gear, &mut w);
+        assert_eq!((b.lanes(&gear, &w), moved_count(&gear, &w)), (vec![Lane::R2, Lane::Top], 0));
+    }
+    #[test]
+    fn extra_scores() {
+        let mut w = Weights::defaults(woke_loot::tuning::Game::Poe1);
+        let (hat, crown): (Str, Str) = ("Hat".into(), "Crown".into());
+        put_extra(&mut w, &[hat.clone(), crown.clone()], |_| 12.4);
+        assert_eq!(same_extra(&w, [&hat, &crown]), Some(12.));
+        put_extra(&mut w, &[hat.clone()], |n| n + 200.);
+        assert_eq!((extra_of(&w, "Hat"), same_extra(&w, [&hat, &crown])), (99., None));
+        put_extra(&mut w, &[hat, crown], |_| 0.);
+        assert!(w.extra.is_empty());
     }
     #[test]
     fn three_of_a_family_fold() {

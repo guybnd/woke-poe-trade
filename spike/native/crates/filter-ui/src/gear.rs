@@ -2,10 +2,12 @@
 //! what each row is called, wears and holds, and what a click on it changes.
 use crate::look::c;
 use gpui::Rgba;
+use woke_loot::currency::Currency;
 use woke_loot::doc::Block;
 use woke_loot::matcher::Facts;
 use woke_loot::tables::SetRow;
 use woke_loot::weight_settings::{Look, Mult, Weights, Wk, Wk::*, default_mult, from_pts, pts};
+use woke_loot::tuning::Game;
 use woke_loot::weights::score::{Corrupt, Item, is_mark, mult_range, points_text, row_in_game};
 use woke_loot::weights::{BaseRow, score};
 use woke_loot::{Ctx, LEVEL_NAMES, Str, js, l, tables_gen as t};
@@ -149,11 +151,21 @@ pub fn case_short(name: &str) -> String {
 
 /// Anything the Defaults button would take back. As today, that counts the
 /// pin a fresh profile starts with, and takes it off.
-pub fn is_changed(w: &Weights, d: &Weights) -> bool {
-    w.need != d.need || !w.always.is_empty() || !w.off.is_empty() || !w.cases.is_empty() || !w.case_off.is_empty() || !w.case_always.is_empty() || w.loud != d.loud || w.look != d.look || !w.ranks.is_empty() || Wk::ALL.iter().any(|k| w.mult[*k] != d.mult[*k])
+pub fn is_changed(w: &Weights, d: &Weights, c: &Currency, game: Game) -> bool {
+    w.need != d.need || w.always.len() != d.always.len() || w.always.iter().any(|k| !d.always.contains(k)) || !w.off.is_empty() || !w.cases.is_empty() || !w.case_off.is_empty() || !w.case_always.is_empty() || w.loud != d.loud || w.look != d.look || !w.ranks.is_empty() || !w.extra.is_empty() || steps_by_hand(c, game).next().is_some() || Wk::ALL.iter().any(|k| w.mult[*k] != d.mult[*k])
 }
-pub fn reset(w: &mut Weights, d: &Weights) {
-    *w = Weights { on: w.on, flask_line: w.flask_line, flasks: w.flasks.clone(), v: w.v, bases: w.bases.clone(), level: w.level, always: vec![], ..d.clone() };
+/// Special gear with a step set by hand (PoE 1's rows).
+fn steps_by_hand(c: &Currency, game: Game) -> impl Iterator<Item = &'static Str> { t::SPECIAL_ROWS.iter().map(|r| &r.name).filter(move |n: &&'static Str| game == Game::Poe1 && c.items.get(**n).is_some_and(|e| e.step.is_some())) }
+/// Back to its points: no step by hand.
+pub fn clear_step(c: &mut Currency, name: &str) {
+    let mut e = c.items.get(name).cloned().unwrap_or_default();
+    e.step = None;
+    crate::edit::set_item(&mut c.items, name, Some(e));
+}
+/// Weights on or off, single bases and flasks stay.
+pub fn reset(w: &mut Weights, d: &Weights, c: &mut Currency, game: Game) {
+    for n in steps_by_hand(c, game).collect::<Vec<_>>() { clear_step(c, n) }
+    *w = Weights { on: w.on, flask_line: w.flask_line, flasks: w.flasks.clone(), v: w.v, bases: w.bases.clone(), level: w.level, ..d.clone() };
 }
 /// How many rules the weights write, and about how much of the file.
 pub fn rules(blocks: &[&Block]) -> (usize, f64) {
@@ -281,12 +293,19 @@ mod tests {
     #[test]
     fn shares_and_looks() {
         assert_eq!((share(1, 2000), share(500, 2000), share(0, 2000)), ("0.1%".into(), "25%".into(), "0%".into()));
-        let mut w = Weights { always: vec![], ..Weights::defaults(Game::Poe1) };
-        assert!(!is_changed(&w, &Weights::defaults(Game::Poe1)));
+        let (mut w, mut cur) = (Weights::defaults(Game::Poe1), Currency::default());
+        let d = Weights::defaults(Game::Poe1);
+        assert!(!is_changed(&w, &d, &cur, Game::Poe1));
         move_look(&mut w, Look::Fract, Some(Channel::Text), Some(0));
         assert!(w.look.text[0] == Look::Fract && !w.look.border.contains(&Look::Fract));
-        assert!(is_changed(&w, &Weights::defaults(Game::Poe1)));
-        reset(&mut w, &Weights::defaults(Game::Poe1));
-        assert!(!is_changed(&w, &Weights::defaults(Game::Poe1)));
+        assert!(is_changed(&w, &d, &cur, Game::Poe1));
+        reset(&mut w, &d, &mut cur, Game::Poe1);
+        assert!(!is_changed(&w, &d, &cur, Game::Poe1));
+        // A step set by hand counts, and Reset clears it.
+        let name = t::SPECIAL_ROWS[0].name.clone();
+        crate::always::set_step(&mut cur, &name, 3);
+        assert!(is_changed(&w, &d, &cur, Game::Poe1) && !is_changed(&w, &d, &cur, Game::Poe2));
+        reset(&mut w, &d, &mut cur, Game::Poe1);
+        assert!(!is_changed(&w, &d, &cur, Game::Poe1));
     }
 }

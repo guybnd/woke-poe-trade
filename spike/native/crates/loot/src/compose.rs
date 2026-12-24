@@ -80,6 +80,13 @@ impl Config {
         }
         Value::Object(out)
     }
+    /// Without what other filters or older versions could set and ours has no control for.
+    pub fn own(mut self, game: Game) -> Config {
+        self.presets = self.presets.own(game);
+        self.safety_net = SafetyNet { last: self.safety_net.last, ..SafetyNet::read(&Value::Null) };
+        self.rest.remove("priceTiers");
+        self
+    }
     /// Settings from before a change of units, moved once as the app does when it opens them.
     pub fn settle(&mut self, t: &GameTables) {
         let cx = t.ctx(self.presets.currency.tuning_id());

@@ -1,7 +1,7 @@
 //! One popup at a time over the window: menus and popovers. What it draws is
 //! asked for on every frame, so it shows the filter as it is now.
 use super::On;
-use super::bits::NONE;
+use super::bits::{NONE, Spot};
 use crate::model::Filter;
 use gpui::{AnyElement, App, Context, Entity, Pixels, Point, Rgba, SharedString, Window, anchored, deferred, div, prelude::*, px};
 use std::rc::Rc;
@@ -83,4 +83,14 @@ pub fn menu(popups: &Entity<Popups>, entries: Vec<Entry>) -> AnyElement {
     });
     div().id("menu").min_w(px(200.)).max_w(px(320.)).max_h(px(480.)).overflow_y_scroll().p(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG)
         .rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(FG).children(lines.collect::<Vec<_>>()).into_any_element()
+}
+
+/// Opens a popup under `spot` on a click.
+pub fn opener(spot: &Spot, popups: &Entity<Popups>, id: String, draw: impl Fn(&Entity<Popups>) -> AnyElement + 'static) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static {
+    let (spot, popups, draw) = (spot.clone(), popups.clone(), Rc::new(draw));
+    move |_, _, cx| {
+        cx.stop_propagation();
+        let (draw, inner) = (draw.clone(), popups.clone());
+        popups.update(cx, |p, cx| p.toggle(id.clone(), spot.under(), cx, move |_, _| draw(&inner)));
+    }
 }

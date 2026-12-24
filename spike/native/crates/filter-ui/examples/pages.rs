@@ -21,6 +21,7 @@ use woke_loot::label_look::LabelLook;
 use woke_loot::own_rules::OwnRule;
 use woke_loot::style::{Colour, Effect, Icon, Patch, Sound};
 use woke_loot::tuning::Game as LootGame;
+use woke_loot::weight_settings::{BaseMode, Wk};
 
 #[derive(Deserialize)]
 struct One { items: Vec<(Str, Str, Str, f64, f64)>, clusters: Vec<NinjaLine> }
@@ -121,12 +122,22 @@ const RULES: &[Shot] = &[
 const OVER: &[Shot] = &[
     ("tour", &[Go(Tab::Loot, CURRENCY), Ui(|e, _, cx| e.tour().clone().update(cx, |t, cx| t.replay(cx)))]),
     ("help", &[Ui(|e, _, cx| e.tour().clone().update(cx, |t, cx| { t.end(cx); t.toggle_help(cx) }))]),
+    ("new-file", &[Ui(|e, _, cx| { e.back_out(cx); e.show_new_file("woke Bossing.filter".into(), cx) })]),
     ("share", &[Key("escape"), Ui(|e, w, cx| { e.back_out(cx); e.share().clone().update(cx, |s, cx| s.start(false, w, cx)) })]),
     ("import", &[Ui(|e, w, cx| e.share().clone().update(cx, |s, cx| {
         s.start(true, w, cx);
         s.paste(&friends_code(), cx);
     }))]),
 ];
+/// Your own ranks and extra scores, a base in Never, a step by hand.
+fn some_ranks(c: &mut Config) {
+    let w = &mut c.presets.weights;
+    w.on = true;
+    w.ranks.push(("Vaal Regalia".into(), Wk::R2));
+    w.extra = vec![("Bows".into(), 10.), ("Two-Toned Boots".into(), -5.), ("Sapphire Ring".into(), 15.)];
+    w.bases.push(("Iron Ring".into(), BaseMode::Never));
+    c.presets.currency.items.insert("Fractured with a veiled mod".into(), ItemEdit { step: Some(3), ..ItemEdit::default() });
+}
 /// A code with one page and an item no filter has; it says no game.
 fn friends_code() -> String {
     base64_url(r#"{"v":2,"name":"Bossing","parts":["loot","currency"],"presets":{"currency":{"on":true,"items":{"Chaos Orb":{"step":5},"Old Relic":{"step":4}}}}}"#)
@@ -169,7 +180,11 @@ fn some_edits(c: &mut Config) {
 /// The pages of gear, flasks and levelling, after ONE in both games.
 const GEAR: &[Shot] = &[
     ("gear", &[OnGear(Gear::Rares), Hover(5., 400.)]),
+    ("gear-drops", &[Click(1050., 500.), Hover(5., 400.)]),
     ("ranks", &[OnGear(Gear::Ranks)]),
+    ("ranks-own", &[Set(some_ranks)]),
+    ("ranks-boots", &[Click(420., 420.), Hover(5., 400.)]),
+    ("gear-own", &[OnGear(Gear::Rares), Hover(5., 400.)]),
     ("levelling", &[Go(Tab::Loot, Loot::Levelling)]),
     ("levelling-more", &[Wheel(600., 500., 900.)]),
 ];
@@ -222,15 +237,15 @@ const UNIQUE1: &str = "Item Class: Belts\nRarity: Unique\nHeadhunter\nLeather Be
 const FLASK1: &str = "Item Class: Utility Flasks\nRarity: Magic\nQuicksilver Flask\n--------\nQuality: +20% (augmented)\nLasts 7.20 (augmented) Seconds\n--------\nRequirements:\nLevel: 4\n--------\nItem Level: 85\n--------\nUnidentified\n";
 const CHAOS: &str = "Item Class: Stackable Currency\nRarity: Currency\nChaos Orb\n--------\nStack Size: 5/20\n";
 const CARD1: &[Shot] = &[
-    ("altf-rare", &[Copy(RARE1), Hover(5., 700.)]), ("altf-drag", &[Drag((150., 195.), (260., 195.)), Hover(5., 700.)]),
-    ("altf-white", &[Copy(WHITE1), Hover(5., 700.)]), ("altf-hide", &[Key("5"), Hover(5., 700.)]),
-    ("altf-known", &[Copy(KNOWN1), Hover(5., 700.)]), ("altf-try", &[Click(320., 112.), Hover(5., 700.)]),
+    ("altf-rare", &[Copy(RARE1), Hover(5., 700.)]),
+    ("altf-white", &[Copy(WHITE1), Hover(5., 700.)]), ("altf-step", &[Key("4"), Hover(5., 700.)]),
+    ("altf-known", &[Copy(KNOWN1), Hover(5., 700.)]),
     ("altf-unique", &[Copy(UNIQUE1), Hover(5., 700.)]), ("altf-chaos", &[Copy(CHAOS), Hover(5., 700.)]), ("altf-flask", &[Copy(FLASK1), Hover(5., 700.)]),
 ];
 const RARE2: &str = "Item Class: Body Armours\nRarity: Rare\nVile Robe\n--------\nEnergy Shield: 160\n--------\nRequirements:\nLevel: 65\nInt: 157\n--------\nItem Level: 81\n--------\nUnidentified\n";
 const WHITE2: &str = "Item Class: Boots\nRarity: Normal\nRough Greaves\n--------\nArmour: 14\n--------\nItem Level: 30\n";
 const UNIQUE2: &str = "Item Class: Belts\nRarity: Unique\nHeadhunter\nHeavy Belt\n--------\nItem Level: 80\n--------\n+55(40-55) to Strength\n";
-const CARD2: &[Shot] = &[("altf-rare", &[Copy(RARE2), Hover(5., 700.)]), ("altf-white", &[Copy(WHITE2), Hover(5., 700.)]), ("altf-unique", &[Copy(UNIQUE2), Hover(5., 700.)]), ("altf-chaos", &[Copy(CHAOS), Hover(5., 700.)])];
+const CARD2: &[Shot] = &[("altf-rare", &[Copy(RARE2), Hover(5., 700.)]), ("altf-white", &[Copy(WHITE2), Hover(5., 700.)]), ("altf-unique", &[Copy(UNIQUE2), Hover(5., 700.)]), ("altf-chaos", &[Copy(CHAOS), Hover(5., 700.)]), ("altf-step", &[Key("2"), Hover(5., 700.)])];
 
 fn mouse(w: &mut Window, cx: &mut App, what: Do) {
     let at = |x: f32, y: f32| point(px(x + 4.), px(y + 4.));
@@ -300,6 +315,7 @@ fn main() {
                 };
                 settled(cx).await;
                 win.update(cx, |_, _, cx| editor.read(cx).tour().clone().update(cx, |t, cx| t.end(cx))).unwrap();
+                win.update(cx, |_, _, cx| card.update(cx, |c, cx| c.end_tour(cx))).unwrap();
                 for (name, steps) in ONE.iter().chain(RULES).chain(GEAR).chain(&own.0).chain(OVER).chain(PRICES).chain(own.1).filter(|s| s.0.contains(&only)) {
                     for s in *steps {
                         win.update(cx, |_, w, cx| {
