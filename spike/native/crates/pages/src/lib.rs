@@ -194,7 +194,7 @@ impl Pages {
     /// `looks`: the names in the page's storage that `Said::Look` tells.
     pub fn script(&self, key: Option<&str>, native: &[&str], looks: &[&str]) -> String {
         include_str!("shim.js").replacen("/*setup*/{ key: null, native: [] }", &json!({ "key": key, "native": native }).to_string(), 1)
-            .replacen("/*looks*/[]", &json!(looks).to_string(), 1)
+            .replacen("/*looks*/[]", &json!(looks).to_string(), 1).replacen("/*unsaved*/", include_str!("unsaved.js"), 1)
     }
 
     // ---- requests ----
