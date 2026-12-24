@@ -39,6 +39,7 @@ mod tray;
 mod typed;
 mod updates;
 mod verdict;
+mod wakes;
 mod web;
 
 fn main() {
@@ -70,6 +71,7 @@ fn main() {
     }
     faults::keep_log();
     memory::follow();
+    wakes::follow();
     web::end_left();
     // A start for a try, by hand and without a made-up home, keeps its filters to itself.
     let tries = args.iter().any(|a| matches!(a.as_str(), "--offline" | "--no-setup" | "--key"));

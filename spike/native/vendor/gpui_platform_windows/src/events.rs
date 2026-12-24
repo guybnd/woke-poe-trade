@@ -31,6 +31,8 @@ pub(crate) const WM_GPUI_GPU_DEVICE_LOST: u32 = WM_GPUI_KEYBOARD_LAYOUT_CHANGED 
 pub(crate) const WM_GPUI_DISPLAYS_CHANGED: u32 = WM_GPUI_GPU_DEVICE_LOST + 1;
 pub(crate) const WM_GPUI_PRESENTABILITY_CHANGED: u32 = WM_GPUI_DISPLAYS_CHANGED + 1;
 
+pub(crate) const WM_GPUI_FRAME_CHECK: u32 = WM_GPUI_PRESENTABILITY_CHANGED + 1;
+
 const SIZE_MOVE_LOOP_TIMER_ID: usize = 1;
 
 /// Coordinates window draws on the UI thread. Owned by the platform and
@@ -156,10 +158,12 @@ impl WindowsWindowInner {
             WM_SETCURSOR => self.handle_set_cursor(handle, lparam),
             WM_SETTINGCHANGE => self.handle_system_settings_changed(handle, wparam, lparam),
             WM_INPUTLANGCHANGE => self.handle_input_language_changed(),
+            WM_WINDOWPOSCHANGED => self.handle_window_pos_changed(handle, lparam),
             WM_SHOWWINDOW => self.handle_window_visibility_changed(handle, wparam),
             DM_POINTERHITTEST => self.handle_dm_pointer_hit_test(wparam),
             WM_GETOBJECT => self.handle_wm_getobject(wparam, lparam),
             WM_GPUI_PRESENTABILITY_CHANGED => self.handle_presentability_changed(wparam),
+            WM_GPUI_FRAME_CHECK => self.handle_frame_check(wparam),
             WM_GPUI_CURSOR_STYLE_CHANGED | WM_GPUI_FORCE_UPDATE_WINDOW => {
                 self.handle_gpui_events(handle, msg, wparam, lparam)
             }
@@ -1287,8 +1291,25 @@ impl WindowsWindowInner {
     ) -> Option<isize> {
         self.report_visibility();
         if wparam.0 == 1 {
+            // Whatever comes of the draw here: the refresh thread looks at it again now it shows.
+            self.state.wish.shown();
+            want_frame(&self.state.wish, handle);
             self.draw_window(handle, false);
         }
+        None
+    }
+
+    /// `SetWindowPos` shows a window without a `WM_SHOWWINDOW`.
+    fn handle_window_pos_changed(self: &Rc<Self>, handle: HWND, lparam: LPARAM) -> Option<isize> {
+        let flags = unsafe { (lparam.0 as *const WINDOWPOS).as_ref() }?.flags;
+        if flags.contains(SWP_SHOWWINDOW) {
+            self.state.wish.shown();
+            self.report_visibility();
+            want_frame(&self.state.wish, handle);
+        } else if flags.contains(SWP_HIDEWINDOW) {
+            self.report_visibility();
+        }
+        // The default makes `WM_MOVE` and `WM_SIZE` of it.
         None
     }
 
@@ -1300,6 +1321,25 @@ impl WindowsWindowInner {
             return None;
         }
         self.report_visibility();
+        Some(0)
+    }
+
+    /// The refresh thread rests, and asks now and then whether that is right.
+    fn handle_frame_check(&self, wparam: WPARAM) -> Option<isize> {
+        if wparam.0 != self.validation_number {
+            return None;
+        }
+        // A frame may have been asked for since the question was sent.
+        if self.state.wish.wanted() {
+            return Some(0);
+        }
+        let check = self.state.callbacks.frame_check.take()?;
+        let missed = check();
+        self.state.callbacks.frame_check.set(Some(check));
+        if missed {
+            gpui::wakes::missed_frame();
+            want_frame(&self.state.wish, self.hwnd);
+        }
         Some(0)
     }
 
@@ -1362,11 +1402,14 @@ impl WindowsWindowInner {
         // between) is treated as a forced render so it both clears
         // `skip_draws` and bypasses the view cache.
         self.state.force_render_pending.set(true);
+        want_frame(&self.state.wish, self.hwnd);
         Some(0)
     }
 
     fn handle_dm_pointer_hit_test(&self, wparam: WPARAM) -> Option<isize> {
-        self.state.direct_manipulation.on_pointer_hit_test(wparam);
+        if self.state.direct_manipulation.on_pointer_hit_test(wparam) {
+            want_frame(&self.state.wish, self.hwnd);
+        }
         None
     }
 
@@ -1379,16 +1422,22 @@ impl WindowsWindowInner {
             }
             // Validate the region so a nested message pump doesn't keep
             // re-dispatching WM_PAINT for the still-invalid region in a busy
-            // loop until the in-progress draw unwinds. The vsync thread
-            // re-invalidates every window on each vsync (see
-            // `begin_vsync_thread`), so the deferred frame still gets drawn,
-            // at most one vsync late.
+            // loop until the in-progress draw unwinds. It still wants its
+            // frame, so the vsync thread asks for the paint again at the next
+            // vsync (see `begin_vsync_thread`).
             unsafe { ValidateRect(Some(handle), None).ok().log_err() };
+            self.state.wish.want();
             return Some(0);
         };
         let mut request_frame = self.state.callbacks.request_frame.take()?;
+        gpui::wakes::count("paint");
+        // What is wanted from here on is for the next frame.
+        self.state.wish.serve();
 
-        self.state.direct_manipulation.update();
+        if self.state.direct_manipulation.update() {
+            // A touchpad's gesture is only read here, so it has frames for as long as it runs.
+            self.state.wish.want();
+        }
 
         let events = self.state.direct_manipulation.drain_events();
         if !events.is_empty() {

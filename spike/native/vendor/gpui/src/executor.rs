@@ -201,6 +201,11 @@ impl BackgroundExecutor {
         if duration.is_zero() {
             return Task::ready(());
         }
+        if crate::wakes::on() {
+            let from = std::panic::Location::caller();
+            let file = from.file().rsplit(['/', '\\']).take(2).collect::<Vec<_>>();
+            crate::wakes::count(&format!("timer {}:{}", file.into_iter().rev().collect::<Vec<_>>().join("/"), from.line()));
+        }
         self.spawn(self.inner.scheduler().timer(duration))
     }
 
