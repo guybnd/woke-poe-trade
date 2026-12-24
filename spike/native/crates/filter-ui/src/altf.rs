@@ -1,7 +1,6 @@
 //! What the filter does with one copied item, for the Alt+F card and the price
 //! check's chip (rule-conds.ts, loot-place.ts, loot-focus.ts).
 //! It needs only the built filter, so it runs off the window's thread.
-use crate::names;
 use woke_loot::cats::{Cat, Kind};
 use woke_loot::compose::Built;
 use woke_loot::currency::{STEP_NAMES, TYPE as STEPS};
@@ -88,7 +87,7 @@ pub fn has_row(r: &Rule) -> bool { step_of(&r.kind, &r.tier).is_some() || map_ba
 
 /// The section a row stands in.
 pub fn section(row: &Row, poe2: bool) -> &'static str {
-    names::sections(row.cat.kind(), poe2).and_then(|s| s.iter().find(|s| s.cat == row.cat)).map_or("Other", |s| s.name)
+    crate::always::section_name(row.cat, poe2)
 }
 /// What a rule is called: a shared step rule by the item's own section.
 fn place(game: Game, kind: &str, tier: &str, row: Option<&Row>) -> String {

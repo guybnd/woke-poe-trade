@@ -54,6 +54,10 @@ const REST: [(Cat, &str, &str); 8] = [
 pub fn section(cat: Cat) -> (&'static str, &'static str) {
     names::section(cat).map(|s| (s.name, s.art)).or_else(|| REST.iter().find(|r| r.0 == cat).map(|r| (r.1, r.2))).unwrap_or((cat.as_str(), cat.as_str()))
 }
+/// What a row's section is called: Special gear and flask rows have one too.
+pub fn section_name(cat: Cat, poe2: bool) -> &'static str {
+    names::sections(cat.kind(), poe2).and_then(|s| s.iter().find(|s| s.cat == cat)).map(|s| s.name).or_else(|| REST.iter().find(|r| r.0 == cat).map(|r| r.1)).unwrap_or("Other")
+}
 /// The pages in the rail's order, and the art of each.
 pub const PAGES: [(Kind, &str); 11] = [
     (Kind::Currency, "Chaos Orb"), (Kind::Gold, "Gold"), (Kind::Fragments, "Fragment of the Phoenix"), (Kind::Cards, "The Doctor"), (Kind::League, "Expedition Logbook"), (Kind::Uniques, "Headhunter"),

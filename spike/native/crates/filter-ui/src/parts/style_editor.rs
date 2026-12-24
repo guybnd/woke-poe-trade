@@ -232,7 +232,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
     // Beside other settings: sound, beam and map icon side by side, the open one under them.
     let folds = if compact {
         let (heads, more): (Vec<Div>, Vec<Option<Div>>) = folds.into_iter().unzip();
-        div().flex().flex_col().gap(px(4.)).child(div().flex().gap(px(4.)).children(heads.into_iter().map(|h| h.flex_auto().min_w(px(112.))))).children(more.into_iter().flatten())
+        div().flex().flex_col().gap(px(4.)).child(div().flex().gap(px(4.)).children(heads.into_iter().map(|h| h.flex_auto().min_w(px(126.))))).children(more.into_iter().flatten())
     } else { div().flex().flex_col().gap(px(10.)).children(folds.into_iter().map(|(h, more)| div().flex().flex_col().gap(px(4.)).child(h).children(more))) };
     div().flex().flex_col().gap(px(if compact { 6. } else { 10. })).child(head)
         .child(div().flex().flex_col().gap(px(8.)).num(SM)

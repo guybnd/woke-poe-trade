@@ -1,5 +1,6 @@
 //! What the Loot tab does with one of its rows: the step it lands on, and why,
 //! in a few words (loot-answer.ts). The Alt+F card and the row's own say it.
+use crate::always::section_name;
 use crate::edit;
 use crate::names;
 use crate::price::Rates;
@@ -75,7 +76,7 @@ pub fn answer(eff: &Eff, rates: &Rates, r: &Row, n: f64, drag: Drag) -> Answer {
     let (item_pct, sec_pct) = (js::round(e.mult.unwrap_or(1.) * 100.), edit::bias(c, cat));
     let mult = match drag.pct { Some(p) if drag.section => item_pct / 100. * p / sec_pct, Some(p) => p / 100., None => item_pct / 100. };
     let starts = eff.starts(cat);
-    let section = names::sections(kind, poe2).and_then(|s| s.iter().find(|s| s.cat == cat)).map_or("Other", |s| s.name);
+    let section = section_name(cat, poe2);
     let (stacks, off) = (eff.stacks(r), eff.off_steps(r));
     let mut a = Answer {
         section, mode, says, fixed, layer: layer(c, cat, e, says == Mode::Always), normal_map, item_pct, sec_pct, base, mult, starts, stacks,

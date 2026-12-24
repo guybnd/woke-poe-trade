@@ -6684,6 +6684,8 @@ dependencies = [
 name = "woke-filter-ui"
 version = "0.0.0"
 dependencies = [
+ "brotli-decompressor",
+ "flate2",
  "gpui",
  "gpui_platform",
  "image",

@@ -20,3 +20,5 @@ gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
 image = "0.25"
+brotli-decompressor = "5"
+flate2 = "1"
