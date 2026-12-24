@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use woke_background::{Background, Events, Game, parse};
 
@@ -22,7 +22,32 @@ impl Events for Page {
     fn show_file(&self, _: &Path) {}
 }
 
+/// Threads kept for the next question, as an app would: a new one's first
+/// memory costs 0.1 ms.
+#[derive(Default)]
+struct Workers(Arc<Mutex<Vec<std::sync::mpsc::Sender<Job>>>>);
+type Job = Box<dyn FnOnce() + Send>;
+
+impl Workers {
+    fn run(&self, job: impl FnOnce() + Send + 'static) {
+        let idle = self.0.lock().unwrap().pop();
+        let to = idle.unwrap_or_else(|| {
+            let (tell, jobs) = std::sync::mpsc::channel::<Job>();
+            let (me, all) = (tell.clone(), self.0.clone());
+            std::thread::spawn(move || {
+                for job in jobs {
+                    job();
+                    all.lock().unwrap().push(me.clone());
+                }
+            });
+            tell
+        });
+        let _ = to.send(Box::new(job));
+    }
+}
+
 fn main() {
+    let workers = Workers::default();
     let mut app: Option<Arc<Background>> = None;
     for line in std::io::stdin().lock().lines() {
         let m: Value = parse(line.unwrap().as_bytes()).unwrap();
@@ -41,7 +66,7 @@ fn main() {
             say(json!({ "name": "trimmed", "payload": app.trim_prices(now.as_i64().unwrap()) }).to_string());
         } else if let Some(ask) = m.get("ask") {
             let (id, op, args) = (ask["id"].clone(), ask["op"].as_str().unwrap().to_string(), ask["args"].clone());
-            std::thread::spawn(move || {
+            workers.run(move || {
                 let from = Instant::now();
                 let payload = match app.answer_text(&op, &args) {
                     None => json!({ "id": id, "ok": false, "error": format!("Unknown op: {op}") }).to_string(),

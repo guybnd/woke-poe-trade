@@ -1,10 +1,11 @@
 //! Which stash tabs are read, per league. Ported from
 //! main/src/woke/personal/{stash-parse,tab-choice}.ts.
-use super::items::{jn, re, s, stash_item};
+use super::items::{STASH_FIELDS, jn, re, s, stash_item};
 use crate::files::{read_strict, write};
-use crate::json::{fields, parse, rows, text, there};
+use crate::json::{parse, text, there};
 use crate::spread;
-use serde::Deserialize;
+use serde::de::{IgnoredAny, MapAccess, Visitor};
+use serde::{Deserialize, Deserializer};
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 use std::path::PathBuf;
@@ -61,27 +62,57 @@ fn items_of(v: &Value) -> Vec<Value> {
     v.as_array().into_iter().flatten().filter_map(stash_item).collect()
 }
 
-/// The tab list, when the reply has one, and the items.
-pub fn parse_stash(body: &str) -> Result<(Option<Vec<Value>>, Vec<Value>), Refused> {
+/// Only what `stash_item` looks at: a reply says five times more of an item.
+struct Slim(Value);
+impl<'de> Deserialize<'de> for Slim {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct Object;
+        impl<'de> Visitor<'de> for Object {
+            type Value = Slim;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("an item")
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Slim, A::Error> {
+                let mut out = Map::new();
+                while let Some(key) = map.next_key::<String>()? {
+                    if STASH_FIELDS.contains(&&*key) {
+                        out.insert(key, map.next_value()?);
+                    } else {
+                        map.next_value::<IgnoredAny>()?;
+                    }
+                }
+                Ok(Slim(Value::Object(out)))
+            }
+        }
+        d.deserialize_map(Object)
+    }
+}
+
+/// The tab list, when the reply has one, and the items as a JSON list.
+pub fn parse_stash(body: &str) -> Result<(Option<Vec<Value>>, String), Refused> {
     #[derive(Deserialize)]
     struct Parts<'a> {
         #[serde(borrow, default)]
         error: Option<&'a RawValue>,
         #[serde(borrow, default, deserialize_with = "there")]
         tabs: Option<&'a RawValue>,
-        #[serde(borrow, default)]
-        items: Option<&'a RawValue>,
+        #[serde(borrow)]
+        items: Vec<&'a RawValue>,
     }
     // A tab can hold thousands: a few threads take them apart.
-    if let Some(Parts { error: None, tabs, items: Some(items) }) = serde_json::from_str(body).ok().and_then(fields)
-        && let Some(items) = rows(items.get())
+    if body.trim_start().starts_with('{')
+        && let Ok(Parts { error: None, tabs, items }) = serde_json::from_str(body)
     {
         let whole = |r: &RawValue| parse(r.get().as_bytes()).unwrap_or_default();
-        let items = spread(&items, 300, |r| stash_item(&whole(r)));
-        return Ok((tabs.map(|t| parse_tabs(&whole(t))), items.into_iter().flatten().collect()));
+        let one = |r: &&RawValue| {
+            let item = serde_json::from_str::<Slim>(r.get()).map_or_else(|_| whole(r), |s| s.0);
+            stash_item(&item).map(|i| text(&i))
+        };
+        let items: Vec<String> = spread(&items, 300, one).into_iter().flatten().collect();
+        return Ok((tabs.map(|t| parse_tabs(&whole(t))), format!("[{}]", items.join(","))));
     }
     let json = reply(body)?;
-    Ok((json.get("tabs").map(parse_tabs), items_of(&json["items"])))
+    Ok((json.get("tabs").map(parse_tabs), text(&items_of(&json["items"]))))
 }
 
 /// A map tab, through /api/stash: a section per tier, unique and special map,

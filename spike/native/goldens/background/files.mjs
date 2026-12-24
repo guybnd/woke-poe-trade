@@ -235,6 +235,8 @@ for (const game of ['poe1', 'poe2']) {
   await ask('prices of 60 items over 14 days, again', 'market-daily-prices', { league: 'Mirage', names, days: 14, before: today }, 9)
   await ask('first history of an item, 45 days', 'market-daily-item', { league: 'Mirage', type: 'Type4', name: 'Some Item Name 2', variant: '' })
   await ask('history of an item, again', 'market-daily-item', { league: 'Mirage', type: 'Type4', name: 'Some Item Name 2', variant: '' }, 15)
+  // Today looks through a day's rows from the first: that one is near the start.
+  await ask('history of other items', 'market-daily-item', (n) => ({ league: 'Mirage', type: `Type${(9000 + n * 200) % 25}`, name: `Some Item Name ${4500 + n * 100}`, variant: '' }), 15)
   await ask('prices of 60 items, history open', 'market-daily-prices', { league: 'Mirage', names, days: 14, before: today }, 9)
   await ask('all prices of a day', 'market-daily-date', { league: 'Mirage', date: dayTexts[3][0] }, 9)
   await ask('all prices at a time', 'market-at', { league: 'Mirage', ts: now - 6 * H }, 9)

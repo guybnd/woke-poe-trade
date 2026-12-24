@@ -37,7 +37,13 @@ pub struct Market {
     /// it points into are read.
     index: RwLock<HashMap<String, BTreeMap<String, Day>>>,
     lines: Mutex<HashMap<String, Prices>>,
+    /// Histories lately asked for. Forgotten at every save.
+    asked: Mutex<Asked>,
 }
+
+/// How many saves there were, and the answers since the last.
+type Asked = (u64, HashMap<[String; 4], String>);
+const ASKED: usize = 100;
 
 /// Rows by the hash of their name: hash, place in the file, length.
 type Day = Vec<(u32, u32, u32)>;
@@ -167,7 +173,7 @@ fn pieces(file: &Path, at: &[(u32, u32)]) -> Vec<String> {
 
 impl Market {
     pub fn new(root: PathBuf, game: Game) -> Self {
-        Market { root, game, writing: Mutex::default(), last: Mutex::default(), index: RwLock::default(), lines: Mutex::default() }
+        Market { root, game, writing: Mutex::default(), last: Mutex::default(), index: RwLock::default(), lines: Mutex::default(), asked: Mutex::default() }
     }
 
     fn league(&self, league: &Value) -> Result<(String, PathBuf), String> {
@@ -290,6 +296,9 @@ impl Market {
             // Nobody reads rows by their old places meanwhile.
             let mut known = self.index.write().unwrap();
             write(&file, &day)?;
+            let mut asked = self.asked.lock().unwrap();
+            *asked = (asked.0 + 1, HashMap::new());
+            drop(asked);
             if let Some(d) = known.get_mut(league).and_then(|l| l.get_mut(&date)) {
                 *d = places;
             }
@@ -318,10 +327,18 @@ impl Market {
     /// An item's row of every day, oldest first.
     fn item(&self, args: &Value) -> Result<Out, String> {
         let (league, dir) = self.league(&args["league"])?;
-        let dates = stems(&dir.join("daily"), ".json");
         let (Some(kind), Some(name), Some(variant)) = (args["type"].as_str(), args["name"].as_str(), args["variant"].as_str()) else {
             return Ok(json!([]).into());
         };
+        let item = [&*league, kind, name, variant].map(str::to_string);
+        let saves = {
+            let asked = self.asked.lock().unwrap();
+            if let Some(t) = asked.1.get(&item) {
+                return Ok(Out::Text(t.clone()));
+            }
+            asked.0
+        };
+        let dates = stems(&dir.join("daily"), ".json");
         let mut found: Vec<(String, String)> = self.days(&league, &dir, &dates, |days| {
             spread(&dates, 10, |date| {
                 let day = days.get(date)?;
@@ -339,7 +356,15 @@ impl Market {
             }).into_iter().flatten().collect()
         });
         found.sort_by(|a, b| a.0.cmp(&b.0));
-        Ok(Out::Text(format!("[{}]", found.into_iter().map(|f| f.1).collect::<Vec<_>>().join(","))))
+        let all = format!("[{}]", found.into_iter().map(|f| f.1).collect::<Vec<_>>().join(","));
+        let mut asked = self.asked.lock().unwrap();
+        if asked.0 == saves {
+            if asked.1.len() >= ASKED {
+                asked.1.clear();
+            }
+            asked.1.insert(item, all.clone());
+        }
+        Ok(Out::Text(all))
     }
 
     /// The named items' chaos prices on the saved days of a window.

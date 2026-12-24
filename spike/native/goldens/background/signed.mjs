@@ -227,8 +227,38 @@ const REFUSALS = {
   down: { status: 503 }, 'no answer': { error: 'net::ERR_FAILED' }, 'not JSON': { body: '<html>' }, 'an empty list': { body: '[]' }, 'code 6': { body: '{"error":{"code":6,"message":"Forbidden"}}' }, 'code 1': { body: '{"error":{"code":1}}' }
 }
 
+async function clocked (game) {
+  // How long a big answer takes, at a player's size: from the site's reply to
+  // the page's answer.
+  const heavy = { ...dump.items[0], explicitMods: Array.from({ length: 6 }, (_, k) => `+${k}% to something long enough`) }
+  const big = Array.from({ length: 6000 }, (_, k) => ({ ...odd[k % 2 ? 0 : 1], ...(k % 3 ? {} : heavy), id: `b${k}` }))
+  const w = world({ tabs: [TABS[0]], items: [big], stash2: stash2(1500), sales: { result: big.slice(0, 5000).map((i, n) => sale(`b${n}`, T0 - n * MIN, i)) } })
+  const p = await new Pair(game, 'speed', w).open(SIGNED)
+  await p.ask('stash-reader-config', { league: LEAGUE }); await p.ask('stash-tab-choice', { league: LEAGUE, template: 'league' })
+  const timed = async (what, op, args, from, wait = 0, times = 9) => {
+    const ms = [[], []]
+    for (let n = 0; n < times; n++) {
+      await p.pass(wait)
+      for (const [i, s] of p.sides.entries()) { const r = await s.ask(op, args); ms[i].push(from === 'reply' ? performance.now() - s.replied : r.ms) }
+    }
+    await sleep(200); for (const s of p.sides) s.take()
+    speed.push([game, what, ...ms.map(middle)])
+  }
+  await timed('reads a tab of 6,000 items', 'stash-reader-read', undefined, 'reply', MIN)
+  await timed('shows the saved stash', 'stash-cache', {})
+  await timed('reads and merges 5,000 sales', 'trade-history', { league: LEAGUE, read: 'manual' }, 'reply', 4 * H, 5)
+  await timed('shows the saved sales', 'trade-history', { league: LEAGUE })
+  await timed('character status', 'character-sync', {})
+  await p.ask('poe2-stash', { league: LEAGUE, read: 'manual' }); await p.pass(H)
+  await timed('shows the PoE 2 stash', 'poe2-stash', { league: LEAGUE })
+  await timed('trade allowance', 'trade-allowance', undefined)
+  await p.end()
+}
+
 for (const game of ['poe1', 'poe2']) {
   console.log(`== ${game}`)
+  // Only the times: SPEED=1.
+  if (process.env.SPEED) { await clocked(game); continue }
   const own = game === 'poe2' ? 'woke-personal-poe2' : 'woke-personal'
   let p
 
@@ -399,31 +429,7 @@ for (const game of ['poe1', 'poe2']) {
   await p.ask('poe2-stash', { league: LEAGUE, read: 'manual' })
   await p.end()
 
-  // How long a big answer takes, at a player's size: from the site's reply to
-  // the page's answer.
-  const heavy = { ...dump.items[0], explicitMods: Array.from({ length: 6 }, (_, k) => `+${k}% to something long enough`) }
-  const big = Array.from({ length: 6000 }, (_, k) => ({ ...odd[k % 2 ? 0 : 1], ...(k % 3 ? {} : heavy), id: `b${k}` }))
-  const w = world({ tabs: [TABS[0]], items: [big], stash2: stash2(1500), sales: { result: big.slice(0, 5000).map((i, n) => sale(`b${n}`, T0 - n * MIN, i)) } })
-  p = await new Pair(game, 'speed', w).open(SIGNED)
-  await p.ask('stash-reader-config', { league: LEAGUE }); await p.ask('stash-tab-choice', { league: LEAGUE, template: 'league' })
-  const timed = async (what, op, args, from, wait = 0, times = 9) => {
-    const ms = [[], []]
-    for (let n = 0; n < times; n++) {
-      await p.pass(wait)
-      for (const [i, s] of p.sides.entries()) { const r = await s.ask(op, args); ms[i].push(from === 'reply' ? performance.now() - s.replied : r.ms) }
-    }
-    await sleep(200); for (const s of p.sides) s.take()
-    speed.push([game, what, ...ms.map(middle)])
-  }
-  await timed('reads a tab of 6,000 items', 'stash-reader-read', undefined, 'reply', MIN)
-  await timed('shows the saved stash', 'stash-cache', {})
-  await timed('reads and merges 5,000 sales', 'trade-history', { league: LEAGUE, read: 'manual' }, 'reply', 4 * H, 5)
-  await timed('shows the saved sales', 'trade-history', { league: LEAGUE })
-  await timed('character status', 'character-sync', {})
-  await p.ask('poe2-stash', { league: LEAGUE, read: 'manual' }); await again(H)
-  await timed('shows the PoE 2 stash', 'poe2-stash', { league: LEAGUE })
-  await timed('trade allowance', 'trade-allowance', undefined)
-  await p.end()
+  await clocked(game)
 }
 
 console.log('\nms (middle of several)                      today    native')

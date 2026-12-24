@@ -76,6 +76,12 @@ fn mod_text(m: &Value) -> Option<&str> {
     m.as_str().or_else(|| m["description"].as_str())
 }
 
+/// What `stash_item` looks at.
+pub const STASH_FIELDS: [&str; 17] = [
+    "typeLine", "name", "baseType", "frameType", "stackSize", "icon", "ilvl", "properties", "sockets", "corrupted", "identified", "mutated",
+    "enchantMods", "implicitMods", "fracturedMods", "explicitMods", "craftedMods",
+];
+
 /// An item of a stash tab.
 pub fn stash_item(item: &Value) -> Option<Value> {
     let type_line = clean(s(&item["typeLine"]));

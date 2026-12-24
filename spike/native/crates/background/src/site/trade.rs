@@ -200,7 +200,9 @@ impl Known {
             let (mut check, mut other, mut sync) = (Count::default(), Count::default(), Count::default());
             let mut categories: Vec<(&str, Count)> = vec![];
             let mut types: Vec<((Tool, &str), Count)> = vec![];
-            for c in self.calls.iter().filter(|c| now - c.at < period * 1000.) {
+            // In the order of their time.
+            let from = self.calls.partition_point(|c| now - c.at >= period * 1000.);
+            for c in self.calls.range(from..) {
                 let i = usize::from(c.fetch);
                 match c.tool {
                     Tool::PriceCheck => check[i] += 1,

@@ -10,13 +10,17 @@ const timers = new Map<number, { at: number, fn: () => void }>()
 // same moment in both apps.
 export const clock = { asking: 0, held: false, hold (on: boolean) { clock.held = on; if (!on) stir() }, set (t: number) { now = t }, pass (ms: number) { now += ms; stir() } }
 
-// Nothing asked of the site and nothing going on: the next wait is over.
+const onDisk = () => (process as any).getActiveResourcesInfo().some((r: string) => r.startsWith('FSReq'))
+
+// Nothing asked of the site, no file being read or written and nothing going
+// on: the next wait is over.
 function stir () {
   if (going) return
   going = true
   real(() => {
     going = false
     if (clock.held || clock.asking || !timers.size) return
+    if (onDisk()) { stir(); return }
     const [id, t] = [...timers].sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0]
     timers.delete(id)
     now = Math.max(now, t.at)
@@ -25,10 +29,11 @@ function stir () {
   }, 1)
 }
 
-// Done when nothing waits any more, six looks in a row.
+// Done when nothing waits any more and no file is being read or written, six
+// looks in a row.
 export function settled (then: () => void, quiet = 0) {
   real(() => {
-    const still = clock.asking || timers.size
+    const still = clock.asking || timers.size || onDisk()
     if (!still && quiet >= 5) then()
     else settled(then, still ? 0 : quiet + 1)
   }, 10)

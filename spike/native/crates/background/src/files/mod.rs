@@ -6,6 +6,7 @@ mod market;
 mod node;
 mod sessions;
 
+pub use node::read as read_file;
 use node::said;
 pub use sessions::show_in_folder;
 
