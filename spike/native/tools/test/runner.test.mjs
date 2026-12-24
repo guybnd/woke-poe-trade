@@ -293,12 +293,12 @@ test("the keyboard's lights are as before the run, whatever became of the part t
   assert.match(stuck.done.run.left[1], /NOT as before the run: CapsLock was off\. Press it once by hand \(no front\)/)
 })
 test("run.mjs asks guard for the lights, and has it put them back", async () => {
-  const root = pc(), file = path.join(root, 'bin/examples/lights'), p = begin(root, ['--only', 'dock-mouse', '--game', '1'])
+  const root = pc(), file = path.join(root, 'lights'), p = begin(root, ['--only', 'dock-mouse', '--game', '1'])
   while (!p.said.includes('guard-stops')) await new Promise(resolve => setTimeout(resolve, 20))
   fs.writeFileSync(file, 'CapsLock=off NumLock=off ScrollLock=off')
   const { code, said } = await p.done
   assert.equal(code, 1, said)
-  assert.match(said, /left behind: dock-mouse poe1 changed the keyboard's lights: NumLock was on/)
+  assert.match(said, /left behind: (dock-mouse poe1|[\w-]+-poe1-\d) changed the keyboard's lights: NumLock was on/)
   assert.equal(fs.readFileSync(file, 'utf8'), 'CapsLock=off NumLock=on ScrollLock=off')
 })
 test('what was left behind is said, and is no clean run', async () => {

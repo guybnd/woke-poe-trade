@@ -3,10 +3,10 @@
 const { spawn } = require('node:child_process'), fs = require('node:fs')
 console.log('## screen 2560 1440 144')
 const [program, ...args] = process.argv.slice(2)
-// The keyboard's lights are a file beside it, which a test changes; `FAKE_LIGHTS=stuck` has none change back.
-const LIT = require('node:path').join(require('node:path').dirname(process.argv[1]), 'lights')
+// The keyboard's lights are a file of the made-up PC, which a test changes.
+const LIT = `${JSON.parse(process.env.FAKE_PC ?? '{}').root}/lights`
 if (program === 'lights') {
-  if (args.length) { if (process.env.FAKE_LIGHTS === 'stuck') console.log('## lights not put back: Windows gave its window no front'); else fs.writeFileSync(LIT, args.join(' ')) }
+  if (args.length) fs.writeFileSync(LIT, args.join(' '))
   console.log(`## lights ${fs.existsSync(LIT) ? fs.readFileSync(LIT, 'utf8') : 'CapsLock=off NumLock=on ScrollLock=off'}`)
 } else if (program) {
   const p = spawn(program, args, { stdio: ['pipe', 'inherit', 'inherit'], detached: true })

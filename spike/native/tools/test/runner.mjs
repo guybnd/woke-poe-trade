@@ -98,8 +98,10 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
   let session = null, held = null, n = 0, bad = 0
   const lit = lights?.read(), changedLights = now => lit.split(' ').filter(w => !now?.split(' ').includes(w)).map(w => w.split('=')).map(([k, was]) => `${k} was ${was}`).join(', ')
   let lamps = lit
-  const relight = (last = false) => {
-    if (!lights || lights.read() === lit) return lamps = lit
+  const relight = (who = null, last = false) => {
+    const now = lights?.read()
+    if (now === lit) return lamps = lit
+    if (now !== lamps) run.left.push(`${who ?? 'something'} changed the keyboard's lights: ${changedLights(now)}`)
     const why = lights.put(lit)
     lamps = lights.read()
     if (last && lamps !== lit) run.left.push(`the keyboard's lights are NOT as before the run: ${changedLights(lamps)}. Press it once by hand${why ? ` (${why})` : ''}`)
@@ -112,10 +114,10 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     if (left && !CLEAN.test(left)) run.left.push(`${h}: ${left}`)
     s.save?.(path.join(dir, 'logs', `${h}.txt`))
     s.after?.()
-    relight()
+    relight(h)
     run.stopped ??= s.halt ?? trouble()
   }
-  ctx.stop = async why => { run.stopped ??= why; await shut(); relight(true); run.ended = new Date().toISOString(); write() }
+  ctx.stop = async why => { run.stopped ??= why; await shut(); relight(null, true); run.ended = new Date().toISOString(); write() }
 
   let open = !gate
   for (const [at, { area, part, game, turn }] of plan.entries()) {
@@ -199,6 +201,7 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     r.fresh = rested === true || rested === 'rested' ? undefined : rested ?? undefined
     // By who left it, before the end of its program puts it right. Whatever the result: the next part starts anew.
     const now = lights?.read(), dark = lights && now !== lamps && now !== lit
+    if (dark) lamps = now
     if (dark) run.left.push(`${key(part.id, game)}${nth.replaceAll('-', ' ')} changed the keyboard's lights: ${changedLights(now)}`)
     if (whole.tries) together(whole)
     say(`${r.result.padEnd(11)} ${`${key(part.id, game)}${nth.replaceAll('-', ' ')}`.padEnd(28)} ${r.seconds.toFixed(1).padStart(6)} s  ${finds.checks.length - wrong.length} of ${finds.checks.length} checks${r.why ? `. ${r.why}` : ''}${r.notes.length ? ` [${r.notes.join('; ')}]` : ''}`)
@@ -207,7 +210,7 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     write()
   }
   await shut()
-  relight(true)
+  relight(null, true)
   run.filters = filters?.()
   run.ended = new Date().toISOString()
   write()
