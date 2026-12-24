@@ -16,11 +16,13 @@ import { IN, ITEMS, TOP, area, check, config, files, hold, isOn, listed, looks, 
 
 const priceCheck = part('price-check-settings', 170, "Range, seller names, the listings' currency, and an Always and a Never tick: the price check follows each, they are saved, and it is the same after a restart.", 'That the trade site is asked in that currency: the answers are saved ones. How the columns look is in the pictures.', async (p, finds, ctx, s) => {
   const f = files(p, s)
-  await mustCheck(p, ctx, 'ring')
+  // One with a mod that isn't ticked by itself and isn't counted in a total either.
+  const item = ctx.game === 1 ? 'belt' : 'ring'
+  await mustCheck(p, ctx, item)
   if (!await search(p)) throw new NotReached(`no listings came: ${names(p)}`)
   const seller = q => !!q.place('overlay', 'Seller', 'words'), first = rows(p), ticked = first.filter(r => r.on && p.place('overlay', `min-${r.id}`))
   // A mod that is counted in a total stays off on purpose.
-  const never = ticked[0], always = first.find(r => !r.on && /maximum Mana|Physical Damage|Rarity of Items/i.test(r.text))
+  const never = ticked[0], always = first.find(r => !r.on && /maximum Mana|total to Strength|Rarity of Items/i.test(r.text))
   if (!never || !always) throw new NotReached(`no mod to always and one to never tick: ${said(first)}`)
   const number = `min-${never.id}`, box = p.place('overlay', number)
   finds.check('at first the listings have a price and no seller names', p.place('overlay', 'Price', 'words') && !seller(p), names(p))
@@ -37,7 +39,7 @@ const priceCheck = part('price-check-settings', 170, "Range, seller names, the l
   finds.check('the currency is saved', await saved(f, c => coin(c) === 'divine'), show(coin(config(s) ?? { widgets: [{ wmType: 'price-check' }], woke: {} })))
   await p.keep('settings-page')
 
-  await mustCheck(p, ctx, 'ring')
+  await mustCheck(p, ctx, item)
   finds.check('listings come', await search(p), names(p))
   finds.check('each has its seller now', await p.wait(() => seller(p), 2000), p.places('overlay', 'words').map(a => a[0]).slice(-12).join(' | '))
   const now = row(p, never.text), there = now && p.place('overlay', `min-${now.id}`)
@@ -51,7 +53,7 @@ const priceCheck = part('price-check-settings', 170, "Range, seller names, the l
   await tickAlways(p, other, 'Always')
   finds.check('both ticks are saved', await saved(f, c => { const v = Object.values(widget(c, 'price-check').wokeTickPrefs ?? {}); return v.includes('on') && v.includes('off') }), show(widget(config(s), 'price-check')?.wokeTickPrefs))
   const right = async (q, when) => {
-    await mustCheck(q, ctx, 'ring')
+    await mustCheck(q, ctx, item)
     await search(q)
     const [a, n] = [row(q, always.text), row(q, never.text)]
     finds.check(`${when}: the Always mod is ticked`, a?.on === true, said(rows(q)))
@@ -499,7 +501,8 @@ const inMap = part('tips-and-tours/map', 120, "In a map three price checks show 
 export default [
   area('settings-pages', [appLog, performance, essence, newKey]),
   area('settings-check', [priceCheck]),
-  area('settings-switches', [switches]),
+  // The answers are saved ones, so a check may search by itself.
+  area('settings-switches', [switches], { env: { WOKE_NO_SEARCH: undefined } }),
   area('settings-tools', [off]),
   area('settings-maps', [oneSet]),
   area('settings-look', [looking]),
