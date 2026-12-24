@@ -98,6 +98,9 @@ With the game (or the stand-in game) in front and the overlay shut:
 30. PoE 1: an atlas strategy or a build drawn on the game's tree, then the key
     that hides everything, twice: the drawing is gone and stays gone. The
     Challenges card explains "4m ago" on hover.
+31. Dismiss an icon, then copy an item's name from a right-click menu: both notes
+    show. Ctrl + Z brings the icon back and leaves the other note. The same over a
+    price check: the check stays.
 
 A scan that copies the screen sees the dock, as with today's app. The places
 that take the mouse are in `PlayEvent::Areas`, in real pixels.
@@ -144,5 +147,6 @@ app, so their words aren't in it: those need a place read off a picture.
 | 28 | right-click an icon, dismiss for this map, Ctrl + Z | the icon is in `dock where` again |
 | 29 | right-click `grip`, Up, Enter | the page opens Settings on Icon row |
 | 30 | PoE 1: a tree drawn, the hide key twice | a picture shows no lines on the tree |
+| 31 | dismiss an icon, then one more within 5 s; Ctrl + Z twice | a picture shows both notes; the last one dismissed is back first, then the other |
 
 By hand only: 13 to 15 (typing a search, the layout menu, a first start).

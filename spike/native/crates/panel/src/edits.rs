@@ -189,10 +189,18 @@ impl Panel {
 
     /// A short note at the window's foot.
     pub fn say(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) { self.say_with(text, None, cx) }
+    /// When its note with an Undo came up.
+    pub fn undo_since(&self) -> Option<std::time::Instant> { self.undo.as_ref().map(|_| self.note_at) }
+    /// The Undo of its note, by its button or Ctrl + Z.
+    pub fn undo_note(&mut self, cx: &mut Context<Self>) {
+        self.note = None;
+        if let Some(undo) = self.undo.take() { undo(cx) }
+        cx.notify();
+    }
     /// The same with an Undo button, a little longer.
     pub fn say_with(&mut self, text: impl Into<SharedString>, undo: Option<super::ties::Undo>, cx: &mut Context<Self>) {
         let stays = Duration::from_millis(if undo.is_some() { 6000 } else { 2500 });
-        (self.note, self.undo) = (Some(text.into()), undo);
+        (self.note, self.undo, self.note_at) = (Some(text.into()), undo, std::time::Instant::now());
         self.note_gone = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(stays).await;
             let _ = this.update(cx, |this, cx| { (this.note, this.undo) = (None, None); cx.notify() });

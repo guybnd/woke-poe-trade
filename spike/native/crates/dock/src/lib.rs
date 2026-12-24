@@ -111,7 +111,7 @@ pub struct Dock {
     labelled: bool,
     /// Opened with Enter: no word about its key.
     quiet: bool,
-    undo: Option<(SharedString, Vec<Gone>)>,
+    undo: Option<(SharedString, Vec<Gone>, std::time::Instant)>,
     _undo: Option<Task<()>>,
     scroll: ScrollHandle,
     _fields: [Subscription; 2],
@@ -633,7 +633,7 @@ impl Dock {
         let mut gone = vec![];
         self.change(cx, |s| gone = s.remove(ids));
         self.close_popup(cx);
-        self.undo = Some((said.into(), gone));
+        self.undo = Some((said.into(), gone, std::time::Instant::now()));
         self._undo = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(UNDO).await;
             let _ = this.update(cx, |this, cx| { this.undo = None; cx.notify() });
@@ -642,12 +642,14 @@ impl Dock {
     /// The Undo of its note, by its button or Ctrl + Z. False: no note is up.
     pub fn undo_note(&mut self, cx: &mut Context<Self>) -> bool {
         self._undo = None;
-        let Some((_, gone)) = self.undo.take() else { return false };
+        let Some((_, gone, _)) = self.undo.take() else { return false };
         self.change(cx, |s| s.put_back(gone));
         true
     }
+    /// When that note came up.
+    pub fn undo_since(&self) -> Option<std::time::Instant> { self.undo.as_ref().map(|u| u.2) }
     fn undo_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (said, _) = self.undo.as_ref()?;
+        let (said, ..) = self.undo.as_ref()?;
         Some(div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(
             div().id("undo").occlude().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(said.clone())
                 .child(woke_ui::widgets::button("undo-button").child("Undo").on_click(cx.listener(|this, _, _, cx| { this.undo_note(cx); })))).into_any_element())

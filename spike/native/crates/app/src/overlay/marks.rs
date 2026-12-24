@@ -9,7 +9,6 @@ use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
 use woke_core::{GameData, Namespace};
 use woke_net::prices::book::PriceBook;
 use woke_net::prices::units::PriceUnit;
@@ -20,7 +19,7 @@ use woke_ui::theme::*;
 #[derive(Default)]
 pub(super) struct Known { book: Option<Arc<PriceBook>>, unit: PriceUnit, data: Option<Arc<GameData>> }
 
-pub(super) struct Marks { over: Entity<Over>, known: Rc<RefCell<Known>>, /** There's something to draw. */ up: bool, /** The note with a way back: its words. */ undo: Option<SharedString>, _heard: Subscription }
+pub(super) struct Marks { pub(super) over: Entity<Over>, known: Rc<RefCell<Known>>, /** There's something to draw. */ up: bool, _heard: Subscription }
 
 pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Window, cx: &mut Context<Overlay>) -> Marks {
     let known = Rc::<RefCell<Known>>::default();
@@ -40,13 +39,13 @@ pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Win
         tip: Rc::new(move |name| Some(Rc::new(woke_panel::by_name::name_tip(tips.borrow().data.as_ref()?, name)) as woke_over::ItemTip)),
         file: Arc::new(|name| std::fs::read_to_string(crate::paths::data().join("data").join(name)).ok()),
     }, cx));
-    let _heard = cx.subscribe_in(&over, window, |this: &mut Overlay, _, e: &OverEvent, w, cx| match e {
+    let _heard = cx.subscribe_in(&over, window, |this: &mut Overlay, _, e: &OverEvent, _, cx| match e {
         OverEvent::Shows(on) => { this.marks.up = *on; this.on_screen(); cx.notify() }
         OverEvent::Settings => { this.save_settings(); this.tools.read(cx).told() }
-        OverEvent::Say { text, undo } => { let text = SharedString::from(text.clone()); this.marks.undo = undo.then(|| text.clone()); this.note(text, w, cx) }
-        OverEvent::Failed(why) => { this.say(format!("scan: {why}")); this.note(why.clone(), w, cx) }
+        OverEvent::Say { text, undo } => this.scan_note(text.clone(), *undo, cx),
+        OverEvent::Failed(why) => { this.say(format!("scan: {why}")); this.note(why.clone(), cx) }
     });
-    Marks { over, known, up: false, undo: None, _heard }
+    Marks { over, known, up: false, _heard }
 }
 
 impl Overlay {
@@ -65,41 +64,6 @@ impl Overlay {
         };
         self.marks.over.update(cx, |o, cx| o.known(cx));
     }
-    /// The way back on a note that has one.
-    pub(super) fn marks_undo(&self, note: &SharedString, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        (self.marks.undo.as_ref() == Some(note)).then(|| woke_ui::widgets::button("marks-undo").child("Undo").on_click(cx.listener(|this, _, _, cx| { this.press_undo(cx); })))
-    }
-    /// The Undo of the note that is up, by its button or Ctrl + Z. False: it has none.
-    /// Only the note goes: a price check under it stays.
-    pub(super) fn press_undo(&mut self, cx: &mut Context<Self>) -> bool {
-        let words = match (&self.aside, &self.open) { (Some(t), _) => t.clone(), (None, Some(Open { shown: Shown::Note(t), .. })) => t.clone(), _ => return false };
-        if self.marks.undo.take_if(|t| *t == words).is_some() { self.marks.over.update(cx, |o, cx| o.undo(cx)) }
-        // In the game the mouse and the keys are the game's.
-        else if !self.active { return false }
-        else if let Some(back) = self.undo.take() { if let Some(f) = &self.filter { f.update(cx, |f, cx| f.undo_switch(back, cx)) } }
-        else if let Some(n) = self.page_undo.take() { self.tools.read(cx).to_dock(&serde_json::json!({ "do": "note-undo", "arg": n.to_string() })) }
-        else { return false }
-        self.end_note(cx);
-        true
-    }
-    /// A note of the page while it is off screen; a number 0 ends it, the page shows its own again.
-    /// The row over the game has it while you play, else it stands where ours do.
-    pub(super) fn page_note(&mut self, note: &Value, window: &mut Window, cx: &mut Context<Self>) {
-        self.play.icons.update(cx, |p, cx| p.note(if self.active { &Value::Null } else { note }, cx));
-        let text = note["text"].as_str().unwrap_or_default();
-        if !text.is_empty() { self.say(format!("note: {text}")) }
-        if !text.is_empty() && self.active {
-            self.note_for(text.to_owned(), Duration::from_millis(note["ms"].as_u64().unwrap_or(5000)), window, cx);
-            self.page_undo = note["n"].as_u64().filter(|_| note["undo"] == true);
-            self.page_noted = Some(self.noted);
-        } else if text.is_empty() && self.page_noted.take() == Some(self.noted) { self.end_note(cx) }
-        self.playing(cx);
-    }
-    pub(super) fn page_undo_button(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        // In the game the mouse is the game's.
-        self.page_undo.filter(|_| self.active)?;
-        Some(woke_ui::widgets::button("page-undo").occlude().child("Undo").children(woke_ui::places::spot("button undo")).on_click(cx.listener(|this, _, _, cx| { this.press_undo(cx); })))
-    }
     pub(super) fn marks_clear(&self, cx: &mut Context<Self>) {
         self.marks_know(cx);
         self.marks.over.update(cx, |o, cx| o.clear(cx));
@@ -116,10 +80,9 @@ impl Overlay {
             Open { shown: Shown::Window(_), .. } => "a price check",
             Open { shown: Shown::Card { .. }, .. } => "a price card",
             Open { shown: Shown::Rule { .. }, .. } => "a filter card",
-            Open { shown: Shown::Note(_), .. } => "a note",
             Open { shown: Shown::Ready, .. } => "the ready note",
         });
-        let rest = [(self.active, "the open overlay"), (self.aside.is_some(), "a note over a check"), (self.hidden, "hide all"), (self.marks.up, "marks"), (self.kept.seen, "a kept tooltip"), (self.notices.keys, "log keys"), (self.notices.left_open.on, "settings left open"), (self.rig_up(), "rig"), (self.play.seen, "dock")];
+        let rest = [(self.active, "the open overlay"), (self.hidden, "hide all"), (self.marks.up, "marks"), (self.kept.seen, "a kept tooltip"), (self.notices.keys, "log keys"), (self.notices.left_open.on, "settings left open"), (self.rig_up(), "rig"), (self.play.seen, "dock")];
         let all: Vec<&str> = open.into_iter().chain(rest.into_iter().filter(|r| r.0).map(|r| r.1)).collect();
         let now = if all.is_empty() { "nothing".into() } else { all.join(", ") };
         if *self.holding.borrow() == now { return }

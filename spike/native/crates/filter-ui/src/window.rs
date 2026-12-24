@@ -43,6 +43,7 @@ pub struct Editor {
     /// The keyboard was in here at the last draw.
     had: bool,
     toast: Option<(SharedString, Option<Undo>)>,
+    toast_at: std::time::Instant,
     toasts: usize,
     _subs: Vec<Subscription>,
 }
@@ -86,7 +87,7 @@ impl Editor {
         let lost = cx.on_focus_lost(window, |this: &mut Self, window, cx| if std::mem::take(&mut this.had) { window.focus(&this.focus, cx) });
         let subs = subs.into_iter().chain([lost]).collect();
         let finder = cx.new(|cx| Finder::new(&p, &find, window, cx));
-        Editor { p, pages: HashMap::new(), ask, share, tour, find, finder, focus: cx.focus_handle(), had: false, toast: None, toasts: 0, _subs: subs }
+        Editor { p, pages: HashMap::new(), ask, share, tour, find, finder, focus: cx.focus_handle(), had: false, toast: None, toast_at: std::time::Instant::now(), toasts: 0, _subs: subs }
     }
     pub fn filter(&self) -> &Entity<Filter> { &self.p.filter }
     pub fn search_box(&self) -> &Entity<Field> { &self.find }
@@ -120,7 +121,7 @@ impl Editor {
     /// Shows the steps for a new file, as after its first save.
     pub fn show_new_file(&mut self, cx: &mut Context<Self>) { self.p.filter.update(cx, |f, cx| f.show_new_file(cx)) }
     fn say(&mut self, t: SharedString, undo: Option<Undo>, cx: &mut Context<Self>) {
-        self.toast = Some((t, undo));
+        (self.toast, self.toast_at) = (Some((t, undo)), std::time::Instant::now());
         self.toasts += 1;
         let mine = self.toasts;
         cx.spawn(async move |this, cx| {
@@ -146,10 +147,18 @@ impl Editor {
         if !m.control || m.alt || typing(window) { return false }
         match (k, m.shift) {
             // The note's own Undo knows more: it brings the Strictness back too.
-            ("z", false) => match self.toast.take_if(|t| t.1.is_some()) { Some((_, Some(undo))) => self.take_back(&undo, cx), _ => self.p.filter.update(cx, |f, cx| f.undo(cx)) },
+            ("z", false) => if !self.undo_note(cx) { self.p.filter.update(cx, |f, cx| f.undo(cx)) },
             ("z", true) | ("y", _) => self.p.filter.update(cx, |f, cx| f.redo(cx)),
             _ => return false,
         }
+        true
+    }
+    /// When its note with an Undo came up.
+    pub fn undo_since(&self) -> Option<std::time::Instant> { self.toast.as_ref().filter(|t| t.1.is_some()).map(|_| self.toast_at) }
+    /// The Undo of its note. False: none is up.
+    pub fn undo_note(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some((_, Some(undo))) = self.toast.take_if(|t| t.1.is_some()) else { return false };
+        self.take_back(&undo, cx);
         true
     }
     fn take_back(&mut self, undo: &Undo, cx: &mut Context<Self>) {
