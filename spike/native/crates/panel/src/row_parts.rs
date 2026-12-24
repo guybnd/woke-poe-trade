@@ -12,43 +12,40 @@ use woke_core::parser::stats::RollGeneration;
 use woke_net::prices::book::Query;
 use woke_net::prices::units::{CurrencyValue, display_rounding};
 use woke_price::actions::can_exclude;
-use woke_price::hints::{Hints, MOD_KEYS};
 use woke_price::look::order::Line;
 use woke_price::look::unknown;
 use woke_price::*;
 use woke_ui::text_input::show_number;
 use woke_ui::look;
 use woke_ui::theme::*;
+use woke_ui::tips;
 use woke_ui::widgets::{chip, item_picture, picture, tip};
 
 /// The anointments' oils: their pictures, and what they cost together.
 pub(crate) type Oils = HashMap<Vec<String>, (Vec<String>, Option<CurrencyValue>)>;
 
-/// The tip at the list's foot, in this window.
+/// The tip at the list's foot, as today's app calls it (stat-actions.ts).
+const MOD_KEYS: &str = "price-check-mod-keys";
+/// It, in this window.
 #[derive(Default, Clone, Copy, PartialEq)]
 pub(crate) enum TipLine { #[default] Unasked, On, Off }
 
 const ORANGE: gpui::Rgba = c(0xf6ad55);
 
 impl Panel {
-    fn hints(&self) -> Hints {
-        // Beside the games' folders: both share the tips.
-        let kept = self.kit.kept();
-        Hints::at(kept.parent().unwrap_or(kept).join("hints.json"))
-    }
     /// The player did what the tip says, or closed it.
     pub(crate) fn retire_tip(&mut self) {
         // A window with no market is only there to warm up.
         if self.tip_line == TipLine::Off || self.market.is_none() { return }
         self.tip_line = TipLine::Off;
-        self.hints().retire(MOD_KEYS);
+        tips::retire(MOD_KEYS);
     }
     /// Ctrl + click a mod, Alt + click, right-click. Counted once for each window opened.
     pub(crate) fn tip_line(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let rows: Vec<&FilterOrGroup> = self.layout.lines.iter().filter_map(|l| match l { Line::Row { at, .. } => self.stats().get(*at), _ => None }).collect();
         if rows.len() < 2 || self.tour.is_up() || self.market.is_none() { return None }
         let excludable = rows.iter().any(|r| matches!(r, FilterOrGroup::Row(f) if can_exclude(f)));
-        if self.tip_line == TipLine::Unasked { self.tip_line = if self.hints().take(MOD_KEYS) { TipLine::On } else { TipLine::Off } }
+        if self.tip_line == TipLine::Unasked { self.tip_line = if tips::take(MOD_KEYS, 3) { TipLine::On } else { TipLine::Off } }
         if self.tip_line == TipLine::Off { return None }
         let keys = |keys: &[&'static str]| div().flex().gap(px(3.)).mx(px(1.)).children(keys.iter().map(|k| key_cap(*k)).collect::<Vec<_>>()).into_any_element();
         let mut line = vec![keys(&["Ctrl", "Click"])];

@@ -63,10 +63,14 @@ pub fn disk(game: Game) -> Disk {
     Disk::for_game(&kept, own, woke_setup::windows::places().documents.join("My Games").join(woke_setup::game::folder(two)))
 }
 pub fn editor(filter: Entity<Filter>, window: &mut Window, cx: &mut App) -> Entity<Editor> {
-    cx.new(|cx| Editor::new(filter, IN_GAME.then(|| Rc::new(reload) as ui::Reload), window, cx))
+    let reload = reload(&filter, cx);
+    cx.new(|cx| Editor::new(filter, reload, window, cx))
 }
 /// The Alt+F card, with the editor's own reload.
-pub fn card(filter: Entity<Filter>, cx: &mut App) -> Entity<ui::ItemCard> { cx.new(|cx| ui::ItemCard::new(filter, IN_GAME.then(|| Rc::new(reload) as ui::Reload), cx)) }
+pub fn card(filter: Entity<Filter>, cx: &mut App) -> Entity<ui::ItemCard> {
+    let reload = reload(&filter, cx);
+    cx.new(|cx| ui::ItemCard::new(filter, reload, cx))
+}
 pub fn filter(public: PathBuf, game: Game, data: Option<Arc<GameData>>, cx: &mut App) -> Entity<Filter> {
     ui::app_version(env!("CARGO_PKG_VERSION"));
     Filter::open(public, disk(game), game_of(game), data, Default::default(), cx)
@@ -76,8 +80,17 @@ pub fn filter(public: PathBuf, game: Game, data: Option<Arc<GameData>>, cx: &mut
 /// (`Disk::for_game`), and the game's config is read into `Filter::game_uses`.
 pub const IN_GAME: bool = false;
 pub fn reload_line(file: &str) -> String { format!("/itemfilter {}", file.strip_suffix(".filter").unwrap_or(file)) }
-/// Types it in the game's chat, once a click.
-fn reload(file: &str, _: &mut App) { crate::platform::send(crate::platform::Cmd::Chat { text: reload_line(file), idle: true }) }
+/// Types it in the game's chat, once a click. What the file holds goes with it: one
+/// saved again is reloaded however soon that follows.
+fn reload(filter: &Entity<Filter>, cx: &App) -> Option<ui::Reload> {
+    let folder = filter.read(cx).disk().filters();
+    IN_GAME.then(|| Rc::new(move |file: &str, _: &mut App| {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut h = DefaultHasher::new();
+        std::fs::read(folder.join(file)).unwrap_or_default().hash(&mut h);
+        crate::platform::send_chat(&reload_line(file), Some(h.finish().to_string()));
+    }) as ui::Reload)
+}
 
 /// Memory this program uses now, in MB.
 fn memory() -> f64 {

@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use woke_setup::{Desk, Game, Places, Setup, import};
+use woke_setup::{Desk, Game, Places, Setup, import, takeover};
 
 struct Folder(PathBuf);
 impl Folder {
@@ -340,4 +340,83 @@ fn while_the_other_app_saves() {
     }
     stop.store(true, std::sync::atomic::Ordering::Relaxed);
     saver.join().unwrap();
+}
+
+/// Starts the app on `kept`: what it says, and whether something came over.
+fn start(kept: &Folder, from: Option<&Path>) -> Option<bool> {
+    takeover::at_start(&app(kept), &kept.0, || from.map(Path::to_path_buf)).map(|(_, over)| over)
+}
+
+#[test]
+fn a_failed_takeover_is_offered_and_never_repeats_by_itself() {
+    let (from, text) = player("again");
+    let _ = std::fs::remove_dir_all(from.0.join("Local Storage"));
+    from.put("apt-data/config.json", "{\"widgets\":[");
+    let kept = Folder::new("again-kept");
+    let before = from.all();
+    assert_eq!(start(&kept, Some(&from.0)), Some(false));
+    let p = takeover::problem(&kept.0).unwrap();
+    assert!(p.why.starts_with("The settings file there is damaged.") && !p.partly && !p.closed);
+    // Not by itself, whether or not something was saved here since.
+    assert_eq!(start(&kept, Some(&from.0)), None);
+    kept.put("apt-data/config.json", "{\"widgets\":[],\"mine\":1}");
+    assert_eq!(start(&kept, Some(&from.0)), None);
+    takeover::close(&kept.0);
+    assert!(takeover::problem(&kept.0).unwrap().closed);
+    // Asked for: once, and it fails again.
+    takeover::ask(&kept.0);
+    assert_eq!(start(&kept, Some(&from.0)), Some(false));
+    assert!(!takeover::problem(&kept.0).unwrap().closed);
+    assert_eq!(start(&kept, Some(&from.0)), None);
+    // Asked for, and the app breaks halfway: the ask is used up before the try.
+    takeover::ask(&kept.0);
+    let a = app(&kept);
+    let broke = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| takeover::at_start(&a, &kept.0, || panic!("made up"))));
+    assert!(broke.is_err());
+    assert_eq!(start(&kept, Some(&from.0)), None);
+    assert!(takeover::problem(&kept.0).is_some());
+    assert_eq!(from.all(), before);
+    // Its folder is gone meanwhile.
+    takeover::ask(&kept.0);
+    assert_eq!(start(&kept, None), Some(false));
+    // Repaired there: it comes over, and what was here is kept aside.
+    from.put("apt-data/config.json", &text);
+    let before = from.all();
+    takeover::ask(&kept.0);
+    assert_eq!(start(&kept, Some(&from.0)), Some(true));
+    assert_eq!((kept.text("apt-data/config.json").unwrap(), takeover::problem(&kept.0)), (text, None));
+    assert!(kept.all().iter().any(|(n, _)| n.starts_with("before-import-") && n.ends_with("apt-data/config.json")), "{:?}", kept.names());
+    assert_eq!(start(&kept, Some(&from.0)), None);
+    takeover::ask(&kept.0);
+    assert_eq!((start(&kept, Some(&from.0)), from.all()), (None, before));
+}
+
+#[test]
+fn a_takeover_that_left_something_is_offered_too() {
+    // This made-up storage isn't one.
+    let (from, _) = player("partly");
+    let kept = Folder::new("partly-kept");
+    assert_eq!(start(&kept, Some(&from.0)), Some(true));
+    assert!(takeover::problem(&kept.0).unwrap().partly);
+    // A new player has nothing to hear about.
+    let new = Folder::new("partly-new");
+    assert_eq!((start(&new, None), takeover::problem(&new.0)), (None, None));
+}
+
+#[test]
+fn whose_settings_come_over() {
+    let d = Folder::new("whose");
+    let (own, old) = (d.0.join("woke-poe-trade"), d.0.join("awakened-poe-trade"));
+    let config = |v: u32| json!({ "configVersion": v, "widgets": [] }).to_string();
+    assert_eq!(takeover::source(&d.0), None);
+    // Awakened PoE Trade's, once they are as new as this app reads.
+    d.put("awakened-poe-trade/apt-data/config.json", config(17));
+    assert_eq!(takeover::source(&d.0), None);
+    d.put("awakened-poe-trade/apt-data/config.json", config(18));
+    assert_eq!(takeover::source(&d.0), Some(old));
+    // Its own that broke: not older ones instead.
+    d.put("woke-poe-trade/apt-data/config.broken-1.json", "{");
+    assert_eq!(takeover::source(&d.0), Some(own.clone()));
+    d.put("woke-poe-trade/apt-data/config.json", config(18));
+    assert_eq!(takeover::source(&d.0), Some(own));
 }

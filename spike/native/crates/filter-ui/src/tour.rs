@@ -3,7 +3,7 @@
 use crate::look::*;
 use crate::nav::{Loot, Tab};
 use crate::pages::PageCx;
-use crate::parts::bits::{control, ghost, icon_button};
+use crate::parts::bits::{control, ghost, icon_button, keys};
 use crate::parts::label::label;
 use gpui::{AnyElement, App, Bounds, Context, Global, Pixels, Size, Window, canvas, div, point, prelude::*, px, size};
 use std::collections::HashMap;
@@ -209,7 +209,7 @@ impl Tour {
             let picture = match t.picture {
                 Picture::Steps => Some(div().children((1..=5u8).map(|s| label(STEP_NAMES[s as usize], &look::full(s, cat, c, None, None, false), 0.5, false).flex_none()))),
                 Picture::Mode => Some(div().child(control(("mode", i)).child(div().size(px(7.)).rounded_full().bg(GOLD)).child("By price estimate").child(icon('\u{f0d7}', XS)))),
-                Picture::Keys => Some(div().child(keys("Alt + F")).child(div().text_color(FAINT).child("then")).child(keys("Ctrl + Z"))),
+                Picture::Keys => Some(div().child(keys(f.hotkey("sampleHotkey").unwrap_or("Alt + F"))).child(div().text_color(FAINT).child("then")).child(keys("Ctrl + Z"))),
                 Picture::None => None,
             };
             // The Alt+F card isn't always there to open.
@@ -233,10 +233,6 @@ impl Tour {
             .border_color(if lit || self.help { ACCENT } else { LINE_STRONG }).text_color(if lit || self.help { ACCENT } else { DIM }).hover(|s| s.text_color(FG))
             .when(lit, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT_SOFT, false)])).on_click(cx.listener(|this, _, _, cx| this.toggle_help(cx))).into_any_element()
     }
-}
-/// Key caps: "Alt + F".
-fn keys(all: &'static str) -> impl IntoElement {
-    div().flex().items_center().gap(px(2.)).children(all.split(" + ").map(|k| div().px(px(4.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).bg(WELL).num(XS).child(k)))
 }
 impl Render for Tour {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

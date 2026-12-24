@@ -5,7 +5,8 @@ use crate::pages::PageCx;
 use crate::parts::bits::{Spot, ghost, info};
 use crate::parts::on;
 use crate::parts::popup::{Entry, item, menu};
-use gpui::{AnyElement, App, Context, Window, div, prelude::*, px};
+use crate::model::Filter;
+use gpui::{AnyElement, App, Context, Div, Entity, Stateful, Window, div, prelude::*, px};
 use woke_loot::LEVEL_NAMES;
 use crate::look::*;
 use woke_ui::widgets::{button, tip};
@@ -18,10 +19,15 @@ impl Render for Changes {
         let more = self.0.len().saturating_sub(12);
         div().flex().flex_col().w(px(320.)).gap(px(1.)).px(px(8.)).py(px(6.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(2.)).num(SM).text_color(FG)
             .child(div().text_color(DIM).child("Since your last save")).children(self.0.iter().take(12).cloned().map(|l| div().truncate().child(l)))
-            .when(more > 0, |d| d.child(div().text_color(FAINT).child(format!("…{more} more in History"))))
+            .when(more > 0, |d| d.child(div().text_color(FAINT).child(format!("…and {more} more. Click for all of them"))))
     }
 }
 
+/// Opens where the filters are.
+pub fn folder(filter: &Entity<Filter>, cx: &App) -> Stateful<Div> {
+    let (dir, in_game) = { let f = filter.read(cx); (f.folder(), f.disk_in_game()) };
+    ghost("folder").child(icon('\u{f07c}', SM)).on_click(move |_, _, cx| { if !in_game { let _ = std::fs::create_dir_all(&dir); } cx.reveal_path(&dir) })
+}
 pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     let f = p.filter.read(cx);
     let changes = f.unsaved();
@@ -35,14 +41,17 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
     } else { div() };
     let copied = f.copied.as_ref().map(|x| format!("Saved {}, {}{}", x.name, LEVEL_NAMES[x.level], if x.no_start { " · League start: not included" } else { "" }));
     let saved = f.last_save().is_some();
-    let file = div().flex().min_w_0().items_center().text_color(DIM).child(div().id("file").truncate().child(f.file()).tooltip(tip("The file Save writes"))).when(!dirty && saved, |d| d.child(" · saved"));
+    let file = div().flex().min_w_0().items_center().text_color(DIM).child(div().id("file").truncate().child(f.file()).tooltip(tip("The file Save writes"))).map(|d| if dirty { d } else if f.waits_for_reload() {
+        let how = if f.new_file_steps().is_some() { "To use it, in Options › Game, press Reload next to Item Filter, then press Reload now" } else { "Press Reload now to use it" };
+        d.child(div().id("waits").flex_none().whitespace_nowrap().child(" · not in game yet").tooltip(tip(how)))
+    } else if saved { d.child(" · saved") } else { d });
     let undo = f.undo_label().map(|l| {
         let filter = p.filter.clone();
         ghost("undo").child(icon('\u{f0e2}', XS)).child("Undo").child(div().max_w(px(224.)).truncate().opacity(0.75).child(l.to_string())).child(div().num(XS).text_color(FAINT).child("Ctrl Z"))
             .tooltip(tip(format!("Undo: {l} (Ctrl + Z)"))).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.undo(cx)))
     });
     let discard = (dirty && saved).then(|| { let filter = p.filter.clone(); ghost("discard").text_color(DOWN).child("Discard").tooltip(tip("Back to what your last save wrote; Undo brings it all back")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.discard(cx))) });
-    let folder = { let (dir, in_game) = (f.folder(), f.disk_in_game()); ghost("folder").child(icon('\u{f07c}', SM)).tooltip(tip("Open the filter folder")).on_click(move |_, _, cx| { if !in_game { let _ = std::fs::create_dir_all(&dir); } cx.reveal_path(&dir) }) };
+    let folder = folder(&p.filter, cx).tooltip(tip("Open the filter folder"));
     let spot = Spot::default();
     let offline = {
         let (popups, filter, at) = (p.popups.clone(), p.filter.clone(), spot.clone());

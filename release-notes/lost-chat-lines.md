@@ -1,0 +1,1 @@
+- **Chat lines and stash searches:** two different ones clicked right after each other, such as two bulk whispers, no longer cancel each other out, and a double click still sends once. One the game never got now says so on screen. In **Trades**, a step whose message got lost is no longer ticked when a later one goes out.

@@ -77,7 +77,7 @@ impl Focusable for Field {
 
 impl Field {
     pub fn new(placeholder: impl Into<SharedString>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let focus = cx.focus_handle();
+        let focus = cx.focus_handle().tab_index(0).tab_stop(true);
         let on = cx.on_focus(&focus, window, |_, _, cx| { cx.emit(FieldEvent::Focus); cx.notify() });
         let off = cx.on_blur(&focus, window, |this: &mut Self, _, cx| {
             this.selecting = false;

@@ -3,6 +3,7 @@
 use crate::drops::Shown;
 use crate::nav::{Focus, Gear, Loot, Tab};
 use crate::pages::PageCx;
+use crate::pages::levelling::tile_of;
 use gpui::App;
 use woke_loot::cats::Kind;
 use woke_loot::doc::Cond;
@@ -36,7 +37,10 @@ pub fn open_rule(p: &PageCx, s: &Shown, cx: &mut App) {
     let (mut kind, mut tier): (Str, Str) = (s.kind.clone(), s.tier.clone());
     // An item's own rule belongs to the rule it was made from.
     if let Some(e) = s.edit.and_then(|id| f.cfg.edits.iter().find(|e| e.id == id)) && let What::Item { tier: t, .. } = &e.what { (kind, tier) = (e.rule.clone(), t.clone()) }
-    if s.levelling || matches!(&*kind, "woke->levelling" | "woke->build") { return p.nav.update(cx, |n, cx| n.go(Tab::Loot, Some(Loot::Levelling), cx)) }
+    if s.levelling || matches!(&*kind, "woke->levelling" | "woke->build") {
+        let tile = s.drop.facts.item_class.as_ref().filter(|_| &*kind != "woke->build").and_then(|c| tile_of(f, c));
+        return p.nav.update(cx, |n, cx| { n.go(Tab::Loot, Some(Loot::Levelling), cx); n.focus = tile })
+    }
     if kind == own_rules::TYPE { return p.nav.update(cx, |n, cx| n.go(Tab::Loot, Some(Loot::OwnRules), cx)) }
     if kind == label_look::TYPE { return p.nav.update(cx, |n, cx| n.go(Tab::Style, None, cx)) }
     if &*kind == weight_settings::TYPE {

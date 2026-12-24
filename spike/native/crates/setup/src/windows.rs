@@ -91,3 +91,7 @@ pub fn places() -> Places {
 pub fn todays_folder() -> Option<PathBuf> {
     known(&FOLDERID_RoamingAppData).map(|d| crate::desk::todays_folder(&d))
 }
+/// The one the first start takes over.
+pub fn source() -> Option<PathBuf> {
+    known(&FOLDERID_RoamingAppData).and_then(|d| crate::takeover::source(&d))
+}

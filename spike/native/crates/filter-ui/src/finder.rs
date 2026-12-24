@@ -7,6 +7,7 @@ use crate::model::Filter;
 use crate::nav::{Nav, Tab};
 use crate::pages::PageCx;
 use crate::parts::bits::NONE;
+use woke_ui::widgets::tip;
 use crate::parts::item::{name_tip, picture};
 use crate::parts::label::label;
 use crate::parts::search::search;
@@ -149,11 +150,11 @@ impl Finder {
 }
 /// Goes to a rule's page; the search is done.
 pub fn go(n: &mut Nav, to: Place, cx: &mut Context<Nav>) {
-    n.search("".into(), cx);
     match to {
         Place::Tab(t) => if n.tab != t { n.go(t, None, cx) },
         Place::Loot(l, at) => { n.focus = at; if (n.tab, n.loot) == (Tab::Loot, l) { cx.notify() } else { n.go(Tab::Loot, Some(l), cx) } }
     }
+    n.search("".into(), cx);
 }
 
 impl Render for Finder {
@@ -180,6 +181,7 @@ impl Render for Finder {
         let list = showing.then(|| deferred(div().id("found").occlude().absolute().top(px(26.)).left_0().w(px(416.)).max_h(px(480.)).overflow_y_scroll().on_scroll(cx.listener(|this, _, _, cx| if !this.all { this.all = true; cx.notify() })).flex().flex_col().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(PANEL_SOLID)
             .shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.5), false)]).on_mouse_down(gpui::MouseButton::Left, |_, w, _| w.prevent_default()).children(chips).children(lines)
             .when(!any, |d| d.child(div().px(px(6.)).py(px(4.)).num(XS).text_color(FAINT).child(format!("No item matches \"{typed}\". A rare's name is random: search its base, or copy it in game (Ctrl + C) and paste it here."))))).with_priority(5));
-        div().relative().flex_none().capture_action(cx.listener(|this, _: &Paste, _, cx| this.paste(cx))).on_key_down(cx.listener(Self::key)).child(search(&self.field, 304., window, cx)).children(list)
+        div().id("find").relative().flex_none().when_some(self.p.filter.read(cx).hotkey("sampleHotkey").filter(|_| !showing), |d, k| d.tooltip(tip(format!("In game, hover an item and press {k} to find its rule: inventory, stash or ground labels. Hold Alt for items your filter hides."))))
+            .capture_action(cx.listener(|this, _: &Paste, _, cx| this.paste(cx))).on_key_down(cx.listener(Self::key)).child(search(&self.field, 304., window, cx)).children(list)
     }
 }

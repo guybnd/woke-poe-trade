@@ -36,7 +36,7 @@ impl Menu {
     }
 }
 impl MenuTies for Menu {
-    fn stash(&self, name: &str) { platform::send(Cmd::StashSearch(Value::from(name).to_string())) }
+    fn stash(&self, name: &str) { platform::search_stash(&Value::from(name).to_string()) }
     fn search_keys(&self) -> Option<String> {
         let s = self.settings.borrow();
         let w = s.widget(SEARCH);

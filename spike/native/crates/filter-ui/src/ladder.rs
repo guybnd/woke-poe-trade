@@ -3,7 +3,7 @@
 use crate::look::*;
 use crate::model::Filter;
 use crate::pages::PageCx;
-use crate::parts::bits::{info, toggle};
+use crate::parts::bits::{info, keys, toggle};
 use crate::parts::choose::choose;
 use crate::parts::on;
 use gpui::{AnyElement, App, Entity, SharedString, Window, div, prelude::*, px, relative};
@@ -80,6 +80,8 @@ pub fn maps(p: &PageCx, window: &mut Window, cx: &mut App) -> (AnyElement, Optio
     let open = window.use_keyed_state("maps-open", cx, |_, _| false);
     let (is_open, f) = (*open.read(cx), p.filter.read(cx));
     let (a, poe2) = (f.auto(), f.poe2());
+    let (looser, stricter) = (f.hotkey("looserHotkey").map(str::to_owned), f.hotkey("stricterHotkey").map(str::to_owned));
+    let has = (looser.is_some(), stricter.is_some());
     let chip = div().id("maps").flex().flex_none().items_center().gap(px(4.)).px(px(7.)).py(px(1.)).border_1().rounded(px(2.)).bg(PANEL_2).num(XS).cursor_pointer().whitespace_nowrap()
         .border_color(if a.on { ACCENT } else { LINE }).text_color(if a.on { FG } else { DIM }).hover(|s| s.text_color(FG)).child(icon('\u{f2f1}', XS)).child("Maps")
         .when(a.on && a.paused, |d| d.child(div().text_color(WARN).child("paused")))
@@ -99,9 +101,11 @@ pub fn maps(p: &PageCx, window: &mut Window, cx: &mut App) -> (AnyElement, Optio
             .child(div().flex().num(XS).text_color(DIM).child(a.label(i, poe2)).child(div().text_color(FAINT).child(format!(" · area {}+", s.from))))
             .child(choose(format!("ladder-{i}"), &s.level, levels.clone(), &p.popups, pick).w_full())
     });
+    let in_game = (looser.is_some() || stricter.is_some()).then(|| div().flex().items_center().gap(px(8.)).num(XS).text_color(DIM).child("Step in game:")
+        .children(looser.map(|k| keys(&k))).when(has.0, |d| d.child("looser")).children(stricter.map(|k| keys(&k))).when(has.1, |d| d.child("stricter")));
     let fold = div().flex().flex_col().gap(px(6.)).w(relative(1.)).px(px(8.)).py(px(6.)).bg(PANEL_2).rounded(px(2.))
         .child(div().flex().items_center().gap(px(8.)).child(toggle("follow", a.on, format!("Follow my last {RECENT_MAPS} maps"), follow)).child(info("follow-info", FOLLOW)).child(div().flex_1()).children(resume))
-        .child(div().flex().gap(px(8.)).children(steps.collect::<Vec<_>>()));
+        .child(div().flex().gap(px(8.)).children(steps.collect::<Vec<_>>())).children(in_game);
     (chip.into_any_element(), Some(fold.into_any_element()))
 }
 

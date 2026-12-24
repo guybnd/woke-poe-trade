@@ -41,9 +41,8 @@ pub struct Kit {
     pools: OnceLock<Option<Pools>>,
     /// The gear of the PoB build in use.
     build: Mutex<Option<BuildGear>>,
-    /// The unit prices show in, and its file.
+    /// The unit prices show in.
     unit: Mutex<PriceUnit>,
-    kept: PathBuf,
     /// What the player chose in Settings for every check.
     player: Mutex<Choices>,
     pub(crate) folds: Folds,
@@ -55,11 +54,10 @@ impl Kit {
         Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::default(), files: files.into(), add: Default::default(), pools: OnceLock::new(), build: Mutex::default(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
             player: Mutex::new(Choices::read(&serde_json::Value::Null, false)),
             folds: Folds::open(kept),
-            unit: Mutex::default(), kept: kept.into() }
+            unit: Mutex::default() }
     }
-    /// The app's `data` folder, and this game's kept settings.
+    /// The app's `data` folder.
     pub(crate) fn files(&self) -> &Path { &self.files }
-    pub(crate) fn kept(&self) -> &Path { &self.kept }
     pub fn unit(&self) -> PriceUnit { *self.unit.lock().unwrap_or_else(|e| e.into_inner()) }
     /// "Prices in", as the settings have it. The overlay keeps a new pick there (`PanelEvent::Unit`).
     pub fn set_unit(&self, unit: PriceUnit) { *self.unit.lock().unwrap_or_else(|e| e.into_inner()) = unit }
