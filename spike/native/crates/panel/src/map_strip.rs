@@ -146,7 +146,7 @@ impl Panel {
         let name: String = field.read(cx).text().trim().chars().take(24).collect();
         if name.is_empty() { cx.notify(); return }
         let kit = self.kit.clone();
-        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+        let ms = woke_base::time::now_ms() as u64;
         kit.maps.change(|set| self.strip_edit(|s, at| s.save(at, set, &name, ms)));
         self.changed(cx);
     }

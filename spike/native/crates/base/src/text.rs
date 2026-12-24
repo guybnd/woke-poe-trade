@@ -1,0 +1,125 @@
+//! Text as JavaScript and today's app have it.
+
+/// JavaScript's whitespace (`\s`, `trim`).
+pub fn is_space(c: char) -> bool { (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}' }
+/// `s.trim()`.
+pub fn trim(s: &str) -> &str { s.trim_matches(is_space) }
+
+/// `s.length`: UTF-16 units.
+pub fn utf16(s: &str) -> usize { s.encode_utf16().count() }
+/// `s.slice(0, n)`, but never half an emoji.
+pub fn cut(s: &str, n: usize) -> &str {
+    let mut left = n;
+    let end = s.char_indices().find(|(_, c)| {
+        let wide = c.len_utf16();
+        let over = wide > left;
+        left = left.saturating_sub(wide);
+        over
+    });
+    end.map_or(s, |(i, _)| &s[..i])
+}
+/// The first letter large, the rest as it is.
+pub fn capital(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+}
+/// A file's bytes as text, as Node reads them: what isn't UTF-8 becomes the replacement character.
+pub fn lossy(bytes: Vec<u8>) -> String { String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()) }
+
+/// A league or an id as a file name: short words with spaces.
+pub fn safe_name(s: &str) -> String {
+    let mut name = String::new();
+    'all: for c in s.chars() {
+        let ok = c.is_ascii_alphanumeric() || matches!(c, '_' | ' ' | '.' | '-');
+        for _ in 0..if ok { 1 } else { c.len_utf16() } {
+            if name.len() == 80 { break 'all }
+            name.push(if ok { c } else { '_' });
+        }
+    }
+    // "." and ".." would point at the folder itself or the one above it.
+    if name.chars().all(|c| c == '.') { "_".into() } else { name }
+}
+
+/// JavaScript cuts text between the two halves of an emoji without a word, and
+/// writes the half as "\ud83d" in JSON, which serde refuses: "\ufffd" here.
+pub fn halves_out(json: &str) -> String {
+    let b = json.as_bytes();
+    let code = |at: usize| -> Option<u32> {
+        if b.get(at..at + 2)? != b"\\u" { return None }
+        u32::from_str_radix(json.get(at + 2..at + 6)?, 16).ok()
+    };
+    let (mut out, mut from, mut i) = (String::with_capacity(json.len()), 0, 0);
+    while i < b.len() {
+        if b[i] != b'\\' { i += 1; continue }
+        match code(i) {
+            Some(0xd800..=0xdbff) if matches!(code(i + 6), Some(0xdc00..=0xdfff)) => i += 12,
+            Some(0xd800..=0xdfff) => {
+                out.push_str(&json[from..i]);
+                out.push_str("\\ufffd");
+                i += 6;
+                from = i;
+            }
+            _ => i += 2,
+        }
+    }
+    out.push_str(&json[from..]);
+    out
+}
+
+/// `(n >>> 0).toString(36)`.
+pub fn base36(mut n: u32) -> String {
+    let mut out = vec![];
+    loop {
+        out.push(char::from_digit(n % 36, 36).expect("a digit"));
+        n /= 36;
+        if n == 0 { return out.into_iter().rev().collect() }
+    }
+}
+
+fn sixes(bytes: &[u8], last: [u8; 2], fill: bool) -> String {
+    const ABC: &[u8; 62] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = chunk.iter().fold(0u32, |n, b| n << 8 | u32::from(*b)) << (8 * (3 - chunk.len()));
+        for i in 0..4 {
+            let at = (n >> (18 - 6 * i) & 63) as usize;
+            if i <= chunk.len() { out.push(char::from(if at < 62 { ABC[at] } else { last[at - 62] })) } else if fill { out.push('=') }
+        }
+    }
+    out
+}
+pub fn base64(bytes: &[u8]) -> String { sixes(bytes, *b"+/", true) }
+/// For links and codes: `-` and `_`, and nothing at the end.
+pub fn base64_url(bytes: &[u8]) -> String { sixes(bytes, *b"-_", false) }
+
+/// Text for a Windows call, with its end.
+#[cfg(windows)]
+pub fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> { std::os::windows::ffi::OsStrExt::encode_wide(s.as_ref()).chain([0]).collect() }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn lengths_and_cuts_count_as_javascript() {
+        assert_eq!((utf16("a😀"), cut("a😀b", 2), cut("a😀b", 3), cut("ab", 9)), (3, "a", "a😀", "ab"));
+        assert_eq!((trim("\u{feff} a \u{a0}\n"), trim("\u{85}a")), ("a", "\u{85}a"));
+        assert_eq!((capital("élan vital"), capital("")), ("Élan vital".into(), String::new()));
+    }
+    #[test]
+    fn names_as_today() {
+        assert_eq!(safe_name("Mirage HC (PL1)/x"), "Mirage HC _PL1__x");
+        assert_eq!((safe_name(".."), safe_name(""), safe_name("a.b")), ("_".into(), "_".into(), "a.b".into()));
+        assert_eq!(safe_name(&"é".repeat(90)).len(), 80);
+    }
+    #[test]
+    fn half_an_emoji_goes() {
+        assert_eq!(halves_out(r#"{"a":"x\ud83d","b":"\ud83d\ude00\\ud83d"}"#), r#"{"a":"x\ufffd","b":"\ud83d\ude00\\ud83d"}"#);
+    }
+    #[test]
+    fn numbers_as_letters() {
+        assert_eq!((base36(0), base36(35), base36(36), base36(u32::MAX)), ("0".into(), "z".into(), "10".into(), "1z141z3".into()));
+        for (bytes, plain, url) in [(&b""[..], "", ""), (b"a", "YQ==", "YQ"), (b"ab", "YWI=", "YWI"), (b"abc", "YWJj", "YWJj"), (&[0xfb, 0xff, 0xfe], "+//+", "-__-")] {
+            assert_eq!((base64(bytes).as_str(), base64_url(bytes).as_str()), (plain, url));
+        }
+    }
+}

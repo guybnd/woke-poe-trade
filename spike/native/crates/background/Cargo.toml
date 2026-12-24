@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+woke-base = { path = "../base" }
 woke-core = { path = "../core" }
 woke-net = { path = "../net" }
 woke-prefs-lock = { path = "../prefs-lock" }

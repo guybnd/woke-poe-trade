@@ -5,7 +5,8 @@ use serde::de::IgnoredAny;
 use serde_json::Value;
 use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
+pub use woke_base::time::now_ms;
 
 fn code(e: &io::Error) -> (&'static str, &'static str) {
     use ErrorKind::*;
@@ -146,10 +147,6 @@ pub fn read_strict(file: &Path, waits: &[u64]) -> Result<Option<Value>, Fail> {
     }
     retrying(waits, || rename(file, &beside(file, &format!(".broken-{}", now_ms()))))?;
     Ok(None)
-}
-
-pub fn now_ms() -> i64 {
-    SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
 }
 
 /// Text that JavaScript's `JSON.parse` takes, whatever is in it.

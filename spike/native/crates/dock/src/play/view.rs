@@ -10,7 +10,7 @@ use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 use woke_settings::Game;
 use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
@@ -28,7 +28,7 @@ const DRAG_FROM: f32 = 4.;
 /// Card and shelf stay this far from the screen's edge.
 const EDGE: f32 = 4.;
 
-fn clock() -> f64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |d| d.as_millis() as f64) }
+fn clock() -> f64 { woke_base::time::now_ms() as f64 }
 
 /// What a picture of the page's is part of.
 #[derive(Clone, Copy, PartialEq, Eq)]

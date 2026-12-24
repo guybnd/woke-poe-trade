@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+woke-base = { path = "../base" }
 woke-prefs-lock = { path = "../prefs-lock" }
 woke-home = { path = "../home" }
 woke-settings = { path = "../settings" }

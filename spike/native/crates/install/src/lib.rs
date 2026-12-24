@@ -62,7 +62,7 @@ pub(crate) fn write_whole(file: &Path, bytes: &[u8]) -> Result<(), String> {
     patient(|| std::fs::rename(&half, file)).map_err(|e| said("Couldn't save", file, e))
 }
 
-pub fn now_ms() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64) }
+pub fn now_ms() -> u64 { woke_base::time::now_ms() as u64 }
 
 #[cfg(test)]
 mod tests {

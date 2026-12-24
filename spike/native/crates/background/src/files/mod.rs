@@ -8,6 +8,7 @@ mod sessions;
 
 pub use node::read as read_file;
 use node::said;
+pub use woke_base::time::now_ms;
 pub use sessions::show_in_folder;
 
 use crate::game::Game;
@@ -17,7 +18,7 @@ use std::fs::File;
 use std::io::{BufWriter, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex};
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 /// Every store of one game.
 pub struct Files {
@@ -81,10 +82,6 @@ pub fn safe_name(s: &str) -> String {
 
 pub fn league_name(league: &Value) -> String {
     safe_name(league.as_str().filter(|l| !l.is_empty()).unwrap_or("Unknown league"))
-}
-
-pub fn now_ms() -> i64 {
-    SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
 }
 
 /// Another program (antivirus, a sync tool) has the file for a moment.

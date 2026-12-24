@@ -15,7 +15,7 @@ use crate::trade::ratelimit::{Limits, prevent_queue, prevent_wait};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 pub const USER_AGENT: &str = "poe-price-overlay/0.1 (native test)";
 
@@ -40,7 +40,7 @@ impl Clock for SystemClock {
         self.0.elapsed().as_secs_f64() * 1000.0
     }
     fn wall(&self) -> f64 {
-        SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64)
+        woke_base::time::now_ms() as f64
     }
     fn sleep(&self, ms: f64) {
         std::thread::sleep(Duration::from_secs_f64(ms.max(0.0) / 1000.0));

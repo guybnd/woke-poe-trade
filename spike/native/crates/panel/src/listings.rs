@@ -1,6 +1,7 @@
 //! What the trade site found: the bar over the table, your own numbers, and a row for each price.
 use super::Panel;
 use super::travel::{Way, Ways, trade_links};
+use super::listed::now_ms;
 use super::item_menu::{self, Act, Entry, ItemMenu, MenuHost};
 use super::listing_words as words;
 use super::maps::rating_box;
@@ -53,10 +54,6 @@ fn stat_width(c: &Column) -> f32 { STAT.max(c.label.chars().count() as f32 * 7.2
 const NUMBER: f32 = 44.;
 /// A seller with several rows gets one of these.
 const SELLERS: [Rgba; 4] = [LOWER, MOD_VESTIGIAL, MOD_PSEUDO, MOD_FOULBORN];
-
-fn now_ms() -> f64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0., |d| d.as_secs_f64() * 1000.)
-}
 
 struct Cell { text: SharedString, tone: Option<Tone> }
 struct Line {
