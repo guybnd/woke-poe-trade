@@ -13,6 +13,7 @@ use woke_web::{Browser, Event, Options, Place, page};
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (out, poe2) = (PathBuf::from(&args[1]), args[2] == "2");
+    let size = std::env::var("WOKE_SIZE").ok().and_then(|s| { let (w, h) = s.split_once('x')?; Some((w.parse().ok()?, h.parse().ok()?)) }).unwrap_or((1920, 1080));
     let online = std::env::var_os("WOKE_OFFLINE").is_none();
     std::fs::create_dir_all(&out).expect("out folder");
     let out = std::path::absolute(out).expect("out folder");
@@ -23,8 +24,9 @@ fn main() {
         let mut s = Settings::open(&kept.join("settings.json"), game);
         s.migrate_dock();
         s.value["woke"]["setupDone"] = true.into();
-        if s.widget(kind).is_null() { println!("{kind}: not in the settings"); continue }
-        s.widget_mut(kind).expect("window")["wmWants"] = "show".into();
+        if s.widget(kind).is_null() { s.place(kind); }
+        let Some(w) = s.widget_mut(kind) else { println!("{kind}: not a tool here"); continue };
+        w["wmWants"] = "show".into();
         let http = if online { WinHttp::new(woke_net::client::USER_AGENT).ok().map(|h| Arc::new(h) as Arc<dyn Transport>) } else { None };
         let home = Arc::new(Home { page: std::path::absolute(&args[0]).expect("page"), kept, poe2, http, key: None });
         let (tell, heard) = channel();
@@ -32,7 +34,7 @@ fn main() {
         let missing = asked.clone();
         let start = Instant::now();
         let web = Browser::open(Options {
-            title: "Tools".into(), url: woke_tools::address(), place: Place::Over { x: -8000, y: 0, w: 1920, h: 1080 }, data: out.join("browser"), new_windows_here: false, login: None,
+            title: "Tools".into(), url: woke_tools::address(), place: Place::Over { x: -8000, y: 0, w: size.0, h: size.1 }, data: out.join("browser"), new_windows_here: false, login: None,
             own: Some(woke_tools::own(home, Arc::new(Mutex::new(s.value.to_string())))),
         }, move |e| {
             let Event::Said(words) = &e else { let _ = tell.send(Err(e)); return };

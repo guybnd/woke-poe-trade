@@ -316,7 +316,7 @@ fn measure(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: i
 }
 
 /// Every hotkey a player has at a first start, and those the test sets.
-fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize) -> bool {
+fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
     let k = |c: u16| VIRTUAL_KEY(c);
     let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
     let combo = |keys: &[VIRTUAL_KEY]| {
@@ -374,6 +374,53 @@ fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize) -> bool {
     wait(600);
     click(sw / 2, sh * 3 / 4);
     say("A click beside everything goes back to the game", front() && row() == bare, String::new());
+    // A tool that isn't native: a browser window, there only while it's open.
+    let spot = || grab(150, 200, 200, 300);
+    let bare_spot = spot();
+    let alone = tree(app).len();
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(600);
+    let shaded = spot();
+    click(27, tools);
+    for c in "REGEX".bytes() { combo(&[k(c as u16)]); wait(40) }
+    wait(300);
+    click(348, 200);
+    let asked = Instant::now();
+    let mut shown = None;
+    // Its window lies over All tools, or takes its place: the picture settles on something new.
+    while asked.elapsed() < Duration::from_secs(15) && shown.is_none() {
+        wait(20);
+        if tree(app).len() > alone && spot() != shaded { shown = Some(asked.elapsed()) }
+    }
+    wait(3000);
+    shot("tool");
+    let tool = spot();
+    say("The Regex library opens from All tools", shown.is_some() && tool != shaded && !front(), format!("{} browser processes", tree(app).len() - alone));
+    click(sw * 3 / 4, sh * 3 / 4);
+    wait(500);
+    shot("tool-away");
+    say("A click beside it goes back to the game, and it's out of sight", front() && spot() == bare_spot, String::new());
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(900);
+    shot("tool-back");
+    say("Shift + Space brings it back", !front() && spot() != shaded, String::new());
+    click(300, 157);
+    for c in "FLEC".bytes() { combo(&[k(c as u16)]); wait(40) }
+    wait(500);
+    shot("tool-typed");
+    say("It takes typing", spot() != tool, String::new());
+    combo(&[VK_ESCAPE]);
+    wait(700);
+    say("Escape in it goes back to the game", front() && spot() == bare_spot, String::new());
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(900);
+    click(446, 111);
+    let shut = Instant::now();
+    while tree(app).len() > alone && shut.elapsed() < Duration::from_secs(15) { wait(100) }
+    shot("tool-shut");
+    say("Its × closes it, and the browser with it", tree(app).len() == alone && spot() == shaded && !front(), format!("{} processes left over after {} ms", tree(app).len() - alone, shut.elapsed().as_millis()));
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(600);
     let typed = got();
     say("The game got none of those keys", typed.is_empty(), typed);
 
@@ -538,7 +585,7 @@ fn main() {
     println!("stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
     memory(pid);
     if word == "keys" {
-        let fine = play(&shots, &std::fs::read_to_string(&files[0]).unwrap(), (sw, sh), h);
+        let fine = play(&shots, &std::fs::read_to_string(&files[0]).unwrap(), (sw, sh), h, pid);
         drop(app);
         std::process::exit(if fine { 0 } else { 1 });
     }

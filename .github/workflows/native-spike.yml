@@ -56,9 +56,12 @@ jobs:
         working-directory: renderer
       - run: node tools/assets/pack.mjs
       - run: cargo build --release -p woke-app --bin woke-app --example press
+      # Today's page, for the tools that aren't native.
+      - run: npx vite build > /dev/null
+        working-directory: renderer
       - name: Check items in both games
         run: |
-          export WOKE_NATIVE_DATA=../../renderer/public WOKE_NATIVE_ASSETS=out/assets
+          export WOKE_NATIVE_DATA=../../renderer/public WOKE_NATIVE_ASSETS=out/assets WOKE_NATIVE_PAGE=../../renderer/dist
           F=../../testing/fixtures
           # A first start has no key for the quick check; these time that one.
           QUICK=(--key price-check.hotkey=D --key "price-check.hotkeyLocked=Ctrl + Alt + D")
@@ -285,7 +288,7 @@ jobs:
         with:
           name: goldens
           path: spike/native/out/goldens
-      - run: cargo test --no-fail-fast -p woke-core -p woke-price -p woke-net -p woke-panel
+      - run: cargo test --no-fail-fast -p woke-core -p woke-price -p woke-net -p woke-panel -p woke-settings -p woke-tools
   loot:
     concurrency:
       group: native-loot-${{ github.ref }}

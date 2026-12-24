@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-//! The native overlay: price check and loot filter, no browser engine.
+//! The native overlay: price check, loot filter and dock, with no
+//! browser engine until a page of the site or a tool that isn't native is opened.
 //!
 //! `woke-app` runs it over the game. `woke-app bench <poe1|poe2> <items folder>`
 //! times a check of each item text without a game; `draw` draws one, `look` with its listings;
@@ -13,6 +14,7 @@ mod overlay;
 mod paths;
 #[allow(dead_code)]
 mod platform;
+mod tools;
 mod verdict;
 mod web;
 

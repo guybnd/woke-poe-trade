@@ -15,6 +15,10 @@ use woke_web::page::{Answer, Ask, SITE};
 /// The other sites today's page may ask, through the app.
 const SITES: [&str; 3] = ["www.pathofexile.com", "poe.ninja", "api.poeplanner.com"];
 
+/// The tools that need nothing of the app beyond what is here.
+pub const READY: [&str; 11] = ["woke-regex-library", "woke-trade-searches", "woke-lab-gems", "woke-boss-runs", "woke-disenchant", "woke-soul-cores",
+    "woke-wickerman", "woke-scrying", "woke-challenges", "woke-map-mods", "woke-scarab-flip"];
+
 pub struct Home {
     /// Today's page, built.
     pub page: PathBuf,
@@ -137,8 +141,8 @@ impl Home {
             "CLIENT->MAIN::used-recently" => Said::Ready,
             "OVERLAY->MAIN::focus-game" => Said::ToGame,
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
-            "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(|c| serde_json::from_str(c).ok()) {
-                Some(value) => Said::Save { value, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true },
+            "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(|c| Some((serde_json::from_str(c).ok()?, c.to_string()))) {
+                Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true },
                 None => Said::Nothing,
             },
             "CLIENT->MAIN::woke-request" => {
@@ -166,7 +170,7 @@ pub enum Said {
     Answer(String),
     /// It listens now.
     Ready,
-    Save { value: Value, temporary: bool, quiet: bool },
+    Save { value: Value, text: String, temporary: bool, quiet: bool },
     Flushed,
     ToGame,
     /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
@@ -211,7 +215,7 @@ mod tests {
         let hear = |v: Value| home().hear(&v.to_string());
         let Said::Answer(a) = hear(json!({ "name": "CLIENT->MAIN::woke-request", "payload": { "id": 7, "op": "game", "args": {} } })) else { panic!() };
         assert_eq!(serde_json::from_str::<Value>(&a).unwrap(), json!({ "name": "MAIN->CLIENT::woke-response", "payload": { "ok": true, "data": { "game": "poe2", "choice": "auto" }, "id": 7 } }));
-        assert!(matches!(hear(json!({ "name": "CLIENT->MAIN::save-config", "payload": { "contents": "{\"a\":1}", "isTemporary": false } })), Said::Save { value, temporary: false, quiet: false } if value["a"] == 1));
+        assert!(matches!(hear(json!({ "name": "CLIENT->MAIN::save-config", "payload": { "contents": "{\"a\":1}", "isTemporary": false } })), Said::Save { value, temporary: false, quiet: false, .. } if value["a"] == 1));
         assert!(matches!(home().hear("!{\"shown\":[\"x\"],\"spots\":[[1,2,3,4]]}"), Said::Showing { kinds, spots: Some(s) } if kinds == ["x"] && s == [[1, 2, 3, 4]]));
     }
 }

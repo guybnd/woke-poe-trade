@@ -185,7 +185,7 @@ impl Web {
                     w.browser.focus();
                 }
             }
-            Event::Started { .. } => {}
+            Event::Started { .. } | Event::Said(_) | Event::Link(_) => {}
             Event::Login(value) => if is_login { self.try_login(id, value, cx) },
             Event::Failed(e) => cx.emit(WebEvent::Log(format!("browser window: {e}"))),
             Event::Closed { cleanly } => {

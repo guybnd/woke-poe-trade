@@ -1,6 +1,8 @@
 //! The window over the game, and what a hotkey press does.
 use crate::{loot, paths};
+use crate::tools::{Tools, ToolsEvent};
 use crate::web::{Web, WebEvent};
+use woke_tools::READY;
 use crate::platform::{self, Cmd, Event, Hold, Rect};
 use woke_dock::{Dock, DockEvent, Shared};
 use woke_settings::{Settings, keys};
@@ -204,6 +206,8 @@ pub struct Overlay {
     /// Never calls the trade site or poe.ninja, for tests.
     offline: bool,
     web: Entity<Web>,
+    tools: Entity<Tools>,
+    _tools: Subscription,
     /// Whose "Sign in" door was clicked.
     signing_in: Option<WeakEntity<Panel>>,
     _web: Subscription,
@@ -216,8 +220,8 @@ impl Overlay {
                 self.say(format!("game: {title}"));
                 self.load(if title.contains('2') { Game::Poe2 } else { Game::Poe1 }, window, cx);
             }
-            Event::GameRect { rect, scale } => { self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.web.update(cx, |w, _| w.game_gone()); self.close(cx); self.last = None; self.books = None; self.market = None; self.forget_filter() }
+            Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
+            Event::GameGone => { self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, _| t.shut()); self.close(cx); self.last = None; self.books = None; self.market = None; self.forget_filter() }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
                 if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
@@ -225,6 +229,7 @@ impl Overlay {
                 // Only the dock was up: with the game in front there's nothing to show.
                 if game && self.open.is_none() { platform::send(Cmd::Show(false)) }
                 if game { self.web.read(cx).show_trade(false) } else if overlay && self.open.is_some() { self.web.read(cx).show_trade(true) }
+                self.see_tools(cx);
                 cx.notify();
             }
             Event::ItemText { target, focus_overlay, text, at, pressed } => match target.as_str() {
@@ -240,7 +245,10 @@ impl Overlay {
                 keys::HIDE_ALL => self.close(cx),
                 keys::PRICE_PIN => self.pin_pressed(window, cx),
                 t if t.strip_prefix("woke-loot-filter:").is_some_and(|id| id.parse::<i64>().is_ok()) => self.open_loot_at(None, window, cx),
-                _ => self.other(&target, window, cx),
+                t => match t.rsplit_once(':').and_then(|(kind, id)| Some((kind, id.parse().ok()?))).filter(|(kind, _)| READY.contains(kind)) {
+                    Some((_, id)) => self.toggle_tool(id, cx),
+                    None => self.other(&target, window, cx),
+                },
             },
             Event::HideExclusive => if !self.pinned { self.close(cx) },
             Event::InZone(on) => self.hover(on, cx),
@@ -268,7 +276,10 @@ impl Overlay {
             DockEvent::Changed => {
                 self.save_settings();
                 self.apply_settings();
+                self.tools.read(cx).told();
             }
+            DockEvent::Open { id, kind } if READY.contains(&kind.as_str()) => self.tools.update(cx, |t, cx| t.set(*id, true, cx)),
+            DockEvent::Close { id, kind } if READY.contains(&kind.as_str()) => self.tools.update(cx, |t, cx| t.set(*id, false, cx)),
             DockEvent::Open { kind, .. } if kind == "woke-loot-filter" => self.open_loot_at(None, window, cx),
             DockEvent::Open { id, kind } => {
                 self.settings.borrow_mut().set_open(*id, false);
@@ -283,6 +294,25 @@ impl Overlay {
             }
         }
         cx.notify();
+    }
+    /// A tool's own key: over the game it opens, and shuts again.
+    fn toggle_tool(&mut self, id: i64, cx: &mut Context<Self>) {
+        let open = self.active && self.settings.borrow_mut().widget_by_id(id).is_some_and(|w| w["wmWants"] == "show");
+        self.tools.update(cx, |t, cx| t.set(id, !open, cx));
+        if !open { platform::send(Cmd::OpenOverlay) }
+    }
+    /// The other tools show beside the dock, but not over a price check.
+    fn see_tools(&self, cx: &mut Context<Self>) {
+        let on = self.dock_up();
+        self.tools.update(cx, |t, _| t.show(on));
+    }
+    fn tool_said(&mut self, e: &ToolsEvent, cx: &mut Context<Self>) {
+        match e {
+            ToolsEvent::ToGame => self.leave(cx),
+            ToolsEvent::Changed => { self.save_settings(); self.apply_settings(); self.dock.update(cx, |_, cx| cx.notify()) }
+            ToolsEvent::Link(url) => cx.open_url(url),
+            ToolsEvent::Log(line) => self.say(line.clone()),
+        }
     }
     fn save_settings(&self) {
         if self.trial { return }
@@ -892,6 +922,7 @@ fn ms(d: Duration) -> f64 { d.as_secs_f64() * 1000. }
 
 impl Render for Overlay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.see_tools(cx);
         let screen = window.viewport_size();
         let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
         div().id("overlay").track_focus(&self.keys)
@@ -1037,8 +1068,11 @@ pub fn run(args: &[String]) {
                 WebEvent::SignIn(how) => this.signed_in(*how, cx),
                 WebEvent::Log(line) => this.say(line.clone()),
             });
+            let tools = cx.new(|cx| Tools::new(settings.clone(), cx));
+            if !offline { let http = WinHttp::new(woke_net::client::USER_AGENT).ok().map(|h| Arc::new(h) as Arc<dyn Transport>); tools.update(cx, |t, _| t.http = http) }
+            let _tools = cx.subscribe(&tools, |this: &mut Overlay, _, e: &ToolsEvent, cx| this.tool_said(e, cx));
             Overlay {
-                web, _web, signing_in: None,
+                tools, _tools, web, _web, signing_in: None,
                 text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), dock, _dock,
                 span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, clusters: None, filter: None, rule: None, judged: None, pricing: None, count: 0, log,
             }
