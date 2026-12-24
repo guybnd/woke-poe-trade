@@ -9,6 +9,7 @@ woke-base = { path = "../base" }
 woke-made-up = { path = "../made-up" }
 woke-core = { path = "../core" }
 woke-net = { path = "../net" }
+woke-play = { path = "../play" }
 woke-prefs-lock = { path = "../prefs-lock" }
 woke-home = { path = "../home" }
 foldhash = "0.2"

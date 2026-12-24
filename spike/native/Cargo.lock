@@ -7373,6 +7373,7 @@ dependencies = [
  "woke-home",
  "woke-made-up",
  "woke-net",
+ "woke-play",
  "woke-prefs-lock",
 ]
 
@@ -7620,6 +7621,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-play"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "regex",
+ "serde",
+ "serde_json",
+ "windows-sys 0.61.2",
+ "woke-base",
+]
+
+[[package]]
 name = "woke-pob"
 version = "0.0.0"
 dependencies = [
@@ -7662,6 +7675,19 @@ dependencies = [
  "image",
  "serde_json",
  "woke-base",
+]
+
+[[package]]
+name = "woke-sessions"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "regex",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-core",
+ "woke-play",
 ]
 
 [[package]]
