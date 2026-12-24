@@ -13,6 +13,7 @@ use woke_net::prices::store::Prices;
 use woke_net::prices::unid::UnidPrices;
 use woke_net::{Client, ClientOptions};
 use woke_panel::ninja::{About, InstantCard, Span};
+use woke_panel::related::{FilterTier, Folds, Side};
 use woke_panel::{Kit, Market, Panel, Sources};
 use woke_price::actions::Tiers;
 use woke_price::filters::{Check, Options, create_presets};
@@ -56,6 +57,21 @@ impl Render for Bare {
     }
 }
 
+const WARRANT: &str = "Item Class: Mercenary Warrants\nRarity: Normal\nMercenary Warrant\n--------\nMercenary Level: 84\nBuild: Bastion\n--------\nShield Crush\nGreater Pulverise\nGreater Fortify\nBrutality\nFaster Attacks\n--------\nDetermination\n--------\nDash";
+
+/// The window with the list that stands beside it.
+struct Pair(AnyView, AnyView);
+impl Render for Pair {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().flex().child(div().flex_none().h_full().w(px(woke_panel::WIDTH)).child(self.0.clone())).child(div().flex_1().child(self.1.clone()))
+    }
+}
+/// A step of the loot filter: the app draws its label with the filter's own look, here a plain one stands in.
+fn step() -> FilterTier {
+    let draw = |words: SharedString, scale: f32, _: bool| div().px(px(6.)).py(px(1.)).border_1().border_color(rgb(0xaf6025)).bg(rgb(0x1a1008)).text_color(rgb(0xaf6025)).text_size(px(12. * scale)).child(words).into_any_element();
+    FilterTier { short: "Decent".into(), place: "Loot \u{203a} Uniques, Decent".into(), hidden: false, safety: false, goes: true, draw: std::rc::Rc::new(draw) }
+}
+
 /// `steps`: what a player would do. `mouse` rests there at the end.
 struct Shot { name: &'static str, game: Game, item: String, site: Site, steps: &'static [&'static str], wait: u64, mouse: Option<(f32, f32)>, size: (f32, f32), card: bool }
 
@@ -92,7 +108,22 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
     add("poe2-listed", Poe2, read("poe2/RareRingResLife.txt"), &["search"], 1500);
     add("poe1-magic-menu", Poe1, read("items/magic-ring.txt"), &["magic-menu"], 900);
     add("poe2-magic-menu", Poe2, read("poe2/MagicRingLifeCast.txt"), &["magic-menu"], 900);
+    add("poe1-magic-pin", Poe1, read("items/magic-ring.txt"), &["scope"], 900);
+    add("poe2-magic-pin", Poe2, read("poe2/MagicRingLifeCast.txt"), &["scope"], 900);
+    add("poe1-rolled-dropped", Poe1, "NAME::Impresence".into(), &[], 900);
+    add("poe1-rolled-clicked", Poe1, "NAME::Impresence".into(), &["unid-chip"], 1200);
+    add("poe2-rolled-dropped", Poe2, "NAME::Mageblood".into(), &[], 900);
+    add("poe2-rolled-clicked", Poe2, "NAME::Mageblood".into(), &["unid-chip"], 1200);
+    add("poe1-runes-gem", Poe1, WARRANT.into(), &[], 900);
+    add("poe2-runes", Poe2, read("poe2/HighDamageRareItem.txt"), &["hidden"], 900);
+    add("poe1-side-step", Poe1, read("items/unique-carcass-jack-6l.txt"), &[], 1500);
+    add("poe1-side-step-open", Poe1, read("items/unique-carcass-jack-6l.txt"), &[], 1500);
     for s in &mut all {
+        if s.name.contains("runes") {
+            let at = std::env::var("WOKE_MOUSE").ok().and_then(|v| { let (x, y) = v.split_once(',')?; Some((x.parse().ok()?, y.parse().ok()?)) });
+            (s.mouse, s.size) = (at, (980., 900.));
+        }
+        if s.name.contains("side-step") { s.size = (822., 900.) }
         if s.name.contains("slow") || s.name.contains("no-answer") { s.site = Site::Silent }
         if s.name.ends_with("card") { (s.card, s.size) = (true, (460., 420.)) }
         if s.name.ends_with("tiers") {
@@ -182,7 +213,10 @@ fn main() {
                 while prices.book().is_empty() { std::thread::sleep(Duration::from_millis(10)) }
                 let sources = Sources { history: History::new(&client, &kept), unid: Arc::new(UnidPrices::new(&client, kept.clone(), || {})), chances: None, league_start: None, leagues: Arc::new(["Standard".into()]) };
                 let market = Market { client, prices: Arc::new(prices) };
-                let item = Arc::new(parse(&kit.data, &shot.item).unwrap());
+                let item = Arc::new(match shot.item.strip_prefix("NAME::") {
+                    Some(name) => woke_panel::by_name::made(&kit.data, &kit.data.items_by_ref(woke_core::Namespace::Unique, name).unwrap()[0]).unwrap(),
+                    None => parse(&kit.data, &shot.item).unwrap(),
+                });
                 let shelf = std::rc::Rc::new(std::cell::RefCell::new({
                     let mine = json!([{ "id": 1, "name": "Life ring, two resistances", "url": "https://www.pathofexile.com/trade/search/Standard/a", "category": "Leveling" }]);
                     json!({ "entries": mine, "poe2": { "entries": mine } })
@@ -197,11 +231,24 @@ fn main() {
                         stage.update(cx, |b, cx| { *b = Bare(Some(card.into()), shot.size.0); cx.notify() });
                         return None;
                     }
+                    let beside = shot.name.contains("side-step").then(|| {
+                        let about = About { item: item.clone(), data: kit.data.clone(), market: market.clone(), league: "Standard".into(), unit: Default::default(), league_start: None, chances: None };
+                        std::fs::write(kept.join("side-folds.json"), json!({ "tier": shot.name.ends_with("open") }).to_string()).unwrap();
+                        cx.new(|cx| Side::new(about, Arc::new(Folds::open(&kept)), false, cx))
+                    });
                     let presets = create_presets(&kit.data, &kit.tables, &item, &Options::new("Standard")).unwrap();
                     let panel = cx.new(|cx| with_files(Panel::new(kit.clone(), Check { item, presets }, "Standard".into(), cx), docs)
                         .with_searches(std::rc::Rc::new(move |edit, _| { edit(&mut shelf.borrow_mut()); }), cx)
                         .with_saved(Arc::new(saved_day)).with_art(Arc::new(look)).with_unid(cx).with_market(market).with_prices(sources, cx));
-                    stage.update(cx, |b, cx| { *b = Bare(Some(panel.clone().into()), woke_panel::WIDTH); cx.notify() });
+                    let (all, wide): (AnyView, f32) = match beside {
+                        Some(list) => {
+                            let l = list.clone();
+                            cx.spawn(async move |cx| { cx.background_executor().timer(Duration::from_millis(900)).await; let _ = cx.update(|cx| l.update(cx, |l, cx| l.set_filter_tier(Some(step()), cx))); }).detach();
+                            (cx.new(|_| Pair(panel.clone().into(), list.into())).into(), shot.size.0)
+                        }
+                        None => (panel.clone().into(), woke_panel::WIDTH),
+                    };
+                    stage.update(cx, |b, cx| { *b = Bare(Some(all), wide); cx.notify() });
                     w.draw(cx).clear(cx);
                     Some(panel)
                 }).unwrap();
