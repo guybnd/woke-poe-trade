@@ -15,6 +15,7 @@ import { configTaken } from '../shared/apply-config'
 import { endOfToday, hereEnded, hereScope, timeLeft } from './dismiss-rules'
 import type { HereScope } from './dismiss-rules'
 import type { DockMessage } from './shelf'
+import { nativeClock, nativeDock } from './native'
 
 export type DockTone = 'accent' | 'up' | 'down' | 'warn'
 export type DockLed = 'on' | 'warn' | 'error'
@@ -439,11 +440,17 @@ export function hideWhilePlaying (config: { wmFlags: string[] }) {
 
 // Ticks `fn` every `ms` while `on()` is true (a dock card is open, say).
 export function tickWhile (on: () => boolean, fn: () => void, ms: number): () => void {
-  let timer: ReturnType<typeof setInterval> | undefined
+  let end: (() => void) | undefined
   const stop = watch(on, (yes) => {
-    clearInterval(timer)
-    timer = undefined
-    if (yes) { fn(); timer = setInterval(fn, ms) }
+    end?.()
+    end = undefined
+    if (yes) { fn(); end = every(fn, ms) }
   }, { immediate: true })
-  return () => { stop(); clearInterval(timer) }
+  return () => { stop(); end?.() }
+}
+// setInterval, or the native app's clock: a page off screen has slow timers.
+export function every (fn: () => void, ms: number): () => void {
+  if (nativeDock) return nativeClock(fn, ms)
+  const timer = setInterval(fn, ms)
+  return () => { clearInterval(timer) }
 }

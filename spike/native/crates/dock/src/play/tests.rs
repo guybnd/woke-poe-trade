@@ -1,0 +1,574 @@
+//! The rules against today's answers (goldens/dock), and what `Core` does with
+//! them step by step.
+use super::facts::Facts;
+use super::pins::Pins;
+use super::zone::{self, Said, Zone};
+use super::*;
+use std::cell::RefCell;
+use std::io::Read;
+use std::rc::Rc;
+use woke_settings::Book;
+
+fn golden(game: Game) -> Value {
+    let name = if game == Game::Poe1 { "poe1" } else { "poe2" };
+    let file = std::fs::File::open(format!("{}/../../goldens/dock/dock-{name}.json.gz", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let mut text = String::new();
+    flate2::read::GzDecoder::new(file).read_to_string(&mut text).unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+const BOTH: [Game; 2] = [Game::Poe1, Game::Poe2];
+fn list(v: &Value) -> &Vec<Value> { v.as_array().unwrap() }
+
+#[test]
+fn zones_are_of_the_same_kind() {
+    for g in BOTH {
+        let f = Facts::of(g);
+        let cases = golden(g);
+        assert!(list(&cases["zones"]).len() > 100);
+        for z in list(&cases["zones"]) {
+            let (id, name) = (z[0].as_str().unwrap(), z[1].as_str().unwrap());
+            assert_eq!(zone::kind(f, id, name).name(), z[2].as_str().unwrap(), "{g:?} {id} {name}");
+        }
+    }
+}
+#[test]
+fn log_lines_say_the_same() {
+    for g in BOTH {
+        let cases = golden(g);
+        let mut told = 0;
+        for l in list(&cases["lines"]) {
+            let (line, want) = (l[0].as_str().unwrap(), &l[1]);
+            let got = zone::read(line, g == Game::Poe2);
+            let kind = want["kind"].as_str();
+            let ok = match (&got, kind) {
+                (Some(Said::Area { id, level, seed }), Some("area")) => want["areaId"] == id.as_str() && want["areaLevel"] == *level && want["seed"].as_str().unwrap_or("") == seed,
+                (Some(Said::Zone(n)), Some("zone")) => want["zone"] == n.as_str() || want["name"] == n.as_str(),
+                (Some(Said::Level { level, .. }), Some("level")) => want["level"] == *level,
+                (None, _) => !matches!(kind, Some("area" | "zone" | "level")),
+                (Some(Said::Area { .. } | Said::Zone(_) | Said::Level { .. }), _) => false,
+                _ => true,
+            };
+            assert!(ok, "{g:?} {line}\n got {got:?}\nwant {want}");
+            told += usize::from(got.is_some());
+        }
+        assert!(told > 20, "{g:?}: only {told} lines said anything");
+    }
+}
+#[test]
+fn bosses_and_their_drops() {
+    for g in BOTH {
+        let f = Facts::of(g);
+        let cases = golden(g);
+        let mut some = 0;
+        for b in list(&cases["bosses"]) {
+            let mut z = Zone { area: b[0].as_str().unwrap().into(), level: b[1].as_u64().map(|n| n as u32), ..Default::default() };
+            z.kind = Some(zone::kind(f, &z.area, ""));
+            let got: Vec<Value> = tools::bosses::here(f, &z).into_iter().map(|b| {
+                let r = tools::bosses::evaluate(f, b, &json!({}), None);
+                let mut drops: Vec<Value> = r.lines.iter().map(|l| json!([l.name, l.chance])).collect();
+                drops.sort_by_key(Value::to_string);
+                json!({ "id": b.id, "hasRates": r.has_rates, "drops": drops })
+            }).collect();
+            let want: Vec<Value> = list(&b[2]).iter().map(|w| {
+                let mut w = w.clone();
+                w["drops"].as_array_mut().unwrap().sort_by_key(Value::to_string);
+                w
+            }).collect();
+            some += want.len();
+            let near = |a: &Value, b: &Value| a == b || a["id"] == b["id"] && a["hasRates"] == b["hasRates"] && list(&a["drops"]).len() == list(&b["drops"]).len()
+                && list(&a["drops"]).iter().all(|d| list(&b["drops"]).iter().any(|e| e[0] == d[0] && (e[1] == d[1] || (e[1].as_f64().unwrap_or(9.) - d[1].as_f64().unwrap_or(-9.)).abs() < 1e-9)));
+            assert!(got.len() == want.len() && got.iter().zip(&want).all(|(a, b)| near(a, b)), "{g:?} {}: {got:?}\nwant {want:?}", b[0]);
+        }
+        assert!(some > 10);
+    }
+}
+#[test]
+fn viscera_by_place() {
+    let t = tools::wickerman::Table::packed();
+    let cases = golden(Game::Poe1);
+    let mut some = 0;
+    for c in list(&cases["viscera"]) {
+        let got: Vec<Value> = t.here(c[0].as_str().unwrap(), zone::act(c[1].as_str().unwrap())).iter().map(|h| json!([h.v.name, h.boss, h.unsure])).collect();
+        assert_eq!(&Value::from(got), &c[2], "{} {}", c[0], c[1]);
+        some += list(&c[2]).len();
+    }
+    assert!(some > 100);
+}
+#[test]
+fn pins_read_as_today_and_back() {
+    for c in list(&golden(Game::Poe1)["pins"]) {
+        let pins = Pins::read(c[0].as_str());
+        let got: Value = serde_json::from_str(&pins.text()).unwrap();
+        // 98 and 98.0 are the same to today's app.
+        fn plain(v: &Value) -> Value { match v { Value::Number(n) => json!(n.as_f64()), Value::Array(a) => a.iter().map(plain).collect(), Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), plain(v))).collect()), v => v.clone() } }
+        assert_eq!(plain(&got), plain(&c[1]), "{}", c[0]);
+        assert_eq!(Pins::read(Some(&pins.text())), pins);
+    }
+}
+
+#[test]
+fn news_goes_with_the_releases_and_folds_by_tool() {
+    use tools::whatsnew::{expired, groups};
+    for g in BOTH {
+        let f = Facts::of(g);
+        let cases = golden(g);
+        for e in list(&cases["expired"]) {
+            let got: Vec<&str> = f.news.iter().filter(|n| !expired(&n.since, e[0].as_str().unwrap())).map(|n| n.id.as_str()).collect();
+            assert_eq!(json!(got), e[1], "{g:?} {}", e[0]);
+        }
+        let got: Vec<Value> = groups(&f.news.iter().collect::<Vec<_>>()).iter().map(|g| json!([g.key, g.name, g.topic, g.lines.iter().map(|n| &n.id).collect::<Vec<_>>()])).collect();
+        assert_eq!(Value::from(got), cases["groups"]);
+    }
+}
+#[test]
+fn news_until_seen() {
+    for g in BOTH {
+        let mut c = core(g);
+        assert!(ids(&c).is_empty(), "a new player has nothing new");
+        c.world.settings.borrow_mut().value["woke"]["setupDone"] = true.into();
+        c.look_again();
+        let all = c.world.facts.news.iter().filter(|n| !tools::whatsnew::expired(&n.since, &c.world.facts.version)).count();
+        if all == 0 { continue }
+        assert_eq!(c.look("whats-new").unwrap().badge, Some(all.to_string()), "{g:?}");
+        c.act("whats-new", "all", "");
+        assert!(ids(&c).is_empty());
+        // Worth knowing: at home only.
+        c.world.settings.borrow_mut().value["woke"]["hints"] = json!({ "wk": { "id": "wk-hotkeys", "day": "2025-01-01" } });
+        c.look_again();
+        assert_eq!(ids(&c), ["whats-new"]);
+        enter(&mut c, "MapWorldsStrand", 83, "Strand");
+        // Strand has a viscera boss, so in PoE 1 the Wickerman icon is there.
+        assert_eq!(ids(&c), if g == Game::Poe1 { vec!["wickerman"] } else { vec![] });
+        c.act("whats-new", "seen", "wk-hotkeys");
+        assert!(!ids(&c).contains(&"whats-new") && c.world.settings.borrow().value["woke"]["hints"]["done"] == json!(["wk-hotkeys"]));
+    }
+}
+
+// ---- step by step ----
+
+const T0: f64 = 1_766_000_000_000.;
+fn core(game: Game) -> Core {
+    let s = Settings::new(game, Book::of(game).default.clone());
+    let mut c = Core::new(Rc::new(RefCell::new(s)), T0, 0.);
+    c.state(true, false, false);
+    c
+}
+fn enter(c: &mut Core, id: &str, level: u32, name: &str) {
+    let seed = c.world.now as u64 % 9973;
+    let line = if c.world.poe2() { [format!("2026/12/24 10:00:00 1 abc [DEBUG Client 1] Generating level {level} area \"{id}\" with seed {seed}"), format!("2026/12/24 10:00:01 2 abc [INFO Client 1] [SCENE] Set Source [{name}]")] }
+        else { [format!("2026/12/24 10:00:00 1 abc [DEBUG Client 1] Generating level {level} area \"{id}\" with seed {seed}"), format!("2026/12/24 10:00:01 2 abc [INFO Client 1] : You have entered {name}.")] };
+    c.log(&line, true);
+}
+fn at(c: &mut Core, ms: f64) { c.tick(T0 + ms) }
+fn ids(c: &Core) -> Vec<Id> { c.groups().iter().map(|g| g.host.id).collect() }
+fn trouble(c: &mut Core, key: &str, text: Option<&str>) { c.tell("toolkit", "problem", &json!({ "key": key, "text": text })) }
+
+#[test]
+fn icons_come_and_go_with_the_zone() {
+    for g in BOTH {
+        let mut c = core(g);
+        assert!(ids(&c).is_empty() && !c.wanted(), "nothing to say, nothing on screen");
+        let own = json!([{ "id": 1, "name": "Mine", "text": "\"a b\"", "category": "", "tags": [], "hotkey": null }, { "id": 2, "name": "", "text": "abc", "negate": true, "hotkey": "F9" }]);
+        c.world.settings.borrow_mut().place("woke-regex-library");
+        {
+            let mut s = c.world.settings.borrow_mut();
+            let w = s.widget_mut("woke-regex-library").unwrap();
+            if g == Game::Poe2 { w["poe2"] = json!({ "entries": own }); w["entries"] = json!([]) } else { w["entries"] = own }
+        }
+        let (town, map) = if g == Game::Poe2 { ("G1_town", "MapVaalFoundry") } else { ("1_1_town", "MapWorldsStrand") };
+        enter(&mut c, town, 1, "Somewhere");
+        assert_eq!(ids(&c), ["regex-library"], "{g:?}");
+        assert!(c.wanted());
+        // The one with a key comes first, and a turned round term is typed so.
+        let first = c.look("regex-library").unwrap().menu[0].clone();
+        assert_eq!((first.label.as_str(), first.arg.as_str()), ("Search stash: \"!abc\"", "\"!abc\""));
+        c.act("regex-library", "search", &first.arg);
+        assert!(c.said().iter().any(|e| matches!(e, PlayEvent::Search(t) if t == "\"!abc\"")));
+        enter(&mut c, map, 75, "A map");
+        assert!(ids(&c).is_empty(), "{g:?}");
+        // Its module turned off.
+        enter(&mut c, town, 1, "Somewhere");
+        c.turn_off("regex-library");
+        assert!(ids(&c).is_empty());
+        c.undo();
+        assert_eq!(ids(&c), ["regex-library"]);
+    }
+}
+#[test]
+fn the_settings_window_covers_everything() {
+    let mut c = core(Game::Poe1);
+    trouble(&mut c, "client-log", Some("No log"));
+    assert!(c.wanted());
+    c.state(true, true, false);
+    assert!(!c.wanted(), "the overlay has the keyboard: it shows the row itself");
+    assert_eq!(ids(&c), ["toolkit"]);
+    c.state(true, true, true);
+    assert!(ids(&c).is_empty());
+    c.state(false, false, false);
+    assert!(!c.wanted(), "no game");
+}
+#[test]
+fn seen_is_told_once() {
+    let mut c = core(Game::Poe2);
+    trouble(&mut c, "hotkeys", Some("F5 is taken"));
+    c.see();
+    c.see();
+    assert_eq!(c.said().iter().filter(|e| matches!(e, PlayEvent::Shown(true))).count(), 1);
+    trouble(&mut c, "hotkeys", None);
+    c.see();
+    assert_eq!(c.said().iter().filter(|e| matches!(e, PlayEvent::Shown(false))).count(), 1);
+}
+#[test]
+fn a_card_opens_after_a_rest_and_shuts_after_leaving() {
+    let mut c = core(Game::Poe1);
+    trouble(&mut c, "hotkeys", Some("F5 is taken"));
+    let on = |s: &[Spot]| s.iter().copied().collect::<HashSet<_>>();
+    c.mouse(on(&[Spot::Icon("toolkit")]));
+    assert_eq!(c.next(), Some(T0 + 120.));
+    at(&mut c, 119.);
+    assert!(!c.is_open("toolkit"));
+    at(&mut c, 120.);
+    assert!(c.is_open("toolkit"));
+    // Over the gap to the card in time.
+    c.mouse(on(&[]));
+    at(&mut c, 300.);
+    c.mouse(on(&[Spot::Card("toolkit")]));
+    at(&mut c, 2000.);
+    assert!(c.is_open("toolkit") && c.busy());
+    c.mouse(on(&[]));
+    at(&mut c, 2250.);
+    assert!(!c.is_open("toolkit") && !c.busy());
+    assert_eq!(c.next(), None, "nothing left to wait for");
+    // Swept past.
+    c.mouse(on(&[Spot::Icon("toolkit")]));
+    c.mouse(on(&[]));
+    at(&mut c, 9000.);
+    assert!(!c.is_open("toolkit"));
+}
+#[test]
+fn cards_on_a_click_only() {
+    let mut c = core(Game::Poe1);
+    trouble(&mut c, "hotkeys", Some("x"));
+    c.world.settings.borrow_mut().value["woke"]["dock"] = json!({ "x": 50, "y": 92, "hoverOpens": false });
+    c.mouse_on(Spot::Icon("toolkit"), true);
+    at(&mut c, 500.);
+    assert!(!c.is_open("toolkit"));
+    assert!(!c.press("toolkit", false));
+    assert!(c.is_open("toolkit"), "even one the game got too");
+    c.press("toolkit", true);
+    assert!(!c.is_open("toolkit"));
+}
+#[test]
+fn a_press_opens_the_window_only_when_it_was_ours() {
+    let mut c = core(Game::Poe1);
+    c.world.settings.borrow_mut().place("woke-boss-runs");
+    enter(&mut c, "MapWorldsPrimordialBoss1", 84, "Seething Chyme");
+    assert_eq!(ids(&c).iter().filter(|i| **i == "boss-runs").count(), 1, "{:?}", c.world.zone);
+    let window = c.look("boss-runs").unwrap().wm_id.unwrap();
+    c.said();
+    assert!(!c.press("boss-runs", false));
+    assert!(!c.said().iter().any(|e| matches!(e, PlayEvent::Open(_))));
+    assert!(c.press("boss-runs", true));
+    assert!(c.said().iter().any(|e| matches!(e, PlayEvent::Open(id) if *id == window)));
+}
+#[test]
+fn dismissed_for_this_map_lasts_through_a_trip_home() {
+    let mut c = core(Game::Poe1);
+    enter(&mut c, "MapWorldsStrand", 83, "Strand");
+    trouble(&mut c, "hotkeys", Some("x"));
+    assert_eq!(c.here(), "This map");
+    let map = c.world.zone.clone();
+    c.dismiss("toolkit", For::Here);
+    // Strand has a viscera boss, so the Wickerman icon stays (wickerman/WickermanDock.vue:3).
+    assert_eq!(ids(&c), ["wickerman"]);
+    assert_eq!(c.toast.as_ref().unwrap().text, "Toolkit dismissed for this map");
+    assert_eq!(c.away(), [("toolkit", "this map".to_string())]);
+    at(&mut c, 1000.);
+    enter(&mut c, "HideoutLuxurious", 60, "Luxurious Hideout");
+    // Only the library of the 7 regexes everyone starts with, which shows at home (WidgetRegexLibrary.vue:190).
+    assert_eq!(ids(&c), ["regex-library"]);
+    // Back through the portal: the same instance.
+    let line = [format!("x] Generating level 83 area \"MapWorldsStrand\" with seed {}", map.seed), "2026 [INFO Client 1] : You have entered Strand.".to_string()];
+    c.log(&line, true);
+    assert_eq!(ids(&c), ["wickerman"]);
+    at(&mut c, 2000.);
+    enter(&mut c, "MapWorldsStrand", 83, "Strand");
+    let mut both = ids(&c);
+    both.sort_unstable();
+    assert_eq!(both, ["toolkit", "wickerman"]);
+}
+#[test]
+fn dismissed_for_a_time_and_for_good() {
+    let mut c = core(Game::Poe2);
+    trouble(&mut c, "hotkeys", Some("x"));
+    c.dismiss("toolkit", For::HalfHour);
+    assert_eq!(c.away(), [("toolkit", "30 min left".to_string())]);
+    c.undo();
+    assert_eq!(ids(&c), ["toolkit"]);
+    c.dismiss("toolkit", For::HalfHour);
+    at(&mut c, 30. * 60_000. + 60.);
+    assert_eq!(ids(&c), ["toolkit"]);
+    // A new problem brings it back.
+    c.dismiss("toolkit", For::Today);
+    trouble(&mut c, "game-settings", Some("y"));
+    assert_eq!(ids(&c), ["toolkit"]);
+    c.dismiss("toolkit", For::Always);
+    trouble(&mut c, "client-log", Some("z"));
+    assert!(ids(&c).is_empty());
+    c.bring_back("toolkit");
+    assert_eq!(ids(&c), ["toolkit"]);
+    assert!(c.world.settings.borrow().value["woke"]["dock"]["hidden"].as_array().unwrap().is_empty());
+}
+#[test]
+fn today_ends_at_this_pcs_midnight() {
+    // 23:30 UTC is 01:30 the next day two hours east.
+    let t = 1_766_532_600_000.;
+    assert_eq!(row::end_of_today(t, 0.), t + 30. * 60_000.);
+    assert_eq!(row::end_of_today(t, 120.), t + 22.5 * 3_600_000.);
+}
+#[test]
+fn the_row_stays_whole_on_screen() {
+    let p = row::Place { x: 50., y: 92., centred: true, vertical: false };
+    assert_eq!(row::spot(p, (200., 32.), 200., (1000., 1000.)), (400., 920.));
+    // Wider now, while the mouse is on it: its left end stays.
+    assert_eq!(row::spot(p, (240., 32.), 200., (1000., 1000.)).0, 400.);
+    let far = row::Place { x: 97., y: 99., centred: false, vertical: true };
+    assert_eq!(row::spot(far, (32., 200.), 0., (1000., 1000.)), (968., 800.));
+}
+#[test]
+fn from_the_page_in_order_and_folded() {
+    let mut c = core(Game::Poe1);
+    c.from_page(&json!({ "problems": [{ "key": "hotkeys", "text": "x" }], "icons": [
+        { "id": "lab-gems", "title": "Lab gems", "show": true, "into": "lab", "icon": "fas fa-gem" },
+        { "id": "lab", "title": "Labyrinth", "show": true, "wmId": 7, "badge": "Merc" },
+        { "id": "campaign", "title": "Campaign", "show": true, "lines": [{ "key": "main", "text": "Next", "at": T0, "until": T0 + 5000., "ms": 5000 }, { "key": "b", "text": "Stays", "at": T0 + 1. }] },
+        { "id": "toolkit", "title": "Not this one", "show": true }, { "id": "unheard-of", "title": "?", "show": true }, { "id": "market", "title": "Market", "show": false },
+    ] }));
+    assert_eq!(ids(&c), ["toolkit", "campaign", "lab"]);
+    assert_eq!(c.look("toolkit").unwrap().title, "Toolkit", "a native one is its own");
+    assert_eq!(c.groups()[2].extras.len(), 1);
+    assert_eq!(c.lines().0.iter().map(|l| l.1.text.as_str()).collect::<Vec<_>>(), ["Stays", "Next"]);
+    at(&mut c, 5001.);
+    assert_eq!(c.lines().0.len(), 1);
+    assert_eq!(c.next(), None, "a line without an end needs no clock");
+    c.close_line("campaign", "b");
+    assert!(c.lines().0.is_empty());
+    // The lab's icon put away: its gems stand alone, unless they went with it.
+    c.dismiss("lab", For::Today);
+    assert_eq!(ids(&c), ["toolkit", "campaign"]);
+}
+#[test]
+fn spots_have_their_own_numbers() {
+    for id in row::ORDER { for s in [Spot::Icon(id), Spot::Card(id), Spot::Menu(id), Spot::Pin(id)] { assert_eq!(Spot::of(s.number()), Some(s)) } }
+    for s in [Spot::Grip, Spot::Button(1), Spot::Button(90)] { assert_eq!(Spot::of(s.number()), Some(s)) }
+}
+
+#[test]
+fn a_pin_takes_the_mouse_after_a_rest() {
+    let mut c = core(Game::Poe1);
+    trouble(&mut c, "hotkeys", Some("x"));
+    c.state(true, false, false);
+    c.pin("toolkit", Some(pins::Spot { x: 10., y: 20. }));
+    assert_eq!(c.pinned(), [(0, "toolkit")]);
+    let level = c.pin_solid("toolkit");
+    assert!(level < 1. && !c.pin_controls("toolkit"));
+    c.mouse_on(Spot::Pin("toolkit"), true);
+    assert!(!c.takes("toolkit") && c.pin_controls("toolkit") && c.pin_solid("toolkit") == 1.);
+    // Swept past: never ours.
+    at(&mut c, 100.);
+    c.mouse_on(Spot::Pin("toolkit"), false);
+    at(&mut c, 400.);
+    assert!(!c.takes("toolkit"));
+    c.mouse_on(Spot::Pin("toolkit"), true);
+    at(&mut c, 700.);
+    assert!(c.takes("toolkit"));
+    // While it's being set it shows the level picked, for a moment after too.
+    c.fade("toolkit", 40);
+    assert_eq!(c.pin_solid("toolkit"), 0.4);
+    at(&mut c, 2300.);
+    assert_eq!(c.pin_solid("toolkit"), 1.);
+    c.fade("toolkit", 5);
+    assert_eq!(c.pin_level("toolkit"), 20);
+    c.mouse_on(Spot::Pin("toolkit"), false);
+    assert!(!c.takes("toolkit"));
+    // Gone with its icon, back with it.
+    trouble(&mut c, "hotkeys", None);
+    assert!(c.pinned().is_empty() && !c.wanted());
+    trouble(&mut c, "hotkeys", Some("x"));
+    assert_eq!(c.pinned().len(), 1);
+    c.unpin("toolkit");
+    assert!(c.pinned().is_empty());
+}
+#[test]
+fn a_pinned_window_shows_only_while_you_play() {
+    for g in BOTH {
+        let mut c = core(g);
+        c.from_page(&json!({ "icons": [], "kept": { "id": "craft", "r": [100, 50, 900, 700], "card": { "h": 700, "parts": [{ "k": "box", "r": [0, 0, 900, 700], "bg": "#101010ff" }] } } }));
+        assert!(c.kept().is_some() && c.wanted(), "{g:?}");
+        c.state(true, true, false);
+        assert!(c.kept().is_none());
+        c.state(true, false, false);
+        c.from_page(&json!({ "icons": [], "kept": null }));
+        assert!(!c.wanted());
+    }
+}
+#[test]
+fn a_box_is_asked_for_on_its_own_area() {
+    let mut c = core(Game::Poe1);
+    let card = |on: bool| json!({ "icons": [{ "id": "stacked-decks", "title": "Stacked decks", "show": true, "icon": "fas fa-clone", "card": { "h": 20, "parts": [{ "k": "field", "r": [0, 0, 60, 18], "u": 4, "n": 0, "v": "12", "s": 13, "c": "#ffffffff", "num": true, "on": on }] } }] });
+    c.from_page(&card(false));
+    c.show_card("stacked-decks");
+    assert!(c.asked_box().is_none());
+    c.from_page(&card(true));
+    let (id, pin, _) = c.asked_box().unwrap();
+    assert_eq!(c.area_of(id, pin), Spot::Card("stacked-decks"));
+    c.pin("stacked-decks", None);
+    let (id, pin, _) = c.asked_box().unwrap();
+    assert_eq!(c.area_of(id, pin), Spot::Pin("stacked-decks"));
+    c.unpin("stacked-decks");
+    assert!(c.asked_box().is_none(), "a shut card's box is nobody's");
+}
+#[test]
+fn a_pin_keeps_one_spot_at_home_and_one_elsewhere() {
+    let mut c = core(Game::Poe2);
+    trouble(&mut c, "hotkeys", Some("x"));
+    enter(&mut c, "HideoutFelled", 60, "Felled Hideout");
+    c.pin("toolkit", Some(pins::Spot { x: 10., y: 20. }));
+    enter(&mut c, "MapHiddenGrotto", 79, "Hidden Grotto");
+    assert_eq!(c.pins.spot(0, c.place()), pins::Spot { x: 10., y: 20. });
+    c.said();
+    c.put_pin("toolkit", pins::Spot { x: 50.04, y: 60.06 });
+    assert!(c.said().iter().any(|e| matches!(e, PlayEvent::Pins(_))));
+    assert_eq!(c.pins.spot(0, c.place()), pins::Spot { x: 50., y: 60.1 });
+    enter(&mut c, "HideoutFelled", 60, "Felled Hideout");
+    assert_eq!(c.pins.spot(0, c.place()), pins::Spot { x: 10., y: 20. });
+}
+#[test]
+fn the_filter_shows_when_it_needs_you() {
+    for g in BOTH {
+        let mut c = core(g);
+        c.world.settings.borrow_mut().place("woke-loot-filter");
+        let state = |level: usize, notes: Value, reload: bool| json!({ "ready": true, "levels": true, "level": level, "auto": true, "paused": true, "wanted": 3, "notes": notes, "reload": if reload { json!({ "text": "Loot filter saved." }) } else { Value::Null } });
+        let has = |c: &Core| ids(c).contains(&"loot-filter");
+        c.state(true, false, false);
+        c.tell("loot-filter", "state", &state(2, json!([]), false));
+        assert!(!has(&c), "{g:?}: nothing to do, nothing on screen");
+        c.tell("loot-filter", "state", &state(2, json!([]), true));
+        assert_eq!(c.look("loot-filter").unwrap().readouts[0].text, "Reload");
+        // Its level's name for a moment when it changes, not when first read.
+        assert!(c.lines().0.is_empty());
+        c.tell("loot-filter", "state", &state(3, json!([{ "id": "prices", "text": "2 items", "value": 2, "tab": "prices", "canTurnOff": true }, { "id": "load", "text": "x", "value": 1, "warn": true }]), false));
+        assert_eq!(c.lines().0[0].1.text, "Strict");
+        assert!(has(&c));
+        assert_eq!(c.look("loot-filter").unwrap().badge.as_deref(), Some("2"));
+        // The wheel: five notches, one level asked for.
+        c.said();
+        for _ in 0..2 { c.act("loot-filter", "scroll", "1") }
+        c.act("loot-filter", "scroll", "-1");
+        assert!(!c.said().iter().any(|e| matches!(e, PlayEvent::Filter(..))));
+        at(&mut c, 360.);
+        let asked: Vec<_> = c.said().into_iter().filter_map(|e| if let PlayEvent::Filter(a, b) = e { Some((a, b)) } else { None }).collect();
+        assert_eq!(asked, [("level".to_string(), "4".to_string())]);
+        // Open: there for its levels alone.
+        c.tell("loot-filter", "state", &state(4, json!([]), false));
+        assert!(!has(&c));
+        c.state(true, true, false);
+        assert!(has(&c));
+    }
+}
+
+/// CSS backgrounds: a tooltip's header, its ends fixed and its middle repeated (GameTooltip.vue `.art`).
+#[test]
+fn a_ground_is_as_big_as_css_says() {
+    use super::picture::ground;
+    assert_eq!(ground((300., 34.), (44., 68.), "auto 100%", "0% 50%"), ((22., 34.), (0., 0.)));
+    assert_eq!(ground((300., 34.), (44., 68.), "auto 100%", "100% 50%"), ((22., 34.), (278., 0.)));
+    assert_eq!(ground((300., 60.), (200., 16.), "auto 8px", "50% 0px"), ((100., 8.), (100., 0.)));
+}
+
+/// What the page shows for the part the mouse is on comes with everything else, and goes with it.
+#[test]
+fn a_tooltip_comes_from_the_page() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        let parts = json!([
+            { "k": "back", "r": [0, 0, 300, 34], "src": "/images/item-frame/header-unique-left.png", "size": "auto 100%", "at": "0% 50%", "rep": "no-repeat" },
+            { "k": "fade", "r": [0, 34, 300, 1], "stops": [[0, "#af602500"], [0.5, "#af602599"], [1, "#af602500"]] },
+            { "k": "hit", "r": [0, 0, 10, 10], "n": 7, "over": true, "still": true },
+        ]);
+        c.from_page(&json!({ "icons": [], "tip": { "id": "trade", "n": 7, "card": { "w": 300, "h": 35, "parts": parts } } }));
+        let t = c.page_tip.as_ref().unwrap();
+        assert_eq!((t.0, t.1, t.2.parts.len()), ("trade", 7, 3));
+        c.from_page(&json!({ "icons": [], "tip": null }));
+        assert!(c.page_tip.is_none());
+    }
+}
+
+/// The first start of this app takes over the pins of today's; after that they are its own.
+#[test]
+fn pins_from_before_come_once() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        let said = |id: &str| json!({ "icons": [], "pinScale": 75, "pins": json!([{ "id": format!("dock:{id}"), "kind": "dock", "title": "x", "opacity": 60, "spots": { "field": { "x": 5, "y": 5 } }, "data": { "id": id } }]).to_string() });
+        c.stored_pins(None);
+        c.from_page(&said("trade"));
+        assert_eq!((c.pin_scale, c.pins.0.len()), (75., 1));
+        assert!(c.said().iter().any(|e| matches!(e, PlayEvent::Pins(_))), "kept from now on");
+        let first = c.pins.text();
+        c.from_page(&said("lab"));
+        assert_eq!(c.pins.text(), first);
+        // One who took all pins off keeps none.
+        let mut c = core(g);
+        c.stored_pins(Some("[]"));
+        c.from_page(&said("trade"));
+        assert!(c.pins.0.is_empty());
+    }
+}
+
+/// Putting away the only icon while you play leaves its Undo to be seen.
+#[test]
+fn an_undo_is_seen_without_any_icon() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        c.from_page(&json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true }] }));
+        c.state(true, false, false);
+        for id in c.shown().iter().map(|s| s.id).collect::<Vec<_>>() { c.dismiss(id, For::Here) }
+        assert!(c.groups().is_empty() && c.wanted());
+        c.state(true, false, true);
+        assert!(!c.wanted());
+        c.state(true, false, false);
+        c.tick(c.world.now + 11_000.);
+        assert!(!c.wanted());
+    }
+}
+
+/// Today no tool's window stays up while you play: the run timer and the campaign are an icon, a line and a card, which a pin keeps.
+#[test]
+fn the_run_timer_and_the_campaign_stay_while_you_play() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        c.state(true, false, false);
+        let page = |clock: &str| json!({ "every": 1000, "icons": [
+            { "id": "campaign", "title": "Campaign", "show": true, "pinnable": true, "progress": 0.5, "readouts": [{ "text": clock, "minCh": 5 }], "steady": { "text": "Enter the caves", "menu": [] }, "card": { "h": 40, "parts": [] } },
+            { "id": "run-timer", "title": "Run timer", "show": true, "wmId": 9, "card": { "h": 60, "parts": [] } },
+        ] });
+        c.from_page(&page("1:00"));
+        assert!(c.wanted());
+        assert_eq!(c.page_clock, Some(1000.));
+        assert!(c.look("campaign").unwrap().steady.is_some());
+        c.said();
+        for id in ["campaign", "run-timer"] {
+            c.pin(id, None);
+            // The page keeps the clock going only for a card it knows is up.
+            let open = json!({ "id": id, "do": "open", "on": true, "arg": "pin" });
+            assert!(c.said().iter().any(|e| matches!(e, PlayEvent::Page(p) if *p == open)));
+        }
+        c.from_page(&page("1:01"));
+        assert_eq!(c.look("campaign").unwrap().readouts[0].text, "1:01");
+        assert_eq!(c.pinned().iter().map(|p| p.1).collect::<Vec<_>>(), ["campaign", "run-timer"]);
+        // The overlay opens and shuts: still there.
+        c.state(true, true, false);
+        c.state(true, false, false);
+        assert_eq!(c.pinned().len(), 2);
+    }
+}

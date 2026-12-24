@@ -66,6 +66,7 @@
           </button>
         </template>
       </div>
+      <div v-if="unsent" class="text-xs" style="color: var(--w-warn);" data-unsent>Not sent: the game wasn't in front. Try again</div>
       <div :class="$style.btns">
         <!-- Replies, not steps: small chips. -->
         <button v-for="b in otherButtons" :key="b.id" type="button" class="w-chip" :class="$style.reply"
@@ -100,7 +101,9 @@ const props = withDefaults(defineProps<{
   art?: string | null
   // Room in the one-line slot for the next-step key's cap, on every row so prices line up.
   keyRoom?: boolean
-}>(), { rowStyle: 'hover', expanded: false, keyRoom: false })
+  // The last line to them never reached the game.
+  unsent?: boolean
+}>(), { rowStyle: 'hover', expanded: false, keyRoom: false, unsent: false })
 
 defineEmits<{
   (e: 'expand' | 'traded' | 'dismiss' | 'reopen' | 'remove'): void

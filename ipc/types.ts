@@ -287,6 +287,9 @@ type IpcWokeDock =
 
 type IpcWokeHoverZones =
   Event<'OVERLAY->MAIN::woke-open-overlay', undefined> |
+  // The native app's dock (spike/native): what the icons show, and what was clicked there.
+  Event<'OVERLAY->MAIN::woke-dock', unknown> |
+  Event<'MAIN->OVERLAY::woke-dock', { do: string, id?: string, arg?: string, on?: boolean, key?: string }> |
   Event<'OVERLAY->MAIN::woke-hover-zones', {
     // Replaces all zones owned by `owner`. Rects in CSS pixels, screen space.
     owner: string

@@ -220,6 +220,7 @@ import { markNewsSeen, newsFor, seenNewsIds } from './news'
 import { MainProcess } from '@/web/background/IPC'
 import { personalOn } from '../personal'
 import { openSettingsPage } from '../dock/dock'
+import { nativeDock } from '../dock/native'
 import { toolHotkeysFor } from '../hotkey-defs'
 import { hotkeyOf } from '../shared/hotkey-def'
 
@@ -733,6 +734,8 @@ watch(() => wm.active.value, active => {
 
 // ---- First-run help (welcome.ts) ----
 const welcomeDue = computed(() => {
+  // The native app draws the toolbar and its help itself.
+  if (nativeDock) return false
   const w = AppConfig().woke?.welcome
   return !!w && (w.due || w.labelOpens > 0)
 })
