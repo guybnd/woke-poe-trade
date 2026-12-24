@@ -29,6 +29,7 @@ class Native {
   readonly log: string[] = []
   script = ''
   wantsSetup = false
+  private quits = false
   private readonly to: ChildProcess
   private readonly replies = new Map<number, (r: Json) => void>()
   private asked = 0
@@ -60,13 +61,14 @@ class Native {
   say (name: string, payload: Json) { this.words(JSON.stringify({ name, payload })) }
   /** What the native parts read from the settings now. */
   async reads (): Promise<Json> { return await new Promise(resolve => { this.seen.push(resolve); this.tell({ native: true }) }) }
-  async quit () { this.words = () => {}; this.tell({ quit: true }); await this.ended }
+  /** In the app the page ends with the program. Here it stays open a while: what it says then goes nowhere. */
+  async quit () { this.words = () => {}; this.tell({ quit: true }); this.quits = true; await this.ended }
   kill () { this.to.kill() }
 
   /** Today's page, as the native app's browser window opens it. */
   async open (page: Page, hash = '') {
     await this.ready
-    await page.exposeBinding('nativeHears', (_, text: string) => { this.tell({ hear: text }) })
+    await page.exposeBinding('nativeHears', (_, text: string) => { if (!this.quits) this.tell({ hear: text }) })
     await page.addInitScript(() => {
       const from = new EventTarget() as EventTarget & { postMessage: (t: string) => void }
       from.postMessage = t => { (window as Json).nativeHears(t) }
