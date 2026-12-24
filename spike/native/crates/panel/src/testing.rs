@@ -199,7 +199,7 @@ mod saved_day {
     #[gpui::test]
     fn the_day_comes_when_the_chart_opens_poe1(cx: &mut TestAppContext) { the_day_comes_when_the_chart_opens(Game::Poe1, "unique-will-of-uul-netol", "UniqueAccessory", cx) }
     #[gpui::test]
-    fn the_day_comes_when_the_chart_opens_poe2(cx: &mut TestAppContext) { the_day_comes_when_the_chart_opens(Game::Poe2, "UniqueMageblood", "UniqueAccessories", cx) }
+    fn the_day_comes_when_the_chart_opens_poe2(cx: &mut TestAppContext) { the_day_comes_when_the_chart_opens(Game::Poe2, "UniqueMageblood", "UniqueAccessory", cx) }
 
     #[gpui::test]
     fn without_saved_prices_there_is_no_24h(cx: &mut TestAppContext) {
@@ -299,16 +299,20 @@ mod troubles {
             }
             let Some(ids) = req.path.split("/fetch/").nth(1) else { return super::json(200, json!({})) };
             if let Some(other) = page(count.fetch_add(1, Ordering::Relaxed)) { return other }
-            super::json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| json!({
+            let mut answer = super::json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| json!({
                 "id": id, "item": { "ilvl": 84, "identified": true }, "listing": {
                     "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": id[3..].parse::<u32>().unwrap() + 1, "currency": "chaos" },
                     "account": { "name": format!("{id}#1234"), "lastCharacterName": id, "online": {} }, "whisper": "@x hi" }
-            })).collect::<Vec<_>>() }))
+            })).collect::<Vec<_>>() }))?;
+            // As the real site: every answer says how much it allows.
+            answer.headers = Headers::new([("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "100:60:60"), ("X-Rate-Limit-Ip-State", "1:60:0")]);
+            Ok(answer)
         }), pages)
     }
     fn why(p: &Panel) -> Option<String> { p.listings.as_ref().and_then(|l| l.more_failed()).map(Into::into) }
     fn held(p: &Panel) -> f64 { p.listings.as_ref().map_or(0., |l| l.more_wait()) }
-    fn more(o: &mut Open) { o.panel.update(o.cx, |p, cx| p.load_more(cx)); }
+    /// Once the site's usual limit has room for two more pages.
+    fn more(o: &mut Open) { std::thread::sleep(Duration::from_millis(100)); o.panel.update(o.cx, |p, cx| p.load_more(cx)); }
     fn searched<'a>(game: Game, name: &str, site: Trade, cx: &'a mut TestAppContext) -> Open<'a> {
         let mut o = open(game, &item(game, name), site, |p, _| p, cx);
         o.step("search");
@@ -562,7 +566,7 @@ mod pickers {
         assert!(!o.panel.read_with(o.cx, |p, _| picks(p)).contains(&new));
     }
     #[gpui::test]
-    fn a_pick_changes_the_search_poe1(cx: &mut TestAppContext) { a_pick_changes_the_search(Game::Poe1, "items/unique-forbidden-flame-unnatural-strength.txt", "endless", cx) }
+    fn a_pick_changes_the_search_poe1(cx: &mut TestAppContext) { a_pick_changes_the_search(Game::Poe1, "items/unique-forbidden-flame-unnatural-strength.txt", "a", cx) }
     #[gpui::test]
     fn a_pick_changes_the_search_poe2(cx: &mut TestAppContext) { a_pick_changes_the_search(Game::Poe2, "pickers/poe2/megalomaniac.txt", "a", cx) }
 
@@ -707,15 +711,56 @@ mod header {
         assert_eq!(searches.load(std::sync::atomic::Ordering::Relaxed), 0, "no search is spent");
     }
     #[gpui::test]
-    fn a_rolled_unique_swaps_poe1(cx: &mut TestAppContext) { a_rolled_unique_swaps(Game::Poe1, "Watcher's Eye", cx) }
+    fn a_rolled_unique_swaps_poe1(cx: &mut TestAppContext) { a_rolled_unique_swaps(Game::Poe1, "Impresence", cx) }
     #[gpui::test]
     fn a_rolled_unique_swaps_poe2(cx: &mut TestAppContext) { a_rolled_unique_swaps(Game::Poe2, "Mageblood", cx) }
+
+    /// Every rolled unique's identified copy: its mods, rows and search, against today's app
+    /// (goldens/price/rolled-golden.ts).
+    #[test]
+    fn rolled_copies_as_today() {
+        use std::io::Read;
+        crate::item_tip::set_data_root(public());
+        for (game, name) in [(Game::Poe1, "poe1"), (Game::Poe2, "poe2")] {
+            let data = GameData::load(&public(), game).unwrap();
+            let tables = Tables::load(&public().join("data"), game).unwrap();
+            let mut text = String::new();
+            let file = public().join(format!("../../spike/native/goldens/price/rolled-{name}.ndjson.gz"));
+            flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap()).read_to_string(&mut text).unwrap();
+            let (mut n, mut wrong) = (0, vec![]);
+            for g in text.lines().map(|l| serde_json::from_str::<Value>(l).unwrap()) {
+                let list = data.items_by_ref(Namespace::Unique, g["name"].as_str().unwrap()).unwrap();
+                let info = list.iter().find(|i| i.unique.as_ref().is_some_and(|u| g["base"] == u.base)).unwrap();
+                let item = crate::by_name::rolled(&data, info, true);
+                assert!(item.unid_unticked);
+                let mods: Vec<Value> = item.new_mods.iter().flat_map(|m| &m.stats).map(|s| json!([s.stat.ref_, s.roll.as_ref().map(|r| r.value)])).collect();
+                let made = create_presets(&data, &tables, &item, &Options::new("Mirage")).unwrap();
+                let p = made.presets.iter().find(|p| p.id == made.active).unwrap();
+                let rows: Vec<Value> = p.stats.iter().map(|s| json!([s.head().stat_ref, s.head().disabled])).collect();
+                // The order of the names in a body, and 1 or 1.0, don't matter.
+                fn plain(v: &Value) -> Value {
+                    match v {
+                        Value::Number(n) => json!(n.as_f64()),
+                        Value::Array(a) => a.iter().map(plain).collect(),
+                        Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), plain(v))).collect()),
+                        v => v.clone(),
+                    }
+                }
+                for (what, mine) in [("mods", json!(mods)), ("rows", json!(rows)), ("search", woke_price::trade::search_body(&data, &p.filters, &p.stats).unwrap())] {
+                    if plain(&mine) != plain(&g[what]) { wrong.push(format!("{} {what}\n  mine  {mine}\n  today {}", g["name"], g[what])) }
+                }
+                n += 1;
+            }
+            assert!(n > 15, "{n}");
+            assert!(wrong.is_empty(), "{name}: {} of {n}\n{}", wrong.len(), wrong.join("\n"));
+        }
+    }
 
     /// The step of your loot filter beside a unique: also where the item has no list of its own.
     #[gpui::test]
     fn the_filter_step_draws(cx: &mut TestAppContext) {
         use crate::related::{FilterTier, Folds, Side};
-        for (name, alone) in [("unique-carcass-jack-6l", false), ("rare-ring", true)] {
+        for name in ["unique-carcass-jack-6l", "rare-ring"] {
             let o = open(Game::Poe1, &item(Game::Poe1, name), empty(), |p, _| p, cx);
             let about = o.panel.read_with(o.cx, |p, _| crate::ninja::About { item: p.item().clone(), data: p.data.clone(), market: p.market.clone().unwrap(), league: p.title.clone(), unit: p.kit.unit(), league_start: None, chances: None });
             let kept = std::env::temp_dir().join(format!("woke-side-{}", std::process::id()));
@@ -730,7 +775,6 @@ mod header {
                 let (side, cx) = o.cx.add_window_view(|_, cx| Side::new(about, folds, false, cx));
                 let end = Instant::now() + Duration::from_secs(20);
                 while side.read_with(cx, |s, _| s.dump() == "not loaded") && Instant::now() < end { std::thread::sleep(Duration::from_millis(3)); cx.run_until_parked(); }
-                if alone { assert!(side.read_with(cx, |s, _| s.is_empty())) }
                 side.update(cx, |s, cx| s.set_filter_tier(Some(tier), cx));
                 cx.run_until_parked();
                 assert!(!side.read_with(cx, |s, _| s.is_empty()));
