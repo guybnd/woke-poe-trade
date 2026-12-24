@@ -285,7 +285,8 @@ fn dismissed_for_this_map_lasts_through_a_trip_home() {
     assert_eq!(c.away(), [("toolkit", "this map".to_string())]);
     at(&mut c, 1000.);
     enter(&mut c, "HideoutLuxurious", 60, "Luxurious Hideout");
-    assert_eq!(ids(&c), [] as [Id; 0], "{:?}", c.world.zone);
+    // Only the library of the 7 regexes everyone starts with, which shows at home (WidgetRegexLibrary.vue:190).
+    assert_eq!(ids(&c), ["regex-library"]);
     // Back through the portal: the same instance.
     let line = [format!("x] Generating level 83 area \"MapWorldsStrand\" with seed {}", map.seed), "2026 [INFO Client 1] : You have entered Strand.".to_string()];
     c.log(&line, true);
