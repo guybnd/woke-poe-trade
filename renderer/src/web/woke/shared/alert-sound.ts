@@ -22,10 +22,12 @@ const RETRY_MS = 2000
 const GIVE_UP_MS = 10_000
 // How long after its last note one may take to say it's done.
 const SPARE_MS = 5000
+// Cut off before this, by a page that ends, you didn't hear it.
+const HEARD_MS = 150
 
 // Held here so none is cleaned up before it has played.
 const open = new Set<AudioContext>()
-const waiting = new Map<string, { playing: Promise<boolean>, starts: Array<() => void> }>()
+const waiting = new Map<string, { playing: Promise<boolean>, told: Array<() => void> }>()
 
 function shut (ctx: AudioContext) {
   // Each holds an audio thread until it's closed.
@@ -99,18 +101,18 @@ async function play (name: string, notes: Note[], started: (plays: boolean) => v
 }
 
 // The same alert again while the first still waits for the sound to start is one
-// sound. `onStart`: its first note plays now. Answers whether it played.
-export function playAlert (name: string, notes: Note[], onStart?: () => void): Promise<boolean> {
+// sound. `onHeard`: its first note has been going for a moment. Answers whether it played.
+export function playAlert (name: string, notes: Note[], onHeard?: () => void): Promise<boolean> {
   const same = waiting.get(name)
   if (same) {
-    if (onStart) same.starts.push(onStart)
+    if (onHeard) same.told.push(onHeard)
     return same.playing
   }
-  const starts = onStart ? [onStart] : []
+  const told = onHeard ? [onHeard] : []
   const playing = play(name, notes, (plays) => {
     waiting.delete(name)
-    if (plays) for (const start of starts) start()
+    if (plays) setTimeout(() => { for (const tell of told) tell() }, HEARD_MS)
   })
-  waiting.set(name, { playing, starts })
+  waiting.set(name, { playing, told })
   return playing
 }

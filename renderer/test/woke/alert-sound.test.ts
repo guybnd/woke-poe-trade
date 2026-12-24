@@ -125,7 +125,7 @@ describe('alert sounds', () => {
     expect(said).toHaveLength(1)
   })
 
-  it('says when its first note plays, for each whisper it stands for, and not when none did', async () => {
+  it('says when its first note was heard, for each whisper it stands for, and not when none did', async () => {
     lates = [1000, null, null]
     const play = await load()
     const heard: string[] = []
@@ -134,6 +134,10 @@ describe('alert sounds', () => {
     await vi.advanceTimersByTimeAsync(900)
     expect(heard).toEqual([])
     await vi.advanceTimersByTimeAsync(200)
+    // Playing, but only just.
+    expect(played()).toEqual([660])
+    expect(heard).toEqual([])
+    await vi.advanceTimersByTimeAsync(100)
     expect(heard).toEqual(['a', 'b'])
     await vi.advanceTimersByTimeAsync(2000)
     play('whisper', NOTE, () => { heard.push('c') })

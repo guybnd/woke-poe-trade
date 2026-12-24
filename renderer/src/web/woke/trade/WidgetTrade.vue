@@ -436,6 +436,13 @@ function restoreFromTail (tail: LogTail) {
       if (bubbleSeconds.value > 0) touched()
     }
   }
+  // One that came in live before this read has its line up already: all of them
+  // again, so the newest is on top.
+  if (lineIds.size) {
+    for (const id of lineIds) dockRef.value?.unpeek(id)
+    lineIds = new Set()
+    syncLines()
+  }
   if (tail.path) {
     replayed = true
     seenLive.clear()
@@ -476,8 +483,8 @@ async function loadHistory () {
   }
 }
 
-function ping (onStart?: () => void) {
-  playAlert('whisper', [{ freq: 660, gain: 0.12, fade: 0.4 }], onStart)
+function ping (onHeard?: () => void) {
+  playAlert('whisper', [{ freq: 660, gain: 0.12, fade: 0.4 }], onHeard)
 }
 
 // --- Replies ---
