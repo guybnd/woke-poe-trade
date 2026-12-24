@@ -113,6 +113,10 @@ What was built later was played again where it reaches. The rest was not.
 | Run timer: from All tools it showed nothing beside the campaign icon. The first mend let its splits come up by themselves as the campaign began, in the native app | campaign, campaign-run-access and native-dock-cards, on both sides, with the app's own click | passes: from All tools and from the rail, 18 of 18 in today's app; with the app's own click in both games |
 | The joined build b52ab5e8a with all of this | Page tests of the campaign, dock cards, toolkit, alerts, trades, stacked decks, native sites, windows beside the game and every tool opened, in the native app | 114 pass, 6 skipped |
 | | Page code, script tests, all Rust parts, Windows type check, our script parts | 10771, 236 and 1090 pass, the type check is clean, all 18 parts pass |
+| A big card whose session was never saved (PoE 1): it was lost when the prices came before the log was read back | A test with that order, on both sides | failed before, passes |
+| Run timer: with the splits shut beside the campaign icon, its strip was gone in hideouts too | campaign-run-access and native-dock-cards, both games | failed before, passes. Native: 57 pass, 6 skipped with campaign, alerts and stacked decks. Today: 77 pass, dock cards too |
+| The joined build 43e6086d1 with all of this | Page tests of the campaign, toolkit, trades, stacked decks, native sites, windows beside the game and every tool opened, in the native app; dock cards in today's | native 78 pass, 6 skipped; today 14 pass |
+| | Page code, script tests, all Rust parts, Windows type check, our script parts | 10773, 241 and 1114 pass, the type check is clean, all 18 parts pass, and each is caught when spoiled |
 | Alerts around a new load of the page | See below | passes on both sides |
 
 ### Alerts around a new load of the page
