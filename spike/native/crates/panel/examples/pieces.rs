@@ -111,6 +111,11 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
         add(first, game, read(path), &["search"], 4000);
         add(then, game, read(path), &["search", "my-checks"], 1500);
     }
+    let jewel = || read("items/rare-cluster-large.txt");
+    add("poe1-cluster-notables", Poe1, read("pickers/poe1/cluster-large-fire.txt"), &[], 900);
+    add("poe1-cluster-title", Poe1, jewel(), &["cluster"], 900);
+    add("poe1-cluster-typed", Poe1, jewel(), &["cluster=minion"], 900);
+    add("poe1-cluster-picked", Poe1, jewel(), &["cluster=critical", "cluster-take"], 900);
     add("poe1-magic-menu", Poe1, read("items/magic-ring.txt"), &["scope", "magic-menu"], 900);
     add("poe2-magic-menu", Poe2, read("poe2/MagicRingLifeCast.txt"), &["scope", "magic-menu"], 900);
     add("poe1-magic-pin", Poe1, read("items/magic-ring.txt"), &["scope"], 900);
@@ -126,7 +131,7 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
     for s in &mut all {
         if s.name.contains("runes") {
             let at = std::env::var("WOKE_MOUSE").ok().and_then(|v| { let (x, y) = v.split_once(',')?; Some((x.parse().ok()?, y.parse().ok()?)) });
-            (s.mouse, s.size) = (at, (980., 900.));
+            (s.mouse, s.size) = (at.or(Some(if s.game == Poe1 { (250., 152.) } else { (415., 188.) })), (980., 900.));
         }
         if s.name.contains("side-step") { s.size = (822., 900.) }
         if s.name.contains("slow") || s.name.contains("no-answer") { s.site = Site::Silent }
@@ -134,7 +139,7 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
         if s.name.ends_with("tiers") {
             // `at=x,y` moves it for a new item or look.
             let at = std::env::var("WOKE_MOUSE").ok().and_then(|v| { let (x, y) = v.split_once(',')?; Some((x.parse().ok()?, y.parse().ok()?)) });
-            (s.mouse, s.size) = (Some(at.unwrap_or(if s.game == Poe1 { (40., 407.) } else { (40., 273.) })), (980., 900.));
+            (s.mouse, s.size) = (Some(at.unwrap_or(if s.game == Poe1 { (41., 389.) } else { (41., 257.) })), (980., 900.));
         }
     }
     all
@@ -225,7 +230,11 @@ fn main() {
         kit
     }).collect();
     let icons = fixtures.join("icons");
-    woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
+    woke_ui::art::set_fetch(move |url| {
+        // Pictures the fixtures lack, as the app would fetch them: WOKE_NATIVE_ART=<folder>.
+        let at = url.split_once("poecdn.com/")?.1;
+        std::fs::read(icons.join(at)).ok().or_else(|| std::fs::read(PathBuf::from(std::env::var_os("WOKE_NATIVE_ART")?).join(at.rsplit('/').next()?.split('?').next()?)).ok())
+    });
     let list: Vec<Shot> = shots(&|name| std::fs::read_to_string(fixtures.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"))).into_iter().filter(|s| s.name.contains(&only)).collect();
     run(move |cx| {
         woke_ui::init(assets.as_ref(), cx);

@@ -291,7 +291,8 @@ impl Panel {
             .bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| if e.keystroke.key == "tab" { this.save_tab(e.keystroke.modifiers.shift, w, cx); cx.stop_propagation() }))
-            .child(canvas(move |b, w, _| if high.replace(Some(b.size.height)) != Some(b.size.height) { w.refresh() }, |_, _, _, _| {}).absolute().size_full().top_0().left_0())
+            // Asked for after this drawing: a refresh during it does nothing.
+            .child(canvas(move |b, w, cx| if high.replace(Some(b.size.height)) != Some(b.size.height) { w.defer(cx, |w, _| w.refresh()) }, |_, _, _, _| {}).absolute().size_full().top_0().left_0())
             .child(div().label(MD).text_color(GOLD).child(if b.list.saved_as(&b.url).is_some() { "Saved search" } else { "Save search" }))
             .child(line().child(label("Name")).child(field(&b.name, cx)))
             .child(line().items_start().child(label("Folder").line_height(px(22.))).child(div().id("save-folders").flex_1().min_w_0().max_h(px(104.)).overflow_y_scroll().flex().flex_wrap().gap(px(4.)).children(chips)))
@@ -308,7 +309,7 @@ impl Panel {
         match step {
             "save" if self.saving.open.is_none() => if let Some(url) = self.trade_link() {
                 let name = propose_name(&self.item, self.stats());
-                let from = Bounds::new(point(window.viewport_size().width - px(60.), px(260.)), gpui::size(px(30.), px(24.)));
+                let from = Bounds::new(point(self.frame.at.get().right() - px(58.), px(496.)), gpui::size(px(30.), px(24.)));
                 self.open_save(from, url, name, window, cx);
             },
             "save-now" => self.save_search(cx),
