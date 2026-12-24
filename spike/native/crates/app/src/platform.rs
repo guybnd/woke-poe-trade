@@ -939,6 +939,8 @@ fn on_foreground() {
     if is_game != was_game || open != was_open { listen() }
     if !is_game && !is_overlay { stop_track() }
     place();
+    // Which window took the keyboard, and when, is what tells why a hotkey wasn't heard.
+    log(format!("another one in front: {}", in_front()));
     if open && !was_open { catcher::opened() }
     // For the rest of the app the game was in front all along.
     if typing || was_typing && is_game { return }
