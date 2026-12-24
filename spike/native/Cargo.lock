@@ -7740,7 +7740,9 @@ dependencies = [
  "serde_json",
  "woke-base",
  "woke-core",
+ "woke-feature",
  "woke-net",
+ "woke-settings",
 ]
 
 [[package]]

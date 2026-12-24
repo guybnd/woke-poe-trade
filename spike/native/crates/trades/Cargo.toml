@@ -7,10 +7,12 @@ publish = false
 [dependencies]
 woke-base = { path = "../base" }
 woke-core = { path = "../core" }
+woke-feature = { path = "../feature" }
 woke-net = { path = "../net" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+woke-settings = { path = "../settings" }
 flate2 = "1"
