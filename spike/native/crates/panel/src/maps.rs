@@ -32,22 +32,27 @@ pub(crate) fn faint(colour: Rgba, a: f32) -> Rgba { Rgba { a, ..colour } }
 
 // ---- what is kept ----
 
+/// Hears of a change made here: the settings as they were, and as they are.
+type Tell = Box<dyn Fn(MapMods, MapMods) + Send + Sync>;
+
 /// Map mods' settings and the files its strips read, shared by a game's checks.
 pub struct Store {
     kept: PathBuf,
     data: PathBuf,
     set: Mutex<MapMods>,
+    tell: OnceLock<Tell>,
     folds: Mutex<BTreeMap<String, bool>>,
     waystone: OnceLock<Option<WaystoneMods>>,
     remnants: OnceLock<Option<Remnants>>,
     vaults: OnceLock<Vaults>,
 }
+const BROUGHT: &str = "map-mods-brought";
 fn bytes(file: PathBuf) -> Vec<u8> { std::fs::read(file).unwrap_or_default() }
 
 impl Store {
     pub fn open(kept: &Path, data: &Path) -> Store {
         Store {
-            set: Mutex::new(serde_json::from_slice::<MapMods>(&bytes(kept.join("map-mods.json"))).unwrap_or_default().mended()),
+            set: Mutex::default(), tell: OnceLock::new(),
             folds: Mutex::new(serde_json::from_slice(&bytes(kept.join("folds.json"))).unwrap_or_default()),
             kept: kept.into(), data: data.into(), waystone: OnceLock::new(), remnants: OnceLock::new(), vaults: OnceLock::new(),
         }
@@ -57,12 +62,34 @@ impl Store {
         let _ = std::fs::create_dir_all(&self.kept);
         let _ = json.map(|b| std::fs::write(self.kept.join(name), b));
     }
-    /// Changes the settings and keeps them.
+    pub fn on_change(&self, tell: impl Fn(MapMods, MapMods) + Send + Sync + 'static) { let _ = self.tell.set(Box::new(tell)); }
+    /// As the app's settings have them now: the Map mods page changes them too. True: that's news.
+    /// None: its window was never set up.
+    pub fn know(&self, on: bool, kept: Option<MapMods>) -> bool {
+        let mut set = self.set();
+        let now = match kept {
+            _ if !on => MapMods::off(),
+            Some(kept) => kept,
+            None => MapMods { valdo_seen: set.valdo_seen.clone(), ..MapMods::default() },
+        };
+        let news = *set != now;
+        *set = now;
+        news
+    }
+    /// What an older version kept in a file of its own, until `brought`. The file stays where it is.
+    pub fn old(&self) -> Option<MapMods> {
+        if self.kept.join(BROUGHT).exists() { return None }
+        serde_json::from_slice::<MapMods>(&std::fs::read(self.kept.join("map-mods.json")).ok()?).ok().map(MapMods::mended)
+    }
+    pub fn brought(&self) { self.write(BROUGHT, Ok(b"map-mods.json is in the app's settings now".to_vec())) }
+    /// Changes the settings. The overlay keeps them. Nothing to change with the tool off.
     pub(crate) fn change<R>(&self, f: impl FnOnce(&mut MapMods) -> R) -> R {
         let mut set = self.set();
         let was = set.clone();
         let out = f(&mut set);
-        if *set != was { self.write("map-mods.json", serde_json::to_vec(&*set)) }
+        if *set == was { return out }
+        if !was.on { *set = was; return out }
+        if let Some(tell) = self.tell.get() { tell(was, set.clone()) }
         out
     }
     pub(crate) fn is_open(&self, name: &str, start: bool) -> bool {
@@ -206,6 +233,15 @@ impl Panel {
             Rated::Valdo(m) => self.maps.valdo.rate(&self.maps.valdo_mods, set, m, to),
         });
         self.maps.fresh = false;
+        self.changed(cx);
+        if self.is_valdo() && self.listings.is_some() { self.recount(cx) }
+    }
+
+    /// Map mods' settings changed elsewhere: on its page, or it was switched on or off.
+    pub fn know_maps(&mut self, on: bool, kept: Option<MapMods>, cx: &mut Context<Self>) {
+        if !self.kit.maps.know(on, kept) { return }
+        self.maps.fresh = false;
+        self.maps.menu = None;
         self.changed(cx);
         if self.is_valdo() && self.listings.is_some() { self.recount(cx) }
     }

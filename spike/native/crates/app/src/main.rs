@@ -19,6 +19,7 @@ mod held;
 mod heap;
 mod host;
 mod look;
+mod map_mods;
 mod loot;
 mod lost_lines;
 mod memory;

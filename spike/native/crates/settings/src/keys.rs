@@ -135,6 +135,14 @@ impl Settings {
     }
 }
 
+/// The tool whose window a key shows or hides, and its id. Only a key that takes
+/// the overlay with it does that: every other one is the tool's own to act on,
+/// with the game still in front (a scan, a step, a pause).
+pub fn window_key(target: &str, focus_overlay: bool) -> Option<(&str, i64)> {
+    let (kind, id) = target.rsplit_once(':').filter(|_| focus_overlay)?;
+    Some((kind, id.parse().ok()?))
+}
+
 /// "Shift + Alt + F" and "Alt + Shift + F" are one key.
 pub fn key_id(shortcut: &str) -> String {
     let parts: Vec<String> = shortcut.split('+').map(|p| p.trim().to_lowercase()).filter(|p| !p.is_empty()).collect();

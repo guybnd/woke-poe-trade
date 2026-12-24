@@ -1,6 +1,6 @@
 //! PoE 1's map strip: the verdict and juice, the farming goal, the map's kind,
 //! its numbers as tiles, and its mods with Any, Has and Not. Nothing here searches.
-use super::Panel;
+use super::{BOSS_RUNS, Panel, tool_on};
 use super::maps::*;
 use gpui::{AnyElement, ClickEvent, Context, FontWeight, MouseButton, ScrollDelta, ScrollEvent, Window, div, prelude::*, px};
 use std::time::Duration;
@@ -39,11 +39,11 @@ impl Panel {
 
     /// With a Nightmare Map's worth open, the mods start folded: one of the two at a time.
     pub(crate) fn mods_open(&self) -> bool {
-        if self.is_nightmare() { !self.kit.maps.is_open(NIGHTMARE, true) } else { !self.maps.shut }
+        if self.is_nightmare() && tool_on(BOSS_RUNS) { !self.kit.maps.is_open(NIGHTMARE, true) } else { !self.maps.shut }
     }
     pub(crate) fn open_mods(&mut self, open: bool, cx: &mut Context<Self>) {
         self.maps.shut = !open;
-        if self.is_nightmare() { self.kit.maps.fold(NIGHTMARE, !open) }
+        if self.is_nightmare() && tool_on(BOSS_RUNS) { self.kit.maps.fold(NIGHTMARE, !open) }
         cx.notify();
     }
 

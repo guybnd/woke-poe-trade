@@ -311,3 +311,14 @@ impl Panel {
 static MOVING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 pub fn moving() -> bool { MOVING.load(std::sync::atomic::Ordering::Relaxed) }
 pub fn set_moving(on: bool) { MOVING.store(on, std::sync::atomic::Ordering::Relaxed) }
+
+/// Tools with a part in the check, by their id in Settings › Tools.
+pub(crate) const BOSS_RUNS: &str = "boss-runs";
+pub(crate) const STACKED_DECKS: &str = "stacked-decks";
+pub(crate) const WICKERMAN: &str = "wickerman";
+pub const TOOLS: [&str; 3] = [BOSS_RUNS, STACKED_DECKS, WICKERMAN];
+/// The ones switched off: their part of the check doesn't show.
+static OFF: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(vec![]);
+pub(crate) fn tool_on(id: &str) -> bool { !OFF.lock().unwrap_or_else(|e| e.into_inner()).contains(&id) }
+/// True: that's news.
+pub fn set_off(off: Vec<&'static str>) -> bool { let mut now = OFF.lock().unwrap_or_else(|e| e.into_inner()); let news = *now != off; *now = off; news }

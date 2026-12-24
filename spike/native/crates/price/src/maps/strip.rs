@@ -169,7 +169,7 @@ pub fn owned(stats: &[FilterOrGroup], strip: bool) -> HashSet<RowId> {
     }).map(|f| f.id).collect()
 }
 pub fn is_shown(item: &ParsedItem, set: &MapMods) -> bool {
-    set.strip_on_price_check && is_map_like(item) && !item.is_unidentified && item.map_completion_reward.is_none()
+    set.on && set.strip_on_price_check && is_map_like(item) && !item.is_unidentified && item.map_completion_reward.is_none()
 }
 
 // ------------------------------------------------------------ what it shows

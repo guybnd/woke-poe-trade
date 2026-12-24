@@ -451,7 +451,7 @@ fn file(root: &Path, path: &str) -> Answer {
     let kind = match path.rsplit('.').next().unwrap_or("") {
         "html" => "text/html; charset=utf-8", "js" => "text/javascript", "css" => "text/css", "json" => "application/json", "svg" => "image/svg+xml",
         "png" => "image/png", "webp" => "image/webp", "jpg" => "image/jpeg", "ico" => "image/x-icon", "woff2" => "font/woff2", "woff" => "font/woff",
-        "wasm" => "application/wasm", "mp3" => "audio/mpeg", "ogg" => "audio/ogg", "wav" => "audio/wav",
+        "wasm" => "application/wasm", "txt" => "text/plain; charset=utf-8", "mp3" => "audio/mpeg", "ogg" => "audio/ogg", "wav" => "audio/wav",
         _ => "application/octet-stream",
     };
     under(root, path).and_then(|f| std::fs::read(f).ok()).map_or_else(|| Answer::none(404), |body| Answer::new(200, kind, body))
@@ -469,7 +469,8 @@ pub mod tell {
     /// False hides everything the page shows over the game (a loading screen).
     pub fn visible(on: bool) -> String { event("MAIN->OVERLAY::visibility", json!({ "isVisible": on })) }
     /// A hotkey of type trigger-event, or a tool's own.
-    pub fn action(target: &str) -> String { event("MAIN->CLIENT::widget-action", json!({ "target": target })) }
+    /// `focus`: with the overlay up, so a tool it opens gets the keyboard.
+    pub fn action(target: &str, focus: bool) -> String { event("MAIN->CLIENT::widget-action", json!({ "target": target, "focusOverlay": focus })) }
     /// A hotkey of type copy-item, with the item under the mouse. `at`: the
     /// mouse in real pixels from the page's corner; `pressed_ms`: since the key.
     pub fn item(target: &str, clipboard: &str, at: [f64; 2], focus: bool, pressed_ms: f64) -> String {

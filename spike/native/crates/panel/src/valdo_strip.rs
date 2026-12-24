@@ -42,18 +42,19 @@ impl Panel {
                     })))));
             zone = zone.children(self.reward_list(window, cx));
         }
+        let on = self.kit.maps.set().on;
         let (name, several) = { let set = self.kit.maps.set(); (set.profile().name.clone(), set.profiles.len()) };
-        zone = zone.child(div().flex().items_center().gap(px(8.)).child(label("Profile"))
+        if on { zone = zone.child(div().flex().items_center().gap(px(8.)).child(label("Profile"))
             .child(tool("valdo-profile", false).text_size(SM).px(px(8.)).gap(px(6.)).text_color(FG)
                 .tooltip(tip("Your Not mods are kept on this Map mods profile and apply to every Valdo map. Switching it switches Map mods too.")).child(name.clone()).child(icon('\u{f078}', px(10.)).text_color(DIM))
                 .when(several > 0, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| { this.maps.menu = Some(MapMenu::Profiles(e.position)); cx.notify() }))))
-            .when(self.maps.saved, |d| d.child(div().min_w_0().truncate().text_size(XS).text_color(DIM).child(format!("Saved to {name}")))));
+            .when(self.maps.saved, |d| d.child(div().min_w_0().truncate().text_size(XS).text_color(DIM).child(format!("Saved to {name}"))))) }
 
         let shown: Vec<(usize, &Row)> = f.rows.iter().enumerate().filter(|(_, r)| open || r.is_void).collect();
         if !shown.is_empty() {
             let mut list = div().flex().flex_col().gap(px(2.)).pt(px(4.)).border_t_1().border_color(LINE);
             for (i, r) in shown { list = list.child(self.valdo_mod(i, r, &name, cx)) }
-            if open { list = list.child(self.valdo_add(&f, window, cx)) }
+            if open && on { list = list.child(self.valdo_add(&f, window, cx)) }
             zone = zone.child(list);
         }
         Some(zone.into_any_element())
@@ -72,7 +73,7 @@ impl Panel {
                 cx.notify();
             }))
             .when(r.can_cycle, |d| d.cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).on_click(cx.listener(move |this, _, _, cx| this.set_valdo(&next, state.next(), cx))))
-            .child(if r.is_void { div().flex_none().w(px(37.4)).into_any_element() } else { self.rate_chip_for(("valdo-rate", i), Rated::Valdo(r.text.clone()), r.rating, Some(profile), cx) })
+            .child(if r.is_void || !self.kit.maps.set().on { div().flex_none().w(px(37.4)).into_any_element() } else { self.rate_chip_for(("valdo-rate", i), Rated::Valdo(r.text.clone()), r.rating, Some(profile), cx) })
             .child(div().id(("valdo-text", i)).flex_1().min_w_0().truncate().text_color(colour).when(state == State::Not, |d| d.line_through()).tooltip(mod_tip("Valdo map mod", &r.text, notes))
                 .child(r.text.split('\n').next().unwrap_or("").to_owned()))
             .children(r.tag.map(|(word, why)| div().id(("valdo-tag", i)).flex_none().px(px(4.)).text_size(XS).text_color(DIM).border_1().border_color(LINE).rounded(px(2.)).tooltip(tip(why)).child(word)))

@@ -99,3 +99,31 @@ fn a_file_that_cannot_be_read_is_kept() {
     assert_eq!(Settings::open(&file, Game::Poe1).value["fontSize"], 20);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Every tool's key, both games: only the ones that take the overlay with them
+/// show or hide a window. A scan's key starts it with the game in front.
+#[test]
+fn a_key_that_leaves_the_game_in_front_opens_no_window() {
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut s = Settings::new(game, woke_settings::Book::of(game).default.clone());
+        s.reader = true;
+        s.value["woke"]["off"] = json!([]);
+        for t in &woke_settings::Book::of(game).tools {
+            s.place(&t.kind);
+            let w = s.widget_mut(&t.kind).unwrap();
+            for k in &t.keys { w[&k.prop] = "Alt + F9".into() }
+        }
+        let (mut windows, mut stay) = (vec![], vec![]);
+        for k in s.shortcuts() {
+            let woke_settings::Action::TriggerEvent { target, focus_overlay } = k.action else { continue };
+            match keys::window_key(&target, focus_overlay == Some(true)) { Some((kind, _)) => windows.push(kind.to_owned()), None => stay.push((target, focus_overlay == Some(true))) }
+        }
+        println!("{game:?} windows {windows:?}\n  others {stay:?}");
+        let want: &[&str] = if game == Game::Poe1 { &["woke-challenges", "woke-loot-filter", "woke-net-worth"] } else { &["woke-loot-filter", "woke-net-worth"] };
+        windows.sort();
+        assert_eq!(windows, want);
+        let scan = if game == Game::Poe1 { "woke-essence" } else { "woke-runeshape" };
+        assert!(stay.iter().any(|(t, focus)| t.starts_with(scan) && !focus), "{stay:?}");
+    }
+    assert_eq!(keys::window_key("woke-net-worth:7", true), Some(("woke-net-worth", 7)));
+}
