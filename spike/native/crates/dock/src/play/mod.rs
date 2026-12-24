@@ -525,7 +525,11 @@ impl Core {
     /// A note of the page's, which is out of sight while you play: `text`, `n`
     /// (its number), `undo` (it has one), `icon` it is about, `ms` it stays.
     pub fn note(&mut self, v: &Value) {
-        let Some(text) = v["text"].as_str().filter(|t| !t.is_empty()) else { return };
+        let Some(text) = v["text"].as_str().filter(|t| !t.is_empty()) else {
+            // The page shows its notes itself again.
+            if matches!(self.toast, Some(Toast { back: Back::Page(_), .. })) { self.toast = None; self.look_again() }
+            return
+        };
         let id = v["icon"].as_str().and_then(|i| row::ORDER.iter().copied().find(|o| *o == i));
         let back = Back::Page(v["n"].as_u64().filter(|_| v["undo"] == true));
         self.toast = Some(Toast { id, text: text.into(), until: self.world.now + v["ms"].as_f64().unwrap_or(TOAST), back });

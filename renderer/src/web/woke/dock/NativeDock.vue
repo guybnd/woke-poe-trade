@@ -16,6 +16,8 @@ import { clockEvery, nativeActs, onClocks, runClocks } from './native'
 import { HOVER, hoverLooks, isTextBox, pictureOf } from './native-card'
 import { pinScale, pins } from '../pins/pins'
 import { setAppHover } from '../ui/app-hover'
+import { undoToast } from '../ui/layer'
+import { useNotesOut } from './notes-out'
 import { tip as gameTip } from '../ui/tooltip/tooltip'
 import type { CardPicture } from './native-card'
 import { uiArt, WOKE_LOOKS } from '../ui/ui-art'
@@ -25,6 +27,7 @@ import { searchRequest } from '../search/widget'
 
 ensureDockConfig()
 useZone()
+useNotesOut()
 onUnmounted(runDismissals())
 const hotkeys = useHotkeyHealth()
 
@@ -226,6 +229,7 @@ function heard ({ id, do: act, arg, on, key }: { id?: string, do: string, arg?: 
   if (act === 'tick') { runClocks(); return }
   // The app started its part again: everything once more.
   if (act === 'all') { send(); return }
+  if (act === 'note-undo') { undoToast(Number(arg)); return }
   if (!id) return
   const own = nativeActs.get(`${id}:${act}`)
   if (own) { own(arg ?? ''); return }

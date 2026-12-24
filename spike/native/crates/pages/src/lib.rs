@@ -34,10 +34,6 @@ use web::Fetch;
 use woke_net::client::{Asker, Trade};
 use woke_net::http::Request;
 
-/// The windows that open now: today's tests of each pass on this side.
-pub const READY: [&str; 13] = ["woke-regex-library", "woke-trade-searches", "woke-lab-gems", "woke-boss-runs", "woke-disenchant", "woke-soul-cores",
-    "woke-wickerman", "woke-scrying", "woke-challenges", "woke-map-mods", "woke-scarab-flip", "woke-watchers-eye", "woke-megalo"];
-
 /// A name no real site can have.
 pub const SITE: &str = "https://woke.invalid";
 const PROXIED: [&str; 3] = ["www.pathofexile.com", "poe.ninja", "api.poeplanner.com"];
@@ -128,8 +124,6 @@ pub enum Said {
     Restart,
     /// The hotkeys and the few settings main acts on.
     HostConfig(Value),
-    /// Give these to `Hover::zones`.
-    Zones(Value),
     /// What the page keeps of its look, by name: as it starts, and on every change.
     Look(Value),
     Site(sites::Site),
@@ -262,7 +256,8 @@ impl Pages {
             "CLIENT->MAIN::used-recently" => Said::Ready,
             "OVERLAY->MAIN::focus-game" => Said::ToGame,
             "OVERLAY->MAIN::woke-open-overlay" => Said::OpenOverlay,
-            "OVERLAY->MAIN::woke-hover-zones" => Said::Zones(p),
+            // Its places for the mouse during play: the dock has its own here.
+            "OVERLAY->MAIN::woke-hover-zones" => Said::Nothing,
             "OVERLAY->MAIN::woke-dock" => Said::Dock(p),
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
             "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),

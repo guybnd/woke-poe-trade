@@ -25,12 +25,7 @@
 
   const readAhead = {
     'OVERLAY->MAIN::woke-panel-keys': p => { panelKeys = new Set(p.keys) },
-    'CLIENT->MAIN::update-host-config': p => { overlayKey = p.overlayKey },
-    'OVERLAY->MAIN::woke-hover-zones': p => {
-      const z = devicePixelRatio
-      for (const r of p.zones) { const c = toApp(r); r.px = [c.x, c.y, r.width * z, r.height * z] }
-      return true
-    }
+    'CLIENT->MAIN::update-host-config': p => { overlayKey = p.overlayKey }
   }
 
   const Real = window.WebSocket
@@ -53,11 +48,7 @@
 
     send (text) {
       const name = /^\{"name":"([^"]+)"/.exec(text)?.[1]
-      const first = readAhead[name]
-      if (first) {
-        const event = JSON.parse(text)
-        if (first(event.payload)) text = JSON.stringify(event)
-      }
+      if (readAhead[name]) readAhead[name](JSON.parse(text).payload)
       say(text)
     }
 

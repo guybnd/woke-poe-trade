@@ -274,6 +274,10 @@ pub struct Overlay {
     pub(crate) filter: Option<Entity<Filter>>,
     /// What the note on screen can undo, and what the filter knows of the game and the build.
     undo: Option<Back>,
+    /// The number of the page's note on screen, for its Undo.
+    page_undo: Option<u64>,
+    /// When a note of the page's last went up here.
+    page_noted: Option<Instant>,
     ties: loot_ties::Ties,
     /// The last areas you entered, for a filter that is read later.
     areas: Vec<(String, u32)>,
@@ -520,8 +524,6 @@ impl Overlay {
             Said::Look(all) => self.looks(all, cx),
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),
-            // The dock's cards while you play: theirs to place.
-            Said::Zones(_) => {}
             said => self.say(format!("not in the native app yet: {said:?}")),
         }
     }
@@ -608,7 +610,10 @@ impl Overlay {
             ToolsEvent::Slow(Some(name)) => self.note(format!("Opening {name}…"), window, cx),
             ToolsEvent::Slow(None) => if matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) },
             ToolsEvent::Dock(icons) => {
+                if icons["kind"] == "note" { return self.page_note(icons, window, cx) }
                 self.marks_told(icons, cx);
+                // Not about the icons.
+                if icons["kind"].is_string() { return self.playing(cx) }
                 self.dock.update(cx, |d, cx| d.page_looks(&icons["look"], cx));
                 self.play.icons.update(cx, |p, cx| p.from_page(icons.clone(), cx));
             }
@@ -844,8 +849,9 @@ impl Overlay {
             let _ = this.update_in(cx, |this, w, cx| if crate::web::still_so(text) { this.note_when_free(text, w, cx) });
         }).detach();
     }
-    fn note(&mut self, text: impl Into<gpui::SharedString>, window: &mut Window, cx: &mut Context<Self>) {
-        self.undo = None;
+    fn note(&mut self, text: impl Into<gpui::SharedString>, window: &mut Window, cx: &mut Context<Self>) { self.note_for(text, Duration::from_secs(4), window, cx) }
+    fn note_for(&mut self, text: impl Into<gpui::SharedString>, stays: Duration, window: &mut Window, cx: &mut Context<Self>) {
+        (self.undo, self.page_undo) = (None, None);
         // A newer note takes the place of the last.
         if self.open.as_ref().is_some_and(|o| !matches!(o.shown, Shown::Note(_) | Shown::Ready)) { return }
         let (text, at) = (text.into(), Instant::now());
@@ -853,7 +859,7 @@ impl Overlay {
         // The same words again only stay longer.
         if !matches!(&self.open, Some(Open { shown: Shown::Note(t), .. }) if *t == text) { self.show(Shown::Note(text), vec![], Instant::now(), Duration::ZERO, window) }
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(4)).await;
+            cx.background_executor().timer(stays).await;
             let _ = this.update(cx, |this, cx| if this.noted == at && matches!(&this.open, Some(Open { shown: Shown::Note(_), .. })) { this.close(cx) });
         }).detach();
         cx.notify();
@@ -1519,7 +1525,7 @@ impl Render for Overlay {
                         let gap = px(self.gap());
                         div().absolute().top_0().h_full().flex().items_center().when(*right, |d| d.right(gap)).when(!*right, |d| d.left(gap)).child(div().occlude().child(look::window(self.panel_zoom(), card.clone())))
                     }
-                    Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone()).children(self.marks_undo(text, cx)).children(self.undo_button(cx))),
+                    Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone()).children(self.marks_undo(text, cx)).children(self.undo_button(cx)).children(self.page_undo_button(cx))),
                     Shown::Ready => {
                         let s = self.settings.borrow();
                         let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
@@ -1682,6 +1688,8 @@ pub fn run(args: &[String]) {
                 game: Game::Poe1,
                 loot: None,
                 undo: None,
+                page_undo: None,
+                page_noted: None,
                 ties: Default::default(),
                 loot_up: None,
                 loot_place: loot_window::saved_place(),
