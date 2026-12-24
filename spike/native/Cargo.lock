@@ -6676,6 +6676,7 @@ dependencies = [
 name = "woke-background"
 version = "0.0.0"
 dependencies = [
+ "foldhash",
  "libc",
  "memchr",
  "memmap2",
