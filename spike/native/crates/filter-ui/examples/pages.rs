@@ -1,6 +1,7 @@
 //! Draws the loot filter's pages off screen, for both games, from saved
 //! prices: `pages <out folder> [only names with this]`. A shot may press and
 //! drag first, by where things stood in the shot before.
+//! `LOOK_SET="woke.textScale=150 woke.density=compact"` draws them in another look.
 use gpui::*;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
@@ -340,6 +341,7 @@ fn main() {
     woke_panel::item_tip::set_data_root(public.clone());
     run(move |cx, done| {
         woke_ui::init(assets.as_ref(), cx);
+        woke_ui::look::set(woke_ui::look::Look::from_env(), cx);
         let full = size(px(SIZE.0 + 8.), px(SIZE.1 + 8.));
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), full))),

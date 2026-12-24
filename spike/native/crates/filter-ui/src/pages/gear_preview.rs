@@ -94,7 +94,7 @@ impl Rares {
         let entity: Entity<Self> = cx.entity();
         let seg = |id: &'static str, sign: char, words: Option<String>, lit: bool, says: &'static str, act: fn(&mut Self, &mut Context<Self>)| {
             let this = entity.clone();
-            div().id(id).flex().items_center().gap(px(4.)).px(px(7.)).h(px(18.)).num(XS).cursor_pointer().text_color(if lit { GOLD_HI } else { DIM }).when(lit, |d| d.bg(PANEL_2).border_b_2().border_color(ACCENT)).hover(|s| s.text_color(FG)).child(icon(sign, XS)).children(words).tooltip(tip(says))
+            div().id(id).flex().items_center().gap(px(4.)).px(px(7.)).h(woke_ui::look::tall(18.)).num(XS).cursor_pointer().text_color(if lit { GOLD_HI } else { DIM }).when(lit, |d| d.bg(PANEL_2).border_b_2().border_color(ACCENT)).hover(|s| s.text_color(FG)).child(icon(sign, XS)).children(words).tooltip(tip(says))
                 .on_click(move |_, _, cx| this.update(cx, |t, cx| { act(t, cx); cx.notify() }))
         };
         let group = || div().flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).overflow_hidden();

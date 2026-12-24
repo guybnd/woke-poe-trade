@@ -37,7 +37,7 @@ static ONE: Mutex<()> = Mutex::new(());
 type Heard = Arc<Mutex<Vec<(String, Value)>>>;
 
 fn app(name: &str, game: Game) -> (Background, Heard, PathBuf) {
-    let dir = std::env::temp_dir().join(format!("woke-background-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("woke-background-{name}-{game:?}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let heard = Heard::default();
     let to = heard.clone();

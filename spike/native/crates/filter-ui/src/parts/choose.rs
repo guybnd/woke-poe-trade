@@ -13,7 +13,7 @@ pub fn select(id: impl Into<SharedString>, shown: impl Into<SharedString>, popup
     let id: SharedString = id.into();
     let spot = Spot::default();
     let opens = super::popup::opener(&spot, popups, id.to_string(), draw);
-    div().id(id).relative().flex().flex_none().items_center().gap(px(5.)).h(px(22.)).px(px(6.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).num(SM).text_color(FG).cursor_pointer()
+    div().id(id).relative().flex().flex_none().items_center().gap(px(5.)).h(woke_ui::look::tall(22.)).px(px(6.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).num(SM).text_color(FG).cursor_pointer()
         .hover(|s| s.border_color(LINE_STRONG)).child(spot.mark()).child(div().flex_1().min_w_0().truncate().child(shown.into())).child(icon('\u{f0d7}', XS).text_color(DIM)).on_click(opens)
 }
 /// A dropdown of plain choices.
@@ -29,7 +29,7 @@ pub fn choose<T: Clone + PartialEq + 'static>(id: impl Into<SharedString>, now: 
 pub fn segmented<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: &[(T, &'static str, Option<char>, Rgba)], set: On<T>) -> Stateful<Div> {
     div().id(id).flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(all.iter().enumerate().map(|(i, (v, label, sign, ink))| {
         let (lit, set, v) = (*v == now, set.clone(), *v);
-        div().id(i).flex().flex_1().items_center().justify_center().gap(px(5.)).px(px(10.)).h(px(22.)).label(SM).whitespace_nowrap().cursor_pointer()
+        div().id(i).flex().flex_1().items_center().justify_center().gap(px(5.)).px(px(10.)).h(woke_ui::look::tall(22.)).label(SM).whitespace_nowrap().cursor_pointer()
             .when(i > 0, |d| d.border_l_1().border_color(LINE)).when(lit, |d| d.bg(ACCENT_SOFT).text_color(*ink)).when(!lit, |d| d.text_color(DIM).hover(|s| s.text_color(FG)))
             .children(sign.map(|s| icon(s, XS))).child(*label).on_click(move |_, w, cx| if !lit { set(v, w, cx) })
     }))
@@ -70,7 +70,7 @@ pub fn adder(id: impl Into<SharedString>, placeholder: &'static str, names: std:
     };
     let field = state.read(cx).field.clone();
     let focused = field.read(cx).is_focused(window);
-    well(focused).relative().flex().items_center().h(px(22.)).px(px(6.)).child(spot.mark()).child(div().flex_1().min_w_0().child(field)).into_any_element()
+    well(focused).relative().flex().items_center().h(woke_ui::look::tall(22.)).px(px(6.)).child(spot.mark()).child(div().flex_1().min_w_0().child(field)).into_any_element()
 }
 const SHOWN: usize = 40;
 fn suggestions(popups: &Entity<Popups>, field: &Entity<Field>, names: &[Str], calls: &Entity<Option<On<String>>>, cx: &App) -> AnyElement {
@@ -107,5 +107,5 @@ pub fn number_box(id: impl Into<SharedString>, v: f64, width: f32, set: On<f64>,
     let field = state.read(cx).field.clone();
     let focused = field.read(cx).is_focused(window);
     if !focused && field.read(cx).value() != Some(v) { field.update(cx, |f, cx| f.set_value(Some(v), cx)) }
-    well(focused).flex().flex_none().items_center().w(px(width)).h(px(22.)).px(px(5.)).child(div().flex_1().min_w_0().child(field)).into_any_element()
+    well(focused).flex().flex_none().items_center().w(px(width)).h(woke_ui::look::tall(22.)).px(px(5.)).child(div().flex_1().min_w_0().child(field)).into_any_element()
 }

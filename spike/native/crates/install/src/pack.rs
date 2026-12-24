@@ -86,6 +86,13 @@ impl Manifest {
         Manifest::read(&std::fs::read(&file).map_err(|e| said("Couldn't read", &file, e))?)
     }
     pub fn bytes(&self) -> u64 { self.files.iter().map(|f| f.size).sum() }
+    /// What it takes on the disk: a shared file once.
+    pub fn on_disk(&self) -> u64 {
+        let mut seen = HashSet::new();
+        self.files.iter().filter(|f| is_program(Path::new(&f.path)) || seen.insert(&f.sha256)).map(|f| f.size).sum()
+    }
+    /// Every file has the right bytes. Reads all of it: a second or so.
+    pub fn is_right(&self, folder: &Path) -> bool { self.files.iter().all(|f| matches(&folder.join(&f.path), f)) }
     /// Every file is there with its size. No bytes are read.
     pub fn is_whole(&self, folder: &Path) -> bool { self.files.iter().all(|f| std::fs::metadata(folder.join(&f.path)).is_ok_and(|m| m.is_file() && m.len() == f.size)) }
 }
@@ -138,10 +145,25 @@ impl Watch<'_> {
 
 fn put(to: &Path, bytes: &[u8]) -> Result<(), Fail> {
     let half = to.with_file_name(format!("{}.part", to.file_name().and_then(|n| n.to_str()).unwrap_or("x")));
-    let write = || { let mut f = File::create(&half)?; f.write_all(bytes)?; f.sync_all() };
+    // Never into a file that is there: it may be shared with another version.
+    let write = || { let _ = std::fs::remove_file(&half); let mut f = File::create_new(&half)?; f.write_all(bytes)?; f.sync_all() };
     if let Some(dir) = to.parent() { std::fs::create_dir_all(dir).map_err(|e| Fail::Disk(said("Couldn't make", dir, e)))? }
     patient(write).and_then(|_| patient(|| std::fs::rename(&half, to))).map_err(|e| Fail::Disk(said("Couldn't write", to, e)))
 }
+
+/// Gives `to` the same file as `from`, once on the disk: a hard link. Removing or
+/// replacing one leaves the other. A disk that has none (exFAT, too many already) gets a copy.
+/// Programs are always copies: Windows doesn't let go of any name of one that runs.
+fn share(from: &Path, to: &Path, bytes: &[u8], link: Link) -> Result<(), Fail> {
+    if !bytes.is_empty() && !is_program(to) {
+        if let Some(dir) = to.parent() { std::fs::create_dir_all(dir).map_err(|e| Fail::Disk(said("Couldn't make", dir, e)))? }
+        let _ = std::fs::remove_file(to);
+        if link(from, to).is_ok() { return Ok(()) }
+    }
+    put(to, bytes)
+}
+fn is_program(file: &Path) -> bool { file.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("dll")) }
+type Link = fn(&Path, &Path) -> std::io::Result<()>;
 
 /// Reads one blob; None when its bytes are wrong.
 fn unpack(raw: &[u8], e: &Entry) -> Option<Vec<u8>> {
@@ -155,20 +177,28 @@ fn unpack(raw: &[u8], e: &Entry) -> Option<Vec<u8>> {
 }
 
 /// Fills `folder` with the files of `m`: those already there and right stay,
-/// those the version in `have` has are copied, the rest comes from the pack.
+/// those a version in `have` has are shared with it, the rest comes from the
+/// pack. The same file in two places is on the disk once.
 /// Cut off at any point, the next try goes on from there. The list is written last.
-pub fn stage(m: &Manifest, folder: &Path, have: Option<&Path>, source: &mut dyn Source, watch: &Watch) -> Result<(), Fail> {
+pub fn stage(m: &Manifest, folder: &Path, have: &[PathBuf], source: &mut dyn Source, watch: &Watch) -> Result<(), Fail> { stage_with(m, folder, have, source, watch, |a, b| std::fs::hard_link(a, b)) }
+/// `link`: for the tests of a disk that has no links.
+#[doc(hidden)]
+pub fn stage_with(m: &Manifest, folder: &Path, have: &[PathBuf], source: &mut dyn Source, watch: &Watch, link: Link) -> Result<(), Fail> {
     std::fs::create_dir_all(folder).map_err(|e| Fail::Disk(said("Couldn't make", folder, e)))?;
     let _ = std::fs::remove_file(folder.join(LIST));
-    let old = have.and_then(|h| Some((h, Manifest::at(h).ok()?)));
-    let old: HashMap<&str, PathBuf> = old.iter().flat_map(|(h, m)| m.files.iter().map(|f| (f.sha256.as_str(), h.join(&f.path)))).collect();
+    let lists: Vec<(&PathBuf, Manifest)> = have.iter().filter_map(|h| Some((h, Manifest::at(h).ok()?))).collect();
+    // Every place it may be in: one of them may be damaged.
+    let mut old: HashMap<&str, Vec<PathBuf>> = HashMap::new();
+    for (h, m) in &lists { for f in &m.files { old.entry(&f.sha256).or_default().push(h.join(&f.path)) } }
     let mut wanted: HashMap<&str, Vec<&Entry>> = HashMap::new();
     for e in &m.files {
         watch.check()?;
-        if matches(&folder.join(&e.path), e) { continue }
-        // Read whole and checked before it is written: the old version's file may be damaged.
-        if let Some(bytes) = old.get(e.sha256.as_str()).filter(|p| std::fs::metadata(p).is_ok_and(|m| m.len() == e.size)).and_then(|p| std::fs::read(p).ok()).filter(|b| hex(Sha256::digest(b)) == e.sha256) {
-            put(&folder.join(&e.path), &bytes)?;
+        // Also a source for the same file elsewhere in this version.
+        if matches(&folder.join(&e.path), e) { old.entry(&e.sha256).or_default().insert(0, folder.join(&e.path)); continue }
+        // Read whole and checked before it is used: the old version's file may be damaged.
+        let right = |p: &PathBuf| std::fs::read(p).ok().filter(|b| b.len() as u64 == e.size && hex(Sha256::digest(b)) == e.sha256);
+        if let Some((from, bytes)) = old.get(e.sha256.as_str()).and_then(|all| all.iter().find_map(|p| Some((p, right(p)?)))) {
+            share(from, &folder.join(&e.path), &bytes, link)?;
             continue;
         }
         // Nothing to ask a server for.
@@ -219,7 +249,9 @@ pub fn stage(m: &Manifest, folder: &Path, have: Option<&Path>, source: &mut dyn 
                     if damaged.replace(next) == Some(next) { return Err(Ok(Fail::Damaged(e.path.clone()))) }
                     return Err(Err(String::new()));
                 };
-                for e in &blobs[next] { put(&folder.join(&e.path), &bytes).map_err(Ok)? }
+                let first = folder.join(&e.path);
+                put(&first, &bytes).map_err(Ok)?;
+                for e in &blobs[next][1..] { share(&first, &folder.join(&e.path), &bytes, link).map_err(Ok)? }
                 done += e.packed;
                 next += 1;
             }

@@ -247,8 +247,8 @@ impl Ranks {
                 }))))).into_any_element())
     }
     fn bar(&self, poe2: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let field = woke_ui::text_input::well(false).flex().items_center().w(px(160.)).h(px(24.)).px(px(7.)).child(div().flex_1().min_w_0().child(self.find.clone()));
-        let tool = |id: &'static str, title: &'static str| div().id(id).flex().flex_none().items_center().justify_center().min_w(px(24.)).h(px(24.)).px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).text_color(DIM).tooltip(tip(title));
+        let field = woke_ui::text_input::well(false).flex().items_center().w(px(160.)).h(woke_ui::look::tall(24.)).px(px(7.)).child(div().flex_1().min_w_0().child(self.find.clone()));
+        let tool = |id: &'static str, title: &'static str| div().id(id).flex().flex_none().items_center().justify_center().min_w(px(24.)).h(woke_ui::look::tall(24.)).px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).text_color(DIM).tooltip(tip(title));
         let mut kinds = vec![seg("every", self.defence.is_none(), true).child("All").tooltip(tip("Every armour")).on_click(cx.listener(|this, _, _, cx| { this.defence = None; this.fresh(cx) })).into_any_element()];
         kinds.extend(DEFENCES.map(|d| seg(d, self.defence == Some(d), false).children(d.split('/').map(dot)).child(d).tooltip(tip(format!("{d} armour: needs {}. Weapons and jewellery stay as they are.", needs(d))))
             .on_click(cx.listener(move |this, _, _, cx| { this.defence = (this.defence != Some(d)).then_some(d); this.fresh(cx) })).into_any_element()));
@@ -307,7 +307,7 @@ impl Ranks {
             let (label, ink) = (l.label(), l.ink());
             let n = self.scope.iter().filter(|i| self.lanes[**i] == l).count();
             let (lit, painting) = (self.only == Some(l), self.brush == Some(l));
-            let brush = div().id("brush").flex().flex_none().items_center().justify_center().w(px(22.)).h(px(20.)).border_1().border_color(if painting { ink } else { NONE }).text_color(if painting { ink } else { c(0x6d6458) }).map(|d| {
+            let brush = div().id("brush").flex().flex_none().items_center().justify_center().w(px(22.)).h(woke_ui::look::tall(20.)).border_1().border_color(if painting { ink } else { NONE }).text_color(if painting { ink } else { c(0x6d6458) }).map(|d| {
                 let says = if self.picked.is_empty() { format!("Paint {label}: click or sweep bases · key {}", l.key()) } else { format!("Rank the {} picked {label}", self.picked.len()) };
                 d.cursor_pointer().hover(|s| s.text_color(ink).border_color(c(0x3a3026))).child(icon('\u{f1fc}', XS)).tooltip(tip(says)).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.use_brush(l, cx) }))
             });
@@ -405,7 +405,7 @@ impl Ranks {
         let ranks = self.wide;
         let cols = rows.iter().any(|r| matches!(r, Row::Base { .. })).then(|| {
             let col = |id: &'static str, w: f32, words: &'static str, says: &'static str| div().id(id).flex().flex_none().w(px(w)).justify_end().child(words).when(!says.is_empty(), |d| d.tooltip(tip(says)));
-            div().flex().flex_none().items_center().gap(px(6.)).h(px(22.)).pl(px(8.)).pr(px(8.)).bg(c(0x14100c)).num(XS).text_color(DIM).whitespace_nowrap()
+            div().flex().flex_none().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).pl(px(8.)).pr(px(8.)).bg(c(0x14100c)).num(XS).text_color(DIM).whitespace_nowrap()
                 .child(div().flex_none().w(px(26.))).child(div().flex_1().child("Base")).child(col("level", LEVEL, "Level", "Drop level: the lowest area level it drops in")).child(div().flex_none().w(px(DOTS)))
                 .child(col("extra", EXTRA, if self.scored { "Extra" } else { "" }, if self.scored { "Extra score in points, on top of the rank" } else { "" })).child(col("rank", ranks, "Rank", "Its rank in the filter").justify_center())
         });
@@ -420,7 +420,7 @@ impl Render for Dragged { fn render(&mut self, _: &mut Window, _: &mut Context<S
 fn dot(part: &str) -> gpui::Div { div().flex_none().size(px(7.)).rounded_full().mr(px(2.)).bg(defence_ink(part)) }
 fn group() -> gpui::Div { div().flex().flex_none().items_center().border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).overflow_hidden() }
 fn seg(id: impl Into<gpui::ElementId>, lit: bool, first: bool) -> gpui::Stateful<gpui::Div> {
-    div().id(id).flex().items_center().justify_center().h(px(22.)).min_w(px(24.)).px(px(5.)).num(XS).cursor_pointer().text_color(if lit { GOLD_HI } else { DIM }).when(!first, |d| d.border_l_1().border_color(CHIP_LINE)).when(lit, |d| d.bg(CHIP_ON)).hover(|s| s.text_color(GOLD_HI))
+    div().id(id).flex().items_center().justify_center().h(woke_ui::look::tall(22.)).min_w(px(24.)).px(px(5.)).num(XS).cursor_pointer().text_color(if lit { GOLD_HI } else { DIM }).when(!first, |d| d.border_l_1().border_color(CHIP_LINE)).when(lit, |d| d.bg(CHIP_ON)).hover(|s| s.text_color(GOLD_HI))
 }
 
 impl Render for Ranks {

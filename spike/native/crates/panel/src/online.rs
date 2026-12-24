@@ -4,6 +4,7 @@ use super::Panel;
 use std::time::Duration;
 use gpui::{AnyElement, Context, Pixels, Point, SharedString, anchored, deferred, div, prelude::*, px};
 use woke_price::TradeOptions;
+use woke_ui::look;
 use woke_ui::theme::*;
 
 const LISTED: [(Option<&str>, &str); 7] = [
@@ -71,7 +72,7 @@ impl Panel {
         let poe2 = self.data.is_poe2();
         type Set = Box<dyn Fn(&mut TradeOptions)>;
         let pick = |id: SharedString, mark: char, on: bool, word: SharedString, set: Set, cx: &mut Context<Self>| {
-            div().id(id).flex().items_center().gap(px(5.)).h(px(22.)).cursor_pointer().whitespace_nowrap().text_color(if on { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
+            div().id(id).flex().items_center().gap(px(5.)).h(look::tall(22.)).cursor_pointer().whitespace_nowrap().text_color(if on { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
                 .child(icon(mark, px(12.))).child(word).on_click(cx.listener(move |this, _, _, cx| this.set_trade(cx, |t| set(t)))).into_any_element()
         };
         let radio = |on: bool| if on { '\u{f058}' } else { '\u{f111}' };
@@ -82,7 +83,7 @@ impl Panel {
             if !bulk { t.listed = t.offline.then(|| "2months".into()) }
         }), cx)];
         let mut right = vec![];
-        if t.offline { right.push(div().h(px(22.)).into_any_element()) }
+        if t.offline { right.push(div().h(look::tall(22.)).into_any_element()) }
         else if bulk { right.push(pick("in-league".into(), toggle(t.online_in_league), t.online_in_league, "In League".into(), Box::new(|t| t.online_in_league = !t.online_in_league), cx)) }
         else { right.push(pick("merchant".into(), toggle(t.merchant_only), t.merchant_only, "Merchant Only".into(), Box::new(|t| t.merchant_only = !t.merchant_only), cx)) }
         for (i, league) in self.leagues.iter().enumerate() {

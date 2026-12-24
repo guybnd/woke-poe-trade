@@ -5,17 +5,18 @@
 //! wait while one is under way, and a stop at any "slow down". Ported from
 //! main/src/woke/personal/poe2-stash-sync.ts.
 use super::items::{jn, re, s, sale_fields};
-use super::limit::{FETCH, Limiter, SEARCH};
+use super::run::{AppRun, Shared};
 use super::trade::{Tool, TradeKind};
 use super::{Fail, Reader, Reply, SIGNED_OUT, SITE, history};
-use crate::files::{league_name, read_strict, write};
+use crate::files::{Turns, league_name, read_strict, write};
+use crate::game::Game;
 use crate::json::{fields, num, parse, rows, string, text, utf8};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{Receiver, Sender};
 use woke_net::http::{Headers, Request};
 use woke_net::js::encode_uri_component;
@@ -341,22 +342,30 @@ struct State {
     starting: bool,
     status: Status,
     status_league: Option<String>,
-    last_auto: f64,
     /// Switched off: a sync under way ends at its next call.
     cancelled: bool,
     logged_out: bool,
-    pause_end: f64,
+    /// Another game was started, whose reader goes on from here: the same.
+    over: bool,
     gate: Option<Gate>,
     /// Put back when a sync can't start.
     gate_before: f64,
 }
 
+/// Of this run of the app.
+#[derive(Default)]
+pub struct Times {
+    last_auto: f64,
+    pause_end: f64,
+}
+
 pub struct Poe2 {
     dir: PathBuf,
-    search: Mutex<Limiter>,
-    fetch: Mutex<Limiter>,
+    search: Shared,
+    fetch: Shared,
+    times: Arc<Mutex<Times>>,
     state: Mutex<State>,
-    writing: Mutex<()>,
+    writing: Turns,
 }
 
 /// A saved stash with its items left as text.
@@ -403,22 +412,27 @@ fn array(rows: &[&str]) -> String {
 }
 
 impl Poe2 {
-    pub fn new(dir: PathBuf) -> Self {
-        Poe2 { dir, search: Mutex::new(Limiter::new(SEARCH)), fetch: Mutex::new(Limiter::new(FETCH)), state: Mutex::default(), writing: Mutex::default() }
+    pub fn new(dir: PathBuf, game: Game, run: &AppRun) -> Self {
+        Poe2 { dir, search: run.search.clone(), fetch: run.fetch.clone(), times: run.times(game).poe2.clone(), state: Mutex::default(), writing: Turns::default() }
     }
 
     /// The switch: off ends a sync at its next call, on again before that lets it go on.
     pub fn cancel(&self, off: bool) {
         self.state.lock().unwrap().cancelled = off;
     }
+    /// Ends a sync under way at its next call, with what it read kept, and
+    /// starts no other.
+    pub fn leave(&self) {
+        self.state.lock().unwrap().over = true;
+    }
     pub fn signed_out(&self) {
         self.state.lock().unwrap().logged_out = true;
     }
     pub fn pause(&self, until: f64) {
-        self.state.lock().unwrap().pause_end = until;
+        self.times.lock().unwrap().pause_end = until;
     }
     pub fn paused_until(&self, now: f64) -> Option<f64> {
-        Some(self.state.lock().unwrap().pause_end).filter(|end| *end > now)
+        Some(self.times.lock().unwrap().pause_end).filter(|end| *end > now)
     }
 
     /// The player's own trade calls say what the site counts.
@@ -446,7 +460,7 @@ impl Poe2 {
         let old = self.gate();
         let g = Gate { at, retry_at: retry_at.unwrap_or(old.retry_at) };
         self.state.lock().unwrap().gate = Some(g);
-        let _one = self.writing.lock().unwrap();
+        let _one = self.writing.wait();
         let _ = write(&self.dir.join("_last-sync.json"), &text(&json!({ "at": jn(g.at), "retryAt": jn(g.retry_at) })));
     }
 
@@ -464,7 +478,7 @@ impl Poe2 {
     /// Net worth's history, with a point added first when there is one.
     pub fn history(&self, league: &str, point: &Value) -> Result<Value, String> {
         let file = self.dir.join(format!("{}.history.json", league_name(&league.into())));
-        let _one = self.writing.lock().unwrap();
+        let _one = self.writing.wait();
         let h = history::read(read_strict(&file)?, league);
         let Some(p) = history::clean_point(point) else { return Ok(h) };
         let next = history::add(h, league, p);
@@ -561,7 +575,8 @@ impl Poe2 {
         {
             let mut st = self.state.lock().unwrap();
             let now = r.site.now();
-            if !r.site.live() || st.running.is_some() || st.starting || st.pause_end > now || !manual && now - st.last_auto < AUTO_EVERY_MS {
+            let t = self.times.lock().unwrap();
+            if !r.site.live() || st.over || st.running.is_some() || st.starting || t.pause_end > now || !manual && now - t.last_auto < AUTO_EVERY_MS {
                 return false;
             }
             st.starting = true;
@@ -582,11 +597,12 @@ impl Poe2 {
             return false;
         }
         let mut st = self.state.lock().unwrap();
+        let mut t = self.times.lock().unwrap();
         // After a restart the hour runs from the last sync the file knows.
-        if !manual && st.last_auto == 0. && g.at <= now && now - g.at < AUTO_EVERY_MS {
+        if !manual && t.last_auto == 0. && g.at <= now && now - g.at < AUTO_EVERY_MS {
             return false;
         }
-        (st.last_auto, st.cancelled, st.logged_out, st.gate_before) = (now, false, false, g.at);
+        (t.last_auto, st.cancelled, st.logged_out, st.gate_before) = (now, false, false, g.at);
         st.running = Some(league.into());
         let resume_at = st.status.resume_at.filter(|_| st.status_league.as_deref() == Some(league));
         st.status = Status { running: true, phase: Some("listing"), resume_at, ..Status::default() };
@@ -668,6 +684,10 @@ impl Poe2 {
         if let Err(e) = sync.save() {
             r.site.log(&format!("warn [poe2-stash] couldn't save: Error: {e}"));
             error.get_or_insert_with(|| Fail::new("failed", "Couldn't save the stash file. Try again in a moment."));
+        }
+        if self.state.lock().unwrap().over {
+            // Nobody switched it off, and nothing went wrong.
+            error = None;
         }
         let seen = sync.seen.len() as i64;
         // Overlapping price bands count some twice: the site's own total is exact.
@@ -779,10 +799,10 @@ impl Sync<'_> {
             let now = r.site.now();
             {
                 let st = p.state.lock().unwrap();
-                if st.pause_end > now {
+                if self.p.times.lock().unwrap().pause_end > now {
                     return Err(Fail::new("busy", PAUSED));
                 }
-                if !r.site.live() || st.cancelled {
+                if !r.site.live() || st.cancelled || st.over {
                     return Err(off());
                 }
                 if st.logged_out {
@@ -944,7 +964,7 @@ impl Sync<'_> {
     /// Items read before that changed since: a stack spent or added to keeps
     /// its id, so the site is asked what it indexed again.
     fn changed(&mut self) -> Result<(), Fail> {
-        let since = self.cache.get("changedFrom").and_then(Value::as_f64).or_else(|| self.cache["readAt"].as_f64()).filter(|_| self.had);
+        let since = self.cache.get("changedFrom").and_then(Value::as_f64).or_else(|| self.cache.get("readAt")?.as_f64()).filter(|_| self.had);
         let window = since.and_then(|at| changed_window(self.r.site.now() - at));
         let held: HashSet<&str> = self.known.values().filter(|i| !item_left_out(i, &self.excluded)).map(|i| s(&i["category"])).collect();
         let asks: Vec<&'static str> = list_order().filter(|c| window.is_some() && held.contains(c) && !self.excluded.contains(c)).collect();
@@ -1014,7 +1034,7 @@ impl Sync<'_> {
     }
 
     fn write(&self, cache: &Map<String, Value>) -> Result<(), String> {
-        let _one = self.p.writing.lock().unwrap();
+        let _one = self.p.writing.wait();
         write(&self.p.file(self.league), &text(&Value::Object(cache.clone())))
     }
 

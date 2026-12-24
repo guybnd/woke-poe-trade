@@ -1,11 +1,11 @@
 //! What every mark is drawn with: today's panel, prices with their coin.
-use gpui::{Bounds, BoxShadow, Canvas, Div, Img, PathBuilder, RenderImage, Pixels, Rgba, canvas, div, point, prelude::*, px, size};
+use gpui::{AnyView, App, Bounds, BoxShadow, Canvas, Div, ElementId, Img, PathBuilder, RenderImage, Pixels, Rgba, SharedString, Stateful, Window, canvas, div, point, prelude::*, px, size};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::{Arc, LazyLock};
 use woke_net::prices::units::{Rates, group_amount};
 use woke_ui::theme::*;
-use woke_ui::widgets::picture;
+use woke_ui::widgets::{picture, tip};
 
 /// theme.css --w-corrupt.
 pub const CORRUPT: Rgba = c(0xc58bd6);
@@ -50,6 +50,21 @@ pub fn signed(rates: &Rates, n: f64, size: Pixels, poe2: bool) -> Div {
 /// Fontin's small caps have no bold: Chromium thickens the plain letters, here they're drawn twice.
 pub fn heavy(text: &'static str) -> Div {
     div().relative().label(MD).child(text).child(div().absolute().top_0().left(px(0.45)).child(text))
+}
+
+/// What shows an item's tooltip.
+pub type ItemTip = Rc<dyn Fn(&mut Window, &mut App) -> AnyView>;
+/// The tooltips of the marks. Only with the overlay open: else the game has the mouse.
+#[derive(Clone, Copy)]
+pub struct Tips<'a> { pub open: bool, pub item: &'a dyn Fn(&str) -> Option<ItemTip> }
+impl Tips<'_> {
+    pub fn words(&self, of: Div, id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
+        of.id(id).when(self.open, |d| d.tooltip(tip(text.into())))
+    }
+    pub fn item(&self, of: Div, id: impl Into<ElementId>, name: &str) -> Stateful<Div> {
+        let show = self.open.then(|| (self.item)(name)).flatten();
+        of.id(id).when_some(show, |d, show| d.tooltip(move |w, cx| show(w, cx)))
+    }
 }
 
 /// Where the marks are drawn this time, with their shadows.

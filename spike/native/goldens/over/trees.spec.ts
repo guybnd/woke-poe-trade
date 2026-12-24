@@ -26,7 +26,7 @@ const SHOTS = ['passive-tree-real-zoomed-out', 'passive-tree-real-zoomed-in', 'a
 
 for (const native of [false, true]) {
   test(native ? 'told' : 'today', async ({ overlay, fakeApp }) => {
-    if (process.env.WOKE_LOOK) await overlay.page.addInitScript(l => { const [text, solid] = l.split(','); localStorage.setItem('woke.textScale', text); localStorage.setItem('woke.panelOpacity', solid) }, process.env.WOKE_LOOK)
+    if (process.env.WOKE_LOOK) await overlay.page.addInitScript(l => { const [text, solid] = l.split(','); try { localStorage.setItem('woke.textScale', text); localStorage.setItem('woke.panelOpacity', solid) } catch {} }, process.env.WOKE_LOOK)
     fs.mkdirSync(out, { recursive: true })
     await overlay.page.setViewportSize({ width: 2560, height: 1440 })
     await boot(overlay, native)

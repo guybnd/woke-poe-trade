@@ -6,6 +6,7 @@ use super::picker::{frame, tick};
 use gpui::{AnyElement, Context, MouseButton, ObjectFit, Stateful, div, prelude::*, px, relative};
 use woke_price::MagebloodFilter;
 use woke_price::filters::poe2::{LEGACIES, LEGACY_SLOTS, max_extra};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
@@ -56,7 +57,7 @@ impl Panel {
     fn legacy_tile(&self, f: &MagebloodFilter, (id, name, grants): (u32, &'static str, &'static str), cx: &mut Context<Self>) -> AnyElement {
         let on = f.picks.contains(&id);
         let off = !on && f.is_full();
-        div().id(("legacy", id as usize)).relative().flex_1().min_w_0().h(px(42.)).flex().items_center().justify_center().border_1().border_color(if on { ACCENT } else { LINE }).rounded(px(3.))
+        div().id(("legacy", id as usize)).relative().flex_1().min_w_0().h(look::tall(42.)).flex().items_center().justify_center().border_1().border_color(if on { ACCENT } else { LINE }).rounded(px(3.))
             .bg(if on { ca(0xd4a64a, 0.16) } else { ca(0, 0.25) }).when(off, |d| d.opacity(0.4))
             .tooltip(tip(format!("Legacy of {name}: {grants}.{}", if off { " A belt has 4 legacies: untick one first." } else { "" })))
             .when(!off, |d| d.cursor_pointer().when(!on, |d| d.hover(|s| s.border_color(DIM))).on_click(cx.listener(move |this, _, _, cx| this.change_legacies(cx, |f| f.toggle(id)))))
@@ -70,7 +71,7 @@ impl Panel {
         let (n, any, some) = (f.shown_extra(), f.is_any(), !f.picks.is_empty());
         let step = |id: &'static str, sign: char, help: &'static str, to: u32, off: bool| div().id(id).px(px(3.)).text_color(DIM).when(off, |d| d.opacity(0.3))
             .when(!off, |d| d.cursor_pointer().hover(|s| s.text_color(FG)).tooltip(tip(help)).on_click(cx.listener(move |this, _, _, cx| this.change_legacies(cx, |f| f.set_extra(to))))).child(icon(sign, px(9.)));
-        div().id("copies").flex_1().min_w_0().h(px(42.)).flex().flex_col().items_center().justify_center().gap(px(1.)).line_height(relative(1.2)).border_1().rounded(px(3.))
+        div().id("copies").flex_1().min_w_0().h(look::tall(42.)).flex().flex_col().items_center().justify_center().gap(px(1.)).line_height(relative(1.2)).border_1().rounded(px(3.))
             .map(|d| if any { d.border_color(ACCENT) } else { d.border_dashed().border_color(LINE_STRONG) })
             .tooltip(tip("Extra copies on the belt. - and + set how many; click the words below them, or right-click the tile, to switch between copies of your picks and copies of any legacy."))
             .when(some, |d| d.on_mouse_down(MouseButton::Right, cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.change_legacies(cx, MagebloodFilter::toggle_any) })))

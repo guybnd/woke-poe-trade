@@ -6,6 +6,7 @@ use gpui::{AnyElement, Bounds, Context, PathBuilder, Pixels, anchored, canvas, d
 use std::cell::Cell;
 use std::rc::Rc;
 use woke_price::frame::{Bit, Stop, Tour};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{button, tip};
 
@@ -94,8 +95,8 @@ impl Panel {
                 .child(div().id("tour-end").px(px(4.)).cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG)).tooltip(tip("End the tour")).child("\u{d7}").on_click(cx.listener(|this, _, _, cx| this.end_tour(cx)))))
             .child(div().mt(px(3.)).mb(px(4.)).flex().flex_wrap().items_center().gap_x(px(3.)).children(words))
             .child(div().flex().justify_end().gap(px(4.))
-                .child(div().id("tour-got").flex().items_center().h(px(22.)).px(px(8.)).label(SM).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child("Got it").on_click(cx.listener(|this, _, _, cx| this.end_tour(cx))))
-                .when(!last, |d| d.child(button("tour-next").h(px(22.)).text_size(SM).child("Next").on_click(cx.listener(|this, _, _, cx| this.tour_next(cx))))));
+                .child(div().id("tour-got").flex().items_center().h(look::tall(22.)).px(px(8.)).label(SM).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child("Got it").on_click(cx.listener(|this, _, _, cx| this.end_tour(cx))))
+                .when(!last, |d| d.child(button("tour-next").h(look::tall(22.)).text_size(SM).child("Next").on_click(cx.listener(|this, _, _, cx| this.tour_next(cx))))));
         let (y, corner) = if above { (b.top() - px(2.), gpui::Anchor::BottomLeft) } else { (b.bottom() + px(2.), gpui::Anchor::TopLeft) };
         let whole = div().flex().flex_col().map(|d| if above { d.child(card).child(arrow) } else { d.child(arrow).child(card) });
         Some(deferred(anchored().position(point(x, y)).anchor(corner).snap_to_window_with_margin(px(4.)).child(whole)).with_priority(8).into_any_element())

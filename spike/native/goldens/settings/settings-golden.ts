@@ -16,6 +16,9 @@ import TabBar from '@/web/woke/tab-bar/TabBar.vue'
 import { movePin, railDropEdge, stepRailSize } from '@/web/woke/tab-bar/tools'
 import { toolHotkeysFor } from '@/web/woke/hotkey-defs'
 import { pickActions } from '../../../../main/src/shortcuts/pick-actions'
+import { personalOn } from '@/web/woke/personal'
+import { NET_WORTH_HOTKEYS } from '@/web/woke/net-worth/widget'
+import { disableNetWorth, enableNetWorth, placeWidget } from '@/web/woke/net-worth/enable'
 import { RESCUE_HOTKEY, RESERVED_SHORTCUTS } from '../../../../ipc/KeyToCode'
 
 const here = __dirname
@@ -50,7 +53,7 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
   const source = fs.readFileSync(path.resolve(here, '../../../../renderer/src/web/woke/modules.ts'), 'utf-8')
   const named = [...new Set([...source.matchAll(/'(woke-[a-z-]+)'/g)].map(m => m[1]))]
   // A tool's keys, with {id} where its window's number goes.
-  const keysOf = (type: string) => (toolHotkeysFor(type)?.keys ?? []).map(d => ({
+  const keysOf = (type: string) => ((type === 'woke-net-worth' ? NET_WORTH_HOTKEYS : toolHotkeysFor(type))?.keys ?? []).map((d: any) => ({
     prop: d.prop, label: d.label, games: d.games, when: d.when ? true : undefined, keep: d.keepModKeys, opens: d.opensWindow,
     action: JSON.parse(JSON.stringify(d.action({ wmId: 987654 } as any)).replaceAll('987654', '{id}'))
   }))
@@ -64,9 +67,15 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
     offered: offered.has(e.wmType),
     keys: keysOf(e.wmType)
   })))
+  // Its code loads only with the stash reader on: listed by hand in the launcher.
+  const reader = (on: boolean) => { personalOn.value = on; if (on) enableNetWorth(false); else disableNetWorth() }
+  const NET_WORTH = 'woke-net-worth'
+  reader(true)
+  const netWorth = { type: NET_WORTH, name: 'Net worth', group: 'Economy', icon: iconFor(NET_WORTH), art: artFor(NET_WORTH), about: toolDescription(NET_WORTH), offered: false, keys: keysOf(NET_WORTH) }
+  reader(false)
   const data = {
     default: fresh(),
-    tools,
+    tools: [...tools, netWorth],
     groups: listed.map(g => g.label),
     modules: MODULES.map(m => ({ id: m.id, name: m.name, widgets: m.widgetTypes, needs: m.needs, bare: m.runsWithoutWidget === true || m.group === 'apt' })),
     starters: pickStarterPins(t => isWidgetTypeOn(fresh(), t)),
@@ -153,13 +162,14 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
   }
   const docks: any[] = []
   for (const c of configs) docks.push(await dockOf(c))
-  const lines = configs.map((config, i) => {
+  const line = (config: Config, dock: any, more = {}) => {
     const host = copy(hostConfigOf(config))
     // As main's updateActions picks what it registers.
     const dropped: string[] = []
     const kept = pickActions(host.shortcuts.filter(a => !RESERVED_SHORTCUTS.includes(a.shortcut) && a.shortcut !== RESCUE_HOTKEY), k => { dropped.push(k) })
-    return JSON.stringify({ config, host, kept, dropped, dock: docks[i] })
-  })
+    return JSON.stringify({ config, host, kept, dropped, dock, ...more })
+  }
+  const lines = configs.map((config, i) => line(config, docks[i]))
   const pins = Array.from({ length: 200 }, () => {
     const pinned = Array.from({ length: 8 }, (_, i) => i + 1).sort(() => rnd() - 0.5)
     const shown = pinned.filter(() => rnd() < 0.7)
@@ -169,6 +179,23 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
   })
   const drops = [0, 20, 48, 49, 500, 1871, 1872, 1920].flatMap(x => [0, 48, 60, 540, 1031, 1032, 1080].map(y => ({ x, y, edge: railDropEdge(x, y, 1920, 1080) })))
   const steps = ([undefined, 's', 'm', 'l', 'xl', 'xxl'] as const).flatMap(size => ([1, -1] as const).map(dir => ({ size, dir, to: stepRailSize(size, dir) })))
+  // The stash reader on: Net worth is a tool like the others, placed or not.
+  reader(true)
+  for (let i = 0; i < 60; i++) {
+    const c = i ? shake(rnd() < 0.2 ? fresh() : full()) : fresh()
+    if (i % 4) { placeWidget(c); const w = c.widgets.find((w: any) => w.wmType === NET_WORTH) as any; w.hotkey = key(); w.listedHotkey = key(); if (rnd() < 0.5) w.wmWants = 'show' }
+    const config = copy(c)
+    lines.push(line(config, await dockOf(config), { reader: true }))
+  }
+  // Placed once, and the reader off since.
+  reader(false)
+  for (let i = 0; i < 10; i++) {
+    const c = shake(full())
+    placeWidget(c)
+    Object.assign(c.widgets.find((w: any) => w.wmType === NET_WORTH) as any, { hotkey: 'Alt + N', listedHotkey: 'Alt + L' })
+    const config = copy(c)
+    lines.push(line(config, await dockOf(config)))
+  }
   lines.unshift(JSON.stringify({ pins, drops, steps }))
   fs.writeFileSync(path.join(here, `settings-${game}.ndjson.gz`), gzipSync(lines.join('\n') + '\n', { level: 9 }))
   console.log(game, lines.length, 'settings;', tools.length, 'tools')

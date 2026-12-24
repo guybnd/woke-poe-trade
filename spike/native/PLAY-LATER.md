@@ -1,19 +1,21 @@
-# The dock while you play: put off until everything is connected
+# The dock while you play: what is left
 
-- Timings: hover to card with the page off screen, beside today's; opening a
-  price check before and after; how often the idle dock is drawn (`Play::drawn`).
-- Pictures beside today's app, both games: `goldens/dock/run.sh` makes today's
-  and the page's data, `crates/dock/examples/play.rs` draws the native ones.
-- The existing tests for the page files touched here (dock, trade, trade
-  searches), and the page's type check after the text boxes.
-- A second look at the code by someone else.
+- Timings that need the laptop: hover to card with the page off screen, and key
+  press to price check, each beside today's app.
+- The full test on the devbox is done: pictures of every card, pin and toolbar
+  pop-up beside today's app in both games (`goldens/dock/run.sh`, `rail.sh`, then
+  `crates/dock/examples/play.rs` and `woke-look`), the page's tests, a review.
+  Drawn while nothing changes: 0 times in 20 s in all 11 scenes. A frame with the
+  icons, debug build: 0.10 to 0.22 ms (0.01 without); UI and Text size at 130%
+  with a pinned card: 1.1 ms in PoE 1, 2.2 ms in PoE 2.
 - The page really hidden for over 5 minutes in play: a zone change, a whisper and
   a campaign step each reach the dock at once.
 - Known differences: a line's countdown moves twice a second, not smoothly; a
   right-click on an item in a card doesn't open the item's menu; the wheel over
   a gem doesn't change its tooltip's level; a slanted fade is drawn straight; a
   picture half scrolled away in a pinned Craft window isn't drawn; the tooltip of
-  a price in All tools has no price line.
+  a price in All tools has no price line; outline signs (clock, keyboard, copy)
+  are drawn solid; small capitals have no letter-spacing.
 
 # The final test, on the laptop, in each game
 

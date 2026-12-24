@@ -14,6 +14,7 @@ use woke_net::prices::special::{Deal, DealValue, Part, Viscera, copied_name, hel
 use woke_price::actions::Edits;
 use woke_price::filters::create_presets;
 use woke_price::temple::{self, Mine, Room};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{button, tip};
 
@@ -43,7 +44,7 @@ fn strip() -> Div {
 }
 /// A round badge with a number (controls.css .w-count).
 pub(crate) fn count(n: usize) -> Div {
-    div().flex_none().min_w(px(16.)).h(px(16.)).px(px(4.)).flex().items_center().justify_center().rounded(px(8.)).num(XS).bold().line_height(px(14.))
+    div().flex_none().min_w(px(16.)).h(look::tall(16.)).px(px(4.)).flex().items_center().justify_center().rounded(px(8.)).num(XS).bold().line_height(px(14.))
         .bg(GOLD).text_color(c(0x1a1206)).border_1().border_color(c(0)).shadow(vec![shadow(0., 0., 0., 1., FRAME_HI, false)]).child(n.to_string())
 }
 fn dotted(id: impl Into<gpui::ElementId>, text: String, unsure: bool) -> Stateful<Div> {
@@ -233,7 +234,7 @@ impl Panel {
                     .tooltip(tip("Left out of the price check's search: it hardly changes a Chronicle's price. The search icon looks for it alone.")),
             };
             row().when(first && i == 0, |d| d.border_t_0()).child(box_).child(div().flex_1().min_w_0().when(on == Some(false), |d| d.text_color(DIM)).flex().child(div().id(("room-name", i)).min_w_0().tooltip(room_tip(&r.name)).child(r.short().to_string()))).child(price)
-                .when(!r.trade_ids.is_empty(), |d| d.child(div().id(("room-trade", i)).flex_none().w(px(22.)).h(px(20.)).flex().items_center().justify_center().text_color(GOLD).cursor_pointer()
+                .when(!r.trade_ids.is_empty(), |d| d.child(div().id(("room-trade", i)).flex_none().w(px(22.)).h(look::tall(20.)).flex().items_center().justify_center().text_color(GOLD).cursor_pointer()
                     .hover(|s| s.text_color(GOLD_HI)).child(icon('\u{f002}', px(10.))).tooltip(tip(format!("Trade search: a Chronicle with {} open", r.short())))
                     .on_click(cx.listener(move |this, _, _, cx| if let Some(r) = this.extras.strips.rooms.get(i) { this.open_rooms(&[r], cx) })))).into_any_element()
         }).collect();
@@ -245,7 +246,7 @@ impl Panel {
         };
         let none = ticked.is_empty();
         let foot = rooms.iter().any(|r| r.row.is_some()).then(|| div().mt(px(3.)).pt(px(5.)).border_t_1().border_color(LINE_STRONG).flex().items_center().gap(px(6.))
-            .child(button("search-ticked").h(px(20.)).px(px(8.)).label(SM).gap(px(5.)).child(icon('\u{f5fd}', px(10.))).child("Search all ticked").tooltip(tip(title)).when(none, |d| d.opacity(0.45))
+            .child(button("search-ticked").h(look::tall(20.)).px(px(8.)).label(SM).gap(px(5.)).child(icon('\u{f5fd}', px(10.))).child("Search all ticked").tooltip(tip(title)).when(none, |d| d.opacity(0.45))
                 .when(!none, |d| d.on_click(cx.listener(|this, _, _, cx| { let t = temple::ticked(this.stats(), &this.extras.strips.rooms); this.open_rooms(&t, cx) }))))
             .child(div().id("ticked-count").child(count(ticked.len())).tooltip(tip(sum))));
         let title: SharedString = "Open rooms: poe.ninja's price for a Chronicle with the room. Tick the rooms to search a Chronicle with all of them.".into();

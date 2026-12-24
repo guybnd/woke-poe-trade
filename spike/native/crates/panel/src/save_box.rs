@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::time::Duration;
 use woke_price::saved_search::{NAME_MAX, SAVED_FROM_PRICE_CHECK, SavedList, ToSave, is_link, propose_name, save};
 use woke_ui::text_input::{Field, FieldEvent, well};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{button, item_picture, tip};
 
@@ -76,7 +77,7 @@ pub(crate) fn bookmark(high: f32, saved: bool, press: impl Fn(Bounds<Pixels>, &m
     let at: Rc<Cell<Bounds<Pixels>>> = Default::default();
     let seen = at.clone();
     let mark = icon(if saved { '\u{f00c}' } else { '\u{f02e}' }, px(12.)).when(!saved, |d| d.font_family(if cfg!(windows) { "Font Awesome 6 Free" } else { "Font Awesome 6 Free Regular" }));
-    div().id("save-search").relative().flex().flex_none().items_center().justify_center().h(px(high)).px(px(8.)).ml(px(4.)).border_1().border_color(LINE).rounded(px(2.)).cursor_pointer()
+    div().id("save-search").relative().flex().flex_none().items_center().justify_center().h(look::tall(high)).px(px(8.)).ml(px(4.)).border_1().border_color(LINE).rounded(px(2.)).cursor_pointer()
         .text_color(DIM).hover(|s| s.border_color(LINE_STRONG).bg(ACCENT_SOFT).text_color(FG))
         .tooltip(tip(if saved { "Saved to your trade searches" } else { "Save this search to your trade searches" }))
         .child(canvas(move |b, _, _| seen.set(b), |_, _, _, _| {}).absolute().size_full().top_0().left_0()).child(mark)
@@ -226,11 +227,11 @@ impl Panel {
     pub(crate) fn save_layer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let b = self.saving.open.as_ref()?;
         let named = !b.name.read(cx).text().trim().is_empty();
-        let label = |s: &'static str| div().flex_none().w(px(56.)).label(MD).text_color(DIM).child(s);
+        let label = |s: &'static str| div().flex_none().w(look::wide(56.)).label(MD).text_color(DIM).child(s);
         let line = || div().flex().items_center().gap(px(8.));
-        let field = |f: &Entity<Field>, cx: &App| well(f.read(cx).is_focused(window)).flex_1().min_w_0().h(px(26.)).px(px(4.)).flex().items_center().child(f.clone());
+        let field = |f: &Entity<Field>, cx: &App| well(f.read(cx).is_focused(window)).flex_1().min_w_0().h(look::tall(26.)).px(px(4.)).flex().items_center().child(f.clone());
         let chip = |id: SharedString, on: bool| -> Stateful<Div> {
-            div().id(id).flex().items_center().gap(px(4.)).max_w_full().h(px(20.)).px(px(7.)).label(MD).border_1().rounded(px(2.)).cursor_pointer()
+            div().id(id).flex().items_center().gap(px(4.)).max_w_full().h(look::tall(20.)).px(px(7.)).label(MD).border_1().rounded(px(2.)).cursor_pointer()
                 .map(|d| if on { d.border_color(FRAME_HI).text_color(GOLD_HI).bg(CHIP_ON) } else { d.border_color(CHIP_LINE).text_color(DIM).bg(CHIP_GROUND) })
                 .hover(|s| s.text_color(GOLD_HI).border_color(FRAME_HI))
         };
@@ -251,9 +252,9 @@ impl Panel {
         })).into_any_element());
         let replaced = b.replace.and_then(|id| b.list.by_id(id));
         let any = !b.list.replaceable().is_empty();
-        let row = |id, on: bool, picked: bool| div().id(("replace", id)).flex().flex_none().items_center().gap(px(6.)).h(px(24.)).px(px(8.)).label(MD).cursor_pointer()
+        let row = |id, on: bool, picked: bool| div().id(("replace", id)).flex().flex_none().items_center().gap(px(6.)).h(look::tall(24.)).px(px(8.)).label(MD).cursor_pointer()
             .when(on, |d| d.bg(ACCENT_SOFT)).when(picked, |d| d.text_color(GOLD));
-        let list = b.picks.map(|lit| div().id("replace-list").absolute().top(px(28.)).left_0().right_0().max_h(px(192.)).overflow_y_scroll().track_scroll(&b.scroll).occlude().py(px(2.)).flex().flex_col()
+        let list = b.picks.map(|lit| div().id("replace-list").absolute().top(look::tall(28.)).left_0().right_0().max_h(px(192.)).overflow_y_scroll().track_scroll(&b.scroll).occlude().py(px(2.)).flex().flex_col()
             .bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
             .children(b.options().into_iter().enumerate().map(|(i, (id, words))| row(i, i == lit, id == b.replace)
                 .when(id.is_none(), |d| d.child(icon('\u{2b}', px(11.)).text_color(FAINT))).child(div().min_w_0().truncate().child(words))
@@ -261,7 +262,7 @@ impl Panel {
                 .on_mouse_down(MouseButton::Left, |_, w, _| w.prevent_default())
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_replace(id, cx))))));
         let replace = any.then(|| line().child(label("Replace")).child(div().relative().flex_1().min_w_0()
-            .child(well(b.picks_focus.is_focused(window)).id("replace").track_focus(&b.picks_focus).h(px(26.)).px(px(8.)).flex().items_center().gap(px(6.)).cursor_pointer()
+            .child(well(b.picks_focus.is_focused(window)).id("replace").track_focus(&b.picks_focus).h(look::tall(26.)).px(px(8.)).flex().items_center().gap(px(6.)).cursor_pointer()
                 .child(icon('\u{f362}', px(12.)).text_color(FAINT)).child(div().flex_1().min_w_0().truncate().child(replaced.map_or("New search".into(), |e| e.label())))
                 .child(icon('\u{f078}', px(11.)).text_color(FAINT))
                 .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.replace_key(e, cx)))
@@ -272,11 +273,11 @@ impl Panel {
                     cx.notify();
                 })))
             .children(list.map(|l| deferred(l).with_priority(12)))));
-        let will = b.list.will(&b.url, b.replace).map(|(mark, words, help)| line().child(label("")).child(div().id("save-state").flex().items_center().gap(px(4.)).h(px(20.)).px(px(7.)).label(MD).text_color(DIM)
+        let will = b.list.will(&b.url, b.replace).map(|(mark, words, help)| line().child(label("")).child(div().id("save-state").flex().items_center().gap(px(4.)).h(look::tall(20.)).px(px(7.)).label(MD).text_color(DIM)
             .bg(CHIP_GROUND).border_1().border_color(CHIP_LINE).rounded(px(2.)).tooltip(tip(help)).child(icon(mark, px(12.))).child(words)));
-        let key = |k: &'static str| div().num(XS).px(px(5.)).h(px(16.)).flex().items_center().rounded(px(2.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).text_color(DIM).child(k);
+        let key = |k: &'static str| div().num(XS).px(px(5.)).h(look::tall(16.)).flex().items_center().rounded(px(2.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).text_color(DIM).child(k);
         let foot = line().mt(px(4.)).child(div().flex_1())
-            .child(div().id("save-cancel").flex().items_center().gap(px(6.)).h(px(24.)).px(px(8.)).label(MD).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child("Cancel").child(key("Esc"))
+            .child(div().id("save-cancel").flex().items_center().gap(px(6.)).h(look::tall(24.)).px(px(8.)).label(MD).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child("Cancel").child(key("Esc"))
                 .on_click(cx.listener(|this, _, _, cx| { this.saving.open = None; cx.notify() })))
             .child(button("save-ok").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Save").child(key("Enter"))
                 .map(|d| if named { d.on_click(cx.listener(|this, _, _, cx| this.save_search(cx))) } else { d.opacity(0.5) }));
