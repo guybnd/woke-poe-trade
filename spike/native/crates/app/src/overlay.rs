@@ -385,9 +385,15 @@ impl Overlay {
                 if overlay { self.host.tabs().overlay_used() }
                 self.active = overlay;
                 // Once it's drawn, and once more when the icons that only an open overlay has have moved the rest.
-                self.mouse_again = overlay.then(|| cx.spawn(async move |_, cx| for wait in [40, 260] {
-                    cx.background_executor().timer(Duration::from_millis(wait)).await;
-                    platform::mouse_again();
+                if overlay { platform::knows_open() }
+                self.mouse_again = overlay.then(|| cx.spawn(async move |this, cx| {
+                    let mut was = None;
+                    for wait in [40, 260] {
+                        cx.background_executor().timer(Duration::from_millis(wait)).await;
+                        let Ok(now) = this.update(cx, |this, cx| this.play.icons.read(cx).names()) else { return };
+                        platform::mouse_again(was.as_ref().is_some_and(|was| *was != now));
+                        was = Some(now);
+                    }
                 }));
                 self.kept_opened(overlay, cx);
                 crate::performance::in_game(game);

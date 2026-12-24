@@ -58,7 +58,7 @@ pub enum Cmd {
     OpenFromMenu,
     FocusGame,
     /// The overlay is drawn as an open one: where is the mouse?
-    MouseAgain,
+    MouseAgain { slipped: bool },
     /// The overlay's key, while a site inside a tool has the keyboard: the browser
     /// tells nobody of a key that types something (Shift + Space).
     SiteKey(Option<String>),
@@ -198,8 +198,10 @@ pub fn ask_keyboard(id: u32) { send(Cmd::AskKeyboard(id)) }
 /// The box closed: the game has the keyboard again once no key is down.
 #[allow(dead_code)]
 pub fn give_back_keyboard() { send(Cmd::GiveBackKeyboard) }
-/// The opened overlay hears where the mouse is.
-pub fn mouse_again() { send(Cmd::MouseAgain) }
+/// The overlay knows that it's open, on its own thread: a move it hears from now on is taken for one over it.
+pub fn knows_open() { catcher::AGAIN.opened() }
+/// The opened overlay hears where a resting mouse is. `slipped`: its icons moved since it was last asked.
+pub fn mouse_again(slipped: bool) { send(Cmd::MouseAgain { slipped }) }
 
 /// A chat line for a click, at once. [`Event::Line`] with the number that comes
 /// back says what became of it.
@@ -456,7 +458,7 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
         Cmd::OpenOverlay => open_overlay(),
         Cmd::OpenFromMenu => open_now(),
         Cmd::FocusGame => focus_game(),
-        Cmd::MouseAgain => if with(|s| s.open) { catcher::mouse_again() },
+        Cmd::MouseAgain { slipped } => if with(|s| s.open) { catcher::mouse_again(slipped) },
         // Late, with the game in front again: its own hotkeys are on.
         Cmd::SiteKey(key) => site_key(key.filter(|_| with(|s| s.open))),
         Cmd::Track { from, area, close_px, hold } => {
@@ -591,6 +593,7 @@ mod catcher {
     /// newest since the last button waits, not the hundreds behind a slow drawing.
     static WAITING: Mutex<VecDeque<(u32, usize, isize)>> = Mutex::new(VecDeque::new());
     pub const HANDED: u32 = WM_APP + 0x3A1;
+    pub static AGAIN: woke_desktop::again::Again = woke_desktop::again::Again::new();
     /// What the overlay shows as the mouse's pointer.
     static POINTER: AtomicIsize = AtomicIsize::new(0);
 
@@ -635,8 +638,9 @@ mod catcher {
     /// takes a move to where it last saw it for none: what is there now would never know. So it hears that
     /// the mouse was away, and where it is, if nothing lies over it there. The overlay asks for it once it knows
     /// that it's open and has drawn itself so: told sooner, it would take the mouse for one over the game.
-    pub fn mouse_again() {
-        hand(WM_MOUSELEAVE, 0, 0);
+    /// Nothing is said to one that has moved since: what a real move opened there stays as it is.
+    pub fn mouse_again(slipped: bool) {
+        if !AGAIN.wanted(slipped) { return }
         let mut at = POINT::default();
         unsafe {
             if !buttons_down().is_empty() || GetCursorPos(&mut at).is_err() { return }
@@ -645,7 +649,10 @@ mod catcher {
             if on != overlay() { return }
             let mut on = [at];
             MapWindowPoints(None, Some(overlay()), &mut on);
-            hand(WM_MOUSEMOVE, 0, (on[0].y as u16 as isize) << 16 | on[0].x as u16 as isize);
+            let at = (on[0].y as u16 as isize) << 16 | on[0].x as u16 as isize;
+            AGAIN.told(at);
+            hand(WM_MOUSELEAVE, 0, 0);
+            hand(WM_MOUSEMOVE, 0, at);
         }
     }
     unsafe fn make() -> windows::core::Result<HWND> {
@@ -696,6 +703,7 @@ mod catcher {
             // The toolkit takes the mouse for a drag. The catcher has it.
             if GetCapture() == h { let _ = ReleaseCapture(); }
             if m == WM_MOUSEMOVE {
+                AGAIN.heard(l.0);
                 then(WM_SETCURSOR, WPARAM(h.0 as usize), LPARAM((WM_MOUSEMOVE as isize) << 16 | HTCLIENT as isize));
                 POINTER.store(GetCursor().0 as isize, Ordering::SeqCst);
             }
@@ -1019,6 +1027,7 @@ pub fn calm(window: isize) {
         }
         if msg == WM_ACTIVATE && w.0 & 0xFFFF != 0 && !IS_OPEN.load(Ordering::SeqCst) { log(format!("the overlay ({:#x}) is made active while shut: {}", h.0 as isize, in_front())) }
         if msg == catcher::HANDED { return unsafe { catcher::handed(h, |m, w, l| DefSubclassProc(h, m, w, l)) } }
+        if msg == WM_MOUSEMOVE { catcher::AGAIN.heard(l.0) }
         // The real mouse is over the catcher: that's no leaving.
         if msg == WM_MOUSELEAVE && catcher::ON.load(Ordering::SeqCst) { return LRESULT(0) }
         unsafe {
