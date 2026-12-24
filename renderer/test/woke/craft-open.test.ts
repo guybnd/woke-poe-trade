@@ -9,6 +9,7 @@ import { useGameReader } from '@/parser/Parser'
 import { fixture, parseItem } from '../helpers/game-data'
 import { ModPool, type CraftModFile } from '@/web/woke/craft/pool'
 import { readCraftItem, poe1KindOf, type KindOf } from '@/web/woke/craft/item'
+import { readCopy } from '@/web/woke/craft/read'
 import { defenceBaseOf } from '@/web/woke/craft/defence'
 import { implicitLines, weaponBaseOf } from '@/web/woke/craft/weapon'
 import { baseText, craftsCopy, craftsEntry, entryText, typicalRoll, uniqueText } from '@/web/woke/craft/copy-text'
@@ -107,5 +108,15 @@ describe('Craft from search, PoE 2', () => {
     expect(item).toMatchObject({ rarity: 'unique', name: 'Ab Aeterno', base: u.base })
     expect(item.mods.filter(m => m.unique).length).toBe(u.explicit!.length)
     expect(item.mods[0].lines[0]).toMatch(/^2[23]\(15-30\)% increased Movement Speed$/)
+  })
+
+  it('a unique opens without the lines the game hides, even when it has no others', async () => {
+    for (const [name, mods] of [['Tabula Rasa', 0], ['Echo of Kalandra', 10]] as const) {
+      const text = (await entryText(info('UNIQUE', name)))!
+      expect(text).not.toMatch(/Hidden|Level Requirement|Jewel Sockets/)
+      const r = readCopy('poe2', text, parseItem(text), poe2File, poe2KindOf)
+      expect(r.item, name).toMatchObject({ rarity: 'unique', name })
+      expect(r.item!.mods, name).toHaveLength(mods)
+    }
   })
 })
