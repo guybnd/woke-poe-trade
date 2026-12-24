@@ -7637,7 +7637,6 @@ dependencies = [
 name = "woke-setup"
 version = "0.0.0"
 dependencies = [
- "libc",
  "serde",
  "serde_json",
  "windows 0.62.2",
