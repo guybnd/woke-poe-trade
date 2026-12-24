@@ -42,7 +42,7 @@ fn ready(set: woke_live::Set, game: Game) -> Result<Arc<Books>, String> {
 impl Overlay {
     /// The folder the data in use is from.
     pub(super) fn root(&self) -> PathBuf { self.books.as_ref().map_or_else(paths::data, |b| b.root.clone()) }
-    pub(super) fn use_books(&mut self, books: Arc<Books>) {
+    pub(super) fn use_books(&mut self, books: Arc<Books>, cx: &mut Context<Self>) {
         // The first call counts; a tooltip's own tables are read once a run.
         woke_panel::item_tip::set_data_root(books.root.clone());
         if let Some((market, _)) = &self.market { market.prices.read_from(books.root.join("data")) }
@@ -114,7 +114,7 @@ impl Overlay {
     fn quiet(&self, cx: &gpui::App) -> bool { self.open.is_none() && self.loot_up.is_none() && self.books.is_some() && self.filter.as_ref().is_none_or(|f| f.read(cx).settled()) }
 
     fn change_books(&mut self, books: Arc<Books>, cx: &mut Context<Self>) {
-        self.use_books(books);
+        self.use_books(books, cx);
         // The last check, for the key with nothing under the mouse: by the new data too.
         if let Some(Checked { view: View::Check(_), right, at, .. }) = self.last.take() && let Some(books) = self.books.clone() {
             let made = match &self.item { Some(i) => books.check_item((**i).clone(), &self.league), None => books.check(&self.text, &self.league) };
