@@ -185,7 +185,7 @@ impl Dock {
             div()
         } else if no_tools {
             let q = self.find.read(cx).text().trim().to_string();
-            div().flex().flex_col().items_center().gap(px(8.)).py(px(24.)).text_color(DIM).child(icon('\u{f002}', px(18.)).text_color(FAINT)).child(format!("Nothing matches \"{q}\""))
+            div().flex().flex_col().items_center().gap(px(8.)).py(px(24.)).line_height(px(20.)).text_color(DIM).child(icon('\u{f002}', px(18.)).text_color(FAINT)).child(format!("Nothing matches \"{q}\""))
                 .child(plate(self.set(), "clear", "Clear search").on_click(cx.listener(|this, _, w, cx| {
                     this.find.update(cx, |f, cx| f.set("", cx));
                     let focus = this.find.focus_handle(cx);
