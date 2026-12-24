@@ -646,7 +646,10 @@ mod clicks {
             let on = THROUGH.load(Ordering::SeqCst);
             unsafe {
                 let ex = GetWindowLongPtrW(hwnd(ov), GWL_EXSTYLE);
-                let (t, l) = (WS_EX_TRANSPARENT.0 as isize, WS_EX_LAYERED.0 as isize);
+                // Only while the game is played. There a click would take the front from it
+                // before the window is even asked (WM_MOUSEACTIVATE); the open overlay takes
+                // it back from a tool's browser window with a click.
+                let (t, l) = ((WS_EX_TRANSPARENT | WS_EX_NOACTIVATE).0 as isize, WS_EX_LAYERED.0 as isize);
                 let next = if on { ex | l | t } else { (ex | l) & !t };
                 if next != ex { SetWindowLongPtrW(hwnd(ov), GWL_EXSTYLE, next); let _ = SetLayeredWindowAttributes(hwnd(ov), COLORREF(0), 255, LWA_ALPHA); }
             }

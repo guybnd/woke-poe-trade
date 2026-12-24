@@ -76,6 +76,7 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                     let _ = CloseClipboard();
                 }
             }
+            WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MOUSEWHEEL if std::env::var_os("WOKE_CLICKS").is_some() => GOT.lock().unwrap().push(match m { WM_LBUTTONDOWN => "click", WM_RBUTTONDOWN => "right", _ => "wheel" }.into()),
             WM_KEYDOWN | WM_SYSKEYDOWN => {
                 let vk = VIRTUAL_KEY(wp.0 as u16);
                 let held = |k: VIRTUAL_KEY| GetKeyState(k.0 as i32) < 0;
