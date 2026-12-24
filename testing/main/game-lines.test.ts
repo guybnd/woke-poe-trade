@@ -54,7 +54,7 @@ async function start () {
     overlay,
     clip: () => clip,
     copyInGame: (t: string) => { clip = t },
-    chat: (text: string, id?: string) => { action({ action: 'paste-in-chat', text, immediate: true, id }) },
+    chat: (text: string, id?: string, version?: string) => { action({ action: 'paste-in-chat', text, immediate: true, id, version }) },
     stash: (text: string) => { action({ action: 'stash-search', text }) },
     press: (key: string) => { hotkeys.get(key)!() }
   }
@@ -118,6 +118,18 @@ describe('lines typed into the game', () => {
     expect(g.typed).toEqual(['/invite Ann'])
   })
 
+  it('the filter saved again right after a reload is reloaded again; a double click on one save is not', async () => {
+    const g = await start()
+    const reload = (version: string) => { g.chat('/itemfilter woke', 'filter-reload', version) }
+    reload('strict')
+    vi.advanceTimersByTime(350)
+    reload('stricter')
+    reload('stricter')
+    vi.advanceTimersByTime(1000)
+    expect(g.typed).toHaveLength(2)
+    expect(g.dropped).toEqual([])
+  })
+
   it('the same search again after another one is a search of its own', async () => {
     const g = await start()
     for (const t of ['a', 'b', 'a']) { g.stash(t); vi.advanceTimersByTime(150) }
@@ -134,7 +146,8 @@ describe('lines typed into the game', () => {
     expect(g.typed).toEqual(inTime)
     expect([...g.typed, ...g.dropped.map(d => d.text)]).toEqual(['a', 'b', 'c', 'd', 'e'])
     expect(g.typed.length).toBeGreaterThanOrEqual(3)
-    expect(g.dropped[0]).toMatchObject({ what: 'stash search' })
+    // The game was in front: that isn't what went wrong.
+    expect(g.dropped[0]).toMatchObject({ what: 'stash search', busy: true })
   })
 
   it('a line waiting its turn goes to nobody else when another program comes to the front', async () => {

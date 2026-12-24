@@ -8,7 +8,7 @@
       <template #card>
         <div v-if="book.afk" class="text-xs" style="padding: 2px var(--w-pad); color: var(--w-warn);">You're AFK: buyers get your autoreply.</div>
         <OfferRow v-for="o in shown" :key="o.id" :offer="o" :expanded="o.id === expandedId" :now="now" :row-style="rowStyle"
-          :step-key="o.id === frontId ? config.stepHotkey : null" :key-room="!!config.stepHotkey" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)" :unsent="unsent.get(o.id)?.what"
+          :step-key="o.id === frontId ? config.stepHotkey : null" :key-room="!!config.stepHotkey" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)" :unsent="unsent.get(o.id)?.text"
           @expand="expand(o)" @reply="reply(o, $event)" @traded="traded(o)" @dismiss="dismissOffer(o)" @reopen="reopenOffer(o)" @remove="removeOffer(o)" />
         <OfferHistory :offers="older" :open="historyOpen" :now="now" :row-style="rowStyle" :art-for="artFor"
           @toggle="toggleHistory" @reopen="reopenOffer" @remove="removeOffer" />
@@ -39,7 +39,7 @@
           </template>
         </WEmpty>
         <OfferRow v-for="o in shown" :key="o.id" :offer="o" :expanded="o.id === expandedId" :now="now" :row-style="rowStyle"
-          :step-key="o.id === frontId ? config.stepHotkey : null" :key-room="!!config.stepHotkey" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)" :unsent="unsent.get(o.id)?.what"
+          :step-key="o.id === frontId ? config.stepHotkey : null" :key-room="!!config.stepHotkey" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)" :unsent="unsent.get(o.id)?.text"
           @expand="expand(o)" @reply="reply(o, $event)" @traded="traded(o)" @dismiss="dismissOffer(o)" @reopen="reopenOffer(o)" @remove="removeOffer(o)" />
         <OfferHistory :offers="older" :open="historyOpen" :now="now" :row-style="rowStyle" :art-for="artFor"
           @toggle="toggleHistory" @reopen="reopenOffer" @remove="removeOffer" />
@@ -125,8 +125,8 @@ import { followGameLog, onGameLog } from '../shared/game-log'
 import OfferRow from './OfferRow.vue'
 import OfferHistory from './OfferHistory.vue'
 import { LOG_REPLAY_MS, OPEN_FOR_MS, alreadyClosed, alreadyLogged, applyEvent, belongsInHistory, dismiss, front, markTraded, newBook, nextStep, prune, queue, recordFor, reopen, sentLine, skip, stepState, stepsOf, takeBack } from './book'
-import type { Offer, SentLine, StepId, TradeBook, TradeRecord } from './book'
-import { DEFAULT_BUBBLE_SECONDS, DEFAULT_REPLIES, REPLY_LABELS, parseHotkeyTarget, replyText } from './widget'
+import type { Offer, SentLine, TradeBook, TradeRecord } from './book'
+import { DEFAULT_BUBBLE_SECONDS, DEFAULT_REPLIES, REPLY_LABELS, STEP_LABELS, parseHotkeyTarget, replyText } from './widget'
 import type { ReplyId } from './widget'
 import { offerLabel, parseTradeLine, priceLabel } from './whispers'
 import { bulkDelta, priceChaos } from './value'
@@ -528,7 +528,7 @@ function reply (o: Offer, id: ReplyId) {
 
 // Offers whose last line the game didn't take: the step is lit again and the
 // row says so, until the offer moves on by itself.
-const unsent = reactive(new Map<string, { state: string, line: string, what: true | StepId }>())
+const unsent = reactive(new Map<string, { state: string, line: string, text: string }>())
 const stateOf = (o: Offer) => [o.step, o.traded, o.inArea, o.closed, o.skippedAt].join()
 function clearUnsent (offerId: string) {
   const was = unsent.get(offerId)
@@ -558,7 +558,8 @@ const chatDropped = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, da
   takeBack(book, since)
   // A name of its own: one closed with its x doesn't silence the next.
   const note = `unsent:${line.id}`
-  const tell = (what: string) => { dockRef.value?.peek(`${what} to ${o.who} wasn't sent: the game wasn't in front`, undefined, note) }
+  const why = (data as { busy?: boolean }).busy ? 'too many lines at once' : "the game wasn't in front"
+  const tell = (what: string) => { dockRef.value?.peek(`${what} to ${o.who} wasn't sent: ${why}`, undefined, note) }
   const step = stepsOf(o).find(s => s === line.step)
   const missed = step != null && stepState(o, step) === 'missed' ? step : null
   if (o.closed) {
@@ -579,7 +580,7 @@ const chatDropped = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, da
     else history.remove(o.id).catch(() => {})
   }
   clearUnsent(o.id)
-  unsent.set(o.id, { state: stateOf(o), line: note, what: missed ?? true })
+  unsent.set(o.id, { state: stateOf(o), line: note, text: missed ? `${STEP_LABELS[missed]} wasn't sent: ${why}` : `Not sent: ${why}. Try again` })
   tell('Your message')
 })
 

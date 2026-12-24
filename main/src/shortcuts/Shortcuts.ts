@@ -56,7 +56,7 @@ export class Shortcuts {
   // `isFree`: held back until it says so, within the same short wait.
   private typeIntoGame (what: string, type: () => void, onDropped?: () => void, isFree = () => true) {
     const dropped = () => {
-      this.logger.write(`warn [Shortcuts] Dropped a ${what}: the game doesn't have focus.`)
+      this.logger.write(`warn [Shortcuts] Dropped a ${what}: ${this.poeWindow.hasFocus ? 'the lines before it took too long' : "the game doesn't have focus"}.`)
       onDropped?.()
     }
     const ready = this.poeWindow.hasFocus && !this.overlay.isInteractable
@@ -124,8 +124,10 @@ export class Shortcuts {
     }, () => {
       settled()
       if (this.lastLine === line) this.lastLine = undefined
+      // The game was there, but the lines before this one took too long.
+      const busy = this.poeWindow.hasFocus
       for (const id of line.ids.length ? line.ids : [undefined]) {
-        this.server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'chat-dropped', data: { what, text, id } } })
+        this.server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'chat-dropped', data: { what, text, id, busy } } })
       }
     }, () => this.lines[0] === line && !this.clipboard.isBusy)
   }
@@ -180,7 +182,7 @@ export class Shortcuts {
         // woke: wait for a pause in typing so the command never lands in the
         // middle of a chat message or a key you're holding.
         this.whenKeysIdle(() => {
-          this.sendLine('chat command', e.text, () => { typeInChat(e.text, true, this.clipboard) }, { id: e.id })
+          this.sendLine('chat command', e.text, () => { typeInChat(e.text, true, this.clipboard) }, { id: e.id, key: e.version == null ? e.text : `${e.text} ${e.version}` })
         }, e.immediate ? 0 : undefined)
       }
     })

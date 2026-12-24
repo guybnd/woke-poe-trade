@@ -228,6 +228,9 @@ type IpcUserAction =
     // woke: names this line in 'chat-dropped', for a tool that shows a lost
     // line itself. Lines without one get a note on screen (lost-lines.ts).
     id?: string
+    // woke: what the command acts on (the saved filter). The same text for a
+    // newer one is a line of its own, not a double click.
+    version?: string
   }>
 
 interface Event<TName extends string, TPayload = undefined> {

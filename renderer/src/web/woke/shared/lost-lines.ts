@@ -5,6 +5,7 @@ import { MainProcess } from '@/web/background/IPC'
 import { dismissToast, toast } from '../ui/layer'
 
 const SHOWN_MS = 8000
+const TOGETHER_MS = 2000
 
 export function lineName (what: string | undefined, text: string): string {
   if (what === 'stash search') return 'the stash search'
@@ -15,19 +16,23 @@ export function lineName (what: string | undefined, text: string): string {
 
 /** Returns what stops it. */
 export function watchLostLines (): () => void {
-  let lost: string[] = []
+  // `told`: when the note first showed it.
+  let lost: Array<{ name: string, busy: boolean, told?: number }> = []
   let note: number | null = null
-  let timer: ReturnType<typeof setTimeout> | undefined
-  // The overlay is hidden behind another program: the note waits for you.
+  // Hidden behind another program, or a dock card has the keyboard for a
+  // moment: the note waits for you.
   let away = false
 
   function tell () {
-    if (away || !lost.length) return
-    // One note for all of them: a second in the same place would replace the first.
+    if (away || lost.every(l => l.told != null)) return
+    // A second note replaces the first, so it says again what only just showed.
+    const now = Date.now()
+    lost = lost.filter(l => l.told == null || now - l.told < TOGETHER_MS)
+    for (const l of lost) l.told ??= now
     if (note != null) dismissToast(note)
-    note = toast(`Not sent: ${lost.join(', ')}. The game wasn't in front, try again.`, { ms: SHOWN_MS })
-    clearTimeout(timer)
-    timer = setTimeout(() => { lost = [] }, SHOWN_MS)
+    const names = [...new Set(lost.map(l => l.name))].join(', ')
+    const why = lost.every(l => l.busy) ? 'Too many at once' : "The game wasn't in front"
+    note = toast(`Not sent: ${names}. ${why}, try again.`, { ms: SHOWN_MS })
   }
 
   const front = MainProcess.onEvent('MAIN->OVERLAY::focus-change', ({ game, overlay }) => {
@@ -37,15 +42,13 @@ export function watchLostLines (): () => void {
   })
   const dropped = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
     if (topic !== 'chat-dropped') return
-    const { what, text, id } = data as { what?: string, text: string, id?: string }
+    const { what, text, id, busy = false } = data as { what?: string, text: string, id?: string, busy?: boolean }
     if (id != null) return
-    const name = lineName(what, text)
-    if (!lost.includes(name)) lost.push(name)
+    lost.push({ name: lineName(what, text), busy })
     tell()
   })
   return () => {
     front.abort()
     dropped.abort()
-    clearTimeout(timer)
   }
 }

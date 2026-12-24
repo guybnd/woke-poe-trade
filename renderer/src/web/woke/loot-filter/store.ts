@@ -1259,7 +1259,9 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
         const old = await hostRequest('filter-read', { dir: cfg().folder, name }).then(r => r.text, () => null)
         if (seq === gameSeq && old != null) gameText = old
       }
-      const res = await hostRequest('filter-write', { dir: cfg().folder, name, text: serializeFilter(doc.value, header()) })
+      const text = serializeFilter(doc.value, header())
+      const res = await hostRequest('filter-write', { dir: cfg().folder, name, text })
+      fileText = hash(text)
       // A file the game hasn't listed yet: "/itemfilter" would fail with
       // "Failed to load Item Filter" until its filter list is refreshed.
       if (res?.created) notListed(name)
@@ -1454,6 +1456,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   // Its name for main: lost, it goes back to waiting here instead of a note.
   const RELOAD_LINE = 'filter-reload'
+  // What the file holds: a changed one is reloaded however soon it follows the last.
+  let fileText = ''
   function sendReload () {
     netWaitsForReload.value = false
     // The game moves to the file as it is now.
@@ -1462,13 +1466,15 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     MainProcess.sendEvent({
       name: 'CLIENT->MAIN::user-action',
       // Right away: extra presses can't pile up and fire later, mid-fight.
-      payload: { action: 'paste-in-chat', text: reloadCommand(), immediate: true, id: RELOAD_LINE }
+      payload: { action: 'paste-in-chat', text: reloadCommand(), immediate: true, id: RELOAD_LINE, version: fileText }
     })
   }
 
   // The game didn't have focus, so the command never went out: still waiting.
   const chatDropped = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
     if (topic !== 'chat-dropped' || (data as { id?: string }).id !== RELOAD_LINE) return
+    // Another filter was picked meanwhile.
+    if ((data as { text: string }).text !== reloadCommand()) return
     sentOver.value = null
     holdReload()
   })

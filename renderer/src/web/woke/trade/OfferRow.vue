@@ -66,7 +66,7 @@
           </button>
         </template>
       </div>
-      <div v-if="unsent" class="text-xs" style="color: var(--w-warn);" data-unsent>{{ unsent === true ? "Not sent: the game wasn't in front. Try again" : `${STEP_LABELS[unsent]} wasn't sent: the game wasn't in front` }}</div>
+      <div v-if="unsent" class="text-xs" style="color: var(--w-warn);" data-unsent>{{ unsent }}</div>
       <div :class="$style.btns">
         <!-- Replies, not steps: small chips. -->
         <button v-for="b in otherButtons" :key="b.id" type="button" class="w-chip" :class="$style.reply"
@@ -85,7 +85,8 @@ import { computed, shallowRef } from 'vue'
 import { WKbd, itemRefFromText, vItemTip } from '../ui'
 import { belongsInHistory, nextStep, stepState, stepsOf } from './book'
 import { deltaTone } from './value'
-import type { Offer, StepId } from './book'
+import type { Offer } from './book'
+import { STEP_LABELS } from './widget'
 import type { ReplyId, TradeRowStyle } from './widget'
 import { offerLabel, priceLabel } from './whispers'
 
@@ -101,23 +102,14 @@ const props = withDefaults(defineProps<{
   art?: string | null
   // Room in the one-line slot for the next-step key's cap, on every row so prices line up.
   keyRoom?: boolean
-  // The last line to them never reached the game, or this step's didn't while a
-  // later one did.
-  unsent?: boolean | StepId
-}>(), { rowStyle: 'hover', expanded: false, keyRoom: false, unsent: false })
+  // What to say about a line to them that never reached the game.
+  unsent?: string
+}>(), { rowStyle: 'hover', expanded: false, keyRoom: false })
 
 defineEmits<{
   (e: 'expand' | 'traded' | 'dismiss' | 'reopen' | 'remove'): void
   (e: 'reply', id: ReplyId): void
 }>()
-
-const STEP_LABELS: Record<StepId, string> = {
-  invite: 'Invite',
-  trade: 'Trade',
-  thanks: 'Thanks',
-  kick: 'Kick',
-  hideout: 'Hideout'
-}
 
 const artFailed = shallowRef(false)
 const label = computed(() => offerLabel(props.offer))

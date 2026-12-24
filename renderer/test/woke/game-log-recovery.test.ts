@@ -165,8 +165,14 @@ describe('Client.txt found late', () => {
     await vi.advanceTimersByTimeAsync(500)
     host.emit(OPENED, { path: LOG.path })
     host.emit('MAIN->CLIENT::game-log', { lines: [NEXT] })
-    await vi.advanceTimersByTimeAsync(3_000)
+    await vi.advanceTimersByTimeAsync(400)
+    // Or it only arrives live after that read.
+    host.emit('MAIN->CLIENT::game-log', { lines: [AT_12] })
     expect(got).toEqual([[AT_12, false], [NEXT, false]])
+    // Only for that moment.
+    await vi.advanceTimersByTimeAsync(10_000)
+    host.emit('MAIN->CLIENT::game-log', { lines: [AT_12] })
+    expect(got.at(-1)).toEqual([AT_12, true])
   })
 
   it('every follower recovers, from one read', async () => {
