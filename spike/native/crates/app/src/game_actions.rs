@@ -40,7 +40,7 @@
 //! | Item to the app's own: price check, loot filter rule | both |
 //! | Stash search: Regex library entries, the map regex (waystone or tablet in PoE 2) | both |
 //! | Chat: the player's own commands, Trades replies (through its page) | both |
-//! | Action: search, bookmarks, hide all, Campaign, Run timer, Trades, Net worth, Trade searches | both |
+//! | Action: search, bookmarks, Campaign, Run timer, Trades, Net worth, Trade searches | both |
 //! | Action: Lab, Challenges, Essence scan, Faustus listings, passive tree | PoE 1 |
 //! | Action: Expedition Solver | PoE 2 |
 //!
@@ -426,6 +426,8 @@ impl Waiting {
         std::mem::take(&mut self.0).into_iter().filter(|w| now.saturating_duration_since(w.0) < KEPT_FOR).map(|w| w.1).collect()
     }
 }
+/// False: everything over the game is hidden while Alt is held.
+pub fn seen(on: bool) -> Hand { Hand { words: woke_pages::tell::visible(on), wake: false } }
 pub fn chat_dropped(text: &str) -> Hand { Hand { words: woke_pages::tell::chat_dropped(text), wake: false } }
 
 #[cfg(test)]

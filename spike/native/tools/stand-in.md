@@ -48,3 +48,23 @@ say `none` after every step, once your hands are off the keys.
 | Hold Alt, press D, keep Alt down for two seconds, let go | `held: none`, also after a second try where Alt goes up at once |
 | Stand-in started without `-Item`, Alt + C | "No item under the mouse" after half a second; Notepad still has `MINE` with Restore clipboard on |
 | Shift + Space, then the rescue key Ctrl + Shift + Alt + Space | The overlay goes, `held: none`, and the next click is a `press` line |
+
+## 3. Alt, hide all, the mouse's Back
+
+Pin a price check first, so there's something of ours over the stand-in. Give
+"Hide all panels" a key in Settings, say F8.
+
+| Do | Look for |
+|---|---|
+| Hold left Alt alone | After about a quarter of a second everything of ours is gone; letting go brings it back at once |
+| Hold right Alt, or Alt with Ctrl or Shift, or tap Alt | Nothing changes |
+| Hold Alt, then press D | It never hides, or comes back at the D |
+| Hold Alt until it hides, Alt+Tab away and back | It's there again, `held: none` |
+| Shift + Space, then hold Alt | Nothing hides |
+| F8 in the game | "Toolkit panels hidden, press F8 to show" at the top; the pinned check stays; clicks on the note reach the stand-in |
+| Shift + Space, with the loot filter open from before | Only the note and the check: no dock, no tools, no filter. The eye on the note brings them all back, the filter where it was |
+| F8 twice | As before |
+| Back on the mouse over an unpinned price check | It closes, the overlay stays |
+| Back beside every window, or over a pinned check | `IN FRONT`: the game has the keyboard |
+| Back on the dock | Nothing |
+| Back in the loot filter after two pages | One page back, the window stays |

@@ -19,6 +19,7 @@ mod overlay;
 mod paths;
 #[allow(dead_code)]
 mod platform;
+mod see_through;
 mod sight;
 mod sign_in;
 mod tools;

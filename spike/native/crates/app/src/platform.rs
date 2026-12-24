@@ -10,6 +10,7 @@
 //! Shortcuts.ts, HostClipboard.ts, synthetic-keys.ts, OverlayWindow.ts,
 //! WidgetAreaTracker.ts.
 use crate::game_actions::{Ask, Front, GameActions, Kept, Key, Out, Pc, What};
+use crate::see_through::SeeThrough;
 use crate::touch::{self, Act, Touch};
 pub use crate::touch::{HitArea, Rect};
 use woke_pages::hover::Button;
@@ -96,6 +97,8 @@ pub enum Event {
     KeyboardLost,
     /// Alt went down or up in the game, which gets it too; only while there are hit areas.
     Alt(bool),
+    /// Alt is held alone in the game: everything of ours is hidden, until false.
+    SeeThrough(bool),
     /// Hotkeys another program holds, or the game's own.
     HotkeysFailed(Vec<String>),
     /// The game didn't have the keyboard, so this wasn't typed.
@@ -110,6 +113,7 @@ const TIMER_ACTIONS: usize = 1;
 const TIMER_UNHOOK: usize = 2;
 const TIMER_FIND: usize = 3;
 const TIMER_WATCH: usize = 4;
+const TIMER_ALT: usize = 5;
 /// How often the real mouse is looked at while an area of ours has it.
 const WATCH: u32 = 250;
 /// On every key this app sends, so the listener knows them from the player's.
@@ -199,6 +203,7 @@ struct State {
     touch: Touch,
     /// Our window is in front for a box on one of its areas, not opened.
     typing: bool,
+    see: SeeThrough,
     track: Option<Track>,
     zone: Option<Rect>,
     in_zone: bool,
@@ -247,6 +252,7 @@ fn run(titles: Vec<String>) {
         // Ticks while something is on its way to the game or back, and how often.
         let (mut timer, mut every) = (0usize, None);
         let (mut watch_timer, mut watch_every) = (0usize, None);
+        let (mut alt_timer, mut alt_every) = (0usize, None);
         let find_timer = SetTimer(None, TIMER_FIND, 2000, None);
         find_game();
         wake();
@@ -273,10 +279,19 @@ fn run(titles: Vec<String>) {
                     let _ = KillTimer(None, with(|s| std::mem::take(&mut s.unhook_timer)));
                     if let Some(h) = with(|s| s.key_hook.take()) { let _ = UnhookWindowsHookEx(h); }
                 }
+                WM_TIMER if alt_timer != 0 && msg.wParam.0 == alt_timer => {
+                    let alt = GetAsyncKeyState(VK_MENU.0 as i32) < 0;
+                    see(with(|s| s.see.tick(alt, pc.now())));
+                }
                 WM_TIMER if watch_timer != 0 && msg.wParam.0 == watch_timer => watch(),
                 WM_INPUT => {
-                    if let Some((vk, down, ours)) = on_input(HRAWINPUT(msg.lParam.0 as *mut _)) {
+                    if let Some((vk, down, ours, right)) = on_input(HRAWINPUT(msg.lParam.0 as *mut _)) {
                         actions.key(vk, down, ours, pc.now());
+                        let is_alt = vk == VK_MENU.0;
+                        let held = |vk: VIRTUAL_KEY| GetAsyncKeyState(vk.0 as i32) < 0;
+                        let alt = if is_alt { down } else { held(VK_MENU) };
+                        let which = if !is_alt { vk } else if right { VK_RMENU.0 } else { VK_LMENU.0 };
+                        see(with(|s| if s.game_active { s.see.key(which, down, ours, alt, held(VK_CONTROL) || held(VK_SHIFT), pc.now()) } else { None }));
                         if vk == VK_MENU.0 && !ours { touched(with(|s| s.touch.alt(down))) }
                     }
                     DispatchMessageW(&msg);
@@ -287,6 +302,13 @@ fn run(titles: Vec<String>) {
                 _ => { let _ = TranslateMessage(&msg); DispatchMessageW(&msg); }
             }
             if !with(|s| s.game_active) { actions.keys_unseen() }
+            if !with(|s| s.game_active) { see(with(|s| s.see.show())) }
+            let looks = with(|s| s.see.wait());
+            if looks != alt_every {
+                if alt_timer != 0 { let _ = KillTimer(None, std::mem::take(&mut alt_timer)); }
+                if let Some(t) = looks { alt_timer = SetTimer(None, TIMER_ALT, t.as_millis() as u32, None) }
+                alt_every = looks;
+            }
             let watched = with(|s| s.touch.watch()).or(clicks::late().then_some(WATCH));
             if watched != watch_every {
                 if watch_timer != 0 { let _ = KillTimer(None, std::mem::take(&mut watch_timer)); }
@@ -303,6 +325,7 @@ fn run(titles: Vec<String>) {
     }
 }
 
+fn see(change: Option<bool>) { if let Some(on) = change { emit(Event::SeeThrough(on)) } }
 /// What came of the game's keys.
 fn done(list: Vec<Out>) {
     for o in list {
@@ -750,8 +773,8 @@ fn listen() {
     hear(6, on);
     hear_wheel(on && with(|s| s.stash_scroll) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0);
 }
-/// A key: which, whether it went down, and whether this app sent it.
-fn on_input(h: HRAWINPUT) -> Option<(u16, bool, bool)> {
+/// A key: which, whether it went down, whether this app sent it, and whether it's the right one of two.
+fn on_input(h: HRAWINPUT) -> Option<(u16, bool, bool, bool)> {
     let mut raw = RAWINPUT::default();
     let mut size = size_of::<RAWINPUT>() as u32;
     let got = unsafe { GetRawInputData(h, RID_INPUT, Some(&mut raw as *mut _ as *mut _), &mut size, size_of::<RAWINPUTHEADER>() as u32) };
@@ -763,7 +786,7 @@ fn on_input(h: HRAWINPUT) -> Option<(u16, bool, bool)> {
             if !down { with(|s| s.ctrl_kept = false) }
             hear_wheel(down && with(|s| s.game_active && s.stash_scroll));
         }
-        return Some((k.VKey, down, k.ExtraInformation == OURS as u32));
+        return Some((k.VKey, down, k.ExtraInformation == OURS as u32, k.Flags as u32 & RI_KEY_E0 != 0));
     } else if raw.header.dwType == RIM_TYPEMOUSE.0 {
         let m = unsafe { raw.data.mouse.Anonymous.Anonymous };
         if m.usButtonFlags as u32 & RI_MOUSE_WHEEL == 0 { return None }

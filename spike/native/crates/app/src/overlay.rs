@@ -61,6 +61,8 @@ use woke_price::actions::Tiers;
 use woke_price::filters::{Check, Options, create_presets};
 use woke_price::tables::Tables;
 
+/// The mouse's side button nearest to you.
+const BACK: MouseButton = MouseButton::Navigate(NavigationDirection::Back);
 /// Prices come in parts: a saved filter is rewritten once they've settled.
 const SETTLE: Duration = Duration::from_secs(10);
 const FADE: Duration = Duration::from_millis(50);
@@ -221,6 +223,10 @@ pub struct Overlay {
     titled: bool,
     /// The note that it's ready is still to come: it waits for the game to be in front.
     greeting: bool,
+    /// The hide-all key: the dock, the tools and the loot filter are hidden until it's pressed again. Not kept.
+    hidden: bool,
+    /// Alt is held in the game: nothing of ours shows.
+    through: bool,
     /// The settings hold a test's own keys: never saved.
     trial: bool,
     /// When the last note came up.
@@ -297,7 +303,7 @@ impl Overlay {
                 _ => self.note("No item under the mouse. Hover over an item and try again.", window, cx),
             } }
             Event::Trigger { target, .. } => match target.as_str() {
-                keys::HIDE_ALL => { self.close(cx); game_actions::hand(game_actions::action(&target)); }
+                keys::HIDE_ALL => self.hide_all(!self.hidden, window, cx),
                 keys::PRICE_PIN => self.pin_pressed(window, cx),
                 t if t.strip_prefix("woke-loot-filter:").is_some_and(|id| id.parse::<i64>().is_ok()) => self.open_loot_at(None, window, cx),
                 t if t.starts_with("woke-loot-filter:") => self.filter_key(t.rsplit(':').next().unwrap_or_default(), window, cx),
@@ -310,6 +316,12 @@ impl Overlay {
             Event::InZone(on) => self.hover(on, cx),
             // The dock's, once it asks for them (platform::set_hit_areas).
             Event::MouseOver(_) | Event::Pressed { .. } | Event::KeyboardLost | Event::Alt(_) => {}
+            Event::SeeThrough(on) => {
+                self.through = on;
+                self.on_screen();
+                // Its menus and tooltips close, as today's.
+                game_actions::hand(game_actions::seen(!on));
+            }
             Event::ChatFailed { text } => {
                 game_actions::hand(game_actions::chat_dropped(&text));
                 if let Some((t, _)) = self.whisper.take_if(|w| w.1 == text) { let _ = t.update(cx, |t, cx| t.not_sent(cx)); }
@@ -320,6 +332,31 @@ impl Overlay {
                 self.host.setup.hotkeys_failed(keys);
             }
         }
+    }
+    /// The hide-all key, or the eye on its note. A price check isn't one of the panels.
+    fn hide_all(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.hidden = on;
+        self.see_tools(window.viewport_size(), cx);
+        self.on_screen();
+        cx.notify();
+    }
+    /// Top middle while they're hidden, in the game too.
+    fn hidden_note(&self, cx: &mut Context<Self>) -> Option<Div> {
+        if !self.hidden { return None }
+        let key = self.settings.borrow().value["woke"]["hideAllHotkey"].as_str().unwrap_or("").to_string();
+        let words = if key.is_empty() { "Toolkit panels hidden".to_string() } else { format!("Toolkit panels hidden, press {key} to show") };
+        let eye = div().id("show-panels").px(px(4.)).cursor_pointer().hover(|d| d.text_color(FG)).tooltip(woke_ui::widgets::tip("Show panels")).child(icon('\u{f06e}', XS))
+            .on_click(cx.listener(|this, _, w, cx| this.hide_all(false, w, cx)));
+        Some(div().absolute().top(px(6.)).left_0().right_0().flex().justify_center().child(div().occlude().flex().items_center().gap(px(6.)).px(px(8.)).py(px(2.))
+            .body(XS).text_color(DIM).bg(PANEL_SOLID).border_1().border_color(LINE).rounded_full().opacity(0.85).child(words).child(eye)))
+    }
+    /// The mouse's Back beside every window and on Alt + F's card: as Escape.
+    /// On the price check it closes that and the overlay stays, unless it's
+    /// pinned. The dock takes none, and the loot filter steps back by itself.
+    fn back(&mut self, on_check: bool, cx: &mut Context<Self>) {
+        if on_check && !self.pinned && !self.dock.read(cx).has_popup() && !self.shut_side_menu(cx) { return self.close(cx) }
+        if on_check && self.pinned { return self.leave(cx) }
+        self.escape(cx)
     }
     /// A key of a tool that has no native window yet.
     fn other(&mut self, target: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -516,15 +553,15 @@ impl Overlay {
     /// The window is over the game only while there's something to draw on it.
     /// Whatever else is drawn while you play counts here too.
     fn on_screen(&self) {
-        platform::send(Cmd::Show(self.open.is_some() || self.active));
-        platform::set_shown_without_focus(self.drawn_in_play());
+        platform::send(Cmd::Show(!self.through && (self.open.is_some() || self.active)));
+        platform::set_shown_without_focus(!self.through && (self.hidden || self.drawn_in_play()));
     }
     /// The dock and what the scans draw, while the game has the keyboard. True once
     /// there's a picture of it; call `on_screen` when it changes.
     fn drawn_in_play(&self) -> bool { false }
     /// The dock shows whenever the overlay has the keyboard, but not over a price check.
     fn dock_up(&self) -> bool {
-        self.active && !matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }))
+        self.active && !self.hidden && !matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }))
     }
     /// A click beside everything, or the overlay's own key: back to the game.
     fn leave(&mut self, cx: &mut Context<Self>) {
@@ -1207,6 +1244,7 @@ impl Render for Overlay {
                     panel.clone().update(cx, |p, cx| if p.can_search() { p.submit(cx) });
                 }
             })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, _, cx| this.escape(cx)))
+            .on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back(false, cx)))
             .children(self.active.then(|| {
                 let s = self.settings.borrow();
                 // No shade behind the small poe.ninja card.
@@ -1234,7 +1272,8 @@ impl Render for Overlay {
                         let under = self.loot_up.as_ref().is_some_and(|w| w.front);
                         let up = cx.listener(|this: &mut Overlay, _: &MouseDownEvent, _, cx| { if let Some(w) = &mut this.loot_up { w.front = false } cx.notify() });
                         let up = Rc::new(up);
-                        let stand = |left: f32| div().when(under, |d| { let up = up.clone(); d.capture_any_mouse_down(move |e, w, cx| up(e, w, cx)) }).occlude().absolute().left(px(left)).top(px(f.top as f32));
+                        let back = Rc::new(cx.listener(|this: &mut Overlay, _: &MouseUpEvent, _, cx| { this.back(true, cx); cx.stop_propagation() }));
+                        let stand = |left: f32| div().on_mouse_up(BACK, { let back = back.clone(); move |e, w, cx| back(e, w, cx) }).when(under, |d| { let up = up.clone(); d.capture_any_mouse_down(move |e, w, cx| up(e, w, cx)) }).occlude().absolute().left(px(left)).top(px(f.top as f32));
                         // The list towards the screen's middle, and with a dragged window.
                         let beside = if f.right { f.left as f32 - SIDE_WIDTH } else { (f.left + f.width) as f32 };
                         div().absolute().size_full().children(circle)
@@ -1247,7 +1286,7 @@ impl Render for Overlay {
                     Shown::Rule { card, right } => {
                         // Beside the game's side panel, half way down.
                         let gap = px(self.gap());
-                        div().absolute().top_0().h_full().flex().items_center().when(*right, |d| d.right(gap)).when(!*right, |d| d.left(gap)).child(div().occlude().child(card.clone()))
+                        div().absolute().top_0().h_full().flex().items_center().when(*right, |d| d.right(gap)).when(!*right, |d| d.left(gap)).child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back(false, cx))).child(card.clone()))
                     }
                     Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone())),
                     Shown::Ready => {
@@ -1268,13 +1307,13 @@ impl Render for Overlay {
                                 w.defer(cx, move |_, cx| { let _ = overlay.update(cx, |this, cx| this.placed(screen, cx)); });
                             }, |_, _, _, _| ()).absolute().size_full()
                         };
-                        div().absolute().size_full().child(div().occlude().absolute().left(x).top(at.y).child(card.clone()).child(measure(size)))
+                        div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back(true, cx))).absolute().left(x).top(at.y).child(card.clone()).child(measure(size)))
                             .child(div().occlude().absolute().left(lists).top(at.y).child(side.clone()).child(measure(side_size)))
                     }
                 };
                 let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return place.opacity(solid).into_any_element() };
                 place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity((SEEN + (1. - SEEN) * t) * solid)).into_any_element()
-            })).children(self.loot_drawn(true, screen, cx)).children(self.drag_ears(cx))
+            })).children(self.loot_drawn(true, screen, cx)).children(self.drag_ears(cx)).children(self.hidden_note(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
     }
@@ -1362,7 +1401,7 @@ pub fn run(args: &[String]) {
             let tools = cx.new(|cx| Tools::new(settings.clone(), host.clone(), cx));
             let _tools = cx.subscribe_in(&tools, window, |this: &mut Overlay, _, e: &ToolsEvent, w, cx| this.tool_said(e, w, cx));
             Overlay {
-                host, found: false, titled, greeting: false, tools, _tools, web, _web, signing_in: None,
+                host, found: false, titled, greeting: false, hidden: false, through: false, tools, _tools, web, _web, signing_in: None,
                 text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), noted: Instant::now(), dock, _dock,
                 span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, loot_up: None, loot_place: loot_window::saved_place(), clusters: None, filter: None, rule: None, judged: None, pricing: None, count: 0, log,
             }
