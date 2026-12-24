@@ -102,6 +102,7 @@ impl Filter {
     pub(crate) fn start_in_game(&mut self, made: serde_json::Value, cx: &mut Context<Self>) {
         if !self.disk_in_game() { return }
         let run = self.game_side.run;
+        self.look_before(cx);
         for (file, at) in made.as_object().into_iter().flatten().filter_map(|(f, t)| Some((f.clone(), t.as_f64()?))) {
             if run == GameRun::No || matches!(run, GameRun::Since(t) if t > at) { continue }
             self.game_side.new.push(NewFile { file, at, told: false, shown: false, recalled: true });
@@ -239,7 +240,7 @@ impl Filter {
         self.forget_listed(|n| same_file(&n.file, &file), cx);
         let g = &mut self.game_side;
         (g.pending, g.sent_over) = (false, g.uses.name.clone());
-        r(&file, cx);
+        r(&self.folder().join(&file), cx);
         cx.notify();
     }
     /// The game wasn't in front, so the reload never went out: it still waits.
