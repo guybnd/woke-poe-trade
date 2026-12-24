@@ -110,6 +110,9 @@ const TIMER_ACTIONS: usize = 1;
 const TIMER_UNHOOK: usize = 2;
 const TIMER_FIND: usize = 3;
 const TIMER_WATCH: usize = 4;
+const TIMER_PEEK: usize = 5;
+/// Alt held alone this long, in ms, hides the overlay until it's let go.
+const PEEK_AFTER: u32 = 275;
 /// How often the real mouse is looked at while an area of ours has it.
 const WATCH: u32 = 250;
 /// On every key this app sends, so the listener knows them from the player's.
@@ -199,6 +202,10 @@ struct State {
     touch: Touch,
     /// Our window is in front for a box on one of its areas, not opened.
     typing: bool,
+    /// Alt is held to see the game: nothing of ours is on screen.
+    peek: bool,
+    /// Runs from the press until Alt is let go.
+    peek_timer: usize,
     track: Option<Track>,
     zone: Option<Rect>,
     in_zone: bool,
@@ -274,10 +281,12 @@ fn run(titles: Vec<String>) {
                     if let Some(h) = with(|s| s.key_hook.take()) { let _ = UnhookWindowsHookEx(h); }
                 }
                 WM_TIMER if watch_timer != 0 && msg.wParam.0 == watch_timer => watch(),
+                WM_TIMER if with(|s| s.peek_timer != 0 && s.peek_timer == msg.wParam.0) => peek_tick(),
                 WM_INPUT => {
                     if let Some((vk, down, ours)) = on_input(HRAWINPUT(msg.lParam.0 as *mut _)) {
                         actions.key(vk, down, ours, pc.now());
                         if vk == VK_MENU.0 && !ours { touched(with(|s| s.touch.alt(down))) }
+                        if !ours { peek_key(vk, down) }
                     }
                     DispatchMessageW(&msg);
                 }
@@ -427,7 +436,7 @@ fn touched(acts: Vec<Act>) {
 }
 /// Who is in front or what is shown may have changed.
 fn touch_state() {
-    let (front, shown) = with(|s| (if s.open { touch::Front::Open } else if s.typing { touch::Front::Typing } else if s.game_active { touch::Front::Game } else { touch::Front::Away }, s.overlay != 0 && (s.show || s.quiet)));
+    let (front, shown) = with(|s| (if s.open { touch::Front::Open } else if s.typing { touch::Front::Typing } else if s.game_active { touch::Front::Game } else { touch::Front::Away }, s.overlay != 0 && (s.show || s.quiet) && !s.peek));
     let (at, down) = (mouse_at(), buttons_down());
     touched(with(|s| s.touch.state(front, shown, at, &down, clock())));
 }
@@ -599,7 +608,7 @@ static IS_OPEN: AtomicBool = AtomicBool::new(false);
 /// Over the game's picture, on screen only with something to show while the
 /// game or the overlay has focus.
 fn place() {
-    let (game, overlay, show, last) = with(|s| (s.game, s.overlay, (s.show || s.quiet) && (s.game_active || s.open || s.typing), s.rect));
+    let (game, overlay, show, last) = with(|s| (s.game, s.overlay, (s.show || s.quiet) && !s.peek && (s.game_active || s.open || s.typing), s.rect));
     let ov = hwnd(overlay);
     IS_OPEN.store(with(|s| s.open), Ordering::SeqCst);
     touch_state();
@@ -745,7 +754,27 @@ fn hear(usage: u16, on: bool) {
 fn hear_wheel(on: bool) {
     if with(|s| std::mem::replace(&mut s.wheel_on, on)) != on { hear(2, on) }
 }
+/// A key of the player's while the game has the keyboard. Any other key ends the
+/// wait: Alt + D is a hotkey, not a look at the game.
+fn peek_key(vk: u16, down: bool) {
+    let held = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) } < 0;
+    if vk == VK_MENU.0 && down && !held(VK_SHIFT) && !held(VK_CONTROL) {
+        if with(|s| s.peek_timer == 0 && (s.show || s.quiet)) { let t = unsafe { SetTimer(None, TIMER_PEEK, PEEK_AFTER, None) }; with(|s| s.peek_timer = t) }
+    } else if down || vk == VK_MENU.0 { peek_over() }
+}
+/// Goes on while the game is seen: a let go that nobody told of ends it too.
+fn peek_tick() {
+    if unsafe { GetAsyncKeyState(VK_MENU.0 as i32) } >= 0 { return peek_over() }
+    if !with(|s| std::mem::replace(&mut s.peek, true)) { place() }
+}
+fn peek_over() {
+    let (timer, was) = with(|s| (std::mem::take(&mut s.peek_timer), std::mem::take(&mut s.peek)));
+    if timer != 0 { let _ = unsafe { KillTimer(None, timer) }; }
+    if was { place() }
+}
+/// Which keys are heard. Called as the game or the overlay gets the keyboard.
 fn listen() {
+    peek_over();
     let on = with(|s| s.game_active);
     hear(6, on);
     hear_wheel(on && with(|s| s.stash_scroll) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0);
