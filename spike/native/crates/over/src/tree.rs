@@ -4,7 +4,7 @@
 use gpui::{AnyElement, Bounds, FontWeight, Path, PathBuilder, PathStyle, Pixels, Rgba, Window, canvas, div, point, prelude::*, px, relative};
 use gpui::{LineCap, StrokeOptions};
 use crate::look::Places;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::rc::Rc;
 use woke_ui::theme::*;
 
@@ -67,6 +67,14 @@ impl Trees {
             _ => return false,
         }
         true
+    }
+    /// For a test.
+    pub fn says(&self) -> Value {
+        let one = |m: &Option<Marks>| m.as_ref().filter(|m| !m.hidden).map(|m| {
+            let (v, line) = (m.view, |w: &[Words]| w.iter().map(|w| w.text.as_str()).collect::<String>());
+            json!({ "zoom": v.zoom, "ox": v.ox, "oy": v.oy, "width": v.width, "lines": m.strokes.iter().map(|s| s.lines.len()).sum::<usize>(), "rings": m.strokes.iter().map(|s| s.rings.len()).sum::<usize>(), "note": line(&m.note.line), "under": line(&m.note.under) })
+        });
+        json!({ "build": one(&self.build), "atlas": one(&self.atlas) })
     }
     pub fn draw(&self, places: &Places, wide: Pixels) -> Vec<AnyElement> { self.shown().flat_map(|m| [m.lines(), m.note(places, wide)]).collect() }
 }

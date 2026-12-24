@@ -29,10 +29,10 @@ impl Play {
         let kept = &self.core.pins.0[i];
         let dim = DIM;
         let hidden = move |d: Stateful<Div>| if controls { d } else { d.opacity(0.) };
-        let button = |name: &'static str, s: &str| div().id(name).flex_none().flex().items_center().px(p(6.)).py(p(2.)).rounded(px(2.)).text_color(dim).cursor_pointer().hover(|s| s.text_color(FG).bg(ca(0xffffff, 0.06))).child(icon(glyph(s), p(11.)))
+        let button = |name: &'static str, s: &str| div().placed(name).flex_none().flex().items_center().px(p(6.)).py(p(2.)).rounded(px(2.)).text_color(dim).cursor_pointer().hover(|s| s.text_color(FG).bg(ca(0xffffff, 0.06))).child(icon(glyph(s), p(11.)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
         let help = help("pin-help", "Drag the title: move it. Towns and hideouts keep one spot, maps another\nWheel over the half-moon: more or less see-through\nClick the crossed-out pin: unpin it", self.set(), z);
-        let head = div().id("pin-head").flex_none().flex().items_center().gap(p(6.)).py(p(4.)).pr(p(4.)).pl(p(12.)).border_b_1().border_color(LINE).cursor_grab()
+        let head = div().placed("pin-head").flex_none().flex().items_center().gap(p(6.)).py(p(4.)).pr(p(4.)).pl(p(12.)).border_b_1().border_color(LINE).cursor_grab()
             .tooltip(tip("Drag to move. It keeps one spot in towns and hideouts and another everywhere else."))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
@@ -56,7 +56,7 @@ impl Play {
             .child(hidden(button("pin-close", "fa-thumbtack-slash")).tooltip(tip("Unpin")).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.unpin(id)))));
         let own = l.head.as_ref().map(|h| {
             let (act, arg) = (h.act.clone(), h.arg.clone());
-            div().flex().justify_end().px(p(12.)).pt(p(2.)).child(div().id("pin-own").flex().items_center().gap(p(4.)).px(p(4.)).py(p(2.)).text_size(p(11.5)).text_color(dim).cursor_pointer().hover(|s| s.text_color(GOLD_HI))
+            div().flex().justify_end().px(p(12.)).pt(p(2.)).child(div().placed("pin-own").flex().items_center().gap(p(4.)).px(p(4.)).py(p(2.)).text_size(p(11.5)).text_color(dim).cursor_pointer().hover(|s| s.text_color(GOLD_HI))
                 .child(icon(glyph(sign(&h.icon)), p(11.5))).child(h.label.clone()).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.act(id, &act, &arg)))))
         });
         let more: Vec<AnyElement> = self.core.inside(id).into_iter().filter_map(|e| Some((e, self.core.look(e)?))).map(|(e, l)| div()
@@ -91,7 +91,7 @@ impl Play {
         let share = (level as f32 - LEAST) / (100. - LEAST);
         let knob = 12. * z;
         div().absolute().inset_0().flex().items_center().gap(px(8. * z)).text_size(px(11. * z)).cursor_default()
-            .child(div().id("pin-range").relative().flex_1().min_w(px(64. * z)).h(px(knob)).cursor_pointer()
+            .child(div().placed("pin-range").relative().flex_1().min_w(px(64. * z)).h(px(knob)).cursor_pointer()
                 .child(canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().size_full())
                 .child(canvas(|_, _, _| (), move |b, _, w, _| {
                     let track = |to: Pixels| Bounds::new(point(b.left(), b.center().y - px(2. * z)), size(to, px(4. * z)));
@@ -101,7 +101,7 @@ impl Play {
                     w.paint_quad(fill(Bounds::new(point(b.left() + x - px(knob / 2.), b.top()), size(px(knob), px(knob))), ACCENT).corner_radii(px(knob / 2.)));
                 }).absolute().size_full())
                 .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.drag = Some(Drag::Fade(id)); this.set_fade(id, e.position.x, cx) })))
-            .child(div().num(px(11. * z)).child(format!("{level}%")))
+            .child(div().num(px(11. * z)).child(format!("{level}%")).children(woke_ui::places::word(|| format!("{level}%"))))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
     }
     fn set_fade(&mut self, id: Id, x: Pixels, cx: &mut Context<Self>) {

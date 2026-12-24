@@ -88,3 +88,13 @@ mouse away before asking for it again.
 Windows:
 
     node --test tools/test/*.test.mjs
+
+## On-screen reads and the browser tab
+
+`parts/reads.mjs` plays saved screenshots as the game through `press.exe ... reads`, each twice, and
+holds what the marks say (`marks say` and `marks read` in the log) against what today's app read off
+the same pictures, `goldens/screen/today.json.br`. `parts/looks.mjs` lives with them: a picture that
+changes, tooltips, an unidentified ring, a map's mods. `parts/tab.mjs` opens the app's page in Edge
+without a window, on this PC's own address only. How long each read took is in `read-times.md` of
+the run. After a change to what the marks say: `node tools/test/fake/said.mjs`, which the made-up
+apps of `reads.test.mjs` read.
