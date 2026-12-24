@@ -399,6 +399,35 @@ fn a_pin_takes_the_mouse_after_a_rest() {
     assert!(c.pinned().is_empty());
 }
 #[test]
+fn a_pinned_window_shows_only_while_you_play() {
+    for g in BOTH {
+        let mut c = core(g);
+        c.from_page(&json!({ "icons": [], "kept": { "id": "craft", "r": [100, 50, 900, 700], "card": { "h": 700, "parts": [{ "k": "box", "r": [0, 0, 900, 700], "bg": "#101010ff" }] } } }));
+        assert!(c.kept().is_some() && c.wanted(), "{g:?}");
+        c.state(true, true, false);
+        assert!(c.kept().is_none());
+        c.state(true, false, false);
+        c.from_page(&json!({ "icons": [], "kept": null }));
+        assert!(!c.wanted());
+    }
+}
+#[test]
+fn a_box_is_asked_for_on_its_own_area() {
+    let mut c = core(Game::Poe1);
+    let card = |on: bool| json!({ "icons": [{ "id": "stacked-decks", "title": "Stacked decks", "show": true, "icon": "fas fa-clone", "card": { "h": 20, "parts": [{ "k": "field", "r": [0, 0, 60, 18], "u": 4, "n": 0, "v": "12", "s": 13, "c": "#ffffffff", "num": true, "on": on }] } }] });
+    c.from_page(&card(false));
+    c.show_card("stacked-decks");
+    assert!(c.asked_box().is_none());
+    c.from_page(&card(true));
+    let (id, pin, _) = c.asked_box().unwrap();
+    assert_eq!(c.area_of(id, pin), Spot::Card("stacked-decks"));
+    c.pin("stacked-decks", None);
+    let (id, pin, _) = c.asked_box().unwrap();
+    assert_eq!(c.area_of(id, pin), Spot::Pin("stacked-decks"));
+    c.unpin("stacked-decks");
+    assert!(c.asked_box().is_none(), "a shut card's box is nobody's");
+}
+#[test]
 fn a_pin_keeps_one_spot_at_home_and_one_elsewhere() {
     let mut c = core(Game::Poe2);
     trouble(&mut c, "hotkeys", Some("x"));

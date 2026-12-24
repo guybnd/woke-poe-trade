@@ -145,12 +145,18 @@ struct Lines { list: Vec<Message>, closed: Vec<(String, String)> }
 pub enum Back { Icons(Undo, Value), Module(String) }
 pub struct Toast { pub id: Id, pub text: String, until: f64, back: Back }
 
+/// `r`: left, top, width and height on the overlay.
+#[derive(serde::Deserialize)]
+struct Kept { r: (f32, f32, f32, f32), card: picture::Picture }
+
 pub struct Core {
     pub world: World,
     tools: Vec<Box<dyn Tool>>,
     page: HashMap<Id, Look>,
     /// The page's cards as last seen, to show at once while it lays out the new one.
     cards: HashMap<Id, picture::Picture>,
+    /// A window you pinned, as the page last laid it out: to look at while you play.
+    kept: Option<Kept>,
     /// How often the page wants its clocks run: its own are slow off screen.
     pub page_clock: Option<f64>,
     shown: Vec<Shown>,
@@ -192,7 +198,7 @@ impl Core {
         let game = settings.borrow().game;
         let mut c = Core {
             world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, prices: None, league: String::new(), kept: HashSet::new(), out: vec![], peeks: vec![] },
-            tools: tools::all(game), page: HashMap::new(), cards: HashMap::new(), page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100.,
+            tools: tools::all(game), page: HashMap::new(), cards: HashMap::new(), kept: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100.,
             over: HashSet::new(), card: None, menu: None, held: HashMap::new(), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
             all_lines: false, asking: None, toast: None, found: false, active: false, blocked: false, seen: false,
         };
@@ -207,6 +213,7 @@ impl Core {
         self.tools = tools::all(game);
         self.page.clear();
         self.cards.clear();
+        self.kept = None;
         self.page_clock = None;
         self.lines.clear();
         self.away = Away::default();
@@ -270,7 +277,9 @@ impl Core {
     fn tool(&self, id: Id) -> Option<&dyn Tool> { self.tools.iter().find(|t| t.id() == id).map(|t| &**t) }
     pub fn place(&self) -> Where { Where::of(self.world.zone.kind) }
     /// Anything to be seen while the game has the keyboard.
-    pub fn wanted(&self) -> bool { self.found && !self.active && (!self.groups().is_empty() || !self.pinned().is_empty()) }
+    pub fn wanted(&self) -> bool { self.found && !self.active && (!self.groups().is_empty() || !self.pinned().is_empty() || self.kept().is_some()) }
+    /// With the overlay open the window itself is there.
+    fn kept(&self) -> Option<&Kept> { self.kept.as_ref().filter(|_| !self.active && !self.blocked) }
     pub fn lines(&self) -> (Vec<(Id, Message)>, usize) {
         let owners: Vec<(Id, &[Message])> = self.groups().iter().flat_map(|g| std::iter::once(&g.host).chain(&g.extras).filter_map(|s| Some((s.id, self.lines.get(s.id)?.list.as_slice())))).collect();
         shelf::lines(&owners, self.world.now, self.all_lines)
@@ -298,6 +307,8 @@ impl Core {
     pub fn from_page(&mut self, all: &Value) {
         if all["problems"].is_array() && let Some(t) = self.tools.iter_mut().find(|t| t.id() == "toolkit") { t.told("problems", &all["problems"], &mut self.world) }
         self.page_clock = all["every"].as_f64().filter(|ms| *ms >= 100.);
+        // Null once it is gone, or the overlay open.
+        self.kept = serde_json::from_value(all["kept"].clone()).unwrap_or_default();
         let Some(list) = all["icons"].as_array() else { return self.look_again() };
         self.page.clear();
         for v in list {
