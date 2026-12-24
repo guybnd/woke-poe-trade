@@ -3,10 +3,13 @@
 use serde_json::Value;
 
 #[derive(Default)]
-pub struct Theirs(Option<Value>);
+pub struct Theirs(Option<Value>, u64);
 impl Theirs {
     /// A tab loaded these, saved them, or was told of them.
     pub fn have(&mut self, all: Value) { self.0 = Some(all) }
+    /// A tab's page starts with these.
+    pub fn load(&mut self, all: Value) { self.have(all); self.1 += 1 }
+    pub fn loads(&self) -> u64 { self.1 }
     /// No tab is left.
     pub fn forget(&mut self) { self.0 = None }
     /// They changed in the app. What to tell the tabs; None when it's nothing
@@ -77,7 +80,13 @@ mod tests {
         more["widgets"].as_array_mut().unwrap().push(json!({ "wmId": 3, "wmWants": "show" }));
         let told: Value = serde_json::from_str(&t.changed(&more).unwrap()).unwrap();
         assert_eq!(told["widgets"][2]["wmWants"], "show");
+        // Only a page's start counts as one.
+        let loads = t.loads();
+        t.have(all("Standard", "hide"));
+        assert_eq!(t.loads(), loads);
+        t.load(all("Standard", "hide"));
         t.forget();
+        assert_eq!(t.loads(), loads + 1);
         assert_eq!(t.changed(&all("x", "hide")), None);
     }
     #[test]

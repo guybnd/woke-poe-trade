@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use woke_setup::{Desk, Events, Game, Places, Setup};
+use woke_setup::{Desk, Events, Game, Keys, Places, Setup};
 
 struct Quiet;
 impl Desk for Quiet {
@@ -20,6 +20,9 @@ struct Heard(Mutex<Vec<(String, Value)>>);
 impl Events for Heard {
     fn send(&self, name: &str, payload: Value) {
         self.0.lock().unwrap().push((name.into(), payload));
+    }
+    fn log(&self, line: &str) {
+        self.0.lock().unwrap().push(("log".into(), line.into()));
     }
 }
 fn folder(name: &str) -> PathBuf {
@@ -133,4 +136,70 @@ fn quick() {
     assert!(first < Duration::from_millis(500) && look < Duration::from_micros(50) && save < Duration::from_millis(200));
     a.store_flushed();
     let _ = std::fs::remove_dir_all(kept);
+}
+
+fn on_disk(kept: &std::path::Path) -> Value {
+    serde_json::from_str(&std::fs::read_to_string(kept.join("apt-data/config.json")).unwrap()).unwrap()
+}
+
+#[test]
+fn log_keys_is_off_at_every_start() {
+    for game in [Game::Poe1, Game::Poe2] {
+        let kept = folder(&format!("keys-{game:?}"));
+        std::fs::create_dir_all(kept.join("apt-data")).unwrap();
+        // As an older version, a backup or today's app left it.
+        let old = r#"{"widgets":[],"logKeys":true,"league":"Mirage"}"#;
+        std::fs::write(kept.join("apt-data/config.json"), old).unwrap();
+        let (a, heard) = app(&kept);
+        a.start(&[game]);
+        assert_eq!(*a.settings(), json!({ "widgets": [], "logKeys": false, "league": "Mirage" }));
+        let page = |a: &Setup| serde_json::from_str::<Value>(a.host_state(Value::Null)["contents"].as_str().unwrap()).unwrap();
+        assert_eq!(page(&a)["logKeys"], false);
+        // Turned on again it works, for every window of this run, and a page that loads anew has it.
+        a.save(old, false, false);
+        assert_eq!(a.settings()["logKeys"], true);
+        let told = heard.0.lock().unwrap().iter().rfind(|(n, _)| n == "MAIN->CLIENT::config-changed").unwrap().1["contents"].clone();
+        assert_eq!(told, old, "a page knows its own save by its text");
+        a.store_flushed();
+        assert_eq!(on_disk(&kept), json!({ "widgets": [], "logKeys": false, "league": "Mirage" }), "no start finds it on");
+        assert_eq!(page(&a)["logKeys"], true);
+        a.save(r#"{"widgets":[],"logKeys":true,"league":"Standard"}"#, false, false);
+        assert_eq!(a.settings()["logKeys"], true, "another setting leaves it on");
+        a.store_flushed();
+        drop(a);
+        // The next start, also after a crash: nothing was said at the end.
+        let (b, _) = app(&kept);
+        b.start(&[game]);
+        assert_eq!((b.settings()["logKeys"].clone(), b.settings()["league"].clone()), (false.into(), "Standard".into()));
+        let _ = std::fs::remove_dir_all(kept);
+    }
+}
+
+#[test]
+fn another_device_or_an_old_tab_cannot_turn_log_keys_on() {
+    for game in [Game::Poe1, Game::Poe2] {
+        let kept = folder(&format!("keys-afar-{game:?}"));
+        let (a, heard) = app(&kept);
+        a.start(&[game]);
+        let all = |on: bool, league: &str| json!({ "widgets": [], "logKeys": on, "league": league }).to_string();
+        let said = || heard.0.lock().unwrap().iter().filter(|(n, l)| n == "log" && l.as_str().unwrap().contains("Log keys stays off: why")).count();
+        for quiet in [false, true] {
+            let saved = a.save_from(&all(true, "Mirage"), false, quiet, Keys::Stay("why")).unwrap();
+            assert_eq!((&*saved, &*a.settings()), (&json!({ "widgets": [], "logKeys": false, "league": "Mirage" }), &*saved), "the rest is saved");
+        }
+        assert_eq!(said(), 2);
+        // Anything else goes in as it was sent.
+        assert!(a.save_from(&all(false, "Standard"), false, false, Keys::Stay("why")).is_none());
+        // On at the PC: another device's save of something else leaves it so, and may turn it off.
+        assert!(a.save_from(&all(true, "Standard"), false, false, Keys::AsSaid).is_none());
+        assert!(a.save_from(&all(true, "Mirage"), false, false, Keys::Stay("why")).is_none());
+        assert_eq!((a.settings()["logKeys"].clone(), a.settings()["league"].clone()), (true.into(), "Mirage".into()));
+        a.save_from(&all(false, "Mirage"), false, false, Keys::Stay("why"));
+        assert_eq!(a.settings()["logKeys"], false);
+        // It held the old settings, and saves them whole.
+        assert!(a.save_from(&all(true, "Mirage"), false, false, Keys::Stay("why")).is_some());
+        assert_eq!((a.settings()["logKeys"].clone(), said()), (false.into(), 3));
+        a.before_quit();
+        let _ = std::fs::remove_dir_all(kept);
+    }
 }
