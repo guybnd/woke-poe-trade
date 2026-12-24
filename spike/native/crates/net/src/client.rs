@@ -85,7 +85,6 @@ pub(crate) struct Inner {
     searches: Mutex<Cache<SearchResult>>,
     pages: Mutex<Cache<Vec<RawListing>>>,
     bulks: Mutex<Cache<Value>>,
-    pub(crate) poeprices: Mutex<Cache<Value>>,
     last_search: Mutex<f64>,
     pub trips: crate::travel::Trips,
     ledger: Mutex<Ledger>,
@@ -273,7 +272,6 @@ impl Client {
             searches: Mutex::default(),
             pages: Mutex::default(),
             bulks: Mutex::default(),
-            poeprices: Mutex::default(),
             last_search: Mutex::new(0.0),
             trips: Default::default(),
             ledger: Mutex::default(),
@@ -321,12 +319,6 @@ impl Client {
 
     pub fn leagues(&self) -> Job<Vec<League>> {
         self.job(|c, _| c.leagues())
-    }
-
-    /// A price guess for a PoE 1 rare, from poeprices.info.
-    /// `exalted`: an Exalted Orb in chaos, for an answer given in exalts.
-    pub fn poeprices(&self, item_text: String, league: String, exalted: Option<f64>, rates: crate::prices::units::Rates) -> Job<crate::prices::poeprices::RarePrice> {
-        self.job(move |c, _| crate::prices::poeprices::request(c, &item_text, &league, exalted, &rates))
     }
 
     /// How long until one more search and its listings could go out, in ms.

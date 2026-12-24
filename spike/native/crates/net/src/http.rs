@@ -3,8 +3,8 @@
 use crate::cookies::Jar;
 
 /// The only sites the app talks to, as today's proxy allows them.
-pub const HOSTS: [&str; 7] =
-    [crate::art::HOST, "www.pathofexile.com", "ru.pathofexile.com", "pathofexile.tw", "poe.kakaogames.com", "poe.ninja", "www.poeprices.info"];
+pub const HOSTS: [&str; 6] =
+    [crate::art::HOST, "www.pathofexile.com", "ru.pathofexile.com", "pathofexile.tw", "poe.kakaogames.com", "poe.ninja"];
 
 /// What a page's fetch() says when there is no answer at all.
 pub const FAILED: &str = "Failed to fetch";

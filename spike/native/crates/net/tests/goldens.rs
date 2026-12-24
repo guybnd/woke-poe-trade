@@ -18,12 +18,12 @@ use woke_net::prices::{card, lookup, unid};
 use woke_net::table::bulk::{self, Market, Side};
 use woke_net::table::columns::{AddedRow, ListedStats, StatRow, added_columns, columns_that_fit, stat_columns_with_places};
 use woke_net::table::currency::{self, View};
-use woke_net::table::insight::{self, NotePrice, Worth};
+use woke_net::table::insight::{self, Worth};
 use woke_net::table::local::{self, Change, Results};
 use woke_net::table::{asks, detail, rows, tip};
 use woke_net::trade::bulk::{Offer, split_answer, whisper_text};
 use woke_net::trade::leagues::{LastLeague, last_league};
-use woke_net::trade::listing::{AccountStatus, Grouped, Listing, group_by_account, raw_listings, read_listing};
+use woke_net::trade::listing::{AccountStatus, Grouped, Listing, fold_seller_listings, raw_listings, read_listing, seller_runs};
 use woke_net::trade::poe2::{Kind, api_path, site_path, to_poe2_request};
 
 const NOW: f64 = 1_797_854_400_000.0;
@@ -198,9 +198,10 @@ impl Run {
             }
             "group" => {
                 let l = list(&i["listings"], listing);
-                let out = group_by_account(&l, yes(&i["collapse"]), &|a, b| a.item_level == b.item_level);
+                let out = fold_seller_listings(&l, yes(&i["collapse"]), &|a, b| a.item_level == b.item_level);
                 Value::Array(out.iter().map(|g| json!({ "id": g.listing.id, "times": g.listed_times, "ids": g.member_ids, "stack": g.listing.stack_size })).collect())
             }
+            "runs" => js(seller_runs(&fold_seller_listings(&list(&i["listings"], listing), yes(&i["collapse"]), &|a, b| a.item_level == b.item_level))),
             "bulk" => js(split_answer(&i["body"], &list(&i["have"], text), i["account"].as_str().unwrap_or(""), NOW)),
             "bulkWhisper" => {
                 let mut o = offer(&i["offer"]);
@@ -224,7 +225,7 @@ impl Run {
             "fit" => js(columns_that_fit(num(&i[0]), num(&i[1]), num(&i[2]), num(&i[3]) as usize)),
             "local" => self.local(i),
             "insight" => insights(i),
-            "bulkTable" => bulk_table(i, poe2),
+            "bulkTable" => bulk_table(i),
             "currency" => {
                 let searched = i["searched"].as_str();
                 let views = [View::All, View::Chaos, View::Divine, View::Exalted];
@@ -314,7 +315,7 @@ impl Run {
             cols.iter()
                 .map(|c| {
                     let v = c.value(l, &stats, self.poe2());
-                    json!([v, c.text(v), c.tone(v).map(|t| json!([t.higher, t.strength])), c.picked_label(&stats)])
+                    json!([v, c.text(v), c.tone(v).map(|t| json!([t.higher, t.strength]))])
                 })
                 .collect::<Vec<_>>()
         });
@@ -413,7 +414,7 @@ fn insights(i: &Value) -> Value {
     let times: HashMap<&str, u32> = all.iter().map(|g| (g.listing.id.as_str(), g.listed_times)).collect();
     let ins = insight::build(&plain, |l| times[l.id.as_str()], &worth, NOW);
     let stack = |g: &Grouped| g.listing.stack_size.map(|n| n.to_string()).unwrap_or_default();
-    let rows = rows::group(&all, NOW, &ins.dropped, yes(&i["merge"]), stack);
+    let rows = rows::group(&all, NOW, &ins.dropped, stack);
     let lead = |r: &rows::Row| &all[r.members[0]];
     let shown: Vec<Value> = rows
         .iter()
@@ -435,32 +436,19 @@ fn insights(i: &Value) -> Value {
         "unvalued": insight::one_unvalued_currency(&plain, &worth),
         "units": plain.iter().map(|l| worth.your_unit(l.price_amount, &l.price_currency)).collect::<Vec<_>>(),
         "asks": a,
-        "note": ins.range.map(|r| NotePrice::of(r.fair, &rates).text()),
         "quote": unid::quote(&plain, rates.divine.unwrap_or(0.0), 3)
     })
 }
 
-fn bulk_table(i: &Value, _poe2: bool) -> Value {
-    let rates = rates(&i["rates"]);
+fn bulk_table(i: &Value) -> Value {
     let offers = list(&i["offers"], offer);
-    let need = num(&i["need"]);
-    let ins = bulk::insight(&offers, need);
-    let plan = bulk::plan(&offers, need);
-    let sample = |m: &Value| -> Option<bulk::BulkInsight> {
-        // Only its sellers and fair price are read.
-        let mut b = bulk::insight(&[Offer { exchange_amount: 1.0, item_amount: 1.0, stock: 1.0, account_name: "a".into(), ..Offer::default() }], 1.0)?;
-        b.fair = m["fair"].as_f64()?;
-        b.sellers = num(&m["sellers"]) as usize;
-        Some(b)
-    };
-    let markets = list(&i["markets"], |m| Market { side: side(&m["side"]), insight: sample(m), total: m["total"].as_f64() });
+    let ninja = i["ninja"].as_f64();
+    let (pay, items) = bulk::ninja_ratio(num(&i["ninja"]), side(&i["side"]));
+    let markets = list(&i["sides"], |m| Market { side: side(&m["curr"]), offers: m["offers"].is_array().then(|| list(&m["offers"], offer)), total: m["total"].as_f64() });
     json!({
-        "insight": ins,
-        "spread": ins.as_ref().and_then(|b| b.spread_text(side(&i["side"]))),
-        "steps": bulk::ladder(&offers),
-        "plan": plan,
-        "junk": bulk::drop_junk(&offers, i["ninja"].as_f64()).1,
-        "cheapest": bulk::cheapest_side(&markets, &rates)
+        "rows": bulk::cheapest_first(&offers, ninja).iter().map(|n| json!([n, bulk::amount(bulk::unit(&offers[*n]))])).collect::<Vec<_>>(),
+        "ratio": { "exchangeAmount": pay, "itemAmount": items },
+        "cheapest": bulk::cheapest_side(&markets, num(&i["need"]), &rates(&i["rates"]))
     })
 }
 
@@ -479,7 +467,6 @@ fn units(i: &Value) -> Value {
         "price": card::ninja_price(chaos, &r, own == Some("divine")),
         "total": card::ninja_total(chaos, &r),
         "rates": card::ninja_rates(chaos, &r, own_unit),
-        "tenths": r.divine.map(|d| card::divine_tenths(d, &r)).unwrap_or_default().iter().map(|(div, chaos)| json!({ "div": div, "chaos": chaos })).collect::<Vec<_>>(),
         "age": card::data_age(&r, i["at"].as_f64(), NOW, yes(&i["loading"])),
         "div": card::div_rate(&r),
         "text": r.price(chaos),
@@ -532,25 +519,15 @@ fn compare(game: Game, name: &str) {
     // Cases, those that differ, and the first places they part, by function.
     let mut tally: BTreeMap<String, (usize, usize, BTreeMap<String, usize>)> = BTreeMap::new();
     let mut wrong = vec![];
-    let mut known = 0;
     for line in lines(&native().join(format!("goldens/net/net-{name}.ndjson.gz"))) {
         let case: Map<String, Value> = serde_json::from_str(&line).expect("case");
         let f = text(&case["f"]);
         let mut parts = vec![];
-        let mut want = case.get("o").cloned().unwrap_or_default();
+        let want = case.get("o").cloned().unwrap_or_default();
         if f == "book" {
             parts = book(&case["i"], &want, poe2);
         } else {
             let got = run.answer(&f, &case["i"]);
-            if f == "group" {
-                // A stack merged with a listing without one reads NaN there: not copied.
-                for (w, g) in want.as_array_mut().into_iter().flatten().zip(got.as_array().into_iter().flatten()) {
-                    if w["stack"] == "NaN" {
-                        w["stack"] = g["stack"].clone();
-                        known += 1;
-                    }
-                }
-            }
             diff("", &want, &got, &mut parts);
         }
         let t = tally.entry(f.clone()).or_default();
@@ -566,7 +543,7 @@ fn compare(game: Game, name: &str) {
         }
     }
     let (all, bad) = tally.values().fold((0, 0), |s, t| (s.0 + t.0, s.1 + t.1));
-    println!("{name}: {}/{all} cases the same, {known} rows with a NaN stack left alone", all - bad);
+    println!("{name}: {}/{all} cases the same", all - bad);
     for (f, (n, bad, places)) in &tally {
         println!("  {f}: {}/{n}{}", n - bad, if *bad > 0 { format!(" {places:?}") } else { String::new() });
     }

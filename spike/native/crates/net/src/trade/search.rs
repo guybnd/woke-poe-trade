@@ -1,7 +1,7 @@
 //! One price check's search as the listing table runs it: the first pages, more
 //! pages while too few rows show, and Load more and Pricier on a click.
 
-use super::listing::{Grouped, Listing, SearchResult, group_by_account};
+use super::listing::{Grouped, Listing, SearchResult, fold_seller_listings, seller_runs};
 use super::ratelimit::wait_named;
 use crate::client::{Client, Inner, Policy, Search};
 use crate::job::{CANCELLED, Cancel, Job, lock};
@@ -85,7 +85,7 @@ impl State {
     }
     fn grouped(&self) -> Vec<Grouped> {
         match &self.asked {
-            Some(a) => group_by_account(&self.view.listings, a.collapse_merchant, &*a.same),
+            Some(a) => fold_seller_listings(&self.view.listings, a.collapse_merchant, &*a.same),
             None => vec![],
         }
     }
@@ -229,9 +229,9 @@ impl Pager<'_> {
 
         loop {
             let more = self.state(|s| {
-                let rows = s.grouped();
-                let single = rows.iter().filter(|r| r.listed_times <= 2).count();
-                (single < MIN_NOT_GROUPED || rows.len() < MIN_GROUPED) && s.can_fetch_more()
+                let runs = seller_runs(&s.grouped());
+                let single = runs.iter().filter(|copies| **copies <= 2).count();
+                (single < MIN_NOT_GROUPED || runs.len() < MIN_GROUPED) && s.can_fetch_more()
             });
             if !more {
                 break;

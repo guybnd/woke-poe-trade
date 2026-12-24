@@ -29,8 +29,6 @@ pub struct StatRow {
     /// A number this map hasn't got, added on the map strip.
     pub map_extra: bool,
     pub roll: Option<RowRoll>,
-    /// A swap pick: the row searches the mod as any of these.
-    pub swap: Vec<SwapKey>,
     /// A total's parts, each mod's ref and how many times it counts: the price
     /// crate's `rule_parts`, or a cluster jewel's resistance lines.
     pub total: Option<Vec<(String, f64)>>,
@@ -46,13 +44,6 @@ pub struct RowRoll {
     pub is_negated: bool,
     /// 1: higher is better, -1: lower is, 0: neither; None when not worked out.
     pub better: Option<i8>,
-}
-
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-pub struct SwapKey {
-    pub label: String,
-    #[serde(rename = "ref")]
-    pub ref_: String,
 }
 
 /// A mod added under the stats, with its group.
@@ -88,7 +79,7 @@ enum Source {
     Property(Prop),
     SkillLevel(String),
     Total { parts: Vec<(String, f64)>, negated: bool, pseudo_id: Option<String> },
-    Mod { refs: Vec<String>, labels: Vec<String>, ids: Vec<String>, domains: Vec<String>, negated: bool, pseudo_id: Option<String> },
+    Mod { refs: Vec<String>, ids: Vec<String>, domains: Vec<String>, negated: bool, pseudo_id: Option<String> },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -117,7 +108,7 @@ impl Column {
             && match &self.source {
                 Source::Mod { pseudo_id: Some(_), .. } => false,
                 // Several ids are searched as "any one of them"; a column adds them up.
-                Source::Mod { labels, .. } => !labels.is_empty() || ids <= 1,
+                Source::Mod { .. } => ids <= 1,
                 _ => true,
             }
     }
@@ -317,13 +308,11 @@ fn source_of(row: &StatRow, negated: bool) -> Option<Source> {
     }
     if pseudo_id.is_some() {
         // No rule for it: the mod wherever it is on the listing.
-        let (labels, ids) = (vec![], vec![]);
-        return Some(Source::Mod { refs: vec![row.stat_ref.clone()], labels, ids, domains: vec!["pseudo".into()], negated, pseudo_id });
+        return Some(Source::Mod { refs: vec![row.stat_ref.clone()], ids: vec![], domains: vec!["pseudo".into()], negated, pseudo_id });
     }
-    let plain = row.swap.is_empty() && row.trade_id.iter().all(|t| is_plain_id(t));
+    let plain = row.trade_id.iter().all(|t| is_plain_id(t));
     Some(Source::Mod {
-        refs: if row.swap.is_empty() { vec![row.stat_ref.clone()] } else { row.swap.iter().map(|k| k.ref_.clone()).collect() },
-        labels: row.swap.iter().map(|k| k.label.clone()).collect(),
+        refs: vec![row.stat_ref.clone()],
         ids: if plain { row.trade_id.iter().map(|t| stat_number(t).to_string()).collect() } else { vec![] },
         domains: row.trade_id.iter().map(|t| domain(t).to_string()).collect(),
         negated,
@@ -347,12 +336,10 @@ pub fn stat_column(index: usize, row: &StatRow) -> Option<Column> {
     Some(Column {
         // The index: a corrupted item can have two rows on one stat.
         key: format!("{index}|{}|{}", row.trade_id.join("|"), row.stat_ref),
-        label: match (known, row.swap.as_slice()) {
-            (Some((label, ..)), _) => label.into(),
+        label: match known {
+            Some((label, ..)) => label.into(),
             _ if id.starts_with("skill.") => "Skill".into(),
-            (_, []) => column_label(&row.stat_ref),
-            (_, [only]) => column_label(&only.ref_),
-            _ => "Any".into(),
+            _ => column_label(&row.stat_ref),
         },
         title: row.text.clone(),
         yours: Some(if row.map_extra { roll.min.unwrap_or(0.0) } else { roll.value }),
@@ -600,24 +587,6 @@ fn same_ref(rule: &str, ref_: &str, poe2: bool) -> bool {
 }
 
 impl Column {
-    /// A swap pick's best element on the listing, by its place among the picks: the search wants any one of them.
-    fn best_picked(&self, stats: &ListedStats) -> Option<(usize, f64)> {
-        let Source::Mod { refs, labels, domains, .. } = &self.source else { return None };
-        if labels.is_empty() {
-            return None;
-        }
-        let mut best: Option<(usize, f64)> = None;
-        for (i, ref_) in refs.iter().enumerate() {
-            let of = stats.0.iter().filter(|s| s.ref_ == *ref_ && domain_matches(domains, &s.domain));
-            if let Some(v) = sum(of.map(|s| s.value))
-                && best.is_none_or(|(_, b)| v > b)
-            {
-                best = Some((i, v));
-            }
-        }
-        best
-    }
-
     /// The listing's number, or None when it can't be read. `stats` are `item`'s.
     pub fn value(&self, item: &Value, stats: &ListedStats, poe2: bool) -> Option<f64> {
         let (negated, pseudo_id) = match &self.source {
@@ -635,7 +604,6 @@ impl Column {
             Source::Total { parts, .. } => sum(stats.0.iter().filter(|s| s.domain != "pseudo").filter_map(|s| {
                 parts.iter().find(|(ref_, _)| same_ref(ref_, &s.ref_, poe2)).map(|(_, times)| s.value * times)
             })),
-            Source::Mod { labels, .. } if !labels.is_empty() => self.best_picked(stats).map(|b| b.1),
             Source::Mod { refs, ids, domains, .. } => sum(stats
                 .0
                 .iter()
@@ -652,13 +620,6 @@ impl Column {
             _ => None,
         }
         .map(sign)
-    }
-
-    /// Which of a swap pick's keys the number is for ("Cold").
-    pub fn picked_label(&self, stats: &ListedStats) -> Option<&str> {
-        let (at, _) = self.best_picked(stats)?;
-        let Source::Mod { labels, .. } = &self.source else { return None };
-        labels.get(at).map(String::as_str)
     }
 
     pub fn text(&self, value: Option<f64>) -> String {

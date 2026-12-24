@@ -194,36 +194,52 @@ pub struct Grouped {
     pub member_ids: Vec<String>,
 }
 
-/// Folds a seller's copies together: at the same price, or listed right after
-/// each other. `same` says whether two listings show the same stats.
-/// `collapse_merchant`: instant buyout listings fold too.
-pub fn group_by_account(listings: &[Listing], collapse_merchant: bool, same: &dyn Fn(&Listing, &Listing) -> bool) -> Vec<Grouped> {
+/// Folds a seller's copies together: at the same price and corruption, and with
+/// the same stats by `same`. Copies at other prices keep rows of their own.
+/// `fold_fee`: instant buyout listings fold too.
+pub fn fold_seller_listings(listings: &[Listing], fold_fee: bool, same: &dyn Fn(&Listing, &Listing) -> bool) -> Vec<Grouped> {
     let mut out: Vec<Grouped> = vec![];
     for l in listings {
-        let len = out.len();
-        let found = if l.has_fee && !collapse_merchant {
-            None
-        } else {
-            out.iter_mut().enumerate().find(|(i, a)| {
-                let a = &a.listing;
-                a.account_name == l.account_name
-                    && ((a.price_currency == l.price_currency && a.price_amount == l.price_amount) || len - i <= 2)
-                    && a.corrupt_kind() == l.corrupt_kind()
-                    && same(a, l)
-            })
+        let found = out.iter_mut().filter(|_| !l.has_fee || fold_fee).find(|a| {
+            let a = &a.listing;
+            a.account_name == l.account_name
+                && a.price_currency == l.price_currency
+                && a.price_amount == l.price_amount
+                && a.corrupt_kind() == l.corrupt_kind()
+                && same(a, l)
+        });
+        let Some(a) = found else {
+            out.push(Grouped { member_ids: vec![l.id.clone()], listing: l.clone(), listed_times: 1 });
+            continue;
         };
-        match found {
-            Some((_, a)) => {
-                a.member_ids.push(l.id.clone());
-                match a.listing.stack_size.filter(|n| *n != 0.0) {
-                    Some(n) => a.listing.stack_size = Some(n + l.stack_size.unwrap_or(0.0)),
-                    None => a.listed_times += 1,
-                }
+        a.member_ids.push(l.id.clone());
+        let size = |n: Option<f64>| n.filter(|n| *n != 0.0);
+        match (size(a.listing.stack_size), size(l.stack_size)) {
+            (None, None) => a.listed_times += 1,
+            // The site leaves the size off a single item: it counts as 1.
+            (had, more) => {
+                a.listing.stack_size = Some(had.unwrap_or(f64::from(a.listed_times)) + more.unwrap_or(1.0));
+                a.listed_times = 1;
             }
-            None => out.push(Grouped { member_ids: vec![l.id.clone()], listing: l.clone(), listed_times: 1 }),
         }
     }
     out
+}
+
+/// How many copies each seller's run of rows has, whatever they ask: one
+/// seller's many prices count once, so they don't end the opening fetch. A run
+/// may have one other seller's row inside.
+pub fn seller_runs(rows: &[Grouped]) -> Vec<u32> {
+    let mut runs: Vec<(&str, u32)> = vec![];
+    for r in rows {
+        let who = r.listing.account_name.as_str();
+        let at = runs.len().saturating_sub(2);
+        match runs[at..].iter_mut().find(|x| x.0 == who) {
+            Some(run) => run.1 += r.listed_times,
+            None => runs.push((who, r.listed_times)),
+        }
+    }
+    runs.into_iter().map(|r| r.1).collect()
 }
 
 #[cfg(test)]
@@ -255,14 +271,15 @@ mod tests {
     fn groups_a_sellers_copies() {
         let same = |_: &Listing, _: &Listing| true;
         let list = [l("1", "a", 1.0), l("2", "b", 1.0), l("3", "c", 1.0), l("4", "a", 1.0), l("5", "a", 2.0), l("6", "c", 9.0)];
-        let got: Vec<_> = group_by_account(&list, false, &same).into_iter().map(|g| (g.member_ids.join(""), g.listed_times)).collect();
-        // "5" is another price of a seller three rows up, so it stands alone;
-        // "6" is close enough to its seller's row to fold in, whatever its price.
-        assert_eq!(got, [("14".into(), 2), ("2".into(), 1), ("36".into(), 2), ("5".into(), 1)]);
+        let got: Vec<_> = fold_seller_listings(&list, false, &same).into_iter().map(|g| (g.member_ids.join(""), g.listed_times)).collect();
+        // "5" and "6" are other prices of sellers already in, so they stand alone.
+        assert_eq!(got, [("14".into(), 2), ("2".into(), 1), ("3".into(), 1), ("5".into(), 1), ("6".into(), 1)]);
+        // One seller's prices count once; "a" is back within two rows of its own.
+        assert_eq!(seller_runs(&fold_seller_listings(&[l("1", "a", 1.0), l("2", "b", 1.0), l("3", "a", 2.0), l("4", "c", 1.0), l("5", "d", 1.0), l("6", "a", 3.0)], false, &same)), [2, 1, 1, 1, 1]);
 
         let fee = |id: &str| Listing { has_fee: true, ..l(id, "a", 1.0) };
-        assert_eq!(group_by_account(&[fee("1"), fee("2")], false, &same).len(), 2);
-        assert_eq!(group_by_account(&[fee("1"), fee("2")], true, &same).len(), 1);
-        assert_eq!(group_by_account(&[l("1", "a", 1.0), l("2", "a", 1.0)], false, &|_, _| false).len(), 2);
+        assert_eq!(fold_seller_listings(&[fee("1"), fee("2")], false, &same).len(), 2);
+        assert_eq!(fold_seller_listings(&[fee("1"), fee("2")], true, &same).len(), 1);
+        assert_eq!(fold_seller_listings(&[l("1", "a", 1.0), l("2", "a", 1.0)], false, &|_, _| false).len(), 2);
     }
 }

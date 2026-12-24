@@ -165,12 +165,12 @@ fn opens_with_two_pages_and_loads_more_on_a_click() {
 #[test]
 fn keeps_loading_while_few_rows_show() {
     let (client, site, _) = rig(false);
-    // One seller, listing the same thing again and again.
+    // One seller, listing the same thing at a price each: a row each, but one seller.
     site.answers(trade_site(60, 1));
     let s = ListingSearch::new(&client, || {});
     s.search(query(1, "a"));
     assert_eq!(settled(&s).listings.len(), 60);
-    assert_eq!(s.grouped().len(), 1);
+    assert_eq!(s.grouped().len(), 60);
 }
 
 #[test]

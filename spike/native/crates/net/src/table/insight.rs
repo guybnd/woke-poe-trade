@@ -513,16 +513,21 @@ fn cap_per_seller<'a>(rows: &'a [Row<'a>], keep_buyouts: bool) -> Vec<&'a Row<'a
 /// One seller's pile of copies far under what others ask drags the price down
 /// and isn't there to sell. Every whisper listing of theirs under the line goes.
 fn drop_walls(kept: &mut Vec<Row>, dropped: &mut Dropped) {
-    let pile = |row: &Row| -> u32 {
-        kept.iter().filter(|k| !k.instant && k.account == row.account && k.chaos == row.chaos).map(|k| k.copies).sum()
+    // A pile is WALL_COPIES at one price (on separate rows when their stats
+    // differ), or a ladder of that many prices, all under the line.
+    let is_pile = |row: &Row, line: f64| {
+        let under = || kept.iter().filter(|k| !k.instant && k.account == row.account && k.chaos < line);
+        let copies: u32 = under().filter(|k| k.chaos == row.chaos).map(|k| k.copies).sum();
+        copies >= WALL_COPIES || under().map(|k| k.chaos.to_bits()).collect::<HashSet<_>>().len() >= WALL_COPIES as usize
     };
     let mut walls: HashSet<String> = HashSet::new();
-    for row in kept.iter().take(WINDOW) {
-        if row.instant || pile(row) < WALL_COPIES {
+    for row in kept.iter().take(WINDOW).filter(|r| !r.instant) {
+        let others = first_prices(kept.iter().filter(|k| k.account != row.account));
+        if others.len() < 3 {
             continue;
         }
-        let others = first_prices(kept.iter().filter(|k| k.account != row.account));
-        if others.len() >= 3 && row.chaos < median(&others) * WALL_RATIO {
+        let line = median(&others) * WALL_RATIO;
+        if row.chaos < line && is_pile(row, line) {
             walls.insert(row.account.into());
         }
     }
@@ -596,30 +601,3 @@ fn fix_risk(kept: &[Row], dropped: &Dropped, listings: &[Listing], times: &impl 
     (risk, signals)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
-pub struct NotePrice {
-    pub amount: f64,
-    /// "chaos", "divine" or "exalted".
-    pub currency: &'static str,
-}
-
-impl NotePrice {
-    /// Rounded to a price a player would type.
-    pub fn of(chaos: f64, rates: &Rates) -> NotePrice {
-        if let Some(d) = rates.divine.filter(|d| *d != 0.0 && chaos >= *d) {
-            let div = chaos / d;
-            let amount = if div >= 20.0 { div.floor() } else { (div * 10.0).floor() / 10.0 };
-            return NotePrice { amount: amount.max(1.0), currency: "divine" };
-        }
-        let n = rates.to_small(chaos);
-        let amount = match n {
-            _ if n >= 100.0 => (n / 5.0).floor() * 5.0,
-            _ if n >= 2.0 => n.floor(),
-            _ => 1.0,
-        };
-        NotePrice { amount, currency: if rates.small_exalt().is_some() { "exalted" } else { "chaos" } }
-    }
-    pub fn text(&self) -> String {
-        format!("~b/o {} {}", js::num(self.amount), self.currency)
-    }
-}
