@@ -2,8 +2,8 @@
 //! (price-insight/price-log.ts, useCheckLog.ts). The chart's "My checks" is
 //! this search's own line from it.
 use super::Panel;
-use super::docs::{self, Shelf};
-use gpui::Context;
+use super::docs;
+use gpui::{AppContext as _, Context};
 use serde_json::{Value, json};
 use std::cell::Cell;
 use std::rc::Rc;

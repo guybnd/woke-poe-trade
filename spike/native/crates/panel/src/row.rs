@@ -1,6 +1,7 @@
 //! One mod: a tooltip line, and once ticked a framed row with its min and max.
 use super::edits::Fact;
 use super::numbers::{End2, NumberBox};
+use super::by_name::name_tip;
 use super::{Drag, Panel};
 use gpui::{AnyElement, ClickEvent, Context, HighlightStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, StyledText, Window, div, prelude::*, px, relative};
 use woke_core::parser::mods::Eldritch;
@@ -75,6 +76,11 @@ fn eldritch(m: &kind::EldritchMark) -> AnyElement {
 }
 
 impl Panel {
+    /// What hovering a row's words shows: a skill's or a mercenary's gem, else the mod's tiers.
+    fn words_on_hover(&self, d: gpui::Stateful<gpui::Div>, f: &StatFilter, or: Option<gpui::SharedString>) -> gpui::Stateful<gpui::Div> {
+        let gem = f.mercenary.as_ref().filter(|m| m.icon.is_some()).map(|_| f.text.clone()).or_else(|| f.item_tip.clone());
+        match gem { Some(gem) => d.tooltip(name_tip(&self.data, gem)), None => self.tiers_on_hover(d, f, 250, or) }
+    }
     pub(crate) fn mod_text(&self, f: &StatFilter) -> StyledText {
         let ranges = text::line_ranges(f, &self.item);
         let shown = text::row_text(f);
@@ -149,7 +155,7 @@ impl Panel {
             .hover(|s| s.bg(ACCENT_SOFT).opacity(1.))
             .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
             .child(div().absolute().left(px(6.)).top_0().bottom_0().flex().items_center().child(self.tier_mark(f)))
-            .child(self.tiers_on_hover(div().id(("words", id.0 as usize)), f, 250, None).flex().min_w_0().items_center().gap(px(6.)).label(LG).line_height(relative(1.35)).text_center().text_color(kind_colour(look.kind))
+            .child(self.words_on_hover(div().id(("words", id.0 as usize)), f, None).flex().min_w_0().items_center().gap(px(6.)).label(LG).line_height(relative(1.35)).text_center().text_color(kind_colour(look.kind))
                 .children(Self::lead(&look)).children(gem_icon(f))
                 .when(f.not, |d| d.child(not_tag()))
                 .child(div().min_w_0().child(self.mod_text(f)))
@@ -183,7 +189,7 @@ impl Panel {
             .child(div().flex().items_start()
                 .child(div().flex_1().flex().pt(px(3.)).child(self.tier_mark(f)))
                 .child(div().id("text").flex().min_w_0().justify_center().items_start().gap(px(5.)).px(px(4.)).label(LG).line_height(relative(1.3)).text_center()
-                    .text_color(kind_colour(look.kind)).cursor_pointer().map(|d| self.tiers_on_hover(d, f, 250, Some(look.label.clone().into())))
+                    .text_color(kind_colour(look.kind)).cursor_pointer().map(|d| self.words_on_hover(d, f, Some(look.label.clone().into())))
                     .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
                     .children(Self::lead(&look)).children(gem_icon(f))
                     .when(f.not, |d| d.child(not_tag()))

@@ -8,7 +8,7 @@ use serde_json::Value;
 use std::rc::Rc;
 use std::sync::Arc;
 use woke_panel::docs::Shelf;
-use woke_panel::{Panel, SavedPrices, Searches};
+use woke_panel::{KeepMagicBase, Panel, SavedPrices, Searches};
 
 const NET_WORTH: &str = "woke-net-worth";
 const TRADE_SEARCHES: &str = "woke-trade-searches";
@@ -20,11 +20,11 @@ pub(super) fn saved_prices(host: &Arc<Host>) -> SavedPrices {
     Arc::new(move |args| ask(&host, "market-series", &args))
 }
 
-pub(super) struct Links { saved: SavedPrices, shelf: Shelf, listed: bool, searches: Option<Searches> }
+pub(super) struct Links { saved: SavedPrices, shelf: Shelf, listed: bool, searches: Option<Searches>, magic: KeepMagicBase }
 impl Links {
     /// Before the market is given.
     pub fn add(self, panel: Panel, cx: &mut Context<Panel>) -> Panel {
-        let panel = panel.with_saved(self.saved).with_docs(self.shelf, self.listed);
+        let panel = panel.with_saved(self.saved).with_docs(self.shelf, self.listed).with_magic_base(self.magic);
         match self.searches { Some(s) => panel.with_searches(s, cx), None => panel }
     }
 }
@@ -42,8 +42,14 @@ impl Overlay {
             let this = this.clone();
             cx.defer(move |cx| { let _ = this.update(cx, |this, cx| this.settings_changed_here(cx)); });
         });
+        let (settings, this) = (self.settings.clone(), cx.weak_entity());
+        let magic: KeepMagicBase = Rc::new(move |choice, groups, cx| {
+            if !woke_choices::keep_magic_base(&mut settings.borrow_mut().value, choice, groups) { return }
+            let this = this.clone();
+            cx.defer(move |cx| { let _ = this.update(cx, |this, cx| this.settings_changed_here(cx)); });
+        });
         Links {
-            saved: saved_prices(&self.host), shelf,
+            magic, saved: saved_prices(&self.host), shelf,
             listed: s.widget_on(NET_WORTH) && s.widget(NET_WORTH).is_object(),
             searches: s.widget_on(TRADE_SEARCHES).then_some(searches),
         }

@@ -168,7 +168,8 @@ fn act(o: &mut Open, step: &[Value], again: bool) -> Result<Value, String> {
             let tiles = tiles::build(&o.g.data, o.item, &o.preset.stats).ok_or("no tiles")?;
             let row = tiles.cells().find(|c| step[1] == c.key).and_then(|c| c.row).ok_or("no such tile")?;
             let id = o.id(row);
-            o.panel().click_tile(id);
+            let held = step.get(2).and_then(Value::as_str);
+            o.panel().click_tile(id, Keys { ctrl: held == Some("ctrl"), alt: held == Some("alt") });
         }
         "chip" => {
             let l = layout(&o.g.data, o.item, &o.preset.stats, &o.edits.shown(false, &o.preset.filters));

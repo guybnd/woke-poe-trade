@@ -286,7 +286,7 @@ impl Panel {
         let list = b.coin_open.then(|| deferred(div().id("listed-coins").absolute().left_0().bottom(px(24.)).occlude().flex().flex_col().bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(2.))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.listed.coin_open = false; cx.notify() }))
             .children([b.small(), "divine"].map(|c| div().id(c).px(px(8.)).h(px(22.)).flex().items_center().num(SM).cursor_pointer().text_color(if c == coin { GOLD } else { FG }).hover(|s| s.bg(ACCENT_SOFT)).child(word(c))
-                .on_click(cx.listener(move |this, _, _, cx| { if let Some(id) = this.listed.copy().map(|l| l.id.clone()) { this.listed.coin = Some((id, c)) } this.listed.coin_open = false; cx.notify() }))))).with_priority(5)));
+                .on_click(cx.listener(move |this, _, _, cx| { if let Some(id) = this.listed.copy().map(|l| l.id.clone()) { this.listed.coin = Some((id, c)) } this.listed.coin_open = false; cx.notify() }))))).with_priority(5));
         let mut third: Vec<AnyElement> = vec![
             well(field.read(cx).is_focused(window)).w(px(78.)).h(px(22.)).px(px(4.)).flex().items_center().num(SM).child(field).into_any_element(),
             div().relative().child(div().id("listed-coin").flex().items_center().gap(px(5.)).h(px(22.)).px(px(6.)).bg(WELL).border_1().border_color(WELL_LINE).num(SM).cursor_pointer().child(word(coin)).child(icon('\u{f078}', px(8.)).text_color(FAINT))

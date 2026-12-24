@@ -243,7 +243,7 @@ pub struct Overlay {
     /// The player clicked into the overlay, so the game taking focus back closes it.
     used: bool,
     open: Option<Open>,
-    game: Game,
+    pub(crate) game: Game,
     /// The loot filter's window, from its first opening until the game ends.
     loot: Option<Entity<Editor>>,
     /// While it's open, which it stays beside a check and with the game in front (then unseen).
@@ -897,6 +897,7 @@ impl Overlay {
             },
             SideEvent::Open(url) => this.open_link(url, cx),
             SideEvent::Laid => cx.notify(),
+            SideEvent::GoToRule => this.go_to_rule(w, cx),
             SideEvent::Unit(unit) => this.show_in(*unit, cx),
             SideEvent::Say(words) => if let Some(Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), .. }) = &this.open { p.clone().update(cx, |p, cx| p.say(words.clone(), cx)) },
         })
@@ -944,6 +945,7 @@ impl Overlay {
     fn open_card(&mut self, about: About, text: &str, at: (i32, i32), focus: bool, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
         let span = self.span;
         let (side, side_events) = self.side(about.clone(), true, window, cx);
+        self.judge(about.item.clone(), None, Some(&side), window, cx);
         let day = checks::saved_prices(&self.host);
         let card = cx.new(|cx| { let c = InstantCard::new(about, span, vec![]); c.load(cx); c.read_day(day, cx); c });
         let events = cx.subscribe_in(&card, window, |this: &mut Overlay, _, e: &NinjaEvent, w, cx| match e {
@@ -1041,7 +1043,7 @@ impl Overlay {
         // On the item's side of the screen, beside the game's own panel.
         let right = at.0 > self.rect.x + self.rect.w / 2;
         let Some(checked) = self.make(made, Some(live), focus, right, at, cx) else { return };
-        if let View::Check(p) = &checked.view { let p = p.clone(); self.judge(&p, window, cx) }
+        if let View::Check(p) = &checked.view { let item = p.read(cx).item().clone(); self.judge(item, Some(p), checked.side.as_ref(), window, cx) }
         if let View::Check(p) = &checked.view && self.count_check() { p.update(cx, |p, _| p.start_tour()) }
         let events = self.hear(&checked, window, cx);
         self.last = Some(checked.clone());
@@ -1088,6 +1090,7 @@ impl Overlay {
             let view = c.view.clone();
             let side = this.side_of(&view, cx);
             let heard = side.as_ref().map(|s| this.hear_side(s, w, cx));
+            this.judge(panel.read(cx).item().clone(), Some(&panel), side.as_ref(), w, cx);
             if let Some(Open { shown: Shown::Window(c), _events, .. }) = &mut this.open {
                 c.side = side;
                 _events.extend(heard);

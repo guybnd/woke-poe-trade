@@ -36,6 +36,8 @@ impl Render for Panel {
         let online = some(self, |t, cx| t.online_menu(cx));
         let item_menu = some(self, |t, cx| t.item_menu_layer(cx));
         let hover_card = some(self, |t, _| t.hover_card());
+        let runes_card = some(self, |t, cx| t.runes_card(cx));
+        let magic_menu = some(self, |t, cx| t.magic_menu_layer(cx));
         let strips: [fn(&mut Self, &mut Context<Self>) -> Option<AnyElement>; 5] = [|t, cx| t.gem_strip(cx), |t, cx| t.viscera_strip(cx), |t, _| t.deal_strip(), |t, cx| t.temple_strip(cx), |t, _| t.drops_strip()];
         let strips = strips.into_iter().filter_map(|s| some(self, s)).collect::<Vec<_>>();
         let (verdict, chart) = (some(self, |t, cx| t.price_verdict(cx)), some(self, |t, cx| t.chart(cx)));
@@ -55,11 +57,11 @@ impl Render for Panel {
                     .child(div().relative().pt(px(4.)).child(mods).children(mods_spot)))
                 .children(search).children(results).children(listed).children(bulk).children(self.warrant_hint()).children(self.stack_line()));
         shell(self, &scroll, rate, right, content, note, window, cx)
-            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() { cx.notify() } else if this.shut_save(cx) {} else if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.menu.take().is_some() || this.shut_picker(w, cx) { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
+            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() || this.magic_menu.take().is_some() { cx.notify() } else if this.shut_save(cx) {} else if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.menu.take().is_some() || this.shut_picker(w, cx) { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
-            .children(menu).children(unit_menu).children(online).children(item_menu).children(hover_card).children(save).children(tour)
+            .children(menu).children(unit_menu).children(online).children(item_menu).children(hover_card).children(runes_card).children(magic_menu).children(save).children(tour)
     }
 }

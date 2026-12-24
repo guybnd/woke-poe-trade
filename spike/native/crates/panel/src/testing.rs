@@ -58,6 +58,10 @@ pub(crate) struct Open<'a> { pub panel: Entity<Panel>, pub cx: &'a mut VisualTes
 
 /// `with`: what the app would add before the market. The check has not searched yet.
 pub(crate) fn open<'a>(game: Game, text: &str, trade: Trade, with: impl FnOnce(Panel, &mut Context<Panel>) -> Panel + 'static, cx: &'a mut TestAppContext) -> Open<'a> {
+    open_made(game, |data| parse(data, text).unwrap(), trade, with, cx)
+}
+/// The same for an item with no copied text.
+pub(crate) fn open_made<'a>(game: Game, made: impl FnOnce(&Arc<GameData>) -> woke_core::ParsedItem, trade: Trade, with: impl FnOnce(Panel, &mut Context<Panel>) -> Panel + 'static, cx: &'a mut TestAppContext) -> Open<'a> {
     cx.executor().allow_parking();
     super::item_tip::set_data_root(public());
     let data = Arc::new(GameData::load(&public(), game).unwrap());
@@ -72,7 +76,7 @@ pub(crate) fn open<'a>(game: Game, text: &str, trade: Trade, with: impl FnOnce(P
     let end = Instant::now() + Duration::from_secs(20);
     while prices.book().is_empty() && Instant::now() < end { std::thread::sleep(Duration::from_millis(5)) }
     let sources = Sources { history: History::new(&client, &kept), unid: Arc::new(UnidPrices::new(&client, kept.clone(), || {})), chances: None, league_start: None, leagues: Arc::new([league.into()]) };
-    let item = Arc::new(parse(&data, text).unwrap());
+    let item = Arc::new(made(&data));
     let presets = create_presets(&data, &kit.tables, &item, &Options::new(league)).unwrap();
     let market = Market { client, prices: Arc::new(prices) };
     let (panel, cx) = cx.add_window_view(|_, cx| with(Panel::new(kit, Check { item, presets }, league.into(), cx), cx).with_market(market).with_prices(sources, cx));
@@ -372,7 +376,7 @@ mod troubles {
             }
             Ok(answer)
         });
-        let mut o = searched(Game::Poe1, "rare-ring", site, cx);
+        let o = searched(Game::Poe1, "rare-ring", site, cx);
         o.panel.update(o.cx, |p, cx| p.refresh(cx));
         let (said, loaded) = o.panel.read_with(o.cx, |p, _| (p.said_on(Spot::Again), p.loaded()));
         assert!(said.is_some_and(|s| s.starts_with("Retry after ")));
@@ -613,4 +617,127 @@ mod drawing {
     fn every_item_draws_poe1(cx: &mut TestAppContext) { every_item_draws(Game::Poe1, cx) }
     #[gpui::test]
     fn every_item_draws_poe2(cx: &mut TestAppContext) { every_item_draws(Game::Poe2, cx) }
+}
+
+/// The name's click and menu on magic items, and the Unidentified chip of a rolled unique.
+mod header {
+    use super::*;
+    use crate::KeepMagicBase;
+    use crate::magic_menu::Mode;
+    use serde_json::{Value, json};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use woke_core::Namespace;
+
+    fn on_base(o: &Open) -> bool { o.panel.read_with(o.cx, |p, _| p.preset().filters.search_relaxed.as_ref().unwrap().disabled) }
+
+    fn magic_items_remember(game: Game, name: &str, group: &str, cx: &mut TestAppContext) {
+        let settings = Rc::new(RefCell::new(json!({ "widgets": [{ "wmType": "price-check" }] })));
+        let s = settings.clone();
+        let keep: KeepMagicBase = Rc::new(move |m, g, _| { woke_choices::keep_magic_base(&mut s.borrow_mut(), m, g); });
+        let kept = |s: &Rc<RefCell<Value>>| s.borrow()["widgets"][0]["wokeMagicBase"].clone();
+        let o = open(game, &item(game, name), empty(), |p, _| p.with_magic_base(keep), cx);
+        assert!(!on_base(&o), "a new player's magic items start on their category");
+        // The click switches this check and is remembered for its group alone.
+        o.panel.update(o.cx, |p, cx| p.swap_scope(cx));
+        o.cx.run_until_parked();
+        assert!(on_base(&o));
+        assert_eq!(kept(&settings), json!({ "mode": "group", "groups": [group] }));
+        o.panel.update(o.cx, |p, cx| p.swap_scope(cx));
+        o.cx.run_until_parked();
+        assert!(!on_base(&o));
+        assert_eq!(kept(&settings), Value::Null, "nothing is kept for what a new player has");
+        // The menu: the open check follows at once, and draws.
+        o.panel.update(o.cx, |p, cx| p.open_magic_menu(gpui::point(gpui::px(60.), gpui::px(60.)), cx));
+        o.cx.run_until_parked();
+        assert!(o.panel.read_with(o.cx, |p, _| p.magic_menu.is_some()));
+        o.panel.update(o.cx, |p, cx| p.pick_magic_mode(Mode::Always, cx));
+        o.cx.run_until_parked();
+        assert!(on_base(&o));
+        assert_eq!(kept(&settings)["mode"], "always");
+        // Not per group: a click is for this check only.
+        o.panel.update(o.cx, |p, cx| p.swap_scope(cx));
+        o.cx.run_until_parked();
+        assert!(!on_base(&o));
+        assert_eq!(kept(&settings)["mode"], "always");
+        o.panel.update(o.cx, |p, cx| { p.pick_magic_mode(Mode::Group, cx); p.pick_magic_group(group, cx) });
+        o.cx.run_until_parked();
+        assert!(on_base(&o));
+        assert_eq!(kept(&settings), json!({ "mode": "group", "groups": [group] }));
+        o.panel.update(o.cx, |p, cx| p.pick_magic_mode(Mode::Never, cx));
+        o.cx.run_until_parked();
+        assert!(!on_base(&o));
+        assert_eq!(kept(&settings), json!({ "mode": "never", "groups": [group] }), "the ticks stay for later");
+    }
+    #[gpui::test]
+    fn magic_items_remember_poe1(cx: &mut TestAppContext) { magic_items_remember(Game::Poe1, "magic-ring", "rings", cx) }
+    #[gpui::test]
+    fn magic_items_remember_poe2(cx: &mut TestAppContext) { magic_items_remember(Game::Poe2, "MagicRingLifeCast", "rings", cx) }
+
+    fn a_rolled_unique_swaps(game: Game, name: &str, cx: &mut TestAppContext) {
+        let searches = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let n = searches.clone();
+        let site: Trade = Arc::new(move |_| { n.fetch_add(1, std::sync::atomic::Ordering::Relaxed); json(200, json!({ "id": "Q", "total": 0, "result": [] })) });
+        let mut o = open_made(game, |data| {
+            let info = data.items_by_ref(Namespace::Unique, name).and_then(|l| l.first().cloned()).unwrap();
+            crate::by_name::made(data, &info).unwrap()
+        }, site, |p, _| p.with_web(crate::Web { signs_in: true, ..Default::default() }), cx);
+        let chip = |o: &mut Open, off: bool| o.panel.update(o.cx, |p, cx| {
+            p.preset_mut().filters.unidentified.as_mut().unwrap().disabled = off;
+            p.changed(cx);
+            p.unid_clicked(cx);
+        });
+        assert!(o.panel.read_with(o.cx, |p, _| p.item().is_unidentified));
+        chip(&mut o, true);
+        o.until("the copy with its mods", |p, _| p.item().unid_unticked);
+        o.panel.read_with(o.cx, |p, _| {
+            assert!(!p.item().is_unidentified && !p.stats().is_empty());
+            assert!(p.preset().filters.unidentified.unwrap().disabled, "the chip stays, off");
+            assert!(p.web.signs_in && p.market.is_some());
+        });
+        chip(&mut o, false);
+        o.until("as it drops", |p, _| p.item().is_unidentified);
+        // Clicked off and on again before the mods were read: nothing changes.
+        chip(&mut o, true);
+        chip(&mut o, false);
+        o.cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(50));
+        o.cx.run_until_parked();
+        assert!(o.panel.read_with(o.cx, |p, _| p.item().is_unidentified));
+        assert_eq!(searches.load(std::sync::atomic::Ordering::Relaxed), 0, "no search is spent");
+    }
+    #[gpui::test]
+    fn a_rolled_unique_swaps_poe1(cx: &mut TestAppContext) { a_rolled_unique_swaps(Game::Poe1, "Watcher's Eye", cx) }
+    #[gpui::test]
+    fn a_rolled_unique_swaps_poe2(cx: &mut TestAppContext) { a_rolled_unique_swaps(Game::Poe2, "Mageblood", cx) }
+
+    /// The step of your loot filter beside a unique: also where the item has no list of its own.
+    #[gpui::test]
+    fn the_filter_step_draws(cx: &mut TestAppContext) {
+        use crate::related::{FilterTier, Folds, Side};
+        for (name, alone) in [("unique-carcass-jack-6l", false), ("rare-ring", true)] {
+            let o = open(Game::Poe1, &item(Game::Poe1, name), empty(), |p, _| p, cx);
+            let about = o.panel.read_with(o.cx, |p, _| crate::ninja::About { item: p.item().clone(), data: p.data.clone(), market: p.market.clone().unwrap(), league: p.title.clone(), unit: p.kit.unit(), league_start: None, chances: None });
+            let kept = std::env::temp_dir().join(format!("woke-side-{}", std::process::id()));
+            std::fs::create_dir_all(&kept).unwrap();
+            let words: Rc<RefCell<Vec<(String, bool)>>> = Default::default();
+            for open in [false, true] {
+                std::fs::write(kept.join("side-folds.json"), json!({ "tier": open }).to_string()).unwrap();
+                let (folds, about, w) = (Arc::new(Folds::open(&kept)), about.clone(), words.clone());
+                w.borrow_mut().clear();
+                let draw = Rc::new(move |t: gpui::SharedString, _: f32, whole: bool| { w.borrow_mut().push((t.to_string(), whole)); gpui::IntoElement::into_any_element(gpui::Empty) });
+                let tier = FilterTier { short: "Decent".into(), place: "Loot \u{203a} Uniques, Decent".into(), hidden: false, safety: false, goes: true, draw };
+                let (side, cx) = o.cx.add_window_view(|_, cx| Side::new(about, folds, false, cx));
+                let end = Instant::now() + Duration::from_secs(20);
+                while side.read_with(cx, |s, _| s.dump() == "not loaded") && Instant::now() < end { std::thread::sleep(Duration::from_millis(3)); cx.run_until_parked(); }
+                if alone { assert!(side.read_with(cx, |s, _| s.is_empty())) }
+                side.update(cx, |s, cx| s.set_filter_tier(Some(tier), cx));
+                cx.run_until_parked();
+                assert!(!side.read_with(cx, |s, _| s.is_empty()));
+                let said = words.borrow();
+                assert!(said.contains(&("Decent".into(), false)), "{said:?}");
+                assert_eq!(said.iter().any(|w| w.1), open, "its label on the ground only when open");
+            }
+        }
+    }
 }

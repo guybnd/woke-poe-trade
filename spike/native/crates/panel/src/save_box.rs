@@ -24,7 +24,7 @@ const WIDE: f32 = 352.;
 const TICKED: Duration = Duration::from_millis(1500);
 
 #[derive(Default)]
-pub(crate) struct Saving { searches: Option<Searches>, open: Option<SaveBox>, saved: bool, _tick: Option<Task<()>> }
+pub(crate) struct Saving { pub(crate) searches: Option<Searches>, open: Option<SaveBox>, saved: bool, _tick: Option<Task<()>> }
 
 #[cfg(test)]
 impl Saving {
