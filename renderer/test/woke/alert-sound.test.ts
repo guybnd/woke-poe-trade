@@ -52,12 +52,13 @@ const NOTE = [{ freq: 660, gain: 0.12, fade: 0.4 }]
 const played = () => made.flatMap(c => c.notes)
 
 beforeEach(() => {
+  vi.stubGlobal('window', new EventTarget())
   vi.resetModules()
   vi.useFakeTimers()
   vi.stubGlobal('AudioContext', Fake)
   lates = []; made = []; said.length = 0; halts = false
 })
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('alert sounds', () => {
   it('plays once, at once, and closes', async () => {
@@ -143,6 +144,25 @@ describe('alert sounds', () => {
     play('whisper', NOTE, () => { heard.push('c') })
     await vi.advanceTimersByTimeAsync(11_000)
     expect(heard).toEqual(['a', 'b'])
+  })
+
+  it('a page that ends before the late timer says so all the same, once, and not for a note only just begun', async () => {
+    const play = await load()
+    const heard: string[] = []
+    let now = 5000
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    play('whisper', NOTE, () => { heard.push('a') })
+    await vi.advanceTimersByTimeAsync(50)
+    expect(played()).toEqual([660])
+    now += 100
+    window.dispatchEvent(new Event('pagehide'))
+    expect(heard).toEqual([])
+    now += 100
+    window.dispatchEvent(new Event('pagehide'))
+    expect(heard).toEqual(['a'])
+    await vi.advanceTimersByTimeAsync(2000)
+    window.dispatchEvent(new Event('pagehide'))
+    expect(heard).toEqual(['a'])
   })
 
   it('three whispers while the first waits are one sound; a later one is its own, and other alerts too', async () => {

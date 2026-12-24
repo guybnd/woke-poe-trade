@@ -100,6 +100,19 @@ async function play (name: string, notes: Note[], started: (plays: boolean) => v
   return done
 }
 
+// On a busy PC the timer can come late, and the page can end in between.
+function heardSoon (tell: () => void) {
+  const since = performance.now()
+  const now = () => {
+    clearTimeout(timer)
+    window.removeEventListener('pagehide', leaves)
+    tell()
+  }
+  const leaves = () => { if (performance.now() - since >= HEARD_MS) now() }
+  const timer = setTimeout(now, HEARD_MS)
+  window.addEventListener('pagehide', leaves)
+}
+
 // The same alert again while the first still waits for the sound to start is one
 // sound. `onHeard`: its first note has been going for a moment. Answers whether it played.
 export function playAlert (name: string, notes: Note[], onHeard?: () => void): Promise<boolean> {
@@ -111,7 +124,7 @@ export function playAlert (name: string, notes: Note[], onHeard?: () => void): P
   const told = onHeard ? [onHeard] : []
   const playing = play(name, notes, (plays) => {
     waiting.delete(name)
-    if (plays) setTimeout(() => { for (const tell of told) tell() }, HEARD_MS)
+    if (plays) heardSoon(() => { for (const tell of told) tell() })
   })
   waiting.set(name, { playing, told })
   return playing
