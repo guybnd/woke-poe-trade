@@ -108,8 +108,9 @@ describe('PoE 2: a unique priced by name', () => {
     }
     expect(withMods).toBeGreaterThan(500)
     // Only lines that are all random or hidden: From Nothing's <Keystone>,
-    // Heart of the Well's custom mods, Tabula Rasa's hidden sockets.
-    expect(without.sort()).toEqual(['From Nothing', 'Heart of the Well', 'Tabula Rasa', 'Tabula Rasa'])
+    // Heart of the Well's custom mods, Tabula Rasa's hidden sockets. And Gatecrasher
+    // (both its bases), dropping since 1.0.1: the wiki has no mods for it yet.
+    expect(without.sort()).toEqual(['From Nothing', 'Gatecrasher', 'Gatecrasher', 'Heart of the Well', 'Tabula Rasa', 'Tabula Rasa'])
   })
 
   it('keeps the readable lines when one is not', () => {

@@ -57,6 +57,7 @@ describe('PoE 2 pinnacle table', () => {
     expect(BOSSES.filter(b => !b.drops.length).map(b => b.id).sort()).toEqual(
       ['poe2-doryani', 'poe2-geonor', 'poe2-jamanra', 'poe2-manoki', 'poe2-tasgul', 'poe2-vandroth'])
     expect(byId('poe2-atziri').drops.map(d => d.name)).toContain("Atziri's Splendour")
+    expect(byId('poe2-sevira').drops.map(d => d.name)).toContain("Belmund's Bane")
     expect(byId('poe2-zarokh').drops.map(d => d.name)).toContain("Zaida's Longevity")
     expect(byId('poe2-olroth').drops.map(d => d.name)).toEqual([...uniquesFrom(uniques, 'Olroth, Origin of the Fall'), "Olroth's Reliquary Key"])
     expect(byId('poe2-trialmaster').drops.map(d => d.name)).toContain('Hateforge')
@@ -66,6 +67,7 @@ describe('PoE 2 pinnacle table', () => {
     expect(idx.get('BreachDomain_01')).toEqual(['poe2-xesht'])
     expect(idx.get('G1_12')).toBeUndefined()
     expect(idx.get('MapUberBoss_Delirium')).toEqual(['poe2-raven-trickster'])
+    expect(idx.get('Conquerors_Castle_Vampire_Arena')).toEqual(['poe2-sevira'])
     expect(idx.get('Abyss_Boss1')).toEqual(['poe2-tasgul'])
     expect(idx.get('MapUberBoss_CopperCitadel')).toEqual(['poe2-jamanra'])
   })

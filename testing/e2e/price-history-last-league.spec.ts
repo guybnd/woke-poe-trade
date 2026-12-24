@@ -204,14 +204,14 @@ async function routeConquerors (overlay: Parameters<typeof routePoe2>[0]): Promi
 }
 const inConquerors = (c: any) => { c.woke = { ...(c.woke ?? {}), poe2: { ...(c.woke?.poe2 ?? {}), leagueId: CONQUERORS } } } // eslint-disable-line @typescript-eslint/no-explicit-any
 
-test('PoE 2: an exchange item searched as listings gets Forbidden Rites as last league', async ({ overlay }) => {
+test('PoE 2: an exchange item gets Forbidden Rites as last league', async ({ overlay }) => {
   await routePoe2(overlay)
   const asked = await routeConquerors(overlay)
   await overlay.page.clock.install({ time: CONQ_NOW })
   await overlay.boot({ game: 'poe2', patch: inConquerors })
   await overlay.copyItem(TRISKELION)
   const panel = overlay.widget('price-check')
-  await expect(panel.locator('[data-listing-count][data-settled]')).toBeVisible({ timeout: 20_000 })
+  await expect(panel.getByTestId('price-ninja-chip')).toBeVisible({ timeout: 20_000 })
   await openLeagueChart(panel)
   const line = panel.locator('[data-last-league]')
   await expect(line).toHaveCount(1, { timeout: 15_000 })

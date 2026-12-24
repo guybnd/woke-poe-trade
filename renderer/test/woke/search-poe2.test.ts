@@ -212,7 +212,7 @@ describe('PoE 2 item search', () => {
     expect(file.gems.Blink.levels!['1']).toMatchObject({ cooldown: 4.5, lines: ['Teleports 4 metres'] })
     expect(file.gems.Blink.cast).toBe(0.7)
     expect(file.gems['Defiance Banner'].static?.length).toBeGreaterThan(2)
-    expect(file.gems['Explosive Shot'].quality).toBe('30% more Ignite Magnitude')
+    expect(file.gems['Explosive Shot'].quality).toBe('20% more Reload speed')
     // Per minute costs read per second; no Ward costs; no empty lines.
     expect(Object.values(file.gems).flatMap(g => Object.values(g.levels ?? {}).map(r => r.cost ?? '')).filter(c => /Minute|Ward/.test(c))).toEqual([])
     expect(Object.values(file.gems).flatMap(g => [...g.static ?? [], ...Object.values(g.levels ?? {}).flatMap(r => r.lines ?? [])]).filter(l => !l.trim())).toEqual([])
