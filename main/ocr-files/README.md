@@ -18,4 +18,5 @@ OpenCV, Tesseract and Tesseract's trained data are under the Apache License
 - An installed app that lost its copy downloads them from here, from its own
   release tag first and then master (`../src/woke/ocr-dir.ts`). Keep this
   folder and the file names where they are.
-- To change a file: `node ocr-files/pack.mjs <folder with the plain files>`.
+- To change a file: `node build/unpack-ocr.mjs --retired <folder>` writes them
+  all plain, change it there, then `node ocr-files/pack.mjs <folder>`.

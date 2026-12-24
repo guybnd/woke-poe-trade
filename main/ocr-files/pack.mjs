@@ -17,6 +17,9 @@ const NEEDED = new Set(['tesseract-core-simd.js', 'tesseract-core-simd.wasm', 'e
 // Only app versions up to 1.330.47 load these: kept here, not in the installer.
 const RETIRED = new Set(['opencv.js', 'opencv_js.wasm'])
 
+const missing = [...NEEDED, ...RETIRED].filter(name => !fs.existsSync(path.join(from, name)))
+if (missing.length) throw new Error(`${from} lacks ${missing.join(', ')}: start from what "node build/unpack-ocr.mjs --retired <folder>" writes`)
+
 const files = fs.readdirSync(from).sort().map(name => {
   const plain = fs.readFileSync(path.join(from, name))
   fs.writeFileSync(path.join(here, `${name}.br`), brotliCompressSync(plain, {
