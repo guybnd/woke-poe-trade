@@ -145,10 +145,10 @@ const PLAIN_LOOK: Record<string, string> = { uniques: 'unique', gold: 'gold', wo
 // What a plain rule's reason depends on besides the rule: is the Loot tab on
 // here ('later': its rules start in a later area), is Gear on, and do the
 // newest flask sizes still show.
-export interface PlainContext { visible: boolean, loot: 'on' | 'off' | 'later', gear: boolean, newestFlasks: boolean }
+export interface PlainContext { visible: boolean, loot: 'on' | 'off' | 'later', gear: boolean, newestFlasks: boolean, inMaps: boolean }
 
 // Why one of the filter's plain rules (OWN_REST_TYPE) shows or hides the item.
-export function restWhy (b: FilterBlock, { visible, loot, gear, newestFlasks }: PlainContext): string | null {
+export function restWhy (b: FilterBlock, { visible, loot, gear, newestFlasks, inMaps }: PlainContext): string | null {
   const tier = b.tier ?? ''
   const p2 = isPoe2Loot()
   const does = visible ? 'show small' : `hide${whereText(b)}`
@@ -157,10 +157,10 @@ export function restWhy (b: FilterBlock, { visible, loot, gear, newestFlasks }: 
   switch (tier) {
     case 'plaingear': return visible ? 'White and magic gear shows small at this Strictness.' : `White and magic gear hides${whereText(b)}, except bases worth picking up.`
     case 'exoticgear': return 'Exotic bases like this one show even when white or magic.'
-    case 'campaigngear': return 'White and magic gear shows outside maps.'
+    case 'campaigngear': return inMaps ? 'No rule hides this white or magic gear, so it shows plain.' : 'White and magic gear shows outside maps.'
     case 'rares': return gear ? 'Gear doesn\'t score this rare, so it shows in the plain rare look.' : 'Gear is off, so this rare shows in the plain rare look.'
     case 'qualityflasks': return p2 ? `White and magic flasks and charms with ${quality}% quality or more show.` : 'Life, mana and hybrid flasks no levelling rule takes show outside maps.'
-    case 'campaignflasks': return 'Life and mana flasks no levelling rule takes show outside maps.'
+    case 'campaignflasks': return inMaps ? 'No rule hides this flask, so it shows plain.' : 'Life and mana flasks no levelling rule takes show outside maps.'
     case 'newestflasks': return 'Divine and Eternal flasks still show in maps at this Strictness.'
     case 'plainflasks': return `${b.conditions.some(c => c.key === 'Rarity' && c.op === '<=') ? 'White and magic' : 'White'} ${flasks} under ${quality}% quality ${does}${newestFlasks ? ', except Divine and Eternal' : ''}.`
     case 'idflasks': return `An identified magic flask${p2 ? ' or charm' : ''} like this one shows small, for its mods.`

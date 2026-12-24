@@ -1,7 +1,7 @@
 // Every rule both games' filters write has words of its own: Alt + F showed
 // "Rule: Everything else › Plaingear.", the code's name for it (Guy's rule:
 // a player reads a reason, never a tag).
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest'
 import { computed, reactive, shallowRef } from 'vue'
 import { parseClipboard } from '@/parser'
 import { composeFilter } from '@/web/woke/loot-filter/compose'
@@ -9,12 +9,15 @@ import { CSTEP_NAMES } from '@/web/woke/loot-filter/currency-settings'
 import { itemFacts } from '@/web/woke/loot-filter/item-facts'
 import { useItemCard } from '@/web/woke/loot-filter/item-card'
 import type { CardProps } from '@/web/woke/loot-filter/item-card'
+import { useLootAnswer } from '@/web/woke/loot-filter/loot-answer'
+import { lootRows } from '@/web/woke/loot-filter/loot-rows'
 import { matchItem } from '@/web/woke/loot-filter/match'
 import { ownBaseText, OWN_REST_TYPE } from '@/web/woke/loot-filter/own-base'
 import { ownBaseText2 } from '@/web/woke/loot-filter/own-base2'
 import type { FilterBlock } from '@/web/woke/loot-filter/parse'
 import { EDITOR_GROUPS, ruleLabel } from '@/web/woke/loot-filter/parse'
 import { keptUniqueWhy, ownTierLabel, restWhy } from '@/web/woke/loot-filter/rule-names'
+import { setTuning, TUNING_IDS } from '@/web/woke/loot-filter/tuning'
 import { filterBases } from '@/web/woke/loot-filter/weights'
 import type { Base } from '../helpers/loot-rows'
 import { BASES, LEVEL_TEXT, rowsCase, setupRows, teardownRows } from '../helpers/loot-rows'
@@ -55,7 +58,7 @@ describe.each(BASES)('the filter\'s rules in words, %s', base => {
           if (name) (names.get(`${type}: ${name}`) ?? names.set(`${type}: ${name}`, new Set()).get(`${type}: ${name}`)!).add(tier)
           if (type === OWN_REST_TYPE) {
             plain++
-            if (!/^[A-Z].+\.$/.test(restWhy(b, { visible: b.visibility !== 'Hide', loot: 'on', gear: true, newestFlasks: false }) ?? '')) bare.add(`why ${tier}`)
+            if (!/^[A-Z].+\.$/.test(restWhy(b, { visible: b.visibility !== 'Hide', loot: 'on', gear: true, newestFlasks: false, inMaps: true }) ?? '')) bare.add(`why ${tier}`)
           }
           if (tier.startsWith('u-') && !/ always show, whatever their price\.$/.test(keptUniqueWhy(tier))) bare.add(`why ${tier}`)
         }
@@ -140,6 +143,22 @@ describe.each(BASES)('the filter\'s rules in words, %s', base => {
     expect(at(base === 'poe2' ? 'Rawhide Belt' : 'Leather Belt').card.why.value).toBe('You added this base to the ones worth chancing.')
   })
 
+  // A hidden row's reason never says a price is under a smaller one.
+  it.each(TUNING_IDS)('no hidden Loot row counts a price under a smaller one, tuning %s', id => {
+    setTuning(id)
+    onTestFinished(() => setTuning('std'))
+    const { made } = composed(base, 3, 1, false)
+    let hidden = 0
+    for (const row of lootRows(made.store)) {
+      const a = useLootAnswer(made.store, computed(() => made.config.presets.currency), computed(() => row), computed(() => 1))
+      const m = /^Counts ([\d.,]+)(\w+)[^(]*, under [^\d]*([\d.,]+)(\w+)/.exec(a.whyLine.value)
+      if (!m || m[2] !== m[4]) continue
+      hidden++
+      expect(Number(m[1].replace(/,/g, '')), `${row.name}: ${a.whyLine.value}`).toBeLessThanOrEqual(Number(m[3].replace(/,/g, '')))
+    }
+    expect(hidden).toBeGreaterThan(5)
+  }, 60000)
+
   if (base === 'poe1') {
     it('a cheap 5-link unique says why it shows', () => {
       const c = card(item('Body Armours', 'Unique', 'Plate Vest', 'Sockets: R-R-R-R-R', '--------', 'Item Level: 84', '--------', 'Unidentified'), 80)
@@ -147,7 +166,7 @@ describe.each(BASES)('the filter\'s rules in words, %s', base => {
       expect(c.card.why.value).toBe('5-link uniques always show, whatever their price.')
     })
     it('a map under the Maps slider says so, not a price', () => {
-      expect(card(item('Maps', 'Normal', 'Map (Tier 3)', 'Map Tier: 3', '--------', 'Item Level: 70'), 80, { mapsFrom: 10 }).card.why.value).toMatch(/^Normal maps show from tier 10\. /)
+      expect(card(item('Maps', 'Normal', 'Map (Tier 3)', 'Map Tier: 3', '--------', 'Item Level: 70'), 80, { mapsFrom: 10 }).card.why.value).toBe('Normal maps show from tier 10. Set by the Maps slider.')
       expect(ruleLabel('woke->rest', 'maps16')).toBe('Everything else › Maps, tier 16 and up')
     })
     it('a big cheap unique counts its size', () => {
@@ -156,6 +175,10 @@ describe.each(BASES)('the filter\'s rules in words, %s', base => {
       expect(Number(m[1]), why).toBeLessThan(Number(m[2]))
     })
   } else {
+    it('an identified rare of a base set to Always hide says so', () => {
+      const c = card(item('Boots', 'Rare', 'Dusk Pace', 'Rawhide Boots', 'Item Level: 80', '--------', '+20 to maximum Life').replace('Dusk Pace\n--------', 'Dusk Pace').replace('Rawhide Boots', 'Rawhide Boots\n--------'), 80, { tweak: p => { p.weights.bases = { 'Rawhide Boots': 'off' } } })
+      expect(c.card.why.value).toBe('Rawhide Boots: Always hide.')
+    })
     it('no waystone shows: every plain one hides', () => {
       expect(card(item('Waystones', 'Normal', 'Waystone (Tier 16)', 'Item Level: 80'), 80, { mapsFrom: 17 }).card.why.value).toContain('very plain waystone hides')
     })
@@ -165,5 +188,5 @@ describe.each(BASES)('the filter\'s rules in words, %s', base => {
 it('a filter rule with no words here still reads by its tag', () => {
   expect(ownTierLabel('currency', 't1exalted')).toBeNull()
   expect(ownTierLabel('woke->rest', 'somethingnew')).toBeNull()
-  expect(restWhy({ tier: 'somethingnew', conditions: [] } as unknown as FilterBlock, { visible: true, loot: 'on', gear: true, newestFlasks: false })).toBeNull()
+  expect(restWhy({ tier: 'somethingnew', conditions: [] } as unknown as FilterBlock, { visible: true, loot: 'on', gear: true, newestFlasks: false, inMaps: true })).toBeNull()
 })

@@ -188,7 +188,8 @@ export function useItemCard (props: CardProps) {
           visible: visible.value,
           loot: !cfg.value.on ? 'off' : gateConds(cfg.value).some(c => evalCondition(c, at) === false) ? 'later' : 'on',
           gear: props.config.presets.weights.on,
-          newestFlasks: !!props.store.doc.value?.blocks.some(x => x.type === OWN_REST_TYPE && x.tier === 'newestflasks')
+          newestFlasks: !!props.store.doc.value?.blocks.some(x => x.type === OWN_REST_TYPE && x.tier === 'newestflasks'),
+          inMaps: props.areaLevel >= (isPoe2Loot() ? 65 : 68)
         })
       : null
     if (rest) return rest
@@ -196,6 +197,7 @@ export function useItemCard (props: CardProps) {
     if (note) return `${b.type === PRESET_TYPE ? 'Preset' : b.type === BUILD_RULE_TYPE ? 'Your build' : 'Your rule'}: ${note}.`
     if (b.type === CURRENCY_TYPE && b.tier?.startsWith('u-')) return keptUniqueWhy(b.tier)
     if (b.type === CHANCING_TYPE) return chancingWhy(b.comment, props.config.presets.chancing.extra.includes(props.facts.baseType ?? ''))
+    if (b.type === WEIGHT_TYPE && /: (?:always hide|never): these bases$/.test(b.comment)) return `${name.value}: Always hide.`
     if (b.type === WEIGHT_TYPE) return plainFlaskWhy(b.comment) ?? `${byScore.value || visible.value ? 'A rule of Gear\'s' : 'Gear has no score for it, so its rule for the rest'} ${!visible.value ? 'hides it' : step.value ? `shows it at ${STEP_SHORT[step.value]}` : 'shows it faint'}.`
     return `Rule: ${placeOf(b)}.`
   }

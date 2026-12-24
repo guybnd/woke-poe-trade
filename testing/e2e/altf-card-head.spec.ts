@@ -88,7 +88,7 @@ test('Alt+F rare card in PoE 2: an identified rare names its rule', async ({ ove
   await expect.poll(() => fakeApp.registeredHotkeys(), { timeout: 20_000 }).toContain('Alt+F')
   await overlay.copyItem(poe2Item('RareItem'), 'Alt + F')
   await rankFromRare(overlay, 'Oblivion Strike', 'alt f rare card poe2', false)
-  await expect(overlay.page.locator('[data-altf-why]')).toHaveText('Gear gives this rare no score, so it shows in the plain rare look.')
+  await expect(overlay.page.locator('[data-altf-why]')).toHaveText('Gear doesn\'t score this rare, so it shows in the plain rare look.')
   await overlay.page.locator('[data-altf-goto]').click()
   await expect(overlay.page.getByRole('tab', { name: /^Gear/ })).toHaveAttribute('aria-selected', 'true')
 })
