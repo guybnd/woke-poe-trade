@@ -356,8 +356,8 @@ fn a_cookie_the_site_gives() {
 
 #[test]
 fn many_refusals_ask_once() {
-    let r = signed_in_with("once", Times { gap: Duration::from_millis(300), ..QUICK });
-    std::thread::sleep(Duration::from_millis(350));
+    let r = signed_in_with("once", Times { gap: Duration::from_secs(2), ..QUICK });
+    std::thread::sleep(Duration::from_millis(2050));
     r.site.set(|w| w.private = true);
     let asked = r.site.asked("/my-account").len();
     let calls: Vec<_> = (0..20).map(|_| { let t = r.login.transport(); std::thread::spawn(move || t.send(&Request::get(WWW, "/character-window/get-items").stay()).unwrap()) }).collect();
@@ -392,13 +392,14 @@ fn the_login_goes_nowhere_else_and_into_no_words() {
     r.window(1);
     r.shown.says(Seen::Login("secret-made-up-value".into()));
     over.join().unwrap();
-    // Not even when it can't be saved.
-    let _ = std::fs::remove_dir_all(&r.dir);
-    std::fs::write(&r.dir, "a file in its place").unwrap();
+    // Not even when it can't be deleted: a folder is in its place.
+    let file = r.dir.join("login.bin");
+    let _ = std::fs::remove_file(&file);
+    std::fs::create_dir(&file).unwrap();
     let _ = r.login.sign_out();
     let said = format!("{:?} {:?}", r.events.lock().unwrap(), r.login.status());
     assert!(!said.contains("secret-made-up") && said.contains("Log("), "{said}");
-    let _ = std::fs::remove_file(&r.dir);
+    let _ = std::fs::remove_dir_all(&r.dir);
 }
 
 /// Called off while the site keeps us waiting: over at once, and the next one is new.
@@ -485,4 +486,140 @@ fn two_login_cookies_and_a_busy_site() {
         assert_eq!(r.login.check(), me(), "{order:?}");
         assert_eq!((r.carries().as_deref(), r.kept().as_deref()), (Some("new"), Some("new")));
     }
+}
+
+/// Windows says "not found" of things it hasn't deleted too. Whatever is left
+/// of a sign-out is noticed, said, and finished at the next start.
+#[test]
+fn not_found_is_not_gone() {
+    for left in ["login.bin", "web", "sign-out-unfinished"] {
+        let r = signed_in("stuck");
+        let stuck = r.dir.join(format!("stuck-{left}"));
+        std::fs::write(&stuck, "").unwrap();
+        assert_eq!(r.login.sign_out(), Err(FINISHES_LATER.to_string()), "{left}");
+        assert!(r.dir.join(left).exists() && r.dir.join("sign-out-unfinished").exists());
+        let said = r.events.lock().unwrap().clone();
+        assert!(said.contains(&Event::Note(FINISHES_LATER)) && said.iter().any(|e| matches!(e, Event::Log(_))), "{left}: {said:?}");
+        assert_eq!((r.login.status(), r.carries()), (Status::Out, None));
+        std::fs::remove_file(stuck).unwrap();
+        let r = r.again();
+        until("finished", || !r.dir.join("sign-out-unfinished").exists());
+        assert_eq!((r.login.status(), r.kept(), r.dir.join("web").exists()), (Status::Out, None, false), "{left}");
+    }
+}
+
+/// Nor is a save that failed so taken for one that worked.
+#[test]
+fn a_failed_save_is_said() {
+    let r = start(&Site::new(), folder("no-save"), QUICK);
+    std::fs::write(r.dir.join("no-save"), "").unwrap();
+    r.site.session("secret-made-up-value", Some("Made#0001"));
+    let over = r.asks();
+    r.window(1);
+    r.shown.says(Seen::Login("secret-made-up-value".into()));
+    assert_eq!(over.join().unwrap(), Ended::Done("Made#0001".into()));
+    let said = format!("{:?}", r.events.lock().unwrap());
+    assert!(said.contains("the login isn't kept") && !said.contains("secret-made-up"), "{said}");
+    assert_eq!((r.login.status(), r.kept()), (me(), None));
+}
+
+#[test]
+fn what_gone_means() {
+    let dir = folder("gone");
+    let disk = |kept: &std::path::Path, files| Disk::on(kept.into(), STAND_IN, files);
+    let d = disk(&dir, rig::FILES);
+    assert!(d.gone(&d.login()).is_ok() && d.gone(&dir.join("not/there/at-all")).is_ok());
+    assert!(d.gone(&d.browser()).is_err());
+    // Nothing was ever kept: signing out has nothing to do, and makes no folder.
+    let none = disk(&dir.join("none"), rig::FILES);
+    assert!(none.begin_forgetting().is_ok() && none.forget().is_ok() && none.wipe().is_ok() && none.end_forgetting().is_ok());
+    assert!(!dir.join("none").exists());
+    // A file where the folder was.
+    std::fs::write(dir.join("file"), "").unwrap();
+    let odd = disk(&dir.join("file"), rig::FILES);
+    for r in [odd.begin_forgetting(), odd.forget(), odd.wipe(), odd.end_forgetting(), odd.save("x")] { assert!(r.is_err()) }
+    // A drive that isn't there, and a folder that can't be read.
+    const NONE: fn(&std::path::Path) -> std::io::Result<Vec<std::ffi::OsString>> = |_| Err(std::io::ErrorKind::NotFound.into());
+    assert!(disk(&dir, Files { list: NONE, look: |_| Err(std::io::ErrorKind::NotFound.into()), ..rig::FILES }).gone(&d.login()).is_err());
+    assert!(disk(&dir, Files { list: |_| Err(std::io::ErrorKind::PermissionDenied.into()), ..rig::FILES }).gone(&d.login()).is_err());
+    // What a save cut short left is a login too.
+    std::fs::write(dir.join("login.new"), "").unwrap();
+    assert!(d.forget().is_err());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Signed out right after the login was saved, before whoever waits is told:
+/// they aren't told they're in.
+#[test]
+fn signing_out_as_the_sign_in_ends() {
+    let r = start(&Site::new(), folder("ends-out"), QUICK);
+    r.site.session("new", Some("Made#0001"));
+    let over = r.asks();
+    r.window(1);
+    until("opened", || r.events.lock().unwrap().contains(&Event::Window(7)));
+    let l = r.login.clone();
+    *r.then.lock().unwrap() = Some(Box::new(move || {
+        assert_eq!(l.status(), me());
+        std::thread::spawn(move || l.sign_out()).join().unwrap().unwrap();
+    }));
+    r.shown.says(Seen::Login("new".into()));
+    assert_eq!(over.join().unwrap(), Ended::Closed);
+    assert_eq!((r.login.status(), r.kept(), r.carries()), (Status::Out, None, None));
+}
+
+/// The same at every moment of it.
+#[test]
+fn signing_out_at_any_moment_of_a_sign_in() {
+    for i in 0..60 {
+        let r = start(&Site::new(), folder("any"), QUICK);
+        r.site.session("new", Some("Made#0001"));
+        let over = r.asks();
+        r.window(1);
+        r.shown.says(Seen::Login("new".into()));
+        // The whole of it takes about 2 ms.
+        let end = std::time::Instant::now() + Duration::from_micros(i * 50);
+        while std::time::Instant::now() < end { std::hint::spin_loop() }
+        r.login.sign_out().unwrap();
+        assert!(matches!(over.join().unwrap(), Ended::Closed | Ended::Done(_)));
+        assert_eq!((r.login.status(), r.kept(), r.carries()), (Status::Out, None, None), "{i}");
+        assert!(!r.dir.join("sign-out-unfinished").exists());
+        assert_eq!(r.again().login.status(), Status::Out);
+    }
+}
+
+/// Another program has the file open for a moment: that is no unfinished sign-out.
+#[test]
+fn a_moment_in_use_is_waited_for() {
+    for left in ["login.bin", "web", "sign-out-unfinished"] {
+        let r = signed_in("moment");
+        let stuck = r.dir.join(format!("stuck-{left}"));
+        std::fs::write(&stuck, "").unwrap();
+        let l = r.login.clone();
+        let out = std::thread::spawn(move || l.sign_out());
+        until("under way", || r.login.status() == Status::Out);
+        std::thread::sleep(Duration::from_millis(50));
+        std::fs::remove_file(stuck).unwrap();
+        assert_eq!(out.join().unwrap(), Ok(()), "{left}");
+        assert!(!r.events.lock().unwrap().iter().any(|e| matches!(e, Event::Note(_))));
+        assert_eq!(std::fs::read_dir(&r.dir).unwrap().count(), 0, "{left}");
+    }
+}
+
+/// Asked right on hearing that the login ended: the site is asked anew, and
+/// not the answer that led to the news given again.
+#[test]
+fn a_check_on_the_news_is_a_new_one() {
+    let r = signed_in("anew");
+    r.site.end("good");
+    let (tell, told) = std::sync::mpsc::channel();
+    let (l, site) = (r.login.clone(), r.site.clone());
+    *r.then.lock().unwrap() = Some(Box::new(move || {
+        site.session("good", Some("Made#0001"));
+        let (tell, asks) = (tell, l.clone());
+        std::thread::spawn(move || tell.send(asks.check()));
+        // The news isn't over until it has its answer.
+        until("an answer", || l.status() == me());
+    }));
+    r.login.check();
+    assert_eq!(told.recv_timeout(Duration::from_secs(5)), Ok(me()));
 }

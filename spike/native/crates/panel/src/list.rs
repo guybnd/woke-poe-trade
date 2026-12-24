@@ -6,6 +6,7 @@ use woke_price::actions::{AllState, Keys, can_exclude};
 use woke_price::look::order::{AffixSide, Line, SideSlots};
 use woke_price::look::tiles::{self, Cell, Paint};
 use woke_price::*;
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{separator, tip};
 
@@ -244,11 +245,11 @@ impl Panel {
 }
 
 fn segment(word: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
-    div().id(word).h(px(22.)).flex().items_center().px(px(12.)).label(MD).cursor_pointer()
+    div().id(word).h(look::tall(22.)).flex().items_center().px(px(12.)).label(MD).cursor_pointer()
         .map(|d| if on { d.bg(vertical(c(0xe8c470), c(0xa8792a))).text_color(c(0x1a1209)) } else { d.text_color(DIM).hover(|s| s.text_color(FG)) }).child(word)
 }
 /// Joined buttons, one lit.
 fn strip(options: Vec<gpui::Stateful<gpui::Div>>) -> AnyElement {
-    div().flex().flex_none().h(px(24.)).rounded(px(2.)).border_1().border_color(c(0x3a2c18)).bg(c(0x0f0b07)).overflow_hidden()
+    div().flex().flex_none().h(look::tall(24.)).rounded(px(2.)).border_1().border_color(c(0x3a2c18)).bg(c(0x0f0b07)).overflow_hidden()
         .children(options.into_iter().enumerate().map(|(i, o)| o.when(i > 0, |d| d.border_l_1().border_color(c(0x2a2014))))).into_any_element()
 }

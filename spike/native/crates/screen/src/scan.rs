@@ -26,8 +26,14 @@ impl Kind {
     fn frame(self) -> Duration { Duration::from_millis(if self == Kind::Essence { 200 } else { 400 }) }
 }
 
-/// After Esc or a click: the panel's closing has to have been drawn.
+/// After Esc or a click: the panel's closing has to have been drawn. Also when
+/// the mouse was still moving, or something new was found: it's read once a
+/// second look matches.
 const QUICK: Duration = Duration::from_millis(120);
+
+/// Why the next look comes soon.
+#[derive(Clone, Copy, PartialEq)]
+enum Why { Moved, New }
 
 struct One {
     kind: Kind,
@@ -47,6 +53,12 @@ struct One {
     due: Instant,
     in_frame: bool,
     soon: bool,
+    why: Option<Why>,
+    /// Read this soon after it showed, a panel may still have been fading in:
+    /// the next look reads it once more if its texts have changed since.
+    again: bool,
+    /// What was last told: its lines and data.
+    told: Option<(Vec<String>, Option<Value>)>,
     /// Read the next frame without waiting for a second like it.
     instant: bool,
     mouse: (i32, i32),
@@ -76,7 +88,7 @@ pub struct Seen { pub sig: Option<String>, pub lines: Option<Vec<String>>, pub d
 impl Scans {
     pub fn new(game: Arc<dyn Game>, emit: Emit, ocr: Arc<Ocr>, minute: Duration, marks: Arc<Marks>) -> Scans {
         let now = Instant::now();
-        let one = |kind| One { kind, running: false, paused: false, auto: false, once: false, ends: None, run: 0, hidden: 0, due: now, in_frame: false, soon: false, instant: false, mouse: (0, 0), empty_at: None, prev: None, read: None, read_at: now, active_at: now, failures: 0, clean: None, filled: None };
+        let one = |kind| One { kind, running: false, paused: false, auto: false, once: false, ends: None, run: 0, hidden: 0, due: now, in_frame: false, soon: false, why: None, again: false, told: None, instant: false, mouse: (0, 0), empty_at: None, prev: None, read: None, read_at: now, active_at: now, failures: 0, clean: None, filled: None };
         let all = Mutex::new(All { scans: KINDS.map(one), owner: None, waiting: vec![], area: None, threads: vec![], gone: false });
         let reader = ocr.clone();
         Scans(Arc::new(Inner { marks, game, emit, ocr, all, wake: Condvar::new(), rest: Later::new(move || reader.rest()), listening: AtomicBool::new(false), minute }))
@@ -284,6 +296,7 @@ impl Inner {
     fn fresh(&self, s: &mut One) {
         let now = Instant::now();
         (s.prev, s.read, s.empty_at, s.failures, s.clean, s.filled) = (None, None, None, 0, None, None);
+        (s.why, s.again) = (None, false);
         (s.active_at, s.read_at, s.due) = (now, now, now);
         s.mouse = self.game.cursor();
     }
@@ -343,7 +356,7 @@ impl Inner {
             let s = &mut all.scans[kind as usize];
             if s.run != run { return }
             s.in_frame = false;
-            s.due = Instant::now() + if std::mem::take(&mut s.soon) { QUICK } else { kind.frame() };
+            s.due = Instant::now() + if std::mem::take(&mut s.soon) || s.why.is_some() { QUICK } else { kind.frame() };
             // Nothing to read at once: the reader is loaded while it waits.
             if !warm && s.running && !s.paused {
                 warm = true;
@@ -357,6 +370,7 @@ impl Inner {
     fn frame<'a>(&'a self, mut all: MutexGuard<'a, All>, kind: Kind, run: u64) -> MutexGuard<'a, All> {
         let now = Instant::now();
         let s = &mut all.scans[kind as usize];
+        let why = s.why.take();
         if !self.game.active() {
             // Time away isn't time with nothing to read.
             s.read_at = now;
@@ -374,9 +388,13 @@ impl Inner {
         if !whole && (mouse.0 < 0 || mouse.1 < 0 || mouse.0 >= b.w || mouse.1 >= b.h) { s.read_at = now; return all }
         if whole && now - s.read_at > 10 * self.minute { self.stop(&mut all, kind, Some("Stopped: nothing to read for 10 minutes.")); return all }
         // Waits for the mouse to rest, and not again where nothing was.
-        if !whole && (moved || s.empty_at == Some(at)) { return all }
+        if !whole && moved { s.why = Some(Why::Moved); return all }
+        if !whole && s.empty_at == Some(at) { return all }
         let instant = std::mem::take(&mut s.instant);
+        // Not once its marks were taken down: then it's a reading like any other.
+        let mut again = std::mem::take(&mut s.again) && s.read.is_some();
         let (hidden, prev, read, filled, clean) = (s.hidden, s.prev.clone(), s.read.clone(), s.filled.clone(), s.clean.take());
+        let told = s.told.as_ref().and_then(|t| t.1.clone());
         let area = all.area;
         drop(all);
 
@@ -392,7 +410,7 @@ impl Inner {
         let mut hidden_marks = None;
         // Looked at as it is, our marks' places filled: only a picture without any is read.
         let mut seen = self.see(kind, &window, clean.as_ref(), instant, prev.as_deref(), read.as_deref());
-        let mut odd = None;
+        let (mut odd, mut late) = (None, false);
         if let Ok((found, _, true)) = &seen {
             // Just started under marks that were there before: what's beneath isn't known.
             if instant && clean.is_none() || new(&found.sig) && (instant || found.sig == prev) {
@@ -403,6 +421,12 @@ impl Inner {
                     seen = self.see(kind, &window, None, true, None, read.as_deref());
                 }
             }
+        }
+        // Our marks' places are the old picture's own, so only the game's can differ.
+        again &= matches!(&seen, Ok((found, Some(now), _)) if found.lines.is_none() && found.sig == read && clean.as_ref().is_some_and(|c| changed(c, now, &texts(told.as_ref(), (b.w, b.h)))));
+        if again {
+            if matches!(&seen, Ok((_, _, true))) { hidden_marks = self.marks.hide(); late = hidden_marks.is_none() }
+            if !late { seen = self.see(kind, &window, None, true, None, None) }
         }
         let seen = seen.map(|(found, picture, marked)| {
             // The same after all: only the filling made it look new.
@@ -439,12 +463,23 @@ impl Inner {
         };
         // An item's tooltip doesn't keep Runeshape scan going.
         if !whole || seen.data.is_some() || sig.starts_with("c:") || sig.starts_with("r:") { s.read_at = Instant::now() }
+        // Just appeared, or just changed from what was read. Something that never
+        // holds still is looked at as often as ever.
+        if seen.lines.is_none() && s.read.as_ref() != Some(&sig) && (prev.is_none() || prev == s.read) { s.why = Some(Why::New) }
+        // The marks weren't gone in time: the next look tries again.
+        s.again = late;
         if odd.is_some() { s.filled = odd.filter(|_| s.read.as_ref() == Some(&sig)) }
         s.prev = Some(sig.clone());
         // It's what the marks are filled from while they're up.
         if picture.is_some() && (seen.lines.is_some() || hidden_marks.is_some()) { s.clean = picture }
         if let Some(lines) = seen.lines {
             s.read = Some(sig.clone());
+            // An essence label that fades in is another one to the scan as it is.
+            s.again = whole && !again && (instant || why == Some(Why::New));
+            let new = Some((lines.clone(), seen.data.clone()));
+            let same = again && s.told == new;
+            s.told = new;
+            if same { return all }
             let mut reading = json!({ "lines": lines, "at": { "x": mouse.0 as f64 / b.w as f64, "y": mouse.1 as f64 / b.h as f64 }, "sig": sig, "ocrMs": round(from.elapsed().as_secs_f64() * 1e3) });
             if let Some(d) = seen.data { reading["data"] = d; s.ends = None } else if s.ends.is_none() { self.over(s) }
             self.send(kind, json!({ "type": "reading", "reading": reading }));
@@ -490,6 +525,29 @@ pub fn reading<T>(ocr: &Ocr, f: impl FnOnce(rumour::Read) -> T) -> Result<T, Str
     let bad = RefCell::new(None);
     let out = f(&|lines| ocr.lines(lines).unwrap_or_else(|e| { *bad.borrow_mut() = Some(e); vec![String::new(); lines.len()] }));
     match bad.into_inner() { Some(e) => Err(e), None => Ok(out) }
+}
+
+/// Where the texts are that were read, in the window.
+fn texts(told: Option<&Value>, (w, h): (i32, i32)) -> Vec<Rect> {
+    let Some(d) = told else { return vec![] };
+    let of = |list: &str, at: &'static str| d[list].as_array().into_iter().flatten().map(move |l| &l[at]);
+    of("rows", "textRect").chain(of("lines", "rect")).chain(d.get("rect")).filter_map(|p| {
+        let n = |k: &str, by: i32| p[k].as_f64().map(|v| round(v * by as f64));
+        Some(Rect { x: n("x", w)?, y: n("y", h)?, w: n("width", w)?, h: n("height", h)? })
+    }).collect()
+}
+/// Whether a text looks another way than in the picture it was read from:
+/// more than one in 50 of its pixels.
+fn changed(old: &Clean, now: &Clean, texts: &[Rect]) -> bool {
+    let same = overlap(old.at, now.at);
+    texts.iter().filter_map(|t| overlap(*t, same?)).any(|t| {
+        let row = |c: &Clean, y: i32| { let from = ((y - c.at.y) * c.img.w + t.x - c.at.x) as usize * 4; from..from + t.w as usize * 4 };
+        let other: usize = (t.y..t.bottom()).map(|y| {
+            let (a, b) = (&old.img.data[row(old, y)], &now.img.data[row(now, y)]);
+            a.chunks_exact(4).zip(b.chunks_exact(4)).filter(|(a, b)| (0..3).any(|i| a[i].abs_diff(b[i]) > 10)).count()
+        }).sum();
+        other * 50 > (t.w * t.h) as usize
+    })
 }
 
 /// An essence label by the mouse.

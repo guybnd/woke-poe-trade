@@ -2,7 +2,7 @@
 
 One view, `Over`, a child of the overlay's window under the price check. It never takes the mouse, holds no thread and no timer while nothing changes, and is drawn again only when something did.
 
-    let over = cx.new(|cx| Over::new(Sources { ask, settings, book, unit, icon, marks, file }, cx));
+    let over = cx.new(|cx| Over::new(Sources { ask, settings, book, unit, icon, tip, marks, file }, cx));
     cx.subscribe(&over, …)                 // OverEvent::Shows(bool): the overlay window can go or must come
     over.update(cx, |o, cx| o.heard(&payload, cx));      // every MAIN->CLIENT::woke-event of host.sight()
     if over.update(cx, |o, cx| o.key(target, cx)) { return }   // before the page gets a key
@@ -10,6 +10,10 @@ One view, `Over`, a child of the overlay's window under the price check. It neve
     over.update(cx, |o, cx| o.clear(cx));                // another league or game, or the game went
 
 `ask` is the parts' `answer_text`: `host.sight()` for the scans, the background part for `market-latest`. It's called off the drawing thread.
+
+## Tooltips
+
+With the overlay open (`Over::open`) every mark has one: an item's own (`Sources.tip`, by its name) on prices, essences and the big hit's card, words on the rest. While you play the game has the mouse, so there are none. Today's page gives the same words, but its marks let the mouse through: only a price there ever shows its tooltip.
 
 ## Our marks are never read back
 
@@ -35,7 +39,7 @@ The gilded runes to take, what each row pays, the island rumours' and islands' r
 - Native keys: `woke-runeshape-read:`, `-carry:`, `-reset:`. `-scan:` (watching on and off) stays the page's.
 - `heard` gives false for a right-click on the panel: it's done here, so the page isn't to get that event.
 - The reader ends a single read itself, 3 s with nothing found or 1.5 s after it's gone. Its state event and status say `once`, so the page leaves those stops alone.
-- `OverEvent::Settings`: save, and tell the page. `Say { undo: true }`: a note with an Undo that calls `Over::undo`. `Tip(name)`: the mouse is on a price over the open overlay, so show that item's tooltip.
+- `OverEvent::Settings`: save, and tell the page. `Say { undo: true }`: a note with an Undo that calls `Over::undo`.
 - `Sources.file` gives a data file's text by name; it's asked for `runeshape-combinations.json` at each start.
 - `placed(Some(bounds), cx)` when the game isn't the whole of this window.
 

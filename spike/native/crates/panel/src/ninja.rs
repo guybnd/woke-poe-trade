@@ -19,6 +19,7 @@ use woke_net::prices::trust::{CardChances, Doubt, card_cap, category_of_type, do
 use woke_net::prices::unid::{UnidPrices, identified_spread, range_text, trade_url, unid_read};
 use woke_net::prices::units::{PriceUnit, Rates, Show, ago_phrase, display_rounding};
 use woke_ui::art;
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, picture, tip};
 
@@ -266,7 +267,7 @@ pub(crate) fn segments<T: Copy + PartialEq + 'static>(
         .children(options.into_iter().enumerate().map(|(i, (value, label))| {
             let (picked, pick) = (value == on, pick.clone());
             let glow = |a: f32, b: Rgba, z: Rgba| linear_gradient(90., linear_color_stop(b, a), linear_color_stop(z, a + 0.5));
-            div().id((id, i)).relative().h(px(22.)).px(px(9.)).flex().items_center().label(MD).cursor_pointer()
+            div().id((id, i)).relative().h(look::tall(22.)).px(px(9.)).flex().items_center().label(MD).cursor_pointer()
                 .when(i > 0, |d| d.border_l_1().border_color(c(0)))
                 .map(|d| if picked {
                     d.bg(vertical(c(0x3a2a16), c(0x241a0e))).text_color(c(0xf2d38c)).child(

@@ -29,7 +29,9 @@ pub fn install(from: &Path) -> Result<Root, String> {
         let part = got * 10 / all.max(1);
         if last.swap(part, std::sync::atomic::Ordering::Relaxed) != part { println!("Copying files: {}%", part * 10) }
     };
-    let done = stage(&m, &into, None, &mut OnDisk(from.join(&m.pack.name)), &Watch { stop: None, told: Some(&told) }).map_err(|e| e.to_string());
+    // Checked file by file before it is shared, so a damaged one isn't.
+    let have: Vec<_> = root.state().current.into_iter().chain([v]).map(|c| root.version(c)).collect();
+    let done = stage(&m, &into, &have, &mut OnDisk(from.join(&m.pack.name)), &Watch { stop: None, told: Some(&told) }).map_err(|e| e.to_string());
     if let Err(e) = done { let _ = std::fs::remove_dir_all(&into); return Err(e) }
     println!("Closing the running app");
     // Closed until all of it is in place: a click on the shortcut meanwhile opens nothing.
@@ -51,7 +53,7 @@ pub fn install(from: &Path) -> Result<Root, String> {
     // Setup itself says it's done, and a version put in by hand has nothing to be measured against.
     root.change(|s| s.note = None)?;
     println!("Adding shortcuts");
-    place::list(&who, &root.0, v, m.bytes())?;
+    place::list(&who, &root.0, v, m.on_disk())?;
     if let Err(e) = place::shortcuts(&who, &root.0, first) { println!("{e}") }
     Ok(root)
 }

@@ -1,20 +1,19 @@
 //! Trades, old offers and deaths: files that hold one list. Ported from
 //! main/src/woke/trade-log.ts and death-recap-store.ts.
-use super::{league_name, names, read_file, read_strict_text, write};
+use super::{Turns, league_name, names, read_file, read_strict_text, write};
 use crate::json::{Out, array, fields, rows, string, text, text_to};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{Value, json};
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
 pub struct Lists {
     trades: PathBuf,
     offers: PathBuf,
     deaths: PathBuf,
-    writing: Mutex<()>,
-    writing_deaths: Mutex<()>,
+    writing: Turns,
+    writing_deaths: Turns,
 }
 
 #[derive(Deserialize)]
@@ -38,7 +37,7 @@ fn records(file: &str) -> Option<Vec<(Cow<'_, str>, &str)>> {
 
 /// Both lists' text, as today's app answers.
 fn both(file: &str) -> Option<String> {
-    let of: Deaths = serde_json::from_str(file).ok().filter(|_| file.starts_with('{'))?;
+    let of: Deaths = serde_json::from_str(file).ok().filter(|_| file.trim_start().starts_with('{'))?;
     let list = |l: Option<&RawValue>| l.map(RawValue::get).filter(|l| l.starts_with('[')).unwrap_or("[]").to_string();
     Some(format!("{{\"deaths\":{},\"runs\":{}}}", list(of.deaths), list(of.runs)))
 }
@@ -64,13 +63,13 @@ impl Lists {
             trades: dir("woke-trades"),
             offers: dir("woke-offer-history").join("offers.json"),
             deaths: dir("woke-death-recap").join("deaths.json"),
-            writing: Mutex::default(),
-            writing_deaths: Mutex::default(),
+            writing: Turns::default(),
+            writing_deaths: Turns::default(),
         }
     }
 
     fn add(&self, file: &Path, one: &Value) -> Result<(), String> {
-        let _one = self.writing.lock().unwrap();
+        let _one = self.writing.wait();
         let (id, new) = (one["id"].as_str().unwrap_or_default(), text(one));
         let next = read(file, |kept| {
             let mut list = records(kept)?;
@@ -85,7 +84,7 @@ impl Lists {
     }
 
     fn delete(&self, file: &Path, id: &Value) -> Result<(), String> {
-        let _one = self.writing.lock().unwrap();
+        let _one = self.writing.wait();
         let next = read(file, |kept| {
             let mut list = records(kept)?;
             let before = list.len();
@@ -116,7 +115,7 @@ impl Lists {
             "death-recap-read" => read(&self.deaths, both).map(|t| Out::Text(if t.is_empty() { both("{}").unwrap_or_default() } else { t })),
             "death-recap-write" if !args["deaths"].is_array() || !args["runs"].is_array() => Err("Deaths history is malformed.".into()),
             "death-recap-write" => {
-                let _one = self.writing_deaths.lock().unwrap();
+                let _one = self.writing_deaths.wait();
                 let mut out = Vec::with_capacity(1 << 20);
                 out.extend(b"{\"deaths\":");
                 text_to(&mut out, &args["deaths"]);

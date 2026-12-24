@@ -160,9 +160,14 @@ pub struct Pages {
 
 pub fn event(name: &str, payload: Value) -> String { json!({ "name": name, "payload": payload }).to_string() }
 
-/// Calls that save and read the same files keep their order.
+/// Calls that save and read the same files keep their order. A call that may
+/// wait for the site isn't in a lane with others: `stash-tab-list`, a sync,
+/// signing in or out. Turning the stash reader off signs out, so it waits only
+/// for itself.
 fn lane(op: &str) -> Option<&'static str> {
-    [("doc-", "docs"), ("sessions-", "sessions"), ("deck-", "decks"), ("trades-", "trades"), ("offer-", "offers"), ("death-", "deaths"), ("market-", "market"), ("setup-prefs", "prefs"), ("crash-", "reports")]
+    [("doc-", "docs"), ("sessions-", "sessions"), ("deck-", "decks"), ("trades-", "trades"), ("offer-", "offers"), ("death-", "deaths"), ("market-", "market"), ("setup-prefs", "prefs"), ("crash-", "reports"),
+        ("stash-reader-config", "stash"), ("stash-tab-choice", "stash"), ("stash-tab-set-", "stash"), ("experimental-set", "switches"), ("personal-set", "reader"),
+        ("poe2-stash-sync-", "poe2"), ("poe2-sync-exclusions", "poe2"), ("poe2-stash-history", "poe2")]
         .into_iter().find(|(start, _)| op.starts_with(start)).map(|(_, lane)| lane)
 }
 
@@ -468,6 +473,60 @@ pub mod tell {
 #[cfg(test)]
 mod tests {
     use super::*;
+    struct NoDesk;
+    impl Desk for NoDesk {
+        fn open_link(&self, _: &str) -> Result<(), String> { Ok(()) }
+        fn open_folder(&self, _: &std::path::Path) -> Result<(), String> { Ok(()) }
+        fn copy(&self, _: &str) -> Result<(), String> { Ok(()) }
+        fn system(&self) -> String { String::new() }
+        fn player(&self) -> (Option<String>, Option<String>) { (None, None) }
+        fn processes(&self) -> Vec<desk::Process> { vec![] }
+    }
+    /// The first calls take longest. "site" is a call that waits for the site.
+    #[derive(Default)]
+    struct Slow { done: Mutex<Vec<(String, u64)>>, site: Mutex<()> }
+    impl Part for Slow {
+        fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
+            let n = args["n"].as_u64()?;
+            if args["site"] == true { drop(self.site.lock().unwrap()) }
+            std::thread::sleep(Duration::from_millis(20 - 2 * n.min(9)));
+            self.done.lock().unwrap().push((op.into(), n));
+            Some(Ok(Value::Null))
+        }
+    }
+    #[test]
+    fn saves_from_the_page_keep_their_order_and_none_waits_for_the_site() {
+        const QUICK: [&str; 9] = ["stash-reader-config", "stash-tab-choice", "stash-tab-set-save", "stash-tab-set-delete", "experimental-set", "poe2-stash-sync-set", "poe2-stash-sync-pause", "poe2-sync-exclusions", "poe2-stash-history"];
+        const SITE: [&str; 9] = ["personal-set", "stash-sign-in", "stash-sign-out", "stash-auth-status", "stash-reader-read", "stash-tab-list", "trade-history", "character-sync", "poe2-stash"];
+        for poe2 in [false, true] {
+            let kept = std::env::temp_dir().join(format!("woke-pages-lanes-{poe2}-{}", std::process::id()));
+            let pages = Pages::new(Options {
+                page: kept.clone(), kept, poe2, version: "0".into(), http: None, desk: Arc::new(NoDesk),
+                config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+            }, Arc::new(|_| ()));
+            let slow = Arc::new(Slow::default());
+            pages.join(slow.clone());
+            let ask = |op: &str, args: Value| { pages.hear(&json!({ "name": "CLIENT->MAIN::woke-request", "payload": { "id": 1, "op": op, "args": args } }).to_string()); };
+            let waits = slow.site.lock().unwrap();
+            for op in SITE { ask(op, json!({ "n": 0, "site": true })) }
+            for n in 0..8 { for op in QUICK { ask(op, json!({ "n": n })) } }
+            let until = std::time::Instant::now() + Duration::from_secs(10);
+            while slow.done.lock().unwrap().len() < 8 * QUICK.len() {
+                assert!(std::time::Instant::now() < until, "a quick call waits for the site");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            drop(waits);
+            assert!(pages.flush(Duration::from_secs(10)));
+            let done = slow.done.lock().unwrap();
+            for op in QUICK { assert_eq!(done.iter().filter(|d| d.0 == op).map(|d| d.1).collect::<Vec<_>>(), (0..8).collect::<Vec<_>>(), "{op}") }
+            // One set chosen, then another tab picked: also between them.
+            let stash: Vec<_> = done.iter().filter(|d| lane(&d.0) == Some("stash")).map(|d| d.1).collect();
+            assert!(stash.is_sorted());
+        }
+        // Off, on: in that order too.
+        assert_eq!(lane("personal-set"), Some("reader"));
+        for op in &SITE[1..] { assert_eq!(lane(op), None, "{op}") }
+    }
     #[test]
     fn the_games_own_filter() {
         let of = |s: &str| game_filter(Some(s));

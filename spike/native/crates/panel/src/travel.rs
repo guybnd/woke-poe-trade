@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use woke_net::trade::listing::{Grouped, Listing};
 use woke_net::travel::{self, Face, Look};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
 
@@ -209,7 +210,7 @@ impl Panel {
 
 /// One "Trade" button for the browser; with the built-in one, "Trade" and beside it the browser's.
 pub(crate) fn trade_links(high: f32, builtin: bool, inside: impl Fn(&mut gpui::App) + 'static, outside: impl Fn(&mut gpui::App) + 'static) -> AnyElement {
-    let base = |id: &'static str| div().id(id).flex().flex_none().items_center().gap(px(5.)).h(px(high)).px(px(6.)).border_1().border_color(LINE).label(SM).text_color(FG).cursor_pointer()
+    let base = |id: &'static str| div().id(id).flex().flex_none().items_center().gap(px(5.)).h(look::tall(high)).px(px(6.)).border_1().border_color(LINE).label(SM).text_color(FG).cursor_pointer()
         .hover(|s| s.border_color(LINE_STRONG).bg(ACCENT_SOFT));
     let out = || Panel::icon("\u{f35d}", 10.).text_color(DIM);
     if !builtin {

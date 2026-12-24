@@ -72,7 +72,7 @@ impl Flasks {
     }
     fn put(&self, cx: &mut App, f: impl FnOnce(&mut FlaskSettings)) { let set = self.set; change(&self.p, cx, |_, w| f(w.flasks.get_mut(set))) }
     fn card(&self, sign: char, title: &'static str, says: String, body: AnyElement) -> gpui::Stateful<gpui::Div> {
-        let head = div().id("head").flex().items_center().gap(px(6.)).h(px(22.)).px(px(8.)).mb(px(2.)).border_b_1().border_color(LINE).bg(vertical(ca(0xffffff, 0.04), ca(0xffffff, 0.))).label(XS).text_color(GOLD_HI).child(icon(sign, XS).text_color(ACCENT)).child(title);
+        let head = div().id("head").flex().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(8.)).mb(px(2.)).border_b_1().border_color(LINE).bg(vertical(ca(0xffffff, 0.04), ca(0xffffff, 0.))).label(XS).text_color(GOLD_HI).child(icon(sign, XS).text_color(ACCENT)).child(title);
         let head = if says.is_empty() { head.child(div().num(XS).text_color(FAINT).child("white or magic, in maps")) } else { head.tooltip(tip(says)) };
         div().id(title).min_w_0().pb(px(2.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.22)).child(head).child(body)
     }

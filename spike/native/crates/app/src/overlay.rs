@@ -1094,6 +1094,7 @@ impl Overlay {
                 if let Some(f) = &this.filter { f.update(cx, |f, cx| f.show_in(*unit, cx)) }
                 this.keep_unit(*unit, cx)
             }
+            PanelEvent::Art(art) => this.keep_art(*art, cx),
             PanelEvent::Tick(row, choice) => this.keep_tick(row, *choice, cx),
             PanelEvent::Close => this.shut(cx),
             PanelEvent::Craft { text, at } => this.craft(text, *at, cx),
@@ -1481,8 +1482,8 @@ impl Render for Overlay {
             .child(canvas(|_, _, _| (), { let me = cx.entity().downgrade(); move |_, _, w, _| w.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
                 if phase == DispatchPhase::Bubble && e.button == BACK { let _ = me.update(cx, |this, cx| this.mouse_back(e.position, screen, cx)); }
             }) }).absolute().size_0())
-            // At the places read off the game, so never zoomed; its text and see-through grounds follow Settings › Look.
-            .children(self.marks_drawn().map(|m| div().absolute().top_0().left_0().size_full().child(look::window(1., m))))
+            // At the places read off the game, so never zoomed, and as solid as ever: only its text follows Settings › Look, as today.
+            .children(self.marks_drawn())
             .children(self.active.then(|| {
                 let s = self.settings.borrow();
                 // No shade behind the small poe.ninja card.

@@ -18,6 +18,12 @@ through today's settings page. `../../packaging` makes the release and setup.
   login.bin, web\, settings, crash-reports\
 ```
 
+- A file is on the disk once, also when it is in two places or two versions: hard
+  links, or copies where the disk has none. So a file here is only ever replaced,
+  never written into. Removing or repairing a version leaves the other's files.
+  Damage inside a shared file is in both: going back checks every byte first, and
+  takes a right file from the other version or fetches it. Programs (exe, dll) are copies: one that runs couldn't be
+  removed under any of its names. Explorer counts a shared file each time.
 - Nothing here writes in the player's folder but crash reports. An update, going
   back, setup and removing the app leave it alone; tests hold that.
 - A new name for that folder goes in `data`, the old one in `was`: the starter
@@ -32,7 +38,7 @@ has them one after the other. Setup carries the same two. Both go on the release
 page with the setup program. `build.sh` prints what it made.
 
 - **Update**: the list is asked for at the start and every 6 hours. What the
-  version in use has already is copied, the rest is fetched as parts of the
+  version in use has already is shared with it, the rest is fetched as parts of the
   pack. Every file is checked before it gets its name, the list goes in last.
   A break goes on where it was, also after a restart. Wrong bytes twice: thrown
   away and told.

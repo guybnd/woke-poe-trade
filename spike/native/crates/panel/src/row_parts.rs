@@ -16,6 +16,7 @@ use woke_price::look::order::Line;
 use woke_price::look::unknown;
 use woke_price::*;
 use woke_ui::text_input::show_number;
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::tips;
 use woke_ui::widgets::{chip, item_picture, picture, tip};
@@ -86,7 +87,7 @@ impl Panel {
     pub(crate) fn support_choice(&self, f: &StatFilter, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (id, now) = (f.id, f.option.filter(|_| f.tag == FilterTag::MercenarySupport)?);
         Some(div().flex().flex_none().items_center().gap(px(4.)).children([("Req", 1.), ("N-1", 0.)].into_iter().map(|(word, value)| {
-            chip((word, id.0 as usize), now == value).h(px(20.)).px(px(7.)).line_height(px(18.)).child(word).on_click(cx.listener(move |this, _, _, cx| {
+            chip((word, id.0 as usize), now == value).h(look::tall(20.)).px(px(7.)).line_height(px(18.)).child(word).on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
                 if let Some(r) = this.row_mut(id) { (r.disabled, r.option) = (now == value && !r.disabled, Some(value)) }
                 this.changed(cx);

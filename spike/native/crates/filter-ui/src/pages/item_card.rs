@@ -72,7 +72,7 @@ impl Render for Parts {
 
 /// An icon that is lit when it's set.
 fn flag(id: &'static str, sign: char, lit: bool, title: String) -> Stateful<gpui::Div> {
-    div().id(id).flex().flex_none().items_center().justify_center().gap(px(3.)).min_w(px(22.)).h(px(20.)).px(px(4.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().tooltip(tip(title)).child(icon(sign, XS))
+    div().id(id).flex().flex_none().items_center().justify_center().gap(px(3.)).min_w(px(22.)).h(woke_ui::look::tall(20.)).px(px(4.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().tooltip(tip(title)).child(icon(sign, XS))
         .map(|d| if lit { d.border_color(ACCENT).text_color(GOLD_HI).bg(ACCENT_SOFT) } else { d.border_color(LINE).text_color(FAINT).hover(|s| s.text_color(FG)) })
 }
 
@@ -267,7 +267,7 @@ fn map_tiers(p: &PageCx, from: i64, mine: Option<i64>, dead: bool) -> AnyElement
     let cells = (1..=16i64).map(|t| {
         let filter = p.filter.clone();
         let title = if dead { "By price estimate: the price decides, not the tier".to_string() } else if t == from { format!("Normal maps show from tier {t}") } else { format!("Show normal maps from tier {t}") };
-        div().id(("tier", t as usize)).flex().flex_none().items_center().justify_center().min_w(px(20.)).h(px(20.)).px(px(2.)).border_1().border_color(LINE).num(XS)
+        div().id(("tier", t as usize)).flex().flex_none().items_center().justify_center().min_w(px(20.)).h(woke_ui::look::tall(20.)).px(px(2.)).border_1().border_color(LINE).num(XS)
             .map(|d| if t < from { d.bg(c(0x2a2620)).text_color(FAINT) } else { d.bg(c(0xe8e8e8)).text_color(c(0x111111)) })
             .when(mine == Some(t), |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false)])).tooltip(tip(title))
             .when(!dead, |d| d.cursor_pointer().on_click(move |_, _, cx| if t != from { filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.map_from = t)) }))

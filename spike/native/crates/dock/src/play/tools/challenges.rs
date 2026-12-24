@@ -55,7 +55,7 @@ impl Tool for Challenges {
         div().pb(ink.px(4.)).child(head("Next".into()).children(synced)).children(next.into_iter().map(|c| {
             let (have, need) = (c["have"].as_f64(), c["need"].as_f64());
             let part = have.zip(need).filter(|(h, n)| *h > 0. && *n > 0. && c["done"] != true).map(|(h, n)| (h / n).min(1.) as f32);
-            ink.row(6.).relative().pl(ink.px(6.)).pr(ink.px(12.)).pt(ink.px(2.)).pb(ink.px(if part.is_some() { 6. } else { 2. }))
+            ink.row(6.).relative().pl(ink.px(6.)).pr(ink.px(12.)).pt(ink.px(2.)).pb(ink.px(2.))
                 .child(div().w(ink.px(19.)).flex_none().child(div().size(ink.px(10.)).rounded_full().border(ink.px(1.)).border_color(DIM)))
                 .child(div().flex_1().min_w_0().truncate().child(format!("{} {}", c["n"], c["name"].as_str().unwrap_or(""))))
                 .children(need.map(|n| div().num(ink.px(11.5)).text_color(if part.is_some() { FG } else { DIM }).child(format!("{}/{n}", c["have"]))))
