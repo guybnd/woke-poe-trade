@@ -39,7 +39,7 @@ pub type Id = &'static str;
 pub enum PlayEvent {
     /// The settings changed: save them, and set the hotkeys again.
     Changed,
-    /// The pins, as today's app keeps them, to store under `pins::KEY`.
+    /// The pins, as today's app keeps them, to store.
     Pins(String),
     /// Where the mouse matters now, for `set_hit_areas`.
     Areas(Vec<HitArea>),

@@ -1,0 +1,59 @@
+# The full test round
+
+One round over the whole app, once every feature is in: before Guy plays it, not after each merge. Every line is done in PoE 1 and PoE 2 unless it names one. A feature's own tests run at the end of that feature, on its branch.
+
+What comes out goes in PROVEN.md: build, game, result, one line each. A failure goes to the thread that made the part, with the app's log. The round goes on past it. Only what failed is run again.
+
+## 0. Before it starts
+
+- [ ] Every feature merged, GAPS.md recounted on that commit, nothing left as "missing" that isn't on Guy's list of things he can do without.
+- [ ] `cargo check --workspace --all-targets` for Windows and `cargo test --workspace --lib --tests` on Linux, once, on that commit.
+- [ ] The comparisons with today's app (goldens): parser, search filters, prices, written filter, pages' calls. Made again only if master's data changed.
+- [ ] The release build with its page, on the laptop, from the installer: the round tests what a player gets.
+- [ ] A copy of real settings in a folder of its own (`WOKE_NATIVE_KEPT`). Guy's login folder is used for reading only: no signing out there.
+
+## 1. By itself on the laptop (no one needed)
+
+| Part | How | Passes when |
+|---|---|---|
+| Windows tests | `cargo test --release` for app, web, signin, screen, capture, setup | all pass |
+| Hotkeys, typing into the game, the dock's places, Alt and Back | `tools/stand-in.md`, part 1: `acts.exe` and `press.exe … keys` | `ALL PASS` in both games, no key left held |
+| Every item kind opens a price check | `press.exe … measure` over all fixture items | none unread, none fails, no fault shield in the log |
+| Every tool window | each opened, closed, opened from All tools, and a picture of each looked at | contents drawn, closes, comes back; Settings and Atlas strategies too |
+| Settings | one switch on each page, app started again | kept, and the native windows follow it |
+| Screen reads | the saved screens through the running app: runes, essence, Expedition, map mods, trees | the same answers as today's app, marks drawn in the right spots |
+| Loot filter | open, change a tier, save, stricter and looser keys, Alt + F on ten items | the written file equals today's for the same settings, in the app's own folder only |
+| Dock during play | stand-in game in front: hover each icon, pin a card, click through beside it | cards show, the game keeps the keyboard, clicks beside reach it |
+| Restart after a crash | end the app's process and its browser process | back by itself, nothing lost, the report offered |
+| Update | an older installed build with a local update feed | updates on quit, goes back to the previous one, settings kept |
+| Long session | `press.exe … long`, 300 checks and 100 windows | memory level at the end, no growth after the first round |
+
+## 2. Speed and memory, against today's app
+
+On the same laptop, nothing else running, both apps in the same state, animations off for the clock. The middle and the slowest twentieth of 40 runs each.
+
+| What | Must be |
+|---|---|
+| Price check, key to readable | no slower than today's in any item kind, under 150 ms on the heaviest item |
+| Listings drawn after the site's answer | no slower |
+| Each on-screen read, key to marks | no slower |
+| A tool's window, first and next opening | no slower |
+| Loot filter: open, change, save | no slower |
+| Start to ready | no slower |
+| Memory: after a minute, with every window opened once, after the long session | no more than today's app, and under its limit of 340 MB |
+| The game's own frames with the overlay idle, and with a card up | no difference to today's app |
+
+## 3. With the real sites and Guy's login (reading only)
+
+- [ ] Price check with live listings, bulk exchange, a merchant tab item, a search with no result, a search the site refuses.
+- [ ] Trade searches, Net worth, Trades, Sales, character and Builds show the account's own data; numbers equal today's app at the same moment.
+- [ ] Prices refresh by themselves; the league picked in Settings is the one used everywhere.
+- [ ] Item data: a newer set is fetched, checked and used without a restart; a damaged one is refused.
+
+## 4. Needs Guy
+
+- [ ] The real game, both of them: price check, dock during play, one scan each, hideout travel, stash search, chat keys. Twenty minutes each.
+- [ ] His yes before the filter is written to the game's own folder; then reload in the game.
+- [ ] Signing out and in again, in a separate folder.
+
+It is ready for Guy when 0 to 3 pass, or what doesn't is on a short list with who has it.

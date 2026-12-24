@@ -71,6 +71,8 @@ pub enum Cmd {
     StashSearch(String),
     /// Ctrl + wheel turns the stash's tabs, anywhere but over the stash.
     StashScroll(bool),
+    /// Every key pressed in the game is written to the log.
+    LogKeys(bool),
 }
 
 #[derive(Debug)]
@@ -212,6 +214,7 @@ struct State {
     /// Hears the keyboard and, with Ctrl held, the wheel.
     listener: isize,
     stash_scroll: bool,
+    log_keys: bool,
     wheel_on: bool,
     /// The game was asked to the front then.
     asked_front: Option<Instant>,
@@ -283,10 +286,11 @@ fn run(titles: Vec<String>) {
                 WM_TIMER if watch_timer != 0 && msg.wParam.0 == watch_timer => watch(),
                 WM_TIMER if with(|s| s.peek_timer != 0 && s.peek_timer == msg.wParam.0) => peek_tick(),
                 WM_INPUT => {
-                    if let Some((vk, down, ours)) = on_input(HRAWINPUT(msg.lParam.0 as *mut _)) {
+                    if let Some((vk, down, ours, right)) = on_input(HRAWINPUT(msg.lParam.0 as *mut _)) {
                         actions.key(vk, down, ours, pc.now());
                         if vk == VK_MENU.0 && !ours { touched(with(|s| s.touch.alt(down))) }
-                        if !ours { peek_key(vk, down) }
+                        if !ours { peek_key(vk, down, right) }
+                        if with(|s| s.log_keys) { log(format!("key {} {}{}", name_of(vk as u32), if down { "down" } else { "up" }, if ours { ", sent by the app" } else { "" })) }
                     }
                     DispatchMessageW(&msg);
                 }
@@ -379,6 +383,7 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
         Cmd::GiveBackKeyboard => { with(|s| s.touch.done(clock())); watch_keys() }
         Cmd::Chat { text, idle } => done(actions.asked(What::Chat { text, send: true }, idle, pc)),
         Cmd::StashSearch(text) => done(actions.asked(What::Stash(text), false, pc)),
+        Cmd::LogKeys(on) => with(|s| s.log_keys = on),
         Cmd::StashScroll(on) => { with(|s| s.stash_scroll = on); listen() }
         Cmd::RestoreClipboard(on) => actions.restore = on,
     }
@@ -755,10 +760,11 @@ fn hear_wheel(on: bool) {
     if with(|s| std::mem::replace(&mut s.wheel_on, on)) != on { hear(2, on) }
 }
 /// A key of the player's while the game has the keyboard. Any other key ends the
-/// wait: Alt + D is a hotkey, not a look at the game.
-fn peek_key(vk: u16, down: bool) {
+/// wait: Alt + D is a hotkey, not a look at the game. So does the right Alt, which
+/// types letters on many keyboards.
+fn peek_key(vk: u16, down: bool, right: bool) {
     let held = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) } < 0;
-    if vk == VK_MENU.0 && down && !held(VK_SHIFT) && !held(VK_CONTROL) {
+    if vk == VK_MENU.0 && down && !right && !held(VK_SHIFT) && !held(VK_CONTROL) {
         if with(|s| s.peek_timer == 0 && (s.show || s.quiet)) { let t = unsafe { SetTimer(None, TIMER_PEEK, PEEK_AFTER, None) }; with(|s| s.peek_timer = t) }
     } else if down || vk == VK_MENU.0 { peek_over() }
 }
@@ -779,8 +785,8 @@ fn listen() {
     hear(6, on);
     hear_wheel(on && with(|s| s.stash_scroll) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0);
 }
-/// A key: which, whether it went down, and whether this app sent it.
-fn on_input(h: HRAWINPUT) -> Option<(u16, bool, bool)> {
+/// A key: which, whether it went down, whether this app sent it, and whether it's the right one of two.
+fn on_input(h: HRAWINPUT) -> Option<(u16, bool, bool, bool)> {
     let mut raw = RAWINPUT::default();
     let mut size = size_of::<RAWINPUT>() as u32;
     let got = unsafe { GetRawInputData(h, RID_INPUT, Some(&mut raw as *mut _ as *mut _), &mut size, size_of::<RAWINPUTHEADER>() as u32) };
@@ -792,7 +798,7 @@ fn on_input(h: HRAWINPUT) -> Option<(u16, bool, bool)> {
             if !down { with(|s| s.ctrl_kept = false) }
             hear_wheel(down && with(|s| s.game_active && s.stash_scroll));
         }
-        return Some((k.VKey, down, k.ExtraInformation == OURS as u32));
+        return Some((k.VKey, down, k.ExtraInformation == OURS as u32, k.Flags as u32 & RI_KEY_E0 != 0));
     } else if raw.header.dwType == RIM_TYPEMOUSE.0 {
         let m = unsafe { raw.data.mouse.Anonymous.Anonymous };
         if m.usButtonFlags as u32 & RI_MOUSE_WHEEL == 0 { return None }
@@ -836,6 +842,21 @@ fn vk_of(k: &str) -> Option<u32> {
             0x6F + n
         }
     })
+}
+
+/// The other way round, for the log.
+fn name_of(vk: u32) -> String {
+    const NAMED: [&str; 26] = ["Space", "Enter", "Tab", "Backspace", "Escape", "PageUp", "PageDown", "End", "Home", "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "Insert", "Delete", "Semicolon", "Equal", "Comma",
+        "Minus", "Period", "Slash", "Backquote", "BracketLeft", "Backslash", "BracketRight", "Quote"];
+    match vk {
+        0x10 | 0xA0 | 0xA1 => "Shift".into(),
+        0x11 | 0xA2 | 0xA3 => "Ctrl".into(),
+        0x12 | 0xA4 | 0xA5 => "Alt".into(),
+        0x30..=0x39 | 0x41..=0x5A => (vk as u8 as char).to_string(),
+        0x60..=0x69 => format!("Numpad{}", vk - 0x60),
+        0x70..=0x87 => format!("F{}", vk - 0x6F),
+        _ => NAMED.iter().find(|n| vk_of(n) == Some(vk)).map_or_else(|| format!("{vk:#04x}"), |n| n.to_string()),
+    }
 }
 
 /// "Ctrl + Alt + D" to what Windows takes. None: a key it can't use.

@@ -11,9 +11,6 @@ macro_rules! re {
 }
 pub(super) use re;
 
-re!(TAG, r"<<[^>]*>>");
-re!(NUMBER, r"-?[0-9]+");
-re!(TIER, r"\(Tier ([0-9]+)\)");
 re!(TERM_AS, r"\[([^\]|]*)\|([^\]]*)\]");
 re!(TERM, r"\[([^\]|]*)\]");
 re!(CATALYST, r"^Quality \([^\n\r\x{2028}\x{2029}]+\)$");
@@ -27,9 +24,23 @@ pub fn s(v: &Value) -> &str {
     v.as_str().unwrap_or("")
 }
 
-/// Removes the <<set:MS>> tags the game marks some names with.
+/// Removes the <<set:MS>> tags the game marks some names with: /<<[^>]*>>/g.
+/// By hand, as are the numbers below: a pattern search for each of thousands of
+/// items, on several threads, was most of the time a big read took.
 pub fn clean(text: &str) -> String {
-    if text.contains("<<") { trim(&TAG.replace_all(text, "")).to_string() } else { trim(text).to_string() }
+    let (mut out, mut rest) = (String::with_capacity(text.len()), text);
+    while let Some(at) = rest.find("<<") {
+        let Some(end) = rest[at..].find('>').map(|e| at + e) else { break };
+        if rest[end..].starts_with(">>") {
+            out.push_str(&rest[..at]);
+            rest = &rest[end + 2..];
+        } else {
+            out.push_str(&rest[..=end]);
+            rest = &rest[end + 1..];
+        }
+    }
+    out.push_str(rest);
+    trim(&out).to_string()
 }
 
 fn list(v: &Value) -> &[Value] {
@@ -41,8 +52,19 @@ fn first_value<'a>(item: &'a Value, is: impl Fn(&str) -> bool) -> &'a Value {
     p.map_or(&Value::Null, |p| &p["values"][0][0])
 }
 
+/// /-?[0-9]+/
 fn first_number(text: &str) -> Option<f64> {
-    NUMBER.find(text)?.as_str().parse().ok()
+    let at = text.find(|c: char| c.is_ascii_digit())?;
+    let end = text[at..].find(|c: char| !c.is_ascii_digit()).map_or(text.len(), |n| at + n);
+    text[if text[..at].ends_with('-') { at - 1 } else { at }..end].parse().ok()
+}
+
+/// /\(Tier ([0-9]+)\)/
+fn tier(text: &str) -> Option<f64> {
+    text.split("(Tier ").skip(1).find_map(|t| {
+        let n = t.split_once(')')?.0;
+        (!n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).then(|| n.parse().ok())?
+    })
 }
 
 /// "20 (Max)", "+20%": the first number.
@@ -185,7 +207,7 @@ pub fn sale_fields(item: &Value, out: &mut Map<String, Value>) {
     let type_line = clean(s(&item["typeLine"]));
     let base = clean(Some(s(&item["baseType"])).filter(|b| !b.is_empty()).unwrap_or(s(&item["typeLine"])));
     let frame = item["frameType"].as_f64().unwrap_or(0.);
-    let named = format!("{type_line} {base}");
+    let in_name = tier(&type_line).or_else(|| tier(&base));
     put("name", clean(s(&item["name"])).into());
     put("typeLine", type_line.into());
     put("baseType", base.into());
@@ -208,8 +230,7 @@ pub fn sale_fields(item: &Value, out: &mut Map<String, Value>) {
     }
     number("quality", digits(item, "Quality"));
     // PoE 2 has waystones, some with the tier only in the name.
-    let in_name = || TIER.captures(&named).and_then(|c| c[1].parse().ok());
-    number("mapTier", digits(item, "Map Tier").or_else(|| digits(item, "Waystone Tier")).or_else(in_name));
+    number("mapTier", digits(item, "Map Tier").or_else(|| digits(item, "Waystone Tier")).or(in_name));
     let links = links(&item["sockets"], None);
     if links >= 5 {
         put("links", links.into());
@@ -362,4 +383,22 @@ pub fn query(pairs: &[(&str, &str)]) -> String {
 /// Text of a reply: a mark at its start isn't JSON to JavaScript either.
 pub fn body(bytes: &[u8]) -> Cow<'_, str> {
     String::from_utf8_lossy(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn as_the_patterns_found_them() {
+        for (text, is) in [("<<set:MS>><<set:M>>Head hunter ", "Head hunter"), ("a<<b>c>>d<<e>>", "a<<b>c>>d"), ("<<<x>>y", "y"), ("<<x", "<<x"), ("<<a<<b>>c", "c"), ("", ""), ("1 << 2 >> 3", "1  3")] {
+            assert_eq!(clean(text), is, "{text}");
+        }
+        for (text, is) in [("20 (Max)", Some(20.)), ("+20%", Some(20.)), ("--5", Some(-5.)), ("5-3", Some(5.)), ("é-7é", Some(-7.)), ("none", None)] {
+            assert_eq!(first_number(text), is, "{text}");
+        }
+        for (text, is) in [("Waystone (Tier 15)", Some(15.)), ("(Tier x) (Tier 3)", Some(3.)), ("(Tier ) (Tier 3", None), ("Tier 4", None)] {
+            assert_eq!(tier(text), is, "{text}");
+        }
+    }
 }
