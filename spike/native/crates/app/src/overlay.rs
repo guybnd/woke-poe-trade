@@ -666,6 +666,7 @@ impl Overlay {
                 self.dock.update(cx, |d, cx| d.page_looks(&icons["look"], cx));
                 self.play.icons.update(cx, |p, cx| p.from_page(icons.clone(), cx));
             }
+            ToolsEvent::Quiet => self.give_back(),
             ToolsEvent::Log(line) => self.say(line.clone()),
         }
         self.playing(cx);
