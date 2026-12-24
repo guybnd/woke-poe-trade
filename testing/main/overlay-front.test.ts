@@ -296,6 +296,15 @@ describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (titl
     overlay.assertGameActive()
     await settle()
     expect(on()).toBe(true)
+
+    // The overlay has the front for real: let go now, not when the game's blur arrives.
+    desk.late = []
+    overlay.assertOverlayActive()
+    await settle()
+    expect(on()).toBe(false)
+    desk.arrive()
+    await settle()
+    expect(on()).toBe(false)
   })
 
   it('a dock card that was refused the front never pulls the game over another program', async () => {

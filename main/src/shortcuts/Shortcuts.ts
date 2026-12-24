@@ -210,7 +210,9 @@ export class Shortcuts {
 
   // isActive turns false as the overlay asks for the front. Windows can refuse
   // it: the player is still in the game then, and needs the hotkeys.
-  private get wantsHotkeys () { return this.poeWindow.isActive || this.poeWindow.hasFocus }
+  private get wantsHotkeys () {
+    return this.poeWindow.isActive || (this.poeWindow.hasFocus && !this.overlay.isFocused)
+  }
 
   private register () {
     this.hotkeysOn = true
