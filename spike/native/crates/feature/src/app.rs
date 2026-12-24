@@ -1,6 +1,7 @@
 //! What the app does for a feature. The app has one, tests have their own.
 use crate::sound::Sound;
 use serde_json::Value;
+use std::path::PathBuf;
 use std::sync::Arc;
 use woke_settings::Game;
 
@@ -35,6 +36,10 @@ pub trait App: Send + Sync + 'static {
     fn alert(&self, title: &str, body: &str);
     /// An event for today's pages that are still open.
     fn tell_page(&self, topic: &str, data: Value);
+    /// The folder with the newest data of that game: what `GameData::load` and its like take.
+    fn data_root(&self, _game: Game) -> PathBuf { PathBuf::new() }
+    /// The overlay is open over the game, with the keyboard.
+    fn overlay_up(&self) -> bool { false }
     /// For the app's log. Never what a player typed, copied or was sent.
     fn log(&self, line: &str);
 }

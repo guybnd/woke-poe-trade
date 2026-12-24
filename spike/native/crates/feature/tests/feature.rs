@@ -11,7 +11,7 @@ use woke_net::prices::book::PriceBook;
 use woke_settings::{Game, Settings};
 
 #[derive(Default)]
-struct Fake { settings: Mutex<Arc<Value>>, docs: Mutex<HashMap<String, Value>>, locked: AtomicBool, slow: AtomicBool, log: Mutex<Vec<String>>, file: Mutex<Vec<(String, Option<i64>)>>, chats: AtomicU32 }
+struct Fake { settings: Mutex<Arc<Value>>, docs: Mutex<HashMap<String, Value>>, locked: AtomicBool, slow: AtomicBool, log: Mutex<Vec<String>>, file: Mutex<Vec<(String, Option<i64>)>>, chats: AtomicU32, up: AtomicBool }
 impl App for Fake {
     fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
@@ -38,6 +38,7 @@ impl App for Fake {
     fn link(&self, _: &str) {}
     fn alert(&self, _: &str, _: &str) {}
     fn tell_page(&self, _: &str, _: Value) {}
+    fn overlay_up(&self) -> bool { self.up.load(SeqCst) }
     fn log(&self, line: &str) { self.log.lock().unwrap().push(line.into()) }
 }
 
@@ -73,10 +74,40 @@ impl Feature for Trades {
     }
     fn played(&mut self, was: &Played, cx: &mut Cx<Self>) { self.heard.push(format!("{:?} to {:?} {}", was.game, cx.played().game, cx.played().league)); cx.changed() }
     fn prices(&mut self, cx: &mut Cx<Self>) { self.heard.push(format!("prices {}", cx.prices().league)); cx.changed() }
-    fn key(&mut self, kind: &str, id: i64, what: &str, cx: &mut Cx<Self>) { self.heard.push(format!("{kind} {id} {what}")); cx.changed() }
+    fn key(&mut self, kind: &str, id: i64, what: &str, cx: &mut Cx<Self>) { self.heard.push(format!("{kind} {id} {what}{}", if cx.overlay_up() { " over the game" } else { "" })); cx.changed() }
     fn sent(&mut self, id: u32, how: Result<(), Unsent>, cx: &mut Cx<Self>) { self.heard.push(format!("sent {id} {how:?}")); cx.changed() }
     fn tick(&mut self, cx: &mut Cx<Self>) { self.heard.push("tick".into()); cx.changed() }
     fn docs(&mut self) -> Vec<&mut dyn Kept> { vec![&mut self.doc] }
+}
+
+/// Beside Trades, and never in the way of its keys, whichever was added first.
+struct Listener(usize);
+impl Feature for Listener {
+    const KINDS: &'static [&'static str] = &["woke-trade"];
+    const ONLY_LISTENS: bool = true;
+    type State = usize;
+    type Do = ();
+    fn state(&self) -> usize { self.0 }
+    fn act(&mut self, (): (), _: &mut Cx<Self>) {}
+    fn key(&mut self, _: &str, _: i64, _: &str, _: &mut Cx<Self>) { panic!("a key for one that only listens") }
+    fn told(&mut self, _: &str, _: &Value, cx: &mut Cx<Self>) { self.0 += 1; cx.changed() }
+}
+/// Whether the overlay was open is as it was at the press, however late the feature hears of it.
+#[test]
+fn a_key_and_one_that_only_listens() {
+    let app = Arc::new(Fake::default());
+    let all = Features::new(app.clone(), Played::new(Game::Poe1, "Mirage"));
+    let l = all.add(|| Listener(0));
+    let h = all.add(Trades::new);
+    all.settings(&settings(true));
+    h.act(Do::Later("x"));
+    app.up.store(true, SeqCst);
+    assert!(all.key("woke-trade:3:a"));
+    app.up.store(false, SeqCst);
+    assert!(all.key("woke-trade:3:b"));
+    all.told("item-copied", &json!({}));
+    until("both keys", || h.state().is_some_and(|s| ["woke-trade 3 a over the game", "woke-trade 3 b"].iter().all(|k| s.0.iter().any(|h| h == k))));
+    until("the listener", || l.state().is_some_and(|s| *s == 1));
 }
 
 fn settings(on: bool) -> impl Fn(&str) -> bool { let mut s = Settings::new(Game::Poe1, json!({ "widgets": [{ "wmId": 3, "wmType": "woke-trade" }] })); let id = s.book().modules.iter().find(|m| m.widgets.iter().any(|w| w == "woke-trade")).unwrap().id.clone(); s.set_module(&id, on); move |k| s.widget_on(k) }

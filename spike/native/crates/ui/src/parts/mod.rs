@@ -1,8 +1,10 @@
 //! What the windows are made of. Each is a function that draws from what it is
 //! given and calls back; none of them knows a tool.
+pub mod bars;
 pub mod bits;
 pub mod choose;
 pub mod drag;
+pub mod fit;
 pub mod help;
 pub mod in_sight;
 pub mod look;
@@ -12,7 +14,10 @@ pub mod reach;
 pub mod search;
 pub mod slider;
 pub mod spark;
+pub mod strip;
+pub mod tabs;
 pub mod tick;
+pub mod tiles;
 
 use gpui::{App, Window};
 use std::rc::Rc;
