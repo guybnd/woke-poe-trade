@@ -12,6 +12,7 @@ pub mod live_data;
 pub mod log;
 pub mod perf;
 pub mod reports;
+pub mod signed;
 pub mod sites;
 pub mod time;
 mod updates;

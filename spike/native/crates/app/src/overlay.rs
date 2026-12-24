@@ -1926,6 +1926,7 @@ pub fn run(args: &[String]) {
             let _web = cx.subscribe(&web, |this: &mut Overlay, _, e: &WebEvent, cx| match e {
                 WebEvent::SignIn(how) => this.signed_in(*how, cx),
                 WebEvent::Note(words) => { this.say(words.to_string()); this.note_when_free(words, cx) }
+                WebEvent::SignedOut => this.tools.read(cx).signed_out(),
                 WebEvent::Log(line) => this.say(line.clone()),
             });
             let tools = cx.new(|cx| Tools::new(settings.clone(), host.clone(), cx));
