@@ -37,8 +37,7 @@ export const WEIGHT_GROUPS: WeightGroup[] = [
     base: true,
     rows: [
       { key: 'x1', label: 'Exotic base, top', dflt: 64 },
-      // An exotic base shows to Very strict even as a plain white at item
-      // level 75+ (×56 = 58 points), hides from Uber strict.
+      // Pinned by default (ALWAYS_DEFAULT): the score only says how loud.
       { key: 'x2', label: 'Exotic base, other', dflt: 56 },
       { key: 'r1', label: 'Rank 1', dflt: 8 },
       { key: 'r2', label: 'Rank 2', dflt: 4 },
@@ -380,9 +379,10 @@ export function defaultWeights (): WeightSettings {
 }
 
 // Bumped when a saved setting is moved once on load.
-export const WEIGHTS_V = 12
-// Rows pinned in a fresh config: an extra socket always shows (v10).
-export const ALWAYS_DEFAULT: readonly WeightKey[] = ['xsock']
+export const WEIGHTS_V = 13
+// Rows pinned in a fresh config: an extra socket always shows (v10), and so
+// do exotic bases (v13; Guy: they only drop where you go looking for them).
+export const ALWAYS_DEFAULT: readonly WeightKey[] = ['xsock', 'x1', 'x2']
 
 // The line at each strictness level (Soft to Uber plus) with `need` at its
 // default: NeverSink's stage names, 10 points (×2) a level.
@@ -557,7 +557,7 @@ const QUAL_PINS: WeightKey[] = ['q24', 'q25', 'q26', 'q27', 'q28', 'q29', 'q30']
 export const POE1_DFLT: Partial<Record<WeightKey, number>> = Object.fromEntries(WEIGHT_ROWS.filter(r => r.key in POE2_MULT).map(r => [r.key, r.dflt]))
 // `restored`: an older copy taken back (a timeline step, a profile, a share
 // code), not the saved config loading. The once-only switches that override
-// a choice (v9 weights on, v10 Extra socket pinned and edged) ran on the
+// a choice (v9 weights on, v10 Extra socket pinned and edged, v13 exotic bases pinned) ran on the
 // config itself; a copy keeps what it says. Moved defaults still move.
 export interface NormalizeOpts { restored?: boolean }
 export function normalizeWeights (w: Partial<WeightSettings> | undefined, opts: NormalizeOpts = {}): WeightSettings {
@@ -611,8 +611,8 @@ export function normalizeWeights (w: Partial<WeightSettings> | undefined, opts: 
     need,
     mult,
     loud: Array.isArray(w?.loud) && w.loud.length === 3 && w.loud.every((v, i) => ok(v, NEED_MIN, NEED_MAX * 64) && (i === 0 || v >= w.loud![i - 1])) ? [...w.loud] : [...GEAR_LOUD_DEFAULT],
-    // v10: a saved config pins Extra socket once, as a fresh one does.
-    always: Array.isArray(w?.always) ? [...new Set([...w.always.flatMap(k => (k as string) === 'qual' ? QUAL_PINS : [k]), ...(once(10) ? ALWAYS_DEFAULT : [])].filter(k => PIN_ROWS.has(k)))] : [...ALWAYS_DEFAULT],
+    // v10: a saved config pins Extra socket once, as a fresh one does; v13: exotic bases.
+    always: Array.isArray(w?.always) ? [...new Set([...w.always.flatMap(k => (k as string) === 'qual' ? QUAL_PINS : [k]), ...ALWAYS_DEFAULT.filter(k => once(k === 'xsock' ? 10 : 13))].filter(k => PIN_ROWS.has(k)))] : [...ALWAYS_DEFAULT],
     look: lookV10(lookV5(lookV4(normalizeLook(w?.look), w?.v), w?.v), opts.restored ? WEIGHTS_V : w?.v),
     // v3 (NeverSink retirement M8): the flask line at the old 8 goes to 4,
     // so Good flasks show and Low ones show with quality or item level 85+.

@@ -33,7 +33,7 @@ describe('PoE 2: Extra socket on Rare weights', () => {
     expect(lookInGame('xsock')).toBe(true)
     expect(defaultWeights().always).toContain('xsock')
     const old = normalizeWeights({ ...defaultWeights(), always: ['l6'], look: { border: ['qual', 'fract'], bg: ['score'], text: ['rarity'] }, v: 9 })
-    expect(old.always).toEqual(['l6', 'xsock'])
+    expect(old.always).toEqual(['l6', 'xsock', 'x1', 'x2'])
     expect(old.look.border).toEqual(['xsock', 'qual', 'fract'])
     // Unpinned after that, it stays unpinned.
     expect(normalizeWeights({ ...old, always: [] }).always).toEqual([])
