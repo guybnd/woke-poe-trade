@@ -13,7 +13,8 @@ import type { LookupContext } from '@/web/woke/search/lookups/types'
 import { fixture } from '../../helpers/game-data'
 import { poe2, poe2Filter, poe2Prices, setupPoe2Filter, teardownPoe2Filter } from '../../helpers/poe2/poe2-filter'
 
-vi.mock('@/web/background/IPC', () => ({ MainProcess: { sendEvent () {}, onEvent: () => ({ abort () {} }) }, Host: {} }))
+const heard = vi.hoisted(() => [] as Array<(e: { topic: string, data: unknown }) => void>)
+vi.mock('@/web/background/IPC', () => ({ MainProcess: { sendEvent () {}, onEvent: (_: string, f: (typeof heard)[number]) => { heard.push(f); return { abort () {} } } }, Host: {} }))
 vi.mock('@/web/Config', () => ({ AppConfig: () => undefined, saveConfig () {} }))
 
 const areaLevel = shallowRef<number | null>(82)
@@ -64,5 +65,21 @@ describe('Ctrl+Space in PoE 2: which loot filter step takes this item', () => {
     expect(cards.length).toBeLessThanOrEqual(3)
     expect(cards[0].name).toBe('Chaos Orb')
     expect(ask('ch')).toEqual([])
+  })
+
+  it('the native app is asked about the items found, and its answers make the cards', () => {
+    publishActiveFilter(null as unknown as LootFilterStore)
+    expect(ask('divine orb')).toEqual([])
+    const told: Array<{ filterTakes: Record<string, object> }> = []
+    vi.stubGlobal('wokeNative', ['woke-loot-filter'])
+    vi.stubGlobal('window', { wokeTell: (x: unknown) => told.push(x as (typeof told)[number]) })
+    try {
+      expect(ask('divine orb')).toEqual([])
+      expect(told[0].filterTakes['item|Divine Orb']).toMatchObject({ baseType: 'Divine Orb', itemClass: 'Stackable Currency' })
+      heard.forEach(f => f({ topic: 'loot-filter-takes', data: { 'item|Divine Orb': { shown: true, where: 'Loot › Orbs, Tink' } } }))
+      expect(ask('divine orb')[0]).toMatchObject({ name: 'Divine Orb', icon: 'fas fa-filter', sub: 'Shown by Loot › Orbs, Tink' })
+      // The same words again at once don't ask twice.
+      expect(told.length).toBe(1)
+    } finally { vi.unstubAllGlobals() }
   })
 })

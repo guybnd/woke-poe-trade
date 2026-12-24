@@ -220,12 +220,11 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
         (head, more)
     };
     let hidden = s.visibility == Visibility::Hide;
-    let play = { let f = filter.clone(); on(move |(id, v): (Str, f64), _: &mut Window, cx: &mut App| f.update(cx, |f, cx| f.play(&id, v, cx))) };
     let head: AnyElement = match s.reach {
         Some(r) => div().flex().items_center().gap(px(8.)).child(label(s.text.clone(), &shown, 0.75, false)).child(div().flex_1()).child(div().num(XS).text_color(FAINT).child(r.says))
             .child(icon_button("reset", '\u{f0e2}', format!("Back to {}", r.back_to)).when(!r.custom, |d| d.opacity(0.35)).when(r.custom, |d| d.on_click(move |_, w, cx| (r.reset)((), w, cx)))).into_any_element(),
         None if !compact => div().flex().flex_col().gap(px(10.))
-            .child(div().flex().items_center().justify_center().gap(px(6.)).min_h(px(56.)).p(px(10.)).bg(c(0x2b2a26)).rounded(px(2.)).child(label(s.text.clone(), &shown, 1.3, hidden)).when(!hidden, |d| d.child(super::label::extras_heard(&shown, Some(play)))))
+            .child(div().flex().items_center().justify_center().gap(px(6.)).min_h(px(56.)).p(px(10.)).bg(c(0x2b2a26)).rounded(px(2.)).child(label(s.text.clone(), &shown, 1.3, hidden)).when(!hidden, |d| d.child(super::label::extras(&shown, filter))))
             .child(segmented("seen", s.visibility, &ways, seen)).into_any_element(),
         None => div().into_any_element(),
     };

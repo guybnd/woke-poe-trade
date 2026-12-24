@@ -42,6 +42,7 @@ pub mod show_me;
 pub mod sound;
 pub mod score_card;
 pub mod store;
+pub mod takes;
 pub mod texts;
 pub mod tour;
 mod all_loot;
@@ -58,7 +59,7 @@ pub use model::{Filter, FilterEvent, HOTKEYS};
 pub use ladder::LEVEL_SHORT;
 pub use notes::{DockNote, DockReload};
 pub use store::{Disk, Market, app_version, keep_written};
-pub use window::{Editor, EditorEvent, SIZE};
+pub use window::{Editor, EditorEvent, SIZE, SMALL};
 pub use footer::woke_reload::Reload;
 pub use woke_loot::LEVEL_NAMES;
 

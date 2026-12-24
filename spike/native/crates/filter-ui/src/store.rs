@@ -100,10 +100,7 @@ pub fn make(t: &Tables, cfg: &Config, m: &Market, hold: Option<&StepHold>, start
 }
 /// The text to write, or why the game would reject it.
 pub fn checked(b: &Built) -> Result<String, String> {
-    match validate::problems(b.game, &b.doc).first() {
-        Some(p) => Err(p.to_string()),
-        None => Ok(b.text()),
-    }
+    validate::why_not(b.game, &b.doc).map_or_else(|| Ok(b.text()), Err)
 }
 
 /// The folder, and an order for its writes: they run on other threads, and an

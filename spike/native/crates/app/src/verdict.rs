@@ -9,6 +9,7 @@ use woke_core::parser::item::ItemRarity;
 use woke_core::{Game, ParsedItem};
 use woke_filter_ui::altf::{self, Found, Rule, Source};
 use woke_filter_ui::item_facts::item_facts;
+use woke_filter_ui::Filter;
 use woke_filter_ui::parts::label::{extras, label};
 use woke_loot::compose::Built;
 use woke_loot::names::rule_label;
@@ -51,7 +52,7 @@ pub fn verdict(x: &Found, price: Option<f64>, line: f64) -> Option<Verdict> {
 }
 
 /// The step a unique lands in (PoE 1), as its label looks on the ground (unique-tier.ts).
-fn filter_tier(x: &Found, game: woke_loot::tuning::Game) -> FilterTier {
+fn filter_tier(x: &Found, game: woke_loot::tuning::Game, filter: Entity<Filter>) -> FilterTier {
     let safety = x.source == Source::Net;
     let rule = x.rule.as_ref();
     let short = match (x.source, rule) {
@@ -67,7 +68,7 @@ fn filter_tier(x: &Found, game: woke_loot::tuning::Game) -> FilterTier {
     if look.text.is_none() { look.text = Some(Colour::new([175., 96., 37.], 255.)) }
     FilterTier {
         short: short.into(), place: place.into(), hidden, safety, goes: !safety && rule.is_some_and(Rule::goes),
-        draw: Rc::new(move |words, scale, whole| div().flex().min_w_0().items_center().gap(px(6.)).child(label(words, &look, scale, hidden)).when(whole, |d| d.child(extras(&look))).into_any_element()),
+        draw: Rc::new(move |words, scale, whole| div().flex().min_w_0().items_center().gap(px(6.)).child(label(words, &look, scale, hidden)).when(whole, |d| d.child(extras(&look, &filter))).into_any_element()),
     }
 }
 
@@ -108,7 +109,7 @@ impl Overlay {
     fn ninja_price(&self) -> Option<f64> { Some(self.about(self.books.as_ref()?, &self.judged.as_ref()?.item)?.found()?.row.chaos) }
     /// A new build of the filter: what it does with the item now.
     fn weigh(&mut self, cx: &mut Context<Self>) {
-        let (Some(j), Some(filter)) = (&mut self.judged, &self.filter) else { return };
+        let (Some(j), Some(filter)) = (&mut self.judged, self.filter.clone()) else { return };
         let f = filter.read(cx);
         let (Some(built), Some(c)) = (f.built.clone(), f.ctx()) else { return };
         if j.built.as_ref().is_some_and(|b| Arc::ptr_eq(b, &built)) { return }
@@ -121,7 +122,7 @@ impl Overlay {
         j.job = Some(cx.spawn(async move |this, cx| {
             let (says, x) = job.await;
             let _ = this.update(cx, |this, cx| if let Some(j) = &mut this.judged {
-                if let Some(side) = &j.side { let tier = filter_tier(&x, game); let _ = side.update(cx, |s, cx| s.set_filter_tier(Some(tier), cx)); }
+                if let Some(side) = &j.side { let tier = filter_tier(&x, game, filter); let _ = side.update(cx, |s, cx| s.set_filter_tier(Some(tier), cx)); }
                 j.rule = x.rule.map(|r| (r, x.row));
                 if let Some(chip) = &j.chip { chip.update(cx, |c, cx| c.set(says, cx)) }
             });

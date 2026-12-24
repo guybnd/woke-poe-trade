@@ -40,9 +40,10 @@ pub fn rail(p: &PageCx, cx: &App) -> AnyElement {
     let (f, nav) = (p.filter.read(cx), p.nav.read(cx));
     let (poe2, now) = (f.poe2(), nav.loot);
     let c = f.currency();
-    // Every section of a priced page on Hide, or prices switched off.
+    // Every section of a priced page on Hide, or its own switch off.
     let off = |page: Loot| match page {
         Loot::Priced(k) => !c.on || woke_loot::cats::Cat::ALL.iter().filter(|x| x.kind() == k && x.as_str().ends_with('2') == poe2).all(|x| c.mode(*x) == Mode::Off) && k != Kind::Gold,
+        Loot::Chancing => !f.cfg.presets.chancing.on,
         _ => false,
     };
     let row = |l: &'static Line| {
