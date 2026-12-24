@@ -1685,6 +1685,7 @@ impl Overlay {
         let Some(was) = self.open.take() else { return };
         self.web.read(cx).show_trade(false);
         if let Shown::Card { card, .. } = &was.shown { let span = card.read(cx).span(); self.keep_span(span) }
+        if let Shown::Rule { card, .. } = &was.shown { card.update(cx, |c, _| c.put_away()) }
         (self.used, self.drag) = (false, None);
         if let Shown::Window(Checked { view: View::Check(p), .. }) = &was.shown && p.read(cx).tour_seen() { self.tour_over() }
         if std::mem::take(&mut self.pinned) {

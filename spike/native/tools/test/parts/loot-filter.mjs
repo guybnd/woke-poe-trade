@@ -245,11 +245,11 @@ export default [
       await press(LOOSER, was, 'looser again')
     }, { covers: [] }),
     part('alt-f-card', 180, "The card names the item and what the filter does with it; its number keys and tiles change that, its Undo takes it back, and Save has it in the file. It's as wide as you drag it, Go to rule opens the window, and pressed on the card itself it says to go to the game first.", '', async (p, finds, ctx, s) => {
-      const file = await saved(p, ctx, s), item = CURRENCY[ctx.game], says = () => word(p, 'card says: ')
+      const file = await saved(p, ctx, s), item = CURRENCY[ctx.game], says = () => word(p, 'card keys: ')
       enter(ctx, s, 'town', 1)
       await p.got()
-      const first = await card(p, item)
-      if (!finds.check(`it opens on ${item[1]}`, first, word(p, 'card: ') ?? 'no card')) return
+      if (!finds.check(`it opens on ${item[1]}`, await card(p, item), word(p, 'card: ') ?? 'no card')) return
+      const first = says()
       await p.keep('card')
       const seen = []
       for (const k of [1, 2, 3, 4, 5]) {
