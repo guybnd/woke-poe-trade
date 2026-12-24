@@ -110,6 +110,8 @@ for (const game of ['poe1', 'poe2'] as Game[]) {
       before = parseFilter(serializeFilter(doc))
       const rows = items(seed).flatMap((text, i) => [30, 80].filter(a => a === 80 || i % 3 === 0).map(areaLevel => {
         const facts = { ...itemFacts(text, parseClipboard(text).unwrapOr(null)), areaLevel }
+        // Today reads the base Imbued Wand as a gem's Imbued mark; the game doesn't.
+        if (facts.itemClass === 'Wands') facts.imbued = false
         const match = matchItem(doc, facts)
         const card = useItemCard(reactive({ store: shallowRef(store), config: w, facts, match, areaLevel }) as any)
         const key = (k: any) => [k.label, k.title, !!k.on, k.disabled ? 0 : 1]

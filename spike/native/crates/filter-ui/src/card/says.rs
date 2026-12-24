@@ -22,7 +22,7 @@ use woke_loot::levelling;
 use woke_loot::levelling_gear::{QUESTLIKE_NOTE, TYPE as LEVELLING, note_of};
 use woke_loot::look::full;
 use woke_loot::matcher::{Facts, eval};
-use woke_loot::own_rules::known_base;
+use woke_loot::names2::can_name;
 use woke_loot::rule_names::{LootHere, Plain, REST, chancing_why, kept_unique_why, plain_flask_why, rest_why, rule_note};
 use woke_loot::style::Patch;
 use woke_loot::tuning::Game;
@@ -155,7 +155,7 @@ pub fn says(f: &View, facts: &Facts, x: &Found, score: Option<&Score>) -> Says {
 
     let is_own = rule.is_some_and(Rule::own);
     let own = own_edit(&f.cfg.edits, x);
-    let named = facts.base_type.as_ref().is_some_and(|b| known_base(cx, b));
+    let named = facts.base_type.as_ref().is_some_and(|b| can_name(cx, b, f.cfg.presets.currency.on));
     let can_own = !by_loot && score.is_none() && named && if is_own { own.is_some() } else { rule.is_some_and(|r| !r.kind.is_empty() && !r.tier.is_empty()) };
 
     // What it does now is always the matched rule's doing. What the settings say
