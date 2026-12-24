@@ -25,7 +25,7 @@ closed, copy `login.bin` and `web` together, for the same Windows user.
 - `overlay.rs`, `market()`: the price check's client is made on `connection()`.
 - `host.rs`, `make_desk`: `Background::signed(...)`, then `login.follow(&background)`. From then on the background hears of every change, and passes it to the pages through its own events, also with no window open. A page at rest or asleep hears it at once (`Mouth::say` wakes it); one still loading asks as it starts. So login news needs no waiting list.
 - `main.rs`: `sign-in`, `signed-in`, `sign-out`.
-- `web.rs` shows `Status::note()` when the login has ended.
+- `web.rs` passes the overlay `Status::note()` when the login has ended, and `Event::Note` when a sign-out couldn't delete everything. `overlay.rs` shows them once no check is up.
 
 Never on this connection: poecdn.com and the build sites (`Sight`, Path of Building).
 

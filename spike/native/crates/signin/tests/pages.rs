@@ -225,3 +225,63 @@ fn a_page_that_missed_it_asks_and_knows() {
         assert_eq!(a.ask("personal-flag", json!({}))["signedIn"], false);
     }
 }
+
+/// While a new login is written to a slow disk nobody waits for it, and a
+/// sign-out in the middle of it is the last word.
+#[test]
+fn a_slow_save_holds_nobody_up_and_no_sign_out_back() {
+    for game in GAMES {
+        for sign_out in [false, true] {
+            let r = start(&Site::new(), folder("slow-save"), QUICK);
+            let a = Arc::new(app(&r, game));
+            r.site.session("new", Some("Made#0001"));
+            let slow = r.dir.join("slow");
+            std::fs::write(&slow, "").unwrap();
+            let over = r.asks();
+            r.window(1);
+            r.shown.says(Seen::Login("new".into()));
+            until("the writing", || r.dir.join("writing").exists());
+            // What a window's thread asks. Were it to wait, it would be for good.
+            assert_eq!((r.login.status(), r.login.is_signing_in()), (me(), true));
+            assert_eq!(r.carries().as_deref(), Some("new"));
+            // Nobody is told it's done before it is kept.
+            assert!(!over.is_finished() && r.kept().is_none());
+            let out = sign_out.then(|| {
+                let it = a.clone();
+                let out = std::thread::spawn(move || it.ask("stash-sign-out", json!({})));
+                until("signed out", || r.login.status() == Status::Out);
+                assert_eq!(r.carries(), None);
+                out
+            });
+            std::fs::remove_file(&slow).unwrap();
+            let how = over.join().unwrap();
+            if let Some(out) = out {
+                assert_eq!(out.join().unwrap(), json!({ "signedIn": false, "account": null }));
+                assert_eq!((r.login.status(), r.kept(), r.carries()), (Status::Out, None, None));
+                assert!(!r.dir.join("sign-out-unfinished").exists());
+                assert_eq!(r.again().login.status(), Status::Out);
+            } else {
+                assert_eq!((how, r.kept().as_deref()), (Ended::Done("Made#0001".into()), Some("new")));
+                assert_eq!(r.again().login.check(), me());
+            }
+        }
+    }
+}
+
+/// Signed out from Net worth while a file is in use: the player is told, and the next start finishes it.
+#[test]
+fn an_unfinished_sign_out_is_said() {
+    for game in GAMES {
+        let r = signed_in("said");
+        let a = app(&r, game);
+        let lock = r.dir.join("web/locked");
+        std::fs::write(&lock, "").unwrap();
+        assert_eq!(a.ask("stash-sign-out", json!({}))["signedIn"], false);
+        assert_eq!(r.events.lock().unwrap().iter().filter(|e| **e == Event::Note(FINISHES_LATER)).count(), 1);
+        std::fs::remove_file(&lock).unwrap();
+        drop(a);
+        let r = r.again();
+        until("finished", || !r.dir.join("sign-out-unfinished").exists() && !r.dir.join("web").exists());
+        assert!(!r.events.lock().unwrap().iter().any(|e| matches!(e, Event::Note(_))));
+    }
+}

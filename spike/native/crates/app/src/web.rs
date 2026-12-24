@@ -26,6 +26,8 @@ pub fn login() -> Result<Signin, String> {
         NEWS.lock().unwrap_or_else(|e| e.into_inner()).retain(|to| to.unbounded_send(e.clone()).is_ok())
     })).clone()
 }
+/// A note about the login that waited is still true.
+pub fn still_so(note: &str) -> bool { note == woke_signin::FINISHES_LATER || login().is_ok_and(|l| if note == woke_signin::NOT_DELETED { l.status() == Status::Out } else { l.status().note() == Some(note) }) }
 pub fn connection() -> Result<Arc<dyn Transport>, String> { login().map(|l| l.transport()) }
 
 /// The player's switches (`Overlay::apply_settings` keeps them), as today's app starts: the browser off, the circle on.
@@ -40,8 +42,8 @@ struct Window { id: u64, browser: Browser }
 pub enum WebEvent {
     /// The sign-in that was asked for ended.
     SignIn(SignIn),
-    /// The site has ended the login: these words for the player.
-    Expired(&'static str),
+    /// Words for the player: the site has ended the login, or a sign-out isn't finished.
+    Note(&'static str),
     Log(String),
 }
 
@@ -130,11 +132,12 @@ impl Web {
         match e {
             // Ours, so having it in front doesn't put the overlay away.
             woke_signin::Event::Window(window) => platform::send(Cmd::Friend(window)),
+            woke_signin::Event::Note(words) => cx.emit(WebEvent::Note(words)),
             woke_signin::Event::Log(line) => cx.emit(WebEvent::Log(line)),
             woke_signin::Event::Changed => {
                 // Listings kept from before have the travel passes of before.
                 if let Some(c) = &self.client { c.clear_trade_cache() }
-                if let Some(words) = login().ok().and_then(|l| l.status().note()) { cx.emit(WebEvent::Expired(words)) }
+                if let Some(words) = login().ok().and_then(|l| l.status().note()) { cx.emit(WebEvent::Note(words)) }
             }
         }
     }
