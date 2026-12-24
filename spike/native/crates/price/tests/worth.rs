@@ -4,7 +4,7 @@ use woke_price as price;
 #[allow(dead_code)]
 mod saved;
 
-use price::actions::worth::{DEFAULT_SEED, WorthBand, WorthInput, WorthSource, apply, estimate};
+use price::actions::worth::{DEFAULT_SEED, WorthBand, apply, estimate};
 use price::*;
 use serde_json::{Value, json};
 use std::path::Path;
@@ -36,20 +36,12 @@ fn compare(game: Game, name: &str) {
         let mut made = std::mem::take(&mut all.presets[at].stats);
         for s in &mut made { if let FilterOrGroup::Row(f) = s && f.hidden.is_none() { f.disabled = false } }
         for (i, case) in g["cases"].as_array().expect("cases").iter().enumerate() {
-            let list = |key: &str| case["input"][key].as_array().cloned().unwrap_or_default();
-            let word = |v: &Value| v.as_str().unwrap_or_default().to_string();
-            let input = WorthInput {
-                measured: list("measured").iter().map(|m| (word(&m["statRef"]), m["share"].as_f64())).collect(),
-                explanation: list("explanation").iter().map(|e| (word(&e["name"]), e["contrib"].as_f64().expect("share"))).collect(),
-                seed: &DEFAULT_SEED, fair: case["input"]["fair"].as_f64(),
-            };
             let mut stats = made.clone();
-            let worth = estimate(&stats, &input);
+            let worth = estimate(&stats, &DEFAULT_SEED, case["input"]["fair"].as_f64());
             apply(&mut stats, &worth);
             let mine: Value = worth.iter().map(|w| json!([
                 w.stat_ref, w.share, w.chaos,
-                match w.source { WorthSource::Measured => "measured", WorthSource::PoePrices => "poeprices", WorthSource::Guess => "guess" },
-                match w.band() { WorthBand::Carry => "carry", WorthBand::Adds => "adds", WorthBand::Nothing => "nothing" },
+                match w.band() { WorthBand::Carry => "carry", WorthBand::Adds => "adds" },
             ])).collect();
             let rows: Value = stats.iter().map(|s| match s {
                 FilterOrGroup::Row(f) => json!([f.disabled, f.roll.as_ref().and_then(|r| r.min), f.roll.as_ref().and_then(|r| r.max)]),

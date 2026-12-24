@@ -111,7 +111,8 @@ pub struct ItemFilters {
     pub mirrored: Option<Switch>,
     pub split: Option<Switch>,
     pub foil: Option<Switch>,
-    pub foulborn: Option<FoulbornFilter>,
+    /// Whether the unique is Foulborn: a plain one asks for no Foulborn copies.
+    pub foulborn: Option<bool>,
     pub vestigial: Option<bool>,
     pub influences: Vec<InfluenceFilter>,
     pub quality: Option<FilterNumeric>,
@@ -159,8 +160,6 @@ impl ItemFilters {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CorruptedFilter { pub search: CorruptedSearch, /** The chip says so; the search is the same. */ pub twice: bool }
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FoulbornFilter { pub value: bool, /** Foulborn copies only. */ pub only: bool }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InfluenceFilter { pub value: ItemInfluence, pub disabled: bool }
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -281,16 +280,6 @@ pub struct AnyOf { pub label: String, pub ids: Vec<String>, pub exact: Vec<Strin
 /// "has" (it's there) or "has:1,2" (one of these options).
 #[derive(Debug, Clone, PartialEq)]
 pub struct MapKindRow { pub family: String, pub pick: String }
-#[derive(Debug, Clone, PartialEq)]
-pub struct SwapPick {
-    pub mode: String,
-    pub own: String,
-    /// (label, ref)
-    pub keys: Vec<(String, String)>,
-    pub trade_id: Vec<String>,
-    pub roll: Option<(Option<f64>, Option<f64>)>,
-}
-
 #[derive(Debug, Clone)]
 pub struct StatFilter {
     pub id: RowId,
@@ -305,7 +294,6 @@ pub struct StatFilter {
     /// Why the price check keeps the row out of the way.
     pub hidden: Option<&'static str>,
     pub not: bool,
-    pub removed_mod: bool,
     /// A local mod already counted in a property total.
     pub in_total: bool,
     pub frac_lead: bool,
@@ -319,7 +307,6 @@ pub struct StatFilter {
     pub oils: Vec<String>,
     pub mercenary: Option<MercenaryRow>,
     pub reminder_text: Option<String>,
-    pub swap_pick: Option<SwapPick>,
     pub origin: Option<Origin>,
     pub fold: Option<Fold>,
     pub tip: Option<String>,
@@ -337,10 +324,10 @@ impl StatFilter {
     pub fn new(trade_id: Vec<String>, stat_ref: impl Into<String>, text: impl Into<String>, tag: FilterTag) -> StatFilter {
         StatFilter {
             id: RowId::default(), trade_id, stat_ref: stat_ref.into(), text: text.into(), tag, disabled: false,
-            roll: None, option: None, sources: Vec::new(), hidden: None, not: false, removed_mod: false,
+            roll: None, option: None, sources: Vec::new(), hidden: None, not: false,
             in_total: false, frac_lead: false, map_mod: false, map_line: false, valdo_void: false, map_kind: None,
             map_extra: false, room_strip: false, any_of: None, oils: Vec::new(), mercenary: None,
-            reminder_text: None, swap_pick: None, origin: None, fold: None, tip: None, item_tip: None,
+            reminder_text: None, origin: None, fold: None, tip: None, item_tip: None,
             cluster_spot: None, cluster_ring: None, families: Vec::new(),
         }
     }

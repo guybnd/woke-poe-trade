@@ -1,4 +1,4 @@
-//! "Exclude it" and "Fractured only" (TypeScript's pseudo-split.ts, second half).
+//! "Leave it out" and the fractured switch (TypeScript's row-search.ts).
 
 use super::Panel;
 use crate::filters::types::*;
@@ -65,7 +65,7 @@ impl Panel<'_> {
         self.edits.before_exclude.insert(id, was);
     }
 
-    pub(super) fn include(&mut self, id: RowId) {
+    fn include(&mut self, id: RowId) {
         let was = self.edits.before_exclude.remove(&id);
         let Some(f) = self.row_mut(id) else { return };
         f.not = false;

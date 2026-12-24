@@ -1,10 +1,9 @@
-//! Harvest swaps and a Chronicle's rooms against today's app. The answers come from
-//! `goldens/price/run.sh chips-poe1` (and `chips-poe2`).
+//! A Chronicle's rooms against today's app. The answers come from
+//! `goldens/price/run.sh chips-poe1`: no PoE 2 item has rooms.
 use woke_price as price;
 #[allow(dead_code)]
 mod saved;
 
-use price::swap::{self, Mode};
 use price::temple::{self, Mine};
 use price::trade::search_body;
 use price::*;
@@ -28,7 +27,6 @@ fn compare(game: Game, name: &str) {
     let public = native.join("../../renderer/public");
     let data = GameData::load(&public, game).expect("game data");
     let tables = Tables::load(&public.join("data"), game).expect("tables");
-    let config: swap::Config = serde_json::from_value(json!({ "on": { "res": true, "maxRes": true, "eleDamage": true, "flatDamage": true, "attribute": true } })).expect("config");
     let (mut seen, mut wrong) = (0, 0);
     for g in saved::lines(&native.join(format!("goldens/price/{name}.ndjson.gz"))) {
         let item = saved::read(&data, &g).expect("item");
@@ -38,7 +36,7 @@ fn compare(game: Game, name: &str) {
             wrong += 1;
             if wrong <= 6 { println!("{} {what}\n  mine  {mine}\n  today {today}", g["id"]) }
         };
-        let mut all = create_presets(&data, &tables, &item, &Options::new("Mirage")).expect("presets");
+        let all = create_presets(&data, &tables, &item, &Options::new("Mirage")).expect("presets");
         let at = all.presets.iter().position(|p| p.id == all.active).expect("active");
         if !g["rooms"].is_null() {
             let mut p = all.presets[at].clone();
@@ -54,14 +52,6 @@ fn compare(game: Game, name: &str) {
             check("ticked", ticked.iter().map(|r| json!(r.name)).collect(), &g["rooms"]["ticked"]);
             check("their search", search_body(&data, &p.filters, &temple::room_stats(&ticked)).expect("body"), &g["rooms"]["search"]);
         }
-        let p = &mut all.presets[at];
-        for s in &mut p.stats { if let FilterOrGroup::Row(f) = s && f.hidden.is_none() { f.disabled = false } }
-        let found = swap::detect(&item, &p.stats, &config);
-        let swaps: Value = found.iter().map(|c| json!({
-            "row": p.stats.iter().position(|s| s.head().id == c.row), "from": c.word(c.from), "to": c.targets.iter().map(|k| c.word(*k)).collect::<Vec<_>>(), "both": c.random_target,
-            "any": c.body(&data, &p.filters, &p.stats, Mode::Any), "one": c.body(&data, &p.filters, &p.stats, Mode::Key(c.targets[0])),
-        })).collect();
-        check("swaps", swaps, &g["swaps"]);
     }
     println!("{name}: {seen} compared, {wrong} differ");
     assert!(wrong == 0 && seen > 0);
@@ -69,5 +59,3 @@ fn compare(game: Game, name: &str) {
 
 #[test]
 fn poe1() { compare(Game::Poe1, "chips-poe1") }
-#[test]
-fn poe2() { compare(Game::Poe2, "chips-poe2") }

@@ -1,8 +1,8 @@
-//! What a click does to an open price check: tick, exclude, split a total, take
-//! a mod off, pick a roll. Nothing here draws or searches.
+//! What a click does to an open price check: tick, leave out, pick a roll.
+//! Nothing here draws or searches.
 //!
 //! [`Panel`] is one open preset for the length of a call. What has to be
-//! remembered between clicks (what a split or an exclude puts back) is in
+//! remembered between clicks (what an exclude puts back) is in
 //! [`Edits`], one for each check, kept by row id.
 
 mod all;
@@ -10,52 +10,36 @@ pub mod base;
 mod exclude;
 pub mod menu;
 pub mod number;
-mod pseudo;
 pub mod rarity;
-mod remove;
 pub mod rolls;
 pub mod runes;
 pub mod scope;
-mod split;
 pub mod tiers;
 pub mod worth;
 
 pub use all::AllState;
 pub use exclude::{can_exclude, fractured_copy, fractured_only_ids, is_fractured_only};
 pub use menu::{Action, Entry, MenuItem};
-pub use split::{HybridPart, bound_at, sole_mod, tier_bound};
 pub use tiers::Tiers;
 
-use crate::Error;
-use crate::filters::stat_filters::Env;
 use crate::filters::types::*;
 use crate::look::order::Shown;
 use crate::look::tiles::pick_fixed;
 use crate::tables::Tables;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+use std::sync::Arc;
 use woke_core::GameData;
-use woke_core::parser::item::{ItemRarity, ParsedItem};
-
-/// How far around a roll a new row searches, in % (today's searchStatRange).
-const SEARCH_RANGE: f64 = 10.0;
+use woke_core::parser::item::ParsedItem;
+use woke_core::parser::mods::ParsedModifier;
 
 type Bounds = (Option<f64>, Option<f64>);
 
 /// What the clicks so far have to put back, for one check.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Edits {
-    /// The first row id not in use.
-    next: u32,
-    /// In the order they were opened.
-    splits: Vec<(RowId, split::Split)>,
-    children: HashSet<RowId>,
-    hybrids: HashMap<RowId, HybridPart>,
     /// What an excluded row searched: its boxes, and whether it was off.
     before_exclude: HashMap<RowId, (Bounds, bool)>,
     before_fractured: HashMap<RowId, Vec<String>>,
-    /// The fractured row behind each total "Change to pseudo" made.
-    as_pseudo: HashMap<RowId, StatFilter>,
-    removed: remove::Removed,
     /// The ticks the box last cleared, by preset.
     cleared: HashMap<&'static str, Vec<RowId>>,
     cleared_lookup: bool,
@@ -66,27 +50,10 @@ pub struct Edits {
 }
 
 impl Edits {
-    pub fn new(presets: &Presets) -> Edits {
-        let ids = presets.presets.iter().flat_map(|p| rows(&p.stats)).map(|f| f.id.0);
-        Edits {
-            next: ids.max().map_or(0, |id| id + 1),
-            splits: Vec::new(),
-            children: HashSet::new(),
-            hybrids: HashMap::new(),
-            before_exclude: HashMap::new(),
-            before_fractured: HashMap::new(),
-            as_pseudo: HashMap::new(),
-            removed: remove::Removed::default(),
-            cleared: HashMap::new(),
-            cleared_lookup: false,
-            picked: Vec::new(),
-            base: HashMap::new(),
-            white: HashMap::new(),
-        }
-    }
     /// For `look::order::layout`.
-    pub fn shown(&self, hidden_too: bool) -> Shown {
-        Shown { hidden_too, children: self.children.clone(), picked: self.picked.clone() }
+    pub fn shown(&self, hidden_too: bool, filters: &ItemFilters) -> Shown {
+        let lookups = lookups_of(filters).collect();
+        Shown { hidden_too, lookups, picker: filters.picker.is_some(), picked: self.picked.clone() }
     }
 }
 
@@ -113,8 +80,10 @@ fn lone(stats: &[FilterOrGroup]) -> impl Iterator<Item = &StatFilter> {
 fn lone_mut(stats: &mut [FilterOrGroup]) -> impl Iterator<Item = &mut StatFilter> {
     stats.iter_mut().filter_map(|s| match s { FilterOrGroup::Row(r) => Some(r), _ => None })
 }
-fn place(stats: &[FilterOrGroup], id: RowId) -> Option<usize> {
-    stats.iter().position(|s| matches!(s, FilterOrGroup::Row(r) if r.id == id))
+
+/// The one mod behind a row, when the row is that mod's alone.
+fn sole_mod(f: &StatFilter) -> Option<&Arc<ParsedModifier>> {
+    match &f.sources[..] { [s] => Some(&s.modifier), _ => None }
 }
 
 /// PoE 2's Mageblood lookup and an item picker each count as one more row: the
@@ -122,6 +91,12 @@ fn place(stats: &[FilterOrGroup], id: RowId) -> Option<usize> {
 fn lookups(filters: &mut ItemFilters) -> impl Iterator<Item = &mut bool> {
     let picker = filters.picker.as_mut().filter(|p| !p.picks.is_empty());
     filters.mageblood.as_mut().map(|m| &mut m.disabled).into_iter().chain(picker.map(|p| &mut p.disabled))
+}
+
+/// The same, for looking only: whether each is on.
+fn lookups_of(filters: &ItemFilters) -> impl Iterator<Item = bool> {
+    let picker = filters.picker.as_ref().filter(|p| !p.picks.is_empty());
+    filters.mageblood.as_ref().map(|m| !m.disabled).into_iter().chain(picker.map(|p| !p.disabled))
 }
 
 /// Keys held during a click.
@@ -153,37 +128,11 @@ impl<'a> Panel<'a> {
         Panel { data, tables, tiers, item, preset: preset.id, filters: &mut preset.filters, stats: &mut preset.stats, edits }
     }
 
-    /// Before another preset opens: its splits are folded, so coming back finds
-    /// it as it was.
-    pub fn leave(&mut self) {
-        while let Some((id, open)) = self.edits.splits.pop() {
-            self.fold(&open);
-            if let Some(total) = self.row_mut(id) { total.disabled = open.was_disabled }
-        }
-        self.edits.children.clear();
-        self.edits.hybrids.clear();
-    }
-
     pub fn row(&self, id: RowId) -> Option<&StatFilter> {
         lone(self.stats).find(|r| r.id == id)
     }
     pub fn row_mut(&mut self, id: RowId) -> Option<&mut StatFilter> {
         lone_mut(self.stats).find(|r| r.id == id)
-    }
-
-    /// Runs what makes rows, giving them ids of their own.
-    fn make<T>(&mut self, f: impl FnOnce(&Env) -> T) -> T {
-        let env = Env::new(self.data, self.tables, self.item, self.edits.next);
-        let made = f(&env);
-        self.edits.next = env.next_id();
-        made
-    }
-    /// For looking only: ids given here are not kept.
-    fn env(&self) -> Env<'_> {
-        Env::new(self.data, self.tables, self.item, self.edits.next)
-    }
-    fn percent(&self) -> f64 {
-        if self.item.rarity == Some(ItemRarity::Normal) { 100.0 } else { SEARCH_RANGE }
     }
 
     pub fn tick(&mut self, id: RowId) {
@@ -212,10 +161,9 @@ impl<'a> Panel<'a> {
         exclude
     }
 
-    /// A click on a row's tick box or its words. On a struck row it puts the mod back.
+    /// A click on a row's tick box or its words.
     pub fn click(&mut self, id: RowId, keys: Keys) {
-        if self.key_click(id, keys) { return }
-        if self.row(id).is_some_and(|r| r.removed_mod) { self.restore_mod(id) } else { self.tick(id) }
+        if !self.key_click(id, keys) { self.tick(id) }
     }
 
     /// A click on a group's row (`at`: its place): opening and closing go with its tick.
@@ -266,32 +214,11 @@ impl<'a> Panel<'a> {
         if let Some(q) = lone_mut(self.stats).find(|f| scope::is_catalyst_quality(f)) { q.disabled = !q.disabled }
     }
 
-    /// Whether a sweep down the tick boxes takes this row along.
-    pub fn can_sweep(&self, id: RowId) -> bool {
-        self.hybrid_part(id).is_none() && !self.is_split(id) && !self.is_child(id)
-    }
-
-    /// Does a menu line's work. `Ok(false)`: nothing to do (a split whose mods
-    /// are all listed already).
-    pub fn run(&mut self, id: RowId, action: &Action) -> Result<bool, Error> {
-        match *action {
+    /// Does a menu line's work.
+    pub fn run(&mut self, id: RowId, action: Action) {
+        match action {
             Action::SearchOnly => self.search_only(id),
-            Action::FracturedOnly(on) => self.set_fractured_only(id, on),
-            Action::FracturedBehind => return self.fractured_behind_split(id),
-            Action::ToPseudo => return self.change_to_pseudo(id),
-            Action::BackToFractured => self.back_to_fractured(id),
-            Action::Remove => self.remove_mod(id),
-            Action::Restore => self.restore_mod(id),
             Action::Exclude => self.toggle_exclude(id),
-            Action::SearchMod => self.search_mod(id)?,
-            Action::Split => return self.toggle_split(id),
-            Action::Bound(v) => if let Some(r) = self.row_mut(id) { menu::set_bound(r, v) },
-            Action::ClearRange => {
-                if let Some(roll) = self.row_mut(id).and_then(|r| r.roll.as_mut()) { (roll.min, roll.max) = (None, None) }
-            }
-            // The window's own: another menu, the clipboard.
-            Action::AllTiers | Action::Copy(_) | Action::PriceAs(_) => {}
         }
-        Ok(true)
     }
 }

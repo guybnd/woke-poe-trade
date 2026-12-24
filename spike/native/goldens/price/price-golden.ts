@@ -355,7 +355,6 @@ function bend (filters: ItemFilters, stats: FilterOrGroup[], how: number): void 
   if (f.searchExact.sub) f.searchExact.sub.disabled = true
   if (f.corrupted) f.corrupted.search = how === 1 ? 'corrupted' : 'any'
   if (f.rarity) f.rarity.value = how === 1 ? 'rare' : 'magic'
-  if (f.foulborn) f.foulborn.only = how === 1 ? true : undefined
   f.trade.offline = how === 1
   f.trade.onlineInLeague = how === 2
   f.trade.merchantOnly = how === 3

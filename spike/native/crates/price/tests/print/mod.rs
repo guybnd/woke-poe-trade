@@ -60,7 +60,7 @@ pub fn filters(f: &ItemFilters) -> Value {
         "fractured": f.fractured.map(|v| json!({ "value": v })),
         "imbuedGem": f.imbued_gem.then(|| json!({ "disabled": true })),
         "mirrored": switch(&f.mirrored), "split": switch(&f.split), "foil": switch(&f.foil),
-        "foulborn": f.foulborn.map(|v| json!({ "value": v.value, "only": v.only })),
+        "foulborn": f.foulborn.map(|v| json!({ "value": v })),
         "vestigial": f.vestigial.map(|v| json!({ "value": v })),
         "influences": f.influences.iter().map(|i| json!({ "value": format!("{:?}", i.value), "disabled": i.disabled })).collect::<Vec<_>>(),
         "quality": numeric(&f.quality), "gemLevel": numeric(&f.gem_level), "mapTier": numeric(&f.map_tier),
@@ -101,7 +101,7 @@ fn row_value(f: &StatFilter) -> Value {
         json!({ "family": k.family, "pick": pick })
     });
     json!({
-        "removedMod": f.removed_mod, "tradeId": f.trade_id, "statRef": f.stat_ref, "text": f.text, "tag": f.tag.as_str(), "oils": f.oils,
+        "tradeId": f.trade_id, "statRef": f.stat_ref, "text": f.text, "tag": f.tag.as_str(), "oils": f.oils,
         "mercenary": f.mercenary.as_ref().map(|m| json!({ "icon": m.icon, "tier": on(m.tier), "maxTier": m.max_tier })),
         "reminderText": f.reminder_text, "sources": sources, "not": f.not, "mapMod": f.map_mod, "mapLine": f.map_line,
         "valdoVoid": f.valdo_void, "mapKind": kind, "mapExtra": f.map_extra, "roomStrip": f.room_strip,

@@ -10,12 +10,10 @@ pub mod odd;
 pub mod gem;
 pub mod hints;
 pub mod maps;
-pub mod swap;
 pub mod tables;
 pub mod temple;
 pub mod trade;
 pub mod unid;
-pub mod unique;
 
 pub use filters::types::*;
 pub use filters::{Options, create_presets};
