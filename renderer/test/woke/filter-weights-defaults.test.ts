@@ -11,12 +11,12 @@ afterEach(() => { lootGame.value = 'poe1' })
 
 // As a config file holds it.
 const saved = (w: WeightSettings): WeightSettings => JSON.parse(JSON.stringify(w))
-const noSocket = (w: WeightSettings) => ({ ...w, always: [], look: { ...w.look, border: w.look.border.filter(k => k !== 'xsock') } })
+const noSocket = (w: WeightSettings) => ({ ...w, always: w.always.filter(k => k !== 'xsock'), look: { ...w.look, border: w.look.border.filter(k => k !== 'xsock') } })
 
 describe.each(['poe1', 'poe2'] as const)('gear weights Defaults, %s', (game) => {
   it('is not offered on a fresh profile, saved or not', () => {
     lootGame.value = game
-    expect(defaultWeights().always).toEqual(['xsock'])
+    expect(defaultWeights().always).toEqual(['xsock', 'x1', 'x2'])
     for (const w of [defaultWeights(), normalizeWeights(undefined), normalizeWeights(saved(defaultWeights()))]) expect(weightsChanged(w)).toBe(false)
   })
 
@@ -78,13 +78,13 @@ describe('Extra socket unpinned (by hand, or by the old Defaults)', () => {
     expect(w.always).toEqual([])
     expect(weightsChanged(w)).toBe(true)
     resetWeights(w)
-    expect(w.always).toEqual(['xsock'])
+    expect(w.always).toEqual(['xsock', 'x1', 'x2'])
     expect(weightsChanged(w)).toBe(false)
   })
 
   it('PoE 1 has no such row, so nothing is offered', () => {
     lootGame.value = 'poe1'
-    expect(weightsChanged(normalizeWeights(saved({ ...defaultWeights(), always: [] })))).toBe(false)
+    expect(weightsChanged(normalizeWeights(saved({ ...defaultWeights(), always: ['x1', 'x2'] })))).toBe(false)
     // An older copy taken back, from before the row was there.
     expect(weightsChanged(normalizeWeights({ ...noSocket(defaultWeights()), v: 9 }, { restored: true }))).toBe(false)
   })

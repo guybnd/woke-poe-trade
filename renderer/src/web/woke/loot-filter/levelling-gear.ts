@@ -305,24 +305,30 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   // Worked out only when something hides: before the item data loads,
   // reading every base would leave baseInfo remembering them as unknown.
   let spared: string[] | null = null
-  const spareConds = (conds: FilterCondition[]): FilterCondition[] => {
+  let inOthers: string[] = []
+  const spareNames = (conds: FilterCondition[]): { spare: string[], show: string[] } => {
     if (!spared) {
       const special = baseRankTable()
       // Enshrouded bases (special-gear.ts's list), PoE 1's.
       const all = [...special.x1, ...special.x2, ...(poe1 ? ['Enshrouded Body Armour', 'Enshrouded Boots', 'Enshrouded Gloves', 'Enshrouded Helmet', 'Enshrouded Quiver', 'Enshrouded Shield'] : [])]
       // `BaseType !=` is a substring test: a name inside other bases' names
-      // ("Ring") would spare every ring, so it's left out.
+      // ("Ring", or "Ornate Ringmail" in "Runemastered Ornate Ringmail") would
+      // spare those too, so it gets a rule of its own above the hide instead.
       const plainBases = allGearBases()
-      spared = all.filter(n => !plainBases.some(b => b !== n && b.includes(n)))
+      inOthers = all.filter(n => plainBases.some(b => b !== n && b.includes(n)))
+      spared = all.filter(n => !inOthers.includes(n))
     }
     // Only the names this block could take (its classes, bases that drop by
     // its last area level): the list goes on every hidden block.
     const classes = conds.find(x => x.key === 'Class')?.values
     const upTo = Number(conds.find(x => x.key === 'AreaLevel' && x.op === '<=')?.values[0] ?? L)
-    const names = spared.filter(n => {
+    const fits = (n: string) => {
       const i = baseInfo(n)
       return (!classes || (i.cls != null && classes.includes(i.cls))) && (i.dropLevel ?? 0) <= upTo
-    })
+    }
+    return { spare: spared.filter(fits), show: inOthers.filter(fits) }
+  }
+  const spareConds = (names: string[]): FilterCondition[] => {
     // Fractured, synthesised and mirrored items and influenced ones: the
     // rules below judge them. PoE 2 has only mirrored of those.
     const kept = names.length ? [cond('BaseType', '!=', names)] : []
@@ -332,8 +338,12 @@ export function levellingGearBlocks (cfg: CurrencySettings, weapons: Presets['we
   // `myRare`: a rare of your build, kept at least through the tuning's lvMyRaresUntil.
   const push = (conds: FilterCondition[] | null, step: CStep, note: string, rgb: readonly number[], actions?: FilterAction[], myRare = false) => {
     const until = Math.max(tuning().lvStepUntil[step] ?? 6, myRare ? tuning().lvMyRaresUntil : -1)
-    if (step > 0 && level != null && level > until) put(conds && [...conds, ...spareConds(conds)], 0, `${note} (hidden past ${LEVEL_NAMES[Math.min(6, until)]})`, rgb)
-    else put(conds, step, note, rgb, actions)
+    if (step > 0 && level != null && level > until) {
+      if (!conds) return
+      const { spare, show } = spareNames(conds)
+      if (show.length) put([...conds, cond('BaseType', '==', show)], step, `${note}, exotic`, rgb, actions)
+      put([...conds, ...spareConds(spare)], 0, `${note} (hidden past ${LEVEL_NAMES[Math.min(6, until)]})`, rgb)
+    } else put(conds, step, note, rgb, actions)
   }
   const byRarity = (conds: FilterCondition[] | null, rarities: string[], step: CStep, note: string, extra: FilterCondition[]) => {
     for (const r of rarities) push(conds && [...conds, cond('Rarity', '', [r]), ...extra], step, note, RARITY_RGB[r])

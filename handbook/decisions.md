@@ -92,6 +92,8 @@ Levels: 0 Soft, 1 Regular, 2 Semi-strict, 3 Strict, 4 Very strict, 5 Uber strict
 
 - Every class and section has a forced-show option (Off / Weighted / Always), switchable per item from Alt+F.
 - League items that drop once from an encounter the player chose default to Always (Chronicles, Viscera, Reliquary keys, Inscribed Ultimatums, Mercenary warrants, Expedition logbooks).
+- Breach Rings and every exotic base always show, at every Strictness and in every rarity, in both games: they only drop where the player went looking for them (2026-12-24, replaces "up to Very strict"). The exotic bases are the x1 and x2 lists in `base-ranks.json` (PoE 1) and `base-ranks2.json` (PoE 2).
+- PoE 2 gear bases take the reference filter's newest ranks (2026-12-24). Rings, belts and amulets keep our own.
 - The **Classic** palette is the default: classic in-game ladders per class. The top step keeps the iconic red text and red border on white.
 - Label text colour always shows item rarity, the same way in every section.
 - One minimap icon shape per class: Square maps, Circle currency, Cross gold, UpsideDownHouse fragments, Moon cards, Hexagon gear, Raindrop flasks and tinctures.

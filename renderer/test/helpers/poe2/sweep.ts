@@ -29,7 +29,7 @@ export function sweepSamples (lists: Lists2): Sample2[] {
         out.push({
           key: `gear|${base}|${s.rarity}|${s.ilvl}`,
           label: base,
-          facts: facts2({ name: base, baseType: base, itemClass: cls, rarity: s.rarity, itemLevel: s.ilvl, identified: false, corrupted: false, quality: 0, socketCount: 0 })
+          facts: facts2({ name: base, baseType: base, itemClass: cls, rarity: s.rarity, itemLevel: s.ilvl, identified: false, corrupted: false, mirrored: false, unidentifiedItemTier: s.rarity === 'Normal' ? 0 : 1, quality: 0, socketCount: 0 })
         })
       }
     }
