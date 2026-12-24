@@ -670,6 +670,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("frame-look", false, armour.clone(), Site::Listed, "Covens", &["look"]), ("frame-look-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["look"]),
         ("frame-league", false, armour.clone(), Site::Listed, "Hardcore Covens of the Long Name", &["league"]), ("frame-league-poe2", true, poe2_rare.clone(), Site::Listed, "Conquerors of Wraeclast", &["league"]),
         ("frame-allowance", false, armour.clone(), Site::Half, "Covens", &["search", "allowance"]), ("frame-allowance-poe2", true, poe2_rare.clone(), Site::Locked, "Forbidden Rites", &["search", "allowance"]),
+        ("frame-sync-half", true, poe2_rare.clone(), Site::Half, "Forbidden Rites", &["search", "allowance"]), ("frame-sync-locked", true, poe2_rare.clone(), Site::Locked, "Forbidden Rites", &["search"]),
         ("frame-offer", false, armour.clone(), Site::Listed, "Standard", &["offer"]), ("frame-stale", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["stale"]),
         ("frame-failed", false, armour.clone(), Site::Listed, "", &["failed"]), ("frame-loading", true, poe2_rare.clone(), Site::Listed, "", &["loading"]),
         ("frame-tour-mods", false, armour.clone(), Site::Listed, "Covens", &["search", "tour"]), ("frame-tour-listings", false, armour, Site::Listed, "Covens", &["search", "tour", "later:next"]),
@@ -718,6 +719,21 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             };
             let presets = create_presets(&shop.data, &kit.tables, &item, &Options::new(league)).unwrap();
             let panel = cx.new(|cx| Panel::new(kit, Check { item: Arc::new(item), presets }, league.into(), cx).with_unid(cx).with_market(market).with_prices(sources, cx));
+            if name.starts_with("frame-sync") {
+                // Every tool's calls, as crates/background tells them.
+                let locked = site == Site::Locked;
+                let count = |s: u32, f: u32| json!({ "searches": s, "fetches": f });
+                let all = json!({ "at": 100_000, "fetch": null, "search": { "readAt": 96_000, "blockedUntil": locked.then_some(142_000), "fullest": { "hits": 16, "max": 20, "period": 60 } },
+                    "usage": [{ "period": 60, "byTool": { "price-check": count(6, 9), "stash-sync": count(9, 12), "other": count(1, 0) },
+                        "byType": [{ "tool": "stash-sync", "key": "gem", "searches": 7, "fetches": 9 }, { "tool": "price-check", "key": "Rare belts", "searches": 6, "fetches": 9 }, { "tool": "stash-sync", "key": "card", "searches": 2, "fetches": 3 }] }] });
+                let ask: woke_panel::allowance::Ask = Arc::new(move |op, _| Some(match op {
+                    "trade-allowance" => all.clone(),
+                    "poe2-sync-exclusions" => json!({ "excluded": ["card"], "options": [{ "key": "gem", "label": "Skill gems" }, { "key": "card", "label": "Divination cards" }] }),
+                    "poe2-stash-sync-pause" => json!({ "pausedUntil": null }),
+                    _ => json!({}),
+                }));
+                panel.update(cx, |p, _| p.frame.ask_with(ask));
+            }
             panel.update(cx, |p, cx| { if !name.starts_with("unid") && name != "warrant" { p.begin(cx) } for s in steps.iter().filter(|s| !s.starts_with("later:")) { p.show(s, w, cx) } });
             let (p, win) = (panel.clone(), w.window_handle());
             cx.spawn(async move |cx| {

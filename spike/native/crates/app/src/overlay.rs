@@ -1084,6 +1084,7 @@ impl Overlay {
                 this.keep_unit(*unit, cx)
             }
             PanelEvent::Tick(row, choice) => this.keep_tick(row, *choice, cx),
+            PanelEvent::Size(font) => this.size_check(*font, cx),
             PanelEvent::Close => this.shut(cx),
             PanelEvent::Craft { text, at } => this.craft(text, *at, cx),
             // `hear` has the window it needs.
@@ -1231,6 +1232,12 @@ impl Overlay {
         events
     }
 
+    /// The app's own calls, for the trade allowance under a check.
+    fn host_ask(&self) -> woke_panel::allowance::Ask {
+        let host = self.host.clone();
+        Arc::new(move |op, args| host.ask(op, args).and_then(Result::ok).and_then(|a| serde_json::from_str(&a).ok()))
+    }
+
     /// The window for the item in `self.text`. `live`: searches at once; none: not even by itself.
     /// `stays`: opened to be used, not only while the key is held.
     fn make_view(&self, made: Result<Check, String>, live: Option<bool>, stays: bool, cx: &mut Context<Self>) -> Option<View> {
@@ -1241,14 +1248,17 @@ impl Overlay {
             Ok(c) if !league.is_empty() => c,
             other => {
                 let (error, sources) = (other.err(), market.as_ref().map(|m| m.1.clone()));
+                let ask = self.host_ask();
                 let odd = cx.new(|cx| {
                     let mut odd = Odd::new(kit, &self.text, error.as_deref(), league, market.map(|m| m.0), sources.as_ref(), cx);
+                    odd.frame.ask_with(ask);
                     odd.set_pinned(pinned, cx);
                     odd
                 });
                 return Some(View::Odd(odd));
             }
         };
+        let ask = self.host_ask();
         // The picture under the mouse at the key press, for which unique an unidentified one is.
         let host = self.host.clone();
         let art: woke_panel::ArtLook = Arc::new(move |args| host.ask("unid-art-guess", &args).and_then(Result::ok).and_then(|a| serde_json::from_str(&a).ok()).unwrap_or_default());
@@ -1257,6 +1267,7 @@ impl Overlay {
             let mut panel = Panel::new(kit, check, league, cx).with_web(web).with_art(art).with_unid(cx);
             panel = links.add(panel, cx);
             if let Some((m, s)) = market { panel = panel.with_market(m).with_prices(s, cx) }
+            panel.frame.ask_with(ask);
             panel.set_pinned(pinned, cx);
             panel.stays_open(stays);
             match live { Some(true) => panel.search(false, false, cx), Some(false) => panel.begin(cx), None => {} }

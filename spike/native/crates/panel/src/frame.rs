@@ -1,18 +1,17 @@
 //! The window's own parts, whatever it shows: stone, frame and title bar, its
 //! drag and resize edges, the look and league menus, the league list's notes,
-//! and the trade allowance bar.
+//! and the trade allowance bar's place.
 use super::PanelEvent;
+use super::allowance::{Meter, bar as allowance_bar};
 use gpui::{
-    AnyElement, Bounds, Context, CursorStyle, Div, EventEmitter, MouseButton, MouseDownEvent, PathBuilder, Pixels, Point, Rgba, ScrollHandle, SharedString, Task, TextRun, Window,
+    AnyElement, Bounds, Context, CursorStyle, Div, EventEmitter, MouseButton, MouseDownEvent, PathBuilder, Pixels, Point, Rgba, ScrollHandle, SharedString, TextRun, Window,
     anchored, bounds, canvas, deferred, div, point, prelude::*, px, relative, size,
 };
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 use woke_net::Client;
-use woke_net::trade::allowance::{Card, Kind, Level, period_label, short_wait};
 use woke_net::trade::leagues::short_name;
 use woke_ui::art::{self, Set};
 use woke_ui::theme::*;
@@ -23,6 +22,10 @@ pub const WIDTH: f32 = 482.;
 pub(crate) const TITLE: f32 = 40.;
 /// Between the window's edge and what's in it: the border, the frame, then the padding.
 pub(crate) const SIDES: f32 = 2. * (1. + 11. + 16.);
+
+/// The smallest and biggest text size of "Price check window size".
+const FONT: (f64, f64) = (10., 32.);
+pub(crate) fn sized(font: f64, by: f64) -> f64 { (font + by).clamp(FONT.0, FONT.1) }
 
 /// What a mouse button went down on, to drag.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -66,9 +69,9 @@ pub struct Frame {
     open: Option<Open>,
     /// Where the window was last drawn.
     pub at: Rc<Cell<Bounds<Pixels>>>,
-    allowance_at: Rc<Cell<Bounds<Pixels>>>,
-    allowance_open: bool,
-    tick: Option<Task<()>>,
+    pub(crate) meter: Meter,
+    /// Settings' "Price check window size": the text size, 16 for 100%.
+    pub font: f64,
 }
 
 /// The look picked for each game, read once.
@@ -87,10 +90,13 @@ impl Frame {
     pub fn new(poe2: bool, kept: &Path) -> Frame {
         Frame {
             width: WIDTH, tall: None, moved: false, dragged: false, banner: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, look: look(poe2, kept), poe2, kept: kept.into(), open: None,
-            at: Rc::default(), allowance_at: Rc::default(), allowance_open: false, tick: None,
+            at: Rc::default(), meter: Meter::default(), font: 16.,
         }
     }
     pub fn look(&self) -> Set { self.look }
+    pub(crate) fn is_poe2(&self) -> bool { self.poe2 }
+    /// The app's own calls, for the trade allowance.
+    pub fn ask_with(&mut self, ask: super::allowance::Ask) { self.meter.ask_with(ask) }
     /// The width left for what's in the window.
     pub fn inner(&self) -> f32 { self.width - SIDES }
     fn pick_look(&mut self, set: Set) {
@@ -106,7 +112,7 @@ impl Frame {
         match step {
             "look" => self.open = Some(Open::Look),
             "league" => self.open = Some(Open::League),
-            "allowance" => self.allowance_open = true,
+            "allowance" => self.meter.show(),
             "wide" => (self.width, self.tall, self.moved) = (640., Some(700.), true),
             "moved" => (self.tall, self.moved) = (Some(700.), true),
             "craft" => self.craft = Some("Craft this item: try currency on it (Alt + C on an item in game)".into()),
@@ -201,7 +207,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
             .when(moved, |d| d.child(bar_button("dock", '\u{f0db}', false).tooltip(tip("Back to the side of the screen")).on_click(cx.listener(|_, _, _, cx| cx.emit(PanelEvent::Dock)))))
             .children(left))
         .child(div().absolute().top(px(6.)).right(px(76.)).flex().items_center().gap(px(4.)).occlude().children(right)
-            .child(bar_button("look", '\u{f53f}', open == Some(Open::Look)).tooltip(tip("Look and filter layout")).on_click(cx.listener(|this, _, _, cx| {
+            .child(bar_button("look", '\u{f53f}', open == Some(Open::Look)).tooltip(tip("Look and size")).on_click(cx.listener(|this, _, _, cx| {
                 let f = this.frame();
                 f.open = if f.open == Some(Open::Look) { None } else { Some(Open::Look) };
                 cx.notify();
@@ -259,8 +265,21 @@ fn look_menu<T: Framed>(f: &Frame, cx: &mut Context<T>) -> Option<AnyElement> {
     let looks = div().flex().gap(px(8.))
         .child(one(Set::Poe1, "PoE 1", "The default UI theme of Path of Exile 1", 0x1a130a, 0xc8a25a, cx))
         .child(one(Set::Poe2, "PoE 2", "The default UI theme of Path of Exile 2", 0x15110d, 0xb8b0a0, cx));
+    let step = |id: &'static str, sign: char, help: &'static str, by: f64, cx: &mut Context<T>| {
+        let to = sized(f.font, by);
+        let can = to != f.font;
+        div().id(id).size(px(26.)).flex_none().flex().items_center().justify_center().border_1().border_color(LINE_STRONG).rounded(px(3.)).tooltip(tip(help))
+            .map(|d| if can { d.cursor_pointer().hover(|s| s.border_color(ACCENT).text_color(ACCENT)) } else { d.opacity(0.4) }).child(icon(sign, XS))
+            .when(can, |d| d.on_click(cx.listener(move |this, _, _, cx| { this.frame().font = to; cx.emit(PanelEvent::Size(to)); cx.notify() })))
+    };
+    let sizes = div().flex().items_center().gap(px(6.))
+        .child(step("size-smaller", '\u{f068}', "Smaller", -1., cx))
+        .child(div().min_w(px(42.)).text_center().text_size(MD).child(format!("{}%", (f.font / 16. * 100.).round())))
+        .child(step("size-bigger", '\u{2b}', "Bigger", 1., cx))
+        .child(div().flex_1().min_w_0().text_size(XS).text_color(FAINT).child("This window, map check and Settings. UI size (toolbar menu, Settings) sizes all the panels too."));
     let body = div().w(px(300.)).px(px(10.)).pt(px(8.)).pb(px(10.)).flex().flex_col().gap(px(6.)).num(SM).line_height(relative(1.3))
         .child(div().text_color(DIM).child("Look")).child(looks)
+        .child(div().text_color(DIM).child("Size")).child(sizes)
         .child(div().text_size(XS).text_color(FAINT).child("The look changes every panel, not just the price check."));
     Some(popup("look-menu", b.origin + point(b.size.width - px(34.), px(34.)), gpui::Anchor::TopRight, body, cx))
 }
@@ -308,106 +327,4 @@ fn banner<T: Framed>(f: &Frame, cx: &mut Context<T>) -> Option<Div> {
         ]),
     };
     Some(made.mx(px(16.)).mt(px(8.)))
-}
-
-// ---- the trade allowance ----
-
-fn tone(level: Level) -> Rgba { match level { Level::Ok => DIM, Level::Warn => WARN, Level::Bad => DOWN } }
-fn track(share: f64, high: f32, fill: Rgba) -> Div {
-    div().h(px(high)).flex_1().min_w(px(48.)).bg(LINE).rounded(px(2.)).overflow_hidden().child(div().h_full().w(relative(share.clamp(0., 1.) as f32)).bg(fill))
-}
-
-/// Under the check, once half of the trade site's allowance is used.
-fn allowance_bar<T: Framed>(f: &mut Frame, cx: &mut Context<T>) -> Option<AnyElement> {
-    let client = f.client.clone()?;
-    // Counts run out by themselves: looked at again every 5 seconds while drawn.
-    if f.tick.is_none() {
-        f.tick = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(5)).await;
-            let _ = this.update(cx, |this: &mut T, cx| { this.frame().tick = None; cx.notify() });
-        }));
-    }
-    let (kind, share, level, words) = client.allowance().bar()?;
-    let at = f.allowance_at.clone();
-    let card = f.allowance_open.then(|| client.allowance_card(kind)).flatten().map(|card| {
-        let b = f.allowance_at.get();
-        deferred(anchored().position(b.origin + point(px(10.), px(-6.))).anchor(gpui::Anchor::BottomLeft).snap_to_window_with_margin(px(8.)).child(allowance_card(&card, &client, f.poe2))).with_priority(9)
-    });
-    Some(div().id("allowance").relative().flex_none().flex().items_center().gap(px(8.)).px(px(10.)).pt(px(2.)).pb(px(3.)).border_t_1().border_color(LINE).num(XS)
-        .child(canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().top_0().left_0().size_full())
-        .on_hover(cx.listener(|this, on: &bool, _, cx| { this.frame().allowance_open = *on; cx.notify() }))
-        .child(div().text_color(DIM).whitespace_nowrap().child("TRADE ALLOWANCE")).child(track(share, 4., tone(level)))
-        .child(div().whitespace_nowrap().text_color(tone(level)).child(words)).children(card).into_any_element())
-}
-
-fn ring(share: f64, tone: Rgba) -> impl IntoElement {
-    canvas(|_, _, _| (), move |b, _, w, _| {
-        let (mid, r) = (b.center(), b.size.width * 0.375);
-        for (share, colour) in [(1., LINE), (share.clamp(0., 1.), tone)] {
-            let steps = (share * 48.).ceil() as usize;
-            if steps == 0 { continue }
-            let mut p = PathBuilder::stroke(b.size.width * 0.15);
-            for i in 0..=steps {
-                let turn = (i as f64 / steps as f64 * share * std::f64::consts::TAU - std::f64::consts::FRAC_PI_2) as f32;
-                let to = point(mid.x + r * turn.cos(), mid.y + r * turn.sin());
-                if i == 0 { p.move_to(to) } else { p.line_to(to) }
-            }
-            if let Ok(p) = p.build() { w.paint_path(p, gpui::Hsla::from(colour)) }
-        }
-    }).size(px(18.)).flex_none()
-}
-
-fn type_colour(about: &str) -> Rgba {
-    match about {
-        a if a.starts_with('=') => UNIQUE,
-        a if a.starts_with("Rare ") => RARE,
-        a if a.starts_with("Magic ") => MAGIC,
-        "Skill gems" => GEM,
-        "Divination cards" => DIVINATION,
-        "Currency" => CURRENCY,
-        _ => FG,
-    }
-}
-
-/// Which window is fullest, and what used it.
-fn allowance_card(card: &Card, client: &Client, poe2: bool) -> Div {
-    let (tone, period) = (tone(card.level), period_label(card.window.period));
-    let share = if card.blocked_for > 0. { 1. } else { card.window.share() };
-    let number = |n: usize| div().w(px(23.)).flex_none().flex().justify_end().child(n.to_string());
-    let sub = |s: String| div().mt(px(4.)).text_size(XS).text_color(DIM).child(s.to_uppercase());
-    let chip = |tone: Rgba, sign: char, words: String| div().mt(px(2.)).flex().child(div().flex().items_center().gap(px(4.)).px(px(7.)).h(px(20.)).text_size(XS).text_color(tone)
-        .border_1().border_color(mix(tone, 0.45)).bg(mix(tone, 0.1)).rounded(px(2.)).child(icon(sign, px(10.))).child(words));
-    let most = card.types.iter().map(|t| t.1).max().unwrap_or(1).max(1);
-    let num = woke_net::client::number_text;
-    div().min_w(px(219.)).max_w(px(320.)).w(px(300.)).px(px(10.)).py(px(8.)).flex().flex_col().gap(px(4.)).num(SM).text_color(FG)
-        .bg(TIP_BG).border_1().border_color(FRAME).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
-        .child(div().flex().items_center().gap(px(6.)).pb(px(4.)).mb(px(2.)).border_b_1().border_color(LINE).child(ring(share, tone))
-            .child(div().label(SM).child(card.kind.label())).child(div().bold().text_color(if card.level == Level::Ok { FG } else { tone }).child(format!("{}/{}", num(card.window.hits), num(card.window.max))))
-            .child(div().text_color(DIM).child(format!("in {period}"))).child(div().flex_1())
-            .when(card.blocked_for <= 0. && card.clears_in > 0., |d| d.child(div().flex().items_center().gap(px(3.)).text_size(XS).text_color(DIM).child(icon('\u{f017}', px(10.))).child(short_wait(card.clears_in))))
-            .child(div().text_size(XS).text_color(DIM).child(if poe2 { "PoE 2" } else { "PoE 1" })))
-        .child(div().flex().items_center().gap(px(6.)).child(div().w(px(12.)).flex_none().text_color(DIM).child(icon('\u{f688}', px(11.)))).child(div().w(px(80.)).flex_none().child("Price check"))
-            .child(track(if card.total > 0 { 1. } else { 0. }, 5., ACCENT)).child(number(card.total)))
-        .when(!card.types.is_empty(), |d| d.child(sub(format!("{} by item type", card.kind.label()))).children(card.types.iter().map(|(about, n)| {
-            div().flex().items_center().gap(px(6.)).child(div().w(px(104.)).flex_none().truncate().text_color(type_colour(about)).child(about.trim_start_matches('=').to_string()))
-                .child(track(*n as f64 / most as f64, 5., ACCENT)).child(number(*n)).child(div().w(px(56.)).flex_none().text_size(XS).text_color(DIM).flex().justify_end().child("price check"))
-        })))
-        .when(card.blocked_for > 0., |d| d.child(chip(DOWN, '\u{f023}', format!("locked {}", short_wait(card.blocked_for)))))
-        .children(card.advice.as_ref().map(|(short, _)| chip(WARN, '\u{f071}', short.clone())))
-        .child(sub("Trade site rules".into()))
-        .children(client.rules().into_iter().map(|(label, rules)| div().flex().gap(px(6.)).text_size(XS).child(div().w(px(69.)).flex_none().text_color(DIM).child(label))
-            .child(rules.iter().map(|(used, max, sec)| format!("{used}/{} in {}s", num(*max), num(*sec))).collect::<Vec<_>>().join(" \u{b7} "))))
-}
-
-/// Under the price check's "Retry after" error: which limit ran out.
-pub(crate) fn lock_why(client: &Client) -> Option<String> {
-    let kind = client.allowance().worst()?;
-    let card = client.allowance_card(kind)?;
-    let num = woke_net::client::number_text;
-    let head = format!("{} {} in {} (limit {})", num(card.window.hits), kind.unit(card.window.hits as usize), period_label(card.window.period), num(card.window.max));
-    Some(match (card.total, kind) {
-        (0, _) => format!("{head}."),
-        (n, Kind::Search) => format!("{head}: {n} price {}.", if n == 1 { "check" } else { "checks" }),
-        (n, Kind::Fetch) => format!("{head}: {n} by price check."),
-    })
 }

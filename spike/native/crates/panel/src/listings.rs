@@ -918,6 +918,10 @@ impl Panel {
     fn notice(&self) -> gpui::Div {
         div().flex().flex_wrap().items_center().gap(px(8.)).px(px(8.)).py(px(6.)).num(SM).bg(Rgba { a: 0.07, ..INFO }).border_t_1().border_dashed().border_color(LINE)
     }
+    /// Its words wrap at the window's edge.
+    fn notice_of(&self, words: impl Into<SharedString>) -> gpui::Div {
+        self.notice().child(div().max_w_full().child(words.into()))
+    }
     fn any_rarity(&mut self, cx: &mut Context<Self>) {
         if let Some(r) = &mut self.preset_mut().filters.rarity { (r.value, r.disabled) = ("nonunique".into(), false) }
         self.search(false, false, cx);
@@ -970,11 +974,11 @@ impl Panel {
         let t = &l.table;
         let v = &t.view;
         let link = |cx: &mut Context<Self>| self.small("browser", false).tooltip(tip("Open this search on the trade site")).child("Browser").on_click(cx.listener(|this, _, _, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }));
-        let why = |limited: bool| self.market.as_ref().filter(|_| limited).and_then(|m| super::frame::lock_why(&m.client));
+        let why = |limited: bool, cx: &mut Context<Self>| if limited { super::allowance::why(&self.frame, cx) } else { None };
         if let Some(e) = &v.error {
             return Some(div().mt(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
                 .child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(e))
-                .children(why(wait_named(e).is_some()))
+                .children(why(wait_named(e).is_some(), cx))
                 .child(div().flex().gap(px(6.)).child(self.small("retry", false).child("Retry").on_click(cx.listener(|this, _, _, cx| this.search(false, false, cx)))).child(link(cx)))
                 .into_any_element());
         }
@@ -996,7 +1000,7 @@ impl Panel {
                     .when(v.limit_old, |d| d.child(div().id("wait-old").text_size(XS).text_color(FAINT).child("last search")
                         .tooltip(tip("These listings are from your last search of this item. The new search runs when the wait ends.")))).child(div().flex_1()).child(link(cx)))
                 .child(div().h(px(3.)).bg(BEVEL).child(div().h_full().bg(WARN).w(gpui::relative((left.as_secs_f32() / all.as_secs_f32().max(1.)).min(1.)))))
-                .children(why(true).map(|w| div().text_size(XS).text_color(DIM).child(w)))
+                .children(why(true, cx).map(|w| w.text_size(XS).text_color(DIM)))
         });
         let (failed, held) = (l.more_failed().map(str::to_owned), l.more_wait());
         let more = v.result.is_some() && !old && !loading && (l.loading_more || (!v.fetching && (!t.lines.is_empty() || failed.is_some()) && (v.more_pages || v.source_capped)));
@@ -1011,31 +1015,31 @@ impl Panel {
             } else {
                 d.children((0..t.lines.len()).map(|i| self.listing_line(l, i, cx)))
             })
-            .when(no_coin, |d| d.child(self.notice().child(format!("No listings priced in {} among the {} loaded.", l.coins.what(), t.loaded))))
+            .when(no_coin, |d| d.child(self.notice_of(format!("No listings priced in {} among the {} loaded.", l.coins.what(), t.loaded))))
             .when(settled && !old && total == Some(0.) && whites.is_none(), |d| d.child(self.notice()
                 .child(if merchant { "No listings from Merchant sellers." } else { "No listings." })
                 .when(merchant, |d| d.child(everyone(cx)))))
             .when_some(whites, |d, n| {
                 let base = &self.item.info.name;
-                d.child(self.notice().child(if n == 0. { format!("No white {base} listed{}.", if merchant { " by Merchant sellers" } else { "" }) } else { format!("Only {n} white {base} listed.") })
+                d.child(self.notice_of(if n == 0. { format!("No white {base} listed{}.", if merchant { " by Merchant sellers" } else { "" }) } else { format!("Only {n} white {base} listed.") })
                     .child(div().id("any-rarity").text_color(ACCENT).cursor_pointer().tooltip(tip("Set the rarity chip to Any and search again: magic and rare copies of this base too, which may carry mods."))
                         .child("Search any rarity").on_click(cx.listener(|this, _, _, cx| this.any_rarity(cx))))
                     .when(merchant && n == 0., |d| d.child(everyone(cx))))
             })
             .when(settled && t.hidden > 0 && self.matched().is_none() && t.loaded - t.hidden < SHORT_LIST, |d| {
                 let fit = t.loaded - t.hidden;
-                d.child(self.notice().child(format!("{} of the {} loaded {} no mod you skip{}", if fit > 0 { format!("Only {fit}") } else { "None".into() }, t.loaded,
+                d.child(self.notice_of(format!("{} of the {} loaded {} no mod you skip{}", if fit > 0 { format!("Only {fit}") } else { "None".into() }, t.loaded,
                     if fit == 1 { "listing has" } else { "listings have" }, if self.floor().is_some() { ". Pricier loads more." } else { "." })))
             })
             .when(l.keep && settled, |d| {
                 let all = total.is_some_and(|n| t.loaded as f64 >= n);
-                d.child(self.notice().child(format!("The trade site can't search for this mod, so Keep only filters the listings already loaded: {} of the {} {} {} it.{}",
+                d.child(self.notice_of(format!("The trade site can't search for this mod, so Keep only filters the listings already loaded: {} of the {} {} {} it.{}",
                     if t.keeps > 0 { t.keeps.to_string() } else { "none".into() }, t.loaded, if all { "listings the search found" } else { "loaded" }, if t.keeps == 1 { "has" } else { "have" },
                     if self.floor().is_some() { " Pricier loads more." } else { "" })).children(l.said(Spot::Keep).map(|n| n.ml(px(0.)))))
             })
             .when_some(short, |d, (fit, loaded, total)| {
                 let all = loaded as f64 >= total;
-                d.child(self.notice().child(format!("{} of the {loaded} {} fit{}.", if fit > 0 { format!("Only {fit}") } else { "None".into() },
+                d.child(self.notice_of(format!("{} of the {loaded} {} fit{}.", if fit > 0 { format!("Only {fit}") } else { "None".into() },
                     if all { "listings the search found" } else { "loaded" }, if all { ": searching again finds no more" } else { "" }))
                     .when(!all, |d| d.child(div().text_color(ACCENT).child("Search for these filters ↑"))))
             })

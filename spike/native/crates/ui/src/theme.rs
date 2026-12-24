@@ -73,7 +73,8 @@ pub const NUM: &str = "Inter";
 pub const BODY: &str = "Fontin";
 pub const LABEL: &str = "Fontin SmallCaps";
 // Windows goes by the font's own name, Linux (pictures only) by its family.
-const OUTLINE_ICONS: &str = if cfg!(windows) { "Font Awesome 6 Free Regular" } else { "Font Awesome 6 Free" };
+/// Windows drops "Regular" from a family's name, so the outline signs go by the plain one everywhere.
+const OUTLINE_ICONS: &str = "Font Awesome 6 Free";
 pub const ICONS: &str = if cfg!(windows) { "Font Awesome 6 Free Solid" } else { "Font Awesome 6 Free" };
 
 static TABULAR: LazyLock<FontFeatures> = LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".into(), 1)])));

@@ -1,6 +1,7 @@
 //! The price check window's content: what the item is, its numbers and mods to
 //! search by, and the listings. Holds the open check and changes it in place.
 mod add;
+pub mod allowance;
 pub mod bulk_table;
 pub mod by_name;
 mod cards;
@@ -114,6 +115,8 @@ pub enum PanelEvent {
     Tick(Box<StatFilter>, Option<bool>),
     /// "Prices in" was picked. To be saved.
     Unit(woke_net::prices::units::PriceUnit),
+    /// A new "Price check window size", as its text size. To be saved.
+    Size(f64),
     /// Open Craft on this item's text.
     Craft { text: String, at: Point<Pixels> },
 }
