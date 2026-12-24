@@ -74,7 +74,7 @@ impl Overlay {
         let m = e.keystroke.modifiers;
         // With Shift it is a redo.
         if e.keystroke.key == "z" && m.control && !m.shift && !m.alt {
-            return self.press_undo(cx) || self.active && !self.hidden && (self.play.icons.update(cx, |p, cx| p.undo_note(cx)) || self.dock.update(cx, |d, cx| d.undo_note(cx)))
+            return self.press_undo(cx)
         }
         self.active && !self.hidden && self.play.icons.update(cx, |p, cx| p.key(e, cx))
     }

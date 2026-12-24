@@ -42,3 +42,8 @@ export function filterKeyNatively (what: 'stricter' | 'looser' | 'reload'): bool
   app?.postMessage('!' + JSON.stringify({ filterKey: what }))
   return app != null
 }
+// Ctrl+Space in PoE 2: what the filter it draws does with these items, by key.
+// It answers with a 'loot-filter-takes' event, or not at all without a filter.
+export function askFilterTakes (items: Record<string, object>): void {
+  (window as { wokeTell?: (what: object) => void }).wokeTell?.({ filterTakes: items })
+}

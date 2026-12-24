@@ -220,7 +220,7 @@ impl Levelling {
                 .child(chip(r.tier, lit).flex_none().child(if lit { "On" } else { "Off" }).tooltip(tip(if lit { "Turn off" } else { "Turn on" })).on_click(move |_, _, cx| p.filter.update(cx, |f, cx| f.edit(cx, |c| { let s = at(&mut c.build_rules); *s = !*s }))))
                 .child(div().flex().flex_col().flex_1().min_w_0().child(div().num(MD).child(r.name)).child(div().placed("detail").num(XS).text_color(DIM).truncate().child(r.detail.clone()).tooltip(tip(r.detail))))
                 .map(|d| match block {
-                    Some(x) => { let (look, hidden) = (style::read(&x.actions), x.visibility == Visibility::Hide); d.child(label(r.sample, &look, 1., hidden)).when(!hidden, |d| d.child(extras(&look))) }
+                    Some(x) => { let (look, hidden) = (style::read(&x.actions), x.visibility == Visibility::Hide); d.child(label(r.sample, &look, 1., hidden)).when(!hidden, |d| d.child(extras(&look, &self.p.filter))) }
                     None if lit => d.child(div().num(XS).text_color(FAINT).child("nothing to add")),
                     None => d,
                 }).into_any_element()

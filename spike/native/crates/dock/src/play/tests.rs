@@ -1,6 +1,7 @@
 //! The rules against today's answers (goldens/dock), and what `Core` does with
 //! them step by step.
 use super::facts::Facts;
+use super::notes::Place;
 use super::pins::Pins;
 use super::zone::{self, Said};
 use super::*;
@@ -149,7 +150,7 @@ fn icons_come_and_go_with_the_zone() {
         enter(&mut c, town, 1, "Somewhere");
         c.turn_off("regex-library");
         assert!(ids(&c).is_empty());
-        c.undo();
+        c.undo(None);
         assert_eq!(ids(&c), ["regex-library"]);
     }
 }
@@ -237,7 +238,7 @@ fn dismissed_for_this_map_lasts_through_a_trip_home() {
     let map = c.world.zone.clone();
     c.dismiss("toolkit", For::Here);
     assert!(ids(&c).is_empty());
-    assert_eq!(c.toast.as_ref().unwrap().text, "Toolkit dismissed for this map");
+    assert_eq!(c.notes.shown().next().unwrap().text, "Toolkit dismissed for this map");
     assert_eq!(c.away(), [("toolkit", "this map".to_string())]);
     at(&mut c, 1000.);
     enter(&mut c, "HideoutLuxurious", 60, "Luxurious Hideout");
@@ -257,7 +258,7 @@ fn dismissed_for_a_time_and_for_good() {
     trouble(&mut c, "hotkeys", Some("x"));
     c.dismiss("toolkit", For::HalfHour);
     assert_eq!(c.away(), [("toolkit", "30 min left".to_string())]);
-    c.undo();
+    c.undo(None);
     assert_eq!(ids(&c), ["toolkit"]);
     c.dismiss("toolkit", For::HalfHour);
     at(&mut c, 30. * 60_000. + 60.);
@@ -488,9 +489,9 @@ fn an_undo_is_seen_without_any_icon() {
         c.state(true, false, false);
         for id in c.shown().iter().map(|s| s.id).collect::<Vec<_>>() { c.dismiss(id, For::Here) }
         assert!(c.groups().is_empty() && c.wanted());
+        // Also with every panel hidden, as today.
         c.state(true, false, true);
-        assert!(!c.wanted());
-        c.state(true, false, false);
+        assert!(c.wanted());
         c.tick(c.world.now + 11_000.);
         assert!(!c.wanted());
     }
@@ -499,29 +500,61 @@ fn an_undo_is_seen_without_any_icon() {
 /// The page is out of sight while you play: its notes show here, and its Undo goes back to it.
 #[test]
 fn a_note_of_the_page_shows_and_its_undo_goes_back() {
+    let page = |c: &mut Core, there: bool, list: Value| c.page_notes(&json!({ "kind": "notes", "there": there, "list": list }));
     for g in [Game::Poe1, Game::Poe2] {
         let mut c = core(g);
         c.state(true, false, false);
         c.said();
-        c.note(&json!({ "n": 7, "text": "Offer put away", "undo": true, "icon": "trade" }));
-        assert!(c.wanted() && c.toast.as_ref().is_some_and(|t| t.undoes() && t.id == Some("trade")));
-        c.undo();
-        assert!(c.toast.is_none() && c.said().iter().any(|e| matches!(e, PlayEvent::Page(v) if *v == json!({ "do": "note-undo", "arg": "7" }))));
+        page(&mut c, false, json!([{ "n": 7, "text": "Offer put away", "undo": true, "icon": "trade", "ms": 5000 }]));
+        assert!(c.wanted() && c.notes.shown().next().is_some_and(|n| n.place == Place::Icon("trade")));
+        assert!(c.undo(None) && !c.wanted());
+        assert!(c.said().iter().any(|e| matches!(e, PlayEvent::Page(v) if *v == json!({ "do": "note-undo", "arg": "7" }))));
+        // The page still says it before it heard: it doesn't come back.
+        page(&mut c, false, json!([{ "n": 7, "text": "Offer put away", "undo": true, "icon": "trade", "ms": 4900 }]));
+        assert!(!c.wanted());
         // No Undo, no icon of ours, its own time.
-        c.note(&json!({ "n": 8, "text": "Copied Rusted Scarab", "icon": "no such", "ms": 1800 }));
-        assert!(c.toast.as_ref().is_some_and(|t| !t.undoes() && t.id.is_none()));
+        page(&mut c, false, json!([{ "n": 8, "text": "Copied Rusted Scarab", "icon": "no such", "ms": 1800 }]));
+        assert!(c.notes.shown().next().is_some_and(|n| n.back.is_none() && n.place == Place::Foot) && !c.undo(None));
         c.tick(c.world.now + 1_900.);
         assert!(!c.wanted());
-        // Pressed too late, or twice: nothing.
-        c.undo();
-        assert!(!c.said().iter().any(|e| matches!(e, PlayEvent::Page(v) if v["do"] == "note-undo")));
-        // The page is back on screen and shows them itself: only its own note ends.
-        c.note(&json!({ "n": 9, "text": "Window hidden", "undo": true, "ms": 10000 }));
-        c.note(&json!({ "n": 0 }));
-        assert!(c.toast.is_none());
-        c.toast = Some(Toast { id: None, text: "ours".into(), until: c.world.now + 5_000., back: Back::Module("trade".into()) });
-        c.note(&json!({ "n": 0 }));
-        assert!(c.toast.is_some());
+        // On screen the page shows its own; ours stay. Ctrl + Z is still for the newest of all.
+        c.say_note("ours".into(), 5_000., Place::Icon("trade"), Some(Own::Scan));
+        page(&mut c, true, json!([{ "n": 9, "text": "Window hidden", "undo": true, "ms": 10000 }]));
+        assert_eq!(c.notes.shown().map(|n| n.text.as_str()).collect::<Vec<_>>(), ["ours"]);
+        c.said();
+        assert!(c.undo(None) && c.said().iter().any(|e| matches!(e, PlayEvent::Page(v) if v["arg"] == "9")));
+        assert!(c.undo(None) && c.said().iter().any(|e| matches!(e, PlayEvent::Undo(Own::Scan))) && !c.wanted());
+        // A page that started again counts from one.
+        page(&mut c, false, json!([]));
+        page(&mut c, false, json!([{ "n": 1, "text": "Kill deleted", "ms": 5000 }]));
+        assert!(c.wanted());
+    }
+}
+
+/// As ui/layer.ts: a newer note takes the older one's place, one elsewhere leaves it alone.
+#[test]
+fn several_notes_stand_where_each_belongs() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        c.state(true, false, false);
+        let texts = |c: &Core| c.notes.shown().map(|n| n.text.clone()).collect::<Vec<_>>();
+        c.say_note("list cleared".into(), 5_000., Place::Icon("runeshape-scan"), Some(Own::Scan));
+        c.say_note("copied".into(), 1_800., Place::Foot, None);
+        c.say_note("Opening Market".into(), 5_000., Place::Beside, None);
+        c.page_notes(&json!({ "list": [{ "n": 1, "text": "Kill deleted", "undo": true, "at": [0.3, 0.6], "ms": 5000, "age": 3000 }, { "n": 2, "text": "Saved", "at": [0.301, 0.601], "ms": 5000 }] }));
+        assert_eq!(texts(&c), ["list cleared", "copied", "Opening Market", "Saved"], "{g:?}");
+        c.say_note("Stricter".into(), 5_000., Place::Foot, Some(Own::Strictness));
+        assert_eq!(texts(&c), ["list cleared", "Opening Market", "Saved", "Stricter"]);
+        c.end_beside();
+        // The newest Undo first, then the one before it.
+        c.said();
+        assert!(c.undo(None) && c.said().iter().any(|e| matches!(e, PlayEvent::Undo(Own::Strictness))));
+        assert!(c.undo(None) && c.said().iter().any(|e| matches!(e, PlayEvent::Undo(Own::Scan))) && !c.undo(None));
+        assert_eq!(texts(&c), ["Saved"]);
+        // Each has its own time.
+        c.say_note("short".into(), 1_000., Place::Foot, None);
+        c.tick(c.world.now + 1_100.);
+        assert_eq!(texts(&c), ["Saved"]);
     }
 }
 

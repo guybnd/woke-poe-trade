@@ -1,0 +1,149 @@
+# Writing parts of the Windows test
+
+What the script does and how it's run: `README.md`. A small whole part to copy from:
+`parts/loot-filter.mjs`, `filter-help-page`, with its made-up app in `fake/loot-filter.mjs`
+and its tests in `loot-filter.test.mjs`.
+
+## Whose file
+
+| File in `parts/` | What |
+|---|---|
+| `price-check.mjs` | the price check over the game |
+| `toolbar.mjs` | the toolbar and its cards, pins, notes, All tools |
+| `settings.mjs` | the Settings pages |
+| `tool-windows.mjs`, `windows.mjs` | the tools' own windows |
+| `loot-filter.mjs`, `game.mjs`, `keys.mjs`, `stops.mjs`, `reads.mjs` | the filter, the game and its keys, the guard, on-screen reads |
+
+Write in your own area's file, on your own branch, and send the coordinator the hash. All are
+registered in `run.mjs`. Shared, so not yours to change: `run`, `runner`, `safe`, `session`,
+`player`, `png` and `site.mjs`, `examples/press.rs`, `fake/drive.mjs` and `fake/pc.mjs`. Missing
+something there? Ask the thread "Finish the native game actions" and it's added for all.
+`windows-list.json` is made by `tools/windows_list.py`: don't edit it for a part you wrote.
+
+## A part
+
+    export default [{
+      name: 'dock-notes',              // the area: its parts share one start of the app
+      page: true,                      // always, for parts played with player.mjs
+      games: [1, 2],                   // this is what it is when left out; one game only if the other hasn't the thing
+      start: 60000,                    // ms to get ready
+      open: start(ctx => ({ run: 'dock', title: `Woke dock ${ctx.game}`, saved: true })),
+      parts: [
+        part('pins', 60, 'What a PASS shows, in a sentence.', "What it doesn't.", async (p, finds, ctx, s) => { ... })
+      ]
+    }]
+
+- `start` and `part` come from `player.mjs`. 60 is the part's time in seconds. Give about twice
+  what it takes; past it the part is a FAIL and the app is shut.
+- The id is the row's id in `windows-list.json`. A part that proves other rows, or more than one,
+  says so in a last argument: `{ covers: ['pins', 'dock-layout'] }`; one that is on no list says
+  `{ covers: [] }`. Two parts with one id, two that prove the same row, or an id that isn't on the
+  list: the run stops before it starts anything.
+- **Both games, always.** `ctx.game` is 1 or 2. Use a real item of each from `testing/fixtures`.
+- Put parts that need the same start in one area. They run in the order they stand in. Another
+  area only for other settings or prices, or for what has to begin on a new player's folder.
+- Each part leaves the app as it found it: windows shut, settings back, no key held. After your
+  `run`, what is still open is shut and the game put in front; if that fails the next part has a
+  fresh start, which costs about 15 s. With `--only` and `--failed` each part has its own start,
+  so none may count on the one before.
+
+## Starting the app
+
+`start(ctx => options)`:
+
+| | |
+|---|---|
+| `run` | the row's `run` in the list. `import`, `filter-in-game` and `desktop` are shut |
+| `title` | the stand-in game's window: it has to end in 1 or 2, which tells the app the game |
+| `page: false` | for parts that never ask the tools' page: the price check, the toolbar, the filter. Starts sooner |
+| `change: c => {}` | the settings: a new player's of that game, to change in place |
+| `keys: ['price-check.hotkeyLocked=Ctrl + Alt + D']` | hotkeys for this start only. With one, **settings aren't saved**: to test saving, set them in `change` |
+| `flags` | more of the app's own arguments |
+| `saved: true` | answers from `testing/fixtures` in place of the internet: prices, 40 listings a search. Without it the app is `--offline` |
+| `saved: (web, game) => {}` | a copy of those answers in `web`, to change: `web/http/<host>/<path>.json`. An address without a file answers 404. PoE 2's price lists are there one a type |
+| `before: kept => {}` | files the app should find, in its own folder `kept` or under the made-up user's, `kept/user` |
+
+`const p2 = await ctx.again()` ends the app and starts it on the same folder; go on with `p2`.
+`ctx.again({ saved: ... })` changes options. The settings are as the app left them. In a part,
+`s.kept` is the app's folder, and `ctx.logged(s.kept, ctx.game, [': Hello'])` writes a line in
+the game's log.
+
+## Playing
+
+| | |
+|---|---|
+| `await p.tap('overlay', 'help-close')` | a click on a named place; NOT REACHED if it doesn't come in 3 s |
+| `await p.at('overlay', 'filter-help')` | waits for a place: `[x, y, w, h]` in real pixels, or null |
+| `await p.gone('overlay', 'filter-help')` | waits until it went. Only for one you saw before |
+| `p.place(of, name)`, `p.places(of, 'words')` | what is there now, without waiting |
+| `p.inside('overlay', box, 'button undo')` | the place of that name within a box |
+| `p.item('items/rare-belt-catalysed.txt')` | what the game copies from now on |
+| `p.key('Alt+Shift+F')`, `p.act('type abc')` | keys are A to Z, 0 to 9, `[`, `]`, and Tab Delete Home End Plus Minus Shift Ctrl Alt Space Escape Enter Back F5 F8 |
+| `p.act('move 5 5')` | also `right x y`, `wheel -120`, `back`, `drag x y x y`, `down Alt`, `up Alt` |
+| `p.overlay(true)`, `p.front()` | the overlay opened or shut; whether the game is in front |
+| `p.got()` | what the game was sent since the last time: ask once before, to empty it |
+| `p.mark()`, `p.said('check: copied')` | whether the log has a line that holds this since `mark` |
+| `p.wait(() => ..., ms)` | until it answers something |
+| `await p.shot('name')` | a picture to measure: `.changed(other, box).share`, `.share(box, (r, g, b) => ...)` |
+| `await p.keep('name')` | a picture for a person, in `files/` |
+| `p.js`, `p.press`, `p.box`, `p.open(type, name)` | the tools' page (`page: false` leaves it out) |
+
+`overlay` is what the app draws while the overlay is open or a panel is up: the price check, the
+filter, its card, notes. `dock` is the toolbar over the game: `icon <id>`, `card <id>`, `grip`,
+`button ...`. With the overlay open the bar has no names yet. A place that several rows have
+carries their number: `row-3`. The names now are in the log, `overlay where {...}`.
+
+**Notes**: several can be up at once, each with an Undo, and all of those are called
+`button undo`. `tap` and `place` take the first: find the one inside your note's own box, or leave
+one note up. The log has a `note: ...` line for every note that is up each time one comes or goes,
+so the same words twice aren't two notes: count what is up at one moment, never lines.
+
+**Adding a place** in the app's code: `div().placed("help-close")` in place of `.id(...)`
+(`use woke_ui::places::Placed as _`). `button(id)`, `ghost(id)` and `icon_button(id)` have it
+already. Words to be read: `.children(places::word(|| text))`; a spot without an id:
+`.children(places::spot(|| "name"))`. A list that scrolls to an item by number keeps `.id`.
+Nothing of it is drawn, and it's off in play. In somebody else's file, ask its owner.
+
+## Saying what came of it
+
+- `finds.check('the card opens', ok, 'what was seen instead')`: true is a PASS. The first that is
+  false makes the part a FAIL and takes a picture; the part goes on, so `return` when the rest
+  makes no sense. It answers `ok`.
+- `finds.unproven('why')`: it ran, but only a person can say it's right, or this start can't
+  show it. Also after a `keep` that somebody has to look at.
+- `throw new NotReached('why')` (from `runner.mjs`): it couldn't get to what it tests. Not for
+  the thing itself missing: that is a FAIL.
+- **A check may never pass because nothing was seen.** Before "it's gone", check that it was
+  there; before "nothing changed", that the picture has it; before "the game got nothing", that
+  the key did its work. An empty list, a missing file or a null has to fail.
+- A test that shows a fault of the app stays failing: report it to the owner of that file, with
+  the picture and the log. Never loosen a check, or wait longer, to make it pass.
+
+## Without Windows
+
+    node --test tools/test/*.test.mjs
+    node tools/test/run.mjs --list
+
+There the guard, the game and the app are the small programs in `fake/`. For your own parts write
+`fake/<area>.mjs`, an app that answers keys and clicks with places and a colour, and
+`<area>.test.mjs`, which plays the part with `playPart(id, game, file, how)`: once right, and once
+for each thing that can go wrong, where the part has to FAIL. That is how a check that sees
+nothing is found. The made-up app has no tools' page: a part that asks it is first tried on
+Windows. That a part passes here says nothing about the real app.
+
+## Never
+
+- No start of the app but through `start` (or `ctx.start`). It has the made-up user's folder
+  (`WOKE_TEST_HOME`) and the app's (`WOKE_NATIVE_KEPT`) inside the run's own, and a title.
+- Nothing starts unless `guard-stops` passed in the same run, for the same program. No way around it.
+- No real folder: not today's app's settings, not the game's documents, not Guy's login folder,
+  neither to write nor to read. Write only under `s.kept`. The run compares the real ones after
+  each start, and any change fails all of it.
+- No trade call and no other site. What needs the real internet says `live: true` in the last
+  argument: it's only played with `--live`. Prices, listings and replies come from fixtures.
+- No sign-in, no admin prompt, nothing installed.
+- No program stopped that the script didn't start. It names what is in the way and ends.
+- No picture but `p.shot`, `p.keep` and those a FAIL takes: all go through `examples/shot`, which
+  holds only the stand-in's window. No screenshot by other means.
+- Not the real game, and nothing typed while the stand-in isn't in front, but where that is what
+  the part tests.

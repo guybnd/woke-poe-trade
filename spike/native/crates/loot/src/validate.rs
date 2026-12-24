@@ -98,6 +98,12 @@ pub fn problems(game: Game, doc: &Doc) -> Vec<Problem<'_>> {
     }
     out
 }
+/// Why it isn't saved: the first of them, and how many more.
+pub fn why_not(game: Game, doc: &Doc) -> Option<String> {
+    let all = problems(game, doc);
+    let more = if all.len() > 1 { format!(" (and {} more)", all.len() - 1) } else { String::new() };
+    all.first().map(|p| format!("{p}{more}"))
+}
 impl std::fmt::Display for Problem<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let b = self.block;
