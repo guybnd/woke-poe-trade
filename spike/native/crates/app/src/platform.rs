@@ -442,8 +442,11 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
             if with(|s| s.game) == 0 { find_game() }
         }
         Cmd::Hotkeys(list) => {
-            unregister();
             let picked = woke_settings::keys::pick(list);
+            // Every save of the settings comes by here, also one right after a tool is left for the
+            // game. A key pressed while they're all let go and taken again would be the game's.
+            if with(|s| s.hotkeys == picked.keep) { return }
+            unregister();
             with(|s| s.hotkeys = picked.keep);
             for k in &picked.reserved { log(format!("hotkey {k} is the game's own, so it stays off")) }
             for k in &picked.clash { log(format!("hotkey {k} is on more than one action; only one works")) }
@@ -921,7 +924,9 @@ fn on_foreground() {
     if snipping(is_game, is_overlay, was_game, was_open || with(|s| s.typing)) { return }
     // Nobody has it, or not yet: the game was the last, and stays that until a window
     // has it. Its hotkeys are the way back, see `game_from_nobody`.
-    let kept = with(|s| s.kept);
+    let (kept, asked) = with(|s| (s.kept, s.asked_front.is_some()));
+    // Windows may tell of the game once more right after it refused the overlay.
+    if is_game && front::told_again(kept, asked) { return place() }
     if fg == 0 && (was_game || kept) && !unsafe { IsIconic(hwnd(game)) }.as_bool() { return place() }
     if kept { with(|s| s.kept = false); if !is_game { unregister() } }
     // The overlay covers the whole game: in front, it would take their clicks.
@@ -942,6 +947,8 @@ fn on_foreground() {
     if is_game != was_game || open != was_open { listen() }
     if !is_game && !is_overlay { stop_track() }
     place();
+    // Which window took the keyboard, and when, is what tells why a hotkey wasn't heard.
+    log(format!("another one in front: {}", in_front()));
     // For the rest of the app the game was in front all along.
     if typing || was_typing && is_game { return }
     emit(Event::Focus { game: is_game, overlay: open });
@@ -1057,7 +1064,7 @@ fn open_now() {
     if ov == 0 || open && !with(|s| s.kept) { return }
     if with(|s| std::mem::take(&mut s.ctrl_kept)) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0 { send_keys(&[key(0x11, false)]); }
     // Clickable and on screen before it's focused.
-    with(|s| { s.open = true; s.show = true; s.game_active = false; s.typing = false; s.kept = false });
+    with(|s| { s.open = true; s.show = true; s.game_active = false; s.typing = false; s.kept = false; s.asked_front = None });
     click_through(false);
     unregister();
     listen();

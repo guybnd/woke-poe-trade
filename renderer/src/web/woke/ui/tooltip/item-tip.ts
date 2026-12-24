@@ -71,9 +71,12 @@ const loading = new Map<keyof TipPack, Promise<void>>()
 // woke: newer tooltips downloaded: read them on the next hover.
 // A read still running from before is dropped, not kept.
 let generation = 0
+// Kinds of item whose files are in, or on their way.
+const begun = new Set<string>()
 onSharedDataChange(() => {
   generation++
   loading.clear()
+  begun.clear()
   for (const key of Object.keys(pack)) Reflect.deleteProperty(pack, key)
 })
 
@@ -538,6 +541,12 @@ function enter (el: HTMLElement) {
   if (own) {
     timer = afterRest(() => { if (mine === seq && el.isConnected) showTipAt(el, own, opts) }, wait)
     return
+  }
+  // The first of its kind reads its files while the mouse comes to rest.
+  const kind = ref.type ?? kindOfName(ref.name)
+  if (!begun.has(kind)) {
+    begun.add(kind)
+    tipFor(ref).catch(() => {})
   }
   timer = afterRest(() => {
     tipFor(ref).then(({ model, market, uniques, effects }) => {

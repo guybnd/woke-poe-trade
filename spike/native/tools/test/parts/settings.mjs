@@ -119,6 +119,47 @@ const switches = part('price-check-switches', 150, "Off, one at a time: the sear
   finds.unproven('each switch did its part; that the rest of the panel is unchanged is for a person to see in the pictures')
 })
 
+const pinned = part('price-check-pinned', 60, 'The mouse resting on a pinned price check has its clicks there and the game keeps the keyboard; a box to type in gets it once clicked, until the mouse leaves; unpinned there it goes with the mouse.', null, async (p, finds, ctx) => {
+  // The clock and its like: where nothing of ours is.
+  const beside = () => p.act(`move ${Math.round(ctx.screen.w * 0.5)} ${ctx.screen.h - 40}`)
+  const keeps = async what => {
+    await p.got()
+    await p.key('Q')
+    const got = await p.got()
+    finds.check(`${what}: the game is in front and gets a key`, await p.front() && /\bQ\b/.test(got), got)
+    finds.check(`${what}: and no click`, !got.includes('click'), got)
+  }
+  await mustCheck(p, ctx, 'ring')
+  await p.key('Ctrl+P')
+  await beside()
+  await p.overlay(false)
+  if (!windowUp(p)) throw new NotReached(`the pinned check went: ${names(p)}`)
+  await p.act(`move ${middle(p.place('overlay', 'name')).map(Math.round).join(' ')}`)
+  await sleep(900)
+  await keeps('the mouse rests on it')
+  await p.tap('overlay', 'league')
+  finds.check('a click there is its own: the list of leagues opens', await p.at('overlay', 'league-menu'), names(p))
+  await keeps('after that click')
+  await p.keep('leagues')
+  await p.tap('overlay', 'league')
+  await p.gone('overlay', 'league-menu', 1500)
+  const box = p.places('overlay').find(a => /^min-/.test(a[0]))
+  if (!box) throw new NotReached(`no number to type in: ${names(p)}`)
+  await p.click(middle(box[1]))
+  finds.check('a box to type in gets the keyboard', await p.wait(async () => !await p.front(), 2000))
+  await beside()
+  finds.check('and the game has it again when the mouse leaves', await p.wait(() => p.front(), 2000))
+  finds.check('the window stays', windowUp(p), names(p))
+  await p.act(`move ${middle(p.place('overlay', 'name')).map(Math.round).join(' ')}`)
+  await sleep(900)
+  await p.tap('overlay', 'pin')
+  await sleep(500)
+  finds.check('unpinned by a click it is there as long as the mouse is', windowUp(p), names(p))
+  await beside()
+  finds.check('and goes with it', await p.wait(() => !windowUp(p), 2000), names(p))
+  finds.check('with the game in front', await p.front())
+}, { covers: [] })
+
 const file = part('settings-file', 170, 'A setting changed a second before the app is ended is there after, the file is whole each time, and a start while another program holds the file has the settings, resets nothing and saves again once it is let go.', 'A PC that loses its power.', async (p, finds, ctx, s) => {
   const at = path.join(s.kept, 'apt-data/config.json')
   await page(p, 'Look & icon row')
@@ -501,6 +542,7 @@ const inMap = part('tips-and-tours/map', 120, "In a map three price checks show 
 export default [
   area('settings-pages', [appLog, performance, essence, newKey]),
   area('settings-check', [priceCheck]),
+  area('settings-pinned', [pinned], { change: c => { c.woke.hints = without; widget(c, 'price-check').wokePinKey = 'Ctrl + P' } }),
   // The answers are saved ones, so a check may search by itself.
   area('settings-switches', [switches], { env: { WOKE_NO_SEARCH: undefined } }),
   area('settings-tools', [off]),

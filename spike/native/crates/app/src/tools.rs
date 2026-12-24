@@ -757,7 +757,7 @@ impl Tools {
                 self.tidy_soon(cx);
                 self.ask();
             },
-            Heard::Said(Said::Filled { kind, empty, took }) => if self.trying.is_none() {
+            Heard::Said(Said::Filled { kind, empty, took }) => if self.trying.is_none() && !no_window(&kind) {
                 let line = match self.opened.take_if(|_| !empty) {
                     Some(t) => format!("tools: drawn {} ms after it was opened ({kind}), {took}", t.elapsed().as_millis()),
                     None if empty => format!("tools: still empty 2 s after it came up ({kind}), {took}"),
