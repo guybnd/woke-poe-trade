@@ -7665,16 +7665,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "woke-tools"
-version = "0.0.0"
-dependencies = [
- "serde_json",
- "woke-net",
- "woke-settings",
- "woke-web",
-]
-
-[[package]]
 name = "woke-ui"
 version = "0.0.0"
 dependencies = [

@@ -9,13 +9,13 @@ Who provides what:
 - **here**: branch `native-spike-windows` (`crates/pages`, additions to `crates/net`)
 - **background**: branch `native-spike-background` (`crates/background`): game log, saved lists, stash, sales, character
 - **builds**: branch `native-spike-builds` (`crates/pob`, `crates/screen`): Path of Building, screen reading, drawn trees
-- **setup**: branch `native-spike-settings` (`crates/setup`, first commit `61eb37e29`): the one owner of the settings file, app options, setup, file pickers. It replaces the stand-in answers in `crates/tools`
-- **app**: the laptop's `crates/app`, `crates/web`, `crates/tools`
+- **setup**: branch `native-spike-settings` (`crates/setup`, first commit `61eb37e29`): the one owner of the settings file, app options, setup, file pickers. It replaces the stand-in answers in `crates/pages`
+- **app**: the laptop's `crates/app`, `crates/web`
 - **native**: already drawn by the native app, the page isn't used
 
 "Prices" below is always the same thing: poe.ninja through `/proxy/`, which the
 app answers already. "Docs" are the small saved records (`doc-*`), also answered
-already (`crates/tools/src/docs.rs`).
+already (`crates/pages/src/docs.rs`).
 
 ## Windows
 
@@ -83,8 +83,8 @@ searcher), Session story and Death recap (now part of Sessions).
 - **Pins, card drops and mechanic cards sit on today's dock row**, which the
   native app hides because it draws its own. Those cards need a place on the
   native dock, or the page's row has to show them. Open.
-- **Slow calls can't run on the browser window's thread.** `crates/tools`
-  answers there today, which is fine for docs but not for a stash read.
+- **Slow calls can't run on the browser window's thread.** `crates/pages`
+  answers each on another one.
 - **Loot filter calls (`filter-*`, `game-filter`) aren't answered here.** The
   native loot filter owns them.
 

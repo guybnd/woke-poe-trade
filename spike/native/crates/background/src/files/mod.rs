@@ -8,6 +8,7 @@ mod sessions;
 
 pub use node::read as read_file;
 use node::said;
+pub use woke_base::text::safe_name;
 pub use woke_base::time::now_ms;
 pub use sessions::show_in_folder;
 
@@ -62,22 +63,6 @@ impl Files {
     pub fn trim_prices(&self, now: i64) -> usize {
         self.market.trim(now)
     }
-}
-
-/// A league or an id as a file name: short words with spaces.
-pub fn safe_name(s: &str) -> String {
-    let mut name = String::new();
-    'all: for c in s.chars() {
-        let ok = c.is_ascii_alphanumeric() || matches!(c, '_' | ' ' | '.' | '-');
-        for _ in 0..if ok { 1 } else { c.len_utf16() } {
-            if name.len() == 80 {
-                break 'all;
-            }
-            name.push(if ok { c } else { '_' });
-        }
-    }
-    // "." and ".." would point at the folder itself or the one above it.
-    if name.chars().all(|c| c == '.') { "_".into() } else { name }
 }
 
 pub fn league_name(league: &Value) -> String {

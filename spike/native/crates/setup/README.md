@@ -41,7 +41,6 @@ To do in the app when connecting:
 - `crates/app` keeps its settings in `settings.json`. There must be one owner:
   use `settings()`, `on_settings` and `change` instead of `Settings::open` and
   `save`. An existing `settings.json` is not read here.
-- Take the fixed answers for these ops out of `crates/tools`.
 - `crates/background` writes the stash reader's switches in `woke-app.json` too.
   Both must hold `woke_prefs_lock::hold()` (`crates/prefs-lock`) from reading
   the file until it is written. This crate does. `crates/background` still
