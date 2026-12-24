@@ -119,7 +119,13 @@ impl Panel {
     }
     /// Asks for the files and prices only this kind of item needs.
     pub(crate) fn load_chips(&mut self, cx: &mut Context<Self>) {
-        if let Some(p) = &self.parts { Special::load(&p.about, false, cx, |this: &mut Panel, _| this.price_special()) }
+        if let Some(p) = &self.parts {
+            Special::load(&p.about, false, cx, |this: &mut Panel, _| this.price_special());
+            super::own::Own::load(&p.about, cx, |this: &mut Panel, cx| {
+                this.price_special();
+                if let Some(p) = &this.parts { p.verdict.update(cx, |_, cx| cx.notify()); p.mark.update(cx, |_, cx| cx.notify()) }
+            });
+        }
         self.load_strips(cx);
         self.load_rune_art(cx);
     }

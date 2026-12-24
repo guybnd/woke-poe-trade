@@ -58,6 +58,8 @@ pub struct Frame {
     /// A drag began here, so the button coming up isn't a click.
     pub dragged: bool,
     pub banner: Option<Banner>,
+    /// An update there is, and what becomes of it.
+    pub update: Option<(SharedString, SharedString)>,
     /// The key that pins, when one is set.
     pub pin_key: Option<String>,
     /// What the hammer says; none without the Craft tool.
@@ -76,7 +78,7 @@ pub struct Frame {
 impl Frame {
     pub fn new(poe2: bool) -> Frame {
         Frame {
-            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, open: None,
+            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, update: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, open: None,
             at: Rc::default(), meter: Meter::default(), font: 16.,
         }
     }
@@ -98,6 +100,7 @@ impl Frame {
             "wide" => (self.width, self.tall, self.moved) = (640., Some(700.), true),
             "moved" => (self.tall, self.moved) = (Some(700.), true),
             "craft" => self.craft = Some("Craft this item: try currency on it (Alt + C on an item in game)".into()),
+            "update" => self.update = Some(("Update available: 1.330.48".into(), "Installs when you quit".into())),
             "loading" => self.banner = Some(Banner::Loading),
             "failed" => self.banner = Some(Banner::Failed),
             "stale" => self.banner = Some(Banner::Stale),
@@ -113,6 +116,8 @@ pub(crate) trait Framed: Render + EventEmitter<PanelEvent> + Sized {
     fn pinned(&self) -> bool;
     /// The league's full name; empty without one.
     fn league(&self) -> String;
+    /// A short note at its foot, with a way back.
+    fn told(&mut self, words: &'static str, undo: super::ties::Undo, cx: &mut Context<Self>);
 }
 
 pub(crate) fn text_width(text: &str, size: Pixels, window: &Window) -> f32 {
@@ -143,6 +148,7 @@ pub(crate) fn bar_button(id: &'static str, sign: char, on: bool) -> gpui::Statef
 pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option<AnyElement>, right: Vec<AnyElement>, content: Div, foot: Option<AnyElement>, note: Option<AnyElement>, window: &mut Window, cx: &mut Context<T>) -> Div {
     let (pinned, league) = (this.pinned(), this.league());
     let banners = banner(this.frame(), cx);
+    let update = this.frame().update.as_ref().map(|(there, then)| note_box(WARN, '\u{f06a}', div().flex().flex_wrap().gap_x(px(4.)).child(there.clone()).child(div().text_color(DIM).child(then.clone())), vec![]).mx(px(16.)).mt(px(8.)));
     let allowance = allowance_bar(this.frame(), cx);
     let menus = [look_menu(this.frame(), cx), league_menu(this.frame(), &league, cx)];
     let f = this.frame();
@@ -162,7 +168,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
                 art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.));
             }
         }).absolute().top_0().left_0().size_full())
-        .children(banners)
+        .children(update).children(banners)
         .child(div().placed("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).child(content))
         .children(foot.map(|f| div().relative().flex_none().child(f)))
         .children(allowance)

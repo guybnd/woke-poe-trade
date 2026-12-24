@@ -3,6 +3,7 @@ use woke_ui::places::{self, Placed as _};
 use super::edits::Fact;
 use super::numbers::{End2, NumberBox};
 use super::by_name::priced_tip;
+use super::item_tip::inspect::with_menu;
 use super::item_tip::named::Shop;
 use super::{Drag, Panel};
 use gpui::{AnyElement, ClickEvent, Context, HighlightStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, StyledText, Window, div, prelude::*, px, relative};
@@ -78,14 +79,18 @@ fn eldritch(m: &kind::EldritchMark) -> AnyElement {
         .into_any_element()
 }
 
+/// The item a row's own words name: a skill's or a mercenary's gem.
+pub(crate) fn named_item(f: &StatFilter) -> Option<String> {
+    f.mercenary.as_ref().filter(|m| m.icon.is_some()).map(|_| f.text.clone()).or_else(|| f.item_tip.clone())
+}
+
 impl Panel {
     pub(crate) fn shop(&self) -> Option<Shop> {
         Some(Shop { market: self.market.clone()?, league: self.preset().filters.trade.league.clone(), unit: self.kit.unit() })
     }
     /// What hovering a row's words shows: a skill's or a mercenary's gem. The mod's tiers open from its tier alone.
     pub(crate) fn words_on_hover(&self, d: gpui::Stateful<gpui::Div>, f: &StatFilter, or: Option<gpui::SharedString>) -> gpui::Stateful<gpui::Div> {
-        let gem = f.mercenary.as_ref().filter(|m| m.icon.is_some()).map(|_| f.text.clone()).or_else(|| f.item_tip.clone());
-        match gem { Some(gem) => d.tooltip(priced_tip(&self.data, gem, self.shop())), None => match or { Some(t) => d.tooltip(tip(t)), None => d } }
+        match named_item(f) { Some(gem) => d.tooltip(with_menu(priced_tip(&self.data, gem, self.shop()))), None => match or { Some(t) => d.tooltip(tip(t)), None => d } }
     }
     pub(crate) fn mod_text(&self, f: &StatFilter) -> StyledText {
         let ranges = text::line_ranges(f, &self.item);

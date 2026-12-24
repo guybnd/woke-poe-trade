@@ -163,16 +163,24 @@ fn type_colour(t: &TypeRow) -> Rgba {
     }
 }
 
+fn small_button(id: SharedString, words: String) -> Stateful<Div> { button(id).h(look::tall(20.)).px(px(6.)).text_size(XS).whitespace_nowrap().child(words) }
 /// A small button that asks the app something.
 fn act<T: Framed>(id: impl Into<SharedString>, words: String, op: &'static str, args: Value, cx: &mut Context<T>) -> Stateful<Div> {
-    button(id.into()).h(look::tall(20.)).px(px(6.)).text_size(XS).whitespace_nowrap().child(words)
+    small_button(id.into(), words)
         .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); refresh(this.frame(), Duration::ZERO, Some((op, args.clone())), cx) }))
 }
 fn pause<T: Framed>(id: &'static str, words: &str, minutes: u32, cx: &mut Context<T>) -> Stateful<Div> {
     act(id, words.into(), "poe2-stash-sync-pause", json!({ "minutes": minutes }), cx)
 }
+fn exclude<T: Framed>(this: &mut T, key: &str, cx: &mut Context<T>) {
+    let set = |key: &str, excluded: bool| Some(("poe2-sync-exclusions", json!({ "category": key, "excluded": excluded })));
+    refresh(this.frame(), Duration::ZERO, set(key, true), cx);
+    let (me, key) = (cx.weak_entity(), key.to_string());
+    this.told("Left out of the stash sync", Rc::new(move |cx| { let _ = me.update(cx, |this: &mut T, cx| refresh(this.frame(), Duration::ZERO, set(&key, false), cx)); }), cx);
+}
 fn leave_out<T: Framed>(id: String, words: String, key: &str, name: &str, cx: &mut Context<T>) -> Stateful<Div> {
-    act(id, words, "poe2-sync-exclusions", json!({ "category": key, "excluded": true }), cx)
+    let key = key.to_string();
+    small_button(id.into(), words).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); exclude(this, &key, cx) }))
         .tooltip(tip(format!("Leave {name} out of the stash sync from its next read. Undo in Settings.")))
 }
 
@@ -252,5 +260,6 @@ impl Frame {
 }
 #[cfg(test)]
 impl super::Panel {
+    pub(crate) fn leave_out_of_sync(&mut self, key: &str, cx: &mut Context<Self>) { exclude(self, key, cx) }
     pub(crate) fn ask_app(&mut self, op: &'static str, args: Value, cx: &mut Context<Self>) { refresh(&mut self.frame, Duration::ZERO, Some((op, args)), cx) }
 }

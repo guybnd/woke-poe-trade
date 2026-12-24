@@ -273,14 +273,15 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
     })
   })
 
-  const wrap = <K extends 'moveMouse' | 'pressMouse' | 'releaseMouse' | 'dragMouse' | 'showScreen' | 'focusGame'>(name: K, after: () => void) => {
+  const wrap = <K extends 'moveMouse' | 'pressMouse' | 'releaseMouse' | 'dragMouse' | 'showScreen' | 'focusGame' | 'pressKey'>(name: K, after: (...a: unknown[]) => void) => {
     const was = (fake[name] as (...a: unknown[]) => void).bind(fake)
-    ;(fake as any)[name] = (...a: unknown[]) => { was(...a); after() } // eslint-disable-line @typescript-eslint/no-explicit-any
+    ;(fake as any)[name] = (...a: unknown[]) => { was(...a); after(...a) } // eslint-disable-line @typescript-eslint/no-explicit-any
   }
-  const input = (kind: string) => () => { native?.tell({ input: { kind, x: game.cursor.x, y: game.cursor.y, button: 1 } }) }
-  wrap('moveMouse', input('move'))
-  wrap('pressMouse', input('down'))
-  wrap('releaseMouse', input('up'))
+  const input = (kind: string, button: unknown = 1) => { native?.tell({ input: { kind, x: game.cursor.x, y: game.cursor.y, button } }) }
+  wrap('moveMouse', () => { input('move') })
+  wrap('pressMouse', (_x, _y, button) => { input('down', button) })
+  wrap('releaseMouse', button => { input('up', button) })
+  wrap('pressKey', key => { input(key === 'Escape' ? 'esc' : 'key') })
   for (const n of ['dragMouse', 'showScreen', 'focusGame'] as const) wrap(n, () => { native?.world() })
   const write = fake.writeConfig.bind(fake)
   fake.writeConfig = async (config) => { await native?.flush(); await write(config) }

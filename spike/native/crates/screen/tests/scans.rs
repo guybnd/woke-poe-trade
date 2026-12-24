@@ -165,6 +165,20 @@ fn it_stops_with_nothing_to_read_and_the_reader_is_freed() {
 }
 
 #[test]
+fn a_scan_tool_opened_loads_the_reader_and_unused_it_goes_again() {
+    let d = desk(blank(), 60);
+    assert!(!d.screen.reader_loaded());
+    assert_eq!(d.ask("ocr-warm", json!(null)), json!({ "ok": true }));
+    assert!(d.shots() == 0, "nothing is looked at");
+    wait("the reader is freed", || !d.screen.reader_loaded());
+}
+#[test]
+fn without_its_files_the_reader_says_so() {
+    let d = desk_with(blank(), 60, PathBuf::from("/nowhere/poe.traineddata").into());
+    assert_eq!(d.ask("ocr-warm", json!(null)), json!({ "ok": false }));
+}
+
+#[test]
 fn dropped_mid_scan_everything_stops() {
     let d = desk(combos(), 60_000);
     d.ask("runeshape-scan-start", json!({}));

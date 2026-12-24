@@ -173,6 +173,7 @@ import { isPoe2Data } from '@/assets/data'
 import { moveBuildFolderLinks } from './build-links'
 import type { OpenTarget, SearchSort, TradeSearchEntry } from './widget'
 import { folderMenuEntries } from '../shared/folder-menu'
+import { fillTool } from '../shared/fill-defaults'
 
 // The window's "?": the saved list's keys.
 const LIST_KEYS = [...savedListKeys({ copy: true }), { keys: 'P', label: 'Pin to the top (again: unpin)' }]
@@ -183,14 +184,13 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Trade searches'
-  props.config.anchor = popupAnchor()
-  props.config.enableHotkeys = true
-  props.config.entries = []
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Trade searches'
+  w.anchor = popupAnchor()
+  w.enableHotkeys = true
+  w.entries = []
+})) wm.show(props.config.wmId)
 
 // PoE 1's list, or PoE 2's own in PoE 2.
 // PoE 2's list is made here, before the computed reads it.

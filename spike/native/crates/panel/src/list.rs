@@ -187,7 +187,7 @@ impl Panel {
         div().placed(("chip", id.0 as usize)).relative().flex().items_center().gap(px(4.)).min_h(px(28.)).px(px(6.)).pb(px(4.)).num(MD)
             .bg(ca(0xffffff, 0.025)).border_1().border_color(CHIP_LINE).rounded(px(2.)).cursor_pointer().text_color(if on { GOLD_HI } else { FG })
             .when(on, |d| d.border_color(GOLD_HI).bg(ACCENT_SOFT)).when(not, |d| d.border_color(BAD_LINE).text_color(BAD_FG))
-            .map(|d| if let Some(gem) = gem { d.tooltip(priced_tip(&self.data, gem, self.shop())) } else if runes {
+            .map(|d| if let Some(gem) = gem { d.tooltip(super::item_tip::inspect::with_menu(priced_tip(&self.data, gem, self.shop()))) } else if runes {
                 let at = spot.clone();
                 d.child(gpui::canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().size_full())
                     .on_hover(cx.listener(move |this, on: &bool, _, cx| this.runes_hover(Some((id, spot.clone())), *on, cx)))

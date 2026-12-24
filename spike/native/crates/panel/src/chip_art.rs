@@ -1,7 +1,6 @@
 //! The pictures on the tiles' chips: a rune line's rune and a granted skill's icon.
 use woke_ui::places::Placed as _;
 use super::Panel;
-use super::by_name::name_tip;
 use gpui::{AnyElement, Bounds, Context, Pixels, anchored, deferred, div, point, prelude::*, px};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -47,7 +46,7 @@ impl Panel {
         let mut given = div().flex().flex_wrap().gap_x(px(4.)).child("Given by");
         for (i, n) in names.iter().take(8).enumerate() {
             let last = i + 1 == names.len().min(8);
-            given = given.child(div().flex().child(div().placed(("rune", i)).text_color(CURRENCY).child(n.clone()).tooltip(name_tip(&self.data, n.clone())))
+            given = given.child(div().flex().child(self.names_item(div().placed(("rune", i)), n.clone()).text_color(CURRENCY).child(n.clone()))
                 .child(if !last { "," } else if more == 0 { "." } else { "" }));
         }
         let given = given.when(more > 0, |d| d.child(format!("and {more} more.")));
