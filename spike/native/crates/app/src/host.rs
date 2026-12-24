@@ -164,6 +164,7 @@ impl Host {
         let open = mouths.clone();
         crate::faults::heard_by(move |words| open.say(&words));
         if bring_over { today(&setup, &tell) }
+        woke_web::use_card(setup.prefs().gpu_drawing);
         let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::default(), window: Mutex::default(), ui });
         let _ = own.set(Arc::downgrade(&host));
         host
