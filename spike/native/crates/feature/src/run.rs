@@ -111,12 +111,14 @@ fn run<F: Feature>(handle: &Handle<F>, make: &dyn Fn() -> F, app: Arc<dyn App>, 
                     if f.docs().into_iter().filter(|d| d.due().is_some_and(|t| t <= now)).fold(false, |c, d| d.again(&*app) | c) { cx.changed = true }
                 });
             }
+            // What it still had to write isn't what the fault was about.
+            guarded(&mut || for d in f.docs() { if d.due().is_some() { d.again(&*app); } });
         }
         let now = Instant::now();
         faults.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
         faults.push(now);
         app.log(&format!("{name}: a fault, {}", if faults.len() >= FAULTS { "and it stays off" } else { "started again" }));
-        if faults.len() >= FAULTS { break }
+        if faults.len() >= FAULTS { cx.finish(); break }
     }
 }
 

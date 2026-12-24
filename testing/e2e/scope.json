@@ -5,6 +5,15 @@
   "in-game.spec.ts"
  ],
  "specs": {
+  "alert-sounds.spec.ts": [
+   "renderer/src/web/woke/dock/",
+   "renderer/src/web/woke/shared/alert-sound.ts",
+   "renderer/src/web/woke/shared/game-log.ts",
+   "renderer/src/web/woke/shared/heard.ts",
+   "renderer/src/web/woke/stacked-decks/",
+   "renderer/src/web/woke/trade-searches/",
+   "renderer/src/web/woke/trade/"
+  ],
   "altf-card-head.spec.ts": [
    "main/src/woke/loot-filter.ts",
    "main/src/woke/neversink.ts",
@@ -1557,6 +1566,28 @@
    "renderer/src/web/ui/",
    "renderer/src/web/woke/trade-searches/",
    "testing/e2e/poe2-world.ts"
-  ]
+  ],
+  "every-tool-opens.spec.ts": [],
+  "native-app-page.spec.ts": [],
+  "native-beside.spec.ts": [],
+  "native-dock-cards.spec.ts": [],
+  "native-first-open.spec.ts": [],
+  "native-holds.spec.ts": [],
+  "native-notes.spec.ts": [],
+  "native-opens-itself.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/"
+  ],
+  "native-scan-results.spec.ts": [],
+  "native-settings.spec.ts": [],
+  "native-setup.spec.ts": [],
+  "native-sites.spec.ts": [],
+  "native-windows-parts.spec.ts": [
+   "renderer/src/parser/",
+   "renderer/src/web/item-check/",
+   "renderer/src/web/price-check/"
+  ],
+  "saved-empty.spec.ts": []
  }
 }

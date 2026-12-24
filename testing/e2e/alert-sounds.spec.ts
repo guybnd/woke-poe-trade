@@ -333,6 +333,36 @@ test('a big card drawn while the page loads is heard and shown, once', async ({ 
   expect((await heard(page)).freqs).toEqual([660, 880, 1320])
 })
 
+// The first card of a session, and the page is gone before it saved that session:
+// the next one starts a session of its own, with the prices there before the log.
+test('a big card whose session was never saved is heard and shown, once', async ({ overlay, page, fakeApp }) => {
+  await listen(page, 1500)
+  let wait = 0
+  await page.routeWebSocket(/\/events$/, ws => {
+    const app = ws.connectToServer()
+    ws.onMessage(text => {
+      if (wait && String(text).includes('game-log-tail')) setTimeout(() => { app.send(text) }, wait)
+      else app.send(text)
+    })
+  })
+  await overlay.boot({ patch: tracker })
+  await expect.poll(() => fakeApp.logFollowed).toBe(true)
+  await page.waitForTimeout(1500)
+  const url = page.url()
+  fakeApp.appendClientLog([card('The Doctor')])
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('woke-heard') ?? '{}').cards?.length), { intervals: [50] }).toBe(1)
+  await page.goto('about:blank')
+  // As a crash leaves it: nothing of that session was written.
+  await fakeApp.settled(300, 5000)
+  await fakeApp.writeConfig(overlay.config!)
+  wait = 5000
+  await page.goto(url)
+  await expect(page.locator('[data-deck="big-hit"]')).toContainText('The Doctor', { timeout: 20_000 })
+  await expect.poll(async () => (await heard(page)).freqs, { timeout: 15_000 }).toEqual([660, 880, 1320])
+  await page.waitForTimeout(3000)
+  expect((await heard(page)).freqs).toEqual([660, 880, 1320])
+})
+
 for (const [ends, name, at, late] of [
   ['reload', 'loads again', steps(-1500, 2000), 0],
   ['twice', 'loads again twice', steps(-1500, 2000), 0],

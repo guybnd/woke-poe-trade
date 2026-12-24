@@ -43,9 +43,34 @@ pub fn follows(old: Option<&Named>, new: &Named) -> bool {
 /// title is the player's own (a game streamed from elsewhere).
 pub fn is_one(w: &Named, in_front: bool) -> bool { w.real || in_front || !["Path of Exile", "Path of Exile 2"].contains(&w.title.as_str()) }
 
+/// The mouse rests on a pinned price check, and the overlay is to open for it in a moment.
+/// The game taking the front meanwhile calls that off: a line is typed into it just then
+/// (Whisper was clicked there), or the player went back to it.
+#[derive(Default)]
+pub struct Rest { n: u64, on: bool }
+impl Rest {
+    /// The mouse came or went. Some: ask with it once the moment is over.
+    pub fn mouse(&mut self, on: bool) -> Option<u64> { self.n += 1; self.on = on; on.then_some(self.n) }
+    pub fn game_in_front(&mut self) { self.n += 1 }
+    pub fn opens(&self, asked: u64) -> bool { self.on && self.n == asked }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_whisper_clicked_as_the_mouse_came_keeps_the_game_in_front() {
+        let mut r = Rest::default();
+        let came = r.mouse(true).unwrap();
+        assert!(r.opens(came), "resting there opens the overlay");
+        r.game_in_front();
+        assert!(!r.opens(came), "the game was given the front for the whisper: it isn't taken back");
+        assert_eq!(r.mouse(false), None);
+        let again = r.mouse(true).unwrap();
+        assert!(r.opens(again) && !r.opens(came), "coming back counts anew");
+        r.mouse(false);
+        assert!(!r.opens(again), "gone before the moment was over");
+    }
     const SHUT: Seen = Seen { game: false, open: false, kept: false, typing: false };
     const PLAYING: Seen = Seen { game: true, ..SHUT };
     const OPEN: Seen = Seen { open: true, ..SHUT };

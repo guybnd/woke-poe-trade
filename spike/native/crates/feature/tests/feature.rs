@@ -265,3 +265,17 @@ fn prices_are_the_played_league_s() {
     h.act(Do::Worth);
     heard(&h, &["start true", "prices Mirage", "[Some(1.0), Some(150.0)]", "Poe1 to Poe1 Standard", "[Some(1.0), None]"]);
 }
+
+#[test]
+fn a_fault_costs_no_unsaved_change() {
+    let (app, all, h) = app();
+    all.settings(&settings(true));
+    heard(&h, &["start true"]);
+    app.locked.store(true, SeqCst);
+    h.act(Do::Add("today"));
+    until("tried", || h.state().is_some_and(|s| s.1.all.len() == 1));
+    app.locked.store(false, SeqCst);
+    h.act(Do::Fault);
+    until("anew", || app.log.lock().unwrap().iter().any(|l| l.contains("started again")));
+    assert_eq!(app.docs.lock().unwrap()["trades/a"], json!({ "all": ["today"] }));
+}

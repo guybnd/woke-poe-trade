@@ -315,6 +315,23 @@ fn a_key_reloads_in_town_only(cx: &mut TestAppContext) {
     });
 }
 
+/// The key pressed again as soon as the save before it is done, with no wait for anything else.
+#[gpui::test]
+fn quick_presses_each_go_a_step(cx: &mut TestAppContext) {
+    both(cx, true, |mut r, [_, low, ..]| {
+        r.act(|f, cx| f.save(cx));
+        r.go(low);
+        for want in 2..=6 {
+            let said = r.filter.update(&mut r.cx, |f, cx| f.step(1, cx));
+            assert!(said.1.is_some(), "{want}: {}", said.0);
+            while r.filter.read_with(&r.cx, |f, _| f.saving) { r.cx.run_until_parked(); std::thread::sleep(Duration::from_millis(1)) }
+            assert_eq!((r.is().0, r.filter.read_with(&r.cx, |f, _| f.error.clone())), (want, None));
+        }
+        r.settle();
+        assert!(r.file().contains("own loot filter, Uber plus"), "{:?}", r.file().lines().take(3).collect::<Vec<_>>());
+    });
+}
+
 #[gpui::test]
 fn an_update_writes_it_again(cx: &mut TestAppContext) {
     for game in [Game::Poe1, Game::Poe2] {

@@ -91,7 +91,8 @@ test('hide-all hotkey hides the toolkit (dock included) and brings it back', asy
   await expect(icon).toBeVisible()
   await overlay.pressHotkey('Alt + H')
   await expect(icon).toBeHidden()
-  await expect(overlay.page.getByText('Toolkit panels hidden')).toBeVisible()
+  // The native app writes the note itself (crates/app).
+  await expect(overlay.page.getByText('Toolkit panels hidden')).toHaveCount(process.env.WOKE_NATIVE_HOST ? 0 : 1)
   await overlay.pressHotkey('Alt + H')
   await expect(icon).toBeVisible()
 })
