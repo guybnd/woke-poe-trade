@@ -110,6 +110,8 @@ pub enum Said {
     /// The page opened a tool: by a key or an item it was handed, a link, a scan.
     /// Said at once, also by a hidden page; its settings follow.
     Opened { id: i64, kind: String },
+    /// A box to pick a file opens.
+    PickedFile,
     /// A window the app draws itself, asked for on the page.
     OpenNative(String),
     /// What's new's Show me on such a window: the spot to show, if the line has one.
@@ -298,6 +300,7 @@ impl Pages {
             return Said::Nothing;
         }
         if let Some(site) = v.get("site") { return sites::read(site).map_or(Said::Nothing, Said::Site) }
+        if v["pickedFile"] == true { return Said::PickedFile }
         if let Some(all) = v.get("look") { return Said::Look(all.clone()) }
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
         if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), spot: v["spot"].as_str().unwrap_or("").into() } }

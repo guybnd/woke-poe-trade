@@ -191,8 +191,10 @@ impl Filter {
     /// Nothing is being built or saved: it can be let go and read again.
     pub fn settled(&self) -> bool { self.error.is_some() || self.ready() && !self.saving && !self.building && self.save_next.is_none() && self.writes == 0 }
     /// A card or panel every page shares: open until you fold it, and remembered.
-    pub fn is_open(&self, key: &str) -> bool { !self.shut.iter().any(|k| k == key) }
+    /// A tip ("hint-" and its name in today's app) is open until it was seen.
+    pub fn is_open(&self, key: &str) -> bool { if let Some(tip) = key.strip_prefix("hint-") { return !woke_ui::tips::gone(tip) } !self.shut.iter().any(|k| k == key) }
     pub fn fold(&mut self, key: &str, cx: &mut Context<Self>) {
+        if let Some(tip) = key.strip_prefix("hint-") { woke_ui::tips::retire(tip); return cx.notify() }
         if self.is_open(key) { self.shut.push(key.into()) } else { self.shut.retain(|k| k != key) }
         let shut = serde_json::json!(self.shut);
         self.write_later("folds.json", move || shut.to_string(), cx);

@@ -409,6 +409,20 @@ impl DaysStore<'_> {
             let _ = std::fs::rename(&tmp, file);
         }
     }
+    /// The records today's page kept (`setup::storage::DAYS`), by league. One of
+    /// our own stays unless theirs goes on longer. How many came in.
+    pub fn take_over<'b>(&self, theirs: impl Iterator<Item = (&'b str, &'b str)>) -> usize {
+        theirs
+            .filter(|(league, text)| {
+                let Some(days) = serde_json::from_str::<PriceDays>(text).ok().filter(|d| d.is_valid() && !d.days.is_empty()) else { return false };
+                let newer = self.load(league).days.last() < days.days.last();
+                if newer {
+                    self.save(league, &days);
+                }
+                newer
+            })
+            .count()
+    }
     /// Removes the records of leagues not priced for 30 days.
     pub fn prune(&self, now: f64) {
         for entry in std::fs::read_dir(self.0).into_iter().flatten().flatten() {
@@ -421,5 +435,29 @@ impl DaysStore<'_> {
                 let _ = std::fs::remove_file(entry.path());
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn days_of_todays_app() {
+        let dir = std::env::temp_dir().join(format!("woke-days-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = DaysStore(&dir);
+        let text = |last: &str| format!(r#"{{"days":["2025-12-20","{last}"],"prices":{{"Made up":[1.5,null]}}}}"#);
+        let take = |league: &str, t: &str| store.take_over([(league, t)].into_iter());
+        assert_eq!(take("HC Made up/\u{1f600}", &text("2025-12-23")), 1);
+        assert_eq!(store.load("HC Made up/\u{1f600}"), serde_json::from_str(&text("2025-12-23")).unwrap());
+        // Ours goes on as long or longer.
+        assert_eq!((take("HC Made up/\u{1f600}", &text("2025-12-23")), take("HC Made up/\u{1f600}", &text("2025-12-22"))), (0, 0));
+        assert_eq!(take("HC Made up/\u{1f600}", &text("2025-12-24")), 1);
+        for bad in ["", "{", "null", r#"{"days":[],"prices":{}}"#, r#"{"days":["2025-12-24"],"prices":{"a":[1,2]}}"#] {
+            assert_eq!(take("Bad", bad), 0, "{bad}");
+        }
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
