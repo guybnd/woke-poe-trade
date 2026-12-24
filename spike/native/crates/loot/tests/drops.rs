@@ -54,7 +54,8 @@ fn drops_poe2() {
 }
 
 /// The whole file, first lines too, as the app's store saves it.
-fn fresh(game: Game, name: &str) {
+/// `own`: from this app's own settings for a new player, not from today's.
+fn fresh(game: Game, name: &str, own: bool) {
     #[derive(Deserialize)]
     struct In {
         level: usize,
@@ -69,12 +70,20 @@ fn fresh(game: Game, name: &str) {
         Snapshot { items: set.items, clusters: set.clusters, ..Snapshot::default() }
     };
     check(
-        &format!("fresh-{name}"),
-        each(&format!("compose-fresh-{name}")).map(|c| {
+        &format!("{}-{name}", if own { "new-player" } else { "fresh" }),
+        each(&format!("compose-fresh-{name}")).filter(|c| !own || c.id.starts_with("std")).map(|c| {
             let i: In = serde_json::from_value(c.input).unwrap();
             let mut raw = i.config;
             raw["neversink"] = json!({ "level": i.level });
-            let cfg = Config::read(&raw, game);
+            let cfg = if own {
+                // Settled on the first level, as at a start, and moved to this one then.
+                let mut cfg = Config::fresh(game);
+                cfg.settle(&t);
+                cfg.level = i.level;
+                cfg
+            } else {
+                Config::read(&raw, game)
+            };
             let x = Input { prices: Some(&snap), mods: Some(Mods { table: &affixes, seed: None }), ..Input::default() };
             (c.id, compose::build(&t, &cfg, &x).text(), c.text)
         }),
@@ -82,9 +91,18 @@ fn fresh(game: Game, name: &str) {
 }
 #[test]
 fn fresh_poe1() {
-    fresh(Game::Poe1, "poe1");
+    fresh(Game::Poe1, "poe1", false);
 }
 #[test]
 fn fresh_poe2() {
-    fresh(Game::Poe2, "poe2");
+    fresh(Game::Poe2, "poe2", false);
+}
+/// A new player's settings aren't an old save's: the file is today's, byte for byte, at every Strictness.
+#[test]
+fn new_player_poe1() {
+    fresh(Game::Poe1, "poe1", true);
+}
+#[test]
+fn new_player_poe2() {
+    fresh(Game::Poe2, "poe2", true);
 }

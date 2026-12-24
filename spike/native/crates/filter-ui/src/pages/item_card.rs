@@ -156,7 +156,7 @@ fn body(p: &PageCx, r: &Row, window: &mut Window, cx: &mut App) -> AnyElement {
     let all_help = (a.layer == Layer::All && step == 0 && a.verdict == "Hidden").then(|| info("all-help", &if pile_step != 0 { format!("Its worth lands on a step {off_who} turns off. Turn that step on in the Loot tab, or set this item to Always show.") } else { "Its worth is under Small. Raise its price or bias, lower the steps in the Loot tab, or set this item to Always show.".into() }));
     let answer = {
         let up = step > 0 || a.verdict == "Faint";
-        div().placed("verdict").border_b_1().border_dashed().border_color(if up { UP } else { DOWN }).label(LG).text_color(if up { UP } else { DOWN }).child(a.verdict.clone())
+        div().placed("verdict").border_b_1().border_dashed().border_color(if up { UP } else { DOWN }).label(LG).text_color(if up { UP } else { DOWN }).child(a.verdict.clone()).children(woke_ui::places::word(|| format!("verdict: {}", a.verdict)))
             .tooltip(tip(format!("{}Set by {}.", if a.why.is_empty() { String::new() } else { format!("{}. ", a.why) }, a.decides)))
     };
     let price = if fixed.is_some() { div().placed("no-price").text_color(FAINT).child("no price").tooltip(tip(NO_PRICE)).into_any_element() } else {

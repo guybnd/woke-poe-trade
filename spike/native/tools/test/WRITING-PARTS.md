@@ -13,7 +13,7 @@ and its tests in `loot-filter.test.mjs`.
 | `settings.mjs` | the Settings pages |
 | `tool-windows.mjs`, `windows.mjs` | the tools' own windows |
 | `log.mjs` | lines of the game's log: areas, sessions, trades, and going on with no tool open |
-| `loot-filter.mjs`, `game.mjs`, `keys.mjs`, `stops.mjs`, `reads.mjs` | the filter, the game and its keys, the guard, on-screen reads |
+| `loot-filter.mjs`, `loot-editor.mjs`, `game.mjs`, `keys.mjs`, `stops.mjs`, `reads.mjs` | the filter, the game and its keys, the guard, on-screen reads |
 
 Write in your own area's file, on your own branch, and send the coordinator the hash. All are
 registered in `run.mjs`. Shared, so not yours to change: `run`, `runner`, `safe`, `session`,
@@ -172,6 +172,10 @@ other than the made-up user's of this start ends the whole run, and so does a st
 a folder by itself. The real game folders' `.filter` files are compared before and after by name,
 size and time, and the results only give their number. A filter that isn't ours, for a test:
 `MINE` of `parts/loot-filter.mjs`; `whole(file)` reads one of ours only when all of it is there.
+
+What the filter's window calls its places can be tried on Linux, on the real one: `cargo run -p
+woke-filter-ui --example pages <out> by-name` clicks them by those names in both games and lists what
+is there after each. "MISSING" is a name that isn't.
 
 ## Never
 

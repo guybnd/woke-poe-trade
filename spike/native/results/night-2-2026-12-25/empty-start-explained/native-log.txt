@@ -1,0 +1,17 @@
+Woke PoE Trade (native) 0.0.0, started 2026-12-24T16:48:04.885Z
+[03:48:04] info [app] rescue hotkey Ctrl + Shift + Alt + Space is taken
+[03:48:04] info [app] game: Woke window test 1
+[03:48:04] info [app] window kept up by: dock
+[03:48:04] info [app] dock over the game: whats-new
+[03:48:04] info [app] error [GameConfig] Failed to find game configuration file in the default location.
+[03:48:04] info [app] error [GameConfig] Failed to find game configuration file in the default location.
+[03:48:05] info [app] data: read in 11.5 ms
+[03:48:05] info [app] ready
+[03:48:07] info [app] tools: none open, the browser window rests
+[03:48:07] warn [pages] Nobody answers trade-allowance
+[03:48:07] warn [pages] Nobody answers poe2-stash-sync-pause
+[03:48:08] info [app] window kept up by: the open overlay
+[03:48:08] info [app] dock over the game: put away
+[03:48:08] info [app] hotkey Shift + Space
+[03:48:19] info [app] tools: 23 opens the browser window, shown
+[03:48:19] info [app] tools: drawn 44 ms after it was opened, the page took 39, 0 files

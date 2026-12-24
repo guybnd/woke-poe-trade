@@ -9,6 +9,7 @@ pub mod game_config;
 pub mod import;
 pub mod join;
 mod pages;
+pub mod poe_re;
 pub mod prefs;
 pub mod storage;
 pub mod store;
