@@ -14,7 +14,6 @@ import { createPresets } from '@/web/price-check/filters/create-presets'
 import { isTopTierFilter } from '@/web/price-check/filters/create-stat-filters'
 import { loadWantedMods } from '@/web/price-check/filters/wanted-mods'
 import { sideOf } from '@/web/price-check/filters/affix-sides'
-import { foldOf } from '@/web/price-check/filters/folds'
 import { rowLabel } from '@/web/price-check/filters/row-label'
 import { magicAffixClash, normalModClash } from '@/web/price-check/filters/rarity-chip'
 import type { FilterOrGroup, FilterPreset, ItemFilters, StatFilter } from '@/web/price-check/filters/interfaces'
@@ -30,11 +29,11 @@ import { provideStatActions, type StatActions } from '@/web/woke/price-insight/s
 import { loadPoeKit, poeKit } from '@/web/woke/price-insight/window-style'
 import { tileGroups, notePick, pickFixed } from '@/web/woke/price-insight/stat-header'
 import { tierDataSoon, rowLadder } from '@/web/woke/price-insight/tier-ladder'
-import { tierBound } from '@/web/woke/price-insight/pseudo-split'
+import { fracturedOnlyIds, isFracturedOnly, setFracturedOnly } from '@/web/woke/price-insight/row-search'
 import { wheelTop } from '@/web/woke/price-insight/mod-tip'
 import { highRoll } from '@/web/woke/price-insight/unique-roll'
 import { raisedBy } from '@/web/woke/price-insight/catalyst-filter'
-import { isBlankRareSearch, ninjaFitsSearch, skipsTopMods, socketColoursOn } from '@/web/woke/price-insight/search-scope'
+import { isBlankRareSearch, ninjaFitsSearch, socketColoursOn } from '@/web/woke/price-insight/search-scope'
 import { activeRollOf, activeRollPreset, applyRollPreset, applyRollToFilter, canPickRoll, canUseHighRolls, canUseRollPresets } from '@/web/woke/price-insight/roll-presets'
 import { isBaseOn, toggleBase } from '@/web/woke/price-insight/base-preset'
 import { applyValueChanges, estimateWorth, valueChanges } from '@/web/woke/price-insight/mod-worth'
@@ -120,7 +119,7 @@ class Panel {
     this.filters = reactive(preset.filters) as ItemFilters
     this.scope.run(() => {
       this.actions = provideStatActions(ref(item) as any, this.stats as any,
-        () => item.rarity === ItemRarity.Normal ? 100 : RANGE, undefined, { value: this.filters })
+        { value: this.filters })
       current = this.actions
       this.view = FiltersBlock.setup(reactive({
         presets: presets.map(p => ({ id: p.id, active: p.id === id })),
@@ -144,10 +143,10 @@ class Panel {
       counts: this.counts(),
       hidden: v.hiddenCount.value,
       slots: v.slots.value,
-      rows: v.foldRows.value.map((r: any) => r.sideHead
+      rows: v.listRows.value.map((r: any) => r.sideHead
         ? { head: r.sideHead }
-        : { i: this.indexOf(r.filter), fold: r.fold, sep: v.sepBefore.value.has(r.i) }),
-      chips: v.chips.value.map((c: any) => ({ ...c, filter: String(this.indexOf(c.filter)), runes: c.filter.fold === 'rune' ? v.notRunes(c) : undefined })),
+        : { i: this.indexOf(r.filter), sep: v.sepBefore.value.has(r.i) }),
+      chips: v.chips.value.map((c: any) => ({ ...c, filter: String(this.indexOf(c.filter)), runes: c.filter.origin === 'rune' ? v.notRunes(c) : undefined })),
       header: v.statHeader.value && this.header(v.statHeader.value),
       sources: [...v.sourcesShown.value.keys()].length
     })
@@ -174,7 +173,7 @@ function after (panel: Panel, base: string[], baseFilters: string) {
 
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
-const SKIP = new Set(['Mod text', 'Stash search', 'All tiers…'])
+const SKIP = new Set<string>()
 
 /** How a row reads: colours, marks, what can be done with it. */
 async function look (p: Panel, i: number) {
@@ -196,11 +195,9 @@ async function look (p: Panel, i: number) {
     parts: mod.parts.value.map((x: any) => [x.text, x.placeholder ? 'roll' : x.range ? 'range' : 'text', ...(x.placeholder || x.range ? [] : [mod.elementParts(x.text).map((w: any) => w.ele ? [w.text, w.ele] : w.roll || w.range ? [w.text, w.roll ? 'roll' : 'range'] : w.text)])]),
     label: rowLabel(strings as any, f.tradeId[0], f.text, f.roll),
     side: sideOf(f),
-    fold: foldOf(f),
-    canSplit: p.actions.canSplit(f),
+    fractured: fracturedOnlyIds(f, p.item),
     canExclude: p.actions.canExclude(f),
     topTier: isTopTierFilter(raw, p.item),
-    tierBound: f.sources.every(s => s.stat) ? tierBound(f) : null,
     ladder: tiers && f.sources.length && f.sources[0].stat ? rowLadder(tiers, p.item, f) : null,
     wheelTop: f.sources.length && f.sources[0].stat ? await wheelTop(p.item, f) : null,
     pick: canPickRoll(f),
@@ -217,7 +214,6 @@ function scope (p: Panel) {
   return plain({
     blankRare: isBlankRareSearch(item, p.filters, stats),
     ninjaFits: ninjaFitsSearch(item, stats, p.filters.corrupted?.search, socketColoursOn(p.filters), p.filters.addedMods),
-    skipsTop: skipsTopMods(item, stats),
     highRoll: high && [high.pct, high.lines.map(f => p.indexOf(f))],
     magicClash: magicAffixClash(stats),
     normalClash: normalModClash(stats),
@@ -233,12 +229,7 @@ function dice (seed: number) {
   return (n: number) => { x = (x * 1103515245 + 12345) % 2147483648; return Math.floor(x / 65536) % n }
 }
 
-const UNDO: Record<string, string> = {
-  'Exclude it': 'Exclude it',
-  'Fractured only': 'Fractured only',
-  'Change to pseudo': 'Back to the fractured mod',
-  'Remove from item': 'Put back on the item'
-}
+const UNDO: Record<string, string> = { 'Leave it out': 'Leave it out' }
 
 async function actionsOf (item: ParsedItem, league: string, id: string, nth: number) {
   const open = () => new Panel(item, build(item, league).presets, id)
@@ -259,19 +250,16 @@ async function actionsOf (item: ParsedItem, league: string, id: string, nth: num
       ;(await p.menu(i)).find(m => m.label === label)!.action!()
       await tick()
       log(p, ['menu', i, label])
-      const undo = UNDO[label] ?? (/^(Split|Show)/.test(label) ? 'Fold back into the total' : undefined)
+      const undo = UNDO[label]
       if (undo) {
         const back = (await p.menu(i)).find(m => m.label === undo)
         if (back) { back.action!(); await tick(); log(p, ['menu', i, undo]) }
       }
       p.close()
     }
-    if ((await first.menu(i)).some(m => m.label === 'All tiers…')) {
+    if (fracturedOnlyIds(first.row(i), item)) {
       const p = open()
-      ;(await p.menu(i)).find(m => m.label === 'All tiers…')!.action!()
-      const tiers = opened.items.filter(m => m.label)
-      tiers.at(-1)!.action!()
-      log(p, ['tiers', i], { tiers: plain(tiers.map(m => [m.label, m.checked ?? false])) })
+      for (const on of [true, false]) { setFracturedOnly(p.row(i), item, on); log(p, ['fractured', i, on], { is: isFracturedOnly(p.row(i), item) }) }
       p.close()
     }
     for (const preset of ['low', 'current', 'high'] as const) {

@@ -8,7 +8,8 @@ import { parseClipboard } from '@/parser'
 import { checkMap, isMapLike, isUnsure } from '@/web/woke/map-mods/check'
 import { initMapModsWidget, activeProfile } from '@/web/woke/map-mods/widget'
 import { modRatings, setModRatings, type ModRating } from '@/web/woke/map-mods/rules'
-import { checkPoe2Item, poe2Headline, ratingKey } from '@/web/woke/map-mods/poe2/check'
+import { checkPoe2Item, poe2Headline } from '@/web/woke/map-mods/poe2/check'
+import { familyKey } from '@/web/woke/map-mods/poe2/waystone-rules'
 import { defaultPoe2State } from '@/web/woke/map-mods/poe2/state'
 import { NIGHTMARE_MAPS, expectedFragments } from '@/web/woke/boss-runs/nightmare'
 import { nightmareMapsFor, typicalPick, vaultForNightmare } from '@/web/woke/vaults/vaults'
@@ -65,7 +66,7 @@ export function writePoe2 () {
     lines.push({
       id: f, text, verdict: r.verdict, headline: poe2Headline(r), uses: r.uses,
       numbers: r.numbers && [r.numbers.rarity, r.numbers.pack, r.numbers.waystones, r.numbers.revives],
-      rated: r.mods.filter(m => m.mod && m.rating !== 'ok').map(m => [ratingKey(m), m.rating])
+      rated: r.mods.filter(m => m.mod && m.rating !== 'ok').map(m => [familyKey(m.mod!), m.rating])
     })
   }
   save('poe2', lines)

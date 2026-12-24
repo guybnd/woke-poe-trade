@@ -3,7 +3,6 @@
 import fs from 'fs'
 import path from 'path'
 import { gunzipSync, gzipSync } from 'zlib'
-import ts from 'typescript'
 import { nextTick } from 'vue'
 import { parseClipboard, type ParsedItem } from '@/parser'
 import { isPoe2Data } from '@/assets/data'
@@ -23,15 +22,14 @@ import { gemListingTip } from '@/web/woke/price-insight/gem-listing-tip'
 import { grantedSkillLines, listingTipItem, runeSlots, socketDots, socketSummary, type ListingItem } from '@/web/woke/price-insight/listing-tip'
 import { listingDetail } from '@/web/woke/price-insight/listing-tip-detail'
 import { eldritchMark, isCorruption, loadImplicitTable } from '@/web/woke/price-insight/eldritch-listing'
-import { formatStatValue, listingStatLabel, listingStatValue, pickAddedColumns, pickStatColumns, statTone, statColumnsThatFit } from '@/web/woke/price-insight/stat-columns'
-import { buildInsight, notePrice, noteText, oneUnvaluedCurrency, yourUnitText } from '@/web/woke/price-insight/insight'
+import { formatStatValue, listingStatValue, pickAddedColumns, pickStatColumns, statTone, statColumnsThatFit } from '@/web/woke/price-insight/stat-columns'
+import { buildInsight, oneUnvaluedCurrency, yourUnitText } from '@/web/woke/price-insight/insight'
 import { groupListings, rowTitle, sortByValue } from '@/web/woke/price-insight/listing-rows'
-import { buildBulkInsight, dropJunkAsks, pickCheapestMarket, spreadText } from '@/web/woke/price-insight/bulk-insight'
-import { fillPlan, ladderSteps } from '@/web/woke/price-insight/bulk-ladder'
-import { bulkSides, CURR_UNIT } from '@/web/woke/price-insight/bulk-sides'
+import { bulkAmount, bulkSides, cheapestFirst, cheapestSide, dropJunkAsks, ninjaRatio } from '@/web/woke/price-insight/bulk-sides'
+import { foldSellerListings, sellerRuns } from '@/web/woke/price-insight/fold-seller'
 import { chaosMayHide, currencySteps, currencyTitle, nextCurrencyView, strikesAsk } from '@/web/woke/price-insight/price-currency'
 import { compareToSearched, listingFits } from '@/web/woke/price-insight/local-filter'
-import { chaosOrbRow, divineTenths, fixedPriceItem, instantCardKind, isPoe2UnidUnique, isUnidUniqueJewel, isUnidVariableUnique, ninjaPrice, ninjaRates, ninjaTotal, cheapUnit } from '@/web/woke/price-insight/ninja-first'
+import { chaosOrbRow, fixedPriceItem, instantCardKind, isPoe2UnidUnique, isUnidUniqueJewel, isUnidVariableUnique, ninjaPrice, ninjaRates, ninjaTotal, cheapUnit } from '@/web/woke/price-insight/ninja-first'
 import { dataAge } from '@/web/woke/price-insight/data-age'
 import { asksOf } from '@/web/woke/price-insight/last-asks'
 import { dailySeries, doubtText, savedStep } from '@/web/woke/price-insight/ninja-trust'
@@ -202,15 +200,6 @@ function rawListing (game: Game, n: number, item: any) {
   }
 }
 
-/** The page's own grouping by seller, out of its window. */
-const grouping = (() => {
-  const vue = fs.readFileSync(path.resolve(__dirname, '../../../../renderer/src/web/price-check/trade/TradeListing.vue'), 'utf-8').replace(/\r\n/g, '\n')
-  const body = /const groupedResults = computed\(\(\) => \{([\s\S]+?return out)\n {2}\}\)/.exec(vue)?.[1]
-  if (!body) throw new Error('groupedResults moved: fix this script')
-  const js = ts.transpile(`(fetchResults: any, collapseMerchant: boolean, sameStats: any, corruptKind: any) => {${body}}`, { target: ts.ScriptTarget.ES2022 })
-  // eslint-disable-next-line no-eval
-  return (0, eval)(js) as (results: { value: PricingResult[] }, collapseMerchant: boolean, same: (a: PricingResult, b: PricingResult) => boolean, kind: (r: PricingResult) => number) => any[]
-})()
 const corruptKind = (r: PricingResult) => r.corrupted ? (r.twiceCorrupted ? 2 : 1) : 0
 
 async function fetches (game: Game) {
@@ -229,8 +218,9 @@ async function fetches (game: Game) {
     const out = results.map(({ tipItem, ...r }) => ({ ...r, itemLevel: r.itemLevel === 'undefined' ? undefined : r.itemLevel, ign: r.ign ?? '' }))
     save('fetch', { body, account: 'me' }, out)
     for (const collapse of [true, false]) {
-      const grouped = grouping({ value: results.map(r => ({ ...r })) }, collapse, (a, b) => a.itemLevel === b.itemLevel, corruptKind)
-      save('group', { collapse, listings: out }, grouped.map(g => ({ id: g.id, times: g.listedTimes, ids: g.memberIds, stack: Number.isNaN(g.stackSize) ? 'NaN' : g.stackSize })))
+      const grouped = foldSellerListings(results.map(r => ({ ...r })), { foldFee: collapse, same: (a, b) => corruptKind(a) === corruptKind(b) && a.itemLevel === b.itemLevel })
+      save('group', { collapse, listings: out }, grouped.map(g => ({ id: g.id, times: g.listedTimes, ids: g.memberIds, stack: g.stackSize })))
+      save('runs', { collapse, listings: out }, sellerRuns(grouped))
     }
   }
 }
@@ -327,7 +317,7 @@ function columns (items: Array<{ id: string, item: ParsedItem }>, game: Game) {
       values: seen.map(l => cols.map(c => {
         const v = listingStatValue(l, c, item.category)
         const tone = statTone(v, c)
-        return [v, formatStatValue(v, c), tone && [tone.dir === 'higher', tone.strength], listingStatLabel(l, c, item.category)]
+        return [v, formatStatValue(v, c), tone && [tone.dir === 'higher', tone.strength]]
       }))
     })
   }
@@ -497,7 +487,6 @@ function insights (poe2: boolean) {
       unvalued: oneUnvaluedCurrency(list, opts),
       units: list.map(l => yourUnitText(l.priceAmount, l.priceCurrency, opts)),
       asks: { chaos: asks.chaos, mine: asks.mine, loaded: asks.loaded, cheapest: asks.cheapest },
-      note: ins.range ? noteText(notePrice(ins.range.fair, r.divine)) : null,
       quote: quoteFromListings(list, r.divine ?? 0, 3)
     })
   }
@@ -522,22 +511,17 @@ function bulks (poe2: boolean) {
     const list = offers(int(0, 25), unit)
     const need = one([1, 1, 5, 10, 100])
     const side = one(sides)
-    const fmt = (v: number) => `${v >= 100 ? Math.round(v) : v >= 10 ? Number(v.toFixed(1)) : Number(v.toPrecision(2))}${CURR_UNIT[side] === 'c' ? 'c' : ` ${CURR_UNIT[side]}`}`
-    const ins = buildBulkInsight(list, need)
-    const plan = fillPlan(list, need)
-    const markets = sides.map(market => ({
-      market,
-      insight: rnd() < 0.15 ? null : buildBulkInsight(offers(int(0, 12), unit), 1),
+    const loaded = sides.map(curr => ({
+      curr,
+      offers: rnd() < 0.15 ? null : offers(int(0, 12), unit * one([1, 1, 0.3, 4]) / (curr === 'xchgChaos' ? 1 : curr === 'xchgStable' ? r.divine || 200 : r.exalt || 3)),
       total: rnd() < 0.1 ? null : int(0, 200),
-      inChaos: market === 'xchgChaos' ? 1 : market === 'xchgStable' ? r.divine : r.exalt
+      inChaos: curr === 'xchgChaos' ? 1 : curr === 'xchgStable' ? r.divine : r.exalt
     }))
-    save('bulkTable', { rates: r, need, side, ninja: unit, offers: list, markets: markets.map(m => ({ side: m.market, total: m.total, sellers: m.insight?.sellers, fair: m.insight?.fair })) }, {
-      insight: ins,
-      spread: ins && spreadText(ins.spread, ins.sellers, fmt),
-      steps: ladderSteps(list).map(s => ({ ...s, offers: s.offers.map(o => list.indexOf(o)) })),
-      plan: { ...plan, picks: plan.picks.map(p => ({ ...p, offer: list.indexOf(p.offer) })) },
-      junk: dropJunkAsks(list, unit).dropped,
-      cheapest: pickCheapestMarket(markets)
+    const kept = dropJunkAsks(list, unit)
+    save('bulkTable', { rates: r, need, side, ninja: unit, offers: list, sides: loaded }, {
+      rows: cheapestFirst(kept).map(o => [list.indexOf(o), bulkAmount(o.exchangeAmount / o.itemAmount)]),
+      ratio: ninjaRatio(unit, side),
+      cheapest: cheapestSide(loaded, need)
     })
   }
 }
@@ -691,7 +675,6 @@ function units (poe2: boolean) {
       price: ninjaPrice(chaos, r.divine, own === 'divine', cheapUnit(), ex),
       total: ninjaTotal(chaos, r.divine, ex),
       rates: ninjaRates(chaos, r.divine, own, r.exalt),
-      tenths: r.divine ? divineTenths(r.divine, ex) : [],
       age: dataAge(r.divine, at, NOW, loading, ex),
       div: divRateView({ game: poe2 ? 'poe2' : 'poe1', unit: r.pick, divine: r.divine, exalt: r.exalt }),
       text: formatPrice(chaos, r.divine),
@@ -712,7 +695,7 @@ function rangeNum (v: number): string {
 
 function history (game: Game) {
   const poe2 = game === 'poe2'
-  const files = [...fs.readdirSync(path.join(FIXTURES, 'ninja-history')).map(f => `ninja-history/${f}`), ...fs.readdirSync(path.join(FIXTURES, 'ninja-exchange')).map(f => `ninja-exchange/${f}`)]
+  const files = [...fs.readdirSync(path.join(FIXTURES, 'ninja-history')).map(f => `ninja-history/${f}`)]
     .filter(f => f.includes('/poe2-') === poe2)
   const orbDays = new Map(Array.from({ length: 400 }, (_, i) => [new Date(NOW - i * DAY).toISOString().slice(0, 10), 100 + i % 37] as [string, number]))
   const start = Date.UTC(2026, 10, 13, 19)

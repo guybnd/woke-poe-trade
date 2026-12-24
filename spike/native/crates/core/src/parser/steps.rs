@@ -1238,7 +1238,7 @@ pub(super) fn disenchant_dust(_: &GameData, item: &mut ParsedItem) -> Done {
         let implicits = item.new_mods.iter().filter(|m| m.info.mechanic == Some(ModifierMechanic::Corruption));
         increase += implicits.count() as f64 * 50.0;
     }
-    let level = item.item_level.unwrap_or(f64::NAN);
+    let Some(level) = item.item_level else { return Ok(()) };
     let between = |low, high| js::min(js::max(level, low), high) - low;
     let term1 = 50.0; // item level 46 and below
     let term2 = 2.0 * between(46.0, 68.0); // 47 to 68
