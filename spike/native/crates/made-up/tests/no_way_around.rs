@@ -73,7 +73,7 @@ fn those_who_do_ask_the_made_up_pc_first() {
 #[test]
 fn named_paths_are_looked_at() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    for (file, n) in [("pages/src/lib.rs", 1), ("loot/src/files.rs", 5), ("background/src/lib.rs", 1), ("filter-ui/src/share_box.rs", 2), ("filter-ui/src/store.rs", 2), ("pob/src/launch.rs", 1), ("pob/src/lib.rs", 4), ("setup/src/lib.rs", 1), ("setup/src/pages.rs", 1), ("setup/src/windows.rs", 2)] {
+    for (file, n) in [("pages/src/lib.rs", 1), ("loot/src/files.rs", 6), ("background/src/lib.rs", 1), ("filter-ui/src/share_box.rs", 2), ("filter-ui/src/store.rs", 2), ("pob/src/launch.rs", 1), ("pob/src/lib.rs", 4), ("setup/src/lib.rs", 1), ("setup/src/pages.rs", 1), ("setup/src/windows.rs", 2)] {
         assert_eq!(std::fs::read_to_string(crates.join(file)).unwrap().matches("woke_made_up::may(").count(), n, "{file}");
     }
     assert!(std::fs::read_to_string(crates.join("filter-ui/src/sound.rs")).unwrap().contains("None if woke_made_up::TEST => vec![],\n        None => woke_home::at(\"\")"));
@@ -84,6 +84,28 @@ fn named_paths_are_looked_at() {
     assert!(main.split("fn main() {\n").nth(1).unwrap().lines().find(|l| !l.trim().starts_with("//")).unwrap().contains("woke_made_up::begin()"));
     // Packaging takes only this lock.
     if woke_made_up::TEST { assert!(std::fs::read_to_string(crates.join("../packaging/build.sh")).unwrap().contains(&format!("'{}'", woke_made_up::MARK))) }
+}
+
+/// Every browser that is made keeps its pages from files before it shows one:
+/// a new place that makes browsers has to be added here, with the guard.
+#[test]
+fn every_browser_is_kept_from_files() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let mut makes = vec![];
+    let mut dirs = vec![crates.to_path_buf()];
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(d).unwrap().flatten().map(|e| e.path()) {
+            if e.is_dir() { dirs.push(e) } else if e.extension().is_some_and(|x| x == "rs") && !e.ends_with("no_way_around.rs") {
+                let text = std::fs::read_to_string(&e).unwrap();
+                if text.contains("ControllerCompletedHandler::create(") {
+                    assert!(text.lines().any(|l| l.contains("if woke_made_up::TEST {") && l.contains("no_files(")), "{} makes a browser without the guard", e.display());
+                    makes.push(e.strip_prefix(crates).unwrap().to_string_lossy().replace('\\', "/"));
+                }
+            }
+        }
+    }
+    makes.sort();
+    assert_eq!(makes, ["pages/src/windows.rs", "web/src/window.rs"]);
 }
 
 /// The names built in are those of the test app, and no other app has them.

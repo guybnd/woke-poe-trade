@@ -613,7 +613,7 @@ pub fn text(get: impl FnOnce(*mut PWSTR) -> Result<()>) -> Result<String> {
 
 /// A test build's pages: no download, no right-click menu with "Save as", no
 /// file dropped on a page or picked in one. An Edge too old for it gets no page.
-unsafe fn no_files(controller: &ICoreWebView2Controller, view: &ICoreWebView2) -> Result<()> {
+pub unsafe fn no_files(controller: &ICoreWebView2Controller, view: &ICoreWebView2) -> Result<()> {
     let mut token = 0;
     unsafe {
         view.Settings()?.SetAreDefaultContextMenusEnabled(false)?;

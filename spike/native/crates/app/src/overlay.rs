@@ -89,6 +89,10 @@ const FADE: Duration = Duration::from_millis(50);
 /// The fade starts partly there: a first picture nobody can see is a frame lost.
 const SEEN: f32 = 0.35;
 /// `WOKE_FADE` sets another length in ms, 0 for none, to measure with.
+/// What the browsers get to end by themselves when the app does. With 3 s for what is
+/// written first and a second each for three that have to be ended, it stays within what setup and the starter wait.
+const BROWSERS: Duration = Duration::from_secs(4);
+const _: () = assert!(BROWSERS.as_secs() + 3 + 3 < woke_install::guard::QUITS.as_secs());
 static FADES: LazyLock<Duration> = LazyLock::new(|| std::env::var("WOKE_FADE").ok().and_then(|v| v.parse().ok()).map_or(FADE, Duration::from_millis));
 /// Slower to draw than this, a fade has one step or two: it's not seen, only waited for.
 const TOO_SLOW: Duration = Duration::from_millis(25);
@@ -649,7 +653,7 @@ impl Overlay {
             said => self.say(format!("not in the native app yet: {}", format!("{said:?}").split(|c: char| !c.is_alphanumeric()).next().unwrap_or_default())),
         }
     }
-    /// The app ends, or starts again. The pages' last changes are written first, 2.5 s at most.
+    /// The app ends, or starts again: only once its browsers are gone, so nobody swaps files under them. The pages' last changes are written first, 2.5 s at most.
     fn end(&mut self, again: bool, cx: &mut Context<Self>) {
         platform::send(Cmd::Show(false));
         let host = self.host.clone();
@@ -665,7 +669,7 @@ impl Overlay {
                 this.tools.update(cx, |t, _| t.shut());
                 this.web.update(cx, |w, _| w.close_trade());
                 // Most are gone within a second. One left behind would keep the login's folder.
-                cx.background_spawn(async { woke_web::end_all(Duration::from_secs(4)) })
+                cx.background_spawn(async { woke_web::end_all(BROWSERS) })
             });
             let Ok(shut) = shut else { return };
             let ended = shut.await;
@@ -1945,6 +1949,8 @@ pub fn run(args: &[String]) {
         let tips = word.clone();
         woke_ui::tips::heard_by(move || { let _ = tips.unbounded_send(Word::Tips); });
         let host = Host::new(word.clone(), !test, offline);
+        #[cfg(feature = "test-build")]
+        crate::made_up::listen(host.clone());
         if !listen.is_empty() { let host = host.clone(); std::thread::spawn(move || host.listen(&listen)); }
         if !test { crate::admin::start(host.setup.clone(), word) }
         looks::first(|| host.setup.page_storage(), cx);

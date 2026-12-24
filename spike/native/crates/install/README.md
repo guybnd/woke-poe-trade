@@ -100,7 +100,10 @@ Microsoft signed it, and runs it for this user. The app can ask again:
    `guard::restart_after_quit()`, quit.
    A name for "only one copy" has to hold `WOKE_APP_ID`: a fixed one makes a
    test build and the real app keep each other out.
-5. `guard::on_ask`: `Show` brings the app forward, `Quit` saves and quits within 10 s.
+5. `guard::on_ask`: `Show` brings the app forward, `Quit` saves and quits within
+   `guard::QUITS` (15 s). `guard::quitting()` as soon as it begins to quit: opened again after
+   that, the app comes back once it's gone. `restart_after_quit()` only when everything of it
+   has ended, its browsers too.
 6. `guard::log` for every line of the log, `guard::game(poe2)` when the game changes.
 7. Start with Windows: `win::place::start_with_windows` / `starts_with_windows`.
 
@@ -112,6 +115,13 @@ Microsoft signed it, and runs it for this user. The app can ask again:
   or in Wine: setup, crashes of each kind, update, back, a version that can't
   start, killing it in a download, setup over a running app, removing. Only the
   test app's id and folders; it says PASS or FAIL for each step.
+- `packaging/one.sh` puts that round and two versions of the real test build into one
+  folder with `test-installer.exe`: one command on Windows for the installer, updates,
+  previous version and start with Windows, both games. It looks first whether every
+  build in it is the locked test build, runs `check.ps1` before and after, takes
+  everything away again (a second copy of it does when it is stopped), and writes
+  `out/test/<when>/summary.md` and `results.json`. What it couldn't do is "not run".
+  With `WOKE_NO_WINDOW=1` the test build runs without what it draws, for Wine.
 - By hand with the real app: `packaging/build.sh`, and `packaging/serve.py` as the release page.
 
 ## After the merge
