@@ -2,42 +2,15 @@
 // over the test screenshots, and what the native app is told to draw there.
 import fs from 'fs'
 import path from 'path'
-import { test, expect, FIXTURES, tempDir } from './harness'
+import { test, expect, FIXTURES } from './harness'
 import type { Overlay } from './harness'
 
 const out = process.env.WOKE_OVER_OUT!
+// The build and the strategy: trees/make.mjs made them.
+const MADE = path.join(process.env.WOKE_OVER_SAVE!, 'trees')
 const EXPORT = 'https://raw.githubusercontent.com/grindinggear/atlastree-export/master/'
 test.describe.configure({ mode: 'parallel' })
 test.setTimeout(150_000)
-
-// `count` points out from `start`, along the tree's own links.
-function walk (start: string, count: number, links: (id: string) => string[]): string[] {
-  const taken = new Set([start])
-  for (const id of taken) for (const to of links(id)) if (taken.size <= count) taken.add(to)
-  return [...taken].slice(1)
-}
-function atlasLink (): string {
-  const { nodes } = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'atlas-tree-export.json'), 'utf8')) as { nodes: Record<string, { out?: string[], in?: string[], isMastery?: boolean }> }
-  const taken = walk(nodes.root.out![0], 100, id => [...(nodes[id].out ?? []), ...(nodes[id].in ?? [])].filter(x => x !== 'root' && nodes[x] && !nodes[x].isMastery))
-  const bytes = Buffer.alloc(9 + taken.length * 2)
-  bytes.writeUInt32BE(6, 0)
-  bytes.writeUInt8(taken.length, 6)
-  taken.forEach((id, i) => bytes.writeUInt16BE(Number(id), 7 + i * 2))
-  return `https://www.pathofexile.com/fullscreen-atlas-skill-tree/${bytes.toString('base64url')}`
-}
-// The showcase build with a tree: out from the start at the bottom.
-function builds (): string {
-  const { nodes } = JSON.parse(fs.readFileSync(path.join(FIXTURES, '../../renderer/public/data/tree/passive-tree.json'), 'utf8')) as { nodes: Array<[number, number, number, string, string, string[], number[]]> }
-  const links = new Map<string, string[]>()
-  const real = new Set(nodes.filter(n => ['small', 'notable', 'key', 'jewel', 'start'].includes(n[3])).map(n => n[0]))
-  for (const [id, , , , , , out] of nodes) {
-    for (const to of out) if (real.has(id) && real.has(to)) for (const [a, b] of [[id, to], [to, id]]) links.set(`${a}`, [...(links.get(`${a}`) ?? []), `${b}`])
-  }
-  const dir = tempDir('woke-trees-')
-  const xml = fs.readFileSync(path.join(FIXTURES, 'pob/Showcase.xml'), 'utf8')
-  fs.writeFileSync(path.join(dir, 'Showcase.xml'), xml.replace('<Spec title="Endgame">', `<Spec title="Endgame" classId="4" ascendClassId="0" nodes="${walk('50986', 160, id => links.get(id) ?? []).join(',')}">`))
-  return dir
-}
 
 async function boot (overlay: Overlay, native: boolean) {
   if (native) await overlay.page.addInitScript(() => { (window as { wokeNative?: string[] }).wokeNative = ['menu', 'price-check', 'tree-marks'] })
@@ -45,8 +18,8 @@ async function boot (overlay: Overlay, native: boolean) {
     ? route.fulfill({ contentType: 'application/json', body: fs.readFileSync(path.join(FIXTURES, 'atlas-tree-export.json')) })
     : route.abort())
   await overlay.boot({ widgets: [
-    { wmType: 'woke-pob-builds', wmWants: 'hide', wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 5, y: 12 }, buildsDir: builds(), pobExe: '', pinned: [], activeBuild: 'Showcase.xml', followChars: {} },
-    { wmType: 'woke-atlas-strategies', wmWants: 'hide', wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 5, y: 12 }, dataUrl: '', selectedId: 1, strategies: [{ id: 1, name: 'Breach threads', folder: '', league: '', tags: [], treeUrl: atlasLink(), threads: [], scarabs: '', device: '', regex: '', notes: '' }] }
+    { wmType: 'woke-pob-builds', wmWants: 'hide', wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 5, y: 12 }, buildsDir: MADE, pobExe: '', pinned: [], activeBuild: 'Showcase.xml', followChars: {} },
+    { wmType: 'woke-atlas-strategies', wmWants: 'hide', wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 5, y: 12 }, dataUrl: '', selectedId: 1, strategies: [{ id: 1, name: 'Breach threads', folder: '', league: '', tags: [], treeUrl: fs.readFileSync(path.join(MADE, 'atlas.txt'), 'utf8'), threads: [], scarabs: '', device: '', regex: '', notes: '' }] }
   ] as never })
 }
 const SHOTS = ['passive-tree-real-zoomed-out', 'passive-tree-real-zoomed-in', 'atlas-tree-real-zoomed-out', 'atlas-tree-real-zoomed-in']
