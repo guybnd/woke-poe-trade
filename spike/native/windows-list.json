@@ -1191,7 +1191,7 @@
    "proof": "The window shows (picture), Next and Done work, `woke-app.json` has `wizardShown`, and the overlay starts by itself after.",
    "needs": "a build with 95f0f447d",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {

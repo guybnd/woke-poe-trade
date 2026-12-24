@@ -332,11 +332,15 @@ function showHit (h: Omit<Hit, 'key'>, lines: string[]) {
 // stay kept until you heard the sound: the next page checks them if this one
 // ends first. None is checked twice, or once it's no news any more.
 watch(pricesReady, (ready) => { if (ready) checkCards(keptCards()) }, { immediate: true })
-function checkCards (cards: UnheardCard[]) {
+function checkCards (all: UnheardCard[]) {
   const s = props.config.session
+  // A page that ended before it saved its new session leaves cards of one nobody
+  // knows: the log brings their lines again, under this page's session.
+  const cards = all.filter(c => c.session === s?.id)
+  if (!s || !cards.length) return
   let best: Omit<Hit, 'key'> | null = null
-  for (const { line, name, deck, session } of cards) {
-    if (session === s?.id && !wasAnnounced(line)) best = bigger(best, name, deck, s.divine ?? divine.value)
+  for (const { line, name, deck } of cards) {
+    if (!wasAnnounced(line)) best = bigger(best, name, deck, s.divine ?? divine.value)
   }
   const lines = cards.map(c => c.line)
   lines.forEach(announcing)

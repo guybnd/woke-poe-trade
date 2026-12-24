@@ -39,7 +39,7 @@ const open = o => async ctx => {
 }
 
 /** The Undo of the note about a removed search, or null: other notes can be up, each with an Undo. */
-function undoRemoved (p) {
+export function undoRemoved (p) {
   const z = p.ctx.screen.dpi / 96, mid = b => b[1] + b[3] / 2
   const note = p.places('overlay', 'words').find(w => /^Removed ["\d]/.test(w[0]))?.[1]
   return note && (p.places('overlay').filter(a => a[0] === 'button undo' && a[1][0] >= note[0] && a[1][0] < note[0] + 360 * z && Math.abs(mid(a[1]) - mid(note)) < 12 * z)[0]?.[1] ?? null)
