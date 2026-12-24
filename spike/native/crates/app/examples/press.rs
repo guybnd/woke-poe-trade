@@ -318,6 +318,9 @@ fn measure(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: i
     true
 }
 
+/// The × of the Regex library on a 1024x768 screen, where it opens first.
+const CROSS: (i32, i32) = (336, 107);
+
 /// Every hotkey a player has at a first start, and those the test sets.
 fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
     let k = |c: u16| VIRTUAL_KEY(c);
@@ -417,7 +420,7 @@ fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bo
     say("Escape in it goes back to the game", front() && spot() == bare_spot, String::new());
     combo(&[VK_SHIFT, VK_SPACE]);
     wait(900);
-    click(446, 111);
+    click(CROSS.0, CROSS.1);
     let shut = Instant::now();
     while tree(app).len() > alone && shut.elapsed() < Duration::from_secs(15) { wait(100) }
     shot("tool-shut");
@@ -593,7 +596,7 @@ fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isiz
         wait(2500);
         if tree(app).len() > alone { up += 1 }
         if [1, 10, 20].contains(&n) { holds(&format!("browser window open, time {n}"), app, from) }
-        click(446, 111);
+        click(CROSS.0, CROSS.1);
         let shut = Instant::now();
         while tree(app).len() > alone && shut.elapsed() < Duration::from_secs(15) { wait(100) }
         if tree(app).len() > alone { left += 1 }
@@ -696,7 +699,7 @@ fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
         fine &= open(if n == 0 { "browser window, first time" } else { "browser window, again after closing" }, "REGEX", &format!("act-tool-{n}"));
         if n == 0 { held("a browser window open") }
         let shut = Instant::now();
-        click(446, 111);
+        click(CROSS.0, CROSS.1);
         while tree(app).len() > alone && shut.elapsed() < Duration::from_secs(4) { wait(20) }
         println!("{{{tag}\"left\":{},\"ms\":{:.0}}}", tree(app).len() as i64 - alone as i64, shut.elapsed().as_secs_f64() * 1000.);
         wait(2000);
@@ -718,9 +721,10 @@ fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
         let clear = look();
         fine &= open(if n == 0 { "loot filter, first time" } else { "loot filter, again" }, "LOOT FILTER", &format!("act-filter-{n}"));
         if n == 2 { break }
-        // Its own row in All tools shuts it.
-        find("LOOT FILTER");
-        click(400, 204);
+        // The first-run tour lies over it: "Got it", then its own ×.
+        click(240, 393);
+        wait(600);
+        click(994, 77);
         wait(700);
         combo(&[VK_ESCAPE]);
         wait(1200);

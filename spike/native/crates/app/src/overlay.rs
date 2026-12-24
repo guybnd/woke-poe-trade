@@ -1112,7 +1112,7 @@ pub fn run(args: &[String]) {
             window_background: WindowBackgroundAppearance::Transparent, ..Default::default()
         }, move |window, cx| cx.new(|cx| {
             let mut settings = open_settings(Game::Poe1);
-            for (kind, prop, key) in &set { if let Some(w) = settings.widget_mut(kind) { w[prop] = if key.is_empty() { serde_json::Value::Null } else { key.as_str().into() } } }
+            for (kind, prop, key) in &set { if let Some(w) = settings.widget_mut(kind) { w[prop] = match key.as_str() { "" => serde_json::Value::Null, "true" => true.into(), key => key.into() } } }
             let settings: Shared = Rc::new(std::cell::RefCell::new(settings));
             let dock = cx.new(|cx| Dock::new(settings.clone(), window, cx));
             let _dock = [

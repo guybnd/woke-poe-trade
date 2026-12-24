@@ -72,7 +72,7 @@ jobs:
           ./target/release/examples/press.exe "Path of Exile" out/i1 out/shots1 ready 8000 -- ./target/release/woke-app.exe "${QUICK[@]}" --log --offline --title "Path of Exile"
           ./target/release/examples/press.exe "Path of Exile 2" out/i2 out/shots2 ready 8000 -- ./target/release/woke-app.exe "${QUICK[@]}" --log --offline --title "Path of Exile 2"
           # Every hotkey, with the game's own account of what it was sent. Its settings start empty.
-          for g in 1 2; do T="Path of Exile"; [ $g = 2 ] && T="Path of Exile 2"; echo "== keys, PoE $g"; WOKE_NATIVE_KEPT=out/kept$g ./target/release/examples/press.exe "$T" out/i$g out/shots-keys$g keys 8000 -- ./target/release/woke-app.exe --log --offline --title "$T" || echo "::error::hotkeys, PoE $g"; done
+          for g in 1 2; do T="Path of Exile"; [ $g = 2 ] && T="Path of Exile 2"; echo "== keys, PoE $g"; WOKE_NATIVE_KEPT=out/kept$g ./target/release/examples/press.exe "$T" out/i$g out/shots-keys$g keys 8000 -- ./target/release/woke-app.exe --key woke-loot-filter.ownBase=true --log --offline --title "$T" || { echo "::error::hotkeys, PoE $g"; touch out/keys-failed; }; done
           # Where the time goes: no fade, and the 115 ms one it had before.
           for ms in 0 85; do for g in 1 2; do T="Path of Exile"; [ $g = 2 ] && T="Path of Exile 2"; echo "== fade $ms"; WOKE_FADE=$ms ./target/release/examples/press.exe "$T" out/i$g out/fade$ms-$g ready 8000 -- ./target/release/woke-app.exe "${QUICK[@]}" --log --offline --title "$T"; done; done
           for i in 1 2 3; do ./target/release/examples/press.exe "Path of Exile" out/i1 out/launch1 launch 60000 -- ./target/release/woke-app.exe "${QUICK[@]}" --log --offline --title "Path of Exile" | grep launch: ; done
@@ -106,6 +106,8 @@ jobs:
         with:
           name: shots
           path: spike/native/out/shots*
+      # Last, so the rest still runs; a failed check must not read as a pass.
+      - run: test ! -e out/keys-failed
   # A long session with saved listings: does memory keep growing? Only for [long].
   long:
     concurrency:
