@@ -1,8 +1,7 @@
 # Background work behind the browser windows
 
-**Being finished piece by piece.** The game log is handed over (commit
-`81555d612`). Saved files, stash, sales, character and price files build and
-pass their own tests, and are being compared: see "Unfinished work".
+Where each piece stands is under "Results". Nothing here has run on Windows yet, and
+the signed-in parts have never contacted the live site.
 
 What `main/` does today for the Vue windows, outside Electron: the game log
 (Client.txt), saved sessions, trades, deaths and prices, and what
@@ -126,116 +125,60 @@ other. Needs `main`'s node_modules. No expected output is written by hand.
 `signed` puts both on one made-up clock and one made-up site, and compares
 every call to it too: no call leaves the PC.
 
-## Unfinished work: where it stands (24 December 2026)
+## Results (24 December 2026)
 
-Stopped while it is decided whether to go native at all. This section is for
-whoever picks it up.
+@@CASES@@
 
-### Commits
+No difference is left out of the comparison. What it treats as equal: each
+app's own folder in a path, the time in a set-aside file's name and in the
+"imported" mark, the order of an object's keys in the signed-in part, the order
+of messages when several reads run at once, and half an emoji (above).
 
-| Commit | What | Builds |
-| --- | --- | --- |
-| `81555d612` | the game log only | yes: tests and comparison passed on Linux, compile-checked for Windows |
-| `362e9044a` | everything below on top | **no** |
+`signed` runs on a made-up clock. It stands still while an answer to a manual
+PoE 2 read is made, while a file is read or written, and until every read waits:
+without that a read's time depends on which thread was quicker, in today's app
+too.
 
-**No commit holds a version of the later pieces that builds.** The last one that
-built was uncommitted work in progress; the results below are from it. Edits
-made after it (the "Speed changes started" below) went into `362e9044a`
-unbuilt.
+### Times
 
-What stops the build: five calls (the commit message says four) where `text()`
-and `text_to()`, now generic, can't tell what `.into()` should give. Write
-`Value::from(x)` or `json!(x)` in its place:
+Today / native in ms, the middle of three runs, on a busy devbox
+(`SPEED=1 sh goldens/background/run.sh files signed`). Native was faster in
+every row of all three.
 
-- `src/files/market.rs:526` `text_to(&mut out, &k.into())`
-- `src/site/poe2.rs:479` `text(&empty(...).into())`
-- `src/site/poe2.rs:492` `text(&more.into())`
-- `src/site/poe2.rs:654` `text(&std::mem::take(&mut sync.cache).into())`
-- `src/site/sales.rs:118` `text(&league.into())`
-
-The compiler stopped there, so more errors may show once these are gone.
-
-### Each piece
-
-| Piece | Where | Written | Not written or not done |
-| --- | --- | --- | --- |
-| Saved files: sessions, deck sessions, trades, offers, deaths | `src/files/{sessions,lists,mod}.rs` | all of today's ops | nothing known |
-| Market price files | `src/files/market.rs` | all of today's ops, and the clean-up of old snapshots | the last speed change is unbuilt |
-| Character | `src/site/character.rs`, `items.rs` | reading, the file, files of older versions | never run against the live site |
-| Stash tabs | `src/site/{stash,tabs,limit}.rs` | tab list and choices, reading, map tab, quiet reads | still slower than today; speed change unbuilt |
-| Sales | `src/site/sales.rs` | reading and merging | still slower than today; speed change unbuilt |
-| PoE 2 stash sync | `src/site/{poe2,history}.rs` | the sync, pausing, exclusions, history | the hook in `crates/net` (below) |
-| Switches and trade allowance | `src/site/{mod,prefs,trade}.rs` | all of today's ops | the app's sign-in window (`Login`) |
-
-None of it is connected to the app.
-
-### Comparison of the last version that built
-
-| Part | Cases | Different |
-| --- | --- | --- |
-| Game log (at `81555d612`) | PoE 1 1,847, PoE 2 1,353: 3,200 | 0 |
-| Saved and price files | 6,332 | 0 |
-| Signed-in parts, on a made-up site | 11,638 | 5 |
-
-The five, all in the answer to or the log of
-`poe2-stash {"league":"Mirage HC (PL1)","read":"manual"}`:
-
-| Game | Scenario in `signed.mjs` | What differs | today / native |
-| --- | --- | --- | --- |
-| PoE 1 | "PoE 2 down at 3" (the site answers 503 to its fourth call) | `nextSyncAt` in the answer | 1797747305050 / 1797747300000 |
-| PoE 1 | "PoE 2 unreadable file" (a folder where the stash file should be) | `nextSyncAt` in the answer | null / 1797750900000 |
-| PoE 1 | "PoE 2 unreadable file" | log line's error text | "Error: EISDIR: illegal operation..." / "Is a directory (os error 21) (path)" |
-| PoE 2 | "PoE 2 unreadable file" | `nextSyncAt` in the answer | null / 1797750900000 |
-| PoE 2 | "PoE 2 unreadable file" | log line's error text | as in PoE 1 |
-
-**Suspected cause, unconfirmed:**
-
-- `nextSyncAt`: the answer is made while the sync it started is already moving
-  on. Today's code had got further (5,050 ms on the made-up clock; or already
-  failed and put its time back) when it wrote the answer. That would be the
-  test's timing. It was not proven, and null against a time in both games could
-  also be a real difference in when the time is put back.
-- The log lines: the same failure in Node's and in Rust's words.
-
-**The comparison as committed no longer shows these.** After that run
-`signed.mjs` was changed to leave `nextSyncAt` out of the answer to a manual
-read, and to cut log lines after "couldn't ...:". It has not been run since. To
-see the five, take out those two places (the `delete g.answer?.data?.nextSyncAt`
-line and the `m.log.replace` line in `step`), fix the build, then:
-
-```
-sh goldens/background/run.sh signed
-```
-
-It takes several minutes. The scenarios are the `sync(...)` calls near the end.
-
-### Slower than today
-
-Middle of several runs in ms, on a busy devbox, from the last version that built:
-
-| | PoE 1 today / native | PoE 2 today / native |
-| --- | --- | --- |
-| Read a stash tab of 6,000 items | 75 / 174 | 73 / 162 |
-| Read and merge 5,000 sales | 206 / 237 | 165 / 212 |
-| An item's price history, asked again | 0.11 / 0.56 | 0.11 / 0.57 |
-| All prices of a day | 7.9 / 8.7 | 7.7 / 8.5 |
+@@TIMES@@
 
 6,000 items and 5,000 sales are stress sizes: the site sends at most the last
-100 sales. The stash and sales times run from the site's reply to the page's
-answer, so they include the test's own passing of the reply. Every other row was
-faster. "All prices of a day" was faster in the run before (5.1 against 7.0 in
-PoE 1, 5.8 against 6.5 in PoE 2), so it may be noise. The price history row is
-the cost of not keeping every day in memory: after the same work today's side
-held 318 and 342 MB, native 97 and 98 MB.
+100 sales. Those two run from the site's reply to the page's answer, so they
+include the test's own passing of the reply.
 
-Speed changes started, all unbuilt and unmeasured:
+- "Asked again" comes from memory: the last 100 histories are kept until the
+  next save. One not asked before, and near the top of the price list, took
+  0.4 to 0.5 ms against 0.06 in earlier runs: today keeps every day in memory.
+  After the same work today's side held 316 to 337 MB, native 97 to 98 MB.
+- Answer on threads that are kept. A new thread's first answer costs about
+  0.1 ms more; both examples keep theirs.
 
-- stash: a tab's items taken apart by up to four threads (`tabs.rs`), and the
-  cache no longer copied before it is saved (`stash.rs`)
-- sales: the reply and the saved rows by several threads, rows kept as text
-  instead of copied, the saved file looked through once and not three times
-- item names: no pattern search when there is no `<<` tag (`items.rs`)
-- a day's prices: no second check of a file the index already knows (`market.rs`)
+### Who writes woke-app.json
+
+Only `Prefs::save` in `src/site/prefs.rs`, which reads the file and writes it
+back: a lock shared with the app's other settings must cover both. Ops:
+`personal-set`, `experimental-set`, `poe2-stash-sync-set`, `poe2-sync-exclusions`
+with a change, `stash-sign-in`, `stash-sign-out` and `stash-auth-status` when
+that changes who is signed in, and the first read of an older version's file.
+
+### On the laptop
+
+In Git Bash, from `spike/native`, with PoE closed. Don't set `CI`: it makes the
+tests add registry entries and folders on C: and D:.
+
+```
+cargo test -p woke-background
+sh goldens/background/run.sh log files signed
+SPEED=1 sh goldens/background/run.sh files signed
+```
+
+On Windows the examples can't tell when reads on other threads are waiting, so
+`signed` may show times that differ where several reads run at once.
 
 ### The hook needed from `crates/net`
 
@@ -255,12 +198,11 @@ Every started call must be ended, also a failed one. It also needs the one share
 
 - **Nothing here has contacted the live site**, and nobody has signed in. All
   replies were the repo's fixtures or made up, on a made-up clock.
-- Running anything on Windows. The later pieces' last Windows compile check that
-  passed was before the signed-in parts were written.
+- Running anything on Windows: compile-checked only. That includes the words of
+  Windows' own file errors.
 - The sign-in window, and signing in: the test's `Login` always says "closed".
 - Finding the log through the Windows registry, Steam or the running game, and a
   real Client.txt while the game writes to it.
-- The speed changes above, and the tip as a whole.
 
 ### If windows close during play
 

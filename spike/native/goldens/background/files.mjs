@@ -66,143 +66,146 @@ for (const game of ['poe1', 'poe2']) {
     return got[0].data
   }
 
-  await open()
-  // Sessions and Stacked Deck sessions.
   const odd = ['Ünïcödé 👋 "q" \\ \n\t\u2028 \u0007', 'half \ud83d', 'a\u0000b']
-  const session = (i, more = {}) => ({ id: `s-${i}`, league: ['Mirage', 'Mirage HC', 'Standard', 'Mirage SSF (PL1/2)'][i % 4], startedAt: 1.7e12 + i * 1000.5, chaos: i / 7, big: 1e21 * i, small: 1e-7 * i, none: null, maps: Array.from({ length: i % 5 }, (_, k) => ({ name: `Strand ${k}`, tier: 16, deaths: k, 10: 'ten', 2: 'two' })), note: odd[i % 2], ...more })
-  for (const kind of ['sessions', 'deck-sessions']) {
-    await ask(kind, `${kind}-list`, {})
-    for (let i = 0; i < 24; i++) await ask(kind, `${kind}-save`, { session: session(i) })
-    await ask(kind, `${kind}-list`, {})
-    await ask(kind, `${kind}-save`, { session: session(3, { league: 'Standard', note: 'moved' }) })
-    await ask(kind, `${kind}-save`, { session: session(3, { league: 'Standard', note: 'again' }) })
-    for (const s of [{ league: 'x' }, { id: '', league: 'x' }, { id: 5 }, { id: '../../up', league: '../..' }, { id: 'no league' }, { id: '..', league: '..' }, { id: 'é'.repeat(90), league: 'L'.repeat(100) }]) await ask(kind, `${kind}-save`, { session: s })
-    for (const id of ['s-1', 's-1', 'nobody', '', null]) await ask(kind, `${kind}-delete`, { id })
-    await ask(kind, `${kind}-list`, {})
-  }
-  await ask('sessions', 'sessions-save-many', { sessions: [session(2, { note: 'not again' }), session(40), session(41), session(41, { note: 'twice' })] })
-  await ask('sessions', 'sessions-save-many', { sessions: [] })
-  await ask('sessions', 'sessions-save-many', {})
-  await ask('sessions', 'sessions-list', {})
-  for (const rows of [undefined, [], [{ map: 'Maelström', drops: '1x "Doppelgänger" Guise, more', n: 1.5, yes: true, none: null, list: [1, null, 'a'], o: {} }, { map: 'line\nbreak', n: 1e-7 }, { map: 1e21, more: 1 }]]) {
-    await ask('sessions', 'sessions-export', { rows })
-    files('sessions', 'after a CSV')
-  }
-
-  // Trades, offers, deaths.
   const trade = (i, more) => ({ id: `t${i}`, league: ['Mirage', 'Standard'][i % 2], at: 1.7e12 + i, price: { amount: i / 3, currency: 'divine' }, item: odd[0], ...more })
-  await ask('trades', 'trades-list', {})
-  for (let i = 0; i < 12; i++) await ask('trades', 'trades-add', { trade: trade(i) })
-  await ask('trades', 'trades-add', { trade: trade(4, { price: null }) })
-  for (const t of [null, {}, { id: 3 }, { id: 'lone' }]) await ask('trades', 'trades-add', { trade: t })
-  for (const a of [{ id: 't2', league: 'Mirage' }, { id: 't2', league: 'Mirage' }, { id: 't3', league: 'Mirage' }, { id: 't5' }]) await ask('trades', 'trades-delete', a)
-  await ask('trades', 'trades-list', {})
-  for (let i = 0; i < 5; i++) await ask('offers', 'offer-history-add', { offer: trade(i) })
-  for (const o of [trade(2, { note: 'newer' }), null, { id: 1 }]) await ask('offers', 'offer-history-add', { offer: o })
-  for (const id of ['t0', 't0', 'x']) await ask('offers', 'offer-history-delete', { id })
-  await ask('offers', 'offer-history-list', {})
-  await ask('deaths', 'death-recap-read', {})
-  for (const d of [{ deaths: [{ at: 1, zone: 'Strand', by: odd[0] }], runs: [{ mods: ['a'] }] }, { deaths: [], runs: [] }, { deaths: null, runs: [] }, { deaths: [1.5, 1e21], runs: [null] }]) await ask('deaths', 'death-recap-write', d)
-  await ask('deaths', 'death-recap-read', {})
-  files('trades, offers, deaths', 'all of them')
-
-  // Files damaged by hand, with other things in them, and held by another program.
-  await close()
-  const spoil = (name, text) => each(k => { const f = path.join(k, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text) })
-  spoil(`${store('woke-trades')}/Mirage.json`, '[{"id":"a"')
-  spoil(`${store('woke-trades')}/Odd.json`, '[null,1,{"id":5},{"id":"fine","x":"\\ud83d"},"text",[]]')
-  spoil(`${store('woke-trades')}/Object.json`, '{"id":"x"}')
-  spoil(`${store('woke-trades')}/readme.txt`, 'x')
-  spoil(`${store('woke-offer-history')}/offers.json`, '')
-  spoil(`${store('woke-death-recap')}/deaths.json`, '{"deaths":5,"runs":[1]}')
-  spoil(`${store('woke-sessions')}/Mirage/broken.json`, '{"id":')
-  spoil(`${store('woke-sessions')}/Mirage/other.json`, '{"id":"s-0","league":"Mirage","copy":true}')
-  spoil(`${store('woke-sessions')}/Mirage/list.json`, '[1]')
-  spoil(`${store('woke-sessions')}/Mirage/null.json`, 'null')
-  spoil(`${store('woke-sessions')}/Mirage/half.json`, '{"id":"half","t":"\\ud83d"}')
-  spoil(`${store('woke-sessions')}/Mirage/spaced.json`, ' { "id" : "spaced" , "league" : "Mirage" } \n')
-  if (!win) each(k => fs.chmodSync(path.join(k, store('woke-sessions'), 'Mirage', 's-4.json'), 0))
-  await open()
-  await ask('damaged files', 'sessions-list', {})
-  if (!win) {
-    each(k => fs.chmodSync(path.join(k, store('woke-sessions'), 'Mirage', 's-4.json'), 0o644))
-    await ask('damaged files', 'sessions-list', {})
-    each(k => fs.chmodSync(path.join(k, store('woke-trades'), 'Standard.json'), 0))
-    await ask('damaged files', 'trades-list', {})
-    // Nothing is saved over a file that can't be read, and both say why.
-    const fails = async (why, op, args) => {
-      await ask('damaged files', op, args)
-      tally.same(`${game} damaged files`, why, false, answers[0].ok)
-    }
-    const at = (k) => path.join(k, store('woke-trades'), 'Standard.json')
-    await fails('a file it may not read', 'trades-add', { trade: trade(1) })
-    each(k => fs.chmodSync(at(k), 0o644))
-    each(k => { fs.renameSync(at(k), `${at(k)}.kept`); fs.mkdirSync(at(k)) })
-    await fails('a folder where the file was', 'trades-add', { trade: trade(1) })
-    each(k => { fs.rmdirSync(at(k)); fs.renameSync(`${at(k)}.kept`, at(k)) })
-    each(k => fs.chmodSync(path.dirname(at(k)), 0o555))
-    await fails('a folder it may not write', 'trades-add', { trade: trade(1) })
-    each(k => fs.chmodSync(path.dirname(at(k)), 0o755))
-  }
-  await ask('damaged files', 'trades-list', {})
-  await ask('damaged files', 'trades-add', { trade: trade(20) })
-  await ask('damaged files', 'trades-list', {})
-  await ask('damaged files', 'offer-history-list', {})
-  await ask('damaged files', 'death-recap-read', {})
-  await ask('damaged files', 'sessions-delete', { id: 's-0' })
-  await ask('damaged files', 'sessions-save', { session: session(8, { league: 'Else' }) })
-  files('damaged files', 'after them')
-
-  // Prices: the app's own snapshots of Covens, then a league's worth of days.
   const now = Date.now()
-  const real = covens.snapshots
-  await ask('prices', 'market-import-status', null)
-  const shift = Math.floor((now - real[real.length - 1].ts) / 1000) * 1000 - 5 * 60_000
-  for (const s of real) for (let n = 0; n < 2; n++) await ask('prices', 'market-save', { snapshot: { league: 'Covens', ...s, ts: s.ts + shift + n * 60_000 } })
-  const small = (ts, chaos, more = {}) => ({ league: 'Small', ts, divine: 200.5, items: [{ type: 'Currency', name: 'Chaos Orb', variant: '', chaos: 1, d1: 1, d7: 2 }, { type: 'Currency', name: 'Exalted Orb', variant: '', chaos, sparkline: [1, null] }, { type: 'UniqueArmour', name: 'Shavronne\'s "Wrappings"', variant: '6L', chaos: 900 }, { type: 'UniqueArmour', name: 'Shavronne\'s "Wrappings"', variant: '', chaos: 0 }, { type: 'Odd', name: 'No price', variant: null, chaos: null }, { name: 'No type' }], ...more })
-  const base = now - 5 * DAY
-  for (let i = 0; i < 40; i++) await ask('prices', 'market-save', { snapshot: small(base + i * 3 * H, 5 + Math.floor(i / 3) * 0.37) })
-  await ask('prices', 'market-save', { snapshot: small(base + 121 * H, 5), daily: [{ league: 'Small', date: '2026-01-02', type: 'Currency', name: 'Old', variant: '', chaos: 3 }, { league: 'Small', date: '2026-01-02', type: 'Currency', name: 'Old', variant: '', chaos: 4 }] })
-  await ask('prices', 'market-save', { snapshot: { ...small(base, 5), league: '' } })
-  files('prices', 'after saving')
-  const days = [...new Set(Array.from({ length: 40 }, (_, i) => new Date(base + i * 3 * H).toISOString().slice(0, 10)))]
-  const looks = async () => {
-    for (const league of ['Covens', 'Small', 'Never', '', null]) {
-      for (const count of [undefined, 0, 1, 2.5, 'x', 100]) await ask('prices', 'market-latest', { league, count })
-      for (const ts of [now, now - 6 * H, now - DAY, 0, 'x', null]) await ask('prices', 'market-at', { league, ts })
-      for (const date of [...days, '2026-01-02', 'none', undefined]) await ask('prices', 'market-daily-date', { league, date })
-      await ask('prices', 'market-daily-all', { league })
-      for (const [type, name, variant] of [['Currency', 'Exalted Orb', ''], ['UniqueArmour', 'Shavronne\'s "Wrappings"', '6L'], ['UniqueArmour', 'Shavronne\'s "Wrappings"', ''], ['Currency', 'Accelerating Catalyst', ''], ['Currency', 'Nothing', ''], ['UniqueArmour', 'Exalted Orb', '']]) await ask('prices', 'market-daily-item', { league, type, name, variant })
-      for (const names of [['Exalted Orb', 'Chaos Orb'], ['Shavronne\'s "Wrappings"'], [], null, ['No type', 'No price', 'Divine Orb']]) for (const n of [14, 1, 0, 'x', 1000]) for (const before of [days[3], days[days.length - 1], 'x']) await ask('prices', 'market-daily-prices', { league, names, days: n, before })
+  // SPEED=1: only the times.
+  if (!process.env.SPEED) {
+    await open()
+    // Sessions and Stacked Deck sessions.
+    const session = (i, more = {}) => ({ id: `s-${i}`, league: ['Mirage', 'Mirage HC', 'Standard', 'Mirage SSF (PL1/2)'][i % 4], startedAt: 1.7e12 + i * 1000.5, chaos: i / 7, big: 1e21 * i, small: 1e-7 * i, none: null, maps: Array.from({ length: i % 5 }, (_, k) => ({ name: `Strand ${k}`, tier: 16, deaths: k, 10: 'ten', 2: 'two' })), note: odd[i % 2], ...more })
+    for (const kind of ['sessions', 'deck-sessions']) {
+      await ask(kind, `${kind}-list`, {})
+      for (let i = 0; i < 24; i++) await ask(kind, `${kind}-save`, { session: session(i) })
+      await ask(kind, `${kind}-list`, {})
+      await ask(kind, `${kind}-save`, { session: session(3, { league: 'Standard', note: 'moved' }) })
+      await ask(kind, `${kind}-save`, { session: session(3, { league: 'Standard', note: 'again' }) })
+      for (const s of [{ league: 'x' }, { id: '', league: 'x' }, { id: 5 }, { id: '../../up', league: '../..' }, { id: 'no league' }, { id: '..', league: '..' }, { id: 'é'.repeat(90), league: 'L'.repeat(100) }]) await ask(kind, `${kind}-save`, { session: s })
+      for (const id of ['s-1', 's-1', 'nobody', '', null]) await ask(kind, `${kind}-delete`, { id })
+      await ask(kind, `${kind}-list`, {})
     }
-  }
-  await looks()
-  // Lines over the last hours depend on the minute, so both are asked at once.
-  for (const league of ['Covens', 'Small', 'Never']) for (const type of ['Currency', 'UniqueArmour', 'x']) for (const span of [3 * H, 6 * H, 12 * H, 24 * H, 48 * H, 0, 'x']) for (const more of [{}, { names: ['Divine Orb', 'Exalted Orb'] }, { names: [], points: 5 }, { points: 1 }]) {
-    const [a, b] = await Promise.all(sides.map(s => s.ask('market-series', { league, type, span, ...more })))
-    tally.same(`${game} price lines`, JSON.stringify({ league, type, span, ...more }), { ...a.payload, id: 0 }, { ...b.payload, id: 0 })
-  }
-  await ask('prices', 'market-import', { daily: [{ league: 'Small', date: days[1], type: 'Currency', name: 'Exalted Orb', variant: '', chaos: 1 }, { league: 'Small', date: days[1], type: 'Currency', name: 'New', variant: '', chaos: 1 }, { league: 'Other', date: '2025-01-01', type: 'a', name: 'b', variant: 'c' }], snapshots: [small(base, 99), small(base - H, 98)] })
-  await ask('prices', 'market-import-done', null)
-  await ask('prices', 'market-import-status', null)
-  await looks()
-  files('prices', 'after an import')
-  // The day rows were known when these came in.
-  await ask('prices', 'market-save', { snapshot: small(now, 77) })
-  await looks()
-  for (const s of sides) s.send({ trim: now + 2 * DAY })
-  while (!sides.every(s => s.messages.some(m => m.name === 'trimmed'))) await sleep(20)
-  tally.same(`${game} prices`, 'how many old ones go', ...sides.map(s => s.take()))
-  files('prices', 'after old ones go')
+    await ask('sessions', 'sessions-save-many', { sessions: [session(2, { note: 'not again' }), session(40), session(41), session(41, { note: 'twice' })] })
+    await ask('sessions', 'sessions-save-many', { sessions: [] })
+    await ask('sessions', 'sessions-save-many', {})
+    await ask('sessions', 'sessions-list', {})
+    for (const rows of [undefined, [], [{ map: 'Maelström', drops: '1x "Doppelgänger" Guise, more', n: 1.5, yes: true, none: null, list: [1, null, 'a'], o: {} }, { map: 'line\nbreak', n: 1e-7 }, { map: 1e21, more: 1 }]]) {
+      await ask('sessions', 'sessions-export', { rows })
+      files('sessions', 'after a CSV')
+    }
 
-  // Each app on the other's files.
-  await close()
-  const swap = path.join(dir, 'swap')
-  fs.renameSync(kept[0], swap); fs.renameSync(kept[1], kept[0]); fs.renameSync(swap, kept[1])
-  await open()
-  for (const op of ['sessions-list', 'deck-sessions-list', 'trades-list', 'offer-history-list', 'death-recap-read']) await ask('on the other app\'s files', op, {})
-  await looks()
-  await close()
+    // Trades, offers, deaths.
+    await ask('trades', 'trades-list', {})
+    for (let i = 0; i < 12; i++) await ask('trades', 'trades-add', { trade: trade(i) })
+    await ask('trades', 'trades-add', { trade: trade(4, { price: null }) })
+    for (const t of [null, {}, { id: 3 }, { id: 'lone' }]) await ask('trades', 'trades-add', { trade: t })
+    for (const a of [{ id: 't2', league: 'Mirage' }, { id: 't2', league: 'Mirage' }, { id: 't3', league: 'Mirage' }, { id: 't5' }]) await ask('trades', 'trades-delete', a)
+    await ask('trades', 'trades-list', {})
+    for (let i = 0; i < 5; i++) await ask('offers', 'offer-history-add', { offer: trade(i) })
+    for (const o of [trade(2, { note: 'newer' }), null, { id: 1 }]) await ask('offers', 'offer-history-add', { offer: o })
+    for (const id of ['t0', 't0', 'x']) await ask('offers', 'offer-history-delete', { id })
+    await ask('offers', 'offer-history-list', {})
+    await ask('deaths', 'death-recap-read', {})
+    for (const d of [{ deaths: [{ at: 1, zone: 'Strand', by: odd[0] }], runs: [{ mods: ['a'] }] }, { deaths: [], runs: [] }, { deaths: null, runs: [] }, { deaths: [1.5, 1e21], runs: [null] }]) await ask('deaths', 'death-recap-write', d)
+    await ask('deaths', 'death-recap-read', {})
+    files('trades, offers, deaths', 'all of them')
+
+    // Files damaged by hand, with other things in them, and held by another program.
+    await close()
+    const spoil = (name, text) => each(k => { const f = path.join(k, name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text) })
+    spoil(`${store('woke-trades')}/Mirage.json`, '[{"id":"a"')
+    spoil(`${store('woke-trades')}/Odd.json`, '[null,1,{"id":5},{"id":"fine","x":"\\ud83d"},"text",[]]')
+    spoil(`${store('woke-trades')}/Object.json`, '{"id":"x"}')
+    spoil(`${store('woke-trades')}/readme.txt`, 'x')
+    spoil(`${store('woke-offer-history')}/offers.json`, '')
+    spoil(`${store('woke-death-recap')}/deaths.json`, '{"deaths":5,"runs":[1]}')
+    spoil(`${store('woke-sessions')}/Mirage/broken.json`, '{"id":')
+    spoil(`${store('woke-sessions')}/Mirage/other.json`, '{"id":"s-0","league":"Mirage","copy":true}')
+    spoil(`${store('woke-sessions')}/Mirage/list.json`, '[1]')
+    spoil(`${store('woke-sessions')}/Mirage/null.json`, 'null')
+    spoil(`${store('woke-sessions')}/Mirage/half.json`, '{"id":"half","t":"\\ud83d"}')
+    spoil(`${store('woke-sessions')}/Mirage/spaced.json`, ' { "id" : "spaced" , "league" : "Mirage" } \n')
+    if (!win) each(k => fs.chmodSync(path.join(k, store('woke-sessions'), 'Mirage', 's-4.json'), 0))
+    await open()
+    await ask('damaged files', 'sessions-list', {})
+    if (!win) {
+      each(k => fs.chmodSync(path.join(k, store('woke-sessions'), 'Mirage', 's-4.json'), 0o644))
+      await ask('damaged files', 'sessions-list', {})
+      each(k => fs.chmodSync(path.join(k, store('woke-trades'), 'Standard.json'), 0))
+      await ask('damaged files', 'trades-list', {})
+      // Nothing is saved over a file that can't be read, and both say why.
+      const fails = async (why, op, args) => {
+        await ask('damaged files', op, args)
+        tally.same(`${game} damaged files`, why, false, answers[0].ok)
+      }
+      const at = (k) => path.join(k, store('woke-trades'), 'Standard.json')
+      await fails('a file it may not read', 'trades-add', { trade: trade(1) })
+      each(k => fs.chmodSync(at(k), 0o644))
+      each(k => { fs.renameSync(at(k), `${at(k)}.kept`); fs.mkdirSync(at(k)) })
+      await fails('a folder where the file was', 'trades-add', { trade: trade(1) })
+      each(k => { fs.rmdirSync(at(k)); fs.renameSync(`${at(k)}.kept`, at(k)) })
+      each(k => fs.chmodSync(path.dirname(at(k)), 0o555))
+      await fails('a folder it may not write', 'trades-add', { trade: trade(1) })
+      each(k => fs.chmodSync(path.dirname(at(k)), 0o755))
+    }
+    await ask('damaged files', 'trades-list', {})
+    await ask('damaged files', 'trades-add', { trade: trade(20) })
+    await ask('damaged files', 'trades-list', {})
+    await ask('damaged files', 'offer-history-list', {})
+    await ask('damaged files', 'death-recap-read', {})
+    await ask('damaged files', 'sessions-delete', { id: 's-0' })
+    await ask('damaged files', 'sessions-save', { session: session(8, { league: 'Else' }) })
+    files('damaged files', 'after them')
+
+    // Prices: the app's own snapshots of Covens, then a league's worth of days.
+    const real = covens.snapshots
+    await ask('prices', 'market-import-status', null)
+    const shift = Math.floor((now - real[real.length - 1].ts) / 1000) * 1000 - 5 * 60_000
+    for (const s of real) for (let n = 0; n < 2; n++) await ask('prices', 'market-save', { snapshot: { league: 'Covens', ...s, ts: s.ts + shift + n * 60_000 } })
+    const small = (ts, chaos, more = {}) => ({ league: 'Small', ts, divine: 200.5, items: [{ type: 'Currency', name: 'Chaos Orb', variant: '', chaos: 1, d1: 1, d7: 2 }, { type: 'Currency', name: 'Exalted Orb', variant: '', chaos, sparkline: [1, null] }, { type: 'UniqueArmour', name: 'Shavronne\'s "Wrappings"', variant: '6L', chaos: 900 }, { type: 'UniqueArmour', name: 'Shavronne\'s "Wrappings"', variant: '', chaos: 0 }, { type: 'Odd', name: 'No price', variant: null, chaos: null }, { name: 'No type' }], ...more })
+    const base = now - 5 * DAY
+    for (let i = 0; i < 40; i++) await ask('prices', 'market-save', { snapshot: small(base + i * 3 * H, 5 + Math.floor(i / 3) * 0.37) })
+    await ask('prices', 'market-save', { snapshot: small(base + 121 * H, 5), daily: [{ league: 'Small', date: '2026-01-02', type: 'Currency', name: 'Old', variant: '', chaos: 3 }, { league: 'Small', date: '2026-01-02', type: 'Currency', name: 'Old', variant: '', chaos: 4 }] })
+    await ask('prices', 'market-save', { snapshot: { ...small(base, 5), league: '' } })
+    files('prices', 'after saving')
+    const days = [...new Set(Array.from({ length: 40 }, (_, i) => new Date(base + i * 3 * H).toISOString().slice(0, 10)))]
+    const looks = async () => {
+      for (const league of ['Covens', 'Small', 'Never', '', null]) {
+        for (const count of [undefined, 0, 1, 2.5, 'x', 100]) await ask('prices', 'market-latest', { league, count })
+        for (const ts of [now, now - 6 * H, now - DAY, 0, 'x', null]) await ask('prices', 'market-at', { league, ts })
+        for (const date of [...days, '2026-01-02', 'none', undefined]) await ask('prices', 'market-daily-date', { league, date })
+        await ask('prices', 'market-daily-all', { league })
+        for (const [type, name, variant] of [['Currency', 'Exalted Orb', ''], ['UniqueArmour', 'Shavronne\'s "Wrappings"', '6L'], ['UniqueArmour', 'Shavronne\'s "Wrappings"', ''], ['Currency', 'Accelerating Catalyst', ''], ['Currency', 'Nothing', ''], ['UniqueArmour', 'Exalted Orb', '']]) await ask('prices', 'market-daily-item', { league, type, name, variant })
+        for (const names of [['Exalted Orb', 'Chaos Orb'], ['Shavronne\'s "Wrappings"'], [], null, ['No type', 'No price', 'Divine Orb']]) for (const n of [14, 1, 0, 'x', 1000]) for (const before of [days[3], days[days.length - 1], 'x']) await ask('prices', 'market-daily-prices', { league, names, days: n, before })
+      }
+    }
+    await looks()
+    // Lines over the last hours depend on the minute, so both are asked at once.
+    for (const league of ['Covens', 'Small', 'Never']) for (const type of ['Currency', 'UniqueArmour', 'x']) for (const span of [3 * H, 6 * H, 12 * H, 24 * H, 48 * H, 0, 'x']) for (const more of [{}, { names: ['Divine Orb', 'Exalted Orb'] }, { names: [], points: 5 }, { points: 1 }]) {
+      const [a, b] = await Promise.all(sides.map(s => s.ask('market-series', { league, type, span, ...more })))
+      tally.same(`${game} price lines`, JSON.stringify({ league, type, span, ...more }), { ...a.payload, id: 0 }, { ...b.payload, id: 0 })
+    }
+    await ask('prices', 'market-import', { daily: [{ league: 'Small', date: days[1], type: 'Currency', name: 'Exalted Orb', variant: '', chaos: 1 }, { league: 'Small', date: days[1], type: 'Currency', name: 'New', variant: '', chaos: 1 }, { league: 'Other', date: '2025-01-01', type: 'a', name: 'b', variant: 'c' }], snapshots: [small(base, 99), small(base - H, 98)] })
+    await ask('prices', 'market-import-done', null)
+    await ask('prices', 'market-import-status', null)
+    await looks()
+    files('prices', 'after an import')
+    // The day rows were known when these came in.
+    await ask('prices', 'market-save', { snapshot: small(now, 77) })
+    await looks()
+    for (const s of sides) s.send({ trim: now + 2 * DAY })
+    while (!sides.every(s => s.messages.some(m => m.name === 'trimmed'))) await sleep(20)
+    tally.same(`${game} prices`, 'how many old ones go', ...sides.map(s => s.take()))
+    files('prices', 'after old ones go')
+
+    // Each app on the other's files.
+    await close()
+    const swap = path.join(dir, 'swap')
+    fs.renameSync(kept[0], swap); fs.renameSync(kept[1], kept[0]); fs.renameSync(swap, kept[1])
+    await open()
+    for (const op of ['sessions-list', 'deck-sessions-list', 'trades-list', 'offer-history-list', 'death-recap-read']) await ask('on the other app\'s files', op, {})
+    await looks()
+    await close()
+  }
 
   // The clock, at the size a player has: 600 sessions, 2,000 trades, 45 days of
   // 12,000 prices and three days of snapshots.

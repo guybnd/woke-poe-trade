@@ -1,8 +1,8 @@
 //! The trade site's allowance and who is using it. Told by the app of every
 //! trade call it makes. Ported from main/src/woke/{trade-traffic,trade-allowance}.ts.
-use super::items::jn;
 use super::limit::{Rule, header, retry_after, rules};
-use serde_json::{Map, Value, json};
+use crate::json::text;
+use serde::{Serialize, Serializer};
 use std::collections::VecDeque;
 use std::sync::Mutex;
 use woke_net::http::Headers;
@@ -114,15 +114,87 @@ struct Known {
 #[derive(Default)]
 pub struct Allowance(Mutex<Known>);
 
-/// Searches and fetches.
-type Count = [u32; 2];
-fn counts(c: Count) -> Value {
-    json!({ "searches": c[0], "fetches": c[1] })
+#[derive(Clone, Copy, Default, Serialize)]
+struct Count {
+    searches: u32,
+    fetches: u32,
+}
+
+impl Count {
+    fn add(&mut self, fetch: bool) {
+        *(if fetch { &mut self.fetches } else { &mut self.searches }) += 1;
+    }
+}
+
+#[derive(Serialize)]
+struct Shown<'a> {
+    at: f64,
+    search: Option<Kind<'a>>,
+    fetch: Option<Kind<'a>>,
+    usage: Vec<Usage<'a>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Kind<'a> {
+    policy: Option<&'a str>,
+    read_at: f64,
+    windows: Vec<Window<'a>>,
+    fullest: Option<Window<'a>>,
+    blocked_until: Option<f64>,
+}
+
+#[derive(Serialize)]
+struct Window<'a> {
+    rule: &'a str,
+    max: f64,
+    period: f64,
+    penalty: f64,
+    hits: f64,
+    share: f64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Usage<'a> {
+    period: f64,
+    by_source: BySource,
+    #[serde(serialize_with = "pairs")]
+    by_category: Vec<(&'a str, Count)>,
+    by_tool: ByTool,
+    by_type: Vec<OfType<'a>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "kebab-case")]
+struct BySource {
+    overlay: Count,
+    stash_sync: Count,
+}
+
+#[derive(Default, Serialize)]
+#[serde(rename_all = "kebab-case")]
+struct ByTool {
+    price_check: Count,
+    stash_sync: Count,
+    other: Count,
+}
+
+#[derive(Serialize)]
+struct OfType<'a> {
+    tool: &'static str,
+    key: &'a str,
+    #[serde(flatten)]
+    count: Count,
+}
+
+fn pairs<S: Serializer>(list: &[(&str, Count)], to: S) -> Result<S::Ok, S::Error> {
+    to.collect_map(list.iter().map(|(k, c)| (k, c)))
 }
 
 impl Allowance {
     /// One reply. The new state, when it says anything about the allowance.
-    pub fn record(&self, kind: TradeKind, status: u16, headers: &Headers, tool: Tool, category: Option<&str>, now: f64) -> Option<Value> {
+    pub fn record(&self, kind: TradeKind, status: u16, headers: &Headers, tool: Tool, category: Option<&str>, now: f64) -> Option<String> {
         if kind == TradeKind::Other {
             return None;
         }
@@ -160,23 +232,25 @@ impl Allowance {
         Some(k.snapshot(now))
     }
 
-    pub fn snapshot(&self, now: f64) -> Value {
+    /// As JSON text.
+    pub fn snapshot(&self, now: f64) -> String {
         self.0.lock().unwrap().snapshot(now)
     }
 }
 
 impl Known {
-    fn snapshot(&self, now: f64) -> Value {
-        json!({ "at": jn(now), "search": self.kind(0, now), "fetch": self.kind(1, now), "usage": self.usage(now) })
+    fn snapshot(&self, now: f64) -> String {
+        text(&Shown { at: now, search: self.kind(0, now), fetch: self.kind(1, now), usage: self.usage(now) })
     }
 
-    fn kind(&self, i: usize, now: f64) -> Value {
-        let Some(s) = &self.kinds[i] else { return Value::Null };
+    fn kind(&self, i: usize, now: f64) -> Option<Kind<'_>> {
+        let s = self.kinds[i].as_ref()?;
         // How the hits spread inside a window isn't said: they count until it has passed.
         let hits = |w: &Win| if now - s.at >= w.period * 1000. { 0. } else { w.hits };
         let share = |w: &Win| if w.max > 0. { hits(w) / w.max } else { 0. };
-        let shown = |w: &Win| {
-            json!({ "rule": w.rule, "max": jn(w.max), "period": jn(w.period), "penalty": jn(w.penalty), "hits": jn(hits(w)), "share": jn(share(w)) })
+        let shown = |w| {
+            let w: &Win = w;
+            Window { rule: &w.rule, max: w.max, period: w.period, penalty: w.penalty, hits: hits(w), share: share(w) }
         };
         let fuller = |a: Option<&'_ Win>, w: &Win| a.is_none_or(|a| share(w) > share(a) || share(w) == share(a) && w.period > a.period);
         let mut fullest: Option<&Win> = None;
@@ -185,63 +259,61 @@ impl Known {
                 fullest = Some(w);
             }
         }
-        json!({
-            "policy": s.policy, "readAt": jn(s.at), "windows": s.windows.iter().map(shown).collect::<Vec<_>>(), "fullest": fullest.map(shown),
-            "blockedUntil": Some(s.blocked_until).filter(|b| *b > now).map(jn),
+        Some(Kind {
+            policy: s.policy.as_deref(),
+            read_at: s.at,
+            windows: s.windows.iter().map(shown).collect(),
+            fullest: fullest.map(shown),
+            blocked_until: Some(s.blocked_until).filter(|b| *b > now),
         })
     }
 
     /// Our calls over each window length the site announced.
-    fn usage(&self, now: f64) -> Vec<Value> {
+    fn usage(&self, now: f64) -> Vec<Usage<'_>> {
         let mut periods: Vec<f64> = self.kinds.iter().flatten().flat_map(|s| s.windows.iter().map(|w| w.period)).collect();
         periods.sort_by(f64::total_cmp);
         periods.dedup();
         let one = |period: f64| {
-            let (mut check, mut other, mut sync) = (Count::default(), Count::default(), Count::default());
+            let mut tools = ByTool::default();
             let mut categories: Vec<(&str, Count)> = vec![];
             let mut types: Vec<((Tool, &str), Count)> = vec![];
             // In the order of their time.
             let from = self.calls.partition_point(|c| now - c.at >= period * 1000.);
             for c in self.calls.range(from..) {
-                let i = usize::from(c.fetch);
-                match c.tool {
-                    Tool::PriceCheck => check[i] += 1,
-                    Tool::Other => other[i] += 1,
-                    Tool::StashSync => sync[i] += 1,
-                }
+                let tool = match c.tool {
+                    Tool::PriceCheck => &mut tools.price_check,
+                    Tool::Other => &mut tools.other,
+                    Tool::StashSync => &mut tools.stash_sync,
+                };
+                tool.add(c.fetch);
                 let name = c.category.as_deref();
                 if c.tool == Tool::StashSync {
-                    add(&mut categories, name.unwrap_or("all"), i);
+                    add(&mut categories, name.unwrap_or("all"), c.fetch);
                 }
                 let skip = c.tool == Tool::Other || c.tool == Tool::StashSync && name == Some("all");
                 if let Some(name) = name.filter(|n| !n.is_empty() && !skip) {
-                    add(&mut types, (c.tool, name), i);
+                    add(&mut types, (c.tool, name), c.fetch);
                 }
             }
-            types.sort_by_key(|(_, c)| std::cmp::Reverse(c[0] + c[1]));
-            let by_type = types.iter().map(|((tool, key), c)| {
-                let tool = if *tool == Tool::StashSync { "stash-sync" } else { "price-check" };
-                json!({ "tool": tool, "key": key, "searches": c[0], "fetches": c[1] })
-            });
-            json!({
-                "period": jn(period),
-                "bySource": { "overlay": counts([check[0] + other[0], check[1] + other[1]]), "stash-sync": counts(sync) },
-                "byCategory": categories.iter().map(|(k, c)| (k.to_string(), counts(*c))).collect::<Map<_, _>>(),
-                "byTool": { "price-check": counts(check), "stash-sync": counts(sync), "other": counts(other) },
-                "byType": by_type.collect::<Vec<_>>(),
-            })
+            types.sort_by_key(|(_, c)| std::cmp::Reverse(c.searches + c.fetches));
+            let (check, other) = (tools.price_check, tools.other);
+            let overlay = Count { searches: check.searches + other.searches, fetches: check.fetches + other.fetches };
+            Usage {
+                period,
+                by_source: BySource { overlay, stash_sync: tools.stash_sync },
+                by_category: categories,
+                by_tool: tools,
+                by_type: types.into_iter().map(|((tool, key), count)| OfType { tool: if tool == Tool::StashSync { "stash-sync" } else { "price-check" }, key, count }).collect(),
+            }
         };
         periods.into_iter().map(one).collect()
     }
 }
 
-fn add<K: PartialEq>(to: &mut Vec<(K, Count)>, key: K, i: usize) {
-    match to.iter_mut().find(|(k, _)| *k == key) {
-        Some((_, c)) => c[i] += 1,
-        None => {
-            let mut c = Count::default();
-            c[i] = 1;
-            to.push((key, c));
-        }
-    }
+fn add<K: PartialEq>(to: &mut Vec<(K, Count)>, key: K, fetch: bool) {
+    let at = to.iter().position(|(k, _)| *k == key).unwrap_or_else(|| {
+        to.push((key, Count::default()));
+        to.len() - 1
+    });
+    to[at].1.add(fetch);
 }

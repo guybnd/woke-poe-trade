@@ -17,7 +17,7 @@ pub use trade::{Tool, TradeKind};
 use crate::Events;
 use crate::files::{now_ms, write};
 use crate::game::Game;
-use crate::json::{Out, text};
+use crate::json::{Out, parse, text};
 use items::{jn, re, s};
 use prefs::Prefs;
 use sales::Mode;
@@ -253,7 +253,7 @@ impl Reader {
 
     fn trade_reply(&self, kind: TradeKind, status: u16, headers: &Headers, tool: Tool, category: Option<&str>) {
         if let Some(now) = self.allowance.record(kind, status, headers, tool, category, self.site.now()) {
-            self.site.event("trade-allowance", now);
+            self.site.event("trade-allowance", parse(now.as_bytes()).expect("our own JSON"));
         }
     }
 
@@ -637,7 +637,7 @@ impl Personal {
     pub fn answer(&self, op: &str, args: &Value) -> Option<Result<Out, String>> {
         let value = |v: Value| Some(Ok(Out::Value(v)));
         match op {
-            "trade-allowance" => value(self.allowance.snapshot(self.signed.clock.now())),
+            "trade-allowance" => Some(Ok(Out::Text(self.allowance.snapshot(self.signed.clock.now())))),
             "personal-flag" => {
                 let _one = self.switching.lock().unwrap();
                 value(self.state())
@@ -674,6 +674,7 @@ impl Personal {
         self.traffic.ended(token, now);
         let Some((kind, status, headers)) = reply else { return };
         if let Some(data) = self.allowance.record(kind, status, headers, tool, item, now) {
+            let data = parse(data.as_bytes()).expect("our own JSON");
             self.events.send("MAIN->CLIENT::woke-event", json!({ "topic": "trade-allowance", "data": data }));
         }
         let on = self.on.lock().unwrap().clone();
