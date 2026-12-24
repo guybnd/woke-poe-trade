@@ -227,6 +227,7 @@ describe('PoE 2 1.0 augments: text from the game files', () => {
       'Daggers: Treat Cold Damage as though it was Physical for determining Impale Magnitude',
       'Bonded:',
       'Daggers: 40% increased Freeze Buildup',
+      "Limited to: 1 Aldur's Legacy",
       'Place into an empty Augment Socket in a Dagger to apply its effect to that item. Once socketed it cannot be retrieved or replaced.'
     ])
     expect(text.stackable("Legacy of Winter's Bite")!.augment!.limit).toBe("1 Aldur's Legacy")
