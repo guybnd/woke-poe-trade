@@ -3,6 +3,7 @@
 // names, so the same list can be reapplied to every new NeverSink version.
 import { ruleLabel } from './parse'
 import { tierLabel } from './names'
+import { ownTierLabel } from './rule-names'
 import { STACK_MAX } from './stack'
 import { NUMBER_KEYS, boundOf, numberEditWords, setNumber } from './numbers'
 import type { FilterAction, FilterBlock, FilterCondition, FilterDoc, Visibility } from './parse'
@@ -521,7 +522,7 @@ export function describeEdit (e: FilterEdit): string {
     case 'move':
       if (e.to === '') return `${e.base}: taken off ${ruleLabel(e.type, e.from)}`
       if (e.from === '') return `${e.base}: added to ${ruleLabel(e.type, e.to)}`
-      return `${e.base}: ${group}, ${tierLabel(e.from)} → ${tierLabel(e.to)}`
+      return `${e.base}: ${group}, ${tierWords(e.type, e.from)} → ${tierWords(e.type, e.to)}`
     case 'style': return `Restyled ${ruleLabel(e.type, e.tier)}`
     case 'visibility':
       if (e.on !== undefined) return `Turned ${e.on ? 'on' : 'off'} ${ruleLabel(e.type, e.tier)}`
@@ -571,6 +572,7 @@ function typesWithBase (doc: FilterDoc, base: string): string[] {
   return out
 }
 
+const tierWords = (type: string, tier: string) => ownTierLabel(type, tier) ?? tierLabel(tier)
 const pretty = (type: string) => ruleLabel(type, null)
 
 // Where a failed edit could go in this filter version, best guesses first.

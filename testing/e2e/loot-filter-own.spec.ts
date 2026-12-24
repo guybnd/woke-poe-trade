@@ -576,7 +576,7 @@ test('our own filter: a Preview label or a search pick opens its Loot row, not t
   const box = page.getByPlaceholder('Find any item, or paste one')
   await page.getByRole('tab', { name: /^Preview/ }).click()
   await box.fill('divine orb')
-  await expect(page.getByRole('listbox').getByRole('option').first()).toContainText(/currency/i)
+  await expect(page.getByRole('listbox').getByRole('option').first()).toContainText(/Loot › /)
   await box.press('Enter')
   const picked = page.locator('[class*="_picked_"]').filter({ hasText: 'Divine Orb' })
   await expect(picked).toBeVisible()
