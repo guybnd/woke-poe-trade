@@ -9,7 +9,7 @@ Who provides what:
 - **here**: branch `native-spike-windows` (`crates/pages`, additions to `crates/net`)
 - **background**: branch `native-spike-background` (`crates/background`): game log, saved lists, stash, sales, character
 - **builds**: branch `native-spike-builds` (`crates/pob`, `crates/screen`): Path of Building, screen reading, drawn trees
-- **setup**: branch `native-spike-settings` (`crates/setup`): settings file, app options, setup, file pickers
+- **setup**: branch `native-spike-settings` (`crates/setup`, first commit `61eb37e29`): the one owner of the settings file, app options, setup, file pickers. It replaces the stand-in answers in `crates/tools`
 - **app**: the laptop's `crates/app`, `crates/web`, `crates/tools`
 - **native**: already drawn by the native app, the page isn't used
 

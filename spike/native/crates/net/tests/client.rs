@@ -365,3 +365,60 @@ fn cluster_prices_at_most_hourly() {
     assert!(c.page("Standard").is_none());
     assert_eq!(site.count("Standard"), 1, "a failed try waits");
 }
+
+// ---- a page's own trade calls ----
+
+use woke_net::client::{Asker, Trade, Watch};
+#[derive(Default)]
+struct Seen(Mutex<Vec<String>>);
+impl Watch for Seen {
+    fn started(&self) -> u64 {
+        self.0.lock().unwrap().push("start".into());
+        7
+    }
+    fn ended(&self, token: u64, reply: Option<(Trade, u16, &Headers)>, price_check: bool, item: Option<&str>) {
+        self.0.lock().unwrap().push(format!("{token} {:?} {price_check} {item:?}", reply.map(|r| (r.0, r.1))));
+    }
+}
+
+#[test]
+fn a_pages_trade_calls_share_the_price_checks_count() {
+    for poe2 in [false, true] {
+        let (client, site, clock) = rig(poe2);
+        let seen = Arc::new(Seen::default());
+        client.watch(seen.clone());
+        let path = if poe2 { "/api/trade2/search/poe2/X" } else { "/api/trade/search/X" };
+        assert_eq!(Trade::of(path), Some(Trade::Search));
+        let tight = |n: u32| {
+            let state = format!("{n}:300:0");
+            Response { status: 200, headers: Headers::new([("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "3:300:60"), ("X-Rate-Limit-Ip-State", &state)]), body: b"{\"id\":\"a\",\"result\":[],\"total\":0}".to_vec() }
+        };
+        let count = AtomicU64::new(0);
+        site.answers(move |_| tight(count.fetch_add(1, Ordering::SeqCst) as u32 + 1));
+        let page = |who: &Asker| client.pass(Trade::Search, &Request::post("www.pathofexile.com", path, "{}".into()), who).unwrap();
+        assert_eq!(page(&Asker { price_check: false, item: Some("Rare belts".into()) }).status, 200);
+        clock.forward(5000);
+        // The price check's own is the second of three.
+        client.search(Search { body: json!({ "query": {} }), league: "X".into(), ..Default::default() }).wait().unwrap();
+        assert_eq!(page(&Asker::default()).status, 200);
+        // The fourth would be refused: it isn't sent, and says how long.
+        let no = page(&Asker::default());
+        assert_eq!((no.status, site.asked().len()), (429, 3));
+        assert!(no.headers.get("retry-after").unwrap().parse::<f64>().unwrap() > 200.0);
+        // And the price check waits for the page's too.
+        assert!(client.search(Search { body: json!({ "query": {} }), league: "Y".into(), ..Default::default() }).wait().unwrap_err().starts_with("Retry after"));
+        assert_eq!(client.allowance_card(woke_net::trade::allowance::Kind::Search).unwrap().types, [("Rare belts".to_string(), 1)]);
+        assert_eq!(*seen.0.lock().unwrap(), ["start", "7 Some((Search, 200)) false Some(\"Rare belts\")", "start", "7 Some((Search, 200)) true None", "start", "7 Some((Search, 200)) false None"]);
+    }
+}
+
+#[test]
+fn a_refusal_reaches_the_page_as_the_site_sent_it() {
+    let (client, site, _) = rig(false);
+    site.answers(|_| refused("30"));
+    let got = client.pass(Trade::Exchange, &Request::post("www.pathofexile.com", "/api/trade/exchange/X", "{}".into()), &Asker::default()).unwrap();
+    assert_eq!((got.status, got.headers.get("retry-after").as_deref()), (429, Some("30")));
+    let next = client.pass(Trade::Exchange, &Request::post("www.pathofexile.com", "/api/trade/exchange/X", "{}".into()), &Asker::default()).unwrap();
+    assert_eq!((next.status, next.headers.get("retry-after").as_deref(), site.asked().len()), (429, Some("30"), 1));
+    for not in ["/api/trade/data/leagues", "/api/trade/whisper", "/api/leagues", "/api/trade2x/search/a"] { assert_eq!(Trade::of(not), None, "{not}") }
+}
