@@ -1,0 +1,122 @@
+//! pathofexile.com inside a tool, in the browser that has the login: a window
+//! of that browser in the tool's own frame. The rules are in crates/pages
+//! (`signed.rs`); this does them with the real browser. The tool's page gets
+//! the site's news and the answers of three scripts, and never the login.
+use crate::{Pass, Signin};
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Instant;
+use woke_net::cookies::SESSION;
+use woke_pages::signed::{self, Flow, Goes, Home, News};
+use woke_pages::windows::{Keys, Ways, dress, heard, run, sleep, wake};
+use woke_web::{Browser, Event, Extra, Mouth, Options, Place, read_login};
+
+thread_local! {
+    /// Of this thread's window.
+    static FLOW: RefCell<Option<Rc<RefCell<Flow>>>> = const { RefCell::new(None) };
+}
+
+/// Opens them for one tools' window.
+pub struct Opener {
+    pub login: Signin,
+    pub home: Home,
+    /// Whose cookie it is, "https://www.pathofexile.com".
+    pub site: String,
+    /// The browser's folder, `Disk::browser`.
+    pub data: PathBuf,
+    pub keys: Keys,
+    /// The tools' own window: all news goes over its thread.
+    pub mouth: Mouth,
+    pub log: Arc<dyn Fn(String) + Send + Sync>,
+}
+impl signed::Opener for Opener {
+    fn home(&self) -> Home { self.home.clone() }
+    fn later(&self, what: Box<dyn FnOnce() + Send>) { self.mouth.later(what) }
+    fn open(&self, id: u64, turn: u64, frame: isize, url: &str) -> Option<Box<dyn signed::View>> {
+        let mouth = self.mouth.clone();
+        let tell = move |news: News| mouth.later(move || heard(id, turn, news));
+        let pass = self.login.pass();
+        let options = Options { title: String::new(), url: url.into(), place: Place::Inside { parent: frame }, data: self.data.clone(), new_windows_here: false, login: None, own: None };
+        let (home, site, keys, gate, words) = (self.home.clone(), self.site.clone(), self.keys.clone(), pass.clone(), tell.clone());
+        let fill = move |c: &_, v: &_| {
+            let flow = Rc::new(RefCell::new(Flow::new(home.clone())));
+            FLOW.with(|f| *f.borrow_mut() = Some(flow.clone()));
+            let (steps, links) = (flow.clone(), words.clone());
+            let goes = move |chain, url: &str| match steps.borrow_mut().step(chain, url, Instant::now()) {
+                Goes::Here => true,
+                Goes::Away => { links(News::Away(url.into())); false }
+                Goes::Nowhere => false,
+            };
+            let (at, tells) = (words.clone(), home.clone());
+            let arrived = move |v: &_, url: &str| {
+                let told = tells.told(url);
+                if told == url { at(News::At(told)) }
+                if !flow.borrow_mut().arrived(url) { return }
+                let pass = pass.clone();
+                // Whose it is only the site can say, and that takes a while.
+                let _ = read_login(v, &site, SESSION, move |value| {
+                    let pass = pass.clone();
+                    std::thread::spawn(move || pass.offer(value));
+                });
+            };
+            let say: woke_pages::windows::Say = Rc::new(move |w| words(News::Say(w)));
+            dress(c, v, &keys, Ways { id, say, goes: Box::new(goes), arrived: Box::new(arrived), told: Box::new(move |url| home.told(url)) })
+        };
+        let log = self.log.clone();
+        let news = tell.clone();
+        let opened = Browser::open_with(options, Extra { gate: Some(Arc::new(gate)), fill: Some(Box::new(fill)) }, move |e| match e {
+            Event::Failed(why) => {
+                log(format!("the trade site in a tool: {why}"));
+                // One whose page ended by itself loads again; the window's end says when it's over.
+                if why != woke_web::PAGE_ENDED { news(News::Failed) }
+            }
+            Event::Closed { cleanly } => {
+                FLOW.with(|f| f.borrow_mut().take());
+                if !cleanly { log("the trade site in a tool had to be ended".into()) }
+                news(News::Closed)
+            }
+            _ => {}
+        });
+        match opened {
+            Ok(browser) => Some(Box::new(View { id, browser, tell: Arc::new(tell), home: self.home.clone() })),
+            Err(e) => { (self.log)(format!("the trade site in a tool: {e}")); None }
+        }
+    }
+}
+
+struct View { id: u64, browser: Browser, tell: Arc<dyn Fn(News) + Send + Sync>, home: Home }
+impl signed::View for View {
+    fn go(&self, url: &str) {
+        self.browser.page(|_, v| { sent(); wake(v) });
+        self.browser.go(url)
+    }
+    fn reload(&self) { self.browser.page(|_, v| { wake(v); let _ = unsafe { v.Reload() }; }) }
+    fn place(&self, size: Option<(i32, i32)>) {
+        if let Some((w, h)) = size { self.browser.size(w, h) }
+        self.browser.page(move |c, v| {
+            if size.is_some() { wake(v) }
+            let _ = unsafe { c.SetIsVisible(size.is_some()) };
+        })
+    }
+    fn run(&self, call: u64, code: &str) {
+        let (id, code, tell, home) = (self.id, code.to_string(), self.tell.clone(), self.home.clone());
+        self.browser.page(move |_, v| {
+            wake(v);
+            // On the way of a sign-in it is someone else's page.
+            let there = woke_web::address(v).is_ok_and(|url| home.has(&url));
+            let say = move |w| tell(News::Say(w));
+            if !there { return say(woke_pages::sites::failed(id, call, "Not on this page")) }
+            let _ = unsafe { run(id, call, v, &code, Rc::new(say)) };
+        })
+    }
+    fn sleep(&self) { self.browser.page(|_, v| sleep(v)) }
+    fn moved(&self) { self.browser.page(|c, _| { let _ = unsafe { c.NotifyParentWindowPositionChanged() }; }) }
+}
+fn sent() { if let Some(f) = FLOW.with(|f| f.borrow().clone()) { f.borrow_mut().sent() } }
+
+impl woke_web::Gate for Pass {
+    fn waits(&self) -> bool { Pass::waits(self) }
+    fn is_open(&self) -> bool { Pass::is_open(self) }
+}

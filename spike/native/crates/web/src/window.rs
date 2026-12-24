@@ -1,6 +1,6 @@
 //! The window's own thread: its message loop, the page in it, and seeing the
 //! browser's processes off when it closes.
-use super::{Browser, Cmd, Event, Line, Options, Place, WM_WAKE, is_account_page, is_page, is_signed_in_page, loader, page};
+use super::{Browser, Cmd, Fill, OnPage, Event, Line, Options, Place, WM_WAKE, is_account_page, is_page, is_signed_in_page, loader, page};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
@@ -39,6 +39,9 @@ struct State {
     env: Option<ICoreWebView2Environment>,
     controller: Option<ICoreWebView2Controller>,
     view: Option<ICoreWebView2>,
+    fill: Option<Fill>,
+    /// For the page, from before there was one.
+    later: Vec<OnPage>,
     browser: Option<(u32, HANDLE)>,
 }
 
@@ -46,12 +49,15 @@ struct State {
 // from here: each borrow ends before the next call into Windows.
 thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+    /// The timer of a window that went while its browser was being made.
+    static GIVE_UP: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static HEARD: RefCell<Option<Heard>> = const { RefCell::new(None) };
 }
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
     STATE.with(|s| s.borrow_mut().as_mut().map(f))
 }
 pub fn window_of() -> Option<HWND> { with(|s| s.window) }
+pub fn mouth_of() -> Option<super::Mouth> { with(|s| super::Mouth { line: s.line.clone() }) }
 pub fn view_of() -> Option<ICoreWebView2> { with(|s| s.view.clone()).flatten() }
 pub fn with_env<R>(f: impl FnOnce(&ICoreWebView2Environment) -> Result<R>) -> Result<R> {
     f(&with(|s| s.env.clone()).flatten().ok_or(E_ABORT)?)
@@ -66,7 +72,7 @@ pub fn tell(e: Event) {
     HEARD.with(|h| *h.borrow_mut() = Some(heard));
 }
 
-pub fn run(options: Options, line: Arc<Mutex<Line>>, heard: Heard) {
+pub fn run(options: Options, fill: Option<Fill>, line: Arc<Mutex<Line>>, heard: Heard) {
     HEARD.with(|h| *h.borrow_mut() = Some(heard));
     let mut cleanly = true;
     unsafe {
@@ -79,7 +85,7 @@ pub fn run(options: Options, line: Arc<Mutex<Line>>, heard: Heard) {
             Ok(window) => {
                 STATE.with(|s| {
                     *s.borrow_mut() = Some(State {
-                        window, options, line: line.clone(), making: true, waits: 0, closing: false, env: None, controller: None, view: None, browser: None,
+                        window, options, line: line.clone(), making: true, waits: 0, closing: false, env: None, controller: None, view: None, fill, later: vec![], browser: None,
                     })
                 });
                 line.lock().unwrap_or_else(|e| e.into_inner()).window = window.0 as isize;
@@ -90,6 +96,7 @@ pub fn run(options: Options, line: Arc<Mutex<Line>>, heard: Heard) {
                 if let Err(e) = start_engine() { fail(&e) }
                 let mut msg = MSG::default();
                 while GetMessageW(&mut msg, None, 0, 0).0 > 0 {
+                    if msg.hwnd.is_invalid() && msg.message == WM_TIMER && GIVE_UP.get() != 0 && msg.wParam.0 == GIVE_UP.get() { break }
                     let _ = TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }
@@ -126,7 +133,11 @@ unsafe fn make_window(o: &Options) -> Result<HWND> {
             // Black is see-through on a window Windows blends by its alpha.
             RegisterClassW(&WNDCLASSW { hbrBackground: CreateSolidBrush(COLORREF(0)), lpszClassName: w!("woke-tools"), ..class });
         });
+        if let Place::Inside { parent } = o.place {
+            return CreateWindowExW(WS_EX_NOPARENTNOTIFY, w!("woke-web"), None, WS_CHILD | WS_CLIPCHILDREN, 0, 0, 0, 0, Some(HWND(parent as _)), None, Some(module.into()), None)
+        }
         let (style, x, y, w, h) = match o.place {
+            Place::Inside { .. } => unreachable!(),
             Place::At { x, y, w, h } | Place::Over { x, y, w, h } => (WS_POPUP | WS_CLIPCHILDREN, x, y, w, h),
             Place::Middle { w, h } | Place::Window { w, h } => {
                 let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
@@ -178,7 +189,16 @@ extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             return unsafe { DefWindowProcW(window, msg, wp, lp) }
         }
         WM_CLOSE => shut(),
-        WM_DESTROY => unsafe { PostQuitMessage(0) },
+        WM_DESTROY => {
+            // With the window it is in, and nobody asked: its page is let go of here.
+            let left = with(|s| { s.closing = true; s.view = None; (s.making, s.controller.take()) });
+            if let Some((_, Some(c))) = &left {
+                tell(Event::Ending);
+                unsafe { let _ = c.Close(); }
+            }
+            // While its browser still starts, this waits to know and end it: `shut` quits then.
+            if matches!(left, Some((true, _))) { GIVE_UP.set(unsafe { SetTimer(None, 0, 10_000, None) }); } else { unsafe { PostQuitMessage(0) } }
+        }
         _ => return unsafe { DefWindowProcW(window, msg, wp, lp) },
     }
     LRESULT(0)
@@ -226,6 +246,12 @@ fn obey(cmd: Cmd) {
                 page::say(&words)
             }
             Cmd::Picture(file) => page::picture(file),
+            Cmd::Do(what) => what(),
+            Cmd::Page(what) => match (controller, view) {
+                (Some(c), Some(v)) => what(&c, &v),
+                _ => { with(|s| if !s.closing { s.later.push(what) }); }
+            },
+            Cmd::Size(w, h) => { let _ = SetWindowPos(window, None, 0, 0, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE); }
             Cmd::Move([x, y, w, h]) => { let _ = SetWindowPos(window, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE); }
         }
     }
@@ -271,6 +297,7 @@ fn shut() {
     let Some((window, wait, controller)) = with(|s| {
         s.closing = true;
         s.view = None;
+        s.later.clear();
         (s.window, s.making, if s.making { None } else { s.controller.take() })
     }) else { return };
     unsafe {
@@ -278,7 +305,8 @@ fn shut() {
         if wait { return }
         tell(Event::Ending);
         if let Some(c) = controller { let _ = c.Close(); }
-        let _ = DestroyWindow(window);
+        // Gone already, with the window it was in.
+        if DestroyWindow(window).is_err() { PostQuitMessage(0) }
     }
 }
 
@@ -389,9 +417,12 @@ fn fill(controller: ICoreWebView2Controller) -> Result<()> {
         }
         watch_end(&view, window)?;
         if let Some(login) = options.login { watch_login(&view, login)? }
+        if let Some(fill) = with(|s| s.fill.take()).flatten() { fill(&controller, &view)? }
         fit(window, &controller)?;
         controller.SetIsVisible(IsWindowVisible(window).as_bool())?;
-        view.Navigate(&HSTRING::from(if is_page(&options.url) { options.url.as_str() } else { "about:blank" }))
+        view.Navigate(&HSTRING::from(if is_page(&options.url) { options.url.as_str() } else { "about:blank" }))?;
+        for what in with(|s| std::mem::take(&mut s.later)).unwrap_or_default() { what(&controller, &view) }
+        Ok(())
     }
 }
 
@@ -410,7 +441,7 @@ unsafe fn watch_end(view: &ICoreWebView2, window: HWND) -> Result<()> {
             ends.retain(|e| e.elapsed() < Duration::from_secs(300));
             ends.push(Instant::now());
         }
-        tell(Event::Failed(if page { "the page ended by itself" } else { "the browser ended by itself" }.into()));
+        tell(Event::Failed(if page { super::PAGE_ENDED } else { "the browser ended by itself" }.into()));
         if page && ends.len() <= 3 && view.is_some_and(|v| unsafe { v.Reload() }.is_ok()) { return Ok(()) }
         // Not from in here: closing lets go of what is calling.
         unsafe { PostMessageW(Some(HWND(window as _)), WM_CLOSE, WPARAM(0), LPARAM(0)) }
@@ -503,23 +534,31 @@ unsafe fn watch_login(view: &ICoreWebView2, (site, name): (String, String)) -> R
             let url = text(|p| view.Source(p))?;
             if !is_signed_in_page(&url, &site) { return Ok(()) }
             if is_account_page(&url, &site) && args.is_some_and(|a| is_whole(&a)) { tell(Event::Account) }
-            let name = name.clone();
-            let got = GetCookiesCompletedHandler::create(Box::new(move |done, list| {
-                done?;
-                let Some(list) = list else { return Ok(()) };
-                let mut count = 0;
-                list.Count(&mut count)?;
-                for i in 0..count {
-                    let cookie = list.GetValueAtIndex(i)?;
-                    if text(|p| cookie.Name(p))? != name { continue }
-                    let value = text(|p| cookie.Value(p))?;
-                    if !value.is_empty() { tell(Event::Login(value)) }
-                }
-                Ok(())
-            }));
-            view.cast::<ICoreWebView2_2>()?.CookieManager()?.GetCookies(&HSTRING::from(&site), &got)
+            read_login(&view, &site, &name, |value| tell(Event::Login(value)))
         }));
         view.add_NavigationCompleted(&loaded, &mut token)
+    }
+}
+/// Where the page is now.
+pub fn address(view: &ICoreWebView2) -> Result<String> { text(|p| unsafe { view.Source(p) }) }
+/// The site's login cookie, if it has one. For `told` alone: not for a log.
+pub fn read_login(view: &ICoreWebView2, site: &str, name: &str, mut told: impl FnMut(String) + 'static) -> Result<()> {
+    let name = name.to_string();
+    unsafe {
+        let got = GetCookiesCompletedHandler::create(Box::new(move |done, list| {
+            done?;
+            let Some(list) = list else { return Ok(()) };
+            let mut count = 0;
+            list.Count(&mut count)?;
+            for i in 0..count {
+                let cookie = list.GetValueAtIndex(i)?;
+                if text(|p| cookie.Name(p))? != name { continue }
+                let value = text(|p| cookie.Value(p))?;
+                if !value.is_empty() { told(value) }
+            }
+            Ok(())
+        }));
+        view.cast::<ICoreWebView2_2>()?.CookieManager()?.GetCookies(&HSTRING::from(site), &got)
     }
 }
 

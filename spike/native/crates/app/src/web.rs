@@ -12,10 +12,10 @@ use woke_net::Client;
 use woke_net::http::Transport;
 use woke_panel::SignIn;
 use woke_signin::{Ended, Signin, Status};
-use woke_web::{Browser, Event, Options, Place};
+use woke_web::{Browser, Event, Extra, Options, Place};
 
 /// The sign-in window has it too, so the trade site is signed in as well.
-fn data_folder() -> PathBuf { paths::kept().join("web") }
+pub fn data_folder() -> PathBuf { paths::kept().join("web") }
 
 static NEWS: Mutex<Vec<UnboundedSender<woke_signin::Event>>> = Mutex::new(vec![]);
 /// The login, one for the whole run: every client and page gets its connection
@@ -89,7 +89,9 @@ impl Web {
     fn open(&mut self, options: Options) -> Option<Window> {
         self.count += 1;
         let (id, tell) = (self.count, self.tell.clone());
-        let browser = Browser::open(options, move |e| { let _ = tell.unbounded_send((id, e)); }).ok()?;
+        // Not onto what an unfinished sign-out left: it would open with the last login.
+        let gate = login().inspect_err(|e| crate::faults::note(&format!("browser window: {e}"))).ok()?.pass();
+        let browser = Browser::open_with(options, Extra { gate: Some(Arc::new(gate)), fill: None }, move |e| { let _ = tell.unbounded_send((id, e)); }).ok()?;
         Some(Window { id, browser })
     }
 

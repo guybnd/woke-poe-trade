@@ -125,7 +125,7 @@
           </button>
         </template>
         <webview ref="webviewEl" class="pointer-events-auto w-full h-full flex"
-          width="100%" height="100%" />
+          width="100%" height="100%" @woke-over="onSiteOver" />
       </WPanel>
     </div>
   </Widget>
@@ -516,6 +516,13 @@ onSavedOpen(TRADE_SEARCHES_TYPE, (id) => {
 
 function closeBrowser () {
   openId.value = null
+}
+// Only the native app says this: the page of a live search is gone for good (you
+// signed out, or it kept crashing). Its icon would go on counting nothing.
+function onSiteOver () {
+  if (!liveOpen.value) return
+  closeBrowser()
+  toast('The live search stopped. Open it again from the list.', { anchor: panel.value?.el })
 }
 
 const hotkeyController = MainProcess.onEvent('MAIN->CLIENT::widget-action', (e) => {

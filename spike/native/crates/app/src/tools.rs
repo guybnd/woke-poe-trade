@@ -10,16 +10,18 @@ use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::{AppContext, Context, EventEmitter};
 use serde_json::Value;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
 use woke_dock::Shared;
+use woke_pages::signed;
 use woke_pages::sites::Site;
 use woke_pages::tell::{changed, flush};
 use woke_pages::windows::{Keys, Pressed, Sites};
 use woke_pages::{Said, tell};
+use woke_signin::tool::Opener;
 use woke_web::{Browser, Event, Options, Place, page};
 
 /// The windows whose calls are all answered. The rest say they aren't in the native app yet:
@@ -37,6 +39,8 @@ fn focus(on: bool) -> String { tell::focus(on, !on, false) }
 thread_local! {
     /// Other sites shown inside a tool, on the browser window's own thread.
     static SITES: RefCell<Option<Rc<Sites>>> = const { RefCell::new(None) };
+    /// The window is on screen, as the sites on it were last told.
+    static SEEN: Cell<bool> = const { Cell::new(false) };
 }
 /// The overlay's key, and those the page wants: they work on a site too.
 static SITE_KEYS: Mutex<(String, Vec<String>)> = Mutex::new((String::new(), vec![]));
@@ -51,14 +55,21 @@ fn is_ours(p: Pressed) -> Option<String> {
 fn show_site(ask: Site) {
     let all = SITES.with(|s| {
         let mut s = s.borrow_mut();
-        if s.is_none() { *s = page::stage().map(|(env, window)| Sites::new(env, window, Keys {
-            ours: Box::new(is_ours),
-            held: Box::new(|on| platform::send(Cmd::SiteKey(on.then(|| site_keys().0.clone())))),
-        }, |w| page::say(&w))) }
+        if s.is_none() { *s = page::stage().and_then(|(env, window)| {
+            let keys = Keys { ours: Arc::new(is_ours), held: Arc::new(|on| platform::send(Cmd::SiteKey(on.then(|| site_keys().0.clone())))) };
+            // The trade site is the only one shown signed in, by the browser that has the login.
+            let signed: Box<dyn signed::Opener> = match crate::web::login() {
+                Ok(login) => Box::new(Opener { login, home: signed::Home::poe(), site: "https://www.pathofexile.com".into(), data: crate::web::data_folder(), keys: keys.clone(), mouth: page::mouth()?, log: Arc::new(|line| crate::faults::note(&line)) }),
+                Err(_) => Box::new(signed::Never),
+            };
+            Some(Sites::new(env, window, keys, signed, SEEN.get(), |w| page::say(&w)))
+        }) }
         s.clone()
     });
     if let Some(all) = all { all.hear(ask) }
 }
+/// Told in the order of the window's own commands, on its thread.
+fn sites_seen(w: &Browser, on: bool) { w.mouth().later(move || { SEEN.set(on); if let Some(all) = SITES.with(|s| s.borrow().clone()) { all.seen(on) } }) }
 fn rest_sites() { if let Some(all) = SITES.with(|s| s.borrow().clone()) { all.rest() } }
 fn drop_sites() { if let Some(all) = SITES.with(|s| s.borrow_mut().take()) { all.clear() } }
 
@@ -170,6 +181,7 @@ impl Tools {
             if let Some(w) = self.window.as_ref().filter(|_| self.seen) {
                 w.browser.say(focus(true));
                 w.browser.show(true);
+                sites_seen(&w.browser, true);
                 w.browser.focus();
             }
             cx.emit(ToolsEvent::Log(format!("tools: {id} opens the browser window, {}", if self.seen { "shown" } else { "unseen" })));
@@ -244,6 +256,7 @@ impl Tools {
         if let Some(w) = self.window.as_mut() {
             w.shown = vec![];
             w.browser.rest(self.keep == Keep::Asleep);
+            sites_seen(&w.browser, false);
         }
         cx.emit(ToolsEvent::Log("tools: none open, the browser window rests".into()));
         let (nap, keep) = (self.rests, self.keep);
@@ -387,6 +400,7 @@ impl Tools {
         if self.resting { return }
         cx.emit(ToolsEvent::Log(format!("tools: the browser window {}", if on { "comes back" } else { "goes, the overlay is away or a check is up" })));
         w.browser.show(on);
+        sites_seen(&w.browser, on);
         // Some shut when the game is back; the last one takes the browser along.
         if !on { w.browser.say(flush()) }
         self.give_keys();
@@ -402,6 +416,13 @@ impl Tools {
     }
     fn any_open(&self) -> bool {
         self.boxed || self.settings.borrow().widgets().iter().any(|w| w["wmWants"] == "show" && !w["wmType"].as_str().is_some_and(|k| NATIVE.contains(&k)))
+    }
+
+    /// The tools that are open now: the trade site in one ends with it.
+    fn sites_open(&self) {
+        let Some(w) = &self.window else { return };
+        let open: Vec<i64> = self.settings.borrow().widgets().iter().filter(|w| w["wmWants"] == "show").filter_map(|w| w["wmId"].as_i64()).collect();
+        w.browser.mouth().later(move || if let Some(all) = SITES.with(|s| s.borrow().clone()) { all.open(&open) });
     }
 
     /// The page is to open a tool by itself. It is asked again when it had its
@@ -428,6 +449,7 @@ impl Tools {
         let Some(w) = &self.window else { return };
         if self.seen { w.browser.say(focus(true)) }
         w.browser.show(self.seen);
+        sites_seen(&w.browser, self.seen);
         cx.emit(ToolsEvent::Log(format!("tools: the page opened one by itself, the browser window is {}", if self.seen { "shown" } else { "unseen" })));
         self.give_keys();
     }
@@ -444,6 +466,7 @@ impl Tools {
             w.browser.say(focus(true));
             w.browser.show(true);
         } else { w.browser.show(false) }
+        sites_seen(&w.browser, self.seen);
     }
     /// An item or a tool's key: the page opens what it's for by itself.
     fn hand(&mut self, h: Hand, cx: &mut Context<Self>) {
@@ -476,8 +499,9 @@ impl Tools {
             Heard::Web(Event::Link(url)) => cx.emit(ToolsEvent::Link(url)),
             Heard::Web(Event::Failed(e)) => cx.emit(ToolsEvent::Log(format!("tools: {e}"))),
             Heard::Web(Event::Closed { .. }) => {
-                // It ended by itself: nothing of it is open.
+                // It ended by itself: nothing of it is open, and none of its icons are true any more (a live search's).
                 self.shut();
+                cx.emit(ToolsEvent::Dock(serde_json::json!({ "icons": [] })));
                 self.again(cx);
                 let open: Vec<i64> = self.settings.borrow().widgets().iter().filter(|w| w["wmWants"] == "show" && !w["wmType"].as_str().is_some_and(|k| NATIVE.contains(&k))).filter_map(|w| w["wmId"].as_i64()).collect();
                 for id in open { self.settings.borrow_mut().set_open(id, false) }
@@ -501,6 +525,7 @@ impl Tools {
                 w.browser.say(focus(self.seen));
                 if self.seen {
                     w.browser.show(true);
+                    sites_seen(&w.browser, true);
                     if self.asked.may_take() { w.browser.focus() }
                 }
                 let hands = self.hands.take(Instant::now());
@@ -538,6 +563,7 @@ impl Tools {
                 for (id, open) in &todo { self.settings.borrow_mut().set_open(*id, *open) }
                 if !todo.is_empty() { cx.emit(ToolsEvent::Changed) }
                 cx.emit(ToolsEvent::Saved);
+                self.sites_open();
                 // At rest already: its new settings, and no new rest.
                 match self.asked.flushed(self.resting, self.any_open(), Instant::now()) {
                     Next::Resting => return self.pass(),

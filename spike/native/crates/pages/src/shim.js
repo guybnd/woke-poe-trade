@@ -185,7 +185,9 @@
       el.site.id = ++count
       sites.set(el.site.id, el.site)
       grown.observe(el)
-      tellApp({ site: { id: el.site.id, open: el.site.src || 'about:blank' } })
+      // Its window, `widget-<number>`: the site may end with it.
+      const tool = Number(/^widget-(\d+)$/.exec(el.closest('[data-wm-type]')?.id)?.[1])
+      tellApp({ site: { id: el.site.id, open: el.site.src || 'about:blank', ...(tool ? { tool } : {}) } })
     }
     for (const [id, site] of sites) {
       if (!site.el.isConnected) {

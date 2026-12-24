@@ -5,7 +5,7 @@ use crate::desk::is_web;
 use serde_json::{Value, json};
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Site { pub id: u64, pub ask: Ask }
+pub struct Site { pub id: u64, pub ask: Ask, /** With `Open`: the tool it is in, by its number in the settings. */ pub tool: Option<i64> }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ask {
     /// A new one, on its first address.
@@ -43,13 +43,16 @@ pub fn read(v: &Value) -> Option<Site> {
         else if v["shut"] == true { Ask::Shut }
         else if let Some(p) = v.get("place") { Ask::Place(spot(p).map(|at| Placed { at, cuts: v["cuts"].as_array().into_iter().flatten().filter_map(spot).collect() })) }
         else { return None };
-    Some(Site { id, ask })
+    Some(Site { id, ask, tool: v["tool"].as_i64() })
 }
 /// A sheet of its own: a site's rules for inline styles don't stop it.
 fn styles(css: &str) -> String {
     format!("(() => {{ const s = new CSSStyleSheet(); s.replaceSync({}); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; return '' }})()", json!(css))
 }
 
+/// Not one of Electron's: the site is gone for good, and what read it stops
+/// (Trade searches' live search, with its dock icon).
+pub const OVER: &str = "woke-over";
 fn line(v: Value) -> String { format!("!{}", json!({ "site": v })) }
 /// Electron's own event names: did-start-loading, did-navigate, dom-ready,
 /// did-finish-load, did-stop-loading, did-fail-load, did-navigate-in-page.
@@ -77,6 +80,7 @@ mod tests {
         assert_eq!(r(json!({ "id": 1, "place": [1, 2, 3, 4], "cuts": [[2, 2, 1, 1], "no"] })), Ask::Place(Some(Placed { at: [1, 2, 3, 4], cuts: vec![[2, 2, 1, 1]] })));
         assert_eq!(r(json!({ "id": 1, "place": null })), Ask::Place(None));
         assert!(matches!(r(json!({ "id": 1, "call": 4, "css": "a{\"b\"}" })), Ask::Run { call: 4, code } if code.contains(r#"replaceSync("a{\"b\"}")"#)));
+        assert_eq!(read(&json!({ "id": 1, "open": "", "tool": 12 })), Some(Site { id: 1, ask: Ask::Open(String::new()), tool: Some(12) }));
         assert_eq!(read(&json!({ "id": 1 })), None);
     }
 }

@@ -15,6 +15,8 @@ mod ask;
 mod disk;
 mod once;
 #[cfg(windows)]
+pub mod tool;
+#[cfg(windows)]
 mod win;
 
 pub use disk::{Cipher, Disk, FILES, Files, Gone};
@@ -23,7 +25,7 @@ pub use win::{CIPHER, Page, pc};
 
 use once::{Finally, Once, lock};
 use std::io;
-use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
@@ -147,6 +149,10 @@ struct Core {
     flight: Option<(u64, Flight)>,
     attempt: Option<Arc<Attempt>>,
     wiping: bool,
+    /// Counts the sign-outs. A page from before one has no say after it.
+    outs: u64,
+    /// A sign-out left something behind, also where that couldn't be written down.
+    left: bool,
 }
 
 struct Attempt { stop: AtomicBool, /** The player closed the window. */ gone: AtomicBool, tell: Mutex<Sender<Option<Seen>>>, window: Mutex<Option<Box<dyn Window>>>, done: Once<Ended> }
@@ -176,7 +182,7 @@ pub struct Signin(Arc<Inner>);
 impl Signin {
     /// Takes up the kept login. Asks the site nothing.
     pub fn new(parts: Parts) -> Signin {
-        let core = Core { status: Status::Out, turn: 0, known: None, asked: None, offered: None, spare: None, flight: None, attempt: None, wiping: false };
+        let core = Core { status: Status::Out, turn: 0, known: None, asked: None, offered: None, spare: None, flight: None, attempt: None, wiping: false, outs: 0, left: false };
         let me = Signin(Arc::new(Inner { files: Mutex::default(), parts, core: Mutex::new(core), wiped: Condvar::new(), probe: Mutex::default(), followers: Mutex::default() }));
         if me.0.parts.disk.is_unfinished() {
             lock(&me.0.core).wiping = true;
@@ -262,6 +268,9 @@ impl Signin {
         }
     }
 
+    /// For a window with the site in it, on the folder the login is in.
+    pub fn pass(&self) -> Pass { Pass { login: self.0.clone(), outs: Arc::default() } }
+
     /// Calls off a sign-in under way.
     pub fn close(&self) {
         // Taken out, so that the next sign-in is a new one.
@@ -278,6 +287,7 @@ impl Signin {
         let attempt = {
             let mut core = me.settled(lock(&me.core));
             core.wiping = true;
+            core.outs += 1;
             me.drop_login(&mut core);
             core.attempt.take()
         };
@@ -353,8 +363,17 @@ impl Inner {
         // Both, whatever the first one says.
         let file = { let _files = lock(&self.files); disk.forget() };
         let folder = disk.wipe();
-        file.and(folder)?;
-        disk.end_forgetting()
+        let done = file.and(folder).and_then(|()| disk.end_forgetting());
+        lock(&self.core).left = done.is_err();
+        done
+    }
+    /// Once no sign-out is under way, what an earlier one left is deleted.
+    fn cleared(&self) -> io::Result<()> {
+        let mut core = self.settled(lock(&self.core));
+        if !core.left && !self.parts.disk.is_unfinished() { return Ok(()) }
+        core.wiping = true;
+        drop(core);
+        self.finish_forgetting()
     }
 
     // ---- whose login it is ----
@@ -550,16 +569,10 @@ impl Inner {
     }
 
     fn run(&self, a: &Arc<Attempt>, seen: &Receiver<Option<Seen>>) -> Ended {
-        {
-            let mut core = self.settled(lock(&self.core));
-            if a.is_stopped() { return Ended::Closed }
-            // Else the window would open signed in as whoever just signed out.
-            if self.parts.disk.is_unfinished() {
-                core.wiping = true;
-                drop(core);
-                if let Err(e) = self.finish_forgetting() { return Ended::Failed(format!("The last login could not be deleted: {e}")) }
-            }
-        }
+        // Else the window would open signed in as whoever just signed out.
+        let cleared = self.cleared();
+        if a.is_stopped() { return Ended::Closed }
+        if let Err(e) = cleared { return Ended::Failed(format!("The last login could not be deleted: {e}")) }
         if let Some(name) = self.already() { return if a.is_stopped() { Ended::Closed } else { Ended::Already(name) } }
         if a.is_stopped() { return Ended::Closed }
         let tell = lock(&a.tell).clone();
@@ -639,6 +652,62 @@ impl Inner {
             }
             if closed { return failure.map_or(Ended::Closed, Ended::Failed) }
             if Instant::now() >= end { return Ended::Closed }
+        }
+    }
+}
+
+/// Lets one window at a time onto the browser's folder, and hears of a sign-in
+/// on the site itself. Clones are for the same window.
+#[derive(Clone)]
+pub struct Pass { login: Arc<Inner>, /** The sign-outs there had been when it opened. */ outs: Arc<AtomicU64> }
+impl Pass {
+    /// Waits for a sign-out under way, and finishes one that was cut short.
+    /// False: the last login is still in there, and the player is told so. Can
+    /// take seconds.
+    pub fn waits(&self) -> bool {
+        self.login.cleared().inspect_err(|e| { self.login.unfinished(e); }).is_ok()
+    }
+    /// Whether it may open now. Asked once the folder is held: a sign-out that
+    /// starts later closes the window.
+    pub fn is_open(&self) -> bool {
+        let core = lock(&self.login.core);
+        self.outs.store(core.outs, SeqCst);
+        !core.wiping && !core.left
+    }
+    /// The site's cookie after someone may have signed in on its own page. It
+    /// counts once the site has said whose it is, and not after a sign-out.
+    /// Asks the site: not for a window's thread.
+    pub fn offer(&self, value: String) {
+        let Some(login) = Secret::new(value) else { return };
+        let me = &*self.login;
+        let turn = {
+            let core = lock(&me.core);
+            if core.wiping || core.outs != self.outs.load(SeqCst) { return }
+            core.turn
+        };
+        if me.parts.main.jar().and_then(Jar::session).as_ref() == Some(&login) {
+            me.check();
+            return
+        }
+        for tries in 1..=3 {
+            match me.find_out(login.clone()) {
+                (Account::In(name), login, spare) => {
+                    let turn = {
+                        let mut core = lock(&me.core);
+                        // Signed out, or in somewhere else, meanwhile.
+                        if core.turn != turn || core.wiping { return }
+                        me.hold(&mut core, &login, Some(name));
+                        core.spare = spare;
+                        core.turn
+                    };
+                    me.keep(turn, &login);
+                    return me.hear(Event::Changed)
+                }
+                (Account::Out, ..) => return,
+                (Account::Unknown, ..) => {}
+            }
+            std::thread::sleep(me.parts.times.again * tries);
+            if lock(&me.core).turn != turn { return }
         }
     }
 }

@@ -129,6 +129,8 @@ pub fn hand_over() {
 }
 /// The page's browser and its window, for another site shown on it. On the window's thread.
 pub fn stage() -> Option<(ICoreWebView2Environment, HWND)> { Some((with_env(|e| Ok(e.clone())).ok()?, window_of()?)) }
+/// For another thread's words to it.
+pub fn mouth() -> Option<super::Mouth> { super::window::mouth_of() }
 pub fn say(words: &str) {
     if let Some(v) = view_of() { unsafe { let _ = v.PostWebMessageAsString(&HSTRING::from(words)); } }
 }

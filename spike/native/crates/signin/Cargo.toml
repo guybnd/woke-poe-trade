@@ -11,6 +11,7 @@ serde_json = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
 woke-web = { path = "../web" }
+woke-pages = { path = "../pages" }
 
 [dev-dependencies]
 # The background part against the same made-up site.

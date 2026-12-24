@@ -17,6 +17,8 @@ mod window;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
+pub use window::{address, read_login};
+use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2, ICoreWebView2Controller};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
@@ -30,11 +32,29 @@ pub enum Place {
     At { x: i32, y: i32, w: i32, h: i32 },
     /// The same, hidden at first and see-through where the page is.
     Over { x: i32, y: i32, w: i32, h: i32 },
+    /// In this window of another thread's, as large as `Browser::size` says. It ends with that one.
+    Inside { parent: isize },
 }
 
 /// A page of the app's own.
 #[derive(Clone)]
 pub struct Own { pub desk: page::Desk, /** Runs before the page's own scripts. */ pub script: String }
+
+/// Whether a window may open on its folder: not while a sign-out has to empty it first.
+pub trait Gate: Send + Sync {
+    /// Waits for a sign-out under way. False: what it should have deleted is still there.
+    fn waits(&self) -> bool;
+    /// The same at this moment, asked once the folder is held.
+    fn is_open(&self) -> bool;
+}
+type Fill = Box<dyn FnOnce(&ICoreWebView2Controller, &ICoreWebView2) -> windows::core::Result<()> + Send>;
+/// What only some windows have.
+#[derive(Default)]
+pub struct Extra {
+    pub gate: Option<Arc<dyn Gate>>,
+    /// Runs on the window's thread once its page can be had, before the first address.
+    pub fill: Option<Fill>,
+}
 
 #[derive(Clone)]
 pub struct Options {
@@ -51,6 +71,8 @@ pub struct Options {
     pub own: Option<Own>,
 }
 
+/// `Event::Failed` with this: only its page, which loads again unless it keeps ending.
+pub const PAGE_ENDED: &str = "the page ended by itself";
 /// Not `Debug`: a login must not end up in a log.
 pub enum Event {
     /// On screen, still empty.
@@ -76,7 +98,8 @@ pub enum Event {
     Closed { cleanly: bool },
 }
 
-enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Vec<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), /** Little memory rather than speed. */ Lean, Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf) }
+enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Vec<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), /** Little memory rather than speed. */ Lean, Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf), Do(Box<dyn FnOnce() + Send>), /** Waits until there is a page. */ Page(OnPage), Size(i32, i32) }
+type OnPage = Box<dyn FnOnce(&ICoreWebView2Controller, &ICoreWebView2) + Send>;
 
 #[derive(Default)]
 struct Line { window: isize, waiting: Vec<Cmd>, answers: Vec<(u64, page::Answer)>, over: bool }
@@ -95,6 +118,18 @@ impl Hold {
         let mut all = FREED.wait_while(folders(), |f| f.emptied.iter().any(|d| d == data)).unwrap_or_else(|e| e.into_inner());
         all.open.push((data.into(), line.clone()));
         Hold(line.clone())
+    }
+}
+fn is_closed(line: &Line) -> bool { line.waiting.iter().any(|c| matches!(c, Cmd::Close)) }
+/// The hold on a folder, once its gate is open. A sign-out that starts after
+/// that finds the window among those to close. None: it stays shut, or the
+/// window was closed meanwhile.
+fn enter(data: &Path, line: &Arc<Mutex<Line>>, gate: Option<&dyn Gate>) -> Option<Hold> {
+    loop {
+        if !gate.is_none_or(|g| g.waits()) { return None }
+        let hold = Hold::new(data, line);
+        if gate.is_some() && is_closed(&line.lock().unwrap_or_else(|e| e.into_inner())) { return None }
+        if gate.is_none_or(|g| g.is_open()) { return Some(hold) }
     }
 }
 impl Drop for Hold {
@@ -143,7 +178,11 @@ pub struct Browser { line: Arc<Mutex<Line>> }
 /// Says things to the app's own page, from any thread. It keeps no window open.
 #[derive(Clone)]
 pub struct Mouth { line: Arc<Mutex<Line>> }
-impl Mouth { pub fn say(&self, words: impl Into<String>) { send(&self.line, Cmd::Say(words.into())) } }
+impl Mouth {
+    pub fn say(&self, words: impl Into<String>) { send(&self.line, Cmd::Say(words.into())) }
+    /// Runs it on the window's thread, after what is under way there; not at all once the window is gone.
+    pub fn later(&self, what: impl FnOnce() + Send + 'static) { send(&self.line, Cmd::Do(Box::new(what))) }
+}
 
 const WM_WAKE: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 1;
 
@@ -156,12 +195,22 @@ fn send(line: &Mutex<Line>, cmd: Cmd) {
 
 impl Browser {
     /// `heard` runs on the window's thread.
-    pub fn open(options: Options, heard: impl FnMut(Event) + Send + 'static) -> std::io::Result<Browser> {
+    pub fn open(options: Options, heard: impl FnMut(Event) + Send + 'static) -> std::io::Result<Browser> { Browser::open_with(options, Extra::default(), heard) }
+    pub fn open_with(options: Options, extra: Extra, mut heard: impl FnMut(Event) + Send + 'static) -> std::io::Result<Browser> {
         let line = Arc::new(Mutex::new(Line::default()));
         let theirs = line.clone();
         std::thread::Builder::new().name("woke-web".into()).spawn(move || {
-            let _hold = Hold::new(&options.data, &theirs);
-            window::run(options, theirs, Box::new(heard))
+            let Some(_hold) = enter(&options.data, &theirs, extra.gate.as_deref()) else {
+                let mut l = theirs.lock().unwrap_or_else(|e| e.into_inner());
+                l.over = true;
+                // Closed before it opened is no failure.
+                let closed = is_closed(&l);
+                l.waiting.clear();
+                drop(l);
+                if !closed { heard(Event::Failed("the last sign-out isn't finished".into())) }
+                return heard(Event::Closed { cleanly: true })
+            };
+            window::run(options, extra.fill, theirs, Box::new(heard))
         })?;
         Ok(Browser { line })
     }
@@ -188,6 +237,10 @@ impl Browser {
     /// To the front, with the keyboard.
     pub fn focus(&self) { self.send(Cmd::Focus) }
     pub fn close(&self) { self.send(Cmd::Close) }
+    /// Runs it with the page, on the window's thread, once there is one.
+    pub fn page(&self, what: impl FnOnce(&ICoreWebView2Controller, &ICoreWebView2) + Send + 'static) { self.send(Cmd::Page(Box::new(what))) }
+    /// One `Inside` another window: as large as this.
+    pub fn size(&self, w: i32, h: i32) { self.send(Cmd::Size(w, h)) }
 }
 impl Drop for Browser {
     fn drop(&mut self) { self.close() }
@@ -242,6 +295,40 @@ mod tests {
         done.join().unwrap().unwrap();
         assert!(!data.exists());
         forget(&data, &gone).unwrap();
+    }
+    /// Opens after so many looks; shuts again in between.
+    struct Slow { looks: std::sync::atomic::AtomicU32, opens: u32, unfinished: bool }
+    impl Gate for Slow {
+        fn waits(&self) -> bool { !self.unfinished }
+        fn is_open(&self) -> bool { self.looks.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1 >= self.opens }
+    }
+    #[test]
+    fn a_gate_keeps_a_window_off_its_folder() {
+        let data = std::env::temp_dir().join(format!("woke-gate-{}", std::process::id()));
+        let held = || folders().open.iter().filter(|(d, _)| *d == data).count();
+        let line = || Arc::new(Mutex::new(Line::default()));
+        let slow = |opens, unfinished| Slow { looks: 0.into(), opens, unfinished };
+        // A sign-out that began between the two looks: it lets go and waits again.
+        let hold = enter(&data, &line(), Some(&slow(3, false))).expect("open at last");
+        assert_eq!(held(), 1);
+        drop(hold);
+        assert!(enter(&data, &line(), Some(&slow(1, true))).is_none());
+        // Closed while it waited: no browser starts for it.
+        let shut = line();
+        send(&shut, Cmd::Close);
+        assert!(enter(&data, &shut, Some(&slow(1, false))).is_none());
+        assert_eq!(held(), 0);
+    }
+    #[test]
+    fn a_shut_gate_is_a_failure_and_no_browser() {
+        let data = std::env::temp_dir().join(format!("woke-shut-{}", std::process::id()));
+        let (tell, seen) = std::sync::mpsc::channel();
+        let o = Options { title: String::new(), url: String::new(), place: Place::Middle { w: 1, h: 1 }, data: data.clone(), new_windows_here: false, login: None, own: None };
+        let gate: Arc<dyn Gate> = Arc::new(Slow { looks: 0.into(), opens: 1, unfinished: true });
+        let b = Browser::open_with(o, Extra { gate: Some(gate), fill: None }, move |e| { let _ = tell.send(match e { Event::Failed(_) => "failed", Event::Closed { .. } => "closed", _ => "more" }); }).unwrap();
+        assert_eq!(seen.iter().collect::<Vec<_>>(), ["failed", "closed"]);
+        b.go("https://www.pathofexile.com/");
+        assert!(b.line.lock().unwrap().waiting.is_empty() && !data.exists());
     }
     #[test]
     fn when_to_look_for_the_login() {
