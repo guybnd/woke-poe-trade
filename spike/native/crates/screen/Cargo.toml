@@ -3,7 +3,6 @@ name = "woke-screen"
 version = "0.0.0"
 edition = "2024"
 publish = false
-links = "woke_tesseract"
 
 [dependencies]
 base64 = { version = "0.22", default-features = false, features = ["alloc"] }
