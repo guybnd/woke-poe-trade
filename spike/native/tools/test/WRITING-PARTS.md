@@ -62,7 +62,7 @@ something there? Ask the thread "Finish the native game actions" and it's added 
 | `takes: ['Ctrl+Alt+J']` | hotkeys another program has before the app starts |
 | `flags` | more of the app's own arguments |
 | `saved: true` | answers from `testing/fixtures` in place of the internet: prices, 40 listings a search. Without it the app is `--offline` |
-| `saved: (web, game) => {}` | a copy of those answers in `web`, to change: `web/http/<host>/<path>.json`. An address without a file answers 404. PoE 2's price lists are there one a type |
+| `saved: (web, game) => {}` | a copy of those answers in `web`, to change, under the names of `testing/fixtures`: prices are `native/overviews.json` (PoE 1) and `poe2-ninja/<type>.json`, their history `ninja-history/`, PoE 2's trade answers `poe2-trade2/`, all else `http/<host>/<path>.json`. An address without a file answers 404 |
 | `before: kept => {}` | files the app should find, in its own folder `kept` or under the made-up user's, `kept/user` |
 
 `const p2 = await ctx.again()` has the app quit as its menu does, so that it saves, and starts it

@@ -61,15 +61,8 @@ export async function player (ctx, o) {
   await sleep(page ? 2500 : 700)
   return s
 }
-/** What the app is answered in place of the internet, to be changed: PoE 2's prices have their own names there. */
-function copyAnswers (from, to) {
-  for (const d of ['http', 'poe2-trade2']) fs.cpSync(path.join(from, d), path.join(to, d), { recursive: true })
-  for (const f of fs.readdirSync(path.join(from, 'poe2-ninja'))) {
-    const at = path.join(to, 'http/poe.ninja/poe2/api/economy', f.startsWith('Unique') ? 'stash/current/item/overview' : 'exchange/current/overview')
-    fs.mkdirSync(at, { recursive: true })
-    fs.copyFileSync(path.join(from, 'poe2-ninja', f), path.join(at, f))
-  }
-}
+/** What the app is answered in place of the internet, to be changed: every folder of testing/fixtures that crates/net/src/saved.rs reads. */
+function copyAnswers (from, to) { for (const d of ['http', 'native', 'poe2-trade2', 'poe2-ninja', 'ninja-history']) fs.cpSync(path.join(from, d), path.join(to, d), { recursive: true }) }
 
 /** The way to start the app for an area: `open: start(ctx => ({ run, title, ... }))`, as `player` takes them. */
 export const start = o => ctx => player(ctx, o(ctx))

@@ -104,7 +104,7 @@ async function card (p, [file, name]) {
 }
 /** An Orb of Annulment's price, times that, in this start's own answers. */
 export function price (web, game, by) {
-  const f = path.join(web, 'http/poe.ninja', game === 2 ? 'poe2/api/economy/exchange/current/overview/Currency.json' : 'poe1/api/economy/current/dense/overviews.json')
+  const f = path.join(web, game === 2 ? 'poe2-ninja/Currency.json' : 'native/overviews.json')
   const all = JSON.parse(fs.readFileSync(f, 'utf8'))
   let n = 0
   const walk = v => {

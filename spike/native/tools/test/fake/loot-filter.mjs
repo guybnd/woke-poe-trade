@@ -17,7 +17,7 @@ export default ({ game, how, say, where, gets }) => {
   let card = null, item = null, wide = 300, own = null, note = null, town = null, area = 83, auto = null, last = null, back = []
   const ours = () => read(file)?.toString().startsWith('# WOKE') && read(file)?.toString() === set.wrote
   const orb = () => {
-    const f = path.join(web, 'http/poe.ninja', game === 2 ? 'poe2/api/economy/exchange/current/overview/Currency.json' : 'poe1/api/economy/current/dense/overviews.json'), t = read(f)?.toString()
+    const f = path.join(web, game === 2 ? 'poe2-ninja/Currency.json' : 'native/overviews.json'), t = read(f)?.toString()
     if (!t) return 3
     const all = JSON.parse(t)
     let v = 0
