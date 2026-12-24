@@ -271,11 +271,14 @@ impl Priced {
             move |_, cx| cx.new(|_| Ladder { page: page.clone(), rows: rows.clone(), filter: filter.clone(), s: s.clone() }).into()
         });
         let set = { let filter = self.p.filter.clone(); on(move |m: Mode, _, cx: &mut App| filter.update(cx, |f, cx| f.edit_currency(cx, |c| edit::set_mode(c, cat, m)))) };
+        let lit = look_set || custom || self.panel.is_some_and(|p| p.0 == cat);
+        // They lie over the name's end as the mouse comes, unless one is lit.
+        let tools = div().flex().flex_none().items_center().map(|d| if lit { d } else { d.absolute().right_0().group_hover(group.clone(), |s| s.bg(PANEL_SOLID)) })
+            .when(cat != Cat::Mapnormal, |d| d.child(tool(Panel::Look, '\u{f53f}', look_set, format!("Look: how every item in {} looks and sounds{}", s.name, if look_set { " (custom)" } else { "" }))))
+            .child(tool(Panel::Steps, '\u{f1de}', custom, if custom { format!("Customize (custom: {})", self.custom_words(c, cat)) } else { "Customize".into() }));
         let head = header(format!("head-{}", cat.as_str()), is_open, { let this = this.clone(); on(move |(), _, cx| this.update(cx, |p, cx| p.fold((cat, ""), cx))) }).group(group.clone())
             .child(section_picture(f, s.icon, 18.))
-            .child(div().flex().flex_none().items_center().w(px(NAME_W)).min_w(px(112.)).flex_shrink(1.).child(name(s.name, s.edited).flex_1().min_w_0()).child(div().flex_none().w(px(2.)))
-                .when(cat != Cat::Mapnormal, |d| d.child(tool(Panel::Look, '\u{f53f}', look_set, format!("Look: how every item in {} looks and sounds{}", s.name, if look_set { " (custom)" } else { "" }))))
-                .child(tool(Panel::Steps, '\u{f1de}', custom, if custom { format!("Customize (custom: {})", self.custom_words(c, cat)) } else { "Customize".into() })))
+            .child(div().relative().flex().flex_none().items_center().w(px(NAME_W)).min_w(px(112.)).min_h(px(22.)).flex_shrink(1.).overflow_hidden().child(name(s.name, s.edited).flex_1().min_w_0()).child(tools))
             .child(ladder).child(count(s.shown, s.all)).child(bar(&s.steps))
             .child(if cat == Cat::Mapnormal { normal_maps("mode-mapnormal", &self.p, cx).flex_none().w(px(MODE_W)) } else { div().relative().child(crate::tour::mark("mode")).flex().flex_none().w(px(MODE_W)).child(state_chip(format!("mode-{}", cat.as_str()), s.name, Some(mode), &MODES, mode != cat.mode(), &self.p.popups, set)) });
         let body = is_open.then(|| {
@@ -447,8 +450,8 @@ impl Priced {
         line().id(SharedString::from(format!("row-{}", r.name))).relative().children(bring).group("row").cursor_pointer().rounded(px(2.)).hover(|s| s.bg(PANEL_2)).when(picked, |d| d.bg(PANEL_2))
             .child(match r.cat { Cat::Gold => section_picture(f, "/images/gold.png", 20.), _ => picture(f, picture_name(it), 20.) })
             .child(div().flex().flex_1().min_w(px(128.)).max_w(px(240.)).items_center().overflow_hidden().child(if gold { div().flex_none().w(px(22.)).into_any_element() } else { state.into_any_element() }).children(star)
-                .child(div().id("name").min_w_0().truncate().when(r.never, |d| d.opacity(0.5)).text_color(NAME).child(names::row_name(&r.name, r.cat).to_string()).map(|d| if gold { d } else { d.tooltip(uniques::row_tip(&self.p.filter, it)) }))
-                .children(self.notes.get(i).into_iter().flatten().enumerate().map(|(k, n)| uniques::note_view(k, n, f))))
+                .child(div().id("name").flex_none().max_w_full().truncate().when(r.never, |d| d.opacity(0.5)).text_color(NAME).child(names::row_name(&r.name, r.cat).to_string()).map(|d| if gold { d } else { d.tooltip(uniques::row_tip(&self.p.filter, it)) }))
+                .child(div().flex().flex_1().min_w_0().overflow_hidden().items_center().children(self.notes.get(i).into_iter().flatten().enumerate().map(|(k, n)| uniques::note_view(k, n, f)))))
             .child(div().id("price").flex().flex_none().justify_end().w(px(PRICE)).num(SM).whitespace_nowrap().when(r.never, |d| d.opacity(0.5)).when(it.own, |d| d.text_color(GOLD_HI)).child(price).tooltip(tip(facts::price_tip(it, r.fixed, &eff, &rates))))
             .child(div().flex_none().w(px(TAG)).num(XS).text_color(FAINT).whitespace_nowrap().overflow_hidden().child(tag))
             .child(steps)

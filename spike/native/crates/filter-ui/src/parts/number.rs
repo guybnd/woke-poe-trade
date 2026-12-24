@@ -1,6 +1,6 @@
 //! A number you click to type over (ClickNum.vue).
 use super::{On, on};
-use gpui::{AnyElement, App, Focusable, Entity, KeyDownEvent, ScrollWheelEvent, SharedString, Subscription, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Focusable, Entity, KeyDownEvent, ScrollEvent, SharedString, Subscription, Window, div, prelude::*, px};
 use woke_ui::text_input::{Field, FieldEvent, show_number};
 
 #[derive(Default)]
@@ -28,7 +28,7 @@ fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, wid
         let (esc, wheel) = (state.clone(), f.clone());
         return div().w(px(width)).child(f)
             .on_key_down(move |e: &KeyDownEvent, _, cx| if e.keystroke.key == "escape" { esc.update(cx, |s, cx| { s.field = None; cx.notify() }); cx.stop_propagation() })
-            .on_scroll_wheel(move |e: &ScrollWheelEvent, _, cx| {
+            .on_scroll(move |e: &ScrollEvent, _, cx| {
                 let by = f64::from(e.delta.pixel_delta(px(20.)).y);
                 if by != 0. { wheel.update(cx, |f, cx| { let n = f.value().unwrap_or(if v.is_nan() { 0. } else { v }) + by.signum(); f.set_value(Some(n), cx) }) }
                 cx.stop_propagation();

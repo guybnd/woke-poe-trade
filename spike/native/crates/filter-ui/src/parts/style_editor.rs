@@ -143,7 +143,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
         let mem = mem.clone();
         div().flex().items_center().gap(px(6.)).pr(px(6.)).bg(PANEL_2).rounded(px(2.))
             .child(div().id(title).flex().flex_1().min_w_0().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).border_1().border_color(NONE).rounded(px(2.)).num(SM).text_color(DIM).cursor_pointer().hover(|s| s.border_color(LINE))
-                .child(icon(if open == Some(n) { '\u{f078}' } else { '\u{f054}' }, px(9.))).child(title).child(div().flex_1()).child(now)
+                .child(icon(if open == Some(n) { '\u{f078}' } else { '\u{f054}' }, px(9.))).child(div().flex_none().child(title)).child(div().flex().flex_1().min_w_0().justify_end().child(now))
                 .on_click(move |_, _, cx| mem.update(cx, |m, cx| { m.open = if m.open == Some(n) { None } else { Some(n) }; cx.notify() })))
             .child(switch(SharedString::from(format!("{title}-on")), is_on).tooltip(tip(format!("Turn {} {}", title.to_lowercase(), if is_on { "off" } else { "on" }))).on_click(move |_, w, cx| flip(!is_on, w, cx)))
     };
@@ -200,7 +200,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
         let base = plain.clone();
         let flip = on(move |yes: bool, w: &mut Window, cx: &mut App| put(yes.then(|| was.clone().unwrap_or(base.clone())), w, cx));
         let size_name = |n: f64| ["Large", "Medium", "Small"].get(n as usize).copied().unwrap_or_default();
-        let line = div().flex().items_center().gap(px(6.)).num(XS).children(mark.as_ref().map(|m| div().text_color(game_colour(&m.color)).child(glyph(&m.shape)))).child(mark.as_ref().map_or("None".into(), |m| if s.edits == Edits::Section { m.color.to_lowercase() } else { format!("{} {}", size_name(m.size), m.color.to_lowercase()) }));
+        let line = div().flex().min_w_0().items_center().gap(px(6.)).num(XS).children(mark.as_ref().map(|m| div().text_color(game_colour(&m.color)).child(glyph(&m.shape)))).child(div().min_w_0().truncate().child(mark.as_ref().map_or("None".into(), |m| if s.edits == Edits::Section { m.color.to_lowercase() } else { format!("{} {}", size_name(m.size), m.color.to_lowercase()) })));
         let head = fold(2, "Map icon", line.into_any_element(), mark.is_some(), flip);
         let mut more = None;
         if open == Some(2) {
@@ -232,7 +232,7 @@ pub fn style_editor(s: StyleEditor, filter: &Entity<Filter>, popups: &Entity<Pop
     // Beside other settings: sound, beam and map icon side by side, the open one under them.
     let folds = if compact {
         let (heads, more): (Vec<Div>, Vec<Option<Div>>) = folds.into_iter().unzip();
-        div().flex().flex_col().gap(px(4.)).child(div().flex().gap(px(4.)).children(heads.into_iter().map(|h| h.flex_1().min_w_0()))).children(more.into_iter().flatten())
+        div().flex().flex_col().gap(px(4.)).child(div().flex().gap(px(4.)).children(heads.into_iter().map(|h| h.flex_auto().min_w_0()))).children(more.into_iter().flatten())
     } else { div().flex().flex_col().gap(px(10.)).children(folds.into_iter().map(|(h, more)| div().flex().flex_col().gap(px(4.)).child(h).children(more))) };
     div().flex().flex_col().gap(px(if compact { 6. } else { 10. })).child(head)
         .child(div().flex().flex_col().gap(px(8.)).num(SM)

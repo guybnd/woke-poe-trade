@@ -2,7 +2,7 @@
 use std::collections::HashSet;
 use woke_loot::doc::{Cond, Doc, Visibility};
 use woke_loot::own_rules::{Input, KINDS, KINDS2, Kinds, OwnRule, cut, known_base};
-use woke_loot::style::{self, Patch};
+use woke_loot::style::{Patch};
 use woke_loot::{Ctx, Str, js, tables_gen};
 
 pub const RARITIES: [&str; 4] = ["Normal", "Magic", "Rare", "Unique"];

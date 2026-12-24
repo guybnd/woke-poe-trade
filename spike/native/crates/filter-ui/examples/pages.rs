@@ -86,7 +86,7 @@ const ONE: &[Shot] = &[
     ("drag", &[Click(480., 215.), Drag((525., 236.), (570., 236.))]),
     ("tooltip", &[Hover(290., 389.)]),
     ("card", &[Click(290., 389.), Hover(5., 400.)]),
-    ("card-look", &[Click(278., 499.), Hover(5., 400.)]),
+    ("card-look", &[Click(306., 590.), Hover(5., 400.)]),
     ("card-menu", &[Click(341., 445.)]),
     ("all-loot", &[Click(341., 445.), Click(280., 338.), Click(60., 142.), Hover(5., 400.)]),
     ("profiles", &[Click(60., 142.), Click(906., 20.)]),
@@ -101,7 +101,7 @@ const ONE: &[Shot] = &[
 /// Rules, what's always on, looks and the other tabs, after ONE in both games.
 const RULES: &[Shot] = &[
     ("rules-none", &[Go(Tab::Loot, Loot::OwnRules)]),
-    ("rules-new", &[Click(630., 118.), Hover(5., 400.)]),
+    ("rules-new", &[Click(580., 183.), Hover(5., 400.)]),
     ("rules", &[Set(some_rules), Go(Tab::Loot, Loot::AlwaysOn), Go(Tab::Loot, Loot::OwnRules)]),
     ("rules-menu", &[Right(400., 180.)]),
     ("always", &[Key("escape"), Click(5., 400.), Set(some_edits), Go(Tab::Loot, Loot::AlwaysOn)]),
@@ -109,10 +109,10 @@ const RULES: &[Shot] = &[
     ("style", &[Click(5., 400.), Go(Tab::Style, Loot::AlwaysOn)]),
     ("style-moved", &[Set(some_look)]),
     ("legend", &[Go(Tab::Legend, Loot::AlwaysOn)]),
-    ("legend-uniques", &[Click(150., 72.)]),
-    ("legend-rares", &[Click(650., 72.)]),
+    ("legend-uniques", &[Click(148., 132.)]),
+    ("legend-rares", &[Click(695., 132.)]),
     ("preview", &[Go(Tab::Preview, Loot::AlwaysOn)]),
-    ("preview-real", &[Click(500., 108.)]),
+    ("preview-real", &[Click(426., 128.)]),
     ("preview-menu", &[Right(300., 300.)]),
     ("preview-pick", &[Key("escape"), Click(5., 400.), Type("grace"), Key("enter")]),
     ("history", &[Go(Tab::History, Loot::AlwaysOn)]),
@@ -153,7 +153,7 @@ fn base64_url(text: &str) -> String {
 }
 /// Last: they move the prices.
 const PRICES: &[Shot] = &[
-    ("prices", &[Go(Tab::Prices, Loot::AlwaysOn), Shake]),
+    ("prices", &[Ui(|e, _, cx| { e.back_out(cx); }), Go(Tab::Prices, Loot::AlwaysOn), Shake]),
     ("prices-ask", &[Set(|c| c.presets.currency.review = Some(true.into())), Shake]),
     ("prices-menu", &[Right(400., 300.)]),
 ];
@@ -180,7 +180,7 @@ fn some_edits(c: &mut Config) {
 /// The pages of gear, flasks and levelling, after ONE in both games.
 const GEAR: &[Shot] = &[
     ("gear", &[OnGear(Gear::Rares), Hover(5., 400.)]),
-    ("gear-drops", &[Click(1050., 500.), Hover(5., 400.)]),
+    ("gear-drops", &[Click(975., 417.), Hover(5., 400.)]),
     ("ranks", &[OnGear(Gear::Ranks)]),
     ("ranks-own", &[Set(some_ranks)]),
     ("ranks-boots", &[Click(420., 420.), Hover(5., 400.)]),

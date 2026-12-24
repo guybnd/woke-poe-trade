@@ -115,7 +115,7 @@ pub fn step_pop(filter: &Entity<Filter>, popups: &Entity<Popups>, o: &RulerOpts,
     frame(rows)
 }
 fn frame(rows: Vec<AnyElement>) -> AnyElement {
-    div().w(px(470.)).flex().flex_col().gap(px(7.)).px(px(10.)).py(px(8.)).bg(vertical(c(0x211a12), c(0x15110c))).border_1().border_color(FRAME).rounded(px(2.)).num(SM).text_color(FG)
+    div().w(px(500.)).flex().flex_col().gap(px(7.)).px(px(10.)).py(px(8.)).bg(vertical(c(0x211a12), c(0x15110c))).border_1().border_color(FRAME).rounded(px(2.)).num(SM).text_color(FG)
         .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 10., 28., 0., ca(0, 0.7), false)]).children(rows).into_any_element()
 }
 /// One of a row of small choices.

@@ -276,9 +276,9 @@ impl ItemCard {
         let key = |k: &Key, cx: &mut Context<Self>| {
             let (auto, off) = (k.key == 9, k.act.is_none() && k.key != 9);
             let top = if auto { div().text_color(DIM).child(icon('\u{f0e2}', XS)) } else { Self::cap(k.key.to_string(), lit) };
-            div().id(("key", k.key as usize)).flex_1().min_w_0().flex().flex_col().items_center().gap(px(2.)).px(px(2.)).py(px(4.)).border_1().rounded(px(2.)).num(XS)
+            div().id(("key", k.key as usize)).flex_1().when(auto, |d| d.flex_basis(px(24.))).min_w_0().flex().flex_col().items_center().gap(px(2.)).px(px(2.)).py(px(4.)).border_1().rounded(px(2.)).num(XS)
                 .border_color(if k.on { ACCENT } else { LINE }).bg(if k.on { ACCENT_SOFT } else { PANEL_2 }).tooltip(tip(k.title.clone())).when(off, |d| d.opacity(0.4))
-                .child(top).child(div().flex().items_center().gap(px(4.)).whitespace_nowrap().children(k.css.map(|ink| div().size(px(7.)).rounded_full().bg(ink))).child(k.label.clone()))
+                .child(top).child(div().max_w_full().flex().items_center().justify_center().gap(px(4.)).text_center().line_height(px(14.)).children(k.css.map(|ink| div().flex_none().size(px(7.)).rounded_full().bg(ink))).child(div().min_w_0().child(k.label.clone())))
                 .when_some(k.act.clone(), |d, act| d.cursor_pointer().hover(|s| s.border_color(ACCENT)).on_click(cx.listener(move |this, _, _, cx| this.run(act.clone(), cx))))
         };
         let last = s.keys.last().map_or(1, |k| k.key);

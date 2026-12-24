@@ -24,7 +24,7 @@ pub fn new_file(name: SharedString, poe2: bool, act: On<bool>) -> AnyElement {
             .child(format!("Your filter is saved, but {game} can't see a new filter until you reload its list. You do this once for each new filter."))
             .child(div().flex().flex_col().gap(px(8.))
                 .child(step(1, &[("In game, open", false), ("Options", true), ("and go to the", false), ("Game", true), ("tab.", false)], None))
-                .child(step(2, &[("Next to", false), ("Item Filter", true), (", press", false), ("Reload", true)], None))
+                .child(step(2, &[("Next to", false), ("Item Filter,", true), ("press", false), ("Reload", true)], None))
                 .child(step(3, &[("Pick", false)], Some(name.clone()))))
             // The row to look for in the game's options, with Reload lit.
             .child(div().flex().items_center().gap(px(8.)).p(px(8.)).bg(PANEL_2).border_1().border_color(LINE).child("Item Filter")

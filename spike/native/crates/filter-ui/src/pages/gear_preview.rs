@@ -83,8 +83,10 @@ impl Rares {
         }).collect();
         div().id("ajar").absolute().top_0().right_0().bottom_0().w(px(58.)).flex().flex_col().overflow_hidden().cursor_pointer().occlude().border_1().border_r_0().border_color(ca(0xc8a565, 0.45)).rounded_l(px(2.))
             .bg(vertical(c(0x1a150e), c(0x14100b))).shadow(vec![shadow(-8., 0., 16., 0., ca(0, 0.7), false)]).hover(|s| s.border_color(ACCENT))
-            .child(div().flex().flex_none().items_center().gap(px(4.)).px(px(5.)).py(px(3.)).border_b_1().border_color(LINE).num(XS).text_color(GOLD_HI).whitespace_nowrap().child(icon('\u{f053}', px(9.))).child(format!("{} of {}", self.shown(cx), self.drops.len())))
+            .child(div().flex().flex_none().items_center().gap(px(2.)).px(px(3.)).py(px(3.)).border_b_1().border_color(LINE).num(px(10.)).text_color(GOLD_HI).whitespace_nowrap().child(icon('\u{f053}', px(8.))).child(format!("{} of {}", self.shown(cx), self.drops.len())))
             .child(div().flex().flex_col().gap(px(2.)).pt(px(4.)).pl(px(4.)).children(list))
+            // The labels run out to the right instead of being cut.
+            .child(div().absolute().top(px(22.)).right_0().bottom_0().w(px(28.)).bg(gpui::linear_gradient(90., gpui::linear_color_stop(ca(0x14100b, 0.), 0.), gpui::linear_color_stop(c(0x14100b), 1.))))
             .tooltip(tip("Drops preview: click to slide it open. The test drops, best first, and why each one shows."))
             .on_click(cx.listener(|this, _, _, cx| { this.open = true; this.decide(cx); cx.notify() })).into_any_element()
     }

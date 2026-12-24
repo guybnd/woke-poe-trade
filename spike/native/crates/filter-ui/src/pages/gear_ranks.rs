@@ -236,7 +236,7 @@ impl Ranks {
                 }))))).into_any_element())
     }
     fn bar(&self, poe2: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let field = woke_ui::text_input::well(false).w(px(160.)).h(px(24.)).child(self.find.clone());
+        let field = woke_ui::text_input::well(false).flex().items_center().w(px(160.)).h(px(24.)).px(px(7.)).child(div().flex_1().min_w_0().child(self.find.clone()));
         let tool = |id: &'static str, title: &'static str| div().id(id).flex().flex_none().items_center().justify_center().min_w(px(24.)).h(px(24.)).px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).text_color(DIM).tooltip(tip(title));
         let mut kinds = vec![seg("every", self.defence.is_none(), true).child("All").tooltip(tip("Every armour")).on_click(cx.listener(|this, _, _, cx| { this.defence = None; this.fresh(cx) })).into_any_element()];
         kinds.extend(DEFENCES.map(|d| seg(d, self.defence == Some(d), false).children(d.split('/').map(dot)).child(d).tooltip(tip(format!("{d} armour: needs {}. Weapons and jewellery stay as they are.", needs(d))))

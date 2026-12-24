@@ -27,7 +27,7 @@ pub fn count(shown: usize, all: usize) -> Stateful<Div> {
 pub fn bar(steps: &[usize; 6]) -> AnyElement {
     let all: usize = steps.iter().sum::<usize>().max(1);
     let words = (0..6).rev().filter(|s| steps[*s] > 0).map(|s| format!("{}: {}", STEP_NAMES[s], steps[s])).collect::<Vec<_>>().join(", ");
-    div().id("bar").flex().flex_1().min_w(px(64.)).h(px(10.)).rounded(px(2.)).overflow_hidden().tooltip(tip(words))
+    div().id("bar").flex().flex_1().min_w(px(40.)).h(px(10.)).rounded(px(2.)).overflow_hidden().tooltip(tip(words))
         .children((0..6).rev().filter(|s| steps[*s] > 0).map(|s| {
             let d = div().h_full().w(relative(steps[s] as f32 / all as f32));
             if s == 0 { d.relative().bg(c(0x2a261e)).child(div().absolute().size_full().bg(pattern_slash(c(0x3a352b), 3., 4.))) } else { d.bg(STEP_CSS[s]) }

@@ -59,9 +59,9 @@ pub fn notes(it: &Row, r: &RowFacts, eff: &Eff, rates: &Rates) -> Vec<Note> {
 pub fn note_view(i: usize, n: &Note, f: &Filter) -> AnyElement {
     let ink = match n.ink { Ink::Unique => UNIQUE, Ink::Corrupted => c(0xd26b6b), Ink::Edited => ACCENT };
     let words = SharedString::from(n.tip.clone());
-    div().id(("note", i)).flex().flex_none().items_center().gap(px(3.)).num(XS).text_color(ink).whitespace_nowrap()
+    div().id(("note", i)).flex().flex_none().max_w_full().items_center().gap(px(3.)).num(XS).text_color(ink).whitespace_nowrap()
         .when(n.ink == Ink::Corrupted, |d| d.ml(px(6.)).child(picture(f, "Vaal Orb", 14.))).when(n.text.starts_with(' '), |d| d.pl(px(3.)))
-        .child(SharedString::from(n.text.trim_start().to_string())).when(!words.is_empty(), |d| d.tooltip(tip(words))).into_any_element()
+        .child(div().min_w_0().truncate().child(SharedString::from(n.text.trim_start().to_string()))).when(!words.is_empty(), |d| d.tooltip(tip(words))).into_any_element()
 }
 
 // ---- a base's tooltip ----
