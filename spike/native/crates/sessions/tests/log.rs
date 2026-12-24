@@ -6,7 +6,7 @@ use woke_sessions::deaths::{self, Check, Deaths, Event, Mod};
 use woke_sessions::maps::{self, MapLog, MapRun};
 use woke_sessions::night::{self, Draft};
 use woke_play::areas::{Rules, Table};
-use woke_clock::line_time;
+fn line_time(line: &str) -> Option<i64> { woke_clock::line_time(line) }
 use woke_play::line;
 
 fn rules(l: &Value) -> Rules {

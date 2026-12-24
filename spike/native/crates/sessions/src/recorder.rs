@@ -30,8 +30,8 @@ impl Recorder {
         let maps_read = self.maps.last_at();
         for l in lines {
             // Each death is known by its own time: told twice, it's kept once.
-            self.death(r, l, line_time(&l.text).unwrap_or(l.at), out);
-            let Some(at) = line_time(&l.text) else { continue };
+            self.death(r, l, line_time(&*l.text).unwrap_or(l.at), out);
+            let Some(at) = line_time(&*l.text) else { continue };
             if at > seen.night { self.night(r, l, at, out) }
             if at >= seen.maps && at > maps_read { self.map(r, l, at, out) }
         }
@@ -39,7 +39,7 @@ impl Recorder {
     /// Lines as they are written.
     pub fn live(&mut self, r: &Rules, lines: &[Line], out: &mut Vec<Out>) {
         for l in lines {
-            let at = line_time(&l.text).unwrap_or(l.at);
+            let at = line_time(&*l.text).unwrap_or(l.at);
             self.death(r, l, at, out);
             self.night(r, l, at, out);
             self.map(r, l, at, out);

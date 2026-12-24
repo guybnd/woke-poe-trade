@@ -7811,6 +7811,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-window"
+version = "0.0.0"
+dependencies = [
+ "futures",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "serde_json",
+ "woke-base",
+ "woke-feature",
+ "woke-ui",
+]
+
+[[package]]
 name = "writeable"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
