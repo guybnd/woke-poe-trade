@@ -7322,6 +7322,7 @@ dependencies = [
  "futures",
  "gpui",
  "gpui_platform",
+ "gpui_platform_windows",
  "gpui_renderer_d3d11",
  "image",
  "raw-window-handle",
@@ -7335,6 +7336,7 @@ dependencies = [
  "woke-core",
  "woke-desktop",
  "woke-dock",
+ "woke-feature",
  "woke-filter-ui",
  "woke-home",
  "woke-install",
@@ -7446,6 +7448,7 @@ dependencies = [
  "serde",
  "serde_json",
  "woke-base",
+ "woke-net",
  "woke-settings",
 ]
 

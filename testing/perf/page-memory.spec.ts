@@ -48,7 +48,8 @@ test('each window, opened once', async ({ overlay, page }) => {
   let ids: Array<[string, number]> = []
   await overlay.boot({
     game: GAME,
-    overlayActive: true,
+    // The game in front, as after a real start: what the page readies by itself is in 'after launch'.
+    overlayActive: false,
     patch: c => {
       if (GAME === 'poe2') poe2League(c)
       let next = Math.max(...c.widgets.map((w: { wmId: number }) => w.wmId))
@@ -96,6 +97,7 @@ test('each window, opened once', async ({ overlay, page }) => {
   if (LEAVE) await page.waitForTimeout(50_000)
   const rows: Array<Record<string, unknown>> = [{ what: 'after launch', ...await look(false) }, { what: 'after launch, collected', ...await look(true) }]
   await dump('launch')
+  overlay.app.sendToOverlay({ name: 'MAIN->OVERLAY::focus-change', payload: { game: false, overlay: true, usingHotkey: false } })
   for (let round = 1; round <= ROUNDS; round++) {
     for (const [type, id] of ids) {
       try {
@@ -125,6 +127,7 @@ test('each window, opened once', async ({ overlay, page }) => {
     }
     await dump(`round${round}`)
   }
+  overlay.app.sendToOverlay({ name: 'MAIN->OVERLAY::focus-change', payload: { game: true, overlay: false, usingHotkey: false } })
   await page.waitForTimeout(20_000)
   if (process.env.SNAPSHOT) {
     const file = fs.createWriteStream(`${OUT}.heapsnapshot`)

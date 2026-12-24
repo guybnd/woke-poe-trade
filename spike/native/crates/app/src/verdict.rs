@@ -81,9 +81,10 @@ impl Overlay {
         let side = side.filter(|_| item.rarity == Some(ItemRarity::Unique) && self.game == Game::Poe1).map(Entity::downgrade);
         // An item made from its name has no text to read, or lines nobody rolled: a unique's base is enough for its step.
         let real = !item.raw_text.is_empty() && item.raw_text != VIRTUAL && !item.rolls_from_data;
-        if !real && let Some(p) = panel { p.update(cx, |p, _| p.filter_chip = None) }
+        let off = self.loot_off();
+        if (!real || off) && let Some(p) = panel { p.update(cx, |p, _| p.filter_chip = None) }
         let panel = panel.filter(|_| real);
-        if side.is_none() && panel.is_none() { return }
+        if off || side.is_none() && panel.is_none() { return }
         // Another item in the same window keeps the chip it has until its own is known.
         let chip = panel.map(|p| p.update(cx, |p, cx| p.filter_chip.get_or_insert_with(|| cx.new(|_| FilterChip::default())).clone()));
         let picked = chip.as_ref().map(|c| cx.subscribe_in(c, window, |this: &mut Overlay, _, _: &GoToRule, w, cx| this.go_to_rule(w, cx)));

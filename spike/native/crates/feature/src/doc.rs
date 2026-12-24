@@ -32,14 +32,14 @@ impl<T: Serialize + DeserializeOwned + Default + Send + 'static> Slot<T> {
     fn failed(&mut self, why: String) { (self.error, self.due) = (Some(why), Some(Instant::now() + AGAIN)) }
     fn read(&mut self, app: &dyn App) -> bool {
         if self.read { return true }
-        let text = match app.ask("doc-get-strict", &json!({ "collection": self.collection, "key": self.key })) { Ok(t) => t, Err(e) => { self.failed(e); return false } };
+        let text = match app.ask(None, "doc-get-strict", &json!({ "collection": self.collection, "key": self.key })) { Ok(t) => t, Err(e) => { self.failed(e); return false } };
         self.now = match serde_json::from_str::<Option<T>>(&text) {
             Ok(doc) => doc.unwrap_or_default(),
             Err(_) => {
                 // Not what this version knows: a copy stays beside it before anything goes over it.
                 let kept: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
                 let aside = json!({ "collection": self.collection, "key": format!("{}.unread-{}", self.key, woke_base::time::now_ms()), "value": kept });
-                if let Err(e) = app.ask("doc-put", &aside) { self.failed(e); return false }
+                if let Err(e) = app.ask(None, "doc-put", &aside) { self.failed(e); return false }
                 app.log(&format!("{}/{} couldn't be understood and was put aside", self.collection, self.key));
                 T::default()
             }
@@ -52,7 +52,7 @@ impl<T: Serialize + DeserializeOwned + Default + Send + 'static> Slot<T> {
     fn write(&mut self, app: &dyn App) -> bool {
         if !self.read || !self.unsaved { return !self.unsaved }
         let made = serde_json::to_value(&self.now).map_err(|e| e.to_string());
-        match made.and_then(|v| app.ask("doc-put", &json!({ "collection": self.collection, "key": self.key, "value": v }))) {
+        match made.and_then(|v| app.ask(None, "doc-put", &json!({ "collection": self.collection, "key": self.key, "value": v }))) {
             Ok(_) => { (self.unsaved, self.error, self.due) = (false, None, None); true }
             Err(e) => { self.failed(e); false }
         }

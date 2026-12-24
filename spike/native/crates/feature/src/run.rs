@@ -4,6 +4,7 @@ use crate::log::{Line, Opened};
 use crate::{Cx, Feature, Log, Played};
 use futures::channel::mpsc as wake;
 use serde_json::Value;
+use woke_net::prices::book::PriceBook;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -18,6 +19,7 @@ pub(crate) enum Msg<F: Feature> {
     /// `to`: so far the log is read with these.
     Lines { lines: Arc<[Line]>, to: u64 },
     Played(Played),
+    Prices(Arc<PriceBook>),
     Settings,
     Key(String, i64, String),
     Sent(u32, Result<(), Unsent>),
@@ -109,12 +111,14 @@ fn run<F: Feature>(handle: &Handle<F>, make: &dyn Fn() -> F, app: Arc<dyn App>, 
                     if f.docs().into_iter().filter(|d| d.due().is_some_and(|t| t <= now)).fold(false, |c, d| d.again(&*app) | c) { cx.changed = true }
                 });
             }
+            // What it still had to write isn't what the fault was about.
+            guarded(&mut || for d in f.docs() { if d.due().is_some() { d.again(&*app); } });
         }
         let now = Instant::now();
         faults.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
         faults.push(now);
         app.log(&format!("{name}: a fault, {}", if faults.len() >= FAULTS { "and it stays off" } else { "started again" }));
-        if faults.len() >= FAULTS { break }
+        if faults.len() >= FAULTS { cx.finish(); break }
     }
 }
 
@@ -124,7 +128,12 @@ fn hear<F: Feature>(f: &mut F, m: Msg<F>, logs: &mut Logs, cx: &mut Cx<F>) {
         Msg::Done(then) => then(f, cx),
         Msg::Opened(log) => logs.opened(f, log, cx),
         Msg::Lines { lines, to } => logs.live(f, &lines, to, cx),
-        Msg::Played(p) => { let was = std::mem::replace(&mut cx.played, p); f.played(&was, cx) }
+        Msg::Played(p) => {
+            let was = std::mem::replace(&mut cx.played, p);
+            if !was.same_place(&cx.played) { cx.no_prices() }
+            f.played(&was, cx)
+        }
+        Msg::Prices(book) => { cx.prices = book; f.prices(cx) }
         Msg::Settings => f.settings(cx),
         Msg::Key(kind, id, what) => f.key(&kind, id, &what, cx),
         Msg::Sent(id, how) => f.sent(id, how, cx),
@@ -164,7 +173,7 @@ impl Logs {
         // More of the same: all of it, however old.
         let found = if since.is_none() || from >= log.at { vec![] } else { cx.app.read_back(&log.path, since.filter(|_| anew), from, log.at) };
         let mut last = 0;
-        let lines: Vec<Line> = found.into_iter().map(|(text, at)| { last = at.unwrap_or(last); Line::new(&text, last, log.poe2) }).collect();
+        let lines: Vec<Line> = found.into_iter().map(|(text, at)| { last = at.unwrap_or(last); Line::new(&text, last, at, log.poe2) }).collect();
         f.log(Log::Back { lines: &lines, anew }, cx);
         self.reading = false;
     }

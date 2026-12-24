@@ -4,15 +4,15 @@ use crate::log::{Line, Opened};
 use crate::run::{self, Msg};
 use crate::{Feature, Handle, Played};
 use serde_json::Value;
+use woke_net::prices::book::PriceBook;
 use std::any::{Any, TypeId};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
-use woke_settings::Settings;
 
 /// Anything one can hear, whichever it is.
 #[derive(Clone)]
-enum News { Opened(Opened), Lines(Arc<[Line]>, u64), Played(Played), Settings, Key(String, i64, String), Sent(u32, Result<(), Unsent>), Told(Arc<str>, Arc<Value>), Stop }
+enum News { Opened(Opened), Lines(Arc<[Line]>, u64), Played(Played), Prices(Arc<PriceBook>), Settings, Key(String, i64, String), Sent(u32, Result<(), Unsent>), Told(Arc<str>, Arc<Value>), Stop }
 
 trait One: Send + Sync {
     fn kinds(&self) -> &'static [&'static str];
@@ -30,6 +30,7 @@ impl<F: Feature> One for Kind<F> {
             News::Opened(log) => Msg::Opened(log),
             News::Lines(lines, to) => Msg::Lines { lines, to },
             News::Played(p) => Msg::Played(p),
+            News::Prices(book) => Msg::Prices(book),
             News::Settings => Msg::Settings,
             News::Key(kind, id, what) => Msg::Key(kind, id, what),
             News::Sent(id, how) => Msg::Sent(id, how),
@@ -41,13 +42,21 @@ impl<F: Feature> One for Kind<F> {
 }
 
 struct Entry { id: TypeId, one: Box<dyn One>, thread: Option<JoinHandle<()>>, /** Switched off, and maybe still writing. */ left: Option<JoinHandle<()>> }
-struct Hub { all: Vec<Entry>, played: Played, /** The log in use, and how far it was handed out. */ log: Option<Opened>, ended: bool }
+struct Hub {
+    all: Vec<Entry>,
+    played: Played,
+    /// Each game's log, and how far it was handed out. The one of the game not
+    /// played now was found before anyone said that game is played.
+    logs: [Option<Opened>; 2],
+    prices: Option<Arc<PriceBook>>,
+    ended: bool,
+}
 
 /// Called from any thread, and nothing here waits but `stop`. What is told from
 /// one thread is heard in that order.
 pub struct Features { app: Arc<dyn App>, hub: Mutex<Hub> }
 impl Features {
-    pub fn new(app: Arc<dyn App>, played: Played) -> Features { Features { app, hub: Mutex::new(Hub { all: vec![], played, log: None, ended: false }) } }
+    pub fn new(app: Arc<dyn App>, played: Played) -> Features { Features { app, hub: Mutex::new(Hub { all: vec![], played, logs: [None, None], prices: None, ended: false }) } }
     fn hub(&self) -> MutexGuard<'_, Hub> { self.hub.lock().unwrap_or_else(|e| e.into_inner()) }
 
     /// One of the app's features. It starts with the next `settings`, if its tool is on.
@@ -60,12 +69,13 @@ impl Features {
     pub fn get<F: Feature>(&self) -> Option<Handle<F>> { self.hub().all.iter().find(|e| e.id == TypeId::of::<F>()).and_then(|e| e.one.handle().downcast_ref::<Handle<F>>().cloned()) }
 
     /// The settings changed, or were read: tools switched on start, those switched off stop.
-    pub fn settings(&self, now: &Settings) {
+    /// `on`: whether a tool is switched on in the game played now.
+    pub fn settings(&self, on: &dyn Fn(&str) -> bool) {
         let mut hub = self.hub();
         if hub.ended { return }
-        let (played, log) = (hub.played.clone(), hub.log.clone());
+        let (played, log, prices) = (hub.played.clone(), hub.log().cloned(), hub.prices.clone());
         for e in &mut hub.all {
-            let on = e.one.kinds().iter().any(|k| now.widget_on(k));
+            let on = e.one.kinds().iter().any(|k| on(k));
             let runs = e.thread.as_ref().is_some_and(|t| !t.is_finished());
             match (on, e.thread.is_some()) {
                 // One that kept failing stays off until its tool is switched off and on.
@@ -76,6 +86,7 @@ impl Features {
                 }
                 (true, false) => {
                     e.thread = Some(e.one.start(self.app.clone(), played.clone(), e.left.take()));
+                    if let Some(book) = &prices { e.one.hear(News::Prices(book.clone())) }
                     if let Some(log) = &log { e.one.hear(News::Opened(log.clone())) }
                 }
                 (false, false) => {}
@@ -85,29 +96,47 @@ impl Features {
     pub fn played(&self, now: Played) {
         let mut hub = self.hub();
         if hub.played == now { return }
+        let other = hub.played.game != now.game;
+        if other { let was = usize::from(hub.played.poe2()); hub.logs[was] = None }
+        if !hub.played.same_place(&now) { hub.prices = None }
         hub.played = now.clone();
         hub.tell(News::Played(now));
+        if other && let Some(log) = hub.log().cloned() { hub.tell(News::Opened(log)) }
     }
-    /// A log opened. After `played`, when it's the other game's.
+    /// The prices of the league played now, after `played` has said which it is.
+    pub fn prices(&self, book: Arc<PriceBook>) {
+        let mut hub = self.hub();
+        // Still the other game's.
+        if book.poe2 != hub.played.poe2() || hub.prices.as_ref().is_some_and(|b| Arc::ptr_eq(b, &book)) { return }
+        hub.prices = Some(book.clone());
+        hub.tell(News::Prices(book));
+    }
+    /// A log opened. The other game's is heard once that game is played.
     pub fn log_opened(&self, log: Opened) {
         let mut hub = self.hub();
-        hub.log = Some(log.clone());
-        hub.tell(News::Opened(log));
+        hub.logs[usize::from(log.poe2)] = Some(log.clone());
+        if log.poe2 == hub.played.poe2() { hub.tell(News::Opened(log)) }
     }
-    /// Lines just written, up to there in the log.
-    pub fn log_lines(&self, lines: &[String], to: u64) {
+    /// Lines just written, up to there in the log. `written`: reads the time on a line.
+    pub fn log_lines(&self, path: &str, lines: &[String], written: impl Fn(&str) -> Option<i64>, to: u64) {
         let mut hub = self.hub();
-        let Some(log) = &mut hub.log else { return };
+        let Some(log) = hub.logs.iter_mut().flatten().find(|l| *l.path == *path) else { return };
         log.at = to;
-        if hub.all.iter().all(|e| e.thread.is_none()) { return }
-        let (at, poe2) = (woke_base::time::now_ms(), hub.played.poe2());
-        let lines: Arc<[Line]> = lines.iter().map(|l| Line::new(l, at, poe2)).collect();
+        let poe2 = log.poe2;
+        if poe2 != hub.played.poe2() || hub.all.iter().all(|e| e.thread.is_none()) { return }
+        let at = woke_base::time::now_ms();
+        let lines: Arc<[Line]> = lines.iter().map(|l| Line::new(l, at, written(l), poe2)).collect();
         hub.tell(News::Lines(lines, to));
     }
     /// A hotkey's name, as "woke-trade:3:step". False: no feature of this app's.
+    /// It goes to the tool with that number: today's names for the keys of saved
+    /// searches begin with "woke-trade" too, and are Trade searches'.
     pub fn key(&self, target: &str) -> bool {
         let mut parts = target.splitn(3, ':');
         let (Some(kind), Some(id), Some(what)) = (parts.next(), parts.next().and_then(|i| i.parse().ok()), parts.next()) else { return false };
+        let settings = self.app.settings();
+        let owner = settings["widgets"].as_array().and_then(|w| w.iter().find(|w| w["wmId"] == id)).and_then(|w| w["wmType"].as_str());
+        let kind = owner.unwrap_or(kind);
         let hub = self.hub();
         let Some(e) = hub.all.iter().find(|e| e.one.kinds().contains(&kind)) else { return false };
         e.one.hear(News::Key(kind.into(), id, what.into()));
@@ -115,7 +144,9 @@ impl Features {
     }
     /// Every feature hears of it: a number none of its own is no news to it.
     pub fn sent(&self, id: u32, how: Result<(), Unsent>) { self.hub().tell(News::Sent(id, how)) }
-    pub fn told(&self, topic: &str, data: &Value) { self.hub().tell(News::Told(topic.into(), Arc::new(data.clone()))) }
+    pub fn told(&self, topic: &str, data: &Value) { if self.any() { self.hub().tell(News::Told(topic.into(), Arc::new(data.clone()))) } }
+    /// One of them runs: the game's log must be followed, page or no page.
+    pub fn any(&self) -> bool { self.hub().all.iter().any(|e| e.thread.is_some()) }
 
     /// Before the app ends: each writes what it still has. False: one took longer.
     pub fn stop(&self, within: Duration) -> bool {
@@ -134,4 +165,7 @@ impl Features {
         }
     }
 }
-impl Hub { fn tell(&self, n: News) { for e in self.all.iter().filter(|e| e.thread.is_some()) { e.one.hear(n.clone()) } } }
+impl Hub {
+    fn log(&self) -> Option<&Opened> { self.logs[usize::from(self.played.poe2())].as_ref() }
+    fn tell(&self, n: News) { for e in self.all.iter().filter(|e| e.thread.is_some()) { e.one.hear(n.clone()) } }
+}
