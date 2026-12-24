@@ -262,6 +262,30 @@ describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (titl
     expect(dropped).toHaveBeenCalledOnce()
   })
 
+  it('holds a line back until the one before it is through, and drops it if the game is gone by then', async () => {
+    const { overlay, game } = await start(title)
+    const { Shortcuts } = await import('../../main/src/shortcuts/Shortcuts')
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const typeIntoGame = (Shortcuts.prototype as any).typeIntoGame.bind({ overlay, poeWindow: game, logger: { write () {} } })
+    const typed = vi.fn()
+    const dropped = vi.fn()
+    let free = false
+    typeIntoGame('chat command', typed, dropped, () => free)
+    vi.advanceTimersByTime(300)
+    expect(typed).not.toHaveBeenCalled()
+    free = true
+    vi.advanceTimersByTime(40)
+    expect(typed).toHaveBeenCalledOnce()
+    free = false
+    typeIntoGame('chat command', typed, dropped, () => free)
+    vi.advanceTimersByTime(700)
+    desk.bring('other')
+    free = true
+    vi.advanceTimersByTime(700)
+    expect(typed).toHaveBeenCalledOnce()
+    expect(dropped).toHaveBeenCalledOnce()
+  })
+
   it('the hotkeys go with the front: kept after a refusal, let go for the overlay and for another program', async () => {
     const { overlay, game } = await start(title)
     const { Shortcuts } = await import('../../main/src/shortcuts/Shortcuts')

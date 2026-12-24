@@ -45,12 +45,14 @@ export class Shortcuts {
   // woke: injected keys go to whichever window has focus, so a command asked for
   // from the overlay must never type into Discord or a browser. Dropped if
   // neither the game nor the overlay has focus, or the game never takes it.
-  private typeIntoGame (what: string, type: () => void, onDropped?: () => void) {
+  // `isFree`: held back until it says so.
+  private typeIntoGame (what: string, type: () => void, onDropped?: () => void, isFree = () => true) {
     const dropped = () => {
       this.logger.write(`warn [Shortcuts] Dropped a ${what}: the game doesn't have focus.`)
       onDropped?.()
     }
-    if (this.poeWindow.hasFocus && !this.overlay.isInteractable) {
+    const ready = this.poeWindow.hasFocus && !this.overlay.isInteractable
+    if (ready && isFree()) {
       type()
       return
     }
@@ -61,7 +63,7 @@ export class Shortcuts {
         return
       }
       this.overlay.assertGameActive()
-    } else if (!this.poeWindow.isActive) {
+    } else if (!ready && !this.poeWindow.isActive) {
       dropped()
       return
     }
@@ -72,7 +74,7 @@ export class Shortcuts {
       const now = Date.now()
       if (this.poeWindow.hasFocus) {
         focusedAt ??= now
-        if (now - focusedAt >= FOCUS_SETTLE_MS) {
+        if (now - focusedAt >= FOCUS_SETTLE_MS && isFree()) {
           type()
           return
         }
@@ -84,6 +86,9 @@ export class Shortcuts {
     }
     setTimeout(tick, 20)
   }
+
+  // Lines with an id not typed yet, oldest first: they go out in that order.
+  private chatLines: string[] = []
 
   private isKeyRepeat = makeRepeatGuard()
   private actions: ShortcutAction[] = []
@@ -131,9 +136,16 @@ export class Shortcuts {
         // woke: wait for a pause in typing so the command never lands in the
         // middle of a chat message or a key you're holding.
         this.whenKeysIdle(() => {
-          this.typeIntoGame('chat command', () => { typeInChat(e.text, true, this.clipboard) }, () => {
-            this.server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'chat-dropped', data: { text: e.text } } })
-          })
+          const { id } = e
+          if (id != null) this.chatLines.push(id)
+          const settled = () => { this.chatLines = this.chatLines.filter(x => x !== id) }
+          this.typeIntoGame('chat command', () => {
+            settled()
+            typeInChat(e.text, true, this.clipboard)
+          }, () => {
+            settled()
+            this.server.sendEventTo('broadcast', { name: 'MAIN->CLIENT::woke-event', payload: { topic: 'chat-dropped', data: { text: e.text, id } } })
+          }, id == null ? undefined : () => this.chatLines[0] === id && !this.clipboard.isBusy)
         }, e.immediate ? 0 : undefined)
       }
     })
