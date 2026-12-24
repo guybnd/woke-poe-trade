@@ -4,7 +4,7 @@ use crate::paths;
 use crate::platform::{self, Cmd, Rect};
 use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
-use gpui::{AppContext as _, Context, EventEmitter};
+use gpui::{Context, EventEmitter};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, Ordering};

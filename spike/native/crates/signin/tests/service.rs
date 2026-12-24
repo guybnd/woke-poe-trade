@@ -399,3 +399,55 @@ fn the_login_goes_nowhere_else_and_into_no_words() {
     assert!(!said.contains("secret-made-up") && said.contains("Log("), "{said}");
     let _ = std::fs::remove_file(&r.dir);
 }
+
+/// Called off while the site keeps us waiting: over at once, and the next one is new.
+#[test]
+fn called_off_during_a_slow_answer() {
+    let r = start(&Site::new(), folder("slow"), QUICK);
+    let one = r.asks();
+    r.window(1);
+    r.site.set(|w| w.holds = Some("/my-account".into()));
+    r.shown.says(Seen::Login("visitor".into()));
+    r.site.until_held();
+    r.login.close();
+    assert_eq!((one.join().unwrap(), r.shown.count()), (Ended::Closed, (1, 1)));
+    let two = r.asks();
+    r.window(2);
+    r.site.session("new", Some("Made#0001"));
+    r.site.set(|w| w.holds = None);
+    r.shown.says(Seen::Login("new".into()));
+    assert_eq!(two.join().unwrap(), Ended::Done("Made#0001".into()));
+}
+
+/// The player closes the window during a slow answer and asks again: a new window.
+#[test]
+fn asked_again_after_closing_it() {
+    let r = start(&Site::new(), folder("closed-slow"), QUICK);
+    let one = r.asks();
+    r.window(1);
+    r.site.set(|w| w.holds = Some("/my-account".into()));
+    r.shown.says(Seen::Login("visitor".into()));
+    r.site.until_held();
+    r.shown.says(Seen::Closed);
+    let two = r.asks();
+    std::thread::sleep(Duration::from_millis(100));
+    r.site.set(|w| w.holds = None);
+    assert_eq!(one.join().unwrap(), Ended::Closed);
+    r.window(2);
+    r.login.close();
+    assert_eq!(two.join().unwrap(), Ended::Closed);
+}
+
+/// The site put another cookie in the login's place, and is busy when asked about it.
+#[test]
+fn a_replaced_login_outlasts_a_busy_site() {
+    let r = signed_in("replaced");
+    r.site.session("next", Some("Made#0001"));
+    r.site.set(|w| { w.gives = Some(("/carries".into(), "next".into())); w.sessions.remove("good"); w.busy_for = Some("next".into()) });
+    r.carries();
+    until("asked about it", || r.site.asked("/my-account").iter().any(|a| a.cookie.as_deref() == Some("next")));
+    for _ in 0..3 { assert_ne!(r.login.check(), Status::Expired) }
+    r.site.set(|w| w.busy_for = None);
+    assert_eq!(r.login.check(), me());
+    assert_eq!((r.carries().as_deref(), r.kept().as_deref()), (Some("next"), Some("next")));
+}

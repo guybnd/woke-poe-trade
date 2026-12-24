@@ -22,6 +22,8 @@ pub struct World {
     /// Cookie to account; none is a visitor.
     pub sessions: HashMap<String, Option<String>>,
     pub private: bool,
+    /// The account page has no answer about this cookie.
+    pub busy_for: Option<String>,
     /// Sets this cookie with its next answer to a path that has this in it.
     pub gives: Option<(String, String)>,
     /// An answer to a path that has this in it waits.
@@ -35,7 +37,7 @@ pub struct Site(pub Arc<(Mutex<World>, Condvar)>, pub u16);
 
 impl Site {
     pub fn new() -> Site {
-        let world = World { mood: Mood::Fine, account_mood: None, sessions: HashMap::new(), private: false, gives: None, holds: None, held: 0, asked: vec![] };
+        let world = World { mood: Mood::Fine, account_mood: None, sessions: HashMap::new(), private: false, busy_for: None, gives: None, holds: None, held: 0, asked: vec![] };
         let server = TcpListener::bind("127.0.0.1:0").unwrap();
         let site = Site(Arc::new((Mutex::new(world), Condvar::new())), server.local_addr().unwrap().port());
         let it = site.clone();
@@ -107,6 +109,7 @@ fn answer(w: &World, method: &str, path: &str, cookie: Option<&str>, body: &str)
         Mood::Down => return page(503, "", "<html>Down for maintenance"),
         Mood::Maintenance => return page(302, "Location: /maintenance", ""),
     }
+    if path == "/my-account" && cookie.is_some() && cookie == w.busy_for.as_deref() { return page(503, "", "busy") }
     let route = path.split('?').next().unwrap();
     match route {
         "/my-account" => match account {
@@ -114,6 +117,8 @@ fn answer(w: &World, method: &str, path: &str, cookie: Option<&str>, body: &str)
             None => page(302, "Location: /login", ""),
         },
         "/login" => page(200, "", "<title>Log in</title><a href=/signed>Sign in</a><script>setTimeout(()=>location='/signed',300)</script>"),
+        // Only the real window comes here (examples/window.rs).
+        "/signed" => page(200, "Set-Cookie: POESESSID=made-up-login; Path=/; HttpOnly", "<title>Signed in</title>Signed in"),
         _ if route.contains("/search/") => json(200, r#"{"id":"Q","total":1,"result":["i0"]}"#.into()),
         _ if route.contains("/fetch/") => {
             // The pass only comes to those signed in.

@@ -64,12 +64,17 @@ pub trait Login: Send + Sync {
     fn is_good(&self) -> bool {
         false
     }
+    /// Asks for `login_now` once more, from another thread: something here was
+    /// just changed that newer news may have come before.
+    fn tell_again(&self) {}
 }
 
 /// What became of the login elsewhere in the app.
 #[derive(Clone, Copy, Debug)]
 pub enum LoginNow<'a> {
     In(&'a str),
+    /// There is one, and the site hasn't said whose.
+    Kept,
     /// The site has ended it.
     Ended,
     /// The player signed out.
@@ -298,6 +303,7 @@ impl Reader {
             match reply.map(|r| read_account(r.status, &r.body)) {
                 Ok(Account::Out) if !self.login.is_good() => {
                     self.stash.signed_out(self);
+                    self.login.tell_again();
                     self.save_account(None)?;
                 }
                 Ok(Account::In(name)) => {
@@ -323,6 +329,7 @@ impl Reader {
                 self.sales.signed_in();
                 self.stash.signed_in(self, &name);
                 let _ = self.save_account(Some(&name));
+                self.login.tell_again();
                 return json!({ "signedIn": true, "account": name });
             }
             SignIn::Unsure => self.set_signed_in(true),
@@ -341,13 +348,19 @@ impl Reader {
                 self.stash.signed_in(self, name);
                 let _ = self.save_account(Some(name));
             }
-            LoginNow::Ended => self.login_lost(),
+            LoginNow::Kept => {
+                self.set_signed_in(true);
+                self.stash.may_be_in(self);
+            }
+            LoginNow::Ended => if self.stash.account().is_some() { self.login_lost() } else if self.site.may_ask() { self.stash.is_out(self) },
             LoginNow::Out => if self.site.may_ask() || self.stash.account().is_some() { let _ = self.signed_out(|| ()); },
         }
     }
 
     fn sign_out(&self) -> Result<Value, String> {
-        self.signed_out(|| self.login.sign_out())
+        let out = self.signed_out(|| self.login.sign_out());
+        self.login.tell_again();
+        out
     }
     fn signed_out(&self, forget: impl FnOnce()) -> Result<Value, String> {
         self.sign_outs.fetch_add(1, SeqCst);
@@ -668,6 +681,8 @@ impl Personal {
             });
             if on {
                 self.turn_on(false);
+                // It may have been signed in all along.
+                self.signed.login.tell_again();
             } else if let Some(r) = self.take() {
                 r.login.close();
                 r.login.sign_out();

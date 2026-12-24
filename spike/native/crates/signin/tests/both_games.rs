@@ -12,14 +12,14 @@ use woke_net::client::Search;
 use woke_net::{Client, ClientOptions};
 use woke_signin::*;
 
-struct App { client: Client, back: Background, said: Arc<Mutex<Vec<(String, Value)>>> }
+struct App { client: Client, back: Arc<Background>, said: Arc<Mutex<Vec<(String, Value)>>> }
 
 fn app(r: &Rig, game: Game) -> App {
     let said = Arc::new(Mutex::new(vec![]));
     let to = said.clone();
     let events = move |name: &str, v: Value| to.lock().unwrap().push((name.to_string(), v));
     let signed = Signed { transport: r.login.transport(), login: Arc::new(r.login.clone()), clock: Arc::new(PcClock) };
-    let back = Background::new(r.dir.join("kept"), game, Arc::new(events)).signed(signed);
+    let back = Arc::new(Background::new(r.dir.join("kept"), game, Arc::new(events)).signed(signed));
     App { client: Client::on(ClientOptions { poe2: game == Game::Poe2, ..Default::default() }, r.login.transport()), back, said }
 }
 impl App {

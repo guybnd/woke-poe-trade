@@ -25,11 +25,12 @@ use once::{Finally, Once, lock};
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 use woke_net::cookies::{Jar, Secret};
 use woke_net::http::{Request, Response, Transport};
 use woke_net::session::Account;
+use woke_background::Background;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Status {
@@ -133,22 +134,33 @@ struct Core {
     known: Option<Instant>,
     asked: Option<Instant>,
     offered: Option<Instant>,
+    /// A cookie the site gave in place of the one held, and hasn't said more of yet.
+    spare: Option<Secret>,
     /// The question under way, and the turn it is about.
     flight: Option<(u64, Flight)>,
     attempt: Option<Arc<Attempt>>,
     wiping: bool,
 }
 
-struct Attempt { stop: AtomicBool, tell: Mutex<Sender<Option<Seen>>>, window: Mutex<Option<Box<dyn Window>>>, done: Once<Ended> }
+struct Attempt { stop: AtomicBool, /** The player closed the window. */ gone: AtomicBool, tell: Mutex<Sender<Option<Seen>>>, window: Mutex<Option<Box<dyn Window>>>, done: Once<Ended> }
 impl Attempt {
     fn is_stopped(&self) -> bool { self.stop.load(SeqCst) }
     fn stop(&self) {
         self.stop.store(true, SeqCst);
         let _ = lock(&self.tell).send(None);
+        // At once, also while the site keeps us waiting for an answer.
+        let window = lock(&self.window).take();
+        if let Some(w) = window { w.close() }
+        self.done.set(Ended::Closed);
     }
 }
 
-struct Inner { parts: Parts, core: Mutex<Core>, wiped: Condvar, /** One question at a time; until when the site wants none. */ probe: Mutex<Option<Instant>> }
+struct Inner { parts: Parts, core: Mutex<Core>, wiped: Condvar, /** One question at a time; until when the site wants none. */ probe: Mutex<Option<Instant>>, followers: Mutex<Followers> }
+
+/// Who is told what the login is, one after another on a thread of their own:
+/// two told at once could end with the older news.
+#[derive(Default)]
+struct Followers { all: Vec<Weak<Background>>, wake: Option<Sender<()>> }
 
 /// The handle; clones are the same login.
 #[derive(Clone)]
@@ -157,8 +169,8 @@ pub struct Signin(Arc<Inner>);
 impl Signin {
     /// Takes up the kept login. Asks the site nothing.
     pub fn new(parts: Parts) -> Signin {
-        let core = Core { status: Status::Out, turn: 0, known: None, asked: None, offered: None, flight: None, attempt: None, wiping: false };
-        let me = Signin(Arc::new(Inner { parts, core: Mutex::new(core), wiped: Condvar::new(), probe: Mutex::default() }));
+        let core = Core { status: Status::Out, turn: 0, known: None, asked: None, offered: None, spare: None, flight: None, attempt: None, wiping: false };
+        let me = Signin(Arc::new(Inner { parts, core: Mutex::new(core), wiped: Condvar::new(), probe: Mutex::default(), followers: Mutex::default() }));
         if me.0.parts.disk.is_unfinished() {
             lock(&me.0.core).wiping = true;
             let it = me.0.clone();
@@ -194,27 +206,61 @@ impl Signin {
     /// Opens the window unless the login is good, and waits for the player.
     /// Asked twice, both wait for the one window. Can take half an hour: from
     /// a window's thread, use `start`.
-    pub fn sign_in(&self) -> Ended { self.0.attempt().done.wait() }
+    pub fn sign_in(&self) -> Ended {
+        loop {
+            let a = self.0.attempt();
+            // Its window was closed before we asked: that was no answer to us.
+            let late = a.gone.load(SeqCst);
+            let how = a.done.wait();
+            if !(late && how == Ended::Closed) { return how }
+        }
+    }
     /// The same, with the result told on another thread.
     pub fn start(&self, then: impl FnOnce(Ended) + Send + 'static) {
         let me = self.clone();
         std::thread::spawn(move || then(me.sign_in()));
     }
-    /// Passes on what the login is now, after `Event::Changed`: so that a sign-in
-    /// from a price check is one for Net worth too. Not from `hear` itself.
-    pub fn tell(&self, background: &woke_background::Background) {
+    /// Tells it what the login is, now and at every change for as long as it
+    /// lives: a sign-in from a price check is one for Net worth too, and the
+    /// pages hear of it through its events. Waits for nothing.
+    pub fn follow(&self, background: &Arc<Background>) {
+        let mut f = lock(&self.0.followers);
+        f.all.retain(|b| b.strong_count() > 0);
+        f.all.push(Arc::downgrade(background));
+        if f.wake.is_none() {
+            let (wake, woken) = channel();
+            let me = Arc::downgrade(&self.0);
+            let run = move || while woken.recv().is_ok() {
+                while woken.try_recv().is_ok() {}
+                let Some(me) = me.upgrade().map(Signin) else { return };
+                let all: Vec<_> = lock(&me.0.followers).all.iter().filter_map(Weak::upgrade).collect();
+                for b in &all {
+                    // One that breaks keeps the news from no other, nor the next news.
+                    if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| me.tell(b))).is_err() { me.0.log("the login's news broke off".into()) }
+                }
+            };
+            match std::thread::Builder::new().name("login news".into()).spawn(run) {
+                Ok(_) => f.wake = Some(wake),
+                Err(e) => return self.0.log(format!("nobody is told of the login: {e}")),
+            }
+        }
+        if let Some(w) = &f.wake { let _ = w.send(()); }
+    }
+    /// The same once, on this thread. Not from `hear` itself.
+    pub fn tell(&self, background: &Background) {
         use woke_background::LoginNow;
         match self.status() {
             Status::In(name) => background.login_now(LoginNow::In(&name)),
             Status::Expired => background.login_now(LoginNow::Ended),
             Status::Out => background.login_now(LoginNow::Out),
-            Status::Kept => {}
+            Status::Kept => background.login_now(LoginNow::Kept),
         }
     }
 
     /// Calls off a sign-in under way.
     pub fn close(&self) {
-        let attempt = lock(&self.0.core).attempt.clone();
+        // Taken out, so that the next sign-in is a new one.
+        let attempt = lock(&self.0.core).attempt.take();
         if let Some(a) = attempt { a.stop() }
     }
 
@@ -237,7 +283,11 @@ impl Signin {
 }
 
 impl Inner {
-    fn hear(&self, e: Event) { (self.parts.hear)(e) }
+    fn wake(&self) { if let Some(w) = &lock(&self.followers).wake { let _ = w.send(()); } }
+    fn hear(&self, e: Event) {
+        if e == Event::Changed { self.wake() }
+        (self.parts.hear)(e)
+    }
     fn log(&self, line: String) { self.hear(Event::Log(line)) }
     fn give(&self, login: Option<&Secret>) {
         if let Some(jar) = self.parts.main.jar() { jar.set_session(login) }
@@ -249,7 +299,7 @@ impl Inner {
 
     fn hold(&self, core: &mut Core, login: &Secret, name: Option<String>) {
         core.turn += 1;
-        (core.asked, core.offered) = (None, None);
+        (core.asked, core.offered, core.spare) = (None, None, None);
         core.known = name.is_some().then(Instant::now);
         core.status = name.map_or(Status::Kept, Status::In);
         self.give(Some(login));
@@ -268,7 +318,7 @@ impl Inner {
 
     fn drop_login(&self, core: &mut Core) {
         core.turn += 1;
-        (core.status, core.known, core.asked, core.offered) = (Status::Out, None, None, None);
+        (core.status, core.known, core.asked, core.offered, core.spare) = (Status::Out, None, None, None, None);
         self.give(None);
         let disk = &self.parts.disk;
         if let Err(e) = disk.begin_forgetting().and(disk.forget()) { self.log(format!("signing out: {e}")) }
@@ -302,14 +352,16 @@ impl Inner {
         (ask::read(&answer), newer)
     }
     /// The login as it is to be kept, and its owner. The site may have replaced
-    /// it with its answer: the new one counts if the site knows it too.
-    fn find_out(&self, login: Secret) -> (Account, Secret) {
+    /// it with its answer: the new one counts if the site knows it too, and is
+    /// a spare while the site doesn't say.
+    fn find_out(&self, login: Secret) -> (Account, Secret, Option<Secret>) {
         match self.ask(&login) {
             (Account::In(name), Some(newer)) => match self.ask(&newer) {
-                (Account::In(name), _) => (Account::In(name), newer),
-                _ => (Account::In(name), login),
+                (Account::In(name), _) => (Account::In(name), newer, None),
+                (Account::Out, _) => (Account::In(name), login, None),
+                (Account::Unknown, _) => (Account::In(name), login, Some(newer)),
             },
-            (account, _) => (account, login),
+            (account, _) => (account, login, None),
         }
     }
 
@@ -336,15 +388,20 @@ impl Inner {
             drop(core);
             flight.set(());
         });
-        let (mut account, mut found) = self.find_out(login.clone());
+        let (mut account, mut found, mut spare) = self.find_out(login.clone());
         if account == Account::Out {
             // The site may have replaced it in an answer to another call, or
             // another run of the app may have signed in.
-            let others = [self.parts.main.jar().and_then(Jar::take_offer).flatten(), self.parts.disk.load().and_then(Secret::new)];
+            let kept = lock(&self.core).spare.clone();
+            let others = [kept, self.parts.main.jar().and_then(Jar::take_offer).flatten(), self.parts.disk.load().and_then(Secret::new)];
             for other in others.into_iter().flatten().filter(|o| *o != login) {
                 if lock(&self.core).turn != turn { break }
-                let (theirs, kept) = self.find_out(other);
-                if matches!(theirs, Account::In(_)) { (account, found) = (theirs, kept); break }
+                match self.find_out(other.clone()) {
+                    (Account::In(name), theirs, newer) => { (account, found, spare) = (Account::In(name), theirs, newer); break }
+                    // Not over while the site hasn't said so of each.
+                    (Account::Unknown, ..) => (account, spare) = (Account::Unknown, Some(other)),
+                    (Account::Out, ..) => {}
+                }
             }
         }
         let (mut changed, mut trouble) = (false, None);
@@ -353,6 +410,7 @@ impl Inner {
             // Signed out or in again meanwhile: this is no news.
             if core.turn == turn {
                 let before = core.status.clone();
+                let account_said = account != Account::Unknown;
                 match account {
                     Account::In(name) if found == login => {
                         // Another cookie that came along was a visitor's.
@@ -364,6 +422,7 @@ impl Inner {
                     Account::Out => (core.status, core.known) = (Status::Expired, None),
                     Account::Unknown => {}
                 }
+                if account_said || spare.is_some() { core.spare = spare }
                 changed = core.status != before;
             }
             core.status.clone()
@@ -401,7 +460,7 @@ impl Inner {
             return a;
         }
         let (tell, seen) = channel();
-        let a = Arc::new(Attempt { stop: AtomicBool::new(false), tell: Mutex::new(tell), window: Mutex::default(), done: Once::new() });
+        let a = Arc::new(Attempt { stop: AtomicBool::new(false), gone: AtomicBool::new(false), tell: Mutex::new(tell), window: Mutex::default(), done: Once::new() });
         core.attempt = Some(a.clone());
         drop(core);
         let (me, mine) = (self.clone(), a.clone());
@@ -444,11 +503,13 @@ impl Inner {
     }
 
     /// The player signed in, unless it was called off or they signed out since.
-    fn welcome(&self, a: &Arc<Attempt>, login: &Secret, name: Option<String>) -> bool {
+    fn welcome(&self, a: &Arc<Attempt>, login: &Secret, name: Option<String>, spare: Option<Secret>) -> bool {
         let kept = {
             let mut core = lock(&self.core);
             if a.is_stopped() || !core.attempt.as_ref().is_some_and(|now| Arc::ptr_eq(now, a)) { return false }
-            self.adopt(&mut core, login, name)
+            let kept = self.adopt(&mut core, login, name);
+            core.spare = spare;
+            kept
         };
         if let Err(e) = kept { self.log(format!("the login isn't kept: {e}")) }
         self.hear(Event::Changed);
@@ -469,8 +530,17 @@ impl Inner {
         if let Some(name) = self.already() { return if a.is_stopped() { Ended::Closed } else { Ended::Already(name) } }
         if a.is_stopped() { return Ended::Closed }
         let tell = lock(&a.tell).clone();
-        match (self.parts.open)(Box::new(move |s| { let _ = tell.send(Some(s)); })) {
-            Ok(w) => *lock(&a.window) = Some(w),
+        let mine = Arc::downgrade(a);
+        let heard = move |s| {
+            if matches!(s, Seen::Closed) && let Some(a) = mine.upgrade() { a.gone.store(true, SeqCst) }
+            let _ = tell.send(Some(s));
+        };
+        match (self.parts.open)(Box::new(heard)) {
+            // Called off meanwhile: whoever did has looked for a window already.
+            Ok(w) => {
+                *lock(&a.window) = Some(w);
+                if a.is_stopped() { return Ended::Closed }
+            }
             Err(e) => return Ended::Failed(e.to_string()),
         }
 
@@ -504,14 +574,14 @@ impl Inner {
             }
             if let Some(mut p) = pending.take_if(|p| closed || p.next <= Instant::now()) {
                 match self.find_out(p.login.clone()) {
-                    (Account::In(name), login) => return if self.welcome(a, &login, Some(name.clone())) { Ended::Done(name) } else { Ended::Closed },
+                    (Account::In(name), login, spare) => return if self.welcome(a, &login, Some(name.clone()), spare) { Ended::Done(name) } else { Ended::Closed },
                     // A visitor's.
-                    (Account::Out, _) => {}
-                    (Account::Unknown, _) => {
+                    (Account::Out, ..) => {}
+                    (Account::Unknown, ..) => {
                         p.tries += 1;
                         // The browser was let in, and only we can't hear whose it is.
                         if account_opened && (closed || p.tries >= 3) {
-                            return if self.welcome(a, &p.login, None) { Ended::Unsure } else { Ended::Closed };
+                            return if self.welcome(a, &p.login, None, None) { Ended::Unsure } else { Ended::Closed };
                         }
                         p.next = Instant::now() + times.again * p.tries.min(5);
                         pending = Some(p);
@@ -531,7 +601,9 @@ impl Transport for Shared {
         let main = &self.0.parts.main;
         let answer = main.send(req)?;
         if req.host == ask::HOST {
-            if ask::is_refusal(&answer) { self.0.suspect(true) } else if main.jar().is_some_and(Jar::has_offer) { self.0.suspect(false) }
+            // Not known yet whose it is, as after a start without internet: the site is back.
+            let unknown = || lock(&self.0.core).status == Status::Kept;
+            if ask::is_refusal(&answer) { self.0.suspect(true) } else if main.jar().is_some_and(Jar::has_offer) || unknown() { self.0.suspect(false) }
         }
         Ok(answer)
     }
@@ -553,4 +625,5 @@ impl woke_background::Login for Signin {
     fn close(&self) { Signin::close(self) }
     fn sign_out(&self) { if let Err(e) = Signin::sign_out(self) { self.0.log(e) } }
     fn is_good(&self) -> bool { Signin::is_good(self) }
+    fn tell_again(&self) { self.0.wake() }
 }

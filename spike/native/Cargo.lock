@@ -6862,9 +6862,11 @@ name = "woke-signin"
 version = "0.0.0"
 dependencies = [
  "serde_json",
+ "windows 0.62.2",
  "woke-background",
  "woke-core",
  "woke-net",
+ "woke-pages",
  "woke-web",
 ]
 

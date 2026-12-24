@@ -18,9 +18,8 @@ use woke_pages::{Said, tell};
 use woke_settings::merge::merge;
 use woke_web::{Browser, Event, Options, Place, page};
 
-/// The windows whose calls are all answered. The rest say they aren't in the native app yet:
-/// - trades, net worth: stash and sales need the one login (crates/signin)
-pub const READY: [&str; 31] = ["woke-session-analytics", "woke-stacked-decks", "woke-market-tracker", "woke-essence-scan", "woke-runeshape-scan",
+/// The windows whose calls are all answered. The rest say they aren't in the native app yet.
+pub const READY: [&str; 33] = ["woke-net-worth", "woke-trade", "woke-session-analytics", "woke-stacked-decks", "woke-market-tracker", "woke-essence-scan", "woke-runeshape-scan",
     "settings", "woke-regex-library", "woke-poe-re", "woke-trade-searches", "woke-boss-runs", "woke-map-mods", "woke-map-check", "woke-megalo", "woke-forbidden",
     "woke-watchers-eye", "woke-lab-gems", "woke-lab", "woke-challenges", "woke-disenchant", "woke-soul-cores", "woke-wickerman", "woke-scrying", "woke-scarab-flip", "woke-pob-builds",
     "woke-mechanics", "woke-campaign", "woke-run-timer", "woke-atlas-strategies", "woke-craft", "woke-search", "item-check"];

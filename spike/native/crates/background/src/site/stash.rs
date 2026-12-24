@@ -218,6 +218,15 @@ impl Stash {
         });
     }
 
+    /// A login is there, though not known whose: it may be read again.
+    pub fn may_be_in(&self, r: &Reader) {
+        if self.error().is_some_and(|e| e.kind == "signed-out") { self.set(r, |s| s.error = s.error.take().filter(|e| e.kind != "signed-out")) }
+    }
+    /// The login ended before we heard whose it was.
+    pub fn is_out(&self, r: &Reader) {
+        if self.error().is_none_or(|e| e.kind != "signed-out") { self.signed_out(r) }
+    }
+
     /// Waits for the limit, then asks. `map`: /api/stash, where a 403 refuses
     /// that tab and not the login.
     fn get(&self, r: &Reader, path: String, map: bool) -> Result<Reply, End> {
@@ -310,6 +319,10 @@ impl Stash {
             if let Account::In(name) = read_account(reply.status, &reply.body) {
                 self.signed_in(r, &name);
                 account = Some(name);
+            } else if self.state.lock().unwrap().fallback.is_none() && r.login.is_good() {
+                // The site was busy, and never said it is over.
+                let blocked = self.limiter.lock().unwrap().blocked_until;
+                return Err(if reply.status == 429 { End::Stop(Fail::new("rate-limited", SLOW).until(blocked)) } else { stop("failed", super::NO_ANSWER) });
             }
         }
         account.or_else(|| self.state.lock().unwrap().fallback.clone()).ok_or_else(|| stop("signed-out", SIGNED_OUT))
@@ -336,6 +349,7 @@ impl Stash {
             Err(End::Stop(e)) => {
                 if e.kind == "signed-out" {
                     self.signed_out(r);
+                    r.login.tell_again();
                 }
                 Ok(Err(match e.retry_at.filter(|_| e.kind == "rate-limited") {
                     Some(at) => format!("pathofexile.com asked us to slow down. Try again in {} min.", ((at - r.site.now()) / 60_000.).ceil().max(1.)),
@@ -410,7 +424,13 @@ impl Stash {
             Err(End::Threw(e)) => Some(Fail::new("failed", &e)),
         };
         if error.as_ref().is_some_and(|e| e.kind == "signed-out") {
-            self.state.lock().unwrap().account = None;
+            let mut st = self.state.lock().unwrap();
+            if st.sign_outs == sign_outs {
+                st.account = None;
+            }
+            drop(st);
+            // Should they have signed in again while the file was written.
+            r.login.tell_again();
         }
         let account = self.account();
         let stale = run.stale();
