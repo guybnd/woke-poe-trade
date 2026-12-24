@@ -1,5 +1,5 @@
 //! The mods: their heading, the tiles over them and the rows in order.
-use super::{Panel, details::sources};
+use super::{Panel, by_name::name_tip, details::sources};
 use gpui::{AnyElement, ClickEvent, Context, MouseButton, MouseDownEvent, Rgba, Window, div, prelude::*, px, relative};
 use woke_price::actions::rolls::{self, RollPreset};
 use woke_price::actions::{AllState, Keys, can_exclude};
@@ -35,11 +35,13 @@ impl Panel {
         if rowless && self.searches().len() > 1 {
             return div().flex().items_center().min_h(px(32.)).pb(px(4.)).border_b_1().border_color(LINE).children(self.search_tabs(cx)).into_any_element()
         }
-        if rowless || (self.stats().is_empty() && !unread_unique && !self.can_add() && self.searches().len() < 2) { return div().into_any_element() }
+        if rowless || (self.stats().is_empty() && !unread_unique && !self.has_lookup() && !self.can_add() && self.searches().len() < 2) { return div().into_any_element() }
         let head = self.list_head(cx);
         if !self.list_open { return div().child(head).into_any_element() }
         let rows: Vec<FilterOrGroup> = self.stats().to_vec();
         let mut list: Vec<AnyElement> = Vec::new();
+        list.extend(cx.part_if_any(self, window, |t, _, cx| t.legacies(cx)));
+        list.extend(cx.part_if_any(self, window, |t, w, cx| t.picker_box(w, cx)));
         for line in &layout.lines {
             match line {
                 Line::Separator => list.push(separator().into_any_element()),
@@ -154,7 +156,12 @@ impl Panel {
                     .child(div().absolute().left_0().top_0().bottom_0().w(relative(k as f32)).bg(gpui::linear_gradient(90.,
                         gpui::linear_color_stop(from, 0.), gpui::linear_color_stop(to, 1.))))
                     .child(div().absolute().top(px(-2.)).bottom_0().left(relative(k as f32)).ml(px(-2.)).w(px(2.)).bg(c(0xf4ead2)))))
-            .when_some(id, |d, id| d.cursor_pointer().hover(|s| s.border_color(FRAME_HI)).on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |p| p.click_tile(id)))))
+            .when_some(id, |d, id| d.cursor_pointer().hover(|s| s.border_color(FRAME_HI))
+                .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
+                    let keys = Keys { ctrl: e.modifiers().control, alt: e.modifiers().alt };
+                    this.edit(cx, |p| p.click_tile(id, keys));
+                }))
+                .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| { this.open_menu(id, e.position, cx); w.focus(&this.menu_focus, cx) })))
             .into_any_element()
     }
 
@@ -162,16 +169,23 @@ impl Panel {
         let row = self.stats()[at].head();
         let (id, on, not) = (row.id, !row.disabled, row.not && !row.disabled);
         let chip = tiles::chip(row);
-        div().id(("chip", id.0 as usize)).flex().items_center().gap(px(4.)).min_h(px(28.)).px(px(6.)).pb(px(4.)).num(MD)
+        let gem = chip.item_tip.clone().filter(|_| !not);
+        // What gives a left out line opens as a card, for the tooltips of its runes.
+        let runes = not && self.extras.rune_names.contains_key(&id);
+        let spot = std::rc::Rc::new(std::cell::Cell::new(gpui::Bounds::default()));
+        div().id(("chip", id.0 as usize)).relative().flex().items_center().gap(px(4.)).min_h(px(28.)).px(px(6.)).pb(px(4.)).num(MD)
             .bg(ca(0xffffff, 0.025)).border_1().border_color(CHIP_LINE).rounded(px(2.)).cursor_pointer().text_color(if on { GOLD_HI } else { FG })
             .when(on, |d| d.border_color(GOLD_HI).bg(ACCENT_SOFT)).when(not, |d| d.border_color(BAD_LINE).text_color(BAD_FG))
-            .tooltip(tip(if not {
-                let given = self.extras.rune_names.get(&id).map(|n| format!("\n{n}")).unwrap_or_default();
-                format!("{}\nLeaves out listings with this line from a rune or soul core.{given}\nClick or Alt + Click to search with it again.", chip.full)
+            .map(|d| if let Some(gem) = gem { d.tooltip(name_tip(&self.data, gem)) } else if runes {
+                let at = spot.clone();
+                d.child(gpui::canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().size_full())
+                    .on_hover(cx.listener(move |this, on: &bool, _, cx| this.runes_hover(Some((id, spot.clone())), *on, cx)))
+            } else { d.tooltip(tip(if not {
+                format!("{}\nLeaves out listings with this line from a rune or soul core.\nClick or Alt + Click to search with it again.", chip.full)
             } else if on { format!("{}\nClick to stop searching for it.", chip.full) } else {
                 let more = if can_exclude(row) { " Alt + Click or right-click: leave it out." } else { "" };
                 format!("{}\nClick to search for it. Searches when you press Search.{more}", chip.full)
-            }))
+            })) })
             .when(not, |d| d.child("Not"))
             .children(self.chip_art(id, &chip))
             .when(!chip.num.is_empty(), |d| d.child(div().when(not, |d| d.line_through()).child(chip.num.clone())))

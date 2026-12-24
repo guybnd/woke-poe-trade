@@ -401,9 +401,8 @@ fn allowance_card(card: &Card, client: &Client, poe2: bool) -> Div {
 pub(crate) fn lock_why(client: &Client) -> Option<String> {
     let kind = client.allowance().worst()?;
     let card = client.allowance_card(kind)?;
-    let units = if kind == Kind::Search { "searches" } else { "reads" };
     let num = woke_net::client::number_text;
-    let head = format!("{} {units} in {} (limit {})", num(card.window.hits), period_label(card.window.period), num(card.window.max));
+    let head = format!("{} {} in {} (limit {})", num(card.window.hits), kind.unit(card.window.hits as usize), period_label(card.window.period), num(card.window.max));
     Some(match (card.total, kind) {
         (0, _) => format!("{head}."),
         (n, Kind::Search) => format!("{head}: {n} price {}.", if n == 1 { "check" } else { "checks" }),

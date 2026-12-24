@@ -22,6 +22,7 @@ use crate::platform::{self, Cmd, Event, Hold, Rect};
 use woke_dock::{Dock, DockEvent, Shared};
 use woke_settings::{Settings, keys};
 mod dock;
+mod checks;
 mod leagues;
 mod looks;
 mod loot_window;
@@ -119,6 +120,9 @@ const SIDE_PANEL: f32 = 986. / 1600.;
 /// The circle on the checked item.
 const CIRCLE: f32 = 80.;
 
+
+/// How long Reprice's check may take to open.
+const REPRICE: Duration = Duration::from_secs(10);
 
 /// One game's items and mods, read once. `root`: the "public" folder they are from.
 pub struct Books { pub kit: Arc<Kit>, pub root: std::path::PathBuf, /** Newer than the app's own. */ pub set: Option<woke_live::Set> }
@@ -257,7 +261,7 @@ pub struct Overlay {
     /// The player clicked into the overlay, so the game taking focus back closes it.
     used: bool,
     open: Option<Open>,
-    game: Game,
+    pub(crate) game: Game,
     /// The loot filter's window, from its first opening until the game ends.
     loot: Option<Entity<Editor>>,
     /// While it's open, which it stays beside a check and with the game in front (then unseen).
@@ -271,6 +275,8 @@ pub struct Overlay {
     areas: Vec<(String, u32)>,
     rule: Option<Entity<ItemCard>>,
     pub(crate) judged: Option<crate::verdict::Judge>,
+    /// The listing Net worth's Reprice asked a check for, and when.
+    reprice: Option<(String, Instant)>,
     /// New prices on their way to the filter.
     pricing: Option<Task<()>>,
     notices: notices::Notices,
@@ -487,7 +493,8 @@ impl Overlay {
             Said::OpenOverlay => platform::send(Cmd::OpenOverlay),
             Said::OpenNative(kind) if kind == "woke-loot-filter" => self.open_loot_at(None, window, cx),
             Said::OpenNative(kind) => self.other(kind, window, cx),
-            Said::PriceCheck { clipboard, item, at, .. } => {
+            Said::PriceCheck { clipboard, item, at, listing, .. } => {
+                self.reprice = listing.clone().map(|id| (id, Instant::now()));
                 let at = (self.rect.x + at[0] as i32, self.rect.y + at[1] as i32);
                 if !clipboard.is_empty() { return self.check(clipboard, at, true, Instant::now(), window, cx) }
                 // One with no text of its own, known by its name.
@@ -966,6 +973,7 @@ impl Overlay {
             },
             SideEvent::Open(url) => this.open_link(url, cx),
             SideEvent::Laid => cx.notify(),
+            SideEvent::GoToRule => this.go_to_rule(w, cx),
             SideEvent::Unit(unit) => this.show_in(*unit, cx),
             SideEvent::Say(words) => if let Some(Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), .. }) = &this.open { p.clone().update(cx, |p, cx| p.say(words.clone(), cx)) },
         })
@@ -976,7 +984,7 @@ impl Overlay {
         self.keep_unit(unit, cx);
     }
     fn keep_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
-        self.marks_know();
+        self.marks_know(cx);
         if !woke_choices::keep_unit(&mut self.settings.borrow_mut().value, self.game == Game::Poe2, unit) { return }
         self.save_settings();
         self.tools.read(cx).told();
@@ -1028,7 +1036,9 @@ impl Overlay {
     fn open_card(&mut self, about: About, text: &str, at: (i32, i32), focus: bool, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
         let span = self.span;
         let (side, side_events) = self.side(about.clone(), true, window, cx);
-        let card = cx.new(|cx| { let c = InstantCard::new(about, span, vec![]); c.load(cx); c });
+        self.judge(about.item.clone(), None, Some(&side), window, cx);
+        let day = checks::saved_prices(&self.host);
+        let card = cx.new(|cx| { let c = InstantCard::new(about, span, vec![]); c.load(cx); c.read_day(day, cx); c });
         let events = cx.subscribe_in(&card, window, |this: &mut Overlay, _, e: &NinjaEvent, w, cx| match e {
             NinjaEvent::Search => this.live(false, w, cx),
             NinjaEvent::Check(item) => {
@@ -1119,6 +1129,12 @@ impl Overlay {
         if let Some(Open { shown: Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }, .. }) = &self.open { crate::faults::note(&format!("shown {:.0} ms after the key", ms(built))) }
     }
 
+    /// The loot filter's word on a window that shows: on a new check, and again on one that comes
+    /// back, as another item may have been checked between.
+    fn judge_checked(&mut self, checked: &Checked, window: &mut Window, cx: &mut Context<Self>) {
+        if let View::Check(p) = &checked.view { let item = p.read(cx).item().clone(); self.judge(item, Some(p), checked.side.as_ref(), window, cx) }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn open_window(&mut self, mut made: Result<Check, String>, at: (i32, i32), focus: bool, live: bool, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
         // The same item again while its check is up.
@@ -1134,7 +1150,10 @@ impl Overlay {
         // On the item's side of the screen, beside the game's own panel.
         let right = at.0 > self.rect.x + self.rect.w / 2;
         let Some(checked) = self.make(made, Some(live), focus, right, at, cx) else { return };
-        if let View::Check(p) = &checked.view { let p = p.clone(); self.judge(&p, window, cx) }
+        // A Listed row's Reprice: this check is of that very listing.
+        let reprice = self.reprice.take().filter(|(_, at)| at.elapsed() < REPRICE).map(|(id, _)| id);
+        if let View::Check(p) = &checked.view { p.update(cx, |p, _| p.set_reprice(reprice)) }
+        self.judge_checked(&checked, window, cx);
         if let View::Check(p) = &checked.view && self.count_check() { p.update(cx, |p, _| p.start_tour()) }
         let events = self.hear(&checked, window, cx);
         self.last = Some(checked.clone());
@@ -1181,6 +1200,7 @@ impl Overlay {
             let view = c.view.clone();
             let side = this.side_of(&view, cx);
             let heard = side.as_ref().map(|s| this.hear_side(s, w, cx));
+            this.judge(panel.read(cx).item().clone(), Some(&panel), side.as_ref(), w, cx);
             if let Some(Open { shown: Shown::Window(c), _events, .. }) = &mut this.open {
                 c.side = side;
                 _events.extend(heard);
@@ -1212,8 +1232,10 @@ impl Overlay {
         // The picture under the mouse at the key press, for which unique an unidentified one is.
         let host = self.host.clone();
         let art: woke_panel::ArtLook = Arc::new(move |args| host.ask("unid-art-guess", &args).and_then(Result::ok).and_then(|a| serde_json::from_str(&a).ok()).unwrap_or_default());
+        let links = self.links(cx);
         Some(View::Check(cx.new(|cx| {
             let mut panel = Panel::new(kit, check, league, cx).with_web(web).with_art(art).with_unid(cx);
+            panel = links.add(panel, cx);
             if let Some((m, s)) = market { panel = panel.with_market(m).with_prices(s, cx) }
             panel.set_pinned(pinned, cx);
             panel.stays_open(stays);
@@ -1242,6 +1264,7 @@ impl Overlay {
             Some(Shown::Rule { .. } | Shown::Note(_) | Shown::Ready) => {}
             None => {
                 let Some(checked) = self.last.clone() else { return };
+                self.judge_checked(&checked, window, cx);
                 let events = self.hear(&checked, window, cx);
                 self.show(Shown::Window(checked), events, Instant::now(), Duration::ZERO, window);
                 self.stand(cx);
@@ -1277,6 +1300,7 @@ impl Overlay {
         if self.open.is_some() { return }
         let Some(checked) = self.last.clone() else { return };
         window.focus(&self.keys, cx);
+        self.judge_checked(&checked, window, cx);
         let events = self.hear(&checked, window, cx);
         self.show(Shown::Window(checked), events, Instant::now(), Duration::ZERO, window);
         self.stand(cx);
@@ -1640,6 +1664,7 @@ pub fn run(args: &[String]) {
                 areas: vec![],
                 rule: None,
                 judged: None,
+                reprice: None,
                 pricing: None,
                 newer: None,
                 notices: Default::default(),

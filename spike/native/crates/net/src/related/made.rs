@@ -90,7 +90,8 @@ fn base_of(data: &GameData, info: &BaseType) -> Option<Arc<BaseType>> {
 }
 
 /// A unique with its base, and its mods as unticked rows when the data has them.
-fn virtual_unique(data: &GameData, info: &Arc<BaseType>, mods: Option<&ModLines>) -> ParsedItem {
+/// `identified`: a rolled unique too, for the price check's Unidentified chip.
+pub fn virtual_unique(data: &GameData, info: &Arc<BaseType>, mods: Option<&ModLines>, identified: bool) -> ParsedItem {
     let unique_base = base_of(data, info);
     let category = unique_base.as_ref().and_then(|b| b.craftable.as_ref()).map(|c| c.category.clone());
     let plain = |is_unidentified| ParsedItem {
@@ -101,7 +102,8 @@ fn virtual_unique(data: &GameData, info: &Arc<BaseType>, mods: Option<&ModLines>
         ..ParsedItem::from_info(info.clone())
     };
     // A rolled unique is priced as it drops: unidentified, with no mods.
-    let mut item = if is_variable(&info.ref_name, data.is_poe2()) {
+    let rolled = is_variable(&info.ref_name, data.is_poe2());
+    let mut item = if rolled && !identified {
         plain(true)
     } else {
         // The data has one base's mods for a unique on several (Grand Spectrum).
@@ -110,6 +112,7 @@ fn virtual_unique(data: &GameData, info: &Arc<BaseType>, mods: Option<&ModLines>
     };
     // These only ever drop corrupted.
     if matches!(info.ref_name.as_str(), "Cortex" | "Replica Cortex") { item.is_corrupted = true }
+    item.unid_unticked = rolled && identified;
     item
 }
 
@@ -213,7 +216,7 @@ pub fn make(data: &GameData, info: &Arc<BaseType>, white: bool, mods: Option<&Mo
     };
     let read = |card| woke_core::parse(data, &stack_text(&info.ref_name, card)).ok();
     if kind == Namespace::Unique {
-        return Some(virtual_unique(data, info, mods));
+        return Some(virtual_unique(data, info, mods, false));
     }
     let item = ParsedItem::from_info(info.clone());
     if info.namespace == Namespace::CapturedBeast {

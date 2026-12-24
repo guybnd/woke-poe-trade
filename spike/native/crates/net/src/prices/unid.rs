@@ -81,7 +81,7 @@ fn look_up(client: &Client, data: Arc<GameData>, league: String, name: String, d
     client.job(move |c, cancel| {
         let unid = is_variable(&name, data.is_poe2());
         let body = trade_query(&data, &name, unid.then_some(false));
-        let found = c.search(&Search { body, league, ..Default::default() }, cancel)?;
+        let found = c.search(&Search { body, league, ..Default::default() }, cancel, None)?;
         let ids = &found.result[..found.result.len().min(10)];
         let (chaos, listings) = if ids.is_empty() {
             (None, 0.0)

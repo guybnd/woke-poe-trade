@@ -1,7 +1,7 @@
 //! What clicks do to the open check, by the price crate's rules, and what each
 //! row can do.
 use super::Panel;
-use super::chips::{DustLine, Folds};
+use super::chips::Folds;
 use super::menu::Menu;
 use gpui::{Context, Pixels, Point, SharedString};
 use std::collections::HashMap;
@@ -40,7 +40,6 @@ pub struct Kit {
     kept: PathBuf,
     /// What the player chose in Settings for every check.
     player: Mutex<Choices>,
-    pub(crate) dust: DustLine,
     pub(crate) folds: Folds,
     /// Map mods' settings and files.
     pub(crate) maps: super::maps::Store,
@@ -49,7 +48,7 @@ impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
         Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::default(), files: files.into(), add: Default::default(), pools: OnceLock::new(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
             player: Mutex::new(Choices::read(&serde_json::Value::Null, false)),
-            dust: DustLine::read(kept), folds: Folds::open(kept),
+            folds: Folds::open(kept),
             unit: Mutex::default(), kept: kept.into() }
     }
     /// The app's `data` folder, and this game's kept settings.
@@ -165,7 +164,7 @@ impl Panel {
     /// Does a menu line's work and closes the menu.
     pub(crate) fn pick(&mut self, id: RowId, action: Action, cx: &mut Context<Self>) {
         self.menu = None;
-        self.edit(cx, |p| p.run(id, action));
+        self.edit(cx, |p| p.run_from_menu(id, action));
     }
     pub(crate) fn choose_tick(&mut self, id: RowId, choice: Option<bool>, cx: &mut Context<Self>) {
         let Some(row) = self.row(id).cloned() else { return };
@@ -195,7 +194,7 @@ impl Panel {
         if !added.is_empty() { f.added_mods = added }
         if !groups.is_empty() { f.added_groups = groups }
         self.ceilings = self.start_ceilings();
-        self.by_value = None;
+        (self.by_value, self.legacies_open) = (None, false);
         self.changed(cx);
     }
 

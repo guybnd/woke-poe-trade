@@ -12,7 +12,7 @@ pub enum Kind { Search, Fetch }
 impl Kind {
     pub const ALL: [Kind; 2] = [Kind::Search, Kind::Fetch];
     pub fn label(self) -> &'static str { match self { Kind::Search => "Searches", Kind::Fetch => "Item reads" } }
-    fn unit(self, n: usize) -> &'static str {
+    pub fn unit(self, n: usize) -> &'static str {
         match (self, n) { (Kind::Search, 1) => "search", (Kind::Search, _) => "searches", (Kind::Fetch, 1) => "read", _ => "reads" }
     }
 }

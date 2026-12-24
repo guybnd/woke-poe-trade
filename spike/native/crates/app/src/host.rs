@@ -289,6 +289,10 @@ impl Host {
         *lock(&desk.contents) = settings.to_string();
         (desk.pages.clone(), self.own(&desk.pages, key))
     }
+    /// A native window wrote a file the pages keep too.
+    pub fn doc_changed(&self, collection: &Value, key: &Value) {
+        self.mouths.say(&woke_pages::event("MAIN->CLIENT::woke-event", json!({ "topic": "doc-changed", "data": { "collection": collection, "key": key } })));
+    }
     pub fn speaks(&self, mouth: Mouth) { *lock(&self.mouths.tools) = Some(mouth) }
 
     /// The setup window: today's page in a window like any program's. True: a new one.

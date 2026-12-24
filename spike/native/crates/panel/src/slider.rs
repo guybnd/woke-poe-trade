@@ -31,7 +31,7 @@ impl Panel {
                 let k = f64::from((e.position.x - t.left()) / t.size.width).clamp(0., 1.);
                 let end = grabbed.unwrap_or(if button == MouseButton::Right { End::Max } else { slider::click_end(k, &roll, b) });
                 panel.update(cx, |this, cx| {
-                    this.drag = Some(Drag::Slide { row: id, end, track: t });
+                    this.drag = Some(Drag::Slide { row: id, end, track: t, moved: grabbed.is_none() });
                     // A grabbed handle waits for the mouse to move.
                     if grabbed.is_none() { this.slide(id, end, k, cx) }
                     cx.notify();

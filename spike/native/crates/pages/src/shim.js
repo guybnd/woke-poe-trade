@@ -69,11 +69,11 @@
   const dispatch = EventTarget.prototype.dispatchEvent
   EventTarget.prototype.dispatchEvent = function (e) {
     if (e.type === 'MAIN->CLIENT::item-text' && e.detail?.target === 'price-check' && native.includes('price-check')) {
-      const { clipboard, item, position, live, focusOverlay } = e.detail
+      const { clipboard, item, position, live, focusOverlay, listing } = e.detail
       const at = toApp(position ?? { x: window.screenX, y: window.screenY })
       let whole = null
       try { whole = item === undefined ? null : JSON.parse(JSON.stringify(item)) } catch {}
-      tellApp({ priceCheck: { clipboard, item: whole, px: at, live: live === true, focusOverlay: focusOverlay !== false } })
+      tellApp({ priceCheck: { clipboard, item: whole, px: at, live: live === true, focusOverlay: focusOverlay !== false, listing } })
       return true
     }
     return dispatch.call(this, e)

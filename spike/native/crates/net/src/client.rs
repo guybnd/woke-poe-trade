@@ -5,6 +5,7 @@ use crate::http::{Headers, Request, Response, Transport};
 use crate::job::{CANCELLED, Cancel, Job, lock};
 use crate::js;
 use crate::trade::allowance::{self, Allowance, Ledger};
+use crate::trade::ask::{AskAgain, Patience};
 use crate::trade::bulk::{self, BulkQuery, BulkSearch};
 use crate::trade::cache::{Cache, key_of};
 use crate::trade::leagues::{self, League};
@@ -100,7 +101,7 @@ impl Trade {
     }
 }
 impl Policy {
-    fn trade(self) -> Trade {
+    pub(crate) fn trade(self) -> Trade {
         match self { Policy::Search => Trade::Search, Policy::Exchange => Trade::Exchange, Policy::Fetch => Trade::Fetch }
     }
 }
@@ -116,6 +117,7 @@ pub(crate) struct Inner {
     pub transport: Box<dyn Transport>,
     pub clock: Box<dyn Clock>,
     options: RwLock<ClientOptions>,
+    patience: Mutex<Patience>,
     search: Mutex<Limits>,
     exchange: Mutex<Limits>,
     fetch: Mutex<Limits>,
@@ -151,7 +153,7 @@ pub struct Search {
 }
 
 /// The site answers an error as JSON with its own text.
-fn site_error(answer: &Value) -> Result<(), String> {
+pub(crate) fn site_error(answer: &Value) -> Result<(), String> {
     match answer.get("error").filter(|e| !e.is_null()) {
         Some(e) => Err(e.get("message").and_then(Value::as_str).unwrap_or("Unknown error").to_string()),
         None => Ok(()),
@@ -190,7 +192,7 @@ impl Inner {
 
     /// Waits for a slot under every rule and takes it. A penalty can start
     /// meanwhile: then nothing may be sent.
-    fn take_turn(&self, policy: Policy, cancel: &Cancel) -> Result<u64, String> {
+    pub(crate) fn take_turn(&self, policy: Policy, cancel: &Cancel) -> Result<u64, String> {
         let mut waits = false;
         let turn = loop {
             if cancel.is_cancelled() {
@@ -212,35 +214,25 @@ impl Inner {
         turn
     }
 
-    /// `turn` is what `take_turn` gave.
-    fn call(&self, policy: Policy, turn: u64, req: &Request) -> Result<Response, String> {
-        let about = lock(&self.ledger).about.clone();
-        let answer = self.send(policy, turn, req, &Asker { price_check: true, item: Some(about).filter(|a| !a.is_empty()) })?;
-        lock(self.limits(policy)).check_answer(&answer, self.clock.now())?;
-        Ok(answer)
+    pub(crate) fn patience(&self) -> Patience {
+        *lock(&self.patience)
+    }
+    pub(crate) fn watcher(&self) -> Option<Arc<dyn Watch>> {
+        self.watch.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+    pub(crate) fn asker(&self) -> Asker {
+        Asker { price_check: true, item: Some(lock(&self.ledger).about.clone()).filter(|a| !a.is_empty()) }
+    }
+    pub(crate) fn record(&self, item: &str, kind: allowance::Kind, answer: &Response, now: f64) {
+        lock(&self.ledger).record_for(item, kind, answer.status, &answer.headers, now);
     }
 
     /// One trade call that has its turn: the answer as it came, counted.
     fn send(&self, policy: Policy, turn: u64, req: &Request, who: &Asker) -> Result<Response, String> {
-        let watch = self.watch.read().unwrap_or_else(|e| e.into_inner()).clone();
-        let token = watch.as_ref().map(|w| w.started());
+        let sent = self.sending(policy, turn, who);
         let answer = self.transport.send(req);
-        if let (Some(w), Some(token)) = (&watch, token) {
-            w.ended(token, answer.as_ref().ok().map(|a| (policy.trade(), a.status, &a.headers)), who.price_check, who.item.as_deref());
-        }
-        let margin = self.options().api_latency_seconds;
-        let now = self.clock.now();
-        let answer = match answer {
-            Ok(a) => a,
-            Err(e) => {
-                lock(self.limits(policy)).answered(turn, None, margin, now);
-                return Err(e);
-            }
-        };
-        let kind = match policy { Policy::Search => Some(allowance::Kind::Search), Policy::Fetch => Some(allowance::Kind::Fetch), Policy::Exchange => None };
-        if let Some(kind) = kind { lock(&self.ledger).record_for(who.item.as_deref().unwrap_or(""), kind, answer.status, &answer.headers, now) }
-        lock(self.limits(policy)).answered(turn, Some(&answer.headers), margin, now);
-        Ok(answer)
+        self.note(&sent, answer.as_ref().ok());
+        answer
     }
 
     /// A trade call as a page of today's app words it, on the same count as
@@ -259,7 +251,8 @@ impl Inner {
         prevent_wait(&mut [(1, &mut *lock(self.limits(policy)))], most, now)
     }
 
-    pub fn search(&self, s: &Search, cancel: &Cancel) -> Result<Arc<SearchResult>, String> {
+    /// `again`: lets the player ask once more while the answer is awaited.
+    pub fn search(self: &Arc<Self>, s: &Search, cancel: &Cancel, again: Option<&AskAgain>) -> Result<Arc<SearchResult>, String> {
         let opts = self.options();
         let key = key_of(&json!([s.body, s.league, opts.poe2, opts.host()]));
         if !s.fresh
@@ -269,11 +262,9 @@ impl Inner {
         }
         *lock(&self.last_search) = self.clock.wall();
         self.prevent_queue(&[Policy::Search, Policy::Fetch])?;
-        let turn = self.take_turn(Policy::Search, cancel)?;
         let body = if s.as_is { s.body.clone() } else { poe2::for_game(&s.body, opts.poe2) };
-        let answer = self.call(Policy::Search, turn, &Request::post(opts.host(), poe2::api_path(Kind::Search, &s.league, opts.poe2), body.to_string()))?;
-        let data: Value = answer.json()?;
-        site_error(&data)?;
+        let req = Request::post(opts.host(), poe2::api_path(Kind::Search, &s.league, opts.poe2), body.to_string());
+        let data = self.ask_site(Policy::Search, req, cancel, again, || {})?;
         let data: Arc<SearchResult> = Arc::new(serde_json::from_value(data).map_err(|_| "The answer could not be read".to_string())?);
         lock(&self.searches).set(key, data.clone(), self.clock.now());
         Ok(data)
@@ -281,12 +272,13 @@ impl Inner {
 
     /// Ten listings at most. `sent` is called once the request has its slot,
     /// so a page asked for right after can't overtake it.
-    pub fn fetch(&self, query_id: &str, ids: &[String], fresh: bool, cancel: &Cancel, sent: impl FnOnce()) -> Result<Vec<Listing>, String> {
-        self.page(query_id, ids, fresh, Wait::Any, cancel, sent)
+    pub fn fetch(self: &Arc<Self>, query_id: &str, ids: &[String], fresh: bool, cancel: &Cancel, sent: impl FnOnce()) -> Result<Vec<Listing>, String> {
+        self.page(query_id, ids, fresh, Wait::Any, cancel, None, sent)
     }
 
     /// `fetch`, failing with the wait where it would be longer than `wait` allows.
-    pub fn page(&self, query_id: &str, ids: &[String], fresh: bool, wait: Wait, cancel: &Cancel, sent: impl FnOnce()) -> Result<Vec<Listing>, String> {
+    #[allow(clippy::too_many_arguments)]
+    pub fn page(self: &Arc<Self>, query_id: &str, ids: &[String], fresh: bool, wait: Wait, cancel: &Cancel, again: Option<&AskAgain>, sent: impl FnOnce()) -> Result<Vec<Listing>, String> {
         let opts = self.options();
         let key = ids.join(",");
         let hit = if fresh { None } else { lock(&self.pages).get(&key, self.clock.now()) };
@@ -305,11 +297,7 @@ impl Inner {
                         Wait::Next => prevent_wait(&mut [(1 + self.in_line.load(Ordering::Relaxed), &mut *limits)], 15_000.0, now)?,
                     }
                 }
-                let turn = self.take_turn(Policy::Fetch, cancel)?;
-                sent();
-                let answer = self.call(Policy::Fetch, turn, &Request::get(opts.host(), poe2::fetch_path(ids, query_id, opts.poe2)))?;
-                let mut data: Value = answer.json()?;
-                site_error(&data)?;
+                let mut data = self.ask_site(Policy::Fetch, Request::get(opts.host(), poe2::fetch_path(ids, query_id, opts.poe2)), cancel, again, sent)?;
                 let raw = Arc::new(raw_listings(data.get_mut("result").map(Value::take).unwrap_or_default()));
                 lock(&self.pages).set(key, raw.clone(), self.clock.now());
                 raw
@@ -320,7 +308,7 @@ impl Inner {
     }
 
     /// `wait`: a search the app makes by itself takes its turn instead of failing.
-    pub fn bulk(&self, q: &BulkQuery, wait: bool, cancel: &Cancel) -> Result<Vec<Option<BulkSearch>>, String> {
+    pub fn bulk(self: &Arc<Self>, q: &BulkQuery, wait: bool, cancel: &Cancel, again: Option<&AskAgain>) -> Result<Vec<Option<BulkSearch>>, String> {
         let opts = self.options();
         let body = q.body();
         let key = key_of(&json!([body, q.league, opts.poe2, opts.host()]));
@@ -331,10 +319,8 @@ impl Inner {
                 if !wait {
                     self.prevent_queue(&[Policy::Exchange])?;
                 }
-                let turn = self.take_turn(Policy::Exchange, cancel).map_err(|e| if e == CANCELLED { bulk::STALE.into() } else { e })?;
-                let answer = self.call(Policy::Exchange, turn, &Request::post(opts.host(), poe2::api_path(Kind::Exchange, &q.league, opts.poe2), body.to_string()))?;
-                let data: Value = answer.json()?;
-                site_error(&data)?;
+                let req = Request::post(opts.host(), poe2::api_path(Kind::Exchange, &q.league, opts.poe2), body.to_string());
+                let data = self.ask_site(Policy::Exchange, req, cancel, again, || {}).map_err(|e| if e == CANCELLED { bulk::STALE.into() } else { e })?;
                 let data = Arc::new(data);
                 lock(&self.bulks).set(key, data.clone(), self.clock.now());
                 data
@@ -377,6 +363,7 @@ impl Client {
             transport,
             clock,
             options: RwLock::new(options),
+            patience: Mutex::default(),
             search: Mutex::default(),
             exchange: Mutex::default(),
             fetch: Mutex::default(),
@@ -428,13 +415,13 @@ impl Client {
     }
 
     /// Runs `work` with this client on a thread of its own.
-    pub(crate) fn job<T: Send + 'static>(&self, work: impl FnOnce(&Inner, &Cancel) -> Result<T, String> + Send + 'static) -> Job<T> {
+    pub(crate) fn job<T: Send + 'static>(&self, work: impl FnOnce(&Arc<Inner>, &Cancel) -> Result<T, String> + Send + 'static) -> Job<T> {
         let inner = self.0.clone();
         Job::spawn(move |cancel| work(&inner, cancel))
     }
 
     pub fn search(&self, s: Search) -> Job<Arc<SearchResult>> {
-        self.job(move |c, cancel| c.search(&s, cancel))
+        self.job(move |c, cancel| c.search(&s, cancel, None))
     }
 
     /// Ten listing ids at most.
@@ -445,7 +432,17 @@ impl Client {
     /// One answer for each currency in `q.have`, in that order. Dropping the
     /// job before its turn comes sends nothing.
     pub fn bulk(&self, q: BulkQuery, wait: bool) -> Job<Vec<Option<BulkSearch>>> {
-        self.job(move |c, cancel| c.bulk(&q, wait, cancel))
+        self.job(move |c, cancel| c.bulk(&q, wait, cancel, None))
+    }
+    /// The same, where the player can ask once more while it waits.
+    pub fn bulk_asked(&self, q: BulkQuery, again: AskAgain) -> Job<Vec<Option<BulkSearch>>> {
+        self.job(move |c, cancel| c.bulk(&q, false, cancel, Some(&again)))
+    }
+    /// Fails, naming the wait, while a search and its first listings would have to queue.
+    pub fn may_search(&self) -> Result<(), String> { self.0.prevent_queue(&[Policy::Search, Policy::Fetch]) }
+    /// How long the trade site gets, for tests and pictures.
+    pub fn set_patience(&self, patience: Patience) {
+        *lock(&self.0.patience) = patience;
     }
 
     pub fn leagues(&self) -> Job<Vec<League>> {

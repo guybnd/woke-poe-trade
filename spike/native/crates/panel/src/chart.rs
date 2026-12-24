@@ -1,6 +1,7 @@
 //! The price history chart under the item's name: a view for each stretch of
 //! time, last league's line on the same league days, and a price at the mouse.
 use super::files::PATCHES;
+use super::saved_day::{Ask, SavedPrices};
 use super::ninja::{About, CARD_WELL, Kept, NINJA_BLUE, dot, line_and_fill, ninja_face, segments, stroke};
 use gpui::{Bounds, Context, Div, MouseMoveEvent, Pixels, SharedString, Window, anchored, canvas, deferred, div, point, prelude::*, px};
 use std::cell::Cell;
@@ -149,6 +150,9 @@ pub struct Chart {
     /// poe.ninja was asked for this league's line.
     asked: bool,
     loading: bool,
+    /// The app's own prices, and which item's last 24 hours were asked of them.
+    saved: Option<SavedPrices>,
+    day_of: Option<String>,
     /// Where the mouse is, along the 400.
     mouse: Option<f32>,
     /// The window's.
@@ -168,7 +172,7 @@ struct Pointed {
 impl Chart {
     pub fn new(about: About, history: History, kept: Kept, _: &mut Context<Self>) -> Self {
         Chart {
-            about, history, kept, open: false, picked: None, league: vec![], last: None, asked: false, loading: false, mouse: None, width: super::WIDTH,
+            about, history, kept, open: false, picked: None, league: vec![], last: None, asked: false, loading: false, saved: None, day_of: None, mouse: None, width: super::WIDTH,
             at: Rc::default(), local: Local(local_offset()),
         }
     }
@@ -179,9 +183,15 @@ impl Chart {
     pub fn is_open(&self) -> bool {
         self.open
     }
+    /// Where the 24h view comes from.
+    pub fn set_saved(&mut self, saved: Option<SavedPrices>, cx: &mut Context<Self>) {
+        self.saved = saved;
+        self.load_day(cx);
+    }
     pub fn set_open(&mut self, open: bool, cx: &mut Context<Self>) {
         (self.open, self.mouse) = (open, None);
         if open { PATCHES.want(cx, |_, _| ()) }
+        self.load_day(cx);
         self.load(cx);
         cx.notify();
     }
@@ -189,11 +199,18 @@ impl Chart {
         self.kept = kept;
         cx.notify();
     }
+    /// This search's own checks.
+    pub fn set_mine(&mut self, mine: Vec<Point>, cx: &mut Context<Self>) {
+        if self.kept.mine.is_empty() && mine.is_empty() { return }
+        self.kept.mine = mine;
+        cx.notify();
+    }
     pub fn set_unit(&mut self, unit: woke_net::prices::units::PriceUnit, cx: &mut Context<Self>) {
         self.about.unit = unit;
         cx.notify();
     }
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        self.load_day(cx);
         self.load(cx);
         cx.notify();
     }
@@ -239,6 +256,28 @@ impl Chart {
         let can = self.ranges();
         self.picked.filter(|p| can.contains(p))
             .or_else(|| ChartRange::for_league_age(self.about.league_start, self.now()).opening(&can)).unwrap_or(ChartRange::Mine)
+    }
+
+    /// Reads the last 24 hours of saved prices, once an item, when the chart is open.
+    fn load_day(&mut self, cx: &mut Context<Self>) {
+        let Some(saved) = self.saved.clone().filter(|_| self.open) else { return };
+        let ask = self.about.near().and_then(|f| Ask::new(&self.about, &f, 13, true));
+        let of = ask.as_ref().map(Ask::of);
+        if of == self.day_of { return }
+        self.day_of = of.clone();
+        self.kept.day = vec![];
+        let Some(ask) = ask else { return };
+        let read = cx.background_spawn(async move { ask.line(&saved) });
+        cx.spawn(async move |this, cx| {
+            let line = read.await;
+            let _ = this.update(cx, |this, cx| {
+                if this.day_of != of { return }
+                match line { Some(line) => this.kept.day = line, None => this.day_of = None }
+                // The view it opens on can be another one now.
+                this.load(cx);
+                cx.notify();
+            });
+        }).detach();
     }
 
     /// Asks poe.ninja for the league's line, once, when that view is on screen.

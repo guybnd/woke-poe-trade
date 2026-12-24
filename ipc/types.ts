@@ -192,6 +192,8 @@ type IpcItemText =
     focusOverlay: boolean
     // woke: asked for from inside the overlay, so it wants live listings.
     live?: boolean
+    // woke: the listing of yours it is for (Net worth's Reprice), for the native price check.
+    listing?: string
     // woke: how long after the key press this was sent; the window's fade-in ends in time for it.
     pressedMs?: number
   }>

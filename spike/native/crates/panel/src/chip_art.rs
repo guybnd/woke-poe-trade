@@ -1,12 +1,15 @@
 //! The pictures on the tiles' chips: a rune line's rune and a granted skill's icon.
 use super::Panel;
-use gpui::{AnyElement, Context, div, prelude::*, px};
+use super::by_name::name_tip;
+use gpui::{AnyElement, Bounds, Context, Pixels, anchored, deferred, div, point, prelude::*, px};
+use std::cell::Cell;
+use std::rc::Rc;
 use woke_price::RowId;
 use woke_price::actions::runes;
 use woke_price::look::tiles::{self, Chip};
 use woke_ui::art;
 use woke_ui::theme::*;
-use woke_ui::widgets::{item_picture, picture};
+use woke_ui::widgets::{item_picture, picture, tip_frame};
 
 impl Panel {
     /// Reads the whole item list, so away from the window's thread.
@@ -24,8 +27,7 @@ impl Panel {
             let names = rows.iter().filter_map(|(id, line, _)| {
                 let mut from: Vec<&str> = Vec::new();
                 for l in lines.iter().filter(|l| l.stat_ref == *line) { if !from.contains(&&*l.rune) { from.push(&l.rune) } }
-                let more = if from.len() > 8 { format!(" and {} more", from.len() - 8) } else { String::new() };
-                (!from.is_empty()).then(|| (*id, format!("Given by {}{more}.", from[..from.len().min(8)].join(", "))))
+                (!from.is_empty()).then(|| (*id, from.into_iter().map(String::from).collect()))
             }).collect();
             (art, names)
         });
@@ -33,6 +35,41 @@ impl Panel {
             let found = read.await;
             let _ = this.update(cx, |this, cx| { (this.extras.rune_art, this.extras.rune_names) = found; cx.notify() });
         }).detach();
+    }
+
+    /// What a left out line's chip says, over the window: each rune that gives it has its own tooltip.
+    pub(crate) fn runes_card(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (id, at) = self.extras.runes_open.as_ref()?;
+        let names = self.extras.rune_names.get(id)?;
+        let full = tiles::chip(self.row(*id).filter(|r| r.not && !r.disabled)?).full;
+        let more = names.len().saturating_sub(8);
+        let mut given = div().flex().flex_wrap().gap_x(px(4.)).child("Given by");
+        for (i, n) in names.iter().take(8).enumerate() {
+            let last = i + 1 == names.len().min(8);
+            given = given.child(div().flex().child(div().id(("rune", i)).text_color(CURRENCY).child(n.clone()).tooltip(name_tip(&self.data, n.clone())))
+                .child(if !last { "," } else if more == 0 { "." } else { "" }));
+        }
+        let given = given.when(more > 0, |d| d.child(format!("and {more} more.")));
+        let b = at.get();
+        // It starts right under the chip, so the mouse can go from one to the other.
+        Some(deferred(anchored().position(point(b.origin.x, b.origin.y + b.size.height)).snap_to_window_with_margin(px(4.)).child(
+            div().id("runes-card").occlude().pt(px(2.)).on_hover(cx.listener(|this, on: &bool, _, cx| this.runes_hover(None, *on, cx)))
+                .child(tip_frame().max_w(px(360.)).flex().flex_col().child(full).child("Leaves out listings with this line from a rune or soul core.")
+                    .child(given).child("Click or Alt + Click to search with it again.")))).with_priority(5).into_any_element())
+    }
+    /// The mouse is on a left out chip (`on_chip`) or its card, or left it: a moment to cross over.
+    pub(crate) fn runes_hover(&mut self, on_chip: Option<(RowId, Rc<Cell<Bounds<Pixels>>>)>, on: bool, cx: &mut Context<Self>) {
+        if on {
+            self.extras.runes_shut = None;
+            if on_chip.is_some() { self.extras.runes_open = on_chip; cx.notify() }
+            return;
+        }
+        // The next chip was entered before this one was left.
+        if let Some((id, _)) = on_chip && self.extras.runes_open.as_ref().is_some_and(|(open, _)| *open != id) { return }
+        self.extras.runes_shut = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(std::time::Duration::from_millis(150)).await;
+            let _ = this.update(cx, |this, cx| { this.extras.runes_open = None; cx.notify() });
+        }));
     }
 
     pub(crate) fn chip_art(&self, id: RowId, chip: &Chip) -> Option<AnyElement> {
