@@ -210,6 +210,7 @@ P("Scan tooltips", "script", "both", "reads", "After a scan, move onto a mark, r
 P("Quick rescans", "script", "both", "reads", "Swap to the next scene while watching; then an unchanged one.", "New marks within about a second; no new read in the log for the unchanged one.")
 
 # Rows for what is still missing (24 Dec): how to see it once it's built.
+P("Small toolbar bits", "script", "both", "dock", "Steps 28 and 29 of PLAY-LATER.md: right-click an icon, dismiss it for this map, Ctrl + Z; right-click the grip, Up, Enter; Escape on its menu.", "The icon is in `dock where` again; Settings opens on Icon row; Escape shuts only the menu.", tail="undo-and-arrows")
 P("Small price check bits", "script", "both", "check", "Pick another currency on a check, close it, check the same item again; then after a restart.", "Picture: the picked currency is still there both times.", tail="kept-currency")
 P("Essence scan", "script", "1", "settings", "Settings › Essence scan.", "It says 40 MB.", tail="settings-words")
 P("App in a browser tab", "script", "both", "tools", "Log keys on, a tab open on this PC and one by the device link; type in Notepad; then start the app again.", "Neither tab nor `native-log.txt` has the keys, the app's own Settings › Debug does; after the start Log keys is off.", tail="log-keys")

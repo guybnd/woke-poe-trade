@@ -2333,6 +2333,21 @@
    "group": "b"
   },
   {
+   "id": "small-toolbar-bits/undo-and-arrows",
+   "row": "Small toolbar bits",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "dock",
+   "steps": "Steps 28 and 29 of PLAY-LATER.md: right-click an icon, dismiss it for this map, Ctrl + Z; right-click the grip, Up, Enter; Escape on its menu.",
+   "proof": "The icon is in `dock where` again; Settings opens on Icon row; Escape shuts only the menu.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
    "id": "small-price-check-bits/kept-currency",
    "row": "Small price check bits",
    "who": "script",
