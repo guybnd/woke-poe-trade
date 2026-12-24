@@ -102,15 +102,15 @@ impl Draw<'_> {
     fn card(&self, l: &Label, alert: f64, priced: bool) -> AnyElement {
         let r = &l.rated;
         let big = alert > 0. && r.total_chaos >= alert;
-        let row = |size: Pixels| div().flex().justify_between().items_center().gap(px(8.)).h(size * LINE_HEIGHT).text_size(size);
-        let head = div().flex().items_center().gap(px(8.)).h(MD * LINE_HEIGHT).child(self.verdict(r.verdict))
+        let row = |size: Pixels| div().flex().justify_between().items_center().gap(px(8.)).h(high(size)).text_size(size);
+        let head = div().flex().items_center().gap(px(8.)).h(high(MD)).child(self.verdict(r.verdict))
             .child(div().flex_1().text_size(px(12.)).line_height(px(16.)).text_color(DIM).children((big && r.verdict == Verdict::Open).then_some("worth opening")))
             .child(self.total(r).text_color(ACCENT).semibold());
         let rows = r.rows.iter().map(|x| row(MD)
             .child(div().when(x.flagged, |d| d.text_color(CORRUPT).semibold()).child(x.essence.short()))
             .child(self.price(x.chaos, MD).when(!x.flagged, |d| d.text_color(DIM))));
         let faint = |t: &'static str| div().text_color(FAINT).child(t);
-        let strip = r.estimate.as_ref().map(|e| div().flex().items_center().gap(px(5.)).py(px(3.)).mt(px(2.)).border_t_1().border_color(LINE_SOFT).h(SM * LINE_HEIGHT + px(7.)).text_size(SM)
+        let strip = r.estimate.as_ref().map(|e| div().flex().items_center().gap(px(5.)).py(px(3.)).mt(px(2.)).border_t_1().border_color(LINE_SOFT).h(high(SM) + px(7.)).text_size(SM)
             .child(faint("now")).child(self.price(Some(e.now), SM)).child(faint("→")).child(self.art("Vaal Orb")).child(faint("best")).child(self.price(Some(e.best), SM))
             .child(signed(self.rates, e.best_gain, SM, false).ml_auto().text_color(if e.best_gain >= 0. { UP } else { DOWN })));
         let specials = r.specials.iter().map(|x| row(SM)
@@ -122,7 +122,7 @@ impl Draw<'_> {
             .w(px(240.)).flex().flex_col().gap(px(2.)).px(px(9.)).py(px(7.))
             .when(r.verdict == Verdict::Corrupt, |d| d.border_color(faded(CORRUPT, 0.7))).when(big, |d| d.border_color(faded(UP, 0.6)))
             .child(head).children(rows).children(strip).children(specials)
-            .children((!priced).then(|| div().h(XS * LINE_HEIGHT).text_size(XS).text_color(FAINT).child("Waiting for poe.ninja prices.")))
+            .children((!priced).then(|| div().h(high(XS)).text_size(XS).text_color(FAINT).child("Waiting for poe.ninja prices.")))
             .child(self.places.note())
             .into_any_element()
     }
