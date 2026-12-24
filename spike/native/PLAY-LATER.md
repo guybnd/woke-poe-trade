@@ -119,7 +119,7 @@ notes) and every word on a card of the page's, each with `[x, y, width, height]`
 in the screen's own pixels. Click the middle of one. `got` says which keys the
 game had, and with `WOKE_CLICKS=1` its clicks too. Run all of it once a game.
 What's new, Loot filter, Regex library, Challenges and Toolkit are drawn by the
-app, so their words aren't in it: those need a place read off a picture.
+app: their buttons and lines are in `overlay where`, each by its name.
 
 | Step | Do | It passes when |
 | --- | --- | --- |
