@@ -192,11 +192,11 @@ impl Panel {
         cx.notify();
     }
 
-    /// Another of a Logbook's areas: the mods added by hand go along.
+    /// Another of the item's searches: the mods added by hand go along, except into Bulk, which has no rows to show them.
     pub(crate) fn switch_preset(&mut self, id: &'static str, cx: &mut Context<Self>) {
         if self.presets.active == id { return }
         let f = &self.preset().filters;
-        let (added, groups) = (f.added_mods.clone(), f.added_groups.clone());
+        let (added, groups) = if id == "filters.preset_bulk" { Default::default() } else { (f.added_mods.clone(), f.added_groups.clone()) };
         self.presets.active = id;
         let f = &mut self.preset_mut().filters;
         if !added.is_empty() { f.added_mods = added }
@@ -219,7 +219,7 @@ impl Panel {
     }
     pub(crate) fn price_as_base(&mut self, cx: &mut Context<Self>) {
         self.by_value = None;
-        self.edit(cx, |p| p.toggle_base());
+        if self.presets.active != "filters.preset_base_item" { self.edit(cx, |p| p.toggle_base()) }
         self.search(false, false, cx);
     }
     /// Tight on the mods that carry the price, loose on the rest.

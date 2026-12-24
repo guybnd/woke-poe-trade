@@ -31,7 +31,11 @@ impl Panel {
         let bare = self.on_strip() && self.stats().iter().all(|s| self.maps.owned.contains(&s.head().id));
         let unknown = self.has_unknown();
         let unread_unique = unknown && self.item.rarity == Some(woke_core::parser::item::ItemRarity::Unique);
-        if (self.stats().is_empty() && !unread_unique && (self.on_strip() || !self.can_add())) || bare { return div().into_any_element() }
+        let rowless = self.stats().is_empty() && self.on_strip() || bare;
+        if rowless && self.searches().len() > 1 {
+            return div().flex().items_center().min_h(px(32.)).pb(px(4.)).border_b_1().border_color(LINE).children(self.search_tabs(cx)).into_any_element()
+        }
+        if rowless || (self.stats().is_empty() && !unread_unique && !self.can_add() && self.searches().len() < 2) { return div().into_any_element() }
         let head = self.list_head(cx);
         if !self.list_open { return div().child(head).into_any_element() }
         let rows: Vec<FilterOrGroup> = self.stats().to_vec();
@@ -70,14 +74,14 @@ impl Panel {
         let hidden = l.hidden;
         let quiet = |d: gpui::Stateful<gpui::Div>| d.cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG));
         div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(4.)).min_h(px(32.)).pb(px(4.)).label(LG).border_b_1().border_color(LINE)
-            .children(self.area_strip(cx))
-            .child(quiet(div().id("all").flex().items_center().gap(px(5.)).text_size(px(12.75)))
+            .children(self.search_tabs(cx))
+            .when(!self.stats().is_empty(), |d| d.child(quiet(div().id("all").flex().items_center().gap(px(5.)).text_size(px(12.75)))
                 .when(!none, |d| d.text_color(FG))
                 .child(icon(glyph, px(12.)).when(none, |d| d.opacity(0.6))).child("All")
                 .tooltip(tip(if !none { "Untick every mod. Searches only when you press Search." } else { "Tick the mods back. Searches only when you press Search." }))
-                .on_click(cx.listener(|this, _, _, cx| { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) })))
+                .on_click(cx.listener(|this, _, _, cx| { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) }))))
             .child(div().id("fold").flex().items_center().gap(px(5.)).cursor_pointer().text_color(FG)
-                .child(if l.counted > 0 && self.areas().len() > 1 { format!("{} of {}", l.ticked, l.counted) } else if l.counted > 0 { format!("Mods {} of {}", l.ticked, l.counted) } else { "No mods".into() })
+                .child(if l.counted > 0 && self.searches().len() > 1 { format!("{} of {}", l.ticked, l.counted) } else if l.counted > 0 { format!("Mods {} of {}", l.ticked, l.counted) } else { "No mods".into() })
                 .child(icon(if self.list_open { '\u{f077}' } else { '\u{f078}' }, px(10.)).text_color(DIM))
                 .on_click(cx.listener(|this, _, _, cx| { this.list_open = !this.list_open; cx.notify() })))
             .when(self.list_open && !self.facts.sources.is_empty(), |d| d.child(quiet(div().id("details")).flex().items_center().gap(px(5.)).text_size(px(12.75))
@@ -173,18 +177,28 @@ impl Panel {
             .into_any_element()
     }
 
-    /// An Expedition Logbook's areas, I to III: an item's other presets aren't offered.
-    pub(crate) fn areas(&self) -> Vec<&'static str> { self.presets.presets.iter().map(|p| p.id).filter(|id| !id.starts_with("filters.")).collect() }
-    fn area_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let areas = self.areas();
-        (areas.len() > 1).then(|| strip(areas.into_iter().map(|id| segment(id, self.presets.active == id).on_click(cx.listener(move |this, _, _, cx| this.switch_preset(id, cx)))).collect()))
+    /// The item's searches: its mods, Base item on gear to craft on, Bulk on a
+    /// rare map, or an Expedition Logbook's areas, I to III.
+    pub(crate) fn searches(&self) -> Vec<&'static str> { self.presets.presets.iter().map(|p| p.id).collect() }
+    fn search_tabs(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let ids = self.searches();
+        (ids.len() > 1).then(|| strip(ids.into_iter().map(|id| {
+            let (word, help) = match id {
+                "filters.preset_pseudo" => ("Pseudo", "Search by its mods and totals"),
+                "filters.preset_base_item" => ("Base item", "Search it as a base to craft on: this base and item level"),
+                "filters.preset_bulk" => ("Bulk", "Search it as one of many: its kind and tier, not its mods"),
+                area => (area, ""),
+            };
+            segment(word, self.presets.active == id).when(!help.is_empty(), |d| d.tooltip(tip(help))).on_click(cx.listener(move |this, _, _, cx| this.switch_preset(id, cx)))
+        }).collect()))
     }
 
     /// Base, Any, Near, Top and By value for every ticked mod (PoE 1).
     fn roll_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.data.is_poe2() { return None }
         let stats = self.stats();
-        let base = !self.item.is_unidentified && woke_net::prices::lookup::is_valuable_base(&self.item);
+        // The Base item search is one already.
+        let base = self.presets.active != "filters.preset_base_item" && !self.item.is_unidentified && woke_net::prices::lookup::is_valuable_base(&self.item);
         if !base && !rolls::can_use_presets(stats) { return None }
         let by_value = self.is_by_value();
         let now = if self.facts.base || by_value { None } else { rolls::active(stats) };

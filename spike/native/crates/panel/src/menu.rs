@@ -117,7 +117,7 @@ impl Panel {
         match (what, id) {
             ("click" | "only" | "not", Some(id)) => self.click(id, keys, cx),
             ("menu", Some(id)) => self.open_menu(id, gpui::point(px(150.), px(230.)), cx),
-            ("area", _) => if let Some(id) = self.areas().into_iter().find(|id| *id == text) { self.switch_preset(id, cx) },
+            ("area", _) => if let Some(id) = self.searches().into_iter().find(|id| *id == text) { self.switch_preset(id, cx) },
             ("type", _) => self.type_added(text, false, window, cx),
             ("add", _) => self.type_added(text, true, window, cx),
             ("group", _) => self.group_step(text, cx),
