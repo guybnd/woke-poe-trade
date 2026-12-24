@@ -5,17 +5,17 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 | Group | Rows |
 |---|---|
 | a: needs no Windows test | 3 |
-| b: can be scripted | 109 |
+| b: can be scripted | 108 |
 | c: needs a person at the laptop | 6 |
-| d: needs the real game or Guy's sign-in | 11 |
+| d: needs the real game or Guy's sign-in | 12 |
 
 **a** (3): First-day prices, PoE 2 filter names, Not needed in native.
 
-**b** (109): Price check window, Price check size, League choice, League list, Private league, Price check settings, Price check switches, Listing texts, Trade allowance, Kept tooltips, Tooltips by name, Small price check bits, Trade site down, Search errors, 24 h prices, Your listed price, Magic item bases, Unidentified chip, Uniques by name, Craft button, Number tiles, Gem tooltips, Disenchant verdict, Filter step on uniques, Filter chip menu, poe.ninja card, Map and item strips, Jewel and ring pickers, Cluster jewels, Mageblood, Mod tiers, Save search, Unidentified uniques, Filter window, Filter editor, Filter editor keys, Alt + F card, Filter in Ctrl + Space, Your build in the filter, Small filter bits, Filter notices, Filter price refresh, Old price warning, Auto strictness, Area level, Filter in the game folder, Reload filter, Filter warnings, Filter settings page, Sound packs, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Stacked decks, Tool data, F5 and zoom in tools, App in a browser tab, Price alerts in Windows, Pop-ups with no tool open, Game log, Sessions, Trades, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, New league items, Screenshots, Ctrl + W, Tips and tours, Hovered item keys, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Mouse Back, Dock layout, Pins, Dock cards, Notes over the game, What's new, First-run help, All tools search, Dock size and theme, Wickerman icon, Filter dock icon, Cut-off names on the toolbar, Map mods off the screen, Build on the tree, Atlas tree, Scan tooltips, Quick rescans.
+**b** (108): Price check window, Price check size, League choice, League list, Private league, Price check settings, Price check switches, Listing texts, Trade allowance, Kept tooltips, Tooltips by name, Small price check bits, Trade site down, Search errors, 24 h prices, Your listed price, Magic item bases, Unidentified chip, Uniques by name, Craft button, Number tiles, Gem tooltips, Disenchant verdict, Filter step on uniques, Filter chip menu, poe.ninja card, Map and item strips, Jewel and ring pickers, Cluster jewels, Mageblood, Mod tiers, Save search, Unidentified uniques, Filter window, Filter editor, Filter editor keys, Alt + F card, Filter in Ctrl + Space, Small filter bits, Filter notices, Filter price refresh, Old price warning, Auto strictness, Area level, Filter in the game folder, Reload filter, Filter warnings, Filter settings page, Sound packs, Taking over your settings, Old settings files, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Stacked decks, Tool data, F5 and zoom in tools, App in a browser tab, Price alerts in Windows, Pop-ups with no tool open, Game log, Sessions, Trades, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, New league items, Screenshots, Ctrl + W, Tips and tours, Hovered item keys, Trade keys, Chat lines, Tool hotkeys, Taken key warning, Mouse Back, Dock layout, Pins, Dock cards, Notes over the game, What's new, First-run help, All tools search, Dock size and theme, Wickerman icon, Filter dock icon, Cut-off names on the toolbar, Map mods off the screen, Build on the tree, Atlas tree, Scan tooltips, Quick rescans.
 
 **c** (6): Path of Building files, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon.
 
-**d** (11): Travel and whispers, Sites in tools, Net worth, PoE 2 stash sync, Character sync, Sign-in, Hotkeys, Overlay on the game, Dock while playing, Essence scan, Expedition Solver.
+**d** (12): Travel and whispers, Your build in the filter, Sites in tools, Net worth, PoE 2 stash sync, Character sync, Sign-in, Hotkeys, Overlay on the game, Dock while playing, Essence scan, Expedition Solver.
 
 ## Run `test`
 
@@ -90,9 +90,11 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `filter-window` | Filter window | b | both | script | Alt + Shift + F; `drag` the title 200 px, the right edge, the bottom edge and the corner; Escape; open again; restart; open again. | Pictures: the same place and size after both; `front` true after Escape. | nothing |
 | `filter-editor` | Filter editor | b | both | script | Open; change one group's look, drag one currency to another step, add an own rule, move Strictness, Undo, Redo, Discard, Undo; switch profile and back. | Pictures after each; `<kept>/loot/poe1\|poe2/settings.json` and `history.json` hold what is on screen; in PoE 2 a right own rule isn't struck through. | nothing |
 | `filter-editor-keys` | Filter editor keys | b | both | script | With the editor open: arrow keys, Enter, Ctrl + Z, Ctrl + Y, Ctrl + F and `/`, as its help lists them. | One picture a key; `got` stays empty. | nothing |
+| `filter-editor-keys/undo-anywhere` | Filter editor keys | b | both | script | Change a step in the editor, click the dock so the keyboard is outside the editor, Ctrl + Z, Ctrl + Y. Then with a note's Undo on screen, Ctrl + Z. | `settings.json` goes back and forward again; with the note up it is the note's Undo that happens. | native-spike-look d43b3d020 merged |
+| `filter-editor-keys/undo-not-taken` | Filter editor keys | b | both | script | Editor up and a step changed: Ctrl + Z in the editor's own search box; in a tool's text box after typing `abc`; and with the overlay shut and the stand-in in front. | `settings.json` stays the same all three times; the boxes undo their own typing (`js` for the tool); the game got its Ctrl + Z (`got`). | native-spike-look d43b3d020 merged |
 | `alt-f-card` | Alt + F card | b | both | script | Copy a rare, Alt + F; press each button once; Go to rule; again with a low level item; `drag` its edge; Alt + F with no item. | Pictures: the card names the item's rule; Go to rule opens the editor at that tile; with no item it says to click into the game first. | nothing |
 | `filter-in-ctrl-space` | Filter in Ctrl + Space | b | both | script | Ctrl + Space, type `strict`, Enter; type a currency's name, use its filter line. | Picture of the rows; `settings.json` has the new step; the dock icon's picture shows it. | nothing |
-| `your-build-in-the-filter` | Your build in the filter | b | both | script | Give it the build folder `testing/fixtures/pob` (`pob-poe2`), pick a build, open Bases; press the button that puts other bases on Never, Undo. | Pictures: your bases marked; `settings.json` changes and goes back. | PoE 1's live passive points aren't built |
+| `your-build-in-the-filter` | Your build in the filter | d | both | script | Give it the build folder `testing/fixtures/pob` (`pob-poe2`), pick a build, open Bases; press the button that puts other bases on Never, Undo. | Pictures: your bases marked; `settings.json` changes and goes back. | nothing |
 | `small-filter-bits` | Small filter bits | b | both | script | With the editor open: a step's Show me, a code shared and read again, a group folded, search with no hit. | Pictures; the code read again gives the same `settings.json`. | nothing |
 | `filter-notices` | Filter notices | b | both | script | Start with a `loot/…/settings.json` made by an older version; change something and don't save, Escape. | Pictures of the dock icon's note: the change that waits, and its button does what it says. | nothing |
 | `filter-price-refresh` | Filter price refresh | b | both | script | Start with a made-up price older than an hour in the kept folder, wait a minute. | Log has no `loot filter:` error; the written filter in `<kept>/loot` has a newer time and moves the item whose price the made-up answer changed. | nothing |
@@ -180,7 +182,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `tool-data` | Tool data | b | both | script | Open every tool. | No page error, no failed request (`a.errors`, the debug port's network list), item pictures drawn. | nothing |
 | `path-of-building-files` | Path of Building files | c | both | script | The made-up home has `Documents/Path of Building/Builds` (`Path of Building (PoE2)`) with `testing/fixtures/pob`; open PoB builds, open one, then save that file from outside. | `js`: the builds are listed; the changed one is read again. | nothing |
 | `f5-and-zoom-in-tools` | F5 and zoom in tools | b | PoE 1 | script | Mouse over PoB builds, `down Ctrl`, `wheel 120` twice, `up Ctrl`. | `js`: `devicePixelRatio` and the tool's width are unchanged. Everything else of this row has passed. | nothing |
-| `sites-in-tools` | Sites in tools | d | both | script | Regex builder's poe.re, Labyrinth's picture (PoE 1), the wiki and trade site tabs: click in the site, then Escape, Ctrl + W and Shift + Space. | The debug port lists each site as a page of its own; picture: our window over it; each key works while the site has the keyboard. | native-spike-windows merged (cfda34c1a). Opens real public sites, not signed in |
+| `sites-in-tools` | Sites in tools | d | both | script | Regex builder's poe.re, Labyrinth's picture (PoE 1), the wiki and trade site tabs: click in the site, then Escape, Ctrl + W and Shift + Space. | The debug port lists each site as a page of its own; picture: our window over it; each key works while the site has the keyboard. | native-spike-windows merged (b51420967). Opens real public sites, not signed in |
 | `app-in-a-browser-tab` | App in a browser tab | b | both | script | Open the address Settings shows in a browser. | The page loads with the same settings; a change there shows in the app. | not built |
 | `market` | Market | b | both | script | Sort, search, star an item, open its graph. | `js`: the numbers of the made-up answers; the star is kept after a restart. | nothing |
 
@@ -240,7 +242,8 @@ One short session of Guy's, signed in, with the real game: about 20 minutes a ga
 | Id | Row | Group | Games | Who | Steps | What proves it | Needs first |
 |---|---|---|---|---|---|---|---|
 | `travel-and-whispers` | Travel and whispers | d | both | guy | Signed in, game open: check a cheap item, Whisper on one listing, Travel to one hideout. | One whisper in the game's chat; you arrive in the hideout. | nothing |
-| `sites-in-tools/signed-in` | Sites in tools | d | both | guy | Signed in: open the trade site in a tool. | It shows your account's name. | e0cc16d4e and native-spike-windows merged |
+| `your-build-in-the-filter/real-points` | Your build in the filter | d | PoE 1 | guy | Signed in, stash reader on, a build picked and your character's name in Campaign: read the character, then open the filter's Bases. | The set in use is the one for the passive points you really have, not the campaign's guess. Without a sign-in the script can only see the guess. | native-spike-look d43b3d020 merged |
+| `sites-in-tools/signed-in` | Sites in tools | d | both | guy | Signed in: open the trade site in a tool. | It shows your account's name. | native-spike-signin 7aa5a3e60 and native-spike-windows b51420967 merged |
 | `net-worth` | Net worth | d | both | guy | Signed in with the stash reader on: open Net worth, refresh one tab. | The total and tabs equal today's app at the same moment. | nothing |
 | `poe-2-stash-sync` | PoE 2 stash sync | d | PoE 2 | guy | Signed in, reader on: press Sync once. | Your tabs and their items are there; the count of calls stays under the limit. | nothing |
 | `character-sync` | Character sync | d | both | guy | Signed in: open Builds, pick your character. | Its level, gear and tree are the real ones. | nothing |
@@ -262,6 +265,14 @@ One short session of Guy's, signed in, with the real game: about 20 minutes a ga
 | `filter-warnings` | Filter warnings | b | both | script | Change the filter's file from outside; pick another filter in the made-up game settings. | Picture of each warning on the dock's icon. | switched off (`IN_GAME` in app/src/loot.rs) until Guy says yes |
 | `filter-settings-page` | Filter settings page | b | both | script | Pick another folder on Settings › Loot filter, turn reload on. | The next save goes there; `config.json` has it. | switched off (`IN_GAME` in app/src/loot.rs) until Guy says yes |
 | `sound-packs` | Sound packs | b | both | script | Install a sound pack. | Its files are in the made-up folder; the filter names them. | switched off (`IN_GAME` in app/src/loot.rs) until Guy says yes |
+
+## Run `win-tests`
+
+`cargo test --release -p woke-app` on the laptop, no window. Section 1 of TEST-ROUND.md runs it for the other Windows crates too.
+
+| Id | Row | Group | Games | Who | Steps | What proves it | Needs first |
+|---|---|---|---|---|---|---|---|
+| `your-build-in-the-filter/tests` | Your build in the filter | d | both | script | The two tests in app/src/overlay/loot_ties.rs: `each_game_has_its_own_folder`, `the_build_in_use`. | Both pass. They are in woke-app, whose tests don't run on the devbox. | native-spike-look d43b3d020 merged |
 
 ## Run `guy-pob`
 

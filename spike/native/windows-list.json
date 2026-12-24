@@ -12,6 +12,7 @@
   "dock": "Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_NATIVE_KEPT` (the app's own), both full paths, new for each run; the app stops with code 78 without them. One start a game with `drive.mjs`, overlay shut, stand-in in front; steps of `PLAY-LATER.md`. The icons are native: places to click come from the first picture.",
   "install": "`packaging/try.sh`, then `try-all.exe .`, without the two variables. It is the stand-in app under the test app's own id: its folder, shortcuts and registry entries have names of their own beside the real ones, and it takes them away at the end. Check first that `test.json`'s id isn't a real one.",
   "guy": "One short session of Guy's, signed in, with the real game: about 20 minutes a game.",
+  "win-tests": "`cargo test --release -p woke-app` on the laptop, no window. Section 1 of TEST-ROUND.md runs it for the other Windows crates too.",
   "guy-pob": "By hand on the laptop, a normal start with its own data.",
   "eyes": "By hand on the laptop over the stand-in game, after the scripts."
  },
@@ -641,6 +642,34 @@
    "group": "b"
   },
   {
+   "id": "filter-editor-keys/undo-anywhere",
+   "row": "Filter editor keys",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "filter",
+   "steps": "Change a step in the editor, click the dock so the keyboard is outside the editor, Ctrl + Z, Ctrl + Y. Then with a note's Undo on screen, Ctrl + Z.",
+   "proof": "`settings.json` goes back and forward again; with the note up it is the note's Undo that happens.",
+   "needs": "native-spike-look d43b3d020 merged",
+   "group": "b"
+  },
+  {
+   "id": "filter-editor-keys/undo-not-taken",
+   "row": "Filter editor keys",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "filter",
+   "steps": "Editor up and a step changed: Ctrl + Z in the editor's own search box; in a tool's text box after typing `abc`; and with the overlay shut and the stand-in in front.",
+   "proof": "`settings.json` stays the same all three times; the boxes undo their own typing (`js` for the tool); the game got its Ctrl + Z (`got`).",
+   "needs": "native-spike-look d43b3d020 merged",
+   "group": "b"
+  },
+  {
    "id": "alt-f-card",
    "row": "Alt + F card",
    "who": "script",
@@ -679,8 +708,35 @@
    "run": "filter",
    "steps": "Give it the build folder `testing/fixtures/pob` (`pob-poe2`), pick a build, open Bases; press the button that puts other bases on Never, Undo.",
    "proof": "Pictures: your bases marked; `settings.json` changes and goes back.",
-   "needs": "PoE 1's live passive points aren't built",
-   "group": "b"
+   "needs": "",
+   "group": "d"
+  },
+  {
+   "id": "your-build-in-the-filter/tests",
+   "row": "Your build in the filter",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "win-tests",
+   "steps": "The two tests in app/src/overlay/loot_ties.rs: `each_game_has_its_own_folder`, `the_build_in_use`.",
+   "proof": "Both pass. They are in woke-app, whose tests don't run on the devbox.",
+   "needs": "native-spike-look d43b3d020 merged",
+   "group": "d"
+  },
+  {
+   "id": "your-build-in-the-filter/real-points",
+   "row": "Your build in the filter",
+   "who": "guy",
+   "games": [
+    1
+   ],
+   "run": "guy",
+   "steps": "Signed in, stash reader on, a build picked and your character's name in Campaign: read the character, then open the filter's Bases.",
+   "proof": "The set in use is the one for the passive points you really have, not the campaign's guess. Without a sign-in the script can only see the guess.",
+   "needs": "native-spike-look d43b3d020 merged",
+   "group": "d"
   },
   {
    "id": "small-filter-bits",
@@ -996,7 +1052,7 @@
    "run": "tools",
    "steps": "Regex builder's poe.re, Labyrinth's picture (PoE 1), the wiki and trade site tabs: click in the site, then Escape, Ctrl + W and Shift + Space.",
    "proof": "The debug port lists each site as a page of its own; picture: our window over it; each key works while the site has the keyboard.",
-   "needs": "native-spike-windows merged (cfda34c1a). Opens real public sites, not signed in",
+   "needs": "native-spike-windows merged (b51420967). Opens real public sites, not signed in",
    "group": "d"
   },
   {
@@ -1010,7 +1066,7 @@
    "run": "guy",
    "steps": "Signed in: open the trade site in a tool.",
    "proof": "It shows your account's name.",
-   "needs": "e0cc16d4e and native-spike-windows merged",
+   "needs": "native-spike-signin 7aa5a3e60 and native-spike-windows b51420967 merged",
    "group": "d"
   },
   {
