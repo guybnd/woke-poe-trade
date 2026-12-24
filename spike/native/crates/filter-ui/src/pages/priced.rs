@@ -10,10 +10,10 @@ use crate::names;
 use crate::nav::Focus;
 use crate::parts::bits::{NAME, NONE, STEP_CSS, css, empty, game_colour, ghost, icon_button, info, measured, text_width, toggle};
 use crate::parts::item::{name_tip, picture, section_picture};
-use crate::parts::label::{SIZE, label, text_px};
+use crate::parts::label::{SIZE, as_in_game, label, text_px};
 use crate::parts::style_editor::{Edits, Reach, StyleEditor, style_editor};
 use crate::parts::ruler::{RulerOpts, ruler};
-use crate::parts::section::{bar, card, count, header, name};
+use crate::parts::section::{bar, card, count, count_w, header, name};
 use crate::parts::slider::bias;
 use crate::parts::state_chip::{Choice, MODES, state_chip};
 use crate::parts::tick::tick;
@@ -245,9 +245,9 @@ impl Priced {
         div().flex().flex_none().items_center().gap(px(10.)).px(px(9.)).max_w(px(960.)).num(XS).text_color(FAINT)
             .child(div().flex_none().w(px(10.))).child(div().flex_none().w(px(18.))).child(div().w(px(NAME_W)).min_w(px(112.)).flex_shrink(1.))
             .child(div().flex_none().w(px(LADDER)).child(h("looks", '\u{f53f}', "Looks: the section's label on each step")))
-            .child(div().flex_none().w(px(67.)).flex().justify_end().child(h("shows", '\u{f06e}', "Shows: how many of its items can show")))
+            .child(div().flex_none().w(count_w()).flex().justify_end().child(h("shows", '\u{f06e}', "Shows: how many of its items can show")))
             .child(div().flex_1().min_w(px(64.)).child(h("by-step", '\u{f5fd}', "By step: its items on each step")))
-            .child(div().flex_none().w(px(MODE_W)).child(h("when", '\u{f1de}', "When they show: by price, always or hidden"))).into_any_element()
+            .child(div().flex_none().w(mode_w()).child(h("when", '\u{f1de}', "When they show: by price, always or hidden"))).into_any_element()
     }
 
     // ---- sections ----
@@ -280,7 +280,7 @@ impl Priced {
             .child(section_picture(f, s.icon, 18.))
             .child(div().relative().flex().flex_none().items_center().w(px(NAME_W)).min_w(px(112.)).min_h(px(22.)).flex_shrink(1.).overflow_hidden().child(name(s.name, s.edited).flex_1().min_w_0()).child(tools))
             .child(ladder).child(count(s.shown, s.all)).child(bar(&s.steps))
-            .child(if cat == Cat::Mapnormal { normal_maps("mode-mapnormal", &self.p, cx).flex_none().w(px(MODE_W)) } else { div().relative().child(crate::tour::mark("mode")).flex().flex_none().w(px(MODE_W)).child(state_chip(format!("mode-{}", cat.as_str()), s.name, Some(mode), &MODES, mode != cat.mode(), &self.p.popups, set)) });
+            .child(if cat == Cat::Mapnormal { normal_maps("mode-mapnormal", &self.p, cx).flex_none().w(mode_w()) } else { div().relative().child(crate::tour::mark("mode")).flex().flex_none().w(mode_w()).child(state_chip(format!("mode-{}", cat.as_str()), s.name, Some(mode), &MODES, mode != cat.mode(), &self.p.popups, set)) });
         let body = is_open.then(|| {
             let panel = self.panel.filter(|p| p.0 == cat).map(|p| match p.1 { Panel::Look => self.look_panel(s, window, cx), Panel::Steps => self.steps_panel(s, window, cx) });
             div().px(px(8.)).pb(px(6.)).flex().flex_col().children(panel).when(self.kind != Kind::Gold, |d| d.child(self.row_head(cx))).children(s.groups.iter().map(|g| self.group(s, g, window, cx)).collect::<Vec<_>>())
@@ -500,7 +500,7 @@ impl Priced {
         };
         let hidden = fallen.iter().filter(|x| x.hidden).count();
         fallen.retain(|x| self.ghosts || !x.hidden);
-        let size = |x: &Fallen, fit: f32| { let h = text_px(x.look.font_size.unwrap_or(SIZE), fit); ((text_width(&x.words, LABEL, h, window) + 18.).ceil(), (h * 1.35 + 4.).ceil()) };
+        let size = |x: &Fallen, fit: f32| { let h = text_px(x.look.font_size.unwrap_or(SIZE), fit); ((text_width(&x.words, LABEL, as_in_game(h), window) + 18.).ceil(), (h * 1.35 + 4.).ceil()) };
         let sizes: Vec<(f32, f32)> = fallen.iter_mut().map(|x| {
             // A label wider than the ground shrinks just enough, never cut.
             x.fit = pile::fit(size(x, 1.).0, width);
@@ -562,7 +562,8 @@ impl Priced {
 const TAG_H: f32 = 13.;
 const NAME_W: f32 = 224.;
 const LADDER: f32 = 90.;
-const MODE_W: f32 = 168.;
+/// Room for "By price estimate", also with a big "Text size".
+fn mode_w() -> gpui::Pixels { px(168.).max(woke_ui::look::tall(130.)) }
 const PRICE: f32 = 64.;
 const TAG: f32 = 42.;
 /// The item a row's picture is of: a gem band's gem, a map kind's map.

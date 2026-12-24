@@ -71,7 +71,7 @@ pub fn menu(popups: &Entity<Popups>, entries: Vec<Entry>) -> AnyElement {
         };
         let sign = if e.checked { Some('\u{f00c}') } else { e.sign };
         let (popups, act) = (popups.clone(), e.act.filter(|_| !e.off));
-        div().id(i).flex().flex_none().items_center().gap(px(9.)).h(px(28.)).pl(px(6.)).pr(px(8.)).rounded(px(2.)).border_1().border_color(NONE)
+        div().id(i).flex().flex_none().items_center().gap(px(9.)).h(woke_ui::look::row_height()).pl(px(6.)).pr(px(8.)).rounded(px(2.)).border_1().border_color(NONE)
             .when(e.off, |d| d.opacity(0.5)).when(!e.off, |d| d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT).border_color(ca(0xd9c08a, 0.6))))
             .child(div().flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).border_1()
                 .bg(if e.checked { ACCENT_SOFT } else { c(0x120e09) }).border_color(if e.checked { FRAME_HI } else { ca(0x6b5636, 0.55) }).text_color(if e.checked { GOLD_HI } else { GOLD })

@@ -12,7 +12,14 @@ use woke_signin::*;
 /// Windows' encryption can't run here. This only keeps the value out of plain sight.
 fn turned(b: &[u8]) -> Vec<u8> { b.iter().map(|b| b ^ 0x5a).collect() }
 pub const STAND_IN: Cipher = Cipher {
-    save: |file, secret| { std::fs::create_dir_all(file.parent().unwrap())?; std::fs::write(file, turned(secret.as_bytes())) },
+    save: |file, secret| {
+        let dir = file.parent().unwrap();
+        std::fs::create_dir_all(dir)?;
+        // A slow disk: until the test takes this away.
+        if dir.join("slow").exists() { std::fs::write(dir.join("writing"), "")? }
+        while dir.join("slow").exists() { std::thread::sleep(Duration::from_millis(1)) }
+        std::fs::write(file, turned(secret.as_bytes()))
+    },
     load: |file| String::from_utf8(turned(&std::fs::read(file).ok()?)).ok(),
     forget: |file| match std::fs::remove_file(file) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e), _ => Ok(()) },
     wipe: |dir| if dir.join("locked").exists() { Err(std::io::Error::other("in use")) } else { match std::fs::remove_dir_all(dir) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e), _ => Ok(()) } },

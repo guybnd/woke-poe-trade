@@ -32,6 +32,11 @@ use woke_net::http::{Request, Response, Transport};
 use woke_net::session::Account;
 use woke_background::Background;
 
+/// A sign-out that couldn't delete everything.
+pub const FINISHES_LATER: &str = "You're signed out, but a file of the login is still in use. The app deletes it at its next start.";
+/// Nor could it be written down for the next start.
+pub const NOT_DELETED: &str = "You're signed out for now, but the login couldn't be deleted from this PC. If the next start signs you in, sign out again.";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Status {
     Out,
@@ -70,6 +75,8 @@ pub enum Event {
     Changed,
     /// The sign-in window opened: the app's own, so having it in front puts nothing away.
     Window(isize),
+    /// Words for the player: something they asked for isn't done yet.
+    Note(&'static str),
     /// For the app's log. Never holds a login.
     Log(String),
 }
@@ -155,7 +162,7 @@ impl Attempt {
     }
 }
 
-struct Inner { parts: Parts, core: Mutex<Core>, wiped: Condvar, /** One question at a time; until when the site wants none. */ probe: Mutex<Option<Instant>>, followers: Mutex<Followers> }
+struct Inner { /** Held while `login.bin` is written or deleted, and taken before `core`: a window's thread may wait for that one, so it is never held for the disk. */ files: Mutex<()>, parts: Parts, core: Mutex<Core>, wiped: Condvar, /** One question at a time; until when the site wants none. */ probe: Mutex<Option<Instant>>, followers: Mutex<Followers> }
 
 /// Who is told what the login is, one after another on a thread of their own:
 /// two told at once could end with the older news.
@@ -170,11 +177,11 @@ impl Signin {
     /// Takes up the kept login. Asks the site nothing.
     pub fn new(parts: Parts) -> Signin {
         let core = Core { status: Status::Out, turn: 0, known: None, asked: None, offered: None, spare: None, flight: None, attempt: None, wiping: false };
-        let me = Signin(Arc::new(Inner { parts, core: Mutex::new(core), wiped: Condvar::new(), probe: Mutex::default(), followers: Mutex::default() }));
+        let me = Signin(Arc::new(Inner { files: Mutex::default(), parts, core: Mutex::new(core), wiped: Condvar::new(), probe: Mutex::default(), followers: Mutex::default() }));
         if me.0.parts.disk.is_unfinished() {
             lock(&me.0.core).wiping = true;
             let it = me.0.clone();
-            std::thread::spawn(move || { if let Err(e) = it.finish_forgetting() { it.log(format!("the last sign-out is still not finished: {e}")) } });
+            std::thread::spawn(move || { if let Err(e) = it.finish_forgetting() { it.unfinished(&e); } });
         } else {
             me.0.take_up(&mut lock(&me.0.core));
             if me.status() == Status::Out && me.0.parts.disk.has_file() { me.0.log("the kept login can't be read".into()) }
@@ -276,9 +283,10 @@ impl Signin {
             me.drop_login(&mut core);
             core.attempt.take()
         };
+        me.forget_file();
         if let Some(a) = attempt { a.stop() }
         me.hear(Event::Changed);
-        me.finish_forgetting().map_err(|e| format!("Signed out, but not all of the login could be deleted: {e}. The next start tries again."))
+        me.finish_forgetting().map_err(|e| me.unfinished(&e).to_string())
     }
 }
 
@@ -307,11 +315,14 @@ impl Inner {
     fn take_up(&self, core: &mut Core) {
         if let Some(kept) = self.parts.disk.load().and_then(Secret::new) { self.hold(core, &kept, None) }
     }
-    /// A login the site knows: held, and kept for the next start.
-    fn adopt(&self, core: &mut Core, login: &Secret, name: Option<String>) -> io::Result<()> {
-        self.hold(core, login, name);
-        self.parts.disk.save(login.expose())?;
-        self.parts.disk.end_forgetting()
+    /// Keeps a login just held for the next start. `turn` is its own: one that
+    /// was signed out or replaced since isn't written. A sign-out that comes
+    /// during the writing waits for it, and then deletes what it wrote.
+    fn keep(&self, turn: u64, login: &Secret) {
+        let _files = lock(&self.files);
+        if lock(&self.core).turn != turn { return }
+        let disk = &self.parts.disk;
+        if let Err(e) = disk.save(login.expose()).and_then(|_| disk.end_forgetting()) { self.log(format!("the login isn't kept: {e}")) }
     }
 
     // ---- signing out ----
@@ -320,8 +331,19 @@ impl Inner {
         core.turn += 1;
         (core.status, core.known, core.asked, core.offered, core.spare) = (Status::Out, None, None, None, None);
         self.give(None);
+    }
+    /// Quick, and first of all: from here on the next start doesn't take it up.
+    fn forget_file(&self) {
+        let _files = lock(&self.files);
         let disk = &self.parts.disk;
         if let Err(e) = disk.begin_forgetting().and(disk.forget()) { self.log(format!("signing out: {e}")) }
+    }
+    /// Tells the player, and gives the words.
+    fn unfinished(&self, e: &io::Error) -> &'static str {
+        let words = if self.parts.disk.is_unfinished() { FINISHES_LATER } else { NOT_DELETED };
+        self.log(format!("signing out isn't finished: {e}"));
+        self.hear(Event::Note(words));
+        words
     }
     /// The slow part; `wiping` is set by the caller.
     fn finish_forgetting(&self) -> io::Result<()> {
@@ -331,7 +353,8 @@ impl Inner {
         });
         let disk = &self.parts.disk;
         // Both, whatever the first one says.
-        let (file, folder) = (disk.forget(), disk.wipe());
+        let file = { let _files = lock(&self.files); disk.forget() };
+        let folder = disk.wipe();
         file.and(folder)?;
         disk.end_forgetting()
     }
@@ -404,7 +427,7 @@ impl Inner {
                 }
             }
         }
-        let (mut changed, mut trouble) = (false, None);
+        let (mut changed, mut adopted) = (false, None);
         let status = {
             let mut core = lock(&self.core);
             // Signed out or in again meanwhile: this is no news.
@@ -417,7 +440,10 @@ impl Inner {
                         if let Some(j) = self.parts.main.jar() { j.take_offer(); }
                         (core.status, core.known) = (Status::In(name), Some(Instant::now()));
                     }
-                    Account::In(name) => trouble = self.adopt(&mut core, &found, Some(name)).err(),
+                    Account::In(name) => {
+                        self.hold(&mut core, &found, Some(name));
+                        adopted = Some(core.turn);
+                    }
                     // It stays kept: should the site have been wrong, a later look finds it good again.
                     Account::Out => (core.status, core.known) = (Status::Expired, None),
                     Account::Unknown => {}
@@ -427,7 +453,7 @@ impl Inner {
             }
             core.status.clone()
         };
-        if let Some(e) = trouble { self.log(format!("the login isn't kept: {e}")) }
+        if let Some(turn) = adopted { self.keep(turn, &found) }
         if changed { self.hear(Event::Changed) }
         status
     }
@@ -491,8 +517,11 @@ impl Inner {
     /// The login that is there already, if the site knows it.
     fn already(&self) -> Option<String> {
         {
+            // Read with nothing held; one deleted meanwhile isn't taken up.
+            let before = { let core = lock(&self.core); (core.status == Status::Out && !core.wiping).then_some(core.turn) };
+            let kept = before.and_then(|_| self.parts.disk.load()).and_then(Secret::new);
             let mut core = lock(&self.core);
-            if core.status == Status::Out { self.take_up(&mut core) }
+            if let Some(kept) = kept.filter(|_| Some(core.turn) == before && !core.wiping) { self.hold(&mut core, &kept, None) }
             if let Status::In(name) = &core.status
                 && core.known.is_some_and(|at| at.elapsed() < self.parts.times.fresh)
             {
@@ -504,14 +533,14 @@ impl Inner {
 
     /// The player signed in, unless it was called off or they signed out since.
     fn welcome(&self, a: &Arc<Attempt>, login: &Secret, name: Option<String>, spare: Option<Secret>) -> bool {
-        let kept = {
+        let turn = {
             let mut core = lock(&self.core);
             if a.is_stopped() || !core.attempt.as_ref().is_some_and(|now| Arc::ptr_eq(now, a)) { return false }
-            let kept = self.adopt(&mut core, login, name);
+            self.hold(&mut core, login, name);
             core.spare = spare;
-            kept
+            core.turn
         };
-        if let Err(e) = kept { self.log(format!("the login isn't kept: {e}")) }
+        self.keep(turn, login);
         self.hear(Event::Changed);
         true
     }
@@ -546,8 +575,11 @@ impl Inner {
 
         let times = self.parts.times;
         let end = Instant::now() + times.patience;
-        /// The newest cookie the site hasn't given its word on.
-        struct Pending { login: Secret, tries: u32, next: Instant }
+        /// The cookies the site hasn't given its word on, the newest last. The
+        /// browser can hold two of the name (for the host and for the domain),
+        /// and only one of them is the player's: each is asked about.
+        struct Pending { logins: Vec<Secret>, tries: u32, next: Instant }
+        const MOST: usize = 4;
         let mut pending: Option<Pending> = None;
         let (mut account_opened, mut failure, mut closed) = (false, None, false);
         loop {
@@ -557,7 +589,7 @@ impl Inner {
                 Err(RecvTimeoutError::Timeout) => None,
                 Err(RecvTimeoutError::Disconnected) => return Ended::Closed,
             };
-            // All that came meanwhile: only the newest cookie matters.
+            // All that came meanwhile.
             while let Some(s) = next {
                 match s {
                     None => return Ended::Closed,
@@ -565,7 +597,14 @@ impl Inner {
                         self.hear(Event::Window(window));
                         if let Some(w) = &*lock(&a.window) { w.focus() }
                     }
-                    Some(Seen::Login(value)) => if let Some(login) = Secret::new(value) { pending = Some(Pending { login, tries: 0, next: Instant::now() }) },
+                    Some(Seen::Login(value)) => if let Some(login) = Secret::new(value) {
+                        let mut logins = pending.take().map_or(vec![], |p| p.logins);
+                        logins.retain(|l| *l != login);
+                        if logins.len() == MOST { logins.remove(0); }
+                        logins.push(login);
+                        // Asked anew: signing in can keep a visitor's cookie and change whose it is.
+                        pending = Some(Pending { logins, tries: 0, next: Instant::now() });
+                    },
                     Some(Seen::Account) => account_opened = true,
                     Some(Seen::Failed(e)) => failure = Some(e),
                     Some(Seen::Closed) => closed = true,
@@ -573,19 +612,25 @@ impl Inner {
                 next = seen.try_recv().ok();
             }
             if let Some(mut p) = pending.take_if(|p| closed || p.next <= Instant::now()) {
-                match self.find_out(p.login.clone()) {
-                    (Account::In(name), login, spare) => return if self.welcome(a, &login, Some(name.clone()), spare) { Ended::Done(name) } else { Ended::Closed },
-                    // A visitor's.
-                    (Account::Out, ..) => {}
-                    (Account::Unknown, ..) => {
-                        p.tries += 1;
-                        // The browser was let in, and only we can't hear whose it is.
-                        if account_opened && (closed || p.tries >= 3) {
-                            return if self.welcome(a, &p.login, None, None) { Ended::Unsure } else { Ended::Closed };
-                        }
-                        p.next = Instant::now() + times.again * p.tries.min(5);
-                        pending = Some(p);
+                let mut unsaid = vec![];
+                while let Some(login) = p.logins.pop() {
+                    if a.is_stopped() { return Ended::Closed }
+                    match self.find_out(login.clone()) {
+                        (Account::In(name), login, spare) => return if self.welcome(a, &login, Some(name.clone()), spare) { Ended::Done(name) } else { Ended::Closed },
+                        // A visitor's.
+                        (Account::Out, ..) => {}
+                        (Account::Unknown, ..) => unsaid.push(login),
                     }
+                }
+                p.tries += 1;
+                if let Some(login) = unsaid.first() {
+                    // The browser was let in, and only we can't hear whose it is.
+                    // Should it be the other one: that stays a spare.
+                    if account_opened && (closed || p.tries >= 3) {
+                        return if self.welcome(a, login, None, unsaid.get(1).cloned()) { Ended::Unsure } else { Ended::Closed };
+                    }
+                    unsaid.reverse();
+                    pending = Some(Pending { logins: unsaid, tries: p.tries, next: Instant::now() + times.again * p.tries.min(5) });
                 }
             }
             if closed { return failure.map_or(Ended::Closed, Ended::Failed) }
@@ -623,7 +668,7 @@ impl woke_background::Login for Signin {
         }
     }
     fn close(&self) { Signin::close(self) }
-    fn sign_out(&self) { if let Err(e) = Signin::sign_out(self) { self.0.log(e) } }
+    fn sign_out(&self) { let _ = Signin::sign_out(self); }
     fn is_good(&self) -> bool { Signin::is_good(self) }
     fn tell_again(&self) { self.0.wake() }
 }
