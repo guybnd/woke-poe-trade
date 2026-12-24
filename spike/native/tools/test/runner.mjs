@@ -6,6 +6,8 @@ import { sleep } from './session.mjs'
 
 /** Thrown by a part that can't get to what it tests. */
 export class NotReached extends Error {}
+/** Thrown when nothing more may be played: something runs that must not be disturbed. */
+export class Halt extends NotReached {}
 export const WORDS = ['PASS', 'FAIL', 'REFUSED', 'UNPROVEN', 'NOT REACHED', 'NOT WRITTEN']
 const key = (id, game) => `${id} poe${game}`
 
@@ -20,6 +22,8 @@ class Finds {
   }
   /** It ran, but this doesn't show that the thing works. */
   unproven (why) { this.why = why }
+  /** Nothing may be played after this. */
+  stop (why) { this.end = why }
 }
 
 /**
@@ -90,6 +94,7 @@ export async function play ({ areas, games, wanted, fresh, dir, ctx, earlier = [
       first = session.log.length
       rested = await limited('it', part.limit ?? 60000, () => part.run(session, finds, { ...ctx, game }))
     } catch (e) {
+      if (e instanceof Halt) run.stopped = e.message
       if (e instanceof NotReached) { r.result = 'NOT REACHED'; r.why = e.message } else finds.check(e.message, false)
     }
     await finds.shots
@@ -106,6 +111,7 @@ export async function play ({ areas, games, wanted, fresh, dir, ctx, earlier = [
       else if (finds.why) [r.result, r.why] = ['UNPROVEN', finds.why]
       else r.result = 'PASS'
     }
+    if (finds.end) run.stopped = finds.end
     if (session?.refused) {
       [r.result, r.why] = ['REFUSED', `the app stopped itself: ${session.refused}`]
       run.stopped = `a mistake in this script, not in the app: it was started without folders of the test's own for ${key(part.id, game)}.`
@@ -154,8 +160,9 @@ export function summary (run, all) {
   }
   const limits = done.filter((r, i) => r.proves?.not && done.findIndex(o => o.id === r.id) === i)
   if (limits.length) out.push("## What a PASS doesn't show", '', ...limits.map(r => `- ${r.id}: ${r.proves.not}`), '')
-  const none = [...new Set(of('NOT WRITTEN').map(r => r.id))]
-  if (none.length) out.push(`## Not written yet (${none.length})`, '', none.join(', '), '')
+  const none = of('NOT WRITTEN').filter((r, i, l) => l.findIndex(o => o.id === r.id) === i)
+  if (none.length) out.push(`## Not written yet (${none.length})`, '', ...none.map(r => `- ${r.id}${r.why ? `: ${r.why}` : ''}`), '')
+  if (run.byHand?.length) out.push(`## By hand, never by this script (${run.byHand.length})`, '', run.byHand.join(', '), '')
   return out.join('\n')
 }
 

@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
+import { STOPS } from './safe.mjs'
 
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -20,8 +21,8 @@ export class Session {
       this.log.push(`${((Date.now() - this.from) / 1000).toFixed(2).padStart(7)}  ${l}`)
       if (l.startsWith('## left ')) this.left = l.slice(8)
       // It ends with code 78, which only the program that started it sees: this line is the sign.
-      const no = /Stopped: a test would have used the real user's folders.*/.exec(l)
-      if (no) { this.refused = no[0]; this.child.stdin.end(); setTimeout(() => this.over || this.child.kill('SIGKILL'), 5000).unref() }
+      const no = l.indexOf(STOPS)
+      if (no >= 0) { this.refused = l.slice(no); this.child.stdin.end(); setTimeout(() => this.over || this.child.kill('SIGKILL'), 5000).unref() }
       for (const f of [...this.#hear]) f(l)
     }
     const all = [this.child.stdout, this.child.stderr].map(s => { const r = createInterface({ input: s }); r.on('line', line); return new Promise(resolve => r.on('close', resolve)) })
