@@ -1,6 +1,6 @@
 //! What a Nightmare Map is worth in each of the five maps it opens: profit bars,
 //! the fragment by map grid, and the Templar Vaults (today's NightmareStrip.vue).
-use super::Panel;
+use super::{BOSS_RUNS, Panel, tool_on};
 use super::maps::*;
 use super::ninja::{price_text, segments};
 use gpui::{AnyElement, Context, FontWeight, Render, SharedString, Window, div, prelude::*, px, relative};
@@ -71,7 +71,7 @@ impl Panel {
     }
 
     pub(crate) fn nightmare_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let f = self.maps.nightmare.clone().filter(|_| self.is_nightmare())?;
+        let f = self.maps.nightmare.clone().filter(|_| self.is_nightmare() && tool_on(BOSS_RUNS))?;
         let best = f.columns.first()?;
         let rates = self.parts.as_ref()?.about.rates();
         let (open, grid) = (self.kit.maps.is_open(NIGHTMARE, true), self.kit.maps.is_open(GRID, false));

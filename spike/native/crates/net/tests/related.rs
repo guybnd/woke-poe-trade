@@ -65,7 +65,7 @@ fn compare(game: Game, name: &str) {
     let (mut n, mut wrong) = (0, vec![]);
     for case in lines {
         let item = parse(&data, case["text"].as_str().unwrap()).unwrap();
-        let list = Ask { data: &data, item: &item, book: &book, rates, tips: &tips, no_full_stack: false }.list();
+        let list = Ask { data: &data, item: &item, book: &book, rates, tips: &tips, no_full_stack: false, has_vaults: true }.list();
         diff(case["id"].as_str().unwrap(), &case["list"], &shown(&list, &rates), &mut wrong);
         n += 1;
     }

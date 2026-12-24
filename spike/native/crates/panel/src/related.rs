@@ -150,7 +150,7 @@ impl Loaded {
     fn read(about: &About, no_full_stack: bool) -> Option<Loaded> {
         let (data, tips) = (&*about.data, read_tips(&about.data)?);
         let (book, rates) = (about.market.prices.book(), about.rates());
-        let list = Ask { data, item: &about.item, book: &book, rates, tips, no_full_stack }.list();
+        let list = Ask { data, item: &about.item, book: &book, rates, tips, no_full_stack, has_vaults: super::tool_on(super::BOSS_RUNS) }.list();
         let mut hovers = HashMap::new();
         let own = &about.item.info;
         let foul_name = format!("Foulborn {}", own.ref_name);

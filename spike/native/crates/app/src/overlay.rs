@@ -17,7 +17,7 @@ use crate::game_actions::{Lost, What, Who};
 use crate::lost_lines::{self, LostLines, Tell};
 use crate::{game_actions, loot, paths};
 use crate::host::{Host, Word};
-use crate::tools::{READY, SCANS, Tools, ToolsEvent};
+use crate::tools::{READY, Tools, ToolsEvent};
 use crate::web::{Web, WebEvent};
 use woke_pages::Said;
 use crate::platform::{self, Cmd, Event, Hold, Rect};
@@ -62,6 +62,8 @@ use woke_net::prices::units::PriceUnit;
 use woke_panel::ninja::{About, InstantCard, NinjaEvent, Span, instant_area, instant_place};
 use woke_core::parser::meta::ItemCategory;
 use woke_net::trade::leagues::Leagues;
+use woke_price::maps::{settings::MapMods, shared};
+use crate::map_mods::Kept;
 use woke_panel::{Edge, Escape, Kit, Market, Odd, Panel, PanelEvent, SignIn, Sources, UNSUPPORTED, View, is_retired};
 use woke_price::frame::Position;
 use woke_ui::look;
@@ -398,16 +400,15 @@ impl Overlay {
                 keys::FILTER_RULE => self.note("The game gave no item text for what is under the mouse.", window, cx),
                 _ => self.note("No item under the mouse. Hover over an item and try again.", window, cx),
             } }
-            Event::Trigger { target, .. } => match target.as_str() {
+            Event::Trigger { target, focus_overlay } => match target.as_str() {
                 keys::HIDE_ALL => self.hide_all(!self.hidden, cx),
                 keys::PRICE_PIN => self.pin_pressed(window, cx),
                 t if t.strip_prefix("woke-loot-filter:").is_some_and(|id| id.parse::<i64>().is_ok()) => self.open_loot_at(None, window, cx),
                 t if t.starts_with("woke-loot-filter:") => self.filter_key(t.rsplit(':').next().unwrap_or_default(), window, cx),
-                // A scan's key starts or stops it with the game in front: the page's (`action` below), not its window's.
-                t => match t.rsplit_once(':').and_then(|(kind, id)| Some((kind, id.parse().ok()?))).filter(|(kind, _)| READY.contains(kind) && !SCANS.contains(kind)) {
+                t => match keys::window_key(t, focus_overlay).filter(|(kind, _)| READY.contains(kind)) {
                     Some((_, id)) => self.toggle_tool(id, cx),
                     None if self.marks_key(t, cx) => {}
-                    None => if !game_actions::hand(game_actions::action(&target)) { self.other(&target, window, cx) },
+                    None => if !game_actions::hand(game_actions::action(&target, focus_overlay || self.active)) { self.other(&target, window, cx) },
                 },
             },
             Event::HideExclusive => if !self.pinned { self.close(cx) },
@@ -478,8 +479,40 @@ impl Overlay {
         let c = Choices::read(&self.settings.borrow().value, self.game == Game::Poe2);
         if let Some((m, _)) = &self.market { m.client.set_options(ClientOptions { api_latency_seconds: c.latency, account_name: c.account.clone(), ..m.client.options() }) }
         if let Some(b) = &self.books { b.kit.set_player(c); b.kit.choices.know(Ticks::read(&self.settings.borrow().value)); b.kit.set_unit(woke_choices::unit(&self.settings.borrow().value, self.game == Game::Poe2)) }
+        self.know_maps(cx);
         self.lend(cx);
         self.marks_know(cx);
+    }
+    /// Map mods' settings, for its strips, and which tools have a part in the check.
+    fn know_maps(&self, cx: &mut Context<Self>) {
+        let Some(b) = &self.books else { return };
+        let tell = self.host.teller();
+        b.kit.maps.on_change(move |was, now| { let _ = tell.unbounded_send(Word::MapMods(Box::new((was, now)))); });
+        let (on, kept, off) = {
+            let s = self.settings.borrow();
+            (s.module_on("map-mods"), shared::read(s.widget(shared::KIND)), woke_panel::TOOLS.into_iter().filter(|t| !s.module_on(t)).collect())
+        };
+        // Ratings an older version kept beside the settings: once, and only where these have none.
+        if on && !self.trial && let Some(old) = b.kit.maps.old() {
+            let was = kept.clone().unwrap_or_default();
+            let now = shared::bring(&was, &old, self.game == Game::Poe2);
+            if now != was { let _ = self.host.teller().unbounded_send(Word::MapMods(Box::new((was, now)))); }
+            b.kit.maps.brought();
+        }
+        let redraw = woke_panel::set_off(off);
+        if let Some(Shown::Window(Checked { view: View::Check(p), .. })) = self.open.as_ref().map(|o| &o.shown) {
+            p.clone().update(cx, |p, cx| { p.know_maps(on, kept.clone(), cx); if redraw { cx.notify() } });
+        }
+        b.kit.maps.know(on, kept);
+    }
+    /// A rating or the like from the price check: into the one set the Map mods page has too.
+    fn keep_maps(&mut self, was: &MapMods, now: &MapMods, cx: &mut Context<Self>) {
+        let kept = crate::map_mods::keep(&mut self.settings.borrow_mut(), was, now);
+        if matches!(kept, Kept::No) { return }
+        self.save_settings();
+        // New: its hotkeys go on.
+        if matches!(kept, Kept::SetUp) { self.apply_settings(cx) } else { self.know_maps(cx) }
+        self.tools.read(cx).told();
     }
     /// Always or Never from a mod's menu. Settings and today's pages have the same ones.
     fn keep_tick(&mut self, row: &woke_price::StatFilter, choice: Option<bool>, cx: &mut Context<Self>) {
@@ -669,6 +702,7 @@ impl Overlay {
             Word::Zones(lines) => { self.moved = true; self.zones(&lines, cx); self.play.icons.update(cx, |p, cx| p.log(&lines, cx)) }
             Word::Scan(said) => self.marks_heard(&said, cx),
             Word::Character(status) => self.loot_character(&status, cx),
+            Word::MapMods(c) => self.keep_maps(&c.0, &c.1, cx),
             Word::Log(line) => self.say(line),
         }
     }

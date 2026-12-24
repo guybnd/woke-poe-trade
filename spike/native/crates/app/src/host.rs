@@ -65,6 +65,8 @@ pub enum Word {
     /// Picked at the icon: today's page in a browser tab, or a link to it for another device.
     OpenTab,
     TabLink,
+    /// Something of Map mods' was set in the price check: its settings before, and now.
+    MapMods(Box<(woke_price::maps::settings::MapMods, woke_price::maps::settings::MapMods)>),
     Log(String),
 }
 
@@ -203,6 +205,8 @@ impl woke_setup::Desk for Ours {
 }
 
 impl Host {
+    /// For what else has news for the overlay.
+    pub fn teller(&self) -> UnboundedSender<Word> { self.tell.clone() }
     /// On the window's thread. Reads the app's own switches, one small file.
     /// `bring_over`: the first start takes a copy of what today's app saved.
     pub fn new(tell: UnboundedSender<Word>, bring_over: bool, offline: bool) -> Arc<Host> {

@@ -7559,6 +7559,7 @@ dependencies = [
  "webview2-com",
  "windows 0.62.2",
  "woke-net",
+ "woke-price",
  "woke-settings",
 ]
 
