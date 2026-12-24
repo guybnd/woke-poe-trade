@@ -378,6 +378,12 @@ impl Overlay {
         let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
         crate::tray::set(crate::tray::Now { found: self.found, key: text("overlayKey"), icon: text("appIcon") });
     }
+    /// The price check's hammer: with its key, as the player set it.
+    fn craft_help(&self) -> Option<SharedString> {
+        let s = self.settings.borrow();
+        let key = match &s.widget("woke-craft")["hotkey"] { serde_json::Value::Null if s.widget("woke-craft").is_null() => "Alt + C", k => k.as_str().unwrap_or("") };
+        s.widget_on("woke-craft").then(|| if key.is_empty() { "Craft this item: try currency on it".into() } else { format!("Craft this item: try currency on it ({key} on an item in game)").into() })
+    }
     fn pin_key(&self) -> Option<String> { self.settings.borrow().widget("price-check")["wokePinKey"].as_str().filter(|k| !k.is_empty()).map(Into::into) }
     fn docked(&mut self, e: &DockEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {
@@ -932,6 +938,7 @@ impl Overlay {
             PanelEvent::Leagues(act) => this.league_act(*act, cx),
             PanelEvent::TourOver => this.tour_over(),
             PanelEvent::Close => this.shut(cx),
+            PanelEvent::Craft { text, at } => this.craft(text, *at, cx),
             // `hear` has the window it needs.
             PanelEvent::Check(_) => {}
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
@@ -939,6 +946,14 @@ impl Overlay {
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
             PanelEvent::Chat { text, from } => { this.whisper = Some((from.clone(), text.clone())); platform::send(Cmd::Chat { text: text.clone(), idle: false }) }
         })
+    }
+
+    /// Craft on the checked item, as its own key's copy would open it. The tools don't show under a price check.
+    fn craft(&mut self, text: &str, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let at = ((f32::from(at.x) * self.scale) as i32, (f32::from(at.y) * self.scale) as i32);
+        if !game_actions::hand(game_actions::item("woke-craft-item", text, at, (0, 0), true, Instant::now())) { return self.say("no tools to open Craft in".into()) }
+        if !self.pinned { self.close(cx) }
+        platform::send(Cmd::OpenOverlay);
     }
 
     /// From the card to the window, with a search.

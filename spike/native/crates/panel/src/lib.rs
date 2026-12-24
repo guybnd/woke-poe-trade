@@ -6,6 +6,7 @@ pub mod by_name;
 mod cards;
 pub mod chart;
 mod chips;
+pub mod craft;
 mod details;
 pub mod frame;
 mod chip_art;
@@ -88,6 +89,8 @@ pub enum PanelEvent {
     Leagues(LeagueAct),
     /// The tour was ended by hand.
     TourOver,
+    /// Open Craft on this item's text.
+    Craft { text: String, at: Point<Pixels> },
 }
 
 /// What the mouse is doing while a button is held.
