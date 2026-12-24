@@ -30,15 +30,15 @@ def line(some):
     return " / ".join(str(n[s]) for s in STATES) + f" = {len(some)} [{own}]"
 
 def game(r): return " (PoE 1)" if r["PoE 2"] == "-" else " (PoE 2)" if r["PoE 1"] == "-" else ""
-def how(r): return next((k for k in ("yes", "partly", "fails") if r["Proven on Windows"].startswith(k)), "no")
+def how(r): return next((k for k in ("yes", "told", "partly", "fails") if r["Proven on Windows"].startswith(k)), "no")
 done = [r for r in rows if r["State"] == "done"]
-print(f"{len(done)} of {len(rows)} done. Proven on Windows: {sum(how(r) == 'yes' for r in rows)}, partly {sum(how(r) == 'partly' for r in rows)}, not tried {sum(how(r) == 'no' for r in rows)}, fails {sum(how(r) == 'fails' for r in rows)}")
+print(f"{len(done)} of {len(rows)} done. Proven on Windows: {sum(how(r) == 'yes' for r in rows)} by result files, {sum(how(r) == 'told' for r in rows)} more as reported, partly {sum(how(r) == 'partly' for r in rows)}, not tried {sum(how(r) == 'no' for r in rows)}, fails {sum(how(r) == 'fails' for r in rows)}")
 for name in LISTS:
     some = [r for r in rows if r["List"] == name]
     print(f"\n## {name} ({len(some)})")
     for r in some: print(f"- {r['Name']}{game(r)}: {r['Left']}. {r['Owner']}")
 print("\n# On Windows")
-for k, title in [("yes", "proven"), ("partly", "partly"), ("fails", "fails"), ("no", "not tried")]:
+for k, title in [("yes", "proven, by result files"), ("told", "proven as reported, no file yet"), ("partly", "partly"), ("fails", "fails"), ("no", "not tried")]:
     print(f"## {title}: " + ", ".join(r["Name"] + game(r) + ("" if r["State"] == "done" else "*") for r in rows if how(r) == k))
 print("* not done yet")
 
