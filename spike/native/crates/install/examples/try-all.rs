@@ -275,9 +275,11 @@ mod it {
         let bytes = std::fs::read(pc.setup("1.0.1")).unwrap();
         let cut = pc.from.join("damaged-setup.exe");
         let mut wrong = bytes.clone();
-        // One bit in the middle of the pack it carries.
+        // One bit of the program in the pack it carries. A file the PC has already is taken from there.
         let pack = std::fs::read(pc.from.join("1.0.1/woke-1.0.1.pack")).unwrap();
-        let some = &pack[pack.len() / 2..][..64];
+        let list = woke_install::pack::Manifest::at(&pc.from.join("1.0.1")).unwrap();
+        let app = list.files.iter().find(|f| f.path == list.exe).unwrap();
+        let some = &pack[(app.at + app.packed / 2) as usize..][..64];
         let at = wrong.windows(64).position(|w| w == some).expect("setup carries the pack as it is");
         wrong[at] ^= 1;
         std::fs::write(&cut, &wrong).unwrap();
