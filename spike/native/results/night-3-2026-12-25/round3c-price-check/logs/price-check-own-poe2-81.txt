@@ -1,0 +1,72 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 3796 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke check 2"
+   0.69    app: marks say {}
+   0.69    app: overlay where {"areas":[],"words":[]}
+   0.69    app: dock where {"areas":[],"words":[]}
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe2-81-87\user\Documents\My Games\Path of Exile
+   0.69    app: game: Woke check 2
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe2-81-87\user\Documents\My Games\Path of Exile 2
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.69    app: info [personal] stash reader on.
+   0.70    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.70    app: data: read in 7.4 ms
+   0.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,744]],["filters",[928,79,641,651]],["name",[928,79,201,36]],["corrupted",[929,141,106,34]],["rarity",[1046,141,134,34]],["num-4",[1406,80,162,23]],["word",[1418,78,30,27]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,203,53,31]],["fold",[993,200,144,36]],["details",[1149,203,137,31]],["armour",[930,260,542,45]],["chip-8",[1480,260,87,45]],["row-1",[930,326,637,87]],["tier-1",[936,339,30,27]],["text",[1169,335,153,29]],["compared-1",[1356,342,41,21]],["min-1",[1411,336,70,34]],["box min",[1411,337,70,31]],["max-1",[1484,336,70,34]],["box max",[1484,337,70,31]],["any-value-1",[1383,336,26,34]],["slider-1",[1020,384,324,13]],["Any",[1412,379,45,23]],["Near",[1457,379,51,23]],["Top",[1509,379,44,23]],["empty-3",[1472,444,89,22]],["row-5",[929,470,639,38]],["tier-5",[938,475,30,27]],["words-5",[1124,474,249,30]],["row-6",[929,508,639,38]],["tier-6",[938,513,30,27]],["words-6",[1166,512,165,30]],["empty-4",[1472,554,89,22]],["row-2",[930,584,637,87]],["tier-2",[936,597,30,27]],["text",[1121,593,249,29]],["min-2",[1411,594,70,34]],["box min",[1411,595,70,31]],["max-2",[1484,594,70,34]],["box max",[1484,595,70,31]],["any-value-2",[1383,594,26,34]],["slider-2",[1003,642,358,13]],["Any",[1412,637,45,23]],["Near",[1457,637,51,23]],["Top",[1509,637,44,23]],["add-0",[920,675,551,45]],["box Add a mod to search for…",[968,679,464,41]],["new-group",[1481,683,95,32]],["search",[929,743,118,37]],["bulk",[1055,743,134,37]],["trade",[1481,744,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1555,11,33,33]],["edge-right",[1602,13,7,796]],["edge-bottom",[900,814,697,7]],["corner",[1591,803,18,18]]],"words":[["Body Armour",[928,79,177,36]],["3",[1525,76,21,31]],["80",[1513,104,33,31]],["20",[1513,132,33,31]],["Armour: #",[1175,335,141,29]],["2959",[1411,337,70,31]],["",[1484,337,70,31]],["#% increased Armour",[1124,474,249,30]],["# to Armour",[1166,512,165,30]],["+# total to Strength ",[1127,593,237,29]],["31",[1411,595,70,31]],["",[1484,595,70,31]],["",[968,679,464,41]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   0.72    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.72    app: ready
+   0.73    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   1.18    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe2-81-87\user\Documents\My Games\Path of Exile 2
+   1.27    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe2-81-87\user\Documents\My Games\Path of Exile 2
+   1.58  did front true
+   2.29  did got 
+   2.29  did item 
+   2.35  did move 
+   2.35    app: hotkey Ctrl + D
+   2.37    app: check: copied 11.6 ms, built 15.0 ms
+   2.37    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["instant-name",[2269,783,183,38]],["instant-price",[2110,830,450,185]],["instant-graph",[2110,1030,450,173]],["24h",[2279,1039,59,37]],["3d",[2344,1039,46,37]],["7d",[2396,1039,46,37]],["instant-badge",[2257,1156,207,37]]],"words":[["price 14.05",[2110,830,450,185]]]}
+   2.38    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["instant-name",[1681,783,183,38]],["instant-price",[1522,830,502,185]],["instant-graph",[1522,1030,502,212]],["24h",[1691,1039,59,37]],["3d",[1756,1039,46,37]],["7d",[1808,1039,46,37]],["instant-change",[1740,1152,65,39]],["instant-badge",[1669,1195,207,37]]],"words":[["price 14.05",[1522,830,502,185]]]}
+   2.39    app: window kept up by: a price card, the open overlay
+   2.39    app: dock over the game: put away
+   2.39  did key 
+   2.41    app: steps: frame 15.7, render 15.7, painted 18.6, render 23.0, painted 24.0, frame 34.8, render 34.9, painted 35.4, frame 37.5, render 37.5, painted 37.8, frame 41.4, render 41.4, painted 41.8, frame 45.5, render 45.5, painted 45.8, frame 49.9, render 49.9, painted 50.2, frame 53.9, render 53.9, painted 54.2, frame 58.0, render 58.1, painted 58.3, frame 62.5
+   2.70    app: tools: none open, the browser window rests
+   2.71    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe2-81-87\user\Documents\My Games\Path of Exile 2
+   2.81  did click 
+   3.17  did move 
+   3.31  did move 
+   3.75    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["instant-name",[1681,783,183,38]],["instant-price",[1522,830,502,185]],["instant-graph",[1522,1030,502,212]],["24h",[1691,1039,59,37]],["3d",[1756,1039,46,37]],["7d",[1808,1039,46,37]],["instant-change",[1740,1152,65,39]],["instant-badge",[1669,1195,207,37]],["hint",[1776,1174,478,70]],["tip Change over the last 24 hours, from the prices this app saves about every 30 minutes",[1776,1174,478,70]]],"words":[["price 14.05",[1522,830,502,185]],["Change over the last 24 hours, from the prices this app saves about every 30 minutes",[1776,1174,478,70]]]}
+   4.12  did shot 0 0
+   4.12  did up 
+   4.12  did up 
+   4.12  did up 
+   4.12    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["instant-name",[1681,783,183,38]],["instant-price",[1522,830,502,185]],["instant-graph",[1522,1030,502,212]],["24h",[1691,1039,59,37]],["3d",[1756,1039,46,37]],["7d",[1808,1039,46,37]],["instant-change",[1740,1152,65,39]],["instant-badge",[1669,1195,207,37]]],"words":[["price 14.05",[1522,830,502,185]]]}
+   4.18  did move 
+   4.26    app: window kept up by: a price card, dock
+   4.26    app: window kept up by: dock
+   4.26    app: dock over the game: whats-new
+   4.26    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   4.30  did key 
+   4.54  did front true
+   4.61  did move 
+   4.61  did up 
+   4.61  did up 
+   4.61  did up 
+   4.61  did front true
+   4.62    app: window kept up by: the open overlay
+   4.62    app: dock over the game: put away
+   4.62    app: hotkey Shift + Space
+   4.62    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["grip",[11,548,79,33]],["row-grip",[1243,1325,22,40]]],"words":[]}
+   4.65  did key 
+   4.65  did front false
+   4.95  did front false
+   4.95    app: window kept up by: dock
+   4.95    app: dock over the game: whats-new
+   4.95    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   4.95    app: tools: none open, the browser window rests
+   4.99  did key 
+   4.99  did front true
+   5.05  did move 
+   5.05  did got 
+   5.05  did front true
+   5.37  ## left keys=[] clipboard=put back

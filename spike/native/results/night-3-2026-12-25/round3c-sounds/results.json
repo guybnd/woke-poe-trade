@@ -1,0 +1,2703 @@
+{
+ "build": "a7fe19634f0d",
+ "screen": "2560x1440 at 150 %",
+ "last": "20261225-042139",
+ "live": false,
+ "byHand": [
+  "travel-and-whispers",
+  "your-build-in-the-filter/real-points",
+  "path-of-building-files/open",
+  "sites-in-tools/signed-in",
+  "price-alerts-in-windows",
+  "work-with-no-tool-open/sound",
+  "net-worth",
+  "poe-2-stash-sync",
+  "character-sync",
+  "sign-in",
+  "game-as-admin",
+  "tray-icon",
+  "start-with-windows/login",
+  "taskbar-icon",
+  "hotkeys/real-game",
+  "overlay-on-the-game/real-game",
+  "dock-while-playing/real-game",
+  "essence-scan/real-game",
+  "expedition-solver/real-game"
+ ],
+ "started": "2026-12-24T17:44:19.254Z",
+ "ended": "2026-12-24T17:57:59.053Z",
+ "stopped": null,
+ "left": [],
+ "filters": "Loot filters in the real game folders: 1, unchanged.",
+ "results": [
+  {
+   "id": "guard-stops",
+   "game": 1,
+   "area": "guard",
+   "proves": {
+    "shows": "Started as a test without a made-up user's folder or one of its own, the app ends with code 78 at once, keeps nothing, and no real folder changed.",
+    "not": "Real folders given by name: only the unit tests of crates/home try those."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "WOKE_TEST_HOME missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 367 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 366 ms"
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 359 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 365 ms"
+    },
+    {
+     "name": "both missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 372 ms"
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 373 ms"
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, both missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 365 ms"
+    },
+    {
+     "name": "--test, both missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, both missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/guard-poe1-1.txt",
+   "seconds": 14.5
+  },
+  {
+   "id": "tool-sounds",
+   "game": 1,
+   "area": "sounds",
+   "proves": {
+    "shows": "A site is silent until it is clicked, and heard after.",
+    "not": "Measured as what the app's processes give to Windows, not at the speakers. The site is a page of this PC. The tools' own sounds: alert-sounds."
+   },
+   "result": "PASS",
+   "why": "5 of 5 passed",
+   "checks": [
+    {
+     "name": "try 1: a tool's sound is heard, with nothing clicked yet",
+     "ok": true,
+     "saw": "617 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 242 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 1: the site plays",
+     "ok": true,
+     "saw": "[\"up\",\"sound running\",\"sound running\"]"
+    },
+    {
+     "name": "try 1: but nobody hears it before a click",
+     "ok": true,
+     "saw": "0 of 1000"
+    },
+    {
+     "name": "try 1: and after a click it is heard",
+     "ok": true,
+     "saw": "213 ms, 50 of 1000"
+    },
+    {
+     "name": "try 1: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 2: a tool's sound is heard, with nothing clicked yet",
+     "ok": true,
+     "saw": "418 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 243 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 2: the site plays",
+     "ok": true,
+     "saw": "[\"up\",\"sound running\",\"sound running\"]"
+    },
+    {
+     "name": "try 2: but nobody hears it before a click",
+     "ok": true,
+     "saw": "0 of 1000"
+    },
+    {
+     "name": "try 2: and after a click it is heard",
+     "ok": true,
+     "saw": "218 ms, 50 of 1000"
+    },
+    {
+     "name": "try 2: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 3: a tool's sound is heard, with nothing clicked yet",
+     "ok": true,
+     "saw": "417 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 240 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 3: the site plays",
+     "ok": true,
+     "saw": "[\"up\",\"sound running\",\"sound running\"]"
+    },
+    {
+     "name": "try 3: but nobody hears it before a click",
+     "ok": true,
+     "saw": "0 of 1000"
+    },
+    {
+     "name": "try 3: and after a click it is heard",
+     "ok": true,
+     "saw": "215 ms, 50 of 1000"
+    },
+    {
+     "name": "try 3: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 4: a tool's sound is heard, with nothing clicked yet",
+     "ok": true,
+     "saw": "414 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 239 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 4: the site plays",
+     "ok": true,
+     "saw": "[\"up\",\"sound running\",\"sound running\"]"
+    },
+    {
+     "name": "try 4: but nobody hears it before a click",
+     "ok": true,
+     "saw": "0 of 1000"
+    },
+    {
+     "name": "try 4: and after a click it is heard",
+     "ok": true,
+     "saw": "211 ms, 50 of 1000"
+    },
+    {
+     "name": "try 4: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 5: a tool's sound is heard, with nothing clicked yet",
+     "ok": true,
+     "saw": "426 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 273 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 5: the site plays",
+     "ok": true,
+     "saw": "[\"up\",\"sound running\",\"sound running\"]"
+    },
+    {
+     "name": "try 5: but nobody hears it before a click",
+     "ok": true,
+     "saw": "0 of 1000"
+    },
+    {
+     "name": "try 5: and after a click it is heard",
+     "ok": true,
+     "saw": "218 ms, 50 of 1000"
+    },
+    {
+     "name": "try 5: the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "old": 0,
+   "tries": [
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a tool's sound is heard, with nothing clicked yet",
+       "ok": true,
+       "saw": "617 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 242 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the site plays",
+       "ok": true,
+       "saw": "[\"up\",\"sound running\",\"sound running\"]"
+      },
+      {
+       "name": "but nobody hears it before a click",
+       "ok": true,
+       "saw": "0 of 1000"
+      },
+      {
+       "name": "and after a click it is heard",
+       "ok": true,
+       "saw": "213 ms, 50 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/sounds-poe1-2.txt",
+     "seconds": 16.8,
+     "fresh": "the game is not in front"
+    },
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a tool's sound is heard, with nothing clicked yet",
+       "ok": true,
+       "saw": "418 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 243 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the site plays",
+       "ok": true,
+       "saw": "[\"up\",\"sound running\",\"sound running\"]"
+      },
+      {
+       "name": "but nobody hears it before a click",
+       "ok": true,
+       "saw": "0 of 1000"
+      },
+      {
+       "name": "and after a click it is heard",
+       "ok": true,
+       "saw": "218 ms, 50 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/sounds-poe1-3.txt",
+     "seconds": 16.6,
+     "fresh": "the game is not in front"
+    },
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a tool's sound is heard, with nothing clicked yet",
+       "ok": true,
+       "saw": "417 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 240 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the site plays",
+       "ok": true,
+       "saw": "[\"up\",\"sound running\",\"sound running\"]"
+      },
+      {
+       "name": "but nobody hears it before a click",
+       "ok": true,
+       "saw": "0 of 1000"
+      },
+      {
+       "name": "and after a click it is heard",
+       "ok": true,
+       "saw": "215 ms, 50 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/sounds-poe1-4.txt",
+     "seconds": 16.5,
+     "fresh": "the game is not in front"
+    },
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a tool's sound is heard, with nothing clicked yet",
+       "ok": true,
+       "saw": "414 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 239 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the site plays",
+       "ok": true,
+       "saw": "[\"up\",\"sound running\",\"sound running\"]"
+      },
+      {
+       "name": "but nobody hears it before a click",
+       "ok": true,
+       "saw": "0 of 1000"
+      },
+      {
+       "name": "and after a click it is heard",
+       "ok": true,
+       "saw": "211 ms, 50 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/sounds-poe1-5.txt",
+     "seconds": 16.5,
+     "fresh": "the game is not in front"
+    },
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a tool's sound is heard, with nothing clicked yet",
+       "ok": true,
+       "saw": "426 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 273 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the site plays",
+       "ok": true,
+       "saw": "[\"up\",\"sound running\",\"sound running\"]"
+      },
+      {
+       "name": "but nobody hears it before a click",
+       "ok": true,
+       "saw": "0 of 1000"
+      },
+      {
+       "name": "and after a click it is heard",
+       "ok": true,
+       "saw": "218 ms, 50 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/sounds-poe1-6.txt",
+     "seconds": 16.5,
+     "fresh": "the game is not in front"
+    }
+   ],
+   "seconds": 82.9,
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/sounds-poe1-2.txt, logs/sounds-poe1-3.txt, logs/sounds-poe1-4.txt, logs/sounds-poe1-5.txt, logs/sounds-poe1-6.txt"
+  },
+  {
+   "id": "alert-sounds",
+   "game": 1,
+   "area": "alarms",
+   "proves": {
+    "shows": "The real alert of a whisper is heard within 5 s, once: on a fresh start, again after a pause, and with the tools' page at rest.",
+    "not": "What the app gives to Windows, not the speakers. A live search needs the real site, so its sound is on no script; it is played by the same code."
+   },
+   "result": "NOT REACHED",
+   "why": "0 of 5 passed; try 1: the tools' page never went to rest",
+   "checks": [
+    {
+     "name": "try 1: the first after the start: heard",
+     "ok": true,
+     "saw": "after 425 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 244 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 1: the first after the start: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 244 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 1: after a pause: heard",
+     "ok": true,
+     "saw": "after 420 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 167 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 1: after a pause: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 167 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 2: the first after the start: heard",
+     "ok": true,
+     "saw": "after 625 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 254 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 2: the first after the start: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 254 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 2: after a pause: heard",
+     "ok": true,
+     "saw": "after 409 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 172 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 2: after a pause: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 172 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 3: the first after the start: heard",
+     "ok": true,
+     "saw": "after 614 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 239 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 3: the first after the start: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 239 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 3: after a pause: heard",
+     "ok": true,
+     "saw": "after 421 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 179 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 3: after a pause: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 179 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 4: the first after the start: heard",
+     "ok": true,
+     "saw": "after 618 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 239 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 4: the first after the start: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 239 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 4: after a pause: heard",
+     "ok": true,
+     "saw": "after 429 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 4: after a pause: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 5: the first after the start: heard",
+     "ok": true,
+     "saw": "after 610 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 241 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 5: the first after the start: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 241 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 5: after a pause: heard",
+     "ok": true,
+     "saw": "after 405 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 5: after a pause: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+    }
+   ],
+   "old": 0,
+   "tries": [
+    {
+     "result": "NOT REACHED",
+     "why": "the tools' page never went to rest",
+     "checks": [
+      {
+       "name": "the first after the start: heard",
+       "ok": true,
+       "saw": "after 425 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 244 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the first after the start: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 244 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: heard",
+       "ok": true,
+       "saw": "after 420 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 167 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 167 ms, 1 notes, now closed at 0.43 s\"]"
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe1-7.txt",
+     "seconds": 34.3
+    },
+    {
+     "result": "NOT REACHED",
+     "why": "the tools' page never went to rest",
+     "checks": [
+      {
+       "name": "the first after the start: heard",
+       "ok": true,
+       "saw": "after 625 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 254 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the first after the start: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 254 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: heard",
+       "ok": true,
+       "saw": "after 409 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 172 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 172 ms, 1 notes, now closed at 0.43 s\"]"
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe1-8.txt",
+     "seconds": 34.5
+    },
+    {
+     "result": "NOT REACHED",
+     "why": "the tools' page never went to rest",
+     "checks": [
+      {
+       "name": "the first after the start: heard",
+       "ok": true,
+       "saw": "after 614 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 239 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the first after the start: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 239 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: heard",
+       "ok": true,
+       "saw": "after 421 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 179 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 179 ms, 1 notes, now closed at 0.43 s\"]"
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe1-9.txt",
+     "seconds": 34.5
+    },
+    {
+     "result": "NOT REACHED",
+     "why": "the tools' page never went to rest",
+     "checks": [
+      {
+       "name": "the first after the start: heard",
+       "ok": true,
+       "saw": "after 618 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 239 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the first after the start: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 239 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: heard",
+       "ok": true,
+       "saw": "after 429 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe1-10.txt",
+     "seconds": 34.5
+    },
+    {
+     "result": "NOT REACHED",
+     "why": "the tools' page never went to rest",
+     "checks": [
+      {
+       "name": "the first after the start: heard",
+       "ok": true,
+       "saw": "after 610 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 241 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the first after the start: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 241 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: heard",
+       "ok": true,
+       "saw": "after 405 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe1-11.txt",
+     "seconds": 34.5
+    }
+   ],
+   "seconds": 172.3,
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/alarms-poe1-7.txt, logs/alarms-poe1-8.txt, logs/alarms-poe1-9.txt, logs/alarms-poe1-10.txt, logs/alarms-poe1-11.txt"
+  },
+  {
+   "id": "alert-while-loading",
+   "game": 1,
+   "area": "alarms",
+   "proves": {
+    "shows": "A whisper written while the tools' page loads anew is heard once it is up, once, and the toolbar shows it.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "0 of 5 passed; try 1: the page loaded anew",
+   "checks": [
+    {
+     "name": "try 1: the page loaded anew",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "try 1: it is heard",
+     "ok": true,
+     "saw": "636 ms, 119 of 1000"
+    },
+    {
+     "name": "try 1: the toolbar shows it",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, button 1, button 2"
+    },
+    {
+     "name": "try 1: and no second time",
+     "ok": true,
+     "saw": "null ms, 0 of 1000"
+    },
+    {
+     "name": "try 1: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 2: the page loaded anew",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "try 2: it is heard",
+     "ok": true,
+     "saw": "413 ms, 119 of 1000"
+    },
+    {
+     "name": "try 2: the toolbar shows it",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, button 1, button 2"
+    },
+    {
+     "name": "try 2: and no second time",
+     "ok": true,
+     "saw": "null ms, 0 of 1000"
+    },
+    {
+     "name": "try 2: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 3: the page loaded anew",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "try 3: it is heard",
+     "ok": true,
+     "saw": "409 ms, 119 of 1000"
+    },
+    {
+     "name": "try 3: the toolbar shows it",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, button 1, button 2"
+    },
+    {
+     "name": "try 3: and no second time",
+     "ok": true,
+     "saw": "null ms, 0 of 1000"
+    },
+    {
+     "name": "try 3: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 4: the page loaded anew",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "try 4: it is heard",
+     "ok": false,
+     "saw": "null ms, 0 of 1000"
+    },
+    {
+     "name": "try 4: the toolbar shows it",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, button 1, button 2"
+    },
+    {
+     "name": "try 4: and no second time",
+     "ok": false,
+     "saw": "null ms, 0 of 1000"
+    },
+    {
+     "name": "try 4: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 5: the page loaded anew",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "try 5: it is heard",
+     "ok": true,
+     "saw": "617 ms, 119 of 1000"
+    },
+    {
+     "name": "try 5: the toolbar shows it",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, button 1, button 2"
+    },
+    {
+     "name": "try 5: and no second time",
+     "ok": true,
+     "saw": "null ms, 0 of 1000"
+    },
+    {
+     "name": "try 5: the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "old": 0,
+   "tries": [
+    {
+     "result": "FAIL",
+     "why": "the page loaded anew",
+     "checks": [
+      {
+       "name": "the page loaded anew",
+       "ok": false,
+       "saw": ""
+      },
+      {
+       "name": "it is heard",
+       "ok": true,
+       "saw": "636 ms, 119 of 1000"
+      },
+      {
+       "name": "the toolbar shows it",
+       "ok": true,
+       "saw": "icon whats-new, icon trade, button 1, button 2"
+      },
+      {
+       "name": "and no second time",
+       "ok": true,
+       "saw": "null ms, 0 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [
+      "pictures\\alert-while-loading-poe1-try-1-1.png"
+     ],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe1-12.txt",
+     "lines": [
+      "  11.14  did up ",
+      "  11.14  did up ",
+      "  11.14  did up ",
+      "  11.14  did front true",
+      "  11.15    app: window kept up by: the open overlay",
+      "  11.15    app: dock over the game: put away",
+      "  11.16    app: hotkey Shift + Space",
+      "  11.16    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1674,1283,30,30]]],\"words\":[[\"Woke_test_P16: Headhunter Leather Belt · 5 div\",[1288,1284,341,27]]]}",
+      "  11.18  did key ",
+      "  11.18  did front false",
+      "  11.49  did front false",
+      "  11.49    app: window kept up by: dock",
+      "  11.49    app: dock over the game: whats-new, trade",
+      "  11.49    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1674,1283,30,30]]],\"words\":[[\"Woke_test_P16: Headhunter Leather Belt · 5 div\",[1288,1284,341,27]]]}",
+      "  11.49    app: tools: none open, the browser window rests",
+      "  11.53  did key ",
+      "  11.53  did front true",
+      "  11.59  did move ",
+      "  11.59  did got ",
+      "  11.59  did front true"
+     ],
+     "seconds": 12.1
+    },
+    {
+     "result": "FAIL",
+     "why": "the page loaded anew",
+     "checks": [
+      {
+       "name": "the page loaded anew",
+       "ok": false,
+       "saw": ""
+      },
+      {
+       "name": "it is heard",
+       "ok": true,
+       "saw": "413 ms, 119 of 1000"
+      },
+      {
+       "name": "the toolbar shows it",
+       "ok": true,
+       "saw": "icon whats-new, icon trade, button 1, button 2"
+      },
+      {
+       "name": "and no second time",
+       "ok": true,
+       "saw": "null ms, 0 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [
+      "pictures\\alert-while-loading-poe1-try-2-1.png"
+     ],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe1-13.txt",
+     "lines": [
+      "  10.89  did up ",
+      "  10.89  did up ",
+      "  10.89  did up ",
+      "  10.89  did front true",
+      "  10.90    app: window kept up by: the open overlay",
+      "  10.90    app: dock over the game: put away",
+      "  10.90    app: hotkey Shift + Space",
+      "  10.91    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1674,1283,30,30]]],\"words\":[[\"Woke_test_Q17: Headhunter Leather Belt · 5 div\",[1288,1284,341,27]]]}",
+      "  10.93  did key ",
+      "  10.93  did front false",
+      "  11.24  did front false",
+      "  11.25    app: window kept up by: dock",
+      "  11.25    app: dock over the game: whats-new, trade",
+      "  11.25    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1674,1283,30,30]]],\"words\":[[\"Woke_test_Q17: Headhunter Leather Belt · 5 div\",[1288,1284,341,27]]]}",
+      "  11.25    app: tools: none open, the browser window rests",
+      "  11.29  did key ",
+      "  11.29  did front true",
+      "  11.35  did move ",
+      "  11.35  did got ",
+      "  11.35  did front true"
+     ],
+     "seconds": 11.9
+    },
+    {
+     "result": "FAIL",
+     "why": "the page loaded anew",
+     "checks": [
+      {
+       "name": "the page loaded anew",
+       "ok": false,
+       "saw": ""
+      },
+      {
+       "name": "it is heard",
+       "ok": true,
+       "saw": "409 ms, 119 of 1000"
+      },
+      {
+       "name": "the toolbar shows it",
+       "ok": true,
+       "saw": "icon whats-new, icon trade, button 1, button 2"
+      },
+      {
+       "name": "and no second time",
+       "ok": true,
+       "saw": "null ms, 0 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [
+      "pictures\\alert-while-loading-poe1-try-3-1.png"
+     ],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe1-14.txt",
+     "lines": [
+      "  10.91  did up ",
+      "  10.91  did up ",
+      "  10.91  did up ",
+      "  10.91  did front true",
+      "  10.92    app: window kept up by: the open overlay",
+      "  10.92    app: dock over the game: put away",
+      "  10.92    app: hotkey Shift + Space",
+      "  10.93    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1675,1283,30,30]]],\"words\":[[\"Woke_test_R18: Headhunter Leather Belt · 5 div\",[1288,1284,342,27]]]}",
+      "  10.95  did key ",
+      "  10.95  did front false",
+      "  11.26  did front false",
+      "  11.27    app: window kept up by: dock",
+      "  11.27    app: dock over the game: whats-new, trade",
+      "  11.27    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1675,1283,30,30]]],\"words\":[[\"Woke_test_R18: Headhunter Leather Belt · 5 div\",[1288,1284,342,27]]]}",
+      "  11.27    app: tools: none open, the browser window rests",
+      "  11.30  did key ",
+      "  11.31  did front true",
+      "  11.37  did move ",
+      "  11.37  did got ",
+      "  11.37  did front true"
+     ],
+     "seconds": 11.9
+    },
+    {
+     "result": "FAIL",
+     "why": "the page loaded anew (and 2 more)",
+     "checks": [
+      {
+       "name": "the page loaded anew",
+       "ok": false,
+       "saw": ""
+      },
+      {
+       "name": "it is heard",
+       "ok": false,
+       "saw": "null ms, 0 of 1000"
+      },
+      {
+       "name": "the toolbar shows it",
+       "ok": true,
+       "saw": "icon whats-new, icon trade, button 1, button 2"
+      },
+      {
+       "name": "and no second time",
+       "ok": false,
+       "saw": "null ms, 0 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [
+      "pictures\\alert-while-loading-poe1-try-4-1.png",
+      "pictures\\alert-while-loading-poe1-try-4-2.png",
+      "pictures\\alert-while-loading-poe1-try-4-3.png"
+     ],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe1-15.txt",
+     "lines": [
+      "  24.85  did up ",
+      "  24.85  did up ",
+      "  24.85  did up ",
+      "  24.85  did front true",
+      "  24.86    app: window kept up by: the open overlay",
+      "  24.86    app: dock over the game: put away",
+      "  24.86    app: hotkey Shift + Space",
+      "  24.87    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1674,1283,30,30]]],\"words\":[[\"Woke_test_S19: Headhunter Leather Belt · 5 div\",[1288,1284,341,27]]]}",
+      "  24.89  did key ",
+      "  24.89  did front false",
+      "  25.19  did front false",
+      "  25.19    app: window kept up by: dock",
+      "  25.19    app: dock over the game: whats-new, trade",
+      "  25.19    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1674,1283,30,30]]],\"words\":[[\"Woke_test_S19: Headhunter Leather Belt · 5 div\",[1288,1284,341,27]]]}",
+      "  25.20    app: tools: none open, the browser window rests",
+      "  25.23  did key ",
+      "  25.23  did front true",
+      "  25.30  did move ",
+      "  25.30  did got ",
+      "  25.30  did front true"
+     ],
+     "seconds": 25.8
+    },
+    {
+     "result": "FAIL",
+     "why": "the page loaded anew",
+     "checks": [
+      {
+       "name": "the page loaded anew",
+       "ok": false,
+       "saw": ""
+      },
+      {
+       "name": "it is heard",
+       "ok": true,
+       "saw": "617 ms, 119 of 1000"
+      },
+      {
+       "name": "the toolbar shows it",
+       "ok": true,
+       "saw": "icon whats-new, icon trade, button 1, button 2"
+      },
+      {
+       "name": "and no second time",
+       "ok": true,
+       "saw": "null ms, 0 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [
+      "pictures\\alert-while-loading-poe1-try-5-1.png"
+     ],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe1-16.txt",
+     "lines": [
+      "  11.10  did up ",
+      "  11.10  did up ",
+      "  11.10  did up ",
+      "  11.10  did front true",
+      "  11.11    app: window kept up by: the open overlay",
+      "  11.12    app: dock over the game: put away",
+      "  11.12    app: hotkey Shift + Space",
+      "  11.12    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1676,1283,30,30]]],\"words\":[[\"Woke_test_T20: Headhunter Leather Belt · 5 div\",[1288,1284,343,27]]]}",
+      "  11.14  did key ",
+      "  11.14  did front false",
+      "  11.45  did front false",
+      "  11.45    app: window kept up by: dock",
+      "  11.45    app: dock over the game: whats-new, trade",
+      "  11.46    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1676,1283,30,30]]],\"words\":[[\"Woke_test_T20: Headhunter Leather Belt · 5 div\",[1288,1284,343,27]]]}",
+      "  11.46    app: tools: none open, the browser window rests",
+      "  11.49  did key ",
+      "  11.49  did front true",
+      "  11.55  did move ",
+      "  11.55  did got ",
+      "  11.55  did front true"
+     ],
+     "seconds": 12.1
+    }
+   ],
+   "seconds": 73.8,
+   "pictures": [
+    "pictures\\alert-while-loading-poe1-try-1-1.png",
+    "pictures\\alert-while-loading-poe1-try-2-1.png",
+    "pictures\\alert-while-loading-poe1-try-3-1.png",
+    "pictures\\alert-while-loading-poe1-try-4-1.png",
+    "pictures\\alert-while-loading-poe1-try-4-2.png",
+    "pictures\\alert-while-loading-poe1-try-4-3.png",
+    "pictures\\alert-while-loading-poe1-try-5-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "lines": [
+    "  11.14  did up ",
+    "  11.14  did up ",
+    "  11.14  did up ",
+    "  11.14  did front true",
+    "  11.15    app: window kept up by: the open overlay",
+    "  11.15    app: dock over the game: put away",
+    "  11.16    app: hotkey Shift + Space",
+    "  11.16    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1674,1283,30,30]]],\"words\":[[\"Woke_test_P16: Headhunter Leather Belt · 5 div\",[1288,1284,341,27]]]}",
+    "  11.18  did key ",
+    "  11.18  did front false",
+    "  11.49  did front false",
+    "  11.49    app: window kept up by: dock",
+    "  11.49    app: dock over the game: whats-new, trade",
+    "  11.49    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1674,1283,30,30]]],\"words\":[[\"Woke_test_P16: Headhunter Leather Belt · 5 div\",[1288,1284,341,27]]]}",
+    "  11.49    app: tools: none open, the browser window rests",
+    "  11.53  did key ",
+    "  11.53  did front true",
+    "  11.59  did move ",
+    "  11.59  did got ",
+    "  11.59  did front true"
+   ],
+   "log": "logs/alarms-poe1-12.txt, logs/alarms-poe1-13.txt, logs/alarms-poe1-14.txt, logs/alarms-poe1-15.txt, logs/alarms-poe1-16.txt"
+  },
+  {
+   "id": "big-card-sound",
+   "game": 1,
+   "area": "big-card",
+   "proves": {
+    "shows": "A big card's sound is heard, once, and its popup shows for some seconds.",
+    "not": "What the popup says: that is in the picture."
+   },
+   "result": "PASS",
+   "why": "5 of 5 passed",
+   "checks": [
+    {
+     "name": "try 1: a cheap card has no popup",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 1: The Doctor: heard",
+     "ok": true,
+     "saw": "after 416 ms, 146 of 1000; the page: [\"made, running after 0 ms, clock after 193 ms, 3 notes, now closed at 0.58 s\"]"
+    },
+    {
+     "name": "try 1: The Doctor: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 193 ms, 3 notes, now closed at 0.58 s\"]"
+    },
+    {
+     "name": "try 1: its popup shows",
+     "ok": true,
+     "saw": "50770 pixels changed"
+    },
+    {
+     "name": "try 1: and goes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 1: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 2: a cheap card has no popup",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 2: The Doctor: heard",
+     "ok": true,
+     "saw": "after 631 ms, 146 of 1000; the page: [\"made, running after 0 ms, clock after 272 ms, 3 notes, now closed at 0.58 s\"]"
+    },
+    {
+     "name": "try 2: The Doctor: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 272 ms, 3 notes, now closed at 0.58 s\"]"
+    },
+    {
+     "name": "try 2: its popup shows",
+     "ok": true,
+     "saw": "50770 pixels changed"
+    },
+    {
+     "name": "try 2: and goes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 2: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 3: a cheap card has no popup",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 3: The Doctor: heard",
+     "ok": true,
+     "saw": "after 618 ms, 146 of 1000; the page: [\"made, running after 0 ms, clock after 242 ms, 3 notes, now closed at 0.58 s\"]"
+    },
+    {
+     "name": "try 3: The Doctor: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 242 ms, 3 notes, now closed at 0.58 s\"]"
+    },
+    {
+     "name": "try 3: its popup shows",
+     "ok": true,
+     "saw": "50770 pixels changed"
+    },
+    {
+     "name": "try 3: and goes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 3: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 4: a cheap card has no popup",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 4: The Doctor: heard",
+     "ok": true,
+     "saw": "after 619 ms, 146 of 1000; the page: [\"made, running after 1 ms, clock after 242 ms, 3 notes, now closed at 0.58 s\"]"
+    },
+    {
+     "name": "try 4: The Doctor: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 1 ms, clock after 242 ms, 3 notes, now closed at 0.58 s\"]"
+    },
+    {
+     "name": "try 4: its popup shows",
+     "ok": true,
+     "saw": "50770 pixels changed"
+    },
+    {
+     "name": "try 4: and goes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 4: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 5: a cheap card has no popup",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 5: The Doctor: heard",
+     "ok": true,
+     "saw": "after 622 ms, 146 of 1000; the page: [\"made, running after 1 ms, clock after 241 ms, 3 notes, now closed at 0.58 s\"]"
+    },
+    {
+     "name": "try 5: The Doctor: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 1 ms, clock after 241 ms, 3 notes, now closed at 0.58 s\"]"
+    },
+    {
+     "name": "try 5: its popup shows",
+     "ok": true,
+     "saw": "50770 pixels changed"
+    },
+    {
+     "name": "try 5: and goes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 5: the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "old": 0,
+   "tries": [
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a cheap card has no popup",
+       "ok": true,
+       "saw": ""
+      },
+      {
+       "name": "The Doctor: heard",
+       "ok": true,
+       "saw": "after 416 ms, 146 of 1000; the page: [\"made, running after 0 ms, clock after 193 ms, 3 notes, now closed at 0.58 s\"]"
+      },
+      {
+       "name": "The Doctor: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 193 ms, 3 notes, now closed at 0.58 s\"]"
+      },
+      {
+       "name": "its popup shows",
+       "ok": true,
+       "saw": "50770 pixels changed"
+      },
+      {
+       "name": "and goes",
+       "ok": true,
+       "saw": ""
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/big-card-poe1-17.txt",
+     "seconds": 18.1
+    },
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a cheap card has no popup",
+       "ok": true,
+       "saw": ""
+      },
+      {
+       "name": "The Doctor: heard",
+       "ok": true,
+       "saw": "after 631 ms, 146 of 1000; the page: [\"made, running after 0 ms, clock after 272 ms, 3 notes, now closed at 0.58 s\"]"
+      },
+      {
+       "name": "The Doctor: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 272 ms, 3 notes, now closed at 0.58 s\"]"
+      },
+      {
+       "name": "its popup shows",
+       "ok": true,
+       "saw": "50770 pixels changed"
+      },
+      {
+       "name": "and goes",
+       "ok": true,
+       "saw": ""
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/big-card-poe1-18.txt",
+     "seconds": 18.3
+    },
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a cheap card has no popup",
+       "ok": true,
+       "saw": ""
+      },
+      {
+       "name": "The Doctor: heard",
+       "ok": true,
+       "saw": "after 618 ms, 146 of 1000; the page: [\"made, running after 0 ms, clock after 242 ms, 3 notes, now closed at 0.58 s\"]"
+      },
+      {
+       "name": "The Doctor: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 242 ms, 3 notes, now closed at 0.58 s\"]"
+      },
+      {
+       "name": "its popup shows",
+       "ok": true,
+       "saw": "50770 pixels changed"
+      },
+      {
+       "name": "and goes",
+       "ok": true,
+       "saw": ""
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/big-card-poe1-19.txt",
+     "seconds": 18.3
+    },
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a cheap card has no popup",
+       "ok": true,
+       "saw": ""
+      },
+      {
+       "name": "The Doctor: heard",
+       "ok": true,
+       "saw": "after 619 ms, 146 of 1000; the page: [\"made, running after 1 ms, clock after 242 ms, 3 notes, now closed at 0.58 s\"]"
+      },
+      {
+       "name": "The Doctor: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 1 ms, clock after 242 ms, 3 notes, now closed at 0.58 s\"]"
+      },
+      {
+       "name": "its popup shows",
+       "ok": true,
+       "saw": "50770 pixels changed"
+      },
+      {
+       "name": "and goes",
+       "ok": true,
+       "saw": ""
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/big-card-poe1-20.txt",
+     "seconds": 18.3
+    },
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a cheap card has no popup",
+       "ok": true,
+       "saw": ""
+      },
+      {
+       "name": "The Doctor: heard",
+       "ok": true,
+       "saw": "after 622 ms, 146 of 1000; the page: [\"made, running after 1 ms, clock after 241 ms, 3 notes, now closed at 0.58 s\"]"
+      },
+      {
+       "name": "The Doctor: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 1 ms, clock after 241 ms, 3 notes, now closed at 0.58 s\"]"
+      },
+      {
+       "name": "its popup shows",
+       "ok": true,
+       "saw": "50770 pixels changed"
+      },
+      {
+       "name": "and goes",
+       "ok": true,
+       "saw": ""
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/big-card-poe1-21.txt",
+     "seconds": 18.3
+    }
+   ],
+   "seconds": 91.3,
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/big-card-poe1-17.txt, logs/big-card-poe1-18.txt, logs/big-card-poe1-19.txt, logs/big-card-poe1-20.txt, logs/big-card-poe1-21.txt"
+  },
+  {
+   "id": "tool-sounds",
+   "game": 2,
+   "area": "sounds",
+   "proves": {
+    "shows": "A site is silent until it is clicked, and heard after.",
+    "not": "Measured as what the app's processes give to Windows, not at the speakers. The site is a page of this PC. The tools' own sounds: alert-sounds."
+   },
+   "result": "PASS",
+   "why": "5 of 5 passed",
+   "checks": [
+    {
+     "name": "try 1: a tool's sound is heard, with nothing clicked yet",
+     "ok": true,
+     "saw": "614 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 241 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 1: the site plays",
+     "ok": true,
+     "saw": "[\"up\",\"sound running\",\"sound running\"]"
+    },
+    {
+     "name": "try 1: but nobody hears it before a click",
+     "ok": true,
+     "saw": "0 of 1000"
+    },
+    {
+     "name": "try 1: and after a click it is heard",
+     "ok": true,
+     "saw": "213 ms, 50 of 1000"
+    },
+    {
+     "name": "try 1: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 2: a tool's sound is heard, with nothing clicked yet",
+     "ok": true,
+     "saw": "411 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 253 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 2: the site plays",
+     "ok": true,
+     "saw": "[\"up\",\"sound running\",\"sound running\"]"
+    },
+    {
+     "name": "try 2: but nobody hears it before a click",
+     "ok": true,
+     "saw": "0 of 1000"
+    },
+    {
+     "name": "try 2: and after a click it is heard",
+     "ok": true,
+     "saw": "211 ms, 50 of 1000"
+    },
+    {
+     "name": "try 2: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 3: a tool's sound is heard, with nothing clicked yet",
+     "ok": true,
+     "saw": "410 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 242 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 3: the site plays",
+     "ok": true,
+     "saw": "[\"up\",\"sound running\",\"sound running\"]"
+    },
+    {
+     "name": "try 3: but nobody hears it before a click",
+     "ok": true,
+     "saw": "0 of 1000"
+    },
+    {
+     "name": "try 3: and after a click it is heard",
+     "ok": true,
+     "saw": "212 ms, 50 of 1000"
+    },
+    {
+     "name": "try 3: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 4: a tool's sound is heard, with nothing clicked yet",
+     "ok": true,
+     "saw": "420 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 239 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 4: the site plays",
+     "ok": true,
+     "saw": "[\"up\",\"sound running\",\"sound running\"]"
+    },
+    {
+     "name": "try 4: but nobody hears it before a click",
+     "ok": true,
+     "saw": "0 of 1000"
+    },
+    {
+     "name": "try 4: and after a click it is heard",
+     "ok": true,
+     "saw": "225 ms, 50 of 1000"
+    },
+    {
+     "name": "try 4: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 5: a tool's sound is heard, with nothing clicked yet",
+     "ok": true,
+     "saw": "411 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 253 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 5: the site plays",
+     "ok": true,
+     "saw": "[\"up\",\"sound running\",\"sound running\"]"
+    },
+    {
+     "name": "try 5: but nobody hears it before a click",
+     "ok": true,
+     "saw": "0 of 1000"
+    },
+    {
+     "name": "try 5: and after a click it is heard",
+     "ok": true,
+     "saw": "212 ms, 50 of 1000"
+    },
+    {
+     "name": "try 5: the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "old": 0,
+   "tries": [
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a tool's sound is heard, with nothing clicked yet",
+       "ok": true,
+       "saw": "614 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 241 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the site plays",
+       "ok": true,
+       "saw": "[\"up\",\"sound running\",\"sound running\"]"
+      },
+      {
+       "name": "but nobody hears it before a click",
+       "ok": true,
+       "saw": "0 of 1000"
+      },
+      {
+       "name": "and after a click it is heard",
+       "ok": true,
+       "saw": "213 ms, 50 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/sounds-poe2-22.txt",
+     "seconds": 16.7,
+     "fresh": "the game is not in front"
+    },
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a tool's sound is heard, with nothing clicked yet",
+       "ok": true,
+       "saw": "411 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 253 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the site plays",
+       "ok": true,
+       "saw": "[\"up\",\"sound running\",\"sound running\"]"
+      },
+      {
+       "name": "but nobody hears it before a click",
+       "ok": true,
+       "saw": "0 of 1000"
+      },
+      {
+       "name": "and after a click it is heard",
+       "ok": true,
+       "saw": "211 ms, 50 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/sounds-poe2-23.txt",
+     "seconds": 16.5,
+     "fresh": "the game is not in front"
+    },
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a tool's sound is heard, with nothing clicked yet",
+       "ok": true,
+       "saw": "410 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 242 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the site plays",
+       "ok": true,
+       "saw": "[\"up\",\"sound running\",\"sound running\"]"
+      },
+      {
+       "name": "but nobody hears it before a click",
+       "ok": true,
+       "saw": "0 of 1000"
+      },
+      {
+       "name": "and after a click it is heard",
+       "ok": true,
+       "saw": "212 ms, 50 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/sounds-poe2-24.txt",
+     "seconds": 16.5,
+     "fresh": "the game is not in front"
+    },
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a tool's sound is heard, with nothing clicked yet",
+       "ok": true,
+       "saw": "420 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 239 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the site plays",
+       "ok": true,
+       "saw": "[\"up\",\"sound running\",\"sound running\"]"
+      },
+      {
+       "name": "but nobody hears it before a click",
+       "ok": true,
+       "saw": "0 of 1000"
+      },
+      {
+       "name": "and after a click it is heard",
+       "ok": true,
+       "saw": "225 ms, 50 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/sounds-poe2-25.txt",
+     "seconds": 16.6,
+     "fresh": "the game is not in front"
+    },
+    {
+     "result": "PASS",
+     "why": null,
+     "checks": [
+      {
+       "name": "a tool's sound is heard, with nothing clicked yet",
+       "ok": true,
+       "saw": "411 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 253 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the site plays",
+       "ok": true,
+       "saw": "[\"up\",\"sound running\",\"sound running\"]"
+      },
+      {
+       "name": "but nobody hears it before a click",
+       "ok": true,
+       "saw": "0 of 1000"
+      },
+      {
+       "name": "and after a click it is heard",
+       "ok": true,
+       "saw": "212 ms, 50 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/sounds-poe2-26.txt",
+     "seconds": 16.5,
+     "fresh": "the game is not in front"
+    }
+   ],
+   "seconds": 82.8,
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/sounds-poe2-22.txt, logs/sounds-poe2-23.txt, logs/sounds-poe2-24.txt, logs/sounds-poe2-25.txt, logs/sounds-poe2-26.txt"
+  },
+  {
+   "id": "alert-sounds",
+   "game": 2,
+   "area": "alarms",
+   "proves": {
+    "shows": "The real alert of a whisper is heard within 5 s, once: on a fresh start, again after a pause, and with the tools' page at rest.",
+    "not": "What the app gives to Windows, not the speakers. A live search needs the real site, so its sound is on no script; it is played by the same code."
+   },
+   "result": "NOT REACHED",
+   "why": "0 of 5 passed; try 1: the tools' page never went to rest",
+   "checks": [
+    {
+     "name": "try 1: the first after the start: heard",
+     "ok": true,
+     "saw": "after 417 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 242 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 1: the first after the start: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 242 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 1: after a pause: heard",
+     "ok": true,
+     "saw": "after 414 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 173 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 1: after a pause: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 173 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 2: the first after the start: heard",
+     "ok": true,
+     "saw": "after 619 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 240 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 2: the first after the start: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 240 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 2: after a pause: heard",
+     "ok": true,
+     "saw": "after 411 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 172 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 2: after a pause: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 172 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 3: the first after the start: heard",
+     "ok": true,
+     "saw": "after 620 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 242 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 3: the first after the start: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 242 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 3: after a pause: heard",
+     "ok": true,
+     "saw": "after 418 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 3: after a pause: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 4: the first after the start: heard",
+     "ok": true,
+     "saw": "after 610 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 243 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 4: the first after the start: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 243 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 4: after a pause: heard",
+     "ok": true,
+     "saw": "after 404 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 146 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 4: after a pause: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 146 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 5: the first after the start: heard",
+     "ok": true,
+     "saw": "after 612 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 243 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 5: the first after the start: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 243 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 5: after a pause: heard",
+     "ok": true,
+     "saw": "after 425 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+    },
+    {
+     "name": "try 5: after a pause: one sound, closed after",
+     "ok": true,
+     "saw": "[\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+    }
+   ],
+   "old": 0,
+   "tries": [
+    {
+     "result": "NOT REACHED",
+     "why": "the tools' page never went to rest",
+     "checks": [
+      {
+       "name": "the first after the start: heard",
+       "ok": true,
+       "saw": "after 417 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 242 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the first after the start: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 242 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: heard",
+       "ok": true,
+       "saw": "after 414 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 173 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 173 ms, 1 notes, now closed at 0.43 s\"]"
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe2-27.txt",
+     "seconds": 34.2
+    },
+    {
+     "result": "NOT REACHED",
+     "why": "the tools' page never went to rest",
+     "checks": [
+      {
+       "name": "the first after the start: heard",
+       "ok": true,
+       "saw": "after 619 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 240 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the first after the start: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 240 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: heard",
+       "ok": true,
+       "saw": "after 411 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 172 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 172 ms, 1 notes, now closed at 0.43 s\"]"
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe2-28.txt",
+     "seconds": 34.6
+    },
+    {
+     "result": "NOT REACHED",
+     "why": "the tools' page never went to rest",
+     "checks": [
+      {
+       "name": "the first after the start: heard",
+       "ok": true,
+       "saw": "after 620 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 242 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the first after the start: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 242 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: heard",
+       "ok": true,
+       "saw": "after 418 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe2-29.txt",
+     "seconds": 34.5
+    },
+    {
+     "result": "NOT REACHED",
+     "why": "the tools' page never went to rest",
+     "checks": [
+      {
+       "name": "the first after the start: heard",
+       "ok": true,
+       "saw": "after 610 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 243 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the first after the start: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 243 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: heard",
+       "ok": true,
+       "saw": "after 404 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 146 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 146 ms, 1 notes, now closed at 0.43 s\"]"
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe2-30.txt",
+     "seconds": 34.5
+    },
+    {
+     "result": "NOT REACHED",
+     "why": "the tools' page never went to rest",
+     "checks": [
+      {
+       "name": "the first after the start: heard",
+       "ok": true,
+       "saw": "after 612 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 243 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "the first after the start: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 243 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: heard",
+       "ok": true,
+       "saw": "after 425 ms, 119 of 1000; the page: [\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+      },
+      {
+       "name": "after a pause: one sound, closed after",
+       "ok": true,
+       "saw": "[\"made, running after 0 ms, clock after 147 ms, 1 notes, now closed at 0.43 s\"]"
+      }
+     ],
+     "pictures": [],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe2-31.txt",
+     "seconds": 34.5
+    }
+   ],
+   "seconds": 172.3,
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/alarms-poe2-27.txt, logs/alarms-poe2-28.txt, logs/alarms-poe2-29.txt, logs/alarms-poe2-30.txt, logs/alarms-poe2-31.txt"
+  },
+  {
+   "id": "alert-while-loading",
+   "game": 2,
+   "area": "alarms",
+   "proves": {
+    "shows": "A whisper written while the tools' page loads anew is heard once it is up, once, and the toolbar shows it.",
+    "not": ""
+   },
+   "result": "FAIL",
+   "why": "0 of 5 passed; try 1: the page loaded anew",
+   "checks": [
+    {
+     "name": "try 1: the page loaded anew",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "try 1: it is heard",
+     "ok": true,
+     "saw": "615 ms, 119 of 1000"
+    },
+    {
+     "name": "try 1: the toolbar shows it",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, button 1, button 2"
+    },
+    {
+     "name": "try 1: and no second time",
+     "ok": true,
+     "saw": "null ms, 0 of 1000"
+    },
+    {
+     "name": "try 1: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 2: the page loaded anew",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "try 2: it is heard",
+     "ok": true,
+     "saw": "412 ms, 119 of 1000"
+    },
+    {
+     "name": "try 2: the toolbar shows it",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, button 1, button 2"
+    },
+    {
+     "name": "try 2: and no second time",
+     "ok": true,
+     "saw": "null ms, 0 of 1000"
+    },
+    {
+     "name": "try 2: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 3: the page loaded anew",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "try 3: it is heard",
+     "ok": true,
+     "saw": "411 ms, 119 of 1000"
+    },
+    {
+     "name": "try 3: the toolbar shows it",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, button 1, button 2"
+    },
+    {
+     "name": "try 3: and no second time",
+     "ok": true,
+     "saw": "null ms, 0 of 1000"
+    },
+    {
+     "name": "try 3: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 4: the page loaded anew",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "try 4: it is heard",
+     "ok": false,
+     "saw": "null ms, 0 of 1000"
+    },
+    {
+     "name": "try 4: the toolbar shows it",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, button 1, button 2"
+    },
+    {
+     "name": "try 4: and no second time",
+     "ok": false,
+     "saw": "null ms, 0 of 1000"
+    },
+    {
+     "name": "try 4: the page threw no error",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "try 5: the page loaded anew",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "try 5: it is heard",
+     "ok": true,
+     "saw": "624 ms, 119 of 1000"
+    },
+    {
+     "name": "try 5: the toolbar shows it",
+     "ok": true,
+     "saw": "icon whats-new, icon trade, button 1, button 2"
+    },
+    {
+     "name": "try 5: and no second time",
+     "ok": true,
+     "saw": "null ms, 0 of 1000"
+    },
+    {
+     "name": "try 5: the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "old": 0,
+   "tries": [
+    {
+     "result": "FAIL",
+     "why": "the page loaded anew",
+     "checks": [
+      {
+       "name": "the page loaded anew",
+       "ok": false,
+       "saw": ""
+      },
+      {
+       "name": "it is heard",
+       "ok": true,
+       "saw": "615 ms, 119 of 1000"
+      },
+      {
+       "name": "the toolbar shows it",
+       "ok": true,
+       "saw": "icon whats-new, icon trade, button 1, button 2"
+      },
+      {
+       "name": "and no second time",
+       "ok": true,
+       "saw": "null ms, 0 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [
+      "pictures\\alert-while-loading-poe2-try-1-1.png"
+     ],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe2-32.txt",
+     "lines": [
+      "  11.13  did up ",
+      "  11.13  did up ",
+      "  11.13  did up ",
+      "  11.13  did front true",
+      "  11.15    app: window kept up by: the open overlay",
+      "  11.15    app: dock over the game: put away",
+      "  11.15    app: hotkey Shift + Space",
+      "  11.15    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1672,1283,30,30]]],\"words\":[[\"Woke_test_J36: Headhunter Leather Belt · 5 div\",[1288,1284,339,27]]]}",
+      "  11.17  did key ",
+      "  11.17  did front false",
+      "  11.47  did front false",
+      "  11.48    app: window kept up by: dock",
+      "  11.48    app: dock over the game: whats-new, trade",
+      "  11.48    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1672,1283,30,30]]],\"words\":[[\"Woke_test_J36: Headhunter Leather Belt · 5 div\",[1288,1284,339,27]]]}",
+      "  11.48    app: tools: none open, the browser window rests",
+      "  11.52  did key ",
+      "  11.52  did front true",
+      "  11.58  did move ",
+      "  11.58  did got ",
+      "  11.58  did front true"
+     ],
+     "seconds": 12.1
+    },
+    {
+     "result": "FAIL",
+     "why": "the page loaded anew",
+     "checks": [
+      {
+       "name": "the page loaded anew",
+       "ok": false,
+       "saw": ""
+      },
+      {
+       "name": "it is heard",
+       "ok": true,
+       "saw": "412 ms, 119 of 1000"
+      },
+      {
+       "name": "the toolbar shows it",
+       "ok": true,
+       "saw": "icon whats-new, icon trade, button 1, button 2"
+      },
+      {
+       "name": "and no second time",
+       "ok": true,
+       "saw": "null ms, 0 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [
+      "pictures\\alert-while-loading-poe2-try-2-1.png"
+     ],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe2-33.txt",
+     "lines": [
+      "  10.90  did up ",
+      "  10.90  did up ",
+      "  10.90  did up ",
+      "  10.90  did front true",
+      "  10.92    app: window kept up by: the open overlay",
+      "  10.92    app: dock over the game: put away",
+      "  10.92    app: hotkey Shift + Space",
+      "  10.92    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1675,1283,30,30]]],\"words\":[[\"Woke_test_K37: Headhunter Leather Belt · 5 div\",[1288,1284,342,27]]]}",
+      "  10.94  did key ",
+      "  10.95  did front false",
+      "  11.26  did front false",
+      "  11.26    app: window kept up by: dock",
+      "  11.26    app: dock over the game: whats-new, trade",
+      "  11.26    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1675,1283,30,30]]],\"words\":[[\"Woke_test_K37: Headhunter Leather Belt · 5 div\",[1288,1284,342,27]]]}",
+      "  11.26    app: tools: none open, the browser window rests",
+      "  11.30  did key ",
+      "  11.30  did front true",
+      "  11.36  did move ",
+      "  11.36  did got ",
+      "  11.36  did front true"
+     ],
+     "seconds": 11.9
+    },
+    {
+     "result": "FAIL",
+     "why": "the page loaded anew",
+     "checks": [
+      {
+       "name": "the page loaded anew",
+       "ok": false,
+       "saw": ""
+      },
+      {
+       "name": "it is heard",
+       "ok": true,
+       "saw": "411 ms, 119 of 1000"
+      },
+      {
+       "name": "the toolbar shows it",
+       "ok": true,
+       "saw": "icon whats-new, icon trade, button 1, button 2"
+      },
+      {
+       "name": "and no second time",
+       "ok": true,
+       "saw": "null ms, 0 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [
+      "pictures\\alert-while-loading-poe2-try-3-1.png"
+     ],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe2-34.txt",
+     "lines": [
+      "  10.79  did up ",
+      "  10.79  did up ",
+      "  10.79  did up ",
+      "  10.79  did front true",
+      "  10.80    app: window kept up by: the open overlay",
+      "  10.80    app: dock over the game: put away",
+      "  10.80    app: hotkey Shift + Space",
+      "  10.81    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1674,1283,30,30]]],\"words\":[[\"Woke_test_L38: Headhunter Leather Belt · 5 div\",[1288,1284,341,27]]]}",
+      "  10.83  did key ",
+      "  10.83  did front false",
+      "  11.14  did front false",
+      "  11.14    app: window kept up by: dock",
+      "  11.14    app: dock over the game: whats-new, trade",
+      "  11.14    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1674,1283,30,30]]],\"words\":[[\"Woke_test_L38: Headhunter Leather Belt · 5 div\",[1288,1284,341,27]]]}",
+      "  11.14    app: tools: none open, the browser window rests",
+      "  11.18  did key ",
+      "  11.18  did front true",
+      "  11.24  did move ",
+      "  11.24  did got ",
+      "  11.24  did front true"
+     ],
+     "seconds": 11.8
+    },
+    {
+     "result": "FAIL",
+     "why": "the page loaded anew (and 2 more)",
+     "checks": [
+      {
+       "name": "the page loaded anew",
+       "ok": false,
+       "saw": ""
+      },
+      {
+       "name": "it is heard",
+       "ok": false,
+       "saw": "null ms, 0 of 1000"
+      },
+      {
+       "name": "the toolbar shows it",
+       "ok": true,
+       "saw": "icon whats-new, icon trade, button 1, button 2"
+      },
+      {
+       "name": "and no second time",
+       "ok": false,
+       "saw": "null ms, 0 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [
+      "pictures\\alert-while-loading-poe2-try-4-1.png",
+      "pictures\\alert-while-loading-poe2-try-4-2.png",
+      "pictures\\alert-while-loading-poe2-try-4-3.png"
+     ],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe2-35.txt",
+     "lines": [
+      "  24.88  did up ",
+      "  24.88  did up ",
+      "  24.88  did up ",
+      "  24.88  did front true",
+      "  24.89    app: window kept up by: the open overlay",
+      "  24.89    app: dock over the game: put away",
+      "  24.89    app: hotkey Shift + Space",
+      "  24.90    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1682,1283,30,30]]],\"words\":[[\"Woke_test_M39: Headhunter Leather Belt · 5 div\",[1288,1284,349,27]]]}",
+      "  24.92  did key ",
+      "  24.92  did front false",
+      "  25.23  did front false",
+      "  25.23    app: window kept up by: dock",
+      "  25.23    app: dock over the game: whats-new, trade",
+      "  25.24    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1682,1283,30,30]]],\"words\":[[\"Woke_test_M39: Headhunter Leather Belt · 5 div\",[1288,1284,349,27]]]}",
+      "  25.24    app: tools: none open, the browser window rests",
+      "  25.27  did key ",
+      "  25.27  did front true",
+      "  25.33  did move ",
+      "  25.33  did got ",
+      "  25.33  did front true"
+     ],
+     "seconds": 25.9
+    },
+    {
+     "result": "FAIL",
+     "why": "the page loaded anew",
+     "checks": [
+      {
+       "name": "the page loaded anew",
+       "ok": false,
+       "saw": ""
+      },
+      {
+       "name": "it is heard",
+       "ok": true,
+       "saw": "624 ms, 119 of 1000"
+      },
+      {
+       "name": "the toolbar shows it",
+       "ok": true,
+       "saw": "icon whats-new, icon trade, button 1, button 2"
+      },
+      {
+       "name": "and no second time",
+       "ok": true,
+       "saw": "null ms, 0 of 1000"
+      },
+      {
+       "name": "the page threw no error",
+       "ok": true,
+       "saw": ""
+      }
+     ],
+     "pictures": [
+      "pictures\\alert-while-loading-poe2-try-5-1.png"
+     ],
+     "noPicture": [],
+     "notes": [],
+     "log": "logs/alarms-poe2-36.txt",
+     "lines": [
+      "  11.12  did up ",
+      "  11.12  did up ",
+      "  11.12  did up ",
+      "  11.12  did front true",
+      "  11.14    app: window kept up by: the open overlay",
+      "  11.14    app: dock over the game: put away",
+      "  11.14    app: hotkey Shift + Space",
+      "  11.14    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1680,1283,30,30]]],\"words\":[[\"Woke_test_N40: Headhunter Leather Belt · 5 div\",[1288,1284,347,27]]]}",
+      "  11.16  did key ",
+      "  11.16  did front false",
+      "  11.48  did front false",
+      "  11.48    app: window kept up by: dock",
+      "  11.48    app: dock over the game: whats-new, trade",
+      "  11.48    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1680,1283,30,30]]],\"words\":[[\"Woke_test_N40: Headhunter Leather Belt · 5 div\",[1288,1284,347,27]]]}",
+      "  11.48    app: tools: none open, the browser window rests",
+      "  11.52  did key ",
+      "  11.52  did front true",
+      "  11.58  did move ",
+      "  11.58  did got ",
+      "  11.58  did front true"
+     ],
+     "seconds": 12.1
+    }
+   ],
+   "seconds": 73.8,
+   "pictures": [
+    "pictures\\alert-while-loading-poe2-try-1-1.png",
+    "pictures\\alert-while-loading-poe2-try-2-1.png",
+    "pictures\\alert-while-loading-poe2-try-3-1.png",
+    "pictures\\alert-while-loading-poe2-try-4-1.png",
+    "pictures\\alert-while-loading-poe2-try-4-2.png",
+    "pictures\\alert-while-loading-poe2-try-4-3.png",
+    "pictures\\alert-while-loading-poe2-try-5-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "lines": [
+    "  11.13  did up ",
+    "  11.13  did up ",
+    "  11.13  did up ",
+    "  11.13  did front true",
+    "  11.15    app: window kept up by: the open overlay",
+    "  11.15    app: dock over the game: put away",
+    "  11.15    app: hotkey Shift + Space",
+    "  11.15    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1672,1283,30,30]]],\"words\":[[\"Woke_test_J36: Headhunter Leather Belt · 5 div\",[1288,1284,339,27]]]}",
+    "  11.17  did key ",
+    "  11.17  did front false",
+    "  11.47  did front false",
+    "  11.48    app: window kept up by: dock",
+    "  11.48    app: dock over the game: whats-new, trade",
+    "  11.48    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]],[\"shelf-icon-1\",[1253,1284,27,27]],[\"shelf-close-1\",[1672,1283,30,30]]],\"words\":[[\"Woke_test_J36: Headhunter Leather Belt · 5 div\",[1288,1284,339,27]]]}",
+    "  11.48    app: tools: none open, the browser window rests",
+    "  11.52  did key ",
+    "  11.52  did front true",
+    "  11.58  did move ",
+    "  11.58  did got ",
+    "  11.58  did front true"
+   ],
+   "log": "logs/alarms-poe2-32.txt, logs/alarms-poe2-33.txt, logs/alarms-poe2-34.txt, logs/alarms-poe2-35.txt, logs/alarms-poe2-36.txt"
+  }
+ ]
+}

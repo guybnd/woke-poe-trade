@@ -1,0 +1,5466 @@
+{
+ "build": "a7fe19634f0d",
+ "screen": "2560x1440 at 150 %",
+ "last": "20261225-044419",
+ "live": false,
+ "byHand": [
+  "travel-and-whispers",
+  "your-build-in-the-filter/real-points",
+  "path-of-building-files/open",
+  "sites-in-tools/signed-in",
+  "price-alerts-in-windows",
+  "work-with-no-tool-open/sound",
+  "net-worth",
+  "poe-2-stash-sync",
+  "character-sync",
+  "sign-in",
+  "game-as-admin",
+  "tray-icon",
+  "start-with-windows/login",
+  "taskbar-icon",
+  "hotkeys/real-game",
+  "overlay-on-the-game/real-game",
+  "dock-while-playing/real-game",
+  "essence-scan/real-game",
+  "expedition-solver/real-game"
+ ],
+ "started": "2026-12-24T17:58:03.708Z",
+ "ended": "2026-12-24T18:19:04.921Z",
+ "stopped": null,
+ "left": [
+  "price-check-poe1-8: keys=[164] clipboard=put back",
+  "price-check-poe2-57: keys=[164] clipboard=put back"
+ ],
+ "filters": "Loot filters in the real game folders: 1, unchanged.",
+ "results": [
+  {
+   "id": "guard-stops",
+   "game": 1,
+   "area": "guard",
+   "proves": {
+    "shows": "Started as a test without a made-up user's folder or one of its own, the app ends with code 78 at once, keeps nothing, and no real folder changed.",
+    "not": "Real folders given by name: only the unit tests of crates/home try those."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "WOKE_TEST_HOME missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 374 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 366 ms"
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 363 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 364 ms"
+    },
+    {
+     "name": "both missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 363 ms"
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 363 ms"
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, both missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 364 ms"
+    },
+    {
+     "name": "--test, both missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, both missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/guard-poe1-1.txt",
+   "seconds": 14
+  },
+  {
+   "id": "price-check-window/speed",
+   "game": 1,
+   "area": "price-check-speed",
+   "proves": {
+    "shows": "The heaviest items are readable within 150 ms of the key, the first check after the start too.",
+    "not": "Today's app beside it: tools/compare."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "items/rare-body-armour-tiers.txt: it comes and is timed",
+     "ok": true,
+     "saw": "70.8 ms, 197463 pixels"
+    },
+    {
+     "name": "items/rare-sword-ele-chaos.txt: it comes and is timed",
+     "ok": true,
+     "saw": "40.4 ms, 231765 pixels"
+    },
+    {
+     "name": "items/map-rare-t16-deadly.txt: it comes and is timed",
+     "ok": true,
+     "saw": "62.6 ms, 140694 pixels"
+    },
+    {
+     "name": "items/unique-impresence-fire.txt: it comes and is timed",
+     "ok": true,
+     "saw": "63.1 ms, 287373 pixels"
+    },
+    {
+     "name": "items/rare-cluster-large.txt: it comes and is timed",
+     "ok": true,
+     "saw": "67.2 ms, 170298 pixels"
+    },
+    {
+     "name": "items/rare-body-armour-tiers.txt: it comes and is timed",
+     "ok": true,
+     "saw": "28.6 ms, 182259 pixels"
+    },
+    {
+     "name": "items/rare-sword-ele-chaos.txt: it comes and is timed",
+     "ok": true,
+     "saw": "28.6 ms, 216718 pixels"
+    },
+    {
+     "name": "items/map-rare-t16-deadly.txt: it comes and is timed",
+     "ok": true,
+     "saw": "52.9 ms, 153856 pixels"
+    },
+    {
+     "name": "items/unique-impresence-fire.txt: it comes and is timed",
+     "ok": true,
+     "saw": "31.9 ms, 304738 pixels"
+    },
+    {
+     "name": "items/rare-cluster-large.txt: it comes and is timed",
+     "ok": true,
+     "saw": "51.9 ms, 155094 pixels"
+    },
+    {
+     "name": "items/rare-body-armour-tiers.txt: it comes and is timed",
+     "ok": true,
+     "saw": "31 ms, 182259 pixels"
+    },
+    {
+     "name": "items/rare-sword-ele-chaos.txt: it comes and is timed",
+     "ok": true,
+     "saw": "29.8 ms, 216718 pixels"
+    },
+    {
+     "name": "items/map-rare-t16-deadly.txt: it comes and is timed",
+     "ok": true,
+     "saw": "57.8 ms, 153856 pixels"
+    },
+    {
+     "name": "items/unique-impresence-fire.txt: it comes and is timed",
+     "ok": true,
+     "saw": "57.5 ms, 304738 pixels"
+    },
+    {
+     "name": "items/rare-cluster-large.txt: it comes and is timed",
+     "ok": true,
+     "saw": "48 ms, 155094 pixels"
+    },
+    {
+     "name": "none takes 150 ms",
+     "ok": true,
+     "saw": "rare-body-armour-tiers 70.8, rare-cluster-large 67.2, unique-impresence-fire 63.1, map-rare-t16-deadly 62.6, map-rare-t16-deadly 57.8, unique-impresence-fire 57.5, map-rare-t16-deadly 52.9, rare-cluster-large 51.9, rare-cluster-large 48, rare-sword-ele-chaos 40.4, unique-impresence-fire 31.9, rare-body-armour-tiers 31, rare-sword-ele-chaos 29.8, rare-body-armour-tiers 28.6, rare-sword-ele-chaos 28.6"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-speed-poe1-2.txt",
+   "seconds": 40
+  },
+  {
+   "id": "price-check-window",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "The check key opens the window, Escape shuts it, its title drags it, the pin keeps it over the game, and the game gets nothing but the copy.",
+    "not": "How fast it opens: see tools/compare."
+   },
+   "result": "FAIL",
+   "why": "the game got only the copy (and 5 more)",
+   "checks": [
+    {
+     "name": "the check key opens the window",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the item is read, and quickly",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the overlay has the keyboard",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape shuts it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and the game is in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it opens again",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the game got only the copy",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "its title drags it",
+     "ok": false,
+     "saw": "951,1,721,60 went to 951,1,721,60"
+    },
+    {
+     "name": "a dragged one has a button back to the side",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "pinned, Escape gives the game the keyboard",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and the window stays",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "a click beside it leaves it too",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the pin key again, in the game, closes it",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the game is in front at the end",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\price-check-window-poe1-1.png",
+    "pictures\\price-check-window-poe1-2.png",
+    "pictures\\price-check-window-poe1-3.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-3.txt",
+   "lines": [
+    "   9.38  did up ",
+    "   9.38  did up ",
+    "   9.38  did up ",
+    "   9.38  did front true",
+    "   9.39    app: window kept up by: the open overlay",
+    "   9.39    app: dock over the game: put away",
+    "   9.39    app: hotkey Shift + Space",
+    "   9.39    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   9.42  did key ",
+    "   9.42  did front false",
+    "   9.72  did front false",
+    "   9.72    app: window kept up by: dock",
+    "   9.72    app: dock over the game: whats-new",
+    "   9.72    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   9.72    app: tools: none open, the browser window rests",
+    "   9.76  did key ",
+    "   9.76  did front true",
+    "   9.82  did move ",
+    "   9.82  did got click Esc",
+    "   9.82  did front true"
+   ],
+   "seconds": 10.3
+  },
+  {
+   "id": "price-check-window/corners",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "Checked with the mouse in the middle and in each corner, the whole window is on the screen.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "it opens with the mouse in the middle",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and is whole, the mouse in the middle",
+     "ok": true,
+     "saw": "951,1,721,979 of 2560 x 1440"
+    },
+    {
+     "name": "it opens with the mouse at the top left",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and is whole, the mouse at the top left",
+     "ok": true,
+     "saw": "888,1,721,979 of 2560 x 1440"
+    },
+    {
+     "name": "it opens with the mouse at the top right",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and is whole, the mouse at the top right",
+     "ok": true,
+     "saw": "951,1,721,979 of 2560 x 1440"
+    },
+    {
+     "name": "it opens with the mouse at the bottom left",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and is whole, the mouse at the bottom left",
+     "ok": true,
+     "saw": "888,1,721,979 of 2560 x 1440"
+    },
+    {
+     "name": "it opens with the mouse at the bottom right",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and is whole, the mouse at the bottom right",
+     "ok": true,
+     "saw": "951,1,721,914 of 2560 x 1440"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-4.txt",
+   "seconds": 8
+  },
+  {
+   "id": "league-list",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "The window's title opens the list of leagues: those of this game, not the other's.",
+    "not": "The leagues are made-up answers."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a click on the league opens the list",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it has leagues of this game",
+     "ok": true,
+     "saw": "Standard, Testleague, Hardcore Testleague"
+    },
+    {
+     "name": "the league played, Testleague, is one",
+     "ok": true,
+     "saw": "Standard, Testleague, Hardcore Testleague"
+    },
+    {
+     "name": "and none of the other game's",
+     "ok": true,
+     "saw": "Standard, Testleague, Hardcore Testleague"
+    },
+    {
+     "name": "the list is whole on the screen",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "reading them went well",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-5.txt",
+   "seconds": 5.3
+  },
+  {
+   "id": "listing-texts",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "The texts that come up over a listing, the head of the list, a bulk offer and the menu of who sells are whole and say something.",
+    "not": "Whether each says the right thing: the words are in the log."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a listing has a tooltip",
+     "ok": true,
+     "saw": "none at listing-0"
+    },
+    {
+     "name": "a listing: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1315,1036,478,96 of 2560 x 1440"
+    },
+    {
+     "name": "a listing: its tooltip says what it should",
+     "ok": true,
+     "saw": "2 listings from 1 seller\nEvery listing here is over a week old, so it may be gone"
+    },
+    {
+     "name": "Keep only has a tooltip",
+     "ok": true,
+     "saw": "none at bulk-only"
+    },
+    {
+     "name": "Keep only: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1279,921,478,96 of 2560 x 1440"
+    },
+    {
+     "name": "Keep only: its tooltip says what it should",
+     "ok": true,
+     "saw": "Only sellers with 2 or more copies at one price. Loads more listings if fewer than 10 sellers show (up to 100)."
+    },
+    {
+     "name": "the coins has a tooltip",
+     "ok": true,
+     "saw": "none at coins"
+    },
+    {
+     "name": "the coins: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1335,921,478,96 of 2560 x 1440"
+    },
+    {
+     "name": "the coins: its tooltip says what it should",
+     "ok": true,
+     "saw": "Showing listings in every currency. Click to change: All, Chaos, Divine. Filters the listings already loaded, without a new search."
+    },
+    {
+     "name": "the count has a tooltip",
+     "ok": true,
+     "saw": "none at count"
+    },
+    {
+     "name": "the count: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1036,921,407,44 of 2560 x 1440"
+    },
+    {
+     "name": "the count: its tooltip says what it should",
+     "ok": true,
+     "saw": "20 listings shown of the 40 the search found"
+    },
+    {
+     "name": "the round arrow has a tooltip",
+     "ok": true,
+     "saw": "none at again"
+    },
+    {
+     "name": "the round arrow: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1524,921,478,70 of 2560 x 1440"
+    },
+    {
+     "name": "the round arrow: its tooltip says what it should",
+     "ok": true,
+     "saw": "Search again: results are otherwise kept for 5 minutes"
+    },
+    {
+     "name": "Trade site has a tooltip",
+     "ok": true,
+     "saw": "none at trade"
+    },
+    {
+     "name": "Trade site: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1591,921,313,44 of 2560 x 1440"
+    },
+    {
+     "name": "Trade site: its tooltip says what it should",
+     "ok": true,
+     "saw": "Open this search on the trade site"
+    },
+    {
+     "name": "resting on who sells opens its menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the menu of who sells is whole",
+     "ok": true,
+     "saw": "1152,941,447,354"
+    },
+    {
+     "name": "a currency lists bulk offers",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a bulk seller has a tooltip",
+     "ok": true,
+     "saw": "none at bulk-name-0"
+    },
+    {
+     "name": "a bulk seller: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1250,292,127,44 of 2560 x 1440"
+    },
+    {
+     "name": "a bulk seller: its tooltip says what it should",
+     "ok": true,
+     "saw": "SellerChar0"
+    },
+    {
+     "name": "resting on who is online opens its menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the menu of who is online is whole",
+     "ok": true,
+     "saw": "1283,237,447,174"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-6.txt",
+   "seconds": 15.6
+  },
+  {
+   "id": "kept-tooltips",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "With Alt held a unique's tooltip is dragged off by its name and stays; a second one dropped on it stands beside it; Escape shuts the one under the mouse.",
+    "not": "Which lines are lit in the comparison is only in the picture."
+   },
+   "result": "FAIL",
+   "why": "with Alt it can be taken by its name (and 1 more)",
+   "checks": [
+    {
+     "name": "with Alt it can be taken by its name",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "dropped, it stays with Alt up",
+     "ok": false,
+     "saw": "null"
+    }
+   ],
+   "pictures": [
+    "pictures\\kept-tooltips-poe1-1.png",
+    "pictures\\kept-tooltips-poe1-2.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-7.txt",
+   "lines": [
+    "   7.28  did up ",
+    "   7.28  did up ",
+    "   7.28  did up ",
+    "   7.28  did front true",
+    "   7.29    app: window kept up by: the open overlay",
+    "   7.29    app: dock over the game: put away",
+    "   7.29    app: hotkey Shift + Space",
+    "   7.29    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   7.32  did key ",
+    "   7.32  did front false",
+    "   7.63  did front false",
+    "   7.63    app: window kept up by: dock",
+    "   7.63    app: dock over the game: whats-new",
+    "   7.64    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   7.64    app: tools: none open, the browser window rests",
+    "   7.67  did key ",
+    "   7.67  did front true",
+    "   7.74  did move ",
+    "   7.74  did got ",
+    "   7.74  did front true"
+   ],
+   "seconds": 8.3
+  },
+  {
+   "id": "kept-tooltips/over-game",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "A tooltip that was pinned stays over the game, lets clicks through to it, and is dragged with Alt held.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "object null is not iterable (cannot read property Symbol(Symbol.iterator))",
+   "checks": [
+    {
+     "name": "the tooltip comes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "object null is not iterable (cannot read property Symbol(Symbol.iterator))",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\kept-tooltips\\over-game-poe1-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-8.txt",
+   "lines": [
+    "   2.38    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-poe1-8-14\\user\\Documents\\My Games\\Path of Exile",
+    "   2.39    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]],[\"scroll\",[967,61,689,805]],[\"filters\",[991,79,641,712]],[\"name\",[991,79,87,36]],[\"corrupted\",[992,141,106,34]],[\"rarity\",[1109,141,134,34]],[\"uncatalysed\",[1254,141,153,34]],[\"num-6\",[1466,80,165,34]],[\"word\",[1478,81,56,32]],[\"swap\",[1535,90,20,13]],[\"less\",[1557,81,18,32]],[\"box \",[1576,81,33,31]],[\"more\",[1610,81,18,32]],[\"Pseudo\",[993,200,100,33]],[\"Base item\",[1094,200,120,33]],[\"all\",[1227,200,53,31]],[\"fold\",[1292,198,81,36]],[\"details\",[1385,200,137,31]],[\"Base\",[1046,242,75,33]],[\"Any\",[1121,242,71,33]],[\"Near\",[1",
+    "   2.40  did key ",
+    "   2.40    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-poe1-8-14\\user\\Documents\\My Games\\Path of Exile",
+    "   2.40    app: window kept up by: a price check, the open overlay",
+    "   2.40    app: dock over the game: put away",
+    "   2.44    app: steps: frame 17.7, render 17.7, painted 24.2, render 31.4, painted 35.6, render 49.8, painted 51.9, frame 52.9, render 52.9, painted 54.5, frame 55.1, render 55.2, painted 56.5, frame 58.1, render 58.1, painted 59.5, frame 63.5, render 63.5, painted 64.9, frame 65.7, render 65.8, painted 67.1, frame 70.2, render 70.2, painted 71.6, frame 76.5, frame 78.5",
+    "   2.45    app: asked: web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvQmVyZWtzR3JpcCIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/7abb06d839/BereksGrip.png",
+    "   2.45    app: asked: web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvQ29tYmluZWRSZWRCbHVlUmluZyIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/6f6c0766b4/CombinedRedBlueRing.png",
+    "   2.45    app: asked: web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvQnJvdGhlcmhvb2QiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/956d645be0/Brotherhood.png",
+    "   2.45    app: asked: web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvQmVyZWtzUGFzcyIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/efb7743eeb/BereksPass.png",
+    "   2.45    app: asked: web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvUmlnd2FsZHNDcmVzdCIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/ba5e5c58a3/RigwaldsCrest.png",
+    "   2.45    app: asked: web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvQmVyZWtzUmVzcGl0ZSIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/82b228798a/BereksRespite.png",
+    "   2.69    app: tools: none open, the browser window rests",
+    "   2.70    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-poe1-8-14\\user\\Documents\\My Games\\Path of Exile",
+    "   2.82  did move ",
+    "   2.98  did move ",
+    "   3.44    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]],[\"scroll\",[967,61,689,805]],[\"filters\",[991,79,641,712]],[\"name\",[991,79,87,36]],[\"corrupted\",[992,141,106,34]],[\"rarity\",[1109,141,134,34]],[\"uncatalysed\",[1254,141,153,34]],[\"num-6\",[1466,80,165,34]],[\"word\",[1478,81,56,32]],[\"swap\",[1535,90,20,13]],[\"less\",[1557,81,18,32]],[\"box \",[1576,81,33,31]],[\"more\",[1610,81,18,32]],[\"Pseudo\",[993,200,100,33]],[\"Base item\",[1094,200,120,33]],[\"all\",[1227,200,53,31]],[\"fold\",[1292,198,81,36]],[\"details\",[1385,200,137,31]],[\"Base\",[1046,242,75,33]],[\"Any\",[1121,242,71,33]],[\"Near\",[1",
+    "   3.73  did down ",
+    "   6.80  ## picture taken"
+   ],
+   "seconds": 7.3
+  },
+  {
+   "id": "price-check-size",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "The window's edge drags it wider, and it stays that wide for the next check and after a restart.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "its edge changes the width",
+     "ok": true,
+     "saw": "721 became 920, dragged by 200"
+    },
+    {
+     "name": "the next check is as wide",
+     "ok": true,
+     "saw": "920, not 920"
+    },
+    {
+     "name": "and so is one after a restart",
+     "ok": true,
+     "saw": "920, not 920"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-9.txt",
+   "seconds": 12.5
+  },
+  {
+   "id": "league-choice",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "A league picked in the list is the one searched, by the next check and after a restart too.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "ENOENT: no such file or directory, open 'C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-poe1-10-16\\poe1\\leagues.json'",
+   "checks": [
+    {
+     "name": "there is another league",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the pick is taken",
+     "ok": true,
+     "saw": "Standard"
+    },
+    {
+     "name": "the window names it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is the one searched",
+     "ok": true,
+     "saw": "www.pathofexile.com/api/trade/search/Standard"
+    },
+    {
+     "name": "ENOENT: no such file or directory, open 'C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-poe1-10-16\\poe1\\leagues.json'",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\league-choice-poe1-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-10.txt",
+   "lines": [
+    "   0.71    app: game: Woke check 1",
+    "   0.71    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-poe1-10-16\\user\\Documents\\My Games\\Path of Exile",
+    "   0.72    app: league: Standard",
+    "   0.72    app: window kept up by: dock",
+    "   0.72    app: dock over the game: whats-new",
+    "   0.72    app: info [personal] stash reader on.",
+    "   0.72    app: overlay where {\"areas\":[[\"row-grip\",[949,907,22,40]]],\"words\":[]}",
+    "   0.73    app: data: read in 12.2 ms",
+    "   0.75    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]],[\"scroll\",[904,61,689,838]],[\"filters\",[928,79,641,745]],[\"name\",[928,79,172,36]],[\"num-12\",[1113,85,91,23]],[\"word\",[1125,82,15,29]],[\"less\",[1142,81,18,32]],[\"box \",[1161,81,21,31]],[\"more\",[1183,81,18,32]],[\"num-13\",[1206,85,91,23]],[\"word\",[1218,82,15,29]],[\"less\",[1235,81,18,32]],[\"box \",[1254,81,21,31]],[\"more\",[1276,81,18,32]],[\"num-14\",[1299,85,90,23]],[\"word\",[1311,82,14,29]],[\"less\",[1327,81,18,32]],[\"box \",[1346,81,21,31]],[\"more\",[1368,81,18,32]],[\"corrupted\",[929,141,106,34]],[\"influence-0\",[1046,141,135,34]],[",
+    "   0.75    app: dock where {\"areas\":[[\"icon whats-new\",[1273,1325,43,43]]],\"words\":[]}",
+    "   0.75    app: ready",
+    "   0.75    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   0.78    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc",
+    "   0.78    app: asked: poe.ninja/poe1/api/economy/current/dense/overviews?league=Standard&language=en",
+    "   0.78    app: asked: web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVmFsZG9zUHV6emxlQm94Iiwic2NhbGUiOjF9XQ/bed9b1b28b/ValdosPuzzleBox.png",
+    "   0.79    app: asked: web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lWYWFsIiwic2NhbGUiOjF9XQ/593fe2e22e/CurrencyVaal.png",
+    "   0.79    app: asked: web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lSZXJvbGxSYXJlIiwic2NhbGUiOjF9XQ/46a2347805/CurrencyRerollRare.png",
+    "   1.21    app: asked: www.pathofexile.com/api/leagues?type=main&realm=pc",
+    "   1.58  did front true",
+    "   2.33  ## picture taken"
+   ],
+   "seconds": 9.4
+  },
+  {
+   "id": "private-league",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "A private league set in the settings is the one named in the window and searched.",
+    "not": "The league is made up; its listings are the made-up answers."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "it is the league at the start",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is the one searched",
+     "ok": true,
+     "saw": "www.pathofexile.com/api/trade/search/Test (PL12345)"
+    },
+    {
+     "name": "the window names it",
+     "ok": true,
+     "saw": "league Test"
+    },
+    {
+     "name": "it has listings",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-11.txt",
+   "seconds": 13.6
+  },
+  {
+   "id": "tooltips-by-name",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "A unique, a base, a gem, a currency and a card named in the check each show their own tooltip, with what the wiki knows and the price.",
+    "not": "The art and the look: see the pictures."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the check on a card opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a card is named in it",
+     "ok": true,
+     "saw": "The Doctor"
+    },
+    {
+     "name": "a card has a tooltip",
+     "ok": true,
+     "saw": "none at 641,625,104,29"
+    },
+    {
+     "name": "a card: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "695,641,482,424 of 2560 x 1440"
+    },
+    {
+     "name": "a card: its tooltip says what it should",
+     "ok": true,
+     "saw": "The Fiend | The Doctor | Stack Size 8 | Headhunter | Rarity: 1 in 121k Stacked Decks, by drop weight | Set of 8: 40 div · reward 50 div · +25% | Likeliest in Burial Chambers 1 in 619 · Waste Pool 1 in 1,137 | sells for 5 div | wiki, trade, copy, price check"
+    },
+    {
+     "name": "a card has the item's own tooltip",
+     "ok": true,
+     "saw": "item-tip"
+    },
+    {
+     "name": "a card: its foot says what a right-click does",
+     "ok": true,
+     "saw": "wiki, trade, copy, price check"
+    },
+    {
+     "name": "the check on a base opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a base is named in it",
+     "ok": true,
+     "saw": "Leather Belt"
+    },
+    {
+     "name": "a base has a tooltip",
+     "ok": true,
+     "saw": "none at 603,517,111,29"
+    },
+    {
+     "name": "a base: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "661,533,584,700 of 2560 x 1440"
+    },
+    {
+     "name": "a base: its tooltip says what it should",
+     "ok": true,
+     "saw": "The Doctor | The Fiend | Leather Belt | +(25-40) to maximum Life | Top tier needs | Elemental Damage: item level 86 | Resistances: item level 84 | Chaos Res: item level 81 | Uniques that drop on this base | Headhunter  50 div  chase | Gluttony  uncommon | Immortal Flesh  common | Leash of Oblation  rare | Pyroshock Clasp  uncommon | Umbilicus Immortalis  rare | Wurm's Molt  common | Bear's Girdle  Ersi | Cyclopean Coil  Elder | Hyperboreus  Syndicate | Replica Headhunter  Heist | Screams of the Desiccated  Saresh | Marked ones never drop at random, so a Chance Orb can't make them. | wiki, trade, copy, price check"
+    },
+    {
+     "name": "a base has the item's own tooltip",
+     "ok": true,
+     "saw": "item-tip"
+    },
+    {
+     "name": "a base: its foot says what a right-click does",
+     "ok": true,
+     "saw": "wiki, trade, copy, price check"
+    },
+    {
+     "name": "the check on a unique opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a unique is named in it",
+     "ok": true,
+     "saw": "Berek's Grip"
+    },
+    {
+     "name": "a unique has a tooltip",
+     "ok": true,
+     "saw": "none at 603,102,114,29"
+    },
+    {
+     "name": "a unique: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "662,118,911,379 of 2560 x 1440"
+    },
+    {
+     "name": "a unique: its tooltip says what it should",
+     "ok": true,
+     "saw": "+# total maximum Life  | 60 | Adds # to # Physical Damage to Attacks | 9 | Berek's Pass | Berek's Respite | Call of the Brotherhood | Precursor's Emblem | Rigwald's Crest | Berek's Grip | Two-Stone Ring | +(12-16)% to Cold and Lightning Resistances | (25-36)% increased Cold Damage | Adds 1 to (50-84) Lightning Damage to Spells and Attacks | +(30-40) to maximum Life | 1% of Damage Leeched as Life against Shocked Enemies | 1% of Damage Leeched as Energy Shield against Frozen Enemies | wiki, trade, copy, price check"
+    },
+    {
+     "name": "a unique has the item's own tooltip",
+     "ok": true,
+     "saw": "item-tip"
+    },
+    {
+     "name": "a unique: its foot says what a right-click does",
+     "ok": true,
+     "saw": "wiki, trade, copy, price check"
+    },
+    {
+     "name": "the check on a currency opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a currency is named in it",
+     "ok": true,
+     "saw": "instant-name"
+    },
+    {
+     "name": "a currency has a tooltip",
+     "ok": true,
+     "saw": "none at 1681,783,183,38"
+    },
+    {
+     "name": "a currency: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1775,803,584,342 of 2560 x 1440"
+    },
+    {
+     "name": "a currency: its tooltip says what it should",
+     "ok": true,
+     "saw": "Divine Orb | Stack Size 20 | Randomises the values of the random modifiers on an item | Right click this item then left click a magic, rare or unique item to apply it. | sells for 1 div | wiki, trade, copy, price check"
+    },
+    {
+     "name": "a currency has the item's own tooltip",
+     "ok": true,
+     "saw": "item-tip"
+    },
+    {
+     "name": "a currency: its foot says what a right-click does",
+     "ok": true,
+     "saw": "wiki, trade, copy, price check"
+    },
+    {
+     "name": "the check on a gem opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a gem is named in it",
+     "ok": true,
+     "saw": "instant-name"
+    },
+    {
+     "name": "a gem has a tooltip",
+     "ok": true,
+     "saw": "none at 1630,783,286,38"
+    },
+    {
+     "name": "a gem: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1775,803,497,424 of 2560 x 1440"
+    },
+    {
+     "name": "a gem: its tooltip says what it should",
+     "ok": true,
+     "saw": "Enlighten Support | Support | Level: 1 | Requires Level 1 | 3 2.5 div   4 corrupted 12 div | 4/20 corrupted 11 div | Drops anywhere (area level 38+) | sells for 11 div | wiki, trade, copy, price check"
+    },
+    {
+     "name": "a gem has the item's own tooltip",
+     "ok": true,
+     "saw": "item-tip"
+    },
+    {
+     "name": "a gem: its foot says what a right-click does",
+     "ok": true,
+     "saw": "wiki, trade, copy, price check"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-12.txt",
+   "seconds": 13.2
+  },
+  {
+   "id": "gem-tooltips",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "A gem's name shows its text, versions and price; the skill an item grants shows its gem.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the check on Enlighten opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Enlighten has a tooltip",
+     "ok": true,
+     "saw": "none at instant-name"
+    },
+    {
+     "name": "Enlighten: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1776,803,497,424 of 2560 x 1440"
+    },
+    {
+     "name": "Enlighten: its tooltip says what it should",
+     "ok": true,
+     "saw": "Enlighten Support | Support | Level: 1 | Requires Level 1 | 3 2.5 div   4 corrupted 12 div | 4/20 corrupted 11 div | Drops anywhere (area level 38+) | sells for 11 div | wiki, trade, copy, price check"
+    },
+    {
+     "name": "Enlighten: it is the gem's tooltip",
+     "ok": true,
+     "saw": "Enlighten Support | Support | Level: 1 | Requires Level 1 | 3 2.5 div   4 corrupted 12 div | 4/20 corrupted 11 div | Drops anywhere (area level 38+) | sells for 11 div | wiki, trade, copy, price check"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-13.txt",
+   "seconds": 5.2
+  },
+  {
+   "id": "unidentified-chip",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "The Unidentified chip switches between unidentified ones and all, and the search follows.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "an unidentified item has the chip",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a click on it asks for other listings",
+     "ok": true,
+     "saw": "{\"query\":{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[]}],\"filters\":{\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"}}},\"misc_filters\":{\"filters\":{\"corrupted\":{\"option\":\"false\"},\"fractured_item\":{\"option\":\"false\"},\"split\":{\"option\":\"false\"},\"mirrored\":{\"option\":\"false\"},\"ilvl\":{\"min\":84}}}},\"type\":\"Spiked Gloves\"},\"sort\":{\"price\":\"asc\"}}\n{\"query\":{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[]}],\"filters\":{\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"}}},\"misc_filters\":{\"filters\":{\"corrupted\":{\"option\":\"false\"},\"fractured_item\":{\"option\":\"false\"},\"split\":{\"option\":\"false\"},\"mirrored\":{\"option\":\"false\"},\"ilvl\":{\"min\":84},\"identified\":{\"option\":\"false\"}}}},\"type\":\"Spiked Gloves\"},\"sort\":{\"price\":\"asc\"}}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-14.txt",
+   "seconds": 6.9
+  },
+  {
+   "id": "number-tiles",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "A tile's number changes with the wheel and by typing, the search follows, and Escape in the box doesn't close the window.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "weapon: a click on the dps tile changes the list of filters",
+     "ok": true,
+     "saw": "646 and false"
+    },
+    {
+     "name": "weapon: the tile's row has a number",
+     "ok": true,
+     "saw": "646"
+    },
+    {
+     "name": "weapon: the wheel changes it",
+     "ok": true,
+     "saw": "646 became 647"
+    },
+    {
+     "name": "weapon: it takes a typed number",
+     "ok": true,
+     "saw": "123"
+    },
+    {
+     "name": "weapon: Escape leaves the box, not the window",
+     "ok": true,
+     "saw": "123"
+    },
+    {
+     "name": "weapon: the search asks for the new number",
+     "ok": true,
+     "saw": "{\"query\":{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"explicit.stat_1509134228\",\"value\":{\"min\":170},\"disabled\":true},{\"id\":\"explicit.stat_1940865751\",\"value\":{\"min\":40},\"disabled\":true},{\"id\":\"explicit.stat_210067635\",\"value\":{\"min\":26},\"disabled\":true},{\"id\":\"pseudo.pseudo_total_elemental_resistance\",\"value\":{\"min\":31},\"disabled\":false},{\"id\":\"pseudo.pseudo_total_fire_resistance\",\"value\":{\"min\":31},\"disabled\":true},{\"id\":\"pseudo.pseudo_global_critical_strike_multiplier\",\"value\":{\"min\":60},\"disabled\":true}]},{\"type\":\"count\",\"value\":{\"min\":1,\"max\":1},\"disabled\":true,\"filters\":[{\"id\":\"pseudo.pseudo_number_of_empty_prefix_mods\",\"value\":{\"min\":1,\"max\":1},\"disabled\":true},{\"id\":\"pseudo.pseudo_number_of_crafted_prefix_mods\",\"value\":{\"min\":1},\"disabled\":true}]},{\"type\":\"count\",\"value\":{\"min\":1,\"max\":1},\"disabled\":true,\"filters\":[{\"id\":\"pseudo.pseudo_number_of_empty_prefix_mods\",\"value\":{\"min\":1,\"max\":1},\"disabled\":true},{\"id\":\"pseudo.pseudo_number_of_affix_mods\",\"value\":{\"min\":6},\"disabled\":true}]},{\"type\":\"count\",\"value\":{\"min\":1,\"max\":1},\"disabled\":true,\"filters\":[{\"id\":\"pseudo.pseudo_number_of_empty_suffix_mods\",\"value\":{\"min\":1,\"max\":1},\"disabled\":true},{\"id\":\"pseudo.pseudo_number_of_crafted_suffix_mods\",\"value\":{\"min\":1},\"disabled\":true}]},{\"type\":\"count\",\"value\":{\"min\":1,\"max\":1},\"disabled\":true,\"filters\":[{\"id\":\"pseudo.pseudo_number_of_empty_suffix_mods\",\"value\":{\"min\":1,\"max\":1},\"disabled\":true},{\"id\":\"pseudo.pseudo_number_of_affix_mods\",\"value\":{\"min\":6},\"disabled\":true}]}],\"filters\":{\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"},\"category\":{\"option\":\"weapon.twosword\"}}},\"misc_filters\":{\"filters\":{\"corrupted\":{\"option\":\"false\"},\"fractured_item\":{\"option\":\"false\"},\"split\":{\"option\":\"false\"},\"mirrored\":{\"option\":\"false\"}}},\"weapon_filters\":{\"filters\":{\"pdps\":{\"min\":77}}}}},\"sort\":{\"price\":\"asc\"}}"
+    },
+    {
+     "name": "armour: a click on the armour tile changes the list of filters",
+     "ok": true,
+     "saw": "false and 1782"
+    },
+    {
+     "name": "armour: the tile's row has a number",
+     "ok": true,
+     "saw": "1782"
+    },
+    {
+     "name": "armour: the wheel changes it",
+     "ok": true,
+     "saw": "1782 became 1354"
+    },
+    {
+     "name": "armour: it takes a typed number",
+     "ok": true,
+     "saw": "123"
+    },
+    {
+     "name": "armour: Escape leaves the box, not the window",
+     "ok": true,
+     "saw": "123"
+    },
+    {
+     "name": "armour: the search asks for the new number",
+     "ok": true,
+     "saw": "{\"query\":{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"explicit.stat_3484657501\",\"value\":{\"min\":82},\"disabled\":true},{\"id\":\"explicit.stat_53045048\",\"value\":{\"min\":76},\"disabled\":true},{\"id\":\"explicit.stat_2451402625\",\"value\":{\"min\":101},\"disabled\":true},{\"id\":\"pseudo.pseudo_total_elemental_resistance\",\"value\":{\"min\":42},\"disabled\":false},{\"id\":\"pseudo.pseudo_total_cold_resistance\",\"value\":{\"min\":42},\"disabled\":true},{\"id\":\"pseudo.pseudo_total_life\",\"value\":{\"min\":110},\"disabled\":false}]},{\"type\":\"count\",\"value\":{\"min\":1},\"disabled\":true,\"filters\":[{\"id\":\"pseudo.pseudo_number_of_empty_suffix_mods\",\"value\":{\"min\":1},\"disabled\":true},{\"id\":\"pseudo.pseudo_number_of_crafted_suffix_mods\",\"value\":{\"min\":1},\"disabled\":true}]}],\"filters\":{\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"},\"category\":{\"option\":\"armour.chest\"}}},\"misc_filters\":{\"filters\":{\"corrupted\":{\"option\":\"false\"},\"fractured_item\":{\"option\":\"false\"},\"split\":{\"option\":\"false\"},\"mirrored\":{\"option\":\"false\"}}},\"socket_filters\":{\"filters\":{\"links\":{\"min\":6}}},\"armour_filters\":{\"filters\":{\"ar\":{\"min\":77}}}}},\"sort\":{\"price\":\"asc\"}}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-15.txt",
+   "seconds": 11.8
+  },
+  {
+   "id": "mod-tiers",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "Resting on a mod's tier shows all its tiers, the item's own marked.",
+    "not": "Which line is marked is only in the picture."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "tier-8: the table is whole on the screen",
+     "ok": true,
+     "saw": "1018,527,512,436"
+    },
+    {
+     "name": "tier-5: the table is whole on the screen",
+     "ok": true,
+     "saw": "1016,577,485,551"
+    },
+    {
+     "name": "tier-3: the table is whole on the screen",
+     "ok": true,
+     "saw": "1016,706,456,436"
+    },
+    {
+     "name": "at least three mods have one",
+     "ok": true,
+     "saw": "3 of 4"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-16.txt",
+   "seconds": 8.9
+  },
+  {
+   "id": "poe-ninja-card",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "Resting on poe.ninja's price says how old and how sure it is, a click opens its graph.",
+    "not": "The prices are made-up answers."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "poe.ninja's price is shown",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "poe.ninja's price has a tooltip",
+     "ok": true,
+     "saw": "none at ninja-mark"
+    },
+    {
+     "name": "poe.ninja's price: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1501,30,304,122 of 2560 x 1440"
+    },
+    {
+     "name": "poe.ninja's price: its tooltip says what it should",
+     "ok": true,
+     "saw": "poe.ninja · typical rolls\n50 div, down 29% in 7 days\n1 div = 180c · poe.ninja just now\nClick for the chart"
+    },
+    {
+     "name": "a click on it opens the graph",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-17.txt",
+   "seconds": 5.8
+  },
+  {
+   "id": "map-and-item-strips",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "A map's mods and warnings stand over its check, each with its texts.",
+    "not": "Whether each warning is the right one."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a deadly map has its map-head",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a deadly map has its goal-0",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a deadly map has its map-mod-0",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a deadly map has its map-mod-3",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a deadly map: it is inside the window",
+     "ok": true,
+     "saw": "1004,214,615,32"
+    },
+    {
+     "name": "an Originator map has its map-head",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "an Originator map has its map-mod-0",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "an Originator map has its map-mod-2",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "an Originator map: it is inside the window",
+     "ok": true,
+     "saw": "1004,214,615,32"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-18.txt",
+   "seconds": 11.6
+  },
+  {
+   "id": "jewel-and-ring-pickers",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "What a jewel or ring can have is picked from a list: typing filters it, a pick goes into the search.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the list opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "typing filters it",
+     "ok": true,
+     "saw": "8 became 3"
+    },
+    {
+     "name": "Enter picks",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and the search asks for it",
+     "ok": true,
+     "saw": "[{\"id\":\"explicit.stat_1190333629|65153\",\"value\":{},\"disabled\":false}] became [{\"id\":\"explicit.stat_1190333629|23572\",\"value\":{},\"disabled\":false}]"
+    },
+    {
+     "name": "the window stays",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-19.txt",
+   "seconds": 7.9
+  },
+  {
+   "id": "cluster-jewels",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "A cluster jewel's size and type are picked at its title, its notables from a list.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the title has a tooltip",
+     "ok": true,
+     "saw": "none at cluster-title"
+    },
+    {
+     "name": "the title: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1190,99,478,70 of 2560 x 1440"
+    },
+    {
+     "name": "the title: its tooltip says what it should",
+     "ok": true,
+     "saw": "Search a different cluster jewel: pick its size and type"
+    },
+    {
+     "name": "a click on it opens sizes and types",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "all three sizes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "another size has types",
+     "ok": true,
+     "saw": "11"
+    },
+    {
+     "name": "the search asks for the other size",
+     "ok": true,
+     "saw": "{\"query\":{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"enchant.stat_3086156145\",\"value\":{\"min\":4,\"max\":6},\"disabled\":false},{\"id\":\"enchant.stat_4079888060\",\"value\":{\"min\":2},\"disabled\":true},{\"id\":\"enchant.stat_3948993189|19\",\"value\":{},\"disabled\":false},{\"id\":\"explicit.stat_1612414696\",\"value\":{},\"disabled\":true},{\"id\":\"explicit.stat_3258414199\",\"value\":{\"min\":6},\"disabled\":true}]}],\"filters\":{\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"}}},\"misc_filters\":{\"filters\":{\"corrupted\":{\"option\":\"false\"},\"fractured_item\":{\"option\":\"false\"},\"split\":{\"option\":\"false\"},\"mirrored\":{\"option\":\"false\"}}}},\"type\":\"Medium Cluster Jewel\"},\"sort\":{\"price\":\"asc\"}}"
+    },
+    {
+     "name": "notables to pick from",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a picked notable is searched",
+     "ok": true,
+     "saw": "{\"query\":{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"enchant.stat_3086156145\",\"value\":{\"max\":8},\"disabled\":false},{\"id\":\"enchant.stat_4079888060\",\"value\":{\"min\":2},\"disabled\":true},{\"id\":\"enchant.stat_3948993189|13\",\"value\":{},\"disabled\":false},{\"id\":\"explicit.stat_1612414696\",\"value\":{},\"disabled\":false},{\"id\":\"explicit.stat_3258414199\",\"value\":{\"min\":6},\"disabled\":true}]},{\"type\":\"count\",\"value\":{\"min\":1},\"filters\":[{\"id\":\"explicit.stat_228455793\",\"value\":{},\"disabled\":false}]}],\"filters\":{\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"}}},\"misc_filters\":{\"filters\":{\"corrupted\":{\"option\":\"false\"},\"fractured_item\":{\"option\":\"false\"},\"split\":{\"option\":\"false\"},\"mirrored\":{\"option\":\"false\"}}}},\"type\":\"Large Cluster Jewel\"},\"sort\":{\"price\":\"asc\"}}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-20.txt",
+   "seconds": 7.8
+  },
+  {
+   "id": "keys-in-price-boxes",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "Up and Down change the number in a box, Escape leaves it, and the wheel over a box that is not in use only scrolls.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "Up raises it",
+     "ok": true,
+     "saw": "646 became 647"
+    },
+    {
+     "name": "Down takes it back",
+     "ok": true,
+     "saw": "646"
+    },
+    {
+     "name": "Escape keeps the window",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the wheel over boxes changes none",
+     "ok": true,
+     "saw": "min-1 646, max-1 , min-4 31, max-4  became min-1 646, max-1 , min-4 31, max-4 "
+    },
+    {
+     "name": "an offer has its How many",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the wheel on How many steps it",
+     "ok": true,
+     "saw": "1 became 2"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-21.txt",
+   "seconds": 9.5
+  },
+  {
+   "id": "exchange-and-bulk-stay",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "Bulk stays ticked through a new search, and a map's listings keep the way to the Exchange.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "Exchange is beside the listings",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Bulk is there after the search",
+     "ok": true,
+     "saw": "undefined and undefined"
+    },
+    {
+     "name": "the round arrow asks the same again",
+     "ok": true,
+     "saw": "{\"query\":{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[]},{\"type\":\"not\",\"filters\":[{\"id\":\"implicit.stat_1792283443\",\"value\":{\"option\":1}},{\"id\":\"implicit.stat_1792283443\",\"value\":{\"option\":2}},{\"id\":\"implicit.stat_2563183002\",\"value\":{\"option\":1}},{\"id\":\"implicit.stat_2563183002\",\"value\":{\"option\":2}},{\"id\":\"implicit.stat_2563183002\",\"value\":{\"option\":3}},{\"id\":\"implicit.stat_2563183002\",\"value\":{\"option\":4}},{\"id\":\"implicit.stat_2696470877\"}]}],\"filters\":{\"trade_filters\":{\"filters\":{\"price\":{\"option\":\"chaos_divine\"},\"collapse\":{\"option\":\"true\"}}},\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"}}},\"misc_filters\":{\"filters\":{\"corrupted\":{\"option\":\"false\"},\"fractured_item\":{\"option\":\"false\"},\"split\":{\"option\":\"false\"},\"mirrored\":{\"option\":\"false\"}}},\"map_filters\":{\"filters\":{\"map_tier\":{\"min\":16,\"max\":16},\"map_blighted\":{\"option\":\"false\"},\"map_uberblighted\":{\"option\":\"false\"}}}},\"type\":{\"discriminator\":\"map\",\"option\":\"Map\"}},\"sort\":{\"price\":\"asc\"}}\n{\"query\":{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[]},{\"type\":\"not\",\"filters\":[{\"id\":\"implicit.stat_1792283443\",\"value\":{\"option\":1}},{\"id\":\"implicit.stat_1792283443\",\"value\":{\"option\":2}},{\"id\":\"implicit.stat_2563183002\",\"value\":{\"option\":1}},{\"id\":\"implicit.stat_2563183002\",\"value\":{\"option\":2}},{\"id\":\"implicit.stat_2563183002\",\"value\":{\"option\":3}},{\"id\":\"implicit.stat_2563183002\",\"value\":{\"option\":4}},{\"id\":\"implicit.stat_2696470877\"}]}],\"filters\":{\"trade_filters\":{\"filters\":{\"price\":{\"option\":\"chaos_divine\"},\"collapse\":{\"option\":\"true\"}}},\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"}}},\"misc_filters\":{\"filters\":{\"corrupted\":{\"option\":\"false\"},\"fractured_item\":{\"option\":\"false\"},\"split\":{\"option\":\"false\"},\"mirrored\":{\"option\":\"false\"}}},\"map_filters\":{\"filters\":{\"map_tier\":{\"min\":16,\"max\":16},\"map_blighted\":{\"option\":\"false\"},\"map_uberblighted\":{\"option\":\"false\"}}}},\"type\":{\"discriminator\":\"map\",\"option\":\"Map\"}},\"sort\":{\"price\":\"asc\"}}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-22.txt",
+   "seconds": 6.7
+  },
+  {
+   "id": "kept-tooltips/keyword",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "With Alt held a keyword in a mod's text opens its own card, and Alt + click keeps that open.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a text with a keyword",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with Alt held its card opens",
+     "ok": true,
+     "saw": "keyword Onslaught"
+    },
+    {
+     "name": "whole on the screen",
+     "ok": true,
+     "saw": "1135,282,646,160"
+    },
+    {
+     "name": "Alt + click keeps it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it stays with Alt up",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape closes it",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-23.txt",
+   "seconds": 6
+  },
+  {
+   "id": "tooltips-by-name/extras",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "A Foulborn unique's tooltip has its own line, a Glorious Vanity's its conquerors, a Viscera's a price for each effect.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a Foulborn unique has a tooltip",
+     "ok": true,
+     "saw": "none at 532,144,417,68"
+    },
+    {
+     "name": "a Foulborn unique: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "743,179,1029,449 of 2560 x 1440"
+    },
+    {
+     "name": "a Foulborn unique: its tooltip says what it should",
+     "ok": true,
+     "saw": "#% increased Evasion and Energy Shield | # to maximum Life | 60 |  | #% to all Elemental Resistances | 10 |  | Socketed Gems are Supported by Level # Intensify | 20 |  | Foulborn Carcass Jack | Varnished Coat | (15-30)% increased Effect of Non-Curse Auras from your Skills on Enemies | (120-150)% increased Evasion and Energy Shield | +(50-70) to maximum Life | +(9-12)% to all Elemental Resistances | (40-50)% increased Area of Effect | Extra gore | Replaces: (40-50)% increased Area Damage | Vestigial: 25% increased Area of Effect | wiki, trade, copy, price check"
+    },
+    {
+     "name": "a card that gives it has a tooltip",
+     "ok": true,
+     "saw": "none at 641,625,104,29"
+    },
+    {
+     "name": "a card that gives it: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "695,641,482,424 of 2560 x 1440"
+    },
+    {
+     "name": "a card that gives it: its tooltip says what it should",
+     "ok": true,
+     "saw": "The Fiend | The Doctor | Stack Size 8 | Headhunter | Rarity: 1 in 121k Stacked Decks, by drop weight | Set of 8: 40 div · reward 50 div · +25% | Likeliest in Burial Chambers 1 in 619 · Waste Pool 1 in 1,137 | sells for 5 div | wiki, trade, copy, price check"
+    },
+    {
+     "name": "a Viscera effect has a tooltip",
+     "ok": true,
+     "saw": "none at 998,217,627,30"
+    },
+    {
+     "name": "a Viscera effect: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1315,234,211,44 of 2560 x 1440"
+    },
+    {
+     "name": "a Viscera effect: its tooltip says what it should",
+     "ok": true,
+     "saw": "Price the Low version"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-24.txt",
+   "seconds": 9.5
+  },
+  {
+   "id": "magic-item-bases",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "A magic item's name switches between its base and its whole category, and the pick is remembered.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a click on the name changes what is searched",
+     "ok": true,
+     "saw": "undefined became \"Two-Stone Ring\""
+    },
+    {
+     "name": "the next check, after a restart, searches the same way",
+     "ok": true,
+     "saw": "\"Two-Stone Ring\""
+    },
+    {
+     "name": "a right-click opens when to use the base",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-25.txt",
+   "seconds": 14.4
+  },
+  {
+   "id": "filter-chip-menu",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "A mod's right-click menu picks when it is searched, and its slider sets its number.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the mod has a slider",
+     "ok": true,
+     "saw": "slider-1 slider-5"
+    },
+    {
+     "name": "dragging it changes the number",
+     "ok": true,
+     "saw": "70 became 76"
+    },
+    {
+     "name": "a right-click on the mod opens its menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is whole on the screen",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape leaves the window",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Never is remembered for the next check",
+     "ok": true,
+     "saw": "row-1 row-5: [{\"id\":\"pseudo.pseudo_total_life\",\"value\":{\"min\":60},\"disabled\":false}]"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-26.txt",
+   "seconds": 8.7
+  },
+  {
+   "id": "small-price-check-bits/kept-currency",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "The currency picked for the listings is still picked when the same item is checked again.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "there are currencies to pick",
+     "ok": true,
+     "saw": "head-sockets, head-0, head-1, head-2, own, from-0, sockets-0, listing-0, from-1, sockets-1, listing-1, from-2, sockets-2, listing-2, from-3, sockets-3, listing-3, from-4, sockets-4, listing-4, from-5, sockets-5, listing-5, from-6, sockets-6, listing-6, from-7, sockets-7, listing-7, online-menu, offline, Listed: Any Time, 1 Day Ago, 3 Days Ago, 1 Week Ago, 2 Weeks Ago, 1 Month Ago, 2 Months Ago, merchant, league-0, league-1, league-2, Any Currency, Chaos Orb, Divine Orb, Both Orbs"
+    },
+    {
+     "name": "the pick is searched",
+     "ok": true,
+     "saw": "null became {\"option\":\"chaos\"}"
+    },
+    {
+     "name": "the next check of the same item has it too",
+     "ok": true,
+     "saw": "{\"option\":\"chaos\"} and {\"option\":\"chaos\"}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-27.txt",
+   "seconds": 13.1
+  },
+  {
+   "id": "item-menu-on-every-name",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "A right-click on an item named in the check opens the same menu wherever the name stands.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the small card's name: it is there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the small card's name: a right-click opens the menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the small card's name: with the same buttons",
+     "ok": true,
+     "saw": "item-menu, Price, Trade, Wiki, Copy, Stash, More"
+    },
+    {
+     "name": "the small card's name: whole on the screen",
+     "ok": true,
+     "saw": "1774,803,478,155"
+    },
+    {
+     "name": "the small card's name: no tooltip covers it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the unidentified list: it is there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the unidentified list: a right-click opens the menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the unidentified list: with the same buttons",
+     "ok": true,
+     "saw": "unid-1, unid-3, unid-name-3, item-menu, Price, Trade, Wiki, Copy, Stash, More"
+    },
+    {
+     "name": "the unidentified list: whole on the screen",
+     "ok": true,
+     "saw": "1194,222,478,155"
+    },
+    {
+     "name": "the unidentified list: no tooltip covers it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a unique in Related: it is there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a unique in Related: a right-click opens the menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a unique in Related: with the same buttons",
+     "ok": true,
+     "saw": "corrupted, Pseudo, Base, list/chance, chance/chance:Berek's Pass, price/chance/chance:Berek's Pass, none/chance/chance:Berek's Pass, chance/chance:Berek's Respite, price/chance/chance:Berek's Respite, none/chance/chance:Berek's Respite, item-menu, Price, Trade, Wiki, Copy, Stash, More"
+    },
+    {
+     "name": "a unique in Related: whole on the screen",
+     "ok": true,
+     "saw": "661,118,478,155"
+    },
+    {
+     "name": "a unique in Related: no tooltip covers it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a card in Related: it is there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a card in Related: a right-click opens the menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a card in Related: with the same buttons",
+     "ok": true,
+     "saw": "list/cards, cards/card:The Fiend, tag/cards/card:The Fiend, price/cards/card:The Fiend, item-menu, Price, Trade, Wiki, Copy, Stash, More"
+    },
+    {
+     "name": "a card in Related: whole on the screen",
+     "ok": true,
+     "saw": "694,641,478,155"
+    },
+    {
+     "name": "a card in Related: no tooltip covers it",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-28.txt",
+   "seconds": 11.6
+  },
+  {
+   "id": "prices-in-on-poe-ninja-prices",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "A right-click on poe.ninja's price picks the currency every price is shown in.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the small card opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a right-click opens the menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with the currencies",
+     "ok": true,
+     "saw": "Price, Trade, Wiki, Copy, Stash, More, Chaos, Divines"
+    },
+    {
+     "name": "prices follow",
+     "ok": true,
+     "saw": "sells for 6 c became sells for 0.03 div"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-29.txt",
+   "seconds": 7.3
+  },
+  {
+   "id": "uniques-by-name",
+   "game": 1,
+   "area": "price-check",
+   "proves": {
+    "shows": "A click on a unique's name beside the check checks that unique, without an item copied.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "it is named beside the check",
+     "ok": true,
+     "saw": "Berek's Grip"
+    },
+    {
+     "name": "a click searches it",
+     "ok": true,
+     "saw": "{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"implicit.stat_4277795662\",\"value\":{\"min\":12},\"disabled\":true},{\"id\":\"explicit.stat_3291658075\",\"value\":{\"min\":25},\"disabled\":t"
+    },
+    {
+     "name": "nothing went unread",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe1-30.txt",
+   "seconds": 5.8
+  },
+  {
+   "id": "tooltips-by-name/you-have",
+   "game": 1,
+   "area": "price-check-own",
+   "proves": {
+    "shows": "A currency's tooltip says how many the saved stash holds.",
+    "not": "The stash is made up."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the check opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the orb has a tooltip",
+     "ok": true,
+     "saw": "none at instant-name"
+    },
+    {
+     "name": "the orb: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1775,803,584,383 of 2560 x 1440"
+    },
+    {
+     "name": "the orb: its tooltip says what it should",
+     "ok": true,
+     "saw": "Divine Orb | Stack Size 20 | Randomises the values of the random modifiers on an item | Right click this item then left click a magic, rare or unique item to apply it. | You have 34 · 34 div | sells for 1 div | wiki, trade, copy, price check"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-own-poe1-31.txt",
+   "seconds": 5.2
+  },
+  {
+   "id": "24-h-prices",
+   "game": 1,
+   "area": "price-check-own",
+   "proves": {
+    "shows": "The small card's 24h line is drawn from the prices the app saved itself.",
+    "not": "The saved prices are made up."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the check opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it has a 24h line",
+     "ok": true,
+     "saw": "row-grip instant-name instant-price instant-graph 24h 3d 7d instant-change instant-badge head/cards list/cards cards/card:Brother's Gift price/cards/card:Brother's Gift none/cards/card:Brother's Gift cards/card:The Sephirot price/cards/card:The Sephirot none/cards/card:The Sephirot cards/card:Divine Beauty price/cards/card:Divine Beauty none/cards/card:Divine Beauty cards/card:The Fortunate price/cards/card:The Fortunate none/cards/card:The Fortunate"
+    },
+    {
+     "name": "with its change",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the change has a tooltip",
+     "ok": true,
+     "saw": "none at instant-change"
+    },
+    {
+     "name": "the change: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1776,1114,478,70 of 2560 x 1440"
+    },
+    {
+     "name": "the change: its tooltip says what it should",
+     "ok": true,
+     "saw": "Change over the last 24 hours, from the prices this app saves about every 30 minutes"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-own-poe1-32.txt",
+   "seconds": 5.7
+  },
+  {
+   "id": "your-listed-price",
+   "game": 1,
+   "area": "price-check-own",
+   "proves": {
+    "shows": "Checking an item you have for sale shows your listing and suggests a new price for it.",
+    "not": "The listing is made up."
+   },
+   "result": "FAIL",
+   "why": "your listing is shown",
+   "checks": [
+    {
+     "name": "your listing is shown",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\your-listed-price-poe1-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-own-poe1-33.txt",
+   "lines": [
+    "   6.92  did up ",
+    "   6.92  did up ",
+    "   6.92  did up ",
+    "   6.92  did front true",
+    "   6.93    app: window kept up by: the open overlay",
+    "   6.93    app: dock over the game: put away",
+    "   6.93    app: hotkey Shift + Space",
+    "   6.93    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-91\",[11,578,79,79]],[\"grip\",[11,664,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   6.96  did key ",
+    "   6.96  did front false",
+    "   7.27  did front false",
+    "   7.27    app: window kept up by: dock",
+    "   7.27    app: dock over the game: whats-new",
+    "   7.27    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   7.27    app: tools: none open, the browser window rests",
+    "   7.31  did key ",
+    "   7.31  did front true",
+    "   7.37  did move ",
+    "   7.37  did got ",
+    "   7.37  did front true"
+   ],
+   "seconds": 7.9
+  },
+  {
+   "id": "disenchant-verdict",
+   "game": 1,
+   "area": "price-check-own",
+   "proves": {
+    "shows": "With the switch on a unique worth its dust says so; with it off nothing does.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "on: the verdict is there",
+     "ok": true,
+     "saw": "dust dust-verdict"
+    },
+    {
+     "name": "off: it is not",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-own-poe1-34.txt",
+   "seconds": 9.6
+  },
+  {
+   "id": "nightmare-by-your-numbers",
+   "game": 1,
+   "area": "price-check-own",
+   "proves": {
+    "shows": "Worth running on a nightmare map goes by the player's own numbers in Boss runs.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "Worth running is there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "without them it says something else",
+     "ok": true,
+     "saw": "worth running Abomination 8171 and worth running Abomination 94"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-own-poe1-35.txt",
+   "seconds": 9.6
+  },
+  {
+   "id": "your-own-stacked-deck-results",
+   "game": 1,
+   "area": "price-check-own",
+   "proves": {
+    "shows": "A Stacked Deck's verdict goes by the player's own results once they opened enough.",
+    "not": "The 500 decks are made up."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the check opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the verdict has a tooltip",
+     "ok": true,
+     "saw": "none at deck"
+    },
+    {
+     "name": "the verdict: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1776,1055,478,70 of 2560 x 1440"
+    },
+    {
+     "name": "the verdict: its tooltip says what it should",
+     "ok": true,
+     "saw": "Your 500 decks give 36 c each at today's prices (28 c without your luckiest 1%). A deck sells for 4 c."
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-own-poe1-36.txt",
+   "seconds": 5.2
+  },
+  {
+   "id": "your-prices-as-a-check",
+   "game": 1,
+   "area": "price-check-own",
+   "proves": {
+    "shows": "A poe.ninja price far over what the app saved on the days before is marked as doubtful.",
+    "not": "The saved days are made up."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the check opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it says what it usually costs",
+     "ok": true,
+     "saw": "doubt Usually 10c. A sudden step like this is often a few fake listings."
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-own-poe1-37.txt",
+   "seconds": 4.4
+  },
+  {
+   "id": "trade-allowance",
+   "game": 1,
+   "area": "price-check-limit",
+   "proves": {
+    "shows": "Once half of the trade site's allowance is used a bar says how much, and resting on it opens the card with every tool's share.",
+    "not": "The limit is made up: 12 searches a minute."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the bar comes after half of them",
+     "ok": true,
+     "saw": "6, 7"
+    },
+    {
+     "name": "and counts on",
+     "ok": true,
+     "saw": "6, 7"
+    },
+    {
+     "name": "resting on it opens the card",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "whole on the screen",
+     "ok": true,
+     "saw": "983,540,448,516"
+    },
+    {
+     "name": "it says how many of how many",
+     "ok": true,
+     "saw": "seller2#1234 | seller3#1234 | seller4#1234 | seller0#1234 | seller1#1234 | seller5#1234 | seller6#1234 | seller7#1234 | seller8#1234 | seller9#1234 | used 7/12"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-limit-poe1-38.txt",
+   "seconds": 26
+  },
+  {
+   "id": "small-price-check-bits",
+   "game": 1,
+   "area": "price-check-limit",
+   "proves": {
+    "shows": "A check past the limit is not sent, and the window says when it may be; a group with nothing ticked asks for a tick.",
+    "not": "The colour of the tick box is only in the pictures."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "past it the window counts down until it may ask again",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "never more than 12 in a minute",
+     "ok": true,
+     "saw": "12 of 12"
+    },
+    {
+     "name": "Escape shuts its menu, not the window",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-limit-poe1-39.txt",
+   "seconds": 23.3
+  },
+  {
+   "id": "trade-site-down",
+   "game": 1,
+   "area": "price-check-down",
+   "proves": {
+    "shows": "While the trade site doesn't answer the window says so: Try again after 5 s, stopped at 10 s, the mods still there.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "its mods are there",
+     "ok": true,
+     "saw": "row-grip scroll filters name corrupted rarity num-0 word less box  more num-6 word swap less box  more num-11 word less box  more Pseudo Base item all fold Base Any Near Top"
+    },
+    {
+     "name": "at 1 s it only waits",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "at about 5 s Try again is there",
+     "ok": true,
+     "saw": "5.1 s"
+    },
+    {
+     "name": "it stops at about 10 s",
+     "ok": true,
+     "saw": "15.3 s"
+    },
+    {
+     "name": "with Try again",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and the mods still there",
+     "ok": true,
+     "saw": "11 then 11"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-down-poe1-40.txt",
+   "seconds": 19.9
+  },
+  {
+   "id": "search-errors",
+   "game": 1,
+   "area": "price-check-errors",
+   "proves": {
+    "shows": "A search that fails says so with a Retry, the mods stay, and the next check works.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the window says it failed",
+     "ok": true,
+     "saw": "row-grip scroll filters name corrupted rarity num-0 word less box  more num-6 word swap less box  more num-11 word less box  more Pseudo Base item all fold Base Any Near Top"
+    },
+    {
+     "name": "with Retry",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the mods are still there",
+     "ok": true,
+     "saw": "11 then 11"
+    },
+    {
+     "name": "Retry asks again",
+     "ok": true,
+     "saw": "2"
+    },
+    {
+     "name": "the next key still checks",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-errors-poe1-41.txt",
+   "seconds": 10.7
+  },
+  {
+   "id": "craft-button",
+   "game": 1,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "Craft on a rare's window opens the Craft tool with that item in it.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "the browser window is shown",
+   "checks": [
+    {
+     "name": "the button is there",
+     "ok": true,
+     "saw": "row-grip scroll filters name corrupted rarity uncatalysed num-6 word swap less box  more Pseudo Base item all fold details Base Any Near Top By value hidden empty-7 row-5 tier-5 text worth-5 min-5 box min max-5 box max any-value-5 slider-5 Any Near Top row-6 tier-6 text worth-6 min-6 box min max-6 box max any-value-6 slider-6 Any Near Top row-1 tier-1 text worth-1 min-1 box min max-1 box max any-value-1 slider-1 Any Near Top add-0 box Add a mod to search for… new-group tip-gone search bulk trade bar league pin divine-rate craft look close edge-right edge-bottom corner head/chance list/chance chance/chance:Berek's Grip price/chance/chance:Berek's Grip none/chance/chance:Berek's Grip chance/chance:Berek's Pass price/chance/chance:Berek's Pass none/chance/chance:Berek's Pass chance/chance:Berek's Respite price/chance/chance:Berek's Respite none/chance/chance:Berek's Respite chance/chance:Call of the Brotherhood price/chance/chance:Call of the Brotherhood none/chance/chance:Call of the Brotherhood chance/chance:Precursor's Emblem price/chance/chance:Precursor's Emblem none/chance/chance:Precursor's Emblem chance/chance:Rigwald's Crest price/chance/chance:Rigwald's Crest none/chance/chance:Rigwald's Crest"
+    },
+    {
+     "name": "Craft opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with the item in it",
+     "ok": true,
+     "saw": "Craft\nAlt\nC\n?\n1\n2\n3\n4\n5\n6\nWoe Loop\nTwo-Stone Ring\nRings\nItem Level: 84\n+14% to Fire and Cold Resistances\nP\n4\n+64 to maximum Life\n60\n69\nP\n1\nAdds 7 to 13 Physical Damage to Attacks\n6\n9\n12\n15\nS\n3\n+11% to"
+    },
+    {
+     "name": "the browser window is shown",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\craft-button-poe1-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe1-42.txt",
+   "lines": [
+    "   7.36    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe1-42-48\\user\\Documents\\My Games\\Path of Exile",
+    "   7.37    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe1-42-48\\user\\Documents\\My Games\\Path of Exile",
+    "   7.37    app: tools: none open, the browser window rests",
+    "   7.60  did front true",
+    "   7.61    app: window kept up by: the open overlay",
+    "   7.61    app: dock over the game: put away",
+    "   7.61    app: hotkey Shift + Space",
+    "   7.61    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-90\",[11,578,79,79]],[\"grip\",[11,664,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   7.64  did key ",
+    "   7.64  did front false",
+    "   7.64  did front false",
+    "   7.64    app: window kept up by: dock",
+    "   7.64    app: dock over the game: whats-new",
+    "   7.65    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   7.65    app: tools: none open, the browser window rests",
+    "   7.68  did key ",
+    "   7.68  did front true",
+    "   7.74  did move ",
+    "   7.74  did got ",
+    "   7.75  did front true"
+   ],
+   "seconds": 8.3
+  },
+  {
+   "id": "save-search",
+   "game": 1,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "The bookmark saves the search under a name, and Trade searches has it.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "the bookmark is there",
+   "checks": [
+    {
+     "name": "the bookmark is there",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\save-search-poe1-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe1-43.txt",
+   "lines": [
+    "   6.50  did up ",
+    "   6.50  did up ",
+    "   6.50  did front true",
+    "   6.50    app: window kept up by: the open overlay",
+    "   6.50    app: dock over the game: put away",
+    "   6.50    app: hotkey Shift + Space",
+    "   6.51    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-90\",[11,578,79,79]],[\"grip\",[11,664,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   6.54  did key ",
+    "   6.54  did front false",
+    "   6.57    app: asked: web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
+    "   6.84  did front false",
+    "   6.85    app: window kept up by: dock",
+    "   6.85    app: dock over the game: whats-new",
+    "   6.85    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   6.85    app: tools: none open, the browser window rests",
+    "   6.89  did key ",
+    "   6.89  did front true",
+    "   6.95  did move ",
+    "   6.95  did got ",
+    "   6.95  did front true"
+   ],
+   "seconds": 7.5
+  },
+  {
+   "id": "shared-trade-limit",
+   "game": 1,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "Net worth's trade allowance counts the price check's searches.",
+    "not": "That nothing goes past the limit is in small-price-check-bits."
+   },
+   "result": "FAIL",
+   "why": "Net worth shows the allowance",
+   "checks": [
+    {
+     "name": "eight checks searched",
+     "ok": true,
+     "saw": "8"
+    },
+    {
+     "name": "Net worth shows the allowance",
+     "ok": false,
+     "saw": "Net worth\n?\nRefresh\nHoldings\nSales\nListed\nRuns\nSign in to pathofexile.com to see what your stash is worth.\nIt uses a pathofexile.com page GGG doesn't support for tools. Their terms don't allow it. No bans are known, but it can stop working any time. Your login stays in the app and is never shared.\nS"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\shared-trade-limit-poe1-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe1-44.txt",
+   "lines": [
+    "  36.22  did move ",
+    "  36.22  did up ",
+    "  36.22  did up ",
+    "  36.22  did up ",
+    "  36.22  did front false",
+    "  36.67    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe1-44-50\\user\\Documents\\My Games\\Path of Exile",
+    "  36.67    app: tools: none open, the browser window waits",
+    "  36.67    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-90\",[11,578,79,79]],[\"grip\",[11,664,79,33]],[\"row-grip\",[1218,1325,22,40]]],\"words\":[]}",
+    "  36.80  did front false",
+    "  36.80  did front false",
+    "  36.80    app: window kept up by: dock",
+    "  36.80    app: dock over the game: whats-new, net-worth",
+    "  36.80    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]]],\"words\":[]}",
+    "  36.80    app: tools: none open, the browser window rests",
+    "  36.82    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe1-44-50\\user\\Documents\\My Games\\Path of Exile",
+    "  36.84  did key ",
+    "  36.84  did front true",
+    "  36.90  did move ",
+    "  36.90  did got ",
+    "  36.90  did front true"
+   ],
+   "seconds": 37.5
+  },
+  {
+   "id": "wiki-in-item-info",
+   "game": 1,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "Wiki on an item's menu opens the wiki inside the overlay.",
+    "not": "What the wiki says: nothing of the internet is asked."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a unique is named beside the check",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "its wiki page opens in the overlay",
+     "ok": true,
+     "saw": "[\"https://www.poewiki.net/wiki/Berek's_Grip\"]"
+    },
+    {
+     "name": "of that unique",
+     "ok": true,
+     "saw": "https://www.poewiki.net/wiki/Berek's_Grip"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe1-45.txt",
+   "seconds": 11.3,
+   "fresh": "still open: item-check"
+  },
+  {
+   "id": "ctrl-w",
+   "game": 1,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "Ctrl + W shuts the price check, the filter's window and a tool, each alone, and the game gets no key.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "and leaves the other",
+   "checks": [
+    {
+     "name": "it shuts the price check",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the price check: the game got no Ctrl + W",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the filter's window opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it shuts the filter's window",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the filter's window: the game got no Ctrl + W",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it shuts the tool in use",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and leaves the other",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "a tool: the game got no Ctrl + W",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\ctrl-w-poe1-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe1-46.txt",
+   "lines": [
+    "   9.09  did key ",
+    "   9.09  did front false",
+    "   9.10    app: dock where {\"areas\":[[\"icon whats-new\",[1248,1325,43,43]],[\"icon loot-filter\",[1299,1325,43,43]]],\"words\":[]}",
+    "   9.21    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe1-46-52\\user\\Documents\\My Games\\Path of Exile",
+    "   9.56    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe1-46-52\\user\\Documents\\My Games\\Path of Exile",
+    "   9.56    app: tools: none open, the browser window waits",
+    "   9.56    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-90\",[11,578,79,79]],[\"grip\",[11,664,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"loot-filter\",[547,140,1467,1159]],[\"Your rules\",[573,194,70,44]],[\"Gear\",[646,194,68,44]],[\"Style\",[717,194,71,44]],[\"Price updates\",[791,194,140,44]],[\"Preview\",[934,194,95,44]],[\"Legend\",[1032,194,89,44]],[\"History\",[1124,194,93,44]],[\"find\",[578,250,410,32]],[\"box Find any item, or paste one\",[611,252,367,28]],[\"all\",[584,315,82,28]],[\"ladder\",[765,306,514,46]],[\"",
+    "   9.67  did front false",
+    "   9.67  did front false",
+    "   9.68    app: window kept up by: dock",
+    "   9.68    app: dock over the game: whats-new",
+    "   9.68    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]]],\"words\":[]}",
+    "   9.68    app: tools: none open, the browser window rests",
+    "   9.69    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   9.69    app: dock where {\"areas\":[[\"icon whats-new\",[1273,1325,43,43]]],\"words\":[]}",
+    "   9.71  did key ",
+    "   9.71  did front true",
+    "   9.78  did move ",
+    "   9.78  did got ",
+    "   9.78  did front true"
+   ],
+   "seconds": 10.3
+  },
+  {
+   "id": "uniques-by-name/search",
+   "game": 1,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "A unique picked in Ctrl + Space is checked, without an item copied.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "Price check opens the check",
+   "checks": [
+    {
+     "name": "Ctrl + Space opens the search",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it finds the unique",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Price check opens the check",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\uniques-by-name\\search-poe1-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe1-47.txt",
+   "lines": [
+    "  16.80    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe1-47-53\\user\\Documents\\My Games\\Path of Exile",
+    "  16.80    app: tools: none open, the browser window rests",
+    "  16.81  did key ",
+    "  16.81  did front true",
+    "  16.82    app: window kept up by: the open overlay",
+    "  16.82    app: dock over the game: put away",
+    "  16.82    app: hotkey Shift + Space",
+    "  16.82    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-90\",[11,578,79,79]],[\"grip\",[11,664,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  16.86  did key ",
+    "  16.86  did front false",
+    "  16.86  did front false",
+    "  16.86    app: window kept up by: dock",
+    "  16.86    app: dock over the game: whats-new",
+    "  16.86    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  16.86    app: tools: none open, the browser window rests",
+    "  16.90  did key ",
+    "  16.90  did front true",
+    "  16.96  did move ",
+    "  16.96  did got ",
+    "  16.96  did front true"
+   ],
+   "seconds": 17.5
+  },
+  {
+   "id": "travel-and-whispers/whisper",
+   "game": 1,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "Whisper on a bulk listing types one line into the game: Enter, the whisper, Enter.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "the game got Enter, the whisper, Enter (and 1 more)",
+   "checks": [
+    {
+     "name": "a bulk listing has Whisper",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the game got Enter, the whisper, Enter",
+     "ok": false,
+     "saw": "  Enter paste[@SellerChar Hi, I want to buy your 1 divine for my 178 chaos, a made-up whisper] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "it says so",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\travel-and-whispers\\whisper-poe1-1.png",
+    "pictures\\travel-and-whispers\\whisper-poe1-2.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe1-48.txt",
+   "lines": [
+    "   6.78  did shot 0 0",
+    "   8.29  did up ",
+    "   8.29  did up ",
+    "   8.29  did up ",
+    "   8.29  did front true",
+    "   8.29  did item ",
+    "   8.35  did move ",
+    "   8.35    app: hotkey Ctrl + D",
+    "   8.36    app: check: copied 12.8 ms, built 13.1 ms",
+    "   8.37    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]],[\"instant-name\",[2269,783,183,38]],[\"instant-price\",[2110,830,450,125]],[\"instant-graph\",[2110,970,450,212]],[\"24h\",[2279,979,59,37]],[\"3d\",[2344,979,46,37]],[\"7d\",[2396,979,46,37]],[\"instant-change\",[2334,1092,53,39]],[\"instant-badge\",[2257,1135,207,37]],[\"head/cards\",[2124,776,437,73]],[\"list/cards\",[2124,849,437,303]],[\"cards/card:Brother's Gift\",[2124,849,437,75]],[\"cards/card:The Sephirot\",[2124,925,437,75]],[\"cards/card:Divine Beauty\",[2124,1001,437,75]],[\"cards/card:The Fortunate\",[2124,1077,437,75]]],\"words\":[[\"pric",
+    "   8.37    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]],[\"instant-name\",[1681,783,183,38]],[\"instant-price\",[1522,830,502,125]],[\"instant-graph\",[1522,970,502,212]],[\"24h\",[1691,979,59,37]],[\"3d\",[1756,979,46,37]],[\"7d\",[1808,979,46,37]],[\"instant-change\",[1746,1092,53,39]],[\"instant-badge\",[1669,1135,207,37]],[\"head/cards\",[922,776,585,73]],[\"list/cards\",[922,849,585,304]],[\"cards/card:Brother's Gift\",[922,849,585,75]],[\"price/cards/card:Brother's Gift\",[1467,866,15,41]],[\"none/cards/card:Brother's Gift\",[1467,866,15,41]],[\"cards/card:The Sephirot\",[922,925,585,75]],[\"price/car",
+    "   8.38    app: window kept up by: a price card, the open overlay",
+    "   8.38    app: dock over the game: put away",
+    "   8.39  did key ",
+    "   8.41    app: steps: frame 14.9, render 15.0, painted 16.8, render 22.0, painted 22.6, frame 27.7, render 27.7, painted 28.5, frame 31.4, render 31.4, painted 32.0, frame 35.5, render 35.5, painted 35.9, frame 39.5, render 39.5, painted 40.0, frame 43.7, render 43.7, painted 44.1, frame 48.0, render 48.0, painted 48.5, frame 53.2, render 53.2, painted 53.7, frame 56.5",
+    "   8.70    app: check: copied 0.0 ms, built 0.9 ms",
+    "   8.70    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]],[\"scroll\",[967,61,689,511]],[\"filters\",[991,79,641,67]],[\"name\",[991,79,143,36]],[\"num-8\",[1499,80,132,34]],[\"word\",[1511,81,56,32]],[\"less\",[1569,81,18,32]],[\"box \",[1588,81,21,31]],[\"more\",[1610,81,18,32]],[\"Chaos\",[1005,201,116,29]],[\"Divine\",[1122,201,119,29]],[\"bulk-online\",[1249,201,88,28]],[\"trade\",[1544,200,87,31]],[\"bulk-seller\",[1180,240,368,32]],[\"listed\",[1563,240,57,32]],[\"bulk-each-0\",[991,274,108,32]],[\"bulk-name-0\",[1192,274,110,32]],[\"bulk-amount-0\",[1375,276,69,27]],[\"box \",[1380,277,59,25]],[\"bulk-whisper",
+    "   8.70    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe1-48-54\\user\\Documents\\My Games\\Path of Exile",
+    "   8.73    app: steps: frame 1.4, render 1.4, painted 4.5, frame 7.2, render 7.2, painted 8.8, frame 11.7, render 11.8, painted 13.1, frame 15.5, render 15.5, painted 16.6, frame 19.7, render 19.7, painted 20.8, frame 23.7, render 23.7, painted 25.1, frame 28.6, render 28.6, painted 29.5, frame 31.9, render 31.9, painted 33.3, frame 36.5",
+    "   8.73  did key "
+   ],
+   "seconds": 12.6
+  },
+  {
+   "id": "filter-step-on-uniques",
+   "game": 1,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "A unique's check shows the filter's step for it, and resting on it says why.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "the step is there",
+   "checks": [
+    {
+     "name": "the step is there",
+     "ok": false,
+     "saw": "tier-4 tier-6 tier-7 tier-8"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\filter-step-on-uniques-poe1-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe1-49.txt",
+   "lines": [
+    "  13.09  did up ",
+    "  13.09  did up ",
+    "  13.09  did front true",
+    "  13.10    app: window kept up by: the open overlay",
+    "  13.10    app: dock over the game: put away",
+    "  13.10    app: hotkey Shift + Space",
+    "  13.10    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-90\",[11,578,79,79]],[\"grip\",[11,664,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  13.13  did key ",
+    "  13.13  did front false",
+    "  13.16    app: asked: web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
+    "  13.43  did front false",
+    "  13.43    app: window kept up by: dock",
+    "  13.43    app: dock over the game: whats-new",
+    "  13.44    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  13.44    app: tools: none open, the browser window rests",
+    "  13.47  did key ",
+    "  13.47  did front true",
+    "  13.53  did move ",
+    "  13.53  did got ",
+    "  13.53  did front true"
+   ],
+   "seconds": 14.1
+  },
+  {
+   "id": "small-price-check-bits/watch",
+   "game": 1,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "Watch on the small card's menu says so, and Market has it.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "its menu has Watch",
+   "checks": [
+    {
+     "name": "the small card opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "its menu has Watch",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\small-price-check-bits\\watch-poe1-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe1-50.txt",
+   "lines": [
+    "  10.24    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe1-50-56\\user\\Documents\\My Games\\Path of Exile",
+    "  10.24    app: tools: none open, the browser window rests",
+    "  10.27  did key ",
+    "  10.27  did front true",
+    "  10.28    app: window kept up by: the open overlay",
+    "  10.28    app: dock over the game: put away",
+    "  10.28    app: hotkey Shift + Space",
+    "  10.28    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-90\",[11,578,79,79]],[\"grip\",[11,664,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  10.31  did key ",
+    "  10.31  did front false",
+    "  10.31  did front false",
+    "  10.32    app: window kept up by: dock",
+    "  10.32    app: dock over the game: whats-new",
+    "  10.32    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  10.32    app: tools: none open, the browser window rests",
+    "  10.36  did key ",
+    "  10.36  did front true",
+    "  10.42  did move ",
+    "  10.42  did got ",
+    "  10.42  did front true"
+   ],
+   "seconds": 10.9
+  },
+  {
+   "id": "price-check-window/speed",
+   "game": 2,
+   "area": "price-check-speed",
+   "proves": {
+    "shows": "The heaviest items are readable within 150 ms of the key, the first check after the start too.",
+    "not": "Today's app beside it: tools/compare."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "poe2/ItemAllTheModifierTypes.txt: it comes and is timed",
+     "ok": true,
+     "saw": "39.7 ms, 156428 pixels"
+    },
+    {
+     "name": "poe2/RareTrap.txt: it comes and is timed",
+     "ok": true,
+     "saw": "81 ms, 155560 pixels"
+    },
+    {
+     "name": "poe2/RareWaystoneT15Corrupted.txt: it comes and is timed",
+     "ok": true,
+     "saw": "65.5 ms, 142567 pixels"
+    },
+    {
+     "name": "poe2/BowThreeAugments.txt: it comes and is timed",
+     "ok": true,
+     "saw": "58.4 ms, 159184 pixels"
+    },
+    {
+     "name": "poe2/UniqueScreamcatcher.txt: it comes and is timed",
+     "ok": true,
+     "saw": "57.1 ms, 111014 pixels"
+    },
+    {
+     "name": "poe2/ItemAllTheModifierTypes.txt: it comes and is timed",
+     "ok": true,
+     "saw": "57.5 ms, 140788 pixels"
+    },
+    {
+     "name": "poe2/RareTrap.txt: it comes and is timed",
+     "ok": true,
+     "saw": "51.7 ms, 140219 pixels"
+    },
+    {
+     "name": "poe2/RareWaystoneT15Corrupted.txt: it comes and is timed",
+     "ok": true,
+     "saw": "28 ms, 161536 pixels"
+    },
+    {
+     "name": "poe2/BowThreeAugments.txt: it comes and is timed",
+     "ok": true,
+     "saw": "28.3 ms, 177331 pixels"
+    },
+    {
+     "name": "poe2/UniqueScreamcatcher.txt: it comes and is timed",
+     "ok": true,
+     "saw": "52.9 ms, 95312 pixels"
+    },
+    {
+     "name": "poe2/ItemAllTheModifierTypes.txt: it comes and is timed",
+     "ok": true,
+     "saw": "55.4 ms, 140788 pixels"
+    },
+    {
+     "name": "poe2/RareTrap.txt: it comes and is timed",
+     "ok": true,
+     "saw": "49.6 ms, 140219 pixels"
+    },
+    {
+     "name": "poe2/RareWaystoneT15Corrupted.txt: it comes and is timed",
+     "ok": true,
+     "saw": "31 ms, 161536 pixels"
+    },
+    {
+     "name": "poe2/BowThreeAugments.txt: it comes and is timed",
+     "ok": true,
+     "saw": "36.2 ms, 177331 pixels"
+    },
+    {
+     "name": "poe2/UniqueScreamcatcher.txt: it comes and is timed",
+     "ok": true,
+     "saw": "41.1 ms, 95312 pixels"
+    },
+    {
+     "name": "none takes 150 ms",
+     "ok": true,
+     "saw": "RareTrap 81, RareWaystoneT15Corrupted 65.5, BowThreeAugments 58.4, ItemAllTheModifierTypes 57.5, UniqueScreamcatcher 57.1, ItemAllTheModifierTypes 55.4, UniqueScreamcatcher 52.9, RareTrap 51.7, RareTrap 49.6, UniqueScreamcatcher 41.1, ItemAllTheModifierTypes 39.7, BowThreeAugments 36.2, RareWaystoneT15Corrupted 31, BowThreeAugments 28.3, RareWaystoneT15Corrupted 28"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-speed-poe2-51.txt",
+   "seconds": 39.9
+  },
+  {
+   "id": "price-check-window",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "The check key opens the window, Escape shuts it, its title drags it, the pin keeps it over the game, and the game gets nothing but the copy.",
+    "not": "How fast it opens: see tools/compare."
+   },
+   "result": "FAIL",
+   "why": "the game got only the copy (and 5 more)",
+   "checks": [
+    {
+     "name": "the check key opens the window",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the item is read, and quickly",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the overlay has the keyboard",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape shuts it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and the game is in front",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it opens again",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the game got only the copy",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "its title drags it",
+     "ok": false,
+     "saw": "951,1,721,60 went to 951,1,721,60"
+    },
+    {
+     "name": "a dragged one has a button back to the side",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "pinned, Escape gives the game the keyboard",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and the window stays",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "a click beside it leaves it too",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the pin key again, in the game, closes it",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the game is in front at the end",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\price-check-window-poe2-1.png",
+    "pictures\\price-check-window-poe2-2.png",
+    "pictures\\price-check-window-poe2-3.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-52.txt",
+   "lines": [
+    "   9.40  did up ",
+    "   9.40  did up ",
+    "   9.40  did up ",
+    "   9.40  did front true",
+    "   9.42    app: window kept up by: the open overlay",
+    "   9.42    app: dock over the game: put away",
+    "   9.42    app: hotkey Shift + Space",
+    "   9.42    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   9.44  did key ",
+    "   9.44  did front false",
+    "   9.76  did front false",
+    "   9.76    app: window kept up by: dock",
+    "   9.76    app: dock over the game: whats-new",
+    "   9.76    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   9.76    app: tools: none open, the browser window rests",
+    "   9.80  did key ",
+    "   9.80  did front true",
+    "   9.86  did move ",
+    "   9.86  did got click Esc",
+    "   9.86  did front true"
+   ],
+   "seconds": 10.4
+  },
+  {
+   "id": "price-check-window/corners",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "Checked with the mouse in the middle and in each corner, the whole window is on the screen.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "it opens with the mouse in the middle",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and is whole, the mouse in the middle",
+     "ok": true,
+     "saw": "951,1,721,797 of 2560 x 1440"
+    },
+    {
+     "name": "it opens with the mouse at the top left",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and is whole, the mouse at the top left",
+     "ok": true,
+     "saw": "888,1,721,797 of 2560 x 1440"
+    },
+    {
+     "name": "it opens with the mouse at the top right",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and is whole, the mouse at the top right",
+     "ok": true,
+     "saw": "951,1,721,797 of 2560 x 1440"
+    },
+    {
+     "name": "it opens with the mouse at the bottom left",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and is whole, the mouse at the bottom left",
+     "ok": true,
+     "saw": "888,1,721,797 of 2560 x 1440"
+    },
+    {
+     "name": "it opens with the mouse at the bottom right",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and is whole, the mouse at the bottom right",
+     "ok": true,
+     "saw": "951,1,721,757 of 2560 x 1440"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-53.txt",
+   "seconds": 8.1
+  },
+  {
+   "id": "league-list",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "The window's title opens the list of leagues: those of this game, not the other's.",
+    "not": "The leagues are made-up answers."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a click on the league opens the list",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it has leagues of this game",
+     "ok": true,
+     "saw": "Standard, Forbidden Rites, HC Forbidden Rites"
+    },
+    {
+     "name": "the league played, Forbidden Rites, is one",
+     "ok": true,
+     "saw": "Standard, Forbidden Rites, HC Forbidden Rites"
+    },
+    {
+     "name": "and none of the other game's",
+     "ok": true,
+     "saw": "Standard, Forbidden Rites, HC Forbidden Rites"
+    },
+    {
+     "name": "the list is whole on the screen",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "reading them went well",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-54.txt",
+   "seconds": 5.2
+  },
+  {
+   "id": "listing-texts",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "The texts that come up over a listing, the head of the list, a bulk offer and the menu of who sells are whole and say something.",
+    "not": "Whether each says the right thing: the words are in the log."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a listing has a tooltip",
+     "ok": true,
+     "saw": "none at listing-0"
+    },
+    {
+     "name": "a listing: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1314,200,741,650 of 2560 x 1440"
+    },
+    {
+     "name": "a listing: its tooltip says what it should",
+     "ok": true,
+     "saw": "85 |  | 98 |  | Dire Whorl | Gold Ring | Ring | Requires Level 40 | Item Level: 67 | 15(6-15)% increased Rarity of Items found | keyword Rarity | 100% | Prefix \"Heated\" | Adds 1(1-2) to 3 Fire damage to Attacks | keyword Fire Damage | keyword Attacks | 0% | Suffix \"of Talent\" | 11(9-12)% increased Cast Speed | 66% | Suffix \"of the Tempest\" | +26(26-30)% to Lightning Resistance | keyword Resistances | keyword Resistances | 0% | Suffix \"of Excitement\" | 15(10-19)% increased Mana Regeneration Rate | 55% | Hold to Inspect | wiki, trade, copy, price check"
+    },
+    {
+     "name": "Keep only has a tooltip",
+     "ok": true,
+     "saw": "none at bulk-only"
+    },
+    {
+     "name": "Keep only: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1279,739,478,96 of 2560 x 1440"
+    },
+    {
+     "name": "Keep only: its tooltip says what it should",
+     "ok": true,
+     "saw": "Only sellers with 2 or more copies at one price. Loads more listings if fewer than 10 sellers show (up to 100)."
+    },
+    {
+     "name": "the coins has a tooltip",
+     "ok": true,
+     "saw": "none at coins"
+    },
+    {
+     "name": "the coins: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1341,739,478,96 of 2560 x 1440"
+    },
+    {
+     "name": "the coins: its tooltip says what it should",
+     "ok": true,
+     "saw": "Showing listings in every currency. Click to change: All, Exalted, Divine, Chaos. Filters the listings already loaded, without a new search."
+    },
+    {
+     "name": "the count has a tooltip",
+     "ok": true,
+     "saw": "none at count"
+    },
+    {
+     "name": "the count: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1036,739,407,44 of 2560 x 1440"
+    },
+    {
+     "name": "the count: its tooltip says what it should",
+     "ok": true,
+     "saw": "20 listings shown of the 40 the search found"
+    },
+    {
+     "name": "the round arrow has a tooltip",
+     "ok": true,
+     "saw": "none at again"
+    },
+    {
+     "name": "the round arrow: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1524,739,478,70 of 2560 x 1440"
+    },
+    {
+     "name": "the round arrow: its tooltip says what it should",
+     "ok": true,
+     "saw": "Search again: results are otherwise kept for 5 minutes"
+    },
+    {
+     "name": "Trade site has a tooltip",
+     "ok": true,
+     "saw": "none at trade"
+    },
+    {
+     "name": "Trade site: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1591,739,313,44 of 2560 x 1440"
+    },
+    {
+     "name": "Trade site: its tooltip says what it should",
+     "ok": true,
+     "saw": "Open this search on the trade site"
+    },
+    {
+     "name": "resting on who sells opens its menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the menu of who sells is whole",
+     "ok": true,
+     "saw": "1151,759,463,393"
+    },
+    {
+     "name": "a currency lists bulk offers",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a bulk seller has a tooltip",
+     "ok": true,
+     "saw": "none at bulk-name-0"
+    },
+    {
+     "name": "a bulk seller: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1250,288,127,44 of 2560 x 1440"
+    },
+    {
+     "name": "a bulk seller: its tooltip says what it should",
+     "ok": true,
+     "saw": "SellerChar0"
+    },
+    {
+     "name": "resting on who is online opens its menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the menu of who is online is whole",
+     "ok": true,
+     "saw": "1412,195,436,174"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-55.txt",
+   "seconds": 15.6
+  },
+  {
+   "id": "kept-tooltips",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "With Alt held a unique's tooltip is dragged off by its name and stays; a second one dropped on it stands beside it; Escape shuts the one under the mouse.",
+    "not": "Which lines are lit in the comparison is only in the picture."
+   },
+   "result": "FAIL",
+   "why": "with Alt it can be taken by its name (and 1 more)",
+   "checks": [
+    {
+     "name": "with Alt it can be taken by its name",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "dropped, it stays with Alt up",
+     "ok": false,
+     "saw": "null"
+    }
+   ],
+   "pictures": [
+    "pictures\\kept-tooltips-poe2-1.png",
+    "pictures\\kept-tooltips-poe2-2.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-56.txt",
+   "lines": [
+    "   7.26  did up ",
+    "   7.26  did up ",
+    "   7.26  did up ",
+    "   7.26  did front true",
+    "   7.27    app: window kept up by: the open overlay",
+    "   7.27    app: dock over the game: put away",
+    "   7.27    app: hotkey Shift + Space",
+    "   7.27    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   7.30  did key ",
+    "   7.30  did front false",
+    "   7.61  did front false",
+    "   7.61    app: window kept up by: dock",
+    "   7.61    app: dock over the game: whats-new",
+    "   7.61    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   7.61    app: tools: none open, the browser window rests",
+    "   7.65  did key ",
+    "   7.65  did front true",
+    "   7.71  did move ",
+    "   7.71  did got ",
+    "   7.71  did front true"
+   ],
+   "seconds": 8.2
+  },
+  {
+   "id": "kept-tooltips/over-game",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "A tooltip that was pinned stays over the game, lets clicks through to it, and is dragged with Alt held.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "object null is not iterable (cannot read property Symbol(Symbol.iterator))",
+   "checks": [
+    {
+     "name": "the tooltip comes",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "object null is not iterable (cannot read property Symbol(Symbol.iterator))",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\kept-tooltips\\over-game-poe2-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-57.txt",
+   "lines": [
+    "   2.35  did move ",
+    "   2.35    app: hotkey Ctrl + D",
+    "   2.37    app: check: copied 12.9 ms, built 17.6 ms",
+    "   2.38    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]],[\"scroll\",[967,61,689,721]],[\"filters\",[991,79,641,628]],[\"name\",[991,79,87,36]],[\"corrupted\",[992,141,106,34]],[\"rarity\",[1109,141,134,34]],[\"num-6\",[1466,80,165,34]],[\"word\",[1478,81,56,32]],[\"swap\",[1535,90,20,13]],[\"less\",[1557,81,18,32]],[\"box \",[1576,81,33,31]],[\"more\",[1610,81,18,32]],[\"num-11\",[1466,125,165,34]],[\"word\",[1478,126,71,32]],[\"less\",[1557,126,18,32]],[\"box \",[1576,126,33,31]],[\"more\",[1610,126,18,32]],[\"all\",[991,203,53,31]],[\"fold\",[1056,200,144,36]],[\"details\",[1212,203,137,31]],[\"hidden\",[1543,203,89",
+    "   2.38    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-poe2-57-63\\user\\Documents\\My Games\\Path of Exile 2",
+    "   2.39  did key ",
+    "   2.40    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-poe2-57-63\\user\\Documents\\My Games\\Path of Exile 2",
+    "   2.40    app: window kept up by: a price check, the open overlay",
+    "   2.40    app: dock over the game: put away",
+    "   2.43    app: asked: web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9WZW50b3JzR2FtYmxlIiwidyI6MSwiaCI6MSwic2NhbGUiOjEsInJlYWxtIjoicG9lMiJ9XQ/bc113c96d9/VentorsGamble.png",
+    "   2.43    app: asked: web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9QZXJhbmR1c1NlYWwiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/72cf86d082/PerandusSeal.png",
+    "   2.43    app: asked: web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvUmluZ3MvVW5pcXVlcy9BbmR2YXJpdXMiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MSwicmVhbG0iOiJwb2UyIn1d/62ed73e3a0/Andvarius.png",
+    "   2.44    app: steps: frame 18.5, render 18.5, painted 27.3, render 35.6, painted 37.6, render 51.3, painted 53.1, frame 54.3, render 54.3, painted 55.6, frame 58.1, render 58.2, painted 59.3, frame 62.7, render 62.8, painted 64.0, frame 66.4, render 66.4, painted 67.5, frame 70.4, render 70.4, painted 71.8, frame 74.8, frame 78.6, frame 83.3",
+    "   2.69    app: tools: none open, the browser window rests",
+    "   2.70    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-poe2-57-63\\user\\Documents\\My Games\\Path of Exile 2",
+    "   2.75  did move ",
+    "   2.90  did move ",
+    "   3.34    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]],[\"scroll\",[967,61,689,721]],[\"filters\",[991,79,641,628]],[\"name\",[991,79,87,36]],[\"corrupted\",[992,141,106,34]],[\"rarity\",[1109,141,134,34]],[\"num-6\",[1466,80,165,34]],[\"word\",[1478,81,56,32]],[\"swap\",[1535,90,20,13]],[\"less\",[1557,81,18,32]],[\"box \",[1576,81,33,31]],[\"more\",[1610,81,18,32]],[\"num-11\",[1466,125,165,34]],[\"word\",[1478,126,71,32]],[\"less\",[1557,126,18,32]],[\"box \",[1576,126,33,31]],[\"more\",[1610,126,18,32]],[\"all\",[991,203,53,31]],[\"fold\",[1056,200,144,36]],[\"details\",[1212,203,137,31]],[\"hidden\",[1543,203,89",
+    "   3.65  did down ",
+    "   6.72  ## picture taken"
+   ],
+   "seconds": 7.2
+  },
+  {
+   "id": "price-check-size",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "The window's edge drags it wider, and it stays that wide for the next check and after a restart.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "its edge changes the width",
+     "ok": true,
+     "saw": "721 became 920, dragged by 200"
+    },
+    {
+     "name": "the next check is as wide",
+     "ok": true,
+     "saw": "920, not 920"
+    },
+    {
+     "name": "and so is one after a restart",
+     "ok": true,
+     "saw": "920, not 920"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-58.txt",
+   "seconds": 12.4
+  },
+  {
+   "id": "league-choice",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "A league picked in the list is the one searched, by the next check and after a restart too.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "ENOENT: no such file or directory, open 'C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-poe2-59-65\\poe2\\leagues.json'",
+   "checks": [
+    {
+     "name": "there is another league",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the pick is taken",
+     "ok": true,
+     "saw": "Standard"
+    },
+    {
+     "name": "the window names it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is the one searched",
+     "ok": true,
+     "saw": "www.pathofexile.com/api/trade2/search/poe2/Standard"
+    },
+    {
+     "name": "ENOENT: no such file or directory, open 'C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-poe2-59-65\\poe2\\leagues.json'",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\league-choice-poe2-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-59.txt",
+   "lines": [
+    "   1.34    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=Fragments",
+    "   1.34    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=Essences",
+    "   1.34    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=SoulCores",
+    "   1.34    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=UncutGems",
+    "   1.34    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=Abyss",
+    "   1.35    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=Delirium",
+    "   1.41    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=Ritual",
+    "   1.41    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=Expedition",
+    "   1.41    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=Breach",
+    "   1.41    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=Idols",
+    "   1.41    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=LineageSupportGems",
+    "   1.41    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=Verisium",
+    "   1.47    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Standard&type=UniqueArmours",
+    "   1.47    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=Waystones",
+    "   1.47    app: asked: poe.ninja/poe2/api/economy/exchange/current/overview?league=Standard&type=Vaal",
+    "   1.47    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Standard&type=UniqueCharms",
+    "   1.47    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Standard&type=UniqueTablets",
+    "   1.47    app: asked: poe.ninja/poe2/api/economy/stash/current/item/overview?league=Standard&type=UniqueJewels",
+    "   1.58  did front true",
+    "   2.34  ## picture taken"
+   ],
+   "seconds": 9.8
+  },
+  {
+   "id": "private-league",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "A private league set in the settings is the one named in the window and searched.",
+    "not": "The league is made up; its listings are the made-up answers."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "it is the league at the start",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is the one searched",
+     "ok": true,
+     "saw": "www.pathofexile.com/api/trade2/search/poe2/Test (PL12345)"
+    },
+    {
+     "name": "the window names it",
+     "ok": true,
+     "saw": "league Test"
+    },
+    {
+     "name": "it has listings",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-60.txt",
+   "seconds": 13.6
+  },
+  {
+   "id": "tooltips-by-name",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "A unique, a base, a gem, a currency and a card named in the check each show their own tooltip, with what the wiki knows and the price.",
+    "not": "The art and the look: see the pictures."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the check on a unique opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a unique is named in it",
+     "ok": true,
+     "saw": "Andvarius"
+    },
+    {
+     "name": "a unique has a tooltip",
+     "ok": true,
+     "saw": "none at 603,102,93,29"
+    },
+    {
+     "name": "a unique: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "652,118,677,355 of 2560 x 1440"
+    },
+    {
+     "name": "a unique: its tooltip says what it should",
+     "ok": true,
+     "saw": "#% increased Rarity of Items found | +# total maximum Life  | +# total maximum Mana  | Perandus Seal | Ventor's Gamble | Andvarius | Gold Ring | (6-15)% increased Rarity of Items found | keyword Rarity | (50-70)% increased Rarity of Items found | keyword Rarity | +10 to Dexterity | keyword Dexterity | -20% to all Elemental Resistances | keyword Resistances | Hold to Inspect | wiki, trade, copy, price check"
+    },
+    {
+     "name": "a unique has the item's own tooltip",
+     "ok": true,
+     "saw": "item-tip"
+    },
+    {
+     "name": "a unique: its foot says what a right-click does",
+     "ok": true,
+     "saw": "wiki, trade, copy, price check"
+    },
+    {
+     "name": "the check on an unidentified unique opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "an unidentified unique is named in it",
+     "ok": true,
+     "saw": "unid-name-0"
+    },
+    {
+     "name": "an unidentified unique has a tooltip",
+     "ok": true,
+     "saw": "none at 1094,209,198,24"
+    },
+    {
+     "name": "an unidentified unique: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1195,222,1148,400 of 2560 x 1440"
+    },
+    {
+     "name": "an unidentified unique: its tooltip says what it should",
+     "ok": true,
+     "saw": "unid 1: Cat O' Nine Tails, no price | Mageblood | Utility Belt | Has (1-2) Charm Slots | keyword Charms | 20% of Flask Recovery applied Instantly | keyword Flasks | All Mage's Legacies have (25-50)% increased effect per duplicate Mage's Legacy you have | keyword Mage's Legacy | keyword Mage's Legacy | sells for what its roll makes it | Hold to Inspect | wiki, trade, copy, price check"
+    },
+    {
+     "name": "an unidentified unique has the item's own tooltip",
+     "ok": true,
+     "saw": "item-tip"
+    },
+    {
+     "name": "an unidentified unique: its foot says what a right-click does",
+     "ok": true,
+     "saw": "wiki, trade, copy, price check"
+    },
+    {
+     "name": "the check on a currency opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a currency is named in it",
+     "ok": true,
+     "saw": "instant-name"
+    },
+    {
+     "name": "a currency has a tooltip",
+     "ok": true,
+     "saw": "none at 1681,783,183,38"
+    },
+    {
+     "name": "a currency: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1775,803,543,275 of 2560 x 1440"
+    },
+    {
+     "name": "a currency: its tooltip says what it should",
+     "ok": true,
+     "saw": "Divine Orb | Randomises the numeric values of modifiers on an item | Right click this item then left click an item to apply it. | sells for 1 div | wiki, trade, copy, price check"
+    },
+    {
+     "name": "a currency has the item's own tooltip",
+     "ok": true,
+     "saw": "item-tip"
+    },
+    {
+     "name": "a currency: its foot says what a right-click does",
+     "ok": true,
+     "saw": "wiki, trade, copy, price check"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-61.txt",
+   "seconds": 9
+  },
+  {
+   "id": "gem-tooltips",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "A gem's name shows its text, versions and price; the skill an item grants shows its gem.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the check on the skill a wand grants opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the skill a wand grants has a tooltip",
+     "ok": true,
+     "saw": "none at chip-9"
+    },
+    {
+     "name": "the skill a wand grants: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1035,281,692,390 of 2560 x 1440"
+    },
+    {
+     "name": "the skill a wand grants: its tooltip says what it should",
+     "ok": true,
+     "saw": "Grants Skill: Chaos Bolt | 20 |  | #% increased Chaos Damage | Gain #% of Damage as Extra Cold Damage | 28 |  | #% increased Mana Regeneration Rate | 19 |  | Chaos Bolt | Spell | keyword Spells | Projectile, Chaos, Repeatable | keyword Projectile | keyword Chaos Damage | keyword Repeating Skills | Fire a burst of Chaos energy at the target. | keyword Fire Damage | keyword Chaos Damage | No uncut gem makes it in 1.0: an item, your ascendancy or a passive grants it, or it left the gem list | Hold to Inspect | wiki, trade, copy, price check"
+    },
+    {
+     "name": "the skill a wand grants: it is the gem's tooltip",
+     "ok": true,
+     "saw": "Grants Skill: Chaos Bolt | 20 |  | #% increased Chaos Damage | Gain #% of Damage as Extra Cold Damage | 28 |  | #% increased Mana Regeneration Rate | 19 |  | Chaos Bolt | Spell | keyword Spells | Projectile, Chaos, Repeatable | keyword Projectile | keyword Chaos Damage | keyword Repeating Skills | Fire a burst of Chaos energy at the target. | keyword Fire Damage | keyword Chaos Damage | No uncut gem makes it in 1.0: an item, your ascendancy or a passive grants it, or it left the gem list | Hold to Inspect | wiki, trade, copy, price check"
+    },
+    {
+     "name": "the check on the skill a sceptre grants opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the skill a sceptre grants has a tooltip",
+     "ok": true,
+     "saw": "none at chip-9"
+    },
+    {
+     "name": "the skill a sceptre grants: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1035,281,692,418 of 2560 x 1440"
+    },
+    {
+     "name": "the skill a sceptre grants: its tooltip says what it should",
+     "ok": true,
+     "saw": "Grants Skill: Purity of Lightning | 17 |  | Spirit: # | 151 |  | +# total maximum Mana  | #% increased Spirit | Allies in your Presence deal # to # added Attack Lightning Damage | Purity of Lightning | Buff | keyword Buffs | Persistent, Aura, Lightning | keyword Persistent Skills | keyword Lightning Damage | Emit an Aura that boosts the Lightning Resistance of you and Allies in your Presence. | keyword Resistances | keyword Resistances | keyword Allies | keyword Presence | No uncut gem makes it in 1.0: an item, your ascendancy or a passive grants it, or it left the gem list | Hold to Inspect | wiki, trade, copy, price check"
+    },
+    {
+     "name": "the skill a sceptre grants: it is the gem's tooltip",
+     "ok": true,
+     "saw": "Grants Skill: Purity of Lightning | 17 |  | Spirit: # | 151 |  | +# total maximum Mana  | #% increased Spirit | Allies in your Presence deal # to # added Attack Lightning Damage | Purity of Lightning | Buff | keyword Buffs | Persistent, Aura, Lightning | keyword Persistent Skills | keyword Lightning Damage | Emit an Aura that boosts the Lightning Resistance of you and Allies in your Presence. | keyword Resistances | keyword Resistances | keyword Allies | keyword Presence | No uncut gem makes it in 1.0: an item, your ascendancy or a passive grants it, or it left the gem list | Hold to Inspect | wiki, trade, copy, price check"
+    },
+    {
+     "name": "the check on the skill of a unique opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the skill of a unique has a tooltip",
+     "ok": true,
+     "saw": "none at chip-10"
+    },
+    {
+     "name": "the skill of a unique: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1035,281,692,572 of 2560 x 1440"
+    },
+    {
+     "name": "the skill of a unique: its tooltip says what it should",
+     "ok": true,
+     "saw": "#% more Spell Damage | Debuffs you inflict have #% increased Slow Magnitude |  | Unleash | Support | Spell | keyword Spells | Supports Repeatable Spells you cast yourself, Sealing them over time. The Seals are broken when cast, each causing the Spell to Repeat. Cannot Support Skills with a Cooldown or which already gain Seals. | keyword Repeating Skills | keyword Spells | keyword Seals and Sealed Skills | keyword Spells | keyword Repeating Skills | keyword Seals and Sealed Skills | Supported Spells gain a Seal every 200% of cast time | keyword Spells | keyword Seals and Sealed Skills | Supported Skills have a maximum of 2 Seals | keyword Seals and Sealed Skills | Supported Skills Repeat 1 time per Seal broken | keyword Repeating Skills | keyword Seals and Sealed Skills | Supported Skills deal 50% less Damage when Repeating | keyword Repeating Skills | Cut from an Uncut Support Gem of level 1 or higher | keyword Support Gems | Hold to Inspect | wiki, trade, copy, price check"
+    },
+    {
+     "name": "the skill of a unique: it is the gem's tooltip",
+     "ok": true,
+     "saw": "#% more Spell Damage | Debuffs you inflict have #% increased Slow Magnitude |  | Unleash | Support | Spell | keyword Spells | Supports Repeatable Spells you cast yourself, Sealing them over time. The Seals are broken when cast, each causing the Spell to Repeat. Cannot Support Skills with a Cooldown or which already gain Seals. | keyword Repeating Skills | keyword Spells | keyword Seals and Sealed Skills | keyword Spells | keyword Repeating Skills | keyword Seals and Sealed Skills | Supported Spells gain a Seal every 200% of cast time | keyword Spells | keyword Seals and Sealed Skills | Supported Skills have a maximum of 2 Seals | keyword Seals and Sealed Skills | Supported Skills Repeat 1 time per Seal broken | keyword Repeating Skills | keyword Seals and Sealed Skills | Supported Skills deal 50% less Damage when Repeating | keyword Repeating Skills | Cut from an Uncut Support Gem of level 1 or higher | keyword Support Gems | Hold to Inspect | wiki, trade, copy, price check"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-62.txt",
+   "seconds": 9.5
+  },
+  {
+   "id": "unidentified-chip",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "The Unidentified chip switches between unidentified ones and all, and the search follows.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "an unidentified item has the chip",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a click on it asks for other listings",
+     "ok": true,
+     "saw": "{\"query\":{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"skill.volatile_dead\",\"value\":{\"min\":15},\"disabled\":true}]}],\"filters\":{\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"},\"ilvl\":{\"min\":69}}},\"misc_filters\":{\"filters\":{\"corrupted\":{\"option\":\"false\"},\"fractured_item\":{\"option\":\"false\"},\"mirrored\":{\"option\":\"false\"}}}},\"type\":\"Volatile Wand\"},\"sort\":{\"price\":\"asc\"}}\n{\"query\":{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"skill.volatile_dead\",\"value\":{\"min\":15},\"disabled\":true}]}],\"filters\":{\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"},\"ilvl\":{\"min\":69}}},\"misc_filters\":{\"filters\":{\"corrupted\":{\"option\":\"false\"},\"fractured_item\":{\"option\":\"false\"},\"mirrored\":{\"option\":\"false\"},\"identified\":{\"option\":\"false\"}}}},\"type\":\"Volatile Wand\"},\"sort\":{\"price\":\"asc\"}}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-63.txt",
+   "seconds": 6.9
+  },
+  {
+   "id": "number-tiles",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "A tile's number changes with the wheel and by typing, the search follows, and Escape in the box doesn't close the window.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "weapon: a click on the dps tile changes the list of filters",
+     "ok": true,
+     "saw": "155 and false"
+    },
+    {
+     "name": "weapon: the tile's row has a number",
+     "ok": true,
+     "saw": "155"
+    },
+    {
+     "name": "weapon: the wheel changes it",
+     "ok": true,
+     "saw": "155 became 156"
+    },
+    {
+     "name": "weapon: it takes a typed number",
+     "ok": true,
+     "saw": "123"
+    },
+    {
+     "name": "weapon: Escape leaves the box, not the window",
+     "ok": true,
+     "saw": "123"
+    },
+    {
+     "name": "weapon: the search asks for the new number",
+     "ok": true,
+     "saw": "{\"query\":{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"explicit.stat_3336890334\",\"value\":{\"min\":39},\"disabled\":true},{\"id\":\"explicit.stat_709508406\",\"value\":{\"min\":28},\"disabled\":true},{\"id\":\"explicit.stat_1037193709\",\"value\":{\"min\":9},\"disabled\":true},{\"id\":\"explicit.stat_1263695895\",\"value\":{\"min\":15},\"disabled\":true}]},{\"type\":\"and\",\"disabled\":true,\"filters\":[{\"id\":\"pseudo.pseudo_number_of_empty_suffix_mods\",\"value\":{\"min\":1},\"disabled\":true}]},{\"type\":\"count\",\"value\":{\"min\":1},\"disabled\":true,\"filters\":[{\"id\":\"explicit.stat_691932474\",\"value\":{\"min\":51},\"disabled\":true},{\"id\":\"explicit.stat_803737631\",\"value\":{\"min\":51},\"disabled\":true}]}],\"filters\":{\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"},\"category\":{\"option\":\"weapon.bow\"}}},\"misc_filters\":{\"filters\":{\"corrupted\":{\"option\":\"false\"},\"fractured_item\":{\"option\":\"false\"},\"mirrored\":{\"option\":\"false\"}}},\"equipment_filters\":{\"filters\":{\"dps\":{\"min\":77}}}}},\"sort\":{\"price\":\"asc\"}}"
+    },
+    {
+     "name": "armour: a click on the evasion tile changes the list of filters",
+     "ok": true,
+     "saw": "471 and false"
+    },
+    {
+     "name": "armour: the tile's row has a number",
+     "ok": true,
+     "saw": "471"
+    },
+    {
+     "name": "armour: the wheel changes it",
+     "ok": true,
+     "saw": "471 became 472"
+    },
+    {
+     "name": "armour: it takes a typed number",
+     "ok": true,
+     "saw": "123"
+    },
+    {
+     "name": "armour: Escape leaves the box, not the window",
+     "ok": true,
+     "saw": "123"
+    },
+    {
+     "name": "armour: the search asks for the new number",
+     "ok": true,
+     "saw": "{\"query\":{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"pseudo.pseudo_total_elemental_resistance\",\"value\":{\"min\":31},\"disabled\":false},{\"id\":\"pseudo.pseudo_total_cold_resistance\",\"value\":{\"min\":31},\"disabled\":true},{\"id\":\"pseudo.pseudo_total_life\",\"value\":{\"min\":110},\"disabled\":false}]},{\"type\":\"and\",\"disabled\":true,\"filters\":[{\"id\":\"pseudo.pseudo_number_of_empty_prefix_mods\",\"value\":{\"min\":1},\"disabled\":true}]},{\"type\":\"and\",\"disabled\":true,\"filters\":[{\"id\":\"pseudo.pseudo_number_of_empty_suffix_mods\",\"value\":{\"min\":1},\"disabled\":true}]},{\"type\":\"count\",\"value\":{\"min\":1},\"disabled\":true,\"filters\":[{\"id\":\"explicit.stat_124859000\",\"value\":{\"min\":110},\"disabled\":true},{\"id\":\"explicit.stat_2106365538\",\"value\":{\"min\":110},\"disabled\":true}]}],\"filters\":{\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"},\"category\":{\"option\":\"armour.buckler\"}}},\"misc_filters\":{\"filters\":{\"corrupted\":{\"option\":\"false\"},\"fractured_item\":{\"option\":\"false\"},\"mirrored\":{\"option\":\"false\"}}},\"equipment_filters\":{\"filters\":{\"ev\":{\"min\":77}}}}},\"sort\":{\"price\":\"asc\"}}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-64.txt",
+   "seconds": 11.9
+  },
+  {
+   "id": "mod-tiers",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "Resting on a mod's tier shows all its tiers, the item's own marked.",
+    "not": "Which line is marked is only in the picture."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "tier-11: the table is whole on the screen",
+     "ok": true,
+     "saw": "1016,585,567,418"
+    },
+    {
+     "name": "tier-12: the table is whole on the screen",
+     "ok": true,
+     "saw": "1018,671,530,395"
+    },
+    {
+     "name": "tier-8: the table is whole on the screen",
+     "ok": true,
+     "saw": "1018,724,750,326"
+    },
+    {
+     "name": "at least three mods have one",
+     "ok": true,
+     "saw": "6 of 8"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-65.txt",
+   "seconds": 13.6
+  },
+  {
+   "id": "poe-ninja-card",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "Resting on poe.ninja's price says how old and how sure it is, a click opens its graph.",
+    "not": "The prices are made-up answers."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "poe.ninja's price is shown",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "poe.ninja's price has a tooltip",
+     "ok": true,
+     "saw": "none at ninja-mark"
+    },
+    {
+     "name": "poe.ninja's price: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1501,30,319,122 of 2560 x 1440"
+    },
+    {
+     "name": "poe.ninja's price: its tooltip says what it should",
+     "ok": true,
+     "saw": "poe.ninja · typical rolls\n133 div, up 0% in 7 days\n1 div = 404 ex · poe.ninja just now\nClick for the chart"
+    },
+    {
+     "name": "a click on it opens the graph",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-66.txt",
+   "seconds": 5.8
+  },
+  {
+   "id": "map-and-item-strips",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "A map's mods and warnings stand over its check, each with its texts.",
+    "not": "Whether each warning is the right one."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a corrupted waystone has its headline",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a corrupted waystone has its number-0",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a corrupted waystone has its line-0",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a corrupted waystone: it is inside the window",
+     "ok": true,
+     "saw": "1072,211,278,28"
+    },
+    {
+     "name": "a tablet has its headline",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a tablet: it is inside the window",
+     "ok": true,
+     "saw": "1063,211,466,28"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-67.txt",
+   "seconds": 9.4
+  },
+  {
+   "id": "jewel-and-ring-pickers",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "What a jewel or ring can have is picked from a list: typing filters it, a pick goes into the search.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the list opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "typing filters it",
+     "ok": true,
+     "saw": "10 became 7"
+    },
+    {
+     "name": "Enter picks",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and the search asks for it",
+     "ok": true,
+     "saw": "[{\"id\":\"explicit.stat_448592698|278\",\"value\":{\"min\":3},\"disabled\":false}] became [{\"id\":\"explicit.stat_448592698|121\",\"value\":{\"min\":3},\"disabled\":false}]"
+    },
+    {
+     "name": "the window stays",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-68.txt",
+   "seconds": 7.8
+  },
+  {
+   "id": "mageblood",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "Mageblood's legacies are changed in their list, and the search follows.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the item's own are searched",
+     "ok": true,
+     "saw": "3,5,6,8"
+    },
+    {
+     "name": "its list opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with all of them",
+     "ok": true,
+     "saw": "14"
+    },
+    {
+     "name": "a pick changes the search",
+     "ok": true,
+     "saw": "3,5,6,8 became 1,5,6,8"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-69.txt",
+   "seconds": 6.2
+  },
+  {
+   "id": "keys-in-price-boxes",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "Up and Down change the number in a box, Escape leaves it, and the wheel over a box that is not in use only scrolls.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "Up raises it",
+     "ok": true,
+     "saw": "155 became 156"
+    },
+    {
+     "name": "Down takes it back",
+     "ok": true,
+     "saw": "155"
+    },
+    {
+     "name": "Escape keeps the window",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the wheel over boxes changes none",
+     "ok": true,
+     "saw": "min-1 155, max-1  became min-1 155, max-1 "
+    },
+    {
+     "name": "an offer has its How many",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the wheel on How many steps it",
+     "ok": true,
+     "saw": "1 became 2"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-70.txt",
+   "seconds": 9.4
+  },
+  {
+   "id": "exchange-and-bulk-stay",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "Bulk stays ticked through a new search, and a map's listings keep the way to the Exchange.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "Exchange is beside the listings",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Bulk is there after the search",
+     "ok": true,
+     "saw": "undefined and undefined"
+    },
+    {
+     "name": "the round arrow asks the same again",
+     "ok": true,
+     "saw": "{\"query\":{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[]}],\"filters\":{\"trade_filters\":{\"filters\":{\"collapse\":{\"option\":\"true\"}}},\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"}}},\"map_filters\":{\"filters\":{\"map_tier\":{\"min\":15,\"max\":15}}}},\"type\":\"Waystone (Tier 15)\"},\"sort\":{\"price\":\"asc\"}}\n{\"query\":{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[]}],\"filters\":{\"trade_filters\":{\"filters\":{\"collapse\":{\"option\":\"true\"}}},\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"}}},\"map_filters\":{\"filters\":{\"map_tier\":{\"min\":15,\"max\":15}}}},\"type\":\"Waystone (Tier 15)\"},\"sort\":{\"price\":\"asc\"}}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-71.txt",
+   "seconds": 6.7
+  },
+  {
+   "id": "kept-tooltips/keyword",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "With Alt held a keyword in a mod's text opens its own card, and Alt + click keeps that open.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a text with a keyword",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with Alt held its card opens",
+     "ok": true,
+     "saw": "keyword Charms"
+    },
+    {
+     "name": "whole on the screen",
+     "ok": true,
+     "saw": "1753,371,646,338"
+    },
+    {
+     "name": "Alt + click keeps it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it stays with Alt up",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape closes it",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-72.txt",
+   "seconds": 6
+  },
+  {
+   "id": "tooltips-by-name/gem-level",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "The wheel over a gem's name turns the level in its tooltip.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the skill has a tooltip",
+     "ok": true,
+     "saw": "none at chip-9"
+    },
+    {
+     "name": "the skill: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1035,281,692,872 of 2560 x 1440"
+    },
+    {
+     "name": "the skill: its tooltip says what it should",
+     "ok": true,
+     "saw": "#% increased Chaos Damage | Gain #% of Damage as Extra Cold Damage | 28 |  | #% increased Mana Regeneration Rate | 19 |  | #% increased Light Radius | #% reduced Attribute Requirements |  | Spark | Spell | keyword Spells | Projectile, Lightning, Duration, Repeatable | keyword Projectile | keyword Lightning Damage | keyword Repeating Skills | Level: 1 | Cost: 5 Mana | Cast Time: 0.7 sec | Critical Hit Chance: 9% | keyword Critical Hits | Launch a spray of sparking Projectiles that travel erratically along the ground until they hit an enemy or expire. Consumes a Cold Infusion if possible to fire many sparks in a circle. | keyword Projectile | keyword Effect Consumption | keyword Elemental Infusions | keyword Elemental Infusions | Projectile duration is 2 seconds | keyword Projectile | Projectiles fired at the same time can Hit the same target no more than once per second | keyword Projectile | keyword Hit Damage | Deals 1 to 10 Lightning Damage | keyword Lightning Damage | Fires 4 Projectiles | keyword Projectile | Additional Effects From 20% Quality: | 30% increased Projectile Speed | keyword Projectile | Gemling (Advanced Thaumaturgy): | Fires +3 Projectiles | keyword Projectile | Cut from an Uncut Skill Gem of level 1 or higher | Hold to Inspect | wiki, trade, copy, price check"
+    },
+    {
+     "name": "the wheel changes it",
+     "ok": true,
+     "saw": "#% increased Chaos Damage | Gain #% of Damage as Extra Cold Damage | 28 |  | #% increased Mana Regeneration Rate | 19 |  | #% increased Light Radius | #% reduced Attribute Requirements |  | Spark | Spell | keyword Spells | Projectile, Lightning, Duration, Repeatable | keyword Projectile | keyword Lightning Damage | keyword Repeating Skills | Level: 1 | Cost: 5 Mana | Cast Time: 0.7 sec | Critical Hit Chance: 9% | keyword Critical Hits | Launch a spray of sparking Projectiles that travel erratically along the ground until they hit an enemy or expire. Consumes a Cold Infusion if possible to fire many sparks in a circle. | keyword Projectile | keyword Effect Consumption | keyword Elemental Infusions | keyword Elemental Infusions | Projectile duration is 2 seconds | keyword Projectile | Projectiles fired at the same time can Hit the same target no more than once per second | keyword Projectile | keyword Hit Damage | Deals 1 to 10 Lightning Damage | keyword Lightning Damage | Fires 4 Projectiles | keyword Projectile | Additional Effects From 20% Quality: | 30% increased Projectile Speed | keyword Projectile | Gemling (Advanced Thaumaturgy): | Fires +3 Projectiles | keyword Projectile | Cut from an Uncut Skill Gem of level 1 or higher | Hold to Inspect | wiki, trade, copy, price check\n#% increased Chaos Damage | Gain #% of Damage as Extra Cold Damage | 28 |  | #% increased Mana Regeneration Rate | 19 |  | #% increased Light Radius | #% reduced Attribute Requirements |  | Spark | Spell | keyword Spells | Projectile, Lightning, Duration, Repeatable | keyword Projectile | keyword Lightning Damage | keyword Repeating Skills | Level: 2 | Cost: 6 Mana | Cast Time: 0.7 sec | Critical Hit Chance: 9% | keyword Critical Hits | Requires: Level 3, 9 Int | Launch a spray of sparking Projectiles that travel erratically along the ground until they hit an enemy or expire. Consumes a Cold Infusion if possible to fire many sparks in a circle. | keyword Projectile | keyword Effect Consumption | keyword Elemental Infusions | keyword Elemental Infusions | Projectile duration is 2 seconds | keyword Projectile | Projectiles fired at the same time can Hit the same target no more than once per second | keyword Projectile | keyword Hit Damage | Deals 1 to 13 Lightning Damage | keyword Lightning Damage | Fires 5 Projectiles | keyword Projectile | Additional Effects From 20% Quality: | 30% increased Projectile Speed | keyword Projectile | Gemling (Advanced Thaumaturgy): | Fires +3 Projectiles | keyword Projectile | Cut from an Uncut Skill Gem of level 1 or higher | Hold to Inspect | wiki, trade, copy, price check"
+    },
+    {
+     "name": "and back",
+     "ok": true,
+     "saw": "#% increased Chaos Damage | Gain #% of Damage as Extra Cold Damage | 28 |  | #% increased Mana Regeneration Rate | 19 |  | #% increased Light Radius | #% reduced Attribute Requirements |  | Spark | Spell | keyword Spells | Projectile, Lightning, Duration, Repeatable | keyword Projectile | keyword Lightning Damage | keyword Repeating Skills | Level: 1 | Cost: 5 Mana | Cast Time: 0.7 sec | Critical Hit Chance: 9% | keyword Critical Hits | Launch a spray of sparking Projectiles that travel erratically along the ground until they hit an enemy or expire. Consumes a Cold Infusion if possible to fire many sparks in a circle. | keyword Projectile | keyword Effect Consumption | keyword Elemental Infusions | keyword Elemental Infusions | Projectile duration is 2 seconds | keyword Projectile | Projectiles fired at the same time can Hit the same target no more than once per second | keyword Projectile | keyword Hit Damage | Deals 1 to 10 Lightning Damage | keyword Lightning Damage | Fires 4 Projectiles | keyword Projectile | Additional Effects From 20% Quality: | 30% increased Projectile Speed | keyword Projectile | Gemling (Advanced Thaumaturgy): | Fires +3 Projectiles | keyword Projectile | Cut from an Uncut Skill Gem of level 1 or higher | Hold to Inspect | wiki, trade, copy, price check"
+    },
+    {
+     "name": "the list behind doesn't scroll",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-73.txt",
+   "seconds": 6
+  },
+  {
+   "id": "magic-item-bases",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "A magic item's name switches between its base and its whole category, and the pick is remembered.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a click on the name changes what is searched",
+     "ok": true,
+     "saw": "undefined became \"Temple Maul\""
+    },
+    {
+     "name": "the next check, after a restart, searches the same way",
+     "ok": true,
+     "saw": "\"Temple Maul\""
+    },
+    {
+     "name": "a right-click opens when to use the base",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-74.txt",
+   "seconds": 14.3
+  },
+  {
+   "id": "filter-chip-menu",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "A mod's right-click menu picks when it is searched, and its slider sets its number.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the mod has a slider",
+     "ok": true,
+     "saw": "slider-1 slider-2 slider-3 slider-4"
+    },
+    {
+     "name": "dragging it changes the number",
+     "ok": true,
+     "saw": "9 became 10"
+    },
+    {
+     "name": "a right-click on the mod opens its menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is whole on the screen",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Escape leaves the window",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Never is remembered for the next check",
+     "ok": true,
+     "saw": "row-1 row-2 row-3 row-4: [{\"id\":\"explicit.stat_3556824919\",\"value\":{\"min\":14},\"disabled\":false},{\"id\":\"explicit.stat_1459321413\",\"value\":{\"min\":7},\"disabled\":false},{\"id\":\"explicit.stat_1062208444\",\"value\":{\"min\":13},\"disabled\":false},{\"id\":\"explicit.stat_2866361420\",\"value\":{\"min\":13},\"disabled\":false}]"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-75.txt",
+   "seconds": 8.8
+  },
+  {
+   "id": "small-price-check-bits/kept-currency",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "The currency picked for the listings is still picked when the same item is checked again.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "there are currencies to pick",
+     "ok": true,
+     "saw": "head-0, head-1, head-listed, own, door-0, listed-0, listing-0, door-1, listed-1, listing-1, door-2, listed-2, listing-2, door-3, listed-3, listing-3, door-4, listed-4, listing-4, door-5, listed-5, listing-5, door-6, listed-6, listing-6, door-7, listed-7, listing-7, door-8, listed-8, listing-8, online-menu, offline, Listed: Any Time, 1 Day Ago, 3 Days Ago, 1 Week Ago, 2 Weeks Ago, 1 Month Ago, 2 Months Ago, merchant, league-0, league-1, league-2, Any Currency, Exalted Orb, Divine Orb, Chaos Orb, Exalted or Divine Orbs"
+    },
+    {
+     "name": "the pick is searched",
+     "ok": true,
+     "saw": "null became {\"option\":\"divine\"}"
+    },
+    {
+     "name": "the next check of the same item has it too",
+     "ok": true,
+     "saw": "{\"option\":\"divine\"} and {\"option\":\"divine\"}"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-76.txt",
+   "seconds": 13.1
+  },
+  {
+   "id": "item-menu-on-every-name",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "A right-click on an item named in the check opens the same menu wherever the name stands.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the small card's name: it is there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the small card's name: a right-click opens the menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the small card's name: with the same buttons",
+     "ok": true,
+     "saw": "item-menu, Price, Trade, Wiki, Copy, Stash, More"
+    },
+    {
+     "name": "the small card's name: whole on the screen",
+     "ok": true,
+     "saw": "1775,803,478,155"
+    },
+    {
+     "name": "the small card's name: no tooltip covers it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the unidentified list: it is there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the unidentified list: a right-click opens the menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the unidentified list: with the same buttons",
+     "ok": true,
+     "saw": "unid-1, item-menu, Price, Trade, Wiki, Copy, Stash, More"
+    },
+    {
+     "name": "the unidentified list: whole on the screen",
+     "ok": true,
+     "saw": "1194,222,478,155"
+    },
+    {
+     "name": "the unidentified list: no tooltip covers it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a unique in Related: it is there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a unique in Related: a right-click opens the menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a unique in Related: with the same buttons",
+     "ok": true,
+     "saw": "corrupted, all, fold, list/chance, chance/chance:Perandus Seal, price/chance/chance:Perandus Seal, none/chance/chance:Perandus Seal, chance/chance:Ventor's Gamble, price/chance/chance:Ventor's Gamble, none/chance/chance:Ventor's Gamble, item-menu, Price, Trade, Wiki, Copy, Stash, More"
+    },
+    {
+     "name": "a unique in Related: whole on the screen",
+     "ok": true,
+     "saw": "652,118,478,155"
+    },
+    {
+     "name": "a unique in Related: no tooltip covers it",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-77.txt",
+   "seconds": 9.7
+  },
+  {
+   "id": "prices-in-on-poe-ninja-prices",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "A right-click on poe.ninja's price picks the currency every price is shown in.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the small card opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a right-click opens the menu",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with the currencies",
+     "ok": true,
+     "saw": "Price, Trade, Wiki, Copy, Stash, More, Exalted, Chaos, Divines"
+    },
+    {
+     "name": "prices follow",
+     "ok": true,
+     "saw": "sells for 5.8 ex became sells for 1 div / 70"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-78.txt",
+   "seconds": 7.3
+  },
+  {
+   "id": "uniques-by-name",
+   "game": 2,
+   "area": "price-check",
+   "proves": {
+    "shows": "A click on a unique's name beside the check checks that unique, without an item copied.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "it is named beside the check",
+     "ok": true,
+     "saw": "Andvarius"
+    },
+    {
+     "name": "a click searches it",
+     "ok": true,
+     "saw": "{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"implicit.stat_3917489142\",\"value\":{\"min\":6},\"disabled\":true},{\"id\":\"explicit.stat_3261801346\",\"value\":{},\"disabled\":true},{\"id"
+    },
+    {
+     "name": "nothing went unread",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-poe2-79.txt",
+   "seconds": 5.7
+  },
+  {
+   "id": "tooltips-by-name/you-have",
+   "game": 2,
+   "area": "price-check-own",
+   "proves": {
+    "shows": "A currency's tooltip says how many the saved stash holds.",
+    "not": "The stash is made up."
+   },
+   "result": "FAIL",
+   "why": "the orb: its tooltip says what it should",
+   "checks": [
+    {
+     "name": "the check opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the orb has a tooltip",
+     "ok": true,
+     "saw": "none at instant-name"
+    },
+    {
+     "name": "the orb: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1775,803,543,275 of 2560 x 1440"
+    },
+    {
+     "name": "the orb: its tooltip says what it should",
+     "ok": false,
+     "saw": "Divine Orb | Randomises the numeric values of modifiers on an item | Right click this item then left click an item to apply it. | sells for 1 div | wiki, trade, copy, price check"
+    }
+   ],
+   "pictures": [
+    "pictures\\tooltips-by-name\\you-have-poe2-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-own-poe2-80.txt",
+   "lines": [
+    "   4.29  did up ",
+    "   4.29  did up ",
+    "   4.29  did up ",
+    "   4.29  did front true",
+    "   4.30    app: window kept up by: the open overlay",
+    "   4.30    app: dock over the game: put away",
+    "   4.30    app: hotkey Shift + Space",
+    "   4.30    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   4.33  did key ",
+    "   4.33  did front false",
+    "   4.64  did front false",
+    "   4.64    app: window kept up by: dock",
+    "   4.64    app: dock over the game: whats-new",
+    "   4.64    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   4.64    app: tools: none open, the browser window rests",
+    "   4.68  did key ",
+    "   4.68  did front true",
+    "   4.74  did move ",
+    "   4.74  did got ",
+    "   4.74  did front true"
+   ],
+   "seconds": 5.3
+  },
+  {
+   "id": "24-h-prices",
+   "game": 2,
+   "area": "price-check-own",
+   "proves": {
+    "shows": "The small card's 24h line is drawn from the prices the app saved itself.",
+    "not": "The saved prices are made up."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the check opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it has a 24h line",
+     "ok": true,
+     "saw": "row-grip instant-name instant-price instant-graph 24h 3d 7d instant-change instant-badge"
+    },
+    {
+     "name": "with its change",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the change has a tooltip",
+     "ok": true,
+     "saw": "none at instant-change"
+    },
+    {
+     "name": "the change: its tooltip is whole on the screen",
+     "ok": true,
+     "saw": "1776,1174,478,70 of 2560 x 1440"
+    },
+    {
+     "name": "the change: its tooltip says what it should",
+     "ok": true,
+     "saw": "Change over the last 24 hours, from the prices this app saves about every 30 minutes"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-own-poe2-81.txt",
+   "seconds": 5.6
+  },
+  {
+   "id": "your-listed-price",
+   "game": 2,
+   "area": "price-check-own",
+   "proves": {
+    "shows": "Checking an item you have for sale shows your listing and suggests a new price for it.",
+    "not": "The listing is made up."
+   },
+   "result": "FAIL",
+   "why": "your listing is shown",
+   "checks": [
+    {
+     "name": "your listing is shown",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\your-listed-price-poe2-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-own-poe2-82.txt",
+   "lines": [
+    "   6.97  did up ",
+    "   6.97  did up ",
+    "   6.97  did up ",
+    "   6.97  did front true",
+    "   6.98    app: window kept up by: the open overlay",
+    "   6.98    app: dock over the game: put away",
+    "   6.98    app: hotkey Shift + Space",
+    "   6.98    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   7.01  did key ",
+    "   7.01  did front false",
+    "   7.32  did front false",
+    "   7.32    app: window kept up by: dock",
+    "   7.32    app: dock over the game: whats-new",
+    "   7.32    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   7.32    app: tools: none open, the browser window rests",
+    "   7.36  did key ",
+    "   7.36  did front true",
+    "   7.42  did move ",
+    "   7.42  did got ",
+    "   7.42  did front true"
+   ],
+   "seconds": 8
+  },
+  {
+   "id": "trade-allowance",
+   "game": 2,
+   "area": "price-check-limit",
+   "proves": {
+    "shows": "Once half of the trade site's allowance is used a bar says how much, and resting on it opens the card with every tool's share.",
+    "not": "The limit is made up: 12 searches a minute."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the bar comes after half of them",
+     "ok": true,
+     "saw": "6, 7, 8, 9, 10"
+    },
+    {
+     "name": "and counts on",
+     "ok": true,
+     "saw": "6, 7, 8, 9, 10"
+    },
+    {
+     "name": "resting on it opens the card",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "whole on the screen",
+     "ok": true,
+     "saw": "983,864,448,516"
+    },
+    {
+     "name": "it says how many of how many",
+     "ok": true,
+     "saw": " | 20 of 40 found | exile2#1002 | exile3#1003 | exile4#1004 | exile5#1005 | exile6#1006 | exile7#1007 | exile8#1008 | exile9#1009 | exile0#1000 | used 10/12"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-limit-poe2-83.txt",
+   "seconds": 22.2
+  },
+  {
+   "id": "small-price-check-bits",
+   "game": 2,
+   "area": "price-check-limit",
+   "proves": {
+    "shows": "A check past the limit is not sent, and the window says when it may be; a group with nothing ticked asks for a tick.",
+    "not": "The colour of the tick box is only in the pictures."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "past it the window counts down until it may ask again",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "never more than 12 in a minute",
+     "ok": true,
+     "saw": "9 of 9"
+    },
+    {
+     "name": "Escape shuts its menu, not the window",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-limit-poe2-84.txt",
+   "seconds": 23.3
+  },
+  {
+   "id": "trade-site-down",
+   "game": 2,
+   "area": "price-check-down",
+   "proves": {
+    "shows": "While the trade site doesn't answer the window says so: Try again after 5 s, stopped at 10 s, the mods still there.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "its mods are there",
+     "ok": true,
+     "saw": "row-grip scroll filters name corrupted rarity num-6 word swap less box  more num-11 word less box  more all fold details hidden row-7 tier-7 words-7 empty-8 row-5 tier-5 text min-5 box min"
+    },
+    {
+     "name": "at 1 s it only waits",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "at about 5 s Try again is there",
+     "ok": true,
+     "saw": "5.1 s"
+    },
+    {
+     "name": "it stops at about 10 s",
+     "ok": true,
+     "saw": "15.3 s"
+    },
+    {
+     "name": "with Try again",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and the mods still there",
+     "ok": true,
+     "saw": "9 then 9"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-down-poe2-85.txt",
+   "seconds": 20
+  },
+  {
+   "id": "search-errors",
+   "game": 2,
+   "area": "price-check-errors",
+   "proves": {
+    "shows": "A search that fails says so with a Retry, the mods stay, and the next check works.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the window says it failed",
+     "ok": true,
+     "saw": "row-grip scroll filters name corrupted rarity num-6 word swap less box  more num-11 word less box  more all fold details hidden row-7 tier-7 words-7 empty-8 row-5 tier-5 text min-5 box min"
+    },
+    {
+     "name": "with Retry",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the mods are still there",
+     "ok": true,
+     "saw": "9 then 9"
+    },
+    {
+     "name": "Retry asks again",
+     "ok": true,
+     "saw": "2"
+    },
+    {
+     "name": "the next key still checks",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-errors-poe2-86.txt",
+   "seconds": 10.8
+  },
+  {
+   "id": "undo-after-exclude",
+   "game": 2,
+   "area": "price-check-sync",
+   "proves": {
+    "shows": "Exclude on the trade allowance's card leaves that kind out of the stash sync, and Undo brings it back.",
+    "not": "The account and what it lists are made up."
+   },
+   "result": "FAIL",
+   "why": "the card has the sync, with Exclude",
+   "checks": [
+    {
+     "name": "the card has the sync, with Exclude",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\undo-after-exclude-poe2-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-sync-poe2-87.txt",
+   "lines": [
+    "  50.42  did move ",
+    "  50.42  did up ",
+    "  50.42  did up ",
+    "  50.42  did up ",
+    "  50.42  did front true",
+    "  50.43    app: window kept up by: the open overlay",
+    "  50.43    app: dock over the game: put away",
+    "  50.43    app: hotkey Shift + Space",
+    "  50.44    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  50.47  did key ",
+    "  50.47  did front false",
+    "  50.77  did front false",
+    "  50.77    app: window kept up by: dock",
+    "  50.77    app: dock over the game: whats-new",
+    "  50.77    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  50.81  did key ",
+    "  50.81  did front true",
+    "  50.87  did move ",
+    "  50.87  did got ",
+    "  50.87  did front true"
+   ],
+   "seconds": 51.4
+  },
+  {
+   "id": "craft-button",
+   "game": 2,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "Craft on a rare's window opens the Craft tool with that item in it.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "the browser window is shown",
+   "checks": [
+    {
+     "name": "the button is there",
+     "ok": true,
+     "saw": "row-grip scroll filters name corrupted rarity num-6 word swap less box  more num-11 word less box  more all fold details hidden row-7 tier-7 words-7 empty-8 row-5 tier-5 text min-5 box min max-5 box max any-value-5 slider-5 Any Near Top row-6 tier-6 words-6 row-1 tier-1 text min-1 box min max-1 box max any-value-1 slider-1 Any Near Top add-0 box Add a mod to search for… new-group tip-gone search bulk trade bar league pin divine-rate craft look close edge-right edge-bottom corner head/chance list/chance chance/chance:Andvarius price/chance/chance:Andvarius none/chance/chance:Andvarius chance/chance:Perandus Seal price/chance/chance:Perandus Seal none/chance/chance:Perandus Seal chance/chance:Ventor's Gamble price/chance/chance:Ventor's Gamble none/chance/chance:Ventor's Gamble"
+    },
+    {
+     "name": "Craft opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with the item in it",
+     "ok": true,
+     "saw": "Craft\nAlt\nC\n?\nRing\nGold Ring\nNormal\nMagic\nRare\n·\nilvl\n68\n75\n82\n84\n86\nUncorrupt\nI\n1\nI\n2\n3\n4\n5\n6\nP\n7\nI\n8\n9\nGlyph Turn\nGold Ring\nRings\nItem Level: 81\n12% increased Rarity of Items found\nP\n3\n+94 to maximu"
+    },
+    {
+     "name": "the browser window is shown",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\craft-button-poe2-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe2-88.txt",
+   "lines": [
+    "   7.42    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe2-88-94\\user\\Documents\\My Games\\Path of Exile 2",
+    "   7.43    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe2-88-94\\user\\Documents\\My Games\\Path of Exile 2",
+    "   7.43    app: tools: none open, the browser window rests",
+    "   7.66  did front true",
+    "   7.66    app: window kept up by: the open overlay",
+    "   7.66    app: dock over the game: put away",
+    "   7.66    app: hotkey Shift + Space",
+    "   7.67    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-90\",[11,578,79,79]],[\"grip\",[11,664,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   7.70  did key ",
+    "   7.70  did front false",
+    "   7.70  did front false",
+    "   7.70    app: window kept up by: dock",
+    "   7.70    app: dock over the game: whats-new",
+    "   7.70    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   7.70    app: tools: none open, the browser window rests",
+    "   7.74  did key ",
+    "   7.74  did front true",
+    "   7.80  did move ",
+    "   7.80  did got ",
+    "   7.80  did front true"
+   ],
+   "seconds": 8.4
+  },
+  {
+   "id": "save-search",
+   "game": 2,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "The bookmark saves the search under a name, and Trade searches has it.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "the bookmark is there",
+   "checks": [
+    {
+     "name": "the bookmark is there",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\save-search-poe2-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe2-89.txt",
+   "lines": [
+    "   6.47  did up ",
+    "   6.47  did up ",
+    "   6.47  did up ",
+    "   6.47  did front true",
+    "   6.48    app: window kept up by: the open overlay",
+    "   6.48    app: dock over the game: put away",
+    "   6.48    app: hotkey Shift + Space",
+    "   6.48    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-90\",[11,578,79,79]],[\"grip\",[11,664,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   6.51  did key ",
+    "   6.51  did front false",
+    "   6.83  did front false",
+    "   6.83    app: window kept up by: dock",
+    "   6.83    app: dock over the game: whats-new",
+    "   6.83    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   6.83    app: tools: none open, the browser window rests",
+    "   6.87  did key ",
+    "   6.87  did front true",
+    "   6.93  did move ",
+    "   6.93  did got ",
+    "   6.93  did front true"
+   ],
+   "seconds": 7.5
+  },
+  {
+   "id": "shared-trade-limit",
+   "game": 2,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "Net worth's trade allowance counts the price check's searches.",
+    "not": "That nothing goes past the limit is in small-price-check-bits."
+   },
+   "result": "FAIL",
+   "why": "and counts the price check's searches",
+   "checks": [
+    {
+     "name": "eight checks searched",
+     "ok": true,
+     "saw": "8"
+    },
+    {
+     "name": "Net worth shows the allowance",
+     "ok": true,
+     "saw": "Net worth\n?\nSync now\nHoldings\nSales\nListed\nSign in to pathofexile.com to see your sales.\nIt uses a pathofexile.com page GGG doesn't support for tools. Their terms don't allow it. No bans are known, but it can stop working any time. Your login stays in the app and is never shared.\nSign in\nSearches\n0/"
+    },
+    {
+     "name": "and counts the price check's searches",
+     "ok": false,
+     "saw": "Searches\n0/100 · 1 s"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\shared-trade-limit-poe2-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe2-90.txt",
+   "lines": [
+    "  26.14  did move ",
+    "  26.14  did up ",
+    "  26.14  did up ",
+    "  26.14  did up ",
+    "  26.14  did front false",
+    "  26.59    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe2-90-96\\user\\Documents\\My Games\\Path of Exile 2",
+    "  26.59    app: tools: none open, the browser window waits",
+    "  26.60    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-90\",[11,578,79,79]],[\"grip\",[11,664,79,33]],[\"row-grip\",[1218,1325,22,40]]],\"words\":[]}",
+    "  26.72  did front false",
+    "  26.72  did front false",
+    "  26.73    app: window kept up by: dock",
+    "  26.73    app: dock over the game: whats-new, net-worth",
+    "  26.73    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]]],\"words\":[]}",
+    "  26.73    app: tools: none open, the browser window rests",
+    "  26.75    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe2-90-96\\user\\Documents\\My Games\\Path of Exile 2",
+    "  26.76  did key ",
+    "  26.76  did front true",
+    "  26.83  did move ",
+    "  26.83  did got ",
+    "  26.83  did front true"
+   ],
+   "seconds": 27.4
+  },
+  {
+   "id": "wiki-in-item-info",
+   "game": 2,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "Wiki on an item's menu opens the wiki inside the overlay.",
+    "not": "What the wiki says: nothing of the internet is asked."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "a unique is named beside the check",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "its wiki page opens in the overlay",
+     "ok": true,
+     "saw": "[\"https://www.poe2wiki.net/wiki/Andvarius\"]"
+    },
+    {
+     "name": "of that unique",
+     "ok": true,
+     "saw": "https://www.poe2wiki.net/wiki/Andvarius"
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe2-91.txt",
+   "seconds": 11.3,
+   "fresh": "still open: item-check"
+  },
+  {
+   "id": "ctrl-w",
+   "game": 2,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "Ctrl + W shuts the price check, the filter's window and a tool, each alone, and the game gets no key.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "and leaves the other",
+   "checks": [
+    {
+     "name": "it shuts the price check",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the price check: the game got no Ctrl + W",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the filter's window opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it shuts the filter's window",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the filter's window: the game got no Ctrl + W",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it shuts the tool in use",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and leaves the other",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "a tool: the game got no Ctrl + W",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\ctrl-w-poe2-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe2-92.txt",
+   "lines": [
+    "   8.98    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-90\",[11,578,79,79]],[\"tool-92\",[11,694,79,79]],[\"grip\",[11,780,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"loot-filter\",[547,140,1467,1159]],[\"Your rules\",[573,194,70,44]],[\"Gear\",[646,194,68,44]],[\"Style\",[717,194,71,44]],[\"Price updates\",[791,194,140,44]],[\"Preview\",[934,194,95,44]],[\"Legend\",[1032,194,89,44]],[\"History\",[1124,194,93,44]],[\"find\",[578,250,410,32]],[\"box Find any item, or paste one\",[611,252,367,28]],[\"all\",[584,315,82,28]],[\"l",
+    "   8.98  did front false",
+    "   8.98    app: dock where {\"areas\":[[\"icon whats-new\",[1248,1325,43,43]],[\"icon loot-filter\",[1299,1325,43,43]]],\"words\":[]}",
+    "   9.10    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe2-92-98\\user\\Documents\\My Games\\Path of Exile 2",
+    "   9.44    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe2-92-98\\user\\Documents\\My Games\\Path of Exile 2",
+    "   9.44    app: tools: none open, the browser window waits",
+    "   9.44    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-90\",[11,578,79,79]],[\"grip\",[11,664,79,33]],[\"row-grip\",[1218,1325,22,40]],[\"loot-filter\",[547,140,1467,1159]],[\"Your rules\",[573,194,70,44]],[\"Gear\",[646,194,68,44]],[\"Style\",[717,194,71,44]],[\"Price updates\",[791,194,140,44]],[\"Preview\",[934,194,95,44]],[\"Legend\",[1032,194,89,44]],[\"History\",[1124,194,93,44]],[\"find\",[578,250,410,32]],[\"box Find any item, or paste one\",[611,252,367,28]],[\"all\",[584,315,82,28]],[\"ladder\",[765,306,514,46]],[\"",
+    "   9.56  did front false",
+    "   9.56  did front false",
+    "   9.56    app: window kept up by: dock",
+    "   9.57    app: dock over the game: whats-new",
+    "   9.57    app: overlay where {\"areas\":[[\"row-grip\",[1218,1325,22,40]]],\"words\":[]}",
+    "   9.57    app: tools: none open, the browser window rests",
+    "   9.60  did key ",
+    "   9.60  did front true",
+    "   9.61    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   9.61    app: dock where {\"areas\":[[\"icon whats-new\",[1273,1325,43,43]]],\"words\":[]}",
+    "   9.66  did move ",
+    "   9.66  did got ",
+    "   9.66  did front true"
+   ],
+   "seconds": 10.2
+  },
+  {
+   "id": "uniques-by-name/search",
+   "game": 2,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "A unique picked in Ctrl + Space is checked, without an item copied.",
+    "not": null
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "Ctrl + Space opens the search",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it finds the unique",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Price check opens the check",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "of that unique",
+     "ok": true,
+     "saw": "{\"status\":{\"option\":\"securable\"},\"stats\":[{\"type\":\"and\",\"filters\":[{\"id\":\"implicit.stat_3917489142\",\"value\":{\"min\":6},\"disabled\":true},{\"id\":\"explicit.stat_3261801346\",\"value\":{},\"disabled\":true},{\"id"
+    },
+    {
+     "name": "nothing went unread",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe2-93.txt",
+   "seconds": 7.7
+  },
+  {
+   "id": "travel-and-whispers/whisper",
+   "game": 2,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "Whisper on a bulk listing types one line into the game: Enter, the whisper, Enter.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "the game got Enter, the whisper, Enter (and 1 more)",
+   "checks": [
+    {
+     "name": "a bulk listing has Whisper",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the game got Enter, the whisper, Enter",
+     "ok": false,
+     "saw": "  Enter paste[@SellerChar Hi, I want to buy your 1 divine for my 178 chaos, a made-up whisper] Enter Enter Up Up Esc"
+    },
+    {
+     "name": "it says so",
+     "ok": false,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\travel-and-whispers\\whisper-poe2-1.png",
+    "pictures\\travel-and-whispers\\whisper-poe2-2.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe2-94.txt",
+   "lines": [
+    "   6.84  did shot 0 0",
+    "   8.35  did up ",
+    "   8.35  did up ",
+    "   8.35  did up ",
+    "   8.35  did front true",
+    "   8.35  did item ",
+    "   8.41  did move ",
+    "   8.42    app: hotkey Ctrl + D",
+    "   8.43    app: check: copied 10.5 ms, built 10.7 ms",
+    "   8.43    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]],[\"instant-name\",[2269,783,183,38]],[\"instant-price\",[2110,830,450,185]],[\"instant-graph\",[2110,1030,450,173]],[\"24h\",[2279,1039,59,37]],[\"3d\",[2344,1039,46,37]],[\"7d\",[2396,1039,46,37]],[\"instant-badge\",[2257,1156,207,37]]],\"words\":[[\"price 14.05\",[2110,830,450,185]]]}",
+    "   8.44    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]],[\"instant-name\",[1681,783,183,38]],[\"instant-price\",[1522,830,502,185]],[\"instant-graph\",[1522,1030,502,173]],[\"24h\",[1691,1039,59,37]],[\"3d\",[1756,1039,46,37]],[\"7d\",[1808,1039,46,37]],[\"instant-badge\",[1669,1156,207,37]]],\"words\":[[\"price 14.05\",[1522,830,502,185]]]}",
+    "   8.44    app: window kept up by: a price card, the open overlay",
+    "   8.44    app: dock over the game: put away",
+    "   8.46  did key ",
+    "   8.47    app: steps: frame 12.0, render 12.0, painted 13.1, render 21.0, painted 21.5, frame 25.3, render 25.3, painted 25.8, frame 28.8, render 28.8, painted 29.1, frame 32.6, render 32.6, painted 32.9, frame 37.0, render 37.1, painted 37.5, frame 41.0, render 41.1, painted 41.4, frame 45.4, render 45.4, painted 45.6, frame 49.0, render 49.1, painted 49.4, frame 53.4",
+    "   8.76    app: check: copied 0.0 ms, built 0.7 ms",
+    "   8.76    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]],[\"scroll\",[967,61,689,470]],[\"filters\",[991,79,641,67]],[\"name\",[991,79,143,36]],[\"num-8\",[1499,80,132,34]],[\"word\",[1511,81,56,32]],[\"less\",[1569,81,18,32]],[\"box \",[1588,81,21,31]],[\"more\",[1610,81,18,32]],[\"Exalted\",[1005,160,126,29]],[\"Divine\",[1132,160,119,29]],[\"Chaos\",[1252,160,117,29]],[\"bulk-online\",[1377,160,88,28]],[\"trade\",[1544,159,87,31]],[\"bulk-seller\",[1180,199,368,32]],[\"listed\",[1563,199,57,32]],[\"bulk-each-0\",[991,270,108,32]],[\"bulk-name-0\",[1192,270,110,32]],[\"bulk-amount-0\",[1375,272,69,27]],[\"box \",[1",
+    "   8.77    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe2-94-100\\user\\Documents\\My Games\\Path of Exile 2",
+    "   8.79    app: steps: frame 2.6, render 2.7, painted 5.5, frame 8.3, render 8.4, painted 9.8, frame 11.2, render 11.2, painted 12.2, frame 15.7, render 15.7, painted 16.7, frame 20.0, render 20.0, painted 20.9, frame 23.5, render 23.6, painted 24.3, frame 27.7, render 27.8, painted 28.9, frame 32.2, render 32.2, painted 33.1, frame 36.6",
+    "   8.80  did key "
+   ],
+   "seconds": 12.6
+  },
+  {
+   "id": "small-price-check-bits/watch",
+   "game": 2,
+   "area": "price-check-tools",
+   "proves": {
+    "shows": "Watch on the small card's menu says so, and Market has it.",
+    "not": null
+   },
+   "result": "FAIL",
+   "why": "its menu has Watch",
+   "checks": [
+    {
+     "name": "the small card opens",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "its menu has Watch",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the page threw no error",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\small-price-check-bits\\watch-poe2-1.png"
+   ],
+   "noPicture": [],
+   "notes": [],
+   "log": "logs/price-check-tools-poe2-95.txt",
+   "lines": [
+    "  10.24    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\price-check-tools-poe2-95-101\\user\\Documents\\My Games\\Path of Exile 2",
+    "  10.24    app: tools: none open, the browser window rests",
+    "  10.27  did key ",
+    "  10.27  did front true",
+    "  10.28    app: window kept up by: the open overlay",
+    "  10.28    app: dock over the game: put away",
+    "  10.28    app: hotkey Shift + Space",
+    "  10.28    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-90\",[11,578,79,79]],[\"grip\",[11,664,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  10.31  did key ",
+    "  10.31  did front false",
+    "  10.31  did front false",
+    "  10.31    app: window kept up by: dock",
+    "  10.31    app: dock over the game: whats-new",
+    "  10.31    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "  10.31    app: tools: none open, the browser window rests",
+    "  10.35  did key ",
+    "  10.35  did front true",
+    "  10.41  did move ",
+    "  10.41  did got ",
+    "  10.41  did front true"
+   ],
+   "seconds": 11
+  }
+ ]
+}

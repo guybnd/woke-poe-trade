@@ -1,0 +1,4 @@
+PoE 1, key to readable, ms: rare-body-armour-tiers 70.8, rare-sword-ele-chaos 40.4, map-rare-t16-deadly 62.6, unique-impresence-fire 63.1, rare-cluster-large 67.2, rare-body-armour-tiers 28.6, rare-sword-ele-chaos 28.6, map-rare-t16-deadly 52.9, unique-impresence-fire 31.9, rare-cluster-large 51.9, rare-body-armour-tiers 31, rare-sword-ele-chaos 29.8, map-rare-t16-deadly 57.8, unique-impresence-fire 57.5, rare-cluster-large 48
+
+PoE 2, key to readable, ms: ItemAllTheModifierTypes 39.7, RareTrap 81, RareWaystoneT15Corrupted 65.5, BowThreeAugments 58.4, UniqueScreamcatcher 57.1, ItemAllTheModifierTypes 57.5, RareTrap 51.7, RareWaystoneT15Corrupted 28, BowThreeAugments 28.3, UniqueScreamcatcher 52.9, ItemAllTheModifierTypes 55.4, RareTrap 49.6, RareWaystoneT15Corrupted 31, BowThreeAugments 36.2, UniqueScreamcatcher 41.1
+

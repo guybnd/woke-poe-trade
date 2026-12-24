@@ -1,0 +1,114 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 16800 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke check 1"
+   0.69    app: marks say {}
+   0.69    app: overlay where {"areas":[],"words":[]}
+   0.69    app: dock where {"areas":[],"words":[]}
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe1-34-40\user\Documents\My Games\Path of Exile
+   0.69    app: game: Woke check 1
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe1-34-40\user\Documents\My Games\Path of Exile
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.69    app: info [personal] stash reader on.
+   0.69    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.70    app: data: read in 11.5 ms
+   0.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254,81,21,31]],["more",[1276,81,18,32]],["num-14",[1299,85,90,23]],["word",[1311,82,14,29]],["less",[1327,81,18,32]],["box ",[1346,81,21,31]],["more",[1368,81,18,32]],["corrupted",[929,141,106,34]],["influence-0",[1046,141,135,34]],["rarity",[1192,141,134,34]],["num-0",[1406,80,162,23]],["word",[1418,77,47,29]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,200,53,31]],["fold",[993,198,144,36]],["Base",[983,242,75,33]],["Any",[1058,242,71,33]],["Near",[1130,242,81,33]],["Top",[1212,242,69,33]],["By value",[1282,242,130,33]],["hidden",[1480,242,89,31]],["es",[930,297,298,45]],["base",[1236,297,331,45]],["row-1",[930,363,637,87]],["tier-1",[936,376,30,27]],["text",[1064,372,213,29]],["compared-1",[1290,379,41,21]],["worth-1",[1344,378,60,24]],["min-1",[1411,373,70,34]],["box min",[1411,374,70,31]],["max-1",[1484,373,70,34]],["box max",[1484,374,70,31]],["any-value-1",[1383,373,26,34]],["slider-1",[1009,421,346,13]],["Any",[1412,416,45,23]],["Near",[1457,416,51,23]],["Top",[1509,416,44,23]],["row-6",[929,507,639,38]],["tier-6",[938,512,30,27]],["words-6",[1094,511,309,30]],["row-5",[930,549,637,87]],["tier-5",[936,562,30,27]],["text",[1071,558,273,29]],["worth-5",[1344,564,60,24]],["min-5",[1411,559,70,34]],["box min",[1411,560,70,31]],["max-5",[1484,559,70,34]],["box max",[1484,560,70,31]],["any-value-5",[1383,559,26,34]],["slider-5",[1009,607,346,13]],["Any",[1412,602,45,23]],["Near",[1457,602,51,23]],["Top",[1509,602,44,23]],["row-3",[930,678,637,87]],["tier-3",[936,691,30,27]],["text",[984,687,360,29]],["worth-3",[1344,693,60,24]],["min-3",[1411,688,70,34]],["box min",[1411,689,70,31]],["max-3",[1484,688,70,34]],["box max",[1484,689,70,31]],["any-value-3",[1383,688,26,34]],["slider-3",[1003,736,358,13]],["Any",[1412,731,45,23]],["Near",[1457,731,51,23]],["Top",[1509,731,44,23]],["add-0",[920,769,551,45]],["box Add a mod to search for…",[968,773,464,41]],["new-group",[1481,777,95,32]],["search",[929,837,118,37]],["bulk",[1055,837,134,37]],["trade",[1481,838,87,34]],["bar",[888,1,721,60]],["league",[1132,1,233,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,890]],["edge-bottom",[900,908,697,7]],["corner",[1591,897,18,18]]],"words":[["Body Armour",[928,79,148,36]],["1",[1161,81,21,31]],["1",[1254,81,21,31]],["6",[1346,81,21,31]],["6",[1525,76,21,31]],["86",[1513,104,33,31]],["20",[1513,132,33,31]],["Energy Shield: #",[1070,372,201,29]],["1089",[1411,374,70,31]],["",[1484,374,70,31]],["#% increased Energy Shield",[1094,511,309,30]],["+# total maximum Life ",[1077,558,261,29]],["110",[1411,560,70,31]],["",[1484,560,70,31]],["+#% total Elemental Resistance ",[990,687,348,29]],["31",[1411,689,70,31]],["",[1484,689,70,31]],["",[968,773,464,41]],["league Awakened PoE Trade",[1132,1,233,60]]]}
+   0.72    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.72    app: ready
+   0.73    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   1.18    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe1-34-40\user\Documents\My Games\Path of Exile
+   1.58  did front true
+   2.29  did got 
+   2.29  did item 
+   2.35  did move 
+   2.36    app: hotkey Ctrl + D
+   2.37    app: check: copied 11.7 ms, built 18.0 ms
+   2.38    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,527]],["filters",[991,79,641,434]],["name",[991,79,177,36]],["corrupted",[992,141,106,34]],["dust",[1045,185,140,32]],["dust-verdict",[1192,187,263,28]],["num-11",[1472,80,159,34]],["word",[1484,81,71,32]],["less",[1557,81,18,32]],["box ",[1576,81,33,31]],["more",[1610,81,18,32]],["all",[991,244,53,31]],["fold",[1056,241,144,36]],["Any",[1261,243,71,32]],["Near",[1332,243,81,32]],["Top",[1414,243,68,32]],["hidden",[1543,244,89,31]],["armour",[993,301,300,45]],["base",[1301,301,329,45]],["row-3",[993,367,637,87]],["tier-3",[999,380,30,27]],["text",[1114,376,359,29]],["min-3",[1474,377,70,34]],["box min",[1474,378,70,31]],["max-3",[1547,377,70,34]],["box max",[1547,378,70,31]],["any-value-3",[1446,377,26,34]],["slider-3",[1066,425,358,13]],["Any",[1475,420,45,23]],["Near",[1520,420,51,23]],["Top",[1572,420,44,23]],["add-0",[983,458,551,45]],["box Add a mod to search for…",[1031,462,464,41]],["new-group",[1544,466,95,32]],["search",[992,526,118,37]],["bulk",[1118,526,134,37]],["trade",[1544,527,87,34]],["bar",[951,1,721,60]],["league",[1247,1,129,60]],["pin",[1038,10,36,36]],["divine-rate",[1074,10,119,36]],["craft",[1438,10,36,36]],["ninja-mark",[1481,11,34,34]],["look",[1522,10,36,36]],["close",[1624,11,33,33]],["edge-right",[1665,13,7,579]],["edge-bottom",[963,597,697,7]],["corner",[1654,586,18,18]]],"words":[["Kaom's Heart",[991,79,177,36]],["20",[1576,81,33,31]],["#% increased Fire Damage",[1120,376,347,29]],["40",[1474,378,70,31]],["",[1547,378,70,31]],["",[1031,462,464,41]],["league Testleague",[1247,1,129,60]]]}
+   2.38    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe1-34-40\user\Documents\My Games\Path of Exile
+   2.39    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,527]],["filters",[991,79,641,434]],["name",[991,79,177,36]],["corrupted",[992,141,106,34]],["dust",[1045,185,140,32]],["dust-verdict",[1192,187,263,28]],["num-11",[1472,80,159,34]],["word",[1484,81,71,32]],["less",[1557,81,18,32]],["box ",[1576,81,33,31]],["more",[1610,81,18,32]],["all",[991,244,53,31]],["fold",[1056,241,144,36]],["Any",[1261,243,71,32]],["Near",[1332,243,81,32]],["Top",[1414,243,68,32]],["hidden",[1543,244,89,31]],["armour",[993,301,300,45]],["base",[1301,301,329,45]],["row-3",[993,367,637,87]],["tier-3",[999,380,30,27]],["text",[1114,376,359,29]],["min-3",[1474,377,70,34]],["box min",[1474,378,70,31]],["max-3",[1547,377,70,34]],["box max",[1547,378,70,31]],["any-value-3",[1446,377,26,34]],["slider-3",[1066,425,358,13]],["Any",[1475,420,45,23]],["Near",[1520,420,51,23]],["Top",[1572,420,44,23]],["add-0",[983,458,551,45]],["box Add a mod to search for…",[1031,462,464,41]],["new-group",[1544,466,95,32]],["search",[992,526,118,37]],["bulk",[1118,526,134,37]],["trade",[1544,527,87,34]],["bar",[951,1,721,60]],["league",[1247,1,129,60]],["pin",[1038,10,36,36]],["divine-rate",[1074,10,119,36]],["craft",[1438,10,36,36]],["ninja-mark",[1481,11,34,34]],["look",[1522,10,36,36]],["close",[1624,11,33,33]],["edge-right",[1665,13,7,579]],["edge-bottom",[963,597,697,7]],["corner",[1654,586,18,18]],["head/tier",[532,38,417,52]],["drop-tier",[844,50,87,26]],["head/vestigial",[532,91,417,52]],["list/vestigial",[532,144,417,36]],["head/chance-it",[532,181,417,52]],["list/chance-it",[532,234,417,54]],["chance-it/chance-base:Glorious Plate",[532,234,417,54]],["price/chance-it/chance-base:Glorious Plate",[920,246,11,29]],["none/chance-it/chance-base:Glorious Plate",[920,246,11,29]],["head/cards",[532,289,417,52]],["list/cards",[532,342,417,107]],["cards/card:Pride Before the Fall",[532,342,417,53]],["tag/cards/card:Pride Before the Fall",[827,357,81,26]],["price/cards/card:Pride Before the Fall",[920,354,11,29]],["none/cards/card:Pride Before the Fall",[920,354,11,29]],["cards/card:The King's Heart",[532,396,417,53]],["price/cards/card:The King's Heart",[920,408,11,29]],["none/cards/card:The King's Heart",[920,408,11,29]]],"words":[["Kaom's Heart",[991,79,177,36]],["20",[1576,81,33,31]],["#% increased Fire Damage",[1120,376,347,29]],["40",[1474,378,70,31]],["",[1547,378,70,31]],["",[1031,462,464,41]],["league Testleague",[1247,1,129,60]],["Glorious Plate",[603,246,129,29]],["Pride Before the Fall",[641,354,177,29]],["The King's Heart",[641,408,155,29]]]}
+   2.40  did key 
+   2.40    app: window kept up by: a price check, the open overlay
+   2.40    app: dock over the game: put away
+   2.44    app: steps: frame 19.1, render 19.1, painted 23.5, render 30.1, painted 33.7, render 46.8, painted 48.5, frame 49.4, render 49.4, painted 50.5, frame 52.1, render 52.1, painted 53.2, frame 55.8, render 55.8, painted 57.1, frame 60.5, render 60.5, painted 61.7, frame 64.5, render 64.5, painted 65.8, frame 68.7, render 68.7, painted 69.8, frame 75.1, render 75.2, painted 76.2, frame 83.7
+   2.69    app: tools: none open, the browser window rests
+   2.71    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe1-34-40\user\Documents\My Games\Path of Exile
+   2.81  did shot 0 0
+   2.81  did up 
+   2.82  did up 
+   2.82  did up 
+   2.88  did move 
+   2.98    app: window kept up by: a price check, dock
+   2.98    app: window kept up by: dock
+   2.98    app: dock over the game: whats-new
+   2.98    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   3.01  did key 
+   3.26  did front true
+   3.26    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe1-34-40\user\Documents\My Games\Path of Exile
+   3.37  did end true
+   3.68  ## left keys=[] clipboard=put back
+## the app is started again
+   0.02  ## screen 2560 1440 144
+   0.59  screen 2560x1440, stand-in in front: true
+   0.59  ## app 7808 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke check 1"
+   0.69    app: marks say {}
+   0.69    app: overlay where {"areas":[],"words":[]}
+   0.69    app: dock where {"areas":[],"words":[]}
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe1-34-40\user\Documents\My Games\Path of Exile
+   0.69    app: game: Woke check 1
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe1-34-40\user\Documents\My Games\Path of Exile
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.69    app: info [personal] stash reader on.
+   0.70    app: overlay where {"areas":[["row-grip",[949,907,22,40]]],"words":[]}
+   0.70    app: data: read in 11.1 ms
+   0.72    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254,81,21,31]],["more",[1276,81,18,32]],["num-14",[1299,85,90,23]],["word",[1311,82,14,29]],["less",[1327,81,18,32]],["box ",[1346,81,21,31]],["more",[1368,81,18,32]],["corrupted",[929,141,106,34]],["influence-0",[1046,141,135,34]],["rarity",[1192,141,134,34]],["num-0",[1406,80,162,23]],["word",[1418,77,47,29]],["less",[1506,75,18,32]],["box ",[1525,76,21,31]],["more",[1547,75,18,32]],["num-6",[1406,108,162,23]],["word",[1418,105,53,29]],["swap",[1472,113,20,13]],["less",[1494,103,18,32]],["box ",[1513,104,33,31]],["more",[1547,103,18,32]],["num-11",[1406,136,162,23]],["word",[1418,133,66,29]],["less",[1494,131,18,32]],["box ",[1513,132,33,31]],["more",[1547,131,18,32]],["all",[928,200,53,31]],["fold",[993,198,144,36]],["Base",[983,242,75,33]],["Any",[1058,242,71,33]],["Near",[1130,242,81,33]],["Top",[1212,242,69,33]],["By value",[1282,242,130,33]],["hidden",[1480,242,89,31]],["es",[930,297,298,45]],["base",[1236,297,331,45]],["row-1",[930,363,637,87]],["tier-1",[936,376,30,27]],["text",[1064,372,213,29]],["compared-1",[1290,379,41,21]],["worth-1",[1344,378,60,24]],["min-1",[1411,373,70,34]],["box min",[1411,374,70,31]],["max-1",[1484,373,70,34]],["box max",[1484,374,70,31]],["any-value-1",[1383,373,26,34]],["slider-1",[1009,421,346,13]],["Any",[1412,416,45,23]],["Near",[1457,416,51,23]],["Top",[1509,416,44,23]],["row-6",[929,507,639,38]],["tier-6",[938,512,30,27]],["words-6",[1094,511,309,30]],["row-5",[930,549,637,87]],["tier-5",[936,562,30,27]],["text",[1071,558,273,29]],["worth-5",[1344,564,60,24]],["min-5",[1411,559,70,34]],["box min",[1411,560,70,31]],["max-5",[1484,559,70,34]],["box max",[1484,560,70,31]],["any-value-5",[1383,559,26,34]],["slider-5",[1009,607,346,13]],["Any",[1412,602,45,23]],["Near",[1457,602,51,23]],["Top",[1509,602,44,23]],["row-3",[930,678,637,87]],["tier-3",[936,691,30,27]],["text",[984,687,360,29]],["worth-3",[1344,693,60,24]],["min-3",[1411,688,70,34]],["box min",[1411,689,70,31]],["max-3",[1484,688,70,34]],["box max",[1484,689,70,31]],["any-value-3",[1383,688,26,34]],["slider-3",[1003,736,358,13]],["Any",[1412,731,45,23]],["Near",[1457,731,51,23]],["Top",[1509,731,44,23]],["add-0",[920,769,551,45]],["box Add a mod to search for…",[968,773,464,41]],["new-group",[1481,777,95,32]],["search",[929,837,118,37]],["bulk",[1055,837,134,37]],["trade",[1481,838,87,34]],["bar",[888,1,721,60]],["league",[1184,1,129,60]],["pin",[975,10,36,36]],["look",[1459,10,36,36]],["close",[1561,11,33,33]],["edge-right",[1602,13,7,890]],["edge-bottom",[900,908,697,7]],["corner",[1591,897,18,18]]],"words":[["Body Armour",[928,79,148,36]],["1",[1161,81,21,31]],["1",[1254,81,21,31]],["6",[1346,81,21,31]],["6",[1525,76,21,31]],["86",[1513,104,33,31]],["20",[1513,132,33,31]],["Energy Shield: #",[1070,372,201,29]],["1089",[1411,374,70,31]],["",[1484,374,70,31]],["#% increased Energy Shield",[1094,511,309,30]],["+# total maximum Life ",[1077,558,261,29]],["110",[1411,560,70,31]],["",[1484,560,70,31]],["+#% total Elemental Resistance ",[990,687,348,29]],["31",[1411,689,70,31]],["",[1484,689,70,31]],["",[968,773,464,41]],["league Testleague",[1184,1,129,60]]]}
+   0.72    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.72    app: ready
+   0.73    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   1.59  did front true
+   2.30  did item 
+   2.36  did move 
+   2.37    app: hotkey Ctrl + D
+   2.38    app: check: copied 12.3 ms, built 18.1 ms
+   2.39    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,486]],["filters",[991,79,641,393]],["name",[991,79,177,36]],["corrupted",[992,141,106,34]],["dust",[1316,134,140,32]],["num-11",[1472,80,159,34]],["word",[1484,81,71,32]],["less",[1557,81,18,32]],["box ",[1576,81,33,31]],["more",[1610,81,18,32]],["all",[991,203,53,31]],["fold",[1056,200,144,36]],["Any",[1261,202,71,33]],["Near",[1332,202,81,33]],["Top",[1414,202,68,33]],["hidden",[1543,203,89,31]],["armour",[993,260,300,45]],["base",[1301,260,329,45]],["row-3",[993,326,637,87]],["tier-3",[999,339,30,27]],["text",[1114,335,359,29]],["min-3",[1474,336,70,34]],["box min",[1474,337,70,31]],["max-3",[1547,336,70,34]],["box max",[1547,337,70,31]],["any-value-3",[1446,336,26,34]],["slider-3",[1066,384,358,13]],["Any",[1475,379,45,23]],["Near",[1520,379,51,23]],["Top",[1572,379,44,23]],["add-0",[983,417,551,45]],["box Add a mod to search for…",[1031,421,464,41]],["new-group",[1544,425,95,32]],["search",[992,485,118,37]],["bulk",[1118,485,134,37]],["trade",[1544,486,87,34]],["bar",[951,1,721,60]],["league",[1247,1,129,60]],["pin",[1038,10,36,36]],["divine-rate",[1074,10,119,36]],["craft",[1438,10,36,36]],["ninja-mark",[1481,11,34,34]],["look",[1522,10,36,36]],["close",[1624,11,33,33]],["edge-right",[1665,13,7,538]],["edge-bottom",[963,556,697,7]],["corner",[1654,545,18,18]]],"words":[["Kaom's Heart",[991,79,177,36]],["20",[1576,81,33,31]],["#% increased Fire Damage",[1120,335,347,29]],["40",[1474,337,70,31]],["",[1547,337,70,31]],["",[1031,421,464,41]],["league Testleague",[1247,1,129,60]]]}
+   2.39    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe1-34-40\user\Documents\My Games\Path of Exile
+   2.40    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[967,61,689,486]],["filters",[991,79,641,393]],["name",[991,79,177,36]],["corrupted",[992,141,106,34]],["dust",[1316,134,140,32]],["num-11",[1472,80,159,34]],["word",[1484,81,71,32]],["less",[1557,81,18,32]],["box ",[1576,81,33,31]],["more",[1610,81,18,32]],["all",[991,203,53,31]],["fold",[1056,200,144,36]],["Any",[1261,202,71,33]],["Near",[1332,202,81,33]],["Top",[1414,202,68,33]],["hidden",[1543,203,89,31]],["armour",[993,260,300,45]],["base",[1301,260,329,45]],["row-3",[993,326,637,87]],["tier-3",[999,339,30,27]],["text",[1114,335,359,29]],["min-3",[1474,336,70,34]],["box min",[1474,337,70,31]],["max-3",[1547,336,70,34]],["box max",[1547,337,70,31]],["any-value-3",[1446,336,26,34]],["slider-3",[1066,384,358,13]],["Any",[1475,379,45,23]],["Near",[1520,379,51,23]],["Top",[1572,379,44,23]],["add-0",[983,417,551,45]],["box Add a mod to search for…",[1031,421,464,41]],["new-group",[1544,425,95,32]],["search",[992,485,118,37]],["bulk",[1118,485,134,37]],["trade",[1544,486,87,34]],["bar",[951,1,721,60]],["league",[1247,1,129,60]],["pin",[1038,10,36,36]],["divine-rate",[1074,10,119,36]],["craft",[1438,10,36,36]],["ninja-mark",[1481,11,34,34]],["look",[1522,10,36,36]],["close",[1624,11,33,33]],["edge-right",[1665,13,7,538]],["edge-bottom",[963,556,697,7]],["corner",[1654,545,18,18]],["head/tier",[532,38,417,52]],["drop-tier",[844,50,87,26]],["head/vestigial",[532,91,417,52]],["list/vestigial",[532,144,417,36]],["head/chance-it",[532,181,417,52]],["list/chance-it",[532,234,417,54]],["chance-it/chance-base:Glorious Plate",[532,234,417,54]],["price/chance-it/chance-base:Glorious Plate",[920,246,11,29]],["none/chance-it/chance-base:Glorious Plate",[920,246,11,29]],["head/cards",[532,289,417,52]],["list/cards",[532,342,417,107]],["cards/card:Pride Before the Fall",[532,342,417,53]],["tag/cards/card:Pride Before the Fall",[827,357,81,26]],["price/cards/card:Pride Before the Fall",[920,354,11,29]],["none/cards/card:Pride Before the Fall",[920,354,11,29]],["cards/card:The King's Heart",[532,396,417,53]],["price/cards/card:The King's Heart",[920,408,11,29]],["none/cards/card:The King's Heart",[920,408,11,29]]],"words":[["Kaom's Heart",[991,79,177,36]],["20",[1576,81,33,31]],["#% increased Fire Damage",[1120,335,347,29]],["40",[1474,337,70,31]],["",[1547,337,70,31]],["",[1031,421,464,41]],["league Testleague",[1247,1,129,60]],["Glorious Plate",[603,246,129,29]],["Pride Before the Fall",[641,354,177,29]],["The King's Heart",[641,408,155,29]]]}
+   2.40  did key 
+   2.40    app: window kept up by: a price check, the open overlay
+   2.40    app: dock over the game: put away
+   2.44    app: steps: frame 19.1, render 19.2, painted 23.8, render 31.5, painted 35.1, render 47.0, painted 48.8, frame 49.6, render 49.6, painted 50.6, frame 51.3, render 51.3, painted 52.3, frame 55.2, render 55.2, painted 56.2, frame 59.2, render 59.2, painted 60.1, frame 63.6, render 63.6, painted 64.7, frame 67.7, render 67.7, painted 68.6, frame 74.7, render 74.8, painted 75.9, frame 79.3
+   2.68    app: tools: none open, the browser window rests
+   2.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\price-check-own-poe1-34-40\user\Documents\My Games\Path of Exile
+   2.77  did shot 0 0
+   2.77  did up 
+   2.77  did up 
+   2.77  did up 
+   2.83  did move 
+   2.92    app: window kept up by: a price check, dock
+   2.92    app: window kept up by: dock
+   2.92    app: dock over the game: whats-new
+   2.92    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   2.96  did key 
+   3.20  did front true
+   3.26  did move 
+   3.26  did up 
+   3.26  did up 
+   3.26  did up 
+   3.26  did front true
+   3.27    app: window kept up by: the open overlay
+   3.27    app: dock over the game: put away
+   3.27    app: hotkey Shift + Space
+   3.27    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-91",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]]],"words":[]}
+   3.30  did key 
+   3.30  did front false
+   3.60  did front false
+   3.60    app: window kept up by: dock
+   3.60    app: dock over the game: whats-new
+   3.61    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   3.61    app: tools: none open, the browser window rests
+   3.64  did key 
+   3.64  did front true
+   3.70  did move 
+   3.70  did got 
+   3.70  did front true
+   4.02  ## left keys=[] clipboard=put back
