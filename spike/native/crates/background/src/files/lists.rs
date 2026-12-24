@@ -1,7 +1,7 @@
 //! Trades, old offers and deaths: files that hold one list. Ported from
 //! main/src/woke/trade-log.ts and death-recap-store.ts.
 use super::{league_name, names, read_file, read_strict_text, write};
-use crate::json::{Out, array, fields, rows, string, text};
+use crate::json::{Out, array, fields, rows, string, text, text_to};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use serde_json::{Value, json};
@@ -117,7 +117,12 @@ impl Lists {
             "death-recap-write" if !args["deaths"].is_array() || !args["runs"].is_array() => Err("Deaths history is malformed.".into()),
             "death-recap-write" => {
                 let _one = self.writing_deaths.lock().unwrap();
-                yes(write(&self.deaths, &format!("{{\"deaths\":{},\"runs\":{}}}", text(&args["deaths"]), text(&args["runs"]))))
+                let mut out = b"{\"deaths\":".to_vec();
+                text_to(&mut out, &args["deaths"]);
+                out.extend(b",\"runs\":");
+                text_to(&mut out, &args["runs"]);
+                out.push(b'}');
+                yes(String::from_utf8(out).map_err(|e| e.to_string()).and_then(|t| write(&self.deaths, &t)))
             }
             _ => return None,
         })

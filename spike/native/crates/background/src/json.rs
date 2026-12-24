@@ -132,9 +132,14 @@ pub fn parse(bytes: &[u8]) -> Result<Value, String> {
     serde_json::from_slice(bytes).or_else(|_| serde_json::from_str(&halves_out(&String::from_utf8_lossy(bytes)))).map_err(|e| e.to_string())
 }
 
+/// A file's bytes as text, as Node reads them.
+pub fn utf8(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
+}
+
 /// Text that is JSON, checked but not taken apart.
 pub fn checked(bytes: Vec<u8>) -> Option<String> {
-    let s = String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned());
+    let s = utf8(bytes);
     serde_json::from_str::<&RawValue>(&s).ok()?;
     Some(s)
 }

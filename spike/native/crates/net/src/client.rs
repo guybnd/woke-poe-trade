@@ -127,6 +127,7 @@ pub(crate) struct Inner {
     last_search: Mutex<f64>,
     pub trips: crate::travel::Trips,
     ledger: Mutex<Ledger>,
+    pub lists: crate::prices::shared::Shared,
     /// Pages standing in line for their turn.
     in_line: AtomicU32,
 }
@@ -372,6 +373,7 @@ impl Client {
             last_search: Mutex::new(0.0),
             trips: Default::default(),
             ledger: Mutex::default(),
+            lists: Default::default(),
             in_line: AtomicU32::new(0),
         }))
     }
@@ -394,6 +396,10 @@ impl Client {
     }
     /// Anything else on the same connection and cookies.
     pub fn send(&self, req: &Request) -> Result<Response, String> {
+        // The page loads the same price lists as the native windows.
+        if req.host == "poe.ninja" && req.body.is_none() && crate::prices::shared::is_list(&req.path) {
+            return self.0.lists.get(&self.0, req, true).map(|a| a.1);
+        }
         self.0.transport.send(req)
     }
 
