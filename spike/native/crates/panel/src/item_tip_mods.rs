@@ -10,6 +10,7 @@ use woke_net::table::detail::{Altar, EldritchMark, LineKind, ModLine};
 use woke_net::table::tip::mod_text;
 use woke_price::filters::pseudo::cluster::{ClusterSpot, cluster_spots, size_of};
 use woke_price::filters::types::Side;
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::picture;
 
@@ -168,7 +169,7 @@ pub(crate) fn spot_box(s: &ClusterSpot) -> Div {
 fn badge(tag: &str, crafted: bool, by_name: bool) -> AnyElement {
     let tier: u32 = tag.chars().filter(char::is_ascii_digit).collect::<String>().parse().unwrap_or(0);
     let d = div().flex().flex_none().items_center().justify_center().px(px(3.)).rounded(px(2.)).num(if by_name { XS } else { SM }).font_weight(FontWeight::SEMIBOLD)
-        .map(|d| if by_name { d.h(px(13.75)).line_height(px(13.75)) } else { d.min_w(px(24.)).h(px(15.5)).line_height(px(15.5)) });
+        .map(|d| if by_name { d.h(look::tall(13.75)).line_height(px(13.75)) } else { d.min_w(px(24.)).h(look::tall(15.5)).line_height(px(15.5)) });
     let edge = |color: Rgba| shadow(0., 0., 0., 1., color, false);
     let d = if crafted {
         d.text_color(MOD_CRAFTED).shadow(vec![shadow(0., 0., 0., 1., MOD_CRAFTED, true)])

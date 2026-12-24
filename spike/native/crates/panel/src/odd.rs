@@ -15,6 +15,7 @@ use woke_net::table::rows::{short_age, sort_by_value};
 use woke_net::trade::listing::Listing;
 use woke_price::odd::{NewItem, QuestItem, QuestTable, Section, quest_name, quest_sections};
 use woke_ui::art;
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{button, item_picture, picture, tip};
 
@@ -55,7 +56,7 @@ static QUESTS: [OnceLock<QuestTable>; 2] = [OnceLock::new(), OnceLock::new()];
 impl Odd {
     /// `error`: why the item isn't priced; none when only the league is missing.
     pub fn new(kit: Arc<Kit>, text: &str, error: Option<&str>, league: String, market: Option<Market>, sources: Option<&Sources>, cx: &mut Context<Self>) -> Odd {
-        let mut frame = Frame::new(kit.data.is_poe2(), kit.kept());
+        let mut frame = Frame::new(kit.data.is_poe2());
         // The trade allowance shows only under an item that was read.
         if error.is_none() { frame.client = market.as_ref().map(|m| m.client.clone()) }
         if let Some(s) = sources { frame.leagues = s.leagues.clone() }
@@ -174,7 +175,7 @@ impl Odd {
                 wrap.child(head(None).when(!none, |d| d.child(div().size(px(32.)).flex_none().rounded(px(2.)).bg(CHIP_ON)))
                     .child(div().flex().flex_col().min_w_0().child(div().body(LG).text_color(QUEST).child(name.to_string()))
                         .child(div().flex().items_center().gap(px(8.)).num(SM).text_color(DIM).child("Quest item").when(none, |d| d.child(small_chip("No notes yet").opacity(0.75))))))
-                    .when(!none, |d| d.children([0.78, 0.64, 0.70].map(|w| div().h(px(26.)).flex().items_center().border_b_1().border_color(LINE_SOFT).child(grey(w)))))
+                    .when(!none, |d| d.children([0.78, 0.64, 0.70].map(|w| div().h(look::tall(26.)).flex().items_center().border_b_1().border_color(LINE_SOFT).child(grey(w)))))
             }
         }
     }
@@ -184,7 +185,7 @@ impl Odd {
         let bar = ["left", "middle", "right"].map(|side| poe2.then(|| art::image(&format!("item-frame/poe2/header-quest-{side}.png"))).flatten());
         let edge = if poe2 { ca(0xffffff, 0.06) } else { ca(0x4ae63a, 0.55) };
         div().flex().justify_center().child(div().min_w(px(240.)).max_w_full().flex().flex_col().bg(TIP_BG).border_1().border_color(edge)
-            .child(div().relative().h(px(34.)).px(px(34.)).flex().items_center().justify_center().label(px(17.)).text_color(QUEST)
+            .child(div().relative().h(look::tall(34.)).px(px(34.)).flex().items_center().justify_center().label(px(17.)).text_color(QUEST)
                 .child(canvas(|_, _, _| (), move |b, _, w, _| {
                     let [Some(left), Some(middle), Some(right)] = &bar else { return w.paint_quad(gpui::fill(b, gpui::Hsla::from(ca(0x4ae63a, 0.12)))) };
                     let (x, y, wide, h) = (f32::from(b.origin.x), f32::from(b.origin.y), f32::from(b.size.width), f32::from(b.size.height));
@@ -211,7 +212,7 @@ impl Odd {
             .child(div().flex().child(small_chip(item.note_short()).id("new-note").child(icon('\u{f05a}', px(10.))).flex_row_reverse().tooltip(tip(item.note()))));
         if item.transfigured { return out }
         let body = match found {
-            Found::Loading => div().flex().flex_col().gap(px(6.)).children((0..3).map(|_| div().h(px(20.)).bg(CHIP_ON).rounded(px(2.)))),
+            Found::Loading => div().flex().flex_col().gap(px(6.)).children((0..3).map(|_| div().h(look::tall(20.)).bg(CHIP_ON).rounded(px(2.)))),
             Found::Failed(e) => note_box(DOWN, '\u{f06a}', format!("Trade search failed: {e}"),
                 vec![button("new-again").child(icon('\u{f01e}', px(10.))).child("Try again").on_click(cx.listener(|this, _, _, cx| this.load(cx))).into_any_element()]),
             Found::Done { rows, .. } => {
@@ -219,7 +220,7 @@ impl Odd {
                 div().flex().flex_col().children(rows.iter().enumerate().map(|(i, l)| {
                     let coin = match l.price_currency.as_str() { "chaos" => Some("c"), "divine" => Some("div"), "exalted" => Some("ex"), _ => None };
                     let age = l.indexed_at.as_deref().and_then(js::date_parse).map_or(l.relative_date.clone(), |t| short_age((now - t).max(0.)));
-                    div().flex().items_center().gap(px(8.)).h(px(26.)).num(MD).border_b_1().border_color(LINE_SOFT)
+                    div().flex().items_center().gap(px(8.)).h(look::tall(26.)).num(MD).border_b_1().border_color(LINE_SOFT)
                         .child(div().flex().flex_none().items_center().gap(px(3.)).child(js::locale((l.price_amount * 100.).round() / 100.)).children(coin.map(|u| picture(coin_file(u, poe2), 16.)))
                             .child(div().label(SM).text_color(DIM).child(coin.map_or(l.price_currency.clone(), Into::into))))
                         .child(div().flex_1().text_size(SM).text_color(FAINT).children(worth.as_ref().and_then(|w| w.your_unit(l.price_amount, &l.price_currency))))
@@ -249,7 +250,7 @@ impl Odd {
 }
 
 fn small_chip(text: &'static str) -> Div {
-    div().flex().flex_none().items_center().gap(px(4.)).px(px(6.)).h(px(18.)).num(XS).font_weight(FontWeight::NORMAL).text_color(DIM).bg(CHIP_GROUND).border_1().border_color(CHIP_LINE).rounded(px(2.)).child(text)
+    div().flex().flex_none().items_center().gap(px(4.)).px(px(6.)).h(look::tall(18.)).num(XS).font_weight(FontWeight::NORMAL).text_color(DIM).bg(CHIP_GROUND).border_1().border_color(CHIP_LINE).rounded(px(2.)).child(text)
 }
 fn section(s: &Section) -> Div {
     div().mt(px(8.)).flex().flex_col()

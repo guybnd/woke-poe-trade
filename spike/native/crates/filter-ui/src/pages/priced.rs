@@ -238,7 +238,7 @@ impl Priced {
         let all = self.facts.rows.len();
         let chip = |id: &'static str, only: Only, sign: char, n: usize, title: &'static str, cx: &mut Context<Self>| {
             let lit = self.only == only;
-            div().id(id).flex().items_center().gap(px(5.)).h(px(20.)).px(px(8.)).rounded(px(10.)).border_1().num(XS).cursor_pointer().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { GOLD_HI } else { DIM })
+            div().id(id).flex().items_center().gap(px(5.)).h(woke_ui::look::tall(20.)).px(px(8.)).rounded(px(10.)).border_1().num(XS).cursor_pointer().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { GOLD_HI } else { DIM })
                 .when(lit, |d| d.bg(ACCENT_SOFT)).hover(|s| s.text_color(FG)).child(icon(sign, XS)).child(n.to_string()).tooltip(tip(title)).on_click(cx.listener(move |this, _, _, cx| this.set_only(only, cx)))
         };
         div().flex().flex_none().items_center().gap(px(8.))
@@ -419,7 +419,7 @@ impl Priced {
         let gold = it.kind == "gold";
         let (sign, ink) = match r.state { State::Hidden => ('\u{f070}', DOWN), State::Always => ('\u{f08d}', UP), State::Price => ('\u{f06e}', if r.shows { DIM } else { FAINT }) };
         let (name, pinnable) = (r.name.clone(), r.pinnable);
-        let state = div().id("state").flex().flex_none().items_center().justify_center().w(px(18.)).h(px(18.)).mr(px(4.)).rounded(px(2.)).text_color(ink)
+        let state = div().id("state").flex().flex_none().items_center().justify_center().w(px(18.)).h(woke_ui::look::tall(18.)).mr(px(4.)).rounded(px(2.)).text_color(ink)
             .when(r.locked, |d| d.opacity(0.4)).when(!r.locked, |d| d.cursor_pointer().hover(|s| s.bg(PANEL_2).text_color(GOLD_HI)))
             .child(icon(sign, XS)).tooltip(tip(facts::state_tip(r))).when(!r.locked, |d| d.on_click(cx.listener({
                 let name = name.clone();
@@ -537,7 +537,7 @@ impl Priced {
         let hidden = self.pile.as_ref().map_or(0, |p| p.hidden);
         let ghosts = self.ghosts;
         let all = self.pile.as_ref().map_or(0, |p| p.drops.len()) + if ghosts { 0 } else { hidden };
-        let chip = |id: &'static str, sign: char, n: usize| div().id(id).flex().flex_none().items_center().gap(px(4.)).h(px(18.)).px(px(6.)).rounded(px(9.)).border_1().num(XS).border_color(LINE).text_color(DIM).child(icon(sign, XS)).child(n.to_string());
+        let chip = |id: &'static str, sign: char, n: usize| div().id(id).flex().flex_none().items_center().gap(px(4.)).h(woke_ui::look::tall(18.)).px(px(6.)).rounded(px(9.)).border_1().num(XS).border_color(LINE).text_color(DIM).child(icon(sign, XS)).child(n.to_string());
         let head = div().flex().flex_wrap().items_center().gap(px(4.)).pb(px(6.))
             .child(icon_button("fold", '\u{f054}', "Fold the drops preview to a strip").on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.fold("ground", cx)))))
             .child(div().label(MD).text_color(ACCENT).whitespace_nowrap().child("Drops preview"))

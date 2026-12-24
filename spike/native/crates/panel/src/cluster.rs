@@ -5,6 +5,7 @@ use gpui::{AnyElement, Context, Entity, Focusable, KeyDownEvent, MouseButton, Sc
 use woke_core::data::Namespace;
 use woke_price::actions::cluster::{self, ClusterPick, ClusterSize, cluster_types, match_types, own_type, picked_size};
 use woke_ui::text_input::{Field, FieldEvent};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, tip};
 
@@ -138,14 +139,14 @@ impl Panel {
                 .on_hover(cx.listener(move |this, on: &bool, _, cx| if let (true, Some(l)) = (*on, &mut this.cluster) { l.sel = i; cx.notify() }))
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_cluster(kind.clone(), cx)))
         }).collect::<Vec<_>>();
-        let key = |k: &'static str| div().num(XS).px(px(4.)).h(px(15.)).flex().items_center().rounded(px(2.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).child(k);
+        let key = |k: &'static str| div().num(XS).px(px(4.)).h(look::tall(15.)).flex().items_center().rounded(px(2.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).child(k);
         let hint = |keys: Vec<&'static str>, words: &'static str| div().flex().items_center().gap(px(3.)).children(keys.into_iter().map(key)).child(words);
-        let drop = div().id("cluster-drop").occlude().absolute().top(px(28.)).left_0().w(px(300.)).flex().flex_col().label(LG).text_color(FG)
+        let drop = div().id("cluster-drop").occlude().absolute().top(look::tall(28.)).left_0().w(px(300.)).flex().flex_col().label(LG).text_color(FG)
             .border_1().border_color(GOLD_FADE).bg(PANEL_SOLID).shadow(vec![shadow(0., 6., 16., 0., ca(0, 0.6), false)])
             // The mouse going down leaves the typing where it is.
             .on_mouse_down(MouseButton::Left, |_, w, cx| { w.prevent_default(); cx.stop_propagation() })
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| this.cluster_key(e, cx)))
-            .child(div().px(px(8.)).h(px(28.)).flex().items_center().bg(ca(0, 0.45)).border_b_1().border_color(LINE).child(l.field.clone()))
+            .child(div().px(px(8.)).h(look::tall(28.)).flex().items_center().bg(ca(0, 0.45)).border_b_1().border_color(LINE).child(l.field.clone()))
             .child(div().flex().border_b_1().border_color(LINE).children(tabs))
             .child(div().id("cluster-types").track_scroll(&l.scroll).max_h(px(320.)).overflow_y_scroll().py(px(2.)).flex().flex_col()
                 .when(found.is_empty(), |d| d.child(div().px(px(8.)).py(px(3.)).text_color(DIM).child(format!("No {} type matches", l.tab.name())))).children(rows))

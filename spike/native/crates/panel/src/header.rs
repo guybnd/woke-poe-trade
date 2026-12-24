@@ -7,6 +7,7 @@ use woke_core::parser::item::ItemRarity;
 use woke_net::prices::lookup::is_valuable_base;
 use woke_price::actions::rarity::{self, Step};
 use woke_price::*;
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{chip, item_picture, picture, tip};
 
@@ -44,7 +45,7 @@ pub fn rarity_colour(r: Option<ItemRarity>) -> Rgba {
 
 /// What a chip's "Not" and "Any" are about, over it.
 fn caption(text: &'static str) -> gpui::Div {
-    div().absolute().left(px(-8.)).right(px(-8.)).top(px(-14.)).text_center().whitespace_nowrap().label(px(10.)).line_height(px(10.)).text_color(FAINT).child(text)
+    div().absolute().left(px(-8.)).right(px(-8.)).top(look::tall(-14.)).text_center().whitespace_nowrap().label(px(10.)).line_height(px(10.)).text_color(FAINT).child(text)
 }
 
 impl Panel {
@@ -114,16 +115,16 @@ impl Panel {
         let switches = self.switches(cx);
         div().flex().flex_col().gap(px(8.)).pb(px(10.)).px(px(16.)).mx(px(-16.)).border_b_1().border_color(CHIP_LINE).child(div().flex().gap(px(10.))
             .child(div().flex_1().min_w_0().flex().flex_col().gap(px(6.))
-                .child(div().relative().flex().items_center().gap(px(8.)).min_w_0().h(px(24.))
+                .child(div().relative().flex().items_center().gap(px(8.)).min_w_0().h(look::tall(24.))
                     // The base beside it shows whole or not at all: short of room it wraps out of sight.
-                    .child(div().flex().flex_wrap().gap_x(px(8.)).min_w_0().h(px(24.)).overflow_hidden().child(title.max_w_full())
-                        .children(base.filter(|_| colours.is_none()).map(|b| div().flex_none().h(px(24.)).flex().items_center().whitespace_nowrap().label(px(12.)).text_color(DIM).child(b))))
+                    .child(div().flex().flex_wrap().gap_x(px(8.)).min_w_0().h(look::tall(24.)).overflow_hidden().child(title.max_w_full())
+                        .children(base.filter(|_| colours.is_none()).map(|b| div().flex_none().h(look::tall(24.)).flex().items_center().whitespace_nowrap().label(px(12.)).text_color(DIM).child(b))))
                     .children(self.cluster_drop(cx))
                     .children(pin)
                     .children(self.filter_chip.clone())
                     .children(colours.map(|c| div().flex().ml_auto().children(c))))
                 .child(div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(6.))
-                    .when(!switches.is_empty(), |d| d.child(div().flex().flex_wrap().items_center().gap_x(px(6.)).gap_y(px(15.)).when(captioned, |d| d.pt(px(11.))).children(switches)))
+                    .when(!switches.is_empty(), |d| d.child(div().flex().flex_wrap().items_center().gap_x(px(6.)).gap_y(look::tall(15.)).when(captioned, |d| d.pt(look::tall(11.))).children(switches)))
                     .when(!facts.is_empty(), |d| d.child(div().ml_auto().flex().flex_wrap().items_center().justify_end().gap(px(4.)).children(facts)))))
             .child(div().flex().flex_none().gap(px(6.)).children(columns)))
             .into_any_element()
@@ -262,12 +263,12 @@ impl Panel {
         let exchange = self.exchange_button(cx);
         let glow = self.search_glows();
         let matched = self.matched();
-        Some(div().flex().items_center().gap(px(4.)).pt(px(8.))
-            .child(woke_ui::widgets::button("search").min_w(px(80.)).h(px(26.)).label(LG).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search")
+        Some(div().flex().flex_wrap().items_center().gap(px(4.)).pt(px(8.))
+            .child(woke_ui::widgets::button("search").min_w(px(80.)).h(look::tall(26.)).label(LG).bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child("Search")
                 .on_hover(cx.listener(|this, on: &bool, _, cx| this.hover_search(*on, cx)))
                 .when(glow, |d| d.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10., 2., gpui::Rgba { a: 0.55, ..ACCENT }, false)]))
                 .on_click(cx.listener(|this, _, _, cx| { this.on_search = false; this.submit(cx) })))
-            .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::button("bulk").h(px(26.)).child("Search bulk")
+            .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::button("bulk").h(look::tall(26.)).child("Search bulk")
                 .tooltip(tip("Search, then show only sellers with 2 or more copies at one price. Loads more listings (up to 100) if fewer than 10 sellers show."))
                 .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx)))))
             .when_some(matched, |d, (fit, loaded, total)| d.child(div().id("matched").min_w_0().truncate().mx(px(4.)).num(SM).text_color(INFO).flex().gap(px(4.))

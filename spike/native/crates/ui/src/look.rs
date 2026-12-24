@@ -1,9 +1,10 @@
 //! What the player picked in Settings › Look, as the native windows wear it.
 //!
 //! Today's page keeps these in its own storage under "woke.…" (ui/ui-size.ts,
-//! scale.ts, text-scale.ts, panel-opacity.ts, density.ts, app-colors.ts). The
+//! scale.ts, text-scale.ts, panel-opacity.ts, density.ts, app-colors.ts, ui-art.ts). The
 //! app hands every value over as it is there; what can't be read counts as the
 //! default, as on the page.
+use crate::art::Set;
 use crate::theme::*;
 use gpui::{App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement, LayoutId, MouseMoveEvent, Palette, Pixels, RenderImage, Rgba, Styled as _, Window, Zoomed, recolored, zoomed};
 use serde_json::Value;
@@ -12,7 +13,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 /// The page's names for what is read here.
-pub const KEYS: [&str; 7] = ["woke.uiSize", "woke.uiScale", "woke.textScale", "woke.panelOpacity", "woke.panelSolidOnHover", "woke.density", "woke.appColors"];
+pub const KEYS: [&str; 9] = ["woke.uiSize", "woke.uiScale", "woke.textScale", "woke.panelOpacity", "woke.panelSolidOnHover", "woke.density", "woke.appColors", ART[0], ART[1]];
+/// The window art of each game, picked apart.
+pub const ART: [&str; 2] = ["woke.uiArt", "woke.uiArt.poe2"];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Colors { pub accent: Rgba, pub panel: Rgba, pub fg: Rgba }
@@ -29,9 +32,11 @@ pub struct Look {
     pub compact: bool,
     /// The dock's own.
     pub colors: Option<Colors>,
+    /// The window art in PoE 1 and in PoE 2.
+    pub art: [Set; 2],
 }
 impl Default for Look {
-    fn default() -> Self { Look { ui_size: 100., panel_size: None, text: 100., opacity: 100., solid_on_hover: true, compact: false, colors: None } }
+    fn default() -> Self { Look { ui_size: 100., panel_size: None, text: 100., opacity: 100., solid_on_hover: true, compact: false, colors: None, art: [Set::Poe1, Set::Poe2] } }
 }
 
 /// As JavaScript's Number() reads what these settings hold.
@@ -65,7 +70,14 @@ impl Look {
             solid_on_hover: get("woke.panelSolidOnHover") != Some("0"),
             compact: get("woke.density") == Some("compact"),
             colors: colors(get("woke.appColors")),
+            art: [(ART[0], Set::Poe1), (ART[1], Set::Poe2)].map(|(k, own)| match get(k) { Some("poe1") => Set::Poe1, Some("poe2") => Set::Poe2, _ => own }),
         }
+    }
+    /// For pictures: "woke.textScale=150 woke.density=compact", in `LOOK_SET`.
+    pub fn from_env() -> Look {
+        let set = std::env::var("LOOK_SET").unwrap_or_default();
+        let all: Vec<(&str, &str)> = set.split_whitespace().filter_map(|w| w.split_once('=')).collect();
+        Look::read(|k| all.iter().find(|a| a.0 == k).map(|a| a.1))
     }
     /// How big the price check, its lists and the small cards are. `font`: the
     /// settings' "fontSize", which is "Price check window size".
@@ -88,12 +100,26 @@ thread_local! { static NOW: RefCell<(Look, Option<Rc<Palette>>, Option<Rc<Palett
 
 /// The look in use, on the drawing thread.
 pub fn now() -> Look { NOW.with_borrow(|n| n.0.clone()) }
+/// The art this game's windows wear.
+pub fn art(poe2: bool) -> Set { NOW.with_borrow(|n| n.0.art[usize::from(poe2)]) }
+/// A new pick of it, shown at once.
+pub fn set_art(poe2: bool, art: Set, cx: &mut App) {
+    let mut look = now();
+    look.art[usize::from(poe2)] = art;
+    set(look, cx);
+}
 /// The height of a table row: "Row density" and the text size.
 pub fn row_height() -> Pixels { NOW.with_borrow(|n| gpui::px(n.0.row() * n.0.text / 100.)) }
 
 /// A box as high as its one line of text needs: `height` at the usual text size.
 /// Text grows by itself; a box with a height of its own has to be told.
 pub fn tall(height: f32) -> Pixels { gpui::px(height * gpui::text_scale()) }
+
+/// A box as wide as its words need: `width` at the usual text size and below.
+pub fn wide(width: f32) -> Pixels { gpui::px(width * widened()) }
+
+/// How much wider than usual a column of words is.
+pub fn widened() -> f32 { gpui::text_scale().max(1.) }
 
 /// Every window is drawn anew with it.
 pub fn set(look: Look, cx: &mut App) {
@@ -240,6 +266,12 @@ mod tests {
         assert_eq!((l.ui_size, l.panel_size, l.text, l.opacity, l.solid_on_hover, l.row()), (160., Some(70.), 150., 30., false, 24.));
         assert_eq!(read(&[("woke.uiSize", "112.5")]).ui_size, 115., "steps of 5, halves up");
         assert_eq!(read(&[("woke.textScale", "102.5")]).text, 103.);
+    }
+    #[test]
+    fn each_game_has_its_own_art() {
+        assert_eq!(read(&[("woke.uiArt", "poe2")]).art, [Set::Poe2, Set::Poe2]);
+        assert_eq!(read(&[("woke.uiArt.poe2", "poe1")]).art, [Set::Poe1, Set::Poe1]);
+        assert_eq!(read(&[("woke.uiArt", "simple"), ("woke.uiArt.poe2", "")]).art, [Set::Poe1, Set::Poe2]);
     }
     #[test]
     fn zooms() {

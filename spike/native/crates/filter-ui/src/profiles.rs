@@ -60,7 +60,7 @@ pub fn switcher(p: &PageCx, ask: &Entity<Ask>, share: &Entity<ShareBox>, cx: &Ap
     }
     if let (Some(now), Some(field)) = (&a.now, &a.field) {
         return div().flex().items_center().gap(px(6.)).num(SM).children(a.problem.clone().map(|t| div().text_color(WARN).child(t)))
-            .child(well(true).flex().items_center().w(px(176.)).h(px(24.)).px(px(7.)).child(field.clone()))
+            .child(well(true).flex().items_center().w(px(176.)).h(woke_ui::look::tall(24.)).px(px(7.)).child(field.clone()))
             .child(go(if matches!(now, Asking::Rename(_)) { "Rename" } else { "Add" })).child(stop()).into_any_element();
     }
     let spot = Spot::default();

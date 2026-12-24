@@ -9,6 +9,7 @@ use woke_price::maps::settings::{Goal, Rating};
 use woke_price::maps::strip::{self, KindFacts, ModRow, Tile};
 use woke_price::maps::State;
 use woke_ui::text_input::{Field, FieldEvent};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
 
@@ -112,7 +113,7 @@ impl Panel {
             .map(|d| match naming {
                 Some(field) => {
                     let lit = field.read(cx).is_focused(window);
-                    d.child(div().w(px(88.)).h(px(18.)).px(px(4.)).body(XS).border_1().border_color(if lit { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(ZONE).child(field))
+                    d.child(div().w(look::tall(88.)).h(look::tall(18.)).px(px(4.)).body(XS).border_1().border_color(if lit { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(ZONE).child(field))
                 }
                 None => d.child(tool("save-template", false).tooltip(tip("Save what you picked (numbers and their mins, Kind, mods set to Not) as a Farming button for the next maps"))
                     .child(icon('\u{2b}', px(10.))).child("Save").on_click(cx.listener(|this, _: &ClickEvent, w, cx| this.start_naming(w, cx)))),
@@ -301,7 +302,7 @@ impl Panel {
         if !focused { field.update(cx, |f, cx| if f.value() != min { f.set_value(min, cx) }) }
         div().id(("min", label.len())).flex().items_center().gap(px(1.)).text_size(XS).text_color(DIM).tooltip(tip(format!("Search at least this {label}")))
             .when(!narrow, |d| d.absolute().right(px(4.)).bottom(px(3.))).child(div().font_family(NUM).child("\u{2265}"))
-            .child(div().h(px(16.)).num(XS).border_1().border_color(if focused { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(ZONE).map(|d| if narrow { d.flex_1().min_w_0() } else { d.w(px(34.)) }).child(field))
+            .child(div().h(look::tall(16.)).num(XS).border_1().border_color(if focused { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(ZONE).map(|d| if narrow { d.flex_1().min_w_0() } else { d.w(look::tall(34.)) }).child(field))
             .on_click(|_, _, cx| cx.stop_propagation())
             .into_any_element()
     }

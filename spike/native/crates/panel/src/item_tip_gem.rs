@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 use woke_net::table::tip::gem_tip;
 use woke_ui::art;
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::picture;
 
@@ -203,7 +204,7 @@ impl GemView {
 fn tab_row(names: &[String]) -> Div {
     div().flex().justify_center().gap(px(3.)).mb(px(6.)).children(names.iter().enumerate().map(|(i, name)| {
         let kind = if i == 0 { "active" } else { "inactive" };
-        div().relative().flex().flex_none().items_center().h(px(26.)).px(px(12.)).label(SM).text_color(if i == 0 { c(0xc8e8e0) } else { c(0x7d8f8a) })
+        div().relative().flex().flex_none().items_center().h(look::tall(26.)).px(px(12.)).label(SM).text_color(if i == 0 { c(0xc8e8e0) } else { c(0x7d8f8a) })
             .child(canvas(|_, _, _| (), move |b: Bounds<Pixels>, _, w, _| {
                 let get = |side: &str| art::image(&format!("item-frame/poe2/skill-tab-{kind}-{side}.png"));
                 let (Some(l), Some(m), Some(r)) = (get("left"), get("center"), get("right")) else { return };

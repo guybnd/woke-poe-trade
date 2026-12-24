@@ -193,7 +193,7 @@ impl Preview {
             let nav = nav.clone();
             let gear = d.facts.width.is_some() && matches!(d.facts.rarity.as_deref(), Some("Magic" | "Rare"));
             let words = if gear { format!("{} · {}", d.label, d.facts.rarity.as_deref().unwrap_or_default()) } else { d.label.clone() };
-            div().id(("pick", i)).flex().items_center().gap(px(5.)).h(px(20.)).px(px(8.)).rounded(px(10.)).border_1().border_color(LINE).bg(PANEL_2).cursor_pointer().hover(|s| s.border_color(ACCENT)).child(words).child(icon('\u{f00d}', XS).text_color(DIM))
+            div().id(("pick", i)).flex().items_center().gap(px(5.)).h(woke_ui::look::tall(20.)).px(px(8.)).rounded(px(10.)).border_1().border_color(LINE).bg(PANEL_2).cursor_pointer().hover(|s| s.border_color(ACCENT)).child(words).child(icon('\u{f00d}', XS).text_color(DIM))
                 .tooltip(name_tip(&self.p.filter, d.facts.name.to_string(), frame(d), Some("Click to take it off the ground".into()))).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.take_pick(i, cx)))
         })).into_any_element())
     }

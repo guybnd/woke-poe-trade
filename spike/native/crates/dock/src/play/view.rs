@@ -295,7 +295,7 @@ impl Play {
 
     // ---- drawing ----
 
-    fn set(&self) -> Set { if self.core.world.poe2() { Set::Poe2 } else { Set::Poe1 } }
+    fn set(&self) -> Set { woke_ui::look::art(self.core.world.poe2()) }
     fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { z, id, poe2: self.core.world.poe2(), rates: self.core.world.rates(), play: cx.entity().downgrade(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())) } }
 
     fn icon(&self, g: &Group, screen: Size<Pixels>, cx: &mut Context<Self>) -> AnyElement {

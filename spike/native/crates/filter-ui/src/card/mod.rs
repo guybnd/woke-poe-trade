@@ -33,7 +33,7 @@ use woke_loot::history::Part;
 use woke_loot::matcher::Facts;
 use woke_loot::rows::Row;
 use woke_loot::weight_settings::{BaseMode, Weights};
-use woke_ui::art::{self, Set};
+use woke_ui::art;
 use woke_ui::widgets::{button, picture, shaded, tip};
 
 /// 27rem.
@@ -374,7 +374,7 @@ impl Render for ItemCard {
         let f = self.p.filter.read(cx);
         let (poe2, dirty) = (f.poe2(), f.dirty());
         let failed = f.error.clone().filter(|_| !f.ready());
-        let set = if poe2 { Set::Poe2 } else { Set::Poe1 };
+        let set = woke_ui::look::art(poe2);
         let most: Pixels = window.viewport_size().height * 0.85 - px(40. + 11. + 38.);
         let body = match (&failed, self.found.is_some()) {
             (Some(e), _) => div().p(px(12.)).flex().child(empty(e.clone())).into_any_element(),

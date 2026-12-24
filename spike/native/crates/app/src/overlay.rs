@@ -1086,6 +1086,7 @@ impl Overlay {
                 if let Some(f) = &this.filter { f.update(cx, |f, cx| f.show_in(*unit, cx)) }
                 this.keep_unit(*unit, cx)
             }
+            PanelEvent::Art(art) => this.keep_art(*art, cx),
             PanelEvent::Tick(row, choice) => this.keep_tick(row, *choice, cx),
             PanelEvent::Close => this.shut(cx),
             PanelEvent::Craft { text, at } => this.craft(text, *at, cx),

@@ -259,7 +259,7 @@ fn sound_list(now: &Option<Sound>, list: &Sounds, put: &On<Option<Sound>>) -> An
     let volume = now.as_ref().map_or(300., |s| s.volume);
     let one = |id: &str, words: String, to: Option<Sound>| {
         let (put, lit) = (put.clone(), now.as_ref().map(|s| &s.id) == to.as_ref().map(|s| &s.id));
-        div().id(SharedString::from(id.to_string())).flex().items_center().h(px(20.)).px(px(5.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.05)))
+        div().id(SharedString::from(id.to_string())).flex().items_center().h(woke_ui::look::tall(20.)).px(px(5.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.05)))
             .border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { FG }).child(words).on_click(move |_, w, cx| put(to.clone(), w, cx))
     };
     div().id("sounds").flex().flex_wrap().gap(px(3.)).max_h(px(170.)).overflow_y_scroll().child(one("none", "None".into(), None))

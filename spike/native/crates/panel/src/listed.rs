@@ -20,6 +20,7 @@ use woke_net::table::columns::ListedStats;
 use woke_net::trade::listing::Grouped;
 use woke_net::trade::search::View;
 use woke_ui::text_input::{Field, FieldEvent, well};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{button, item_picture, tip};
 
@@ -309,18 +310,18 @@ impl Panel {
         let word = |coin: &str| match coin { "exalted" => "ex", "divine" => "div", _ => "chaos" };
         let list = b.coin_open.then(|| deferred(div().id("listed-coins").absolute().left_0().bottom(px(24.)).occlude().flex().flex_col().bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(2.))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.listed.coin_open = false; cx.notify() }))
-            .children([b.small(), "divine"].map(|c| div().id(c).px(px(8.)).h(px(22.)).flex().items_center().num(SM).cursor_pointer().text_color(if c == coin { GOLD } else { FG }).hover(|s| s.bg(ACCENT_SOFT)).child(word(c))
+            .children([b.small(), "divine"].map(|c| div().id(c).px(px(8.)).h(look::tall(22.)).flex().items_center().num(SM).cursor_pointer().text_color(if c == coin { GOLD } else { FG }).hover(|s| s.bg(ACCENT_SOFT)).child(word(c))
                 .on_click(cx.listener(move |this, _, _, cx| { if let Some(id) = this.listed.copy().map(|l| l.id.clone()) { this.listed.coin = Some((id, c)) } this.listed.coin_open = false; cx.notify() }))))).with_priority(5));
         let mut third: Vec<AnyElement> = vec![
-            well(field.read(cx).is_focused(window)).w(px(78.)).h(px(22.)).px(px(4.)).flex().items_center().label(SM).child(field).into_any_element(),
-            div().relative().child(div().id("listed-coin").flex().items_center().gap(px(5.)).h(px(22.)).px(px(6.)).bg(WELL).border_1().border_color(WELL_LINE).label(SM).cursor_pointer().child(word(coin)).child(icon('\u{f078}', px(8.)).text_color(FAINT))
+            well(field.read(cx).is_focused(window)).w(look::tall(78.)).h(look::tall(22.)).px(px(4.)).flex().items_center().label(SM).child(field).into_any_element(),
+            div().relative().child(div().id("listed-coin").flex().items_center().gap(px(5.)).h(look::tall(22.)).px(px(6.)).bg(WELL).border_1().border_color(WELL_LINE).label(SM).cursor_pointer().child(word(coin)).child(icon('\u{f078}', px(8.)).text_color(FAINT))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(|this, _, _, cx| { this.listed.coin_open = !this.listed.coin_open; cx.notify() }))).children(list).into_any_element(),
             small("listed-save").child("Save").tooltip(tip("Saves the price you typed as this listing's new price on Net worth \u{203a} Listed"))
                 .map(|d| if ready { d.on_click(cx.listener(|this, _, _, cx| this.save_typed(cx))) } else { d.opacity(0.5) }).into_any_element(),
         ];
         if set.is_some() {
-            third.push(div().id("listed-clear").flex().items_center().px(px(7.)).h(px(22.)).label(MD).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child("Clear").tooltip(tip("Clear the price you set"))
+            third.push(div().id("listed-clear").flex().items_center().px(px(7.)).h(look::tall(22.)).label(MD).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child("Clear").tooltip(tip("Clear the price you set"))
                 .on_click(cx.listener(|this, _, _, cx| this.set_listed(None, cx))).into_any_element());
         }
 
@@ -357,9 +358,9 @@ impl Panel {
     pub(crate) fn listed_failed(&self) -> bool { self.listed.failed }
 }
 
-fn small(id: &'static str) -> Stateful<Div> { button(id).h(px(22.)).px(px(7.)) }
+fn small(id: &'static str) -> Stateful<Div> { button(id).h(look::tall(22.)).px(px(7.)) }
 fn chip(id: impl Into<gpui::ElementId>, on: bool) -> Stateful<Div> {
-    div().id(id).flex().flex_none().items_center().h(px(20.)).px(px(7.)).label(MD).border_1().rounded(px(2.)).cursor_pointer()
+    div().id(id).flex().flex_none().items_center().h(look::tall(20.)).px(px(7.)).label(MD).border_1().rounded(px(2.)).cursor_pointer()
         .map(|d| if on { d.border_color(FRAME_HI).text_color(GOLD_HI).bg(CHIP_ON) } else { d.border_color(CHIP_LINE).text_color(DIM).bg(CHIP_GROUND) })
         .hover(|s| s.text_color(GOLD_HI).border_color(FRAME_HI))
 }

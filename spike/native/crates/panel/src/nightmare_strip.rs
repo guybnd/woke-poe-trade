@@ -8,6 +8,7 @@ use std::sync::Arc;
 use woke_core::GameData;
 use woke_net::nightmare::{self, Column, Facts, RewardRow, VaultBlock};
 use woke_net::prices::units::Rates;
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, tip};
 
@@ -108,10 +109,10 @@ impl Panel {
         div().mt(px(4.)).flex().flex_col().gap(px(3.)).children(f.columns.iter().enumerate().map(|(i, m)| {
             let share = (m.worth().abs() / top * 100.).round() as f32 / 100.;
             div().flex().items_center().gap(px(8.))
-                .child(div().id(("short", i)).flex_none().w(px(49.5)).tooltip(tip(m.name)).child(m.short))
+                .child(div().id(("short", i)).flex_none().w(look::wide(49.5)).tooltip(tip(m.name)).child(m.short))
                 .child(div().flex_1().h(px(7.)).rounded(px(2.)).bg(RAISED).overflow_hidden().child(div().h_full().w(relative(share)).bg(if m.worth() >= 0. { UP } else { DOWN })))
-                .child(div().flex_none().w(px(58.)).child(worth(rates, m)))
-                .child(div().flex_none().w(px(60.)).text_color(FAINT).child(self.vault_name(("bar-vault", i), f, m, rates)))
+                .child(div().flex_none().w(look::wide(58.)).child(worth(rates, m)))
+                .child(div().flex_none().w(look::wide(60.)).text_color(FAINT).child(self.vault_name(("bar-vault", i), f, m, rates)))
         })).into_any_element()
     }
 
