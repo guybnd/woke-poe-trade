@@ -14,6 +14,16 @@ What comes out goes in PROVEN.md: build, game, result, one line each. A failure 
 
 ## 1. By itself on the laptop (no one needed)
 
+The test script does most of it: `node tools/test/run.mjs` plays every part in both games, about two hours, and `--failed` plays again what didn't pass. WINDOWS-LIST.md says what each part shows and what is left for a person. The rows below are what has to be true at the end of it, with the means for those that no part covers.
+
+First, on any new build, what has never passed on Windows or last failed there: 40 minutes tell most of what a two hour round would. On 25 December, 09:40 in Brisbane, 32 of the 197 parts that are written hadn't run yet:
+
+```
+node tools/test/run.mjs --only all-tools-over-tools,price-alert,app-log,performance-page,essence-scan/settings-words,picking-a-new-hotkey,price-check-pinned,tool-hotkeys/switched-off,map-and-item-strips/one-set,look-settings,look-settings/motion,tips-and-tours,game-choice,own-window-title,ready-note,second-start,fullscreen-warning,crash-reports,app-notices,reminders,other-tool-windows,regex-and-search-tools,save-from-poe-re,path-of-building-files,market,tool-data,other-tool-windows/campaign,alert-live-search,poe-1-tool-windows,stacked-decks,filter-level-keys/quickly,screenshots
+```
+
+Seven on the list have no part yet: `start-with-windows`, `installer`, `updates`, `previous-version`, `app-log/other-program`, `your-build-in-the-filter/tests`, `notes-over-the-game/several`. Those are done by hand, or by the installer's own test (`native-spike-installer`).
+
 | Part | How | Passes when |
 |---|---|---|
 | Windows tests | `cargo test --release` for app, web, signin, screen, capture, setup | all pass |
@@ -46,23 +56,18 @@ On the same laptop, nothing else running, both apps in the same state, animation
 | Memory after the long session | less than today's app, and no more than after opening every window once |
 | The game's own frames with the overlay idle, and with a card up | no difference to today's app |
 
-Where memory stood on 24 December, private MB, one run each, browser windows without the graphics card:
+Where memory stood in the night to 25 December, private MB, one run each, on builds from before the last two cuts:
 
-| | After launch | Every window opened once | Map mods open |
-|---|---|---|---|
-| PoE 1, native | 243 | 382 | not measured |
-| PoE 1, today's app | 234 | 391 | not measured |
-| PoE 2, native | 256 | 402 | 406 |
-| PoE 2, today's app | 246 | 280 | not measured |
+| | PoE 1, native | PoE 1, today's app | PoE 2, native | PoE 2, today's app |
+|---|---|---|---|---|
+| 75 s after launch | 195 | 233 | 221 | 251 |
+| Map mods open, after all others | **371** | 362 | **297** | 295 |
+| 75 s after every window was opened and closed | 355 | 355 | **304** | 288 |
+| 2.5 minutes after that | 310 | 350 | 270 | 288 |
 
-That was before the parts were joined. The joined build of 24 December (28d0be06d), PoE 2, one run:
+PoE 1's first two are of 43e6086d1, the rest of the build before the browser had fewer processes, which took another 20 MB off. Since then the page keeps no loot filter of its own (10 MB and more in PoE 1) and draws no sample price checks at the start (15 MB in PoE 1, 8 in PoE 2, on Linux). So all four are looked at again in both games, the three in bold first.
 
-| | All | The app | Page | Browser | Graphics | Network | Storage, crash |
-|---|---|---|---|---|---|---|---|
-| 75 s after launch | 223 | 84 | 59 | 34 | 24 | 12 | 10 |
-| 75 s after 11 windows were opened and closed | 295 | 119 | 92 | 36 | 24 | 13 | 10 |
-
-The bar there is 246 and 280, so 15 MB must go after use. PoE 1's bar is 234 and 391; it isn't measured in this build. The page and the app are what grows; the browser's other processes are the same ones today's app has.
+Processor use with nothing open is over the bar on the last build it was measured on: 203 ms in a minute in PoE 1 (today's app 78) and 406 in PoE 2 (31), 60 to 120 s after the start. The looks at the game's log and at who is in front share one waking since then, and what the start leaves in the page goes at once: `--only idle-cost`, six minutes a game. Between 60 and 90 s after the start the browser's own process works for half a second, once.
 
 ### What has been tried and found
 
