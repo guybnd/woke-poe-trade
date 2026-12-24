@@ -27,6 +27,18 @@ impl Panel {
     }
 }
 
+impl Panel {
+    fn note_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let words = self.note.clone()?;
+        Some(div().flex().items_center().gap(px(12.)).child(words).children(self.undo.clone().map(|undo| {
+            woke_ui::widgets::button("note-undo").occlude().child("Undo").on_click(cx.listener(move |this, _, _, cx| {
+                (this.note, this.undo) = (None, None);
+                undo(cx);
+                cx.notify();
+            }))
+        })).into_any_element())
+    }
+}
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.tour_turn();
@@ -53,11 +65,11 @@ impl Render for Panel {
         let bulk = cx.part_if_any(self, window, |t, _, _| t.bulk());
         let plaque = self.frame.at.get().origin.x + px(plaque_left(&self.frame, &self.title, window));
         self.fit_rate(plaque, cx);
-        let (rate, note, scroll) = (self.rate_chip(), self.note.clone(), self.scroll.clone());
+        let (rate, note, scroll) = (self.rate_chip(), self.note_line(cx), self.scroll.clone());
         let right = [self.craft_button(cx), self.mark()].into_iter().flatten().collect::<Vec<_>>();
         let mods_spot = self.mark_spot(Stop::Mods).filter(|_| self.list_open && !self.stats().is_empty());
         let content = div().flex().flex_col().children(unid)
-            .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())
+            .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(super::flash::mark("ninja-price")).children(super::flash::mark("card-set")).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())
                 .child(div().id("filters").on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
                     .child(head).children(chart).children(maps)
                     .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))

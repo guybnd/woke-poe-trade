@@ -12,12 +12,20 @@ pub enum Ask {
     Open(String),
     Go(String),
     Reload,
-    /// Left, top, width and height in real pixels from the page's corner; none hides it.
-    Place(Option<[i32; 4]>),
+    /// None hides it.
+    Place(Option<Placed>),
     /// Runs a script on it; answer with `value` or `failed`.
     Run { call: u64, code: String },
     Shut,
 }
+
+/// Left, top, width and height in real pixels from the page's corner.
+pub type Spot = [i32; 4];
+/// `cuts`: what of the page lies over it (a window in front, a menu), so it doesn't show there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Placed { pub at: Spot, pub cuts: Vec<Spot> }
+
+fn spot(v: &Value) -> Option<Spot> { v.as_array()?.iter().map(|n| n.as_i64().map(|n| n as i32)).collect::<Option<Vec<_>>>()?.try_into().ok() }
 
 /// A web address, or the blank page one starts on.
 pub fn may_show(url: &str) -> bool { url.is_empty() || url == "about:blank" || is_web(url) }
@@ -33,7 +41,7 @@ pub fn read(v: &Value) -> Option<Site> {
         else if let Some(css) = text("css") { Ask::Run { call, code: styles(&css) } }
         else if v["reload"] == true { Ask::Reload }
         else if v["shut"] == true { Ask::Shut }
-        else if let Some(p) = v.get("place") { Ask::Place(p.as_array().and_then(|p| p.iter().map(|n| n.as_i64().map(|n| n as i32)).collect::<Option<Vec<_>>>()?.try_into().ok())) }
+        else if let Some(p) = v.get("place") { Ask::Place(spot(p).map(|at| Placed { at, cuts: v["cuts"].as_array().into_iter().flatten().filter_map(spot).collect() })) }
         else { return None };
     Some(Site { id, ask })
 }
@@ -51,6 +59,8 @@ pub fn event(id: u64, name: &str, url: &str, title: &str, mut detail: Value) -> 
     line(json!({ "id": id, "event": name, "url": url, "title": title, "detail": detail }))
 }
 pub fn title(id: u64, title: &str) -> String { line(json!({ "id": id, "title": title })) }
+/// A key pressed on a site that is the app's: the page acts on it (shim.js `pressed`).
+pub fn key(code: &str) -> String { format!("!{}", json!({ "key": code })) }
 /// `result`: the script's own, as JSON.
 pub fn value(id: u64, call: u64, result: &str) -> String { line(json!({ "id": id, "call": call, "value": serde_json::from_str::<Value>(result).unwrap_or_default() })) }
 pub fn failed(id: u64, call: u64, why: &str) -> String { line(json!({ "id": id, "call": call, "error": why })) }
@@ -63,7 +73,8 @@ mod tests {
         let r = |v: Value| read(&v).unwrap().ask;
         assert_eq!(r(json!({ "id": 1, "open": "https://poe.re/" })), Ask::Open("https://poe.re/".into()));
         assert_eq!(r(json!({ "id": 1, "go": "file:///c:/x" })), Ask::Go("about:blank".into()));
-        assert_eq!(r(json!({ "id": 1, "place": [1, 2, 3, 4] })), Ask::Place(Some([1, 2, 3, 4])));
+        assert_eq!(r(json!({ "id": 1, "place": [1, 2, 3, 4] })), Ask::Place(Some(Placed { at: [1, 2, 3, 4], cuts: vec![] })));
+        assert_eq!(r(json!({ "id": 1, "place": [1, 2, 3, 4], "cuts": [[2, 2, 1, 1], "no"] })), Ask::Place(Some(Placed { at: [1, 2, 3, 4], cuts: vec![[2, 2, 1, 1]] })));
         assert_eq!(r(json!({ "id": 1, "place": null })), Ask::Place(None));
         assert!(matches!(r(json!({ "id": 1, "call": 4, "css": "a{\"b\"}" })), Ask::Run { call: 4, code } if code.contains(r#"replaceSync("a{\"b\"}")"#)));
         assert_eq!(read(&json!({ "id": 1 })), None);

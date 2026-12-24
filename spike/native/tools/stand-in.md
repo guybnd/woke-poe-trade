@@ -10,12 +10,15 @@ In Git Bash, from `spike/native`:
 
     source env.sh
     cargo build --release -p woke-app --bin woke-app --example acts --example press
-    export WOKE_NATIVE_KEPT="$PWD/out/acts" WOKE_USER_DATA="$PWD/out/acts-profile" WOKE_NO_SEARCH=1
-    mkdir -p out/acts out/acts-poe1 out/acts-poe2 out/acts-shots
+    export WOKE_NATIVE_KEPT="$PWD/out/acts" WOKE_TEST_HOME="$PWD/out/acts-user" WOKE_NO_SEARCH=1
+    mkdir -p out/acts out/acts-user out/acts-poe1 out/acts-poe2 out/acts-shots
     cp ../../testing/fixtures/items/beast-*.txt out/acts-poe1/
     cp ../../testing/fixtures/poe2/{AnointedAmuletAdvanced,ArmourHighValueRareItem,BowThreeAugments}.txt out/acts-poe2/
 
-The two exported folders keep the player's real settings out of it. The script puts
+The two exported folders keep the player's real settings out of it: the app's own
+folder, and a made-up user's. On Windows the paths have to be Windows ones: Git
+Bash turns `$PWD` into those by itself. `node tools/test/run.mjs` does all of
+part 1 in one command, see `tools/test/README.md`. The script puts
 a profile for each game in the first one, with a Client.txt and a settings file made
 from fixtures.
 
@@ -42,7 +45,8 @@ the Toolkit icon that has to show when PoE 2's files are missing. Read these fir
 If 1b fails, the later lines about the box fail with it. The rest still counts.
 
 What it covers: a click on a place, one beside it, typing in a box and Enter;
-Alt held alone; F5 once, held and twice; the clipboard put back, text and
+Alt held alone; F5 once, held and twice; different lines close together, a
+double click, and more searches than can go out in time; the clipboard put back, text and
 picture; a page's stash search with the game in front and with the overlay open,
 Shift held; nothing typed with another program in front; an item key with Alt
 held; no item under the mouse; hide all; Back beside everything. On the dock's

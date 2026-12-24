@@ -5,6 +5,7 @@ use super::On;
 use super::bits::{measured, text_width};
 use super::drag::{Held, follow};
 use super::number::points;
+use super::reach::{ByKey, hold};
 use super::on;
 use crate::scale::spread;
 use gpui::{AnyElement, App, Entity, MouseButton, Rgba, SharedString, Window, div, pattern_slash, prelude::*, px, relative};
@@ -61,10 +62,12 @@ pub fn points_ruler(o: PointsRuler, state: &Entity<Held>, set: On<(usize, f64)>,
     let handles = (0..4).map(|i| {
         let (state, kept, v) = (state.clone(), kept.clone(), starts[i]);
         let lit = held.is_some_and(|h| h.0 == i);
+        let keys = hold(SharedString::from(format!("{}-keys-{i}", o.id)), window, cx);
+        let step = { let set = set.clone(); on(move |d: f64, w: &mut Window, cx: &mut App| set((i, v.round() + d), w, cx)) };
         let (from, to) = if lit { (c(0xffe0a0), c(0xc08a3a)) } else { (c(0xe8c27a), c(0x9a6a2a)) };
-        div().id(("handle", i)).absolute().top(px(2.)).left(relative(x(v))).ml(px(-5.)).w(px(10.)).h(px(14.)).bg(vertical(from, to)).border_1().border_color(if lit { ACCENT } else { c(0) }).rounded(px(2.)).cursor_ew_resize()
+        div().id(("handle", i)).absolute().top(px(2.)).left(relative(x(v))).ml(px(-5.)).w(px(10.)).h(px(14.)).bg(vertical(from, to)).border_1().border_color(if lit { ACCENT } else { c(0) }).rounded(px(2.)).cursor_ew_resize().grip(&keys, step)
             .hover(|s| s.bg(vertical(c(0xffe0a0), c(0xc08a3a))).border_color(ACCENT)).tooltip(tip(o.titles[i].clone()))
-            .on_mouse_down(MouseButton::Left, move |_, _, cx| { kept.update(cx, |k, _| *k = ((lo, hi), v)); state.update(cx, |s, cx| { *s = Held(Some((i, v))); cx.notify() }); cx.stop_propagation() })
+            .on_mouse_down(MouseButton::Left, move |_, w, cx| { w.focus(&keys, cx); kept.update(cx, |k, _| *k = ((lo, hi), v)); state.update(cx, |s, cx| { *s = Held(Some((i, v))); cx.notify() }); cx.stop_propagation() })
     }).collect::<Vec<_>>();
     let drag = { let (set, kept) = (set.clone(), kept.clone()); follow(state.clone(), Rc::new(move |_, k| (lo + k * (hi - lo)).round()), on(move |(i, p), w, cx| if p != kept.read(cx).1 { set((i, p), w, cx) })) };
     // Joins on one spot show their number once.

@@ -430,3 +430,48 @@ fn the_settings_page_moves_the_folder(cx: &mut TestAppContext) {
         assert_eq!(r.act(|f, _| f.folder()), r.games);
     });
 }
+
+/// Another profile goes to its file at once, and what is said is said when it's there.
+#[gpui::test]
+fn a_profile_you_switch_to_is_saved(cx: &mut TestAppContext) {
+    for reloads in [false, true] {
+        both(cx, reloads, |mut r, [town, low, ..]| {
+            r.go(town);
+            r.act(|f, cx| f.save(cx));
+            r.act(|f, cx| f.close_new_file(true, cx));
+            let (first, file) = (r.filter.read_with(&r.cx, |f, _| f.profiles.active()), r.filter.read_with(&r.cx, |f, _| f.file()));
+            r.act(|f, cx| { f.add_profile("Second", false, cx); assert!(f.switching) });
+            assert!(!r.filter.read_with(&r.cx, |f, _| f.switching));
+            // Written, though nobody pressed Save, and beside the first one.
+            assert!(r.file().len() > 1000 && r.filter.read_with(&r.cx, |f, _| f.file()) != file);
+            assert!(!r.filter.read_with(&r.cx, |f, _| f.dirty()));
+            assert!(r.last().0.starts_with("Switched to Second."), "{:?}", r.last());
+            // Back to a file the game knows: it's told in town, and later from a map.
+            r.act(|f, cx| f.switch_profile(first, cx));
+            assert_eq!(r.last().0, if reloads { "Switched to My filter. The game is on it now." } else { "Switched to My filter." }.replace("My filter", &r.filter.read_with(&r.cx, |f, _| f.profile_name(first).to_string())));
+            r.go(low);
+            r.act(|f, cx| f.set_level(4, cx));
+            r.act(|f, cx| f.rebuild_saved(cx));
+            assert!(r.last().0.starts_with("Your filter has unsaved changes"));
+            r.act(|f, cx| f.save(cx));
+            r.act(|f, cx| f.rebuild_saved(cx));
+            assert_eq!(r.last().0, "Loot filter rebuilt with today's prices.");
+        });
+    }
+}
+/// Discard and its Undo bring the Strictness along.
+#[gpui::test]
+fn undo_of_discard_brings_the_strictness(cx: &mut TestAppContext) {
+    both(cx, false, |mut r, _| {
+        r.act(|f, cx| f.save(cx));
+        let back = Rc::new(RefCell::new(None));
+        let _heard = { let (back, filter) = (back.clone(), r.filter.clone()); r.cx.update(|cx| cx.subscribe(&filter, move |_, e: &FilterEvent, _| if let FilterEvent::Undoable(_, part, level) = e { *back.borrow_mut() = Some((part.clone(), *level)) })) };
+        r.act(|f, cx| f.set_level(5, cx));
+        r.act(|f, cx| f.edit_currency(cx, |c| c.map_from = 7));
+        r.act(|f, cx| f.discard(cx));
+        assert_eq!(r.filter.read_with(&r.cx, |f, _| (f.cfg.level, f.currency().map_from == 7, f.dirty())), (1, false, false));
+        let (part, level) = back.borrow().clone().unwrap();
+        r.act(|f, cx| f.put_back(&part, level, cx));
+        assert_eq!(r.filter.read_with(&r.cx, |f, _| (f.cfg.level, f.currency().map_from, f.dirty())), (5, 7, true));
+    });
+}

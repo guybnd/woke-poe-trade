@@ -12,7 +12,7 @@
               <span v-if="xp" class="w-chip" :class="$style.xpChip" :data-band="xp.band"><i :class="$style.xpDot" />{{ xpChip }}</span></span>
           </div>
           <!-- The wheel over the steps moves them, the same as over the icon. -->
-          <div v-if="current" :class="$style.steps" @wheel="cardWheel">
+          <div v-if="current" :class="$style.steps" data-native-wheel @wheel="cardWheel">
             <div :class="$style.actHead"><span>{{ game?.actLabel(current.act) }}</span><span v-if="actStep" class="w-num">{{ actStep.done }} of {{ actStep.total }}</span></div>
             <div v-if="actStep" :class="$style.prog"><i :style="{ width: `${actStep.done / actStep.total * 100}%` }" /></div>
             <div :class="$style.rail">

@@ -6,7 +6,7 @@ use crate::tools::READY;
 use gpui::{ClipboardItem, Context, Entity, Subscription, Window, prelude::*};
 use serde_json::{Value, json};
 use woke_dock::play::{Play, PlayEvent};
-use woke_pages::Said;
+use std::time::Instant;
 
 /// All the overlay keeps for them.
 pub(super) struct Playing {
@@ -18,10 +18,12 @@ pub(super) struct Playing {
     _heard: Subscription,
 }
 
-pub(super) fn new(settings: woke_dock::Shared, window: &mut Window, cx: &mut Context<Overlay>) -> Playing {
+/// `test`: a script plays, and clicks by what the log says of where things are.
+pub(super) fn new(settings: woke_dock::Shared, test: bool, window: &mut Window, cx: &mut Context<Overlay>) -> Playing {
     let play = cx.new(|cx| {
         let mut p = Play::new(settings, woke_panel::chart::local(0.) / 60_000., cx);
         p.stored_pins(super::place::load::<String>("pins.json").as_deref(), cx);
+        if test { p.tell_where() }
         p
     });
     let _heard = cx.subscribe_in(&play, window, |this: &mut Overlay, _, e: &PlayEvent, w, cx| this.play_said(e, w, cx));
@@ -40,11 +42,8 @@ impl Overlay {
         self.see_play(seen);
     }
     fn see_play(&mut self, on: bool) { if std::mem::replace(&mut self.play.seen, on) != on { self.on_screen() } }
-    /// Prices and the league, for the bosses' worth.
-    pub(super) fn price_play(&self, cx: &mut Context<Self>) {
-        let Some((market, _)) = &self.market else { return };
-        let (book, league) = (market.prices.book(), self.league.clone());
-        self.play.icons.update(cx, |p, cx| p.prices(Some(book), &league, cx));
+    pub(super) fn league_play(&self, cx: &mut Context<Self>) {
+        self.play.icons.update(cx, |p, cx| p.league(&self.league, cx));
     }
     fn play_said(&mut self, e: &PlayEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {
@@ -60,7 +59,7 @@ impl Overlay {
             }
             PlayEvent::Open(id) => self.open_from_play(*id, window, cx),
             PlayEvent::Settings(page) => self.open_page(page, cx),
-            PlayEvent::Search(text) => self.asked(&Said::StashSearch(text.clone()), window, cx),
+            PlayEvent::Search(text) => platform::search_stash(text),
             PlayEvent::Copy(text) => cx.write_to_clipboard(ClipboardItem::new_string(text.clone())),
             PlayEvent::Page(what) => {
                 // How a box to type in was left.
@@ -68,18 +67,19 @@ impl Overlay {
                 self.tools.read(cx).to_dock(what)
             }
             // The page knows each line's own place.
-            PlayEvent::ShowNews(id) => { platform::send(Cmd::OpenOverlay); self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "whats-new", "do": "show", "arg": id }), true, cx)) }
+            PlayEvent::ShowNews(id) => { self.flash = woke_panel::flash::spot_of(id).map(|s| (s, Instant::now())); platform::send(Cmd::OpenOverlay); self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "whats-new", "do": "show", "arg": id }), true, cx)) }
             PlayEvent::Pins(text) => super::place::save("pins.json", &Value::from(text.as_str())),
             PlayEvent::Keyboard(Some(area)) => platform::ask_keyboard(*area),
             PlayEvent::Keyboard(None) => platform::give_back_keyboard(),
             PlayEvent::Filter(what, arg) => self.filter_from_play(what, arg, window, cx),
+            PlayEvent::Where(all) => if self.log { println!("dock where {all}") },
             PlayEvent::Areas(areas) => {
                 let areas: Vec<HitArea> = areas.iter().map(|a| HitArea { id: a.id, rect: Rect { x: a.rect.origin.x.0, y: a.rect.origin.y.0, w: a.rect.size.width.0, h: a.rect.size.height.0 }, takes: a.takes }).collect();
-                platform::set_hit_areas(&areas);
+                self.icon_areas(areas);
             }
         }
         // These change nothing here, and the page's clock comes by all the time.
-        if !matches!(e, PlayEvent::Page(_) | PlayEvent::Areas(_) | PlayEvent::Pins(_) | PlayEvent::Keyboard(_)) { cx.notify() }
+        if !matches!(e, PlayEvent::Page(_) | PlayEvent::Areas(_) | PlayEvent::Where(_) | PlayEvent::Pins(_) | PlayEvent::Keyboard(_)) { cx.notify() }
     }
     fn open_from_play(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
         let kind = self.settings.borrow_mut().widget_by_id(id).and_then(|w| w["wmType"].as_str().map(str::to_owned));

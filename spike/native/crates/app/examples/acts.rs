@@ -5,6 +5,9 @@
 //!
 //! A line for each check: PASS or FAIL, and what was seen. NOTE is for a person
 //! to judge. It ends with an error when one failed.
+//! With `--serve` before the title it waits for `part <name>` on its input, one of
+//! `PARTS`, and answers `## end <name> rested`, or why the next one needs a fresh
+//! start: tools/test/run.mjs plays it that way. `--no-files` leaves the game's files out.
 //! PoE 2 starts the app once more at the end, with the game's files missing, and
 //! leaves pictures `out/toolkit-*.png` of the icon that says so.
 //! It takes the keyboard, the mouse and the clipboard for two to four minutes:
@@ -181,6 +184,7 @@ impl Drop for Kill { fn drop(&mut self) { let _ = self.0.kill(); } }
 
 struct Try { game: HWND, app: Kill, pid: u32, fine: bool }
 impl Try {
+    fn tell_now(&mut self, line: &str) { let i = self.app.0.stdin.as_mut().unwrap(); let _ = writeln!(i, "{line}"); let _ = i.flush(); }
     fn tell(&mut self, line: &str) { let i = self.app.0.stdin.as_mut().unwrap(); let _ = writeln!(i, "{line}"); let _ = i.flush(); wait(150) }
     fn say(&mut self, what: &str, ok: bool, saw: impl std::fmt::Display) { self.fine &= ok; println!("{} {what}: {saw}", if ok { "PASS" } else { "FAIL" }) }
     fn playing(&self) -> bool { front() == self.game }
@@ -194,6 +198,27 @@ impl Try {
         got();
         said();
         OTHER.lock().unwrap().clear();
+    }
+    /// Everything put away for the next part. Or why that isn't so.
+    fn rest(&mut self) -> Result<(), String> {
+        self.tell("areas off");
+        if said().iter().rev().find_map(|l| l.split_once("hidden=")).is_some_and(|l| l.1 == "true") { self.tell("hide") }
+        self.tell("restore on");
+        self.fresh();
+        ITEM.lock().unwrap().clear();
+        put_text(self.game, "between two parts");
+        // The last note's time.
+        let from = Instant::now();
+        while overlay_shows(self.pid) && from.elapsed() < Duration::from_secs(10) { wait(100) }
+        if !self.app.0.try_wait().is_ok_and(|e| e.is_none()) { return Err("the app ended".into()) }
+        self.tell("state");
+        if !said().iter().any(|l| l.contains("did state: open=false active=false pinned=false hidden=false")) { return Err("the app doesn't answer, or something is open".into()) }
+        if overlay_shows(self.pid) { return Err(format!("something of ours still shows: {}", holds())) }
+        if !self.playing() { return Err(format!("the game isn't in front, but {}", who())) }
+        let down: Vec<String> = (0x01u16..0xFF).filter(|k| unsafe { GetAsyncKeyState(*k as i32) } < 0).map(name).collect();
+        if !down.is_empty() { return Err(format!("keys still down: {down:?}")) }
+        if text(self.game) != "between two parts" { return Err("the clipboard doesn't keep what is put there".into()) }
+        Ok(())
     }
     /// Keys the game thinks are held, and keys Windows does.
     fn stuck(&mut self, what: &str) {
@@ -261,8 +286,6 @@ fn places(t: &mut Try, other: HWND) {
     click();
     let g = got();
     t.say("a click beside the places is the game's", has(&g, "press") && has(&g, "let go") && t.playing(), format!("{g:?}"));
-    handed_on(t);
-    asked_by_a_click(t, other);
     if !all() { return t.tell("areas on") }
     go(TOLD);
     click();
@@ -329,6 +352,7 @@ fn places(t: &mut Try, other: HWND) {
 
 /// Our window gets no mouse of its own while you play: all of it is handed on.
 fn handed_on(t: &mut Try) {
+    t.tell("areas on");
     // `rig <what> at x,y`, a pixel off at most.
     let near = |l: &[String], what: &str, (x, y): (i32, i32)| l.iter().filter_map(|s| s.strip_prefix(what)?.strip_prefix(" at ")?.split_once(',')).any(|(a, b)| a.parse().is_ok_and(|a: i32| (a - x).abs() < 2) && b.parse().is_ok_and(|b: i32| (b - y).abs() < 2));
     t.fresh();
@@ -407,6 +431,7 @@ fn handed_on(t: &mut Try) {
 
 /// A line a click on the dock asks for, as Invite does, and getting the front back.
 fn asked_by_a_click(t: &mut Try, other: HWND) {
+    t.tell("areas on");
     let line = |s: &[String], how: &str| s.iter().filter(|l| l.starts_with("rig line ") && l.contains(how)).count();
     t.fresh();
     t.tell("says /invite Someone");
@@ -484,6 +509,7 @@ fn asked_by_a_click(t: &mut Try, other: HWND) {
 }
 
 fn alt(t: &mut Try, other: HWND) {
+    t.tell("areas on");
     t.fresh();
     keys(&[(VK_MENU, true)]);
     wait(150);
@@ -522,6 +548,41 @@ fn alt(t: &mut Try, other: HWND) {
     t.stuck("Alt let go elsewhere and pressed once more in the game");
 }
 
+/// Two different lines both go out, in order; a double click is one; and what can't go out in time is told, and never typed later.
+fn lines_close_together(t: &mut Try) {
+    let g0 = t.game;
+    let pasted = |g: &[String]| g.iter().filter(|k| k.starts_with("paste[")).cloned().collect::<Vec<_>>();
+    t.tell("restore on");
+    let lost = |s: &[String]| s.iter().filter(|l| l.starts_with("rig dropped ")).cloned().collect::<Vec<_>>();
+    t.fresh();
+    put_text(g0, "MINE");
+    // 150 ms after each.
+    t.tell("chat @Ann hi");
+    t.tell("stash life");
+    combo(&[VK_F5]);
+    wait(1500);
+    let (g, s, now) = (got(), said(), text(g0));
+    t.say("a whisper, a stash search and F5 close together all go out, in order", pasted(&g) == ["paste[@Ann hi]", "paste[life]", "paste[/hideout]"] && lost(&s).is_empty() && now == "MINE", format!("{:?}, app {s:?}, clipboard {now}", pasted(&g)));
+    t.stuck("three lines close together");
+    wait(600);
+    for ask in ["chat @Ann hi", "stash life"] {
+        t.fresh();
+        for _ in 0..2 { t.tell(ask) }
+        wait(1200);
+        let g = got();
+        t.say(&format!("a double click sends once ({ask})"), pastes(&g) == 1, format!("{:?}", pasted(&g)));
+    }
+    t.fresh();
+    for q in ["a", "b", "c", "d", "e"] { t.tell_now(&format!("stash {q}")) }
+    wait(1500);
+    let (g, s) = (pasted(&got()), said());
+    wait(2000);
+    let (late, lost) = (pasted(&got()), lost(&s));
+    let all: Vec<String> = g.iter().map(|p| p[6..p.len() - 1].to_string()).chain(lost.iter().map(|l| l["rig dropped ".len()..].to_string())).collect();
+    let note: Vec<&String> = s.iter().filter(|l| l.contains("Not sent: ")).collect();
+    t.say("five searches at once: the first ones in order, the rest told with one note and never typed", all == ["a", "b", "c", "d", "e"] && !g.is_empty() && !lost.is_empty() && late.is_empty() && has(&s, "rig why busy") && note.last().is_some_and(|n| n.contains("the stash search. Too many at once")), format!("typed {g:?}, dropped {lost:?}, later {late:?}, notes {note:?}"));
+    t.stuck("five searches at once");
+}
 fn typing(t: &mut Try, other: HWND) {
     let g0 = t.game;
     let f5 = |t: &mut Try, ms: u64| { combo(&[VK_F5]); wait(ms); let g = got(); (pastes(&g), line(&g), t.playing()) };
@@ -579,7 +640,7 @@ fn typing(t: &mut Try, other: HWND) {
     let (g, o, s) = (got(), std::mem::take(&mut *OTHER.lock().unwrap()), said());
     // Its own F5, which also shows that this window hears what is typed. Nothing else.
     let only_f5 = o == ["+F5", "-F5"];
-    t.say("another program in front: nothing is typed anywhere, and the page is told", g.is_empty() && only_f5 && front() == other && has(&s, "rig dropped hello"), format!("game {g:?}, other {o:?}, app {s:?}"));
+    t.say("another program in front: nothing is typed anywhere, and the page is told", g.is_empty() && only_f5 && front() == other && has(&s, "rig dropped hello") && has(&s, "rig dropped life"), format!("game {g:?}, other {o:?}, app {s:?}"));
 }
 
 fn timing(t: &mut Try, files: &[std::path::PathBuf]) {
@@ -705,7 +766,10 @@ fn start(app: &[String], kept: &std::path::Path) -> Kill {
     said();
     HOLDS.lock().unwrap().clear();
     DOCK.lock().unwrap().clear();
-    let mut app = Kill(Command::new(&app[0]).args(&app[1..]).env("WOKE_NATIVE_KEPT", kept).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("app"));
+    // A made-up user's folder: the app won't start for a test without one.
+    let home = std::env::var_os("WOKE_TEST_HOME").map_or_else(|| kept.join("user"), std::path::PathBuf::from);
+    std::fs::create_dir_all(&home).unwrap();
+    let mut app = Kill(Command::new(&app[0]).args(&app[1..]).env("WOKE_NATIVE_KEPT", kept).env("WOKE_TEST_HOME", home).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("app"));
     let out = BufReader::new(app.0.stdout.take().unwrap());
     std::thread::spawn(move || for l in out.lines().map_while(Result::ok) {
         println!("  app: {l}");
@@ -714,7 +778,11 @@ fn start(app: &[String], kept: &std::path::Path) -> Kill {
         SAID.lock().unwrap().push(l)
     });
     let from = Instant::now();
-    while !SAID.lock().unwrap().iter().any(|l| l == "ready") { if from.elapsed() > Duration::from_secs(90) { eprintln!("The app never said it's ready."); drop(app); std::process::exit(2) } wait(100) }
+    while !SAID.lock().unwrap().iter().any(|l| l == "ready") {
+        if let Ok(Some(end)) = app.0.try_wait() { wait(200); eprintln!("The app ended before it was ready: {end}"); std::process::exit(2) }
+        if from.elapsed() > Duration::from_secs(90) { eprintln!("The app never said it's ready."); drop(app); std::process::exit(2) }
+        wait(100)
+    }
     wait(8000);
     app
 }
@@ -779,8 +847,34 @@ fn toolkit(t: &mut Try) {
     }
 }
 
+type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
+/// Each stands by itself. The last one needs a start of its own.
+const PARTS: [(&str, Part); 9] = [
+    ("dock-places", |t, other, _| places(t, other)),
+    ("dock-mouse", |t, _, _| handed_on(t)),
+    ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
+    ("alt-see-through", |t, other, _| alt(t, other)),
+    ("game-typing", |t, other, _| typing(t, other)),
+    ("game-lines", |t, _, _| lines_close_together(t)),
+    ("item-keys", |t, _, files| items(t, files)),
+    ("hide-and-back", |t, _, files| back(t, &files[0])),
+    ("toolkit-no-files", |t, _, _| toolkit(t)),
+];
+/// Parts as they're asked for, until the input ends.
+fn serve(t: &mut Try, other: HWND, files: &[std::path::PathBuf]) {
+    println!("## ready");
+    for line in std::io::stdin().lines().map_while(Result::ok) {
+        let Some(id) = line.strip_prefix("part ") else { continue };
+        let Some((_, part)) = PARTS.iter().find(|p| p.0 == id) else { println!("## end {id} unknown"); continue };
+        part(t, other, files);
+        println!("## end {id} {}", t.rest().err().unwrap_or("rested".into()));
+    }
+}
+
 fn main() {
-    let a: Vec<String> = std::env::args().skip(1).collect();
+    let mut a: Vec<String> = std::env::args().skip(1).collect();
+    let mut flag = |f: &str| { let on = a.first().is_some_and(|x| x == f); if on { a.remove(0); } on };
+    let (serves, no_files) = (flag("--serve"), flag("--no-files"));
     if a.first().is_some_and(|x| x == "--odd") { unsafe { let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); } return odd() }
     let cut = a.iter().position(|x| x == "--").expect("-- <app>");
     let mut files: Vec<_> = std::fs::read_dir(&a[1]).expect("items folder").flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "txt")).collect();
@@ -796,16 +890,17 @@ fn main() {
     to_front(game);
     wait(500);
     let poe2 = a[0].ends_with('2');
-    let app = start(&a[cut + 1..], &profile(poe2, true));
+    let app = start(&a[cut + 1..], &profile(poe2, !no_files));
     let pid = app.0.id();
     let mut t = Try { game, app, pid, fine: true };
     t.fresh();
+    if serves {
+        if t.playing() { serve(&mut t, other, &files) } else { println!("## in use, in front {}", who()) }
+        drop(t);
+        std::process::exit(0)
+    }
     if !t.playing() { println!("FAIL the stand-in doesn't come to the front: is somebody using the PC?"); t.fine = false } else {
-        places(&mut t, other);
-        alt(&mut t, other);
-        typing(&mut t, other);
-        items(&mut t, &files);
-        back(&mut t, &files[0]);
+        for (_, part) in &PARTS[..PARTS.len() - 1] { part(&mut t, other, &files) }
     }
     t.fresh();
     let mut fine = t.fine;

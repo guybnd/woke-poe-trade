@@ -9,7 +9,7 @@
 //! Ported from the earlier overlay test (PR 79) and today's app:
 //! Shortcuts.ts, HostClipboard.ts, synthetic-keys.ts, OverlayWindow.ts,
 //! WidgetAreaTracker.ts.
-use crate::game_actions::{Ask, Front, GameActions, Kept, Key, Out, Pc, What};
+use crate::game_actions::{Ask, Front, GameActions, Kept, Key, Lost, Out, Pc, What, Who};
 use crate::touch::{self, Act, Touch};
 pub use crate::touch::{HitArea, Rect};
 use woke_pages::hover::Button;
@@ -54,6 +54,9 @@ pub enum Cmd {
     Show(bool),
     OpenOverlay,
     FocusGame,
+    /// The overlay's key, while a site inside a tool has the keyboard: the browser
+    /// tells nobody of a key that types something (Shift + Space).
+    SiteKey(Option<String>),
     Track { from: (i32, i32), area: Rect, close_px: f64, hold: Hold },
     StopTrack,
     /// See [`set_hit_areas`] and [`set_shown_without_focus`].
@@ -65,13 +68,11 @@ pub enum Cmd {
     /// Says when the mouse goes in and out of here, with the game in front too.
     Zone(Option<Rect>),
     RestoreClipboard(bool),
-    /// See [`type_line`].
-    Line { number: u32, text: String },
-    /// Paste into the game's chat and send it. `idle`: once the player stops
-    /// typing, so it never lands in the middle of a message or a held key.
-    Chat { text: String, idle: bool },
-    /// Types it in the stash's search box.
-    StashSearch(String),
+    /// Types a chat line or a stash search, in its turn: [`Event::Lost`] when it
+    /// can't go out in time. `idle`: once the player stops typing, so it never
+    /// lands in the middle of a message or a held key. `version`: the same text
+    /// in another one is a line of its own, not a double click.
+    Line { what: What, idle: bool, version: Option<String>, who: Who },
     /// Ctrl + wheel turns the stash's tabs, anywhere but over the stash.
     StashScroll(bool),
     /// Every key pressed in the game is written to the log.
@@ -99,12 +100,14 @@ pub enum Event {
     Pressed { id: u32, right: bool },
     /// The box on a hit area has the keyboard no longer, or didn't get it: it closes.
     KeyboardLost,
+    /// The overlay's key, pressed on a site.
+    SiteKey,
     /// Alt went down or up in the game, which gets it too; only while there are hit areas.
     Alt(bool),
     /// Hotkeys another program holds, or the game's own.
     HotkeysFailed(Vec<String>),
-    /// The game didn't have the keyboard, so this wasn't typed.
-    ChatFailed { text: String },
+    /// The game never got this line, and won't: whose it was, and why.
+    Lost(Lost),
     /// What became of the line with this number ([`type_line`]), once: its keys went
     /// to the game, or why they didn't. The game says nothing about what it did with them.
     Line { number: u32, sent: Result<(), &'static str> },
@@ -113,6 +116,7 @@ pub enum Event {
 
 const WM_CMD: u32 = WM_APP + 1;
 const RESCUE_ID: i32 = 1;
+const SITE_ID: i32 = 2;
 const FIRST_ID: i32 = 10;
 const TIMER_ACTIONS: usize = 1;
 const TIMER_UNHOOK: usize = 2;
@@ -149,12 +153,18 @@ fn log(s: impl Into<String>) { emit(Event::Log(s.into())) }
 #[allow(dead_code)]
 pub fn page_asked(said: &Said) -> bool {
     match said {
-        Said::StashSearch(text) => send(Cmd::StashSearch(text.clone())),
-        Said::Chat { text, at_once } => send(Cmd::Chat { text: text.clone(), idle: !at_once }),
+        Said::StashSearch(text) => send(Cmd::Line { what: What::Stash(text.clone()), idle: false, version: None, who: Who::Page(None) }),
+        Said::Chat { text, at_once, id, version } => send(Cmd::Line { what: chat(text), idle: !at_once, version: version.clone(), who: Who::Page(id.clone()) }),
         _ => return false,
     }
     true
 }
+
+fn chat(text: &str) -> What { What::Chat { text: text.into(), send: true } }
+/// A chat line for a click on a window the app draws itself, at once.
+pub fn send_chat(text: &str, version: Option<String>) { send(Cmd::Line { what: chat(text), idle: false, version, who: Who::App(None) }) }
+/// The same for a stash search.
+pub fn search_stash(text: &str) { send(Cmd::Line { what: What::Stash(text.into()), idle: false, version: None, who: Who::App(None) }) }
 
 /// Where our window answers the mouse while the game has the keyboard: from the
 /// overlay window's top left, in real pixels. Send it only when it changed. An
@@ -182,7 +192,7 @@ pub fn give_back_keyboard() { send(Cmd::GiveBackKeyboard) }
 pub fn type_line(text: impl Into<String>) -> u32 {
     static NEXT: AtomicU32 = AtomicU32::new(1);
     let number = NEXT.fetch_add(1, Ordering::Relaxed);
-    send(Cmd::Line { number, text: text.into() });
+    send(Cmd::Line { what: chat(&text.into()), idle: false, version: None, who: Who::App(Some(number)) });
     number
 }
 
@@ -296,6 +306,7 @@ fn run(titles: Vec<String>) {
                 WM_HOTKEY => {
                     let id = msg.wParam.0 as i32;
                     if id == RESCUE_ID { rescue() }
+                    else if id == SITE_ID { emit(Event::SiteKey) }
                     else if let Some(hk) = with(|s| s.hotkeys.get((id - FIRST_ID) as usize).cloned()) {
                         pressed(&hk, &mut actions, &mut pc);
                         log(format!("hotkey {}", hk.shortcut));
@@ -355,7 +366,7 @@ fn done(list: Vec<Out>) {
                 if a.focus_overlay { open_overlay() }
             }
             Out::NoItem(a) => emit(Event::ItemFailed { target: a.target, at: a.at }),
-            Out::ChatDropped(text) => emit(Event::ChatFailed { text }),
+            Out::Lost(l) => emit(Event::Lost(l)),
             Out::Line(number, sent) => emit(Event::Line { number, sent }),
             Out::Log(line) => log(line),
         }
@@ -389,6 +400,8 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
         Cmd::Show(on) => { with(|s| s.show = on); place(); }
         Cmd::OpenOverlay => open_overlay(),
         Cmd::FocusGame => focus_game(),
+        // Late, with the game in front again: its own hotkeys are on.
+        Cmd::SiteKey(key) => site_key(key.filter(|_| with(|s| s.open))),
         Cmd::Track { from, area, close_px, hold } => {
             with(|s| s.track = Some(Track { from, area, close_px, hold }));
             hook_mouse();
@@ -411,9 +424,7 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
             watch_keys();
         }
         Cmd::GiveBackKeyboard => { with(|s| s.touch.done(clock())); watch_keys() }
-        Cmd::Line { number, text } => done(actions.numbered(What::Chat { text, send: true }, false, Some(number), pc)),
-        Cmd::Chat { text, idle } => done(actions.asked(What::Chat { text, send: true }, idle, pc)),
-        Cmd::StashSearch(text) => done(actions.asked(What::Stash(text), false, pc)),
+        Cmd::Line { what, idle, version, who } => done(actions.asked(what, idle, version.as_deref(), who, pc)),
         Cmd::LogKeys(on) => with(|s| s.log_keys = on),
         Cmd::StashScroll(on) => { with(|s| s.stash_scroll = on); listen() }
         Cmd::RestoreClipboard(on) => actions.restore = on,
@@ -719,6 +730,7 @@ fn game_gone() {
     with(|s| { s.game = 0; s.game_active = false; s.open = false; s.typing = false; s.rect = Rect::default() });
     stop_track();
     unregister();
+    site_key(None);
     listen();
     place();
     emit(Event::GameGone);
@@ -748,6 +760,7 @@ fn on_foreground() {
     if is_game == was_game && open == was_open && typing == was_typing { place(); return }
     with(|s| { s.game_active = is_game; s.open = open });
     if was_open != open { click_through(!open) }
+    if !open { site_key(None) }
     if is_game != was_game { if is_game { register() } else { unregister() } }
     if is_game != was_game || open != was_open { listen() }
     if !is_game && !is_overlay { stop_track() }
@@ -1081,7 +1094,7 @@ fn name_of(vk: u32) -> String {
 }
 
 /// "Ctrl + Alt + D" to what Windows takes. None: a key it can't use.
-fn parse_keys(s: &str) -> Option<(HOT_KEY_MODIFIERS, u32)> {
+pub fn parse_keys(s: &str) -> Option<(HOT_KEY_MODIFIERS, u32)> {
     let (mut m, mut vk) = (MOD_NOREPEAT, None);
     for k in s.split(" + ") {
         match k {
@@ -1092,6 +1105,11 @@ fn parse_keys(s: &str) -> Option<(HOT_KEY_MODIFIERS, u32)> {
     Some((m, vk?))
 }
 
+fn site_key(key: Option<String>) {
+    unsafe { let _ = UnregisterHotKey(None, SITE_ID); }
+    let Some((m, vk)) = key.as_deref().and_then(parse_keys) else { return };
+    if unsafe { RegisterHotKey(None, SITE_ID, m, vk) }.is_err() { log(format!("{} doesn't work on a site: taken", key.unwrap_or_default())) }
+}
 fn register() {
     let keys: Vec<String> = with(|s| s.hotkeys.iter().map(|h| h.shortcut.clone()).collect());
     let mut failed = vec![];

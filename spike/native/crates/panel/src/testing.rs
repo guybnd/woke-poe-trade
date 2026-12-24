@@ -1047,3 +1047,299 @@ mod header {
         }
     }
 }
+
+/// The trade allowance with the app's own count: the PoE 2 stash sync's share, and its pause.
+mod allowance {
+    use super::*;
+    use crate::frame::Framed;
+    use serde_json::{Value, json};
+    use std::sync::Mutex;
+
+    #[gpui::test]
+    fn the_stash_sync_can_be_paused(cx: &mut TestAppContext) {
+        for (game, name) in [(Game::Poe1, "rare-ring"), (Game::Poe2, "RareItem")] {
+            let paused = Arc::new(Mutex::new(false));
+            let p = paused.clone();
+            let ask: crate::allowance::Ask = Arc::new(move |op, args| Some(match op {
+                "trade-allowance" => json!({ "at": 1000, "search": { "readAt": 1000, "blockedUntil": 9000, "fullest": { "hits": 5, "max": 5, "period": 10 } },
+                    "usage": [{ "period": 10, "byTool": { "price-check": { "searches": 3, "fetches": 0 }, "stash-sync": { "searches": 2, "fetches": 0 } }, "byType": [] }] }),
+                "poe2-stash-sync-pause" => {
+                    if let Some(m) = args["minutes"].as_f64() { *p.lock().unwrap() = m > 0. }
+                    json!({ "pausedUntil": if *p.lock().unwrap() { json!(3_601_000) } else { Value::Null } })
+                }
+                _ => json!({}),
+            }));
+            let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            let settle = |o: &mut Open| { o.cx.executor().advance_clock(Duration::from_secs(6)); o.cx.run_until_parked() };
+            let mut o = o;
+            o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); cx.notify() });
+            settle(&mut o);
+            let line = |o: &Open| o.panel.read_with(o.cx, |p, _| p.frame.traffic().unwrap());
+            assert_eq!(line(&o).why().unwrap(), ("5 searches in 10 s (limit 5): 3 price checks, 2 stash sync.".into(), 2));
+            // Only PoE 2 has a stash sync.
+            assert_eq!(line(&o).sync.is_some(), game == Game::Poe2);
+            if game == Game::Poe1 { continue }
+            for (minutes, left) in [(60, 3_600_000.), (0, 0.)] {
+                o.panel.update(o.cx, |p, cx| p.ask_app("poe2-stash-sync-pause", json!({ "minutes": minutes }), cx));
+                o.cx.run_until_parked();
+                assert_eq!(line(&o).sync.unwrap().paused_for, left);
+            }
+            assert!(!*paused.lock().unwrap());
+        }
+    }
+
+    /// Size steps the window's text size and stops at the ends.
+    #[gpui::test]
+    fn the_look_menu_says_a_new_size(cx: &mut TestAppContext) {
+        assert_eq!([(16., 1.), (32., 1.), (10., -1.), (31.5, 1.)].map(|(at, by)| crate::frame::sized(at, by)), [17., 32., 10., 32.]);
+        let mut o = open(Game::Poe1, &item(Game::Poe1, "rare-ring"), empty(), |p, _| p, cx);
+        o.step("look");
+    }
+}
+
+mod shown {
+    use super::*;
+    use super::super::{flash, item_tip::inspect::{self, Say}};
+    use gpui::{Context, Modifiers, Render, Window, div, point, prelude::*, px, size};
+
+    struct Rows(Arc<GameData>);
+    impl Render for Rows {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let row = |id: &'static str| div().id(id).w(px(80.)).h(px(20.)).tooltip(super::super::by_name::name_tip(&self.0, "Headhunter"));
+            div().size_full().child(row("one")).child(div().h(px(560.))).child(row("two"))
+        }
+    }
+    fn shows(cx: &mut VisualTestContext) -> bool {
+        cx.run_until_parked();
+        cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) });
+        cx.debug_bounds("item-tip").is_some()
+    }
+    fn alt_keeps_a_tooltip(game: Game, keyword: bool, cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        super::super::item_tip::set_data_root(public());
+        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        super::super::related::read_tips(&data);
+        let (_, cx) = cx.add_window_view(|_, _| Rows(data));
+        cx.simulate_resize(size(px(1200.), px(800.)));
+        let (one, two, off, alt) = (point(px(20.), px(10.)), point(px(20.), px(590.)), point(px(900.), px(700.)), Modifiers::alt());
+        let hover = |cx: &mut VisualTestContext| {
+            cx.simulate_mouse_move(one, None, Modifiers::none());
+            cx.executor().advance_clock(Duration::from_millis(600));
+            assert!(shows(cx));
+        };
+        hover(cx);
+        cx.simulate_mouse_move(off, None, Modifiers::none());
+        assert!(!shows(cx), "it goes with the pointer");
+        hover(cx);
+        let at = cx.debug_bounds("item-tip").unwrap();
+        for p in [off, two] {
+            cx.simulate_mouse_move(p, None, alt);
+            cx.executor().advance_clock(Duration::from_millis(600));
+            assert!(shows(cx), "Alt keeps it");
+            assert_eq!(cx.debug_bounds("item-tip").map(|b| b.origin), Some(at.origin), "where it was, whatever row is under the pointer");
+        }
+        let mut said = vec![];
+        let (mut x, mut y) = (at.left(), at.top());
+        while y < at.bottom() {
+            while x < at.right() {
+                cx.simulate_mouse_move(point(x, y), None, alt);
+                shows(cx);
+                if let Some(s) = inspect::open() { if !said.contains(&s) { said.push(s) } }
+                x += px(25.);
+            }
+            (x, y) = (at.left(), y + px(12.));
+        }
+        assert_eq!(said.iter().any(|s| matches!(&**s, Say::Keyword { term, means } if !term.is_empty() && !means.is_empty() && !means.contains('['))), keyword, "{said:?}");
+        cx.simulate_mouse_move(off, None, Modifiers::none());
+        assert!(!shows(cx), "and it goes with Alt");
+        assert!(inspect::open().is_none());
+    }
+    #[gpui::test]
+    fn alt_keeps_a_tooltip_poe1(cx: &mut TestAppContext) { alt_keeps_a_tooltip(Game::Poe1, false, cx) }
+    #[gpui::test]
+    fn alt_keeps_a_tooltip_poe2(cx: &mut TestAppContext) { alt_keeps_a_tooltip(Game::Poe2, true, cx) }
+
+    use gpui::{Bounds, Entity, MouseButton, Pixels, Point};
+    use woke_ui::kept::KeptTips;
+
+    /// Rows of names with the kept tooltips over them, as the overlay has them.
+    struct Table { data: Arc<GameData>, names: [&'static str; 2], tips: Entity<KeptTips> }
+    impl Render for Table {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let row = |id: &'static str, n: usize| div().id(id).w(px(80.)).h(px(20.)).tooltip(super::super::by_name::name_tip(&self.data, self.names[n]));
+            div().size_full().relative().child(row("one", 0)).child(div().h(px(560.))).child(row("two", 1))
+                .children(self.tips.read(cx).busy().then(|| self.tips.clone()))
+        }
+    }
+    const OFF: Point<Pixels> = point(px(2300.), px(850.));
+    fn table<'a>(game: Game, names: [&'static str; 2], cx: &'a mut TestAppContext) -> (Entity<KeptTips>, &'a mut VisualTestContext) {
+        cx.executor().allow_parking();
+        super::super::item_tip::set_data_root(public());
+        let data = Arc::new(GameData::load(&public(), game).unwrap());
+        super::super::related::read_tips(&data);
+        let tips = cx.update(KeptTips::host);
+        let kept = tips.clone();
+        let (_, cx) = cx.add_window_view(|_, cx| { cx.observe(&kept, |_, _, cx| cx.notify()).detach(); Table { data, names, tips: kept } });
+        cx.simulate_resize(size(px(2400.), px(900.)));
+        (tips, cx)
+    }
+    fn at(cx: &mut VisualTestContext, what: &'static str) -> Option<Bounds<Pixels>> { shows(cx); shows(cx); cx.debug_bounds(what) }
+    fn point_at(cx: &mut VisualTestContext, p: Point<Pixels>) {
+        cx.simulate_mouse_move(OFF, None, Modifiers::none());
+        cx.simulate_mouse_move(p, None, Modifiers::none());
+        cx.executor().advance_clock(Duration::from_millis(600));
+        assert!(shows(cx));
+    }
+    /// Grabs what is at `from` and lets it go at `to`.
+    fn drag(cx: &mut VisualTestContext, from: Point<Pixels>, to: Point<Pixels>) {
+        let alt = Modifiers::alt();
+        cx.simulate_mouse_move(from, None, alt);
+        shows(cx);
+        cx.simulate_mouse_down(from, MouseButton::Left, alt);
+        for p in [from + point(px(6.), px(0.)), to] { shows(cx); cx.simulate_mouse_move(p, Some(MouseButton::Left), alt) }
+        shows(cx);
+        cx.simulate_mouse_up(to, MouseButton::Left, alt);
+        shows(cx);
+    }
+    fn click(cx: &mut VisualTestContext, p: Point<Pixels>) { cx.simulate_mouse_move(p, None, Modifiers::none()); shows(cx); cx.simulate_click(p, Modifiers::none()); shows(cx); }
+
+    fn a_tooltip_is_dragged_off_and_compared(game: Game, cx: &mut TestAppContext) {
+        let (tips, cx) = table(game, ["Headhunter", "Mageblood"], cx);
+        let grip = |b: Bounds<Pixels>| b.origin + point(px(60.), px(14.));
+        point_at(cx, point(px(20.), px(10.)));
+        assert!(at(cx, "tip-handle").is_none(), "only with Alt");
+        assert!(!tips.read_with(cx, |t, _| t.busy()), "nothing is drawn for it before");
+        cx.simulate_mouse_move(point(px(21.), px(10.)), None, Modifiers::alt());
+        let from = grip(at(cx, "tip-handle").unwrap());
+        drag(cx, from, point(px(500.), px(80.)));
+        cx.simulate_mouse_move(OFF, None, Modifiers::none());
+        let first = at(cx, "kept-1").expect("it stays without Alt and the pointer");
+        assert_eq!(grip(first), point(px(500.), px(80.)), "where it was dropped");
+
+        // A press and let go without a move leaves it.
+        click(cx, grip(first));
+        assert_eq!(at(cx, "kept-1"), Some(first));
+
+        point_at(cx, point(px(20.), px(590.)));
+        cx.simulate_mouse_move(point(px(21.), px(590.)), None, Modifiers::alt());
+        // Both are in the frame, and the one at the pointer is drawn last.
+        let from = grip(at(cx, "tip-handle").unwrap());
+        drag(cx, from, first.center());
+        let second = at(cx, "kept-2").unwrap();
+        assert_eq!((second.left(), second.top()), (first.right(), first.top()), "side by side");
+        assert_eq!(tips.read_with(cx, |t, _| t.pairs()), [(1, Some(2)), (2, Some(1))]);
+        assert!(tips.read_with(cx, |t, _| t.lacks(1) > 0 && t.lacks(2) > 0), "each has lines the other lacks: {:?}", tips.read_with(cx, |t, _| (t.lacks(1), t.lacks(2))));
+        cx.simulate_mouse_move(OFF, None, Modifiers::none());
+        drag(cx, grip(second), point(px(1100.), px(400.)));
+        assert_eq!(tips.read_with(cx, |t, _| t.pairs()), [(1, None), (2, None)], "dragged apart");
+
+        // Escape closes the one under the mouse, else says there is none.
+        assert!(!tips.update(cx, |t, cx| t.escape(OFF, cx)));
+        assert!(tips.update(cx, |t, cx| t.escape(first.center(), cx)));
+        assert!(at(cx, "kept-1").is_none() && at(cx, "kept-2").is_some());
+        let x = at(cx, "tip-close").unwrap().center();
+        click(cx, x);
+        assert!(at(cx, "kept-2").is_none());
+        assert!(!tips.read_with(cx, |t, _| t.busy()));
+    }
+    #[gpui::test]
+    fn a_tooltip_is_dragged_off_and_compared_poe1(cx: &mut TestAppContext) { a_tooltip_is_dragged_off_and_compared(Game::Poe1, cx) }
+    #[gpui::test]
+    fn a_tooltip_is_dragged_off_and_compared_poe2(cx: &mut TestAppContext) { a_tooltip_is_dragged_off_and_compared(Game::Poe2, cx) }
+
+    /// Its pin leaves it over the game, where only Alt gives it the mouse.
+    fn a_kept_tooltip_stays_over_the_game(game: Game, cx: &mut TestAppContext) {
+        let (tips, cx) = table(game, ["Headhunter", "Mageblood"], cx);
+        point_at(cx, point(px(20.), px(10.)));
+        cx.simulate_mouse_move(point(px(21.), px(10.)), None, Modifiers::alt());
+        let from = at(cx, "tip-handle").unwrap().origin + point(px(60.), px(14.));
+        drag(cx, from, point(px(500.), px(80.)));
+        cx.simulate_mouse_move(OFF, None, Modifiers::none());
+        tips.update(cx, |t, cx| t.opened(false, cx));
+        assert!(at(cx, "kept-1").is_none(), "without its pin it goes with the overlay");
+        tips.update(cx, |t, cx| t.opened(true, cx));
+        assert!(!tips.read_with(cx, |t, _| t.in_play()));
+        let pin = at(cx, "tip-over").expect("and comes back with it").center();
+        click(cx, pin);
+        cx.simulate_mouse_move(OFF, None, Modifiers::none());
+        tips.update(cx, |t, cx| t.opened(false, cx));
+        let there = at(cx, "kept-1").unwrap();
+        assert!(at(cx, "tip-close").is_none(), "clicks go to the game");
+        assert_eq!(tips.read_with(cx, |t, _| t.areas()), (vec![(1, there)], false));
+        tips.update(cx, |t, cx| t.alt(true, cx));
+        assert!(tips.read_with(cx, |t, _| t.areas().1), "until Alt is held");
+        let x = at(cx, "tip-close").unwrap().center();
+        click(cx, x);
+        assert_eq!(tips.read_with(cx, |t, _| t.areas()), (vec![], true));
+        assert!(!tips.read_with(cx, |t, _| t.busy()));
+    }
+    #[gpui::test]
+    fn a_kept_tooltip_stays_over_the_game_poe1(cx: &mut TestAppContext) { a_kept_tooltip_stays_over_the_game(Game::Poe1, cx) }
+    #[gpui::test]
+    fn a_kept_tooltip_stays_over_the_game_poe2(cx: &mut TestAppContext) { a_kept_tooltip_stays_over_the_game(Game::Poe2, cx) }
+
+    /// Alt + click on a keyword's card holds it; the same word opens no second one.
+    #[gpui::test]
+    fn a_keywords_card_is_held(cx: &mut TestAppContext) {
+        let (tips, cx) = table(Game::Poe2, ["Headhunter", "Mageblood"], cx);
+        point_at(cx, point(px(20.), px(10.)));
+        let (tip, alt) = (at(cx, "item-tip").unwrap(), Modifiers::alt());
+        let (mut p, mut found) = (tip.origin, false);
+        while !found && p.y < tip.bottom() {
+            cx.simulate_mouse_move(p, None, alt);
+            shows(cx);
+            found = matches!(inspect::open().as_deref(), Some(Say::Keyword { .. }));
+            if !found { p.x += px(20.); if p.x > tip.right() { p = point(tip.left(), p.y + px(10.)) } }
+        }
+        assert!(found);
+        cx.simulate_mouse_down(p, MouseButton::Left, alt);
+        cx.simulate_mouse_up(p, MouseButton::Left, alt);
+        assert!(at(cx, "kept-word-0").is_some());
+        assert!(inspect::open().is_none(), "its word is open already");
+        cx.simulate_mouse_move(OFF, None, Modifiers::none());
+        let card = at(cx, "kept-word-0").expect("it stays");
+        assert!(tips.update(cx, |t, cx| t.escape(card.center(), cx)));
+        assert!(at(cx, "kept-word-0").is_none());
+    }
+
+    /// The wheel takes a PoE 2 gem's tooltip through its levels.
+    #[gpui::test]
+    fn the_wheel_turns_a_gems_level(cx: &mut TestAppContext) {
+        let (_, cx) = table(Game::Poe2, ["Mageblood", "Headhunter"], cx);
+        let gem = serde_json::json!({ "frameType": 4, "typeLine": "Fireball", "baseType": "Fireball" });
+        let view = cx.update(|w, _| super::super::item_tip::gem::GemView::read(&gem, w)).expect("Fireball has a tooltip");
+        let (at, _, most) = view.levels().unwrap();
+        let view = cx.new(|_| view);
+        let turn = |cx: &mut VisualTestContext, up: f32| cx.update(|w, cx| view.update(cx, |g, cx| g.wheel(up, w, cx)));
+        assert!(turn(cx, 100.));
+        assert_eq!(view.read_with(cx, |g, _| g.levels().unwrap().0), at + 1);
+        assert!(turn(cx, -20.) && turn(cx, -20.));
+        assert_eq!(view.read_with(cx, |g, _| g.levels().unwrap().0), at + 1, "a touchpad's small steps add up");
+        assert!(turn(cx, -20.));
+        assert_eq!(view.read_with(cx, |g, _| g.levels().unwrap().0), at);
+        for _ in at..most { assert!(turn(cx, 100.)) }
+        assert!(!turn(cx, 100.), "at the top the list under it scrolls");
+        assert_eq!(view.read_with(cx, |g, _| g.levels().unwrap().0), most);
+    }
+
+    /// A part below the window's edge is scrolled to, flashed, and left alone after.
+    fn show_me(game: Game, name: &str, cx: &mut TestAppContext) {
+        let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+        o.cx.simulate_resize(size(px(500.), px(260.)));
+        o.cx.run_until_parked();
+        o.panel.update(o.cx, |p, cx| p.flash("add-mod", cx));
+        let (end, mut flashed) = (Instant::now() + Duration::from_secs(8), false);
+        while flash::now().is_some() {
+            assert!(Instant::now() < end, "never ends");
+            o.cx.update(|w, cx| { w.refresh(); w.draw(cx).clear(cx) });
+            flashed |= flash::now() == Some(true);
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(flashed);
+        assert!(o.panel.read_with(o.cx, |p, _| p.scroll.offset().y) < px(0.), "scrolled to it");
+    }
+    #[gpui::test]
+    fn show_me_poe1(cx: &mut TestAppContext) { show_me(Game::Poe1, "rare-body-armour-tiers", cx) }
+    #[gpui::test]
+    fn show_me_poe2(cx: &mut TestAppContext) { show_me(Game::Poe2, "HighDamageRareItem", cx) }
+}

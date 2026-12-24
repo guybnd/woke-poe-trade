@@ -40,6 +40,32 @@ fn a_tool_that_opens_itself_rises_from_the_rest_without_the_keyboard() {
     assert!(!a.takes_keys(true, true, t));
 }
 #[test]
+fn a_click_in_our_own_window_keeps_the_keyboard_there() {
+    let (mut a, t) = (Asked::default(), Instant::now());
+    // Search asked for, the page is slow, and the player goes to All tools.
+    a.ask(true, t);
+    a.went_elsewhere();
+    assert_eq!(a.flushed(false, false, t + 100 * MS), Next::Wait);
+    assert!(!a.takes_keys(true, true, t + 200 * MS) && !a.may_take());
+    // Nor for a tool that opens itself meanwhile, or the page asked again.
+    a.ask(false, t + 300 * MS);
+    assert!(!a.takes_keys(true, true, t + 400 * MS) && !a.may_take());
+    // Then a price is clicked there: asked anew.
+    a.ask(true, t + 500 * MS);
+    assert!(a.may_take() && a.takes_keys(true, true, t + 600 * MS));
+}
+#[test]
+fn a_tool_opened_by_hand_takes_the_keyboard_however_late_unless_the_player_went_on() {
+    let (mut a, t) = (Asked::default(), Instant::now());
+    assert!(a.may_take());
+    a.want_keys(t);
+    assert!(!a.takes_keys(true, true, t + 10 * OPENS) && a.may_take());
+    a.went_elsewhere();
+    assert!(!a.may_take());
+    a.want_keys(t + 11 * OPENS);
+    assert!(a.may_take());
+}
+#[test]
 fn a_tool_opened_from_the_game_gets_the_keyboard_once_the_overlay_has_it() {
     let (mut a, t) = (Asked::default(), Instant::now());
     a.want_keys(t);

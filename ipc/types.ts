@@ -228,6 +228,12 @@ type IpcUserAction =
     // woke: trade replies go out right away instead of waiting for a pause
     // in typing (the key that sent them was just released).
     immediate?: boolean
+    // woke: names this line in 'chat-dropped', for a tool that shows a lost
+    // line itself. Lines without one get a note on screen (lost-lines.ts).
+    id?: string
+    // woke: what the command acts on (the saved filter). The same text for a
+    // newer one is a line of its own, not a double click.
+    version?: string
   }>
 
 interface Event<TName extends string, TPayload = undefined> {
@@ -318,7 +324,7 @@ type IpcWokeHoverZones =
   Event<'OVERLAY->MAIN::woke-open-overlay', undefined> |
   // The native app's dock (spike/native): what the icons show, and what was clicked there.
   Event<'OVERLAY->MAIN::woke-dock', unknown> |
-  Event<'MAIN->OVERLAY::woke-dock', { do: string, id?: string, arg?: string, on?: boolean, key?: string }> |
+  Event<'MAIN->OVERLAY::woke-dock', { do: string, id?: string, arg?: string, on?: boolean, key?: string, n?: number, at?: number[] }> |
   Event<'OVERLAY->MAIN::woke-hover-zones', {
     // Replaces all zones owned by `owner`. Rects in CSS pixels, screen space.
     owner: string

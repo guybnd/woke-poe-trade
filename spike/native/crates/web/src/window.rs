@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
     CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler, GetCookiesCompletedHandler, NavigationCompletedEventHandler,
-    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, TrySuspendCompletedHandler, take_pwstr, CallDevToolsProtocolMethodCompletedHandler,
+    NavigationStartingEventHandler, NewWindowRequestedEventHandler, CallDevToolsProtocolMethodCompletedHandler, PermissionRequestedEventHandler, ProcessFailedEventHandler, TrySuspendCompletedHandler, take_pwstr,
 };
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::{DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND, DwmEnableBlurBehindWindow};
@@ -249,10 +249,15 @@ fn wake(view: &ICoreWebView2) {
 fn lean(view: &ICoreWebView2, on: bool) {
     let level = if on { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
     if let Ok(v) = view.cast::<ICoreWebView2_19>() { unsafe { let _ = v.SetMemoryUsageTargetLevel(level); } }
-    // On trial, for the memory round: that level alone leaves the page's garbage where it is.
-    if on && std::env::var_os("WOKE_WEB_COLLECT").is_some() {
+    if !on { return }
+    // That level alone leaves the pictures and the page's garbage where they are.
+    // Nothing shows, so the next opening pays: pictures come from the disk again.
+    // `WOKE_WEB_LEAN` picks which, to measure: "", "pressure", "collect".
+    let which = std::env::var("WOKE_WEB_LEAN").unwrap_or_else(|_| "pressure,collect".into());
+    for (name, call, with) in [("pressure", w!("Memory.simulatePressureNotification"), w!("{\"level\":\"critical\"}")), ("collect", w!("HeapProfiler.collectGarbage"), w!("{}"))] {
+        if !which.split(',').any(|n| n == name) { continue }
         let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
-        unsafe { let _ = view.CallDevToolsProtocolMethod(w!("HeapProfiler.collectGarbage"), w!("{}"), &done); }
+        unsafe { let _ = view.CallDevToolsProtocolMethod(call, with, &done); }
     }
 }
 
@@ -320,13 +325,13 @@ fn see_off() -> bool {
 }
 
 fn start_engine() -> Result<()> {
-    let folder = with(|s| s.options.data.clone()).unwrap_or_default();
+    let (folder, own) = with(|s| (s.options.data.clone(), s.options.own.is_some())).unwrap_or_default();
     let _ = std::fs::create_dir_all(&folder);
     let done = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(|made, env| {
         if let Err(e) = made.and_then(|()| env.ok_or_else(|| E_FAIL.into())).and_then(start_page) { fail(&e) }
         Ok(())
     }));
-    loader::start(&HSTRING::from(folder.as_os_str()), &done)
+    loader::start(&HSTRING::from(folder.as_os_str()), own, &done)
 }
 
 fn start_page(env: ICoreWebView2Environment) -> Result<()> {
@@ -387,11 +392,35 @@ fn fill(controller: ICoreWebView2Controller) -> Result<()> {
                 if l.window != 0 { let _ = PostMessageW(Some(HWND(l.window as _)), WM_WAKE, WPARAM(0), LPARAM(0)); }
             })?;
         }
+        watch_end(&view, window)?;
         if let Some(login) = options.login { watch_login(&view, login)? }
         fit(window, &controller)?;
         controller.SetIsVisible(IsWindowVisible(window).as_bool())?;
         view.Navigate(&HSTRING::from(if is_page(&options.url) { options.url.as_str() } else { "about:blank" }))
     }
+}
+
+/// When the page ends by itself it loads again, unless it keeps doing that.
+/// When the browser does, nothing here comes back: the window goes too and the
+/// app hears of it. Lesser helpers Edge starts again.
+unsafe fn watch_end(view: &ICoreWebView2, window: HWND) -> Result<()> {
+    let (mut token, window) = (0, window.0 as isize);
+    let mut ends: Vec<Instant> = vec![];
+    let ended = ProcessFailedEventHandler::create(Box::new(move |view, args| {
+        let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+        if let Some(a) = args { unsafe { a.ProcessFailedKind(&mut kind)? } }
+        let page = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED;
+        if !page && kind != COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED || with(|s| s.closing) != Some(false) { return Ok(()) }
+        if page {
+            ends.retain(|e| e.elapsed() < Duration::from_secs(300));
+            ends.push(Instant::now());
+        }
+        tell(Event::Failed(if page { "the page ended by itself" } else { "the browser ended by itself" }.into()));
+        if page && ends.len() <= 3 && view.is_some_and(|v| unsafe { v.Reload() }.is_ok()) { return Ok(()) }
+        // Not from in here: closing lets go of what is calling.
+        unsafe { PostMessageW(Some(HWND(window as _)), WM_CLOSE, WPARAM(0), LPARAM(0)) }
+    }));
+    unsafe { view.add_ProcessFailed(&ended, &mut token) }
 }
 
 /// Nothing in the page can reach the app, and nothing typed is kept.

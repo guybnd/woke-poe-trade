@@ -34,10 +34,6 @@ use web::Fetch;
 use woke_net::client::{Asker, Trade};
 use woke_net::http::Request;
 
-/// The windows that open now: today's tests of each pass on this side.
-pub const READY: [&str; 13] = ["woke-regex-library", "woke-trade-searches", "woke-lab-gems", "woke-boss-runs", "woke-disenchant", "woke-soul-cores",
-    "woke-wickerman", "woke-scrying", "woke-challenges", "woke-map-mods", "woke-scarab-flip", "woke-watchers-eye", "woke-megalo"];
-
 /// A name no real site can have.
 pub const SITE: &str = "https://woke.invalid";
 const PROXIED: [&str; 3] = ["www.pathofexile.com", "poe.ninja", "api.poeplanner.com"];
@@ -116,27 +112,33 @@ pub enum Said {
     OpenNative(String),
     /// What's new's Show me on such a window: the spot to show, if the line has one.
     ShowMe { kind: String, spot: String },
+    /// Ctrl+Space's loot filter commands: stricter, looser or reload.
+    FilterKey(String),
     /// An item to price in the native price check, at a place in real pixels
     /// from the page's corner. `item`: the page's own reading of it, for one
     /// that has no game text of its own.
     PriceCheck { clipboard: String, item: Value, at: [f64; 2], live: bool, /** The listing of yours it's for. */ listing: Option<String> },
-    /// Types this in the stash's search box, with the game in front.
+    /// Types this in the stash's search box, with the game in front. Lost, it's told as a chat line is.
     StashSearch(String),
     /// Sends this in chat: at once, or after a pause in typing. Say
     /// `chat_dropped` when the game didn't have the keyboard.
-    Chat { text: String, at_once: bool },
+    Chat { text: String, at_once: bool, /** The page's name for the line. */ id: Option<String>, /** The same text in another one is a line of its own, not a double click. */ version: Option<String> },
     Quit,
     /// Start the app again (an update, in today's app).
     Restart,
     /// The hotkeys and the few settings main acts on.
     HostConfig(Value),
-    /// Give these to `Hover::zones`.
-    Zones(Value),
     /// What the page keeps of its look, by name: as it starts, and on every change.
     Look(Value),
     Site(sites::Site),
     /// What the dock's icons show while you play, and their cards.
     Dock(Value),
+    /// A note of Windows' own, for a price alert: also with the game closed.
+    Alert { title: String, body: String },
+    /// A box of the page's own stands outside every tool (Report an issue, the scan's area), or the last one went.
+    Box(bool),
+    /// Keys the page wants also while a site inside a tool has the keyboard.
+    PanelKeys(Vec<String>),
 }
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -192,7 +194,7 @@ impl Pages {
     /// `looks`: the names in the page's storage that `Said::Look` tells.
     pub fn script(&self, key: Option<&str>, native: &[&str], looks: &[&str]) -> String {
         include_str!("shim.js").replacen("/*setup*/{ key: null, native: [] }", &json!({ "key": key, "native": native }).to_string(), 1)
-            .replacen("/*looks*/[]", &json!(looks).to_string(), 1)
+            .replacen("/*looks*/[]", &json!(looks).to_string(), 1).replacen("/*unsaved*/", include_str!("unsaved.js"), 1)
     }
 
     // ---- requests ----
@@ -269,8 +271,10 @@ impl Pages {
             "CLIENT->MAIN::used-recently" => Said::Ready,
             "OVERLAY->MAIN::focus-game" => Said::ToGame,
             "OVERLAY->MAIN::woke-open-overlay" => Said::OpenOverlay,
-            "OVERLAY->MAIN::woke-hover-zones" => Said::Zones(p),
+            // Its places for the mouse during play: the dock has its own here.
+            "OVERLAY->MAIN::woke-hover-zones" => Said::Nothing,
             "OVERLAY->MAIN::woke-dock" => Said::Dock(p),
+            "OVERLAY->MAIN::woke-panel-keys" => Said::PanelKeys(p["keys"].as_array().into_iter().flatten().filter_map(|k| k.as_str().map(Into::into)).collect()),
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
             "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),
             "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(|c| Some((serde_json::from_str(c).ok()?, c.to_string()))) {
@@ -281,7 +285,7 @@ impl Pages {
                 let text = || p["text"].as_str().unwrap_or("").to_string();
                 match p["action"].as_str().unwrap_or("") {
                     "stash-search" => Said::StashSearch(text()),
-                    "paste-in-chat" => Said::Chat { text: text(), at_once: p["immediate"] == true },
+                    "paste-in-chat" => Said::Chat { text: text(), at_once: p["immediate"] == true, id: p["id"].as_str().map(String::from), version: p["version"].as_str().map(String::from) },
                     "quit" => Said::Quit,
                     "update-and-restart" => Said::Restart,
                     _ => Said::Nothing,
@@ -299,11 +303,18 @@ impl Pages {
             (self.say)(self.log.so_far());
             return Said::Nothing;
         }
+        if let Some(text) = v["copy"].as_str() {
+            if let Err(e) = self.o.desk.copy(text) { self.log.write(&format!("warn [copy] {e}")) }
+            return Said::Nothing;
+        }
         if let Some(site) = v.get("site") { return sites::read(site).map_or(Said::Nothing, Said::Site) }
         if v["pickedFile"] == true { return Said::PickedFile }
         if let Some(all) = v.get("look") { return Said::Look(all.clone()) }
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
+        if let Some(on) = v["box"].as_bool() { return Said::Box(on) }
+        if let Some(title) = v["alert"].as_str() { return Said::Alert { title: title.into(), body: v["body"].as_str().unwrap_or("").into() } }
         if let Some(kind) = v["showMe"].as_str() { return Said::ShowMe { kind: kind.into(), spot: v["spot"].as_str().unwrap_or("").into() } }
+        if let Some(what) = v["filterKey"].as_str() { return Said::FilterKey(what.into()) }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative(kind.into()) }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);
@@ -466,7 +477,10 @@ pub mod tell {
     }
     /// Nothing was under the mouse.
     pub fn no_item(target: &str, at: [f64; 2]) -> String { event("MAIN->CLIENT::item-text-failed", json!({ "target": target, "px": { "x": at[0], "y": at[1] } })) }
-    pub fn chat_dropped(text: &str) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "text": text } })) }
+    /// A line of the page's own that the game never got. `what`: "stash search" or
+    /// "chat command". `busy`: the game was in front, but too many were waiting.
+    /// One without an id gets a note there, whoever sent it: say only the page's own.
+    pub fn chat_dropped(what: &str, text: &str, id: Option<&str>, busy: bool) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "what": what, "text": text, "id": id, "busy": busy } })) }
     pub fn hide_exclusive() -> String { event("MAIN->OVERLAY::hide-exclusive-widget", Value::Null) }
 }
 
@@ -526,6 +540,19 @@ mod tests {
         // Off, on: in that order too.
         assert_eq!(lane("personal-set"), Some("reader"));
         for op in &SITE[1..] { assert_eq!(lane(op), None, "{op}") }
+    }
+    #[test]
+    fn a_line_for_the_game_as_the_page_asks_for_it() {
+        let kept = std::env::temp_dir().join(format!("woke-pages-lines-{}", std::process::id()));
+        let pages = Pages::new(Options {
+            page: kept.clone(), kept, poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+        }, Arc::new(|_| ()));
+        let said = |p: Value| pages.hear(&json!({ "name": "CLIENT->MAIN::user-action", "payload": p }).to_string());
+        let Said::Chat { text, at_once, id, version } = said(json!({ "action": "paste-in-chat", "text": "/itemfilter woke", "immediate": true, "id": "filter-reload", "version": "1a" })) else { panic!() };
+        assert_eq!((text.as_str(), at_once, id.as_deref(), version.as_deref()), ("/itemfilter woke", true, Some("filter-reload"), Some("1a")));
+        assert!(matches!(said(json!({ "action": "paste-in-chat", "text": "/hideout" })), Said::Chat { at_once: false, id: None, version: None, .. }));
+        assert!(matches!(said(json!({ "action": "stash-search", "text": "life" })), Said::StashSearch(t) if t == "life"));
     }
     #[test]
     fn the_games_own_filter() {

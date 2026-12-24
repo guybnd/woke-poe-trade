@@ -45,7 +45,7 @@ pub struct Ask {
 }
 
 pub enum BulkEvent {
-    /// Paste this into the game's chat and send it. Not sent: call `not_sent`.
+    /// Paste this into the game's chat and send it. The app says so if it never went out.
     Whisper { text: String },
     /// The word for who is searched was clicked here: open its menu.
     OnlineMenu(Point<Pixels>),
@@ -305,10 +305,6 @@ impl BulkTable {
         let (Some(text), name) = (self.text_for(o), o.ign.clone()) else { return };
         cx.emit(BulkEvent::Whisper { text });
         self.say(format!("Whispered {name}"), cx);
-    }
-    /// The game wasn't in front, so the last whisper never went out.
-    pub fn not_sent(&mut self, cx: &mut Context<Self>) {
-        self.say("Not sent: the game wasn't in front. Click again".into(), cx);
     }
     fn say(&mut self, note: String, cx: &mut Context<Self>) {
         let note: SharedString = note.into();

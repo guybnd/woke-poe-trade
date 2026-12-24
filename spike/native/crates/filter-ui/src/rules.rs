@@ -41,7 +41,9 @@ pub fn clean(v: &str) -> String { cut(v.replace(['"', '\r', '\n', '\t'], "").tri
 
 /// The conditions a rule can take one more of: numbers repeat, for a range.
 pub fn addable(kinds: Kinds, r: &OwnRule) -> Vec<(&'static str, &'static str)> {
-    kinds.iter().filter(|k| matches!(k.2, Input::Number(..)) || !r.conditions.iter().any(|c| c.key == k.0)).map(|k| (k.0, k.1)).collect()
+    // Fractured in PoE 2 is only read, from a shared rule: today's builder doesn't offer it.
+    let only_read = |key: &str| key == "FracturedItem" && kinds.iter().any(|k| k.0 == "WaystoneTier");
+    kinds.iter().filter(|k| !only_read(k.0)).filter(|k| matches!(k.2, Input::Number(..)) || !r.conditions.iter().any(|c| c.key == k.0)).map(|k| (k.0, k.1)).collect()
 }
 
 fn describe(kinds: Kinds, c: &Cond) -> String {
@@ -88,6 +90,12 @@ mod tests {
         assert_eq!((r.name.as_str(), summary(KINDS, &r)), ("My rule 2", String::new()));
         r.conditions = vec![cond!("Class", "==", "Rings", "Belts", "Amulets", "Boots"), cond!("ItemLevel", ">=", "84"), cond!("Corrupted", "", "False"), cond!("Rarity", "<=", "Rare"), cond!("Mirrored", "", "True")];
         assert_eq!(summary(KINDS, &r), "Item class: Rings, Belts, Amulets +1 · Item level >= 84 · not corrupted · <= Rare · Mirrored");
+    }
+    #[test]
+    fn each_game_has_its_own_conditions() {
+        let keys = |poe2| addable(kinds(poe2), &new_rule(1., 1)).iter().map(|k| k.0).collect::<Vec<_>>();
+        assert!(keys(true).contains(&"WaystoneTier") && !["HasInfluence", "LinkedSockets", "FracturedItem"].iter().any(|k| keys(true).contains(k)), "{:?}", keys(true));
+        assert!(["HasInfluence", "LinkedSockets", "FracturedItem"].iter().all(|k| keys(false).contains(k)) && !keys(false).contains(&"WaystoneTier"), "{:?}", keys(false));
     }
     #[test]
     fn numbers_repeat_and_the_rest_do_not() {

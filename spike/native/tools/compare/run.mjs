@@ -87,7 +87,10 @@ function press (variant, game, round, band, word = 'measure') {
     : [native, '--log', '--title', TITLES[game]]
   const keep = how.find(h => ['minute', 'loaded', 'asleep'].includes(h))
   if (acts) afresh(game, gpu)
-  const env = { ...process.env, ...(app === 'native' ? { WOKE_BROWSER: keep ?? 'close' } : {}), PRESS_TAG: `"app":"${variant}","game":"${game}","round":${round},`, PRESS_PASSES: String(passes), ...(sweep && band ? { PRESS_SWEEP: String(sweep) } : {}), ...(ended ? { PRESS_QUIET: String(Date.now() - ended) } : {}), WOKE_NO_SEARCH: '1', WOKE_USER_DATA: profile(game, gpu), WOKE_NATIVE_KEPT: path.join(out, 'native-kept'), ...(still ? { WOKE_FADE: '0' } : {}), ...(band ? { PRESS_BAND: band } : {}) }
+  // A made-up user, for the native app's rule about tests.
+  const home = path.join(out, 'native-kept', 'user')
+  fs.mkdirSync(home, { recursive: true })
+  const env = { ...process.env, ...(app === 'native' ? { WOKE_BROWSER: keep ?? 'close' } : {}), PRESS_TAG: `"app":"${variant}","game":"${game}","round":${round},`, PRESS_PASSES: String(passes), ...(sweep && band ? { PRESS_SWEEP: String(sweep) } : {}), ...(ended ? { PRESS_QUIET: String(Date.now() - ended) } : {}), WOKE_NO_SEARCH: '1', WOKE_USER_DATA: profile(game, gpu), WOKE_NATIVE_KEPT: path.join(out, 'native-kept'), WOKE_TEST_HOME: home, ...(still ? { WOKE_FADE: '0' } : {}), ...(band ? { PRESS_BAND: band } : {}) }
   if (!band) delete env.PRESS_BAND
   const r = spawnSync(presser, [TITLES[game], path.join(items, game), path.join(out, 'shots', variant + '-' + game), word, word === 'launch' ? '60000' : rest, '--', ...cmd], { encoding: 'utf8', env, timeout: 600000 })
   ended = Date.now()

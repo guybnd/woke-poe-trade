@@ -192,7 +192,7 @@ impl Panel {
             let base = is_valuable_base(&self.item);
             let help = rarity::title(step, self.item.category.as_ref(), self.item.rarity, base, poe2, clash.as_deref());
             let word = step.label();
-            out.push(chip("rarity", ink.is_some()).relative().tooltip(tip(help))
+            out.push(chip("rarity", ink.is_some()).relative().children(super::flash::mark("rarity-chip")).tooltip(tip(help))
                 .when_some(ink, |d, ink| d.border_color(ink).text_color(ink).bg(gpui::Rgba { a: 0.12, ..ink })).child(caption("RARITY"))
                 .gap(px(5.)).child(self.orb(orb, 16.)).child(div().min_w(px(53.)).text_center().child(word))
                 .on_click(cx.listener(move |this, _, _, cx| { this.edit(cx, |p| p.step_rarity(base && !p.item.is_unidentified)) })).into_any_element());

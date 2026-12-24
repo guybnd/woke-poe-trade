@@ -15,7 +15,7 @@ import { configTaken } from '../shared/apply-config'
 import { endOfToday, hereEnded, hereScope, timeLeft } from './dismiss-rules'
 import type { HereScope } from './dismiss-rules'
 import type { DockMessage } from './shelf'
-import { nativeClock, nativeDock } from './native'
+import { nativeClock, nativeDock, pageDock } from './native'
 
 export type DockTone = 'accent' | 'up' | 'down' | 'warn'
 export type DockLed = 'on' | 'warn' | 'error'
@@ -429,7 +429,11 @@ export function openSettingsPage (wm: WidgetManager, page: string) {
 
 // Where an undo note from a menu sits: over the icon.
 export function dockIconEl (id: string): Element | null {
-  return document.querySelector(`[data-dock="${id}"]`)
+  if (pageDock) return document.querySelector(`[data-dock="${id}"]`)
+  // The app draws the icon: this only says which one, for a note about it.
+  const el = document.createElement('span')
+  el.dataset.dock = id
+  return el
 }
 
 // Panels show only with the overlay open; their dock icon covers play.

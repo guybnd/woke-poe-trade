@@ -1,0 +1,116 @@
+diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
+index 59038cf..a4bc4c9 100644
+--- a/spike/native/vendor/gpui/src/elements/div.rs
++++ b/spike/native/vendor/gpui/src/elements/div.rs
+@@ -3877,7 +3877,9 @@ pub(crate) fn register_tooltip_mouse_handlers(
+     window.on_mouse_event({
+         let active_tooltip = active_tooltip.clone();
+         move |_: &MouseDownEvent, _phase, window: &mut Window, _cx| {
+-            if !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)) {
++            // A click beside one kept with Alt leaves it.
++            if !window.modifiers().alt
++                && !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)) {
+                 clear_active_tooltip_if_not_hoverable(&active_tooltip, window);
+             }
+         }
+@@ -3924,6 +3926,9 @@ pub(crate) fn register_tooltip_mouse_handlers(
+     window.on_mouse_event({
+         let active_tooltip = active_tooltip.clone();
+         move |_: &ScrollEvent, _phase, window: &mut Window, _cx| {
++            if window.tooltip_takes_wheel {
++                return;
++            }
+             // Scrolling moves content under a still pointer, so a pending tooltip would otherwise
+             // be shown over whatever element ends up beneath it.
+             let is_waiting_for_show = matches!(
+@@ -3974,7 +3979,8 @@ fn handle_tooltip_mouse_move(
+     let action = match active_tooltip.borrow().as_ref() {
+         None => {
+             let is_hovered = check_is_hovered(window);
+-            if is_hovered && phase.bubble() {
++            // Nor does another row take the place of one kept with Alt.
++            if is_hovered && phase.bubble() && !(window.modifiers().alt && window.tooltip_bounds.is_some()) {
+                 Action::ScheduleShow
+             } else {
+                 Action::None
+@@ -3989,7 +3995,9 @@ fn handle_tooltip_mouse_move(
+             }
+         }
+         Some(ActiveTooltip::Visible { is_hoverable, .. }) => {
++            // Alt keeps it, as the game's inspect.
+             if phase.capture()
++                && !window.modifiers().alt
+                 && !check_is_hovered(window)
+                 && (!*is_hoverable
+                     || !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)))
+@@ -4119,7 +4127,12 @@ fn handle_tooltip_check_visible_and_update(
+         CancelHide(AnyTooltip),
+     }
+ 
+-    let is_hovered = check_is_hovered(window)
++    if window.tooltip_let_go {
++        clear_active_tooltip(active_tooltip, window);
++        return false;
++    }
++    let is_hovered = window.modifiers().alt
++        || check_is_hovered(window)
+         || (tooltip_is_hoverable && tooltip_bounds.contains(&window.mouse_position()));
+     let action = match active_tooltip.borrow().as_ref() {
+         Some(ActiveTooltip::Visible { tooltip, .. }) => {
+diff --git a/spike/native/vendor/gpui/src/window.rs b/spike/native/vendor/gpui/src/window.rs
+index 8d5c53c..cff5f37 100644
+--- a/spike/native/vendor/gpui/src/window.rs
++++ b/spike/native/vendor/gpui/src/window.rs
+@@ -1568,6 +1568,10 @@ pub struct Window {
+     next_native_view_id: u64,
+     pub(crate) next_tooltip_id: TooltipId,
+     pub(crate) tooltip_bounds: Option<TooltipBounds>,
++    /// The tooltip on screen goes, whatever is under the pointer.
++    pub(crate) tooltip_let_go: bool,
++    /// The tooltip on screen takes the mouse wheel: it stays while that turns.
++    pub(crate) tooltip_takes_wheel: bool,
+     pub(crate) next_frame_callbacks: Rc<RefCell<Vec<FrameCallback>>>,
+     pub(crate) dirty_views: FxHashSet<EntityId>,
+     focus_listeners: SingleSubscriberSet<AnyWindowFocusListener>,
+@@ -2776,6 +2780,8 @@ impl Window {
+             next_native_view_id: 0,
+             next_tooltip_id: TooltipId::default(),
+             tooltip_bounds: None,
++            tooltip_let_go: false,
++            tooltip_takes_wheel: false,
+             dirty_views: FxHashSet::default(),
+             focus_listeners: SingleSubscriberSet::new(),
+             focus_lost_listeners: SingleSubscriberSet::new(),
+@@ -4482,6 +4488,7 @@ impl Window {
+     fn draw_roots(&mut self, cx: &mut App) {
+         self.invalidator.set_phase(DrawPhase::Prepaint);
+         self.tooltip_bounds.take();
++        self.tooltip_takes_wheel = false;
+ 
+         self.a11y.sync_active_flag();
+         if self.a11y.is_active() {
+@@ -4552,6 +4559,7 @@ impl Window {
+             cx.active_drag = Some(active_drag);
+         } else {
+             tooltip_element = self.prepaint_tooltip(cx);
++            self.tooltip_let_go = false;
+         }
+ 
+         self.mouse_hit_test = self.next_frame.hit_test(self.mouse_position);
+@@ -4614,6 +4622,16 @@ impl Window {
+         }
+     }
+ 
++    /// Closes the tooltip on screen, though the pointer is still on its row or Alt is held.
++    pub fn hide_tooltip(&mut self) {
++        self.tooltip_let_go = true;
++        self.refresh();
++    }
++    /// From a tooltip while it is painted: the wheel is its own this frame.
++    pub fn keep_tooltip_on_wheel(&mut self) {
++        self.tooltip_takes_wheel = true;
++    }
++
+     fn prepaint_tooltip(&mut self, cx: &mut App) -> Option<(AnyElement, crate::zoom::Drawn)> {
+         // Use indexing instead of iteration to avoid borrowing self for the duration of the loop.
+         for tooltip_request_index in (0..self.next_frame.tooltip_requests.len()).rev() {

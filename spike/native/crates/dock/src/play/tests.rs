@@ -2,7 +2,7 @@
 //! them step by step.
 use super::facts::Facts;
 use super::pins::Pins;
-use super::zone::{self, Said, Zone};
+use super::zone::{self, Said};
 use super::*;
 use std::cell::RefCell;
 use std::io::Read;
@@ -55,46 +55,6 @@ fn log_lines_say_the_same() {
     }
 }
 #[test]
-fn bosses_and_their_drops() {
-    for g in BOTH {
-        let f = Facts::of(g);
-        let cases = golden(g);
-        let mut some = 0;
-        for b in list(&cases["bosses"]) {
-            let mut z = Zone { area: b[0].as_str().unwrap().into(), level: b[1].as_u64().map(|n| n as u32), ..Default::default() };
-            z.kind = Some(zone::kind(f, &z.area, ""));
-            let got: Vec<Value> = tools::bosses::here(f, &z).into_iter().map(|b| {
-                let r = tools::bosses::evaluate(f, b, &json!({}), None);
-                let mut drops: Vec<Value> = r.lines.iter().map(|l| json!([l.name, l.chance])).collect();
-                drops.sort_by_key(Value::to_string);
-                json!({ "id": b.id, "hasRates": r.has_rates, "drops": drops })
-            }).collect();
-            let want: Vec<Value> = list(&b[2]).iter().map(|w| {
-                let mut w = w.clone();
-                w["drops"].as_array_mut().unwrap().sort_by_key(Value::to_string);
-                w
-            }).collect();
-            some += want.len();
-            let near = |a: &Value, b: &Value| a == b || a["id"] == b["id"] && a["hasRates"] == b["hasRates"] && list(&a["drops"]).len() == list(&b["drops"]).len()
-                && list(&a["drops"]).iter().all(|d| list(&b["drops"]).iter().any(|e| e[0] == d[0] && (e[1] == d[1] || (e[1].as_f64().unwrap_or(9.) - d[1].as_f64().unwrap_or(-9.)).abs() < 1e-9)));
-            assert!(got.len() == want.len() && got.iter().zip(&want).all(|(a, b)| near(a, b)), "{g:?} {}: {got:?}\nwant {want:?}", b[0]);
-        }
-        assert!(some > 10);
-    }
-}
-#[test]
-fn viscera_by_place() {
-    let t = tools::wickerman::Table::packed();
-    let cases = golden(Game::Poe1);
-    let mut some = 0;
-    for c in list(&cases["viscera"]) {
-        let got: Vec<Value> = t.here(c[0].as_str().unwrap(), zone::act(c[1].as_str().unwrap())).iter().map(|h| json!([h.v.name, h.boss, h.unsure])).collect();
-        assert_eq!(&Value::from(got), &c[2], "{} {}", c[0], c[1]);
-        some += list(&c[2]).len();
-    }
-    assert!(some > 100);
-}
-#[test]
 fn pins_read_as_today_and_back() {
     for c in list(&golden(Game::Poe1)["pins"]) {
         let pins = Pins::read(c[0].as_str());
@@ -137,8 +97,7 @@ fn news_until_seen() {
         c.look_again();
         assert_eq!(ids(&c), ["whats-new"]);
         enter(&mut c, "MapWorldsStrand", 83, "Strand");
-        // Strand has a viscera boss, so in PoE 1 the Wickerman icon is there.
-        assert_eq!(ids(&c), if g == Game::Poe1 { vec!["wickerman"] } else { vec![] });
+        assert!(ids(&c).is_empty(), "{g:?}");
         c.act("whats-new", "seen", "wk-hotkeys");
         assert!(!ids(&c).contains(&"whats-new") && c.world.settings.borrow().value["woke"]["hints"]["done"] == json!(["wk-hotkeys"]));
     }
@@ -261,10 +220,8 @@ fn cards_on_a_click_only() {
 #[test]
 fn a_press_opens_the_window_only_when_it_was_ours() {
     let mut c = core(Game::Poe1);
-    c.world.settings.borrow_mut().place("woke-boss-runs");
-    enter(&mut c, "MapWorldsPrimordialBoss1", 84, "Seething Chyme");
-    assert_eq!(ids(&c).iter().filter(|i| **i == "boss-runs").count(), 1, "{:?}", c.world.zone);
-    let window = c.look("boss-runs").unwrap().wm_id.unwrap();
+    let window = 12;
+    c.from_page(&json!({ "icons": [{ "id": "boss-runs", "title": "Boss runs", "show": true, "wmId": window }] }));
     c.said();
     assert!(!c.press("boss-runs", false));
     assert!(!c.said().iter().any(|e| matches!(e, PlayEvent::Open(_))));
@@ -279,8 +236,7 @@ fn dismissed_for_this_map_lasts_through_a_trip_home() {
     assert_eq!(c.here(), "This map");
     let map = c.world.zone.clone();
     c.dismiss("toolkit", For::Here);
-    // Strand has a viscera boss, so the Wickerman icon stays (wickerman/WickermanDock.vue:3).
-    assert_eq!(ids(&c), ["wickerman"]);
+    assert!(ids(&c).is_empty());
     assert_eq!(c.toast.as_ref().unwrap().text, "Toolkit dismissed for this map");
     assert_eq!(c.away(), [("toolkit", "this map".to_string())]);
     at(&mut c, 1000.);
@@ -290,12 +246,10 @@ fn dismissed_for_this_map_lasts_through_a_trip_home() {
     // Back through the portal: the same instance.
     let line = [format!("x] Generating level 83 area \"MapWorldsStrand\" with seed {}", map.seed), "2026 [INFO Client 1] : You have entered Strand.".to_string()];
     c.log(&line, true);
-    assert_eq!(ids(&c), ["wickerman"]);
+    assert!(ids(&c).is_empty());
     at(&mut c, 2000.);
     enter(&mut c, "MapWorldsStrand", 83, "Strand");
-    let mut both = ids(&c);
-    both.sort_unstable();
-    assert_eq!(both, ["toolkit", "wickerman"]);
+    assert_eq!(ids(&c), ["toolkit"]);
 }
 #[test]
 fn dismissed_for_a_time_and_for_good() {
@@ -498,7 +452,7 @@ fn a_tooltip_comes_from_the_page() {
         ]);
         c.from_page(&json!({ "icons": [], "tip": { "id": "trade", "n": 7, "card": { "w": 300, "h": 35, "parts": parts } } }));
         let t = c.page_tip.as_ref().unwrap();
-        assert_eq!((t.0, t.1, t.2.parts.len()), ("trade", 7, 3));
+        assert_eq!((t.id.as_str(), t.n, t.card.parts.len()), ("trade", 7, 3));
         c.from_page(&json!({ "icons": [], "tip": null }));
         assert!(c.page_tip.is_none());
     }
@@ -561,8 +515,13 @@ fn a_note_of_the_page_shows_and_its_undo_goes_back() {
         // Pressed too late, or twice: nothing.
         c.undo();
         assert!(!c.said().iter().any(|e| matches!(e, PlayEvent::Page(v) if v["do"] == "note-undo")));
-        c.note(&json!({ "n": 9, "text": "" }));
+        // The page is back on screen and shows them itself: only its own note ends.
+        c.note(&json!({ "n": 9, "text": "Window hidden", "undo": true, "ms": 10000 }));
+        c.note(&json!({ "n": 0 }));
         assert!(c.toast.is_none());
+        c.toast = Some(Toast { id: None, text: "ours".into(), until: c.world.now + 5_000., back: Back::Module("trade".into()) });
+        c.note(&json!({ "n": 0 }));
+        assert!(c.toast.is_some());
     }
 }
 
@@ -631,5 +590,101 @@ fn a_fresh_start_shows_nothing_until_something_is_wrong() {
         assert_eq!(c.names(), "toolkit");
         c.from_page(&json!({ "icons": [], "problems": [] }));
         assert!(!c.wanted());
+    }
+}
+#[test]
+fn a_held_card_is_held_on_both_sides() {
+    for g in BOTH {
+        let mut c = core(g);
+        let page = |held: Value, heard: u64| json!({ "heldHeard": heard, "icons": [{ "id": "campaign", "title": "Campaign", "show": true, "pinnable": true, "held": held }] });
+        let told = |c: &mut Core| -> Vec<(Value, u64)> { c.see(); c.said().into_iter().filter_map(|e| if let PlayEvent::Page(v) = e { (v["do"] == "held").then(|| (v["arg"].clone(), v["n"].as_u64().unwrap())) } else { None }).collect() };
+        c.from_page(&page(json!(null), 0));
+        c.state(true, true, false);
+        told(&mut c);
+        // A click with the overlay open: the page's card grows its steps.
+        c.click("campaign");
+        assert!(c.is_open("campaign"));
+        assert_eq!(told(&mut c), [(json!("click"), 1)], "{g:?}");
+        // What it sent before it heard of that shuts nothing.
+        c.from_page(&page(json!(null), 0));
+        assert!(c.is_open("campaign") && told(&mut c).is_empty());
+        c.from_page(&page(json!("click"), 1));
+        // It lets go itself, for a window of its own.
+        c.from_page(&page(json!(null), 1));
+        c.close();
+        assert!(!c.is_open("campaign") && told(&mut c).is_empty());
+        // Its key, pressed in play.
+        c.state(true, false, false);
+        c.from_page(&page(json!("key"), 1));
+        assert!(c.is_open("campaign") && told(&mut c).is_empty());
+        c.from_page(&page(json!(null), 1));
+        assert!(!c.is_open("campaign"));
+        // A click's ends with the overlay, and the page is told.
+        c.state(true, true, false);
+        c.click("campaign");
+        c.state(true, false, false);
+        assert_eq!(told(&mut c), [], "{g:?}: it never got to hear of it");
+    }
+}
+
+/// A right-click's menu goes with the mouse, and with its card.
+#[test]
+fn a_menu_goes_when_the_mouse_left_it_and_its_card() {
+    for g in BOTH {
+        let mut c = core(g);
+        let page = |menu: bool| json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "card": { "h": 90, "parts": [] } }], "menu": if menu { json!({ "id": "trade", "card": { "w": 100, "h": 50, "parts": [] } }) } else { json!(null) } });
+        let on = |s: &[Spot]| s.iter().copied().collect::<HashSet<_>>();
+        c.from_page(&page(false));
+        c.mouse(on(&[Spot::Icon("trade")]));
+        at(&mut c, 120.);
+        c.mouse(on(&[Spot::Card("trade")]));
+        c.from_page(&page(true));
+        // On the menu, off the card: both stay.
+        c.mouse(on(&[Spot::Popup]));
+        at(&mut c, 5000.);
+        assert!(c.is_open("trade") && c.item_menu.is_some() && c.busy(), "{g:?}");
+        c.said();
+        // Back on the card it stays too; off both it goes, and the page hears.
+        c.mouse(on(&[Spot::Card("trade")]));
+        at(&mut c, 9000.);
+        assert!(c.item_menu.is_some());
+        c.mouse(on(&[]));
+        at(&mut c, 9260.);
+        assert!(!c.is_open("trade") && c.item_menu.is_none(), "{g:?}");
+        assert_eq!(c.said().iter().filter(|e| matches!(e, PlayEvent::Page(v) if v["do"] == "menu-shut")).count(), 1);
+        assert_eq!(c.next(), None, "{g:?}: nothing left to wait for");
+    }
+}
+/// Started in the middle of an area: the log's end says where, as if read back.
+#[gpui::test]
+fn where_you_are_at_the_start(cx: &mut gpui::TestAppContext) {
+    for g in BOTH {
+        let s = Settings::new(g, Book::of(g).default.clone());
+        let play = gpui::AppContext::new(cx, |cx| super::view::Play::new(Rc::new(RefCell::new(s)), 0., cx));
+        let line = |id: &str| format!("2026/12/24 10:00:00 1 abc [DEBUG Client 1] Generating level 70 area \"{id}\" with seed 77");
+        let name = |n: &str| if g == Game::Poe2 { format!("2026/12/24 10:00:01 2 abc [INFO Client 1] [SCENE] Set Source [{n}]") } else { format!("2026/12/24 10:00:01 2 abc [INFO Client 1] : You have entered {n}.") };
+        let tail = [line("MapWorldsStrand"), name("Strand"), line("MapWorldsTower"), name("Tower"), "2026/12/24 10:00:09 3 abc [INFO Client 1] @From Someone: hi".into()];
+        play.update(cx, |p, cx| p.read_back(&tail, cx));
+        play.read_with(cx, |p, _| { let z = &p.core().world.zone; assert_eq!((z.area.as_str(), z.name.as_str(), z.live), ("MapWorldsTower", "Tower", false), "{g:?}") });
+        // A log with no area in it says nothing.
+        play.update(cx, |p, cx| p.read_back(&tail[4..], cx));
+        play.read_with(cx, |p, _| assert_eq!(p.core().world.zone.area, "MapWorldsTower"));
+    }
+}
+
+/// Its window opened some other way than from the icon: the card goes, and can be opened again beside it.
+#[test]
+fn a_card_makes_way_for_its_window() {
+    for g in BOTH {
+        let mut c = core(g);
+        let page = |up: bool| json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true, "wmId": 4, "up": up, "card": { "h": 90, "parts": [] } }] });
+        c.from_page(&page(false));
+        c.state(true, true, false);
+        c.show_card("trade");
+        c.from_page(&page(true));
+        assert!(!c.is_open("trade"), "{g:?}");
+        c.show_card("trade");
+        c.from_page(&page(true));
+        assert!(c.is_open("trade"), "{g:?}");
     }
 }

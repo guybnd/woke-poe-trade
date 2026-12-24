@@ -2,15 +2,19 @@
 //! reward. A unique's is the item tooltip with its mods; anything else shows
 //! its name and what the data says of it. Nothing is read before the mouse asks.
 use super::cards::markup;
+use super::item_tip::inspect::wrap;
+use woke_ui::kept::lit;
+use super::name_facts;
+use super::ties::Ties;
 use super::files::{CARDS, POE2_TEXTS};
-use super::item_tip::item_tip;
+use super::item_tip::bare;
 use super::item_tip::named::{self, Shop, gem_by_name};
-use super::related::{read_tips, tips_ready, unique_json};
+use super::related::{read_tips, tips_ready, foul_json, unique_json};
 use gpui::{AnyView, App, Context, Div, Rgba, Window, div, prelude::*, px};
 use std::sync::Arc;
 use woke_core::{BaseType, GameData, Namespace};
 use woke_core::ParsedItem;
-use woke_net::related::made::{make, unique_mods, virtual_unique};
+use woke_net::related::made::{foul_mods, make, shown_mods, unique_mods, virtual_unique};
 use woke_ui::theme::*;
 use woke_ui::widgets::tip_frame;
 
@@ -36,7 +40,9 @@ pub(crate) fn priced_tip(data: &Arc<GameData>, name: impl Into<String>, shop: Op
     let (data, name) = (data.clone(), name.into());
     move |_, cx| {
         let (data, name, shop) = (data.clone(), name.clone(), shop.clone());
-        cx.new(|cx| NameTip::new(data, name, shop, cx)).into()
+        let poe2 = data.is_poe2();
+        let view = cx.new(|cx| NameTip::new(data, name, shop, cx)).into();
+        wrap(view, poe2, cx)
     }
 }
 /// An Incursion temple's room: a Chronicle of Atzoatl with it.
@@ -44,11 +50,22 @@ pub(crate) fn room_tip(room: &str) -> impl Fn(&mut Window, &mut App) -> AnyView 
     woke_ui::widgets::tip(format!("Chronicle of Atzoatl\nRoom: {room}"))
 }
 
+/// Spaces at a piece's ends hold its place beside the next one; a long piece still breaks.
+fn whole(t: &str) -> String {
+    if t.chars().count() < 40 { return t.replace(' ', "\u{a0}") }
+    let (start, end) = (t.len() - t.trim_start().len(), t.len() - t.trim_end().len());
+    format!("{}{}{}", "\u{a0}".repeat(start), t.trim(), "\u{a0}".repeat(end))
+}
+
 struct NameTip {
     data: Arc<GameData>,
     name: String,
     info: Option<Arc<BaseType>>,
     shop: Option<Shop>,
+    /// What the files say of it past its own text.
+    facts: Vec<Vec<name_facts::Line>>,
+    /// Its price, as of when it opened.
+    price: Option<named::Priced>,
     /// The item tooltip, once a unique's mods or a gem's text are read.
     whole: Option<AnyView>,
 }
@@ -77,13 +94,29 @@ impl NameTip {
             }
             _ => CARDS.want(cx, |_: &mut NameTip, _| {}),
         }
-        NameTip { data, name, info, shop, whole: None }
+        let kind = info.as_ref().map(|i| i.namespace);
+        let price = if kind == Some(Namespace::Gem) { None } else { cx.try_global::<Ties>().and_then(|t| named::Priced::of(t, kind.unwrap_or_default().as_str(), &name, data.is_poe2())) };
+        if matches!(kind, Some(Namespace::Item | Namespace::DivinationCard)) {
+            let asked = cx.try_global::<Ties>().and_then(name_facts::Asked::now);
+            let (data, info) = (data.clone(), info.clone());
+            let read = cx.background_spawn(async move { name_facts::of(&data, info.as_ref().map_or("", |i| &i.ref_name), info.as_ref(), asked.as_ref()) });
+            cx.spawn(async move |this, cx| { let facts = read.await; let _ = this.update(cx, |this, cx| { this.facts = facts; cx.notify() }); }).detach();
+        }
+        let shop = shop.or_else(|| cx.try_global::<Ties>().and_then(Shop::now));
+        NameTip { data, name, info, shop, facts: vec![], price, whole: None }
     }
     fn unique(&self, window: &mut Window, cx: &mut App) -> Option<AnyView> {
         let info = self.info.as_ref().filter(|i| i.namespace == Namespace::Unique)?;
-        let m = unique_mods(&self.data, tips_ready(&self.data)?, info, None)?;
+        let tips = tips_ready(&self.data)?;
+        // A Foulborn copy's own lines, not the plain unique's.
+        // The lines are of the kind the price is for.
+        let kind = self.price.as_ref().and_then(|p| p.kind());
+        if self.name.starts_with("Foulborn ") && let Some((m, own)) = tips.uniques.get(&self.name).and_then(|t| foul_mods(t, kind)) {
+            return Some(bare(&self.data, &foul_json(&self.name, &m, &own, kind), window, cx));
+        }
+        let m = shown_mods(&self.data, tips, info)?;
         let base = info.unique.as_ref().map_or("", |u| &u.base);
-        Some(item_tip(self.data.clone(), Arc::new(unique_json(&self.name, base, &m)))(window, cx))
+        Some(bare(&self.data, &unique_json(&self.name, base, &m, None), window, cx))
     }
     fn gem(&self, window: &mut Window, cx: &mut App) -> Option<AnyView> {
         if !self.data.is_poe2() { self.info.as_ref().filter(|i| i.namespace == Namespace::Gem)?; }
@@ -91,7 +124,7 @@ impl NameTip {
     }
     /// Its lines, group by group.
     fn words(&self) -> Vec<Vec<Div>> {
-        let plain = |t: &str, ink: Rgba| markup(t).into_iter().map(|l| div().max_w_full().text_color(ink).child(l.into_iter().map(|p| p.0).collect::<String>())).collect::<Vec<_>>();
+        let plain = |t: &str, ink: Rgba| markup(t).into_iter().map(|l| { let t: String = l.into_iter().map(|p| p.0).collect(); lit(t.clone(), div().max_w_full().text_color(ink)).child(t) }).collect::<Vec<_>>();
         let name = self.info.as_ref().map_or(self.name.as_str(), |i| i.ref_name.as_str());
         let mut out = vec![];
         if self.data.is_poe2() {
@@ -106,8 +139,8 @@ impl NameTip {
                 out.extend(s.help.as_ref().map(|t| plain(t, DIM)));
             }
         } else if let Some(t) = CARDS.get().and_then(|c| c.get(name)) {
-            if let Some(n) = t.n.filter(|n| *n > 0.) { out.push(vec![div().flex().child(div().text_color(DIM).child("Stack Size:\u{a0}")).child(n.to_string())]) }
-            out.extend(t.d.as_ref().map(|d| markup(d).into_iter().map(|l| div().flex().flex_wrap().justify_center().children(l.into_iter().map(|(t, ink)| div().text_color(ink).child(t)))).collect()));
+            if let Some(n) = t.n.filter(|n| *n > 0.) { out.push(vec![lit(format!("Stack Size {n}"), div().flex()).child(div().text_color(DIM).child("Stack Size:\u{a0}")).child(n.to_string())]) }
+            out.extend(t.d.as_ref().map(|d| markup(d).into_iter().map(|l| lit(l.iter().map(|p| p.0.as_str()).collect(), div().w_full().flex().flex_wrap().justify_center()).children(l.into_iter().map(|(t, ink)| div().max_w_full().text_color(ink).child(t)))).collect()));
             out.extend(t.u.as_ref().map(|t| plain(t, DIM)));
         }
         out.retain(|g| !g.is_empty());
@@ -117,7 +150,7 @@ impl NameTip {
 impl Render for NameTip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.whole.is_none() { self.whole = self.unique(window, cx).or_else(|| self.gem(window, cx)) }
-        if let Some(view) = &self.whole { return div().child(view.clone()) }
+        if let Some(view) = &self.whole { return div().flex().flex_col().items_start().child(view.clone()).children(self.price.as_ref().map(|p| tip_frame().p(px(0.)).mt(px(2.)).child(p.draw()))) }
         let ink = match self.info.as_ref().map(|i| (i.namespace, i.trade_tag.is_some())) {
             Some((Namespace::Unique, _)) => UNIQUE,
             Some((Namespace::Gem, _)) => GEM,
@@ -126,8 +159,11 @@ impl Render for NameTip {
             _ => NORMAL,
         };
         let base = self.info.as_ref().and_then(|i| i.unique.as_ref()).map(|u| div().text_color(DIM).child(u.base.clone()));
-        tip_frame().max_w(px(360.)).flex().flex_col().items_center().text_center()
+        tip_frame().max_w(px(360.)).when(self.price.is_some(), |d| d.min_w(px(270.))).flex().flex_col().items_center().text_center()
             .child(div().label(LG).text_color(ink).child(self.name.clone())).children(base)
             .children(self.words().into_iter().map(|g| div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center().children(g)))
+            .children(self.facts.iter().map(|g| div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center()
+                .children(g.iter().map(|l| lit(l.iter().map(|p| p.0.as_str()).collect(), div().w_full().flex().flex_wrap().justify_center()).children(l.iter().map(|(t, ink)| div().max_w_full().text_color(*ink).child(whole(t))))))))
+            .children(self.price.as_ref().map(|p| div().w_full().mt(px(6.)).child(p.draw())))
     }
 }

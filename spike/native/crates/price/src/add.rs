@@ -4,10 +4,11 @@
 
 use crate::actions::runes;
 use crate::filters::types::*;
+use crate::suggest::key;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use woke_core::data::{FromAreaMods, Namespace, Stat, StatGroupResolver, StatOrGroup};
 use woke_core::{GameData, ParsedItem};
 use AddedModKind::*;
@@ -49,7 +50,7 @@ impl Entry {
 /// Every stat that can be added. Reads the whole stat file: made once, on the
 /// first letter typed.
 #[derive(Debug, Default)]
-pub struct Index { entries: Vec<Entry> }
+pub struct Index { entries: Vec<Entry>, by_key: OnceLock<HashMap<String, usize>> }
 
 impl Index {
     /// `map`: only what a map can roll.
@@ -77,7 +78,7 @@ impl Index {
             at.insert(stat.ref_.clone(), entries.len());
             entries.push(Entry { stat_ref: stat.ref_, hay, ids });
         }
-        Index { entries }
+        Index { entries, by_key: OnceLock::new() }
     }
 }
 
@@ -124,6 +125,10 @@ pub struct Hit {
     pub unusual: bool,
 }
 
+impl Hit {
+    pub(crate) fn of(at: usize, kind: AddedModKind) -> Hit { Hit { at, kind, rune: None, unusual: false } }
+}
+
 fn words(query: &str) -> Vec<String> {
     query.to_lowercase().split(|c: char| c.is_whitespace() || "#%+".contains(c)).filter(|w| !w.is_empty()).map(str::to_owned).collect()
 }
@@ -144,10 +149,20 @@ fn utf16(s: &str) -> usize { s.encode_utf16().count() }
 
 impl Index {
     pub fn entry(&self, hit: &Hit) -> &Entry { &self.entries[hit.at] }
+    pub(crate) fn stat_ref(&self, at: usize) -> &str { &self.entries[at].stat_ref }
+    /// Every wording (`suggest::key`) of a stat with an explicit version, to its place.
+    pub(crate) fn explicit_by_key(&self) -> &HashMap<String, usize> {
+        self.by_key.get_or_init(|| {
+            let explicit = || self.entries.iter().enumerate().filter(|(_, e)| !e.ids(Explicit).is_empty());
+            let mut out: HashMap<String, usize> = explicit().map(|(i, e)| (key(&e.stat_ref), i)).collect();
+            for (i, e) in explicit() { for line in e.hay.split('\n') { out.entry(key(line)).or_insert(i); } }
+            out
+        })
+    }
 
     /// Every typed word must be in the stat's text. Words at a word's start
     /// first, then totals, then the shorter text. `only`: one kind.
-    pub fn search(&self, query: &str, only: Option<AddedModKind>, gear: &Gear) -> Vec<Hit> {
+    pub fn search(&self, query: &str, only: Option<AddedModKind>, gear: &Gear, build: &[String]) -> Vec<Hit> {
         let ws = words(query);
         if ws.is_empty() { return vec![] }
         let mut out = if matches!(only, None | Some(Rune)) { self.runes_named(&ws, gear) } else { vec![] };
@@ -161,7 +176,9 @@ impl Index {
         let reach = |e: &Entry| e.ids.iter().filter(|i| !i.is_empty()).count().min(2);
         hits.sort_by(|(a, sa), (b, sb)| {
             let (a, b) = (&self.entries[*a], &self.entries[*b]);
-            sa.cmp(sb).then(lead(a).cmp(&lead(b))).then(reach(b).cmp(&reach(a)))
+            // Your build's stats before all others, where the words start its words.
+            let mine = |e: &Entry, s: usize| s != 0 || !build.contains(&e.stat_ref);
+            mine(a, *sa).cmp(&mine(b, *sb)).then(sa.cmp(sb)).then(lead(a).cmp(&lead(b))).then(reach(b).cmp(&reach(a)))
                 .then_with(|| utf16(&a.stat_ref).cmp(&utf16(&b.stat_ref))).then_with(|| locale_cmp(&a.stat_ref, &b.stat_ref))
         });
         let mut last = Vec::new();

@@ -10,6 +10,7 @@ pub mod odd;
 pub mod saved_search;
 pub mod gem;
 pub mod maps;
+pub mod suggest;
 pub mod tables;
 pub mod temple;
 pub mod trade;

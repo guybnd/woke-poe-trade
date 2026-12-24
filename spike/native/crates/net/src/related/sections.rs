@@ -462,14 +462,6 @@ impl Ask<'_> {
         Some(Section { note, ..Section::new("gem-kinds", format!("{base}, transfigured"), kinds) })
     }
 
-    fn uniques_on(&self, base: &str) -> Vec<String> {
-        let mut out: Vec<String> = vec![];
-        let needle = format!("\"unique\":{{\"base\":{}", serde_json::Value::from(base));
-        for u in self.data.items(&needle, &[]) {
-            if u.namespace == Namespace::Unique && u.unique.as_ref().is_some_and(|x| x.base == base) && !out.contains(&u.ref_name) { out.push(u.ref_name) }
-        }
-        out
-    }
 
     /// The uniques a gear base can be. A clean normal one is what an Orb of
     /// Chance works on: only those that drop at random on it, and how rare each is.
@@ -486,7 +478,7 @@ impl Ask<'_> {
         let chance = normal && !item.is_corrupted && !item.is_mirrored && !poe2;
         let base = &item.info.ref_name;
         let mut rows = vec![];
-        for name in self.uniques_on(base) {
+        for name in uniques_on(self.data, base) {
             // A Heist replica never drops as the base.
             if name.starts_with("Replica ") || (chance && unique::chance(&name, self.tips.drop_of(&name)).is_err()) { continue }
             let all = self.data.items_by_ref(Namespace::Unique, &name).unwrap_or_default();
@@ -662,7 +654,7 @@ impl Ask<'_> {
         let own = *self.tips.tiers.get(name).filter(|_| item.rarity == Some(ItemRarity::Unique))?;
         let word = ["extremely rare", "very rare", "very rare", "rare", "uncommon", "common"].get(own as usize).copied().unwrap_or("unknown");
         let on_base = item.info.unique.as_ref().and_then(|u| {
-            let on = self.uniques_on(&u.base);
+            let on = uniques_on(self.data, &u.base);
             rank_on_base(own, &u.base, on.iter().filter(|n| *n != name).filter_map(|n| self.tips.tiers.get(n)).copied().collect(), on.contains(name))
         });
         Some(DropTier { tier: own, word, on_base, foulborn: item.is_foulborn })
@@ -800,6 +792,16 @@ fn explicit_id(data: &GameData, text: &str, category: Option<&ItemCategory>) -> 
         let stats = own.map_or_else(|| found.into_stats(), |s| vec![s]);
         stats.iter().filter(|s| s.matcher(text).is_some()).find_map(|s| s.trade.ids.get("explicit")?.first().cloned())
     })
+}
+
+/// The uniques on a base. Reads the whole list.
+pub fn uniques_on(data: &GameData, base: &str) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    let needle = format!("\"unique\":{{\"base\":{}", serde_json::Value::from(base));
+    for u in data.items(&needle, &[]) {
+        if u.namespace == Namespace::Unique && u.unique.as_ref().is_some_and(|x| x.base == base) && !out.contains(&u.ref_name) { out.push(u.ref_name) }
+    }
+    out
 }
 
 /// The trade site's page for one Foulborn kind of a unique. A mod the stat

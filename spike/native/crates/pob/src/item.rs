@@ -107,6 +107,49 @@ fn tagged(line: &str) -> (Vec<&str>, String) {
     (tags, out + rest)
 }
 
+impl Item {
+    /// As the game's own advanced copy, for the price check to read (item-text.ts).
+    pub fn game_text(&self) -> String {
+        re!(COLOUR, r"\^x[0-9a-fA-F]{6}|\^[0-9]");
+        re!(NOTE, r"\s*\([^)]*\)$");
+        let rarity = match self.rarity.as_str() { "MAGIC" => "Magic", "RARE" => "Rare", "UNIQUE" | "RELIC" => "Unique", _ => "Normal" };
+        // The parser only needs the label; the category comes from the base.
+        let mut head = vec!["Item Class: Build item".to_string(), format!("Rarity: {rarity}"), COLOUR.replace_all(&self.name, "").into_owned()];
+        if !self.base.is_empty() { head.push(NOTE.replace(&self.base, "").into_owned()) }
+        let [quality, _, armour, evasion, shield, ward, spirit, level, _] = self.numbers.0;
+        let told = |name: &str, n: Option<f64>, end: &str| n.filter(|n| *n != 0.).map(|n| format!("{name}{n}{end}"));
+        let props = [told("Quality: +", quality, "% (augmented)"), told("Armour: ", armour, ""), told("Evasion Rating: ", evasion, ""),
+            told("Energy Shield: ", shield, ""), told("Ward: ", ward, ""), told("Spirit: ", spirit, "")].into_iter().flatten().collect();
+        // PoB lists all of these with the implicits, and may not mark an anoint.
+        let (mut runes, mut enchants, mut skills, mut implicits) = (vec![], vec![], vec![], vec![]);
+        for (i, line) in self.implicits.iter().enumerate() {
+            match self.implicit_kinds.as_ref().and_then(|k| k.get(i)).copied() {
+                Some("rune") => runes.push(format!("{line} (rune)")),
+                Some("crafted" | "enchant") => enchants.push(format!("{line} (enchant)")),
+                _ if line.starts_with("Allocates ") => enchants.push(format!("{line} (enchant)")),
+                _ if line.starts_with("Grants Skill: ") => skills.push(line.clone()),
+                _ => implicits.push(line.clone()),
+            }
+        }
+        if !implicits.is_empty() { implicits.insert(0, "{ Implicit Modifier }".into()) }
+        // A heading on every line: lines under one are read as one mod. PoB doesn't say which side one is on.
+        let mods = self.mods.iter().enumerate().flat_map(|(i, line)| {
+            let heading = match self.mod_kinds.as_ref().and_then(|k| k.get(i)).copied() {
+                Some("crafted") => "{ Master Crafted Modifier }",
+                Some("fractured") => "{ Fractured Modifier }",
+                _ => "{ Unique Modifier }",
+            };
+            [heading.into(), line.clone()]
+        }).collect();
+        let on = |is: bool, word: &str| if is { vec![word.to_string()] } else { vec![] };
+        let sections = [head, props, if self.sockets.is_empty() { vec![] } else { vec![format!("Sockets: {} ", self.sockets)] }, told("Item Level: ", level, "").into_iter().collect(),
+            runes, enchants, skills, implicits, mods, self.influences.iter().map(|n| format!("{n} Item")).collect(),
+            on(self.sanctified, "Sanctified"), on(self.corrupted, if self.twice_corrupted { "Twice Corrupted" } else { "Corrupted" }), on(self.mirrored, "Mirrored")];
+        let all: Vec<String> = sections.into_iter().filter(|s| !s.is_empty()).map(|s| s.join("\n")).collect();
+        all.join("\n--------\n") + "\n"
+    }
+}
+
 /// `ranges`: PoB's <ModRange> elements, by the mod line's place in the item.
 pub fn read(text: &str, ranges: &[(f64, f64)]) -> Item {
     let text = entities(text);

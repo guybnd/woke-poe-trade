@@ -15,7 +15,7 @@ use woke_net::prices::{book::PriceBook, search::{Group, Names}, units::{PriceUni
 use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::theme::*;
-use woke_ui::widgets::{picture, picture_or, tip};
+use woke_ui::widgets::{Act, picture, picture_or, tip, tip_acts};
 
 mod launcher;
 mod menus;
@@ -78,6 +78,8 @@ pub struct Dock {
     cells: Rc<RefCell<Vec<Bounds<Pixels>>>>,
     popup: Option<(Popup, Point<Pixels>)>,
     popup_size: Rc<Cell<Size<Pixels>>>,
+    /// Where the open one was drawn.
+    popup_spot: Rc<Cell<Bounds<Pixels>>>,
     tip: Option<Tip>,
     over: bool,
     drag: Option<Drag>,
@@ -251,7 +253,7 @@ impl Dock {
         });
         let on_name = cx.subscribe_in(&name, window, |this: &mut Dock, _, e: &FieldEvent, _, cx| if matches!(e, FieldEvent::Submit) { this.rename(cx) });
         Dock {
-            settings, rail: Rc::default(), cells: Rc::default(), popup: None, popup_size: Rc::default(), tip: None, over: false, drag: None, dragged: false,
+            settings, rail: Rc::default(), cells: Rc::default(), popup: None, popup_size: Rc::default(), popup_spot: Rc::default(), tip: None, over: false, drag: None, dragged: false,
             reshape: None, find, name, renaming: false, lit: None, lit_news: None, undo: None, _undo: None, scroll: ScrollHandle::new(), _fields: [on_find, on_name],
             book: None, items: None, names: None, _names: None, priced: vec![], looks: None, marks: Rc::default(), carded: false, folded: false, labelled: false, quiet: false,
         }
@@ -267,6 +269,8 @@ impl Dock {
     }
     pub fn stands_right(&self, window: &Window) -> bool { self.on_right(window.viewport_size()) }
     pub fn has_popup(&self) -> bool { self.popup.is_some() }
+    /// The browser window of the other tools stays out of its way.
+    pub fn popup_at(&self) -> Option<Bounds<Pixels>> { self.popup.map(|_| self.popup_spot.get()).filter(|b| b.size.width > px(0.)) }
     pub fn close_popup(&mut self, cx: &mut Context<Self>) { self.popup = None; self.renaming = false; cx.notify() }
     /// For pictures: a pop-up as a click opens it.
     pub fn show(&mut self, popup: Popup, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) { self.open_popup(popup, at, window, cx) }
@@ -548,6 +552,7 @@ impl Dock {
         row.push(div().id("grip").flex_none().flex().items_center().justify_center().text_color(FAINT).hover(|s| s.text_color(DIM)).cursor_move()
             .map(|d| if flat { d.w(px(14. * z)).h(px(32. * z)) } else { d.w(px(34. * z)).h(px(14. * z)) })
             .on_mouse_down(MouseButton::Right, cx.listener(|this, _, w, cx| { cx.stop_propagation(); this.open_popup(Popup::Layout, Point::default(), w, cx) }))
+            .tooltip(tip_acts("Toolbar", Act::read("drag:Move|right:Layout and size"), None))
             .child(icon(if flat { '\u{f7a5}' } else { '\u{f7a4}' }, px(11. * z))).into_any_element());
 
         let (bounds, me) = (self.rail.clone(), cx.entity().downgrade());

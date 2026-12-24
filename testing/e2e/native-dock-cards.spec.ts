@@ -3,6 +3,7 @@
 import type { Page } from '@playwright/test'
 import { test, expect, fixtureText } from './harness'
 import type { FakeApp } from '../fake-host/app'
+import { enter, poe2League, routePoe2 } from './poe2-world'
 
 const DECKS = 'stacked-decks'
 let tick = 6725546
@@ -46,3 +47,95 @@ test('a price typed in a card: Escape leaves it alone, Enter keeps it', async ({
   await type('Enter')
   await expect(price).not.toHaveText(before!)
 })
+
+// ---- The mouse in a card, both games ----
+
+interface Said {
+  heldHeard: number
+  icons: Array<{ id: string, held?: string | null, card?: { h: number, parts: Part[] }, menu?: Array<{ label: string }> }>
+  menu?: { id: string, card: { parts: Part[] } } | null
+  tip?: { id: string, n: number, held?: true, card: { parts: Part[] }, words?: Array<{ r: number[], card: { parts: Part[] } }> } | null
+}
+const GAMES = {
+  poe1: { area: 'MapWorldsShapersRealm', name: "The Shaper's Realm", level: 84, form: /Shaper/ },
+  poe2: { area: 'Abyss_Pinnacle', name: 'The Well of Souls', level: 79, form: /Kulemak/ }
+}
+const BOSS = 'boss-runs'
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: right-click, Alt and Log a kill from a card`, async ({ overlay, fakeApp, page }) => {
+    await native(page)
+    if (game === 'poe2') await routePoe2(overlay)
+    else {
+      const dense = JSON.parse(fixtureText('http/poe.ninja/poe1/api/economy/current/dense/overviews.json'))
+      await page.route('**/poe.ninja/poe1/api/economy/current/dense/overviews*', route => route.fulfill({ json: dense }))
+    }
+    await overlay.boot({ game, patch: game === 'poe2' ? poe2League : undefined, widgets: [{ wmType: 'woke-boss-runs' }] })
+    const at = GAMES[game]
+    await overlay.log([
+      `2026/12/24 10:00:00 ${tick++} 1186a8a3 [DEBUG Client 4567] Generating level ${at.level} area "${at.area}" with seed 99`,
+      game === 'poe2' ? `2026/12/24 10:00:01 ${tick++} 1186a8a3 [INFO Client 4567] [SCENE] Set Source [${at.name}]` : `2026/12/24 10:00:01 ${tick++} 1186a8a3 [INFO Client 4567] : You have entered ${at.name}.`
+    ])
+    const said = () => fakeApp.received.filter(e => e.name === 'OVERLAY->MAIN::woke-dock').at(-1)?.payload as unknown as Said | undefined
+    const icon = () => said()?.icons.find(i => i.id === BOSS)
+    const say = (what: object) => { fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::woke-dock', payload: { id: BOSS, ...what } } as never) }
+    const words = (parts: Part[] | undefined) => (parts ?? []).map(p => p.t ?? '').join(' ')
+
+    // Held by its key, as the app has it: the page's card is held too.
+    await expect.poll(() => { say({ do: 'open', on: true }); return icon()?.card?.parts.some(p => p.k === 'hit') ?? false }, { timeout: 15_000 }).toBe(true)
+    say({ do: 'held', arg: 'key', n: 1 })
+    await expect.poll(() => [said()?.heldHeard, icon()?.held]).toEqual([1, 'key'])
+
+    // A drop's right-click: its own menu, off this screen.
+    const row = page.locator(`[data-native-card="${BOSS}"] [data-item-tip]`).first()
+    const drop = (await row.textContent())!.trim()
+    const text = () => icon()!.card!.parts.find(p => p.t === drop)!
+    const right = () => { const [x, y] = text().r; say({ do: 'right', at: [500, 400, x + 4, y + 4] }) }
+    right()
+    await expect.poll(() => said()?.menu?.id).toBe(BOSS)
+    expect(words(said()!.menu!.card.parts)).toMatch(/Copy/)
+    const box = await page.locator('[data-layer-menu]').boundingBox()
+    expect(box!.x + box!.width <= 0 || box!.x >= 1280 || box!.y >= 720 || box!.y + box!.height <= 0, JSON.stringify(box)).toBe(true)
+    say({ do: 'menu-shut' })
+    await expect.poll(() => said()?.menu ?? null).toBe(null)
+    await expect(page.locator('[data-layer-menu]')).toHaveCount(0)
+
+    // The mouse on it: its tooltip. Alt keeps it there while the mouse goes on.
+    const hit = icon()!.card!.parts.find(p => { const t = text().r; return p.k === 'hit' && p.r[0] <= t[0] + 2 && p.r[0] + p.r[2] >= t[0] + 2 && p.r[1] <= t[1] + 4 && p.r[1] + p.r[3] >= t[1] + 4 })!
+    await overlay.pressHotkey(overlay.config!.overlayKey)
+    say({ do: 'hover', arg: String(hit.n) })
+    await expect.poll(() => said()?.tip?.n, { timeout: 15_000 }).toBe(hit.n)
+    say({ do: 'alt', on: true })
+    await expect.poll(() => said()?.tip?.held).toBe(true)
+    say({ do: 'hover' })
+    await page.waitForTimeout(400)
+    expect(said()?.tip).toMatchObject({ n: hit.n, held: true })
+    say({ do: 'alt', on: false })
+    await expect.poll(() => said()?.tip?.held ?? null).toBe(null)
+
+    // Its menu's Log a kill opens the window on the form.
+    say({ do: 'menu', arg: 'Log a kill' })
+    const panel = overlay.widget('woke-boss-runs')
+    await expect(panel.getByText('Tick what this kill dropped.')).toBeVisible()
+    await expect(panel).toContainText(at.form)
+    await expect(panel.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
+  })
+}
+
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the campaign card held by a click has its buttons`, async ({ overlay, fakeApp, page }) => {
+    await native(page)
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.boot({ game, patch: game === 'poe2' ? poe2League : undefined, widgets: [{ wmType: 'woke-campaign', wmWants: 'show' }], overlayActive: true })
+    if (game === 'poe2') await overlay.log([...enter('G1_1', 'The Riverbank', 1), ...enter('G1_2', 'Clearfell', 2, 7)])
+    else await overlay.replayLog('client-logs/campaign-act1.txt')
+    const icon = () => (fakeApp.received.filter(e => e.name === 'OVERLAY->MAIN::woke-dock').at(-1)?.payload as unknown as Said | undefined)?.icons.find(i => i.id === 'campaign')
+    const say = (what: object) => { fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::woke-dock', payload: { id: 'campaign', ...what } } as never) }
+    const texts = () => (icon()?.card?.parts ?? []).map(p => p.t ?? p.tip ?? '').join(' | ')
+    await expect.poll(() => { say({ do: 'open', on: true }); return icon()?.card?.parts.some(p => p.k === 'wheel') ?? false }, { timeout: 20_000 }).toBe(true)
+    expect(texts()).not.toContain('Step done')
+    say({ do: 'held', arg: 'click', n: 1 })
+    await expect.poll(texts).toContain('Step done')
+    say({ do: 'held', arg: '', n: 2 })
+    await expect.poll(texts).not.toContain('Step done')
+  })
+}
