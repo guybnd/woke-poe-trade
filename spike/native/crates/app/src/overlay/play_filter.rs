@@ -3,8 +3,7 @@
 use super::Overlay;
 use gpui::{Context, Entity, Window};
 use serde_json::{Value, json};
-use woke_filter_ui::{Filter, nav::{Gear, Loot, Tab}};
-use woke_loot::cats::Kind;
+use woke_filter_ui::{Filter, nav::Tab};
 
 fn state(f: &Filter) -> Value {
     let (auto, level) = (f.auto(), f.level());
@@ -51,19 +50,6 @@ impl Overlay {
             _ => {}
         });
         if edit { self.open_loot_at(None, window, cx) }
-    }
-    /// What's new's Show me: the editor, at what the line is about (goto-targets.ts `NEWS_SPOTS`).
-    pub(super) fn show_filter_news(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_loot_at(None, window, cx);
-        let Some(nav) = self.loot.as_ref().map(|e| e.read(cx).nav().clone()) else { return };
-        nav.update(cx, |n, cx| match id {
-            "loot-base-extra-score" => { n.pick_gear(Gear::Ranks, cx); n.go(Tab::Gear, None, cx) }
-            "loot-chancing-bases" => n.go(Tab::Loot, Some(Loot::Chancing), cx),
-            "loot-exceptional-rows" => n.go(Tab::Loot, Some(Loot::Priced(Kind::Uniques)), cx),
-            "loot-always-show-pin" => n.open_item(Kind::Currency, "Regal Orb".into(), cx),
-            "loot-filter-price-review" | "loot-filter-price-log" | "loot-filter-price-apply-now" => n.go(Tab::Prices, None, cx),
-            _ => {}
-        });
     }
     /// The editor's tab a notice is about, by its name.
     fn filter_tab(&mut self, name: &str, cx: &mut Context<Self>) {

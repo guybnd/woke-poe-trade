@@ -198,8 +198,6 @@ impl Play {
     pub fn settings(&mut self, cx: &mut Context<Self>) { self.with(cx, Core::look_again) }
     pub fn prices(&mut self, book: Option<Arc<PriceBook>>, league: &str, cx: &mut Context<Self>) { self.with(cx, |c| { c.world.league = league.into(); c.set_prices(book) }) }
     pub fn tell(&mut self, id: Id, what: &str, value: &Value, cx: &mut Context<Self>) { self.with(cx, |c| c.tell(id, what, value)) }
-    /// The kind of window a line of What's new is about.
-    pub fn news_kind(&self, id: &str) -> Option<&'static str> { let f = self.core.world.facts; f.news.iter().chain(&f.worth).find(|n| n.id == id).map(|n| n.wm_type.as_str()) }
     pub fn from_page(&mut self, icons: Value, cx: &mut Context<Self>) {
         if icons == self.page { return }
         self.with(cx, |c| c.from_page(&icons));
