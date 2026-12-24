@@ -44,7 +44,7 @@ fn hsv([b, g, r]: [u8; 3]) -> (f64, f64, f64) {
 
 /// What each pixel is, with running counts by column and row: the search for
 /// the boxes asks about the same lines thousands of times.
-struct Px<'a> { img: &'a Image, w: i32, h: i32, gold: Vec<bool>, dark: Vec<bool>, ink: Vec<bool>, ink_col: Vec<i32>, gold_col: Vec<i32>, gold_row: Vec<i32> }
+struct Px<'a> { img: &'a Image, w: i32, h: i32, dark: Vec<bool>, ink: Vec<bool>, ink_col: Vec<i32>, gold_col: Vec<i32>, gold_row: Vec<i32> }
 impl Px<'_> {
     fn of(img: &Image) -> Px<'_> {
         let (w, h) = (img.w, img.h);
@@ -64,7 +64,7 @@ impl Px<'_> {
         };
         let mut gold_row = Vec::with_capacity(((w + 1) * h) as usize);
         for row in gold.chunks_exact(w as usize) { let mut n = 0; gold_row.push(0); gold_row.extend(row.iter().map(|g| { n += *g as i32; n })) }
-        Px { img, w, h, ink_col: by_col(&ink), gold_col: by_col(&gold), gold_row, gold, dark, ink }
+        Px { img, w, h, ink_col: by_col(&ink), gold_col: by_col(&gold), gold_row, dark, ink }
     }
     fn has(&self, on: &[bool], x: i32, y: i32) -> bool { x >= 0 && x < self.w && y >= 0 && y < self.h && on[(y * self.w + x) as usize] }
     fn column(&self, of: &[i32], x: i32, y0: i32, y1: i32) -> i32 {
