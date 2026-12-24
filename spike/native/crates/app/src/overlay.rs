@@ -771,6 +771,14 @@ impl Overlay {
         platform::send(Cmd::OpenOverlay);
         cx.notify();
     }
+    /// About the login: it waits for a check that is up, and isn't said once it's no longer so.
+    fn note_when_free(&mut self, text: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.open.as_ref().is_some_and(|o| !matches!(o.shown, Shown::Note(_) | Shown::Ready)) { return self.note(text, window, cx) }
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let _ = this.update_in(cx, |this, w, cx| if crate::web::still_so(text) { this.note_when_free(text, w, cx) });
+        }).detach();
+    }
     fn note(&mut self, text: impl Into<gpui::SharedString>, window: &mut Window, cx: &mut Context<Self>) {
         // A newer note takes the place of the last.
         if self.open.as_ref().is_some_and(|o| !matches!(o.shown, Shown::Note(_) | Shown::Ready)) { return }
@@ -1496,7 +1504,7 @@ pub fn run(args: &[String]) {
             let web = cx.new(Web::new);
             let _web = cx.subscribe_in(&web, window, |this: &mut Overlay, _, e: &WebEvent, w, cx| match e {
                 WebEvent::SignIn(how) => this.signed_in(*how, cx),
-                WebEvent::Expired(words) => { this.say(words.to_string()); this.note(*words, w, cx) }
+                WebEvent::Note(words) => { this.say(words.to_string()); this.note_when_free(words, w, cx) }
                 WebEvent::Log(line) => this.say(line.clone()),
             });
             let tools = cx.new(|cx| Tools::new(settings.clone(), host.clone(), cx));
