@@ -432,7 +432,7 @@ fn a_player_who_was_here_already_gets_what_is_missing() {
         from.put(at, theirs.to_string());
         kept.put(at, mine.to_string());
     };
-    kept.put("apt-data/config.json", "{\"widgets\":[],\"mine\":1}");
+    kept.put("apt-data/config.json", "{\"configVersion\":18,\"widgets\":[],\"mine\":1}");
     kept.put("loot/poe1/settings.json", "{\"mine\":5}");
     for g in ["", "-poe2"] {
         both(&format!("woke-trades{g}/L.json"), json!([{ "id": "a", "at": 1 }, { "id": "b", "at": 3, "chaos": 9 }, { "id": "d", "at": 5 }]), json!([{ "id": "b", "at": 3, "chaos": 1 }, { "id": "c", "at": 4 }]));
@@ -515,7 +515,7 @@ fn a_locked_file_is_tried_at_three_starts() {
     use std::os::unix::fs::PermissionsExt;
     let (from, _) = player("held");
     let kept = Folder::new("held-kept");
-    kept.put("apt-data/config.json", "{\"widgets\":[]}");
+    kept.put("apt-data/config.json", "{\"configVersion\":18,\"widgets\":[]}");
     std::fs::set_permissions(from.0.join("woke-trades/one.json"), std::fs::Permissions::from_mode(0)).unwrap();
     for _ in 0..3 {
         assert_eq!(catch_up::once(&kept.0, || Some(from.0.clone())).unwrap().left, ["woke-trades/one.json"]);
@@ -533,4 +533,238 @@ fn a_reader_kept_on_by_hand_stays_on() {
     import::run(&from.0, &kept.0).unwrap();
     let p = kept.json("apt-data/woke-app.json");
     assert_eq!((&p["stashReader"], &p["stashSignedIn"], kept.0.join("personal.flag").exists()), (&json!(true), &json!(false), false));
+}
+
+// ---- a player with settings in both apps ----
+
+/// What a player had when native first took it over, in both games.
+fn shared() -> Value {
+    let mut v = woke_settings::Book::of(Game::Poe1).default.clone();
+    v["woke"] = json!({ "setupDone": true, "version": 5, "off": [], "seenNews": ["a"], "poe2": { "leagueId": "Two" }, "dock": { "x": 50, "y": 92, "centred": true, "vertical": false, "peeks": true, "noPeek": [], "hidden": [] } });
+    let w = v["widgets"].as_array_mut().unwrap();
+    w[0]["pinned"] = json!([6, 20]);
+    let own = |id: i64, kind: &str, rest: Value| {
+        let mut w = json!({ "wmId": id, "wmType": kind, "wmTitle": "", "wmWants": "hide", "wmZorder": null, "wmFlags": [], "anchor": { "pos": "tl", "x": 1, "y": 1 } });
+        w.as_object_mut().unwrap().extend(rest.as_object().unwrap().clone());
+        w
+    };
+    w.push(own(20, "woke-trade-searches", json!({ "entries": [{ "id": 1, "name": "Ring", "url": "u1", "category": "A", "openCount": 1 }], "folders": [{ "name": "A" }], "poe2": { "entries": [{ "id": 1, "name": "Bow", "url": "p1" }] } })));
+    w.push(own(21, "woke-campaign", json!({ "zoneNotes": [{ "id": 1, "zone": "The Coast", "text": "left" }], "actNotes": { "1": "one" }, "charName": "" })));
+    w.push(own(22, "woke-map-mods", json!({ "hotkey": "Alt + W", "activeProfile": 1, "profiles": [{ "id": 1, "name": "Main", "ratings": { "x": "good" } }], "farmTemplates": [], "poe2": { "waystone": { "ratings": { "w": "good" } } } })));
+    w.push(own(23, "woke-pob-builds", json!({ "buildsDir": "", "pinned": ["a.xml"], "activeBuild": "a.xml", "myNotes": { "a.xml": "mine" }, "byGame": { "poe2": { "pinned": ["two.xml"], "myNotes": {} } } })));
+    w.push(own(24, "woke-market", json!({ "watchlist": [{ "type": "Currency", "name": "Mirror", "variant": "", "aboveDiv": 5 }], "poe2": { "watchlist": [] } })));
+    v
+}
+fn window<'a>(v: &'a mut Value, kind: &str) -> &'a mut Value {
+    v["widgets"].as_array_mut().unwrap().iter_mut().find(|w| w["wmType"] == kind).unwrap()
+}
+fn push(list: &mut Value, e: Value) {
+    list.as_array_mut().unwrap().push(e);
+}
+
+/// Changes in today's app since, in native since, and what must come of both.
+fn two_ways() -> (Value, Value) {
+    let (mut today, mut native) = (shared(), shared());
+    today["fontSize"] = 18.into();
+    today["overlayKey"] = "Ctrl + F1".into();
+    today["accountName"] = "Made#1".into();
+    today["logKeys"] = true.into();
+    push(&mut today["commands"], json!({ "text": "/dnd", "hotkey": "F7", "send": true }));
+    push(&mut today["commands"], json!({ "text": "/remaining", "hotkey": "F8", "send": true }));
+    today["woke"]["seenNews"] = json!(["a", "b"]);
+    today["woke"]["poe2"]["leagueId"] = "Newer".into();
+    let w = window(&mut today, "woke-trade-searches");
+    push(&mut w["entries"], json!({ "id": 2, "name": "Amulet", "url": "u2", "category": "B", "hotkeyOverlay": "F6" }));
+    w["entries"][0]["openCount"] = 9.into();
+    push(&mut w["folders"], json!({ "name": "B" }));
+    push(&mut w["poe2"]["entries"], json!({ "id": 2, "name": "Staff", "url": "p2" }));
+    let w = window(&mut today, "woke-campaign");
+    push(&mut w["zoneNotes"], json!({ "id": 2, "zone": "The Ledge", "text": "up" }));
+    w["actNotes"] = json!({ "1": "one more", "2": "two" });
+    let w = window(&mut today, "woke-map-mods");
+    push(&mut w["profiles"], json!({ "id": 2, "name": "Boss", "ratings": {} }));
+    w["activeProfile"] = 2.into();
+    w["profiles"][0]["ratings"]["y"] = "deadly".into();
+    w["poe2"]["waystone"]["ratings"]["v"] = "warn".into();
+    push(&mut w["farmTemplates"], json!({ "id": "t1", "name": "Farm" }));
+    // PoE 2 ran last there: its builds are on top.
+    let w = window(&mut today, "woke-pob-builds");
+    w["fieldsGame"] = "poe2".into();
+    w["pinned"] = json!(["two.xml", "three.xml"]);
+    w["myNotes"] = json!({ "two.xml": "note 2" });
+    w.as_object_mut().unwrap().remove("activeBuild");
+    w["byGame"] = json!({ "poe1": { "buildsDir": "", "pinned": ["a.xml", "b.xml"], "activeBuild": "a.xml", "myNotes": { "a.xml": "mine", "b.xml": "new" } } });
+    let w = window(&mut today, "woke-market");
+    push(&mut w["watchlist"], json!({ "type": "Currency", "name": "Hinekora", "variant": "" }));
+    push(&mut w["poe2"]["watchlist"], json!({ "type": "Currency", "name": "Divine", "variant": "" }));
+    push(&mut window(&mut today, "woke-regex-library")["entries"], json!({ "id": 50, "name": "Mine", "text": "x|y", "hotkey": null }));
+    // A tool opened there only, by a number that is another one's here.
+    push(&mut today["widgets"], json!({ "wmId": 30, "wmType": "woke-atlas-strategies", "wmWants": "hide", "wmZorder": null, "wmFlags": [], "strategies": [{ "id": 1, "name": "Harvest" }] }));
+    push(&mut today["widgets"][0]["pinned"], 30.into());
+    today["widgets"][0]["labels"] = json!({ "30": "My atlas" });
+
+    native["fontSize"] = 20.into();
+    push(&mut native["commands"], json!({ "text": "/afk", "hotkey": "F8", "send": true }));
+    native["woke"]["dock"]["x"] = 10.into();
+    push(&mut native["widgets"], json!({ "wmId": 30, "wmType": "woke-disenchant", "wmWants": "hide", "wmZorder": null, "wmFlags": [], "bought": { "L": ["a"] } }));
+    let w = window(&mut native, "woke-trade-searches");
+    // The same number as the amulet above.
+    push(&mut w["entries"], json!({ "id": 2, "name": "Belt", "url": "u9", "hotkeyOverlay": "F6" }));
+    let w = window(&mut native, "woke-map-mods");
+    push(&mut w["profiles"], json!({ "id": 2, "name": "Speed", "ratings": { "z": "good" } }));
+    window(&mut native, "woke-campaign")["actNotes"]["1"] = "one, here".into();
+    // A new player's own regex, taken out here.
+    window(&mut native, "woke-regex-library")["entries"].as_array_mut().unwrap().remove(0);
+    (today, native)
+}
+
+/// Everything in `was` is still in `now`; lists may be longer.
+fn holds(was: &Value, now: &Value, at: &str) {
+    match (was, now) {
+        (Value::Object(a), Value::Object(b)) => a.iter().for_each(|(k, v)| holds(v, b.get(k).unwrap_or(&Value::Null), &format!("{at}.{k}"))),
+        (Value::Array(a), Value::Array(b)) => a.iter().enumerate().for_each(|(i, v)| holds(v, b.get(i).unwrap_or(&Value::Null), &format!("{at}[{i}]"))),
+        _ => assert_eq!(was, now, "{at}"),
+    }
+}
+
+#[test]
+fn settings_of_both_apps_become_one() {
+    let (today, native) = two_ways();
+    let (now, said) = woke_setup::join::join(&native, &today, false);
+    // Only what was as a new player has it may be another now.
+    let mut firm = native.clone();
+    for k in ["overlayKey", "accountName"] {
+        firm.as_object_mut().unwrap().remove(k);
+    }
+    holds(&firm, &now, "");
+    assert_eq!((&now["overlayKey"], &now["accountName"], &now["fontSize"], &now["logKeys"], &now["woke"]["dock"]["x"]), (&json!("Ctrl + F1"), &json!("Made#1"), &json!(20), &json!(false), &json!(10)));
+    // A key that is in use here is left out of what comes in.
+    let command = |t: &str| now["commands"].as_array().unwrap().iter().find(|c| c["text"] == t).unwrap()["hotkey"].clone();
+    assert_eq!((command("/afk"), command("/dnd"), command("/remaining")), (json!("F8"), json!("F7"), json!(null)));
+    let get = |kind: &str| now["widgets"].as_array().unwrap().iter().find(|w| w["wmType"] == kind).unwrap();
+    let list = |v: &Value, what: &str| v.as_array().unwrap().iter().map(|e| format!("{} {}", e["id"], e[what].as_str().unwrap())).collect::<Vec<_>>();
+    let w = get("woke-trade-searches");
+    assert_eq!((list(&w["entries"], "name"), &w["entries"][2]["hotkeyOverlay"]), (vec!["1 Ring".into(), "2 Belt".into(), "3 Amulet".into()], &json!(null)));
+    assert_eq!((list(&w["poe2"]["entries"], "name"), w["folders"].as_array().unwrap().len()), (vec!["1 Bow".into(), "2 Staff".into()], 2));
+    let w = get("woke-campaign");
+    assert_eq!((list(&w["zoneNotes"], "zone"), &w["actNotes"]), (vec!["1 The Coast".into(), "2 The Ledge".into()], &json!({ "1": "one, here", "2": "two" })));
+    let w = get("woke-map-mods");
+    assert_eq!((list(&w["profiles"], "name"), &w["profiles"][0]["ratings"], &w["activeProfile"]), (vec!["1 Main".into(), "2 Speed".into(), "3 Boss".into()], &json!({ "x": "good", "y": "deadly" }), &json!(1)));
+    assert_eq!((&w["poe2"]["waystone"]["ratings"], w["farmTemplates"].as_array().unwrap().len()), (&json!({ "w": "good", "v": "warn" }), 1));
+    let w = get("woke-pob-builds");
+    assert_eq!((&w["pinned"], &w["myNotes"], w.get("fieldsGame")), (&json!(["a.xml", "b.xml"]), &json!({ "a.xml": "mine", "b.xml": "new" }), None));
+    assert_eq!(w["byGame"], json!({ "poe2": { "buildsDir": "", "pinned": ["two.xml", "three.xml"], "myNotes": { "two.xml": "note 2" } } }));
+    let w = get("woke-market");
+    assert_eq!((w["watchlist"].as_array().unwrap().len(), w["poe2"]["watchlist"].as_array().unwrap().len()), (2, 1));
+    let regexes = list(&get("woke-regex-library")["entries"], "name");
+    assert!(regexes.contains(&"50 Mine".into()) && !regexes.contains(&"1 No reflect".into()));
+    // The new tool has a number of its own, and its place in the row and its name follow.
+    let id = get("woke-atlas-strategies")["wmId"].as_i64().unwrap();
+    assert!(id > 30);
+    assert_eq!((&now["widgets"][0]["pinned"], &now["widgets"][0]["labels"][id.to_string()]), (&json!([6, 20, id]), &json!("My atlas")));
+    let mut ids: Vec<_> = now["widgets"].as_array().unwrap().iter().map(|w| w["wmId"].as_i64()).collect();
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), now["widgets"].as_array().unwrap().len());
+    assert!(said.kept.contains(&"Settings: fontSize".into()) && said.kept.contains(&"Settings: hotkey".into()) && said.kept.iter().any(|k| k.ends_with("actNotes.1")), "{:?}", said.kept);
+    assert!(!said.kept.iter().any(|k| k.contains("openCount") || k.contains("logKeys")));
+    // Once more adds nothing.
+    let (again, more) = woke_setup::join::join(&now, &today, false);
+    assert_eq!((again, more.added.len(), more.settings), (now, 0, 0));
+}
+
+/// Never saved here since it came over: every newer setting is right.
+#[test]
+fn settings_that_were_only_brought_over_take_all_that_is_newer() {
+    let (today, _) = two_ways();
+    let (now, said) = woke_setup::join::join(&shared(), &today, true);
+    assert_eq!((&now["fontSize"], &now["woke"]["poe2"]["leagueId"], said.kept.len()), (&json!(18), &json!("Newer"), 0));
+    assert_eq!((&now["widgets"][0]["pinned"], &now["logKeys"]), (&json!([6, 20, 30]), &json!(false)));
+}
+
+const LOGIN: &[&str] = &["web/EBWebView/Default/Network/Cookies", "web/EBWebView/Local State", "signin.json"];
+
+#[test]
+fn a_start_with_settings_on_both_sides() {
+    let (from, _) = player("both");
+    let _ = std::fs::remove_dir_all(from.0.join("Local Storage"));
+    let (today, native) = two_ways();
+    from.put("apt-data/config.json", today.to_string());
+    let kept = Folder::new("both-kept");
+    let mine = serde_json::to_string_pretty(&native).unwrap();
+    kept.put("apt-data/config.json", &mine);
+    let prefs = json!({ "wizardShown": true, "stashReaderChosen": true, "stashReader": true, "stashSignedIn": true, "autoUpdate": false }).to_string();
+    kept.put("apt-data/woke-app.json", &prefs);
+    LOGIN.iter().for_each(|f| kept.put(f, "MADE-UP-LOGIN"));
+    // The lists were joined by a build that left the settings alone.
+    kept.put("caught-up.json", "{\"at\":1,\"done\":true}");
+    let (before, login) = (from.all(), kept.all());
+    assert_eq!(start(&kept, Some(&from.0)), None);
+    let out = catch_up::once(&kept.0, || Some(from.0.clone())).unwrap();
+    assert_eq!((from.all(), out.files, out.left.len()), (before.clone(), 0, 0));
+    let now = kept.json("apt-data/config.json");
+    assert_eq!(now, woke_setup::join::join(&native, &today, false).0);
+    assert_eq!(kept.text("apt-data/woke-app.json").unwrap(), prefs);
+    let same = |what: &BTreeMap<String, String>| LOGIN.iter().all(|f| what[*f] == login[*f]);
+    assert!(same(&kept.all()));
+    let note = catch_up::note(&kept.0).unwrap();
+    assert_eq!(std::fs::read_to_string(note.folder.join("apt-data/config.json")).unwrap(), mine);
+    assert!(note.short.starts_with("Added ") && note.short.contains(" stayed.") && note.long.contains("Trade searches") && note.long.contains("Settings: font size") && note.long.contains(&note.folder.display().to_string()), "{note:?}");
+    // The app reads them, and it is over: no second time, whatever changes there.
+    assert_eq!(*app(&kept).settings(), now);
+    assert_eq!(catch_up::once(&kept.0, || panic!("not again")), None);
+    // Cut short before it was written down as done: the same settings, the same note.
+    let mut half = kept.json("caught-up.json");
+    half["settings"] = false.into();
+    kept.put("caught-up.json", half.to_string());
+    catch_up::once(&kept.0, || Some(from.0.clone())).unwrap();
+    assert_eq!((kept.json("apt-data/config.json"), catch_up::note(&kept.0).unwrap()), (now, note));
+    catch_up::close_note(&kept.0);
+    assert_eq!((catch_up::note(&kept.0), from.all()), (None, before));
+}
+
+/// Native settings from before native had settings pages, and a login.
+#[test]
+fn a_start_after_a_build_from_before_the_settings_pages() {
+    for cut in [false, true] {
+        let (from, _) = player("older");
+        let (today, native) = two_ways();
+        from.put("apt-data/config.json", today.to_string());
+        let kept = Folder::new("older-kept");
+        kept.put("settings.json", native.to_string());
+        kept.put("apt-data/woke-app.json", json!({ "stashReaderChosen": true, "stashReader": true, "stashSignedIn": true }).to_string());
+        LOGIN.iter().for_each(|f| kept.put(f, "MADE-UP-LOGIN"));
+        let (before, login) = (from.all(), kept.all());
+        assert_eq!(start(&kept, Some(&from.0)), Some(true));
+        if cut {
+            // The app ended right here: the next start goes on.
+            assert_eq!((start(&kept, Some(&from.0)), kept.json("apt-data/config.json")), (None, today.clone()));
+        }
+        catch_up::older(&kept.0);
+        catch_up::done(&kept.0);
+        assert_eq!(kept.json("apt-data/config.json"), woke_setup::join::join(&native, &today, false).0);
+        assert_eq!((kept.json("settings.json"), &kept.json("apt-data/woke-app.json")["stashSignedIn"]), (native, &json!(true)));
+        assert!(LOGIN.iter().all(|f| kept.all()[*f] == login[*f]));
+        assert!(catch_up::note(&kept.0).unwrap().folder.join("settings.json").is_file());
+        assert_eq!(from.all(), before);
+        let now = kept.text("apt-data/config.json");
+        catch_up::older(&kept.0);
+        assert_eq!((catch_up::once(&kept.0, || panic!("done")), kept.text("apt-data/config.json")), (None, now));
+    }
+}
+
+/// Another version of the settings: nothing is written, and it is tried at three starts.
+#[test]
+fn settings_of_another_version_are_left() {
+    let (from, _) = player("version");
+    let _ = std::fs::remove_dir_all(from.0.join("Local Storage"));
+    let mut today = shared();
+    today["configVersion"] = 19.into();
+    from.put("apt-data/config.json", today.to_string());
+    let kept = Folder::new("version-kept");
+    kept.put("apt-data/config.json", shared().to_string());
+    for _ in 0..3 {
+        assert!(catch_up::once(&kept.0, || Some(from.0.clone())).unwrap().left.iter().any(|l| l.contains("newer version")));
+    }
+    assert_eq!((catch_up::once(&kept.0, || Some(from.0.clone())), kept.json("apt-data/config.json"), catch_up::note(&kept.0)), (None, shared(), None));
 }

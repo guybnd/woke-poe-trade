@@ -1131,6 +1131,22 @@
    "group": "b"
   },
   {
+   "id": "taking-over-your-settings/settings-on-both-sides",
+   "row": "Taking over your settings",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "import",
+   "steps": "Both made-up folders have settings: a saved search, a zone note and a pinned build of its own in each, another font size in each, and a file `web/login` beside native's. Start; open the overlay; Old settings, then Dismiss; start again.",
+   "proof": "The note says what was added and what stayed; `config.json` has the entries of both and native's font size; its text from before is in `before-import-*/apt-data`; `web/login` and every hash of the old folder are unchanged; no note and no change at the second start.",
+   "needs": "a build with da4ffb2eb; a build with the joined settings",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
+  },
+  {
    "id": "old-settings-files",
    "row": "Old settings files",
    "who": "script",

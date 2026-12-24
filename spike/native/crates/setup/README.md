@@ -91,6 +91,27 @@ is done; `catch_up::done` writes it after a takeover, so nothing deleted here
 comes back. The settings, and what is in them (notes, saved searches), are not
 joined.
 
+**Settings in both apps** (`join.rs`), in the same step and also only once, with a
+mark of its own (`settings` in `caught-up.json`):
+
+- Lists (notes, saved searches, regexes, builds, profiles, watchlist...) are joined
+  entry by entry, for both games. Nothing of ours goes or is replaced. Ids count up
+  from 1 in each app, so one that is another entry's here gets a new one, and what
+  points at it follows. A hotkey that is in use here is left out of what comes in.
+- A single setting comes only where ours is still a new player's or has nothing in
+  it, or when the settings were never saved here since they came over. Anything else
+  that differs stays ours and is named: no older build kept what it once took over,
+  so it can't be told who changed it. For the same reason an entry that was deleted
+  here can come back, but not one every new player has.
+- `woke-app.json` isn't joined, a login isn't looked at, and "Log keys" stays off.
+- What was here goes to `before-import-<time>/apt-data/config.json` first.
+  `catch_up::note` is the note the app shows until it's closed; the log has it too.
+- Settings of another version on either side: nothing is written, tried at 3 starts.
+
+`catch_up::older(kept)`, right after `at_start`: builds from before the settings
+pages kept theirs in `settings.json`. Their first real start takes over today's app
+as a new player's does, and then joins the two the same way.
+
 A search has the same name in both apps' own price checks
 (`goldens/price/names-golden.ts`), so `woke-docs/price-log` needs no translating.
 

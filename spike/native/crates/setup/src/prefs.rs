@@ -173,6 +173,23 @@ impl AppPrefs {
         p
     }
 
+    /// What the player picked in `own`, this app's file, and whether they are signed in here.
+    pub(crate) fn with_picks_of(&mut self, own: &AppPrefs) {
+        self.stash_signed_in = own.stash_signed_in;
+        if own.stash_reader_chosen {
+            (self.stash_reader, self.stash_reader_chosen) = (own.stash_reader, true);
+        }
+        if own.poe2_stash_exclude_chosen {
+            (self.poe2_stash_exclude, self.poe2_stash_exclude_chosen) = (own.poe2_stash_exclude.clone(), true);
+        }
+        if own.gpu_drawing_chosen {
+            (self.gpu_drawing, self.gpu_drawing_chosen) = (own.gpu_drawing, true);
+        }
+        if own.game_chosen {
+            (self.game, self.game_chosen) = (own.game, true);
+        }
+    }
+
     /// The stash reader's own switches as `from` has them: crates/background
     /// changes those in the file by itself.
     fn with_reader_of(&mut self, from: AppPrefs) {

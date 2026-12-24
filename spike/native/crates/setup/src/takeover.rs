@@ -63,6 +63,14 @@ pub fn source(app_data: &Path) -> Option<PathBuf> {
     (old.join("apt-data/config.json").is_file() && import::look(&old).is_ok()).then_some(old)
 }
 
+/// Settings were saved here. Other files may be there without them: older
+/// builds kept them elsewhere (catch_up.rs, `older`).
+fn was_used(kept: &Path) -> bool {
+    std::fs::read_dir(kept.join("apt-data")).into_iter().flatten().flatten().any(|e| {
+        e.file_name().to_str().is_some_and(|n| n == "config.json" || n == "config.backup.json" || n.starts_with("config.broken-"))
+    })
+}
+
 /// Before anything has read the settings. What there is to say of it, and
 /// whether something came over.
 pub fn at_start(setup: &Setup, kept: &Path, source: impl FnOnce() -> Option<PathBuf>) -> Option<(String, bool)> {
@@ -71,7 +79,7 @@ pub fn at_start(setup: &Setup, kept: &Path, source: impl FnOnce() -> Option<Path
     if again {
         write(kept, &json!({ "why": before["why"], "partly": before["partly"] }));
     // One that failed is offered (`problem`), never repeated by itself.
-    } else if before["why"].is_string() || kept.join("apt-data").exists() {
+    } else if before["why"].is_string() || was_used(kept) {
         return None;
     }
     let failed = |why: &str, partly: bool| write(kept, &json!({ "why": why, "partly": partly }));
@@ -80,6 +88,7 @@ pub fn at_start(setup: &Setup, kept: &Path, source: impl FnOnce() -> Option<Path
         failed("Its folder isn't there any more.", false);
         return Some(("Couldn't take over the settings of the app you had: its folder isn't there any more".into(), false));
     };
+    crate::catch_up::older_waits(kept);
     match setup.bring_over(&from) {
         Err(e) => {
             failed(&e, false);
