@@ -264,12 +264,13 @@ function applyAt (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem[], 
 
 // League items go at the top with the currency: each row compiled on its own
 // (they overlap: an enchanted blueprint is also item level 83+), the priced
-// lists a section at a time. Loudest first.
+// lists a section at a time (Wombgifts an item level at a time, which never
+// overlap). Loudest first.
 function applyLeague (doc: FilterDoc, cfg: CurrencySettings, items: CurrencyItem[], faint: boolean): CurrencyCompiled | null {
   if (!items.length) return null
-  const rows = items.filter(it => it.conds)
+  const rows = items.filter(it => it.conds && !it.level)
   const lists = new Map<string, CurrencyItem[]>()
-  for (const it of items) if (!it.conds) pushTo(lists, it.cat, it)
+  for (const it of items) if (!it.conds || it.level) pushTo(lists, `${it.cat}|${it.level ?? ''}`, it)
   const parts = [...rows.map(it => compileCurrency(cfg, [it], { faint })), ...[...lists.values()].map(l => compileCurrency(cfg, l, { faint }))]
   const placed = placeRows(doc, parts, -1, { noAnchor: 'top' })
   return placed && { ...placed, items }
