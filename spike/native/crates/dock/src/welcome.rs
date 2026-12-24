@@ -83,8 +83,8 @@ impl Dock {
             .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().inset_0())
             .children((!small).then(|| div().relative().flex().flex_col().gap(px(8.)).px(px(12.)).py(px(10.)).children(lines.into_iter().flatten())))
             .children((!small).then(|| div().relative().flex().items_center().gap(px(8.)).px(px(12.)).py(px(5.)).border_t_1().border_color(LINE)
-                .child(div().id("welcome-help").child(ghost("welcome-help-in", "Help").flex_row_reverse().child(icon('\u{f02d}', MD))).on_click(|_, _, cx| cx.open_url(HELP)))
-                .child(div().id("welcome-discord").child(ghost("welcome-discord-in", "Discord").flex_row_reverse().child(discord())).on_click(|_, _, cx| cx.open_url(DISCORD)))
+                .child(div().id("welcome-help").child(ghost("welcome-help-in", "Help").flex_row_reverse().child(icon('\u{f02d}', MD))).on_click(|_, _, cx| woke_ui::open_link(HELP, cx)))
+                .child(div().id("welcome-discord").child(ghost("welcome-discord-in", "Discord").flex_row_reverse().child(discord())).on_click(|_, _, cx| woke_ui::open_link(DISCORD, cx)))
                 .child(div()).child(done)))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }

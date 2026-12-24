@@ -58,11 +58,10 @@ fn show_site(ask: Site) {
             let keys = Keys { ours: Arc::new(is_ours), held: Arc::new(|on| platform::send(Cmd::SiteKey(on.then(|| site_keys().0.clone())))) };
             // The trade site is the only one shown signed in, by the browser that has the login.
             let signed: Box<dyn signed::Opener> = match crate::web::login() {
-                Ok(login) => Box::new(Opener { login, home: signed::Home::poe(), site: "https://www.pathofexile.com".into(), data: crate::web::data_folder(), keys: keys.clone(), mouth: page::mouth()?, log: Arc::new(|line| crate::faults::note(&line)) }),
+                Ok(login) => Box::new(Opener { closes: signed::CLOSES, login, home: signed::Home::poe(), site: "https://www.pathofexile.com".into(), data: crate::web::data_folder(), keys: keys.clone(), mouth: page::mouth()?, log: Arc::new(|line| crate::faults::note(&line)) }),
                 Err(_) => Box::new(signed::Never),
             };
-            let made = |window| platform::send(Cmd::Friend(window));
-            woke_signin::tool::sites(keys, signed, SEEN.get(), woke_signin::tool::STANDS, made, |w| page::say(&w))
+            woke_signin::tool::sites(keys, signed, SEEN.get(), |w| page::say(&w))
         })() }
         s.clone()
     });
@@ -281,7 +280,11 @@ impl Tools {
         self.resting = true;
         if let Some(w) = self.window.as_mut() { w.shown = vec![] }
         if self.seen && self.keep == Keep::Loaded {
-            if let Some(w) = &self.window { w.browser.unseen(true, true) }
+            if let Some(w) = &self.window {
+                w.browser.unseen(true, true);
+                // With the overlay up nothing else tells them.
+                sites_seen(&w.browser, false);
+            }
             return cx.emit(ToolsEvent::Log("tools: none open, the browser window waits".into()))
         }
         self.put_away(cx)

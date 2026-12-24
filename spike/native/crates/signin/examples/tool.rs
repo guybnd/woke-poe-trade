@@ -25,7 +25,7 @@ mod on_windows {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
     use std::rc::Rc;
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
     use std::sync::mpsc::{Receiver, channel};
     use std::time::{Duration, Instant};
@@ -37,10 +37,10 @@ mod on_windows {
     use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SetCursorPos};
     use windows::core::BOOL;
     use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext};
-    use woke_pages::signed::{Home, SCRIPTS};
+    use woke_pages::signed::{self, Home, SCRIPTS};
     use woke_pages::sites::{self, Ask, Placed};
     use woke_pages::windows::{Keys, Sites};
-    use woke_signin::tool::{Door, Opener, STANDS, Stands};
+    use woke_signin::tool::{Door, Opener};
     use woke_signin::{CIPHER, Disk, Ended, Page, Parts, Signin, Status, Times};
     use woke_web::{Browser, Event, Extra, Options, Own, Place, page};
 
@@ -75,6 +75,8 @@ mod on_windows {
         static SITES: RefCell<Option<Rc<Sites>>> = const { RefCell::new(None) };
         static SEEN: Cell<bool> = const { Cell::new(true) };
     }
+    /// Out of sight this long it closes, for a part that can't wait five minutes.
+    static CLOSES: Mutex<Option<Duration>> = Mutex::new(None);
     static ESCAPES: AtomicUsize = AtomicUsize::new(0);
     /// Its page fell asleep, as the browser said.
     static ASLEEP: AtomicUsize = AtomicUsize::new(0);
@@ -87,8 +89,7 @@ mod on_windows {
     }
     const WHOLE: [[i32; 4]; 1] = [[0, 0, 1000, 700]];
     impl Desk {
-        fn new(kept: &Path, home: &str, login: Signin) -> Desk { Desk::on(kept, home, login, STANDS) }
-        fn on(kept: &Path, home: &str, login: Signin, stands: Stands) -> Desk {
+        fn new(kept: &Path, home: &str, login: Signin) -> Desk {
             let (up, is_up) = channel();
             let desk = |_| page::Answer::new(200, "text/html", b"<title>Tools</title><body style='background:#000'><script>chrome.webview.postMessage('here')</script>".to_vec());
             // As the app opens it.
@@ -107,8 +108,8 @@ mod on_windows {
             tools.mouth().later(move || {
                 // Escape is the app's, as there.
                 let keys = Keys { ours: Arc::new(|p| (p.key == 0x1b).then(|| { ESCAPES.fetch_add(1, SeqCst); "Escape".into() })), held: Arc::new(|on| HELD.store(on, SeqCst)) };
-                let signed = Opener { login: of, home: Home::of(&[&site]), site, data, keys: keys.clone(), mouth: page::mouth().expect("a window"), log: Arc::new(|l| { if l.ends_with("asleep") || l.contains("asleep (") { ASLEEP.fetch_add(1, SeqCst); } println!("  {l}") }) };
-                let all = woke_signin::tool::sites(keys, Box::new(signed), SEEN.get(), stands, |_| (), move |w| { let _ = tell.send(w); });
+                let signed = Opener { closes: CLOSES.lock().expect("no panic").unwrap_or(signed::CLOSES), login: of, home: Home::of(&[&site]), site, data, keys: keys.clone(), mouth: page::mouth().expect("a window"), log: Arc::new(|l| { if l.ends_with(": asleep") { ASLEEP.fetch_add(1, SeqCst); } println!("  {l}") }) };
+                let all = woke_signin::tool::sites(keys, Box::new(signed), SEEN.get(), move |w| { let _ = tell.send(w); });
                 SITES.with(|s| *s.borrow_mut() = Some(all.expect("the page's browser")));
             });
             Desk { tools, heard }
@@ -354,11 +355,10 @@ mod on_windows {
     }
 
     /// What no document settles: does a window of the one browser show inside one of the other's?
-    fn one_window(kept: &Path, path: &str) { on_screen(kept, path, Stands::Inside) }
     /// It clicks and presses Escape once, and only on its own window.
-    fn on_screen(kept: &Path, path: &str, stands: Stands) {
+    fn one_window(kept: &Path, path: &str) {
         let bed = Bed::new(kept);
-        let d = Desk::on(kept, &bed.home, bed.login.clone(), stands);
+        let d = bed.desk();
         d.open(1, format!("{}{path}", bed.home));
         d.shows("visitor");
         let place = |at, cuts| d.ask(1, Ask::Place(Some(Placed { at, cuts })));
@@ -472,6 +472,62 @@ mod on_windows {
         check("which ends after the search", comes(|| browsers() == 1));
         quiet();
         measure("the live search over");
+    }
+
+    /// Out of sight for long, untouched: its memory comes back, and later the same page, scrolled as it was.
+    fn gives_back(kept: &Path, path: &str) {
+        *CLOSES.lock().expect("no panic") = Some(Duration::from_secs(12));
+        let bed = Bed::new(kept);
+        let url = format!("{path}?tall");
+        let d = bed.open(&url);
+        // The made-up page goes there by itself, but only the first time.
+        check("scrolled down", d.sees("in as Made#0001, at 900"));
+        let (loads, slept) = (bed.site.asked(&url).len(), ASLEEP.load(SeqCst));
+        d.seen(false);
+        check("it sleeps first", comes(|| ASLEEP.load(SeqCst) > slept) && browsers() == 2);
+        check("untouched, its browser ends", comes(|| browsers() == 1));
+        d.deaf();
+        d.seen(true);
+        check("shown again, scrolled as it was", d.sees("in as Made#0001, at 900"));
+        check("by one more load", bed.site.asked(&url).len() == loads + 1);
+        // Never a click on someone else's window.
+        if !(soon(|| is_at(250, 300)) && click(250, 300)) { return check("it can be clicked", false) }
+        check("clicked", soon(|| HELD.load(SeqCst)));
+        d.seen(false);
+        std::thread::sleep(Duration::from_secs(25));
+        check("clicked on before, it stays", browsers() == 2);
+        let calls = bed.site.asked(&url).len();
+        d.seen(true);
+        d.shown_count(1);
+        check("and is the same page", bed.site.asked(&url).len() == calls);
+        // The last tool closes with the overlay still up.
+        d.with(|s| s.open(&[]));
+        check("its tool closed, it ends at once", comes(|| browsers() == 1));
+    }
+
+    /// The app ends right after a sign-out, while the visitor's page is only just
+    /// coming back: none of its browsers may stay.
+    fn ends_at_once(kept: &Path, path: &str) {
+        for ms in [0, 50, 200, 600, 1500] {
+            let of = kept.join(format!("after-{ms}"));
+            let mut child = Command::new(std::env::current_exe().expect("this program")).arg("ends-at-once").arg(&of).args([path, &ms.to_string()]).spawn().expect("another run");
+            let id = child.id();
+            check(&format!("a run that ends {ms} ms after a sign-out"), child.wait().is_ok_and(|c| c.success()));
+            let left = || all().iter().filter(|p| p.1 == id && p.2).count();
+            let now = left();
+            std::thread::sleep(Duration::from_secs(1));
+            check(&format!("left none of its browsers ({now} at first)"), left() == 0);
+        }
+    }
+    fn end_at_once(kept: &Path, path: &str, ms: u64) {
+        let bed = Bed::new(kept);
+        let d = bed.open(path);
+        assert_eq!(woke_web::browsers_on(&kept.join("web")).len(), 1, "Windows names the browser that has the folder");
+        bed.login.sign_out().expect("signed out");
+        std::thread::sleep(Duration::from_millis(ms));
+        drop(d);
+        println!("  {} had to be ended", woke_web::end_all(Duration::from_secs(4)));
+        std::process::exit(0)
     }
 
     /// Links out: another site, in a page, in a window of its own and in a frame.
@@ -615,11 +671,12 @@ mod on_windows {
         unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
         let args: Vec<String> = std::env::args().skip(1).collect();
         if args.first().is_some_and(|a| a == "until-ended") { return until_ended(Path::new(&args[1]), &args[2]) }
+        if args.first().is_some_and(|a| a == "ends-at-once") { return end_at_once(Path::new(&args[1]), &args[2], args[3].parse().expect("a number")) }
         const FIRST: &str = "starts";
         let part = |name: String, secs, run: Box<dyn Fn(&Path)>| Part { needs: (name != FIRST).then_some(FIRST), name, secs, run };
         let mut parts = vec![part(FIRST.into(), 90, Box::new(starts))];
         type OfGame = fn(&Path, &str);
-        for (name, secs, run) in [("one-window", 240, one_window as OfGame), ("signed-in", 240, signed_in), ("elsewhere", 240, elsewhere), ("login-ends", 240, login_ends), ("tool-closes", 300, tool_closes), ("browser-breaks", 240, browser_breaks), ("put-back", 300, put_back)] {
+        for (name, secs, run) in [("one-window", 240, one_window as OfGame), ("signed-in", 240, signed_in), ("elsewhere", 240, elsewhere), ("login-ends", 240, login_ends), ("tool-closes", 300, tool_closes), ("browser-breaks", 240, browser_breaks), ("put-back", 300, put_back), ("gives-back", 240, gives_back), ("ends-at-once", 240, ends_at_once)] {
             for (game, path) in GAMES { parts.push(part(format!("{name}-{game}"), secs, Box::new(move |k| run(k, path)))) }
         }
         for (game, path) in GAMES { parts.push(part(format!("memory-{game}"), 300, Box::new(move |k| memory_of(k, path, game)))) }
