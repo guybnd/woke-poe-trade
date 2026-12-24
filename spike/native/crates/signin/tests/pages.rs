@@ -39,7 +39,7 @@ impl Watch for Counted {
 struct App { client: Client, pages: Arc<Pages>, heard: Arc<Mutex<Vec<Value>>>, counted: Arc<AtomicUsize> }
 fn app(r: &Rig, game: Game) -> App {
     let (heard, counted) = (Arc::new(Mutex::new(vec![])), Arc::<AtomicUsize>::default());
-    let client = Client::on(ClientOptions { poe2: game == Game::Poe2, ..Default::default() }, r.login.transport());
+    let client = Client::on(ClientOptions { poe2: game == Game::Poe2, ..Default::default() }, r.login.transport(), Default::default());
     let to = heard.clone();
     let say = move |words: String| to.lock().unwrap().push(serde_json::from_str(&words).unwrap());
     let page = say.clone();
