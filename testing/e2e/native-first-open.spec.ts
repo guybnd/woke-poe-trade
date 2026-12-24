@@ -118,4 +118,44 @@ for (const game of ['poe1', 'poe2'] as const) {
     const code = await page.evaluate(() => performance.getEntriesByType('resource').map(r => r.name).filter(n => /WidgetLootFilter/.test(n)))
     expect(code).toEqual([])
   })
+  // Campaign has no window: the native dock adds it and opens its page in
+  // Settings with one click. Outside a campaign zone that page is all there is to see.
+  for (const timer of [false, true]) {
+    test(`the first click on Campaign opens its settings, and they stay (${game}, run timer ${timer ? 'there' : 'not there'})`, async ({ overlay, fakeApp, page }) => {
+      await page.addInitScript(() => { (window as { wokeNative?: string[] }).wokeNative = ['menu', 'price-check'] })
+      if (game === 'poe2') await routePoe2(overlay)
+      await overlay.boot({
+        overlayActive: true,
+        game,
+        widgets: timer ? [{ wmType: 'woke-run-timer', wmWants: 'hide', wmFlags: ['invisible-on-blur'], anchor: { pos: 'tc', x: 50, y: 1 }, autoStart: false, expanded: false, run: null, history: [] }] : [],
+        patch: (c: Config) => {
+          if (game === 'poe2') poe2League(c)
+          c.widgets = c.widgets.filter((w: Config) => w.wmType !== 'woke-campaign' && (timer || w.wmType !== 'woke-run-timer'))
+        }
+      })
+      const c = await flush(fakeApp)
+      const wmId = Math.max(...c.widgets.map((w: Config) => w.wmId)) + 1
+      // As Settings::place and Overlay::open_tool leave them.
+      c.widgets.push({ wmId, wmType: 'woke-campaign', wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['uninitialized'] })
+      const settings = c.widgets.find((w: Config) => w.wmType === 'settings')
+      settings.wmWants = 'show'
+      settings.wmFlags = [...settings.wmFlags.filter((f: string) => !f.startsWith('settings::page=')), 'settings::page=campaign']
+      fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::config-changed', payload: { contents: JSON.stringify(c) } })
+      const heading = overlay.widget('settings').getByText('Campaign & run timer').first()
+      await expect(heading).toBeVisible()
+      // The icon's own code comes in after it, PoE 2's route later still.
+      await expect.poll(async () => (await flush(fakeApp)).widgets.find((w: Config) => w.wmId === wmId).wmFlags).toEqual(['invisible-on-blur', 'menu::skip'])
+      await page.waitForTimeout(1000)
+      await expect(heading).toBeVisible()
+      const saved = await flush(fakeApp)
+      expect(saved.widgets.find((w: Config) => w.wmId === wmId).wmWants).toBe('show')
+      // The run timer comes along once, as in today's app: its strip is there after Settings.
+      expect(saved.widgets.filter((w: Config) => w.wmType === 'woke-run-timer').map((w: Config) => w.wmWants)).toEqual([timer ? 'hide' : 'show'])
+      saved.widgets.find((w: Config) => w.wmType === 'settings').wmWants = 'hide'
+      fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::config-changed', payload: { contents: JSON.stringify(saved) } })
+      await expect(heading).toBeHidden()
+      const strip = page.locator('[data-wm-type="woke-run-timer"]').getByText(game === 'poe1' ? 'The Twilight Strand' : 'The Riverbank')
+      await (timer ? expect(strip).toBeHidden() : expect(strip).toBeVisible())
+    })
+  }
 }

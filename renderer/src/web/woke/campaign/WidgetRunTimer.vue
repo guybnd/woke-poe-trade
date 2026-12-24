@@ -247,7 +247,7 @@ import { isWidgetTypeOn } from '../modules'
 import { followChar } from './follow-char'
 import { followGameLog } from '../shared/game-log'
 import type { LogLine } from '../shared/game-log'
-import { fillTool } from '../shared/fill-defaults'
+import { fillTool, showNew } from '../shared/fill-defaults'
 import type { CampaignRun, RunTimerStore } from './run-timer'
 
 const props = defineProps<{
@@ -266,7 +266,7 @@ if (fillTool(props.config, w => {
   w.compareTo = null
   w.run = null
   w.history = []
-})) wm.show(props.config.wmId)
+})) showNew(wm, props.config)
 migrateRunTimer(props.config)
 hideWhilePlaying(props.config)
 if (!props.config.lastLogAt) props.config.lastLogAt = Date.now()
