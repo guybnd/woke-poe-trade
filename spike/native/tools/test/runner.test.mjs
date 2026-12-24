@@ -97,6 +97,18 @@ test('a part ends the app and starts it again on its folder: one log, and what c
   assert.deepEqual([r.stopped, t.result], ['a real folder changed', 'NOT REACHED'])
   assert.ok(!did.includes('shut one+'), 'nothing is started after that')
 })
+test("an app that doesn't quit is a failure, and a crash doesn't ask it to", async () => {
+  const { play: run } = await import('./runner.mjs')
+  const root = pc(), asked = []
+  const go = async (id, how) => {
+    const s = { log: [], close: async () => null, picture: async () => false, quit: async () => { asked.push(id); return false }, redo: async (opened, more) => { asked.push(more); opened(s); return s } }
+    const out = await run({ areas: [{ name: 'x', games: [1], open: async () => s, parts: [{ id, proves: {}, run: async (_, f, ctx) => { f.check('a', true); await ctx.again(how); return true } }] }], games: [1], wanted: () => true, dir: path.join(root, id), ctx: {}, say: () => {} })
+    return out.results[0]
+  }
+  assert.match((await go('stays')).why, /told to quit, and didn't/)
+  assert.equal((await go('crash', { crash: true, saved: true })).result, 'PASS')
+  assert.deepEqual(asked, ['stays', { saved: true }])
+})
 test("an app that won't start: the rest is not reached, and it says so", async () => {
   const root = pc(), { code } = await play(root, ['--game', '1'], { FAKE_DO: '{"start":"fail"}' })
   const r = results(root).results.filter(x => x.area === 'game')

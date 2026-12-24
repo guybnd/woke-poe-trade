@@ -58,13 +58,16 @@ something there? Ask the thread "Finish the native game actions" and it's added 
 | `page: false` | for parts that never ask the tools' page: the price check, the toolbar, the filter. Starts sooner |
 | `change: c => {}` | the settings: a new player's of that game, to change in place |
 | `keys: ['price-check.hotkeyLocked=Ctrl + Alt + D']` | hotkeys for this start only. With one, **settings aren't saved**: to test saving, set them in `change` |
+| `takes: ['Ctrl+Alt+J']` | hotkeys another program has before the app starts |
 | `flags` | more of the app's own arguments |
 | `saved: true` | answers from `testing/fixtures` in place of the internet: prices, 40 listings a search. Without it the app is `--offline` |
 | `saved: (web, game) => {}` | a copy of those answers in `web`, to change: `web/http/<host>/<path>.json`. An address without a file answers 404. PoE 2's price lists are there one a type |
 | `before: kept => {}` | files the app should find, in its own folder `kept` or under the made-up user's, `kept/user` |
 
-`const p2 = await ctx.again()` ends the app and starts it on the same folder; go on with `p2`.
-`ctx.again({ saved: ... })` changes options. The settings are as the app left them. In a part,
+`const p2 = await ctx.again()` has the app quit as its menu does, so that it saves, and starts it
+on the same folder; go on with `p2`. `ctx.again({ crash: true })` kills it instead, and
+`ctx.again({ saved: ... })` changes options. All checks before a start are made again, and the
+real folders are compared after both. In a part,
 `s.kept` is the app's folder, and `ctx.logged(s.kept, ctx.game, [': Hello'])` writes a line in
 the game's log.
 
@@ -78,7 +81,8 @@ the game's log.
 | `p.place(of, name)`, `p.places(of, 'words')` | what is there now, without waiting |
 | `p.inside('overlay', box, 'button undo')` | the place of that name within a box |
 | `p.item('items/rare-belt-catalysed.txt')` | what the game copies from now on |
-| `p.key('Alt+Shift+F')`, `p.act('type abc')` | keys are A to Z, 0 to 9, `[`, `]`, and Tab Delete Home End Plus Minus Shift Ctrl Alt Space Escape Enter Back F5 F8 |
+| `p.key('Alt+Shift+F')`, `p.act('type abc')` | keys are A to Z, 0 to 9, `[`, `]`, F1 to F12, and Up Down Left Right Home End PageUp PageDown Insert Delete Tab Space Enter Escape Back Plus Minus Shift Ctrl Alt; any other name is an error. `type` makes capitals and signs too |
+| `p.take('Ctrl+Alt+J')`, `p.give()` | another program has that hotkey, and lets go. It's `press.exe` itself, so it ends with the part, also when the script is killed |
 | `p.act('move 5 5')` | also `right x y`, `wheel -120`, `back`, `drag x y x y`, `down Alt`, `up Alt` |
 | `p.overlay(true)`, `p.front()` | the overlay opened or shut; whether the game is in front |
 | `p.got()` | what the game was sent since the last time: ask once before, to empty it |
