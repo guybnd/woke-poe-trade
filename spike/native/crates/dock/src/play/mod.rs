@@ -41,6 +41,8 @@ pub enum PlayEvent {
     Pins(String),
     /// Where the mouse matters now, for `set_hit_areas`.
     Areas(Vec<HitArea>),
+    /// Where the icons, cards and their words are, as JSON (`Play::tell_where`).
+    Where(String),
     /// Something of ours is to be seen while you play, for `set_shown_without_focus`.
     Shown(bool),
     /// The overlay opens, with this window.
@@ -125,6 +127,9 @@ impl Spot {
     pub fn number(self) -> u32 {
         let at = |id| row::order(id) as u32;
         match self { Spot::Grip => 1, Spot::Popup => 2, Spot::Icon(i) => 100 + at(i), Spot::Card(i) => 200 + at(i), Spot::Menu(i) => 300 + at(i), Spot::Pin(i) => 400 + at(i), Spot::Button(n) => 500 + n }
+    }
+    pub fn name(self) -> String {
+        match self { Spot::Grip => "grip".into(), Spot::Popup => "item menu".into(), Spot::Icon(i) => format!("icon {i}"), Spot::Card(i) => format!("card {i}"), Spot::Menu(i) => format!("menu {i}"), Spot::Pin(i) => format!("pin {i}"), Spot::Button(n) => format!("button {n}") }
     }
     pub fn of(n: u32) -> Option<Spot> {
         let id = row::ORDER.get(n as usize % 100).copied();

@@ -18,10 +18,12 @@ pub(super) struct Playing {
     _heard: Subscription,
 }
 
-pub(super) fn new(settings: woke_dock::Shared, window: &mut Window, cx: &mut Context<Overlay>) -> Playing {
+/// `test`: a script plays, and clicks by what the log says of where things are.
+pub(super) fn new(settings: woke_dock::Shared, test: bool, window: &mut Window, cx: &mut Context<Overlay>) -> Playing {
     let play = cx.new(|cx| {
         let mut p = Play::new(settings, woke_panel::chart::local(0.) / 60_000., cx);
         p.stored_pins(super::place::load::<String>("pins.json").as_deref(), cx);
+        if test { p.tell_where() }
         p
     });
     let _heard = cx.subscribe_in(&play, window, |this: &mut Overlay, _, e: &PlayEvent, w, cx| this.play_said(e, w, cx));
@@ -70,13 +72,14 @@ impl Overlay {
             PlayEvent::Keyboard(Some(area)) => platform::ask_keyboard(*area),
             PlayEvent::Keyboard(None) => platform::give_back_keyboard(),
             PlayEvent::Filter(what, arg) => self.filter_from_play(what, arg, window, cx),
+            PlayEvent::Where(all) => if self.log { println!("dock where {all}") },
             PlayEvent::Areas(areas) => {
                 let areas: Vec<HitArea> = areas.iter().map(|a| HitArea { id: a.id, rect: Rect { x: a.rect.origin.x.0, y: a.rect.origin.y.0, w: a.rect.size.width.0, h: a.rect.size.height.0 }, takes: a.takes }).collect();
                 platform::set_hit_areas(&areas);
             }
         }
         // These change nothing here, and the page's clock comes by all the time.
-        if !matches!(e, PlayEvent::Page(_) | PlayEvent::Areas(_) | PlayEvent::Pins(_) | PlayEvent::Keyboard(_)) { cx.notify() }
+        if !matches!(e, PlayEvent::Page(_) | PlayEvent::Areas(_) | PlayEvent::Where(_) | PlayEvent::Pins(_) | PlayEvent::Keyboard(_)) { cx.notify() }
     }
     fn open_from_play(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
         let kind = self.settings.borrow_mut().widget_by_id(id).and_then(|w| w["wmType"].as_str().map(str::to_owned));
