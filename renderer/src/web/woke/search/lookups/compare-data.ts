@@ -9,7 +9,10 @@ import { loadTipUniques } from '../../ui/tooltip/item-tip'
 import { compareData } from './price-compare'
 import type { CompareData, Poe1Unique } from './price-compare'
 
-const poe2Uniques = liveJson('poe2/uniques.json', (j: { uniques?: Parameters<typeof compareData>[1] }) => compareData(null, j.uniques ?? {}))
+const poe2Uniques = liveJson('poe2/uniques.json', async (j: { uniques?: Parameters<typeof compareData>[1] }) => {
+  const { shownLines } = await import('../../ui/tooltip/poe2/hidden-lines')
+  return compareData(null, j.uniques ?? {}, shownLines)
+})
 const data = shallowRef<CompareData | null>(null)
 let asked = false
 let generation = 0

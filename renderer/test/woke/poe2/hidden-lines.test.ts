@@ -8,7 +8,7 @@ import { poe2UniqueTip } from '@/web/woke/ui/tooltip/poe2/tip'
 import { buildPoe2Index, poe2Card, uniqueLines } from '@/web/woke/search/poe2/cards'
 import type { Poe2Deps, Poe2Item } from '@/web/woke/search/poe2/cards'
 import { compareData } from '@/web/woke/search/lookups/price-compare'
-import { copiedLines } from '@/web/woke/ui/tooltip/poe2/hidden-lines'
+import { copiedLines, shownLines } from '@/web/woke/ui/tooltip/poe2/hidden-lines'
 
 const DATA = path.join(__dirname, '../../../public/data')
 const file = JSON.parse(fs.readFileSync(path.join(DATA, 'poe2/uniques.json'), 'utf8'))
@@ -29,7 +29,7 @@ const card = (n: string) => poe2Card(index.entries.find(e => e.kind === 'unique'
 
 describe('the wiki\'s "(Hidden)" lines', () => {
   it('the word shows nowhere: tooltip, search card, mod search, compare', () => {
-    const compare = compareData(null, file.uniques)
+    const compare = compareData(null, file.uniques, shownLines)
     const cards = new Set(index.entries.filter(e => e.kind === 'unique').map(e => e.name))
     const bad = names.filter(n => [...tip(n), ...uniqueLines(uniques.get(n)!), ...compare.facts(n)?.lines ?? [], ...cards.has(n) ? card(n) : []].some(l => /hidden\)/i.test(l)))
     expect(bad).toEqual([])

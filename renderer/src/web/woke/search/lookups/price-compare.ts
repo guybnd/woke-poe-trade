@@ -6,7 +6,6 @@
 // Plain functions over the saved prices and a unique's lines.
 import { changeSince } from '../search'
 import { withoutRunicBases } from '../../shared/price-row'
-import { shownLines } from '../../ui/tooltip/poe2/hidden-lines'
 import type { PriceItem } from '../../market/types'
 import type { Lookup, LookupContext, LookupRow, LookupTableRow } from './types'
 
@@ -122,8 +121,8 @@ export interface CompareData { facts: (name: string) => CompareFacts | null, nam
 export type Poe1Unique = { b?: string, v?: Array<{ l?: number, i?: string[], e?: string[] }> }
 export type Poe2Unique = { base?: string, level?: number, implicit?: string[], explicit?: string[], removed?: unknown }
 
-/** Pure, for tests. */
-export function compareData (poe1: Record<string, Poe1Unique> | null, poe2: Record<string, Poe2Unique> | null): CompareData {
+/** Pure, for tests. `shown`: PoE 2's lines as they're read (ui/tooltip/poe2/hidden-lines.ts). */
+export function compareData (poe1: Record<string, Poe1Unique> | null, poe2: Record<string, Poe2Unique> | null, shown: (lines: readonly string[] | undefined) => string[] = l => [...l ?? []]): CompareData {
   const facts = new Map<string, CompareFacts>()
   for (const [n, u] of Object.entries(poe1 ?? {})) {
     // The first variant that lists lines (Mageblood's "5 Flasks" lists none).
@@ -132,7 +131,7 @@ export function compareData (poe1: Record<string, Poe1Unique> | null, poe2: Reco
   }
   for (const [n, u] of Object.entries(poe2 ?? {})) {
     if (u.removed) continue
-    facts.set(n, { base: u.base, level: u.level, lines: [...shownLines(u.implicit), ...shownLines(u.explicit)] })
+    facts.set(n, { base: u.base, level: u.level, lines: [...shown(u.implicit), ...shown(u.explicit)] })
   }
   const lower = new Map([...facts.keys()].map(n => [n.toLowerCase(), n]))
   return {
