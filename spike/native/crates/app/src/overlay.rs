@@ -430,6 +430,11 @@ impl Overlay {
             Event::Line { .. } => {}
             Event::Lost(l) => self.line_lost(l, cx),
             Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
+            Event::Key(line) => {
+                crate::faults::log().key(&format!("info [app] {line}"));
+                if self.log { println!("{line}") }
+                if self.notices.keys { cx.notify() }
+            }
             Event::KeyElsewhere(line) => { crate::faults::log().show(&line); if self.notices.keys { cx.notify() } }
             Event::HotkeysFailed(keys) => {
                 if !keys.is_empty() { self.say(format!("hotkeys taken: {}", keys.join(", "))) }

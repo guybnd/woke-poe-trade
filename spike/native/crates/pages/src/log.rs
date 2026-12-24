@@ -12,10 +12,12 @@ const MOST: usize = 256 * 1024;
 /// A log file past this starts anew.
 const FILE_MOST: usize = 8 << 20;
 
-/// How far a line goes. Said where the line is made, and kept with it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// How far a line goes, the farthest first. Said where the line is made, and kept with it.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Goes {
     Anywhere,
+    /// The file, a report, the app's windows and tabs on this PC: no tab on another device.
+    ThisPc,
     /// Only to the app's own windows on this PC: no file, no report, no browser tab.
     ScreenOnly,
 }
@@ -27,7 +29,8 @@ pub fn entry(lines: &str) -> String { event("MAIN->CLIENT::log-entry", json!({ "
 #[derive(Default)]
 struct History { lines: VecDeque<(Goes, String)>, size: usize }
 impl History {
-    fn text(&self, all: bool) -> String { self.lines.iter().filter(|l| all || l.0 == Goes::Anywhere).map(|l| l.1.as_str()).collect() }
+    /// Those that go as far as this.
+    fn text(&self, to: Goes) -> String { self.lines.iter().filter(|l| l.0 <= to).map(|l| l.1.as_str()).collect() }
 }
 pub struct Log { history: Mutex<History>, say: Hears, file: Mutex<Option<Sender<String>>> }
 impl Log {
@@ -39,7 +42,7 @@ impl Log {
         let (tx, lines) = channel::<String>();
         // Held through both, so no line is missed or in it twice.
         let history = self.history.lock().unwrap_or_else(|e| e.into_inner());
-        let _ = tx.send(format!("{first}\n{}", history.text(false)));
+        let _ = tx.send(format!("{first}\n{}", history.text(Goes::ThisPc)));
         *self.file.lock().unwrap_or_else(|e| e.into_inner()) = Some(tx);
         drop(history);
         let write = move || {
@@ -57,6 +60,8 @@ impl Log {
     /// For Settings › Debug and the lines over the game, nowhere else: what the player
     /// types outside the game, while they have "Log keys" on.
     pub fn show(&self, words: &str) { self.add(&format!("outside the game: {words}"), Goes::ScreenOnly) }
+    /// A key pressed in the game or the overlay, with "Log keys" on.
+    pub fn key(&self, words: &str) { self.add(words, Goes::ThisPc) }
     pub fn write(&self, words: &str) { self.add(words, Goes::Anywhere) }
     fn add(&self, words: &str, goes: Goes) {
         let line = format!("[{}] {words}\n", time::clock());
@@ -65,18 +70,18 @@ impl Log {
             all.size += line.len();
             all.lines.push_back((goes, line.clone()));
             if all.size > MOST { while all.size > MOST / 2 && all.lines.len() > 1 { all.size -= all.lines.pop_front().map_or(0, |l| l.1.len()) } }
-            if goes == Goes::Anywhere && let Some(f) = &*self.file.lock().unwrap_or_else(|e| e.into_inner()) { let _ = f.send(line.clone()); }
+            if goes <= Goes::ThisPc && let Some(f) = &*self.file.lock().unwrap_or_else(|e| e.into_inner()) { let _ = f.send(line.clone()); }
         }
         (self.say)(&line, goes);
     }
-    /// For a page that has just connected. `to`: Anywhere for a browser tab, ScreenOnly for the app's own window.
-    pub fn so_far(&self, to: Goes) -> String { entry(&self.history.lock().unwrap_or_else(|e| e.into_inner()).text(to == Goes::ScreenOnly)) }
+    /// For a page that has just connected. `to`: ScreenOnly for the app's own window, ThisPc for a browser tab here, Anywhere for one on another device.
+    pub fn so_far(&self, to: Goes) -> String { entry(&self.history.lock().unwrap_or_else(|e| e.into_inner()).text(to)) }
     /// The newest lines, for the screen.
-    pub fn last(&self, lines: usize) -> String { self.newest(lines, true) }
+    pub fn last(&self, lines: usize) -> String { self.newest(lines, Goes::ScreenOnly) }
     /// The same for a report.
-    pub fn to_send(&self, lines: usize) -> String { self.newest(lines, false) }
-    fn newest(&self, lines: usize, all: bool) -> String {
-        let all = self.history.lock().unwrap_or_else(|e| e.into_inner()).text(all);
+    pub fn to_send(&self, lines: usize) -> String { self.newest(lines, Goes::ThisPc) }
+    fn newest(&self, lines: usize, to: Goes) -> String {
+        let all = self.history.lock().unwrap_or_else(|e| e.into_inner()).text(to);
         let list: Vec<&str> = all.trim_end().split('\n').collect();
         list[list.len().saturating_sub(lines)..].join("\n")
     }
@@ -89,7 +94,7 @@ mod tests {
     fn the_older_half_goes_from_a_line_start() {
         let log = Log::new(Arc::new(|_, _| {}));
         for i in 0..6000 { log.write(&format!("line {i} {}", "é".repeat(20))) }
-        let all = log.history.lock().unwrap().text(true);
+        let all = log.history.lock().unwrap().text(Goes::ScreenOnly);
         assert!(all.len() <= MOST && all.len() > MOST / 3 && all.starts_with('[') && all.ends_with('\n'));
         drop(all);
         assert!(log.last(2).split('\n').count() == 2 && log.last(1).contains("line 5999 "));
@@ -117,6 +122,25 @@ mod tests {
         // Words that only look like one go everywhere, and a line can't pass for another.
         log.write("outside the game: a player's own words");
         assert!(log.to_send(1).contains("own words"));
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+    #[test]
+    fn keys_in_the_game_stay_on_this_pc() {
+        let folder = std::env::temp_dir().join(format!("woke-log-pc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let told = Arc::new(Mutex::new(vec![]));
+        let hears = told.clone();
+        let log = Log::new(Arc::new(move |_, goes| hears.lock().unwrap().push(goes)));
+        log.key("info [app] key F5 down");
+        log.keep(folder.clone(), "app", "run".into());
+        log.key("info [app] key F6 down");
+        log.write("info [app] a price");
+        let read = || std::fs::read_to_string(folder.join("app.txt")).unwrap_or_default();
+        for _ in 0..200 { if read().contains("a price") { break } std::thread::sleep(std::time::Duration::from_millis(5)) }
+        for all in [read(), log.to_send(60), log.last(60), log.so_far(Goes::ThisPc), log.so_far(Goes::ScreenOnly)] { assert!(["F5", "F6", "a price"].iter().all(|w| all.contains(w)), "{all}") }
+        let afar = log.so_far(Goes::Anywhere);
+        assert!(afar.contains("a price") && !afar.contains("key"), "{afar}");
+        assert_eq!(*told.lock().unwrap(), [Goes::ThisPc, Goes::ThisPc, Goes::Anywhere]);
         std::fs::remove_dir_all(&folder).unwrap();
     }
     #[test]
