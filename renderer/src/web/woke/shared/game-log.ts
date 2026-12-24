@@ -8,7 +8,7 @@ import { getCurrentScope, onScopeDispose } from 'vue'
 import { Host } from '@/web/background/IPC'
 import { parseLogLine } from '../campaign/log-parse'
 import type { LogEvent } from '../campaign/log-parse'
-import { lineTime, logTail } from '../campaign/log-tail'
+import { lineTime, logOpened, logTail } from '../campaign/log-tail'
 import type { LogTail } from '../campaign/log-tail'
 
 export interface LogLine {
@@ -35,6 +35,7 @@ function listen () {
     for (const sub of [...subscribers]) sub(batch)
   })
   Host.onEvent('MAIN->CLIENT::game-log-opened', (e) => {
+    logOpened()
     for (const sub of [...openedSubscribers]) sub(e.path)
   })
 }
