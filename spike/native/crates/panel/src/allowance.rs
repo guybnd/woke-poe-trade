@@ -227,8 +227,8 @@ fn card<T: Framed>(card: &Card, sync: Option<&Sync>, client: &Client, poe2: bool
         .when(card.blocked_for > 0., |d| d.child(div().mt(px(2.)).flex().child(chip(DOWN, '\u{f023}', format!("locked {}", short_wait(card.blocked_for))))))
         .children(tips).children(acts)
         .child(sub("Trade site rules".into()))
-        .children(client.rules().into_iter().map(|(label, rules)| div().flex().gap(px(6.)).text_size(XS).child(div().w(px(69.)).flex_none().text_color(DIM).child(label))
-            .child(rules.iter().map(|(used, max, sec)| format!("{used}/{} in {}s", num(*max), num(*sec))).collect::<Vec<_>>().join(" \u{b7} "))))
+        .children(client.rules().into_iter().map(|(label, rules, waiting)| div().flex().gap(px(6.)).text_size(XS).child(div().w(px(69.)).flex_none().text_color(if waiting > 0 { WARN } else { DIM }).child(label))
+            .child(rules.iter().map(|(used, max, sec)| format!("{used}/{} in {}s", num(*max), num(*sec))).collect::<Vec<_>>().join(" \u{b7} ")).when(waiting > 0, |d| d.child(div().ml_auto().flex_none().text_color(WARN).child(format!("{waiting} waiting"))))))
 }
 
 /// Under the price check's "Retry after" error: which limit ran out and which

@@ -3,6 +3,7 @@
 //! the game's keywords underlined.
 use gpui::{App, Bounds, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight, Hsla, Pixels, Rgba, ShapedLine, SharedString, TextAlign, TextRun, Window, canvas, fill, font, point, prelude::*, px, size};
 use super::inspect::Say;
+use woke_ui::kept::{light_line, line_placed, says};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -57,7 +58,7 @@ pub fn span(text: impl Into<String>, face: Face, color: Rgba) -> Span {
 struct Seg { x: f32, baseline: f32, width: f32, line: ShapedLine, under: Option<Hsla>, say: Option<Arc<Say>> }
 
 /// Shaped and broken into lines, ready to paint.
-pub struct Rich { pub w: f32, pub h: f32, segs: Vec<Seg> }
+pub struct Rich { pub w: f32, pub h: f32, segs: Vec<Seg>, text: String }
 
 fn shape(s: &Span, text: &str, window: &Window) -> ShapedLine {
     let run = TextRun { len: text.len(), font: s.face.font(), color: s.color, background_color: None, underline: None, strikethrough: None };
@@ -135,11 +136,14 @@ pub fn lay(spans: &[Span], strut: Face, max: f32, left: bool, window: &Window) -
             x += width;
         }
     }
-    Rich { w, h: y, segs }
+    if segs.iter().any(|s| s.say.is_some()) { says() }
+    Rich { w, h: y, segs, text: spans.iter().map(|s| s.text.as_str()).collect() }
 }
 
 impl Rich {
-    fn paint(&self, b: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+    /// `lit`: it lights where a kept tooltip beside its own lacks it.
+    fn paint(&self, lit: bool, b: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        if lit { light_line(&self.text, b, window) }
         let k = window.scale_factor();
         let snap = |v: Pixels| px((f32::from(v) * k + 0.01).floor() / k);
         for s in &self.segs {
@@ -151,22 +155,26 @@ impl Rich {
             let _ = s.line.paint(point(x, baseline - s.line.ascent), s.line.ascent + s.line.descent, TextAlign::Left, None, window, cx);
         }
     }
-    fn words(&self, b: Bounds<Pixels>, w: &Window) {
+    fn words(&self, lit: bool, b: Bounds<Pixels>, w: &Window) {
+        if lit { line_placed(&self.text) }
         for s in &self.segs {
             let Some(say) = &s.say else { continue };
             let l = &s.line;
             super::inspect::word(say, Bounds::new(point(b.origin.x + px(s.x), b.origin.y + px(s.baseline) - l.ascent), size(px(s.width), l.ascent + l.descent)), w);
         }
     }
-    pub fn draw(self: &Rc<Self>) -> gpui::Canvas<()> {
+    pub fn draw(self: &Rc<Self>) -> gpui::Canvas<()> { self.placed(true) }
+    /// The name bar's and the foot's, which two tooltips don't compare.
+    pub fn draw_plain(self: &Rc<Self>) -> gpui::Canvas<()> { self.placed(false) }
+    fn placed(self: &Rc<Self>, lit: bool) -> gpui::Canvas<()> {
         let (rich, words) = (self.clone(), self.clone());
-        canvas(move |b, w, _| words.words(b, w), move |b, _, w, cx| rich.paint(b, w, cx)).flex_none().w(px(self.w)).h(px(self.h))
+        canvas(move |b, w, _| words.words(lit, b, w), move |b, _, w, cx| rich.paint(lit, b, w, cx)).flex_none().w(px(self.w)).h(px(self.h))
     }
 }
 
 /// Lines one under the other, drawn as one: each line's height ends in a part of a
 /// pixel, and rounded one by one they would drift apart.
-pub fn stack(lines: &[Rc<Rich>]) -> gpui::Canvas<()> {
+pub fn stack(lines: &[Rc<Rich>], lit: bool) -> gpui::Canvas<()> {
     let (lines, words) = (lines.to_vec(), lines.to_vec());
     let (w, h) = (lines.iter().map(|l| l.w).fold(0., f32::max), lines.iter().map(|l| l.h).sum::<f32>());
     fn each(lines: &[Rc<Rich>], b: Bounds<Pixels>, mut f: impl FnMut(&Rich, Bounds<Pixels>)) {
@@ -176,7 +184,7 @@ pub fn stack(lines: &[Rc<Rich>]) -> gpui::Canvas<()> {
             y += px(l.h);
         }
     }
-    canvas(move |b, window, _| each(&words, b, |l, b| l.words(b, window)), move |b, _, window, cx| each(&lines, b, |l, b| l.paint(b, window, cx))).flex_none().w(px(w)).h(px(h))
+    canvas(move |b, window, _| each(&words, b, |l, b| l.words(lit, b, window)), move |b, _, window, cx| each(&lines, b, |l, b| l.paint(lit, b, window, cx))).flex_none().w(px(w)).h(px(h))
 }
 
 // ---- words ----
