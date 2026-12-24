@@ -6,6 +6,7 @@ pub mod acts;
 pub mod feature;
 pub mod guide;
 pub mod lab;
+pub mod labs;
 pub mod lines;
 pub mod marks;
 pub mod place;
