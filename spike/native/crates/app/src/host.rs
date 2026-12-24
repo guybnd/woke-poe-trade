@@ -43,6 +43,8 @@ pub enum Word {
     Look(Value),
     /// The app's own switches changed (woke-app.json).
     Prefs,
+    /// The stash reader is on, or off: with it Net worth is a tool.
+    Reader(bool),
     /// The update that waits, and when it goes in; None: none does.
     Update(Option<(String, &'static str)>),
     /// Areas entered, as the game's log has them, while you play.
@@ -92,9 +94,13 @@ struct Builds(Pob);
 impl Part for Builds {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> { self.0.answer(op, args) }
 }
-struct Log(Arc<Background>);
+struct Log(Arc<Background>, UnboundedSender<Word>);
 impl Part for Log {
-    fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> { self.0.answer(op, args) }
+    fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
+        let said = self.0.answer(op, args);
+        if matches!(op, "personal-set" | "experimental-set") && let Some(Ok(now)) = &said { let _ = self.1.unbounded_send(Word::Reader(now["on"] == true)); }
+        said
+    }
     fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> { self.0.answer_text(op, args) }
     fn flush(&self, within: Duration) -> bool { self.0.flush(within) }
     fn event(&self, name: &str, payload: &Value) -> bool {
@@ -198,6 +204,8 @@ impl Host {
         // The setup window holds a copy of its own.
         if let Some(m) = &*lock(&self.mouths.setup) { m.say(woke_pages::tell::changed(&now.to_string())) }
     }
+    /// The stash reader is on. personal.flag keeps it on, whatever the switch says.
+    pub fn reader(&self) -> bool { self.setup.prefs().stash_reader || paths::kept().join("personal.flag").is_file() }
     /// The page's settings are in, and saved.
     pub fn flushed(&self) { self.setup.event("CLIENT->MAIN::config-flushed", &Value::Null); }
 
@@ -263,7 +271,7 @@ impl Host {
         if let Some(c) = &client { c.watch(Arc::new(Counted(background.clone()))) }
         // Links to builds lead to other sites, and never with the login.
         let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
-        let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(updates::Updates), Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone()))];
+        let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(updates::Updates), Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone(), self.tell.clone()))];
         if let Some(s) = sight { parts.push(s) }
         let mouths = self.mouths.clone();
         let load: Arc<Mutex<Option<Load>>> = Arc::default();

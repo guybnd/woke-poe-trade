@@ -221,7 +221,7 @@
      "y": 12
     },
     "session": null,
-    "seenUntil": 1798106390615,
+    "seenUntil": 1798112249057,
     "seenLines": [],
     "ended": [],
     "hitDiv": 1,
@@ -1124,6 +1124,40 @@
    "about": "",
    "offered": false,
    "keys": []
+  },
+  {
+   "type": "woke-net-worth",
+   "name": "Net worth",
+   "group": "Economy",
+   "icon": "fa-scale-balanced",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MX1d/8d7fea29d1/CurrencyDuplicate.png",
+   "about": "Your stash value from your own tabs",
+   "offered": false,
+   "keys": [
+    {
+     "prop": "hotkey",
+     "label": "Net worth: show / hide",
+     "keep": true,
+     "action": {
+      "type": "trigger-event",
+      "target": "woke-net-worth:{id}",
+      "focusOverlay": true
+     }
+    },
+    {
+     "prop": "listedHotkey",
+     "label": "Net worth: open your Faustus listings",
+     "games": [
+      "poe1"
+     ],
+     "keep": true,
+     "action": {
+      "type": "trigger-event",
+      "target": "woke-net-worth:{id}:listed",
+      "focusOverlay": true
+     }
+    }
+   ]
   }
  ],
  "groups": [

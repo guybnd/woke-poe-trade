@@ -32,6 +32,7 @@ fn check(name: &str, game: Game) {
     let mut keys_seen = 0;
     for (i, line) in all.iter().enumerate().skip(1) {
         let mut s = Settings::new(game, line["config"].clone());
+        s.reader = line["reader"] == true;
         let want: Vec<Shortcut> = serde_json::from_value(line["host"]["shortcuts"].clone()).unwrap();
         keys_seen += want.len();
         assert_eq!(s.shortcuts(), want, "{name} {i}: hotkeys");
@@ -49,7 +50,7 @@ fn check(name: &str, game: Game) {
         assert_eq!(Value::from_iter(rail.open.iter().map(tab)), dock["open"], "{name} {i}: open tools");
         assert_eq!(json!(rail.starters), dock["starters"], "{name} {i}: first tools");
         let launcher: Vec<Value> = s.launcher().iter().map(|(label, items)| json!({ "label": label, "items": items.iter().map(|e| json!({
-            "key": if e.kind == "woke-net-worth" { "net-worth-off".into() } else { e.tab.as_ref().map_or(format!("t{}", e.kind), |t| format!("w{}", t.id)) },
+            "key": if e.kind == "woke-net-worth" && !s.reader { "net-worth-off".into() } else { e.tab.as_ref().map_or(format!("t{}", e.kind), |t| format!("w{}", t.id)) },
             "name": e.name, "state": match e.state { State::Placed => "placed", State::Available => "available", State::Off => "off", State::Dock => "dock" },
         })).collect::<Vec<_>>() })).collect();
         assert_eq!(json!(launcher), dock["launcher"], "{name} {i}: All tools");

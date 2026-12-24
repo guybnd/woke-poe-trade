@@ -1,7 +1,7 @@
 //! Small notices at the top of the overlay while it's open (today's
 //! AppNotices.vue): an update waiting to install, settings that didn't come
 //! from their file, and a crash of the last run to report. And with "Log keys"
-//! on, the log's last lines over the game.
+//! on, the log's last lines over the game. There too: that Settings is still open.
 use super::Overlay;
 use gpui::prelude::FluentBuilder as _;
 use gpui::*;
@@ -19,6 +19,20 @@ pub(super) struct Notices {
     crash: Option<Crash>,
     /// Every key pressed in the game goes to the log, whose end shows over it.
     pub keys: bool,
+    pub left_open: LeftOpen,
+}
+/// Settings was opened and the game is in front since: how to get back to it.
+/// Once an opening, as today: the overlay opened again, it's known.
+#[derive(Default)]
+pub(super) struct LeftOpen { open: bool, active: bool, due: bool, pub on: bool }
+impl LeftOpen {
+    /// True when it comes or goes.
+    pub fn now(&mut self, open: bool, active: bool) -> bool {
+        if std::mem::replace(&mut self.open, open) != open { self.due = open }
+        if !std::mem::replace(&mut self.active, active) && active { self.due = false }
+        let on = self.due && !active;
+        std::mem::replace(&mut self.on, on) != on
+    }
 }
 struct Crash { id: String, count: u64 }
 
@@ -95,6 +109,16 @@ impl Overlay {
         Some(div().absolute().top(px(36.)).left_0().right_0().flex().flex_col().items_center().gap(px(6.)).children(update).children(config).children(crash))
     }
 
+    pub(super) fn reminder_drawn(&self) -> Option<impl IntoElement> {
+        if self.active || !self.notices.left_open.on { return None }
+        let key = self.settings.borrow().value["overlayKey"].as_str().unwrap_or("").to_owned();
+        Some(div().absolute().top(px(24.)).left_0().right_0().flex().justify_center().child(
+            div().min_w(px(480.)).p(px(24.)).flex().justify_center().whitespace_nowrap().rounded(px(4.)).bg(rgb(0x3182ce)).text_color(FG).body(px(16.))
+                .shadow(vec![shadow(0., 1., 3., 0., ca(0, 0.75), false), shadow(0., 1., 2., 0., ca(0, 0.75), false)])
+                .child("Press\u{a0}").child(div().px(px(4.)).rounded(px(4.)).bg(rgb(0x2c5282)).child(key)).child("\u{a0}to continue editing.")
+        ))
+    }
+
     /// With the game in front and "Log keys" on: the end of the log.
     pub(super) fn log_drawn(&self) -> Option<impl IntoElement> {
         if self.active || !self.notices.keys { return None }
@@ -104,5 +128,23 @@ impl Overlay {
                 .children(text.lines().map(|l| div().whitespace_nowrap().child(l.to_string())))
                 .when(text.is_empty(), |d| d.child("Nothing yet"))
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::LeftOpen;
+    #[test]
+    fn settings_left_open_is_said_once_an_opening() {
+        let mut l = LeftOpen::default();
+        let mut on = |open, active| { l.now(open, active); l.on };
+        assert!(!on(false, true) && !on(false, false), "never opened");
+        assert!(!on(false, true) && !on(true, true));
+        assert!(on(true, false), "the game is in front");
+        assert!(on(true, false), "and stays");
+        assert!(!on(true, true) && !on(true, false), "back in the overlay once: known");
+        assert!(!on(true, true) && !on(false, true) && !on(true, true));
+        assert!(on(true, false), "opened again");
+        assert!(!on(false, false), "closed meanwhile");
     }
 }

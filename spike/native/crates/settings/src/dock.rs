@@ -1,6 +1,6 @@
 //! The dock: the tools on it, what All tools lists, and what moving things
 //! about does to the settings. Ported from tab-bar/tools.ts and TabBar.vue.
-use crate::{Settings, text, truthy};
+use crate::{NET_WORTH, Settings, text, truthy};
 use serde_json::{Value, json};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -161,12 +161,17 @@ impl Settings {
                 else { State::Available };
             all.push(Entry { kind: tool.kind.clone(), name: tool.name.clone(), icon: tool.icon.clone(), art: tool.art.clone(), state, tab: None });
         }
-        all.extend(tabs.iter().filter(|t| !book.tool(&t.kind).is_some_and(|b| b.offered)).map(placed));
-        // Its code loads only with its reader on, so it's listed by hand.
-        all.push(Entry { kind: "woke-net-worth".into(), name: "Net worth".into(), icon: "fa-scale-balanced".into(), art: None, state: State::Off, tab: None });
+        all.extend(tabs.iter().filter(|t| t.kind != NET_WORTH && !book.tool(&t.kind).is_some_and(|b| b.offered)).map(placed));
+        // Its code loads only with its reader on, so it's listed by hand: last while off, else in its place.
+        let state = if self.reader { State::Available } else { State::Off };
+        let art = book.tool(NET_WORTH).filter(|_| self.reader).and_then(|t| t.art.clone());
+        let mut mine: Vec<Entry> = tabs.iter().filter(|t| t.kind == NET_WORTH).map(placed).collect();
+        if mine.is_empty() { mine.push(Entry { kind: NET_WORTH.into(), name: "Net worth".into(), icon: "fa-scale-balanced".into(), art, state, tab: None }) }
+        let at = all.iter().rposition(|e| self.reader && e.kind == "woke-disenchant").map_or(all.len(), |i| i + 1);
+        all.splice(at..at, mine);
         // Settings and search are on the dock; here only once taken off it.
         all.retain(|e| !e.tab.as_ref().is_some_and(|t| t.icon_only && t.pinned));
-        let group_of = |k: &str| if k == "woke-net-worth" { "Economy" } else { book.tool(k).map_or("Overlay", |t| &t.group) };
+        let group_of = |k: &str| book.tool(k).map_or("Overlay", |t| &t.group);
         book.groups.iter().map(|g| (g.clone(), all.iter().filter(|e| group_of(&e.kind) == g).cloned().collect())).collect()
     }
 
