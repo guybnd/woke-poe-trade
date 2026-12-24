@@ -30,14 +30,16 @@ async function install (file) {
   if (running()) { execFileSync('taskkill', ['/F', '/IM', 'Woke PoE Trade.exe']); await wait(1500) }
 }
 async function start (name) {
-  spawn(path.join(appDir(), 'Woke PoE Trade.exe'), ['--remote-debugging-port=9333'], { detached: true, stdio: 'ignore' }).unref()
+  const out = fs.openSync(path.join(OUT, 'app-output.txt'), 'a')
+  spawn(path.join(appDir(), 'Woke PoE Trade.exe'), ['--remote-debugging-port=9333', '--enable-logging'], { detached: true, stdio: ['ignore', out, out] }).unref()
   return await attach(name)
 }
 async function attach (name) {
-  const end = Date.now() + 90000
+  const end = Date.now() + 45000
+  let seen = ''
   while (Date.now() < end) {
     try {
-      const pages = await (await fetch('http://127.0.0.1:9333/json')).json()
+      const pages = await (await fetch('http://127.0.0.1:9333/json')).json(); seen = JSON.stringify(pages.map(p => [p.type, p.url]))
       const page = pages.find(p => p.type === 'page' && /127\.0\.0\.1:\d+/.test(p.url) && !/setup/.test(p.url))
       if (page) {
         const ws = new WebSocket(page.webSocketDebuggerUrl)
@@ -67,9 +69,15 @@ async function attach (name) {
         }
         return app
       }
-    } catch {}
+    } catch (e) { seen += ` ${String(e?.cause ?? e).slice(0, 200)}`; seen = seen.slice(-600) }
     await wait(500)
   }
+  console.log('pages seen:', seen)
+  console.log('server:', await fetch('http://127.0.0.1:8585/config').then(async r => (await r.text()).slice(0, 300), e => String(e.cause ?? e)))
+  const ps = c => { try { return execFileSync('powershell', ['-NoProfile', '-Command', c], { encoding: 'utf8' }) } catch (e) { return String(e) } }
+  console.log(ps("Get-CimInstance Win32_Process -Filter \"Name='Woke PoE Trade.exe'\" | ForEach-Object { $_.ProcessId.ToString() + ' ' + $_.CommandLine }; Get-Process | Where-Object MainWindowTitle | ForEach-Object { $_.Name + ' | ' + $_.MainWindowTitle }; Get-WinEvent -LogName Application -MaxEvents 5 | ForEach-Object { $_.Message.Substring(0, [Math]::Min(300, $_.Message.Length)) }"))
+  ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b = New-Object Drawing.Bitmap 1024,768; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size); $b.Save('${path.resolve(OUT, 'screen.png')}')`)
+  console.log(fs.readFileSync(path.join(OUT, 'app-output.txt'), 'utf8').slice(-3000))
   throw new Error(`${name}: the page never came up`)
 }
 // Every leaf, by widget type instead of position.
