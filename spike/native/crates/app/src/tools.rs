@@ -334,6 +334,8 @@ impl Tools {
                 w.shown = kinds;
                 self.ask();
             },
+            // The unseen try reads the same storage.
+            Heard::Said(said @ Said::Look(_)) => cx.emit(ToolsEvent::Asked(said)),
             Heard::Said(said) => if self.trying.is_none() { cx.emit(ToolsEvent::Asked(said)) }
         }
     }

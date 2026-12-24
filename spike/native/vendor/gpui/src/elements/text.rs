@@ -832,11 +832,14 @@ impl TextLayout {
     ) -> TextMeasure {
         let text_style = window.text_style();
         let font_size = text_style.font_size.to_pixels(window.rem_size());
+        let scale = crate::text_scale();
         let line_height = window.pixel_snap(
             text_style
                 .line_height
-                .to_pixels(font_size.into(), window.rem_size()),
+                .to_pixels(font_size.into(), window.rem_size())
+                * scale,
         );
+        let font_size = font_size * scale;
 
         let runs = if let Some(runs) = runs {
             runs

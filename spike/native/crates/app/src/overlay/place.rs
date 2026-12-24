@@ -20,6 +20,8 @@ pub(super) fn save<T: Serialize>(name: &str, what: &T) {
     if let Some(dir) = file.parent() { let _ = std::fs::create_dir_all(dir); }
     let _ = serde_json::to_vec(what).map(|b| std::fs::write(file, b));
 }
+/// What the window's frame takes of its width.
+const SIDES: f64 = 22.;
 const FILE: &str = "window.json";
 pub(super) fn saved_place() -> Option<Position> { load::<Option<Position>>(FILE).flatten() }
 
@@ -27,7 +29,8 @@ impl Overlay {
     fn screen(&self) -> Screen { Screen { w: (self.rect.w as f32 / self.scale) as f64, h: (self.rect.h as f32 / self.scale) as f64 } }
     pub(super) fn standing(&self, right: bool) -> Floating {
         let screen = self.screen();
-        let width = woke_panel::WIDTH as f64;
+        // Its art keeps today's 22 pixels however big the rest is.
+        let width = (f64::from(woke_panel::WIDTH) - SIDES) * f64::from(self.check_zoom()) + SIDES;
         if let Some(p) = &self.place { return floating(p, screen, width) }
         let gap = self.gap() as f64;
         Floating { left: if right { screen.w - gap - width } else { gap }, top: 0., width, height: None, right }
@@ -56,8 +59,10 @@ impl Overlay {
         let (tall, moved) = (Some(f.tallest(self.screen()) as f32), self.place.is_some());
         let (banner, key) = (self.banner(), self.pin_key());
         // Where it will be, so the first drawing is already right.
-        let at = gpui::bounds(point(px(f.left as f32), px(f.top as f32)), size(px(f.width as f32), px(0.)));
-        view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.pin_key) = (f.width as f32, tall, moved, banner, key) });
+        // The window counts in its own pixels.
+        let z = self.check_zoom();
+        let at = gpui::bounds(point(px(f.left as f32 / z), px(f.top as f32 / z)), size(px(f.width as f32 / z), px(0.)));
+        view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.pin_key) = (f.width as f32 / z, tall.map(|t| t / z), moved, banner, key) });
         cx.notify();
     }
 
@@ -66,6 +71,8 @@ impl Overlay {
         let (f, drawn) = (self.standing(*right), f32::from(self.drawn.get().size.height) as f64);
         // One on a short check is drawn lower than its saved height, which a sideways drag must keep.
         let height = if edge == Edge::Bar { drawn } else { drawn.max(f.height.unwrap_or(0.)) };
+        // Heard inside the window, in its own pixels.
+        let at = at * self.check_zoom();
         let start = Start { left: f.left, top: f.top, width: f.width, height };
         self.drag = Some(Drag { edge, from: at, start, saved: self.place.unwrap_or_default(), moving: false });
         cx.notify();

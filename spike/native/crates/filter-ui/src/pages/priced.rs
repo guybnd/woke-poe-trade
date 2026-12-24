@@ -10,7 +10,7 @@ use crate::names;
 use crate::nav::Focus;
 use crate::parts::bits::{NAME, NONE, STEP_CSS, css, empty, game_colour, ghost, icon_button, info, measured, text_width, toggle};
 use crate::parts::item::{name_tip, picture, section_picture};
-use crate::parts::label::{SIZE, label, text_px};
+use crate::parts::label::{SIZE, as_in_game, label, text_px};
 use crate::parts::style_editor::{Edits, Reach, StyleEditor, style_editor};
 use crate::parts::ruler::{RulerOpts, ruler};
 use crate::parts::section::{bar, card, count, header, name};
@@ -500,7 +500,7 @@ impl Priced {
         };
         let hidden = fallen.iter().filter(|x| x.hidden).count();
         fallen.retain(|x| self.ghosts || !x.hidden);
-        let size = |x: &Fallen, fit: f32| { let h = text_px(x.look.font_size.unwrap_or(SIZE), fit); ((text_width(&x.words, LABEL, h, window) + 18.).ceil(), (h * 1.35 + 4.).ceil()) };
+        let size = |x: &Fallen, fit: f32| { let h = text_px(x.look.font_size.unwrap_or(SIZE), fit); ((text_width(&x.words, LABEL, as_in_game(h), window) + 18.).ceil(), (h * 1.35 + 4.).ceil()) };
         let sizes: Vec<(f32, f32)> = fallen.iter_mut().map(|x| {
             // A label wider than the ground shrinks just enough, never cut.
             x.fit = pile::fit(size(x, 1.).0, width);

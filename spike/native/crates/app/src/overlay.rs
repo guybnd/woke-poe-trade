@@ -22,6 +22,7 @@ use crate::platform::{self, Cmd, Event, Hold, Rect};
 use woke_dock::{Dock, DockEvent, Shared};
 use woke_settings::{Settings, keys};
 mod leagues;
+mod looks;
 mod new_data;
 mod place;
 use futures::StreamExt;
@@ -50,6 +51,7 @@ use woke_core::parser::meta::ItemCategory;
 use woke_net::trade::leagues::Leagues;
 use woke_panel::{Escape, Kit, Market, Odd, Panel, PanelEvent, SignIn, Sources, UNSUPPORTED, View, is_retired};
 use woke_price::frame::{Hints, Position};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_panel::related::{CARD_GAP, Folds, SIDE_COLUMN, SIDE_WIDTH, Side, SideEvent};
 
@@ -350,7 +352,8 @@ impl Overlay {
             DockEvent::Close { kind, .. } => if kind == "woke-loot-filter" && matches!(&self.open, Some(Open { shown: Shown::Loot(_), .. })) { self.close(cx) },
             DockEvent::Settings(kind) => self.open_settings(kind, cx),
             DockEvent::Paste(text) => {
-                let at = (self.rect.x + if self.dock.read(cx).stands_right(window) { self.rect.w } else { 0 }, self.rect.y);
+                let right = window.at_zoom(self.panel_zoom(), |w| self.dock.read(cx).stands_right(w));
+                let at = (self.rect.x + if right { self.rect.w } else { 0 }, self.rect.y);
                 self.check(text, at, true, Instant::now(), window, cx);
             }
         }
@@ -390,6 +393,7 @@ impl Overlay {
                 let made = books.check_named(&info, &self.league);
                 self.open_window(made, at, true, false, Instant::now(), Duration::ZERO, window, cx);
             }
+            Said::Look(all) => self.looks(all, cx),
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),
             said => self.say(format!("not in the native app yet: {said:?}")),
@@ -443,6 +447,7 @@ impl Overlay {
                 self.apply_settings(cx);
                 self.tools.read(cx).told();
             }
+            Word::Look(all) => self.looks(&all, cx),
             Word::Log(line) => self.say(line),
         }
     }
@@ -456,7 +461,7 @@ impl Overlay {
     fn see_tools(&self, screen: Size<Pixels>, cx: &mut Context<Self>) {
         let on = self.dock_up();
         let front = matches!(&self.open, Some(Open { shown: Shown::Loot(_), .. })).then(|| {
-            let b = loot_place(screen);
+            let b = loot_place(screen, self.panel_zoom());
             [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32)
         });
         self.tools.update(cx, |t, _| { t.under(front); t.show(on) });
@@ -1027,7 +1032,7 @@ impl Overlay {
     /// It ends short of where the item was checked, which stays the game's.
     fn reach(&self, right: bool, from: i32) -> Rect {
         let (mut a, right) = (self.area(right), self.standing(right).right);
-        let (column, clear) = ((SIDE_COLUMN * self.scale) as i32, (40. * self.scale) as i32);
+        let (column, clear) = ((SIDE_COLUMN * self.check_zoom() * self.scale) as i32, (40. * self.scale) as i32);
         if right {
             let edge = if from < a.x { (a.x - column).max(from + clear) } else { a.x - column };
             let grow = (a.x - edge).max(0);
@@ -1047,7 +1052,7 @@ impl Overlay {
             _ => (false, false),
         };
         let (all, window) = (self.rect, self.area(right));
-        let column = if list { (SIDE_COLUMN * self.scale) as i32 } else { 0 };
+        let column = if list { (SIDE_COLUMN * self.check_zoom() * self.scale) as i32 } else { 0 };
         let (mut before, mut after) = (window.x - all.x, all.x + all.w - window.x - window.w);
         *(if self.standing(right).right { &mut before } else { &mut after }) -= column;
         if before > after { Rect { w: before, ..all } } else { Rect { x: all.x + all.w - after, w: after, ..all } }
@@ -1074,7 +1079,7 @@ impl Overlay {
         let Some(Open { shown: Shown::Card { mouse, size, side, side_size, .. }, .. }) = &self.open else { return };
         let mouse = point(px((mouse.0 - rect.x) as f32 / scale), px((mouse.1 - rect.y) as f32 / scale));
         let (at, _, whole) = beside(mouse, size.get(), side_size.get(), screen);
-        side.clone().update(cx, |s, cx| s.set_reach(size.get().height, cx));
+        side.clone().update(cx, |s, cx| s.set_reach(size.get().height / look::now().ui_zoom(), cx));
         let area = instant_area(mouse, at, whole);
         let real = |v: Pixels| (f32::from(v) * scale) as i32;
         let area = Rect { x: rect.x + real(area.origin.x), y: rect.y + real(area.origin.y), w: real(area.size.width), h: real(area.size.height) };
@@ -1129,16 +1134,16 @@ pub fn sources(market: &Market, changed: impl Fn() + Send + Sync + 'static) -> S
 /// The instant card with its lists beyond it: where both start, where the card
 /// does, and their size together. Only the card's own height moves them up.
 fn beside(mouse: Point<Pixels>, card: Size<Pixels>, side: Size<Pixels>, screen: Size<Pixels>) -> (Point<Pixels>, Pixels, Size<Pixels>) {
-    let more = if side.height > px(0.) { side.width + px(CARD_GAP) } else { px(0.) };
+    let more = if side.height > px(0.) { side.width + px(CARD_GAP * look::now().ui_zoom()) } else { px(0.) };
     let at = instant_place(mouse, size(card.width + more, card.height), screen);
     // Left of the mouse the card stays on the mouse's side.
     let x = if at.x < mouse.x { at.x + more } else { at.x };
     (at, x, size(card.width + more, card.height.max(side.height)))
 }
 
-/// The loot filter's window: in the middle.
-fn loot_place(screen: Size<Pixels>) -> Bounds<Pixels> {
-    let (w, h) = (px(woke_filter_ui::SIZE.0).min(screen.width - px(16.)), (screen.height * 0.85).min(px(woke_filter_ui::SIZE.1)));
+/// The loot filter's window: in the middle, `zoom` times as big.
+fn loot_place(screen: Size<Pixels>, zoom: f32) -> Bounds<Pixels> {
+    let (w, h) = (px(woke_filter_ui::SIZE.0 * zoom).min(screen.width - px(16.)), (screen.height * 0.85).min(px(woke_filter_ui::SIZE.1 * zoom)));
     bounds(point((screen.width - w) / 2., (screen.height - h) / 2.), size(w, h))
 }
 
@@ -1165,49 +1170,52 @@ impl Render for Overlay {
             .children(self.active.then(|| {
                 let s = self.settings.borrow();
                 // No shade behind the small poe.ninja card.
-                let shade = (!matches!(&self.open, Some(Open { shown: Shown::Card { .. }, .. }))).then(|| shade(s.value["overlayBackground"].as_str().unwrap_or(""))).flatten();
+                let shade = (!matches!(&self.open, Some(Open { shown: Shown::Card { .. }, .. }))).then(|| look::backdrop(look::darkness(s.value["overlayBackground"].as_str().unwrap_or("")))).flatten();
                 let closes = s.value["overlayBackgroundClose"] != false;
-                div().id("ground").absolute().top_0().left_0().size_full().when_some(shade, |d, c| d.bg(c))
+                div().id("ground").absolute().top_0().left_0().size_full().children(shade)
                     .when(closes, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.leave(cx))))
             }))
-            .children(self.dock_up().then(|| self.dock.clone()))
+            .children(self.dock_up().then(|| div().absolute().top_0().left_0().size_full().child(look::frame(self.panel_zoom(), self.dock.clone()))))
             .children(self.open.as_ref().map(|o| {
                 mark("render");
                 let place = match &o.shown {
                     Shown::Window(Checked { view, side, right, at }) => {
                         let (f, drawn, me) = (self.standing(*right), self.drawn.clone(), cx.entity().downgrade());
-                        let half = CIRCLE / 2.;
+                        let (z, big) = (self.check_zoom(), look::now().ui_zoom());
+                        let half = CIRCLE * big / 2.;
                         // On the checked item, under the window, while the overlay has the mouse.
                         let circle = (self.active && self.web.read(cx).settings.circle).then(|| {
                             let (x, y) = ((at.0 - self.rect.x) as f32 / self.scale, (at.1 - self.rect.y) as f32 / self.scale);
-                            div().absolute().left(px(x - half)).top(px(y - half)).size(px(CIRCLE)).rounded_full().bg(rgba(0xffffff59)).flex().items_center().justify_center()
+                            div().absolute().left(px(x - half)).top(px(y - half)).size(px(CIRCLE * big)).rounded_full().bg(rgba(0xffffff59)).flex().items_center().justify_center()
                                 .shadow(vec![BoxShadow { color: rgba(0x000000ff).into(), offset: point(px(0.), px(1.)), blur_radius: px(3.), spread_radius: px(0.), inset: false }])
-                                .child(div().size(px(20.)).rounded_full().bg(rgba(0xffffff80)))
+                                .child(div().size(px(20. * big)).rounded_full().bg(rgba(0xffffff80)))
                         });
                         let stand = |left: f32| div().occlude().absolute().left(px(left)).top(px(f.top as f32));
                         // The list towards the screen's middle, and with a dragged window.
-                        let beside = if f.right { f.left as f32 - SIDE_WIDTH } else { (f.left + f.width) as f32 };
+                        let beside = if f.right { f.left as f32 - SIDE_WIDTH * z } else { (f.left + f.width) as f32 };
                         div().absolute().size_full().children(circle)
                             .child(stand(f.left as f32).w(px(f.width as f32))
-                                .child(view.draw()).child(canvas(move |b, w, cx| if drawn.replace(b).size != b.size {
+                                .child(look::window(z, view.draw())).child(canvas(move |b, w, cx| if drawn.replace(b).size != b.size {
                                     w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, _| this.redrawn()); });
                                 }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()))
-                            .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH)).child(s)))
+                            .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH * z)).child(look::window(z, s))))
                     }
                     Shown::Loot(editor) => {
-                        let b = loot_place(screen);
-                        div().absolute().left(b.origin.x).top(b.origin.y).w(b.size.width).h(b.size.height).occlude().child(editor.clone())
+                        let z = self.panel_zoom();
+                        let b = loot_place(screen, z);
+                        div().absolute().left(b.origin.x).top(b.origin.y).w(b.size.width).h(b.size.height).occlude().child(look::window(z, editor.clone()))
                     }
                     Shown::Rule { card, right } => {
                         // Beside the game's side panel, half way down.
                         let gap = px(self.gap());
-                        div().absolute().top_0().h_full().flex().items_center().when(*right, |d| d.right(gap)).when(!*right, |d| d.left(gap)).child(div().occlude().child(card.clone()))
+                        div().absolute().top_0().h_full().flex().items_center().when(*right, |d| d.right(gap)).when(!*right, |d| d.left(gap)).child(div().occlude().child(look::window(self.panel_zoom(), card.clone())))
                     }
                     Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone())),
                     Shown::Card { card, mouse, size, side, side_size, .. } => {
                         let mouse = point(px((mouse.0 - self.rect.x) as f32 / self.scale), px((mouse.1 - self.rect.y) as f32 / self.scale));
                         let (at, x, _) = beside(mouse, size.get(), side_size.get(), screen);
-                        let lists = if at.x < mouse.x { at.x } else { x + size.get().width + px(CARD_GAP) };
+                        let z = look::now().ui_zoom();
+                        let lists = if at.x < mouse.x { at.x } else { x + size.get().width + px(CARD_GAP * z) };
                         // Their sizes are known once laid out: they move then, the card still unseen, and the mouse is tracked into them.
                         let measure = |size: &Rc<Cell<Size<Pixels>>>| {
                             let (size, overlay) = (size.clone(), cx.entity().downgrade());
@@ -1217,8 +1225,8 @@ impl Render for Overlay {
                                 w.defer(cx, move |_, cx| { let _ = overlay.update(cx, |this, cx| this.placed(screen, cx)); });
                             }, |_, _, _, _| ()).absolute().size_full()
                         };
-                        div().absolute().size_full().child(div().occlude().absolute().left(x).top(at.y).child(card.clone()).child(measure(size)))
-                            .child(div().occlude().absolute().left(lists).top(at.y).child(side.clone()).child(measure(side_size)))
+                        div().absolute().size_full().child(div().occlude().absolute().left(x).top(at.y).child(look::window(z, card.clone())).child(measure(size)))
+                            .child(div().occlude().absolute().left(lists).top(at.y).child(look::window(z, side.clone())).child(measure(side_size)))
                     }
                 };
                 let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return place.opacity(solid).into_any_element() };
@@ -1255,13 +1263,6 @@ fn open_settings(host: &Host, game: Game) -> Settings {
     s
 }
 
-/// The settings' "rgba(129, 139, 149, 0.15)"; none for a see-through one.
-fn shade(css: &str) -> Option<Rgba> {
-    let v: Vec<f32> = css.trim().strip_prefix("rgba(").or(css.trim().strip_prefix("rgb("))?.strip_suffix(')')?.split(',').filter_map(|n| n.trim().parse().ok()).collect();
-    let a = v.get(3).copied().unwrap_or(1.);
-    (v.len() >= 3 && a > 0.).then(|| Rgba { r: v[0] / 255., g: v[1] / 255., b: v[2] / 255., a })
-}
-
 pub fn run(args: &[String]) {
     let after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
     let log = args.iter().any(|a| a == "--log");
@@ -1285,6 +1286,7 @@ pub fn run(args: &[String]) {
         let (word, mut words) = mpsc::unbounded();
         if !test { crate::tray::start(word.clone()) }
         let host = Host::new(word, !test);
+        looks::first(|| host.setup.page_storage(), cx);
         let (first, sight) = (host.clone(), host.clone());
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1280.), px(800.))))),
