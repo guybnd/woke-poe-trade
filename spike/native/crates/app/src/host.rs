@@ -109,6 +109,19 @@ impl Part for Log {
     }
 }
 
+/// The parts of the game that is played now, whichever it was when the setup
+/// window opened: that window stays open over a change of games.
+struct Present(Weak<Host>);
+impl Present {
+    fn parts(&self) -> Vec<Arc<dyn Part>> { self.0.upgrade().map(|h| h.desk().parts.clone()).unwrap_or_default() }
+}
+impl Part for Present {
+    fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> { self.parts().iter().find_map(|p| p.answer(op, args)) }
+    fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> { self.parts().iter().find_map(|p| p.answer_text(op, args)) }
+    fn event(&self, name: &str, payload: &Value) -> bool { self.parts().iter().fold(false, |t, p| p.event(name, payload) || t) }
+    fn flush(&self, within: Duration) -> bool { self.parts().iter().all(|p| p.flush(within)) }
+}
+
 /// The PoE 2 stash sync waits for a price check's calls, and counts them.
 struct Counted(Arc<Background>);
 impl woke_net::client::Watch for Counted {
@@ -312,11 +325,11 @@ impl Host {
     pub fn open_setup(self: &Arc<Self>) -> bool {
         let mut window = lock(&self.window);
         if let Some(w) = &*window { w.focus(); return false }
-        let desk = self.desk();
         let kept = self.setup.clone();
         let mouths = self.mouths.clone();
         let poe2 = lock(&self.playing).poe2;
-        let pages = self.pages(poe2, None, move || kept.settings().to_string(), &desk.parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
+        let parts: [Arc<dyn Part>; 1] = [Arc::new(Present(Arc::downgrade(self)))];
+        let pages = self.pages(poe2, None, move || kept.settings().to_string(), &parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
         let options = Options {
             title: "Woke PoE Trade · Setup".into(), url: format!("{}/index.html#setup", woke_pages::SITE), place: Place::Window { w: SETUP.0, h: SETUP.1 },
             data: paths::kept().join("tools"), new_windows_here: false, login: None, own: Some(self.own(&pages, None)),
