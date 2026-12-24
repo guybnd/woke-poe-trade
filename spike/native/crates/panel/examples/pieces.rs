@@ -87,6 +87,11 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
     add("poe2-slow", Poe2, read("poe2/RareRingResLife.txt"), &["search"], 6500);
     add("poe1-no-answer", Poe1, read("items/rare-body-armour-es.txt"), &["search"], 12_000);
     add("poe2-no-answer", Poe2, read("poe2/RareRingResLife.txt"), &["search"], 12_000);
+    add("poe1-listed", Poe1, read("items/rare-ring.txt"), &["search"], 1500);
+    add("poe1-listed-set", Poe1, read("items/rare-ring.txt"), &["search", "listed-pick=1", "listed-type=2", "listed-save"], 1500);
+    add("poe2-listed", Poe2, read("poe2/RareRingResLife.txt"), &["search"], 1500);
+    add("poe1-magic-menu", Poe1, read("items/magic-ring.txt"), &["magic-menu"], 900);
+    add("poe2-magic-menu", Poe2, read("poe2/MagicRingLifeCast.txt"), &["magic-menu"], 900);
     for s in &mut all {
         if s.name.contains("slow") || s.name.contains("no-answer") { s.site = Site::Silent }
         if s.name.ends_with("card") { (s.card, s.size) = (true, (460., 420.)) }
@@ -110,6 +115,28 @@ fn saved_day(q: Value) -> Option<Value> {
     let of = q["names"][0].as_str()?;
     let rows: serde_json::Map<String, Value> = ["", "Organic Ring", "Utility Belt"].iter().map(|v| (format!("{of}\0{v}"), json!(prices))).collect();
     Some(json!({ "times": times, "rows": rows }))
+}
+
+fn with_files(p: Panel, docs: Option<woke_panel::docs::Shelf>) -> Panel { match docs { Some(d) => p.with_docs(d, true), None => p } }
+/// Net worth's files, with this item for sale twice.
+fn for_sale(text: &str, poe2: bool) -> woke_panel::docs::Shelf {
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    let at = lines.iter().position(|l| l.starts_with("Rarity:")).unwrap();
+    let (name, base) = (lines[at + 1], lines[at + 2]);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+    let row = |id: &str, amount: u32, x: u32| json!({ "id": id, "at": now - 7_200_000, "name": name, "typeLine": base, "baseType": base, "frameType": 2, "icon": "", "stack": 1, "price": { "amount": amount, "currency": "divine" }, "tab": { "name": "Shop", "x": x, "y": 4 } });
+    let dir = if poe2 { "net-worth-poe2" } else { "net-worth" };
+    let pending = json!({ "league": "Standard", "readAt": now - 600_000, "listings": [row("a", 9, 1), row("b", 12, 5)], "firstSeen": { "a": now - 7_200_000, "b": now - 7_200_000 } });
+    let files = std::sync::Mutex::new(std::collections::HashMap::from([(format!("{dir}/Standard-pending"), pending)]));
+    Arc::new(move |op, args| {
+        let at = format!("{}/{}", args["collection"].as_str().unwrap_or(""), args["key"].as_str().unwrap_or(""));
+        match op {
+            "doc-get" | "doc-get-strict" => Some(files.lock().unwrap().get(&at).cloned().unwrap_or_default()),
+            "doc-put" => { files.lock().unwrap().insert(at, args["value"].clone()); Some(json!(true)) }
+            "trade-history" => Some(json!({ "sales": [] })),
+            _ => Some(json!({ "off": true })),
+        }
+    })
 }
 
 /// The last name on the list is the one the picture shows.
@@ -160,6 +187,7 @@ fn main() {
                     let mine = json!([{ "id": 1, "name": "Life ring, two resistances", "url": "https://www.pathofexile.com/trade/search/Standard/a", "category": "Leveling" }]);
                     json!({ "entries": mine, "poe2": { "entries": mine } })
                 }));
+                let docs = shot.name.contains("listed").then(|| for_sale(&shot.item, poe2));
                 let panel = win.update(cx, |view, w, cx| {
                     w.resize(size(px(shot.size.0), px(shot.size.1)));
                     let stage = view.downcast::<Bare>().unwrap();
@@ -170,7 +198,7 @@ fn main() {
                         return None;
                     }
                     let presets = create_presets(&kit.data, &kit.tables, &item, &Options::new("Standard")).unwrap();
-                    let panel = cx.new(|cx| Panel::new(kit.clone(), Check { item, presets }, "Standard".into(), cx)
+                    let panel = cx.new(|cx| with_files(Panel::new(kit.clone(), Check { item, presets }, "Standard".into(), cx), docs)
                         .with_searches(std::rc::Rc::new(move |edit, _| { edit(&mut shelf.borrow_mut()); }), cx)
                         .with_saved(Arc::new(saved_day)).with_art(Arc::new(look)).with_unid(cx).with_market(market).with_prices(sources, cx));
                     stage.update(cx, |b, cx| { *b = Bare(Some(panel.clone().into()), woke_panel::WIDTH); cx.notify() });
