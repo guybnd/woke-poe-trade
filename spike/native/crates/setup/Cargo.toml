@@ -1,0 +1,19 @@
+[package]
+name = "woke-setup"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-settings = { path = "../settings" }
+serde = { workspace = true }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem"] }
+
+[dev-dependencies]
+woke-loot = { path = "../loot" }

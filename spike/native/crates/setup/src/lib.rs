@@ -1,0 +1,423 @@
+//! Settings, the first setup, and bringing over what today's app saved: what
+//! `main/` does for the settings and setup pages, outside Electron. The same
+//! message names and the same JSON as ipc/types.ts and ipc/woke-ops.ts, for
+//! PoE 1 and PoE 2. See README.md for how to connect it.
+pub mod desk;
+pub mod files;
+pub mod game;
+pub mod game_config;
+pub mod import;
+mod pages;
+pub mod prefs;
+pub mod store;
+#[cfg(windows)]
+pub mod windows;
+
+pub use desk::{Ask, Desk, What};
+pub use game::{Choice, Game};
+pub use game_config::{Bind, GameConfig, Places};
+pub use prefs::AppPrefs;
+
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+/// Messages for every open page. Called from whichever thread has news, never
+/// with anything of ours locked.
+pub trait Events: Send + Sync {
+    fn send(&self, name: &str, payload: Value);
+    /// A line for the app's log.
+    fn log(&self, _line: &str) {}
+}
+impl<F: Fn(&str, Value) + Send + Sync> Events for F {
+    fn send(&self, name: &str, payload: Value) {
+        self(name, payload)
+    }
+}
+
+type Heard<T> = Mutex<Vec<Arc<dyn Fn(&T) + Send + Sync>>>;
+fn tell<T>(to: &Heard<T>, what: &T) {
+    let all = to.lock().unwrap().clone();
+    all.iter().for_each(|f| f(what));
+}
+
+pub struct Setup {
+    kept: PathBuf,
+    events: Arc<dyn Events>,
+    desk: Arc<dyn Desk>,
+    store: Arc<store::Store>,
+    prefs: prefs::Prefs,
+    game_config: GameConfig,
+    on_settings: Heard<Arc<Value>>,
+    on_prefs: Heard<AppPrefs>,
+    changing: Mutex<()>,
+    run: Mutex<Run>,
+    /// How many times a page has said its settings are saved.
+    said_saved: Mutex<u64>,
+    saved: Condvar,
+}
+
+struct Run {
+    game: Game,
+    gpu: bool,
+    /// The game Finish was pressed on, until the window has gone.
+    finished: Option<Game>,
+    hotkeys_failed: Vec<String>,
+    brought_over: bool,
+}
+
+impl Setup {
+    /// Reads the app's preferences (one small file) and an import that a crash
+    /// cut short, nothing else. No thread starts.
+    /// `kept`: the app's own folder, never today's.
+    pub fn new(kept: &Path, desk: Arc<dyn Desk>, events: Arc<dyn Events>) -> Arc<Setup> {
+        if let Err(e) = import::finish(kept) {
+            events.log(&format!("error [import] Couldn't finish bringing over the settings: {e}"));
+        }
+        let prefs = prefs::Prefs::new(kept);
+        let gpu = prefs.get().gpu_drawing;
+        Arc::new(Setup {
+            kept: kept.into(),
+            store: Arc::new(store::Store::new(kept, events.clone())),
+            game_config: GameConfig::new(events.clone()),
+            prefs,
+            events,
+            desk,
+            on_settings: Mutex::default(),
+            on_prefs: Mutex::default(),
+            changing: Mutex::default(),
+            run: Mutex::new(Run { game: Game::Poe1, gpu, finished: None, hotkeys_failed: vec![], brought_over: false }),
+            said_saved: Mutex::default(),
+            saved: Condvar::new(),
+        })
+    }
+
+    // ---- the game ----
+
+    /// The game this start is for: the player's pick, else the one that runs,
+    /// else the last one. Once, before any window.
+    pub fn start(&self, running: &[Game]) -> Game {
+        let p = self.prefs.get();
+        let game = game::pick(p.game, running, p.last_game);
+        self.run.lock().unwrap().game = game;
+        if p.last_game != Some(game) {
+            self.change_prefs(&json!({ "lastGame": game::id(game) }));
+        }
+        game
+    }
+    pub fn game(&self) -> Game {
+        self.run.lock().unwrap().game
+    }
+
+    // ---- settings ----
+
+    /// The settings as they are now; a new player's defaults before any are
+    /// saved. From memory after the first call.
+    pub fn settings(&self) -> Arc<Value> {
+        self.store.now().unwrap_or_else(|| Arc::new(woke_settings::Book::of(self.game()).default.clone()))
+    }
+
+    /// Called at once with every change, whichever window made it, on the
+    /// thread that saved: hand it on to your own and return.
+    pub fn on_settings(&self, f: impl Fn(&Arc<Value>) + Send + Sync + 'static) {
+        self.on_settings.lock().unwrap().push(Arc::new(f));
+    }
+
+    /// New settings from a page (`CLIENT->MAIN::save-config`) or from a native
+    /// window. Never waits for the disk. `quiet`: the pages aren't told.
+    pub fn save(&self, contents: &str, temporary: bool, quiet: bool) {
+        self.store.save(contents, temporary);
+        self.saved_now(contents, quiet);
+    }
+    fn saved_now(&self, contents: &str, quiet: bool) {
+        if let Some(now) = self.store.now() {
+            tell(&self.on_settings, &now);
+        }
+        if !quiet {
+            self.events.send("MAIN->CLIENT::config-changed", json!({ "contents": contents }));
+        }
+    }
+
+    /// A native window's change to the settings as they are now.
+    pub fn change(&self, f: impl FnOnce(&mut Value)) {
+        // One at a time, so that neither of two changes at once is lost.
+        let one = self.changing.lock().unwrap();
+        let mut v = (*self.settings()).clone();
+        f(&mut v);
+        let contents = v.to_string();
+        self.store.save(&contents, false);
+        drop(one);
+        self.saved_now(&contents, false);
+    }
+
+    /// Why the settings aren't simply the file's, for the page's banner:
+    /// "restored", "reset" or "unreadable".
+    pub fn notice(&self) -> Option<&'static str> {
+        self.store.notice()
+    }
+
+    /// What `/config` answers.
+    pub fn host_state(&self, updater: Value) -> Value {
+        let contents = self.store.load();
+        json!({ "version": self.desk.version(), "updater": updater, "contents": contents, "configNotice": self.notice() })
+    }
+
+    /// The settings with what the open pages hold saved first. Waits for a
+    /// page's answer at most `wait`.
+    pub fn fresh(&self, wait: Duration) -> Option<String> {
+        self.ask_pages(wait);
+        self.store.flushed(None);
+        self.store.load()
+    }
+
+    /// Every save asked for so far is on disk.
+    pub fn store_flushed(&self) {
+        self.store.flushed(None);
+    }
+
+    fn ask_pages(&self, wait: Duration) {
+        let from = *self.said_saved.lock().unwrap();
+        self.events.send("MAIN->CLIENT::config-flush", Value::Null);
+        let until = Instant::now() + wait;
+        let mut said = self.said_saved.lock().unwrap();
+        while *said == from {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            said = self.saved.wait_timeout(said, left).unwrap().0;
+        }
+    }
+
+    /// Before the app quits: the pages save what they haven't yet, and the
+    /// write finishes. 2.5 s at most.
+    pub fn before_quit(&self) {
+        self.ask_pages(Duration::from_millis(500));
+        self.store.flushed(Some(Duration::from_secs(2)));
+    }
+
+    // ---- the app's preferences ----
+
+    pub fn prefs(&self) -> AppPrefs {
+        self.prefs.get()
+    }
+    pub fn on_prefs(&self, f: impl Fn(&AppPrefs) + Send + Sync + 'static) {
+        self.on_prefs.lock().unwrap().push(Arc::new(f));
+    }
+    /// By their names in the file.
+    pub fn change_prefs(&self, patch: &Value) -> AppPrefs {
+        let p = self.prefs.set(patch);
+        tell(&self.on_prefs, &p);
+        p
+    }
+    /// Waits up to 3 s for preferences that another program held at the start.
+    pub fn wait_for_prefs(&self) {
+        if self.prefs.wait() {
+            tell(&self.on_prefs, &self.prefs.get());
+        }
+    }
+
+    fn prefs_view(&self) -> Value {
+        let mut v = serde_json::to_value(self.prefs.fresh()).expect("preferences are JSON");
+        let login = self.desk.opens_at_login();
+        let run = self.run.lock().unwrap();
+        let (gpu, game, brought) = (run.gpu, run.game, run.brought_over);
+        drop(run);
+        for (key, value) in [
+            // What this run started with; gpuDrawing is what the next start uses.
+            ("gpuDrawingNow", json!(gpu)),
+            ("gameNow", json!(game::id(game))),
+            ("canRestart", json!(self.desk.can_restart())),
+            ("openAtLogin", json!(login == Some(true))),
+            ("canOpenAtLogin", json!(login.is_some())),
+            ("canAutoUpdate", json!(self.desk.can_update())),
+            ("version", json!(self.desk.version())),
+            ("platform", json!(desk::platform())),
+            ("migration", json!(if brought { "toolkit" } else { "none" })),
+        ] {
+            v[key] = value;
+        }
+        v
+    }
+
+    fn change_from_page(&self, patch: &Value) -> Value {
+        let mut rest = patch.clone();
+        if let Some(o) = rest.as_object_mut() {
+            // The stash reader's switches only through personal-set, which
+            // starts and stops it too. Starting as admin only from its own popup.
+            for k in ["experimental", "stashReader", "stashReaderChosen", "stashSignedIn", "poe2StashSync", "poe2StashExclude", "poe2StashExcludeChosen", "alwaysAdmin", "lastGame"] {
+                o.remove(k);
+            }
+        }
+        self.change_prefs(&rest);
+        if let Some(on) = patch["autoUpdate"].as_bool() {
+            self.desk.auto_update(on);
+        }
+        if let Some(on) = patch["updateWhilePlaying"].as_bool() {
+            self.desk.update_while_playing(on);
+        }
+        if let Some(on) = patch["openAtLogin"].as_bool()
+            && self.desk.opens_at_login().is_some()
+        {
+            self.desk.set_opens_at_login(on);
+        }
+        self.prefs_view()
+    }
+
+    // ---- the setup window ----
+
+    /// Whether setup opens by itself at this start. `forced`: started with `--setup`.
+    pub fn wants_setup(&self, forced: bool) -> bool {
+        forced || (!self.prefs.get().wizard_shown && self.store.now().is_none_or(|c| c["woke"]["setupDone"] != true))
+    }
+    pub fn open_setup(&self) {
+        if self.desk.open_setup() {
+            self.change_prefs(&json!({ "wizardShown": true }));
+        }
+    }
+    /// The setup window has gone. The game to start again for: this has asked
+    /// for the restart, when the app can.
+    pub fn setup_closed(&self, quitting: bool) -> Option<Game> {
+        let choice = self.prefs.get().game;
+        let mut run = self.run.lock().unwrap();
+        let next = game::after_setup(run.finished.take(), choice, run.game).filter(|_| !quitting);
+        drop(run);
+        if next.is_some() && self.desk.can_restart() {
+            self.desk.restart();
+        }
+        next
+    }
+
+    fn finish_setup(self: &Arc<Self>, args: &Value) {
+        let mut run = self.run.lock().unwrap();
+        // The game setup was for. When the app runs for the other one it starts
+        // again once the window closes; lastGame has Automatic pick it too.
+        let done = args["game"].as_str().and_then(game::of_id).unwrap_or(run.game);
+        run.finished = Some(done);
+        drop(run);
+        self.change_prefs(&json!({ "wizardShown": true, "lastGame": game::id(done) }));
+        // Let the answer reach the page before it goes away.
+        let desk = self.desk.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            desk.close_setup();
+        });
+    }
+
+    // ---- the game's own settings ----
+
+    pub fn game_config(&self) -> &GameConfig {
+        &self.game_config
+    }
+    /// Reads the game's settings file, from where the settings say it is. At
+    /// start and after a change; the same path again costs nothing.
+    pub fn read_game_config(&self) {
+        let settings = self.settings();
+        let saved = match self.game() {
+            Game::Poe1 => &settings["gameConfig"],
+            Game::Poe2 => &settings["woke"]["poe2"]["gameConfig"],
+        };
+        self.read_game_config_at(saved.as_str());
+    }
+    fn read_game_config_at(&self, path: Option<&str>) {
+        let game = self.game();
+        self.game_config.read(game::path_for(path, game), &self.desk.places(), game);
+    }
+    /// The game's window appeared.
+    pub fn game_started(&self) {
+        self.game_config.refresh(&self.desk.places(), self.game());
+    }
+
+    /// Hotkeys that another program holds.
+    pub fn hotkeys_failed(&self, keys: Vec<String>) {
+        let mut run = self.run.lock().unwrap();
+        if run.hotkeys_failed == keys {
+            return;
+        }
+        run.hotkeys_failed = keys.clone();
+        drop(run);
+        self.events.send("MAIN->CLIENT::woke-event", json!({ "topic": "hotkeys", "data": { "failed": keys } }));
+    }
+
+    // ---- today's app's settings ----
+
+    /// Copies what today's app saved in `from` into this app's folder. Only
+    /// before anything has read or saved the settings in this run.
+    pub fn bring_over(&self, from: &Path) -> Result<import::Brought, String> {
+        if self.store.started() {
+            return Err("The settings are already in use. Start the app again first.".into());
+        }
+        let out = import::run(from, &self.kept)?;
+        self.prefs.forget();
+        let mut run = self.run.lock().unwrap();
+        run.brought_over = true;
+        run.gpu = self.prefs.get().gpu_drawing;
+        drop(run);
+        tell(&self.on_prefs, &self.prefs.get());
+        Ok(out)
+    }
+
+    // ---- messages ----
+
+    /// A page's own event. False when it isn't one of ours.
+    pub fn event(&self, name: &str, payload: &Value) -> bool {
+        match name {
+            "CLIENT->MAIN::save-config" => {
+                if let Some(contents) = payload["contents"].as_str() {
+                    self.save(contents, payload["isTemporary"] == true, payload["quiet"] == true);
+                }
+            }
+            "CLIENT->MAIN::config-flushed" => {
+                *self.said_saved.lock().unwrap() += 1;
+                self.saved.notify_all();
+            }
+            // The rest of it (hotkeys, the log, the window) is the app's: pass it on.
+            "CLIENT->MAIN::update-host-config" => {
+                self.read_game_config_at(payload["gameConfig"].as_str());
+                return false;
+            }
+            _ => return false,
+        }
+        true
+    }
+
+    /// A page's request (`CLIENT->MAIN::woke-request`). None: not one of ours.
+    /// From any thread but the UI's: it may wait for the disk, a dialog or a page.
+    pub fn answer(self: &Arc<Self>, op: &str, args: &Value) -> Option<Result<Value, String>> {
+        let desk = &*self.desk;
+        Some(match op {
+            "config-fresh" => {
+                let ms = args["waitMs"].as_f64().unwrap_or(3000.).clamp(0., 10_000.);
+                Ok(json!(self.fresh(Duration::from_secs_f64(ms / 1000.))))
+            }
+            "setup-prefs" => Ok(self.prefs_view()),
+            "setup-prefs-set" => Ok(self.change_from_page(args)),
+            "setup-browse-log" => Ok(pages::browse_log(desk)),
+            "setup-open" => {
+                self.open_setup();
+                Ok(true.into())
+            }
+            "setup-finish" => {
+                self.finish_setup(args);
+                Ok(true.into())
+            }
+            "app-restart" => {
+                if desk.can_restart() {
+                    desk.restart();
+                }
+                Ok(true.into())
+            }
+            "draw-mode" => Ok(json!({ "gpu": cfg!(target_os = "macos") || self.run.lock().unwrap().gpu })),
+            "path-stat" => Ok(pages::path_stat(args)),
+            "browse-path" => Ok(pages::browse(desk, args)),
+            "text-file-save" => pages::save_text(desk, args),
+            "text-file-open" => pages::open_text(desk, args),
+            "game" => Ok(json!({ "game": game::id(self.game()), "choice": self.prefs.get().game.id() })),
+            "game-files" => Ok(json!({ "log": desk.game_log(), "config": self.game_config.path() })),
+            "game-binds" => Ok(json!(self.game_config.binds())),
+            "hotkey-failures" => Ok(json!({ "failed": self.run.lock().unwrap().hotkeys_failed })),
+            _ => return None,
+        })
+    }
+}
