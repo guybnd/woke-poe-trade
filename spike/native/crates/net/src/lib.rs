@@ -17,5 +17,5 @@ pub mod table;
 pub mod trade;
 pub mod travel;
 
-pub use client::{Client, ClientOptions};
+pub use client::{Client, ClientOptions, Owed};
 pub use job::Job;

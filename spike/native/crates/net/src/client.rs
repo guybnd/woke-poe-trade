@@ -28,6 +28,7 @@ pub trait Clock: Send + Sync {
     fn sleep(&self, ms: f64);
 }
 
+#[derive(Clone, Copy)]
 pub struct SystemClock(Instant);
 impl Default for SystemClock {
     fn default() -> Self {
@@ -112,21 +113,32 @@ pub struct Asker { pub price_check: bool, pub item: Option<String> }
 /// Longer than this a page's trade call isn't kept waiting for its turn.
 const PASS_WAIT_MS: f64 = 10_000.0;
 
+/// What the trade site last said of its limits, for every client of a run: a
+/// game started again, or the other game, still has to wait what it was told.
+#[derive(Clone, Default)]
+pub struct Owed(Arc<Said>);
+#[derive(Default)]
+struct Said {
+    /// The one its times are on.
+    clock: SystemClock,
+    search: Mutex<Limits>,
+    exchange: Mutex<Limits>,
+    fetch: Mutex<Limits>,
+    ledger: Mutex<Ledger>,
+}
+
 pub(crate) struct Inner {
     watch: RwLock<Option<Arc<dyn Watch>>>,
     pub transport: Box<dyn Transport>,
     pub clock: Box<dyn Clock>,
     options: RwLock<ClientOptions>,
     patience: Mutex<Patience>,
-    search: Mutex<Limits>,
-    exchange: Mutex<Limits>,
-    fetch: Mutex<Limits>,
+    owed: Owed,
     searches: Mutex<Cache<SearchResult>>,
     pages: Mutex<Cache<Vec<RawListing>>>,
     bulks: Mutex<Cache<Value>>,
     last_search: Mutex<f64>,
     pub trips: crate::travel::Trips,
-    ledger: Mutex<Ledger>,
     pub lists: crate::prices::shared::Shared,
     /// Pages standing in line for their turn.
     in_line: AtomicU32,
@@ -176,9 +188,9 @@ impl Inner {
 
     pub fn limits(&self, policy: Policy) -> &Mutex<Limits> {
         match policy {
-            Policy::Search => &self.search,
-            Policy::Exchange => &self.exchange,
-            Policy::Fetch => &self.fetch,
+            Policy::Search => &self.owed.0.search,
+            Policy::Exchange => &self.owed.0.exchange,
+            Policy::Fetch => &self.owed.0.fetch,
         }
     }
 
@@ -221,10 +233,10 @@ impl Inner {
         self.watch.read().unwrap_or_else(|e| e.into_inner()).clone()
     }
     pub(crate) fn asker(&self) -> Asker {
-        Asker { price_check: true, item: Some(lock(&self.ledger).about.clone()).filter(|a| !a.is_empty()) }
+        Asker { price_check: true, item: Some(lock(&self.owed.0.ledger).about.clone()).filter(|a| !a.is_empty()) }
     }
     pub(crate) fn record(&self, item: &str, kind: allowance::Kind, answer: &Response, now: f64) {
-        lock(&self.ledger).record_for(item, kind, answer.status, &answer.headers, now);
+        lock(&self.owed.0.ledger).record_for(item, kind, answer.status, &answer.headers, now);
     }
 
     /// One trade call that has its turn: the answer as it came, counted.
@@ -290,7 +302,7 @@ impl Inner {
             None => {
                 {
                     let now = self.clock.now();
-                    let mut limits = lock(&self.fetch);
+                    let mut limits = lock(self.limits(Policy::Fetch));
                     match wait {
                         Wait::Any => limits.check_restricted(now)?,
                         Wait::First => prevent_wait(&mut [(1, &mut *limits)], 1500.0, now)?,
@@ -353,26 +365,29 @@ impl Client {
     }
 
     /// On a connection others use too, such as the one with the login.
-    pub fn on(options: ClientOptions, transport: Arc<dyn Transport>) -> Self {
-        Self::with(options, Box::new(transport), Box::new(SystemClock::default()))
+    pub fn on(options: ClientOptions, transport: Arc<dyn Transport>, owed: Owed) -> Self {
+        let clock = owed.0.clock;
+        Self::owing(options, Box::new(transport), Box::new(clock), owed)
     }
 
     pub fn with(options: ClientOptions, transport: Box<dyn Transport>, clock: Box<dyn Clock>) -> Self {
+        Self::owing(options, transport, clock, Owed::default())
+    }
+
+    /// `clock`: the same one for every client that shares `owed`.
+    pub fn owing(options: ClientOptions, transport: Box<dyn Transport>, clock: Box<dyn Clock>, owed: Owed) -> Self {
         Client(Arc::new(Inner {
             watch: RwLock::default(),
             transport,
             clock,
             options: RwLock::new(options),
             patience: Mutex::default(),
-            search: Mutex::default(),
-            exchange: Mutex::default(),
-            fetch: Mutex::default(),
+            owed,
             searches: Mutex::default(),
             pages: Mutex::default(),
             bulks: Mutex::default(),
             last_search: Mutex::new(0.0),
             trips: Default::default(),
-            ledger: Mutex::default(),
             lists: Default::default(),
             in_line: AtomicU32::new(0),
         }))
@@ -468,14 +483,14 @@ impl Client {
 
     /// How much of the trade site's allowance is used, by its last answers.
     pub fn allowance(&self) -> Allowance {
-        lock(&self.0.ledger).snapshot(self.0.clock.now())
+        lock(&self.0.owed.0.ledger).snapshot(self.0.clock.now())
     }
     pub fn allowance_card(&self, kind: allowance::Kind) -> Option<allowance::Card> {
-        lock(&self.0.ledger).card(kind, self.0.clock.now())
+        lock(&self.0.owed.0.ledger).card(kind, self.0.clock.now())
     }
     /// What the calls from here on count under in the allowance's card.
     pub fn count_as(&self, about: String) {
-        lock(&self.0.ledger).about = about;
+        lock(&self.0.owed.0.ledger).about = about;
     }
     /// Each policy's rules as the limiter has them: (used, max, seconds).
     pub fn rules(&self) -> [(&'static str, Vec<(usize, f64, f64)>); 3] {
