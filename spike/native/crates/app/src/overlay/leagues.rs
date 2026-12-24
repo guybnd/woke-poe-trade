@@ -56,7 +56,8 @@ impl Overlay {
         let picked = theirs.league_id;
         if new && self.leagues_read && !self.asking {
             self.leagues_seen = theirs.list;
-            cx.defer({ let me = cx.weak_entity(); move |cx| { let _ = me.update(cx, |this, cx| this.read_leagues(cx)); } });
+            let me = cx.weak_entity();
+            cx.defer(move |cx| { let _ = me.update(cx, |this, cx| this.read_leagues(cx)); });
         }
         // None there is a page that hasn't read the list yet.
         if picked.is_none() || picked == l.saved.league_id { return }

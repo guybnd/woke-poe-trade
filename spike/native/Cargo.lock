@@ -7321,6 +7321,7 @@ dependencies = [
  "woke-capture",
  "woke-choices",
  "woke-core",
+ "woke-desktop",
  "woke-dock",
  "woke-filter-ui",
  "woke-live",
@@ -7594,7 +7595,9 @@ dependencies = [
  "serde",
  "serde_json",
  "windows 0.62.2",
+ "woke-choices",
  "woke-loot",
+ "woke-pages",
  "woke-prefs-lock",
  "woke-settings",
 ]
