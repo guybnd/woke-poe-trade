@@ -3,7 +3,7 @@
 //! out the words; the rule is looked for off the window's thread.
 pub mod says;
 
-use crate::altf::{self, AREA, Found, Rule, Spot, Trail};
+use crate::altf::{self, Found, Rule, Spot, Trail};
 use crate::edit::set_item;
 use crate::footer::woke_reload::Reload;
 use crate::item_facts::item_facts;
@@ -59,7 +59,8 @@ pub struct ItemCard {
     p: PageCx,
     focus: FocusHandle,
     copy: Option<Copy>,
-    area: f64,
+    /// The area level you typed for this item; else the one you're in.
+    area: Option<f64>,
     found: Option<Arc<Found>>,
     /// The build and area level `found` is of, and the one being looked in.
     of: Option<(Arc<Built>, f64, Option<Arc<Doc>>)>,
@@ -90,16 +91,17 @@ impl ItemCard {
         let subs = vec![
             cx.observe(&filter, |this, _, cx| { this.work(cx); cx.notify() }),
             cx.observe(&popups, |_, _, cx| cx.notify()),
-            cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| if let FilterEvent::Toast(t) = e { this.say(t.clone(), cx) }),
+            cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| if let FilterEvent::Toast(t) | FilterEvent::Switched(t, _) = e { this.say(t.clone(), cx) }),
         ];
         ItemCard {
-            p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), copy: None, area: AREA, found: None, of: None, older: None, finding: None, stamp: None, score: None, says: None,
+            p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), copy: None, area: None, found: None, of: None, older: None, finding: None, stamp: None, score: None, says: None,
             trail: None, tour: 0, toast: None, toasts: 0, moved: Point::default(), grab: None, _subs: subs,
         }
     }
     /// Another item under the mouse.
     pub fn show(&mut self, text: String, parsed: Option<Arc<ParsedItem>>, cx: &mut Context<Self>) {
         self.copy = Some(Copy { text, parsed, facts: None });
+        self.area = None;
         (self.found, self.of, self.older, self.finding, self.stamp, self.trail, self.score, self.says, self.toast) = (None, None, None, None, None, None, None, None, None);
         self.p.popups.update(cx, |p, cx| if p.any() { p.close(cx) });
         self.work(cx);
@@ -134,7 +136,8 @@ impl ItemCard {
         let f = filter.read(cx);
         let (Some(copy), Some(c)) = (&mut self.copy, f.ctx()) else { return };
         let facts = copy.facts.get_or_insert_with(|| item_facts(&c, &copy.text, copy.parsed.as_deref()));
-        facts.area_level = Some(self.area);
+        let area = self.area.unwrap_or_else(|| f.area_level());
+        facts.area_level = Some(area);
         let now = f.settings_now();
         self.trail.get_or_insert_with(|| Trail::new(now.clone())).look(&now, |a, b| f.describe(a, b));
         if self.stamp != Some(f.stamp()) {
@@ -143,8 +146,8 @@ impl ItemCard {
             self.says = self.found.as_ref().zip(says::View::of(f)).map(|(x, v)| says(&v, facts, x, self.score.as_ref()));
         }
         let Some(built) = f.built.clone() else { return };
-        if self.of.as_ref().is_some_and(|(b, area, o)| Arc::ptr_eq(b, &built) && *area == self.area && o.as_ref().map(Arc::as_ptr) == old.as_ref().map(Arc::as_ptr)) { return }
-        self.of = Some((built.clone(), self.area, old.clone()));
+        if self.of.as_ref().is_some_and(|(b, of, o)| Arc::ptr_eq(b, &built) && *of == area && o.as_ref().map(Arc::as_ptr) == old.as_ref().map(Arc::as_ptr)) { return }
+        self.of = Some((built.clone(), area, old.clone()));
         let (facts, prices) = (facts.clone(), f.currency().on);
         let job = cx.background_spawn(async move {
             let found = altf::find(&built, &facts, prices);
@@ -274,8 +277,8 @@ impl ItemCard {
         let art = item_art(self.p.filter.read(cx), if own { title } else { facts.base_type.as_deref().unwrap_or(&facts.name) }, 40.);
         let me = cx.entity();
         let area = levels.then(|| {
-            let set = on(move |v: f64, _: &mut Window, cx: &mut App| me.update(cx, |this, cx| if (1. ..=86.).contains(&v) { this.area = v.round(); this.work(cx); cx.notify() }));
-            div().id("area").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(DIM).child("AL").child(number("area-level", self.area, set, window, cx)).tooltip(tip("Area level: AreaLevel conditions use it"))
+            let set = on(move |v: f64, _: &mut Window, cx: &mut App| me.update(cx, |this, cx| if (1. ..=86.).contains(&v) { this.area = Some(v.round()); this.work(cx); cx.notify() }));
+            div().id("area").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(DIM).child("AL").child(number("area-level", self.area.unwrap_or_else(|| self.p.filter.read(cx).area_level()), set, window, cx)).tooltip(tip("Area level: AreaLevel conditions use it"))
         });
         let go = self.go_words().map(|words| div().id("go").flex().flex_none().items_center().gap(px(6.)).px(px(10.)).py(px(4.)).border_1().border_color(c(0xe0b860)).rounded(px(2.)).num(SM).text_color(c(0xf3d48a)).bg(ca(0xe0b860, 0.16)).cursor_pointer().hover(|s| s.bg(ca(0xe0b860, 0.26)))
             .child(Self::cap("G", lit)).child("Go to rule ›").tooltip(tip(words)).on_click(cx.listener(|this, _, _, cx| this.go(cx))));

@@ -1,5 +1,6 @@
 //! Tables, builds and files, without a window. Everything is written below one
 //! folder of the app's own: settings.json, history.json, hold.json, filters/.
+use crate::areas::Areas;
 use crate::move_log::{self, Logged, Who};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -21,13 +22,14 @@ use woke_net::prices::book::PriceBook;
 pub fn now() -> f64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |d| d.as_millis() as f64) }
 
 /// What a build reads from the app's own files: slow to load, then shared.
-pub struct Tables { pub game: GameTables, pub affixes: Option<AffixTable>, dust: Option<dust::Table> }
+pub struct Tables { pub game: GameTables, pub affixes: Option<AffixTable>, pub areas: Areas, dust: Option<dust::Table> }
 impl Tables {
     /// `public`: the app's public folder; the filter's own tables lie beside it, in `src`.
     pub fn load(public: &Path, game: Game) -> io::Result<Tables> {
         let one = game == Game::Poe1;
         Ok(Tables {
             game: GameTables::load(public.parent().unwrap_or(public), game)?,
+            areas: Areas::load(public, !one),
             affixes: if one { ranks::json(&public.join("data/affix-tiers.json")).ok() } else { None },
             dust: if one { dust::Table::load(public).ok() } else { None },
         })
@@ -150,21 +152,22 @@ pub fn read(disk: &Disk, t: &Tables) -> Saved {
 
 /// What the last save wrote, kept in the settings.
 #[derive(Debug, Clone, PartialEq)]
-pub struct LastSave { pub settings: Part, pub level: usize, pub step: f64, pub prices_at: Option<f64> }
+pub struct LastSave { pub settings: Part, pub level: usize, pub step: f64, pub prices_at: Option<f64>, pub league: Option<String> }
 pub fn last_save(rest: &serde_json::Map<String, Value>) -> Option<LastSave> {
     Some(LastSave {
         settings: rest.get("savedSettings")?.as_object()?.clone(),
         level: rest.get("savedLevel").and_then(Value::as_u64).unwrap_or(1).min(6) as usize,
         step: rest.get("savedStepTs").and_then(Value::as_f64).unwrap_or(0.),
         prices_at: rest.get("savedPricesAt").and_then(Value::as_f64),
+        league: rest.get("savedPricesLeague").and_then(Value::as_str).map(Into::into),
     })
 }
 pub fn put_last_save(rest: &mut serde_json::Map<String, Value>, s: Option<LastSave>) {
-    let (a, b, c, d) = match s {
-        Some(s) => (Value::Object(s.settings), json!(s.level), json!(s.step), json!(s.prices_at)),
+    let (a, b, c, d, e) = match s {
+        Some(s) => (Value::Object(s.settings), json!(s.level), json!(s.step), json!(s.prices_at), json!(s.league)),
         None => Default::default(),
     };
-    for (k, v) in [("savedSettings", a), ("savedLevel", b), ("savedStepTs", c), ("savedPricesAt", d)] { rest.insert(k.into(), v); }
+    for (k, v) in [("savedSettings", a), ("savedLevel", b), ("savedStepTs", c), ("savedPricesAt", d), ("savedPricesLeague", e)] { rest.insert(k.into(), v); }
 }
 /// The settings the file in the game was written with.
 fn as_saved(profiles: &Profiles, game: Game) -> Option<Config> {
@@ -179,8 +182,10 @@ fn as_saved(profiles: &Profiles, game: Game) -> Option<Config> {
 /// needs and drops it again. False when nothing was ever saved, which costs
 /// one small read. Slow: never on the window's thread.
 pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::Result<bool> {
+    let stamp = disk.turn("settings.json");
     let v = disk.read("settings.json");
-    if m.prices.is_none() || !v["savedSettings"].is_object() { return Ok(false) }
+    if m.prices.is_none() || !v["savedSettings"].is_object() || crate::Filter::too_old(m.at) { return Ok(false) }
+    let mut kept = v.clone();
     let profiles = Profiles::read(v, game);
     let Some(cfg) = as_saved(&profiles, game) else { return Ok(false) };
     let t = Tables::load(public, game)?;
@@ -189,6 +194,9 @@ pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::R
     let turn = disk.turn("hold.json");
     let b = make(&t, &cfg, m, hold.as_ref(), true, now());
     write_filter(disk, &profiles.file(profiles.active()), &checked(&b).map_err(io::Error::other)?, disk.in_game())?;
+    // Whose prices the file has now, for the dock's note about old ones.
+    (kept["savedPricesAt"], kept["savedPricesLeague"]) = (json!(m.at), json!(m.league));
+    stamp.write(&kept.to_string())?;
     if let Some(h) = &b.hold {
         // Before the hold: the next build no longer sees them as moves. A log that can't be written holds nothing up.
         let _ = move_log::append(disk, &h.league, &b.moved.iter().map(|m| Logged::moved(m, Who::Auto, m.at)).collect::<Vec<_>>());
@@ -239,7 +247,7 @@ mod tests {
     fn a_save_is_remembered() {
         let mut rest = serde_json::Map::new();
         assert_eq!(last_save(&rest), None);
-        let s = LastSave { settings: Part::new(), level: 3, step: 5., prices_at: None };
+        let s = LastSave { settings: Part::new(), level: 3, step: 5., prices_at: None, league: None };
         put_last_save(&mut rest, Some(s.clone()));
         assert_eq!(last_save(&rest), Some(s));
         put_last_save(&mut rest, None);

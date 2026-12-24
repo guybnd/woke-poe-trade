@@ -12,7 +12,7 @@ use woke_core::parser::meta::ItemCategory;
 use woke_net::prices::book::Query;
 use woke_net::prices::special::{Deal, DealValue, Part, Viscera, copied_name, held_tier, other_tier_text, read_deal, value_deal};
 use woke_price::actions::Edits;
-use woke_price::filters::{Options, create_presets};
+use woke_price::filters::create_presets;
 use woke_price::temple::{self, Mine, Room};
 use woke_ui::theme::*;
 use woke_ui::widgets::{button, tip};
@@ -110,7 +110,7 @@ impl Panel {
     /// Checks another item in this same window.
     fn put_item(&mut self, item: Arc<ParsedItem>, cx: &mut Context<Self>) -> bool {
         let league = self.preset().filters.trade.league.clone();
-        let Ok(mut presets) = create_presets(&self.data, &self.kit.tables, &item, &Options::new(&league)) else { return false };
+        let Ok(mut presets) = create_presets(&self.data, &self.kit.tables, &item, &self.kit.player().options(&league, None)) else { return false };
         for p in presets.presets.iter_mut().filter(|p| p.id != "filters.preset_bulk") { self.kit.choices.apply(&mut p.stats) }
         self.edits = Edits::default();
         (self.item, self.presets) = (item, presets);
