@@ -105,6 +105,16 @@ pub struct Filter {
     page: Option<Value>,
     /// The build's switches as the PoB builds page last had them.
     page_rules: Option<Switches>,
+    /// The history file is there and can't be read: it stays as it is.
+    history_shut: bool,
+    /// What the last step came from, while more of the same grows it, and that step's time.
+    grown: Option<(String, f64)>,
+    /// New prices that weren't written because of changes of yours.
+    owed: bool,
+    /// Settings and history on their way to the disk.
+    keeping: std::cell::Cell<u32>,
+    /// Builds finished so far.
+    builds: usize,
     /// `cfg`'s undoable part, and what it was when this profile was opened.
     part: Part,
     first: (Part, usize),
@@ -150,13 +160,17 @@ impl Filter {
             }).detach();
             Filter {
                 game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
-                saving: false, switching: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, page_rules: None, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, picked: false, once_saved: None, hotkeys: HashMap::new(), writes: 0, before: vec![], leaves: None, looks: 0, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
+                saving: false, switching: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, page: None, page_rules: None, history_shut: false, grown: None, owed: false, keeping: Default::default(), builds: 0, part: Part::new(), first: Default::default(), generation: 0, asked_build: 0, save_next: None, picked: false, once_saved: None, hotkeys: HashMap::new(), writes: 0, before: vec![], leaves: None, looks: 0, game_side: Default::default(), follow: Follow::default(), notes: Notes::default(),
             }
         })
     }
 
     fn load(public: PathBuf, disk: Disk, game: Game, cx: &mut Context<Self>) {
-        let load = cx.background_spawn(async move { Tables::load(&public, game).map(|t| { let s = store::read(&disk, &t); (Arc::new(t), s, serde_json::from_value(disk.read("folds.json")).unwrap_or_default(), disk.read("new-filters.json")) }) });
+        let load = cx.background_spawn(async move { 
+            let t = Tables::load(&public, game).map_err(|e| format!("The filter's tables didn't load: {e}"))?;
+            let s = store::read(&disk, &t).map_err(|e| format!("Your filter settings can't be read just now: {e}"))?;
+            Ok::<_, String>((Arc::new(t), s, serde_json::from_value(disk.read("folds.json")).unwrap_or_default(), disk.read("new-filters.json")))
+        });
         cx.spawn(async move |this, cx| {
             let done = load.await;
             let _ = this.update(cx, |f: &mut Filter, cx| {
@@ -165,13 +179,16 @@ impl Filter {
                         f.shut = shut;
                         f.tables = Some(t);
                         (f.cfg, f.profiles, f.timeline, f.saves, f.hold) = (s.cfg, s.profiles, s.timeline, s.saves, s.hold);
+                        // The folder may not have been known when the settings couldn't be read before.
+                        f.disk = f.disk.in_folder(f.cfg.rest.get("folder").and_then(Value::as_str));
+                        if let Some(said) = s.damaged { cx.emit(FilterEvent::Toast(said.into())) }
                         f.market = f.market.clone().heeding(&f.cfg);
                         f.opened(cx);
                         if let Some(w) = f.page.take() { f.page_settings(&w, cx) }
                         f.start_in_game(made, cx);
                         f.rebuild(cx);
                     }
-                    Err(e) => f.error = Some(format!("The filter's tables didn't load: {e}").into()),
+                    Err(e) => f.error = Some(e.into()),
                 }
                 cx.notify();
             });
@@ -217,7 +234,7 @@ impl Filter {
     pub(crate) fn areas(&self) -> Option<&Areas> { Some(&self.tables.as_ref()?.areas) }
     pub fn ready(&self) -> bool { self.tables.is_some() }
     /// Nothing is being built or saved: it can be let go and read again.
-    pub fn settled(&self) -> bool { self.error.is_some() || self.ready() && !self.saving && !self.building && self.save_next.is_none() && self.writes == 0 }
+    pub fn settled(&self) -> bool { self.error.is_some() || self.ready() && !self.saving && !self.building && self.save_next.is_none() && self.writes == 0 && self.keeping.get() == 0 }
     /// A card or panel every page shares: open until you fold it, and remembered.
     /// A tip ("hint-" and its name in today's app) is open until it was seen.
     pub fn is_open(&self, key: &str) -> bool { if let Some(tip) = key.strip_prefix("hint-") { return !woke_ui::tips::gone(tip) } !self.shut.iter().any(|k| k == key) }
@@ -230,7 +247,7 @@ impl Filter {
     }
     /// Changes with every edit, price and finished build: work a page's facts
     /// out again only when this has.
-    pub fn stamp(&self) -> (u64, usize) { (self.generation, self.built.as_ref().map_or(0, |b| Arc::as_ptr(b) as usize)) }
+    pub fn stamp(&self) -> (u64, usize) { (self.generation, self.builds) }
     pub fn poe2(&self) -> bool { self.game == Game::Poe2 }
     pub fn currency(&self) -> &Currency { &self.cfg.presets.currency }
     pub fn tables(&self) -> Option<&woke_loot::GameTables> { Some(&self.tables.as_ref()?.game) }
@@ -314,6 +331,7 @@ impl Filter {
 
     /// The settings a card's own Undo keeps and puts back.
     pub fn settings_now(&self) -> Part { self.part.clone() }
+    pub(crate) fn is_now(&self, part: &Part) -> bool { self.part == *part }
     pub fn describe(&self, before: &Part, after: &Part) -> String { history::describe(before, after, self.game, &|_, _| Patch::default()) }
     pub fn restore(&mut self, to: &Part, cx: &mut Context<Self>) {
         if !self.ready() { return }
@@ -328,6 +346,14 @@ impl Filter {
         f(&mut self.cfg);
         self.changed(cx);
     }
+    /// `edit` for a box being typed in: more of the same `what` grows the last step.
+    pub fn edit_growing(&mut self, what: &str, cx: &mut Context<Self>, f: impl FnOnce(&mut Config)) {
+        if !self.ready() { return }
+        f(&mut self.cfg);
+        self.changed_by(Some(what), cx);
+    }
+    /// The box was left: what comes next is a step of its own.
+    pub fn grown_up(&mut self) { self.grown = None }
     /// `edit` for a change that says what it did, with an Undo of its own.
     pub fn edit_saying(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>, f: impl FnOnce(&mut Config)) {
         if !self.ready() { return }
@@ -344,6 +370,7 @@ impl Filter {
     }
     /// A setting that isn't part of the filter: no undo, no new build.
     pub fn keep_apart(&mut self, key: &str, v: Value, cx: &mut Context<Self>) {
+        if !self.ready() { return }
         self.cfg.rest.insert(key.into(), v);
         self.keep(cx);
         cx.notify();
@@ -629,7 +656,8 @@ impl Filter {
         cx.spawn(async move |this, cx| {
             let done = job.await;
             let _ = this.update(cx, |f, cx| {
-                f.saving = false;
+                // Another profile's own save says when that is done.
+                f.saving = f.switching;
                 match done {
                     Ok(()) => {
                         let how = if !here || f.reload().is_some() { "" } else { " Reload it in the game's options to use it." };
@@ -654,7 +682,7 @@ impl Filter {
         let (mut cfg, market, hold, disk) = (self.cfg.clone(), self.market.clone(), self.hold.clone(), self.disk.clone());
         let (from, name, public) = (cfg.level, level::copy_name(&self.file()), self.public.clone());
         cfg.level = level.min(from);
-        let place = before::place(true);
+        let (place, profile) = (before::place(true), self.profiles.active());
         let mut copied = Copied { name: name.clone(), level: cfg.level, no_start: market.start.is_some(), created: false };
         let job = cx.background_spawn(async move {
             let at = store::now();
@@ -671,12 +699,14 @@ impl Filter {
             let done = job.await;
             copied.created = matches!(done, Ok(w) if w.new);
             let _ = this.update(cx, |f, cx| {
-                f.saving = false;
+                f.saving = f.switching;
                 match done {
                     Ok(Wrote { new: created, kept, .. }) => {
                         if kept { f.kept_one(cx) }
-                        f.copied = Some(copied.clone());
-                        f.remember_copy(&copied.name, copied.level, cx);
+                        if f.profiles.active() == profile {
+                            f.copied = Some(copied.clone());
+                            f.remember_copy(&copied.name, copied.level, cx);
+                        }
                         // The game lists a new file only once its list is refreshed.
                         if created { cx.emit(FilterEvent::Toast("Saved as a new filter file, which the game can't see yet: in Options › Game, press Reload next to Item Filter, then pick it in that list.".into())) }
                     }
@@ -716,13 +746,13 @@ impl Filter {
     }
     /// A new one, a copy of this one or a new player's, and switches to it.
     pub fn add_profile(&mut self, name: &str, copy: bool, cx: &mut Context<Self>) {
-        if self.profiles.name_problem(name, None).is_some() { return }
+        if !self.ready() || self.profiles.name_problem(name, None).is_some() { return }
         let id = self.profiles.add(name, copy);
         self.switch_profile(id, cx);
     }
     pub fn rename_profile(&mut self, id: u64, name: &str, cx: &mut Context<Self>) {
         let before = self.profiles.file(id);
-        if !self.profiles.rename(id, name) { return }
+        if !self.ready() || !self.profiles.rename(id, name) { return }
         self.keep(cx);
         let after = self.profiles.file(id);
         if after != before {
@@ -732,6 +762,7 @@ impl Filter {
         cx.notify();
     }
     pub fn delete_profile(&mut self, id: u64, cx: &mut Context<Self>) {
+        if !self.ready() { return }
         let name = self.profile_name(id);
         if id == self.profiles.active() {
             let Some(other) = self.profiles.list().iter().filter_map(|p| p["id"].as_u64()).find(|p| *p != id) else { return };
@@ -757,8 +788,12 @@ impl Filter {
         self.cfg = self.profiles.settings().own(self.game);
         if let Some(t) = &self.tables { self.cfg.settle(&t.game) }
         self.profiles.keep(&self.cfg);
-        let kept = self.disk.read(&store::history_file(self.profiles.active()));
+        let kept = self.disk.mended(&store::history_file(self.profiles.active()));
+        self.history_shut = kept.is_err();
+        if let Err(e) = &kept { cx.emit(FilterEvent::Toast(format!("This profile's history can't be read just now, so it stays as it is: {e}").into())) }
+        let kept = kept.map_or(Value::Null, |k| k.0);
         (self.timeline, self.saves) = (Timeline::read(&kept), history::read_saves(&kept["saves"]));
+        (self.grown, self.owed) = (None, false);
         self.opened(cx);
         self.game_reset();
         self.follow_reset();
@@ -775,21 +810,29 @@ impl Filter {
         self.cfg = self.profiles.settings().own(self.game);
         self.cfg.level = level;
     }
-    fn changed(&mut self, cx: &mut Context<Self>) {
+    fn changed(&mut self, cx: &mut Context<Self>) { self.changed_by(None, cx) }
+    fn changed_by(&mut self, what: Option<&str>, cx: &mut Context<Self>) {
         self.profiles.keep(&self.cfg);
         let after = history::settings(&self.profiles.config);
         let label = history::describe(&self.part, &after, self.game, &|_, _| Patch::default());
-        self.timeline.observe(&self.part, &after, &label, store::now());
+        let of = self.grown.take().filter(|(w, _)| Some(w.as_str()) == what).map(|g| g.1);
+        if !of.is_some_and(|ts| self.timeline.grow(ts, &self.part, &after, &label)) { self.timeline.observe(&self.part, &after, &label, store::now()) }
+        self.grown = what.zip(self.timeline.at.checked_sub(1)).map(|(w, i)| (w.into(), self.timeline.steps[i].ts));
         self.part = after;
         self.after(cx);
     }
     fn after(&mut self, cx: &mut Context<Self>) {
+        // New prices were about to be written: not with changes in them that wait for Save.
+        if self.save_next == Some(false) && !self.picked && !self.switches() && !self.follows() { (self.save_next, self.owed) = (None, true) }
+        // Taken back: they can go in after all.
+        else if self.owed && self.save_next.is_none() && self.follows() { self.save_next = Some(false) }
         self.keep(cx);
         self.keep_history(cx);
         self.rebuild(cx);
         cx.notify();
     }
     fn keep_history(&mut self, cx: &mut Context<Self>) {
+        if self.history_shut { return }
         let (timeline, saves) = (self.timeline.clone(), self.saves.clone());
         self.write_later(&store::history_file(self.profiles.active()), move || {
             let mut v = woke_loot::json::of(&timeline);
@@ -798,17 +841,22 @@ impl Filter {
         }, cx);
     }
     fn keep(&mut self, cx: &mut Context<Self>) {
+        // Before yours are read these are a new player's.
+        if !self.ready() { return }
         self.profiles.keep(&self.cfg);
         let v = self.profiles.config.clone();
         self.write_later("settings.json", move || v.to_string(), cx);
     }
     pub(crate) fn write_later(&self, name: &str, text: impl FnOnce() -> String + Send + 'static, cx: &mut Context<Self>) {
-        let turn = self.disk.turn(name);
+        let turn = self.disk.sure_turn(name);
+        self.keeping.update(|n| n + 1);
         let job = cx.background_spawn(async move { turn.write(&text()) });
         cx.spawn(async move |this, cx| {
-            if let Err(e) = job.await {
-                let _ = this.update(cx, |f, cx| { f.error = Some(format!("Your changes aren't kept: {e}").into()); cx.notify() });
-            }
+            let done = job.await;
+            let _ = this.update(cx, |f, cx| {
+                f.keeping.update(|n| n - 1);
+                if let Err(e) = done { f.error = Some(format!("Your changes aren't kept: {e}").into()); cx.notify() }
+            });
         }).detach();
     }
 
@@ -851,6 +899,7 @@ impl Filter {
             self.keep_hold(cx);
         }
         self.built = Some(Arc::new(built));
+        self.builds += 1;
         // An update's new defaults reach a saved filter by themselves, as prices do, with those in.
         let priced = !self.currency().on || self.market.prices.is_some() && !Filter::too_old(self.market.at);
         if self.save_next.is_none() && priced && !self.rejected && self.new_defaults() && self.follows() { self.save_next = Some(false) }
@@ -860,6 +909,7 @@ impl Filter {
     /// Writes the filter as it is built now.
     fn write(&mut self, cx: &mut Context<Self>) {
         let (Some(asked), Some(b)) = (self.save_next.take(), self.built.clone()) else { return };
+        self.owed = false;
         let (disk, name) = (self.disk.clone(), self.file());
         let save = LastSave {
             settings: self.part.clone(), level: self.cfg.level,

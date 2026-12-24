@@ -8,6 +8,7 @@ Today's app in Rust, Windows only: price check, loot filter, dock and settings n
 
 - `source env.sh` in Git Bash first. The toolchain sits in `C:\GitHub\woke\tools`; no admin, no Windows SDK.
 - `crates/core`: game data, item reader, price check filters, trade requests. No drawing, no Windows calls.
+- `crates/base`: whole-file writes, time and text helpers every crate may use. No packages.
 - `crates/loot`: loot filter logic: prices, weights, steps, the filter file text. No drawing.
 - `crates/app`: the program: windows, hotkeys, screens (gpui).
 - `goldens/`: scripts that run today's TypeScript and save its answers, which the Rust tests compare with.

@@ -1032,16 +1032,19 @@ fn open_now() {
 /// front: it shuts first, as it does with the front.
 fn shut_kept() { if with(|s| s.kept) { focus_game() } }
 
-fn focus_game() {
+fn focus_game() { give_back(false) }
+/// `stuck`: the overlay's thread may be what hangs, so nothing here waits for it.
+fn give_back(stuck: bool) {
     let (game, open) = with(|s| (s.game, s.open));
     if !open || game == 0 { return }
     // The player went to another program: it stays in front, the overlay just goes.
     if elsewhere() { return on_foreground() }
     with(|s| s.asked_front = Some(Instant::now()));
-    click_through(true);
+    if stuck { clicks::soon(true) } else { click_through(true) }
     // It never left the front, so Windows has nothing to say.
     if with(|s| s.kept) && unsafe { GetForegroundWindow() }.0 as isize == game { return on_foreground() }
-    force_foreground(hwnd(game));
+    // Joining the front window's thread waits for it: only when Windows won't have it otherwise.
+    if !(stuck && unsafe { SetForegroundWindow(hwnd(game)) }.as_bool()) { force_foreground(hwnd(game)); }
     // The rest follows from Windows saying the game has focus (on_foreground).
 }
 
@@ -1218,7 +1221,7 @@ fn rescue() {
     clicks::soon(true);
     touched(with(|s| s.touch.rescue(clock())));
     stop_track();
-    focus_game();
+    give_back(true);
 }
 
 // ---- Hotkeys ----
@@ -1356,6 +1359,10 @@ fn pressed(hk: &Shortcut, actions: &mut GameActions, pc: &mut Windows) {
 /// Ctrl+C. A held Ctrl isn't pressed again, and a held Alt is let go for the
 /// copy and pressed after, unless the player let go of it meanwhile.
 fn copy_keys(ctrl_held: bool, alt_held: bool) {
+    // The hotkey's text says which were held; a quick player has let go by now. Pressing Alt again
+    // would leave it stuck, and C without Ctrl is a key of the game's.
+    let down = |vk: u16| unsafe { GetAsyncKeyState(vk as i32) } < 0;
+    let (ctrl_held, alt_held) = (ctrl_held && down(0x11), alt_held && down(VK_LMENU.0));
     // Right Alt isn't lifted: that copy just fails, as in today's app.
     let lift = alt_held && unsafe { GetAsyncKeyState(VK_RMENU.0 as i32) } >= 0;
     if lift && with(|s| s.key_hook.is_none()) {

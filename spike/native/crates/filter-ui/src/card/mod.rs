@@ -3,7 +3,7 @@
 //! out the words; the rule is looked for off the window's thread.
 pub mod says;
 
-use woke_ui::places::Placed as _;
+use woke_ui::places::{self, Placed as _};
 use crate::altf::{self, Found, Rule, Spot, Trail};
 use crate::edit::set_item;
 use crate::footer::woke_reload::Reload;
@@ -353,7 +353,7 @@ impl ItemCard {
         let go = self.go_words().map(|words| div().placed("go").flex().flex_none().items_center().gap(px(6.)).px(px(10.)).py(px(4.)).border_1().border_color(c(0xe0b860)).rounded(px(2.)).num(SM).text_color(c(0xf3d48a)).bg(ca(0xe0b860, 0.16)).cursor_pointer().hover(|s| s.bg(ca(0xe0b860, 0.26)))
             .child(Self::cap("G", lit)).child("Go to rule ›").tooltip(tip(words)).on_click(cx.listener(|this, _, _, cx| this.go(cx))));
         div().flex().items_center().gap(px(8.)).child(art)
-            .child(div().flex_1().min_w_0().flex().flex_col().child(div().label(LG).line_clamp(2).text_color(ink).child(title.to_string())).when(!sub.is_empty(), |d| d.child(div().num(XS).text_color(DIM).truncate().child(sub.to_string()))))
+            .child(div().flex_1().min_w_0().flex().flex_col().child(div().label(LG).line_clamp(2).text_color(ink).child(title.to_string()).children(places::word(|| format!("card: {title}{}{sub}", if sub.is_empty() { "" } else { " " })))).when(!sub.is_empty(), |d| d.child(div().num(XS).text_color(DIM).truncate().child(sub.to_string()))))
             .children(area).children(go).into_any_element()
     }
     fn answer(&self, s: &Says, found: &Found, facts: &Facts) -> gpui::Div {
@@ -362,7 +362,7 @@ impl ItemCard {
         let text = if s.look.is_some() && stack > 1. { format!("{}x {}", woke_loot::js::num(stack), s.name) } else { s.name.clone() };
         let drawn = match &s.look { Some(l) => div().min_w_0().child(label(text, l, 0.6, !s.visible)), None => div().flex().min_w_0().items_center().gap(px(6.)).child(label(text, &found.look, 1.15, !s.visible)).child(extras(&found.look, &self.p.filter)) };
         div().flex().flex_col().gap(px(4.)).px(px(10.)).py(px(8.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.))
-            .child(div().flex().items_center().gap(px(8.)).child(div().flex_none().label(LG).text_color(if s.maybe { WARN } else if up { UP } else { DOWN }).child(s.verdict.clone())).child(drawn))
+            .child(div().flex().items_center().gap(px(8.)).child(div().flex_none().label(LG).text_color(if s.maybe { WARN } else if up { UP } else { DOWN }).child(s.verdict.clone()).children(places::word(|| format!("card says: {}", s.verdict)))).child(drawn))
             .child(div().num(XS).text_color(DIM).child(s.why.clone()))
             // Rules above that may catch it first, when the copy doesn't say (Vaal...).
             .when(!found.maybe.is_empty(), |d| d.child(div().placed("maybe").num(XS).text_color(WARN).child(found.maybe_label()).tooltip(tip(found.maybe_tip()))))

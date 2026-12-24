@@ -97,6 +97,8 @@ pub struct Over {
     asking: Option<Task<()>>,
     /// The last places told, and of which drawing: one overtaken says nothing more.
     told: Rc<RefCell<(Vec<Rect>, u64)>>,
+    /// In a test: what the marks last said.
+    said: String,
 }
 impl EventEmitter<OverEvent> for Over {}
 
@@ -111,11 +113,12 @@ impl Over {
             while let Ok(h) = told.try_recv() { last = h }
             if this.update(cx, |o, cx| o.hold(last, cx)).is_err() { break }
         }).detach();
-        Over { from, front: true, open: false, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), expedition: Default::default(), popup: Default::default(), trees: Default::default(), zone: None, held: false, news: false, asking: None, told: Rc::default() }
+        Over { from, front: true, open: false, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), expedition: Default::default(), popup: Default::default(), trees: Default::default(), zone: None, held: false, news: false, asking: None, told: Rc::default(), said: String::new() }
     }
 
     fn hold(&mut self, hold: bool, cx: &mut Context<Self>) {
         self.news = false;
+        if hold { self.essence.unpin() }
         if std::mem::replace(&mut self.held, hold) != hold && self.shows { cx.notify() }
     }
 
@@ -159,6 +162,7 @@ impl Over {
             if d["running"] == true || d["type"] == "reading" { self.want_prices(cx) }
             if self.essence.heard(d, &self.from, &self.prices) { self.changed(cx) }
         }
+        if event["data"]["type"] == "reading" { woke_ui::places::say(|| format!("marks read {} {}", event["topic"].as_str().unwrap_or_default(), event["data"]["reading"])) }
         if self.trees.heard(event) { self.changed(cx) }
         true
     }
@@ -188,8 +192,7 @@ impl Over {
         match target.split(':').next().unwrap_or_default() {
             "woke-essence-once" => {
                 self.want_prices(cx);
-                self.essence.unpin();
-                self.changed(cx);
+                self.essence.ask();
                 let ask = self.from.ask.clone();
                 self.asked_for(cx, move || expedition::value(ask("essence-scan-once", &Value::Null)), |o, said, cx| o.labels(&said, cx));
             }
@@ -210,6 +213,7 @@ impl Over {
     }
     /// What `essence-scan-once` answered, for one the page asked for.
     pub fn labels(&mut self, answer: &Value, cx: &mut Context<Self>) {
+        woke_ui::places::say(|| format!("marks read essence-labels {}", answer["labels"]));
         self.want_prices(cx);
         self.essence.pin(answer, &self.from, &self.prices, cx);
         self.changed(cx);
@@ -236,6 +240,12 @@ impl Over {
         }).detach();
     }
 
+    /// For a test: what the marks say, each time that changes. `marks say {}`: there are none.
+    fn say(&mut self) {
+        if !woke_ui::places::is_on() || self.held { return }
+        let now = if self.shows { json!({ "essence": self.essence.says(), "expedition": self.expedition.says(), "trees": self.trees.says() }) } else { json!({}) }.to_string();
+        if now != self.said { woke_ui::places::say(|| format!("marks say {now}")); self.said = now }
+    }
     /// Something to draw came, went or is another.
     fn changed(&mut self, cx: &mut Context<Self>) {
         self.news = true;
@@ -245,6 +255,7 @@ impl Over {
         cx.emit(OverEvent::Shows(shows));
         // The window may be put away without being drawn once more.
         if !shows {
+            self.say();
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(GONE).await;
                 let _ = this.update(cx, |o, _| if !o.shows { Told { marks: o.from.marks.clone(), last: o.told.clone() }.now(vec![]) });
@@ -283,6 +294,7 @@ fn pixels(b: &Bounds<Pixels>, from: &Bounds<Pixels>, scale: f32) -> Rect {
 
 impl Render for Over {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.say();
         let live = (self.from.book)().and_then(|b| b.divine);
         let rates = self.prices.rates(live, (self.from.unit)());
         let live_rates = (self.from.book)().map(|b| b.rates((self.from.unit)())).unwrap_or_default();

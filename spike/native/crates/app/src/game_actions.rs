@@ -418,7 +418,6 @@ pub struct Hand { pub words: String, pub wake: bool }
 type Taker = Box<dyn Fn(Hand) + Send>;
 static TAKER: Mutex<Option<Taker>> = Mutex::new(None);
 /// Whoever keeps the tools' page takes them from here on.
-#[allow(dead_code)]
 pub fn on_hand(f: impl Fn(Hand) + Send + 'static) { *TAKER.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(f)) }
 /// False: nobody takes them yet.
 pub fn hand(h: Hand) -> bool {

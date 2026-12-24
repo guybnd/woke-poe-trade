@@ -59,11 +59,16 @@ pub type ItemTip = Rc<dyn Fn(&mut Window, &mut App) -> AnyView>;
 pub struct Tips<'a> { pub open: bool, pub item: &'a dyn Fn(&str) -> Option<ItemTip> }
 impl Tips<'_> {
     pub fn words(&self, of: Div, id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
-        of.id(id).when(self.open, |d| d.tooltip(tip(text.into())))
+        let (text, id) = (text.into(), id.into());
+        of.id(id).when(self.open, |d| {
+            let show = tip(text.clone());
+            d.tooltip(move |w, cx| { woke_ui::places::say(|| format!("marks tooltip {text:?}")); show(w, cx) })
+        })
     }
     pub fn item(&self, of: Div, id: impl Into<ElementId>, name: &str) -> Stateful<Div> {
         let show = self.open.then(|| (self.item)(name)).flatten();
-        of.id(id).when_some(show, |d, show| d.tooltip(move |w, cx| show(w, cx)))
+        let name = SharedString::from(name.to_owned());
+        of.id(id).when_some(show, |d, show| d.tooltip(move |w, cx| { woke_ui::places::say(|| format!("marks tooltip {name:?}")); show(w, cx) }))
     }
 }
 

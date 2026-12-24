@@ -9,6 +9,7 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
+use woke_base::text::utf16;
 use woke_core::data::{FromAreaMods, Namespace, Stat, StatGroupResolver, StatOrGroup};
 use woke_core::{GameData, ParsedItem};
 use AddedModKind::*;
@@ -144,8 +145,6 @@ fn starts(hay: &str, word: &str) -> bool {
     }
     false
 }
-
-fn utf16(s: &str) -> usize { s.encode_utf16().count() }
 
 impl Index {
     pub fn entry(&self, hit: &Hit) -> &Entry { &self.entries[hit.at] }

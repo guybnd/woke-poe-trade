@@ -213,8 +213,9 @@ const BAR: &[Shot] = &[
         assert!(e.popup_at(cx).is_some_and(|b| b.bottom() > px(woke_filter_ui::SMALL.1 + 20.)), "{:?}", e.popup_at(cx));
         (e.small, e.sized) = (false, false);
         e.rest(cx);
+        assert!(e.back_out(cx));
         cx.notify();
-    }), Key("escape"), Set(some_rules), Go(Tab::Loot, Loot::OwnRules), Hover(5., 400.)]),
+    }), Set(some_rules), Go(Tab::Loot, Loot::OwnRules), Hover(5., 400.)]),
 ];
 const GEAR1: &[Shot] = &[("flasks", &[OnGear(Gear::Flasks)]), ("tinctures", &[OnGear(Gear::Tinctures)])];
 const GEAR2: &[Shot] = &[("charms", &[OnGear(Gear::Charms)]), ("lifemana", &[Go(Tab::Loot, Loot::Flasks)])];

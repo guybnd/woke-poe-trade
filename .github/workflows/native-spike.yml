@@ -370,7 +370,7 @@ jobs:
         with:
           name: goldens
           path: spike/native/out/goldens
-      - run: cargo test --no-fail-fast -p woke-core -p woke-price -p woke-net -p woke-panel -p woke-settings -p woke-tools
+      - run: cargo test --no-fail-fast -p woke-core -p woke-price -p woke-net -p woke-panel -p woke-settings -p woke-base -p woke-pages
   loot:
     concurrency:
       group: native-loot-${{ github.ref }}

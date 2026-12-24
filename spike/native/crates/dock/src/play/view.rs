@@ -2,6 +2,7 @@
 use super::look::{Choice, Group, Led, Look, Tone};
 use super::row::{self, For, Row};
 use super::shelf::{self, Side};
+use super::notes::{Note, Own, Place};
 use super::{Core, Id, PlayEvent, Spot};
 use crate::{DIM, FAINT, PANEL, SLOT_LINE, Shared, caps, glyph, tool_icon};
 use gpui::*;
@@ -10,11 +11,12 @@ use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 use woke_settings::Game;
 use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::look::tall;
+use woke_ui::places::{Placed as _, word};
 use woke_ui::theme::*;
 use woke_ui::widgets::{Act, tip, tip_acts, whole};
 use keys::GripMenu;
@@ -29,7 +31,7 @@ const DRAG_FROM: f32 = 4.;
 /// Card and shelf stay this far from the screen's edge.
 const EDGE: f32 = 4.;
 
-fn clock() -> f64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |d| d.as_millis() as f64) }
+fn clock() -> f64 { woke_base::time::now_ms() as f64 }
 
 /// What a picture of the page's is part of.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -148,7 +150,7 @@ impl Ink {
     /// A click on it goes to the tool, under this name.
     pub fn does(&self, d: Div, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
         let (play, tool, act, arg) = (self.play.clone(), self.id, act.to_string(), arg.to_string());
-        d.id(id).cursor_pointer().on_click(move |_, _, cx| { let _ = play.update(cx, |p, cx| p.with(cx, |c| c.act(tool, &act, &arg))); })
+        d.placed(id).cursor_pointer().on_click(move |_, _, cx| { let _ = play.update(cx, |p, cx| p.with(cx, |c| c.act(tool, &act, &arg))); })
     }
 }
 
@@ -186,6 +188,8 @@ pub struct Play {
     /// The press that opened the overlay is still down.
     opened: bool,
     grip_menu: Option<GripMenu>,
+    /// What the notes were placed by: where it was a frame before.
+    noted: Vec<Bounds<Pixels>>,
     /// Where each pin was laid out, and its slider.
     pins: Rc<RefCell<HashMap<Id, Bounds<Pixels>>>>,
     range: Rc<Cell<Bounds<Pixels>>>,
@@ -224,7 +228,7 @@ impl Play {
     pub fn new(settings: Shared, offset: f64, cx: &mut Context<Self>) -> Play {
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., unseen: false, zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, noted: vec![], pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
@@ -299,8 +303,11 @@ impl Play {
     pub fn names(&self) -> String { self.core.names() }
     /// The pins, as `PlayEvent::Pins` last gave them.
     pub fn stored_pins(&mut self, raw: Option<&str>, cx: &mut Context<Self>) { self.with(cx, |c| c.stored_pins(raw)) }
-    /// A note of the page's: see `Core::note`.
-    pub fn note(&mut self, v: &Value, cx: &mut Context<Self>) { self.with(cx, |c| c.note(v)) }
+    /// The page's notes: see `Core::page_notes`.
+    pub fn page_notes(&mut self, v: &Value, cx: &mut Context<Self>) { self.with(cx, |c| c.page_notes(v)) }
+    /// One of the app's own, for this long.
+    pub fn say_note(&mut self, text: String, stays: Duration, place: Place, own: Option<Own>, cx: &mut Context<Self>) { self.with(cx, |c| c.say_note(text, stays.as_secs_f64() * 1000., place, own)) }
+    pub fn end_beside(&mut self, cx: &mut Context<Self>) { self.with(cx, Core::end_beside) }
     /// `MouseOver`: the areas the mouse is in while the game has the keyboard.
     pub fn mouse_over(&mut self, ids: &[u32], cx: &mut Context<Self>) {
         if self.core.active { return }
@@ -398,7 +405,15 @@ impl Play {
             }).to_string();
             if now != self.told { self.told = now.clone(); cx.emit(PlayEvent::Where(now)) }
         }
+        if self.noted != self.beside_notes() { again = true }
         if again { cx.notify() }
+    }
+    /// The row and the icons that the notes on screen stand by.
+    fn beside_notes(&self) -> Vec<Bounds<Pixels>> {
+        let icons = self.icons.borrow();
+        let mut at: Vec<_> = self.core.notes.shown().filter_map(|n| if let Place::Icon(id) = n.place { icons.get(&id).copied() } else { None }).collect();
+        if self.core.notes.shown().next().is_some() { at.push(self.row.get()) }
+        at
     }
 
     // ---- drawing ----
@@ -490,7 +505,7 @@ impl Play {
             .child(div().absolute().left(px(12. * z)).right(px(12. * z)).bottom(px(-1.)).h(px(1.)).bg(GOLD_FADE))
     }
     fn head_button(id: &'static str, sign: &str, name: &str, z: f32) -> Stateful<Div> {
-        div().id(id).px(px(6. * z)).py(px(2. * z)).rounded(px(2.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG).bg(ACCENT_SOFT)).child(icon(glyph(sign), px(11. * z))).tooltip(tip(name.to_string()))
+        div().placed(id).px(px(6. * z)).py(px(2. * z)).rounded(px(2.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG).bg(ACCENT_SOFT)).child(icon(glyph(sign), px(11. * z))).tooltip(tip(name.to_string()))
     }
     fn scroll(&self, area: Spot) -> ScrollHandle { self.scrolls.borrow_mut().entry(area.number()).or_default().clone() }
     /// A card's inside, and those of the icons folded into it. `area`: what it scrolls in.
@@ -515,7 +530,7 @@ impl Play {
                 .child(div().flex().items_center().gap(px(4.)).px(px(12.)).pt(px(4.)).pb(px(2.)).border_t_1().border_color(LINE).label(MD).text_color(FAINT).child(tool_icon(e.look.art.as_deref(), sign(&e.look.icon), 14., 13.)).child(e.look.title.clone()))
                 .child(self.inside(e.id, Spot::Card(id), 1., cx))))
             .when(l.wm_id.is_some(), |d| d.child(
-                div().id("open").flex().items_center().gap(px(6.)).px(px(12.)).py(px(4.)).border_t_1().border_color(LINE).label(MD).text_color(GOLD).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT).text_color(GOLD_HI))
+                div().placed("open").flex().items_center().gap(px(6.)).px(px(12.)).py(px(4.)).border_t_1().border_color(LINE).label(MD).text_color(GOLD).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT).text_color(GOLD_HI))
                     .child(format!("Open {}", self.core.name(id))).child(icon(glyph("fa-external-link-alt"), px(10.4)))
                     .on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.open_window(id))))))
             .into_any_element()
@@ -544,7 +559,7 @@ impl Play {
         // The toolkit speaks up only when something is wrong: never for good.
         let ways = [(self.core.here(), For::Here), ("30 min".into(), For::HalfHour), ("Today".into(), For::Today), ("Always".into(), For::Always)];
         rows.push(div().flex().flex_wrap().gap(px(4.)).px(px(4.)).pb(px(4.)).children(ways.into_iter().filter(|w| w.1 != For::Always || id != "toolkit").enumerate().map(|(i, (name, how))| {
-            div().id(("dismiss", i)).flex_1().flex().justify_center().items_center().h(tall(25.)).px(px(7.)).border_1().border_color(CHIP_LINE).rounded(px(2.)).bg(CHIP_GROUND).label(MD).text_color(DIM).whitespace_nowrap().cursor_pointer()
+            div().placed(("dismiss", i)).flex_1().flex().justify_center().items_center().h(tall(25.)).px(px(7.)).border_1().border_color(CHIP_LINE).rounded(px(2.)).bg(CHIP_GROUND).label(MD).text_color(DIM).whitespace_nowrap().cursor_pointer()
                 .hover(|s| s.text_color(GOLD_HI).border_color(FRAME_HI)).child(name).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.dismiss(id, how))))
         })).into_any_element());
         let peeks = row::PEEKS.contains(&id) && Row::of(&self.core.world.settings.borrow()).all_peeks();
@@ -574,10 +589,10 @@ impl Play {
         let base = || div().relative().flex().items_center().gap(px(6.)).pl(px(4.)).pr(px(4.)).pt(px(2.)).pb(px(3.)).min_h(px(26.)).min_w_0();
         let face = |id: Id, n: usize, cx: &mut Context<Self>| {
             let l = self.core.look(id);
-            div().id(("shelf-icon", n)).size(px(20.)).flex_none().flex().items_center().justify_center().text_color(ACCENT).cursor_pointer()
+            div().placed(("shelf-icon", n)).size(px(20.)).flex_none().flex().items_center().justify_center().text_color(ACCENT).cursor_pointer()
                 .children(l.map(|l| tool_icon(l.art.as_deref(), sign(&l.icon), 16., 11.))).when_some(l, |d, l| d.tooltip(tip(format!("Open {}", l.title)))).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.hold(id))))
         };
-        let cross = |n: usize, what: &'static str| div().id(("shelf-close", n)).tooltip(tip(what)).size(px(22.)).flex_none().flex().items_center().justify_center().rounded(px(2.)).text_color(DIM).opacity(0.6).cursor_pointer().hover(|s| s.opacity(1.).bg(crate::PANEL_3).text_color(FG)).child(icon(glyph("fa-times"), px(11.5)));
+        let cross = |n: usize, what: &'static str| div().placed(("shelf-close", n)).tooltip(tip(what)).size(px(22.)).flex_none().flex().items_center().justify_center().rounded(px(2.)).text_color(DIM).opacity(0.6).cursor_pointer().hover(|s| s.opacity(1.).bg(crate::PANEL_3).text_color(FG)).child(icon(glyph("fa-times"), px(11.5)));
         let mut n = 0;
         for (id, s) in steady {
             n += 1;
@@ -636,7 +651,7 @@ impl Play {
         self.unseen = size.width == px(0.);
         let (x, y) = row::spot(place, (size.width.into(), size.height.into()), self.middle, (screen.width.into(), screen.height.into()));
         // Always takes its room, so the icons don't move when the overlay opens.
-        let grip = div().id("row-grip").flex_none().flex().items_center().justify_center().map(|d| if place.vertical { d.w(px(30.)).h(px(16.)) } else { d.w(px(16.)).h(px(30.)) }).when(active, |d| d
+        let grip = div().placed("row-grip").flex_none().flex().items_center().justify_center().map(|d| if place.vertical { d.w(px(30.)).h(px(16.)) } else { d.w(px(16.)).h(px(30.)) }).when(active, |d| d
             .rounded(px(2.)).text_color(FAINT).cursor_move().hover(|s| s.text_color(FG).bg(PANEL)).child(icon(if place.vertical { '\u{f58d}' } else { glyph("fa-grip-vertical") }, MD)).tooltip(tip_acts("Icon row", Act::read("drag:Move|dbl:Stand on its side|right:Dismissed icons"), None))
             .on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
@@ -673,20 +688,48 @@ impl Play {
         Some(deferred(div().absolute().inset_0().child(div().id("grip-away").absolute().inset_0().occlude().on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.grip_menu = None; cx.notify() })))
             .child(div().absolute().left(at.x.min(screen.width - px(280.)).max(px(EDGE))).map(|d| if up { d.bottom(screen.height - at.y) } else { d.top(at.y) }).child(window(self.set()).child(div().p(px(4.)).min_w(px(200.)).children(rows))))).with_priority(3).into_any_element())
     }
-    /// What a menu or the page just did, with its Undo, over the icon it was about.
-    fn toast(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let t = self.core.toast.as_ref()?;
-        let icon = t.id.and_then(|id| self.icons.borrow().get(&id).copied()).filter(|b| b.size.width > px(0.));
-        let row = icon.unwrap_or(self.row.get());
-        let row = if row.size.width > px(0.) { row } else { Bounds::new(point(screen.width / 2., screen.height * 0.92), size(px(0.), px(0.))) };
-        let low = row.top() > screen.height / 2.;
-        // The whole of it stays on screen beside an icon near the edge.
-        let left = (row.center().x - px(300.)).min(screen.width - px(600.)).max(px(0.));
-        Some(deferred(div().absolute().left(left).w(px(600.)).flex().justify_center().map(|d| if low { d.bottom(screen.height - row.top() + px(8.)) } else { d.top(row.bottom() + px(8.)) }).child(
-            div().relative().flex().items_center().gap(px(12.)).max_w(px(560.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(div().min_w_0().child(t.text.clone()))
-                // Without one it takes no clicks meant for the game.
-                .when(t.undoes(), |d| d.occlude().child(self.area(Spot::Button(90), true, |_| ()))
-                    .child(woke_ui::widgets::button("play-undo").child("Undo").on_click(cx.listener(|this, _, _, cx| this.with(cx, Core::undo))))))).with_priority(3).into_any_element())
+    /// What was just done, with its Undo: by the icon it was about, or where it belongs.
+    /// Those that would cover each other stand in one column, the newest nearest to its place.
+    fn notes(&mut self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        // The screen's own size: today's distances don't grow with the panels.
+        self.noted = self.beside_notes();
+        let far = |v: f32| px(v / self.zoom);
+        let row = Some(self.row.get()).filter(|b| b.size.width > px(0.));
+        let mut spots: Vec<(Pixels, Pixels, bool, Vec<AnyElement>)> = vec![];
+        for n in self.core.notes.shown() {
+            let icon = if let Place::Icon(id) = n.place { self.icons.borrow().get(&id).copied().filter(|b| b.size.width > px(0.)) } else { None };
+            // At the foot of the screen it stands clear of a row that is there.
+            let foot = || row.filter(|r| r.bottom() > screen.height - far(140.)).map(|r| Bounds::new(point(screen.width / 2., r.top()), size(px(0.), r.size.height)));
+            let beside = icon.or_else(|| if matches!(n.place, Place::At(..)) { None } else { foot() });
+            // Above what it is about if there's room, else below.
+            let (x, y, up) = match (beside, n.place) {
+                (Some(b), _) if b.top() > far(60.) => (b.center().x, b.top() - far(6.), true),
+                (Some(b), _) => (b.center().x, b.bottom() + far(6.), false),
+                (None, Place::At(x, y)) => (screen.width * x as f32, (screen.height * y as f32).min(screen.height - far(44.)), false),
+                (None, _) => (screen.width / 2., screen.height - far(40.), true),
+            };
+            let line = self.note_line(n, cx);
+            match spots.iter_mut().find(|s| s.2 == up && (s.0 - x).abs() < px(364.) && (s.1 - y).abs() < px(32.)) { Some(s) => s.3.push(line), None => spots.push((x, y, up, vec![line])) }
+        }
+        spots.into_iter().map(|(x, y, up, mut lines)| {
+            if !up { lines.reverse() }
+            // The whole of it stays on screen beside an icon near the edge.
+            let left = (x - px(180.)).min(screen.width - px(364.)).max(px(4.));
+            deferred(div().absolute().left(left).w(px(360.)).flex().flex_col().items_center().gap(px(4.)).map(|d| if up { d.bottom(screen.height - y) } else { d.top(y) }).children(lines)).with_priority(3).into_any_element()
+        }).collect()
+    }
+    fn note_line(&self, n: &Note, cx: &mut Context<Self>) -> AnyElement {
+        let id = n.n;
+        // Without an Undo to click it takes no clicks meant for the game.
+        let takes = n.back.is_some() && (n.clicks || self.core.active);
+        div().relative().flex().items_center().gap(px(8.)).max_w(px(360.)).pl(px(10.)).pr(px(6.)).py(px(5.)).bg(c(0x29241d)).border_1().border_color(LINE_STRONG).rounded(px(4.))
+            .shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.5), false)]).body(SM).text_color(FG).child(div().min_w_0().child(n.text.clone()).children(word(|| n.text.clone())))
+            .when(takes, |d| d.occlude().child(self.area(Spot::Button(90 + (id % 10) as u32), true, |_| ())))
+            .when(n.back.is_some(), |d| d
+                .child(div().id(("note-undo", id)).relative().flex_none().px(px(4.)).text_color(ACCENT).font_weight(FontWeight::SEMIBOLD).cursor_pointer().hover(|s| s.underline()).child("Undo").children(woke_ui::places::spot(|| "button undo"))
+                    .on_click(cx.listener(move |this, _, _, cx| { this.with(cx, |c| c.undo(Some(id))); })))
+                .child(caps("Ctrl + Z", 1.).flex_none()))
+            .into_any_element()
     }
 }
 
@@ -700,7 +743,7 @@ fn sign(class: &str) -> &str { class.rsplit(' ').next().unwrap_or(class) }
 
 /// The game's info coin, with a long explanation on hover.
 fn help(id: &'static str, text: &str, set: Set, z: f32) -> Stateful<Div> {
-    div().id(id).flex_none().size(tall(24. * z)).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("info") { art::whole(w, &img, b) }).size_full()).tooltip(tip(text.to_string()))
+    div().placed(id).flex_none().size(tall(24. * z)).child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("info") { art::whole(w, &img, b) }).size_full()).tooltip(tip(text.to_string()))
 }
 /// How wide a card's frame is.
 const THIN: f32 = 6.;
@@ -717,7 +760,7 @@ fn card_window(set: Set) -> Div {
 fn choice(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> { choice_line(id, a).when(!a.disabled, |d| d.hover(|s| s.bg(ACCENT_SOFT))) }
 /// Unlit under the mouse: for a menu that says itself which line is on.
 fn choice_line(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> {
-    div().id(id).flex().items_center().gap(px(8.)).h(woke_ui::look::row_height()).px(px(8.)).rounded(px(2.)).body(MD).text_color(FG)
+    div().placed(id).flex().items_center().gap(px(8.)).h(woke_ui::look::row_height()).px(px(8.)).rounded(px(2.)).body(MD).text_color(FG)
         .map(|d| if a.disabled { d.opacity(0.45) } else { d.cursor_pointer() })
         .child(div().w(px(16.)).flex_none().flex().justify_center().child(icon(glyph(sign(&a.icon)), SM).text_color(DIM)))
         .child(whole("label", a.label.clone()).flex_1())
@@ -753,7 +796,7 @@ impl Render for Play {
         self.box_asked(window, cx);
         let seen = self.core.active || self.core.found;
         let row = seen.then(|| self.row(screen, window, cx)).flatten();
-        let toast = seen.then(|| self.toast(screen, cx)).flatten();
+        let notes = self.notes(screen, cx);
         let menu = self.grip_layer(screen, cx);
         let pins = if seen { self.pins_drawn(screen, window, cx) } else { vec![] };
         // Only to look at: the mouse there is the game's.
@@ -763,7 +806,7 @@ impl Render for Play {
             div().absolute().left(ink.px(k.r.0)).top(ink.px(k.r.1)).w(ink.px(k.r.2)).h(ink.px(k.r.3)).overflow_hidden().child(k.card.draw(&ink))
         });
         let me = cx.entity().downgrade();
-        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(toast).children(menu).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx))
+        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(notes).children(menu).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx))
             // Drawn after all of it was laid out.
             .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(screen, cx)); })).absolute().size_0())
     }

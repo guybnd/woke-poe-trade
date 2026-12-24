@@ -50,11 +50,15 @@ It ends with 0 if all is well, 1 if not, 2 if it never started.
   before each start. A build without the guard isn't started at all. No switch
   gets around this.
 - Each start of the app has a folder and a made-up user of its own under
-  `out/test/data`, `--title`, and is offline. It refuses to start otherwise.
+  `out/test/data`, `--title` or `--test`, and is offline or has saved answers. It refuses to start otherwise.
 - It never starts while Path of Exile, today's app (installed, or from its source:
   an `electron.exe` in a woke folder) or a native app runs, and looks again before
   each start of the app. It names the program and closes nothing.
-- The runs `import` and `filter-in-game` are shut by name (`safe.mjs`).
+- The runs `import`, `filter-in-game` and `desktop` start the app as a player does, with
+  `--test` in place of a title. That needs more (`mayOpen` in `safe.mjs`): the guard passed
+  with `--test`, a program that knows it, both folders made by this run, and only the part's
+  own files in the made-up AppData. A start the app makes itself counts as one, and a process
+  of the app without `--test` ends the run.
 - Names, sizes and times are compared after every start in all real folders the
   app can look up (`crates/home/README.md`): the settings of today's app, Awakened
   PoE Trade and the native app, Guy's login folder, both games' documents (also on
@@ -84,10 +88,17 @@ mouse away before asking for it again.
 
 ## A new part
 
-In `parts/`: an area has `open(ctx, parts)`, which starts the app through
-`ctx.start`, and parts with `id`, `limit`, `proves: { shows, not }` and `run`. Parts
-of an area share one start. `run` answers `rested` once nothing of ours is open,
-the game is in front, no key is down and the clipboard is set; anything else gives
-the next part a fresh start. The runner's own tests need no Windows:
+`WRITING-PARTS.md` has it all, on a page. The tests of the runner and of the parts need no
+Windows:
 
     node --test tools/test/*.test.mjs
+
+## On-screen reads and the browser tab
+
+`parts/reads.mjs` plays saved screenshots as the game through `press.exe ... reads`, each twice, and
+holds what the marks say (`marks say` and `marks read` in the log) against what today's app read off
+the same pictures, `goldens/screen/today.json.br`. `parts/looks.mjs` lives with them: a picture that
+changes, tooltips, an unidentified ring, a map's mods. `parts/tab.mjs` opens the app's page in Edge
+without a window, on this PC's own address only. How long each read took is in `read-times.md` of
+the run. After a change to what the marks say: `node tools/test/fake/said.mjs`, which the made-up
+apps of `reads.test.mjs` read.

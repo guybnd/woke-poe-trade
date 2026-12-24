@@ -87,6 +87,12 @@ impl Filter {
         self.forget_listed(|n| run == GameRun::No || matches!(run, GameRun::Since(t) if t > n.at), cx);
         cx.notify();
     }
+    /// The game this is for closed. True while a save is still under way: kept until `settled`,
+    /// it goes into the file, and no game is told.
+    pub fn finishes_alone(&mut self) -> bool {
+        (self.game_side.run, self.game_side.reload, self.game_side.pending) = (GameRun::No, None, false);
+        self.ready() && !self.settled()
+    }
     fn forget_listed(&mut self, known: impl Fn(&NewFile) -> bool, cx: &mut Context<Self>) {
         let (n, file) = (self.game_side.new.len(), self.file());
         // Only its steps kept a file from before this start waiting.

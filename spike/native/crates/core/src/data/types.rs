@@ -99,6 +99,23 @@ impl Decimals {
     pub fn is_on(self) -> bool {
         !matches!(self, Decimals::Flag(false) | Decimals::Places(0))
     }
+    /// 1, 10 or 100, by how many decimals a roll of this size shows.
+    pub fn rounding(self, value: f64) -> f64 {
+        let places = match self {
+            Decimals::Places(n) => i32::from(n),
+            Decimals::Flag(false) => 0,
+            Decimals::Flag(true) if value.abs() >= 10.0 => 0,
+            Decimals::Flag(true) => if value.abs() < 2.3 { 2 } else { 1 },
+        };
+        10f64.powi(places)
+    }
+    /// A roll as shown: what is past its decimals is cut off.
+    pub fn round(self, value: f64) -> f64 {
+        let rounding = self.rounding(value);
+        // 1.15 * 100 is 114.999...: a nudge away from zero keeps the float error out.
+        let scaled = value * rounding;
+        (scaled + crate::js::sign(scaled) * 1e-9).trunc() / rounding
+    }
 }
 
 /// `fromAreaMods`: "yes", "ubermap_exclusive", "heist_exclusive"; `true` in PoE 2.

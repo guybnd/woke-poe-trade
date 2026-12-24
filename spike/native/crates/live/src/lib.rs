@@ -18,7 +18,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 use woke_core::Game;
 use woke_pages::live_data::{LiveData, POE2, SHARED, SHEET, hash};
 use woke_pages::web::Fetch;
@@ -195,7 +195,7 @@ impl Sets {
         if newer.is_empty() && in_use.is_none() { return Ok(None) }
         newer.insert("public/data/data-version.json".into(), sheet.to_string().into_bytes());
 
-        let id = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
+        let id = woke_base::time::now_ms();
         let made = self.dir.join(format!("{}-{version}-{id}", name(game)));
         let new = made.with_extension("new");
         let set = Set { root: new.join("public"), version, dir: new.clone() };

@@ -42,8 +42,6 @@ impl LostLines {
         back && self.tell(now)
     }
     pub fn note(&self) -> Option<&str> { self.note.as_ref().map(|n| n.0.as_str()) }
-    /// True: the note's time is up, and it's gone.
-    pub fn over(&mut self, now: Instant) -> bool { self.note.take_if(|n| now.saturating_duration_since(n.1) >= SHOWN).is_some() }
     fn tell(&mut self, now: Instant) -> bool {
         if self.away || self.lost.iter().all(|l| l.told.is_some()) { return false }
         // This note takes the last one's place, so it says again what only just showed.
@@ -76,13 +74,10 @@ mod tests {
         assert!(l.lose(false, "@Ann hi", false, t));
         assert_eq!(l.note(), Some("Not sent: your whisper to Ann. The game wasn't in front, try again."));
         assert!(!l.front(false, t + ms(3000)) && !l.front(true, t + ms(3000)));
-        assert!(!l.over(t + ms(7999)) && l.over(t + ms(8000)) && l.note().is_none() && !l.over(t + ms(9000)));
         l.front(false, t + ms(9000));
-        assert!(!l.lose(false, "@Bob hi", false, t + ms(9000)) && l.note().is_none());
+        assert!(!l.lose(false, "@Bob hi", false, t + ms(9000)));
         assert!(l.front(true, t + ms(70_000)));
         assert_eq!(l.note(), Some("Not sent: your whisper to Bob. The game wasn't in front, try again."));
-        // The first note's time running out doesn't take the second with it.
-        assert!(!l.over(t + ms(70_100)));
     }
     #[test]
     fn two_lost_together_are_both_named_with_the_right_reason() {

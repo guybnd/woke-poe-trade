@@ -284,6 +284,12 @@ const unregister = registerAtlasDrawer({
   isOn: () => on.value,
   // Atlas strategies off: the tree key leaves the atlas tree alone.
   ready: () => isWidgetTypeOn(AppConfig(), ATLAS_TYPE) && selected() != null,
+  prepare: () => {
+    const sel = selected()
+    if (!sel) return
+    // What goes wrong is said by the start itself.
+    Promise.all([import('../pob-builds/tree-overlay'), loadModel(sel.w.dataUrl ?? '')]).catch(() => {})
+  },
   start,
   stop
 })

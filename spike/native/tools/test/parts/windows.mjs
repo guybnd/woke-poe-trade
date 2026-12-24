@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { NotReached } from '../runner.mjs'
-import { player, middle } from '../player.mjs'
+import { middle, part, player } from '../player.mjs'
 import { cross, grown } from '../png.mjs'
 import { PINK, site } from '../site.mjs'
 import { sleep } from '../session.mjs'
@@ -28,16 +28,13 @@ const open = o => async ctx => {
     return s
   } catch (e) { own.shut(); throw e }
 }
-/** Each part leaves with nothing open. */
-const part = (id, limit, shows, not, run, more = {}) => ({
-  id, limit: limit * 1000, proves: { shows, not }, ...more,
-  run: async (s, finds, ctx) => {
-    const errors = s.player.errors.length
-    await run(s.player, finds, ctx, s)
-    finds.check('the page threw no error', s.player.errors.length === errors, s.player.errors.slice(errors).join('; '))
-    return s.player.tidy()
-  }
-})
+
+/** The Undo of the note about a removed search, or null: other notes can be up, each with an Undo. */
+function undoRemoved (p) {
+  const z = p.ctx.screen.dpi / 96, mid = b => b[1] + b[3] / 2
+  const note = p.places('overlay', 'words').find(w => /^Removed ["\d]/.test(w[0]))?.[1]
+  return note && (p.places('overlay').filter(a => a[0] === 'button undo' && a[1][0] >= note[0] && a[1][0] < note[0] + 360 * z && Math.abs(mid(a[1]) - mid(note)) < 12 * z)[0]?.[1] ?? null)
+}
 
 /** The regex site's window, with the page of this PC in it; where the site is, in real pixels. */
 async function withSite (p, s, hash = '') {
@@ -124,30 +121,29 @@ const parts = [
     finds.check('one is gone', await p.wait(async () => await rows() === had - 1, 2000), `${had}, then ${await rows()}`)
     await alone(p)
     finds.check('the overlay is still open', !await p.front())
-    const undo = await p.wait(() => p.place('overlay', 'button undo'), 2500)
+    const undo = await p.wait(() => undoRemoved(p), 2500)
     await p.keep('undo-overlay')
     if (!undo) {
       if (!p.session.log.some(l => l.includes('app: overlay where'))) throw new NotReached("this build doesn't say where the note's Undo is")
-      return finds.check('the note with Undo shows', false, 'no "button undo" in "overlay where"')
+      return finds.check('the note with Undo shows', false, `the words there: ${show(p.places('overlay', 'words').map(w => w[0]).slice(0, 12))}`)
     }
     await p.click(middle(undo))
     finds.check('it is back', await p.wait(async () => await rows() === had, 3000), `${had}, now ${await rows()}`)
-    finds.check('the note goes', await p.wait(() => !p.place('overlay', 'button undo'), 2000))
+    finds.check('the note goes', await p.wait(() => !p.places('overlay', 'words').some(w => /^Removed ["\d]/.test(w[0])), 2000))
   }),
   part('notes-over-the-game', 60, 'The same with the overlay shut: the note shows over the game, Undo works there, and the game gets no click.', '', async (p, finds) => {
     await p.must(LIB, 'regex library')
     const rows = () => p.js(`document.querySelectorAll('[data-wm-type="${LIB}"] [data-qa="regex-remove"]').length`)
-    const had = await rows(), old = new Set(p.places('dock').map(a => a[0]))
+    const had = await rows()
     if (!had) throw new NotReached('no saved search to remove')
     await p.js(`document.querySelector('[data-wm-type="${LIB}"] [data-qa="regex-remove"]').click()`)
     await p.wait(async () => await rows() === had - 1, 2000)
     finds.check('the overlay shuts', await p.overlay(false))
     await p.got()
-    const button = await p.wait(() => p.places('dock').find(a => a[0].startsWith('button') && !old.has(a[0]))?.[1], 3000)
+    const button = await p.wait(() => undoRemoved(p), 3000)
     await p.keep('undo-play')
-    if (!button) return finds.check('the note with Undo shows over the game', false, `the dock's places: ${p.places('dock').map(a => a[0]).join(', ') || 'none'}`)
-    // The place is the whole note's, its text too: Undo is at the right end of it.
-    await p.click([button[0] + button[2] - 30 * p.ctx.screen.dpi / 96, button[1] + button[3] / 2])
+    if (!button) return finds.check('the note with Undo shows over the game', false, `the words there: ${show(p.places('overlay', 'words').map(w => w[0]).slice(0, 12))}`)
+    await p.click(middle(button))
     finds.check('it is back', await p.wait(async () => await rows() === had, 3000), `${had}, now ${await rows()}`)
     const got = await p.got()
     finds.check('the game got nothing, and stays in front', !got && await p.front(), got)

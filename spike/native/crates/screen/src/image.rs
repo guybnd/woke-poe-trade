@@ -70,7 +70,7 @@ pub fn most(p: [u8; 3]) -> u8 { p[0].max(p[1]).max(p[2]) }
 pub fn least(p: [u8; 3]) -> u8 { p[0].min(p[1]).min(p[2]) }
 
 /// JavaScript's Math.round: a half goes up.
-pub fn round(v: f64) -> i32 { (v + 0.5).floor() as i32 }
+pub fn round(v: f64) -> i32 { woke_base::num::half_up(v) as i32 }
 
 /// Colours as OpenCV's COLOR_BGR2HSV_FULL gives them.
 pub struct Hsv { s: [i32; 256], h: [i32; 256] }

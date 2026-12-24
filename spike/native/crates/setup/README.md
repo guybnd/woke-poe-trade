@@ -38,10 +38,8 @@ ready for it. They compile, but nobody has run them.
 
 To do in the app when connecting:
 
-- `crates/app` keeps its settings in `settings.json`. There must be one owner:
-  use `settings()`, `on_settings` and `change` instead of `Settings::open` and
-  `save`. An existing `settings.json` is not read here.
-- Take the fixed answers for these ops out of `crates/tools`.
+- The settings have one owner: `settings()`, `on_settings` and `change`. An
+  older `settings.json` is not read here.
 - `crates/background` writes the stash reader's switches in `woke-app.json` too.
   Both must hold `woke_prefs_lock::hold()` (`crates/prefs-lock`) from reading
   the file until it is written. This crate does. `crates/background` still
@@ -78,6 +76,41 @@ itself. `windows::todays_folder()` is where today's app keeps them.
 - Not brought over from there: prices and tree tables the page can load again,
   measured panel heights, and what a run kept under another port because 8585
   was taken.
+
+## Someone who used this app before
+
+`catch_up::once(kept, source)`, after `takeover::at_start` had nothing to do:
+once, files missing here come over and lists both apps have are joined (trades,
+offers, deaths, own price checks, maps, nights, saved prices, sales, net worth
+days, points, gains and runs). An entry here always wins. Net worth's gains and
+points come only from before the first read here, or loot would count twice.
+What a joined file was goes to `before-import-<time>`. `caught-up.json` says it
+is done; `catch_up::done` writes it after a takeover, so nothing deleted here
+comes back.
+
+**Settings in both apps** (`join.rs`), in the same step and also only once, with a
+mark of its own (`settings` in `caught-up.json`):
+
+- Lists (notes, saved searches, regexes, builds, profiles, watchlist...) are joined
+  entry by entry, for both games. Nothing of ours goes or is replaced. Ids count up
+  from 1 in each app, so one that is another entry's here gets a new one, and what
+  points at it follows. A hotkey that is in use here is left out of what comes in.
+- A single setting comes only where ours is still a new player's or has nothing in
+  it, or when the settings were never saved here since they came over. Anything else
+  that differs stays ours and is named: no older build kept what it once took over,
+  so it can't be told who changed it. For the same reason an entry that was deleted
+  here can come back, but not one every new player has.
+- `woke-app.json` isn't joined, a login isn't looked at, and "Log keys" stays off.
+- What was here goes to `before-import-<time>/apt-data/config.json` first.
+  `catch_up::note` is the note the app shows until it's closed; the log has it too.
+- Settings of another version on either side: nothing is written, tried at 3 starts.
+
+`catch_up::older(kept)`, right after `at_start`: builds from before the settings
+pages kept theirs in `settings.json`. Their first real start takes over today's app
+as a new player's does, and then joins the two the same way.
+
+A search has the same name in both apps' own price checks
+(`goldens/price/names-golden.ts`), so `woke-docs/price-log` needs no translating.
 
 ## Checks
 

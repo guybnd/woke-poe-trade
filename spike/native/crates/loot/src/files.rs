@@ -5,8 +5,8 @@ use crate::js;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::thread::sleep;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
+use woke_base::file::{Call, How, beside, held, patient, whole};
 
 const ONLINE: &str = "OnlineFilters";
 const MAX_ONLINE: u64 = 8 * 1024 * 1024;
@@ -82,48 +82,23 @@ pub fn read(dir: &Path, name: &str, online: bool) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&fs::read(path)?).into_owned())
 }
 
-/// Held open for a moment by the game or a virus scanner.
-fn held(e: &io::Error) -> bool {
-    e.kind() == io::ErrorKind::PermissionDenied || (cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33)))
-}
+/// How long a file in use is waited for, in ms: the game holds its filter while it reloads.
+const WAITS: [u64; 6] = [50, 100, 200, 400, 700, 1000];
 /// A file's bytes, waiting out a moment in which another program holds it.
 pub fn bytes(path: &Path) -> io::Result<Vec<u8>> {
-    for wait in [50, 150, 400] {
-        match fs::read(path) {
-            Err(e) if held(&e) => sleep(Duration::from_millis(wait)),
-            done => return done,
-        }
-    }
-    fs::read(path).map_err(|e| if matches!(e.raw_os_error(), Some(32 | 33)) { in_use(e) } else { e })
+    patient(&WAITS[..4], || fs::read(path)).map_err(|e| if matches!(e.raw_os_error(), Some(32 | 33)) { in_use(e) } else { e })
 }
 /// Still held after all that waiting. Its kind is `ResourceBusy`.
 fn in_use(e: io::Error) -> io::Error {
     if cfg!(windows) { io::Error::new(io::ErrorKind::ResourceBusy, "another program is using the file") } else { e }
 }
-fn save(tmp: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut f = File::create(tmp)?;
-    f.write_all(bytes)?;
-    f.sync_all()?;
-    drop(f);
-    for wait in [50, 100, 200, 400, 700, 1000] {
-        match fs::rename(tmp, path) {
-            Err(e) if held(&e) => sleep(Duration::from_millis(wait)),
-            done => return done,
-        }
-    }
-    let shut = fs::metadata(path).is_ok_and(|m| m.permissions().readonly());
-    fs::rename(tmp, path).map_err(|e| if held(&e) && !shut { in_use(e) } else { e })
-}
 /// Writes beside the file, then swaps it in: whoever reads it, and a crash at
 /// any moment, finds the old file or the new one, never half of one.
 pub fn put(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let done = save(Path::new(&tmp), path, bytes);
-    if done.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    done
+    whole(path, &How { beside: &beside(path, ".tmp"), waits: &WAITS, flush: true }, |f| f.write_all(bytes)).map_err(|(call, e)| {
+        let shut = fs::metadata(path).is_ok_and(|m| m.permissions().readonly());
+        if call == Call::Rename && held(&e) && !shut { in_use(e) } else { e }
+    })
 }
 /// Writes a filter as `put` does. True when the file is new.
 pub fn write(dir: &Path, name: &str, text: &str) -> io::Result<bool> {
@@ -174,7 +149,7 @@ mod tests {
         let open = || fs::OpenOptions::new().read(true).share_mode(1).open(&path).unwrap();
         // For a moment: the write waits it out.
         let reads = open();
-        let lets_go = std::thread::spawn(move || { sleep(Duration::from_millis(600)); drop(reads) });
+        let lets_go = std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(600)); drop(reads) });
         put(&path, b"new").unwrap();
         lets_go.join().unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"new");

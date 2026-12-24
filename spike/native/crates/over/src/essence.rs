@@ -5,7 +5,7 @@ use crate::prices::Prices;
 use crate::rules::essence::{Rated, Verdict, parse, rate};
 use crate::{Over, Sources};
 use gpui::{AnyElement, Context, Div, Pixels, Rgba, Stateful, Task, div, prelude::*, px, relative};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::time::Duration;
 use woke_net::prices::units::Rates;
 use woke_ui::theme::*;
@@ -17,7 +17,7 @@ const PINS_STAY: Duration = Duration::from_secs(10);
 /// What was read at a place, given in shares of the game's picture.
 struct Label { lines: Vec<String>, at: (f32, f32), rated: Rated }
 #[derive(Default)]
-pub(crate) struct Essence { running: bool, now: Option<Label>, pins: Vec<Label>, ending: Option<Task<()>>, /** Pins are read anew: the window stays, empty. */ again: bool }
+pub(crate) struct Essence { running: bool, now: Option<Label>, pins: Vec<Label>, ending: Option<Task<()>>, /** Pins are read anew: the window stays, empty. */ again: bool, /** Every label is being read, at the player's key. */ asked: bool }
 
 /// What the page's settings say of it.
 struct Rules { flags: Vec<String>, alert: f64 }
@@ -35,7 +35,7 @@ fn label(v: &Value, flags: &[String], prices: &Prices) -> Option<Label> {
 
 impl Essence {
     pub fn any(&self) -> bool { self.now.is_some() || !self.pins.is_empty() || self.again }
-    pub fn clear(&mut self) { (self.now, self.pins, self.ending, self.again) = (None, vec![], None, false) }
+    pub fn clear(&mut self) { (self.now, self.pins, self.ending, self.again, self.asked) = (None, vec![], None, false, false) }
     /// The scan's event, as the page gets it. True: something changed.
     pub fn heard(&mut self, d: &Value, s: &Sources, prices: &Prices) -> bool {
         let had = self.now.is_some();
@@ -54,22 +54,33 @@ impl Essence {
     /// The answer of one read of the screen.
     pub fn pin(&mut self, answer: &Value, s: &Sources, prices: &Prices, cx: &mut Context<Over>) {
         let flags = rules(s).flags;
-        self.again = false;
+        (self.again, self.asked) = (false, false);
         self.pins = answer["labels"].as_array().map_or(&[][..], |l| l).iter().filter_map(|l| label(l, &flags, prices)).collect();
         self.ending = (!self.pins.is_empty()).then(|| cx.spawn(async move |this, cx| {
             cx.background_executor().timer(PINS_STAY).await;
             let _ = this.update(cx, |o, cx| { o.essence.pins.clear(); o.changed(cx) });
         }));
     }
-    /// A read at the player's key: the old pins lie on what's to be read.
-    pub fn unpin(&mut self) { self.again = !self.pins.is_empty(); (self.pins, self.ending) = (vec![], None) }
-    pub fn not_read(&mut self) { self.again = false }
+    /// A read at the player's key. The old pins stay while the screen is the one they were read off.
+    pub fn ask(&mut self) { self.asked = true }
+    /// The reader needs the marks gone. Pins about to be read anew don't come back after it.
+    pub fn unpin(&mut self) { if self.asked && !self.pins.is_empty() { self.again = true; (self.pins, self.ending) = (vec![], None) } }
+    pub fn not_read(&mut self) { (self.again, self.asked) = (false, false) }
     /// The prices came after the reading.
     pub fn rate_again(&mut self, s: &Sources, prices: &Prices) {
         let flags = rules(s).flags;
         for l in self.now.iter_mut().chain(&mut self.pins) {
             if let Some(m) = parse(&l.lines) { l.rated = rate(&m, &flags, &|n| prices.essence(n), prices.vaal()) }
         }
+    }
+    /// For a test.
+    pub fn says(&self) -> Value {
+        let one = |l: &Label| {
+            let r = &l.rated;
+            let rows: Vec<Value> = r.rows.iter().map(|x| json!([x.essence.name, x.chaos, x.flagged])).collect();
+            json!({ "at": [l.at.0, l.at.1], "verdict": r.verdict, "total": r.total_chaos, "rows": rows })
+        };
+        json!({ "card": self.now.as_ref().map(one), "pins": self.pins.iter().map(one).collect::<Vec<_>>() })
     }
     pub fn draw(&self, s: &Sources, prices: &Prices, rates: &Rates, places: &Places, tips: Tips) -> Vec<AnyElement> {
         let d = Draw { s, rates, places, tips };

@@ -175,6 +175,8 @@ const SHOW_MODS: &str = "show_advanced_item_descriptions";
 
 #[derive(Clone, Debug, Default)]
 struct State {
+    /// The game all of it is of.
+    game: Option<Game>,
     wanted: Option<String>,
     actual: Option<String>,
     show_mods: Option<String>,
@@ -260,9 +262,11 @@ impl GameConfig {
     fn read_now(&self, path: &str, at: &Places, game: Game) {
         {
             let mut s = self.state.lock().unwrap();
-            if s.wanted.as_deref() == Some(path) {
+            if s.game == Some(game) && s.wanted.as_deref() == Some(path) {
                 return;
             }
+            // The other game's keys are never taken for this one's.
+            if s.game != Some(game) { *s = State { game: Some(game), ..State::default() } }
             s.wanted = Some(path.into());
             s.actual = None;
         }
@@ -279,6 +283,8 @@ impl GameConfig {
     pub fn refresh(&self, at: &Places, game: Game) {
         let _one = self.reading.lock().unwrap();
         let s = self.state.lock().unwrap().clone();
+        // The other game's: its own is read by `read`, which knows the path.
+        if s.game.is_some_and(|g| g != game) { return }
         let Some(file) = s.actual else {
             // Not there at the start (the game's first run): look again.
             let Some(wanted) = s.wanted else { return };
