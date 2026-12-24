@@ -1,0 +1,7 @@
+MEMORY native b poe1 75 s after launch, nothing opened: 238 MB private (app 92, browser 34, crash 3, graphics 24, network 13, storage 7, page 66), 7 processes, working set 192
+PROCESSOR native poe1 after launch, nothing opened: 781 ms of processor time in 60 s, 1.29 % of one core (app 16, browser 547, crashpad-handler 0, gpu-process 0, network 63, storage 0, renderer 156)
+round 1: a window visible after 62 ms typically, 451 at most; opened and closed 21
+MEMORY native b poe1 with Map mods open for 15 s: 429 MB private (app 146, browser 36, crash 3, graphics 25, network 14, storage 8, page 197), 8 processes, working set 766
+MEMORY native b poe1 75 s after every window was opened and closed: 355 MB private (app 144, browser 39, crash 3, graphics 25, network 15, storage 8, page 121), 7 processes, working set 552
+PROCESSOR native poe1 in the game, nothing open: 641 ms of processor time in 60 s, 1.06 % of one core (app 31, browser 47, crashpad-handler 0, gpu-process 0, network 31, storage 16, renderer 516)
+MEMORY native b poe1 about 2.5 min after every window was closed: 310 MB private (app 143, browser 39, crash 3, graphics 25, network 14, storage 8, page 78), 7 processes, working set 229

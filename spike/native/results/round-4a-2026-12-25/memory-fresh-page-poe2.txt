@@ -1,0 +1,37 @@
+MEMORY native b poe2 75 s after launch, nothing opened: 221 MB private (app 84, browser 34, crash 3, graphics 24, network 12, storage 7, page 58), 7 processes, working set 181
+PROCESSOR native poe2 after launch, nothing opened: 813 ms of processor time in 60 s, 1.34 % of one core (app 0, browser 656, crashpad-handler 0, gpu-process 0, network 47, storage 0, renderer 109)
+round 1: a window visible after 54 ms typically, 94 at most; opened and closed 11
+MEMORY native b poe2 with Map mods open for 15 s: 297 MB private (app 122, browser 35, crash 3, graphics 25, network 13, storage 7, page 92), 7 processes, working set 528
+MEMORY native b poe2 75 s after every window was opened and closed: 304 MB private (app 127, browser 40, crash 3, graphics 24, network 14, storage 7, page 89), 7 processes, working set 515
+PROCESSOR native poe2 in the game, nothing open: 563 ms of processor time in 60 s, 0.93 % of one core (app 125, browser 63, crashpad-handler 0, gpu-process 31, network 16, storage 16, renderer 313)
+MEMORY native b poe2 about 2.5 min after every window was closed: 270 MB private (app 120, browser 37, crash 3, graphics 24, network 13, storage 7, page 65), 7 processes, working set 422
+    app: memory: spare parts given back in 0.4 ms
+    app: memory: spare parts given back in 0.3 ms
+    app: wakes in 60 s: 3406 ms, by cycles 3172.1 (browser 1344/1159.9, page 1016/1075.0, app 734/509.5, network 141/232.6, graphics 94/128.3, storage 62/40.0, crash 16/26.8); frame drawn:  8, front look 477, paint 25, paint asked for 25, platform: command 20, r
+    app: memory a minute after launch: 225 MB (app 84, page 57, browser 36, graphics 24, network 13, storage 7, crash 3); app: heaps 43 of 48, pieces 16+16+12+9+8+7, graphics card 72 its own, 72 its own, 72 its own
+    app: memory with no tool open: 222 MB (app 84, page 57, browser 34, graphics 24, network 12, storage 7, crash 3); app: heaps 43 of 48, pieces 16+16+12+9+8+7, graphics card 72 its own, 72 its own, 72 its own
+    app: wakes in 60 s: 859 ms, by cycles 913.3 (browser 766/740.8, network 47/73.7, app 31/67.9, page 16/23.3, storage 0/3.6, crash 0/3.0, graphics 0/1.0); front look 479, refresh thread's look 60, timer overlay/new_data.rs:70 2, from the page: CLIENT->MAIN::wo
+    app: tools: drawn 53 ms after it was opened (woke-market-tracker), the page took 44, 0 files
+    app: tools: drawn 33 ms after it was opened (woke-session-analytics), the page took 21, 0 files
+    app: tools: drawn 43 ms after it was opened (woke-boss-runs), the page took 12, 4 files until 1
+    app: tools: drawn 74 ms after it was opened (woke-map-mods), the page took 42, 16 files until 40
+    app: tools: drawn 30 ms after it was opened (woke-runeshape-scan), the page took 16, 0 files
+    app: tools: drawn 40 ms after it was opened (woke-mechanics), the page took 14, 8 files until 2
+    app: tools: drawn 49 ms after it was opened (woke-pob-builds), the page took 16, 6 files until 13
+    app: tools: drawn 46 ms after it was opened (woke-trade-searches), the page took 11, 5 files until 1
+    app: tools: drawn 44 ms after it was opened (woke-trade), the page took 13, 4 files until 11
+    app: tools: drawn 48 ms after it was opened (woke-megalo), the page took 15, 7 files until 2
+    app: tools: drawn 33 ms after it was opened (woke-regex-library), the page took 19, 0 files
+    app: wakes in 60 s: 9703 ms, by cycles 9116.6 (page 3625/3270.3, graphics 2969/3083.4, app 2219/2036.8, browser 734/572.6, network 156/150.5, storage 0/2.7, crash 0/0.4); event: front 25, event: moved 2, frame drawn:  312, front look 479, paint 514, paint as
+    app: tools: drawn 31 ms after it was opened (woke-map-mods), the page took 19, 0 files
+    app: memory: spare parts given back in 0.3 ms
+    app: memory: spare parts given back in 0.2 ms
+    app: wakes in 60 s: 1703 ms, by cycles 1571.0 (page 844/780.2, graphics 453/464.2, app 266/171.9, browser 125/150.9, network 16/3.1, storage 0/0.5, crash 0/0.3); event: front 3, event: moved 1, frame drawn:  24, front look 478, paint 44, paint asked for 29, 
+    app: memory with no tool open: 294 MB (app 121, page 90, browser 36, graphics 25, network 13, storage 7, crash 3); app: heaps 67 of 75, pieces 18+16+16+13+12+11+8+7+7, graphics card 82 its own, 82 its own, 82 its own
+    app: tools: a new page takes this one's place
+    app: memory: spare parts given back in 0.2 ms
+    app: wakes in 60 s: 3359 ms, by cycles 3139.5 (page 1656/1498.6, browser 938/926.4, app 500/476.1, network 156/152.6, graphics 62/66.4, storage 47/19.0, crash 0/0.4); frame drawn:  8, front look 479, paint 36, paint asked for 32, platform: command 9, refresh
+    app: memory with no tool open: 271 MB (app 121, page 65, browser 37, graphics 24, network 13, storage 7, crash 3); app: heaps 67 of 76, pieces 17+16+16+13+12+11+9+7+6, graphics card 81 its own, 81 its own, 81 its own
+    app: tools: drawn 34 ms after it was opened (woke-map-mods), the page took 20, 0 files
+    app: tools: drawn 38 ms after it was opened (woke-market-tracker), the page took 20, 0 files
+    app: tools: drawn 33 ms after it was opened (woke-regex-library), the page took 19, 0 files
