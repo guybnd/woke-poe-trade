@@ -4,6 +4,7 @@
 use super::cards::markup;
 use super::files::{CARDS, POE2_TEXTS};
 use super::item_tip::item_tip;
+use super::item_tip::named::{self, Shop, gem_by_name};
 use super::related::{read_tips, tips_ready, unique_json};
 use gpui::{AnyView, App, Context, Div, Rgba, Window, div, prelude::*, px};
 use std::sync::Arc;
@@ -28,10 +29,14 @@ pub(crate) fn rolled(data: &GameData, info: &Arc<BaseType>, identified: bool) ->
 
 /// For `.tooltip(name_tip(data, "Iron Rune"))`.
 pub fn name_tip(data: &Arc<GameData>, name: impl Into<String>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    priced_tip(data, name, None)
+}
+/// The same with a gem's prices.
+pub(crate) fn priced_tip(data: &Arc<GameData>, name: impl Into<String>, shop: Option<Shop>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let (data, name) = (data.clone(), name.into());
     move |_, cx| {
-        let (data, name) = (data.clone(), name.clone());
-        cx.new(|cx| NameTip::new(data, name, cx)).into()
+        let (data, name, shop) = (data.clone(), name.clone(), shop.clone());
+        cx.new(|cx| NameTip::new(data, name, shop, cx)).into()
     }
 }
 /// An Incursion temple's room: a Chronicle of Atzoatl with it.
@@ -43,11 +48,12 @@ struct NameTip {
     data: Arc<GameData>,
     name: String,
     info: Option<Arc<BaseType>>,
-    /// The item tooltip, once a unique's mods are read.
+    shop: Option<Shop>,
+    /// The item tooltip, once a unique's mods or a gem's text are read.
     whole: Option<AnyView>,
 }
 impl NameTip {
-    fn new(data: Arc<GameData>, name: String, cx: &mut Context<Self>) -> NameTip {
+    fn new(data: Arc<GameData>, name: String, shop: Option<Shop>, cx: &mut Context<Self>) -> NameTip {
         // poe.ninja's Foulborn uniques share their unique's data.
         let plain = name.strip_prefix("Foulborn ").unwrap_or(&name);
         let info = [Namespace::Unique, Namespace::Gem, Namespace::DivinationCard, Namespace::Item].into_iter()
@@ -60,10 +66,18 @@ impl NameTip {
                     cx.spawn(async move |this, cx| { done.await; let _ = this.update(cx, |_, cx| cx.notify()); }).detach();
                 }
             }
-            _ if data.is_poe2() => POE2_TEXTS.want(cx, |_: &mut NameTip, _| {}),
+            // PoE 2's records leave out some gems an item grants.
+            kind if kind == Some(Namespace::Gem) || data.is_poe2() => {
+                let poe2 = data.is_poe2();
+                if poe2 { POE2_TEXTS.want(cx, |_: &mut NameTip, _| {}) }
+                if !named::is_read(poe2) {
+                    let done = cx.background_spawn(async move { named::read(poe2) });
+                    cx.spawn(async move |this, cx| { done.await; let _ = this.update(cx, |_, cx| cx.notify()); }).detach();
+                }
+            }
             _ => CARDS.want(cx, |_: &mut NameTip, _| {}),
         }
-        NameTip { data, name, info, whole: None }
+        NameTip { data, name, info, shop, whole: None }
     }
     fn unique(&self, window: &mut Window, cx: &mut App) -> Option<AnyView> {
         let info = self.info.as_ref().filter(|i| i.namespace == Namespace::Unique)?;
@@ -71,9 +85,13 @@ impl NameTip {
         let base = info.unique.as_ref().map_or("", |u| &u.base);
         Some(item_tip(self.data.clone(), Arc::new(unique_json(&self.name, base, &m)))(window, cx))
     }
+    fn gem(&self, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+        if !self.data.is_poe2() { self.info.as_ref().filter(|i| i.namespace == Namespace::Gem)?; }
+        gem_by_name(&self.name, self.data.is_poe2(), self.shop.as_ref(), window, cx)
+    }
     /// Its lines, group by group.
     fn words(&self) -> Vec<Vec<Div>> {
-        let plain = |t: &str, ink: Rgba| markup(t).into_iter().map(|l| div().text_color(ink).child(l.into_iter().map(|p| p.0).collect::<String>())).collect::<Vec<_>>();
+        let plain = |t: &str, ink: Rgba| markup(t).into_iter().map(|l| div().max_w_full().text_color(ink).child(l.into_iter().map(|p| p.0).collect::<String>())).collect::<Vec<_>>();
         let name = self.info.as_ref().map_or(self.name.as_str(), |i| i.ref_name.as_str());
         let mut out = vec![];
         if self.data.is_poe2() {
@@ -98,7 +116,7 @@ impl NameTip {
 }
 impl Render for NameTip {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.whole.is_none() { self.whole = self.unique(window, cx) }
+        if self.whole.is_none() { self.whole = self.unique(window, cx).or_else(|| self.gem(window, cx)) }
         if let Some(view) = &self.whole { return div().child(view.clone()) }
         let ink = match self.info.as_ref().map(|i| (i.namespace, i.trade_tag.is_some())) {
             Some((Namespace::Unique, _)) => UNIQUE,

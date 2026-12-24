@@ -781,6 +781,41 @@ mod header {
         assert_eq!(searches.load(std::sync::atomic::Ordering::Relaxed), 0);
     }
 
+    /// A group's arrow opens it and searches nothing new; its links show what is asked.
+    #[gpui::test]
+    fn a_warrants_group_opens_without_a_tick(cx: &mut TestAppContext) {
+        let text = "Item Class: Mercenary Warrants\nRarity: Normal\nMercenary Warrant\n--------\nMercenary Level: 84\nBuild: Bastion\n--------\nShield Crush\nGreater Pulverise\nGreater Fortify\nBrutality\nFaster Attacks\n--------\nDetermination\n--------\nDash";
+        let mut o = open(Game::Poe1, text, empty(), |p, _| p, cx);
+        let group = |o: &mut Open, at: usize| o.panel.read_with(o.cx, |p, _| {
+            let gs: Vec<_> = p.stats().iter().filter_map(|s| match s { woke_price::FilterOrGroup::Group(g) => Some(g), _ => None }).collect();
+            (gs[at].expanded, gs[at].meta.disabled, crate::group::gems(gs[at]))
+        });
+        let body = |o: &mut Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap());
+        let before = body(&mut o);
+        let (open, off, links) = group(&mut o, 0);
+        assert!(!open && off && !links.1 && links.0.len() == 5 && links.0.iter().all(|l| !l.asked), "{links:?}");
+        o.step("fold=Shield Crush");
+        assert_eq!((group(&mut o, 0).0, group(&mut o, 0).1), (true, true));
+        assert_eq!(body(&mut o), before);
+        o.step("fold=Shield Crush");
+        assert!(!group(&mut o, 0).0);
+        // A tick opens it, and a support's tick rings it.
+        o.step("click=Shield Crush");
+        o.step("click=Faster Attacks");
+        let (open, off, links) = group(&mut o, 0);
+        assert!(open && !off);
+        assert_eq!(links.0.iter().filter(|l| l.asked).count(), 1);
+        assert_ne!(body(&mut o), before, "the support is searched");
+        o.step("click=Faster Attacks");
+        assert!(group(&mut o, 0).2.0.iter().all(|l| !l.asked));
+        // Ctrl + Click on the group's own row leaves it alone on.
+        o.step("click=Determination");
+        o.step("only=Shield Crush");
+        let on = o.panel.read_with(o.cx, |p, _| p.stats().iter().filter(|s| !s.head().disabled).map(|s| s.head().text.clone()).collect::<Vec<_>>());
+        assert_eq!(on, ["Shield Crush"]);
+        assert_eq!((group(&mut o, 1).0, group(&mut o, 1).1), (false, true));
+    }
+
     fn on_base(o: &Open) -> bool { o.panel.read_with(o.cx, |p, _| p.preset().filters.search_relaxed.as_ref().unwrap().disabled) }
 
     fn magic_items_remember(game: Game, name: &str, group: &str, cx: &mut TestAppContext) {
@@ -947,6 +982,67 @@ mod header {
                 let said = words.borrow();
                 assert!(said.contains(&("Decent".into(), false)), "{said:?}");
                 assert_eq!(said.iter().any(|w| w.1), open, "its label on the ground only when open");
+            }
+        }
+    }
+
+    /// A copy without the lines that head each mod says so; one with them, or an item with no mods, doesn't.
+    #[gpui::test]
+    fn a_copy_without_its_mods_says_so(cx: &mut TestAppContext) {
+        for (game, name, says) in [
+            (Game::Poe1, "unique-headhunter", true), (Game::Poe1, "map-rare-t16-330", true),
+            (Game::Poe1, "rare-ring", false), (Game::Poe1, "rare-unid-gloves", false), (Game::Poe1, "normal-glorious-plate", false),
+            (Game::Poe2, "SvalinnTowerShield", true), (Game::Poe2, "RareGoldenTarge", true),
+            (Game::Poe2, "NormalItem", false), (Game::Poe2, "RequiresOneAttribute", false),
+        ] {
+            let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            assert_eq!(o.panel.read_with(o.cx, |p, _| p.mods_lost_note().is_some()), says, "{name}");
+        }
+    }
+
+    /// A group's box, its arrow and the boxes of the rows in it each do their own thing.
+    #[gpui::test]
+    fn the_rows_of_a_group_can_be_ticked(cx: &mut TestAppContext) {
+        use crate::group::gems;
+        use woke_price::actions::Keys;
+        use woke_price::{FilterGroup, FilterOrGroup};
+        const WARRANT: &str = "Item Class: Mercenary Warrants\nRarity: Normal\nMercenary Warrant\n--------\nMercenary Level: 84\nBuild: Bastion\n--------\nShield Crush\nGreater Pulverise\nGreater Fortify\nBrutality\nFaster Attacks\nGreater Leech\n--------\nDetermination\n--------\nDash";
+        fn first(p: &Panel) -> &FilterGroup { p.stats().iter().find_map(|s| match s { FilterOrGroup::Group(g) => Some(g), _ => None }).unwrap() }
+        for text in [WARRANT.to_owned(), item(Game::Poe1, "unique-brutal-restraint-330")] {
+            let mercenary = text == WARRANT;
+            let o = open(Game::Poe1, &text, empty(), |p, _| p, cx);
+            let (head, row, was) = o.panel.read_with(o.cx, |p, _| { let g = first(p); let r = g.stats.last().unwrap(); (g.meta.id, r.id, r.disabled) });
+            o.panel.update(o.cx, |p, cx| p.click(row, Keys::default(), cx));
+            assert_eq!(o.panel.read_with(o.cx, |p, _| first(p).stats.last().unwrap().disabled), !was, "a row inside a group");
+            let open = o.panel.read_with(o.cx, |p, _| first(p).expanded);
+            o.panel.update(o.cx, |p, cx| p.edit(cx, |a| a.tick(head)));
+            assert_eq!(o.panel.read_with(o.cx, |p, _| first(p).expanded), open, "the box alone doesn't open it");
+            if !mercenary { continue }
+            o.panel.update(o.cx, |p, cx| p.edit(cx, |a| a.fold_group(head)));
+            o.cx.run_until_parked();
+            o.panel.read_with(o.cx, |p, _| {
+                let g = first(p);
+                assert!(g.expanded && !g.meta.disabled);
+                let (all, six) = gems(g);
+                assert!(six && all.len() == 6);
+                // The last row leaves a support gem out, which asks for the 6-link.
+                assert!(g.stats.last().unwrap().not && all[0].asked && all[1..].iter().all(|a| !a.asked));
+            });
+        }
+    }
+
+    /// A skill row's gem has the whole gem tooltip, in both games.
+    #[gpui::test]
+    fn a_gem_named_in_a_row_has_its_tooltip(cx: &mut TestAppContext) {
+        use crate::item_tip::named::{gem_by_name, read};
+        let warrant = "Item Class: Mercenary Warrants\nRarity: Normal\nMercenary Warrant\n--------\nMercenary Level: 84\nBuild: Bastion\n--------\nShield Crush\nGreater Pulverise\nGreater Fortify\nBrutality\nFaster Attacks\n--------\nDetermination\n--------\nDash";
+        for (game, text, gems) in [(Game::Poe1, warrant.to_owned(), vec!["Shield Crush", "Determination", "Dash"]), (Game::Poe2, item(Game::Poe2, "SvalinnTowerShield"), vec!["Cast on Block"])] {
+            let o = open(game, &text, empty(), |p, _| p, cx);
+            read(game == Game::Poe2);
+            let (named, shop) = o.panel.read_with(o.cx, |p, _| (p.stats().iter().filter_map(|s| s.head().mercenary.as_ref().filter(|m| m.icon.is_some()).map(|_| s.head().text.clone()).or(s.head().item_tip.clone())).collect::<Vec<_>>(), p.shop()));
+            assert_eq!(named, gems);
+            for gem in gems {
+                o.cx.update(|w, cx| assert!(gem_by_name(gem, game == Game::Poe2, shop.as_ref(), w, cx).is_some(), "{gem}"));
             }
         }
     }

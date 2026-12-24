@@ -306,6 +306,10 @@ pub struct ParsedItem {
     #[serde(skip_serializing_if = "is_none")]
     pub unique_base: Option<Arc<BaseType>>,
     pub raw_text: String,
+    /// The copy has mods but no "{ Prefix Modifier ... }" lines, so they weren't read.
+    /// Not in today's app, so not in what the two are compared by.
+    #[serde(skip)]
+    pub mods_lost: bool,
 
     // The reader's own (`ParserState`). The TypeScript object still has them too.
     /// The name line, cut down to what the data was searched by.

@@ -21,6 +21,7 @@ mod unid_art;
 mod edits;
 mod files;
 mod gem_versions;
+mod group;
 mod header;
 mod item_menu;
 pub mod item_tip;
