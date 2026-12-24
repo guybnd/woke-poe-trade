@@ -11,6 +11,7 @@ use woke_price::filters::pick_list::{self, PickList, PickOption, chip_label, key
 use woke_price::*;
 use woke_ui::art;
 use woke_ui::text_input::{Field, FieldEvent, well};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, picture, tip};
 
@@ -148,7 +149,7 @@ impl Panel {
     fn pick_chips(&self, f: &PickerFilter, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Some(list) = self.picking.read() else {
             // Its place is kept, so the list moves nothing.
-            return if self.picking.list.is_none() { vec![div().px(px(8.)).h(px(26.)).child(small().child("Loading the list\u{2026}")).into_any_element()] } else { vec![] };
+            return if self.picking.list.is_none() { vec![div().px(px(8.)).h(look::tall(26.)).child(small().child("Loading the list\u{2026}")).into_any_element()] } else { vec![] };
         };
         let full = f.is_full() && f.kind.max() > 1;
         let chips = self.picking.offered(list, None).into_iter().enumerate().map(|(i, o)| {
@@ -223,11 +224,11 @@ impl Panel {
         let field = self.pick_field(f.kind, window, cx);
         let bar = |d: AnyElement| div().flex().items_center().gap(px(6.)).px(px(8.)).py(px(2.)).child(icon('\u{2b}', px(10.)).text_color(DIM)).child(d);
         if f.is_full() && f.kind.max() > 1 {
-            return bar(div().flex_1().h(px(22.)).border_b_1().border_color(LINE).text_color(DIM).opacity(0.7).child(format!("{} picked: take one out to add another", f.kind.max())).into_any_element()).into_any_element();
+            return bar(div().flex_1().h(look::tall(22.)).border_b_1().border_color(LINE).text_color(DIM).opacity(0.7).child(format!("{} picked: take one out to add another", f.kind.max())).into_any_element()).into_any_element();
         }
         let open = self.is_pick_list_open(f, window, cx);
         div().id("add-pick").flex().flex_col().on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| this.pick_key(&e.keystroke.key, w, cx)))
-            .child(bar(div().flex_1().min_w_0().h(px(22.)).border_b_1().border_color(LINE).child(field).into_any_element()))
+            .child(bar(div().flex_1().min_w_0().h(look::tall(22.)).border_b_1().border_color(LINE).child(field).into_any_element()))
             .when(open, |d| d.child(self.pick_menu(f, ink, cx)))
             .into_any_element()
     }
@@ -322,7 +323,7 @@ impl Panel {
             // PoE 2's Megalomaniac has 2 or 3 notables: how many of the picks to ask for.
             let button = |n: u32, word: &'static str, help: &'static str| {
                 let on = f.need == Some(n);
-                div().id(word).h(px(20.)).flex().items_center().px(px(10.)).cursor_pointer().when(n == 3, |d| d.border_l_1().border_color(c(0x2a2014)))
+                div().id(word).h(look::tall(20.)).flex().items_center().px(px(10.)).cursor_pointer().when(n == 3, |d| d.border_l_1().border_color(c(0x2a2014)))
                     .map(|d| if on { d.bg(vertical(c(0xe8c470), c(0xa8792a))).text_color(c(0x1a1209)) } else { d.text_color(DIM).hover(|s| s.text_color(FG)) })
                     .tooltip(tip(help)).child(word).on_click(cx.listener(move |this, _, _, cx| this.change_picks(cx, |f, _| f.need = Some(n))))
             };
@@ -345,7 +346,7 @@ impl Panel {
             let mut number = |end, hint, w: &mut Window, cx: &mut Context<Self>| {
                 let field = self.number_box(NumberBox::Pick(end), hint, w, cx);
                 field.update(cx, |f, _| f.set_colour(ACCENT));
-                well(field.read(cx).is_focused(w)).flex_none().w(px(56.)).h(px(22.)).child(field)
+                well(field.read(cx).is_focused(w)).flex_none().w(look::tall(56.)).h(look::tall(22.)).child(field)
             };
             let (min, max) = (number(End2::Min, "min", window, cx), number(End2::Max, "any", window, cx));
             out.push(line().child(small().child("Level")).child(min).child(small().child("to")).child(max).into_any_element());

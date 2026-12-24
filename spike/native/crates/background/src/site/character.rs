@@ -1,13 +1,14 @@
 //! The character you play: gear, gems and passive tree, three calls a read.
 //! Ported from main/src/woke/personal/{character-sync,worn-items}.ts.
 use super::items::{clean, clean_mod, jn, property, query, s, socket_colour, worn};
-use super::limit::{Limiter, STASH};
+use super::run::{AppRun, Shared};
 use super::{Reader, Reply, SITE, is_signed_out};
 use crate::files::write;
+use crate::game::Game;
 use crate::json::{lined, parse};
 use serde_json::{Map, Value, json};
 use std::path::PathBuf;
-use std::sync::{Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::SystemTime;
 use woke_core::js::number;
 use woke_net::http::Request;
@@ -158,21 +159,21 @@ struct State {
     running: bool,
     /// The last run's answer, for whoever asked during it.
     answer: Value,
-    last_try: f64,
     hint: String,
     auto: bool,
 }
 
 pub struct Character {
     dir: PathBuf,
-    limiter: Mutex<Limiter>,
+    limiter: Shared,
+    last_try: Arc<Mutex<f64>>,
     state: Mutex<State>,
     done: Condvar,
 }
 
 impl Character {
-    pub fn new(dir: PathBuf) -> Self {
-        Character { dir, limiter: Mutex::new(Limiter::new(STASH)), state: Mutex::default(), done: Condvar::new() }
+    pub fn new(dir: PathBuf, game: Game, run: &AppRun) -> Self {
+        Character { dir, limiter: run.character.clone(), last_try: run.times(game).character.clone(), state: Mutex::default(), done: Condvar::new() }
     }
 
     /// The character in play, and whether entering an area reads it.
@@ -240,11 +241,12 @@ impl Character {
             st.loaded = true;
             st.snapshot = self.load();
         }
+        let last_try = *self.last_try.lock().unwrap();
         // A read of another account isn't yours.
         let mine = |v: &&Value| account.as_ref().is_some_and(|a| a.to_lowercase() == s(&v["account"]).to_lowercase());
         json!({
             "snapshot": st.snapshot.as_ref().filter(mine), "error": if account.is_some() { st.error.as_deref() } else { Some(SIGNED_OUT) },
-            "pending": st.running, "auto": st.auto, "nextAutoAt": jn(if st.last_try != 0. { st.last_try + AUTO_MS } else { 0. }),
+            "pending": st.running, "auto": st.auto, "nextAutoAt": jn(if last_try != 0. { last_try + AUTO_MS } else { 0. }),
         })
     }
 
@@ -260,9 +262,10 @@ impl Character {
             }
             let gap = if manual { MANUAL_MS } else { AUTO_MS };
             let now = r.site.now();
-            let wait = if st.last_try != 0. { st.last_try + gap - now } else { 0. };
+            let mut last_try = self.last_try.lock().unwrap();
+            let wait = if *last_try != 0. { *last_try + gap - now } else { 0. };
             if account.is_none() || !manual && !st.auto || wait > 0. {
-                drop(st);
+                drop((st, last_try));
                 let mut out = self.status(r);
                 if manual && account.is_some() {
                     // Too soon: said, but not kept as the read's error.
@@ -270,7 +273,7 @@ impl Character {
                 }
                 return out;
             }
-            st.last_try = now;
+            *last_try = now;
             st.running = true;
         }
         r.site.event("character-sync", self.status(r));

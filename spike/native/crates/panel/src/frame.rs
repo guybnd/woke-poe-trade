@@ -8,12 +8,12 @@ use gpui::{
     anchored, bounds, canvas, deferred, div, point, prelude::*, px, relative, size,
 };
 use std::cell::Cell;
-use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use woke_net::Client;
 use woke_net::trade::leagues::short_name;
 use woke_ui::art::{self, Set};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{button, picture, shaded, tip};
 
@@ -63,9 +63,7 @@ pub struct Frame {
     pub craft: Option<SharedString>,
     pub(crate) leagues: Arc<[String]>,
     pub(crate) client: Option<Client>,
-    look: Set,
     poe2: bool,
-    kept: PathBuf,
     open: Option<Open>,
     /// Where the window was last drawn.
     pub at: Rc<Cell<Bounds<Pixels>>>,
@@ -74,37 +72,20 @@ pub struct Frame {
     pub font: f64,
 }
 
-/// The look picked for each game, read once.
-static LOOKS: Mutex<[Option<Set>; 2]> = Mutex::new([None, None]);
-fn look(poe2: bool, kept: &Path) -> Set {
-    let mut looks = LOOKS.lock().unwrap_or_else(|e| e.into_inner());
-    *looks[usize::from(poe2)].get_or_insert_with(|| match std::fs::read_to_string(kept.join("look")).as_deref().map(str::trim) {
-        Ok("poe1") => Set::Poe1,
-        Ok("poe2") => Set::Poe2,
-        _ => if poe2 { Set::Poe2 } else { Set::Poe1 },
-    })
-}
-
 impl Frame {
-    /// `kept`: this game's own folder.
-    pub fn new(poe2: bool, kept: &Path) -> Frame {
+    pub fn new(poe2: bool) -> Frame {
         Frame {
-            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, look: look(poe2, kept), poe2, kept: kept.into(), open: None,
+            width: WIDTH, tall: None, moved: false, dragged: false, banner: None, pin_key: None, craft: None, leagues: Arc::new([]), client: None, poe2, open: None,
             at: Rc::default(), meter: Meter::default(), font: 16.,
         }
     }
-    pub fn look(&self) -> Set { self.look }
+    /// The window art picked for this game.
+    pub fn look(&self) -> Set { look::art(self.poe2) }
     pub(crate) fn is_poe2(&self) -> bool { self.poe2 }
     /// The app's own calls, for the trade allowance.
     pub fn ask_with(&mut self, ask: super::allowance::Ask) { self.meter.ask_with(ask) }
     /// The width left for what's in the window.
     pub fn inner(&self) -> f32 { self.width - SIDES }
-    fn pick_look(&mut self, set: Set) {
-        self.look = set;
-        LOOKS.lock().unwrap_or_else(|e| e.into_inner())[usize::from(self.poe2)] = Some(set);
-        let _ = std::fs::create_dir_all(&self.kept);
-        let _ = std::fs::write(self.kept.join("look"), if set == Set::Poe1 { "poe1" } else { "poe2" });
-    }
     /// Esc closes what's open here first.
     pub fn shut(&mut self) -> bool { self.open.take().is_some() }
     /// For drawing off screen.
@@ -146,7 +127,7 @@ fn title(league: &str) -> (String, Option<String>) {
 }
 /// Where the title's plaque starts, from the window's left edge.
 pub(crate) fn plaque_left(f: &Frame, league: &str, window: &Window) -> f32 {
-    let least = if f.look == Set::Poe2 { 73. } else { 52. };
+    let least = if f.look() == Set::Poe2 { 73. } else { 52. };
     f.width / 2. - (text_width(&title(league).0, LG, window) + 12.).max(least) / 2. - 30.
 }
 
@@ -164,7 +145,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
     let allowance = allowance_bar(this.frame(), cx);
     let menus = [look_menu(this.frame(), cx), league_menu(this.frame(), &league, cx)];
     let f = this.frame();
-    let (set, moved, open, has_leagues) = (f.look, f.moved, f.open, !f.leagues.is_empty());
+    let (set, moved, open, has_leagues) = (f.look(), f.moved, f.open, !f.leagues.is_empty());
     let pin_help = if pinned { "Pinned: stays open while you play. Click to unpin" } else { "Pin: keep this check open while you go and buy" };
     let pin_help = f.pin_key.as_ref().map_or(pin_help.to_string(), |k| format!("{pin_help} ({k})"));
     let (name, hint) = title(&league);
@@ -245,7 +226,7 @@ fn look_menu<T: Framed>(f: &Frame, cx: &mut Context<T>) -> Option<AnyElement> {
     if f.open != Some(Open::Look) { return None }
     let b = f.at.get();
     let one = |set: Set, name: &'static str, help: &'static str, from: u32, to: u32, cx: &mut Context<T>| {
-        let on = f.look == set;
+        let on = f.look() == set;
         div().id(name).flex_1().flex().items_center().gap(px(8.)).p(px(4.)).cursor_pointer().num(MD).whitespace_nowrap().when(on, |d| d.text_color(ACCENT)).hover(|s| s.text_color(ACCENT))
             .tooltip(tip(help))
             .child(div().relative().w(px(24.)).h(px(16.)).flex_none().overflow_hidden().rounded(px(3.)).border_1().border_color(if on { ACCENT } else { LINE_STRONG }).bg(c(from))
@@ -260,7 +241,7 @@ fn look_menu<T: Framed>(f: &Frame, cx: &mut Context<T>) -> Option<AnyElement> {
                     if let Ok(p) = p.build() { w.paint_path(p, gpui::Hsla::from(c(to))) }
                 }).size_full()))
             .child(name)
-            .on_click(cx.listener(move |this, _, _, cx| { this.frame().pick_look(set); cx.notify() }))
+            .on_click(cx.listener(move |this, _, _, cx| { look::set_art(this.frame().poe2, set, cx); cx.emit(PanelEvent::Art(set)); cx.notify() }))
     };
     let looks = div().flex().gap(px(8.))
         .child(one(Set::Poe1, "PoE 1", "The default UI theme of Path of Exile 1", 0x1a130a, 0xc8a25a, cx))

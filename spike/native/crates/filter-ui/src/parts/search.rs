@@ -9,7 +9,7 @@ pub fn search(field: &Entity<Field>, width: f32, window: &Window, cx: &App) -> A
     let f = field.read(cx);
     let (focused, any) = (f.is_focused(window), !f.text().is_empty());
     let clear = field.clone();
-    well(focused).flex().flex_none().items_center().gap(px(6.)).map(|d| if width > 0. { d.w(px(width)) } else { d.w_full() }).h(px(24.)).px(px(7.))
+    well(focused).flex().flex_none().items_center().gap(px(6.)).map(|d| if width > 0. { d.w(px(width)) } else { d.w_full() }).h(woke_ui::look::tall(24.)).px(px(7.))
         .child(icon('\u{f002}', XS).text_color(FAINT)).child(div().flex_1().min_w_0().child(field.clone()))
         .when(any, |d| d.child(icon_button("clear", '\u{f00d}', "Clear").on_click(move |_, _, cx| clear.update(cx, |f, cx| { f.set("", cx); cx.emit(FieldEvent::Changed) }))))
         .into_any_element()

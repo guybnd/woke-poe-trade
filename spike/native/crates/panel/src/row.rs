@@ -12,6 +12,7 @@ use woke_price::look::kind::{self, Kind};
 use woke_price::look::slider::{self, End};
 use woke_price::look::text::{self, Part, Word};
 use woke_price::*;
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::text_input::show_number;
 use woke_ui::widgets::{chip, item_picture, picture, tip};
@@ -175,13 +176,13 @@ impl Panel {
         if boxes {
             for (end, hint) in [(End2::Min, "min"), (End2::Max, "max")] {
                 let b = self.box_of(NumberBox::Row(id, end), hint, GOLD_HI, window, cx);
-                ends = ends.child(woke_ui::text_input::well(false).id((hint, id.0 as usize)).tooltip(tip(Self::box_help(f, end == End2::Min))).w(px(48.)).h(px(24.)).flex().items_center().num(MD).semibold().child(b.w_full()));
+                ends = ends.child(woke_ui::text_input::well(false).id((hint, id.0 as usize)).tooltip(tip(Self::box_help(f, end == End2::Min))).w(look::tall(48.)).h(look::tall(24.)).flex().items_center().num(MD).semibold().child(b.w_full()));
             }
             ends = ends.children(self.empty_boxes(f, cx));
         }
         let bar = (!f.not).then(|| self.roll_bar(f, cx)).flatten();
         let pick = (!f.not).then(|| self.roll_pick(f, cx)).flatten();
-        let fractured = fact.fractured.map(|on| chip(("frac", id.0 as usize), on).h(px(20.)).px(px(7.)).when(!on, |d| d.line_through()).child("fractured")
+        let fractured = fact.fractured.map(|on| chip(("frac", id.0 as usize), on).h(look::tall(20.)).px(px(7.)).when(!on, |d| d.line_through()).child("fractured")
             .tooltip(tip(if on { "Fractured copies only: click for any copy" } else { "Any copy: click for fractured only" }))
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.set_fractured_only(id, !on)) })));
         let past = slider_note(f);
@@ -269,6 +270,6 @@ fn ring_spot(f: &StatFilter) -> Option<AnyElement> {
     let place = side.map_or("", |s| match s {
         Side::Front => "Front: the nearest notable. ", Side::Middle => "Middle: between the nearest and the farthest notable. ", Side::Back => "Back: the farthest notable. ",
     });
-    Some(super::item_tip::spot_box(&woke_price::filters::pseudo::cluster::ClusterSpot { points, side, index, slots }).h(px(18.)).label(XS).child(format!("{points} pts"))
+    Some(super::item_tip::spot_box(&woke_price::filters::pseudo::cluster::ClusterSpot { points, side, index, slots }).h(look::tall(18.)).label(XS).child(format!("{points} pts"))
         .id(("spot", f.id.0 as usize)).tooltip(tip(format!("{place}{points} passives to reach it in PoB, entry included. Grey dot: the entry."))).into_any_element())
 }

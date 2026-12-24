@@ -15,7 +15,7 @@ use woke_settings::{Book, Game, Settings};
 struct Stage { game: Option<Arc<RenderImage>>, over: Entity<Over> }
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().relative().bg(rgb(0)).children(self.game.clone().map(|g| img(g).absolute().top_0().left_0().size_full())).child(div().absolute().top_0().left_0().size_full().child(woke_ui::look::window(1., self.over.clone())))
+        div().size_full().relative().bg(rgb(0)).children(self.game.clone().map(|g| img(g).absolute().top_0().left_0().size_full())).child(self.over.clone())
     }
 }
 fn repo(more: &str) -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..").join(more) }
@@ -44,7 +44,7 @@ fn main() {
     let sources = move || Sources {
         ask: Arc::new({ let saved = saved.clone(); move |op, _| (op == "market-latest").then(|| Ok(saved.clone())) }),
         settings: Rc::new(RefCell::new(Settings::new(Game::Poe1, Book::of(Game::Poe1).default.clone()))),
-        book: Rc::new(|| None), unit: Rc::new(Default::default), icon: Rc::new({ let icons = icons.clone(); move |n| icons.get(n).map(|i| i.clone().into()) }), marks: Arc::default(), file: Arc::new(|_| None),
+        book: Rc::new(|| None), unit: Rc::new(Default::default), tip: Rc::new(|_| None), icon: Rc::new({ let icons = icons.clone(); move |n| icons.get(n).map(|i| i.clone().into()) }), marks: Arc::default(), file: Arc::new(|_| None),
     };
     let mut shots: Vec<Shot> = had["shots"].as_array().unwrap().iter().filter(|s| s["name"].as_str().unwrap().contains(&only)).map(|shot| {
         let (name, kind) = (shot["name"].as_str().unwrap().to_owned(), shot["kind"].as_str().unwrap());
@@ -83,7 +83,7 @@ fn main() {
         let book = book.clone();
         let from = move || { let book = book.clone(); Sources {
             ask: Arc::new(|_, _| None), settings: Rc::new(RefCell::new(Settings::new(Game::Poe2, value.clone()))),
-            book: Rc::new(move || Some(book.clone())), unit: Rc::new(Default::default), icon: Rc::new(|_| None), marks: Arc::default(),
+            book: Rc::new(move || Some(book.clone())), unit: Rc::new(Default::default), tip: Rc::new(|_| None), icon: Rc::new(|_| None), marks: Arc::default(),
             file: Arc::new(|f| std::fs::read_to_string(repo("renderer/public/data").join(f)).ok()),
         } };
         let shots: Vec<Shot> = had.as_array().unwrap().iter().filter(|s| s["name"].as_str().unwrap().contains(&only)).map(|shot| {
@@ -128,6 +128,18 @@ fn draw(assets: &Path, out: &Path, sources: impl Fn() -> Sources + 'static, shot
         cx.update_window(win.into(), |view, _, cx| view.downcast::<Stage>().unwrap().update(cx, |s, cx| shot.show(s, cx))).unwrap();
         for _ in 0..4 {
             cx.run_until_parked();
+            cx.update_window(win.into(), |_, w, cx| { w.refresh(); w.draw(cx).clear(cx) }).unwrap();
+        }
+        // `WOKE_HOVER=640,400`: the mouse rests there, over the open overlay.
+        if let Some((x, y)) = std::env::var("WOKE_HOVER").ok().and_then(|v| { let (x, y) = v.split_once(',')?; Some((x.parse::<f32>().ok()?, y.parse::<f32>().ok()?)) }) {
+            cx.update_window(win.into(), |view, _, cx| view.downcast::<Stage>().unwrap().update(cx, |s, cx| s.over.update(cx, |o, cx| o.open(true, cx)))).unwrap();
+            for step in 0..3 {
+                let e = MouseMoveEvent { position: point(px(x + step as f32), px(y)), ..Default::default() };
+                cx.update_window(win.into(), |_, w, cx| { w.refresh(); w.draw(cx).clear(cx); w.dispatch_event(PlatformInput::MouseMove(e), cx) }).unwrap();
+                cx.run_until_parked();
+                cx.advance_clock(std::time::Duration::from_secs(1));
+                cx.run_until_parked();
+            }
             cx.update_window(win.into(), |_, w, cx| { w.refresh(); w.draw(cx).clear(cx) }).unwrap();
         }
         let img = cx.capture_screenshot(win.into()).unwrap();

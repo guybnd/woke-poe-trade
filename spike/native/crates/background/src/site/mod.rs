@@ -7,6 +7,7 @@ mod items;
 mod limit;
 mod poe2;
 mod prefs;
+mod run;
 mod sales;
 mod stash;
 mod tabs;
@@ -15,11 +16,12 @@ mod trade;
 pub use trade::{Tool, TradeKind};
 
 use crate::Events;
-use crate::files::{now_ms, write};
+use crate::files::{Turns, now_ms, write};
 use crate::game::Game;
 use crate::json::{Out, parse, text};
 use items::{jn, re, s};
 use prefs::Prefs;
+use run::AppRun;
 use sales::Mode;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
@@ -37,7 +39,7 @@ const ACCOUNT_PAGE: &str = "/my-account";
 const SIGNED_OUT: &str = "Signed out of pathofexile.com. Sign in again in Settings › Game & league.";
 const NO_ANSWER: &str = "pathofexile.com did not answer.";
 
-re!(WINDOW, r#""wmType":\s*"woke-net-worth""#);
+re!(WINDOW, r#""wmType":(?:[^\S\x{85}]|\x{feff})*"woke-net-worth""#);
 re!(AREA, r#"Generating level [0-9]+ area "[^"]+""#);
 re!(HIDEOUT, r#"Generating level [0-9]+ area "Hideout[^"]*""#);
 
@@ -231,6 +233,8 @@ struct Reader {
     poe2: poe2::Poe2,
     account_file: PathBuf,
     saving: Mutex<()>,
+    /// Whether the windows were last told "signed in".
+    told: AtomicBool,
     /// So that an answer on its way can't undo a sign-out.
     sign_outs: AtomicU64,
     poe2_league: Mutex<Option<String>>,
@@ -257,16 +261,35 @@ impl Reader {
         poe2::clean_exclusions(&self.prefs.get().exclude)
     }
 
-    fn save_account(&self, account: Option<&str>) -> Result<(), String> {
+    /// The player is this one: just signed in, or, with `sign_outs`, as the
+    /// site answered when there had been that many. False: signed out or turned off since, and nothing is
+    /// changed: a sign-out waits for the same lock before it writes "nobody".
+    fn is_in(&self, name: &str, sign_outs: Option<u64>) -> Result<bool, String> {
         let _one = self.saving.lock().unwrap();
-        write(&self.account_file, &text(&json!({ "account": account })))
+        if !self.site.live() || sign_outs.is_some_and(|n| self.sign_outs.load(SeqCst) != n) {
+            return Ok(false);
+        }
+        // The name before the flag: who hears "signed in" may ask who it is.
+        self.stash.name(name);
+        if sign_outs.is_none() {
+            self.set_signed_in(true);
+        }
+        // Before the reader says so: the windows ask for your sales on that.
+        self.sales.signed_in();
+        self.stash.signed_in(self, name);
+        write(&self.account_file, &text(&json!({ "account": name }))).map(|_| true)
+    }
+
+    fn nobody(&self) -> Result<(), String> {
+        let _one = self.saving.lock().unwrap();
+        write(&self.account_file, &text(&json!({ "account": null })))
     }
 
     /// A call was turned away: the login is over.
     fn login_lost(&self) {
         if self.site.live() && self.stash.account().is_some() {
             self.stash.signed_out(self);
-            let _ = self.save_account(None);
+            let _ = self.nobody();
         }
     }
 
@@ -277,6 +300,9 @@ impl Reader {
         self.site.may_ask.store(self.forced || yes, SeqCst);
         if self.prefs.get().signed_in != yes {
             self.prefs.set(move |p| p.signed_in = yes);
+        }
+        // The switches are the whole run's: another reader may have set it.
+        if self.told.swap(yes, SeqCst) != yes {
             self.site.event("personal", state(true, self.forced, &self.prefs));
         }
     }
@@ -304,12 +330,12 @@ impl Reader {
                 Ok(Account::Out) if !self.login.is_good() => {
                     self.stash.signed_out(self);
                     self.login.tell_again();
-                    self.save_account(None)?;
+                    self.nobody()?;
                 }
                 Ok(Account::In(name)) => {
-                    self.sales.signed_in();
-                    self.stash.signed_in(self, &name);
-                    self.save_account(Some(&name))?;
+                    if !self.is_in(&name, Some(before))? {
+                        return Ok(json!({ "signedIn": false, "account": null }));
+                    }
                 }
                 _ => {}
             }
@@ -324,11 +350,7 @@ impl Reader {
         }
         match how {
             SignIn::As(name) => {
-                self.set_signed_in(true);
-                // Before the reader says so: the windows ask for your sales on that.
-                self.sales.signed_in();
-                self.stash.signed_in(self, &name);
-                let _ = self.save_account(Some(&name));
+                let _ = self.is_in(&name, None);
                 self.login.tell_again();
                 return json!({ "signedIn": true, "account": name });
             }
@@ -343,10 +365,7 @@ impl Reader {
         match now {
             LoginNow::In(name) if self.site.may_ask() && self.stash.account().as_deref() == Some(name) => {}
             LoginNow::In(name) => {
-                self.set_signed_in(true);
-                self.sales.signed_in();
-                self.stash.signed_in(self, name);
-                let _ = self.save_account(Some(name));
+                let _ = self.is_in(name, None);
             }
             LoginNow::Kept => {
                 self.set_signed_in(true);
@@ -368,7 +387,7 @@ impl Reader {
         self.set_signed_in(false);
         forget();
         self.stash.signed_out(self);
-        self.save_account(None)?;
+        self.nobody()?;
         Ok(json!({ "signedIn": false, "account": null }))
     }
 
@@ -570,29 +589,36 @@ pub struct Personal {
     game: Game,
     events: Arc<dyn Events>,
     signed: Signed,
+    /// Of this run of the app, whichever game was started before.
+    run: Arc<AppRun>,
     prefs: Arc<Prefs>,
-    traffic: Arc<Traffic>,
-    allowance: Arc<Allowance>,
+    /// Another game was started since, with a reader of its own.
+    left: AtomicBool,
     /// None until something first needs it.
     forced: Mutex<Option<bool>>,
     on: Mutex<Option<Arc<Reader>>>,
-    /// One switch at a time.
+    /// Held while it goes on or off, never while the site or a window is waited for.
     switching: Mutex<()>,
+    /// One turning on or off at a time, to its end, in the order they came.
+    turns: Turns,
 }
 
 impl Personal {
     pub fn new(kept: &Path, game: Game, events: Arc<dyn Events>, signed: Signed) -> Self {
+        let run = AppRun::of(kept);
+        run.prefs.log_to(&events);
         Personal {
-            prefs: Arc::new(Prefs::new(kept)),
+            prefs: run.prefs.clone(),
+            run,
+            left: AtomicBool::new(false),
             kept: kept.into(),
             game,
             events,
             signed,
-            traffic: Arc::default(),
-            allowance: Arc::default(),
             forced: Mutex::default(),
             on: Mutex::default(),
             switching: Mutex::default(),
+            turns: Turns::default(),
         }
     }
 
@@ -639,15 +665,16 @@ impl Personal {
             forced,
             prefs: self.prefs.clone(),
             login: self.signed.login.clone(),
-            traffic: self.traffic.clone(),
-            allowance: self.allowance.clone(),
-            stash: stash::Stash::new(own.join("stash")),
+            traffic: self.run.traffic.clone(),
+            allowance: self.run.allowance.clone(),
+            stash: stash::Stash::new(own.join("stash"), self.game, &self.run),
             tabs: tabs::Choices::new(own.join("tabs.json")),
-            character: character::Character::new(self.kept.join("woke-character")),
-            sales: sales::Sales::new(own.join("sales"), self.game),
-            poe2: poe2::Poe2::new(own.join("poe2-stash")),
+            character: character::Character::new(self.kept.join("woke-character"), self.game, &self.run),
+            sales: sales::Sales::new(own.join("sales"), self.game, &self.run),
+            poe2: poe2::Poe2::new(own.join("poe2-stash"), self.game, &self.run),
             account_file: self.kept.join("woke-personal/account.json"),
             saving: Mutex::default(),
+            told: AtomicBool::new(self.prefs.get().signed_in),
             sign_outs: AtomicU64::new(0),
             poe2_league: Mutex::default(),
             sales_league: Mutex::default(),
@@ -663,6 +690,23 @@ impl Personal {
     /// Nothing more is read, said or written. A call under way ends by itself.
     pub fn stop(&self) {
         self.take();
+        self.prefs.finish();
+    }
+
+    /// Another game was started, and what is made for it reads by itself from
+    /// now on. This one still answers a window that kept it.
+    pub fn leave(&self) {
+        self.left.store(true, SeqCst);
+        let on = self.on.lock().unwrap().clone();
+        if let Some(r) = on {
+            r.poe2.leave();
+        }
+        self.prefs.finish();
+    }
+
+    /// Writes what couldn't be written yet.
+    pub fn finish(&self) {
+        self.prefs.finish();
     }
 
     fn take(&self) -> Option<Arc<Reader>> {
@@ -672,7 +716,9 @@ impl Personal {
     }
 
     fn set_on(&self, on: bool) -> Value {
-        let _one = self.switching.lock().unwrap();
+        let _turn = self.turns.wait();
+        let one = self.switching.lock().unwrap();
+        let mut off = None;
         if !self.forced() {
             // Off signs out, so on again starts signed out.
             self.prefs.set(move |p| {
@@ -683,20 +729,28 @@ impl Personal {
                 self.turn_on(false);
                 // It may have been signed in all along.
                 self.signed.login.tell_again();
-            } else if let Some(r) = self.take() {
-                r.login.close();
-                r.login.sign_out();
-                let _ = r.save_account(None);
-                r.site.log("info [personal] stash reader off.");
+            } else {
+                off = self.take();
+                self.run.times(self.game).forget();
             }
         }
+        // Its login's window and the browser's folder can take seconds: the
+        // game log and every other question go on meanwhile.
+        drop(one);
+        if let Some(r) = off {
+            r.login.close();
+            r.login.sign_out();
+            let _ = r.nobody();
+            r.site.log("info [personal] stash reader off.");
+        }
+        let _one = self.switching.lock().unwrap();
         self.state()
     }
 
     pub fn answer(&self, op: &str, args: &Value) -> Option<Result<Out, String>> {
         let value = |v: Value| Some(Ok(Out::Value(v)));
         match op {
-            "trade-allowance" => Some(Ok(Out::Text(self.allowance.snapshot(self.signed.clock.now())))),
+            "trade-allowance" => Some(Ok(Out::Text(self.run.allowance.snapshot(self.signed.clock.now())))),
             "personal-flag" => {
                 let _one = self.switching.lock().unwrap();
                 value(self.state())
@@ -717,7 +771,8 @@ impl Personal {
 
     pub fn lines(&self, lines: &[String]) {
         // Most lines are nothing to us, and a file is only looked at for one that is.
-        if lines.iter().any(|l| l.contains("Generating level"))
+        if !self.left.load(SeqCst)
+            && lines.iter().any(|l| l.contains("Generating level"))
             && let Some(r) = self.reader()
         {
             r.lines(lines);
@@ -731,14 +786,14 @@ impl Personal {
     }
 
     pub fn trade_started(&self) -> u64 {
-        self.traffic.started(self.signed.clock.now())
+        self.run.traffic.started(self.signed.clock.now())
     }
 
     pub fn trade_ended(&self, token: u64, reply: Option<(TradeKind, u16, &Headers)>, tool: Tool, item: Option<&str>) {
         let now = self.signed.clock.now();
-        self.traffic.ended(token, now);
+        self.run.traffic.ended(token, now);
         let Some((kind, status, headers)) = reply else { return };
-        if let Some(data) = self.allowance.record(kind, status, headers, tool, item, now) {
+        if let Some(data) = self.run.allowance.record(kind, status, headers, tool, item, now) {
             let data = parse(data.as_bytes()).expect("our own JSON");
             self.events.send("MAIN->CLIENT::woke-event", json!({ "topic": "trade-allowance", "data": data }));
         }
@@ -747,6 +802,25 @@ impl Personal {
             r.poe2.on_trade(kind, status, headers, now);
         }
     }
+}
+
+/// Those that change something the player set, and are done once it is written
+/// (or, signing out, forgotten): `flush` waits for them. A read of the site,
+/// which can take minutes, saves whole files as it goes.
+pub fn saves(op: &str) -> bool {
+    const SAVES: [&str; 10] = [
+        "personal-set",
+        "experimental-set",
+        "stash-sign-out",
+        "stash-tab-choice",
+        "stash-tab-set-save",
+        "stash-tab-set-delete",
+        "poe2-stash-history",
+        "poe2-stash-sync-set",
+        "poe2-stash-sync-pause",
+        "poe2-sync-exclusions",
+    ];
+    SAVES.contains(&op)
 }
 
 const OPS: [&str; 18] = [

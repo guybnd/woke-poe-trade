@@ -33,7 +33,9 @@ impl Overlay {
     /// The game is there, the overlay has the keyboard, the settings are open:
     /// after anything that may have changed one of them.
     pub(super) fn playing(&mut self, cx: &mut Context<Self>) {
-        let covered = self.hidden || self.active && self.settings.borrow().widget("settings")["wmWants"] == "show";
+        let open = self.settings.borrow().widget("settings")["wmWants"] == "show";
+        if self.notices.left_open.now(open, self.active) { self.on_screen(); cx.notify() }
+        let covered = self.hidden || self.active && open;
         let (found, active) = (self.found, self.active);
         let seen = self.play.icons.update(cx, |p, cx| { p.state(found, active, covered, cx); p.core().wanted() });
         self.see_play(seen);

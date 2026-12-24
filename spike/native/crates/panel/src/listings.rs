@@ -30,6 +30,7 @@ use woke_price::filters::pseudo::totals::rule_parts;
 use woke_price::maps::settings::Rating;
 use woke_price::maps::valdo;
 use woke_price::*;
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, picture, tip};
 
@@ -383,9 +384,9 @@ impl Panel {
         if twice { width += 40. }
         if keeps > 0 { width += KEEP as f64 }
         width += ways.sets_aside(listings.iter().any(|g| g.listed_times > 1));
-        let marks = marks.min((self.frame.inner() - width as f32 - 6.).max(MARKS));
+        let marks = marks.min((self.room() - width as f32 - 6.).max(MARKS));
         width += marks as f64;
-        let fit = cols::columns_that_fit(self.frame.inner() as f64, width, 1., columns.len()).min(columns.len());
+        let fit = cols::columns_that_fit(self.room() as f64, width, 1., columns.len()).min(columns.len());
 
         let mut made = rows::group(&listings, now, &found.dropped, |g| {
             let x = &g.listing;
@@ -434,12 +435,14 @@ impl Panel {
             all_shops: false, blank,
         };
         table.all_shops = table.lines.iter().all(|l| table.listings[l.row.members[0]].listing.has_fee);
-        if self.used(&table) > self.frame.inner() { table.ways.tighten() }
+        if self.used(&table) > self.room() { table.ways.tighten() }
         // Still too wide for the names that were asked for: they go before your own coin's price.
-        let names_need = self.used(&table) - (SELLER - SELLER_LEAST) - if table.any_yours { 28. } else { 0. } - if table.tags { 28. } else { 0. };
-        if self.seller != Seller::No && names_need > self.frame.inner() { table.any_yours = false }
+        let names_need = self.used(&table) - (SELLER - SELLER_LEAST) - Self::price_gives(&table) - if table.tags { 28. } else { 0. };
+        if self.seller != Seller::No && names_need > self.room() { table.any_yours = false }
+        // Big text: even the first stat column goes to the "+3" before the time would be cut.
+        while look::widened() > 1. && table.fit > 0 && self.used(&table) - Self::price_gives(&table) - if table.tags { 28. } else { 0. } > self.room() { table.fit -= 1 }
         // Still too wide: the rated mods are cut shorter.
-        let over = (self.used(&table) - self.frame.inner()).max(0.);
+        let over = (self.used(&table) - self.room()).max(0.);
         table.marks -= over.min(table.marks);
         let wait = table.view.limit_wait.as_deref().and_then(wait_named);
         let Some(l) = self.listings.as_mut() else { return };
@@ -703,7 +706,7 @@ impl Panel {
     }
 
     fn small(&self, id: &'static str, on: bool) -> gpui::Stateful<gpui::Div> {
-        div().id(id).flex().flex_none().items_center().h(px(19.)).px(px(6.)).border_1().rounded(px(3.)).label(XS).cursor_pointer()
+        div().id(id).flex().flex_none().items_center().h(look::tall(19.)).px(px(6.)).border_1().rounded(px(3.)).label(XS).cursor_pointer()
             .border_color(if on { GOLD } else { CHIP_LINE }).text_color(if on { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
     }
     pub(crate) fn icon(text: &'static str, size: f32) -> gpui::Div {
@@ -733,7 +736,7 @@ impl Panel {
                 .child(div().text_size(XS).text_color(FAINT).child(format!("/ {}{}", r.total, plus(r)))),
             Some(r) => d.child(div().font_weight(FontWeight::SEMIBOLD).child(format!("{}{}", r.total, plus(r)))),
         });
-        let bar = div().flex().items_center().gap(px(5.)).h(px(24.)).mb(px(8.)).label(SM).whitespace_nowrap().child(count);
+        let bar = div().flex().items_center().gap(px(5.)).h(look::tall(24.)).mb(px(8.)).label(SM).whitespace_nowrap().child(count);
         // Until the answer: the dots alone.
         if v.result.is_none() { return bar.into_any_element() }
         let (who, narrow) = self.who(false);
@@ -762,12 +765,15 @@ impl Panel {
             // Said after the last one was found: the button is gone by then.
             .when(self.floor().is_none(), |d| d.children(l.said(Spot::Pricier).map(|n| n.num(XS).text_color(DIM))))
             .child(div().flex_1())
-            .child(div().id("again").h(px(20.)).min_w(px(20.)).flex().items_center().justify_center().text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
+            .child(div().id("again").h(look::tall(20.)).min_w(px(20.)).flex().items_center().justify_center().text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
                 .tooltip(tip("Search again: results are otherwise kept for 5 minutes")).child(Self::icon("\u{f2f1}", 11.)).children(l.said(Spot::Again).map(|n| n.num(XS)))
                 .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))))
             .child(self.trade_button(cx))
             .into_any_element()
     }
+
+    /// The table's width, in columns of the usual text size: with bigger text fewer fit.
+    fn room(&self) -> f32 { self.frame.inner() / look::widened() }
 
     /// The width of every column, the time's at its least.
     fn used(&self, t: &Table) -> f32 {
@@ -776,22 +782,24 @@ impl Panel {
             + if t.columns.len() > t.fit { 22. } else { 0. } + 56. + if self.seller == Seller::No { 0. } else { SELLER }
     }
     fn price_width(t: &Table) -> f32 { 98. + if t.any_yours { 79. } else { 0. } }
+    /// What the price can spare: at the usual text size only your own coin's price has room to.
+    fn price_gives(t: &Table) -> f32 { if t.any_yours || look::widened() > 1. { 28. } else { 0. } }
     fn count_width(t: &Table) -> f32 { 21. + t.ways.width(t.counts) + if t.tags { 62. } else { 0. } + if t.twice { 40. } else { 0. } + if t.keeps > 0 { KEEP } else { 0. } + t.marks }
 
     /// The table's other columns, in order: a cell of each for one line.
     fn cells(&self, t: &Table, first: AnyElement, second: AnyElement, number: impl Fn(&str) -> AnyElement, stats: Vec<AnyElement>, last: AnyElement) -> gpui::Div {
         let (price, count) = (Self::price_width(t), Self::count_width(t));
-        let slot = |w: f32, e: AnyElement| div().flex_none().w(px(w)).h_full().flex().items_center().child(e);
+        let slot = |w: f32, e: AnyElement| div().flex_none().w(look::wide(w)).h_full().flex().items_center().child(e);
         // Short of room, the two widest give some, on every line alike, so the time stays in.
-        let give = |w: f32, less: f32, e: AnyElement| slot(w, e).flex_shrink(177. / w).min_w(px(w - less));
-        let mut d = div().flex().items_center().w_full().h(px(24.))
-            .child(give(price, if t.any_yours { 28. } else { 0. }, first)).child(give(count, if t.tags { 28. } else { 0. }, second));
+        let give = |w: f32, less: f32, e: AnyElement| slot(w, e).flex_shrink(177. / w).min_w(look::wide(w - less));
+        let mut d = div().flex().items_center().w_full().h(look::tall(24.))
+            .child(give(price, Self::price_gives(t), first)).child(give(count, if t.tags { 28. } else { 0. }, second));
         for (on, what) in [(self.item.stack_size.is_some(), "stack"), (self.shows_level(), "level"), (self.is_gem(), "gem"), (self.shows_quality(), "quality"), (self.six_sockets(), "sockets")] {
             if on { d = d.child(give(NUMBER, if self.seller == Seller::No { 0. } else { 10. }, number(what))) }
         }
         if t.runes > 0 { d = d.child(slot(16. + 18. * t.runes as f32, number("runes"))) }
-        d.children(stats.into_iter().zip(&t.columns).map(|(s, c)| slot(stat_width(c), s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(px(22.))))
-            .child(div().flex_1().min_w(px(if self.seller == Seller::No { 54. } else { 54. + SELLER_LEAST })).h_full().flex().items_center().justify_end().child(last))
+        d.children(stats.into_iter().zip(&t.columns[..t.fit]).map(|(s, c)| slot(stat_width(c), s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(look::wide(22.))))
+            .child(div().flex_1().min_w(look::wide(if self.seller == Seller::No { 54. } else { 54. + SELLER_LEAST })).h_full().flex().items_center().justify_end().child(last))
     }
 
     fn head(&self, t: &Table) -> AnyElement {
@@ -805,7 +813,7 @@ impl Panel {
         // Left of the last column.
         let more = (hidden > 0).then(|| {
             let titles = t.columns[t.fit..].iter().map(|c| c.title.as_str()).collect::<Vec<_>>().join("\n");
-            div().id("more-stats").absolute().top(px(3.)).map(|d| if names { d.right(relative(1.)) } else { d.right(px(58.)) }).num(XS).text_color(ACCENT).tooltip(tip(titles)).flex().child(format!("+{hidden}"))
+            div().id("more-stats").absolute().top(px(3.)).map(|d| if names { d.right(relative(1.)) } else { d.right(look::wide(58.)) }).num(XS).text_color(ACCENT).tooltip(tip(titles)).flex().child(format!("+{hidden}"))
                 .children(t.columns[t.fit..].iter().enumerate().filter_map(|(i, c)| self.range_here(c).map(|r| here_chip(format!("{} {r}", c.label)).id(("here-more", i)).tooltip(tip(format!("{}: filtered here, {r}", c.title))))))
         });
         let (inside, outside) = if names { (more, None) } else { (None, more) };
@@ -813,7 +821,7 @@ impl Panel {
             "runes" => told("head-runes", "Augment sockets, with the rune or soul core in each. A hollow ring is an empty socket.", right(word("Runes"))),
             "sockets" => told("head-sockets", "Sockets. Gold: all six linked. Blue: six sockets, not all linked.", right(word("Sockets"))),
             _ => right(word(match w { "stack" => "Stock", "level" => "iLvl", "gem" => "Level", _ => "Q" })),
-        }, stats, div().when(names, |d| d.relative().w_full().h_full().flex().items_center().justify_between().children(inside).child(div().pl(px(8.)).child(word("Seller")))).child(told("head-listed", "Point at any row to light up that seller's other listings. Sellers with several listings get a colour and a count.", div().px(px(8.)).child(word("Listed")).into_any_element())).into_any_element()).h(px(21.)).border_b_1().border_color(LINE_STRONG))
+        }, stats, div().when(names, |d| d.relative().w_full().h_full().flex().items_center().justify_between().children(inside).child(div().pl(px(8.)).child(word("Seller")))).child(told("head-listed", "Point at any row to light up that seller's other listings. Sellers with several listings get a colour and a count.", div().px(px(8.)).child(word("Listed")).into_any_element())).into_any_element()).h(look::tall(21.)).border_b_1().border_color(LINE_STRONG))
             .children(outside).children(self.mark_spot(woke_price::frame::Stop::Listings)).into_any_element()
     }
 
@@ -843,17 +851,17 @@ impl Panel {
         let t = &l.table;
         let line = &t.lines[i];
         let x = &t.listings[line.row.members[0]].listing;
-        let chip = |s: &'static str, w: f32| div().flex_none().when(w > 0., |d| d.w(px(w)).flex().justify_center()).px(px(4.)).border_1().border_color(DOWN).rounded(px(2.)).num(px(9.5)).line_height(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(DOWN).whitespace_nowrap().child(s.to_uppercase());
+        let chip = |s: &'static str, w: f32| div().flex_none().when(w > 0., |d| d.w(look::wide(w)).flex().justify_center()).px(px(4.)).border_1().border_color(DOWN).rounded(px(2.)).num(px(9.5)).line_height(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(DOWN).whitespace_nowrap().child(s.to_uppercase());
         let found = coin(&x.price_currency);
         let amount = woke_net::client::number_text(x.price_amount);
         let price = div().w_full().flex().items_center().justify_end().gap(px(3.)).px(px(8.)).num(MD).whitespace_nowrap()
-            .child(div().min_w(px(36.)).flex().justify_end().font_weight(FontWeight::MEDIUM).when(line.in_range, |d| d.text_color(ACCENT))
+            .child(div().min_w(look::wide(36.)).flex().justify_end().font_weight(FontWeight::MEDIUM).when(line.in_range, |d| d.text_color(ACCENT))
                 .when(currency::strikes_ask(&x.price_currency, self.data.is_poe2()), |d| d.line_through()).child(amount))
             .map(|d| match found {
                 Some((file, word)) => d.child(picture(file, 16.)).child(div().min_w(px(18.)).label(SM).text_color(DIM).child(word)),
                 None => d.child(div().num(SM).text_color(DIM).child(x.price_currency.clone())),
             })
-            .when(t.any_yours, |d| d.child(div().w(px(75.)).num(SM).text_color(DIM).opacity(0.8).children(line.yours.clone())));
+            .when(t.any_yours, |d| d.child(div().w(look::wide(75.)).num(SM).text_color(DIM).opacity(0.8).children(line.yours.clone())));
         let covered = t.ways.covers_tags(&line.way, l.over == Some(i));
         let second = div().flex().items_center().gap(px(5.)).px(px(8.)).when(!line.marks.is_empty(), |d| d.w_full().overflow_hidden())
             .child(self.way(i, &line.way, x.has_note, t.ways, l.over == Some(i), t.counts.then(|| (line.row.count > 1).then(|| format!("×{}", line.row.count))), cx))
@@ -861,7 +869,7 @@ impl Panel {
             .when(x.corrupted == Some(true), |d| d.child(chip(if x.twice_corrupted { "Twice Corrupted" } else { "Corrupted" }, if t.twice { 98. } else { 0. }).when(covered, |d| d.invisible())))
             .children(beast_keep(self.item.category.as_ref(), &x.listed_item).map(|n| div().id(("keep", i)).flex_none().px(px(4.)).border_1().border_color(UP).rounded(px(2.)).num(px(9.5)).line_height(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(UP).whitespace_nowrap()
                 .tooltip(tip(format!("{n}% chance not to be consumed when sacrificed at the Blood Altar"))).child(format!("{n}% keep"))))
-            .children(line.marks.iter().take(3).enumerate().map(|(k, (label, r))| rating_box(div().id(("mark", i * 4 + k)), *r).line_height(px(14.)).px(px(4.)).flex_shrink(1.).min_w_0().max_w(px(220.)).truncate()
+            .children(line.marks.iter().take(3).enumerate().map(|(k, (label, r))| rating_box(div().id(("mark", i * 4 + k)), *r).line_height(px(14.)).px(px(4.)).flex_shrink(1.).min_w_0().max_w(look::wide(220.)).truncate()
                 .tooltip(tip(format!("{}: {label}", r.word()))).child(label.clone())))
             .when(line.marks.len() > 3, |d| d.child(div().id(("more-marks", i)).flex_none().text_size(XS).text_color(DIM)
                 .tooltip(tip(line.marks[3..].iter().map(|(label, r)| format!("{}: {label}", r.word())).collect::<Vec<_>>().join("\n"))).child(format!("+{}", line.marks.len() - 3))));

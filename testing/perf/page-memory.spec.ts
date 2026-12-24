@@ -11,12 +11,18 @@ const GAME = (process.env.GAME ?? 'poe2') as 'poe1' | 'poe2'
 const OUT = process.env.PAGE_MEMORY
 // crates/app/src/host.rs NATIVE.
 const NATIVE = process.env.NATIVE === '0' ? null : ['menu', 'price-check', 'woke-loot-filter', 'big-hit', 'tree-marks', 'scan-marks', 'notices']
+// Nothing is collected by hand: what the page keeps by itself.
+const ONLY = process.env.ONLY?.split(',')
+const LEAVE = process.env.LEAVE === '1'
 const ROUNDS = Number(process.env.ROUNDS ?? 1)
 
 const privateMb = (pid: number) => {
   const roll = fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8')
-  return [...roll.matchAll(/^Private_(?:Clean|Dirty):\s+(\d+)/gm)].reduce((a, m) => a + Number(m[1]), 0) / 1024
+  return [...roll.matchAll(/^Private_Dirty:\s+(\d+)/gm)].reduce((a, m) => a + Number(m[1]), 0) / 1024
 }
+
+// Browser arguments to try, one per line.
+if (process.env.ARGS) test.use({ launchOptions: { args: process.env.ARGS.split('\n') } })
 
 test('each window, opened once', async ({ overlay, page }) => {
   test.skip(!OUT, 'run by hand')
@@ -33,7 +39,7 @@ test('each window, opened once', async ({ overlay, page }) => {
       let next = Math.max(...c.widgets.map((w: { wmId: number }) => w.wmId))
       for (const wmType of [...types, 'settings']) if (!c.widgets.some((w: { wmType: string }) => w.wmType === wmType)) c.widgets.push({ wmId: ++next, wmType, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['uninitialized'] })
       for (const w of c.widgets) if (w.wmType !== 'menu') w.wmWants = 'hide'
-      ids = c.widgets.filter((w: { wmType: string }) => w.wmType !== 'menu' && !NATIVE?.includes(w.wmType)).map((w: { wmType: string, wmId: number }) => [w.wmType, w.wmId])
+      ids = c.widgets.filter((w: { wmType: string }) => w.wmType !== 'menu' && !NATIVE?.includes(w.wmType) && (!ONLY || ONLY.includes(w.wmType))).map((w: { wmType: string, wmId: number }) => [w.wmType, w.wmId])
     }
   })
   const browser = page.context().browser()!
@@ -42,7 +48,7 @@ test('each window, opened once', async ({ overlay, page }) => {
   const { processInfo } = await all.send('SystemInfo.getProcessInfo')
   const pid = processInfo.filter(p => p.type === 'renderer').map(p => p.id).sort((a, b) => privateMb(b) - privateMb(a))[0]
   const look = async (gc: boolean) => {
-    if (gc) { for (let i = 0; i < 2; i++) await cdp.send('HeapProfiler.collectGarbage') }
+    if (gc && !LEAVE) { for (let i = 0; i < 2; i++) await cdp.send('HeapProfiler.collectGarbage') }
     const heap = await cdp.send('Runtime.getHeapUsage') as { usedSize: number, totalSize: number, embedderHeapUsedSize?: number, backingStorageSize?: number }
     const dom = await cdp.send('Memory.getDOMCounters')
     const mb = (n = 0) => Math.round(n / 1048576 * 10) / 10
@@ -71,6 +77,7 @@ test('each window, opened once', async ({ overlay, page }) => {
   await page.waitForTimeout(2000)
   await setWants(w => w.wmType !== 'menu', 'hide')
   await page.waitForTimeout(8000)
+  if (LEAVE) await page.waitForTimeout(50_000)
   const rows: Array<Record<string, unknown>> = [{ what: 'after launch', ...await look(false) }, { what: 'after launch, collected', ...await look(true) }]
   await dump('launch')
   for (let round = 1; round <= ROUNDS; round++) {
@@ -101,6 +108,9 @@ test('each window, opened once', async ({ overlay, page }) => {
     await page.waitForTimeout(3000)
     rows.push({ what: `told: ${level} pressure`, ...await look(false) })
   }
+  for (let i = 0; i < 2; i++) await cdp.send('HeapProfiler.collectGarbage')
+  await page.waitForTimeout(1000)
+  rows.push({ what: 'collected by hand', ...await look(false) })
   await dump('pressed')
   fs.writeFileSync(OUT!, JSON.stringify(rows, null, 1))
 })

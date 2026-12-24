@@ -55,7 +55,28 @@ Where memory stood on 24 December, private MB, one run each, browser windows wit
 | PoE 2, native | 256 | 402 | 406 |
 | PoE 2, today's app | 246 | 280 | not measured |
 
-By that bar only PoE 1 after every window passes. So PoE 2 is the one to work on: about 120 MB over today's app after use, 209 of the 402 in the page itself. The third round of windows without the card isn't measured yet, in either game.
+By that bar only PoE 1 after every window passes. So PoE 2 is the one to work on: about 120 MB over today's app after use, 209 of the 402 in the page itself. The third round of windows without the card isn't measured yet, in either game. The joined build is lower to begin with: 216 MB a minute after launch in PoE 2 (one run).
+
+### What to cut, in this order
+
+Measured on Linux with the same page (`testing/perf/page-memory.spec.ts`), the native app's windows left out, 12 tools opened and closed three times and nothing collected by hand. Its page holds less there than today's app's page in the same run, so the extra on Windows isn't what our windows keep.
+
+| | Cut | Saves in the page | Costs | How to try it |
+|---|---|---|---|---|
+| 1 | Clear the page's garbage 30 s after the last tool closes. The low memory level we ask for then doesn't do that: 4 MB | PoE 2: 26 of 114 MB, PoE 1: 38 of 143 MB | nothing on screen: the page is hidden | start with `WOKE_WEB_COLLECT=1`, no other build |
+| 2 | Let the Ctrl + Space index go a few minutes after it was used | 30 MB, once it was opened | the next opening builds it again | needs building; measure that opening first |
+| 3 | Let the scripts' engine keep less spare room | 10 to 15 MB while tools are in use, next to nothing after cut 1 | tools may open slower: time them | `WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --js-flags=--optimize-for-size`, or `--js-flags=--max-semi-space-size=1` |
+| 4 | Drop the full-screen picture that stays with every tool closed | up to 14 MB, seen in the graphics part on Windows | none known | needs building |
+| 5 | Drop the text of the item and stat lists once it's read | 3 MB, perhaps 7 | none | needs building, in both apps |
+
+Cuts 1 and 2 are about 55 MB in PoE 2. The other 65 or so can't be seen on Linux, where item pictures don't load, so first look where they are, in both games, a minute after the last window closed:
+
+```
+set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --remote-debugging-port=9333
+node perf/live-memory.mjs collect save=poe2.json      (in testing; without collect first)
+```
+
+It lists every browser process with its largest parts: `cc` and `skia` are drawn pictures, `v8` the scripts, `malloc` and `partition_alloc` the page itself, `web_cache` loaded pictures. Outside the page there is little to win: the browser's other processes are about 87 MB, and today's app has the same ones.
 
 ## 3. With the real sites and Guy's login (reading only)
 

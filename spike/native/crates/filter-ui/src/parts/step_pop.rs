@@ -120,6 +120,6 @@ fn frame(rows: Vec<AnyElement>) -> AnyElement {
 }
 /// One of a row of small choices.
 fn pick(id: impl Into<SharedString>, words: String, lit: bool) -> gpui::Stateful<Div> {
-    div().id(id.into()).flex().items_center().justify_center().min_w(px(20.)).h(px(20.)).px(px(5.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.05)))
+    div().id(id.into()).flex().items_center().justify_center().min_w(px(20.)).h(woke_ui::look::tall(20.)).px(px(5.)).border_1().rounded(px(2.)).num(XS).cursor_pointer().hover(|s| s.bg(ca(0xffffff, 0.05)))
         .border_color(if lit { ACCENT } else { NONE }).text_color(if lit { GOLD_HI } else { FG }).child(words)
 }

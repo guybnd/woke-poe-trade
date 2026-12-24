@@ -7,6 +7,7 @@ use woke_price::actions::number::{self, limit};
 use woke_price::look::order::{is_socket_box, is_uses_box};
 use woke_price::look::slider::{self, End};
 use woke_price::*;
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
@@ -296,7 +297,7 @@ impl Panel {
     /// "Quality 20": the word switches it, ‹ and › show while pointed at.
     pub(crate) fn num_chip(&mut self, n: Num, slim: bool, window: &mut Window, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
         let f = self.num(n)?;
-        let (h, text) = if slim { (px(17.), px(12.)) } else { (px(24.), MD) };
+        let (h, text) = if slim { (look::tall(17.), px(12.)) } else { (look::tall(24.), MD) };
         let on = !f.disabled;
         let ink = if on { GOLD_HI } else { c(0x8f897e) };
         let both = matches!(n, Num::ItemLevel | Num::RequiredLevel) && self.num(Num::ItemLevel).is_some() && self.num(Num::RequiredLevel).is_some();
@@ -324,7 +325,7 @@ impl Panel {
             _ => "Click to turn on or off. Scroll, drag or type to change it.",
         };
         let id = NumberBox::Head(n, false);
-        let wide = |v: Option<f64>| px((0.6 + v.map_or(1, |v| v.to_string().len()) as f32) * 7.6 + 2.);
+        let wide = |v: Option<f64>| look::tall((0.6 + v.map_or(1, |v| v.to_string().len()) as f32) * 7.6) + px(2.);
         let arrow = |key: &'static str, sign: &'static str, by: f64, cx: &mut Context<Self>| {
             div().id(key).w(px(12.)).text_center().num(MD).bold().text_color(GOLD).opacity(0.).group_hover("num", |s| s.opacity(1.))
                 .hover(|s| s.text_color(GOLD_HI)).cursor_pointer().child(sign)

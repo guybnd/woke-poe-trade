@@ -15,6 +15,7 @@ use woke_net::prices::book::Query;
 use woke_net::prices::lookup::{is_valuable_base, query_for};
 use woke_net::prices::units::{Rates, display_rounding, group_amount};
 use woke_price::actions::scope::{self, HighRoll};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
 
@@ -189,7 +190,7 @@ impl Panel {
                 .on_click(cx.listener(|this, _, _, cx| this.search_high_roll(cx))).into_any_element());
         }
         if let Some(b) = &x.base {
-            out.push(div().id("base-price").flex().flex_none().items_center().gap(px(4.)).h(px(24.)).px(px(6.)).border_1().border_color(LINE_SOFT).rounded(px(2.))
+            out.push(div().id("base-price").flex().flex_none().items_center().gap(px(4.)).h(look::tall(24.)).px(px(6.)).border_1().border_color(LINE_SOFT).rounded(px(2.))
                 .num(px(12.)).whitespace_nowrap().cursor_pointer().hover(|s| s.border_color(LINE).bg(c(0x29241d)))
                 .child(div().text_color(DIM).child("Base")).child(div().text_size(MD).semibold().child(b.price.clone())).child(picture(coin_file(b.coin, false), 14.))
                 .tooltip(tip(b.title.clone())).on_click(cx.listener(|this, _, _, cx| this.price_as_base(cx))).into_any_element());

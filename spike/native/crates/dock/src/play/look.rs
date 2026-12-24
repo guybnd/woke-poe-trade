@@ -49,6 +49,8 @@ pub struct Look {
     pub wm_id: Option<i64>,
     /// A click while you play is the tool's own.
     pub game_click: bool,
+    /// The page leaves the usual one out.
+    #[serde(default = "usual_width")]
     pub card_width: f32,
     pub progress: Option<f32>,
     pub glow: bool,
@@ -64,10 +66,11 @@ pub struct Look {
     /// A count of new things: going up brings a dismissed icon back.
     pub wake: u32,
 }
+fn usual_width() -> f32 { 320. }
 impl Look {
     pub fn of(f: &Facts, id: Id, title: &str, show: bool) -> Look {
         let icon = f.icons.get(id);
-        Look { title: title.into(), show, art: icon.and_then(|i| i.art.clone()), icon: icon.map_or("fas fa-circle", |i| &i.fa).into(), card_width: 320., ..Default::default() }
+        Look { title: title.into(), show, art: icon.and_then(|i| i.art.clone()), icon: icon.map_or("fas fa-circle", |i| &i.fa).into(), card_width: usual_width(), ..Default::default() }
     }
 }
 

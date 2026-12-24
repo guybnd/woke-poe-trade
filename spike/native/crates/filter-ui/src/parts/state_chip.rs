@@ -28,7 +28,7 @@ pub fn state_chip_says<T: Copy + PartialEq + 'static>(id: impl Into<SharedString
     let (word, ink, sign) = cur.map_or(("Mixed", DIM, '\u{f0ec}'), |o| (o.label, o.ink, o.sign));
     let spot = Spot::default();
     let (at, popups, key) = (spot.clone(), popups.clone(), id.clone());
-    div().id(id).relative().flex().flex_none().items_center().gap(px(6.)).h(px(22.)).px(px(7.)).border_1().rounded(px(2.)).cursor_pointer()
+    div().id(id).relative().flex().flex_none().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(7.)).border_1().rounded(px(2.)).cursor_pointer()
         .border_color(if moved { FRAME } else { NONE }).num(SM).text_color(DIM).hover(|s| s.border_color(LINE).bg(PANEL_2).text_color(FG))
         .child(spot.mark()).child(div().w(px(12.)).flex().justify_center().text_color(ink).child(icon(sign, XS)))
         .child(div().label(MD).text_color(GOLD).whitespace_nowrap().child(word)).child(icon('\u{f0d7}', XS).opacity(0.6))

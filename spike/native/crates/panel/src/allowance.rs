@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use woke_net::Client;
 use woke_net::trade::allowance::{Card, Level, Sync, Tool, Traffic, TypeRow, period_label, short_wait, wait_label};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{button, tip};
 
@@ -163,7 +164,7 @@ fn type_colour(t: &TypeRow) -> Rgba {
 
 /// A small button that asks the app something.
 fn act<T: Framed>(id: impl Into<SharedString>, words: String, op: &'static str, args: Value, cx: &mut Context<T>) -> Stateful<Div> {
-    button(id.into()).h(px(20.)).px(px(6.)).text_size(XS).whitespace_nowrap().child(words)
+    button(id.into()).h(look::tall(20.)).px(px(6.)).text_size(XS).whitespace_nowrap().child(words)
         .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); refresh(this.frame(), Duration::ZERO, Some((op, args.clone())), cx) }))
 }
 fn pause<T: Framed>(id: &'static str, words: &str, minutes: u32, cx: &mut Context<T>) -> Stateful<Div> {
@@ -182,7 +183,7 @@ fn card<T: Framed>(card: &Card, sync: Option<&Sync>, client: &Client, poe2: bool
     let number = |n: usize| div().w(px(23.)).flex_none().flex().justify_end().child(n.to_string());
     let sub = |s: String| div().mt(px(4.)).text_size(XS).text_color(DIM).child(s.to_uppercase());
     let fill = |t: Tool| if t == Tool::StashSync { INFO } else { ACCENT };
-    let chip = |tone: Rgba, sign: char, words: String| div().flex().items_center().gap(px(4.)).px(px(7.)).h(px(20.)).min_w_0().text_size(XS).text_color(tone)
+    let chip = |tone: Rgba, sign: char, words: String| div().flex().items_center().gap(px(4.)).px(px(7.)).h(look::tall(20.)).min_w_0().text_size(XS).text_color(tone)
         .border_1().border_color(mix(tone, 0.45)).bg(mix(tone, 0.1)).rounded(px(2.)).child(icon(sign, px(10.))).child(div().min_w_0().truncate().child(words));
     let most = card.types.iter().map(|t| t.n).max().unwrap_or(1).max(1);
     let top = card.tools.iter().map(|t| t.1).max().unwrap_or(1).max(1);

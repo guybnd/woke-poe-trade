@@ -277,9 +277,8 @@ impl Known {
             let mut tools = ByTool::default();
             let mut categories: Vec<(&str, Count)> = vec![];
             let mut types: Vec<((Tool, &str), Count)> = vec![];
-            // In the order of their time.
-            let from = self.calls.partition_point(|c| now - c.at >= period * 1000.);
-            for c in self.calls.range(from..) {
+            // Not always in the order of their time: the PC's clock can be set back.
+            for c in self.calls.iter().filter(|c| now - c.at < period * 1000.) {
                 let tool = match c.tool {
                     Tool::PriceCheck => &mut tools.price_check,
                     Tool::Other => &mut tools.other,
@@ -316,4 +315,23 @@ fn add<K: PartialEq>(to: &mut Vec<(K, Count)>, key: K, fetch: bool) {
         to.len() - 1
     });
     to[at].1.add(fetch);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Set back an hour, the PC's clock leaves later calls in front of the new ones.
+    #[test]
+    fn a_clock_set_back_hides_no_call() {
+        let (a, h) = (Allowance::default(), 3_600_000.);
+        let headers = Headers::new([("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", "8:60:60"), ("x-rate-limit-ip-state", "1:60:0")]);
+        let at = |now| a.record(TradeKind::Search, 200, &headers, Tool::Other, None, now);
+        at(10. * h);
+        at(10. * h - 120_000.);
+        at(10. * h - 119_000.);
+        let shown = crate::json::parse(at(10. * h + 30_000.).unwrap().as_bytes()).unwrap();
+        // The first and the last: the two between are more than a minute old.
+        assert_eq!(shown["usage"][0]["byTool"]["other"]["searches"], 2);
+    }
 }

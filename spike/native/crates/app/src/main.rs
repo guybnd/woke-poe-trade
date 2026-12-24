@@ -14,6 +14,7 @@ mod bench;
 mod draw;
 mod game_actions;
 mod faults;
+mod held;
 mod host;
 mod look;
 mod loot;

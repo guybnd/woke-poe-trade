@@ -15,6 +15,7 @@ use woke_net::prices::unid::UnidPrices;
 use woke_net::prices::units::PriceUnit;
 use woke_price::actions::scope;
 use woke_price::trade::bulk::{MapExchange, map_exchange};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
@@ -303,7 +304,7 @@ impl Panel {
     pub(crate) fn exchange_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let map = self.map_exchange()?;
         let help = format!("Search the bulk exchange's {}: each seller once, with their stock, cheapest first. One exchange search. It can't filter by mods.", map.label);
-        Some(woke_ui::widgets::button("exchange").h(px(26.)).child("Exchange").tooltip(tip(help))
+        Some(woke_ui::widgets::button("exchange").h(look::tall(26.)).child("Exchange").tooltip(tip(help))
             .on_click(cx.listener(move |this, _, _, cx| { let map = this.map_exchange(); this.open_bulk(map, cx) })).into_any_element())
     }
 

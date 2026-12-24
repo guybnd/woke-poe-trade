@@ -1,0 +1,355 @@
+//! What a run of the app keeps, whatever game starts in between, and what
+//! several questions at once may not undo. On a made-up site and clock.
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, mpsc::channel};
+use std::time::{Duration, Instant};
+use woke_background::{Background, Clock, Events, Game, Login, LoginNow, SignIn, Signed, Stopped};
+use woke_net::http::{Headers, Request, Response, Transport};
+
+const GAMES: [Game; 2] = [Game::Poe1, Game::Poe2];
+const T0: f64 = 1_797_000_000_000.;
+const HIDEOUT: &str = r#"2026/12/20 17:00:00 1 abc [DEBUG Client 1] Generating level 75 area "HideoutFelled" with seed 1"#;
+const ME: &str = "<title>View Profile - Path of Exile - exile0#1000</title>";
+
+type Answer = Box<dyn Fn(&Request) -> Response + Send + Sync>;
+type Hook = Box<dyn Fn(&str, &Value) + Send + Sync>;
+
+/// The site, the login, the time and the windows.
+struct World {
+    asked: Mutex<Vec<String>>,
+    answer: Answer,
+    now: Mutex<f64>,
+    signing_out: Duration,
+    signed_out: Mutex<usize>,
+    hook: Mutex<Option<Hook>>,
+}
+
+fn reply(status: u16, headers: &[(&'static str, &str)], body: &str) -> Response {
+    Response { status, headers: Headers::new(headers.iter().map(|(k, v)| (*k, v.to_string()))), body: body.into() }
+}
+
+impl World {
+    fn new(answer: impl Fn(&Request) -> Response + Send + Sync + 'static) -> World {
+        World { asked: Mutex::default(), answer: Box::new(answer), now: Mutex::new(T0), signing_out: Duration::ZERO, signed_out: Mutex::default(), hook: Mutex::default() }
+    }
+    fn calls(&self) -> usize {
+        self.asked.lock().unwrap().len()
+    }
+}
+impl Transport for World {
+    fn send(&self, req: &Request) -> Result<Response, String> {
+        self.asked.lock().unwrap().push(req.path.clone());
+        Ok((self.answer)(req))
+    }
+}
+impl Login for World {
+    fn sign_in(&self) -> SignIn {
+        SignIn::Closed
+    }
+    fn close(&self) {}
+    fn sign_out(&self) {
+        std::thread::sleep(self.signing_out);
+        *self.signed_out.lock().unwrap() += 1;
+    }
+}
+impl Clock for World {
+    fn now(&self) -> f64 {
+        *self.now.lock().unwrap()
+    }
+    fn sleep(&self, ms: f64, _: &Stopped) {
+        *self.now.lock().unwrap() += ms.max(0.);
+    }
+}
+struct Heard(Arc<World>);
+impl Events for Heard {
+    fn send(&self, name: &str, payload: Value) {
+        if let Some(h) = &*self.0.hook.lock().unwrap() {
+            h(name, &payload);
+        }
+    }
+}
+
+fn folder(name: &str, game: Game) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("woke-run-{name}-{game:?}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+fn put(dir: &Path, file: &str, text: &str) {
+    let file = dir.join(file);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(file, text).unwrap();
+}
+fn read(dir: &Path, file: &str) -> Value {
+    serde_json::from_slice(&std::fs::read(dir.join(file)).unwrap()).unwrap()
+}
+fn signed_in(dir: &Path) {
+    put(dir, "woke-personal/account.json", r#"{"account":"exile0#1000"}"#);
+    put(dir, "apt-data/woke-app.json", r#"{"stashReader":true,"stashReaderChosen":true,"stashSignedIn":true,"poe2StashSync":true,"poe2StashExclude":[]}"#);
+}
+fn app(dir: &Path, game: Game, w: &Arc<World>) -> Arc<Background> {
+    let signed = Signed { transport: w.clone(), login: w.clone(), clock: w.clone() };
+    Arc::new(Background::new(dir.into(), game, Arc::new(Heard(w.clone()))).signed(signed))
+}
+fn ask(app: &Background, op: &str, args: Value) -> Value {
+    app.answer(op, &args).unwrap().unwrap()
+}
+fn wait(what: &str, ok: impl Fn() -> bool) {
+    let end = Instant::now() + Duration::from_secs(10);
+    while !ok() {
+        assert!(Instant::now() < end, "{what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// An hour's "slow down" holds for every game started within it, also the
+/// other one, for each part that asks the site.
+#[test]
+fn a_game_started_again_still_waits_what_the_site_said() {
+    let dir = folder("slow", Game::Poe1);
+    signed_in(&dir);
+    put(&dir, "woke-personal/tabs.json", r#"{"Standard":{"choice":{"template":"league","ids":[]},"sets":[]}}"#);
+    put(&dir, "woke-personal-poe2/tabs.json", r#"{"Standard":{"choice":{"template":"league","ids":[]},"sets":[]}}"#);
+    let w = Arc::new(World::new(|_| reply(429, &[("retry-after", "3600")], "")));
+    for (n, game) in [Game::Poe1, Game::Poe1, Game::Poe2, Game::Poe1, Game::Poe2].into_iter().enumerate() {
+        let app = app(&dir, game, &w);
+        ask(&app, "stash-reader-config", json!({ "league": "Standard" }));
+        ask(&app, "trade-history", json!({ "league": "Standard", "read": "manual" }));
+        ask(&app, "stash-reader-read", Value::Null);
+        ask(&app, "character-sync", json!({ "read": "now" }));
+        ask(&app, "poe2-stash", json!({ "league": "Standard", "read": "manual" }));
+        wait("the sync ends", || ask(&app, "poe2-stash", json!({ "league": "Standard" }))["running"] == false);
+        assert_eq!(w.calls(), 4, "start {n}: {:?}", w.asked.lock().unwrap());
+        *w.now.lock().unwrap() += 10. * 60_000.;
+    }
+    // The hour over, it asks again.
+    *w.now.lock().unwrap() += 3_600_000.;
+    ask(&app(&dir, Game::Poe1, &w), "trade-history", json!({ "league": "Standard", "read": "manual" }));
+    assert_eq!(w.calls(), 5);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A quiet read is due every half hour, not at every start of the game.
+#[test]
+fn a_game_started_again_keeps_the_time_of_the_last_quiet_read() {
+    for game in GAMES {
+        let dir = folder("quiet", game);
+        signed_in(&dir);
+        let w = Arc::new(World::new(|_| reply(200, &[], r#"{"result":[]}"#)));
+        for _ in 0..4 {
+            *w.now.lock().unwrap() += 6. * 60_000.;
+            ask(&app(&dir, game, &w), "trade-history", json!({ "league": "Standard", "read": "auto" }));
+        }
+        assert_eq!(w.calls(), 1);
+        *w.now.lock().unwrap() += 30. * 60_000.;
+        ask(&app(&dir, game, &w), "trade-history", json!({ "league": "Standard", "read": "auto" }));
+        assert_eq!(w.calls(), 2);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// The allowance card counts this run's calls once each, whichever game made them.
+#[test]
+fn the_allowance_goes_on_over_a_new_start() {
+    let dir = folder("allowance", Game::Poe1);
+    let w = Arc::new(World::new(|_| reply(200, &[], "{}")));
+    let headers = Headers::new([("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", "8:3600:60"), ("x-rate-limit-ip-state", "1:3600:0")]);
+    for (n, game) in [Game::Poe1, Game::Poe1, Game::Poe2].into_iter().enumerate() {
+        let app = app(&dir, game, &w);
+        let token = app.trade_started();
+        app.trade_ended(token, Some((woke_background::TradeKind::Search, 200, &headers)), woke_background::Tool::PriceCheck, Some("Rings"));
+        assert_eq!(ask(&app, "trade-allowance", Value::Null)["usage"][0]["bySource"]["overlay"]["searches"], n + 1);
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Something may still hold the last game's: it doesn't read beside the new one.
+#[test]
+fn the_one_before_goes_quiet_when_a_game_starts() {
+    let dir = folder("before", Game::Poe1);
+    signed_in(&dir);
+    put(&dir, "Client.txt", "old\n");
+    let w = Arc::new(World::new(|_| reply(200, &[], r#"{"result":[]}"#)));
+    let heard = Arc::new(Mutex::new(0));
+    let count = heard.clone();
+    *w.hook.lock().unwrap() = Some(Box::new(move |name, _| *count.lock().unwrap() += usize::from(name.ends_with("::game-log"))));
+    let log = dir.join("Client.txt");
+    let (old, new) = (app(&dir, Game::Poe1, &w), app(&dir, Game::Poe2, &w));
+    for a in [&old, &new] {
+        ask(a, "trade-history", json!({ "league": "Standard" }));
+        a.start();
+        a.follow_log(log.to_str());
+        a.answer("game-log-tail", &Value::Null);
+    }
+    // The setup window still sends its settings to the one it knew.
+    old.config(&json!({ "clientLog": log.to_str() }));
+    old.game_started();
+    wait("the log opens", || new.log_path().is_some());
+    std::thread::sleep(Duration::from_millis(300));
+    std::io::Write::write_all(&mut std::fs::OpenOptions::new().append(true).open(&log).unwrap(), b"new\n").unwrap();
+    std::thread::sleep(Duration::from_millis(600));
+    assert_eq!(*heard.lock().unwrap(), 1, "the line is told once");
+    old.lines(&[HIDEOUT.into()]);
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(w.calls(), 0);
+    new.lines(&[HIDEOUT.into()]);
+    wait("the new one reads", || w.calls() == 1);
+    // A question is still answered.
+    assert_eq!(ask(&old, "personal-flag", Value::Null)["on"], true);
+    drop((old, new));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Signing out clears the browser's folder, which can take seconds.
+#[test]
+fn turning_it_off_holds_up_nothing_else_and_quitting_waits_for_it() {
+    for game in GAMES {
+        let dir = folder("off", game);
+        signed_in(&dir);
+        let w = Arc::new(World { signing_out: Duration::from_millis(900), ..World::new(|_| reply(200, &[], "{}")) });
+        let app = app(&dir, game, &w);
+        ask(&app, "personal-flag", Value::Null);
+        let off = { let app = app.clone(); std::thread::spawn(move || ask(&app, "personal-set", json!({ "on": false }))) };
+        let from = Instant::now();
+        wait("it is off", || ask(&app, "personal-flag", Value::Null)["on"] == false);
+        app.lines(&[HIDEOUT.into()]);
+        ask(&app, "experimental-set", json!({ "unlocked": true }));
+        assert!(from.elapsed() < Duration::from_millis(600), "{:?}", from.elapsed());
+        assert!(app.flush(Duration::from_secs(10)));
+        assert_eq!(*w.signed_out.lock().unwrap(), 1, "the login is gone before the app ends");
+        assert_eq!(read(&dir, "woke-personal/account.json")["account"], Value::Null);
+        let saved = read(&dir, "apt-data/woke-app.json");
+        assert_eq!((&saved["stashReader"], &saved["experimental"]), (&json!(false), &json!(true)));
+        off.join().unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// The answer to "who is signed in" comes while the player signs out: many
+/// times over, each a little later in it.
+#[test]
+fn a_late_answer_does_not_sign_you_in_again() {
+    for game in GAMES {
+        let dir = folder("late", game);
+        signed_in(&dir);
+        let (tell, told) = channel();
+        let tell = Mutex::new(tell);
+        let w = Arc::new(World::new(move |_| {
+            let _ = tell.lock().unwrap().send(());
+            reply(200, &[], ME)
+        }));
+        let app = app(&dir, game, &w);
+        ask(&app, "personal-flag", Value::Null);
+        for round in 0..400 {
+            app.login_now(LoginNow::Kept);
+            let it = app.clone();
+            let asking = std::thread::spawn(move || ask(&it, "stash-auth-status", json!({ "verify": true })));
+            told.recv_timeout(Duration::from_secs(5)).expect("the site was asked");
+            let from = std::time::Instant::now();
+            while from.elapsed() < Duration::from_micros(round % 100 * 3) {
+                std::hint::spin_loop();
+            }
+            ask(&app, "stash-sign-out", Value::Null);
+            asking.join().unwrap();
+            assert_eq!(read(&dir, "woke-personal/account.json")["account"], Value::Null, "round {round}");
+            assert_eq!(ask(&app, "stash-auth-status", Value::Null)["signedIn"], false, "round {round}");
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// Who hears "signed in" can ask who it is.
+#[test]
+fn the_name_is_there_when_the_login_is_told() {
+    for game in GAMES {
+        let dir = folder("name", game);
+        let w = Arc::new(World::new(|_| reply(200, &[], "{}")));
+        let app = app(&dir, game, &w);
+        ask(&app, "personal-flag", Value::Null);
+        let to = Arc::downgrade(&app);
+        let seen = Arc::new(Mutex::new(vec![]));
+        let said = seen.clone();
+        *w.hook.lock().unwrap() = Some(Box::new(move |_, p| {
+            if p["topic"] == "personal" && p["data"]["signedIn"] == true {
+                let app = to.upgrade().unwrap();
+                said.lock().unwrap().push(std::thread::spawn(move || ask(&app, "stash-auth-status", Value::Null)).join().unwrap());
+            }
+        }));
+        app.login_now(LoginNow::In("exile0#1000"));
+        assert_eq!(*seen.lock().unwrap(), [json!({ "signedIn": true, "account": "exile0#1000" })]);
+        *w.hook.lock().unwrap() = None;
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// A stash file without its time, which today's app takes too.
+#[test]
+fn a_poe2_stash_file_without_its_time_is_no_end_of_the_app() {
+    for game in GAMES {
+        let dir = folder("time", game);
+        signed_in(&dir);
+        let own = if game == Game::Poe2 { "woke-personal-poe2" } else { "woke-personal" };
+        put(&dir, &format!("{own}/poe2-stash/Standard.json"), r#"{"version":1,"league":"Standard","account":"exile0#1000","items":[{"id":"a","category":"currency"},5]}"#);
+        let w = Arc::new(World::new(|_| reply(200, &[], r#"{"id":"q","total":0,"result":[]}"#)));
+        let app = app(&dir, game, &w);
+        ask(&app, "poe2-stash", json!({ "league": "Standard", "read": "manual" }));
+        wait("the sync ends", || ask(&app, "poe2-stash", json!({ "league": "Standard" }))["running"] == false);
+        assert!(read(&dir, &format!("{own}/poe2-stash/Standard.json"))["readAt"].is_number());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// A sale saved by today's app and read again is one sale, to the millisecond.
+#[test]
+fn a_sale_is_saved_once() {
+    for game in GAMES {
+        let dir = folder("sale", game);
+        signed_in(&dir);
+        let own = if game == Game::Poe2 { "woke-personal-poe2" } else { "woke-personal" };
+        let at = 1_766_210_401_001i64;
+        put(&dir, &format!("{own}/sales/Standard.json"), &json!({ "version": 1, "league": "Standard", "readAt": 1, "sales": [{ "id": "i", "at": at }] }).to_string());
+        let w = Arc::new(World::new(|_| {
+            reply(200, &[], r#"{"result":[{"item_id":"i","time":"2025-12-20T06:00:01.001Z","item":{"typeLine":"Ring"},"price":{"amount":1,"currency":"chaos"}}]}"#)
+        }));
+        let got = ask(&app(&dir, game, &w), "trade-history", json!({ "league": "Standard", "read": "manual" }));
+        assert_eq!((got["sales"].as_array().unwrap().len(), &got["sales"][0]["at"], &got["sales"][0]["typeLine"]), (1, &json!(at), &json!("Ring")));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// Spaces before the first bracket are no reason to take a file for empty.
+#[test]
+fn deaths_behind_a_space_are_read() {
+    for game in GAMES {
+        let dir = folder("deaths", game);
+        let file = if game == Game::Poe2 { "woke-death-recap-poe2/deaths.json" } else { "woke-death-recap/deaths.json" };
+        put(&dir, file, "\n {\"deaths\":[{\"id\":1}],\"runs\":[2]}");
+        let app = Background::new(dir.clone(), game, Arc::new(|_: &str, _: Value| ()));
+        assert_eq!(ask(&app, "death-recap-read", Value::Null), json!({ "deaths": [{ "id": 1 }], "runs": [2] }));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// Asked one after another from threads of their own, the last save stays.
+#[test]
+fn saves_keep_the_order_they_came_in() {
+    for game in GAMES {
+        let dir = folder("order", game);
+        let app = Arc::new(Background::new(dir.clone(), game, Arc::new(|_: &str, _: Value| ())));
+        let file = if game == Game::Poe2 { "woke-death-recap-poe2/deaths.json" } else { "woke-death-recap/deaths.json" };
+        for round in 0..20 {
+            let saves: Vec<_> = (0..12)
+                .map(|n| {
+                    let app = app.clone();
+                    let args = json!({ "deaths": [n], "runs": vec![round; 20_000] });
+                    let one = std::thread::spawn(move || ask(&app, "death-recap-write", args));
+                    std::thread::sleep(Duration::from_millis(4));
+                    one
+                })
+                .collect();
+            saves.into_iter().for_each(|s| drop(s.join().unwrap()));
+            assert_eq!(read(&dir, file)["deaths"], json!([11]), "round {round}");
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

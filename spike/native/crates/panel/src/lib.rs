@@ -120,6 +120,8 @@ pub enum PanelEvent {
     Unit(woke_net::prices::units::PriceUnit),
     /// A new "Price check window size", as its text size. To be saved.
     Size(f64),
+    /// This game's window art was picked. To be saved.
+    Art(woke_ui::art::Set),
     /// Open Craft on this item's text.
     Craft { text: String, at: Point<Pixels> },
 }
@@ -222,7 +224,7 @@ impl Panel {
     pub fn flash(&self, spot: &'static str, cx: &mut Context<Self>) { flash::start(spot, Some(self.scroll.clone())); cx.notify() }
 
     pub fn new(kit: Arc<Kit>, check: Check, title: String, cx: &mut Context<Self>) -> Panel {
-        let frame = Frame::new(kit.data.is_poe2(), kit.kept());
+        let frame = Frame::new(kit.data.is_poe2());
         let mut panel = Panel {
             frame, shelf: None, log: Default::default(), listed: Default::default(), lists: false, unid: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,

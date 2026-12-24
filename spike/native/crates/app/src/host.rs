@@ -43,6 +43,8 @@ pub enum Word {
     Look(Value),
     /// The app's own switches changed (woke-app.json).
     Prefs,
+    /// The stash reader is on, or off: with it Net worth is a tool.
+    Reader(bool),
     /// The update that waits, and when it goes in; None: none does.
     Update(Option<(String, &'static str)>),
     /// Areas entered, as the game's log has them, while you play.
@@ -75,7 +77,8 @@ pub struct Host {
 #[derive(Default)]
 struct Playing { poe2: bool, client: Option<Client>, desk: Option<Arc<Desk>>, sight: Option<Arc<Sight>> }
 /// One game's calls, and the settings its page starts with.
-pub struct Desk { pub pages: Arc<Pages>, contents: Arc<Mutex<String>>, background: Arc<Background>, parts: Vec<Arc<dyn Part>> }
+type Load = Arc<dyn Fn() -> Option<String> + Send + Sync>;
+pub struct Desk { pub pages: Arc<Pages>, load: Arc<Mutex<Option<Load>>>, background: Arc<Background>, parts: Vec<Arc<dyn Part>> }
 
 struct Settings(Arc<Setup>);
 impl Part for Settings {
@@ -91,15 +94,32 @@ struct Builds(Pob);
 impl Part for Builds {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> { self.0.answer(op, args) }
 }
-struct Log(Arc<Background>);
+struct Log(Arc<Background>, UnboundedSender<Word>);
 impl Part for Log {
-    fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> { self.0.answer(op, args) }
+    fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
+        let said = self.0.answer(op, args);
+        if matches!(op, "personal-set" | "experimental-set") && let Some(Ok(now)) = &said { let _ = self.1.unbounded_send(Word::Reader(now["on"] == true)); }
+        said
+    }
     fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> { self.0.answer_text(op, args) }
     fn flush(&self, within: Duration) -> bool { self.0.flush(within) }
     fn event(&self, name: &str, payload: &Value) -> bool {
         if name == "CLIENT->MAIN::update-host-config" { self.0.config(payload) }
         false
     }
+}
+
+/// The parts of the game that is played now, whichever it was when the setup
+/// window opened: that window stays open over a change of games.
+struct Present(Weak<Host>);
+impl Present {
+    fn parts(&self) -> Vec<Arc<dyn Part>> { self.0.upgrade().map(|h| h.desk().parts.clone()).unwrap_or_default() }
+}
+impl Part for Present {
+    fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> { self.parts().iter().find_map(|p| p.answer(op, args)) }
+    fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> { self.parts().iter().find_map(|p| p.answer_text(op, args)) }
+    fn event(&self, name: &str, payload: &Value) -> bool { self.parts().iter().fold(false, |t, p| p.event(name, payload) || t) }
+    fn flush(&self, within: Duration) -> bool { self.parts().iter().all(|p| p.flush(within)) }
 }
 
 /// The PoE 2 stash sync waits for a price check's calls, and counts them.
@@ -197,6 +217,8 @@ impl Host {
         // The setup window holds a copy of its own.
         if let Some(m) = &*lock(&self.mouths.setup) { m.say(woke_pages::tell::changed(&now.to_string())) }
     }
+    /// The stash reader is on. personal.flag keeps it on, whatever the switch says.
+    pub fn reader(&self) -> bool { self.setup.prefs().stash_reader || paths::kept().join("personal.flag").is_file() }
     /// The page's settings are in, and saved.
     pub fn flushed(&self) { self.setup.event("CLIENT->MAIN::config-flushed", &Value::Null); }
 
@@ -262,17 +284,19 @@ impl Host {
         if let Some(c) = &client { c.watch(Arc::new(Counted(background.clone()))) }
         // Links to builds lead to other sites, and never with the login.
         let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
-        let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(updates::Updates), Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone()))];
+        let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(updates::Updates), Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone(), self.tell.clone()))];
         if let Some(s) = sight { parts.push(s) }
         let mouths = self.mouths.clone();
-        let contents: Arc<Mutex<String>> = Arc::default();
-        let pages = self.pages(poe2, client, contents.clone(), &parts, move |words| if let Some(m) = &*lock(&mouths.tools) { m.say(words) });
-        Desk { pages, contents, background, parts }
+        let load: Arc<Mutex<Option<Load>>> = Arc::default();
+        let (ask, kept) = (load.clone(), self.setup.clone());
+        let contents = move || { let ask = lock(&ask).clone(); ask.and_then(|ask| ask()).unwrap_or_else(|| kept.settings().to_string()) };
+        let pages = self.pages(poe2, client, contents, &parts, move |words| if let Some(m) = &*lock(&mouths.tools) { m.say(words) });
+        Desk { pages, load, background, parts }
     }
-    fn pages(&self, poe2: bool, client: Option<Client>, contents: Arc<Mutex<String>>, parts: &[Arc<dyn Part>], say: impl Fn(String) + Send + Sync + 'static) -> Arc<Pages> {
+    fn pages(&self, poe2: bool, client: Option<Client>, contents: impl Fn() -> String + Send + Sync + 'static, parts: &[Arc<dyn Part>], say: impl Fn(String) + Send + Sync + 'static) -> Arc<Pages> {
         let (setup, prefs) = (self.setup.clone(), self.setup.clone());
         let config = move || {
-            json!({ "version": updates::version(), "updater": updates::state(), "contents": *lock(&contents), "configNotice": setup.notice() })
+            json!({ "version": updates::version(), "updater": updates::state(), "contents": contents(), "configNotice": setup.notice() })
         };
         let pages = Pages::new(woke_pages::Options {
             page: paths::page(), kept: paths::kept(), poe2, version: updates::version(), http: client, desk: Arc::new(woke_pages::desk::Windows),
@@ -283,12 +307,14 @@ impl Host {
     }
 
     /// The tools' page: what it's served with, and who hears it. `key` opens and closes the overlay.
-    pub fn serve(&self, settings: &Value, key: Option<&str>) -> (Arc<Pages>, Own) {
+    pub fn serve(&self, key: Option<&str>) -> (Arc<Pages>, Own) {
         let desk = self.desk();
         crate::performance::mark("overlay page requested");
-        *lock(&desk.contents) = settings.to_string();
         (desk.pages.clone(), self.own(&desk.pages, key))
     }
+    /// Every load of the tools' page starts with what `load` says: a reload must
+    /// not bring back the settings from its first start.
+    pub fn serves(&self, load: impl Fn() -> Option<String> + Send + Sync + 'static) { *lock(&self.desk().load) = Some(Arc::new(load)) }
     /// A native window wrote a file the pages keep too.
     pub fn doc_changed(&self, collection: &Value, key: &Value) {
         self.mouths.say(&woke_pages::event("MAIN->CLIENT::woke-event", json!({ "topic": "doc-changed", "data": { "collection": collection, "key": key } })));
@@ -299,11 +325,11 @@ impl Host {
     pub fn open_setup(self: &Arc<Self>) -> bool {
         let mut window = lock(&self.window);
         if let Some(w) = &*window { w.focus(); return false }
-        let desk = self.desk();
-        let contents = self.setup.settings().to_string();
+        let kept = self.setup.clone();
         let mouths = self.mouths.clone();
         let poe2 = lock(&self.playing).poe2;
-        let pages = self.pages(poe2, None, Arc::new(Mutex::new(contents)), &desk.parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
+        let parts: [Arc<dyn Part>; 1] = [Arc::new(Present(Arc::downgrade(self)))];
+        let pages = self.pages(poe2, None, move || kept.settings().to_string(), &parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
         let options = Options {
             title: "Woke PoE Trade · Setup".into(), url: format!("{}/index.html#setup", woke_pages::SITE), place: Place::Window { w: SETUP.0, h: SETUP.1 },
             data: paths::kept().join("tools"), new_windows_here: false, login: None, own: Some(self.own(&pages, None)),
