@@ -112,6 +112,13 @@ Microsoft signed it, and runs it for this user. The app can ask again:
   or in Wine: setup, crashes of each kind, update, back, a version that can't
   start, killing it in a download, setup over a running app, removing. Only the
   test app's id and folders; it says PASS or FAIL for each step.
+- `packaging/one.sh` puts that round and two versions of the real test build into one
+  folder with `test-installer.exe`: one command on Windows for the installer, updates,
+  previous version and start with Windows, both games. It looks first whether every
+  build in it is the locked test build, runs `check.ps1` before and after, takes
+  everything away again (a second copy of it does when it is stopped), and writes
+  `out/test/<when>/summary.md` and `results.json`. What it couldn't do is "not run".
+  With `WOKE_NO_WINDOW=1` the test build runs without what it draws, for Wine.
 - By hand with the real app: `packaging/build.sh`, and `packaging/serve.py` as the release page.
 
 ## After the merge

@@ -54,11 +54,55 @@ fn in_job(id: u32) -> bool {
     let Some(job) = JOB.get() else { return false };
     let mut is = BOOL(0);
     // SAFETY: a handle of our own, closed again; the job's stays open.
-    unsafe { if let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id) { let _ = IsProcessInJob(p, Some(HANDLE(*job as _)), &mut is); let _ = CloseHandle(p); } }
+    unsafe { if let Ok(p) = OpenProcess(PROCESS_QUERY_INFORMATION, false, id) { let _ = IsProcessInJob(p, Some(HANDLE(*job as _)), &mut is); let _ = CloseHandle(p); } }
     is.as_bool()
 }
 /// Started by this test, or below the test app's folder, which wasn't there before, or beside this program.
-fn ours(id: u32) -> bool { in_job(id) || path_of(id).is_some_and(|p| below(&p, &woke_made_up::pc().unwrap().program) || below(&p, &here())) }
+fn ours(id: u32) -> bool {
+    in_job(id) || path_of(id).is_some_and(|p| {
+        let here = here();
+        // Not all that lies beside it: the folder may be one with other programs in it.
+        below(&p, &woke_made_up::pc().unwrap().program) || ["small", "real", r"out\test"].iter().any(|d| below(&p, &here.join(d))) || low(&p) == low(&here.join(STAND_IN))
+    })
+}
+fn end(id: u32) {
+    // SAFETY: a handle of our own, closed again.
+    unsafe { if let Ok(p) = OpenProcess(PROCESS_TERMINATE, false, id) { let _ = TerminateProcess(p, 1); let _ = CloseHandle(p); } }
+}
+/// Runs a program to its end, or to that many seconds: then everything this test started is ended.
+/// None: it had to be, or it didn't start.
+pub fn run(mut c: Command, secs: u64, mut line: impl FnMut(&str)) -> Option<i32> {
+    use std::io::BufRead;
+    let t = Instant::now();
+    let mut child = c.stdin(Stdio::null()).stdout(Stdio::piped()).spawn().map_err(|e| report::say(&format!("{:?} didn't start: {e}", c.get_program()))).ok()?;
+    let out = child.stdout.take()?;
+    let (tell, lines) = std::sync::mpsc::channel();
+    // What it opened may hold its output long after it is gone, so its end isn't waited for there.
+    std::thread::spawn(move || for l in std::io::BufReader::new(out).split(b'\n').map_while(Result::ok) { if tell.send(String::from_utf8_lossy(&l).trim_end().to_string()).is_err() { return } });
+    let mut ended = None;
+    loop {
+        wait_if_over();
+        match lines.recv_timeout(Duration::from_millis(300)) {
+            Ok(l) => { line(&l); continue }
+            Err(_) if ended.is_some() => return ended,
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => std::thread::sleep(Duration::from_millis(100)),
+            Err(_) => {}
+        }
+        if let Ok(Some(s)) = child.try_wait() { ended = Some(s.code().unwrap_or(-1)) }
+        if ended.is_none() && t.elapsed() > Duration::from_secs(secs) {
+            report::say(&format!("It took longer than {} minutes, so it was ended.", secs / 60));
+            for (id, _) in win::running().unwrap_or_default() { if id != std::process::id() && ours(id) { end(id) } }
+            let _ = child.wait();
+            return None
+        }
+    }
+}
+/// The PC and its screen stay on for as long as this program runs.
+pub fn stay_awake() {
+    use windows::Win32::System::Power::*;
+    // SAFETY: for this thread, which is there to the end.
+    unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED); }
+}
 pub fn runs(id: u32) -> bool { win::running().is_none_or(|all| all.iter().any(|p| p.0 == id)) }
 
 /// Why the test mustn't run now: the rules of tools/test/safe.mjs.
@@ -68,7 +112,7 @@ pub fn busy(first: bool) -> Option<String> {
         let n = name.to_lowercase();
         if *id == std::process::id() || ours(*id) { continue }
         if n.starts_with("pathofexile") { return Some(format!("Path of Exile is running ({name}). Close it first.")) }
-        if n.starts_with("woke poe trade") || n.starts_with("woke native") || n == "woke-app.exe" || n == "woke-start.exe" { return Some(format!("a Woke app is running ({name}). Quit it first: right-click its icon by the clock.")) }
+        if n.starts_with("woke poe trade") || n.starts_with("woke native") || n == "woke-app.exe" || n == "woke-start.exe" { return Some(format!("a Woke app is running ({}). Quit it first: right-click its icon by the clock.", path_of(*id).map_or(name.clone(), |p| p.display().to_string()))) }
         // Today's app from a checkout. One that doesn't say where it is may be it.
         if n == "electron.exe" && path_of(*id).is_none_or(|p| low(&p).contains("woke")) { return Some("today's app may be running from a checkout (electron.exe). Quit it first.".into()) }
         // Windows 11 keeps this one at the lock screen only.
@@ -88,6 +132,9 @@ pub fn wait_if_over() { while OVER.load(Relaxed) && !ENDS.get() { std::thread::s
 pub fn watch() {
     std::thread::spawn(|| loop {
         std::thread::sleep(Duration::from_secs(1));
+        // One that is just ending can't be asked whose it is: only one that is there twice counts.
+        if busy(false).is_none() { continue }
+        std::thread::sleep(Duration::from_secs(2));
         if let Some(why) = busy(false) { over(Some(&why)) }
     });
 }
@@ -113,8 +160,10 @@ pub fn over(stopped: Option<&str>) -> ! {
 pub fn keep_together(results: &Path) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
-    // On its own, so that closing the window it was started from doesn't end it too.
-    Command::new(me).args(["--cleaner", &std::process::id().to_string()]).arg(results).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(DETACHED_PROCESS.0 | CREATE_NEW_PROCESS_GROUP.0).spawn().map_err(|e| format!("the copy that cleans up didn't start: {e}"))?;
+    // Started by one that is gone at once, and outside of any job this one is in where that may be:
+    // ending this program with all it started doesn't end that copy.
+    let go = |flags: u32| Command::new(&me).args(["--cleaner-first", &std::process::id().to_string()]).arg(results).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(ALONE | flags).status();
+    go(CREATE_BREAKAWAY_FROM_JOB.0).or_else(|_| go(0)).map_err(|e| format!("the copy that cleans up didn't start: {e}"))?;
     let there = (0..100).any(|_| {
         std::thread::sleep(Duration::from_millis(100));
         // SAFETY: only looks.
@@ -131,6 +180,13 @@ pub fn keep_together(results: &Path) -> Result<(), String> {
         let _ = JOB.set(job.0 as usize);
         Ok(())
     }
+}
+/// Closing the window it was started from doesn't end it.
+const ALONE: u32 = DETACHED_PROCESS.0 | CREATE_NEW_PROCESS_GROUP.0;
+pub fn cleaner_first(of: &str, results: &str) {
+    use std::os::windows::process::CommandExt;
+    let Ok(me) = std::env::current_exe() else { return };
+    let _ = Command::new(me).args(["--cleaner", of, results]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(ALONE).spawn();
 }
 /// The second copy.
 pub fn cleaner(of: u32, results: &Path) {
@@ -165,6 +221,7 @@ pub fn left() -> Vec<String> {
     use windows::Win32::System::Registry::HKEY_CURRENT_USER;
     let (pc, who) = (woke_made_up::pc().unwrap(), who());
     let mut all: Vec<String> = [&pc.program, &pc.data, &pc.root].into_iter().filter(|d| std::fs::symlink_metadata(d).is_ok()).map(|d| d.display().to_string()).collect();
+    all.extend(temps().iter().map(|t| t.display().to_string()));
     all.extend(win::place::links(&who).into_iter().filter(|l| l.exists()).map(|l| l.display().to_string()));
     for (key, name) in [(r"Software\Microsoft\Windows\CurrentVersion\Run".to_string(), who.id.as_str()), (format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{}", who.id), "DisplayName")] {
         if win::place::text(HKEY_CURRENT_USER, &key, name).is_some() { all.push(format!(r"HKEY_CURRENT_USER\{key}, {name}")) }
@@ -179,19 +236,22 @@ pub fn clean() -> Vec<String> {
     for _ in 0..20 {
         for (id, name) in win::running().unwrap_or_default() {
             if id == std::process::id() || name.eq_ignore_ascii_case("test-installer.exe") || !ours(id) { continue }
-            // SAFETY: a handle of our own, closed again.
-            unsafe { if let Ok(p) = OpenProcess(PROCESS_TERMINATE, false, id) { let _ = TerminateProcess(p, 1); let _ = CloseHandle(p); } }
+            end(id);
         }
         win::place::leave(&who, &pc.program);
         // A link in there is removed itself, and never what it leads to.
         for d in [&pc.program, &pc.data, &pc.root] { if std::fs::symlink_metadata(d).is_ok() && std::fs::remove_dir_all(d).is_err() { let _ = std::fs::remove_dir(d); } }
         let _ = std::fs::remove_file(here().join(STAND_IN));
-        if left().is_empty() { break }
+        for t in temps() { let _ = std::fs::remove_dir_all(t); }
+        // Twice: a program that was just ending may have written once more.
+        if left().is_empty() { std::thread::sleep(Duration::from_secs(1)); if left().is_empty() { break } }
         // Microsoft's web view lets go of its files a moment after the app.
         std::thread::sleep(Duration::from_millis(700));
     }
     left()
 }
+/// Each run's own folder for passing files: setup unpacks there.
+fn temps() -> Vec<PathBuf> { std::fs::read_dir(here().join("out").join("test")).into_iter().flatten().flatten().map(|e| e.path().join("temp")).filter(|t| t.exists()).collect() }
 /// What the app wrote down, before its folder goes.
 fn keep(logs: &Path) {
     let pc = woke_made_up::pc().unwrap();
@@ -282,7 +342,6 @@ pub fn stand_in(title: &str) {
     }
     // SAFETY: a plain window of this thread's own.
     unsafe {
-        let _ = SetProcessDpiAwarenessContext();
         let class = w!("woke-stand-in");
         RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(words), lpszClassName: class, hbrBackground: CreateSolidBrush(COLORREF(0x00403020)), hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(), ..Default::default() });
         let (x, y) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
@@ -292,11 +351,11 @@ pub fn stand_in(title: &str) {
         while GetMessageW(&mut m, None, 0, 0).as_bool() { let _ = TranslateMessage(&m); DispatchMessageW(&m); }
     }
 }
-#[allow(non_snake_case)]
-fn SetProcessDpiAwarenessContext() -> bool {
+/// Sizes in the screen's own dots, on a display with larger text too.
+pub fn real_dots() {
     use windows::Win32::UI::HiDpi::*;
     // SAFETY: for the whole program, before its first window.
-    unsafe { windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2).is_ok() }
+    let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
 }
 
 // ---------- Pictures ----------
@@ -375,6 +434,28 @@ pub fn picture_of(window: isize, name: &str) -> Result<String, String> {
     // 2: also what the graphics card drew.
     picture(r.right - r.left, r.bottom - r.top, name, |dc, _| unsafe { PrintWindow(h, dc, PRINT_WINDOW_FLAGS(2)).as_bool() })
 }
+/// A window of another program over the stand-in: it would be in the picture. One that lets every
+/// click through (a graphics driver's own overlay) is there all the time, and as good as always empty.
+fn over_it(h: HWND) -> Option<String> {
+    use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+    // SAFETY: only looks; a window that is gone gives nothing.
+    unsafe {
+        let mut place = RECT::default();
+        GetWindowRect(h, &mut place).ok()?;
+        let mut at = h;
+        while let Ok(w) = GetWindow(at, GW_HWNDPREV) {
+            at = w;
+            let (mut r, mut both, mut hidden, mut id, mut t) = (RECT::default(), RECT::default(), 0u32, 0, [0u16; 80]);
+            let _ = DwmGetWindowAttribute(w, DWMWA_CLOAKED, (&raw mut hidden).cast(), 4);
+            let through = GetWindowLongPtrW(w, GWL_EXSTYLE) as u32 & (WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0) == WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0;
+            GetWindowThreadProcessId(w, Some(&mut id));
+            if !IsWindowVisible(w).as_bool() || hidden != 0 || through || GetWindowRect(w, &mut r).is_err() || !IntersectRect(&mut both, &r, &place).as_bool() || ours(id) { continue }
+            let n = GetWindowTextW(w, &mut t) as usize;
+            return Some(format!("a window of another program lay over it ({})", path_of(id).and_then(|p| Some(p.file_name()?.to_string_lossy().into_owned())).unwrap_or_else(|| String::from_utf16_lossy(&t[..n]))));
+        }
+        None
+    }
+}
 /// Opens the overlay over the stand-in, takes a picture of the stand-in's place on the screen,
 /// and closes it again. Only while the stand-in or the test app is in front: never a key into
 /// another program, nor a picture of one.
@@ -397,7 +478,10 @@ pub fn over_the_game(game: &StandIn, name: &str) -> Result<String, String> {
     let mut r = RECT::default();
     // SAFETY: as above.
     unsafe { GetWindowRect(HWND(h as _), &mut r) }.map_err(|e| e.message())?;
-    let got = if good() { picture(r.right - r.left, r.bottom - r.top, name, |dc, screen| unsafe { BitBlt(dc, 0, 0, r.right - r.left, r.bottom - r.top, Some(screen), r.left, r.top, SRCCOPY).is_ok() }) } else { Err("another window came in front".into()) };
+    let clear = over_it(HWND(h as _));
+    let got = if let Some(w) = &clear { Err(w.clone()) } else if good() { picture(r.right - r.left, r.bottom - r.top, name, |dc, screen| unsafe { BitBlt(dc, 0, 0, r.right - r.left, r.bottom - r.top, Some(screen), r.left, r.top, SRCCOPY).is_ok() }) } else { Err("another window came in front".into()) };
+    // One that came during it is in it.
+    let got = match (over_it(HWND(h as _)), got) { (Some(w), Ok(f)) => { let _ = std::fs::remove_file(report::dir().join("pictures").join(f)); Err(w) } (_, g) => g };
     press()?;
     got
 }

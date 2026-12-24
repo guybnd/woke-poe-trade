@@ -7,6 +7,8 @@
 //!
 //! `test-installer.exe --clean` takes away what a run left that Windows itself cut off.
 //!
+//! `--only-real` leaves the stand-in app's round out: its checks are "not run" then.
+//!
 //! The results are in `out/test/<when>`, in the form of spike/native/tools/test.
 #[cfg(not(windows))]
 fn main() { eprintln!("Only on Windows") }
@@ -44,7 +46,7 @@ mod it {
     const LOOKS_AGAIN: u64 = 75;
 
     /// What a whole run checks with the real app. One of these that never came is "not run".
-    pub const PLAN: [(Part, u8, &str); 24] = [
+    pub const PLAN: [(Part, u8, &str); 26] = [
         (Installer, 0, "the build is the locked test build"),
         (Installer, 0, "setup installs 1.0.10 and opens it"),
         (Installer, 0, "every folder it uses is the test build's own"),
@@ -69,6 +71,8 @@ mod it {
         (Installer, 0, "every step with the stand-in app was done"),
         (Installer, 0, "nothing of the test is left on this PC"),
         (Installer, 0, "nothing else changed: settings, sign-in, today's app, both games' filters"),
+        (Installer, 1, "a link from its PoE 1 folder to another folder: it doesn't start, and nothing is written there"),
+        (Installer, 2, "a link from its PoE 2 folder to another folder: it doesn't start, and nothing is written there"),
     ];
     const LOCKED: usize = 0;
 
@@ -79,10 +83,12 @@ mod it {
         // Said in our own words instead of a box nobody may be there to close.
         // SAFETY: the first line of `main`: there is no other thread yet.
         unsafe { std::env::set_var("WOKE_NO_BOX", "1") }
+        pc::real_dots();
         let args: Vec<String> = std::env::args().skip(1).collect();
         let arg = |n: usize| args.get(n).map(String::as_str).unwrap_or("");
         match arg(0) {
             "--stand-in" => return pc::stand_in(arg(1)),
+            "--cleaner-first" => return pc::cleaner_first(arg(1), arg(2)),
             "--cleaner" => return pc::cleaner(arg(1).parse().unwrap_or(0), Path::new(arg(2))),
             "--clean" => {
                 if !woke_made_up::TEST { return println!("This isn't the test program for the test build.") }
@@ -90,7 +96,7 @@ mod it {
                 let left = pc::clean();
                 return if left.is_empty() { println!("Nothing of the test app is left on this PC.") } else { println!("Still there:\n{}", left.join("\n")) };
             }
-            "" => {}
+            "" | "--only-real" => {}
             other => return println!("What is {other}? Start it without anything after its name."),
         }
         let here = std::env::current_exe().unwrap().parent().unwrap().to_path_buf();
@@ -103,21 +109,28 @@ mod it {
         woke_made_up::no_links();
         if let Err(e) = std::net::TcpListener::bind("127.0.0.1:8765") { refuse(&format!("the feed's place on this PC (port 8765) is in use: {e}")) }
         report::begin(&here);
+        pc::stay_awake();
+        // What setup unpacks goes with the rest, also when it is cut off.
+        let temp = report::dir().join("temp");
+        let _ = std::fs::create_dir_all(&temp);
+        // SAFETY: there is no other thread yet.
+        for name in ["TEMP", "TMP"] { unsafe { std::env::set_var(name, &temp) } }
         println!("Looking whether these are the locked test builds");
         if let Err(e) = locked(&here) {
             check(PLAN[LOCKED].0, 0, PLAN[LOCKED].2, false, &e);
+            let _ = std::fs::remove_dir_all(&temp);
             report::end(Some(&format!("REFUSED before anything was installed: {e}")));
             std::process::exit(2)
         }
         check(PLAN[LOCKED].0, 0, PLAN[LOCKED].2, true, woke_made_up::MARK);
 
         // From here on something may be left: the second copy sees to it when this one ends early.
-        if let Err(e) = pc::keep_together(&report::dir()) { report::end(Some(&format!("REFUSED before anything was installed: {e}"))); std::process::exit(2) }
+        if let Err(e) = pc::keep_together(&report::dir()) { let _ = std::fs::remove_dir_all(&temp); report::end(Some(&format!("REFUSED before anything was installed: {e}"))); std::process::exit(2) }
         pc::watch();
         let before = before_after(&here, "before");
         if let Some(why) = before.as_ref().ok().and_then(|t| t.lines().find(|l| l.starts_with("STOP"))) { pc::over(Some(why)) }
 
-        small(&here);
+        if arg(0) != "--only-real" { small(&here) }
         real(&here);
         stage("Taking everything away again");
         pc::keep_logs();
@@ -168,10 +181,17 @@ mod it {
         stage(&format!("Writing down what is on this PC {when} the test: settings, sign-in, today's app, both games"));
         let logs = report::dir().join("logs");
         std::fs::copy(here.join("check.ps1"), logs.join("check.ps1")).map_err(|e| format!("check.ps1: {e}"))?;
-        let out = Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]).arg(logs.join("check.ps1")).arg(when).stdin(Stdio::null()).output().map_err(|e| format!("PowerShell didn't start: {e}"))?;
-        let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-        let _ = std::fs::write(logs.join(format!("check-{when}.log")), &text);
-        if out.status.success() && logs.join(format!("{when}.txt")).is_file() { Ok(text) } else { Err(format!("check.ps1 {when} didn't end well, see logs/check-{when}.log")) }
+        let (log, bad) = (logs.join(format!("check-{when}.log")), logs.join(format!("check-{when}-errors.log")));
+        let mut c = Command::new("powershell.exe");
+        // PowerShell 7's own modules, when this was started from there, don't work in Windows' one.
+        c.env_remove("PSModulePath").env("TEMP", &logs).env("TMP", &logs);
+        c.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]).arg(logs.join("check.ps1")).arg(when).stderr(std::fs::File::create(&bad).map_err(|e| e.to_string())?);
+        let mut text = String::new();
+        let ended = pc::run(c, 900, |l| { text += l; text.push('\n') });
+        let _ = std::fs::write(&log, &text);
+        // Something that couldn't be read is missing from both lists: they would look the same.
+        if std::fs::metadata(&bad).is_ok_and(|m| m.len() > 0) { text += "NOT DONE\n" } else { let _ = std::fs::remove_file(&bad); }
+        if ended == Some(0) && logs.join(format!("{when}.txt")).is_file() { Ok(text) } else { Err(format!("check.ps1 {when} didn't end well, see logs/check-{when}.log")) }
     }
     fn same(here: &Path, before: &Result<String, String>) {
         let name = PLAN[23].2;
@@ -181,8 +201,8 @@ mod it {
             (Ok(b), Ok(a)) => {
                 let lines = a.lines().filter(|l| l.contains(" lines in ")).collect::<String>();
                 if a.contains("CHANGED:") { check(Installer, 0, name, false, "see logs/check-after.log") }
-                else if a.contains("SAME: nothing outside the test app changed") && !b.contains("NOT DONE") { check(Installer, 0, name, true, &lines) }
-                else { not_run(Installer, 0, name, "some files were in use, so they couldn't be compared; the others are the same. See logs/check-after.log") }
+                else if a.contains("SAME: nothing outside the test app changed") && !b.contains("NOT DONE") && !a.contains("NOT DONE") { check(Installer, 0, name, true, &lines) }
+                else { not_run(Installer, 0, name, "some files couldn't be read, so they couldn't be compared; the others are the same. See logs/check-after.log and check-after-errors.log") }
             }
         }
     }
@@ -191,27 +211,22 @@ mod it {
 
     fn small(here: &Path) {
         stage("The updater's own tests");
-        let run = |name: &str, args: &[&str], line: &mut dyn FnMut(&str)| -> Option<i32> {
-            use std::io::{BufRead, Write};
+        let run = |name: &str, args: &[&str], secs: u64, line: &mut dyn FnMut(&str)| -> Option<i32> {
+            use std::io::Write;
             let mut log = std::fs::File::create(report::dir().join("logs").join(format!("{name}.log"))).ok()?;
-            let err = log.try_clone().ok()?;
             let dir = here.join("small");
-            let mut c = Command::new(dir.join(format!("{name}.exe"))).args(args).current_dir(&dir).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(err).spawn().map_err(|e| say(&format!("{name}: {e}"))).ok()?;
-            for l in std::io::BufReader::new(c.stdout.take()?).split(b'\n').map_while(Result::ok) {
-                let l = String::from_utf8_lossy(&l).trim_end().to_string();
-                let _ = writeln!(log, "{l}");
-                line(&l);
-            }
-            code(c.wait())
+            let mut c = Command::new(dir.join(format!("{name}.exe")));
+            c.args(args).current_dir(&dir).stderr(log.try_clone().ok()?);
+            pc::run(c, secs, |l| { let _ = writeln!(log, "{l}"); line(l) })
         };
         let mut last = String::new();
-        let ended = run("updates-test", &[], &mut |l| if l.starts_with("test result:") { last = l.into() });
+        let ended = run("updates-test", &[], 300, &mut |l| if l.starts_with("test result:") { last = l.into() });
         let name = "the updater's own tests";
         if last.is_empty() { not_run(Updates, 0, name, "they gave no result, see logs/updates-test.log") } else { check(Updates, 0, name, ended == Some(0) && last.contains(" 0 failed"), &last) }
 
         stage("Every step with the small stand-in app (about 5 minutes)");
         let (mut part, mut done) = (Installer, 0);
-        let ended = run("try-all", &["."], &mut |l| {
+        let ended = run("try-all", &["."], 1200, &mut |l| {
             if let Some(p) = l.strip_prefix("PART ") { part = Part::named(p).unwrap_or(part) }
             if let Some(w) = l.strip_prefix("PASS ") { done += 1; check(part, 0, &format!("stand-in app: {w}"), true, "") }
             if let Some(w) = l.strip_prefix("FAIL ") { check(part, 0, &format!("stand-in app: {w}"), false, "see logs/try-all.log") }
@@ -223,6 +238,7 @@ mod it {
         // The real app starts on a clean PC, whatever that round left.
         let left = pc::clean();
         if !left.is_empty() { pc::over(Some(&format!("the stand-in app's round left something that can't be removed: {}", left.join(", ")))) }
+        let _ = std::fs::create_dir_all(report::dir().join("temp"));
     }
 
     // ---------- The real app's round ----------
@@ -238,6 +254,12 @@ mod it {
         let w = all["widgets"].as_array()?.iter().find(|w| w["wmType"] == "woke-loot-filter")?;
         let own = if game == 2 { "poe2" } else { "poe1" };
         (if w["fieldsGame"].as_str().unwrap_or("poe1") == own { w } else { &w["byGame"][own] })["fallbackAreaLevel"].as_u64()
+    }
+
+    /// The last line in its log on whether an update may go in.
+    fn verdict(data: &Path) -> Option<String> {
+        let text = String::from_utf8_lossy(&std::fs::read(data.join("native-log.txt")).ok()?).into_owned();
+        text.lines().rev().find(|l| l.contains("[Updater]") && l.contains("waiting")).map(String::from)
     }
 
     fn steps(here: &Path) -> Got {
@@ -305,7 +327,9 @@ mod it {
             if game == 1 { drop(stand_in.replace(StandIn::open(here, 1)?)); }
             say(&format!("  {LOOKS_AGAIN} seconds with the stand-in for PoE {game} open: it must not restart"));
             let moved = until(LOOKS_AGAIN, || app.up().last().is_some_and(|u| u.1 != id) || !pc::runs(id));
-            check(plan.0, game, plan.2, !moved && had == OLD, &format!("the same program after {LOOKS_AGAIN} s: {}; {}", !moved, state()));
+            // Not only that it waits, but that it waits for the game: just after one closes it waits too.
+            let sees = verdict(&data).is_some_and(|l| l.contains("is running, waiting for it to close"));
+            check(plan.0, game, plan.2, !moved && had == OLD && sees, &format!("the same program after {LOOKS_AGAIN} s: {}; its log: {}", !moved, verdict(&data).unwrap_or_default()));
             if moved { return Err("it restarted by itself".into()) }
         }
         app.ask(json!({ "op": "restart-now" }), 5);
@@ -357,15 +381,39 @@ mod it {
         let off = until(10, || run_entry().is_none());
         check(PLAN[19].0, 0, PLAN[19].2, on && off, "");
 
+        // ---------- A link out of its folders ----------
+        stage("A link out of the test build's folders");
+        let closed = win::stop(&who.id).is_some();
+        for (game, folder) in [(1u8, "Path of Exile"), (2, "Path of Exile 2")] {
+            let plan = &PLAN[23 + game as usize];
+            let to = report::dir().join(format!("elsewhere-{game}"));
+            let link = folders.documents.join("My Games").join(folder).join("led");
+            let _ = std::fs::create_dir_all(&to);
+            // Needs no rights, unlike a link of the other kind.
+            let made = Command::new("cmd.exe").args(["/c", "mklink", "/J"]).arg(&link).arg(&to).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success()) && std::fs::symlink_metadata(&link).is_ok_and(|m| m.file_type().is_symlink());
+            if !made || !closed { let _ = std::fs::remove_dir(&link); not_run(plan.0, game, plan.2, if closed { "no such link could be made here" } else { "the app didn't close" }); continue }
+            let mut c = Command::new(root.version(v(OLD)).join("woke-app.exe")).arg("--try-folders").stderr(Stdio::null()).spawn().map_err(|e| e.to_string())?;
+            let ended = until(60, || c.try_wait().is_ok_and(|e| e.is_some()));
+            if !ended { let _ = c.kill(); }
+            let got = code(c.wait());
+            let empty = std::fs::read_dir(&to).is_ok_and(|mut d| d.next().is_none());
+            // The link alone, never what it leads to.
+            let _ = std::fs::remove_dir(&link);
+            check(plan.0, game, plan.2, got == Some(woke_made_up::STOPPED) && empty, &format!("it ended with {got:?}, the other folder is empty: {empty}"));
+        }
+        let times = app.up().len();
+        let _ = Command::new(&starter).spawn();
+        let runs = until(60, || app.up().len() > times);
+
         // ---------- Out ----------
         stage("Removing it while it runs");
         pc::keep_logs();
         let links = win::place::links(&who);
-        let un = Command::new(root.0.join("Uninstall.exe")).arg("/S").status().is_ok();
+        let un = Command::new(root.0.join("Uninstall.exe")).arg("/S").spawn().is_ok();
         let gone = until(60, || !root.0.exists());
         let entries = entry("DisplayName").is_none() && run_entry().is_none();
         let clean = links.iter().all(|l| !l.exists());
-        check(PLAN[20].0, 0, PLAN[20].2, un && gone && entries && clean, &format!("folder gone {gone}, entries gone {entries}, shortcuts gone {clean}"));
+        check(PLAN[20].0, 0, PLAN[20].2, runs && un && gone && entries && clean, &format!("it ran {runs}, folder gone {gone}, entries gone {entries}, shortcuts gone {clean}"));
         for (game, to) in LEVELS { let is = level(&data, game); check(Installer, game, &format!("the player's PoE {game} settings stay when it is removed"), is == Some(to), &format!("{is:?}")) }
         Ok(())
     }
@@ -374,12 +422,13 @@ mod it {
     fn shared(root: &Root) -> Result<(bool, String), String> {
         let (a, b) = (root.version(v(OLD)), root.version(v(NEW)));
         let (old, new) = (Manifest::at(&a)?, Manifest::at(&b)?);
-        let (mut both, mut one) = (0, vec![]);
+        let (mut both, mut one, mut size) = (0, vec![], 0);
         for f in &new.files {
-            if f.size == 0 || !old.files.iter().any(|o| o.sha256 == f.sha256) { continue }
-            if pc::names_of(&b.join(&f.path))? >= 2 { both += 1 } else { one.push(f.path.clone()) }
+            // Programs are always copies: Windows doesn't let go of any name of one that runs.
+            if f.size == 0 || f.path.ends_with(".exe") || f.path.ends_with(".dll") || !old.files.iter().any(|o| o.sha256 == f.sha256) { continue }
+            if pc::names_of(&b.join(&f.path))? >= 2 { both += 1; size += f.size } else { one.push(f.path.clone()) }
         }
         let own = pc::names_of(&b.join(&new.exe))?;
-        Ok((both > 0 && one.is_empty() && own == 1, format!("{both} files shared, {} not; {} has {own} name", one.len(), new.exe)))
+        Ok((both > 0 && one.is_empty() && own == 1, format!("{both} files shared, {:.1} MB; {} copied {:?}; {} has {own} name", size as f64 / 1e6, one.len(), one.iter().take(5).collect::<Vec<_>>(), new.exe)))
     }
 }
