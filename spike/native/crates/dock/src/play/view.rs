@@ -107,6 +107,8 @@ pub struct Play {
     row: Rc<Cell<Bounds<Pixels>>>,
     /// The width the row is centred for.
     middle: f32,
+    /// The row was just drawn before its place was known.
+    unseen: bool,
     /// How much bigger than usual all of this is drawn (Settings, Look).
     zoom: f32,
     icons: Rc<RefCell<HashMap<Id, Bounds<Pixels>>>>,
@@ -143,7 +145,7 @@ impl Play {
     /// `offset`: this PC's minutes from UTC.
     pub fn new(settings: Shared, offset: f64, cx: &mut Context<Self>) -> Play {
         let mut p = Play {
-            core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
+            core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., unseen: false, zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
             areas: Rc::default(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
@@ -284,6 +286,8 @@ impl Play {
         self.settle(screen, cx);
         let mut again = false;
         if (!self.core.busy() || self.middle == 0.) && self.middle != wide { self.middle = wide; again = true }
+        // Drawn unseen, before its place was known: a row back at its old width too.
+        if std::mem::take(&mut self.unseen) && wide > 0. { again = true }
         let now = if self.core.wanted() { self.areas.borrow().clone() } else { vec![] };
         if now != self.sent && !again { self.sent = now.clone(); cx.emit(PlayEvent::Areas(now)) }
         if again { cx.notify() }
@@ -520,6 +524,7 @@ impl Play {
         if ids.is_empty() && (!active || self.core.blocked) { self.row.set(Bounds::default()); return None }
         self.icons.borrow_mut().retain(|id, _| ids.contains(id));
         let size = self.row.get().size;
+        self.unseen = size.width == px(0.);
         let (x, y) = row::spot(place, (size.width.into(), size.height.into()), self.middle, (screen.width.into(), screen.height.into()));
         // Always takes its room, so the icons don't move when the overlay opens.
         let grip = div().id("row-grip").flex_none().flex().items_center().justify_center().map(|d| if place.vertical { d.w(px(30.)).h(px(16.)) } else { d.w(px(16.)).h(px(30.)) }).when(active, |d| d
@@ -642,4 +647,33 @@ impl Render for Play {
             // Drawn after all of it was laid out.
             .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(screen, cx)); })).absolute().size_0())
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::TestAppContext;
+    use serde_json::json;
+    use std::prelude::v1::test;
+    use woke_settings::{Book, Game, Settings};
+
+    fn comes_back(game: Game, cx: &mut TestAppContext) {
+        let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
+        let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
+        let wrong = |text: Option<&str>, cx: &mut gpui::VisualTestContext| {
+            play.update(cx, |p, cx| { p.state(true, false, false, cx); p.tell("toolkit", "problem", &json!({ "key": "client-log", "text": text }), cx) });
+            cx.run_until_parked();
+            play.read_with(cx, |p, _| (p.row.get().size.width > px(0.), p.unseen))
+        };
+        for _ in 0..3 {
+            assert_eq!(wrong(Some("Not found"), cx), (true, false), "{game:?}: its icon is drawn, and seen");
+            // It went with the mouse still on it.
+            play.update(cx, |p, cx| p.mouse_over(&[Spot::Icon("toolkit").number()], cx));
+            assert!(!wrong(None, cx).0);
+        }
+    }
+    #[gpui::test]
+    fn an_icon_that_comes_back_is_seen_poe1(cx: &mut TestAppContext) { comes_back(Game::Poe1, cx) }
+    #[gpui::test]
+    fn an_icon_that_comes_back_is_seen_poe2(cx: &mut TestAppContext) { comes_back(Game::Poe2, cx) }
 }
