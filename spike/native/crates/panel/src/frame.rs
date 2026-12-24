@@ -149,9 +149,10 @@ pub(crate) fn bar_button(id: &'static str, sign: char, on: bool) -> gpui::Statef
         .hover(|s| s.text_color(c(0xf0dcb2))).child(icon(sign, px(12.)))
 }
 
-/// The window round `content`. `left` follows the pin in the title bar, `right` stands before the look menu.
+/// The window round `content`. `left` follows the pin in the title bar, `right` stands before the look menu,
+/// `foot` stays under what scrolls.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option<AnyElement>, right: Vec<AnyElement>, content: Div, note: Option<SharedString>, window: &mut Window, cx: &mut Context<T>) -> Div {
+pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option<AnyElement>, right: Vec<AnyElement>, content: Div, foot: Option<AnyElement>, note: Option<SharedString>, window: &mut Window, cx: &mut Context<T>) -> Div {
     let (pinned, league) = (this.pinned(), this.league());
     let banners = banner(this.frame(), cx);
     let allowance = allowance_bar(this.frame(), cx);
@@ -175,6 +176,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
         }).absolute().top_0().left_0().size_full())
         .children(banners)
         .child(div().id("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).child(content))
+        .children(foot.map(|f| div().relative().flex_none().child(f)))
         .children(allowance)
         .child(canvas(|_, _, _| (), move |b, _, w, _| {
             if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }

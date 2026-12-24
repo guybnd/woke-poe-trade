@@ -79,7 +79,7 @@ impl Unid {
         else { format!("The only {base} unique with this influence") }
     }
     pub fn question(&self) -> String {
-        format!("You are trying to price check unidentified Unique item with base type \"{}\". Which one?", self.item.info.name)
+        format!("This {} is unidentified. Which unique is it?", self.item.info.name)
     }
 }
 

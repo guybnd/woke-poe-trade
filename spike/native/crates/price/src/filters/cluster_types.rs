@@ -1,6 +1,6 @@
 // Written from renderer/src/web/woke/cluster-type/types.ts: a type's name and what its enchant says after
 // "Added Small Passive Skills grant:", in the order today's app looks through them.
-pub(super) static TYPES: &[(&str, &[&str])] = &[
+pub(crate) static TYPES: &[(&str, &[&str])] = &[
     ("Life", &["4% increased maximum Life"]),
     ("Energy Shield", &["6% increased maximum Energy Shield"]),
     ("Mana", &["6% increased maximum Mana"]),

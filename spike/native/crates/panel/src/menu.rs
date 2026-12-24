@@ -136,6 +136,7 @@ impl Panel {
             ("list" | "take", _) => self.unid_step(what, cx),
             ("scope", _) => self.swap_scope(cx),
             ("unid-chip", _) => { if let Some(u) = &mut self.preset_mut().filters.unidentified { u.disabled = !u.disabled } self.changed(cx); self.unid_clicked(cx) }
+            ("cluster" | "cluster-key" | "cluster-take", _) => self.cluster_step(what, text, window, cx),
             ("magic-menu", _) => self.open_magic_menu(gpui::point(px(60.), px(60.)), cx),
             ("tour", _) => { self.start_tour(); cx.notify() }
             ("next", _) => self.tour_next(cx),

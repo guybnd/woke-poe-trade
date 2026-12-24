@@ -162,8 +162,8 @@ impl Panel {
             let grey = c(0x718096);
             div().flex().flex_col().px(px(6.)).py(px(8.)).border_b_1().border_color(c(0x4a5568))
                 .child(div().flex().items_center().pb(px(4.)).child(div().flex_none().w(px(20.)).when(!plain, |d| d.child(icon('\u{f071}', px(13.)).text_color(ORANGE))))
-                    .child(div().id(("unknown", i)).min_w_0().truncate().body(px(14.)).line_height(px(16.)).tooltip(tip(line.text.clone())).child(SharedString::from(line.text.clone()))))
-                .child(div().ml(px(20.)).flex().body(px(12.)).line_height(px(12.)).text_color(grey).child(format!("{} \u{2014}\u{a0}", line.kind.as_str())).child(if plain {
+                    .child(div().id(("unknown", i)).min_w_0().truncate().label(px(14.)).line_height(px(16.)).tooltip(tip(line.text.clone())).child(SharedString::from(line.text.clone()))))
+                .child(div().ml(px(20.)).flex().label(px(12.)).line_height(px(12.)).text_color(grey).child(format!("{} \u{2014}\u{a0}", line.kind.as_str())).child(if plain {
                     div().id(("no-filter", i)).tooltip(tip("The trade site has no filter for this line. It comes with the unique, so searching by its name already covers it.")).child("no trade filter").into_any_element()
                 } else { div().text_color(ORANGE).child("Not recognized modifier").into_any_element() }))
                 .into_any_element()

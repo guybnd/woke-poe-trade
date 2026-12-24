@@ -55,9 +55,10 @@ impl Render for Panel {
                     .child(head).children(chart).children(maps)
                     .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
                     .child(div().relative().pt(px(4.)).child(mods).children(mods_spot)))
-                .children(search).children(results).children(listed).children(bulk).children(self.warrant_hint()).children(self.stack_line()));
-        shell(self, &scroll, rate, right, content, note, window, cx)
-            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() || this.magic_menu.take().is_some() { cx.notify() } else if this.shut_save(cx) {} else if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.menu.take().is_some() || this.shut_picker(w, cx) { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
+                .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line()));
+        // The bar for a new price stays in view under a long list.
+        shell(self, &scroll, rate, right, content, listed, note, window, cx)
+            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() || this.magic_menu.take().is_some() || this.cluster.take().is_some() { cx.notify() } else if this.shut_save(cx) {} else if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.menu.take().is_some() || this.shut_picker(w, cx) { cx.notify() } else if !this.clear_add_line(w, cx) { cx.propagate() }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))
             .on_mouse_up(MouseButton::Right, cx.listener(|this, _, w, cx| this.drop_drag(w, cx)))

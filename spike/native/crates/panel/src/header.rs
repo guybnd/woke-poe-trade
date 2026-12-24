@@ -94,22 +94,31 @@ impl Panel {
 
         let captioned = self.preset().filters.corrupted.is_some() || self.preset().filters.rarity.is_some();
         let whole = base.as_ref().map(|b| format!("{name}\n{b}")).unwrap_or_else(|| name.to_string());
-        let title = div().id("name").flex().min_w_0().items_center().gap(px(6.)).label(px(19.)).line_height(px(24.)).text_color(self.heading_colour())
+        let cluster = self.cluster_size();
+        let title = match cluster {
+            Some(own) => div().id("cluster-title").flex().min_w_0().items_center().gap(px(6.)).label(px(19.)).line_height(px(24.)).text_color(rarity_colour(self.item.rarity)).cursor_pointer()
+                .child(div().min_w_0().truncate().child(self.cluster_title(own))).child(icon('\u{f0d7}', px(11.)).text_color(FAINT))
+                .tooltip(tip("Search a different cluster jewel: pick its size and type"))
+                .on_mouse_down(gpui::MouseButton::Left, |_, w, _| w.prevent_default())
+                .on_click(cx.listener(|this, _, w, cx| this.toggle_cluster(w, cx))),
+            None => div().id("name").flex().min_w_0().items_center().gap(px(6.)).label(px(19.)).line_height(px(24.)).text_color(self.heading_colour())
             .child(div().min_w_0().truncate().child(name))
             .when(swap.is_none(), |d| d.tooltip(tip(whole)))
             .when_some(swap, |d, own| d.cursor_pointer().child(icon('\u{f362}', px(10.)).text_color(FAINT))
                 .tooltip(tip(self.scope_help(own)))
                 .on_click(cx.listener(|this, _, _, cx| this.swap_scope(cx)))
-                .on_mouse_down(gpui::MouseButton::Right, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| this.open_magic_menu(e.position, cx))));
+                .on_mouse_down(gpui::MouseButton::Right, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| this.open_magic_menu(e.position, cx)))),
+        };
         let pin = self.magic_pin(cx);
         let facts = self.header_facts(cx);
         let switches = self.switches(cx);
         div().flex().flex_col().gap(px(8.)).pb(px(10.)).px(px(16.)).mx(px(-16.)).border_b_1().border_color(CHIP_LINE).child(div().flex().gap(px(10.))
             .child(div().flex_1().min_w_0().flex().flex_col().gap(px(6.))
-                .child(div().flex().items_center().gap(px(8.)).min_w_0().h(px(24.))
+                .child(div().relative().flex().items_center().gap(px(8.)).min_w_0().h(px(24.))
                     // The base beside it shows whole or not at all: short of room it wraps out of sight.
                     .child(div().flex().flex_wrap().gap_x(px(8.)).min_w_0().h(px(24.)).overflow_hidden().child(title.max_w_full())
                         .children(base.filter(|_| colours.is_none()).map(|b| div().flex_none().h(px(24.)).flex().items_center().whitespace_nowrap().label(px(12.)).text_color(DIM).child(b))))
+                    .children(self.cluster_drop(cx))
                     .children(pin)
                     .children(self.filter_chip.clone())
                     .children(colours.map(|c| div().flex().ml_auto().children(c))))
@@ -122,7 +131,7 @@ impl Panel {
 
     fn switches(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let f = &self.preset().filters;
-        let mut out: Vec<AnyElement> = Vec::new();
+        let mut out: Vec<AnyElement> = self.cluster_scope(cx).into_iter().collect();
         if let Some(k) = f.corrupted {
             let word = match k.search {
                 CorruptedSearch::Any => "Any",

@@ -749,6 +749,38 @@ mod header {
         }
     }
 
+    /// A cluster jewel's title picks another size and type; nothing is searched, and its own puts all back.
+    #[gpui::test]
+    fn a_cluster_title_picks_its_type(cx: &mut TestAppContext) {
+        let searches = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let n = searches.clone();
+        let site: Trade = Arc::new(move |_| { n.fetch_add(1, std::sync::atomic::Ordering::Relaxed); json(200, json!({ "id": "Q", "total": 0, "result": [] })) });
+        let mut o = open(Game::Poe1, &item(Game::Poe1, "rare-cluster-large"), site, |p, _| p, cx);
+        let title = |o: &mut Open| o.panel.read_with(o.cx, |p, _| p.cluster_title(p.cluster_size().unwrap()));
+        let body = |o: &mut Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap());
+        let shown = |o: &mut Open| o.panel.read_with(o.cx, |p, _| p.cluster.is_some());
+        let before = (title(&mut o), body(&mut o));
+        assert_eq!(before.0, "Large Cluster Jewel \u{b7} Fire Damage");
+        // Words found in no Large type go to the size that has them.
+        o.step("cluster=critical chance");
+        assert!(shown(&mut o));
+        o.step("cluster-take");
+        assert!(!shown(&mut o));
+        assert_eq!(title(&mut o), "Medium Cluster Jewel \u{b7} Critical Chance");
+        assert_eq!(body(&mut o)["query"]["type"], "Medium Cluster Jewel");
+        // Opens on what's searched now; Shift + Tab from there goes to Small.
+        o.step("cluster");
+        o.step("cluster-key=shift-tab");
+        o.step("cluster-take");
+        assert_eq!(title(&mut o), "Small Cluster Jewel \u{b7} Life");
+        o.step("cluster=fire damage");
+        for _ in 0..3 { if title(&mut o) != before.0 { o.step("cluster-key=tab"); } }
+        o.step("cluster=increased fire damage");
+        o.step("cluster-take");
+        assert_eq!((title(&mut o), body(&mut o)), before);
+        assert_eq!(searches.load(std::sync::atomic::Ordering::Relaxed), 0);
+    }
+
     fn on_base(o: &Open) -> bool { o.panel.read_with(o.cx, |p, _| p.preset().filters.search_relaxed.as_ref().unwrap().disabled) }
 
     fn magic_items_remember(game: Game, name: &str, group: &str, cx: &mut TestAppContext) {

@@ -7,6 +7,7 @@
 
 mod all;
 pub mod base;
+pub mod cluster;
 mod exclude;
 pub mod menu;
 pub mod number;
@@ -47,6 +48,7 @@ pub struct Edits {
     picked: Vec<RowId>,
     base: HashMap<&'static str, base::BaseState>,
     white: HashMap<&'static str, rarity::White>,
+    cluster: HashMap<&'static str, cluster::Own>,
 }
 
 impl Edits {
