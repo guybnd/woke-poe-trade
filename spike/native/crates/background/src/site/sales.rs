@@ -115,7 +115,7 @@ fn merge<'a>(old: &[&'a RawValue], fresh: Vec<Kept<'a>>) -> Vec<Cow<'a, str>> {
 
 fn file_text(league: &str, read_at: Option<f64>, sales: &[Cow<str>]) -> String {
     let at = read_at.map_or("null".into(), woke_net::js::num);
-    format!("{{\"version\":1,\"league\":{},\"readAt\":{at},\"sales\":[{}]}}", text(&league.into()), sales.join(","))
+    format!("{{\"version\":1,\"league\":{},\"readAt\":{at},\"sales\":[{}]}}", text(&league), sales.join(","))
 }
 
 /// A file's text with the reply's error in it.
@@ -273,7 +273,7 @@ impl Sales {
                 Ok(with_error(next, None))
             }
             Err(e) => {
-                r.site.log(&format!("warn [trade-history] couldn't save: {e}"));
+                r.site.log(&format!("warn [trade-history] couldn't save: Error: {e}"));
                 Err("Couldn't save the sales file. Try again in a moment.".into())
             }
         }

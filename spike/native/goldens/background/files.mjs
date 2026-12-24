@@ -44,6 +44,7 @@ for (const game of ['poe1', 'poe2']) {
     tally.same(`${game} ${area}: the files`, `${what}: names`, Object.keys(a), Object.keys(b))
     for (const f of Object.keys(a)) if (f in b) tally.same(`${game} ${area}: the files`, `${what}: ${f}`, a[f], b[f])
   }
+  let answers
   const ask = async (area, op, args, times = 1) => {
     const ms = [[], []]
     let got
@@ -53,6 +54,7 @@ for (const game of ['poe1', 'poe2']) {
         const r = await s.ask(op, typeof args === 'function' ? args(n) : args)
         // A path in a folder of its own.
         if (typeof r.payload.data === 'string') r.payload.data = path.relative(kept[k], r.payload.data)
+        if (r.payload.error) r.payload.error = r.payload.error.replaceAll(kept[k], '')
         got.push({ ...r.payload, id: 0 })
         ms[k].push(r.ms)
       }
@@ -60,6 +62,7 @@ for (const game of ['poe1', 'poe2']) {
     tally.same(`${game} ${area}`, `${op} ${JSON.stringify(typeof args === 'function' ? args(0) : args)?.slice(0, 200)}`, ...got)
     if (times > 1) speed.push([game, area, middle(ms[0]), middle(ms[1])])
     else if (area.startsWith('first')) speed.push([game, area, ms[0][0], ms[1][0]])
+    answers = got
     return got[0].data
   }
 
@@ -126,11 +129,20 @@ for (const game of ['poe1', 'poe2']) {
     await ask('damaged files', 'sessions-list', {})
     each(k => fs.chmodSync(path.join(k, store('woke-trades'), 'Standard.json'), 0))
     await ask('damaged files', 'trades-list', {})
-    for (const [k, s] of sides.entries()) {
-      const r = await s.ask('trades-add', { trade: trade(1) })
-      tally.same(`${game} damaged files`, `${s.name} saves nothing over a file it can't read`, false, r.payload.ok)
-      fs.chmodSync(path.join(kept[k], store('woke-trades'), 'Standard.json'), 0o644)
+    // Nothing is saved over a file that can't be read, and both say why.
+    const fails = async (why, op, args) => {
+      await ask('damaged files', op, args)
+      tally.same(`${game} damaged files`, why, false, answers[0].ok)
     }
+    const at = (k) => path.join(k, store('woke-trades'), 'Standard.json')
+    await fails('a file it may not read', 'trades-add', { trade: trade(1) })
+    each(k => fs.chmodSync(at(k), 0o644))
+    each(k => { fs.renameSync(at(k), `${at(k)}.kept`); fs.mkdirSync(at(k)) })
+    await fails('a folder where the file was', 'trades-add', { trade: trade(1) })
+    each(k => { fs.rmdirSync(at(k)); fs.renameSync(`${at(k)}.kept`, at(k)) })
+    each(k => fs.chmodSync(path.dirname(at(k)), 0o555))
+    await fails('a folder it may not write', 'trades-add', { trade: trade(1) })
+    each(k => fs.chmodSync(path.dirname(at(k)), 0o755))
   }
   await ask('damaged files', 'trades-list', {})
   await ask('damaged files', 'trades-add', { trade: trade(20) })

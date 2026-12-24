@@ -1,8 +1,8 @@
 # Background work behind the browser windows
 
-**UNFINISHED: this version does not compile.** Saved files and the signed-in
-parts were stopped midway: see "Unfinished work" at the end. The finished game
-log piece is commit `81555d612`; build that one.
+**Being finished piece by piece.** The game log is handed over (commit
+`81555d612`). Saved files, stash, sales, character and price files build and
+pass their own tests, and are being compared: see "Unfinished work".
 
 What `main/` does today for the Vue windows, outside Electron: the game log
 (Client.txt), saved sessions, trades, deaths and prices, and what
@@ -116,7 +116,6 @@ two Vue files, the third the most work. My pick is the second.
 - Half an emoji (JavaScript cuts a text in the middle of one) isn't a character
   to Rust. It is kept as "\ufffd", which looks the same on screen. serde refuses
   a message with one: read page messages with `woke_background::parse`.
-- Texts of errors from the system (a file that can't be read) are Rust's, not Node's.
 
 ## The comparison
 

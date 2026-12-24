@@ -16,6 +16,7 @@ use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::sync::mpsc::{Receiver, Sender};
 use woke_net::http::{Headers, Request};
 use woke_net::js::encode_uri_component;
 
@@ -296,7 +297,7 @@ fn read_fetch(body: &str, read_at: f64) -> Option<Vec<Value>> {
 type Requests = Map<String, Value>;
 
 #[derive(Clone, Default)]
-struct Status {
+pub struct Status {
     running: bool,
     phase: Option<&'static str>,
     progress: Option<(usize, usize)>,
@@ -466,17 +467,30 @@ impl Poe2 {
         mine.then(|| file.clone())
     }
 
+    pub fn status(&self, league: &str) -> Status {
+        let st = self.state.lock().unwrap();
+        if st.status_league.as_deref() == Some(league) { st.status.clone() } else { Status::default() }
+    }
+
     /// The file and how a sync is going, as JSON text.
-    pub fn reply(&self, r: &Reader, league: &str, account: Option<&str>) -> String {
+    /// `begun`: how the sync this asked for stood, and when it has the file.
+    pub fn reply(&self, r: &Reader, league: &str, account: Option<&str>, begun: Option<(Status, Receiver<()>)>) -> String {
         // The status first: a sync that ends meanwhile then shows as still
         // running, never as old items marked done.
-        let status = {
-            let st = self.state.lock().unwrap();
-            if st.status_league.as_deref() == Some(league) { st.status.clone() } else { Status::default() }
+        let (status, opened) = match begun {
+            Some((status, opened)) => (status, Some(opened)),
+            None => (self.status(league), None),
         };
+        let file = self.cache(league, account).unwrap_or_else(|| {
+            // One that can't be read ends the sync at once, and Sync now is
+            // free again: told in this answer, as today.
+            if let Some(opened) = opened.filter(|_| self.file(league).exists()) {
+                let _ = opened.recv();
+            }
+            text(&empty(league, account.unwrap_or("")))
+        });
         let now = r.site.now();
         let error = status.error.as_ref().filter(|e| !(e.kind == "rate-limited" && e.retry_at.is_some_and(|at| at <= now)));
-        let file = self.cache(league, account).unwrap_or_else(|| text(&empty(league, account.unwrap_or("")).into()));
         self.shown(r, &file, &status, error, now)
     }
 
@@ -489,7 +503,7 @@ impl Poe2 {
         status.put(&mut more, error);
         more.insert("nextSyncAt".into(), self.next_sync_at(f.as_ref().and_then(|f| num(f.read_at)), now));
         more.insert("excluded".into(), json!(excluded));
-        let more = text(&more.into());
+        let more = text(&more);
         let mut file = file.trim_end().to_string();
         if let Some(items) = f.and_then(|f| f.items).filter(|_| !excluded.is_empty()) {
             let kept = |raw: &&RawValue| {
@@ -566,20 +580,21 @@ impl Poe2 {
     }
 
     /// The sync `begin` said is due. Takes minutes.
-    pub fn run(&self, r: &Reader, league: &str, account: &str) {
-        let done = self.sync(r, league, account);
+    /// `opened` hears when the saved stash was read, or couldn't be.
+    pub fn run(&self, r: &Reader, league: &str, account: &str, opened: Sender<()>) {
+        let done = self.sync(r, league, account, opened);
         self.state.lock().unwrap().running = None;
         if let Ok(v) = parse(done.as_bytes()) {
             r.site.event("poe2-stash", v);
         }
     }
 
-    fn sync(&self, r: &Reader, league: &str, account: &str) -> String {
+    fn sync(&self, r: &Reader, league: &str, account: &str, opened: Sender<()>) -> String {
         let old = match read_strict(&self.file(league)) {
             Ok(old) => old.filter(|o| o["version"].as_f64() == Some(1.) && o["items"].is_array() && s(&o["account"]) == account),
             // Started from nothing, it would be written over.
             Err(e) => {
-                r.site.log(&format!("warn [poe2-stash] couldn't read the stash file: {e}"));
+                r.site.log(&format!("warn [poe2-stash] couldn't read the stash file: Error: {e}"));
                 self.change(league, |st| {
                     (st.running, st.phase, st.progress) = (false, None, None);
                     st.error = Some(Fail::new("failed", "Couldn't read the stash file. Try again in a moment."));
@@ -587,9 +602,11 @@ impl Poe2 {
                 // Nothing was asked of the site: this one doesn't count.
                 let before = self.state.lock().unwrap().gate_before;
                 self.set_gate(before, None);
-                return self.reply(r, league, Some(account));
+                drop(opened);
+                return self.reply(r, league, Some(account), None);
             }
         };
+        drop(opened);
         let had = old.is_some();
         let mut cache = match old {
             Some(Value::Object(m)) => m,
@@ -634,7 +651,7 @@ impl Poe2 {
             }
         }
         if let Err(e) = sync.save() {
-            r.site.log(&format!("warn [poe2-stash] couldn't save: {e}"));
+            r.site.log(&format!("warn [poe2-stash] couldn't save: Error: {e}"));
             error.get_or_insert_with(|| Fail::new("failed", "Couldn't save the stash file. Try again in a moment."));
         }
         let seen = sync.seen.len() as i64;
@@ -651,7 +668,7 @@ impl Poe2 {
             (st.running, st.phase, st.progress, st.waiting, st.unseen, st.error, st.resume_at) = (false, None, None, waiting, unseen, error, Some(None));
         });
         let status = self.state.lock().unwrap().status.clone();
-        let file = text(&std::mem::take(&mut sync.cache).into());
+        let file = text(&std::mem::take(&mut sync.cache));
         self.shown(r, &file, &status, status.error.as_ref(), end)
     }
 }
@@ -998,7 +1015,7 @@ impl Sync<'_> {
             part.insert("readOnce".into(), Value::Null);
         }
         if let Err(e) = self.write(&part) {
-            self.r.site.log(&format!("warn [poe2-stash] couldn't save: {e}"));
+            self.r.site.log(&format!("warn [poe2-stash] couldn't save: Error: {e}"));
         }
     }
 

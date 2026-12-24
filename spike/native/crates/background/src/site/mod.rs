@@ -24,6 +24,7 @@ use sales::Mode;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
+use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 use trade::{Allowance, Traffic};
@@ -408,10 +409,9 @@ impl Reader {
                 };
                 let Some(league) = league else { return Some(value(Value::Null)) };
                 // Takes minutes: answered now, and the rest comes as events.
-                if self.site.may_ask() && args["read"] == json!("manual") {
-                    self.start_poe2(&league, true);
-                }
-                Ok(Out::Text(self.poe2.reply(self, &league, self.account().as_deref())))
+                let manual = self.site.may_ask() && args["read"] == json!("manual");
+                let begun = if manual { self.start_poe2(&league, true) } else { None };
+                Ok(Out::Text(self.poe2.reply(self, &league, self.account().as_deref(), begun)))
             }
             "poe2-stash-history" if !on => value(json!({ "off": true })),
             "poe2-stash-history" => match filled(&args["league"]) {
@@ -448,12 +448,17 @@ impl Reader {
         })
     }
 
-    fn start_poe2(self: &Arc<Self>, league: &str, manual: bool) {
-        let Some(account) = self.account() else { return };
-        if self.poe2.begin(self, league, &account, manual) {
-            let league = league.to_string();
-            self.later("PoE 2 stash", move |r| r.poe2.run(r, &league, &account));
+    /// None: not due.
+    fn start_poe2(self: &Arc<Self>, league: &str, manual: bool) -> Option<(poe2::Status, Receiver<()>)> {
+        let account = self.account()?;
+        if !self.poe2.begin(self, league, &account, manual) {
+            return None;
         }
+        let status = self.poe2.status(league);
+        let (tell, opened) = channel();
+        let league = league.to_string();
+        self.later("PoE 2 stash", move |r| r.poe2.run(r, &league, &account, tell));
+        Some((status, opened))
     }
 
     /// On a thread of its own, which ends with its work.

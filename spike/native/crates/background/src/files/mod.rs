@@ -3,8 +3,10 @@
 //! beside it.
 mod lists;
 mod market;
+mod node;
 mod sessions;
 
+use node::said;
 pub use sessions::show_in_folder;
 
 use crate::game::Game;
@@ -91,31 +93,31 @@ fn held(e: &std::io::Error) -> bool {
 /// power cut leaves half a file behind.
 pub fn write(file: &Path, text: &str) -> Result<(), String> {
     let tmp = PathBuf::from(format!("{}.tmp", file.display()));
-    let put = || -> std::io::Result<()> {
+    let put = || -> Result<(), String> {
         if let Some(dir) = file.parent() {
-            std::fs::create_dir_all(dir)?;
+            std::fs::create_dir_all(dir).map_err(|e| said(&e, "mkdir", Some(dir), None))?;
         }
-        let mut f = std::fs::File::create(&tmp)?;
-        f.write_all(text.as_bytes())?;
-        f.sync_all()?;
+        let mut f = std::fs::File::create(&tmp).map_err(|e| said(&e, "open", Some(&tmp), None))?;
+        f.write_all(text.as_bytes()).map_err(|e| said(&e, "write", None, None))?;
+        f.sync_all().map_err(|e| said(&e, "fsync", None, None))?;
         drop(f);
         for wait in [50, 150, 400, 1000] {
             match std::fs::rename(&tmp, file) {
                 Err(e) if held(&e) => std::thread::sleep(Duration::from_millis(wait)),
-                r => return r,
+                Err(_) => break,
+                Ok(()) => return Ok(()),
             }
         }
-        std::fs::rename(&tmp, file)
+        std::fs::rename(&tmp, file).map_err(|e| said(&e, "rename", Some(&tmp), Some(file)))
     };
-    put().map_err(|e| {
+    put().inspect_err(|_| {
         let _ = std::fs::remove_file(&tmp);
-        format!("{e} ({})", file.display())
     })
 }
 
 pub fn remove(file: &Path) -> Result<(), String> {
     match std::fs::remove_file(file) {
-        Err(e) if e.kind() != ErrorKind::NotFound => Err(format!("{e} ({})", file.display())),
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(said(&e, "unlink", Some(file), None)),
         _ => Ok(()),
     }
 }
@@ -133,15 +135,12 @@ pub fn read_strict_text(file: &Path) -> Result<Option<String>, String> {
 }
 
 fn strict<T>(file: &Path, read: impl Fn(Vec<u8>) -> Option<T>) -> Result<Option<T>, String> {
-    let bytes = match std::fs::read(file) {
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
-        r => r.map_err(|e| format!("{e} ({})", file.display()))?,
-    };
+    let Some(bytes) = node::read(file)? else { return Ok(None) };
     if let Some(v) = read(bytes) {
         return Ok(Some(v));
     }
     let aside = PathBuf::from(format!("{}.broken-{}", file.display(), now_ms()));
-    std::fs::rename(file, aside).map_err(|e| format!("{e} ({})", file.display()))?;
+    std::fs::rename(file, &aside).map_err(|e| said(&e, "rename", Some(file), Some(&aside)))?;
     Ok(None)
 }
 

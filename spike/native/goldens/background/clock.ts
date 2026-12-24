@@ -6,7 +6,9 @@ let now = 0
 let last = 0
 let going = false
 const timers = new Map<number, { at: number, fn: () => void }>()
-export const clock = { asking: 0, set (t: number) { now = t }, pass (ms: number) { now += ms; stir() } }
+// `held`: no wait ends while an answer is being made, so that it is made at the
+// same moment in both apps.
+export const clock = { asking: 0, held: false, hold (on: boolean) { clock.held = on; if (!on) stir() }, set (t: number) { now = t }, pass (ms: number) { now += ms; stir() } }
 
 // Nothing asked of the site and nothing going on: the next wait is over.
 function stir () {
@@ -14,7 +16,7 @@ function stir () {
   going = true
   real(() => {
     going = false
-    if (clock.asking || !timers.size) return
+    if (clock.held || clock.asking || !timers.size) return
     const [id, t] = [...timers].sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0]
     timers.delete(id)
     now = Math.max(now, t.at)

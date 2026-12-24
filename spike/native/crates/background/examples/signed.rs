@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::io::{BufRead, Write};
 use std::sync::mpsc::{Sender, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use woke_background::{Background, Clock, Events, Game, Login, SignIn, Signed, Stopped, Tool, TradeKind, parse};
 use woke_net::http::{Headers, Request, Response, Transport};
@@ -29,6 +29,9 @@ impl Events for Page {
 #[derive(Default)]
 struct World {
     now: Mutex<f64>,
+    /// No wait ends while an answer is being made: both apps make it at the same moment.
+    held: Mutex<bool>,
+    go: Condvar,
     waiting: Mutex<(u64, HashMap<u64, Sender<Value>>)>,
 }
 
@@ -37,6 +40,7 @@ impl Clock for World {
         *self.now.lock().unwrap()
     }
     fn sleep(&self, ms: f64, _: &Stopped) {
+        drop(self.go.wait_while(self.held.lock().unwrap(), |held| *held).unwrap());
         *self.now.lock().unwrap() += ms;
     }
 }
@@ -112,6 +116,9 @@ fn main() {
                 }
                 say(json!({ "settled": true }).to_string());
             });
+        } else if let Some(on) = m["hold"].as_bool() {
+            *world.held.lock().unwrap() = on;
+            world.go.notify_all();
         } else if let Some(now) = m["now"].as_f64() {
             *world.now.lock().unwrap() = now;
         } else if let Some(r) = m.get("reply") {

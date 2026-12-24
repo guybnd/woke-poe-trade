@@ -159,7 +159,9 @@ class Pair {
           s.messages.push({ request: { ...m.request, id: undefined } })
           const reply = answer(this.world, s, m.request)
           s.replied = performance.now()
-          s.send({ reply: { took: this.took, ...reply, id: m.request.id } })
+          const send = () => { s.send({ reply: { took: this.took, ...reply, id: m.request.id } }) }
+          if (s.held) s.held.push(send)
+          else send()
         } else if (m.settled) s.settled?.()
         else Side.prototype.hear.call(s, line)
       }
@@ -174,11 +176,20 @@ class Pair {
 
   // `mixed`: several reads at once, whose messages come in any order.
   // They share the clock, so there a call takes no time.
-  async step (what, act, mixed = false) {
+  // `hold`: the site and the clock wait for the answer. A sync it starts goes
+  // on meanwhile, and says when the next one is due: at the same moment here.
+  async step (what, act, mixed = false, hold = false) {
     this.took = mixed ? 0 : 50
     const got = await Promise.all(this.sides.map(async (s) => {
       s.now = this.at
+      if (hold) { s.held = []; s.send({ hold: true }) }
       const r = await act(s)
+      if (hold) {
+        const late = s.held
+        s.held = null
+        s.send({ hold: false })
+        for (const send of late) send()
+      }
       const over = new Promise(resolve => { s.settled = resolve })
       s.send({ settle: true })
       await over
@@ -186,18 +197,15 @@ class Pair {
       return { answer: r?.payload ? { ...r.payload, id: 0 } : null, said: s.take() }
     }))
     const area = `${this.game} ${this.name}`
-    // A sync goes on while its answer is made: when the next one is due moves
-    // with our clock. The next quiet answer compares it.
-    if (/^poe2-stash .*manual/.test(what)) for (const g of got) delete g.answer?.data?.nextSyncAt
-    // A system's error in each language's own words.
-    for (const g of got) for (const m of g.said) if (m.log) m.log = m.log.replace(/(couldn't [^:]+): .*/, '$1')
+    // Each app's own folder.
+    for (const [i, g] of got.entries()) for (const m of g.said) if (m.log) m.log = m.log.replaceAll(this.kept[i], '')
     tally.same(area, `${what}: the answer`, sorted(got[0].answer), sorted(got[1].answer))
     const part = (g, want) => { const l = g.said.filter(want).map(sorted); return mixed ? l.map(x => JSON.stringify(x)).sort() : l }
     for (const [kind, want] of [['calls', m => m.request], ['messages', m => m.name], ['log', m => m.log || m.signOut]]) tally.same(area, `${what}: ${kind}`, part(got[0], want), part(got[1], want))
     return got[0]
   }
 
-  ask (op, args, mixed) { return this.step(`${op} ${JSON.stringify(args ?? null).slice(0, 120)}`, (s) => s.ask(op, args), mixed) }
+  ask (op, args, mixed) { return this.step(`${op} ${JSON.stringify(args ?? null).slice(0, 120)}`, (s) => s.ask(op, args), mixed, op === 'poe2-stash' && args?.read === 'manual') }
   async pass (ms) { this.at += ms; for (const s of this.sides) s.send({ now: this.at }) }
   async lines (area, mixed) { return await this.step(`enters ${area}`, (s) => { s.send({ lines: enter(area) }) }, mixed) }
   files (what) {

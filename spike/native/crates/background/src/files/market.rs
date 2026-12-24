@@ -254,10 +254,9 @@ impl Market {
             let file = dir.join("daily").join(format!("{}.json", safe_name(&date)));
             // A day that can't be read right now is an error, not rewritten
             // with only these rows.
-            let before = match std::fs::read(&file) {
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-                Err(e) => return Err(format!("{e} ({})", file.display())),
-                Ok(b) => match checked(b) {
+            let before = match super::node::read(&file)? {
+                None => String::new(),
+                Some(b) => match checked(b) {
                     Some(t) => t,
                     None => {
                         read_strict(&file)?;
@@ -523,7 +522,7 @@ fn day_rows(snap: &Value, date: &str) -> Vec<Fresh> {
         let mut out = Vec::with_capacity(256);
         let mut put = |k: &str, v: &Value| {
             out.push(if out.is_empty() { b'{' } else { b',' });
-            text_to(&mut out, &k.into());
+            text_to(&mut out, &k);
             out.push(b':');
             text_to(&mut out, v);
         };

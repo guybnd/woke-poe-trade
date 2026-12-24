@@ -39,6 +39,7 @@ async function hear (m: any) {
     handlers['experimental-set'] = async (args) => await personal.setUnlocked(args?.unlocked === true)
     say({ name: 'ready', payload: null })
   } else if (m.settle) settled(() => { say({ settled: true }) })
+  else if (m.hold != null) clock.hold(m.hold)
   else if (m.now) clock.set(m.now)
   else if (m.reply) replied(m.reply)
   else if (m.lines) gameLog.onLines?.(m.lines)
