@@ -13,7 +13,10 @@ woke-net = { path = "../net" }
 woke-ui = { path = "../ui" }
 woke-panel = { path = "../panel" }
 woke-web = { path = "../web" }
-woke-tools = { path = "../tools" }
+woke-pages = { path = "../pages" }
+woke-setup = { path = "../setup" }
+woke-background = { path = "../background" }
+woke-pob = { path = "../pob" }
 woke-loot = { path = "../loot" }
 woke-filter-ui = { path = "../filter-ui" }
 serde = { workspace = true }

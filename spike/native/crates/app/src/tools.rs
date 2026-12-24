@@ -1,27 +1,56 @@
 //! The tools that aren't native yet: one browser window over the game with
 //! today's own windows in it, there only while one of them is open.
+use crate::host::{Host, NATIVE};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};
 use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::{Context, EventEmitter};
 use serde_json::Value;
-use std::sync::{Arc, Mutex};
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
 use woke_dock::Shared;
-use woke_net::http::Transport;
+use woke_pages::sites::Site;
+use woke_pages::tell::{changed, flush};
+use woke_pages::windows::Sites;
+use woke_pages::{Said, tell};
 use woke_settings::merge::merge;
-use woke_tools::{Home, Said, changed, flush, focus};
 use woke_web::{Browser, Event, Options, Place, page};
 
-/// Drawn natively, so never in the page.
+/// The windows whose calls are all answered. The rest say they aren't in the native app yet:
+/// - sessions, stacked decks, market, trades, net worth: saved files, stash and sales (crates/background)
+/// - essence scan, Expedition: the screen reader (crates/screen)
+pub const READY: [&str; 26] = ["settings", "woke-regex-library", "woke-poe-re", "woke-trade-searches", "woke-boss-runs", "woke-map-mods", "woke-map-check", "woke-megalo", "woke-forbidden",
+    "woke-watchers-eye", "woke-lab-gems", "woke-lab", "woke-challenges", "woke-disenchant", "woke-soul-cores", "woke-wickerman", "woke-scrying", "woke-scarab-flip", "woke-pob-builds",
+    "woke-mechanics", "woke-campaign", "woke-run-timer", "woke-atlas-strategies", "woke-craft", "woke-search", "item-check"];
+/// The one a kept browser draws unseen after launch.
 const TRIED: &str = "woke-regex-library";
-const NATIVE: [&str; 3] = ["menu", "price-check", "woke-loot-filter"];
+fn focus(on: bool) -> String { tell::focus(on, !on, false) }
+
+thread_local! {
+    /// Other sites shown inside a tool, on the browser window's own thread.
+    static SITES: RefCell<Option<Rc<Sites>>> = const { RefCell::new(None) };
+}
+fn show_site(ask: Site) {
+    let all = SITES.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.is_none() { *s = page::stage().map(|(env, window)| Sites::new(env, window, |w| page::say(&w))) }
+        s.clone()
+    });
+    if let Some(all) = all { all.hear(ask) }
+}
+fn drop_sites() { if let Some(all) = SITES.with(|s| s.borrow_mut().take()) { all.clear() } }
 
 pub enum ToolsEvent {
     /// Escape, or the overlay's own key.
     ToGame,
     /// The settings hold what a tool changed.
     Changed,
+    /// Everything the page held is in the settings now.
+    Saved,
+    /// For the overlay or the game: a price check, a line of chat, a window of our own.
+    Asked(Said),
     Link(String),
     /// The browser takes a while to start: what it is for. None once it's there.
     Slow(Option<String>),
@@ -46,7 +75,7 @@ pub struct Tools {
     todo: Vec<(i64, bool)>,
     seen: bool,
     rect: Rect,
-    pub http: Option<Arc<dyn Transport>>,
+    host: Arc<Host>,
     tell: UnboundedSender<(u64, Heard)>,
     count: u64,
     keep: Keep,
@@ -61,12 +90,12 @@ pub struct Tools {
 impl EventEmitter<ToolsEvent> for Tools {}
 
 impl Tools {
-    pub fn new(settings: Shared, cx: &mut Context<Self>) -> Tools {
+    pub fn new(settings: Shared, host: Arc<Host>, cx: &mut Context<Self>) -> Tools {
         let (tell, mut heard) = unbounded();
         cx.spawn(async move |this, cx| while let Some((id, h)) = heard.next().await {
             if this.update(cx, |this: &mut Tools, cx| this.heard(id, h, cx)).is_err() { break }
         }).detach();
-        Tools { settings, window: None, todo: vec![], seen: false, rect: Rect::default(), http: None, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: None }
+        Tools { settings, window: None, todo: vec![], seen: false, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: None }
     }
 
     /// Opens or shuts a tool's window.
@@ -187,26 +216,25 @@ impl Tools {
 
     fn start(&mut self, cx: &mut Context<Self>) {
         let s = self.settings.borrow();
-        let key = s.value["overlayKey"].as_str().filter(|k| !k.is_empty()).map(Into::into);
-        let home = Arc::new(Home { page: paths::page(), kept: paths::kept(), poe2: s.poe2(), http: self.http.clone(), key });
-        let own = woke_tools::own(home.clone(), Arc::new(Mutex::new(s.value.to_string())));
+        let (pages, own) = self.host.serve(&s.value, s.value["overlayKey"].as_str().filter(|k| !k.is_empty()));
         self.count += 1;
         let (id, tell, r) = (self.count, self.tell.clone(), self.rect);
         let options = Options {
-            title: "Tools".into(), url: woke_tools::address(), place: Place::Over { x: r.x, y: r.y, w: r.w, h: r.h },
+            title: "Tools".into(), url: format!("{}/index.html", woke_pages::SITE), place: Place::Over { x: r.x, y: r.y, w: r.w, h: r.h },
             // Of its own: the login is only in the other one.
             data: paths::kept().join("tools"), new_windows_here: false, login: None, own: Some(own),
         };
         let browser = Browser::open(options, move |e| {
             let heard = match e {
-                Event::Said(words) => match home.hear(&words) {
-                    Said::Answer(a) => return page::say(&a),
+                Event::Said(words) => match pages.hear(&words) {
                     Said::Nothing => return,
+                    Said::Site(ask) => return show_site(ask),
                     said => {
                         if let Said::Showing { spots, .. } = &said { page::spots(spots.as_deref()) }
                         Heard::Said(said)
                     }
                 },
+                Event::Ending => return drop_sites(),
                 e => Heard::Web(e),
             };
             let _ = tell.unbounded_send((id, heard));
@@ -214,12 +242,16 @@ impl Tools {
         match browser {
             Ok(browser) => {
                 browser.under(self.front);
+                self.host.speaks(browser.mouth());
                 self.window = Some(Window { id, browser, page: s.value.clone(), ready: false, shown: vec![] })
             }
             Err(e) => cx.emit(ToolsEvent::Log(format!("tools: {e}"))),
         }
     }
-    pub fn shut(&mut self) { (self.window, self.todo, self.resting, self.trying) = (None, vec![], false, None) }
+    pub fn shut(&mut self) {
+        (self.window, self.todo, self.resting, self.trying) = (None, vec![], false, None);
+        self.host.rest();
+    }
 
     /// A native window that lies in front while it has the keyboard, or none.
     pub fn under(&mut self, front: Option<[i32; 4]>) {
@@ -289,6 +321,7 @@ impl Tools {
                 let todo = std::mem::take(&mut self.todo);
                 for (id, open) in &todo { self.settings.borrow_mut().set_open(*id, *open) }
                 if !todo.is_empty() { cx.emit(ToolsEvent::Changed) }
+                cx.emit(ToolsEvent::Saved);
                 if !self.any_open() { return self.rest(cx) }
                 self.pass();
                 let Some(w) = self.window.as_mut() else { return };
@@ -299,7 +332,7 @@ impl Tools {
                 w.shown = kinds;
                 self.ask();
             },
-            Heard::Said(Said::Answer(_) | Said::Nothing) => {}
+            Heard::Said(said) => if self.trying.is_none() { cx.emit(ToolsEvent::Asked(said)) }
         }
     }
 }

@@ -109,6 +109,14 @@ impl Setup {
     pub fn game(&self) -> Game {
         self.run.lock().unwrap().game
     }
+    /// A game's window appeared: from here on the settings are read for that
+    /// one, without starting again. Not on the UI thread: it writes a file.
+    pub fn playing(&self, game: Game) {
+        self.run.lock().unwrap().game = game;
+        if self.prefs.get().last_game != Some(game) {
+            self.change_prefs(&json!({ "lastGame": game::id(game) }));
+        }
+    }
 
     // ---- settings ----
 
