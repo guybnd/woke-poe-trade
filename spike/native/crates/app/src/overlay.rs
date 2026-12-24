@@ -625,6 +625,7 @@ impl Overlay {
             Word::Look(all) => self.looks(&all, cx),
             Word::Prefs => self.apply_prefs(cx),
             Word::Reader(on) => if std::mem::replace(&mut self.settings.borrow_mut().reader, on) != on {
+                self.look_for_character(cx);
                 self.apply_settings(cx);
                 self.dock.update(cx, |_, cx| cx.notify());
             }
@@ -632,6 +633,7 @@ impl Overlay {
             Word::LogOpened => self.read_back(cx),
             Word::Zones(lines) => { self.moved = true; self.zones(&lines, cx); self.play.icons.update(cx, |p, cx| p.log(&lines, cx)) }
             Word::Scan(said) => self.marks_heard(&said, cx),
+            Word::Character(status) => self.loot_character(&status, cx),
             Word::Log(line) => self.say(line),
         }
     }
@@ -1582,6 +1584,8 @@ impl Render for Overlay {
                 let own = this.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed.to_lowercase());
                 if own && !e.is_held { cx.stop_propagation(); return this.leave(cx) }
                 if !e.is_held { this.filter_hint(&pressed, w, cx) }
+                // The filter's window took it already when the keyboard was in there.
+                if let Some(up) = this.loot_up.as_ref().filter(|_| this.active && !this.hidden) && up.editor.clone().update(cx, |ed, cx| ed.undo_key(e, w, cx)) { return cx.stop_propagation() }
                 let plain = !e.is_held && !e.keystroke.modifiers.modified();
                 if plain && matches!(e.keystroke.key.as_str(), "space" | "enter") && matches!(&this.open, Some(Open { shown: Shown::Card { .. }, .. })) { this.live(true, w, cx) }
                 // Enter searches wherever the keyboard is in the window; a box or a menu takes its own.
