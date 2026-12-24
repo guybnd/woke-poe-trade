@@ -55,7 +55,7 @@ static FADES: LazyLock<Duration> = LazyLock::new(|| std::env::var("WOKE_FADE").o
 const TOO_SLOW: Duration = Duration::from_millis(25);
 /// How many checks in a row were drawn that slowly.
 static SLOW: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
-fn fade_now() -> Duration { if SLOW.load(Relaxed) >= 2 { Duration::ZERO } else { *FADES } }
+fn fade_now() -> Duration { if !woke_panel::moving() || SLOW.load(Relaxed) >= 2 { Duration::ZERO } else { *FADES } }
 /// Times one more drawing of a check just opened.
 fn time_drawing(window: &mut Window) {
     window.on_next_frame(|w, _| {
@@ -285,6 +285,7 @@ impl Overlay {
     fn apply_settings(&self) {
         let s = self.settings.borrow();
         let on = |k: &str| s.value[k] == true;
+        woke_panel::set_moving(s.value["animations"] != false);
         platform::send(Cmd::RestoreClipboard(on("restoreClipboard")));
         platform::send(Cmd::StashScroll(on("stashScroll")));
         platform::send(Cmd::Hotkeys(s.shortcuts()));
@@ -694,7 +695,8 @@ impl Overlay {
     fn show(&mut self, shown: Shown, events: Vec<Subscription>, pressed: Instant, copied: Duration, window: &mut Window) {
         self.count += 1;
         self.open = Some(Open { shown, fade: Some(fade_now()), _events: events });
-        time_drawing(window);
+        // Without a fade nothing depends on how long one takes.
+        if !fade_now().is_zero() { time_drawing(window) }
         let built = pressed.elapsed();
         if self.log {
             println!("check: copied {:.1} ms, built {:.1} ms", ms(copied), ms(built));

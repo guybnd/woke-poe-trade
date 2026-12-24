@@ -86,9 +86,9 @@ struct Shown { tone: Option<Rgba>, lit: bool, dim: bool, face: AnyElement, label
 fn sign(code: &'static str) -> AnyElement {
     Panel::icon(code, 11.).into_any_element()
 }
-/// Font Awesome's circle-notch, turning.
+/// Font Awesome's circle-notch, turning; still when animations are off.
 fn spinner() -> AnyElement {
-    div().size(px(11.)).with_animation("spin", Animation::new(Duration::from_secs(2)).repeat(), |d, t| {
+    let notch = |d: Div, t: f32| {
         d.child(canvas(|_, _, _| (), move |b, _, w, _| {
             let mid = b.center();
             let at: Vec<_> = (0..=24).map(|i| {
@@ -97,7 +97,10 @@ fn spinner() -> AnyElement {
             }).collect();
             super::ninja::stroke(w, &at, 1.5, &[], ACCENT);
         }).size_full())
-    }).into_any_element()
+    };
+    let place = div().size(px(11.));
+    if !super::moving() { return notch(place, 0.).into_any_element() }
+    place.with_animation("spin", Animation::new(Duration::from_secs(2)).repeat(), notch).into_any_element()
 }
 fn read(d: travel::Door) -> Shown {
     let tone = match d.look { Look::Idle => None, Look::Dim => Some(DIM), Look::Busy => Some(ACCENT), Look::Ok => Some(UP), Look::Warn | Look::Wait => Some(WARN), Look::Bad => Some(DOWN) };

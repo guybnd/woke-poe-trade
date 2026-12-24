@@ -215,11 +215,20 @@ impl Drop for Kill { fn drop(&mut self) { let _ = self.0.kill(); } }
 /// How far two pictures are apart, summed over their pixels.
 fn apart(a: &[u8], b: &[u8]) -> u64 { a.iter().zip(b).map(|(a, b)| a.abs_diff(*b) as u64).sum() }
 
+/// How far `one` still is from `end`, and how far the start was: on the window's own
+/// pixels alone. The game behind it is also shaded, a little and a little later.
+fn left(before: &[u8], one: &[u8], end: &[u8]) -> (u64, u64) {
+    let mut sum = (0, 0);
+    for ((b, o), e) in before.chunks_exact(4).zip(one.chunks_exact(4)).zip(end.chunks_exact(4)) {
+        let whole = apart(&b[..3], &e[..3]);
+        if whole > 75 { sum.0 += apart(&o[..3], &e[..3]); sum.1 += whole }
+    }
+    sum
+}
 /// The first picture within a tenth of the finished one.
 fn readable(before: &[u8], seen: &[(Duration, Vec<u8>)]) -> Option<Duration> {
     let end = &seen.last()?.1;
-    let whole = apart(before, end).max(1);
-    seen.iter().find(|s| apart(&s.1, end) * 10 <= whole).map(|s| s.0)
+    seen.iter().find(|s| { let (far, whole) = left(before, &s.1, end); far * 10 <= whole }).map(|s| s.0)
 }
 fn band() -> Option<(i32, i32)> { std::env::var("PRESS_BAND").ok().and_then(|b| { let (x, w) = b.split_once(',')?; Some((x.parse().ok()?, w.parse().ok()?)) }) }
 
@@ -245,8 +254,12 @@ fn settle(name: &str, count: usize, eye: &mut Eye, mut ready: impl FnMut(usize) 
         end();
         let all = apart(&before, &whole);
         let shown = all > before.len() as u64 / 2;
-        let there = shown && apart(&one, &whole) * 10 <= all;
-        println!("{{{tag}\"settle\":\"{name}\",\"n\":{},\"at\":{:.1},\"took\":{:.1},\"shown\":{shown},\"clean\":{clean},\"there\":{there},\"step\":{step}}}", n + 1, from.as_secs_f64() * 1000., (to - from).as_secs_f64() * 1000.);
+        let (far, own) = left(&before, &one, &whole);
+        let there = shown && far * 10 <= own;
+        // Neither the empty game nor the finished check: something else was seen.
+        let odd = shown && !there && far * 50 < own * 49;
+        if odd || !clean { let w = band().map_or(1, |b| b.1) as usize; let mut p = if odd { one.clone() } else { before.clone() }; for c in p.chunks_mut(4) { c.swap(0, 2); c[3] = 255 } let _ = image::save_buffer(format!("{}-{n}.png", if odd { "odd" } else { "unclean" }), &p, w as u32, (p.len() / 4 / w) as u32, image::ColorType::Rgba8); }
+        println!("{{{tag}\"odd\":{odd},\"settle\":\"{name}\",\"n\":{},\"at\":{:.1},\"took\":{:.1},\"shown\":{shown},\"clean\":{clean},\"there\":{there},\"step\":{step}}}", n + 1, from.as_secs_f64() * 1000., (to - from).as_secs_f64() * 1000.);
         if !shown || !clean { continue }
         if was.is_some_and(|w| w != there) { step = (step / 2.).max(3.) }
         was = Some(there);
@@ -739,10 +752,10 @@ fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
     // The filter last: what is left open doesn't lie over it.
     combo(&[VK_SHIFT, VK_SPACE]);
     wait(1500);
-    for n in 0..3 {
+    for n in 0..4 {
         let clear = look(middle);
         fine &= open(if n == 0 { "loot filter, first time" } else { "loot filter, again" }, "LOOT FILTER", &format!("act-filter-{n}"), middle);
-        if n == 2 { break }
+        if n == 3 { break }
         // The first-run tour lies over it: "Got it", then its own ×.
         click(got_it.0, got_it.1);
         wait(600);
@@ -753,6 +766,8 @@ fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
         let now = look(middle);
         save(&format!("{shots}/act-filter-shut.png"), 0, 0, sw, sh);
         if (0..now.len() / 4).filter(|i| away(&clear, &now, *i) > 90).count() * 20 > now.len() / 4 { println!("the filter didn't shut"); break }
+        combo(&[VK_SHIFT, VK_SPACE]);
+        wait(1500);
     }
     held("after all of it");
     fine
