@@ -803,13 +803,73 @@ fn cpu(pid: u32) -> u64 {
     }
 }
 
+/// The stand-in's window, its thread, and what that is asked for: a window belongs to its thread.
+static GAME: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+static THREAD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static DONE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static TITLE: Mutex<String> = Mutex::new(String::new());
+const LEAVE: u32 = WM_APP + 1;
+const ENTER: u32 = WM_APP + 2;
+fn ask_window(what: u32) {
+    let was = DONE.load(Ordering::SeqCst);
+    let _ = unsafe { PostThreadMessageW(THREAD.load(Ordering::SeqCst), what, WPARAM(0), LPARAM(0)) };
+    let from = Instant::now();
+    while DONE.load(Ordering::SeqCst) == was && from.elapsed() < Duration::from_secs(3) { std::thread::sleep(Duration::from_millis(10)) }
+}
+/// The loudest the program and all it started were, 0 to 1. None: nothing here plays sound.
+/// What a muted page would play doesn't count, as nobody hears it.
+fn sound(app: u32, long: Duration) -> Option<f32> {
+    use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
+    use windows::Win32::Media::Audio::{IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, MMDeviceEnumerator, eConsole, eRender};
+    use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
+    use windows::core::Interface;
+    let mut top = 0f32;
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let all: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+        let sessions: IAudioSessionManager2 = all.GetDefaultAudioEndpoint(eRender, eConsole).ok()?.Activate(CLSCTX_ALL, None).ok()?;
+        let from = Instant::now();
+        while from.elapsed() < long {
+            // A session is new once something first plays; so may be the process.
+            let ours = family(app);
+            let list = sessions.GetSessionEnumerator().ok()?;
+            for i in 0..list.GetCount().unwrap_or(0) {
+                let Ok(one) = list.GetSession(i) else { continue };
+                if !one.cast::<IAudioSessionControl2>().and_then(|c| c.GetProcessId()).is_ok_and(|p| ours.contains(&p)) { continue }
+                if let Ok(peak) = one.cast::<IAudioMeterInformation>().and_then(|m| m.GetPeakValue()) { top = top.max(peak) }
+            }
+            std::thread::sleep(Duration::from_millis(15));
+        }
+    }
+    Some(top)
+}
+/// A program, what it started, and what those started.
+fn family(app: u32) -> Vec<u32> {
+    use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
+    let mut all = vec![];
+    unsafe {
+        let Ok(s) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return vec![app] };
+        let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut more = Process32FirstW(s, &mut e).is_ok();
+        while more { all.push((e.th32ProcessID, e.th32ParentProcessID)); more = Process32NextW(s, &mut e).is_ok() }
+        let _ = CloseHandle(s);
+    }
+    let mut ours = vec![app];
+    let mut i = 0;
+    while i < ours.len() { let p = ours[i]; ours.extend(all.iter().filter(|a| a.1 == p && !ours.contains(&a.0)).map(|a| a.0).collect::<Vec<_>>()); i += 1 }
+    ours
+}
+
 /// "key Shift+Space", "type map", "click 10 20", "move 10 20", "wheel -120", "drag 1 2 3 4",
-/// "shot name", "front", "got", "memory", "item <file>", "quit".
-fn drive(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) {
+/// "shot name", "front", "got", "memory", "item <file>", "quit". "leave" shuts the game's
+/// window, "enter <title>" opens one, "sound 1500" is the loudest the app and its browsers were
+/// for that long, 0 to 1000, or "none" with nothing to play on.
+fn drive(shots: &str, (sw, sh): (i32, i32), app: u32) {
     let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
     let mouse = |flags, data: i32| { let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, mouseData: data as u32, ..Default::default() } } }; unsafe { SendInput(&[one], size_of::<INPUT>() as i32) }; };
     let go = |x: i32, y: i32| { unsafe { let _ = SetCursorPos(x, y); } nudge(1, 0); wait(60) };
     let key = |name: &str| match name {
+        "Tab" => VK_TAB, "Delete" => VK_DELETE, "Home" => VK_HOME, "End" => VK_END, "+" => VK_OEM_PLUS, "Plus" => VK_OEM_PLUS, "Minus" => VK_OEM_MINUS,
         "Shift" => VK_SHIFT, "Ctrl" => VK_CONTROL, "Alt" => VK_MENU, "Space" => VK_SPACE, "Escape" => VK_ESCAPE, "Enter" => VK_RETURN, "Back" => VK_BACK, "F5" => VK_F5, "F8" => VK_F8, "[" => VIRTUAL_KEY(0xDB), "]" => VIRTUAL_KEY(0xDD),
         k => VIRTUAL_KEY(k.as_bytes().first().copied().unwrap_or(b'?').to_ascii_uppercase() as u16),
     };
@@ -839,7 +899,10 @@ fn drive(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) {
                 mouse(MOUSEEVENTF_LEFTUP, 0);
             }
             "shot" => save(&format!("{shots}/{rest}.png"), 0, 0, sw, sh),
-            "front" => told = (unsafe { GetForegroundWindow() }.0 as isize == h).to_string(),
+            "front" => told = (unsafe { GetForegroundWindow() }.0 as isize == GAME.load(Ordering::SeqCst)).to_string(),
+            "leave" => { ask_window(LEAVE); told = (GAME.load(Ordering::SeqCst) == 0).to_string() }
+            "enter" => { *TITLE.lock().unwrap() = rest.into(); ask_window(ENTER); told = (GAME.load(Ordering::SeqCst) != 0).to_string() }
+            "sound" => told = sound(app, Duration::from_millis(n[0] as u64)).map_or("none".into(), |p| ((p * 1000.).round() as i32).to_string()),
             "got" => told = std::mem::take(&mut *GOT.lock().unwrap()).join(" "),
             "item" => *ITEM.lock().unwrap() = std::fs::read_to_string(rest).unwrap_or_default(),
             "memory" => { let (set, own) = memory(app); told = format!("{set} {own}") }
@@ -946,25 +1009,45 @@ fn main() {
         let wide: Vec<u16> = title.encode_utf16().chain([0]).collect();
         let wc = WNDCLASSW { lpfnWndProc: Some(game), lpszClassName: w!("WokeGame"), hbrBackground: CreateSolidBrush(COLORREF(0x0040_3020)), ..Default::default() };
         RegisterClassW(&wc);
-        let h = CreateWindowExW(Default::default(), w!("WokeGame"), PCWSTR(wide.as_ptr()), WS_POPUP | WS_VISIBLE, 0, 0, sw, sh, None, None, None, None).unwrap();
-        // Windows only lets the program with the newest key in front.
-        press(&[(VK_MENU, true)]);
-        let _ = SetForegroundWindow(h);
-        press(&[(VK_CONTROL, true), (VK_CONTROL, false), (VK_MENU, false)]);
-        tx.send(h.0 as isize).unwrap();
+        let open = |title: PCWSTR| {
+            let h = CreateWindowExW(Default::default(), w!("WokeGame"), title, WS_POPUP | WS_VISIBLE, 0, 0, sw, sh, None, None, None, None).unwrap();
+            // Windows only lets the program with the newest key in front.
+            press(&[(VK_MENU, true)]);
+            let _ = SetForegroundWindow(h);
+            press(&[(VK_CONTROL, true), (VK_CONTROL, false), (VK_MENU, false)]);
+            GAME.store(h.0 as isize, Ordering::SeqCst);
+            h
+        };
+        tx.send(open(PCWSTR(wide.as_ptr())).0 as isize).unwrap();
+        THREAD.store(windows::Win32::System::Threading::GetCurrentThreadId(), Ordering::SeqCst);
         let mut m = MSG::default();
-        while GetMessageW(&mut m, None, 0, 0).as_bool() { DispatchMessageW(&m); }
+        while GetMessageW(&mut m, None, 0, 0).as_bool() {
+            let now = GAME.load(Ordering::SeqCst);
+            match m.message {
+                LEAVE | ENTER if m.hwnd.is_invalid() => {
+                    if now != 0 { GAME.store(0, Ordering::SeqCst); let _ = DestroyWindow(HWND(now as *mut _)); }
+                    if m.message == ENTER {
+                        let wide: Vec<u16> = TITLE.lock().unwrap().encode_utf16().chain([0]).collect();
+                        open(PCWSTR(wide.as_ptr()));
+                    }
+                    DONE.fetch_add(1, Ordering::SeqCst);
+                }
+                _ => { DispatchMessageW(&m); }
+            }
+        }
     });
     let h = rx.recv().unwrap();
     // A game draws all the time. On a still screen Windows hands a picture over only
     // at the next change, so an app that keeps drawing would be read sooner.
     if std::env::var_os("PRESS_STILL").is_none() {
         std::thread::spawn(move || unsafe {
-            let hwnd = HWND(h as *mut _);
             let (a, b) = (CreateSolidBrush(COLORREF(0x0040_3020)), CreateSolidBrush(COLORREF(0x0050_4030)));
             // Out of a picture's way.
             let at = if std::env::var_os("READS").is_some() { RECT { left: 0, top: 0, right: 2, bottom: 2 } } else { RECT { left: sw - 60, top: sh - 60, right: sw - 20, bottom: sh - 20 } };
             for n in 0u64.. {
+                let hwnd = HWND(GAME.load(Ordering::SeqCst) as *mut _);
+                // No window: never the desktop.
+                if hwnd.is_invalid() { std::thread::sleep(Duration::from_millis(20)); continue }
                 let dc = GetDC(Some(hwnd));
                 FillRect(dc, &at, if n % 2 == 0 { a } else { b });
                 let _ = GdiFlush();
@@ -1013,7 +1096,7 @@ fn main() {
     // Steps from another program, one a line, answered with one line each.
     if word == "drive" {
         std::thread::sleep(Duration::from_millis(wait));
-        drive(&shots, (sw, sh), h, pid);
+        drive(&shots, (sw, sh), pid);
         drop(app);
         return
     }

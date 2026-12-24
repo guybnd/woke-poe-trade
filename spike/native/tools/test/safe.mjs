@@ -30,13 +30,28 @@ export function badFolder (out, folders) {
   }
   return null
 }
-/** Why the PC can't be used now, or null. `tasks`: names of the programs that run. */
-export function badMoment (tasks) {
-  const on = tasks.map(t => t.toLowerCase())
-  if (on.some(t => t.startsWith('pathofexile'))) return 'Path of Exile is running: close it first.'
-  if (on.some(t => /^woke poe trade.*\.exe$/.test(t))) return "Today's app is running: quit it first. Both want the same keys, and its settings change while it runs."
-  if (on.includes('woke-app.exe')) return 'The native app is running: quit it first.'
-  if (on.includes('logonui.exe')) return 'The screen is locked.'
+const WOKE = /[\\/][^\\/"]*woke[^\\/"]*[\\/]/i
+/**
+ * Why the PC can't be used now, or null. Only ever says so: closing it is the player's.
+ * @param {{ name: string, path?: string | null, cmd?: string | null, pid?: number, parent?: number }[]} tasks  what runs
+ * @param {number} own  this script's process: what it started doesn't count
+ */
+export function badMoment (tasks, own = -1) {
+  const ours = new Set([own])
+  for (let more = true; more;) { more = false; for (const t of tasks) if (!ours.has(t.pid) && ours.has(t.parent)) { ours.add(t.pid); more = true } }
+  for (const t of tasks) {
+    if (t.pid !== undefined && ours.has(t.pid)) continue
+    const name = t.name.toLowerCase(), at = `(${t.path || t.cmd || t.name})`, about = `${t.path ?? ''} ${t.cmd ?? ''}`
+    if (name.startsWith('pathofexile')) return `Path of Exile is running ${at}: close it first.`
+    if (/^woke poe trade.*\.exe$/.test(name)) return `Today's app is running ${at}: quit it first. Both want the same keys, and its settings change while it runs.`
+    if (name === 'woke-app.exe') return `The native app is running ${at}: quit it first.`
+    if (name === 'electron.exe') {
+      if (WOKE.test(about)) return `A copy of today's app runs from its source ${at}: quit it first. Both want the same keys, and its settings change while it runs.`
+      if (!t.path) return `An electron.exe runs, and Windows doesn't say from where (number ${t.pid ?? '?'}). It may be a copy of today's app: quit it first, or start this the way that one was started.`
+    }
+    if (name === 'node.exe' && WOKE.test(about) && /electron/i.test(t.cmd ?? '')) return `A copy of today's app is run by node ${at.slice(0, -1)}, ${t.cmd}): quit it first.`
+    if (name === 'logonui.exe') return 'The screen is locked.'
+  }
   return null
 }
 
@@ -58,10 +73,14 @@ export function mayStart ({ run, args, env, home, made }) {
   const user = env.WOKE_TEST_HOME
   if (!user || !path.isAbsolute(user) || !inside(home, user) || !fs.existsSync(user)) no(`WOKE_TEST_HOME has to be a folder of this run's own that is there, not ${user || 'missing'}.`)
   const at = args.indexOf('--title'), title = at < 0 ? '' : (args[at + 1] ?? '')
-  if (title && REAL_TITLES.includes(title.trim().toLowerCase())) no("it would look for the real game's window.")
+  if (title && title.split('|').some(t => REAL_TITLES.includes(t.trim().toLowerCase()))) no("it would look for the real game's window.")
+  if (title.includes('|') && title.split('|').some(t => !t.trim())) no('one of its titles is empty.')
   // Without a title, and with nothing in its folder, it takes over the real settings by itself.
   if ((!title || title.startsWith('--')) && !(made.has(real(kept)) && fs.existsSync(path.join(kept, 'apt-data')))) no('without --title it needs settings this run made.')
 }
+
+/** The line the app stops with rather than use a real folder in a test (crates/home), which ends it with 78. */
+export const STOPS = "Stopped: a test would have used the real user's folders"
 
 /** Names, sizes and times of change of all there is in these folders. Never what is in a file. */
 export function look (folders) {
