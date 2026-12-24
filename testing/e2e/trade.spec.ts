@@ -128,6 +128,32 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 }
 
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`the app itself drops a line while another program is in front, and Trades hears of it (${game})`, async ({ overlay, fakeApp }) => {
+    await overlay.boot({ game, widgets: [TRADE] })
+    const whisper = '2026/11/04 21:40:00 1 2 [INFO Client 1] @From Kaltenhalt: Hi, I would like to buy your Tabula Rasa Simple Robe listed for 5 chaos in Standard (stash tab "Sale"; position: left 1, top 1)'
+    await overlay.log([game === 'poe2' ? whisper.replace('Tabula Rasa Simple Robe listed for 5 chaos', 'Tabula Rasa Garment listed for 5 exalted') : whisper])
+    await overlay.hoverDockIcon('trade')
+    const invite = overlay.dockIcon('trade').locator('[data-offer="Kaltenhalt"] [data-reply="invite"]')
+    await expect(invite).toBeVisible()
+    const sent = fakeApp.game.chat.length
+    // The click lands just as the game loses the front.
+    fakeApp.focusGame(false)
+    await invite.evaluate((el: HTMLElement) => { el.click() })
+    await overlay.page.waitForTimeout(1000)
+    fakeApp.focusGame(true)
+    await overlay.hoverDockIcon('trade')
+    await expect(overlay.dockIcon('trade').locator('[data-unsent]')).toBeVisible()
+    await expect(invite).toHaveAttribute('data-step-state', 'now')
+    // Nothing goes out by itself once the game is back; a click sends it.
+    await overlay.page.waitForTimeout(500)
+    expect(fakeApp.game.chat.length).toBe(sent)
+    await invite.click()
+    await expect.poll(() => fakeApp.game.chat.slice(sent)).toEqual(['/invite Kaltenhalt'])
+    await expect(invite).toHaveAttribute('data-step-state', 'done')
+  })
+}
+
 test('two lines on their way when the game never comes: both steps are taken back, folded rows say so', async ({ overlay, fakeApp }) => {
   await overlay.boot({ widgets: [TRADE] })
   await overlay.log(upTo('#Spammer'))

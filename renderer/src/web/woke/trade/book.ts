@@ -260,11 +260,11 @@ export function markSent (book: TradeBook, o: Offer, step: StepId | 'busy' | 'so
   if (step === 'sold') close(o, 'dismissed', at)
   if (o.dir === 'sell' && step === 'kick') close(o, o.traded ? 'done' : 'dismissed', at)
   if (o.dir === 'buy' && step === 'thanks') close(o, 'done', at)
-  const { step: moved, closed } = o
+  const { step: moved, closed, closedAt } = o
   return () => {
     // What the game's log said since then stands.
     if (o.step === moved) o.step = Math.max(was.step, stepReached(o))
-    if (o.closed === closed) Object.assign(o, { closed: was.closed, closedAt: was.closedAt })
+    if (o.closed === closed && o.closedAt === closedAt) Object.assign(o, { closed: was.closed, closedAt: was.closedAt })
     if (o.actedAt === at) Object.assign(o, { actedAt: was.actedAt, skippedAt: was.skippedAt })
     if (book.lastTarget?.at === at) book.lastTarget = lastTarget
   }

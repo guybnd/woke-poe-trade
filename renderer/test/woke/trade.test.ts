@@ -162,6 +162,13 @@ describe('offer tracking', () => {
     // One that closes the offer opens it again.
     markSent(book, o, 'sold', at + 6000)()
     expect([o.closed, o.closedAt, front(book)]).toEqual([null, null, o])
+    // Reopened and dismissed by hand before the drop came back: that stands too.
+    const late = markSent(book, o, 'sold', at + 6000)
+    reopen(book, o, at + 6200)
+    dismiss(o, at + 6400)
+    late()
+    expect(o.closedAt).toBe(at + 6400)
+    reopen(book, o, at + 6500)
     // They walked in meanwhile: that stands. So does a trade.
     let undo = markSent(book, o, 'invite', at + 7000)
     replay(['2026/11/04 21:40:07 1 2 [INFO Client 1] : Buyer has joined the area.'], book)

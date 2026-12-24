@@ -546,7 +546,8 @@ const chatDropped = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, da
   const { o, saved } = line
   const since = waiting.slice(i).filter(w => w.o.id === o.id)
   waiting.splice(i, 1)
-  lastSentAt = 0
+  // It can be clicked again at once, unless a later line has just gone out.
+  lastSentAt = waiting.at(-1)?.at ?? 0
   // Removed from the list meanwhile.
   if (!book.offers.some(x => x.id === o.id)) return
   const wasClosed = o.closed != null
