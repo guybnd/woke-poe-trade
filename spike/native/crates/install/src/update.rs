@@ -93,6 +93,20 @@ pub fn waiting(state: &Value) -> Option<(String, &'static str)> {
     Some((state["version"].as_str()?.into(), when))
 }
 
+/// The line over a price check, from the same state: the version there is, and what becomes of it.
+pub fn there_is(state: &Value) -> Option<(String, &'static str)> {
+    let then = match (state["state"].as_str()?, state["noDownloadReason"].as_str()) {
+        ("update-downloaded", _) if state["blocked"] == true => return None,
+        ("update-downloaded", _) if state["whenIdle"] == true => "Installs when you leave the overlay alone a few minutes, or when you quit",
+        ("update-downloaded", _) if state["whenClosed"] == true => "Installs when Path of Exile is closed, or when you quit",
+        ("update-downloaded", _) => "Installs when you quit",
+        ("update-available", Some("not-supported")) => "You can download it from GitHub",
+        ("update-available", Some(_)) => "You have disabled automatic updates download",
+        _ => return None,
+    };
+    Some((format!("Update available: {}", state["version"].as_str()?), then))
+}
+
 impl Updater {
     /// `auto`, `while_playing`: the player's two switches (`AppPrefs`). Starts nothing by itself: see `begin`.
     pub fn new(root: Root, who: Identity, current: Version, web: Arc<dyn Web>, app: Arc<dyn App>, auto: bool, while_playing: bool) -> Arc<Updater> { Self::with_wait(root, who, current, web, app, auto, while_playing, Duration::from_secs(1)) }

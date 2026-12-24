@@ -15,7 +15,7 @@ use woke_net::session::{Account, read_account};
 use woke_pages::desk::{Desk, Process};
 use woke_pages::{Ask, Options, Pages, Part};
 use woke_pob::Pob;
-use woke_screen::{Image, Input, Rect, Screen};
+use woke_screen::{Image, Input, Key, Rect, Screen};
 use woke_setup::Setup;
 
 fn say(v: Value) { line(v.to_string()) }
@@ -216,7 +216,7 @@ fn main() {
         } else if let Some(i) = m.get("input") {
             let (x, y, button) = (i["x"].as_i64().unwrap_or(0) as i32, i["y"].as_i64().unwrap_or(0) as i32, i["button"].as_u64().unwrap_or(0) as u8);
             WORLD.write().unwrap().cursor = (x, y);
-            screen.input(match i["kind"].as_str().unwrap() { "down" => Input::Down { button, x, y }, "up" => Input::Up { button, x, y }, _ => Input::Move { x, y } });
+            screen.input(match i["kind"].as_str().unwrap() { "down" => Input::Down { button, x, y }, "up" => Input::Up { button, x, y }, "esc" => Input::Key { key: Key::Esc, held: false }, "key" => Input::Key { key: Key::Other, held: false }, _ => Input::Move { x, y } });
         } else if m.get("flush").is_some() {
             let done = pages.flush(Duration::from_secs(10));
             say(json!({ "flushed": done, "missing": pages.missing() }));

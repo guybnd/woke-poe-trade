@@ -455,7 +455,7 @@ impl Play {
             })))
             // Its name and what its clicks do, once the overlay is open: while you play the card says it.
             .when(active && !hot, |d| d.tooltip(tip_acts(l.title.clone(), [l.wm_id.map(|_| (Act::Click, "Open".into())), Some((Act::Right, "Menu".into())), l.wheel.then(|| (Act::Wheel, "Step through".into()))].into_iter().flatten().collect(), None)));
-        div().relative().flex_none().child(body).children(hot.then(|| self.popup(g, screen, cx))).into_any_element()
+        div().relative().flex_none().child(own(body)).children(hot.then(|| self.popup(g, screen, cx))).into_any_element()
     }
 
     /// The icon's card, or its menu: on the side with room.
@@ -623,7 +623,7 @@ impl Play {
             }, |_, _, _, _| ()).absolute().inset_0());
         let place = div().absolute().flex().map(|d| match side { Side::Below => d.top(relative(1.)).pt(px(GAP)), Side::Above => d.bottom(relative(1.)).pb(px(GAP)), Side::Right => d.left(relative(1.)).pl(px(GAP)).top(px(22.)), Side::Left => d.right(relative(1.)).pr(px(GAP)).top(px(22.)) })
             .map(|d| match (side, end) { (Side::Below | Side::Above, true) => d.right_0(), (Side::Below | Side::Above, false) => d.left(px(22.)), _ => d });
-        Some(deferred(place.child(strip)).with_priority(1).into_any_element())
+        Some(deferred(place.child(own(strip))).with_priority(1).into_any_element())
     }
 
     fn row(&mut self, screen: Size<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -652,7 +652,7 @@ impl Play {
             // Its place is known once it was laid out.
             .when(size.width == px(0.), |d| d.opacity(0.))
             .child(canvas(move |b, _, _| seen.set(b), |_, _, _, _| ()).absolute().inset_0())
-            .child(grip).children(icons).children(shelf).into_any_element())
+            .child(own(grip)).children(icons).children(shelf).into_any_element())
     }
 
     /// The grip's menu: icons put away, to bring back.
@@ -688,6 +688,11 @@ impl Play {
                 .when(t.undoes(), |d| d.occlude().child(self.area(Spot::Button(90), true, |_| ()))
                     .child(woke_ui::widgets::button("play-undo").child("Undo").on_click(cx.listener(|this, _, _, cx| this.with(cx, Core::undo))))))).with_priority(3).into_any_element())
     }
+}
+
+/// In the player's own colours, when there are any: icons, grip and messages wear them, cards don't.
+fn own(part: impl IntoElement) -> AnyElement {
+    if woke_ui::look::now().colors.is_some() { woke_ui::look::frame(1., part).into_any_element() } else { part.into_any_element() }
 }
 
 /// "fas fa-route" is the sign "fa-route".

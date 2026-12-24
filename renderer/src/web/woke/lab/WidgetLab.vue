@@ -96,6 +96,7 @@ import type { CampaignWidget } from '../campaign/widget'
 import { DEFAULT_LAB_URLS, DIFFICULTIES, FIND_LAYOUT_JS, LAB_AREA_LEVEL, isPlazaArea, labDifficultyOf, labFit, labLabel, msUntilLabReset, parseHotkeyTarget, staleLayoutDate } from './lab'
 import { useZone } from '../shared/zone'
 import { hostRequest } from '../shared/host'
+import { fillTool } from '../shared/fill-defaults'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { dockConfig, hideWhilePlaying, tickWhile } from '../dock/dock'
@@ -107,17 +108,16 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Labyrinth'
-  props.config.anchor = popupAnchor()
-  props.config.urls = { normal: '', cruel: '', merciless: '', uber: '' }
-  props.config.defaultDifficulty = 'uber'
-  props.config.hotkeyOverlay = null
-  props.config.hotkeyExternal = null
-  props.config.notes = ''
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Labyrinth'
+  w.anchor = popupAnchor()
+  w.urls = { normal: '', cruel: '', merciless: '', uber: '' }
+  w.defaultDifficulty = 'uber'
+  w.hotkeyOverlay = null
+  w.hotkeyExternal = null
+  w.notes = ''
+})) wm.show(props.config.wmId)
 
 const openDiff = shallowRef<LabDifficulty | null>(null)
 const webviewEl = shallowRef<HTMLElement & { src: string, executeJavaScript?: (code: string) => Promise<unknown> } | null>(null)

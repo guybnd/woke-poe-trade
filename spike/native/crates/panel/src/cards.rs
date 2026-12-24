@@ -5,7 +5,7 @@ use super::{STACKED_DECKS, tool_on};
 use super::chips::{alpha, card, coined_or_none, pill_at, signed, tone};
 use super::files::{CARDS, DROPS, IMBUED, SOUL_CORES};
 use super::ninja::{About, price_text};
-use gpui::{AnyElement, App, Context, Div, Hsla, Rgba, Stateful, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
+use gpui::{AnyElement, App, Context, Div, Hsla, Pixels, Point, Rgba, Stateful, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use woke_core::parser::meta::ItemCategory;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -28,7 +28,8 @@ pub(crate) const ZOOM: f32 = 1.4;
 pub(crate) struct Imbue { skill: String, clean: Option<f64>, results: Vec<CoreResult> }
 struct Drops { facts: DropFacts, tips: Vec<MapTip> }
 struct CardSet { n: f64, lines: Vec<Vec<(String, Rgba)>>, sum: Option<SetSum>, /** What it gives, for its own price check. */ gives: Option<Arc<BaseType>>, data: Arc<GameData> }
-pub(crate) type Check = Rc<dyn Fn(&Arc<BaseType>, &mut App)>;
+/// `at`: right-clicked there, for its menu.
+pub(crate) type Check = Rc<dyn Fn(&Arc<BaseType>, Option<Point<Pixels>>, &mut App)>;
 
 /// Worked out when the item, the prices or a file change.
 #[derive(Default)]
@@ -93,8 +94,7 @@ impl Special {
             });
         }
         if name == cards::STACKED_DECK && !poe2 && let Some(chances) = chances {
-            // The app keeps no deck sessions yet, so it's always by drop rates.
-            out.deck = cards::deck_verdict(&book, chances, &[], &rates);
+            out.deck = cards::deck_verdict(&book, chances, about.own.decks(), &rates);
         }
         if can_imbue(about) && let (Some(data), Some(prices)) = (SOUL_CORES.get(), IMBUED.prices(&book.league)) {
             let clean = GemForms::of(&about.data, &about.item).and_then(|f| imbue::clean_level_20(&gems::versions_of(&book, &f, &about.item), about.item.quality.unwrap_or(0.)));
@@ -208,7 +208,9 @@ impl Special {
         div().flex().flex_col().items_center().gap(z(2.)).label(z(15.)).text_center()
             .child(div().text_color(DIM).child(format!("Full set of {} gives", s.n)))
             .children(s.lines.iter().enumerate().map(|(i, l)| div().placed(("gives", i))
-                .when_some(s.gives.clone().filter(|_| i == 0), |d, item| { let check = check.clone(); d.tooltip(super::by_name::name_tip(&s.data, item.ref_name.clone())).cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx| check(&item, cx)) })
+                .when_some(s.gives.clone().filter(|_| i == 0), |d, item| { let check = check.clone(); let (menu, of) = (check.clone(), item.clone());
+                    d.tooltip(super::item_tip::inspect::with_menu(super::by_name::name_tip(&s.data, item.ref_name.clone()))).cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx| check(&item, None, cx))
+                        .on_mouse_down(gpui::MouseButton::Right, move |e, _, cx| { cx.stop_propagation(); menu(&of, Some(e.position), cx) }) })
                 .flex().flex_wrap().justify_center().text_size(z(17.)).line_height(relative(1.3)).children(l.iter().map(|(t, ink)| div().text_color(*ink).child(t.clone())))))
             .children(s.sum.as_ref().map(|sum| div().mt(z(2.)).flex().flex_wrap().justify_center().gap_x(z(6.)).text_color(DIM)
                 .child(div().flex().items_center().child(format!("{} cards\u{a0}", s.n)).child(money(&sum.set)))

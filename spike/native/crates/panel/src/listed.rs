@@ -256,8 +256,8 @@ impl Panel {
         let place = |t: &rules::Tab, col: &str, row: &str| t.x.zip(t.y).map(|(x, y)| format!("{col}{}{row}{}", x + 1., y + 1.));
 
         let name = div().placed("listed-name").min_w_0().truncate().child(l.label()).map(|d| match l.tip.clone().filter(|t| super::item_tip::has_item_tip(&self.data, t)) {
-            Some(t) => d.tooltip(super::item_tip::item_tip(self.data.clone(), t)),
-            None => d.tooltip(super::by_name::name_tip(&self.data, l.title())),
+            Some(t) => self.with_name_menu(d, super::item_menu::Named::Item(l.title().into())).tooltip(super::item_tip::inspect::with_menu(super::item_tip::item_tip(self.data.clone(), t))),
+            None => self.names_item(d, l.title()),
         });
         let mut first: Vec<AnyElement> = vec![
             dim().child(if poe2 { "Listed in your public tab" } else { "Listed at Faustus" }).into_any_element(),

@@ -46,9 +46,12 @@ fn below(p: &Path, of: &Path) -> bool { let of = led(of); led(p).starts_with(&of
 impl Run {
     fn now() -> Run {
         let var = |n: &str| std::env::var_os(n).filter(|v| !v.is_empty()).map(PathBuf::from);
+        let user = var("USERPROFILE").or_else(|| var("HOME"));
+        // The game's settings and filters: below OneDrive a made-up home would find them again.
+        let games = |docs: &str| user.as_ref().map(|u| u.join(docs).join("My Games"));
         Run {
             args: std::env::args().skip(1).collect(), home: var(HOME), kept: var(KEPT), installed: var("WOKE_APP_ID").is_some(),
-            real: [var("USERPROFILE").or_else(|| var("HOME")), var("APPDATA").map(|d| d.join("woke-poe-trade")), var("APPDATA").map(|d| d.join("awakened-poe-trade")), var("LOCALAPPDATA").map(|d| d.join("woke-native-spike"))].into_iter().flatten().collect(),
+            real: [user.clone(), games(DOCUMENTS), games("OneDrive/Documents"), var("APPDATA").map(|d| d.join("woke-poe-trade")), var("APPDATA").map(|d| d.join("awakened-poe-trade")), var("LOCALAPPDATA").map(|d| d.join("woke-native-spike"))].into_iter().flatten().collect(),
         }
     }
     fn is_test(&self) -> bool { std::env::var_os(HOME).is_some() || self.home.is_some() || self.args.iter().any(|a| a == "--title" || a == "--rig") }
@@ -106,12 +109,12 @@ mod tests {
 
     fn dir(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("woke-home-{name}-{}", std::process::id()));
-        for s in ["user/AppData/Roaming/woke-poe-trade", "user/AppData/Local/Temp/made", "made", "kept"] { std::fs::create_dir_all(d.join(s)).unwrap() }
+        for s in ["user/AppData/Roaming/woke-poe-trade", "user/AppData/Local/Temp/made", "user/OneDrive/Documents/My Games/Path of Exile 2", "made", "kept"] { std::fs::create_dir_all(d.join(s)).unwrap() }
         d
     }
     fn good(d: &Path) -> Run {
         let user = d.join("user");
-        Run { args: vec!["--title".into(), "Woke 1".into()], home: Some(d.join("made")), kept: Some(d.join("kept")), installed: false, real: vec![user.clone(), user.join("AppData/Roaming/woke-poe-trade"), user.join("AppData/Local/woke-native-spike")] }
+        Run { args: vec!["--title".into(), "Woke 1".into()], home: Some(d.join("made")), kept: Some(d.join("kept")), installed: false, real: vec![user.clone(), user.join("OneDrive/Documents/My Games"), user.join("AppData/Roaming/woke-poe-trade"), user.join("AppData/Local/woke-native-spike")] }
     }
     #[test]
     fn a_player_is_no_test() {
@@ -136,7 +139,7 @@ mod tests {
         no(Run { kept: Some(d.join("native-data")), ..ok.clone() }, "start.cmd");
         no(Run { installed: true, ..ok.clone() }, "installed");
         let user = d.join("user");
-        for real in [user.clone(), d.clone(), user.join("../user"), user.join("AppData/Roaming/woke-poe-trade"), user.join("AppData/Roaming")] {
+        for real in [user.clone(), d.clone(), user.join("OneDrive"), user.join("OneDrive/Documents/My Games/Path of Exile 2"), user.join("../user"), user.join("AppData/Roaming/woke-poe-trade"), user.join("AppData/Roaming")] {
             no(Run { home: Some(real.clone()), ..ok.clone() }, "real folder");
             no(Run { kept: Some(real), ..ok.clone() }, "real folder");
         }

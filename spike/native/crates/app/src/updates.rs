@@ -28,7 +28,7 @@ pub fn playing(poe2: bool) {
 struct Ours { say: Box<dyn Fn(&str, Value) + Send + Sync>, tell: UnboundedSender<Word> }
 impl App for Ours {
     fn tell(&self, what: &'static str, state: Value) {
-        if what == "updater-state" { let _ = self.tell.unbounded_send(Word::Update(woke_install::update::waiting(&state))); }
+        if what == "updater-state" { let _ = self.tell.unbounded_send(Word::Update(state.clone())); }
         if what == "updater-state" { (self.say)("MAIN->CLIENT::updater-state", state) } else { (self.say)("MAIN->CLIENT::woke-event", json!({ "topic": what, "data": state })) }
     }
     fn notify(&self, title: &str, words: &str) { crate::tray::say(title, words) }

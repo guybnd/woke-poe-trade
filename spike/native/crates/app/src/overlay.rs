@@ -173,6 +173,10 @@ impl Books {
     /// `last`: the currency a check of the same item had, which it keeps, "any" too.
     fn check_in(&self, item: Arc<ParsedItem>, league: &str, last: Option<Option<String>>) -> Result<Check, String> {
         let mut presets = create_presets(&self.kit.data, &self.kit.tables, &item, &self.kit.player().options(league, last)).map_err(|e| e.to_string())?;
+        // A Valdo map with no mods is made up ("valdo headhunter" in Ctrl + Space): with or without the Void mod.
+        if item.map_completion_reward.is_some() && item.new_mods.is_empty() && !item.mods_lost {
+            for s in presets.presets.iter_mut().flat_map(|p| &mut p.stats) { woke_price::maps::valdo::any_void(s) }
+        }
         for p in presets.presets.iter_mut().filter(|p| p.id != "filters.preset_bulk") { self.kit.choices.apply(&mut p.stats) }
         Ok(Check { item, presets })
     }
@@ -444,6 +448,7 @@ impl Overlay {
         if l.asks.iter().any(|w| matches!(w, Who::App(_))) && let Some(f) = &self.filter {
             f.update(cx, |f, cx| if l.what.text() == loot::reload_line(&f.file()) { f.reload_dropped(cx) });
         }
+        if let Some(Checked { view: View::Check(p), .. }) = &self.last { p.update(cx, |p, cx| p.line_lost(l.what.text(), cx)) }
         match lost_lines::who_tells(&l.asks, self.tools.read(cx).hears()) {
             Tell::Page(ids) => for id in ids { game_actions::hand(game_actions::chat_dropped(&l, id.as_deref())); },
             Tell::Note => if self.lost.lose(matches!(l.what, What::Stash(_)), l.what.text(), l.busy, Instant::now()) { self.lost_note(cx) },
@@ -540,7 +545,9 @@ impl Overlay {
         self.follow_league(cx);
         let s = self.settings.borrow();
         let on = |k: &str| s.value[k] == true;
-        woke_panel::set_moving(s.value["animations"] != false);
+        let moves = s.value["animations"] != false && platform::windows_moves();
+        woke_panel::set_moving(moves);
+        cx.set_reduce_motion(!moves);
         platform::send(Cmd::RestoreClipboard(on("restoreClipboard")));
         platform::send(Cmd::StashScroll(on("stashScroll")));
         platform::send(Cmd::Hotkeys(s.shortcuts()));
@@ -706,7 +713,12 @@ impl Overlay {
                 self.apply_settings(cx);
                 self.dock.update(cx, |_, cx| cx.notify());
             }
-            Word::Update(waits) => { self.notices.update = waits.map(|(version, when)| notices::Update { version, when }); cx.notify() }
+            Word::Update(state) => {
+                self.notices.update = woke_install::update::waiting(&state).map(|(version, when)| notices::Update { version, when });
+                self.notices.there_is = woke_install::update::there_is(&state).map(|(there, then)| (there.into(), then.into()));
+                self.stand(cx);
+                cx.notify();
+            }
             Word::LogOpened => self.read_back(cx),
             Word::Zones(lines) => { self.moved = true; self.zones(&lines, cx); self.play.icons.update(cx, |p, cx| p.log(&lines, cx)) }
             Word::Scan(said) => self.marks_heard(&said, cx),
@@ -1055,13 +1067,19 @@ impl Overlay {
         }).detach();
         cx.notify();
     }
+    /// Tips stay away from a fight.
+    fn tips_here(&self, cx: &App) {
+        use woke_dock::play::zone::Kind;
+        let zone = self.play.icons.read(cx).core().world.zone.kind;
+        woke_ui::tips::place(self.active, matches!(zone, None | Some(Kind::Town | Kind::Hideout)));
+    }
     fn end_note(&mut self, cx: &mut Context<Self>) {
         if self.aside.take().is_some() { self.on_screen(); cx.notify() }
         if matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) }
     }
     fn note_drawn(&self, text: &SharedString, cx: &mut Context<Self>) -> Div {
-        div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.))
-            .body(MD).text_color(FG).child(text.clone()).children(self.marks_undo(text, cx)).children(self.undo_button(cx)).children(self.page_undo_button(cx)))
+        div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(look::window(self.panel_zoom(), div().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.))
+            .body(MD).text_color(FG).child(text.clone()).children(self.marks_undo(text, cx)).children(self.undo_button(cx)).children(self.page_undo_button(cx))))
     }
     /// Says that it's ready, with its key, for 3 s: the player sees that it runs.
     fn greet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1197,7 +1215,7 @@ impl Overlay {
     pub(crate) fn about(&self, books: &Books, item: &Arc<ParsedItem>) -> Option<About> {
         let (market, sources) = self.market.clone()?;
         Some(About {
-            item: item.clone(), data: books.kit.data.clone(), market, league: self.league.clone(), unit: books.kit.unit(), league_start: sources.league_start, chances: sources.chances,
+            item: item.clone(), data: books.kit.data.clone(), market, league: self.league.clone(), unit: books.kit.unit(), league_start: sources.league_start, chances: sources.chances, own: Default::default(),
         })
     }
     /// The list beside a check, and what its clicks do.
@@ -1214,7 +1232,7 @@ impl Overlay {
                 if let View::Check(p) = c.view.clone() { p.update(cx, |p, cx| p.pick_keystone(id, cx)) }
             },
             SideEvent::Open(url) => this.open_link(url, cx),
-            SideEvent::Laid => cx.notify(),
+            SideEvent::Laid => { this.placed(w.viewport_size(), cx); cx.notify() }
             SideEvent::GoToRule => this.go_to_rule(w, cx),
             SideEvent::Unit(unit) => this.show_in(*unit, cx),
             SideEvent::Say(words, undo) => if let Some(Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), .. }) = &this.open { p.clone().update(cx, |p, cx| p.say_with(words.clone(), undo.clone(), cx)) } else { side.update(cx, |s, cx| s.say(words.clone(), undo.clone(), cx)) },
@@ -1253,7 +1271,7 @@ impl Overlay {
     fn check_related(&mut self, item: &ParsedItem, window: &mut Window, cx: &mut Context<Self>) {
         let at = match self.open.as_ref().map(|o| &o.shown) {
             Some(Shown::Window(c)) => c.at,
-            Some(Shown::Card { mouse, card, .. }) => { let at = *mouse; self.span = card.read(cx).span(); at }
+            Some(Shown::Card { mouse, card, .. }) => { let at = *mouse; let span = card.read(cx).span(); self.keep_span(span); at }
             Some(Shown::Rule { .. } | Shown::Note(_) | Shown::Ready) | None => return,
         };
         let Some(books) = self.books.clone() else { return };
@@ -1286,6 +1304,8 @@ impl Overlay {
                 let Some(Open { shown: Shown::Card { mouse, .. }, .. }) = &this.open else { return };
                 this.check_named(item, *mouse, w, cx);
             }
+            NinjaEvent::ItemMenu { name, at, units } => if let Some(Open { shown: Shown::Card { side, .. }, .. }) = &this.open { side.clone().update(cx, |s, cx| s.menu_of(name, *at, *units, cx)) },
+            NinjaEvent::UnitMenu(_) => {}
         });
         let shown = Shown::Card { card, mouse: at, size: Default::default(), side, side_size: Default::default(), tracked: None, text: text.into(), focus, since: Instant::now() };
         self.show(shown, vec![events, side_events], pressed, copied, window);
@@ -1293,6 +1313,9 @@ impl Overlay {
         cx.notify();
     }
 
+    fn keep_span(&mut self, span: Span) {
+        if self.span != span { self.span = span; place::save(checks::SPAN, &span.word()) }
+    }
     fn listen(&self, view: &View, cx: &mut Context<Self>) -> Subscription {
         view.listen(cx, |this: &mut Overlay, e, cx| match e {
             PanelEvent::Grab { edge, at } => this.grab(*edge, *at, cx),
@@ -1330,7 +1353,8 @@ impl Overlay {
     fn live(&mut self, by_key: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(Open { shown: Shown::Card { text, mouse, focus, card, .. }, .. }) = &self.open else { return };
         let (text, at, focus) = (text.clone(), *mouse, *focus);
-        self.span = card.read(cx).span();
+        let span = card.read(cx).span();
+        self.keep_span(span);
         let Some(made) = self.books.clone().map(|b| b.check(&text, &self.league)) else { return };
         self.text = text;
         let now = Instant::now();
@@ -1392,8 +1416,8 @@ impl Overlay {
 
     #[allow(clippy::too_many_arguments)]
     fn open_window(&mut self, mut made: Result<Check, String>, at: (i32, i32), focus: bool, live: Ask, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
-        // The same item again while its check is up.
-        if let (Ok(c), Some(books), Some(Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), fade: Some(_), .. })) = (&mut made, &self.books, &self.open) {
+        // The same item as last time, closed since or not: the currency picked for it stays.
+        if let (Ok(c), Some(books), Some(Checked { view: View::Check(p), .. })) = (&mut made, &self.books, &self.last) {
             let (was, now) = (p.read(cx).item().info.clone(), &c.item.info);
             let last = p.read(cx).currency();
             if was.namespace == now.namespace && was.ref_name == now.ref_name && last != c.presets.presets.first().and_then(|p| p.filters.trade.currency.clone())
@@ -1412,7 +1436,7 @@ impl Overlay {
         let flash = self.flash.take().filter(|f| f.1.elapsed() < SAMPLE);
         // The first checks' tour would cover what a sample shows.
         if let (View::Check(p), Some((spot, _))) = (&checked.view, flash) { p.update(cx, |p, cx| p.flash(spot, cx)) }
-        if let View::Check(p) = &checked.view && flash.is_none() && self.count_check() { p.update(cx, |p, _| p.start_tour()) }
+        if let View::Check(p) = &checked.view && flash.is_none() && { self.tips_here(cx); self.count_check() } { p.update(cx, |p, _| p.start_tour()) }
         let events = self.hear(&checked, window, cx);
         self.last = Some(checked.clone());
         self.show(Shown::Window(checked), events, pressed, copied, window);
@@ -1522,7 +1546,8 @@ impl Overlay {
             }
             Some(Shown::Card { text, mouse, card, .. }) => {
                 let (text, at) = (text.clone(), *mouse);
-                self.span = card.read(cx).span();
+                let span = card.read(cx).span();
+                self.keep_span(span);
                 let Some(made) = self.books.clone().map(|b| b.check(&text, &self.league)) else { return };
                 self.text = text;
                 platform::send(Cmd::StopTrack);
@@ -1632,7 +1657,12 @@ impl Overlay {
         let mouse = point(px((mouse.0 - rect.x) as f32 / scale), px((mouse.1 - rect.y) as f32 / scale));
         let (at, _, whole) = beside(mouse, size.get(), side_size.get(), screen);
         side.clone().update(cx, |s, cx| s.set_reach(size.get().height / look::now().ui_zoom(), cx));
-        let area = instant_area(mouse, at, whole);
+        let mut area = instant_area(mouse, at, whole);
+        // A menu open on it counts as the card, wherever it reaches.
+        if let Some(at) = side.read(cx).menu_at() {
+            let room = Size::new(px(430.), px(200.));
+            area = area.union(&Bounds::new(point(at.x.min(screen.width - room.width).max(px(0.)), at.y.min(screen.height - room.height).max(px(0.))), room));
+        }
         let hold = self.hold();
         let real = |v: Pixels| (f32::from(v) * scale) as i32;
         let area = Rect { x: rect.x + real(area.origin.x), y: rect.y + real(area.origin.y), w: real(area.size.width), h: real(area.size.height) };
@@ -1646,7 +1676,7 @@ impl Overlay {
     fn close(&mut self, cx: &mut Context<Self>) {
         let Some(was) = self.open.take() else { return };
         self.web.read(cx).show_trade(false);
-        if let Shown::Card { card, .. } = &was.shown { self.span = card.read(cx).span() }
+        if let Shown::Card { card, .. } = &was.shown { let span = card.read(cx).span(); self.keep_span(span) }
         (self.used, self.drag) = (false, None);
         if let Shown::Window(Checked { view: View::Check(p), .. }) = &was.shown && p.read(cx).tour_seen() { self.tour_over() }
         if std::mem::take(&mut self.pinned) {
@@ -1701,6 +1731,7 @@ impl Render for Overlay {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
         self.see_tools(screen, cx);
+        self.tips_here(cx);
         let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
         div().id("overlay").track_focus(&self.keys)
             // Before what is under the mouse hears it: a click that asks the page for a tool counts anew.
@@ -1784,7 +1815,7 @@ impl Render for Overlay {
                     Shown::Ready => {
                         let s = self.settings.borrow();
                         let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
-                        div().absolute().left_0().right_0().bottom(screen.height * 0.2).flex().justify_center().child(woke_ui::ready::strip(&text("overlayKey"), &text("appIcon"), self.game == Game::Poe2))
+                        div().absolute().left_0().right_0().bottom(screen.height * 0.2).flex().justify_center().child(look::window(self.panel_zoom(), woke_ui::ready::strip(&text("overlayKey"), &text("appIcon"), self.game == Game::Poe2)))
                     }
                     Shown::Card { card, mouse, size, side, side_size, .. } => {
                         let mouse = point(px((mouse.0 - self.rect.x) as f32 / self.scale), px((mouse.1 - self.rect.y) as f32 / self.scale));
@@ -1885,6 +1916,7 @@ pub fn run(args: &[String]) {
         if !listen.is_empty() { let host = host.clone(); std::thread::spawn(move || host.listen(&listen)); }
         if !test { crate::admin::start(host.setup.clone(), word) }
         looks::first(|| host.setup.page_storage(), cx);
+        let span = checks::first_span(|| host.setup.page_storage());
         let (first, sight, titled) = (host.clone(), host.clone(), stand_in.is_some());
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1280.), px(800.))))),
@@ -1942,7 +1974,7 @@ pub fn run(args: &[String]) {
                 holding: Default::default(),
                 play, kept,
                 rig: rigged.then(rig::new),
-                span: Span::Day,
+                span,
                 lost: LostLines::default(),
                 keys: cx.focus_handle(),
                 pinned: false,

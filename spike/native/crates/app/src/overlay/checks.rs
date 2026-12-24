@@ -8,6 +8,7 @@ use serde_json::Value;
 use std::rc::Rc;
 use std::sync::Arc;
 use woke_panel::docs::Shelf;
+use woke_panel::ninja::Span;
 use woke_panel::{KeepMagicBase, Panel, SavedPrices, Searches};
 
 const NET_WORTH: &str = "woke-net-worth";
@@ -67,4 +68,14 @@ impl Overlay {
         self.tools.read(cx).told();
         self.dock.update(cx, |_, cx| cx.notify());
     }
+}
+
+/// Which stretch of prices the instant card's graph shows.
+pub(super) const SPAN: &str = "card-range.json";
+/// As last left; the first time, as today's app was.
+pub(super) fn first_span(brought: impl FnOnce() -> serde_json::Map<String, Value>) -> Span {
+    if let Some(kept) = super::place::load::<String>(SPAN) { return Span::of(&kept).unwrap_or(Span::Day) }
+    let span = brought().get("woke.instantRange").and_then(Value::as_str).and_then(Span::of).unwrap_or(Span::Day);
+    super::place::save(SPAN, &span.word());
+    span
 }

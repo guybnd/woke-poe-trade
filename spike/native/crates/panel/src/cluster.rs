@@ -125,7 +125,7 @@ impl Panel {
             let art = self.data.items_by_ref(Namespace::Item, s.base()).and_then(|l| l.first().map(|b| b.icon.clone()));
             div().placed(("cluster-size", i)).flex_1().flex().items_center().justify_center().gap(px(4.)).pt(px(3.)).pb(px(4.)).mb(px(-1.)).border_b_1().cursor_pointer()
                 .border_color(if on { GOLD } else { ca(0, 0.) }).text_color(if on { GOLD_HI } else { DIM }).when(n == 0, |d| d.opacity(0.4))
-                .children(art.map(|a| div().placed(("cluster-art", i)).tooltip(super::by_name::name_tip(&self.data, s.base().to_owned())).child(item_picture(&a, 16.)))).child(s.name())
+                .children(art.map(|a| self.names_item(div().placed(("cluster-art", i)), s.base()).child(item_picture(&a, 16.)))).child(s.name())
                 .when(typed, |d| d.child(div().text_size(XS).text_color(FAINT).child(n.to_string())))
                 .on_click(cx.listener(move |this, _, _, cx| { if let Some(l) = &mut this.cluster { l.turn(s) } cx.notify() }))
         }).collect::<Vec<_>>();
