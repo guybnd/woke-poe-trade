@@ -268,7 +268,7 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.found = false; self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, _| t.shut()); self.close(cx); self.last = None; self.books = None; self.market = None; self.forget_filter() }
+            Event::GameGone => { (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, _| t.shut()); self.close(cx); self.last = None; self.books = None; self.market = None; self.forget_filter() }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
                 if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
@@ -276,7 +276,7 @@ impl Overlay {
                 if overlay && window.focused(cx).is_none() { window.focus(&self.keys, cx) }
                 if overlay { self.used = true } else if game && std::mem::take(&mut self.used) && !self.pinned { self.close(cx) }
                 // Only the dock was up: with the game in front there's nothing to show.
-                if game && self.open.is_none() { platform::send(Cmd::Show(false)) }
+                if game { self.on_screen() }
                 if game { self.greet(window, cx) }
                 if game { self.web.read(cx).show_trade(false) } else if overlay && self.open.is_some() { self.web.read(cx).show_trade(true) }
                 self.see_tools(window.viewport_size(), cx);
@@ -502,6 +502,9 @@ impl Overlay {
     fn save_settings(&self) {
         if !self.trial { self.host.save(&self.settings.borrow().value) }
     }
+    /// The window is over the game only while there's something to draw on it.
+    /// Whatever else is drawn while you play counts here too.
+    fn on_screen(&self) { platform::send(Cmd::Show(self.open.is_some() || self.active)) }
     /// The dock shows whenever the overlay has the keyboard, but not over a price check.
     fn dock_up(&self) -> bool {
         self.active && !matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }))
@@ -726,7 +729,6 @@ impl Overlay {
         });
         self.count += 1;
         self.loot_up = Some(LootWindow { editor, front: true, opened: self.count, _events });
-        platform::send(Cmd::Show(true));
         platform::send(Cmd::OpenOverlay);
         cx.notify();
     }
@@ -1128,7 +1130,7 @@ impl Overlay {
         }
         platform::send(Cmd::StopTrack);
         // The dock stays while the overlay has the keyboard.
-        platform::send(Cmd::Show(self.active));
+        self.on_screen();
         cx.notify();
     }
     /// Closed by the player: the game gets the keyboard back.
@@ -1140,7 +1142,7 @@ impl Overlay {
         self.web.update(cx, |w, _| w.close_trade());
         // Already on its way back: the dock doesn't flash up in between.
         self.active = false;
-        if self.open.is_some() { self.close(cx) } else { platform::send(Cmd::Show(false)) }
+        if self.open.is_some() { self.close(cx) } else { self.on_screen() }
         cx.notify();
         platform::send(Cmd::FocusGame);
     }
