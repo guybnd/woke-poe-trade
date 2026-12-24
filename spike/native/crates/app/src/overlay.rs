@@ -25,8 +25,10 @@ mod leagues;
 mod loot_window;
 mod marks;
 mod new_data;
+mod notices;
 use loot_window::LootWindow;
 mod place;
+mod rig;
 use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui::prelude::FluentBuilder as _;
@@ -63,6 +65,8 @@ use woke_choices::{Choices, Ticks};
 use woke_price::filters::{Check, create_presets};
 use woke_price::tables::Tables;
 
+/// The mouse's side button nearest to you.
+const BACK: MouseButton = MouseButton::Navigate(gpui::NavigationDirection::Back);
 /// Prices come in parts: a saved filter is rewritten once they've settled.
 const SETTLE: Duration = Duration::from_secs(10);
 const FADE: Duration = Duration::from_millis(50);
@@ -239,6 +243,8 @@ pub struct Overlay {
     marks: marks::Marks,
     /// Every panel is hidden, until the same key. Not kept.
     hidden: bool,
+    /// Only for `examples/acts.rs`.
+    rig: Option<rig::Rig>,
     rect: Rect,
     scale: f32,
     /// The player clicked into the overlay, so the game taking focus back closes it.
@@ -260,6 +266,7 @@ pub struct Overlay {
     pub(crate) judged: Option<crate::verdict::Judge>,
     /// New prices on their way to the filter.
     pricing: Option<Task<()>>,
+    notices: notices::Notices,
     /// Looks for newer item data while the game runs.
     newer: Option<Task<()>>,
     count: usize,
@@ -276,6 +283,7 @@ pub struct Overlay {
 
 impl Overlay {
     fn heard(&mut self, e: Event, window: &mut Window, cx: &mut Context<Self>) {
+        self.rig_heard(&e);
         match e {
             Event::GameFound { title } => {
                 self.say(format!("game: {title}"));
@@ -333,7 +341,7 @@ impl Overlay {
                 game_actions::hand(game_actions::chat_dropped(&text));
                 if let Some((t, _)) = self.whisper.take_if(|w| w.1 == text) { let _ = t.update(cx, |t, cx| t.not_sent(cx)); }
             }
-            Event::Log(line) => self.say(line),
+            Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
             Event::HotkeysFailed(keys) => {
                 self.say(format!("hotkeys taken: {}", keys.join(", ")));
                 self.host.setup.hotkeys_failed(keys);
@@ -390,8 +398,10 @@ impl Overlay {
         platform::send(Cmd::RestoreClipboard(on("restoreClipboard")));
         platform::send(Cmd::StashScroll(on("stashScroll")));
         platform::send(Cmd::Hotkeys(s.shortcuts()));
+        let keys = on("logKeys");
         drop(s);
         self.see_tray();
+        if std::mem::replace(&mut self.notices.keys, keys) != keys { platform::send(Cmd::LogKeys(keys)); self.on_screen(); cx.notify() }
     }
     fn see_tray(&self) {
         let s = self.settings.borrow();
@@ -621,6 +631,7 @@ impl Overlay {
                 }).detach();
                 cx.notify();
                 this.look_for_data(cx);
+                this.look_for_crash(cx);
                 if let Some(b) = this.books.clone() {
                     let tiers = cx.background_spawn(async move { b.read_tiers() });
                     cx.spawn(async move |this, cx| if let Err(e) = tiers.await { let _ = this.update(cx, |this, _| this.say(format!("tiers: {e}"))); }).detach();
@@ -1333,6 +1344,7 @@ impl Render for Overlay {
         let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
         div().id("overlay").track_focus(&self.keys)
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
+                if this.rig_typed(&e.keystroke.key) { return cx.stop_propagation() }
                 let m = e.keystroke.modifiers;
                 let pressed: String = [(m.control, "ctrl + "), (m.shift, "shift + "), (m.alt, "alt + ")].iter().filter(|k| k.0).map(|k| k.1).chain([e.keystroke.key.as_str()]).collect();
                 let own = this.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed.to_lowercase());
@@ -1346,7 +1358,7 @@ impl Render for Overlay {
             })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, _, cx| this.escape(cx)))
             // Asked last of all: whatever lies above may take the button first.
             .child(canvas(|_, _, _| (), { let me = cx.entity().downgrade(); move |_, _, w, _| w.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
-                if phase == DispatchPhase::Bubble && e.button == MouseButton::Navigate(gpui::NavigationDirection::Back) { let _ = me.update(cx, |this, cx| this.mouse_back(e.position, screen, cx)); }
+                if phase == DispatchPhase::Bubble && e.button == BACK { let _ = me.update(cx, |this, cx| this.mouse_back(e.position, screen, cx)); }
             }) }).absolute().size_0())
             .children(self.marks_drawn())
             .children(self.active.then(|| {
@@ -1376,7 +1388,8 @@ impl Render for Overlay {
                         let under = self.loot_up.as_ref().is_some_and(|w| w.front);
                         let up = cx.listener(|this: &mut Overlay, _: &MouseDownEvent, _, cx| { if let Some(w) = &mut this.loot_up { w.front = false } cx.notify() });
                         let up = Rc::new(up);
-                        let stand = |left: f32| div().when(under, |d| { let up = up.clone(); d.capture_any_mouse_down(move |e, w, cx| up(e, w, cx)) }).occlude().absolute().left(px(left)).top(px(f.top as f32));
+                        let back = cx.entity().downgrade();
+                        let stand = |left: f32| div().on_mouse_up(BACK, { let me = back.clone(); move |_, _, cx| { let _ = me.update(cx, |this, cx| this.back_on_check(cx)); } }).when(under, |d| { let up = up.clone(); d.capture_any_mouse_down(move |e, w, cx| up(e, w, cx)) }).occlude().absolute().left(px(left)).top(px(f.top as f32));
                         // The list towards the screen's middle, and with a dragged window.
                         let beside = if f.right { f.left as f32 - SIDE_WIDTH } else { (f.left + f.width) as f32 };
                         div().absolute().size_full().children(circle)
@@ -1410,13 +1423,13 @@ impl Render for Overlay {
                                 w.defer(cx, move |_, cx| { let _ = overlay.update(cx, |this, cx| this.placed(screen, cx)); });
                             }, |_, _, _, _| ()).absolute().size_full()
                         };
-                        div().absolute().size_full().child(div().occlude().absolute().left(x).top(at.y).child(card.clone()).child(measure(size)))
+                        div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(x).top(at.y).child(card.clone()).child(measure(size)))
                             .child(div().occlude().absolute().left(lists).top(at.y).child(side.clone()).child(measure(side_size)))
                     }
                 };
                 let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return place.opacity(solid).into_any_element() };
                 place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity((SEEN + (1. - SEEN) * t) * solid)).into_any_element()
-            })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.drag_ears(cx))
+            })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.drag_ears(cx)).children(self.rig_drawn(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
     }
@@ -1472,6 +1485,7 @@ pub fn run(args: &[String]) {
     // Setup opens by itself the first time, but not in a test.
     let (setup, test) = (flag("--setup"), offline || flag("--title") || flag("--no-setup"));
     let stand_in = after("--title");
+    let rigged = stand_in.is_some() && flag("--rig");
     gpui_platform::application().run(move |cx| {
         start(offline, cx);
         cx.bind_keys([KeyBinding::new("escape", Escape, Some("Overlay")), KeyBinding::new("ctrl-w", Escape, Some("Overlay"))]);
@@ -1532,6 +1546,7 @@ pub fn run(args: &[String]) {
                 _dock,
                 marks,
                 hidden: false,
+                rig: rigged.then(rig::new),
                 span: Span::Day,
                 whisper: None,
                 keys: cx.focus_handle(),
@@ -1562,6 +1577,7 @@ pub fn run(args: &[String]) {
                 judged: None,
                 pricing: None,
                 newer: None,
+                notices: Default::default(),
                 count: 0,
                 log,
             }
@@ -1592,6 +1608,12 @@ pub fn run(args: &[String]) {
             cx.spawn(async move |cx| while let Some(w) = words.next().await {
                 if told.update(cx, |this, _, cx| this.told(w, cx)).is_err() { break }
             }).detach();
+            if rigged {
+                let mut lines = rig::listen();
+                cx.spawn(async move |cx| while let Some(l) = lines.next().await {
+                    if told.update(cx, |this, _, cx| this.rig_told(&l, cx)).is_err() { break }
+                }).detach();
+            }
             while let Some(e) = heard.next().await {
                 if win.update(cx, |this, w, cx| this.heard(e, w, cx)).is_err() { break }
             }

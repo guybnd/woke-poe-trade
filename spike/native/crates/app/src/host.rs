@@ -21,7 +21,7 @@ use woke_setup::{Ask, Setup};
 use woke_web::{Browser, Event, Mouth, Options, Own, Place, page};
 
 /// Drawn natively, so never on a page.
-pub const NATIVE: [&str; 3] = ["menu", "price-check", "woke-loot-filter"];
+pub const NATIVE: [&str; 4] = ["menu", "price-check", "woke-loot-filter", "notices"];
 const SETUP: (i32, i32) = (820, 600);
 
 /// For the overlay, from any thread.
@@ -217,7 +217,7 @@ impl Host {
     pub fn sight(&self) -> Option<Arc<Sight>> { lock(&self.playing).sight.clone() }
     /// What the page would be told, for a native window. It may take long.
     pub fn ask(&self, op: &str, args: &Value) -> Option<Result<String, String>> {
-        self.sight().and_then(|s| s.answer_text(op, args)).or_else(|| self.desk().background.answer_text(op, args))
+        Some(self.desk().pages.answer(op, args))
     }
 
     fn desk(&self) -> Arc<Desk> {

@@ -17,7 +17,7 @@ What comes out goes in PROVEN.md: build, game, result, one line each. A failure 
 | Part | How | Passes when |
 |---|---|---|
 | Windows tests | `cargo test --release` for app, web, signin, screen, capture, setup | all pass |
-| Hotkeys and typing into the game | `press.exe … keys` | every line says PASS, no key left held |
+| Hotkeys, typing into the game, the dock's places, Alt and Back | `tools/stand-in.md`, part 1: `acts.exe` and `press.exe … keys` | `ALL PASS` in both games, no key left held |
 | Every item kind opens a price check | `press.exe … measure` over all fixture items | none unread, none fails, no fault shield in the log |
 | Every tool window | each opened, closed, opened from All tools, and a picture of each looked at | contents drawn, closes, comes back; Settings and Atlas strategies too |
 | Settings | one switch on each page, app started again | kept, and the native windows follow it |
