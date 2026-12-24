@@ -13,7 +13,8 @@ pub use sessions::show_in_folder;
 use crate::game::Game;
 use crate::json::{Out, checked, parse};
 use serde_json::Value;
-use std::io::{ErrorKind, Write};
+use std::fs::File;
+use std::io::{BufWriter, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -93,14 +94,20 @@ fn held(e: &std::io::Error) -> bool {
 /// Written beside, flushed to disk and swapped in, so neither a crash nor a
 /// power cut leaves half a file behind.
 pub fn write(file: &Path, text: &str) -> Result<(), String> {
+    write_by(file, |f| f.write_all(text.as_bytes()))
+}
+
+/// The same for a text that is made as it is written: megabytes needn't be put
+/// together in memory first, where every new page costs more than its bytes.
+pub fn write_by(file: &Path, mut each: impl FnMut(&mut BufWriter<File>) -> std::io::Result<()>) -> Result<(), String> {
     let tmp = PathBuf::from(format!("{}.tmp", file.display()));
-    let put = || -> Result<(), String> {
+    let mut put = || -> Result<(), String> {
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir).map_err(|e| said(&e, "mkdir", Some(dir), None))?;
         }
-        let mut f = std::fs::File::create(&tmp).map_err(|e| said(&e, "open", Some(&tmp), None))?;
-        f.write_all(text.as_bytes()).map_err(|e| said(&e, "write", None, None))?;
-        f.sync_all().map_err(|e| said(&e, "fsync", None, None))?;
+        let mut f = BufWriter::with_capacity(1 << 16, File::create(&tmp).map_err(|e| said(&e, "open", Some(&tmp), None))?);
+        each(&mut f).and_then(|_| f.flush()).map_err(|e| said(&e, "write", None, None))?;
+        f.get_ref().sync_all().map_err(|e| said(&e, "fsync", None, None))?;
         drop(f);
         for wait in [50, 150, 400, 1000] {
             match std::fs::rename(&tmp, file) {

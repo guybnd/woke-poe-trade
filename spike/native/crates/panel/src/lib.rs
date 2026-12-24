@@ -109,6 +109,10 @@ pub enum PanelEvent {
     Leagues(LeagueAct),
     /// The tour was ended by hand.
     TourOver,
+    /// "Next price checks, tick this mod": Always, Never or (none) as usual. To be saved.
+    Tick(Box<StatFilter>, Option<bool>),
+    /// "Prices in" was picked. To be saved.
+    Unit(woke_net::prices::units::PriceUnit),
     /// Open Craft on this item's text.
     Craft { text: String, at: Point<Pixels> },
 }

@@ -152,6 +152,27 @@ describe('offer tracking', () => {
     expect(front(book)).toBeNull()
   })
 
+  it('takes a step back when its line never reached the game', () => {
+    const book = newBook()
+    const at = Date.UTC(2026, 10, 4, 21, 40)
+    replay(['2026/11/04 21:40:00 1 2 [INFO Client 1] @From Buyer: Hi, I would like to buy your Tabula Rasa Simple Robe listed for 5 chaos in Settlers (stash tab "S"; position: left 1, top 1)'], book)
+    const o = front(book)!
+    markSent(book, o, 'invite', at + 5000)()
+    expect([nextStep(o), o.actedAt, book.lastTarget]).toEqual(['invite', null, null])
+    // One that closes the offer opens it again.
+    markSent(book, o, 'sold', at + 6000)()
+    expect([o.closed, o.closedAt, front(book)]).toEqual([null, null, o])
+    // They walked in meanwhile: that stands. So does a trade.
+    let undo = markSent(book, o, 'invite', at + 7000)
+    replay(['2026/11/04 21:40:07 1 2 [INFO Client 1] : Buyer has joined the area.'], book)
+    undo()
+    expect(nextStep(o)).toBe('trade')
+    undo = markSent(book, o, 'trade', at + 8000)
+    replay(['2026/11/04 21:40:08 1 2 [INFO Client 1] : Trade accepted.'], book)
+    undo()
+    expect(nextStep(o)).toBe('thanks')
+  })
+
   it('joining counts as invited, so the key goes straight to trade', () => {
     const book = newBook()
     replay([

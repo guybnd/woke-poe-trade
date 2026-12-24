@@ -10,14 +10,16 @@ lines = (Path(__file__).parent.parent / "GAPS.md").read_text().splitlines()
 start = next(i for i, l in enumerate(lines) if l.startswith("| Feature |"))
 names = [c.strip() for c in lines[start].strip("|").split("|")]
 rows = [dict(zip(names, (c.strip() for c in l[1:-1].split("|")), strict=True)) for l in lines[start + 2:] if l.startswith("|")]
-assert len(rows) == 120, len(rows)
+assert len(rows) == 119, len(rows)
 assert all(r["State"] in STATES and r["Area"] in AREAS for r in rows)
 
 def line(some):
     n = Counter(r["State"] for r in some)
-    return " / ".join(str(n[s]) for s in STATES) + f" = {len(some)}"
+    # A row is only marked "being built" when a branch holds code for it; the merge branch as owner means it is in already.
+    own = sum(r["State"] == "being built" and r["Who has it"].startswith("native-") for r in some)
+    return " / ".join(str(n[s]) for s in STATES) + f" = {len(some)} [{own}]"
 
-print(" / ".join(STATES))
+print(" / ".join(STATES), "[being built, with code on its own branch]")
 print("all:", line(rows))
 for a in AREAS: print(f"{a}:", line([r for r in rows if r["Area"] == a]))
 print("done and proven on Windows:", sum(r["State"] == "done" and r["Proven on Windows"].startswith("yes") for r in rows))

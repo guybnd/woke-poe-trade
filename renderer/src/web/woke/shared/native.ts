@@ -6,6 +6,18 @@ const list = () => (window as { wokeNative?: string[] }).wokeNative
 export function inNativeApp (): boolean {
   return list() != null
 }
-export function drawnNatively (part: 'big-hit' | 'notices'): boolean {
+export function drawnNatively (part: 'big-hit' | 'notices' | 'scan-marks' | 'tree-marks' | 'woke-loot-filter'): boolean {
   return list()?.includes(part) ?? false
+}
+/** The app shows its browser window for a tool the page opens by itself. */
+export function tellOpened (id: number, kind: string): void {
+  (window as { wokeTell?: (what: object) => void }).wokeTell?.({ opened: { id, kind } })
+}
+// What's new's Show me on a window the native app draws: the app opens it on
+// the spot. False: the page's own window does.
+export function showMeNatively (wmType: string, spot?: string): boolean {
+  if (!list()?.includes(wmType)) return false
+  const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
+  app?.postMessage('!' + JSON.stringify({ showMe: wmType, spot }))
+  return app != null
 }

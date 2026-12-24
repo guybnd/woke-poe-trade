@@ -7,9 +7,13 @@ publish = false
 [dependencies]
 woke-settings = { path = "../settings" }
 woke-ui = { path = "../ui" }
+woke-net = { path = "../net" }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
 
 [dev-dependencies]
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
 image = "0.25"
+flate2 = "1"

@@ -42,11 +42,11 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
             .tooltip(tip(format!("Undo: {l} (Ctrl + Z)"))).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.undo(cx)))
     });
     let discard = (dirty && saved).then(|| { let filter = p.filter.clone(); ghost("discard").text_color(DOWN).child("Discard").tooltip(tip("Back to what your last save wrote; Undo brings it all back")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.discard(cx))) });
-    let folder = { let dir = f.folder(); ghost("folder").child(icon('\u{f07c}', SM)).tooltip(tip("Open the filter folder")).on_click(move |_, _, cx| { let _ = std::fs::create_dir_all(&dir); cx.reveal_path(&dir) }) };
+    let folder = { let (dir, in_game) = (f.folder(), f.disk_in_game()); ghost("folder").child(icon('\u{f07c}', SM)).tooltip(tip("Open the filter folder")).on_click(move |_, _, cx| { if !in_game { let _ = std::fs::create_dir_all(&dir); } cx.reveal_path(&dir) }) };
     let spot = Spot::default();
     let offline = {
         let (popups, filter, at) = (p.popups.clone(), p.filter.clone(), spot.clone());
-        ghost("offline").when(!f.ready(), |d| d.opacity(0.5)).child(spot.mark()).child("Offline copy").when(!p.popups.read(cx).is_open("offline"), |d| d.tooltip(tip("Save a copy: pick its Strictness"))).on_click(move |_, _, cx| {
+        ghost("offline").when(!f.ready(), |d| d.opacity(0.5)).child(spot.mark()).child(crate::tour::mark("offline")).child("Offline copy").when(!p.popups.read(cx).is_open("offline"), |d| d.tooltip(tip("Save a copy: pick its Strictness"))).on_click(move |_, _, cx| {
             let (filter, inner) = (filter.clone(), popups.clone());
             popups.update(cx, |p, cx| p.toggle("offline", at.under(), cx, move |_, cx| {
                 let level = filter.read(cx).level();
@@ -64,7 +64,7 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
         button("save").border_color(ACCENT).text_color(GOLD_HI).when(f.saving || !f.ready(), |d| d.opacity(0.5)).child(if can.is_some() { "Save + reload" } else { "Save" }).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl S"))
             .tooltip(tip("Ctrl + S")).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.save(cx)))
     };
-    div().flex().flex_none().items_center().gap(px(8.)).min_h(px(38.)).px(px(12.)).py(px(5.)).border_t_1().border_color(LINE).num(SM).when(dirty, |d| d.bg(ca(0xc8a565, 0.12)))
+    div().flex().flex_none().items_center().gap(px(8.)).min_h(px(38.)).px(px(12.)).py(px(5.)).border_t_1().border_color(LINE).num(SM).when(dirty, |d| d.bg(ca(0xc8a565, 0.12))).relative().child(crate::tour::mark("footer"))
         .child(left).child(file).children(copied.map(|t| div().text_color(UP).child(t))).child(div().flex_1())
         .children(undo).children(discard).child(folder).children(copy).when(offered, |d| d.child(offline).child(info("no-app", NO_APP))).children(again).child(save).into_any_element()
 }

@@ -7321,6 +7321,7 @@ dependencies = [
  "woke-capture",
  "woke-choices",
  "woke-core",
+ "woke-desktop",
  "woke-dock",
  "woke-filter-ui",
  "woke-install",
@@ -7344,6 +7345,7 @@ dependencies = [
 name = "woke-background"
 version = "0.0.0"
 dependencies = [
+ "foldhash",
  "libc",
  "memchr",
  "memmap2",
@@ -7369,6 +7371,7 @@ version = "0.0.0"
 dependencies = [
  "flate2",
  "serde_json",
+ "woke-core",
  "woke-net",
  "woke-price",
 ]
@@ -7385,12 +7388,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-desktop"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "serde_json",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "woke-dock"
 version = "0.0.0"
 dependencies = [
+ "flate2",
  "gpui",
  "gpui_platform",
  "image",
+ "serde",
+ "serde_json",
+ "woke-net",
  "woke-settings",
  "woke-ui",
 ]
@@ -7406,6 +7422,7 @@ dependencies = [
  "gpui_renderer_wgpu",
  "image",
  "indexmap",
+ "regex",
  "rodio",
  "serde",
  "serde_json",
@@ -7413,6 +7430,7 @@ dependencies = [
  "woke-loot",
  "woke-net",
  "woke-panel",
+ "woke-pob",
  "woke-ui",
 ]
 
@@ -7455,6 +7473,7 @@ dependencies = [
  "woke-dock",
  "woke-filter-ui",
  "woke-loot",
+ "woke-net",
  "woke-panel",
  "woke-price",
  "woke-settings",
@@ -7495,6 +7514,7 @@ name = "woke-over"
 version = "0.0.0"
 dependencies = [
  "brotli-decompressor",
+ "futures",
  "gpui",
  "gpui_platform",
  "gpui_renderer_wgpu",
@@ -7502,6 +7522,7 @@ dependencies = [
  "serde",
  "serde_json",
  "woke-net",
+ "woke-screen",
  "woke-settings",
  "woke-ui",
 ]
@@ -7596,9 +7617,12 @@ dependencies = [
  "serde",
  "serde_json",
  "windows 0.62.2",
+ "woke-choices",
  "woke-loot",
+ "woke-pages",
  "woke-prefs-lock",
  "woke-settings",
+ "woke-ui",
 ]
 
 [[package]]

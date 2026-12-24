@@ -71,15 +71,26 @@ struct Ranks {
 
 impl Ranks {
     fn new(p: PageCx, window: &mut Window, cx: &mut Context<Self>) -> Ranks {
-        cx.observe(&p.filter, |this, _, cx| this.read(cx)).detach();
+        cx.observe(&p.filter, |this, _, cx| this.heard(cx)).detach();
+        cx.observe(&p.nav, |this, _, cx| this.heard(cx)).detach();
         let find = cx.new(|cx| Field::new("Find a base…", window, cx));
         cx.subscribe(&find, |this, _, e: &FieldEvent, cx| if matches!(e, FieldEvent::Changed) { this.fresh(cx) }).detach();
         let mut out = Ranks {
             p, find, focus: cx.focus_handle(), key: None, bases: None, lanes: vec![], own: vec![], own_extra: vec![], classes: vec![], scored: false, wide: 122., moves: 0, defence: None, level: 0, slot: None, kind: None, only: None, open: HashSet::from(["Helmet".to_string()]), cap: MOST,
             scope: vec![], shown: vec![], rows: vec![], picked: vec![], anchor: None, brush: None, frozen: None, scroll: ScrollHandle::new(), area: Rc::default(), marquee: None,
         };
+        out.heard(cx);
         out.read(cx);
         out
+    }
+    fn heard(&mut self, cx: &mut Context<Self>) {
+        if !self.p.nav.read(cx).on_gear(crate::nav::Gear::Ranks) { return }
+        // Show me: a class, where the number for all of it shows.
+        if self.p.nav.read(cx).focus == Some(crate::nav::Focus::ExtraScore) {
+            self.p.nav.update(cx, |n, _| n.focus = None);
+            (self.slot, self.kind, self.key) = (Some("weapon"), Some("Bow"), None);
+        }
+        self.read(cx)
     }
     fn read(&mut self, cx: &mut Context<Self>) {
         let f = self.p.filter.read(cx);
@@ -369,7 +380,7 @@ impl Ranks {
         let all = (self.scored && !self.classes.is_empty()).then(|| {
             let (now, names, me) = (same_extra(&self.p.filter.read(cx).cfg.presets.weights, &self.classes), self.classes.clone(), cx.entity());
             let says = if now.is_none() { "These classes have different extra scores".to_string() } else { format!("Extra score for every base in {}. A base's own adds to it.", names.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", ")) };
-            div().flex().flex_none().items_center().gap(px(6.)).child(div().num(XS).text_color(DIM).whitespace_nowrap().child("Extra score for all"))
+            div().relative().child(crate::tour::mark(crate::show_me::EXTRA)).flex().flex_none().items_center().gap(px(6.)).child(div().num(XS).text_color(DIM).whitespace_nowrap().child("Extra score for all"))
                 .child(extra_score("class-extra", now, says, on(move |e, _, cx: &mut App| me.update(cx, |this, cx| this.extra(&names, e, cx))), window, cx))
         });
         let head = div().flex().flex_none().items_center().gap(px(8.)).px(px(8.)).py(px(4.)).min_h(px(36.)).border_b_1().border_color(c(0x2a2218)).bg(vertical(c(0x1c1710), c(0x120e0a))).children(art.map(|a| item_picture(a, 28.))).child(div().label(MD).text_color(GOLD_HI).child(title)).child(div().num(XS).text_color(FAINT).child(format!("{} bases", self.shown.len()))).child(div().flex_1()).children(all)

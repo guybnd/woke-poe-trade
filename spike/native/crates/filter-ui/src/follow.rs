@@ -50,6 +50,8 @@ impl Filter {
             if ladder { push_area(&mut f.recent, level.into()) }
         } else {
             let turn = f.turn;
+            // The game rewrites its settings now and then: this is when a filter it couldn't load shows up.
+            self.look_at_game(Duration::ZERO, cx);
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(LOADED).await;
                 let _ = this.update(cx, |f, cx| if f.follow.turn == turn && !f.follow_maps(cx) { f.remind(cx) });
@@ -165,7 +167,7 @@ impl Filter {
         self.follow.reminded_prices = true;
         self.follow.reminded |= yours;
         let said = if self.is_new_in_game() { "Saved as a new filter file, which the game can't see yet: in Options › Game, press Reload next to Item Filter, then press Reload now.".into() }
-            else { format!("{} {hint}", if yours { "Loot filter saved." } else { "Loot filter updated with new prices." }) };
+            else { format!("{} {hint}", if yours { "Loot filter saved." } else { self.why_waiting().note() }) };
         cx.emit(FilterEvent::Toast(said.into()));
     }
 }

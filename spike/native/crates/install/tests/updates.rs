@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use woke_install::identity::Identity;
 use woke_install::layout::{Note, Ready, Root, State};
 use woke_install::pack::{self, Fail, LIST, Manifest, OnDisk, Watch, stage};
+use woke_install::rules::is_game;
 use woke_install::update::{App, Updater, waiting};
 use woke_install::{Version, fetch};
 
@@ -137,12 +138,12 @@ fn is_right(root: &Root, version: &str, dir: &Path) {
 }
 
 #[derive(Default)]
-struct Fake { told: Mutex<Vec<(String, Value)>>, notes: Mutex<Vec<String>>, log: Mutex<Vec<String>>, restarts: AtomicU32, game: AtomicBool, used: AtomicBool }
+struct Fake { told: Mutex<Vec<(String, Value)>>, notes: Mutex<Vec<String>>, log: Mutex<Vec<String>>, restarts: AtomicU32, game: Mutex<Option<&'static str>>, used: AtomicBool }
 impl App for Fake {
     fn tell(&self, what: &'static str, state: Value) { self.told.lock().unwrap().push((what.into(), state)) }
     fn notify(&self, t: &str, _: &str) { self.notes.lock().unwrap().push(t.into()) }
     fn log(&self, l: &str) { self.log.lock().unwrap().push(l.into()) }
-    fn game_runs(&self) -> Option<bool> { Some(self.game.load(Relaxed)) }
+    fn game_runs(&self) -> Option<bool> { Some(self.game.lock().unwrap().is_some_and(is_game)) }
     fn in_use(&self) -> bool { false }
     fn unused_for(&self) -> Option<Duration> { self.used.load(Relaxed).then_some(Duration::ZERO) }
     fn restart(&self) { self.restarts.fetch_add(1, Relaxed); }
@@ -219,13 +220,48 @@ fn just_opened_it_restarts_by_itself_and_later_never_over_the_game() {
     until("a restart", || app.restarts.load(Relaxed) == 1);
     let (u, app) = pc.open(true);
     pc.out("1.0.2", Some("1.0.1"));
-    app.game.store(true, Relaxed);
+    *app.game.lock().unwrap() = Some("PathOfExile.exe");
     u.begin();
     reaches(&u, "update-downloaded");
     std::thread::sleep(Duration::from_millis(100));
     assert_eq!(app.restarts.load(Relaxed), 0);
     assert!(app.log.lock().unwrap().iter().any(|l| l.contains("Path of Exile is running")));
 }
+
+/// The app was opened a moment ago, nothing of it was used, and the game is open.
+fn never_over(game: &'static str) {
+    let pc = Pc::new();
+    let (u, app) = pc.open(true);
+    app.used.store(false, Relaxed);
+    *app.game.lock().unwrap() = Some(game);
+    u.begin();
+    reaches(&u, "update-downloaded");
+    let waits = || app.log.lock().unwrap().iter().any(|l| l.contains("Path of Exile is running"));
+    until("it waits for the game", waits);
+    assert_eq!(app.restarts.load(Relaxed), 0);
+    assert_eq!(waiting(&u.state()), Some(("1.0.1".into(), "when Path of Exile is closed")), "what the note says is what it does");
+    // The player asked for it: Restart now.
+    assert!(u.action("update-and-restart"));
+    until("a restart", || app.restarts.load(Relaxed) == 1);
+    u.end();
+    // Or with "Restart to update while playing".
+    let pc = Pc::new();
+    let (u, app) = pc.open(true);
+    app.used.store(false, Relaxed);
+    *app.game.lock().unwrap() = Some(game);
+    u.begin();
+    reaches(&u, "update-downloaded");
+    until("it waits for the game", || app.log.lock().unwrap().iter().any(|l| l.contains("Path of Exile is running")));
+    assert_eq!(app.restarts.load(Relaxed), 0);
+    u.set_while_playing(true);
+    assert_eq!(waiting(&u.state()).unwrap().1, "when you leave the overlay alone a few minutes");
+    until("a restart", || app.restarts.load(Relaxed) == 1);
+    u.end();
+}
+#[test]
+fn never_over_poe1_just_after_the_start() { for g in ["PathOfExile_x64Steam.exe", "PathOfExile.exe"] { never_over(g) } }
+#[test]
+fn never_over_poe2_just_after_the_start() { for g in ["PathOfExile2Steam.exe", "PathOfExileSteam.exe"] { never_over(g) } }
 
 #[test]
 fn off_means_told_only() {

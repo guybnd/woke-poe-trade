@@ -54,7 +54,7 @@ import { registry } from '@/web/overlay/widget-registry'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { AppConfig, pushHostConfig, saveConfigQuietly } from '@/web/Config'
 import { MODULES, ensureWokeConfig, isWidgetTypeOn, setModuleOn } from '../modules'
-import { markNewsSeen, newsIsOff, unseenNews } from '../tab-bar/news'
+import { NEWS, markNewsSeen, newsIsOff, unseenNews } from '../tab-bar/news'
 import { MainProcess } from '@/web/background/IPC'
 import { setNewsOff } from '../tab-bar/news-off'
 import type { NewsItem } from '../tab-bar/news'
@@ -76,10 +76,11 @@ import { searchRequest } from '../search/widget'
 import { elementPoint, openPriceCheck } from '../ui/tooltip/item-price-check'
 import type { ItemMenuRef } from '../ui/tooltip/item-menu-logic'
 import { uiTrace } from '../app/ui-trace'
-import { WORTH_PREFIX, dayOf, noteBits, worthLine } from '../tab-bar/worth-knowing'
+import { WORTH, WORTH_PREFIX, dayOf, noteBits, worthLine } from '../tab-bar/worth-knowing'
 import WKbd from '../ui/WKbd.vue'
 import { hintPlaceOk, holdTour, retireHint } from '../shared/hints'
 import DockItem from './DockItem.vue'
+import { nativeActs } from './native'
 import { openOverlay, openSettingsPage, showWithOverlay } from './dock'
 import { moduleSettingsPage } from '../tab-bar/tools'
 import type { DockHeadAction, DockMenuAction } from './dock'
@@ -230,6 +231,12 @@ function forgetRailSlot (wmId: number) {
   if (rail.pinned) rail.pinned = rail.pinned.filter(id => id !== wmId)
   if (rail.labels?.[wmId] != null) rail.labels = Object.fromEntries(Object.entries(rail.labels).filter(([id]) => Number(id) !== wmId))
 }
+
+// The native app's own card asks for a line's place by its id.
+nativeActs.set('whats-new:show', id => {
+  const n = NEWS.find(n => n.id === id) ?? WORTH.find(n => n.id === id)
+  if (n) show({ since: '', ...n })
+})
 
 // Dismiss all sits in the card's head beside the pin (shell polish pick 4):
 // no hint sentence at the foot; keeping the card up is the pin, turning What's

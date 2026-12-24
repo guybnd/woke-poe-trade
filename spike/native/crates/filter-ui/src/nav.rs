@@ -16,7 +16,7 @@ pub enum Gear { Rares, Ranks, Flasks, Tinctures, Charms, LifeMana }
 
 /// What a page opens and scrolls to when a link brings you there.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Focus { Item(Str), Section(Cat) }
+pub enum Focus { Item(Str), Section(Cat), /** Base ranks: where a class's extra score is. */ ExtraScore }
 
 /// `picks`: searched items lying on the Preview's ground, newest first.
 pub struct Nav { pub picks: Vec<Drop>, pub tab: Tab, pub loot: Loot, pub gear: Gear, pub query: SharedString, pub focus: Option<Focus>, trail: Vec<(Tab, Loot)> }
@@ -24,6 +24,9 @@ impl Default for Nav {
     fn default() -> Nav { Nav { picks: vec![], tab: Tab::Loot, loot: Loot::Priced(Kind::Currency), gear: Gear::Rares, query: "".into(), focus: None, trail: vec![] } }
 }
 impl Nav {
+    /// Whether this page is the one you see. One you don't see waits with its work until you do.
+    pub fn on(&self, page: Loot) -> bool { self.tab == Tab::Loot && self.loot == page }
+    pub fn on_gear(&self, page: Gear) -> bool { self.tab == Tab::Gear && self.gear == page }
     /// A tab or page you picked yourself: no way back needed.
     pub fn pick_tab(&mut self, tab: Tab, cx: &mut Context<Self>) { self.trail.clear(); self.tab = tab; cx.notify() }
     pub fn pick(&mut self, loot: Loot, cx: &mut Context<Self>) { self.trail.clear(); (self.tab, self.loot) = (Tab::Loot, loot); cx.notify() }

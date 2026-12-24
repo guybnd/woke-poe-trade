@@ -7,6 +7,10 @@ fn lines(game: &str) -> Vec<Value> {
     let mut text = String::new();
     let file = format!("{}/../../goldens/settings/settings-{game}.ndjson.gz", env!("CARGO_MANIFEST_DIR"));
     flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap()).read_to_string(&mut text).unwrap();
+    // The first line is the lists, not settings.
+    let (all, distinct) = (text.lines().count() - 1, text.lines().skip(1).collect::<std::collections::HashSet<_>>().len());
+    println!("settings {game}: {all} cases, {distinct} distinct");
+    assert_eq!(distinct, all);
     text.lines().map(|l| serde_json::from_str(l).unwrap()).collect()
 }
 fn tab(t: &Tab) -> Value {

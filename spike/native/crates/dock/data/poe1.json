@@ -1,0 +1,3662 @@
+{
+ "version": "1.330.47",
+ "arenas": {
+  "areas": {
+   "mapatziri1": [
+    "atziri"
+   ],
+   "mapatziri2": [
+    "uber-atziri"
+   ],
+   "mapworldsshapersrealm": [
+    "shaper",
+    "uber-shaper"
+   ],
+   "mapworldselderarena": [
+    "elder"
+   ],
+   "mapworldselderarenauber": [
+    "uber-elder",
+    "uber-uber-elder"
+   ],
+   "mapworldsprimordialboss1": [
+    "infinite-hunger"
+   ],
+   "mapworldsprimordialboss2": [
+    "black-star"
+   ],
+   "settlersbossalleyway": [
+    "sasan"
+   ],
+   "settlersbosspiratecove": [
+    "lazeth"
+   ],
+   "settlersbossfallenstar": [
+    "black-knight"
+   ],
+   "faridunleagueboss": [
+    "saresh"
+   ],
+   "azmerileagueboss": [
+    "king-in-the-mists"
+   ],
+   "mapworldsprimordialboss3": [
+    "exarch",
+    "uber-exarch"
+   ],
+   "mapworldsprimordialboss4": [
+    "eater",
+    "uber-eater"
+   ],
+   "mavenboss": [
+    "maven",
+    "uber-maven"
+   ],
+   "mavenhub": [
+    "feared"
+   ],
+   "atlasexilesboss5": [
+    "sirus",
+    "uber-sirus"
+   ],
+   "synthesis_mapboss": [
+    "venarius",
+    "uber-cortex"
+   ],
+   "mapworldsmemoryboss1": [
+    "incarnation-of-fear",
+    "uber-incarnation-of-fear"
+   ],
+   "mapworldsmemoryboss1_uber": [
+    "incarnation-of-fear",
+    "uber-incarnation-of-fear"
+   ],
+   "mapworldsmemoryboss2": [
+    "incarnation-of-neglect",
+    "uber-incarnation-of-neglect"
+   ],
+   "mapworldsmemoryboss2_uber": [
+    "incarnation-of-neglect",
+    "uber-incarnation-of-neglect"
+   ],
+   "mapworldsmemoryboss3": [
+    "incarnation-of-dread",
+    "uber-incarnation-of-dread"
+   ],
+   "mapworldsmemoryboss3_uber": [
+    "incarnation-of-dread",
+    "uber-incarnation-of-dread"
+   ]
+  },
+  "names": {
+   "The Apex of Sacrifice": [
+    "atziri"
+   ],
+   "The Alluring Abyss": [
+    "uber-atziri"
+   ],
+   "The Shaper's Realm": [
+    "shaper",
+    "uber-shaper"
+   ],
+   "Absence of Value and Meaning": [
+    "uber-elder",
+    "uber-uber-elder"
+   ],
+   "Seething Chyme": [
+    "infinite-hunger"
+   ],
+   "Polaric Void": [
+    "black-star"
+   ],
+   "Abandoned Port": [
+    "sasan"
+   ],
+   "Sailor's Folly": [
+    "lazeth"
+   ],
+   "Starfall Crater": [
+    "black-knight"
+   ],
+   "The Black Barya": [
+    "saresh"
+   ],
+   "Crux of Nothingness": [
+    "king-in-the-mists"
+   ],
+   "Absence of Patience and Wisdom": [
+    "exarch",
+    "uber-exarch"
+   ],
+   "Absence of Symmetry and Harmony": [
+    "eater",
+    "uber-eater"
+   ],
+   "Absence of Mercy and Empathy": [
+    "maven",
+    "uber-maven"
+   ],
+   "The Maven's Crucible": [
+    "feared"
+   ],
+   "Eye of the Storm": [
+    "sirus",
+    "uber-sirus"
+   ],
+   "Cortex": [
+    "venarius",
+    "uber-cortex"
+   ],
+   "The Feared": [
+    "feared"
+   ],
+   "Moment of Trauma": [
+    "incarnation-of-fear",
+    "uber-incarnation-of-fear"
+   ],
+   "Moment of Loneliness": [
+    "incarnation-of-neglect",
+    "uber-incarnation-of-neglect"
+   ],
+   "Moment of Reverence": [
+    "incarnation-of-dread",
+    "uber-incarnation-of-dread"
+   ]
+  }
+ },
+ "kinds": {},
+ "bosses": [
+  {
+   "id": "uber-maven",
+   "name": "Uber Maven",
+   "tier": "uber",
+   "entry": [
+    {
+     "name": "Reality Fragment",
+     "qty": 4
+    }
+   ],
+   "drops": [
+    {
+     "name": "Awakened Enlighten Support",
+     "chance": 0.0081,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Awakened Empower Support",
+     "chance": 0.0059,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Awakened Enhance Support",
+     "chance": 0.0074,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Progenesis",
+     "chance": 0.017,
+     "variable": false
+    },
+    {
+     "name": "Eclipse Support",
+     "chance": 0.0252,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Orb of Conflict",
+     "chance": 0.3319,
+     "variable": false
+    },
+    {
+     "name": "Impossible Escape",
+     "chance": 0.3363,
+     "variable": true
+    },
+    {
+     "name": "Shiny Reliquary Key",
+     "chance": 0.0096,
+     "variable": false
+    },
+    {
+     "name": "Viridi's Veil",
+     "chance": 0.5207,
+     "variable": false
+    },
+    {
+     "name": "Grace of the Goddess",
+     "chance": 0.1259,
+     "variable": false
+    },
+    {
+     "name": "Invert the Rules Support",
+     "chance": 0.1022,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Curio of Potential",
+     "chance": 0.0489,
+     "variable": false
+    },
+    {
+     "name": "Auspicious Ambitions",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Auspicious Ambitions": 0.5
+   }
+  },
+  {
+   "id": "uber-sirus",
+   "name": "Uber Sirus",
+   "tier": "uber",
+   "entry": [
+    {
+     "name": "Awakening Fragment",
+     "qty": 4
+    }
+   ],
+   "drops": [
+    {
+     "name": "Oriath's End",
+     "chance": 0.0875,
+     "variable": false
+    },
+    {
+     "name": "Orb of Dominance",
+     "chance": 0.0594,
+     "variable": false
+    },
+    {
+     "name": "Awakener's Orb",
+     "chance": 0.198,
+     "variable": false
+    },
+    {
+     "name": "Thread of Hope",
+     "chance": 0.4455,
+     "variable": true
+    },
+    {
+     "name": "The Tempest Rising",
+     "chance": 0.2822,
+     "variable": false
+    },
+    {
+     "name": "A Fate Worse Than Death",
+     "chance": 0.0479,
+     "variable": false
+    },
+    {
+     "name": "Annihilation Support",
+     "chance": 0.0578,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Oubliette Reliquary Key",
+     "chance": 0.0116,
+     "variable": false
+    },
+    {
+     "name": "The Saviour",
+     "chance": 0.0066,
+     "variable": false
+    },
+    {
+     "name": "Zana's Ingenuity",
+     "chance": 0.1799,
+     "variable": true
+    }
+   ]
+  },
+  {
+   "id": "uber-uber-elder",
+   "name": "Uber Uber Elder",
+   "tier": "uber",
+   "entry": [
+    {
+     "name": "Decaying Fragment",
+     "qty": 4
+    }
+   ],
+   "drops": [
+    {
+     "name": "Voidforge",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Sublime Vision",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Orb of Dominance",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Decaying Reliquary Key",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Soul Ascension",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Watcher's Eye",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Shaper's Exalted Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Elder's Exalted Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Void of the Elements",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Eternity Shroud",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Void Shockwave Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Call of the Void",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Impresence",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Curio of Decay",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Devourer of Minds",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Auspicious Ambitions",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Cooldown Recovery Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Voidforge": 1.5,
+    "Sublime Vision": 1.5,
+    "Orb of Dominance": 6,
+    "Decaying Reliquary Key": 1.5,
+    "Soul Ascension": 9,
+    "Watcher's Eye": 35,
+    "Shaper's Exalted Orb": 13,
+    "Elder's Exalted Orb": 13,
+    "Void of the Elements": 1,
+    "The Eternity Shroud": 5,
+    "Void Shockwave Support": 10,
+    "Call of the Void": 46,
+    "Impresence": 10,
+    "Curio of Decay": 5,
+    "The Devourer of Minds": 28.5,
+    "Auspicious Ambitions": 0.5,
+    "Cooldown Recovery Support": 2
+   }
+  },
+  {
+   "id": "uber-atziri",
+   "name": "Uber Atziri",
+   "tier": "uber",
+   "entry": [
+    {
+     "name": "Cradle of Creation (Tier 3)",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "The Vertex",
+     "chance": 0.4167,
+     "variable": false
+    },
+    {
+     "name": "Atziri's Splendour",
+     "chance": 0.35,
+     "variable": true
+    },
+    {
+     "name": "Beauty",
+     "chance": 0.1333,
+     "variable": true
+    },
+    {
+     "name": "Triumvirate Authority",
+     "chance": 0.1,
+     "variable": true
+    },
+    {
+     "name": "Atziri's Acuity",
+     "chance": 0.05,
+     "variable": false
+    },
+    {
+     "name": "Atziri's Reflection",
+     "chance": 0.05,
+     "variable": false
+    },
+    {
+     "name": "Atziri's Rule",
+     "chance": 0.0333,
+     "variable": false
+    },
+    {
+     "name": "Atziri's Disfavour",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Price of Devotion",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Triskaidekaphobia",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Greater Spell Echo Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Vaal Sacrifice Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Royal Visage",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Soul Core of Intellect",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Soul Core of Might",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Soul Core of Finesse",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Atziri's Disfavour": 2,
+    "The Price of Devotion": 0.1,
+    "Triskaidekaphobia": 20,
+    "Greater Spell Echo Support": 5,
+    "Vaal Sacrifice Support": 8
+   }
+  },
+  {
+   "id": "uber-exarch",
+   "name": "Uber Searing Exarch",
+   "tier": "uber",
+   "entry": [
+    {
+     "name": "Blazing Fragment",
+     "qty": 4
+    }
+   ],
+   "drops": [
+    {
+     "name": "The Celestial Brace",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Forbidden Flame",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Archive Reliquary Key",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Exceptional Eldritch Ember",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Curio of Absorption",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Annihilation's Approach",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Chaos Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Orb of Annulment",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Annihilating Light",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Crystallised Omniscience",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Exalted Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Overheat Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Auspicious Ambitions",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "The Celestial Brace": 1.5,
+    "Forbidden Flame": 5,
+    "Archive Reliquary Key": 1.5,
+    "Exceptional Eldritch Ember": 15,
+    "Curio of Absorption": 5,
+    "Annihilation's Approach": 29,
+    "Eldritch Chaos Orb": 5,
+    "Eldritch Orb of Annulment": 5,
+    "The Annihilating Light": 45.5,
+    "Crystallised Omniscience": 24,
+    "Eldritch Exalted Orb": 5,
+    "Overheat Support": 10,
+    "Auspicious Ambitions": 0.5
+   }
+  },
+  {
+   "id": "uber-eater",
+   "name": "Uber Eater of Worlds",
+   "tier": "uber",
+   "entry": [
+    {
+     "name": "Devouring Fragment",
+     "qty": 4
+    }
+   ],
+   "drops": [
+    {
+     "name": "Nimis",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Forbidden Flesh",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Visceral Reliquary Key",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Melding of the Flesh",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Exceptional Eldritch Ichor",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Curio of Absorption",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fruiting Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Curio of Consumption",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Templar Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Ashes of the Stars",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Chaos Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Orb of Annulment",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Exalted Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Ravenous Passion",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Gluttony Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Auspicious Ambitions",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Nimis": 2,
+    "Forbidden Flesh": 5,
+    "Visceral Reliquary Key": 1,
+    "Exceptional Eldritch Ichor": 15,
+    "Curio of Consumption": 5,
+    "Ashes of the Stars": 30,
+    "Eldritch Chaos Orb": 5,
+    "Eldritch Orb of Annulment": 5,
+    "Eldritch Exalted Orb": 5,
+    "Ravenous Passion": 68,
+    "Gluttony Support": 10,
+    "Auspicious Ambitions": 0.5
+   }
+  },
+  {
+   "id": "uber-shaper",
+   "name": "Uber Shaper",
+   "tier": "uber",
+   "entry": [
+    {
+     "name": "Cosmic Fragment",
+     "qty": 4
+    }
+   ],
+   "drops": [
+    {
+     "name": "Sublime Vision",
+     "chance": 0.06,
+     "variable": true
+    },
+    {
+     "name": "The Tides of Time",
+     "chance": 0.12,
+     "variable": false
+    },
+    {
+     "name": "Shaper's Exalted Orb",
+     "chance": 0.18,
+     "variable": false
+    },
+    {
+     "name": "Fragment of Shape",
+     "chance": 0.48,
+     "variable": false
+    },
+    {
+     "name": "Fragment of Knowledge",
+     "chance": 0.52,
+     "variable": false
+    },
+    {
+     "name": "Orb of Dominance",
+     "chance": 0.02,
+     "variable": false
+    },
+    {
+     "name": "Entropic Devastation",
+     "chance": 0.28,
+     "variable": false
+    },
+    {
+     "name": "Echoes of Creation",
+     "chance": 0.4,
+     "variable": false
+    },
+    {
+     "name": "Cosmic Reliquary Key",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Starforge",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Templar Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fungal Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Voidstorm Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "The Unblinking Eye",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Cosmic Reliquary Key": 1,
+    "Starforge": 2,
+    "Voidstorm Support": 10,
+    "The Unblinking Eye": 19
+   }
+  },
+  {
+   "id": "uber-cortex",
+   "name": "Uber Venarius",
+   "tier": "uber",
+   "entry": [
+    {
+     "name": "Synthesising Fragment",
+     "qty": 4
+    }
+   ],
+   "drops": [
+    {
+     "name": "Rational Doctrine",
+     "chance": 0.05,
+     "variable": true
+    },
+    {
+     "name": "Forgotten Reliquary Key",
+     "chance": 0.015,
+     "variable": false
+    },
+    {
+     "name": "The Apostate",
+     "chance": 0.15,
+     "variable": false
+    },
+    {
+     "name": "The Hook",
+     "chance": 0.03,
+     "variable": false
+    },
+    {
+     "name": "Nebulis",
+     "chance": 0.4,
+     "variable": false
+    },
+    {
+     "name": "Imperfect Memories",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Circle of Ambition",
+     "chance": 0.1,
+     "variable": true
+    },
+    {
+     "name": "Mask of the Tribunal",
+     "chance": 0.3,
+     "variable": false
+    },
+    {
+     "name": "Greater Kinetic Instability Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Imperfect Memories": 0.5,
+    "Greater Kinetic Instability Support": 10
+   }
+  },
+  {
+   "id": "uber-incarnation-of-fear",
+   "name": "Uber Incarnation of Fear",
+   "tier": "uber",
+   "entry": [
+    {
+     "name": "Traumatic Fragment",
+     "qty": 4
+    }
+   ],
+   "drops": [
+    {
+     "name": "The Caged Mammoth",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Unseen Hue",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Coiling Whisper",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Woespike",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Wing of the Wyvern",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Bound By Destiny",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Orb of Intention",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Traumatic Reliquary Key",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Greater Devour Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Runic Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Chaotic Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Templar Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Timeless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Nameless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fungal Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fruiting Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Lightless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Grasping Astrolabe",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Coiling Whisper": 36,
+    "Woespike": 2,
+    "Bound By Destiny": 10,
+    "Chaotic Astrolabe": 7.5,
+    "The Caged Mammoth": 60,
+    "Lightless Astrolabe": 7.5,
+    "Nameless Astrolabe": 7.5,
+    "Orb of Intention": 50,
+    "Traumatic Reliquary Key": 1,
+    "Fungal Astrolabe": 7.5,
+    "Greater Devour Support": 5,
+    "Timeless Astrolabe": 7.5,
+    "Wing of the Wyvern": 2,
+    "Grasping Astrolabe": 7.5,
+    "Runic Astrolabe": 7.5,
+    "Templar Astrolabe": 32.5,
+    "Fruiting Astrolabe": 7.5
+   }
+  },
+  {
+   "id": "uber-incarnation-of-neglect",
+   "name": "Uber Incarnation of Neglect",
+   "tier": "uber",
+   "entry": [
+    {
+     "name": "Lonely Fragment",
+     "qty": 4
+    }
+   ],
+   "drops": [
+    {
+     "name": "Haunting Memories",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Bitter Instinct",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Refuge in Isolation",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Festering Resentment",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Bound By Destiny",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Orb of Remembrance",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Monochrome",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Lonely Reliquary Key",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Frostmage Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Runic Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Chaotic Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Templar Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Timeless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Enshrouded Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fungal Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Nameless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fruiting Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Lightless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Grasping Astrolabe",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Festering Resentment": 2,
+    "Orb of Remembrance": 33,
+    "Bound By Destiny": 10,
+    "Chaotic Astrolabe": 7.5,
+    "Monochrome": 3,
+    "Bitter Instinct": 30,
+    "Lonely Reliquary Key": 1,
+    "Lightless Astrolabe": 7.5,
+    "Refuge in Isolation": 55,
+    "Nameless Astrolabe": 7.5,
+    "Frostmage Support": 5,
+    "Fungal Astrolabe": 7.5,
+    "Timeless Astrolabe": 7.5,
+    "Grasping Astrolabe": 7.5,
+    "Haunting Memories": 13,
+    "Runic Astrolabe": 7.5,
+    "Templar Astrolabe": 32.5,
+    "Fruiting Astrolabe": 7.5
+   }
+  },
+  {
+   "id": "uber-incarnation-of-dread",
+   "name": "Uber Incarnation of Dread",
+   "tier": "uber",
+   "entry": [
+    {
+     "name": "Reverent Fragment",
+     "qty": 4
+    }
+   ],
+   "drops": [
+    {
+     "name": "Whispers of Infinity",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Hallowed Monarch",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Wellwater Phylactery",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Golden Charlatan",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Bound By Destiny",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Orb of Unravelling",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Reverent Reliquary Key",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Congregation Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Runic Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Chaotic Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Templar Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Timeless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Enshrouded Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fungal Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Nameless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fruiting Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Lightless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Grasping Astrolabe",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Congregation Support": 10,
+    "The Golden Charlatan": 2,
+    "Whispers of Infinity": 30,
+    "Reverent Reliquary Key": 1,
+    "The Hallowed Monarch": 54,
+    "Orb of Unravelling": 33,
+    "Bound By Destiny": 10,
+    "Chaotic Astrolabe": 7.5,
+    "Lightless Astrolabe": 7.5,
+    "Nameless Astrolabe": 7.5,
+    "Fungal Astrolabe": 7.5,
+    "Timeless Astrolabe": 7.5,
+    "Grasping Astrolabe": 7.5,
+    "Wellwater Phylactery": 14,
+    "Runic Astrolabe": 7.5,
+    "Templar Astrolabe": 32.5,
+    "Fruiting Astrolabe": 7.5
+   }
+  },
+  {
+   "id": "maven",
+   "name": "The Maven",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "The Maven's Writ",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Orb of Conflict",
+     "chance": 0.33,
+     "variable": false
+    },
+    {
+     "name": "Echoforge",
+     "chance": 0.01,
+     "variable": false
+    },
+    {
+     "name": "Doppelgänger Guise",
+     "chance": 0.04,
+     "variable": false
+    },
+    {
+     "name": "Graven's Secret",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Legacy of Fury",
+     "chance": 0.38,
+     "variable": false
+    },
+    {
+     "name": "Arn's Anguish",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Olesya's Delight",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Invert the Rules Support",
+     "chance": 0.07,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Auspicious Ambitions",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Graven's Secret": 17,
+    "Arn's Anguish": 17,
+    "Olesya's Delight": 17,
+    "Auspicious Ambitions": 0.5
+   }
+  },
+  {
+   "id": "eater",
+   "name": "The Eater of Worlds",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Screaming Invitation",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Forbidden Flesh",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Melding of the Flesh",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Exceptional Eldritch Ichor",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Chaos Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Orb of Annulment",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Exalted Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Inextricable Fate",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Gluttonous Tide",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Gluttony Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Auspicious Ambitions",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Forbidden Flesh": 5,
+    "Melding of the Flesh": 2,
+    "Exceptional Eldritch Ichor": 15,
+    "Eldritch Chaos Orb": 5,
+    "Eldritch Orb of Annulment": 5,
+    "Eldritch Exalted Orb": 5,
+    "Inextricable Fate": 55,
+    "The Gluttonous Tide": 43,
+    "Gluttony Support": 10,
+    "Auspicious Ambitions": 0.5
+   }
+  },
+  {
+   "id": "exarch",
+   "name": "The Searing Exarch",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Incandescent Invitation",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Forbidden Flame",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Exceptional Eldritch Ember",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Dissolution of the Flesh",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Eldritch Chaos Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Orb of Annulment",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Dawnbreaker",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Exalted Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Dawnstrider",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Overheat Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Auspicious Ambitions",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Forbidden Flame": 5,
+    "Exceptional Eldritch Ember": 15,
+    "Dissolution of the Flesh": 2,
+    "Eldritch Chaos Orb": 5,
+    "Eldritch Orb of Annulment": 5,
+    "Dawnbreaker": 63,
+    "Eldritch Exalted Orb": 5,
+    "Dawnstrider": 35,
+    "Overheat Support": 10,
+    "Auspicious Ambitions": 0.5
+   }
+  },
+  {
+   "id": "uber-elder",
+   "name": "The Uber Elder",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Fragment of Knowledge",
+     "qty": 1
+    },
+    {
+     "name": "Fragment of Shape",
+     "qty": 1
+    },
+    {
+     "name": "Fragment of Terror",
+     "qty": 1
+    },
+    {
+     "name": "Fragment of Emptiness",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Orb of Dominance",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Watcher's Eye",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Indigon",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Shaper's Exalted Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Elder's Exalted Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Void of the Elements",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Auspicious Ambitions",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Disintegrator",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Void Shockwave Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Mark of the Shaper",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Mark of the Elder",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Voidfletcher",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Cooldown Recovery Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Orb of Dominance": 6,
+    "Watcher's Eye": 35,
+    "Indigon": 8,
+    "Shaper's Exalted Orb": 13,
+    "Elder's Exalted Orb": 13,
+    "Void of the Elements": 1,
+    "Auspicious Ambitions": 0.5,
+    "Disintegrator": 2,
+    "Void Shockwave Support": 10,
+    "Mark of the Shaper": 35,
+    "Mark of the Elder": 35,
+    "Voidfletcher": 20,
+    "Cooldown Recovery Support": 2
+   }
+  },
+  {
+   "id": "elder",
+   "name": "The Elder",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Fragment of Enslavement",
+     "qty": 1
+    },
+    {
+     "name": "Fragment of Eradication",
+     "qty": 1
+    },
+    {
+     "name": "Fragment of Purification",
+     "qty": 1
+    },
+    {
+     "name": "Fragment of Constriction",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Nebuloch",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Cyclopean Coil",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Blasphemer's Grasp",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Hopeshredder",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Shimmeron",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Impresence",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Watcher's Eye",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Fragment of Terror",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fragment of Emptiness",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Orb of Dominance",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Elder's Exalted Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Void of the Elements",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Blasphemy Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Watcher's Eye": 40,
+    "Fragment of Terror": 50,
+    "Fragment of Emptiness": 50,
+    "Orb of Dominance": 2,
+    "Elder's Exalted Orb": 12,
+    "Eldritch Blasphemy Support": 10,
+    "Cyclopean Coil": 30,
+    "Blasphemer's Grasp": 26,
+    "Impresence": 20,
+    "Nebuloch": 8,
+    "Hopeshredder": 8,
+    "Shimmeron": 8,
+    "Void of the Elements": 0.5
+   }
+  },
+  {
+   "id": "shaper",
+   "name": "The Shaper",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Fragment of the Hydra",
+     "qty": 1
+    },
+    {
+     "name": "Fragment of the Phoenix",
+     "qty": 1
+    },
+    {
+     "name": "Fragment of the Minotaur",
+     "qty": 1
+    },
+    {
+     "name": "Fragment of the Chimera",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Dying Sun",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Orb of Dominance",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Shaper's Exalted Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Templar Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fragment of Shape",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fragment of Knowledge",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Shaper's Touch",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Voidwalker",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Solstice Vigil",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Voidstorm Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Dying Sun": 3,
+    "Orb of Dominance": 3,
+    "Shaper's Exalted Orb": 13,
+    "Fragment of Shape": 50,
+    "Fragment of Knowledge": 50,
+    "Shaper's Touch": 56,
+    "Voidwalker": 30,
+    "Solstice Vigil": 11,
+    "Voidstorm Support": 10
+   }
+  },
+  {
+   "id": "atziri",
+   "name": "Atziri",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Apex of Atzoatl",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Atziri's Promise",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Atziri's Step",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Doryani's Catalyst",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Doryani's Invitation",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Pledge of Hands",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Triumvirate Authority",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Royal Visage",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Atziri's Promise": 48,
+    "Atziri's Step": 15,
+    "Doryani's Catalyst": 3,
+    "Doryani's Invitation": 15,
+    "Pledge of Hands": 1,
+    "Triumvirate Authority": 18
+   }
+  },
+  {
+   "id": "sirus",
+   "name": "Sirus",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Al-Hezmin's Crest",
+     "qty": 1
+    },
+    {
+     "name": "Baran's Crest",
+     "qty": 1
+    },
+    {
+     "name": "Drox's Crest",
+     "qty": 1
+    },
+    {
+     "name": "Veritania's Crest",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Hands of the High Templar",
+     "chance": 0.4,
+     "variable": false
+    },
+    {
+     "name": "Crown of the Inward Eye",
+     "chance": 0.35,
+     "variable": false
+    },
+    {
+     "name": "The Burden of Truth",
+     "chance": 0.2,
+     "variable": false
+    },
+    {
+     "name": "Thread of Hope",
+     "chance": 0.05,
+     "variable": true
+    },
+    {
+     "name": "Awakener's Orb",
+     "chance": 0.15,
+     "variable": false
+    },
+    {
+     "name": "Orb of Dominance",
+     "chance": 0.1,
+     "variable": false
+    },
+    {
+     "name": "A Fate Worse Than Death",
+     "chance": 0.04,
+     "variable": false
+    },
+    {
+     "name": "Annihilation Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Annihilation Support": 5
+   }
+  },
+  {
+   "id": "venarius",
+   "name": "Venarius",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Cortex",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Offering to the Serpent",
+     "chance": 0.45,
+     "variable": false
+    },
+    {
+     "name": "Perepiteia",
+     "chance": 0.35,
+     "variable": false
+    },
+    {
+     "name": "Garb of the Ephemeral",
+     "chance": 0.15,
+     "variable": false
+    },
+    {
+     "name": "Bottled Faith",
+     "chance": 0.05,
+     "variable": false
+    },
+    {
+     "name": "The Hook",
+     "chance": 0.03,
+     "variable": false
+    },
+    {
+     "name": "Greater Kinetic Instability Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Imperfect Memories",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Greater Kinetic Instability Support": 10,
+    "Imperfect Memories": 0.5
+   }
+  },
+  {
+   "id": "infinite-hunger",
+   "name": "The Infinite Hunger",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Writhing Invitation",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Ceaseless Feast",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Black Zenith",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Choking Guilt",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Eternal Struggle",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Grand Eldritch Ichor",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Greater Eldritch Ichor",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Exalted Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Chaos Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Orb of Annulment",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Ceaseless Feast": 3,
+    "Black Zenith": 3,
+    "Choking Guilt": 1,
+    "The Eternal Struggle": 5,
+    "Grand Eldritch Ichor": 12,
+    "Greater Eldritch Ichor": 12,
+    "Eldritch Exalted Orb": 5,
+    "Eldritch Chaos Orb": 5,
+    "Eldritch Orb of Annulment": 5
+   }
+  },
+  {
+   "id": "black-star",
+   "name": "The Black Star",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Polaric Invitation",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Polaric Devastation",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Sudden Dawn",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Eternal Struggle",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Grand Eldritch Ember",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Greater Eldritch Ember",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Exalted Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Chaos Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Eldritch Orb of Annulment",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Polaric Devastation": 3,
+    "Sudden Dawn": 3,
+    "The Eternal Struggle": 5,
+    "Grand Eldritch Ember": 12,
+    "Greater Eldritch Ember": 12,
+    "Eldritch Exalted Orb": 5,
+    "Eldritch Chaos Orb": 5,
+    "Eldritch Orb of Annulment": 5
+   }
+  },
+  {
+   "id": "saresh",
+   "name": "Saresh, of the Weeping Black",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "The Black Barya",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Screams of the Desiccated",
+     "chance": 0.5,
+     "variable": true
+    },
+    {
+     "name": "The Broken Elegy",
+     "chance": 0.4,
+     "variable": false
+    },
+    {
+     "name": "The Sands of Time",
+     "chance": 0.1,
+     "variable": false
+    },
+    {
+     "name": "Transfusion Support",
+     "chance": 0.1,
+     "variant": "1",
+     "variable": false
+    }
+   ]
+  },
+  {
+   "id": "king-in-the-mists",
+   "name": "The King in the Mists",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "An Audience With The King",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "The Light of Meaning",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "The Untouched Soul",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Pragmatism",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Hexpass Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Hextoad Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "The Burden of Shadows",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Endless Darkness",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "The Light of Meaning": 20,
+    "The Untouched Soul": 40,
+    "Pragmatism": 35,
+    "Hexpass Support": 10,
+    "Hextoad Support": 6,
+    "The Burden of Shadows": 5,
+    "The Endless Darkness": 1
+   }
+  },
+  {
+   "id": "catarina",
+   "name": "Catarina, Master of Undeath",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Syndicate Medallion",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Veiled Exalted Orb",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Cinderswallow Urn",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Bitterbind Point",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Cane of Kulemak",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Spinehail",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "The Queen's Hunger",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Devouring Diadem",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Communion Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Zorath's Eye of the Endless",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Allflame Ember of Kulemak",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Allflame Ember of Resplendence",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Allflame Ember of Propagation",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Keeper's Corruption",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Nook's Crown",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Cinderswallow Urn": 30,
+    "Veiled Exalted Orb": 25,
+    "Allflame Ember of Kulemak": 60,
+    "Spinehail": 20,
+    "Zorath's Eye of the Endless": 50,
+    "The Queen's Hunger": 6,
+    "Keeper's Corruption": 5,
+    "Communion Support": 10,
+    "The Devouring Diadem": 16,
+    "Nook's Crown": 0.5,
+    "Bitterbind Point": 10,
+    "Cane of Kulemak": 17
+   }
+  },
+  {
+   "id": "incarnation-of-fear",
+   "name": "Incarnation of Fear",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Echo of Trauma",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Enmity's Embrace",
+     "chance": 0.1193,
+     "variable": false
+    },
+    {
+     "name": "Servant of Decay",
+     "chance": 0.0248,
+     "variable": false
+    },
+    {
+     "name": "Orb of Intention",
+     "chance": 0.0258,
+     "variable": false
+    },
+    {
+     "name": "Bound By Destiny",
+     "chance": 0.0052,
+     "variable": true
+    },
+    {
+     "name": "Starcaller",
+     "chance": 0.0005,
+     "variable": false
+    },
+    {
+     "name": "Greater Devour Support",
+     "chance": 0.0041,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Chaotic Astrolabe",
+     "chance": 0.0077,
+     "variable": false
+    },
+    {
+     "name": "Lightless Astrolabe",
+     "chance": 0.0041,
+     "variable": false
+    },
+    {
+     "name": "Fruiting Astrolabe",
+     "chance": 0.0031,
+     "variable": false
+    },
+    {
+     "name": "Runic Astrolabe",
+     "chance": 0.0026,
+     "variable": false
+    },
+    {
+     "name": "Grasping Astrolabe",
+     "chance": 0.0021,
+     "variable": false
+    },
+    {
+     "name": "The Unseen Hue",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Coiling Whisper",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Traumatic Reliquary Key",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Templar Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Timeless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Nameless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fungal Astrolabe",
+     "chance": null,
+     "variable": false
+    }
+   ]
+  },
+  {
+   "id": "incarnation-of-neglect",
+   "name": "Incarnation of Neglect",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Echo of Loneliness",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Betrayal's Sting",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Arkhon's Tools",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Venarius' Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Legacy of the Rose",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Bound By Destiny",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Orb of Remembrance",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Monochrome",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Frostmage Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Runic Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Chaotic Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Templar Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Timeless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Nameless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fungal Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fruiting Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Lightless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Grasping Astrolabe",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Orb of Remembrance": 33,
+    "Betrayal's Sting": 50,
+    "Bound By Destiny": 10,
+    "Venarius' Astrolabe": 10,
+    "Chaotic Astrolabe": 7.5,
+    "Monochrome": 3,
+    "Legacy of the Rose": 2,
+    "The Arkhon's Tools": 38,
+    "Lightless Astrolabe": 7.5,
+    "Nameless Astrolabe": 7.5,
+    "Frostmage Support": 5,
+    "Fungal Astrolabe": 7.5,
+    "Timeless Astrolabe": 7.5,
+    "Grasping Astrolabe": 7.5,
+    "Runic Astrolabe": 7.5,
+    "Templar Astrolabe": 32.5,
+    "Fruiting Astrolabe": 7.5
+   }
+  },
+  {
+   "id": "incarnation-of-dread",
+   "name": "Incarnation of Dread",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Echo of Reverence",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "The Dark Monarch",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Seven Teachings",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Wine of the Prophet",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Bonemeld",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Bound By Destiny",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Orb of Unravelling",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Congregation Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Runic Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Chaotic Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Templar Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Timeless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Nameless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fungal Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Fruiting Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Lightless Astrolabe",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Grasping Astrolabe",
+     "chance": null,
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Congregation Support": 10,
+    "Wine of the Prophet": 2,
+    "Bound By Destiny": 10,
+    "Orb of Unravelling": 33,
+    "The Dark Monarch": 35,
+    "Chaotic Astrolabe": 7.5,
+    "Nameless Astrolabe": 7.5,
+    "Bonemeld": 55,
+    "Lightless Astrolabe": 7.5,
+    "Timeless Astrolabe": 7.5,
+    "Fungal Astrolabe": 7.5,
+    "Grasping Astrolabe": 7.5,
+    "Seven Teachings": 8,
+    "Runic Astrolabe": 7.5,
+    "Templar Astrolabe": 32.5,
+    "Fruiting Astrolabe": 7.5
+   }
+  },
+  {
+   "id": "oshabi",
+   "name": "Oshabi, Avatar of the Grove",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Sacred Blossom",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Forbidden Shako",
+     "chance": null,
+     "variable": true
+    },
+    {
+     "name": "Abhorrent Interrogation",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Law of the Wilds",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Witchhunter's Judgment",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Sacred Crystallised Lifeforce",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Aspirant",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Bitter Blossom",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Pacifism Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Greater Unleash Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    }
+   ],
+   "estimates": {
+    "Forbidden Shako": 50,
+    "Sacred Crystallised Lifeforce": 100,
+    "The Aspirant": 14,
+    "Greater Unleash Support": 10,
+    "Abhorrent Interrogation": 12,
+    "Pacifism Support": 10,
+    "Witchhunter's Judgment": 19,
+    "Law of the Wilds": 19
+   }
+  },
+  {
+   "id": "hive-colony",
+   "name": "The Hive Colony",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Hivebrain Gland",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Hand of the Lords",
+     "chance": 0.2,
+     "variable": false
+    },
+    {
+     "name": "The Will of Esh",
+     "chance": 0.2,
+     "variable": false
+    },
+    {
+     "name": "The Will of Tul",
+     "chance": 0.2,
+     "variable": false
+    },
+    {
+     "name": "The Will of Xoph",
+     "chance": 0.2,
+     "variable": false
+    },
+    {
+     "name": "The Will of Uul-Netol",
+     "chance": 0.1,
+     "variable": false
+    },
+    {
+     "name": "The Sundered Will",
+     "chance": 0.1,
+     "variable": false
+    },
+    {
+     "name": "Uul-Netol's Vow",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "The Grey Wind",
+     "chance": null,
+     "variable": false
+    },
+    {
+     "name": "Foulgrasp Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    },
+    {
+     "name": "Hiveborn Support",
+     "chance": null,
+     "variant": "1",
+     "variable": false
+    }
+   ]
+  },
+  {
+   "id": "zorath",
+   "name": "Zorath",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Zorath's Eye of Malevolence",
+     "qty": 2
+    },
+    {
+     "name": "Zorath's Eye of the Inevitable",
+     "qty": 1
+    },
+    {
+     "name": "Zorath's Eye of the Endless",
+     "qty": 1
+    }
+   ],
+   "drops": [
+    {
+     "name": "Subsume the Source",
+     "chance": 0.4038,
+     "variable": false
+    },
+    {
+     "name": "Spinesnatch",
+     "chance": 0.1779,
+     "variable": false
+    },
+    {
+     "name": "Festering Vengeance",
+     "chance": 0.1202,
+     "variable": false
+    },
+    {
+     "name": "Baleful Dominion",
+     "chance": 0.1106,
+     "variable": false
+    },
+    {
+     "name": "Destructive Aspiration",
+     "chance": 0.0962,
+     "variable": false
+    },
+    {
+     "name": "Extinguishing Grasp",
+     "chance": 0.0913,
+     "variable": false
+    },
+    {
+     "name": "Crystalfall Support",
+     "chance": 0.1202,
+     "variant": "1",
+     "variable": false
+    }
+   ]
+  },
+  {
+   "id": "sasan",
+   "name": "Sasan, the Bandit Lord",
+   "tier": "pinnacle",
+   "entry": [],
+   "drops": [
+    {
+     "name": "The Living Blade",
+     "chance": null,
+     "variable": false
+    }
+   ]
+  },
+  {
+   "id": "black-knight",
+   "name": "The Black Knight",
+   "tier": "pinnacle",
+   "entry": [],
+   "drops": [
+    {
+     "name": "Svalinn",
+     "chance": null,
+     "variable": false
+    }
+   ]
+  },
+  {
+   "id": "lazeth",
+   "name": "Lazeth, the Cyaxan Assassin",
+   "tier": "pinnacle",
+   "entry": [],
+   "drops": []
+  },
+  {
+   "id": "feared",
+   "name": "The Feared",
+   "tier": "pinnacle",
+   "entry": [
+    {
+     "name": "Maven's Invitation: The Feared",
+     "qty": 1
+    }
+   ],
+   "drops": []
+  }
+ ],
+ "news": [
+  {
+   "id": "craft-by-hand",
+   "since": "1.330.48",
+   "wmType": "woke-craft",
+   "name": "Craft",
+   "note": "New: reset any item to Normal, Magic or Rare, uncorrupt it, or add sockets and runes to see what they do",
+   "show": false
+  },
+  {
+   "id": "loot-base-extra-score",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: give a base or a whole class, such as all Bows, an extra score, plus or minus, in Base ranks",
+   "show": true
+  },
+  {
+   "id": "craft-tip-focus",
+   "since": "1.330.47",
+   "wmType": "woke-craft",
+   "name": "Craft",
+   "note": "New: an essence, alloy or rune tooltip puts the line for the item you're crafting first, lit gold",
+   "show": false
+  },
+  {
+   "id": "craft-bench-locks",
+   "since": "1.330.47",
+   "games": [
+    "poe1"
+   ],
+   "wmType": "woke-craft",
+   "name": "Craft",
+   "note": "New: follows the bench mods that lock your prefixes or suffixes or block attack or caster modifiers",
+   "show": false
+  },
+  {
+   "id": "net-worth-default",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-net-worth",
+   "goto": "holdings",
+   "name": "Net worth",
+   "note": "New: Net worth is in All tools from the start. Sign in from its window to see your stash or sales",
+   "show": true
+  },
+  {
+   "id": "price-check-load-more",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: scroll to the last listing and click Load more for the next 20",
+   "show": false
+  },
+  {
+   "id": "price-check-req-level",
+   "since": "1.330.47",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: the small arrows on the iLvl chip swap it to level requirement, for gear a levelling character can wear",
+   "show": true
+  },
+  {
+   "id": "loot-filter-price-apply-now",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: Apply now on Price updates moves an item without waiting a day; lists sort by column",
+   "show": true
+  },
+  {
+   "id": "loot-filter-price-log",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: the Price updates tab lists what moved each day and what moves next, in Automatic too",
+   "show": true
+  },
+  {
+   "id": "price-check-rolled-unique-untick",
+   "since": "1.330.47",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: untick Unidentified on a unique from Ctrl+Space to pick its rolled mods",
+   "show": false
+  },
+  {
+   "id": "price-check-picker-effect-search",
+   "since": "1.330.47",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: picker search finds notables by what they do (\"attack speed\")",
+   "show": false
+  },
+  {
+   "id": "timeless-seeds",
+   "since": "1.330.47",
+   "wmType": "woke-megalo",
+   "goto": "timeless",
+   "name": "Jewel searcher",
+   "note": "New: a Timeless tab ranks every Timeless jewel seed for the stats you want, and looks up prices",
+   "show": true
+  },
+  {
+   "id": "price-check-add-mod-build",
+   "since": "1.330.47",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: Add a mod lists your build's stats first, or popular ones when no build is in use",
+   "show": true
+  },
+  {
+   "id": "search-affix-names",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: type an affix name with a base or gear type, like dictator bow, to search trade for that tier",
+   "show": true
+  },
+  {
+   "id": "search-trade-max-level",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: max level 30 in a trade search finds only gear a level 30 can wear; dps works too",
+   "show": true
+  },
+  {
+   "id": "trade-searches-levelling",
+   "since": "1.330.47",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-trade-searches",
+   "goto": "list",
+   "name": "Trade searches",
+   "note": "New: a Levelling folder with ready-made searches for level 30, level 60 and cheap uniques",
+   "show": true
+  },
+  {
+   "id": "price-check-links-box",
+   "since": "1.330.47",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: a Links box on body armour and two-handers under 5 links, so a 4-link can search for 6-links",
+   "show": true
+  },
+  {
+   "id": "price-check-rarity-more-items",
+   "since": "1.330.47",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: the rarity chip on maps, flasks, relics and heist items",
+   "show": false
+  },
+  {
+   "id": "price-check-item-pickers",
+   "since": "1.330.46",
+   "games": [
+    "poe1"
+   ],
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: pick a Thread of Hope ring, Impossible Escape keystone, cluster or Forbidden notables and more",
+   "show": true
+  },
+  {
+   "id": "icon-row-message-shelf",
+   "since": "1.330.46",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "settings",
+   "settingsPage": "Icon row",
+   "name": "Icon row",
+   "note": "New: messages sit in one strip under the icons and count down 30 seconds; the icons never move",
+   "show": true
+  },
+  {
+   "id": "price-check-white-base",
+   "since": "1.330.46",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: white bases search whites; Normal on the rarity chip checks any gear base as a white",
+   "show": true
+  },
+  {
+   "id": "run-timer-leave-out",
+   "since": "1.330.45",
+   "wmType": "woke-run-timer",
+   "goto": "splits",
+   "name": "Run timer",
+   "note": "New: leave town, hideout and AFK time out of your splits, and open Splits or Past runs from the Campaign card",
+   "show": true
+  },
+  {
+   "id": "price-check-jewel-tiers",
+   "since": "1.330.45",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Tooltips",
+   "note": "New: jewel and abyss jewel mods show their tier",
+   "show": false
+  },
+  {
+   "id": "price-check-imbued-price",
+   "since": "1.330.45",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: imbued gems show poe.ninja's price on the quick price card",
+   "show": true
+  },
+  {
+   "id": "price-check-scrying-orb",
+   "since": "1.330.45",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: Scrying Orbs show poe.ninja's price for their map on the quick price card",
+   "show": true
+  },
+  {
+   "id": "scrying-ninja-orbs",
+   "since": "1.330.45",
+   "wmType": "woke-scrying",
+   "name": "Scrying",
+   "note": "New: every Scrying Orb poe.ninja prices shows at once; trade only for the maps it doesn't",
+   "show": false
+  },
+  {
+   "id": "tooltip-compare",
+   "since": "1.330.45",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: drop one kept tooltip onto another to compare them; lines the other lacks light up",
+   "show": true
+  },
+  {
+   "id": "tooltip-over-game",
+   "since": "1.330.45",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: the pin on a kept tooltip leaves it over the game while you play; hold Alt to move or close it",
+   "show": true
+  },
+  {
+   "id": "tooltip-number-breakdown",
+   "since": "1.330.45",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Tooltips",
+   "note": "New: hold Alt over a listing's Armour, Energy Shield or Physical Damage to see its base, mods and quality",
+   "show": false
+  },
+  {
+   "id": "loot-chancing-bases",
+   "since": "1.330.42",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: white bases worth chancing by today's unique prices, on their own page, each with a tick",
+   "show": true
+  },
+  {
+   "id": "loot-always-show-pin",
+   "since": "1.330.40",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: pin a Loot tab row to always show it, every stack at least Small, or click the striped part of its bar",
+   "show": true
+  },
+  {
+   "id": "loot-filter-price-review",
+   "since": "1.330.40",
+   "games": [
+    "poe1",
+    "poe2"
+   ],
+   "wmType": "woke-loot-filter",
+   "goto": "editor",
+   "name": "Loot filter",
+   "note": "New: Review price moves on the Prices tab: Apply, Keep or ask tomorrow, or review just the drops",
+   "show": true
+  },
+  {
+   "id": "pob-leveling-gem-view",
+   "since": "1.330.35",
+   "wmType": "woke-pob-builds",
+   "name": "PoB builds",
+   "goto": "builds",
+   "note": "New: a build's Leveling tab switches between skills (supports under each) and the gem list; PoE 2 gem icons",
+   "show": true
+  },
+  {
+   "id": "table-keys",
+   "since": "1.330.27",
+   "wmType": "woke-net-worth",
+   "goto": "holdings",
+   "name": "Net worth",
+   "note": "New: the same keys in every table: / search, ↑ ↓ move, Shift + ← → time window",
+   "show": true
+  },
+  {
+   "id": "price-check-seller-hover",
+   "since": "1.330.25",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: point at a Listed time to see its seller, and their other listings light up",
+   "show": true
+  },
+  {
+   "id": "price-check-card-set",
+   "since": "1.330.24",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: a div card's quick price card shows what its full set gives, and both prices",
+   "show": true
+  },
+  {
+   "id": "pob-import-all-sites",
+   "since": "1.330.22",
+   "wmType": "woke-pob-builds",
+   "goto": "builds",
+   "name": "PoB builds",
+   "note": "New: import poe.ninja, maxroll and pob.codes build links; your list follows PoB's own builds folder",
+   "show": true
+  },
+  {
+   "id": "atlas-results-from-runs",
+   "since": "1.330.22",
+   "wmType": "woke-atlas-strategies",
+   "goto": "strategies",
+   "name": "Atlas strategies",
+   "note": "New: each strategy shows what your strategy runs of the same name earn per hour and per map",
+   "show": true
+  },
+  {
+   "id": "search-keys-list",
+   "since": "1.330.21",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: type \"keys\" for every hotkey you have set and every mouse trick, in one list",
+   "show": true
+  },
+  {
+   "id": "search-recent-queries",
+   "since": "1.330.20",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: your last 3 searches wait under Recent, even ones you only looked at. Enter or a click puts one back",
+   "show": false
+  },
+  {
+   "id": "price-check-related-upgrades",
+   "since": "1.330.20",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Related",
+   "note": "New: beside a unique, its upgrade, where it drops and the cards that give it, with prices",
+   "show": true
+  },
+  {
+   "id": "price-check-unique-recipe",
+   "since": "1.330.20",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Related",
+   "note": "New: a recipe part (Lost Unity rings) lists the other parts and what they make, with prices",
+   "show": true
+  },
+  {
+   "id": "price-check-ninja-trust",
+   "since": "1.330.19",
+   "wmType": "price-check",
+   "name": "Price check",
+   "topic": "Prices & search",
+   "note": "New: the instant card says when poe.ninja's price looks fake, with the item's usual price",
+   "show": false
+  },
+  {
+   "id": "listed-still-cheapest",
+   "since": "1.330.19",
+   "wmType": "woke-net-worth",
+   "name": "Net worth",
+   "goto": "listed",
+   "note": "New: Check on a Listed row says if anyone sells it cheaper (one trade search)",
+   "show": true
+  },
+  {
+   "id": "div-card-map-chance",
+   "since": "1.330.19",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "New: type a map to see how likely each of its cards is, and what one is worth on average",
+   "show": true
+  },
+  {
+   "id": "net-worth-listed",
+   "since": "1.330.18",
+   "wmType": "woke-net-worth",
+   "name": "Net worth",
+   "goto": "listed",
+   "note": "New: a Listed tab: what you have up at Faustus, unsold, and for how long",
+   "show": true
+  }
+ ],
+ "worth": [
+  {
+   "id": "wk-mod-ctrl-click",
+   "wmType": "price-check",
+   "name": "Price check",
+   "note": "Ctrl + Click a mod to search only that one. Right-click it for its tiers",
+   "retiredBy": "price-check-mod-keys",
+   "byName": true,
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-search-sums",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "Type 2 div + 30c in Ctrl + Space to add up prices",
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-search-drops",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "Type an item in Ctrl + Space to see where it drops",
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-own-price",
+   "wmType": "woke-net-worth",
+   "name": "Net worth",
+   "goto": "holdings",
+   "note": "Click a price with a dashed line to set your own",
+   "retiredBy": "line-item-clicks",
+   "reader": true,
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-search-map-cards",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "Type a map in Ctrl + Space for its div cards, their odds and value",
+   "sameAs": "div-card-map-chance",
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-search-keys",
+   "wmType": "woke-search",
+   "name": "Search",
+   "note": "Type \"keys\" in Ctrl + Space for every hotkey and mouse trick",
+   "sameAs": "search-keys-list",
+   "since": "",
+   "show": true
+  },
+  {
+   "id": "wk-hotkeys",
+   "wmType": "settings",
+   "name": "Settings",
+   "settingsPage": "Hotkeys",
+   "note": "Every tool has a hotkey. Set them all on one page",
+   "since": "",
+   "show": true
+  }
+ ],
+ "toolIcons": {
+  "woke-craft": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lBZGRNb2RUb1JhcmUiLCJzY2FsZSI6MX1d/33f2656aea/CurrencyAddModToRare.png",
+   "fa": "fa-hammer"
+  },
+  "woke-loot-filter": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
+   "fa": "fa-filter"
+  },
+  "woke-net-worth": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lEdXBsaWNhdGUiLCJzY2FsZSI6MX1d/8d7fea29d1/CurrencyDuplicate.png",
+   "fa": "fa-scale-balanced"
+  },
+  "price-check": {
+   "name": "",
+   "art": null,
+   "fa": "fa-window-maximize"
+  },
+  "woke-megalo": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvSmV3ZWxzL05ld0dlbUJhc2UyIiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ/78f6bf8356/NewGemBase2.png",
+   "fa": "fa-circle-nodes"
+  },
+  "woke-search": {
+   "name": "",
+   "art": null,
+   "fa": "fa-search"
+  },
+  "woke-trade-searches": {
+   "name": "",
+   "art": "/images/exa.png",
+   "fa": "fa-search-dollar"
+  },
+  "settings": {
+   "name": "",
+   "art": null,
+   "fa": "fa-cog"
+  },
+  "woke-run-timer": {
+   "name": "",
+   "art": null,
+   "fa": "fa-stopwatch"
+  },
+  "woke-scrying": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU2NyeWluZ09yYiIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/045d452175/ScryingOrb.png",
+   "fa": "fa-eye"
+  },
+  "woke-pob-builds": {
+   "name": "",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9TdXBwb3J0L0VubGlnaHRlbiIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/05a949e270/Enlighten.png",
+   "fa": "fa-diagram-project"
+  },
+  "woke-atlas-strategies": {
+   "name": "",
+   "art": "/images/art/atlas-maps-wheel.png",
+   "fa": "fa-globe"
+  }
+ },
+ "modules": [
+  "market",
+  "scarab-flip",
+  "disenchant",
+  "soul-cores",
+  "stacked-decks",
+  "session-analytics",
+  "wickerman",
+  "scrying",
+  "boss-runs",
+  "map-mods",
+  "essence-scan",
+  "loot-filter",
+  "atlas",
+  "mechanics",
+  "campaign",
+  "run-timer",
+  "lab",
+  "lab-gems",
+  "challenges",
+  "pob-builds",
+  "trade-searches",
+  "trade",
+  "megalo",
+  "craft",
+  "watchers-eye",
+  "regex-library"
+ ],
+ "variable": [
+  "Atziri's Splendour",
+  "Aul's Uprising",
+  "Beauty",
+  "Bitterbind Point",
+  "Bound By Destiny",
+  "Brutal Restraint",
+  "Bubonic Trail",
+  "Cinderswallow Urn",
+  "Circle of Ambition",
+  "Circle of Anguish",
+  "Circle of Fear",
+  "Circle of Guilt",
+  "Circle of Nostalgia",
+  "Circle of Regret",
+  "Command of the Pit",
+  "Dissolution of the Flesh",
+  "Doedre's Tongue",
+  "Doryani's Invitation",
+  "Elegant Hubris",
+  "Eyes of the Greatwolf",
+  "Femurs of the Saints",
+  "Forbidden Flame",
+  "Forbidden Flesh",
+  "Forbidden Shako",
+  "Glimpse of Chaos",
+  "Glorious Vanity",
+  "Hale Negator",
+  "Heroic Tragedy",
+  "Hyperboreus",
+  "Impossible Escape",
+  "Impresence",
+  "Legacy of the Rose",
+  "Lethal Pride",
+  "Lightpoacher",
+  "Megalomaniac",
+  "Melding of the Flesh",
+  "Militant Faith",
+  "Pearl of Tsoatha",
+  "Ralakesh's Impatience",
+  "Rational Doctrine",
+  "Replica Dragonfang's Flight",
+  "Replica Forbidden Shako",
+  "Rotmother's Mutiny",
+  "Screams of the Desiccated",
+  "Shroud of the Lightless",
+  "Skin of the Lords",
+  "Spinehail",
+  "Split Personality",
+  "String of Servitude",
+  "Sublime Vision",
+  "The Balance of Terror",
+  "The Covetous Dark",
+  "The Dark Monarch",
+  "The Dark Seer",
+  "The Devouring Diadem",
+  "The Light of Meaning",
+  "The Unseen Hue",
+  "Thread of Hope",
+  "Tombfist",
+  "Triumvirate Authority",
+  "Vessel of Vinktar",
+  "Vivinsect",
+  "Voices",
+  "Volkuur's Guidance",
+  "Vorana's March",
+  "Watcher's Eye",
+  "Yriel's Fostering",
+  "Zana's Ingenuity"
+ ],
+ "icons": {
+  "toolkit": {
+   "name": "Toolkit health",
+   "art": null,
+   "fa": "fas fa-exclamation"
+  },
+  "whats-new": {
+   "name": "What's new",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvVmFsZG9zUHV6emxlQm94Iiwic2NhbGUiOjF9XQ/bed9b1b28b/ValdosPuzzleBox.png",
+   "fa": "fas fa-gift"
+  },
+  "trade": {
+   "name": "Trades",
+   "art": "/images/art/bust-of-emperor-caspiro.png",
+   "fa": "fas fa-handshake"
+  },
+  "campaign": {
+   "name": "Campaign",
+   "art": "/images/art/admiral-darnaws-papers.png",
+   "fa": "fas fa-route"
+  },
+  "run-timer": {
+   "name": "Run timer",
+   "art": null,
+   "fa": "fas fa-stopwatch"
+  },
+  "lab": {
+   "name": "Labyrinth",
+   "art": "https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9MYWJ5cmludGgiLCJzY2FsZSI6MX1d/24fe6dc261/Labyrinth.png",
+   "fa": "fas fa-dungeon"
+  },
+  "lab-gems": {
+   "name": "Lab gems",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lHZW1RdWFsaXR5Iiwic2NhbGUiOjF9XQ/dbe9678a28/CurrencyGemQuality.png",
+   "fa": "fas fa-gem"
+  },
+  "challenges": {
+   "name": "Challenge guide",
+   "art": "/images/art/ez-myrae-tome.png",
+   "fa": "fas fa-trophy"
+  },
+  "mechanics": {
+   "name": "League mechanics",
+   "art": "/images/incursion.png",
+   "fa": "fas fa-puzzle-piece"
+  },
+  "stacked-decks": {
+   "name": "Stacked decks",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvRGl2aW5hdGlvbi9EZWNrIiwic2NhbGUiOjF9XQ/8e83aea79a/Deck.png",
+   "fa": "fas fa-layer-group"
+  },
+  "boss-runs": {
+   "name": "Boss runs",
+   "art": "/images/maven-witness.png",
+   "fa": "fas fa-skull"
+  },
+  "session-analytics": {
+   "name": "Sessions",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvTWFwcy9UZW1wbGVNYXAiLCJ3IjoxLCJoIjoxLCJzY2FsZSI6MX1d/9be10cc6b3/TempleMap.png",
+   "fa": "fas fa-chart-bar"
+  },
+  "essence-scan": {
+   "name": "Essence scan",
+   "art": "/images/essence.png",
+   "fa": "fas fa-flask"
+  },
+  "runeshape-scan": {
+   "name": "Expedition Solver",
+   "art": null,
+   "fa": "fas fa-window-maximize"
+  },
+  "trade-live": {
+   "name": "Live search",
+   "art": "/images/exa.png",
+   "fa": "fas fa-bolt"
+  },
+  "atlas": {
+   "name": "Atlas strategy",
+   "art": "/images/art/atlas-maps-wheel.png",
+   "fa": "fas fa-globe"
+  },
+  "regex-library": {
+   "name": "Regex library",
+   "art": "/images/stash.png",
+   "fa": "fas fa-search"
+  },
+  "market": {
+   "name": "Market movers",
+   "art": "/images/divine.png",
+   "fa": "fas fa-chart-line"
+  },
+  "scarab-flip": {
+   "name": "Flips",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvU2NhcmFicy9MZXNzZXJTY2FyYWJIYXJ2ZXN0Iiwic2NhbGUiOjF9XQ/976dcf6526/LesserScarabHarvest.png",
+   "fa": "fas fa-recycle"
+  },
+  "loot-filter": {
+   "name": "Loot filter",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvQ3VycmVuY3kvQ3VycmVuY3lDb252ZXJ0VG9Ob3JtYWwiLCJzY2FsZSI6MX1d/a0981d67fe/CurrencyConvertToNormal.png",
+   "fa": "fas fa-filter"
+  },
+  "wickerman": {
+   "name": "Wickerman",
+   "art": null,
+   "fa": "fas fa-bone"
+  },
+  "pob-builds": {
+   "name": "PoB builds",
+   "art": "https://web.poecdn.com/gen/image/WzI1LDE0LHsiZiI6IjJESXRlbXMvR2Vtcy9TdXBwb3J0L0VubGlnaHRlbiIsInciOjEsImgiOjEsInNjYWxlIjoxfV0/05a949e270/Enlighten.png",
+   "fa": "fas fa-diagram-project"
+  },
+  "net-worth": {
+   "name": "Net worth",
+   "art": null,
+   "fa": "fas fa-window-maximize"
+  }
+ }
+}

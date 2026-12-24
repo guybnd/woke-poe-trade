@@ -12,7 +12,7 @@
 ./look.sh stop
 ```
 
-What it shows: `price`, `filter`, `card` (Alt + F) and `dock`, in both games. Prices are the saved ones the checks use and
+What it shows: `price`, `filter`, `card` (Alt + F) and `dock`, in both games. The dock takes `flat`, `welcome` and `names` in place of an item (`dock poe2 flat+welcome`). Prices are the saved ones the checks use and
 nothing is fetched. Settings and filters go in a folder of the run, never the real ones. Pictures come at twice the size;
 `SCALE=1` for the real one. Places for `mousemove` are pixels of the picture.
 

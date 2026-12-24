@@ -2,23 +2,34 @@
 //! Drawn after tab-bar/TabBar.vue; what it does to the settings is woke-settings'.
 use gpui::*;
 use gpui::prelude::FluentBuilder as _;
+use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
+use woke_settings::help::Welcome;
 use woke_settings::dock::{BELOW_BUFFS, Edge, Entry, Gone, SIZES, State, Tab, drop_edge, move_pin, step_size};
 use woke_settings::Settings;
+use woke_net::prices::{book::PriceBook, search::{Group, Names}, units::{Rates, group_amount}};
 use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::theme::*;
-use woke_ui::widgets::picture_or;
+use woke_ui::widgets::{picture, picture_or, tip};
 
 mod launcher;
 mod menus;
+mod welcome;
+#[cfg(test)]
+mod tests;
+pub mod play;
 
 const PANEL: Rgba = ca(0x0a0806, 0.96);
 const PANEL_3: Rgba = c(0x29241d);
 const SLOT_LINE: Rgba = ca(0xa8884f, 0.6);
 const DRAG_FROM: f32 = 5.;
+/// Its icon opens the search that replaced it.
+const OLD_SEARCH: &str = "item-search";
 const UNDO: Duration = Duration::from_secs(10);
 
 /// The dock and the window behind it work on one copy of the settings.
@@ -33,7 +44,20 @@ pub enum DockEvent {
     Paste(String),
     /// Something with no window of its own: its page in the settings.
     Settings(String),
+    /// Search opens on this, or empty.
+    Search(String),
+    /// Opened by hand: its key is worth a word, "Next time: Alt + G".
+    Peek { id: i64, kind: String },
+    /// For the page: a look it keeps.
+    Page(Value),
 }
+/// How a priced item looks: the picture's address, and its tooltip.
+pub struct ItemLook { pub icon: String, pub tip: Rc<dyn Fn(&mut Window, &mut App) -> AnyView> }
+pub type Items = Rc<dyn Fn(&Group) -> Option<ItemLook>>;
+/// The theme and UI size of every tool, which the page keeps.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Looks { poe2: bool, size: i64 }
+
 impl EventEmitter<DockEvent> for Dock {}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -64,6 +88,20 @@ pub struct Dock {
     name: Entity<Field>,
     renaming: bool,
     lit: Option<Entry>,
+    /// What's new in the tool under the mouse. Shown counts as read, so it's kept here.
+    lit_news: Option<&'static str>,
+    book: Option<Arc<PriceBook>>,
+    items: Option<Items>,
+    /// Every priced name, read once All tools opens and kept while the overlay is up.
+    names: Option<Names>,
+    _names: Option<Task<()>>,
+    priced: Vec<Group>,
+    looks: Option<Looks>,
+    /// Where the buttons named for a new player are.
+    marks: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
+    /// The welcome card was up since the overlay opened: the names wait for the next time.
+    carded: bool,
+    labelled: bool,
     undo: Option<(SharedString, Vec<Gone>)>,
     _undo: Option<Task<()>>,
     scroll: ScrollHandle,
@@ -78,6 +116,11 @@ fn glyph(name: &str) -> char {
         "fa-filter" => '\u{f0b0}', "fa-globe" => '\u{f0ac}', "fa-puzzle-piece" => '\u{f12e}', "fa-route" => '\u{f4d7}', "fa-stopwatch" => '\u{f2f2}',
         "fa-dungeon" => '\u{f6d9}', "fa-trophy" => '\u{f091}', "fa-diagram-project" => '\u{f542}', "fa-search-dollar" => '\u{f688}', "fa-handshake" => '\u{f2b5}',
         "fa-circle-nodes" => '\u{e4e2}', "fa-search" => '\u{f002}', "fa-cog" => '\u{f013}', "fa-scale-balanced" => '\u{f24e}',
+        "fa-adjust" => '\u{f042}', "fa-exclamation" => '!', "fa-gift" => '\u{f06b}', "fa-bolt" => '\u{f0e7}', "fa-thumbtack" => '\u{f08d}', "fa-thumbtack-slash" => '\u{e68f}', "fa-external-link-alt" => '\u{f35d}',
+        "fa-redo" => '\u{f01e}', "fa-plus" => '+', "fa-copy" => '\u{f0c5}', "fa-keyboard" => '\u{f11c}', "fa-gamepad" => '\u{f11b}', "fa-expand-alt" => '\u{f424}', "fa-check" => '\u{f00c}',
+        "fa-bell-slash" => '\u{f1f6}', "fa-bell" => '\u{f0f3}', "fa-power-off" => '\u{f011}', "fa-times" => '\u{f00d}', "fa-exclamation-triangle" => '\u{f071}', "fa-chevron-right" => '\u{f054}',
+        "fa-grip-vertical" => '\u{f58e}', "fa-sync-alt" => '\u{f2f1}', "fa-pause" => '\u{f04c}', "fa-play" => '\u{f04b}', "fa-stop" => '\u{f04d}', "fa-circle" => '\u{f111}', "fa-coins" => '\u{f51e}',
+        "fa-clock" => '\u{f017}', "fa-border-none" => '\u{f850}', "fa-file-export" => '\u{f56e}', "fa-tree" => '\u{f1bb}', "fa-arrow-left" => '\u{f060}', "fa-arrow-right" => '\u{f061}',
         _ => '\u{f2d0}',
     }
 }
@@ -101,6 +144,19 @@ fn tool_icon(art: Option<&str>, sign: &str, size: f32, sign_size: f32) -> AnyEle
     match art { Some(a) => picture_or(a, size, drawn), None => drawn() }
 }
 
+/// A price as `Rates` words it, with the coins' pictures: "45 c", "1 div / 12,000".
+pub(crate) fn price(text: &str, poe2: bool, z: f32) -> Div {
+    let coin = |unit: &str| {
+        let coin = match unit { "div" => "divine.png", "ex" => "exa.png", _ => "chaos.png" };
+        let own = format!("poe2/{coin}");
+        picture(if poe2 && art::image(&own).is_some() { &own } else { coin }, 16. * z)
+    };
+    let d = div().flex().items_center().gap(px(3. * z)).num(px(13. * z)).whitespace_nowrap();
+    if let Some((one, many)) = text.split_once(" div / ") { return d.child(one.to_string()).child(coin("div")).child(format!("/ {many}")) }
+    let (n, unit) = text.rsplit_once(' ').unwrap_or((text, "c"));
+    d.child(group_amount(n)).child(coin(unit))
+}
+
 /// Keys as caps: "Alt + M".
 pub fn caps(keys: &str, z: f32) -> Div {
     div().flex().gap(px(3. * z)).children(keys.split(" + ").map(|k| {
@@ -110,7 +166,7 @@ pub fn caps(keys: &str, z: f32) -> Div {
 
 impl Dock {
     pub fn new(settings: Shared, window: &mut Window, cx: &mut Context<Self>) -> Dock {
-        let find = cx.new(|cx| { let mut f = Field::new("Find a tool, or paste an item (Ctrl V)", window, cx); f.hint = DIM.into(); f });
+        let find = cx.new(|cx| { let mut f = Field::new("Find a tool or an item, or paste an item (Ctrl V)", window, cx); f.hint = DIM.into(); f });
         let name = cx.new(|cx| Field::new("Tool name", window, cx));
         let on_find = cx.subscribe_in(&find, window, |this: &mut Dock, _, e: &FieldEvent, _, cx| match e {
             FieldEvent::Changed => this.typed(cx),
@@ -120,13 +176,17 @@ impl Dock {
         let on_name = cx.subscribe_in(&name, window, |this: &mut Dock, _, e: &FieldEvent, _, cx| if matches!(e, FieldEvent::Submit) { this.rename(cx) });
         Dock {
             settings, rail: Rc::default(), cells: Rc::default(), popup: None, popup_size: Rc::default(), tip: None, over: false, drag: None, dragged: false,
-            reshape: None, find, name, renaming: false, lit: None, undo: None, _undo: None, scroll: ScrollHandle::new(), _fields: [on_find, on_name],
+            reshape: None, find, name, renaming: false, lit: None, lit_news: None, undo: None, _undo: None, scroll: ScrollHandle::new(), _fields: [on_find, on_name],
+            book: None, items: None, names: None, _names: None, priced: vec![], looks: None, marks: Rc::default(), carded: false, labelled: false,
         }
     }
 
     /// The overlay lost the keyboard: nothing stays open or half dragged.
     pub fn rest(&mut self, cx: &mut Context<Self>) {
         (self.popup, self.tip, self.drag, self.over, self.renaming) = (None, None, None, false, false);
+        (self.names, self._names, self.carded) = (None, None, false);
+        self.priced.clear();
+        if std::mem::take(&mut self.labelled) { self.change(cx, |s| s.labels_shown()) }
         cx.notify();
     }
     pub fn stands_right(&self, window: &Window) -> bool { self.on_right(window.viewport_size()) }
@@ -143,22 +203,48 @@ impl Dock {
     fn set(&self) -> Set { if self.settings.borrow().poe2() { Set::Poe2 } else { Set::Poe1 } }
 
     fn open_popup(&mut self, popup: Popup, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        (self.popup, self.tip, self.renaming, self.lit) = (Some((popup, at)), None, false, None);
+        (self.popup, self.tip, self.renaming, self.lit, self.lit_news) = (Some((popup, at)), None, false, None, None);
         if popup == Popup::Launcher {
             self.find.update(cx, |f, cx| f.set("", cx));
             let focus = self.find.focus_handle(cx);
             window.focus(&focus, cx);
+            self.priced.clear();
+            self.read_names(cx);
         }
         cx.notify();
+    }
+    /// Prices for the find box, and how the items look.
+    pub fn prices(&mut self, book: Option<Arc<PriceBook>>, items: Option<Items>, cx: &mut Context<Self>) {
+        (self.book, self.items, self.names, self._names) = (book, items, None, None);
+        if matches!(self.popup, Some((Popup::Launcher, _))) { self.read_names(cx) }
+    }
+    /// What the page says of the look it keeps.
+    pub fn page_looks(&mut self, v: &Value, cx: &mut Context<Self>) {
+        let (Some(art), Some(size)) = (v["art"].as_str(), v["size"].as_i64()) else { return };
+        let now = Some(Looks { poe2: art == "poe2", size });
+        if std::mem::replace(&mut self.looks, now) != now { cx.notify() }
+    }
+    fn search(&mut self, text: &str, cx: &mut Context<Self>) {
+        (self.tip, self.dragged) = (None, false);
+        self.close_popup(cx);
+        cx.emit(DockEvent::Search(text.into()));
+    }
+    /// A tool opened by hand: the welcome card has done its job.
+    fn found_a_tool(&mut self, cx: &mut Context<Self>) {
+        if self.settings.borrow().welcome() == Some(Welcome::Card) { self.change(cx, |s| s.end_welcome()) }
     }
 
     /// A click on a tool's icon: its window opens, or shuts.
     fn toggle(&mut self, tab: &Tab, cx: &mut Context<Self>) {
         self.tip = None;
         if std::mem::take(&mut self.dragged) { return }
+        if tab.kind == OLD_SEARCH { return self.search("", cx) }
         let (id, kind, open) = (tab.id, tab.kind.clone(), !tab.open);
         self.change(cx, |s| s.set_open(id, open));
-        cx.emit(if open { DockEvent::Open { id, kind } } else { DockEvent::Close { id, kind } });
+        if !open { return cx.emit(DockEvent::Close { id, kind }) }
+        cx.emit(DockEvent::Open { id, kind: kind.clone() });
+        cx.emit(DockEvent::Peek { id, kind });
+        if !tab.icon_only { self.found_a_tool(cx) }
     }
     /// Puts a tool on the overlay if it isn't yet, and opens it.
     fn place(&mut self, kind: &str, cx: &mut Context<Self>) {
@@ -166,6 +252,7 @@ impl Dock {
         let mut id = 0;
         self.change(cx, |s| { id = s.place(kind); s.set_open(id, true) });
         cx.emit(DockEvent::Open { id, kind: kind.into() });
+        self.found_a_tool(cx);
     }
 
     // ---- where it stands ----
@@ -310,11 +397,16 @@ impl Dock {
                 cx.notify();
             }))
     }
+    fn marked(&self, d: Stateful<Div>, name: &'static str) -> Stateful<Div> {
+        let marks = self.marks.clone();
+        d.child(canvas(move |b, _, _| { marks.borrow_mut().insert(name, b); }, |_, _, _, _| ()).absolute().inset_0())
+    }
     fn tab_slot(&self, t: &Tab, z: f32, cx: &mut Context<Self>) -> Stateful<Div> {
         let (tab, id) = (t.clone(), t.id);
         let d = self.slot(("tool", id as u64), t.open, z).child(div().relative().child(tool_icon(t.art.as_deref(), &t.icon, 20. * z, 15. * z)))
             .on_click(cx.listener(move |this, _, _, cx| this.toggle(&tab, cx)))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); this.open_popup(Popup::Menu(id), e.position, w, cx) }));
+        let d = match t.kind.as_str() { "settings" => self.marked(d, "Settings"), OLD_SEARCH => self.marked(d, "Search"), _ => d };
         self.named(d, t.name.clone(), t.open, t.hotkey.clone(), cx)
     }
 
@@ -338,9 +430,13 @@ impl Dock {
             .map(|d| if self.over { d.child(icon('\u{f1de}', px(13. * z)).text_color(c(0xa38d6d))) } else { d.children(picture.map(|p| img(p).size(px(20. * z)))) });
         let mut row: Vec<AnyElement> = vec![self.named(top, "Layout and size", false, None, cx).into_any_element(), sep().into_any_element()];
         let on = matches!(self.popup, Some((Popup::Launcher, _)));
+        let news = self.news_count();
         let tools = self.slot("all-tools", on, z).when(!on, |d| d.text_color(c(0xe3c48d))).child(icon('\u{f00a}', px(13. * z)).relative())
+            .when(news > 0, |d| d.child(div().absolute().right(px(-1. * z)).top(px(-2. * z)).min_w(px(15. * z)).h(px(15. * z)).px(px(3. * z)).flex().justify_center().rounded(px(8.)).bg(GOLD).border_1().border_color(c(0)).shadow(vec![shadow(0., 0., 0., 1., FRAME_HI, false)])
+                .num(XS * z).bold().line_height(px(13. * z)).text_color(c(0x1a1408)).child(news.to_string())))
             .on_click(cx.listener(|this, _, w, cx| this.open_popup(Popup::Launcher, Point::default(), w, cx)));
-        row.push(self.named(tools, "All tools", false, None, cx).into_any_element());
+        let tools = self.marked(tools, "All tools");
+        row.push(self.named(tools, if news > 0 { format!("All tools · {news} new") } else { "All tools".into() }, false, None, cx).into_any_element());
         if !rail.fixed.is_empty() { row.push(sep().into_any_element()) }
         for t in &rail.fixed { row.push(self.tab_slot(t, z, cx).into_any_element()) }
         if !rail.pins.is_empty() || !rail.starters.is_empty() { row.push(sep().into_any_element()) }
@@ -415,6 +511,10 @@ impl Dock {
     /// A tool's name beside its icon.
     fn tip_layer(&self, screen: Size<Pixels>) -> Option<AnyElement> {
         let t = self.tip.as_ref().filter(|_| self.popup.is_none() && !matches!(self.drag, Some(Drag::Pin { moving: true, .. })))?;
+        Some(self.beside(t, 0, screen))
+    }
+    /// `line`: along a dock that lies down, names side by side would touch, so each goes a line further out.
+    fn beside(&self, t: &Tip, line: usize, screen: Size<Pixels>) -> AnyElement {
         let (rail, flat) = (self.rail.get(), self.settings.borrow().dock_flat());
         let tip = div().flex().items_center().gap(px(8.)).px(px(10.)).py(px(4.)).bg(TIP_BG).border_1().border_color(LINE_STRONG).rounded(px(2.)).label(LG).text_color(FG).whitespace_nowrap()
             .when(t.open, |d| d.child(div().flex_none().size(px(6.)).rounded_full().bg(ACCENT).shadow(vec![shadow(0., 0., 4., 0., ACCENT, false)])))
@@ -422,14 +522,15 @@ impl Dock {
         // Boxes that centre it on the icon, whatever its size.
         let place = if flat {
             let x = t.at.center().x.max(px(100.)).min(screen.width - px(100.));
-            let y = if rail.top() < screen.height / 2. { rail.bottom() + px(18.) } else { rail.top() - px(18.) };
+            let out = px(18. + 36. * line as f32);
+            let y = if rail.top() < screen.height / 2. { rail.bottom() + out } else { rail.top() - out };
             div().absolute().left(x - px(300.)).top(y - px(30.)).w(px(600.)).h(px(60.)).flex().items_center().justify_center()
         } else {
             let y = t.at.center().y - px(30.);
             let d = div().absolute().top(y).w(px(600.)).h(px(60.)).flex().items_center();
             if self.on_right(screen) { d.left(rail.left() - px(606.)).justify_end() } else { d.left(rail.right() + px(6.)) }
         };
-        Some(place.child(tip).into_any_element())
+        place.child(tip).into_any_element()
     }
 
     /// The icon under the mouse while it's dragged along the row.
@@ -467,6 +568,6 @@ impl Render for Dock {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
         div().absolute().top_0().left_0().size_full().body(MD).text_color(FG)
-            .child(self.row(screen, cx)).children(self.tip_layer(screen)).children(self.popup_layer(screen, cx)).children(self.undo_layer(cx)).children(self.ghost()).children(self.ears(cx))
+            .child(self.row(screen, cx)).children(self.tip_layer(screen)).children(self.welcome_layer(screen, cx)).children(self.popup_layer(screen, cx)).children(self.undo_layer(cx)).children(self.ghost()).children(self.ears(cx))
     }
 }

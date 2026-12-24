@@ -83,6 +83,10 @@ pub struct Tree {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub divider: bool,
 }
+impl Tree {
+    /// The passives taken, by id.
+    pub fn ids(&self) -> impl Iterator<Item = u64> + '_ { self.nodes.iter().map(|n| n.0 as u64) }
+}
 impl std::fmt::Debug for Num { fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { self.0.fmt(f) } }
 impl Clone for Num { fn clone(&self) -> Num { Num(self.0) } }
 #[derive(Debug, Clone, Serialize)]

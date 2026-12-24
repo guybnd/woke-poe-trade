@@ -22,6 +22,9 @@ impl Ask {
     }
 }
 
+/// Enough for the dock's find box: a range, a cheap one, a gem and a card.
+const PRICES: &str = r#"{"lines":[{"type":"Currency","lines":[{"name":"Divine Orb","chaos":200},{"name":"Exalted Orb","chaos":0.5},{"name":"Orb of Augmentation","chaos":0.01},{"name":"Orb of Alchemy","chaos":0.1}]},{"type":"UniqueAccessory","lines":[{"name":"Mageblood","variant":"4 Flasks","chaos":40000},{"name":"Mageblood","variant":"5 Flasks","chaos":90000}]},{"type":"SkillGem","lines":[{"name":"Minion Damage Support","variant":"20/20","chaos":12}]},{"type":"DivinationCard","lines":[{"name":"The Mage","chaos":3}]}]}"#;
+
 struct Stage(AnyView, Option<Pixels>);
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -39,7 +42,8 @@ fn price(ask: &Ask, cx: &mut App) -> AnyView {
     cx.new(|cx| woke_panel::Panel::new(kit, woke_price::filters::Check { item, presets }, "Standard".into(), cx)).into()
 }
 
-/// A few tools pinned, two of them open.
+/// A few tools pinned, two of them open. In place of an item: "flat", "welcome"
+/// (first run) and "names" (the openings after it), joined with a "+".
 fn dock(ask: &Ask, window: &mut Window, cx: &mut App) -> AnyView {
     let game = if ask.poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 };
     let mut s = woke_settings::Settings::new(game, woke_settings::Book::of(game).default.clone());
@@ -50,7 +54,19 @@ fn dock(ask: &Ask, window: &mut Window, cx: &mut App) -> AnyView {
         if kind != "woke-trade" && !s.pinned().contains(&id) { s.toggle_pin(id) }
         if matches!(kind, "woke-loot-filter" | "woke-trade") { s.set_open(id, true) }
     }
-    cx.new(|cx| woke_dock::Dock::new(Rc::new(RefCell::new(s)), window, cx)).into()
+    let with = |word: &str| ask.item.split('+').any(|w| w == word);
+    if with("flat") { s.set_dock_flat(true) }
+    if with("welcome") || with("names") { s.value["woke"]["welcome"] = serde_json::json!({ "due": with("welcome"), "labelOpens": 3 }) }
+    s.value["woke"]["setupDone"] = true.into();
+    let data = ask.data();
+    let items: woke_dock::Items = Rc::new(move |g| {
+        let icon = data.items_by_ref(woke_core::Namespace::Item, &g.name).or_else(|| data.items_by_ref(woke_core::Namespace::Unique, &g.name))?.first()?.icon.clone();
+        Some(woke_dock::ItemLook { icon, tip: Rc::new(woke_panel::by_name::name_tip(&data, g.name.clone())) })
+    });
+    let dock = cx.new(|cx| woke_dock::Dock::new(Rc::new(RefCell::new(s)), window, cx));
+    let prices = woke_net::prices::book::PriceBook::read(PRICES.into(), "Standard", ask.poe2, 0.).expect("prices");
+    dock.update(cx, |d, cx| d.prices(Some(Arc::new(prices)), Some(items), cx));
+    dock.into()
 }
 
 fn main() {

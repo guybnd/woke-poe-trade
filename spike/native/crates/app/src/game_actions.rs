@@ -89,7 +89,7 @@ pub struct Key { pub vk: u16, pub down: bool }
 
 /// Who has the keyboard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Front { Game, /** A window of ours. */ Overlay, /** Nobody yet: the game was asked to the front, or the overlay is on its way. */ Coming, Other }
+pub enum Front { Game, /** A window of ours. */ Overlay, /** Windows has given the front to nobody, and the game had it last. */ Nobody, /** Nobody yet: the game was asked to the front, or the overlay is on its way. */ Coming, Other }
 
 /// What was on the clipboard.
 #[derive(Clone, Debug, PartialEq)]
@@ -125,6 +125,8 @@ pub enum Out {
     NoItem(Ask),
     /// Chat asked for by a page, or by a window of the app: the game wasn't there to take it.
     ChatDropped(String),
+    /// What became of a line asked for with a number: its keys went to the game, or why not.
+    Line(u32, Result<(), &'static str>),
     Log(String),
 }
 
@@ -136,7 +138,7 @@ impl What {
 
 #[derive(Clone, Copy)]
 enum Step { /** Until the player stops typing. */ Pause { since: Duration }, Start, Focus { since: Duration, had: Option<Duration> }, Type { since: Duration } }
-struct Job { what: What, step: Step, /** Not a hotkey's own: whoever asked hears when it's dropped. */ asked: bool }
+struct Job { what: What, step: Step, /** Not a hotkey's own: whoever asked hears when it's dropped. */ asked: bool, /** Whoever asked with this hears what became of it. */ number: Option<u32> }
 /// `before`: goes back when it's over.
 struct Copying { asks: Vec<Ask>, since: Duration, seq: u32, before: Option<Kept>, /** What's on the clipboard is our own line. */ ours: bool }
 struct Owed { kept: Kept, seq: u32, due: Duration, until: Duration }
@@ -148,6 +150,8 @@ pub struct GameActions {
     copying: Option<Copying>,
     owed: Option<Owed>,
     typed: Option<Duration>,
+    /// The chat line that went out then. Empty: a search.
+    said: String,
     last_key: Option<Duration>,
     holds: Holds,
 }
@@ -155,12 +159,16 @@ pub struct GameActions {
 impl GameActions {
     /// Stash search or chat on its own hotkey.
     pub fn pressed(&mut self, what: What, pc: &mut impl Pc) -> Vec<Out> {
-        self.jobs.push(Job { what, step: Step::Type { since: pc.now() }, asked: false });
+        // With nobody in front the key is still the game's own, and that comes back first.
+        let step = if pc.front() == Front::Nobody { Step::Start } else { Step::Type { since: pc.now() } };
+        self.jobs.push(Job { what, step, asked: false, number: None });
         self.tick(pc)
     }
     /// Asked for by a click or a page. `pause`: once the player stops typing.
-    pub fn asked(&mut self, what: What, pause: bool, pc: &mut impl Pc) -> Vec<Out> {
-        self.jobs.push(Job { what, step: if pause { Step::Pause { since: pc.now() } } else { Step::Start }, asked: true });
+    pub fn asked(&mut self, what: What, pause: bool, pc: &mut impl Pc) -> Vec<Out> { self.numbered(what, pause, None, pc) }
+    /// The same, with one [`Out::Line`] in the end for a `number`.
+    pub fn numbered(&mut self, what: What, pause: bool, number: Option<u32>, pc: &mut impl Pc) -> Vec<Out> {
+        self.jobs.push(Job { what, step: if pause { Step::Pause { since: pc.now() } } else { Step::Start }, asked: true, number });
         self.tick(pc)
     }
     /// An item hotkey. False: the game isn't in front, so nothing was pressed.
@@ -243,7 +251,7 @@ impl GameActions {
         if let Step::Start = step {
             match pc.front() {
                 Front::Game => step = Step::Type { since: now },
-                Front::Overlay => { pc.game_to_front(); return Some(Step::Focus { since: now, had: None }) }
+                Front::Overlay | Front::Nobody => { pc.game_to_front(); return Some(Step::Focus { since: now, had: None }) }
                 Front::Coming => return Some(Step::Focus { since: now, had: None }),
                 Front::Other => return dropped(job, out, "the game doesn't have the keyboard"),
             }
@@ -261,7 +269,11 @@ impl GameActions {
         // The item comes first. A key pressed over and over can't hold a line back for good.
         if self.copying.is_some() { return if now.saturating_sub(since) < 2 * COPY_LIMIT { Some(step) } else { dropped(job, out, "an item was being copied all along") } }
         if self.typed.is_some_and(|t| now.saturating_sub(t) < RESTORE_AFTER) {
-            out.push(Out::Log(format!("dropped a {}: too soon after the last", job.what.name())));
+            let why = "too soon after the last";
+            out.push(Out::Log(format!("dropped a {}: {why}", job.what.name())));
+            if let Some(n) = job.number { out.push(Out::Line(n, Err(why))) }
+            // Told by its text alone: a second click's same line would take back the one that just went out.
+            if let (true, What::Chat { text, .. }) = (job.asked, &job.what) && *text != self.said { out.push(Out::ChatDropped(text.clone())) }
             return None;
         }
         let (text, keys) = match &job.what { What::Stash(t) => (t.as_str(), stash_keys()), What::Chat { text, send } => chat_keys(text, *send) };
@@ -278,9 +290,9 @@ impl GameActions {
         all.extend(keys);
         let sent = there && pc.front() == Front::Game && pc.send(&all);
         let due = if sent { now + RESTORE_AFTER } else { now };
-        if sent { self.typed = Some(now) }
+        if sent { (self.typed, self.said) = (Some(now), if let What::Chat { text, .. } = &job.what { text.clone() } else { String::new() }) }
         if !sent || self.restore { self.owed = Some(Owed { kept, seq, due, until: due + RESTORE_LIMIT }) }
-        if sent { return None }
+        if sent { if let Some(n) = job.number { out.push(Out::Line(n, Ok(()))) } return None }
         let gone = pc.front() != Front::Game;
         self.pay_back(pc, out);
         dropped(job, out, if gone { "the game doesn't have the keyboard" } else if there { "Windows didn't take the keys" } else { "the clipboard didn't take it" })
@@ -298,7 +310,8 @@ impl GameActions {
     pub fn repeats(&mut self, shortcut: &str, vk: u16, now: Duration) -> bool { self.holds.repeats(shortcut, vk, now) }
 }
 
-fn dropped(job: &Job, out: &mut Vec<Out>, why: &str) -> Option<Step> {
+fn dropped(job: &Job, out: &mut Vec<Out>, why: &'static str) -> Option<Step> {
+    if let Some(n) = job.number { out.push(Out::Line(n, Err(why))) }
     out.push(Out::Log(format!("dropped a {}: {why}", job.what.name())));
     if let (true, What::Chat { text, .. }) = (job.asked, &job.what) { out.push(Out::ChatDropped(text.clone())) }
     None
@@ -592,6 +605,70 @@ mod tests {
         assert!(a.wait().is_none());
     }
     #[test]
+    fn with_nobody_in_front_the_game_comes_back_first_and_never_over_another_program() {
+        for hotkey in [false, true] {
+            let (mut a, mut pc) = (with_restore(), Fake::new());
+            pc.front = Front::Nobody;
+            let out = if hotkey { a.pressed(chat("/hideout"), &mut pc) } else { a.asked(chat("/invite Someone"), false, &mut pc) };
+            assert!(out.is_empty() && pc.sent.is_empty(), "nothing before the game is there");
+            run(&mut a, &mut pc, 1500);
+            assert_eq!(pc.pasted.len(), 1);
+            all_up(&pc);
+        }
+        // It doesn't come, or the player is somewhere else: nothing is typed, and the game isn't asked for.
+        let (mut a, mut pc) = (with_restore(), Fake::new());
+        (pc.front, pc.comes_in) = (Front::Nobody, None);
+        let mut out = a.asked(chat("hello"), false, &mut pc);
+        out.extend(run(&mut a, &mut pc, 3000));
+        assert_eq!((drops(&out), pc.sent.len()), (1, 0));
+        let (mut a, mut pc) = (with_restore(), Fake::new());
+        pc.front = Front::Other;
+        assert_eq!(drops(&a.asked(chat("hello"), false, &mut pc)), 1);
+        assert_eq!((pc.front, pc.coming, pc.sent.len()), (Front::Other, None, 0));
+    }
+    #[test]
+    fn a_line_too_soon_after_another_is_told_but_a_double_click_is_not() {
+        for (second, told) in [("/invite Another", 1), ("/invite Someone", 0)] {
+            let (mut a, mut pc) = (with_restore(), Fake::new());
+            let mut out = a.asked(chat("/invite Someone"), false, &mut pc);
+            pc.step(ms(60));
+            out.extend(a.asked(chat(second), false, &mut pc));
+            out.extend(run(&mut a, &mut pc, 1500));
+            assert_eq!((pc.pasted.len(), drops(&out)), (1, told), "{second}");
+            assert_eq!(out.contains(&Out::ChatDropped(second.into())), told == 1);
+        }
+        // After a search it's a line of its own, and a hotkey's own line has nobody to tell.
+        let (mut a, mut pc) = (with_restore(), Fake::new());
+        a.asked(What::Stash("life".into()), false, &mut pc);
+        pc.step(ms(60));
+        assert_eq!(drops(&a.asked(chat("life"), false, &mut pc)), 1);
+        assert_eq!(drops(&a.pressed(chat("/hideout"), &mut pc)), 0);
+        // The first one fails: that is told, once for each.
+        let (mut a, mut pc) = (with_restore(), Fake::new());
+        pc.front = Front::Other;
+        let mut out = a.asked(chat("hello"), false, &mut pc);
+        out.extend(a.asked(chat("hello"), false, &mut pc));
+        assert_eq!(drops(&out), 2);
+    }
+    #[test]
+    fn whoever_asked_with_a_number_hears_once_what_became_of_the_line() {
+        let lines = |out: &[Out]| out.iter().filter_map(|o| if let Out::Line(n, r) = o { Some((*n, *r)) } else { None }).collect::<Vec<_>>();
+        let (mut a, mut pc) = (with_restore(), Fake::new());
+        let mut out = a.numbered(chat("/invite Someone"), false, Some(1), &mut pc);
+        out.extend(a.numbered(chat("/invite Another"), false, Some(2), &mut pc));
+        out.extend(run(&mut a, &mut pc, 1500));
+        assert_eq!(lines(&out), [(1, Ok(())), (2, Err("too soon after the last"))]);
+        assert_eq!(pc.pasted, [text("/invite Someone")]);
+        pc.front = Front::Other;
+        assert_eq!(lines(&a.numbered(chat("hello"), false, Some(3), &mut pc)), [(3, Err("the game doesn't have the keyboard"))]);
+        (pc.front, pc.locked) = (Front::Game, true);
+        let mut out = a.numbered(chat("hello"), false, Some(4), &mut pc);
+        out.extend(run(&mut a, &mut pc, 3000));
+        assert_eq!(lines(&out), [(4, Err("another program holds the clipboard"))]);
+        pc.locked = false;
+        assert!(lines(&a.asked(chat("hello"), false, &mut pc)).is_empty(), "nobody asked");
+    }
+    #[test]
     fn a_window_that_comes_at_the_last_moment_gets_no_keys_and_the_clipboard_goes_back() {
         for restore in [true, false] {
             let (mut a, mut pc) = (GameActions { restore, ..Default::default() }, Fake::new());
@@ -641,11 +718,11 @@ mod tests {
         assert_eq!(pc.clip, text("new"));
     }
     #[test]
-    fn one_line_every_250_ms_and_no_word_about_the_rest() {
+    fn one_line_every_250_ms() {
         let (mut a, mut pc) = (with_restore(), Fake::new());
         a.asked(chat("one"), false, &mut pc);
         run(&mut a, &mut pc, 100);
-        assert_eq!(drops(&a.asked(chat("two"), false, &mut pc)), 0);
+        assert_eq!(drops(&a.asked(chat("two"), false, &mut pc)), 1);
         run(&mut a, &mut pc, 200);
         a.asked(chat("three"), false, &mut pc);
         run(&mut a, &mut pc, 300);

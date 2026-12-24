@@ -1,6 +1,6 @@
 <template>
-  <canvas v-show="shown" ref="canvas" :class="$style.layer" data-atlas-overlay aria-hidden="true" />
-  <div v-if="shown && left != null" :class="$style.count" data-atlas-overlay-count>
+  <canvas v-if="!native" v-show="shown" ref="canvas" :class="$style.layer" data-atlas-overlay aria-hidden="true" />
+  <div v-if="!native && shown && left != null" :class="$style.count" data-atlas-overlay-count>
     {{ left ? `${left} to take` : 'Strategy done' }}<span v-if="refundLeft" :class="$style.refund"> · {{ refundLeft }} to refund</span> · {{ title }}
     <div v-if="legend.length" :class="$style.legend">
       <span v-for="m in legend" :key="m.name" :style="{ color: m.colour }">{{ m.name }}</span>
@@ -16,12 +16,13 @@
 import { inject, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
 import { AppConfig } from '@/web/Config'
-import { MainProcess } from '@/web/background/IPC'
+import { Host, MainProcess } from '@/web/background/IPC'
+import type { TreeMarks } from '@ipc/types'
 import { hostRequest } from '../shared/host'
+import { drawnNatively } from '../shared/native'
 import { useZone } from '../shared/zone'
 import { panelsHidden } from '../shared/hide-all'
 import { toast } from '../ui'
-import { NODE_RADIUS } from '../pob-builds/passive-tree'
 import type { TreeNode } from '../pob-builds/passive-tree'
 import type { BuildLine, BuildPath } from '../pob-builds/tree-overlay'
 import type { AtlasTreeModel } from './atlas-tree'
@@ -139,6 +140,7 @@ function stop () {
   if (!on.value) return
   on.value = false
   shown.value = false
+  put(null)
   left.value = null
   refundLeft.value = 0
   refund = new Set()
@@ -155,9 +157,8 @@ async function refit (fresh = false): Promise<boolean> {
   busy = true
   again = false
   try {
-    shown.value = false
     if (fresh) document.body.style.visibility = 'hidden'
-    await frames(2)
+    await gone()
     const asked = path
     const extra = offSent ? undefined : offProbes
     const res = await (hostRequest('atlas-overlay-fit', { probes, extra, fresh }) as Promise<FitReply>)
@@ -211,36 +212,10 @@ async function refit (fresh = false): Promise<boolean> {
   }
 }
 
-const REFUND = 'rgba(235, 64, 52, 0.95)'
-
 function draw () {
-  const el = canvas.value
-  if (!el || !view || !path || !model) return
+  if (!view || !path || !model || !lib) return
   const nodes = model.nodes
-  const W = Math.round(window.innerWidth * devicePixelRatio)
-  const H = Math.round(window.innerHeight * devicePixelRatio)
-  if (el.width !== W || el.height !== H) { el.width = W; el.height = H }
-  const ctx = el.getContext('2d')!
-  ctx.clearRect(0, 0, W, H)
-  const k = W / view.width
-  const z = view.zoom * k
-  const X = (x: number) => x * z + view!.ox * k
-  const Y = (y: number) => y * z + view!.oy * k
-  const width = Math.max(2.5, 11 * z)
-  const trace = (l: BuildLine) => {
-    const a = nodes.get(l.a)!
-    const b = nodes.get(l.b)!
-    ctx.moveTo(X(a.x), Y(a.y))
-    if (l.arc) ctx.arc(X(l.arc.cx), Y(l.arc.cy), l.arc.r * z, l.arc.from, l.arc.to, l.arc.ccw)
-    else ctx.lineTo(X(b.x), Y(b.y))
-  }
-  const radius = (n: TreeNode) => (NODE_RADIUS[n.kind] ?? 40) * 1.2 * z + 3
   const colour = (id: number) => colourOf.get(model!.mechanicOf.get(id) ?? '') ?? NO_MECHANIC
-
-  ctx.lineCap = 'round'
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.9)'
-  ctx.shadowBlur = 4
-  ctx.lineWidth = width
   // A line takes the mechanic of the node it leads into, else the other end's.
   const byColour = new Map<string, BuildLine[]>()
   for (const l of path.lines) {
@@ -250,46 +225,48 @@ function draw () {
     if (list) list.push(l)
     else byColour.set(c, [l])
   }
-  for (const [c, lines] of byColour) {
-    ctx.strokeStyle = c
-    ctx.beginPath()
-    for (const l of lines) trace(l)
-    ctx.stroke()
-  }
-
+  // Notables and keystones a little bolder.
+  const rings = new Map<string, { colour: string, bold: boolean, nodes: TreeNode[] }>()
   for (const n of path.nodes) {
     if (taken.has(n.id)) continue
-    // Notables and keystones a little bolder.
-    const big = n.kind === 'notable' || n.kind === 'key'
-    ctx.lineWidth = Math.max(2, 8 * z) * (big ? 1.5 : 1)
-    ctx.strokeStyle = colour(n.id)
-    ctx.beginPath()
-    ctx.arc(X(n.x), Y(n.y), radius(n), 0, 2 * Math.PI)
-    ctx.stroke()
+    const c = colour(n.id)
+    const bold = n.kind === 'notable' || n.kind === 'key'
+    const same = rings.get(c + bold)
+    if (same) same.nodes.push(n)
+    else rings.set(c + bold, { colour: c, bold, nodes: [n] })
   }
+  put({
+    view,
+    strokes: [
+      ...[...byColour].map(([c, lines]) => ({ colour: c, lines: lib!.lineMarks(lines, nodes) })),
+      ...[...rings.values()].map(r => ({ colour: r.colour, bold: r.bold, rings: lib!.ringMarks(r.nodes) })),
+      ...lib.refundMarks(refundLit, refund, nodes)
+    ],
+    note: {
+      top: 250 / 1440,
+      line: [
+        { text: left.value ? `${left.value} to take` : 'Strategy done' },
+        ...(refundLeft.value ? [{ text: ` · ${refundLeft.value} to refund`, colour: 'rgb(235, 64, 52)' }] : []),
+        { text: ` · ${title.value}` }
+      ],
+      under: legend.value.map(m => ({ text: m.name, colour: m.colour })),
+      underBold: true
+    }
+  })
+}
 
-  if (!refund.size) return
-  ctx.strokeStyle = REFUND
-  ctx.lineWidth = width
-  ctx.beginPath()
-  for (const l of refundLit) trace(l)
-  ctx.stroke()
-  ctx.lineWidth = Math.max(2, 8 * z)
-  for (const id of refund) {
-    const n = nodes.get(id)
-    if (!n) continue
-    const r = radius(n)
-    const x = X(n.x)
-    const y = Y(n.y)
-    const d = r * 0.5
-    ctx.beginPath()
-    ctx.arc(x, y, r, 0, 2 * Math.PI)
-    ctx.moveTo(x - d, y - d)
-    ctx.lineTo(x + d, y + d)
-    ctx.moveTo(x + d, y - d)
-    ctx.lineTo(x - d, y + d)
-    ctx.stroke()
-  }
+// In the native app the drawing goes to it: the page is hidden while you play,
+// so it has no canvas on screen and gets no frames.
+const native = drawnNatively('tree-marks')
+function put (marks: TreeMarks | null) {
+  if (native) Host.sendEvent({ name: 'OVERLAY->MAIN::woke-dock', payload: { kind: 'tree-marks', of: 'atlas', marks } })
+  else if (marks && canvas.value) lib!.paintMarks(canvas.value, marks)
+}
+// Off the screen before the game is read. The native app sees to that itself.
+async function gone () {
+  shown.value = false
+  if (native) { put(null); return }
+  await frames(2)
 }
 
 function frames (n: number) {
@@ -315,7 +292,7 @@ const events = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data })
   if (topic !== 'atlas-overlay' || !on.value) return
   const e = data as { kind: 'move', dx: number, dy: number } | { kind: 'settle' } | { kind: 'hide' }
   if (e.kind === 'move') {
-    if (view && !busy) { view.ox += e.dx; view.oy += e.dy; draw() }
+    if (view && !busy) { view.ox += e.dx; view.oy += e.dy; if (!native) draw() }
   } else if (e.kind === 'hide') {
     shown.value = false
   } else {
@@ -337,7 +314,7 @@ watch(() => { const s = selected(); return s ? `${s.s.id} ${s.url}` : '' }, () =
 
 let onResize: (() => void) | undefined
 onMounted(() => {
-  onResize = () => { if (shown.value) draw() }
+  onResize = () => { if (shown.value && !native) draw() }
   window.addEventListener('resize', onResize)
 })
 onUnmounted(() => {

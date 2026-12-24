@@ -55,19 +55,27 @@ fn day1() -> Vec<Price> {
     serde_json::from_str::<Table>(table).map(|t| t.items.into_iter().map(|(kind, name, variant, chaos)| Price { kind, name, variant, chaos, ..Price::default() }).collect()).unwrap_or_default()
 }
 
+/// Where filters are written: the app's own folder, and the game's once `IN_GAME`.
+pub fn disk(game: Game) -> Disk {
+    let (kept, own) = (paths::kept(), game_of(game));
+    if !IN_GAME { return Disk::new(&kept, own) }
+    let two = if game == Game::Poe2 { woke_setup::Game::Poe2 } else { woke_setup::Game::Poe1 };
+    Disk::for_game(&kept, own, woke_setup::windows::places().documents.join("My Games").join(woke_setup::game::folder(two)))
+}
 pub fn editor(filter: Entity<Filter>, window: &mut Window, cx: &mut App) -> Entity<Editor> {
     cx.new(|cx| Editor::new(filter, IN_GAME.then(|| Rc::new(reload) as ui::Reload), window, cx))
 }
 /// The Alt+F card, with the editor's own reload.
 pub fn card(filter: Entity<Filter>, cx: &mut App) -> Entity<ui::ItemCard> { cx.new(|cx| ui::ItemCard::new(filter, IN_GAME.then(|| Rc::new(reload) as ui::Reload), cx)) }
 pub fn filter(public: PathBuf, game: Game, data: Option<Arc<GameData>>, cx: &mut App) -> Entity<Filter> {
-    Filter::open(public, Disk::new(&paths::kept(), game_of(game)), game_of(game), data, Default::default(), cx)
+    ui::app_version(env!("CARGO_PKG_VERSION"));
+    Filter::open(public, disk(game), game_of(game), data, Default::default(), cx)
 }
 /// Our filters lie in the app's own folder, where the game never looks: it has
 /// nothing to load, so its buttons stay hidden. True once they're in PoE's
 /// (`Disk::for_game`), and the game's config is read into `Filter::game_uses`.
 pub const IN_GAME: bool = false;
-fn reload_line(file: &str) -> String { format!("/itemfilter {}", file.strip_suffix(".filter").unwrap_or(file)) }
+pub fn reload_line(file: &str) -> String { format!("/itemfilter {}", file.strip_suffix(".filter").unwrap_or(file)) }
 /// Types it in the game's chat, once a click.
 fn reload(file: &str, _: &mut App) { crate::platform::send(crate::platform::Cmd::Chat { text: reload_line(file), idle: true }) }
 

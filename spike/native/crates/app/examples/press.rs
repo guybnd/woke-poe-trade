@@ -18,6 +18,8 @@
 //! The log word `long` plays a long session: `PRESS_CHECKS` price checks, the dock
 //! opened and shut, and a browser window opened and shut, with a line that starts
 //! `LONG` for what the app holds after each part.
+//! The log word `reads` shows saved screenshots as the game and presses the keys of
+//! the on-screen reads: see `reads` below and tools/reads/run.mjs.
 //! It takes the keyboard and mouse: only for a machine nobody is using.
 mod eye;
 use eye::Eye;
@@ -41,6 +43,8 @@ use windows::core::{PCWSTR, w};
 static ITEM: Mutex<String> = Mutex::new(String::new());
 /// How often an app has asked for the item's text: its key works.
 static ASKED: AtomicU32 = AtomicU32::new(0);
+/// What the game shows: a picture's rows as BGRA, its width and height.
+static SCREEN: Mutex<Option<(Vec<u8>, i32, i32)>> = Mutex::new(None);
 /// Keys the game was sent, with what a paste put in.
 static GOT: Mutex<Vec<String>> = Mutex::new(vec![]);
 fn clipboard() -> String {
@@ -76,6 +80,7 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                     let _ = CloseClipboard();
                 }
             }
+            WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MOUSEWHEEL if std::env::var_os("WOKE_CLICKS").is_some() => GOT.lock().unwrap().push(match m { WM_LBUTTONDOWN => "click", WM_RBUTTONDOWN => "right", _ => "wheel" }.into()),
             WM_KEYDOWN | WM_SYSKEYDOWN => {
                 let vk = VIRTUAL_KEY(wp.0 as u16);
                 let held = |k: VIRTUAL_KEY| GetKeyState(k.0 as i32) < 0;
@@ -87,6 +92,17 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                 let mut line = format!("{}{name}", if held(VK_CONTROL) { "Ctrl+" } else { "" });
                 if line == "Ctrl+V" { line = format!("paste[{}]", clipboard()) }
                 GOT.lock().unwrap().push(line);
+            }
+            // Alt alone opens no menu here, as in the game.
+            WM_SYSCOMMAND if wp.0 & 0xFFF0 == SC_KEYMENU as usize => {}
+            WM_PAINT if SCREEN.lock().unwrap().is_some() => {
+                let mut ps = PAINTSTRUCT::default();
+                let dc = BeginPaint(h, &mut ps);
+                if let Some((p, w, high)) = &*SCREEN.lock().unwrap() {
+                    let info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: *w, biHeight: -high, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() };
+                    SetDIBitsToDevice(dc, 0, 0, *w as u32, *high as u32, 0, 0, 0, *high as u32, p.as_ptr() as *const _, &info, DIB_RGB_COLORS);
+                }
+                let _ = EndPaint(h, &ps);
             }
             _ => return DefWindowProcW(h, m, wp, lp),
         }
@@ -794,7 +810,7 @@ fn drive(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) {
     let mouse = |flags, data: i32| { let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, mouseData: data as u32, ..Default::default() } } }; unsafe { SendInput(&[one], size_of::<INPUT>() as i32) }; };
     let go = |x: i32, y: i32| { unsafe { let _ = SetCursorPos(x, y); } nudge(1, 0); wait(60) };
     let key = |name: &str| match name {
-        "Shift" => VK_SHIFT, "Ctrl" => VK_CONTROL, "Alt" => VK_MENU, "Space" => VK_SPACE, "Escape" => VK_ESCAPE, "Enter" => VK_RETURN, "Back" => VK_BACK, "F5" => VK_F5,
+        "Shift" => VK_SHIFT, "Ctrl" => VK_CONTROL, "Alt" => VK_MENU, "Space" => VK_SPACE, "Escape" => VK_ESCAPE, "Enter" => VK_RETURN, "Back" => VK_BACK, "F5" => VK_F5, "F8" => VK_F8, "[" => VIRTUAL_KEY(0xDB), "]" => VIRTUAL_KEY(0xDD),
         k => VIRTUAL_KEY(k.as_bytes().first().copied().unwrap_or(b'?').to_ascii_uppercase() as u16),
     };
     for line in std::io::stdin().lines().map_while(Result::ok) {
@@ -811,6 +827,10 @@ fn drive(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) {
             "type" => for c in rest.chars() { let k = if c == ' ' { VK_SPACE } else { key(&c.to_string()) }; press(&[(k, true), (k, false)]); wait(30) },
             "click" => { go(n[0], n[1]); mouse(MOUSEEVENTF_LEFTDOWN, 0); wait(40); mouse(MOUSEEVENTF_LEFTUP, 0) }
             "move" => go(n[0], n[1]),
+            "right" => { go(n[0], n[1]); mouse(MOUSEEVENTF_RIGHTDOWN, 0); wait(40); mouse(MOUSEEVENTF_RIGHTUP, 0) }
+            "back" => { mouse(MOUSEEVENTF_XDOWN, 1); wait(40); mouse(MOUSEEVENTF_XUP, 1) }
+            "down" => press(&[(key(rest), true)]),
+            "up" => press(&[(key(rest), false)]),
             "wheel" => mouse(MOUSEEVENTF_WHEEL, n[0]),
             "drag" => {
                 go(n[0], n[1]);
@@ -828,6 +848,74 @@ fn drive(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) {
         }
         println!("did {what} {told}");
     }
+}
+
+/// "Ctrl + Alt + Q" pressed and let go, as a player does. The clock starts with the last key.
+fn chord(keys: &str) -> Instant {
+    let keys: Vec<VIRTUAL_KEY> = keys.split('+').map(|k| match k.trim() { "Ctrl" => VK_CONTROL, "Alt" => VK_MENU, "Shift" => VK_SHIFT, k => VIRTUAL_KEY(k.bytes().next().expect("a key") as u16) }).collect();
+    let (last, held) = keys.split_last().unwrap();
+    for k in held { press(&[(*k, true)]) }
+    std::thread::sleep(Duration::from_millis(30));
+    let t = Instant::now();
+    press(&[(*last, true), (*last, false)]);
+    std::thread::sleep(Duration::from_millis(30));
+    for k in held.iter().rev() { press(&[(*k, false)]) }
+    t
+}
+/// Saved screenshots as the game. `READS` is a file with a scene a line, its parts
+/// split by tabs: a name, the picture, the mouse as `x,y`, the key that reads, the
+/// key that reads again with the marks up (or nothing), the key that ends it (or
+/// nothing: they go by themselves). For each, `PRESS_PASSES` times, a line of JSON:
+/// `marks`, ms from the key to the marks as they stay; `blink`, ms the marks were
+/// off or other while read again; `moved`, pixels that differ after it: 0 when our own
+/// marks don't spoil a read. Pictures of both go in the shots folder.
+fn reads(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
+    let list = std::fs::read_to_string(std::env::var("READS").expect("READS")).unwrap();
+    let passes: usize = std::env::var("PRESS_PASSES").ok().and_then(|p| p.parse().ok()).unwrap_or(1);
+    let tag = std::env::var("PRESS_TAG").unwrap_or_default();
+    let ms = |d: Duration| (d.as_secs_f64() * 10000.).round() / 10.;
+    for pass in 0..passes {
+        for line in list.lines().filter(|l| !l.trim().is_empty()) {
+            let part: Vec<&str> = line.split('\t').collect();
+            let [name, png, mouse, first, again, off] = part[..] else { panic!("six parts a line: {line}") };
+            let mut pic = image::open(png).expect("the picture").into_rgba8();
+            for p in pic.pixels_mut() { p.0.swap(0, 2) }
+            let (w, high) = (pic.width() as i32, pic.height() as i32);
+            if w > sw || high > sh { println!("{{{tag}\"read\":\"{name}\",\"skipped\":\"{w}x{high} on a screen of {sw}x{sh}\"}}"); continue }
+            *SCREEN.lock().unwrap() = Some((pic.into_raw(), w, high));
+            unsafe { let _ = SetWindowPos(HWND(h as *mut _), None, 0, 0, w, high, SWP_NOZORDER | SWP_NOACTIVATE); let _ = InvalidateRect(Some(HWND(h as *mut _)), None, true); }
+            let (x, y) = mouse.split_once(',').unwrap();
+            unsafe { let _ = SetCursorPos(x.parse().unwrap(), y.parse().unwrap()); }
+            nudge(1, 0);
+            std::thread::sleep(Duration::from_millis(900));
+            if !in_front(h, app) { return false }
+            // Beside the corner that keeps drawing.
+            let mut eye = Eye::new(4, w - 4, high);
+            let before = eye.look();
+            let (seen, _) = eye.watch(chord(first), &before, 700);
+            let marks = readable(&before, &seen);
+            if pass == 0 { save(&format!("{shots}/{name}.png"), 0, 0, w, high) }
+            let Some((_, up)) = seen.last() else { println!("{{{tag}\"read\":\"{name}\",\"pass\":{pass},\"marks\":null}}"); if !off.is_empty() { chord(off); } continue };
+            let differ = |a: &[u8], b: &[u8]| a.chunks_exact(4).zip(b.chunks_exact(4)).filter(|(a, b)| apart(&a[..3], &b[..3]) > 24).count();
+            let (mut blink, mut moved) = ("null".to_string(), "null".to_string());
+            if !again.is_empty() {
+                let (seen, _) = eye.watch(chord(again), up, 1200);
+                let end = seen.last().map_or(&up[..], |s| &s.1);
+                // From the first picture without them to the first that has them all again.
+                let gone = seen.iter().find(|s| differ(&s.1, end) > 40).map(|s| s.0);
+                let back = seen.iter().rev().take_while(|s| differ(&s.1, end) <= 40).last().map(|s| s.0);
+                blink = ms(gone.zip(back).map_or(Duration::ZERO, |(g, b)| b.saturating_sub(g))).to_string();
+                moved = differ(up, end).to_string();
+                if pass == 0 { save(&format!("{shots}/{name}-again.png"), 0, 0, w, high) }
+            }
+            if !off.is_empty() { chord(off); }
+            // The next one starts on a clean game.
+            let from = Instant::now();
+            while differ(&eye.look(), &before) > 40 && from.elapsed() < Duration::from_secs(13) { std::thread::sleep(Duration::from_millis(100)) }
+            println!("{{{tag}\"read\":\"{name}\",\"pass\":{pass},\"marks\":{},\"changed\":{},\"blink\":{blink},\"moved\":{moved},\"cleared\":{}}}", marks.map_or("null".into(), |m| ms(m).to_string()), differ(&before, up), differ(&eye.look(), &before) <= 40);
+        }
+    }
+    true
 }
 
 fn main() {
@@ -874,7 +962,8 @@ fn main() {
         std::thread::spawn(move || unsafe {
             let hwnd = HWND(h as *mut _);
             let (a, b) = (CreateSolidBrush(COLORREF(0x0040_3020)), CreateSolidBrush(COLORREF(0x0050_4030)));
-            let at = RECT { left: sw - 60, top: sh - 60, right: sw - 20, bottom: sh - 20 };
+            // Out of a picture's way.
+            let at = if std::env::var_os("READS").is_some() { RECT { left: 0, top: 0, right: 2, bottom: 2 } } else { RECT { left: sw - 60, top: sh - 60, right: sw - 20, bottom: sh - 20 } };
             for n in 0u64.. {
                 let dc = GetDC(Some(hwnd));
                 FillRect(dc, &at, if n % 2 == 0 { a } else { b });
@@ -905,6 +994,12 @@ fn main() {
         let fine = if count > 0 && band().is_some() { sweep(&files, count, (sw, sh), h, pid) } else { measure(&files, &shots, (sw, sh), h, pid) };
         std::thread::sleep(Duration::from_secs(5));
         if fine { told("after") }
+        drop(app);
+        std::process::exit(if fine { 0 } else { IN_USE });
+    }
+    if word == "reads" {
+        std::thread::sleep(Duration::from_millis(wait));
+        let fine = reads(&shots, (sw, sh), h, pid);
         drop(app);
         std::process::exit(if fine { 0 } else { IN_USE });
     }
@@ -960,6 +1055,12 @@ fn main() {
     std::thread::sleep(Duration::from_millis(1500));
     println!("stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
     memory(pid);
+    // Its places are read off a screen of that size; at any other it clicks beside them.
+    if word == "keys" && ((sw, sh) != (1024, 768) || unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(HWND(h as *mut _)) } != 96) {
+        println!("keys needs a 1024x768 screen at 100 %. On any other: node tools/drive/keys.mjs <1 or 2>, which asks the page for its places.");
+        drop(app);
+        std::process::exit(2);
+    }
     if word == "keys" {
         let fine = play(&shots, &std::fs::read_to_string(&files[0]).unwrap(), (sw, sh), h, pid);
         drop(app);

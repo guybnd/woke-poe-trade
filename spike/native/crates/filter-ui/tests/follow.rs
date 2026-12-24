@@ -8,11 +8,17 @@ use std::sync::Arc;
 use std::time::Duration;
 use woke_filter_ui::areas::Areas;
 use woke_filter_ui::ladder::Auto;
+use woke_filter_ui::my_build::{Progress, Using};
 use woke_filter_ui::{Back, Disk, Filter, FilterEvent, GameFilter, Market};
 use woke_loot::compose::Snapshot;
 use woke_loot::tuning::Game;
 
 fn public() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public") }
+fn data(game: Game) -> Arc<woke_core::GameData> {
+    static ALL: [std::sync::OnceLock<Arc<woke_core::GameData>>; 2] = [const { std::sync::OnceLock::new() }; 2];
+    let two = game == Game::Poe2;
+    ALL[two as usize].get_or_init(|| Arc::new(woke_core::GameData::load(&public(), if two { woke_core::Game::Poe2 } else { woke_core::Game::Poe1 }).unwrap())).clone()
+}
 
 /// Today's answer for every area id of both games (goldens/loot/areas.golden.ts).
 #[test]
@@ -45,10 +51,15 @@ impl Run {
         let two = game == Game::Poe2;
         let dir = std::env::temp_dir().join(format!("woke-follow-{}-{two}-{reloads}-{}", std::process::id(), std::thread::current().name().unwrap_or_default().replace(':', "-")));
         let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("the game's")).unwrap();
+        Run::open(dir, game, reloads, cx)
+    }
+    /// The app started on what is in the folder.
+    fn open(dir: PathBuf, game: Game, reloads: bool, cx: &mut TestAppContext) -> Run {
         let games = dir.join("the game's");
         let disk = Disk::for_game(&dir.join("kept"), game, games.clone());
         let market = Market { prices: Some(Arc::new(Snapshot { divine: Some(170.), ..Snapshot::default() })), league: "Standard".into(), at: Some(woke_filter_ui::store::now()), ..Market::default() };
-        let filter = cx.update(|cx| Filter::open(public(), disk, game, None, market, cx));
+        let filter = cx.update(|cx| Filter::open(public(), disk, game, Some(data(game)), market, cx));
         let (said, sent) = (Rc::new(RefCell::new(vec![])), Rc::new(RefCell::new(vec![])));
         let _sub = cx.update(|cx| {
             let said = said.clone();
@@ -86,6 +97,19 @@ impl Run {
     }
 }
 impl Drop for Run { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.dir); } }
+/// The app ends and starts again.
+fn again(mut r: Run, game: Game, cx: &mut TestAppContext) -> Run {
+    let (dir, kept) = (r.dir.clone(), r.dir.with_extension("kept"));
+    r.dir = kept;
+    drop(r);
+    Run::open(dir, game, true, cx)
+}
+fn ids(r: &Run) -> Vec<&'static str> { r.filter.read_with(&r.cx, |f, _| f.dock_notes().iter().map(|n| n.id).collect()) }
+fn reload(r: &Run) -> Option<woke_filter_ui::DockReload> { r.filter.read_with(&r.cx, |f, _| f.dock_reload()) }
+fn config(r: &Run, game: Game, uses: &str) {
+    let name = if game == Game::Poe2 { "poe2_production_Config.ini" } else { "production_Config.ini" };
+    std::fs::write(r.games.join(name), format!("[UI]\r\nitem_filter={uses}\r\nitem_filter_loaded_successfully={uses}\r\n")).unwrap();
+}
 
 fn both(cx: &mut TestAppContext, reloads: bool, f: impl Fn(Run, [(&'static str, u32); 5])) {
     for (game, maps) in [Game::Poe1, Game::Poe2].into_iter().zip(MAPS) { f(Run::new(game, reloads, cx), maps) }
@@ -213,5 +237,196 @@ fn what_the_dock_is_told(cx: &mut TestAppContext) {
         r.act(old(4.));
         assert!(ids(&r).contains(&"prices-old"));
         assert_eq!(r.file(), file);
+    });
+}
+
+#[gpui::test]
+fn the_games_own_settings(cx: &mut TestAppContext) {
+    for (game, [town, low, ..]) in [Game::Poe1, Game::Poe2].into_iter().zip(MAPS) {
+        let mut r = Run::new(game, true, cx);
+        r.act(|f, cx| f.save(cx));
+        let file = r.filter.read_with(&r.cx, |f, _| f.file());
+        assert!(reload(&r).unwrap().new_file);
+        // The app starts again, the game stays open: the steps are still there.
+        let mut r = again(r, game, cx);
+        assert!(reload(&r).unwrap().new_file && r.sent.borrow().is_empty());
+        // Another filter in the game: said in town, as it's read there.
+        config(&r, game, "Someone else.filter");
+        r.go(low);
+        assert!(!ids(&r).contains(&"wrong"));
+        r.go(town); r.wait(1);
+        assert!(ids(&r).contains(&"wrong"));
+        // Picked in its options: it knows the file.
+        config(&r, game, &file);
+        r.go(town); r.wait(1);
+        assert!(!ids(&r).contains(&"wrong") && !reload(&r).is_some_and(|x| x.new_file));
+        let mut r = again(r, game, cx);
+        assert_eq!(reload(&r), None);
+        // 8 s after a save it's read again.
+        r.act(|f, cx| f.save(cx));
+        config(&r, game, "Third.filter");
+        r.wait(7);
+        assert!(!ids(&r).contains(&"wrong"));
+        r.wait(2);
+        assert!(ids(&r).contains(&"wrong"));
+    }
+}
+
+#[gpui::test]
+fn a_game_that_starts_later_finds_it(cx: &mut TestAppContext) {
+    use woke_filter_ui::GameRun;
+    both(cx, true, |mut r, _| {
+        r.act(|f, cx| f.game_runs(GameRun::No, cx));
+        r.act(|f, cx| f.save(cx));
+        // No game: nothing to refresh there.
+        assert!(!reload(&r).is_some_and(|x| x.new_file));
+    });
+    both(cx, true, |mut r, _| {
+        let now = woke_filter_ui::store::now();
+        r.act(|f, cx| f.game_runs(GameRun::Since(now - 1000.), cx));
+        r.act(|f, cx| f.save(cx));
+        assert!(reload(&r).unwrap().new_file);
+        r.act(|f, cx| f.game_runs(GameRun::Since(now + 600_000.), cx));
+        assert!(!reload(&r).is_some_and(|x| x.new_file));
+    });
+}
+
+#[gpui::test]
+fn a_key_reloads_in_town_only(cx: &mut TestAppContext) {
+    both(cx, true, |mut r, [town, low, ..]| {
+        r.act(|f, cx| f.save(cx));
+        r.act(|f, cx| f.close_new_file(true, cx));
+        r.go(low);
+        r.act(|f, cx| f.step(1, cx));
+        assert_eq!((r.is().0, r.sent.borrow().len()), (2, 1));
+        assert_eq!(reload(&r).unwrap().text, "Loot filter saved. The game still uses your old filter.");
+        r.go(town);
+        r.act(|f, cx| f.step(1, cx));
+        assert_eq!((r.is().0, r.sent.borrow().len(), reload(&r)), (3, 2, None));
+        // The button reloads anywhere.
+        r.go(low);
+        r.act(|f, cx| f.save(cx));
+        assert_eq!(r.sent.borrow().len(), 3);
+        // Typing in chat turned off.
+        r.act(|f, cx| f.keep_apart("reloadViaChat", false.into(), cx));
+        r.act(|f, cx| f.save(cx));
+        assert_eq!((r.sent.borrow().len(), reload(&r)), (3, None));
+    });
+}
+
+#[gpui::test]
+fn an_update_writes_it_again(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut r = Run::new(game, true, cx);
+        r.act(|f, cx| f.save(cx));
+        r.act(|f, cx| f.close_new_file(true, cx));
+        let (settings, mine) = (r.dir.join("kept/loot").join(if game == Game::Poe2 { "poe2" } else { "poe1" }).join("settings.json"), r.games.join(r.filter.read_with(&r.cx, |f, _| f.file())));
+        let new = r.file();
+        // As an older version of the app left them.
+        let old = || {
+            let mut v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&settings).unwrap()).unwrap();
+            assert!(v["savedDefaultsSig"].is_string());
+            v["savedDefaultsSig"] = "old".into();
+            std::fs::write(&settings, v.to_string()).unwrap();
+            std::fs::write(&mine, "Show\n").unwrap();
+        };
+        old();
+        let mut r = again(r, game, cx);
+        assert_eq!(r.file().lines().count(), new.lines().count());
+        assert!(reload(&r).unwrap().text.contains("an app update."), "{:?}", reload(&r));
+        assert!(r.sent.borrow().is_empty() && !ids(&r).contains(&"update-waits"));
+        // Changes of yours: it waits for them.
+        r.act(|f, cx| f.edit(cx, |c| c.presets.currency.on = !c.presets.currency.on));
+        old();
+        // Written over by the app only as it ends; here it had ended.
+        let mut r = again(r, game, cx);
+        assert_eq!(r.file(), "Show\n");
+        assert!(ids(&r).contains(&"update-waits"), "{:?}", ids(&r));
+        r.act(|f, cx| f.save(cx));
+        assert!(!ids(&r).contains(&"update-waits") && r.file().len() > 1000);
+    }
+}
+
+#[gpui::test]
+fn sounds_go_beside_it(cx: &mut TestAppContext) {
+    both(cx, false, |mut r, _| {
+        r.act(|f, cx| f.save(cx));
+        let text = r.file();
+        let pack = public().join("sounds/neversink");
+        let used: Vec<String> = std::fs::read_dir(&pack).unwrap().flatten().map(|f| f.file_name().into_string().unwrap()).filter(|n| text.contains(&format!("\"{n}\""))).collect();
+        println!("pack sounds in the filter: {used:?}");
+        for n in &used { assert_eq!(std::fs::read(r.games.join(n)).unwrap(), std::fs::read(pack.join(n)).unwrap(), "{n}") }
+        // One of that name stays as it is, one that's gone comes back.
+        for (i, n) in used.iter().enumerate() { if i == 0 { std::fs::write(r.games.join(n), "mine").unwrap() } else { std::fs::remove_file(r.games.join(n)).unwrap() } }
+        r.act(|f, cx| f.save(cx));
+        for (i, n) in used.iter().enumerate() { assert_eq!(std::fs::read(r.games.join(n)).unwrap() == b"mine", i == 0) }
+    });
+}
+
+#[gpui::test]
+fn a_folder_of_your_own(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut r = Run::new(game, false, cx);
+        let named = r.dir.join("named");
+        let to = named.to_str().unwrap().to_string();
+        r.act(|f, cx| f.keep_apart("folder", to.into(), cx));
+        let mut r = again(r, game, cx);
+        // It isn't there, and isn't made.
+        r.act(|f, cx| f.save(cx));
+        assert!(r.filter.read_with(&r.cx, |f, _| f.error.clone()).unwrap().contains("there is no filter folder at") && !named.exists());
+        std::fs::create_dir(&named).unwrap();
+        r.act(|f, cx| f.save(cx));
+        let file = r.filter.read_with(&r.cx, |f, _| f.file());
+        assert!(named.join(&file).exists() && !r.games.join(&file).exists());
+    }
+}
+
+/// A build with one unique ring on, or another.
+fn build(ring: &str) -> Using {
+    let xml = format!("<PathOfBuilding><Build level=\"72\" className=\"Witch\"/><Items activeItemSet=\"1\"><Item id=\"1\">\nRarity: UNIQUE\nMine\n{ring}\nImplicits: 0\n</Item><ItemSet id=\"1\" title=\"All\"><Slot name=\"Ring 1\" itemId=\"1\"/></ItemSet></Items></PathOfBuilding>");
+    Using { rel: "Mine.xml".into(), xml: Arc::new(move || Ok(xml.clone())), now: Progress::default(), live: None }
+}
+#[gpui::test]
+fn another_build_waits_for_a_save(cx: &mut TestAppContext) {
+    both(cx, true, |mut r, _| {
+        // Nobody looked for a build yet: nothing to wait for before the first save.
+        r.act(|f, cx| f.use_build(Some(build("Ruby Ring")), cx));
+        assert_eq!(r.act(|f, _| f.build().map(|b| b.unique_bases.clone())).unwrap(), [woke_loot::Str::from("Ruby Ring")]);
+        r.act(|f, cx| f.save(cx));
+        let first = r.file();
+        assert!(first.len() > 1000 && !r.act(|f, _| f.dirty()));
+        // The same one read again changes nothing; another counts as a change, and isn't written by itself.
+        r.act(|f, cx| f.use_build(Some(build("Ruby Ring")), cx));
+        assert!(!r.act(|f, _| f.dirty()));
+        r.act(|f, cx| f.use_build(Some(build("Topaz Ring")), cx));
+        assert!(r.act(|f, _| f.dirty()));
+        r.wait(120);
+        assert_eq!(r.file(), first);
+        r.act(|f, cx| f.save(cx));
+        assert!(!r.act(|f, _| f.dirty()));
+        assert!(r.file() != first);
+        // No build any more is a change as well.
+        r.act(|f, cx| f.use_build(None, cx));
+        assert!(r.act(|f, _| f.dirty()));
+    });
+}
+#[gpui::test]
+fn the_settings_page_moves_the_folder(cx: &mut TestAppContext) {
+    both(cx, false, |mut r, _| {
+        r.act(|f, cx| f.save(cx));
+        let first = r.file();
+        let other = r.dir.join("elsewhere");
+        std::fs::create_dir_all(&other).unwrap();
+        // Told before the settings are in, as at the start, or after: the same.
+        let page = serde_json::json!({ "folder": other, "fallbackAreaLevel": 71, "reloadWhenSafe": false, "level": 0 });
+        r.act(|f, cx| f.page_settings(&page, cx));
+        assert_eq!(r.act(|f, _| (f.folder(), f.area_level(), f.cfg.level)), (other.clone(), 71., 1));
+        r.act(|f, cx| f.save(cx));
+        let name = r.act(|f, _| f.file());
+        assert!(std::fs::read_to_string(other.join(&name)).unwrap().len() > 1000);
+        assert_eq!(r.file(), first);
+        // Emptied there: the game's own again.
+        r.act(|f, cx| f.page_settings(&serde_json::json!({ "folder": "" }), cx));
+        assert_eq!(r.act(|f, _| f.folder()), r.games);
     });
 }
