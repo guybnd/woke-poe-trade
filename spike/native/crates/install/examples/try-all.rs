@@ -21,6 +21,12 @@ mod it {
 
     const ID: &str = "io.github.guybnd.woke-poe-trade.native-test";
 
+    /// A player's own files, named as the app names them. PoE 2's settings are a part of config.json.
+    const MINE: [(&str, &str); 7] = [
+        ("login.bin", "secret"), ("web/EBWebView/Default/Cookies", "cookies"), ("tools/EBWebView/Default/x", "page"), ("apt-data/config.json", r#"{"widgets":[],"woke":{"gameConfig":"poe1.ini","poe2":{"gameConfig":"poe2.ini"}}}"#),
+        ("apt-data/woke-app.json", r#"{"game":"poe2","autoUpdate":true}"#), ("apt-data/docs/sessions.json", "[1]"), ("apt-data/docs/poe2-sessions.json", "[2]"),
+    ];
+
     #[derive(Default)]
     struct Server { newest: Mutex<String>, off: AtomicBool, slow: AtomicBool, sent: AtomicU64 }
     fn serve(from: PathBuf) -> Arc<Server> {
@@ -82,8 +88,18 @@ mod it {
         }
         fn entry(&self, name: &str) -> Option<String> { win::place::text(HKEY_CURRENT_USER, &format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{ID}"), name) }
         fn files_stay(&mut self, when: &str) {
-            let good = std::fs::read(self.data.join("login.bin")).is_ok_and(|b| b == b"secret") && std::fs::read(self.data.join("web/EBWebView/Cookies")).is_ok_and(|b| b == b"cookies");
-            self.check(&format!("sign-in and browser folder untouched {when}"), good);
+            fn walk(at: &Path, top: &Path, all: &mut Vec<(String, Vec<u8>)>) {
+                for e in std::fs::read_dir(at).into_iter().flatten().flatten() {
+                    let name = e.path().strip_prefix(top).unwrap().to_string_lossy().replace('\\', "/");
+                    if e.path().is_dir() { if name != "crash-reports" { walk(&e.path(), top, all) } } else if name != "said.txt" && name != "do.txt" { all.push((name, std::fs::read(e.path()).unwrap_or_default())) }
+                }
+            }
+            let mut all = vec![];
+            walk(&self.data, &self.data, &mut all);
+            all.sort();
+            let mut own: Vec<(String, Vec<u8>)> = MINE.iter().map(|(n, t)| (n.to_string(), t.as_bytes().to_vec())).collect();
+            own.sort();
+            self.check(&format!("sign-in, browser folder, saved files and both games' settings are byte for byte the same {when}"), all == own);
         }
         fn uninstall(&self) -> bool {
             let un = self.root.0.join("Uninstall.exe");
@@ -143,9 +159,11 @@ mod it {
         pc.check("a quiet setup doesn't open the app", quiet);
 
         // ---------- Open, open again, close ----------
-        std::fs::create_dir_all(pc.data.join("web/EBWebView")).unwrap();
-        std::fs::write(pc.data.join("login.bin"), "secret").unwrap();
-        std::fs::write(pc.data.join("web/EBWebView/Cookies"), "cookies").unwrap();
+        for (name, text) in MINE {
+            let at = pc.data.join(name);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
+        }
         pc.plan("wait");
         let mut c = pc.open();
         let up = until(20, || pc.said().contains("1.0.0 up "));

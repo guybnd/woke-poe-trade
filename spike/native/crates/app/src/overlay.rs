@@ -518,6 +518,7 @@ impl Overlay {
                 self.tools.read(cx).told();
             }
             Word::Prefs => self.apply_prefs(cx),
+            Word::Update(waits) => { self.notices.update = waits.map(|(version, when)| notices::Update { version, when }); cx.notify() }
             // For the dock's icons too: not in here yet.
             Word::Zones(lines) => self.zones(&lines, cx),
             Word::Scan(said) => self.marks_heard(&said, cx),

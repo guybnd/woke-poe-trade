@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use woke_install::identity::Identity;
 use woke_install::layout::{Note, Ready, Root, State};
 use woke_install::pack::{self, Fail, LIST, Manifest, OnDisk, Watch, stage};
-use woke_install::update::{App, Updater};
+use woke_install::update::{App, Updater, waiting};
 use woke_install::{Version, fetch};
 
 // ---------- A server that can misbehave ----------
@@ -147,6 +147,8 @@ impl App for Fake {
     fn unused_for(&self) -> Option<Duration> { self.used.load(Relaxed).then_some(Duration::ZERO) }
     fn restart(&self) { self.restarts.fetch_add(1, Relaxed); }
 }
+/// The settings of both games.
+const BOTH: &[u8] = br#"{"woke":{"gameConfig":"poe1.ini","poe2":{"gameConfig":"poe2.ini"}}}"#;
 struct Pc { dir: Dir, server: Arc<Server>, root: Root, who: Identity }
 impl Pc {
     /// 1.0.0 is in use, 1.0.1 is out. The player has a sign-in and a browser folder.
@@ -159,6 +161,7 @@ impl Pc {
         install(&root, &one);
         put(&dir.0.join("woke-test-data/login.bin"), b"secret");
         put(&dir.0.join("woke-test-data/web/EBWebView/Default/Cookies"), b"cookies");
+        put(&dir.0.join("woke-test-data/apt-data/config.json"), BOTH);
         let pc = Pc { dir, server, root, who };
         pc.out("1.0.1", Some("1.0.0"));
         pc
@@ -172,6 +175,7 @@ impl Pc {
         (Updater::with_wait(self.root.clone(), self.who.clone(), current, fetch::web().unwrap(), app.clone(), auto, false, Duration::from_millis(1)), app)
     }
     fn data_is_whole(&self) {
+        assert_eq!(std::fs::read(self.dir.0.join("woke-test-data/apt-data/config.json")).unwrap(), BOTH);
         assert_eq!(std::fs::read(self.dir.0.join("woke-test-data/login.bin")).unwrap(), b"secret");
         assert_eq!(std::fs::read(self.dir.0.join("woke-test-data/web/EBWebView/Default/Cookies")).unwrap(), b"cookies");
     }
@@ -191,6 +195,7 @@ fn an_update_goes_in_at_the_next_start() {
     assert_eq!(pc.root.state().current, Some(v("1.0.0")), "the one in use stays until the start");
     is_right(&pc.root, "1.0.0", &pc.dir.0);
     is_right(&pc.root, "1.0.1", &pc.dir.0);
+    assert_eq!(waiting(&u.state()), Some(("1.0.1".into(), "when Path of Exile is closed")));
     // The big file was there already: only what changed was fetched.
     assert!(pc.server.sent.load(Relaxed) < 100_000, "{}", pc.server.sent.load(Relaxed));
     assert_eq!(app.restarts.load(Relaxed), 0);
@@ -233,7 +238,9 @@ fn off_means_told_only() {
     // Turned on: fetched, but it doesn't close the app over the player's click.
     u.set_auto(true);
     reaches(&u, "update-downloaded");
-    assert_eq!(u.state()["whenClosed"], false);
+    assert_eq!(waiting(&u.state()), Some(("1.0.1".into(), "when you quit")));
+    u.set_while_playing(true);
+    assert_eq!(waiting(&u.state()), Some(("1.0.1".into(), "when you leave the overlay alone a few minutes")));
 }
 
 #[test]
@@ -387,6 +394,7 @@ fn going_back_uses_the_one_on_the_disk() {
     ask("rollback-start");
     until("ready", || ask("rollback-state")["phase"] == "ready");
     assert_eq!(ask("rollback-state")["skip"], "1.0.1");
+    assert_eq!(waiting(&u.state()), None);
     assert!(pc.server.asked.lock().unwrap().is_empty(), "works with no connection");
     u.end();
     let (u, _) = pc.open(true);

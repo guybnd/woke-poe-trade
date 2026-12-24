@@ -28,6 +28,7 @@ pub fn playing(poe2: bool) {
 struct Ours { say: Box<dyn Fn(&str, Value) + Send + Sync>, tell: UnboundedSender<Word> }
 impl App for Ours {
     fn tell(&self, what: &'static str, state: Value) {
+        if what == "updater-state" { let _ = self.tell.unbounded_send(Word::Update(woke_install::update::waiting(&state))); }
         if what == "updater-state" { (self.say)("MAIN->CLIENT::updater-state", state) } else { (self.say)("MAIN->CLIENT::woke-event", json!({ "topic": what, "data": state })) }
     }
     fn notify(&self, title: &str, words: &str) { crate::tray::say(title, words) }
@@ -70,6 +71,10 @@ pub fn start(auto: bool, while_playing: bool, say: impl Fn(&str, Value) + Send +
         }
     });
 }
+/// "Restart now". The app closes as it always does, everything saved first, and
+/// the starter opens it on the new version. False: nothing waits.
+pub fn install_now() -> bool { RUNNING.get().is_some_and(|r| waits(&r.updater.state()) && r.updater.action("update-and-restart")) }
+fn waits(state: &Value) -> bool { woke_install::update::waiting(state).is_some() }
 /// The app is closing.
 pub fn end() { if let Some(r) = RUNNING.get() { r.updater.end() } }
 

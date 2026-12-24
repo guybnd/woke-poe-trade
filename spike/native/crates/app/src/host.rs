@@ -39,6 +39,8 @@ pub enum Word {
     ResetKey,
     /// The app's own switches changed (woke-app.json).
     Prefs,
+    /// The update that waits, and when it goes in; None: none does.
+    Update(Option<(String, &'static str)>),
     /// Areas entered, as the game's log has them, while you play.
     Zones(Vec<String>),
     /// What a scan of the game's screen said, as the page gets it.

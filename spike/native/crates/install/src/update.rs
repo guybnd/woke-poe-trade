@@ -85,6 +85,14 @@ pub struct Updater {
 /// Today's page shows this for a copy that can't update itself.
 pub fn no_going_back(current: &str) -> Value { json!({ "offered": false, "current": current, "previous": null, "phase": "idle", "target": null, "progress": null, "error": null, "skip": null }) }
 
+/// The note over the game, from the state the pages get: the version that waits,
+/// and when it goes in, in today's words. None: nothing waits, or going back comes first.
+pub fn waiting(state: &Value) -> Option<(String, &'static str)> {
+    if state["state"] != "update-downloaded" || state["blocked"] == true { return None }
+    let when = if state["whenIdle"] == true { "when you leave the overlay alone a few minutes" } else if state["whenClosed"] == true { "when Path of Exile is closed" } else { "when you quit" };
+    Some((state["version"].as_str()?.into(), when))
+}
+
 impl Updater {
     /// `auto`, `while_playing`: the player's two switches (`AppPrefs`). Starts nothing by itself: see `begin`.
     pub fn new(root: Root, who: Identity, current: Version, web: Arc<dyn Web>, app: Arc<dyn App>, auto: bool, while_playing: bool) -> Arc<Updater> { Self::with_wait(root, who, current, web, app, auto, while_playing, Duration::from_secs(1)) }

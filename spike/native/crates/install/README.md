@@ -106,3 +106,14 @@ Microsoft signed it, and runs it for this user. The app can ask again:
   start, killing it in a download, setup over a running app, removing. Only the
   test app's id and folders; it says PASS or FAIL for each step.
 - By hand with the real app: `packaging/build.sh`, and `packaging/serve.py` as the release page.
+
+## After the merge
+
+- How much memory the starter keeps, measured on real Windows (`try-all` prints it).
+- A stack overflow's report on real Windows: Wine can't show it.
+- What signing changes for players, the options and their prices.
+- Moving players of today's app over: same name and app id or beside it, start
+  with Windows, and going back from native to today's app.
+- Wider failure tests: a really full disk, antivirus holding files, no rights to
+  the folder, opened as administrator once and normally after.
+- A portable copy, which today's app also has.
