@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 woke-base = { path = "../base" }
+woke-core = { path = "../core" }
 woke-feature = { path = "../feature" }
 woke-ui = { path = "../ui" }
 futures = { version = "0.3", default-features = false }

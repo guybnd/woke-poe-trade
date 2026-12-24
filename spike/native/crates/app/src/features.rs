@@ -9,9 +9,12 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_settings::Game;
+use woke_window::Windows;
 
 /// Every feature of the app, a line each.
 fn all(_to: &Features) {}
+/// Every window that is drawn here, a line each. Today's page leaves those out by itself.
+pub fn windows(_of: &Features, _to: &mut Windows) {}
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
     let chats: Arc<Chats> = Arc::default();

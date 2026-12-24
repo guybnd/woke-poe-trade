@@ -28,7 +28,7 @@ impl Place {
 }
 /// Whose Undo it is, when the app has it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Own { Scan, Strictness }
+pub enum Own { Scan, Strictness, /** A window of ours that was closed: its number in the settings. */ Window(i64) }
 pub enum Back { Icons(Undo, Option<Value>), Module(String), /** The page's own, by its number. */ Page(u64), App(Own) }
 
 pub struct Note {

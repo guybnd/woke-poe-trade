@@ -47,6 +47,7 @@ impl Overlay {
         woke_panel::item_tip::set_data_root(books.root.clone());
         if let Some((market, _)) = &self.market { market.prices.read_from(books.root.join("data")) }
         if let Some(set) = &books.set { self.say(format!("data: version {}", set.version)) }
+        self.windows.update(cx, |w, cx| w.use_data(Some(books.kit.data.clone()), cx));
         self.books = Some(books);
         self.apply_choices(cx);
         self.offer_build();
