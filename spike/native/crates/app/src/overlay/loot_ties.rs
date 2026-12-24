@@ -58,6 +58,7 @@ impl Overlay {
     }
     /// The settings changed: the filter's page, or the build in use.
     pub(super) fn loot_settings(&mut self, cx: &mut Context<Self>) {
+        self.offer_build();
         let Some(f) = self.filter.clone() else { return };
         let page = page_of(self.settings.borrow().widget("woke-loot-filter"), self.two());
         f.update(cx, |f, cx| f.page_settings(&page, cx));

@@ -21,6 +21,7 @@ mod unid;
 mod unid_art;
 mod edits;
 mod files;
+pub mod flash;
 mod gem_versions;
 mod group;
 mod header;
@@ -34,6 +35,7 @@ mod cluster;
 mod magic_menu;
 mod maps;
 mod menu;
+mod name_facts;
 mod nightmare_strip;
 mod no_answer;
 pub mod ninja;
@@ -50,6 +52,7 @@ mod saved_day;
 mod legacies;
 mod row;
 mod row_parts;
+pub mod ties;
 mod tier_tip;
 mod slider;
 mod valdo_strip;
@@ -72,7 +75,7 @@ use woke_price::*;
 
 use woke_ui::text_input::{Field, FieldEvent};
 
-pub use edits::Kit;
+pub use edits::{BuildGear, Kit};
 pub use frame::{Banner, Edge, Frame, LeagueAct};
 pub use odd::{Odd, UNSUPPORTED, View};
 pub use listings::Market;
@@ -150,6 +153,8 @@ pub struct Panel {
     menu: Option<menu::Menu>,
     menu_focus: FocusHandle,
     note: Option<SharedString>,
+    /// The note's Undo.
+    undo: Option<ties::Undo>,
     note_gone: Option<Task<()>>,
     /// Which level the one level chip shows, with both to pick from.
     level: Num,
@@ -213,13 +218,16 @@ pub struct Panel {
 impl EventEmitter<PanelEvent> for Panel {}
 
 impl Panel {
+    /// Scrolls to this part and flashes it, once it's there.
+    pub fn flash(&self, spot: &'static str, cx: &mut Context<Self>) { flash::start(spot, Some(self.scroll.clone())); cx.notify() }
+
     pub fn new(kit: Arc<Kit>, check: Check, title: String, cx: &mut Context<Self>) -> Panel {
         let frame = Frame::new(kit.data.is_poe2(), kit.kept());
         let mut panel = Panel {
             frame, shelf: None, log: Default::default(), listed: Default::default(), lists: false, unid: None, art: None, saved: None, tour: Default::default(), filter_chip: None,
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
-            menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
+            menu: None, menu_focus: cx.focus_handle(), note: None, undo: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
             drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), item_menu: None, magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: Default::default(), extras: Default::default(),
             worth: Default::default(), oils: Default::default(), tip_line: Default::default(), no_trade: vec![],
             web: Web::default(), signed_in_anyway: false, door_clock: None,

@@ -338,7 +338,8 @@ impl Panel {
         let letter = match n { Num::Red => Some(c(0xe0645c)), Num::Green => Some(c(0x7fc94f)), Num::Blue => Some(c(0x6f9cf0)), _ => None };
         let help: SharedString = if tiles { format!("{help}\nRight-click: {}", if shut { "Socket colour tiles" } else { "Socket colour tiles: show or hide" }).into() } else { help.into() };
         let max = f.max.is_some().then(|| self.box_of(NumberBox::Head(n, true), "\u{2026}", ink, window, cx).w(wide(f.max)));
-        Some(div().id(("num", n as usize)).group("num").flex().flex_none().items_center().gap(px(1.)).h(h).pl(px(if shut { 21. } else { 8. })).pr(px(2.))
+        let spot = match n { Num::Sockets => "socket-box", Num::Uses => "uses-box", Num::Links => "links-box", Num::ItemLevel | Num::RequiredLevel => "req-level", _ => "" };
+        Some(div().id(("num", n as usize)).relative().children(super::flash::mark(spot)).group("num").flex().flex_none().items_center().gap(px(1.)).h(h).pl(px(if shut { 21. } else { 8. })).pr(px(2.))
             .label(text).text_color(ink).bg(c(0x0f0b07)).border_1().rounded(px(2.)).shadow(vec![shadow(0., 1., 2., 0., c(0), true)])
             .border_color(if on { c(0xc8a25a) } else { c(0x3a2c18) })
             .when(f.suggested && !on, |d| d.border_dashed())

@@ -89,6 +89,8 @@ pub(crate) struct Table {
     hidden: usize,
     /// The room its rated mods take on a line.
     marks: f32,
+    /// A rare searched with none of its mods: these can't price it.
+    blank: bool,
     any_yours: bool,
     counts: bool,
     tags: bool,
@@ -204,7 +206,7 @@ fn joined(cells: &[Cell]) -> String {
 /// Words on hover for a cell without its own.
 fn told(id: &'static str, words: impl Into<SharedString>, cell: AnyElement) -> AnyElement {
     let words: SharedString = words.into();
-    div().id(id).tooltip(tip(words)).child(cell).into_any_element()
+    div().id(id).relative().tooltip(tip(words)).child(cell).children(super::flash::mark(if id == "head-listed" { "seller-hover" } else { "" })).into_any_element()
 }
 fn here_chip(range: String) -> gpui::Div {
     div().flex_none().ml(px(3.)).px(px(3.)).border_1().border_color(Rgba { a: 0.6, ..INFO }).num(XS).text_color(INFO).whitespace_nowrap().child(range)
@@ -421,12 +423,15 @@ impl Panel {
                 way: ways.of(x), row: row.clone(),
             });
         }
-        let warnings = found.signals.iter().filter(|s| s.kind != insight::SignalKind::Old).map(|s| s.text.clone()).collect();
+        let blank = self.is_blank();
+        // Listings found without a rare's mods say nothing about its price.
+        let judged = if blank { insight::build(&[], |_| 1, &worth, now) } else { found.clone() };
+        let warnings = if blank { vec!["No mods are ticked, so these listings can’t price this rare. Tick the mods that matter, then search.".into()] } else { judged.signals.iter().filter(|s| s.kind != insight::SignalKind::Old).map(|s| s.text.clone()).collect() };
         let mut table = Table {
             any_yours: lines.iter().any(|l| l.yours.is_some()), counts: lines.iter().any(|l| l.row.count > 1),
             all_stale: !lines.is_empty() && lines.iter().all(|l| l.row.band == AgeBand::Stale),
             columns: columns.to_vec(), view, listings, lines, fit, runes, warnings, tags, twice, loaded, hidden, marks, ways, keeps, in_coin, bulk_sellers,
-            all_shops: false,
+            all_shops: false, blank,
         };
         table.all_shops = table.lines.iter().all(|l| table.listings[l.row.members[0]].listing.has_fee);
         if self.used(&table) > self.frame.inner() { table.ways.tighten() }
@@ -448,10 +453,10 @@ impl Panel {
         }
         self.wind_clock(cx);
         if starts { self.count_down(cx) }
-        self.tell_mark(found.range.as_ref().map(|r| r.fair).filter(|_| settled), cx);
-        self.log_check(settled.then_some(&found), cx);
+        self.tell_mark(judged.range.as_ref().map(|r| r.fair).filter(|_| settled), cx);
+        self.log_check(settled.then_some(&judged), cx);
         if let Some(asks) = asks { self.tell_asks(asks, cx) }
-        self.tell_worth(settled.then_some(found));
+        self.tell_worth(settled.then_some(judged));
         cx.notify();
     }
 
@@ -642,9 +647,13 @@ impl Panel {
         let Some(l) = self.listings.as_ref() else { return };
         let live = stat_rows(self.stats(), self.data.is_poe2());
         let now = local::compare(Some(&l.asked.to_string()), &l.searched, &live, |changes| self.body_with(changes));
-        let recount = matches!(l.now, Results::Narrowed(_)) || matches!(now, Results::Narrowed(_));
+        let recount = l.table.blank != self.is_blank() || matches!(l.now, Results::Narrowed(_)) || matches!(now, Results::Narrowed(_));
         if let Some(l) = self.listings.as_mut() { l.now = now }
         if recount { self.recount(cx) }
+    }
+    fn is_blank(&self) -> bool {
+        let p = self.preset();
+        actions::scope::is_blank_rare(&self.item, &p.filters, &p.stats)
     }
     fn body_with(&self, changes: &[Change]) -> Option<String> {
         if changes.is_empty() { return self.body().map(|b| b.to_string()) }
@@ -945,6 +954,7 @@ impl Panel {
         let mut entry = Entry::new(&self.data, &market.client, &trade.league, info, !trade.merchant_only || trade.offline);
         entry.name = if t.name.is_empty() { t.base.clone() } else { t.name.clone() };
         entry.colour = match t.rarity { "UNIQUE" | "RELIC" => UNIQUE, "RARE" => RARE, "MAGIC" => MAGIC, _ => NORMAL };
+        entry.kind = None;
         if let Some(r) = read { (entry.text, entry.check) = (Some(text), Some(Box::new(r))) }
         self.item_menu = Some(ItemMenu { at, item: Some(entry), units: false });
         cx.notify();
@@ -1064,7 +1074,7 @@ impl MenuHost for Panel {
         match act {
             Act::Price => if let Some(check) = item.check { cx.emit(super::PanelEvent::Check(check)) },
             Act::Trade => self.open_link(&item.trade, cx),
-            _ => if let Some(words) = item_menu::copy_or_wiki(act, &item, cx) { self.say(words, cx) },
+            _ => if let Some((words, undo)) = item_menu::copy_or_wiki(act, &item, cx) { self.say_with(words, undo, cx) },
         }
     }
     fn show_in(&mut self, unit: woke_net::prices::units::PriceUnit, cx: &mut Context<Self>) { self.pick_unit(unit, cx) }

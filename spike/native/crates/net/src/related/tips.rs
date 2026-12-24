@@ -66,6 +66,12 @@ pub struct Poe2Unique {
     pub implicit: Vec<String>,
     pub explicit: Vec<String>,
     pub variants: Vec<Poe2Unique>,
+    /// Never a random drop, and where it comes from.
+    pub restricted: bool,
+    pub removed: bool,
+    #[serde(rename = "noDrop")]
+    pub no_drop: bool,
+    pub drop: Option<String>,
 }
 
 #[derive(Default)]

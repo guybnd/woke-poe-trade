@@ -158,7 +158,7 @@ pub(crate) fn bar_button(id: &'static str, sign: char, on: bool) -> gpui::Statef
 /// The window round `content`. `left` follows the pin in the title bar, `right` stands before the look menu,
 /// `foot` stays under what scrolls.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option<AnyElement>, right: Vec<AnyElement>, content: Div, foot: Option<AnyElement>, note: Option<SharedString>, window: &mut Window, cx: &mut Context<T>) -> Div {
+pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option<AnyElement>, right: Vec<AnyElement>, content: Div, foot: Option<AnyElement>, note: Option<AnyElement>, window: &mut Window, cx: &mut Context<T>) -> Div {
     let (pinned, league) = (this.pinned(), this.league());
     let banners = banner(this.frame(), cx);
     let allowance = allowance_bar(this.frame(), cx);

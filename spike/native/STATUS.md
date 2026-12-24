@@ -93,13 +93,13 @@ Ticket WOKEPOET-1148. The full list is `/home/guy/work/shrink-app-picks.md` on t
 
 ## Known gaps in the price check
 
-- Not built: the build fit chip (PC-1041), the look menu's Filters and Size, the Rows layout's fold headings, the PoE 2 Pause sync button.
+- Tooltips, not built: dragging one off to keep, compare or leave over the game (hold Alt keeps one in place and explains its keywords, defences and physical damage); a keyword's own card kept open with Alt + click; the mouse wheel's gem level on a PoE 2 gem; "You have N"; a unique's Foulborn and Vestigial versions, the cards that give it and its jewel's conquerors; a Viscera's effects; a keystone's picture.
+- Small, not built: the pulse of an unticked group that is open; "N waiting" in the trade allowance; the small card doesn't say what Watch did.
+- Not in today's app any more, so not here: the build fit chip, Filters in the look menu, the Rows layout's fold headings.
 - Your own checks saved by today's app don't carry over: the search is named in another way there. New ones are kept.
 - Left as they are, side by side in `pictures/price-check-final`: the item level tile stands at the top right, so a cluster jewel's title is cut at another place; "Add a mod" isn't slanted; the lit Pseudo tab is brighter; "By value" has a ≈; the table's headings stand a little to the side while it is empty.
-- Keep only's hint is cut off at the window's right edge: `panel/src/listings.rs`, needs to wrap.
 - PoE 2's "18%" chip shows no icon in offline pictures. Open: it may only be the missing picture.
 - Long names cut at a different width than today's.
-- The bulk table's online menu opens on click, not on hover.
 
 ## Found in today's app on the way
 

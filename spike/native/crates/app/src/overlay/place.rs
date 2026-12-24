@@ -23,7 +23,10 @@ pub(super) fn save<T: Serialize>(name: &str, what: &T) {
 /// What the window's frame takes of its width.
 const SIDES: f64 = 22.;
 const FILE: &str = "window.json";
-pub(super) fn saved_place() -> Option<Position> { load::<Option<Position>>(FILE).flatten() }
+/// Never placed here: where today's app has it (`wokeWindow` in the settings).
+pub(super) fn saved_place(todays: &serde_json::Value) -> Option<Position> {
+    load::<Option<Position>>(FILE).unwrap_or_else(|| serde_json::from_value(todays.clone()).ok())
+}
 
 impl Overlay {
     pub(super) fn screen(&self) -> Screen { Screen { w: (self.rect.w as f32 / self.scale) as f64, h: (self.rect.h as f32 / self.scale) as f64 } }

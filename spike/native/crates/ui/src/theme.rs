@@ -124,6 +124,8 @@ pub fn icon(code: char, size: Pixels) -> Div {
 pub fn tick_box(on: bool, size: Pixels) -> Div {
     if on { icon('\u{f14a}', size) } else { sign('\u{f0c8}', size, OUTLINE_ICONS, FontWeight::NORMAL) }
 }
+/// The same sign's outline, for the few the free font has.
+pub fn outline_icon(code: char, size: Pixels) -> Div { sign(code, size, OUTLINE_ICONS, FontWeight::NORMAL) }
 fn sign(code: char, size: Pixels, family: &'static str, weight: FontWeight) -> Div {
     gpui::div().flex_none().font_family(family).font_weight(weight).text_size(size).line_height(size).child(code.to_string())
 }

@@ -52,10 +52,10 @@ fn compare(game: Game, name: &str) {
             };
             let counts = ix.counts(q, &gear);
             check("counts", json!([counts, counts.iter().sum::<usize>()]), &json!([a["counts"], a["total"]]));
-            check("all", seen(ix, &data, &item, &gear, &ix.search(q, None, &gear)), &a["all"]);
+            check("all", seen(ix, &data, &item, &gear, &ix.search(q, None, &gear, &[])), &a["all"]);
             if let Some(k) = a["kind"].as_str() {
                 let kind = KINDS.iter().map(|k| k.0).find(|x| format!("{x:?}").to_lowercase() == k).unwrap();
-                check(k, seen(ix, &data, &item, &gear, &ix.search(q, Some(kind), &gear)), &a["one"]);
+                check(k, seen(ix, &data, &item, &gear, &ix.search(q, Some(kind), &gear, &[])), &a["one"]);
             }
         }
     }

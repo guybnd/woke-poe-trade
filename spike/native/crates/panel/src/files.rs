@@ -25,12 +25,14 @@ pub(crate) struct Poe2Texts { pub gems: HashMap<String, GemText>, pub stackables
 
 pub(crate) struct Lazy<T: 'static> { path: &'static str, read: OnceLock<Option<T>> }
 impl<T: DeserializeOwned + Send + Sync> Lazy<T> {
-    const fn of(path: &'static str) -> Lazy<T> { Lazy { path, read: OnceLock::new() } }
+    pub(crate) const fn of(path: &'static str) -> Lazy<T> { Lazy { path, read: OnceLock::new() } }
     pub fn get(&self) -> Option<&T> { self.read.get()?.as_ref() }
+    /// Reads it here if it wasn't: off the window's thread.
+    pub fn read(&self) -> Option<&T> { self.read.get_or_init(|| serde_json::from_str(&data_file(self.path)?).ok()).as_ref() }
     /// Reads it if it wasn't, and calls `then` once it's there.
     pub fn want<E: 'static>(&'static self, cx: &mut Context<E>, then: impl FnOnce(&mut E, &mut Context<E>) + 'static) {
         if self.read.get().is_some() { return then_now(cx, then) }
-        let done = cx.background_spawn(async move { self.read.get_or_init(|| serde_json::from_str(&data_file(self.path)?).ok()); });
+        let done = cx.background_spawn(async move { self.read(); });
         cx.spawn(async move |this, cx| {
             done.await;
             let _ = this.update(cx, |this, cx| { then(this, cx); cx.notify() });
