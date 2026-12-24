@@ -58,7 +58,8 @@ use std::cell::Cell;
 use std::sync::atomic::Ordering::Relaxed;
 use std::rc::Rc;
 use woke_price::actions::Tiers;
-use woke_price::filters::{Check, Options, create_presets};
+use woke_choices::Choices;
+use woke_price::filters::{Check, create_presets};
 use woke_price::tables::Tables;
 
 /// Prices come in parts: a saved filter is rewritten once they've settled.
@@ -139,10 +140,12 @@ impl Books {
         self.check_item(item, league)
     }
     /// The same for an item made from its name.
-    pub fn check_item(&self, item: ParsedItem, league: &str) -> Result<Check, String> {
-        let mut presets = create_presets(&self.kit.data, &self.kit.tables, &item, &Options::new(league)).map_err(|e| e.to_string())?;
+    pub fn check_item(&self, item: ParsedItem, league: &str) -> Result<Check, String> { self.check_in(Arc::new(item), league, None) }
+    /// `last`: the currency a check of the same item had, which it keeps, "any" too.
+    fn check_in(&self, item: Arc<ParsedItem>, league: &str, last: Option<Option<String>>) -> Result<Check, String> {
+        let mut presets = create_presets(&self.kit.data, &self.kit.tables, &item, &self.kit.player().options(league, last)).map_err(|e| e.to_string())?;
         for p in presets.presets.iter_mut().filter(|p| p.id != "filters.preset_bulk") { self.kit.choices.apply(&mut p.stats) }
-        Ok(Check { item: Arc::new(item), presets })
+        Ok(Check { item, presets })
     }
 }
 
@@ -333,9 +336,17 @@ impl Overlay {
         self.web.update(cx, |w, _| w.settings = now);
         if !self.titled { platform::send(Cmd::Titles(titles(&s.value, &prefs))) }
     }
+    /// What the Price check page says, for the next checks and the trade client.
+    fn apply_choices(&self) {
+        let c = Choices::read(&self.settings.borrow().value, self.game == Game::Poe2);
+        if let Some((m, _)) = &self.market { m.client.set_options(ClientOptions { api_latency_seconds: c.latency, account_name: c.account.clone(), ..m.client.options() }) }
+        if let Some(b) = &self.books { b.kit.set_player(c) }
+    }
     /// The hotkeys and what else the game side needs, from the settings as they are now.
-    fn apply_settings(&self, cx: &mut Context<Self>) {
+    fn apply_settings(&mut self, cx: &mut Context<Self>) {
         self.apply_prefs(cx);
+        self.apply_choices();
+        self.follow_league(cx);
         let s = self.settings.borrow();
         let on = |k: &str| s.value[k] == true;
         woke_panel::set_moving(s.value["animations"] != false);
@@ -533,7 +544,7 @@ impl Overlay {
         cx.spawn(async move |this, cx| {
             let books = books.await;
             let warm = this.update(cx, |this, cx| match books {
-                Ok(b) => { this.books = Some(b); this.warm(game, cx) }
+                Ok(b) => { this.books = Some(b); this.apply_choices(); this.warm(game, cx) }
                 Err(e) => { this.say(format!("data: {e}")); false }
             });
             if !warm.unwrap_or(false) { return }
@@ -567,6 +578,7 @@ impl Overlay {
         self.host.play(game, Some(market.client.clone()));
         self.clusters = Some(Clusters::new(&market.client, move || { let _ = clusters.unbounded_send(()); }));
         self.market = Some((market.clone(), sources));
+        self.apply_choices();
         cx.spawn(async move |this, cx| while heard.next().await.is_some() {
             while heard.try_recv().is_ok() {}
             let told = this.update(cx, |this: &mut Overlay, cx| {
@@ -817,7 +829,8 @@ impl Overlay {
         };
         let Some(books) = self.books.clone() else { return };
         match books.check_item(item.clone(), &self.league) {
-            Ok(check) => self.open_window(Ok(check), at, true, true, Instant::now(), Duration::ZERO, window, cx),
+            // A click asks for listings, unless Settings says no check searches by itself.
+            Ok(check) => { let live = books.kit.player().auto_search_locked; self.open_window(Ok(check), at, true, live, Instant::now(), Duration::ZERO, window, cx) }
             Err(e) => self.say(format!("not priced: {e}")),
         }
     }
@@ -825,7 +838,7 @@ impl Overlay {
     /// Whether poe.ninja's price beside the mouse is the whole answer.
     fn instant(&self, books: &Books, check: &Check) -> Option<About> {
         let about = self.about(books, &check.item)?;
-        if is_retired(&check.item, &about.data, &self.league) { return None }
+        if !books.kit.player().ninja_card || is_retired(&check.item, &about.data, &self.league) { return None }
         if !InstantCard::answers(&about) { return None }
         // A card nobody prices yet still says what its set gives.
         let card = check.item.info.namespace == Namespace::DivinationCard && !about.market.prices.book().is_empty();
@@ -901,13 +914,20 @@ impl Overlay {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn open_window(&mut self, made: Result<Check, String>, at: (i32, i32), focus: bool, live: bool, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
+    fn open_window(&mut self, mut made: Result<Check, String>, at: (i32, i32), focus: bool, live: bool, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
+        // The same item again while its check is up.
+        if let (Ok(c), Some(books), Some(Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), fade: Some(_), .. })) = (&mut made, &self.books, &self.open) {
+            let (was, now) = (p.read(cx).item().info.clone(), &c.item.info);
+            let last = p.read(cx).currency();
+            if was.namespace == now.namespace && was.ref_name == now.ref_name && last != c.presets.presets.first().and_then(|p| p.filters.trade.currency.clone())
+                && let Ok(again) = books.check_in(c.item.clone(), &self.league, Some(last)) { *c = again }
+        }
         self.item = made.as_ref().ok().map(|c| c.item.clone());
         // A new check: the last one's trade page goes.
         self.web.update(cx, |w, _| w.close_trade());
         // On the item's side of the screen, beside the game's own panel.
         let right = at.0 > self.rect.x + self.rect.w / 2;
-        let Some(checked) = self.make(made, Some(live), right, at, cx) else { return };
+        let Some(checked) = self.make(made, Some(live), focus, right, at, cx) else { return };
         if let View::Check(p) = &checked.view { let p = p.clone(); self.judge(&p, window, cx) }
         if let View::Check(p) = &checked.view && self.count_check() { p.update(cx, |p, _| p.start_tour()) }
         let events = self.hear(&checked, window, cx);
@@ -923,8 +943,8 @@ impl Overlay {
     }
 
     /// The window with the list beside it, for an item that could be read.
-    fn make(&self, made: Result<Check, String>, live: Option<bool>, right: bool, at: (i32, i32), cx: &mut Context<Self>) -> Option<Checked> {
-        let view = self.make_view(made, live, cx)?;
+    fn make(&self, made: Result<Check, String>, live: Option<bool>, stays: bool, right: bool, at: (i32, i32), cx: &mut Context<Self>) -> Option<Checked> {
+        let view = self.make_view(made, live, stays, cx)?;
         let side = self.side_of(&view, cx);
         Some(Checked { view, side, right, at })
     }
@@ -966,7 +986,8 @@ impl Overlay {
     }
 
     /// The window for the item in `self.text`. `live`: searches at once; none: not even by itself.
-    fn make_view(&self, made: Result<Check, String>, live: Option<bool>, cx: &mut Context<Self>) -> Option<View> {
+    /// `stays`: opened to be used, not only while the key is held.
+    fn make_view(&self, made: Result<Check, String>, live: Option<bool>, stays: bool, cx: &mut Context<Self>) -> Option<View> {
         let kit = self.books.as_ref()?.kit.clone();
         let (league, market, pinned) = (self.league.clone(), self.market.clone(), self.pinned);
         let web = self.web.read(cx).for_panel();
@@ -986,6 +1007,7 @@ impl Overlay {
             let mut panel = Panel::new(kit, check, league, cx).with_web(web).with_unid(cx);
             if let Some((m, s)) = market { panel = panel.with_market(m).with_prices(s, cx) }
             panel.set_pinned(pinned, cx);
+            panel.stays_open(stays);
             match live { Some(true) => panel.search(false, false, cx), Some(false) => panel.begin(cx), None => {} }
             panel
         })))

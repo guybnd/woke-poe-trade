@@ -8,6 +8,7 @@ use gpui::{AnyElement, Context, FontWeight, Rgba, SharedString, Window, div, lin
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use woke_choices::Seller;
 use woke_core::parser::meta::ItemCategory;
 use woke_net::Client;
 use woke_net::client::Search;
@@ -100,6 +101,8 @@ struct Table {
     bulk_sellers: usize,
 }
 
+/// The least room for a seller's name, when Settings has it on every line.
+const SELLER: f32 = 92.;
 /// "20% keep" on a beast.
 const KEEP: f32 = 66.;
 /// The least room a line's rated mods get. They shrink to what the other columns leave; a tooltip has each whole.
@@ -330,7 +333,7 @@ impl Panel {
         let tags = listings.iter().any(|g| g.listing.corrupted == Some(true) || found.dropped.contains_key(&g.listing.id));
         let twice = listings.iter().any(|g| g.listing.corrupted == Some(true) && g.listing.twice_corrupted);
         let (gem, level, quality, stack) = (self.is_gem(), self.shows_level(), self.shows_quality(), self.item.stack_size.is_some());
-        let mut width = 200.;
+        let mut width = 200. + if self.seller == Seller::No { 0. } else { SELLER as f64 };
         for on in [stack, level, gem, quality, self.six_sockets()] { if on { width += NUMBER as f64 } }
         if runes > 0 { width += 16. + 18. * runes as f64 }
         if tags { width += 60. }
@@ -654,7 +657,7 @@ impl Panel {
     fn used(&self, t: &Table) -> f32 {
         let numbers = [self.item.stack_size.is_some(), self.shows_level(), self.is_gem(), self.shows_quality(), self.six_sockets()].into_iter().filter(|on| *on).count();
         Self::price_width(t) + Self::count_width(t) + NUMBER * numbers as f32 + if t.runes > 0 { 16. + 18. * t.runes as f32 } else { 0. } + t.columns[..t.fit].iter().map(stat_width).sum::<f32>()
-            + if t.columns.len() > t.fit { 22. } else { 0. } + 56.
+            + if t.columns.len() > t.fit { 22. } else { 0. } + 56. + if self.seller == Seller::No { 0. } else { SELLER }
     }
     fn price_width(t: &Table) -> f32 { 98. + if t.any_yours { 79. } else { 0. } }
     fn count_width(t: &Table) -> f32 { 21. + t.ways.width(t.counts) + if t.tags { 62. } else { 0. } + if t.twice { 40. } else { 0. } + if t.keeps > 0 { KEEP } else { 0. } + t.marks }
@@ -672,7 +675,7 @@ impl Panel {
         }
         if t.runes > 0 { d = d.child(slot(16. + 18. * t.runes as f32, number("runes"))) }
         d.children(stats.into_iter().zip(&t.columns).map(|(s, c)| slot(stat_width(c), s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(px(22.))))
-            .child(div().flex_1().min_w(px(54.)).h_full().flex().items_center().justify_end().child(last))
+            .child(div().flex_1().min_w(px(if self.seller == Seller::No { 54. } else { 54. + SELLER })).h_full().flex().items_center().justify_end().child(last))
     }
 
     fn head(&self, t: &Table) -> AnyElement {
@@ -684,7 +687,7 @@ impl Panel {
         let hidden = t.columns.len() - t.fit;
         div().relative().child(self.cells(t, right(word("Price")), div().into_any_element(), |w| right(word(match w {
             "stack" => "Stock", "level" => "iLvl", "gem" => "Level", "quality" => "Q", "runes" => "Runes", _ => "Sockets",
-        })), stats, div().px(px(8.)).child(word("Listed")).into_any_element()).h(px(21.)).border_b_1().border_color(LINE_STRONG))
+        })), stats, div().when(self.seller != Seller::No, |d| d.w_full().flex().justify_between().child(div().pl(px(8.)).child(word("Seller")))).child(div().px(px(8.)).child(word("Listed"))).into_any_element()).h(px(21.)).border_b_1().border_color(LINE_STRONG))
             .when(hidden > 0, |d| {
                 let titles = t.columns[t.fit..].iter().map(|c| c.title.as_str()).collect::<Vec<_>>().join("\n");
                 d.child(div().id("more-stats").absolute().top(px(3.)).right(px(58.)).num(XS).text_color(ACCENT).tooltip(tip(titles)).flex().child(format!("+{hidden}"))
@@ -750,11 +753,18 @@ impl Panel {
         let status = match line.row.status { AccountStatus::Online => c(0x4ade80), AccountStatus::Afk => c(0xfb923c), _ => c(0xf87171) };
         let lit = l.lit.as_ref().is_some_and(|s| *s == x.account_name);
         let last = div().h_full().flex().items_center().gap(px(5.)).px(px(8.)).num(SM).text_color(age).whitespace_nowrap()
-            .when(lit && line.seller.is_some(), |d| d.child(div().text_color(line.seller.map_or(LOWER, |s| s.0)).child(x.account_name.split('#').next().unwrap_or("").to_string())))
-            .when(x.is_mine, |d| d.child(div().px(px(4.)).bg(ACCENT_SOFT).text_color(ACCENT).text_size(XS).child("You")))
+            .when(lit && line.seller.is_some() && self.seller == Seller::No, |d| d.child(div().text_color(line.seller.map_or(LOWER, |s| s.0)).child(x.account_name.split('#').next().unwrap_or("").to_string())))
+            .when(x.is_mine && self.seller == Seller::No, |d| d.child(div().px(px(4.)).bg(ACCENT_SOFT).text_color(ACCENT).text_size(XS).child("You")))
             .child(div().size(px(6.)).rounded_full().bg(status))
             .children(line.seller.map(|(tone, n)| div().text_color(tone).child(format!("×{n}"))))
             .child(if line.row.age_text.is_empty() { x.relative_date.clone() } else { line.row.age_text.clone() });
+        // Settings: a name on every line. Your own says "You".
+        let last = match self.seller {
+            Seller::No => last,
+            by => div().w_full().h_full().flex().items_center().child(div().flex_1().min_w_0().pl(px(8.)).num(SM).truncate().map(|d| if x.is_mine {
+                d.text_color(ACCENT).child("You")
+            } else { d.text_color(DIM).child(if by == Seller::Character { x.ign.clone() } else { x.account_name.clone() }) })).child(last.flex_none()),
+        };
         let name = x.account_name.clone();
         let fade = if line.row.dropped.is_some() { 0.4 } else if line.row.band == AgeBand::Stale && !t.all_stale { 0.5 } else { 1. };
         self.cells(t, price.into_any_element(), second.into_any_element(), |w| match w {
@@ -938,7 +948,8 @@ impl Panel {
     pub fn searches_itself(&self) -> bool {
         use ItemCategory::*;
         let item = &self.item;
-        if item.category == Some(Map) { return false }
+        let player = self.kit.player();
+        if !(if self.stays { player.auto_search_locked } else { player.auto_search }) || item.category == Some(Map) { return false }
         let bulk = self.presets.active == "filters.preset_bulk";
         let by_name = item.rarity == Some(woke_core::parser::item::ItemRarity::Unique) || bulk || item.map_completion_reward.is_some()
             || matches!(item.category, Some(HeistContract | HeistBlueprint | SanctumRelic | Charm | Idol | Viscera))
@@ -949,7 +960,7 @@ impl Panel {
         use woke_net::prices::lookup::*;
         let fixed = is_fixed_price(item, poe2) || is_unid_unique_jewel(item) || is_unid_variable_unique(item, poe2) || is_poe2_unid_unique(item, poe2);
         let chaos = self.market.as_ref().and_then(|m| m.prices.book().for_item(item)).map(|f| f.row.chaos);
-        !hold_search(true, false, bulk, fixed, chaos)
+        !hold_search(player.ninja_first, false, bulk, fixed, chaos)
     }
     /// The listings are in, or the search ended another way.
     pub fn settled(&self) -> bool {

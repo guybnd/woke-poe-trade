@@ -8,6 +8,7 @@ publish = false
 woke-core = { path = "../core" }
 woke-price = { path = "../price" }
 woke-net = { path = "../net" }
+woke-choices = { path = "../choices" }
 futures = "0.3"
 serde = { workspace = true }
 serde_json = { workspace = true }
