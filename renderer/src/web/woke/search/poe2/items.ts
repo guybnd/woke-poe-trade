@@ -7,7 +7,7 @@ import { ITEMS_ITERATOR, ITEM_BY_REF } from '@/assets/data'
 import type { BaseType } from '@/assets/data'
 import { canPriceCheck } from '@/web/woke/ui/tooltip/item-price-check'
 import { refForNamespace } from '@/web/woke/ui/tooltip/item-menu-logic'
-import { loadPoe2BaseDrops, loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
+import { loadPoe2BaseDrops, loadPoe2BaseReqs, loadPoe2ItemText, loadPoe2Uniques } from '@/assets/data/poe2/wiki'
 import { loadPoe2ModTiers } from '@/assets/data/poe2/mod-tiers'
 import { usePoeninja } from '@/web/background/Prices'
 import { withoutRunicBases } from '@/web/woke/shared/price-row'
@@ -66,17 +66,22 @@ function askForTiers () {
     .catch(e => { console.warn('[search] PoE 2 mod tiers', e) })
 }
 
-// Gear bases' drop levels (scripts/build-poe2-base-drops.mjs). Tried again a
+// Gear bases' drop levels and implicits (scripts/build-poe2-base-drops.mjs). Tried again a
 // minute after a failed load.
 const dropLevel = shallowRef<Poe2Deps['dropLevel'] | null>(null)
+const implicits = shallowRef<Poe2Deps['implicits'] | null>(null)
 let dropsAskedAt = 0
-onSharedDataChange(() => { dropLevel.value = null; dropsAskedAt = 0 })
+onSharedDataChange(() => { dropLevel.value = null; implicits.value = null; dropsAskedAt = 0 })
 function askForDrops () {
   if (dropLevel.value || Date.now() - dropsAskedAt < 60_000) return
   const mine = dropsAskedAt = Date.now()
   // The same load as the base tooltip's (wiki.ts), so the file is fetched once.
-  loadPoe2BaseDrops()
-    .then(drops => { if (dropsAskedAt === mine) dropLevel.value = drops })
+  Promise.all([loadPoe2BaseDrops(), loadPoe2BaseReqs()])
+    .then(([drops, reqs]) => {
+      if (dropsAskedAt !== mine) return
+      dropLevel.value = drops
+      implicits.value = reqs.implicits
+    })
     .catch(e => { console.warn('[search] PoE 2 base drop levels', e) })
 }
 
@@ -151,6 +156,7 @@ function makeLookup (): Lookup {
     wiki: wiki.value ?? undefined,
     baseMods: baseMods.value ?? undefined,
     dropLevel: dropLevel.value ?? undefined,
+    implicits: implicits.value ?? undefined,
     gemLevels: gemLevels.value ?? undefined,
     tradeUrl: (query) => {
       if (!league) return null
