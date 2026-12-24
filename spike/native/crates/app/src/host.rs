@@ -32,7 +32,7 @@ const SETUP: (i32, i32) = (820, 600);
 /// For the overlay, from any thread.
 pub enum Word {
     /// The settings changed somewhere else: the setup window.
-    Settings(Arc<Value>),
+    Settings,
     /// The app starts again, or ends.
     Restart,
     Quit,
@@ -92,6 +92,8 @@ pub struct Host {
     mouths: Arc<Mouths>,
     tell: UnboundedSender<Word>,
     playing: Mutex<Playing>,
+    /// The settings as the overlay holds them: what it last took or saved.
+    had: Mutex<Arc<Value>>,
     /// Where the marks of a scan are over the game: the same for each game played.
     pub marks: Arc<woke_screen::marks::Marks>,
     /// The setup window, while it's open.
@@ -225,9 +227,9 @@ impl Host {
         let setup = Setup::new(&paths::kept(), Arc::new(Ours { host: own.clone(), tell: tell.clone() }), events);
         let ui = std::thread::current().id();
         let to = tell.clone();
-        setup.on_settings(move |now| {
+        setup.on_settings(move |_| {
             // The overlay's own save: it knows.
-            if std::thread::current().id() != ui { let _ = to.unbounded_send(Word::Settings(now.clone())); }
+            if std::thread::current().id() != ui { let _ = to.unbounded_send(Word::Settings); }
         });
         let to = tell.clone();
         setup.on_prefs(move |p| { updates::set_auto(p.auto_update); updates::set_while_playing(p.update_while_playing); let _ = to.unbounded_send(Word::Prefs); });
@@ -245,7 +247,7 @@ impl Host {
         let read = setup.clone();
         let switches = move || { read.wait_for_prefs(); let p = read.prefs(); (p.auto_update, p.update_while_playing) };
         updates::start((prefs.auto_update, prefs.update_while_playing), switches, move |name, payload| open.say(&woke_pages::event(name, payload)), tell.clone());
-        let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), window: Mutex::default(), offline, ui });
+        let host = Arc::new(Host { had: Mutex::new(setup.settings()), setup, mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), window: Mutex::default(), offline, ui });
         let _ = own.set(Arc::downgrade(&host));
         host
     }
@@ -254,10 +256,18 @@ impl Host {
     /// Never waits for the disk. The page was told already.
     pub fn save(&self, now: &Value) {
         debug_assert_eq!(std::thread::current().id(), self.ui);
-        self.setup.save(&now.to_string(), false, true);
+        // `had` stays what the overlay holds: the rest reaches it with `Word::Settings`.
+        let had = std::mem::replace(&mut *lock(&self.had), Arc::new(now.clone()));
+        let saved = self.setup.save_over(&had, now);
         // The setup window holds a copy of its own.
-        if let Some(m) = &*lock(&self.mouths.setup) { m.say(woke_pages::tell::changed(&now.to_string())) }
-        self.mouths.tabs.changed(now);
+        if let Some(m) = &*lock(&self.mouths.setup) { m.say(woke_pages::tell::changed(&saved.to_string())) }
+        self.mouths.tabs.changed(&saved);
+    }
+    /// The settings as they are now, for the overlay to hold.
+    pub fn take_settings(&self) -> Arc<Value> {
+        let now = self.setup.settings();
+        *lock(&self.had) = now.clone();
+        now
     }
     pub(crate) fn tabs(&self) -> &Tabs { &self.mouths.tabs }
     pub(crate) fn tell(&self, word: Word) { let _ = self.tell.unbounded_send(word); }

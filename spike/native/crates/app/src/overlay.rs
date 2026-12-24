@@ -664,8 +664,10 @@ impl Overlay {
     /// News from the settings' keeper.
     fn told(&mut self, word: Word, cx: &mut Context<Self>) {
         match word {
-            Word::Settings(new) => {
+            Word::Settings => {
                 {
+                    // The newest: the overlay may have saved since this was sent.
+                    let new = self.host.take_settings();
                     let mut s = self.settings.borrow_mut();
                     // The setup window doesn't know which windows are open here.
                     let open: Vec<i64> = s.widgets().iter().filter(|w| w["wmWants"] == "show").filter_map(|w| w["wmId"].as_i64()).collect();
@@ -1848,7 +1850,7 @@ fn titles(settings: &serde_json::Value, prefs: &woke_setup::AppPrefs) -> Vec<Str
 fn settings_game(game: Game) -> woke_settings::Game { if game == Game::Poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 } }
 /// One file for both games, as today's.
 fn open_settings(host: &Host, game: Game) -> Settings {
-    let mut s = Settings::new(settings_game(game), (*host.setup.settings()).clone());
+    let mut s = Settings::new(settings_game(game), (*host.take_settings()).clone());
     s.reader = host.reader();
     s.migrate_dock();
     // Windows start shut: which are open is this run's own.

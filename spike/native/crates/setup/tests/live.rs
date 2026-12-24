@@ -78,6 +78,25 @@ fn a_change_of_games_reads_the_other_games_file() {
     let _ = std::fs::remove_dir_all(kept);
 }
 
+/// The overlay saves the settings it holds while the setup window has just saved its own.
+#[test]
+fn a_save_from_an_older_copy_keeps_what_was_saved_since() {
+    let kept = folder("over");
+    let (a, _) = app(&kept);
+    let all = |league: &str, size: u32| json!({ "widgets": [], "leagueId": league, "fontSize": size });
+    a.save(&all("Standard", 16).to_string(), false, true);
+    let had = a.settings();
+    a.save(&all("Mirage", 16).to_string(), false, true);
+    assert_eq!(*a.save_over(&had, &all("Standard", 20)), all("Mirage", 20));
+    assert_eq!(*a.settings(), all("Mirage", 20));
+    // It still holds the old league when it saves again.
+    a.save_over(&all("Standard", 20), &all("Standard", 22));
+    assert_eq!(*a.settings(), all("Mirage", 22));
+    // Nobody else saved: as it is.
+    a.save_over(&all("Mirage", 22), &all("Keepers", 16));
+    assert_eq!(*a.settings(), all("Keepers", 16));
+}
+
 #[test]
 fn a_change_reaches_everyone_at_once() {
     let kept = folder("live");

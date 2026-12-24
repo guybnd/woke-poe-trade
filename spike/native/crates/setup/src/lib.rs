@@ -147,7 +147,9 @@ impl Setup {
     /// New settings from a page (`CLIENT->MAIN::save-config`) or from a native
     /// window. Never waits for the disk. `quiet`: the pages aren't told.
     pub fn save(&self, contents: &str, temporary: bool, quiet: bool) {
+        let one = self.changing.lock().unwrap();
         self.store.save(contents, temporary);
+        drop(one);
         self.saved_now(contents, quiet);
     }
     /// The same from a page that may not be allowed to turn "Log keys" on: that one setting
@@ -165,6 +167,18 @@ impl Setup {
         }
         self.save(contents, temporary, quiet);
         None
+    }
+    /// All of `mine`, quietly, from who had them as `had`: what another window saved since
+    /// stays. What was saved.
+    pub fn save_over(&self, had: &Value, mine: &Value) -> Arc<Value> {
+        let one = self.changing.lock().unwrap();
+        let now = self.settings();
+        let both = if *now == *had { mine.clone() } else { woke_settings::merge::merge(had, mine, &now) };
+        let contents = both.to_string();
+        self.store.save(&contents, false);
+        drop(one);
+        self.saved_now(&contents, true);
+        Arc::new(both)
     }
     fn saved_now(&self, contents: &str, quiet: bool) {
         if let Some(now) = self.store.now() {
