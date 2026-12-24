@@ -6,7 +6,7 @@
       <span>Hotkey: read every essence on screen once</span>
       <w-hotkey-cell v-model="onceHotkey" />
     </div>
-    <WToggle v-model="autoInMaps">Start in maps: scan by itself in every map, stop in town and hideout. Uses about 430 MB more memory while in maps.</WToggle>
+    <WToggle v-model="autoInMaps">Start in maps: scan by itself in every map, stop in town and hideout. Uses about {{ memory }} MB more memory while in maps.</WToggle>
     <WToggle v-model="iconWhenOff">In maps, show the dock icon while the scan is off (click it to start)</WToggle>
     <div>
       <div class="mb-1">Corrupt when the monolith holds any of these</div>
@@ -38,6 +38,7 @@ import { WChip, WInfo } from '../ui'
 import { configProp, configModelValue } from '@/web/settings/utils'
 import { ESSENCE_TYPES, MEDS } from './essences'
 import type { EssenceScanWidget } from './widget'
+import { inNativeApp } from '../shared/native'
 
 export default defineComponent({
   name: 'Essence scan',
@@ -46,6 +47,8 @@ export default defineComponent({
   setup (props) {
     const flagTypes = configModelValue(() => props.configWidget, 'flagTypes')
     return {
+      // What the reader takes: today's app's own figure, and the native one measured.
+      memory: inNativeApp() ? 40 : 430,
       MEDS,
       types: ESSENCE_TYPES,
       hotkey: configModelValue(() => props.configWidget, 'hotkey'),

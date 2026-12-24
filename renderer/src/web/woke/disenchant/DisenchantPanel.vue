@@ -96,6 +96,7 @@ import { dustUniques } from './data'
 import { FEW_LISTINGS, countsFor, recountTooSoon, listingsError, listingsLoading, loadListingCounts } from './listings'
 import { initDisenchant, tradeLink } from './widget'
 import type { DisenchantWidget } from './widget'
+import { fillTool } from '../shared/fill-defaults'
 
 const props = defineProps<{
   config: DisenchantWidget
@@ -103,13 +104,12 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Disenchant'
-  props.config.anchor = popupAnchor()
-  initDisenchant(props.config)
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Disenchant'
+  w.anchor = popupAnchor()
+  initDisenchant(w)
+})) wm.show(props.config.wmId)
 props.config.bought ??= {}
 
 const PAGE = 60

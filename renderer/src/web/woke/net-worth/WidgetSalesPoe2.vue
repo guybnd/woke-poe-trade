@@ -92,6 +92,7 @@ import { WBanner, WButton, WEmpty, WPanel, WTabs } from '../ui'
 import WSegmented from '../ui/WSegmented.vue'
 import { agoPhrase, nowMinute } from '../ui/format'
 import { hostRequest } from '../shared/host'
+import { fillTool } from '../shared/fill-defaults'
 import { exaltChaos } from '../ui/small-unit'
 import Coin from './Coin.vue'
 import { useMoney } from './money'
@@ -116,14 +117,13 @@ import type { NetWorthWidget } from './widget'
 const props = defineProps<{ config: NetWorthWidget }>()
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Net worth'
-  props.config.anchor = popupAnchor()
-  props.config.hotkey = null
-  props.config.dockIcon = true
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Net worth'
+  w.anchor = popupAnchor()
+  w.hotkey = null
+  w.dockIcon = true
+})) wm.show(props.config.wmId)
 hideWhilePlaying(props.config)
 
 // 'c' is the small unit, as saved before exalts: in PoE 2 it reads in exalts.

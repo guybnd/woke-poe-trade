@@ -153,6 +153,7 @@ import type { LabGemsWidget } from './widget'
 import { gemIcon } from './icons'
 import DockItem from '../dock/DockItem.vue'
 import { useZone } from '../shared/zone'
+import { fillTool } from '../shared/fill-defaults'
 import { moduleIcon } from '../ui/game-icons'
 // The header shows the module's own art, the same as the dock and tab bar.
 const panelIcon = moduleIcon('lab-gems').art ?? 'lab'
@@ -163,17 +164,16 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Lab gems'
-  props.config.anchor = popupAnchor()
-  props.config.view = 'color'
-  props.config.gemState = '20/20'
-  props.config.specificMode = 'random'
-  props.config.topN = 5
-  props.config.minProfit = 0
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Lab gems'
+  w.anchor = popupAnchor()
+  w.view = 'color'
+  w.gemState = '20/20'
+  w.specificMode = 'random'
+  w.topN = 5
+  w.minProfit = 0
+})) wm.show(props.config.wmId)
 
 const zone = useZone()
 const inLab = computed(() => zone.kind === 'lab')
