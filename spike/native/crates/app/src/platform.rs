@@ -681,16 +681,10 @@ mod catcher {
         let Some((m, w, l)) = next.map(|(m, w, l)| (m, WPARAM(w), LPARAM(l))) else { return LRESULT(0) };
         if m == WM_MOUSELEAVE { return then(m, w, l) }
         unsafe {
-            // Windows tells a thread of Shift and its like only along with real input.
-            let mut was = [0u8; 256];
-            let told = GetForegroundWindow() != h && GetKeyboardState(&mut was).is_ok();
-            if told {
-                let mut now = was;
-                for k in [VK_SHIFT, VK_CONTROL, VK_MENU] { now[k.0 as usize] = if GetAsyncKeyState(k.0 as i32) < 0 { 0x80 } else { 0 } }
-                let _ = SetKeyboardState(&now);
-            }
-            let done = then(m, w, l);
-            if told { let _ = SetKeyboardState(&was); }
+            // Windows tells a thread of Shift and its like only along with real input. That record of the keys is
+            // only read around here, never written: a Space that closed the overlay and was let go in the game
+            // would stay down in it, and the next Shift + Space would count as one held.
+            let done = if GetForegroundWindow() == h { then(m, w, l) } else { gpui_platform_windows::with_keys_as_held(|| then(m, w, l)) };
             // The toolkit takes the mouse for a drag. The catcher has it.
             if GetCapture() == h { let _ = ReleaseCapture(); }
             if m == WM_MOUSEMOVE {

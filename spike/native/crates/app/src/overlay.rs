@@ -316,6 +316,8 @@ pub struct Overlay {
     loot_place: Option<Position>,
     /// Its window closed: its pages go in a while, unless it opens again.
     loot_rest: Option<Task<()>>,
+    /// When the overlay's own key last came as one still held.
+    held_key: Option<Instant>,
     /// Runs since the last window closed: then unused memory goes back.
     unused: Option<Task<()>>,
     /// Cluster jewels' prices, only the filter's.
@@ -1791,6 +1793,8 @@ impl Render for Overlay {
                 let pressed: String = [(m.control, "ctrl + "), (m.shift, "shift + "), (m.alt, "alt + ")].iter().filter(|k| k.0).map(|k| k.1).chain([e.keystroke.key.as_str()]).collect();
                 let own = this.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed.to_lowercase());
                 if own && !e.is_held { cx.stop_propagation(); return this.leave(cx) }
+                // Said once a hold: a press that comes as one, with nobody holding it, does nothing here.
+                if own && this.held_key.replace(Instant::now()).is_none_or(|t| t.elapsed() > Duration::from_secs(1)) { this.say("the overlay's own key came as one still held, so it does nothing".into()) }
                 // The hotkeys are the game's, off while the overlay has the keyboard: its button names this one.
                 let pin = this.pin_key().is_some_and(|k| keys::key_id(&k) == pressed.to_lowercase());
                 if pin && matches!(&this.open, Some(Open { shown: Shown::Window(_), .. })) && !this.hidden {
@@ -2065,6 +2069,7 @@ pub fn run(args: &[String]) {
                 loot_up: None,
                 loot_place: loot_window::saved_place(),
                 loot_rest: None,
+                held_key: None,
                 unused: None,
                 clusters: None,
                 filter: None,

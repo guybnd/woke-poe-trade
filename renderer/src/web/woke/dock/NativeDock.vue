@@ -6,14 +6,14 @@ import { computed, defineComponent, inject, nextTick, onMounted, onUnmounted, sh
 import type { PropType } from 'vue'
 import { Host } from '@/web/background/IPC'
 import type { WidgetManager } from '@/web/overlay/interfaces'
-import { dockArt, dockEntries, dockIcon, ensureDockConfig, holdOpen, runDismissals } from './dock'
+import { dockArt, dockConfig, dockEntries, dockIcon, ensureDockConfig, holdOpen, runDismissals } from './dock'
 import type { DockEntry, DockMenuAction } from './dock'
 import { useZone } from '../shared/zone'
 import { panelsHidden } from '../shared/hide-all'
 import { useHotkeyHealth } from '../switchboard/hotkey-health'
 import { HOTKEY_PROBLEMS, healthProblems } from './health'
 import { MAIN_KEY } from './shelf'
-import { clockEvery, nativeActs, onClocks, runClocks } from './native'
+import { clockEvery, nativeActs, onClocks, pageDock, runClocks } from './native'
 import { HOVER, hoverLooks, isTextBox, pictureOf } from './native-card'
 import { pinScale, pins } from '../pins/pins'
 import { setAppHover } from '../ui/app-hover'
@@ -298,6 +298,8 @@ watch(all, send, { flush: 'post' })
 
 // ---- The cards ----
 
+const row = computed(() => dockConfig())
+const ROW = 'calc(34px * var(--w-ui-scale, 1))'
 const SlotOut = defineComponent({
   props: { entry: { type: Object as PropType<DockEntry>, required: true } },
   setup (p) { return () => p.entry.slots.card?.() ?? null }
@@ -453,6 +455,8 @@ onUnmounted(() => { ear.abort() })
 </script>
 
 <template>
+  <!-- Where the app draws the row, for a note of the page to stand above it (ui/layer.ts). -->
+  <div v-if="!pageDock" data-dock-row :class="$style.row" :style="{ top: `min(${row.y}%, calc(100% - ${ROW}))`, height: ROW }" aria-hidden="true" />
   <!-- Off to the side: laid out, never seen. -->
   <div ref="root" :class="$style.cards" class="w-surface" style="line-height: inherit" data-w-window aria-hidden="true">
     <div v-for="h in pinHosts" :key="`pin:${h.id}`" :class="$style.pin">
@@ -465,6 +469,7 @@ onUnmounted(() => { ear.abort() })
 </template>
 
 <style module>
+.row { position: fixed; left: 0; width: 1px; visibility: hidden; pointer-events: none; }
 .cards { position: fixed; left: -4000px; top: 0; pointer-events: none; }
 /* What the frame leaves a pin: 11 px each side, and its line. */
 .pin { display: flex; flex-direction: column; width: max-content; min-width: calc(12rem - 24px); max-width: calc(40rem - 24px); }
