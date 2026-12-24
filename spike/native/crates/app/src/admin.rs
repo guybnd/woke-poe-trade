@@ -7,6 +7,9 @@ use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock};
 use woke_desktop::admin::{self, Admin, Answer, Desk, Rights, Started};
+use woke_install::guard;
+use woke_install::identity::Identity;
+use woke_install::win::watch::AFTER;
 use woke_setup::Setup;
 use woke_setup::prefs::Prefs;
 
@@ -20,6 +23,12 @@ impl Desk for Player {
     fn ask(&self, always: bool) -> Answer { admin::ask(always) }
     fn tell(&self, words: &str) { admin::tell(words) }
     fn start(&self) -> Started {
+        // A copy setup put here goes through its starter, for updates and crash
+        // reports: that waits for this one and its own starter to go.
+        if let Some(h) = guard::join() {
+            let Ok(who) = Identity::at(&h.root.0) else { return Started::Failed };
+            return admin::start(&h.root.0.join(who.starter()), &[&[AFTER.to_string()], &self.args[..]].concat());
+        }
         let Ok(exe) = std::env::current_exe() else { return Started::Failed };
         let after = ["--after".into(), std::process::id().to_string()];
         admin::start(&exe, &[&self.args[..], &after[..]].concat())
