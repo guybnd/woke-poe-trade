@@ -16,8 +16,9 @@ pub const TICK: Duration = Duration::from_secs(1);
 /// Refreshes with nothing wanted before it rests. While it's awake every frame waits for the
 /// screen, so a fast mouse can't have the app draw more often than the screen shows.
 pub const LINGER: u32 = 4;
-/// Refreshes a window may be asked to paint without doing so (it has no area, or the app is
-/// busy). What was asked stays with Windows till it's drawn, so nothing is lost by resting.
+/// Refreshes a window may be asked to paint without doing so (it has no area, Windows sends no
+/// paint for what is covered, or the app is busy). Then it's asked once a `TICK`. What was asked
+/// stays with Windows till it's drawn, so nothing is lost by resting.
 const UNSERVED_MOST: u32 = 240;
 /// Frames a hidden window may draw one after the other: what is new on it is there when it's
 /// shown. More than that, something moving, it draws once a `TICK` till it's shown.
@@ -116,8 +117,11 @@ impl FrameWish {
 
     /// Answers whether the thread was resting: then the caller asks for the paint itself.
     pub fn want(&self) -> bool {
-        self.wanted.store(true, SeqCst);
-        self.unserved.store(0, SeqCst);
+        // Asked for once more while the last is still unserved, it gets no new patience: a window
+        // that shows and never paints would keep the thread awake with every tick of its timers.
+        if !self.wanted.swap(true, SeqCst) {
+            self.unserved.store(0, SeqCst);
+        }
         if self.hidden.load(SeqCst) && self.drawn_hidden.load(SeqCst) >= HIDDEN_MOST {
             return false;
         }
@@ -137,6 +141,7 @@ impl FrameWish {
     pub fn shown(&self) {
         self.hidden.store(false, SeqCst);
         self.drawn_hidden.store(0, SeqCst);
+        self.unserved.store(0, SeqCst);
     }
 
     pub fn wanted(&self) -> bool {

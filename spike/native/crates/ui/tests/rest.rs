@@ -14,14 +14,16 @@ const REFRESH: Duration = Duration::from_millis(4);
 /// Longer than any of these tests: a frame that only comes by the slow look is a failure.
 const LOOK: Duration = Duration::from_secs(30);
 
-struct Screen { rest: Arc<FrameRest>, wish: Arc<FrameWish>, shows: Arc<AtomicBool>, refreshes: Arc<AtomicUsize>, paints: Arc<Mutex<Vec<Instant>>>, thread: Option<std::thread::JoinHandle<()>> }
+struct Screen { rest: Arc<FrameRest>, wish: Arc<FrameWish>, shows: Arc<AtomicBool>, covered: Arc<AtomicBool>, refreshes: Arc<AtomicUsize>, paints: Arc<Mutex<Vec<Instant>>>, thread: Option<std::thread::JoinHandle<()>> }
 impl Screen {
     /// `moving`: every draw wants the next one.
     fn new(moving: Arc<AtomicBool>, tick: Duration) -> Screen {
         let rest = Arc::new(FrameRest::default());
         let wish = Arc::new(FrameWish::new(rest.clone()));
+        let covered = Arc::new(AtomicBool::new(false));
         let (shows, refreshes, paints) = (Arc::new(AtomicBool::new(true)), Arc::new(AtomicUsize::new(0)), Arc::new(Mutex::new(vec![])));
         let thread = std::thread::spawn({
+            let covered = covered.clone();
             let (rest, wish, shows, refreshes, paints) = (rest.clone(), wish.clone(), shows.clone(), refreshes.clone(), paints.clone());
             move || {
                 let (mut linger, mut next) = (Linger::default(), Next::Refresh);
@@ -33,14 +35,14 @@ impl Screen {
                     let wanted = wish.wanted();
                     if wish.seen(shows.load(SeqCst), next) {
                         busy |= wanted && wish.asked_to_paint();
-                        draw(&wish, &paints, &moving);
+                        if !covered.load(SeqCst) { draw(&wish, &paints, &moving) }
                     }
                     next = if !linger.over(busy) && (busy || next == Next::Refresh) { Next::Refresh } else { rest.rest(tick) };
                     if next == Next::Stop { return }
                 }
             }
         });
-        Screen { rest, wish, shows, refreshes, paints, thread: Some(thread) }
+        Screen { rest, wish, shows, covered, refreshes, paints, thread: Some(thread) }
     }
     fn paints(&self) -> usize { self.paints.lock().unwrap().len() }
     fn refreshes(&self) -> usize { self.refreshes.load(SeqCst) }
@@ -120,15 +122,39 @@ fn a_hidden_window_draws_what_is_new_but_nothing_that_moves() {
     assert!(s.paints() - paints >= 10, "shown it moves again");
 }
 
-/// One that never paints (it has no area) may not keep the thread awake.
+/// Shown and never painted by Windows: something lies over all of it, or it has no area.
 #[test]
 fn a_window_that_never_paints_lets_it_rest() {
-    let rest = Arc::new(FrameRest::default());
-    let wish = FrameWish::new(rest);
+    let s = Screen::new(still(), Duration::from_millis(200));
+    s.covered.store(true, SeqCst);
+    s.wish.want();
+    let end = Instant::now() + Duration::from_secs(20);
+    while s.refreshes() < 240 { assert!(Instant::now() < end); std::thread::sleep(REFRESH) }
+    s.settle();
+    // Its timers go on wanting frames meanwhile: some 5 refreshes each, no new patience.
+    let from = s.refreshes();
+    for _ in 0..5 { s.wish.want(); std::thread::sleep(Duration::from_millis(200)) }
+    let awake = s.refreshes() - from;
+    assert!(awake <= 5 * (LINGER as usize + 3) + 6, "{awake} refreshes in a second for a window nobody sees");
+    // What it wanted isn't lost: uncovered it's painted, by the look at the latest.
+    assert!(s.wish.wanted() && s.paints() == 0);
+    s.covered.store(false, SeqCst);
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(!s.wish.wanted() && s.paints() >= 1);
+}
+#[test]
+fn a_window_that_paints_or_is_shown_has_its_patience_back() {
+    let wish = FrameWish::new(Arc::new(FrameRest::default()));
+    let patience = || (0..100_000).take_while(|_| wish.asked_to_paint()).count();
     wish.want();
-    assert_eq!((0..100_000).take_while(|_| wish.asked_to_paint()).count(), 240);
+    assert_eq!(patience(), 240);
     wish.want();
-    assert!(wish.asked_to_paint());
+    assert_eq!(patience(), 0);
+    wish.shown();
+    assert_eq!(patience(), 240);
+    wish.serve();
+    wish.want();
+    assert_eq!(patience(), 240);
 }
 
 // ---- GPUI's side: whoever needs a frame asks for it ----

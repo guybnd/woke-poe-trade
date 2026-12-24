@@ -269,6 +269,7 @@ impl Run {
     }
 
     fn look(&mut self) {
+        woke_base::wakes::count("log look");
         let Some(at) = &mut self.at else { return };
         at.looks = (at.looks + 1) % NAME_EVERY;
         if let Some(file) = &at.file {
