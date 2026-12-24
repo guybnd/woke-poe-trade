@@ -212,7 +212,7 @@ impl Panel {
                 .child(item_picture(&r.base.icon, 48.))
                 .child(div().flex_1().min_w_0().flex().flex_col().line_height(relative(1.25)).child(self.unique_name(("unid-name", i), r))
                     // Its line is kept, so a late price moves nothing.
-                    .child(div().num(SM).text_color(DIM).min_h(px(14.)).flex().gap(px(6.)).when(best, |d| d.child("best match")).child(div().flex_1()).children(r.price.clone())))
+                    .child(div().label(SM).text_color(DIM).min_h(px(14.)).flex().gap(px(6.)).when(best, |d| d.child("best match")).child(div().flex_1()).children(r.price.clone().map(|p| div().num(SM).child(p)))))
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_unique(pick.clone(), cx))).into_any_element()
         })).collect();
         let mut tiles = tiles.into_iter();
@@ -221,7 +221,7 @@ impl Panel {
             let b = tiles.next();
             rows.push(div().flex().gap(px(8.)).child(a).map(|d| match b { Some(b) => d.child(b), None => d.child(div().flex_1().min_w_0().p(px(8.)).border_1().border_color(ca(0, 0.))) }));
         }
-        div().flex().flex_col().body(MD)
+        div().flex().flex_col().label(MD)
             .child(div().mx(px(16.)).mt(px(16.)).mb(px(8.)).px(px(8.)).py(px(4.)).bg(WELL).rounded(px(4.)).child(u.of.question()))
             // Always one line, empty when there's nothing to say, so the tiles never move under the mouse.
             .child(div().h(px(20.)).mx(px(16.)).mb(px(8.)).line_height(px(20.)).truncate().text_size(SM).text_color(DIM).children(u.guess.note(u.rows.iter().map(|r| &*r.base))))

@@ -5,6 +5,7 @@
 mod gem;
 #[path = "item_tip_mods.rs"]
 mod mods;
+pub(crate) use mods::spot_box;
 #[path = "item_tip_text.rs"]
 pub(crate) mod text;
 
@@ -369,7 +370,7 @@ pub fn item_tip(data: Arc<GameData>, item: Arc<Value>) -> impl Fn(&mut Window, &
 
 /// A mod row's tiers (`ladder`: each tier's name, values and item level, with its colour).
 pub(crate) fn ladder_tip(poe2: bool, name: &str, sub: &str, ladder: &[([String; 3], Rgba)], sections: [Vec<(String, Rgba, Face)>; 2], window: &mut Window, cx: &mut App) -> AnyView {
-    let look = Look { name: MAGIC, ..Look::new(poe2, "NORMAL") };
+    let look = Look::new(poe2, "NORMAL");
     let head = Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, &look, window);
     let line = |text: &str, face: Face, color: Rgba| Rc::new(lay(&[span(text, face, color)], face, MAX - 2. - 28., false, window));
     let cell = |text: &String, color: Rgba| Rc::new(lay(&[span(text.as_str(), FOOT_FACE, color)], FOOT_FACE, MAX, true, window));

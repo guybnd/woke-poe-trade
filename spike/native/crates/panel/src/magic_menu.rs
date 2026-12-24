@@ -113,8 +113,10 @@ impl Panel {
         let (now, own) = (self.magic_mode(), self.magic_group());
         let ticked = self.kit.player().magic_groups;
         let head = |words: &'static str, first: bool| div().px(px(8.)).pt(px(7.)).pb(px(3.)).label(MD).text_color(GOLD).when(!first, |d| d.mt(px(3.)).border_t_1().border_color(LINE)).child(words);
-        let square = |on: bool| div().flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).border_1()
+        let square = |on: bool| div().relative().flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).border_1()
             .bg(if on { ACCENT_SOFT } else { c(0x120e09) }).border_color(if on { FRAME_HI } else { ca(0x6b5636, 0.55) }).text_color(if on { GOLD_HI } else { GOLD });
+        // Its own sign or picture stays when it's on, with a small tick on the corner.
+        let tick = || div().absolute().right(px(-4.)).bottom(px(-4.)).p(px(1.)).rounded(px(2.)).bg(c(0x0a0806)).text_color(GOLD_HI).child(icon('\u{f00c}', px(8.)));
         let line = |id: (&'static str, usize)| div().id(id).flex().flex_none().items_center().gap(px(9.)).min_h(px(28.)).pl(px(6.)).pr(px(8.)).rounded(px(2.));
         let modes = [
             (Mode::Never, '\u{f5fd}', "Never: any item of the category", "Magic items always open on their category, e.g. any Helmet. The name click still switches one check."),
@@ -122,15 +124,15 @@ impl Panel {
             (Mode::Always, '\u{f08d}', "Always: this exact base type", "Magic items always open on their own base type, e.g. Jade Tiara."),
         ].into_iter().enumerate().map(|(i, (mode, sign, words, help))| {
             let on = now == mode;
-            line(("magic-mode", i)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)).child(square(on).child(icon(if on { '\u{f00c}' } else { sign }, px(11.)))).child(words).tooltip(tip(help))
+            line(("magic-mode", i)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)).child(square(on).child(icon(sign, px(11.))).when(on, |d| d.child(tick()))).child(words).tooltip(tip(help))
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_magic_mode(mode, cx)))
         }).collect::<Vec<_>>();
         let per_group = now == Mode::Group;
         let groups = GROUPS.into_iter().enumerate().map(|(i, (id, name, bases, sign))| {
             let on = ticked.iter().any(|g| g == id);
             let art = bases.iter().find_map(|b| self.data.items_by_ref(Namespace::Item, b).and_then(|l| l.first().map(|i| i.icon.clone())));
-            let mark = match art { _ if on => icon('\u{f00c}', px(11.)).into_any_element(), Some(a) => item_picture(&a, 18.), None => icon(sign, px(11.)).into_any_element() };
-            line(("magic-group", i)).child(square(on).child(mark)).child(if own.as_deref() == Some(id) { format!("{name} (this item)") } else { name.into() })
+            let mark = match art { Some(a) => item_picture(&a, 18.), None => icon(sign, px(11.)).into_any_element() };
+            line(("magic-group", i)).child(square(on).child(mark).when(on, |d| d.child(tick()))).child(if own.as_deref() == Some(id) { format!("{name} (this item)") } else { name.into() })
                 .map(|d| if per_group { d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)).on_click(cx.listener(move |this, _, _, cx| this.pick_magic_group(id, cx))) } else { d.opacity(0.4) })
         }).collect::<Vec<_>>();
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(

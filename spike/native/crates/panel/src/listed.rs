@@ -250,7 +250,7 @@ impl Panel {
         let l = b.copy()?;
         let poe2 = self.data.is_poe2();
         let words = |p: &Price| rules::price_words(p, poe2);
-        let dim = || div().num(XS).text_color(DIM);
+        let dim = || div().label(XS).text_color(DIM);
         let place = |t: &rules::Tab, col: &str, row: &str| t.x.zip(t.y).map(|(x, y)| format!("{col}{}{row}{}", x + 1., y + 1.));
 
         let name = div().id("listed-name").min_w_0().truncate().child(l.label()).map(|d| match l.tip.clone().filter(|t| super::item_tip::has_item_tip(&self.data, t)) {
@@ -285,8 +285,8 @@ impl Panel {
             first.push(div().num(MD).text_color(GOLD).child(words(&l.price)).into_any_element());
         }
         let set = rules::target(&b.prices, &self.title, l);
-        if let Some(t) = &set { first.push(div().num(XS).text_color(WARN).child(format!("set {}", words(t))).into_any_element()) }
-        if b.failed { first.push(div().num(XS).text_color(DOWN).child("Couldn't save the price").into_any_element()) }
+        if let Some(t) = &set { first.push(div().label(XS).text_color(WARN).child(format!("set {}", words(t))).into_any_element()) }
+        if b.failed { first.push(div().label(XS).text_color(DOWN).child("Couldn't save the price").into_any_element()) }
 
         let change = if poe2 { "Change its note in your public tab in game" } else { "Change it at Faustus in game" };
         let mut second: Vec<AnyElement> = vec![];
@@ -312,8 +312,8 @@ impl Panel {
             .children([b.small(), "divine"].map(|c| div().id(c).px(px(8.)).h(px(22.)).flex().items_center().num(SM).cursor_pointer().text_color(if c == coin { GOLD } else { FG }).hover(|s| s.bg(ACCENT_SOFT)).child(word(c))
                 .on_click(cx.listener(move |this, _, _, cx| { if let Some(id) = this.listed.copy().map(|l| l.id.clone()) { this.listed.coin = Some((id, c)) } this.listed.coin_open = false; cx.notify() }))))).with_priority(5));
         let mut third: Vec<AnyElement> = vec![
-            well(field.read(cx).is_focused(window)).w(px(78.)).h(px(22.)).px(px(4.)).flex().items_center().num(SM).child(field).into_any_element(),
-            div().relative().child(div().id("listed-coin").flex().items_center().gap(px(5.)).h(px(22.)).px(px(6.)).bg(WELL).border_1().border_color(WELL_LINE).num(SM).cursor_pointer().child(word(coin)).child(icon('\u{f078}', px(8.)).text_color(FAINT))
+            well(field.read(cx).is_focused(window)).w(px(78.)).h(px(22.)).px(px(4.)).flex().items_center().label(SM).child(field).into_any_element(),
+            div().relative().child(div().id("listed-coin").flex().items_center().gap(px(5.)).h(px(22.)).px(px(6.)).bg(WELL).border_1().border_color(WELL_LINE).label(SM).cursor_pointer().child(word(coin)).child(icon('\u{f078}', px(8.)).text_color(FAINT))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(|this, _, _, cx| { this.listed.coin_open = !this.listed.coin_open; cx.notify() }))).children(list).into_any_element(),
             small("listed-save").child("Save").tooltip(tip("Saves the price you typed as this listing's new price on Net worth \u{203a} Listed"))
@@ -325,7 +325,7 @@ impl Panel {
         }
 
         let line = || div().flex().flex_wrap().items_center().gap(px(8.)).min_w_0();
-        let bar = div().id("listed-bar").px(px(12.)).py(px(6.)).border_t_1().border_color(LINE).bg(PANEL_SOLID).num(MD).text_color(FG);
+        let bar = div().id("listed-bar").mx(px(16.)).mb(px(8.)).px(px(12.)).py(px(6.)).border_t_1().border_color(LINE).bg(PANEL_SOLID).label(MD).text_color(FG);
         Some(if poe2 { bar.flex().flex_col().gap(px(8.)).child(line().children(first)).child(line().children(second)).child(line().children(third)) }
             else { bar.flex().flex_wrap().items_center().gap(px(8.)).children(first).child(div().flex_1()).children(second).children(third) }.into_any_element())
     }

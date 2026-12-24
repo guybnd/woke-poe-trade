@@ -115,5 +115,7 @@ impl<T: Styled> Type for T {}
 
 /// A Font Awesome sign, as today's app uses.
 pub fn icon(code: char, size: Pixels) -> Div {
-    gpui::div().flex_none().font_family(ICONS).font_weight(FontWeight::NORMAL).text_size(size).line_height(size).child(code.to_string())
+    // Off Windows the solid and outline signs share one family name: the weight tells them apart.
+    let weight = if cfg!(windows) { FontWeight::NORMAL } else { FontWeight::BLACK };
+    gpui::div().flex_none().font_family(ICONS).font_weight(weight).text_size(size).line_height(size).child(code.to_string())
 }
