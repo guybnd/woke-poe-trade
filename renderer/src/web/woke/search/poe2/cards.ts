@@ -20,6 +20,7 @@ import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
 import { UNCUT, cheapestUncut, uncutKindFor, uncutName } from './uncut'
 import { poe2GemRange, poe2GemTip } from '../../ui/tooltip/poe2/gem-tip'
 import { limitText } from '../../ui/tooltip/poe2/limit'
+import { shownLines } from '../../ui/tooltip/poe2/hidden-lines'
 import { poe2SlotLines } from '../../ui/tooltip/gear-groups'
 import { withVaries } from '../../ui/tooltip/poe2/varies'
 import { ATTRIBUTE_NAMES, attributeAt } from '../../ui/tooltip/poe2/gem-attributes'
@@ -635,11 +636,13 @@ const affixKey = (text: string) => template(text).replace(/\b(an?) (?=[A-Za-z])/
 // A unique's mods, flavour, where it drops and its other versions.
 function uniqueSections (u: Poe2UniqueInfo): LookupSection[] {
   const out: LookupSection[] = []
-  if (u.implicit?.length) out.push({ label: 'Implicit', text: u.implicit.map(withVaries) })
-  if (u.explicit?.length) out.push({ label: 'Mods', text: u.explicit })
+  const implicit = shownLines(u.implicit)
+  const explicit = shownLines(u.explicit)
+  if (implicit.length) out.push({ label: 'Implicit', text: implicit.map(withVaries) })
+  if (explicit.length) out.push({ label: 'Mods', text: explicit })
   if (u.flavour?.length) out.push({ text: [u.flavour.join(' ')] })
   for (const v of u.variants ?? []) {
-    out.push({ label: `On ${v.base}`, text: [...v.implicit ?? [], ...v.explicit ?? []] })
+    out.push({ label: `On ${v.base}`, text: [...shownLines(v.implicit), ...shownLines(v.explicit)] })
   }
   if (u.removed) out.push({ label: 'Where it drops', text: ['Not in the game now.'] })
   else if (u.noDrop) out.push({ label: 'Where it drops', text: [u.drop || "Doesn't drop."] })
@@ -649,7 +652,7 @@ function uniqueSections (u: Poe2UniqueInfo): LookupSection[] {
 
 // Every mod line of a unique, for its mod search.
 export function uniqueLines (u: Poe2UniqueInfo): string[] {
-  return [...(u.implicit ?? []).map(withVaries), ...u.explicit ?? [], ...(u.variants ?? []).flatMap(v => [...v.implicit ?? [], ...v.explicit ?? []])]
+  return [...shownLines(u.implicit).map(withVaries), ...shownLines(u.explicit), ...(u.variants ?? []).flatMap(v => [...shownLines(v.implicit), ...shownLines(v.explicit)])]
 }
 
 const ICONS: Partial<Record<Poe2Kind, string>> = { gem: 'gem', waystone: 'map', omen: 'eye', rune: 'circle-dot' }
