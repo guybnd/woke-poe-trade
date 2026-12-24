@@ -35,7 +35,11 @@ fn check(name: &str, game: Game) {
         s.reader = line["reader"] == true;
         let want: Vec<Shortcut> = serde_json::from_value(line["host"]["shortcuts"].clone()).unwrap();
         keys_seen += want.len();
-        assert_eq!(s.shortcuts(), want, "{name} {i}: hotkeys");
+        // Today's stricter and looser keys wait for a filter of ours in PoE 1. This app's always is one.
+        let step = |k: &Shortcut| matches!(&k.action, woke_settings::Action::TriggerEvent { target, .. } if target.starts_with("woke-loot-filter:") && (target.ends_with(":stricter") || target.ends_with(":looser")));
+        let waits = game == Game::Poe1 && !want.iter().any(step);
+        let mine: Vec<Shortcut> = s.shortcuts().into_iter().filter(|k| !waits || !step(k)).collect();
+        assert_eq!(mine, want, "{name} {i}: hotkeys");
         let picked = keys::pick(want);
         assert_eq!(json!(picked.keep), line["kept"], "{name} {i}: what's registered");
         assert_eq!(json!(picked.clash), line["dropped"], "{name} {i}: clashes");
@@ -126,4 +130,18 @@ fn a_key_that_leaves_the_game_in_front_opens_no_window() {
         assert!(stay.iter().any(|(t, focus)| t.starts_with(scan) && !focus), "{stay:?}");
     }
     assert_eq!(keys::window_key("woke-net-worth:7", true), Some(("woke-net-worth", 7)));
+}
+
+/// A new player's stricter and looser keys work before today's page ever made a filter.
+#[test]
+fn the_filter_steps_for_a_new_player() {
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut s = Settings::new(game, woke_settings::Book::of(game).default.clone());
+        let id = s.place("woke-loot-filter");
+        let w = s.widget_by_id(id).unwrap();
+        assert!(w["ownBase"].is_null());
+        (w["stricterHotkey"], w["looserHotkey"]) = ("Alt + BracketRight".into(), "Alt + BracketLeft".into());
+        let keys = s.shortcuts();
+        for k in ["Alt + BracketRight", "Alt + BracketLeft"] { assert!(keys.iter().any(|x| x.shortcut == k), "{game:?} {k}") }
+    }
 }

@@ -15,6 +15,14 @@ pub struct Switches {
     pub bases: bool,
     pub hide_weapons: bool,
 }
+impl Switches {
+    /// As the settings have them; one that isn't there is as for a new player.
+    pub fn read(v: &serde_json::Value) -> Switches {
+        let d = Switches::default();
+        let on = |k: &str, or: bool| v[k].as_bool().unwrap_or(or);
+        Switches { gems: on("gems", d.gems), links: on("links", d.links), uniques: on("uniques", d.uniques), bases: on("bases", d.bases), hide_weapons: on("hideWeapons", d.hide_weapons) }
+    }
+}
 impl Default for Switches {
     fn default() -> Switches {
         Switches { gems: true, links: true, uniques: true, bases: false, hide_weapons: false }

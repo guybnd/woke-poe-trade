@@ -14,6 +14,7 @@ pub mod build_art;
 pub mod card;
 pub mod gear;
 pub mod item_facts;
+pub mod before;
 mod in_game;
 mod jump;
 pub mod find;
