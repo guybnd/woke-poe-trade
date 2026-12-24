@@ -25,6 +25,7 @@ mod leagues;
 mod loot_window;
 use loot_window::LootWindow;
 mod place;
+mod rig;
 use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui::prelude::FluentBuilder as _;
@@ -235,6 +236,8 @@ pub struct Overlay {
     hidden: bool,
     /// Alt is held in the game: nothing of ours shows.
     through: bool,
+    /// Only for `examples/acts.rs`.
+    rig: Option<rig::Rig>,
     /// The settings hold a test's own keys: never saved.
     trial: bool,
     /// When the last note came up.
@@ -276,6 +279,7 @@ pub struct Overlay {
 
 impl Overlay {
     fn heard(&mut self, e: Event, window: &mut Window, cx: &mut Context<Self>) {
+        self.rig_heard(&e);
         match e {
             Event::GameFound { title } => {
                 self.say(format!("game: {title}"));
@@ -585,7 +589,7 @@ impl Overlay {
     }
     /// The dock and what the scans draw, while the game has the keyboard. True once
     /// there's a picture of it; call `on_screen` when it changes.
-    fn drawn_in_play(&self) -> bool { false }
+    fn drawn_in_play(&self) -> bool { self.rig_up() }
     /// The dock shows whenever the overlay has the keyboard, but not over a price check.
     fn dock_up(&self) -> bool {
         self.active && !self.hidden && !matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }))
@@ -1300,6 +1304,7 @@ impl Render for Overlay {
         let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
         div().id("overlay").track_focus(&self.keys)
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
+                if this.rig_typed(&e.keystroke.key) { return cx.stop_propagation() }
                 let m = e.keystroke.modifiers;
                 let pressed: String = [(m.control, "ctrl + "), (m.shift, "shift + "), (m.alt, "alt + ")].iter().filter(|k| k.0).map(|k| k.1).chain([e.keystroke.key.as_str()]).collect();
                 let own = this.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed.to_lowercase());
@@ -1380,7 +1385,7 @@ impl Render for Overlay {
                 };
                 let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return place.opacity(solid).into_any_element() };
                 place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity((SEEN + (1. - SEEN) * t) * solid)).into_any_element()
-            })).children(self.loot_drawn(true, screen, cx)).children(self.drag_ears(cx)).children(self.hidden_note(cx))
+            })).children(self.loot_drawn(true, screen, cx)).children(self.drag_ears(cx)).children(self.hidden_note(cx)).children(self.rig_drawn(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
     }
@@ -1438,6 +1443,7 @@ pub fn run(args: &[String]) {
     // Setup opens by itself the first time, but not in a test.
     let (setup, test) = (flag("--setup"), offline || flag("--title") || flag("--no-setup"));
     let stand_in = after("--title");
+    let rigged = stand_in.is_some() && flag("--rig");
     gpui_platform::application().run(move |cx| {
         start(offline, cx);
         cx.bind_keys([KeyBinding::new("escape", Escape, Some("Overlay")), KeyBinding::new("ctrl-w", Escape, Some("Overlay"))]);
@@ -1468,7 +1474,7 @@ pub fn run(args: &[String]) {
             let tools = cx.new(|cx| Tools::new(settings.clone(), host.clone(), cx));
             let _tools = cx.subscribe_in(&tools, window, |this: &mut Overlay, _, e: &ToolsEvent, w, cx| this.tool_said(e, w, cx));
             Overlay {
-                host, found: false, titled, greeting: false, hidden: false, through: false, tools, _tools, web, _web, signing_in: None,
+                host, found: false, titled, greeting: false, hidden: false, through: false, rig: rigged.then(rig::new), tools, _tools, web, _web, signing_in: None,
                 text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), noted: Instant::now(), dock, _dock,
                 span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, loot_up: None, loot_place: loot_window::saved_place(), clusters: None, filter: None, areas: vec![], rule: None, judged: None, pricing: None, count: 0, log,
             }
@@ -1497,6 +1503,12 @@ pub fn run(args: &[String]) {
             cx.spawn(async move |cx| while let Some(w) = words.next().await {
                 if told.update(cx, |this, _, cx| this.told(w, cx)).is_err() { break }
             }).detach();
+            if rigged {
+                let mut lines = rig::listen();
+                cx.spawn(async move |cx| while let Some(l) = lines.next().await {
+                    if told.update(cx, |this, w, cx| this.rig_told(&l, w, cx)).is_err() { break }
+                }).detach();
+            }
             while let Some(e) = heard.next().await {
                 if win.update(cx, |this, w, cx| this.heard(e, w, cx)).is_err() { break }
             }
