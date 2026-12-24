@@ -195,7 +195,10 @@ fn joined(cells: &[Cell]) -> String {
 }
 
 /// Words on hover for a cell without its own.
-fn told(id: &'static str, words: impl Into<SharedString>, cell: AnyElement) -> AnyElement { div().id(id).tooltip(tip(words)).child(cell).into_any_element() }
+fn told(id: &'static str, words: impl Into<SharedString>, cell: AnyElement) -> AnyElement {
+    let words: SharedString = words.into();
+    div().id(id).tooltip(tip(words)).child(cell).into_any_element()
+}
 fn here_chip(range: String) -> gpui::Div {
     div().flex_none().ml(px(3.)).px(px(3.)).border_1().border_color(Rgba { a: 0.6, ..INFO }).num(XS).text_color(INFO).whitespace_nowrap().child(range)
 }
