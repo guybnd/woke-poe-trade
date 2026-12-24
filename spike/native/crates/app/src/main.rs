@@ -32,6 +32,7 @@ mod sign_in;
 mod tools;
 mod touch;
 mod tray;
+mod typed;
 mod updates;
 mod verdict;
 mod web;

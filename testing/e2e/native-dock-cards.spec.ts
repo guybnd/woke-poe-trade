@@ -4,13 +4,14 @@ import type { Page } from '@playwright/test'
 import { test, expect, fixtureText } from './harness'
 import type { FakeApp } from '../fake-host/app'
 import { enter, poe2League, routePoe2 } from './poe2-world'
+import { clearDocs, firstRead, localIcons, reload, seedWeek, showcaseSite } from './profit-showcase'
 
 const DECKS = 'stacked-decks'
 let tick = 6725546
 const card = (name: string) => `${tick++} 1186a8a3 [INFO Client 4567] : Card drawn from the deck: <divination>{${name}}`
 const native = (page: Page) => page.addInitScript(() => { Object.assign((window as unknown as { chrome: object }).chrome ??= {}, { webview: {} }) })
 
-interface Part { k: string, t?: string, u?: number, n?: number, v?: string, tip?: string, r: number[] }
+interface Part { k: string, t?: string, u?: number, n?: number, v?: string, tip?: string, over?: true, still?: true, move?: true, r: number[] }
 const partsOf = (fakeApp: FakeApp): Part[] => {
   const said = fakeApp.received.filter(e => e.name === 'OVERLAY->MAIN::woke-dock').at(-1) as { payload: { icons?: Array<{ id: string, card?: { parts: Part[] } }> } } | undefined
   return said?.payload.icons?.find(i => i.id === DECKS)?.card?.parts ?? []
@@ -139,3 +140,85 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect.poll(texts).not.toContain('Step done')
   })
 }
+
+// ---- Charts and tiles that show something for the mouse ----
+
+const lastSaid = (fakeApp: FakeApp) => fakeApp.received.filter(e => e.name === 'OVERLAY->MAIN::woke-dock').at(-1)?.payload as unknown as Said | undefined
+const wordsOf = (parts: Part[] | undefined) => (parts ?? []).map(p => p.t ?? '').join(' ')
+
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the Sessions card says what is under the mouse`, async ({ overlay, fakeApp, page }) => {
+    await native(page)
+    clearDocs(fakeApp)
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.boot({ game, patch: game === 'poe2' ? poe2League : undefined, widgets: [{ wmType: 'woke-session-analytics' }] })
+    const icon = () => lastSaid(fakeApp)?.icons.find(i => i.id === 'session-analytics')
+    const say = (what: object) => { fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::woke-dock', payload: { id: 'session-analytics', ...what } } as never) }
+    if (game === 'poe2') await overlay.log([...enter('HideoutFelled', 'Felled Hideout', 65), ...enter('MapHiddenGrotto', 'Hidden Grotto', 79, 7)])
+    else await overlay.log([...enter('HideoutLuxurious', 'Luxurious Hideout', 60), ...enter('MapWorldsStrand', 'Strand', 83, 7)])
+    await expect.poll(() => { say({ do: 'open', on: true }); return wordsOf(icon()?.card?.parts) }, { timeout: 20_000 }).toContain('This session')
+    const tiles = () => icon()!.card!.parts.filter(p => p.k === 'hit' && p.over && p.still)
+    expect(tiles().length).toBeGreaterThan(5)
+    await expect.poll(async () => {
+      for (const t of tiles()) {
+        say({ do: 'hover', arg: String(t.n) })
+        await page.waitForTimeout(60)
+        const tip = lastSaid(fakeApp)?.tip
+        if (tip?.n === t.n && wordsOf(tip.card.parts).length > 10) return true
+      }
+      return false
+    }, { timeout: 15_000 }).toBe(true)
+    say({ do: 'hover' })
+    await expect.poll(() => lastSaid(fakeApp)?.tip ?? null).toBe(null)
+  })
+}
+
+test('the chart on the Net worth card follows the mouse, and a click keeps its point', async ({ overlay, fakeApp, page }) => {
+  test.setTimeout(90_000)
+  await native(page)
+  clearDocs(fakeApp)
+  await localIcons(overlay)
+  await showcaseSite(fakeApp)
+  try {
+    await overlay.boot({ overlayActive: true })
+    await firstRead(overlay)
+    await page.waitForTimeout(1000)
+    seedWeek(fakeApp, 'Strand farm')
+    await reload(overlay)
+    const icon = () => lastSaid(fakeApp)?.icons.find(i => i.id === 'net-worth')
+    const say = (what: object) => { fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::woke-dock', payload: { id: 'net-worth', ...what } } as never) }
+    const chart = () => icon()?.card?.parts.find(p => p.k === 'hit' && p.move)
+    await expect.poll(() => { say({ do: 'open', on: true }); return chart() != null }, { timeout: 20_000 }).toBe(true)
+    const n = String(chart()!.n)
+    const shown = page.locator('[data-native-card="net-worth"] [data-chart-card]')
+    say({ do: 'hover', arg: n })
+    say({ do: 'move', arg: n, at: [0.02, 0.5] })
+    await expect(shown).toBeVisible()
+    const first = await shown.innerText()
+    // On its picture too, over what lies under it.
+    const last = first.trim().split(/\s+/).at(-1)!
+    await expect.poll(() => wordsOf(icon()?.card?.parts.slice(-3))).toContain(last)
+    say({ do: 'move', arg: n, at: [0.98, 0.5] })
+    await expect.poll(() => shown.innerText()).not.toBe(first)
+    // Kept by a click, with the mouse gone; a click beside the chart lets it go.
+    say({ do: 'click', arg: n })
+    say({ do: 'hover' })
+    await page.waitForTimeout(300)
+    await expect(shown).toBeVisible()
+    say({ do: 'click', arg: '0' })
+    await expect(shown).toHaveCount(0)
+  } finally { fakeApp.site.reply = null }
+})
+
+test('letters the app hands over open one search', async ({ overlay, fakeApp, page }) => {
+  await native(page)
+  await overlay.boot({ overlayActive: true })
+  const say = (arg: string) => { fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::woke-dock', payload: { id: 'rail', do: 'search-typed', arg } } as never) }
+  await expect.poll(() => lastSaid(fakeApp) != null).toBe(true)
+  for (const text of ['H', 'He', 'Hea']) say(text)
+  const box = overlay.widget('woke-search').getByRole('textbox', { name: 'Search', exact: true })
+  await expect(box).toHaveValue('Hea')
+  await expect(box).toBeFocused()
+  await page.keyboard.type('d')
+  await expect(box).toHaveValue('Head')
+})
