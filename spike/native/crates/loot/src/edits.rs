@@ -419,9 +419,6 @@ pub struct Home {
     pub tier: Str,
     pub label: String,
 }
-fn has_base(b: &Block, base: Option<&str>) -> bool {
-    b.conditions.iter().any(|c| c.key == "BaseType" && c.op == "==" && base.is_none_or(|n| c.values.iter().any(|v| v == n)))
-}
 /// Where it could go, best guesses first (rehomeOptions).
 pub fn homes(doc: &Doc, edit: &Edit) -> Vec<Home> {
     fn put(out: &mut Vec<Str>, s: &Str) {
@@ -443,7 +440,7 @@ pub fn homes(doc: &Doc, edit: &Edit) -> Vec<Home> {
     }
     let mut kinds: Vec<Str> = vec![];
     if let What::Move { base, .. } | What::Item { base, .. } = &edit.what {
-        for b in doc.blocks().filter(|b| !b.disabled && b.kind != mine && !like.contains(&b.kind) && has_base(b, Some(base))) {
+        for b in doc.blocks().filter(|b| !b.disabled && b.kind != mine && !like.contains(&b.kind) && has_base(b, base)) {
             put(&mut kinds, &b.kind);
         }
     }
@@ -452,7 +449,7 @@ pub fn homes(doc: &Doc, edit: &Edit) -> Vec<Home> {
     let mut out = vec![];
     for kind in kinds {
         let mut tiers = vec![];
-        for b in of(&kind).filter(|b| !b.disabled && (!matches!(edit.what, What::Move { .. }) || has_base(b, None))) {
+        for b in of(&kind).filter(|b| !b.disabled && (!matches!(edit.what, What::Move { .. }) || list(b).is_some())) {
             put(&mut tiers, &b.tier);
         }
         for tier in tiers {

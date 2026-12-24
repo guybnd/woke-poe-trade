@@ -183,6 +183,12 @@ fn special_variant(p: &Price) -> bool {
         || (v == "relic" && p.kind != "UniqueRelic")
 }
 
+/// The row of a drop in a tier 15 map (area level 82), where the price list has one per item level:
+/// PoE 1's Wombgifts, listed from 40, 68, 75 and 84.
+fn map_drop(p: &Price) -> bool {
+    p.name.ends_with(" Wombgift") && p.variant.as_str() == "75"
+}
+
 impl<'a> Index<'a> {
     pub fn new(items: &'a [Price]) -> Index<'a> {
         let mut at: HashMap<&str, Vec<u32>> = HashMap::with_capacity(items.len());
@@ -203,6 +209,11 @@ impl<'a> Index<'a> {
             }
             if let Some(p) = lines.iter().find(|p| p.variant.is_empty()) {
                 return Some(p);
+            }
+            if rule != Variants::Safety {
+                if let Some(p) = lines.iter().find(|p| map_drop(p)) {
+                    return Some(p);
+                }
             }
             let on_base: Vec<&Price> = base.map_or(vec![], |b| lines.iter().copied().filter(|p| p.variant.split(", ").any(|v| v == b)).collect());
             let pool = if on_base.is_empty() { lines } else { on_base };
