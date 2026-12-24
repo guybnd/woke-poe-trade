@@ -130,6 +130,7 @@ pub fn try_out(root: &Path, own: &Path, game: Game) -> Tried {
         Ok(made.presets.iter().map(|p| p.stats.len()).sum())
     };
     let own_tables = Tables::load(&own.join("data"), game).map_err(|e| e.to_string())?;
-    if rows(&now, &tables)? < rows(&was, &own_tables)? { return Err("an item's mods don't read".into()) }
+    // One the app's own data doesn't know can't be lost.
+    if let Ok(least) = rows(&was, &own_tables) && rows(&now, &tables)? < least { return Err("an item's mods don't read".into()) }
     Ok(())
 }

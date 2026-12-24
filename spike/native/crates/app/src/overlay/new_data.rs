@@ -3,7 +3,7 @@
 //! An open check keeps the data it was made with.
 use super::{Books, Checked, Overlay, internet};
 use crate::paths;
-use gpui::Context;
+use gpui::{AppContext as _, Context};
 use std::path::PathBuf;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;

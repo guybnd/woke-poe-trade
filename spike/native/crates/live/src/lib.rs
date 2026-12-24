@@ -169,7 +169,9 @@ impl Sets {
         let _one = self.making.lock().unwrap_or_else(|e| e.into_inner());
         let (folder, items, names) = parts(game);
         let from = self.live.root().join(folder);
-        let Some(sheet) = read(&from.join(SHEET)) else { return Ok(None) };
+        let Some(sheet) = read(&from.join(SHEET)) else {
+            return if from.join(SHEET).exists() { Err(self.bad(&from, "its version file is damaged")) } else { Ok(None) };
+        };
         let Some(version) = sheet["version"].as_i64() else { return Err(self.bad(&from, "its version file is damaged")) };
         if version <= in_use.unwrap_or(0).max(self.own_version()) || self.refused.lock().unwrap_or_else(|e| e.into_inner()).get(name(game)) == Some(&version) { return Ok(None) }
 
@@ -189,6 +191,8 @@ impl Sets {
                 _ => return Err(self.bad(&from, &format!("{file} is damaged or missing"))),
             }
         }
+        // A newer version where only the other game's files changed.
+        if newer.is_empty() && in_use.is_none() { return Ok(None) }
         newer.insert("public/data/data-version.json".into(), sheet.to_string().into_bytes());
 
         let id = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());

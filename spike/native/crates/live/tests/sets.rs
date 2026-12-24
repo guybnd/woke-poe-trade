@@ -223,6 +223,27 @@ fn a_broken_download_leaves_what_there_was() {
     }
 }
 
+/// The other game's data changed: this one has nothing to read twice.
+#[test]
+fn a_version_without_news_for_this_game_is_left_alone() {
+    for game in GAMES {
+        let kept = Folder::new(&format!("same-{game:?}"));
+        let (site, fetch) = hub();
+        for (file, name) in [("items", "items.ndjson"), ("stats", "stats.ndjson")] { publish(&site, game, file, &fs::read_to_string(shared().join("data").join(dir(game)).join(name)).unwrap()) }
+        let sets = Sets::new(shared(), &kept, fetch);
+        assert_eq!(update(&sets, game), Ok(None));
+        assert_eq!(sets.now(game), None);
+        // And back to the app's own items from a set that had others.
+        next(&site);
+        publish(&site, game, "items", &fs::read_to_string(full().join("data").join(dir(game)).join("items.ndjson")).unwrap());
+        assert!(update(&sets, game).unwrap().is_some());
+        next(&site);
+        publish(&site, game, "items", &fs::read_to_string(shared().join("data").join(dir(game)).join("items.ndjson")).unwrap());
+        let back = update(&sets, game).unwrap().unwrap();
+        assert_eq!(fs::read(back.root.join("data").join(dir(game)).join("items.ndjson")).unwrap(), fs::read(shared().join("data").join(dir(game)).join("items.ndjson")).unwrap());
+    }
+}
+
 /// Published like that, so its hash is right.
 #[test]
 fn data_this_app_cannot_use_is_left_alone() {

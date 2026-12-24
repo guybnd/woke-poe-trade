@@ -45,6 +45,20 @@ fn main() {
     let Some(set) = sets.now(game) else { return println!("no set") };
     show(&set.root);
     time("look for a set, one there", &mut || drop(sets.now(game)));
-    time("start after (looked for, set read)", &mut || { let s = sets.now(game).unwrap(); drop(load(&s.root, game)) });
+    // In turns, so a busy PC is as busy for both.
+    let (mut before, mut after) = (vec![], vec![]);
+    for _ in 0..60 {
+        let t = Instant::now();
+        drop(load(own, game));
+        before.push(t.elapsed().as_secs_f64() * 1000.);
+        let t = Instant::now();
+        let s = sets.now(game).unwrap();
+        drop(load(&s.root, game));
+        after.push(t.elapsed().as_secs_f64() * 1000.);
+    }
+    for (what, all) in [("start before, in turns", &mut before), ("start after, in turns", &mut after)] {
+        all.sort_by(f64::total_cmp);
+        println!("{what}: fastest {:.1} ms, middle {:.1} ms", all[0], all[30]);
+    }
     time("every file read and hashed (once a run, in the background)", &mut || assert!(sets.is_sound(&set)));
 }
