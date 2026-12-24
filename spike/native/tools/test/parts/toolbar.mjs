@@ -65,7 +65,7 @@ async function card (p, id) {
   return b && p.place('dock', `card ${id}`)
 }
 /** What could stand over the icons, for the message. */
-const inTheWay = async p => (p.asked ? `Open: ${(await p.tools())?.join(', ') || 'no tool'}. ` : '') + `Icons: ${icons(p).join(', ')}. On the screen: ${p.places('dock').map(a => a[0]).join(', ')}`
+const inTheWay = async p => `Under the mouse: ${await p.act('under')}. ` + (p.asked ? `Open: ${(await p.tools())?.join(', ') || 'no tool'}. ` : '') + `Icons: ${icons(p).join(', ')}. On the screen: ${p.places('dock').map(a => a[0]).join(', ')}`
 export async function mustCard (p, id) {
   await needIcon(p, id)
   const from = icon(p, id), b = await card(p, id)

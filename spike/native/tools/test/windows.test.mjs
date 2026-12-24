@@ -23,7 +23,9 @@ test('the keys `wants` gives a tool are those it gives itself as it is added', a
     assert.deepEqual(KEYS[type], own, type)
   }
   // No other tool has keys of its own that its page doesn't fill in for a saved one.
-  const more = fs.readdirSync(new URL('../../../../renderer/src/web/woke', import.meta.url)).filter(d => !Object.values(from).includes(d)).filter(d => { try { return /\n {2}w\.\w*[hH]otkey = (?!null)/.test(web(`${d}/widget.ts`)) } catch { return false } })
+  // Craft has one, and every new player's settings hold Craft with it.
+  for (const game of [1, 2]) assert.ok(JSON.parse(here(`../../crates/settings/data/poe${game}.json`)).default.widgets.some(w => w.wmType === 'woke-craft' && w.hotkey), `craft, PoE ${game}`)
+  const more = fs.readdirSync(new URL('../../../../renderer/src/web/woke', import.meta.url)).filter(d => ![...Object.values(from), 'craft'].includes(d)).filter(d => { try { return /\n {2}w\.\w*[hH]otkey = (?!null)/.test(web(`${d}/widget.ts`)) } catch { return false } })
   assert.deepEqual(more, [])
   const c = { widgets: [{ wmId: 4, wmType: 'menu' }] }
   assert.deepEqual([wants(c, 'woke-map-mods').hotkey, wants(c, 'woke-map-mods').wmFlags, c.widgets.length], ['Alt + M', ['invisible-on-blur'], 2])

@@ -337,7 +337,9 @@ export default [
       if (wide) {
         const [x, y] = middle(wide).map(Math.round)
         await p.act(`drag ${x} ${y} ${x + 90} ${y}`)
-        finds.check('its edge drags it wider', await p.wait(() => near(p.place('overlay', 'card-right'), [wide[0] + 90, wide[1], wide[2], wide[3]], 6), 3000), `${at(wide)}, then ${at(p.place('overlay', 'card-right'))}`)
+        // Its height stays its own, as in today's app: where a line needs less room, the wider card is lower, around the same middle.
+        const mid = b => b[1] + b[3] / 2
+        finds.check('its edge drags it wider', await p.wait(() => { const b = p.place('overlay', 'card-right'); return b && near([b[0], mid(b), b[2], 0], [wide[0] + 90, mid(wide), wide[2], 0], 6) }, 3000), `${at(wide)}, then ${at(p.place('overlay', 'card-right'))}`)
       } else finds.check('its right edge is there', false)
 
       p.mark()

@@ -865,11 +865,13 @@ fn refused_by_windows(t: &mut Try, other: HWND, item: &std::path::Path) {
         wait(900);
         let (g, s) = (got(), said());
         t.say("the check key works there: one press, one copy", keys_(&s, "Ctrl + D") == 1 && g.iter().filter(|k| *k == "+C").count() == 1, format!("app {s:?}, game {g:?}"));
+        // The check has the keyboard in the overlay by now, which hears the key itself: no "hotkey" line then.
+        let was = is_open(t);
         combo(&[VK_SHIFT, VK_SPACE]);
         wait(700);
         let s = said();
         let open = is_open(t);
-        t.say("the overlay key is heard too, and shuts it", keys_(&s, "Shift + Space") == 1 && !open && t.playing(), format!("open: {open}, app {s:?}, in front {}", who()));
+        t.say("the overlay key shuts it", was && !open && t.playing(), format!("open before: {was}, after: {open}, app {s:?}, in front {}", who()));
         t.stuck("an overlay Windows refused");
         if opened(t) {
             unlock();

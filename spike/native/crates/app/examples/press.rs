@@ -960,6 +960,15 @@ fn came(what: &str, now: impl Fn() -> bool) -> String {
 fn has_front(h: &std::sync::atomic::AtomicIsize) -> bool { let h = h.load(Ordering::SeqCst); h != 0 && unsafe { GetForegroundWindow() }.0 as isize == h }
 /// The stand-in's window. None: it was shut.
 fn the_game() -> Option<HWND> { Some(GAME.load(Ordering::SeqCst)).filter(|h| *h != 0).map(|h| HWND(h as *mut _)) }
+/// The kind of window that gets a click where the mouse is, and whose child it is of. No title: a player's own could be there.
+fn under() -> String {
+    let mut at = POINT::default();
+    let h = unsafe { let _ = GetCursorPos(&mut at); WindowFromPoint(at) };
+    if h.is_invalid() { return "nothing".into() }
+    let kind = |h: HWND| { let mut class = [0u16; 80]; let n = unsafe { GetClassNameW(h, &mut class) }; String::from_utf16_lossy(&class[..n.max(0) as usize]) };
+    let top = unsafe { GetAncestor(h, GA_ROOT) };
+    if top == h || top.is_invalid() { kind(h) } else { format!("{} in {}", kind(h), kind(top)) }
+}
 /// Another program's window comes to the front. Windows lets it only while the game or it is there: else it's clicked, as a player would.
 fn other() -> String {
     let Some(game) = the_game() else { return "false: the game's window is shut".into() };
@@ -1188,6 +1197,7 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
                 told = unsafe { OpenProcess(PROCESS_TERMINATE, false, one).is_ok_and(|p| { let ok = TerminateProcess(p, 0xC000_0005).is_ok(); let _ = CloseHandle(p); ok }) }.to_string()
             }
             "wheel" => mouse(MOUSEEVENTF_WHEEL, n[0]),
+            "under" => told = under(),
             "drag" => {
                 go(n[0], n[1]);
                 mouse(MOUSEEVENTF_LEFTDOWN, 0);
