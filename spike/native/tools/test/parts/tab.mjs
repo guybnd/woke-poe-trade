@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import { NotReached } from '../runner.mjs'
-import { Session, sleep } from '../session.mjs'
+import { sleep } from '../session.mjs'
 import { played } from './looks.mjs'
 
 const show = v => JSON.stringify(v)
@@ -15,21 +15,18 @@ const KEYS = /(a key|key \w+) (down|up)/
 const LIB = 'woke-regex-library'
 const free = () => new Promise((resolve, reject) => { const s = net.createServer(); s.on('error', reject); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)) }) })
 
-function edge () {
-  const at = ['ProgramFiles(x86)', 'ProgramFiles', 'LOCALAPPDATA'].filter(v => process.env[v]).map(v => path.join(process.env[v], 'Microsoft/Edge/Application/msedge.exe')).find(f => fs.existsSync(f))
-  if (!at) throw new NotReached("Edge isn't where Windows has it")
-  return at
-}
 /** A tab, and every word the app sends it. */
 export class Tab {
   heard = []; errors = []; #id = 0; #asks = new Map()
-  static async open (ctx, kept, port) {
+  static async open (p, kept, port) {
     const t = new Tab(), debug = await free()
     t.base = `http://127.0.0.1:${port}/`
-    t.browser = new Session(ctx.tool('examples/guard'), edge(), ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--window-size=1600,1000', `--remote-debugging-port=${debug}`, `--user-data-dir=${path.join(kept, 'edge')}`, '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', 'about:blank'], process.env, kept)
+    t.player = p
+    // Started by press, so it's held by the guard that holds the app.
+    if (await p.act(`browser ${debug} ${path.join(kept, 'edge')}`) !== 'up') throw new NotReached("Edge isn't where Windows has it")
     try {
       let page = null
-      for (let i = 0; i < 60 && !page && !t.browser.over; i++) { try { page = (await (await fetch(`http://127.0.0.1:${debug}/json`)).json()).find(p => p.type === 'page') } catch {} if (!page) await sleep(250) }
+      for (let i = 0; i < 60 && !page && !p.session.over; i++) { try { page = (await (await fetch(`http://127.0.0.1:${debug}/json`)).json()).find(p => p.type === 'page') } catch {} if (!page) await sleep(250) }
       if (!page) throw new NotReached("Edge didn't start")
       t.ws = new WebSocket(page.webSocketDebuggerUrl)
       await new Promise((resolve, reject) => { t.ws.onopen = resolve; t.ws.onerror = () => reject(new NotReached("Edge can't be asked")) })
@@ -66,7 +63,7 @@ export class Tab {
       line.onopen = () => { line.send(JSON.stringify({ name: 'CLIENT->MAIN::save-config', payload: { contents: JSON.stringify(all), isTemporary: false } })); setTimeout(() => { line.close(); resolve(true) }, 500) }
     }))`)
   }
-  async shut () { try { await Promise.race([this.tell('Browser.close'), sleep(1500)]) } catch {} try { this.ws?.close() } catch {} await this.browser?.close() }
+  async shut () { try { await Promise.race([this.tell('Browser.close'), sleep(1500)]) } catch {} try { this.ws?.close() } catch {} await this.player.act('browser') }
 }
 
 /** The app with its port open to this computer, and a tab in it. */
@@ -75,7 +72,7 @@ const withTab = (id, limit, shows, not, run) => ({
   async run (s, finds, ctx) {
     const p = s.player, file = path.join(s.kept, 'browser-tab.key')
     if (!await p.wait(() => fs.existsSync(file), 5000)) throw new NotReached('the app kept no key: it never listened')
-    const tab = await Tab.open(ctx, s.web, s.port), errors = p.errors.length
+    const tab = await Tab.open(p, s.web, s.port), errors = p.errors.length
     try {
       await run({ p, s, tab, key: fs.readFileSync(file, 'utf8') }, finds, ctx)
       finds.check('neither page threw an error', !tab.errors.length && p.errors.length === errors, [...tab.errors, ...p.errors.slice(errors)].join('; '))
