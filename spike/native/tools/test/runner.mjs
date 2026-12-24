@@ -20,6 +20,8 @@ class Finds {
   }
   /** It ran, but this doesn't show that the thing works. */
   unproven (why) { this.why = why }
+  /** Nothing may be played after this. */
+  stop (why) { this.end = why }
 }
 
 /**
@@ -106,6 +108,7 @@ export async function play ({ areas, games, wanted, fresh, dir, ctx, earlier = [
       else if (finds.why) [r.result, r.why] = ['UNPROVEN', finds.why]
       else r.result = 'PASS'
     }
+    if (finds.end) run.stopped = finds.end
     if (session?.refused) {
       [r.result, r.why] = ['REFUSED', `the app stopped itself: ${session.refused}`]
       run.stopped = `a mistake in this script, not in the app: it was started without folders of the test's own for ${key(part.id, game)}.`
@@ -154,8 +157,9 @@ export function summary (run, all) {
   }
   const limits = done.filter((r, i) => r.proves?.not && done.findIndex(o => o.id === r.id) === i)
   if (limits.length) out.push("## What a PASS doesn't show", '', ...limits.map(r => `- ${r.id}: ${r.proves.not}`), '')
-  const none = [...new Set(of('NOT WRITTEN').map(r => r.id))]
-  if (none.length) out.push(`## Not written yet (${none.length})`, '', none.join(', '), '')
+  const none = of('NOT WRITTEN').filter((r, i, l) => l.findIndex(o => o.id === r.id) === i)
+  if (none.length) out.push(`## Not written yet (${none.length})`, '', ...none.map(r => `- ${r.id}${r.why ? `: ${r.why}` : ''}`), '')
+  if (run.byHand?.length) out.push(`## By hand, never by this script (${run.byHand.length})`, '', run.byHand.join(', '), '')
   return out.join('\n')
 }
 

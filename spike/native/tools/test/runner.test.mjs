@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { after, test } from 'node:test'
+import { after, describe, test as one } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { badMoment, mayStart, real } from './safe.mjs'
 
@@ -34,18 +34,21 @@ const results = root => { const d = fs.readdirSync(path.join(root, 'out')).filte
 const of = (r, id, game) => r.results.find(x => x.id === id && x.game === game)
 const alive = root => fs.readdirSync('/proc').filter(p => /^\d+$/.test(p)).filter(p => { try { return fs.readFileSync(`/proc/${p}/cmdline`, 'utf8').includes(path.join(root, 'bin')) } catch { return false } })
 
+// Side by side: they mostly wait for programs to start.
+const all = [], test = (...a) => all.push(a)
+
 test('all well: both games, one start an area, and nothing left', async () => {
   const root = pc(), { code, said } = await play(root, [], { WOKE_EXTRA: 'of the player' })
   assert.equal(code, 0, said)
   const r = results(root)
-  assert.equal(r.results.length, 8 * 2 + 1 + 2 + 3)
+  assert.equal(r.results.length, 1 + 8 * 2 + 1 + 2 + 3)
   assert.ok(r.results.every(x => x.result === 'PASS'), said)
   const s = starts(root)
   assert.equal(s.length, 2 + 1 + 2 + 2, 'parts of an area share the app')
   assert.ok(s.every(x => x.args.includes('--title') && x.extra === null && [x.kept, x.home].every(f => f.startsWith(path.join(root, 'out/data')))))
   assert.deepEqual(fs.readdirSync(path.join(root, 'out/data')), [], 'the folders of the run are gone')
   assert.deepEqual(alive(root), [])
-  assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /22 PASS[\s\S]*doesn't show/)
+  assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /23 PASS[\s\S]*doesn't show/)
   assert.ok(fs.existsSync(path.join(r.dir, 'files')), 'the pictures of the reads are kept')
 })
 test('a failure, a hang, a crash and one that leaves a mess: each is its own, and the next starts afresh', { timeout: 60000 }, async () => {
@@ -103,10 +106,31 @@ test("the app's own guard says no: a mistake of the script, and the run stops th
   const root = pc(), { code, said } = await play(root, [], { FAKE_GUARD: '1' })
   const r = results(root)
   assert.equal(code, 1)
-  assert.equal(starts(root).length, 1, 'never tried again')
+  assert.equal(starts(root).length, 0)
   assert.equal(of(r, 'dock-places', 1).result, 'REFUSED')
-  assert.ok(r.results.slice(1).every(x => x.result === 'NOT REACHED'))
+  assert.ok(r.results.slice(2).every(x => x.result === 'NOT REACHED'))
   assert.match(said, /THE RUN FAILED: a mistake in this script/)
+})
+test('a guard that lets a start through ends the run there', { timeout: 60000 }, async () => {
+  for (const [loose, tries] of [['home', 1], ['both', 4]]) {
+    const root = pc(), { code } = await play(root, ['--only', 'item-keys', '--game', '2'], { FAKE_LOOSE: loose })
+    const r = results(root), g = of(r, 'guard-stops', 2)
+    assert.equal(code, 1)
+    assert.equal(g.result, 'FAIL')
+    assert.equal(g.checks.length, tries * 3)
+    assert.match(g.why, /the app stops itself/)
+    assert.equal(starts(root).length, 1)
+    assert.equal(of(r, 'item-keys', 2).result, 'NOT REACHED')
+    assert.deepEqual(alive(root), [])
+  }
+})
+test('a build without the guard: said, without a start', async () => {
+  const root = pc(), app = path.join(root, 'bin/woke-app')
+  fs.unlinkSync(app)
+  fs.writeFileSync(app, "#!/usr/bin/env node\nconsole.log('ready'); setInterval(() => {}, 1000)", { mode: 0o755 })
+  await play(root, ['--only', 'item-keys', '--game', '1'])
+  const r = results(root)
+  assert.deepEqual([of(r, 'guard-stops', 1).result, of(r, 'guard-stops', 1).why, of(r, 'item-keys', 1).result], ['NOT REACHED', 'no guard in this build', 'PASS'])
 })
 test('stopped half way, by Ctrl+C or killed: what was done is there, and nothing runs on', { timeout: 60000 }, async () => {
   for (const how of ['SIGINT', 'SIGKILL']) {
@@ -175,9 +199,12 @@ test('the list tells what is not written yet, apart from the rest', async () => 
   const root = pc(), list = path.join(root, 'list.json')
   fs.writeFileSync(list, JSON.stringify({ parts: [{ id: 'league-list', who: 'script', games: [1, 2], run: 'check' }, { id: 'first-setup', who: 'script', games: [1], run: 'import' }, { id: 'travel', who: 'guy', games: [1] }, { id: 'item-keys', who: 'script', games: [1, 2], run: 'game' }] }))
   const listed = await play(root, ['--list'], {}, { list })
+  assert.match((await play(root, ['--list', '--windows-list', list])).said, /league-list/)
+  assert.equal((await play(root, ['--windows-list', path.join(root, 'gone.json')])).code, 2)
   assert.match(listed.said, /league-list .*Not written yet\.\n/)
   assert.match(listed.said, /first-setup .*shut/)
   const { code } = await play(root, [], {}, { list })
   assert.equal(code, 0)
   assert.deepEqual(results(root).results.filter(x => x.result === 'NOT WRITTEN').map(x => `${x.id} ${x.game}`), ['league-list 1', 'league-list 2', 'first-setup 1'])
 })
+describe('the runner', { concurrency: 8 }, () => { for (const a of all) one(...a) })

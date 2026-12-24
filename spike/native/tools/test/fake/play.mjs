@@ -6,6 +6,6 @@ import { main } from '../run.mjs'
 const { root, tasks = ['explorer.exe'], out = path.join(root, 'out'), list = path.join(root, 'none.json') } = JSON.parse(process.env.FAKE_PC)
 const here = path.dirname(fileURLToPath(import.meta.url)), bin = path.join(root, 'bin')
 process.exitCode = await main(process.argv.slice(2), {
-  bin, exe: '', out, list, keys: path.join(here, 'keys.mjs'), files: { WOKE_NATIVE_DATA: bin }, tasks: () => tasks,
+  bin, exe: '', out, list, wait: 2500, keys: path.join(here, 'keys.mjs'), files: { WOKE_NATIVE_DATA: bin }, tasks: () => tasks,
   folders: () => ({ "today's app's settings": path.join(root, 'real/roaming/woke-poe-trade'), "Path of Exile's documents": path.join(root, 'real/documents/Path of Exile') })
 })

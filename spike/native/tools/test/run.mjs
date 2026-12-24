@@ -3,6 +3,7 @@
 //   node tools/test/run.mjs --failed        what failed or wasn't reached last time
 //   node tools/test/run.mjs --only a,b      these parts; --game 1 or 2 for one game
 //   node tools/test/run.mjs --list          which parts there are
+//   --windows-list <file>  another list of what is to be proven than windows-list.json
 //   --live also plays what asks the real internet (off by default)
 // See README.md beside this. It takes the keyboard and the mouse; Ctrl+C ends it.
 import crypto from 'node:crypto'
@@ -11,18 +12,20 @@ import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { play } from './runner.mjs'
-import { Session } from './session.mjs'
-import { BLOCKED, badFolder, badMoment, changed, look, mayStart, real } from './safe.mjs'
+import { Session, sleep } from './session.mjs'
+import { BLOCKED, STOPS, badFolder, badMoment, changed, inside, look, mayStart, real } from './safe.mjs'
 import game from './parts/game.mjs'
 import keys from './parts/keys.mjs'
 import reads from './parts/reads.mjs'
+import stops from './parts/stops.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...game, ...keys, ...reads]
+export const AREAS = [...stops, ...game, ...keys, ...reads]
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {
+  if (process.platform !== 'win32') return { out: path.join(native, 'out/test') }
   const known = name => execFileSync('powershell', ['-NoProfile', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8;[Environment]::GetFolderPath('${name}')`], { encoding: 'utf8' }).trim()
   const target = process.env.CARGO_TARGET_DIR ?? path.join(native, 'target')
   return {
@@ -44,13 +47,14 @@ export function windows () {
 }
 
 function options (argv) {
-  const o = { games: [1, 2], only: null, failed: false, live: false, list: false, app: null }
+  const o = { games: [1, 2], only: null, failed: false, live: false, list: false, app: null, windowsList: null }
   for (let i = 0; i < argv.length; i++) {
     const next = () => { const v = argv[++i]; if (v === undefined) throw new Error(`${argv[i - 1]} needs something after it.`); return v }
     if (argv[i] === '--game') { o.games = next().split(',').map(Number); if (!o.games.every(g => g === 1 || g === 2)) throw new Error('--game is 1, 2 or 1,2.') } else if (argv[i] === '--only') o.only = next().split(',').map(s => s.trim()).filter(Boolean)
     else if (argv[i] === '--failed') o.failed = true
     else if (argv[i] === '--live') o.live = true
     else if (argv[i] === '--list') o.list = true
+    else if (argv[i] === '--windows-list') o.windowsList = path.resolve(next())
     else if (argv[i] === '--app') o.app = next()
     else throw new Error(`What is ${argv[i]}? See the top of run.mjs.`)
   }
@@ -71,12 +75,17 @@ function keep (from, to) {
 export async function main (argv, pc, areas = AREAS, say = console.log) {
   let o, folders
   try { o = options(argv) } catch (e) { say(e.message); return 2 }
+  // The app's own guard is tried once a run, before all else.
+  areas = areas.map(a => (a.first ? { ...a, games: [o.games[0]] } : a))
   const parts = areas.flatMap(a => a.parts.map(p => ({ ...p, games: p.games ?? a.games ?? [1, 2] })))
-  const listFile = pc.list ?? path.join(native, 'windows-list.json')
-  const wantedList = fs.existsSync(listFile) ? JSON.parse(fs.readFileSync(listFile, 'utf8')).parts.filter(p => p.who === 'script') : []
+  const listFile = o.windowsList ?? pc.list ?? path.join(native, 'windows-list.json')
+  if (o.windowsList && !fs.existsSync(listFile)) { say(`There is no ${listFile}.`); return 2 }
+  const whole = fs.existsSync(listFile) ? JSON.parse(fs.readFileSync(listFile, 'utf8')).parts : []
+  const wantedList = whole.filter(p => p.who === 'script'), byHand = whole.filter(p => p.who === 'guy' || p.who === 'person').map(p => p.id)
+  const waits = p => (p.run in BLOCKED ? `"${p.run}" is shut: it would use real folders` : p.needs ? `it waits for: ${p.needs}` : null)
   if (o.list) {
     for (const p of parts) say(`${p.id.padEnd(24)} PoE ${p.games.join(' and ')}. ${p.proves.shows}${p.proves.not ? ` Not: ${p.proves.not}` : ''}`)
-    for (const p of wantedList) if (!parts.some(q => q.id === p.id)) say(`${p.id.padEnd(24)} PoE ${p.games.join(' and ')}. Not written yet.${p.run in BLOCKED ? ` "${p.run}" is shut: it would use real folders.` : ''}`)
+    for (const p of wantedList) if (!parts.some(q => q.id === p.id)) say(`${p.id.padEnd(24)} PoE ${p.games.join(' and ')}. Not written yet.${waits(p) ? ` ${waits(p)}.` : ''}`)
     return 0
   }
   for (const id of o.only ?? []) if (!parts.some(p => p.id === id)) { say(`There is no part "${id}". --list has them all.`); return 2 }
@@ -99,7 +108,8 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   const screen = /## screen (\d+) (\d+) (\d+)/.exec(spawnSync(tool('examples/guard'), [], { encoding: 'utf8' }).stdout ?? '')
   if (!screen) { say("Not started: guard doesn't say how big the screen is."); return 2 }
   const [w, h, dpi] = screen.slice(1).map(Number)
-  const build = crypto.createHash('sha256').update(fs.readFileSync(tool('woke-app'))).digest('hex').slice(0, 12)
+  const exe = fs.readFileSync(tool('woke-app'))
+  const build = crypto.createHash('sha256').update(exe).digest('hex').slice(0, 12)
 
   // Nothing of the player's own variables reaches the app.
   const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(WOKE_|PRESS_|READS$|ACTS_|DRIVE_|WEBVIEW2_)/i.test(k)))
@@ -123,6 +133,24 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
       fs.mkdirSync(path.join(kept, 'apt-data'), { recursive: true })
       fs.writeFileSync(path.join(kept, 'apt-data/config.json'), JSON.stringify(c))
       made.add(real(kept))
+    },
+    guarded: exe.includes(STOPS),
+    /**
+     * A start that the app's own guard has to stop. `change`: its variables to take away (null) or point at a
+     * missing folder. Were the guard not to hold, the app would still find made-up AppData folders by their variables.
+     */
+    startWrong: async change => {
+      const dir = ctx.folder('guard'), at = name => { const d = path.join(dir, name); fs.mkdirSync(d); return d }
+      const env = { ...clean, ...pc.files, WOKE_NATIVE_KEPT: at('kept'), WOKE_TEST_HOME: at('user'), LOCALAPPDATA: at('local'), APPDATA: at('roaming') }
+      if (!inside(home, dir)) throw new Error(`${dir} isn't in ${home}`)
+      for (const [name, to] of Object.entries(change)) if (to === null) delete env[name]; else env[name] = path.join(dir, to)
+      const s = new Session(tool('examples/guard'), tool('woke-app'), ['--log', '--offline', '--title', 'Woke guard test'], env, dir), from = Date.now()
+      await Promise.race([s.ended, sleep(pc.wait ?? 10000)])
+      const ms = Date.now() - from, code = s.over ? s.code : null
+      await s.close()
+      const wrote = fs.readdirSync(dir, { recursive: true }).filter(f => !['kept', 'user', 'local', 'roaming'].includes(f))
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
+      return { code, said: s.refused !== null, ms, log: s.log, wrote, changed: trouble() }
     },
     /**
      * Every start of the app goes through here. `run`: its name in the list; `program`: what
@@ -152,10 +180,10 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   try {
     const done = await play({
       areas, games: o.games, fresh: o.failed || !!o.only, dir: path.join(pc.out, stamp), ctx, trouble, say,
-      wanted: (p, g) => live(p) && (!o.only || o.only.includes(p.id)) && (!redo || redo.has(`${p.id} poe${g}`)),
-      earlier: earlier?.results ?? [],
-      unwritten: o.only ? [] : wantedList.filter(p => !parts.some(q => q.id === p.id)).flatMap(p => p.games.map(g => ({ id: p.id, game: g }))),
-      about: { build, screen: `${w}x${h} at ${Math.round(dpi / 0.96)} %`, last, live: o.live }
+      wanted: (p, g) => p.id === 'guard-stops' || live(p) && (!o.only || o.only.includes(p.id)) && (!redo || redo.has(`${p.id} poe${g}`)),
+      earlier: (earlier?.results ?? []).filter(r => r.id !== 'guard-stops'),
+      unwritten: o.only ? [] : wantedList.filter(p => !parts.some(q => q.id === p.id)).flatMap(p => p.games.map(g => ({ id: p.id, game: g, why: waits(p) }))),
+      about: { build, screen: `${w}x${h} at ${Math.round(dpi / 0.96)} %`, last, live: o.live, byHand }
     })
     const gone = pc.tasks().filter(t => ['woke-app.exe', 'acts.exe', 'press.exe', 'guard.exe'].includes(t.toLowerCase()))
     if (gone.length) say(`!!! still running: ${gone.join(', ')}`)
@@ -164,6 +192,6 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
-  if (process.platform !== 'win32') { console.log('This runs on Windows. Its own tests: node --test tools/test/*.test.mjs'); process.exit(2) }
+  if (process.platform !== 'win32' && !process.argv.includes('--list')) { console.log('This runs on Windows. Its own tests: node --test tools/test/*.test.mjs'); process.exit(2) }
   process.exit(await main(process.argv.slice(2), windows()))
 }

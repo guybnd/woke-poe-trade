@@ -63,6 +63,9 @@ export function mayStart ({ run, args, env, home, made }) {
   if ((!title || title.startsWith('--')) && !(made.has(real(kept)) && fs.existsSync(path.join(kept, 'apt-data')))) no('without --title it needs settings this run made.')
 }
 
+/** The line the app stops with rather than use a real folder in a test (crates/home), which ends it with 78. */
+export const STOPS = "Stopped: a test would have used the real user's folders"
+
 /** Names, sizes and times of change of all there is in these folders. Never what is in a file. */
 export function look (folders) {
   const seen = new Map()
