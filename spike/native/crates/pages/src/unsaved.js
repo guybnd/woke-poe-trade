@@ -51,6 +51,7 @@ function unsavedKept ({ hear, tell }) {
         hear(contents)
         return
       }
+      tell.theirs?.(contents)
       asking = true
       mine = null
       try { tell.ask() } finally { asking = false }
