@@ -1,5 +1,5 @@
 <template>
-  <Widget :config="config" move-handles="corners" :inline-edit="false" :readonly="true">
+  <Widget :config="config" move-handles="corners" :inline-edit="false" :readonly="true" @open="onOpen">
     <!-- With the campaign tracker placed, the run time is in its icon. -->
     <DockItem :menu="dockMenu" id="run-timer" title="Run timer" :show="!docked && !!run && !run.finished"
       :badge="delta != null ? formatDelta(delta) : null" :tone="delta == null ? 'accent' : delta <= 0 ? 'up' : 'down'"
@@ -288,14 +288,33 @@ const docked = computed(() => {
   return campaign.state?.asleep === true || dockIconShowing('campaign')
 })
 
-// Docked, only the panel can show: opened from All tools it comes with it, and
-// with the panel shut the window is shut too. The native app starts with every
-// window shut, so there an open one was clicked.
-watch(() => [props.config.wmWants === 'show', props.config.expanded, docked.value] as const, ([shown, expanded, isDocked], was) => {
-  if (!shown || expanded || !isDocked) return
-  if (was?.[0] && was[1]) wm.hide(props.config.wmId)
-  else if ((was && !was[0]) || (!was?.[2] && inNativeApp())) props.config.expanded = true
-}, { immediate: true })
+// Docked, only the panel can show: a click that opens the window opens it, also
+// when the window was open already with nothing to see (a click on its icon then
+// shuts it), and with the panel shut the window is shut too.
+function onOpen () { if (docked.value) props.config.expanded = true }
+let panelShut = false
+watch(() => props.config.expanded, (expanded) => {
+  if (expanded || !docked.value || props.config.wmWants !== 'show') return
+  panelShut = true
+  wm.hide(props.config.wmId)
+})
+watch(() => props.config.wmWants, (wants) => {
+  if (wants === 'hide' && !inNativeApp() && docked.value && !props.config.expanded && !panelShut) wm.show(props.config.wmId)
+  panelShut = false
+})
+if (inNativeApp()) {
+  // Its clicks come as a change of the settings, or open the page itself, which
+  // then still reads where you are in the campaign. A strip that was open when
+  // the campaign took it over just goes.
+  const START = 10_000
+  const since = Date.now()
+  watch(() => props.config.wmWants === 'show', (shown, was) => { if (shown && was === false) onOpen() })
+  watch(docked, (on) => {
+    if (!on || props.config.wmWants !== 'show' || props.config.expanded) return
+    if (Date.now() - since < START) onOpen()
+    else wm.hide(props.config.wmId)
+  }, { immediate: true })
+}
 
 const tab = shallowRef<'splits' | 'timeline' | 'history'>('splits')
 // Timeline: the run you're on, zone by zone, as it goes.
