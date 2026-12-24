@@ -106,7 +106,7 @@ impl Web {
             return w.browser.focus();
         }
         self.trade = self.open(Options {
-            title: "Trade".into(), url: url.into(), place: Place::At { x: at.x, y: at.y, w: at.w, h: at.h }, data: data_folder(), new_windows_here: false, login: None,
+            title: "Trade".into(), url: url.into(), place: Place::At { x: at.x, y: at.y, w: at.w, h: at.h }, data: data_folder(), new_windows_here: false, login: None, own: None
         });
     }
     pub fn close_trade(&mut self) { self.trade = None }
@@ -129,7 +129,7 @@ impl Web {
                 if matches!(account, Ok(Account::In(_))) { return this.sign_in_over(SignIn::Already, cx) }
                 this.login = this.open(Options {
                     title: "Sign in to pathofexile.com".into(), url: format!("{SITE}/login"), place: Place::Middle { w: 520, h: 760 },
-                    data: data_folder(), new_windows_here: true, login: Some((SITE.into(), SESSION.into())),
+                    data: data_folder(), new_windows_here: true, login: Some((SITE.into(), SESSION.into())), own: None
                 });
                 let Some(id) = this.login.as_ref().map(|w| w.id) else { return this.sign_in_over(SignIn::No, cx) };
                 cx.spawn(async move |this, cx| {
@@ -185,7 +185,7 @@ impl Web {
                     w.browser.focus();
                 }
             }
-            Event::Started { .. } => {}
+            Event::Started { .. } | Event::Said(_) | Event::Link(_) => {}
             Event::Login(value) => if is_login { self.try_login(id, value, cx) },
             Event::Failed(e) => cx.emit(WebEvent::Log(format!("browser window: {e}"))),
             Event::Closed { cleanly } => {

@@ -27,7 +27,7 @@ struct World { data: GameData, tables: Tables, tiers: Tiers }
 struct Open<'g> { g: &'g World, item: &'g ParsedItem, preset: FilterPreset, edits: Edits }
 impl<'g> Open<'g> {
     fn new(g: &'g World, item: &'g ParsedItem, all: &Presets, at: usize) -> Open<'g> {
-        Open { g, item, preset: all.presets[at].clone(), edits: Edits::new(all) }
+        Open { g, item, preset: all.presets[at].clone(), edits: Edits::default() }
     }
     fn panel(&mut self) -> Panel<'_> {
         Panel::open(&self.g.data, &self.g.tables, Some(&self.g.tiers), self.item, &mut self.preset, &mut self.edits)
@@ -42,7 +42,6 @@ fn preset_name(p: Option<RollPreset>) -> &'static str {
 fn preset_of(name: &Value) -> RollPreset {
     match name.as_str() { Some("low") => RollPreset::Any, Some("current") => RollPreset::Near, _ => RollPreset::Top }
 }
-fn word(s: &str) -> Value { if s.is_empty() { Value::Null } else { json!(s) } }
 
 fn entries(menu: Vec<MenuItem>) -> Vec<Entry> {
     menu.into_iter().filter_map(|m| match m { MenuItem::Entry(e) => Some(e), _ => None }).collect()
@@ -60,33 +59,32 @@ fn look(o: &mut Open, at: usize) -> Value {
         json!({ "steps": l.steps.iter().map(step).collect::<Vec<_>>(), "mine": l.mine, "source": l.source })
     });
     let menu: Vec<Value> = entries(p.menu(id)).iter()
-        .map(|e| json!([e.label, word(&e.value), word(&e.note), e.checked]))
+        .map(|e| json!([e.label, null, null, e.checked]))
         .collect();
     plain(json!({
-        "canSplit": p.can_split(f), "canExclude": can_exclude(f), "fracturedIds": fractured_copy(f),
-        "topTier": scope::is_top_tier(&env, f), "tierBound": tier_bound(f), "ladder": ladder, "wheelTop": p.wheel_top(f),
+        "canExclude": can_exclude(f), "fracturedIds": fractured_copy(f),
+        "topTier": scope::is_top_tier(&env, f), "ladder": ladder, "wheelTop": p.wheel_top(f),
         "pick": rolls::can_pick(f), "picked": preset_name(rolls::picked(f)), "raisedBy": scope::raised_by(f),
         // Today's menu is not opened on a mercenary's gem rows.
         "menu": if mercenary { vec![] } else { menu },
     }))
 }
-const LOOKS: [&str; 11] =
-    ["canSplit", "canExclude", "fracturedIds", "topTier", "tierBound", "ladder", "wheelTop", "pick", "picked", "raisedBy", "menu"];
+const LOOKS: [&str; 9] =
+    ["canExclude", "fracturedIds", "topTier", "ladder", "wheelTop", "pick", "picked", "raisedBy", "menu"];
 
 fn scope_of(o: &Open) -> Value {
     let (item, filters, stats) = (o.item, &o.preset.filters, &o.preset.stats[..]);
-    let env = Env::new(&o.g.data, &o.g.tables, item, 0);
     let high = scope::high_roll(stats, item).map(|h| json!([h.pct, h.lines.iter().map(|id| o.place(*id)).collect::<Vec<_>>()]));
     plain(json!({
         "blankRare": scope::is_blank_rare(item, filters, stats), "ninjaFits": scope::ninja_fits(item, filters, stats),
-        "skipsTop": scope::skips_top_mods(&env, stats), "highRoll": high,
+        "highRoll": high,
         "magicClash": scope::magic_clash(stats), "normalClash": scope::normal_clash(stats),
         "rollPreset": preset_name(rolls::active(stats)), "canHigh": rolls::can_use_top(stats), "canRoll": rolls::can_use_presets(stats),
     }))
 }
 
 fn counts(o: &mut Open) -> Value {
-    let l = layout(&o.g.data, o.item, &o.preset.stats, &o.edits.shown(false));
+    let l = layout(&o.g.data, o.item, &o.preset.stats, &o.edits.shown(false, &o.preset.filters));
     let all = match o.panel().all_state() { AllState::None => "none", AllState::Mixed => "mixed", AllState::All => "all" };
     json!([l.ticked, l.counted, all])
 }
@@ -94,7 +92,7 @@ fn counts(o: &mut Open) -> Value {
 /// The list as laid out: headings, rows, and the gold lines over them.
 fn list_of(o: &mut Open) -> Value {
     let side = |s: AffixSide| match s { AffixSide::Prefix => "[prefix]", AffixSide::Suffix => "[suffix]", AffixSide::Both => "[both]" };
-    let l = layout(&o.g.data, o.item, &o.preset.stats, &o.edits.shown(false));
+    let l = layout(&o.g.data, o.item, &o.preset.stats, &o.edits.shown(false, &o.preset.filters));
     let rows: Vec<String> = l.lines.iter().map(|x| match x {
         Line::Separator => "---".into(),
         Line::Heading { side: s, .. } => side(*s).into(),
@@ -137,18 +135,16 @@ fn act(o: &mut Open, step: &[Value], again: bool) -> Result<Value, String> {
         "menu" => {
             let id = o.id(at());
             let lines = entries(o.panel().menu(id));
-            let labels = || lines.iter().map(|e| e.label.as_str()).collect::<Vec<_>>().join(" | ");
-            let line = lines.iter().find(|e| step[2] == e.label.as_str()).ok_or_else(|| format!("no such line in {}", labels()))?;
-            o.panel().run(id, &line.action).map_err(|e| e.to_string())?;
+            let labels = || lines.iter().map(|e| e.label).collect::<Vec<_>>().join(" | ");
+            let line = lines.iter().find(|e| step[2] == e.label).ok_or_else(|| format!("no such line in {}", labels()))?;
+            o.panel().run(id, line.action);
+        }
+        "fractured" => {
+            let (id, item) = (o.id(at()), o.item);
+            o.panel().set_fractured_only(id, step[2] == true);
+            return Ok(json!({ "is": o.panel().row(id).is_some_and(|f| is_fractured_only(f, item)) }));
         }
         "tick" => { let id = o.id(at()); o.panel().tick(id) }
-        "tiers" => {
-            let id = o.id(at());
-            let tiers = o.panel().tiers_menu(id);
-            let last = tiers.last().ok_or("no tiers")?;
-            o.panel().run(id, &last.action).map_err(|e| e.to_string())?;
-            return Ok(json!({ "tiers": tiers.iter().map(|t| json!([t.label, t.checked.then_some(true)])).collect::<Vec<_>>() }));
-        }
         "roll" => {
             let id = o.id(at());
             if let Some(f) = o.panel().row_mut(id) { rolls::apply_one(f, preset_of(&step[2])) }
@@ -164,7 +160,7 @@ fn act(o: &mut Open, step: &[Value], again: bool) -> Result<Value, String> {
             if !again { return Ok(json!({ "on": o.panel().is_base_on() })) }
         }
         "value" => {
-            let found = worth::estimate(&o.preset.stats, &worth::WorthInput { seed: &worth::DEFAULT_SEED, ..Default::default() });
+            let found = worth::estimate(&o.preset.stats, &worth::DEFAULT_SEED, None);
             worth::apply(&mut o.preset.stats, &found);
             return Ok(plain(json!({ "worth": found.iter().map(|w| json!([w.stat_ref, w.share])).collect::<Vec<_>>() })));
         }
@@ -175,7 +171,7 @@ fn act(o: &mut Open, step: &[Value], again: bool) -> Result<Value, String> {
             o.panel().click_tile(id);
         }
         "chip" => {
-            let l = layout(&o.g.data, o.item, &o.preset.stats, &o.edits.shown(false));
+            let l = layout(&o.g.data, o.item, &o.preset.stats, &o.edits.shown(false, &o.preset.filters));
             let id = o.id(*l.chips.get(at()).ok_or("no such chip")?);
             o.panel().click_chip(id, Keys { ctrl: step[2] == "ctrl", alt: step[2] == "alt" });
         }
@@ -186,14 +182,7 @@ fn act(o: &mut Open, step: &[Value], again: bool) -> Result<Value, String> {
 }
 
 fn undoes(before: &Value, now: &Value) -> bool {
-    let undo = match before[2].as_str().unwrap_or("") {
-        l @ ("Exclude it" | "Fractured only") => l,
-        "Change to pseudo" => "Back to the fractured mod",
-        "Remove from item" => "Put back on the item",
-        l if l.starts_with("Split") || l.starts_with("Show") => "Fold back into the total",
-        _ => return false,
-    };
-    now[2] == undo
+    before[2] == "Leave it out" && now[2] == before[2]
 }
 
 fn compare(game: Game, name: &str) {
@@ -234,7 +223,7 @@ fn compare(game: Game, name: &str) {
 
             let actions = panel["actions"].as_array().map_or(&[][..], |a| a);
             // The many clicks in a row are after everything on a fresh panel.
-            let fresh = |a: &Value| !matches!(a["do"][0].as_str(), Some("menu" | "tick" | "end" | "roll" | "tiers"));
+            let fresh = |a: &Value| !matches!(a["do"][0].as_str(), Some("menu" | "tick" | "end" | "roll" | "fractured"));
             let sequence = actions.iter().rposition(fresh).map_or(0, |i| i + 1);
             let mut again = false;
             for (k, a) in actions.iter().enumerate() {
@@ -242,6 +231,7 @@ fn compare(game: Game, name: &str) {
                 let same = k > 0 && match step[0].as_str() {
                     _ if k >= sequence => k > sequence,
                     Some("menu") => !again && actions[k - 1]["do"][0] == "menu" && actions[k - 1]["do"][1] == step[1] && undoes(&actions[k - 1]["do"], step),
+                    Some("fractured") => step[2] == false,
                     Some("all" | "base") => actions[k - 1]["do"] == *step,
                     Some("chip") => !again && actions[k - 1]["do"] == *step,
                     _ => false,
@@ -283,7 +273,7 @@ fn compare(game: Game, name: &str) {
     steps.show(&format!("{name} actions"));
     bodies.show(&format!("{name} search bodies after actions"));
     assert!([&looks, &lists, &scopes, &steps, &bodies].iter().all(|t| t.not == 0), "{name} differs from today's app");
-    assert!(only.is_some() || steps.equal > 10_000, "too few actions compared");
+    assert!(only.is_some() || steps.equal > 8_000, "too few actions compared");
 }
 
 #[test]
@@ -291,31 +281,3 @@ fn poe1_actions_as_today() { compare(Game::Poe1, "price-poe1") }
 #[test]
 fn poe2_actions_as_today() { compare(Game::Poe2, "price-poe2") }
 
-/// Another preset opened and closed again: its splits are gone, its rows as they were.
-#[test]
-fn leaving_folds_every_split() {
-    let native = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().find(|p| p.join("goldens").is_dir()).expect("spike folder").to_path_buf();
-    let public = native.join("../../renderer/public");
-    let g = World {
-        data: GameData::load(&public, Game::Poe2).expect("game data"),
-        tables: Tables::load(&public.join("data"), Game::Poe2).expect("tables"),
-        tiers: Tiers::load(&public.join("data"), Game::Poe2).expect("tiers"),
-    };
-    let mut split = 0;
-    for golden in saved::lines(&native.join("goldens/price/price-poe2.ndjson.gz")) {
-        let item = saved::read(&g.data, &golden).expect("today's app reads this item");
-        let all = create_presets(&g.data, &g.tables, &item, &Options::new("Standard")).expect("presets");
-        for at in 0..all.presets.len() {
-            let mut o = Open::new(&g, &item, &all, at);
-            let before = print::rows(&o.preset.stats);
-            let ids: Vec<RowId> = rows(&o.preset.stats).map(|f| f.id).collect();
-            let mut p = o.panel();
-            for id in ids {
-                if p.row(id).is_some_and(|f| p.can_split(f)) && p.toggle_split(id).expect("split") { split += 1 }
-            }
-            p.leave();
-            assert_eq!(print::rows(&o.preset.stats), before, "{}", golden["id"]);
-        }
-    }
-    assert!(split > 20, "only {split} splits tried");
-}

@@ -1,12 +1,21 @@
-# Parked, 24 December 2026
+# Native app: status, 24 December 2026
 
-Order of work: the next release, then the big cut, then this, if the speed is worth it. Nothing here merges to master as it is, and nothing has shipped.
+Guy picked: go, and keep today's fade. Work goes on here, on `native-spike`. It never merges to master and nothing has shipped.
 
-## The question it answers
+The shape is direction C: price check, loot filter, dock and hotkeys native; every other tool is today's own page in one browser window, there only while a tool is open.
 
-Is a native Windows app (Rust, no Electron, no browser engine for these screens) worth it, for the price check and the loot filter first? If yes, the shape is direction C: price check, loot filter, dock and hotkeys native, and the other windows start a browser only when opened.
+## Where it stands
 
-Proposed rule, not confirmed by Guy: continue if native is clearly faster in both games on a real PC and stays under about 100 MB. Stop if it only saves memory.
+| Part | State |
+|---|---|
+| Price check | Matches master of 24 December in the recorded comparisons, both games. Real searches on the trade site returned 15 to 20 listings each. |
+| Hotkeys, dock | Real key presses on a GitHub Windows machine pass in both games. The filter's stricter and looser keys work; its reload key waits until filters are written to the game's own folder. |
+| Loot filter | Merged in, all pages and the Alt+F card. Matches master of 24 December in the recorded comparisons, both games. Still to come: the "Wrong filter in game" and "older version" banners. |
+| Other tools | 11 open from the dock. What the rest need is in `WINDOWS.md`. |
+| Sign-in | **Not tested.** It needs Guy's own login. |
+| A real game client | **Not tested.** Only a stand-in window. |
+
+Dock, still missing: What's new counts and seals, first-run help, prices in the find box, Ctrl + Space search, theme and size in the layout pop-up, "Next time" keys.
 
 ## Final numbers, on a real laptop
 
@@ -26,19 +35,18 @@ Run of 24 December: i9-12900H, 2560x1440 at 240 Hz, both games, four starts a se
 - Today's app here is `9d793972`, with the same `one-piece.ts` as 1.330.47.
 - "No fade" for today's app is its reduced motion setting, which also skips the wait that shows the window in one piece.
 - Today's app looks at the clipboard every 24 ms (`HostClipboard.ts`); native is told of a change. Estimated at 10 to 16 ms of the 34 ms left between them.
+- The first program to use WebView2 after Windows starts waits for Edge's files to come off the disk: 5, 11, 25 and 50 s on GitHub's fresh machines, 0.3 s for the next program on the same one, with its own new data folder. Not measured after a restart of a real PC. While a tool waits longer than 0.7 s the overlay says "Opening" and its name.
 - Native has only the price check, filter and hotkeys, so its memory is not a forecast for a finished app. One browser window (WebView2) adds about 87 MB, measured on GitHub's machine.
 - Not measured: a real game running, the rare slow check, a new item's first check on its own, live trade searches.
-
-**Recommendation: stop.** Dropping today's fade gets most of the speed. By the unconfirmed rule above native passes; the reason to stop is that the fade was most of the gap and shared logic would live in two languages. Guy's pick is on the page: https://claude.ai/artifact/Ds2WRZuRKDpFDaiecUsTqR
 
 ## What works
 
 - **Price check**, both games: item reading, trade searches, filters, presets, listings, bulk exchange, related items, map strips, chips, poe.ninja prices, item tooltips. Compared with today's TypeScript answers on real items ("goldens").
 - **Loot filter writer**: 21 of 21 test filters equal today's file for a fresh profile, in both games.
-- **Loot filter, 24 December**: brought in line with master after the big cut, on `native-spike-filter`: one Alt+F card, one style editor, whole-filter share codes, extra scores on Base ranks.
+- **Loot filter, 24 December**: in line with master after the big cut: one Alt+F card, one style editor, whole-filter share codes, extra scores on Base ranks.
 - **Loot filter window**: all pages and the Alt+F card compile and are drawn in both games, 98 unit tests pass.
 
-Never tried by hand over a game: clicking, dragging, pinning, hovering, saved places, sign-in, travel, and a normal trade search over the new cookies and redirects. Try those first.
+Never tried by hand over a real game: dragging, pinning, saved places, sign-in and travel.
 
 ## Branches
 
@@ -46,13 +54,11 @@ Everything is pushed. `native-spike` is the main one.
 
 `native-spike` holds everything, all filter pages included, and builds. `native-spike-speed` is the same, running only the comparison. The others are already merged into it.
 
-Not run since the last merges: the worth and item text tests (`cargo test -p woke-net --lib pob`) and the drawn pictures of the price check. Push with `[run]` to run them.
-
 ## Build and test
 
-- On GitHub: push to a `native-spike*` branch with `[run]` in the newest commit's message; without it nothing runs. `.github/workflows/native-spike.yml` compiles, tests, draws pictures and presses real keys. A new branch with no new commit starts nothing.
+- On GitHub: push to a `native-spike*` branch with `[run]` in the newest commit's message; without it nothing runs. `[long]` adds the long session: 300 checks, the dock, the filter and a browser window opened over and over, with memory after each step. A new push ends a long session still going. `.github/workflows/native-spike.yml` compiles, tests, draws pictures and presses real keys. A new branch with no new commit starts nothing.
 - On Windows: `source env.sh` in Git Bash, then `cargo build --release -p woke-app`. The paths in it are the laptop's: `C:\GitHub\woke\tools`. Rust 1.100.1 `x86_64-pc-windows-gnullvm` with llvm-mingw, no admin needed. One build at a time, and none while PoE is open.
-- Tests: `cargo test -p woke-core -p woke-price -p woke-net -p woke-panel`. The goldens they read are written by the scripts in `goldens/`.
+- Tests: `cargo test -p woke-core -p woke-price -p woke-net -p woke-panel -p woke-settings -p woke-tools -p woke-loot`. The goldens they read are written by the scripts in `goldens/`.
 
 ## The comparison on a real PC
 
@@ -66,10 +72,10 @@ The short run is `2 1 today,native` in place of `3 3`, with `COMPARE_REST=8000`.
 
 ## What changed in today's app since
 
-The spike matches master at `9d793972` (PR 1855, 23 December).
+The spike matches master as merged on 24 December (`git merge-base HEAD origin/master`).
 
 ```
-git log --oneline 9d793972..origin/master -- renderer/src/parser renderer/src/web/price-check renderer/src/web/woke/price-insight renderer/src/web/woke/loot-filter
+git log --oneline $(git merge-base HEAD origin/master)..origin/master -- renderer/src/parser renderer/src/web/price-check renderer/src/web/woke/price-insight renderer/src/web/woke/loot-filter
 ```
 
 1. Merge master into `native-spike` (only `spike/` and one workflow file are ours, so it should not conflict).

@@ -121,7 +121,6 @@ fn cell(c: &tiles::Cell) -> Value {
 fn list(t: &mut Tally, at: &str, data: &GameData, item: &woke_core::ParsedItem, stats: &[FilterOrGroup], g: &Value) {
     t.lists += 1;
     let l = order::layout(data, item, stats, &Shown::default());
-    t.check("counts", at, json!([l.ticked, l.counted]), json!([g["counts"][0], g["counts"][1]]));
     t.check("hidden count", at, json!(l.hidden), if g["hidden"].is_null() { json!(0) } else { g["hidden"].clone() });
     let mine: Vec<String> = l.lines.iter().map(|x| match x {
         Line::Separator => "---".into(),

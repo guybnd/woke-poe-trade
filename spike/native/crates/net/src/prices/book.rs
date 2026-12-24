@@ -1,6 +1,7 @@
 //! One league's prices as poe.ninja sent them. The text is kept and searched,
 //! not turned into objects: tens of thousands of rows, a handful looked up.
 
+use super::lookup::{ASSUMED_LEVEL, wombgift_level};
 use super::units::{PriceUnit, Rates};
 use crate::js;
 use memchr::memmem;
@@ -302,14 +303,16 @@ impl PriceBook {
         self.variants(ns, name).into_iter().next()
     }
 
-    /// An item known only by name: its plain row, else its first variant,
+    /// An item known only by name: its plain row, else a map drop's row for
+    /// one listed by level, else its first variant,
     /// never a PoE 2 unique's runic copy while it has a row on its own base.
     pub fn by_name(&self, ns: &'static str, name: &str) -> Option<Row> {
         if let Some(plain) = self.find(&Query::new(ns, name, None)) {
             return Some(plain.row);
         }
         let rows = self.variants(ns, name);
-        rows.iter().find(|r| !r.variant.as_deref().is_some_and(is_runic_base)).or(rows.first()).cloned()
+        let map_drop = |r: &&Row| r.variant.is_some() && r.variant == wombgift_level(&r.name, ASSUMED_LEVEL);
+        rows.iter().find(map_drop).or_else(|| rows.iter().find(|r| !r.variant.as_deref().is_some_and(is_runic_base))).or(rows.first()).cloned()
     }
 
     /// Every row of a block, for lists.

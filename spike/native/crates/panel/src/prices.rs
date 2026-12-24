@@ -81,7 +81,6 @@ impl Panel {
         ];
         self.weigh_nightmare(cx);
         self.parts = Some(Parts { about, mark, rate, verdict, bulk: None, exchange: false, waiting: false, unit_menu: None, _events: events, sources: kept });
-        self.ask_worth(cx);
         self.load_unknown(cx);
         self.reprice();
         self.load_chips(cx);
@@ -101,7 +100,6 @@ impl Panel {
         let width = self.frame.width;
         if let Some(p) = &self.parts {
             p.mark.read(cx).chart().update(cx, |c, cx| c.set_width(width, cx));
-            if let Some((bulk, _)) = &p.bulk { bulk.update(cx, |b, cx| b.set_width(width, cx)) }
         }
         if self.listings.is_some() { self.recount(cx) }
         cx.notify();
@@ -211,8 +209,8 @@ impl Panel {
         if p.bulk.as_ref().is_some_and(|(t, _)| t.read(cx).league() != league) { p.bulk = None }
         if let Some((table, _)) = &p.bulk { table.update(cx, |t, cx| t.set_ask(ask, cx)); return cx.notify() }
         let about = About { league: league.clone(), ..p.about.clone() };
-        let (width, builtin) = (self.frame.width, self.web.builtin);
-        let table = cx.new(|cx| { let mut t = BulkTable::new(about, ask, false, cx); t.set_width(width, cx); t.builtin = builtin; t });
+        let builtin = self.web.builtin;
+        let table = cx.new(|cx| { let mut t = BulkTable::new(about, ask, false, cx); t.builtin = builtin; t });
         let events = cx.subscribe(&table, |this: &mut Panel, table, e: &BulkEvent, cx| match e {
             BulkEvent::Whisper { text } => cx.emit(PanelEvent::Chat { text: text.clone(), from: table.downgrade() }),
             BulkEvent::OnlineMenu(at) => this.open_online(*at, true, cx),
@@ -252,9 +250,9 @@ impl Panel {
     pub(crate) fn ninja_holds(&self) -> bool {
         self.parts.as_ref().is_some_and(|p| p.about.found().is_some()) && (self.by_exchange() || is_priced_as_is(&self.item, self.data.is_poe2()))
     }
-    pub(crate) fn price_verdict(&self, cx: &Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn price_verdict(&self, _: &Context<Self>) -> Option<AnyElement> {
         let p = self.parts.as_ref()?;
-        if let Some((bulk, _)) = &p.bulk { return Some(bulk.read(cx).verdict().into_any_element()) }
+        if p.bulk.is_some() { return None }
         let fixed = is_priced_as_is(&self.item, self.data.is_poe2());
         p.about.found()?;
         let shown = if fixed { self.listings.is_none() } else { self.by_exchange() };

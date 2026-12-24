@@ -33,6 +33,14 @@ fn floor_to(value: f64, brackets: &[f64]) -> f64 {
     let at = brackets.iter().rposition(|b| *b <= value).unwrap_or(0);
     brackets[at]
 }
+/// PoE 1's Wombgifts have a row for each of these item levels ("Ancient
+/// Wombgift", "40"): one goes with the highest it reaches.
+pub fn wombgift_level(name: &str, item_level: f64) -> Option<String> {
+    name.ends_with(" Wombgift").then(|| js::num(floor_to(item_level, &[40.0, 68.0, 75.0, 84.0])))
+}
+/// With only a name to go by, an item is taken as a drop in a tier 15 map.
+pub const ASSUMED_LEVEL: f64 = 82.0;
+
 /// A number in a row's variant; one the copy lacks finds no row.
 fn shown(n: Option<f64>) -> String {
     n.map_or_else(|| "undefined".into(), js::num)
@@ -397,10 +405,9 @@ pub fn query_for(item: &ParsedItem, poe2: bool) -> Option<Query> {
     if item.category == Some(ItemCategory::ClusterJewel) && item.rarity == Some(ItemRarity::Normal) {
         return for_cluster(item);
     }
-    if info.ref_name.ends_with(" Wombgift")
-        && let Some(level) = js::truthy(item.item_level)
-    {
-        return Some(Query::new(ns, &info.ref_name, Some(&js::num(floor_to(level, &[40.0, 68.0, 75.0, 84.0])))));
+    // PoE 1's go by item level; one checked by name has none and is a map drop's.
+    if !poe2 && let Some(level) = wombgift_level(&info.ref_name, item.item_level.unwrap_or(ASSUMED_LEVEL)) {
+        return Some(Query::new(ns, &info.ref_name, Some(&level)));
     }
     plain()
 }

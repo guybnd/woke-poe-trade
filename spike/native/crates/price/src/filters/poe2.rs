@@ -6,6 +6,7 @@ use super::pseudo::properties::{Prop, prop_row};
 use super::stat_filters::{Env, Mode, exact_rows, row_of};
 use super::types::*;
 use crate::Error;
+use crate::look::order::is_uses_box;
 use std::sync::Arc;
 use woke_core::data::{Decimals, GameData, Stat, StatMatcher, StatOrGroup};
 use woke_core::js;
@@ -319,6 +320,11 @@ pub(super) fn add_rows(env: &Env, out: &mut Presets, opts: &Options) -> Result<(
         tweak_filters(item, &mut preset.filters, base);
         use_mageblood(item, preset);
         mark_origins(&mut preset.stats);
+        // A 1-use tablet never prices a 10-use one: on from the start, at its own uses.
+        if let Some(uses) = preset.stats.iter_mut().find_map(|s| match s { FilterOrGroup::Row(r) if is_uses_box(r) => Some(r), _ => None }) {
+            uses.disabled = false;
+            if let Some(r) = &mut uses.roll { r.min = Some(r.value) }
+        }
         let rows = top_rows(env, range, base)?;
         if rows.is_empty() {
             continue;

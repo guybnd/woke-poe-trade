@@ -1,16 +1,15 @@
 //! What an item's own kind adds to a check, in the window and on the instant card:
-//! a card's full set and drops, a Stacked Deck's worth, "Imbue it?" and what a
-//! Vaal Orb could make of a clean gem.
-use super::chips::{alpha, card, coined, coined_or_none, pill_at, signed, tone};
-use super::files::{CARDS, CORPSES, DROPS, IMBUED, SOUL_CORES};
+//! a card's full set and drops, a Stacked Deck's worth, and "Imbue it?".
+use super::chips::{alpha, card, coined_or_none, pill_at, signed, tone};
+use super::files::{CARDS, DROPS, IMBUED, SOUL_CORES};
 use super::ninja::{About, price_text};
-use gpui::{AnyElement, App, Context, Div, Hsla, Rgba, SharedString, Stateful, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
+use gpui::{AnyElement, App, Context, Div, Hsla, Rgba, Stateful, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use woke_core::parser::meta::ItemCategory;
 use std::rc::Rc;
 use std::sync::Arc;
 use woke_core::{BaseType, GameData, Namespace};
 use woke_net::prices::cards::{self, DeckCall, DropFacts, MapTip, SetSum};
-use woke_net::prices::gems::{self, GemForms, GemTarget, chance, percent};
+use woke_net::prices::gems::{self, GemForms, chance, percent};
 use woke_net::prices::imbue::{self, CoreResult, MIN_LISTINGS};
 use woke_net::prices::units::Rates;
 use woke_ui::theme::*;
@@ -36,19 +35,12 @@ pub(crate) struct Special {
     set: Option<CardSet>,
     deck: Option<(DeckCall, String, String)>,
     pub imbue: Option<Imbue>,
-    targets: Vec<GemTarget>,
-    /// A corpse's name: its monster shows on the card.
-    corpse: Option<String>,
     rates: Rates,
     poe2: bool,
 }
 
 fn is_card(about: &About) -> bool {
     about.item.category == Some(ItemCategory::DivinationCard) || about.item.info.namespace == Namespace::DivinationCard
-}
-/// "Perfect Hydra", "Imperfect Warlord", "Meatsack": PoE 1's only names with no class at all in the item data.
-fn is_corpse(about: &About) -> bool {
-    !about.poe2() && about.item.category.is_none() && about.item.info.namespace == Namespace::Item
 }
 /// A Soul Core imbues a clean level 20 skill gem, in PoE 1.
 fn can_imbue(about: &About) -> bool {
@@ -64,7 +56,6 @@ impl Special {
             DROPS.want(cx, then);
             if small { CARDS.want(cx, then) }
         }
-        if small && is_corpse(about) { CORPSES.want(cx, then) }
         if can_imbue(about) {
             let (client, league, skill) = (about.market.client.clone(), about.market.prices.book().league.clone(), about.name().to_string());
             SOUL_CORES.want(cx, move |this, cx| {
@@ -99,7 +90,6 @@ impl Special {
                 Some(CardSet { n, lines: markup(text), sum: cards::set_sum(n, about.found().map(|f| f.row.chaos), reward, &rates), gives, data: about.data.clone() })
             });
         }
-        if small && is_corpse(about) { out.corpse = CORPSES.get().and_then(|c| Some(name.to_string()).filter(|n| c.contains_key(n))) }
         if name == cards::STACKED_DECK && !poe2 && let Some(chances) = chances {
             // The app keeps no deck sessions yet, so it's always by drop rates.
             out.deck = cards::deck_verdict(&book, chances, &[], &rates);
@@ -109,7 +99,6 @@ impl Special {
             let results = imbue::results(data, &prices, &book, name, clean);
             out.imbue = (!results.is_empty()).then(|| Imbue { skill: name.into(), clean, results });
         }
-        if small && about.item.category == Some(ItemCategory::Gem) && about.found().is_some() { out.targets = gems::item_targets(&book, &about.data, &about.item) }
         out
     }
 
@@ -204,18 +193,6 @@ impl Special {
                 .child(div().h_full().flex_1().bg(linear_gradient(90., linear_color_stop(fade(0.), 0.), linear_color_stop(fade(0.5), 1.))))
                 .child(div().h_full().flex_1().bg(linear_gradient(90., linear_color_stop(fade(0.5), 0.), linear_color_stop(fade(0.), 1.)))));
         let mut out = vec![];
-        if let Some(m) = self.corpse.as_ref().and_then(|n| CORPSES.get()?.get(n)) {
-            out.push(block().num(px(15.)).text_center().text_color(DIM)
-                .child(div().flex().child("Raise Spectre corpse ·\u{a0}").child(div().text_color(MAGIC).child(m.c.clone())))
-                .children(m.a.iter().map(|a| div().text_color(MAGIC).child(a.clone()))).when(m.m == 1, |d| d.child("Mirage areas only")));
-        }
-        if !self.targets.is_empty() {
-            out.push(block().child(div().flex().flex_wrap().justify_center().gap(z(6.)).children(self.targets.iter().map(|t| {
-                let title = format!("A corrupted {} on poe.ninja: what a Vaal Orb that {} makes it worth", t.label, if t.level { "adds a level" } else { "adds quality" });
-                div().id(SharedString::from(t.key.clone())).flex().flex_none().items_center().gap(z(4.)).px(z(7.)).py(z(1.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).num(z(14.)).text_color(DIM).whitespace_nowrap()
-                    .child(t.label.clone()).child(div().text_color(GOLD).semibold().child(coined(&self.rates, t.chaos, 14. * Z, 16. * Z, self.poe2))).tooltip(tip(title))
-            }))));
-        }
         out.extend(imbue.map(|chip| block().child(chip)));
         out.extend(self.deck_chip(Z).map(|chip| block().child(chip)));
         out.extend(self.set.as_ref().map(|s| block().child(self.set_line(s, check))));

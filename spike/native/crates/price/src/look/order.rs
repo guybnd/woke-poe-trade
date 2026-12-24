@@ -3,11 +3,10 @@ use super::kind::{Section, section};
 use super::tiles::{self, Tiles};
 use crate::filters::types::{Fold, FilterOrGroup, FilterTag, RowId, StatFilter};
 use std::collections::HashSet;
-use std::sync::Arc;
 use woke_core::parser::item::{ItemRarity, ParsedItem};
 use woke_core::parser::meta::ItemCategory as C;
 use woke_core::parser::modifiers::ModifierType as T;
-use woke_core::parser::mods::{Generation, ParsedModifier};
+use woke_core::parser::mods::Generation;
 use woke_core::GameData;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -35,6 +34,15 @@ pub fn is_socket_box(f: &StatFilter) -> bool {
     first_id(f) == "item.rune_sockets"
 }
 
+/// A PoE 2 tablet's uses left: a box too.
+pub fn is_uses_box(f: &StatFilter) -> bool {
+    f.roll.is_some() && (f.stat_ref.ends_with("\n# uses remaining") || f.stat_ref.ends_with("\n# use remaining"))
+}
+/// A row a header box stands for: not in the list of mods.
+pub fn is_header_box(f: &StatFilter) -> bool {
+    is_socket_box(f) || is_uses_box(f)
+}
+
 /// The side of the item mods a row reads; `None` for one with no prefix or suffix behind it.
 pub fn side_of(f: &StatFilter) -> Option<AffixSide> {
     if is_empty_row(f) {
@@ -52,22 +60,6 @@ pub fn side_of(f: &StatFilter) -> Option<AffixSide> {
         (false, true) => Some(AffixSide::Suffix),
         _ => None,
     }
-}
-
-/// The mod behind a row, when it's all one prefix or suffix mod.
-pub fn sole_affix_mod(f: &StatFilter) -> Option<&Arc<ParsedModifier>> {
-    let first = &f.sources.first()?.modifier;
-    let one_side = matches!(side_of(f), Some(AffixSide::Prefix | AffixSide::Suffix));
-    (one_side && f.sources.iter().all(|s| Arc::ptr_eq(&s.modifier, first))).then_some(first)
-}
-
-/// How many mods "Remove from item" took off a side; a hybrid's rows count once.
-pub fn removed_mods(stats: &[FilterOrGroup], side: AffixSide) -> usize {
-    stats.iter()
-        .filter_map(|s| match s { FilterOrGroup::Row(r) if r.removed_mod && side_of(r) == Some(side) => sole_affix_mod(r), _ => None })
-        .map(Arc::as_ptr)
-        .collect::<HashSet<_>>()
-        .len()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -136,8 +128,10 @@ pub struct Layout {
 #[derive(Debug, Clone, Default)]
 pub struct Shown {
     pub hidden_too: bool,
-    /// Rows that came out of a split total: they stay under it.
-    pub children: HashSet<RowId>,
+    /// Whether each lookup (Mageblood, an item picker) is on: they count as rows.
+    pub lookups: Vec<bool>,
+    /// The item has a picker: with no other row it counts as one, picks or not.
+    pub picker: bool,
     /// Tiles in the order they were clicked.
     pub picked: Vec<RowId>,
 }
@@ -160,22 +154,16 @@ pub fn layout(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], shown
         FilterOrGroup::Group(g) => g.meta.hidden.is_some(),
     };
     let listed: Vec<usize> = (0..stats.len())
-        .filter(|&i| !matches!(&stats[i], FilterOrGroup::Row(f) if (is_empty_row(f) && f.disabled) || is_socket_box(f) || f.room_strip))
+        .filter(|&i| !matches!(&stats[i], FilterOrGroup::Row(f) if (is_empty_row(f) && f.disabled) || is_header_box(f) || f.room_strip))
         .collect();
     let counted: Vec<usize> = listed.iter().copied()
         .filter(|&i| (shown.hidden_too || is_ticked(&stats[i]) || !kept_away(i)) && (is_ticked(&stats[i]) || !at_top(i)))
         .collect();
 
-    // In a tooltip's order. A split total's mods stay in its section.
-    let mut parent = Section::Explicit;
+    // In a tooltip's order.
     let mut rows: Vec<(usize, Section)> = listed.iter().copied()
         .filter(|&i| shown.hidden_too || !kept_away(i))
-        .map(|i| {
-            let head = stats[i].head();
-            let child = matches!(stats[i], FilterOrGroup::Row(_)) && shown.children.contains(&head.id);
-            if !child { parent = section(head) }
-            (i, parent)
-        })
+        .map(|i| (i, section(stats[i].head())))
         .collect();
     rows.retain(|&(i, _)| is_ticked(&stats[i]) || !at_top(i));
     let turn = |i: usize| match &stats[i] {
@@ -184,14 +172,7 @@ pub fn layout(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], shown
     };
     rows.sort_by_key(|&(i, s)| (!at_top(i), s, turn(i), i));
 
-    let slots = affix_slots(data, item).map(|mut slots| {
-        for (s, side) in [(&mut slots.prefix, AffixSide::Prefix), (&mut slots.suffix, AffixSide::Suffix)] {
-            let gone = removed_mods(stats, side);
-            s.used = s.used.saturating_sub(gone);
-            s.open += gone;
-        }
-        slots
-    });
+    let slots = affix_slots(data, item);
     let side = |i: usize| match &stats[i] { FilterOrGroup::Row(f) => side_of(f), _ => None };
     if slots.is_some() { rows = by_side(rows, |&(i, _)| side(i), |&(i, _)| matches!(&stats[i], FilterOrGroup::Row(f) if is_empty_row(f))) }
 
@@ -206,8 +187,8 @@ pub fn layout(data: &GameData, item: &ParsedItem, stats: &[FilterOrGroup], shown
     Layout {
         chips: listed.iter().copied().filter(|&i| matches!(&stats[i], FilterOrGroup::Row(f) if is_chip(f))).collect(),
         hidden: listed.iter().filter(|&&i| kept_away(i)).count(),
-        ticked: counted.iter().filter(|&&i| is_ticked(&stats[i])).count(),
-        counted: counted.len(),
+        ticked: counted.iter().filter(|&&i| is_ticked(&stats[i])).count() + shown.lookups.iter().filter(|on| **on).count(),
+        counted: match counted.len() + shown.lookups.len() { 0 => shown.picker as usize, n => n },
         tiles,
         lines,
     }

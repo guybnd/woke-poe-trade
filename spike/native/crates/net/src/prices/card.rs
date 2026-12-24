@@ -70,20 +70,6 @@ pub fn ninja_total(chaos: f64, rates: &Rates) -> String {
     }
 }
 
-/// 0.1 to 1 divine in the small unit, for paying part of a divine.
-pub fn divine_tenths(divine: f64, rates: &Rates) -> Vec<(String, String)> {
-    let small = |part: f64| match rates.small_exalt() {
-        Some(e) => format!("{} ex", num(js::round(part / e))),
-        None => format!("{}c", num(js::round(part))),
-    };
-    (1..=10)
-        .map(|i| {
-            let div = if i == 10 { "1 div".into() } else { format!("0.{i} div") };
-            (div, small(divine * f64::from(i) / 10.0))
-        })
-        .collect()
-}
-
 /// One side of an exchange rate: a count of the item or of a currency.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct RateSide {

@@ -37,7 +37,6 @@ pub fn bend(f: &mut ItemFilters, stats: &mut [FilterOrGroup], how: usize) {
     if let Some(s) = &mut f.search_exact.sub { s.disabled = true }
     if let Some(c) = &mut f.corrupted { c.search = if how == 1 { CorruptedSearch::Corrupted } else { CorruptedSearch::Any } }
     if let Some(r) = &mut f.rarity { r.value = if how == 1 { "rare" } else { "magic" }.into() }
-    if let Some(v) = &mut f.foulborn { v.only = how == 1 }
     let t = &mut f.trade;
     t.offline = how == 1;
     t.online_in_league = how == 2;

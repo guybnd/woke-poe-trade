@@ -57,6 +57,11 @@ pub fn web(url: &str, window: &mut Window, cx: &mut App) -> Option<Arc<RenderIma
     window.use_asset::<Web>(&SharedString::from(url.to_owned()), cx).flatten()
 }
 
+/// The picture was asked for and can't be had.
+pub fn web_failed(url: &str, window: &mut Window, cx: &mut App) -> bool {
+    matches!(window.use_asset::<Web>(&SharedString::from(url.to_owned()), cx), Some(None))
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Set {
     Poe1,
@@ -145,6 +150,23 @@ pub fn frame(window: &mut Window, img: &Arc<RenderImage>, area: Bounds<Pixels>, 
         let y = width + i as f32 * step;
         part(window, img, (0., slice, slice, mh), at(0., y, width, step));
         part(window, img, (iw - slice, slice, slice, mh), at(w - width, y, width, step));
+    }
+}
+
+/// A pop-up's ground: the game's floor in its thin double bronze frame, `edge` wide.
+pub fn sheet(window: &mut Window, set: Set, b: Bounds<Pixels>, edge: f32, z: f32) {
+    window.paint_quad(gpui::fill(b, gpui::Rgba { r: 9. / 255., g: 8. / 255., b: 7. / 255., a: 0.97 }));
+    if let Some(stone) = set.get("stone") {
+        let (w, h) = natural(&stone);
+        tile(window, &stone, b, (w * z, h * z), (edge - 11. * z, edge - 7. * z));
+    }
+    let Some(img) = set.get("frame-thin") else { return };
+    let ((iw, ih), (w, h), s) = (natural(&img), (f32::from(b.size.width), f32::from(b.size.height)), 11.);
+    let (xs, ys) = ([(0., s, 0., edge), (s, iw - 2. * s, edge, w - 2. * edge), (iw - s, s, w - edge, edge)], [(0., s, 0., edge), (s, ih - 2. * s, edge, h - 2. * edge), (ih - s, s, h - edge, edge)]);
+    for (i, (sx, sw, x, w)) in xs.into_iter().enumerate() {
+        for (j, (sy, sh, y, h)) in ys.into_iter().enumerate() {
+            if (i, j) != (1, 1) { part(window, &img, (sx, sy, sw, sh), bounds(b.origin + point(px(x), px(y)), size(px(w), px(h)))) }
+        }
     }
 }
 

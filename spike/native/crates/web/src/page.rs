@@ -1,0 +1,175 @@
+//! A page of the app's own, shown over the game: its files and requests are
+//! answered here, inside the browser window, so no port is opened on the PC.
+//! Its line to the app (a WebSocket in today's app) goes over the browser's
+//! own message channel.
+use super::Event;
+use super::window::{take_answers, tell, text, view_of, window_of, with_env};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex};
+use webview2_com::Microsoft::Web::WebView2::Win32::*;
+use webview2_com::{CapturePreviewCompletedHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler, WebMessageReceivedEventHandler, WebResourceRequestedEventHandler};
+use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_DIFF, RGN_OR, SetWindowRgn};
+use windows::Win32::System::Com::{ISequentialStream, IStream, STREAM_SEEK_SET};
+use windows::Win32::UI::Shell::SHCreateMemStream;
+use windows::core::{HSTRING, Interface, Result};
+
+/// A name no real site can have.
+pub const SITE: &str = "https://woke.invalid";
+
+pub struct Ask { pub method: String, /** With its query, "/config". */ pub path: String, pub body: Vec<u8> }
+pub struct Answer { pub status: u16, /** "name: value" lines. */ pub headers: Vec<String>, pub body: Vec<u8> }
+impl Answer {
+    pub fn new(status: u16, kind: &str, body: Vec<u8>) -> Answer { Answer { status, headers: vec![format!("Content-Type: {kind}")], body } }
+}
+
+/// What the page's requests are answered by, away from the window's thread.
+/// It may take its time.
+pub type Desk = Arc<dyn Fn(Ask) -> Answer + Send + Sync>;
+
+type Waiting = (ICoreWebView2WebResourceRequestedEventArgs, ICoreWebView2Deferral);
+thread_local! {
+    static WAITING: RefCell<(u64, HashMap<u64, Waiting>)> = RefCell::default();
+}
+
+/// Its files are many and quick, its calls to other sites few and slow: each
+/// kind has threads of its own.
+fn clerks(desk: Desk, done: impl Fn(u64, Answer) + Clone + Send + 'static) -> impl Fn(u64, Ask) {
+    let lane = |count: usize| -> Sender<(u64, Ask)> {
+        let (tx, rx) = channel::<(u64, Ask)>();
+        let rx = Arc::new(Mutex::new(rx));
+        for _ in 0..count {
+            let (rx, desk, done) = (rx.clone(), desk.clone(), done.clone());
+            std::thread::spawn(move || loop {
+                let next = rx.lock().unwrap_or_else(|e| e.into_inner()).recv();
+                let Ok((id, ask)) = next else { return };
+                done(id, desk(ask));
+            });
+        }
+        tx
+    };
+    let (files, calls) = (lane(4), lane(6));
+    move |id, ask| { let _ = if ask.path.starts_with("/proxy/") { &calls } else { &files }.send((id, ask)); }
+}
+
+unsafe fn read_all(from: IStream) -> Vec<u8> {
+    let (mut out, mut part) = (vec![], [0u8; 16 * 1024]);
+    let from: ISequentialStream = from.into();
+    loop {
+        let mut got = 0;
+        let ok = unsafe { from.Read(part.as_mut_ptr().cast(), part.len() as u32, Some(&mut got)) };
+        if ok.is_err() || got == 0 { return out }
+        out.extend_from_slice(&part[..got as usize]);
+    }
+}
+
+/// Answers the site's own address and nothing else, and lets the page talk.
+pub unsafe fn serve(view: &ICoreWebView2, desk: Desk, script: &str, done: impl Fn(u64, Answer) + Clone + Send + 'static) -> Result<()> {
+    let mut token = 0;
+    unsafe {
+        view.Settings()?.SetIsWebMessageEnabled(true)?;
+        // Today's page takes itself for the overlay by this.
+        let s: ICoreWebView2Settings2 = view.Settings()?.cast()?;
+        let agent = text(|p| s.UserAgent(p))?;
+        s.SetUserAgent(&HSTRING::from(format!("{agent} Electron")))?;
+        let give = clerks(desk, done);
+        view.AddWebResourceRequestedFilter(&HSTRING::from(format!("{SITE}/*")), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)?;
+        let asked = WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let req = args.Request()?;
+            let uri = text(|p| req.Uri(p))?;
+            let Some(path) = uri.strip_prefix(SITE) else { return Ok(()) };
+            let ask = Ask { method: text(|p| req.Method(p))?, path: path.into(), body: req.Content().map(|c| read_all(c)).unwrap_or_default() };
+            let later = args.GetDeferral()?;
+            let id = WAITING.with(|w| {
+                let (last, all) = &mut *w.borrow_mut();
+                *last += 1;
+                all.insert(*last, (args, later));
+                *last
+            });
+            give(id, ask);
+            Ok(())
+        }));
+        view.add_WebResourceRequested(&asked, &mut token)?;
+        let said = WebMessageReceivedEventHandler::create(Box::new(|_, args| {
+            let Some(args) = args else { return Ok(()) };
+            // Another page could sit in a frame: only our own is heard.
+            if !text(|p| args.Source(p))?.starts_with(&format!("{SITE}/")) { return Ok(()) }
+            tell(Event::Said(text(|p| args.TryGetWebMessageAsString(p))?));
+            Ok(())
+        }));
+        view.add_WebMessageReceived(&said, &mut token)?;
+        let added = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(|_, _| Ok(())));
+        view.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(script), &added)
+    }
+}
+
+/// The answers that are in, handed to the page on its own thread.
+pub fn hand_over() {
+    for (id, a) in take_answers() {
+        let Some((args, later)) = WAITING.with(|w| w.borrow_mut().1.remove(&id)) else { continue };
+        let _ = with_env(|env| unsafe {
+            let body = SHCreateMemStream(Some(&a.body));
+            let answer = env.CreateWebResourceResponse(body.as_ref(), a.status as i32, &HSTRING::from(if a.status < 400 { "OK" } else { "Failed" }), &HSTRING::from(a.headers.join("\r\n")))?;
+            args.SetResponse(&answer)
+        });
+        unsafe { let _ = later.Complete(); }
+    }
+}
+pub fn say(words: &str) {
+    if let Some(v) = view_of() { unsafe { let _ = v.PostWebMessageAsString(&HSTRING::from(words)); } }
+}
+#[derive(Clone, Default)]
+struct Region { spots: Option<Vec<[i32; 4]>>, under: Option<[i32; 4]>, active: bool }
+thread_local! {
+    static REGION: RefCell<Region> = RefCell::default();
+}
+/// Where the window is at all: the rest of it isn't drawn, and clicks there go
+/// to what is behind. None is the whole of it.
+pub fn spots(list: Option<&[[i32; 4]]>) {
+    REGION.with(|r| r.borrow_mut().spots = list.map(Into::into));
+    cut();
+}
+pub fn under(front: Option<[i32; 4]>) {
+    REGION.with(|r| r.borrow_mut().under = front);
+    cut();
+}
+pub fn active(on: bool) {
+    REGION.with(|r| r.borrow_mut().active = on);
+    // Only with something to lie under does it change anything.
+    if REGION.with(|r| r.borrow().under.is_some()) { cut() }
+}
+fn cut() {
+    let Some(window) = window_of() else { return };
+    let Region { spots, under, active } = REGION.with(|r| r.borrow().clone());
+    unsafe {
+        // Held: the whole of it, while something on it is dragged.
+        let Some(list) = spots else { SetWindowRgn(window, None, false); return };
+        let all = CreateRectRgn(0, 0, 0, 0);
+        let mix = |[x, y, w, h]: [i32; 4], how| {
+            let one = CreateRectRgn(x, y, x + w, y + h);
+            CombineRgn(Some(all), Some(all), Some(one), how);
+            let _ = DeleteObject(one.into());
+        };
+        for spot in list { mix(spot, RGN_OR) }
+        if let Some(front) = under.filter(|_| !active) { mix(front, RGN_DIFF) }
+        // The window owns it from here.
+        if SetWindowRgn(window, Some(all), false) == 0 { let _ = DeleteObject(all.into()); }
+    }
+}
+pub fn picture(file: std::path::PathBuf) {
+    let Some(v) = view_of() else { return };
+    unsafe {
+        let Some(into) = SHCreateMemStream(None) else { return };
+        let from = into.clone();
+        let done = CapturePreviewCompletedHandler::create(Box::new(move |_| {
+            from.Seek(0, STREAM_SEEK_SET, None)?;
+            let _ = std::fs::write(&file, read_all(from.clone()));
+            Ok(())
+        }));
+        let _ = v.CapturePreview(COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG, &into, &done);
+    }
+}
+/// Lets go of what the page still waited for.
+pub fn drop_all() { WAITING.with(|w| w.borrow_mut().1.clear()) }

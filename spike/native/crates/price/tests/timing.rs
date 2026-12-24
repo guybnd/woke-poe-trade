@@ -42,7 +42,7 @@ fn slowest_items() {
         println!("  presets and body, {} items: median {:.1?}", all.len(), all[all.len() / 2].0);
         for (time, id, item) in all.iter().rev().take(3) {
             let mut made = create_presets(&data, &tables, item, &options).expect("presets");
-            let mut edits = Edits::new(&made);
+            let mut edits = Edits::default();
             let preset = made.presets.iter_mut().max_by_key(|p| p.stats.len()).expect("a preset");
             let ids: Vec<RowId> = preset.stats.iter().map(|s| s.head().id).collect();
             let p = Panel::open(&data, &tables, Some(&tiers), item, preset, &mut edits);

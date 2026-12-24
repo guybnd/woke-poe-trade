@@ -62,7 +62,7 @@ pub fn compare(searched_query: Option<&str>, searched: &[StatRow], live: &[StatR
         })
         .map(|(i, (_, old))| change(i, old))
         .collect();
-    // Anything else that differs (another filter, a group, a swap pick) needs a search.
+    // Anything else that differs (another filter, a group) needs a search.
     if changed.is_empty() || query(&changed).as_deref() != Some(before) {
         return Results::Stale;
     }

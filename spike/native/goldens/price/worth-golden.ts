@@ -45,7 +45,7 @@ export function writeWorth (game: 'poe1' | 'poe2') {
       applyValueChanges(stats, valueChanges(stats, worth))
       return {
         input,
-        worth: Array.from(worth.values()).map(w => [w.statRef, w.share, w.chaos, w.source, worthBand(w)]),
+        worth: Array.from(worth.values()).map(w => [w.statRef, w.share, w.chaos, worthBand(w)]),
         rows: stats.map(s => s.group ? null : [s.disabled, num(s.roll?.min), num(s.roll?.max)])
       }
     })

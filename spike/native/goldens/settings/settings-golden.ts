@@ -1,0 +1,169 @@
+// Shared by both games. data/<game>.json ships with the native app: today's
+// default settings and every tool as the dock lists it. The cases are settings
+// with what today's app registers for them.
+import fs from 'fs'
+import path from 'path'
+import { gzipSync } from 'zlib'
+import { computed, nextTick, ref } from 'vue'
+import { AppConfig, defaultConfig, updateConfig, type Config } from '@/web/Config'
+import { hostConfigOf } from '@/web/config/host'
+import { registry } from '@/web/overlay/widget-registry'
+import { activeGame, hideForGame } from '@/web/woke/game'
+import { MODULES, ensureWokeConfig, isHiddenByGame, isRetiredWidgetType, isWidgetTypeOn } from '@/web/woke/modules'
+import { artFor, groupByModule, iconFor, launcherEntries, pickStarterPins, toolDescription, ICON_TOOL_NAMES } from '@/web/woke/tab-bar/tools'
+import { mountSetup } from '../../../../renderer/test/helpers/mount-setup'
+import TabBar from '@/web/woke/tab-bar/TabBar.vue'
+import { movePin, railDropEdge, stepRailSize } from '@/web/woke/tab-bar/tools'
+import { toolHotkeysFor } from '@/web/woke/hotkey-defs'
+import { pickActions } from '../../../../main/src/shortcuts/pick-actions'
+import { RESCUE_HOTKEY, RESERVED_SHORTCUTS } from '../../../../ipc/KeyToCode'
+
+const here = __dirname
+const en = JSON.parse(fs.readFileSync(path.resolve(here, '../../../../renderer/public/data/en/app_i18n.json'), 'utf-8'))
+const text = (key: string): string => key.split('.').reduce((at: any, k) => at?.[k], en) ?? key
+const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v))
+
+let seed = 7
+const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
+const one = <T>(list: readonly T[]): T => list[Math.floor(rnd() * list.length)]
+
+export async function writeGoldens (game: 'poe1' | 'poe2') {
+  activeGame.value = game
+  hideForGame(game)
+  const specs = registry.widgets.map(c => c.widget)
+  const nameOf = (type: string) => {
+    const spec = specs.find(s => s.type === type)
+    return ICON_TOOL_NAMES[type] ?? (spec?.trNameKey ? text(spec.trNameKey) : type)
+  }
+  const fresh = (): Config => copy(ensureWokeConfig(defaultConfig())) as Config
+
+  const offered = new Set(specs.filter(s => s.instances === 'multi' && s.type !== 'stash-search' && !isRetiredWidgetType(s.type) && !isHiddenByGame(s.type)).map(s => s.type))
+  // In the launcher's order; those not offered show only once placed.
+  const all = specs.map(s => ({ type: s.type, name: nameOf(s.type) }))
+  const listed = groupByModule(launcherEntries(all, [] as any[], () => false, () => false))
+  const source = fs.readFileSync(path.resolve(here, '../../../../renderer/src/web/woke/modules.ts'), 'utf-8')
+  const named = [...new Set([...source.matchAll(/'(woke-[a-z-]+)'/g)].map(m => m[1]))]
+  // A tool's keys, with {id} where its window's number goes.
+  const keysOf = (type: string) => (toolHotkeysFor(type)?.keys ?? []).map(d => ({
+    prop: d.prop, label: d.label, games: d.games, when: d.when ? true : undefined, keep: d.keepModKeys, opens: d.opensWindow,
+    action: JSON.parse(JSON.stringify(d.action({ wmId: 987654 } as any)).replaceAll('987654', '{id}'))
+  }))
+  const tools = listed.flatMap(g => g.items.map(e => ({
+    type: e.wmType,
+    name: e.name,
+    group: g.label,
+    icon: iconFor(e.wmType),
+    art: artFor(e.wmType),
+    about: toolDescription(e.wmType),
+    offered: offered.has(e.wmType),
+    keys: keysOf(e.wmType)
+  })))
+  const data = {
+    default: fresh(),
+    tools,
+    groups: listed.map(g => g.label),
+    modules: MODULES.map(m => ({ id: m.id, name: m.name, widgets: m.widgetTypes, needs: m.needs, bare: m.runsWithoutWidget === true || m.group === 'apt' })),
+    starters: pickStarterPins(t => isWidgetTypeOn(fresh(), t)),
+    // Their windows never show, whatever the switches say.
+    removed: named.filter(t => !isWidgetTypeOn(fresh(), t))
+  }
+  fs.writeFileSync(path.resolve(here, `../../crates/settings/data/${game}.json`), JSON.stringify(data, null, 1) + '\n')
+
+  // Every tool placed, as if each had been opened once.
+  const full = (): Config => {
+    const c = fresh()
+    for (const s of specs) {
+      if (s.instances !== 'multi' || c.widgets.some(w => w.wmType === s.type)) continue
+      const wmId = Math.max(...c.widgets.map(w => w.wmId)) + 1
+      const bare = { wmId, wmType: s.type, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [] } as any
+      c.widgets.push(copy({ ...bare, ...((s.initInstance as any)?.(bare) ?? {}), wmId }))
+    }
+    return c
+  }
+  const MODS = ['', 'Ctrl + ', 'Alt + ', 'Shift + ', 'Ctrl + Alt + ', 'Ctrl + Shift + ', 'Shift + Alt + ', 'Alt + Shift + ', 'Ctrl + Shift + Alt + ']
+  const KEYS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'].concat(['F1', 'F5', 'F12', 'Space', 'Home', 'Enter', 'Numpad3', 'Backquote', 'ArrowUp'])
+  const key = () => rnd() < 0.15 ? null : one(MODS) + one(KEYS)
+  const shake = (c: any) => {
+    for (const w of c.widgets) {
+      const props = toolHotkeysFor(w.wmType)?.keys.map(k => k.prop) ?? []
+      for (const p of props) if (rnd() < 0.7) w[p] = key()
+      if (w.wmType === 'price-check') Object.assign(w, { hotkey: one(['D', 'S', null]), hotkeyHold: one(['Ctrl', 'Alt', 'Shift']), hotkeyLocked: one([key(), 'Ctrl + E']), wokePinKey: key() })
+      if (w.wmType === 'item-check') for (const p of ['wikiKey', 'craftOfExileKey', 'poedbKey', 'bookmarksKey', 'stashSearchKey', 'hotkey']) if (rnd() < 0.6) w[p] = key()
+      if (w.wmType === 'woke-pob-builds') { if (rnd() < 0.6) w.treeHotkey = key(); else delete w.treeHotkey }
+      if (w.wmType === 'woke-map-mods') {
+        w.regexText = one(['', '!pack|reg'])
+        w.poe2 = one([undefined, { kind: 'tablet', regexText: { tablet: 'abc', waystone: 'def' } }, { kind: 'waystone', regexText: { waystone: 'def' } }, { regexText: 'old' }, { kind: 'tablet', regexText: { waystone: 'def' } }])
+      }
+      if (w.wmType === 'woke-loot-filter') { w.reloadViaChat = rnd() < 0.5; w.ownBase = rnd() < 0.5; w.neversink = one([undefined, { on: true }, { on: false }]) }
+      if (w.wmType === 'woke-regex-library') {
+        w.enableHotkeys = rnd() < 0.8
+        const entries = () => Array.from({ length: 4 }, (_, i) => ({ id: i + 1, name: `r${i}`, text: one(['', 'chaos', '"two words"', 'two words', '"!not this"', '!x', ' spaced ']), hotkey: key(), negate: one([undefined, true, false]) }))
+        w.entries = entries()
+        w.poe2 = one([undefined, { entries: entries() }])
+      }
+      if (w.wmType === 'woke-trade-searches') {
+        w.enableHotkeys = rnd() < 0.8
+        const entries = () => Array.from({ length: 3 }, (_, i) => ({ id: i + 1, name: `s${i}`, url: one(['', 'https://example.test/a']), hotkeyOverlay: key(), hotkeyExternal: key() }))
+        w.entries = entries()
+        w.poe2 = one([undefined, { entries: entries() }])
+      }
+    }
+    c.overlayKey = one(['Shift + Space', 'F4', 'Ctrl + E'])
+    c.commands = c.commands.map((x: any) => ({ ...x, hotkey: rnd() < 0.5 ? key() : x.hotkey, send: rnd() < 0.8 }))
+    c.woke.hideAllHotkey = key()
+    c.woke.off = ensureWokeConfig(c).woke.off.concat(['market', 'map-mods', 'lab', 'loot-filter', 'pob-builds', 'atlas', 'apt-price-check', 'apt-item-info', 'trade', 'regex-library', 'runeshape-scan', 'craft'].filter(() => rnd() < 0.15))
+    const menu = c.widgets.find((w: any) => w.wmType === 'menu')
+    if (rnd() < 0.8) {
+      menu.rail = true
+      const ids = c.widgets.map((w: any) => w.wmId).filter(() => rnd() < 0.4)
+      menu.pinned = one([undefined, ids.sort(() => rnd() - 0.5).concat(999), ids])
+    }
+    if (rnd() < 0.5) menu.labels = Object.fromEntries(c.widgets.filter(() => rnd() < 0.2).map((w: any) => [w.wmId, one(['My tool', ''])]))
+    if (rnd() < 0.3) menu.starterPins = ['woke-market-tracker', 'woke-map-mods', 'woke-regex-library', 'woke-trade']
+    for (const w of c.widgets) if (w.wmType !== 'menu' && rnd() < 0.2) w.wmWants = 'show'
+    if (rnd() < 0.3) c.widgets.push({ ...copy(one(c.widgets.filter((w: any) => w.wmType.startsWith('woke-')))), wmId: 500, wmTitle: 'A copy' })
+    c.restoreClipboard = rnd() < 0.5
+    c.stashScroll = rnd() < 0.5
+    // As a file on disk may hold them.
+    if (rnd() < 0.3) c.widgets = c.widgets.filter((w: any) => w.wmType !== 'woke-map-mods')
+    if (rnd() < 0.2) c.widgets = c.widgets.filter((w: any) => w.wmType !== 'woke-pob-builds')
+    return c
+  }
+  const configs = [fresh(), full(), ...Array.from({ length: 300 }, () => shake(rnd() < 0.2 ? fresh() : full()))].map(c => copy(c))
+  // The dock as TabBar.vue itself lists it.
+  const tab = (t: any) => ({ id: t.wmId, type: t.wmType, name: t.name, icon: t.icon, art: t.art, open: t.open, pinned: t.pinned, copies: t.copies, removable: t.removable, anchored: t.hasAnchor, iconOnly: t.iconOnly, hotkey: t.hotkey })
+  const dockOf = async (config: Config) => {
+    updateConfig(copy(config))
+    const menu = AppConfig().widgets.find(w => w.wmType === 'menu')!
+    const { state, unmount } = mountSetup(TabBar, { config: menu }, { wm: { widgets: computed(() => AppConfig().widgets), active: ref(true) } })
+    await nextTick()
+    const out = copy({
+      fixed: state.fixedTabs.map(tab), pins: state.pinTabs.map(tab), open: state.openUnpinned.map(tab), starters: state.starterTabs.map((t: any) => t.wmType),
+      launcher: state.launcherColumns.flat().map((g: any) => ({ label: g.label, items: g.items.map((e: any) => ({ key: e.key, name: e.name, state: e.state })) })),
+      menu: { pinned: (menu as any).pinned, anchor: (menu as any).anchor, rail: (menu as any).rail }
+    })
+    unmount()
+    return out
+  }
+  const docks: any[] = []
+  for (const c of configs) docks.push(await dockOf(c))
+  const lines = configs.map((config, i) => {
+    const host = copy(hostConfigOf(config))
+    // As main's updateActions picks what it registers.
+    const dropped: string[] = []
+    const kept = pickActions(host.shortcuts.filter(a => !RESERVED_SHORTCUTS.includes(a.shortcut) && a.shortcut !== RESCUE_HOTKEY), k => { dropped.push(k) })
+    return JSON.stringify({ config, host, kept, dropped, dock: docks[i] })
+  })
+  const pins = Array.from({ length: 200 }, () => {
+    const pinned = Array.from({ length: 8 }, (_, i) => i + 1).sort(() => rnd() - 0.5)
+    const shown = pinned.filter(() => rnd() < 0.7)
+    const id = one([...shown, 99])
+    const at = Math.floor(rnd() * (shown.length + 1))
+    return { pinned, shown, id, at, to: movePin(pinned, shown, id, at) }
+  })
+  const drops = [0, 20, 48, 49, 500, 1871, 1872, 1920].flatMap(x => [0, 48, 60, 540, 1031, 1032, 1080].map(y => ({ x, y, edge: railDropEdge(x, y, 1920, 1080) })))
+  const steps = ([undefined, 's', 'm', 'l', 'xl', 'xxl'] as const).flatMap(size => ([1, -1] as const).map(dir => ({ size, dir, to: stepRailSize(size, dir) })))
+  lines.unshift(JSON.stringify({ pins, drops, steps }))
+  fs.writeFileSync(path.join(here, `settings-${game}.ndjson.gz`), gzipSync(lines.join('\n') + '\n', { level: 9 }))
+  console.log(game, lines.length, 'settings;', tools.length, 'tools')
+}

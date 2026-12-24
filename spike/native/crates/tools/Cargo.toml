@@ -1,0 +1,13 @@
+[package]
+name = "woke-tools"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-net = { path = "../net" }
+woke-web = { path = "../web" }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+woke-settings = { path = "../settings" }

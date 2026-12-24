@@ -322,7 +322,7 @@ pub(crate) fn create_filters(
         }
     }
     if unique {
-        f.foulborn = Some(FoulbornFilter { value: item.is_foulborn, only: false });
+        f.foulborn = Some(item.is_foulborn);
         f.vestigial = Some(item.is_vestigial);
     } else if is_any(item, |c| matches!(c, HeistContract | HeistBlueprint | Chart)) {
         f.area_level = Some(numeric(area_level, false));
@@ -352,10 +352,10 @@ fn searched_base(
                 .items_by_ref(Namespace::Item, "Map")
                 .and_then(|maps| maps.into_iter().next())
                 .ok_or(Error("no Map in the data"))?;
-            let area = item.map_area.as_ref().ok_or(Error("a blighted map without its area"))?;
             f.search_exact.base_type_trade = trade_name(opts, &map);
             f.search_exact.discriminator_trade = Some("map".into());
-            f.search_exact.sub = area_search(item, area);
+            // A white Tier 16's copy names no area: any blighted map of its tier.
+            f.search_exact.sub = item.map_area.as_ref().and_then(|area| area_search(item, area));
         } else if let Some(base) = unique_base {
             f.search_exact = named(base);
         }

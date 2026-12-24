@@ -51,6 +51,8 @@ pub struct Field {
     focus: FocusHandle,
     text: SharedString,
     placeholder: SharedString,
+    /// The placeholder's colour.
+    pub hint: Hsla,
     /// Takes only what a number is written with.
     numeric: bool,
     align: TextAlign,
@@ -84,7 +86,7 @@ impl Field {
             cx.notify()
         });
         Field {
-            focus, text: "".into(), placeholder: placeholder.into(), numeric: false, align: TextAlign::Left,
+            focus, text: "".into(), placeholder: placeholder.into(), hint: FAINT.into(), numeric: false, align: TextAlign::Left,
             colour: theme::FG.into(), selected: 0..0, reversed: false, marked: None, line: None, bounds: None,
             scroll: px(0.), selecting: false, _focus: [on, off],
         }
@@ -306,7 +308,7 @@ impl Element for FieldText {
     fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&gpui::InspectorElementId>, _: Bounds<Pixels>, _: &mut (), window: &mut Window, cx: &mut App) -> Self::PrepaintState {
         let field = self.0.read(cx);
         let style = window.text_style();
-        let (text, color) = if field.text.is_empty() { (field.placeholder.clone(), FAINT.into()) } else { (field.text.clone(), style.color) };
+        let (text, color) = if field.text.is_empty() { (field.placeholder.clone(), field.hint) } else { (field.text.clone(), style.color) };
         let run = TextRun { len: text.len(), font: style.font(), color, background_color: None, underline: None, strikethrough: None };
         Some(window.text_system().shape_line(text, style.font_size.to_pixels(window.rem_size()), &[run], None))
     }

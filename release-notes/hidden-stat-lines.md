@@ -1,0 +1,1 @@
+- PoE 2 uniques: lines the wiki marks "(Hidden)" show without the word, and Echo of Kalandra no longer says its level twice.

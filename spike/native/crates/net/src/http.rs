@@ -4,13 +4,13 @@ use crate::cookies::Jar;
 
 /// The only sites the app talks to, as today's proxy allows them.
 pub const HOSTS: [&str; 7] =
-    [crate::art::HOST, "www.pathofexile.com", "ru.pathofexile.com", "pathofexile.tw", "poe.kakaogames.com", "poe.ninja", "www.poeprices.info"];
+    [crate::art::HOST, "www.pathofexile.com", "ru.pathofexile.com", "pathofexile.tw", "poe.kakaogames.com", "poe.ninja", "api.poeplanner.com"];
 
 /// What a page's fetch() says when there is no answer at all.
 pub const FAILED: &str = "Failed to fetch";
 
 #[derive(Clone, Debug, Default)]
-pub struct Headers(Vec<(String, String)>);
+pub struct Headers(pub Vec<(String, String)>);
 
 impl Headers {
     pub fn new<K: AsRef<str>, V: Into<String>>(pairs: impl IntoIterator<Item = (K, V)>) -> Self {

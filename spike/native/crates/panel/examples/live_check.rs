@@ -6,7 +6,7 @@ use gpui::*;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use woke_core::{Game, GameData, parse};
 use woke_net::client::{SystemClock, USER_AGENT};
 use woke_net::http::{Request, Response, Transport, WinHttp};
@@ -18,19 +18,22 @@ use woke_price::filters::{Check, Options, create_presets};
 use woke_price::tables::Tables;
 
 /// The real site, with what went over the wire kept beside the pictures.
-struct Watched { http: WinHttp, out: PathBuf, now: Arc<Mutex<String>>, count: AtomicUsize, refused: Arc<AtomicBool> }
+struct Watched { http: WinHttp, out: PathBuf, now: Arc<Mutex<String>>, count: AtomicUsize, refused: Arc<AtomicBool>, last: Arc<Mutex<Instant>>, began: Instant }
 impl Transport for Watched {
     fn send(&self, req: &Request) -> Result<Response, String> {
         let trade = req.host.ends_with("pathofexile.com") && req.path.contains("/api/trade");
         if trade && self.refused.load(Ordering::SeqCst) { return Err("the site refused: nothing more is sent".into()) }
-        let answer = self.http.send(req)?;
+        let sent = Instant::now();
+        let answer = self.http.send(req);
+        *self.last.lock().unwrap() = Instant::now();
+        let answer = answer?;
         if trade {
             let n = self.count.fetch_add(1, Ordering::SeqCst);
             let item = self.now.lock().unwrap().clone();
-            println!("  {} {}: {}, {} bytes", item, req.path.split('?').next().unwrap_or("").chars().take(60).collect::<String>(), answer.status, answer.body.len());
+            println!("  {:.1}s, took {} ms: {} {}: {}, {} bytes", self.began.elapsed().as_secs_f32(), sent.elapsed().as_millis(), item, req.path.split('?').next().unwrap_or("").chars().take(60).collect::<String>(), answer.status, answer.body.len());
             let _ = std::fs::write(self.out.join(format!("{item}-{n}.json")), &answer.body);
             if let Some(b) = &req.body { let _ = std::fs::write(self.out.join(format!("{item}-{n}-asked.json")), b); }
-            if matches!(answer.status, 401 | 403 | 429) { self.refused.store(true, Ordering::SeqCst) }
+            if answer.status != 200 || !answer.body.trim_ascii_start().starts_with(b"{") { self.refused.store(true, Ordering::SeqCst) }
         }
         Ok(answer)
     }
@@ -52,7 +55,8 @@ fn main() {
     let game = if poe2 { Game::Poe2 } else { Game::Poe1 };
     let data = Arc::new(GameData::load(&public, game).unwrap());
     let (now, refused) = (Arc::new(Mutex::new(String::new())), Arc::new(AtomicBool::new(false)));
-    let site = Watched { http: WinHttp::new(USER_AGENT).unwrap(), out: out.clone(), now: now.clone(), count: AtomicUsize::new(0), refused: refused.clone() };
+    let last = Arc::new(Mutex::new(Instant::now()));
+    let site = Watched { http: WinHttp::new(USER_AGENT).unwrap(), out: out.clone(), now: now.clone(), count: AtomicUsize::new(0), refused: refused.clone(), last: last.clone(), began: Instant::now() };
     let client = Client::with(ClientOptions { poe2, ..Default::default() }, Box::new(site), Box::new(SystemClock::default()));
     let mut leagues = Leagues::new(poe2, Saved::default());
     leagues.loaded(client.leagues().wait(), client.now(), 0.0);
@@ -85,8 +89,14 @@ fn main() {
                     view.downcast::<Stage>().unwrap().update(cx, |s, cx| { s.0 = Some(panel); cx.notify() });
                     w.refresh();
                 }).unwrap();
+                // Until the site has been quiet for 7 seconds: the first page waits up to 5 for its turn.
+                let asked = Instant::now();
+                *last.lock().unwrap() = asked;
+                while asked.elapsed().as_secs() < 60 && last.lock().unwrap().elapsed().as_secs() < 7 || asked.elapsed().as_secs() < 14 {
+                    cx.background_executor().timer(Duration::from_millis(500)).await;
+                }
                 for _ in 0..2 {
-                    cx.background_executor().timer(Duration::from_millis(4000)).await;
+                    cx.background_executor().timer(Duration::from_millis(400)).await;
                     win.update(cx, |_, w, cx| { w.refresh(); w.draw(cx).clear(cx) }).unwrap();
                 }
                 win.update(cx, |_, w, _| w.render_to_image()).unwrap().unwrap().save(out.join(format!("{name}.png"))).unwrap();

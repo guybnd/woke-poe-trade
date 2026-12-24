@@ -10,8 +10,9 @@ use crate::trade::cache::{Cache, key_of};
 use crate::trade::leagues::{self, League};
 use crate::trade::listing::{Listing, RawListing, SearchResult, raw_listings, read_listing};
 use crate::trade::poe2::{self, Kind};
-use crate::trade::ratelimit::{Limits, prevent_queue};
+use crate::trade::ratelimit::{Limits, prevent_queue, prevent_wait};
 use serde_json::{Value, json};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -85,11 +86,18 @@ pub(crate) struct Inner {
     searches: Mutex<Cache<SearchResult>>,
     pages: Mutex<Cache<Vec<RawListing>>>,
     bulks: Mutex<Cache<Value>>,
-    pub(crate) poeprices: Mutex<Cache<Value>>,
     last_search: Mutex<f64>,
     pub trips: crate::travel::Trips,
     ledger: Mutex<Ledger>,
+    /// Pages standing in line for their turn.
+    in_line: AtomicU32,
 }
+
+/// How long a page of listings may stand in line. The first says its wait at
+/// once, on the strip. Later ones wait under listings already shown; any
+/// longer and Load more asks for them.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Wait { Any, First, Next }
 
 #[derive(Clone)]
 pub struct Client(pub(crate) Arc<Inner>);
@@ -136,35 +144,47 @@ impl Inner {
 
     /// Waits for a slot under every rule and takes it. A penalty can start
     /// meanwhile: then nothing may be sent.
-    fn take_turn(&self, policy: Policy, cancel: &Cancel) -> Result<(), String> {
-        loop {
+    fn take_turn(&self, policy: Policy, cancel: &Cancel) -> Result<u64, String> {
+        let mut waits = false;
+        let turn = loop {
             if cancel.is_cancelled() {
-                return Err(CANCELLED.into());
+                break Err(CANCELLED.into());
             }
             let mut limits = lock(self.limits(policy));
-            let now = self.clock.now();
-            match limits.try_take(now) {
-                Ok(()) => return limits.check_restricted(now),
+            match limits.ask(self.clock.now()) {
+                Ok(turn) => break turn,
                 Err(wait) => {
                     drop(limits);
+                    if !waits && policy == Policy::Fetch { self.in_line.fetch_add(1, Ordering::Relaxed); }
+                    waits = true;
                     // In short steps: new limits and a cancel are seen soon.
                     self.clock.sleep(wait.min(100.0));
                 }
             }
-        }
+        };
+        if waits && policy == Policy::Fetch { self.in_line.fetch_sub(1, Ordering::Relaxed); }
+        turn
     }
 
-    fn call(&self, policy: Policy, req: &Request) -> Result<Response, String> {
-        let answer = self.transport.send(req)?;
+    /// `turn` is what `take_turn` gave.
+    fn call(&self, policy: Policy, turn: u64, req: &Request) -> Result<Response, String> {
+        let answer = self.transport.send(req);
         let margin = self.options().api_latency_seconds;
         let now = self.clock.now();
+        let answer = match answer {
+            Ok(a) => a,
+            Err(e) => {
+                lock(self.limits(policy)).answered(turn, None, margin, now);
+                return Err(e);
+            }
+        };
         match policy {
             Policy::Search => lock(&self.ledger).record(allowance::Kind::Search, answer.status, &answer.headers, now),
             Policy::Fetch => lock(&self.ledger).record(allowance::Kind::Fetch, answer.status, &answer.headers, now),
             Policy::Exchange => {}
         }
         let mut limits = lock(self.limits(policy));
-        limits.adjust(&answer.headers, margin, now);
+        limits.answered(turn, Some(&answer.headers), margin, now);
         limits.check_answer(&answer, now)?;
         Ok(answer)
     }
@@ -179,9 +199,9 @@ impl Inner {
         }
         *lock(&self.last_search) = self.clock.wall();
         self.prevent_queue(&[Policy::Search, Policy::Fetch])?;
-        self.take_turn(Policy::Search, cancel)?;
+        let turn = self.take_turn(Policy::Search, cancel)?;
         let body = if s.as_is { s.body.clone() } else { poe2::for_game(&s.body, opts.poe2) };
-        let answer = self.call(Policy::Search, &Request::post(opts.host(), poe2::api_path(Kind::Search, &s.league, opts.poe2), body.to_string()))?;
+        let answer = self.call(Policy::Search, turn, &Request::post(opts.host(), poe2::api_path(Kind::Search, &s.league, opts.poe2), body.to_string()))?;
         let data: Value = answer.json()?;
         site_error(&data)?;
         let data: Arc<SearchResult> = Arc::new(serde_json::from_value(data).map_err(|_| "The answer could not be read".to_string())?);
@@ -192,6 +212,11 @@ impl Inner {
     /// Ten listings at most. `sent` is called once the request has its slot,
     /// so a page asked for right after can't overtake it.
     pub fn fetch(&self, query_id: &str, ids: &[String], fresh: bool, cancel: &Cancel, sent: impl FnOnce()) -> Result<Vec<Listing>, String> {
+        self.page(query_id, ids, fresh, Wait::Any, cancel, sent)
+    }
+
+    /// `fetch`, failing with the wait where it would be longer than `wait` allows.
+    pub fn page(&self, query_id: &str, ids: &[String], fresh: bool, wait: Wait, cancel: &Cancel, sent: impl FnOnce()) -> Result<Vec<Listing>, String> {
         let opts = self.options();
         let key = ids.join(",");
         let hit = if fresh { None } else { lock(&self.pages).get(&key, self.clock.now()) };
@@ -201,10 +226,18 @@ impl Inner {
                 raw
             }
             None => {
-                lock(&self.fetch).check_restricted(self.clock.now())?;
-                self.take_turn(Policy::Fetch, cancel)?;
+                {
+                    let now = self.clock.now();
+                    let mut limits = lock(&self.fetch);
+                    match wait {
+                        Wait::Any => limits.check_restricted(now)?,
+                        Wait::First => prevent_wait(&mut [(1, &mut *limits)], 1500.0, now)?,
+                        Wait::Next => prevent_wait(&mut [(1 + self.in_line.load(Ordering::Relaxed), &mut *limits)], 15_000.0, now)?,
+                    }
+                }
+                let turn = self.take_turn(Policy::Fetch, cancel)?;
                 sent();
-                let answer = self.call(Policy::Fetch, &Request::get(opts.host(), poe2::fetch_path(ids, query_id, opts.poe2)))?;
+                let answer = self.call(Policy::Fetch, turn, &Request::get(opts.host(), poe2::fetch_path(ids, query_id, opts.poe2)))?;
                 let mut data: Value = answer.json()?;
                 site_error(&data)?;
                 let raw = Arc::new(raw_listings(data.get_mut("result").map(Value::take).unwrap_or_default()));
@@ -228,8 +261,8 @@ impl Inner {
                 if !wait {
                     self.prevent_queue(&[Policy::Exchange])?;
                 }
-                self.take_turn(Policy::Exchange, cancel).map_err(|e| if e == CANCELLED { bulk::STALE.into() } else { e })?;
-                let answer = self.call(Policy::Exchange, &Request::post(opts.host(), poe2::api_path(Kind::Exchange, &q.league, opts.poe2), body.to_string()))?;
+                let turn = self.take_turn(Policy::Exchange, cancel).map_err(|e| if e == CANCELLED { bulk::STALE.into() } else { e })?;
+                let answer = self.call(Policy::Exchange, turn, &Request::post(opts.host(), poe2::api_path(Kind::Exchange, &q.league, opts.poe2), body.to_string()))?;
                 let data: Value = answer.json()?;
                 site_error(&data)?;
                 let data = Arc::new(data);
@@ -259,6 +292,7 @@ impl Inner {
 impl Client {
     #[cfg(windows)]
     pub fn new(options: ClientOptions) -> Result<Self, String> {
+        if let Some(saved) = crate::saved::Saved::wanted() { return Ok(Self::with(options, Box::new(saved), Box::new(SystemClock::default()))) }
         Ok(Self::with(options, Box::new(crate::http::WinHttp::new(USER_AGENT)?), Box::new(SystemClock::default())))
     }
 
@@ -273,10 +307,10 @@ impl Client {
             searches: Mutex::default(),
             pages: Mutex::default(),
             bulks: Mutex::default(),
-            poeprices: Mutex::default(),
             last_search: Mutex::new(0.0),
             trips: Default::default(),
             ledger: Mutex::default(),
+            in_line: AtomicU32::new(0),
         }))
     }
 
@@ -321,12 +355,6 @@ impl Client {
 
     pub fn leagues(&self) -> Job<Vec<League>> {
         self.job(|c, _| c.leagues())
-    }
-
-    /// A price guess for a PoE 1 rare, from poeprices.info.
-    /// `exalted`: an Exalted Orb in chaos, for an answer given in exalts.
-    pub fn poeprices(&self, item_text: String, league: String, exalted: Option<f64>, rates: crate::prices::units::Rates) -> Job<crate::prices::poeprices::RarePrice> {
-        self.job(move |c, _| crate::prices::poeprices::request(c, &item_text, &league, exalted, &rates))
     }
 
     /// How long until one more search and its listings could go out, in ms.

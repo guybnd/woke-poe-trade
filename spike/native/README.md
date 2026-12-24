@@ -2,7 +2,7 @@
 
 Throwaway: the price check and the loot filter as a native Windows app in Rust, to compare with today's app. Never merges to master, never ships.
 
-**Parked: start with [PARKED.md](PARKED.md).**
+**Start with [STATUS.md](STATUS.md).** What the other tools need: [WINDOWS.md](WINDOWS.md).
 
 - `source env.sh` in Git Bash first. The toolchain sits in `C:\GitHub\woke\tools`; no admin, no Windows SDK.
 - `crates/core`: game data, item reader, price check filters, trade requests. No drawing, no Windows calls.

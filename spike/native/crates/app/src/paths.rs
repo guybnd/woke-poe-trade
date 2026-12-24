@@ -13,5 +13,7 @@ pub fn data() -> PathBuf { beside("WOKE_NATIVE_DATA", "public") }
 pub fn kept() -> PathBuf {
     std::env::var_os("WOKE_NATIVE_KEPT").or_else(|| std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("woke-native-spike").into())).map(PathBuf::from).unwrap_or_else(std::env::temp_dir)
 }
+/// Today's page, built, for the tools that aren't native.
+pub fn page() -> PathBuf { beside("WOKE_NATIVE_PAGE", "page") }
 /// Pictures and fonts.
 pub fn assets() -> PathBuf { beside("WOKE_NATIVE_ASSETS", "assets") }

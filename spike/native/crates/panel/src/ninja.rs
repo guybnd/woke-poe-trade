@@ -12,7 +12,7 @@ use woke_core::parser::item::ItemRarity;
 use woke_core::parser::meta::ItemCategory;
 use woke_core::{GameData, Namespace, ParsedItem};
 use woke_net::prices::book::{Found, graph_history};
-use woke_net::prices::card::{data_age, divine_tenths, ninja_price, ninja_rates, ninja_total};
+use woke_net::prices::card::{data_age, ninja_price, ninja_rates, ninja_total};
 use woke_net::prices::history::{ChartRange, History, Point as Reading, series_change};
 use woke_net::prices::lookup::{is_instant_kind, is_unid_variable_unique};
 use woke_net::prices::trust::{CardChances, Doubt, card_cap, category_of_type, doubt};
@@ -614,27 +614,6 @@ impl InstantCard {
             .into_any_element()
     }
 
-    /// 0.1 to 1 divine, beside a Divine or Chaos Orb's graph.
-    fn tenths(&self, f: Option<&Found>) -> Option<Div> {
-        let (rates, poe2) = (self.about.rates(), self.about.poe2());
-        let divine = match self.about.name() {
-            "Divine Orb" => f?.row.chaos,
-            "Chaos Orb" => rates.divine?,
-            _ => return None,
-        };
-        let title = if rates.small_exalt().is_some() { "Divine in exalts" } else { "Divine in chaos" };
-        let rows = divine_tenths(divine, &rates);
-        let last = rows.len() - 1;
-        Some(div().flex_none().border_1().border_color(LINE_STRONG).rounded(px(2.)).bg(CARD_WELL).shadow(vec![shadow(0., 4. * BIG, 18. * BIG, 0., ca(0, 0.6), false)])
-            .text_color(FG).num(z(11.5))
-            .child(div().px(z(10.)).py(z(4.)).border_b_1().border_color(LINE).label(z(11.5)).text_color(ACCENT).whitespace_nowrap().child(title))
-            .children(rows.into_iter().enumerate().map(|(i, (div_, small))| {
-                div().flex().justify_between().gap(z(16.)).px(z(8.)).line_height(z(16.))
-                    .when(i % 2 == 1, |d| d.bg(Rgba { a: 0.05, ..FG })).when(i == last, |d| d.semibold())
-                    .child(price_text(&div_, 11.5 * BIG, poe2).text_color(if i == last { ACCENT } else { DIM }))
-                    .child(price_text(&small, 11.5 * BIG, poe2).when(i == last, |d| d.text_color(ACCENT)))
-            })))
-    }
 }
 
 /// A mouse with its left button lit.
@@ -674,7 +653,7 @@ impl Render for InstantCard {
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(NinjaEvent::Search)))));
         let graph = found.as_ref().map(|f| self.graph(f, cx));
         div().flex().flex_col().gap(z(6.)).occlude().child(card)
-            .child(div().flex().items_start().gap(z(6.)).children(graph).children(self.tenths(found.as_ref()))).children(open)
+            .child(div().flex().items_start().children(graph)).children(open)
     }
 }
 

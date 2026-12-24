@@ -12,6 +12,12 @@
 //! of its final one) and to the last changed pixel. `PRESS_BAND=x,width` is the
 //! part of the screen it watches, top to bottom; without it, it prints where the
 //! window appeared (`band`) and measures nothing.
+//! The log word `keys` plays a player's hotkeys instead: the dock, All tools, a chat
+//! command, a stash search and the wheel, and says of each whether the game got what
+//! it should. It ends with an error when one didn't.
+//! The log word `long` plays a long session: `PRESS_CHECKS` price checks, the dock
+//! opened and shut, and a browser window opened and shut, with a line that starts
+//! `LONG` for what the app holds after each part.
 //! It takes the keyboard and mouse: only for a machine nobody is using.
 mod eye;
 use eye::Eye;
@@ -35,6 +41,16 @@ use windows::core::{PCWSTR, w};
 static ITEM: Mutex<String> = Mutex::new(String::new());
 /// How often an app has asked for the item's text: its key works.
 static ASKED: AtomicU32 = AtomicU32::new(0);
+/// Keys the game was sent, with what a paste put in.
+static GOT: Mutex<Vec<String>> = Mutex::new(vec![]);
+fn clipboard() -> String {
+    unsafe {
+        if OpenClipboard(None).is_err() { return "?".into() }
+        let text = GetClipboardData(13).ok().map(|h| { let p = GlobalLock(HGLOBAL(h.0)) as *const u16; let t = PCWSTR(p).to_string().unwrap_or_default(); let _ = GlobalUnlock(HGLOBAL(h.0)); t });
+        let _ = CloseClipboard();
+        text.unwrap_or_default()
+    }
+}
 /// The game takes about this long to copy.
 const COPY_MS: u64 = 8;
 
@@ -59,6 +75,18 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                     let _ = SetClipboardData(13, Some(HANDLE(g.0)));
                     let _ = CloseClipboard();
                 }
+            }
+            WM_KEYDOWN | WM_SYSKEYDOWN => {
+                let vk = VIRTUAL_KEY(wp.0 as u16);
+                let held = |k: VIRTUAL_KEY| GetKeyState(k.0 as i32) < 0;
+                let name = match vk {
+                    VK_CONTROL | VK_MENU | VK_SHIFT => return LRESULT(0),
+                    VK_RETURN => "Enter".into(), VK_UP => "Up".into(), VK_ESCAPE => "Esc".into(), VK_LEFT => "Left".into(), VK_RIGHT => "Right".into(),
+                    _ => char::from_u32(vk.0 as u32).map_or("?".into(), |c| c.to_string()),
+                };
+                let mut line = format!("{}{name}", if held(VK_CONTROL) { "Ctrl+" } else { "" });
+                if line == "Ctrl+V" { line = format!("paste[{}]", clipboard()) }
+                GOT.lock().unwrap().push(line);
             }
             _ => return DefWindowProcW(h, m, wp, lp),
         }
@@ -290,6 +318,437 @@ fn measure(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: i
     true
 }
 
+/// The × of the Regex library on a 1024x768 screen, where it opens first.
+const CROSS: (i32, i32) = (336, 107);
+
+/// Every hotkey a player has at a first start, and those the test sets.
+fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
+    let k = |c: u16| VIRTUAL_KEY(c);
+    let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+    let combo = |keys: &[VIRTUAL_KEY]| {
+        press(&keys.iter().map(|k| (*k, true)).collect::<Vec<_>>());
+        wait(40);
+        press(&keys.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
+    };
+    let front = || unsafe { GetForegroundWindow() }.0 as isize == h;
+    let got = || std::mem::take(&mut *GOT.lock().unwrap()).join(" ");
+    let mut fine = true;
+    let mut say = |what: &str, ok: bool, saw: String| { fine &= ok; println!("{} {what}{}", if ok { "PASS" } else { "FAIL" }, if saw.is_empty() { saw } else { format!(": {saw}") }) };
+    let shot = |name: &str| save(&format!("{shots}/{name}.png"), 0, 0, sw, sh);
+    let click = |x: i32, y: i32| {
+        unsafe { let _ = SetCursorPos(x, y); }
+        nudge(1, 0);
+        wait(120);
+        for flag in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] {
+            let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flag, ..Default::default() } } };
+            unsafe { SendInput(&[one], size_of::<INPUT>() as i32) };
+            wait(40);
+        }
+        wait(500);
+    };
+    // The dock is on the left, a tenth down; its look at the first start's size.
+    let row = || grab(0, sh / 10, 50, sh / 2);
+    unsafe { let _ = SetCursorPos(sw / 2, sh / 2); }
+    let bare = row();
+    got();
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(700);
+    shot("dock");
+    say("Shift + Space opens the overlay with the dock", !front() && row() != bare, String::new());
+    // All tools: the second sign down.
+    let tools = (sh as f64 * 0.105) as i32 + 94;
+    let before = grab(sw / 2, sh / 10, 200, sh / 2);
+    click(27, tools);
+    shot("all-tools");
+    say("All tools opens on a click", grab(sw / 2, sh / 10, 200, sh / 2) != before, String::new());
+    for c in "MAP".bytes() { combo(&[k(c as u16)]); wait(40) }
+    wait(300);
+    shot("all-tools-map");
+    combo(&[VK_ESCAPE]);
+    wait(400);
+    say("Escape shuts All tools, not the overlay", !front() && grab(sw / 2, sh / 10, 200, sh / 2) == before, String::new());
+    combo(&[VK_ESCAPE]);
+    wait(600);
+    say("Escape again goes back to the game", front() && row() == bare, String::new());
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(600);
+    let up = !front();
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(600);
+    say("Shift + Space opens it and shuts it", up && front() && row() == bare, String::new());
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(600);
+    click(sw / 2, sh * 3 / 4);
+    say("A click beside everything goes back to the game", front() && row() == bare, String::new());
+    // A tool that isn't native: a browser window, there only while it's open.
+    let spot = || grab(150, 200, 200, 300);
+    let bare_spot = spot();
+    let alone = tree(app).len();
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(600);
+    let shaded = spot();
+    click(27, tools);
+    for c in "REGEX".bytes() { combo(&[k(c as u16)]); wait(40) }
+    wait(300);
+    click(743, 204);
+    let asked = Instant::now();
+    let mut shown = None;
+    // Its window lies over All tools, or takes its place: the picture settles on something new.
+    while asked.elapsed() < Duration::from_secs(15) && shown.is_none() {
+        wait(20);
+        if tree(app).len() > alone && spot() != shaded { shown = Some(asked.elapsed()) }
+    }
+    wait(3000);
+    shot("tool");
+    let tool = spot();
+    say("The Regex library opens from All tools", shown.is_some() && tool != shaded && !front(), format!("{} browser processes", tree(app).len() - alone));
+    click(sw * 3 / 4, sh * 3 / 4);
+    wait(500);
+    shot("tool-away");
+    say("A click beside it goes back to the game, and it's out of sight", front() && spot() == bare_spot, String::new());
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(900);
+    shot("tool-back");
+    say("Shift + Space brings it back", !front() && spot() != shaded, String::new());
+    click(300, 157);
+    for c in "FLEC".bytes() { combo(&[k(c as u16)]); wait(40) }
+    wait(500);
+    shot("tool-typed");
+    say("It takes typing", spot() != tool, String::new());
+    combo(&[VK_ESCAPE]);
+    wait(700);
+    say("Escape in it goes back to the game", front() && spot() == bare_spot, String::new());
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(900);
+    click(CROSS.0, CROSS.1);
+    let shut = Instant::now();
+    while tree(app).len() > alone && shut.elapsed() < Duration::from_secs(15) { wait(100) }
+    shot("tool-shut");
+    say("Its × closes it, and the browser with it", tree(app).len() == alone && spot() == shaded && !front(), format!("{} processes left over after {} ms", tree(app).len() - alone, shut.elapsed().as_millis()));
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(600);
+    let typed = got();
+    say("The game got none of those keys", typed.is_empty(), typed);
+
+    combo(&[VK_F5]);
+    wait(700);
+    let saw = got();
+    say("F5 types /hideout in the chat", saw == "Enter paste[/hideout] Enter Enter Up Up Esc", saw);
+    wait(300);
+    let wheel = |by: i32| {
+        press(&[(VK_CONTROL, true)]);
+        wait(120);
+        let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: MOUSEEVENTF_WHEEL, mouseData: by as u32, ..Default::default() } } };
+        unsafe { SendInput(&[one], size_of::<INPUT>() as i32) };
+        wait(200);
+        press(&[(VK_CONTROL, false)]);
+        wait(150);
+    };
+    unsafe { let _ = SetCursorPos(sw * 3 / 4, sh / 2); }
+    wheel(-120);
+    wheel(120);
+    let saw = got();
+    say("Ctrl + wheel turns the stash's tabs", saw == "Ctrl+Right Ctrl+Left", saw);
+    unsafe { let _ = SetCursorPos(sh / 4, sh / 2); }
+    wheel(-120);
+    let saw = got();
+    say("Over the stash the wheel is left to the game", saw.is_empty(), saw);
+
+    // The stay-open check: Ctrl held, a second D must not reach the game as a plain D.
+    *ITEM.lock().unwrap() = item.into();
+    unsafe { let _ = SetCursorPos(sw * 3 / 4, sh / 2); }
+    wait(100);
+    let asked = ASKED.load(Ordering::Relaxed);
+    press(&[(VK_CONTROL, true)]);
+    wait(40);
+    // Twice, as an impatient hand does.
+    for _ in 0..2 { combo(&[k(0x44)]); wait(120) }
+    press(&[(VK_CONTROL, false)]);
+    wait(1200);
+    shot("check");
+    say("The stay-open check opens with the keyboard", !front() && ASKED.load(Ordering::Relaxed) > asked, String::new());
+    combo(&[VK_ESCAPE]);
+    wait(600);
+    let saw = got();
+    say("Escape shuts it, and the game got no stray key", front() && saw.is_empty(), saw);
+
+    // The loot filter: opened by name, then its stricter and looser keys, which only say a word at the foot of the screen.
+    let before = grab(0, 0, sw, sh);
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(500);
+    click(27, (sh as f64 * 0.105) as i32 + 94);
+    for c in "LOOT FILTER".bytes() { combo(&[k(c as u16)]); wait(20) }
+    wait(300);
+    combo(&[VK_RETURN]);
+    wait(6000);
+    shot("filter");
+    say("Enter in All tools opens the loot filter", apart(&before, &grab(0, 0, sw, sh)) > before.len() as u64 / 4, String::new());
+    combo(&[VK_ESCAPE]);
+    wait(800);
+    got();
+    let foot = || grab(sw / 2 - 100, sh - 130, 200, 40);
+    for (what, key) in [("stricter", 0xDD), ("looser", 0xDB)] {
+        wait(5000);
+        let bare = foot();
+        combo(&[VK_MENU, k(key)]);
+        wait(2500);
+        shot(what);
+        let saw = got();
+        say(&format!("Alt + bracket makes the filter {what}, and the game keeps the keyboard"), front() && saw.is_empty() && apart(&bare, &foot()) > 0, saw);
+    }
+    fine
+}
+
+/// What the app holds: memory with everything it started, and what Windows counts for itself.
+fn holds(what: &str, app: u32, from: Instant) {
+    let (set, own) = memory(app);
+    let (mut handles, mut drawing) = (0, 0);
+    unsafe {
+        if let Ok(h) = OpenProcess(PROCESS_QUERY_INFORMATION, false, app) {
+            let _ = GetProcessHandleCount(h, &mut handles);
+            drawing = GetGuiResources(h, GR_GDIOBJECTS) + GetGuiResources(h, GR_USEROBJECTS);
+            let _ = CloseHandle(h);
+        }
+    }
+    println!("LONG {what}: {own} MB of its own, {set} MB in use, {} processes, {handles} handles, {drawing} windows and drawing objects, {} s in", tree(app).len(), from.elapsed().as_secs());
+}
+
+fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
+    let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+    let combo = |keys: &[VIRTUAL_KEY]| {
+        press(&keys.iter().map(|k| (*k, true)).collect::<Vec<_>>());
+        wait(40);
+        press(&keys.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
+    };
+    let click = |x: i32, y: i32| {
+        unsafe { let _ = SetCursorPos(x, y); }
+        nudge(1, 0);
+        wait(100);
+        for flag in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] {
+            let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flag, ..Default::default() } } };
+            unsafe { SendInput(&[one], size_of::<INPUT>() as i32) };
+            wait(40);
+        }
+        wait(400);
+    };
+    let front = || unsafe { GetForegroundWindow() }.0 as isize == h;
+    let from = Instant::now();
+    let count: usize = std::env::var("PRESS_CHECKS").ok().and_then(|n| n.parse().ok()).unwrap_or(300);
+    holds("at rest", app, from);
+    let mut opened = 0;
+    for n in 0..count {
+        if !in_front(h, app) { println!("LONG stopped: something else is in front"); return false }
+        *ITEM.lock().unwrap() = std::fs::read_to_string(&files[n % files.len()]).unwrap();
+        unsafe { let _ = SetCursorPos(sw * 3 / 4, sh / 2); }
+        wait(60);
+        let before = grab(0, 0, sw * 2 / 3, sh);
+        press(&[(VK_CONTROL, true)]);
+        wait(30);
+        press(&[(VIRTUAL_KEY(0x44), true), (VIRTUAL_KEY(0x44), false)]);
+        // Long enough for the listings, which take 0.2 s here.
+        wait(700);
+        if apart(&before, &grab(0, 0, sw * 2 / 3, sh)) > before.len() as u64 / 4 { opened += 1 }
+        if n == 20 { save(&format!("{shots}/long-check.png"), 0, 0, sw, sh) }
+        press(&[(VK_CONTROL, false)]);
+        for _ in 0..10 { nudge(16, 16); wait(8) }
+        wait(250);
+        if (n + 1) % 50 == 0 { holds(&format!("{} price checks", n + 1), app, from) }
+    }
+    let mut fine = opened * 10 >= count * 9;
+    println!("{} {opened} of {count} price checks came up", if fine { "PASS" } else { "FAIL" });
+    for n in 1..=100 {
+        combo(&[VK_SHIFT, VK_SPACE]);
+        wait(250);
+        combo(&[VK_SHIFT, VK_SPACE]);
+        wait(250);
+        if n % 50 == 0 { holds(&format!("dock opened and shut {n} times"), app, from) }
+    }
+    if !front() { combo(&[VK_ESCAPE]); wait(500) }
+    // The loot filter's window: the first opening reads and builds the filter.
+    let mut seen = 0;
+    for n in 1..=50 {
+        let before = grab(0, 0, sw, sh);
+        combo(&[VK_SHIFT, VK_SPACE]);
+        wait(400);
+        click(27, (sh as f64 * 0.105) as i32 + 94);
+        for c in "LOOT FILTER".bytes() { combo(&[VIRTUAL_KEY(c as u16)]); wait(20) }
+        wait(200);
+        combo(&[VK_RETURN]);
+        wait(if n == 1 { 5000 } else { 700 });
+        if apart(&before, &grab(0, 0, sw, sh)) > before.len() as u64 / 4 { seen += 1 }
+        if n == 1 { save(&format!("{shots}/long-filter.png"), 0, 0, sw, sh) }
+        if [1, 25, 50].contains(&n) { holds(&format!("loot filter open, time {n}"), app, from) }
+        combo(&[VK_ESCAPE]);
+        wait(500);
+        if [1, 25, 50].contains(&n) { holds(&format!("loot filter shut, time {n}"), app, from) }
+    }
+    fine &= seen == 50;
+    println!("{} the loot filter came up {seen} of 50 times", if seen == 50 { "PASS" } else { "FAIL" });
+    if !front() { combo(&[VK_ESCAPE]); wait(500) }
+    let (alone, mut left, mut up) = (tree(app).len(), 0, 0);
+    for n in 1..=20 {
+        combo(&[VK_SHIFT, VK_SPACE]);
+        wait(500);
+        click(27, (sh as f64 * 0.105) as i32 + 94);
+        for c in "REGEX".bytes() { combo(&[VIRTUAL_KEY(c as u16)]); wait(30) }
+        wait(250);
+        click(743, 204);
+        wait(2500);
+        if tree(app).len() > alone { up += 1 }
+        if [1, 10, 20].contains(&n) { holds(&format!("browser window open, time {n}"), app, from) }
+        click(CROSS.0, CROSS.1);
+        let shut = Instant::now();
+        while tree(app).len() > alone && shut.elapsed() < Duration::from_secs(15) { wait(100) }
+        if tree(app).len() > alone { left += 1 }
+        combo(&[VK_ESCAPE]);
+        wait(400);
+        if [1, 10, 20].contains(&n) { holds(&format!("browser window shut, time {n}"), app, from) }
+    }
+    save(&format!("{shots}/long-end.png"), 0, 0, sw, sh);
+    fine &= up == 20 && left == 0;
+    println!("{} the browser window opened {up} of 20 times, and its browser stayed behind {left} times", if up == 20 && left == 0 { "PASS" } else { "FAIL" });
+    wait(60_000);
+    holds("a minute later", app, from);
+    fine
+}
+
+/// Everything else a player waits for, in either app: the dock, the loot filter,
+/// and tools that are today's own page. The same clicks work in both. A line a
+/// time, and the memory and the processor time while nothing is open.
+fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
+    let tag = std::env::var("PRESS_TAG").unwrap_or_default();
+    let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+    let combo = |keys: &[VIRTUAL_KEY]| {
+        press(&keys.iter().map(|k| (*k, true)).collect::<Vec<_>>());
+        wait(40);
+        press(&keys.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
+    };
+    let click = |x: i32, y: i32| {
+        unsafe { let _ = SetCursorPos(x, y); }
+        nudge(1, 0);
+        wait(120);
+        for flag in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] {
+            let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flag, ..Default::default() } } };
+            unsafe { SendInput(&[one], size_of::<INPUT>() as i32) };
+            wait(40);
+        }
+    };
+    let look = || grab(0, 0, sw, sh);
+    let away = |a: &[u8], b: &[u8], i: usize| apart(&a[i * 4..i * 4 + 3], &b[i * 4..i * 4 + 3]);
+    // From `go` to a picture within a tenth of the final one, looked at only where
+    // the final one differs from `bare`: what else goes or comes doesn't count.
+    let time = |what: &str, bare: &[u8], least: usize, go: &dyn Fn()| -> bool {
+        let t = Instant::now();
+        go();
+        let mut seen: Vec<(Duration, Vec<u8>)> = vec![];
+        loop {
+            let p = look();
+            let now = t.elapsed();
+            if seen.last().is_none_or(|s| s.1 != p) { seen.push((now, p)) }
+            if seen.len() > 300 { seen.drain(..100); }
+            if now > Duration::from_secs(20) || now > Duration::from_millis(2500) && now - seen.last().unwrap().0 > Duration::from_millis(1200) { break }
+            wait(1);
+        }
+        let end = seen.last().unwrap().1.clone();
+        let there: Vec<usize> = (0..end.len() / 4).filter(|i| away(bare, &end, *i) > 24).collect();
+        let off = |p: &[u8]| there.iter().map(|i| away(p, &end, *i)).sum::<u64>();
+        let whole = off(bare);
+        let up = there.len() * least > end.len() / 4;
+        let at = seen.iter().find(|s| off(&s.1) * 10 <= whole).filter(|_| up).map(|s| s.0.as_secs_f64() * 1000.);
+        println!("{{{tag}\"action\":\"{what}\",\"ms\":{}}}", at.map_or("null".into(), |ms| format!("{ms:.0}")));
+        up
+    };
+    let held = |when: &str| {
+        let busy = || tree(app).iter().map(|p| cpu(*p)).sum::<u64>();
+        let from = busy();
+        wait(10_000);
+        let used = busy().saturating_sub(from) as f64 / 10_000. / 10.;
+        let (set, own) = memory(app);
+        println!("{{{tag}\"idle\":\"{when}\",\"working\":{set},\"private\":{own},\"processes\":{},\"cpu\":{used:.2}}}", tree(app).len());
+    };
+    let list = (sh as f64 * 0.105) as i32 + 94;
+    let find = |name: &str| {
+        click(27, list);
+        wait(700);
+        for c in name.bytes() { combo(&[VIRTUAL_KEY(c as u16)]); wait(30) }
+        wait(500);
+    };
+    let enter = || press(&[(VK_RETURN, true), (VK_RETURN, false)]);
+    let open = |what: &str, name: &str, shot: &str| -> bool {
+        unsafe { let _ = SetCursorPos(27, list); }
+        wait(400);
+        let bare = look();
+        find(name);
+        let up = time(what, &bare, 50, &enter);
+        save(&format!("{shots}/{shot}.png"), 0, 0, sw, sh);
+        up
+    };
+    held("nothing opened yet");
+    if !in_front(h, app) { return false }
+    let mut fine = true;
+    for n in 0..6 {
+        unsafe { let _ = SetCursorPos(sw / 2, sh / 2); }
+        wait(300);
+        let bare = look();
+        fine &= time(if n == 0 { "dock, first time" } else { "dock, again" }, &bare, 200, &|| combo(&[VK_SHIFT, VK_SPACE]));
+        if n == 0 { save(&format!("{shots}/act-dock.png"), 0, 0, sw, sh) }
+        if n < 5 { combo(&[VK_ESCAPE]); wait(900) }
+    }
+    let alone = tree(app).len();
+    for n in 0..4 {
+        fine &= open(if n == 0 { "browser window, first time" } else { "browser window, again after closing" }, "REGEX", &format!("act-tool-{n}"));
+        if n == 0 { held("a browser window open") }
+        let shut = Instant::now();
+        click(CROSS.0, CROSS.1);
+        while tree(app).len() > alone && shut.elapsed() < Duration::from_secs(4) { wait(20) }
+        println!("{{{tag}\"left\":{},\"ms\":{:.0}}}", tree(app).len() as i64 - alone as i64, shut.elapsed().as_secs_f64() * 1000.);
+        wait(2000);
+    }
+    save(&format!("{shots}/act-tool-shut.png"), 0, 0, sw, sh);
+    combo(&[VK_ESCAPE]);
+    wait(3000);
+    held("the browser window shut");
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(1500);
+    fine &= open("browser window, again after closing", "REGEX", "act-tool-5");
+    fine &= open("browser window, beside another", "TRADE SEARCHES", "act-tool-second");
+    combo(&[VK_ESCAPE]);
+    wait(1500);
+    // The filter last: what is left open doesn't lie over it.
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(1500);
+    for n in 0..3 {
+        let clear = look();
+        fine &= open(if n == 0 { "loot filter, first time" } else { "loot filter, again" }, "LOOT FILTER", &format!("act-filter-{n}"));
+        if n == 2 { break }
+        // The first-run tour lies over it: "Got it", then its own ×.
+        click(240, 393);
+        wait(600);
+        click(994, 77);
+        wait(700);
+        combo(&[VK_ESCAPE]);
+        wait(1200);
+        let now = look();
+        save(&format!("{shots}/act-filter-shut.png"), 0, 0, sw, sh);
+        if (0..now.len() / 4).filter(|i| away(&clear, &now, *i) > 24).count() * 20 > now.len() / 4 { println!("the filter didn't shut"); break }
+    }
+    held("after all of it");
+    fine
+}
+/// Processor time a program has used, in tenths of a microsecond.
+fn cpu(pid: u32) -> u64 {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::GetProcessTimes;
+    unsafe {
+        let Ok(h) = OpenProcess(PROCESS_QUERY_INFORMATION, false, pid) else { return 0 };
+        let mut t = [FILETIME::default(); 4];
+        let [a, b, k, u] = &mut t;
+        let _ = GetProcessTimes(h, a, b, k, u);
+        let _ = CloseHandle(h);
+        [t[2], t[3]].iter().map(|t| (t.dwHighDateTime as u64) << 32 | t.dwLowDateTime as u64).sum()
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     // How fast the screen can be read here. Opens nothing, keeps nothing.
@@ -368,6 +827,12 @@ fn main() {
         drop(app);
         std::process::exit(if fine { 0 } else { IN_USE });
     }
+    if word == "actions" {
+        std::thread::sleep(Duration::from_millis(wait));
+        let fine = actions(&shots, (sw, sh), h, pid);
+        drop(app);
+        std::process::exit(if fine { 0 } else { 1 });
+    }
     if word == "launch" {
         *ITEM.lock().unwrap() = std::fs::read_to_string(&files[0]).unwrap();
         unsafe { let _ = SetCursorPos(sw * 3 / 4, sh / 2); }
@@ -390,7 +855,8 @@ fn main() {
             // A dock or a loading note isn't the check: that covers most of the band.
             let Some((_, end)) = seen.last() else { continue };
             let changed = before.chunks_exact(4).zip(end.chunks_exact(4)).filter(|(a, b)| apart(&a[..3], &b[..3]) > 24).count();
-            if changed * 4 > before.len() / 4 { break readable(&before, &seen).map(|r| t - start + r) }
+            println!("launch: a check asked for, {} % of the ground it is looked for on changed", changed * 400 / before.len());
+            if changed * 10 > before.len() / 4 { break readable(&before, &seen).map(|r| t - start + r) }
         };
         press(&[(VK_CONTROL, false)]);
         std::thread::sleep(Duration::from_millis(1500));
@@ -400,12 +866,22 @@ fn main() {
     }
     let ready = loop {
         let left = Duration::from_millis(wait).saturating_sub(start.elapsed());
-        match lines.recv_timeout(left) { Ok((t, l)) if l.contains(&word) => break Some(t - start), Ok(_) => {} Err(_) => break None }
+        match lines.recv_timeout(left) { Ok((t, l)) if l.contains(if word == "keys" || word == "long" { "ready" } else { &word }) => break Some(t - start), Ok(_) => {} Err(_) => break None }
     };
     match ready { Some(t) => println!("ready {:.0} ms after start", t.as_secs_f64() * 1000.), None => println!("no \"{word}\" line in {wait} ms; going on") }
     std::thread::sleep(Duration::from_millis(1500));
     println!("stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
     memory(pid);
+    if word == "keys" {
+        let fine = play(&shots, &std::fs::read_to_string(&files[0]).unwrap(), (sw, sh), h, pid);
+        drop(app);
+        std::process::exit(if fine { 0 } else { 1 });
+    }
+    if word == "long" {
+        let fine = long(&files, &shots, (sw, sh), h, pid);
+        drop(app);
+        std::process::exit(if fine { 0 } else { 1 });
+    }
     let mut times = vec![];
     for (i, f) in files.iter().enumerate() {
         *ITEM.lock().unwrap() = std::fs::read_to_string(f).unwrap();

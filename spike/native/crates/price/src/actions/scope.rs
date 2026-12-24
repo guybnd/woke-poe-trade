@@ -2,6 +2,7 @@
 //! unique rolled high, more ticks than a magic item can hold.
 
 use super::lone;
+use super::rolls::{self, RollPreset};
 use crate::filters::stat_filters::Env;
 use crate::filters::tweaks::is_top_tier_row;
 use crate::filters::types::*;
@@ -64,13 +65,6 @@ pub fn ninja_fits(item: &ParsedItem, filters: &ItemFilters, stats: &[FilterOrGro
     })
 }
 
-/// A rare searched without one of its T1 or T2 mods: too low a bar to call it worthless.
-pub fn skips_top_mods(env: &Env, stats: &[FilterOrGroup]) -> bool {
-    env.item.rarity == Some(ItemRarity::Rare)
-        && !env.item.is_veiled
-        && lone(stats).any(|f| f.disabled && f.hidden.is_none() && !f.in_total && is_top_tier_row(env, f))
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct HighRoll {
     /// How far up their ranges the lines rolled on average, 0 to 100.
@@ -80,7 +74,7 @@ pub struct HighRoll {
 
 /// A unique rolled well above the average one poe.ninja prices.
 pub fn high_roll(stats: &[FilterOrGroup], item: &ParsedItem) -> Option<HighRoll> {
-    // A split total and its mods are both listed: only the total counts.
+    // A mod listed beside the total it feeds: only the total counts.
     let key = |s: &StatSource| (s.stat.stat.ref_.to_string(), s.stat.roll.as_ref().map(|r| r.value.to_bits()), s.modifier.info.kind);
     let in_totals: HashSet<_> = lone(stats).filter(|f| f.sources.len() > 1).flat_map(|f| f.sources.iter().map(key)).collect();
     let (mut lines, mut sum) = (Vec::new(), 0.0);
@@ -94,6 +88,11 @@ pub fn high_roll(stats: &[FilterOrGroup], item: &ParsedItem) -> Option<HighRoll>
     if lines.len() < 2 { return None }
     let pct = js::round(sum / lines.len() as f64);
     (pct >= 75.0).then_some(HighRoll { pct, lines })
+}
+
+/// Each rolling line ticked, its boxes close around this copy's roll.
+pub fn search_high(stats: &mut [FilterOrGroup], high: &HighRoll) {
+    for f in super::lone_mut(stats).filter(|f| high.lines.contains(&f.id) && rolls::can_pick(f)) { rolls::apply_one(f, RollPreset::Near) }
 }
 
 fn ticked(stats: &[FilterOrGroup]) -> impl Iterator<Item = &StatFilter> {

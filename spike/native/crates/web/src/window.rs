@@ -1,16 +1,17 @@
 //! The window's own thread: its message loop, the page in it, and seeing the
 //! browser's processes off when it closes.
-use super::{Browser, Cmd, Event, Line, Options, Place, WM_WAKE, is_page, is_signed_in_page, loader};
+use super::{Browser, Cmd, Event, Line, Options, Place, WM_WAKE, is_page, is_signed_in_page, loader, page};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
     CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler, GetCookiesCompletedHandler, NavigationCompletedEventHandler,
-    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, take_pwstr,
+    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, TrySuspendCompletedHandler, take_pwstr,
 };
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Gdi::CreateSolidBrush;
+use windows::Win32::Graphics::Dwm::{DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND, DwmEnableBlurBehindWindow};
+use windows::Win32::Graphics::Gdi::{CreateRectRgn, CreateSolidBrush, DeleteObject};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject};
@@ -48,7 +49,15 @@ thread_local! {
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
     STATE.with(|s| s.borrow_mut().as_mut().map(f))
 }
-fn tell(e: Event) {
+pub fn window_of() -> Option<HWND> { with(|s| s.window) }
+pub fn view_of() -> Option<ICoreWebView2> { with(|s| s.view.clone()).flatten() }
+pub fn with_env<R>(f: impl FnOnce(&ICoreWebView2Environment) -> Result<R>) -> Result<R> {
+    f(&with(|s| s.env.clone()).flatten().ok_or(E_ABORT)?)
+}
+pub fn take_answers() -> Vec<(u64, page::Answer)> {
+    with(|s| std::mem::take(&mut s.line.lock().unwrap_or_else(|e| e.into_inner()).answers)).unwrap_or_default()
+}
+pub fn tell(e: Event) {
     // Taken out while it runs, so what it does can't meet it half way.
     let Some(mut heard) = HEARD.with(|h| h.borrow_mut().take()) else { return };
     heard(e);
@@ -61,6 +70,7 @@ pub fn run(options: Options, line: Arc<Mutex<Line>>, heard: Heard) {
     unsafe {
         let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
         SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        let hidden = matches!(options.place, Place::Over { .. });
         match make_window(&options) {
             Err(e) => tell(Event::Failed(e.message())),
             Ok(window) => {
@@ -70,7 +80,7 @@ pub fn run(options: Options, line: Arc<Mutex<Line>>, heard: Heard) {
                     })
                 });
                 line.lock().unwrap_or_else(|e| e.into_inner()).window = window.0 as isize;
-                let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
+                if !hidden { let _ = ShowWindow(window, SW_SHOWNOACTIVATE); }
                 tell(Event::Opened { window: window.0 as isize });
                 // What was asked for before there was a window.
                 let _ = PostMessageW(Some(window), WM_WAKE, WPARAM(0), LPARAM(0));
@@ -87,6 +97,7 @@ pub fn run(options: Options, line: Arc<Mutex<Line>>, heard: Heard) {
             let mut l = line.lock().unwrap_or_else(|e| e.into_inner());
             (l.window, l.over) = (0, true);
             l.waiting.clear();
+            l.answers.clear();
         }
         if com { CoUninitialize() }
     }
@@ -109,9 +120,11 @@ unsafe fn make_window(o: &Options) -> Result<HWND> {
                 ..Default::default()
             };
             RegisterClassW(&class);
+            // Black is see-through on a window Windows blends by its alpha.
+            RegisterClassW(&WNDCLASSW { hbrBackground: CreateSolidBrush(COLORREF(0)), lpszClassName: w!("woke-tools"), ..class });
         });
         let (style, x, y, w, h) = match o.place {
-            Place::At { x, y, w, h } => (WS_POPUP | WS_CLIPCHILDREN, x, y, w, h),
+            Place::At { x, y, w, h } | Place::Over { x, y, w, h } => (WS_POPUP | WS_CLIPCHILDREN, x, y, w, h),
             Place::Middle { w, h } => {
                 let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
                 let dpi = GetDpiForSystem();
@@ -124,8 +137,16 @@ unsafe fn make_window(o: &Options) -> Result<HWND> {
                 (style, (area.left + area.right - w) / 2, (area.top + area.bottom - h) / 2, w, h)
             }
         };
-        let ex = if matches!(o.place, Place::At { .. }) { WS_EX_TOPMOST | WS_EX_TOOLWINDOW } else { WS_EX_TOPMOST };
-        CreateWindowExW(ex, w!("woke-web"), &HSTRING::from(&o.title), style, x, y, w, h, None, None, Some(module.into()), None)
+        let ex = if !matches!(o.place, Place::Middle { .. }) { WS_EX_TOPMOST | WS_EX_TOOLWINDOW } else { WS_EX_TOPMOST };
+        let over = matches!(o.place, Place::Over { .. });
+        let window = CreateWindowExW(ex, if over { w!("woke-tools") } else { w!("woke-web") }, &HSTRING::from(&o.title), style, x, y, w, h, None, None, Some(module.into()), None)?;
+        if over {
+            // Blended by its alpha, with nothing blurred: the region is empty.
+            let none = CreateRectRgn(0, 0, -1, -1);
+            let _ = DwmEnableBlurBehindWindow(window, &DWM_BLURBEHIND { dwFlags: DWM_BB_ENABLE | DWM_BB_BLURREGION, fEnable: true.into(), hRgnBlur: none, fTransitionOnMaximized: false.into() });
+            let _ = DeleteObject(none.into());
+        }
+        Ok(window)
     }
 }
 
@@ -134,6 +155,7 @@ extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
         WM_WAKE => {
             let cmds = with(|s| std::mem::take(&mut s.line.lock().unwrap_or_else(|e| e.into_inner()).waiting)).unwrap_or_default();
             cmds.into_iter().for_each(obey);
+            page::hand_over();
         }
         WM_SIZE => {
             if let Some(Some(c)) = with(|s| s.controller.clone()) { let _ = fit(window, &c); }
@@ -148,6 +170,10 @@ extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             let r = *(lp.0 as *const RECT);
             let _ = SetWindowPos(window, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
         },
+        WM_ACTIVATE => {
+            page::active(wp.0 as u16 != WA_INACTIVE as u16);
+            return unsafe { DefWindowProcW(window, msg, wp, lp) }
+        }
         WM_CLOSE => shut(),
         WM_DESTROY => unsafe { PostQuitMessage(0) },
         _ => return unsafe { DefWindowProcW(window, msg, wp, lp) },
@@ -167,7 +193,15 @@ fn obey(cmd: Cmd) {
     let Some((window, controller, view)) = with(|s| (s.window, s.controller.clone(), s.view.clone())) else { return };
     unsafe {
         match cmd {
+            Cmd::Under(front) => page::under(front),
+            Cmd::Rest(asleep) => {
+                page::spots(Some(&[]));
+                if let Some(c) = controller { let _ = c.SetIsVisible(false); }
+                let _ = ShowWindow(window, SW_HIDE);
+                if let Some(v) = view.filter(|_| asleep) { let _ = sleep(&v); }
+            }
             Cmd::Show(on) => {
+                if on && let Some(v) = &view { wake(v) }
                 if let Some(c) = controller { let _ = c.SetIsVisible(on); }
                 let _ = ShowWindow(window, if on { SW_SHOWNOACTIVATE } else { SW_HIDE });
             }
@@ -182,7 +216,29 @@ fn obey(cmd: Cmd) {
                 if let Some(c) = controller { let _ = c.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC); }
             }
             Cmd::Close => shut(),
+            Cmd::Say(words) => {
+                if let Some(v) = &view { wake(v) }
+                page::say(&words)
+            }
+            Cmd::Picture(file) => page::picture(file),
+            Cmd::Move([x, y, w, h]) => { let _ = SetWindowPos(window, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE); }
         }
+    }
+}
+
+/// Only a hidden page can sleep. Edge too old for it stays awake.
+fn sleep(view: &ICoreWebView2) -> Result<()> {
+    unsafe {
+        if let Ok(v) = view.cast::<ICoreWebView2_19>() { let _ = v.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW); }
+        view.cast::<ICoreWebView2_3>()?.TrySuspend(&TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(()))))
+    }
+}
+fn wake(view: &ICoreWebView2) {
+    unsafe {
+        let Ok(v) = view.cast::<ICoreWebView2_3>() else { return };
+        let mut asleep = Default::default();
+        if v.IsSuspended(&mut asleep).is_ok() && asleep.as_bool() { let _ = v.Resume(); }
+        if let Ok(v) = view.cast::<ICoreWebView2_19>() { let _ = v.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL); }
     }
 }
 
@@ -216,6 +272,7 @@ fn shut() {
 fn see_off() -> bool {
     // The engine holds on until these are let go.
     let Some(state) = STATE.with(|s| s.borrow_mut().take()) else { return true };
+    page::drop_all();
     let State { browser, env, controller, view, .. } = state;
     drop((view, controller, env));
     let Some((pid, process)) = browser else { return true };
@@ -293,6 +350,17 @@ fn fill(controller: ICoreWebView2Controller) -> Result<()> {
         }
         lock_down(&view)?;
         guard(&view, &options)?;
+        if let Some(own) = options.own {
+            let clear = COREWEBVIEW2_COLOR { A: 0, R: 0, G: 0, B: 0 };
+            controller.cast::<ICoreWebView2Controller2>()?.SetDefaultBackgroundColor(clear)?;
+            let Some(line) = with(|s| s.line.clone()) else { return Ok(()) };
+            page::serve(&view, own.desk, &own.script, move |id, answer| {
+                let mut l = line.lock().unwrap_or_else(|e| e.into_inner());
+                if l.over { return }
+                l.answers.push((id, answer));
+                if l.window != 0 { let _ = PostMessageW(Some(HWND(l.window as _)), WM_WAKE, WPARAM(0), LPARAM(0)); }
+            })?;
+        }
         if let Some(login) = options.login { watch_login(&view, login)? }
         fit(window, &controller)?;
         controller.SetIsVisible(IsWindowVisible(window).as_bool())?;
@@ -314,7 +382,7 @@ unsafe fn lock_down(view: &ICoreWebView2) -> Result<()> {
     }
 }
 
-fn text(get: impl FnOnce(*mut PWSTR) -> Result<()>) -> Result<String> {
+pub fn text(get: impl FnOnce(*mut PWSTR) -> Result<()>) -> Result<String> {
     let mut p = PWSTR::null();
     get(&mut p)?;
     Ok(take_pwstr(p))
@@ -323,11 +391,13 @@ fn text(get: impl FnOnce(*mut PWSTR) -> Result<()>) -> Result<String> {
 /// Web pages only, no camera or location, and no windows beside this one.
 unsafe fn guard(view: &ICoreWebView2, o: &Options) -> Result<()> {
     let mut token = 0;
-    let here = o.new_windows_here;
+    let (here, own) = (o.new_windows_here, o.own.is_some());
+    let ours = |url: &str| url.starts_with(&format!("{}/", page::SITE));
     unsafe {
-        let starting = NavigationStartingEventHandler::create(Box::new(|_, args| {
+        let starting = NavigationStartingEventHandler::create(Box::new(move |_, args| {
             let Some(args) = args else { return Ok(()) };
-            if !is_page(&text(|p| args.Uri(p))?) { args.SetCancel(true)?; }
+            let url = text(|p| args.Uri(p))?;
+            if !is_page(&url) || own && !ours(&url) { args.SetCancel(true)?; }
             Ok(())
         }));
         view.add_NavigationStarting(&starting, &mut token)?;
@@ -335,6 +405,7 @@ unsafe fn guard(view: &ICoreWebView2, o: &Options) -> Result<()> {
             let Some(args) = args else { return Ok(()) };
             args.SetHandled(true)?;
             let url = text(|p| args.Uri(p))?;
+            if own { if url.starts_with("https://") && !ours(&url) { tell(Event::Link(url)) } return Ok(()) }
             if let Some(v) = view.filter(|_| here && is_page(&url)) { v.Navigate(&HSTRING::from(url))?; }
             Ok(())
         }));

@@ -77,32 +77,27 @@ pub fn short_age(age: f64) -> String {
     }
 }
 
-/// `merge` false keeps one row per listing. `detail`: whatever else a row shows
+/// `detail`: whatever else a row shows
 /// (item level, quality, columns); listings only share a row when it matches.
 pub fn group(
     listings: &[Grouped],
     now: f64,
     dropped: &HashMap<String, DropReason>,
-    merge: bool,
     detail: impl Fn(&Grouped) -> String,
 ) -> Vec<Row> {
     let mut groups: Vec<Vec<usize>> = vec![];
-    if merge {
-        let mut at = HashMap::new();
-        for (i, g) in listings.iter().enumerate() {
-            let l = &g.listing;
-            let key = (
-                (&l.account_name, l.price_amount.to_bits(), &l.price_currency),
-                (l.has_fee, l.has_note, l.is_mine, dropped.get(&l.id), detail(g)),
-            );
-            let n = *at.entry(key).or_insert(groups.len());
-            match groups.get_mut(n) {
-                Some(members) => members.push(i),
-                None => groups.push(vec![i]),
-            }
+    let mut at = HashMap::new();
+    for (i, g) in listings.iter().enumerate() {
+        let l = &g.listing;
+        let key = (
+            (&l.account_name, l.price_amount.to_bits(), &l.price_currency),
+            (l.has_fee, l.has_note, l.is_mine, dropped.get(&l.id), detail(g)),
+        );
+        let n = *at.entry(key).or_insert(groups.len());
+        match groups.get_mut(n) {
+            Some(members) => members.push(i),
+            None => groups.push(vec![i]),
         }
-    } else {
-        groups = (0..listings.len()).map(|i| vec![i]).collect();
     }
     groups.into_iter().map(|members| build(listings, members, now, dropped)).collect()
 }

@@ -52,6 +52,16 @@ pub fn item_picture(icon: &str, size: f32) -> AnyElement {
     let source = gpui::ImageSource::Custom(std::sync::Arc::new(move |w: &mut Window, cx: &mut App| super::art::web(&url, w, cx).map(Ok)));
     gpui::img(source).size(px(size)).object_fit(gpui::ObjectFit::Contain).flex_none().into_any_element()
 }
+/// The same, with something to show when the picture can't be had.
+pub fn picture_or(icon: &str, size: f32, instead: impl Fn() -> AnyElement + 'static) -> AnyElement {
+    if let Some(own) = icon.strip_prefix("/images/") { return if super::art::image(own).is_some() { picture(own, size) } else { instead() } }
+    let url: SharedString = icon.to_owned().into();
+    let source = gpui::ImageSource::Custom(std::sync::Arc::new(move |w: &mut Window, cx: &mut App| {
+        if super::art::web_failed(&url, w, cx) { return Some(Err(gpui::ImageCacheError::Asset("no picture".into()))) }
+        super::art::web(&url, w, cx).map(Ok)
+    }));
+    gpui::img(source).size(px(size)).object_fit(gpui::ObjectFit::Contain).flex_none().with_fallback(instead).into_any_element()
+}
 pub fn picture(path: &str, size: f32) -> AnyElement {
     match super::art::image(path) {
         Some(img) => gpui::img(img).w(px(size)).h(px(size)).flex_none().into_any_element(),

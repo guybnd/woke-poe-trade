@@ -308,6 +308,29 @@ impl Filter {
             cx.emit(FilterEvent::Toast(format!("Loot filter: {}. What you set by hand ({mine}) stays as it is.", LEVEL_NAMES[level.min(6)]).into()));
         }
     }
+    /// The stricter and looser keys: one step, saved at once. What to say, and
+    /// how to take it back should the save fail; none for a step there isn't.
+    pub fn step(&mut self, by: i64, cx: &mut Context<Self>) -> (String, Option<(usize, bool)>) {
+        let (level, paused) = (self.cfg.level, self.auto().paused);
+        let next = (level as i64 + by).clamp(0, 6) as usize;
+        if next == level { return (format!("Loot filter is already {}", LEVEL_NAMES[level]), None) }
+        let (edits, auto) = (self.dirty(), self.auto());
+        // It says its own words, so the one about what you set by hand can wait.
+        let said = std::mem::replace(&mut self.said_mine, true);
+        self.set_level(next, cx);
+        self.said_mine = said;
+        self.save(cx);
+        (format!("Loot filter: {}{}{}", LEVEL_NAMES[next], if auto.on && !paused { " · auto strictness paused" } else { "" }, if edits { ". Your unsaved edits were saved with it." } else { "" }), Some((level, paused)))
+    }
+    /// The step didn't save: back to the level the file still has, so the next press steps again.
+    pub fn step_back(&mut self, (level, paused): (usize, bool), cx: &mut Context<Self>) -> String {
+        let tried = LEVEL_NAMES[self.cfg.level];
+        let mut auto = self.auto();
+        auto.paused = paused;
+        self.cfg.rest.insert(crate::ladder::KEY.into(), auto.save());
+        self.edit(cx, |c| c.level = level);
+        format!("Couldn't switch to {tried}.{}", self.error.as_ref().map(|e| format!(" {e}")).unwrap_or_default())
+    }
     /// What you set by hand and Strictness doesn't move, custom steps left out.
     pub fn by_hand(&self) -> usize {
         let key = self.stamp();

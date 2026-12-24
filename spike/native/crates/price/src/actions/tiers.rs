@@ -2,7 +2,6 @@
 //! tier-ladder.ts and poe2/tier-data.ts), and how far a box's wheel goes.
 
 use super::Panel;
-use super::split::is_hybrid;
 use crate::filters::eldritch::eldritch_steps;
 use crate::filters::types::*;
 use crate::tables::{TableError, read};
@@ -89,11 +88,6 @@ pub struct Ladder {
     pub mine: usize,
     /// "elder", "veiled", "desecrated"... `None` for a plain mod.
     pub source: Option<String>,
-}
-impl Ladder {
-    pub fn next_up(&self) -> Option<&Step> {
-        self.steps.get(self.mine.checked_sub(2)?)
-    }
 }
 
 impl Tiers {
@@ -329,7 +323,7 @@ fn plain_signs(text: &str) -> String {
     out
 }
 fn other_lines(m: &ParsedModifier, own: &str) -> Vec<String> {
-    if !is_hybrid(m) { return Vec::new() }
+    if !(m.stats.len() >= 2) { return Vec::new() }
     m.stats.iter().filter(|s| s.stat.ref_ != own).map(|s| plain_signs(&s.translation.string)).collect()
 }
 fn numbers_of(roll: &woke_core::parser::stats::Roll) -> Vec<f64> {

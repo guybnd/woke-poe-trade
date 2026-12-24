@@ -63,6 +63,50 @@ pub struct Limits {
     /// When the server's penalty ends. It runs longer than a rule's window, so
     /// the rules alone would let a request through too soon.
     restricted_until: f64,
+    burst: Burst,
+}
+
+/// Requests found out about late (on the app's start, or made in the browser)
+/// hold their place for a whole window from then, longer than the site counts
+/// them. So once every question under way has its answer, the site's count is
+/// taken over where it's lower. The highest of those answers: they can cross,
+/// and the one the site took last counted all the others.
+#[derive(Clone, Debug, Default)]
+struct Burst {
+    next: u64,
+    /// The questions without an answer, and when each went out.
+    open: Vec<(u64, f64)>,
+    highest: Vec<Told>,
+    /// An answer came without its count.
+    untold: bool,
+}
+/// A question the site never answers isn't waited for longer than this: the
+/// site has counted it by then, or never will.
+const LOST_AFTER_MS: f64 = 60_000.0;
+
+/// A rule as an answer names it: requests, seconds (ours, with the margin), used.
+type Told = (f64, f64, f64);
+
+fn site_rules(headers: &Headers, margin: f64) -> Vec<Told> {
+    let first = |s: &str| js::number(s.split(':').next().unwrap_or(""));
+    let mut rules: Vec<Told> = vec![];
+    for name in headers.get("x-rate-limit-rules").unwrap_or_default().split(',').map(str::trim).filter(|n| !n.is_empty()) {
+        let row = |suffix: &str| headers.get(&format!("x-rate-limit-{name}{suffix}")).unwrap_or_default();
+        let states = row("-state");
+        let mut states = states.split(',').map(first);
+        for rule in row("").split(',') {
+            let used = states.next().filter(|s| s.is_finite()).unwrap_or(0.0);
+            let (max, window) = (first(rule), js::number(rule.split(':').nth(1).unwrap_or("x")));
+            // A rule that can't be read would block every request for good.
+            if !(max > 0.0 && window > 0.0 && window.is_finite()) { continue }
+            // The same rule under two names is one here, as used as the fuller of them.
+            match rules.iter_mut().find(|r| r.0 == max && r.1 == window + margin) {
+                Some(same) => same.2 = same.2.max(used),
+                None => rules.push((max, window + margin, used)),
+            }
+        }
+    }
+    rules
 }
 
 /// A 429 that names no wait.
@@ -71,7 +115,7 @@ const UNKNOWN_PENALTY_SECONDS: f64 = 60.0;
 impl Default for Limits {
     /// Until the first answer names the rules: one request in 5 seconds.
     fn default() -> Self {
-        Limits { rules: vec![Limiter::new(1.0, 5.0)], restricted_until: f64::NEG_INFINITY }
+        Limits { rules: vec![Limiter::new(1.0, 5.0)], restricted_until: f64::NEG_INFINITY, burst: Burst::default() }
     }
 }
 
@@ -114,6 +158,49 @@ impl Limits {
         }
     }
 
+    /// Takes a place if there is one now, and starts a question: hand its
+    /// number to `answered`. A penalty stops it before it uses a place.
+    pub fn ask(&mut self, now: f64) -> Result<Result<u64, String>, f64> {
+        self.release(now);
+        if self.rules.iter().all(|r| r.available() > 0.0)
+            && let Err(e) = self.check_restricted(now)
+        {
+            return Ok(Err(e));
+        }
+        self.try_take(now)?;
+        self.burst.next += 1;
+        self.burst.open.push((self.burst.next, now));
+        Ok(Ok(self.burst.next))
+    }
+
+    /// The answer's headers; none when no answer came.
+    pub fn answered(&mut self, question: u64, headers: Option<&Headers>, margin: f64, now: f64) {
+        if let Some(h) = headers { self.adjust(h, margin, now) }
+        self.release(now);
+        let b = &mut self.burst;
+        // Given up as lost, and answered after all.
+        let Some(at) = b.open.iter().position(|q| q.0 == question) else { return };
+        b.open.remove(at);
+        let told = headers.map(|h| site_rules(h, margin)).unwrap_or_default();
+        // A question always counts itself: a 0 is a count that wasn't sent.
+        b.untold |= told.is_empty() || told.iter().any(|r| r.2 <= 0.0);
+        for r in told {
+            match b.highest.iter_mut().find(|h| h.0 == r.0 && h.1 == r.1) {
+                Some(h) => h.2 = h.2.max(r.2),
+                None => b.highest.push(r),
+            }
+        }
+        b.open.retain(|q| now - q.1 < LOST_AFTER_MS);
+        if !b.open.is_empty() { return }
+        let (highest, untold) = (std::mem::take(&mut b.highest), std::mem::take(&mut b.untold));
+        if untold { return }
+        for l in &mut self.rules {
+            if let Some(h) = highest.iter().find(|h| h.0 == l.max && h.1 == l.window) {
+                l.stack.drain(..l.stack.len().saturating_sub(h.2 as usize));
+            }
+        }
+    }
+
     pub fn estimate(&self, count: u32, now: f64, ignore_state: bool) -> f64 {
         estimate_time(count, &self.rules, now, ignore_state)
     }
@@ -127,24 +214,11 @@ impl Limits {
         if penalty > 0.0 {
             self.restrict_for(penalty, now);
         }
-        let Some(names) = headers.get("x-rate-limit-rules") else { return };
-        let joined = |suffix: &str| {
-            names.split(',').map(|r| headers.get(&format!("x-rate-limit-{}{suffix}", r.trim())).unwrap_or_default()).collect::<Vec<_>>().join(",")
-        };
-        let first = |s: &str| js::number(s.split(':').next().unwrap_or(""));
-        let states: Vec<f64> = joined("-state").split(',').map(first).collect();
-        let server: Vec<(f64, f64, f64)> = joined("")
-            .split(',')
-            .enumerate()
-            .filter_map(|(i, rule)| {
-                let max = first(rule);
-                let window = js::number(rule.split(':').nth(1).unwrap_or("x")) + margin;
-                // A rule that can't be read would block every request for good.
-                (max > 0.0 && window.is_finite()).then(|| (max, window, states.get(i).copied().filter(|s| s.is_finite()).unwrap_or(0.0)))
-            })
-            .collect();
+        let server = site_rules(headers, margin);
+        // No rule named leaves those in force.
+        if server.is_empty() { return }
 
-        let same = |l: &Limiter, s: &(f64, f64, f64)| l.max == s.0 && l.window == s.1;
+        let same = |l: &Limiter, s: &Told| l.max == s.0 && l.window == s.1;
         self.rules.retain(|l| server.iter().any(|s| same(l, s)));
         for l in &mut self.rules {
             if let Some(s) = server.iter().find(|s| same(l, s)) {
@@ -195,7 +269,10 @@ fn penalty_seconds(headers: &Headers) -> f64 {
 
 /// Fails, naming the wait, when these requests would have to queue for 1.5
 /// seconds or more: the player sees a countdown instead of a stuck window.
-pub fn prevent_queue(targets: &mut [(u32, &mut Limits)], now: f64) -> Result<(), String> {
+pub fn prevent_queue(targets: &mut [(u32, &mut Limits)], now: f64) -> Result<(), String> { prevent_wait(targets, 1500.0, now) }
+
+/// The same for a wait of `most` milliseconds or more.
+pub fn prevent_wait(targets: &mut [(u32, &mut Limits)], most: f64, now: f64) -> Result<(), String> {
     for (_, limits) in targets.iter_mut() {
         limits.release(now);
         limits.check_restricted(now)?;
@@ -208,7 +285,7 @@ pub fn prevent_queue(targets: &mut [(u32, &mut Limits)], now: f64) -> Result<(),
             if estimated == limits.estimate(*count, now, true) { 0.0 } else { estimated }
         })
         .fold(0.0, f64::max);
-    if ms >= 1500.0 { Err(format!("Retry after {} seconds", js::num(js::round(ms / 1000.0)))) } else { Ok(()) }
+    if ms >= most { Err(format!("Retry after {} seconds", js::num(js::round(ms / 1000.0)))) } else { Ok(()) }
 }
 
 /// The wait a rate limit error names, in seconds; None for any other error.
@@ -335,6 +412,84 @@ mod tests {
         l.adjust(&Headers::new([("x-rate-limit-rules", "Ip,Account"), ("x-rate-limit-ip", "5:10:60")]), 2.0, 0.0);
         assert_eq!(l.rules.len(), 1);
         assert_eq!(l.try_take(0.0), Ok(()));
+    }
+
+    // rate-limit-catchup.test.ts: the site's lower count.
+    fn asked(l: &mut Limits, now: f64) -> u64 { l.ask(now).unwrap().unwrap() }
+    fn left(l: &Limits) -> f64 { l.rules[0].available() }
+
+    #[test]
+    fn takes_over_a_lower_count_once_every_answer_is_in() {
+        for (first, second) in [(2, 3), (3, 2)] {
+            let mut l = empty();
+            l.adjust(&used(6), 2.0, 0.0);
+            let both = [asked(&mut l, 0.0), asked(&mut l, 0.0)];
+            assert_eq!(left(&l), 0.0);
+            l.answered(both[0], Some(&used(first)), 2.0, 500.0);
+            assert_eq!(left(&l), 0.0, "the other is still under way");
+            l.answered(both[1], Some(&used(second)), 2.0, 600.0);
+            assert_eq!(left(&l), 5.0);
+        }
+        // 10 + 6.1 - 6.1 isn't 10.
+        let mut l = empty();
+        l.adjust(&used(6), 6.1, 0.0);
+        let q = asked(&mut l, 0.0);
+        l.answered(q, Some(&used(2)), 6.1, 0.0);
+        assert_eq!(left(&l), 6.0);
+    }
+
+    #[test]
+    fn a_question_never_answered_is_given_up_after_a_minute() {
+        let slow = |n: u32| Headers::new([("X-Rate-Limit-Rules", "Ip".to_string()), ("X-Rate-Limit-Ip", "8:300:60".into()), ("X-Rate-Limit-Ip-State", format!("{n}:300:0"))]);
+        let mut l = empty();
+        l.adjust(&slow(5), 2.0, 0.0);
+        let lost = asked(&mut l, 0.0);
+        let second = asked(&mut l, 0.0);
+        l.answered(second, Some(&slow(2)), 2.0, 0.0);
+        assert_eq!(left(&l), 1.0);
+        let third = asked(&mut l, 61_000.0);
+        l.answered(third, Some(&slow(3)), 2.0, 61_000.0);
+        assert_eq!(left(&l), 5.0);
+        l.answered(lost, Some(&slow(1)), 2.0, 61_000.0);
+        assert_eq!(left(&l), 5.0);
+    }
+
+    #[test]
+    fn an_answer_without_a_count_changes_nothing() {
+        let mut l = empty();
+        l.adjust(&used(5), 2.0, 0.0);
+        let both = [asked(&mut l, 0.0), asked(&mut l, 0.0)];
+        l.answered(both[0], Some(&Headers::default()), 2.0, 0.0);
+        l.answered(both[1], Some(&used(2)), 2.0, 0.0);
+        assert_eq!(left(&l), 1.0);
+        let q = asked(&mut l, 0.0);
+        l.answered(q, None, 2.0, 0.0);
+        assert_eq!(left(&l), 0.0);
+    }
+
+    #[test]
+    fn a_rule_named_twice_is_the_fuller_one() {
+        let mut l = Limits::default();
+        let q = asked(&mut l, 0.0);
+        let twice = [("x-rate-limit-rules", "Ip,Account"), ("x-rate-limit-ip", "8:10:60"), ("x-rate-limit-ip-state", "7:10:0"), ("x-rate-limit-account", "8:10:60"), ("x-rate-limit-account-state", "1:10:0")];
+        l.answered(q, Some(&Headers::new(twice)), 2.0, 0.0);
+        assert_eq!((l.rules.len(), left(&l)), (1, 1.0));
+    }
+
+    #[test]
+    fn a_penalty_uses_no_place() {
+        let mut l = empty();
+        l.adjust(&Headers::new([("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", "8:10:60"), ("x-rate-limit-ip-state", "1:10:60")]), 2.0, 0.0);
+        assert!(l.ask(0.0).unwrap().is_err());
+        assert_eq!(left(&l), 7.0);
+    }
+
+    #[test]
+    fn a_longer_wait_can_be_allowed() {
+        let mut l = Limits::default();
+        assert_eq!(l.try_take(0.0), Ok(()));
+        assert_eq!(prevent_wait(&mut [(1, &mut l)], 15_000.0, 0.0), Ok(()));
+        assert_eq!(prevent_wait(&mut [(4, &mut l)], 15_000.0, 0.0), Err("Retry after 20 seconds".into()));
     }
 
     #[test]

@@ -13,14 +13,14 @@ use woke_net::Client;
 use woke_net::client::Search;
 use woke_net::prices::store::Prices;
 use woke_net::prices::units::Rates;
-use woke_net::table::columns::{self as cols, AddedRow, Column, ListedStats, RowRoll as ColumnRoll, StatRow, SwapKey, Tone};
+use woke_net::table::columns::{self as cols, AddedRow, Column, ListedStats, RowRoll as ColumnRoll, StatRow, Tone};
 use woke_net::table::currency::{self, View as Coins};
 use woke_net::table::insight::{self, Insight, Worth};
 use woke_net::table::local::{self, Change, Check, Results};
 use woke_net::table::rows::{self, AgeBand, AgeTone, Row};
 use woke_net::table::tip::{RuneSlot, SocketDot, own_socket_dots, rune_slots, socket_dots, socket_summary};
 use woke_net::trade::listing::{AccountStatus, Grouped};
-use woke_net::trade::ratelimit::wait_named;
+use woke_net::trade::ratelimit::{wait_clock, wait_named};
 use woke_net::trade::search::{ListingQuery, ListingSearch, MORE_PAGES, View};
 use woke_price::filters::pseudo::totals::rule_parts;
 use woke_price::maps::settings::Rating;
@@ -43,6 +43,8 @@ const SHORT_LIST: usize = 5;
 const FEW_WHITES: f64 = 3.;
 
 const STAT: f32 = 50.;
+/// Wider for a long heading ("SOCKETS"), so it stays clear of the next.
+fn stat_width(c: &Column) -> f32 { STAT.max(c.label.chars().count() as f32 * 7.2 + 9.) }
 const NUMBER: f32 = 44.;
 /// A seller with several rows gets one of these.
 const SELLERS: [Rgba; 4] = [LOWER, MOD_VESTIGIAL, MOD_PSEUDO, MOD_FOULBORN];
@@ -51,7 +53,7 @@ fn now_ms() -> f64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0., |d| d.as_secs_f64() * 1000.)
 }
 
-struct Cell { text: SharedString, key: Option<SharedString>, tone: Option<Tone> }
+struct Cell { text: SharedString, tone: Option<Tone> }
 struct Line {
     row: Row,
     way: Way,
@@ -123,6 +125,7 @@ pub(crate) struct Listings {
     note: Option<SharedString>,
     loading_more: bool,
     wait: Option<(Instant, Duration)>,
+    began: Instant,
     table: Table,
     lit: Option<String>,
     /// The row under the mouse.
@@ -136,7 +139,6 @@ fn stat_rows(stats: &[FilterOrGroup], poe2: bool) -> Vec<StatRow> {
             trade_id: r.trade_id.clone(), stat_ref: r.stat_ref.clone(), text: r.text.clone(), disabled: r.disabled,
             is_group: matches!(s, FilterOrGroup::Group(_)), not: r.not, has_option: r.option.is_some(), map_extra: r.map_extra,
             roll: r.roll.as_ref().map(|r| ColumnRoll { value: r.value, min: r.min, max: r.max, dp: r.dp, is_negated: r.is_negated, better: r.better }),
-            swap: r.swap_pick.as_ref().map(|p| p.keys.iter().map(|(label, ref_)| SwapKey { label: label.clone(), ref_: ref_.clone() }).collect()).unwrap_or_default(),
             total: parts(&r.stat_ref, poe2),
         }
     }).collect()
@@ -156,7 +158,7 @@ fn values(data: &woke_core::GameData, item: &serde_json::Value, category: Option
     let stats = ListedStats::read(data, item, category);
     columns.iter().map(|c| {
         let v = c.value(item, &stats, data.is_poe2());
-        Cell { text: c.text(v).into(), key: c.picked_label(&stats).map(|s| s.to_string().into()), tone: c.tone(v) }
+        Cell { text: c.text(v).into(), tone: c.tone(v) }
     }).collect()
 }
 fn joined(cells: &[Cell]) -> String {
@@ -178,6 +180,17 @@ fn coin(currency: &str) -> Option<(&'static str, &'static str)> {
 fn mix(a: Rgba, b: Rgba, k: f32) -> Rgba {
     let m = |x: f32, y: f32| x * k + y * (1. - k);
     Rgba { r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b), a: 1. }
+}
+
+/// An answer usually takes about a second: this many without one is worth a word.
+const SLOW_AFTER: u64 = 4;
+/// The trade site hasn't answered since `began`.
+pub(crate) fn slow_strip(began: Instant) -> Option<impl IntoElement> {
+    let secs = began.elapsed().as_secs();
+    (secs >= SLOW_AFTER).then(|| div().id("slow-answer").mb(px(8.)).px(px(8.)).py(px(4.)).flex().items_center().gap(px(6.)).bg(WELL).border_1().border_color(CHIP_LINE).num(SM)
+        .tooltip(tip("The search went out and the trade site hasn't answered yet. It usually takes about a second."))
+        .child(Panel::icon("\u{f252}", 10.).text_color(WARN)).child(div().label(SM).text_color(WARN).child("Trade site slow to answer"))
+        .child(div().font_weight(FontWeight::SEMIBOLD).child(wait_clock(secs as f64))))
 }
 
 impl Panel {
@@ -230,8 +243,6 @@ impl Panel {
         };
         market.prices.want();
         market.client.count_as(woke_net::trade::allowance::type_label(&self.item));
-        self.note_version(&body);
-        self.note_picks();
         let keep = self.listings.as_ref().is_some_and(|l| l.keep);
         let search = match self.listings.take() {
             Some(l) => l.search,
@@ -248,9 +259,10 @@ impl Panel {
         };
         search.search(query.clone());
         self.listings = Some(Listings {
-            search, query, columns, asked: body, searched: rows, now: Results::Current, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, wait: None, table: Table::default(), lit: None, over: None,
+            search, query, columns, asked: body, searched: rows, now: Results::Current, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, wait: None, began: Instant::now(), table: Table::default(), lit: None, over: None,
         });
         self.recount(cx);
+        self.count_up(cx);
         if bulk || keep { self.load_enough(cx) }
     }
 
@@ -329,7 +341,7 @@ impl Panel {
         width += marks as f64;
         let fit = cols::columns_that_fit(self.frame.inner() as f64, width, 1., columns.len()).min(columns.len());
 
-        let mut made = rows::group(&listings, now, &found.dropped, true, |g| {
+        let mut made = rows::group(&listings, now, &found.dropped, |g| {
             let x = &g.listing;
             let mut key = format!("{}|{:?}", corrupt(g), beast_keep(self.item.category.as_ref(), &x.listed_item));
             if stack { key += &format!("|{:?}", x.stack_size) }
@@ -381,7 +393,6 @@ impl Panel {
         let Some(l) = self.listings.as_mut() else { return };
         l.table = table;
         let settled = l.table.view.result.is_some() && !l.table.view.fetching;
-        let league = l.query.search.league.clone();
         let starts = wait.is_some() && l.wait.is_none();
         match wait {
             Some(s) if starts => l.wait = Some((Instant::now(), Duration::from_secs_f64(s as f64))),
@@ -390,10 +401,25 @@ impl Panel {
         }
         self.wind_clock(cx);
         if starts { self.count_down(cx) }
-        if settled { self.keep_read(&found, &league, cx); self.price_picks(&plain) }
         self.tell_mark(found.range.as_ref().map(|r| r.fair).filter(|_| settled), cx);
         self.tell_worth(settled.then_some(found));
         cx.notify();
+    }
+
+    /// The search went out and nothing came back yet.
+    fn unanswered(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.table.view.fetching && l.table.listings.is_empty() && l.wait.is_none()) }
+    /// A tick a second while it's unanswered, for the slow answer's clock.
+    fn count_up(&self, cx: &mut Context<Self>) {
+        let Some(began) = self.listings.as_ref().map(|l| l.began) else { return };
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let more = this.update(cx, |this, cx| {
+                let more = this.unanswered() && this.listings.as_ref().is_some_and(|l| l.began == began);
+                if more { cx.notify() }
+                more
+            });
+            if !more.unwrap_or(false) { break }
+        }).detach();
     }
 
     /// The trade site's wait: a tick a second, then one search by itself.
@@ -438,7 +464,7 @@ impl Panel {
         let (bulk, keep, coins, columns, collapse, same) = (l.bulk, l.keep, l.coins, l.columns.clone(), l.query.collapse_merchant, l.query.same.clone());
         let _ = poe2;
         let job = l.search.load_more(usize::MAX, move |v| {
-            let all: Vec<Grouped> = woke_net::trade::listing::group_by_account(&v.listings, collapse, &*same).into_iter()
+            let all: Vec<Grouped> = woke_net::trade::listing::fold_seller_listings(&v.listings, collapse, &*same).into_iter()
                 .filter(|g| coins.holds(&g.listing.price_currency) && (!keep || beast_keep(category.as_ref(), &g.listing.listed_item).is_some())).collect();
             if !bulk { return all.len() >= currency::ENOUGH }
             rows::bulk_seller_count(&all, |g| format!("{}|{}", corrupt(g), joined(&values(&data, &g.listing.listed_item, category.as_ref(), &columns)))) >= rows::BULK_ENOUGH
@@ -627,7 +653,7 @@ impl Panel {
     /// The width of every column, the time's at its least.
     fn used(&self, t: &Table) -> f32 {
         let numbers = [self.item.stack_size.is_some(), self.shows_level(), self.is_gem(), self.shows_quality(), self.six_sockets()].into_iter().filter(|on| *on).count();
-        Self::price_width(t) + Self::count_width(t) + NUMBER * numbers as f32 + if t.runes > 0 { 16. + 18. * t.runes as f32 } else { 0. } + STAT * t.fit as f32
+        Self::price_width(t) + Self::count_width(t) + NUMBER * numbers as f32 + if t.runes > 0 { 16. + 18. * t.runes as f32 } else { 0. } + t.columns[..t.fit].iter().map(stat_width).sum::<f32>()
             + if t.columns.len() > t.fit { 22. } else { 0. } + 56.
     }
     fn price_width(t: &Table) -> f32 { 98. + if t.any_yours { 79. } else { 0. } }
@@ -645,7 +671,7 @@ impl Panel {
             if on { d = d.child(slot(NUMBER, number(what))) }
         }
         if t.runes > 0 { d = d.child(slot(16. + 18. * t.runes as f32, number("runes"))) }
-        d.children(stats.into_iter().map(|s| slot(STAT, s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(px(22.))))
+        d.children(stats.into_iter().zip(&t.columns).map(|(s, c)| slot(stat_width(c), s))).when(t.columns.len() > t.fit, |d| d.child(div().flex_none().w(px(22.))))
             .child(div().flex_1().min_w(px(54.)).h_full().flex().items_center().justify_end().child(last))
     }
 
@@ -717,8 +743,7 @@ impl Panel {
         let stats = line.cells.iter().map(|cell| {
             let colour = cell.tone.map_or(FG, |t| mix(if t.higher { HIGHER } else { LOWER }, FG, 0.3 + 0.7 * t.strength as f32));
             div().w_full().flex().items_center().justify_end().gap(px(2.)).px(px(4.)).num(MD).text_color(colour).whitespace_nowrap()
-                .children(cell.tone.map(|t| div().text_size(px(8.)).child(if t.higher { "▲" } else { "▼" }))).child(cell.text.clone())
-                .children(cell.key.clone().map(|k| div().text_size(XS).text_color(DIM).child(k))).into_any_element()
+                .children(cell.tone.map(|t| div().text_size(px(8.)).child(if t.higher { "▲" } else { "▼" }))).child(cell.text.clone()).into_any_element()
         }).collect();
         let right = |s: Option<String>| div().w_full().flex().justify_end().px(px(8.)).num(MD).children(s).into_any_element();
         let age = match line.row.tone { Some(AgeTone::New) => UP, Some(AgeTone::Week) => WARN, Some(AgeTone::Old) => DOWN, _ => DIM };
@@ -847,7 +872,7 @@ impl Panel {
         });
         let more = settled && !t.lines.is_empty() && (v.more_pages || v.source_capped);
         Some(div().mt(px(8.)).when(matches!(l.now, Results::Stale), |d| d.opacity(0.45))
-            .when(!old, |d| d.child(self.bar(l, cx))).children(wait)
+            .when(!old, |d| d.child(self.bar(l, cx))).children(wait).children(self.unanswered().then(|| slow_strip(l.began)).flatten())
             .child(self.head(t)).when(t.fit > 0, |d| d.child(self.own(t)))
             .map(|d| if loading {
                 d.children((0..WAITING_ROWS).map(|i| div().h(px(24.)).px(px(8.)).flex().items_center().border_b_1().border_color(LINE_SOFT)

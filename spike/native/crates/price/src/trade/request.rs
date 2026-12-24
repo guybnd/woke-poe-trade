@@ -286,9 +286,7 @@ fn chips(q: &mut Query, f: &ItemFilters) {
     if f.split.is_some_and(|s| s.disabled) {
         q.option(misc, "split", "false");
     }
-    if let Some(foulborn) = f.foulborn.filter(|v| !v.value || v.only) {
-        q.option(misc, "foulborn_item", yes_no(foulborn.value));
-    }
+    if f.foulborn == Some(false) { q.option(misc, "foulborn_item", yes_no(false)) }
     if f.vestigial == Some(false) {
         q.option(misc, "vestigial", "false");
     }

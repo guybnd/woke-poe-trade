@@ -127,6 +127,12 @@ pub fn tier(f: &StatFilter) -> String {
     }
 }
 
+/// "×3" on a total whose mods have no tiers to show.
+pub fn mod_count(f: &StatFilter) -> String {
+    let total = f.tag == FilterTag::Type(T::Pseudo) || f.in_total;
+    if total && f.sources.len() > 1 { format!("\u{d7}{}", f.sources.len()) } else { String::new() }
+}
+
 /// Every mod behind the line is tier 1: gold.
 pub fn is_top_tier(tier: &str) -> bool {
     tier.strip_prefix('T').is_some_and(|t| t.split('/').all(|n| n == "1"))

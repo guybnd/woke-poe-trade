@@ -1,0 +1,96 @@
+//! Against what today's app does with the same settings (goldens/settings).
+use serde_json::{Value, json};
+use std::io::Read;
+use woke_settings::{Game, Settings, Shortcut, dock, dock::{Edge, State, Tab}, keys};
+
+fn lines(game: &str) -> Vec<Value> {
+    let mut text = String::new();
+    let file = format!("{}/../../goldens/settings/settings-{game}.ndjson.gz", env!("CARGO_MANIFEST_DIR"));
+    flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap()).read_to_string(&mut text).unwrap();
+    text.lines().map(|l| serde_json::from_str(l).unwrap()).collect()
+}
+fn tab(t: &Tab) -> Value {
+    json!({ "id": t.id, "type": t.kind, "name": t.name, "icon": t.icon, "art": t.art, "open": t.open, "pinned": t.pinned, "copies": t.copies, "removable": t.removable(), "anchored": t.anchored, "iconOnly": t.icon_only, "hotkey": t.hotkey })
+}
+fn ids(v: &Value) -> Vec<i64> { v.as_array().unwrap().iter().map(|x| x.as_i64().unwrap()).collect() }
+
+fn check(name: &str, game: Game) {
+    let all = lines(name);
+    for p in all[0]["pins"].as_array().unwrap() {
+        assert_eq!(dock::move_pin(&ids(&p["pinned"]), &ids(&p["shown"]), p["id"].as_i64().unwrap(), p["at"].as_u64().unwrap() as usize), ids(&p["to"]), "{p}");
+    }
+    for d in all[0]["drops"].as_array().unwrap() {
+        let edge = dock::drop_edge(d["x"].as_f64().unwrap(), d["y"].as_f64().unwrap(), 1920., 1080.).map(|e| match e { Edge::Top => "top", Edge::Bottom => "bottom", Edge::Left => "left", Edge::Right => "right" });
+        assert_eq!(json!(edge), d["edge"], "{d}");
+    }
+    for s in all[0]["steps"].as_array().unwrap() { assert_eq!(json!(dock::step_size(s["size"].as_str(), s["dir"] == 1)), s["to"], "{s}") }
+
+    let mut keys_seen = 0;
+    for (i, line) in all.iter().enumerate().skip(1) {
+        let mut s = Settings::new(game, line["config"].clone());
+        let want: Vec<Shortcut> = serde_json::from_value(line["host"]["shortcuts"].clone()).unwrap();
+        keys_seen += want.len();
+        assert_eq!(s.shortcuts(), want, "{name} {i}: hotkeys");
+        let picked = keys::pick(want);
+        assert_eq!(json!(picked.keep), line["kept"], "{name} {i}: what's registered");
+        assert_eq!(json!(picked.clash), line["dropped"], "{name} {i}: clashes");
+
+        s.migrate_dock();
+        let dock = &line["dock"];
+        assert_eq!(s.menu()["pinned"], dock["menu"]["pinned"], "{name} {i}: pins");
+        assert_eq!(s.menu()["anchor"].to_string(), dock["menu"]["anchor"].to_string(), "{name} {i}: place");
+        let rail = s.rail();
+        assert_eq!(Value::from_iter(rail.fixed.iter().map(tab)), dock["fixed"], "{name} {i}: fixed");
+        assert_eq!(Value::from_iter(rail.pins.iter().map(tab)), dock["pins"], "{name} {i}: pinned tools");
+        assert_eq!(Value::from_iter(rail.open.iter().map(tab)), dock["open"], "{name} {i}: open tools");
+        assert_eq!(json!(rail.starters), dock["starters"], "{name} {i}: first tools");
+        let launcher: Vec<Value> = s.launcher().iter().map(|(label, items)| json!({ "label": label, "items": items.iter().map(|e| json!({
+            "key": if e.kind == "woke-net-worth" { "net-worth-off".into() } else { e.tab.as_ref().map_or(format!("t{}", e.kind), |t| format!("w{}", t.id)) },
+            "name": e.name, "state": match e.state { State::Placed => "placed", State::Available => "available", State::Off => "off", State::Dock => "dock" },
+        })).collect::<Vec<_>>() })).collect();
+        assert_eq!(json!(launcher), dock["launcher"], "{name} {i}: All tools");
+    }
+    assert!(all.len() > 300 && keys_seen > 3000, "{} settings, {keys_seen} hotkeys", all.len());
+    println!("{name}: {} settings, {keys_seen} hotkeys", all.len() - 1);
+}
+
+#[test] fn poe1() { check("poe1", Game::Poe1) }
+#[test] fn poe2() { check("poe2", Game::Poe2) }
+
+#[test]
+fn undo_puts_a_removed_tool_back() {
+    let mut s = Settings::new(Game::Poe1, woke_settings::Book::of(Game::Poe1).default.clone());
+    s.migrate_dock();
+    let (a, b) = (s.place("woke-map-mods"), s.place("woke-trade"));
+    s.set_pinned(vec![2, a, 3, b]);
+    s.set_label(a, "Maps");
+    let before = s.value.clone();
+    let gone = s.remove(&[a, b]);
+    assert_eq!(s.pinned(), vec![2, 3]);
+    assert!(s.widget("woke-trade").is_null());
+    let mut same = Settings::new(Game::Poe1, s.value.clone());
+    same.put_back(gone.clone());
+    assert_eq!(same.pinned(), vec![2, a, 3, b]);
+    assert_eq!(same.menu()["labels"], before["widgets"].as_array().unwrap().iter().find(|w| w["wmType"] == "menu").unwrap()["labels"]);
+    // Another tool took the number: both stay.
+    let new = s.place("woke-boss-runs");
+    assert_eq!(new, a);
+    s.put_back(gone);
+    let ids: std::collections::HashSet<_> = s.widgets().iter().map(|w| w["wmId"].as_i64().unwrap()).collect();
+    assert_eq!(ids.len(), s.widgets().len());
+}
+
+#[test]
+fn a_file_that_cannot_be_read_is_kept() {
+    let dir = std::env::temp_dir().join(format!("woke-settings-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("settings.json");
+    std::fs::write(&file, "{ half").unwrap();
+    let mut s = Settings::open(&file, Game::Poe1);
+    assert_eq!(s.widget("price-check")["hotkeyLocked"], "Ctrl + D");
+    assert_eq!(std::fs::read_to_string(dir.join("settings.unreadable.json")).unwrap(), "{ half");
+    s.value["fontSize"] = 20.into();
+    s.save().unwrap();
+    assert_eq!(Settings::open(&file, Game::Poe1).value["fontSize"], 20);
+    let _ = std::fs::remove_dir_all(dir);
+}

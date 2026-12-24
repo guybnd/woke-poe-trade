@@ -93,8 +93,10 @@ impl Panel {
             .then(|| Num::COLOURS.into_iter().filter_map(|n| self.num_chip(n, true, window, cx)).collect::<Vec<_>>());
 
         let captioned = self.preset().filters.corrupted.is_some() || self.preset().filters.rarity.is_some();
+        let whole = base.as_ref().map(|b| format!("{name}\n{b}")).unwrap_or_else(|| name.to_string());
         let title = div().id("name").flex().min_w_0().items_center().gap(px(6.)).label(px(19.)).line_height(px(24.)).text_color(self.heading_colour())
             .child(div().min_w_0().truncate().child(name))
+            .when(swap.is_none(), |d| d.tooltip(tip(whole)))
             .when_some(swap, |d, own| d.cursor_pointer().child(icon('\u{f362}', px(10.)).text_color(FAINT))
                 .tooltip(tip(if own { "Searching this base type only.\nClick: search any item of this category." }
                     else { "Searching any item of this category.\nClick: search this base type only." }))
@@ -102,20 +104,20 @@ impl Panel {
                     if let Some(r) = &mut this.preset_mut().filters.search_relaxed { r.disabled = !r.disabled }
                     this.changed(cx);
                 })));
-        let (facts, versions) = (self.header_facts(cx), self.versions_line(window, cx));
+        let facts = self.header_facts(cx);
         let switches = self.switches(cx);
         div().flex().flex_col().gap(px(8.)).pb(px(10.)).px(px(16.)).mx(px(-16.)).border_b_1().border_color(CHIP_LINE).child(div().flex().gap(px(10.))
             .child(div().flex_1().min_w_0().flex().flex_col().gap(px(6.))
-                .child(div().flex().items_center().gap(px(8.)).min_w_0().h(px(24.)).child(title)
-                    // The base gives way before the name does.
-                    .children(base.map(|b| div().min_w_0().map(|mut d| { d.style().flex_shrink = Some(1000.); d }).truncate().label(px(12.)).text_color(DIM).child(b)))
+                .child(div().flex().items_center().gap(px(8.)).min_w_0().h(px(24.))
+                    // The base beside it shows whole or not at all: short of room it wraps out of sight.
+                    .child(div().flex().flex_wrap().gap_x(px(8.)).min_w_0().h(px(24.)).overflow_hidden().child(title.max_w_full())
+                        .children(base.filter(|_| colours.is_none()).map(|b| div().flex_none().h(px(24.)).flex().items_center().whitespace_nowrap().label(px(12.)).text_color(DIM).child(b))))
                     .children(self.filter_chip.clone())
                     .children(colours.map(|c| div().flex().ml_auto().children(c))))
                 .child(div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(6.))
                     .when(!switches.is_empty(), |d| d.child(div().flex().flex_wrap().items_center().gap_x(px(6.)).gap_y(px(15.)).when(captioned, |d| d.pt(px(11.))).children(switches)))
                     .when(!facts.is_empty(), |d| d.child(div().ml_auto().flex().flex_wrap().items_center().justify_end().gap(px(4.)).children(facts)))))
             .child(div().flex().flex_none().gap(px(6.)).children(columns)))
-            .children(versions)
             .into_any_element()
     }
 
