@@ -78,6 +78,8 @@ use woke_price::tables::Tables;
 const BACK: MouseButton = MouseButton::Navigate(gpui::NavigationDirection::Back);
 /// Prices come in parts: a saved filter is rewritten once they've settled.
 const SETTLE: Duration = Duration::from_secs(10);
+/// How long a game that runs already has to be found, before the tools start without one.
+const FINDS: Duration = Duration::from_secs(2);
 const FADE: Duration = Duration::from_millis(50);
 /// The fade starts partly there: a first picture nobody can see is a frame lost.
 const SEEN: f32 = 0.35;
@@ -324,7 +326,12 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.drop_market(); self.forget_filter(); self.marks_clear(cx) }
+            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.forget_filter(); self.marks_clear(cx);
+                // Prices go on, as today, and into the saved loot filter: what its open window was still waiting for, too.
+                self.loot_prices(cx);
+                self.price_dock(cx);
+                self.marks_know(cx);
+            }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
                 crate::performance::in_game(game);
@@ -619,7 +626,7 @@ impl Overlay {
             Word::TakeOver => { woke_setup::takeover::ask(&paths::kept()); self.end(true, cx) }
             Word::Tips => if self.keep_tips() { self.save_settings(); self.tools.read(cx).told() },
             Word::Look(all) => self.looks(&all, cx),
-            Word::Prefs => self.apply_prefs(cx),
+            Word::Prefs => { self.apply_prefs(cx); self.before_game(cx) }
             Word::Reader(on) => if std::mem::replace(&mut self.settings.borrow_mut().reader, on) != on {
                 self.apply_settings(cx);
                 self.dock.update(cx, |_, cx| cx.notify());
@@ -764,17 +771,39 @@ impl Overlay {
         if let Some(last) = market.prices.last() { let game = usize::from(last.poe2); self.prices[game] = Some(last) }
     }
 
+    fn host_game(&self, game: Game, client: Option<Client>) { if self.found { self.host.play(game, client) } else { self.host.before_play(game, client) } }
+    /// No game runs yet: the page and the prices start all the same, for the
+    /// game today's app would pick, the one set in Settings or else the last
+    /// played. Again when setup or Settings picks the other one.
+    fn before_game(&mut self, cx: &mut Context<Self>) {
+        let setup = &self.host.setup;
+        if self.found || self.titled || !setup.prefs().wizard_shown { return }
+        let game = if setup.start(&[]) == woke_setup::Game::Poe2 { Game::Poe2 } else { Game::Poe1 };
+        if self.market.is_some() && self.game == game { return }
+        self.say(format!("no game yet: the tools start for {}", if game == Game::Poe2 { "PoE 2" } else { "PoE 1" }));
+        if self.game != game {
+            self.forget_filter();
+            self.tools.update(cx, |t, cx| t.change_game(cx));
+        }
+        self.game = game;
+        self.settings.borrow_mut().game = settings_game(game);
+        self.play.icons.update(cx, |p, cx| p.game(settings_game(game), cx));
+        self.apply_settings(cx);
+        self.connect(game == Game::Poe2, cx);
+        self.tools.update(cx, |t, cx| t.before_game(cx));
+    }
+
     /// The league list, then prices in the league a new player starts in.
     fn connect(&mut self, poe2: bool, cx: &mut Context<Self>) {
         self.drop_market();
         let game = self.game;
-        if self.offline { return self.host.play(game, None) }
+        if self.offline { return self.host_game(game, None) }
         let (tell, mut heard) = mpsc::unbounded();
         let (told, clusters) = (tell.clone(), tell.clone());
-        let market = match market(poe2, self.host.client(game), move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => { self.say(format!("trade: {e}")); return self.host.play(game, None) } };
+        let market = match market(poe2, self.host.client(game), move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => { self.say(format!("trade: {e}")); return self.host_game(game, None) } };
         let sources = sources(&market, move || { let _ = told.unbounded_send(()); });
         self.web.update(cx, |w, _| w.connected(&market.client));
-        self.host.play(game, Some(market.client.clone()));
+        self.host_game(game, Some(market.client.clone()));
         self.clusters = Some(Clusters::new(&market.client, move || { let _ = clusters.unbounded_send(()); }));
         market.prices.go_on(self.prices[usize::from(poe2)].take());
         self.market = Some((market.clone(), sources));
@@ -823,6 +852,7 @@ impl Overlay {
                 let mut m = loot::market_of(&market.prices.book(), sources.chances.as_deref(), clusters.as_ref(), &league, sources.league_start);
                 if !saved { return Ok(Some(m)) }
                 // Without the build it was saved with, a filter isn't written.
+                let data = data.or_else(|| build.as_ref().and_then(|_| new_data::read(game).ok()).map(|b| b.kit.data.clone()));
                 m.build = match (build, data) { (None, _) => Some(None), (Some(b), Some(d)) => Some(woke_filter_ui::my_build::read(&b, &d, game == Game::Poe2).map(Arc::new)), _ => None };
                 woke_filter_ui::keep_written(&root, &disk, loot::game_of(game), &m).map(|_| None)
             }).await;
@@ -1844,6 +1874,11 @@ pub fn run(args: &[String]) {
             let _ = win.update(cx, |this, _, cx| this.apply_settings(cx));
             crate::performance::mark("hotkeys ready");
             drop(starting);
+            // One that runs is found well before this.
+            cx.spawn(async move |cx| {
+                cx.background_executor().timer(FINDS).await;
+                let _ = win.update(cx, |this, _, cx| this.before_game(cx));
+            }).detach();
             cx.background_spawn(async move { if setup || !test && first.setup.wants_setup(false) { first.setup.open_setup() } }).detach();
             let told = win;
             cx.spawn(async move |cx| while let Some(w) = words.next().await {

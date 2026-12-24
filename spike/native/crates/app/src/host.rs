@@ -206,6 +206,8 @@ impl Host {
         crate::faults::heard_by(move |words| open.say(&words));
         crate::performance::watch();
         if bring_over { today(&setup, &tell) }
+        // The game picked in Settings, else the last one played, until one is found.
+        setup.start(&[]);
         let (prefs, open) = (setup.prefs(), mouths.clone());
         woke_web::use_card(prefs.gpu_drawing);
         let read = setup.clone();
@@ -234,21 +236,8 @@ impl Host {
     pub fn play(&self, game: Game, client: Option<Client>) {
         let poe2 = game == Game::Poe2;
         updates::playing(poe2);
-        crate::faults::playing(poe2);
-        // The same game again, and its page stayed: both go on with the calls they have.
-        let stayed = { let now = lock(&self.playing); now.desk.clone().filter(|_| now.poe2 == poe2 && now.client.is_some() == client.is_some()) };
-        if let Some(desk) = stayed { desk.background.game_started() } else {
-            let sight = {
-                let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
-                let (mouths, tell) = (self.mouths.clone(), self.tell.clone());
-                Sight::new(Arc::new(move |name: &str, payload: Value| {
-                    if payload["topic"].as_str().is_some_and(|t| DRAWN.contains(&t)) { let _ = tell.unbounded_send(Word::Scan(payload.clone())); }
-                    // A right-click on a rune is answered where the rune is drawn.
-                    if payload["topic"] != "runeshape-scan" || payload["data"]["type"] != "right-click" { mouths.say(&woke_pages::event(name, payload)) }
-                }), web, self.marks.clone())
-            };
-            *lock(&self.playing) = Playing { poe2, client, desk: None, sight: Some(sight) };
-        }
+        // Its page was there before it, or stayed: the log is read from here on.
+        if let Some(desk) = self.take_up(poe2, client) { desk.background.game_started() }
         let setup = self.setup.clone();
         let game = if game == Game::Poe2 { woke_setup::Game::Poe2 } else { woke_setup::Game::Poe1 };
         // The game's own keys, from its settings file.
@@ -262,6 +251,28 @@ impl Host {
                 crate::tray::say("The overlay can't show over this game", "Path of Exile is in Fullscreen. Switch to Windowed Fullscreen in its Options, under Graphics.");
             }
         });
+    }
+    /// No game's window yet: its page works all the same.
+    pub fn before_play(&self, game: Game, client: Option<Client>) {
+        self.take_up(game == Game::Poe2, client);
+        let setup = self.setup.clone();
+        let game = if game == Game::Poe2 { woke_setup::Game::Poe2 } else { woke_setup::Game::Poe1 };
+        std::thread::spawn(move || { setup.playing(game); setup.read_game_config() });
+    }
+    /// The same game again, and its page is there: both go on with the calls they have.
+    fn take_up(&self, poe2: bool, client: Option<Client>) -> Option<Arc<Desk>> {
+        crate::faults::playing(poe2);
+        let mut now = lock(&self.playing);
+        if now.poe2 == poe2 && now.client.is_some() == client.is_some() && now.desk.is_some() { return now.desk.clone() }
+        let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
+        let (mouths, tell) = (self.mouths.clone(), self.tell.clone());
+        let sight = Sight::new(Arc::new(move |name: &str, payload: Value| {
+            if payload["topic"].as_str().is_some_and(|t| DRAWN.contains(&t)) { let _ = tell.unbounded_send(Word::Scan(payload.clone())); }
+            // A right-click on a rune is answered where the rune is drawn.
+            if payload["topic"] != "runeshape-scan" || payload["data"]["type"] != "right-click" { mouths.say(&woke_pages::event(name, payload)) }
+        }), web, self.marks.clone());
+        *now = Playing { poe2, client, desk: None, sight: Some(sight) };
+        None
     }
     /// The trade client of the page that stayed when this game closed.
     pub fn client(&self, game: Game) -> Option<Client> {

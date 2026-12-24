@@ -226,6 +226,13 @@ impl Tools {
         if !matches!(self.keep, Keep::Loaded | Keep::Asleep) { return }
         if self.leaving.is_some() { self.starts = true } else if self.window.is_none() { self.start(cx) }
     }
+    /// No game was found yet: the page starts all the same, as large as the
+    /// screen until the game says where it is.
+    pub fn before_game(&mut self, cx: &mut Context<Self>) {
+        if self.rect.w == 0 { self.rect = crate::platform::screen() }
+        self.warm(cx);
+        (self.gone, self.near) = (true, false);
+    }
     /// The browser broke: what it writes down while you play goes on. Not for
     /// ever, if it can't stay up.
     fn again(&mut self, cx: &mut Context<Self>) {

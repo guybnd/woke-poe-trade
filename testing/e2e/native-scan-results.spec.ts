@@ -5,6 +5,8 @@ import { test, expect, fixtureText } from './harness'
 import type { Overlay } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
+test.skip(!!process.env.WOKE_NATIVE_HOST, 'plays the native app\'s side by hand, on the fake app')
+
 const DECKS = 'woke-stacked-decks'
 let tick = 5725546
 const card = (name: string) => `${tick++} 1186a8a3 [INFO Client 4567] : Card drawn from the deck: <divination>{${name}}`
