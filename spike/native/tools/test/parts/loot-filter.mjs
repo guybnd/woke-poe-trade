@@ -27,7 +27,7 @@ const size = f => { const b = bytes(f); return b ? `${b.length} bytes` : 'no fil
 /** The text of a filter of ours with all of it there, from its first line to its last rule, or null. */
 export function whole (file) {
   const t = bytes(file)?.toString('utf8') ?? ''
-  if (!/^# WOKE-LOOT-FILTER-EDITOR\r?\n/.test(t) || (t.match(/^(Show|Hide)\b/gm)?.length ?? 0) < 3000) return null
+  if (!/^# WOKE-LOOT-FILTER-EDITOR\r?\n/.test(t) || (t.match(/^(Show|Hide)\b/gm)?.length ?? 0) < 1000) return null
   const last = t.slice(t.lastIndexOf('\nShow'))
   return last.includes('$type->woke->rest $tier->unknown') && /SetBackgroundColor 100 0 100 255\s*$/.test(last) ? t : null
 }

@@ -697,6 +697,24 @@ fn prices_never_save_your_changes(cx: &mut TestAppContext) {
     });
 }
 
+/// Prices that arrive before the settings are read reach the file too, and one without any never does.
+#[gpui::test]
+fn prices_that_come_first_go_in(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut r = Run::new(game, false, cx);
+        r.act(|f, cx| f.save(cx));
+        let (was, file) = (r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at), r.games.join(r.filter.read_with(&r.cx, |f, _| f.file())));
+        std::thread::sleep(Duration::from_millis(5));
+        // `open` hands its prices over before anything is read.
+        let mut r = again(r, game, cx);
+        let (now, at) = r.filter.read_with(&r.cx, |f, _| (f.last_save().unwrap().prices_at, f.market.at));
+        assert!(now > was && now == at, "{game:?}: {was:?}, then {now:?} of {at:?}");
+        let wrote = std::fs::metadata(&file).unwrap().modified().unwrap();
+        r.act(|f, cx| f.set_market(Market { league: "Standard".into(), ..Market::default() }, cx));
+        assert_eq!(std::fs::metadata(&file).unwrap().modified().unwrap(), wrote, "{game:?}: written without prices");
+    }
+}
+
 /// A copy that can't be put back leaves the file alone, so its profile goes on following
 /// prices, also when you switched to another one while it was tried.
 #[gpui::test]

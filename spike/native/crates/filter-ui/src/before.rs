@@ -98,7 +98,8 @@ fn keep(disk: &Disk, k: &mut Kept, held: Option<&[u8]>, needed: Option<&str>) ->
 }
 fn there(e: io::Error) -> io::Error { io::Error::new(e.kind(), format!("what is in the file now couldn't be kept first: {e}")) }
 /// Swaps `bytes` in at `path`, with what is there kept first. `back`: the copy they are from; else we made them.
-fn swap(disk: &Disk, path: &Path, bytes: &[u8], mut index: Index, back: Option<&str>) -> io::Result<(bool, bool)> {
+/// `last` runs once the copy is safe, right before the file changes.
+fn swap(disk: &Disk, path: &Path, bytes: &[u8], mut index: Index, back: Option<&str>, last: impl FnOnce()) -> io::Result<(bool, bool)> {
     woke_home::allow("a filter to write", path);
     let held = match files::bytes(path) { Ok(b) => Some(b), Err(e) if e.kind() == io::ErrorKind::NotFound => None, Err(e) => return Err(there(e)) };
     let ours = back.is_none();
@@ -111,6 +112,7 @@ fn swap(disk: &Disk, path: &Path, bytes: &[u8], mut index: Index, back: Option<&
     (k.back, k.never) = (!ours, false);
     std::fs::create_dir_all(dir(disk))?;
     write(disk, &index).map_err(there)?;
+    last();
     if let Err(e) = files::put(path, bytes) {
         // The file is what it was, and so is whose it is.
         if let Some(k) = index.get_mut(&key(path)) { (k.back, k.never) = (waited, never) }
@@ -125,7 +127,7 @@ fn swap(disk: &Disk, path: &Path, bytes: &[u8], mut index: Index, back: Option<&
 /// What a write did: the file is new, and what it took the place of was kept.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Wrote { pub new: bool, pub kept: bool, /** A newer one was there already, and stays. */ pub late: bool, /** Nothing was written: the file waits for a save of yours. */ pub waits: bool }
-/// Writes a filter of ours into the game's folder. `first` runs before the file changes, and not for a write that came too late.
+/// Writes a filter of ours into the game's folder. `first` runs with the copy safe, before the file changes, and not for a write that came too late.
 pub(crate) fn put(disk: &Disk, path: &Path, text: &str, place: Place, first: impl FnOnce()) -> io::Result<Wrote> {
     if text.is_empty() { return Err(io::Error::new(io::ErrorKind::InvalidInput, "Nothing to write")) }
     let mut l = line();
@@ -133,8 +135,7 @@ pub(crate) fn put(disk: &Disk, path: &Path, text: &str, place: Place, first: imp
     if done.get(&key(path)).is_some_and(|d| *d > place.at) { return Ok(Wrote { late: true, ..Wrote::default() }) }
     let index = read_to_write(disk).map_err(there)?;
     if !place.yours && waits(&index, path, files::bytes).map_err(there)?.is_some() { return Ok(Wrote { waits: true, ..Wrote::default() }) }
-    first();
-    let (new, kept) = swap(disk, path, text.as_bytes(), index, None)?;
+    let (new, kept) = swap(disk, path, text.as_bytes(), index, None, first)?;
     done.insert(key(path), place.at);
     Ok(Wrote { new, kept, ..Wrote::default() })
 }
@@ -148,7 +149,7 @@ pub fn put_back(disk: &Disk, b: &Before, place: Place) -> io::Result<()> {
     let index = read_to_write(disk)?;
     let known = index.get(&key(&b.path)).and_then(|k| Some(k.copies.iter().find(|c| c.file == b.file)?.mark.clone()));
     if known.as_ref() != Some(&mark(&bytes)) { return Err(io::Error::new(io::ErrorKind::InvalidData, "the copy was changed or damaged")) }
-    swap(disk, &b.path, &bytes, index, Some(&b.file))?;
+    swap(disk, &b.path, &bytes, index, Some(&b.file), || ())?;
     store::unhold_at(&b.path);
     done.insert(key(&b.path), place.at);
     Ok(())
@@ -315,7 +316,7 @@ mod tests {
         let s = Stand::new("no-copy", Game::Poe2, b"yours");
         std::fs::create_dir_all(dir(&s.disk).parent().unwrap()).unwrap();
         std::fs::write(dir(&s.disk), "in the way").unwrap();
-        let e = write_filter(&s.disk, NAME, "one", None, place(true)).unwrap_err();
+        let e = store::write_with(&s.disk, NAME, "one", None, place(true), || panic!("a sound was written")).unwrap_err();
         assert!(e.to_string().contains("couldn't be kept first"), "{e}");
         assert_eq!(s.file(), b"yours");
     }
@@ -390,7 +391,7 @@ mod tests {
         let s = Stand::new("late", Game::Poe1, b"yours");
         let (a, b) = (place(true), place(true));
         write_filter(&s.disk, NAME, "new", None, b).unwrap();
-        assert!(write_filter(&s.disk, NAME, "old", None, a).unwrap().late);
+        assert!(store::write_with(&s.disk, NAME, "old", None, a, || panic!("a sound was written")).unwrap().late);
         assert_eq!(s.file(), b"new");
     }
     #[test]
