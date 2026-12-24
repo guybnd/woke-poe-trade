@@ -63,7 +63,7 @@ impl Overlay {
     /// The marks lie under every window.
     pub(super) fn marks_drawn(&self) -> Option<Entity<Over>> { (!self.hidden).then(|| self.marks.over.clone()) }
     /// What is on screen with the game in front.
-    pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up }
+    pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up || self.notices.keys }
 
     /// The key that hides every panel, and brings them back. A price check isn't one.
     pub(super) fn hide_all(&mut self, on: bool, cx: &mut Context<Self>) {

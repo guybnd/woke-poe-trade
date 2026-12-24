@@ -25,6 +25,7 @@ mod leagues;
 mod loot_window;
 mod marks;
 mod new_data;
+mod notices;
 use loot_window::LootWindow;
 mod place;
 use futures::StreamExt;
@@ -258,6 +259,7 @@ pub struct Overlay {
     pub(crate) judged: Option<crate::verdict::Judge>,
     /// New prices on their way to the filter.
     pricing: Option<Task<()>>,
+    notices: notices::Notices,
     /// Looks for newer item data while the game runs.
     newer: Option<Task<()>>,
     count: usize,
@@ -330,7 +332,7 @@ impl Overlay {
                 game_actions::hand(game_actions::chat_dropped(&text));
                 if let Some((t, _)) = self.whisper.take_if(|w| w.1 == text) { let _ = t.update(cx, |t, cx| t.not_sent(cx)); }
             }
-            Event::Log(line) => self.say(line),
+            Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
             Event::HotkeysFailed(keys) => {
                 self.say(format!("hotkeys taken: {}", keys.join(", ")));
                 self.host.setup.hotkeys_failed(keys);
@@ -378,8 +380,10 @@ impl Overlay {
         platform::send(Cmd::RestoreClipboard(on("restoreClipboard")));
         platform::send(Cmd::StashScroll(on("stashScroll")));
         platform::send(Cmd::Hotkeys(s.shortcuts()));
+        let keys = on("logKeys");
         drop(s);
         self.see_tray();
+        if std::mem::replace(&mut self.notices.keys, keys) != keys { platform::send(Cmd::LogKeys(keys)); self.on_screen(); cx.notify() }
     }
     fn see_tray(&self) {
         let s = self.settings.borrow();
@@ -608,6 +612,7 @@ impl Overlay {
                 }).detach();
                 cx.notify();
                 this.look_for_data(cx);
+                this.look_for_crash(cx);
                 if let Some(b) = this.books.clone() {
                     let tiers = cx.background_spawn(async move { b.read_tiers() });
                     cx.spawn(async move |this, cx| if let Err(e) = tiers.await { let _ = this.update(cx, |this, _| this.say(format!("tiers: {e}"))); }).detach();
@@ -1397,7 +1402,7 @@ impl Render for Overlay {
                 };
                 let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return place.opacity(solid).into_any_element() };
                 place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity((SEEN + (1. - SEEN) * t) * solid)).into_any_element()
-            })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.drag_ears(cx))
+            })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.drag_ears(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
     }
@@ -1541,6 +1546,7 @@ pub fn run(args: &[String]) {
                 judged: None,
                 pricing: None,
                 newer: None,
+                notices: Default::default(),
                 count: 0,
                 log,
             }
