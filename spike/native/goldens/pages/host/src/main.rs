@@ -191,7 +191,7 @@ fn main() {
     pages.join(Arc::new(Behind(behind.clone())));
     pages.join(Arc::new(Builds(Pob::new(poe2, desk, Some(Arc::new(Net { signed: true }))))));
     pages.join(Arc::new(Eyes(screen.clone())));
-    say(json!({ "ready": true, "script": pages.script(start["key"].as_str(), &[]) }));
+    say(json!({ "ready": true, "script": pages.script(start["key"].as_str(), &[], &[]) }));
 
     for m in lines {
         if let Some(words) = m["hear"].as_str() {

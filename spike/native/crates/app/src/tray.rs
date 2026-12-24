@@ -74,6 +74,8 @@ pub fn tell_first() {
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
 }
+/// The player opened it again.
+pub fn first_again() { post(AGAIN) }
 /// Before the app ends: Windows keeps the picture until the mouse passes otherwise.
 pub fn end() { post(END) }
 
@@ -120,6 +122,8 @@ const SETUP: usize = 2;
 const KEY: usize = 3;
 const FOLDER: usize = 4;
 const QUIT: usize = 5;
+/// Going back a version, or not after all.
+const BACK: usize = 6;
 
 unsafe fn menu(window: HWND) {
     let now = shared().now.clone();
@@ -135,6 +139,8 @@ unsafe fn menu(window: HWND) {
         row(SETUP, "Run setup again", true);
         line();
         row(FOLDER, "Open config folder", true);
+        let back = crate::updates::menu();
+        if let Some((words, _)) = &back { row(BACK, words, true) }
         row(QUIT, "Quit", true);
         let mut at = POINT::default();
         let _ = GetCursorPos(&mut at);
@@ -143,7 +149,8 @@ unsafe fn menu(window: HWND) {
         let picked = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, at.x, at.y, None, window, None).0 as usize;
         let _ = PostMessageW(Some(window), WM_NULL, WPARAM(0), LPARAM(0));
         let _ = DestroyMenu(m);
-        let word = match picked { SETTINGS => Word::OpenSettings, SETUP => Word::OpenSetup, KEY => Word::ResetKey, FOLDER => Word::OpenFolder, QUIT => Word::Quit, _ => return };
+        if picked != 0 { crate::updates::used() }
+        let word = match picked { BACK => { if let Some((_, op)) = back { crate::updates::picked(op) } return } SETTINGS => Word::OpenSettings, SETUP => Word::OpenSetup, KEY => Word::ResetKey, FOLDER => Word::OpenFolder, QUIT => Word::Quit, _ => return };
         TELL.with(|t| if let Some(t) = &*t.borrow() { let _ = t.unbounded_send(word); });
     }
 }

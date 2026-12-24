@@ -3853,6 +3853,9 @@ pub struct AnyDrag {
     /// on the original element that the drag was initiated
     pub cursor_offset: Point<Pixels>,
 
+    /// How much bigger the element was drawn, see [`crate::zoomed`].
+    pub zoom: f32,
+
     /// The cursor style to use while dragging
     pub cursor_style: Option<CursorStyle>,
 

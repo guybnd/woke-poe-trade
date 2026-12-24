@@ -27,6 +27,7 @@ What comes out goes in PROVEN.md: build, game, result, one line each. A failure 
 | Restart after a crash | end the app's process and its browser process | back by itself, nothing lost, the report offered |
 | Update | an older installed build with a local update feed | updates on quit, goes back to the previous one, settings kept |
 | Long session | `press.exe … long`, 300 checks and 100 windows | memory level at the end, no growth after the first round |
+| Browser windows without the graphics card (the default; `WOKE_WEB_FLAGS=" "` turns it back on) | open a tool, click beside it, drag its rows, open poe.re and the trade site | see-through as before, clicks beside it reach the game, letting a row go over an empty place ends the drag, processor use no higher, no Cloudflare check that never ends; the switch in Settings turns the card on after the restart it asks for |
 
 ## 2. Speed and memory, against today's app
 
@@ -42,6 +43,17 @@ On the same laptop, nothing else running, both apps in the same state, animation
 | Start to ready | no slower |
 | Memory: after a minute, with every window opened once, after the long session | no more than today's app, and under its limit of 340 MB |
 | The game's own frames with the overlay idle, and with a card up | no difference to today's app |
+
+Where memory stood on 24 December, private MB, one run each, browser windows without the graphics card:
+
+| | After launch | Every window opened once | Map mods open |
+|---|---|---|---|
+| PoE 1, native | 243 | 382 | not measured |
+| PoE 1, today's app | 234 | 391 | not measured |
+| PoE 2, native | 256 | 402 | 406 |
+| PoE 2, today's app | 246 | 280 | not measured |
+
+So PoE 2 is the one to work on: about 120 MB over today's app after use, 209 of the 402 in the page itself. The third round of windows without the card isn't measured yet, in either game.
 
 ## 3. With the real sites and Guy's login (reading only)
 

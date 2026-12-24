@@ -1,0 +1,124 @@
+# woke-install: setup, updates, going back, crash reports
+
+One app for PoE 1 and PoE 2, put in for one Windows user without an
+administrator. This crate has no window of its own: the app shows what it says
+through today's settings page. `../../packaging` makes the release and setup.
+
+## The folders
+
+```text
+%LOCALAPPDATA%\Programs\<folder>\       the program
+  <Name>.exe        the starter. Shortcuts, pins and start with Windows lead here
+  Uninstall.exe
+  install.json      which app this is (packaging/test.json has the test one)
+  state.json        the version in use, the one before, the one that comes next
+  versions\1.2.3\   a whole version: woke-app.exe, DLLs, page, assets, public
+  incoming\1.2.4\   one being fetched
+%LOCALAPPDATA%\<data>\                  the player's own files
+  login.bin, web\, settings, crash-reports\
+```
+
+- Nothing here writes in the player's folder but crash reports. An update, going
+  back, setup and removing the app leave it alone; tests hold that.
+- A new name for that folder goes in `data`, the old one in `was`: the starter
+  moves it before the app opens, with one rename, so the sign-in and the
+  browser's files go together. Windows refusing (a file is open): that run uses
+  the old place.
+
+## A release
+
+`native.json` lists every file with its size and SHA-256; `woke-<version>.pack`
+has them one after the other. Setup carries the same two. Both go on the release
+page with the setup program. `build.sh` prints what it made.
+
+- **Update**: the list is asked for at the start and every 6 hours. What the
+  version in use has already is copied, the rest is fetched as parts of the
+  pack. Every file is checked before it gets its name, the list goes in last.
+  A break goes on where it was, also after a restart. Wrong bytes twice: thrown
+  away and told.
+- **Switching** is one small file, swapped in one step. The version in use is
+  never written to. The next start uses the new one; `rules.rs` (today's rules)
+  says when the app may start itself again. Over a running game only as today's
+  app does: just after the app was opened and before it is used, or with
+  "Restart to update while playing" on. Not when it was reopened after a crash.
+- **Going back** uses the version before, kept on the disk; after a fresh
+  install it is fetched. The version left is skipped until a newer one is out
+  or the player undoes that.
+- **A new version that ends badly three times in its first minute** is left by
+  itself, skipped, and the player is told.
+- Checks are of bytes against the list, and the list comes over https from the
+  release page. There is no signature of our own on the list; neither has
+  today's app.
+
+## The starter
+
+`<Name>.exe` opens the version in use, waits beside it and
+
+- shows the running app when opened again;
+- writes a crash down from outside, in the form today's app has. The app's
+  `guard::join()` makes a fault ring it: it reads the fault, writes a small
+  memory dump (`.dmp`) beside the report, and lets the app end. So it doesn't
+  matter what broke, or whether a panic aborts or unwinds. An end with no word
+  before it (killed by Windows, a "fast fail") is told by its code. Another process of the
+  app that joins has its faults and its first panic told too. A panic the app
+  itself lives on after is the app's own to report;
+- opens the app again after a crash, 3 times in 5 minutes at most;
+- opens it again when the app asked for that (`guard::restart_after_quit()`).
+
+The last 20 reports and 5 dumps are kept. Nothing is sent. A dump can hold
+anything the app had in memory, so it is never offered in "Report an issue".
+
+## Microsoft's web view
+
+`WebView2Loader.dll` is in the program itself (`crates/web/build.rs`). The web
+view itself is there on Windows 11 and nearly every Windows 10. When it isn't,
+setup fetches Microsoft's small installer in the background, checks that
+Microsoft signed it, and runs it for this user. The app can ask again:
+`runtime::installed()` and `runtime::ensure()`; `win::setup::web_view` also tells the player.
+
+## Connecting the app
+
+1. `woke_install::guard::join()` is the first line of `main`, before any other
+   process of the app is told apart. None: the starter didn't open this copy
+   (a checkout): no updates, and the app looks after itself as before.
+   An app that can't start ends with a code other than 0 and 1 (say 70), so a new
+   version that never gets going is counted. 1 is Task Manager's.
+2. With `Some(here)`: don't start another watching process, the starter is it.
+   `here.data` is the player's folder, `here.version` the version.
+3. `Updater::new(..)`, `begin()` once the page listens, `end()` on quitting.
+   `answer(op, args)` has the page's calls (`update-check`, `rollback-*`),
+   `action(..)` `check-for-update` and `update-and-restart`, `state()` the
+   `updater` part of `/config`, `tray()` the tray's line.
+4. `App` is what the updater asks of the app. `restart()`: save, call
+   `guard::restart_after_quit()`, quit.
+   A name for "only one copy" has to hold `WOKE_APP_ID`: a fixed one makes a
+   test build and the real app keep each other out.
+5. `guard::on_ask`: `Show` brings the app forward, `Quit` saves and quits within 10 s.
+6. `guard::log` for every line of the log, `guard::game(poe2)` when the game changes.
+7. Start with Windows: `win::place::start_with_windows` / `starts_with_windows`.
+
+## Checks
+
+- `cargo test -p woke-install`: updating and going back against a server on this
+  PC that cuts off, sends wrong bytes, refuses, or doesn't do parts. Runs on Linux and Windows.
+- `packaging/try.sh <programs> <out>`, then `try-all.exe .` in `<out>` on Windows
+  or in Wine: setup, crashes of each kind, update, back, a version that can't
+  start, killing it in a download, setup over a running app, removing. Only the
+  test app's id and folders; it says PASS or FAIL for each step.
+- By hand with the real app: `packaging/build.sh`, and `packaging/serve.py` as the release page.
+
+## After the merge
+
+- How much memory the starter keeps, measured on real Windows (`try-all` prints it).
+- A stack overflow's report on real Windows: Wine can't show it.
+- What signing changes for players, the options and their prices.
+- Moving players of today's app over: same name and app id or beside it, start
+  with Windows, and going back from native to today's app.
+- Wider failure tests: a really full disk, antivirus holding files, no rights to
+  the folder, opened as administrator once and normally after.
+- From the end review, unlikely or cosmetic: a new starter says it works before it
+  has opened anything; without shared memory (`WOKE_GUARD` missing) a restart opens
+  a copy that doesn't update; `Root::change` starts from a worked-out state when the
+  file can't be read for 3 s, and forgets `skip` and `previous`; setup says "Nothing
+  has changed" also when it fails after the new version is in place.
+- A portable copy, which today's app also has.

@@ -23,7 +23,7 @@ pub fn is_web(url: &str) -> bool {
 }
 
 #[cfg(windows)]
-pub use win::Windows;
+pub use win::{Windows, family};
 #[cfg(windows)]
 mod win {
     use super::*;
@@ -43,6 +43,46 @@ mod win {
         let wide: Vec<u16> = what.encode_wide().chain([0]).collect();
         let r = unsafe { ShellExecuteW(None, w!("open"), PCWSTR(wide.as_ptr()), None, None, SW_SHOWNORMAL) };
         if r.0 as usize > 32 { Ok(()) } else { Err("Windows couldn't open it".into()) }
+    }
+    /// When a process started.
+    fn born(id: u32) -> Option<u64> {
+        unsafe {
+            let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id).ok()?;
+            let mut t = [FILETIME::default(); 4];
+            let [made, ended, kernel, user] = &mut t;
+            let times = GetProcessTimes(p, made, ended, kernel, user);
+            let _ = CloseHandle(p);
+            times.ok()?;
+            Some((u64::from(t[0].dwHighDateTime) << 32) | u64::from(t[0].dwLowDateTime))
+        }
+    }
+    /// This process and every one it started, and those started, whose
+    /// program's name fits. Windows gives a number out again once its process
+    /// ended, so a child that is older than its parent is somebody else's.
+    pub fn family(fits: impl Fn(&str) -> bool) -> Vec<u32> {
+        let mut all = vec![];
+        unsafe {
+            let Ok(shot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return vec![std::process::id()] };
+            let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+            let mut more = Process32FirstW(shot, &mut e).is_ok();
+            while more {
+                let name = String::from_utf16_lossy(&e.szExeFile[..e.szExeFile.iter().position(|c| *c == 0).unwrap_or(0)]);
+                if fits(&name) { all.push((e.th32ProcessID, e.th32ParentProcessID)) }
+                more = Process32NextW(shot, &mut e).is_ok();
+            }
+            let _ = CloseHandle(shot);
+        }
+        let mut mine = vec![std::process::id()];
+        let mut at = 0;
+        while at < mine.len() {
+            let parent = mine[at];
+            let from = born(parent);
+            for (id, _) in all.iter().filter(|p| p.1 == parent) {
+                if !mine.contains(id) && born(*id).is_some_and(|b| from.is_some_and(|f| b >= f)) { mine.push(*id) }
+            }
+            at += 1;
+        }
+        mine
     }
     impl Desk for Windows {
         fn open_link(&self, url: &str) -> Result<(), String> { if is_web(url) { start(url.as_ref()) } else { Err("Not a web address".into()) } }
@@ -81,26 +121,8 @@ mod win {
         fn player(&self) -> (Option<String>, Option<String>) { (std::env::var("USERPROFILE").ok(), std::env::var("USERNAME").ok()) }
         fn processes(&self) -> Vec<Process> {
             let own = std::process::id();
-            let mut all = vec![];
-            unsafe {
-                let Ok(shot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return vec![] };
-                let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
-                let mut more = Process32FirstW(shot, &mut e).is_ok();
-                while more {
-                    let name = String::from_utf16_lossy(&e.szExeFile[..e.szExeFile.iter().position(|c| *c == 0).unwrap_or(0)]);
-                    all.push((e.th32ProcessID, e.th32ParentProcessID, name));
-                    more = Process32NextW(shot, &mut e).is_ok();
-                }
-                let _ = CloseHandle(shot);
-            }
             // The browser's processes come under its first, which is ours.
-            let mut mine = vec![own];
-            let mut at = 0;
-            while at < mine.len() {
-                let parent = mine[at];
-                for (id, from, name) in &all { if *from == parent && name.eq_ignore_ascii_case("msedgewebview2.exe") && !mine.contains(id) { mine.push(*id) } }
-                at += 1;
-            }
+            let mine = family(|name| name.eq_ignore_ascii_case("msedgewebview2.exe"));
             mine.into_iter().filter_map(|id| unsafe {
                 let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id).ok()?;
                 let mut t = [FILETIME::default(); 4];
