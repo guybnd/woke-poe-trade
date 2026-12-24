@@ -59,7 +59,7 @@ async function card (p, id) {
 }
 /** What could stand over the icons, for the message. */
 const inTheWay = async p => (p.asked ? `Open: ${(await p.tools())?.join(', ') || 'no tool'}. ` : '') + `Icons: ${icons(p).join(', ')}. On the screen: ${p.places('dock').map(a => a[0]).join(', ')}`
-async function mustCard (p, id) {
+export async function mustCard (p, id) {
   await needIcon(p, id)
   const b = await card(p, id)
   if (!b) throw new NotReached(`the ${id} card didn't open. ${await inTheWay(p)}`)

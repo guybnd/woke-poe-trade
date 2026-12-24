@@ -7,7 +7,7 @@ import { grown } from '../png.mjs'
 import { NotReached } from '../runner.mjs'
 import { sleep } from '../session.mjs'
 
-const EDITOR = 'Alt+Shift+F', CARD = 'Alt+F', STRICTER = 'Alt+]', LOOSER = 'Alt+[', RELOAD = 'Alt+L'
+export const EDITOR = 'Alt+Shift+F', CARD = 'Alt+F', STRICTER = 'Alt+]', LOOSER = 'Alt+[', RELOAD = 'Alt+L'
 /** A player's filter tool, with its usual keys and one to load it again. */
 export const withFilter = c => c.widgets.push({
   wmId: 90, wmType: 'woke-loot-filter', wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 10, y: 12 },
@@ -18,12 +18,12 @@ export const withFilter = c => c.widgets.push({
 export const gameFolder = (kept, game) => path.join(kept, 'user/Documents/My Games', game === 2 ? 'Path of Exile 2' : 'Path of Exile')
 
 // ---- what it saved ----
-const LEVELS = ['Soft', 'Regular', 'Semi-strict', 'Strict', 'Very strict', 'Uber strict', 'Uber plus']
+export const LEVELS = ['Soft', 'Regular', 'Semi-strict', 'Strict', 'Very strict', 'Uber strict', 'Uber plus']
 const NAME = 'Loot filter (woke)'
 /** A player's own filter by the same name: no text of ours, and not even good UTF-8. */
 export const MINE = Buffer.concat([Buffer.from('\ufeff# My own filter, not of woke\r\nShow\r\n\tClass "Rings"\r\n# \u00e4\u20ac '), Buffer.from([0xff, 0xfe, 0x00, 0x80]), Buffer.from('\r\nHide\n')])
 const bytes = f => { try { return fs.readFileSync(f) } catch { return null } }
-const size = f => { const b = bytes(f); return b ? `${b.length} bytes` : 'no file' }
+export const size = f => { const b = bytes(f); return b ? `${b.length} bytes` : 'no file' }
 /** The text of a filter of ours with all of it there, from its first line to its last rule, or null. */
 export function whole (file) {
   const t = bytes(file)?.toString('utf8') ?? ''
@@ -32,7 +32,7 @@ export function whole (file) {
   return last.includes('$type->woke->rest $tier->unknown') && /SetBackgroundColor 100 0 100 255\s*$/.test(last) ? t : null
 }
 /** The Strictness its second line names. */
-const strict = t => LEVELS.indexOf(/^# woke-poe-trade's own loot filter, ([^,.]+)/m.exec(t ?? '')?.[1])
+export const strict = t => LEVELS.indexOf(/^# woke-poe-trade's own loot filter, ([^,.]+)/m.exec(t ?? '')?.[1])
 /** How loud one of it is, at any stack and in any area: `s1` to `s5`, or `hidden`. */
 export function stepOf (text, name) {
   for (const b of (text ?? '').split(/^(?=(?:Show|Hide)\b)/m)) {
@@ -41,7 +41,7 @@ export function stepOf (text, name) {
   }
   return null
 }
-const settings = (kept, game) => { try { return JSON.parse(fs.readFileSync(path.join(kept, 'loot', `poe${game}`, 'settings.json'), 'utf8')) } catch { return {} } }
+export const settings = (kept, game) => { try { return JSON.parse(fs.readFileSync(path.join(kept, 'loot', `poe${game}`, 'settings.json'), 'utf8')) } catch { return {} } }
 /** What was kept of others' files before a save went over them. */
 function copies (kept, game) {
   const dir = path.join(kept, 'filters-before', `poe${game}`)
@@ -50,8 +50,8 @@ function copies (kept, game) {
 
 // ---- the window ----
 /** The file it saves to, once the app itself said that it's this start's own. */
-const home = async (p, { game }, s) => path.join(await p.filters(gameFolder(s.kept, game)), `${NAME}.filter`)
-async function open (p) {
+export const home = async (p, { game }, s) => path.join(await p.filters(gameFolder(s.kept, game)), `${NAME}.filter`)
+export async function open (p) {
   if (!p.place('overlay', 'loot-filter')) await p.key(EDITOR)
   if (!await p.at('overlay', 'loot-filter', 8000)) throw new NotReached("the filter's window didn't open by its key")
   if (!await p.at('overlay', 'ladder', 20000)) throw new NotReached("the filter wasn't read in 20 s")
@@ -60,13 +60,13 @@ async function open (p) {
   if (p.place('overlay', 'tour-done')) { await p.tap('overlay', 'tour-done'); await p.gone('overlay', 'tour-done') }
 }
 /** By its own cross: with it open its notes show in there. */
-async function shut (p) {
+export async function shut (p) {
   if (!p.place('overlay', 'loot-filter')) { await p.overlay(true); await p.at('overlay', 'loot-filter', 1200) }
   if (p.place('overlay', 'loot-filter')) { await p.tap('overlay', 'close'); await p.gone('overlay', 'loot-filter') }
   await p.overlay(false)
 }
 /** All the game is sent for that long: a second time would come late. */
-async function sent (p, ms = 3500) {
+export async function sent (p, ms = 3500) {
   let all = ''
   for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) all += ` ${await p.got()}`
   return all.trim().replace(/ +/g, ' ')
@@ -86,10 +86,10 @@ export async function saved (p, ctx, s) {
   await shut(p)
   return file
 }
-const word = (p, start) => { const w = p.places('overlay', 'words').find(a => a[0].startsWith(start)); return w ? w[0].slice(start.length).trim() : null }
+export const word = (p, start) => { const w = p.places('overlay', 'words').find(a => a[0].startsWith(start)); return w ? w[0].slice(start.length).trim() : null }
 let seed = 1
 const AREAS = { 1: { act: '1_5_3', map: 'MapWorldsCemetery', town: '1_1_town' }, 2: { act: 'G3_2_1', map: 'MapBloomingField', town: 'G1_town' } }
-const enter = (ctx, s, where, level) => ctx.logged(s.kept, ctx.game, [`Generating level ${level} area "${AREAS[ctx.game][where]}" with seed ${++seed}`])
+export const enter = (ctx, s, where, level) => ctx.logged(s.kept, ctx.game, [`Generating level ${level} area "${AREAS[ctx.game][where]}" with seed ${++seed}`])
 
 // Real items of each game.
 const CURRENCY = { 1: ['items/currency-chaos.txt', 'Chaos Orb'], 2: ['poe2/SanguarThread.txt', 'Sanguar Thread'] }
@@ -119,9 +119,9 @@ export function price (web, game, by) {
 const near = (a, b, by = 4) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= by)
 const at = b => (b ? b.map(Math.round).join(',') : 'nowhere')
 
-const area = (name, before, parts, more = {}) => ({
+export const area = (name, before, parts, more = {}) => ({
   name, page: true, start: 60000,
-  open: start(({ game }) => ({ run: 'filter', title: `Woke filter ${game}`, page: false, saved: true, change: withFilter, before: kept => { fs.mkdirSync(gameFolder(kept, game), { recursive: true }); before?.(kept, game) }, ...more })),
+  open: start(({ game, repo }) => ({ run: 'filter', title: `Woke filter ${game}`, page: false, saved: true, change: withFilter, before: kept => { fs.mkdirSync(gameFolder(kept, game), { recursive: true }); before?.(kept, game, repo) }, ...more })),
   parts
 })
 export const mine = (kept, game) => fs.writeFileSync(path.join(gameFolder(kept, game), `${NAME}.filter`), MINE)
@@ -245,11 +245,11 @@ export default [
       await press(LOOSER, was, 'looser again')
     }, { covers: [] }),
     part('alt-f-card', 180, "The card names the item and what the filter does with it; its number keys and tiles change that, its Undo takes it back, and Save has it in the file. It's as wide as you drag it, Go to rule opens the window, and pressed on the card itself it says to go to the game first.", '', async (p, finds, ctx, s) => {
-      const file = await saved(p, ctx, s), item = CURRENCY[ctx.game], says = () => word(p, 'card says: ')
+      const file = await saved(p, ctx, s), item = CURRENCY[ctx.game], says = () => word(p, 'card keys: ')
       enter(ctx, s, 'town', 1)
       await p.got()
-      const first = await card(p, item)
-      if (!finds.check(`it opens on ${item[1]}`, first, word(p, 'card: ') ?? 'no card')) return
+      if (!finds.check(`it opens on ${item[1]}`, await card(p, item), word(p, 'card: ') ?? 'no card')) return
+      const first = says()
       await p.keep('card')
       const seen = []
       for (const k of [1, 2, 3, 4, 5]) {
