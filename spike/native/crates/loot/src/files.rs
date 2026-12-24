@@ -5,11 +5,13 @@ use crate::js;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::thread::sleep;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
+use woke_base::file::{How, LONG, beside, patient, whole};
 
 const ONLINE: &str = "OnlineFilters";
 const MAX_ONLINE: u64 = 8 * 1024 * 1024;
+/// A test build reads and writes only in its own, whoever named the folder.
+const OUTSIDE: &str = "Outside the test build's made-up folders";
 const SOUNDS: [&str; 3] = [".mp3", ".wav", ".ogg"];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -29,6 +31,10 @@ fn plain(name: &str) -> bool {
     !name.is_empty() && !name.contains(['/', '\\', ':', '\0']) && name != "." && name != ".."
 }
 pub fn filter_path(dir: &Path, name: &str) -> io::Result<PathBuf> {
+    // Before anything asks whether it is there.
+    if !woke_made_up::may(dir) {
+        return refuse(OUTSIDE);
+    }
     if name.is_empty() {
         return refuse("Missing filter name");
     }
@@ -45,6 +51,9 @@ fn entry(f: &fs::DirEntry) -> Option<Entry> {
 
 /// Your filters, newest first, then the ones you follow.
 pub fn list(dir: &Path) -> io::Result<Vec<Entry>> {
+    if !woke_made_up::may(dir) {
+        return refuse(OUTSIDE);
+    }
     let mut out: Vec<Entry> = fs::read_dir(dir)?.flatten().filter_map(|f| entry(&f)).filter(|e| e.name.to_lowercase().ends_with(".filter")).collect();
     out.sort_by_key(|e| std::cmp::Reverse(e.modified));
     let mut online: Vec<Entry> = match fs::read_dir(dir.join(ONLINE)) {
@@ -79,46 +88,20 @@ pub fn read(dir: &Path, name: &str, online: bool) -> io::Result<String> {
     } else {
         dir.join(ONLINE).join(name)
     };
+    if !woke_made_up::may(&path) {
+        return refuse(OUTSIDE);
+    }
     Ok(String::from_utf8_lossy(&fs::read(path)?).into_owned())
 }
 
-/// Held open for a moment by the game or a virus scanner.
-fn held(e: &io::Error) -> bool {
-    e.kind() == io::ErrorKind::PermissionDenied || (cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33)))
-}
-/// A file's bytes, waiting out a moment in which another program holds it.
-pub fn bytes(path: &Path) -> io::Result<Vec<u8>> {
-    for wait in [50, 150, 400] {
-        match fs::read(path) {
-            Err(e) if held(&e) => sleep(Duration::from_millis(wait)),
-            done => return done,
-        }
-    }
-    fs::read(path)
-}
-fn save(tmp: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut f = File::create(tmp)?;
-    f.write_all(bytes)?;
-    f.sync_all()?;
-    drop(f);
-    for wait in [50, 150, 400, 1000] {
-        match fs::rename(tmp, path) {
-            Err(e) if held(&e) => sleep(Duration::from_millis(wait)),
-            done => return done,
-        }
-    }
-    fs::rename(tmp, path)
-}
+/// A file's bytes, waiting out a moment in which the game or a virus scanner holds it.
+pub fn bytes(path: &Path) -> io::Result<Vec<u8>> { patient(&[50, 150, 400], || fs::read(path)) }
 /// Writes beside the file, then swaps it in: whoever reads it, and a crash at
 /// any moment, finds the old file or the new one, never half of one.
 pub fn put(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let done = save(Path::new(&tmp), path, bytes);
-    if done.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    done
+    // Whoever named the folder: a test build only writes in its own.
+    if !woke_made_up::may(path) { return refuse(OUTSIDE) }
+    whole(path, &How { beside: &beside(path, ".tmp"), waits: LONG, flush: true }, |f| f.write_all(bytes)).map_err(|e| e.1)
 }
 /// Writes a filter as `put` does. True when the file is new.
 pub fn write(dir: &Path, name: &str, text: &str) -> io::Result<bool> {
@@ -150,6 +133,9 @@ fn sounds_in(dir: &Path, under: &str, out: &mut Vec<(String, u64)>) {
 /// Your own sounds, with their sizes: in the folder and one folder down.
 pub fn sounds(dir: &Path) -> Vec<(String, u64)> {
     let mut out = vec![];
+    if !woke_made_up::may(dir) {
+        return out;
+    }
     sounds_in(dir, "", &mut out);
     out.sort_by(|a, b| js::locale_cmp(&a.0, &b.0));
     out

@@ -498,23 +498,6 @@ fn owner_name(name: &str) -> bool {
 }
 fn lineage_art(icon: &str) -> bool {
     let Some(b64) = icon.split_once("/image/").and_then(|r| r.1.split_once('/')).map(|r| r.0) else { return false };
-    let mut out = Vec::with_capacity(b64.len());
-    let (mut acc, mut bits) = (0u32, 0);
-    for b in b64.bytes() {
-        let v = match b {
-            b'A'..=b'Z' => b - b'A',
-            b'a'..=b'z' => b - b'a' + 26,
-            b'0'..=b'9' => b - b'0' + 52,
-            b'-' | b'+' => 62,
-            b'_' | b'/' => 63,
-            _ => continue,
-        };
-        acc = acc << 6 | v as u32;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((acc >> bits) as u8);
-        }
-    }
+    let out = woke_base::text::from_base64(b64);
     out.windows(9).any(|w| w == b"/Lineage/")
 }

@@ -9,13 +9,13 @@ Who provides what:
 - **here**: branch `native-spike-windows` (`crates/pages`, additions to `crates/net`)
 - **background**: branch `native-spike-background` (`crates/background`): game log, saved lists, stash, sales, character
 - **builds**: branch `native-spike-builds` (`crates/pob`, `crates/screen`): Path of Building, screen reading, drawn trees
-- **setup**: branch `native-spike-settings` (`crates/setup`, first commit `61eb37e29`): the one owner of the settings file, app options, setup, file pickers. It replaces the stand-in answers in `crates/tools`
-- **app**: the laptop's `crates/app`, `crates/web`, `crates/tools`
+- **setup**: branch `native-spike-settings` (`crates/setup`, first commit `61eb37e29`): the one owner of the settings file, app options, setup, file pickers. It replaces the stand-in answers in `crates/pages`
+- **app**: the laptop's `crates/app`, `crates/web`
 - **native**: already drawn by the native app, the page isn't used
 
 "Prices" below is always the same thing: poe.ninja through `/proxy/`, which the
 app answers already. "Docs" are the small saved records (`doc-*`), also answered
-already (`crates/tools/src/docs.rs`).
+already (`crates/pages/src/docs.rs`).
 
 ## Windows
 
@@ -83,8 +83,8 @@ searcher), Session story and Death recap (now part of Sessions).
 - **Pins, card drops and mechanic cards sit on today's dock row**, which the
   native app hides because it draws its own. Those cards need a place on the
   native dock, or the page's row has to show them. Open.
-- **Slow calls can't run on the browser window's thread.** `crates/tools`
-  answers there today, which is fine for docs but not for a stash read.
+- **Slow calls can't run on the browser window's thread.** `crates/pages`
+  answers each on another one.
 - **Loot filter calls (`filter-*`, `game-filter`) aren't answered here.** The
   native loot filter owns them.
 
@@ -124,7 +124,7 @@ Each `<webview>` is a browser of its own (`pages/src/windows.rs`) in a frame of 
 - **Sound**: `--autoplay-policy=no-user-gesture-required` only in the tools' browser folder. A site inside a tool is muted until the player clicks into it; the trade site beside a check and the sign-in window don't have the flag.
 - **The game closes**: today's app goes on, so the page stays too: price history and alerts, whispers, live searches, a session that ends, saves. It says what it holds, hides, and goes to the low memory level after a second. The game's log is still followed. The same game again goes on with the same page, trade client and screen reader (`host.rs` `play`). For the other game the old page saves first, half a second at most, and then the new one starts (`tools.rs` `change_game`). The loot filter in use keeps asking for prices too, and writes them as with the game open.
 - **No game yet**: two seconds after the overlay's window is up, the page starts for the game today's app would pick (the one chosen in Settings, else the last one played), hidden and resting (`overlay.rs` `before_game`). Not before first setup is done. Finding that game goes on with the same page; finding the other one changes game as above.
-- **The trade site inside a tool isn't signed in with the app's login.** The login is in the sign-in's own browser folder, and `Signin` gives it to nobody. Showing the site there needs a second browser for that one tool, and a sign-out has to close it before the folder can go. A player can sign in on the site itself; that stays in the tools' folder, and the app's sign-out doesn't end it.
+- **The trade site inside a tool is signed in**, as in today's app: pathofexile.com is shown there by the browser that has the login (folder `web`), every other site by the tools' own. Which goes where, and when its page sleeps and ends: `pages/src/signed.rs`; how it is joined and how to check it: `crates/signin/README.md`. An earlier build let the player sign in on the site inside the tools' own browser: that one drops the site's cookies and storage, and no other site's, each time it starts and at a sign-out.
 
 ## Put off
 

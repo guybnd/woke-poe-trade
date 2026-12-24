@@ -58,7 +58,7 @@ Everything is pushed. `native-spike` is the main one.
 
 - On GitHub: push to a `native-spike*` branch with `[run]` in the newest commit's message; without it nothing runs. `[long]` adds the long session: 300 checks, the dock, the filter and a browser window opened over and over, with memory after each step. A new push ends a long session still going. `.github/workflows/native-spike.yml` compiles, tests, draws pictures and presses real keys. A new branch with no new commit starts nothing.
 - On Windows: `source env.sh` in Git Bash, then `cargo build --release -p woke-app`. The paths in it are the laptop's: `C:\GitHub\woke\tools`. Rust 1.100.1 `x86_64-pc-windows-gnullvm` with llvm-mingw, no admin needed. One build at a time, and none while PoE is open.
-- Tests: `cargo test -p woke-core -p woke-price -p woke-net -p woke-panel -p woke-settings -p woke-tools -p woke-loot`. The goldens they read are written by the scripts in `goldens/`.
+- Tests: `cargo test -p woke-core -p woke-price -p woke-net -p woke-panel -p woke-settings -p woke-base -p woke-pages -p woke-loot`. The goldens they read are written by the scripts in `goldens/`.
 
 ## The comparison on a real PC
 

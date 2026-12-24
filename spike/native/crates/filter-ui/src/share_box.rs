@@ -110,7 +110,7 @@ impl Filter {
         let _ = std::fs::create_dir_all(&dir);
         let asked = cx.prompt_for_new_path(&dir, Some(&name));
         cx.spawn(async move |this, cx| {
-            let path = match asked.await { Ok(Ok(None)) => return, Ok(Ok(Some(p))) => p, _ => dir.join(name) };
+            let path = match asked.await { Ok(Ok(None)) => return, Ok(Ok(Some(p))) if woke_made_up::may(&p) => p, _ => dir.join(name) };
             let job = cx.background_spawn(async move {
                 std::fs::write(&path, text()?).map_err(|e| format!("Couldn't save the file: {e}"))?;
                 Ok::<_, String>(path)
@@ -200,7 +200,7 @@ impl ShareBox {
         let asked = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Open a shared loot filter".into()) });
         cx.spawn(async move |this, cx| {
             let path = match asked.await { Ok(Ok(Some(p))) => p.into_iter().next(), Ok(Ok(None)) => None, _ => { let _ = this.update(cx, |b, cx| b.pick_file(cx)); None } };
-            let Some(path) = path else { return };
+            let Some(path) = path.filter(|p| woke_made_up::may(p)) else { return };
             let text = cx.background_spawn(async move { std::fs::read_to_string(path) }).await;
             let _ = this.update(cx, |b, cx| b.opened(text, cx));
         }).detach();

@@ -55,7 +55,7 @@ pub fn exe_of(command: &str) -> Option<&str> {
 pub fn find(desk: &dyn Desk, f: &Flavour, set: Option<&str>) -> Option<PathBuf> {
     if let Some(set) = set {
         let exe = PathBuf::from(unquoted(set));
-        return exe.is_file().then_some(exe);
+        return (woke_made_up::may(&exe) && exe.is_file()).then_some(exe);
     }
     let known = desk.command(f.scheme).and_then(|c| exe_of(&c).map(PathBuf::from)).filter(|e| e.is_file());
     known.or_else(|| desk.programs().into_iter().map(|p| p.join(f.app).join(f.exe)).find(|e| e.is_file()))
@@ -118,17 +118,18 @@ pub use win::Windows;
 #[cfg(windows)]
 mod win {
     use super::*;
-    use std::os::windows::{ffi::{OsStrExt, OsStringExt}, process::CommandExt};
+    use std::os::windows::{ffi::OsStringExt, process::CommandExt};
     use std::ptr::{null, null_mut};
+    use woke_base::text::wide;
     use windows_sys::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree, CoUninitialize};
     use windows_sys::Win32::System::Registry::*;
     use windows_sys::Win32::UI::Shell::*;
 
     pub struct Windows;
-    fn wide(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> { s.as_ref().encode_wide().chain([0]).collect() }
 
     impl Desk for Windows {
         fn documents(&self) -> PathBuf {
+            if let Some(pc) = woke_made_up::pc() { return pc.documents.clone() }
             if let Some(at) = woke_home::at(woke_home::DOCUMENTS) { return at }
             unsafe {
                 let mut p = null_mut();
@@ -139,10 +140,12 @@ mod win {
             }
         }
         fn programs(&self) -> Vec<PathBuf> {
+            if let Some(pc) = woke_made_up::pc() { return vec![pc.roaming.clone(), pc.programs.clone()] }
             if let Some(home) = woke_home::at("") { return vec![home.join(woke_home::ROAMING), home.join("Program Files")] }
             ["APPDATA", "ProgramFiles(x86)", "ProgramFiles"].iter().filter_map(std::env::var_os).map(PathBuf::from).collect()
         }
         fn command(&self, scheme: &str) -> Option<String> {
+            if woke_made_up::TEST { return None }
             // A test never finds the real Path of Building.
             if woke_home::is_test() { return None }
             [(HKEY_CURRENT_USER, format!("Software\\Classes\\{scheme}\\shell\\Open\\command")), (HKEY_CLASSES_ROOT, format!("{scheme}\\shell\\Open\\command"))].into_iter().find_map(|(root, key)| {

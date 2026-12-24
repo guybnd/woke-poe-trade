@@ -24,6 +24,7 @@ fn say(line: &str) {
 fn deep(n: u64) -> u64 { let a = [n; 64]; std::hint::black_box(&a); deep(n + 1) + a[3] }
 
 fn main() {
+    std::hint::black_box(woke_made_up::MARK);
     let Some(here) = guard::join() else { eprintln!("not opened by the starter"); std::process::exit(9) };
     let _ = std::fs::create_dir_all(&here.data);
     let args: Vec<String> = std::env::args().skip(1).collect();

@@ -7,7 +7,6 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::SystemTime;
 
 const MAX_BUILDS: usize = 1000;
 const MAX_DEPTH: usize = 4;
@@ -185,7 +184,7 @@ pub fn moved_folder(root: &Path, from: Option<&str>, to: Option<&str>) -> Res<St
     if same(&from, &to) {
         // The disk sees both names as one: through a free name.
         let mut step = from.clone().into_os_string();
-        step.push(format!("{STEP}{}", SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis()));
+        step.push(format!("{STEP}{}", woke_base::time::now_ms()));
         let step = PathBuf::from(step);
         rename(&from, &step)?;
         if let Err(e) = rename(&step, &to) {

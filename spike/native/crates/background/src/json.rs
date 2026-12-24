@@ -6,6 +6,7 @@ use serde_json::ser::{CompactFormatter, Formatter, PrettyFormatter, Serializer};
 use serde_json::value::RawValue;
 use std::borrow::Cow;
 use std::io;
+pub use woke_base::text::lossy as utf8;
 
 /// An answer as a value, or as JSON text that needs no second look: files of
 /// megabytes go to the page as they are.
@@ -98,11 +99,6 @@ pub fn lined(v: &Value, indent: &str) -> String {
 }
 
 pub use woke_net::js::parse;
-
-/// A file's bytes as text, as Node reads them.
-pub fn utf8(bytes: Vec<u8>) -> String {
-    String::from_utf8(bytes).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
-}
 
 /// Text that is JSON, checked but not taken apart.
 pub fn checked(bytes: Vec<u8>) -> Option<String> {

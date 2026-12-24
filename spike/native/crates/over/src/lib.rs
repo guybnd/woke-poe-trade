@@ -118,6 +118,7 @@ impl Over {
 
     fn hold(&mut self, hold: bool, cx: &mut Context<Self>) {
         self.news = false;
+        if hold { self.essence.unpin() }
         if std::mem::replace(&mut self.held, hold) != hold && self.shows { cx.notify() }
     }
 
@@ -191,8 +192,7 @@ impl Over {
         match target.split(':').next().unwrap_or_default() {
             "woke-essence-once" => {
                 self.want_prices(cx);
-                self.essence.unpin();
-                self.changed(cx);
+                self.essence.ask();
                 let ask = self.from.ask.clone();
                 self.asked_for(cx, move || expedition::value(ask("essence-scan-once", &Value::Null)), |o, said, cx| o.labels(&said, cx));
             }

@@ -40,11 +40,27 @@ pub fn is_first() -> bool {
 /// Today's app runs: it wants the same hotkeys, and only one of two gets them.
 /// Its window for a second start of itself (Chromium's) is named after its folder.
 fn todays_app_runs() -> bool {
+    if woke_made_up::TEST { return its_window() }
     use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, HWND_MESSAGE};
     use windows::core::{HSTRING, w};
     let Some(folder) = woke_setup::windows::todays_folder() else { return false };
     // SAFETY: only looks.
     unsafe { FindWindowExW(Some(HWND_MESSAGE), None, w!("Chrome_MessageWindow"), &HSTRING::from(folder.as_os_str())).is_ok_and(|w| !w.is_invalid()) }
+}
+/// The same for a test build, which isn't told where that folder is: by its name alone.
+fn its_window() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowTextW, HWND_MESSAGE};
+    use windows::core::{PCWSTR, w};
+    let mut last = None;
+    // SAFETY: only looks.
+    while let Ok(at) = unsafe { FindWindowExW(Some(HWND_MESSAGE), last, w!("Chrome_MessageWindow"), PCWSTR::null()) } {
+        if at.is_invalid() { break }
+        let mut text = [0u16; 512];
+        let n = unsafe { GetWindowTextW(at, &mut text) } as usize;
+        if String::from_utf16_lossy(&text[..n]).to_lowercase().ends_with(r"\woke-poe-trade") { return true }
+        last = Some(at);
+    }
+    false
 }
 /// Asks to quit it first. False: the player would rather not start this one.
 pub fn alone() -> bool {

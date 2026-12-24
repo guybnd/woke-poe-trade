@@ -10,6 +10,7 @@ use super::{ParseError, Step, Took, patterns, q20};
 use crate::data::{BaseType, Decimals, GameData, MercenaryBuild, Namespace, StatBetter, StatMatcher};
 use crate::js::{self, filled, number, parse_float, parse_int, truthy};
 use std::sync::Arc;
+use woke_base::text::utf16;
 
 type Taken = Result<Took, ParseError>;
 type Done = Result<(), ParseError>;
@@ -326,7 +327,7 @@ pub fn magic_base_type(data: &GameData, name: &str) -> Option<String> {
     for (i, &(start, _)) in words.iter().enumerate() {
         for &(_, end) in &words[i..] {
             let run = &name[start..end];
-            let len = run.encode_utf16().count();
+            let len = utf16(run);
             if best.is_none_or(|(_, longest)| len > longest)
                 && data
                     .items_by_name(Namespace::Item, run)

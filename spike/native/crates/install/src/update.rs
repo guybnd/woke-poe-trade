@@ -82,9 +82,6 @@ pub struct Updater {
     pub(crate) wait: Duration,
 }
 
-/// Today's page shows this for a copy that can't update itself.
-pub fn no_going_back(current: &str) -> Value { json!({ "offered": false, "current": current, "previous": null, "phase": "idle", "target": null, "progress": null, "error": null, "skip": null }) }
-
 /// The note over the game, from the state the pages get: the version that waits,
 /// and when it goes in, in today's words. None: nothing waits, or going back comes first.
 pub fn waiting(state: &Value) -> Option<(String, &'static str)> {

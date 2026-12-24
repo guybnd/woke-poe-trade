@@ -25,7 +25,7 @@
         <div v-if="running && !entries.length" class="w-dim text-xs px-3 py-2">Hover a monolith</div>
       </template>
     </DockItem>
-    <WPanel ref="panel" :title="config.wmTitle || 'Essence scan'" icon="essence" :updated="prices.snapshot.value?.ts ?? null" :fresh-min="40" :stale-min="180" width="24rem">
+    <WPanel ref="panel" :title="config.wmTitle || 'Essence scan'" icon="essence" :updated="prices.snapshot.value?.ts ?? null" :fresh-min="40" :stale-min="180" :width="width">
       <template #actions>
         <!-- Guy's pick ess-head A: "Read once" as a word; the light inside
              Start / Stop, which shows the scan hotkey. -->
@@ -148,6 +148,8 @@ const paused = shallowRef(false)
 const entries = shallowRef<Entry[]>([])
 const current = shallowRef<Entry | null>(null)
 const state = computed(() => scanState(running.value, paused.value))
+// The title row holds both buttons with their keys: a cap is about 2.2rem.
+const width = computed(() => `${24 + 2.2 * [props.config.hotkey, props.config.onceHotkey].flatMap(k => k ? k.split(' + ') : []).length}rem`)
 let nextId = 1
 
 // Badge: monoliths worth corrupting since the dock card was last opened.

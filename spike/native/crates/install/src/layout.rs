@@ -13,7 +13,7 @@
 use crate::pack::{LIST, Manifest};
 use crate::{Version, patient, said, write_whole};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// A new version that ends badly this many times in its first minute is left again.
 pub const TRIES: u32 = 3;
@@ -98,13 +98,18 @@ impl Root {
         Ok(out)
     }
 
+    /// A test build only ever runs versions that keep to the made-up PC too: an
+    /// older one may still be here from an earlier try.
+    pub fn may_run(exe: &Path) -> bool {
+        !woke_made_up::TEST || std::fs::read(exe).is_ok_and(|b| b.windows(woke_made_up::MARK.len()).any(|w| w == woke_made_up::MARK.as_bytes()))
+    }
     /// Whole, by its list and its program.
     pub fn is_usable(&self, v: Version) -> bool {
         let dir = self.version(v);
-        Manifest::at(&dir).is_ok_and(|m| m.version == v && m.files.iter().find(|f| f.path == m.exe).is_some_and(|f| std::fs::metadata(dir.join(&f.path)).is_ok_and(|d| d.len() == f.size)))
+        Manifest::at(&dir).is_ok_and(|m| m.version == v && m.files.iter().find(|f| f.path == m.exe).is_some_and(|f| std::fs::metadata(dir.join(&f.path)).is_ok_and(|d| d.len() == f.size) && Self::may_run(&dir.join(&f.path))))
     }
     /// Every file with its size: before a switch to it.
-    pub fn is_whole(&self, v: Version) -> bool { let dir = self.version(v); Manifest::at(&dir).is_ok_and(|m| m.version == v && m.is_whole(&dir)) }
+    pub fn is_whole(&self, v: Version) -> bool { let dir = self.version(v); Manifest::at(&dir).is_ok_and(|m| m.version == v && m.is_whole(&dir) && Self::may_run(&dir.join(&m.exe))) }
     /// Oldest first.
     pub fn usable(&self) -> Vec<Version> {
         let mut all: Vec<Version> = std::fs::read_dir(self.0.join("versions")).into_iter().flatten().flatten().filter_map(|e| Version::read(e.file_name().to_str()?)).filter(|v| self.is_usable(*v)).collect();

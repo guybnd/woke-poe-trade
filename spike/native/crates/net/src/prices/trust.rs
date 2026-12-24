@@ -7,6 +7,7 @@ use super::units::Rates;
 use crate::js;
 use serde::Serialize;
 use std::collections::HashMap;
+use crate::table::insight::median;
 
 /// A step to this many times the usual price is suspect.
 pub const HOLD_RATIO: f64 = 5.0;
@@ -115,14 +116,6 @@ pub fn series_step(chaos: f64, series: &[Option<f64>], min_days: usize) -> Optio
         return None;
     }
     Some(if chaos < base * NEVER_RATIO && held >= KEEP_DAYS { Step::Confirmed } else { Step::From(base) })
-}
-
-/// Of a list with something in it.
-pub(super) fn median(values: &[f64]) -> f64 {
-    let mut v = values.to_vec();
-    v.sort_by(f64::total_cmp);
-    let mid = v.len() / 2;
-    if v.len() % 2 == 1 { v[mid] } else { (v[mid - 1] + v[mid]) / 2.0 }
 }
 
 /// The step check on the app's saved prices (`history`: the days before today)

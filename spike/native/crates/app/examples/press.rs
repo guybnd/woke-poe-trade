@@ -912,6 +912,8 @@ fn take(chord: &str, n: i32) -> Result<(), String> {
 /// for that long, 0 to 1000, or "none" with nothing to play on. "take Ctrl+Alt+J" is another program that
 /// has that hotkey, "give" lets go of them all. "end" has the app quit as its menu does and says whether it
 /// did. A key by a name it doesn't know: "?? <name>", and nothing is pressed.
+/// "browser 9333 <folder>" is Edge without a window, asked by that port, all it keeps in that folder, and
+/// only this PC to reach; "browser" alone ends it. "none" where Edge isn't. It ends with this program too.
 /// "scene [1920x1080 900,500] <png>"
 /// shows a picture as the game, or that part of a black one, and says how big the game is now;
 /// "watch 700 Alt+Q" presses keys and says, as `reads` does, the ms until what they bring stands
@@ -919,6 +921,7 @@ fn take(chord: &str, n: i32) -> Result<(), String> {
 /// "second" starts the app once more, "crash" has it die as of a memory fault.
 fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process::ChildStdin, mut taken: i32) {
     let app = child.0.id();
+    let mut web: Option<Kill> = None;
     let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
     let mouse = |flags, data: i32| { let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, mouseData: data as u32, ..Default::default() } } }; unsafe { SendInput(&[one], size_of::<INPUT>() as i32) }; };
     let go = |x: i32, y: i32| { unsafe { let _ = SetCursorPos(x, y); } nudge(1, 0); wait(60) };
@@ -979,6 +982,15 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
             "sound" => told = sound(app, Duration::from_millis(n[0] as u64)).map_or("none".into(), |p| ((p * 1000.).round() as i32).to_string()),
             "got" => told = std::mem::take(&mut *GOT.lock().unwrap()).join(" "),
             "item" => *ITEM.lock().unwrap() = std::fs::read_to_string(rest).unwrap_or_default(),
+            "browser" => {
+                web = None;
+                if let Some((port, folder)) = rest.split_once(' ') {
+                    let edge = ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"].iter().filter_map(std::env::var_os).map(|d| std::path::Path::new(&d).join("Microsoft/Edge/Application/msedge.exe")).find(|f| f.exists());
+                    web = edge.and_then(|e| Command::new(e).args(["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--window-size=1600,1000", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"])
+                        .arg(format!("--remote-debugging-port={port}")).arg(format!("--user-data-dir={folder}")).arg("about:blank").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()).map(Kill);
+                    told = if web.is_some() { "up" } else { "none" }.into();
+                }
+            }
             "scene" => told = scene(rest).map_or_else(|why| format!("none: {why}"), |(w, h)| format!("{w} {h}")),
             "watch" => {
                 let (long, keys) = rest.split_once(' ').unwrap_or((rest, ""));

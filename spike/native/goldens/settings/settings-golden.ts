@@ -92,6 +92,8 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
       const wmId = Math.max(...c.widgets.map(w => w.wmId)) + 1
       const bare = { wmId, wmType: s.type, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: [] } as any
       c.widgets.push(copy({ ...bare, ...((s.initInstance as any)?.(bare) ?? {}), wmId }))
+      // Campaign's own window sets this as it loads: an icon over the game, not on the toolbar.
+      if (s.type === 'woke-campaign') c.widgets[c.widgets.length - 1].wmFlags = [...c.widgets[c.widgets.length - 1].wmFlags, 'menu::skip']
     }
     return c
   }

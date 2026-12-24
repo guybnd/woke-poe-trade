@@ -7,6 +7,7 @@ use gpui::{AnyElement, AvailableSpace, Bounds, MouseButton, MouseDownEvent, Mous
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
+use woke_base::num::half_up;
 use woke_core::data::ArmourInfo;
 use woke_ui::kept::{self, WordCard, alt};
 use woke_ui::theme::*;
@@ -158,10 +159,9 @@ pub(super) fn steps(label: &str, shown: &str, mods: &[String], quality: f64, bas
     let q = if mods.iter().any(|m| m.trim().starts_with(not)) { 0. } else { quality.max(0.) };
     if inc == 0. && q == 0. && flat == [0.; 2] { return None }
     let more = (1. + inc / 100.) * (1. + q / 100.);
-    let round = |n: f64| (n + 0.5).floor();
     let two = nums.len() > 1 && key == Key::Ph;
-    let low = round(first / more - flat[0]);
-    let high = if two { round(nums[1] / more - flat[1]) } else { low };
+    let low = half_up(first / more - flat[0]);
+    let high = if two { half_up(nums[1] / more - flat[1]) } else { low };
     let pair = |a: f64, b: f64| if a == b { a.to_string() } else { format!("{a}-{b}") };
     let rolls = base.and_then(|b| match key { Key::Ar => b.ar, Key::Ev => b.ev, Key::Es => b.es, Key::Wd => b.ward, Key::Ph => None }).filter(|r| r[0] != r[1]);
     let step = |label: &str, value: String| Step { label: label.into(), value, total: false };

@@ -90,7 +90,7 @@ impl Dock {
 
     // ---- what's new ----
 
-    fn news(&self) -> Vec<&'static News> {
+    pub(super) fn news(&self) -> Vec<&'static News> {
         let s = self.settings.borrow();
         whatsnew::unseen(&s, Facts::of(s.game))
     }
@@ -121,7 +121,7 @@ impl Dock {
         if self.lit.is_some() { (self.lit, self.lit_news) = (None, None); cx.notify() }
     }
 
-    fn activate(&mut self, e: &Entry, cx: &mut Context<Self>) {
+    pub(super) fn activate(&mut self, e: &Entry, cx: &mut Context<Self>) {
         self.dragged = false;
         if let Some(t) = &e.tab {
             // Shutting one leaves the list up for the next.
