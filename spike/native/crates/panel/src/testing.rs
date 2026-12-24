@@ -781,6 +781,43 @@ mod header {
         assert_eq!(searches.load(std::sync::atomic::Ordering::Relaxed), 0);
     }
 
+    /// A group's arrow opens it and searches nothing new; its links show what is asked.
+    #[gpui::test]
+    fn a_warrants_group_opens_without_a_tick(cx: &mut TestAppContext) {
+        let text = "Item Class: Mercenary Warrants\nRarity: Normal\nMercenary Warrant\n--------\nMercenary Level: 84\nBuild: Bastion\n--------\nShield Crush\nGreater Pulverise\nGreater Fortify\nBrutality\nFaster Attacks\n--------\nDetermination\n--------\nDash";
+        let mut o = open(Game::Poe1, text, empty(), |p, _| p, cx);
+        let group = |o: &mut Open, at: usize| o.panel.read_with(o.cx, |p, _| {
+            let gs: Vec<_> = p.stats().iter().filter_map(|s| match s { woke_price::FilterOrGroup::Group(g) => Some(g), _ => None }).collect();
+            (gs[at].expanded, gs[at].meta.disabled, super::super::row_parts::Links::of(gs[at]))
+        });
+        let body = |o: &mut Open| o.panel.read_with(o.cx, |p, _| p.body().unwrap());
+        let before = body(&mut o);
+        let (open, off, links) = group(&mut o, 0);
+        let links = links.unwrap();
+        assert!(!open && off && !links.six && !links.skill_on);
+        assert!(links.supports.len() >= 3 && links.supports.iter().all(|s| !s.1), "{links:?}");
+        o.step("fold=Shield Crush");
+        assert_eq!((group(&mut o, 0).0, group(&mut o, 0).1), (true, true));
+        assert_eq!(body(&mut o), before);
+        o.step("fold=Shield Crush");
+        assert!(!group(&mut o, 0).0);
+        // A tick opens it, and a support's tick rings it.
+        o.step("click=Shield Crush");
+        o.step("click=Faster Attacks");
+        let (open, off, links) = group(&mut o, 0);
+        assert!(open && !off);
+        assert_eq!(links.unwrap().supports.iter().filter(|s| s.1).count(), 1);
+        assert_ne!(body(&mut o), before, "the support is searched");
+        o.step("click=Faster Attacks");
+        assert!(group(&mut o, 0).2.unwrap().supports.iter().all(|s| !s.1));
+        // Ctrl + Click on the group's own row leaves it alone on.
+        o.step("click=Determination");
+        o.step("only=Shield Crush");
+        let on = o.panel.read_with(o.cx, |p, _| p.stats().iter().filter(|s| !s.head().disabled).map(|s| s.head().text.clone()).collect::<Vec<_>>());
+        assert_eq!(on, ["Shield Crush"]);
+        assert_eq!(group(&mut o, 1), (false, true, None), "the Not group has no links");
+    }
+
     fn on_base(o: &Open) -> bool { o.panel.read_with(o.cx, |p, _| p.preset().filters.search_relaxed.as_ref().unwrap().disabled) }
 
     fn magic_items_remember(game: Game, name: &str, group: &str, cx: &mut TestAppContext) {

@@ -4,7 +4,7 @@
 use super::Panel;
 use super::files;
 use super::ninja::key_cap;
-use gpui::{AnyElement, Context, Div, SharedString, Stateful, div, prelude::*, px, relative};
+use gpui::{AnyElement, Context, Div, PathBuilder, SharedString, Stateful, canvas, div, point, prelude::*, px, relative};
 use std::collections::HashMap;
 use woke_core::Namespace;
 use woke_core::parser::q20::trade_max_quality;
@@ -28,6 +28,21 @@ pub(crate) type Oils = HashMap<Vec<String>, (Vec<String>, Option<CurrencyValue>)
 pub(crate) enum TipLine { #[default] Unasked, On, Off }
 
 const ORANGE: gpui::Rgba = c(0xf6ad55);
+
+/// What a mercenary's skill row says about its links. As FilterModifierLinks.vue.
+#[derive(Debug, PartialEq)]
+pub(crate) struct Links { pub six: bool, pub skill_on: bool, pub supports: Vec<(Option<i64>, bool)> }
+impl Links {
+    pub fn of(g: &FilterGroup) -> Option<Links> {
+        if g.kind != GroupKind::Mercenary { return None }
+        let on = !g.meta.disabled;
+        let gems: Vec<_> = g.stats.iter().filter_map(|s| Some((s.mercenary.as_ref()?.tier.map(|t| t as i64), on && !s.disabled))).collect();
+        let six = gems.len() == 5;
+        // A ruled-out support asks for the full link too.
+        let asked = g.stats.iter().any(|s| !s.disabled && ((s.not && six) || s.trade_id.first().is_some_and(|t| t == "item.mercenary_6link")));
+        Some(Links { six, skill_on: on && asked, supports: gems })
+    }
+}
 
 impl Panel {
     fn hints(&self) -> Hints {
@@ -95,6 +110,42 @@ impl Panel {
                 this.changed(cx);
             }))
         })).into_any_element())
+    }
+
+    fn group_of(&self, id: RowId) -> Option<&FilterGroup> {
+        self.stats().iter().find_map(|s| match s { FilterOrGroup::Group(g) if g.meta.id == id => Some(g), _ => None })
+    }
+    /// The arrow that opens a group without ticking it.
+    pub(crate) fn fold_arrow(&self, id: RowId, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let open = self.group_of(id)?.expanded;
+        Some(div().id(("fold", id.0 as usize)).flex_none().px(px(4.)).cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG))
+            .child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(10.)))
+            .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.fold_group(id)) }))
+            .into_any_element())
+    }
+    /// A mercenary's skill and the supports linked to it: gold for a top one, ringed when searched.
+    pub(crate) fn gem_links(&self, id: RowId) -> Option<AnyElement> {
+        let links = Links::of(self.group_of(id)?)?;
+        let ring = |on: bool, d: Div| div().size(px(14.)).flex_none().flex().items_center().justify_center().when(on, |r| r.border_1().border_color(FG)).child(d);
+        let (six, gold) = (links.six, c(0xecc94b));
+        let skill = div().relative().size(px(12.)).flex().items_center().justify_center()
+            .child(canvas(|_, _, _| (), move |b, _, w, _| {
+                let mid = b.center();
+                let mut p = PathBuilder::fill();
+                p.move_to(point(mid.x, b.top()));
+                p.line_to(point(b.right(), mid.y));
+                p.line_to(point(mid.x, b.bottom()));
+                p.line_to(point(b.left(), mid.y));
+                p.close();
+                if let Ok(p) = p.build() { w.paint_path(p, gpui::Hsla::from(if six { gold } else { c(0x718096) })) }
+            }).absolute().size_full())
+            .when(six, |d| d.child(div().relative().num(px(9.)).line_height(px(12.)).text_color(c(0)).child("6")));
+        Some(div().relative().flex().flex_none().items_center().gap(px(5.))
+            .child(div().absolute().left(px(4.)).right(px(4.)).top(px(6.)).h(px(2.)).bg(c(0x4a5568)))
+            .child(ring(links.skill_on, skill))
+            .children(links.supports.iter().map(|(tier, on)| ring(*on, div().size(px(10.)).rounded_full()
+                .bg(match tier { Some(3) => gold, Some(4) => c(0xb7791f), _ => c(0x4a5568) })).rounded_full()))
+            .into_any_element())
     }
 
     /// The boxes' words, and × to empty both.

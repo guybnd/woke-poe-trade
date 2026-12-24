@@ -169,7 +169,7 @@ impl Panel {
     pub(crate) fn click(&mut self, id: RowId, keys: Keys, cx: &mut Context<Self>) {
         if keys.ctrl || (keys.alt && self.row(id).is_some_and(actions::can_exclude)) { self.retire_tip() }
         let group = self.stats().iter().position(|s| matches!(s, FilterOrGroup::Group(g) if g.meta.id == id));
-        self.edit(cx, |p| match group { Some(at) => p.click_group(at), None => p.click(id, keys) });
+        self.edit(cx, |p| match group.filter(|_| !keys.ctrl) { Some(at) => p.click_group(at), None => p.click(id, keys) });
     }
 
     pub(crate) fn open_menu(&mut self, id: RowId, at: Point<Pixels>, cx: &mut Context<Self>) {
