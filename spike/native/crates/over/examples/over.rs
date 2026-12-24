@@ -44,7 +44,7 @@ fn main() {
     let sources = move || Sources {
         ask: Arc::new({ let saved = saved.clone(); move |op, _| (op == "market-latest").then(|| Ok(saved.clone())) }),
         settings: Rc::new(RefCell::new(Settings::new(Game::Poe1, Book::of(Game::Poe1).default.clone()))),
-        book: Rc::new(|| None), unit: Rc::new(Default::default), icon: Rc::new({ let icons = icons.clone(); move |n| icons.get(n).map(|i| i.clone().into()) }), marks: Arc::default(),
+        book: Rc::new(|| None), unit: Rc::new(Default::default), icon: Rc::new({ let icons = icons.clone(); move |n| icons.get(n).map(|i| i.clone().into()) }), marks: Arc::default(), file: Arc::new(|_| None),
     };
     let mut shots: Vec<Shot> = had["shots"].as_array().unwrap().iter().filter(|s| s["name"].as_str().unwrap().contains(&only)).map(|shot| {
         let (name, kind) = (shot["name"].as_str().unwrap().to_owned(), shot["kind"].as_str().unwrap());
@@ -52,7 +52,7 @@ fn main() {
         let feed: Box<dyn Fn(&mut Over, &mut Context<Over>)> = if kind == "card" {
             let lines = scene(&name)["is"]["lines"].clone();
             let at = json!({ "x": shot["cursor"]["x"].as_f64().unwrap_or(0.) / w as f64, "y": shot["cursor"]["y"].as_f64().unwrap_or(0.) / h as f64 });
-            Box::new(move |o, cx| for data in [json!({ "type": "state", "running": true }), json!({ "type": "reading", "reading": { "lines": lines, "at": at } })] { o.heard(&json!({ "topic": "essence-scan", "data": data }), cx) })
+            Box::new(move |o, cx| for data in [json!({ "type": "state", "running": true }), json!({ "type": "reading", "reading": { "lines": lines, "at": at } })] { o.heard(&json!({ "topic": "essence-scan", "data": data }), cx); })
         } else {
             let answer = json!({ "labels": scene(&format!("{name} (all labels)"))["is"] });
             Box::new(move |o, cx| o.labels(&answer, cx))

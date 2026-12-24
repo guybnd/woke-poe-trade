@@ -13,6 +13,7 @@ woke-ui = { path = "../ui" }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
 serde.workspace = true
 serde_json.workspace = true
+image = { version = "0.25", default-features = false }
 
 [dev-dependencies]
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }

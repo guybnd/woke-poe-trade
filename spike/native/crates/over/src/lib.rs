@@ -2,6 +2,7 @@
 //! thing it was found on. One [`Over`], a child of the overlay's window, that
 //! never takes the mouse. It draws only when something changed. See README.md.
 mod essence;
+mod expedition;
 #[doc(hidden)]
 pub mod look;
 mod popup;
@@ -12,7 +13,7 @@ mod tree;
 
 use futures::StreamExt;
 use futures::channel::mpsc;
-use gpui::{Bounds, Context, EventEmitter, Pixels, SharedString, Window, canvas, div, prelude::*};
+use gpui::{Bounds, Context, EventEmitter, Pixels, SharedString, Task, Window, canvas, div, prelude::*};
 use prices::Prices;
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -43,6 +44,9 @@ pub struct Sources {
     /// `Screen::marks` of the reader that looks at this game: it's told where
     /// the marks are, and asks them off the screen when it has to read there.
     pub marks: Arc<Marks>,
+    /// One of the app's own data files, the newest it has, by its name. It's
+    /// asked off the drawing thread.
+    pub file: Arc<dyn Fn(&str) -> Option<String> + Send + Sync>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -51,8 +55,12 @@ pub enum OverEvent {
     Shows(bool),
     /// A key of ours couldn't do its work: why, for the player.
     Failed(String),
-    /// A setting was changed here (the popup's place): to be saved.
-    Changed,
+    /// A note for the player. `undo`: with a button that calls [`Over::undo`].
+    Say { text: String, undo: bool },
+    /// A mark changed the settings: save them, and tell the page.
+    Settings,
+    /// The mouse is on a price of this item, over the open overlay: its tooltip.
+    Tip(Option<String>),
 }
 
 /// After the reader's grab, for what it read to get here first: old marks
@@ -75,9 +83,14 @@ pub struct Over {
     essence: essence::Essence,
     popup: popup::Popup,
     trees: tree::Trees,
+    expedition: expedition::Expedition,
+    /// The game's place in this window; none: all of it.
+    zone: Option<Bounds<Pixels>>,
     /// The reader grabs the screen: nothing is drawn. `news`: something else to draw since.
     held: bool,
     news: bool,
+    /// The last key's work.
+    asking: Option<Task<()>>,
     /// The last places told, and of which drawing: one overtaken says nothing more.
     told: Rc<RefCell<(Vec<Rect>, u64)>>,
 }
@@ -94,7 +107,7 @@ impl Over {
             while let Ok(h) = told.try_recv() { last = h }
             if this.update(cx, |o, cx| o.hold(last, cx)).is_err() { break }
         }).detach();
-        Over { from, front: true, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), popup: Default::default(), trees: Default::default(), held: false, news: false, told: Rc::default() }
+        Over { from, front: true, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), expedition: Default::default(), popup: Default::default(), trees: Default::default(), zone: None, held: false, news: false, asking: None, told: Rc::default() }
     }
 
     fn hold(&mut self, hold: bool, cx: &mut Context<Self>) {
@@ -112,18 +125,38 @@ impl Over {
         self.essence.clear();
         self.popup.clear();
         self.trees.clear();
+        self.expedition.clear();
         (self.prices, self.asked) = (Prices::default(), None);
         self.changed(cx);
     }
 
+    /// Where the game is in this window, when that isn't all of it. None: all.
+    pub fn placed(&mut self, zone: Option<Bounds<Pixels>>, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.zone, zone) != zone && self.shows { cx.notify() }
+    }
+    pub fn zone(&self) -> Option<Bounds<Pixels>> { self.zone }
+    /// New prices, or the settings changed: what's drawn follows. Cheap, with nothing drawn.
+    pub fn known(&mut self, cx: &mut Context<Self>) {
+        self.expedition.work_out(&self.from);
+        self.changed(cx);
+    }
+
     /// An event of a scan, exactly as the page gets it: `{topic, data}`.
-    pub fn heard(&mut self, event: &Value, cx: &mut Context<Self>) {
+    /// False: it's done here, and the page isn't to do it too.
+    pub fn heard(&mut self, event: &Value, cx: &mut Context<Self>) -> bool {
+        if event["topic"] == "runeshape-scan" {
+            let d = &event["data"];
+            if d["type"] == "right-click" { self.expedition_click(&d["at"], cx); return false }
+            if d["type"] == "state" && d["running"] == true { self.want_table(cx) }
+            if self.expedition.heard(d, &self.from) { self.changed(cx) }
+        }
         if event["topic"] == "essence-scan" {
             let d = &event["data"];
             if d["running"] == true || d["type"] == "reading" { self.want_prices(cx) }
             if self.essence.heard(d, &self.from, &self.prices) { self.changed(cx) }
         }
         if self.trees.heard(event) { self.changed(cx) }
+        true
     }
 
     /// What the page found and leaves to the app to draw (`woke-dock`): a big
@@ -145,19 +178,28 @@ impl Over {
     /// the page isn't to hear of it. Scanning essences on and off stays the
     /// page's: it remembers a stop by hand for that map.
     pub fn key(&mut self, target: &str, cx: &mut Context<Self>) -> bool {
-        if !target.starts_with("woke-essence-once:") { return false }
-        self.want_prices(cx);
-        let ask = self.from.ask.clone();
-        let task = cx.spawn(async move |this, cx| {
-            let said = cx.background_executor().spawn(async move { ask("essence-scan-once", &Value::Null) }).await;
-            let _ = this.update(cx, |o, cx| match said {
-                Some(Ok(text)) => o.labels(&serde_json::from_str(&text).unwrap_or_default(), cx),
-                Some(Err(why)) => cx.emit(OverEvent::Failed(why)),
-                None => {}
-            });
-        });
-        self.essence.read(task);
+        match target.split(':').next().unwrap_or_default() {
+            "woke-essence-once" => {
+                self.want_prices(cx);
+                self.essence.unpin();
+                self.changed(cx);
+                let ask = self.from.ask.clone();
+                self.asked_for(cx, move || expedition::value(ask("essence-scan-once", &Value::Null)), |o, said, cx| o.labels(&said, cx));
+            }
+            "woke-runeshape-read" => self.expedition_read(cx),
+            "woke-runeshape-carry" => self.expedition_carry(cx),
+            "woke-runeshape-reset" => self.expedition_reset(cx),
+            _ => return false,
+        }
         true
+    }
+    /// `work` off the drawing thread, then `done` with what it gave. A new key
+    /// drops the answer of the last one.
+    fn asked_for(&mut self, cx: &mut Context<Self>, work: impl FnOnce() -> Result<Value, String> + Send + 'static, done: impl FnOnce(&mut Over, Value, &mut Context<Over>) + 'static) {
+        self.asking = Some(cx.spawn(async move |this, cx| {
+            let got = cx.background_executor().spawn(async move { work() }).await;
+            let _ = this.update(cx, |o, cx| match got { Ok(v) => done(o, v, cx), Err(why) => { o.essence.not_read(); o.changed(cx); cx.emit(OverEvent::Failed(why)) } });
+        }));
     }
     /// What `essence-scan-once` answered, for one the page asked for.
     pub fn labels(&mut self, answer: &Value, cx: &mut Context<Self>) {
@@ -190,7 +232,7 @@ impl Over {
     /// Something to draw came, went or is another.
     fn changed(&mut self, cx: &mut Context<Self>) {
         self.news = true;
-        let shows = self.front && (self.essence.any() || self.popup.any() || self.trees.any());
+        let shows = self.front && (self.essence.any() || self.expedition.any() || self.popup.any() || self.trees.any());
         if shows || self.shows { cx.notify() }
         if std::mem::replace(&mut self.shows, shows) == shows { return }
         cx.emit(OverEvent::Shows(shows));
@@ -234,10 +276,12 @@ impl Render for Over {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let live = (self.from.book)().and_then(|b| b.divine);
         let rates = self.prices.rates(live, (self.from.unit)());
+        let live_rates = (self.from.book)().map(|b| b.rates((self.from.unit)())).unwrap_or_default();
         let places = look::Places::default();
         let told = Told { marks: self.from.marks.clone(), last: self.told.clone() };
-        div().absolute().top_0().left_0().size_full().overflow_hidden()
-            .when(self.shows && !self.held, |d| d.children(self.trees.draw(&places, window.viewport_size().width)).children(self.essence.draw(&self.from, &self.prices, &rates, &places)).children(self.popup.draw(&self.from, &places, cx)))
+        let all = self.zone.map_or(window.viewport_size(), |z| z.size);
+        div().absolute().map(|d| match self.zone { Some(z) => d.left(z.origin.x).top(z.origin.y).w(z.size.width).h(z.size.height), None => d.top_0().left_0().size_full() }).overflow_hidden()
+            .when(self.shows && !self.held, |d| d.children(self.trees.draw(&places, all.width)).children(self.essence.draw(&self.from, &self.prices, &rates, &places)).children(self.expedition.draw(&self.from, &live_rates, all, &places, cx)).children(self.popup.draw(&self.from, &places, cx)))
             // Last: the marks' places are known by now.
             .child(canvas(move |all, window, _| {
                 let scale = window.scale_factor();

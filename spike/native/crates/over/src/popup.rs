@@ -110,7 +110,7 @@ impl Popup {
                 let _ = me.update(cx, |o, cx| { let Over { popup, from, .. } = o; popup.dragged(e.position, from); cx.notify() });
             });
             w.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| if phase == DispatchPhase::Capture && e.button == MouseButton::Left {
-                let _ = up.update(cx, |o, cx| { o.popup.held = None; cx.emit(OverEvent::Changed); cx.notify() });
+                let _ = up.update(cx, |o, cx| { o.popup.held = None; cx.emit(OverEvent::Settings); cx.notify() });
             });
         })
     }
