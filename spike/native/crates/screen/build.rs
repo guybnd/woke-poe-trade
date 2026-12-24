@@ -33,7 +33,8 @@ fn main() {
     for d in ["src/api", "src/arch", "src/ccmain", "src/ccstruct", "src/ccutil", "src/classify", "src/cutil", "src/dict", "src/lstm", "src/textord", "src/viewer", "src/wordrec", "include"] { tess.include(vendor.join("tesseract").join(d)); }
     for d in ["DISABLED_LEGACY_ENGINE", "GRAPHICS_DISABLED", "FAST_FLOAT"] { tess.define(d, None); }
     if x86 { for d in ["HAVE_AVX", "HAVE_AVX2", "HAVE_FMA", "HAVE_SSE4_1"] { tess.define(d, None); } }
-    if msvc { tess.flag("/EHsc"); }
+    // Newer compilers no longer bring this in by themselves.
+    if msvc { tess.flag("/EHsc").flag("/FIcstdint"); } else { tess.flag("-include").flag("cstdint"); }
     // Which of these runs is chosen by what the processor has.
     let special: [(&str, &[&str], &[&str]); 5] = [
         ("dotproductavx", &["-mavx"], &["/arch:AVX"]), ("dotproductfma", &["-mfma"], &["/arch:AVX2", "-D__FMA__"]), ("dotproductsse", &["-msse4.1"], &["-D__SSE4_1__"]),

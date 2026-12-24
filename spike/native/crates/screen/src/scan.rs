@@ -306,8 +306,9 @@ impl Inner {
         let mut all = self.all.lock().unwrap();
         let mut warm = false;
         loop {
+            let gone = all.gone;
             let s = &mut all.scans[kind as usize];
-            if all.gone || !s.running || s.run != run { return }
+            if gone || !s.running || s.run != run { return }
             if s.paused { all = self.wake.wait(all).unwrap(); continue }
             let now = Instant::now();
             if now < s.due { let wait = s.due - now; all = self.wake.wait_timeout(all, wait).unwrap().0; continue }
@@ -363,9 +364,10 @@ impl Inner {
         let seen = self.game.shot(crop).and_then(|img| if whole { self.reading(|r| runeshape(&img, &look, area, r)) } else { self.reading(|r| essence(&img, &look, r)) });
 
         let mut all = self.all.lock().unwrap();
+        let gone = all.gone;
         let s = &mut all.scans[kind as usize];
         // Stopped, paused or put away meanwhile: too late.
-        if all.gone || !s.running || s.run != run || s.paused || s.hidden != hidden { return all }
+        if gone || !s.running || s.run != run || s.paused || s.hidden != hidden { return all }
         let seen = match seen {
             Ok(seen) => seen,
             Err(e) => {

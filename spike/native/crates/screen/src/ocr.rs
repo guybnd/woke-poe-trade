@@ -44,12 +44,15 @@ impl Engine {
 
 pub struct Ocr {
     model: PathBuf,
+    most: usize,
     bytes: Mutex<Option<Arc<Vec<u8>>>>,
     free: Mutex<Vec<Engine>>,
 }
 
 impl Ocr {
-    pub fn new(model: impl Into<PathBuf>) -> Ocr { Ocr { model: model.into(), bytes: Mutex::default(), free: Mutex::default() } }
+    pub fn new(model: impl Into<PathBuf>) -> Ocr { Ocr::with(model, MOST) }
+    /// With up to `most` engines at once.
+    pub fn with(model: impl Into<PathBuf>, most: usize) -> Ocr { Ocr { model: model.into(), most, bytes: Mutex::default(), free: Mutex::default() } }
     pub fn model(&self) -> &Path { &self.model }
     pub fn there(&self) -> bool { self.model.is_file() }
 
@@ -68,7 +71,7 @@ impl Ocr {
     /// Loads the engines, so the first tooltip doesn't wait for them.
     pub fn warm(&self) -> Result<(), String> {
         let made = std::thread::scope(|s| {
-            let all: Vec<_> = (0..workers(MOST)).map(|_| s.spawn(|| self.engine())).collect();
+            let all: Vec<_> = (0..self.workers(self.most)).map(|_| s.spawn(|| self.engine())).collect();
             all.into_iter().map(|t| t.join().unwrap()).collect::<Result<Vec<_>, _>>()
         })?;
         self.free.lock().unwrap().extend(made);
@@ -89,7 +92,7 @@ impl Ocr {
             Ok(read)
         };
         let mut all = std::thread::scope(|s| {
-            let others: Vec<_> = (1..workers(lines.len())).map(|_| s.spawn(work)).collect();
+            let others: Vec<_> = (1..self.workers(lines.len())).map(|_| s.spawn(work)).collect();
             let mut all = work()?;
             for o in others { all.extend(o.join().unwrap()?) }
             Ok::<_, String>(all)
@@ -104,9 +107,9 @@ impl Ocr {
         *self.bytes.lock().unwrap() = None;
     }
     pub fn loaded(&self) -> bool { !self.free.lock().unwrap().is_empty() }
-}
 
-fn workers(lines: usize) -> usize {
-    let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
-    lines.min(MOST).min((cores / 2).max(1))
+    fn workers(&self, lines: usize) -> usize {
+        let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
+        lines.min(self.most).min((cores / 2).max(1))
+    }
 }
