@@ -8,6 +8,7 @@ pub mod gems;
 pub mod history;
 pub mod imbue;
 pub mod lookup;
+pub mod market;
 pub mod poe2;
 pub mod search;
 pub(crate) mod shared;

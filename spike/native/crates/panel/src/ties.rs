@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use woke_net::nightmare::BossRuns;
+use woke_boss_runs::prefs::Prefs as BossRuns;
 
 /// Puts back what a click changed.
 pub type Undo = Rc<dyn Fn(&mut App)>;

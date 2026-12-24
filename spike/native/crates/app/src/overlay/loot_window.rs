@@ -7,6 +7,7 @@ use super::Overlay;
 use gpui::{prelude::FluentBuilder as _, *};
 use woke_filter_ui::Editor;
 use woke_panel::Edge;
+use woke_base::place::{self, Sides};
 use woke_price::frame::{Position, Screen, Start, floating};
 
 const FILE: &str = "loot-window.json";
@@ -18,20 +19,9 @@ pub(super) struct LootWindow { pub editor: Entity<Editor>, /** Clicked after the
 /// Minimized: where the bar is, and whether it was dragged there.
 #[derive(Clone, Copy)]
 pub(super) struct Small { at: Position, moved: bool }
-/// The edges a drag holds: -1 the left or top one, 1 the right or bottom one, 0 neither.
-#[derive(Clone, Copy, PartialEq, Debug)]
-pub(super) struct Sides { x: i8, y: i8 }
-
-/// Sized by those edges; the ones across stay where they are.
 fn stretched(saved: Position, s: Start, by: Sides, d: (f64, f64), least: (f64, f64), screen: Screen) -> Position {
-    let axis = |side: i8, from: f64, long: f64, d: f64, least: f64, screen: f64| {
-        let room = if side < 0 { from + long } else { screen - from };
-        let to = (long + d * f64::from(side)).max(least.min(room)).min(room).round();
-        (if side < 0 { from + long - to } else { from }, to)
-    };
-    let (left, w) = axis(by.x, s.left, s.width, d.0, least.0, screen.w);
-    let (top, h) = axis(by.y, s.top, s.height, d.1, least.1, screen.h);
-    Position { x: left / screen.w * 100., y: top / screen.h * 100., w: if by.x == 0 { saved.w } else { Some(w) }, h: if by.y == 0 { saved.h } else { Some(h) } }
+    let to = place::stretched(s, by, d, least, screen);
+    Position { x: to.left / screen.w * 100., y: to.top / screen.h * 100., w: if by.x == 0 { saved.w } else { Some(to.width) }, h: if by.y == 0 { saved.h } else { Some(to.height) } }
 }
 /// Where the bar goes: on the left end of the title, or the right one of a window wholly on the right half.
 fn shrunk(b: Start, bar: f64, screen: Screen) -> Position {
@@ -160,21 +150,10 @@ impl Overlay {
 
 #[cfg(test)]
 mod tests {
-    use super::{Position, Screen, Sides, Start, grown, shrunk, stretched};
+    use super::{Position, Screen, Start, grown, shrunk};
     const S: Screen = Screen { w: 2000., h: 1000. };
-    const LEAST: (f64, f64) = (760., 420.);
     const FROM: Start = Start { left: 500., top: 100., width: 1000., height: 800. };
 
-    #[test]
-    fn the_edge_across_stays() {
-        let of = |x, y, dx, dy| { let p = stretched(Position::default(), FROM, Sides { x, y }, (dx, dy), LEAST, S); (p.x * 20., p.y * 10., p.w, p.h) };
-        assert_eq!(of(-1, 0, -100., 50.), (400., 100., Some(1100.), None));
-        assert_eq!(of(0, -1, 9., 30.), (500., 130., None, Some(770.)));
-        assert_eq!(of(1, 1, 100., 9000.), (500., 100., Some(1100.), Some(900.)));
-        // The least size and the screen's edge stop it.
-        assert_eq!(of(-1, -1, 9000., 9000.), (740., 480., Some(760.), Some(420.)));
-        assert_eq!(of(-1, -1, -9000., -9000.), (0., 0., Some(1500.), Some(900.)));
-    }
     #[test]
     fn small_and_back() {
         // In pixels: a share of the screen isn't exact.

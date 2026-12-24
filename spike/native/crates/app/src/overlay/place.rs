@@ -1,6 +1,6 @@
 //! Where the window stands: beside the game's panel, or where the player
 //! dragged it, and what the first checks' tour keeps.
-use super::loot_window::Sides;
+use woke_base::place::Sides;
 use super::{Checked, Open, Overlay, Shown};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};

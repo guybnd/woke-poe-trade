@@ -4,6 +4,7 @@ pub mod file;
 pub mod links;
 pub mod node;
 pub mod num;
+pub mod place;
 pub mod pulse;
 pub mod text;
 pub mod time;
