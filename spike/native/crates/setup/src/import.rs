@@ -8,10 +8,12 @@
 //!
 //! Left behind on purpose: the pathofexile.com login. Today's app keeps it only
 //! in Chromium's own store (Cookies, Network, Local State), which is never
-//! opened here, and the copy starts signed out.
+//! opened here, and the copy starts signed out. Of the browser's files only
+//! `Local Storage/leveldb` is copied, for the page's looks (`storage`).
 use crate::files::{Fail, is_json, make_dir, now_ms, parse, read_text, rename, write_synced};
 use crate::game::{self, Game};
 use crate::prefs::AppPrefs;
+use crate::storage;
 use crate::store::is_config;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
@@ -30,6 +32,11 @@ const OTHER: &[&str] = &["apt-data/woke-new-filters.json", "apt-data/cv-ocr"];
 /// Each game's own; PoE 2's end in "-poe2".
 const PER_GAME: &[&str] = &["woke-market", "woke-sessions", "woke-deck-sessions", "woke-trades", "woke-offer-history", "woke-death-recap", "woke-personal"];
 const SHARED: &[&str] = &["woke-docs", "woke-character"];
+
+/// The page's looks and small state, for `Setup::page_script`.
+pub const LOOKS: &str = "apt-data/page-storage.json";
+/// This app's own that must not stay beside newly brought settings.
+const CLEAR: &[&str] = &["apt-data/config.backup.json", LOOKS];
 
 const LIST: &str = "import-running.json";
 
@@ -52,6 +59,10 @@ pub struct Brought {
     /// Files that couldn't be read just now, by their path in the old folder.
     /// The settings themselves are never among them.
     pub left: Vec<String>,
+    /// How many of the page's looks and small state came over.
+    pub looks: usize,
+    /// Why some or all of those are missing. Everything else is there.
+    pub looks_problem: Option<String>,
     /// Where this app's earlier files went, if it had any.
     pub kept_aside: Option<PathBuf>,
 }
@@ -219,13 +230,14 @@ pub fn run(from: &Path, kept: &Path) -> Result<Brought, String> {
     make_dir(kept).map_err(|e| e.said)?;
     apart(from, kept)?;
     finish(kept)?;
+    unfinished(kept);
 
     let time = now_ms();
     let staged = kept.join(format!("import-{time}"));
     let done = stage(from, &staged, &source).and_then(|out| {
         let aside = format!("before-import-{time}");
         // From here on a crash is finished, not undone.
-        let list = json!({ "staged": staged.file_name().and_then(|n| n.to_str()), "aside": aside, "items": tops(&staged)? });
+        let list = json!({ "staged": staged.file_name().and_then(|n| n.to_str()), "aside": aside, "items": tops(&staged)?, "clear": CLEAR });
         write_synced(&kept.join("import-list.tmp"), list.to_string().as_bytes()).and_then(|_| rename(&kept.join("import-list.tmp"), &kept.join(LIST))).map_err(|e| e.said)?;
         Ok((out, kept.join(aside)))
     });
@@ -243,7 +255,7 @@ pub fn run(from: &Path, kept: &Path) -> Result<Brought, String> {
 
 fn stage(from: &Path, staged: &Path, source: &Source) -> Result<Brought, String> {
     make_dir(staged).map_err(|e| e.said)?;
-    let mut copy = Copy { from, to: staged, out: Brought { files: 0, bytes: 0, left: vec![], kept_aside: None } };
+    let mut copy = Copy { from, to: staged, out: Brought { files: 0, bytes: 0, left: vec![], looks: 0, looks_problem: None, kept_aside: None } };
     copy.put(CONFIG, source.text.as_bytes())?;
 
     let prefs = match patient(|| read_text(&from.join(PREFS))) {
@@ -264,10 +276,28 @@ fn stage(from: &Path, staged: &Path, source: &Source) -> Result<Brought, String>
         copy.take(&format!("{at}-poe2"))?;
     }
     filters(&mut copy, &source.config)?;
+
+    let looks = storage::bring(from, &staged.join("storage-copy"));
+    copy.out.looks = looks.values.len();
+    copy.out.looks_problem = looks.problem;
+    if !looks.values.is_empty() {
+        copy.put(LOOKS, json!({ "at": now_ms(), "values": looks.values }).to_string().as_bytes())?;
+    }
     // The settings must be there as they were read.
     match read_text(&staged.join(CONFIG)) {
         Ok(t) if t == source.text => Ok(copy.out),
         _ => Err("The copy of the settings didn't read back the same.".into()),
+    }
+}
+
+/// Copies that a crash cut short before anything was moved: ours, and of no use.
+fn unfinished(kept: &Path) {
+    for e in std::fs::read_dir(kept).into_iter().flatten().flatten() {
+        let name = e.file_name();
+        let ours = name.to_str().and_then(|n| n.strip_prefix("import-")).is_some_and(|n| n.len() == 13 && n.bytes().all(|b| b.is_ascii_digit()));
+        if ours && e.file_type().is_ok_and(|t| t.is_dir()) {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
     }
 }
 
@@ -286,8 +316,6 @@ fn tops(staged: &Path) -> Result<Vec<String>, String> {
             out.push(name);
         }
     }
-    // An older copy of this app's own must not come back over the new settings.
-    out.push("apt-data/config.backup.json".into());
     out.sort();
     Ok(out)
 }
@@ -300,6 +328,8 @@ pub fn finish(kept: &Path) -> Result<(), String> {
         Err(e) if e.missing() => return Ok(()),
         r => r.map_err(|e| e.said)?,
     };
+    // woke-app.json is among them.
+    let _file = woke_prefs_lock::hold();
     let v = parse(&text).unwrap_or_default();
     // Names in this folder, never a path out of it.
     let inside = |v: &Value| v.as_str().filter(|n| !n.is_empty() && Path::new(n).components().all(|c| matches!(c, Component::Normal(_)))).map(str::to_string);
@@ -309,19 +339,23 @@ pub fn finish(kept: &Path) -> Result<(), String> {
     let (staged, aside) = (kept.join(staged), kept.join(aside));
     let there = |p: &Path| std::fs::symlink_metadata(p).is_ok();
     let shift = |from: &Path, to: &Path| patient(|| make_dir(to.parent().expect("a folder")).and_then(|_| rename(from, to))).map_err(|e| e.said);
-    for item in items.iter().filter_map(inside) {
+    let items: Vec<String> = items.iter().filter_map(inside).collect();
+    for item in v["clear"].as_array().into_iter().flatten().filter_map(inside).filter(|c| !items.contains(c)) {
+        let (now, old) = (kept.join(&item), aside.join(&item));
+        if there(&now) && !there(&old) {
+            shift(&now, &old)?;
+        }
+    }
+    for item in items {
         let (new, now, old) = (staged.join(&item), kept.join(&item), aside.join(&item));
-        // With the new one gone from the copy, it is in place already.
-        let is_backup = item == "apt-data/config.backup.json";
-        if !there(&new) && !is_backup {
+        // Gone from the copy, it is in place already.
+        if !there(&new) {
             continue;
         }
         if there(&now) && !there(&old) {
             shift(&now, &old)?;
         }
-        if there(&new) {
-            shift(&new, &now)?;
-        }
+        shift(&new, &now)?;
     }
     std::fs::remove_file(&list).map_err(|e| Fail::new(e, "unlink", Some(&list), None).said)?;
     // Only folders are left of it.

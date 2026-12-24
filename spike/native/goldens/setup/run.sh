@@ -10,4 +10,6 @@ cargo build -p woke-setup --example serve
 T=${CARGO_TARGET_DIR:-target}/debug/examples
 X=
 [ -f "$T/serve.exe" ] && X=.exe
+cargo build -p woke-setup --example looks
+node goldens/setup/storage.mjs "$T/looks$X" $O/storage
 node goldens/setup/compare.mjs $O/today.js "$T/serve$X" $O/work

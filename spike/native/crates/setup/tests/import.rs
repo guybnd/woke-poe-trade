@@ -120,6 +120,9 @@ fn everything_comes_over_and_nothing_changes_there() {
     let out = a.bring_over(&from.0).unwrap();
     assert_eq!(from.all(), before);
     assert_eq!((out.left, out.kept_aside), (vec![], None));
+    // This made-up storage isn't one, and that stops nothing.
+    assert_eq!((out.looks, out.looks_problem.as_deref()), (0, Some("Its list of files is damaged.")));
+    assert_eq!((a.page_script(), a.page_storage().len()), (None, 0));
 
     assert_eq!(kept.text("apt-data/config.json").unwrap(), text);
     for (name, _) in before.iter().filter(|(n, _)| n.starts_with("woke-") || n.contains("cv-ocr") || n.contains("new-filters")) {
@@ -243,14 +246,14 @@ fn a_crash_halfway_is_finished_at_the_next_start() {
         f.put("apt-data/config.backup.json", "{\"widgets\":[],\"mine\":2}");
         f.put("woke-docs/mine.json", "4");
     };
-    let items = ["apt-data/config.backup.json", "apt-data/config.json", "apt-data/woke-app.json", "loot/poe1", "loot/poe2", "woke-docs", "woke-market"];
+    let items = ["apt-data/config.json", "apt-data/woke-app.json", "loot/poe1", "loot/poe2", "woke-docs", "woke-market"];
     for steps in 0..=items.len() * 2 {
         let kept = Folder::new("crash-kept");
         old(&kept);
         // The staged copy and its list, as `run` leaves them before it moves anything.
         let staged = kept.0.join("import-1");
         copy(&whole.0, &staged);
-        kept.put("import-running.json", json!({ "staged": "import-1", "aside": "before-import-1", "items": items }).to_string());
+        kept.put("import-running.json", json!({ "staged": "import-1", "aside": "before-import-1", "items": items, "clear": ["apt-data/config.backup.json", "apt-data/page-storage.json"] }).to_string());
         let mut left = steps;
         for item in items {
             for (a, b) in [(kept.0.join(item), kept.0.join("before-import-1").join(item)), (staged.join(item), kept.0.join(item))] {
@@ -316,6 +319,8 @@ fn links_are_left_and_a_locked_file_is_named() {
 #[test]
 fn while_the_other_app_saves() {
     let (from, text) = player("busy");
+    // Nothing to wait for there: this is about the settings.
+    std::fs::remove_dir_all(from.0.join("Local Storage")).unwrap();
     let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let saver = {
         let (stop, file, text) = (stop.clone(), from.0.join("apt-data/config.json"), text.clone());
