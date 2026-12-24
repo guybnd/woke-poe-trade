@@ -651,7 +651,7 @@
    "proof": "Picture: the list, with the right unique marked by its art (`shots.json` says which).",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -699,7 +699,7 @@
    "proof": "Pictures: the same place and size after both; `front` true after Escape.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -715,7 +715,7 @@
    "proof": "Pictures: minimised it is its title bar alone and comes back as it was; the edge that was dragged moves and the one across stays; Reset size gives the first size at the same place; the size is kept over the restart.",
    "needs": "a build with 0f5ce7293",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -921,7 +921,7 @@
    "proof": "Log has no `loot filter:` error; the written filter in `<kept>/loot` has a newer time and moves the item whose price the made-up answer changed.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -983,7 +983,7 @@
    "proof": "`settings.json` steps up at the map and back at Undo; picture of the note. The game gets no keys (`got`).",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -999,7 +999,7 @@
    "proof": "Pictures: the card names the level and the rule for it.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1159,7 +1159,7 @@
    "proof": "It says to start today's app first; nothing is written; hashes unchanged.",
    "needs": "a build with 95f0f447d",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1557,7 +1557,7 @@
    "proof": "The page loads with the same settings; a change there shows in the app.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1685,7 +1685,7 @@
    "proof": "Sessions and the dock show each within a second; nothing is counted twice after the file shrank.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1701,7 +1701,7 @@
    "proof": "`js`: the map count and times equal what `crates/background` says for that file; still there after a restart.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1717,7 +1717,7 @@
    "proof": "`js` and the dock card: the offer moves on by itself; `got`: each line once; it is in the history after.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2228,7 +2228,7 @@
    "proof": "Log `hotkeys taken: Ctrl + Alt + J`; picture: the Toolkit icon says which key; neither after it's free.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2290,7 +2290,7 @@
    "proof": "Pictures: the warning on the Toolkit icon, then none.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2530,7 +2530,7 @@
    "proof": "Pictures; `pins.json` has the place; clicks on the see-through part reach the game (`got`).",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2625,7 +2625,7 @@
    "proof": "The named tool is open at the spot (`js` or picture); the icon is gone and stays gone after a restart.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2641,7 +2641,7 @@
    "proof": "Pictures: the welcome card and names once, not the second time; the search opens.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2656,7 +2656,7 @@
    "proof": "Picture: prices as you type; the search opens on that item. PoE 1 passed.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2671,7 +2671,7 @@
    "proof": "Picture: the answer line.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2687,7 +2687,7 @@
    "proof": "Pictures of dock, a tool and Settings follow; the same after the restart.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2702,7 +2702,7 @@
    "proof": "Picture: the icon is there in that map and gone in the next.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2718,7 +2718,7 @@
    "proof": "Pictures; `<kept>/loot/…/settings.json` has the level; Rebuild says what it did; the icon is there at once.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2809,7 +2809,7 @@
    "proof": "`js`: the mods are the ones in each picture's json.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2840,7 +2840,7 @@
    "proof": "Marks on the strategy's points, in line with the picture.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2856,7 +2856,7 @@
    "proof": "Pictures: tooltip with name and price; the right-click's menu; the rest of the screen still takes clicks (`got`).",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2872,7 +2872,7 @@
    "proof": "New marks within about a second; no new read in the log for the unchanged one.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2935,7 +2935,7 @@
    "proof": "Neither tab nor `native-log.txt` has the keys, the app's own Settings › Debug does; after the start Log keys is off.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
