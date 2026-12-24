@@ -1,5 +1,5 @@
 f8c9ea10975caf81482a198e6febc69f09939f2beb984530543dbb842b558109  overlay-window/prebuilds/linux-x64/electron-overlay-window.node
-9eb50f2b304c0d6846f869de252568ff5df714c2d940292c2374e4d527ce7ca1  overlay-window/prebuilds/win32-x64/electron-overlay-window.node
+828c982d828c92c9fa9afac55d29a31f419ad3d7e1eed542c7f1cc294f9e5e74  overlay-window/prebuilds/win32-x64/electron-overlay-window.node
 5c8de7f881b34dc31f872531a1eee1eabc79e10acd8fc91c026e10c5a8258c3f  overlay-window/source/LICENSE
 9e4594a78986c7f421edae8892a7e715356c5ca73a6d24f8bcd9a8b672fe5470  overlay-window/source/binding.gyp
 888fc3f4f88c93bbfd074d1019c81f237fb01d78caefe676579b21ddad41ca0c  overlay-window/source/src/lib/addon.c
