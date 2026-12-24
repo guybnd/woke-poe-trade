@@ -14,7 +14,7 @@ const at = '2026/12/24 10:00:00 500000000 cff94598'
 const whisper = (who: string, item: string, price: string) => `${at} [INFO Client 21088] @From ${who}: Hi, I would like to buy your ${item} listed for ${price} in Standard (stash tab "Sale"; position: left 1, top 1)`
 const zone1 = (id: string, level: number, name: string, seed = 7) => [`${at} [DEBUG Client 1] Generating level ${level} area "${id}" with seed ${seed}`, `${at} [INFO Client 1] : You have entered ${name}.`]
 const zone2 = (id: string, level: number, name: string, seed = 7) => [`${at} [DEBUG Client 1] Generating level ${level} area "${id}" with seed ${seed}`, `${at} [INFO Client 1] [SCENE] Set Source [${name}]`]
-const challenges = { wmType: 'woke-challenges', wmFlags: [], dockIcon: true, hotkey: null, url: '', lastSynced: Date.now(), summary: { done: 23, total: 40, next: [{ n: 24, name: 'Stacked Scarabs', have: 120, need: 300 }, { n: 25, name: 'Corrupted Crystals' }] } }
+const challenges = { wmType: 'woke-challenges', wmFlags: [], wmZorder: null, anchor: { pos: 'tl', x: 5, y: 5 }, dockIcon: true, hotkey: null, url: '', lastSynced: Date.now(), summary: { done: 23, total: 40, next: [{ n: 24, name: 'Stacked Scarabs', have: 120, need: 300 }, { n: 25, name: 'Corrupted Crystals' }] } }
 
 const SCENES: Array<{ name: string, game: 'poe1' | 'poe2', widgets?: any[], news?: boolean, big?: boolean, lines: string[] }> = [
   { name: 'home', game: 'poe1', widgets: [challenges], news: true, lines: [...home, whisper('Kaltenhalt', 'Tabula Rasa Simple Robe', '10 chaos'), whisper('Sunder', 'Goldrim Leather Cap', '2 divine')] },
