@@ -8,6 +8,8 @@ import { middle, part, start } from '../player.mjs'
 import { NotReached } from '../runner.mjs'
 import { sleep } from '../session.mjs'
 import { gameFolder, withFilter } from './loot-filter.mjs'
+import { leaveReads } from './net-worth.mjs'
+import { wants } from './windows.mjs'
 
 const O = 'overlay'
 /** An item of each game, by its file under testing/fixtures. */
@@ -24,6 +26,7 @@ const ITEMS = {
 }
 const UNIQUES = [["Berek's Grip", "Berek's Pass"], ['Andvarius', 'Perandus Seal']]
 const LEAGUE = ['Testleague', 'Forbidden Rites']
+const CRAFT = 'woke-craft', SEARCHES = 'woke-trade-searches', WORTH = 'woke-net-worth', SEARCH = 'woke-search', MARKET = 'woke-market-tracker'
 const inBox = ([x, y, w, h], [a, b]) => a >= x && a < x + w && b >= y && b < y + h
 
 /** The price check as a player has it: its words, boxes, tooltips and what it asked the trade site. */
@@ -221,6 +224,7 @@ const window = {
       const { p } = ctx
       await c.window(c.of('rare'))
       await c.list()
+      { const bar = p.place(O, 'bar'), last = p.place(O, 'listed-0'); finds.check('its last column is inside the window', bar && last && last[0] + last[2] <= bar[0] + bar[2], `${last} in ${bar}`) }
       await p.keep('list')
       for (const [what, name] of [['a listing', 'listing-0'], ['Keep only', 'bulk-only'], ['the coins', 'coins'], ['the count', 'count'], ['the round arrow', 'again'], ['Trade site', 'trade']]) await c.tells(what, name)
       const menu = async (what, name) => {
@@ -882,6 +886,7 @@ const own = {
     before: mine(ctx.game),
     change: c => {
       settings(c)
+      wants(c, WORTH)
       if (ctx.game === 2) return
       c.woke.disenchantVerdict = { ...c.woke.disenchantVerdict, on: true, line: 100 }
       c.widgets.push({ wmId: 91, wmType: 'woke-boss-runs', wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 10, y: 12 }, customPrices: { 'Decaying Fragment': 5000, 'Reality Fragment': 5000, 'Awakening Fragment': 5000 } })
@@ -1035,11 +1040,25 @@ const sync = {
     }, { app: true })
   ]
 }
-const CRAFT = 'woke-craft', SEARCHES = 'woke-trade-searches', WORTH = 'woke-net-worth', SEARCH = 'woke-search'
 const inTool = type => `(document.querySelector('#overlay-window > [data-wm-type="${type}"]')?.innerText ?? '')`
+/** Something Net worth has to show: the site signs nobody in here, and without it the window only asks for that. */
+const worth = (kept, game) => {
+  const league = LEAGUE[game - 1], now = Date.now()
+  const orb = { name: '', typeLine: 'Divine Orb', baseType: 'Divine Orb', frameType: 5, stack: 34, icon: '' }
+  if (game === 2) return put(path.join(kept, `woke-personal-poe2/sales/${league}.json`), { version: 1, league, readAt: now - 3600e3, sales: [{ id: 'a', at: now - 7200e3, ...orb, stack: 1, price: { amount: 90, currency: 'exalted' } }] })
+  leaveReads(kept, league)
+  const file = path.join(kept, `woke-personal/stash/${league}.json`), stash = JSON.parse(fs.readFileSync(file, 'utf8'))
+  stash.tabs[0].items = [orb]
+  put(file, stash)
+}
 const tools = {
   name: 'price-check-tools', page: true, start: 60000,
-  open: open(ctx => ({ page: true, before: kept => { signedIn(kept); fs.mkdirSync(gameFolder(kept, ctx.game), { recursive: true }) }, change: c => { settings(c); withFilter(c) } })),
+  open: open(ctx => ({
+    page: true,
+    before: kept => { signedIn(kept); worth(kept, ctx.game); fs.mkdirSync(gameFolder(kept, ctx.game), { recursive: true }) },
+    // Tools a player has had for a while: without them the check offers no bookmark and its menus no Watch.
+    change: c => { settings(c); withFilter(c); wants(c, SEARCHES, { entries: [], poe2: { entries: [] } }); wants(c, WORTH); wants(c, MARKET, { view: 'watchlist', period: '24h', minChaos: 5, typeFilter: '', watchlist: [] }) }
+  })),
   parts: [
     of('craft-button', 60, "Craft on a rare's window opens the Craft tool with that item in it.", null, async (c, finds, ctx) => {
       const { p } = ctx, base = ctx.game === 1 ? /two-stone ring/i : /gold ring/i
@@ -1048,7 +1067,7 @@ const tools = {
       await p.tap(O, 'craft')
       if (!finds.check('Craft opens', await p.wait(() => p.shows(CRAFT), 10000))) return
       finds.check('with the item in it', await p.wait(async () => base.test(await p.js(inTool(CRAFT))), 8000, 200), (await p.js(inTool(CRAFT)))?.slice(0, 200))
-      finds.check('the browser window is shown', p.said('opens the browser window, shown'))
+      finds.check('the browser window is shown', p.said('opens the browser window, shown') || p.said('the browser window comes back'))
       await p.keep('craft')
     }, { app: true }),
     of('save-search', 90, 'The bookmark saves the search under a name, and Trade searches has it.', null, async (c, finds, ctx, s) => {
@@ -1099,7 +1118,7 @@ const tools = {
       finds.check("of that unique", site && decodeURIComponent(site).replace(/[_+]/g, ' ').includes(UNIQUES[ctx.game - 1][0]), site)
       await p.keep('wiki')
     }, { app: true }),
-    of('ctrl-w', 90, "Ctrl + W shuts the price check, the filter's window and a tool, each alone, and the game gets no key.", null, async (c, finds, ctx) => {
+    of('ctrl-w', 90, "Ctrl + W shuts the price check and the filter's window, goes back to the game from a tool, and the game gets no key.", null, async (c, finds, ctx) => {
       const { p } = ctx
       const none = async what => { const got = await p.got(); finds.check(`${what}: the game got no Ctrl + W`, !got.includes('W'), got) }
       await c.window(c.of('rare'))
@@ -1121,9 +1140,12 @@ const tools = {
       await p.must(CRAFT, 'craft')
       await p.got()
       await p.key('Ctrl+W')
-      finds.check('it shuts the tool in use', await p.wait(async () => !await p.shows(CRAFT), 3000))
-      finds.check('and leaves the other', await p.shows(SEARCHES))
+      finds.check('from a tool it goes back to the game', await p.wait(() => p.front(), 3000))
+      finds.check('with no tool left over it', await p.wait(async () => !(await p.tools())?.length, 3000), (await p.tools())?.join(', '))
       await none('a tool')
+      await p.overlay(true)
+      finds.check('and both are there again with the overlay', await p.wait(async () => await p.shows(CRAFT) && await p.shows(SEARCHES), 3000), (await p.tools())?.join(', '))
+      await p.overlay(false)
     }, { app: true }),
     of('uniques-by-name/search', 60, "A unique picked in Ctrl + Space is checked, without an item copied.", null, async (c, finds, ctx) => {
       const { p } = ctx, name = ctx.game === 1 ? 'Headhunter' : 'Andvarius'
@@ -1133,8 +1155,11 @@ const tools = {
       if (!finds.check('it finds the unique', await p.wait(() => p.js(`!!document.querySelector('[data-item-actions]') && ${inTool(SEARCH)}.includes(${JSON.stringify(name)})`), 8000, 200))) return
       await p.keep('search')
       c.mark()
-      await p.press('[data-item-actions] button', SEARCH, 'Price check')
-      if (!finds.check('Price check opens the check', await p.at(O, 'close', 8000))) return
+      // A long card has its buttons below the fold: a player scrolls to them.
+      await p.js(`document.querySelector('[data-item-actions]').scrollIntoView({ block: 'center' }); 0`)
+      await sleep(300)
+      const on = await p.press('[data-item-actions] button', SEARCH, 'Price check')
+      if (!finds.check('Price check opens the check', await p.at(O, 'close', 8000), `pressed at ${on}: ${p.session.log.slice(c.from).filter(l => !/overlay where/.test(l)).slice(-6).join(' | ') || 'nothing in the log'}`)) return
       const q = await c.search()
       finds.check('of that unique', q?.query?.name === name, JSON.stringify(q?.query ?? null)?.slice(0, 200))
       finds.check('nothing went unread', !p.session.log.slice(c.from).some(l => /not priced:/.test(l)))
@@ -1146,12 +1171,15 @@ const tools = {
       if (!p.place(O, 'bulk-each-0')) await p.tap(O, 'search')
       const at = await p.wait(() => c.names(/^bulk-whisper-/)[0], 8000)
       if (!finds.check('a bulk listing has Whisper', at)) return
+      // Pinned, or it goes away as the game comes to the front.
+      await p.key('Ctrl+P')
       await p.got()
       await p.tap(O, at)
       let got = ''
-      await p.wait(async () => { got += ` ${await p.got()}`; return /paste.*Enter/.test(got) }, 4000, 200)
-      finds.check('the game got Enter, the whisper, Enter', /^\s*(click )?Enter .*paste\[@SellerChar Hi, .*a made-up whisper\] Enter\s*$/.test(got), got)
-      finds.check('it says so', await p.wait(() => p.said('Whispered') || c.word(/^Whispered /), 1500))
+      await p.wait(async () => { got += ` ${await p.got()}`; return /paste.*Esc/.test(got) }, 4000, 200)
+      // After it, as today: the chat opened once more brings back the line before.
+      finds.check('the game got Enter, the whisper, Enter, and its last chat back', /^\s*(click )?Enter .*paste\[@SellerChar Hi, .*a made-up whisper\] Enter\s+Enter Up Up Esc\s*$/.test(got), got)
+      finds.check('it says so', await p.wait(() => c.word(/^Whispered /), 1500), c.word(/^Seller$/)?.[0])
       await p.keep('whispered')
       // Again, and another program comes to the front right after the click.
       await sleep(1500)
@@ -1172,8 +1200,14 @@ const tools = {
     }, { app: true }),
     of('filter-step-on-uniques', 60, "A unique's check shows the filter's step for it, and resting on it says why.", null, async (c, finds, ctx) => {
       const { p } = ctx
+      // A filter nobody ever opened has no step to show.
+      await p.key('Alt+Shift+F')
+      if (!await p.at(O, 'loot-filter', 8000)) throw new NotReached("the filter's window didn't open")
+      await c.quiet()
+      await p.key('Ctrl+W')
+      await p.gone(O, 'loot-filter')
       await c.window('items/unique-bubonic-trail.txt')
-      if (!finds.check('the step is there', await p.at(O, 'filter-tier', 8000), c.names(/tier/).join(' '))) return
+      if (!finds.check('the step is there', await p.at(O, 'filter-tier', 8000), c.names(/tier$|^filter/).join(' '))) return
       await c.tells('the step', 'filter-tier', /Loot filter: \S/)
       await p.keep('step')
     }, { games: [1], app: true }),
