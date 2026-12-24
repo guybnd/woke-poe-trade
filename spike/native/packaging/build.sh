@@ -7,7 +7,7 @@
 #
 # --bin has woke-app.exe, woke-start.exe and any DLL they need; --app takes
 # another program for the app. Without it, the app must know today's What's new
-# lines (crates/dock/data), or there is no release. Needs makensis, python3 and woke-pack ($PACK, or `cargo run`).
+# lines (crates/dock/data), or there is no release. Needs makensis, node and woke-pack ($PACK, or `cargo run`).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 before= page= assets= data= app=
@@ -15,7 +15,9 @@ while [ $# -gt 0 ]; do
   case $1 in --who|--version|--before|--bin|--out|--app|--page|--assets|--data) declare "${1#--}=$2"; shift 2 ;; *) echo "what is $1?" >&2; exit 2 ;; esac
 done
 : "${who:?--who}" "${version:?--version}" "${bin:?--bin}" "${out:?--out}"
-get() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))[sys.argv[2]])' "$who" "$1"; }
+# makensis for Windows takes Windows' paths only, in a -D too.
+win() { if command -v cygpath > /dev/null; then cygpath -w "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; else echo "$1"; fi; }
+get() { node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]])' "$who" "$1"; }
 work=$(mktemp -d "${out%/}.XXXX"); trap 'rm -rf "$work"' EXIT
 mkdir -p "$out" "$work/app" "$work/setup"
 # The test app is only ever built to stay in folders of its own (crates/made-up), and a release never is.
@@ -29,14 +31,12 @@ done
 # the app: neither the files nor the program may be older than the renderer's.
 if [ -z "$app" ]; then
   (cd "$here/../../../renderer" && WOKE_CHECK=1 node node_modules/vitest/vitest.mjs run --config ../spike/native/goldens/dock/dock.config.mts)
-  python3 -I - "$bin/woke-app.exe" "$here"/../crates/dock/data/poe[12].json <<'PY'
-import sys
-app = open(sys.argv[1], 'rb').read()
-for name in sys.argv[2:]:
-    text = open(name, 'rb').read().replace(b'\r\n', b'\n')
-    if text not in app and text.replace(b'\n', b'\r\n') not in app:
-        sys.exit(f'{sys.argv[1]} was built before {name} changed: build it again')
-PY
+  node -e '
+const fs = require("fs"), [exe, ...files] = process.argv.slice(1), app = fs.readFileSync(exe)
+for (const f of files) {
+  const text = fs.readFileSync(f, "latin1").replaceAll("\r\n", "\n")
+  if (![text, text.replaceAll("\n", "\r\n")].some(t => app.includes(Buffer.from(t, "latin1")))) { console.error(`${exe} was built before ${f} changed: build it again`); process.exit(1) }
+}' "$bin/woke-app.exe" "$here"/../crates/dock/data/poe[12].json
 fi
 
 cp "${app:-$bin/woke-app.exe}" "$work/app/woke-app.exe"
@@ -63,5 +63,5 @@ cp "$out/native.json" "$out/woke-$version.pack" "$bin/woke-start.exe" "$work/set
 cp "$who" "$work/setup/install.json"
 name=$(get name)
 "${MAKENSIS:-makensis}" -V2 -NOCD -DNAME="$name" -DFOLDER="$(get folder)" -DDATA="$(get data)" -DPUBLISHER="$(get publisher)" -DVERSION="$version" \
-  -DFROM="$work/setup" -DICON="$here/../../../main/build/icons/icon.ico" -DOUT="$out/${name// /-}-$version-setup.exe" "$here/setup.nsi"
+  -DFROM="$(win "$work/setup")" -DICON="$(win "$here/../../../main/build/icons/icon.ico")" -DOUT="$(win "$out/${name// /-}-$version-setup.exe")" "$(win "$here/setup.nsi")"
 ls -l "$out"

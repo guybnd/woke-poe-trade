@@ -122,6 +122,10 @@ Microsoft signed it, and runs it for this user. The app can ask again:
   everything away again (a second copy of it does when it is stopped), and writes
   `out/test/<when>/summary.md` and `results.json`. What it couldn't do is "not run".
   With `WOKE_NO_WINDOW=1` the test build runs without what it draws, for Wine.
+- `packaging/folder.sh build <out>` makes that whole folder from a checkout, on Windows
+  in Git Bash or on Linux: only the locked test build, and it stops at any program that
+  isn't. `check` says what is missing first, `look <folder>` compares a finished one with
+  `packaging/like.json` (`like.mjs`; make that again when the app's files change).
 - By hand with the real app: `packaging/build.sh`, and `packaging/serve.py` as the release page.
 
 ## After the merge

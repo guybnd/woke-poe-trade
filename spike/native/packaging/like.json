@@ -1,0 +1,339 @@
+{
+ "files": [
+  "build.txt",
+  "check.ps1",
+  "real/1.0.10/Woke-Native-Test-1.0.10-setup.exe",
+  "real/1.0.10/native.json",
+  "real/1.0.10/woke-1.0.10.pack",
+  "real/1.0.11/Woke-Native-Test-1.0.11-setup.exe",
+  "real/1.0.11/native.json",
+  "real/1.0.11/woke-1.0.11.pack",
+  "small/1.0.0/Woke-Native-Test-1.0.0-setup.exe",
+  "small/1.0.0/native.json",
+  "small/1.0.0/woke-1.0.0.pack",
+  "small/1.0.1/Woke-Native-Test-1.0.1-setup.exe",
+  "small/1.0.1/native.json",
+  "small/1.0.1/woke-1.0.1.pack",
+  "small/1.0.2/Woke-Native-Test-1.0.2-setup.exe",
+  "small/1.0.2/native.json",
+  "small/1.0.2/woke-1.0.2.pack",
+  "small/1.0.3/Woke-Native-Test-1.0.3-setup.exe",
+  "small/1.0.3/native.json",
+  "small/1.0.3/woke-1.0.3.pack",
+  "small/test.json",
+  "small/try-all.exe",
+  "small/updates-test.exe",
+  "test-installer.exe",
+  "test.json"
+ ],
+ "versions": {
+  "small/1.0.0": {
+   "before": null,
+   "files": 9,
+   "parts": {
+    "assets/same.bin": {
+     "files": 1,
+     "sum": "5ae91675d7d5af78"
+    },
+    "page/1.bin": {
+     "files": 1,
+     "sum": "00f18cabaed8d697"
+    },
+    "page/2.bin": {
+     "files": 1,
+     "sum": "828ad9272721fc6b"
+    },
+    "page/3.bin": {
+     "files": 1,
+     "sum": "6651120b73fd0525"
+    },
+    "page/4.bin": {
+     "files": 1,
+     "sum": "a73ec3c469772d33"
+    },
+    "page/5.bin": {
+     "files": 1,
+     "sum": "0ceedf53c56463b0"
+    },
+    "page/6.bin": {
+     "files": 1,
+     "sum": "c0f5593e43f7bded"
+    },
+    "woke-app.exe": {
+     "files": 1,
+     "sum": "801455d218bf2406"
+    },
+    "woke-start.exe": {
+     "files": 1,
+     "sum": "4359b298d992d980"
+    }
+   }
+  },
+  "small/1.0.1": {
+   "before": "1.0.0",
+   "files": 9,
+   "parts": {
+    "assets/same.bin": {
+     "files": 1,
+     "sum": "5ae91675d7d5af78"
+    },
+    "page/1.bin": {
+     "files": 1,
+     "sum": "eba44a9ea99540cc"
+    },
+    "page/2.bin": {
+     "files": 1,
+     "sum": "cdc3bfb708ecd6b2"
+    },
+    "page/3.bin": {
+     "files": 1,
+     "sum": "f26ea8ea36505913"
+    },
+    "page/4.bin": {
+     "files": 1,
+     "sum": "9ce5ae76f5df7380"
+    },
+    "page/5.bin": {
+     "files": 1,
+     "sum": "ea51688a2da47d26"
+    },
+    "page/6.bin": {
+     "files": 1,
+     "sum": "108bc7c44b9920a9"
+    },
+    "woke-app.exe": {
+     "files": 1,
+     "sum": "801455d218bf2406"
+    },
+    "woke-start.exe": {
+     "files": 1,
+     "sum": "d0f9d8d1044ce5a3"
+    }
+   }
+  },
+  "small/1.0.2": {
+   "before": "1.0.1",
+   "files": 9,
+   "parts": {
+    "assets/same.bin": {
+     "files": 1,
+     "sum": "5ae91675d7d5af78"
+    },
+    "page/1.bin": {
+     "files": 1,
+     "sum": "955559b91f7dd441"
+    },
+    "page/2.bin": {
+     "files": 1,
+     "sum": "8b1f8fbe2cc3a598"
+    },
+    "page/3.bin": {
+     "files": 1,
+     "sum": "59f7e960a7e70d42"
+    },
+    "page/4.bin": {
+     "files": 1,
+     "sum": "f757d237780c6762"
+    },
+    "page/5.bin": {
+     "files": 1,
+     "sum": "7f2092c2f2981cd2"
+    },
+    "page/6.bin": {
+     "files": 1,
+     "sum": "34b7f9f031413f85"
+    },
+    "woke-app.exe": {
+     "files": 1,
+     "sum": "801455d218bf2406"
+    },
+    "woke-start.exe": {
+     "files": 1,
+     "sum": "93ff33d96fe75628"
+    }
+   }
+  },
+  "small/1.0.3": {
+   "before": "1.0.2",
+   "files": 9,
+   "parts": {
+    "assets/same.bin": {
+     "files": 1,
+     "sum": "5ae91675d7d5af78"
+    },
+    "page/1.bin": {
+     "files": 1,
+     "sum": "6211bfedc3ddcbe0"
+    },
+    "page/2.bin": {
+     "files": 1,
+     "sum": "02b8f02e3d69a35b"
+    },
+    "page/3.bin": {
+     "files": 1,
+     "sum": "f9fb020cbf5946b3"
+    },
+    "page/4.bin": {
+     "files": 1,
+     "sum": "50a0c162bca50241"
+    },
+    "page/5.bin": {
+     "files": 1,
+     "sum": "35411cc8c4f1d1b3"
+    },
+    "page/6.bin": {
+     "files": 1,
+     "sum": "54f73746db545c4a"
+    },
+    "woke-app.exe": {
+     "files": 1,
+     "sum": "801455d218bf2406"
+    },
+    "woke-start.exe": {
+     "files": 1,
+     "sum": "eb0ce497fed96dd8"
+    }
+   }
+  },
+  "real/1.0.10": {
+   "before": "1.0.9",
+   "files": 5872,
+   "parts": {
+    "THIRD_PARTY_NOTICES.txt": {
+     "files": 1,
+     "sum": "f75f13d8452a1f59"
+    },
+    "assets/fonts": {
+     "files": 10,
+     "sum": "f63dde30d8fe402f"
+    },
+    "assets/images": {
+     "files": 1964,
+     "sum": "c85cb57c06d67048"
+    },
+    "page/THIRD_PARTY_NOTICES.txt": {
+     "files": 1,
+     "sum": "466b184ee3138ad2"
+    },
+    "page/assets": {
+     "files": 730,
+     "sum": "f94ce741a8d53f6a"
+    },
+    "page/data": {
+     "files": 82,
+     "sum": "8ec1b6fc9f7c773b"
+    },
+    "page/icon.ico": {
+     "files": 1,
+     "sum": "a3fa97a2d6f1d706"
+    },
+    "page/icon.png": {
+     "files": 1,
+     "sum": "1e37bb56860d5c79"
+    },
+    "page/images": {
+     "files": 2356,
+     "sum": "e889044454bdc781"
+    },
+    "page/index.html": {
+     "files": 1,
+     "sum": "ab1e933a94251679"
+    },
+    "page/sounds": {
+     "files": 36,
+     "sum": "273b8e9c7b1c9882"
+    },
+    "page/spare-tree": {
+     "files": 12,
+     "sum": "c0de27a639b5f2a5"
+    },
+    "public/data": {
+     "files": 82,
+     "sum": "e97bde8c111c49ee"
+    },
+    "public/images": {
+     "files": 593,
+     "sum": "a06589195213f137"
+    },
+    "woke-app.exe": {
+     "files": 1,
+     "sum": "cc08a44e507c06ee"
+    },
+    "woke-start.exe": {
+     "files": 1,
+     "sum": "268516d64ed5436b"
+    }
+   }
+  },
+  "real/1.0.11": {
+   "before": "1.0.10",
+   "files": 5872,
+   "parts": {
+    "THIRD_PARTY_NOTICES.txt": {
+     "files": 1,
+     "sum": "f75f13d8452a1f59"
+    },
+    "assets/fonts": {
+     "files": 10,
+     "sum": "f63dde30d8fe402f"
+    },
+    "assets/images": {
+     "files": 1964,
+     "sum": "c85cb57c06d67048"
+    },
+    "page/THIRD_PARTY_NOTICES.txt": {
+     "files": 1,
+     "sum": "466b184ee3138ad2"
+    },
+    "page/assets": {
+     "files": 730,
+     "sum": "f94ce741a8d53f6a"
+    },
+    "page/data": {
+     "files": 82,
+     "sum": "8ec1b6fc9f7c773b"
+    },
+    "page/icon.ico": {
+     "files": 1,
+     "sum": "a3fa97a2d6f1d706"
+    },
+    "page/icon.png": {
+     "files": 1,
+     "sum": "1e37bb56860d5c79"
+    },
+    "page/images": {
+     "files": 2356,
+     "sum": "e889044454bdc781"
+    },
+    "page/index.html": {
+     "files": 1,
+     "sum": "ab1e933a94251679"
+    },
+    "page/sounds": {
+     "files": 36,
+     "sum": "273b8e9c7b1c9882"
+    },
+    "page/spare-tree": {
+     "files": 12,
+     "sum": "c0de27a639b5f2a5"
+    },
+    "public/data": {
+     "files": 82,
+     "sum": "e97bde8c111c49ee"
+    },
+    "public/images": {
+     "files": 593,
+     "sum": "a06589195213f137"
+    },
+    "woke-app.exe": {
+     "files": 1,
+     "sum": "909adf6c38bfbb1b"
+    },
+    "woke-start.exe": {
+     "files": 1,
+     "sum": "268516d64ed5436b"
+    }
+   }
+  }
+ }
+}
