@@ -53,7 +53,7 @@ const TOUR: [(&str, &str); 3] = [
     ("Its step", "Press 1 to 5 to set how loud it is, 0 to hide it. The first button gives it back to its price."),
     ("Ctrl+Z", "Ctrl + Z undoes the last change."),
 ];
-const SEEN: &str = "hint-loot-filter-altf";
+const SEEN: &str = "hint-loot-filter-altf-tour";
 
 pub struct ItemCard {
     p: PageCx,

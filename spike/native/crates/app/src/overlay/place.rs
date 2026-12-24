@@ -6,7 +6,8 @@ use crate::platform::{self, Cmd, Rect};
 use gpui::{Context, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, canvas, point, px, size, prelude::*};
 use serde::{Serialize, de::DeserializeOwned};
 use woke_panel::Edge;
-use woke_price::frame::{DRAG_FROM, Floating, Position, Screen, Start, clamp_drag, floating, moved, resized};
+use woke_ui::tips;
+use woke_price::frame::{Hints, DRAG_FROM, Floating, Position, Screen, Start, clamp_drag, floating, moved, resized};
 
 /// The mouse is down on the title bar or an edge.
 pub(super) struct Drag { pub edge: Edge, pub from: Point<Pixels>, pub start: Start, pub saved: Position, pub moving: bool, /** The loot filter's window, not the check's. */ pub loot: bool }
@@ -23,6 +24,8 @@ pub(super) fn save<T: Serialize>(name: &str, what: &T) {
 /// What the window's frame takes of its width.
 const SIDES: f64 = 22.;
 const FILE: &str = "window.json";
+/// As today's app calls it (tour-steps.ts).
+const TOUR: &str = "price-check-tour";
 pub(super) fn saved_place() -> Option<Position> { load::<Option<Position>>(FILE).flatten() }
 
 impl Overlay {
@@ -133,14 +136,17 @@ impl Overlay {
     /// One more check in the window. True: the tour shows on it.
     pub(super) fn count_check(&mut self) -> bool {
         if self.offline { return false }
-        self.hints.checks = self.hints.checks.saturating_add(1);
-        let tour = self.hints.may_tour();
-        if tour { self.hints.shows += 1 }
-        save("tour.json", &self.hints);
-        tour
+        let hints = |checks| Hints { checks, shows: tips::shows(TOUR) as u32, done: tips::gone(TOUR) };
+        // Once it can't come any more there's nothing to count for.
+        if !hints(u32::MAX).may_tour() { return false }
+        hints(tips::count_check() as u32).may_tour() && tips::take(TOUR, u64::MAX)
     }
     pub(super) fn tour_over(&mut self) {
-        self.hints.done = true;
-        save("tour.json", &self.hints);
+        tips::retire(TOUR);
+    }
+    /// The tips as the settings have them now. True: something was noted that is to be saved.
+    pub(super) fn keep_tips(&self) -> bool {
+        let value = &mut self.settings.borrow_mut().value;
+        tips::keep(value.get_mut("woke").unwrap_or(&mut serde_json::Value::Null))
     }
 }

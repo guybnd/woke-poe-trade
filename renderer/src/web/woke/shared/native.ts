@@ -13,6 +13,10 @@ export function drawnNatively (part: 'big-hit' | 'notices' | 'scan-marks' | 'tre
 export function tellOpened (id: number, kind: string): void {
   (window as { wokeTell?: (what: object) => void }).wokeTell?.({ opened: { id, kind } })
 }
+/** A box to pick a file opens: with the game in front, the app says how to come back. */
+export function tellFilePick (): void {
+  (window as { wokeTell?: (what: object) => void }).wokeTell?.({ pickedFile: true })
+}
 // What's new's Show me on a window the native app draws: the app opens it on
 // the spot. False: the page's own window does.
 export function showMeNatively (wmType: string, spot?: string): boolean {

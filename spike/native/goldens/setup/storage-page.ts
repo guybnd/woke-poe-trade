@@ -56,6 +56,8 @@ Object.assign(window, {
       // Set as strings by windows too big to load here.
       localStorage.setItem('woke.settings.size', '{"w":900,"h":700}')
       localStorage.setItem('woke-loot-all-open', '0')
+      // PoE 2's own days of prices, as background/poe2/ninja.ts keeps them.
+      if (two) localStorage.setItem('woke.poe2.priceDays.Märkte \u{1f600}', '{"days":["2025-12-23","2025-12-24"],"prices":{"Made up":[1.5,null]}}')
       // Never to be brought over.
       localStorage.setItem('woke.panel-heights', '{"a":1}')
       localStorage.setItem('woke.lastLeaguePrices', '{"MADE-UP-OTHER":1}')

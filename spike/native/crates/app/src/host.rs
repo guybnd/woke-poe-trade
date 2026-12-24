@@ -39,6 +39,10 @@ pub enum Word {
     OpenSetup,
     OpenFolder,
     ResetKey,
+    /// Start again, and take over today's settings once more.
+    TakeOver,
+    /// A tip was shown or closed (ui/src/tips.rs).
+    Tips,
     /// The page's look settings, by name.
     Look(Value),
     /// The app's own switches changed (woke-app.json).
@@ -212,6 +216,7 @@ impl Host {
     /// calls of every window are counted together.
     pub fn play(&self, game: Game, client: Option<Client>) {
         updates::playing(game == Game::Poe2);
+        crate::faults::playing(game == Game::Poe2);
         let sight = {
             let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
             let (mouths, tell) = (self.mouths.clone(), self.tell.clone());
@@ -363,14 +368,17 @@ impl Host {
     }
 }
 
-/// The first start: everything today's app saved on this PC is copied over.
-/// Its own folder is only read. Before anything here has read its settings.
+/// The first start: everything today's app saved on this PC is copied over, or
+/// once more when you asked for it. Its own folder is only read. Before
+/// anything here has read its settings.
 fn today(setup: &Setup, tell: &UnboundedSender<Word>) {
-    if paths::kept().join("apt-data").exists() { return }
-    let Some(from) = woke_setup::windows::todays_folder().filter(|d| d.join("apt-data").join("config.json").is_file()) else { return };
-    let said = match setup.bring_over(&from) {
-        Ok(_) => "Took over the settings of the app you had.".to_string(),
-        Err(e) => format!("Couldn't take over the settings of the app you had: {e}"),
-    };
+    use woke_net::prices::poe2::DaysStore;
+    let kept = paths::kept();
+    let Some((said, over)) = woke_setup::takeover::at_start(setup, &kept, woke_setup::windows::source) else { return };
+    if over {
+        // The price check keeps PoE 2's days of prices in files of its own.
+        let all = setup.page_storage();
+        DaysStore(&kept).take_over(all.iter().filter_map(|(k, v)| Some((k.strip_prefix(woke_setup::storage::DAYS)?, v.as_str()?))));
+    }
     let _ = tell.unbounded_send(Word::Log(said));
 }

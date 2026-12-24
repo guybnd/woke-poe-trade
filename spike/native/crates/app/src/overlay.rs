@@ -59,7 +59,7 @@ use woke_panel::ninja::{About, InstantCard, NinjaEvent, Span, instant_area, inst
 use woke_core::parser::meta::ItemCategory;
 use woke_net::trade::leagues::Leagues;
 use woke_panel::{Edge, Escape, Kit, Market, Odd, Panel, PanelEvent, SignIn, Sources, UNSUPPORTED, View, is_retired};
-use woke_price::frame::{Hints, Position};
+use woke_price::frame::Position;
 use woke_ui::look;
 use woke_ui::theme::*;
 use woke_panel::related::{CARD_GAP, Folds, SIDE_COLUMN, SIDE_WIDTH, Side, SideEvent};
@@ -235,7 +235,6 @@ pub struct Overlay {
     leagues_seen: Vec<String>,
     asking: bool,
     reading: Option<Task<()>>,
-    hints: Hints,
     pub(crate) settings: Shared,
     /// Who keeps the settings, and what the browser's pages call.
     host: Arc<Host>,
@@ -422,6 +421,7 @@ impl Overlay {
     }
     /// The hotkeys and what else the game side needs, from the settings as they are now.
     fn apply_settings(&mut self, cx: &mut Context<Self>) {
+        if self.keep_tips() { self.save_settings() }
         self.apply_prefs(cx);
         self.follow_unit(cx);
         self.apply_choices(cx);
@@ -521,6 +521,7 @@ impl Overlay {
                 let Some(info) = found else { return self.say(format!("not priced: {name}")) };
                 self.check_named(&info, at, window, cx);
             }
+            Said::PickedFile => self.notices.left_open.pick(),
             Said::Look(all) => self.looks(all, cx),
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),
@@ -581,6 +582,8 @@ impl Overlay {
                 self.tools.read(cx).told();
                 crate::tray::say("Overlay key reset", &format!("Press {} in game to open the overlay.", crate::tray::FIRST_KEY));
             }
+            Word::TakeOver => { woke_setup::takeover::ask(&paths::kept()); self.end(true, cx) }
+            Word::Tips => if self.keep_tips() { self.save_settings(); self.tools.read(cx).told() },
             Word::Look(all) => self.looks(&all, cx),
             Word::Prefs => self.apply_prefs(cx),
             Word::Reader(on) => if std::mem::replace(&mut self.settings.borrow_mut().reader, on) != on {
@@ -1609,6 +1612,8 @@ pub fn run(args: &[String]) {
         let (tx, mut heard) = mpsc::unbounded();
         let (word, mut words) = mpsc::unbounded();
         if !test { crate::tray::start(word.clone()) }
+        let tips = word.clone();
+        woke_ui::tips::heard_by(move || { let _ = tips.unbounded_send(Word::Tips); });
         let host = Host::new(word.clone(), !test);
         if !test { crate::admin::start(host.setup.clone(), word) }
         looks::first(|| host.setup.page_storage(), cx);
@@ -1657,7 +1662,6 @@ pub fn run(args: &[String]) {
                 leagues_seen: vec![],
                 asking: false,
                 reading: None,
-                hints: place::load("tour.json").unwrap_or_default(),
                 settings,
                 trial: !set.is_empty(),
                 noted: Instant::now(),

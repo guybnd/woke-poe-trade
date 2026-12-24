@@ -11,6 +11,7 @@ mod pages;
 pub mod prefs;
 pub mod storage;
 pub mod store;
+pub mod takeover;
 #[cfg(windows)]
 pub mod windows;
 
@@ -375,7 +376,14 @@ impl Setup {
     /// JavaScript that puts them into a page's own storage the first time. Run
     /// it before the page's own code, in every window that shares the storage.
     pub fn page_script(&self) -> Option<String> {
-        storage::script(&self.page_file())
+        let mut file = self.page_file();
+        // Days of prices are of no use later, and too long to hand to each page for good.
+        if file["at"].as_i64().is_some_and(|at| at < files::now_ms() as i64 - storage::DAYS_LAST)
+            && let Some(v) = file["values"].as_object_mut()
+        {
+            v.retain(|k, _| !k.starts_with(storage::DAYS));
+        }
+        storage::script(&file)
     }
     fn page_file(&self) -> Value {
         files::read_text(&self.kept.join(import::LOOKS)).ok().and_then(|t| files::parse(&t)).unwrap_or_default()
