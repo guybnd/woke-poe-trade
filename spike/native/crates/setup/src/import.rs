@@ -200,7 +200,7 @@ pub(crate) fn is_filter_field(name: &str) -> bool {
 /// The loot filter's settings of one game, which this app keeps in files of its
 /// own. The tool's window holds one game's at the top and the other's under
 /// `byGame` (shared/swap-game-fields.ts). None: never used in that game.
-fn filter_of(config: &Value, game: Game) -> Option<Value> {
+pub(crate) fn filter_of(config: &Value, game: Game) -> Option<Value> {
     let w = config["widgets"].as_array()?.iter().find(|w| w["wmType"] == "woke-loot-filter")?;
     let top = w["fieldsGame"].as_str().and_then(game::of_id).unwrap_or(Game::Poe1);
     let own = if top == game { w } else { &w["byGame"][game::id(game)] };

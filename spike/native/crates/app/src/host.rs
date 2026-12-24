@@ -538,12 +538,21 @@ fn today(setup: &Setup, tell: &UnboundedSender<Word>) {
     // What a build from before the settings pages had set, also after a start that was cut short.
     woke_setup::catch_up::older(&kept);
     let note = || if let Some(n) = woke_setup::catch_up::note(&kept) { let _ = tell.unbounded_send(Word::Log(format!("{} {}", n.short, n.long.replace('\n', " ")))); };
+    // A filter from before today's could come over, or with a new player's settings gone wrong.
+    let filters = || {
+        let tables = |g| woke_loot::GameTables::load(paths::data().parent()?, g).ok();
+        for said in woke_setup::filter_again::once(&kept, woke_setup::windows::source, tables) { let _ = tell.unbounded_send(Word::Log(said)); }
+    };
     let Some((said, over)) = first else {
         // Used before it could take everything over: once, what is missing here.
-        let Some(added) = woke_setup::catch_up::once(&kept, woke_setup::windows::source) else { return };
+        let Some(added) = woke_setup::catch_up::once(&kept, woke_setup::windows::source) else {
+            filters();
+            return;
+        };
         let leagues = days(&added.days);
         let left = if added.left.is_empty() { String::new() } else { format!("; couldn't read or write now: {}", added.left.join(", ")) };
         let _ = tell.unbounded_send(Word::Log(format!("Added from the app you had: {} files, {} entries, {leagues} leagues' daily prices{left}", added.files, added.entries)));
+        filters();
         note();
         return;
     };
@@ -552,5 +561,6 @@ fn today(setup: &Setup, tell: &UnboundedSender<Word>) {
         woke_setup::catch_up::done(&kept);
     }
     let _ = tell.unbounded_send(Word::Log(said));
+    filters();
     note();
 }
