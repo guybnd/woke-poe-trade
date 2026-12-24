@@ -41,12 +41,12 @@ impl Panel {
         self.tip_line = TipLine::Off;
         tips::retire(MOD_KEYS);
     }
-    /// Ctrl + click a mod, Alt + click, right-click. Counted once for each window opened.
+    /// Ctrl + click a mod, Alt + click, right-click. Counted once each time the overlay opens.
     pub(crate) fn tip_line(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let rows: Vec<&FilterOrGroup> = self.layout.lines.iter().filter_map(|l| match l { Line::Row { at, .. } => self.stats().get(*at), _ => None }).collect();
-        if rows.len() < 2 || self.tour.is_up() || self.market.is_none() { return None }
+        if rows.len() < 2 || self.tour.is_up() || self.market.is_none() || !tips::may_show() { return None }
         let excludable = rows.iter().any(|r| matches!(r, FilterOrGroup::Row(f) if can_exclude(f)));
-        if self.tip_line == TipLine::Unasked { self.tip_line = if tips::take(MOD_KEYS, 3) { TipLine::On } else { TipLine::Off } }
+        if self.tip_line == TipLine::Unasked { self.tip_line = if tips::line(MOD_KEYS, 3) { TipLine::On } else { TipLine::Off } }
         if self.tip_line == TipLine::Off { return None }
         let keys = |keys: &[&'static str]| div().flex().gap(px(3.)).mx(px(1.)).children(keys.iter().map(|k| key_cap(*k)).collect::<Vec<_>>()).into_any_element();
         let mut line = vec![keys(&["Ctrl", "Click"])];
