@@ -9,8 +9,10 @@ export function unknownKeys (m: BlockMatch): string[] {
 
 // "If Vaal: 2 earlier rules" (it was two lines of "can't tell
 // HasVaalUniqueMod from the copy").
-const KEY_WORD: Record<string, string> = { HasVaalUniqueMod: 'Vaal', IsVaalUnique: 'Vaal', Corrupted: 'corrupted', Mirrored: 'mirrored', Identified: 'identified', Scourged: 'scourged', Foulborn: 'Foulborn' }
+const KEY_WORD: Record<string, string> = { HasVaalUniqueMod: 'Vaal', IsVaalUnique: 'Vaal', Corrupted: 'corrupted', Mirrored: 'mirrored', Identified: 'identified', Scourged: 'scourged', Foulborn: 'Foulborn', HasExplicitMod: 'mods', AnyEnchantment: 'enchanted', TwiceCorrupted: 'twice corrupted', FracturedItem: 'fractured', SynthesisedItem: 'synthesised', HasInfluence: 'influence', UnidentifiedItemTier: 'item tier' }
+// A condition's name in words: "WaystoneTier" is waystone tier.
+export const keyWord = (k: string): string => KEY_WORD[k] ?? k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
 export function maybeLabel (matches: readonly BlockMatch[]): string {
-  const words = [...new Set(matches.flatMap(m => unknownKeys(m)).map(k => KEY_WORD[k] ?? k))]
+  const words = [...new Set(matches.flatMap(m => unknownKeys(m)).map(keyWord))]
   return `If ${words.join(' / ')}: ${matches.length} earlier rule${matches.length === 1 ? '' : 's'}`
 }

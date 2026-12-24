@@ -39,6 +39,6 @@ describe('Alt+F: rules that may catch it first', () => {
 
   it('a key with no plain word keeps its name, one rule reads singular', () => {
     const m = matchItem(parseFilter('Show\n\tWaystoneTier >= 5\n\nHide\n'), copy('Waystones', 'Normal', 'Waystone (Tier 5)'))
-    expect(maybeLabel(m.uncertain)).toBe('If WaystoneTier: 1 earlier rule')
+    expect(maybeLabel(m.uncertain)).toBe('If waystone tier: 1 earlier rule')
   })
 })

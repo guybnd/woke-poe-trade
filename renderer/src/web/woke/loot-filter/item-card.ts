@@ -20,8 +20,12 @@ import { matchItem } from './match'
 import type { MatchResult } from './match'
 import { OWN_REST_TYPE, PLAIN_GEAR } from './own-base'
 import { ruleLabel } from './parse'
+import { restWhy, ruleNote } from './rule-names'
 import type { FilterBlock } from './parse'
 import { SAFETY_RULE_TYPE } from './safety'
+import { PRESET_TYPE } from './preset-rules'
+import { BUILD_RULE_TYPE } from './build-rules'
+import { RULE_TYPE } from './rules'
 import { GEAR_STEP_CSS, LOOT_STEP_CSS } from './step-css'
 import { STEP_SHORT } from './score-steps'
 import type { LootFilterStore } from './store'
@@ -169,7 +173,17 @@ export function useItemCard (props: CardProps) {
     if (isLevellingRule(b.comment)) return `The levelling rules show it at ${CSTEP_NAMES[step.value]} below maps.`
     // The game knows a transfigured gem only by its base gem.
     if (onRow.value && props.facts.transfigured) return `The filter can't tell the versions of ${props.facts.filterBase ?? 'a transfigured gem'} apart, so the loudest one's step decides.`
-    return isRecipeRule(b.comment) ? placeLine(b.tier ?? '', b.comment, props.facts, cfg.value) : `Rule: ${placeOf(b)}.`
+    return isRecipeRule(b.comment) ? placeLine(b.tier ?? '', b.comment, props.facts, cfg.value) : ruleWhy(b)
+  }
+
+  // A rule that isn't the Loot or Gear settings' own answer: what it's for.
+  function ruleWhy (b: FilterBlock): string {
+    const rest = b.type === OWN_REST_TYPE ? restWhy(b, visible.value) : null
+    if (rest) return rest
+    const note = b.type === PRESET_TYPE || b.type === BUILD_RULE_TYPE || b.type === RULE_TYPE ? ruleNote(b.comment) : ''
+    if (note) return `${b.type === PRESET_TYPE ? 'Preset' : b.type === BUILD_RULE_TYPE ? 'Your build' : 'Your rule'}: ${note}.`
+    if (b.type === WEIGHT_TYPE) return `Its score in Gear ${!visible.value ? 'hides it' : step.value ? `shows it at ${STEP_SHORT[step.value]}` : 'shows it faint'}.`
+    return `Rule: ${placeOf(b)}.`
   }
 
   const why = computed(() => {
@@ -195,7 +209,7 @@ export function useItemCard (props: CardProps) {
       return note === QUESTLIKE_NOTE ? `Always shows: ${note}.` : `The levelling rules ${visible.value ? 'show' : 'hide'} it: ${note}.`
     }
     if (isOwn.value) return visible.value ? 'Your own rule for this item.' : 'Your own rule hides it.'
-    return `Rule: ${placeOf(b)}.`
+    return ruleWhy(b)
   })
 
   // What it's worth: the price the filter uses. Gear has none: it's scored.

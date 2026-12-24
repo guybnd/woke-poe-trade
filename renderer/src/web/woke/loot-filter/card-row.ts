@@ -9,6 +9,7 @@ import { LEAGUE_SECTIONS } from './league-classes'
 import { normalMapFrom } from './loot-steps'
 import { evalCondition } from './match'
 import type { FilterBlock } from './parse'
+import { keptUniqueWhy } from './rule-names'
 import type { ItemFacts } from './item-facts'
 
 export const isGem = (f: ItemFacts) => / Gems$/.test(f.itemClass ?? '')
@@ -59,7 +60,7 @@ export function placeLine (tier: string, note: string, f: ItemFacts, cfg: Curren
   if (league) return `League: ${league.name} is set to Always hide.`
   const recipe = /: recipe: (.+)$/.exec(note)
   if (recipe) return `Recipes: ${recipe[1]} shows at this step in maps (Loot › Recipes).`
-  if (tier.startsWith('u-')) return `Uniques: the ${tier.slice(2)} rule, kept above the priced uniques.`
+  if (tier.startsWith('u-')) return keptUniqueWhy(tier)
   const sec = gemSectionRule(note)
   if (sec) return sec.shows ? `Shown: ${sec.name} is set to Always show, which also shows gems poe.ninja doesn't list.` : `Hidden: ${sec.name} is set to Always hide.`
   if (/20% quality$/.test(note)) return 'Shown at Small by the 20% quality floor: a Gemcutter\'s Prism at the vendor.'
