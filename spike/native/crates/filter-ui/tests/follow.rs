@@ -739,9 +739,12 @@ fn a_failed_put_back_forgets_nothing(cx: &mut TestAppContext) {
             r.filter.update(&mut r.cx, |f, _| { assert!(f.error.as_ref().is_some_and(|e| e.starts_with("Not put back")), "{:?}", f.error); f.error = None });
             let last = |f: &Filter| if switch { f.profiles.list().iter().find(|p| p["id"] == first).and_then(|p| woke_filter_ui::store::last_save(p["data"].as_object()?)) } else { f.last_save() };
             assert_eq!(r.filter.read_with(&r.cx, |f, _| last(f)), saved, "{game:?} switched {switch}");
-            // And after another start of the app.
+            // And after another start of the app, whose newer prices went in.
             let r = again(r, game, cx);
-            assert_eq!(r.filter.read_with(&r.cx, |f, _| last(f)), saved, "{game:?} switched {switch}, started again");
+            let now = r.filter.read_with(&r.cx, |f, _| last(f));
+            assert!(now.as_ref().and_then(|s| s.prices_at) >= saved.as_ref().and_then(|s| s.prices_at));
+            let bare = |s: Option<woke_filter_ui::store::LastSave>| s.map(|s| woke_filter_ui::store::LastSave { prices_at: None, ..s });
+            assert_eq!(bare(now), bare(saved), "{game:?} switched {switch}, started again");
         }
     }
 }
