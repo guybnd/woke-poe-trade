@@ -307,6 +307,8 @@ impl Tools {
         };
         let browser = Browser::open(options, move |e| {
             let heard = match e {
+                // Its first word: one that loaded anew, by itself or after a crash, knows none of its sites.
+                Event::Said(words) if words == r#"!{"line":true}"# => { drop_sites(); pages.hear(&words); return }
                 Event::Said(words) => match pages.hear(&words) {
                     Said::Nothing => return,
                     Said::Site(ask) => return show_site(ask),
@@ -477,7 +479,7 @@ impl Tools {
                 // It ended by itself: nothing of it is open.
                 self.shut();
                 self.again(cx);
-                let open: Vec<i64> = self.settings.borrow().widgets().iter().filter(|w| w["wmWants"] == "show").filter_map(|w| w["wmId"].as_i64()).collect();
+                let open: Vec<i64> = self.settings.borrow().widgets().iter().filter(|w| w["wmWants"] == "show" && !w["wmType"].as_str().is_some_and(|k| NATIVE.contains(&k))).filter_map(|w| w["wmId"].as_i64()).collect();
                 for id in open { self.settings.borrow_mut().set_open(id, false) }
                 cx.emit(ToolsEvent::Changed);
             }

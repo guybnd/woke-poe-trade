@@ -116,6 +116,15 @@ Each `<webview>` is a browser of its own (`pages/src/windows.rs`) in a frame of 
 - Net worth in All tools opens Settings while it is off: today's does too ("Off. Click for its switch in Settings").
 - The run timer's strip has no close button in either game: today's has none. It is shut from the dock.
 
+## Without a window, on a site, with the game closed
+
+- **Price alerts** come from the icon by the clock (`tray::say`): the page script stands in for the browser's `Notification`, so no page is given a permission. Other sites get none, as before.
+- **Boxes outside a tool** (Report an issue, the scan's area, a tooltip parked beside a tool that was shut): the page says `box` while one is up (`shared/native.ts` `tellBox`) and `Tools::any_open` counts it as an open tool. A new box of that kind has to say it too, or it isn't seen with no tool open.
+- **Keys on a site**: the browser tells the app of Escape, Ctrl and Alt combinations and F keys before the site has them (`pages/src/windows.rs` `listen`); Escape, Ctrl + W, the overlay's key and the page's own go on to the page script. A key that types something (Shift + Space) it tells nobody of: that one is a Windows hotkey while a site has the keyboard (`platform.rs` `SiteKey`), gone again before the game's own hotkeys are set.
+- **Sound**: `--autoplay-policy=no-user-gesture-required` only in the tools' browser folder. A site inside a tool is muted until the player clicks into it; the trade site beside a check and the sign-in window don't have the flag.
+- **The game closes**: today's app goes on, so the page stays too: price history and alerts, whispers, live searches, a session that ends, saves. It says what it holds, hides, and goes to the low memory level after a second. The game's log is still followed. The same game again goes on with the same page, trade client and screen reader (`host.rs` `play`). For the other game the old page saves first, half a second at most, and then the new one starts (`tools.rs` `change_game`). Today's page also runs before any game was found; here it starts with the game.
+- **The trade site inside a tool isn't signed in with the app's login.** The login is in the sign-in's own browser folder, and `Signin` gives it to nobody. Showing the site there needs a second browser for that one tool, and a sign-out has to close it before the folder can go. A player can sign in on the site itself; that stays in the tools' folder, and the app's sign-out doesn't end it.
+
 ## Put off
 
 Put off until the features are in. Measured on 24 December on the devbox, once, headless, short of memory, with made-up prices: sizes are rough.
@@ -127,4 +136,5 @@ Put off until the features are in. Measured on 24 December on the devbox, once, 
 - **A cap on kept windows**: not started.
 - **The first window** opens in 216 to 250 ms on the laptop, today's in 124.
 - **PoE 2 memory** after opening every window: 402 MB on the laptop against 280 today, 209 of it in the page.
+- **PoE 2 on Linux**: the page holds about 23 MB less in native than in today's app, before and after opening every window, and Ctrl + Space keeps about 30 MB after it closes.
 - `goldens/pages/memory.config.ts` runs the two measuring tools; they are not tests.
