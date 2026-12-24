@@ -9,10 +9,12 @@ woke-core = { path = "../core" }
 woke-settings = { path = "../settings" }
 woke-dock = { path = "../dock" }
 woke-price = { path = "../price" }
+woke-choices = { path = "../choices" }
 woke-net = { path = "../net" }
 woke-ui = { path = "../ui" }
 woke-panel = { path = "../panel" }
 woke-web = { path = "../web" }
+woke-signin = { path = "../signin" }
 woke-pages = { path = "../pages" }
 woke-setup = { path = "../setup" }
 woke-screen = { path = "../screen" }
@@ -21,6 +23,7 @@ woke-background = { path = "../background" }
 woke-pob = { path = "../pob" }
 woke-loot = { path = "../loot" }
 woke-filter-ui = { path = "../filter-ui" }
+woke-over = { path = "../over" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }

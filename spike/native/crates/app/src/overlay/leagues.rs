@@ -1,16 +1,13 @@
 //! Which league is priced in: last launch's until the game's list is read, then the pick.
-use super::place::{load, save};
 use super::{Checked, Open, Overlay, Shown};
 use gpui::{Context, Window};
 use std::time::Duration;
-use woke_net::trade::leagues::{Leagues, Saved};
+use woke_net::trade::leagues::Leagues;
 use woke_panel::{Banner, LeagueAct};
-
-fn file(poe2: bool) -> &'static str { if poe2 { "poe2/leagues.json" } else { "poe1/leagues.json" } }
 
 impl Overlay {
     pub(super) fn start_leagues(&mut self, poe2: bool, cx: &mut Context<Self>) {
-        self.leagues = Some(Leagues::new(poe2, load::<Saved>(file(poe2)).unwrap_or_default()));
+        self.leagues = Some(Leagues::new(poe2, woke_choices::league(&self.settings.borrow().value, poe2)));
         self.leagues_read = false;
         self.league.clear();
         self.use_league(cx);
@@ -33,7 +30,7 @@ impl Overlay {
                 // Computers that start together don't all ask together.
                 let spread = (now / 7.).fract();
                 let wait = if read { l.checked(answer, now, spread) } else { l.loaded(answer, now, spread) };
-                save(file(l.poe2), &l.saved);
+                this.keep_league(cx);
                 this.use_league(cx);
                 Some(wait)
             });
@@ -42,6 +39,22 @@ impl Overlay {
             let _ = this.update(cx, |this, cx| this.read_leagues(cx));
         }));
         self.stand(cx);
+    }
+    /// Settings, the setup window and the pages read the league from the settings.
+    fn keep_league(&mut self, cx: &mut Context<Self>) {
+        let Some(l) = &self.leagues else { return };
+        if !woke_choices::keep_league(&mut self.settings.borrow_mut().value, l.poe2, &l.saved) { return }
+        self.save_settings();
+        self.tools.read(cx).told();
+    }
+    /// The settings changed: a league picked there is the one priced in.
+    pub(super) fn follow_league(&mut self, cx: &mut Context<Self>) {
+        let Some(l) = &mut self.leagues else { return };
+        let picked = woke_choices::league(&self.settings.borrow().value, l.poe2).league_id;
+        // None there is a page that hasn't read the list yet.
+        if picked.is_none() || picked == l.saved.league_id { return }
+        l.saved.league_id = picked;
+        self.use_league(cx);
     }
     /// Prices in the picked league, once there is one.
     fn use_league(&mut self, cx: &mut Context<Self>) {
@@ -58,6 +71,7 @@ impl Overlay {
         if picked != self.league {
             if self.log { println!("league: {picked}") }
             self.league = picked;
+            self.marks_clear(cx);
             // Once what is running now is done: the window can't be reached from here.
             if let Some(win) = self.win {
                 let me = cx.weak_entity();
@@ -79,7 +93,7 @@ impl Overlay {
     pub(super) fn pick_league(&mut self, id: &str, cx: &mut Context<Self>) {
         let Some(l) = &mut self.leagues else { return };
         l.saved.league_id = Some(id.into());
-        save(file(l.poe2), &l.saved);
+        self.keep_league(cx);
         self.use_league(cx);
     }
     pub(super) fn league_act(&mut self, act: LeagueAct, cx: &mut Context<Self>) {
@@ -89,7 +103,7 @@ impl Overlay {
             LeagueAct::Take | LeagueAct::Stay => {
                 let Some(l) = &mut self.leagues else { return };
                 l.settle_offer(act == LeagueAct::Take);
-                save(file(l.poe2), &l.saved);
+                self.keep_league(cx);
                 self.use_league(cx);
             }
         }
@@ -100,7 +114,7 @@ impl Overlay {
         let (right, at) = (*right, *at);
         let Some(books) = self.books.clone() else { return };
         let made = match &self.item { Some(i) => books.check_item((**i).clone(), &self.league), None => books.check(&self.text, &self.league) };
-        let Some(checked) = self.make(made, None, right, at, cx) else { return };
+        let Some(checked) = self.make(made, None, true, right, at, cx) else { return };
         let events = self.hear(&checked, window, cx);
         self.last = Some(checked.clone());
         if let Some(open) = &mut self.open { (open.shown, open._events) = (Shown::Window(checked), events) }

@@ -16,8 +16,6 @@ use woke_loot::tuning::Game;
 use woke_loot::{Str, js};
 
 pub const WEIGHTS: &str = "woke->weights";
-/// Without a zone seen, rules on the area level read this one.
-pub const AREA: f64 = 83.;
 
 /// A rule as the card shows it.
 #[derive(Debug, Clone, PartialEq)]

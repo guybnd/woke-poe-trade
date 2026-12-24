@@ -53,6 +53,14 @@ impl Sites {
     pub fn clear(&self) {
         for (_, s) in self.all.take() { if let State::Shown(c, _) = s { let _ = unsafe { c.Close() }; } }
     }
+    /// No tool is open: those out of sight sleep until the page wants something of them.
+    pub fn rest(&self) {
+        for s in self.all.borrow().values() {
+            let State::Shown(c, v) = s else { continue };
+            let mut seen = BOOL(0);
+            if unsafe { c.IsVisible(&mut seen) }.is_ok() && !seen.as_bool() { sleep(v) }
+        }
+    }
     /// The page's window moved: menus of the sites follow.
     pub fn moved(&self) {
         for s in self.all.borrow().values() { if let State::Shown(c, _) = s { let _ = unsafe { c.NotifyParentWindowPositionChanged() }; } }
@@ -90,6 +98,7 @@ impl Sites {
     }
 
     fn act(self: &Rc<Self>, id: u64, c: &ICoreWebView2Controller, v: &ICoreWebView2, ask: Ask) -> Result<()> {
+        if ask != Ask::Place(None) { wake(v) }
         unsafe {
             match ask {
                 Ask::Go(url) => v.Navigate(&HSTRING::from(if url.is_empty() { "about:blank" } else { url.as_str() })),
@@ -129,6 +138,23 @@ impl Sites {
             }));
             v.ExecuteScript(&code, &done)
         }
+    }
+}
+
+/// Its scripts stop and the engine takes back what memory it can. Edge too old for it goes on as it was.
+fn sleep(v: &ICoreWebView2) {
+    unsafe {
+        if let Ok(v) = v.cast::<ICoreWebView2_19>() { let _ = v.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW); }
+        if let Ok(v) = v.cast::<ICoreWebView2_3>() { let _ = v.TrySuspend(&TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(())))); }
+    }
+}
+fn wake(v: &ICoreWebView2) {
+    unsafe {
+        let mut asleep = BOOL(0);
+        let Ok(old) = v.cast::<ICoreWebView2_3>() else { return };
+        if old.IsSuspended(&mut asleep).is_err() || !asleep.as_bool() { return }
+        let _ = old.Resume();
+        if let Ok(v) = v.cast::<ICoreWebView2_19>() { let _ = v.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL); }
     }
 }
 
