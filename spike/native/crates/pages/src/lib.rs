@@ -400,7 +400,7 @@ impl Pages {
             "hotkey-failures" => json!({ "failed": [] }),
             "game-binds" => json!([]),
             "path-stat" => {
-                let at = args["path"].as_str().map(str::trim).filter(|p| !p.is_empty()).and_then(|p| std::fs::metadata(p).ok());
+                let at = args["path"].as_str().map(str::trim).filter(|p| !p.is_empty() && woke_made_up::may(std::path::Path::new(p))).and_then(|p| std::fs::metadata(p).ok());
                 let modified = at.as_ref().and_then(|m| m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs_f64() * 1000.);
                 json!({ "exists": at.is_some(), "isDir": at.is_some_and(|m| m.is_dir()), "modified": modified })
             }

@@ -23,6 +23,7 @@ mod look;
 mod map_mods;
 mod loot;
 mod lost_lines;
+mod made_up;
 mod memory;
 mod overlay;
 mod paths;
@@ -41,6 +42,8 @@ mod verdict;
 mod web;
 
 fn main() {
+    // A test build makes its made-up PC, or ends here.
+    woke_made_up::begin();
     // A copy setup put here has a starter beside it, which writes down a crash of
     // any process of the app and opens it again: first, so nothing is missed.
     let here = woke_install::guard::join();
@@ -49,6 +52,7 @@ fn main() {
     // A test stops here rather than use a real folder.
     woke_home::check();
     let args: Vec<String> = std::env::args().skip(1).collect();
+    made_up::check(&args);
     if args.first().is_some_and(|a| a == "bench") { return bench::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "draw") { return draw::run(&args[1..]) }
     if args.first().is_some_and(|a| a == "look") { return look::run(&args[1..]) }

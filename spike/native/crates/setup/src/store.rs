@@ -197,16 +197,21 @@ impl Store {
     /// Returns at once: the write is on a thread of its own, which ends with it.
     /// Saves come in bursts, so only the newest is written, one at a time.
     pub fn save(self: &Arc<Self>, contents: &str, temporary: bool) {
-        let value = parse(contents);
+        self.put(contents.to_string(), parse(contents).map(Arc::new), temporary);
+    }
+    /// The same for settings that are a value already.
+    pub fn save_value(self: &Arc<Self>, now: Arc<Value>) {
+        self.put(now.to_string(), Some(now), false);
+    }
+    fn put(self: &Arc<Self>, contents: String, value: Option<Arc<Value>>, temporary: bool) {
+        // Never on in the file, so no start has it on, also after a crash.
+        let on = value.as_ref().is_some_and(|v| v["logKeys"] == true);
+        let contents = if on { keys(contents, false) } else { contents };
         let mut s = self.state.lock().unwrap();
         s.temp |= temporary;
-        // Never on in the file, so no start has it on, also after a crash.
-        s.pending = Some(match &value {
-            Some(v) if v["logKeys"] == true => keys(contents.to_string(), false),
-            _ => contents.to_string(),
-        });
-        if let Some(v) = value {
-            s.now = Some(Arc::new(v));
+        s.pending = Some(contents);
+        if value.is_some() {
+            s.now = value;
         }
         if s.writing {
             return;

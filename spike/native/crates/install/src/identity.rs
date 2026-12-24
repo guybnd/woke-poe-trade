@@ -38,6 +38,11 @@ impl Identity {
         // `%LOCALAPPDATA%\Programs` holds every per-user program.
         if i.data.eq_ignore_ascii_case("Programs") || i.was.iter().any(|w| w.eq_ignore_ascii_case("Programs")) { return Err("The app's description has a bad data folder".into()) }
         if !i.releases.contains("{version}") { return Err("The app's description has no place for a release".into()) }
+        // A test build takes the test app only: never the folders, updates or shortcuts of another.
+        let here = |u: &str| u.starts_with("http://127.0.0.1:");
+        if woke_made_up::TEST && !(i.id == woke_made_up::ID && i.folder == woke_made_up::NAME && i.data == woke_made_up::NAME && i.was.is_empty() && here(&i.latest) && here(&i.releases)) {
+            return Err(format!("{}: it doesn't take another app", woke_made_up::MARK));
+        }
         Ok(i)
     }
     pub fn at(root: &Path) -> Result<Identity, String> {

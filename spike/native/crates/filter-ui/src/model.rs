@@ -235,6 +235,8 @@ impl Filter {
     pub fn ready(&self) -> bool { self.tables.is_some() }
     /// Nothing is being built or saved: it can be let go and read again.
     pub fn settled(&self) -> bool { self.error.is_some() || self.ready() && !self.saving && !self.building && self.save_next.is_none() && self.writes == 0 && self.keeping.get() == 0 }
+    /// Something of yours is still to be written.
+    pub fn owes(&self) -> bool { self.save_next.is_some() || self.saving || self.writes > 0 || self.keeping.get() > 0 }
     /// A card or panel every page shares: open until you fold it, and remembered.
     /// A tip ("hint-" and its name in today's app) is open until it was seen.
     pub fn is_open(&self, key: &str) -> bool { if let Some(tip) = key.strip_prefix("hint-") { return !woke_ui::tips::gone(tip) } !self.shut.iter().any(|k| k == key) }
@@ -665,8 +667,14 @@ impl Filter {
                         if here && f.profiles.active() == profile { f.reload_now(cx) }
                     }
                     Err(e) => {
-                        if here && f.profiles.active() == profile { store::put_last_save(&mut f.cfg.rest, was); f.keep(cx) }
-                        f.error = Some(format!("Not put back: {e}").into());
+                        // Nothing changed in the file, so what was known of it still holds: for the profile
+                        // it was, in use or not. One it saved since says more.
+                        let again = |rest: &mut serde_json::Map<String, Value>| if store::last_save(rest).is_none() { store::put_last_save(rest, was) };
+                        if here {
+                            if f.profiles.active() == profile { again(&mut f.cfg.rest) } else { f.profiles.change(profile, |c| again(&mut c.rest)); }
+                            f.keep(cx);
+                        }
+                        f.error = Some(format!("Not put back: {}", in_words(e, "Try again in a moment.")).into());
                     }
                 }
                 f.look_before(cx);
@@ -693,7 +701,7 @@ impl Filter {
             });
             let text = store::checked(&b).map_err(|e| format!("the game would reject it: {e}"))?;
             if disk.in_game() { let _ = sound::install_all(&public, &disk.filters(), &b.doc); }
-            store::write_filter(&disk, &name, &text, None, place).map_err(|e| e.to_string())
+            store::write_filter(&disk, &name, &text, None, place).map_err(|e| in_words(e, "Try again in a moment."))
         });
         cx.spawn(async move |this, cx| {
             let done = job.await;
@@ -924,12 +932,12 @@ impl Filter {
         self.writes += 1;
         let yours = asked || std::mem::take(&mut self.picked);
         self.picked = false;
-        let (public, place, folder) = (self.public.clone(), before::place(yours), self.folder());
+        let (public, place, folder, press) = (self.public.clone(), before::place(yours), self.folder(), format!("Press {}{} in a moment.", self.save_name(), if asked { " again" } else { "" }));
         let job = cx.background_spawn(async move {
             let text = store::checked(&b).map_err(|e| format!("the game would reject it: {e}"))?;
             // Its sounds go first, so the game finds them.
             let silent = disk.in_game() && disk.filters().is_dir() && sound::install_all(&public, &disk.filters(), &b.doc).is_err();
-            store::write_filter(&disk, &name, &text, keep, place).map(|w| (w, silent)).map_err(|e| e.to_string())
+            store::write_filter(&disk, &name, &text, keep, place).map(|w| (w, silent)).map_err(|e| in_words(e, &press))
         });
         cx.spawn(async move |this, cx| {
             let done = job.await;
@@ -966,6 +974,11 @@ impl Filter {
             });
         }).detach();
     }
+}
+
+/// Why a file wasn't written, for the player. `next`: what to do when it was only held for a while.
+fn in_words(e: std::io::Error, next: &str) -> String {
+    if e.kind() == std::io::ErrorKind::ResourceBusy { format!("another program is using the filter file. {next}") } else { e.to_string() }
 }
 
 /// What a profile is made with: its Strictness level.

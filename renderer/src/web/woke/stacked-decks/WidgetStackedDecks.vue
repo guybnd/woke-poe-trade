@@ -87,7 +87,7 @@ import { drawnNatively } from '../shared/native'
 import { dockIconEl, openOverlay, showWithOverlay, tickWhile } from '../dock/dock'
 import { dragSpot, spotStyle } from '../ui/drag-spot'
 import type { DockMenuAction } from '../dock/dock'
-import { followGameLog } from '../shared/game-log'
+import { followGameLog, missedWhileStarting } from '../shared/game-log'
 import { fillTool } from '../shared/fill-defaults'
 import { lineTime } from '../campaign/log-tail'
 import DeckSummary from './DeckSummary.vue'
@@ -325,6 +325,30 @@ function showHit (h: Omit<Hit, 'key'>) {
   if (props.config.hitSound) playHitSound()
 }
 
+// Cards that came before the first prices did (the page just started): checked
+// once those are here, unless they take so long that it's no news any more.
+const HIT_NEWS_MS = 60_000
+let unpriced: Array<{ name: string, deck: number, session: string, at: number }> = []
+watch(pricesReady, (ready) => {
+  if (!ready) return
+  const s = props.config.session
+  const fresh = unpriced.filter(c => c.session === s?.id && Date.now() - c.at < HIT_NEWS_MS)
+  unpriced = []
+  let best: Omit<Hit, 'key'> | null = null
+  for (const { name, deck } of fresh) best = bigger(best, name, deck, s?.divine ?? divine.value)
+  if (best) announceHit(best)
+})
+function bigger (best: Omit<Hit, 'key'> | null, name: string, deck: number, div: number | null) {
+  const chaos = price.value(name)
+  return isBigHit(chaos, div, props.config.hitDiv) && (!best || chaos! > best.chaos) ? { name, chaos: chaos!, deck, result: null } : best
+}
+function announceHit (best: Omit<Hit, 'key'>) {
+  const s = props.config.session
+  if (!s) return
+  best.result = totals(s.draws, price.value, sessionDeck.value, filter.value, undefined, s.edits).result
+  showHit(best)
+}
+
 followGameLog({
   since: () => replaySince(props.config.seenUntil, Date.now()),
   // Only a real read: with no Client.txt yet (the game not started), cards
@@ -349,21 +373,16 @@ followGameLog({
       s.draws.push(name)
       s.lastAt = Math.max(s.lastAt, at)
       changed = true
-      if (live) {
-        const chaos = price.value(name)
-        if (isBigHit(chaos, s.divine ?? divine.value, props.config.hitDiv) && (!best || chaos! > best.chaos)) {
-          best = { name, chaos: chaos!, deck: s.draws.length, result: null }
-        }
+      if (live || missedWhileStarting(at)) {
+        if (pricesReady.value) best = bigger(best, name, s.draws.length, s.divine ?? divine.value)
+        else unpriced = [...unpriced.slice(-499), { name, deck: s.draws.length, session: s.id, at: Date.now() }]
       }
     }
     if (!changed) return
     now.value = Date.now()
     fetchPrices()
     saveSoon()
-    if (best && props.config.session) {
-      best.result = totals(props.config.session.draws, price.value, sessionDeck.value, filter.value, undefined, props.config.session.edits).result
-      showHit(best)
-    }
+    if (best) announceHit(best)
   }
 })
 </script>

@@ -117,6 +117,8 @@ struct Window { id: u64, browser: Browser, desk: Arc<Desk>, held: Held, shown: V
 
 pub struct Tools {
     settings: Shared,
+    /// A live search runs: its page may not sleep, or its hits come to nobody.
+    live: bool,
     window: Option<Window>,
     /// To open or shut once the page's own settings are in.
     todo: Vec<(i64, bool)>,
@@ -163,7 +165,7 @@ impl Tools {
         }).detach();
         let hands = tell.clone();
         game_actions::on_hand(move |h| { let _ = hands.unbounded_send((0, Heard::Hand(h))); });
-        Tools { settings, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, used: true, opened: None, trying: None, front: vec![], ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default() }
+        Tools { settings, live: false, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, used: true, opened: None, trying: None, front: vec![], ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default() }
     }
 
     /// Opens or shuts a tool's window.
@@ -289,7 +291,7 @@ impl Tools {
         self.rests += 1;
         if let Some(w) = &self.window {
             w.browser.unseen(false, true);
-            w.browser.rest(self.keep == Keep::Asleep);
+            w.browser.rest(self.keep == Keep::Asleep && !self.live);
             sites_seen(&w.browser, false);
         }
         if !self.used {
@@ -654,7 +656,10 @@ impl Tools {
             Heard::Said(Said::Dock(_) | Said::Showing { .. } | Said::Opened { .. } | Said::Box(_) | Said::ToGame) if self.leaving.is_some() => {}
             // It took the last settings in. The hotkeys are set from the settings themselves.
             Heard::Said(Said::HostConfig(_)) => w.held.taken(),
-            Heard::Said(Said::Dock(what)) => cx.emit(ToolsEvent::Dock(what)),
+            Heard::Said(Said::Dock(what)) => {
+                if let Some(all) = what["icons"].as_array() { self.live = all.iter().any(|i| i["id"] == "trade-live" && i["show"] == true) }
+                cx.emit(ToolsEvent::Dock(what))
+            }
             Heard::Said(Said::ToGame) => cx.emit(ToolsEvent::ToGame),
             Heard::Said(Said::Showing { kinds, took, .. }) => if self.seen && w.held.ready() && self.trying.is_none() && w.shown != kinds {
                 if kinds.len() > w.shown.len() && let Some(t) = self.opened.take() { cx.emit(ToolsEvent::Log(format!("tools: drawn {} ms after it was opened{}", t.elapsed().as_millis(), took.map(|t| format!(", {t}")).unwrap_or_default()))) }
