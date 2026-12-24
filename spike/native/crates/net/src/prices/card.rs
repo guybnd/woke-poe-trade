@@ -115,6 +115,7 @@ pub fn invert_saved(line: &[Option<f64>], divine: f64) -> Option<Vec<Option<f64>
 }
 
 impl PriceBook {
+    pub fn divine_orb(&self) -> Option<Found> { self.find(&Query::item("Divine Orb")) }
     /// poe.ninja prices everything in chaos, so it has no row for a Chaos Orb.
     /// This one is 1c, with the Divine Orb's line turned over. No slug: there
     /// is no page of its own.
