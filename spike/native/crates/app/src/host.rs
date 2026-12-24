@@ -57,6 +57,8 @@ pub enum Word {
     LogOpened,
     /// What a scan of the game's screen said, as the page gets it.
     Scan(Value),
+    /// The last read of your character from pathofexile.com, and how it went.
+    Character(Value),
     Log(String),
 }
 
@@ -162,6 +164,7 @@ impl woke_background::Events for Events {
             if !zones.is_empty() { let _ = self.tell.unbounded_send(Word::Zones(zones)); }
         }
         if name == "MAIN->CLIENT::game-log-opened" { let _ = self.tell.unbounded_send(Word::LogOpened); }
+        if payload["topic"] == "character-sync" { let _ = self.tell.unbounded_send(Word::Character(payload["data"].clone())); }
         self.mouths.say(&woke_pages::event(name, payload))
     }
     fn log(&self, line: &str) { let _ = self.tell.unbounded_send(Word::Log(line.into())); }

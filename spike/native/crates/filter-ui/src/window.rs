@@ -133,16 +133,29 @@ impl Editor {
         let k = &e.keystroke;
         if k.key == "tab" && !k.modifiers.control && !k.modifiers.alt { walk(&self.focus, k.modifiers.shift, window, cx); return cx.stop_propagation() }
         if !k.modifiers.control || k.modifiers.alt { return }
-        // A box being typed in keeps Undo to itself.
-        if k.key != "s" && typing(window) { return }
-        match k.key.as_str() {
-            "s" => if !e.is_held { self.p.filter.update(cx, |f, cx| if f.dirty() && !f.saving { f.save(cx) }) },
-            "z" if k.modifiers.shift => self.p.filter.update(cx, |f, cx| f.redo(cx)),
-            "z" => self.p.filter.update(cx, |f, cx| f.undo(cx)),
-            "y" => self.p.filter.update(cx, |f, cx| f.redo(cx)),
-            _ => return,
+        if k.key == "s" {
+            if !e.is_held { self.p.filter.update(cx, |f, cx| if f.dirty() && !f.saving { f.save(cx) }) }
+            return cx.stop_propagation()
         }
-        cx.stop_propagation();
+        if self.undo_key(e, window, cx) { cx.stop_propagation() }
+    }
+    /// Undo and redo by key, wherever the keyboard is while this window is up. False: not one of them.
+    pub fn undo_key(&mut self, e: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) -> bool {
+        let (k, m) = (e.keystroke.key.as_str(), e.keystroke.modifiers);
+        // A box being typed in keeps Undo to itself.
+        if !m.control || m.alt || typing(window) { return false }
+        match (k, m.shift) {
+            // The note's own Undo knows more: it brings the Strictness back too.
+            ("z", false) => match self.toast.take_if(|t| t.1.is_some()) { Some((_, Some(undo))) => self.take_back(&undo, cx), _ => self.p.filter.update(cx, |f, cx| f.undo(cx)) },
+            ("z", true) | ("y", _) => self.p.filter.update(cx, |f, cx| f.redo(cx)),
+            _ => return false,
+        }
+        true
+    }
+    fn take_back(&mut self, undo: &Undo, cx: &mut Context<Self>) {
+        self.toast = None;
+        self.p.filter.update(cx, |f, cx| match undo { Undo::Settings(p, level) => f.put_back(p, *level, cx), Undo::Level(b) => f.undo_switch(*b, cx) });
+        cx.notify();
     }
     fn tabs(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let f = self.p.filter.read(cx);
@@ -231,9 +244,7 @@ impl Render for Editor {
             .children(self.toast.clone().map(|(t, undo)| div().absolute().bottom(px(62.)).left_0().right_0().flex().justify_center().child(
                 div().flex().items_center().gap(px(10.)).max_w(px(560.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).occlude().child(div().min_w_0().child(t))
                     .children(undo.map(|undo| ghost("toast-undo").child(icon('\u{f0e2}', XS)).child("Undo").on_click(cx.listener(move |this, _, _, cx| {
-                        this.toast = None;
-                        this.p.filter.update(cx, |f, cx| match &undo { Undo::Settings(p, level) => f.put_back(p, *level, cx), Undo::Level(b) => f.undo_switch(*b, cx) });
-                        cx.notify();
+                        this.take_back(&undo, cx);
                     })))))))
             .children(new_file::steps(&self.p.filter, cx).map(|s| div().absolute().top(gpui::relative(0.18)).left_0().right_0().flex().justify_center().child(s)))
             .child(self.p.popups.clone())
