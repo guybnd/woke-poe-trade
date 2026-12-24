@@ -1,5 +1,5 @@
 //! The mods: their heading, the tiles over them and the rows in order.
-use super::{Panel, by_name::name_tip, details::sources};
+use super::{Panel, by_name::priced_tip, details::sources};
 use gpui::{AnyElement, ClickEvent, Context, MouseButton, MouseDownEvent, Rgba, Window, div, prelude::*, px, relative};
 use woke_price::actions::rolls::{self, RollPreset};
 use woke_price::actions::{AllState, Keys, can_exclude};
@@ -47,11 +47,9 @@ impl Panel {
                 Line::Separator => list.push(separator().into_any_element()),
                 Line::Heading { side, slots, empty } => list.push(self.side_head(*side, *slots, *empty, cx)),
                 Line::Row { at, faded } => {
+                    if let FilterOrGroup::Group(g) = &rows[*at] { list.push(self.stat_group(g, *at, *faded, window, cx)); continue }
                     list.push(self.mod_row(rows[*at].head(), *faded, window, cx));
                     if self.details && let Some(s) = self.facts.sources.get(&rows[*at].head().id) { list.push(sources(rows[*at].head(), s, *faded)) }
-                    if let FilterOrGroup::Group(g) = &rows[*at] && g.expanded {
-                        for r in &g.stats { list.push(div().ml(px(28.)).child(self.mod_row(r, *faded, window, cx)).into_any_element()) }
-                    }
                 }
             }
         }
@@ -72,14 +70,14 @@ impl Panel {
         let l = &self.layout;
         let all = self.facts.all.unwrap_or(AllState::None);
         let none = all == AllState::None;
-        let glyph = match all { AllState::None => '\u{f0c8}', AllState::All => '\u{f14a}', AllState::Mixed => '\u{f146}' };
+        let glyph = match all { AllState::Mixed => icon('\u{f146}', px(12.)), _ => tick_box(!none, px(12.)) };
         let hidden = l.hidden;
         let quiet = |d: gpui::Stateful<gpui::Div>| d.cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG));
         div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(4.)).min_h(px(32.)).pb(px(4.)).label(LG).border_b_1().border_color(LINE)
             .children(self.search_tabs(cx))
             .when(!self.stats().is_empty(), |d| d.child(quiet(div().id("all").flex().items_center().gap(px(5.)).text_size(px(12.75)))
                 .when(!none, |d| d.text_color(FG))
-                .child(icon(glyph, px(12.)).when(none, |d| d.opacity(0.6))).child("All")
+                .child(glyph).child("All")
                 .tooltip(tip(if !none { "Untick every mod. Searches only when you press Search." } else { "Tick the mods back. Searches only when you press Search." }))
                 .on_click(cx.listener(|this, _, _, cx| { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) }))))
             .child(div().id("fold").flex().items_center().gap(px(5.)).cursor_pointer().text_color(FG)
@@ -176,7 +174,7 @@ impl Panel {
         div().id(("chip", id.0 as usize)).relative().flex().items_center().gap(px(4.)).min_h(px(28.)).px(px(6.)).pb(px(4.)).num(MD)
             .bg(ca(0xffffff, 0.025)).border_1().border_color(CHIP_LINE).rounded(px(2.)).cursor_pointer().text_color(if on { GOLD_HI } else { FG })
             .when(on, |d| d.border_color(GOLD_HI).bg(ACCENT_SOFT)).when(not, |d| d.border_color(BAD_LINE).text_color(BAD_FG))
-            .map(|d| if let Some(gem) = gem { d.tooltip(name_tip(&self.data, gem)) } else if runes {
+            .map(|d| if let Some(gem) = gem { d.tooltip(priced_tip(&self.data, gem, self.shop())) } else if runes {
                 let at = spot.clone();
                 d.child(gpui::canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().size_full())
                     .on_hover(cx.listener(move |this, on: &bool, _, cx| this.runes_hover(Some((id, spot.clone())), *on, cx)))

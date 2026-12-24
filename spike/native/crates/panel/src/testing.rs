@@ -950,4 +950,65 @@ mod header {
             }
         }
     }
+
+    /// A copy without the lines that head each mod says so; one with them, or an item with no mods, doesn't.
+    #[gpui::test]
+    fn a_copy_without_its_mods_says_so(cx: &mut TestAppContext) {
+        for (game, name, says) in [
+            (Game::Poe1, "unique-headhunter", true), (Game::Poe1, "map-rare-t16-330", true),
+            (Game::Poe1, "rare-ring", false), (Game::Poe1, "rare-unid-gloves", false), (Game::Poe1, "normal-glorious-plate", false),
+            (Game::Poe2, "SvalinnTowerShield", true), (Game::Poe2, "RareGoldenTarge", true),
+            (Game::Poe2, "NormalItem", false), (Game::Poe2, "RequiresOneAttribute", false),
+        ] {
+            let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            assert_eq!(o.panel.read_with(o.cx, |p, _| p.mods_lost_note().is_some()), says, "{name}");
+        }
+    }
+
+    /// A group's box, its arrow and the boxes of the rows in it each do their own thing.
+    #[gpui::test]
+    fn the_rows_of_a_group_can_be_ticked(cx: &mut TestAppContext) {
+        use crate::group::gems;
+        use woke_price::actions::Keys;
+        use woke_price::{FilterGroup, FilterOrGroup};
+        const WARRANT: &str = "Item Class: Mercenary Warrants\nRarity: Normal\nMercenary Warrant\n--------\nMercenary Level: 84\nBuild: Bastion\n--------\nShield Crush\nGreater Pulverise\nGreater Fortify\nBrutality\nFaster Attacks\nGreater Leech\n--------\nDetermination\n--------\nDash";
+        fn first(p: &Panel) -> &FilterGroup { p.stats().iter().find_map(|s| match s { FilterOrGroup::Group(g) => Some(g), _ => None }).unwrap() }
+        for text in [WARRANT.to_owned(), item(Game::Poe1, "unique-brutal-restraint-330")] {
+            let mercenary = text == WARRANT;
+            let o = open(Game::Poe1, &text, empty(), |p, _| p, cx);
+            let (head, row, was) = o.panel.read_with(o.cx, |p, _| { let g = first(p); let r = g.stats.last().unwrap(); (g.meta.id, r.id, r.disabled) });
+            o.panel.update(o.cx, |p, cx| p.click(row, Keys::default(), cx));
+            assert_eq!(o.panel.read_with(o.cx, |p, _| first(p).stats.last().unwrap().disabled), !was, "a row inside a group");
+            let open = o.panel.read_with(o.cx, |p, _| first(p).expanded);
+            o.panel.update(o.cx, |p, cx| p.edit(cx, |a| a.tick(head)));
+            assert_eq!(o.panel.read_with(o.cx, |p, _| first(p).expanded), open, "the box alone doesn't open it");
+            if !mercenary { continue }
+            o.panel.update(o.cx, |p, cx| p.edit(cx, |a| a.open_group(0)));
+            o.cx.run_until_parked();
+            o.panel.read_with(o.cx, |p, _| {
+                let g = first(p);
+                assert!(g.expanded && !g.meta.disabled);
+                let (all, six) = gems(g);
+                assert!(six && all.len() == 6);
+                // The last row leaves a support gem out, which asks for the 6-link.
+                assert!(g.stats.last().unwrap().not && all[0].asked && all[1..].iter().all(|a| !a.asked));
+            });
+        }
+    }
+
+    /// A skill row's gem has the whole gem tooltip, in both games.
+    #[gpui::test]
+    fn a_gem_named_in_a_row_has_its_tooltip(cx: &mut TestAppContext) {
+        use crate::item_tip::named::{gem_by_name, read};
+        let warrant = "Item Class: Mercenary Warrants\nRarity: Normal\nMercenary Warrant\n--------\nMercenary Level: 84\nBuild: Bastion\n--------\nShield Crush\nGreater Pulverise\nGreater Fortify\nBrutality\nFaster Attacks\n--------\nDetermination\n--------\nDash";
+        for (game, text, gems) in [(Game::Poe1, warrant.to_owned(), vec!["Shield Crush", "Determination", "Dash"]), (Game::Poe2, item(Game::Poe2, "SvalinnTowerShield"), vec!["Cast on Block"])] {
+            let o = open(game, &text, empty(), |p, _| p, cx);
+            read(game == Game::Poe2);
+            let (named, shop) = o.panel.read_with(o.cx, |p, _| (p.stats().iter().filter_map(|s| s.head().mercenary.as_ref().filter(|m| m.icon.is_some()).map(|_| s.head().text.clone()).or(s.head().item_tip.clone())).collect::<Vec<_>>(), p.shop()));
+            assert_eq!(named, gems);
+            for gem in gems {
+                o.cx.update(|w, cx| assert!(gem_by_name(gem, game == Game::Poe2, shop.as_ref(), w, cx).is_some(), "{gem}"));
+            }
+        }
+    }
 }

@@ -1095,6 +1095,32 @@ pub(super) fn modifiers(data: &GameData, section: &[String], item: &mut ParsedIt
     Ok(Took::Parsed)
 }
 
+/// `left`: the sections no step took. The game heads each mod with its kind; a
+/// copy with none of those lines has its mods in there, between texts like the
+/// flavour text, which are no stats.
+pub(super) fn mods_lost(data: &GameData, left: &[Vec<String>], item: &ParsedItem) -> bool {
+    if item.rarity.is_none() || item.is_unidentified || item.raw_text.lines().any(is_mod_info_line) {
+        return false;
+    }
+    left.iter().any(|section| {
+        let marked = parse_mod_type(section).ok();
+        // A normal item has implicits only, and they're marked. A scarab is one
+        // too, and what it does reads like a mod.
+        if marked.is_none() && item.rarity == Some(ItemRarity::Normal) {
+            return false;
+        }
+        let (kind, lines) = marked.unwrap_or_else(|| (ModifierType::Explicit, section.clone()));
+        let mut found = false;
+        // A line that makes no sense is no reason to turn the item down here.
+        let _ = lines_to_stats(data, &lines, |text, unscalable| {
+            let known = parse_stat(data, text, unscalable, kind, item.category.as_ref())?.is_some();
+            found |= known;
+            Ok(known)
+        });
+        found
+    })
+}
+
 fn stats_from_mod(data: &GameData, lines: &[String], item: &mut ParsedItem, info: ModifierInfo) -> Done {
     let kind = info.kind;
     let mut stats = Vec::new();

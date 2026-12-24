@@ -137,8 +137,14 @@ impl<'a> Panel<'a> {
         lone_mut(self.stats).find(|r| r.id == id)
     }
 
+    /// Any row's own box, one inside a group too.
     pub fn tick(&mut self, id: RowId) {
-        if let Some(r) = self.row_mut(id) { r.disabled = !r.disabled }
+        let row = self.stats.iter_mut().find_map(|s| match s {
+            _ if s.head().id == id => Some(s.head_mut()),
+            FilterOrGroup::Group(g) => g.stats.iter_mut().find(|r| r.id == id),
+            _ => None,
+        });
+        if let Some(r) = row { r.disabled = !r.disabled }
     }
 
     /// Ticks this row and unticks every other, the lookups and the added mods too.
@@ -177,6 +183,11 @@ impl<'a> Panel<'a> {
             g.meta.disabled = !g.meta.disabled;
             g.expanded |= !g.meta.disabled;
         }
+    }
+
+    /// A click on a group's arrow.
+    pub fn open_group(&mut self, at: usize) {
+        if let Some(FilterOrGroup::Group(g)) = self.stats.get_mut(at) { g.expanded = !g.expanded }
     }
 
     /// A click on a header tile. Ctrl + Click and Alt + Click as on any row.
