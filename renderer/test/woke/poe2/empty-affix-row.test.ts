@@ -26,7 +26,7 @@ import { rowLabel } from '@/web/price-check/filters/row-label'
 import { affixSlots } from '@/web/price-check/filters/create-stat-filters'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 function openRows (text: string) {
   const out = createPresets(parseItem(text), OPTS)
@@ -61,7 +61,7 @@ function withoutBlock (text: string, header: RegExp) {
 describe('PoE 2: the open-affix rows', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     usePoe2PriceRows(POE2_PRICE_ROWS)
   })
@@ -69,7 +69,7 @@ describe('PoE 2: the open-affix rows', () => {
     usePoe2PriceRows(null)
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('two prefixes and three suffixes: a "1 Empty Prefix" row, unticked, and no suffix row', () => {

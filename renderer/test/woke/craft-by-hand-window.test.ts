@@ -19,7 +19,7 @@ async function open (text: string): Promise<Win> {
   return state as Win
 }
 async function use (game: 'poe1' | 'poe2') {
-  Data.useGameData(game); await Data.init('en')
+  Data.useGameData(game); await Data.init()
   if (game === 'poe2') useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
   stubPage()
   vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '1' }))

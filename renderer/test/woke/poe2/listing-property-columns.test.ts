@@ -26,7 +26,7 @@ import type { ListingItem } from '@/web/woke/price-insight/listing-tip'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 const presetOf = (name: string) => {
   const item = parseItem(fixture(name))
   const all = createPresets(item, OPTS)
@@ -36,8 +36,8 @@ const LISTINGS = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'poe2-trade2/lis
 const listing = (typeLine: string) => LISTINGS.find(l => l.typeLine.startsWith(typeLine))!
 
 describe('PoE 2 property columns on real listings', () => {
-  beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en'); useGameReader(POE2_READER) })
-  afterAll(async () => { Data.useGameData('poe1'); await Data.init('en'); useGameReader(null) })
+  beforeAll(async () => { Data.useGameData('poe2'); await Data.init(); useGameReader(POE2_READER) })
+  afterAll(async () => { Data.useGameData('poe1'); await Data.init(); useGameReader(null) })
 
   // Every property row a listing in the fixture can answer.
   for (const [file, id, from, value] of [
@@ -111,7 +111,7 @@ describe('PoE 2 property columns on real listings', () => {
 })
 
 describe('a PoE 1 map keeps its own columns', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
   it('shows its numbers, none of the waystone ones', () => {
     const { preset } = presetOf('items/map-nightmare-330.txt')
     for (const f of preset.stats) if (!f.group && f.tradeId[0].startsWith('item.map_')) f.disabled = false

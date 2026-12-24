@@ -174,6 +174,23 @@ test('Settings > Search holds the same list, found from the search box', async (
   expect(overlay.errors).toEqual([])
 })
 
+test('PoE 2: Settings > Search lists its own groups only', async ({ overlay }) => {
+  await overlay.boot({ game: 'poe2', overlayActive: true })
+  await overlay.widget('menu').locator('.fa-cog').click()
+  const settings = overlay.widget('settings')
+  await settings.getByText('Search', { exact: true }).first().click()
+  const list = settings.locator('[data-search-groups-list]')
+  await expect(list.locator('[data-group="Waystones"]')).toBeVisible()
+  await expect(list.locator('[data-group="Harvest crafts"]')).toHaveCount(0)
+  await expect(list.locator('[data-group="Betrayal"]')).toHaveCount(0)
+  await list.locator('[data-group="Waystones"]').getByRole('button', { name: 'Off', exact: true }).click()
+  await expect(list.getByRole('button', { name: 'Reset' })).toBeEnabled()
+  await list.getByRole('button', { name: 'Reset' }).click()
+  await expect(list.locator('[data-group="Waystones"]').getByRole('button', { name: 'Folded', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await overlay.snap('search-groups-settings-poe2')
+  expect(overlay.errors).toEqual([])
+})
+
 test('a row far down the list shows its tooltip when hovered, though the list scrolls to it', async ({ overlay }) => {
   const { panel, box } = await openPalette(overlay)
   await expect(async () => {

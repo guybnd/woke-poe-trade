@@ -16,7 +16,7 @@ import { applyBasePreset, restoreBasePreset, baseSignature } from '@/web/woke/pr
 import { isValuableBasetype } from '@/web/price-check/trends/getDetailsId'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 const HUNTER_GLOVES = `Item Class: Gloves
 Rarity: Rare

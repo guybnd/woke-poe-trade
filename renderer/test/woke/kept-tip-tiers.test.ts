@@ -37,7 +37,7 @@ beforeAll(async () => {
   vi.stubGlobal('ResizeObserver', class { observe = noop; unobserve = noop; disconnect = noop })
   vi.stubGlobal('window', Object.assign(globalThis.window ?? {}, { addEventListener: noop, removeEventListener: noop, innerWidth: 1920, innerHeight: 1080 }))
   Data.useGameData('poe1')
-  await Data.init('en')
+  await Data.init()
   const C = await import('@/web/Config')
   await import('@/web/background/Prices')
   C.updateConfig(C.defaultConfig())
@@ -95,7 +95,7 @@ describe("PoE 2: a build item's tooltip", () => {
   beforeAll(async () => {
     tooltip.tip.value = null
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
   }, 60_000)
   it('has its mod tiers while hovered', async () => {
     const live = mount({})

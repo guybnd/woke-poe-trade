@@ -2,18 +2,6 @@
 // calculator (the same links Exiled Exchange 2 opens). Loaded only in PoE 2.
 import type { LookupTab, UrlItem } from '../lookup'
 
-const POE2DB_LANGS: Record<string, string> = {
-  'en': 'us',
-  'ru': 'ru',
-  'cmn-Hant': 'tw',
-  'ko': 'kr',
-  'ja': 'jp',
-  'de': 'de',
-  'es': 'sp',
-  'pt': 'pt',
-  'fr': 'fr'
-}
-
 // "Waystone (Tier 14)" and "Uncut Skill Gem (Level 19)" have one page for
 // every tier or level, under the plain name (poe2db.tw/us/Waystone_(Tier_14) is
 // a 404, /Waystone the page).
@@ -35,14 +23,14 @@ export function poe2Craftable (category: string): boolean {
   return COE_CLASSES.has(category)
 }
 
-export function poe2LookupUrl (tab: LookupTab, item: UrlItem, language: string): string {
+export function poe2LookupUrl (tab: LookupTab, item: UrlItem): string {
   const refName = pageName(item.info.refName)
   switch (tab) {
     case 'wiki':
       return `https://www.poe2wiki.net/wiki/${encodeURIComponent(refName.replaceAll(' ', '_'))}`
     case 'poedb': {
       const slug = encodeURIComponent(refName.replaceAll("'", '').replaceAll(' ', '_'))
-      return `https://poe2db.tw/${POE2DB_LANGS[language] ?? 'us'}/${slug}`
+      return `https://poe2db.tw/us/${slug}`
     }
     case 'coe':
       return `https://craftofexile.com/?game=poe2&eimport=${encodeURIComponent(item.rawText)}`

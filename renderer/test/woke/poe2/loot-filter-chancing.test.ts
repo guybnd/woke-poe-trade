@@ -33,7 +33,7 @@ const noDrop = (name: string) => neverDrops(UNIQUES.uniques[name])
 let own: OwnTables
 beforeAll(async () => {
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
   lootGame.value = 'poe2'
   const items = [...Data.ITEMS_ITERATOR('"namespace":"')] as unknown as Poe2DataItem[]
   own = ownTables2(items, DAY1.items, ownRules, DAY1.divineChaos)!

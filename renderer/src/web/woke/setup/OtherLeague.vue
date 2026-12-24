@@ -11,8 +11,8 @@
 <script setup lang="ts">
 // Setup on Automatic with both games installed: the league of the game this
 // window isn't for. useLeagues (background/Leagues.ts) holds one game's only.
-import { shallowRef, watch } from 'vue'
-import { AppConfig, poeWebApi } from '@/web/Config'
+import { shallowRef } from 'vue'
+import { AppConfig } from '@/web/Config'
 import { readLeagues, startLeague } from '@/web/background/Leagues'
 import { ensureWokeConfig } from '../modules'
 import { WButton } from '../ui'
@@ -52,6 +52,5 @@ async function load () {
     if (mine === asked) state.value = 'failed'
   }
 }
-// PoE 1's list comes from the game language's own site.
-watch(() => poeWebApi(poe2), load, { immediate: true })
+load()
 </script>

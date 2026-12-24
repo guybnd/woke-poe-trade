@@ -60,7 +60,7 @@ describe('PoE 1', () => {
   /** The ring without its Life prefix or its last suffix, for room. */
   const without = (text: string, name: RegExp) => text.replace(new RegExp(`\\{[^\\n]*"${name.source}"[^\\n]*\\}\\n[^\\n]*\\n?`), '').trimEnd()
 
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en'); kindOf = poe1KindOf })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init(); kindOf = poe1KindOf })
 
   it('reads both wordings, and not the implicit, the multi-craft mod or a numbered lock', () => {
     const of = (...lines: string[]) => metamodsOf('poe1', [{ gen: 'prefix', name: '', lines, tags: [], fractured: false, crafted: true, desecrated: false, unrevealed: false }])
@@ -430,7 +430,7 @@ describe('PoE 1', () => {
 
 describe('PoE 2', () => {
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     kindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
   })

@@ -1,5 +1,5 @@
 // Marks PoE 1 exchange items the trade site no longer lists: `tradeRetired: true`
-// in every language's items.ndjson. 3.30 replaced scarabs with Threads and the
+// in items.ndjson. 3.30 replaced scarabs with Threads and the
 // site's data/static dropped every scarab, the Sacrifice and Mortal fragments,
 // three astrolabes, Maven's Chisel of Scarabs and the Skittering Delirium Orb
 // (136 ids, data hunt 2026-12-20). The price check says such an item is
@@ -20,8 +20,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
-const DATA = path.join(ROOT, 'renderer/public/data')
-const LANGUAGES = ['en', 'ru', 'cmn-Hant', 'ko']
+const FILE = path.join(ROOT, 'renderer/public/data/en/items.ndjson')
 const URL = 'https://www.pathofexile.com/api/trade/data/static'
 const UA = 'woke-poe-trade data-audit'
 
@@ -68,10 +67,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const ids = staticIds(await res.json())
   // A short or broken list would mark every exchange item retired.
   if (ids.size < 500) throw new Error(`only ${ids.size} static ids: the trade site's list changed shape?`)
-  for (const lang of LANGUAGES) {
-    const file = path.join(DATA, lang, 'items.ndjson')
-    const { text, marked, unmarked } = markRetired(fs.readFileSync(file, 'utf8'), ids)
-    console.log(`${lang}: ${marked.length} marked, ${unmarked.length} unmarked${marked.length ? ` (${marked.slice(0, 6).join(', ')}${marked.length > 6 ? ', ...' : ''})` : ''}`)
-    if (!check && (marked.length || unmarked.length)) fs.writeFileSync(file, text)
-  }
+  const { text, marked, unmarked } = markRetired(fs.readFileSync(FILE, 'utf8'), ids)
+  console.log(`${marked.length} marked, ${unmarked.length} unmarked${marked.length ? ` (${marked.slice(0, 6).join(', ')}${marked.length > 6 ? ', ...' : ''})` : ''}`)
+  if (!check && (marked.length || unmarked.length)) fs.writeFileSync(FILE, text)
 }

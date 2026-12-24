@@ -158,13 +158,13 @@ describe('PoE 1: PoB crafted and fractured mods have no side', () => {
 describe('PoE 2: PoB crafted and fractured mods have no side', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(async () => {
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('a PoE 2 ring\'s crafted and fractured resistances read without a side', () => {

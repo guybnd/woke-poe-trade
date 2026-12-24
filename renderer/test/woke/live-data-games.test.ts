@@ -29,7 +29,7 @@ globalThis.fetch = (async (url: string) => {
     : new Response(typeof body === 'string' ? body : JSON.stringify(body))
 }) as typeof fetch
 
-const { checkLiveDataNow, dataFileUrl, onSharedDataChange, startLiveDataChecks, useDownloadedData } = await import('@/web/woke/app/live-data')
+const { dataFileUrl, onSharedDataChange, startLiveDataChecks, useDownloadedData } = await import('@/web/woke/app/live-data')
 const { useLiveData } = await import('@/assets/data')
 
 beforeEach(() => { state.asked = []; state.version = 7; vi.mocked(useLiveData).mockClear(); delete files['/live-data/en/files.json'] })
@@ -39,9 +39,9 @@ describe('live data per game', () => {
     state.poe2 = true
     let changed = 0
     const stop = onSharedDataChange(() => { changed++ })
-    await useDownloadedData('en')
+    await useDownloadedData()
     stop()
-    expect(state.asked).toEqual([{ name: 'live-data-cached', args: { language: 'en', bundled: 5, game: 'poe2' } }])
+    expect(state.asked).toEqual([{ name: 'live-data-cached', args: { bundled: 5, game: 'poe2' } }])
     expect(dataFileUrl('league/patches.json')).toBe('/live-data/poe2/league/patches.json')
     expect(dataFileUrl('poe2/areas.json')).toBe('/live-data/poe2/poe2/areas.json')
     expect(dataFileUrl('poe2/maps.json')).toBe('/data/poe2/maps.json')
@@ -49,7 +49,7 @@ describe('live data per game', () => {
       expect(dataFileUrl(file)).toBe(`/data/${file}`)
     }
     // The file the download doesn't have is the app's own PoE 2 one.
-    expect(vi.mocked(useLiveData).mock.calls).toEqual([['en', 'new PoE 2 items', 'own PoE 2 stats']])
+    expect(vi.mocked(useLiveData).mock.calls).toEqual([['new PoE 2 items', 'own PoE 2 stats']])
     // A chart that opened before the download hears about it.
     expect(changed).toBe(1)
   })
@@ -62,12 +62,12 @@ describe('live data per game', () => {
     files[`/live-data/${dir}/files.json`] = { items: 'h3' }
     files['/data/en/stats.ndjson'] = ''
     state.version = null
-    await useDownloadedData('en')
+    await useDownloadedData()
     let changed = 0
     const stop = onSharedDataChange(() => { changed++ })
     state.version = 7
     try {
-      await useDownloadedData('en')
+      await useDownloadedData()
       expect(changed).toBe(1)
     } finally {
       stop()
@@ -78,8 +78,8 @@ describe('live data per game', () => {
 
   it('PoE 1: the patch list comes with its other shared files and items', async () => {
     state.poe2 = false
-    await useDownloadedData('en')
-    expect(state.asked).toEqual([{ name: 'live-data-cached', args: { language: 'en', bundled: 5 } }])
+    await useDownloadedData()
+    expect(state.asked).toEqual([{ name: 'live-data-cached', args: { bundled: 5 } }])
     expect(dataFileUrl('league/patches.json')).toBe('/live-data/en/league/patches.json')
     expect(dataFileUrl('league/vaults.json')).toBe('/live-data/en/league/vaults.json')
     expect(useLiveData).toHaveBeenCalledTimes(1)
@@ -89,7 +89,7 @@ describe('live data per game', () => {
     for (const poe2 of [true, false]) {
       state.poe2 = poe2
       state.version = null
-      await useDownloadedData('en')
+      await useDownloadedData()
       expect(dataFileUrl('league/patches.json')).toBe('/data/league/patches.json')
     }
   })
@@ -97,7 +97,7 @@ describe('live data per game', () => {
   it('PoE 1: a version bump for the patch list alone rebuilds no item data', async () => {
     state.poe2 = false
     files['/live-data/en/files.json'] = {}
-    await useDownloadedData('en')
+    await useDownloadedData()
     expect(useLiveData).not.toHaveBeenCalled()
     expect(dataFileUrl('league/patches.json')).toBe('/live-data/en/league/patches.json')
   })
@@ -106,12 +106,14 @@ describe('live data per game', () => {
     state.poe2 = false
     files['/live-data/en/files.json'] = { items: 'h1' }
     files['/data/en/stats.ndjson'] = ''
-    await useDownloadedData('en')
+    await useDownloadedData()
     expect(useLiveData).toHaveBeenCalledTimes(1)
     // The periodic check finds version 8, a patch list bump: same items.
-    startLiveDataChecks(() => 'en')
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    startLiveDataChecks()
     state.version = 8
-    checkLiveDataNow()
+    vi.runOnlyPendingTimers()
+    vi.useRealTimers()
     await vi.waitFor(() => { expect(state.asked.some(a => a.name === 'live-data-check')).toBe(true) })
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(state.asked.find(a => a.name === 'live-data-check')!.args.bundledFiles).toEqual({ items: 'own-items', stats: 'own-stats' })
@@ -127,7 +129,7 @@ describe('live data per game', () => {
     files['/data/en/items.ndjson'] = ''
     files['/data/en/stats.ndjson'] = ''
     try {
-      await useDownloadedData('en')
+      await useDownloadedData()
       expect(dataFileUrl('league/patches.json')).toBe('/live-data/en/league/patches.json')
       expect(useLiveData).not.toHaveBeenCalled()
     } finally {

@@ -32,11 +32,11 @@ describe('PoE 2 trade whispers', () => {
   })
 
   it('reads whisper lines both ways', () => {
-    const inn = parsePoe2TradeLine(at('@From <GLD> Buyer_one: Hi, I would like to buy your Tabula Rasa Simple Robe listed for 5 exalted in Standard (stash tab "~price"; position: left 1, top 2)'), 0, 'en')
+    const inn = parsePoe2TradeLine(at('@From <GLD> Buyer_one: Hi, I would like to buy your Tabula Rasa Simple Robe listed for 5 exalted in Standard (stash tab "~price"; position: left 1, top 2)'), 0)
     expect(inn).toMatchObject({ kind: 'whisper-in', who: 'Buyer_one', offer: { item: 'Tabula Rasa Simple Robe', price: { amount: 5, currency: 'Exalted Orb' } } })
-    const out = parsePoe2TradeLine(at("@To Seller_one: Hi, I'd like to buy your 49 Exalted Orb for my 1 Chaos Orb in Runes of Aldur"), 0, 'en')
+    const out = parsePoe2TradeLine(at("@To Seller_one: Hi, I'd like to buy your 49 Exalted Orb for my 1 Chaos Orb in Runes of Aldur"), 0)
     expect(out).toMatchObject({ kind: 'whisper-out', who: 'Seller_one', offer: { item: 'Exalted Orb', qty: 49, bulk: true } })
-    expect(parsePoe2TradeLine(at('@From Friend: you on?'), 0, 'en')).toMatchObject({ kind: 'whisper-in', offer: null })
+    expect(parsePoe2TradeLine(at('@From Friend: you on?'), 0)).toMatchObject({ kind: 'whisper-in', offer: null })
   })
 
   it('reads the area, party, trade and AFK lines', () => {
@@ -49,27 +49,27 @@ describe('PoE 2 trade whispers', () => {
       at(': AFK mode is now ON. Autoreply "This player is AFK."'),
       at(': AFK mode is now OFF.'),
       area
-    ].map(l => parsePoe2TradeLine(l, 0, 'en')?.kind)
+    ].map(l => parsePoe2TradeLine(l, 0)?.kind)
     expect(kinds).toEqual(['joined', 'left', 'trade-accepted', 'trade-cancelled', 'offline', 'afk', 'afk', 'entered'])
     // DND isn't AFK (PoE 1 doesn't read it either), and chat is never an event.
-    expect(parsePoe2TradeLine(at(': DND mode is now ON. Autoreply "busy"'), 0, 'en')).toBeNull()
-    expect(parsePoe2TradeLine(at('#Faker: : Buyer_one has joined the area.'), 0, 'en')).toBeNull()
-    expect(parsePoe2TradeLine(at('[SCENE] Set Source [The Grelwood]'), 0, 'en')).toBeNull()
+    expect(parsePoe2TradeLine(at(': DND mode is now ON. Autoreply "busy"'), 0)).toBeNull()
+    expect(parsePoe2TradeLine(at('#Faker: : Buyer_one has joined the area.'), 0)).toBeNull()
+    expect(parsePoe2TradeLine(at('[SCENE] Set Source [The Grelwood]'), 0)).toBeNull()
   })
 
   it('reads "<name> is not online", and marks that buyer offline', () => {
-    expect(parsePoe2TradeLine(at(': Buyer_one is not online.'), 0, 'en')).toMatchObject({ kind: 'offline', who: 'Buyer_one' })
-    expect(parsePoe2TradeLine(at('#Faker: Buyer_one is not online.'), 0, 'en')).toBeNull()
+    expect(parsePoe2TradeLine(at(': Buyer_one is not online.'), 0)).toMatchObject({ kind: 'offline', who: 'Buyer_one' })
+    expect(parsePoe2TradeLine(at('#Faker: Buyer_one is not online.'), 0)).toBeNull()
     const book = newBook()
-    applyEvent(book, parsePoe2TradeLine(at('@From Buyer_one: Hi, I would like to buy your Ring listed for 5 exalted in Standard (stash tab "x"; position: left 1, top 1)'), 0, 'en')!)
-    applyEvent(book, parsePoe2TradeLine(at('@From Buyer_two: Hi, I would like to buy your Amulet listed for 5 exalted in Standard (stash tab "x"; position: left 2, top 1)'), 0, 'en')!)
+    applyEvent(book, parsePoe2TradeLine(at('@From Buyer_one: Hi, I would like to buy your Ring listed for 5 exalted in Standard (stash tab "x"; position: left 1, top 1)'), 0)!)
+    applyEvent(book, parsePoe2TradeLine(at('@From Buyer_two: Hi, I would like to buy your Amulet listed for 5 exalted in Standard (stash tab "x"; position: left 2, top 1)'), 0)!)
     // No whisper sent first: PoE 2's line says who on its own.
-    applyEvent(book, parsePoe2TradeLine(at(': Buyer_one is not online.'), 0, 'en')!)
+    applyEvent(book, parsePoe2TradeLine(at(': Buyer_one is not online.'), 0)!)
     expect(book.offers.map(o => [o.who, o.offline])).toEqual([['Buyer_one', true], ['Buyer_two', false]])
   })
 
   it('takes the time from the line', () => {
-    expect(parsePoe2TradeLine(at(': Trade accepted.'), 0, 'en')?.at).toBe(new Date(2026, 11, 1, 10, 0, 0).getTime())
+    expect(parsePoe2TradeLine(at(': Trade accepted.'), 0)?.at).toBe(new Date(2026, 11, 1, 10, 0, 0).getTime())
   })
 })
 

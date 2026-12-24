@@ -5,7 +5,7 @@ import * as Data from '@/assets/data'
 describe('PoE 2 data', () => {
   it('loads, without stopping on PoE 1 stats it lacks', async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     expect(Data.isPoe2Data()).toBe(true)
     expect(Data.ITEM_BY_REF('ITEM', 'Rider Bow')?.length).toBe(1)
     expect(Data.ITEM_BY_REF('GEM', 'Abiding Hex')?.length).toBe(1)

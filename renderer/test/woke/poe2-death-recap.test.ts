@@ -195,7 +195,7 @@ describe('waystone checks', () => {
 
   it('reads a copied waystone\'s mods; unread lines lose their roll range', async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     try {
       const c = checkFromItem(parseItem(fixture('poe2/RareMap.txt')), 1)!
@@ -255,7 +255,7 @@ describe('waystone ratings', () => {
   })
 
   describe('with PoE 2 stat data', () => {
-    beforeAll(async () => { Data.useGameData('poe2'); await Data.init('en') })
+    beforeAll(async () => { Data.useGameData('poe2'); await Data.init() })
     afterAll(() => { Data.useGameData('poe1') })
 
     it("finds a mod kept under the stat's first wording, and shows the waystone's", () => {

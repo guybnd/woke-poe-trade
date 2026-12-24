@@ -5,7 +5,7 @@ import type { Ref } from 'vue'
 import { ITEM_BY_REF } from '@/assets/data'
 import type { BaseType } from '@/assets/data/interfaces'
 import { createVirtualItem, ItemRarity } from '@/parser/ParsedItem'
-import { AppConfig, poeWebApi } from '@/web/Config'
+import { poeWebApi } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
 import type { WidgetManager } from '@/web/overlay/interfaces'
@@ -76,11 +76,10 @@ export function useItemActions ({ wm, prices, selected, foulPicked, remember, se
   // A Foulborn unique (its row, or a Foulborn kind picked under it).
   const isFoul = (name: string) => isFoulborn(name) || foulPicked(baseUniqueName(name))
 
-  // A Viscera and the version its name says (Wickerman module on). Its copy is
-  // written in English, which only an English client's price check reads.
+  // A Viscera and the version its name says (Wickerman module on).
   function visceraOf (entry: Item) {
     const table = visceraTable()
-    if (!table || AppConfig().language !== 'en') return null
+    if (!table) return null
     const effect = entry.kind === 'price' && entry.group.variants.length === 1 ? entry.group.variants[0].variant : undefined
     return visceraByName(table, englishName(entry), effect)
   }
@@ -139,7 +138,7 @@ export function useItemActions ({ wm, prices, selected, foulPicked, remember, se
     const ns = info?.namespace ?? (entry.kind === 'price' ? nsOf(entry.group.type) : 'ITEM')
     const kind = ns === 'UNIQUE' ? 'unique' : ns === 'GEM' ? 'gem' : ns === 'DIVINATION_CARD' ? 'card' : 'item'
     // Foulborn: Foulborn copies only. Any other unique: none of them.
-    const q = tradeSearch({ name }, kind, info, AppConfig().language === 'en', isFoul(name))
+    const q = tradeSearch({ name }, kind, info, isFoul(name))
     window.open(tradeUrl(league, { ...q, status: priceCheckTradeStatus(info) }, getTradeEndpoint()))
   }
 

@@ -63,7 +63,7 @@ export const usePoeninja = createGlobalState(() => {
 
   async function load (force = false) {
     const league = leagues.selected.value
-    if (!league?.isPopular || league.realm !== 'pc-ggg') {
+    if (!league?.isPopular) {
       // A download for the previous league must not keep the spinner up.
       stopDownload()
       isLoading.value = false

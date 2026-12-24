@@ -37,7 +37,7 @@ const inPoe1 = <T>(fn: () => T): T => {
 
 beforeAll(async () => {
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
   useGameReader(POE2_READER)
 })
 afterEach(() => { Data.useGameData('poe2') })

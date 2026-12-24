@@ -51,7 +51,7 @@ const { default: Poe2Planner } = await import('@/web/woke/map-mods/poe2/Poe2Plan
 const { provider } = await import('@/web/woke/search/poe2/items')
 const { openRooms } = await import('@/web/woke/special-items/temple')
 
-const OPTS = { league: LEAGUE, merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: true }
+const OPTS = { league: LEAGUE, merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 beforeEach(() => { opened.length = 0 })
 afterAll(() => { vi.unstubAllGlobals() })
@@ -76,7 +76,7 @@ function read (link: string) {
 describe('trade links from windows, PoE 1', () => {
   beforeAll(async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it("a Chronicle's room", async () => {
@@ -105,7 +105,7 @@ describe('trade links from windows, PoE 1', () => {
 describe('trade links from windows, PoE 2', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
   })
   afterAll(() => { Data.useGameData('poe1') })
 

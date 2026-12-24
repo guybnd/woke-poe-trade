@@ -1,13 +1,12 @@
 // What the price check asks about the item itself: its name or kind, and the
 // chips under it (rarity, links, quality, corrupted...).
-import { ITEM_BY_REF, isPoe2Data, type BaseType } from '@/assets/data'
+import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
 import { ItemCategory, ItemRarity, type ParsedItem, type SocketColours } from '@/parser'
 import { getPropQuality } from '@/parser/calc-q20'
 import { ARMOUR, CONSUMABLE_CRAFTABLE_ITEM, HEIST_EQUIPMENT, JEWELLERY, MAGIC_ONLY_OR_UNIQUE_ITEM, WEAPON } from '@/parser/meta'
 import { ModifierMechanic, ModifierType } from '@/parser/modifiers'
 import { isCorpse } from '@/web/woke/shared/corpses'
 import { SPECIAL_SUPPORT_GEM } from '@/web/woke/shared/gem-ninja-name'
-import { PERMANENT_SC } from '../../background/Leagues'
 import { tradeTag } from '../trade/common'
 import { CATEGORY_TO_TRADE_ID, VISCERA_SLOT_TRADE_ID } from '../trade/trade-ids'
 import type { FilterNumeric, ItemFilters } from './interfaces'
@@ -20,8 +19,6 @@ export interface CreateOptions {
   activateStockFilter: boolean
   /** Priced as what it is (a base, a map), not by its rolls. */
   exact: boolean
-  /** Ask by the English names, whatever the item's language. */
-  useEn: boolean
 }
 
 type Search = ItemFilters['searchExact']
@@ -66,8 +63,7 @@ const KIND_FIRST: Kinds = new Set([ItemCategory.SanctumRelic, ItemCategory.Charm
 
 function searchOf (item: ParsedItem, opts: CreateOptions): Pick<ItemFilters, 'searchExact' | 'searchRelaxed'> {
   const { info, category, uniqueBase, mapArea } = item
-  const inTrade = (base: BaseType) => opts.useEn ? base.refName : base.name
-  const byBase: Search = { baseType: info.name, baseTypeTrade: inTrade(info) }
+  const byBase: Search = { baseType: info.name, baseTypeTrade: info.name }
   // The area of an item that names one.
   const area = () => ({
     baseType: mapArea!.name,
@@ -76,7 +72,7 @@ function searchOf (item: ParsedItem, opts: CreateOptions): Pick<ItemFilters, 'se
     disabled: false
   })
 
-  if (category === ItemCategory.Gem) return { searchExact: gemSearch(item, byBase, inTrade) }
+  if (category === ItemCategory.Gem) return { searchExact: gemSearch(item, byBase) }
   if (isGoods(item)) {
     return { searchExact: info.refName === 'Scrying Orb' ? { ...byBase, sub: mapArea && area() } : byBase }
   }
@@ -85,7 +81,7 @@ function searchOf (item: ParsedItem, opts: CreateOptions): Pick<ItemFilters, 'se
   if (isMap && info.area?.blighted) {
     const map = ITEM_BY_REF('ITEM', 'Map')![0]
     // A white Tier 16's copy names no area: any blighted map of its tier.
-    return { searchExact: { baseType: info.name, baseTypeTrade: inTrade(map), discriminatorTrade: 'map', sub: mapArea && area() } }
+    return { searchExact: { baseType: info.name, baseTypeTrade: map.name, discriminatorTrade: 'map', sub: mapArea && area() } }
   }
   if (!isMap) {
     // Any area of its kind, with this one as a chip.
@@ -96,7 +92,7 @@ function searchOf (item: ParsedItem, opts: CreateOptions): Pick<ItemFilters, 'se
   }
 
   const searchExact: Search = item.rarity === ItemRarity.Unique && uniqueBase
-    ? { name: info.name, nameTrade: inTrade(info), baseTypeTrade: inTrade(uniqueBase) }
+    ? { name: info.name, nameTrade: info.name, baseTypeTrade: uniqueBase.name }
     : byBase
   if (isMap) {
     if (info.refName === 'Map' || uniqueBase?.refName === 'Map') searchExact.discriminatorTrade = 'map'
@@ -116,16 +112,16 @@ function searchOf (item: ParsedItem, opts: CreateOptions): Pick<ItemFilters, 'se
   }
 }
 
-function gemSearch ({ info, vaalGem }: ParsedItem, byBase: Search, inTrade: (base: BaseType) => string): Search {
+function gemSearch ({ info, vaalGem }: ParsedItem, byBase: Search): Search {
   const { transfigured, normalVariant } = info.gem!
   return {
     ...byBase,
     // The trade site has a transfigured gem as a variant of the plain one.
     ...(transfigured
-      ? { baseTypeTrade: inTrade(ITEM_BY_REF('GEM', normalVariant!)![0]), discriminatorTrade: info.tradeDisc! }
+      ? { baseTypeTrade: ITEM_BY_REF('GEM', normalVariant!)![0].name, discriminatorTrade: info.tradeDisc! }
       : {}),
     ...(vaalGem
-      ? { sub: { baseType: vaalGem.name, baseTypeTrade: inTrade(vaalGem), discriminatorTrade: info.tradeDisc, disabled: false } }
+      ? { sub: { baseType: vaalGem.name, baseTypeTrade: vaalGem.name, discriminatorTrade: info.tradeDisc, disabled: false } }
       : {})
   }
 }
@@ -218,7 +214,7 @@ function gearChips (item: ParsedItem, opts: CreateOptions): Chips {
 
   return {
     stackSize: stackOf(item, opts),
-    ...(category === ItemCategory.Map ? mapChips(item, opts) : {}),
+    ...(category === ItemCategory.Map ? mapChips(item) : {}),
     areaLevel: areaLevelOf(item),
     sentinelCharge: item.sentinelCharge != null ? { value: item.sentinelCharge, disabled: false } : undefined,
 
@@ -232,7 +228,7 @@ function gearChips (item: ParsedItem, opts: CreateOptions): Chips {
     rarity: rarityOf(item, opts),
     mirrored: item.isMirrored ? { disabled: false, hidden: false } : isOpen ? { disabled: true, hidden: true } : undefined,
     split: item.isSplit ? { disabled: false, hidden: false }
-      : isClean && canSplit(item) && (opts.exact || !PERMANENT_SC.includes(opts.league)) ? { disabled: true, hidden: true }
+      : isClean && canSplit(item) && (opts.exact || opts.league !== 'Standard') ? { disabled: true, hidden: true }
         : undefined,
     fractured: fracturedOf(item, Boolean(isClean)),
     foil: item.isFoil ? { disabled: false } : undefined,
@@ -258,11 +254,11 @@ function gearChips (item: ParsedItem, opts: CreateOptions): Chips {
   }
 }
 
-function mapChips ({ info, mapCompletionReward: reward, mapTier }: ParsedItem, { useEn }: CreateOptions): Chips {
+function mapChips ({ info, mapCompletionReward: reward, mapTier }: ParsedItem): Chips {
   const blighted = { 'Map': false, 'Blighted Map': 'Blighted', 'Blight-ravaged Map': 'Blight-ravaged' } as const
   return {
     mapBlighted: info.refName in blighted ? { value: blighted[info.refName as keyof typeof blighted] } : undefined,
-    mapCompletionReward: reward && { name: reward.name, nameTrade: useEn ? reward.refName : reward.name },
+    mapCompletionReward: reward && { name: reward.name, nameTrade: reward.name },
     mapTier: mapTier ? { value: mapTier, disabled: false } : undefined
   }
 }

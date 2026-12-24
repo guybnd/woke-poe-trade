@@ -17,7 +17,7 @@ import { buildStatHeader, headerFilters } from '@/web/woke/price-insight/stat-he
 describe('PoE 2 stat header, one damage type', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
 

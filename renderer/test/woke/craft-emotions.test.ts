@@ -35,7 +35,7 @@ function seeded (seed: number) {
 
 describe('PoE 2', () => {
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader(POE2_READER)
   })
   function ruby () {
@@ -151,7 +151,7 @@ describe('PoE 2', () => {
 })
 
 describe('PoE 1', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
   it('a PoE 1 item has no emotions', () => {
     const text = fixture('items/rare-body-armour-tiers.txt')
     const item = readCraftItem('poe1', text, parseItem(text), poe1File, poe1KindOf)

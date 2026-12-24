@@ -205,11 +205,11 @@ describe('real items from each game', () => {
   let poe2Gem = { name: '', id: '' }
   let poe2Unique = ''
   beforeAll(async () => {
-    await Data.init('en')
+    await Data.init()
     const hh = parseItem(fixture('items/unique-headhunter.txt'))
     poe1 = { name: hh.info.refName, id: denseInfoToDetailsId({ name: hh.info.refName, variant: hh.info.unique?.base }) }
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     const gem = parseItem(fixture('poe2/UncutSkillGem.txt'))
     poe2Gem = { name: gem.info.refName, id: denseInfoToDetailsId({ name: gem.info.refName }) }

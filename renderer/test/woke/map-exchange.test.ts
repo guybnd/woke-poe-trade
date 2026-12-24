@@ -19,7 +19,7 @@ import { mapExchange, asExchangeItem } from '@/web/woke/price-insight/map-exchan
 import { kindChoices, mapKindOf, setPick } from '@/web/price-check/filters/pseudo/map-kind'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Covens', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Covens', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 // Both presets: the props one (opens on a rare map) and the bulk one (by type).
 function noElder (file: string, preset = 'filters.preset_pseudo') {

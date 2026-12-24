@@ -17,7 +17,7 @@ vi.mock('@/web/Config', () => ({
   poeWebApi: () => 'www.pathofexile.com'
 }))
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 function gem (name: string, level: number, quality: number, corrupted: boolean) {
   return `Item Class: Skill Gems
@@ -81,17 +81,17 @@ describe('gem versions', () => {
     const list = listVersions(ROWS, [], { vaal: false, level: 21, quality: 20, corrupted: true })
     const at = (key: string) => list.find(v => v.key === key)!
 
-    const q2020 = createTradeRequest(versionFilters(filters, at('20/20'), forms, false), []).query
+    const q2020 = createTradeRequest(versionFilters(filters, at('20/20'), forms), []).query
     expect(q2020.filters.misc_filters?.filters).toMatchObject({
       gem_level: { min: 20 }, quality: { min: 20 }, corrupted: { option: 'false' }
     })
     expect(q2020.filters.misc_filters?.filters.gem_imbued).toBeUndefined()
 
-    const q1 = createTradeRequest(versionFilters(filters, at('1'), forms, false), []).query
+    const q1 = createTradeRequest(versionFilters(filters, at('1'), forms), []).query
     expect(q1.filters.misc_filters?.filters.gem_level).toBeUndefined()
     expect(q1.filters.misc_filters?.filters.quality).toBeUndefined()
 
-    const q21 = createTradeRequest(versionFilters(filters, at('21/23c'), forms, false), []).query
+    const q21 = createTradeRequest(versionFilters(filters, at('21/23c'), forms), []).query
     expect(q21.filters.misc_filters?.filters).toMatchObject({
       gem_level: { min: 21 }, quality: { min: 23 }, corrupted: { option: 'true' }, gem_imbued: { option: 'false' }
     })
@@ -108,20 +108,16 @@ describe('gem versions', () => {
     const v = (vaalRow: boolean): GemVersion => ({ key: '20/20c', vaal: vaalRow, level: 20, quality: 20, corrupted: true, chaos: 60, own: false })
     const plain = { searchExact: { baseType: 'Righteous Fire', baseTypeTrade: 'Righteous Fire' }, trade: { league: 'Mirage' } } as unknown as ItemFilters
 
-    expect(versionFilters(plain, v(true), forms, false).searchExact.sub).toEqual({ baseType: 'Vaal Righteous Fire', baseTypeTrade: 'Vaal Righteous Fire', disabled: false })
-    expect(versionFilters(plain, v(false), forms, false).searchExact.sub).toBeUndefined()
+    expect(versionFilters(plain, v(true), forms).searchExact.sub).toEqual({ baseType: 'Vaal Righteous Fire', baseTypeTrade: 'Vaal Righteous Fire', disabled: false })
+    expect(versionFilters(plain, v(false), forms).searchExact.sub).toBeUndefined()
 
     const withSub = { ...plain, searchExact: { ...plain.searchExact, sub: { baseType: 'Vaal Righteous Fire', disabled: false } } }
-    expect(versionFilters(withSub, v(false), forms, false).searchExact.sub!.disabled).toBe(true)
-    expect(versionFilters(withSub, v(true), forms, false).searchExact.sub!.disabled).toBe(false)
-
-    // An English trade search from another client language uses the English name.
-    const fr = { ...vaal, name: 'Feu vertueux de Vaal' } as BaseType
-    expect(versionFilters(plain, v(true), { base, vaal: fr }, true).searchExact.sub!.baseTypeTrade).toBe('Vaal Righteous Fire')
+    expect(versionFilters(withSub, v(false), forms).searchExact.sub!.disabled).toBe(true)
+    expect(versionFilters(withSub, v(true), forms).searchExact.sub!.disabled).toBe(false)
 
     const namedVaal = { ...plain, searchExact: { baseType: 'Vaal Righteous Fire', baseTypeTrade: 'Vaal Righteous Fire' } }
-    expect(versionFilters(namedVaal, v(false), forms, false).searchExact).toEqual({ baseType: 'Righteous Fire', baseTypeTrade: 'Righteous Fire' })
-    expect(versionFilters(namedVaal, v(true), forms, false).searchExact).toEqual(namedVaal.searchExact)
+    expect(versionFilters(namedVaal, v(false), forms).searchExact).toEqual({ baseType: 'Righteous Fire', baseTypeTrade: 'Righteous Fire' })
+    expect(versionFilters(namedVaal, v(true), forms).searchExact).toEqual(namedVaal.searchExact)
   })
 })
 

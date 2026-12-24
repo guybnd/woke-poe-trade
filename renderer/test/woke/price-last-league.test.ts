@@ -224,10 +224,10 @@ describe('real items from each game', () => {
   let poe1Name = ''
   let poe2Name = ''
   beforeAll(async () => {
-    await Data.init('en')
+    await Data.init()
     poe1Name = parseItem(fixture('items/unique-headhunter.txt')).info.refName
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     poe2Name = parseItem(fixture('poe2/UniqueMageblood.txt')).info.refName
   })

@@ -37,7 +37,7 @@ beforeAll(async () => {
   vi.stubGlobal('document', any)
   vi.stubGlobal('ResizeObserver', class { observe = noop; unobserve = noop; disconnect = noop })
   vi.stubGlobal('window', Object.assign(globalThis.window ?? {}, { addEventListener: noop, removeEventListener: noop, innerWidth: 1920, innerHeight: 1080 }))
-  await Data.init('en')
+  await Data.init()
   const C = await import('@/web/Config')
   C.updateConfig(C.defaultConfig())
   game = await import('@/web/woke/game')

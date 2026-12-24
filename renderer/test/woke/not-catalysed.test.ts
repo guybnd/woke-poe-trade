@@ -14,7 +14,7 @@ import { createFilters } from '@/web/price-check/filters/create-item-filters'
 import { createTradeRequest } from '@/web/price-check/trade/pathofexile-trade'
 /* eslint-enable import/first */
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: true }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: true }
 
 const qualityFilter = (filters: ReturnType<typeof createFilters>) =>
   createTradeRequest(filters, []).query.filters.misc_filters?.filters.quality

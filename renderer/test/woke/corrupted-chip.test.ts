@@ -16,7 +16,7 @@ import type { ParsedItem } from '@/parser'
 import type { CorruptedSearch } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import/first */
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: true }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: true }
 
 const filtersOf = (item: ParsedItem) => createFilters(item, OPTS)
 const opening = (text: string) => filtersOf(parseItem(text)).corrupted?.search

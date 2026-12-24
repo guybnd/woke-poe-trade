@@ -4,13 +4,11 @@ import { ITEM_BY_TRANSLATED } from '@/assets/data'
 // after ("Seething Divine Life Flask of Staunching"). The base is the longest
 // run of words that names one.
 export function magicBasetype (name: string): string | undefined {
-  // Chinese and Japanese names have no spaces: any run of characters.
-  const gap = name.includes(' ') ? ' ' : ''
-  const words = name.split(gap)
+  const words = name.split(' ')
 
   const runs: string[] = []
   for (let from = 0; from < words.length; from += 1) {
-    for (let to = from + 1; to <= words.length; to += 1) runs.push(words.slice(from, to).join(gap))
+    for (let to = from + 1; to <= words.length; to += 1) runs.push(words.slice(from, to).join(' '))
   }
   return runs
     .sort((a, b) => b.length - a.length)

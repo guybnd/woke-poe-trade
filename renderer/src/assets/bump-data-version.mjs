@@ -8,9 +8,10 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 const DATA = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/data')
-const LANGUAGES = ['en', 'ru', 'cmn-Hant', 'ko', 'poe2/en']
+// PoE 1's items and stats, and PoE 2's.
+const FOLDERS = ['en', 'poe2/en']
 const MANIFEST = path.join(DATA, 'data-version.json')
-// Item tooltips and the passive tree: one copy for every language. Keep the
+// Item tooltips and the passive tree. Keep the
 // list the same as SHARED_FILES in main/src/woke/live-data.ts.
 export const SHARED = ['tips/bases.json', 'tips/base-extras.json', 'tips/drops.json', 'tips/gems.json', 'tips/items.json', 'tips/uniques.json', 'tips/unique-extras.json', 'tips/vestigial.json',
   'tips/essences.json', 'tips/corpses.json', 'tips/unique-drop-tiers.json', 'tree/passive-tree.json', 'tree/timeless.json', 'league/viscera.json', 'mod-tiers.json', 'craft-mods.json', 'corrupted-implicits.json', 'league/ninja-icons.json', 'league/vaults.json', 'map-bonuses.json', 'league/patches.json', 'tips/keywords.json']
@@ -31,10 +32,10 @@ export function hashData (text) {
 export function currentHashes () {
   /** @type {Record<string, Record<string, string>>} */
   const out = {}
-  for (const lang of LANGUAGES) {
-    const hashes = out[lang] = /** @type {Record<string, string>} */ ({})
+  for (const folder of FOLDERS) {
+    const hashes = out[folder] = /** @type {Record<string, string>} */ ({})
     for (const name of ['items', 'stats']) {
-      hashes[name] = hashData(fs.readFileSync(path.join(DATA, lang, `${name}.ndjson`), 'utf8'))
+      hashes[name] = hashData(fs.readFileSync(path.join(DATA, folder, `${name}.ndjson`), 'utf8'))
     }
   }
   return out

@@ -23,7 +23,7 @@ import { toPoe2Request } from '@/web/price-check/trade/poe2-trade'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 const ALLOCATES = 'enchant.stat_2954116742'
 
 function anointRows (text: string) {
@@ -37,13 +37,13 @@ function anointRows (text: string) {
 describe('PoE 2: an anointment under an "{ Enhancement }" header', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(async () => {
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('reads as an enchantment, not an explicit', () => {

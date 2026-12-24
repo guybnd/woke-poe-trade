@@ -41,7 +41,7 @@ for (const [game, data, rare, weapon, unique] of [
     }
     const x = (i: SimItem) => ({ game, enchants: game === 'poe2' ? ['10% increased Life'] : [], shape: corruptShape(i.itemClass, i.rarity, true, i.name, special), special })
     beforeAll(async () => {
-      Data.useGameData(game); await Data.init('en')
+      Data.useGameData(game); await Data.init()
       if (game === 'poe2') useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     })
 

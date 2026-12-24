@@ -17,7 +17,7 @@ async function render (c: Component, props: Record<string, unknown>) {
 describe('tier marks on item rows', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
   })
   afterAll(() => Data.useGameData('poe1'))
 

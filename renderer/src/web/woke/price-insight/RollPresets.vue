@@ -17,13 +17,13 @@ import { checkedFair, modWorth } from './check-state'
 import { isValuableBasetype } from '@/web/price-check/trends/getDetailsId'
 import type { BaseState } from './base-preset'
 
-const props = defineProps<{ stats: FilterOrGroup[], item: ParsedItem, filters?: ItemFilters }>()
+const props = defineProps<{ stats: FilterOrGroup[], item: ParsedItem, filters?: ItemFilters, asBase?: boolean }>()
 const emit = defineEmits<{ (e: 'apply', preset: RollPreset | 'value' | 'base'): void }>()
 
 const showValue = computed(() => props.item.rarity === ItemRarity.Rare)
 
-// Gear that isn't unique (base-preset.ts, loaded on the first click).
-const showBase = computed(() => props.filters != null && !props.item.isUnidentified && isValuableBasetype(props.item))
+// Gear that isn't unique (base-preset.ts, loaded on the first click). The Base item search is one already.
+const showBase = computed(() => !props.asBase && props.filters != null && !props.item.isUnidentified && isValuableBasetype(props.item))
 const BASE_TITLE = 'Price it as its base: base, item level, influence, quality over 20; mods off. Click again to undo.'
 
 const VALUE_TITLE = 'Tight on mods that carry the price, loose on the rest: a rough guess from each mod and its roll. Runs the search.'
