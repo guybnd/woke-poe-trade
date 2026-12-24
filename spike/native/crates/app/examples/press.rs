@@ -23,6 +23,9 @@
 //! It takes the keyboard and mouse: only for a machine nobody is using.
 mod eye;
 use eye::Eye;
+#[allow(dead_code)]
+mod shot;
+use shot::tree;
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
@@ -142,39 +145,13 @@ fn grab_as(x: i32, y: i32, w: i32, h: i32, op: ROP_CODE) -> Vec<u8> {
         out
     }
 }
-fn save(path: &str, x: i32, y: i32, w: i32, h: i32) {
-    let mut p = grab(x, y, w, h);
-    for c in p.chunks_mut(4) { c.swap(0, 2); c[3] = 255 }
-    image::save_buffer(path, &p, w as u32, h as u32, image::ColorType::Rgba8).unwrap();
+/// Only of the stand-in's window. Says why when there's none.
+fn save(path: &str) -> Option<woke_desktop::shot::Rect> {
+    let ours = tree(std::process::id());
+    let done = shot::take(HWND(GAME.load(Ordering::SeqCst) as *mut _), |p| ours.contains(&p)).and_then(|p| shot::write(path, p.at.w, &p.pixels).map(|_| p.at));
+    done.map_err(|why| println!("no picture {}: {why}", path.rsplit(['/', '\\']).next().unwrap_or_default())).ok()
 }
 
-/// A process and everything it started.
-fn tree(root: u32) -> Vec<u32> {
-    use windows::Win32::System::Diagnostics::ToolHelp::*;
-    unsafe {
-        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).unwrap();
-        let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
-        let mut all = vec![];
-        let mut on = Process32FirstW(snap, &mut e).is_ok();
-        while on { all.push((e.th32ProcessID, e.th32ParentProcessID)); on = Process32NextW(snap, &mut e).is_ok() }
-        let _ = CloseHandle(snap);
-        let mut tree = vec![root];
-        let mut i = 0;
-        while i < tree.len() { let (p, from) = (tree[i], born(tree[i])); tree.extend(all.iter().filter(|a| a.1 == p && a.0 != p && from.is_some_and(|f| born(a.0).is_some_and(|b| b >= f))).map(|a| a.0)); i += 1 }
-        tree
-    }
-}
-/// When a process started. Windows gives numbers out again, so a child is only one if it's younger.
-fn born(pid: u32) -> Option<u64> {
-    unsafe {
-        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
-        let mut t = [FILETIME::default(); 4];
-        let [made, gone, kernel, user] = &mut t;
-        let ok = GetProcessTimes(h, made, gone, kernel, user).is_ok();
-        let _ = CloseHandle(h);
-        ok.then_some((t[0].dwHighDateTime as u64) << 32 | t[0].dwLowDateTime as u64)
-    }
-}
 /// The app and every process it started: (working set, private) in MB.
 fn memory(root: u32) -> (u64, u64) {
     let tree = tree(root);
@@ -248,6 +225,15 @@ fn readable(before: &[u8], seen: &[(Duration, Vec<u8>)]) -> Option<Duration> {
 }
 fn band() -> Option<(i32, i32)> { std::env::var("PRESS_BAND").ok().and_then(|b| { let (x, w) = b.split_once(',')?; Some((x.parse().ok()?, w.parse().ok()?)) }) }
 
+/// What of the watched column is the stand-in's, if a picture may be taken.
+fn of_band() -> Option<(woke_desktop::shot::Rect, woke_desktop::shot::Rect)> {
+    use woke_desktop::shot::{Rect, thinned};
+    let ours = tree(std::process::id());
+    let at = shot::place(HWND(GAME.load(Ordering::SeqCst) as *mut _), &|p| ours.contains(&p)).ok()?;
+    let (x, w) = band()?;
+    let column = Rect { x, y: 0, w, h: unsafe { GetSystemMetrics(SM_CYSCREEN) } };
+    Some((thinned(column, eye::ROWS as i32), thinned(column.both(at)?, eye::ROWS as i32)))
+}
 /// One picture a press, taken `at` ms after it: reading the screen takes 31 ms
 /// here and holds up what is drawn meanwhile, so a second one would already
 /// measure the first. Earlier after a readable one, later after one that isn't:
@@ -257,6 +243,7 @@ fn settle(name: &str, count: usize, eye: &mut Eye, mut ready: impl FnMut(usize) 
     let (mut at, mut step, mut was, mut empty) = (100f64, 32f64, None, None::<Vec<u8>>);
     for n in 0..count {
         if !ready(n) { return false }
+        let place = of_band();
         let before = eye.look();
         let clean = apart(empty.get_or_insert_with(|| before.clone()), &before) < before.len() as u64 / 50;
         std::thread::sleep(Duration::from_millis(150));
@@ -274,7 +261,12 @@ fn settle(name: &str, count: usize, eye: &mut Eye, mut ready: impl FnMut(usize) 
         let there = shown && far * 10 <= own;
         // Neither the empty game nor the finished check: something else was seen.
         let odd = shown && !there && far * 50 < own * 49;
-        if odd || !clean { let w = band().map_or(1, |b| b.1) as usize; let mut p = if odd { one.clone() } else { before.clone() }; for c in p.chunks_mut(4) { c.swap(0, 2); c[3] = 255 } let _ = image::save_buffer(format!("{}-{n}.png", if odd { "odd" } else { "unclean" }), &p, w as u32, (p.len() / 4 / w) as u32, image::ColorType::Rgba8); }
+        if odd || !clean {
+            let name = format!("{}-{n}.png", if odd { "odd" } else { "unclean" });
+            // It was taken a moment ago: the stand-in has to have been free before it and still be.
+            let saved = place.filter(|_| of_band() == place).and_then(|(all, own)| shot::write(&name, own.w, &woke_desktop::shot::crop(if odd { &one } else { &before }, all, own)?).ok());
+            if saved.is_none() { println!("no picture {name}: the stand-in wasn't alone in front") }
+        }
         println!("{{{tag}\"odd\":{odd},\"settle\":\"{name}\",\"n\":{},\"at\":{:.1},\"took\":{:.1},\"shown\":{shown},\"clean\":{clean},\"there\":{there},\"step\":{step}}}", n + 1, from.as_secs_f64() * 1000., (to - from).as_secs_f64() * 1000.);
         if !shown || !clean { continue }
         if was.is_some_and(|w| w != there) { step = (step / 2.).max(3.) }
@@ -326,7 +318,7 @@ fn measure(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: i
             press(&[(VIRTUAL_KEY(0x44), true), (VIRTUAL_KEY(0x44), false)]);
             let (seen, looks) = match &mut eye { Some(e) => e.watch(t, &before, 400), None => { std::thread::sleep(Duration::from_millis(1500)); let now = look(&mut None); (if now == before { vec![] } else { vec![(t.elapsed(), now)] }, 1) } };
             let name = f.file_stem().unwrap().to_string_lossy().into_owned();
-            if pass == 0 { save(&format!("{shots}/{name}.png"), 0, 0, sw, sh) }
+            if pass == 0 { save(&format!("{shots}/{name}.png")); }
             press(&[(VK_CONTROL, false)]);
             for _ in 0..10 { nudge(16, 16); std::thread::sleep(Duration::from_millis(8)); }
             std::thread::sleep(Duration::from_millis(300));
@@ -363,7 +355,7 @@ fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bo
     let got = || std::mem::take(&mut *GOT.lock().unwrap()).join(" ");
     let mut fine = true;
     let mut say = |what: &str, ok: bool, saw: String| { fine &= ok; println!("{} {what}{}", if ok { "PASS" } else { "FAIL" }, if saw.is_empty() { saw } else { format!(": {saw}") }) };
-    let shot = |name: &str| save(&format!("{shots}/{name}.png"), 0, 0, sw, sh);
+    let shot = |name: &str| { save(&format!("{shots}/{name}.png")); };
     let click = |x: i32, y: i32| {
         unsafe { let _ = SetCursorPos(x, y); }
         nudge(1, 0);
@@ -577,7 +569,7 @@ fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isiz
         // Long enough for the listings, which take 0.2 s here.
         wait(700);
         if apart(&before, &grab(0, 0, sw * 2 / 3, sh)) > before.len() as u64 / 4 { opened += 1 }
-        if n == 20 { save(&format!("{shots}/long-check.png"), 0, 0, sw, sh) }
+        if n == 20 { save(&format!("{shots}/long-check.png")); }
         press(&[(VK_CONTROL, false)]);
         for _ in 0..10 { nudge(16, 16); wait(8) }
         wait(250);
@@ -605,7 +597,7 @@ fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isiz
         combo(&[VK_RETURN]);
         wait(if n == 1 { 5000 } else { 700 });
         if apart(&before, &grab(0, 0, sw, sh)) > before.len() as u64 / 4 { seen += 1 }
-        if n == 1 { save(&format!("{shots}/long-filter.png"), 0, 0, sw, sh) }
+        if n == 1 { save(&format!("{shots}/long-filter.png")); }
         if [1, 25, 50].contains(&n) { holds(&format!("loot filter open, time {n}"), app, from) }
         combo(&[VK_ESCAPE]);
         wait(500);
@@ -633,7 +625,7 @@ fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isiz
         wait(400);
         if [1, 10, 20].contains(&n) { holds(&format!("browser window shut, time {n}"), app, from) }
     }
-    save(&format!("{shots}/long-end.png"), 0, 0, sw, sh);
+    save(&format!("{shots}/long-end.png"));
     fine &= up == 20 && left == 0;
     println!("{} the browser window opened {up} of 20 times, and its browser stayed behind {left} times", if up == 20 && left == 0 { "PASS" } else { "FAIL" });
     wait(60_000);
@@ -733,7 +725,7 @@ fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
     let open = |what: &str, name: &str, shot: &str, area| -> bool {
         find(name);
         let up = time(what, area, &enter);
-        save(&format!("{shots}/{shot}.png"), 0, 0, sw, sh);
+        save(&format!("{shots}/{shot}.png"));
         up
     };
     held("nothing opened yet");
@@ -743,7 +735,7 @@ fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
         unsafe { let _ = SetCursorPos(sw / 2, sh / 2); }
         wait(300);
         fine &= time(if n == 0 { "dock, first time" } else { "dock, again" }, rail, &|| combo(&[VK_SHIFT, VK_SPACE]));
-        if n == 0 { save(&format!("{shots}/act-dock.png"), 0, 0, sw, sh) }
+        if n == 0 { save(&format!("{shots}/act-dock.png")); }
         if n < 5 { combo(&[VK_ESCAPE]); wait(900) }
     }
     let alone = tree(app).len();
@@ -756,7 +748,7 @@ fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
         println!("{{{tag}\"left\":{},\"ms\":{:.0}}}", tree(app).len() as i64 - alone as i64, shut.elapsed().as_secs_f64() * 1000.);
         wait(2000);
     }
-    save(&format!("{shots}/act-tool-shut.png"), 0, 0, sw, sh);
+    save(&format!("{shots}/act-tool-shut.png"));
     combo(&[VK_ESCAPE]);
     wait(3000);
     held("the browser window shut");
@@ -781,7 +773,7 @@ fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
         combo(&[VK_ESCAPE]);
         wait(1200);
         let now = look(middle);
-        save(&format!("{shots}/act-filter-shut.png"), 0, 0, sw, sh);
+        save(&format!("{shots}/act-filter-shut.png"));
         if (0..now.len() / 4).filter(|i| away(&clear, &now, *i) > 90).count() * 20 > now.len() / 4 { println!("the filter didn't shut"); break }
         combo(&[VK_SHIFT, VK_SPACE]);
         wait(1500);
@@ -803,13 +795,73 @@ fn cpu(pid: u32) -> u64 {
     }
 }
 
+/// The stand-in's window, its thread, and what that is asked for: a window belongs to its thread.
+static GAME: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+static THREAD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static DONE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static TITLE: Mutex<String> = Mutex::new(String::new());
+const LEAVE: u32 = WM_APP + 1;
+const ENTER: u32 = WM_APP + 2;
+fn ask_window(what: u32) {
+    let was = DONE.load(Ordering::SeqCst);
+    let _ = unsafe { PostThreadMessageW(THREAD.load(Ordering::SeqCst), what, WPARAM(0), LPARAM(0)) };
+    let from = Instant::now();
+    while DONE.load(Ordering::SeqCst) == was && from.elapsed() < Duration::from_secs(3) { std::thread::sleep(Duration::from_millis(10)) }
+}
+/// The loudest the program and all it started were, 0 to 1. None: nothing here plays sound.
+/// What a muted page would play doesn't count, as nobody hears it.
+fn sound(app: u32, long: Duration) -> Option<f32> {
+    use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
+    use windows::Win32::Media::Audio::{IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, MMDeviceEnumerator, eConsole, eRender};
+    use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
+    use windows::core::Interface;
+    let mut top = 0f32;
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let all: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+        let sessions: IAudioSessionManager2 = all.GetDefaultAudioEndpoint(eRender, eConsole).ok()?.Activate(CLSCTX_ALL, None).ok()?;
+        let from = Instant::now();
+        while from.elapsed() < long {
+            // A session is new once something first plays; so may be the process.
+            let ours = family(app);
+            let list = sessions.GetSessionEnumerator().ok()?;
+            for i in 0..list.GetCount().unwrap_or(0) {
+                let Ok(one) = list.GetSession(i) else { continue };
+                if !one.cast::<IAudioSessionControl2>().and_then(|c| c.GetProcessId()).is_ok_and(|p| ours.contains(&p)) { continue }
+                if let Ok(peak) = one.cast::<IAudioMeterInformation>().and_then(|m| m.GetPeakValue()) { top = top.max(peak) }
+            }
+            std::thread::sleep(Duration::from_millis(15));
+        }
+    }
+    Some(top)
+}
+/// A program, what it started, and what those started.
+fn family(app: u32) -> Vec<u32> {
+    use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
+    let mut all = vec![];
+    unsafe {
+        let Ok(s) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return vec![app] };
+        let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut more = Process32FirstW(s, &mut e).is_ok();
+        while more { all.push((e.th32ProcessID, e.th32ParentProcessID)); more = Process32NextW(s, &mut e).is_ok() }
+        let _ = CloseHandle(s);
+    }
+    let mut ours = vec![app];
+    let mut i = 0;
+    while i < ours.len() { let p = ours[i]; ours.extend(all.iter().filter(|a| a.1 == p && !ours.contains(&a.0)).map(|a| a.0).collect::<Vec<_>>()); i += 1 }
+    ours
+}
+
 /// "key Shift+Space", "type map", "click 10 20", "move 10 20", "wheel -120", "drag 1 2 3 4",
-/// "shot name", "front", "got", "memory", "item <file>", "quit".
-fn drive(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) {
+/// "shot name", "front", "got", "memory", "item <file>", "quit". "leave" shuts the game's
+/// window, "enter <title>" opens one, "sound 1500" is the loudest the app and its browsers were
+/// for that long, 0 to 1000, or "none" with nothing to play on.
+fn drive(shots: &str, app: u32) {
     let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
     let mouse = |flags, data: i32| { let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, mouseData: data as u32, ..Default::default() } } }; unsafe { SendInput(&[one], size_of::<INPUT>() as i32) }; };
     let go = |x: i32, y: i32| { unsafe { let _ = SetCursorPos(x, y); } nudge(1, 0); wait(60) };
     let key = |name: &str| match name {
+        "Tab" => VK_TAB, "Delete" => VK_DELETE, "Home" => VK_HOME, "End" => VK_END, "+" => VK_OEM_PLUS, "Plus" => VK_OEM_PLUS, "Minus" => VK_OEM_MINUS,
         "Shift" => VK_SHIFT, "Ctrl" => VK_CONTROL, "Alt" => VK_MENU, "Space" => VK_SPACE, "Escape" => VK_ESCAPE, "Enter" => VK_RETURN, "Back" => VK_BACK, "F5" => VK_F5, "F8" => VK_F8, "[" => VIRTUAL_KEY(0xDB), "]" => VIRTUAL_KEY(0xDD),
         k => VIRTUAL_KEY(k.as_bytes().first().copied().unwrap_or(b'?').to_ascii_uppercase() as u16),
     };
@@ -838,8 +890,11 @@ fn drive(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) {
                 for i in 1..=10 { go(n[0] + (n[2] - n[0]) * i / 10, n[1] + (n[3] - n[1]) * i / 10) }
                 mouse(MOUSEEVENTF_LEFTUP, 0);
             }
-            "shot" => save(&format!("{shots}/{rest}.png"), 0, 0, sw, sh),
-            "front" => told = (unsafe { GetForegroundWindow() }.0 as isize == h).to_string(),
+            "shot" => told = save(&format!("{shots}/{rest}.png")).map_or("none".into(), |at| format!("{} {}", at.x, at.y)),
+            "front" => told = (unsafe { GetForegroundWindow() }.0 as isize == GAME.load(Ordering::SeqCst)).to_string(),
+            "leave" => { ask_window(LEAVE); told = (GAME.load(Ordering::SeqCst) == 0).to_string() }
+            "enter" => { *TITLE.lock().unwrap() = rest.into(); ask_window(ENTER); told = (GAME.load(Ordering::SeqCst) != 0).to_string() }
+            "sound" => told = sound(app, Duration::from_millis(n[0] as u64)).map_or("none".into(), |p| ((p * 1000.).round() as i32).to_string()),
             "got" => told = std::mem::take(&mut *GOT.lock().unwrap()).join(" "),
             "item" => *ITEM.lock().unwrap() = std::fs::read_to_string(rest).unwrap_or_default(),
             "memory" => { let (set, own) = memory(app); told = format!("{set} {own}") }
@@ -894,7 +949,7 @@ fn reads(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
             let before = eye.look();
             let (seen, _) = eye.watch(chord(first), &before, 700);
             let marks = readable(&before, &seen);
-            if pass == 0 { save(&format!("{shots}/{name}.png"), 0, 0, w, high) }
+            if pass == 0 { save(&format!("{shots}/{name}.png")); }
             let Some((_, up)) = seen.last() else { println!("{{{tag}\"read\":\"{name}\",\"pass\":{pass},\"marks\":null}}"); if !off.is_empty() { chord(off); } continue };
             let differ = |a: &[u8], b: &[u8]| a.chunks_exact(4).zip(b.chunks_exact(4)).filter(|(a, b)| apart(&a[..3], &b[..3]) > 24).count();
             let (mut blink, mut moved) = ("null".to_string(), "null".to_string());
@@ -906,7 +961,7 @@ fn reads(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
                 let back = seen.iter().rev().take_while(|s| differ(&s.1, end) <= 40).last().map(|s| s.0);
                 blink = ms(gone.zip(back).map_or(Duration::ZERO, |(g, b)| b.saturating_sub(g))).to_string();
                 moved = differ(up, end).to_string();
-                if pass == 0 { save(&format!("{shots}/{name}-again.png"), 0, 0, w, high) }
+                if pass == 0 { save(&format!("{shots}/{name}-again.png")); }
             }
             if !off.is_empty() { chord(off); }
             // The next one starts on a clean game.
@@ -946,25 +1001,45 @@ fn main() {
         let wide: Vec<u16> = title.encode_utf16().chain([0]).collect();
         let wc = WNDCLASSW { lpfnWndProc: Some(game), lpszClassName: w!("WokeGame"), hbrBackground: CreateSolidBrush(COLORREF(0x0040_3020)), ..Default::default() };
         RegisterClassW(&wc);
-        let h = CreateWindowExW(Default::default(), w!("WokeGame"), PCWSTR(wide.as_ptr()), WS_POPUP | WS_VISIBLE, 0, 0, sw, sh, None, None, None, None).unwrap();
-        // Windows only lets the program with the newest key in front.
-        press(&[(VK_MENU, true)]);
-        let _ = SetForegroundWindow(h);
-        press(&[(VK_CONTROL, true), (VK_CONTROL, false), (VK_MENU, false)]);
-        tx.send(h.0 as isize).unwrap();
+        let open = |title: PCWSTR| {
+            let h = CreateWindowExW(Default::default(), w!("WokeGame"), title, WS_POPUP | WS_VISIBLE, 0, 0, sw, sh, None, None, None, None).unwrap();
+            // Windows only lets the program with the newest key in front.
+            press(&[(VK_MENU, true)]);
+            let _ = SetForegroundWindow(h);
+            press(&[(VK_CONTROL, true), (VK_CONTROL, false), (VK_MENU, false)]);
+            GAME.store(h.0 as isize, Ordering::SeqCst);
+            h
+        };
+        tx.send(open(PCWSTR(wide.as_ptr())).0 as isize).unwrap();
+        THREAD.store(windows::Win32::System::Threading::GetCurrentThreadId(), Ordering::SeqCst);
         let mut m = MSG::default();
-        while GetMessageW(&mut m, None, 0, 0).as_bool() { DispatchMessageW(&m); }
+        while GetMessageW(&mut m, None, 0, 0).as_bool() {
+            let now = GAME.load(Ordering::SeqCst);
+            match m.message {
+                LEAVE | ENTER if m.hwnd.is_invalid() => {
+                    if now != 0 { GAME.store(0, Ordering::SeqCst); let _ = DestroyWindow(HWND(now as *mut _)); }
+                    if m.message == ENTER {
+                        let wide: Vec<u16> = TITLE.lock().unwrap().encode_utf16().chain([0]).collect();
+                        open(PCWSTR(wide.as_ptr()));
+                    }
+                    DONE.fetch_add(1, Ordering::SeqCst);
+                }
+                _ => { DispatchMessageW(&m); }
+            }
+        }
     });
     let h = rx.recv().unwrap();
     // A game draws all the time. On a still screen Windows hands a picture over only
     // at the next change, so an app that keeps drawing would be read sooner.
     if std::env::var_os("PRESS_STILL").is_none() {
         std::thread::spawn(move || unsafe {
-            let hwnd = HWND(h as *mut _);
             let (a, b) = (CreateSolidBrush(COLORREF(0x0040_3020)), CreateSolidBrush(COLORREF(0x0050_4030)));
             // Out of a picture's way.
             let at = if std::env::var_os("READS").is_some() { RECT { left: 0, top: 0, right: 2, bottom: 2 } } else { RECT { left: sw - 60, top: sh - 60, right: sw - 20, bottom: sh - 20 } };
             for n in 0u64.. {
+                let hwnd = HWND(GAME.load(Ordering::SeqCst) as *mut _);
+                // No window: never the desktop.
+                if hwnd.is_invalid() { std::thread::sleep(Duration::from_millis(20)); continue }
                 let dc = GetDC(Some(hwnd));
                 FillRect(dc, &at, if n % 2 == 0 { a } else { b });
                 let _ = GdiFlush();
@@ -979,7 +1054,14 @@ fn main() {
     std::thread::sleep(Duration::from_millis(500));
     println!("screen {sw}x{sh}, stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
     let start = Instant::now();
-    let mut app = Kill(Command::new(&a[cut + 1]).args(&a[cut + 2..]).stdout(Stdio::piped()).spawn().expect("app"));
+    let mut run = Command::new(&a[cut + 1]);
+    // A made-up user's folder: the native app won't start for a test without one.
+    if let (Some(kept), None) = (std::env::var_os("WOKE_NATIVE_KEPT"), std::env::var_os("WOKE_TEST_HOME")) {
+        let home = std::path::absolute(kept).unwrap().join("user");
+        std::fs::create_dir_all(&home).unwrap();
+        run.env("WOKE_TEST_HOME", home);
+    }
+    let mut app = Kill(run.args(&a[cut + 2..]).stdout(Stdio::piped()).spawn().expect("app"));
     let pid = app.0.id();
     let (line, lines) = mpsc::channel();
     let out = BufReader::new(app.0.stdout.take().unwrap());
@@ -1006,7 +1088,7 @@ fn main() {
     // Steps from another program, one a line, answered with one line each.
     if word == "drive" {
         std::thread::sleep(Duration::from_millis(wait));
-        drive(&shots, (sw, sh), h, pid);
+        drive(&shots, pid);
         drop(app);
         return
     }
@@ -1043,7 +1125,7 @@ fn main() {
         };
         press(&[(VK_CONTROL, false)]);
         std::thread::sleep(Duration::from_millis(1500));
-        save(&format!("{shots}/launch.png"), 0, 0, sw, sh);
+        save(&format!("{shots}/launch.png"));
         match shown { Some(t) => println!("launch: first check readable {:.0} ms after start", t.as_secs_f64() * 1000.), None => println!("launch: nothing on screen in {wait} ms") }
         return;
     }
@@ -1091,7 +1173,7 @@ fn main() {
             std::thread::sleep(Duration::from_millis(1));
         }
         let name = f.file_stem().unwrap().to_string_lossy().into_owned();
-        save(&format!("{shots}/{name}.png"), 0, 0, sw, sh);
+        save(&format!("{shots}/{name}.png"));
         press(&[(VK_CONTROL, false)]);
         for _ in 0..10 {
             nudge(16, 16);

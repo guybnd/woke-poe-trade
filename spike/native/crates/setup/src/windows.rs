@@ -81,18 +81,25 @@ unsafe fn text(p: PWSTR) -> Result<PathBuf> {
     }
 }
 
-fn known(id: &GUID) -> Option<PathBuf> {
+/// `made`: where it lies in a test's made-up home.
+fn known(id: &GUID, made: &str) -> Option<PathBuf> {
+    if let Some(at) = woke_home::at(made) { return Some(at) }
     unsafe { text(SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?).ok() }
 }
 
 /// Documents (wherever the player moved them) and the user's own folder.
 pub fn places() -> Places {
     if let Some(pc) = woke_made_up::pc() { return Places { documents: pc.documents.clone(), home: pc.home.clone() } }
-    Places { documents: known(&FOLDERID_Documents).unwrap_or_default(), home: known(&FOLDERID_Profile).unwrap_or_default() }
+    Places { documents: known(&FOLDERID_Documents, woke_home::DOCUMENTS).unwrap_or_default(), home: known(&FOLDERID_Profile, "").unwrap_or_default() }
 }
 
 /// Where today's app keeps its settings, whether or not they are there.
 pub fn todays_folder() -> Option<PathBuf> {
     if let Some(pc) = woke_made_up::pc() { return Some(crate::desk::todays_folder(&pc.roaming)) }
-    known(&FOLDERID_RoamingAppData).map(|d| crate::desk::todays_folder(&d))
+    known(&FOLDERID_RoamingAppData, woke_home::ROAMING).map(|d| crate::desk::todays_folder(&d))
+}
+/// The one the first start takes over.
+pub fn source() -> Option<PathBuf> {
+    if let Some(pc) = woke_made_up::pc() { return crate::takeover::source(&pc.roaming) }
+    known(&FOLDERID_RoamingAppData, woke_home::ROAMING).and_then(|d| crate::takeover::source(&d))
 }

@@ -2,8 +2,9 @@
 //! nothing now, older ones, and earlier saves (FilterEditor.vue's changes tab,
 //! OlderChanges.vue).
 use super::PageCx;
+use crate::altf::Rule;
 use crate::look::*;
-use crate::nav::{Loot, Tab};
+use crate::nav::Tab;
 use crate::parts::bits::{Spot, ghost, toggle};
 use crate::parts::on;
 use crate::parts::popup::{item, menu, opener};
@@ -25,7 +26,7 @@ const OLD_SAVE: &str = "An older save: it only holds rule changes. Loot steps, l
 
 /// What a build says about your changes, read once for each build.
 #[derive(Default)]
-struct Read { problems: Vec<String>, homes: HashMap<u64, Vec<Home>> }
+struct Read { problems: Vec<(String, Option<Rule>)>, homes: HashMap<u64, Vec<Home>> }
 struct History { p: PageCx, read: Read, of: usize, job: Option<Task<()>>, spots: HashMap<u64, Spot> }
 pub fn view(p: &PageCx, _: &mut Window, cx: &mut App) -> AnyView {
     let p = p.clone();
@@ -53,7 +54,7 @@ impl History {
         let work = cx.background_spawn(async move {
             let lost = |e: &&Edit| b.statuses.iter().any(|s| s.id == e.id && !s.ok && !s.unnamed);
             Read {
-                problems: validate::problems(b.game, &b.doc).iter().take(6).map(|p| p.to_string()).collect(),
+                problems: validate::problems(b.game, &b.doc).iter().take(6).map(|p| (p.to_string(), Some(Rule::named(b.game, p.block)).filter(Rule::goes))).collect(),
                 homes: edits.iter().filter(lost).map(|e| { let mut l = homes(b.game, &b.doc, e); l.truncate(40); (key(e.id), l) }).collect(),
             }
         });
@@ -141,11 +142,12 @@ impl Render for History {
             if !v { l.extend(NOTICES.map(String::from)) }
             filter.update(cx, |f, cx| f.keep_apart("noticesOff", json!(l), cx));
         }));
-        let nav = &self.p.nav;
-        let problems = (!self.read.problems.is_empty()).then(|| div().flex().flex_none().flex_col().gap(px(3.)).px(px(10.)).py(px(8.)).border_b_1().border_color(LINE).num(SM).children(self.read.problems.iter().enumerate().map(|(i, p)| {
-            let nav = nav.clone();
+        let problems = (!self.read.problems.is_empty()).then(|| div().flex().flex_none().flex_col().gap(px(3.)).px(px(10.)).py(px(8.)).border_b_1().border_color(LINE).num(SM).children(self.read.problems.iter().enumerate().map(|(i, (p, rule))| {
+            let page = self.p.clone();
             div().flex().items_center().gap(px(6.)).child(icon('\u{f071}', SM).text_color(DOWN)).child(div().min_w_0().child(p.clone()))
-                .child(ghost(("open-rule", i)).child("Open rule").on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(Tab::Loot, Some(Loot::OwnRules), cx))))
+                .children(rule.clone().map(|rule| ghost(("open-rule", i)).child("Open rule").on_click(move |_, _, cx| if let Some(says) = crate::card::land(&page.filter, &page.nav, &rule, None, cx) {
+                    page.filter.update(cx, |_, cx| cx.emit(crate::FilterEvent::Toast(says.into())))
+                })))
         })));
         let saves = self.saves(cx);
         div().id("history").size_full().overflow_y_scroll().flex().flex_col().num(MD).children(problems)

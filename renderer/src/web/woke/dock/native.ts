@@ -5,6 +5,10 @@
 /** This page runs in the native app. */
 export const nativeDock = typeof window !== 'undefined' && (window as unknown as { chrome?: { webview?: unknown } }).chrome?.webview != null
 
+/** The page draws the icons itself: today's app. The tests of the native app ask
+ *  for it as well, beside what the app is told, and compare the two. */
+export const pageDock = !nativeDock || (window as unknown as { __wokePageDock?: boolean }).__wokePageDock === true
+
 // A page that isn't on screen has slow timers. The app's clock runs these
 // instead, while one of them is on.
 const clocks = new Map<() => void, { ms: number, at: number }>()

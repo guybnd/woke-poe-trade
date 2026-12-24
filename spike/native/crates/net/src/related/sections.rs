@@ -34,6 +34,8 @@ pub struct Ask<'a> {
     pub tips: &'a Tips,
     /// Beside the instant card, whose Full set line says it already.
     pub no_full_stack: bool,
+    /// The check itself has a Nightmare Map's vaults, under Worth running.
+    pub has_vaults: bool,
 }
 
 /// A second name under a row's: the keystone an Abyss jewel gives.
@@ -462,14 +464,6 @@ impl Ask<'_> {
         Some(Section { note, ..Section::new("gem-kinds", format!("{base}, transfigured"), kinds) })
     }
 
-    fn uniques_on(&self, base: &str) -> Vec<String> {
-        let mut out: Vec<String> = vec![];
-        let needle = format!("\"unique\":{{\"base\":{}", serde_json::Value::from(base));
-        for u in self.data.items(&needle, &[]) {
-            if u.namespace == Namespace::Unique && u.unique.as_ref().is_some_and(|x| x.base == base) && !out.contains(&u.ref_name) { out.push(u.ref_name) }
-        }
-        out
-    }
 
     /// The uniques a gear base can be. A clean normal one is what an Orb of
     /// Chance works on: only those that drop at random on it, and how rare each is.
@@ -486,7 +480,7 @@ impl Ask<'_> {
         let chance = normal && !item.is_corrupted && !item.is_mirrored && !poe2;
         let base = &item.info.ref_name;
         let mut rows = vec![];
-        for name in self.uniques_on(base) {
+        for name in uniques_on(self.data, base) {
             // A Heist replica never drops as the base.
             if name.starts_with("Replica ") || (chance && unique::chance(&name, self.tips.drop_of(&name)).is_err()) { continue }
             let all = self.data.items_by_ref(Namespace::Unique, &name).unwrap_or_default();
@@ -662,7 +656,7 @@ impl Ask<'_> {
         let own = *self.tips.tiers.get(name).filter(|_| item.rarity == Some(ItemRarity::Unique))?;
         let word = ["extremely rare", "very rare", "very rare", "rare", "uncommon", "common"].get(own as usize).copied().unwrap_or("unknown");
         let on_base = item.info.unique.as_ref().and_then(|u| {
-            let on = self.uniques_on(&u.base);
+            let on = uniques_on(self.data, &u.base);
             rank_on_base(own, &u.base, on.iter().filter(|n| *n != name).filter_map(|n| self.tips.tiers.get(n)).copied().collect(), on.contains(name))
         });
         Some(DropTier { tier: own, word, on_base, foulborn: item.is_foulborn })
@@ -697,7 +691,7 @@ impl Ask<'_> {
         extras.extend(cards);
         if sources.is_empty() { extras.extend(self.boss()) } else { extras.extend(sources) }
         // A Nightmare Map's vaults are in its map check's Worth running.
-        if own.ref_name != "Nightmare Map" {
+        if own.ref_name != "Nightmare Map" || !self.has_vaults {
             // A vault doesn't repeat what the item's own group lists.
             let grouped: HashSet<&str> = others.iter().filter(|s| s.key == "related").flat_map(|s| &s.rows).filter(|r| !r.own).map(|r| r.info.name.as_str()).collect();
             let gives = |v: &&Vault| v.rewards.iter().flat_map(|r| &r.items).any(|i| i.name == own.ref_name);
@@ -802,6 +796,16 @@ fn explicit_id(data: &GameData, text: &str, category: Option<&ItemCategory>) -> 
     })
 }
 
+/// The uniques on a base. Reads the whole list.
+pub fn uniques_on(data: &GameData, base: &str) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    let needle = format!("\"unique\":{{\"base\":{}", serde_json::Value::from(base));
+    for u in data.items(&needle, &[]) {
+        if u.namespace == Namespace::Unique && u.unique.as_ref().is_some_and(|x| x.base == base) && !out.contains(&u.ref_name) { out.push(u.ref_name) }
+    }
+    out
+}
+
 /// The trade site's page for one Foulborn kind of a unique. A mod the stat
 /// data can't read is left out, so the search is never narrower than the kind.
 pub fn foul_url(client: &Client, data: &GameData, league: &str, info: &BaseType, adds: &[String]) -> String {
@@ -849,7 +853,7 @@ mod tests {
     impl Shop {
         fn list(&self, item: &ParsedItem) -> List {
             let rates = self.book.rates(PriceUnit::Exalt);
-            Ask { data: &self.data, item, book: &self.book, rates, tips: &self.tips, no_full_stack: false }.list()
+            Ask { data: &self.data, item, book: &self.book, rates, tips: &self.tips, no_full_stack: false, has_vaults: true }.list()
         }
         fn item(&self, ns: Namespace, name: &str) -> ParsedItem {
             let info = self.data.items_by_ref(ns, name).unwrap().remove(0);

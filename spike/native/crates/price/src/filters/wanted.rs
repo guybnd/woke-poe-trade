@@ -3,9 +3,10 @@
 
 use super::stat_filters::Env;
 use super::types::*;
-use crate::tables::WantedMods;
+use crate::tables::{Tables, WantedMods};
 use std::cmp::Ordering;
 use woke_core::js;
+use woke_core::parser::item::ParsedItem;
 use woke_core::parser::meta::ItemCategory::*;
 use woke_core::parser::modifiers::{ModifierType, StatSource};
 
@@ -15,8 +16,9 @@ const WANTED_MAX_TIER: f64 = 3.0;
 pub(super) const CHARM_SLOTS: &str = "Has # Charm Slot";
 
 /// The list for this item's kind of gear; none for jewels, flasks and the like.
-pub fn list_for<'a>(env: &Env<'a>) -> Option<&'a WantedMods> {
-    let group = match env.item.category.as_ref()? {
+pub fn list_for<'a>(env: &Env<'a>) -> Option<&'a WantedMods> { list_of(env.tables, env.item) }
+pub fn list_of<'a>(tables: &'a Tables, item: &ParsedItem) -> Option<&'a WantedMods> {
+    let group = match item.category.as_ref()? {
         Helmet => "Helmet",
         BodyArmour => "Body Armour",
         Gloves => "Gloves",
@@ -32,7 +34,7 @@ pub fn list_for<'a>(env: &Env<'a>) -> Option<&'a WantedMods> {
         Wand | Sceptre | RuneDagger | Staff => "Caster weapon",
         _ => return None,
     };
-    env.tables.wanted.get(group)
+    tables.wanted.get(group)
 }
 
 /// The list and the stat data don't always agree on the sign.

@@ -76,7 +76,7 @@ pub enum Event {
     Closed { cleanly: bool },
 }
 
-enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Option<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), /** Little memory rather than speed. */ Lean, Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf) }
+enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Vec<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), /** Little memory rather than speed. */ Lean, Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf) }
 
 #[derive(Default)]
 struct Line { window: isize, waiting: Vec<Cmd>, answers: Vec<(u64, page::Answer)>, over: bool }
@@ -179,7 +179,7 @@ impl Browser {
     pub fn say(&self, words: impl Into<String>) { self.send(Cmd::Say(words.into())) }
     /// The app's own window at this place in it, if one is open: the one of the two
     /// that has the keyboard is in front.
-    pub fn under(&self, front: Option<[i32; 4]>) { self.send(Cmd::Under(front)) }
+    pub fn under(&self, front: Vec<[i32; 4]>) { self.send(Cmd::Under(front)) }
     /// Draws without a pixel on screen. `forget`: what it showed is over.
     pub fn unseen(&self, on: bool, forget: bool) { self.send(Cmd::Unseen(on, forget)) }
     pub fn place(&self, x: i32, y: i32, w: i32, h: i32) { self.send(Cmd::Move([x, y, w, h])) }
@@ -197,6 +197,12 @@ impl Drop for Browser {
 pub fn is_page(url: &str) -> bool {
     let low = url.to_ascii_lowercase();
     low.is_empty() || low == "about:blank" || low.starts_with("https://") || low.starts_with("http://")
+}
+
+/// A link in the app's own page to some website: the player's browser opens it.
+fn is_link_out(url: &str) -> bool {
+    let low = url.to_ascii_lowercase();
+    (low.starts_with("https://") || low.starts_with("http://")) && !low.starts_with(page::SITE)
 }
 
 /// `url` is on `site` ("https://host"), and past its sign-in page.
@@ -217,6 +223,11 @@ mod tests {
     fn only_web_pages() {
         for good in ["https://www.pathofexile.com/login", "HTTP://127.0.0.1:80/", "about:blank", ""] { assert!(is_page(good), "{good}") }
         for bad in ["file:///C:/x.html", "steam://run/238960", "javascript:alert(1)", "data:text/html,x", "ms-settings:"] { assert!(!is_page(bad), "{bad}") }
+    }
+    #[test]
+    fn links_that_go_to_the_players_browser() {
+        for yes in ["https://poe.ninja/x", "http://my-guide.example/a?b", "HTTP://a.b"] { assert!(is_link_out(yes), "{yes}") }
+        for no in ["https://woke.invalid/index.html", "file:///C:/x.html", "steam://run/238960", "ms-settings:", "javascript:alert(1)", "data:text/html,x", "about:blank", ""] { assert!(!is_link_out(no), "{no}") }
     }
     #[test]
     fn the_account_page() {

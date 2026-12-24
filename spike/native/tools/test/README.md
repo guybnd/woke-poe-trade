@@ -1,0 +1,93 @@
+# One command that tests the native app on Windows
+
+    node tools/test/run.mjs
+
+From `spike/native`, with Path of Exile, today's app and the native app closed. It
+plays every part in PoE 1, then in PoE 2, over a stand-in game. It takes the
+keyboard and the mouse: leave the PC alone meanwhile, unlocked. Ctrl+C ends it at
+any moment; what was done so far is written down.
+
+| | |
+|---|---|
+| `--failed` | only what failed or wasn't reached last time, each with a fresh start |
+| `--only game-lines,item-keys` | these parts, each with a fresh start |
+| `--game 1` | one game |
+| `--list` | every part, what its PASS shows and what it doesn't |
+| `--live` | also what asks the real internet. No part does yet |
+| `--windows-list <file>` | another list than `windows-list.json` of what is to be proven |
+| `--app <folder>` | the programs from another folder than `target/release` |
+
+## Build first
+
+In Git Bash, from `spike/native`, with `renderer/dist` and `out/assets` there:
+
+    source env.sh
+    cargo build --release -p woke-app --bin woke-app --example acts --example press --example guard
+
+## What comes out
+
+`out/test/<date-time>/`: send that folder back whole. `summary.md` is for reading,
+`results.json` for programs, `logs/` has all the app said, `pictures/` the
+stand-in game at each failure, `files/` pictures the parts made. No picture holds
+anything beside the stand-in's window; with another program in front or over it there
+is none, and `summary.md` says why. A line for each part:
+
+- **PASS**: all it checked held.
+- **FAIL**: something didn't. Its picture and the log around it are in the summary.
+- **REFUSED**: the app found a real folder in its settings for a test and stopped
+  itself. A mistake in this script; the whole run stops.
+- **UNPROVEN**: it ran, but that doesn't show that the thing works.
+- **NOT REACHED**: it couldn't get to it. Counts as not passed.
+- **NOT WRITTEN**: on `windows-list.json`, with no script yet.
+
+It ends with 0 if all is well, 1 if not, 2 if it never started.
+
+## What it keeps its hands off
+
+- `guard-stops` comes first in every run: started wrong on purpose, the app has to
+  stop itself (code 78, `crates/home`). No other part starts the app unless that
+  ended as PASS in the same run, with the same program: its sum is taken again
+  before each start. A build without the guard isn't started at all. No switch
+  gets around this.
+- Each start of the app has a folder and a made-up user of its own under
+  `out/test/data`, `--title`, and is offline. It refuses to start otherwise.
+- It never starts while Path of Exile, today's app (installed, or from its source:
+  an `electron.exe` in a woke folder) or a native app runs, and looks again before
+  each start of the app. It names the program and closes nothing.
+- The runs `import` and `filter-in-game` are shut by name (`safe.mjs`).
+- Names, sizes and times are compared after every start in all real folders the
+  app can look up (`crates/home/README.md`): the settings of today's app, Awakened
+  PoE Trade and the native app, Guy's login folder, both games' documents (also on
+  OneDrive), Path of Building's documents, AppData and program, and what of ours is
+  in the start menu, on the desktop, in Programs, in the list of apps and what
+  starts with Windows. A folder that wasn't there and comes counts too. Any change
+  fails the whole run. Not compared: where the games are installed (Steam, drives).
+  The app only reads the log and the settings there, and a test start doesn't.
+- `guard.exe` holds every program it starts: they end with it, held keys are let
+  go and the clipboard is put back, also when the script is killed.
+
+## How the tools are played
+
+`player.mjs` presses keys and clicks through `press.exe ... drive` and reads the
+tools' page by WebView2's debug port. What the app draws itself says where it is:
+with `--title` and `--log` it prints `dock where {...}` and `overlay where {...}`
+(`crates/ui/src/places.rs`), each `{"areas": [[name, [x, y, w, h]]], "words": []}`
+in real pixels. A build without a line a part needs: that part is NOT REACHED.
+
+The site in a tool is a page of this PC (`site.mjs`); the browser finds no other
+address. It is bright pink, so a picture shows what lies over it and what is left
+behind. Sound is measured as what the app's processes give to Windows, so it needs
+something to play on.
+
+Under the mouse a button has no `title`: the page's tooltip takes it. Move the
+mouse away before asking for it again.
+
+## A new part
+
+In `parts/`: an area has `open(ctx, parts)`, which starts the app through
+`ctx.start`, and parts with `id`, `limit`, `proves: { shows, not }` and `run`. Parts
+of an area share one start. `run` answers `rested` once nothing of ours is open,
+the game is in front, no key is down and the clipboard is set; anything else gives
+the next part a fresh start. The runner's own tests need no Windows:
+
+    node --test tools/test/*.test.mjs

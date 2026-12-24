@@ -27,6 +27,25 @@ pub struct Progress {
 #[derive(Clone)]
 pub struct Live { pub have: i64, /** Counts a tree's points as `have` was. */ pub points: Arc<dyn Fn(&[u64]) -> i64 + Send + Sync> }
 
+/// The tree's nodes that cost no passive point (class and ascendancy starts, what
+/// is in an ascendancy), from the app's passive-tree.json.
+pub fn no_points(tree: &serde_json::Value) -> Option<HashSet<u64>> {
+    let nodes = tree["nodes"].as_array()?;
+    Some(nodes.iter().filter(|n| matches!(n[3].as_str(), Some("asc" | "ascstart" | "start"))).filter_map(|n| n[0].as_u64()).collect())
+}
+impl Live {
+    /// Of the last read of a character from pathofexile.com, when it is of the one
+    /// the game's log names, at the level it says or a later one. `free`: `no_points`.
+    pub fn of(read: &serde_json::Value, name: &str, level: Option<i64>, free: &Arc<HashSet<u64>>) -> Option<Live> {
+        let who = &read["character"];
+        if name.is_empty() || who["name"].as_str() != Some(name) || who["level"].as_i64()? < level? { return None }
+        let nodes: Vec<u64> = read["tree"]["nodes"].as_array()?.iter().filter_map(|n| n.as_u64()).collect();
+        // From 65536 up they are a cluster jewel's own.
+        let points = { let free = free.clone(); move |ids: &[u64]| ids.iter().filter(|id| **id < 0x10000 && !free.contains(id)).count() as i64 };
+        Some(Live { have: points(&nodes), points: Arc::new(points) })
+    }
+}
+
 /// A build in use: its file under PoB's builds folder, and how to read it.
 #[derive(Clone)]
 pub struct Using { pub rel: String, pub xml: Arc<dyn Fn() -> Result<String, String> + Send + Sync>, pub now: Progress, pub live: Option<Live> }
@@ -113,16 +132,17 @@ impl Reader<'_> {
         if !staged.iter().any(|x| std::ptr::eq(x.0, first)) { return Some(Picked { item: first, by_stage: false }) }
         Some(Picked { item: staged[0].0, by_stage: true })
     }
-    /// The set of gems and the one of gear in use.
-    fn loadout<'a>(&self, d: &'a Details) -> (Option<&'a SkillSet>, Option<&'a ItemSet>) {
+    /// The set of gems, the one of gear and the tree in use.
+    fn loadout<'a>(&self, d: &'a Details) -> (Option<&'a SkillSet>, Option<&'a ItemSet>, Option<&'a Tree>) {
         let skill = self.now.skill_set.as_deref();
         let staged = self.pick(&d.trees, skill);
         let by_hand = skill.is_some_and(|s| staged.as_ref().is_some_and(|t| t.item.title == uncoloured(s)));
         // The stage goes by passive points, not just titles: gems and gear move
         // with the tree to their sets of its name.
-        let ahead = staged.filter(|t| t.by_stage && !by_hand).and_then(|t| { let to = self.ahead(&d.trees, t.item); (!std::ptr::eq(to, t.item)).then_some(to.title.as_str()) });
+        let tree = staged.as_ref().map(|t| if t.by_stage && !by_hand { self.ahead(&d.trees, t.item) } else { t.item });
+        let ahead = tree.filter(|t| staged.as_ref().is_some_and(|s| !std::ptr::eq(*t, s.item))).map(|t| t.title.as_str());
         let gear = self.now.item_set.as_deref().or(skill).or(ahead);
-        (self.pick(&d.skill_sets, skill.or(ahead)).map(|p| p.item), self.pick(&d.item_sets, gear).map(|p| p.item))
+        (self.pick(&d.skill_sets, skill.or(ahead)).map(|p| p.item), self.pick(&d.item_sets, gear).map(|p| p.item), tree)
     }
     /// About as many passive points as you have, on the low side.
     fn points(&self) -> Option<i64> {
@@ -251,12 +271,26 @@ fn classes(category: &str, poe2: bool) -> &'static [&'static str] {
 }
 fn add(list: &mut Vec<Str>, s: &str) { if !list.iter().any(|x| x == s) { list.push(s.into()) } }
 
+/// The rares and magic items the build wears, as the game's text: each one's slot
+/// ("Jewel" for the tree's and the abyssal sockets'). Reads the build's file.
+pub fn worn(b: &Using, poe2: bool) -> Vec<(String, String)> {
+    re!(ABYSS, r"(?i)Abyssal");
+    let Ok(xml) = (b.xml)() else { return vec![] };
+    let d = details(&xml);
+    let r = Reader { poe2, now: &b.now, live: b.live.as_ref().filter(|_| !poe2) };
+    let (_, set, tree) = r.loadout(&d);
+    let gear = set.into_iter().flat_map(|s| &s.slots).filter(|s| gear(&s.slot) || ABYSS.is_match(&s.slot))
+        .map(|s| (if ABYSS.is_match(&s.slot) { "Jewel" } else { s.slot.as_str() }, &s.item));
+    let jewels = tree.into_iter().flat_map(|t| &t.jewels).map(|j| ("Jewel", j));
+    gear.chain(jewels).filter(|(_, i)| matches!(i.rarity.as_str(), "RARE" | "MAGIC")).map(|(slot, i)| (slot.into(), i.game_text())).collect()
+}
+
 /// `rel`: the build's file under PoB's builds folder. `gems`: PoE 1 only; PoE 2's
 /// drop uncut and its sockets have no colours.
 pub fn input(xml: &str, rel: &str, now: &Progress, live: Option<&Live>, gems: Option<&Gems>, data: &GameData, poe2: bool) -> BuildInput {
     let d = details(xml);
     let r = Reader { poe2, now, live: live.filter(|_| !poe2) };
-    let (skills, worn) = r.loadout(&d);
+    let (skills, worn, _) = r.loadout(&d);
     let name = rel.rsplit('/').next().unwrap_or_default();
     let name = match name.len().checked_sub(4) { Some(n) if name.is_char_boundary(n) && name[n..].eq_ignore_ascii_case(".xml") => &name[..n], _ => name };
     let main_skill = d.summary.main_skill.as_str();
@@ -287,4 +321,29 @@ pub fn input(xml: &str, rel: &str, now: &Progress, live: Option<&Live>, gems: Op
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn real_points_of_the_character_in_play() {
+        let tree = json!({ "nodes": [[1, 0, 0, "start"], [2, 0, 0, "small"], [3, 0, 0, "notable"], [4, 0, 0, "asc"], [5, 0, 0, "ascstart"], [6, 0, 0, "jewel"]] });
+        let free = Arc::new(no_points(&tree).unwrap());
+        let read = json!({ "character": { "name": "Mine", "level": 31 }, "tree": { "nodes": [1, 2, 3, 4, 5, 6, 70000] } });
+        let have = |name, level| Live::of(&read, name, level, &free).map(|l| l.have);
+        assert_eq!(have("Mine", Some(31)), Some(3));
+        assert_eq!(have("Mine", Some(30)), Some(3));
+        // An older read, another character, or a level nobody knows: by the campaign's table.
+        assert_eq!((have("Mine", Some(32)), have("Other", Some(31)), have("", Some(31)), have("Mine", None)), (None, None, None, None));
+        assert_eq!((Live::of(&read, "Mine", Some(31), &free).unwrap().points)(&[1, 2, 9, 70000]), 2);
+        assert_eq!(no_points(&json!({})), None);
+    }
+    #[test]
+    fn the_apps_own_tree_says_which_are_free() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public/data/tree/passive-tree.json");
+        let free = no_points(&serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap()).unwrap();
+        assert!(free.len() > 100 && !free.contains(&6), "Twin Terrors costs a point");
+    }
 }

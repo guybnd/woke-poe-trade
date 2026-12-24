@@ -334,6 +334,10 @@ impl StatFilter {
 }
 
 impl FilterOrGroup {
+    /// The row, or every row in the group.
+    pub fn rows(&self) -> &[StatFilter] {
+        match self { FilterOrGroup::Row(r) => std::slice::from_ref(r), FilterOrGroup::Group(g) => &g.stats }
+    }
     /// The row itself, or the group's own switch row.
     pub fn head(&self) -> &StatFilter {
         match self { FilterOrGroup::Row(r) => r, FilterOrGroup::Group(g) => &g.meta }

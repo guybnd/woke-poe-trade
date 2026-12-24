@@ -74,7 +74,7 @@ fn gain(p: &Places) -> f32 {
     let homes = match &p.home {
         Some(h) => vec![h.clone()],
         None if woke_made_up::TEST => vec![],
-        None => std::env::var_os("USERPROFILE").map(PathBuf::from).into_iter().flat_map(|u| ["Documents", "OneDrive/Documents"].map(|d| u.join(d).join("My Games").join(if p.poe2 { "Path of Exile 2" } else { "Path of Exile" }))).collect(),
+        None => woke_home::at("").or_else(|| std::env::var_os("USERPROFILE").map(PathBuf::from)).into_iter().flat_map(|u| ["Documents", "OneDrive/Documents"].map(|d| u.join(d).join("My Games").join(if p.poe2 { "Path of Exile 2" } else { "Path of Exile" }))).collect(),
     };
     homes.iter().find_map(|h| game_config(h, p.poe2)).map_or(1., |t| gain_in(&t))
 }

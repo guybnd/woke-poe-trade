@@ -18,7 +18,7 @@ struct Noted { errors: Vec<(i64, String)>, logged: usize, traced: Vec<i64> }
 
 pub struct Reports {
     folder: PathBuf,
-    poe2: bool,
+    poe2: Box<dyn Fn() -> bool + Send + Sync>,
     version: String,
     session: i64,
     desk: Arc<dyn Desk>,
@@ -32,8 +32,10 @@ fn cut(s: &str, n: usize) -> &str { s.char_indices().nth(n).map_or(s, |(i, _)| &
 fn words(v: &Value) -> Vec<String> { v.as_array().into_iter().flatten().filter_map(|l| l.as_str().map(Into::into)).collect() }
 
 impl Reports {
+    /// The game of each report, asked when it is written: for one that starts before any game does.
+    pub fn with_game(mut self, poe2: impl Fn() -> bool + Send + Sync + 'static) -> Reports { self.poe2 = Box::new(poe2); self }
     pub fn new(kept: &std::path::Path, poe2: bool, version: String, desk: Arc<dyn Desk>, log: Arc<Log>, prompt: Box<dyn Fn() -> bool + Send + Sync>) -> Reports {
-        Reports { folder: kept.join("crash-reports"), poe2, version, session: now_ms(), desk, log, prompt, noted: Mutex::default() }
+        Reports { folder: kept.join("crash-reports"), poe2: Box::new(move || poe2), version, session: now_ms(), desk, log, prompt, noted: Mutex::default() }
     }
 
     fn app(&self) -> String { format!("Version: {} (native, {})", self.version, self.desk.system()) }
@@ -66,8 +68,8 @@ impl Reports {
         let errors: Vec<String> = self.noted.lock().unwrap_or_else(|e| e.into_inner()).errors.iter().filter(|e| at - e.0 < TEN_MINUTES).map(|e| e.1.clone()).collect();
         json!({
             "id": format!("{}-{kind}", iso(at).replace([':', '.'], "-")), "at": at, "kind": kind, "title": title, "detail": detail, "version": self.version,
-            "electron": "native", "os": self.desk.system(), "log": self.log.last(60), "rendererErrors": errors, "session": self.session, "seen": kind == "manual",
-            "game": if self.poe2 { "poe2" } else { "poe1" }
+            "electron": "native", "os": self.desk.system(), "log": self.log.to_send(60), "rendererErrors": errors, "session": self.session, "seen": kind == "manual",
+            "game": if (self.poe2)() { "poe2" } else { "poe1" }
         })
     }
     /// From here on a panic anywhere in the app leaves a report.
@@ -162,7 +164,7 @@ impl Reports {
                 let text = |k: &str| args[k].as_str().unwrap_or("").to_string();
                 let issue = build(&Draft {
                     kind: if args["kind"] == "idea" { "idea" } else { "bug" }, title: text("title"), text: text("text"), info,
-                    log: if args["includeLog"] == true { self.log.last(200) } else { String::new() }, ..Default::default()
+                    log: if args["includeLog"] == true { self.log.to_send(200) } else { String::new() }, ..Default::default()
                 }, &self.hide(words(&args["names"])), LIMIT);
                 if args["open"] == true { self.show(&issue).map(|_| issue.json()) } else { Ok(issue.json()) }
             }

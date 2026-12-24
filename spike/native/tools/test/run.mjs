@@ -1,0 +1,266 @@
+// Tests the native app on Windows by itself, in both games, over a stand-in game.
+//   node tools/test/run.mjs                 everything
+//   node tools/test/run.mjs --failed        what failed or wasn't reached last time
+//   node tools/test/run.mjs --only a,b      these parts; --game 1 or 2 for one game
+//   node tools/test/run.mjs --list          which parts there are
+//   --windows-list <file>  another list of what is to be proven than windows-list.json
+//   --live also plays what asks the real internet (off by default)
+// See README.md beside this. It takes the keyboard and the mouse; Ctrl+C ends it.
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { Halt, play } from './runner.mjs'
+import { Session, sleep } from './session.mjs'
+import { BLOCKED, STOPS, badFolder, badMoment, changed, inside, look, mayStart, real } from './safe.mjs'
+import game from './parts/game.mjs'
+import keys from './parts/keys.mjs'
+import reads from './parts/reads.mjs'
+import stops from './parts/stops.mjs'
+import others from './parts/windows.mjs'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const native = path.join(here, '../..'), repo = path.join(native, '../..')
+export const AREAS = [...stops, ...game, ...keys, ...others, ...reads]
+
+/** This PC, as the run needs to know it. The tests on Linux have one of their own. */
+export function windows () {
+  if (process.platform !== 'win32') return { out: path.join(native, 'out/test') }
+  const known = names => execFileSync('powershell', ['-NoProfile', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8;foreach($n in ${names.map(n => `'${n}'`)}){[Environment]::GetFolderPath($n) + ';'}`], { encoding: 'utf8' }).split(';').map(s => s.trim())
+  const target = process.env.CARGO_TARGET_DIR ?? path.join(native, 'target')
+  return {
+    bin: path.join(target, 'release'), exe: '.exe', out: path.join(native, 'out/test'),
+    tasks: () => {
+      const all = JSON.parse(execFileSync('powershell', ['-NoProfile', '-Command', '[Console]::OutputEncoding=[Text.Encoding]::UTF8;Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,ExecutablePath,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', maxBuffer: 2 ** 28 }))
+      return all.map(t => ({ name: t.Name ?? '', path: t.ExecutablePath, cmd: t.CommandLine, pid: t.ProcessId, parent: t.ParentProcessId }))
+    },
+    folders: () => {
+      const [roaming, local, documents, home, menu, desktop] = known(['ApplicationData', 'LocalApplicationData', 'MyDocuments', 'UserProfile', 'Programs', 'DesktopDirectory'])
+      if (!roaming || !local || !documents || !home) throw new Error("Windows doesn't say where its AppData and Documents are, so they can't be watched.")
+      return {
+        "today's app's settings": path.join(roaming, 'woke-poe-trade'),
+        "Awakened PoE Trade's settings": path.join(roaming, 'awakened-poe-trade'),
+        'the native app\'s own folder': path.join(local, 'woke-native-spike'),
+        "Guy's login folder": 'C:\\GitHub\\woke\\native-data',
+        "Path of Exile's documents": path.join(documents, 'My Games/Path of Exile'),
+        "Path of Exile 2's documents": path.join(documents, 'My Games/Path of Exile 2'),
+        // Where the filter editor looks for the game's volume.
+        "Path of Exile's documents by their usual names": { dir: path.join(home, 'Documents/My Games'), only: /^path of exile/i },
+        "Path of Exile's documents on OneDrive": { dir: path.join(home, 'OneDrive/Documents/My Games'), only: /^path of exile/i },
+        "Path of Building's documents": { dir: documents, only: /^path ?of ?building/i },
+        "Path of Building's AppData": { dir: roaming, only: /^path ?of ?building/i },
+        "Path of Building's local AppData": { dir: local, only: /^path ?of ?building/i },
+        ...Object.fromEntries(['ProgramFiles', 'ProgramFiles(x86)'].filter(v => process.env[v]).map(v => [`Path of Building in ${v}`, { dir: process.env[v], only: /^path ?of ?building/i }])),
+        ...buildingElsewhere(),
+        // What an installer or an update of ours would write.
+        'installed programs of ours': { dir: path.join(local, 'Programs'), only: /woke/i },
+        ...(menu ? { 'the start menu': { dir: menu, only: /woke/i } } : {}),
+        ...(desktop ? { 'the desktop': { dir: desktop, only: /\bwoke\b.*\.lnk$/i } } : {})
+      }
+    },
+    /** What an installer of ours would write to the registry: what starts with Windows, and the list of apps. */
+    registry: () => {
+      const script = String.raw`
+        [Console]::OutputEncoding = [Text.Encoding]::UTF8
+        $c = 'HKCU:\Software\Microsoft\Windows\CurrentVersion'
+        function Told($name, $key) { foreach ($v in $key.Property) { Write-Output ($name + '/' + $v + [char]9 + (($key.GetValue($v) -join ' ') -replace '\s', ' ')) } }
+        foreach ($k in 'Run', 'Explorer\StartupApproved\Run') { if (Test-Path "$c\$k") { Told $k (Get-Item "$c\$k") } }
+        foreach ($k in (Get-ChildItem "$c\Uninstall" -ErrorAction SilentlyContinue)) { if (($k.PSChildName + ' ' + $k.GetValue('DisplayName')) -match 'woke') { Told ('Uninstall\' + $k.PSChildName) $k } }`
+      const said = execFileSync('powershell', ['-NoProfile', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { encoding: 'utf8', maxBuffer: 2 ** 26, stdio: ['ignore', 'pipe', 'ignore'] })
+      return new Map(said.split(/\r?\n/).filter(Boolean).map(l => { const [name, ...v] = l.split('\t'); return [`the registry/${name}`, v.join('\t')] }))
+    },
+    files: { WOKE_NATIVE_DATA: path.join(repo, 'renderer/public'), WOKE_NATIVE_PAGE: path.join(repo, 'renderer/dist'), WOKE_NATIVE_ASSETS: path.join(native, 'out/assets') }
+  }
+}
+
+/** Path of Building where its own links say it is, if that's no usual place. */
+function buildingElsewhere () {
+  const out = {}
+  for (const scheme of ['pob', 'pob2']) {
+    let said = ''
+    try { said = execFileSync('reg', ['query', `HKCU\\Software\\Classes\\${scheme}\\shell\\open\\command`, '/ve'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) } catch { continue }
+    const exe = /"([^"]+\.exe)"|(\S:.*?\.exe)/i.exec(said)
+    if (exe) out[`the program of ${scheme}: links`] = path.dirname(exe[1] ?? exe[2])
+  }
+  return out
+}
+
+function options (argv) {
+  const o = { games: [1, 2], only: null, failed: false, live: false, list: false, app: null, windowsList: null }
+  for (let i = 0; i < argv.length; i++) {
+    const next = () => { const v = argv[++i]; if (v === undefined) throw new Error(`${argv[i - 1]} needs something after it.`); return v }
+    if (argv[i] === '--game') { o.games = next().split(',').map(Number); if (!o.games.every(g => g === 1 || g === 2)) throw new Error('--game is 1, 2 or 1,2.') } else if (argv[i] === '--only') o.only = next().split(',').map(s => s.trim()).filter(Boolean)
+    else if (argv[i] === '--failed') o.failed = true
+    else if (argv[i] === '--live') o.live = true
+    else if (argv[i] === '--list') o.list = true
+    else if (argv[i] === '--windows-list') o.windowsList = path.resolve(next())
+    else if (argv[i] === '--app') o.app = next()
+    else throw new Error(`What is ${argv[i]}? See the top of run.mjs.`)
+  }
+  return o
+}
+
+/** What a start left to look at: its pictures, and the app's logs. */
+function keep (from, to) {
+  for (const f of fs.readdirSync(from, { recursive: true, withFileTypes: true })) {
+    const at = path.join(f.parentPath, f.name)
+    if (!f.isFile() || !/\.(png|log)$/i.test(f.name) || at.includes(`${path.sep}EBWebView${path.sep}`) || fs.statSync(at).size > 20e6) continue
+    fs.mkdirSync(to, { recursive: true })
+    try { fs.copyFileSync(at, path.join(to, f.name)) } catch {}
+  }
+}
+
+/** The answer is the exit code: 0 all well, 1 something failed, 2 it never started. */
+export async function main (argv, pc, areas = AREAS, say = console.log) {
+  let o, folders
+  try { o = options(argv) } catch (e) { say(e.message); return 2 }
+  // The app's own guard is tried once a run, before all else.
+  areas = areas.map(a => (a.first ? { ...a, games: [o.games[0]] } : a))
+  const parts = areas.flatMap(a => a.parts.map(p => ({ ...p, games: p.games ?? a.games ?? [1, 2] })))
+  const listFile = o.windowsList ?? pc.list ?? path.join(native, 'windows-list.json')
+  if (o.windowsList && !fs.existsSync(listFile)) { say(`There is no ${listFile}.`); return 2 }
+  const whole = fs.existsSync(listFile) ? JSON.parse(fs.readFileSync(listFile, 'utf8')).parts : []
+  const wantedList = whole.filter(p => p.who === 'script'), byHand = whole.filter(p => p.who === 'guy' || p.who === 'person').map(p => p.id)
+  const waits = p => (p.run in BLOCKED ? `"${p.run}" is shut: it would use real folders` : p.needs ? `it waits for: ${p.needs}` : null)
+  if (o.list) {
+    for (const p of parts) say(`${p.id.padEnd(24)} PoE ${p.games.join(' and ')}. ${p.proves.shows}${p.proves.not ? ` Not: ${p.proves.not}` : ''}`)
+    for (const p of wantedList) if (!parts.some(q => q.id === p.id)) say(`${p.id.padEnd(24)} PoE ${p.games.join(' and ')}. Not written yet.${waits(p) ? ` ${waits(p)}.` : ''}`)
+    return 0
+  }
+  for (const id of o.only ?? []) if (!parts.some(p => p.id === id)) { say(`There is no part "${id}". --list has them all.`); return 2 }
+  const runs = fs.existsSync(pc.out) ? fs.readdirSync(pc.out).filter(d => /^\d{8}-\d{6}$/.test(d) && fs.existsSync(path.join(pc.out, d, 'results.json'))).sort() : []
+  const last = runs.at(-1), earlier = o.failed && last ? JSON.parse(fs.readFileSync(path.join(pc.out, last, 'results.json'), 'utf8')) : null
+  if (o.failed && !earlier) { say('There is no earlier run to take the failed parts from.'); return 2 }
+
+  const bin = o.app ? path.resolve(o.app) : pc.bin, tool = name => path.join(bin, name + pc.exe)
+  const home = path.join(pc.out, 'data')
+  try {
+    folders = pc.folders()
+    const why = badFolder(pc.out, folders) ?? badMoment(pc.tasks(), process.pid)
+    if (why) throw new Error(why)
+    for (const f of [tool('woke-app'), tool('examples/guard'), tool('examples/acts'), tool('examples/press'), ...Object.values(pc.files)]) if (!fs.existsSync(f)) throw new Error(`Missing: ${f}. README.md says how to build it.`)
+    // Left of a run that was killed. Only ever this script's own.
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
+    fs.mkdirSync(home, { recursive: true })
+  } catch (e) { say(`Not started: ${e.message}`); return 2 }
+  let registry = pc.registry ?? (() => [])
+  try { registry() } catch (e) { registry = () => []; say(`(What starts with Windows and the list of apps can't be read, so they aren't compared: ${e.message.slice(0, 200)})`) }
+  const all = () => new Map([...look(folders), ...registry()])
+  const before = all()
+  const screen = /## screen (\d+) (\d+) (\d+)/.exec(spawnSync(tool('examples/guard'), [], { encoding: 'utf8' }).stdout ?? '')
+  if (!screen) { say("Not started: guard doesn't say how big the screen is."); return 2 }
+  const [w, h, dpi] = screen.slice(1).map(Number)
+  const exe = fs.readFileSync(tool('woke-app'))
+  const sum = file => crypto.createHash('sha256').update(file).digest('hex').slice(0, 12), build = sum(exe)
+  if (!exe.includes(STOPS)) { say(`Not started: this build has no guard, so nothing was started. ${tool('woke-app')} doesn't stop itself when a test would use real folders. Build a newer one.`); return 2 }
+  // The one key to every start: guard-stops passed, in this run, with this very program.
+  let guarded = false
+
+  // Nothing of the player's own variables reaches the app.
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(WOKE_|PRESS_|READS$|ACTS_|DRIVE_|WEBVIEW2_)/i.test(k)))
+  const made = new Set()
+  // Something opened half way: the run ends there. The last app of ours may just be going.
+  const free = () => {
+    let why = badMoment(pc.tasks(), process.pid)
+    if (why?.startsWith('The native app')) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500); why = badMoment(pc.tasks(), process.pid) }
+    if (why) throw new Halt(`${why} It was opened during the run.`)
+  }
+  const same = () => {
+    let now = null
+    try { now = sum(fs.readFileSync(tool('woke-app'))) } catch {}
+    if (now !== build) throw new Halt('the app was built again during the run: guard-stops was about another program.')
+  }
+  let folderNo = 0
+  const two = v => String(v).padStart(2, '0')
+  const ctx = {
+    screen: { w, h, dpi }, repo, native, tool, keys: pc.keys ?? path.join(native, 'tools/drive/keys.mjs'),
+    /** A folder of its own for one start of the app, away once that is over. */
+    folder: name => { const d = path.join(home, `${name}-${++folderNo}`); fs.mkdirSync(d, { recursive: true }); return d },
+    /** Settings for it: a new player's with these changes, or none, for a program that writes them itself. */
+    settings: (kept, no, change = () => {}) => {
+      const c = JSON.parse(fs.readFileSync(path.join(native, `crates/settings/data/poe${no}.json`), 'utf8')).default
+      c.woke = { ...c.woke, setupDone: true }
+      // Never the ones the app would find by itself, of neither game.
+      for (const [at, n] of [[c, 1], [(c.woke.poe2 ??= {}), 2]]) {
+        at.clientLog = path.join(kept, `Client${n}.txt`); at.gameConfig = path.join(kept, `game${n}.ini`)
+        const lines = fs.readFileSync(path.join(repo, 'testing/fixtures/client-logs/version-lines.txt'), 'utf8').split('\n').filter(l => !l.startsWith('#') && l.includes(n === 2 ? 'poe2_production' : 'PoE release'))
+        fs.writeFileSync(at.clientLog, lines.map(l => l.trim() + '\r\n').join(''))
+        fs.writeFileSync(at.gameConfig, '[DISPLAY]\r\nborderless_windowed_fullscreen=true\r\nfullscreen=false\r\n[ACTION_KEYS]\r\nuse_flask_in_slot1=49\r\n')
+      }
+      change(c)
+      fs.mkdirSync(path.join(kept, 'apt-data'), { recursive: true })
+      fs.writeFileSync(path.join(kept, 'apt-data/config.json'), JSON.stringify(c))
+      made.add(real(kept))
+    },
+    /** Lines the game writes now, each what follows "[INFO Client 1] ". */
+    logged: (kept, no, said) => {
+      const d = new Date(), t = `${d.getFullYear()}/${two(d.getMonth() + 1)}/${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
+      fs.appendFileSync(path.join(kept, `Client${no}.txt`), said.map(l => `${t} ${d.getTime() % 1e9} cff94598 [${/^Generating/.test(l) ? 'DEBUG' : 'INFO'} Client 21088] ${l}\r\n`).join(''))
+    },
+    /**
+     * A start that the app's own guard has to stop. `change`: its variables to take away (null) or point at a
+     * missing folder. Were the guard not to hold, the app would still find made-up AppData folders by their variables.
+     */
+    startWrong: async change => {
+      free()
+      same()
+      const dir = ctx.folder('guard'), at = name => { const d = path.join(dir, name); fs.mkdirSync(d); return d }
+      const env = { ...clean, ...pc.files, WOKE_NATIVE_KEPT: at('kept'), WOKE_TEST_HOME: at('user'), LOCALAPPDATA: at('local'), APPDATA: at('roaming') }
+      if (!inside(home, dir)) throw new Error(`${dir} isn't in ${home}`)
+      for (const [name, to] of Object.entries(change)) if (to === null) delete env[name]; else env[name] = path.join(dir, to)
+      const s = new Session(tool('examples/guard'), tool('woke-app'), ['--log', '--offline', '--title', 'Woke guard test'], env, dir), from = Date.now()
+      await Promise.race([s.ended, sleep(pc.wait ?? 10000)])
+      const ms = Date.now() - from, code = s.over ? s.code : null
+      await s.close()
+      const wrote = fs.readdirSync(dir, { recursive: true }).filter(f => !['kept', 'user', 'local', 'roaming'].includes(f))
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
+      return { code, said: s.refused !== null, ms, log: s.log, wrote, changed: trouble() }
+    },
+    /**
+     * Every start of the app goes through here. `run`: its name in the list; `program`: what
+     * plays the player; `app`: the app's own arguments, for the rules; `args(app)`: the program's, with the app in it.
+     */
+    start: ({ run, program, args, app, kept, env = {} }) => {
+      const all = { ...clean, ...pc.files, WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: path.join(kept, 'user'), WOKE_NO_SEARCH: '1', ...env }
+      if (!guarded) throw new Halt("guard-stops hasn't passed in this run, so the app isn't started.")
+      fs.mkdirSync(all.WOKE_TEST_HOME, { recursive: true })
+      free()
+      same()
+      mayStart({ run, args: app, env: all, home, made })
+      const s = new Session(tool('examples/guard'), program, args([tool('woke-app'), ...app]), all, kept)
+      s.kept = kept
+      s.after = () => {
+        keep(kept, path.join(ctx.results, 'files', path.basename(kept)))
+        try { fs.rmSync(kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }) } catch (e) { say(`(left for the next run to clear: ${e.message})`) }
+      }
+      return s
+    }
+  }
+  const trouble = () => { const c = changed(before, all()); return c.length ? `real folders changed during it. ${c.slice(0, 20).join('; ')}${c.length > 20 ? `; and ${c.length - 20} more` : ''}` : null }
+  const redo = earlier && new Set(earlier.results.filter(r => ['FAIL', 'REFUSED', 'NOT REACHED'].includes(r.result)).map(r => `${r.id} poe${r.game}`))
+  const live = p => o.live || !p.live
+  const now = new Date()
+  const stamp = `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`
+  if (earlier && earlier.build !== build) say(`The app was built again since the run of ${last}: what passed then keeps its result, marked as from there.`)
+  let asked = false
+  const stop = () => { if (asked) process.exit(130); asked = true; say('\nStopping, a moment...'); ctx.stop?.('it was stopped by hand').finally(() => process.exit(130)) }
+  process.on('SIGINT', stop); process.on('SIGTERM', stop)
+  try {
+    const done = await play({
+      areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, say,
+      wanted: (p, g) => p.id === 'guard-stops' || live(p) && (!o.only || o.only.includes(p.id)) && (!redo || redo.has(`${p.id} poe${g}`)),
+      earlier: (earlier?.results ?? []).filter(r => r.id !== 'guard-stops'),
+      unwritten: o.only ? [] : wantedList.filter(p => !parts.some(q => q.id === p.id)).flatMap(p => p.games.map(g => ({ id: p.id, game: g, why: waits(p) }))),
+      about: { build, screen: `${w}x${h} at ${Math.round(dpi / 0.96)} %`, last, live: o.live, byHand }
+    })
+    const gone = pc.tasks().filter(t => ['woke-app.exe', 'acts.exe', 'press.exe', 'guard.exe'].includes(t.name.toLowerCase()))
+    if (gone.length) say(`!!! still running: ${gone.map(t => t.path || t.name).join(', ')}`)
+    return done.fine && !gone.length ? 0 : 1
+  } finally { process.off('SIGINT', stop); process.off('SIGTERM', stop) }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+  if (process.platform !== 'win32' && !process.argv.includes('--list')) { console.log('This runs on Windows. Its own tests: node --test tools/test/*.test.mjs'); process.exit(2) }
+  process.exit(await main(process.argv.slice(2), windows()))
+}

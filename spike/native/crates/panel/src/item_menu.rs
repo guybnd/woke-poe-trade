@@ -1,6 +1,7 @@
 //! An item's right-click menu, in the listings and in the list beside the
 //! window: its name over a strip of buttons, and "Prices in" on a price.
 use super::ninja::coin_file;
+use super::ties::{self, Undo};
 use gpui::{AnyElement, App, ClipboardItem, Context, Div, Pixels, Point, Rgba, SharedString, anchored, deferred, div, prelude::*, px};
 use std::sync::Arc;
 use woke_core::{BaseType, GameData, Namespace, ParsedItem};
@@ -21,6 +22,8 @@ pub(crate) struct Entry {
     pub wiki: String,
     /// The item's own text, for Path of Building.
     pub text: Option<String>,
+    /// poe.ninja's word for what it is, where the row says: Market can watch it.
+    pub kind: Option<&'static str>,
 }
 impl Entry {
     /// By name alone: no text, no price and nothing to check yet.
@@ -32,8 +35,14 @@ impl Entry {
             _ if info.trade_tag.as_ref().is_some_and(|t| !t.is_empty()) => CURRENCY,
             _ => NORMAL,
         };
+        let kind = match info.namespace {
+            Namespace::DivinationCard => Some("DivinationCard"),
+            Namespace::Gem => Some("SkillGem"),
+            Namespace::CapturedBeast => Some("Beast"),
+            _ => None,
+        };
         Entry {
-            name: info.name.clone(), colour, icon: info.icon.clone(), price: None, check: None,
+            kind, name: info.name.clone(), colour, icon: info.icon.clone(), price: None, check: None,
             trade: item_url(client, data, league, info, false, everyone), wiki: wiki_url(data.is_poe2(), &info.ref_name), text: None,
         }
     }
@@ -46,7 +55,7 @@ pub(crate) struct ItemMenu {
     pub units: bool,
 }
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) enum Act { Price, Trade, Wiki, Copy, Text }
+pub(crate) enum Act { Price, Trade, Wiki, Copy, Text, Stash, More, Watch(bool) }
 
 pub(crate) trait MenuHost: Sized + 'static {
     fn item_menu(&mut self) -> &mut Option<ItemMenu>;
@@ -54,12 +63,20 @@ pub(crate) trait MenuHost: Sized + 'static {
     fn show_in(&mut self, unit: PriceUnit, cx: &mut Context<Self>);
 }
 
-/// The clicks that need no window: what to say of it.
-pub(crate) fn copy_or_wiki(act: Act, item: &Entry, cx: &mut App) -> Option<String> {
+/// The clicks that need no window: what to say of it, and its way back.
+pub(crate) fn copy_or_wiki(act: Act, item: &Entry, cx: &mut App) -> Option<(String, Option<Undo>)> {
+    let said = |words: String| Some((words, None));
+    let ties = || ties::menu(cx);
     match act {
+        Act::Stash => { ties()?.stash(&item.name); None }
+        Act::More => { ties()?.search(&item.name, cx); None }
+        Act::Watch(on) => {
+            let undo = ties()?.watch(item.kind?, &item.name, on, cx);
+            Some((if on { format!("Watching {} in Market", item.name) } else { format!("Stopped watching {}", item.name) }, Some(undo)))
+        }
         Act::Wiki => { cx.open_url(&item.wiki); None }
-        Act::Copy => { cx.write_to_clipboard(ClipboardItem::new_string(item.name.clone())); Some(format!("Copied \"{}\"", item.name)) }
-        Act::Text => { cx.write_to_clipboard(ClipboardItem::new_string(item.text.clone()?)); Some("Copied the item text".into()) }
+        Act::Copy => { cx.write_to_clipboard(ClipboardItem::new_string(item.name.clone())); said(format!("Copied \"{}\"", item.name)) }
+        Act::Text => { cx.write_to_clipboard(ClipboardItem::new_string(item.text.clone()?)); said("Copied the item text".into()) }
         Act::Price | Act::Trade => None,
     }
 }
@@ -85,9 +102,9 @@ pub(crate) fn unit_switch<V: 'static>(unit: PriceUnit, poe2: bool, pick: fn(&mut
 }
 
 pub(crate) fn layer<V: MenuHost>(m: &ItemMenu, unit: PriceUnit, poe2: bool, cx: &mut Context<V>) -> AnyElement {
-    let button = |act: Act, word: &'static str, help: &'static str, sign: char, on: bool, cx: &mut Context<V>| {
+    let button = |act: Act, word: &'static str, help: SharedString, sign: AnyElement, on: bool, cx: &mut Context<V>| {
         div().id(word).flex_1().min_w(px(44.)).flex().flex_col().items_center().gap(px(3.)).py(px(8.)).rounded(px(2.)).label(MD).tooltip(tip(help))
-            .child(icon(sign, px(16.)).text_color(ACCENT)).child(word)
+            .child(sign).child(word)
             .map(|d| if on {
                 d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)).on_click(cx.listener(move |this, _, _, cx| {
                     let item = this.item_menu().take().and_then(|m| m.item);
@@ -97,13 +114,26 @@ pub(crate) fn layer<V: MenuHost>(m: &ItemMenu, unit: PriceUnit, poe2: bool, cx: 
             } else { d.opacity(0.4) })
     };
     let item = m.item.as_ref().map(|e| {
+        let solid = |sign: char| icon(sign, px(16.)).text_color(ACCENT).into_any_element();
         let mut strip = vec![
-            button(Act::Price, "Price", "Price check", '\u{f24e}', e.check.is_some(), cx),
-            button(Act::Trade, "Trade", "Open on the trade site", '\u{f35d}', true, cx),
-            button(Act::Wiki, "Wiki", "Open the wiki in your browser", '\u{f518}', true, cx),
-            button(Act::Copy, "Copy", "Copy the name", '\u{f0c5}', true, cx),
+            button(Act::Price, "Price", "Price check".into(), solid('\u{f24e}'), e.check.is_some(), cx),
+            button(Act::Trade, "Trade", "Open on the trade site".into(), solid('\u{f35d}'), true, cx),
+            button(Act::Wiki, "Wiki", "Open the wiki in your browser".into(), solid('\u{f518}'), true, cx),
+            button(Act::Copy, "Copy", "Copy the name".into(), solid('\u{f0c5}'), true, cx),
         ];
-        if e.text.is_some() { strip.push(button(Act::Text, "Text", "Copy the item text (paste into PoB or the trade site)", '\u{f0ea}', true, cx)) }
+        if e.text.is_some() { strip.push(button(Act::Text, "Text", "Copy the item text (paste into PoB or the trade site)".into(), solid('\u{f0ea}'), true, cx)) }
+        if let Some(t) = ties::menu(cx) {
+            strip.push(button(Act::Stash, "Stash", "Find in your stash".into(), solid('\u{f002}'), true, cx));
+            if let Some(keys) = t.search_keys() {
+                let help = "More: where it drops, recipes, your sales";
+                strip.push(button(Act::More, "More", if keys.is_empty() { help.into() } else { format!("{help} ({keys})").into() }, solid('\u{f00e}'), true, cx));
+            }
+            if let Some(watched) = e.kind.and_then(|k| t.watched(k, &e.name)) {
+                let (word, help) = if watched { ("Unwatch", "Stop watching its price in Market") } else { ("Watch", "Watch its price in Market") };
+                let star = if watched { solid('\u{f005}') } else { outline_icon('\u{f005}', px(16.)).text_color(ACCENT).into_any_element() };
+                strip.push(button(Act::Watch(!watched), word, help.into(), star, true, cx));
+            }
+        }
         div().flex().flex_col()
             .child(div().flex().items_center().gap(px(8.)).px(px(8.)).py(px(5.)).border_b_1().border_color(LINE)
                 .child(item_picture(&e.icon, 22.)).child(div().flex_1().min_w_0().truncate().label(LG).text_color(e.colour).child(e.name.clone()))

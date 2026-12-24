@@ -12,7 +12,7 @@ pub fn data() -> PathBuf { beside("WOKE_NATIVE_DATA", "public") }
 /// What this app keeps, in a folder of its own.
 pub fn kept() -> PathBuf {
     if let Some(pc) = woke_made_up::pc() { return pc.data.clone() }
-    std::env::var_os("WOKE_NATIVE_KEPT").or_else(|| std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("woke-native-spike").into())).map(PathBuf::from).unwrap_or_else(std::env::temp_dir)
+    std::env::var_os("WOKE_NATIVE_KEPT").or_else(|| woke_home::at(woke_home::LOCAL).or_else(|| std::env::var_os("LOCALAPPDATA").map(PathBuf::from)).map(|d| d.join("woke-native-spike").into())).map(PathBuf::from).unwrap_or_else(std::env::temp_dir)
 }
 /// Today's page, built, for the tools that aren't native.
 pub fn page() -> PathBuf { beside("WOKE_NATIVE_PAGE", "page") }

@@ -17,7 +17,7 @@ use std::time::Duration;
 const ORIGIN: &str = "http://localhost:8585";
 
 /// Looks, places and small page state. Not here: prices and tables it can load
-/// again, and measured heights.
+/// again (but see `DAYS`), and measured heights.
 pub const KEYS: &[&str] = &[
     "woke.uiSize", "woke.textScale", "woke.uiScale", "woke.density", "woke.panelOpacity", "woke.panelSolidOnHover", "woke.appColors", "woke.uiArt", "woke.uiArt.poe2",
     // Older looks: the page turns it into the one above itself.
@@ -29,9 +29,13 @@ pub const KEYS: &[&str] = &[
 ];
 /// Each part that folds has its own key.
 pub const PREFIX: &str = "woke.fold.";
+/// PoE 2's own record of prices, one a day for 7 days, with the league behind
+/// it: poe.ninja has no history there, so it can't be loaded again.
+pub const DAYS: &str = "woke.poe2.priceDays.";
+pub const DAYS_LAST: i64 = 7 * 24 * 3600 * 1000;
 
 fn wanted(key: &str) -> bool {
-    KEYS.contains(&key) || key.starts_with(PREFIX)
+    KEYS.contains(&key) || key.starts_with(PREFIX) || key.starts_with(DAYS)
 }
 
 /// What was read. `problem`: why some or all of it is missing.

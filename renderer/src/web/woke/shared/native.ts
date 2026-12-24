@@ -1,7 +1,7 @@
 // Whether this page runs in the native app, and what that app draws over the
 // game itself, so the page doesn't. Its page script sets the list
 // (spike/native/crates/pages/src/shim.js); today's app has none.
-const list = () => (window as { wokeNative?: string[] }).wokeNative
+const list = () => (globalThis as { wokeNative?: string[] }).wokeNative
 
 export function inNativeApp (): boolean {
   return list() != null
@@ -13,11 +13,32 @@ export function drawnNatively (part: 'big-hit' | 'notices' | 'scan-marks' | 'tre
 export function tellOpened (id: number, kind: string): void {
   (window as { wokeTell?: (what: object) => void }).wokeTell?.({ opened: { id, kind } })
 }
+/** A box outside every tool, while it's up: the app shows its browser window for
+ *  it with no tool open. */
+const boxes = new Set<string>()
+export function tellBox (name: string, on: boolean): void {
+  const was = boxes.size > 0
+  if (on) boxes.add(name)
+  else boxes.delete(name)
+  const any = boxes.size > 0
+  if (any !== was) (window as { wokeTell?: (what: object) => void }).wokeTell?.({ box: any })
+}
+/** A box to pick a file opens: with the game in front, the app says how to come back. */
+export function tellFilePick (): void {
+  (window as { wokeTell?: (what: object) => void }).wokeTell?.({ pickedFile: true })
+}
 // What's new's Show me on a window the native app draws: the app opens it on
 // the spot. False: the page's own window does.
 export function showMeNatively (wmType: string, spot?: string): boolean {
   if (!list()?.includes(wmType)) return false
   const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
   app?.postMessage('!' + JSON.stringify({ showMe: wmType, spot }))
+  return app != null
+}
+// Ctrl+Space's loot filter commands: the native app steps the filter it draws.
+export function filterKeyNatively (what: 'stricter' | 'looser' | 'reload'): boolean {
+  if (!drawnNatively('woke-loot-filter')) return false
+  const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
+  app?.postMessage('!' + JSON.stringify({ filterKey: what }))
   return app != null
 }

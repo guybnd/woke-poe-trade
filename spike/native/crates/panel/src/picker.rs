@@ -115,7 +115,7 @@ impl Panel {
         let failed = matches!(self.picking.list, Some(Err(_))).then(|| small().px(px(8.)).py(px(2.)).child(if kind == PickerKind::Forbidden {
             "Couldn't read the notables: the passive tree isn't here yet."
         } else { "Couldn't read this item's list." }));
-        Some(frame().child(head).children(self.class_list(cx))
+        Some(frame().relative().children(super::flash::mark("item-picker")).child(head).children(self.class_list(cx))
             .child(div().py(px(4.)).flex().flex_col().when(!on, |d| d.opacity(0.5)).children(body).children(self.pick_foot(&f, window, cx)).children(failed))
             .into_any_element())
     }

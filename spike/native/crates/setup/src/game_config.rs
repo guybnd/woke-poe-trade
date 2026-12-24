@@ -269,6 +269,7 @@ impl GameConfig {
             s.wanted = Some((path.into(), game));
             s.actual = None;
         }
+        if !path.is_empty() { woke_home::allow("the game's settings file", Path::new(path)) }
         let file = if path.is_empty() { guess(&at.candidates(game)) } else { Some(path.into()) };
         let Some(file) = file else { return self.log("Failed to find game configuration file in the default location.") };
         match read_text(&file).map_err(|_| ()).and_then(|t| self.take(&parse(trim_start(&t)))) {

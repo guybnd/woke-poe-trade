@@ -29,6 +29,7 @@ async function lockSearch (page: Page, game: 'trade' | 'trade2') {
 }
 
 test('PoE 1: the price check bar past half, its card by tool and item type, and a lockout that says why', async ({ overlay, fakeApp }) => {
+  test.skip(!!process.env.WOKE_NATIVE_HOST, 'the app counts its own trade calls (crates/background), not the fake app\'s')
   fakeApp.tradeAllowance.clear()
   await overlay.boot()
   // 46 price check reads (30 on rare gloves) and 8 from other tools: 64 of 100 in 5 minutes.
@@ -80,6 +81,7 @@ test('PoE 1: the price check bar past half, its card by tool and item type, and 
 })
 
 test('PoE 2: Exclude a stash sync type and Pause sync from the card; the Net worth meter', async ({ overlay, fakeApp }) => {
+  test.skip(!!process.env.WOKE_NATIVE_HOST, 'the app counts its own trade calls (crates/background), not the fake app\'s')
   test.setTimeout(60_000)
   fakeApp.tradeAllowance.clear()
   fakeApp.site.reply = (url) => new URL(url).pathname === '/my-account'

@@ -13,7 +13,7 @@ mod gear_rares;
 mod history;
 pub(crate) mod item_card;
 mod legend;
-mod levelling;
+pub(crate) mod levelling;
 mod own_rules;
 mod preview;
 mod priced;

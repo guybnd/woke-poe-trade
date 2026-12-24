@@ -50,7 +50,7 @@ import { addRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
 import { bindHintsConfig, setOverlayOpen } from '@/web/woke/shared/hints'
 import { installCtrlHeld } from '@/web/woke/ui/ctrl-held'
 import { installMouseBack } from '@/web/woke/ui/mouse-back-close'
-import { inNativeApp, tellOpened } from '@/web/woke/shared/native'
+import { inNativeApp, tellFilePick, tellOpened } from '@/web/woke/shared/native'
 import { CLICK_FLOOR } from '@/web/woke/ui/see-through'
 import { useBackdrop } from './backdrop'
 import type { WidgetManager } from './interfaces'
@@ -125,7 +125,10 @@ watch(front, (now, before) => {
   if (before?.wmZorder === 'exclusive' && before.wmType !== 'settings') saveConfig()
 })
 document.addEventListener('click', ({ target }) => {
-  if (target instanceof HTMLInputElement && target.type === 'file') remindOfSettings.value = true
+  if (target instanceof HTMLInputElement && target.type === 'file') {
+    remindOfSettings.value = true
+    tellFilePick()
+  }
 })
 
 // Tips live in the settings, and one shows each time the overlay opens.

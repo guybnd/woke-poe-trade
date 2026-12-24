@@ -19,6 +19,7 @@ path = "src/bin/pack.rs"
 
 [dependencies]
 woke-made-up = { path = "../made-up" }
+woke-home = { path = "../home" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { version = "0.11", default-features = false }

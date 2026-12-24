@@ -55,28 +55,47 @@ Where memory stood on 24 December, private MB, one run each, browser windows wit
 | PoE 2, native | 256 | 402 | 406 |
 | PoE 2, today's app | 246 | 280 | not measured |
 
-By that bar only PoE 1 after every window passes. So PoE 2 is the one to work on: about 120 MB over today's app after use, 209 of the 402 in the page itself. The third round of windows without the card isn't measured yet, in either game. The joined build is lower to begin with: 216 MB a minute after launch in PoE 2 (one run).
+That was before the parts were joined. The joined build of 24 December (28d0be06d), PoE 2, one run:
 
-### What to cut, in this order
+| | All | The app | Page | Browser | Graphics | Network | Storage, crash |
+|---|---|---|---|---|---|---|---|
+| 75 s after launch | 223 | 84 | 59 | 34 | 24 | 12 | 10 |
+| 75 s after 11 windows were opened and closed | 295 | 119 | 92 | 36 | 24 | 13 | 10 |
 
-Measured on Linux with the same page (`testing/perf/page-memory.spec.ts`), the native app's windows left out, 12 tools opened and closed three times and nothing collected by hand. Its page holds less there than today's app's page in the same run, so the extra on Windows isn't what our windows keep.
+The bar there is 246 and 280, so 15 MB must go after use. PoE 1's bar is 234 and 391; it isn't measured in this build. The page and the app are what grows; the browser's other processes are the same ones today's app has.
 
-| | Cut | Saves in the page | Costs | How to try it |
-|---|---|---|---|---|
-| 1 | Clear the page's garbage 30 s after the last tool closes. The low memory level we ask for then doesn't do that: 4 MB | PoE 2: 26 of 114 MB, PoE 1: 38 of 143 MB | nothing on screen: the page is hidden | start with `WOKE_WEB_COLLECT=1`, no other build |
-| 2 | Let the Ctrl + Space index go a few minutes after it was used | 30 MB, once it was opened | the next opening builds it again | needs building; measure that opening first |
-| 3 | Let the scripts' engine keep less spare room | 10 to 15 MB while tools are in use, next to nothing after cut 1 | tools may open slower: time them | `WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --js-flags=--optimize-for-size`, or `--js-flags=--max-semi-space-size=1` |
-| 4 | Drop the full-screen picture that stays with every tool closed | up to 14 MB, seen in the graphics part on Windows | none known | needs building |
-| 5 | Drop the text of the item and stat lists once it's read | 3 MB, perhaps 7 | none | needs building, in both apps |
+### What has been tried and found
 
-Cuts 1 and 2 are about 55 MB in PoE 2. The other 65 or so can't be seen on Linux, where item pictures don't load, so first look where they are, in both games, a minute after the last window closed:
+- **The page's garbage** is worth 26 to 38 MB on Linux and next to nothing on Windows (the page stayed at 92). What stays there: 17 MB of decoded pictures, 8 of loaded ones, 25 of scripts, the rest the page itself.
+- **The page's pictures.** With item pictures in the Linux run (`PICTURES=item.png`), telling the browser that memory is short gives back 20 of 158 MB in PoE 2 and 15 of 178 in PoE 1, and the garbage after it another 14 and 45. The quieter "low memory" level gives back neither. Not measured on Windows yet.
+- **Item data, price lists, window art and fonts** aren't it in the app: on Linux, with a check of 17 kinds of items opened and closed, everything Rust holds for the price check is 15 MB for both games together, and it doesn't grow. So most of the 84 belongs to the graphics driver, Windows' fonts and the browser's part inside our process.
+- **The script engine's switches** (`--optimize-for-size`, `--max-semi-space-size=1`) save 10 to 15 MB while tools are in use and next to nothing after.
+
+### What the build does now, 30 s after the last tool closed
+
+- The page and the browser drop their pictures and garbage (`lean` in `crates/web/src/window.rs`). `WOKE_WEB_LEAN=""` turns it off, `pressure` or `collect` picks one.
+- The app gives back the free parts of its heaps and asks the graphics driver for its spare memory (`let_go` in `crates/app/src/memory.rs`). `WOKE_LET_GO=0` turns it off.
+
+Time the next price check and the next tool opened after it, with and without: neither may get slower.
+
+### How to find what is left
+
+Each run as in section 1, in both games:
+
+1. `WOKE_MEMORY=5` writes the memory line into the log every 5 s. Beside the "tools:" lines it shows which window takes what, and what comes back.
+2. A build that says who holds the memory in the app itself: `cargo build -p woke-app --features heap` (not `--release`: it needs the symbols). Each "memory" line then names a file `heap-….txt` in the app's own folder: the largest holders with the calls that led to them. "in Rust's hands" in the line against "heaps" is what belongs to the driver, fonts and the browser's part.
+3. `WOKE_ONE_DRIVER_THREAD=1` starts the graphics driver without its own threads: does the app start lower, and does a price check stay as fast?
+4. Fewer browser processes: `set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --in-process-gpu --enable-features=NetworkServiceInProcess2`. The graphics and network parts (24 and 12 MB) then live in the browser's own process. On Linux, with our page, the whole browser goes from 151 to 141 MB after launch and from 204 to 192 after tools. Watch: does the memory line show both gone, does everything still open and draw, does the sign-in page load, is the first tool as fast? If one of the two spoils something, try the other alone.
+5. The page itself, a minute after the last window closed:
 
 ```
 set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --remote-debugging-port=9333
 node perf/live-memory.mjs collect save=poe2.json      (in testing; without collect first)
 ```
 
-It lists every browser process with its largest parts: `cc` and `skia` are drawn pictures, `v8` the scripts, `malloc` and `partition_alloc` the page itself, `web_cache` loaded pictures. Outside the page there is little to win: the browser's other processes are about 87 MB, and today's app has the same ones.
+It lists every browser process with its largest parts: `cc` and `skia` are drawn pictures, `v8` the scripts, `malloc` and `partition_alloc` the page itself, `web_cache` loaded pictures.
+
+Still open if that isn't enough: load the page again after a while with every tool closed (33 MB, once it has saved, and only while no live search, alert or session needs it); let the Ctrl + Space index go after use (30 MB on Linux once it was opened); drop the text of the item and stat lists once read (3 MB, both apps).
 
 ## 3. With the real sites and Guy's login (reading only)
 

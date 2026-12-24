@@ -1,5 +1,5 @@
 //! Which league is priced in: last launch's until the game's list is read, then the pick.
-use super::{Checked, Open, Overlay, Shown};
+use super::{Ask, Checked, Open, Overlay, Shown};
 use gpui::{Context, Window};
 use std::time::Duration;
 use woke_net::trade::leagues::Leagues;
@@ -88,6 +88,7 @@ impl Overlay {
                 cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| this.start_over(w, cx))); });
             }
         }
+        self.league_play(cx);
         self.stand(cx);
     }
     pub(super) fn banner(&self) -> Option<Banner> {
@@ -124,7 +125,7 @@ impl Overlay {
         let (right, at) = (*right, *at);
         let Some(books) = self.books.clone() else { return };
         let made = match &self.item { Some(i) => books.check_item((**i).clone(), &self.league), None => books.check(&self.text, &self.league) };
-        let Some(checked) = self.make(made, None, true, right, at, cx) else { return };
+        let Some(checked) = self.make(made, Ask::No, true, right, at, cx) else { return };
         let events = self.hear(&checked, window, cx);
         self.last = Some(checked.clone());
         if let Some(open) = &mut self.open { (open.shown, open._events) = (Shown::Window(checked), events) }

@@ -1,7 +1,7 @@
 //! Newer items and mods while the app runs, for a new league: asked for, tried
 //! out and read away from this thread, and used at a moment nothing is open.
 //! An open check keeps the data it was made with.
-use super::{Books, Checked, Overlay, internet};
+use super::{Ask, Books, Checked, Overlay, internet};
 use crate::paths;
 use gpui::{AppContext as _, Context};
 use std::path::PathBuf;
@@ -49,6 +49,7 @@ impl Overlay {
         if let Some(set) = &books.set { self.say(format!("data: version {}", set.version)) }
         self.books = Some(books);
         self.apply_choices(cx);
+        self.offer_build();
     }
 
     /// Asks now and then for as long as this game runs.
@@ -119,10 +120,13 @@ impl Overlay {
         // The last check, for the key with nothing under the mouse: by the new data too.
         if let Some(Checked { view: View::Check(_), right, at, .. }) = self.last.take() && let Some(books) = self.books.clone() {
             let made = match &self.item { Some(i) => books.check_item((**i).clone(), &self.league), None => books.check(&self.text, &self.league) };
-            self.last = self.make(made, None, true, right, at, cx);
+            self.last = self.make(made, Ask::No, true, right, at, cx);
         }
-        // Read again when next asked for; the saved file gets the new items now.
+        // Read again; the saved file gets the new items now.
+        let areas = std::mem::take(&mut self.areas);
         self.forget_filter();
+        self.areas = areas;
+        self.saved_filter(cx);
         self.loot_prices(cx);
         cx.notify();
     }

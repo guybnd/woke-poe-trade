@@ -12,7 +12,7 @@
               <span v-if="xp" class="w-chip" :class="$style.xpChip" :data-band="xp.band"><i :class="$style.xpDot" />{{ xpChip }}</span></span>
           </div>
           <!-- The wheel over the steps moves them, the same as over the icon. -->
-          <div v-if="current" :class="$style.steps" @wheel="cardWheel">
+          <div v-if="current" :class="$style.steps" data-native-wheel @wheel="cardWheel">
             <div :class="$style.actHead"><span>{{ game?.actLabel(current.act) }}</span><span v-if="actStep" class="w-num">{{ actStep.done }} of {{ actStep.total }}</span></div>
             <div v-if="actStep" :class="$style.prog"><i :style="{ width: `${actStep.done / actStep.total * 100}%` }" /></div>
             <div :class="$style.rail">
@@ -133,7 +133,7 @@ import { isModuleOn } from '../modules'
 import type { LogEvent } from './log-parse'
 import { emitStepChange } from './step-bus'
 import type { StepChange } from './step-bus'
-import { addQuestPoints, emptyState, markStepStart, migrateCampaign, migrateFoldedCrafts, parseHotkeyTarget, saveCharacter, shouldSwitch, stepTook, switchCharacter } from './widget'
+import { addQuestPoints, emptyState, markStepStart, migrateCampaign, migrateFoldedCrafts, newCampaignWidget, parseHotkeyTarget, saveCharacter, shouldSwitch, stepTook, switchCharacter } from './widget'
 import type { CampaignWidget } from './widget'
 import { actProgress, advanceOnEnter, advanceOnKill, enterListedZone, nextTownTrip, stepAfterTrip, skipTicked, advanceOnTrial, areaHint, behind, stepFromOld, zoneCrafts, nextFightZone, resyncTo, stepInLateActs, stepNear, upcoming, xpState } from './route-parse'
 import { DEFAULT_ROUTE_OPTIONS } from './route-parse'
@@ -142,6 +142,8 @@ import { POE1_CAMPAIGN, loadCampaignGame, progressFor } from './campaign-game'
 import type { CampaignGame } from './campaign-game'
 import { activeGame, gameProfile } from '../game'
 import { followChar, setFollowChar } from './follow-char'
+import { configTaken } from '../shared/apply-config'
+import { fillDefaults } from '../shared/fill-defaults'
 import { followGameLog } from '../shared/game-log'
 import type { LogLine } from '../shared/game-log'
 import {
@@ -157,18 +159,16 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Campaign'
-  props.config.anchor = { pos: 'tc', x: 50, y: 1 }
-  props.config.charName = ''
-  props.config.actNotes = {}
-  props.config.zoneNotes = []
-  props.config.showBuild = true
-  props.config.state = emptyState()
-  wm.show(props.config.wmId)
+const isNew = props.config.wmFlags[0] === 'uninitialized'
+// One saved without some of its fields is filled in too, also when another
+// page's save brings that in.
+const fill = () => {
+  fillDefaults(props.config, newCampaignWidget)
+  migrateCampaign(props.config)
 }
-migrateCampaign(props.config)
+fill()
+if (isNew) wm.show(props.config.wmId)
+watch(configTaken, fill, { flush: 'sync' })
 hideWhilePlaying(props.config)
 placeRunTimer()
 // Nothing to open from the tab bar: the icon is the whole tracker.

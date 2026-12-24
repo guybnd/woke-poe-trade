@@ -10,6 +10,7 @@ mod folder;
 pub mod item;
 pub mod launch;
 pub mod parse;
+pub mod pasted;
 mod share;
 mod text;
 mod timeless;

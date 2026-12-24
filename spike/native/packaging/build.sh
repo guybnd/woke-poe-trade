@@ -38,6 +38,8 @@ if [ -n "$data" ]; then
   cp -rL "$data/images/app-icons" "$data/images/poe2-art" "$work/app/public/images/"
   for l in ru ko cmn-Hant; do rm -rf "$work/app/public/data/$l" "$work/app/public/data/poe2/$l" "$work/app/page/data/$l" "$work/app/page/data/poe2/$l"; done
 fi
+# The licence texts of what is inside, for the folder and Settings › Credits. Not for the stand-in app.
+[ -z "$data" ] || node "$here/notices.mjs" "$work/app"
 # Symbols and source maps never ship; keep the .pdb of a release beside it instead.
 find "$work/app" \( -name '*.map' -o -name '*.pdb' \) -delete
 

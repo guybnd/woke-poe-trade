@@ -132,6 +132,9 @@ const QUIT: usize = 5;
 const BACK: usize = 6;
 const ADMIN: usize = 7;
 const ALWAYS_ADMIN: usize = 8;
+const TAKE_OVER: usize = 9;
+const TAB: usize = 10;
+const TAB_LINK: usize = 11;
 
 unsafe fn menu(window: HWND) {
     let now = shared().now.clone();
@@ -147,8 +150,11 @@ unsafe fn menu(window: HWND) {
         line();
         // They're drawn over the game: without one there's no place for them.
         row(SETTINGS, if now.found { "Settings" } else { "Settings (with the game open)" }, now.found);
+        row(TAB, "Open in Browser", true);
+        if crate::tab::from_afar() { row(TAB_LINK, "Copy a browser link for another device", true) }
         row(KEY, &format!("Reset overlay key to {FIRST_KEY}"), now.key != FIRST_KEY);
         row(SETUP, "Run setup again", true);
+        if woke_setup::takeover::problem(&crate::paths::kept()).is_some() { row(TAKE_OVER, "Bring over your old settings (restarts)", true) }
         line();
         row(FOLDER, "Open config folder", true);
         let back = crate::updates::menu();
@@ -162,7 +168,7 @@ unsafe fn menu(window: HWND) {
         let _ = PostMessageW(Some(window), WM_NULL, WPARAM(0), LPARAM(0));
         let _ = DestroyMenu(m);
         if picked != 0 { crate::updates::used() }
-        let word = match picked { BACK => { if let Some((_, op)) = back { crate::updates::picked(op) } return } SETTINGS => Word::OpenSettings, SETUP => Word::OpenSetup, KEY => Word::ResetKey, FOLDER => Word::OpenFolder, QUIT => Word::Quit, ADMIN => return crate::admin::restart(), ALWAYS_ADMIN => return crate::admin::turn_always(), _ => return };
+        let word = match picked { BACK => { if let Some((_, op)) = back { crate::updates::picked(op) } return } SETTINGS => Word::OpenSettings, SETUP => Word::OpenSetup, TAB => Word::OpenTab, TAB_LINK => Word::TabLink, TAKE_OVER => Word::TakeOver, KEY => Word::ResetKey, FOLDER => Word::OpenFolder, QUIT => Word::Quit, ADMIN => return crate::admin::restart(), ALWAYS_ADMIN => return crate::admin::turn_always(), _ => return };
         TELL.with(|t| if let Some(t) = &*t.borrow() { let _ = t.unbounded_send(word); });
     }
 }

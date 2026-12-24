@@ -10,8 +10,7 @@ settings, builds, game log, screen reader.
 - `sites.rs` hears where a page wants another site shown (Trade searches,
   Regex library's poe.re tab, Lab layout); `windows.rs` shows it in WebView2.
   Windows only.
-- `READY` is the first set of windows whose tests passed on this side. The app
-  keeps its own list in `crates/app/src/tools.rs`.
+- The windows that open are listed in `crates/app/src/tools.rs` (`READY`).
 
 Different from today's app on purpose:
 

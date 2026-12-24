@@ -108,13 +108,15 @@ test('tool tabs: the page slides in from the tab\'s side, the lit bar glides, an
   // Settled on Maps: its height is kept.
   await expect.poll(() => overlay.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('woke.panel-heights') ?? '{}')).some(k => /\|maps(\/|$)/.test(k)))).toBe(true)
 
+  // With no graphics card these motions are left out on purpose (ui/draw-mode.ts).
+  const still = await overlay.page.evaluate(() => document.documentElement.dataset.wokeDraw === 'cpu')
   const slid = overlay.page.waitForFunction(() => document.getAnimations().some(a => {
     const fx = a.effect as KeyframeEffect | null
     const frames = fx?.getKeyframes() ?? []
     return String(frames[0]?.transform ?? '').startsWith('translateX(28px')
-  }), null, { polling: 'raf', timeout: 5000 })
+  }), null, { polling: 'raf', timeout: still ? 1500 : 5000 }).then(() => true, () => false)
   await panel.getByRole('tab', { name: /^Heist/ }).click()
-  await slid
+  expect(await slid).toBe(!still)
   await expect(panel.getByText('Guards deal #% increased Damage')).toBeVisible()
   await expect.poll(() => marker.evaluate(el => getComputedStyle(el).transform)).not.toBe(before)
 
@@ -207,6 +209,7 @@ const BACKDROP = () => {
 
 for (const game of ['poe1', 'poe2'] as const) {
   test(`${game}: the backdrop fades in with the price check and out when the game takes focus back`, async ({ overlay, fakeApp }) => {
+    test.skip(!!process.env.WOKE_NATIVE_HOST, 'the app draws the price check and its backdrop')
     await overlay.page.addInitScript(BACKDROP)
     if (game === 'poe2') {
       await routePoe2(overlay)

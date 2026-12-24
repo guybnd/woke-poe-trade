@@ -25,6 +25,20 @@ fn paint(p: Paint) -> Rgba {
     })
 }
 
+/// What a number tile says on hover: its range on this item, and what a click does.
+fn cell_help(cell: &Cell, on: bool) -> String {
+    let (name, text) = (cell.name, &cell.text);
+    let max = cell.range.as_ref().map_or(String::new(), |r| if r.at_max {
+        format!("{name} {text} is at its max: {}.\n", r.note)
+    } else {
+        format!("{name} {text}, from {} to {} on this item. Max: {}.\n", r.min, r.max, r.note)
+    });
+    if cell.row.is_none() { return format!("{max}{name}: nothing on this item can change it") }
+    if cell.fixed && !on { return format!("{name} is the same on every copy unless a corruption, enchant or quality raised it. Click to search at least yours.") }
+    let click = if on { format!("Click to stop searching {name}.") } else { format!("Click to search {name}. Searches only when you press Search.") };
+    max + &click + if cell.fill.is_none() { " No bar: nothing on this item can roll it." } else { " Bar: how close its rolls came to their max." }
+}
+
 impl Panel {
     pub(crate) fn mods(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let layout = self.layout.clone();
@@ -140,14 +154,11 @@ impl Panel {
         let on = row.is_some_and(|r| !r.disabled);
         let id = row.map(|r| r.id);
         let (from, to) = match cell.paint[..] { [] | [Paint::Plain] => (FRAME, GOLD_HI), [one] => (paint(one), paint(one)), [first, .., last] => (paint(first), paint(last)) };
-        let mut hint = cell.name.to_string();
-        if let Some(r) = &cell.range { hint += &format!("\n{} to {}{}", r.min, r.max, if r.note.is_empty() { String::new() } else { format!(" {}", r.note) }) }
-        if cell.row.is_some() { hint += if on { "\nClick to stop searching for it." } else { "\nClick to search for it." } }
         div().id(cell.key).relative().flex().items_center().gap(px(5.)).min_h(px(28.)).px(px(7.)).pb(px(4.))
             .bg(ca(0xffffff, 0.025)).border_1().border_color(CHIP_LINE).rounded(px(2.))
             .flex_grow(1.).when(joined, |d| d.ml(px(-1.)))
             .when(on, |d| d.border_color(GOLD_HI).bg(ACCENT_SOFT))
-            .tooltip(tip(hint))
+            .tooltip(tip(cell_help(cell, on)))
             .child(div().num(px(16.)).font_weight(gpui::FontWeight::MEDIUM).text_color(if on { GOLD_HI } else { FG }).child(cell.text.clone()))
             .child(div().num(XS).semibold().text_color(DIM).child(cell.label.to_uppercase()))
             .when_some(cell.fill.filter(|_| !cell.fixed), |d, k| d.child(

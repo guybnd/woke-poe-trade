@@ -142,6 +142,8 @@ pub(crate) struct Inner {
     pub lists: crate::prices::shared::Shared,
     /// Pages standing in line for their turn.
     in_line: AtomicU32,
+    /// The same of each kind, as `rules` lists them: searches, the exchange, item reads.
+    waiting: [AtomicU32; 3],
 }
 
 /// How long a page of listings may stand in line. The first says its wait at
@@ -216,12 +218,14 @@ impl Inner {
                 Err(wait) => {
                     drop(limits);
                     if !waits && policy == Policy::Fetch { self.in_line.fetch_add(1, Ordering::Relaxed); }
+                    if !waits { self.waiting[policy as usize].fetch_add(1, Ordering::Relaxed); }
                     waits = true;
                     // In short steps: new limits and a cancel are seen soon.
                     self.clock.sleep(wait.min(100.0));
                 }
             }
         };
+        if waits { self.waiting[policy as usize].fetch_sub(1, Ordering::Relaxed); }
         if waits && policy == Policy::Fetch { self.in_line.fetch_sub(1, Ordering::Relaxed); }
         turn
     }
@@ -390,6 +394,7 @@ impl Client {
             trips: Default::default(),
             lists: Default::default(),
             in_line: AtomicU32::new(0),
+            waiting: Default::default(),
         }))
     }
 
@@ -485,20 +490,21 @@ impl Client {
     pub fn allowance(&self) -> Allowance {
         lock(&self.0.owed.0.ledger).snapshot(self.0.clock.now())
     }
-    pub fn allowance_card(&self, kind: allowance::Kind) -> Option<allowance::Card> {
-        lock(&self.0.owed.0.ledger).card(kind, self.0.clock.now())
+    /// Who used it, of this app's price checks.
+    pub fn traffic(&self) -> allowance::Traffic {
+        lock(&self.0.owed.0.ledger).traffic(self.0.clock.now())
     }
     /// What the calls from here on count under in the allowance's card.
     pub fn count_as(&self, about: String) {
         lock(&self.0.owed.0.ledger).about = about;
     }
-    /// Each policy's rules as the limiter has them: (used, max, seconds).
-    pub fn rules(&self) -> [(&'static str, Vec<(usize, f64, f64)>); 3] {
+    /// Each policy's rules as the limiter has them, (used, max, seconds), and how many calls wait for their turn.
+    pub fn rules(&self) -> [(&'static str, Vec<(usize, f64, f64)>, u32); 3] {
         let now = self.0.clock.now();
         [("Searches", Policy::Search), ("Exchange", Policy::Exchange), ("Item reads", Policy::Fetch)].map(|(label, p)| {
             let mut l = lock(self.0.limits(p));
             l.release(now);
-            (label, l.rules.iter().map(|r| (r.stack.len(), r.max, r.window)).collect())
+            (label, l.rules.iter().map(|r| (r.stack.len(), r.max, r.window)).collect(), self.0.waiting[p as usize].load(Ordering::Relaxed))
         })
     }
 }

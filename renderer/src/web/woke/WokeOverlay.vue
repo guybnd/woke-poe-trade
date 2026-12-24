@@ -2,7 +2,7 @@
   <HiddenNote />
   <!-- The native app draws the icons, their cards and the pins itself. -->
   <NativeDock v-if="nativeDock" />
-  <template v-else>
+  <template v-if="pageDock">
     <Dock />
     <PinLayer />
   </template>
@@ -25,7 +25,7 @@
 <script setup lang="ts">
 import HiddenNote from './switchboard/HiddenNote.vue'
 import Dock from './dock/Dock.vue'
-import { nativeDock } from './dock/native'
+import { nativeDock, pageDock } from './dock/native'
 import PinLayer from './pins/PinLayer.vue'
 import ToolkitHealth from './dock/ToolkitHealth.vue'
 import OverlayLayer from './ui/OverlayLayer.vue'
@@ -35,7 +35,7 @@ import GameTooltip from './ui/tooltip/GameTooltip.vue'
 import { parkedTips } from './ui/tooltip/tooltip'
 import HelpCard from './ui/HelpCard.vue'
 import AppNotices from './app/AppNotices.vue'
-import { drawnNatively } from './shared/native'
+import { drawnNatively, inNativeApp, tellBox } from './shared/native'
 import { reportDialogOpen } from './app/report'
 import { MainProcess } from '@/web/background/IPC'
 import { AppConfig, pushHostConfig, saveConfigQuietly } from '@/web/Config'
@@ -49,6 +49,7 @@ import { hasLastCheck, reopensOnMiss } from '@/web/price-check/pin'
 import { newsIsOff, unseenNews } from './tab-bar/news'
 import { dayOf, refreshWorth, worthLine } from './tab-bar/worth-knowing'
 import { hintPlaceOk, overlayOpen } from './shared/hints'
+import { watchLostLines } from './shared/lost-lines'
 import { zone } from './shared/zone'
 import { isPoe2Data } from '@/assets/data'
 import { personalSignedIn } from './personal'
@@ -79,6 +80,12 @@ watch([overlayOpen, () => zone.kind], ([open, kind]) => {
   if (refreshWorth(woke.hints, dayOf(new Date()), worthCtx(woke))) saveConfigQuietly()
 }, { immediate: true })
 
+// Up without a tool: from search, or left behind by the tool it came from.
+if (inNativeApp()) {
+  watch(reportDialogOpen, (on) => { tellBox('report', on) })
+  watch(() => parkedTips.value.length > 0, (on) => { tellBox('tips', on) })
+}
+
 // Loaded when first opened: kept out of the startup JS (perf budget).
 const ReportDialog = defineAsyncComponent(() => import('./app/ReportDialog.vue'))
 const NewFilePopup = defineAsyncComponent(() => import('./loot-filter/NewFilePopup.vue'))
@@ -94,6 +101,7 @@ const itemFailed = MainProcess.onEvent('MAIN->CLIENT::item-text-failed', ({ targ
   if (target !== LOOT_FILTER_SAMPLE_TARGET) toast('No item under the mouse. Hover over an item and try again.')
 })
 onUnmounted(() => { itemFailed.abort() })
+onUnmounted(watchLostLines())
 
 // The tray's way back when the overlay key doesn't work.
 const trayReset = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {

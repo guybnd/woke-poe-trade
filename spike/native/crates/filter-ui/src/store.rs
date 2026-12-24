@@ -112,6 +112,13 @@ pub struct Disk { pub dir: PathBuf, games: Option<Games>, turns: Arc<Mutex<Turns
 /// `home`: where the game keeps its settings, and filters unless you named another folder.
 #[derive(Clone)]
 struct Games { home: PathBuf, filters: PathBuf }
+impl Games {
+    fn at(home: PathBuf, named: Option<PathBuf>) -> Games {
+        let filters = named.unwrap_or_else(|| home.clone());
+        woke_home::allow("the folder for filters", &filters);
+        Games { home, filters }
+    }
+}
 #[derive(Default)]
 struct Turns { given: HashMap<String, u64>, done: HashMap<String, u64> }
 pub struct Turn { disk: Disk, name: String, n: u64 }
@@ -126,11 +133,11 @@ impl Disk {
     pub fn for_game(kept: &Path, game: Game, home: PathBuf) -> Disk {
         let disk = Disk::new(kept, game);
         let named = disk.read("settings.json")["folder"].as_str().map(str::trim).filter(|f| !f.is_empty()).map(PathBuf::from).filter(|f| woke_made_up::may(f));
-        Disk { games: Some(Games { filters: named.unwrap_or_else(|| home.clone()), home }), ..disk }
+        Disk { games: Some(Games::at(home, named)), ..disk }
     }
     /// The same, with filters in another folder, or where the game has them.
     pub fn in_folder(&self, named: Option<&str>) -> Disk {
-        let games = self.games.as_ref().map(|g| Games { home: g.home.clone(), filters: named.map(str::trim).filter(|f| !f.is_empty() && woke_made_up::may(Path::new(f))).map_or_else(|| g.home.clone(), PathBuf::from) });
+        let games = self.games.as_ref().map(|g| Games::at(g.home.clone(), named.map(str::trim).filter(|f| !f.is_empty() && woke_made_up::may(Path::new(f))).map(PathBuf::from)));
         Disk { games, ..self.clone() }
     }
     pub fn home(&self) -> Option<PathBuf> { Some(self.games.as_ref()?.home.clone()) }

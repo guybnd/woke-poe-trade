@@ -28,3 +28,25 @@ fn as_today(game: &str) {
 fn poe1() { as_today("poe1") }
 #[test]
 fn poe2() { as_today("poe2") }
+
+/// Each rare and magic piece a build wears reads as an item of its game, with its mods: what "Add a mod" offers.
+#[test]
+fn worn_gear_reads_as_items() {
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for (folder, game) in [("pob", woke_core::Game::Poe1), ("pob-poe2", woke_core::Game::Poe2)] {
+        let data = woke_core::GameData::load(&here.join("../../../../renderer/public"), game).unwrap();
+        let (mut read, mut with_mods) = (0, 0);
+        for file in std::fs::read_dir(here.join("../../../../testing/fixtures").join(folder)).unwrap() {
+            let path = file.unwrap().path();
+            let using = woke_filter_ui::my_build::Using { rel: "a.xml".into(), xml: Arc::new(move || std::fs::read_to_string(&path).map_err(|e| e.to_string())), now: Progress::default(), live: None };
+            for (slot, text) in woke_filter_ui::my_build::worn(&using, game == woke_core::Game::Poe2) {
+                let item = woke_core::parse(&data, &text).unwrap_or_else(|e| panic!("{slot}: {}\n{text}", e.as_str()));
+                read += 1;
+                with_mods += !item.stats_by_type.is_empty() as usize;
+            }
+        }
+        println!("{folder}: {read} pieces, {with_mods} with mods");
+        // The PoE 1 showcase has a ring with none.
+        assert!(with_mods >= 2 && read - with_mods <= (folder == "pob") as usize, "{folder}: {with_mods} of {read}");
+    }
+}

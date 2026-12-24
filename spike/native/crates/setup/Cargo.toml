@@ -7,6 +7,7 @@ publish = false
 [dependencies]
 woke-made-up = { path = "../made-up" }
 woke-prefs-lock = { path = "../prefs-lock" }
+woke-home = { path = "../home" }
 woke-settings = { path = "../settings" }
 serde = { workspace = true }
 serde_json = { workspace = true, features = ["float_roundtrip"] }

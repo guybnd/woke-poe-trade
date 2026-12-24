@@ -1,9 +1,12 @@
 //! The parts every screen is built from: look, art, fields, buttons.
 pub mod art;
+pub mod kept;
 pub mod look;
+pub mod places;
 pub mod text_input;
 pub mod ready;
 pub mod theme;
+pub mod tips;
 pub mod widgets;
 
 use gpui::App;

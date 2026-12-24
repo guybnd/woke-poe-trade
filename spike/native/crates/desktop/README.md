@@ -36,6 +36,11 @@ the front, so nothing polls.
 
 ## To try on Windows: Settings as a whole
 
+Set `WOKE_TEST_HOME` too, to a made-up user's folder with `Documents` and
+`AppData/Roaming` in it (`crates/home/README.md`): `WOKE_NATIVE_KEPT` moves only
+what this app keeps, and an empty one takes over today's app's settings by itself.
+With the variable that is `AppData/Roaming/woke-poe-trade` of the made-up home.
+
 With a settings folder of its own (`WOKE_NATIVE_KEPT`), in both games. On Linux
 all of it was compared with today's app or played with today's page; these need
 Windows.

@@ -1,0 +1,56 @@
+// What a press or a click makes the game do, played by examples/acts.rs: it has the
+// stand-in game and says PASS or FAIL for each thing it tried.
+import fs from 'node:fs'
+import path from 'node:path'
+import { NotReached, checked } from '../runner.mjs'
+
+const ITEMS = { 1: ['items', /^beast-.*\.txt$/], 2: ['poe2', /^(AnointedAmuletAdvanced|ArmourHighValueRareItem|BowThreeAugments)\.txt$/] }
+
+const open = (...first) => async ctx => {
+  const kept = ctx.folder(ctx.name), items = path.join(kept, 'items'), title = `Woke test ${ctx.game}`
+  fs.mkdirSync(items)
+  const [dir, which] = ITEMS[ctx.game], from = path.join(ctx.repo, 'testing/fixtures', dir)
+  for (const f of fs.readdirSync(from)) if (which.test(f)) fs.copyFileSync(path.join(from, f), path.join(items, f))
+  // acts writes the settings itself, in a folder for each game below this one.
+  const s = ctx.start({
+    run: 'game', kept, program: ctx.tool('examples/acts'),
+    app: ['--log', '--offline', '--title', title, '--rig', '--key', 'item-check.hotkey=Alt + I'],
+    args: app => ['--serve', ...first, title, items, '--', ...app]
+  })
+  ctx.opened(s)
+  const said = await s.until(l => (l === null || l === '## ready' || l.startsWith('## in use') ? l ?? 'it ended' : undefined))
+  if (said !== '## ready') throw new Error(`the stand-in game never got ready: ${said}`)
+  return s
+}
+const run = id => async (s, finds) => {
+  const end = s.until(l => {
+    if (l === null) return 'the test program ended'
+    if (l.startsWith(`## end ${id} `)) return l.slice(8 + id.length)
+    checked(l, finds)
+  })
+  s.send(`part ${id}`)
+  const how = await end
+  if (how === 'unknown') throw new NotReached(`acts doesn't know ${id}: it's from another build`)
+  if (how === 'the test program ended') finds.check(how, false)
+  return how
+}
+const part = (id, limit, shows, not) => ({ id, limit: limit * 1000, proves: { shows, not }, run: run(id) })
+
+export default [{
+  name: 'game', start: 120000, open: open(), parts: [
+    part('dock-places', 90, 'Clicks on the places of the dock while the game is in front, a text box there, clicks beside them, and a hung overlay.', "The places are made up by the test: the real icons and cards aren't tried."),
+    part('dock-mouse', 60, 'Hover, pointer, right click, wheel and drags on those places.', "The real icons and cards aren't tried."),
+    part('dock-lines', 60, 'A click there that types a chat line, also with no program in front.'),
+    part('alt-see-through', 40, 'Holding Alt hides everything of ours, and it comes back; no key stays down.'),
+    part('game-typing', 90, "F5 and a page's stash search type once, with the clipboard put back, and never into another program.", 'What the real game does with the keys.'),
+    part('game-lines', 60, 'Different lines close together all go out in order, a double click is one, and what comes too late is told and never typed.', 'What the real game does with the keys.'),
+    part('item-keys', 40, 'A key for the hovered item copies it once; with no item the clipboard stays.', 'That the tool then opens with the item.'),
+    part('refused-front', 60, 'With the overlay refused the front: the hotkeys and typed lines still reach the game, its key shuts it, and in another program it is gone and the hotkeys are off.', "Windows' own refusal: the app is told to act as if."),
+    part('other-program', 60, 'Nothing opens or stays over another program, also when the player leaves during a copy; "Log keys" hears its keys only while on; a second window of the game takes over.'),
+    part('hide-and-back', 60, "Hide all, its note, and the mouse's Back beside everything.", 'Back beside the small poe.ninja card.')
+  ]
+}, {
+  name: 'no-files', games: [2], start: 120000, open: open('--no-files'), parts: [
+    part('toolkit-no-files', 120, "With the game's log and settings file missing, the Toolkit icon shows.", 'That it looks right: something is drawn where the icons go. See toolkit-*.png in files/no-files-....')
+  ]
+}]

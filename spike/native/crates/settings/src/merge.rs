@@ -10,7 +10,7 @@ pub fn merge(base: &Value, ours: &Value, theirs: &Value) -> Value {
     if theirs == base { return ours.clone() }
     match (base, ours, theirs) {
         (Value::Object(b), Value::Object(o), Value::Object(t)) => Value::Object(objects(b, o, t)),
-        (Value::Array(b), Value::Array(o), Value::Array(t)) => windows(b, o, t).unwrap_or_else(|| ours.clone()),
+        (Value::Array(b), Value::Array(o), Value::Array(t)) => by_id(b, o, t).unwrap_or_else(|| ours.clone()),
         _ => ours.clone(),
     }
 }
@@ -26,6 +26,13 @@ fn objects(b: &Map<String, Value>, o: &Map<String, Value>, t: &Map<String, Value
 /// None: gone, as one side took it out and the other left it alone.
 fn one(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Option<Value> {
     match (b, o, t) {
+        // Filled in once and bare on one side: field by field that can end up
+        // with neither its contents nor the mark that has them filled in.
+        (Some(b), Some(o), Some(t)) if b["wmId"].is_i64() && !bare(b) && bare(o) != bare(t) && o["wmType"] == t["wmType"] => {
+            let mut full = if bare(o) { t } else { o }.clone();
+            full["wmWants"] = merge(&b["wmWants"], &o["wmWants"], &t["wmWants"]);
+            Some(full)
+        }
         (Some(b), Some(o), Some(t)) => Some(merge(b, o, t)),
         // The dock adds a tool bare, the page fills it in: only whether it's open is ours.
         (None, Some(o), Some(t)) if bare(o) && !bare(t) && t["wmId"].is_i64() => {
@@ -43,13 +50,19 @@ fn one(b: Option<&Value>, o: Option<&Value>, t: Option<&Value>) -> Option<Value>
 /// A window as `Settings::place` adds it.
 fn bare(v: &Value) -> bool { v["wmFlags"].as_array().is_some_and(|f| f.iter().any(|f| f == "uninitialized")) }
 
-/// None unless every entry of all three is a window with an id.
-fn windows(b: &[Value], o: &[Value], t: &[Value]) -> Option<Value> {
-    let id = |v: &Value| v["wmId"].as_i64();
-    if [b, o, t].iter().any(|l| l.iter().any(|v| id(v).is_none())) { return None }
-    let find = |l: &[Value], at: i64| l.iter().position(|v| id(v) == Some(at));
+/// Windows, and what a window keeps a list of by id: Map mods' profiles, say,
+/// rated in the price check while its page has them open too.
+/// None unless every entry of all three has an id of its own.
+fn by_id(b: &[Value], o: &[Value], t: &[Value]) -> Option<Value> {
+    fn id(v: &Value) -> Option<&Value> { v.get("wmId").filter(|i| i.is_i64()).or_else(|| v.get("id").filter(|i| i.is_i64() || i.is_string())) }
+    fn find(l: &[Value], at: &Value) -> Option<usize> { l.iter().position(|v| id(v) == Some(at)) }
+    let own = |l: &[Value]| l.iter().enumerate().all(|(i, v)| id(v).is_some_and(|at| find(l, at) == Some(i)));
+    if ![b, o, t].into_iter().all(own) { return None }
+    // Whoever put them in another order has it their way.
+    let moved = !o.iter().map(id).eq(b.iter().map(id));
+    let (first, then) = if moved { (o, t) } else { (t, o) };
     let mut out = vec![];
-    for v in t.iter().chain(o.iter().filter(|v| id(v).is_some_and(|i| find(t, i).is_none()))) {
+    for v in first.iter().chain(then.iter().filter(|v| id(v).is_some_and(|i| find(first, i).is_none()))) {
         let at = id(v)?;
         let get = |l: &[Value]| find(l, at).map(|i| l[i].clone());
         out.extend(one(get(b).as_ref(), get(o).as_ref(), get(t).as_ref()));
@@ -70,6 +83,15 @@ mod tests {
         assert_eq!(merge(&base, &ours, &theirs), json!({ "size": 18, "note": 1, "widgets": [
             { "wmId": 1, "pinned": [1, 2], "x": 5 }, { "wmId": 2, "wmWants": "show", "list": ["a"] }, { "wmId": 4 }] }));
     }
+    #[test]
+    fn lists_with_ids_go_by_them() {
+        let base = json!({ "profiles": [{ "id": 1, "ratings": { "a": "warn" } }, { "id": 2, "ratings": {} }], "templates": [{ "id": "x", "n": 1 }] });
+        let ours = json!({ "profiles": [{ "id": 1, "ratings": { "a": "good", "b": "warn" } }, { "id": 2, "ratings": {} }], "templates": [{ "id": "x", "n": 1 }, { "id": "y" }] });
+        let theirs = json!({ "profiles": [{ "id": 1, "ratings": { "a": "warn", "c": "deadly" }, "mins": { "q": 80 } }, { "id": 3, "ratings": {} }], "templates": [] });
+        assert_eq!(merge(&base, &ours, &theirs), json!({ "profiles": [{ "id": 1, "ratings": { "a": "good", "c": "deadly", "b": "warn" }, "mins": { "q": 80 } }, { "id": 3, "ratings": {} }], "templates": [{ "id": "y" }] }));
+        // One without an id, or two with the same: ours whole.
+        for odd in [json!([{ "id": 1 }, { "n": 2 }]), json!([{ "id": 1 }, { "id": 1 }])] { assert_eq!(merge(&json!([{ "id": 1 }]), &odd, &json!([{ "id": 1, "z": 1 }])), odd) }
+    }
     /// A page that saves right after gets the settings from before the tool as `base`.
     #[test]
     fn a_tool_opened_for_the_first_time_keeps_what_the_page_filled_in() {
@@ -78,6 +100,25 @@ mod tests {
         let full = |wants: &str| json!({ "wmId": 2, "wmType": "woke-atlas-strategies", "wmTitle": "Atlas", "wmWants": wants, "wmZorder": 5, "wmFlags": ["hide-on-blur"], "anchor": { "x": 1 } });
         for page in ["hide", "show"] {
             assert_eq!(merge(&base, &ours, &json!({ "widgets": [{ "wmId": 1 }, full(page)] })), json!({ "widgets": [{ "wmId": 1 }, full("show")] }));
+        }
+    }
+    /// Campaign and League mechanics, on the page and in the app: whoever is
+    /// behind, the tool keeps its contents or stays marked to be filled in.
+    #[test]
+    fn a_tool_never_ends_up_without_contents_and_without_the_mark() {
+        for kind in ["woke-campaign", "woke-mechanics"] {
+            let bare = |w: &str| json!({ "wmId": 2, "wmType": kind, "wmTitle": "", "wmWants": w, "wmFlags": ["uninitialized"] });
+            let full = |w: &str, flags: &[&str], own: i64| json!({ "wmId": 2, "wmType": kind, "wmTitle": "T", "wmWants": w, "wmFlags": flags, "hidden": [own] });
+            let mut all = vec![None];
+            for w in ["show", "hide"] {
+                all.push(Some(bare(w)));
+                for flags in [&["invisible-on-blur"][..], &["invisible-on-blur", "menu::skip"]] { all.extend([1, 2].map(|own| Some(full(w, flags, own)))) }
+            }
+            let list = |w: &Option<Value>| json!({ "widgets": w.iter().collect::<Vec<_>>() });
+            for b in &all { for o in &all { for t in &all {
+                let out = merge(&list(b), &list(o), &list(t));
+                for w in out["widgets"].as_array().unwrap() { assert!(super::bare(w) || w["hidden"].is_array(), "{b:?} {o:?} {t:?} -> {w}") }
+            } } }
         }
     }
     #[test]

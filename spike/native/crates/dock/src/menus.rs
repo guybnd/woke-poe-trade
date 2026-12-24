@@ -40,13 +40,17 @@ impl Dock {
             Popup::Layout => self.layout_menu(cx),
             Popup::Menu(id) => self.tool_menu(id, cx)?,
         };
+        let (known, me) = (self.popup_spot.clone(), cx.entity().downgrade());
+        let spot = canvas(move |b, w, cx| if known.replace(b) != b {
+            w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); });
+        }, |_, _, _, _| ()).absolute().inset_0();
         let (known, me) = (self.popup_size.clone(), cx.entity().downgrade());
         let inside = div().relative().w_full().flex().flex_col().child(inside).child(canvas(move |b, w, cx| if known.replace(b.size) != b.size {
             w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); });
         }, |_, _, _, _| ()).absolute().inset_0());
         let sheet = div().id("popup").occlude().absolute().left(x).w(width).flex().flex_col().p(px(EDGE))
             .map(|d| if up { d.bottom(screen.height - above).max_h(above - px(4.)) } else { d.top(y).max_h(room) })
-            .child(super::sheet(self.set(), EDGE, 1.))
+            .child(super::sheet(self.set(), EDGE, 1.)).child(spot)
             .child(div().id("inside").relative().min_h_0().p(px(if popup == Popup::Launcher { 10. } else { 4. })).overflow_y_scroll().child(inside));
         let shut = |button| (button, cx.listener(|this: &mut Dock, _: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.close_popup(cx) }));
         let (l, r) = (shut(MouseButton::Left), shut(MouseButton::Right));
@@ -154,7 +158,7 @@ impl Dock {
             .child(div().px(px(8.)).pt(px(6.)).body(MD).bold().child("Toolbar layout and size"))
             .child(head("Layout"))
             .child(row().children([("Vertical", false), ("Horizontal", true)].map(|(t, on)| chip(t.into(), flat == on).on_click(cx.listener(move |this, _, w, cx| if flat != on { this.set_flat(on, w, cx) })))))
-            .child(head("Size").child(caps("Ctrl + Wheel", 1.)))
+            .child(head("Size").child(div().id("size-keys").tooltip(tip("Over the toolbar")).child(caps("Ctrl + Wheel", 1.))))
             .child(row().children(SIZES.map(|s| chip(s.to_uppercase(), s == size).on_click(cx.listener(move |this, _, w, cx| this.set_size(s, w, cx))))))
             .child(rule())
             .child(div().px(px(8.)).pt(px(6.)).body(MD).bold().child("Tools look and size"))

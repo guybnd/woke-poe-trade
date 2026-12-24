@@ -4,6 +4,7 @@
 use crate::paths;
 use std::collections::HashSet;
 use std::process::Command;
+use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use woke_pages::log::Log;
@@ -17,7 +18,7 @@ static HEARS: OnceLock<Hears> = OnceLock::new();
 /// it, the last 60 lines go with a report, and `native-log.txt` keeps it.
 pub fn log() -> Arc<Log> { LOG.get_or_init(|| Arc::new(Log::new(Arc::new(|words| {
     // The starter has the last of it for a crash report.
-    if woke_install::guard::join().is_some() && let Ok(v) = serde_json::from_str::<serde_json::Value>(&words) { woke_install::guard::log(v["payload"]["message"].as_str().unwrap_or("").trim_end()) }
+    if woke_install::guard::join().is_some() && let Ok(v) = serde_json::from_str::<serde_json::Value>(&words) && let Some(line) = v["payload"]["message"].as_str().filter(|l| !woke_pages::log::only_shown(l)) { woke_install::guard::log(line.trim_end()) }
     if let Some(h) = HEARS.get() { h(words) }
 })))).clone() }
 /// The open pages: each new line goes there too.
@@ -32,9 +33,21 @@ pub fn keep_log() {
     log().keep(paths::kept(), "native-log", format!("Woke PoE Trade (native) {}, started {}", crate::updates::version(), woke_pages::time::iso(woke_pages::time::now_ms())));
 }
 
+/// The game being played: 1 or 2, and 0 before there is one.
+static GAME: AtomicU8 = AtomicU8::new(0);
+pub fn playing(poe2: bool) { GAME.store(if poe2 { 2 } else { 1 }, Relaxed) }
+/// The one picked in Settings, or else played last. Only read, and by itself: a
+/// report may be of what reads it.
+fn last_was_poe2() -> bool {
+    let saved: serde_json::Value = std::fs::read(paths::kept().join("apt-data/woke-app.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    match saved["game"].as_str() { Some("poe1") => false, Some("poe2") => true, _ => saved["lastGame"] == "poe2" }
+}
+
 /// From here on a fault anywhere leaves a report. `args`: the app's own.
 pub fn report(args: &[String]) {
     let reports = Reports::new(&paths::kept(), false, crate::updates::version(), Arc::new(woke_pages::desk::Windows), log(), Box::new(|| true));
+    let last = last_was_poe2();
+    let reports = reports.with_game(move || match GAME.load(Relaxed) { 0 => last, g => g == 2 });
     if let Some(code) = after(args, AFTER_CRASH) { reports.broke("process-gone", "The app stopped by itself and was started again", &format!("Its last process ended with {code}.")) }
     let (seen, usual) = (Mutex::new(HashSet::new()), std::panic::take_hook());
     std::panic::set_hook(Box::new(move |info| {
@@ -75,7 +88,7 @@ fn crashed(code: i32) -> bool { code as u32 >= 0xC000_0000 || code == 101 }
 /// that is done, and this process has nothing left to do. Only for the app as a
 /// player starts it: a test or a measurement runs without the second process.
 pub fn watch(args: &[String]) -> bool {
-    let plain = args.iter().enumerate().all(|(i, a)| a == "--setup" || a == "--after" || i > 0 && args[i - 1] == "--after");
+    let plain = args.iter().enumerate().all(|(i, a)| a == "--setup" || a.starts_with("--listen") || a == "--after" || i > 0 && args[i - 1] == "--after");
     let Ok(exe) = std::env::current_exe() else { return false };
     if !plain { return false }
     let (mut args, mut ends): (Vec<String>, Vec<Instant>) = (args.to_vec(), vec![]);
@@ -85,7 +98,8 @@ pub fn watch(args: &[String]) -> bool {
         ends.retain(|e| e.elapsed() < WITHIN);
         ends.push(Instant::now());
         if ends.len() > MOST { return true }
-        args = vec![AFTER_CRASH.into(), format!("{:#x}", code as u32)];
+        args.retain(|a| a.starts_with("--listen"));
+        args.extend([AFTER_CRASH.into(), format!("{:#x}", code as u32)]);
     }
 }
 

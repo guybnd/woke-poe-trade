@@ -2,7 +2,8 @@
 //! family, recipes, drops and kinds, and under them a beast's Blood Altar.
 use super::Panel;
 use super::item_menu::{self, Act, Entry, ItemMenu, MenuHost};
-use super::item_tip::{data_root, item_tip};
+use super::by_name::name_tip;
+use super::item_tip::{data_root, inspect::with_menu, item_tip, words_tip};
 use super::ninja::{About, coin_file, price_text as with_coins};
 use gpui::{AnyElement, Context, Div, EventEmitter, MouseButton, MouseDownEvent, Pixels, Point, Rgba, SharedString, Stateful, Task, Window, canvas, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use serde_json::{Value, json};
@@ -15,11 +16,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 use woke_core::{BaseType, GameData, Namespace, ParsedItem};
 use woke_net::prices::book::Query;
 use woke_net::prices::units::{CurrencyValue, PriceUnit};
-use woke_net::related::made::{ModLines, make, make_version, mod_lines, unique_mods};
+use woke_net::related::made::{ModLines, make, foul_mods, make_version, shown_mods, unique_mods};
 use woke_net::related::unique::{Foul, Version};
 use woke_net::related::{Ask, DropTier, KEPT_FOLDS, Keystone, List, Row, Section, Tips, beasts, foul_url, price_text, ratio_text};
 use woke_price::{FilterOrGroup, GroupKind};
-use woke_ui::theme::{SM, XS, Type, c, ca, icon, shadow, LG, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
+use woke_ui::theme::{GOLD_HI, TIP_BG, SM, XS, Type, c, ca, icon, shadow, LG, MD, MAGIC, MOD_FOULBORN, MOD_VESTIGIAL};
 use woke_ui::widgets::{button, item_picture, picture, tip};
 
 // theme.css, .w-pc-side: warmer and stronger than the shared panels.
@@ -64,8 +65,8 @@ pub enum SideEvent {
     Laid,
     /// Show prices in this from now on, in every window.
     Unit(PriceUnit),
-    /// A short note for the window's foot.
-    Say(String),
+    /// A short note for the window's foot, and what its Undo does.
+    Say(String, Option<super::ties::Undo>),
     /// "Go to rule" beside the loot filter's step.
     GoToRule,
 }
@@ -115,7 +116,7 @@ pub(crate) fn read_tips(data: &GameData) -> Option<&'static Tips> {
 pub(crate) fn tips_ready(data: &GameData) -> Option<&'static Tips> { TIPS[data.is_poe2() as usize].get() }
 
 #[derive(Clone)]
-enum Hover { Item(Arc<Value>), Text(SharedString) }
+enum Hover { Item(Arc<Value>), /** Known by its name alone. */ Name(String) }
 
 /// A recipe of the Blood Altar as shown: each other beast with its price.
 struct AltarRow { title: String, words: String, others: Vec<(String, Option<String>)>, red: Option<u32>, cost: Option<String> }
@@ -126,35 +127,41 @@ struct Altar { rows: Vec<AltarRow>, keep: Option<u32> }
 struct Loaded { list: List, altar: Altar, hovers: HashMap<String, Hover>, tips: &'static Tips }
 
 /// A unique as a listing would have it, for the item tooltip.
-pub(crate) fn unique_json(name: &str, base: &str, m: &ModLines) -> Value {
-    json!({ "frameType": 3, "name": name, "typeLine": base, "baseType": base, "implicitMods": m.implicits, "explicitMods": m.explicits })
+/// A Foulborn kind's, with its own lines first.
+pub(crate) fn foul_json(name: &str, m: &ModLines, own: &[String], kind: Option<&str>) -> Value {
+    let mut v = unique_json(name, &m.base, m, kind);
+    v["explicitMods"] = own.iter().map(|l| json!({ "description": l, "domain": "foulborn" })).chain(m.explicits.iter().map(|l| l.as_str().into())).collect();
+    v
 }
-fn unique_hover(name: &str, base: &str, m: &ModLines) -> Hover { Hover::Item(Arc::new(unique_json(name, base, m))) }
-/// A unique with its mods; else the name and what the data says of it.
+/// `kind`: which Foulborn one. A unique's tooltip by name says more than a listing's (`byName`).
+pub(crate) fn unique_json(name: &str, base: &str, m: &ModLines, kind: Option<&str>) -> Value {
+    json!({ "byName": true, "kind": kind, "frameType": 3, "name": name, "typeLine": base, "baseType": base, "implicitMods": m.implicits, "explicitMods": m.explicits })
+}
+fn unique_hover(name: &str, base: &str, m: &ModLines, kind: Option<&str>) -> Hover { Hover::Item(Arc::new(unique_json(name, base, m, kind))) }
+/// A unique with its mods; else by its name.
 fn hover_of(data: &GameData, tips: &Tips, info: &BaseType) -> Hover {
-    if info.namespace == Namespace::Unique && let Some(m) = unique_mods(data, tips, info, None) {
-        return unique_hover(&info.name, info.unique.as_ref().map_or("", |u| &u.base), &m);
+    if info.namespace == Namespace::Unique && let Some(m) = shown_mods(data, tips, info) {
+        return unique_hover(&info.name, info.unique.as_ref().map_or("", |u| &u.base), &m, None);
     }
-    let words = tips.items.get(&info.ref_name).and_then(|t| t.d.as_deref()).map(woke_net::related::plain_words);
-    Hover::Text(words.map_or(info.name.clone(), |w| format!("{}\n{w}", info.name)).into())
+    Hover::Name(info.ref_name.clone())
 }
 
 impl Loaded {
     fn read(about: &About, no_full_stack: bool) -> Option<Loaded> {
         let (data, tips) = (&*about.data, read_tips(&about.data)?);
         let (book, rates) = (about.market.prices.book(), about.rates());
-        let list = Ask { data, item: &about.item, book: &book, rates, tips, no_full_stack }.list();
+        let list = Ask { data, item: &about.item, book: &book, rates, tips, no_full_stack, has_vaults: super::tool_on(super::BOSS_RUNS) }.list();
         let mut hovers = HashMap::new();
         let own = &about.item.info;
         let foul_name = format!("Foulborn {}", own.ref_name);
         for s in &list.sections {
             for r in &s.rows { hovers.insert(format!("{}/{}", s.key, r.key), hover_of(data, tips, &r.info)); }
             for (i, k) in s.foul.iter().enumerate() {
-                let m = tips.uniques.get(&foul_name).and_then(|t| mod_lines(t, k.name.as_deref()));
-                if let Some(m) = m { hovers.insert(format!("{}/{i}", s.key), unique_hover(&foul_name, &m.base, &m)); }
+                let m = tips.uniques.get(&foul_name).and_then(|t| foul_mods(t, k.name.as_deref()));
+                if let Some((m, own)) = m { hovers.insert(format!("{}/{i}", s.key), Hover::Item(Arc::new(foul_json(&foul_name, &m, &own, k.name.as_deref())))); }
             }
             for (i, v) in s.versions.iter().enumerate() {
-                if let Some(m) = unique_mods(data, tips, own, v.tip_variant.as_deref()) { hovers.insert(format!("{}/{i}", s.key), unique_hover(&own.name, &m.base, &m)); }
+                if let Some(m) = unique_mods(data, tips, own, v.tip_variant.as_deref()) { hovers.insert(format!("{}/{i}", s.key), unique_hover(&own.name, &m.base, &m, None)); }
             }
         }
         let mut altar = Altar::default();
@@ -200,13 +207,15 @@ pub struct Side {
     own: Rc<Cell<Pixels>>,
     work: Option<Task<()>>,
     menu: Option<ItemMenu>,
+    said: Option<(SharedString, Option<super::ties::Undo>)>,
+    said_gone: Option<Task<()>>,
 }
 impl EventEmitter<SideEvent> for Side {}
 
 impl Side {
     /// `card`: beside the instant card, whose own lines say what a full set gives.
     pub fn new(about: About, folds: Arc<Folds>, card: bool, cx: &mut Context<Self>) -> Side {
-        let mut side = Side { about, folds, card, reach: None, loaded: None, filter: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, menu: None };
+        let mut side = Side { about, folds, card, reach: None, loaded: None, filter: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, menu: None, said: None, said_gone: None };
         // Mostly read in a millisecond: then it stands in the window's first picture, not a frame or two after it.
         let (about, card) = (side.about.clone(), side.card);
         let read = cx.background_spawn(async move { Loaded::read(&about, card) });
@@ -332,6 +341,7 @@ impl Side {
         entry.price = price.map(|p| (price_text(p), p.currency));
         let whole = a.data.items_by_ref(info.namespace, &info.ref_name).and_then(|l| l.into_iter().next());
         entry.check = whole.and_then(|i| make(&a.data, &i, white, unique_mods(&a.data, l.tips, &i, None).as_ref())).map(Box::new);
+        if let Some(t) = super::ties::menu(cx) { t.menu_known(cx) }
         self.menu = Some(ItemMenu { at, item: Some(entry), units });
         cx.notify();
     }
@@ -389,8 +399,8 @@ impl Side {
     }
     fn hovered(&self, d: Stateful<Div>, hover: Option<&Hover>) -> Stateful<Div> {
         match hover {
-            Some(Hover::Item(v)) => d.tooltip(item_tip(self.about.data.clone(), v.clone())),
-            Some(Hover::Text(t)) => d.tooltip(tip(t.clone())),
+            Some(Hover::Item(v)) => d.tooltip(with_menu(item_tip(self.about.data.clone(), v.clone()))),
+            Some(Hover::Name(n)) => d.tooltip(with_menu(name_tip(&self.about.data, n.clone()))),
             None => d,
         }
     }
@@ -413,7 +423,7 @@ impl Side {
         });
         let sub = r.sub.as_ref().map(|s| {
             let d = self.small().line_height(relative(1.2)).text_color(KEYSTONE).truncate().id(SharedString::from(format!("sub/{id}"))).child(s.text);
-            match &s.tip { Some((lines, note)) => d.tooltip(tip(format!("{}\n{}\n\n{note}", s.text, lines.join("\n")))), None => d }
+            match &s.tip { Some((lines, note)) => d.tooltip(keystone_tip(s.text.to_string(), lines.iter().map(|l| l.to_string()), note.to_string())), None => d }
         });
         let name = div().flex().flex_col().flex_1().min_w_0().child(
             div().flex().items_baseline().whitespace_nowrap().overflow_hidden()
@@ -573,14 +583,14 @@ impl Side {
         let head = self.head().justify_between().child("Keystones").child(self.count("any number"));
         let rows = list.iter().enumerate().map(|(i, k)| {
             let id = k.id;
-            let words = format!("{}\n{}\n\n{} turns keystones in the ring into this, whatever the number.", k.name, k.lines.join("\n"), k.by);
+            let words = keystone_tip(k.name.into(), k.lines.iter().map(|l| l.to_string()), format!("{} turns keystones in the ring into this, whatever the number.", k.by));
             // The tree's round frame: no keystone art is bundled.
             let mark = div().flex_none().size(self.z(20.)).mx(self.z(4.)).rounded_full().border_2().border_color(c(0x9a8355))
                 .bg(linear_gradient(180., linear_color_stop(c(0x3b2f6b), 0.), linear_color_stop(c(0x14102a), 1.)));
             div().id(k.id).flex().items_center().gap(self.z(8.)).min_h(self.z(36.)).px(self.z(12.)).py(self.z(2.)).cursor_pointer().hover(|s| s.bg(PANEL_3))
                 .when(i + 1 < list.len(), |d| d.border_b_1().border_color(LINE_SOFT)).when(k.own, |d| d.bg(ACCENT_SOFT)).child(mark)
                 .child(div().flex().items_baseline().flex_1().min_w_0().child(div().truncate().text_color(KEYSTONE).child(k.name)).child(self.small().flex_none().ml(self.z(6.)).text_color(FAINT).child(k.by)))
-                .tooltip(tip(words)).on_click(cx.listener(move |_, _, _, cx| cx.emit(SideEvent::Keystone(id)))).into_any_element()
+                .tooltip(words).on_click(cx.listener(move |_, _, _, cx| cx.emit(SideEvent::Keystone(id)))).into_any_element()
         }).collect::<Vec<_>>();
         [head.into_any_element()].into_iter().chain(rows).chain([self.foot("Click: search that keystone, any number").into_any_element()]).collect()
     }
@@ -601,7 +611,7 @@ impl Side {
                 let name = beast.clone();
                 needs.push(plus());
                 needs.push(div().id(SharedString::from(format!("beast/{i}/{j}"))).text_color(NAME).border_b_1().border_dashed().border_color(NAME).cursor_pointer().hover(|s| s.text_color(ACCENT))
-                    .child(beasts::short_beast(beast).to_string()).tooltip(tip(beast.clone())).on_click(cx.listener(move |this, _, _, cx| this.check_beast(&name, cx)))
+                    .child(beasts::short_beast(beast).to_string()).tooltip(with_menu(name_tip(&self.about.data, beast.clone()))).on_click(cx.listener(move |this, _, _, cx| this.check_beast(&name, cx)))
                     .on_mouse_down(MouseButton::Right, cx.listener({ let name = beast.clone(); move |this, e: &MouseDownEvent, _, cx| {
                         let info = this.about.data.items_by_ref(Namespace::CapturedBeast, &name).and_then(|l| l.into_iter().next());
                         if let Some(i) = info { this.open_menu(&i, false, None, e.position, false, cx) }
@@ -628,13 +638,37 @@ impl Side {
     }
 }
 
+/// A keystone's tooltip, framed as the passive tree frames them. PoE 1 only.
+fn keystone_tip(name: String, lines: impl Iterator<Item = String>, note: String) -> impl Fn(&mut Window, &mut gpui::App) -> gpui::AnyView + 'static {
+    words_tip(false, "unique", name, vec![lines.map(|l| (l, MAGIC)).collect(), vec![(note, FAINT)]])
+}
+
+impl Side {
+    /// What a click in its menu did, where no window over it can say so.
+    pub fn say(&mut self, words: String, undo: Option<super::ties::Undo>, cx: &mut Context<Self>) {
+        let stays = std::time::Duration::from_millis(if undo.is_some() { 6000 } else { 2500 });
+        self.said = Some((words.into(), undo));
+        self.said_gone = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(stays).await;
+            let _ = this.update(cx, |this, cx| { this.said = None; cx.notify() });
+        }));
+        cx.notify();
+    }
+    fn said_line(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let (words, undo) = self.said.as_ref()?;
+        Some(div().debug_selector(|| "side-said".into()).flex().items_center().gap(px(12.)).px(px(12.)).py(px(7.)).bg(gpui::Rgba { a: 1., ..TIP_BG }).border_1().border_color(LINE_STRONG).body(MD).text_color(FG)
+            .child(div().flex_1().min_w_0().child(words.clone())).children(undo.clone().map(|undo| div().id("side-undo").flex_none().text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Undo")
+                .on_click(cx.listener(move |this, _, _, cx| { (this.said, this.said_gone) = (None, None); undo(cx); cx.notify() })))))
+    }
+}
+
 impl MenuHost for Side {
     fn item_menu(&mut self) -> &mut Option<ItemMenu> { &mut self.menu }
     fn act(&mut self, act: Act, item: Entry, cx: &mut Context<Self>) {
         match act {
             Act::Price => self.check(item.check.map(|c| *c), cx),
             Act::Trade => cx.emit(SideEvent::Open(item.trade)),
-            _ => if let Some(words) = item_menu::copy_or_wiki(act, &item, cx) { cx.emit(SideEvent::Say(words)) },
+            _ => if let Some((words, undo)) = item_menu::copy_or_wiki(act, &item, cx) { cx.emit(SideEvent::Say(words, undo)) },
         }
     }
     fn show_in(&mut self, unit: PriceUnit, cx: &mut Context<Self>) { cx.emit(SideEvent::Unit(unit)) }
@@ -667,8 +701,10 @@ impl Render for Side {
             let end = end.clone();
             boxes.push(last.when(long.is_some(), |d| d.flex_grow(1.)).child(canvas(move |b, _, _| end.set(b.top()), |_, _, _, _| ()).h(px(0.)).flex_none()));
         }
-        div().relative().flex().flex_col().occlude().when(!self.card, |d| d.pt(px(gap))).gap(px(gap)).when(!self.shown, |d| d.opacity(0.))
-            .when_some(long, |d, h| d.min_h(h)).children(boxes).children(menu)
+        // The card's own note stands over the lists, so nothing moves.
+        let said = self.said_line(cx).map(|d| div().absolute().left_0().top(px(if card { 0. } else { gap })).w_full().child(d));
+        div().relative().children(super::flash::mark("related")).flex().flex_col().occlude().when(!self.card, |d| d.pt(px(gap))).gap(px(gap)).when(!self.shown, |d| d.opacity(0.))
+            .when_some(long, |d, h| d.min_h(h)).children(boxes).children(said).children(menu)
             .child(canvas(move |b, w, cx| {
                 let was = own.replace(end.get() - b.top());
                 // One more frame, for the reach.
