@@ -44,6 +44,17 @@ On the same laptop, nothing else running, both apps in the same state, animation
 | Memory: after a minute, with every window opened once, after the long session | no more than today's app, and under its limit of 340 MB |
 | The game's own frames with the overlay idle, and with a card up | no difference to today's app |
 
+Where memory stood on 24 December, private MB, one run each, browser windows without the graphics card:
+
+| | After launch | Every window opened once | Map mods open |
+|---|---|---|---|
+| PoE 1, native | 243 | 382 | not measured |
+| PoE 1, today's app | 234 | 391 | not measured |
+| PoE 2, native | 256 | 402 | 406 |
+| PoE 2, today's app | 246 | 280 | not measured |
+
+So PoE 2 is the one to work on: about 120 MB over today's app after use, 209 of the 402 in the page itself. The third round of windows without the card isn't measured yet, in either game.
+
 ## 3. With the real sites and Guy's login (reading only)
 
 - [ ] Price check with live listings, bulk exchange, a merchant tab item, a search with no result, a search the site refuses.
