@@ -66,6 +66,7 @@ impl Overlay {
                 if what["do"] == "press" || what["do"] == "blur" { self.say(format!("dock: {} {} {}", what["id"].as_str().unwrap_or_default(), what["do"].as_str().unwrap_or_default(), what["key"].as_str().unwrap_or_default())) }
                 self.tools.read(cx).to_dock(what)
             }
+            PlayEvent::Undo(own) => self.undone(*own, cx),
             // The page knows each line's own place.
             PlayEvent::ShowNews(id) => { self.flash = woke_panel::flash::spot_of(id).map(|s| (s, Instant::now())); platform::send(Cmd::OpenOverlay); self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "whats-new", "do": "show", "arg": id }), true, cx)) }
             PlayEvent::Pins(text) => super::place::save("pins.json", &Value::from(text.as_str())),
@@ -86,7 +87,7 @@ impl Overlay {
         match kind.as_deref() {
             Some("woke-loot-filter") => return self.open_loot_at(None, window, cx),
             Some(kind) if READY.contains(&kind) => self.tools.update(cx, |t, cx| t.set(id, true, cx)),
-            Some(kind) => self.other(kind, window, cx),
+            Some(kind) => self.other(kind, cx),
             None => return,
         }
         if !self.active { platform::send(Cmd::OpenOverlay) }

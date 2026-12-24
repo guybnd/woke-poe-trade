@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { NotReached } from '../runner.mjs'
-import { player, middle } from '../player.mjs'
+import { middle, part, player } from '../player.mjs'
 import { cross, grown } from '../png.mjs'
 import { PINK, site } from '../site.mjs'
 import { sleep } from '../session.mjs'
@@ -28,16 +28,6 @@ const open = o => async ctx => {
     return s
   } catch (e) { own.shut(); throw e }
 }
-/** Each part leaves with nothing open. */
-const part = (id, limit, shows, not, run, more = {}) => ({
-  id, limit: limit * 1000, proves: { shows, not }, ...more,
-  run: async (s, finds, ctx) => {
-    const errors = s.player.errors.length
-    await run(s.player, finds, ctx, s)
-    finds.check('the page threw no error', s.player.errors.length === errors, s.player.errors.slice(errors).join('; '))
-    return s.player.tidy()
-  }
-})
 
 /** The regex site's window, with the page of this PC in it; where the site is, in real pixels. */
 async function withSite (p, s, hash = '') {
@@ -199,7 +189,7 @@ const parts = [
     await p.key('Escape')
     const got = await p.got()
     finds.check('the game got none of it', !got, got)
-  }),
+  }, { covers: [] }),
   part('site-keys', 75, 'With the keyboard in a site: Escape, Ctrl + W and Shift + Space go back to the game, Ctrl + Space stays the site\'s own, as in today\'s app.', "The site is a page of this PC, not one of the internet's.", async (p, finds, ctx, s) => {
     const at = await withSite(p, s)
     await alone(p)

@@ -32,7 +32,9 @@ pub(crate) struct CheckLog {
     turn: Rc<Cell<u32>>,
 }
 
-/// A short name for a search: the league and the trade site's request.
+/// A short name for a search: the league and what it asks, in PoE 1's layout in
+/// both games (`search_request`). Today's app names it the same, so the checks
+/// made there go on here.
 pub fn log_key(league: &str, body: &Value) -> String { hash(&format!("{league}\0{}", js::json(body))) }
 pub(crate) fn hash(text: &str) -> String {
     let (mut a, mut b) = (0x811c_9dc5_u32, 0_u32);
@@ -70,7 +72,7 @@ impl Panel {
     pub(crate) fn log_check(&mut self, found: Option<&Insight>, cx: &mut Context<Self>) {
         let (Some(shelf), Some(l)) = (self.shelf.clone(), self.listings.as_ref()) else { return };
         // Tightened here, filters changed since, or put back from an older search: not that search's own verdict.
-        let key = (matches!(l.now, Results::Current) && !l.is_put_back()).then(|| log_key(l.league(), &l.asked)).filter(|_| found.is_some());
+        let key = (matches!(l.now, Results::Current) && !l.is_put_back()).then(|| l.name.clone()).filter(|_| found.is_some());
         let Some(key) = key else {
             if !matches!(l.now, Results::Current) && self.log.read.take().is_some() { self.set_mine(vec![], cx) }
             return;
@@ -133,5 +135,33 @@ mod tests {
         let full = Value::Array((0..MAX_ENTRIES).map(|i| e("x", i as f64 * MERGE_MS, 1.)).collect());
         let full = add(full, e("y", 1e12, 1.));
         assert_eq!((full.as_array().unwrap().len(), &full[0]["ts"]), (MAX_ENTRIES, &json!(MERGE_MS)));
+    }
+
+    /// Checks made in today's app are found again (goldens/price/names-golden.ts).
+    #[test]
+    fn a_search_has_the_name_todays_app_gives_it() {
+        use std::io::Read;
+        use woke_core::{Game, GameData, parse};
+        let native = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().find(|p| p.join("goldens").is_dir()).expect("spike folder");
+        let public = native.join("../../renderer/public");
+        for (game, name) in [(Game::Poe1, "poe1"), (Game::Poe2, "poe2")] {
+            let data = GameData::load(&public, game).expect("game data");
+            let tables = woke_price::tables::Tables::load(&public.join("data"), game).expect("tables");
+            let (mut text, mut same, mut other) = (String::new(), 0, vec![]);
+            let file = std::fs::File::open(native.join(format!("goldens/price/names-{name}.ndjson.gz"))).expect("goldens");
+            flate2::read::GzDecoder::new(file).read_to_string(&mut text).expect("text");
+            for line in text.lines() {
+                let g: Value = serde_json::from_str(line).expect("json");
+                let item = parse(&data, g["text"].as_str().expect("text")).expect("an item");
+                let made = woke_price::create_presets(&data, &tables, &item, &woke_price::Options::new("Standard")).expect("presets");
+                for today in g["names"].as_array().expect("names") {
+                    let Some(p) = made.presets.iter().find(|p| p.id == today[0]) else { other.push(line); continue };
+                    let mine = woke_price::trade::search_request(&data, &p.filters, &p.stats).map(|r| log_key("Standard", &r)).unwrap_or_default();
+                    if mine == today[1] { same += 1 } else { other.push(line) }
+                }
+            }
+            println!("{name}: {same} named as today, {} not", other.len());
+            assert!(other.is_empty() && same > 500, "{name}: {} named otherwise, {}", other.len(), other.first().unwrap_or(&""));
+        }
     }
 }

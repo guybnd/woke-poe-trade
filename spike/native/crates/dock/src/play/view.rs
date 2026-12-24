@@ -2,6 +2,7 @@
 use super::look::{Choice, Group, Led, Look, Tone};
 use super::row::{self, For, Row};
 use super::shelf::{self, Side};
+use super::notes::{Note, Own, Place};
 use super::{Core, Id, PlayEvent, Spot};
 use crate::{DIM, FAINT, PANEL, SLOT_LINE, Shared, caps, glyph, tool_icon};
 use gpui::*;
@@ -186,6 +187,8 @@ pub struct Play {
     /// The press that opened the overlay is still down.
     opened: bool,
     grip_menu: Option<GripMenu>,
+    /// What the notes were placed by: where it was a frame before.
+    noted: Vec<Bounds<Pixels>>,
     /// Where each pin was laid out, and its slider.
     pins: Rc<RefCell<HashMap<Id, Bounds<Pixels>>>>,
     range: Rc<Cell<Bounds<Pixels>>>,
@@ -224,7 +227,7 @@ impl Play {
     pub fn new(settings: Shared, offset: f64, cx: &mut Context<Self>) -> Play {
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., unseen: false, zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, noted: vec![], pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
@@ -299,8 +302,11 @@ impl Play {
     pub fn names(&self) -> String { self.core.names() }
     /// The pins, as `PlayEvent::Pins` last gave them.
     pub fn stored_pins(&mut self, raw: Option<&str>, cx: &mut Context<Self>) { self.with(cx, |c| c.stored_pins(raw)) }
-    /// A note of the page's: see `Core::note`.
-    pub fn note(&mut self, v: &Value, cx: &mut Context<Self>) { self.with(cx, |c| c.note(v)) }
+    /// The page's notes: see `Core::page_notes`.
+    pub fn page_notes(&mut self, v: &Value, cx: &mut Context<Self>) { self.with(cx, |c| c.page_notes(v)) }
+    /// One of the app's own, for this long.
+    pub fn say_note(&mut self, text: String, stays: Duration, place: Place, own: Option<Own>, cx: &mut Context<Self>) { self.with(cx, |c| c.say_note(text, stays.as_secs_f64() * 1000., place, own)) }
+    pub fn end_beside(&mut self, cx: &mut Context<Self>) { self.with(cx, Core::end_beside) }
     /// `MouseOver`: the areas the mouse is in while the game has the keyboard.
     pub fn mouse_over(&mut self, ids: &[u32], cx: &mut Context<Self>) {
         if self.core.active { return }
@@ -398,7 +404,15 @@ impl Play {
             }).to_string();
             if now != self.told { self.told = now.clone(); cx.emit(PlayEvent::Where(now)) }
         }
+        if self.noted != self.beside_notes() { again = true }
         if again { cx.notify() }
+    }
+    /// The row and the icons that the notes on screen stand by.
+    fn beside_notes(&self) -> Vec<Bounds<Pixels>> {
+        let icons = self.icons.borrow();
+        let mut at: Vec<_> = self.core.notes.shown().filter_map(|n| if let Place::Icon(id) = n.place { icons.get(&id).copied() } else { None }).collect();
+        if self.core.notes.shown().next().is_some() { at.push(self.row.get()) }
+        at
     }
 
     // ---- drawing ----
@@ -673,20 +687,48 @@ impl Play {
         Some(deferred(div().absolute().inset_0().child(div().id("grip-away").absolute().inset_0().occlude().on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.grip_menu = None; cx.notify() })))
             .child(div().absolute().left(at.x.min(screen.width - px(280.)).max(px(EDGE))).map(|d| if up { d.bottom(screen.height - at.y) } else { d.top(at.y) }).child(window(self.set()).child(div().p(px(4.)).min_w(px(200.)).children(rows))))).with_priority(3).into_any_element())
     }
-    /// What a menu or the page just did, with its Undo, over the icon it was about.
-    fn toast(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let t = self.core.toast.as_ref()?;
-        let icon = t.id.and_then(|id| self.icons.borrow().get(&id).copied()).filter(|b| b.size.width > px(0.));
-        let row = icon.unwrap_or(self.row.get());
-        let row = if row.size.width > px(0.) { row } else { Bounds::new(point(screen.width / 2., screen.height * 0.92), size(px(0.), px(0.))) };
-        let low = row.top() > screen.height / 2.;
-        // The whole of it stays on screen beside an icon near the edge.
-        let left = (row.center().x - px(300.)).min(screen.width - px(600.)).max(px(0.));
-        Some(deferred(div().absolute().left(left).w(px(600.)).flex().justify_center().map(|d| if low { d.bottom(screen.height - row.top() + px(8.)) } else { d.top(row.bottom() + px(8.)) }).child(
-            div().relative().flex().items_center().gap(px(12.)).max_w(px(560.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(div().min_w_0().child(t.text.clone()))
-                // Without one it takes no clicks meant for the game.
-                .when(t.undoes(), |d| d.occlude().child(self.area(Spot::Button(90), true, |_| ()))
-                    .child(woke_ui::widgets::button("play-undo").child("Undo").on_click(cx.listener(|this, _, _, cx| this.with(cx, Core::undo))))))).with_priority(3).into_any_element())
+    /// What was just done, with its Undo: by the icon it was about, or where it belongs.
+    /// Those that would cover each other stand in one column, the newest nearest to its place.
+    fn notes(&mut self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        // The screen's own size: today's distances don't grow with the panels.
+        self.noted = self.beside_notes();
+        let far = |v: f32| px(v / self.zoom);
+        let row = Some(self.row.get()).filter(|b| b.size.width > px(0.));
+        let mut spots: Vec<(Pixels, Pixels, bool, Vec<AnyElement>)> = vec![];
+        for n in self.core.notes.shown() {
+            let icon = if let Place::Icon(id) = n.place { self.icons.borrow().get(&id).copied().filter(|b| b.size.width > px(0.)) } else { None };
+            // At the foot of the screen it stands clear of a row that is there.
+            let foot = || row.filter(|r| r.bottom() > screen.height - far(140.)).map(|r| Bounds::new(point(screen.width / 2., r.top()), size(px(0.), r.size.height)));
+            let beside = icon.or_else(|| if matches!(n.place, Place::At(..)) { None } else { foot() });
+            // Above what it is about if there's room, else below.
+            let (x, y, up) = match (beside, n.place) {
+                (Some(b), _) if b.top() > far(60.) => (b.center().x, b.top() - far(6.), true),
+                (Some(b), _) => (b.center().x, b.bottom() + far(6.), false),
+                (None, Place::At(x, y)) => (screen.width * x as f32, (screen.height * y as f32).min(screen.height - far(44.)), false),
+                (None, _) => (screen.width / 2., screen.height - far(40.), true),
+            };
+            let line = self.note_line(n, cx);
+            match spots.iter_mut().find(|s| s.2 == up && (s.0 - x).abs() < px(364.) && (s.1 - y).abs() < px(32.)) { Some(s) => s.3.push(line), None => spots.push((x, y, up, vec![line])) }
+        }
+        spots.into_iter().map(|(x, y, up, mut lines)| {
+            if !up { lines.reverse() }
+            // The whole of it stays on screen beside an icon near the edge.
+            let left = (x - px(180.)).min(screen.width - px(364.)).max(px(4.));
+            deferred(div().absolute().left(left).w(px(360.)).flex().flex_col().items_center().gap(px(4.)).map(|d| if up { d.bottom(screen.height - y) } else { d.top(y) }).children(lines)).with_priority(3).into_any_element()
+        }).collect()
+    }
+    fn note_line(&self, n: &Note, cx: &mut Context<Self>) -> AnyElement {
+        let id = n.n;
+        // Without an Undo to click it takes no clicks meant for the game.
+        let takes = n.back.is_some() && (n.clicks || self.core.active);
+        div().relative().flex().items_center().gap(px(8.)).max_w(px(360.)).pl(px(10.)).pr(px(6.)).py(px(5.)).bg(c(0x29241d)).border_1().border_color(LINE_STRONG).rounded(px(4.))
+            .shadow(vec![shadow(0., 6., 18., 0., ca(0, 0.5), false)]).body(SM).text_color(FG).child(div().min_w_0().child(n.text.clone()))
+            .when(takes, |d| d.occlude().child(self.area(Spot::Button(90 + (id % 10) as u32), true, |_| ())))
+            .when(n.back.is_some(), |d| d
+                .child(div().id(("note-undo", id)).relative().flex_none().px(px(4.)).text_color(ACCENT).font_weight(FontWeight::SEMIBOLD).cursor_pointer().hover(|s| s.underline()).child("Undo").children(woke_ui::places::spot(|| "button undo"))
+                    .on_click(cx.listener(move |this, _, _, cx| { this.with(cx, |c| c.undo(Some(id))); })))
+                .child(caps("Ctrl + Z", 1.).flex_none()))
+            .into_any_element()
     }
 }
 
@@ -753,7 +795,7 @@ impl Render for Play {
         self.box_asked(window, cx);
         let seen = self.core.active || self.core.found;
         let row = seen.then(|| self.row(screen, window, cx)).flatten();
-        let toast = seen.then(|| self.toast(screen, cx)).flatten();
+        let notes = self.notes(screen, cx);
         let menu = self.grip_layer(screen, cx);
         let pins = if seen { self.pins_drawn(screen, window, cx) } else { vec![] };
         // Only to look at: the mouse there is the game's.
@@ -763,7 +805,7 @@ impl Render for Play {
             div().absolute().left(ink.px(k.r.0)).top(ink.px(k.r.1)).w(ink.px(k.r.2)).h(ink.px(k.r.3)).overflow_hidden().child(k.card.draw(&ink))
         });
         let me = cx.entity().downgrade();
-        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(toast).children(menu).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx))
+        div().absolute().top_0().left_0().size_full().body(MD).line_height(px(20.)).text_color(FG).children(kept).children(pins).children(row).children(notes).children(menu).children(self.item_menu(screen, cx)).children(self.page_tip(screen, cx)).children(self.ears(cx))
             // Drawn after all of it was laid out.
             .child(canvas(|_, _, _| (), move |_, _, w, cx| w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, cx| this.laid_out(screen, cx)); })).absolute().size_0())
     }

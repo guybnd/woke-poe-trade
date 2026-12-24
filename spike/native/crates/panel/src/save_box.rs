@@ -133,7 +133,7 @@ impl Panel {
                 }
                 cx.notify();
             }
-            FieldEvent::Focus | FieldEvent::Blur => cx.notify(),
+            FieldEvent::Focus | FieldEvent::Blur | FieldEvent::Step(_) => cx.notify(),
         }));
         // The game took the focus: never left standing over it.
         let gone = cx.observe_window_activation(window, |this, w, cx| if !w.is_window_active() && this.saving.open.take().is_some() { cx.notify() });

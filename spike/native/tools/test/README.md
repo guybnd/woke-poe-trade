@@ -54,7 +54,7 @@ It ends with 0 if all is well, 1 if not, 2 if it never started.
 - It never starts while Path of Exile, today's app (installed, or from its source:
   an `electron.exe` in a woke folder) or a native app runs, and looks again before
   each start of the app. It names the program and closes nothing.
-- The runs `import` and `filter-in-game` are shut by name (`safe.mjs`).
+- The runs `import`, `filter-in-game` and `desktop` are shut by name (`safe.mjs`).
 - Names, sizes and times are compared after every start in all real folders the
   app can look up (`crates/home/README.md`): the settings of today's app, Awakened
   PoE Trade and the native app, Guy's login folder, both games' documents (also on
@@ -84,10 +84,7 @@ mouse away before asking for it again.
 
 ## A new part
 
-In `parts/`: an area has `open(ctx, parts)`, which starts the app through
-`ctx.start`, and parts with `id`, `limit`, `proves: { shows, not }` and `run`. Parts
-of an area share one start. `run` answers `rested` once nothing of ours is open,
-the game is in front, no key is down and the clipboard is set; anything else gives
-the next part a fresh start. The runner's own tests need no Windows:
+`WRITING-PARTS.md` has it all, on a page. The tests of the runner and of the parts need no
+Windows:
 
     node --test tools/test/*.test.mjs

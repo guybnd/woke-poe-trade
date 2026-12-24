@@ -6,7 +6,7 @@ import { NotReached } from '../runner.mjs'
 import { SCENES, TOOLS, put } from '../../reads/scenes.mjs'
 
 const part = (id, no, which, shows) => ({
-  id, games: [no], names: SCENES[`poe${no}`].map(s => s[0]).filter(n => which.test(n)),
+  id, covers: [], games: [no], names: SCENES[`poe${no}`].map(s => s[0]).filter(n => which.test(n)),
   get limit () { return 20000 + 25000 * this.names.length },
   proves: { shows, not: "That each mark is in the right place with the right words: the pictures of it are in files/reads-..., for a person to look at." },
   async run (s, finds) {

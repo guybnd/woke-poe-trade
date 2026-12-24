@@ -1,5 +1,6 @@
 //! Where the window stands: beside the game's panel, or where the player
 //! dragged it, and what the first checks' tour keeps.
+use super::loot_window::Sides;
 use super::{Checked, Open, Overlay, Shown};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};
@@ -10,7 +11,7 @@ use woke_ui::tips;
 use woke_price::frame::{Hints, DRAG_FROM, Floating, Position, Screen, Start, clamp_drag, floating, moved, resized};
 
 /// The mouse is down on the title bar or an edge.
-pub(super) struct Drag { pub edge: Edge, pub from: Point<Pixels>, pub start: Start, pub saved: Position, pub moving: bool, /** The loot filter's window, not the check's. */ pub loot: bool }
+pub(super) struct Drag { pub edge: Edge, pub from: Point<Pixels>, pub start: Start, pub saved: Position, pub moving: bool, /** The loot filter's window, not the check's: by its title bar, or by which edges. */ pub loot: Option<Option<Sides>> }
 
 /// A small file of the app's own folder. One that can't be read is as good as none.
 pub(super) fn load<T: DeserializeOwned>(name: &str) -> Option<T> {
@@ -80,7 +81,7 @@ impl Overlay {
         // Heard inside the window, in its own pixels.
         let at = at * self.check_zoom();
         let start = Start { left: f.left, top: f.top, width: f.width, height };
-        self.drag = Some(Drag { edge, from: at, start, saved: self.place.unwrap_or_default(), moving: false, loot: false });
+        self.drag = Some(Drag { edge, from: at, start, saved: self.place.unwrap_or_default(), moving: false, loot: None });
         cx.notify();
     }
     fn drag_to(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
@@ -90,13 +91,14 @@ impl Overlay {
         if !d.moving && d.edge == Edge::Bar && dx.hypot(dy) < DRAG_FROM { return }
         let first = !std::mem::replace(&mut d.moving, true);
         let (edge, start, saved, loot) = (d.edge, d.start, d.saved, d.loot);
+        if let Some(Some(by)) = loot { return self.stretch_loot(by, saved, start, (dx, dy), cx) }
         let to = match edge {
             Edge::Bar => { let (dx, dy) = clamp_drag(start, dx, dy, screen); moved(saved, start, dx, dy, screen) }
             Edge::Right => resized(saved, start, Some(dx), None, screen),
             Edge::Bottom => resized(saved, start, None, Some(dy), screen),
             Edge::Corner => resized(saved, start, Some(dx), Some(dy), screen),
         };
-        if loot { return self.loot_to(to, cx) }
+        if loot.is_some() { return self.loot_to(to, cx) }
         self.place = Some(to);
         // The button coming up on the league's name is the drag's end, not a click.
         if first && let Some(Open { shown: Shown::Window(Checked { view, .. }), .. }) = &self.open { view.clone().frame(cx, |f| f.dragged = true) }
@@ -104,7 +106,7 @@ impl Overlay {
     }
     pub(super) fn drop_window(&mut self, cx: &mut Context<Self>) {
         match self.drag.take().filter(|d| d.moving) {
-            Some(d) if d.loot => self.loot_placed(),
+            Some(d) if d.loot.is_some() => self.loot_placed(),
             Some(_) => self.placed_window(cx),
             None => {}
         }

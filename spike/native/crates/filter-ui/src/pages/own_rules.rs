@@ -156,7 +156,7 @@ impl Rules {
             div().placed(i).flex().flex_none().items_center().gap(px(10.)).px(px(8.)).py(px(6.)).border_1().rounded(px(2.)).cursor_pointer().bg(if lit { ACCENT_SOFT } else { PANEL_2 }).border_color(if lit { LINE_STRONG } else { NONE })
                 .when(!lit, |d| d.hover(|s| s.border_color(LINE))).when(off, |d| d.opacity(0.5).line_through())
                 .child(div().placed("name").w(px(128.)).flex_none().truncate().num(SM).text_color(DIM).child(r.name.to_string()).tooltip(tip(r.name.to_string())))
-                .child(div().w(px(176.)).flex_none().overflow_hidden().flex().items_center().gap(px(6.)).child(label(text.to_string(), &r.patch, 1., r.visibility == Visibility::Hide)).when(r.visibility != Visibility::Hide, |d| d.child(extras(&r.patch))))
+                .child(div().w(px(176.)).flex_none().overflow_hidden().flex().items_center().gap(px(6.)).child(label(text.to_string(), &r.patch, 1., r.visibility == Visibility::Hide)).when(r.visibility != Visibility::Hide, |d| d.child(extras(&r.patch, &self.p.filter))))
                 .child(says.flex_1().min_w_0().truncate().num(XS))
                 .on_click(cx.listener(move |this, _, _, cx| this.pick(Some(id), cx)))
                 .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, _, cx| this.menu(&own, e, cx)))
