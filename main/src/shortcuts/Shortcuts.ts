@@ -87,6 +87,7 @@ export class Shortcuts {
 
   private isKeyRepeat = makeRepeatGuard()
   private actions: ShortcutAction[] = []
+  private hotkeysOn = false
   private stashScroll = false
   private logKeys = false
   private areaTracker: WidgetAreaTracker
@@ -115,17 +116,13 @@ export class Shortcuts {
     this.clipboard = new HostClipboard(logger)
     this.registerRescue()
 
-    this.poeWindow.on('active-change', (isActive) => {
-      process.nextTick(() => {
-        if (isActive === this.poeWindow.isActive) {
-          if (isActive) {
-            this.register()
-          } else {
-            this.unregister()
-          }
-        }
-      })
+    const followFront = () => process.nextTick(() => {
+      if (this.wantsHotkeys === this.hotkeysOn) return
+      if (this.wantsHotkeys) this.register()
+      else this.unregister()
     })
+    this.poeWindow.on('active-change', followFront)
+    this.poeWindow.onBlur(followFront)
 
     this.server.onEventAnyClient('CLIENT->MAIN::user-action', (e) => {
       if (e.action === 'stash-search') {
@@ -205,13 +202,20 @@ export class Shortcuts {
     // woke: hotkeys used to register only on the next game focus change, so
     // settings that arrived while the game had focus (e.g. the app starting
     // with the game already focused) left new hotkeys dead until an alt-tab.
-    if (this.poeWindow.isActive) {
+    if (this.wantsHotkeys) {
       this.unregister()
       this.register()
     }
   }
 
+  // isActive turns false as the overlay asks for the front. Windows can refuse
+  // it: the player is still in the game then, and needs the hotkeys.
+  private get wantsHotkeys () {
+    return this.poeWindow.isActive || (this.poeWindow.hasFocus && !this.overlay.isFocused)
+  }
+
   private register () {
+    this.hotkeysOn = true
     // woke: keys another program holds, for the toolkit's clash warning.
     const failed: string[] = []
     for (const entry of this.actions) {
@@ -297,6 +301,7 @@ export class Shortcuts {
   }
 
   private unregister () {
+    this.hotkeysOn = false
     globalShortcut.unregisterAll()
     this.registerRescue()
   }

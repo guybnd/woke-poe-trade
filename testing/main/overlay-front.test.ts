@@ -55,6 +55,7 @@ class Desktop {
 }
 
 let desk: Desktop
+let hotkeys: Set<string> // held with Windows
 
 class FakeWindow extends EventEmitter {
   visible = false
@@ -96,11 +97,20 @@ async function start (title: string) {
     Menu: { buildFromTemplate: () => ({}) },
     app: { getPath: () => '', on () {}, isPackaged: false },
     shell: {},
+    globalShortcut: {
+      register: (key: string) => { hotkeys.add(key); return true },
+      unregister: (key: string) => { hotkeys.delete(key) },
+      unregisterAll: () => { hotkeys.clear() },
+      isRegistered: (key: string) => hotkeys.has(key)
+    },
+    clipboard: {},
     dialog: {},
     screen: { screenToDipRect: (_w: unknown, r: object) => r, getCursorScreenPoint: () => ({ x: 0, y: 0 }) }
   }
   vi.doMock('electron', () => ({ ...electron, default: electron }))
-  vi.doMock('../../main/native/addon', () => ({ loadAddon: () => desk.addon }))
+  vi.doMock('../../main/native/addon', () => ({
+    loadAddon: (name: string) => name === 'uiohook' ? { start () {}, stop () {}, keyTap () {} } : desk.addon
+  }))
   // Never the real one, a PowerShell. It says nothing: a snip's hold settles by itself.
   vi.doMock('../../main/src/windowing/foreground-watch', () => ({ startForegroundWatch: () => () => {} }))
   const { OverlayWindow } = await import('../../main/src/windowing/OverlayWindow')
@@ -120,6 +130,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.resetModules()
   desk = new Desktop()
+  hotkeys = new Set()
   setPlatform('win32')
   process.argv = realArgs.filter(a => a !== '--no-overlay')
 })
@@ -194,6 +205,17 @@ describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (titl
     expect(window.visible).toBe(true)
   })
 
+  it('hides when Electron hears about the lost front only after the blur', async () => {
+    const { overlay, window } = await start(title)
+    desk.late = []
+    overlay.assertOverlayActive()
+    desk.front = 'other'
+    desk.arrive()
+    expect(window.visible).toBe(true)
+    window.setActive(false)
+    expect(window.visible).toBe(false)
+  })
+
   it('stays when Windows is a moment behind its own event, and still hides after that', async () => {
     const { overlay, window } = await start(title)
     desk.lagging = true
@@ -238,6 +260,51 @@ describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (titl
     vi.advanceTimersByTime(1000)
     expect(typed).toHaveBeenCalledOnce()
     expect(dropped).toHaveBeenCalledOnce()
+  })
+
+  it('the hotkeys go with the front: kept after a refusal, let go for the overlay and for another program', async () => {
+    const { overlay, game } = await start(title)
+    const { Shortcuts } = await import('../../main/src/shortcuts/Shortcuts')
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const shortcuts = await Shortcuts.create({ write () {} } as any, overlay, game, {} as any, { onEventAnyClient () {}, sendEventTo () {} } as any)
+    shortcuts.updateActions([{ shortcut: 'Shift + Space', action: { type: 'toggle-overlay' }, keepModKeys: true }], false, false, true)
+    const settle = async () => { await vi.advanceTimersByTimeAsync(0) }
+    const on = () => hotkeys.has('Shift+Space')
+    await settle()
+    expect(on()).toBe(true)
+
+    // The player is still in the game, so its hotkeys work: this one closes the price check.
+    desk.refuses = true
+    overlay.assertOverlayActive()
+    await settle()
+    expect(on()).toBe(true)
+    desk.bring('other')
+    await settle()
+    expect(on()).toBe(false)
+    desk.bring('game')
+    await settle()
+    expect(on()).toBe(true)
+    overlay.assertOverlayActive()
+    overlay.assertGameActive()
+    await settle()
+    expect(on()).toBe(true)
+
+    desk.refuses = false
+    overlay.assertOverlayActive()
+    await settle()
+    expect(on()).toBe(false)
+    overlay.assertGameActive()
+    await settle()
+    expect(on()).toBe(true)
+
+    // The overlay has the front for real: let go now, not when the game's blur arrives.
+    desk.late = []
+    overlay.assertOverlayActive()
+    await settle()
+    expect(on()).toBe(false)
+    desk.arrive()
+    await settle()
+    expect(on()).toBe(false)
   })
 
   it('a dock card that was refused the front never pulls the game over another program', async () => {

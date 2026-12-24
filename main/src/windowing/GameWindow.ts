@@ -53,6 +53,11 @@ export class GameWindow extends EventEmitter {
     OverlayController.events.on('detach', cb)
   }
 
+  // The game really lost the front, whatever isActive said by then.
+  onBlur (cb: () => void) {
+    OverlayController.events.on('blur', cb)
+  }
+
   screenshot () {
     return OverlayController.screenshot()
   }
