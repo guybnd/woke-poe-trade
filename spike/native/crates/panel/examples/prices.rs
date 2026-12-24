@@ -584,11 +584,8 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("window-poe2-doors", true, staff.clone(), Site::Doors, &["search"]), ("window-poe2-doors-over", true, staff.clone(), Site::Doors, &["search", "over=3"]), ("window-poe2-sign-in", true, staff, Site::SignedOut, &["search", "over=1"]),
     ]).collect();
     // The header's chips and strips, with the dust line switched on for one.
-    for dir in ["kit", "kit-dust"] {
-        std::fs::create_dir_all(kept.join(dir)).unwrap();
-        let _ = std::fs::remove_file(kept.join(dir).join("folded.json"));
-    }
-    std::fs::write(kept.join("kit-dust/disenchant-verdict.json"), "{\"on\":true,\"line\":5000}").unwrap();
+    std::fs::create_dir_all(kept.join("kit")).unwrap();
+    let _ = std::fs::remove_file(kept.join("kit/folded.json"));
     let jack = one.item("unique-carcass-jack-6l");
     let high = jack.replace("140(120", "149(120").replace("+62(", "+69(").replace("+11(", "+12(").replace("45(", "49(");
     let fireball = FIREBALL.to_string();
@@ -622,12 +619,12 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             // Each picture starts on a fresh profile.
             let own = kept.join("kit").join(name).join("game");
             let _ = std::fs::remove_dir_all(&own);
-            // One of the chips' pictures has the dust line on.
             if name.starts_with("chips-") {
                 std::fs::create_dir_all(&own).unwrap();
-                for f in std::fs::read_dir(kept.join(if name == "chips-dust-verdict" { "kit-dust" } else { "kit" })).unwrap().flatten().filter(|f| f.path().is_file()) { std::fs::copy(f.path(), own.join(f.file_name())).unwrap(); }
+                for f in std::fs::read_dir(kept.join("kit")).unwrap().flatten().filter(|f| f.path().is_file()) { std::fs::copy(f.path(), own.join(f.file_name())).unwrap(); }
             }
             let kit = Arc::new(Kit::new(data, tables, &shop.public.join("data"), &own));
+            if name == "chips-dust-verdict" { let mut player = kit.player(); player.disenchant = (true, 5000.); kit.set_player(player) }
             let sources = Sources {
                 history: History::new(&market.client, &kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances, league_start: None, leagues: Arc::from([league.clone(), "Standard".into(), "Hardcore".into()]),
             };

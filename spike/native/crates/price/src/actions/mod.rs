@@ -24,7 +24,7 @@ pub use tiers::Tiers;
 
 use crate::filters::types::*;
 use crate::look::order::Shown;
-use crate::look::tiles::pick_fixed;
+use crate::look::tiles::{is_header_row, pick_fixed};
 use crate::tables::Tables;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -177,16 +177,22 @@ impl<'a> Panel<'a> {
         }
     }
 
-    /// A click on a header tile.
-    pub fn click_tile(&mut self, id: RowId) {
-        let Some(r) = self.row_mut(id) else { return };
-        let picking = r.disabled;
-        if picking { pick_fixed(r) }
-        r.disabled = !r.disabled;
-        if picking {
+    /// A click on a header tile. Ctrl + Click and Alt + Click as on any row.
+    pub fn click_tile(&mut self, id: RowId, keys: Keys) {
+        let Some(off) = self.row(id).map(|r| r.disabled) else { return };
+        if keys.ctrl || (off && !(keys.alt && self.row(id).is_some_and(can_exclude))) {
+            if let Some(r) = self.row_mut(id) { pick_fixed(r) }
             self.edits.picked.retain(|p| *p != id);
             self.edits.picked.push(id);
         }
+        if !self.key_click(id, keys) { self.tick(id) }
+        self.picked_elsewhere(id, off);
+    }
+
+    /// A number turned on any other way than its tile (the menu, Alt + Click)
+    /// shows its row and searches at least this item's, too.
+    fn picked_elsewhere(&mut self, id: RowId, was_off: bool) {
+        if let Some(r) = self.row_mut(id).filter(|r| was_off && !r.disabled && is_header_row(r)) { pick_fixed(r) }
     }
 
     /// A click on a chip (sockets, a rune's line, a granted skill). On an
@@ -216,9 +222,11 @@ impl<'a> Panel<'a> {
 
     /// Does a menu line's work.
     pub fn run(&mut self, id: RowId, action: Action) {
+        let off = self.row(id).is_some_and(|r| r.disabled);
         match action {
             Action::SearchOnly => self.search_only(id),
             Action::Exclude => self.toggle_exclude(id),
         }
+        self.picked_elsewhere(id, off);
     }
 }

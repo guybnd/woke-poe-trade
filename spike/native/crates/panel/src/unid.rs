@@ -1,11 +1,13 @@
 //! An unidentified unique: the pick between the uniques on its base, and the
 //! line that says which one is priced.
+use super::by_name::rolled;
 use super::item_tip::{has_item_tip, item_tip};
 use super::unid_art::{self, ArtLook, Guess};
 use super::{Kit, Panel};
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, div, prelude::*, px, relative};
 use std::sync::{Arc, OnceLock};
-use woke_core::{BaseType, make_identified_unique};
+use woke_core::parser::item::ItemRarity;
+use woke_core::{BaseType, ParsedItem, make_identified_unique};
 use woke_net::prices::units::{Rates, format_amount};
 use woke_net::prices::variable::is_variable;
 use woke_price::unid::{RuledOut, Unid, resolve};
@@ -98,6 +100,13 @@ impl Panel {
     fn take_unique(&mut self, unique: Arc<BaseType>, by_you: bool, cx: &mut Context<Self>) -> bool {
         let Some(from) = self.unid.as_ref().map(|u| u.of.item.clone()) else { return false };
         let item = make_identified_unique(&self.data, unique, &from);
+        let picker = self.unid.take().map(|u| Picker { made: Some(by_you), open: false, ..u });
+        if self.start_over(item, cx) { self.unid = picker; self.unid_rows(); return true }
+        self.unid = picker.map(|u| Picker { made: None, ..u });
+        false
+    }
+    /// The open window, on another item: nothing the app gave it is lost, and nothing is searched.
+    fn start_over(&mut self, item: ParsedItem, cx: &mut Context<Self>) -> bool {
         let mut presets = match create_presets(&self.data, &self.kit.tables, &item, &self.kit.player().options(&self.title, None)) {
             Ok(p) => p,
             Err(e) => { self.say(e.to_string(), cx); return false }
@@ -107,13 +116,35 @@ impl Panel {
         std::mem::swap(&mut next.frame, &mut self.frame);
         std::mem::swap(&mut next.tour, &mut self.tour);
         (next.pinned, next.stays) = (self.pinned, self.stays);
-        next.unid = self.unid.take().map(|u| Picker { made: Some(by_you), open: false, ..u });
+        (next.web, next.signed_in_anyway) = (self.web.clone(), self.signed_in_anyway);
+        (next.art, next.saved, next.keep_magic) = (self.art.take(), self.saved.clone(), self.keep_magic.clone());
+        next.filter_chip = self.filter_chip.take();
+        (next.shelf, next.lists) = (self.shelf.clone(), self.lists);
+        if let Some(s) = self.saving.searches.clone() { next = next.with_searches(s, cx) }
         if let Some(m) = self.market.clone() { next = next.with_market(m) }
         if let Some(s) = self.sources().cloned() { next = next.with_prices(s, cx) }
         *self = next;
         self.width_changed(cx);
         cx.notify();
         true
+    }
+    /// The Unidentified chip was clicked. On a rolled unique checked by name it
+    /// swaps in the copy with its mods and pickers, and back. As rolled-unique-swap.ts.
+    pub(crate) fn unid_clicked(&mut self, cx: &mut Context<Self>) {
+        let it = self.item.clone();
+        let Some(off) = self.preset().filters.unidentified.map(|u| u.disabled) else { return };
+        // Only a copy made from the data: a real one keeps its own lines.
+        let swaps = if off { it.is_unidentified && it.raw_text == "VIRTUAL_ITEM" } else { it.unid_unticked };
+        if it.rarity != Some(ItemRarity::Unique) || !is_variable(&it.info.ref_name, self.data.is_poe2()) || !swaps { return }
+        let (data, info) = (self.data.clone(), it.info.clone());
+        let made = cx.background_spawn(async move { rolled(&data, &info, off) });
+        cx.spawn(async move |this, cx| {
+            let other = made.await;
+            let _ = this.update(cx, |this, cx| {
+                // Moved on, or clicked back before the mods were read.
+                if Arc::ptr_eq(&this.item, &it) && this.preset().filters.unidentified.is_some_and(|u| u.disabled == off) { this.start_over(other, cx); }
+            });
+        }).detach();
     }
     pub(crate) fn pick_unique(&mut self, unique: Arc<BaseType>, cx: &mut Context<Self>) {
         if self.take_unique(unique, true, cx) { self.begin(cx) }
@@ -228,7 +259,7 @@ mod tests {
     use std::sync::mpsc::{Receiver, channel};
     use std::time::{Duration, Instant};
     use woke_core::{Game, GameData, parse};
-    use woke_price::{Options, tables::Tables};
+    use woke_price::tables::Tables;
 
     const RING: &str = "Item Class: Rings\r\nRarity: Unique\r\nTwo-Stone Ring\r\n--------\r\nItem Level: 85\r\n--------\r\nUnidentified\r\n";
     fn public() -> PathBuf {

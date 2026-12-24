@@ -9,7 +9,7 @@ use gpui::{AnyView, App, Context, Div, Rgba, Window, div, prelude::*, px};
 use std::sync::Arc;
 use woke_core::{BaseType, GameData, Namespace};
 use woke_core::ParsedItem;
-use woke_net::related::made::{make, unique_mods};
+use woke_net::related::made::{make, unique_mods, virtual_unique};
 use woke_ui::theme::*;
 use woke_ui::widgets::tip_frame;
 
@@ -18,6 +18,12 @@ use woke_ui::widgets::tip_frame;
 pub fn made(data: &GameData, info: &Arc<BaseType>) -> Option<ParsedItem> {
     let mods = (info.namespace == Namespace::Unique).then(|| read_tips(data)).flatten().and_then(|t| unique_mods(data, t, info, None));
     make(data, info, false, mods.as_ref())
+}
+
+/// The other copy of a rolled unique checked by name: with its mods, or as it drops.
+pub(crate) fn rolled(data: &GameData, info: &Arc<BaseType>, identified: bool) -> ParsedItem {
+    let mods = identified.then(|| read_tips(data)).flatten().and_then(|t| unique_mods(data, t, info, None));
+    virtual_unique(data, info, mods.as_ref(), identified)
 }
 
 /// For `.tooltip(name_tip(data, "Iron Rune"))`.

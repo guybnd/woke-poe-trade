@@ -1,7 +1,7 @@
 //! What clicks do to the open check, by the price crate's rules, and what each
 //! row can do.
 use super::Panel;
-use super::chips::{DustLine, Folds};
+use super::chips::Folds;
 use super::menu::Menu;
 use gpui::{Context, Pixels, Point, SharedString};
 use std::collections::{BTreeMap, HashMap};
@@ -39,7 +39,6 @@ pub struct Kit {
     unit: (PathBuf, Mutex<PriceUnit>),
     /// What the player chose in Settings for every check.
     player: Mutex<Choices>,
-    pub(crate) dust: DustLine,
     pub(crate) folds: Folds,
     /// Map mods' settings and files.
     pub(crate) maps: super::maps::Store,
@@ -48,7 +47,7 @@ impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
         Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::open(kept.join("tick-choices.json")), files: files.into(), add: Default::default(), pools: OnceLock::new(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
             player: Mutex::new(Choices::read(&serde_json::Value::Null, false)),
-            dust: DustLine::read(kept), folds: Folds::open(kept),
+            folds: Folds::open(kept),
             unit: { let file = kept.join("price-unit.json"); let unit = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(); (file, Mutex::new(unit)) } }
     }
     /// The app's `data` folder, and this game's kept settings.

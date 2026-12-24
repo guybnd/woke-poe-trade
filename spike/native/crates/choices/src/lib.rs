@@ -33,6 +33,10 @@ pub struct Choices {
     pub stat_range: f64,
     pub rare_auto_tick: bool,
     pub magic_base: MagicBase,
+    /// The groups ticked for "Per group", kept while another choice is on.
+    pub magic_groups: Vec<String>,
+    /// "Disenchant or sell" (PoE 1): on, and its line in dust per chaos.
+    pub disenchant: (bool, f64),
     /// A check searches by itself: with the quick key, and with the one that stays open.
     pub auto_search: bool,
     pub auto_search_locked: bool,
@@ -67,6 +71,8 @@ impl Choices {
                 Some("group") | None => MagicBase::Groups(texts(&magic["groups"]).unwrap_or_default()),
                 Some(_) => MagicBase::Never,
             },
+            magic_groups: texts(&magic["groups"]).unwrap_or_default(),
+            disenchant: { let d = &settings["woke"]["disenchantVerdict"]; (on(&d["on"]), d["line"].as_f64().unwrap_or(5000.)) },
             auto_search: or("smartInitialSearch", true),
             auto_search_locked: or("lockedInitialSearch", true),
             ninja_first: check["wokeNinjaFirst"] != false,
@@ -90,6 +96,17 @@ impl Choices {
             ..Options::new(league)
         }
     }
+}
+
+/// Puts back when magic items start on their base type, and says whether that
+/// changed anything to save. As today's app, nothing is kept for what a new player has.
+pub fn keep_magic_base(settings: &mut Value, choice: &MagicBase, groups: &[String]) -> bool {
+    let Some(check) = settings.get_mut("widgets").and_then(Value::as_array_mut).into_iter().flatten().find(|w| w["wmType"] == "price-check").and_then(Value::as_object_mut) else { return false };
+    let mode = match choice { MagicBase::Never => "never", MagicBase::Groups(_) => "group", MagicBase::Always => "always" };
+    let new = (mode != "group" || !groups.is_empty()).then(|| json!({ "mode": mode, "groups": groups }));
+    if check.get("wokeMagicBase") == new.as_ref() { return false }
+    match new { Some(v) => { check.insert("wokeMagicBase".into(), v); } None => { check.remove("wokeMagicBase"); } }
+    true
 }
 
 /// The league picked in this game, and those listed and seen before. Settings,
