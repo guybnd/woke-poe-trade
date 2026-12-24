@@ -65,7 +65,7 @@
    "proof": "Pictures: the same width all three times after the drag; `<kept>/window.json` changed.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -97,7 +97,7 @@
    "proof": "Picture: the leagues of `testing/fixtures/http/…/leagues` for that game and not the other's; no log line starting `leagues:`.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -113,7 +113,7 @@
    "proof": "Log `league: Test (PL12345)`; the picture shows its name and listings.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -161,7 +161,7 @@
    "proof": "Pictures: each hint is whole on the screen, Keep only's too; the bulk menu opens on hover.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -177,7 +177,7 @@
    "proof": "Pictures: the count goes down with each check; the card shows on hover.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -335,7 +335,7 @@
    "proof": "Pictures at 1, 6 and 11 s: waiting, Try again shown at 5 s, stopped at 10 s with the rows still there.",
    "needs": "a stand-in answer that never comes: `net/src/saved.rs` only knows 200 and 404",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -351,7 +351,7 @@
    "proof": "Picture: the error line and Try again; the mod rows are there; the app goes on: the next key still checks.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -367,7 +367,7 @@
    "proof": "Picture: the day's line shows the earlier check's price, also after the restart.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -399,7 +399,7 @@
    "proof": "Pictures: the name row changes with the pick; the pick is kept.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -415,7 +415,7 @@
    "proof": "Pictures: Unidentified on, then off; `total` in the panel is asked again (new listings).",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -463,7 +463,7 @@
    "proof": "Pictures: the number and the search follow; Escape keeps the old number (23e64583a) and the panel open.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -479,7 +479,7 @@
    "proof": "Picture: the gem's text, versions and price.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -494,7 +494,7 @@
    "proof": "Pictures: the verdict's chip, then none.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -525,7 +525,7 @@
    "proof": "Pictures: the menu, the new number, new listings.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -541,7 +541,7 @@
    "proof": "Picture: price, graph and count from the made-up answers.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -573,7 +573,7 @@
    "proof": "Pictures: the list opens over the panel, the pick is in the row.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -588,7 +588,7 @@
    "proof": "Pictures: title, passives and notables as `goldens/price/cluster-poe1`.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -603,7 +603,7 @@
    "proof": "Pictures: the list and the changed row.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -619,7 +619,7 @@
    "proof": "Pictures: the table with the item's own tier marked.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2967,7 +2967,7 @@
    "proof": "The number goes up and back, the check stays open; a scroll changes no number; How many steps by one lot.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2983,7 +2983,7 @@
    "proof": "Bulk is still ticked; Exchange is still there beside the map's listings.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3030,7 +3030,7 @@
    "proof": "Picture: Worth running changes with those numbers.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3045,7 +3045,7 @@
    "proof": "Picture: the verdict names your own results.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3061,7 +3061,7 @@
    "proof": "Item info opens on its wiki tab; no browser starts.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3076,7 +3076,7 @@
    "proof": "Picture: the price is marked as doubtful, as today.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3092,7 +3092,7 @@
    "proof": "The same menu each time.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3108,7 +3108,7 @@
    "proof": "Every price in the check follows.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
