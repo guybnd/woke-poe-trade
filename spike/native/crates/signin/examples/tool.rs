@@ -83,7 +83,7 @@ mod on_windows {
     fn signin(kept: &Path, url: &str, site: &Site) -> Signin {
         let disk = Disk::new(kept.into(), CIPHER);
         let open = Page { site: url.into(), data: disk.browser() }.opener();
-        Signin::new(Parts { disk, open, main: site.wire(), probe: site.wire(), times: Times { fresh: Duration::ZERO, ..Times::default() }, hear: Box::new(|e| println!("  {e:?}")) })
+        Signin::new(Parts { disk, open: Some(open), main: site.wire(), probe: site.wire(), times: Times { fresh: Duration::ZERO, ..Times::default() }, hear: Box::new(|e| println!("  {e:?}")) })
     }
     const WHOLE: [[i32; 4]; 1] = [[0, 0, 1000, 700]];
     impl Desk {

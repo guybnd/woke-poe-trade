@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use woke_net::client::USER_AGENT;
 use woke_net::cookies::SESSION;
-use woke_net::http::{Transport, WinHttp};
+use woke_net::http::WinHttp;
 use woke_net::saved::Saved;
 use woke_web::{Browser, Options, Place, vault};
 
@@ -43,6 +43,6 @@ impl Page {
 pub fn pc(kept: PathBuf, hear: impl Fn(Event) + Send + Sync + 'static) -> Result<Signin, String> {
     let disk = Disk::new(kept, CIPHER);
     let open = Page { site: format!("https://{}", crate::ask::HOST), data: disk.browser() }.opener();
-    let main: Arc<dyn Transport> = match Saved::wanted() { Some(saved) => Arc::new(saved), None => Arc::new(WinHttp::new(USER_AGENT)?) };
-    Ok(Signin::new(Parts { disk, open, main, probe: Arc::new(WinHttp::new(USER_AGENT)?), times: Times::default(), hear: Box::new(hear) }))
+    let crate::start::Web { main, probe, open } = crate::start::web(Saved::wanted(), || Ok(Arc::new(WinHttp::new(USER_AGENT)?)), open)?;
+    Ok(Signin::new(Parts { disk, open, main, probe, times: Times::default(), hear: Box::new(hear) }))
 }

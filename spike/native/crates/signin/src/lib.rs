@@ -14,6 +14,7 @@
 mod ask;
 mod disk;
 mod once;
+pub mod start;
 #[cfg(windows)]
 pub mod tool;
 #[cfg(windows)]
@@ -36,6 +37,8 @@ use woke_background::Background;
 
 /// A sign-out that couldn't delete everything.
 pub const FINISHES_LATER: &str = "You're signed out, but a file of the login is still in use. The app deletes it at its next start.";
+/// Said in the log.
+pub const NO_BROWSER: &str = "This start has saved answers, so no browser opens on pathofexile.com.";
 /// Nor could it be written down for the next start.
 pub const NOT_DELETED: &str = "You're signed out for now, but the login couldn't be deleted from this PC. If the next start signs you in, sign out again.";
 
@@ -124,7 +127,8 @@ impl Default for Times {
 
 pub struct Parts {
     pub disk: Disk,
-    pub open: Open,
+    /// None: a test's start with saved answers, where no browser opens on the site.
+    pub open: Option<Open>,
     /// The app's calls go over `main`, questions about a login over `probe`:
     /// two connections with cookies of their own.
     pub main: Arc<dyn Transport>,
@@ -608,13 +612,14 @@ impl Inner {
         if let Err(e) = cleared { return Ended::Failed(format!("The last login could not be deleted: {e}")) }
         if let Some(name) = self.already() { return if a.is_stopped() { Ended::Closed } else { Ended::Already(name) } }
         if a.is_stopped() { return Ended::Closed }
+        let Some(open) = &self.parts.open else { return Ended::Failed(NO_BROWSER.into()) };
         let tell = lock(&a.tell).clone();
         let mine = Arc::downgrade(a);
         let heard = move |s| {
             if matches!(s, Seen::Closed) && let Some(a) = mine.upgrade() { a.gone.store(true, SeqCst) }
             let _ = tell.send(Some(s));
         };
-        match (self.parts.open)(Box::new(heard)) {
+        match open(Box::new(heard)) {
             // Called off meanwhile: whoever did has looked for a window already.
             Ok(w) => {
                 *lock(&a.window) = Some(w);
@@ -696,8 +701,9 @@ pub struct Pass { login: Arc<Inner>, /** The sign-outs there had been when it op
 impl Pass {
     /// Waits for a sign-out under way, and finishes one that was cut short.
     /// False: the last login is still in there, and the player is told so. Can
-    /// take seconds.
+    /// take seconds. False too in a start with saved answers.
     pub fn waits(&self) -> bool {
+        if self.login.parts.open.is_none() { self.login.log(NO_BROWSER.into()); return false }
         self.login.cleared().inspect_err(|e| { self.login.unfinished(e); }).is_ok()
     }
     /// Whether it may open now. Asked once the folder is held: a sign-out that
@@ -705,7 +711,7 @@ impl Pass {
     pub fn is_open(&self) -> bool {
         let core = lock(&self.login.core);
         self.outs.store(core.outs, SeqCst);
-        !core.wiping && !core.left
+        !core.wiping && !core.left && self.login.parts.open.is_some()
     }
     /// The app's login, for the browser that lost its own: only while it counts,
     /// and not for a window from before a sign-out.

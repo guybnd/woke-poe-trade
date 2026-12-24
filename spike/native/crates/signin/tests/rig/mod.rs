@@ -96,6 +96,9 @@ pub fn keep(dir: &Path, secret: &str) { (STAND_IN.save)(&dir.join("login.bin"), 
 
 pub fn start(site: &Site, dir: PathBuf, times: Times) -> Rig { start_on(site, dir, times, site.wire(), site.wire()) }
 pub fn start_on(site: &Site, dir: PathBuf, times: Times, main: Arc<dyn Transport>, probe: Arc<dyn Transport>) -> Rig {
+    start_with(site, dir, times, |open| start::Web { main, probe, open: Some(open) })
+}
+pub fn start_with(site: &Site, dir: PathBuf, times: Times, web: impl FnOnce(Open) -> start::Web) -> Rig {
     let (shown, events) = (Arc::new(Shown::default()), Arc::new(Mutex::new(vec![])));
     let then = Then::default();
     let (theirs, to, once) = (shown.clone(), events.clone(), then.clone());
@@ -105,6 +108,7 @@ pub fn start_on(site: &Site, dir: PathBuf, times: Times, main: Arc<dyn Transport
         *theirs.heard.lock().unwrap() = Some(heard);
         Ok(Box::new(Fake(theirs.clone(), n)))
     });
+    let start::Web { main, probe, open } = web(open);
     let login = Signin::new(Parts { disk: Disk::on(dir.clone(), STAND_IN, FILES), open, main, probe, times, hear: Box::new(move |e| {
         to.lock().unwrap().push(e);
         let then = once.lock().unwrap().take();

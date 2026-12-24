@@ -45,6 +45,7 @@ the site: `tool.rs`, by the rules in `crates/pages/src/signed.rs`.
 - The browser can lose its own copy of the login: Edge writes a new cookie down up to half a minute late, so a crash or a power cut right after signing in loses it, while `login.bin` was saved before the sign-in was reported. A window of the `web` browser therefore looks before its first page, and gives the browser the app's login back when it has none, or when the site says that the one it has is a visitor's. Never after a sign-out, and only for pathofexile.com.
 - Signing in on the site itself signs the app in, once the account page has said whose login it is.
 - Where it stands is one switch, `STANDS` in `tool.rs`: in the tools' window, or in a window of its own that the tools' window owns. That one moves, hides and is cut as its place in the tool, and counts as the app's own when it has the keyboard.
+- A start with saved answers (`WOKE_SAVED_WEB`, for tests) makes no real connection: the account page is asked of the same saved answers, and no browser opens on pathofexile.com, to sign in or in a tool (`start.rs`). To test those, use the examples below or a normal start.
 - It costs memory while its tool is open, or while a live search in it is read. Out of sight for 5 seconds it sleeps.
 
 ## What ends a login

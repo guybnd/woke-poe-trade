@@ -22,7 +22,7 @@ fn main() {
     fn start(kept: &Path, site: &site::Site) -> Signin {
         let disk = Disk::new(kept.into(), CIPHER);
         let open = Page { site: format!("http://127.0.0.1:{}", site.1), data: disk.browser() }.opener();
-        Signin::new(Parts { disk, open, main: site.wire(), probe: site.wire(), times: Times::default(), hear: Box::new(|e| println!("  {e:?}")) })
+        Signin::new(Parts { disk, open: Some(open), main: site.wire(), probe: site.wire(), times: Times::default(), hear: Box::new(|e| println!("  {e:?}")) })
     }
     fn made_up() -> site::Site {
         let site = site::Site::new();

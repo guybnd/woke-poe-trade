@@ -197,3 +197,59 @@ fn both_games_in_turn_on_one_login() {
     r.login.sign_out().unwrap();
     assert!(one.pass().is_none() && two.pass().is_none());
 }
+
+/// Everything the app does with the login, in both games: `real` counts the
+/// connections a start asks for, and the made-up site what came of them.
+fn a_start(game: Game, saved: Option<woke_net::saved::Saved>) -> (Rig, usize) {
+    let site = Site::new();
+    site.session("good", Some("Made#0001"));
+    let dir = folder("start");
+    keep(&dir, "good");
+    let count = std::cell::Cell::new(0);
+    let r = start_with(&site, dir, QUICK, |open| start::web(saved, || { count.set(count.get() + 1); Ok(site.wire()) }, open).unwrap());
+    let a = app(&r, game);
+    r.login.check();
+    r.login.follow(&a.back);
+    let _ = a.client.leagues().wait();
+    a.pass();
+    a.ask("stash-reader-config", json!({ "league": "L" }));
+    for (op, args) in [("stash-auth-status", json!({ "verify": true })), ("stash-tab-list", json!({})), ("trade-history", json!({ "league": "L", "read": "manual" })), ("character-sync", json!({ "read": "now" }))] { let _ = a.back.answer(op, &args); }
+    // A window on the site: whether it opens, and what it asks while it is.
+    let p = r.login.pass();
+    let _ = (p.waits(), p.is_open(), p.is_nobodys("visitor".into()));
+    p.offer("other".into());
+    (r, count.get())
+}
+
+#[test]
+fn a_start_with_saved_answers_makes_no_real_connection() {
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../testing/fixtures");
+    for (game, _) in GAMES {
+        let (r, real) = a_start(game, Some(woke_net::saved::Saved::at(&fixtures)));
+        assert_eq!((real, r.site.asked("").len()), (0, 0), "{game:?}");
+        // No browser either: not to sign in, and not on the trade site.
+        assert_eq!((r.login.sign_in(), r.shown.count()), (Ended::Failed(NO_BROWSER.into()), (0, 0)));
+        let p = r.login.pass();
+        assert!(!p.waits() && !p.is_open());
+        // The login kept on this PC is as it was.
+        assert_eq!((r.login.status(), r.kept().as_deref()), (Status::Kept, Some("good")));
+    }
+}
+
+#[test]
+fn a_normal_start_still_checks_the_login() {
+    for (game, trade) in GAMES {
+        let (r, real) = a_start(game, None);
+        assert_eq!((real, r.login.status()), (2, me()), "{game:?}");
+        assert_eq!(r.site.asked("/my-account")[0].cookie.as_deref(), Some("good"));
+        assert!(r.site.asked(trade).iter().any(|c| c.cookie.as_deref() == Some("good")));
+        let p = r.login.pass();
+        assert!(p.waits() && p.is_open());
+        // Signed out, the window to sign in opens.
+        r.login.sign_out().unwrap();
+        let over = r.asks();
+        r.window(1);
+        r.login.close();
+        assert_eq!(over.join().unwrap(), Ended::Closed);
+    }
+}
