@@ -3,7 +3,7 @@
 //! as the other tools' windows are. Minimized it is its title bar alone
 //! (window-anchor.ts); every edge and corner sizes it (WPanel.vue, panel-fit.ts).
 use super::place::{Drag, load, save};
-use super::Overlay;
+use super::{Layer, Overlay};
 use gpui::{prelude::FluentBuilder as _, *};
 use woke_filter_ui::Editor;
 use woke_panel::Edge;
@@ -15,7 +15,7 @@ const FILE: &str = "loot-window.json";
 const LEAST: (f64, f64) = (760., 420.);
 /// Closed this long, its pages are let go.
 const REST: std::time::Duration = std::time::Duration::from_secs(60);
-pub(super) struct LootWindow { pub editor: Entity<Editor>, /** Clicked after the check beside it: drawn over it. */ pub front: bool, pub opened: usize, /** Its key, and what takes the line off again. */ pub next_time: Option<(String, Task<()>)>, pub small: Option<Small>, /** The filter stays built while it's up. */ pub _showing: woke_filter_ui::Showing, pub _events: Subscription }
+pub(super) struct LootWindow { pub editor: Entity<Editor>, pub opened: usize, /** Its key, and what takes the line off again. */ pub next_time: Option<(String, Task<()>)>, pub small: Option<Small>, /** The filter stays built while it's up. */ pub _showing: woke_filter_ui::Showing, pub _events: Subscription }
 /// Minimized: where the bar is, and whether it was dragged there.
 #[derive(Clone, Copy)]
 pub(super) struct Small { at: Position, moved: bool }
@@ -123,15 +123,15 @@ impl Overlay {
     }
     pub(super) fn loot_placed(&self) { save(FILE, &self.loot_place) }
 
-    /// Over the check it stands beside, or under it: whichever was clicked last.
-    pub(super) fn loot_drawn(&self, front: bool, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let w = self.loot_up.as_ref().filter(|w| self.active && !self.hidden && w.front == front)?;
+    pub(super) fn loot_drawn(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let w = self.loot_up.as_ref().filter(|_| self.active && !self.hidden)?;
+        let front = self.layers.in_front(Layer::Loot);
         let b = self.loot_standing(screen);
         let edge = |id: &'static str, x: i8, y: i8, cursor: CursorStyle| div().id(id).absolute().occlude().cursor(cursor).on_mouse_down(MouseButton::Left, cx.listener(move |this, e, _, cx| { this.grab_loot(Some(Sides { x, y }), e, cx); cx.stop_propagation() }));
         use CursorStyle::{ResizeLeftRight as ACROSS, ResizeUpDown as DOWN, ResizeUpLeftDownRight as FALLS, ResizeUpRightDownLeft as RISES};
         let (fade, opened, z) = (super::fade_now(), w.opened, self.panel_zoom());
         let window = div().absolute().left(b.origin.x).top(b.origin.y).w(b.size.width).h(b.size.height).occlude()
-            .when(!front, |d| d.capture_any_mouse_down(cx.listener(|this, _, _, cx| { if let Some(w) = &mut this.loot_up { w.front = true } cx.notify() })))
+            .when(!front, |d| d.capture_any_mouse_down(cx.listener(|this, _, _, cx| this.raise(Layer::Loot, cx))))
             .child(woke_ui::look::window(z, div().relative().size_full().child(w.editor.clone()).children(w.next_time.as_ref().map(|n| super::dock::next_time_line(&n.0).top(px(44.))))))
             .when(w.small.is_none(), |d| d
                 .child(edge("loot-left", -1, 0, ACROSS).left_0().top(px(14.)).bottom(px(14.)).w(px(6.)))

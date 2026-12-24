@@ -3,7 +3,8 @@
 import { shallowReactive, watch } from 'vue'
 import type { Widget } from '@/web/overlay/widgets'
 import type { GotoSpot, GotoTool, GotoTarget } from './goto-targets'
-import { showMeNatively } from '../shared/native'
+import { AppConfig } from '@/web/Config'
+import { showMeNatively, windowIsNative } from '../shared/native'
 import { uiTrace } from '../app/ui-trace'
 
 interface GotoRequest { target: string, spot?: string }
@@ -11,6 +12,8 @@ interface GotoRequest { target: string, spot?: string }
 const pending = shallowReactive(new Map<number, GotoRequest>())
 
 export function requestGoto (wmId: number, target: string, spot?: string): void {
+  const kind = AppConfig().widgets.find(w => w.wmId === wmId)?.wmType
+  if (kind && windowIsNative(kind) && showMeNatively(kind, spot, target)) return
   pending.set(wmId, { target, spot })
 }
 
