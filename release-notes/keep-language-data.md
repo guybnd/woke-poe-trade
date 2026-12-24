@@ -1,0 +1,1 @@
+- Nothing to see in this version. Players still on 1.330.47 with Russian, Korean or Chinese set keep getting data updates until they update.

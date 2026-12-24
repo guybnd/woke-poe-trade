@@ -8,8 +8,10 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 const DATA = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../public/data')
-// PoE 1's items and stats, and PoE 2's.
-const FOLDERS = ['en', 'poe2/en']
+// PoE 1's items and stats, and PoE 2's. This app reads English only: the other three are for
+// 1.330.47 and older set to one of them, which take no data update at all without their entry here.
+// Remove them, with their folders, once a release after 1.330.47 has been out for a while.
+const FOLDERS = ['en', 'ru', 'cmn-Hant', 'ko', 'poe2/en']
 const MANIFEST = path.join(DATA, 'data-version.json')
 // Item tooltips and the passive tree. Keep the
 // list the same as SHARED_FILES in main/src/woke/live-data.ts.
