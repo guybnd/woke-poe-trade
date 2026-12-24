@@ -438,8 +438,11 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
             if with(|s| s.game) == 0 { find_game() }
         }
         Cmd::Hotkeys(list) => {
-            unregister();
             let picked = woke_settings::keys::pick(list);
+            // Every save of the settings comes by here, also one right after a tool is left for the
+            // game. A key pressed while they're all let go and taken again would be the game's.
+            if with(|s| s.hotkeys == picked.keep) { return }
+            unregister();
             with(|s| s.hotkeys = picked.keep);
             for k in &picked.reserved { log(format!("hotkey {k} is the game's own, so it stays off")) }
             for k in &picked.clash { log(format!("hotkey {k} is on more than one action; only one works")) }
