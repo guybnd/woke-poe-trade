@@ -76,6 +76,7 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                     let _ = CloseClipboard();
                 }
             }
+            WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MOUSEWHEEL if std::env::var_os("WOKE_CLICKS").is_some() => GOT.lock().unwrap().push(match m { WM_LBUTTONDOWN => "click", WM_RBUTTONDOWN => "right", _ => "wheel" }.into()),
             WM_KEYDOWN | WM_SYSKEYDOWN => {
                 let vk = VIRTUAL_KEY(wp.0 as u16);
                 let held = |k: VIRTUAL_KEY| GetKeyState(k.0 as i32) < 0;
@@ -794,7 +795,7 @@ fn drive(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) {
     let mouse = |flags, data: i32| { let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, mouseData: data as u32, ..Default::default() } } }; unsafe { SendInput(&[one], size_of::<INPUT>() as i32) }; };
     let go = |x: i32, y: i32| { unsafe { let _ = SetCursorPos(x, y); } nudge(1, 0); wait(60) };
     let key = |name: &str| match name {
-        "Shift" => VK_SHIFT, "Ctrl" => VK_CONTROL, "Alt" => VK_MENU, "Space" => VK_SPACE, "Escape" => VK_ESCAPE, "Enter" => VK_RETURN, "Back" => VK_BACK, "F5" => VK_F5,
+        "Shift" => VK_SHIFT, "Ctrl" => VK_CONTROL, "Alt" => VK_MENU, "Space" => VK_SPACE, "Escape" => VK_ESCAPE, "Enter" => VK_RETURN, "Back" => VK_BACK, "F5" => VK_F5, "F8" => VK_F8, "[" => VIRTUAL_KEY(0xDB), "]" => VIRTUAL_KEY(0xDD),
         k => VIRTUAL_KEY(k.as_bytes().first().copied().unwrap_or(b'?').to_ascii_uppercase() as u16),
     };
     for line in std::io::stdin().lines().map_while(Result::ok) {
@@ -811,6 +812,10 @@ fn drive(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) {
             "type" => for c in rest.chars() { let k = if c == ' ' { VK_SPACE } else { key(&c.to_string()) }; press(&[(k, true), (k, false)]); wait(30) },
             "click" => { go(n[0], n[1]); mouse(MOUSEEVENTF_LEFTDOWN, 0); wait(40); mouse(MOUSEEVENTF_LEFTUP, 0) }
             "move" => go(n[0], n[1]),
+            "right" => { go(n[0], n[1]); mouse(MOUSEEVENTF_RIGHTDOWN, 0); wait(40); mouse(MOUSEEVENTF_RIGHTUP, 0) }
+            "back" => { mouse(MOUSEEVENTF_XDOWN, 1); wait(40); mouse(MOUSEEVENTF_XUP, 1) }
+            "down" => press(&[(key(rest), true)]),
+            "up" => press(&[(key(rest), false)]),
             "wheel" => mouse(MOUSEEVENTF_WHEEL, n[0]),
             "drag" => {
                 go(n[0], n[1]);
@@ -960,6 +965,12 @@ fn main() {
     std::thread::sleep(Duration::from_millis(1500));
     println!("stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
     memory(pid);
+    // Its places are read off a screen of that size; at any other it clicks beside them.
+    if word == "keys" && ((sw, sh) != (1024, 768) || unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(HWND(h as *mut _)) } != 96) {
+        println!("keys needs a 1024x768 screen at 100 %. On any other: node tools/drive/keys.mjs <1 or 2>, which asks the page for its places.");
+        drop(app);
+        std::process::exit(2);
+    }
     if word == "keys" {
         let fine = play(&shots, &std::fs::read_to_string(&files[0]).unwrap(), (sw, sh), h, pid);
         drop(app);

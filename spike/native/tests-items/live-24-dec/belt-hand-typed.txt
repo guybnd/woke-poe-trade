@@ -1,0 +1,15 @@
+Item Class: Belts
+Rarity: Rare
+Kraken Lock
+Heavy Belt
+--------
+Requirements:
+Level: 60
+--------
+Item Level: 80
+--------
++28 to Strength (implicit)
+--------
++80 to maximum Life
++35% to Fire Resistance
++30% to Cold Resistance
