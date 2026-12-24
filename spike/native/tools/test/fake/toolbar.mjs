@@ -12,7 +12,8 @@ export default ({ game, how, say, where, gets }) => {
   const loot = path.join(kept, 'loot', `poe${game}`, 'settings.json')
   let read = fs.statSync(client).size, home = false, area = '', offer = null, gone = new Set(), taken = process.env.PRESS_TAKE === 'Ctrl+Alt+J', warned = false
   let mouse = [5, 5], open = null, menu = null, pin = null, fading = false, fade = 60, level = 1, rested = 0, settled = null
-  const spots = { false: [1500, 300], true: [1500, 700] }
+  // A place for maps and one for hideouts: the one it has where the other isn't set yet.
+  const spots = { false: [1500, 300], true: null }, spot = () => spots[home] ?? spots[!home]
 
   const icons = () => {
     const out = ['whats-new', 'loot-filter']
@@ -25,7 +26,7 @@ export default ({ game, how, say, where, gets }) => {
   }
   const place = id => [900 + icons().indexOf(id) * 50, 1300, 40, 40]
   const card = id => [900, 900, 400, 390].map((v, i) => (i ? v : v + icons().indexOf(id) * 50))
-  const pinned = () => pin && [...spots[home], 300, 200]
+  const pinned = () => pin && [...spot(), 300, 200]
   function tell () {
     const dock = {}, seen = {}, words = {}, said = {}
     for (const i of icons()) dock[`icon ${i}`] = place(i)
@@ -88,7 +89,7 @@ export default ({ game, how, say, where, gets }) => {
         if (on('pin-fade') && held()) fade -= by * 5
         else if (open === 'loot-filter') step(by)
       }
-      if (what === 'drag' && on('pin-head') && held()) { const s = spots[home]; spots[home] = [s[0] + n[2] - n[0], s[1] + n[3] - n[1]]; if (how === 'one-place') spots[!home] = spots[home]; fs.writeFileSync(pins, '{"whats-new":{}}'); mouse = n.slice(2) }
+      if (what === 'drag' && on('pin-head') && held()) { const s = spot(); spots[home] = [s[0] + n[2] - n[0], s[1] + n[3] - n[1]]; if (how === 'one-place') spots[!home] = spots[home]; fs.writeFileSync(pins, '{"whats-new":{}}'); mouse = n.slice(2) }
       if (what === 'key' && /^(Up|Down)$/.test(rest) && fading) fade += (rest === 'Up' ? 1 : -1) * (how === 'by-one' ? 1 : 5)
       let told
       if (what === 'take') { taken = true; told = 'true' }

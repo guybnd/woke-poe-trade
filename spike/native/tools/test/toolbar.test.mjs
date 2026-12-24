@@ -10,7 +10,7 @@ const app = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fake/toolba
 const PARTS = { 'dock-while-playing': [1, 2], pins: [1, 2], 'wickerman-icon': [1], 'small-toolbar-bits': [1, 2], 'filter-dock-icon': [1, 2], 'taken-key-warning': [1, 2], 'taken-key-warning/goes': [1, 2] }
 const WRONG = [
   ['dock-while-playing', 'card-stays', /its card shuts/], ['dock-while-playing', 'leaks', /the click itself stays/], ['dock-while-playing', 'stays-gone', /is back in the next area/],
-  ['pins', 'no-pin', /the card is pinned/], ['pins', 'swallows', /goes to the game/], ['pins', 'one-place', /in the hideout/],
+  ['pins', 'no-pin', /the card is pinned/], ['pins', 'swallows', /goes to the game/], ['pins', 'one-place', /in a map again/],
   ['wickerman-icon', 'icon-stays', /goes in Scriptorium/], ['small-toolbar-bits', 'by-one', /by 5/], ['filter-dock-icon', 'not-saved', /it is saved/],
   ['taken-key-warning', 'silent', /the log says/], ['taken-key-warning', 'no-key', /which key/], ['taken-key-warning/goes', 'warns-on', /the warning is gone/]
 ]
