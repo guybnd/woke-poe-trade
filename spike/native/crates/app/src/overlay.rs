@@ -1005,11 +1005,18 @@ impl Render for Overlay {
     }
 }
 
+/// The internet, or a test's saved answers.
+fn internet(offline: bool) -> Option<Arc<dyn Transport>> {
+    if offline { return None }
+    if let Some(saved) = woke_net::saved::Saved::wanted() { return Some(Arc::new(saved)) }
+    WinHttp::new(woke_net::client::USER_AGENT).ok().map(|h| Arc::new(h) as Arc<dyn Transport>)
+}
+
 /// Fonts, art, and where item pictures come from.
 pub fn start(offline: bool, cx: &mut App) {
     woke_ui::init(&paths::assets(), cx);
     woke_panel::item_tip::set_data_root(paths::data());
-    let http = if offline { None } else { WinHttp::new(woke_net::client::USER_AGENT).ok().map(|h| Arc::new(h) as Arc<dyn Transport>) };
+    let http = internet(offline);
     let pictures = Pictures { dir: paths::kept().join("pictures"), http };
     woke_ui::art::set_fetch(move |url| pictures.get(url));
 }
@@ -1069,7 +1076,7 @@ pub fn run(args: &[String]) {
                 WebEvent::Log(line) => this.say(line.clone()),
             });
             let tools = cx.new(|cx| Tools::new(settings.clone(), cx));
-            if !offline { let http = WinHttp::new(woke_net::client::USER_AGENT).ok().map(|h| Arc::new(h) as Arc<dyn Transport>); tools.update(cx, |t, _| t.http = http) }
+            tools.update(cx, |t, _| t.http = internet(offline));
             let _tools = cx.subscribe(&tools, |this: &mut Overlay, _, e: &ToolsEvent, cx| this.tool_said(e, cx));
             Overlay {
                 tools, _tools, web, _web, signing_in: None,

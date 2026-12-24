@@ -258,6 +258,7 @@ impl Inner {
 impl Client {
     #[cfg(windows)]
     pub fn new(options: ClientOptions) -> Result<Self, String> {
+        if let Some(saved) = crate::saved::Saved::wanted() { return Ok(Self::with(options, Box::new(saved), Box::new(SystemClock::default()))) }
         Ok(Self::with(options, Box::new(crate::http::WinHttp::new(USER_AGENT)?), Box::new(SystemClock::default())))
     }
 

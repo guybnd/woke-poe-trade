@@ -10,7 +10,7 @@ pub const HOSTS: [&str; 7] =
 pub const FAILED: &str = "Failed to fetch";
 
 #[derive(Clone, Debug, Default)]
-pub struct Headers(Vec<(String, String)>);
+pub struct Headers(pub Vec<(String, String)>);
 
 impl Headers {
     pub fn new<K: AsRef<str>, V: Into<String>>(pairs: impl IntoIterator<Item = (K, V)>) -> Self {

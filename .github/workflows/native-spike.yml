@@ -106,6 +106,52 @@ jobs:
         with:
           name: shots
           path: spike/native/out/shots*
+  # A long session with saved listings: does memory keep growing? Only for [long].
+  long:
+    concurrency:
+      group: native-long-${{ github.ref }}
+      cancel-in-progress: true
+    if: contains(github.event.head_commit.message, '[long]')
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: bash
+        working-directory: spike/native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            spike/native/target
+          key: native-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: native-
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: renderer
+      - run: node tools/assets/pack.mjs
+      - run: cargo build --release -p woke-app --bin woke-app --example press
+      # Today's page, for the tools that aren't native.
+      - run: npx vite build > /dev/null
+        working-directory: renderer
+      - name: Launch, and a long session in both games
+        run: |
+          export WOKE_NATIVE_DATA=../../renderer/public WOKE_NATIVE_ASSETS=out/assets WOKE_NATIVE_PAGE=../../renderer/dist
+          F=../../testing/fixtures
+          QUICK=(--key price-check.hotkey=D --key "price-check.hotkeyLocked=Ctrl + Alt + D")
+          mkdir -p out/i1 out/i2
+          cp $F/items/*.txt out/i1/; cp $F/poe2/*.txt out/i2/
+          mkdir -p out/one; cp $F/items/rare-eldritch.txt out/one/
+          for i in 1 2 3; do ./target/release/examples/press.exe "Path of Exile" out/one out/shots-launch launch 15000 -- ./target/release/woke-app.exe "${QUICK[@]}" --log --offline --title "Path of Exile" | grep -E "launch:|  app: (check|steps)" | cut -c1-200; done
+          export WOKE_SAVED_WEB=$F PRESS_CHECKS=300
+          fine=0
+          for g in 1 2; do T="Path of Exile"; [ $g = 2 ] && T="Path of Exile 2"; echo "== long, PoE $g"; WOKE_NATIVE_KEPT=out/long$g ./target/release/examples/press.exe "$T" out/i$g out/shots-long$g long 8000 -- ./target/release/woke-app.exe "${QUICK[@]}" --log --title "$T" > out/shots-long$g.txt || fine=1; grep -E "LONG|PASS|FAIL|ready|panick" out/shots-long$g.txt || true; tail -5 out/shots-long$g.txt; done
+          exit $fine
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: long
+          path: spike/native/out/shots*
   # Both apps against the clock, and a kit to run the same on a real PC.
   compare:
     concurrency:

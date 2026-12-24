@@ -11,6 +11,7 @@ pub mod js;
 pub mod nightmare;
 pub mod prices;
 pub mod related;
+pub mod saved;
 pub mod session;
 pub mod table;
 pub mod trade;

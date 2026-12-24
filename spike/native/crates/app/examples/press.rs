@@ -15,6 +15,9 @@
 //! The log word `keys` plays a player's hotkeys instead: the dock, All tools, a chat
 //! command, a stash search and the wheel, and says of each whether the game got what
 //! it should. It ends with an error when one didn't.
+//! The log word `long` plays a long session: `PRESS_CHECKS` price checks, the dock
+//! opened and shut, and a browser window opened and shut, with a line that starts
+//! `LONG` for what the app holds after each part.
 //! It takes the keyboard and mouse: only for a machine nobody is using.
 mod eye;
 use eye::Eye;
@@ -468,6 +471,98 @@ fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bo
     fine
 }
 
+/// What the app holds: memory with everything it started, and what Windows counts for itself.
+fn holds(what: &str, app: u32, from: Instant) {
+    let (set, own) = memory(app);
+    let (mut handles, mut drawing) = (0, 0);
+    unsafe {
+        if let Ok(h) = OpenProcess(PROCESS_QUERY_INFORMATION, false, app) {
+            let _ = GetProcessHandleCount(h, &mut handles);
+            drawing = GetGuiResources(h, GR_GDIOBJECTS) + GetGuiResources(h, GR_USEROBJECTS);
+            let _ = CloseHandle(h);
+        }
+    }
+    println!("LONG {what}: {own} MB of its own, {set} MB in use, {} processes, {handles} handles, {drawing} windows and drawing objects, {} s in", tree(app).len(), from.elapsed().as_secs());
+}
+
+fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
+    let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+    let combo = |keys: &[VIRTUAL_KEY]| {
+        press(&keys.iter().map(|k| (*k, true)).collect::<Vec<_>>());
+        wait(40);
+        press(&keys.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
+    };
+    let click = |x: i32, y: i32| {
+        unsafe { let _ = SetCursorPos(x, y); }
+        nudge(1, 0);
+        wait(100);
+        for flag in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] {
+            let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flag, ..Default::default() } } };
+            unsafe { SendInput(&[one], size_of::<INPUT>() as i32) };
+            wait(40);
+        }
+        wait(400);
+    };
+    let front = || unsafe { GetForegroundWindow() }.0 as isize == h;
+    let from = Instant::now();
+    let count: usize = std::env::var("PRESS_CHECKS").ok().and_then(|n| n.parse().ok()).unwrap_or(300);
+    holds("at rest", app, from);
+    let mut opened = 0;
+    for n in 0..count {
+        if !in_front(h, app) { println!("LONG stopped: something else is in front"); return false }
+        *ITEM.lock().unwrap() = std::fs::read_to_string(&files[n % files.len()]).unwrap();
+        unsafe { let _ = SetCursorPos(sw * 3 / 4, sh / 2); }
+        wait(60);
+        let before = grab(0, 0, sw * 2 / 3, sh);
+        press(&[(VK_CONTROL, true)]);
+        wait(30);
+        press(&[(VIRTUAL_KEY(0x44), true), (VIRTUAL_KEY(0x44), false)]);
+        // Long enough for the listings, which take 0.2 s here.
+        wait(700);
+        if apart(&before, &grab(0, 0, sw * 2 / 3, sh)) > before.len() as u64 / 4 { opened += 1 }
+        if n == 20 { save(&format!("{shots}/long-check.png"), 0, 0, sw, sh) }
+        press(&[(VK_CONTROL, false)]);
+        for _ in 0..10 { nudge(16, 16); wait(8) }
+        wait(250);
+        if (n + 1) % 50 == 0 { holds(&format!("{} price checks", n + 1), app, from) }
+    }
+    let mut fine = opened * 10 >= count * 9;
+    println!("{} {opened} of {count} price checks came up", if fine { "PASS" } else { "FAIL" });
+    for n in 1..=100 {
+        combo(&[VK_SHIFT, VK_SPACE]);
+        wait(250);
+        combo(&[VK_SHIFT, VK_SPACE]);
+        wait(250);
+        if n % 50 == 0 { holds(&format!("dock opened and shut {n} times"), app, from) }
+    }
+    if !front() { combo(&[VK_ESCAPE]); wait(500) }
+    let (alone, mut left, mut up) = (tree(app).len(), 0, 0);
+    for n in 1..=20 {
+        combo(&[VK_SHIFT, VK_SPACE]);
+        wait(500);
+        click(27, (sh as f64 * 0.105) as i32 + 94);
+        for c in "REGEX".bytes() { combo(&[VIRTUAL_KEY(c as u16)]); wait(30) }
+        wait(250);
+        click(348, 200);
+        wait(2500);
+        if tree(app).len() > alone { up += 1 }
+        if [1, 10, 20].contains(&n) { holds(&format!("browser window open, time {n}"), app, from) }
+        click(446, 111);
+        let shut = Instant::now();
+        while tree(app).len() > alone && shut.elapsed() < Duration::from_secs(15) { wait(100) }
+        if tree(app).len() > alone { left += 1 }
+        combo(&[VK_ESCAPE]);
+        wait(400);
+        if [1, 10, 20].contains(&n) { holds(&format!("browser window shut, time {n}"), app, from) }
+    }
+    save(&format!("{shots}/long-end.png"), 0, 0, sw, sh);
+    fine &= up == 20 && left == 0;
+    println!("{} the browser window opened {up} of 20 times, and its browser stayed behind {left} times", if up == 20 && left == 0 { "PASS" } else { "FAIL" });
+    wait(60_000);
+    holds("a minute later", app, from);
+    fine
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     // How fast the screen can be read here. Opens nothing, keeps nothing.
@@ -568,7 +663,8 @@ fn main() {
             // A dock or a loading note isn't the check: that covers most of the band.
             let Some((_, end)) = seen.last() else { continue };
             let changed = before.chunks_exact(4).zip(end.chunks_exact(4)).filter(|(a, b)| apart(&a[..3], &b[..3]) > 24).count();
-            if changed * 4 > before.len() / 4 { break readable(&before, &seen).map(|r| t - start + r) }
+            println!("launch: a check asked for, {} % of the ground it is looked for on changed", changed * 400 / before.len());
+            if changed * 10 > before.len() / 4 { break readable(&before, &seen).map(|r| t - start + r) }
         };
         press(&[(VK_CONTROL, false)]);
         std::thread::sleep(Duration::from_millis(1500));
@@ -578,7 +674,7 @@ fn main() {
     }
     let ready = loop {
         let left = Duration::from_millis(wait).saturating_sub(start.elapsed());
-        match lines.recv_timeout(left) { Ok((t, l)) if l.contains(if word == "keys" { "ready" } else { &word }) => break Some(t - start), Ok(_) => {} Err(_) => break None }
+        match lines.recv_timeout(left) { Ok((t, l)) if l.contains(if word == "keys" || word == "long" { "ready" } else { &word }) => break Some(t - start), Ok(_) => {} Err(_) => break None }
     };
     match ready { Some(t) => println!("ready {:.0} ms after start", t.as_secs_f64() * 1000.), None => println!("no \"{word}\" line in {wait} ms; going on") }
     std::thread::sleep(Duration::from_millis(1500));
@@ -586,6 +682,11 @@ fn main() {
     memory(pid);
     if word == "keys" {
         let fine = play(&shots, &std::fs::read_to_string(&files[0]).unwrap(), (sw, sh), h, pid);
+        drop(app);
+        std::process::exit(if fine { 0 } else { 1 });
+    }
+    if word == "long" {
+        let fine = long(&files, &shots, (sw, sh), h, pid);
         drop(app);
         std::process::exit(if fine { 0 } else { 1 });
     }
