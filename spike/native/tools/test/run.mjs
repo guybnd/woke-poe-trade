@@ -13,7 +13,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Halt, Shut, play } from './runner.mjs'
 import { Session, within } from './session.mjs'
-import { KNOWS_TEST, OPEN, STOPS, TEST, badFolder, badMoment, changed, inside, look, mayStart, real } from './safe.mjs'
+import { KNOWS_TEST, OPEN, STOPS, TEST, badFolder, badMoment, changed, filters, inside, look, mayStart, real, unnamed } from './safe.mjs'
 import game from './parts/game.mjs'
 import keys from './parts/keys.mjs'
 import reads from './parts/reads.mjs'
@@ -209,7 +209,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
     try { now = sum(fs.readFileSync(tool('woke-app'))) } catch {}
     if (now !== build) throw new Halt('the app was built again during the run: guard-stops was about another program.')
   }
-  let folderNo = 0
+  let folderNo = 0, running = null
   const two = v => String(v).padStart(2, '0')
   const ctx = {
     screen: { w, h, dpi }, repo, native, tool, keys: pc.keys ?? path.join(native, 'tools/drive/keys.mjs'),
@@ -278,11 +278,20 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
       if (Object.hasOwn(OPEN, run) && !knows) throw new Shut(`this build lacks the text "${KNOWS_TEST}", so nothing is started as "${run}". Build a newer one.`)
       fs.mkdirSync(all.WOKE_TEST_HOME, { recursive: true })
       same()
+      // Its guard would take the new one for one that got away, and end the run.
+      if (running && !running.over) throw new Error('the start before this one still runs')
       // Last of all: what runs beside us.
       const now = free()
       mayStart({ run, args: app, env: all, home, open: { passed: guarded && tried.size === 3 ? build : null, build, knows, made, put: put.get(real(all.WOKE_TEST_HOME)), now } })
       const s = new Session(tool('examples/guard'), program, args([tool('woke-app'), ...app]), all, kept)
-      Object.assign(s, { kept, user })
+      running = s
+      Object.assign(s, { kept, user, filters: null })
+      // Said before the first save: elsewhere than under this start's own user, nothing may be saved at all.
+      s.until(l => {
+        const to = l && /^ {2}app: filters where (.*)$/.exec(l)?.[1].trim()
+        if (to) { s.filters = to; if (!path.isAbsolute(to) || !inside(user, to)) s.end("the app would save loot filters outside the made-up user's folder.") }
+        return l === null ? null : undefined
+      })
       // The app starts itself again after a crash or a setting: a start as any other.
       let apps = 0
       s.onApp = () => { if (++apps > 1) { const why = trouble(); if (why) s.end(why) } }
@@ -298,7 +307,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
       return s
     }
   }
-  const trouble = () => { const c = changed(before, all()); return c.length ? `real folders changed during it. ${c.slice(0, 20).join('; ')}${c.length > 20 ? `; and ${c.length - 20} more` : ''}` : null }
+  const trouble = () => { const c = unnamed(changed(before, all())); return c.length ? `real folders changed during it. ${c.slice(0, 20).join('; ')}${c.length > 20 ? `; and ${c.length - 20} more` : ''}` : null }
   const redo = earlier && new Set(earlier.results.filter(r => ['FAIL', 'REFUSED', 'NOT REACHED'].includes(r.result)).map(r => `${r.id} poe${r.game}`))
   const live = p => o.live || !p.live
   const now = new Date()
@@ -313,7 +322,8 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
       wanted: (p, g) => p.id === 'guard-stops' || live(p) && (!o.only || o.only.includes(p.id)) && (!redo || redo.has(`${p.id} poe${g}`)),
       earlier: (earlier?.results ?? []).filter(r => r.id !== 'guard-stops'),
       unwritten: o.only ? [] : wantedList.flatMap(p => p.games.filter(g => !proved(p.id, g)).map(g => ({ id: p.id, game: g, why: waits(p) }))),
-      about: { build, screen: `${w}x${h} at ${Math.round(dpi / 0.96)} %`, last, live: o.live, byHand }
+      about: { build, screen: `${w}x${h} at ${Math.round(dpi / 0.96)} %`, last, live: o.live, byHand, filters: () => { const [was, now] = [before, all()].map(filters); const many = new Set([...now].map(([n, v]) => path.basename(n) + v)).size
+        return `Loot filters in the real game folders: ${many}, ${changed(was, now).length ? 'and something there CHANGED' : 'unchanged'}.` } }
     })
     const gone = pc.tasks().filter(t => ['woke-app.exe', 'acts.exe', 'press.exe', 'guard.exe'].includes(t.name.toLowerCase()))
     if (gone.length) say(`!!! still running: ${gone.map(t => t.path || t.name).join(', ')}`)

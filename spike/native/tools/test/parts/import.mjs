@@ -5,9 +5,9 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { NotReached } from '../runner.mjs'
-import { middle, part, player, start } from '../player.mjs'
+import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
-import { TOP, check, config, hold, listed, mustCheck, names, page, show, shut, widget } from './settings-page.mjs'
+import { TOP, ask, check, config, hold, listed, mustCheck, names, page, show, shut, widget } from './settings-page.mjs'
 
 const TOOK = 'Took over the settings of the app you had.', ADDED = 'Added from the app you had:'
 const roaming = user => path.join(user, 'AppData/Roaming')
@@ -218,7 +218,6 @@ const later = part('taking-over-your-settings/added-later', 240, "Native was use
   finds.check('the start after adds nothing', !r.said(ADDED) && show(json(path.join(s.kept, LOG))) === show(list))
 
   // From before it was added again, with much more to add; ended while the files are being copied.
-  if (await r.act('end') !== 'true') throw new Error("the app was told to quit, and didn't")
   let cut = null, half = false
   const copy = path.join(s.kept, 'catch-up-copy'), done = path.join(s.kept, 'caught-up.json')
   const fresh = (kept, user) => {
@@ -228,9 +227,10 @@ const later = part('taking-over-your-settings/added-later', 240, "Native was use
     was = sums(from)
   }
   const look = setInterval(() => { if (cut && !half && fs.existsSync(copy)) { half = true; cut.child.kill('SIGKILL') } }, 2)
-  try { await player({ ...ctx, name: `${ctx.name}-cut`, opened: x => { cut = x } }, { run: 'import', saved: true, page: false, kept: s.kept, user: s.user, before: fresh }) } catch (e) { if (!half) throw e } finally { clearInterval(look); await cut?.close() }
+  try { await ctx.again({ before: fresh, started: x => { cut = x } }) } catch (e) { if (!half) throw e } finally { clearInterval(look) }
   if (!half || json(done)?.done === true) throw new NotReached('the start was over before it could be ended half way')
-  const last = await ctx.again()
+  // Nobody is left there to be told to quit.
+  const last = await ctx.again({ crash: true })
   finds.check('after a start ended half way the next adds it', last.said(ADDED), last.session.log.filter(l => /the app you had/.test(l)).join(' | '))
   const gone = Array.from({ length: MANY }, (_, i) => `woke-trades/League ${i}.json`).filter(f => text(path.join(s.kept, f)) !== text(path.join(from, f)))
   finds.check(`all ${MANY} files are whole`, !gone.length, `${gone.length} not, such as ${gone.slice(0, 3).join(', ')}`)
@@ -332,20 +332,6 @@ const tooOld = part('old-settings-files', 90, "With settings of an older version
 
 // ---- setup ----
 
-/** A page of the app by its address, asked by the debug port. */
-async function ask (p, which) {
-  const t = await p.wait(async () => { try { return (await p.pages()).find(t => t.type === 'page' && which(t.url)) } catch { return null } }, 30000, 300)
-  if (!t) return null
-  const ws = new WebSocket(t.webSocketDebuggerUrl), waits = new Map()
-  let id = 0
-  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error("the page can't be asked")) })
-  ws.onmessage = m => { const d = JSON.parse(m.data); waits.get(d.id)?.(d.result); waits.delete(d.id) }
-  ws.onclose = () => { for (const f of waits.values()) f(null) }
-  return {
-    close: () => ws.close(),
-    js: code => new Promise(resolve => { if (ws.readyState !== 1) return resolve(undefined); waits.set(++id, r => resolve(r?.result?.value)); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: code, returnByValue: true, awaitPromise: true } })) })
-  }
-}
 const isSetup = url => url.includes('woke.invalid') && url.includes('#setup')
 const setup = part('first-setup', 150, 'With nothing to take over setup opens by itself. Each page follows the one before, Back goes back, Finish saves the game that was picked, and the overlay works after it.', 'The league list and the log of the game: there is no internet, and no game installed.', async (p, finds, ctx, s) => {
   const w = await ask(p, isSetup)

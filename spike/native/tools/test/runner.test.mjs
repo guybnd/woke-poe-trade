@@ -207,7 +207,9 @@ test('stopped half way, by Ctrl+C or killed: what was done is there, and nothing
 test('a real folder that changed fails the whole run at once', async () => {
   const root = pc(), { code, said } = await play(root, ['--game', '1'], { FAKE_DO: '{"dock-places poe1":"touch"}' })
   assert.equal(code, 1)
-  assert.match(said, /THE RUN FAILED: real folders changed during it\. new: Path of Exile's documents\/new\.filter/)
+  assert.match(said, /THE RUN FAILED: real folders changed during it\. new: a loot filter in Path of Exile's documents/)
+  assert.ok(!said.includes('new.filter'), "a player's filter isn't named")
+  assert.match(said, /Loot filters in the real game folders: 1, and something there CHANGED/)
   const r = results(root)
   assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /\*\*THE RUN FAILED/)
   assert.equal(of(r, 'overlay-keys', 1).result, 'NOT REACHED', 'nothing is played after it')

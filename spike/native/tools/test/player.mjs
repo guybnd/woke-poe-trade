@@ -4,8 +4,8 @@ import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import { Picture } from './png.mjs'
-import { NotReached } from './runner.mjs'
-import { OPEN, TEST } from './safe.mjs'
+import { Halt, NotReached } from './runner.mjs'
+import { OPEN, TEST, inside, real } from './safe.mjs'
 import { sleep } from './session.mjs'
 
 const free = () => new Promise((resolve, reject) => { const s = net.createServer(); s.on('error', reject); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)) }) })
@@ -76,6 +76,7 @@ export const start = o => ctx => player(ctx, o(ctx))
 /**
  * A part over a `player`. `run(p, finds, ctx, s)` checks; what it left open is shut after it, and what can't be
  * shut gives the next part a start of its own. `ctx.again(more)` has the app quit and starts it on the same folder; with `crash: true` it's killed.
+ * `started` is given the new start at once, before the app is up: to end it half way.
  */
 export const part = (id, seconds, shows, not, run, more = {}) => ({
   id, limit: seconds * 1000, proves: { shows, not }, ...more,
@@ -115,6 +116,16 @@ export class Player {
     if (told.startsWith('?? ')) throw new Error(`press knows no key for "${told.slice(3)}"`)
     if (told === '?') throw new NotReached(`press doesn't know "${word}": it's from another build`)
     return told
+  }
+  /**
+   * The folder the app saves its loot filters to, by its own word. The first save of a part comes after this:
+   * any other than the made-up game's ends the whole run.
+   */
+  async filters (mine) {
+    const at = await this.wait(() => this.session.filters, 10000)
+    if (!at) throw new Halt("the app didn't say where it saves loot filters, so none is saved.")
+    if (!inside(this.session.user, at) || real(at) !== real(mine)) throw new Halt("the app would save loot filters in another folder than the made-up game's.")
+    return at
   }
   /** What the game copies from now on: an item's text, by its file's name under testing/fixtures. */
   item (name) {
