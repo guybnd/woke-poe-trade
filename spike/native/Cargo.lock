@@ -7433,9 +7433,21 @@ dependencies = [
  "serde",
  "serde_json",
  "woke-base",
+ "woke-feature",
  "woke-net",
  "woke-settings",
  "woke-ui",
+]
+
+[[package]]
+name = "woke-feature"
+version = "0.0.0"
+dependencies = [
+ "futures",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-settings",
 ]
 
 [[package]]

@@ -1,0 +1,12 @@
+[package]
+name = "woke-feature"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-base = { path = "../base" }
+woke-settings = { path = "../settings" }
+futures = "0.3"
+serde = { workspace = true }
+serde_json = { workspace = true }
