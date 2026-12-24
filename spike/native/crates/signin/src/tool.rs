@@ -10,8 +10,29 @@ use std::sync::Arc;
 use std::time::Instant;
 use woke_net::cookies::SESSION;
 use woke_pages::signed::{self, Flow, Goes, Home, News};
-use woke_pages::windows::{Keys, Ways, dress, heard, run, sleep, wake};
-use woke_web::{Browser, Event, Extra, Mouth, Options, Place, read_login};
+use woke_pages::windows::{Beside, Keys, Sites, Ways, dress, heard, run, sleep, wake};
+use woke_web::{Browser, Event, Extra, Mouth, Options, Place, page, read_login};
+
+/// Where the site with the login stands. The one switch between the two.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Stands {
+    /// In the tools' own window.
+    Inside,
+    /// In a window of its own over its place in the tool.
+    Over,
+}
+pub const STANDS: Stands = Stands::Inside;
+
+/// The sites in the tools' window, on its thread. `made`: a new window of the
+/// app's own, which having the keyboard puts nothing away.
+pub fn sites(keys: Keys, signed: Box<dyn signed::Opener>, seen: bool, stands: Stands, made: impl Fn(isize) + 'static, say: impl Fn(String) + 'static) -> Option<Rc<Sites>> {
+    let (env, window) = page::stage()?;
+    let beside = (stands == Stands::Over).then(|| Beside { made: Rc::new(made), front: Rc::new(page::active) });
+    let all = Sites::new(env, window, keys, signed, seen, beside, say);
+    let it = Rc::downgrade(&all);
+    page::watch((stands == Stands::Over).then(|| Rc::new(move |seen, over| if let Some(all) = it.upgrade() { all.stands(seen, over) }) as _));
+    Some(all)
+}
 
 thread_local! {
     /// Of this thread's window.

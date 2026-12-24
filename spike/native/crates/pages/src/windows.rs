@@ -13,11 +13,11 @@ use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::*;
-use windows::Win32::Foundation::{E_POINTER, HWND, LPARAM, LRESULT, RECT, WPARAM};
-use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, CombineRgn, CreateRectRgn, DCX_CACHE, DeleteObject, FillRgn, GetDCEx, GetStockObject, HBRUSH, HRGN, RGN_DIFF, ReleaseDC, SetWindowRgn};
+use windows::Win32::Foundation::{COLORREF, E_POINTER, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::{BLACK_BRUSH, ClientToScreen, CombineRgn, CreateRectRgn, CreateSolidBrush, DCX_CACHE, DeleteObject, FillRgn, GetDCEx, GetStockObject, HBRUSH, HRGN, RGN_DIFF, ReleaseDC, SetWindowRgn};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_MENU, VK_SHIFT};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, SetFocus, VIRTUAL_KEY, VK_CONTROL, VK_MENU, VK_SHIFT};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, HSTRING, Interface, PWSTR, Result, w};
 
@@ -41,7 +41,16 @@ pub struct Keys {
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pressed { pub ctrl: bool, pub shift: bool, pub alt: bool, /** Windows' number of it. */ pub key: u32 }
-pub struct Sites { env: ICoreWebView2Environment, window: HWND, keys: Keys, say: Rc<dyn Fn(String)>, all: RefCell<HashMap<u64, Held>>, signed: Box<dyn Opener>, /** The tools are on screen. */ seen: Cell<bool>, /** Ticks while there is a `Signed` one. */ clock: Cell<usize> }
+pub struct Sites { env: ICoreWebView2Environment, window: HWND, keys: Keys, say: Rc<dyn Fn(String)>, all: RefCell<HashMap<u64, Held>>, signed: Box<dyn Opener>, /** The tools are on screen. */ seen: Cell<bool>, /** Ticks while there is a `Signed` one. */ clock: Cell<usize>, beside: Option<Beside>, /** The page's window: something of it shows, and what lies in front of it. */ stands: RefCell<(bool, Vec<Spot>)> }
+/// With this, the site with the login stands in a window of its own over its
+/// place in the tool, which Windows keeps right above the page's; without, in
+/// the page's own window.
+pub struct Beside {
+    /// A new one: it counts as the app's own when it has the keyboard.
+    pub made: Rc<dyn Fn(isize)>,
+    /// It has the keyboard, or lost it, in the page's window's stead.
+    pub front: Rc<dyn Fn(bool)>,
+}
 // In this order: a page in another browser is let go of before the frame it stands in.
 struct Held { state: State, frame: Frame, tool: Option<i64>, /** That tool is, as last heard; one that just asked is. */ open: bool }
 /// Never back to a number that was used: the page around the sites may have loaded again.
@@ -54,7 +63,7 @@ fn here(f: impl FnOnce(&Rc<Sites>)) { if let Some(s) = HERE.with(|h| h.borrow().
 /// News of a page in the browser with the login, on the tools' thread.
 pub fn heard(id: u64, turn: u64, news: News) { here(|s| s.news(id, turn, news)) }
 /// Where it shows now, if it does.
-struct Frame { window: HWND, now: Option<Placed> }
+struct Frame { window: HWND, now: Option<Placed>, beside: bool }
 impl Drop for Frame {
     fn drop(&mut self) {
         unsafe {
@@ -83,8 +92,8 @@ fn text(get: impl FnOnce(*mut PWSTR) -> Result<()>) -> Result<String> {
 impl Sites {
     /// `env`, `window`: the page's own. `say` goes to the page, on this thread.
     /// `signed` opens what belongs in the browser with the login.
-    pub fn new(env: ICoreWebView2Environment, window: HWND, keys: Keys, signed: Box<dyn Opener>, seen: bool, say: impl Fn(String) + 'static) -> Rc<Sites> {
-        let all = Rc::new(Sites { env, window, keys, say: Rc::new(say), all: RefCell::default(), signed, seen: Cell::new(seen), clock: Cell::new(0) });
+    pub fn new(env: ICoreWebView2Environment, window: HWND, keys: Keys, signed: Box<dyn Opener>, seen: bool, beside: Option<Beside>, say: impl Fn(String) + 'static) -> Rc<Sites> {
+        let all = Rc::new(Sites { env, window, keys, say: Rc::new(say), all: RefCell::default(), signed, seen: Cell::new(seen), clock: Cell::new(0), beside, stands: RefCell::new((unsafe { IsWindowVisible(window) }.as_bool(), vec![])) });
         HERE.with(|h| *h.borrow_mut() = Rc::downgrade(&all));
         all
     }
@@ -94,8 +103,8 @@ impl Sites {
         // In the middle of something for it, and Windows called back: after that.
         if self.is_busy(id) { return self.signed.later(Box::new(move || here(|s| s.hear(Site { id, ask, tool })))) }
         if let Ask::Open(url) = ask {
-            let Ok(window) = frame(self.window) else { return self.lost(id) };
-            self.all.borrow_mut().insert(id, Held { state: State::Making(vec![]), frame: Frame { window, now: None }, tool, open: true });
+            let Ok(window) = frame(self.window, false) else { return self.lost(id) };
+            self.all.borrow_mut().insert(id, Held { state: State::Making(vec![]), frame: Frame { window, now: None, beside: false }, tool, open: true });
             return self.put(id, url)
         }
         if ask == Ask::Shut {
@@ -183,6 +192,11 @@ impl Sites {
     fn put(self: &Rc<Self>, id: u64, url: String) {
         let Some((window, at, open)) = self.all.borrow().get(&id).map(|h| (h.frame.window, h.frame.now.clone(), h.open)) else { return };
         let signed = self.signed.home().has(&url);
+        let is_beside = signed && self.beside.is_some();
+        // The other kind of frame, in the same place.
+        let changes = self.all.borrow().get(&id).is_some_and(|h| h.frame.beside != is_beside);
+        if changes { self.stand(id, None); }
+        let new = if changes { match frame(self.window, is_beside) { Ok(w) => Some(Frame { window: w, now: None, beside: is_beside }), Err(_) => return self.lost(id) } } else { None };
         let later = if signed { vec![] } else {
             // Placed anew: the new page hasn't its size yet.
             self.stand(id, None);
@@ -194,6 +208,17 @@ impl Sites {
         if matches!(was, Some(State::Shown(..) | State::Signed(_))) { (self.keys.held)(false) }
         drop(was);
         unsafe { empty(window) }
+        let window = match new {
+            Some(new) => {
+                let window = new.window;
+                let old = self.all.borrow_mut().get_mut(&id).map(|h| std::mem::replace(&mut h.frame, new));
+                drop(old);
+                if let Some(b) = self.beside.as_ref().filter(|_| is_beside) { (b.made)(window.0 as isize) }
+                if signed { self.stand(id, at.clone()); }
+                window
+            }
+            None => window,
+        };
         if signed {
             let at_it = Where { id, turns: TURNS.fetch_add(1 << 20, Relaxed), frame: window.0 as isize, seen: self.seen.get(), open };
             let mut t = Tab::new(&*self.signed, at_it, &url, self.say.clone(), Instant::now());
@@ -276,19 +301,31 @@ impl Sites {
             }
         }
     }
+    /// The page's window moved, shows, goes, or something lies in front of it:
+    /// what stands beside it does as it.
+    pub fn stands(&self, seen: bool, over: Vec<Spot>) {
+        *self.stands.borrow_mut() = (seen, over);
+        let all: Vec<_> = self.all.borrow().values().filter(|h| h.frame.beside).filter_map(|h| Some((h.frame.window, h.frame.now.clone()?))).collect();
+        for (window, p) in all { unsafe { self.lay(window, &p) } }
+    }
+    unsafe fn lay(&self, window: HWND, p: &Placed) {
+        let (seen, over) = self.stands.borrow().clone();
+        unsafe { lay(self.window, window, seen, &over, p) }
+    }
     /// Puts its frame there, or away; where it was before.
     fn stand(&self, id: u64, to: Option<Placed>) -> Option<Spot> {
         // Let go of before Windows is asked anything: it may call back.
-        let (window, was, stay) = {
+        let (window, beside, was, stay) = {
             let mut all = self.all.borrow_mut();
             let f = &mut all.get_mut(&id)?.frame;
             if f.now == to { return to.map(|p| p.at) }
             let (window, was) = (f.window, std::mem::replace(&mut f.now, to.clone()));
-            (window, was, all.values().filter_map(|h| h.frame.now.clone()).collect::<Vec<_>>())
+            (window, f.beside, was, all.values().filter_map(|h| h.frame.now.clone()).collect::<Vec<_>>())
         };
         unsafe {
             match &to {
                 None => { let _ = ShowWindow(window, SW_HIDE); }
+                Some(p) if beside => self.lay(window, p),
                 Some(p) => {
                     let [x, y, w, h] = p.at;
                     if p.cuts.is_empty() { SetWindowRgn(window, None, true); } else {
@@ -299,6 +336,8 @@ impl Sites {
                     let _ = SetWindowPos(window, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
                 }
             }
+            // Beside it, nothing of the page's window was drawn on.
+            if beside { return was.map(|p| p.at) }
             // A browser paints its ground (white) into the page's window, which
             // never clears it: the page lies over it and draws elsewhere.
             let left = Area::of(was.as_ref(), (0, 0));
@@ -431,14 +470,49 @@ pub fn forget(v: &ICoreWebView2, home: Home, told: impl FnOnce(usize) + 'static)
     }
 }
 
+/// A window beside the page's own: its place on the screen, without what lies in front of either.
+unsafe fn lay(page: HWND, window: HWND, seen: bool, over: &[Spot], p: &Placed) {
+    let [x, y, w, h] = p.at;
+    unsafe {
+        if !seen { let _ = ShowWindow(window, SW_HIDE); return }
+        let mut corner = POINT { x, y };
+        let _ = ClientToScreen(page, &mut corner);
+        let _ = SetWindowPos(window, None, corner.x, corner.y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+        if p.cuts.is_empty() && over.is_empty() { SetWindowRgn(window, None, true); } else {
+            let shape = Area::of(Some(&Placed { at: p.at, cuts: p.cuts.iter().chain(over).copied().collect() }), (x, y));
+            // The window owns it from here.
+            if SetWindowRgn(window, Some(shape.0), true) != 0 { std::mem::forget(shape) }
+        }
+        let _ = ShowWindow(window, SW_SHOWNOACTIVATE);
+    }
+}
 /// Its frame, unseen, over the page: WebView2 puts a newer browser under the older ones.
-fn frame(page: HWND) -> Result<HWND> {
+/// `beside`: a window of its own that the page's one owns, so Windows keeps it right above.
+fn frame(page: HWND, beside: bool) -> Result<HWND> {
     unsafe extern "system" fn plain(w: HWND, m: u32, a: WPARAM, b: LPARAM) -> LRESULT { unsafe { DefWindowProcW(w, m, a, b) } }
+    unsafe extern "system" fn own(w: HWND, m: u32, a: WPARAM, b: LPARAM) -> LRESULT {
+        unsafe {
+            match m {
+                WM_ACTIVATE => here(|s| if let Some(b) = &s.beside { (b.front)(a.0 as u16 != WA_INACTIVE as u16) }),
+                // The site gets the keyboard, not the empty window around it.
+                WM_SETFOCUS => if let Ok(site) = GetWindow(w, GW_CHILD) { let _ = SetFocus(Some(site)); return LRESULT(0) },
+                // It goes with its tool, not by itself (Alt + F4).
+                WM_CLOSE => return LRESULT(0),
+                _ => {}
+            }
+            DefWindowProcW(w, m, a, b)
+        }
+    }
     static CLASS: std::sync::Once = std::sync::Once::new();
     unsafe {
         let module = GetModuleHandleW(None)?;
         let name = w!("woke-site");
-        CLASS.call_once(|| { RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(plain), hInstance: module.into(), hbrBackground: clear(), lpszClassName: name, ..Default::default() }); });
+        CLASS.call_once(|| {
+            RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(plain), hInstance: module.into(), hbrBackground: clear(), lpszClassName: name, ..Default::default() });
+            // The site's own dark until it is there.
+            RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(own), hInstance: module.into(), hbrBackground: CreateSolidBrush(COLORREF(0x0010_0c0c)), lpszClassName: w!("woke-site-beside"), ..Default::default() });
+        });
+        if beside { return CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, w!("woke-site-beside"), None, WS_POPUP | WS_CLIPCHILDREN, 0, 0, 0, 0, Some(page), None, Some(module.into()), None) }
         let window = CreateWindowExW(WS_EX_NOPARENTNOTIFY, name, None, WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0, 0, 0, 0, Some(page), None, Some(module.into()), None)?;
         let _ = SetWindowPos(window, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         Ok(window)
@@ -557,3 +631,52 @@ unsafe fn watch(v: &ICoreWebView2, ways: Ways) -> Result<()> {
     }
 }
 fn s_title(say: &Rc<impl Fn(Option<ICoreWebView2>, &str, serde_json::Value) -> Result<()>>, v: Option<ICoreWebView2>) -> Result<()> { say(v, "page-title-updated", json!({})) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::Graphics::Gdi::{GetWindowRgn, PtInRegion};
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetFocus;
+
+    /// Windows' side of a site that stands beside the page's window; no browser needed.
+    #[test]
+    fn a_window_beside_the_page() {
+        unsafe {
+            let page = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, w!("STATIC"), None, WS_POPUP | WS_VISIBLE, 100, 80, 500, 400, None, None, None, None).unwrap();
+            let site = frame(page, true).unwrap();
+            assert_eq!(GetWindow(site, GW_OWNER).unwrap(), page);
+            let inner = CreateWindowExW(Default::default(), w!("STATIC"), None, WS_CHILD | WS_VISIBLE, 0, 0, 300, 200, Some(site), None, None, None).unwrap();
+            let at = || { let mut r = RECT::default(); GetWindowRect(site, &mut r).unwrap(); [r.left, r.top, r.right - r.left, r.bottom - r.top] };
+            let shows = |x, y| { let all = CreateRectRgn(0, 0, 0, 0); let whole = GetWindowRgn(site, all).0 == 0; let is = whole || PtInRegion(all, x, y).as_bool(); let _ = DeleteObject(all.into()); is };
+            let placed = |cuts: Vec<Spot>| Placed { at: [20, 30, 300, 200], cuts };
+            lay(page, site, true, &[], &placed(vec![]));
+            assert!(at() == [120, 110, 300, 200] && IsWindowVisible(site).as_bool() && shows(0, 0));
+            // Right above the page's window, though that one is put in front again.
+            SetWindowPos(page, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE).unwrap();
+            let (mut next, mut order) = (GetTopWindow(None), vec![]);
+            while let Ok(w) = next { if w == page || w == site { order.push(w) } next = GetWindow(w, GW_HWNDNEXT); }
+            assert_eq!(order, [site, page]);
+            // Another tool, and a window of the app: in the page's own places.
+            lay(page, site, true, &[[220, 130, 50, 50]], &placed(vec![[30, 40, 50, 50]]));
+            assert!(!shows(15, 15) && !shows(205, 105) && shows(100, 50) && shows(290, 190));
+            lay(page, site, true, &[], &placed(vec![]));
+            assert!(shows(15, 15) && shows(205, 105));
+            // The page's window moved, went and came back.
+            SetWindowPos(page, None, 10, 20, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE).unwrap();
+            lay(page, site, true, &[], &placed(vec![]));
+            assert_eq!(at(), [30, 50, 300, 200]);
+            lay(page, site, false, &[], &placed(vec![]));
+            assert!(!IsWindowVisible(site).as_bool());
+            lay(page, site, true, &[], &placed(vec![]));
+            assert!(IsWindowVisible(site).as_bool());
+            // The keyboard goes on to the site; Alt + F4 on it closes nothing.
+            let _ = SetFocus(Some(site));
+            assert_eq!(GetFocus(), inner);
+            SendMessageW(site, WM_CLOSE, None, None);
+            assert!(IsWindow(Some(site)).as_bool());
+            // It never outlives the page's window.
+            DestroyWindow(page).unwrap();
+            assert!(!IsWindow(Some(site)).as_bool());
+        }
+    }
+}

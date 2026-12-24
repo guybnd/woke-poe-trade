@@ -26,18 +26,21 @@ mod on_windows {
     use std::process::{Command, Stdio};
     use std::rc::Rc;
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
     use std::sync::mpsc::{Receiver, channel};
     use std::time::{Duration, Instant};
-    use windows::Win32::Foundation::CloseHandle;
-    use windows::Win32::Graphics::Gdi::{GetDC, GetPixel, ReleaseDC};
+    use windows::Win32::Foundation::{CloseHandle, LPARAM, RECT};
+    use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetDC, GetPixel, HDC, HMONITOR, ReleaseDC};
     use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX};
     use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
-    use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext};
+    use windows::Win32::UI::Input::KeyboardAndMouse::*;
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SetCursorPos};
+    use windows::core::BOOL;
+    use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetThreadDpiAwarenessContext};
     use woke_pages::signed::{Home, SCRIPTS};
     use woke_pages::sites::{self, Ask, Placed};
     use woke_pages::windows::{Keys, Sites};
-    use woke_signin::tool::{Door, Opener};
+    use woke_signin::tool::{Door, Opener, STANDS, Stands};
     use woke_signin::{CIPHER, Disk, Ended, Page, Parts, Signin, Status, Times};
     use woke_web::{Browser, Event, Extra, Options, Own, Place, page};
 
@@ -71,6 +74,8 @@ mod on_windows {
         static SITES: RefCell<Option<Rc<Sites>>> = const { RefCell::new(None) };
         static SEEN: Cell<bool> = const { Cell::new(true) };
     }
+    static ESCAPES: AtomicUsize = AtomicUsize::new(0);
+    static HELD: AtomicBool = AtomicBool::new(false);
     struct Desk { tools: Browser, heard: Receiver<String> }
     fn signin(kept: &Path, url: &str, site: &Site) -> Signin {
         let disk = Disk::new(kept.into(), CIPHER);
@@ -78,7 +83,8 @@ mod on_windows {
         Signin::new(Parts { disk, open, main: site.wire(), probe: site.wire(), times: Times { fresh: Duration::ZERO, ..Times::default() }, hear: Box::new(|e| println!("  {e:?}")) })
     }
     impl Desk {
-        fn new(kept: &Path, home: &str, login: Signin) -> Desk {
+        fn new(kept: &Path, home: &str, login: Signin) -> Desk { Desk::on(kept, home, login, STANDS) }
+        fn on(kept: &Path, home: &str, login: Signin, stands: Stands) -> Desk {
             let (up, is_up) = channel();
             let desk = |_| page::Answer::new(200, "text/html", b"<title>Tools</title><body style='background:#000'><script>chrome.webview.postMessage('here')</script>".to_vec());
             // As the app opens it.
@@ -93,11 +99,11 @@ mod on_windows {
             let (tell, heard) = channel();
             let (site, data, of) = (home.to_string(), kept.join("web"), login.clone());
             tools.mouth().later(move || {
-                let (env, window) = page::stage().expect("the page's browser");
-                let keys = Keys { ours: Arc::new(|_| None), held: Arc::new(|_| ()) };
+                // Escape is the app's, as there.
+                let keys = Keys { ours: Arc::new(|p| (p.key == 0x1b).then(|| { ESCAPES.fetch_add(1, SeqCst); "Escape".into() })), held: Arc::new(|on| HELD.store(on, SeqCst)) };
                 let signed = Opener { login: of, home: Home::of(&[&site]), site, data, keys: keys.clone(), mouth: page::mouth().expect("a window"), log: Arc::new(|l| println!("  {l}")) };
-                let all = Sites::new(env, window, keys, Box::new(signed), SEEN.get(), move |w| { let _ = tell.send(w); });
-                SITES.with(|s| *s.borrow_mut() = Some(all));
+                let all = woke_signin::tool::sites(keys, Box::new(signed), SEEN.get(), stands, |_| (), move |w| { let _ = tell.send(w); });
+                SITES.with(|s| *s.borrow_mut() = Some(all.expect("the page's browser")));
             });
             Desk { tools, heard }
         }
@@ -171,7 +177,46 @@ mod on_windows {
         fn is_clean(&self) -> bool { super::parts::is_signed_out(&self.kept) }
     }
     const COLOUR: u32 = 0x00b4_901e;
-    fn is_on_screen() -> bool { pixel(100 + 50 + 300, 100 + 50 + 200) == COLOUR }
+    fn is_at(x: i32, y: i32) -> bool { pixel(x, y) == COLOUR }
+    /// Shorter than `comes`: many of these can fail in one part.
+    fn soon(ok: impl Fn() -> bool) -> bool {
+        let end = Instant::now() + Duration::from_secs(6);
+        while !ok() { if Instant::now() > end { return false } std::thread::sleep(Duration::from_millis(50)) }
+        true
+    }
+    /// All of it shows, and nothing beside it; `at`: its corner and size on the screen.
+    fn fills([x, y, w, h]: [i32; 4]) -> bool {
+        is_at(x + 4, y + h / 2) && is_at(x + w - 4, y + h - 4) && is_at(x + w / 2, y + h / 2) && !is_at(x - 4, y + h / 2) && !is_at(x + w + 4, y + h / 2) && !is_at(x + w / 2, y + h + 4)
+    }
+    fn send(all: &[INPUT]) -> bool { unsafe { SendInput(all, size_of::<INPUT>() as i32) == all.len() as u32 } }
+    fn click(x: i32, y: i32) -> bool {
+        let one = |flags| INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, ..Default::default() } } };
+        unsafe { SetCursorPos(x, y).is_ok() && send(&[one(MOUSEEVENTF_LEFTDOWN), one(MOUSEEVENTF_LEFTUP)]) }
+    }
+    fn press(key: u16) -> bool {
+        let one = |flags| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(key), dwFlags: flags, ..Default::default() } } };
+        send(&[one(KEYBD_EVENT_FLAGS(0)), one(KEYEVENTF_KEYUP)])
+    }
+    /// A window of this program has the keyboard.
+    fn is_front() -> bool {
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid)); }
+        pid == std::process::id()
+    }
+    /// The corners and scales of the screens.
+    fn screens() -> Vec<(RECT, u32)> {
+        unsafe extern "system" fn one(m: HMONITOR, _: HDC, r: *mut RECT, all: LPARAM) -> BOOL {
+            let (mut x, mut y) = (96, 96);
+            unsafe {
+                let _ = GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &mut x, &mut y);
+                (*(all.0 as *mut Vec<(RECT, u32)>)).push((*r, x));
+            }
+            true.into()
+        }
+        let mut all = vec![];
+        unsafe { let _ = EnumDisplayMonitors(None, None, Some(one), LPARAM(&raw mut all as isize)); }
+        all
+    }
 
     /// A window that is only a browser, and says when that has ended.
     struct Plain { b: Browser, closed: Receiver<bool> }
@@ -296,16 +341,59 @@ mod on_windows {
     }
 
     /// What no document settles: does a window of the one browser show inside one of the other's?
-    fn one_window(kept: &Path, path: &str) {
+    fn one_window(kept: &Path, path: &str) { on_screen(kept, path, Stands::Inside) }
+    /// The way out if it doesn't: a window of its own over its place in the tool.
+    fn over_window(kept: &Path, path: &str) { on_screen(kept, path, Stands::Over) }
+    /// The same for both. It clicks and presses Escape once, and only on its own window.
+    fn on_screen(kept: &Path, path: &str, stands: Stands) {
         let bed = Bed::new(kept);
-        let d = bed.desk();
+        let d = Desk::on(kept, &bed.home, bed.login.clone(), stands);
         d.open(1, format!("{}{path}", bed.home));
         d.shows("visitor");
-        check("the site's colour on screen, inside the tools' window", comes(is_on_screen));
+        let place = |at, cuts| d.ask(1, Ask::Place(Some(Placed { at, cuts })));
+        check("the site's colour on screen, in its place in the tool", soon(|| is_at(450, 350)));
+        check("all of its place and no more", soon(|| fills([150, 150, 600, 400])));
+        d.tools.place(260, 180, 1000, 700);
+        check("it follows the tools' window", soon(|| fills([310, 230, 600, 400])));
+        d.tools.place(100, 100, 1000, 700);
+        place([150, 80, 400, 300], vec![]);
+        check("it follows its tool, and its size", soon(|| fills([250, 180, 400, 300])));
+        place([50, 50, 600, 400], vec![[200, 150, 100, 100]]);
+        check("another tool lies over it", soon(|| !is_at(350, 300) && is_at(250, 300) && is_at(450, 300)));
+        place([50, 50, 600, 400], vec![]);
+        check("and is gone again", soon(|| fills([150, 150, 600, 400])));
+        // A native window of the app over it: in front until the tools have the keyboard.
+        d.tools.under(vec![[400, 250, 100, 100]]);
+        if is_front() { println!("  the tools have the keyboard already") } else { check("a window of the app lies over it", soon(|| !is_at(550, 400) && is_at(250, 300))) }
+        // Never a click on someone else's window.
+        if is_at(250, 300) && click(250, 300) {
+            check("clicked, the app has the keyboard", soon(is_front));
+            check("the site has it, as the app is told", soon(|| HELD.load(SeqCst)));
+            check("it lies in front now", soon(|| is_at(550, 400)));
+            if is_front() {
+                press(0x1b);
+                check("Escape on it is the app's", soon(|| ESCAPES.load(SeqCst) > 0));
+            }
+        } else { check("it can be clicked", false) }
+        d.tools.under(vec![]);
         d.seen(false);
-        check("gone with the tools", comes(|| !is_on_screen()));
+        check("gone with the tools", soon(|| !is_at(250, 300)));
+        check("and doesn't keep the keyboard", soon(|| !is_front()));
         d.seen(true);
-        check("and back with them", comes(is_on_screen));
+        check("back with them", soon(|| fills([150, 150, 600, 400])));
+        d.tools.rest(false);
+        check("gone when the tools rest", soon(|| !is_at(250, 300)));
+        d.tools.show(true);
+        d.with(|_| page::spots(None));
+        check("back after that", soon(|| fills([150, 150, 600, 400])));
+        for (r, dpi) in screens() {
+            if (r.left, r.top) == (0, 0) { println!("  this screen: {} by {} at {} %", r.right, r.bottom, dpi * 100 / 96); continue }
+            d.tools.place(r.left + 40, r.top + 40, 1000, 700);
+            check(&format!("on another screen, at {} %", dpi * 100 / 96), soon(|| fills([r.left + 90, r.top + 90, 600, 400])));
+            d.tools.place(100, 100, 1000, 700);
+        }
+        d.ask(1, Ask::Shut);
+        check("gone with its tool", soon(|| !is_at(250, 300)));
     }
 
     fn signed_in(kept: &Path, path: &str) {
@@ -506,7 +594,7 @@ mod on_windows {
         let part = |name: String, secs, run: Box<dyn Fn(&Path)>| Part { needs: (name != FIRST).then_some(FIRST), name, secs, run };
         let mut parts = vec![part(FIRST.into(), 90, Box::new(starts))];
         type OfGame = fn(&Path, &str);
-        for (name, secs, run) in [("one-window", 150, one_window as OfGame), ("signed-in", 240, signed_in), ("elsewhere", 240, elsewhere), ("login-ends", 240, login_ends), ("tool-closes", 300, tool_closes), ("browser-breaks", 240, browser_breaks), ("put-back", 300, put_back)] {
+        for (name, secs, run) in [("one-window", 240, one_window as OfGame), ("over-window", 240, over_window), ("signed-in", 240, signed_in), ("elsewhere", 240, elsewhere), ("login-ends", 240, login_ends), ("tool-closes", 300, tool_closes), ("browser-breaks", 240, browser_breaks), ("put-back", 300, put_back)] {
             for (game, path) in GAMES { parts.push(part(format!("{name}-{game}"), secs, Box::new(move |k| run(k, path)))) }
         }
         for (game, path) in GAMES { parts.push(part(format!("memory-{game}"), 300, Box::new(move |k| memory_of(k, path, game)))) }

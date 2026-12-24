@@ -182,6 +182,7 @@ extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
         }
         WM_MOVE => {
             if let Some(Some(c)) = with(|s| s.controller.clone()) { unsafe { let _ = c.NotifyParentWindowPositionChanged(); } }
+            page::stands();
         }
         WM_SETFOCUS => {
             if let Some(Some(c)) = with(|s| s.controller.clone()) { unsafe { let _ = c.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC); } }
@@ -228,6 +229,7 @@ fn obey(cmd: Cmd) {
                 page::spots(Some(&[]));
                 if let Some(c) = controller { let _ = c.SetIsVisible(false); }
                 let _ = ShowWindow(window, SW_HIDE);
+                page::stands();
                 if let Some(v) = view.filter(|_| asleep) { let _ = sleep(&v); }
             }
             Cmd::Lean => if let Some(v) = &view { lean(v, true); tell(Event::Lean) },
@@ -235,6 +237,7 @@ fn obey(cmd: Cmd) {
                 if on && let Some(v) = &view { wake(v); lean(v, false) }
                 if let Some(c) = controller { let _ = c.SetIsVisible(on); }
                 let _ = ShowWindow(window, if on { SW_SHOWNOACTIVATE } else { SW_HIDE });
+                page::stands();
             }
             Cmd::Go(url) if is_page(&url) => match view {
                 Some(v) if with(|s| s.is_new) != Some(true) => { let _ = v.Navigate(&HSTRING::from(url)); }

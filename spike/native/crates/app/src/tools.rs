@@ -58,15 +58,16 @@ fn is_ours(p: Pressed) -> Option<String> {
 fn show_site(ask: Site) {
     let all = SITES.with(|s| {
         let mut s = s.borrow_mut();
-        if s.is_none() { *s = page::stage().and_then(|(env, window)| {
+        if s.is_none() { *s = (|| {
             let keys = Keys { ours: Arc::new(is_ours), held: Arc::new(|on| platform::send(Cmd::SiteKey(on.then(|| site_keys().0.clone())))) };
             // The trade site is the only one shown signed in, by the browser that has the login.
             let signed: Box<dyn signed::Opener> = match crate::web::login() {
                 Ok(login) => Box::new(Opener { login, home: signed::Home::poe(), site: "https://www.pathofexile.com".into(), data: crate::web::data_folder(), keys: keys.clone(), mouth: page::mouth()?, log: Arc::new(|line| crate::faults::note(&line)) }),
                 Err(_) => Box::new(signed::Never),
             };
-            Some(Sites::new(env, window, keys, signed, SEEN.get(), |w| page::say(&w)))
-        }) }
+            let made = |window| platform::send(Cmd::Friend(window));
+            woke_signin::tool::sites(keys, signed, SEEN.get(), woke_signin::tool::STANDS, made, |w| page::say(&w))
+        })() }
         s.clone()
     });
     if let Some(all) = all { all.hear(ask) }

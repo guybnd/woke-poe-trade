@@ -14,6 +14,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_DIFF, RGN_OR, SetWindowRgn};
 use windows::Win32::System::Com::{ISequentialStream, IStream, STREAM_SEEK_SET};
 use windows::Win32::UI::Shell::SHCreateMemStream;
+use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
 use windows::core::{HSTRING, Interface, Result};
 
 /// A name no real site can have.
@@ -138,8 +139,23 @@ pub fn say(words: &str) {
 }
 #[derive(Clone, Default)]
 struct Region { spots: Option<Vec<[i32; 4]>>, under: Vec<[i32; 4]>, active: bool, unseen: bool }
+/// How the window is on screen, for what stands beside it: whether anything of
+/// it shows, and what lies in front of it, in its own places.
+type Watch = std::rc::Rc<dyn Fn(bool, Vec<[i32; 4]>)>;
 thread_local! {
     static REGION: RefCell<Region> = RefCell::default();
+    static WATCH: RefCell<Option<Watch>> = const { RefCell::new(None) };
+}
+/// Told now, and each time it moves, shows, goes or is cut. On the window's thread, until `None`.
+pub fn watch(f: Option<Watch>) {
+    WATCH.with(|w| *w.borrow_mut() = f);
+    stands();
+}
+pub fn stands() {
+    let (Some(f), Some(window)) = (WATCH.with(|w| w.borrow().clone()), window_of()) else { return };
+    let r = REGION.with(|r| r.borrow().clone());
+    let seen = unsafe { IsWindowVisible(window) }.as_bool() && !r.unseen && r.spots.is_none_or(|s| !s.is_empty());
+    f(seen, if r.active { vec![] } else { r.under })
 }
 /// Where the window is at all: the rest of it isn't drawn, and clicks there go
 /// to what is behind. None is the whole of it.
@@ -166,6 +182,10 @@ pub fn unseen(on: bool, forget: bool) {
     cut();
 }
 fn cut() {
+    cut_window();
+    stands();
+}
+fn cut_window() {
     let Some(window) = window_of() else { return };
     let Region { spots, under, active, unseen } = REGION.with(|r| r.borrow().clone());
     let spots = if unseen { Some(vec![]) } else { spots };

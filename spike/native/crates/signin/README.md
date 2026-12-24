@@ -44,6 +44,7 @@ the site: `tool.rs`, by the rules in `crates/pages/src/signed.rs`.
 - A `Pass` lets a window onto the folder: it waits for a sign-out under way, and refuses while an unfinished one left something. The price check's trade site asks it too.
 - The browser can lose its own copy of the login: Edge writes a new cookie down up to half a minute late, so a crash or a power cut right after signing in loses it, while `login.bin` was saved before the sign-in was reported. A window of the `web` browser therefore looks before its first page, and gives the browser the app's login back when it has none, or when the site says that the one it has is a visitor's. Never after a sign-out, and only for pathofexile.com.
 - Signing in on the site itself signs the app in, once the account page has said whose login it is.
+- Where it stands is one switch, `STANDS` in `tool.rs`: in the tools' window, or in a window of its own that the tools' window owns. That one moves, hides and is cut as its place in the tool, and counts as the app's own when it has the keyboard.
 - It costs memory while its tool is open, or while a live search in it is read. Out of sight for 5 seconds it sleeps.
 
 ## What ends a login
@@ -76,6 +77,7 @@ No real login needed:
 3. `cargo run -p woke-signin --example tool`: takes several minutes. Don't touch the mouse or cover its window meanwhile. Send back all it prints. For PoE 1 and PoE 2, on the made-up site with a made-up login:
    - `starts`: the tools' browser opens at all. If it doesn't, the rest is skipped.
    - `one-window`: what no document settles: a window of one browser shows inside one of the other's (it reads the colour on screen).
+   - `over-window`: the same checks with the site in a window of its own over its place in the tool. Both move, resize, cut and hide it, click on it once, press Escape on it, and try each screen with its scale.
    - `signed-in`: a visitor, then signed in; the price check's site beside it in the same browser; asleep and back.
    - `elsewhere`: other sites, a pop-up and a frame never get the login.
    - `login-ends`: expired, signed out and signed in on the site itself, with the tool open.
@@ -86,7 +88,7 @@ No real login needed:
    - `old-login`: a login an earlier build left in the `tools` folder is dropped at a start and at a sign-out, and another site's cookie stays.
    - `app-closes`, `app-crashes`: the app closed, and ended by force with a start and a sign-out right after.
 
-   If `one-window` fails at the site's colour, the window doesn't show inside the other's. Say so before anything else is tried: the way out is a window of its own over the tool's place, still on the `web` browser.
+   If `one-window` fails and `over-window` passes, set `STANDS` in `src/tool.rs` to `Stands::Over`: that one line changes it for the app and for all parts of the example.
 
 Both run each part by itself, in a new folder and with a time limit, and go on
 after one that fails. They end with what passed, failed and was skipped: "all
