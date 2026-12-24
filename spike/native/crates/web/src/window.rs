@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
     CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler, GetCookiesCompletedHandler, NavigationCompletedEventHandler,
-    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, TrySuspendCompletedHandler, take_pwstr,
+    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, ProcessFailedEventHandler, TrySuspendCompletedHandler, take_pwstr,
 };
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::{DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND, DwmEnableBlurBehindWindow};
@@ -382,11 +382,35 @@ fn fill(controller: ICoreWebView2Controller) -> Result<()> {
                 if l.window != 0 { let _ = PostMessageW(Some(HWND(l.window as _)), WM_WAKE, WPARAM(0), LPARAM(0)); }
             })?;
         }
+        watch_end(&view, window)?;
         if let Some(login) = options.login { watch_login(&view, login)? }
         fit(window, &controller)?;
         controller.SetIsVisible(IsWindowVisible(window).as_bool())?;
         view.Navigate(&HSTRING::from(if is_page(&options.url) { options.url.as_str() } else { "about:blank" }))
     }
+}
+
+/// When the page ends by itself it loads again, unless it keeps doing that.
+/// When the browser does, nothing here comes back: the window goes too and the
+/// app hears of it. Lesser helpers Edge starts again.
+unsafe fn watch_end(view: &ICoreWebView2, window: HWND) -> Result<()> {
+    let (mut token, window) = (0, window.0 as isize);
+    let mut ends: Vec<Instant> = vec![];
+    let ended = ProcessFailedEventHandler::create(Box::new(move |view, args| {
+        let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+        if let Some(a) = args { unsafe { a.ProcessFailedKind(&mut kind)? } }
+        let page = kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED;
+        if !page && kind != COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED || with(|s| s.closing) != Some(false) { return Ok(()) }
+        if page {
+            ends.retain(|e| e.elapsed() < Duration::from_secs(300));
+            ends.push(Instant::now());
+        }
+        tell(Event::Failed(if page { "the page ended by itself" } else { "the browser ended by itself" }.into()));
+        if page && ends.len() <= 3 && view.is_some_and(|v| unsafe { v.Reload() }.is_ok()) { return Ok(()) }
+        // Not from in here: closing lets go of what is calling.
+        unsafe { PostMessageW(Some(HWND(window as _)), WM_CLOSE, WPARAM(0), LPARAM(0)) }
+    }));
+    unsafe { view.add_ProcessFailed(&ended, &mut token) }
 }
 
 /// Nothing in the page can reach the app, and nothing typed is kept.
