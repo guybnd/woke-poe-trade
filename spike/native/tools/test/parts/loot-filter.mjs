@@ -54,6 +54,8 @@ export const home = async (p, { game }, s) => path.join(await p.filters(gameFold
 export async function open (p) {
   if (!p.place('overlay', 'loot-filter')) await p.key(EDITOR)
   if (!await p.at('overlay', 'loot-filter', 8000)) throw new NotReached("the filter's window didn't open by its key")
+  // It opens on the tab it was left on, and only Loot has the Strictness. That tab goes by its first page's name.
+  if (!await p.at('overlay', 'ladder', 1500) && p.place('overlay', 'Your rules')) await p.tap('overlay', 'Your rules')
   if (!await p.at('overlay', 'ladder', 20000)) throw new NotReached("the filter wasn't read in 20 s")
   await sleep(700)
   // Its first opening has the tour over it.
@@ -93,6 +95,7 @@ export const enter = (ctx, s, where, level) => ctx.logged(s.kept, ctx.game, [`Ge
 
 // Real items of each game.
 const CURRENCY = { 1: ['items/currency-chaos.txt', 'Chaos Orb'], 2: ['poe2/SanguarThread.txt', 'Sanguar Thread'] }
+const STEPS = ['Small', 'Normal', 'Decent', 'Big', 'Tink']
 const RARE = { 1: ['items/rare-ring.txt', 'Woe Loop'], 2: ['poe2/HighDamageRareItem.txt', 'Dragon Core'] }
 /** Alt + F on an item: what the card is headed, or null. */
 async function card (p, [file, name]) {
@@ -115,6 +118,16 @@ export function price (web, game, by) {
   walk(all)
   if (!n) throw new NotReached('no Orb of Annulment among the saved prices')
   fs.writeFileSync(f, JSON.stringify(all))
+}
+/** Where a place is once it has stood still for a second. */
+async function still (p, name) {
+  let was = null, since = 0
+  await p.wait(() => {
+    const now = JSON.stringify(p.place('overlay', name))
+    if (now !== was) [was, since] = [now, Date.now()]
+    return now !== 'null' && Date.now() - since > 1000
+  }, 10000)
+  return p.place('overlay', name)
 }
 const near = (a, b, by = 4) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= by)
 const at = b => (b ? b.map(Math.round).join(',') : 'nowhere')
@@ -251,26 +264,27 @@ export default [
       if (!finds.check(`it opens on ${item[1]}`, await card(p, item), word(p, 'card: ') ?? 'no card')) return
       const first = says()
       await p.keep('card')
-      const seen = []
-      for (const k of [1, 2, 3, 4, 5]) {
-        await p.key(`${k}`)
-        const now = await p.wait(() => { const v = says(); return v && !seen.includes(v) && (v !== first || k > 1) && v }, 4000)
-        finds.check(`key ${k} sets another step`, now, `${says()} after ${seen.join(', ')}`)
-        seen.push(says())
+      // By name: the step lit is that of the rebuilt filter, a moment after the key, and until then the one before.
+      for (const [i, step] of STEPS.entries()) {
+        const was = says()
+        await p.key(`${i + 1}`)
+        finds.check(`key ${i + 1} sets ${step}`, was !== step && await p.wait(() => says() === step, 8000), `${was}, then ${says()}`)
       }
       await p.key('0')
       finds.check('key 0 hides it', await p.wait(() => /hid/i.test(says() ?? ''), 4000), says())
       await p.keep('hidden')
       await p.tap('overlay', 'undo')
-      finds.check('Undo takes that back', await p.wait(() => says() === seen[4], 4000), says())
+      finds.check('Undo takes that back', await p.wait(() => says() === STEPS[4], 8000), says())
       await p.tap('overlay', 'key-9')
-      finds.check('the first tile gives it back to its price', await p.wait(() => says() === first, 4000), `${first}, now ${says()}`)
+      finds.check('the first tile gives it back to its price', await p.wait(() => says() === first, 8000), `${first}, now ${says()}`)
       await p.tap('overlay', 'key-0')
       finds.check('the tile 0 hides it too', await p.wait(() => /hid/i.test(says() ?? ''), 4000), says())
       let got = await p.got()
       finds.check('the game got none of the keys', !got, got)
 
-      const wide = await p.at('overlay', 'card-right')
+      // The rebuilt filter brings a banner to the card, which makes it taller: only then it stands still.
+      await p.at('overlay', 'banner-save', 8000)
+      const wide = await still(p, 'card-right')
       if (wide) {
         const [x, y] = middle(wide).map(Math.round)
         await p.act(`drag ${x} ${y} ${x + 90} ${y}`)

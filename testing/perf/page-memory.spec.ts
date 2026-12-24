@@ -2,9 +2,11 @@
 // closed again. Run by hand, no budget:
 //   GAME=poe2 PAGE_MEMORY=out.json npx playwright test -c playwright.perf.config.ts page-memory
 // LAST=collect,critical: what is asked of the page at the end, in that order.
+// PRICES=1: a whole league's prices (PoE 1).
 // PICTURES=<a png> answers every item picture with it. NATIVE=0 leaves the page as today's app has it. Linux only (reads /proc).
 import fs from 'fs'
-import { test } from '../e2e/harness'
+import path from 'path'
+import { test, FIXTURES } from '../e2e/harness'
 import { MODULES } from '../../renderer/src/web/woke/modules'
 import { poe2League, routePoe2 } from '../e2e/poe2-world'
 
@@ -30,6 +32,13 @@ test('each window, opened once', async ({ overlay, page }) => {
   test.setTimeout(900_000)
   if (NATIVE) await page.addInitScript(n => { Object.assign(window, { wokeNative: n, wokeTell: () => {} }) }, NATIVE)
   if (GAME === 'poe2') await routePoe2(overlay)
+  // A league's real prices instead of the few the tests need.
+  else if (process.env.PRICES === '1') {
+    const saved = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'drops/poe1-prices.json'), 'utf8')) as { items: Array<[string, string, string | null, number]> }
+    const all = [...Map.groupBy(saved.items, i => i[0])].map(([type, rows]) => ({ type, lines: rows.map(([, name, variant, chaos]) => ({ name, ...(variant ? { variant } : {}), chaos, graph: [0, 1, 2, 3, 2, 1, 4] })) }))
+    const money = (o: { type: string }) => o.type === 'Currency' || o.type === 'Fragment'
+    await page.route('**/dense/overviews*', r => r.fulfill({ json: { currencyOverviews: all.filter(money), itemOverviews: all.filter(o => !money(o)) } }))
+  }
   // The game's item pictures, which nothing here can load: one that size for each.
   if (process.env.PICTURES) {
     const body = fs.readFileSync(process.env.PICTURES)

@@ -47,10 +47,12 @@ export default ({ game, how, say, where, gets }) => {
     if (isNew) { steps = true; told = false; if (how === 'types-early') gets(LINE) } else if (told) reload()
   }
   const toLevel = (n, quiet) => { set.by.level = n; if (how !== 'not-saved') write(); if (!quiet && (town || how === 'types-in-map')) reload() }
-  const steady = v => `Shows · ${v}`
-  const says = () => { const n = own ?? items[card] ?? 4; return n === 0 ? 'Hidden' : steady(['', 'Faint', 'Small', 'Clear', 'Big', 'Tink'][n]) }
+  const says = () => { const n = built ?? 4; return n === 0 ? 'Hidden' : ['', 'Small', 'Normal', 'Decent', 'Big', 'Tink'][n] }
+  // The step lit follows the filter as it was last built, a moment after the change; then the banner is there.
+  let built = null, lag = null
+  const build = () => { clearTimeout(lag); lag = setTimeout(() => { built = own ?? items[card] ?? 4; tell() }, 150) }
 
-  const edges = () => box
+  const tall = () => built !== null && built !== (items[card] ?? 4)
   function tell () {
     if (!up) return where({})
     const a = {}, w = {}
@@ -73,7 +75,7 @@ export default ({ game, how, say, where, gets }) => {
       w[`card: ${card}`] = [300, 300, 90, 20]; w[`card says: ${says() === 'Hidden' ? 'Hidden' : 'Shows'}`] = [300, 330, 90, 20]; w[`card keys: ${says() === 'Hidden' ? 'Hide' : says()}${own === null ? ', By price' : ''}`] = [300, 340, 90, 20]
       w[`card why: ${area < 60 && how !== 'one-level' ? 'The levelling rules show it: rare.' : 'Its score is 12.'}`] = [300, 350, 90, 20]
       for (const k of [0, 1, 2, 3, 4, 5, 9]) a[`key-${k}`] = [300 + k * 25, 400, 22, 22]
-      Object.assign(a, { undo: [300, 440, 40, 20], save: [360, 440, 40, 20], go: [420, 300, 40, 20], 'card-right': [300 + wide, 300, 6, 200] })
+      Object.assign(a, { undo: [300, 440, 40, 20], save: [360, 440, 40, 20], go: [420, 300, 40, 20], 'card-right': [300 + wide, tall() ? 270 : 300, 6, tall() ? 260 : 200] }); if (tall()) a['banner-save'] = [500, 280, 40, 16]
     }
     if (note && !app.front) { w[note.text] = [400, 700, 200, 16]; a['button undo'] = [620, 700, 40, 16] }
     where(a, w)
@@ -86,7 +88,7 @@ export default ({ game, how, say, where, gets }) => {
     if (card) {
       const k = [0, 1, 2, 3, 4, 5, 9].find(k => on(`key-${k}`, x, y))
       if (k !== undefined) key(k)
-      else if (on('undo', x, y)) own = back.pop() ?? null
+      else if (on('undo', x, y)) { own = back.pop() ?? null; build() }
       else if (on('save', x, y)) { if (own !== null) items[card] = own; own = null; save(); card = null; up = open } else if (on('go', x, y)) { card = null; open = true }
       return
     }
@@ -109,7 +111,7 @@ export default ({ game, how, say, where, gets }) => {
     else if (y < box[1] + 40 && x < box[0] + 700) { if (last && Date.now() - last < 400) { small = !small; last = null } else last = Date.now() }
   }
   const keepBox = () => { if (how !== 'forgets') fs.writeFileSync(placeFile, JSON.stringify(box)) }
-  function key (k) { if (how === 'keys-leak') gets(String(k)); if (how === 'dead-keys') return; back.push(own); own = k === 9 ? (delete items[card], null) : k }
+  function key (k) { if (how === 'keys-leak') gets(String(k)); if (how === 'dead-keys') return; back.push(own); own = k === 9 ? (delete items[card], null) : k; build() }
   function dragged (x, y, dx, dy) {
     if (card && on('card-right', x, y)) { wide += how === 'narrow' ? 0 : dx; return }
     if (!open || small) return
@@ -132,7 +134,7 @@ export default ({ game, how, say, where, gets }) => {
       if (what === 'key') {
         if (rest === 'Alt+Shift+F') { open = up = true; app.front = false; if (how === 'key-leaks') gets('F') }
         if (rest === 'Alt+F') {
-          if (card) { if (how !== 'silent') say('Click into the game first, hover the item, then press Alt + F.') } else { card = item.split(/\r?\n/)[2]; up = true; app.front = false; own = null; back = [] }
+          if (card) { if (how !== 'silent') say('Click into the game first, hover the item, then press Alt + F.') } else { card = item.split(/\r?\n/)[2]; up = true; app.front = false; own = null; built = items[card] ?? 4; back = [] }
         }
         if (rest === 'Shift+Space') { app.front = !app.front; up = !app.front }
         if (rest === 'Escape') { card = null; menu = null; up = false; app.front = true }

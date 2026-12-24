@@ -81,7 +81,7 @@ impl Run {
     fn settle(&mut self) {
         for _ in 0..20_000 {
             self.cx.run_until_parked();
-            if self.filter.read_with(&self.cx, |f, _| f.error.is_some() || f.built.is_some() && !f.building && !f.saving) { return }
+            if self.filter.read_with(&self.cx, |f, _| f.error.is_some() || f.was_built() && !f.building && !f.saving) { return }
             std::thread::sleep(Duration::from_millis(1));
         }
         panic!("never settled");
@@ -789,4 +789,45 @@ fn a_save_survives_a_change_of_games(cx: &mut TestAppContext) {
         let filter = r.filter.clone();
         r.cx.update(|cx| { leaving.let_go(filter, cx); assert!(!leaving.has(game, cx)) });
     }
+}
+
+/// Nothing shows the filter: its build is let go, and all that was known of it still is. What shows it has it again.
+#[gpui::test]
+fn it_is_let_go_when_nothing_shows_it(cx: &mut TestAppContext) {
+    both(cx, true, |mut r, [town, low, ..]| {
+        r.act(|f, cx| f.save(cx));
+        let first = r.file();
+        let held = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.built.is_some());
+        let known = |r: &Run| (ids(r), r.filter.read_with(&r.cx, |f, _| (f.waiting(), f.homeless(), f.by_hand(), f.stamp(), f.dirty(), f.game_failed())));
+        let up = r.act(|f, cx| f.show(cx));
+        r.wait(65);
+        assert!(held(&r));
+        let was = known(&r);
+        drop(up);
+        r.wait(25);
+        assert!(!held(&r));
+        assert_eq!(known(&r), was);
+        // The same one again for what shows it.
+        let up = r.act(|f, cx| f.show(cx));
+        assert!(held(&r));
+        assert_eq!(known(&r).0, was.0);
+        drop(up);
+        r.wait(25);
+        // A key's step and a save write a whole file, with no build held.
+        assert!(!held(&r));
+        r.go(town);
+        r.act(|f, cx| { f.step(1, cx); });
+        r.wait(1);
+        let second = r.file();
+        assert!(second.len() > 1000 && second != first);
+        r.wait(25);
+        assert!(!held(&r));
+        r.go(low);
+        r.act(|f, cx| f.edit(cx, |c| c.level = 1));
+        r.wait(25);
+        assert!(!held(&r));
+        r.act(|f, cx| f.save(cx));
+        r.wait(1);
+        assert_eq!(r.file(), first);
+    });
 }

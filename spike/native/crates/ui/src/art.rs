@@ -4,7 +4,7 @@ use gpui::{App, Bounds, Corners, Pixels, RenderImage, SharedString, Window, boun
 use image::Frame;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, LazyLock, Mutex, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
 
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 static LOADED: LazyLock<Mutex<HashMap<String, Option<Arc<RenderImage>>>>> = LazyLock::new(Default::default);
@@ -49,7 +49,22 @@ impl gpui::Asset for Web {
     type Source = SharedString;
     type Output = Option<Arc<RenderImage>>;
     fn load(url: SharedString, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
-        async move { decode(&FETCH.get()?(&url)?) }
+        async move {
+            let made = decode(&FETCH.get()?(&url)?)?;
+            HAD.lock().unwrap().push((url, Arc::downgrade(&made)));
+            Some(made)
+        }
+    }
+}
+/// The item pictures in memory, to let go of.
+static HAD: Mutex<Vec<(SharedString, Weak<RenderImage>)>> = Mutex::new(vec![]);
+/// Nothing is open: item pictures go. One that is drawn again is read again, from the disk's cache.
+pub fn let_go(cx: &mut App) {
+    let had = std::mem::take(&mut *HAD.lock().unwrap());
+    for (url, picture) in had {
+        let picture = picture.upgrade();
+        cx.remove_asset::<Web>(&url);
+        if let Some(p) = picture { cx.drop_image(p, None) }
     }
 }
 /// An item's picture by its address; `None` until it's in, then the view is drawn again.

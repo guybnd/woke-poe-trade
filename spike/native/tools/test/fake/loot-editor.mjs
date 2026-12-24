@@ -38,7 +38,7 @@ export default ({ game, how, say, where, gets }) => {
   let a = {}
   const on = (n, x, y) => { const b = a[n]; return !!b && x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3] }
   function tell () {
-    where({ grip: [5, 5, 20, 20], 'icon loot-filter': [40, 1000, 40, 40], ...(hover ? { 'card loot-filter': [40, 850, 300, 140] } : {}) }, {}, 'dock')
+    where({ 'icon loot-filter': [40, 1000, 40, 40], ...(hover ? { 'card loot-filter': [40, 850, 300, 140] } : {}) }, {}, 'dock')
     a = {}
     const w = {}, [x, y] = BOX
     if (!up) return where({ })
@@ -51,8 +51,9 @@ export default ({ game, how, say, where, gets }) => {
       else if (days >= 3 && how !== 'no-old') { notes.push(`Your filter's prices are ${days} days old. Rebuild it with today's prices?`); a.rebuild = [120, 950, 60, 20] }
       if (how !== 'no-note') notes.forEach((n, i) => { w[n] = [50, 880 + i * 20, 200, 16] })
     }
+    a.grip = [5, 5, 20, 20]
     if (open) {
-      Object.assign(a, { 'loot-filter': BOX, ladder: [x + 20, y + 40, 210, 20], close: [x + 970, y + 5, 20, 20], how: [x + 900, y + 5, 20, 20], profile: [x + 800, y + 5, 80, 20], find: [x + 300, y + 40, 200, 20], History: [x + 600, y + 40, 60, 20], Gear: [x + 520, y + 40, 60, 20], save: [x + 900, y + 770, 60, 20] })
+      Object.assign(a, { 'loot-filter': BOX,  close: [x + 970, y + 5, 20, 20], how: [x + 900, y + 5, 20, 20], profile: [x + 800, y + 5, 80, 20], find: [x + 300, y + 40, 200, 20], History: [x + 600, y + 40, 60, 20], Gear: [x + 520, y + 40, 60, 20], save: [x + 900, y + 770, 60, 20] })
       if (h.at) a.undo = [x + 600, y + 770, 60, 20]
       if (dirty) a.changes = [x + 20, y + 770, 60, 20]
       if (dirty && saved) a.discard = [x + 700, y + 770, 60, 20]
@@ -62,7 +63,9 @@ export default ({ game, how, say, where, gets }) => {
         a['gear-rail'] = [x + 10, y + 70, 100, 300]; a['Base ranks'] = [x + 15, y + 80, 90, 20]
         if (page === 'Base ranks') { a.ranks = [x + 120, y + 70, 700, 500]; if (build && !c.presets.ranks) a['off-build'] = [x + 700, y + 80, 100, 20] }
       }
+      if (tab !== 'Loot') a['Your rules'] = [x + 680, y + 40, 60, 20]
       if (tab === 'Loot') {
+        a.ladder = [x + 20, y + 40, 210, 20]
         a.rail = [x + 10, y + 70, 100, 600]; ['Your rules', 'Always on', 'Currency', 'Gold'].forEach((n, i) => { a[n] = [x + 15, y + 80 + i * 30, 90, 20] })
         if (page === 'Gold') a['gold-steps'] = [x + 120, y + 70, 200, 20]
         if (page === 'Your rules') {
@@ -128,6 +131,7 @@ export default ({ game, how, say, where, gets }) => {
     if (on('save', x, y)) { save(); return }
     if (on('History', x, y)) { tab = 'History'; return }
     if (on('redo', x, y)) { redo(); return }
+    if (tab !== 'Loot' && on('Your rules', x, y)) { tab = 'Loot'; return }
     if (on('Gear', x, y)) { tab = 'Gear'; return }
     if (on('Base ranks', x, y)) { page = 'Base ranks'; return }
     if (on('off-build', x, y)) { if (how !== 'dead-build') c.presets.ranks = { 'Rusted Sword': 'never' }; did(); return }
@@ -170,7 +174,7 @@ export default ({ game, how, say, where, gets }) => {
       if (what === 'back') { page = how === 'no-back' ? page : from.pop() ?? page; card = null }
       if (what === 'drag' && on('track', n[0], n[1])) { c.presets.currency.items[ORB] = { mult: 1 + (n[2] - n[0]) / 200 }; did() }
       if (what === 'key') {
-        if (rest === 'Alt+Shift+F') { open = up = true; app.front = false } else if (rest === 'Shift+Space') { app.front = !app.front; up = !app.front; if (!up) hover = false } else if (rest === 'Escape') { if (focus === 'find') focus = null; else if (menu) menu = null; else { up = false; app.front = true } } else if (open && up) key(rest)
+        if (rest === 'Alt+Shift+F') { open = up = true; app.front = false } else if (rest === 'Shift+Space') { app.front = !app.front; up = !app.front; if (!up) hover = false } else if (rest === 'Escape') { if (menu) menu = null; else { up = false; hover = false; focus = null; app.front = true } } else if (open && up) key(rest)
       }
       tell()
     },

@@ -77,7 +77,7 @@ The bar there is 246 and 280, so 15 MB must go after use. PoE 1's bar is 234 and
 
 ### And a minute after the last tool closed
 
-- A new page takes the old one's place, in a browser of its own, once the old one holds 25 MB more than at its start (`weigh` in `crates/app/src/tools.rs`), with the overlay shut. Not while a live search runs, a text is half typed, or something is being saved (`crates/pages/src/holds.js`). Off until its proof is in: `WOKE_FRESH=1` turns it on, 0 off. The log says "tools: a new page takes this one's place", or what the page still holds.
+- A new page takes the old one's place, in a browser of its own, once the old one holds 25 MB more than at its start (`weigh` in `crates/app/src/tools.rs`), with the overlay shut. Not while a live search runs, a text is half typed, or something is being saved (`crates/pages/src/holds.js`). `WOKE_FRESH=0` turns it off. On the laptop, PoE 1, 2.5 minutes after closing: 310 MB, not 428; today's app holds 350. The log says "tools: a new page takes this one's place", or what the page still holds.
 
 ### And 30 s after it
 
@@ -92,13 +92,16 @@ Each run as in section 1, in both games:
 
 1. `WOKE_MEMORY=5` writes the memory line into the log every 5 s, and one "memory at …" line after each step of the start: what a step costs is the difference from the line before it. Beside the "tools:" lines it shows which window takes what, and what comes back.
 2. A build that says who holds the memory in the app itself: `cargo build -p woke-app --features heap` (not `--release`: it needs the symbols). Each "memory" line then names a file `heap-….txt` in the app's own folder: the largest holders with the calls that led to them. "in Rust's hands" in the line against "heaps" is what belongs to the driver, fonts and the browser's part.
-3. `WOKE_ONE_DRIVER_THREAD=1` starts the graphics driver without its own threads: does the app start lower, and does a price check stay as fast?
-4. Fewer browser processes: `set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --in-process-gpu --enable-features=NetworkServiceInProcess2`. The graphics and network parts (24 and 12 MB) then live in the browser's own process. On Linux, with our page, the whole browser goes from 151 to 141 MB after launch and from 204 to 192 after tools. Watch: does the memory line show both gone, does everything still open and draw, does the sign-in page load, is the first tool as fast? If one of the two spoils something, try the other alone.
+3. The graphics driver now starts without its own threads. `WOKE_ONE_DRIVER_THREAD=0` gives them back: is a price check any faster with them?
+4. The graphics and network parts live in the browser's own process now (`NO_CARD` in `crates/web/src/loader.rs`): on the laptop, PoE 1, 218 MB after launch, not 238, and 423 with Map mods open, not 446. `set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer` gives them back their own. Watch with them in one: a site inside a tool, the sign-in, a site that fails to load.
+   A site inside a tool ends a minute after its tool closed (10 when it was clicked on, 5 while the tool stays open with the overlay away), and opens again at the same address and place (`is_over` in `crates/pages/src/sites.rs`).
 5. The page itself, a minute after the last window closed:
 
 ```
-set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --remote-debugging-port=9333
-node perf/live-memory.mjs collect save=poe2.json      (in testing; without collect first)
+set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --in-process-gpu --enable-features=NetworkServiceInProcess2 --disable-breakpad --remote-debugging-port=9333
+node perf/live-memory.mjs steps                        (in testing; what collecting and a memory shortage give back)
+node perf/live-memory.mjs collect save=poe2.json
+node perf/heap-holders.mjs > holders-poe2.txt          (what the page's scripts hold, by name; no text of the player's in it)
 ```
 
 It lists every browser process with its largest parts: `cc` and `skia` are drawn pictures, `v8` the scripts, `malloc` and `partition_alloc` the page itself, `web_cache` loaded pictures.

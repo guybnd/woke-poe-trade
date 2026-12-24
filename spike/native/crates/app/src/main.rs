@@ -39,6 +39,7 @@ mod tray;
 mod typed;
 mod updates;
 mod verdict;
+mod wakes;
 mod web;
 
 fn main() {
@@ -71,6 +72,7 @@ fn main() {
     faults::keep_log();
     memory::step("the program's own start");
     memory::follow();
+    wakes::follow();
     web::end_left();
     #[cfg(feature = "test-build")]
     made_up::without_window();

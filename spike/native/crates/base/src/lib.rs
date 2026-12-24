@@ -4,5 +4,9 @@ pub mod file;
 pub mod links;
 pub mod node;
 pub mod num;
+pub mod pulse;
 pub mod text;
 pub mod time;
+/// The same file as GPUI's, for the crates that know nothing of it.
+#[path = "../../../vendor/gpui/src/wakes.rs"]
+pub mod wakes;

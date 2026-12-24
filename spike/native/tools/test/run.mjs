@@ -29,10 +29,11 @@ import lootEditor from './parts/loot-editor.mjs'
 import log from './parts/log.mjs'
 import playKeys from './parts/play-keys.mjs'
 import screenshots from './parts/screenshots.mjs'
+import idleCost from './parts/idle-cost.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots]
+export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...lootEditor, ...log, ...playKeys, ...reads, ...screenshots, ...idleCost]
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {

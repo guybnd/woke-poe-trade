@@ -1,13 +1,15 @@
-//! One game's items, stats and wording. The ndjson files stay as text; a small
+//! One game's items, stats and wording. The ndjson files stay on the disk; a small
 //! table of hashes finds a line, and only that line is parsed, when asked for.
 
 pub mod client_strings;
 #[rustfmt::skip] // generated
 mod client_strings_gen;
+mod file;
 mod index;
 mod types;
 
 pub use client_strings_gen::ClientStrings;
+pub use file::{FileText, Records};
 pub use types::*;
 
 use index::Index;
@@ -54,10 +56,10 @@ pub struct GameData {
     pub game: Game,
     pub strings: &'static ClientStrings,
     pub(crate) modifier_line: Regex,
-    items: Box<str>,
+    items: FileText,
     items_by_name: Index,
     items_by_ref: Index,
-    stats: Box<str>,
+    stats: FileText,
     stats_by_ref: Index,
     stats_by_match: Index,
     /// images/poe2-art/files.json as it is: the pictures the app ships.
@@ -74,14 +76,18 @@ impl GameData {
             let path = public.join(path);
             fs::read_to_string(&path).map_err(|e| DataError::Read(path, e))
         };
+        let open = |path: &str| {
+            let path = public.join(path);
+            FileText::open(&path).map_err(|e| DataError::Read(path, e))
+        };
         let dir = match game {
             Game::Poe1 => "data/en",
             Game::Poe2 => "data/poe2/en",
         };
-        let mut data = GameData::from_text(
+        let mut data = GameData::of(
             game,
-            read(&format!("{dir}/items.ndjson"))?,
-            read(&format!("{dir}/stats.ndjson"))?,
+            open(&format!("{dir}/items.ndjson"))?,
+            open(&format!("{dir}/stats.ndjson"))?,
         )?;
         match game {
             // PoE 2 names can be the same as PoE 1's, so PoE 2 has no drop groups.
@@ -95,6 +101,9 @@ impl GameData {
 
     /// From the two files' text, as the app gets them when it downloads newer data.
     pub fn from_text(game: Game, items: String, stats: String) -> Result<GameData, DataError> {
+        GameData::of(game, items.into(), stats.into())
+    }
+    fn of(game: Game, items: FileText, stats: FileText) -> Result<GameData, DataError> {
         let strings = match game {
             Game::Poe1 => &client_strings_gen::POE1,
             Game::Poe2 => &client_strings_gen::POE2,
@@ -106,10 +115,10 @@ impl GameData {
             strings,
             modifier_line: Regex::new(strings.modifier_line.source().unwrap_or_default())
                 .map_err(DataError::Pattern)?,
-            items: items.into(),
+            items,
             items_by_name,
             items_by_ref,
-            stats: stats.into(),
+            stats,
             stats_by_ref,
             stats_by_match,
             local_art: Box::default(),

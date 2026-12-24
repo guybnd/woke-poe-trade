@@ -88,6 +88,8 @@ const FINDS: Duration = Duration::from_secs(2);
 const FADE: Duration = Duration::from_millis(50);
 /// The fade starts partly there: a first picture nobody can see is a frame lost.
 const SEEN: f32 = 0.35;
+/// A minute after everything is closed the app is small again.
+const UNUSED: Duration = Duration::from_secs(50);
 /// `WOKE_FADE` sets another length in ms, 0 for none, to measure with.
 /// What the browsers get to end by themselves when the app does. With 3 s for what is
 /// written first and a second each for three that have to be ended, it stays within what setup and the starter wait.
@@ -312,6 +314,8 @@ pub struct Overlay {
     loot_place: Option<Position>,
     /// Its window closed: its pages go in a while, unless it opens again.
     loot_rest: Option<Task<()>>,
+    /// Runs since the last window closed: then unused memory goes back.
+    unused: Option<Task<()>>,
     /// Cluster jewels' prices, only the filter's.
     clusters: Option<Clusters>,
     /// The filter that window, the item card and the price check's chip read.
@@ -586,6 +590,7 @@ impl Overlay {
             DockEvent::Close { kind, .. } => if kind == "woke-loot-filter" { self.shut_loot(cx) },
             DockEvent::Settings(kind) => self.open_settings(kind, cx),
             DockEvent::Search(text) => self.search_for(text, cx),
+            DockEvent::Near(kind) => if kind == "woke-loot-filter" { self.filter_from_play("near", "", window, cx) },
             DockEvent::Peek { id, kind } => self.next_time(*id, kind, cx),
             DockEvent::Page(what) => self.to_page(what, cx),
             DockEvent::Paste(text) => {
@@ -663,7 +668,11 @@ impl Overlay {
             // The page's answer came through here.
             let shut = this.update(cx, |this, cx| {
                 this.save_settings();
+                // However long a slow disk takes. Only one that refuses is given up on.
                 this.host.setup.store_flushed();
+                if this.host.setup.last_try(Duration::from_secs(1)) == woke_setup::End::Lost {
+                    crate::tray::say("Your last settings weren't saved", "The settings file couldn't be written. Look whether the disk is full.");
+                }
                 crate::tray::end();
                 // Its window's end is no fault now, and nobody waits to hear of it.
                 this.tools.update(cx, |t, _| t.shut());
@@ -777,7 +786,7 @@ impl Overlay {
                 self.dock.update(cx, |d, cx| d.page_looks(&icons["look"], cx));
                 self.play.icons.update(cx, |p, cx| p.from_page(icons.clone(), cx));
             }
-            ToolsEvent::Quiet => self.give_back(),
+            ToolsEvent::Quiet => self.give_back(cx),
             ToolsEvent::Log(line) => self.say(line.clone()),
         }
         self.playing(cx);
@@ -801,9 +810,11 @@ impl Overlay {
         self.say_holding();
     }
     /// Nothing was open for a while: memory nobody uses goes back to Windows.
-    fn give_back(&self) {
+    fn give_back(&mut self, cx: &mut Context<Self>) {
         if self.open.is_some() || self.active { return }
         let start = Instant::now();
+        // What shows while you play keeps its pictures.
+        if !self.drawn_in_play() { woke_ui::art::let_go(cx) }
         crate::memory::let_go();
         self.say(format!("memory: spare parts given back in {:.1} ms", ms(start.elapsed())));
     }
@@ -857,7 +868,7 @@ impl Overlay {
                 return
             }
             let warm = this.update(cx, |this, cx| match books {
-                Ok(b) => { this.say(format!("data: read in {took:.1} ms")); crate::memory::step("item data"); this.use_books(b, cx); this.price_dock(cx); this.warm(game, cx) }
+                Ok(b) => { this.say(format!("data: read in {took:.1} ms")); crate::memory::step("item data"); this.use_books(b, cx); this.price_dock(cx); let warm = this.warm(game, cx); crate::memory::step("the first check made"); warm }
                 Err(e) => { this.say(format!("data: {e}")); false }
             });
             if !warm.unwrap_or(false) {
@@ -876,7 +887,7 @@ impl Overlay {
                 cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(Duration::from_secs(40)).await;
                     // What reading the item data and starting up left behind.
-                    let _ = this.update(cx, |this, _| this.give_back());
+                    let _ = this.update(cx, |this, cx| this.give_back(cx));
                     cx.background_executor().timer(Duration::from_secs(20)).await;
                     let memory = cx.background_spawn(async { crate::memory::line() }).await;
                     let _ = this.update(cx, |this, _| this.say(format!("memory a minute after launch: {memory}")));
@@ -1187,7 +1198,8 @@ impl Overlay {
         // Asked for on purpose: a title bar alone isn't what was asked for.
         self.small_loot(false, cx);
         self.loot_rest = None;
-        self.loot_up = Some(LootWindow { editor, front: true, opened, next_time: None, small: None, _events });
+        let _showing = self.filter(cx).update(cx, |f, cx| f.show(cx));
+        self.loot_up = Some(LootWindow { editor, front: true, opened, next_time: None, small: None, _showing, _events });
         self.loot_told(cx);
         platform::send(Cmd::OpenOverlay);
         cx.notify();
@@ -1710,6 +1722,10 @@ impl Overlay {
         platform::send(Cmd::StopTrack);
         // The dock stays while the overlay has the keyboard.
         self.on_screen();
+        self.unused = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(UNUSED).await;
+            let _ = this.update(cx, |this, cx| this.give_back(cx));
+        }));
         cx.notify();
     }
     /// Closed by the player: the game gets the keyboard back.
@@ -2043,6 +2059,7 @@ pub fn run(args: &[String]) {
                 loot_up: None,
                 loot_place: loot_window::saved_place(),
                 loot_rest: None,
+                unused: None,
                 clusters: None,
                 filter: None,
                 areas: vec![],
@@ -2081,7 +2098,8 @@ pub fn run(args: &[String]) {
             crate::memory::step("the overlay's window");
             platform::calm(handle);
             platform::send(Cmd::Overlay(handle));
-            let _ = win.update(cx, |this, _, cx| this.apply_settings(cx));
+            let _ = win.update(cx, |this, w, cx| { this.apply_settings(cx); w.on_next_frame(|_, _| crate::memory::step("the overlay's first frame")) });
+            crate::memory::step("the settings");
             crate::performance::mark("hotkeys ready");
             drop(starting);
             // One that runs is found well before this.

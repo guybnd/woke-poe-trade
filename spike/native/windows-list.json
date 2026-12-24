@@ -905,7 +905,7 @@
    "proof": "Pictures of the dock icon's note: the change that waits, and its button does what it says.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -937,7 +937,7 @@
    "proof": "Picture: the warning on the dock's filter icon and in the editor.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1015,7 +1015,7 @@
    "proof": "The filter is in the made-up `My Games` folder, whole. What lay there before is in `<kept>/filters-before/poe1|poe2/`, the same to the byte, and still is after a second save; the clock in the editor's foot puts it back.",
    "needs": "a build with 95f0f447d; a build with 053603b70",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1063,7 +1063,7 @@
    "proof": "The next save goes there; `config.json` has it.",
    "needs": "a build with 95f0f447d; a build with 053603b70",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1079,7 +1079,7 @@
    "proof": "The missing sounds are beside the filter; the file that was there is unchanged.",
    "needs": "a build with 95f0f447d; a build with 053603b70",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1191,7 +1191,7 @@
    "proof": "The window shows (picture), Next and Done work, `woke-app.json` has `wizardShown`, and the overlay starts by itself after.",
    "needs": "a build with 95f0f447d",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1621,7 +1621,7 @@
    "proof": "`js`: the box is there and takes typing; Escape gives the keyboard back to the game. Don't send the report.",
    "needs": "a build with 95f0f447d",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2084,7 +2084,7 @@
    "proof": "Log `data: version <new>` with nothing open, and an item only it has can be checked; the damaged one gives `new data: …` and the old one stays.",
    "needs": "a build with 95f0f447d; a made-up answer for the data's address: `net/src/saved.rs` looks under `http/<host>/<path>`",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2402,7 +2402,7 @@
    "proof": "Search has all four letters; three price checks; the note is at the foot and the check stays.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2498,7 +2498,7 @@
    "proof": "Pictures before and after the restart are the same; `config.json` has it.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2750,7 +2750,7 @@
    "proof": "Picture: the whole name.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2904,7 +2904,7 @@
    "proof": "The icon is in `dock where` again; Settings opens on Icon row; Escape shuts only the menu.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -3139,7 +3139,7 @@
    "proof": "The Undo happens; the pin's level moves by 5; the log says the scan stopped; two hints.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {

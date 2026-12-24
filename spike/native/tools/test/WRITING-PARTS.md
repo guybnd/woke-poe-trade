@@ -62,7 +62,7 @@ something there? Ask the thread "Finish the native game actions" and it's added 
 | `keys: ['price-check.hotkeyLocked=Ctrl + Alt + D']` | hotkeys for this start only. With one, **settings aren't saved**: to test saving, set them in `change` |
 | `takes: ['Ctrl+Alt+J']` | hotkeys another program has before the app starts |
 | `flags` | more of the app's own arguments |
-| `saved: true` | answers from `testing/fixtures` in place of the internet: prices, 40 listings a search. Without it the app is `--offline` |
+| `saved: true` | answers from `testing/fixtures` in place of the internet: prices, 40 listings a search. Without it the app is `--offline`. A start whose `env` takes `WOKE_NO_SEARCH` off, so that a check searches by itself, is refused unless it has these answers or `--offline`, with `--live` too |
 | `saved: (web, game) => {}` | a copy of those answers in `web`, to change, under the names of `testing/fixtures`: prices are `native/overviews.json` (PoE 1) and `poe2-ninja/<type>.json`, their history `ninja-history/`, PoE 2's trade answers `poe2-trade2/`, all else `http/<host>/<path>.json`. An address without a file answers 404 |
 | `before: kept => {}` | files the app should find, in its own folder `kept` or under the made-up user's, `kept/user` |
 

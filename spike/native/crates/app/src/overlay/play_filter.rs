@@ -25,11 +25,14 @@ impl Overlay {
             if now != last { last = now; this.play.icons.update(cx, |p, cx| p.tell("loot-filter", "state", &last, cx)) }
             this.loot_rules(&f, cx);
         }));
+        cx.subscribe(filter, |this, _, e: &woke_filter_ui::FilterEvent, cx| if matches!(e, woke_filter_ui::FilterEvent::Rested) { this.give_back(cx) }).detach();
         let now = state(filter.read(cx));
         self.play.icons.update(cx, |p, cx| p.tell("loot-filter", "state", &now, cx));
     }
     pub(super) fn filter_from_play(&mut self, what: &str, arg: &str, window: &mut Window, cx: &mut Context<Self>) {
         match what {
+            // The mouse is on its icon: one that was let go is there again by the time it's clicked.
+            "near" => { if let Some(f) = &self.filter { drop(f.update(cx, |f, cx| f.show(cx))) } return }
             "step" => return self.filter_key(if arg == "1" { "stricter" } else { "looser" }, window, cx),
             "open" => { self.open_loot_at(None, window, cx); return self.filter_tab(arg, cx) }
             // The icon opens the window itself.

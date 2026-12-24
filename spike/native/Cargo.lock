@@ -7404,6 +7404,7 @@ version = "0.0.0"
 dependencies = [
  "flate2",
  "memchr",
+ "memmap2",
  "regex",
  "serde",
  "serde_json",
@@ -7735,6 +7736,7 @@ version = "0.0.0"
 dependencies = [
  "webview2-com",
  "windows 0.62.2",
+ "woke-base",
  "woke-made-up",
  "woke-net",
 ]

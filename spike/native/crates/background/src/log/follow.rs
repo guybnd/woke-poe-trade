@@ -2,10 +2,14 @@
 //! main/src/host-files/GameLogWatcher.ts.
 //!
 //! Today's app asks for the file's times every 450 ms. This looks at the size
-//! of the file it holds open, a call of a few millionths of a second, ten times
-//! a second: Windows doesn't tell a program about writes to a file the writer
-//! keeps open, so there is nothing to wait on. Whether another file has taken
-//! the name is looked at every fourth time. With no log wanted the thread sleeps.
+//! of the file it holds open, a call of a few millionths of a second: Windows
+//! doesn't tell a program about writes to a file the writer keeps open, so
+//! there is nothing to wait on. It looks every 220 ms, together with the look at
+//! who is in front (`woke_base::pulse`), and twice as often for some seconds
+//! after a line came or while a chat line of ours is on its way; once a second
+//! while no game runs. The log's own thread sleeps until there is something to
+//! read, or it's time to see whether another file has taken the name: that opens
+//! it, which costs far more.
 use super::find::{find_logs, running_game_log};
 use super::tail::lines_of;
 use crate::Events;
@@ -13,14 +17,23 @@ use crate::game::Game;
 use memchr::memrchr;
 use serde_json::json;
 use std::fs::File;
-use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use woke_base::pulse;
 
-const LOOK: Duration = Duration::from_millis(100);
-const NAME_EVERY: u32 = 4;
+const LOOK: Duration = Duration::from_millis(220);
+const SOON: Duration = Duration::from_millis(110);
+const NO_GAME: Duration = Duration::from_secs(1);
+/// How long it looks more often.
+const SOON_FOR: Duration = Duration::from_secs(5);
+/// Whether another file has the name, and whether one that wasn't there has come.
+const NAME_EVERY: Duration = Duration::from_secs(2);
+const WAIT_EVERY: Duration = Duration::from_millis(400);
+/// What the look is called.
+const NAME: &str = "log look";
 const CHUNK: usize = 64 * 1024;
 
 /// A log the game just started is tiny. A big "new" file is the old one seen
@@ -85,6 +98,52 @@ fn open(path: &str) -> std::io::Result<(File, Info)> {
     Ok((f, i))
 }
 
+/// No game runs: only the app says so.
+static NO_GAME_RUNS: AtomicBool = AtomicBool::new(false);
+/// Until when it looks more often.
+static SOON_UNTIL: Mutex<Option<Instant>> = Mutex::new(None);
+fn soon_until() -> std::sync::MutexGuard<'static, Option<Instant>> { SOON_UNTIL.lock().unwrap_or_else(|e| e.into_inner()) }
+/// Whether a game runs. Until this is called, one may.
+pub fn game_runs(on: bool) {
+    NO_GAME_RUNS.store(!on, SeqCst);
+    if on { pulse::again(NAME) }
+}
+/// Something of ours is on its way to the game, whose log will tell.
+pub fn soon() {
+    *soon_until() = Some(Instant::now() + SOON_FOR);
+    pulse::again(NAME);
+}
+fn wait(now: Instant) -> Duration {
+    if soon_until().is_some_and(|t| now < t) { SOON } else if NO_GAME_RUNS.load(SeqCst) { NO_GAME } else { LOOK }
+}
+
+/// What the look goes by.
+#[derive(Default)]
+struct Watch {
+    /// A log is wanted.
+    on: bool,
+    /// None: it isn't there.
+    file: Option<Arc<File>>,
+    size: u64,
+    /// When the name was looked at last.
+    named: Option<Instant>,
+}
+impl Watch {
+    /// What the log's thread is to do, if anything. `told`: it hasn't begun with the last yet, and
+    /// begins by looking anew.
+    fn see(&mut self, now: Instant, told: &AtomicBool) -> Option<Ask> {
+        let every = if self.file.is_some() { NAME_EVERY } else { WAIT_EVERY };
+        let name = self.named.is_none_or(|t| now.saturating_duration_since(t) >= every);
+        let size = self.file.as_deref().map(|f| info(f).ok().filter(|i| !i.deleted).map(|i| i.size));
+        let changed = size.is_some_and(|s| s != Some(self.size));
+        if !(name || changed) || told.swap(true, SeqCst) { return None }
+        if let Some(Some(size)) = size { self.size = size }
+        if name { self.named = Some(now) }
+        if changed { *soon_until() = Some(now + SOON_FOR) }
+        Some(Ask::Look { name })
+    }
+}
+
 type Listener = Box<dyn Fn(&[String]) + Send>;
 
 struct Shared {
@@ -95,6 +154,9 @@ struct Shared {
     /// Counts what was asked for, so a slow search notices it is out of date.
     asked: AtomicU64,
     lines: Mutex<Option<Listener>>,
+    watch: Mutex<Watch>,
+    /// An `Ask::Look` waits for the thread.
+    told: AtomicBool,
 }
 
 enum Ask {
@@ -102,18 +164,21 @@ enum Ask {
     Follow(String, u64),
     Stop,
     GameStarted,
+    /// `name`: also whether another file has it.
+    Look { name: bool },
     Quit,
 }
+struct Runs { tell: Sender<Ask>, thread: JoinHandle<()>, look: pulse::Look }
 
 pub struct Follower {
     shared: Arc<Shared>,
-    thread: Mutex<Option<(Sender<Ask>, JoinHandle<()>)>>,
+    thread: Mutex<Option<Runs>>,
 }
 
 impl Follower {
     /// Starts nothing yet.
     pub fn new(game: Game, events: Arc<dyn Events>) -> Self {
-        let shared = Shared { game, events, path: Mutex::default(), asked: AtomicU64::new(0), lines: Mutex::default() };
+        let shared = Shared { game, events, path: Mutex::default(), asked: AtomicU64::new(0), lines: Mutex::default(), watch: Mutex::default(), told: AtomicBool::new(false) };
         Follower { shared: Arc::new(shared), thread: Mutex::default() }
     }
 
@@ -131,13 +196,22 @@ impl Follower {
     pub fn follow(&self, path: &str) {
         let mut thread = self.thread.lock().unwrap();
         let n = self.shared.asked.fetch_add(1, SeqCst) + 1;
-        let (tell, _) = thread.get_or_insert_with(|| {
+        let runs = thread.get_or_insert_with(|| {
             let (tell, asked) = channel();
             let shared = self.shared.clone();
             let run = move || Run { shared, wanted: None, running: false, at: None, buf: vec![0; CHUNK] }.run(&asked);
-            (tell, std::thread::Builder::new().name("game log".into()).spawn(run).expect("a thread"))
+            let thread = std::thread::Builder::new().name("game log".into()).spawn(run).expect("a thread");
+            let (shared, to) = (self.shared.clone(), tell.clone());
+            let look = pulse::look(NAME, move || {
+                let mut watch = shared.watch.lock().unwrap_or_else(|e| e.into_inner());
+                if !watch.on { return None }
+                let now = Instant::now();
+                if let Some(ask) = watch.see(now, &shared.told) { let _ = to.send(ask); }
+                Some(wait(now))
+            });
+            Runs { tell, thread, look }
         });
-        let _ = tell.send(Ask::Follow(path.to_string(), n));
+        let _ = runs.tell.send(Ask::Follow(path.to_string(), n));
     }
 
     pub fn stop(&self) {
@@ -151,8 +225,8 @@ impl Follower {
     }
 
     fn tell(&self, ask: Ask) {
-        if let Some((tell, _)) = &*self.thread.lock().unwrap() {
-            let _ = tell.send(ask);
+        if let Some(runs) = &*self.thread.lock().unwrap() {
+            let _ = runs.tell.send(ask);
         }
     }
 
@@ -164,7 +238,8 @@ impl Follower {
 impl Drop for Follower {
     fn drop(&mut self) {
         self.shared.asked.fetch_add(1, SeqCst);
-        if let Some((tell, thread)) = self.thread.lock().unwrap().take() {
+        if let Some(Runs { tell, thread, look }) = self.thread.lock().unwrap().take() {
+            drop(look);
             let _ = tell.send(Ask::Quit);
             // Dropped from its own listener, it can't wait for itself.
             if thread.thread().id() != std::thread::current().id() {
@@ -177,10 +252,9 @@ impl Drop for Follower {
 struct At {
     path: String,
     /// None: not there, or deleted, and waited for.
-    file: Option<File>,
+    file: Option<Arc<File>>,
     /// The file's id and how far it is read. None: never read.
     read: Option<(u64, u64)>,
-    looks: u32,
 }
 
 struct Run {
@@ -195,16 +269,19 @@ struct Run {
 impl Run {
     fn run(mut self, asked: &Receiver<Ask>) {
         loop {
-            let ask = if self.at.is_some() { asked.recv_timeout(LOOK) } else { asked.recv().map_err(|_| RecvTimeoutError::Disconnected) };
-            match ask {
+            match asked.recv() {
                 Ok(Ask::Follow(path, n)) => self.follow(path, n),
                 Ok(Ask::Stop) => {
                     self.wanted = None;
                     self.close();
                 }
                 Ok(Ask::GameStarted) => self.game_started(),
-                Err(RecvTimeoutError::Timeout) => self.look(),
-                Ok(Ask::Quit) | Err(RecvTimeoutError::Disconnected) => return,
+                Ok(Ask::Look { name }) => {
+                    // Before it looks: what comes from here on is told anew.
+                    self.shared.told.store(false, SeqCst);
+                    self.look(name);
+                }
+                Ok(Ask::Quit) | Err(_) => return,
             }
         }
     }
@@ -249,18 +326,33 @@ impl Run {
     fn close(&mut self) {
         self.at = None;
         *self.shared.path.lock().unwrap() = None;
+        self.watch();
+    }
+
+    /// The look goes by the file held now.
+    fn watch(&self) {
+        let on = self.at.is_some();
+        *self.shared.watch.lock().unwrap_or_else(|e| e.into_inner()) = Watch {
+            on,
+            file: self.at.as_ref().and_then(|a| a.file.clone()),
+            // Of what is there and not read yet it says so by itself.
+            size: self.at.as_ref().and_then(|a| a.read).map_or(0, |r| r.1),
+            named: on.then(Instant::now),
+        };
+        if on { pulse::again(NAME) }
     }
 
     fn open(&mut self, path: String) {
         *self.shared.path.lock().unwrap() = Some(path.clone());
         let (file, read) = match open(&path) {
-            Ok((f, i)) => (Some(f), Some((i.id, i.size))),
+            Ok((f, i)) => (Some(Arc::new(f)), Some((i.id, i.size))),
             Err(_) => (None, None),
         };
         if file.is_some() {
             self.announce(&path);
         }
-        self.at = Some(At { path, file, read, looks: 0 });
+        self.at = Some(At { path, file, read });
+        self.watch();
     }
 
     /// Before any lines from it.
@@ -268,15 +360,18 @@ impl Run {
         self.shared.events.send("MAIN->CLIENT::game-log-opened", json!({ "path": path }));
     }
 
-    fn look(&mut self) {
+    fn look(&mut self, name: bool) {
         let Some(at) = &mut self.at else { return };
-        at.looks = (at.looks + 1) % NAME_EVERY;
         if let Some(file) = &at.file {
             match info(file) {
                 // A held file that is gone reads nothing for ever: let go of it,
                 // so that the game can make a new one.
                 Err(_) => at.file = None,
-                Ok(i) if i.deleted => at.file = None,
+                Ok(i) if i.deleted => {
+                    at.file = None;
+                    // The new one may get the same id (ext4 gives it out again at once), and its first line may be as long.
+                    if let Some((id, _)) = &mut at.read { *id = !*id }
+                }
                 Ok(i) => {
                     let (_, offset) = at.read.unwrap_or_default();
                     if i.size > offset {
@@ -288,29 +383,38 @@ impl Run {
             }
         }
         let Some(at) = &mut self.at else { return };
-        if at.looks != 0 {
-            return;
-        }
         if at.file.is_none() {
             return self.reopen();
         }
+        if !name {
+            return;
+        }
         match open(&at.path) {
-            Err(_) => at.file = None,
+            Err(_) => self.let_go(),
             // Some drives have no ids.
             Ok((_, i)) if i.id != 0 && at.read.is_some_and(|(id, _)| id != 0 && id != i.id) => self.reopen(),
             Ok(_) => {}
         }
     }
 
+    /// The look lets go of it too: held open, a deleted file keeps its name from the game.
+    fn let_go(&mut self) {
+        if let Some(at) = &mut self.at { at.file = None }
+        let held = self.shared.watch.lock().unwrap_or_else(|e| e.into_inner()).file.is_some();
+        if held { self.watch() }
+    }
+
     /// Cleared, swapped or back again.
     fn reopen(&mut self) {
         let Some(at) = &mut self.at else { return };
-        at.file = None;
         // Not there: the next look tries again.
-        let Ok((file, i)) = open(&at.path) else { return };
+        let Ok((file, i)) = open(&at.path) else {
+            return self.let_go();
+        };
         at.read = Some((i.id, start_offset(i.id, i.size, at.read)));
-        at.file = Some(file);
+        at.file = Some(Arc::new(file));
         let path = at.path.clone();
+        self.watch();
         self.announce(&path);
         self.read();
     }
@@ -338,6 +442,68 @@ impl Run {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_look_with_nothing_new_asks_for_nothing() {
+        let path = std::env::temp_dir().join(format!("woke-watch-{}", std::process::id()));
+        std::fs::write(&path, "one\n").unwrap();
+        let (now, told) = (Instant::now(), AtomicBool::new(false));
+        let mut w = Watch { on: true, file: Some(Arc::new(File::open(&path).unwrap())), size: 4, named: Some(now) };
+        let name = |a: Option<Ask>| a.map(|a| matches!(a, Ask::Look { name: true }));
+        assert_eq!(name(w.see(now, &told)), None);
+        std::fs::write(&path, "one\ntwo\n").unwrap();
+        assert_eq!(name(w.see(now, &told)), Some(false));
+        // Not told twice while the thread hasn't begun, and not lost either.
+        std::fs::write(&path, "one\ntwo\nthree\n").unwrap();
+        assert_eq!(name(w.see(now, &told)), None);
+        told.store(false, SeqCst);
+        assert_eq!(name(w.see(now, &told)), Some(false));
+        told.store(false, SeqCst);
+        assert_eq!(name(w.see(now, &told)), None);
+        assert_eq!(name(w.see(now + NAME_EVERY, &told)), Some(true));
+        std::fs::remove_file(path).unwrap();
+    }
+
+    struct Heard(Mutex<Sender<String>>);
+    impl Events for Heard {
+        fn send(&self, name: &str, payload: serde_json::Value) {
+            for l in payload["lines"].as_array().into_iter().flatten() { let _ = self.0.lock().unwrap().send(l.as_str().unwrap().into()); }
+            if name.ends_with("opened") { let _ = self.0.lock().unwrap().send("opened".into()); }
+        }
+    }
+    /// Written, cleared, deleted and swapped: every new line comes, soon, and once.
+    #[test]
+    fn new_lines_come_soon_whatever_becomes_of_the_file() {
+        use std::io::Write;
+        let path = std::env::temp_dir().join(format!("woke-follow-{}", std::process::id()));
+        let add = |s: &str| std::fs::OpenOptions::new().append(true).create(true).open(&path).unwrap().write_all(s.as_bytes()).unwrap();
+        let _ = std::fs::remove_file(&path);
+        let (tell, heard) = channel();
+        let f = Follower::new(Game::Poe1, Arc::new(Heard(Mutex::new(tell))));
+        let next = |most: u64| { let from = Instant::now(); let l = heard.recv_timeout(Duration::from_secs(10)).unwrap(); assert!(from.elapsed() < Duration::from_millis(most), "{l} after {:?}", from.elapsed()); l };
+        add("old\n");
+        f.follow(path.to_str().unwrap());
+        assert_eq!(next(1500), "opened");
+        add("a\n");
+        assert_eq!(next(500), "a");
+        add("b\nhal");
+        assert_eq!(next(500), "b");
+        add("f\n");
+        assert_eq!(next(500), "half");
+        std::fs::write(&path, "c\n").unwrap();
+        assert_eq!((next(500), next(500)), ("opened".into(), "c".into()));
+        std::fs::remove_file(&path).unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        add("d\n");
+        assert_eq!((next(1500), next(500)), ("opened".into(), "d".into()));
+        // Renamed, as a copy put back is: the held file is still there.
+        let old = path.with_extension("old");
+        std::fs::rename(&path, &old).unwrap();
+        std::fs::write(&path, "e\n").unwrap();
+        assert_eq!((next(4000), next(500)), ("opened".into(), "e".into()));
+        assert!(heard.recv_timeout(Duration::from_millis(300)).is_err());
+        drop(f);
+        for p in [path, old] { std::fs::remove_file(p).unwrap() }
+    }
     /// The cases of testing/main/game-log-watcher.test.ts.
     #[test]
     fn where_reading_starts() {

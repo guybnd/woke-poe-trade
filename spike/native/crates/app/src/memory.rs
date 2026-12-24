@@ -112,6 +112,40 @@ fn own() -> String {
     }
 }
 
+/// What came since the last look, of 1 MB and more: our heaps' own pieces ("heap")
+/// and the others, which only a program that runs in ours can have asked for.
+fn came() -> String {
+    use windows::Win32::System::Memory::*;
+    static SEEN: std::sync::Mutex<std::collections::BTreeMap<usize, u64>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
+    let (mut at, mut now) = (0usize, std::collections::BTreeMap::<usize, (u64, bool, u32)>::new());
+    let mut info = MEMORY_BASIC_INFORMATION::default();
+    // SAFETY: the walk only asks about addresses. What it reads is the first page of a piece, found
+    // readable just before; through ReadProcessMemory, as another thread may give it back meanwhile.
+    unsafe {
+        while VirtualQuery(Some(at as *const _), &mut info, size_of::<MEMORY_BASIC_INFORMATION>()) != 0 {
+            if info.State == MEM_COMMIT && info.Type == MEM_PRIVATE {
+                let base = info.AllocationBase as usize;
+                let p = now.entry(base).or_insert_with(|| {
+                    let mut mark = 0u32;
+                    let me = windows::Win32::System::Threading::GetCurrentProcess();
+                    let read = windows::Win32::System::Diagnostics::Debug::ReadProcessMemory(me, (base + 16) as *const _, (&raw mut mark).cast(), 4, None).is_ok();
+                    (0, read && matches!(mark, 0xffeeffee | 0xddeeddee), info.AllocationProtect.0)
+                });
+                p.0 += info.RegionSize as u64;
+            }
+            let Some(next) = (info.BaseAddress as usize).checked_add(info.RegionSize) else { break };
+            at = next;
+        }
+    }
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    let mut new: Vec<(u64, bool, u32)> = now.iter().filter_map(|(base, p)| Some((p.0.checked_sub(seen.get(base).copied().unwrap_or(0)).filter(|n| *n >= 1 << 20)?, p.1, p.2))).collect();
+    let small = now.values().filter(|p| !p.1 && p.0 < 1 << 20).map(|p| p.0).sum::<u64>() as f64 / 1048576.;
+    *seen = now.into_iter().map(|(base, p)| (base, p.0)).collect();
+    new.sort_unstable_by_key(|n| std::cmp::Reverse(n.0));
+    let new: Vec<String> = new.iter().take(16).map(|(n, heap, how)| format!("{:.1}{}", *n as f64 / 1048576., if *heap { " heap".into() } else { format!(" ({how:#x})") })).collect();
+    format!("new pieces {}; small ones outside the heaps {small:.1}", if new.is_empty() { "none".into() } else { new.join(", ") })
+}
+
 /// While it's followed: what this process has just now, after a step of the start.
 /// Beside the step before it, that is what the step cost.
 pub fn step(what: &str) {
@@ -128,7 +162,7 @@ pub fn step(what: &str) {
     let ours = format!(", in Rust's hands {:.1}", mb(crate::heap::held() as u64));
     #[cfg(not(feature = "heap"))]
     let ours = "";
-    let line = format!("memory at {what}: {:.1} MB, heaps {:.1} of {:.1}{ours}", mb(m.PrivateUsage as u64), mb(used), mb(held));
+    let line = format!("memory at {what}: {:.1} MB, heaps {:.1} of {:.1}{ours}; {}", mb(m.PrivateUsage as u64), mb(used), mb(held), came());
     crate::faults::note(&line);
     println!("{line}");
 }
@@ -138,7 +172,7 @@ pub fn follow() {
     let Some(each) = std::env::var("WOKE_MEMORY").ok().and_then(|s| s.parse().ok()).filter(|s| *s > 0) else { return };
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(each));
-        let line = format!("memory now: {}", now());
+        let line = format!("memory now: {}; {}", now(), came());
         crate::faults::note(&line);
         println!("{line}");
     });
@@ -173,6 +207,62 @@ pub fn line() -> String {
         format!("{line}; {told}")
     };
     line
+}
+
+/// What each of our processes is, its processor ms so far, and the cycles: Windows counts the ms
+/// in steps of 15.6, which says little of work that takes a few millionths of a second. Without
+/// what the thread that asks has used: in play nobody asks.
+pub fn busy() -> std::collections::BTreeMap<u32, (&'static str, f64, u64)> {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::{GetCurrentThread, GetProcessTimes, GetThreadTimes};
+    use windows::Win32::System::WindowsProgramming::{QueryProcessCycleTime, QueryThreadCycleTime};
+    let me = unsafe { GetCurrentProcessId() };
+    // SAFETY: four plain structs to fill in, and every handle closed.
+    woke_pages::desk::family(|_| true).into_iter().filter_map(|id| unsafe {
+        let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id).ok()?;
+        let [mut made, mut ended, mut kernel, mut user] = [FILETIME::default(); 4];
+        let got = GetProcessTimes(p, &mut made, &mut ended, &mut kernel, &mut user).is_ok();
+        let mut cycles = 0;
+        let _ = QueryProcessCycleTime(p, &mut cycles);
+        let kind = name(id == me, &started_with(p));
+        let _ = CloseHandle(p);
+        let ms = |t: FILETIME| ((t.dwHighDateTime as u64) << 32 | t.dwLowDateTime as u64) as f64 / 1e4;
+        let mut used = ms(kernel) + ms(user);
+        if id == me {
+            let mut mine = 0;
+            if GetThreadTimes(GetCurrentThread(), &mut made, &mut ended, &mut kernel, &mut user).is_ok() { used -= ms(kernel) + ms(user) }
+            if QueryThreadCycleTime(GetCurrentThread(), &mut mine).is_ok() { cycles = cycles.saturating_sub(mine) }
+        }
+        got.then_some((id, (kind, used, cycles)))
+    }).collect()
+}
+
+/// The threads of this process but the one that asks: its name, and its cycles.
+pub fn threads() -> std::collections::BTreeMap<u32, (String, u64)> {
+    use windows::Win32::Foundation::{HLOCAL, LocalFree};
+    use windows::Win32::System::Diagnostics::ToolHelp::*;
+    use windows::Win32::System::Threading::{GetCurrentThreadId, GetThreadDescription, OpenThread, THREAD_QUERY_LIMITED_INFORMATION};
+    use windows::Win32::System::WindowsProgramming::QueryThreadCycleTime;
+    let mut all = std::collections::BTreeMap::new();
+    // SAFETY: the entry's size is given, and every handle and text is given back.
+    unsafe {
+        let (me, asks) = (GetCurrentProcessId(), GetCurrentThreadId());
+        let Ok(shot) = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) else { return all };
+        let mut e = THREADENTRY32 { dwSize: size_of::<THREADENTRY32>() as u32, ..Default::default() };
+        let mut more = Thread32First(shot, &mut e).is_ok();
+        while more {
+            if e.th32OwnerProcessID == me && e.th32ThreadID != asks && let Ok(t) = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, false, e.th32ThreadID) {
+                let mut cycles = 0;
+                let _ = QueryThreadCycleTime(t, &mut cycles);
+                let name = GetThreadDescription(t).map(|p| { let s = p.to_string().unwrap_or_default(); LocalFree(Some(HLOCAL(p.0.cast()))); s }).unwrap_or_default();
+                let _ = CloseHandle(t);
+                all.insert(e.th32ThreadID, (if name.is_empty() { "unnamed".into() } else { name }, cycles));
+            }
+            more = Thread32Next(shot, &mut e).is_ok();
+        }
+        let _ = CloseHandle(shot);
+    }
+    all
 }
 
 /// What the largest page holds, in MB: the tools' own, unless a site in a tool holds more.

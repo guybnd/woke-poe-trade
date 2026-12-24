@@ -822,7 +822,7 @@ impl Panel {
     }
 
     fn head(&self, t: &Table) -> AnyElement {
-        let word = |s: &str| div().num(XS).font_weight(FontWeight::MEDIUM).text_color(FAINT).whitespace_nowrap().child(s.to_uppercase()).into_any_element();
+        let word = |s: &str| div().relative().num(XS).font_weight(FontWeight::MEDIUM).text_color(FAINT).whitespace_nowrap().children(woke_ui::places::word(|| s)).child(s.to_uppercase()).into_any_element();
         let right = |s: AnyElement| div().w_full().flex().justify_end().px(px(4.)).child(s).into_any_element();
         let stats = t.columns[..t.fit].iter().enumerate().map(|(i, c)| {
             div().placed(("head", i)).w_full().flex().justify_end().px(px(4.)).tooltip(tip(c.title.clone())).child(word(&c.label)).children(self.range_here(c).map(|r| here_chip(r.clone()).placed(("here", i)).tooltip(tip(format!("Filtered here: {r}"))))).into_any_element()

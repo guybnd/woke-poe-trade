@@ -38,8 +38,8 @@ fn main() {
     let _tables = part("price check's tables", || woke_price::tables::Tables::load(&public.join("data"), theirs).unwrap());
     let _tiers = part("mod tiers", || woke_price::actions::tiers::Tiers::load(&public.join("data"), theirs).unwrap());
     let tips = part("the side list's tips", || woke_net::related::Tips::load(&public, &data));
-    let json = |f: &str| serde_json::from_slice::<serde_json::Value>(&std::fs::read(public.join("data").join(f)).unwrap()).unwrap();
-    let gems = if two { part("a gem's tooltip: texts and levels as JSON", || (json("poe2/item-text.json")["gems"].take(), json("poe2/gem-levels.json"))) } else { part("(gems.json as JSON, not as the app has it)", || (json("tips/gems.json"), serde_json::Value::Null)) };
+    let list = |f: &str, inside: Option<&str>| woke_core::data::Records::open(&public.join("data").join(f), inside).unwrap();
+    let gems = part("where each gem's text is", || if two { vec![list("poe2/item-text.json", Some("gems")), list("poe2/gem-levels.json", Some("gems"))] } else { vec![list("tips/gems.json", None)] });
     drop((tips, gems));
     let texts = part("the filter's tooltip words", || woke_filter_ui::texts::Texts::load(&public, two));
     let tables = part("the filter's tables", || Tables::load(&public, game).unwrap());

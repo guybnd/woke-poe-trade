@@ -81,16 +81,56 @@ export interface DbQuery {
 /** `{ name: 'A' }` as a row's text starts: `{"name":"A",`. */
 const openRow = (fields: { name: string, variant?: string }) => `${JSON.stringify(fields).slice(0, -1)},`
 
-/** Every row of a namespace whose text starts with `start`, with its category's slug. A row holds no nested objects. */
+const ROW = '{"name":"'
+
+/** Where each row of a namespace starts, by its name: the prices are megabytes
+ *  of text, and a window that shows a price per row looks through them hundreds
+ *  of times. Rows of one name are in the text's own order. */
+interface Names { block: Uint16Array, at: Uint32Array, /** The next row with this hash, + 1. */ next: Uint32Array, /** The first, + 1. */ first: Uint32Array }
+
+/** Of the name whose JSON text starts at `at`, up to its closing quote. */
+function hashAt (text: string, at: number): number {
+  let hash = 0x811c9dc5
+  for (; at < text.length; at++) {
+    const c = text.charCodeAt(at)
+    if (c === 34) break
+    hash = Math.imul(hash ^ c, 0x01000193)
+    // An escaped quote doesn't end it.
+    if (c === 92) hash = Math.imul(hash ^ text.charCodeAt(++at), 0x01000193)
+  }
+  return hash >>> 0
+}
+
+function readNames (db: PriceDatabase, ns: string): Names {
+  const block: number[] = []
+  const at: number[] = []
+  db.forEach((b, i) => {
+    if (b.ns !== ns) return
+    for (let from = b.lines.indexOf(ROW); from !== -1; from = b.lines.indexOf(ROW, from + 1)) { block.push(i); at.push(from) }
+  })
+  const size = 2 ** Math.ceil(Math.log2(at.length + 1))
+  const names = { block: Uint16Array.from(block), at: Uint32Array.from(at), next: new Uint32Array(at.length), first: new Uint32Array(size) }
+  // From the end, so that the first one of a name is found first.
+  for (let row = at.length - 1; row >= 0; row--) {
+    const slot = hashAt(db[block[row]].lines, at[row] + ROW.length) & (size - 1)
+    names.next[row] = names.first[slot]
+    names.first[slot] = row + 1
+  }
+  return names
+}
+
+const namesOf = new WeakMap<PriceDatabase, Map<string, Names>>()
+
+/** Every row of a namespace whose text starts with `start`, which has the row's whole name in it, with its category's slug. A row holds no nested objects. */
 function * rowsStarting (db: PriceDatabase, ns: string, start: string): Generator<{ info: NinjaDenseInfo, slug: string }> {
-  for (const block of db) {
-    if (block.ns !== ns) continue
-    let from = block.lines.indexOf(start)
-    while (from !== -1) {
-      const end = block.lines.indexOf('}', from) + 1
-      yield { info: JSON.parse(block.lines.slice(from, end)), slug: block.url }
-      from = block.lines.indexOf(start, end)
-    }
+  let all = namesOf.get(db)
+  if (!all) namesOf.set(db, all = new Map())
+  let names = all.get(ns)
+  if (!names) all.set(ns, names = readNames(db, ns))
+  for (let row = names.first[hashAt(start, ROW.length) & (names.first.length - 1)]; row; row = names.next[row - 1]) {
+    const { lines, url } = db[names.block[row - 1]]
+    const from = names.at[row - 1]
+    if (lines.startsWith(start, from)) yield { info: JSON.parse(lines.slice(from, lines.indexOf('}', from) + 1)), slug: url }
   }
 }
 
@@ -109,9 +149,6 @@ export function findVariants (db: PriceDatabase, ns: string, name: string): Ninj
  *  drop's row for one listed by level, else its first variant, but not a PoE 2 unique's Runemastered or Runeforged copy while it
  *  has a row on its own base. */
 export function findRowByName (db: PriceDatabase, ns: string, name: string): NinjaDenseInfo | null {
-  // One search each for the many names that aren't priced.
-  const start = openRow({ name })
-  if (!db.some(block => block.ns === ns && block.lines.includes(start))) return null
   const plain = findRow(db, { ns, name, variant: undefined })
   if (plain) return plain.info
   const variants = findVariants(db, ns, name)

@@ -25,7 +25,7 @@ if setup.wants_setup(forced) { setup.open_setup() }
 | the game's window appeared | `game_started()`, off the UI thread |
 | hotkeys that didn't register | `hotkeys_failed(list)` |
 | the setup window has gone | `setup_closed(quitting)` |
-| quitting | `before_quit()`, 2.5 s at most |
+| quitting | `before_quit()`, 2.5 s at most. A file another program holds is tried again until it is written, also with no new change. What still isn't in it at the end waits in `apt-data/config.unsaved.json`, and goes in at the next start |
 
 Ops: `config-fresh`, `setup-prefs`, `setup-prefs-set`, `setup-finish`,
 `setup-open`, `setup-browse-log`, `app-restart`, `draw-mode`, `path-stat`,

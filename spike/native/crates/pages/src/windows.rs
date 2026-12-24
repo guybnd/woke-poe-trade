@@ -29,6 +29,8 @@ enum State {
     Signed(Tab),
     /// That one, while it is asked something.
     Busy,
+    /// Out of sight for long enough: its memory went back. It opens at this address when it is looked at.
+    Away(String),
 }
 /// What a site hands back of the keyboard and its sound.
 #[derive(Clone)]
@@ -45,7 +47,21 @@ pub struct Pressed { pub ctrl: bool, pub shift: bool, pub alt: bool, /** Windows
 type Make = Box<dyn Fn(HWND, &ICoreWebView2CreateCoreWebView2ControllerCompletedHandler) -> Result<()>>;
 pub struct Sites { make: Make, window: HWND, keys: Keys, say: Rc<dyn Fn(String)>, all: RefCell<HashMap<u64, Held>>, signed: Box<dyn Opener>, /** The tools are on screen. */ seen: Cell<bool>, /** Ticks while there is a `Signed` one. */ clock: Cell<usize> }
 // In this order: a page in another browser is let go of before the frame it stands in.
-struct Held { state: State, frame: Frame, tool: Option<i64>, /** That tool is, as last heard; one that just asked is. */ open: bool }
+struct Held {
+    state: State,
+    frame: Frame,
+    tool: Option<i64>,
+    /// That tool is, as last heard; one that just asked is.
+    open: bool,
+    /// Out of sight, with nothing asked of it, since then.
+    hid: Instant,
+    /// The player clicked on it since the tool opened that address.
+    touched: Rc<Cell<bool>>,
+    /// Asked how far it is scrolled, to be let go of with the answer.
+    going: Option<Instant>,
+    /// Where it was scrolled when it was.
+    back: Option<[i32; 2]>,
+}
 /// Never back to a number that was used: the page around the sites may have loaded again.
 static TURNS: AtomicU64 = AtomicU64::new(0);
 thread_local! {
@@ -100,7 +116,7 @@ impl Sites {
         if self.is_busy(id) { return self.signed.later(Box::new(move || here(|s| s.hear(Site { id, ask, tool })))) }
         if let Ask::Open(url) = ask {
             let Ok(window) = frame(self.window) else { return self.lost(id) };
-            self.all.borrow_mut().insert(id, Held { state: State::Making(vec![]), frame: Frame { window, now: None }, tool, open: true });
+            self.all.borrow_mut().insert(id, Held { state: State::Making(vec![]), frame: Frame { window, now: None }, tool, open: true, hid: Instant::now(), touched: Rc::default(), going: None, back: None });
             return self.put(id, url)
         }
         if ask == Ask::Shut {
@@ -120,11 +136,25 @@ impl Sites {
             return self.tab(id, |t| t.ask(&*self.signed, ask, Instant::now()))
         }
         let shown = match self.all.borrow_mut().get_mut(&id).map(|h| &mut h.state) {
+            Some(State::Away(url)) => Err(url.clone()),
             None | Some(State::Signed(_) | State::Busy) => return self.no_answer(id, &[ask]),
             Some(State::Making(later)) => { later.push(ask); return }
-            Some(State::Shown(c, v)) => (c.clone(), v.clone()),
+            Some(State::Shown(c, v)) => Ok((c.clone(), v.clone())),
         };
-        let _ = self.act(id, &shown.0, &shown.1, ask);
+        match (shown, ask) {
+            (Ok((c, v)), ask) => { let _ = self.act(id, &c, &v, ask); self.ticks() }
+            (Err(url), Ask::Place(Some(p))) => {
+                // `put` forgets where it was scrolled: this is the one address that belongs to it.
+                let back = self.all.borrow().get(&id).and_then(|h| h.back);
+                self.put(id, url);
+                if let Some(h) = self.all.borrow_mut().get_mut(&id) { h.back = back }
+                self.hear(Site { id, ask: Ask::Place(Some(p)), tool })
+            }
+            (Err(_), Ask::Go(url)) => self.put(id, url),
+            (Err(url), Ask::Reload) => self.put(id, url),
+            // What a tool does to a page it does again when that is there anew.
+            (Err(_), ask) => self.no_answer(id, &[ask]),
+        }
     }
     /// The page loaded again or goes: its sites go too.
     pub fn clear(&self) {
@@ -197,7 +227,10 @@ impl Sites {
             self.stand(id, None);
             [Some(Ask::Go(url.clone())), at.clone().map(|p| Ask::Place(Some(p)))].into_iter().flatten().collect()
         };
-        let was = self.all.borrow_mut().get_mut(&id).map(|h| std::mem::replace(&mut h.state, State::Making(later)));
+        let was = self.all.borrow_mut().get_mut(&id).map(|h| {
+            (h.hid, h.touched, h.going, h.back) = (Instant::now(), Rc::default(), None, None);
+            std::mem::replace(&mut h.state, State::Making(later))
+        });
         if let Some(State::Shown(c, _)) = &was { let _ = unsafe { c.Close() }; }
         if let Some(State::Making(asks)) = &was { self.no_answer(id, asks) }
         if matches!(was, Some(State::Shown(..) | State::Signed(_))) { (self.keys.held)(false) }
@@ -214,13 +247,48 @@ impl Sites {
     }
     /// The clock runs only while something needs it.
     fn ticks(&self) {
-        unsafe extern "system" fn tick(_: HWND, _: u32, _: usize, _: u32) { here(|s| s.tabs(|t, _| { t.seen(&*s.signed, s.seen.get(), Instant::now()); t.tick(&*s.signed, Instant::now()) })) }
-        let any = self.all.borrow().values().any(|h| matches!(h.state, State::Signed(_)));
+        unsafe extern "system" fn tick(_: HWND, _: u32, _: usize, _: u32) { here(|s| { s.tabs(|t, _| { t.seen(&*s.signed, s.seen.get(), Instant::now()); t.tick(&*s.signed, Instant::now()) }); s.let_go() }) }
+        let any = self.all.borrow().values().any(|h| matches!(h.state, State::Signed(_)) || matches!(h.state, State::Shown(..)) && h.frame.now.is_none());
         match (any, self.clock.get()) {
             (true, 0) => self.clock.set(unsafe { SetTimer(None, 0, 1000, Some(tick)) }),
             (false, n) if n != 0 => { let _ = unsafe { KillTimer(None, self.clock.replace(0)) }; }
             _ => {}
         }
+    }
+
+    /// Closes the pages that were out of sight for long enough. One with the login does so itself (`Tab`).
+    fn let_go(&self) {
+        let due: Vec<(u64, ICoreWebView2, bool)> = self.all.borrow_mut().iter_mut().filter_map(|(id, h)| {
+            let State::Shown(_, v) = &h.state else { return None };
+            if h.frame.now.is_some() || !sites::is_over(h.hid.elapsed(), h.open, h.touched.get()) { return None }
+            // A page that hangs answers nothing.
+            let late = h.going.is_some_and(|at| at.elapsed().as_secs() >= 5);
+            (h.going.is_none() || late).then(|| { h.going.get_or_insert_with(Instant::now); (*id, v.clone(), late) })
+        }).collect();
+        for (id, v, late) in due {
+            if late { self.away(id, None); continue }
+            wake(&v);
+            scrolled(&v, move |at| here(|s| s.away(id, at)));
+        }
+    }
+    fn away(&self, id: u64, back: Option<[i32; 2]>) {
+        let page = match self.all.borrow().get(&id) {
+            // Looked at again meanwhile, or asked something: it stays.
+            Some(Held { state: State::Shown(c, v), going: Some(_), .. }) => (c.clone(), v.clone()),
+            _ => return,
+        };
+        let Ok(url) = text(|p| unsafe { page.1.Source(p) }) else { return };
+        if let Some(h) = self.all.borrow_mut().get_mut(&id) { (h.state, h.back, h.going) = (State::Away(url), back, None) }
+        let _ = unsafe { page.0.Close() };
+        self.ticks();
+    }
+    /// It can be read: back to where it was scrolled before it was let go of.
+    fn ready(&self, id: u64) {
+        let (v, to) = match self.all.borrow_mut().get_mut(&id) {
+            Some(Held { state: State::Shown(_, v), back, .. }) => (v.clone(), back.take()),
+            _ => return,
+        };
+        if let Some(to) = to.filter(|to| *to != [0, 0]) { scroll_to(&v, to) }
     }
 
     fn lost(&self, id: u64) {
@@ -231,6 +299,7 @@ impl Sites {
         (self.say)(sites::event(id, "did-stop-loading", "", "", json!({})));
     }
     fn make(self: &Rc<Self>, id: u64, frame: HWND) -> Result<()> {
+        crate::desk::changed();
         let this = Rc::downgrade(self);
         let done = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |made, controller| {
             let Some(this) = this.upgrade() else { return Ok(()) };
@@ -263,16 +332,28 @@ impl Sites {
                 }
                 stays
             };
-            dress(&c, &v, &self.keys, Ways { id, say: self.say.clone(), goes: Box::new(goes), arrived: Box::new(|_, _, _| ()), ready: Box::new(|| ()), told: Box::new(str::to_string) })?;
+            let this = Rc::downgrade(self);
+            let ready = move || if let Some(t) = this.upgrade() { t.ready(id) };
+            dress(&c, &v, &self.keys, Ways { id, say: self.say.clone(), goes: Box::new(goes), arrived: Box::new(|_, _, _| ()), ready: Box::new(ready), told: Box::new(str::to_string) })?;
+            // Any click gives it the keyboard.
+            let touched = self.all.borrow().get(&id).map(|h| h.touched.clone());
+            if let Some(touched) = touched {
+                c.add_GotFocus(&FocusChangedEventHandler::create(Box::new(move |_, _| { touched.set(true); Ok(()) })), &mut 0)?;
+            }
             if let Some(script) = sites::starts_with() {
                 v.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(script), &AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(|_, _| Ok(()))))?;
             }
         }
         for ask in later { self.act(id, &c, &v, ask)? }
+        self.ticks();
         Ok(())
     }
     fn act(self: &Rc<Self>, id: u64, c: &ICoreWebView2Controller, v: &ICoreWebView2, ask: Ask) -> Result<()> {
         if ask != Ask::Place(None) { wake(v) }
+        if let Some(h) = self.all.borrow_mut().get_mut(&id) {
+            (h.hid, h.going) = (Instant::now(), None);
+            if matches!(ask, Ask::Go(_)) { h.touched.set(false) }
+        }
         unsafe {
             match ask {
                 Ask::Go(url) => v.Navigate(&HSTRING::from(if url.is_empty() { "about:blank" } else { url.as_str() })),

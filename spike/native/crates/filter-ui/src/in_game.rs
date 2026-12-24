@@ -123,7 +123,7 @@ impl Filter {
     }
     /// The game couldn't load its filter the last time it tried.
     pub fn game_failed(&self) -> bool { self.in_game() && self.game_side.uses.loaded == Some(false) }
-    fn in_game(&self) -> bool { self.disk_in_game() && self.built.is_some() }
+    fn in_game(&self) -> bool { self.disk_in_game() && self.was_built() }
     /// The filter the game uses in place of the one we save.
     pub fn wrong_in_game(&self) -> Option<&str> {
         let name = self.game_side.uses.name.as_deref()?;
@@ -166,7 +166,7 @@ impl Filter {
         }).detach();
         None
     }
-    fn let_go(&mut self) {
+    pub(crate) fn let_go(&mut self) {
         let g = &mut self.game_side;
         g.seq += 1;
         (g.copy, g.reading, g.failed) = (None, false, None);

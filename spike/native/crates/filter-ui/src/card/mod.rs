@@ -9,7 +9,7 @@ use crate::edit::set_item;
 use crate::footer::woke_reload::Reload;
 use crate::item_facts::item_facts;
 use crate::look::*;
-use crate::model::{Filter, FilterEvent};
+use crate::model::{Filter, FilterEvent, Showing};
 use crate::new_file;
 use crate::nav::{Focus, Gear, Loot, Nav, Tab};
 use crate::pages::PageCx;
@@ -24,7 +24,7 @@ use gpui::{AnyElement, App, Bounds, Context, Entity, EventEmitter, FocusHandle, 
 use std::cell::Cell;
 use std::rc::Rc;
 use says::{Act, Key, Says, own_edit, says, stepped};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 use woke_core::ParsedItem;
 use woke_loot::Str;
@@ -72,7 +72,9 @@ pub struct ItemCard {
     area: Option<f64>,
     found: Option<Arc<Found>>,
     /// The build and area level `found` is of, and the one being looked in.
-    of: Option<(Arc<Built>, f64, Option<Arc<Doc>>)>,
+    of: Option<(Weak<Built>, f64, Option<Weak<Doc>>)>,
+    /// The filter stays built while the card is up.
+    showing: Option<Showing>,
     /// What the game does with it on the older version it still runs.
     older: Option<String>,
     finding: Option<Task<()>>,
@@ -137,18 +139,19 @@ impl ItemCard {
         ];
         let (moved, size) = (placed(filter.read(cx)).unwrap_or_default(), sized(filter.read(cx)));
         ItemCard {
-            p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), copy: None, area: None, found: None, of: None, older: None, finding: None, stamp: None, score: None, says: None,
+            p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), copy: None, area: None, found: None, of: None, showing: None, older: None, finding: None, stamp: None, score: None, says: None,
             trail: None, tour: 0, toast: None, toasts: 0, moved, grab: None, size, drawn: Rc::default(), right: false, had: false, lost: None, _subs: subs,
         }
     }
     /// It was closed: it doesn't take the keyboard back.
-    pub fn put_away(&mut self) { self.had = false }
+    pub fn put_away(&mut self) { (self.had, self.showing) = (false, None) }
     /// Another item under the mouse.
     pub fn show(&mut self, text: String, parsed: Option<Arc<ParsedItem>>, cx: &mut Context<Self>) {
         self.copy = Some(Copy { text, parsed, facts: None });
         self.area = None;
         (self.found, self.of, self.older, self.finding, self.stamp, self.trail, self.score, self.says, self.toast) = (None, None, None, None, None, None, None, None, None);
         self.p.popups.update(cx, |p, cx| if p.any() { p.close(cx) });
+        self.showing = Some(self.p.filter.update(cx, |f, cx| f.show(cx)));
         self.work(cx);
         cx.notify();
     }
@@ -220,8 +223,8 @@ impl ItemCard {
             self.says = self.found.as_ref().zip(says::View::of(f)).map(|(x, v)| says(&v, facts, x, self.score.as_ref()));
         }
         let Some(built) = f.built.clone() else { return };
-        if self.of.as_ref().is_some_and(|(b, of, o)| Arc::ptr_eq(b, &built) && *of == area && o.as_ref().map(Arc::as_ptr) == old.as_ref().map(Arc::as_ptr)) { return }
-        self.of = Some((built.clone(), area, old.clone()));
+        if self.of.as_ref().is_some_and(|(b, of, o)| b.as_ptr() == Arc::as_ptr(&built) && *of == area && o.as_ref().map(Weak::as_ptr) == old.as_ref().map(Arc::as_ptr)) { return }
+        self.of = Some((Arc::downgrade(&built), area, old.as_ref().map(Arc::downgrade)));
         let (facts, prices) = (facts.clone(), f.currency().on);
         let job = cx.background_spawn(async move {
             let found = altf::find(&built, &facts, prices);

@@ -47,6 +47,8 @@ pub enum DockEvent {
     Settings(String),
     /// Search opens on this, or empty.
     Search(String),
+    /// The mouse is on a tool's icon.
+    Near(String),
     /// Opened by hand: its key is worth a word, "Next time: Alt + G".
     Peek { id: i64, kind: String },
     /// For the page: a look it keeps.
@@ -493,7 +495,10 @@ impl Dock {
             .on_click(cx.listener(move |this, _, _, cx| this.toggle(&tab, cx)))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); this.open_popup(Popup::Menu(id), e.position, w, cx) }));
         let d = match t.kind.as_str() { "settings" => self.marked(d, "Settings"), OLD_SEARCH => self.marked(d, "Search"), _ => d };
-        self.named(d, t.name.clone(), t.open, t.hotkey.clone(), cx)
+        let kind = t.kind.clone();
+        // An element hears of the mouse once, so this is beside what shows its name.
+        let near = div().id(("near", id as u64)).absolute().inset_0().on_hover(cx.listener(move |_, over: &bool, _, cx| if *over { cx.emit(DockEvent::Near(kind.clone())) }));
+        self.named(d.child(near), t.name.clone(), t.open, t.hotkey.clone(), cx)
     }
 
     fn row(&mut self, screen: Size<Pixels>, cx: &mut Context<Self>) -> AnyElement {

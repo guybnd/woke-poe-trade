@@ -130,6 +130,7 @@ const SITE_ID: i32 = 2;
 const FIRST_ID: i32 = 10;
 const TIMER_ACTIONS: usize = 1;
 const TIMER_UNHOOK: usize = 2;
+/// While no game is there.
 const TIMER_FIND: usize = 3;
 const TIMER_WATCH: usize = 4;
 const TIMER_PEEK: usize = 5;
@@ -231,7 +232,8 @@ struct State {
     game: isize,
     overlay: isize,
     friends: Vec<isize>,
-    location_hook: isize,
+    /// Its window went, and moved.
+    game_hooks: [isize; 2],
     mouse_hook: Option<HHOOK>,
     key_hook: Option<HHOOK>,
     rect: Rect,
@@ -309,10 +311,12 @@ fn run(titles: Vec<String>) {
         // Ticks while something is on its way to the game or back, and how often.
         let (mut timer, mut every) = (0usize, None);
         let (mut watch_timer, mut watch_every) = (0usize, None);
-        let find_timer = SetTimer(None, TIMER_FIND, 2000, None);
+        let mut find_timer = 0usize;
+        woke_background::log::game_runs(false);
         find_game();
         wake();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+            if gpui::wakes::on() { count_wake(&msg, [("game", find_timer), ("touch", watch_timer), ("actions", timer)]) }
             match msg.message {
                 WM_CMD => {
                     loop {
@@ -357,12 +361,17 @@ fn run(titles: Vec<String>) {
                     DispatchMessageW(&msg);
                 }
                 WM_TIMER if with(|s| s.snip_timer != 0 && s.snip_timer == msg.wParam.0) => snip_tick(),
-                WM_TIMER if msg.wParam.0 == find_timer => {
+                WM_TIMER if find_timer != 0 && msg.wParam.0 == find_timer => {
                     if with(|s| s.game) == 0 { find_game() }
                 }
                 _ => { let _ = TranslateMessage(&msg); DispatchMessageW(&msg); }
             }
             if !with(|s| s.game_active || s.kept) { actions.keys_unseen() }
+            match (with(|s| s.game) == 0, find_timer) {
+                (true, 0) => find_timer = SetTimer(None, TIMER_FIND, 2000, None),
+                (false, t) if t != 0 => { let _ = KillTimer(None, std::mem::take(&mut find_timer)); }
+                _ => {}
+            }
             let watched = with(|s| s.touch.watch());
             if watched != watch_every {
                 if watch_timer != 0 { let _ = KillTimer(None, std::mem::take(&mut watch_timer)); }
@@ -377,6 +386,20 @@ fn run(titles: Vec<String>) {
             }
         }
     }
+}
+
+/// For `WOKE_WAKES`: which message it was, never what was in it.
+fn count_wake(msg: &MSG, timers: [(&str, usize); 3]) {
+    let what = match msg.message {
+        WM_CMD => "command",
+        WM_FRONT => "someone else in front",
+        WM_INPUT => "key or wheel",
+        WM_HOTKEY => "hotkey",
+        WM_CLIPBOARDUPDATE => "clipboard",
+        WM_TIMER => return gpui::wakes::count(&format!("platform: timer {}", timers.iter().find(|t| t.1 == msg.wParam.0).map_or("other", |t| t.0))),
+        m => return gpui::wakes::count(&format!("platform: message {m:#x}")),
+    };
+    gpui::wakes::count(&format!("platform: {what}"));
 }
 
 /// What came of the game's keys.
@@ -775,20 +798,21 @@ fn set_game(w: HWND) {
     // One before it, if the player only went to another: its size isn't this one's.
     with(|s| s.rect = Rect::default());
     watcher::again();
+    woke_background::log::game_runs(true);
     crate::admin::game(w.0 as isize);
     let mut pid = 0;
     unsafe {
         GetWindowThreadProcessId(w, Some(&mut pid));
-        let old = with(|s| std::mem::take(&mut s.location_hook));
-        if old != 0 { let _ = UnhookWinEvent(HWINEVENTHOOK(old as *mut _)); }
-        // From the game's process only, so nothing else moving wakes us.
-        let h = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_LOCATIONCHANGE, None, Some(on_win_event), pid, 0, WINEVENT_OUTOFCONTEXT);
-        with(|s| s.location_hook = h.0 as isize);
+        for old in with(|s| std::mem::take(&mut s.game_hooks)) { if old != 0 { let _ = UnhookWinEvent(HWINEVENTHOOK(old as *mut _)); } }
+        // From the game's process only, and one for each: a range would bring all that lies between.
+        let hooks = [EVENT_OBJECT_DESTROY, EVENT_OBJECT_LOCATIONCHANGE].map(|ev| SetWinEventHook(ev, ev, None, Some(on_win_event), pid, 0, WINEVENT_OUTOFCONTEXT).0 as isize);
+        with(|s| s.game_hooks = hooks);
     }
 }
 
 unsafe extern "system" fn on_win_event(_h: HWINEVENTHOOK, ev: u32, w: HWND, obj: i32, _c: i32, _t: u32, _ms: u32) {
     let game = with(|s| s.game);
+    gpui::wakes::count(match ev { EVENT_OBJECT_DESTROY => "event: gone", EVENT_OBJECT_LOCATIONCHANGE => "event: moved", _ => "event: front" });
     match ev {
         EVENT_SYSTEM_FOREGROUND | EVENT_SYSTEM_MINIMIZEEND => {
             // The event's own window may not be in front yet, or no more.
@@ -815,16 +839,21 @@ fn look_front() {
     log(format!("no event told who is in front: {who:?}, the app had {seen:?}"));
     on_foreground();
 }
-/// Looks who is in front, on a thread of its own and only while there is a game: one
-/// read of a number each time. The platform thread hears of it when it's someone else
-/// than that thread last saw, twice in a row, so one on its way is left alone. Today's
-/// app looks every 83 ms; here a change nobody told of is put right within 250.
+/// Looks who is in front, only while there is a game and with the look at its log
+/// (`woke_base::pulse`): one read of a number each time. The platform thread hears of
+/// it when it's someone else than that thread last saw, twice within 15 ms, so one on
+/// its way is mostly left alone; if not, that thread finds nothing amiss. Today's app
+/// looks every 83 ms; here a change nobody told of is put right within 250: 220 and at
+/// most 14 later to share a waking, then 15.
 mod watcher {
     use super::*;
-    const EVERY: Duration = Duration::from_millis(125);
+    use woke_base::pulse;
+    const EVERY: Duration = Duration::from_millis(220);
+    const AGAIN: Duration = Duration::from_millis(15);
+    const NAME: &str = "front look";
     static SEEN: AtomicIsize = AtomicIsize::new(-1);
     static ON: AtomicBool = AtomicBool::new(false);
-    static THREAD: OnceLock<Option<std::thread::Thread>> = OnceLock::new();
+    static LOOK: OnceLock<pulse::Look> = OnceLock::new();
 
     pub fn seen(front: isize) { SEEN.store(front, Ordering::Relaxed) }
     /// A game was found.
@@ -833,23 +862,25 @@ mod watcher {
         if std::env::var_os("WOKE_NO_FRONT_LOOK").is_some() { return }
         seen(-1);
         ON.store(true, Ordering::Relaxed);
-        if let Some(t) = THREAD.get_or_init(|| std::thread::Builder::new().name("front".into()).stack_size(128 << 10).spawn(run).ok().map(|t| t.thread().clone())) { t.unpark() }
+        LOOK.get_or_init(|| {
+            let mut odd = None;
+            pulse::look(NAME, move || {
+                if !ON.load(Ordering::Relaxed) { return None }
+                let fg = unsafe { GetForegroundWindow() }.0 as isize;
+                let before = odd.take();
+                if fg == SEEN.load(Ordering::Relaxed) { return Some(EVERY) }
+                if before != Some(fg) { odd = Some(fg); return Some(AGAIN) }
+                let _ = unsafe { PostThreadMessageW(super::THREAD.load(Ordering::SeqCst), WM_FRONT, WPARAM(0), LPARAM(0)) };
+                Some(EVERY)
+            })
+        });
+        pulse::again(NAME);
     }
     pub fn stop() { ON.store(false, Ordering::Relaxed) }
-    fn run() {
-        let mut last = -1;
-        loop {
-            while !ON.load(Ordering::Relaxed) { std::thread::park() }
-            std::thread::sleep(EVERY);
-            let fg = unsafe { GetForegroundWindow() }.0 as isize;
-            if fg == std::mem::replace(&mut last, fg) && fg != SEEN.load(Ordering::Relaxed) {
-                let _ = unsafe { PostThreadMessageW(super::THREAD.load(Ordering::SeqCst), WM_FRONT, WPARAM(0), LPARAM(0)) };
-            }
-        }
-    }
 }
 fn game_gone() {
     watcher::stop();
+    woke_background::log::game_runs(false);
     crate::admin::game(0);
     with(|s| s.snip.back());
     with(|s| { s.game = 0; s.game_active = false; s.open = false; s.kept = false; s.typing = false; s.rect = Rect::default() });
@@ -1085,7 +1116,7 @@ impl Pc for Windows {
     fn held(&self) -> Vec<u16> {
         [VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT, VK_LMENU, VK_RMENU].into_iter().filter(|k| unsafe { GetAsyncKeyState(k.0 as i32) } < 0).map(|k| k.0).collect()
     }
-    fn send(&mut self, keys: &[Key]) -> bool { send_keys(&keys.iter().map(|k| key(k.vk, k.down)).collect::<Vec<_>>()) }
+    fn send(&mut self, keys: &[Key]) -> bool { woke_background::log::soon(); send_keys(&keys.iter().map(|k| key(k.vk, k.down)).collect::<Vec<_>>()) }
     fn copy(&mut self, ctrl_held: bool, alt_held: bool) { copy_keys(ctrl_held, alt_held) }
     fn read(&mut self, whole: bool) -> Option<Kept> { read_clipboard(whole) }
     fn write(&mut self, what: &Kept) -> bool { write_clipboard(what) }

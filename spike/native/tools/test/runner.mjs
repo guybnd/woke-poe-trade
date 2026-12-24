@@ -176,6 +176,7 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
       else if (finds.why) [r.result, r.why] = ['UNPROVEN', finds.why]
       else r.result = 'PASS'
     }
+    if (r.result === 'NOT REACHED' && session) r.lines = around(session.log.slice(first), [{ name: `NOT REACHED ${r.why}` }])
     if (finds.end) run.stopped = finds.end
     if (session?.halt) run.stopped ??= session.halt
     if (session?.refused) {
@@ -230,6 +231,8 @@ export function summary (run, all) {
     for (const p of r.pictures ?? []) out.push(`![](${p.replaceAll('\\', '/')})`, '')
     if (r.lines?.length) out.push('```', ...r.lines, '```', '')
   }
+  // What it was doing when it gave up: the reason alone has often left the cause open.
+  for (const r of of('NOT REACHED')) if (r.lines?.length && !r.from) out.push(`## ${r.id}, PoE ${r.game}: not reached`, '', '```', ...r.lines, '```', '')
   const missing = done.filter(r => !r.from && r.noPicture?.length)
   if (missing.length) out.push('## Pictures not taken', '', 'A picture holds only the stand-in game, so there is none while something else is in front or over it.', '', ...missing.flatMap(r => r.noPicture.map(p => `- ${r.id}, PoE ${r.game}: ${p}`)), '')
   const noted = done.filter(r => !r.from && r.notes?.length)

@@ -22,7 +22,8 @@ export const within = (box, b) => { const [x, y] = middle(b); return x >= box[0]
 export const windowUp = p => p.place('overlay', 'name') && p.place('overlay', 'filters')
 export const cardUp = p => p.place('overlay', 'instant-price')
 export async function shut (p) {
-  // The one of the quick key goes with the mouse.
+  // The one of the quick key goes with the mouse, once it is far from where it was then.
+  await p.act('move 300 500')
   await p.act('move 5 5')
   for (let i = 0; i < 4 && (windowUp(p) || cardUp(p)); i++) { await p.key('Escape'); await p.wait(() => !windowUp(p) && !cardUp(p), 1200) }
   await p.overlay(false)
