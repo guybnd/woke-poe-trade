@@ -104,7 +104,7 @@
       </div>
     </WPanel>
     <Teleport to="body">
-      <div v-if="running && combos" :class="$style.layer" data-testid="runeshape-marks">
+      <div v-if="!marksNative && running && combos" :class="$style.layer" data-testid="runeshape-marks">
         <template v-for="(row, ri) in combos" :key="ri">
           <div v-for="(k, ki) in row.keys" :key="`${ri}-${ki}`"
             :class="[$style.mark, $style[k.mark], { [$style.pick]: k.topPick }]" :style="rectStyle(k.rect)"
@@ -122,7 +122,7 @@
           </div>
         </template>
       </div>
-      <div v-if="running && rumours && config.showRumours" :class="$style.layer" data-testid="runeshape-rumours">
+      <div v-if="!marksNative && running && rumours && config.showRumours" :class="$style.layer" data-testid="runeshape-rumours">
         <div v-for="(l, i) in rumours.lines" :key="i" :class="$style.rumour" :style="rumourStyle(l.rect)">
           <template v-if="l.rumour">
             <span :class="$style.rmap">{{ l.rumour.map }}</span>
@@ -134,7 +134,7 @@
           <span v-else class="w-faint">Can't read this one</span>
         </div>
       </div>
-      <div v-if="running && mapTip && config.showRumours" :class="$style.layer" data-testid="runeshape-map-tip">
+      <div v-if="!marksNative && running && mapTip && config.showRumours" :class="$style.layer" data-testid="runeshape-map-tip">
         <div :class="[$style.rumour, $style.big]" :style="mapTipStyle(mapTip)">
           <template v-if="mapTip.rumour">
             <span :class="$style.rmap">{{ mapTip.rumour.name }}</span>
@@ -169,6 +169,7 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import Widget from '@/web/overlay/Widget.vue'
 import { WPanel, WButton, WChip, WKbd, WPrice, toast, vItemTip } from '../ui'
 import { hostRequest } from '../shared/host'
+import { drawnNatively } from '../shared/native'
 import { itemChaos } from '../shared/price-row'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
@@ -380,6 +381,9 @@ const setupProblem = shallowRef<string | null>(null)
 hostRequest('ocr-check', null)
   .then(c => { setupProblem.value = c.ok ? null : c.message })
   .catch(() => {})
+
+// The native app draws the marks over the game itself.
+const marksNative = drawnNatively('scan-marks')
 
 const events = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
   if (topic !== 'runeshape-scan') return

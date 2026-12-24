@@ -292,7 +292,7 @@ impl Overlay {
             Event::GameGone => { (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.drop_market(); self.forget_filter(); self.marks_clear(cx) }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
-                self.marks_front(game || overlay, cx);
+                self.marks_front(game || overlay, overlay, cx);
                 if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
                 // Nothing on it was clicked yet: Escape and the overlay's key work all the same.
                 if overlay && window.focused(cx).is_none() { window.focus(&self.keys, cx) }
@@ -369,16 +369,16 @@ impl Overlay {
         if !self.titled { platform::send(Cmd::Titles(titles(&s.value, &prefs))) }
     }
     /// What the Price check page says, for the next checks and the trade client.
-    fn apply_choices(&self) {
+    fn apply_choices(&self, cx: &mut Context<Self>) {
         let c = Choices::read(&self.settings.borrow().value, self.game == Game::Poe2);
         if let Some((m, _)) = &self.market { m.client.set_options(ClientOptions { api_latency_seconds: c.latency, account_name: c.account.clone(), ..m.client.options() }) }
         if let Some(b) = &self.books { b.kit.set_player(c) }
-        self.marks_know();
+        self.marks_know(cx);
     }
     /// The hotkeys and what else the game side needs, from the settings as they are now.
     fn apply_settings(&mut self, cx: &mut Context<Self>) {
         self.apply_prefs(cx);
-        self.apply_choices();
+        self.apply_choices(cx);
         self.follow_league(cx);
         let s = self.settings.borrow();
         let on = |k: &str| s.value[k] == true;
@@ -549,7 +549,7 @@ impl Overlay {
             ToolsEvent::Slow(Some(name)) => self.note(format!("Opening {name}…"), window, cx),
             ToolsEvent::Slow(None) => if matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) },
             // The dock takes it once its part for playing is in here.
-            ToolsEvent::Dock(_) => {}
+            ToolsEvent::Dock(what) => self.marks_told(what, cx),
             ToolsEvent::Log(line) => self.say(line.clone()),
         }
     }
@@ -600,7 +600,7 @@ impl Overlay {
         cx.spawn(async move |this, cx| {
             let (books, took) = books.await;
             let warm = this.update(cx, |this, cx| match books {
-                Ok(b) => { this.say(format!("data: read in {took:.1} ms")); this.use_books(b); this.warm(game, cx) }
+                Ok(b) => { this.say(format!("data: read in {took:.1} ms")); this.use_books(b, cx); this.warm(game, cx) }
                 Err(e) => { this.say(format!("data: {e}")); false }
             });
             if !warm.unwrap_or(false) { return }
@@ -657,7 +657,7 @@ impl Overlay {
         self.clusters = Some(Clusters::new(&market.client, move || { let _ = clusters.unbounded_send(()); }));
         market.prices.go_on(self.prices[usize::from(poe2)].take());
         self.market = Some((market.clone(), sources));
-        self.apply_choices();
+        self.apply_choices(cx);
         self.keep_prices();
         cx.spawn(async move |this, cx| while heard.next().await.is_some() {
             while heard.try_recv().is_ok() {}
@@ -676,7 +676,7 @@ impl Overlay {
                     Some(Shown::Rule { .. } | Shown::Note(_) | Shown::Ready) | None => {}
                 }
                 this.loot_prices(cx);
-                this.marks_know();
+                this.marks_know(cx);
             });
             if told.is_err() { break }
         }).detach();
@@ -1385,7 +1385,7 @@ impl Render for Overlay {
                         let gap = px(self.gap());
                         div().absolute().top_0().h_full().flex().items_center().when(*right, |d| d.right(gap)).when(!*right, |d| d.left(gap)).child(div().occlude().child(card.clone()))
                     }
-                    Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone())),
+                    Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone()).children(self.marks_undo(text, cx))),
                     Shown::Ready => {
                         let s = self.settings.borrow();
                         let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();

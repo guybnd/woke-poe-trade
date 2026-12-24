@@ -7483,6 +7483,7 @@ name = "woke-over"
 version = "0.0.0"
 dependencies = [
  "brotli-decompressor",
+ "futures",
  "gpui",
  "gpui_platform",
  "gpui_renderer_wgpu",
@@ -7490,6 +7491,7 @@ dependencies = [
  "serde",
  "serde_json",
  "woke-net",
+ "woke-screen",
  "woke-settings",
  "woke-ui",
 ]
