@@ -218,7 +218,7 @@ export class OverlayWindow {
     if (this.isInteractable) {
       this.isCardActive = false
       this.isInteractable = false
-      if (this.isFocused || OverlayController.targetHasFocus) {
+      if (this.isFocused || OverlayController.targetHasFocus || OverlayController.overlayTookFocus) {
         OverlayController.focusTarget()
         this.mirrorLibrary(true)
         this.poeWindow.isActive = true

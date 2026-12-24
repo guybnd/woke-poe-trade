@@ -73,6 +73,9 @@ class OverlayFollower {
   // The game's picture (no title bar), in physical pixels.
   targetBounds: Rectangle = { x: 0, y: 0, width: 0, height: 0 }
   targetHasFocus = false
+  // The game lost the front to the overlay, which hasn't lost it since. Right after
+  // the switch overlayHasFocus can still say no: Windows is a moment behind.
+  overlayTookFocus = false
 
   private window?: BrowserWindow
   private started = false
@@ -97,6 +100,7 @@ class OverlayFollower {
     this.started = true
     this.window = window
     window?.on('blur', () => {
+      this.overlayTookFocus = false
       // Overlay to some other program (to the game is handled by its focus).
       if (!this.targetHasFocus && this.handingFocusTo !== 'game') window.hide()
     })
@@ -140,17 +144,20 @@ class OverlayFollower {
       case FOCUS:
         this.handingFocusTo = undefined
         this.targetHasFocus = true
+        this.overlayTookFocus = false
         this.window?.setIgnoreMouseEvents(true)
         if (this.window && !this.window.isVisible()) this.showOverGame(this.window)
         this.events.emit('focus')
         break
       case BLUR:
         this.targetHasFocus = false
-        if (!this.wentToOverlay(e.toOverlay)) this.window?.hide()
+        this.overlayTookFocus = this.wentToOverlay(e.toOverlay)
+        if (!this.overlayTookFocus) this.window?.hide()
         this.events.emit('blur')
         break
       case DETACH:
         this.targetHasFocus = false
+        this.overlayTookFocus = false
         this.window?.hide()
         this.events.emit('detach')
         break

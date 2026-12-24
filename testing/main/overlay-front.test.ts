@@ -333,7 +333,7 @@ describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (titl
 
   // An open price check follows the mouse, and gives the game the front back
   // when the mouse leaves it.
-  const openCheck = async (refused: boolean) => {
+  const openCheck = async (refused: boolean, lagging = false) => {
     const app = await start(title)
     const { Shortcuts } = await import('../../main/src/shortcuts/Shortcuts')
     const { uIOhook } = await import('../../main/native/uiohook')
@@ -345,6 +345,7 @@ describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (titl
     const shortcuts = await Shortcuts.create({ write () {} } as any, app.overlay, app.game, {} as any, server)
     shortcuts.updateActions([{ shortcut: 'Shift + Space', action: { type: 'toggle-overlay' }, keepModKeys: true }], false, false, true)
     desk.refuses = refused
+    desk.lagging = lagging
     app.overlay.assertOverlayActive()
     fromPage['OVERLAY->MAIN::track-area']({ holdKey: 'Ctrl', closeThreshold: 40, dpr: 1, from: { x: 100, y: 100 }, area: { x: 50, y: 50, width: 200, height: 200 } })
     const settle = async () => { await vi.advanceTimersByTimeAsync(0) }
@@ -393,6 +394,26 @@ describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (titl
     expect(overlay.isInteractable).toBe(false)
     expect(window.visible).toBe(true)
     expect(window.clickThrough).toBe(true)
+  })
+
+  it('the mouse leaving a price check goes back to the game while Windows is a moment behind its own event', async () => {
+    const { overlay, game, hotkeysOn, mouseLeaves } = await openCheck(false, true)
+    expect(overlay.isFocused).toBe(false) // what Windows still says
+    await mouseLeaves()
+    expect(desk.front).toBe('game')
+    expect(hotkeysOn()).toBe(true)
+    expect(game.isActive).toBe(true)
+  })
+
+  it('the mouse leaving a price check that had the front changes nothing in another program', async () => {
+    const { game, window, settle, hotkeysOn, mouseLeaves } = await openCheck(false)
+    desk.bring('other')
+    await settle()
+    await mouseLeaves()
+    expect(desk.front).toBe('other')
+    expect(hotkeysOn()).toBe(false)
+    expect(game.isActive).toBe(false)
+    expect(window.visible).toBe(false)
   })
 
   it('a dock card that was refused the front never pulls the game over another program', async () => {
