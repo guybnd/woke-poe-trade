@@ -498,7 +498,8 @@ const inMap = part('tips-and-tours/map', 120, "In a map three price checks show 
 export default [
   area('settings-pages', [appLog, performance, essence, newKey]),
   area('settings-check', [priceCheck]),
-  area('settings-switches', [switches]),
+  // The runner keeps a start from searching by itself: here that is what is looked at, over saved answers.
+  area('settings-switches', [switches], { env: { WOKE_NO_SEARCH: undefined } }),
   area('settings-tools', [off]),
   area('settings-maps', [oneSet]),
   area('settings-look', [looking]),
