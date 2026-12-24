@@ -55,7 +55,7 @@ export const FILES: Record<Game, () => string[]> = {
 // ---- what is written ----
 
 const BOX = new Set(['min', 'max', 'weight'])
-function plain (v: unknown, key = ''): unknown {
+export function plain (v: unknown, key = ''): unknown {
   if (v === undefined || v === null || v === false || (v === '' && BOX.has(key))) return undefined
   if (typeof v === 'number') return Number.isFinite(v) ? v : String(v)
   if (Array.isArray(v)) return v.length ? v.map(x => plain(x) ?? null) : undefined
@@ -76,7 +76,7 @@ function source (s: any): unknown {
   return [i.type, i.tier ?? null, i.generation ?? null, i.name ?? null, s.stat.stat.ref, c ? [c.value, c.min, c.max].map(n => plain(n)) : null]
 }
 const row = (f: StatFilter) => plain({ ...f, sources: f.sources?.map(source) })
-const rowOrGroup = (s: FilterOrGroup) => s.group
+export const rowOrGroup = (s: FilterOrGroup) => s.group
   ? plain({ group: s.group, expanded: s.expanded, meta: row(s.meta), stats: s.stats.map(row) })
   : row(s)
 
