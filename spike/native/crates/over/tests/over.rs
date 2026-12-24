@@ -25,9 +25,9 @@ impl Desk {
                 Some(once.clone().map(|v| v.to_string()))
             }),
             settings: Rc::new(RefCell::new(Settings::new(Game::Poe1, Book::of(Game::Poe1).default.clone()))),
-            book: Rc::new(|| None), unit: Rc::new(Default::default), icon: Rc::new(|_| None),
+            book: Rc::new(|| None), unit: Rc::new(Default::default), icon: Rc::new(|_| None), marks: Arc::default(),
         };
-        let over = cx.new(|_| Over::new(from));
+        let over = cx.new(|cx| Over::new(from, cx));
         let (said, drawn) = (Rc::new(RefCell::new(vec![])), Rc::new(Cell::new(0)));
         cx.update(|cx| {
             let said = said.clone();

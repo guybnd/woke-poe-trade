@@ -18,6 +18,7 @@ pub mod fit;
 #[doc(hidden)]
 pub mod image;
 mod later;
+pub mod marks;
 #[doc(hidden)]
 pub mod ocr;
 #[doc(hidden)]
@@ -88,6 +89,9 @@ impl Screen {
             unid: Unid::new(game.clone(), icons), game, ocr,
         }
     }
+
+    /// What draws over the game says here where its marks are, so none is read.
+    pub fn marks(&self) -> Arc<marks::Marks> { self.scans.marks() }
 
     /// Whether the reader is in memory, for the tests.
     #[doc(hidden)]

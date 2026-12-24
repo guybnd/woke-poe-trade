@@ -43,7 +43,7 @@ fn main() {
     let sources = move || Sources {
         ask: Arc::new({ let saved = saved.clone(); move |op, _| (op == "market-latest").then(|| Ok(saved.clone())) }),
         settings: Rc::new(RefCell::new(Settings::new(Game::Poe1, Book::of(Game::Poe1).default.clone()))),
-        book: Rc::new(|| None), unit: Rc::new(Default::default), icon: Rc::new({ let icons = icons.clone(); move |n| icons.get(n).map(|i| i.clone().into()) }),
+        book: Rc::new(|| None), unit: Rc::new(Default::default), icon: Rc::new({ let icons = icons.clone(); move |n| icons.get(n).map(|i| i.clone().into()) }), marks: Arc::default(),
     };
     let shots: Vec<Shot> = had["shots"].as_array().unwrap().iter().filter(|s| s["name"].as_str().unwrap().contains(&only)).map(|shot| {
         let (name, kind) = (shot["name"].as_str().unwrap().to_owned(), shot["kind"].as_str().unwrap());
@@ -79,7 +79,8 @@ fn draw(assets: &Path, out: &Path, sources: impl Fn() -> Sources + 'static, shot
         cx.allow_parking();
         cx.update(|cx| woke_ui::init(assets, cx));
         let from = sources();
-        let win = cx.open_window(shot.size, |_, cx| { let over = cx.new(|_| Over::new(from)); cx.new(|_| Stage { game: None, over }) }).unwrap();
+        let marks = from.marks.clone();
+        let win = cx.open_window(shot.size, |_, cx| { let over = cx.new(|cx| Over::new(from, cx)); cx.new(|_| Stage { game: None, over }) }).unwrap();
         cx.simulate_window_scale_factor_change(win.into(), std::env::var("WOKE_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1.));
         cx.update_window(win.into(), |view, _, cx| view.downcast::<Stage>().unwrap().update(cx, |s, cx| shot.show(s, cx))).unwrap();
         for _ in 0..4 {
@@ -88,6 +89,8 @@ fn draw(assets: &Path, out: &Path, sources: impl Fn() -> Sources + 'static, shot
         }
         let img = cx.capture_screenshot(win.into()).unwrap();
         img.save(out.join(&shot.file)).unwrap();
+        let places: Vec<[i32; 4]> = marks.places().iter().map(|r| [r.x, r.y, r.w, r.h]).collect();
+        std::fs::write(out.join(&shot.file).with_extension("json"), json!(places).to_string()).unwrap();
         println!("{} {}x{}", shot.file, img.width(), img.height());
     }
 }
@@ -96,7 +99,7 @@ fn draw(assets: &Path, out: &Path, sources: impl Fn() -> Sources + 'static, shot
     let (assets, out) = (assets.to_owned(), out.to_owned());
     gpui_platform::application().run(move |cx| {
         woke_ui::init(&assets, cx);
-        let over = cx.new(|_| Over::new(sources()));
+        let over = cx.new(|cx| Over::new(sources(), cx));
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1920.), px(1080.))))),
             titlebar: None, focus: false, show: false, kind: WindowKind::PopUp, ..Default::default()

@@ -8,7 +8,9 @@ pub mod prices;
 #[doc(hidden)]
 pub mod rules;
 
-use gpui::{Context, EventEmitter, SharedString, Window, div, prelude::*};
+use futures::StreamExt;
+use futures::channel::mpsc;
+use gpui::{Bounds, Context, EventEmitter, Pixels, SharedString, Window, canvas, div, prelude::*};
 use prices::Prices;
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -17,6 +19,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use woke_net::prices::book::PriceBook;
 use woke_net::prices::units::PriceUnit;
+use woke_screen::Rect;
+use woke_screen::marks::Marks;
 use woke_settings::Settings;
 
 /// An op of the app's, answered as JSON text; it may take long, so it's asked
@@ -34,6 +38,9 @@ pub struct Sources {
     pub unit: Rc<dyn Fn() -> PriceUnit>,
     /// An item's picture by its name.
     pub icon: Rc<dyn Fn(&str) -> Option<SharedString>>,
+    /// `Screen::marks` of the reader that looks at this game: it's told where
+    /// the marks are, and asks them off the screen when it has to read there.
+    pub marks: Arc<Marks>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -43,6 +50,12 @@ pub enum OverEvent {
     /// A key of ours couldn't do its work: why, for the player.
     Failed(String),
 }
+
+/// After the reader's grab, for what it read to get here first: old marks
+/// that are about to go don't flash up again.
+const NEWS: Duration = Duration::from_millis(40);
+/// A window that's put away has gone from the screen by then.
+const GONE: Duration = Duration::from_millis(100);
 
 /// How old the saved prices may get while a scan runs before they're looked
 /// at again. Today's page reads them after each save, about each half hour.
@@ -56,11 +69,32 @@ pub struct Over {
     /// When they were asked for, and the league.
     asked: Option<(Instant, String)>,
     essence: essence::Essence,
+    /// The reader grabs the screen: nothing is drawn. `news`: something else to draw since.
+    held: bool,
+    news: bool,
+    /// The last places told, and of which drawing: one overtaken says nothing more.
+    told: Rc<RefCell<(Vec<Rect>, u64)>>,
 }
 impl EventEmitter<OverEvent> for Over {}
 
 impl Over {
-    pub fn new(from: Sources) -> Over { Over { from, front: true, shows: false, prices: Prices::default(), asked: None, essence: Default::default() } }
+    pub fn new(from: Sources, cx: &mut Context<Self>) -> Over {
+        let (tell, mut told) = mpsc::unbounded();
+        from.marks.told(move |hide| { let _ = tell.unbounded_send(hide); });
+        cx.spawn(async move |this, cx| while let Some(hide) = told.next().await {
+            if !hide && !this.read_with(cx, |o, _| o.news).unwrap_or(true) { cx.background_executor().timer(NEWS).await }
+            // Asked for again meanwhile.
+            let mut last = hide;
+            while let Ok(h) = told.try_recv() { last = h }
+            if this.update(cx, |o, cx| o.hold(last, cx)).is_err() { break }
+        }).detach();
+        Over { from, front: true, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), held: false, news: false, told: Rc::default() }
+    }
+
+    fn hold(&mut self, hold: bool, cx: &mut Context<Self>) {
+        self.news = false;
+        if std::mem::replace(&mut self.held, hold) != hold && self.shows { cx.notify() }
+    }
 
     /// The game, or the app over it, is in front. Behind something else the
     /// marks are off the screen, and back with the game.
@@ -131,16 +165,59 @@ impl Over {
 
     /// Something to draw came, went or is another.
     fn changed(&mut self, cx: &mut Context<Self>) {
+        self.news = true;
         let shows = self.front && self.essence.any();
         if shows || self.shows { cx.notify() }
-        if std::mem::replace(&mut self.shows, shows) != shows { cx.emit(OverEvent::Shows(shows)) }
+        if std::mem::replace(&mut self.shows, shows) == shows { return }
+        cx.emit(OverEvent::Shows(shows));
+        // The window may be put away without being drawn once more.
+        if !shows {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(GONE).await;
+                let _ = this.update(cx, |o, _| if !o.shows { Told { marks: o.from.marks.clone(), last: o.told.clone() }.now(vec![]) });
+            }).detach();
+        }
     }
+}
+
+/// Says where the marks are: before a drawing shows the old places too, and
+/// once it's on the screen only its own.
+struct Told { marks: Arc<Marks>, last: Rc<RefCell<(Vec<Rect>, u64)>> }
+impl Told {
+    fn now(self, places: Vec<Rect>) {
+        let mut l = self.last.borrow_mut();
+        *l = (places.clone(), l.1 + 1);
+        self.marks.at(places);
+    }
+    fn drawing(self, places: Vec<Rect>, window: &Window) {
+        let mut l = self.last.borrow_mut();
+        if l.0 == places { return }
+        self.marks.at(l.0.iter().chain(&places).copied().collect());
+        *l = (places.clone(), l.1 + 1);
+        let of = l.1;
+        drop(l);
+        // The first is when it's handed to the screen, the second when that has shown it.
+        window.on_next_frame(move |window, _| window.on_next_frame(move |_, _| if self.last.borrow().1 == of { self.marks.at(places) }));
+    }
+}
+fn pixels(b: &Bounds<Pixels>, from: &Bounds<Pixels>, scale: f32) -> Rect {
+    let (a, z) = (b.origin - from.origin, b.bottom_right() - from.origin);
+    let (x, y) = ((a.x.as_f32() * scale).floor() as i32, (a.y.as_f32() * scale).floor() as i32);
+    Rect { x, y, w: (z.x.as_f32() * scale).ceil() as i32 - x, h: (z.y.as_f32() * scale).ceil() as i32 - y }
 }
 
 impl Render for Over {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let live = (self.from.book)().and_then(|b| b.divine);
         let rates = self.prices.rates(live, (self.from.unit)());
-        div().absolute().top_0().left_0().size_full().overflow_hidden().when(self.shows, |d| d.children(self.essence.draw(&self.from, &self.prices, &rates)))
+        let places = look::Places::default();
+        let told = Told { marks: self.from.marks.clone(), last: self.told.clone() };
+        div().absolute().top_0().left_0().size_full().overflow_hidden()
+            .when(self.shows && !self.held, |d| d.children(self.essence.draw(&self.from, &self.prices, &rates, &places)))
+            // Last: the marks' places are known by now.
+            .child(canvas(move |all, window, _| {
+                let scale = window.scale_factor();
+                told.drawing(places.0.borrow().iter().map(|b| pixels(b, &all, scale)).collect(), window)
+            }, |_, _, _, _| {}).absolute().top_0().left_0().size_full())
     }
 }
