@@ -90,6 +90,14 @@ With the game (or the stand-in game) in front and the overlay shut:
 27. PoE 1, Net worth card: the chart shows the point under the mouse, a click
     keeps it, a click beside it lets it go. Both games, Sessions card: a tile
     and a stretch of the bar say what they are.
+28. Overlay open, dismiss an icon, Ctrl + Z: it's back. The same with a scan's
+    or the filter's note that has an Undo, also over a price check: the check stays.
+29. Overlay open: right-click the toolbar's grip, arrow keys and Enter pick a
+    line, Escape shuts only the menu. Click a pin's half-moon: Up and Down
+    change it by 5.
+30. PoE 1: an atlas strategy or a build drawn on the game's tree, then the key
+    that hides everything, twice: the drawing is gone and stays gone. The
+    Challenges card explains "4m ago" on hover.
 
 A scan that copies the screen sees the dock, as with today's app. The places
 that take the mouse are in `PlayEvent::Areas`, in real pixels.
@@ -133,5 +141,8 @@ app, so their words aren't in it: those need a place read off a picture.
 | 25 | overlay open, an item's text on the clipboard (one plain, one of Path of Building's), Ctrl + V | the check of that item is up |
 | 26 | a price check up, then a filter reload | a picture shows both |
 | 27 | PoE 1: Net worth card held, move along the chart; both: Sessions card, rest on a tile | a picture shows the point's card, and the tile's help |
+| 28 | right-click an icon, dismiss for this map, Ctrl + Z | the icon is in `dock where` again |
+| 29 | right-click `grip`, Up, Enter | the page opens Settings on Icon row |
+| 30 | PoE 1: a tree drawn, the hide key twice | a picture shows no lines on the tree |
 
 By hand only: 13 to 15 (typing a search, the layout menu, a first start).
