@@ -94,6 +94,16 @@ What a joined file was goes to `before-import-<time>`. `caught-up.json` says it
 is done; `catch_up::done` writes it after a takeover, so nothing deleted here
 comes back.
 
+`filter_again::once(kept, source, tables)`, after those two and once, also when an
+earlier build did a takeover: each game's loot filter of today's app takes the
+place of the one here, unless that one was changed by hand. Untouched means equal
+to a new player's (with an earlier build's gear line mended first, see
+`Profiles::read`) or to what came over, which `apt-data/config.json` still has. What can't be
+told stays: a filter that came with the later catch-up, and switches of a build's
+rules, which are written to both. What was here goes to
+`before-import-<time>/loot`. The game's filter file isn't touched: what came over
+counts as never saved. A filter that stays gets its undo steps mended too.
+
 **Settings in both apps** (`join.rs`), in the same step and also only once, with a
 mark of its own (`settings` in `caught-up.json`):
 

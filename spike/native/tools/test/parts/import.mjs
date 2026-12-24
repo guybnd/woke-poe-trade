@@ -346,6 +346,48 @@ const shown = part('taking-over-your-settings/both-sides-shown', 120, "After suc
   await p.keep('zone-notes')
 }, { covers: [] })
 
+// ---- a loot filter in both ----
+
+const WORD = { 1: 'one', 2: 'two' }
+const lootOf = (kept, g) => path.join(kept, 'loot', poe(g), 'settings.json')
+const games = user => path.join(user, 'Documents/My Games')
+/** Each loot filter in the game's own folders. */
+const inGame = user => fs.existsSync(games(user)) ? Object.fromEntries(Object.entries(sums(games(user))).filter(([f]) => f.endsWith('.filter'))) : {}
+function twoFilters (ctx, user, kept) {
+  today(ctx, user, withFilters(newer(ctx)))
+  put(path.join(kept, 'apt-data/config.json'), used(ctx))
+  put(path.join(kept, 'apt-data/woke-app.json'), prefs(ctx.game))
+  // As an earlier build wrote them: a new player's, and one with two prices changed by hand.
+  const wrote = json(path.join(ctx.native, 'crates/setup/tests/filter/before-034349a3d.json'))
+  for (const g of [1, 2]) {
+    put(lootOf(kept, g), wrote[poe(g)][g === ctx.game ? 'fresh' : 'hand'])
+    put(path.join(games(user), g === 2 ? 'Path of Exile 2' : 'Path of Exile', 'Made up.filter'), '# made up\n')
+  }
+  before.set(kept, { from: sums(old(user)), loot: { 1: text(lootOf(kept, 1)), 2: text(lootOf(kept, 2)) }, game: inGame(user) })
+}
+const lootFilter = part('taking-over-your-settings/your-loot-filter', 120, "Native has a loot filter of each game, one never changed and the other changed by hand, and today's app has another of both. The unchanged one becomes today's; the changed one stays. What was there is kept, the log says both, the game's own folder gets nothing, and a second start changes nothing.", "The filter's window isn't opened, and nothing is saved.", async (p, finds, ctx, s) => {
+  const was = before.get(s.kept), mine = ctx.game, not = 3 - mine, from = old(s.user)
+  const names = g => json(lootOf(s.kept, g))?.profiles?.map(e => e.name) ?? []
+  const right = when => {
+    finds.check(`${when}: PoE ${mine}'s filter is today's`, show(names(mine)) === show([`Filter of ${WORD[mine]}`]), show(names(mine)))
+    const v = json(lootOf(s.kept, not))?.presets
+    finds.check(`${when}: PoE ${not}'s, changed by hand, is still the one from here`, show(names(not)) === show(['My filter']) && v?.currency?.line === 1.5 && v?.chancing?.div === 3, show([names(not), v?.currency?.line, v?.chancing?.div]))
+    finds.check(`${when}: the game's own filter folders are as they were`, Object.keys(was.game).length === 2 && !other(was.game, inGame(s.user)).length, other(was.game, inGame(s.user)).join(', '))
+  }
+  right('after it')
+  const kept = asides(s.kept).filter(f => text(path.join(s.kept, f, 'loot', poe(mine), 'settings.json')) === was.loot[mine])
+  finds.check('the one from before is kept, to the letter', kept.length === 1, show(asides(s.kept)))
+  const said = l => /loot filter/.test(l)
+  finds.check('the log says which came over and which stayed', s.log.some(l => l.includes(`Your PoE ${mine} loot filter is now the one from the app you had. Save it once to use it.`)) && s.log.some(l => l.includes(`Your PoE ${not} loot filter stayed as you have it here.`)), s.log.filter(said).join(' | '))
+  untouched(finds, 'after it', was.from, from)
+  const then = [1, 2].map(g => text(lootOf(s.kept, g)))
+  await ctx.again()
+  await sleep(1500)
+  right('after a second start')
+  finds.check('and it wrote neither again', show([1, 2].map(g => text(lootOf(s.kept, g)))) === show(then))
+  untouched(finds, 'after a second start', was.from, from)
+})
+
 const tooOld = part('old-settings-files', 90, "With settings of an older version in today's folder it says to start today's app first, takes nothing and changes nothing there.", '', async (p, finds, ctx, s) => {
   const from = old(s.user), was = before.get(s.kept).from, why = json(path.join(s.kept, 'takeover.json'))
   finds.check("the log says why, and to start today's app", p.said("Couldn't take over the settings of the app you had: Those settings are from an older version. Update today's app, start it once and try again."), s.log.filter(l => /the app you had/.test(l)).join(' | '))
@@ -408,6 +450,7 @@ export default [
   area('import-checks', (ctx, user) => today(ctx, user, newer(ctx)), [ownChecks]),
   area('import-later', (ctx, user, kept) => { put(path.join(kept, 'apt-data/config.json'), used(ctx)); put(path.join(kept, 'apt-data/woke-app.json'), prefs(ctx.game)) }, [later]),
   area('import-both', bothSides, [both]),
+  area('import-filter', twoFilters, [lootFilter]),
   area('import-both-shown', bothSides, [shown], { page: true }),
   area('import-old', (ctx, user, kept) => { const c = newer(ctx); c.configVersion = 17; today(ctx, user, c); before.set(kept, { from: sums(old(user)) }) }, [tooOld]),
   area('import-setup', () => {}, [setup])

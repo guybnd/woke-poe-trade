@@ -1,10 +1,9 @@
-//! A filter used in this app before today's came over, or set up by a build with the wrong line, on made-up folders.
+//! A filter used in this app before today's came over, on made-up folders.
 //! `tests/filter/*.json` is what those builds wrote, made with their own code (the commit before 034349a3d, and the last
-//! one with version 12 of the weights): `fresh` a new player's, `hand` two other settings changed, `chosen` the line moved
-//! and moved back, `two` a second filter that was never opened.
+//! one with version 12 of the weights): `fresh` a new player's, `hand` two other settings changed.
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-use woke_loot::{GameTables, compose::Config, tuning::Game};
+use woke_loot::{GameTables, compose::Config, history::{self, Timeline}, profiles::Profiles, tuning::Game};
 use woke_setup::{catch_up, filter_again};
 
 const BUILDS: [&str; 2] = [include_str!("filter/before-034349a3d.json"), include_str!("filter/weights-12.json")];
@@ -104,6 +103,8 @@ fn todays_filter_takes_the_place_of_an_untouched_one() {
         let said = pc.start();
         assert!(said.len() == 1 && said[0].contains("now the one from the app you had"), "{said:?}");
         let now = pc.get(&pc.mine("settings.json"));
+        // The line is theirs, whatever it is, when the window reads it.
+        assert_eq!(now["lineMended"], true);
         assert_eq!((need(&now), &now["presets"], &now["neversink"]["level"]), (20., &theirs["presets"], &json!(3)));
         // Never written before your Save.
         assert!(now.as_object().unwrap().keys().all(|k| !k.starts_with("saved")));
@@ -160,82 +161,58 @@ fn the_same_in_both_is_left_alone() {
     });
 }
 
+/// The filter's window may have read it first, and mended the gear line.
 #[test]
-fn an_untouched_one_with_the_wrong_line_starts_afresh() {
-    each("fresh", |pc, g, _, wrote| {
-        pc.put("today/apt-data/config.json", &json!({ "configVersion": 18, "widgets": [] }));
+fn a_mended_one_that_was_never_touched_is_still_untouched() {
+    each("mended", |pc, g, bad, wrote| {
+        for (i, first) in [wrote["fresh"].clone(), json!({}), Config::fresh(g).save()].into_iter().enumerate() {
+            let pc = Pc::new(&format!("mended-{i}"), pc.1);
+            pc.todays(&another(g));
+            let mended = Profiles::read(first, g);
+            let mut v = mended.config.clone();
+            if i == 1 { v = Profiles::read(Config::fresh(g).save(), g).config }
+            assert!(need(&v) != bad && v["lineMended"] == true);
+            pc.put(&pc.mine("settings.json"), &v);
+            assert!(pc.start()[0].contains("now the one from the app you had"));
+            assert_eq!(need(&pc.get(&pc.mine("settings.json"))), 20.);
+        }
+    });
+}
+
+/// Theirs may stand at the very number the fault gave: it comes over, and stays when it's read.
+#[test]
+fn a_line_of_todays_is_never_mended() {
+    each("theirs", |pc, g, bad, wrote| {
+        let mut theirs = another(g);
+        theirs["presets"]["weights"]["need"] = json!(bad);
+        pc.todays(&theirs);
         pc.put(&pc.mine("settings.json"), &wrote["fresh"]);
-        pc.put(&pc.mine("settings.backup.json"), &wrote["fresh"]);
-        assert!(pc.start()[0].contains("starts afresh"));
-        assert!(pc.get(&pc.mine("settings.json")).is_null() && pc.get(&pc.mine("settings.backup.json")).is_null());
-        assert_eq!(pc.aside("settings.json"), wrote["fresh"]);
-        // With no app from before at all, and a new player's right ones.
-        let pc = Pc::new("right", pc.1);
-        let right = Config::fresh(g).save();
-        pc.put(&pc.mine("settings.json"), &right);
-        assert!(pc.start().is_empty());
-        assert_eq!(pc.get(&pc.mine("settings.json")), right);
+        assert!(pc.start()[0].contains("now the one from the app you had"));
+        assert_eq!(need(&Profiles::read(pc.get(&pc.mine("settings.json")), g).config), bad);
     });
 }
 
 #[test]
-fn your_changes_stay_and_the_line_is_put_right() {
+fn your_changes_stay_and_an_undo_keeps_the_right_line() {
     each("hand", |pc, g, bad, wrote| {
-        for with_todays in [false, true] {
-            let pc = Pc::new(&format!("hand-{with_todays}"), pc.1);
+        for (i, (with_todays, mended)) in [(false, false), (true, false), (true, true)].into_iter().enumerate() {
+            let pc = Pc::new(&format!("hand-{i}"), pc.1);
             if with_todays { pc.todays(&another(g)) }
-            pc.put(&pc.mine("settings.json"), &wrote["hand"]);
+            let mine = if mended { Profiles::read(wrote["hand"].clone(), g).config } else { wrote["hand"].clone() };
+            pc.put(&pc.mine("settings.json"), &mine);
             pc.put(&pc.mine("history.json"), &wrote["handHistory"]);
             let said = pc.start();
-            assert!(said.len() == 1 && said[0].contains("put right"), "{said:?}");
-            let now = pc.get(&pc.mine("settings.json"));
-            let right = woke_loot::json::of(&Config::fresh(g).presets.weights);
-            assert_eq!((&now["presets"]["weights"]["need"], &now["presets"]["weights"]["flasks"]), (&right["need"], &right["flasks"]));
-            // All else is as it was.
-            let mut back = now.clone();
-            back["presets"]["weights"]["need"] = wrote["hand"]["presets"]["weights"]["need"].clone();
-            back["presets"]["weights"]["flasks"] = wrote["hand"]["presets"]["weights"]["flasks"].clone();
-            assert_eq!(back, wrote["hand"]);
-            // An undo doesn't bring it back.
+            assert_eq!(said.iter().filter(|s| s.contains("stayed as you have it here")).count(), with_todays as usize, "{said:?}");
+            assert_eq!(pc.get(&pc.mine("settings.json")), mine);
             let h = pc.get(&pc.mine("history.json"));
             assert_eq!(h["steps"].as_array().unwrap().len(), 2);
             for s in h["steps"].as_array().unwrap() { for side in ["before", "after"] { assert!(need(&s[side]) != bad) } }
-            assert_eq!((pc.aside("settings.json"), pc.aside("history.json")), (wrote["hand"].clone(), wrote["handHistory"].clone()));
-        }
-    });
-}
-
-#[test]
-fn a_line_you_chose_stays_and_one_nobody_can_tell_is_said() {
-    each("chosen", |pc, _, bad, wrote| {
-        pc.put(&pc.mine("settings.json"), &wrote["chosen"]);
-        pc.put(&pc.mine("history.json"), &wrote["chosenHistory"]);
-        assert!(pc.start().is_empty());
-        assert_eq!((need(&pc.get(&pc.mine("settings.json"))), pc.get(&pc.mine("settings.json"))), (bad, wrote["chosen"].clone()));
-        // The oldest changes are gone from the history, or all of it.
-        let mut short = wrote["handHistory"].clone();
-        short["steps"].as_array_mut().unwrap().remove(0);
-        for h in [short, Value::Null] {
-            let pc = Pc::new("unsure", pc.1);
-            pc.put(&pc.mine("settings.json"), &wrote["hand"]);
-            if !h.is_null() { pc.put(&pc.mine("history.json"), &h) }
-            assert!(pc.start()[0].contains("may hide too much gear"));
-            assert_eq!(pc.get(&pc.mine("settings.json")), wrote["hand"]);
-        }
-    });
-}
-
-#[test]
-fn a_filter_that_was_never_opened_keeps_the_right_line() {
-    each("two", |pc, g, _, wrote| {
-        pc.put(&pc.mine("settings.json"), &wrote["two"]);
-        assert!(pc.start()[0].contains("put right"));
-        let now = pc.get(&pc.mine("settings.json"));
-        let t = tables(g);
-        for v in [&now, &now["profiles"][1]["data"]] {
-            let mut c = Config::read(v, g).own(g);
-            c.settle(&t);
-            assert_eq!(c.presets.weights, Config::fresh(g).presets.weights);
+            // Undone to the start, it is a new player's.
+            let mut p = Profiles::read(mine.clone(), g);
+            let line = Timeline::read(&h);
+            history::put(&mut p.config, &line.settings_at(0));
+            assert_eq!(woke_loot::json::of(&p.settings().presets.weights), woke_loot::json::of(&Config::fresh(g).presets.weights));
+            assert_eq!((pc.aside("settings.json"), pc.aside("history.json")), (mine, wrote["handHistory"].clone()));
         }
     });
 }
@@ -247,8 +224,13 @@ fn one_game_doesnt_hold_up_the_other() {
     let pc = Pc::new("both", "poe1");
     pc.todays(&another(Game::Poe1));
     for id in ["poe1", "poe2"] { pc.put(&format!("kept/loot/{id}/settings.json"), &all[id]["fresh"]) }
+    pc.put("today/apt-data/config.json", &{
+        let mut c = pc.config(&another(Game::Poe1));
+        c["widgets"][0]["byGame"]["poe2"] = another(Game::Poe2);
+        c
+    });
     let said = pc.start();
-    assert!(said.len() == 2 && said[0].contains("PoE 1 loot filter is now") && said[1].contains("PoE 2 loot filter starts afresh"), "{said:?}");
+    assert!(said.len() == 2 && said[0].contains("PoE 1 loot filter is now") && said[1].contains("PoE 2"), "{said:?}");
     let pc = Pc::new("later", "poe2");
     pc.put(&pc.mine("settings.json"), &all["poe2"]["fresh"]);
     std::fs::create_dir_all(pc.0.join("today/apt-data")).unwrap();

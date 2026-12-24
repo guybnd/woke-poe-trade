@@ -213,7 +213,8 @@ pub(crate) fn filter_of(config: &Value, game: Game) -> Option<Value> {
 
 fn filters(copy: &mut Copy, config: &Value) -> Result<(), String> {
     for game in [Game::Poe1, Game::Poe2] {
-        let Some(own) = filter_of(config, game) else { continue };
+        let Some(mut own) = filter_of(config, game) else { continue };
+        woke_loot::profiles::never_mend(&mut own);
         let to = format!("loot/{}", game::id(game));
         copy.put(&format!("{to}/settings.json"), own.to_string().as_bytes())?;
         let docs = copy.to.join(if game == Game::Poe2 { "woke-docs/loot-filter-poe2" } else { "woke-docs/loot-filter" });

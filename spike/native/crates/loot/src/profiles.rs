@@ -49,6 +49,26 @@ fn mend_presets(presets: Option<&mut Value>, game: Game) {
     }
 }
 
+/// The same in a filter's history: an undo or an older save must not bring that line back. True: something was.
+pub fn mend_history(history: &mut Value, game: Game) -> bool {
+    let was = history.clone();
+    for s in history.get_mut("steps").and_then(Value::as_array_mut).into_iter().flatten() {
+        for side in ["before", "after"] {
+            mend_presets(s.get_mut(side).and_then(|s| s.get_mut("presets")), game);
+        }
+    }
+    for s in history.get_mut("saves").and_then(Value::as_array_mut).into_iter().flatten() {
+        mend_presets(s.get_mut("presets"), game);
+    }
+    *history != was
+}
+/// Settings that didn't start here: their line is their own.
+pub fn never_mend(config: &mut Value) {
+    if let Some(c) = config.as_object_mut() {
+        c.insert(LINE_MENDED.to_string(), true.into());
+    }
+}
+
 /// Without what a file name can't have.
 fn file_words(name: &str) -> String {
     name.replace(['<', '>', ':', '"', '/', '\\', '|', '?', '*'], " ").split_whitespace().collect::<Vec<_>>().join(" ")

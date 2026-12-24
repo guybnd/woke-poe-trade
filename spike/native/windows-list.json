@@ -1147,6 +1147,22 @@
    "group": "b"
   },
   {
+   "id": "taking-over-your-settings/your-loot-filter",
+   "row": "Taking over your settings",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "import",
+   "steps": "Native was used and has a loot filter of each game: this game's as an earlier build gave it to a new player, the other game's changed by hand. Today's app has another filter in both. Start, then start again.",
+   "proof": "This game's filter in `loot/<game>/settings.json` is today's and the other game's is the one from before; what was there is in `before-import-*/loot`; the log says both; the game's own filter folder is unchanged, and so is every hash of the old folder; the second start changes nothing.",
+   "needs": "a build with 95f0f447d; a build that compares the loot filters",
+   "leaves": "",
+   "proven": false,
+   "group": "b"
+  },
+  {
    "id": "old-settings-files",
    "row": "Old settings files",
    "who": "script",
