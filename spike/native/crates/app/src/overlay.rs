@@ -17,7 +17,7 @@ use crate::game_actions::{Lost, What, Who};
 use crate::lost_lines::{self, LostLines, Tell};
 use crate::{game_actions, loot, paths};
 use crate::host::{Host, Word};
-use crate::tools::{READY, Tools, ToolsEvent};
+use crate::tools::{READY, SCANS, Tools, ToolsEvent};
 use crate::web::{Web, WebEvent};
 use woke_pages::Said;
 use crate::platform::{self, Cmd, Event, Hold, Rect};
@@ -373,7 +373,8 @@ impl Overlay {
                 keys::PRICE_PIN => self.pin_pressed(window, cx),
                 t if t.strip_prefix("woke-loot-filter:").is_some_and(|id| id.parse::<i64>().is_ok()) => self.open_loot_at(None, window, cx),
                 t if t.starts_with("woke-loot-filter:") => self.filter_key(t.rsplit(':').next().unwrap_or_default(), window, cx),
-                t => match t.rsplit_once(':').and_then(|(kind, id)| Some((kind, id.parse().ok()?))).filter(|(kind, _)| READY.contains(kind)) {
+                // A scan's key starts or stops it with the game in front: the page's (`action` below), not its window's.
+                t => match t.rsplit_once(':').and_then(|(kind, id)| Some((kind, id.parse().ok()?))).filter(|(kind, _)| READY.contains(kind) && !SCANS.contains(kind)) {
                     Some((_, id)) => self.toggle_tool(id, cx),
                     None if self.marks_key(t, cx) => {}
                     None => if !game_actions::hand(game_actions::action(&target)) { self.other(&target, window, cx) },
@@ -393,7 +394,7 @@ impl Overlay {
             Event::Lost(l) => self.line_lost(l, cx),
             Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
             Event::HotkeysFailed(keys) => {
-                self.say(format!("hotkeys taken: {}", keys.join(", ")));
+                if !keys.is_empty() { self.say(format!("hotkeys taken: {}", keys.join(", "))) }
                 self.host.setup.hotkeys_failed(keys);
             }
         }

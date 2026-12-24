@@ -28,6 +28,8 @@ pub const READY: [&str; 32] = ["woke-net-worth", "woke-trade", "woke-session-ana
     "settings", "woke-regex-library", "woke-poe-re", "woke-trade-searches", "woke-boss-runs", "woke-map-mods", "woke-map-check", "woke-megalo", "woke-forbidden",
     "woke-watchers-eye", "woke-lab-gems", "woke-lab", "woke-challenges", "woke-disenchant", "woke-soul-cores", "woke-wickerman", "woke-scrying", "woke-scarab-flip", "woke-pob-builds",
     "woke-mechanics", "woke-run-timer", "woke-atlas-strategies", "woke-craft", "woke-search", "item-check"];
+/// Their key is for the scan: the window opens from its icon.
+pub const SCANS: [&str; 2] = ["woke-essence-scan", "woke-runeshape-scan"];
 /// The one a kept browser draws unseen after launch.
 const TRIED: &str = "woke-regex-library";
 /// An item can be for a look only, with the game still in front.
