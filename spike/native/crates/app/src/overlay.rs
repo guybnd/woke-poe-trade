@@ -1468,7 +1468,8 @@ impl Render for Overlay {
             .child(canvas(|_, _, _| (), { let me = cx.entity().downgrade(); move |_, _, w, _| w.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
                 if phase == DispatchPhase::Bubble && e.button == BACK { let _ = me.update(cx, |this, cx| this.mouse_back(e.position, screen, cx)); }
             }) }).absolute().size_0())
-            .children(self.marks_drawn())
+            // At the places read off the game, so never zoomed; its text and see-through grounds follow Settings › Look.
+            .children(self.marks_drawn().map(|m| div().absolute().top_0().left_0().size_full().child(look::window(1., m))))
             .children(self.active.then(|| {
                 let s = self.settings.borrow();
                 // No shade behind the small poe.ninja card.

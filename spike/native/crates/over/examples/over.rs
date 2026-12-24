@@ -15,7 +15,7 @@ use woke_settings::{Book, Game, Settings};
 struct Stage { game: Option<Arc<RenderImage>>, over: Entity<Over> }
 impl Render for Stage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().relative().bg(rgb(0)).children(self.game.clone().map(|g| img(g).absolute().top_0().left_0().size_full())).child(self.over.clone())
+        div().size_full().relative().bg(rgb(0)).children(self.game.clone().map(|g| img(g).absolute().top_0().left_0().size_full())).child(div().absolute().top_0().left_0().size_full().child(woke_ui::look::window(1., self.over.clone())))
     }
 }
 fn repo(more: &str) -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..").join(more) }
@@ -98,6 +98,12 @@ fn main() {
     }
 }
 
+/// `WOKE_LOOK=140,50`: the text size and how solid the grounds are, in percent.
+fn worn() -> woke_ui::look::Look {
+    let of = std::env::var("WOKE_LOOK").unwrap_or("100,100".into());
+    let (text, opacity) = of.split_once(',').expect("two numbers");
+    woke_ui::look::Look::read(|k| match k { "woke.textScale" => Some(text), "woke.panelOpacity" => Some(opacity), _ => None })
+}
 struct Shot { file: String, img: Arc<RenderImage>, size: Size<Pixels>, feed: Box<dyn Fn(&mut Over, &mut Context<Over>)> }
 impl Shot {
     fn show(&self, stage: &mut Stage, cx: &mut Context<Stage>) {
@@ -114,7 +120,7 @@ fn draw(assets: &Path, out: &Path, sources: impl Fn() -> Sources + 'static, shot
     for shot in shots {
         let mut cx = HeadlessAppContext::with_platform(text.clone(), Arc::new(()), gpui_platform::current_headless_renderer);
         cx.allow_parking();
-        cx.update(|cx| woke_ui::init(assets, cx));
+        cx.update(|cx| { woke_ui::init(assets, cx); woke_ui::look::set(worn(), cx) });
         let from = sources();
         let marks = from.marks.clone();
         let win = cx.open_window(shot.size, |_, cx| { let over = cx.new(|cx| Over::new(from, cx)); cx.new(|_| Stage { game: None, over }) }).unwrap();
