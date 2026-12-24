@@ -48,6 +48,7 @@ async function begin () {
   if (how === 'says-again' && second) says.note = 'Added 5 saved things from the app you had. 3 settings you have different here stayed.'
   if (how === 'loses-list') fs.rmSync(at('woke-death-recap'), { recursive: true, force: true })
   if (how === 'no-looks') fs.rmSync(at('apt-data/page-storage.json'), { force: true })
+  if (how === 'one-site') fs.rmSync(at('poe2-re.json'), { force: true })
   if (how === 'takes-login') { fs.mkdirSync(at('Network'), { recursive: true }); fs.copyFileSync(path.join(old, 'Network/Cookies'), at('Network/Cookies')) }
   if (how === 'loses-check' && read(at(CHECKS))) write(at(CHECKS), read(at(CHECKS)).slice(0, 1))
   if (how === 'takes-old' && says.problem) { write(at('woke-trades/Made up.json'), []) }

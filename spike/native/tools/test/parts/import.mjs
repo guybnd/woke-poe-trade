@@ -73,6 +73,20 @@ function used (ctx) {
   return c
 }
 const prefs = game => ({ wizardShown: true, autoUpdate: false, stashReader: false, stashReaderChosen: true, game: poe(game), gameChosen: true, lastGame: poe(game) })
+/** What each regex site keeps on its own page, and what may not come along. */
+const SITES = { 'poe.re': ['poe-re.json', 'A filter of one'], 'poe2.re': ['poe2-re.json', 'A filter of two'] }
+/** One thing a site keeps, as Chromium's log of them has it: a record of its own. */
+function kept1 (n, site, key, value) {
+  const latin = t => Buffer.concat([Buffer.from([1]), Buffer.from(t, 'latin1')])
+  const long = b => { const l = []; let n = b.length; while (n > 127) { l.push(n & 127 | 128); n >>= 7 } return Buffer.concat([Buffer.from([...l, n]), b]) }
+  const head = Buffer.alloc(13); head.writeBigUInt64LE(BigInt(n)); head.writeUInt32LE(1, 8); head[12] = 1
+  const data = Buffer.concat([head, long(Buffer.concat([Buffer.from(`_https://${site}\0`), latin(key)])), long(latin(value))])
+  let crc = 0xffffffff
+  for (const b of [1, ...data]) { crc ^= b; for (let i = 0; i < 8; i++) crc = crc & 1 ? crc >>> 1 ^ 0x82f63b78 : crc >>> 1 }
+  crc = ~crc >>> 0
+  const at = Buffer.alloc(7); at.writeUInt32LE(((crc >>> 15 | crc << 17) + 0xa282ead8) >>> 0); at.writeUInt16LE(data.length, 4); at[6] = 1
+  return Buffer.concat([at, data])
+}
 const LISTS = ['woke-market', 'woke-sessions', 'woke-trades', 'woke-death-recap']
 /** A made-up folder of today's app, as it writes them. `c`: its settings. */
 function today (ctx, user, c, app) {
@@ -84,6 +98,9 @@ function today (ctx, user, c, app) {
   // The page's looks, as Chromium keeps them: written by today's own page (goldens/setup/storage.mjs).
   const looks = path.join(ctx.native, 'crates/setup/tests/storage', poe(ctx.game))
   for (const f of fs.readdirSync(looks).filter(f => f !== 'expected.json')) { fs.mkdirSync(path.join(at, 'Local Storage/leveldb'), { recursive: true }); fs.copyFileSync(path.join(looks, f), path.join(at, 'Local Storage/leveldb', f)) }
+  const log = path.join(at, 'Local Storage/leveldb/000003.log')
+  Object.entries(SITES).forEach(([site, [, name]], i) => fs.appendFileSync(log, Buffer.concat([kept1(1000000 + i * 2, site, 'savedFilters', name), kept1(1000001 + i * 2, site, 'access_token', 'MADE-UP-SECRET')])))
+  if (fs.statSync(log).size >= 32768) throw new Error('more than one block: these records would be cut')
   // What must never come along.
   put(path.join(at, 'Network/Cookies'), 'MADE-UP-SECRET')
 }
@@ -110,9 +127,10 @@ function cameOver (finds, ctx, s, when) {
   const no = Object.keys(want).filter(k => looks?.[k] !== want[k])
   finds.check(`${when}: and all ${Object.keys(want).length} looks`, looks && !no.length, looks ? `not as they were: ${no.join(', ')}` : 'no looks file')
   for (const [g, name] of [[1, 'Filter of one'], [2, 'Filter of two']]) finds.check(`${when}: the filter of PoE ${g} came along`, holds(path.join(s.kept, 'loot', poe(g)), name))
+  for (const [site, [file, name]] of Object.entries(SITES)) { const v = json(path.join(s.kept, file)); finds.check(`${when}: the filters saved on ${site} are ready for its page, and nothing else of it`, show(v?.values) === show({ savedFilters: name }), show(Object.keys(v?.values ?? {}))) }
   if (ctx.game === 2) finds.check(`${when}: and PoE 2's days of prices`, fs.readdirSync(s.kept).some(f => /^poe2-price-days-.+\.json$/.test(f)), fs.readdirSync(s.kept).join(', '))
 }
-const noSecret = (finds, s) => finds.check('no login of today\'s app came along', fs.existsSync(path.join(old(s.user), 'Network/Cookies')) && !holds(path.join(s.kept, 'apt-data'), 'MADE-UP-SECRET') && !fs.existsSync(path.join(s.kept, 'Network')))
+const noSecret = (finds, s) => finds.check('no login of today\'s app came along', fs.existsSync(path.join(old(s.user), 'Network/Cookies')) && ![s.kept, path.join(s.kept, 'apt-data')].some(d => fs.readdirSync(d, { withFileTypes: true }).some(f => f.isFile() && fs.readFileSync(path.join(d, f.name)).includes('MADE-UP-SECRET'))) && !fs.existsSync(path.join(s.kept, 'Network')))
 
 // ---- the parts ----
 
@@ -120,7 +138,7 @@ const area = (name, before, parts, more = {}) => ({ name, page: true, start: 600
 /** The app started itself again: up when it says so once more. */
 const upAgain = p => p.wait(() => p.said('ready'), 60000)
 
-const taking = part('taking-over-your-settings', 260, 'The first start brings over settings, lists, looks and filters of both games and changes nothing in the old folder. With a file another program holds it says so, and Try again finishes it. With only the folder of Awakened PoE Trade there, that one comes over.', "That a login isn't lost: none comes along, on purpose. The folders are made up.", async (p, finds, ctx, s) => {
+const taking = part('taking-over-your-settings', 260, 'The first start brings over settings, lists, looks and filters of both games and changes nothing in the old folder. With a file another program holds it says so, and Try again finishes it. With only the folder of Awakened PoE Trade there, that one comes over.', "That a login isn't lost: none comes along, on purpose. The folders are made up. That poe.re and poe2.re show the filters: only that they are ready for their pages, no site is opened.", async (p, finds, ctx, s) => {
   const from = old(s.user), lost = path.join(from, 'woke-trades/Made up.json'), was = before.get(s.kept).from
   finds.check('the log says it took them over', p.said(TOOK), s.log.filter(l => /the app you had/.test(l)).join(' | '))
   finds.check('and nothing is left to say', !json(path.join(s.kept, 'takeover.json'))?.why && json(path.join(s.kept, 'caught-up.json'))?.done === true, show([json(path.join(s.kept, 'takeover.json')), json(path.join(s.kept, 'caught-up.json'))]))
@@ -218,7 +236,7 @@ const later = part('taking-over-your-settings/added-later', 240, "Native was use
   finds.check('the start after adds nothing', !r.said(ADDED) && show(json(path.join(s.kept, LOG))) === show(list))
 
   // From before it was added again, with much more to add; ended while the files are being copied.
-  let cut = null, half = false
+  let cut = null, half = false, lost = false
   const copy = path.join(s.kept, 'catch-up-copy'), done = path.join(s.kept, 'caught-up.json')
   const fresh = (kept, user) => {
     for (const f of ['caught-up.json', 'woke-trades', 'woke-trades-poe2']) fs.rmSync(path.join(kept, f), { recursive: true, force: true })
@@ -226,8 +244,13 @@ const later = part('taking-over-your-settings/added-later', 240, "Native was use
     for (let i = 0; i < MANY; i++) put(path.join(old(user), `woke-trades/League ${i}.json`), [{ of: i, long: 'x'.repeat(20000) }])
     was = sums(from)
   }
-  const look = setInterval(() => { if (cut && !half && fs.existsSync(copy)) { half = true; cut.child.kill('SIGKILL') } }, 2)
-  try { await ctx.again({ before: fresh, started: x => { cut = x } }) } catch (e) { if (!half) throw e } finally { clearInterval(look) }
+  // The copying takes a moment only: a start that got through it before it was seen is made again.
+  for (let go = 0; go < 4 && (!half || json(done)?.done === true); go++) {
+    cut = null; half = false
+    const look = setInterval(() => { if (cut && !half && fs.existsSync(copy)) { half = true; cut.child.kill('SIGKILL') } }, 2)
+    try { await ctx.again({ before: fresh, started: x => { cut = x }, crash: go > 0 && lost }) } catch (e) { if (!half) throw e } finally { clearInterval(look) }
+    lost = half
+  }
   if (!half || json(done)?.done === true) throw new NotReached('the start was over before it could be ended half way')
   // Nobody is left there to be told to quit.
   const last = await ctx.again({ crash: true })

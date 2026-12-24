@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Arc;
 use woke_net::prices::poe2::DaysStore;
-use woke_setup::{Desk, Places, Setup, catch_up, storage, takeover};
+use woke_setup::{Desk, Places, Setup, catch_up, poe_re, storage, takeover};
 
 struct Quiet;
 impl Desk for Quiet {
@@ -39,6 +39,9 @@ fn main() {
                 println!("Added from the app you had: {} files, {} entries, {} leagues' daily prices{left}", a.files, a.entries, days(&a.days));
             }
         }
+    }
+    for said in poe_re::once(&kept, source) {
+        println!("{said}");
     }
     let note = catch_up::note(&kept);
     if let Some(n) = &note {

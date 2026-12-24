@@ -13,7 +13,7 @@ const FIRST = 'taking-over-your-settings', CHECKS = `${FIRST}/your-own-checks`, 
 const WRONG = [
   [BOTH, 'touches', /today's folder is as it was/], [BOTH, 'login', /byte for byte/], [BOTH, 'login-goes', /byte for byte/], [BOTH, 'loses-native', /searches1/], [BOTH, 'no-newer', /searches1/],
   [BOTH, 'one-game', /builds2/], [BOTH, 'their-size', /own changes stay/], [BOTH, 'no-copy', /to the letter/], [BOTH, 'silent', /the log has the note/], [BOTH, 'adds-again', /second start adds nothing/], [BOTH, 'says-again', /does not come again/],
-  [FIRST, 'silent', /the log says it took/], [FIRST, 'touches', /today's folder is as it was/], [FIRST, 'loses-list', /every list/], [FIRST, 'no-looks', /looks/], [FIRST, 'takes-login', /no login/], [FIRST, 'dead-button', /Try again starts/],
+  [FIRST, 'silent', /the log says it took/], [FIRST, 'touches', /today's folder is as it was/], [FIRST, 'loses-list', /every list/], [FIRST, 'no-looks', /looks/], [FIRST, 'one-site', /poe2\.re/], [FIRST, 'takes-login', /no login/], [FIRST, 'dead-button', /Try again starts/],
   [CHECKS, 'loses-check', /both older checks/], [CHECKS, 'other-key', /third of the same/],
   [LATER, 'silent', /what was added/], [LATER, 'loses-check', /as it was, and theirs/], [LATER, 'keeps-half', /after a start ended half way/], [LATER, 'touches', /today's folder is as it was/],
   [OLD, 'silent', /says why/], [OLD, 'takes-old', /nothing came over/]
