@@ -232,7 +232,6 @@ export default [
       await p.key('Enter')
       await sleep(400)
       finds.check('and Enter on it changes nothing', held(s, g) === was)
-      await p.key('Escape')
 
       await toItem(p)
       await cycle(p)
@@ -328,8 +327,8 @@ export default [
       const before = held(s, g)
       await cycle(p)
       const after = await changes(p, s, g, before)
-      const grip = p.place('dock', 'grip')
-      if (!after || !grip) throw new NotReached(`${after ? 'no grip on the dock' : 'no change was kept'}: ${p.places('dock').map(a => a[0]).join(', ')}`)
+      const grip = p.place(O, 'grip')
+      if (!after || !grip) throw new NotReached(`${after ? 'no grip on the toolbar' : 'no change was kept'}: ${names(p)}`)
       await p.click(middle(grip))
       await sleep(400)
       if (p.place(O, 'menu')) await p.key('Escape')
@@ -423,7 +422,8 @@ export default [
       const own = async () => {
         const out = {}
         await open(p)
-        for (const name of ITEMS) { await find(p, name); await p.wait(() => foundSays(p, name), 4000); out[name] = foundSays(p, name); await p.key('Escape') }
+        // No Escape in between: it goes back to the game, as in today's app, also from the search.
+        for (const name of ITEMS) { await find(p, name); await p.wait(() => foundSays(p, name), 4000); out[name] = foundSays(p, name) }
         await shut(p)
         return out
       }

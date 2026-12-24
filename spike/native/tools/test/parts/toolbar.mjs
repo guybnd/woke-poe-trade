@@ -47,7 +47,14 @@ async function away (p) {
 }
 async function needIcon (p, id, ms = 10000) {
   if (!await p.wait(() => icon(p, id), ms)) throw new NotReached(`no ${id} icon. Those there: ${icons(p).join(', ') || 'none'}`)
-  await sleep(400)
+  // The row is in the middle: each icon that comes or goes moves the others.
+  let was = null
+  for (let i = 0; i < 10; i++) {
+    const now = show(icon(p, id))
+    if (now === was) break
+    was = now
+    await sleep(400)
+  }
   return icon(p, id)
 }
 /** Rests on an icon until its card is there. */
@@ -61,9 +68,12 @@ async function card (p, id) {
 const inTheWay = async p => (p.asked ? `Open: ${(await p.tools())?.join(', ') || 'no tool'}. ` : '') + `Icons: ${icons(p).join(', ')}. On the screen: ${p.places('dock').map(a => a[0]).join(', ')}`
 export async function mustCard (p, id) {
   await needIcon(p, id)
-  const b = await card(p, id)
-  if (!b) throw new NotReached(`the ${id} card didn't open. ${await inTheWay(p)}`)
-  return b
+  const from = icon(p, id), b = await card(p, id)
+  if (b) return b
+  // It stays not reached; this only says whether the icon had moved, and whether the mouse coming anew opens it.
+  const now = icon(p, id), way = await inTheWay(p)
+  await away(p)
+  throw new NotReached(`the ${id} card didn't open. The mouse went to the icon at ${show(from)}, after it is at ${show(now)}; ${await card(p, id) ? 'a second try opened it' : "a second try didn't either"}. ${way}`)
 }
 async function menu (p, id) {
   await needIcon(p, id)
@@ -307,12 +317,10 @@ const cards = [
       const copy = words(p, p.place('dock', 'item menu') ?? [0, 0, 0, 0]).find(a => a[0] === 'Copy')
       if (finds.check('it has Copy, for the name', copy, p.places('dock', 'words').map(a => a[0]).slice(-12).join(' | '))) {
         await p.click(middle(copy[1]))
-        await sleep(500)
+        // Asked of the clipboard itself. What else is on it is not for a log: its length does.
+        let held = ''
+        finds.check('the name is on the clipboard', await p.wait(async () => { held = await p.act('clip'); return held === row[0] }, 3000, 150), `${held.length} characters for the ${row[0].length} of ${row[0]}`)
         await away(p)
-        await press(p, 'all-tools')
-        await p.key('Ctrl+V')
-        finds.check('the name is on the clipboard', await p.wait(() => all(p, row[0], null, 'words').length, 2500), all(p, /./, null, 'words').map(a => a[0]).slice(0, 12).join(' | '))
-        await p.key('Escape')
         await p.overlay(true)
       }
     }
@@ -821,12 +829,13 @@ const change = game => having(widget('woke-trade', { ping: false, trackBuying: t
   c => { c.woke.seenNews = [] },
   ...(game === 1 ? [widget('woke-wickerman'), widget('woke-challenges', { dockIcon: true, summaryLeague: 'Standard', lastSynced: Date.now() - 4 * 60000, summary: { done: 3, total: 40, next: [{ n: 4, name: 'Complete these encounters', have: 5, need: 12, done: false }] } })] : []))
 const title = ({ game }) => `Woke toolbar ${game}`
-/** The made-up game's folder, and a filter this player has set up: before that it has no icon. */
+/** The made-up game's folder, and a filter this player has set up: before that it has no icon. With a profile, as
+    today's app keeps it: without one it's an older player's, whose file has another name. */
 function folder (kept, ctx) {
   fs.mkdirSync(gameFolder(kept, ctx.game), { recursive: true })
   const own = path.join(kept, 'loot', `poe${ctx.game}`)
   fs.mkdirSync(own, { recursive: true })
-  fs.writeFileSync(path.join(own, 'settings.json'), JSON.stringify({ ownBase: true, neversink: { on: true, level: 1 }, presets: { currency: { on: true }, weights: { on: true } } }))
+  fs.writeFileSync(path.join(own, 'settings.json'), JSON.stringify({ ownBase: true, profiles: [{ id: 1, name: 'Loot filter' }], activeProfile: 1, neversink: { on: true, level: 1 }, presets: { currency: { on: true }, weights: { on: true } } }))
 }
 const area = (name, parts, more = () => {}, { before = folder, own = change, ...o } = {}) => ({
   name, page: true, start: 90000, parts,

@@ -59,6 +59,9 @@ export function badMoment (tasks, own = -1) {
   return null
 }
 
+/** Whether there are saved answers in it, as crates/net/src/saved.rs reads them. */
+function answers (web) { try { return path.isAbsolute(web) && fs.readdirSync(path.join(web, 'http')).length > 0 } catch { return false } }
+
 /**
  * Throws unless the app may be started like this.
  * @param {{ run: string, args: string[], env: object, home: string, open?: object }} s
@@ -71,6 +74,8 @@ export function mayStart ({ run, args, env, home, open }) {
   // The app's own guard asks for the same: a made-up user's folder, which is there.
   const user = env.WOKE_TEST_HOME
   if (!user || !path.isAbsolute(user) || !inside(home, user) || !fs.existsSync(user)) no(`WOKE_TEST_HOME has to be a folder of this run's own that is there, not ${user || 'missing'}.`)
+  // Without this word a check searches by itself, so nothing real may be there to answer it. Also with --live: `sites` are for pages alone.
+  if (!env.WOKE_NO_SEARCH && !args.includes('--offline') && !answers(env.WOKE_SAVED_WEB)) no(`"${run}" has no WOKE_NO_SEARCH, so it may search by itself: that takes --offline, or a WOKE_SAVED_WEB with saved answers in it, and ${env.WOKE_SAVED_WEB ? `there are none in ${env.WOKE_SAVED_WEB}` : 'it has neither'}. It would ask the real trade site.`)
   const at = args.indexOf('--title'), title = at < 0 ? '' : (args[at + 1] ?? '')
   if (title && title.split('|').some(t => REAL_TITLES.includes(t.trim().toLowerCase()))) no("it would look for the real game's window.")
   if (title.includes('|') && title.split('|').some(t => !t.trim())) no('one of its titles is empty.')
