@@ -55,6 +55,12 @@ watch(dockEntries, () => { for (const [id, e] of open) if (byId(id) !== e) { set
 const menuOf = (menu?: DockMenuAction[]) => menu?.map((a, i) => ({ label: a.label, icon: a.icon, act: 'menu', arg: String(i), checked: a.checked === true, disabled: a.disabled === true }))
 const rem = (width?: string) => !width ? undefined : width.endsWith('rem') ? parseFloat(width) * 16 : parseFloat(width)
 
+// One folded into another's card is as wide as that card.
+const widthOf = (e: DockEntry) => {
+  const host = e.props.into ? byId(e.props.into) : undefined
+  return rem((host?.props.show ? host : e).props.cardWidth) ?? 320
+}
+
 function said (e: DockEntry) {
   const p = e.props
   const card = pictures.get(p.id)
@@ -297,11 +303,11 @@ onUnmounted(() => { ear.abort() })
 
 <template>
   <!-- Off to the side: laid out, never seen. -->
-  <div ref="root" :class="$style.cards" aria-hidden="true">
+  <div ref="root" :class="$style.cards" class="w-surface" style="line-height: inherit" data-w-window aria-hidden="true">
     <div v-for="h in pinHosts" :key="`pin:${h.id}`" :class="$style.pin">
       <div v-for="[id, e] in h.cards" :key="e.key" :data-native-card="id" data-native-pin :class="$style.card"><SlotOut :entry="e" /></div>
     </div>
-    <div v-for="[id, e] in single" :key="e.key" :data-native-card="id" :class="$style.card" :style="{ width: `${(rem(e.props.cardWidth) ?? 320) - 2}px` }">
+    <div v-for="[id, e] in single" :key="e.key" :data-native-card="id" :class="$style.card" :style="{ width: `${widthOf(e) - 12}px` }">
       <SlotOut :entry="e" />
     </div>
   </div>

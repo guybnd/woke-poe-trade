@@ -470,7 +470,7 @@ impl Overlay {
             DockEvent::Peek { id, kind } => self.next_time(*id, kind, cx),
             DockEvent::Page(what) => self.to_page(what, cx),
             DockEvent::Paste(text) => {
-                let right = window.at_zoom(self.panel_zoom(), |w| self.dock.read(cx).stands_right(w));
+                let right = self.dock.read(cx).stands_right(window);
                 let at = (self.rect.x + if right { self.rect.w } else { 0 }, self.rect.y);
                 self.check(text, at, true, Instant::now(), window, cx);
             }
@@ -1479,7 +1479,7 @@ impl Render for Overlay {
                 div().id("ground").absolute().top_0().left_0().size_full().children(shade)
                     .when(closes, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.leave(cx))))
             }))
-            .children(self.dock_up().then(|| div().absolute().top_0().left_0().size_full().child(look::frame(self.panel_zoom(), self.dock.clone()))))
+            .children(self.dock_up().then(|| div().absolute().top_0().left_0().size_full().child(look::frame(1., self.dock.clone()))))
             .children((!self.hidden).then(|| div().absolute().top_0().left_0().size_full().child(look::window(self.panel_zoom(), self.play.icons.clone()))))
             .children(self.loot_drawn(false, screen, cx))
             .children(self.open.as_ref().map(|o| {

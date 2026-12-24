@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use woke_net::prices::book::{PriceBook, Row};
 use woke_ui::theme::*;
+use crate::DIM;
 
 #[derive(Deserialize)]
 pub struct Tier { pub label: String, pub text: String }
@@ -82,7 +83,7 @@ impl Tool for Wickerman {
             ink.col(1.).pt(ink.px(4.)).border_t_1().border_color(LINE)
                 .child(ink.row(6.).items_baseline().child(div().min_w_0().truncate().child(h.v.name.clone())).child(quiet().child(format!("· {}", h.v.slot)))
                     .child(quiet().ml_auto().when(h.unsure, |d| d.border_b_1().border_dashed().border_color(DIM)).child(h.boss.to_string())))
-                .children(h.v.tiers.iter().map(|t| ink.row(8.).items_baseline()
+                .children(h.v.tiers.iter().map(|t| ink.row(8.).items_start()
                     .child(div().flex_none().min_w(ink.px(40.)).label(ink.px(11.5)).text_color(GOLD).child(t.label.clone()))
                     .child(div().flex_1().min_w_0().text_color(MAGIC).child(t.text.clone()))
                     .children(w.prices.as_ref().and_then(|b| price(b, h.v, t)).map(|c| ink.price(Some(c)).ml_auto()))))

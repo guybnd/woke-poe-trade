@@ -144,7 +144,7 @@
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
 }
 /* Notices sit in a slot, their colour in the icon only. */
-:root[data-woke-art] :is([data-w-panel], [data-w-settings]) .w-banner {
+:root[data-woke-art] :is([data-w-panel], [data-w-settings], [data-native-card]) .w-banner {
   background: rgba(0, 0, 0, 0.55);
   border: 1px solid var(--w-slot-edge);
   border-radius: 0;
