@@ -1,0 +1,1 @@
+- The loot filter ranks PoE 1 Wombgifts by item level: a level 40 Ancient Wombgift now shows as the 174c drop it is, not as the 14c a map one sells for. Each level has its own row under Currency, and anything you had set on a Wombgift is kept on all of its levels.
