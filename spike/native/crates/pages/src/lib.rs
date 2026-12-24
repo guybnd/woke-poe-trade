@@ -3,7 +3,6 @@
 //! No browser in this crate's core, so it runs in tests on any PC. README.md
 //! says how the app connects it.
 pub mod desk;
-#[path = "../../tools/src/docs.rs"]
 mod docs;
 pub use docs::answer as doc_answer;
 pub mod hover;
@@ -13,6 +12,7 @@ pub mod live_data;
 pub mod log;
 pub mod perf;
 pub mod reports;
+pub mod signed;
 pub mod sites;
 pub mod time;
 mod updates;
@@ -103,7 +103,8 @@ pub enum Said {
     Save { value: Value, text: String, temporary: bool, quiet: bool },
     Flushed,
     /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
-    Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
+    /// `took`: words for the log, when one came up.
+    Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>>, took: Option<String> },
     /// The page opened a tool: by a key or an item it was handed, a link, a scan.
     /// Said at once, also by a hidden page; its settings follow.
     Opened { id: i64, kind: String },
@@ -331,6 +332,7 @@ impl Pages {
         Said::Showing {
             kinds: list(&v["shown"]).iter().filter_map(|k| k.as_str().map(Into::into)).collect(),
             spots: v["spots"].as_array().map(|s| s.iter().map(|r| std::array::from_fn(|i| r[i].as_i64().unwrap_or(0) as i32)).collect()),
+            took: v["took"].as_str().map(Into::into),
         }
     }
 
@@ -347,7 +349,10 @@ impl Pages {
         let lane = lane(&op);
         let job: Job = Box::new(move || {
             let _done = done;
-            let words = match this.answer(&op, &p["args"]) {
+            // A page that is never answered waits for good.
+            let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| this.answer(&op, &p["args"])))
+                .unwrap_or_else(|_| { this.log.write(&format!("error [pages] {op} failed")); Err(format!("{op} failed. The app's log says why.")) });
+            let words = match answer {
                 Ok(data) => format!(r#"{{"name":"MAIN->CLIENT::woke-response","payload":{{"id":{},"ok":true,"data":{data}}}}}"#, p["id"]),
                 Err(e) => event("MAIN->CLIENT::woke-response", json!({ "id": p["id"], "ok": false, "error": e })),
             };
@@ -557,6 +562,32 @@ mod tests {
         // Off, on: in that order too.
         assert_eq!(lane("personal-set"), Some("reader"));
         for op in &SITE[1..] { assert_eq!(lane(op), None, "{op}") }
+    }
+    #[test]
+    fn files_stay_in_their_folder() {
+        let at = |p: &str| under(Path::new("C:/page"), p);
+        assert_eq!(at("/images/a%20b.png"), Some(PathBuf::from("C:/page").join("images").join("a b.png")));
+        for bad in ["/../secret", "/a/%2e%2e/b", "/..%5Cb", "/C:/x", "/a%5C..%5Cb"] { assert_eq!(at(bad), None, "{bad}") }
+    }
+    #[test]
+    fn only_known_sites_and_no_cookies() {
+        use woke_net::http::{Headers, Response, Transport};
+        struct Site;
+        impl Transport for Site {
+            fn send(&self, req: &Request) -> Result<Response, String> {
+                Ok(Response { status: 200, headers: Headers::new([("Set-Cookie", "POESESSID=x"), ("Content-Type", "application/json")]), body: format!("{}{}", req.host, req.path).into_bytes() })
+            }
+        }
+        let kept = std::env::temp_dir().join(format!("woke-pages-sites-{}", std::process::id()));
+        let pages = Pages::new(Options {
+            page: kept.clone(), kept, poe2: true, version: "0".into(), http: Some(woke_net::Client::on(Default::default(), Arc::new(Site), Default::default())), desk: Arc::new(NoDesk),
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+        }, Arc::new(|_| ()));
+        let ask = |path: &str| pages.ask(&Ask { method: "GET".into(), path: path.into(), ..Ask::default() });
+        let a = ask("/proxy/poe.ninja/api/data?x=1");
+        assert_eq!((a.status, a.body), (200, b"poe.ninja/api/data?x=1".to_vec()));
+        assert!(!a.headers.iter().any(|h| h.contains("POESESSID")) && a.headers.iter().any(|h| h.ends_with("sandbox")));
+        assert_eq!((ask("/proxy/example.com/").status, ask("/proxy/www.pathofexile.com/api/trade/data/leagues").status), (403, 200));
     }
     #[test]
     fn a_line_for_the_game_as_the_page_asks_for_it() {

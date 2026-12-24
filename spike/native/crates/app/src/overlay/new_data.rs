@@ -124,7 +124,7 @@ impl Overlay {
         }
         // Read again; the saved file gets the new items now.
         let areas = std::mem::take(&mut self.areas);
-        self.forget_filter();
+        self.forget_filter(cx);
         self.areas = areas;
         self.saved_filter(cx);
         self.loot_prices(cx);

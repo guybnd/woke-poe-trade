@@ -3,20 +3,8 @@
 use serde_json::{Value, json};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
-
-/// Names as file names: short words with spaces.
-pub fn safe_name(s: &str) -> String {
-    let mut name = String::new();
-    'all: for c in s.chars() {
-        let ok = c.is_ascii_alphanumeric() || matches!(c, '_' | ' ' | '.' | '-');
-        for _ in 0..if ok { 1 } else { c.len_utf16() } {
-            if name.len() == 80 { break 'all }
-            name.push(if ok { c } else { '_' });
-        }
-    }
-    if name.chars().all(|c| c == '.') { "_".into() } else { name }
-}
+use woke_base::file::{How, LONG, beside, broken, whole};
+use woke_base::text::safe_name;
 
 fn read(file: &Path) -> Option<Value> { serde_json::from_slice(&std::fs::read(file).ok()?).ok() }
 
@@ -27,28 +15,14 @@ fn read_strict(file: &Path) -> Result<Value, String> {
         r => r.map_err(|e| e.to_string())?,
     };
     if let Ok(v) = serde_json::from_slice(&bytes) { return Ok(v) }
-    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_millis());
-    let aside = PathBuf::from(format!("{}.broken-{now}", file.display()));
-    std::fs::rename(file, aside).map_err(|e| e.to_string())?;
+    std::fs::rename(file, broken(file)).map_err(|e| e.to_string())?;
     Ok(Value::Null)
 }
 
-/// Written beside, flushed and swapped in. Tried again while an antivirus or
-/// a sync tool holds the file.
+/// Tried again while an antivirus or a sync tool holds the file.
 fn write(file: &Path, text: &str) -> std::io::Result<()> {
     if let Some(dir) = file.parent() { std::fs::create_dir_all(dir)? }
-    let next = PathBuf::from(format!("{}.tmp", file.display()));
-    let mut f = std::fs::File::create(&next)?;
-    f.write_all(text.as_bytes())?;
-    f.sync_all()?;
-    drop(f);
-    for wait in [50, 150, 400, 1000] {
-        match std::fs::rename(&next, file) {
-            Err(e) if e.kind() == ErrorKind::PermissionDenied || e.raw_os_error() == Some(32) => std::thread::sleep(Duration::from_millis(wait)),
-            r => return r,
-        }
-    }
-    std::fs::rename(&next, file)
+    whole(file, &How { beside: &beside(file, ".tmp"), waits: LONG, flush: true }, |f| f.write_all(text.as_bytes())).map_err(|e| e.1)
 }
 
 /// None: not one of these.
@@ -81,12 +55,6 @@ pub fn answer(kept: &Path, op: &str, args: &Value) -> Option<Result<Value, Strin
 mod tests {
     use super::*;
 
-    #[test]
-    fn names_as_today() {
-        assert_eq!(safe_name("Mirage HC (PL1)/x"), "Mirage HC _PL1__x");
-        assert_eq!((safe_name(".."), safe_name(""), safe_name("a.b")), ("_".into(), "_".into(), "a.b".into()));
-        assert_eq!(safe_name(&"é".repeat(90)).len(), 80);
-    }
     #[test]
     fn a_document_there_and_back() {
         let dir = std::env::temp_dir().join(format!("woke-docs-test-{}", std::process::id()));

@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+woke-base = { path = "../base" }
 woke-core = { path = "../core" }
 memchr = "2"
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }

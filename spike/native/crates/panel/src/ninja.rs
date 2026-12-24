@@ -18,7 +18,7 @@ use woke_net::prices::card::{data_age, ninja_price, ninja_rates, ninja_total};
 use woke_net::prices::history::{ChartRange, History, Point as Reading, series_change};
 use woke_net::prices::lookup::{is_instant_kind, is_unid_variable_unique};
 use woke_net::prices::trust::{CardChances, Doubt, card_cap, category_of_type, doubt};
-use woke_net::prices::unid::{UnidPrices, identified_spread, range_text, trade_url, unid_read};
+use woke_net::prices::unid::{UnidPrices, Worth, identified_spread, range_text, trade_url, unid_read};
 use woke_net::prices::units::{PriceUnit, Rates, Show, ago_phrase, display_rounding};
 use woke_ui::art;
 use woke_ui::look;
@@ -724,6 +724,8 @@ pub(crate) fn verdict_box() -> Div {
 
 impl NinjaVerdict {
     pub fn new(about: About, unid: Option<Arc<UnidPrices>>, need: f64, bulk: bool) -> Self {
+        // The league's start says how long a saved quote counts.
+        if let Some(u) = &unid { u.set_league(about.data.clone(), &about.league, about.league_start, Worth::of(&about.rates())) }
         NinjaVerdict { about, unid, need, bulk }
     }
     pub fn set_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
@@ -750,7 +752,10 @@ impl NinjaVerdict {
             .filter(|r| r.variant.as_deref().unwrap_or("") != own).map(|r| r.chaos).collect();
         let spread = identified_spread(&versions);
         let dot = || div().flex_none().child("\u{a0}· ");
-        let ask = { let (unid, name) = (unid.clone(), name.clone()); move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| { unid.ask(&name); cx.refresh_windows() } };
+        let worth = Worth::of(&a.rates());
+        let ask = { let (unid, name, data, league, start) = (unid.clone(), name.clone(), a.data.clone(), a.league.clone(), a.league_start); move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut gpui::App| {
+            unid.set_league(data.clone(), &league, start, worth);
+            unid.ask(&name); cx.refresh_windows() } };
         div().flex().flex_col().gap(px(2.)).num(SM)
             .child(match &quote {
                 Some((chaos, listed, at)) => div().flex().flex_wrap().items_baseline().gap(px(8.)).child(headline(&ninja_total(*chaos, &rates), poe2))
@@ -761,6 +766,8 @@ impl NinjaVerdict {
                 d.child("Checking unid listings…")
             } else if unid.none_listed(&a.league, &name) {
                 d.child("Too few unid listings to price")
+            } else if worth.divine.is_none() || poe2 && worth.exalt.is_none() {
+                d.child("Can be checked once poe.ninja's rates are in")
             } else {
                 d.child(Self::button("unid-ask", if quote.is_some() { "Check again" } else { "Check unid price" })
                     .tooltip(tip("One trade search: the middle of the cheapest unidentified instant buyouts. Saved for a week, for every window.")).on_click(ask))

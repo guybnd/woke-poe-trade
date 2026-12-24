@@ -17,6 +17,8 @@ static SEARCHES: AtomicU32 = AtomicU32::new(0);
 
 impl Saved {
     pub fn wanted() -> Option<Saved> { std::env::var_os("WOKE_SAVED_WEB").map(|d| Saved(d.into())) }
+    /// `fixtures`: as `WOKE_SAVED_WEB` has it.
+    pub fn at(fixtures: impl Into<PathBuf>) -> Saved { Saved(fixtures.into()) }
 
     fn read(&self, file: &str) -> Option<Value> { serde_json::from_slice(&std::fs::read(self.0.join(file)).ok()?).ok() }
 
@@ -69,6 +71,12 @@ impl Saved {
         let post = if req.body.is_some() { ".post" } else { "" };
         [format!("{folder}{post}.json"), format!("{any}{post}.json")].iter().find_map(|f| self.read(f))
     }
+}
+
+/// A connection of its own for what never has the login: pictures, links to builds.
+#[cfg(windows)]
+pub fn plain() -> Result<std::sync::Arc<dyn Transport>, String> {
+    Ok(match Saved::wanted() { Some(saved) => std::sync::Arc::new(saved), None => std::sync::Arc::new(crate::http::WinHttp::new(crate::client::USER_AGENT)?) })
 }
 
 fn art(path: &str) -> Option<Vec<u8>> {

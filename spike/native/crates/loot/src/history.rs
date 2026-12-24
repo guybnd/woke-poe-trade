@@ -129,6 +129,17 @@ impl Timeline {
     pub fn can_redo(&self) -> bool {
         self.at < self.steps.len()
     }
+    /// More of what the last step did, made at `ts`: it grows, and no older one is lost for it.
+    /// False when there's no such step, or it would end where it began.
+    pub fn grow(&mut self, ts: f64, before: &Part, after: &Part, label: &str) -> bool {
+        if self.at != self.steps.len() { return false }
+        let Some(s) = self.steps.last_mut().filter(|s| s.ts == ts) else { return false };
+        let parts = changed_parts(before, after);
+        if !parts.iter().all(|k| s.before.contains_key(*k)) || fits(after, &s.before) || !fits(before, &s.after) { return false }
+        let keys: Vec<&str> = PARTS.into_iter().filter(|k| s.before.contains_key(*k)).collect();
+        (s.after, s.label) = (pick(after, &keys), label.into());
+        true
+    }
     /// Takes in a change: a new step, an undo or redo seen as one, or a quick
     /// burst on the same number, which grows the last step.
     pub fn observe(&mut self, before: &Part, after: &Part, label: &str, now: f64) {

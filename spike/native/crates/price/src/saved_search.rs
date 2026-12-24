@@ -128,7 +128,7 @@ pub fn save(widget: &mut Value, poe2: bool, ask: &ToSave) -> bool {
     if !list["entries"].is_array() { list["entries"] = json!([]) }
     let folder = match ask.folder.trim() { "" => seen.blank_folder(&ask.url, ask.replace), f => f }.to_owned();
     let mut to = ask.replace.and_then(|id| seen.entries.iter().position(|e| e.id == id));
-    let was = seen.entries.iter().position(|e| e.url == ask.url);
+    let was = seen.entries.iter().position(|e| same_search(&e.url, &ask.url));
     let entries = list["entries"].as_array_mut().expect("made above");
     // Replacing one with a link already saved as another: one entry keeps it, not two.
     if let (Some(t), Some(w)) = (to, was) && t != w {

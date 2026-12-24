@@ -635,3 +635,64 @@ fn todays_filter_stays_until_you_save(cx: &mut TestAppContext) {
         }
     }
 }
+
+/// A settings file that can't be read is never taken for a new player's: nothing goes over it, and Retry reads it.
+#[gpui::test]
+fn settings_that_cannot_be_read_stay(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut r = Run::new(game, true, cx);
+        r.act(|f, cx| f.add_profile("Second", true, cx));
+        let kept = r.dir.join("kept/loot").join(if game == Game::Poe2 { "poe2" } else { "poe1" });
+        let (file, away) = (kept.join("settings.json"), kept.join("away.json"));
+        let mut r = again(r, game, cx);
+        std::fs::rename(&file, &away).unwrap();
+        std::fs::create_dir(&file).unwrap();
+        r = again(r, game, cx);
+        assert!(r.filter.read_with(&r.cx, |f, _| !f.ready() && f.error.is_some()));
+        r.act(|f, cx| { f.keep_apart("x", 1.into(), cx); f.add_profile("Third", false, cx); f.rename_profile(1, "Other", cx); f.delete_profile(1, cx) });
+        assert!(file.is_dir());
+        std::fs::remove_dir(&file).unwrap();
+        std::fs::rename(&away, &file).unwrap();
+        r.act(|f, cx| f.retry(cx));
+        assert_eq!(r.filter.read_with(&r.cx, |f, _| (f.error.clone(), f.profiles.list().len(), f.profile_name(f.profiles.active()))), (None, 2, "Second".into()));
+    }
+}
+/// A name typed letter by letter is one step, until the box is left.
+#[gpui::test]
+fn typing_is_one_step(cx: &mut TestAppContext) {
+    both(cx, false, |mut r, _| {
+        let steps = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.timeline.steps.len());
+        r.act(|f, cx| f.edit(cx, |c| c.rules.insert(0, woke_filter_ui::rules::new_rule(1., 1))));
+        // Also with as many steps as are kept.
+        for n in 0..60 { r.act(|f, cx| f.edit_currency(cx, |c| c.on = n % 2 == 0)); r.act(|f, cx| f.edit(cx, |c| c.rules[0].on = n % 2 == 0)) }
+        r.act(|f, cx| f.edit(cx, |c| c.rules[0].name = "First".into()));
+        let n = steps(&r);
+        let mut name = |r: &mut Run, to: &'static str| r.act(|f, cx| f.edit_growing("name-1", cx, |c| c.rules[0].name = to.into()));
+        for to in ["M", "My", "My rule"] { name(&mut r, to) }
+        assert_eq!(steps(&r), (n + 1).min(50));
+        r.act(|f, _| f.grown_up());
+        name(&mut r, "Mine");
+        assert_eq!(steps(&r), (n + 2).min(50));
+        r.act(|f, cx| f.undo(cx));
+        assert_eq!(r.filter.read_with(&r.cx, |f, _| f.cfg.rules[0].name.to_string()), "My rule");
+        r.act(|f, cx| f.undo(cx));
+        assert_eq!(r.filter.read_with(&r.cx, |f, _| f.cfg.rules[0].name.to_string()), "First");
+    });
+}
+/// Prices on their way into the file don't take changes along that wait for Save.
+#[gpui::test]
+fn prices_never_save_your_changes(cx: &mut TestAppContext) {
+    both(cx, false, |mut r, _| {
+        r.act(|f, cx| f.save(cx));
+        let was = r.file();
+        r.act(|f, cx| {
+            let m = Market { at: Some(woke_filter_ui::store::now() + 1.), ..f.market.clone() };
+            f.set_market(m, cx);
+            f.set_level(5, cx);
+        });
+        assert_eq!((r.file() == was, r.filter.read_with(&r.cx, |f, _| (f.dirty(), f.last_save().unwrap().level))), (true, (true, 1)));
+        // Taken back, they go in after all.
+        r.act(|f, cx| f.set_level(1, cx));
+        assert!(r.filter.read_with(&r.cx, |f, _| !f.dirty() && f.last_save().unwrap().prices_at == f.market.at));
+    });
+}

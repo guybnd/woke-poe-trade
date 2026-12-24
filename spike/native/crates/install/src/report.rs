@@ -9,20 +9,6 @@ pub const FOLDER: &str = "crash-reports";
 const KEEP: usize = 20;
 const KEEP_DUMPS: usize = 5;
 
-/// "2026-12-24T07:06:06.123Z".
-pub fn iso(ms: u64) -> String {
-    let (days, t) = ((ms / 86_400_000) as i64, ms % 86_400_000);
-    // Howard Hinnant's days to a date.
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
-    format!("{:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{:03}Z", yoe + era * 400 + i64::from(m <= 2), t / 3_600_000, t / 60_000 % 60, t / 1000 % 60, t % 1000)
-}
-
 /// What Windows says a program ended with.
 pub fn code_name(code: u32) -> &'static str {
     match code {
@@ -53,7 +39,7 @@ fn files(folder: &Path, end: &str) -> Vec<PathBuf> {
     all
 }
 /// A name for a report of now, and its dump.
-pub fn new_id(at: u64, kind: &str) -> String { format!("{}-{kind}", iso(at).replace([':', '.'], "-")) }
+pub fn new_id(at: u64, kind: &str) -> String { format!("{}-{kind}", woke_base::time::iso(at as i64).replace([':', '.'], "-")) }
 
 pub fn write(data: &Path, id: &str, at: u64, c: &Crash) -> Result<PathBuf, String> {
     let folder = data.join(FOLDER);
@@ -76,12 +62,6 @@ pub fn since(data: &Path, at: u64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn dates() {
-        assert_eq!(iso(0), "1970-01-01T00:00:00.000Z");
-        assert_eq!(iso(1_798_095_966_123), "2026-12-24T07:06:06.123Z");
-        assert_eq!(iso(951_782_400_000), "2000-02-29T00:00:00.000Z");
-    }
     #[test]
     fn what_counts() {
         for yes in [0xC000_0005, 0xC000_0409, 0xC000_00FD, 0xC000_0374, 101, 3] { assert!(is_crash(yes), "{yes:x}") }

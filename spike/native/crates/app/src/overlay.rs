@@ -22,7 +22,7 @@ use crate::web::{Web, WebEvent};
 use woke_pages::Said;
 use crate::platform::{self, Cmd, Event, Hold, Rect};
 use woke_dock::{Dock, DockEvent, Shared};
-use woke_settings::{Settings, keys};
+use woke_settings::{Settings, keys, opens::{Opens, opens}};
 mod dock;
 mod checks;
 mod item_ties;
@@ -327,6 +327,8 @@ pub struct Overlay {
     /// New prices on their way to the filter.
     pricing: Option<Task<()>>,
     notices: notices::Notices,
+    /// One for each time the item data is read, and for a game that closed: what an older one brings is for nobody.
+    loads: u32,
     /// Looks for newer item data while the game runs.
     newer: Option<Task<()>>,
     count: usize,
@@ -352,7 +354,7 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.forget_filter(); self.marks_clear(cx);
+            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.loads += 1; self.last = None; self.books = None; self.newer = None; self.forget_filter(cx); self.marks_clear(cx);
                 // Prices go on, as today, and into the saved loot filter: what its open window was still waiting for, too.
                 self.loot_prices(cx);
                 self.price_dock(cx);
@@ -570,14 +572,8 @@ impl Overlay {
                 self.apply_settings(cx);
                 self.tools.read(cx).told();
             }
-            DockEvent::Open { id, kind } if READY.contains(&kind.as_str()) => self.tools.update(cx, |t, cx| t.set(*id, true, cx)),
+            DockEvent::Open { id, kind } => self.open_tool(Some(*id), kind, window, cx),
             DockEvent::Close { id, kind } if READY.contains(&kind.as_str()) => self.tools.update(cx, |t, cx| t.set(*id, false, cx)),
-            DockEvent::Open { kind, .. } if kind == "woke-loot-filter" => self.open_loot_at(None, window, cx),
-            DockEvent::Open { id, kind } => {
-                self.settings.borrow_mut().set_open(*id, false);
-                self.save_settings();
-                self.other(kind, cx);
-            }
             DockEvent::Close { kind, .. } => if kind == "woke-loot-filter" { self.shut_loot(cx) },
             DockEvent::Settings(kind) => self.open_settings(kind, cx),
             DockEvent::Search(text) => self.search_for(text, cx),
@@ -590,6 +586,18 @@ impl Overlay {
             }
         }
         cx.notify();
+    }
+    /// Every way to open a tool ends here: `id` is its window's, when it has one saved.
+    fn open_tool(&mut self, id: Option<i64>, kind: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let id = id.or_else(|| self.settings.borrow().widget(kind)["wmId"].as_i64());
+        match (opens(kind), id) {
+            (Opens::Page, Some(id)) => return self.tools.update(cx, |t, cx| t.set(id, true, cx)),
+            (Opens::Filter, _) => return self.open_loot_at(None, window, cx),
+            _ => {}
+        }
+        // It has no window that could be open.
+        if let Some(id) = id { self.settings.borrow_mut().set_open(id, false); self.save_settings() }
+        if opens(kind) == Opens::Settings { self.open_settings(kind, cx) } else { self.other(kind, cx) }
     }
     /// The settings window, on the page of a tool that has no window of its own.
     fn open_settings(&mut self, kind: &str, cx: &mut Context<Self>) {
@@ -615,14 +623,13 @@ impl Overlay {
         if platform::page_asked(said) { return }
         match said {
             Said::OpenOverlay => platform::send(Cmd::OpenOverlay),
-            Said::OpenNative(kind) if kind == "woke-loot-filter" => self.open_loot_at(None, window, cx),
             Said::ShowMe { kind, spot } if kind == "woke-loot-filter" => {
                 self.open_loot_at(None, window, cx);
                 if let Some(e) = &self.loot { e.update(cx, |e, cx| e.show_me(spot, cx)) }
             }
             Said::FilterKey(what) => self.filter_key(what, window, cx),
             Said::FilterTakes(items) => self.filter_takes(items.clone(), cx),
-            Said::ShowMe { kind, .. } | Said::OpenNative(kind) => self.other(kind, cx),
+            Said::ShowMe { kind, .. } | Said::OpenNative(kind) => self.open_tool(None, kind, window, cx),
             Said::PriceCheck { clipboard, item, at, listing, .. } => {
                 self.reprice = listing.clone().map(|id| (id, Instant::now()));
                 let at = (self.rect.x + at[0] as i32, self.rect.y + at[1] as i32);
@@ -657,8 +664,10 @@ impl Overlay {
     /// News from the settings' keeper.
     fn told(&mut self, word: Word, cx: &mut Context<Self>) {
         match word {
-            Word::Settings(new) => {
+            Word::Settings => {
                 {
+                    // The newest: the overlay may have saved since this was sent.
+                    let new = self.host.take_settings();
                     let mut s = self.settings.borrow_mut();
                     // The setup window doesn't know which windows are open here.
                     let open: Vec<i64> = s.widgets().iter().filter(|w| w["wmWants"] == "show").filter_map(|w| w["wmId"].as_i64()).collect();
@@ -801,7 +810,7 @@ impl Overlay {
         let window = Window::window_handle(window);
         self.win = Some(window);
         if self.game != game {
-            self.forget_filter();
+            self.forget_filter(cx);
             self.marks_clear(cx);
             self.kept_clear(cx);
             // Its page is the other game's; a kept one starts again below.
@@ -814,9 +823,13 @@ impl Overlay {
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
         self.read_back(cx);
+        self.loads += 1;
+        let load = self.loads;
         let books = cx.background_spawn(async move { let start = Instant::now(); (new_data::read(game), ms(start.elapsed())) });
         cx.spawn(async move |this, cx| {
             let (books, took) = books.await;
+            // The game closed meanwhile, or the other one started: its own load does all this.
+            if this.update(cx, |this, _| this.loads != load).unwrap_or(true) { return }
             let warm = this.update(cx, |this, cx| match books {
                 Ok(b) => { this.say(format!("data: read in {took:.1} ms")); this.use_books(b, cx); this.price_dock(cx); this.warm(game, cx) }
                 Err(e) => { this.say(format!("data: {e}")); false }
@@ -879,7 +892,7 @@ impl Overlay {
         if self.market.is_some() && self.game == game { return }
         self.say(format!("no game yet: the tools start for {}", if game == Game::Poe2 { "PoE 2" } else { "PoE 1" }));
         if self.game != game {
-            self.forget_filter();
+            self.forget_filter(cx);
             self.tools.update(cx, |t, cx| t.change_game(cx));
         }
         self.game = game;
@@ -961,8 +974,16 @@ impl Overlay {
             }
         }));
     }
-    fn forget_filter(&mut self) {
+    fn forget_filter(&mut self, cx: &mut Context<Self>) {
         if self.loot_up.take().is_some() { self.loot_open(false) }
+        // Its last save is still being built or written.
+        self.play.filter = None;
+        if let Some(f) = self.filter.take().filter(|f| f.update(cx, |f, _| f.finishes_alone())) {
+            cx.spawn(async move |_, cx| for _ in 0..200 {
+                cx.background_executor().timer(Duration::from_millis(50)).await;
+                if f.update(cx, |f, _| f.settled()) { return }
+            }).detach();
+        }
         (self.loot, self.filter, self.rule, self.judged, self.pricing) = (None, None, None, None, None);
         self.areas.clear();
     }
@@ -976,7 +997,9 @@ impl Overlay {
         self.watch_filter(&f, cx);
         self.loot_prices(cx);
         // With its window open they show in there, with their Undo.
-        cx.subscribe(&f, |this, _, e: &FilterEvent, cx| {
+        cx.subscribe(&f, |this, f, e: &FilterEvent, cx| {
+            // One that only finishes its last save, for a game that closed.
+            if this.filter.as_ref() != Some(&f) { return }
             let (words, back) = match e { FilterEvent::Toast(w) => (w, None), FilterEvent::Switched(w, b) => (w, Some(*b)), _ => return };
             if this.loot_up.is_some() { return }
             this.say(words.to_string());
@@ -1833,7 +1856,7 @@ fn titles(settings: &serde_json::Value, prefs: &woke_setup::AppPrefs) -> Vec<Str
 fn settings_game(game: Game) -> woke_settings::Game { if game == Game::Poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 } }
 /// One file for both games, as today's.
 fn open_settings(host: &Host, game: Game) -> Settings {
-    let mut s = Settings::new(settings_game(game), (*host.setup.settings()).clone());
+    let mut s = Settings::new(settings_game(game), (*host.take_settings()).clone());
     s.reader = host.reader();
     s.migrate_dock();
     // Windows start shut: which are open is this run's own.
@@ -1909,6 +1932,7 @@ pub fn run(args: &[String]) {
             let _web = cx.subscribe(&web, |this: &mut Overlay, _, e: &WebEvent, cx| match e {
                 WebEvent::SignIn(how) => this.signed_in(*how, cx),
                 WebEvent::Note(words) => { this.say(words.to_string()); this.note_when_free(words, cx) }
+                WebEvent::SignedOut => this.tools.read(cx).signed_out(),
                 WebEvent::Log(line) => this.say(line.clone()),
             });
             let tools = cx.new(|cx| Tools::new(settings.clone(), host.clone(), cx));
@@ -1978,7 +2002,7 @@ pub fn run(args: &[String]) {
                 flash: None,
                 pricing: None,
                 newer: None,
-                notices: Default::default(),
+                notices: Default::default(), loads: 0,
                 count: 0,
                 log,
             }

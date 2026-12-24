@@ -1,8 +1,10 @@
 //! Item pictures from the game's own picture site, kept in a folder: each is
 //! asked for once.
 use crate::http::{Request, Transport};
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::Arc;
+use woke_base::file::{How, whole};
 
 pub const HOST: &str = "web.poecdn.com";
 
@@ -20,7 +22,7 @@ impl Pictures {
         // A picture that can't be kept is still shown. Renamed into place, so a half-written one is never read.
         let half = file.with_extension(format!("{:?}", std::thread::current().id()).replace(['(', ')'], ""));
         let _ = std::fs::create_dir_all(&self.dir);
-        if std::fs::write(&half, &answer.body).is_ok() { let _ = std::fs::rename(&half, &file); }
+        let _ = whole(&file, &How { beside: &half, waits: &[], flush: false }, |f| f.write_all(&answer.body));
         Some(answer.body)
     }
 }

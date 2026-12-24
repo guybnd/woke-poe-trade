@@ -47,10 +47,6 @@ impl Index {
         }
         None
     }
-
-    pub fn bytes(&self) -> usize {
-        size_of_val(&*self.0)
-    }
 }
 
 fn lines(text: &str) -> impl Iterator<Item = (u32, &str)> {

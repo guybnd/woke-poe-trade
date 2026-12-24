@@ -65,6 +65,8 @@ pub fn set(now: Now) {
 /// A note of Windows' own, from the icon: for what the player has to know
 /// where the overlay can't say it. From any thread; one said early waits for the icon.
 pub fn say(title: &str, words: &str) {
+    // Its words can hold a name of the player's: the title alone.
+    crate::faults::note(&format!("by the clock: {title}"));
     shared().notes.push((title.into(), words.into()));
     post(NOTES);
 }

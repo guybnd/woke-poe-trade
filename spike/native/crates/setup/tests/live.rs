@@ -48,6 +48,55 @@ fn both_games_start_with_todays_defaults() {
     }
 }
 
+/// The other game, in the same run, has a settings file of its own.
+#[test]
+fn a_change_of_games_reads_the_other_games_file() {
+    struct There(PathBuf);
+    impl Desk for There {
+        fn places(&self) -> Places {
+            Places { documents: self.0.clone(), home: self.0.join("home") }
+        }
+        fn version(&self) -> String {
+            "0".into()
+        }
+    }
+    let kept = folder("both-files");
+    let files = [(Game::Poe1, "My Games/Path of Exile/production_Config.ini", "65"), (Game::Poe2, "My Games/Path of Exile 2/poe2_production_Config.ini", "66")];
+    for (_, at, key) in files {
+        std::fs::create_dir_all(kept.join(at).parent().unwrap()).unwrap();
+        std::fs::write(kept.join(at), format!("[ACTION_KEYS]\nopen_map={key}\n")).unwrap();
+    }
+    let a = Setup::new(&kept, Arc::new(There(kept.clone())), Arc::new(Heard::default()));
+    for i in [0, 1, 0] {
+        let (game, at, key) = files[i];
+        a.playing(game);
+        a.read_game_config();
+        a.game_started();
+        assert_eq!(a.game_config().path().map(PathBuf::from), Some(kept.join(at)));
+        assert_eq!(a.game_config().binds()[0].hotkey, if key == "65" { "A" } else { "B" });
+    }
+    let _ = std::fs::remove_dir_all(kept);
+}
+
+/// The overlay saves the settings it holds while the setup window has just saved its own.
+#[test]
+fn a_save_from_an_older_copy_keeps_what_was_saved_since() {
+    let kept = folder("over");
+    let (a, _) = app(&kept);
+    let all = |league: &str, size: u32| json!({ "widgets": [], "leagueId": league, "fontSize": size });
+    a.save(&all("Standard", 16).to_string(), false, true);
+    let had = a.settings();
+    a.save(&all("Mirage", 16).to_string(), false, true);
+    assert_eq!(*a.save_over(&had, &all("Standard", 20)), all("Mirage", 20));
+    assert_eq!(*a.settings(), all("Mirage", 20));
+    // It still holds the old league when it saves again.
+    a.save_over(&all("Standard", 20), &all("Standard", 22));
+    assert_eq!(*a.settings(), all("Mirage", 22));
+    // Nobody else saved: as it is.
+    a.save_over(&all("Mirage", 22), &all("Keepers", 16));
+    assert_eq!(*a.settings(), all("Keepers", 16));
+}
+
 #[test]
 fn a_change_reaches_everyone_at_once() {
     let kept = folder("live");
@@ -202,4 +251,26 @@ fn another_device_or_an_old_tab_cannot_turn_log_keys_on() {
         a.before_quit();
         let _ = std::fs::remove_dir_all(kept);
     }
+}
+
+/// The other game's keys are never shown for this one, also when it has no file yet.
+#[test]
+fn each_game_has_its_own_keys() {
+    use woke_setup::game_config::{GameConfig, Places};
+    let at = folder("keys");
+    let of = |g| if g == Game::Poe2 { "Path of Exile 2/poe2_production_Config.ini" } else { "Path of Exile/production_Config.ini" };
+    for (one, two) in [(Game::Poe1, Game::Poe2), (Game::Poe2, Game::Poe1)] {
+        let _ = std::fs::remove_dir_all(&at);
+        let file = at.join("My Games").join(of(one));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "[ACTION_KEYS]\nopen_map=77\n").unwrap();
+        let (places, c) = (Places { documents: at.clone(), home: at.clone() }, GameConfig::new(Arc::new(Heard::default())));
+        c.read("", &places, one);
+        assert_eq!(c.binds().len(), 1, "{one:?}");
+        c.read("", &places, two);
+        assert!(c.binds().is_empty() && c.path().is_none(), "{two:?}");
+        c.read("", &places, one);
+        assert_eq!(c.binds().len(), 1);
+    }
+    let _ = std::fs::remove_dir_all(at);
 }

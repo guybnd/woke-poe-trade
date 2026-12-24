@@ -7,6 +7,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::*;
 use serde_json::{Value, json};
 use woke_setup::takeover::{self, Problem};
+use woke_ui::places::{self, Placed as _};
 use woke_ui::theme::*;
 use woke_ui::widgets::{button, tip};
 
@@ -25,6 +26,8 @@ pub(super) struct Notices {
     pub left_open: LeftOpen,
     /// Today's settings didn't all come over.
     takeover: Option<Problem>,
+    /// What today's settings added to the ones that were here.
+    joined: Option<woke_setup::catch_up::Note>,
 }
 /// Settings was opened and the game is in front since: how to get back to it.
 /// Once an opening, as today: the overlay opened again, it's known.
@@ -62,6 +65,8 @@ impl Overlay {
         let host = self.host.clone();
         let asked = cx.background_spawn(async move { host.ask("crash-pending", &json!({})) });
         let over = cx.background_spawn(async { takeover::problem(&crate::paths::kept()).filter(|p| !p.closed) });
+        let joined = cx.background_spawn(async { woke_setup::catch_up::note(&crate::paths::kept()) });
+        cx.spawn(async move |this, cx| if let Some(n) = joined.await { let _ = this.update(cx, |this, cx| { this.notices.joined = Some(n); cx.notify() }); }).detach();
         cx.spawn(async move |this, cx| if let Some(p) = over.await { let _ = this.update(cx, |this, cx| { this.notices.takeover = Some(p); cx.notify() }); }).detach();
         cx.spawn(async move |this, cx| {
             let Some(Ok(text)) = asked.await else { return };
@@ -96,14 +101,14 @@ impl Overlay {
     pub(super) fn notices_drawn(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         if !self.active || self.settings.borrow().widget("settings")["wmWants"] == "show" { return None }
         let n = &self.notices;
-        let pill = |id: &'static str, sign: char, color: Rgba, text: SharedString| div().id(id).occlude().flex().items_center().gap(px(8.)).pl(px(12.)).pr(px(6.)).py(px(4.)).body(SM).text_color(FG)
+        let pill = |id: &'static str, sign: char, color: Rgba, text: SharedString| div().placed(id).occlude().flex().items_center().gap(px(8.)).pl(px(12.)).pr(px(6.)).py(px(4.)).body(SM).text_color(FG)
             .bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded_full().shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).whitespace_nowrap()
-            .child(icon(sign, SM).text_color(color)).child(text);
+            .child(icon(sign, SM).text_color(color)).child(div().relative().children(places::word(|| text.clone())).child(text));
         let update = n.update.as_ref().filter(|u| n.hidden_update.as_ref() != Some(&u.version)).map(|u| {
             let version = u.version.clone();
             pill("notice-update", '\u{f0aa}', ACCENT, format!("Update {version} ready, installs {}", u.when).into())
                 .child(button("restart-now").child("Restart now").on_click(cx.listener(|this, _, _, cx| if !crate::updates::install_now() { this.end(true, cx) })))
-                .child(div().id("hide-update").p(px(4.)).cursor_pointer().text_color(DIM).hover(|d| d.text_color(FG)).tooltip(tip("Hide")).child(icon('\u{f00d}', SM))
+                .child(div().placed("hide-update").p(px(4.)).cursor_pointer().text_color(DIM).hover(|d| d.text_color(FG)).tooltip(tip("Hide")).child(icon('\u{f00d}', SM))
                     .on_click(cx.listener(move |this, _, _, cx| { this.notices.hidden_update = Some(version.clone()); cx.notify() })))
         });
         let config = self.host.setup.notice().and_then(about_settings).filter(|_| !n.config_hidden).map(|text| pill("notice-config", '\u{f06a}', DOWN, text.into())
@@ -120,15 +125,21 @@ impl Overlay {
                 .child(button("takeover-again").child("Try again").tooltip(tip("Restarts the app and copies them once more. What you set here since is kept in a folder beside it.")).on_click(cx.listener(|this, _, _, cx| { takeover::ask(&crate::paths::kept()); this.end(true, cx) })))
                 .child(button("takeover-dismiss").child("Dismiss").tooltip(tip("The menu of the icon by the clock still has it")).on_click(cx.listener(|this, _, _, cx| { takeover::close(&crate::paths::kept()); this.notices.takeover = None; cx.notify() })))
         });
-        if update.is_none() && config.is_none() && crash.is_none() && takeover.is_none() { return None }
-        Some(div().absolute().top(px(36.)).left_0().right_0().flex().flex_col().items_center().gap(px(6.)).children(update).children(config).children(takeover).children(crash))
+        let joined = n.joined.as_ref().map(|n| {
+            let folder = n.folder.clone();
+            pill("notice-joined", '\u{f05a}', ACCENT, n.short.clone().into()).tooltip(tip(n.long.clone()))
+                .child(button("joined-folder").child("Old settings").tooltip(tip("Opens the folder with your settings as they were here before")).on_click(cx.listener(move |this, _, _, _| if let Err(e) = woke_pages::desk::Desk::open_folder(&woke_pages::desk::Windows, &folder) { this.say(e) })))
+                .child(button("joined-dismiss").child("Dismiss").on_click(cx.listener(|this, _, _, cx| { woke_setup::catch_up::close_note(&crate::paths::kept()); this.notices.joined = None; cx.notify() })))
+        });
+        if update.is_none() && config.is_none() && crash.is_none() && takeover.is_none() && joined.is_none() { return None }
+        Some(div().absolute().top(px(36.)).left_0().right_0().flex().flex_col().items_center().gap(px(6.)).children(update).children(config).children(takeover).children(joined).children(crash))
     }
 
     pub(super) fn reminder_drawn(&self) -> Option<impl IntoElement> {
         if self.active || !self.notices.left_open.on { return None }
         let key = self.settings.borrow().value["overlayKey"].as_str().unwrap_or("").to_owned();
         Some(div().absolute().top(px(24.)).left_0().right_0().flex().justify_center().child(
-            div().min_w(px(480.)).p(px(24.)).flex().justify_center().whitespace_nowrap().rounded(px(4.)).bg(rgb(0x3182ce)).text_color(FG).body(px(16.))
+            div().placed("settings-left-open").min_w(px(480.)).p(px(24.)).flex().justify_center().whitespace_nowrap().rounded(px(4.)).bg(rgb(0x3182ce)).text_color(FG).body(px(16.))
                 .shadow(vec![shadow(0., 1., 3., 0., ca(0, 0.75), false), shadow(0., 1., 2., 0., ca(0, 0.75), false)])
                 .child("Press\u{a0}").child(div().px(px(4.)).rounded(px(4.)).bg(rgb(0x2c5282)).child(key)).child("\u{a0}to continue editing.")
         ))

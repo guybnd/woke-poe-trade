@@ -1,6 +1,7 @@
 //! What rule groups, tiers and your changes are called on screen (names.ts,
 //! tag-words.ts, ruleLabel in parse.ts, describeEdit in edits.ts).
 
+use woke_base::text::capital;
 use crate::doc::Visibility;
 use crate::edits::{Edit, What};
 use crate::js;
@@ -28,10 +29,6 @@ pub const UNTAGGED: &str = "untagged:";
 
 fn get(table: &[(&'static str, &'static str)], key: &str) -> Option<&'static str> {
     table.iter().find(|x| x.0 == key).map(|x| x.1)
-}
-fn capital(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
 }
 fn digits(s: &str) -> usize {
     s.bytes().take_while(u8::is_ascii_digit).count()

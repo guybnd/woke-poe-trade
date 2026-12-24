@@ -9,7 +9,7 @@ fn main() { println!("On Windows the app itself is tried.") }
 fn main() { linux::main() }
 
 #[cfg(target_os = "linux")]
-#[path = "../../tools/src/docs.rs"]
+#[path = "../../pages/src/docs.rs"]
 mod docs;
 #[cfg(target_os = "linux")]
 mod linux {

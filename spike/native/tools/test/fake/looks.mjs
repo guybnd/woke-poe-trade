@@ -16,7 +16,7 @@ export default ({ game, how, say, where, gets }) => {
         if (m) rows = JSON.parse(m[1]).expedition?.rows ?? []
         say(l)
       }
-      say(`marks where ${JSON.stringify(more ? [[400, 200, 545, 500]] : [[800, 100, 420, 380]])}`)
+      say(`marks where ${JSON.stringify(more ? [[400, 200, 545, 500], [800, 100, 420, 155]] : [[800, 100, 420, 155]])}`)
     }, how === 'slow' ? 1800 : 60)
   }
   const ends = () => { watching = false; drawn = ''; clearTimeout(timer); say('marks say {}') }
@@ -52,7 +52,7 @@ export default ({ game, how, say, where, gets }) => {
     }
     if (what === 'move' && !app.front && drawn) {
       if (game === 1) {
-        if (watching) { if (x > 460 && x < 700 && y > 290 && y < 420) tip('Wailing Essence of Anger') } else if (x > 845 && x < 1175 && y > 145 && y < 400) tip('Open it: nothing on it is worth a Vaal Orb')
+        if (watching) { if (x > 460 && x < 700 && y > 290 && y < 420) tip('Wailing Essence of Anger') } else if (x > 845 && x < 1175 && y > 145 && y < 195) tip('Open it: nothing on it is worth a Vaal Orb')
       } else if (one() && near(x, y, [one().at[0] * 1920, one().at[1] * 1080], 1)) tip(one().says)
       else if (rows.length && x > 540 && x < 700 && y > 190 && y < 215) tip(rows[0].pays.name)
     }

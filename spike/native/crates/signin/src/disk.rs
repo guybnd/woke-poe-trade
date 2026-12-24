@@ -16,8 +16,12 @@ pub struct Cipher {
     pub load: fn(&Path) -> Option<String>,
     pub forget: fn(&Path) -> Result<()>,
     /// Empties the browser's folder, its windows closed first, and holds back
-    /// new ones until it has asked whether the folder is gone.
-    pub wipe: fn(&Path, Gone) -> Result<()>,
+    /// new ones until it has asked whether the folder is gone. Ok with words:
+    /// it is, and files of it that something holds were put aside.
+    pub wipe: fn(&Path, Gone) -> Result<Option<String>>,
+    /// Whether an earlier sign-out put any aside.
+    pub has_asides: fn(&Path) -> bool,
+    pub clear_asides: fn(&Path) -> Result<()>,
 }
 
 /// The file system, or a test's that fails as it is told to.
@@ -97,5 +101,7 @@ impl Disk {
         // Also what a save cut short left behind.
         self.remove(&[file.clone(), file.with_extension("new")], || (self.cipher.forget)(&file))
     }
-    pub fn wipe(&self) -> Result<()> { (self.cipher.wipe)(&self.browser(), &|p| self.gone(p)) }
+    pub fn has_asides(&self) -> bool { (self.cipher.has_asides)(&self.browser()) }
+    pub fn clear_asides(&self) -> Result<()> { (self.cipher.clear_asides)(&self.browser()) }
+    pub fn wipe(&self) -> Result<Option<String>> { (self.cipher.wipe)(&self.browser(), &|p| self.gone(p)) }
 }

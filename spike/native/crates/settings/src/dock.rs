@@ -1,6 +1,6 @@
 //! The dock: the tools on it, what All tools lists, and what moving things
 //! about does to the settings. Ported from tab-bar/tools.ts and TabBar.vue.
-use crate::{NET_WORTH, Settings, text, truthy};
+use crate::{NET_WORTH, Settings, opens::CAMPAIGN, text, truthy};
 use serde_json::{Value, json};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -87,7 +87,9 @@ fn parse_title(t: &str) -> (Option<&str>, &str) {
         _ => (None, t),
     }
 }
-fn flagged(w: &Value, flag: &str) -> bool { w["wmFlags"].as_array().is_some_and(|f| f.iter().any(|f| f == flag)) }
+/// Not one of the toolbar's tools: its page in Settings is what opens. Campaign
+/// marks itself so on first sight, and counts from before that.
+fn off_bar(w: &Value) -> bool { w["wmType"] == CAMPAIGN || w["wmFlags"].as_array().is_some_and(|f| f.iter().any(|f| f == "menu::skip")) }
 
 impl Settings {
     pub fn menu(&self) -> &Value { self.widget("menu") }
@@ -100,7 +102,7 @@ impl Settings {
     /// Once per settings file: the old bar becomes a short dock on the left edge.
     pub fn migrate_dock(&mut self) {
         if self.menu().is_null() || truthy(&self.menu()["rail"]) { return }
-        let on_it: Vec<&Value> = self.widgets().iter().filter(|w| !flagged(w, "menu::skip")).collect();
+        let on_it: Vec<&Value> = self.widgets().iter().filter(|w| !off_bar(w)).collect();
         let icon_only = on_it.iter().filter(|w| matches!(parse_title(text(&w["wmTitle"])), (Some(_), "")));
         let first = ["woke-market-tracker", "woke-boss-runs", "woke-map-mods", "woke-loot-filter"].iter().filter_map(|t| on_it.iter().find(|w| w["wmType"] == *t));
         let pinned: Vec<Value> = icon_only.chain(first).map(|w| w["wmId"].clone()).collect();
@@ -113,7 +115,7 @@ impl Settings {
 
     /// Every tool that is placed and switched on.
     pub fn tabs(&self) -> Vec<Tab> {
-        let listed: Vec<&Value> = self.widgets().iter().filter(|w| !flagged(w, "menu::skip") && self.widget_on(text(&w["wmType"]))).collect();
+        let listed: Vec<&Value> = self.widgets().iter().filter(|w| !off_bar(w) && self.widget_on(text(&w["wmType"]))).collect();
         let (pinned, labels) = (self.pinned(), &self.menu()["labels"]);
         listed.iter().map(|w| {
             let kind = text(&w["wmType"]);
@@ -157,7 +159,7 @@ impl Settings {
             let mine = tabs.iter().filter(|t| t.kind == tool.kind);
             if mine.clone().next().is_some() { all.extend(mine.map(placed)); continue }
             let state = if !self.widget_on(&tool.kind) { State::Off }
-                else if self.widgets().iter().any(|w| w["wmType"] == *tool.kind && flagged(w, "menu::skip")) { State::Dock }
+                else if self.widgets().iter().any(|w| w["wmType"] == *tool.kind && off_bar(w)) { State::Dock }
                 else { State::Available };
             all.push(Entry { kind: tool.kind.clone(), name: tool.name.clone(), icon: tool.icon.clone(), art: tool.art.clone(), state, tab: None });
         }

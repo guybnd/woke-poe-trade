@@ -148,3 +148,17 @@ impl ItemCategory {
         }
     }
 }
+
+/// Raise Spectre corpses, each also "Perfect" and "Imperfect". The item data has no class for them.
+const CORPSES: [&str; 34] = [
+    "Adherent of Zarokh", "Astral Lich", "Blasphemer", "Blood Demon", "Conjuror of Rot", "Dancing Sword", "Dark Marionette", "Dark Reaper",
+    "Druidic Alchemist", "Eldritch Eye", "Fiery Cannibal", "Forest Tiger", "Forest Warrior", "Frozen Cannibal", "Guardian Turtle",
+    "Half-remembered Goliath", "Hulking Miscreation", "Hydra", "Judgemental Spirit", "Meatsack", "Naval Officer", "Needle Horror", "Pain Artist",
+    "Primal Demiurge", "Primal Thunderbird", "Runic Skeleton", "Sanguimancer Demon", "Sawblade Horror", "Serpent Warrior", "Shadow Construct",
+    "Slashing Horror", "Spider Matriarch", "Spirit of Fortune", "Warlord",
+];
+
+/// A corpse item's name ("Perfect Hydra", "Imperfect Warlord", "Meatsack").
+pub fn is_corpse(name: &str) -> bool {
+    CORPSES.contains(&name.strip_prefix("Perfect ").or(name.strip_prefix("Imperfect ")).unwrap_or(name))
+}

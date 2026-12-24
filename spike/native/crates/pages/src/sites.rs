@@ -5,7 +5,7 @@ use crate::desk::is_web;
 use serde_json::{Value, json};
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Site { pub id: u64, pub ask: Ask }
+pub struct Site { pub id: u64, pub ask: Ask, /** With `Open`: the tool it is in, by its number in the settings. */ pub tool: Option<i64> }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ask {
     /// A new one, on its first address.
@@ -27,6 +27,12 @@ pub struct Placed { pub at: Spot, pub cuts: Vec<Spot> }
 
 fn spot(v: &Value) -> Option<Spot> { v.as_array()?.iter().map(|n| n.as_i64().map(|n| n as i32)).collect::<Option<Vec<_>>>()?.try_into().ok() }
 
+/// Where a page belongs that is in the middle of opening: `waits` is what was
+/// asked of it since, `now` where it stood before.
+pub fn place_of(waits: &[Ask], now: Option<&Placed>) -> Option<Placed> {
+    waits.iter().rev().find_map(|a| if let Ask::Place(p) = a { Some(p.clone()) } else { None }).unwrap_or_else(|| now.cloned())
+}
+
 /// A web address, or the blank page one starts on.
 pub fn may_show(url: &str) -> bool { url.is_empty() || url == "about:blank" || is_web(url) }
 
@@ -43,13 +49,16 @@ pub fn read(v: &Value) -> Option<Site> {
         else if v["shut"] == true { Ask::Shut }
         else if let Some(p) = v.get("place") { Ask::Place(spot(p).map(|at| Placed { at, cuts: v["cuts"].as_array().into_iter().flatten().filter_map(spot).collect() })) }
         else { return None };
-    Some(Site { id, ask })
+    Some(Site { id, ask, tool: v["tool"].as_i64() })
 }
 /// A sheet of its own: a site's rules for inline styles don't stop it.
 fn styles(css: &str) -> String {
     format!("(() => {{ const s = new CSSStyleSheet(); s.replaceSync({}); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; return '' }})()", json!(css))
 }
 
+/// Not one of Electron's: the site is gone for good, and what read it stops
+/// (Trade searches' live search, with its dock icon).
+pub const OVER: &str = "woke-over";
 fn line(v: Value) -> String { format!("!{}", json!({ "site": v })) }
 /// Electron's own event names: did-start-loading, did-navigate, dom-ready,
 /// did-finish-load, did-stop-loading, did-fail-load, did-navigate-in-page.
@@ -69,6 +78,14 @@ pub fn failed(id: u64, call: u64, why: &str) -> String { line(json!({ "id": id, 
 mod tests {
     use super::*;
     #[test]
+    fn the_last_place_counts() {
+        let at = |x| Placed { at: [x, 0, 10, 10], cuts: vec![] };
+        assert_eq!(place_of(&[], Some(&at(1))), Some(at(1)));
+        assert_eq!(place_of(&[Ask::Reload], None), None);
+        assert_eq!(place_of(&[Ask::Place(Some(at(2))), Ask::Place(Some(at(3))), Ask::Reload], Some(&at(1))), Some(at(3)));
+        assert_eq!(place_of(&[Ask::Place(Some(at(2))), Ask::Place(None)], Some(&at(1))), None);
+    }
+    #[test]
     fn reads_what_the_page_asks() {
         let r = |v: Value| read(&v).unwrap().ask;
         assert_eq!(r(json!({ "id": 1, "open": "https://poe.re/" })), Ask::Open("https://poe.re/".into()));
@@ -77,6 +94,7 @@ mod tests {
         assert_eq!(r(json!({ "id": 1, "place": [1, 2, 3, 4], "cuts": [[2, 2, 1, 1], "no"] })), Ask::Place(Some(Placed { at: [1, 2, 3, 4], cuts: vec![[2, 2, 1, 1]] })));
         assert_eq!(r(json!({ "id": 1, "place": null })), Ask::Place(None));
         assert!(matches!(r(json!({ "id": 1, "call": 4, "css": "a{\"b\"}" })), Ask::Run { call: 4, code } if code.contains(r#"replaceSync("a{\"b\"}")"#)));
+        assert_eq!(read(&json!({ "id": 1, "open": "", "tool": 12 })), Some(Site { id: 1, ask: Ask::Open(String::new()), tool: Some(12) }));
         assert_eq!(read(&json!({ "id": 1 })), None);
     }
 }

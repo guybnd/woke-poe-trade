@@ -402,12 +402,8 @@ impl DaysStore<'_> {
     }
     pub fn save(&self, league: &str, days: &PriceDays) {
         let Ok(json) = serde_json::to_vec(days) else { return };
-        let _ = std::fs::create_dir_all(self.0);
-        // A crash mid-write mustn't leave half a record.
-        let (file, tmp) = (self.file(league), self.0.join(format!("{RECORD}new.tmp")));
-        if std::fs::write(&tmp, json).is_ok() {
-            let _ = std::fs::rename(&tmp, file);
-        }
+        // Days gone by can't be asked for again.
+        let _ = woke_base::file::keep(&self.file(league), &json);
     }
     /// The records today's page kept (`setup::storage::DAYS`), by league. One of
     /// our own stays unless theirs goes on longer. How many came in.
