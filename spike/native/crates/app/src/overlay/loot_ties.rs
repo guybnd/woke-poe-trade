@@ -127,6 +127,8 @@ impl Overlay {
     /// The settings changed: the filter's page, or the build in use.
     pub(super) fn loot_settings(&mut self, cx: &mut Context<Self>) {
         self.offer_build();
+        // Before anything is saved there: a test ends if that's no folder of its own.
+        woke_ui::places::say(|| format!("filters where {}", self.disk().filters().display()));
         let Some(f) = self.filter.clone() else { return self.first_rules(cx) };
         let page = page_of(self.settings.borrow().widget("woke-loot-filter"), self.two());
         f.update(cx, |f, cx| f.page_settings(&page, cx));
