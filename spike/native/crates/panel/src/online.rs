@@ -22,9 +22,9 @@ pub(crate) struct Hover { button: bool, menu: bool }
 
 impl Panel {
     /// The words on the button, and whether the search is narrower than most would want.
-    pub(crate) fn who(&self) -> (SharedString, bool) {
+    pub(crate) fn who(&self, bulk: bool) -> (SharedString, bool) {
         let t = &self.preset().filters.trade;
-        let word = if t.offline { "Offline" } else if t.merchant_only { "Merchant Only" } else { "Online" };
+        let word = if t.offline { "Offline" } else if t.merchant_only && !bulk { "Merchant Only" } else { "Online" };
         let league = if t.league == self.title { String::new() } else { format!(", {}", t.league) };
         let narrow = matches!(t.listed.as_deref(), Some("1day" | "3days" | "1week")) || t.currency.as_deref().is_some_and(|c| c != "chaos_divine");
         (format!("{word}{league}").into(), narrow)
@@ -34,15 +34,17 @@ impl Panel {
         cx.notify();
     }
     /// Pointing at the button opens the menu; leaving both shuts it.
-    pub(crate) fn hover_who(&mut self, on: bool, at: Point<Pixels>, cx: &mut Context<Self>) {
+    pub(crate) fn hover_who(&mut self, on: bool, bulk: bool, at: Point<Pixels>, cx: &mut Context<Self>) {
         self.who_hover.button = on;
         if !on { return self.leave_online(cx) }
         if self.online.is_some() { return }
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(80)).await;
-            let _ = this.update(cx, |this, cx| if this.who_hover.button && this.online.is_none() { this.open_online(at, false, cx) });
+            let _ = this.update(cx, |this, cx| if this.who_hover.button && this.online.is_none() { this.open_online(at, bulk, cx) });
         }).detach();
     }
+    #[cfg(test)]
+    pub(crate) fn online_is_bulk(&self) -> Option<bool> { self.online.as_ref().map(|o| o.bulk) }
     fn leave_online(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(200)).await;

@@ -1,5 +1,6 @@
 //! The bulk exchange: offers for one kind of item, cheapest first, with
 //! poe.ninja's price among them and a whisper to each seller.
+use super::listing_words as words;
 use super::ninja::{About, coin_file};
 use super::no_answer::{Slow, silent_strip};
 use gpui::{
@@ -47,6 +48,8 @@ pub enum BulkEvent {
     Whisper { text: String },
     /// The word for who is searched was clicked here: open its menu.
     OnlineMenu(Point<Pixels>),
+    /// The mouse came onto it or left it.
+    OnlineHover(bool, Point<Pixels>),
     /// A map's Exchange chip or "Back to listings".
     Back,
     /// This trade site page, in the app or the browser as the player set it.
@@ -102,6 +105,8 @@ pub struct BulkTable {
     pub(crate) builtin: bool,
     /// The bookmark: just saved, and what a press does.
     pub(crate) save: Option<(bool, super::save_box::SaveAt)>,
+    /// Who is searched, and whether that is narrower than most would want.
+    pub(crate) who: (SharedString, bool),
 }
 impl EventEmitter<BulkEvent> for BulkTable {}
 
@@ -110,7 +115,7 @@ impl BulkTable {
     pub fn new(about: About, ask: Ask, by_account: bool, cx: &mut Context<Self>) -> Self {
         let mut table = BulkTable {
             side: Side::all(about.poe2())[0], about, ask, by_account, asked: vec![], sides: HashMap::new(), picked: false, searched: false, error: None,
-            retry_at: None, no_answer: false, slow: Slow::new(), again: AskAgain::default(), shown: Shown::default(), typed: HashMap::new(), boxes: HashMap::new(), note: None, run: 0, builtin: false, save: None,
+            retry_at: None, no_answer: false, slow: Slow::new(), again: AskAgain::default(), shown: Shown::default(), typed: HashMap::new(), boxes: HashMap::new(), note: None, run: 0, builtin: false, save: None, who: ("Online".into(), false),
         };
         table.search(cx);
         table
@@ -206,6 +211,8 @@ impl BulkTable {
             let _ = this.update(cx, |this, cx| {
                 if this.run != run { return }
                 let unanswered = matches!(&answer, Err(e) if e == NO_ANSWER);
+                // Any other failure is said in the box, as the first search's is.
+                if let Err(e) = &answer && !unanswered && e != STALE { this.fail(e.clone(), cx) }
                 let found = answer.ok().and_then(|list| list.into_iter().flatten().next());
                 if let Some(found) = &found
                     && let [other] = this.asked.iter().filter(|s| **s != side).copied().collect::<Vec<_>>()[..]
@@ -361,11 +368,12 @@ impl BulkTable {
                 .child(picture(side_coin(side, poe2), 18.)).child(side.label())
                 .child(div().num(SM).semibold().child(total.map_or("?".into(), number_text))).tooltip(tip(hint))
         });
-        let who = if self.ask.offline { "Offline" } else if self.ask.online_in_league { "In League" } else { "Online" };
+        let (who, narrow) = self.who.clone();
         let link = self.trade_link();
         bar.child(left.child(div().flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).overflow_hidden().children(sides))
-            .child(div().id("bulk-online").flex().items_center().gap(px(3.)).px(px(4.)).cursor_pointer().hover(|s| s.text_color(FG)).child(icon('\u{f1da}', px(10.))).child(who)
-                .on_mouse_down(MouseButton::Left, cx.listener(|_, e: &MouseDownEvent, _, cx| cx.emit(BulkEvent::OnlineMenu(e.position)))))
+            .child(div().id("bulk-online").flex().items_center().gap(px(3.)).px(px(4.)).cursor_pointer().when(narrow, |d| d.text_color(WARN)).hover(|s| s.text_color(FG)).child(icon('\u{f1da}', px(10.))).child(who)
+                .on_hover(cx.listener(|_, on: &bool, w, cx| cx.emit(BulkEvent::OnlineHover(*on, w.mouse_position() + gpui::point(px(-8.), px(14.))))))
+                .on_mouse_down(MouseButton::Left, cx.listener(|_, e: &MouseDownEvent, _, cx| cx.emit(BulkEvent::OnlineMenu(e.position + gpui::point(px(-8.), px(14.)))))))
             .children(map))
             .child({
                 let (this, inside, saved) = (cx.weak_entity(), link.clone(), link.clone());
@@ -432,16 +440,10 @@ impl BulkTable {
 
     fn error_box(&self, error: &str, cx: &mut Context<Self>) -> Div {
         let wait = self.retry_at.map_or(0., |t| t.saturating_duration_since(Instant::now()).as_secs_f64().ceil());
-        let limited = wait_named(error).is_some();
-        let text = match () {
-            _ if limited => "The trade site is limiting requests. Searching again too soon makes the wait longer.".into(),
-            _ if error.contains("JSON") => "Make sure the realm is not under maintenance. Also try clicking on the Browser button, you may need to complete a CAPTCHA there.".into(),
-            _ => format!("Error: {error}"),
-        };
         let link = self.trade_link();
         let retry = Self::small("bulk-retry").child(if wait > 0. { format!("Retry ({wait}s)") } else { "Retry".into() });
         div().mt(px(8.)).mb(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
-            .child(div().label(LG).text_color(BAD_FG).child("Trade site request failed")).child(text)
+            .child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(error))
             .child(div().flex().gap(px(6.))
                 .child(if wait > 0. { retry.opacity(0.5) } else { retry.on_click(cx.listener(|this, _, _, cx| this.search(cx))) })
                 .child(Self::small("bulk-browser").child("Browser").on_click(cx.listener(move |_, _, _, cx| cx.emit(BulkEvent::Browse(link.clone())))))
@@ -480,7 +482,7 @@ impl Render for BulkTable {
         }
         div().flex().flex_col().mt(px(8.)).text_color(FG).num(MD)
             // Only what the game's own Currency Exchange trades: maps aren't.
-            .when(self.about.item.info.exchangeable == Some(true), |d| d.child(div().mb(px(8.)).num(px(12.)).text_color(DIM).child("This item is available on the Currency Exchange Market")))
+            .when(self.about.item.info.exchangeable == Some(true), |d| d.child(div().mb(px(8.)).num(px(12.)).text_color(DIM).child(words::EXCHANGE)))
             .child(self.toolbar(cx))
             .children(self.no_answer.then(|| {
                 let link = self.trade_link();

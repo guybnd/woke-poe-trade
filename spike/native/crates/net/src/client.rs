@@ -427,6 +427,8 @@ impl Client {
     pub fn bulk_asked(&self, q: BulkQuery, again: AskAgain) -> Job<Vec<Option<BulkSearch>>> {
         self.job(move |c, cancel| c.bulk(&q, false, cancel, Some(&again)))
     }
+    /// Fails, naming the wait, while a search and its first listings would have to queue.
+    pub fn may_search(&self) -> Result<(), String> { self.0.prevent_queue(&[Policy::Search, Policy::Fetch]) }
     /// How long the trade site gets, for tests and pictures.
     pub fn set_patience(&self, patience: Patience) {
         *lock(&self.0.patience) = patience;

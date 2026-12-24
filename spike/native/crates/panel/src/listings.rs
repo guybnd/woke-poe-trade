@@ -2,6 +2,7 @@
 use super::Panel;
 use super::travel::{Way, Ways, trade_links};
 use super::item_menu::{self, Act, Entry, ItemMenu, MenuHost};
+use super::listing_words as words;
 use super::maps::rating_box;
 use super::no_answer::{Slow, silent_strip};
 use futures::StreamExt;
@@ -23,7 +24,7 @@ use woke_net::table::rows::{self, AgeBand, AgeTone, Row};
 use woke_net::table::tip::{RuneSlot, SocketDot, own_socket_dots, rune_slots, socket_dots, socket_summary};
 use woke_net::trade::listing::{AccountStatus, Grouped};
 use woke_net::trade::ask::NO_ANSWER;
-use woke_net::trade::ratelimit::wait_named;
+use woke_net::trade::ratelimit::{wait_clock, wait_named};
 use woke_net::trade::search::{ListingQuery, ListingSearch, MORE_PAGES, View};
 use woke_price::filters::pseudo::totals::rule_parts;
 use woke_price::maps::settings::Rating;
@@ -106,6 +107,12 @@ pub(crate) struct Table {
 /// Room for a seller's name, when Settings has it on every line; short of room, its least.
 const SELLER: f32 = 92.;
 const SELLER_LEAST: f32 = 54.;
+/// The button a word is said on, for a moment.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Spot { Bulk, Coins, Keep, Pricier, Again }
+/// Why Load more brought nothing, and until when the trade site wants no more.
+struct Stopped { why: String, until: Option<Instant> }
+
 /// "20% keep" on a beast.
 const KEEP: f32 = 66.;
 /// The least room a line's rated mods get. They shrink to what the other columns leave; a tooltip has each whole.
@@ -128,14 +135,30 @@ pub(crate) struct Listings {
     keep: bool,
     coins: Coins,
     past: Option<f64>,
-    note: Option<SharedString>,
+    note: Option<(Spot, SharedString)>,
     loading_more: bool,
+    stopped: Option<Stopped>,
     wait: Option<(Instant, Duration)>,
     slow: Slow,
     table: Table,
     lit: Option<String>,
     /// The row under the mouse.
     pub(crate) over: Option<usize>,
+}
+
+impl Listings {
+    /// Seconds until Load more can be pressed.
+    pub(crate) fn more_wait(&self) -> f64 {
+        self.stopped.as_ref().and_then(|s| s.until).map_or(0., |t| t.saturating_duration_since(Instant::now()).as_secs_f64().ceil())
+    }
+    /// Said beside Load more. A wait the trade site named shows on the button instead.
+    pub(crate) fn more_failed(&self) -> Option<&str> {
+        if self.table.view.page_no_answer { return Some(NO_ANSWER) }
+        self.stopped.as_ref().filter(|s| s.until.is_none()).map(|s| s.why.as_str())
+    }
+    fn said(&self, spot: Spot) -> Option<gpui::Div> {
+        self.note.as_ref().filter(|n| n.0 == spot).map(|n| div().ml(px(4.)).child(n.1.clone()))
+    }
 }
 
 fn stat_rows(stats: &[FilterOrGroup], poe2: bool) -> Vec<StatRow> {
@@ -171,6 +194,8 @@ fn joined(cells: &[Cell]) -> String {
     cells.iter().map(|c| c.text.as_ref()).collect::<Vec<_>>().join("|")
 }
 
+/// Words on hover for a cell without its own.
+fn told(id: &'static str, words: impl Into<SharedString>, cell: AnyElement) -> AnyElement { div().id(id).tooltip(tip(words)).child(cell).into_any_element() }
 fn here_chip(range: String) -> gpui::Div {
     div().flex_none().ml(px(3.)).px(px(3.)).border_1().border_color(Rgba { a: 0.6, ..INFO }).num(XS).text_color(INFO).whitespace_nowrap().child(range)
 }
@@ -260,11 +285,11 @@ impl Panel {
         };
         if again { search.try_again(query.clone()) } else { search.search(query.clone()) }
         self.listings = Some(Listings {
-            search, query, columns, asked: body, searched: rows, now: Results::Current, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, wait: None, slow: Slow::new(), table: Table::default(), lit: None, over: None,
+            search, query, columns, asked: body, searched: rows, now: Results::Current, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), lit: None, over: None,
         });
         self.recount(cx);
         self.count_up(cx);
-        if bulk || keep { self.load_enough(cx) }
+        if bulk || keep { self.load_enough(if bulk { Spot::Bulk } else { Spot::Keep }, cx) }
     }
 
     fn kind(&self, g: &Grouped, columns: &[Column]) -> String {
@@ -432,6 +457,12 @@ impl Panel {
     #[cfg(test)]
     pub(crate) fn is_silent(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.table.view.no_answer) }
     #[cfg(test)]
+    pub(crate) fn loaded(&self) -> usize { self.listings.as_ref().map_or(0, |l| l.table.loaded) }
+    #[cfg(test)]
+    pub(crate) fn failure(&self) -> Option<String> { self.listings.as_ref()?.table.view.error.clone() }
+    #[cfg(test)]
+    pub(crate) fn said_on(&self, spot: Spot) -> Option<String> { self.listings.as_ref()?.note.as_ref().filter(|n| n.0 == spot).map(|n| n.1.to_string()) }
+    #[cfg(test)]
     pub(crate) fn found_total(&self) -> Option<f64> { Some(self.listings.as_ref()?.table.view.result.as_ref()?.total) }
     pub(crate) fn ask_again(&mut self, cx: &mut Context<Self>) {
         let Some(l) = self.listings.as_mut() else { return };
@@ -456,14 +487,14 @@ impl Panel {
     }
 
     /// Says a word by the button, then takes it back.
-    fn say_there(&mut self, note: String, cx: &mut Context<Self>) {
+    fn say_there(&mut self, spot: Spot, note: String, cx: &mut Context<Self>) {
         // The strip or the button under the listings says that one, for as long as it's so.
         let Some(l) = self.listings.as_mut().filter(|_| note != NO_ANSWER) else { return };
-        let note: SharedString = note.into();
+        let note = (spot, SharedString::from(note));
         l.note = Some(note.clone());
         cx.notify();
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(4)).await;
+            cx.background_executor().timer(Duration::from_secs(if spot == Spot::Pricier { 4 } else { 3 })).await;
             let _ = this.update(cx, |this, cx| if let Some(l) = this.listings.as_mut().filter(|l| l.note.as_ref() == Some(&note)) { l.note = None; cx.notify() });
         }).detach();
     }
@@ -476,7 +507,7 @@ impl Panel {
     }
 
     /// Bulk and the currency chip filter what's loaded, so they load on until enough show.
-    fn load_enough(&mut self, cx: &mut Context<Self>) {
+    fn load_enough(&mut self, spot: Spot, cx: &mut Context<Self>) {
         let (data, category, poe2) = (self.data.clone(), self.item.category.clone(), self.data.is_poe2());
         let Some(l) = self.listings.as_ref() else { return };
         let (bulk, keep, coins, columns, collapse, same) = (l.bulk, l.keep, l.coins, l.columns.clone(), l.query.collapse_merchant, l.query.same.clone());
@@ -487,39 +518,66 @@ impl Panel {
             if !bulk { return all.len() >= currency::ENOUGH }
             rows::bulk_seller_count(&all, |g| format!("{}|{}", corrupt(g), joined(&values(&data, &g.listing.listed_item, category.as_ref(), &columns)))) >= rows::BULK_ENOUGH
         });
-        self.after(job, |this, note, cx| if let Some(n) = note { this.say_there(n, cx) }, cx);
+        self.after(job, move |this, note, cx| if let Some(n) = note { this.say_there(spot, n, cx) }, cx);
     }
     fn toggle_bulk(&mut self, cx: &mut Context<Self>) {
         let Some(l) = self.listings.as_mut() else { return };
         l.bulk = !l.bulk;
+        l.note = None;
         let on = l.bulk;
         self.recount(cx);
-        if on { self.load_enough(cx) }
+        if on { self.load_enough(Spot::Bulk, cx) }
     }
     pub(crate) fn toggle_keep(&mut self, cx: &mut Context<Self>) {
         let Some(l) = self.listings.as_mut() else { return };
         l.keep = !l.keep;
+        l.note = None;
         let on = l.keep;
         self.recount(cx);
-        if on { self.load_enough(cx) }
+        if on { self.load_enough(Spot::Keep, cx) }
     }
     fn step_coins(&mut self, cx: &mut Context<Self>) {
         let poe2 = self.data.is_poe2();
         let Some(l) = self.listings.as_mut() else { return };
         l.coins = currency::next(l.coins, poe2, l.query.currency.as_deref());
+        l.note = None;
         let on = l.coins != Coins::All;
         self.recount(cx);
-        if on { self.load_enough(cx) }
+        if on { self.load_enough(Spot::Coins, cx) }
     }
-    fn load_more(&mut self, cx: &mut Context<Self>) {
-        let Some(l) = self.listings.as_mut().filter(|l| !l.loading_more && !l.table.view.fetching) else { return };
-        l.loading_more = true;
-        let job = l.search.load_more(MORE_PAGES, |_| false);
-        self.after(job, |this, note, cx| {
-            if let Some(l) = this.listings.as_mut() { l.loading_more = false }
-            if let Some(n) = note { this.say_there(n, cx) }
+    pub(crate) fn load_more(&mut self, cx: &mut Context<Self>) {
+        let Some(l) = self.listings.as_mut().filter(|l| !l.loading_more && !l.table.view.fetching && l.more_wait() == 0.) else { return };
+        (l.loading_more, l.stopped) = (true, None);
+        let (job, began) = (l.search.load_more(MORE_PAGES, |_| false), l.slow.began);
+        self.after(job, move |this, note, cx| {
+            // A newer search has its own.
+            let Some(l) = this.listings.as_mut().filter(|l| l.slow.began == began) else { return };
+            l.loading_more = false;
+            // The view keeps "no answer" itself: the next page that comes takes it away.
+            let Some(why) = note.filter(|n| n != NO_ANSWER) else { return };
+            let until = wait_named(&why).map(|s| Instant::now() + Duration::from_secs_f64(s));
+            l.stopped = Some(Stopped { why, until });
+            if until.is_some() { this.count_more(began, cx) }
         }, cx);
         cx.notify();
+    }
+    /// The trade site's wait on Load more: a tick a second. It loads nothing by itself.
+    fn count_more(&self, began: Instant, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let more = this.update(cx, |this, cx| { cx.notify(); this.listings.as_ref().is_some_and(|l| l.slow.began == began && l.more_wait() > 0.) });
+            if !more.unwrap_or(false) { break }
+        }).detach();
+    }
+    /// The round arrow. Results on screen don't turn into a wait: it says so and leaves them.
+    pub(crate) fn refresh(&mut self, cx: &mut Context<Self>) {
+        let (Some(l), Some(market)) = (self.listings.as_mut().filter(|l| !l.table.view.fetching), &self.market) else { return };
+        l.note = None;
+        let bulk = l.bulk;
+        match market.client.may_search() {
+            Err(wait) => self.say_there(Spot::Again, wait, cx),
+            Ok(()) => self.search(bulk, true, cx),
+        }
     }
     fn floor(&self) -> Option<currency::Floor> {
         let l = self.listings.as_ref()?;
@@ -528,13 +586,15 @@ impl Panel {
     }
     fn pricier(&mut self, cx: &mut Context<Self>) {
         let (Some(floor), Some(l)) = (self.floor(), self.listings.as_ref()) else { return };
+        if l.table.view.fetching { return }
         let job = l.search.load_pricier(l.query.clone(), floor.min);
+        if let Some(l) = self.listings.as_mut() { l.note = None }
         self.after(job, move |this, note, cx| match note.as_deref() {
             Some("none") => {
                 if let Some(l) = this.listings.as_mut() { l.past = Some(floor.min) }
-                this.say_there(floor.none_new(), cx);
+                this.say_there(Spot::Pricier, floor.none_new(), cx);
             }
-            Some(n) => this.say_there(n.into(), cx),
+            Some(n) => this.say_there(Spot::Pricier, n.into(), cx),
             None => {}
         }, cx);
     }
@@ -630,22 +690,22 @@ impl Panel {
         let v = &l.table.view;
         let shown = v.listings.len() as f64;
         let plus = |r: &woke_net::trade::listing::SearchResult| if r.inexact { "+" } else { "" };
-        let count = div().flex().items_baseline().gap(px(3.)).min_w(px(56.)).num(px(12.)).map(|d| match &v.result {
+        let count = div().id("count").tooltip(tip(words::count(v.result.as_ref().map(|r| (r.total, r.inexact)), v.listings.len(), v.no_answer))).flex().items_baseline().gap(px(3.)).min_w(px(56.)).num(px(12.)).map(|d| match &v.result {
             None => d.text_color(FAINT).child("…"),
             Some(r) if r.total > shown => d.child(div().font_weight(FontWeight::SEMIBOLD).child(format!("{shown}")))
                 .child(div().text_size(XS).text_color(FAINT).child(format!("/ {}{}", r.total, plus(r)))),
             Some(r) => d.child(div().font_weight(FontWeight::SEMIBOLD).child(format!("{}{}", r.total, plus(r)))),
         });
-        let (who, narrow) = self.who();
+        let (who, narrow) = self.who(false);
         let bar = div().flex().items_center().gap(px(5.)).h(px(24.)).mb(px(8.)).label(SM).whitespace_nowrap()
             .child(count).child(div().id("who").flex().items_center().gap(px(4.)).min_w_0().px(px(4.)).cursor_pointer().text_color(if narrow { WARN } else { DIM }).hover(|s| s.text_color(FG))
                 .child(Self::icon("\u{f1da}", 10.)).child(div().truncate().child(who))
-                .on_hover(cx.listener(|this, on: &bool, w, cx| this.hover_who(*on, w.mouse_position() + gpui::point(px(-8.), px(14.)), cx)))
+                .on_hover(cx.listener(|this, on: &bool, w, cx| this.hover_who(*on, false, w.mouse_position() + gpui::point(px(-8.), px(14.)), cx)))
                 .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| this.open_online(e.position + gpui::point(px(-8.), px(14.)), false, cx))));
         if v.result.is_none() { return bar.into_any_element() }
         let poe2 = self.data.is_poe2();
         let cur = l.query.currency.as_deref();
-        bar.child(self.small("bulk-only", l.bulk).tooltip(tip("Show only sellers with 2 or more copies at one price")).child("Bulk")
+        bar.child(self.small("bulk-only", l.bulk).tooltip(tip(words::bulk(l.bulk, v.more_pages))).child("Bulk").children(l.said(Spot::Bulk))
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_bulk(cx))))
             .when(currency::has_choice(cur, poe2), |d| {
                 let coins: Vec<&str> = ["chaos", "divine", "exalted"].into_iter().filter(|c| (poe2 || *c != "exalted") && l.coins.holds(c)).collect();
@@ -653,18 +713,20 @@ impl Panel {
                     .child(div().flex().justify_center().w(px(if poe2 { 29. } else { 21. })).children(coins.into_iter().enumerate().filter_map(|(i, c)| {
                         Some(div().when(i > 0, |d| d.ml(px(-5.))).child(picture(coin(c)?.0, 13.)))
                     })))
+                    .children(l.said(Spot::Coins))
                     .on_click(cx.listener(|this, _, _, cx| this.step_coins(cx))))
             })
             .when(self.item.category == Some(ItemCategory::CapturedBeast), |d| d.child(self.small("keep-only", l.keep).gap(px(4.))
                 .tooltip(tip("Show only the loaded listings with a chance not to be consumed at the Blood Altar. The trade site can't search for this mod, so this filters the listings already loaded."))
                 .child(Self::icon("\u{f1b8}", 9.)).child("Keep only").on_click(cx.listener(|this, _, _, cx| this.toggle_keep(cx)))))
-            .when_some(self.floor(), |d, _| d.child(self.small("pricier", false).tooltip(tip("Search again from the top price loaded, and add those listings")).child("Pricier")
+            .when_some(self.floor(), |d, from| d.child(self.small("pricier", false).tooltip(tip(words::pricier(&from))).child("Pricier").children(l.said(Spot::Pricier))
                 .on_click(cx.listener(|this, _, _, cx| this.pricier(cx)))))
-            .children(l.note.clone().map(|n| div().num(XS).text_color(DIM).child(n)))
+            // Said after the last one was found: the button is gone by then.
+            .when(self.floor().is_none(), |d| d.children(l.said(Spot::Pricier).map(|n| n.num(XS).text_color(DIM))))
             .child(div().flex_1())
-            .child(div().id("again").size(px(20.)).flex().items_center().justify_center().text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
-                .tooltip(tip("Search again: results are otherwise kept for 5 minutes")).child(Self::icon("\u{f2f1}", 11.))
-                .on_click(cx.listener(|this, _, _, cx| { let bulk = this.listings.as_ref().is_some_and(|l| l.bulk); this.search(bulk, true, cx) })))
+            .child(div().id("again").h(px(20.)).min_w(px(20.)).flex().items_center().justify_center().text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
+                .tooltip(tip("Search again: results are otherwise kept for 5 minutes")).child(Self::icon("\u{f2f1}", 11.)).children(l.said(Spot::Again).map(|n| n.num(XS)))
+                .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))))
             .child(self.trade_button(cx))
             .into_any_element()
     }
@@ -698,7 +760,7 @@ impl Panel {
         let word = |s: &str| div().num(XS).font_weight(FontWeight::MEDIUM).text_color(FAINT).whitespace_nowrap().child(s.to_uppercase()).into_any_element();
         let right = |s: AnyElement| div().w_full().flex().justify_end().px(px(4.)).child(s).into_any_element();
         let stats = t.columns[..t.fit].iter().enumerate().map(|(i, c)| {
-            div().id(("head", i)).w_full().flex().justify_end().px(px(4.)).tooltip(tip(c.title.clone())).child(word(&c.label)).children(self.range_here(c).map(here_chip)).into_any_element()
+            div().id(("head", i)).w_full().flex().justify_end().px(px(4.)).tooltip(tip(c.title.clone())).child(word(&c.label)).children(self.range_here(c).map(|r| here_chip(r.clone()).id(("here", i)).tooltip(tip(format!("Filtered here: {r}"))))).into_any_element()
         }).collect();
         let hidden = t.columns.len() - t.fit;
         let names = self.seller != Seller::No;
@@ -706,12 +768,14 @@ impl Panel {
         let more = (hidden > 0).then(|| {
             let titles = t.columns[t.fit..].iter().map(|c| c.title.as_str()).collect::<Vec<_>>().join("\n");
             div().id("more-stats").absolute().top(px(3.)).map(|d| if names { d.right(relative(1.)) } else { d.right(px(58.)) }).num(XS).text_color(ACCENT).tooltip(tip(titles)).flex().child(format!("+{hidden}"))
-                .children(t.columns[t.fit..].iter().filter_map(|c| self.range_here(c).map(|r| here_chip(format!("{} {r}", c.label)))))
+                .children(t.columns[t.fit..].iter().enumerate().filter_map(|(i, c)| self.range_here(c).map(|r| here_chip(format!("{} {r}", c.label)).id(("here-more", i)).tooltip(tip(format!("{}: filtered here, {r}", c.title))))))
         });
         let (inside, outside) = if names { (more, None) } else { (None, more) };
-        div().relative().child(self.cells(t, right(word("Price")), div().into_any_element(), |w| right(word(match w {
-            "stack" => "Stock", "level" => "iLvl", "gem" => "Level", "quality" => "Q", "runes" => "Runes", _ => "Sockets",
-        })), stats, div().when(names, |d| d.relative().w_full().h_full().flex().items_center().justify_between().children(inside).child(div().pl(px(8.)).child(word("Seller")))).child(div().px(px(8.)).child(word("Listed"))).into_any_element()).h(px(21.)).border_b_1().border_color(LINE_STRONG))
+        div().relative().child(self.cells(t, right(word("Price")), div().into_any_element(), |w| match w {
+            "runes" => told("head-runes", "Augment sockets, with the rune or soul core in each. A hollow ring is an empty socket.", right(word("Runes"))),
+            "sockets" => told("head-sockets", "Sockets. Gold: all six linked. Blue: six sockets, not all linked.", right(word("Sockets"))),
+            _ => right(word(match w { "stack" => "Stock", "level" => "iLvl", "gem" => "Level", _ => "Q" })),
+        }, stats, div().when(names, |d| d.relative().w_full().h_full().flex().items_center().justify_between().children(inside).child(div().pl(px(8.)).child(word("Seller")))).child(told("head-listed", "Point at any row to light up that seller's other listings. Sellers with several listings get a colour and a count.", div().px(px(8.)).child(word("Listed")).into_any_element())).into_any_element()).h(px(21.)).border_b_1().border_color(LINE_STRONG))
             .children(outside).children(self.mark_spot(woke_price::frame::Stop::Listings)).into_any_element()
     }
 
@@ -723,18 +787,18 @@ impl Panel {
 
     fn own(&self, t: &Table) -> AnyElement {
         let num = |s: String| div().w_full().flex().justify_end().px(px(4.)).num(MD).font_weight(FontWeight::SEMIBOLD).child(s).into_any_element();
-        let stats = t.columns[..t.fit].iter().map(|c| match c.yours {
+        let stats = t.columns[..t.fit].iter().enumerate().map(|(i, c)| match c.yours {
             Some(v) => num(woke_net::client::number_text(v)),
-            None => div().w_full().flex().justify_end().px(px(4.)).num(MD).text_color(DIM).child("–").into_any_element(),
+            None => div().id(("own-none", i)).w_full().flex().justify_end().px(px(4.)).num(MD).text_color(DIM).child("–").tooltip(tip("Your item hasn't got this mod")).into_any_element(),
         }).collect();
         let linked = self.item.sockets.as_ref().and_then(|s| s.linked).filter(|n| *n > 0);
         self.cells(t, div().px(px(8.)).num(SM).font_weight(FontWeight::SEMIBOLD).text_color(ACCENT).child("Yours").into_any_element(), div().into_any_element(), |w| match w {
             "level" => num(self.item.item_level.map(|n| n.to_string()).unwrap_or_default()),
-            "sockets" if self.preset().filters.socket_colours.is_some() => Self::dots(&own_socket_dots(self.item.sockets.as_ref().map_or("", |s| s.layout.as_str()))),
+            "sockets" if self.preset().filters.socket_colours.is_some() => told("own-sockets", format!("Your sockets: {}", linked.map(|n| format!("{n}L")).unwrap_or_default()), Self::dots(&own_socket_dots(self.item.sockets.as_ref().map_or("", |s| s.layout.as_str())))),
             "sockets" => div().px(px(8.)).num(MD).font_weight(FontWeight::BOLD).text_color(if linked == Some(6) { GOLD_HI } else { DIM }).child(linked.map(|n| format!("{n}L")).unwrap_or_default()).into_any_element(),
-            "runes" => div().px(px(8.)).num(MD).font_weight(FontWeight::BOLD).text_color(DIM).child(self.item.rune_sockets.filter(|n| *n > 0).map(|n| format!("{n}S")).unwrap_or_default()).into_any_element(),
+            "runes" => told("own-runes", format!("Your item: {} augment sockets", self.item.rune_sockets.unwrap_or(0)), div().px(px(8.)).num(MD).font_weight(FontWeight::BOLD).text_color(DIM).child(self.item.rune_sockets.filter(|n| *n > 0).map(|n| format!("{n}S")).unwrap_or_default()).into_any_element()),
             _ => div().into_any_element(),
-        }, stats, div().into_any_element()).bg(ACCENT_SOFT).border_b_1().border_color(LINE_SOFT).into_any_element()
+        }, stats, div().into_any_element()).id("own").tooltip(tip("Orange: their number is higher than yours. Blue: lower. The further from yours, the stronger the colour.")).bg(ACCENT_SOFT).border_b_1().border_color(LINE_SOFT).into_any_element()
     }
 
     fn listing_line(&self, l: &Listings, i: usize, cx: &mut Context<Self>) -> AnyElement {
@@ -776,7 +840,8 @@ impl Panel {
             .when(lit && line.seller.is_some() && self.seller == Seller::No, |d| d.child(div().text_color(line.seller.map_or(LOWER, |s| s.0)).child(x.account_name.split('#').next().unwrap_or("").to_string())))
             .when(x.is_mine && self.seller == Seller::No, |d| d.child(div().px(px(4.)).bg(ACCENT_SOFT).text_color(ACCENT).text_size(XS).child("You")))
             .child(div().size(px(6.)).rounded_full().bg(status))
-            .children(line.seller.map(|(tone, n)| div().text_color(tone).child(format!("×{n}"))))
+            .children(line.seller.map(|(tone, n)| div().id(("seller-n", i)).text_color(tone).child(format!("×{n}"))
+                .tooltip(tip(format!("{} has {n} rows here. Point at one to light up the rest.", x.account_name.split('#').next().unwrap_or(""))))))
             .child(if line.row.age_text.is_empty() { x.relative_date.clone() } else { line.row.age_text.clone() });
         // Settings: a name on every line. Your own says "You".
         let last = match self.seller {
@@ -790,22 +855,24 @@ impl Panel {
         self.cells(t, price.into_any_element(), second.into_any_element(), |w| match w {
             "stack" => right(x.stack_size.map(woke_net::client::number_text)),
             "level" => right(x.item_level.clone()),
-            "gem" => div().px(px(8.)).num(MD).flex().gap(px(3.)).children(x.level.clone()).children(x.corrupt_level.map(|n| div().text_color(DOWN).child(format!("+{n}")))).into_any_element(),
+            "gem" => div().px(px(8.)).num(MD).flex().gap(px(3.)).children(x.level.clone()).children(x.corrupt_level.map(|n| div().id(("corrupt-level", i)).text_color(DOWN).child(format!("+{n}"))
+                .tooltip(tip(format!("{} from the gem, +{n} from corruption", x.level.as_deref().and_then(|l| l.split(|c: char| !c.is_ascii_digit()).next()?.parse::<i64>().ok()).unwrap_or(0) - n as i64))))).into_any_element(),
             "quality" => div().w_full().flex().justify_end().px(px(8.)).num(MD).text_color(c(0x60a5fa)).children(x.quality.clone()).into_any_element(),
             "sockets" if !line.dots.is_empty() => Self::dots(&line.dots),
             "sockets" => {
                 let s = socket_summary(&x.listed_item);
                 div().px(px(8.)).num(MD).font_weight(FontWeight::BOLD).text_color(match s.as_str() { "6L" => c(0xe8c470), "6S" => c(0x7fa8f0), _ => DIM }).child(s).into_any_element()
             }
-            _ => div().flex().items_center().gap(px(2.)).px(px(8.)).children(line.runes.iter().map(|r| match &r.icon {
+            _ => div().flex().items_center().gap(px(2.)).px(px(8.)).children(line.runes.iter().enumerate().map(|(k, r)| div().id(("rune", i * 8 + k)).tooltip(tip(r.name.clone().unwrap_or("Empty socket".into()))).child(match &r.icon {
                 Some(icon) => item_picture(icon, 16.),
                 None => div().size(px(9.)).mx(px(3.)).rounded_full().border_1().border_color(DIM).when(r.name.is_some(), |d| d.bg(DIM)).into_any_element(),
-            })).into_any_element(),
+            }))).into_any_element(),
         }, stats, last.into_any_element())
             .id(("listing", i)).relative().border_b_1().border_color(LINE_SOFT).opacity(fade).hover(|s| s.bg(ACCENT_SOFT).opacity(fade.max(0.85)))
             .when(lit, |d| d.bg(Rgba { a: 0.14, ..line.seller.map_or(LOWER, |s| s.0) }))
             .when(line.in_range, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
-            .when(super::item_tip::has_item_tip(&self.data, &x.listed_item), |d| d.tooltip(super::item_tip::item_tip(self.data.clone(), x.listed_item.clone())))
+            .map(|d| if super::item_tip::has_item_tip(&self.data, &x.listed_item) { d.tooltip(super::item_tip::item_tip(self.data.clone(), x.listed_item.clone())) }
+                else if let Some(words) = line.row.title(&t.listings[line.row.members[0]]) { d.tooltip(tip(words)) } else { d })
             .children(line.seller.map(|(tone, _)| div().absolute().right_0().top_0().bottom_0().w(px(3.)).bg(tone)))
             .when(woke_net::table::tip::tip_item(&x.listed_item).is_some(), |d| d.on_mouse_down(gpui::MouseButton::Right, cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| this.open_item_menu(i, e.position, cx))))
             .on_mouse_down(gpui::MouseButton::Middle, cx.listener(move |this, _, _, cx| this.copy_whisper(i, cx)))
@@ -858,7 +925,7 @@ impl Panel {
     }
 
     /// Why rows are hidden or old.
-    fn foot(&self, l: &Listings) -> Option<gpui::Div> {
+    fn foot(&self, l: &Listings) -> Option<gpui::Stateful<gpui::Div>> {
         let (t, wide) = (&l.table, self.matched().is_none());
         let mut out: Vec<(String, Rgba)> = vec![];
         if t.all_stale && wide { out.push((if t.all_shops { "All unsold for over a week" } else { "All over a week old, so they may be gone" }.into(), WARN)) }
@@ -867,17 +934,18 @@ impl Panel {
         if l.bulk && wide { out.push((format!("{} bulk {}", some(t.bulk_sellers, "No"), if t.bulk_sellers == 1 { "seller" } else { "sellers" }), DIM)) }
         if t.hidden > 0 && wide { out.push((format!("{} hidden by your Valdo Has / Not", t.hidden), DIM)) }
         if l.keep && wide && t.loaded > t.keeps { out.push((format!("{} without the keep mod hidden", t.loaded - t.keeps), DIM)) }
-        (!out.is_empty()).then(|| div().pt(px(5.)).flex().flex_wrap().justify_end().gap_x(px(10.)).num(XS).children(out.into_iter().map(|(words, ink)| div().text_color(ink).child(words))))
+        (!out.is_empty()).then(|| div().id("foot").tooltip(tip("Prices come from the cheapest listings the trade site returned")).pt(px(5.)).flex().flex_wrap().justify_end().gap_x(px(10.)).num(XS).children(out.into_iter().map(|(words, ink)| div().text_color(ink).child(words))))
     }
     pub(crate) fn results(&self, _: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let l = self.listings.as_ref()?;
         let t = &l.table;
         let v = &t.view;
-        let link = |cx: &mut Context<Self>| self.small("browser", false).child("Browser").on_click(cx.listener(|this, _, _, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }));
+        let link = |cx: &mut Context<Self>| self.small("browser", false).tooltip(tip("Open this search on the trade site")).child("Browser").on_click(cx.listener(|this, _, _, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }));
+        let why = |limited: bool| self.market.as_ref().filter(|_| limited).and_then(|m| super::frame::lock_why(&m.client));
         if let Some(e) = &v.error {
             return Some(div().mt(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
-                .child(div().label(LG).text_color(BAD_FG).child("Trade request failed")).child(format!("Error: {e}"))
-                .children(self.market.as_ref().filter(|_| e.starts_with("Retry after")).and_then(|m| super::frame::lock_why(&m.client)))
+                .child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(e))
+                .children(why(wait_named(e).is_some()))
                 .child(div().flex().gap(px(6.)).child(self.small("retry", false).child("Retry").on_click(cx.listener(|this, _, _, cx| this.search(false, true, cx)))).child(link(cx)))
                 .into_any_element());
         }
@@ -893,15 +961,18 @@ impl Panel {
         let everyone = |cx: &mut Context<Self>| div().id("everyone").text_color(ACCENT).underline().cursor_pointer().tooltip(tip("Turn Merchant only off and search again: every online seller, in person too.")).child("Search every online seller").on_click(cx.listener(|this, _, _, cx| this.everyone(cx)));
         let wait = l.wait.map(|(from, all)| {
             let left = all.saturating_sub(from.elapsed());
-            let secs = left.as_secs_f32().ceil() as u32;
-            div().mb(px(8.)).px(px(8.)).py(px(4.)).flex().flex_col().gap(px(3.)).bg(WELL).border_1().border_color(CHIP_LINE).num(SM)
+            div().id("trade-wait").tooltip(tip(words::WAIT)).mb(px(8.)).px(px(8.)).py(px(4.)).flex().flex_col().gap(px(3.)).bg(WELL).border_1().border_color(CHIP_LINE).num(SM)
                 .child(div().flex().items_center().gap(px(6.)).child(Self::icon("\u{f252}", 10.).text_color(WARN)).child(div().label(SM).text_color(WARN).child("Trade site wait"))
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(format!("{}:{:02}", secs / 60, secs % 60)))
-                    .when(v.limit_old, |d| d.child(div().text_size(XS).text_color(FAINT).child("last search"))).child(div().flex_1()).child(link(cx)))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(wait_clock(left.as_secs_f64())))
+                    .when(v.limit_old, |d| d.child(div().id("wait-old").text_size(XS).text_color(FAINT).child("last search")
+                        .tooltip(tip("These listings are from your last search of this item. The new search runs when the wait ends.")))).child(div().flex_1()).child(link(cx)))
                 .child(div().h(px(3.)).bg(BEVEL).child(div().h_full().bg(WARN).w(gpui::relative((left.as_secs_f32() / all.as_secs_f32().max(1.)).min(1.)))))
+                .children(why(true).map(|w| div().text_size(XS).text_color(DIM).child(w)))
         });
-        let more = settled && (!t.lines.is_empty() || v.page_no_answer) && (v.more_pages || v.source_capped);
+        let (failed, held) = (l.more_failed().map(str::to_owned), l.more_wait());
+        let more = v.result.is_some() && !old && !loading && (l.loading_more || (!v.fetching && (!t.lines.is_empty() || failed.is_some()) && (v.more_pages || v.source_capped)));
         Some(div().mt(px(8.)).when(matches!(l.now, Results::Stale), |d| d.opacity(0.45))
+            .when(self.item.info.exchangeable == Some(true), |d| d.child(div().mb(px(8.)).num(px(12.)).text_color(DIM).child(words::EXCHANGE)))
             .when(!old, |d| d.child(self.bar(l, cx))).children(wait).children(v.no_answer.then(|| silent_strip(v.limit_old, cx.listener(|this, _, _, cx| this.try_again(cx)), link(cx))))
             .children(self.unanswered().then(|| l.slow.strip(l.search.stage(), cx.listener(|this, _, _, cx| this.ask_again(cx)))).flatten())
             .child(self.head(t)).when(t.fit > 0, |d| d.child(self.own(t)))
@@ -931,7 +1002,7 @@ impl Panel {
                 let all = total.is_some_and(|n| t.loaded as f64 >= n);
                 d.child(self.notice().child(format!("The trade site can't search for this mod, so Keep only filters the listings already loaded: {} of the {} {} {} it.{}",
                     if t.keeps > 0 { t.keeps.to_string() } else { "none".into() }, t.loaded, if all { "listings the search found" } else { "loaded" }, if t.keeps == 1 { "has" } else { "have" },
-                    if self.floor().is_some() { " Pricier loads more." } else { "" })))
+                    if self.floor().is_some() { " Pricier loads more." } else { "" })).children(l.said(Spot::Keep).map(|n| n.ml(px(0.)))))
             })
             .when_some(short, |d, (fit, loaded, total)| {
                 let all = loaded as f64 >= total;
@@ -939,11 +1010,14 @@ impl Panel {
                     if all { "listings the search found" } else { "loaded" }, if all { ": searching again finds no more" } else { "" }))
                     .when(!all, |d| d.child(div().text_color(ACCENT).child("Search for these filters ↑"))))
             })
-            .when(more, |d| d.child(div().flex().justify_center().py(px(6.)).border_t_1().border_dashed().border_color(LINE).map(|d| if v.more_pages {
-                d.child(self.small("load-more", false).child(if l.loading_more { "Loading" } else if v.page_no_answer { "Try again" } else { "Load more" }).on_click(cx.listener(|this, _, _, cx| this.load_more(cx))))
-            } else if self.floor().is_some() {
-                d.child(self.small("load-pricier", false).child("Pricier").on_click(cx.listener(|this, _, _, cx| this.pricier(cx))))
-            } else { d.child(link(cx)) }.when(v.page_no_answer && !l.loading_more, |d| d.items_center().gap(px(6.)).child(div().num(SM).text_color(WARN).child(NO_ANSWER))))))
+            .when(more, |d| d.child(div().flex().justify_center().py(px(6.)).border_t_1().border_dashed().border_color(LINE).items_center().gap(px(6.)).map(|d| if v.more_pages || l.loading_more {
+                let idle = !l.loading_more && held == 0.;
+                d.child(self.small("load-more", false).gap(px(4.)).tooltip(tip(words::load_more(held > 0., v.left_to_load))).when(!idle, |d| d.opacity(0.5))
+                    .child(if l.loading_more { "Loading" } else if v.page_no_answer { "Try again" } else { "Load more" }).when(held > 0., |d| d.child(wait_clock(held)))
+                    .on_click(cx.listener(|this, _, _, cx| this.load_more(cx))))
+            } else if let Some(from) = self.floor() {
+                d.child(self.small("load-pricier", false).tooltip(tip(words::pricier(&from))).child("Pricier").children(l.said(Spot::Pricier)).on_click(cx.listener(|this, _, _, cx| this.pricier(cx))))
+            } else { d.child(link(cx)) }.children(failed.filter(|_| !l.loading_more).map(|f| div().num(SM).text_color(WARN).child(f))))))
             .when(settled && !t.warnings.is_empty(), |d| d.child(div().pt(px(4.)).px(px(8.)).num(SM).line_height(px(17.)).text_color(DIM)
                 .children(t.warnings.iter().map(|w| div().flex().gap(px(4.)).child(div().text_color(WARN).child("⚑")).child(w.clone())))))
             .children(self.foot(l).filter(|_| settled))

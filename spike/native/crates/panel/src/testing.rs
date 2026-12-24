@@ -277,6 +277,131 @@ mod no_answer {
     fn no_answer_is_said_and_asked_for_anew_poe2(cx: &mut TestAppContext) { no_answer_is_said_and_asked_for_anew(Game::Poe2, "RareItem", cx) }
 }
 
+/// The trade site refuses or breaks part of the way: what the listings say then.
+mod troubles {
+    use super::*;
+    use crate::listings::Spot;
+    use serde_json::json;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use woke_net::http::Headers;
+
+    /// Sixty for sale. `page` answers a page of listings in its own way, by which page it is.
+    fn sells(page: impl Fn(usize) -> Option<Result<Response, String>> + Send + Sync + 'static) -> (Trade, Arc<AtomicUsize>) {
+        let pages = Arc::new(AtomicUsize::new(0));
+        let count = pages.clone();
+        (Arc::new(move |req| {
+            if req.path.contains("/search/") {
+                return super::json(200, json!({ "id": "Q", "total": 60, "result": (0..60).map(|i| format!("row{i}")).collect::<Vec<_>>() }));
+            }
+            let Some(ids) = req.path.split("/fetch/").nth(1) else { return super::json(200, json!({})) };
+            if let Some(other) = page(count.fetch_add(1, Ordering::Relaxed)) { return other }
+            super::json(200, json!({ "result": ids.split('?').next().unwrap().split(',').map(|id| json!({
+                "id": id, "item": { "ilvl": 84, "identified": true }, "listing": {
+                    "indexed": "2026-12-24T01:00:00Z", "price": { "type": "~price", "amount": id[3..].parse::<u32>().unwrap() + 1, "currency": "chaos" },
+                    "account": { "name": format!("{id}#1234"), "lastCharacterName": id, "online": {} }, "whisper": "@x hi" }
+            })).collect::<Vec<_>>() }))
+        }), pages)
+    }
+    fn why(p: &Panel) -> Option<String> { p.listings.as_ref().and_then(|l| l.more_failed()).map(Into::into) }
+    fn held(p: &Panel) -> f64 { p.listings.as_ref().map_or(0., |l| l.more_wait()) }
+    fn more(o: &mut Open) { o.panel.update(o.cx, |p, cx| p.load_more(cx)); }
+    fn searched<'a>(game: Game, name: &str, site: Trade, cx: &'a mut TestAppContext) -> Open<'a> {
+        let mut o = open(game, &item(game, name), site, |p, _| p, cx);
+        o.step("search");
+        o.until("twenty listings", |p, _| p.settled() && p.loaded() == 20);
+        o
+    }
+
+    fn a_failed_page_says_why_and_can_be_asked_for_again(game: Game, name: &str, cx: &mut TestAppContext) {
+        let (site, pages) = sells(|n| (n == 2).then(|| Err("Connection reset".into())));
+        let mut o = searched(game, name, site, cx);
+        more(&mut o);
+        o.until("the failure", |p, _| why(p).is_some());
+        assert_eq!(o.panel.read_with(o.cx, |p, _| (why(p), held(p), p.loaded())), (Some("Connection reset".into()), 0., 20), "what was there stays");
+        more(&mut o);
+        o.until("the next listings", |p, _| p.loaded() == 40);
+        o.cx.run_until_parked();
+        assert_eq!((o.panel.read_with(o.cx, |p, _| why(p)), pages.load(Ordering::Relaxed)), (None, 5));
+    }
+    #[gpui::test]
+    fn a_failed_page_says_why_and_can_be_asked_for_again_poe1(cx: &mut TestAppContext) { a_failed_page_says_why_and_can_be_asked_for_again(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn a_failed_page_says_why_and_can_be_asked_for_again_poe2(cx: &mut TestAppContext) { a_failed_page_says_why_and_can_be_asked_for_again(Game::Poe2, "RareItem", cx) }
+
+    fn a_refused_page_counts_down_and_asks_nothing(game: Game, name: &str, cx: &mut TestAppContext) {
+        let (site, pages) = sells(|n| (n == 2).then(|| Ok(Response { status: 429, headers: Headers::new([("Retry-After", "60")]), body: vec![] })));
+        let mut o = searched(game, name, site, cx);
+        more(&mut o);
+        o.until("the wait", |p, _| held(p) > 0.);
+        let (left, said) = o.panel.read_with(o.cx, |p, _| (held(p), why(p)));
+        assert!((50. ..=61.).contains(&left), "{left}");
+        assert_eq!(said, None, "the button says it");
+        more(&mut o);
+        o.cx.run_until_parked();
+        std::thread::sleep(Duration::from_millis(40));
+        assert_eq!((pages.load(Ordering::Relaxed), o.panel.read_with(o.cx, |p, _| p.loaded())), (3, 20));
+    }
+    #[gpui::test]
+    fn a_refused_page_counts_down_and_asks_nothing_poe1(cx: &mut TestAppContext) { a_refused_page_counts_down_and_asks_nothing(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn a_refused_page_counts_down_and_asks_nothing_poe2(cx: &mut TestAppContext) { a_refused_page_counts_down_and_asks_nothing(Game::Poe2, "RareItem", cx) }
+
+    fn a_refused_search_says_the_sites_words(game: Game, name: &str, cx: &mut TestAppContext) {
+        let site: Trade = Arc::new(|_| super::json(400, json!({ "error": { "code": 2, "message": "Query is too complex." } })));
+        let mut o = open(game, &item(game, name), site, |p, _| p, cx);
+        o.step("search");
+        o.until("the error", |p, _| p.failure().is_some());
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.failure()), Some("Query is too complex.".into()));
+    }
+    #[gpui::test]
+    fn a_refused_search_says_the_sites_words_poe1(cx: &mut TestAppContext) { a_refused_search_says_the_sites_words(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn a_refused_search_says_the_sites_words_poe2(cx: &mut TestAppContext) { a_refused_search_says_the_sites_words(Game::Poe2, "RareItem", cx) }
+
+    /// The site's own rule is full: searching anew would take the listings away for a wait.
+    #[gpui::test]
+    fn searching_anew_leaves_the_listings_while_the_site_says_wait(cx: &mut TestAppContext) {
+        let (plain, _) = sells(|_| None);
+        let searches = Arc::new(AtomicUsize::new(0));
+        let count = searches.clone();
+        let site: Trade = Arc::new(move |req| {
+            let mut answer = plain(req)?;
+            if req.path.contains("/search/") {
+                count.fetch_add(1, Ordering::Relaxed);
+                answer.headers = Headers::new([("X-Rate-Limit-Rules", "Ip"), ("X-Rate-Limit-Ip", "15:60:9000"), ("X-Rate-Limit-Ip-State", "15:60:9000")]);
+            }
+            Ok(answer)
+        });
+        let mut o = searched(Game::Poe1, "rare-ring", site, cx);
+        o.panel.update(o.cx, |p, cx| p.refresh(cx));
+        let (said, loaded) = o.panel.read_with(o.cx, |p, _| (p.said_on(Spot::Again), p.loaded()));
+        assert!(said.is_some_and(|s| s.starts_with("Retry after ")));
+        assert_eq!((loaded, searches.load(Ordering::Relaxed)), (20, 1));
+        o.cx.executor().advance_clock(Duration::from_secs(4));
+        o.cx.run_until_parked();
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.said_on(Spot::Again)), None, "gone after a moment");
+    }
+
+    #[gpui::test]
+    fn pointing_at_who_opens_the_exchanges_own_menu(cx: &mut TestAppContext) {
+        for (game, name) in [(Game::Poe1, "currency-divine"), (Game::Poe2, "RareItem")] {
+            let o = open(game, &item(game, name), empty(), |p, _| p, cx);
+            let at = gpui::point(gpui::px(40.), gpui::px(40.));
+            o.panel.update(o.cx, |p, cx| p.hover_who(true, true, at, cx));
+            assert!(o.panel.read_with(o.cx, |p, _| p.online.is_none()), "not at once");
+            o.cx.executor().advance_clock(Duration::from_millis(90));
+            o.cx.run_until_parked();
+            assert_eq!(o.panel.read_with(o.cx, |p, _| p.online_is_bulk()), Some(true));
+            // The exchange has no merchants to pick.
+            assert_eq!(o.panel.read_with(o.cx, |p, _| p.who(true).0.to_string()), "Online");
+            o.panel.update(o.cx, |p, cx| p.hover_who(false, true, at, cx));
+            o.cx.executor().advance_clock(Duration::from_millis(250));
+            o.cx.run_until_parked();
+            assert_eq!(o.panel.read_with(o.cx, |p, _| p.online_is_bulk()), None);
+        }
+    }
+}
+
 mod pickers {
     use super::*;
 
