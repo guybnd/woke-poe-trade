@@ -39,7 +39,7 @@ impl Watch for Counted {
 struct App { client: Client, pages: Arc<Pages>, heard: Arc<Mutex<Vec<Value>>>, counted: Arc<AtomicUsize> }
 fn app(r: &Rig, game: Game) -> App {
     let (heard, counted) = (Arc::new(Mutex::new(vec![])), Arc::<AtomicUsize>::default());
-    let client = Client::on(ClientOptions { poe2: game == Game::Poe2, ..Default::default() }, r.login.transport());
+    let client = Client::on(ClientOptions { poe2: game == Game::Poe2, ..Default::default() }, r.login.transport(), Default::default());
     let to = heard.clone();
     let say = move |words: String| to.lock().unwrap().push(serde_json::from_str(&words).unwrap());
     let page = say.clone();
@@ -195,7 +195,8 @@ fn a_reader_turned_on_later_knows() {
         std::thread::sleep(Duration::from_millis(50));
         a.ask("personal-set", json!({ "on": true }));
         until("told", || a.ask("personal-flag", json!({}))["signedIn"] == true);
-        assert_eq!(a.ask("stash-auth-status", json!({}))["signedIn"], true);
+        // The name follows the flag by a moment, on the thread that told it.
+        until("named", || a.ask("stash-auth-status", json!({}))["signedIn"] == true);
     }
 }
 

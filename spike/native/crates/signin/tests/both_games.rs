@@ -20,7 +20,7 @@ fn app(r: &Rig, game: Game) -> App {
     let events = move |name: &str, v: Value| to.lock().unwrap().push((name.to_string(), v));
     let signed = Signed { transport: r.login.transport(), login: Arc::new(r.login.clone()), clock: Arc::new(PcClock) };
     let back = Arc::new(Background::new(r.dir.join("kept"), game, Arc::new(events)).signed(signed));
-    App { client: Client::on(ClientOptions { poe2: game == Game::Poe2, ..Default::default() }, r.login.transport()), back, said }
+    App { client: Client::on(ClientOptions { poe2: game == Game::Poe2, ..Default::default() }, r.login.transport(), Default::default()), back, said }
 }
 impl App {
     fn ask(&self, op: &str, args: Value) -> Value { self.back.answer(op, &args).expect("one of its ops").expect("an answer") }
