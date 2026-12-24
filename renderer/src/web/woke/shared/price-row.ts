@@ -1,6 +1,26 @@
 // Which price row an item takes when several match, and one divine rate:
 // pure, so calculators and tests use it without loading prices.
-export interface PriceRowLike { type?: string, variant?: string | null, chaos: number }
+export interface PriceRowLike { type?: string, name?: string, variant?: string | null, chaos: number }
+
+// PoE 1's Wombgifts: poe.ninja lists each by item level ("Ancient Wombgift",
+// "40"), and the low ones cost the most (174c at 40 against 14c at 75,
+// Covens). An item goes with the highest level it reaches. PoE 2's have one
+// plain row each.
+export const WOMBGIFT_LEVELS = [40, 68, 75, 84]
+export function wombgiftLevel (name: string, itemLevel: number): string | null {
+  if (!name.endsWith(' Wombgift')) return null
+  return String(WOMBGIFT_LEVELS.filter(l => l <= itemLevel).at(-1) ?? WOMBGIFT_LEVELS[0])
+}
+
+// With only a name to go by, an item is taken as a drop in a map of this tier
+// (Guy, 2026-12-24). Tier 1 is area level 68.
+export const ASSUMED_MAP_TIER = 15
+export const ASSUMED_LEVEL = 67 + ASSUMED_MAP_TIER
+
+// The row such a drop has, where poe.ninja lists the item by level.
+export function isMapDropRow (row: { name?: string, variant?: string | null }): boolean {
+  return !!row.name && !!row.variant && row.variant === wombgiftLevel(row.name, ASSUMED_LEVEL)
+}
 
 // PoE 2 lists some uniques on a Runemastered or Runeforged copy of their base
 // too (1.0). A unique known by name is the one on its own base: a runic row
@@ -18,6 +38,7 @@ export function withoutRunicBases<T extends { variant?: string | null }> (rows: 
 // The row for an item known by name, of all its rows:
 // - a variant asked for: that variant only (with `fallback`, else as below);
 // - else the plain row (a currency's, when two types name it);
+// - else the one a map drop has, for an item listed by level;
 // - else the cheapest variant, so values lean conservative (a unique's on a
 //   runic base only when it has no other).
 export function pickRow<T extends PriceRowLike> (rows: readonly T[], variant?: string | null, opts: { fallback?: boolean } = {}): T | null {
@@ -32,6 +53,8 @@ export function pickRow<T extends PriceRowLike> (rows: readonly T[], variant?: s
     if (!plain || (r.type === 'Currency' && plain.type !== 'Currency')) plain = r
   }
   if (plain) return plain
+  const drop = rows.find(isMapDropRow)
+  if (drop) return drop
   return cheapestRow(withoutRunicBases(rows)) ?? null
 }
 

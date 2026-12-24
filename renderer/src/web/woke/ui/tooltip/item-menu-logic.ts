@@ -297,6 +297,10 @@ export function priceCheckInput (ref: ItemMenuRef, kind: TipKind, info: BaseType
   // Currency, scarabs, essences, fragments, tattoos: what trades in bulk.
   // Facetor's Lens trades one by one (no bulk tag): searched by name.
   if (info.tradeTag || info.refName === "Facetor's Lens") return { clipboard: stackText(info.refName, 'Currency', 'Stackable Currency') }
+  // A PoE 1 Wombgift of a known level: as the game's copy of that one.
+  if (ref.variant && !isPoe2Data() && info.refName.endsWith(' Wombgift')) {
+    return { clipboard: `Item Class: Wombgifts\nRarity: Currency\n${info.refName}\n--------\nItem Level: ${ref.variant}\n` }
+  }
   // The rest with no category (ducats, coins, resonators, corpses, vials,
   // reliquary keys, wombgifts): searched by name, as the game's copy of one is.
   if (!info.craftable && info.namespace === 'ITEM' && !NOT_BY_NAME.has(info.refName)) {
