@@ -125,6 +125,7 @@ fn shots(read: &dyn Fn(&str) -> String) -> Vec<Shot> {
     add("poe2-rolled-dropped", Poe2, "NAME::Mageblood".into(), &[], 900);
     add("poe2-rolled-clicked", Poe2, "NAME::Mageblood".into(), &["unid-chip"], 1200);
     add("poe1-runes-gem", Poe1, WARRANT.into(), &[], 900);
+    add("poe1-warrant-open", Poe1, WARRANT.into(), &["click=Shield Crush", "click=Faster Attacks", "fold=Not"], 900);
     add("poe2-runes", Poe2, read("poe2/HighDamageRareItem.txt"), &["hidden"], 900);
     add("poe1-side-step", Poe1, read("items/unique-carcass-jack-6l.txt"), &[], 1500);
     add("poe1-side-step-open", Poe1, read("items/unique-carcass-jack-6l.txt"), &[], 1500);

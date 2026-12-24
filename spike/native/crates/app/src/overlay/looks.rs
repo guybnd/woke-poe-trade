@@ -38,6 +38,6 @@ impl Overlay {
     }
     /// The price check and its lists.
     pub(super) fn check_zoom(&self) -> f32 { look::now().check_zoom(self.settings.borrow().value["fontSize"].as_f64().unwrap_or(16.)) }
-    /// The dock, the loot filter and its item card.
+    /// The icons over the game, the loot filter and its item card. The dock has sizes of its own.
     pub(super) fn panel_zoom(&self) -> f32 { look::now().panel_zoom(self.rect.h as f32 / self.scale) }
 }

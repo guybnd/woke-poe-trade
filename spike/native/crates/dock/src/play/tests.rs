@@ -542,6 +542,30 @@ fn an_undo_is_seen_without_any_icon() {
     }
 }
 
+/// The page is out of sight while you play: its notes show here, and its Undo goes back to it.
+#[test]
+fn a_note_of_the_page_shows_and_its_undo_goes_back() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        c.state(true, false, false);
+        c.said();
+        c.note(&json!({ "n": 7, "text": "Offer put away", "undo": true, "icon": "trade" }));
+        assert!(c.wanted() && c.toast.as_ref().is_some_and(|t| t.undoes() && t.id == Some("trade")));
+        c.undo();
+        assert!(c.toast.is_none() && c.said().iter().any(|e| matches!(e, PlayEvent::Page(v) if *v == json!({ "do": "note-undo", "arg": "7" }))));
+        // No Undo, no icon of ours, its own time.
+        c.note(&json!({ "n": 8, "text": "Copied Rusted Scarab", "icon": "no such", "ms": 1800 }));
+        assert!(c.toast.as_ref().is_some_and(|t| !t.undoes() && t.id.is_none()));
+        c.tick(c.world.now + 1_900.);
+        assert!(!c.wanted());
+        // Pressed too late, or twice: nothing.
+        c.undo();
+        assert!(!c.said().iter().any(|e| matches!(e, PlayEvent::Page(v) if v["do"] == "note-undo")));
+        c.note(&json!({ "n": 9, "text": "" }));
+        assert!(c.toast.is_none());
+    }
+}
+
 /// Today no tool's window stays up while you play: the run timer and the campaign are an icon, a line and a card, which a pin keeps.
 #[test]
 fn the_run_timer_and_the_campaign_stay_while_you_play() {
@@ -570,5 +594,30 @@ fn the_run_timer_and_the_campaign_stay_while_you_play() {
         c.state(true, true, false);
         c.state(true, false, false);
         assert_eq!(c.pinned().len(), 2);
+    }
+}
+
+#[test]
+fn every_icon_has_its_sign() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let f = Facts::of(g);
+        for i in f.icons.values().map(|i| &i.fa).chain(f.tool_icons.values().map(|i| &i.fa)) {
+            let name = i.rsplit(' ').next().unwrap();
+            assert!(crate::glyph(name) != '\u{f2d0}' || name == "fa-window-maximize", "{i}");
+        }
+    }
+}
+/// Nothing holds the overlay over a game with nothing to show. A log that isn't found is told, by its icon.
+#[test]
+fn a_fresh_start_shows_nothing_until_something_is_wrong() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        c.from_page(&json!({ "icons": [], "problems": [], "kept": null, "pins": "[]" }));
+        assert!(!c.wanted() && c.names() == "nothing");
+        c.from_page(&json!({ "icons": [], "problems": [{ "key": "client-log", "text": "Client.txt isn't found yet" }] }));
+        assert!(c.wanted());
+        assert_eq!(c.names(), "toolkit");
+        c.from_page(&json!({ "icons": [], "problems": [] }));
+        assert!(!c.wanted());
     }
 }

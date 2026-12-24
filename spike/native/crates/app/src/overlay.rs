@@ -49,7 +49,7 @@ use woke_net::art::Pictures;
 use woke_net::http::Transport;
 use woke_net::prices::clusters::Clusters;
 use woke_net::prices::store::{Last, Prices};
-use woke_net::{Client, ClientOptions};
+use woke_net::{Client, ClientOptions, Owed};
 use woke_net::prices::history::History;
 use woke_net::prices::trust::CardChances;
 use woke_net::prices::unid::UnidPrices;
@@ -166,7 +166,9 @@ impl Books {
 
 /// The trade client and price book of one game.
 pub fn market(poe2: bool, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
-    let client = Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?);
+    /// The trade site's limits, for both games and as long as the app runs.
+    static OWED: LazyLock<Owed> = LazyLock::new(Owed::default);
+    let client = Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?, OWED.clone());
     let prices = Prices::new(&client, paths::kept(), paths::data().join("data"), changed);
     Ok(Market { client, prices: Arc::new(prices) })
 }
@@ -468,7 +470,7 @@ impl Overlay {
             DockEvent::Peek { id, kind } => self.next_time(*id, kind, cx),
             DockEvent::Page(what) => self.to_page(what, cx),
             DockEvent::Paste(text) => {
-                let right = window.at_zoom(self.panel_zoom(), |w| self.dock.read(cx).stands_right(w));
+                let right = self.dock.read(cx).stands_right(window);
                 let at = (self.rect.x + if right { self.rect.w } else { 0 }, self.rect.y);
                 self.check(text, at, true, Instant::now(), window, cx);
             }
@@ -1468,7 +1470,8 @@ impl Render for Overlay {
             .child(canvas(|_, _, _| (), { let me = cx.entity().downgrade(); move |_, _, w, _| w.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
                 if phase == DispatchPhase::Bubble && e.button == BACK { let _ = me.update(cx, |this, cx| this.mouse_back(e.position, screen, cx)); }
             }) }).absolute().size_0())
-            .children(self.marks_drawn())
+            // At the places read off the game, so never zoomed; its text and see-through grounds follow Settings › Look.
+            .children(self.marks_drawn().map(|m| div().absolute().top_0().left_0().size_full().child(look::window(1., m))))
             .children(self.active.then(|| {
                 let s = self.settings.borrow();
                 // No shade behind the small poe.ninja card.
@@ -1477,7 +1480,7 @@ impl Render for Overlay {
                 div().id("ground").absolute().top_0().left_0().size_full().children(shade)
                     .when(closes, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.leave(cx))))
             }))
-            .children(self.dock_up().then(|| div().absolute().top_0().left_0().size_full().child(look::frame(self.panel_zoom(), self.dock.clone()))))
+            .children(self.dock_up().then(|| div().absolute().top_0().left_0().size_full().child(look::frame(1., self.dock.clone()))))
             .children((!self.hidden).then(|| div().absolute().top_0().left_0().size_full().child(look::window(self.panel_zoom(), self.play.icons.clone()))))
             .children(self.loot_drawn(false, screen, cx))
             .children(self.open.as_ref().map(|o| {

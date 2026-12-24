@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use woke_ui::look::tall;
 use woke_ui::theme::*;
+use crate::{DIM, FAINT};
 use woke_ui::widgets::tip;
 
 /// Words on the accent colour.

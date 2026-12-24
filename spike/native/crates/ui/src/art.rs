@@ -160,6 +160,10 @@ pub fn sheet(window: &mut Window, set: Set, b: Bounds<Pixels>, edge: f32, z: f32
         let (w, h) = natural(&stone);
         tile(window, &stone, b, (w * z, h * z), (edge - 11. * z, edge - 7. * z));
     }
+    thin_frame(window, set, b, edge);
+}
+/// The thin double bronze frame of the game's pop-ups.
+pub fn thin_frame(window: &mut Window, set: Set, b: Bounds<Pixels>, edge: f32) {
     let Some(img) = set.get("frame-thin") else { return };
     let ((iw, ih), (w, h), s) = (natural(&img), (f32::from(b.size.width), f32::from(b.size.height)), 11.);
     let (xs, ys) = ([(0., s, 0., edge), (s, iw - 2. * s, edge, w - 2. * edge), (iw - s, s, w - edge, edge)], [(0., s, 0., edge), (s, ih - 2. * s, edge, h - 2. * edge), (ih - s, s, h - edge, edge)]);
