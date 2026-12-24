@@ -75,7 +75,8 @@ pub struct Host {
 #[derive(Default)]
 struct Playing { poe2: bool, client: Option<Client>, desk: Option<Arc<Desk>>, sight: Option<Arc<Sight>> }
 /// One game's calls, and the settings its page starts with.
-pub struct Desk { pub pages: Arc<Pages>, contents: Arc<Mutex<String>>, background: Arc<Background>, parts: Vec<Arc<dyn Part>> }
+type Load = Arc<dyn Fn() -> Option<String> + Send + Sync>;
+pub struct Desk { pub pages: Arc<Pages>, load: Arc<Mutex<Option<Load>>>, background: Arc<Background>, parts: Vec<Arc<dyn Part>> }
 
 struct Settings(Arc<Setup>);
 impl Part for Settings {
@@ -265,14 +266,16 @@ impl Host {
         let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(updates::Updates), Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone()))];
         if let Some(s) = sight { parts.push(s) }
         let mouths = self.mouths.clone();
-        let contents: Arc<Mutex<String>> = Arc::default();
-        let pages = self.pages(poe2, client, contents.clone(), &parts, move |words| if let Some(m) = &*lock(&mouths.tools) { m.say(words) });
-        Desk { pages, contents, background, parts }
+        let load: Arc<Mutex<Option<Load>>> = Arc::default();
+        let (ask, kept) = (load.clone(), self.setup.clone());
+        let contents = move || { let ask = lock(&ask).clone(); ask.and_then(|ask| ask()).unwrap_or_else(|| kept.settings().to_string()) };
+        let pages = self.pages(poe2, client, contents, &parts, move |words| if let Some(m) = &*lock(&mouths.tools) { m.say(words) });
+        Desk { pages, load, background, parts }
     }
-    fn pages(&self, poe2: bool, client: Option<Client>, contents: Arc<Mutex<String>>, parts: &[Arc<dyn Part>], say: impl Fn(String) + Send + Sync + 'static) -> Arc<Pages> {
+    fn pages(&self, poe2: bool, client: Option<Client>, contents: impl Fn() -> String + Send + Sync + 'static, parts: &[Arc<dyn Part>], say: impl Fn(String) + Send + Sync + 'static) -> Arc<Pages> {
         let (setup, prefs) = (self.setup.clone(), self.setup.clone());
         let config = move || {
-            json!({ "version": updates::version(), "updater": updates::state(), "contents": *lock(&contents), "configNotice": setup.notice() })
+            json!({ "version": updates::version(), "updater": updates::state(), "contents": contents(), "configNotice": setup.notice() })
         };
         let pages = Pages::new(woke_pages::Options {
             page: paths::page(), kept: paths::kept(), poe2, version: updates::version(), http: client, desk: Arc::new(woke_pages::desk::Windows),
@@ -283,12 +286,14 @@ impl Host {
     }
 
     /// The tools' page: what it's served with, and who hears it. `key` opens and closes the overlay.
-    pub fn serve(&self, settings: &Value, key: Option<&str>) -> (Arc<Pages>, Own) {
+    pub fn serve(&self, key: Option<&str>) -> (Arc<Pages>, Own) {
         let desk = self.desk();
         crate::performance::mark("overlay page requested");
-        *lock(&desk.contents) = settings.to_string();
         (desk.pages.clone(), self.own(&desk.pages, key))
     }
+    /// Every load of the tools' page starts with what `load` says: a reload must
+    /// not bring back the settings from its first start.
+    pub fn serves(&self, load: impl Fn() -> Option<String> + Send + Sync + 'static) { *lock(&self.desk().load) = Some(Arc::new(load)) }
     /// A native window wrote a file the pages keep too.
     pub fn doc_changed(&self, collection: &Value, key: &Value) {
         self.mouths.say(&woke_pages::event("MAIN->CLIENT::woke-event", json!({ "topic": "doc-changed", "data": { "collection": collection, "key": key } })));
@@ -300,10 +305,10 @@ impl Host {
         let mut window = lock(&self.window);
         if let Some(w) = &*window { w.focus(); return false }
         let desk = self.desk();
-        let contents = self.setup.settings().to_string();
+        let kept = self.setup.clone();
         let mouths = self.mouths.clone();
         let poe2 = lock(&self.playing).poe2;
-        let pages = self.pages(poe2, None, Arc::new(Mutex::new(contents)), &desk.parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
+        let pages = self.pages(poe2, None, move || kept.settings().to_string(), &desk.parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
         let options = Options {
             title: "Woke PoE Trade · Setup".into(), url: format!("{}/index.html#setup", woke_pages::SITE), place: Place::Window { w: SETUP.0, h: SETUP.1 },
             data: paths::kept().join("tools"), new_windows_here: false, login: None, own: Some(self.own(&pages, None)),
