@@ -12,6 +12,8 @@
 //! leaves pictures `out/toolkit-*.png` of the icon that says so.
 //! It takes the keyboard, the mouse and the clipboard for two to four minutes:
 //! only for a PC nobody is using, and never with the game open.
+#[allow(dead_code)]
+mod shot;
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
@@ -19,7 +21,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::Memory::*;
 use windows::Win32::System::Threading::*;
@@ -581,12 +582,12 @@ fn lines_close_together(t: &mut Try) {
     t.fresh();
     for q in ["a", "b", "c", "d", "e"] { t.tell_now(&format!("stash {q}")) }
     wait(1500);
-    let (g, s) = (pasted(&got()), said());
+    let (g, s, up) = (pasted(&got()), said(), holds());
     wait(2000);
     let (late, lost) = (pasted(&got()), lost(&s));
     let all: Vec<String> = g.iter().map(|p| p[6..p.len() - 1].to_string()).chain(lost.iter().map(|l| l["rig dropped ".len()..].to_string())).collect();
-    let note: Vec<&String> = s.iter().filter(|l| l.contains("Not sent: ")).collect();
-    t.say("five searches at once: the first ones in order, the rest told with one note and never typed", all == ["a", "b", "c", "d", "e"] && !g.is_empty() && !lost.is_empty() && late.is_empty() && has(&s, "rig why busy") && note.last().is_some_and(|n| n.contains("the stash search. Too many at once")), format!("typed {g:?}, dropped {lost:?}, later {late:?}, notes {note:?}"));
+    let note: Vec<&String> = s.iter().filter(|l| l.starts_with("note: Not sent: ")).collect();
+    t.say("five searches at once: the first ones in order, the rest told with one note over the game and never typed", all == ["a", "b", "c", "d", "e"] && !g.is_empty() && !lost.is_empty() && late.is_empty() && has(&s, "rig why busy") && !note.is_empty() && note.iter().all(|n| n.contains("the stash search. Too many at once")) && up.contains("a note"), format!("typed {g:?}, dropped {lost:?}, later {late:?}, notes {note:?}, on screen: {up}"));
     t.stuck("five searches at once");
 }
 fn typing(t: &mut Try, other: HWND) {
@@ -901,28 +902,16 @@ fn start(app: &[String], kept: &std::path::Path) -> Kill {
 }
 /// Where a new player's row of icons is: the middle of the screen's foot.
 fn foot() -> (i32, i32, i32, i32) { let (sw, sh) = screen(); (sw * 3 / 10, sh * 4 / 5, sw * 4 / 10, sh / 5) }
-/// Those pixels, layered windows too, as BGRA rows. Also a picture `out/<name>.png`.
-fn grab(name: &str) -> Vec<u8> {
+/// Those pixels, as BGRA rows. Also a picture `out/<name>.png`, if the stand-in has nobody else's window over it.
+fn grab(name: &str, game: HWND) -> Vec<u8> {
+    use woke_desktop::shot::{Rect, crop};
     let (x, y, w, h) = foot();
-    let mut out = vec![0u8; (w * h * 4) as usize];
-    unsafe {
-        let s = GetDC(None);
-        let dc = CreateCompatibleDC(Some(s));
-        let bmp = CreateCompatibleBitmap(s, w, h);
-        let old = SelectObject(dc, bmp.into());
-        let ok = BitBlt(dc, 0, 0, w, h, Some(s), x, y, SRCCOPY | CAPTUREBLT);
-        let mut info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() };
-        let rows = GetDIBits(dc, bmp, 0, h as u32, Some(out.as_mut_ptr() as *mut _), &mut info, DIB_RGB_COLORS);
-        SelectObject(dc, old);
-        let _ = DeleteObject(bmp.into());
-        let _ = DeleteDC(dc);
-        ReleaseDC(None, s);
-        assert!(ok.is_ok() && rows == h, "the screen couldn't be read");
-    }
-    let mut p = out.clone();
-    for c in p.chunks_mut(4) { c.swap(0, 2); c[3] = 255 }
+    let foot = Rect { x, y, w, h };
+    let out = shot::read(foot).unwrap();
     let _ = std::fs::create_dir_all("out");
-    if let Err(e) = image::save_buffer(format!("out/{name}.png"), &p, w as u32, h as u32, image::ColorType::Rgba8) { println!("NOTE out/{name}.png: {e}") }
+    let ours = shot::tree(std::process::id());
+    let saved = shot::take(game, |p| ours.contains(&p)).and_then(|p| shot::write(&format!("out/{name}.png"), w, &crop(&p.pixels, p.at, foot).ok_or("the stand-in isn't where the icons go")?));
+    if let Err(why) = saved { println!("no picture {name}.png: {why}") }
     out
 }
 /// How many pixels are plainly another colour, and the box around them on the screen.
@@ -946,14 +935,14 @@ fn toolkit(t: &mut Try) {
     let clear = !overlay_shows(t.pid);
     t.say("game files missing: nothing of ours is on screen at first", clear, holds());
     if !clear { return }
-    let before = grab("toolkit-before");
+    let before = grab("toolkit-before", t.game);
     let named = || DOCK.lock().unwrap().contains("toolkit");
     while !named() && from.elapsed() < Duration::from_secs(60) { wait(100) }
     t.say("game files missing: the dock names the Toolkit icon", named(), format!("after {} s more, {}", from.elapsed().as_secs(), holds()));
     // At once, with its line, and later.
     for (name, ms) in [("toolkit-after", 2000), ("toolkit-later", 10_000)] {
         wait(ms);
-        let (n, at) = drawn(&before, &grab(name));
+        let (n, at) = drawn(&before, &grab(name, t.game));
         let up = overlay_shows(t.pid);
         // An icon is some 30 pixels wide and high at the least.
         t.say(&format!("game files missing: the window is up and something is drawn where the icons go ({name})"), up && n >= 300 && t.playing(), format!("window up: {up}, {n} pixels changed, within {at:?}, {}", holds()));

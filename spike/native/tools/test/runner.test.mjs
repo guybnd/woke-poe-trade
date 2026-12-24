@@ -71,6 +71,14 @@ test('a failure, a hang, a crash and one that leaves a mess: each is its own, an
   assert.match(of(r, 'alt-see-through', 1).why, /ended/)
   assert.match(said, /FAIL +dock-places poe1/)
 })
+test("no picture with another program's window over the stand-in, and the results say so", async () => {
+  const root = pc()
+  await play(root, ['--game', '1', '--only', 'dock-places'], { FAKE_DO: '{"dock-places poe1":"fail"}', FAKE_COVERED: '1' })
+  const r = results(root), f = of(r, 'dock-places', 1)
+  assert.deepEqual([f.result, f.pictures, fs.readdirSync(path.join(r.dir, 'pictures'))], ['FAIL', [], []])
+  assert.deepEqual(f.noPicture, ['dock-places-poe1-1.png: a window of chat.exe lies over the stand-in'])
+  assert.match(fs.readFileSync(path.join(r.dir, 'summary.md'), 'utf8'), /Pictures not taken[\s\S]*chat\.exe/)
+})
 test('only what failed or was not reached is played again, and the rest keeps its result', async () => {
   const root = pc()
   await play(root, [], { FAKE_DO: '{"item-keys poe2":"fail"}', FAKE_READS: '{"essence-17":"none"}' })

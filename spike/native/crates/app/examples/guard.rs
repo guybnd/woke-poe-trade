@@ -8,10 +8,13 @@
 //! It ends when the program does, when its input ends, and on Ctrl+C.
 //!
 //! Its input goes to the program, but for lines that begin with `guard `:
-//! `guard picture <file.png>` takes one of the whole screen, `guard screen` prints
+//! `guard picture <file.png>` takes one of the stand-in game's window
+//! and nothing beside it, and answers `## picture taken` or `## no picture <file>: <why>`. `guard screen` prints
 //! `## screen <width> <height> <dots an inch>`. Its last line is `## left ...`: what it
 //! had to put right.
 //! With nothing to run it only prints the screen line.
+#[allow(dead_code)]
+mod shot;
 use std::io::Write;
 use std::os::windows::io::AsRawHandle;
 use std::os::windows::process::CommandExt;
@@ -19,7 +22,6 @@ use std::process::{Command, Stdio};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::Console::*;
 use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::Diagnostics::ToolHelp::*;
@@ -110,25 +112,18 @@ unsafe extern "system" fn stopped(_: u32) -> BOOL { finish(); std::process::exit
 
 fn screen() -> (i32, i32, u32) { unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), GetDpiForSystem()) } }
 fn say_screen() { let (w, h, dpi) = screen(); println!("## screen {w} {h} {dpi}") }
+/// Of the stand-in game's window, whichever test opened it, and only that: see shot/mod.rs.
 fn picture(file: &str) -> Result<(), String> {
-    let (w, h, _) = screen();
-    let mut p = vec![0u8; (w * h * 4) as usize];
-    unsafe {
-        let s = GetDC(None);
-        let dc = CreateCompatibleDC(Some(s));
-        let bmp = CreateCompatibleBitmap(s, w, h);
-        let old = SelectObject(dc, bmp.into());
-        let ok = BitBlt(dc, 0, 0, w, h, Some(s), 0, 0, SRCCOPY | CAPTUREBLT);
-        let mut info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() };
-        let rows = GetDIBits(dc, bmp, 0, h as u32, Some(p.as_mut_ptr() as *mut _), &mut info, DIB_RGB_COLORS);
-        SelectObject(dc, old);
-        let _ = DeleteObject(bmp.into());
-        let _ = DeleteDC(dc);
-        ReleaseDC(None, s);
-        if ok.is_err() || rows != h { return Err("the screen couldn't be read".into()) }
-    }
-    for c in p.chunks_mut(4) { c.swap(0, 2); c[3] = 255 }
-    image::save_buffer(file, &p, w as u32, h as u32, image::ColorType::Rgba8).map_err(|e| e.to_string())
+    let job = BEFORE.get().ok_or("nothing runs")?.job;
+    let ours = |pid: u32| pid == std::process::id() || unsafe {
+        OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).is_ok_and(|p| { let mut is = BOOL(0); let ok = IsProcessInJob(p, Some(HANDLE(job as *mut _)), &mut is).is_ok(); let _ = CloseHandle(p); ok && is.as_bool() })
+    };
+    let game = shot::windows().into_iter().find(|h| {
+        let mut class = [0u16; 40];
+        let n = unsafe { GetClassNameW(*h, &mut class) }.max(0) as usize;
+        ["WokeGame", "WokeActsGame"].contains(&&*String::from_utf16_lossy(&class[..n])) && ours(shot::process(*h))
+    }).ok_or("no stand-in game is open")?;
+    shot::save(file, game, ours)
 }
 
 /// The program was started asleep, so nothing it starts is missed: off it goes.
@@ -170,7 +165,7 @@ fn main() {
     std::thread::spawn(move || {
         for line in std::io::stdin().lines().map_while(Result::ok) {
             match line.strip_prefix("guard ").map(|l| l.split_once(' ').unwrap_or((l, ""))) {
-                Some(("picture", file)) => println!("## picture {}", picture(file).err().unwrap_or("taken".into())),
+                Some(("picture", file)) => match picture(file) { Ok(()) => println!("## picture taken"), Err(why) => println!("## no picture {}: {why}", file.rsplit(['/', '\\']).next().unwrap_or_default()) },
                 Some(("screen", _)) => say_screen(),
                 Some((what, _)) => println!("## guard doesn't know {what}"),
                 None => if let Some(i) = &mut into { let _ = writeln!(i, "{line}"); let _ = i.flush(); },

@@ -27,8 +27,10 @@ In Git Bash, from `spike/native`, with `renderer/dist` and `out/assets` there:
 ## What comes out
 
 `out/test/<date-time>/`: send that folder back whole. `summary.md` is for reading,
-`results.json` for programs, `logs/` has all the app said, `pictures/` the screen
-at each failure, `files/` pictures the parts made. A line for each part:
+`results.json` for programs, `logs/` has all the app said, `pictures/` the
+stand-in game at each failure, `files/` pictures the parts made. No picture holds
+anything beside the stand-in's window; with another program in front or over it there
+is none, and `summary.md` says why. A line for each part:
 
 - **PASS**: all it checked held.
 - **FAIL**: something didn't. Its picture and the log around it are in the summary.
