@@ -37,8 +37,9 @@ const POE2_AREAS = [30, 60, 70, 78, 82] as const
 // The most item-levels ours may be from the reference filter's (only ever goes down).
 // Set 2026-12-24 against 1.0.3, with the samples saying they aren't mirrored and their
 // drop tier: without that no rule for unmirrored gear could take them, so exotic bases
-// and white and magic gear counted as hidden.
-const GAP_BUDGET = 21216
+// and white and magic gear counted as hidden. 1.0.1's new items count too, and exotic
+// bases show at every level, past where the reference filter stops.
+const GAP_BUDGET = 21261
 
 const data = fs.readFileSync(path.join(__dirname, '../../public/data/poe2/en/items.ndjson'), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l) as Poe2DataItem)
