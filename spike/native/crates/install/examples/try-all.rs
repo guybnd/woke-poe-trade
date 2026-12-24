@@ -1,19 +1,23 @@
 //! Every step a player's PC goes through, on real Windows or in Wine, with the
 //! stand-in app: `try-all <folder with 1.0.0, 1.0.1, 1.0.2, 1.0.3>` (packaging/try.sh
-//! makes it). Only ever touches the test app's own id and folders.
+//! makes it). Only ever touches the test app's own id and folders. A `PART` line says
+//! which part of the list the steps after it are of: `test-installer` reads them.
 #[cfg(not(windows))]
 fn main() { eprintln!("Only on Windows") }
 #[cfg(windows)]
 fn main() { it::main() }
 
 #[cfg(windows)]
+#[path = "test-installer/feed.rs"]
+mod feed;
+
+#[cfg(windows)]
 mod it {
-    use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
-    use std::net::{TcpListener, TcpStream};
+    use super::feed::{Server, serve};
     use std::path::{Path, PathBuf};
     use std::process::{Child, Command};
-    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
+    use std::sync::atomic::Ordering::Relaxed;
     use std::time::{Duration, Instant};
     use woke_install::layout::{Root, State};
     use woke_install::{Version, identity::Identity, win};
@@ -26,44 +30,6 @@ mod it {
         ("login.bin", "secret"), ("web/EBWebView/Default/Cookies", "cookies"), ("tools/EBWebView/Default/x", "page"), ("apt-data/config.json", r#"{"widgets":[],"woke":{"gameConfig":"poe1.ini","poe2":{"gameConfig":"poe2.ini"}}}"#),
         ("apt-data/woke-app.json", r#"{"game":"poe2","autoUpdate":true}"#), ("apt-data/docs/sessions.json", "[1]"), ("apt-data/docs/poe2-sessions.json", "[2]"),
     ];
-
-    #[derive(Default)]
-    struct Server { newest: Mutex<String>, off: AtomicBool, slow: AtomicBool, sent: AtomicU64 }
-    fn serve(from: PathBuf) -> Arc<Server> {
-        let s = Arc::new(Server::default());
-        let l = TcpListener::bind("127.0.0.1:8765").expect("port 8765 is in use");
-        let it = s.clone();
-        std::thread::spawn(move || for c in l.incoming().flatten() { let (it, from) = (it.clone(), from.clone()); std::thread::spawn(move || one(&it, &from, c)); });
-        s
-    }
-    fn one(s: &Server, from: &Path, mut c: TcpStream) -> Option<()> {
-        let (mut line, mut range) = (String::new(), None);
-        let mut r = BufReader::new(c.try_clone().ok()?);
-        r.read_line(&mut line).ok()?;
-        let path = line.split(' ').nth(1)?.trim_start_matches('/').replace("latest/", &format!("{}/", s.newest.lock().unwrap()));
-        loop {
-            line.clear();
-            r.read_line(&mut line).ok()?;
-            if line.trim().is_empty() { break }
-            if let Some(v) = line.to_ascii_lowercase().strip_prefix("range: bytes=") { let (a, b) = v.trim().split_once('-')?; range = Some((a.parse::<u64>().ok()?, b.parse::<u64>().ok()? + 1)) }
-        }
-        if s.off.load(Relaxed) { return None }
-        let Ok(mut f) = std::fs::File::open(from.join(&path)) else { return write!(c, "HTTP/1.1 404 No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").ok() };
-        let all = f.metadata().ok()?.len();
-        let (a, b) = range.unwrap_or((0, all));
-        f.seek(SeekFrom::Start(a)).ok()?;
-        let head = if range.is_some() { format!("206 Part\r\nContent-Range: bytes {a}-{}/{all}", b - 1) } else { "200 OK".into() };
-        write!(c, "HTTP/1.1 {head}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", b - a).ok()?;
-        let (mut left, mut buf) = (b - a, vec![0; 16 << 10]);
-        while left > 0 {
-            if path.ends_with(".pack") && s.slow.load(Relaxed) { std::thread::sleep(Duration::from_millis(150)) }
-            let n = f.read(&mut buf[..(left as usize).min(16 << 10)]).ok()?;
-            c.write_all(&buf[..n]).ok()?;
-            s.sent.fetch_add(n as u64, Relaxed);
-            left -= n as u64;
-        }
-        Some(())
-    }
 
     struct Pc { from: PathBuf, who: Identity, root: Root, data: PathBuf, server: Arc<Server>, bad: u32 }
     fn v(s: &str) -> Version { Version::read(s).unwrap() }
@@ -142,6 +108,7 @@ mod it {
         assert!(!pc.root.0.exists(), "an earlier run is still there");
 
         // ---------- Setup ----------
+        println!("PART installer");
         let code = |s: std::io::Result<std::process::ExitStatus>| s.ok().and_then(|s| s.code());
         let t = Instant::now();
         let got = code(Command::new(pc.setup("1.0.0")).arg("/S").status());
@@ -207,6 +174,7 @@ mod it {
         pc.check("an end with a plain error: no report, not opened again", ended == Some(1) && pc.reports().len() == had && pc.said().matches(" up ").count() == 1);
 
         // ---------- Update ----------
+        println!("PART updates");
         *pc.server.newest.lock().unwrap() = "1.0.1".into();
         pc.server.sent.store(0, Relaxed);
         pc.plan("update\nwait");
@@ -227,6 +195,7 @@ mod it {
         pc.files_stay("by the update");
 
         // ---------- Back ----------
+        println!("PART previous-version");
         pc.server.off.store(true, Relaxed);
         pc.plan("back\nwait");
         let mut c = pc.open();
@@ -254,6 +223,7 @@ mod it {
         until(10, || !pc.runs());
 
         // ---------- Killed in the middle of a download ----------
+        println!("PART updates");
         *pc.server.newest.lock().unwrap() = "1.0.3".into();
         pc.server.slow.store(true, Relaxed);
         pc.plan("update\nupdate\nwait");
@@ -272,6 +242,7 @@ mod it {
         pc.check("the next start goes on with it, and 1.0.3 runs", done && pc.root.is_whole(v("1.0.3")));
 
         // ---------- Setup over a running app ----------
+        println!("PART installer");
         let bytes = std::fs::read(pc.setup("1.0.1")).unwrap();
         let cut = pc.from.join("damaged-setup.exe");
         let mut wrong = bytes.clone();
@@ -333,6 +304,7 @@ mod it {
         pc.files_stay("by setup");
 
         // ---------- Start with Windows ----------
+        println!("PART start-with-windows");
         win::place::start_with_windows(&pc.who, &pc.root.0, true).unwrap();
         let on = win::place::starts_with_windows(&pc.who, &pc.root.0);
         win::place::start_with_windows(&pc.who, &pc.root.0, false).unwrap();
@@ -341,6 +313,7 @@ mod it {
         pc.check("start with Windows, on and off", on && off);
 
         // ---------- Microsoft's web view ----------
+        println!("PART installer");
         let has = woke_install::runtime::installed();
         println!("     web view: {}", has.clone().unwrap_or("missing".into()));
         if has.is_some() {

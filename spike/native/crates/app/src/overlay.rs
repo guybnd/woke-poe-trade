@@ -1912,6 +1912,8 @@ pub fn run(args: &[String]) {
         let tips = word.clone();
         woke_ui::tips::heard_by(move || { let _ = tips.unbounded_send(Word::Tips); });
         let host = Host::new(word.clone(), !test, offline);
+        #[cfg(feature = "test-build")]
+        crate::made_up::listen(host.clone());
         if !listen.is_empty() { let host = host.clone(); std::thread::spawn(move || host.listen(&listen)); }
         if !test { crate::admin::start(host.setup.clone(), word) }
         looks::first(|| host.setup.page_storage(), cx);
