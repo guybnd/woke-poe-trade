@@ -17,9 +17,9 @@ pub struct Leaving(Rc<RefCell<Vec<Entity<Filter>>>>);
 impl Leaving {
     /// Lets the filter go once nothing of it is left to write: at once, most times.
     pub fn let_go(&self, f: Entity<Filter>, cx: &mut App) {
+        if !f.read(cx).owes() { return }
         // The game in front may be the other one by now: nothing is typed into it.
         f.update(cx, |f, cx| { f.no_reload(); f.game_runs(GameRun::No, cx) });
-        if !f.read(cx).owes() { return }
         self.0.borrow_mut().push(f.clone());
         let all = self.0.clone();
         cx.spawn(async move |cx| {

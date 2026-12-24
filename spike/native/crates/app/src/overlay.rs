@@ -834,7 +834,11 @@ impl Overlay {
             let (books, took) = books.await;
             // Its game closed meanwhile, or another one is loading.
             let late = |this: &gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| this.update(cx, |this, _| this.loads != load).unwrap_or(true);
-            if late(&this, cx) { return }
+            if late(&this, cx) {
+                // The tools' page works on with no game. Another load starts it itself.
+                let _ = this.update(cx, |this, cx| if !this.found { this.tools.update(cx, |t, cx| t.warm(cx)) });
+                return
+            }
             let warm = this.update(cx, |this, cx| match books {
                 Ok(b) => { this.say(format!("data: read in {took:.1} ms")); this.use_books(b, cx); this.price_dock(cx); this.warm(game, cx) }
                 Err(e) => { this.say(format!("data: {e}")); false }

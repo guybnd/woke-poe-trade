@@ -337,7 +337,6 @@ impl Host {
     }
     /// No tab is left. What only they needed goes too: no game made it, and no other page is open.
     pub(crate) fn tabs_gone(&self) {
-        self.tabs().forget();
         if lock(&self.mouths.tools).is_some() || lock(&self.mouths.setup).is_some() { return }
         let mut now = lock(&self.playing);
         if now.sight.is_some() { return }
