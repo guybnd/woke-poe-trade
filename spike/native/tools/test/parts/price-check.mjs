@@ -168,14 +168,15 @@ const window = {
       finds.check('and the game is in front', await p.wait(() => p.front(), 2000))
       finds.check('it opens again', await c.check(c.of('rare')) === 'window')
       const copies = await p.got()
-      finds.check('the game got only the copy', copies.split(' ').every(k => k === 'Ctrl+C' || (ctx.standIn && !k)), copies)
+      finds.check('the game got only the copy', copies.split(' ').every(k => !k || k === 'Ctrl+C') && p.said('check: copied'), copies)
       if (!ctx.standIn) {
         const was = p.place(O, 'bar'), x = was[0] > ctx.screen.w / 2 ? -300 : 300
-        // By its title, beside the league and the buttons.
-        const from = [was[0] + was[2] * 0.3, was[1] + was[3] / 2]
+        // By the name on its title, which only a click opens as a list. The rest of the title has buttons.
+        const from = middle(p.place(O, 'league'))
         await p.act(`drag ${from.map(Math.round).join(' ')} ${Math.round(from[0] + x)} ${Math.round(from[1] + 60)}`)
         await c.quiet()
         const now = p.place(O, 'bar')
+        finds.check('and opens no list of leagues', !p.place(O, 'league-menu'))
         finds.check('its title drags it', now && Math.abs(now[0] - was[0] - x) < 12 && Math.abs(now[1] - was[1] - 60) < 12, `${was} went to ${now}`)
         if (p.place(O, 'dock')) { await p.tap(O, 'dock'); await c.quiet(); finds.check('its button puts it back to the side', Math.abs(p.place(O, 'bar')[0] - was[0]) < 4, `${was} and ${p.place(O, 'bar')}`) } else finds.check('a dragged one has a button back to the side', false)
       }
@@ -350,7 +351,8 @@ const window = {
       await p.click(middle(other[1]))
       finds.check('the pick is taken', await p.wait(() => p.said(`league: ${id}`), 3000), id)
       await c.quiet()
-      finds.check('the window names it', p.places(O, 'words').find(a => a[0].startsWith('league '))?.[0] !== first)
+      const named = p.places(O, 'words').find(a => a[0].startsWith('league '))?.[0]
+      finds.check('the window names it', named && named !== first, String(named))
       await c.list()
       const asked = c.asked().at(-1)
       finds.check('it is the one searched', decodeURIComponent(asked?.at ?? '').endsWith(`/${id}`), asked?.at)
@@ -358,7 +360,9 @@ const window = {
       if (!ctx.standIn) {
         c = await ctx.again()
         p = c.player
-        finds.check('a restart keeps it in the list file', fs.readFileSync(path.join(p.shots, `../poe${ctx.game}/leagues.json`), 'utf8').includes(id))
+        await c.window(c.of('unique'))
+        finds.check('after a restart the window still names it', p.places(O, 'words').find(a => a[0].startsWith('league '))?.[0] === named)
+        await c.rest()
       }
       // Another item: a search made just now isn't asked again.
       await c.window(c.of('rare'))
