@@ -8,10 +8,13 @@ use crate::model::Filter;
 use crate::names;
 use crate::parts::bits::STEP_CSS;
 use crate::parts::points_ruler::GEAR_CSS;
+use crate::price::Rates;
 use crate::score_card::{SHORT, Score};
 use gpui::Rgba;
 use woke_loot::cats::{Cat, Mode};
-use woke_loot::currency::{Currency, ItemEdit, STEP_NAMES, TYPE as STEPS};
+use woke_loot::Ctx;
+use woke_loot::compose::Config;
+use woke_loot::currency::{Currency, Eff, ItemEdit, STEP_NAMES, TYPE as STEPS};
 use woke_loot::doc::Visibility;
 use woke_loot::edits::{Edit, What};
 use woke_loot::js;
@@ -99,9 +102,8 @@ fn place_line(tier: &str, note: &str, f: &Facts, c: &Currency, poe2: bool) -> St
     "The Loot tab writes this rule; open it to see its items.".into()
 }
 /// "Your price safety net shows it: worth 20c or more."
-fn net_price(f: &Filter) -> String {
-    if !f.poe2() { return format!("{}c", js::num(f.cfg.safety_net.min_chaos)) }
-    let rates = f.rates();
+fn net_price(cfg: &Config, rates: Rates) -> String {
+    if !rates.poe2 { return format!("{}c", js::num(cfg.safety_net.min_chaos)) }
     rates.text(0.1 * rates.divine.unwrap_or(20.), None)
 }
 /// Changes of yours to the whole rule, from an older version: whether there
@@ -126,8 +128,13 @@ pub fn own_edit<'a>(edits: &'a [Edit], x: &Found) -> Option<&'a Edit> {
 /// The look a step gives an item with a rule of its own.
 fn step_look(n: u8, c: &Currency) -> Patch { full(n, Cat::Other, c, None, None, false) }
 
-pub fn says(f: &Filter, facts: &Facts, x: &Found, score: Option<&Score>) -> Option<Says> {
-    let (cx, eff, c, poe2, rates) = (f.ctx()?, f.eff()?, f.currency(), f.poe2(), f.rates());
+/// What the card reads of a filter.
+pub struct View<'a> { pub cx: Ctx<'a>, pub eff: Eff<'a>, pub cfg: &'a Config, pub rates: Rates }
+impl<'a> View<'a> { pub fn of(f: &'a Filter) -> Option<View<'a>> { Some(View { cx: f.ctx()?, eff: f.eff()?, cfg: &f.cfg, rates: f.rates() }) } }
+
+pub fn says(f: &View, facts: &Facts, x: &Found, score: Option<&Score>) -> Says {
+    let (cx, eff, c, poe2, rates) = (&f.cx, &f.eff, &f.cfg.presets.currency, f.cx.poe2(), f.rates);
+    let game = if poe2 { Game::Poe2 } else { Game::Poe1 };
     let name = facts.base_type.as_ref().unwrap_or(&facts.name).to_string();
     let net = x.source == Source::Net;
     let rule = x.rule.as_ref();
@@ -135,7 +142,7 @@ pub fn says(f: &Filter, facts: &Facts, x: &Found, score: Option<&Score>) -> Opti
     let row = x.row.as_ref();
     let on_row = row.filter(|_| by_loot);
     let stack = facts.stack_size.unwrap_or(1.).max(1.);
-    let loot = on_row.map(|r| answer(&eff, &rates, r, stack, Drag::default()));
+    let loot = on_row.map(|r| answer(eff, &rates, r, stack, Drag::default()));
 
     let score = score.filter(|_| !net && x.scored());
     let w = &f.cfg.presets.weights;
@@ -148,7 +155,7 @@ pub fn says(f: &Filter, facts: &Facts, x: &Found, score: Option<&Score>) -> Opti
 
     let is_own = rule.is_some_and(Rule::own);
     let own = own_edit(&f.cfg.edits, x);
-    let named = facts.base_type.as_ref().is_some_and(|b| known_base(&cx, b));
+    let named = facts.base_type.as_ref().is_some_and(|b| known_base(cx, b));
     let can_own = !by_loot && score.is_none() && named && if is_own { own.is_some() } else { rule.is_some_and(|r| !r.kind.is_empty() && !r.tier.is_empty()) };
 
     // What it does now is always the matched rule's doing. What the settings say
@@ -182,14 +189,14 @@ pub fn says(f: &Filter, facts: &Facts, x: &Found, score: Option<&Score>) -> Opti
             let note = rule_note(&r.note);
             match r.kind.as_str() {
                 REST => {
-                    let runs = !c.on || !levelling::gate_conds(&cx, c).iter().any(|g| eval(f.game, g, facts) == Some(false));
+                    let runs = !c.on || !levelling::gate_conds(cx, c).iter().any(|g| eval(game, g, facts) == Some(false));
                     let loot = if !c.on { LootHere::Off } else if runs { LootHere::On } else { LootHere::Later };
-                    if let Some(why) = rest_why(f.game, &r.tier, &r.conds, Plain { visible, loot, gear: w.on, newest_flasks: x.newest_flasks, in_maps: facts.area_level.is_some_and(|a| a >= if poe2 { 65. } else { 68. }) }) { return why }
+                    if let Some(why) = rest_why(game, &r.tier, &r.conds, Plain { visible, loot, gear: w.on, newest_flasks: x.newest_flasks, in_maps: facts.area_level.is_some_and(|a| a >= if poe2 { 65. } else { 68. }) }) { return why }
                 }
                 "woke->preset" if !note.is_empty() => return format!("Preset: {note}."),
                 "woke->build" if !note.is_empty() => return format!("Your build: {note}."),
                 "woke->rule" if !note.is_empty() => return format!("Your rule: {note}."),
-                STEPS if r.tier.starts_with("u-") => return kept_unique_why(f.game, &r.tier),
+                STEPS if r.tier.starts_with("u-") => return kept_unique_why(game, &r.tier),
                 "woke->chancing" => return chancing_why(&r.note, facts.base_type.as_ref().is_some_and(|b| f.cfg.presets.chancing.extra.contains(b))),
                 WEIGHTS if [": always hide: these bases", ": never: these bases"].iter().any(|e| r.note.ends_with(e)) => return format!("{name}: Always hide."),
                 WEIGHTS => return plain_flask_why(&r.note).unwrap_or_else(|| {
@@ -212,7 +219,7 @@ pub fn says(f: &Filter, facts: &Facts, x: &Found, score: Option<&Score>) -> Opti
             if r.note.contains(": recipe: ") { place_line(&r.tier, &r.note, facts, c, poe2) } else { rule_why(r) }
         };
         if net {
-            let says = format!("Your price safety net shows it: worth {} or more.", net_price(f));
+            let says = format!("Your price safety net shows it: worth {} or more.", net_price(f.cfg, rates));
             return x.without.map_or(says.clone(), |hides| format!("{says} Without it: {place}, {}.", if hides { "hidden" } else { "shown" }));
         }
         if if loot.is_some() || score.is_some() { !agrees } else { switched } { return other() }
@@ -232,7 +239,7 @@ pub fn says(f: &Filter, facts: &Facts, x: &Found, score: Option<&Score>) -> Opti
     });
 
     // What it's worth: the price the filter uses. Gear has none: it's scored.
-    let price = match row.map(|r| (r, loot.clone().unwrap_or_else(|| answer(&eff, &rates, r, stack, Drag::default())))) {
+    let price = match row.map(|r| (r, loot.clone().unwrap_or_else(|| answer(eff, &rates, r, stack, Drag::default())))) {
         _ if score.is_some() => "No price: scored by its base and mods".into(),
         Some((r, a)) if a.fixed.is_none() && (!r.none || a.edit.price.is_some()) => {
             let n = r.pool.as_ref().map_or(0, |p| p.uniques.iter().filter(|u| u.counted).count());
@@ -288,7 +295,7 @@ pub fn says(f: &Filter, facts: &Facts, x: &Found, score: Option<&Score>) -> Opti
         Key { key: 9, label: label.into(), title: if set { format!("Back to {low}") } else { format!("Nothing set for this item: {low}") }, css: None, on: !set, act: set.then_some(act) }
     };
     let look = loot.as_ref().zip(on_row).filter(|_| agrees && !changed).map(|(a, r)| full(a.shown.max(1), r.cat, c, r.conds.as_deref(), Some(&r.name), a.shown == 0));
-    Some(Says { name, verdict, visible, maybe, why, price, keys, hide, auto, look, levels: on_row.is_none() && score.is_none() })
+    Says { name, verdict, visible, maybe, why, price, keys, hide, auto, look, levels: on_row.is_none() && score.is_none() }
 }
 
 /// The row's own edit after a key of the card.

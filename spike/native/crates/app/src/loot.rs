@@ -58,11 +58,14 @@ fn day1(public: &Path) -> Vec<Price> {
 pub fn editor(filter: Entity<Filter>, window: &mut Window, cx: &mut App) -> Entity<Editor> {
     cx.new(|cx| Editor::new(filter, IN_GAME.then(|| Rc::new(reload) as ui::Reload), window, cx))
 }
+/// The Alt+F card, with the editor's own reload.
+pub fn card(filter: Entity<Filter>, cx: &mut App) -> Entity<ui::ItemCard> { cx.new(|cx| ui::ItemCard::new(filter, IN_GAME.then(|| Rc::new(reload) as ui::Reload), cx)) }
 pub fn filter(game: Game, data: Option<Arc<GameData>>, cx: &mut App) -> Entity<Filter> {
     Filter::open(paths::data(), Disk::new(&paths::kept(), game_of(game)), game_of(game), data, Default::default(), cx)
 }
 /// Our filters lie in the app's own folder, where the game never looks: it has
-/// nothing to load, so its buttons stay hidden. True once they're in PoE's.
+/// nothing to load, so its buttons stay hidden. True once they're in PoE's
+/// (`Disk::for_game`), and the game's config is read into `Filter::game_uses`.
 const IN_GAME: bool = false;
 fn reload_line(file: &str) -> String { format!("/itemfilter {}", file.strip_suffix(".filter").unwrap_or(file)) }
 /// Types it in the game's chat, once a click.

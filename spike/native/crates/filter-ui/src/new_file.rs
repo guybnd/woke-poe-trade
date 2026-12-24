@@ -4,7 +4,8 @@
 use crate::look::*;
 use crate::parts::bits::ghost;
 use crate::parts::{On, on};
-use gpui::{AnyElement, App, SharedString, Window, div, prelude::*, px};
+use crate::model::Filter;
+use gpui::{AnyElement, App, Entity, SharedString, Window, div, prelude::*, px};
 use woke_ui::widgets::{button, tip};
 
 /// `act` gets true for "I've done it".
@@ -36,4 +37,9 @@ pub fn new_file(name: SharedString, poe2: bool, act: On<bool>) -> AnyElement {
 }
 /// As the game's list shows it.
 pub fn listed_as(file: &str) -> SharedString { file.strip_suffix(".filter").unwrap_or(file).to_string().into() }
-pub fn acts(f: impl Fn(bool, &mut Window, &mut App) + 'static) -> On<bool> { on(f) }
+/// The steps, while they're asked for.
+pub fn steps(filter: &Entity<Filter>, cx: &App) -> Option<AnyElement> {
+    let f = filter.read(cx);
+    let (name, me) = (listed_as(f.new_file_steps()?), filter.clone());
+    Some(new_file(name, f.poe2(), on(move |done, _, cx: &mut App| me.update(cx, |f, cx| f.close_new_file(done, cx)))))
+}

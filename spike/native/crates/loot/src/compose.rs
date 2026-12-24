@@ -169,6 +169,10 @@ pub struct Built {
     pub statuses: Vec<Status>,
     /// The Loot sections' items with their prices.
     pub rows: Vec<Row>,
+    /// The same while Loot is off: `rows` is empty then, but an item still has its price.
+    idle: Vec<Row>,
+    /// It was made with prices.
+    priced: bool,
     /// What the net shows, and all it knows of now, to remember.
     pub net: NetList,
     pub net_fresh: Option<NetList>,
@@ -185,6 +189,10 @@ pub struct Built {
 impl Built {
     pub fn text(&self) -> String {
         doc::serialize(&self.doc, &self.header)
+    }
+    /// The rows to look one item up in; none before prices are in.
+    pub fn item_rows(&self) -> &[Row] {
+        if !self.priced { &[] } else if self.rows.is_empty() { &self.idle } else { &self.rows }
     }
     /// Finds the rule an item hits.
     pub fn matcher(&self) -> Matcher<'_> {
@@ -272,6 +280,7 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
     let mut held = step_hold::Output::default();
     let mut holds = false;
     let edits_ = special_edits(cx, &p.weights, &c.items, level);
+    let mut idle = vec![];
     let rows = {
         let live: Vec<Price>;
         let gems = match snap {
@@ -293,6 +302,7 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
             holds = true;
             rows
         };
+        if !c.on && snap.is_some() { idle = crate::rows::rows(cx, look, &edits_, &extra) }
         loot::apply(cx, &mut d, &c, &edits_, x.start, &loot::Prices { look, extra }, &mut adjust)
     };
     if !poe2 {
@@ -403,6 +413,8 @@ fn build_text(cx: &Ctx, cfg: &Config, x: &Input, head: &str) -> Built {
         header: header(base_level, count),
         statuses,
         rows,
+        idle,
+        priced: snap.is_some(),
         net,
         net_fresh,
         hold: holds.then_some(held.next),

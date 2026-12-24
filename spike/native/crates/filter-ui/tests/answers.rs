@@ -5,7 +5,7 @@ use common::*;
 use serde::Deserialize;
 use serde_json::Value;
 use woke_filter_ui::answer::{Drag, answer};
-use woke_filter_ui::price::Rates;
+use woke_filter_ui::price::{PriceUnit, Rates};
 use woke_loot::currency::{Currency, Eff};
 use woke_loot::economy::{Drops, Index, Lookup, Market2, NoPrices};
 use woke_loot::rows::{Extra, gem_lines};
@@ -26,7 +26,7 @@ struct Case {
 fn run(game: Game, name: &str) {
     let t = tables(game);
     let poe2 = game == Game::Poe2;
-    let rates = Rates { poe2, divine: Some(200.), exalt: poe2.then_some(0.5) };
+    let rates = Rates { poe2, divine: Some(200.), exalt: poe2.then_some(0.5), pick: PriceUnit::Chaos };
     let (live, none) = (prices::live(), prices::none());
     let (mut n, mut bad) = (0, vec![]);
     for (k, c) in golden::<Vec<Case>>(&format!("answers-{name}")).into_iter().enumerate() {

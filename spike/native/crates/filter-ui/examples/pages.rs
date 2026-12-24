@@ -4,11 +4,12 @@
 use gpui::*;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 use woke_core::{Game, GameData};
 use woke_filter_ui::nav::{Focus, Gear, Loot, Tab};
-use woke_filter_ui::{Disk, Editor, Filter, ItemCard, Market, SIZE};
+use woke_filter_ui::{Disk, Editor, Filter, GameFilter, ItemCard, Market, Reload, SIZE};
 use woke_loot::Str;
 use woke_loot::cats::{Cat, Kind};
 use woke_loot::clusters::NinjaLine;
@@ -122,7 +123,7 @@ const RULES: &[Shot] = &[
 const OVER: &[Shot] = &[
     ("tour", &[Go(Tab::Loot, CURRENCY), Ui(|e, _, cx| e.tour().clone().update(cx, |t, cx| t.replay(cx)))]),
     ("help", &[Ui(|e, _, cx| e.tour().clone().update(cx, |t, cx| { t.end(cx); t.toggle_help(cx) }))]),
-    ("new-file", &[Ui(|e, _, cx| { e.back_out(cx); e.show_new_file("woke Bossing.filter".into(), cx) })]),
+    ("new-file", &[Ui(|e, _, cx| { e.back_out(cx); e.show_new_file(cx) })]),
     ("share", &[Key("escape"), Ui(|e, w, cx| { e.back_out(cx); e.share().clone().update(cx, |s, cx| s.start(false, w, cx)) })]),
     ("import", &[Ui(|e, w, cx| e.share().clone().update(cx, |s, cx| {
         s.start(true, w, cx);
@@ -246,6 +247,19 @@ const RARE2: &str = "Item Class: Body Armours\nRarity: Rare\nVile Robe\n--------
 const WHITE2: &str = "Item Class: Boots\nRarity: Normal\nRough Greaves\n--------\nArmour: 14\n--------\nItem Level: 30\n";
 const UNIQUE2: &str = "Item Class: Belts\nRarity: Unique\nHeadhunter\nHeavy Belt\n--------\nItem Level: 80\n--------\n+55(40-55) to Strength\n";
 const CARD2: &[Shot] = &[("altf-rare", &[Copy(RARE2), Hover(5., 700.)]), ("altf-white", &[Copy(WHITE2), Hover(5., 700.)]), ("altf-unique", &[Copy(UNIQUE2), Hover(5., 700.)]), ("altf-chaos", &[Copy(CHAOS), Hover(5., 700.)]), ("altf-step", &[Key("2"), Hover(5., 700.)])];
+/// With the filters in the game's own folder: a new file, another filter picked
+/// in the game, and a game that still runs the last version.
+const IN_GAME: &[Shot] = &[
+    ("ingame-new", &[Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| f.save(cx)))]),
+    ("ingame-wrong", &[Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| { f.close_new_file(true, cx); game_has(f, Some("Someone else.filter"), cx) }))]),
+];
+fn game_has(f: &mut Filter, name: Option<&str>, cx: &mut Context<Filter>) {
+    let name = Some(name.map_or_else(|| f.file(), str::to_string));
+    f.game_uses(GameFilter { name, loaded: Some(true) }, cx);
+}
+const OURS: Do = Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| game_has(f, None, cx)));
+const IN_GAME1: &[Shot] = &[("altf-wrong", &[Copy(WHITE1), Hover(5., 700.)]), ("altf-older-hidden", &[OURS, Key("4"), Hover(5., 700.)]), ("altf-older-look", &[Copy(CHAOS), Key("2"), Hover(5., 700.)])];
+const IN_GAME2: &[Shot] = &[("altf-wrong", &[Copy(WHITE2), Hover(5., 700.)]), ("altf-older-hidden", &[OURS, Key("4"), Hover(5., 700.)]), ("altf-older-look", &[Copy(CHAOS), Key("2"), Hover(5., 700.)])];
 
 fn mouse(w: &mut Window, cx: &mut App, what: Do) {
     let at = |x: f32, y: f32| point(px(x + 4.), px(y + 4.));
@@ -293,18 +307,20 @@ fn main() {
             // Drawing needs the view free, so by the window alone from here.
             let stage = win.update(cx, |_, _, cx| cx.entity()).unwrap();
             let win: AnyWindowHandle = win.into();
-            for (poe2, own) in [(false, ([GEAR1, MORE].concat(), CARD1)), (true, ([GEAR2, MORE2].concat(), CARD2))] {
+            let all = |gear: &[Shot], more: &[Shot], card: &[Shot]| [ONE, RULES, GEAR, gear, more, OVER, PRICES, card].concat();
+            for (poe2, in_game, shots) in [(false, false, all(GEAR1, MORE, CARD1)), (true, false, all(GEAR2, MORE2, CARD2)), (false, true, [IN_GAME, IN_GAME1].concat()), (true, true, [IN_GAME, IN_GAME2].concat())] {
                 let (core, game, tag) = if poe2 { (Game::Poe2, LootGame::Poe2, "p2") } else { (Game::Poe1, LootGame::Poe1, "p1") };
                 let data = GameData::load(&public, core).ok().map(Arc::new);
                 let market = Market { prices: Some(Arc::new(prices(&public, poe2))), league: "Standard".into(), at: Some(1.7e12), start: None, book: None };
                 let public = public.clone();
-                let disk = Disk::new(&kept, game);
+                let there = kept.join(format!("game-{tag}"));
+                let (disk, reload): (_, Option<Reload>) = if in_game { (Disk::for_game(&there, game, there.join("filters")), Some(Rc::new(|_, _| {}))) } else { (Disk::new(&kept, game), None) };
                 let read = data.clone();
                 let (editor, card) = win.update(cx, |_, w, cx| {
                     w.resize(full);
                     let filter = Filter::open(public, disk, game, data, market, cx);
-                    let card = cx.new(|cx| ItemCard::new(filter.clone(), None, cx));
-                    let e = cx.new(|cx| Editor::new(filter, None, w, cx));
+                    let card = cx.new(|cx| ItemCard::new(filter.clone(), reload.clone(), cx));
+                    let e = cx.new(|cx| Editor::new(filter, reload, w, cx));
                     stage.update(cx, |st, cx| { st.0 = Some(e.clone().into()); cx.notify() });
                     (e, card)
                 }).unwrap();
@@ -316,7 +332,7 @@ fn main() {
                 settled(cx).await;
                 win.update(cx, |_, _, cx| editor.read(cx).tour().clone().update(cx, |t, cx| t.end(cx))).unwrap();
                 win.update(cx, |_, _, cx| card.update(cx, |c, cx| c.end_tour(cx))).unwrap();
-                for (name, steps) in ONE.iter().chain(RULES).chain(GEAR).chain(&own.0).chain(OVER).chain(PRICES).chain(own.1).filter(|s| s.0.contains(&only)) {
+                for (name, steps) in shots.iter().filter(|s| s.0.contains(&only)) {
                     for s in *steps {
                         win.update(cx, |_, w, cx| {
                             w.draw(cx).clear(cx);

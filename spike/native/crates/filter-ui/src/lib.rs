@@ -13,6 +13,7 @@ pub mod build_art;
 pub mod card;
 pub mod gear;
 pub mod item_facts;
+mod in_game;
 mod jump;
 pub mod find;
 pub mod ground;
@@ -45,6 +46,7 @@ mod rail;
 mod window;
 
 pub use card::{CardEvent, ItemCard};
+pub use in_game::{GameFilter, game_filter};
 pub use model::{Filter, FilterEvent};
 pub use store::{Disk, Market, keep_written};
 pub use window::{Editor, EditorEvent, SIZE};
