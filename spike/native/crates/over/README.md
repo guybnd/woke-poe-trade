@@ -2,7 +2,7 @@
 
 One view, `Over`, a child of the overlay's window under the price check. It never takes the mouse, holds no thread and no timer while nothing changes, and is drawn again only when something did.
 
-    let over = cx.new(|_| Over::new(Sources { ask, settings, book, unit, icon }));
+    let over = cx.new(|cx| Over::new(Sources { ask, settings, book, unit, icon, marks }, cx));
     cx.subscribe(&over, …)                 // OverEvent::Shows(bool): the overlay window can go or must come
     over.update(cx, |o, cx| o.heard(&payload, cx));      // every MAIN->CLIENT::woke-event of host.sight()
     if over.update(cx, |o, cx| o.key(target, cx)) { return }   // before the page gets a key
@@ -10,6 +10,17 @@ One view, `Over`, a child of the overlay's window under the price check. It neve
     over.update(cx, |o, cx| o.clear(cx));                // another league or game, or the game went
 
 `ask` is the parts' `answer_text`: `host.sight()` for the scans, the background part for `market-latest`. It's called off the drawing thread.
+
+## Our marks are never read back
+
+A grab of the screen has our marks in it, and they lie on what they were read from. `Sources.marks` is `Screen::marks()`: `Over` says there where its marks are, and the reader
+
+- fills those places from the last picture without marks to see whether anything changed (no flicker, nothing hidden);
+- asks the marks off the screen for one grab only when something new has to be read, and shows what it read right after.
+
+A mark tells its place with `.child(places.note())` as its last child; one with no shadow uses `note_with(side, foot)`.
+
+`cargo run --release -p woke-over --example readback -- <goldens/over's output> <the example over's pictures> [raw]` runs the real scans under the real marks. `raw` leaves the reader untold, as today's app is.
 
 ## Essence (PoE 1)
 

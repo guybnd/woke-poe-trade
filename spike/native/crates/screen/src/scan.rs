@@ -5,6 +5,7 @@
 //! A scan is one thread, there only while it runs, and asleep while paused.
 use crate::image::{Image, Line, Rect, round};
 use crate::later::Later;
+use crate::marks::{Clean, Marks, fill, overlap};
 use crate::ocr::Ocr;
 use crate::rumour;
 use crate::tooltip::{self, Look};
@@ -54,10 +55,16 @@ struct One {
     read_at: Instant,
     active_at: Instant,
     failures: u32,
+    /// The last picture without our marks in it, while there's a reading.
+    clean: Option<Clean>,
+    /// What the picture gives with their places filled, when that isn't what it was read as.
+    filled: Option<String>,
 }
+/// What a look is at. `first`: the Combinations panel's place alone comes first.
+struct View { mouse: (i32, i32), size: (i32, i32), area: Option<[f64; 4]>, first: bool, crop: Rect }
 struct All { scans: [One; 2], owner: Option<Kind>, waiting: Vec<Kind>, area: Option<[f64; 4]>, threads: Vec<JoinHandle<()>>, gone: bool }
 
-struct Inner { game: Arc<dyn Game>, emit: Emit, ocr: Arc<Ocr>, all: Mutex<All>, wake: Condvar, rest: Later, listening: AtomicBool, /** Shorter in tests. */ minute: Duration }
+struct Inner { game: Arc<dyn Game>, marks: Arc<Marks>, emit: Emit, ocr: Arc<Ocr>, all: Mutex<All>, wake: Condvar, rest: Later, listening: AtomicBool, /** Shorter in tests. */ minute: Duration }
 pub struct Scans(Arc<Inner>);
 
 /// What a frame held. `sig`: tells one panel from another. `lines`: read now.
@@ -65,13 +72,15 @@ pub struct Scans(Arc<Inner>);
 pub struct Seen { pub sig: Option<String>, pub lines: Option<Vec<String>>, pub data: Option<Value> }
 
 impl Scans {
-    pub fn new(game: Arc<dyn Game>, emit: Emit, ocr: Arc<Ocr>, minute: Duration) -> Scans {
+    pub fn new(game: Arc<dyn Game>, emit: Emit, ocr: Arc<Ocr>, minute: Duration, marks: Arc<Marks>) -> Scans {
         let now = Instant::now();
-        let one = |kind| One { kind, running: false, paused: false, auto: false, once: false, run: 0, hidden: 0, due: now, in_frame: false, soon: false, instant: false, mouse: (0, 0), empty_at: None, prev: None, read: None, read_at: now, active_at: now, failures: 0 };
+        let one = |kind| One { kind, running: false, paused: false, auto: false, once: false, run: 0, hidden: 0, due: now, in_frame: false, soon: false, instant: false, mouse: (0, 0), empty_at: None, prev: None, read: None, read_at: now, active_at: now, failures: 0, clean: None, filled: None };
         let all = Mutex::new(All { scans: KINDS.map(one), owner: None, waiting: vec![], area: None, threads: vec![], gone: false });
         let reader = ocr.clone();
-        Scans(Arc::new(Inner { game, emit, ocr, all, wake: Condvar::new(), rest: Later::new(move || reader.rest()), listening: AtomicBool::new(false), minute }))
+        Scans(Arc::new(Inner { marks, game, emit, ocr, all, wake: Condvar::new(), rest: Later::new(move || reader.rest()), listening: AtomicBool::new(false), minute }))
     }
+
+    pub fn marks(&self) -> Arc<Marks> { self.0.marks.clone() }
 
     pub fn start(&self, kind: Kind, auto: bool, once: bool) -> Result<Value, String> {
         let me = &self.0;
@@ -211,7 +220,7 @@ impl Scans {
         // What's in front of the game would be read too.
         let Some(b) = self.0.game.bounds().filter(|_| self.0.game.focused()) else { return Ok(json!({ "lines": NONE })) };
         let w = b.w.min(round(b.h as f64 * 0.7));
-        let img = self.0.game.shot(Rect { x: b.w - w, y: 0, w, h: round(b.h as f64 * 0.75) })?;
+        let img = self.0.unmarked(Rect { x: b.w - w, y: 0, w, h: round(b.h as f64 * 0.75) })?;
         // A closed list costs one picture: no reader is loaded for it.
         let Some(lines) = blue(&img, b.h).then(|| tooltip::area_mods(&img, b.h)).flatten() else { return Ok(json!({ "lines": NONE })) };
         Ok(json!({ "lines": self.once_read(&lines)?.into_iter().filter(|t| t.len() > 2).collect::<Vec<_>>() }))
@@ -248,7 +257,12 @@ impl Inner {
     fn screen(&self) -> Result<(Image, Rect), String> {
         self.check()?;
         let b = self.game.bounds().ok_or("Game window not found.")?;
-        Ok((self.game.shot(Rect { x: 0, y: 0, w: b.w, h: b.h })?, b))
+        Ok((self.unmarked(Rect { x: 0, y: 0, w: b.w, h: b.h })?, b))
+    }
+    /// A picture none of our marks is in: off the screen for it, if one is there.
+    fn unmarked(&self, part: Rect) -> Result<Image, String> {
+        let _hidden = self.marks.places().iter().any(|m| overlap(*m, part).is_some()).then(|| self.marks.hide());
+        self.game.shot(part)
     }
     fn send(&self, kind: Kind, data: Value) { (self.emit)("MAIN->CLIENT::woke-event", json!({ "topic": kind.topic(), "data": data })) }
     fn state(&self, s: &One, message: Option<String>) {
@@ -261,7 +275,7 @@ impl Inner {
     /// Reads from scratch, where the mouse is now.
     fn fresh(&self, s: &mut One) {
         let now = Instant::now();
-        (s.prev, s.read, s.empty_at, s.failures) = (None, None, None, 0);
+        (s.prev, s.read, s.empty_at, s.failures, s.clean, s.filled) = (None, None, None, 0, None, None);
         (s.active_at, s.read_at, s.due) = (now, now, now);
         s.mouse = self.game.cursor();
     }
@@ -286,7 +300,7 @@ impl Inner {
         let s = &mut all.scans[kind as usize];
         (s.auto, s.once) = (false, false);
         if s.running {
-            (s.running, s.paused) = (false, false);
+            (s.running, s.paused, s.clean) = (false, false, None);
             s.run += 1;
             all.waiting.retain(|k| *k != kind);
             if all.owner == Some(kind) {
@@ -352,7 +366,7 @@ impl Inner {
         // Waits for the mouse to rest, and not again where nothing was.
         if !whole && (moved || s.empty_at == Some(at)) { return all }
         let instant = std::mem::take(&mut s.instant);
-        let (hidden, prev, read) = (s.hidden, s.prev.clone(), s.read.clone());
+        let (hidden, prev, read, filled, clean) = (s.hidden, s.prev.clone(), s.read.clone(), s.filled.clone(), s.clean.take());
         let area = all.area;
         drop(all);
 
@@ -362,20 +376,29 @@ impl Inner {
             let x = (mouse.0 - half).max(0);
             Rect { x, y: 0, w: b.w.min(mouse.0 + half) - x, h: b.h }
         };
-        let look = Look { cursor: (mouse.0 - crop.x, mouse.1), instant, origin: (crop.x, 0), ref_h: b.h, whole: false, stable: prev.as_deref(), last_read: read.as_deref() };
-        let seen = if !whole { self.game.shot(crop).and_then(|img| self.reading(|r| essence(&img, &look, r))) } else {
-            // Its place alone is a quarter or less of the picture: grabbed first
-            // at the first look and while the panel's up. With no panel there,
-            // and at every look without one, it's the whole window.
-            let there = region(b.w, b.h, area);
-            let first = instant || prev.as_ref().is_some_and(|p| p.starts_with("c:"));
-            let near = if first { self.game.shot(there).and_then(|img| self.reading(|r| combos(&img, there, (b.w, b.h), &look, r))) } else { Ok(None) };
-            match near {
-                Ok(None) => self.game.shot(crop).and_then(|img| self.reading(|r| if first { others(&img, &look, r) } else { runeshape(&img, &look, area, r) })),
-                Ok(Some(seen)) => Ok(seen),
-                Err(e) => Err(e),
+        let first = instant || prev.as_ref().is_some_and(|p| p.starts_with("c:"));
+        let window = View { mouse, size: (b.w, b.h), area, first, crop };
+        let new = |sig: &Option<String>| sig.is_some() && *sig != read && *sig != filled;
+        let mut hidden_marks = None;
+        // Looked at as it is, our marks' places filled: only a picture without any is read.
+        let mut seen = self.see(kind, &window, clean.as_ref(), instant, prev.as_deref(), read.as_deref());
+        let mut odd = None;
+        if let Ok((found, _, true)) = &seen {
+            // Just started under marks that were there before: what's beneath isn't known.
+            if instant && clean.is_none() || new(&found.sig) && (instant || found.sig == prev) {
+                hidden_marks = self.marks.hide();
+                // Not gone in time: the next look tries again.
+                if hidden_marks.is_some() {
+                    odd = found.sig.clone();
+                    seen = self.see(kind, &window, None, true, None, read.as_deref());
+                }
             }
-        };
+        }
+        let seen = seen.map(|(found, picture, marked)| {
+            // The same after all: only the filling made it look new.
+            if odd.is_none() && marked && found.sig.is_some() && found.sig == filled { return (Seen { sig: read.clone(), ..Default::default() }, None) }
+            (found, picture.filter(|_| !marked))
+        });
 
         let mut all = self.all.lock().unwrap();
         let gone = all.gone;
@@ -386,7 +409,8 @@ impl Inner {
             if gone || all.scans.iter().all(|s| !s.running) { self.game.rest() }
             return all;
         }
-        let seen = match seen {
+        s.clean = clean;
+        let (seen, picture) = match seen {
             Ok(seen) => seen,
             Err(e) => {
                 s.failures += 1;
@@ -396,15 +420,19 @@ impl Inner {
             }
         };
         s.failures = 0;
-        s.empty_at = seen.sig.is_none().then_some(s.mouse);
+        // With our marks in the way, it's looked at again once they've gone.
+        s.empty_at = (seen.sig.is_none() && picture.is_some()).then_some(s.mouse);
         let Some(sig) = seen.sig else {
-            s.prev = None;
+            (s.prev, s.clean, s.filled) = (None, None, None);
             if s.read.take().is_some() { self.send(kind, json!({ "type": "clear" })) }
             return all;
         };
         // An item's tooltip doesn't keep Runeshape scan going.
         if !whole || seen.data.is_some() || sig.starts_with("c:") || sig.starts_with("r:") { s.read_at = Instant::now() }
+        if odd.is_some() { s.filled = odd.filter(|_| s.read.as_ref() == Some(&sig)) }
         s.prev = Some(sig.clone());
+        // It's what the marks are filled from while they're up.
+        if picture.is_some() && (seen.lines.is_some() || hidden_marks.is_some()) { s.clean = picture }
         if let Some(lines) = seen.lines {
             s.read = Some(sig.clone());
             let mut reading = json!({ "lines": lines, "at": { "x": mouse.0 as f64 / b.w as f64, "y": mouse.1 as f64 / b.h as f64 }, "sig": sig, "ocrMs": round(from.elapsed().as_secs_f64() * 1e3) });
@@ -412,6 +440,37 @@ impl Inner {
             self.send(kind, json!({ "type": "reading", "reading": reading }));
         }
         all
+    }
+
+    /// One look: what's there, the picture, and whether our marks were in it
+    /// (then it's read by nobody).
+    fn see(&self, kind: Kind, v: &View, clean: Option<&Clean>, instant: bool, stable: Option<&str>, last_read: Option<&str>) -> Result<(Seen, Option<Clean>, bool), String> {
+        let shot = |part: Rect| -> Result<(Clean, bool), String> {
+            let mut marks = self.marks.places();
+            let mut img = self.game.shot(part)?;
+            // One that came during the grab.
+            marks.extend(self.marks.places());
+            marks.retain(|m| overlap(*m, part).is_some());
+            fill(&mut img, part, &marks, clean);
+            Ok((Clean { at: part, img }, !marks.is_empty()))
+        };
+        let look = |marked: bool, x: i32| Look { cursor: (v.mouse.0 - x, v.mouse.1), instant: instant && !marked, origin: (x, 0), ref_h: v.size.1, whole: false, stable: stable.filter(|_| !marked), last_read };
+        if kind == Kind::Essence {
+            let (c, marked) = shot(v.crop)?;
+            let seen = self.reading(|r| essence(&c.img, &look(marked, v.crop.x), r))?;
+            return Ok((seen, Some(c), marked));
+        }
+        // Its place alone is a quarter or less of the picture: grabbed first
+        // at the first look and while the panel's up. With no panel there,
+        // and at every look without one, it's the whole window.
+        if v.first {
+            let there = region(v.size.0, v.size.1, v.area);
+            let (c, marked) = shot(there)?;
+            if let Some(seen) = self.reading(|r| combos(&c.img, there, v.size, &look(marked, 0), r))? { return Ok((seen, Some(c), marked)) }
+        }
+        let (c, marked) = shot(v.crop)?;
+        let seen = self.reading(|r| if v.first { others(&c.img, &look(marked, 0), r) } else { runeshape(&c.img, &look(marked, 0), v.area, r) })?;
+        Ok((seen, Some(c), marked))
     }
 
     /// Runs with a reader; a failure of the reader is the answer.

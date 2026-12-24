@@ -15,7 +15,7 @@ pub mod reports;
 pub mod sites;
 pub mod time;
 mod updates;
-mod web;
+pub mod web;
 #[cfg(windows)]
 pub mod windows;
 

@@ -1,9 +1,10 @@
 //! Keeps the picked league's prices loaded: every half hour while someone
-//! prices things, sooner after a failure.
+//! prices things or something that is always on follows them, sooner after a
+//! failure. Today's rules (background/Prices.ts, market/collector.ts).
 
 use super::book::{PriceBook, Row, poe1_path};
 use super::poe2::{self, DaysStore, Day1Table};
-use crate::client::{Client, Inner};
+use crate::client::{Client, Clock, Inner};
 use crate::http::Request;
 use crate::job::{CANCELLED, Cancel, lock};
 use serde_json::Value;
@@ -20,6 +21,8 @@ const FAILED_RETRY_MS: f64 = 60_000.0;
 const STUCK_DOWNLOAD_MS: f64 = 2.0 * 60_000.0;
 /// PoE 2's thirty-odd categories go out this many at a time.
 const PARALLEL: usize = 6;
+/// The page's thirty-odd PoE 2 lists come one after the other: read once they're all in.
+const FOLLOW_MS: f64 = 10_000.0;
 
 const NINJA: &str = "poe.ninja";
 
@@ -29,13 +32,15 @@ pub struct Schedule {
     updated: f64,
     failed: f64,
     wanted: f64,
+    /// Wanted all the time, with nothing open too.
+    kept: bool,
     started: Option<f64>,
 }
 
 impl Default for Schedule {
     fn default() -> Self {
         const NEVER: f64 = f64::NEG_INFINITY;
-        Schedule { updated: NEVER, failed: NEVER, wanted: NEVER, started: None }
+        Schedule { updated: NEVER, failed: NEVER, wanted: NEVER, kept: false, started: None }
     }
 }
 
@@ -49,7 +54,7 @@ impl Schedule {
     }
     pub fn is_due(&self, now: f64) -> bool {
         now - self.updated >= UPDATE_INTERVAL_MS
-            && now - self.wanted <= INTEREST_SPAN_MS
+            && (self.kept || now - self.wanted <= INTEREST_SPAN_MS)
             && now - self.failed >= FAILED_RETRY_MS
             // Asking joins a running download; only a stuck one starts over.
             && self.started.is_none_or(|at| now - at >= STUCK_DOWNLOAD_MS)
@@ -57,22 +62,42 @@ impl Schedule {
     pub fn start(&mut self, now: f64) {
         self.started = Some(now);
     }
-    /// `live`: poe.ninja answered with prices; stand-ins alone are asked for again soon.
-    pub fn done(&mut self, live: bool, now: f64) {
+    /// `live`: when poe.ninja was asked for these prices. None: it failed, or
+    /// gave stand-ins alone, which are asked for again soon.
+    pub fn done(&mut self, live: Option<f64>, now: f64) {
         self.started = None;
-        if live {
-            (self.updated, self.failed) = (now, f64::NEG_INFINITY);
+        if let Some(at) = live {
+            (self.updated, self.failed) = (at, f64::NEG_INFINITY);
         } else {
             self.failed = now;
         }
     }
     fn new_league(&mut self) {
-        *self = Schedule { wanted: self.wanted, ..Default::default() };
+        *self = Schedule { wanted: self.wanted, kept: self.kept, ..Default::default() };
+    }
+}
+
+/// A league's prices, to go on with: after the game was started again, or on
+/// the way back from another league. They count from when they were loaded.
+#[derive(Clone)]
+pub struct Last {
+    league: String,
+    pub poe2: bool,
+    /// By the PC's clock: another client's runs from its own start.
+    at: f64,
+    book: Arc<PriceBook>,
+}
+impl Last {
+    fn age(&self, clock: &dyn Clock) -> Option<f64> {
+        Some(clock.wall() - self.at).filter(|age| (0.0..UPDATE_INTERVAL_MS).contains(age))
     }
 }
 
 struct State {
     schedule: Schedule,
+    last: Option<Last>,
+    /// The page brought newer lists: when to read them too.
+    follow: Option<f64>,
     /// The league with prices to load, if the picked one has any.
     league: Option<String>,
     poe2: bool,
@@ -87,7 +112,7 @@ struct Shared {
     wake: Condvar,
     last_good: Mutex<HashMap<String, Vec<Row>>>,
     store_dir: PathBuf,
-    data_dir: PathBuf,
+    data_dir: Mutex<PathBuf>,
     changed: Box<dyn Fn() + Send + Sync>,
 }
 
@@ -104,6 +129,16 @@ impl Drop for Prices {
         self.0.wake.notify_all();
     }
 }
+impl State {
+    /// The prices in use, to go on with later.
+    fn keep(&mut self, clock: &dyn Clock) {
+        let Some(league) = self.league.clone() else { return };
+        let age = clock.now() - self.schedule.updated;
+        if age < UPDATE_INTERVAL_MS && !self.book.is_empty() {
+            self.last = Some(Last { league, poe2: self.poe2, at: clock.wall() - age, book: self.book.clone() });
+        }
+    }
+}
 
 impl Prices {
     /// `store_dir`: where PoE 2's daily record is kept. `data_dir`: the game
@@ -112,34 +147,97 @@ impl Prices {
     pub fn new(client: &Client, store_dir: PathBuf, data_dir: PathBuf, changed: impl Fn() + Send + Sync + 'static) -> Self {
         let shared = Arc::new(Shared {
             client: client.0.clone(),
-            state: Mutex::new(State { schedule: Schedule::default(), league: None, poe2: false, book: Arc::default(), download: Cancel::default(), stopped: false }),
+            state: Mutex::new(State { schedule: Schedule::default(), last: None, follow: None, league: None, poe2: false, book: Arc::default(), download: Cancel::default(), stopped: false }),
             wake: Condvar::new(),
             last_good: Mutex::default(),
             store_dir,
-            data_dir,
+            data_dir: Mutex::new(data_dir),
             changed: Box::new(changed),
         });
+        let weak = Arc::downgrade(&shared);
+        client.0.lists.on_heard(Box::new(move |path| {
+            let Some(s) = weak.upgrade() else { return };
+            let now = s.client.clock.now();
+            let mut state = lock(&s.state);
+            let ours = state.league.as_ref().is_some_and(|l| path.contains(&format!("?league={l}&")) && path.starts_with(if state.poe2 { "/poe2/" } else { "/poe1/" }));
+            if ours && !state.schedule.is_loading() && now - state.schedule.updated > FOLLOW_MS {
+                state.follow = Some(now + FOLLOW_MS);
+            }
+            drop(state);
+            s.wake.notify_all();
+        }));
         let ticking = shared.clone();
         let _ = std::thread::Builder::new().name("woke-prices".into()).spawn(move || tick(ticking));
         Prices(shared)
     }
 
+    /// Whether prices are kept fresh with nothing open.
+    pub fn keep(&self, on: bool) {
+        let was = std::mem::replace(&mut lock(&self.0.state).schedule.kept, on);
+        if on && !was {
+            start(&self.0, false);
+        }
+    }
+    /// Looks now whether the clock says it's time, as it does every four minutes.
+    pub fn look(&self) {
+        let _state = lock(&self.0.state);
+        self.0.wake.notify_all();
+    }
+    /// Stops for good, whoever still holds it. The prices stay readable.
+    pub fn stop(&self) {
+        let mut s = lock(&self.0.state);
+        s.stopped = true;
+        s.download.cancel();
+        drop(s);
+        self.0.wake.notify_all();
+    }
+    /// What the next store can go on with, and going on with it. Before `set_league`.
+    pub fn last(&self) -> Option<Last> {
+        let mut s = lock(&self.0.state);
+        s.keep(&*self.0.client.clock);
+        s.last.clone()
+    }
+    pub fn go_on(&self, last: Option<Last>) {
+        lock(&self.0.state).last = last;
+    }
+
     /// The league to price in: None for a private or Ruthless one. A change
     /// drops the old league's prices at once.
     pub fn set_league(&self, league: Option<&str>, poe2: bool) {
-        {
+        let kept = {
             let mut s = lock(&self.0.state);
             if s.league.as_deref() == league && s.poe2 == poe2 {
                 return;
             }
             s.download.cancel();
+            let clock = &self.0.client.clock;
+            let last = s.last.take();
+            s.keep(&**clock);
             s.league = league.map(String::from);
             s.poe2 = poe2;
-            s.book = Arc::new(PriceBook::empty(league.unwrap_or(""), poe2));
+            s.follow = None;
             s.schedule.new_league();
-        }
+            // Loaded less than a refresh ago: as good as if they had never gone.
+            let last = last.filter(|l| Some(l.league.as_str()) == league && l.poe2 == poe2);
+            match last.and_then(|l| Some((l.age(&**clock)?, l.book))) {
+                Some((age, book)) => {
+                    s.schedule.updated = clock.now() - age;
+                    s.book = book;
+                    true
+                }
+                None => {
+                    s.book = Arc::new(PriceBook::empty(league.unwrap_or(""), poe2));
+                    false
+                }
+            }
+        };
         (self.0.changed)();
-        start(&self.0, true);
+        start(&self.0, !kept);
+    }
+
+    /// Newer game data, for the next load.
+    pub fn read_from(&self, data_dir: PathBuf) {
+        *lock(&self.0.data_dir) = data_dir;
     }
 
     /// Someone looks at prices: loads them if they are due.
@@ -160,23 +258,53 @@ impl Prices {
 
 /// Looks every four minutes whether prices are due, until the store is gone.
 fn tick(s: Arc<Shared>) {
+    let mut look = s.client.clock.now() + RETRY_INTERVAL_MS;
     loop {
-        let wake = Duration::from_millis(RETRY_INTERVAL_MS as u64);
-        let (guard, _) = s.wake.wait_timeout_while(lock(&s.state), wake, |s| !s.stopped).unwrap_or_else(|e| e.into_inner());
-        if guard.stopped {
+        let mut state = lock(&s.state);
+        if state.stopped {
             return;
         }
-        drop(guard);
-        start(&s, false);
+        let now = s.client.clock.now();
+        let follow = state.follow.filter(|at| *at <= now).is_some();
+        if follow {
+            state.follow = None;
+        }
+        if follow || now >= look {
+            let old = state.last.take_if(|l| l.age(&*s.client.clock).is_none());
+            drop(state);
+            drop(old);
+            if now >= look {
+                look = now + RETRY_INTERVAL_MS;
+                s.client.lists.tidy(now);
+            }
+            start(&s, follow);
+            continue;
+        }
+        let wait = state.follow.unwrap_or(look).min(look) - now;
+        let _ = s.wake.wait_timeout(state, Duration::from_millis(wait.max(1.0) as u64));
     }
 }
 
-fn start(shared: &Arc<Shared>, force: bool) {
+/// Prices never take their turn from the game or a price check.
+fn behind_the_game() {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+    }
+}
+
+/// `due`: whatever the schedule says.
+fn start(shared: &Arc<Shared>, due: bool) {
     let (cancel, league, poe2) = {
         let mut s = lock(&shared.state);
         let now = shared.client.clock.now();
         let Some(league) = s.league.clone() else { return };
-        if !force && !s.schedule.is_due(now) {
+        // `due` or not, a running download brings the same.
+        if due && s.schedule.is_loading() {
+            return;
+        }
+        if s.stopped || !due && !s.schedule.is_due(now) {
             return;
         }
         s.download.cancel();
@@ -187,7 +315,10 @@ fn start(shared: &Arc<Shared>, force: bool) {
     (shared.changed)();
     let s = shared.clone();
     let _ = std::thread::Builder::new().name("woke-prices".into()).spawn(move || {
+        behind_the_game();
         let got = download(&s, &league, poe2, &cancel);
+        // The old prices are let go of after the lock: that takes a moment, and a check asks for the new ones.
+        let _old;
         {
             let mut state = lock(&s.state);
             // Replaced by a newer download, or the league changed.
@@ -195,43 +326,53 @@ fn start(shared: &Arc<Shared>, force: bool) {
                 return;
             }
             let now = s.client.clock.now();
-            state.schedule.done(got.as_ref().is_ok_and(|b| !b.not_live), now);
+            state.schedule.done(got.as_ref().ok().filter(|(_, b)| !b.not_live).map(|g| g.0), now);
             // The last good prices stay after a failure.
-            if let Ok(mut book) = got {
+            if let Ok((_, mut book)) = got {
                 // A missing Divine Orb row keeps the last rate.
                 book.divine = book.divine.or(state.book.divine);
                 book.exalt = book.exalt.or(state.book.exalt);
-                state.book = Arc::new(book);
+                _old = std::mem::replace(&mut state.book, Arc::new(book));
             }
         }
         (s.changed)();
     });
 }
 
-fn download(s: &Shared, league: &str, poe2: bool, cancel: &Cancel) -> Result<PriceBook, String> {
-    let text = if poe2 { poe2_text(s, league, cancel)? } else { poe1_text(&s.client, league)? };
-    PriceBook::read(text, league, poe2, s.client.clock.wall())
+fn download(s: &Shared, league: &str, poe2: bool, cancel: &Cancel) -> Result<(f64, PriceBook), String> {
+    let (at, text) = if poe2 { poe2_text(s, league, cancel)? } else { poe1_text(&s.client, league)? };
+    // They may have come with the page's, a few minutes ago.
+    let age = s.client.clock.now() - at;
+    Ok((at, PriceBook::read(text, league, poe2, s.client.clock.wall() - age)?))
 }
 
-fn poe1_text(c: &Inner, league: &str) -> Result<String, String> {
-    let answer = c.transport.send(&Request::get(NINJA, poe1_path(league)))?;
+fn poe1_text(c: &Inner, league: &str) -> Result<(f64, String), String> {
+    let (at, answer) = c.lists.get(c, &Request::get(NINJA, poe1_path(league)), false)?;
     if !answer.ok() {
         return Err(format!("HTTP {}", answer.status));
     }
-    String::from_utf8(answer.body).map_err(|e| e.to_string())
+    Ok((at, String::from_utf8(answer.body).map_err(|e| e.to_string())?))
 }
 
-fn poe2_text(s: &Shared, league: &str, cancel: &Cancel) -> Result<String, String> {
-    let sources = poe2::sources(league, &poe2::read_groups(&s.data_dir));
+fn poe2_text(s: &Shared, league: &str, cancel: &Cancel) -> Result<(f64, String), String> {
+    let oldest = Mutex::new(s.client.clock.now());
+    let data_dir = lock(&s.data_dir).clone();
+    let sources = poe2::sources(league, &poe2::read_groups(&data_dir));
     let next = AtomicUsize::new(0);
     let answers: Mutex<Vec<Option<Value>>> = Mutex::new(vec![None; sources.len()]);
     std::thread::scope(|scope| {
         for _ in 0..PARALLEL {
             scope.spawn(|| {
+                behind_the_game();
                 loop {
                     let i = next.fetch_add(1, Ordering::Relaxed);
                     let Some(source) = sources.get(i).filter(|_| !cancel.is_cancelled()) else { return };
-                    let answer = s.client.transport.send(&Request::get(NINJA, source.path.clone())).ok().filter(|a| a.ok()).and_then(|a| a.json().ok());
+                    let answer = s.client.lists.get(&s.client, &Request::get(NINJA, source.path.clone()), false).ok().filter(|a| a.1.ok()).and_then(|(at, a)| {
+                        let mut oldest = lock(&oldest);
+                        *oldest = oldest.min(at);
+                        drop(oldest);
+                        a.json().ok()
+                    });
                     lock(&answers)[i] = answer;
                 }
             });
@@ -245,9 +386,9 @@ fn poe2_text(s: &Shared, league: &str, cancel: &Cancel) -> Result<String, String
     let store = DaysStore(&s.store_dir);
     let mut days = store.load(league);
     // Read only in a new league's first week.
-    let day1 = crate::trade::leagues::poe2_league_start(league).and_then(|_| Day1Table::read(&s.data_dir));
+    let day1 = crate::trade::leagues::poe2_league_start(league).and_then(|_| Day1Table::read(&data_dir));
     let text = poe2::overviews(league, &answers, &mut lock(&s.last_good), &mut days, day1.as_ref(), now)?;
     store.save(league, &days);
     store.prune(now);
-    Ok(text)
+    Ok((oldest.into_inner().unwrap_or_else(|e| e.into_inner()), text))
 }

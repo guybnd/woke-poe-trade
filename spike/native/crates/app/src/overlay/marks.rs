@@ -24,9 +24,10 @@ pub(super) struct Marks { over: Entity<Over>, known: Rc<RefCell<Known>>, /** The
 pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Window, cx: &mut Context<Overlay>) -> Marks {
     let known = Rc::<RefCell<Known>>::default();
     let (book, unit, data) = (known.clone(), known.clone(), known.clone());
-    let over = cx.new(|_| Over::new(Sources {
+    let marks = host.marks.clone();
+    let over = cx.new(|cx| Over::new(Sources {
         ask: Arc::new(move |op, args| host.ask(op, args)),
-        settings,
+        settings, marks,
         book: Rc::new(move || book.borrow().book.clone()),
         unit: Rc::new(move || unit.borrow().unit),
         icon: Rc::new(move |name| {
@@ -35,7 +36,7 @@ pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Win
             let found = [Namespace::Item, Namespace::Unique, Namespace::DivinationCard, Namespace::Gem].into_iter().find_map(|ns| d.items_by_ref(ns, name)?.first().map(|b| b.icon.to_string()))?;
             (found.starts_with('/') || found.starts_with("http")).then(|| found.into())
         }),
-    }));
+    }, cx));
     let _heard = cx.subscribe_in(&over, window, |this: &mut Overlay, _, e: &OverEvent, w, cx| match e {
         OverEvent::Shows(on) => { this.marks.up = *on; this.on_screen(); cx.notify() }
         OverEvent::Changed => this.save_settings(),
@@ -66,7 +67,7 @@ impl Overlay {
     /// The marks lie under every window.
     pub(super) fn marks_drawn(&self) -> Option<Entity<Over>> { (!self.hidden).then(|| self.marks.over.clone()) }
     /// What is on screen with the game in front.
-    pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up }
+    pub(super) fn drawn_in_play(&self) -> bool { self.hidden || self.marks.up || self.notices.keys || self.rig_up() }
 
     /// The key that hides every panel, and brings them back. A price check isn't one.
     pub(super) fn hide_all(&mut self, on: bool, cx: &mut Context<Self>) {
@@ -92,5 +93,12 @@ impl Overlay {
     pub(super) fn mouse_back(&mut self, at: Point<Pixels>, screen: Size<Pixels>, cx: &mut Context<Self>) {
         if !self.hidden && self.loot_up.is_some() && self.active && self.loot_standing(screen).contains(&at) { return }
         if self.active { self.leave(cx) } else { self.close(cx); platform::send(Cmd::FocusGame) }
+    }
+    /// Back on the price check itself: it closes and the overlay stays. A pinned
+    /// one stays, and the game gets the keyboard.
+    pub(super) fn back_on_check(&mut self, cx: &mut Context<Self>) {
+        cx.stop_propagation();
+        if self.pinned { return platform::send(Cmd::FocusGame) }
+        if !self.shut_side_menu(cx) { self.close(cx) }
     }
 }

@@ -161,7 +161,7 @@ async function refit (fresh = false): Promise<boolean> {
     await gone()
     const asked = path
     const extra = offSent ? undefined : offProbes
-    const res = await (hostRequest('atlas-overlay-fit', { probes, extra, fresh, ...(native && { after: GONE_MS }) }) as Promise<FitReply>)
+    const res = await (hostRequest('atlas-overlay-fit', { probes, extra, fresh }) as Promise<FitReply>)
     if (fresh) document.body.style.visibility = ''
     if (!on.value || path !== asked) return true
     if (!res.ok) {
@@ -262,8 +262,7 @@ function put (marks: TreeMarks | null) {
   if (native) Host.sendEvent({ name: 'OVERLAY->MAIN::woke-dock', payload: { kind: 'tree-marks', of: 'atlas', marks } })
   else if (marks && canvas.value) lib!.paintMarks(canvas.value, marks)
 }
-// Off the screen before the game is read. The native app waits by itself.
-const GONE_MS = 40
+// Off the screen before the game is read. The native app sees to that itself.
 async function gone () {
   shown.value = false
   if (native) { put(null); return }

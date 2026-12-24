@@ -9,6 +9,7 @@ use crate::paths;
 use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui::*;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -59,8 +60,8 @@ pub fn editor(filter: Entity<Filter>, window: &mut Window, cx: &mut App) -> Enti
 }
 /// The Alt+F card, with the editor's own reload.
 pub fn card(filter: Entity<Filter>, cx: &mut App) -> Entity<ui::ItemCard> { cx.new(|cx| ui::ItemCard::new(filter, IN_GAME.then(|| Rc::new(reload) as ui::Reload), cx)) }
-pub fn filter(game: Game, data: Option<Arc<GameData>>, cx: &mut App) -> Entity<Filter> {
-    Filter::open(paths::data(), Disk::new(&paths::kept(), game_of(game)), game_of(game), data, Default::default(), cx)
+pub fn filter(public: PathBuf, game: Game, data: Option<Arc<GameData>>, cx: &mut App) -> Entity<Filter> {
+    Filter::open(public, Disk::new(&paths::kept(), game_of(game)), game_of(game), data, Default::default(), cx)
 }
 /// Our filters lie in the app's own folder, where the game never looks: it has
 /// nothing to load, so its buttons stay hidden. True once they're in PoE's
@@ -95,6 +96,7 @@ pub fn run(args: &[String]) {
     let offline = time || flag("--offline");
     gpui_platform::application().run(move |cx| {
         crate::overlay::start(offline, cx);
+        woke_panel::item_tip::set_data_root(paths::data());
         cx.bind_keys([KeyBinding::new("escape", woke_panel::Escape, Some("Overlay"))]);
         let books = GameData::load(&paths::data(), game).ok().map(Arc::new);
         let (start, before) = (Instant::now(), memory());
@@ -103,7 +105,7 @@ pub fn run(args: &[String]) {
             window_bounds: Some(WindowBounds::centered(None, full, cx)), titlebar: (!time).then(Default::default), focus: !time, show: !time,
             kind: if time { WindowKind::PopUp } else { WindowKind::Normal }, ..Default::default()
         }, move |w, cx| cx.new(|cx| {
-            let filter = filter(game, books, cx);
+            let filter = filter(paths::data(), game, books, cx);
             let editor = editor(filter, w, cx);
             let events = cx.subscribe(&editor, |_, _, e, cx| if matches!(e, EditorEvent::Close) { cx.quit() });
             Alone { editor, _events: events }

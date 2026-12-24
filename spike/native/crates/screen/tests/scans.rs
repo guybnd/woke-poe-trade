@@ -189,3 +189,41 @@ fn a_scan_goes_on_when_its_reader_dies() {
     wait("another reading", || d.count("reading") == 2);
     assert_eq!(d.ask("runeshape-scan-status", json!({}))["running"], true);
 }
+
+/// What the app drew over the game, as the overlay's window does it: off and
+/// on a little after it's asked.
+fn mark(d: &Desk, places: Vec<Rect>) -> (Arc<woke_screen::marks::Marks>, Arc<AtomicUsize>) {
+    let (marks, hides) = (d.screen.marks(), Arc::new(AtomicUsize::new(0)));
+    let clean = d.game.img.lock().unwrap().crop(Rect { x: 0, y: 0, w: 1920, h: 1080 });
+    let (game, m, h) = (d.game.clone(), Arc::downgrade(&marks), hides.clone());
+    let show = move |up: bool| {
+        let Some(m) = m.upgrade() else { return };
+        if up { m.at(places.clone()) }
+        for p in &places { game.img.lock().unwrap().fill(*p, if up { None } else { Some((&clean, p.x, p.y)) }) }
+        if !up { m.at(vec![]) }
+    };
+    show(true);
+    marks.told(move |hide| { h.fetch_add(hide as usize, Ordering::SeqCst); show(!hide) });
+    (marks, hides)
+}
+
+#[test]
+fn our_own_marks_are_never_read() {
+    let d = desk(combos(), 60_000);
+    d.ask("runeshape-scan-start", json!({}));
+    wait("a reading", || d.count("reading") == 1);
+    let first = d.said.lock().unwrap().iter().find(|(_, d)| d["type"] == "reading").unwrap().1["reading"]["data"].clone();
+    // Black over the runes themselves: nothing is read again, or taken off the screen.
+    let on = |r: &Value| { let n = |k: &str, by: i32| (r[k].as_f64().unwrap() * by as f64) as i32; Rect { x: n("x", 1920), y: n("y", 1080), w: n("width", 1920), h: n("height", 1080) } };
+    let places: Vec<Rect> = first["rows"].as_array().unwrap().iter().flat_map(|r| r["keys"].as_array().unwrap()).map(|k| on(&k["rect"])).collect();
+    assert!(places.len() > 3);
+    let (_marks, hides) = mark(&d, places);
+    let shots = d.shots();
+    wait("three more looks", || d.shots() >= shots + 3);
+    assert_eq!((d.count("reading"), d.count("clear"), hides.load(Ordering::SeqCst)), (1, 0, 0));
+    // Read anew at the player's wish: once, without them, and the same is read.
+    d.ask("runeshape-scan-reread", json!({}));
+    wait("it read again", || d.count("reading") == 2);
+    let again = d.said.lock().unwrap().iter().filter(|(_, d)| d["type"] == "reading").nth(1).unwrap().1["reading"]["data"].clone();
+    assert_eq!((again, hides.load(Ordering::SeqCst)), (first, 1));
+}

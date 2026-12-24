@@ -6,6 +6,6 @@ const list = () => (window as { wokeNative?: string[] }).wokeNative
 export function inNativeApp (): boolean {
   return list() != null
 }
-export function drawnNatively (part: 'big-hit' | 'tree-marks'): boolean {
+export function drawnNatively (part: 'big-hit' | 'notices' | 'tree-marks'): boolean {
   return list()?.includes(part) ?? false
 }

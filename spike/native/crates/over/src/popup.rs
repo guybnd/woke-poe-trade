@@ -2,7 +2,7 @@
 //! here it is shown for a moment. With the overlay open it can be dragged.
 use crate::look::*;
 use crate::{Over, OverEvent, Sources};
-use gpui::{Animation, AnyElement, Bounds, Context, CursorStyle, DispatchPhase, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Task, canvas, div, ease_in_out, prelude::*, px, relative};
+use gpui::{Animation, AnimationExt as _, AnyElement, Bounds, Context, CursorStyle, DispatchPhase, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Task, canvas, div, ease_in_out, prelude::*, px, relative};
 use serde_json::{Value, json};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -65,7 +65,7 @@ impl Popup {
         w["hitPos"] = json!({ "x": x, "y": y });
     }
 
-    pub fn draw(&self, s: &Sources, cx: &mut Context<Over>) -> Option<AnyElement> {
+    pub fn draw(&self, s: &Sources, places: &Places, cx: &mut Context<Over>) -> Option<AnyElement> {
         let h = self.hit.as_ref()?;
         let at = { let set = s.settings.borrow(); let p = &set.widget(KIND)["hitPos"]; Some((p["x"].as_f64()? as f32, p["y"].as_f64()? as f32)).filter(|_| p.is_object()) };
         let (x, y) = at.unwrap_or((0.5, 0.24));
@@ -81,6 +81,7 @@ impl Popup {
                 .child(div().text_size(px(12.)).line_height(px(16.)).text_color(DIM).child(format!("Deck {} · session {}", h.deck, h.result))))
             .child(div().flex_none().num(LG).semibold().text_color(UP).child(h.worth.clone()))
             .child(canvas(move |b, _, _| seen.set((b, seen.get().1)), |_, _, _, _| ()).absolute().inset_0())
+            .child(places.note())
             .when(self.open, |d| d.occlude().cursor(CursorStyle::OpenHand).on_mouse_down(MouseButton::Left, cx.listener(|o: &mut Over, e: &MouseDownEvent, _, cx| {
                 let it = o.popup.seen.get().0;
                 o.popup.held = Some(gpui::point(e.position.x - it.center().x, e.position.y - it.top()));

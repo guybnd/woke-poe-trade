@@ -3,6 +3,7 @@
 //! it's dragged. Ported from main/src/woke/tree-overlay.ts.
 use crate::fit::{self, Drag, Kind, Points, Shot, Tone};
 use crate::later::Later;
+use crate::marks::Marks;
 use crate::{Emit, Game, Input, Key};
 use crate::image::Rect;
 use serde_json::{Value, json};
@@ -32,20 +33,20 @@ struct State {
 struct Told { topic: &'static str, emit: Emit, state: Mutex<State> }
 impl Told { fn say(&self, data: Value) { (self.emit)("MAIN->CLIENT::woke-event", json!({ "topic": self.topic, "data": data })) } }
 
-pub struct Tree { game: Arc<dyn Game>, kind: Kind, tone: Tone, told: Arc<Told>, settle: Later, listening: AtomicBool }
+pub struct Tree { game: Arc<dyn Game>, kind: Kind, tone: Tone, told: Arc<Told>, settle: Later, listening: AtomicBool, marks: Arc<Marks> }
 
 fn floats(v: &Value) -> Vec<f32> { v.as_array().map(|a| a.iter().map(|n| n.as_f64().unwrap_or(f64::NAN) as f32).collect()).unwrap_or_default() }
 pub fn runs(v: &Value) -> Vec<Vec<f32>> { v.as_array().map(|a| a.iter().map(floats).collect()).unwrap_or_default() }
 pub fn points(v: &Value) -> Points { Points { x: floats(&v["x"]), y: floats(&v["y"]), r: floats(&v["r"]) } }
 
 impl Tree {
-    pub fn passive(game: Arc<dyn Game>, emit: Emit) -> Tree { Tree::new(game, emit, "tree-overlay", fit::passive(), Tone::Gold) }
-    pub fn atlas(game: Arc<dyn Game>, emit: Emit) -> Tree { Tree::new(game, emit, "atlas-overlay", fit::atlas(), Tone::Blue) }
-    fn new(game: Arc<dyn Game>, emit: Emit, topic: &'static str, kind: Kind, tone: Tone) -> Tree {
+    pub fn passive(game: Arc<dyn Game>, emit: Emit, marks: Arc<Marks>) -> Tree { Tree::new(game, emit, marks, "tree-overlay", fit::passive(), Tone::Gold) }
+    pub fn atlas(game: Arc<dyn Game>, emit: Emit, marks: Arc<Marks>) -> Tree { Tree::new(game, emit, marks, "atlas-overlay", fit::atlas(), Tone::Blue) }
+    fn new(game: Arc<dyn Game>, emit: Emit, marks: Arc<Marks>, topic: &'static str, kind: Kind, tone: Tone) -> Tree {
         let told = Arc::new(Told { topic, emit, state: Mutex::default() });
         let late = told.clone();
         let settle = Later::new(move || { let s = late.state.lock().unwrap(); if s.watching { late.say(json!({ "kind": "settle" })) } });
-        Tree { game, kind, tone, told, settle, listening: AtomicBool::new(false) }
+        Tree { game, kind, tone, told, settle, listening: AtomicBool::new(false), marks }
     }
 
     pub fn set_points(&self, args: &Value) {
@@ -64,10 +65,11 @@ impl Tree {
             (p, s.extra.clone(), s.zoom.filter(|_| args["fresh"] != true))
         };
         let Some(b) = self.game.bounds() else { return Ok(json!({ "ok": false, "reason": "no-game" })) };
-        // Our own drawing on the tree goes first, if the page says it was up.
-        if let Some(ms) = args["after"].as_u64() { std::thread::sleep(Duration::from_millis(ms.min(200))) }
         let from = Instant::now();
+        // Our own drawing on the tree leaves the screen first. If it doesn't, the lines it covers read as they can.
+        let hidden = self.marks.hide();
         let img = self.game.shot(Rect { x: 0, y: 0, w: b.w, h: b.h })?;
+        drop(hidden);
         let taken = from.elapsed();
         let shot = Shot { px: &img.data, w: img.w, h: img.h };
         let ms = |d: Duration| crate::image::round(d.as_secs_f64() * 1e3);

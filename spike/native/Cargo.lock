@@ -7323,6 +7323,7 @@ dependencies = [
  "woke-core",
  "woke-dock",
  "woke-filter-ui",
+ "woke-live",
  "woke-loot",
  "woke-net",
  "woke-over",
@@ -7415,6 +7416,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-live"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "woke-core",
+ "woke-loot",
+ "woke-net",
+ "woke-pages",
+ "woke-price",
+]
+
+[[package]]
 name = "woke-look"
 version = "0.0.0"
 dependencies = [
@@ -7468,6 +7483,7 @@ name = "woke-over"
 version = "0.0.0"
 dependencies = [
  "brotli-decompressor",
+ "futures",
  "gpui",
  "gpui_platform",
  "gpui_renderer_wgpu",
@@ -7475,6 +7491,7 @@ dependencies = [
  "serde",
  "serde_json",
  "woke-net",
+ "woke-screen",
  "woke-settings",
  "woke-ui",
 ]

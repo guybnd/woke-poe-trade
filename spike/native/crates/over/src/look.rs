@@ -1,5 +1,7 @@
 //! What every mark is drawn with: today's panel, prices with their coin.
-use gpui::{Div, Pixels, Rgba, div, prelude::*, px};
+use gpui::{Bounds, Canvas, Div, Pixels, Rgba, canvas, div, point, prelude::*, px, size};
+use std::cell::RefCell;
+use std::rc::Rc;
 use woke_net::prices::units::{Rates, group_amount};
 use woke_ui::theme::*;
 use woke_ui::widgets::picture;
@@ -45,4 +47,18 @@ pub fn signed(rates: &Rates, n: f64, size: Pixels, poe2: bool) -> Div {
 /// Fontin's small caps have no bold: Chromium thickens the plain letters, here they're drawn twice.
 pub fn heavy(text: &'static str) -> Div {
     div().relative().label(MD).child(text).child(div().absolute().top_0().left(px(0.45)).child(text))
+}
+
+/// Where the marks are drawn this time, with their shadows.
+#[derive(Clone, Default)]
+pub struct Places(pub Rc<RefCell<Vec<Bounds<Pixels>>>>);
+/// What a panel's shadow darkens around it: sides and top, foot.
+const SHADOW: (f32, f32) = (30., 40.);
+impl Places {
+    /// Goes in a mark as its child: notes where that ends up.
+    pub fn note(&self) -> Canvas<()> { self.note_with(SHADOW.0, SHADOW.1) }
+    pub fn note_with(&self, side: f32, foot: f32) -> Canvas<()> {
+        let to = self.0.clone();
+        canvas(move |b, _, _| to.borrow_mut().push(Bounds { origin: b.origin - point(px(side), px(side)), size: b.size + size(px(2. * side), px(side + foot)) }), |_, _, _, _| {}).absolute().top_0().left_0().size_full()
+    }
 }

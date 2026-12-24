@@ -21,7 +21,7 @@ use woke_setup::{Ask, Setup};
 use woke_web::{Browser, Event, Mouth, Options, Own, Place, page};
 
 /// Drawn natively, so never on a page.
-pub const NATIVE: [&str; 5] = ["menu", "price-check", "woke-loot-filter", "big-hit", "tree-marks"];
+pub const NATIVE: [&str; 6] = ["menu", "price-check", "woke-loot-filter", "big-hit", "tree-marks", "notices"];
 /// The scans whose results are drawn over the game here.
 const DRAWN: [&str; 3] = ["essence-scan", "tree-overlay", "atlas-overlay"];
 const SETUP: (i32, i32) = (820, 600);
@@ -60,6 +60,8 @@ pub struct Host {
     mouths: Arc<Mouths>,
     tell: UnboundedSender<Word>,
     playing: Mutex<Playing>,
+    /// Where the marks of a scan are over the game: the same for each game played.
+    pub marks: Arc<woke_screen::marks::Marks>,
     /// The setup window, while it's open.
     window: Mutex<Option<Browser>>,
     ui: ThreadId,
@@ -166,7 +168,7 @@ impl Host {
         let open = mouths.clone();
         crate::faults::heard_by(move |words| open.say(&words));
         if bring_over { today(&setup, &tell) }
-        let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::default(), window: Mutex::default(), ui });
+        let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::default(), marks: Arc::default(), window: Mutex::default(), ui });
         let _ = own.set(Arc::downgrade(&host));
         host
     }
@@ -191,7 +193,7 @@ impl Host {
             Sight::new(Arc::new(move |name: &str, payload: Value| {
                 if payload["topic"].as_str().is_some_and(|t| DRAWN.contains(&t)) { let _ = tell.unbounded_send(Word::Scan(payload.clone())); }
                 mouths.say(&woke_pages::event(name, payload))
-            }), web)
+            }), web, self.marks.clone())
         };
         *lock(&self.playing) = Playing { poe2: game == Game::Poe2, client, desk: None, sight: Some(sight) };
         let setup = self.setup.clone();
@@ -218,7 +220,7 @@ impl Host {
     pub fn sight(&self) -> Option<Arc<Sight>> { lock(&self.playing).sight.clone() }
     /// What the page would be told, for a native window. It may take long.
     pub fn ask(&self, op: &str, args: &Value) -> Option<Result<String, String>> {
-        self.sight().and_then(|s| s.answer_text(op, args)).or_else(|| self.desk().background.answer_text(op, args))
+        Some(self.desk().pages.answer(op, args))
     }
 
     fn desk(&self) -> Arc<Desk> {

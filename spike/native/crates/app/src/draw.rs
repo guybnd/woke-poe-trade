@@ -12,6 +12,7 @@ pub fn run(args: &[String]) {
     let full = size(px(woke_panel::WIDTH), px(args[3].parse().unwrap_or(1000.)));
     gpui_platform::application().run(move |cx| {
         crate::overlay::start(false, cx);
+        woke_panel::item_tip::set_data_root(crate::paths::data());
         let books = Books::read(game).expect("data");
         books.read_tiers().expect("tiers");
         let text = std::fs::read_to_string(&file).expect("item file").replace("\r\n", "\n");

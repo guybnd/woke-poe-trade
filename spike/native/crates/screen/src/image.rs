@@ -17,6 +17,7 @@ impl Pixels {
     /// # Safety
     /// It stays where it is, and nobody writes to it, until this is dropped.
     pub unsafe fn held(v: &[u8]) -> Pixels { Pixels { from: std::ptr::NonNull::from(v).cast(), len: v.len(), _own: vec![] } }
+    fn own(self) -> Vec<u8> { if self._own.len() == self.len { self._own } else { self.to_vec() } }
 }
 impl std::ops::Deref for Pixels {
     type Target = [u8];
@@ -46,6 +47,16 @@ impl Image {
     pub fn row(&self, y: i32) -> &[[u8; 4]] {
         let n = self.w as usize * 4;
         self.data[y as usize * n..][..n].as_chunks::<4>().0
+    }
+    /// Another picture's pixels over a part of this one, from (x, y) in it; black without one.
+    pub fn fill(&mut self, r: Rect, from: Option<(&Image, i32, i32)>) {
+        let mut data = std::mem::replace(&mut self.data, Vec::new().into()).own();
+        let (w, wide) = (self.w as usize * 4, r.w as usize * 4);
+        for i in 0..r.h {
+            let to = &mut data[(r.y + i) as usize * w + r.x as usize * 4..][..wide];
+            match from { Some((img, x, y)) => to.copy_from_slice(img.row(y + i)[x as usize..(x + r.w) as usize].as_flattened()), None => to.fill(0) }
+        }
+        self.data = data.into();
     }
     pub fn crop(&self, r: Rect) -> Image {
         let mut data = Vec::with_capacity((r.w * r.h * 4) as usize);
