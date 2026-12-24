@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+woke-made-up = { path = "../made-up" }
 woke-prefs-lock = { path = "../prefs-lock" }
 woke-settings = { path = "../settings" }
 serde = { workspace = true }

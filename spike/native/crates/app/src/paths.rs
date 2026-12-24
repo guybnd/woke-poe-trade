@@ -11,6 +11,7 @@ fn beside(var: &str, dir: &str) -> PathBuf {
 pub fn data() -> PathBuf { beside("WOKE_NATIVE_DATA", "public") }
 /// What this app keeps, in a folder of its own.
 pub fn kept() -> PathBuf {
+    if let Some(pc) = woke_made_up::pc() { return pc.data.clone() }
     std::env::var_os("WOKE_NATIVE_KEPT").or_else(|| std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("woke-native-spike").into())).map(PathBuf::from).unwrap_or_else(std::env::temp_dir)
 }
 /// Today's page, built, for the tools that aren't native.

@@ -224,6 +224,7 @@ impl Background {
     /// when no page has sent one.
     pub fn follow_log(&self, path: Option<&str>) {
         if !self.left.load(SeqCst) {
+            let path = path.filter(|p| woke_made_up::may(std::path::Path::new(p)));
             self.log.follow(path_for_game(path, self.game));
             // Should another have been started just now.
             if self.left.load(SeqCst) {

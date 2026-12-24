@@ -67,7 +67,7 @@ impl Pob {
 
     /// A build's file as it is, for who reads it here. `dir`: the player's own folder, "" for PoB's.
     pub fn xml(&self, dir: &str, rel: &str) -> Result<String, String> {
-        let root = disk::resolve(&Some(text::trim(dir)).filter(|d| !d.is_empty()).map_or_else(|| self.own_dir(false), PathBuf::from), "");
+        let root = disk::resolve(&Some(text::trim(dir)).filter(|d| !d.is_empty() && woke_made_up::may(Path::new(d))).map_or_else(|| self.own_dir(false), PathBuf::from), "");
         let full = folder::build(&root, Some(rel))?;
         disk::text(&full).map_err(|e| disk::said(&e, "open", &full))
     }
@@ -79,7 +79,7 @@ impl Pob {
 
     fn run(&self, op: &str, args: &Value) -> Result<Option<Value>, String> {
         let word = |k: &str| args[k].as_str();
-        let set = word("dir").map(text::trim).filter(|d| !d.is_empty());
+        let set = word("dir").map(text::trim).filter(|d| !d.is_empty() && woke_made_up::may(Path::new(d)));
         let dir = || set.map(PathBuf::from).unwrap_or_else(|| self.own_dir(op == "pob-list"));
         let root = || disk::resolve(&dir(), "");
         let build = || { let root = root(); folder::build(&root, word("relPath")).map(|full| (root, full)) };
@@ -133,7 +133,7 @@ impl Pob {
             }
             "pob-live-save" => self.live(&root(), is_build(word("xml"))?, word("name").unwrap_or("")).and_then(went),
             "pob-timeless" => {
-                let exe = word("pobExe").map(|p| launch::unquoted(text::trim(p))).filter(|p| !p.is_empty());
+                let exe = word("pobExe").map(|p| launch::unquoted(text::trim(p))).filter(|p| !p.is_empty() && woke_made_up::may(Path::new(p)));
                 let beside = exe.and_then(|e| Path::new(e).parent()).map(Path::to_path_buf);
                 let dirs: Vec<PathBuf> = beside.into_iter().chain(self.desk.programs().first().map(|p| p.join(launch::POE1.app))).collect();
                 Ok(Some(self.timeless.answer(&dirs, args)))

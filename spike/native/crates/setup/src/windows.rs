@@ -28,6 +28,7 @@ pub fn pick(ask: &Ask, owner: Option<isize>) -> Option<PathBuf> {
     })
     .join()
     .ok()?
+    .filter(|p| woke_made_up::may(p))
 }
 
 unsafe fn show(ask: &Ask, owner: Option<isize>) -> Result<PathBuf> {
@@ -84,10 +85,12 @@ fn known(id: &GUID) -> Option<PathBuf> {
 
 /// Documents (wherever the player moved them) and the user's own folder.
 pub fn places() -> Places {
+    if let Some(pc) = woke_made_up::pc() { return Places { documents: pc.documents.clone(), home: pc.home.clone() } }
     Places { documents: known(&FOLDERID_Documents).unwrap_or_default(), home: known(&FOLDERID_Profile).unwrap_or_default() }
 }
 
 /// Where today's app keeps its settings, whether or not they are there.
 pub fn todays_folder() -> Option<PathBuf> {
+    if let Some(pc) = woke_made_up::pc() { return Some(crate::desk::todays_folder(&pc.roaming)) }
     known(&FOLDERID_RoamingAppData).map(|d| crate::desk::todays_folder(&d))
 }

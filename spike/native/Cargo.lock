@@ -7327,6 +7327,7 @@ dependencies = [
  "woke-install",
  "woke-live",
  "woke-loot",
+ "woke-made-up",
  "woke-net",
  "woke-over",
  "woke-pages",
@@ -7354,6 +7355,7 @@ dependencies = [
  "serde_json",
  "windows-sys 0.61.2",
  "woke-core",
+ "woke-made-up",
  "woke-net",
  "woke-prefs-lock",
 ]
@@ -7429,6 +7431,7 @@ dependencies = [
  "serde_json",
  "woke-core",
  "woke-loot",
+ "woke-made-up",
  "woke-net",
  "woke-panel",
  "woke-pob",
@@ -7444,6 +7447,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "windows 0.62.2",
+ "woke-made-up",
 ]
 
 [[package]]
@@ -7494,6 +7498,13 @@ dependencies = [
  "serde",
  "serde_json",
  "woke-net",
+]
+
+[[package]]
+name = "woke-made-up"
+version = "0.0.0"
+dependencies = [
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -7573,6 +7584,7 @@ dependencies = [
  "serde",
  "serde_json",
  "windows-sys 0.61.2",
+ "woke-made-up",
  "woke-net",
 ]
 
@@ -7621,6 +7633,7 @@ dependencies = [
  "windows 0.62.2",
  "woke-choices",
  "woke-loot",
+ "woke-made-up",
  "woke-pages",
  "woke-prefs-lock",
  "woke-settings",

@@ -18,10 +18,15 @@ name = "woke-pack"
 path = "src/bin/pack.rs"
 
 [dependencies]
+woke-made-up = { path = "../made-up" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { version = "0.11", default-features = false }
 flate2 = "1"
+
+[features]
+# As in crates/app: a starter that only takes the test app.
+test-build = ["woke-made-up/on"]
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [

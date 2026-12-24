@@ -331,6 +331,7 @@ impl Setup {
     }
     fn read_game_config_at(&self, path: Option<&str>) {
         let game = self.game();
+        let path = path.filter(|p| woke_made_up::may(Path::new(p)));
         self.game_config.read(game::path_for(path, game), &self.desk.places(), game);
     }
     /// The game's window appeared.

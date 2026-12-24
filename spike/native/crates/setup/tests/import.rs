@@ -148,6 +148,24 @@ fn everything_comes_over_and_nothing_changes_there() {
     assert_eq!(a.bring_over(&from.0).unwrap_err(), "The settings are already in use. Start the app again first.");
 }
 
+/// The settings on the test build's made-up PC (crates/made-up) come over for both games.
+#[test]
+fn the_test_builds_made_up_settings() {
+    let (from, kept, pc) = (Folder::new("made-up"), Folder::new("made-up-kept"), Path::new(env!("CARGO_MANIFEST_DIR")).join("../made-up/pc"));
+    for (to, name) in [("apt-data/config.json", "config.json"), ("apt-data/woke-app.json", "woke-app.json"), ("woke-docs/loot-filter/history.json", "history.json"), ("woke-docs/loot-filter-poe2/history.json", "history.json")] {
+        from.put(to, std::fs::read(pc.join(name)).unwrap());
+    }
+    let a = app(&kept);
+    assert_eq!(a.bring_over(&from.0).unwrap().left, Vec::<String>::new());
+    assert!(!a.wants_setup(false));
+    let of = |g: &str| kept.json(&format!("loot/{g}/settings.json"));
+    assert_eq!((&of("poe1")["profiles"][0]["name"], &of("poe1")["neversink"]["level"]), (&json!("Made up 1"), &json!(5)));
+    assert_eq!((&of("poe2")["profiles"][0]["name"], &of("poe2")["neversink"]["level"]), (&json!("Made up 2"), &json!(3)));
+    // Nothing in them leads anywhere.
+    let text = kept.text("apt-data/config.json").unwrap();
+    assert!(!text.contains(":\\\\") && a.settings()["gameConfig"].is_null() && a.settings()["clientLog"].is_null());
+}
+
 #[test]
 fn the_loot_filter_of_each_game() {
     let (from, _) = player("filter");

@@ -125,12 +125,12 @@ impl Disk {
     /// settings comes first; neither is ever made here.
     pub fn for_game(kept: &Path, game: Game, home: PathBuf) -> Disk {
         let disk = Disk::new(kept, game);
-        let named = disk.read("settings.json")["folder"].as_str().map(str::trim).filter(|f| !f.is_empty()).map(PathBuf::from);
+        let named = disk.read("settings.json")["folder"].as_str().map(str::trim).filter(|f| !f.is_empty()).map(PathBuf::from).filter(|f| woke_made_up::may(f));
         Disk { games: Some(Games { filters: named.unwrap_or_else(|| home.clone()), home }), ..disk }
     }
     /// The same, with filters in another folder, or where the game has them.
     pub fn in_folder(&self, named: Option<&str>) -> Disk {
-        let games = self.games.as_ref().map(|g| Games { home: g.home.clone(), filters: named.map(str::trim).filter(|f| !f.is_empty()).map_or_else(|| g.home.clone(), PathBuf::from) });
+        let games = self.games.as_ref().map(|g| Games { home: g.home.clone(), filters: named.map(str::trim).filter(|f| !f.is_empty() && woke_made_up::may(Path::new(f))).map_or_else(|| g.home.clone(), PathBuf::from) });
         Disk { games, ..self.clone() }
     }
     pub fn home(&self) -> Option<PathBuf> { Some(self.games.as_ref()?.home.clone()) }

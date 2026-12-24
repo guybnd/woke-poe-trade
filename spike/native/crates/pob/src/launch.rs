@@ -55,7 +55,7 @@ pub fn exe_of(command: &str) -> Option<&str> {
 pub fn find(desk: &dyn Desk, f: &Flavour, set: Option<&str>) -> Option<PathBuf> {
     if let Some(set) = set {
         let exe = PathBuf::from(unquoted(set));
-        return exe.is_file().then_some(exe);
+        return (woke_made_up::may(&exe) && exe.is_file()).then_some(exe);
     }
     let known = desk.command(f.scheme).and_then(|c| exe_of(&c).map(PathBuf::from)).filter(|e| e.is_file());
     known.or_else(|| desk.programs().into_iter().map(|p| p.join(f.app).join(f.exe)).find(|e| e.is_file()))
@@ -129,6 +129,7 @@ mod win {
 
     impl Desk for Windows {
         fn documents(&self) -> PathBuf {
+            if let Some(pc) = woke_made_up::pc() { return pc.documents.clone() }
             unsafe {
                 let mut p = null_mut();
                 let ok = SHGetKnownFolderPath(&FOLDERID_Documents, 0, null_mut(), &mut p) == 0 && !p.is_null();
@@ -137,8 +138,12 @@ mod win {
                 out.map(PathBuf::from).unwrap_or_else(|| PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default()).join("Documents"))
             }
         }
-        fn programs(&self) -> Vec<PathBuf> { ["APPDATA", "ProgramFiles(x86)", "ProgramFiles"].iter().filter_map(std::env::var_os).map(PathBuf::from).collect() }
+        fn programs(&self) -> Vec<PathBuf> {
+            if let Some(pc) = woke_made_up::pc() { return vec![pc.roaming.clone(), pc.programs.clone()] }
+            ["APPDATA", "ProgramFiles(x86)", "ProgramFiles"].iter().filter_map(std::env::var_os).map(PathBuf::from).collect()
+        }
         fn command(&self, scheme: &str) -> Option<String> {
+            if woke_made_up::TEST { return None }
             [(HKEY_CURRENT_USER, format!("Software\\Classes\\{scheme}\\shell\\Open\\command")), (HKEY_CLASSES_ROOT, format!("{scheme}\\shell\\Open\\command"))].into_iter().find_map(|(root, key)| {
                 let key = wide(key);
                 let mut buf = vec![0u16; 2048];
