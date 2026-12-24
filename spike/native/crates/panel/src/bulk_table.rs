@@ -103,6 +103,8 @@ pub struct BulkTable {
     boxes: HashMap<String, (Entity<Field>, Subscription)>,
     /// What a Whisper did, for a moment, in the Seller heading.
     note: Option<SharedString>,
+    /// The last whisper's text, until it is known not to have gone out.
+    whispered: String,
     /// Bumped by each search, so an older one's answer is dropped.
     run: u32,
     /// "Trade" can open in the app too.
@@ -119,7 +121,7 @@ impl BulkTable {
     pub fn new(about: About, ask: Ask, by_account: bool, cx: &mut Context<Self>) -> Self {
         let mut table = BulkTable {
             side: Side::all(about.poe2())[0], about, ask, by_account, asked: vec![], sides: HashMap::new(), picked: false, searched: false, error: None,
-            retry_at: None, no_answer: false, slow: Slow::new(), again: AskAgain::default(), shown: Shown::default(), typed: HashMap::new(), boxes: HashMap::new(), note: None, run: 0, builtin: false, save: None, who: ("Online".into(), false),
+            whispered: String::new(), retry_at: None, no_answer: false, slow: Slow::new(), again: AskAgain::default(), shown: Shown::default(), typed: HashMap::new(), boxes: HashMap::new(), note: None, run: 0, builtin: false, save: None, who: ("Online".into(), false),
         };
         table.search(cx);
         table
@@ -304,9 +306,21 @@ impl BulkTable {
     pub fn whisper(&mut self, i: usize, cx: &mut Context<Self>) {
         let Some(o) = self.shown.offers.get(i) else { return };
         let (Some(text), name) = (self.text_for(o), o.ign.clone()) else { return };
+        self.whispered.clone_from(&text);
         cx.emit(BulkEvent::Whisper { text });
         self.say(format!("Whispered {name}"), cx);
     }
+    /// A line never went out: "Whispered" isn't true of it.
+    pub fn line_lost(&mut self, text: &str, cx: &mut Context<Self>) {
+        if self.whispered.is_empty() || self.whispered != text { return }
+        self.whispered.clear();
+        self.note = None;
+        cx.notify();
+    }
+    #[cfg(test)]
+    pub(crate) fn has_offers(&self) -> bool { !self.shown.offers.is_empty() }
+    #[cfg(test)]
+    pub(crate) fn said(&self) -> (Option<&str>, &str) { (self.note.as_deref(), &self.whispered) }
     fn say(&mut self, note: String, cx: &mut Context<Self>) {
         let note: SharedString = note.into();
         self.note = Some(note.clone());

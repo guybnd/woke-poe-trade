@@ -199,7 +199,8 @@ fn top_tiers(mods: &[(&str, f64)], poe2: bool) -> Group {
     })).collect()
 }
 
-/// How many of a base's uniques are listed.
+/// How many of a base's uniques are listed, and of a gem's levels.
+const UNIQUES: usize = 12;
 const MOST: usize = 8;
 fn on_base(data: &GameData, tips: &Tips, name: &str, asked: Option<&Asked>) -> Group {
     const RARITY: [&str; 6] = ["chase", "very rare", "very rare", "rare", "uncommon", "common"];
@@ -217,15 +218,15 @@ fn on_base(data: &GameData, tips: &Tips, name: &str, asked: Option<&Asked>) -> G
     if all.is_empty() { return vec![] }
     all.sort_by(|a, b| a.off.is_some().cmp(&b.off.is_some()).then(b.chaos.unwrap_or(-1.).total_cmp(&a.chaos.unwrap_or(-1.))));
     let mut out = vec![words("Uniques that drop on this base", FAINT)];
-    let marked = all.iter().take(MOST).any(|u| u.off.is_some());
-    for u in all.iter().take(MOST) {
+    let marked = all.iter().take(UNIQUES).any(|u| u.off.is_some());
+    for u in all.iter().take(UNIQUES) {
         let mut line = words(&u.name, UNIQUE);
         if let Some(off) = &u.off { line.push((format!("  {off}"), WARN)) }
         if let (Some(a), Some(c)) = (asked, u.chaos) { line.push((format!("  {}", a.rates.price(c)), FG)) }
         if !u.word.is_empty() { line.push((format!("  {}", u.word), if u.word == "chase" { GOLD_HI } else { DIM })) }
         out.push(line);
     }
-    if all.len() > MOST { out.push(words(format!("and {} more", all.len() - MOST), FAINT)) }
+    if all.len() > UNIQUES { out.push(words(format!("and {} more", all.len() - UNIQUES), FAINT)) }
     if marked { out.push(words("Marked ones never drop at random, so a Chance Orb can't make them.", FAINT)) }
     out
 }

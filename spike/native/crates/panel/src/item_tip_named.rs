@@ -27,11 +27,25 @@ struct Needs { s: Option<f64>, d: Option<f64>, i: Option<f64> }
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Level { r: Option<f64>, a: Needs, c: Option<String>, x: Vec<String> }
+/// A line that quality adds: `v` is for 1000 quality.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct PerQuality { t: String, v: Vec<f64> }
+impl PerQuality {
+    fn at(&self, quality: u32) -> String {
+        let n = self.v.first().unwrap_or(&0.) * quality as f64 / 1000.;
+        let text = self.t.replacen('#', &n.abs().floor().to_string(), 1);
+        if n < 0. { text.replacen(" increased ", " reduced ", 1).replacen(" more ", " less ", 1) } else { text }
+    }
+}
+/// A copy of a gem as poe.ninja lists it ("20/20c"), and what a click on it does.
+#[derive(Clone)]
+pub(crate) struct Version { pub key: String, pub note: &'static str }
 /// A gem of tips/gems.json: `t` its tags, `d` its text, `cm` its cost
 /// multiplier, `ct` its cast time in ms, `st` the lines every level has.
 #[derive(Default, Deserialize)]
 #[serde(default)]
-struct Gem { c: String, t: Vec<String>, d: Option<String>, cm: Option<f64>, ct: Option<f64>, st: Vec<String>, lv: BTreeMap<u32, Level> }
+struct Gem { c: String, t: Vec<String>, d: Option<String>, cm: Option<f64>, ct: Option<f64>, st: Vec<String>, q: Vec<PerQuality>, lv: BTreeMap<u32, Level> }
 /// Where the campaign gives it: act, quest, who sells it, "q" or "v" for quest or vendor.
 #[derive(Deserialize)]
 struct Source { s: Vec<(u32, String, Option<String>, String, serde_json::Value)> }
@@ -179,19 +193,22 @@ fn source(name: &str, table: &HashMap<String, Source>) -> Option<String> {
     name.strip_prefix("Vaal ").filter(|b| table.contains_key(*b)).map(|b| format!("Vaal Orb on a {b}"))
 }
 
-/// A PoE 1 gem at level 1, as the game's tooltip groups it, then its versions and where to get it.
-fn sections(name: &str, look: &Look, prices: Option<&Prices>) -> Option<Vec<Vec<Vec<Span>>>> {
+/// A PoE 1 gem at level 1, or as `of` is, as the game's tooltip groups it, then its versions and where to get it.
+fn sections(name: &str, look: &Look, of: Option<&Version>, prices: Option<&Prices>) -> Option<Vec<Vec<Vec<Span>>>> {
     let texts = TEXTS.get()?;
     let g = texts.gems.get(name)?;
-    let row = g.lv.get(&1)?;
+    let (level, quality, corrupted) = of.map_or((1, 0, false), |v| version(&v.key));
+    // Above what the data holds (a corrupted 23): the highest it has.
+    let row = g.lv.range(..=level).next_back().or(g.lv.iter().next())?.1;
     let kw = keywords(false);
     let words = |t: &str, color: Rgba| kw.spans(t, LINE_FACE, color);
     let pair = |label: &str, value: String| [words(&format!("{label}: "), look.label), vec![span(value, LINE_FACE, look.value)]].concat();
 
-    let mut figures = vec![pair("Level", "1".into())];
+    let mut figures = vec![pair("Level", level.to_string())];
     if let Some(m) = g.cm { figures.push(pair("Cost & Reservation Multiplier", format!("{m}%"))) }
     if let Some(c) = &row.c { figures.push(pair("Cost", c.clone())) }
     if let Some(ms) = g.ct.filter(|_| !g.t.iter().any(|t| t == "Attack")) { figures.push(pair("Cast Time", format!("{:.2} sec", ms / 1000.))) }
+    if quality > 0 { figures.push(pair("Quality", format!("+{quality}%"))) }
     let needs: Vec<String> = row.r.filter(|r| *r > 0.).map(|r| format!("Level {r}")).into_iter()
         .chain([(row.a.s, "Str"), (row.a.d, "Dex"), (row.a.i, "Int")].into_iter().filter_map(|(n, w)| Some(format!("{} {w}", n.filter(|n| *n > 0.)?)))).collect();
     let mut sections: Vec<Vec<Vec<Span>>> = vec![
@@ -199,20 +216,23 @@ fn sections(name: &str, look: &Look, prices: Option<&Prices>) -> Option<Vec<Vec<
         figures,
         if needs.is_empty() { vec![] } else { vec![[words("Requires ", look.label), vec![span(needs.join(", "), LINE_FACE, look.value)]].concat()] },
         g.d.iter().map(|d| words(d, GEM)).collect(),
-        g.st.iter().chain(&row.x).map(|l| words(l, MAGIC)).collect(),
+        g.st.iter().chain(&row.x).cloned().chain(g.q.iter().filter(|_| quality > 0).map(|q| q.at(quality))).map(|l| words(&l, MAGIC)).collect(),
+        if corrupted { vec![words("Corrupted", MOD_CORRUPTED)] } else { vec![] },
     ];
     if let Some(p) = prices {
         sections.push(versions(p).into_iter().map(|l| l.into_iter().map(|(t, price)| span(t, LINE_FACE, if price { look.value } else { look.label })).collect()).collect());
     }
     sections.extend(source(name, &texts.sources).map(|t| vec![words(&t, DIM)]));
+    sections.extend(of.map(|v| vec![words(v.note, DIM)]));
     sections.retain(|s| !s.is_empty());
     Some(sections)
 }
 
 /// The gem's tooltip. None: the data has no text for it, or isn't read yet.
-pub(crate) fn gem_by_name(name: &str, poe2: bool, shop: Option<&Shop>, window: &mut Window, cx: &mut App) -> Option<AnyView> {
+pub(crate) fn gem_by_name(name: &str, poe2: bool, of: Option<&Version>, shop: Option<&Shop>, window: &mut Window, cx: &mut App) -> Option<AnyView> {
     if !is_read(poe2) { return None }
-    let prices = shop.and_then(|s| Prices::read(s, name, poe2));
+    let mut prices = shop.and_then(|s| Prices::read(s, name, poe2));
+    if let (Some(p), Some(of)) = (&mut prices, of) { (p.row, p.held) = (p.versions.iter().find(|r| r.variant.as_ref() == Some(&of.key)).cloned(), None) }
     if poe2 {
         let mut view = gem::GemView::read(&serde_json::json!({ "frameType": 4, "typeLine": name }), window)?;
         view.sell(prices.and_then(|p| Strip::of(p, true)));
@@ -220,7 +240,7 @@ pub(crate) fn gem_by_name(name: &str, poe2: bool, shop: Option<&Shop>, window: &
     }
     let edge = match TEXTS.get()?.gems.get(name)?.c.as_str() { "r" => 0xea6f5f, "g" => 0x72cf64, "b" => 0x7fa8f2, _ => 0xe6e2d8 };
     let look = Look { frame: "gem", name: c(edge), edge, ..Look::new(false, "NORMAL") };
-    let sections = sections(name, &look, prices.as_ref())?;
+    let sections = sections(name, &look, of, prices.as_ref())?;
     let blocks: Vec<Block> = sections.iter()
         .map(|s| Block::Lines(s.iter().map(|l| Rc::new(lay(l, LINE_FACE, MAX - 2. - 28., false, window))).collect())).collect();
     let head = Head::read(&TipItem { name: name.to_owned(), ..TipItem::default() }, &look, window);
@@ -305,7 +325,7 @@ mod tests {
         crate::item_tip::set_data_root(public());
         read(false);
         let look = Look::new(false, "NORMAL");
-        sections(name, &look, prices).unwrap().iter().flatten().map(|l| l.iter().map(|s| s.text.as_str()).collect()).collect()
+        sections(name, &look, None, prices).unwrap().iter().flatten().map(|l| l.iter().map(|s| s.text.as_str()).collect()).collect()
     }
 
     #[test]
@@ -318,6 +338,23 @@ mod tests {
         // An aura has no cost, but attributes to meet.
         let aura = text("Determination", None);
         assert!(aura.contains(&"Requires Level 24, 58 Str".into()), "{aura:?}");
+    }
+
+    #[test]
+    fn a_listed_version_reads_as_todays() {
+        crate::item_tip::set_data_root(public());
+        read(false);
+        let of = |key: &str| {
+            let v = Version { key: key.into(), note: "Click to search this version (1 trade search)" };
+            sections("Fireball", &Look::new(false, "NORMAL"), Some(&v), None).unwrap().iter().flatten().map(|l| l.iter().map(|s| s.text.as_str()).collect::<String>()).collect::<Vec<_>>()
+        };
+        let max = of("21/20c");
+        assert!(["Level: 21", "Quality: +20%", "Corrupted"].iter().all(|l| max.iter().any(|m| m == l)), "{max:?}");
+        assert_eq!(max.last().unwrap(), "Click to search this version (1 trade search)");
+        let plain = of("20");
+        assert!(plain.contains(&"Level: 20".into()) && !plain.iter().any(|l| l.starts_with("Quality") || l == "Corrupted"), "{plain:?}");
+        let q = |t: &str, v: f64| PerQuality { t: t.into(), v: vec![v] }.at(20);
+        assert_eq!([q("#% increased Damage", 500.), q("#% increased Cost", -500.)], ["10% increased Damage", "10% reduced Cost"]);
     }
 
     #[test]

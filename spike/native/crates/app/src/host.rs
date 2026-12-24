@@ -50,8 +50,8 @@ pub enum Word {
     Prefs,
     /// The stash reader is on, or off: with it Net worth is a tool.
     Reader(bool),
-    /// The update that waits, and when it goes in; None: none does.
-    Update(Option<(String, &'static str)>),
+    /// What became of an update, as the pages hear it.
+    Update(Value),
     /// Areas entered, as the game's log has them, while you play.
     Zones(Vec<String>),
     /// The game's log was found, or another one: lines from before are in it.

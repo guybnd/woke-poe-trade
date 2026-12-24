@@ -970,6 +970,8 @@ impl Panel {
         cx.notify();
     }
     pub(crate) fn item_menu_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        // Under a row's own menu it stands in that one.
+        if self.menu.is_some() { return None }
         Some(item_menu::layer(self.item_menu.as_ref()?, self.kit.unit(), self.data.is_poe2(), cx))
     }
     fn everyone(&mut self, cx: &mut Context<Self>) {
@@ -1081,6 +1083,7 @@ impl Panel {
 impl MenuHost for Panel {
     fn item_menu(&mut self) -> &mut Option<ItemMenu> { &mut self.item_menu }
     fn act(&mut self, act: Act, item: Entry, cx: &mut Context<Self>) {
+        self.menu = None;
         match act {
             Act::Price => if let Some(check) = item.check { cx.emit(super::PanelEvent::Check(check)) },
             Act::Trade => self.open_link(&item.trade, cx),
@@ -1100,6 +1103,7 @@ impl Panel {
         let item = &self.item;
         let player = self.kit.player();
         if !(if self.stays { player.auto_search_locked } else { player.auto_search }) || item.category == Some(Map) { return false }
+        // A click on a name asks for what's sold; a base has no mods to pick first.
         let bulk = self.presets.active == "filters.preset_bulk";
         let by_name = item.rarity == Some(woke_core::parser::item::ItemRarity::Unique) || bulk || item.map_completion_reward.is_some()
             || matches!(item.category, Some(HeistContract | HeistBlueprint | SanctumRelic | Charm | Idol | Viscera))
