@@ -52,7 +52,8 @@ fn works(kind: &str, key: &ToolKey, w: &Value, poe2: bool) -> bool {
     match (kind, key.prop.as_str()) {
         ("woke-map-mods", "regexHotkey") => !map_regex(w, poe2).is_empty(),
         ("woke-loot-filter", "reloadHotkey") => truthy(&w["reloadViaChat"]),
-        ("woke-loot-filter", "stricterHotkey" | "looserHotkey") => poe2 || w["ownBase"] == true || w["neversink"]["on"] == true,
+        // Today's PoE 1 waits for a filter of ours; here it always is one.
+        ("woke-loot-filter", "stricterHotkey" | "looserHotkey") => true,
         _ => !key.when,
     }
 }

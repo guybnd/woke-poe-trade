@@ -28,7 +28,7 @@ fn refuse<T>(why: &str) -> io::Result<T> {
 fn plain(name: &str) -> bool {
     !name.is_empty() && !name.contains(['/', '\\', ':', '\0']) && name != "." && name != ".."
 }
-fn filter_path(dir: &Path, name: &str) -> io::Result<PathBuf> {
+pub fn filter_path(dir: &Path, name: &str) -> io::Result<PathBuf> {
     if name.is_empty() {
         return refuse("Missing filter name");
     }
@@ -86,9 +86,19 @@ pub fn read(dir: &Path, name: &str, online: bool) -> io::Result<String> {
 fn held(e: &io::Error) -> bool {
     e.kind() == io::ErrorKind::PermissionDenied || (cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33)))
 }
-fn save(tmp: &Path, path: &Path, text: &str) -> io::Result<()> {
+/// A file's bytes, waiting out a moment in which another program holds it.
+pub fn bytes(path: &Path) -> io::Result<Vec<u8>> {
+    for wait in [50, 150, 400] {
+        match fs::read(path) {
+            Err(e) if held(&e) => sleep(Duration::from_millis(wait)),
+            done => return done,
+        }
+    }
+    fs::read(path)
+}
+fn save(tmp: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut f = File::create(tmp)?;
-    f.write_all(text.as_bytes())?;
+    f.write_all(bytes)?;
     f.sync_all()?;
     drop(f);
     for wait in [50, 150, 400, 1000] {
@@ -99,20 +109,25 @@ fn save(tmp: &Path, path: &Path, text: &str) -> io::Result<()> {
     }
     fs::rename(tmp, path)
 }
-/// Writes beside the file, then swaps it in: the game never sees half a file.
-/// True when the file is new.
+/// Writes beside the file, then swaps it in: whoever reads it, and a crash at
+/// any moment, finds the old file or the new one, never half of one.
+pub fn put(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let done = save(Path::new(&tmp), path, bytes);
+    if done.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    done
+}
+/// Writes a filter as `put` does. True when the file is new.
 pub fn write(dir: &Path, name: &str, text: &str) -> io::Result<bool> {
     let path = filter_path(dir, name)?;
     if text.is_empty() {
         return refuse("Nothing to write");
     }
     let new = !path.exists();
-    let tmp = dir.join(format!("{name}.tmp"));
-    let done = save(&tmp, &path, text);
-    if done.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    done.map(|()| new)
+    put(&path, text.as_bytes()).map(|()| new)
 }
 
 fn sounds_in(dir: &Path, under: &str, out: &mut Vec<(String, u64)>) {

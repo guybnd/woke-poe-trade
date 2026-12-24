@@ -2,6 +2,7 @@
 //! folder of the app's own: settings.json, history.json, hold.json, filters/.
 use crate::areas::Areas;
 use crate::move_log::{self, Logged, Who};
+use crate::before::{self, Place, Wrote};
 use crate::sound;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -121,12 +122,21 @@ impl Games {
 }
 #[derive(Default)]
 struct Turns { given: HashMap<String, u64>, done: HashMap<String, u64> }
+impl Turns {
+    /// One line for a folder, however often it's opened: a rewrite with no window open lands before what the window writes next.
+    fn of(kept: &Path, game: Game) -> Arc<Mutex<Turns>> {
+        static ALL: Mutex<Option<HashMap<(PathBuf, bool), Arc<Mutex<Turns>>>>> = Mutex::new(None);
+        ALL.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_default().entry((kept.into(), game == Game::Poe2)).or_default().clone()
+    }
+}
 pub struct Turn { disk: Disk, name: String, n: u64 }
 impl Disk {
     /// `kept`: the app's own folder.
     pub fn new(kept: &Path, game: Game) -> Disk {
-        Disk { dir: kept.join("loot").join(if game == Game::Poe2 { "poe2" } else { "poe1" }), games: None, turns: Arc::default() }
+        Disk { dir: kept.join("loot").join(if game == Game::Poe2 { "poe2" } else { "poe1" }), games: None, turns: Turns::of(kept, game) }
     }
+    /// The app's own folder, as it was given.
+    pub fn kept(&self) -> &Path { self.dir.parent().and_then(Path::parent).unwrap_or(&self.dir) }
     /// Filters go into the game's own folder, all else stays in the app's.
     /// `home`: its folder in Documents\My Games. The filter folder in your
     /// settings comes first; neither is ever made here.
@@ -171,7 +181,7 @@ impl Turn {
 /// The versions of our files the game still runs, by path: what each held before
 /// a write the game wasn't told of. For as long as the app runs, since a file is
 /// also kept up with prices while no window has its filter open.
-static HELD: Mutex<Option<HashMap<PathBuf, (Arc<str>, Why)>>> = Mutex::new(None);
+static HELD: Mutex<Option<HashMap<String, (Arc<str>, Why)>>> = Mutex::new(None);
 /// What a write nobody asked for brought (auto-note.ts).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Why { pub prices: bool, pub update: bool }
@@ -187,26 +197,30 @@ impl Why {
         }
     }
 }
-pub fn held(disk: &Disk, name: &str) -> Option<Arc<str>> { HELD.lock().unwrap().as_ref()?.get(&disk.filters().join(name)).map(|h| h.0.clone()) }
-pub fn held_why(disk: &Disk, name: &str) -> Option<Why> { HELD.lock().unwrap().as_ref()?.get(&disk.filters().join(name)).map(|h| h.1) }
+pub fn held(disk: &Disk, name: &str) -> Option<Arc<str>> { HELD.lock().unwrap().as_ref()?.get(&before::key(&disk.filters().join(name))).map(|h| h.0.clone()) }
+pub fn held_why(disk: &Disk, name: &str) -> Option<Why> { HELD.lock().unwrap().as_ref()?.get(&before::key(&disk.filters().join(name))).map(|h| h.1) }
 /// The game has read the file as it is now.
-pub fn unhold(disk: &Disk, name: &str) { if let Some(h) = HELD.lock().unwrap().as_mut() { h.remove(&disk.filters().join(name)); } }
+pub fn unhold(disk: &Disk, name: &str) { unhold_at(&disk.filters().join(name)) }
+pub(crate) fn unhold_at(path: &Path) { if let Some(h) = HELD.lock().unwrap().as_mut() { h.remove(&before::key(path)); } }
 
-/// Writes a filter into its folder. True when the file is new. `keep`: the game
-/// runs on with the version there, so that one is held on to, with why.
-pub fn write_filter(disk: &Disk, name: &str, text: &str, keep: Option<Why>) -> io::Result<bool> {
+/// Writes a filter into its folder. In the game's, what someone else wrote there is
+/// kept first (before.rs). `keep`: the game runs on with the version there, so that
+/// one is held on to, with why. `place`: taken where the order of writes is known.
+pub fn write_filter(disk: &Disk, name: &str, text: &str, keep: Option<Why>, place: Place) -> io::Result<Wrote> {
     let dir = disk.filters();
-    if !disk.in_game() { std::fs::create_dir_all(&dir)? }
-    else if !dir.is_dir() { return Err(io::Error::new(io::ErrorKind::NotFound, format!("there is no filter folder at {}", dir.display()))) }
-    if let Some(why) = keep {
-        let at = dir.join(name);
+    if !disk.in_game() {
+        std::fs::create_dir_all(&dir)?;
+        return files::write(&dir, name, text).map(|new| Wrote { new, ..Wrote::default() });
+    }
+    if !dir.is_dir() { return Err(io::Error::new(io::ErrorKind::NotFound, format!("there is no filter folder at {}", dir.display()))) }
+    before::put(disk, &files::filter_path(&dir, name)?, text, place, || if let Some(why) = keep {
+        let at = before::key(&dir.join(name));
         let old = if held(disk, name).is_none() { files::read(&dir, name, false).ok().filter(|t| t != text) } else { None };
         let mut held = HELD.lock().unwrap();
         let held = held.get_or_insert_default();
         if let Some(old) = old { held.insert(at.clone(), (old.into(), Why::default())); }
         if let Some((_, w)) = held.get_mut(&at) { *w = Why { prices: w.prices || why.prices, update: w.update || why.update } }
-    }
-    files::write(&dir, name, text)
+    })
 }
 
 /// Saved settings, or a new player's.
@@ -255,14 +269,15 @@ fn as_saved(profiles: &Profiles, game: Game) -> Option<Config> {
     Some(cfg)
 }
 /// Rewrites the saved filter at new prices with no window open: loads what it
-/// needs and drops it again. False when nothing was ever saved, which costs
+/// needs and drops it again. False when nothing was ever saved there, which costs
 /// one small read. Slow: never on the window's thread.
 pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::Result<bool> {
-    let stamp = disk.turn("settings.json");
+    let (stamp, place) = (disk.turn("settings.json"), before::place(false));
     let v = disk.read("settings.json");
     if m.prices.is_none() || !v["savedSettings"].is_object() || crate::Filter::too_old(m.at) { return Ok(false) }
     let mut kept = v.clone();
     let profiles = Profiles::read(v, game);
+    if before::waits_for_save(disk, &profiles.file(profiles.active())) { return Ok(false) }
     let Some(cfg) = as_saved(&profiles, game) else { return Ok(false) };
     // Another build than it was saved with waits for Save, as your changes do.
     let saved = kept.as_object().and_then(last_save);
@@ -275,7 +290,9 @@ pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::R
     let why = saved.map(|s| Why::since(&s, &t.stamp, m.at)).unwrap_or_default();
     let text = checked(&b).map_err(io::Error::other)?;
     if disk.in_game() { let _ = sound::install_all(public, &disk.filters(), &b.doc); }
-    write_filter(disk, &profiles.file(profiles.active()), &text, disk.in_game().then_some(why))?;
+    let wrote = write_filter(disk, &profiles.file(profiles.active()), &text, disk.in_game().then_some(why), place)?;
+    // Newer things were said meanwhile.
+    if wrote.late || wrote.waits { return Ok(false) }
     // Whose prices the file has now, for the dock's note about old ones.
     (kept["savedPricesAt"], kept["savedPricesLeague"], kept["savedDefaultsSig"]) = (json!(m.at), json!(m.league), json!(t.stamp));
     stamp.write(&kept.to_string())?;
@@ -313,15 +330,15 @@ mod tests {
         let held = || held(&d, "a.filter").map(|t| t.to_string());
         let p = Why { prices: true, ..Why::default() };
         // The game's folder is never made here.
-        assert!(write_filter(&d, "a.filter", "1", None).is_err() && !dir.join("game").exists());
+        assert!(write_filter(&d, "a.filter", "1", None, before::place(true)).is_err() && !dir.join("game").exists());
         std::fs::create_dir_all(dir.join("game")).unwrap();
-        assert!(d.in_game() && write_filter(&d, "a.filter", "1", Some(p)).unwrap());
+        assert!(d.in_game() && write_filter(&d, "a.filter", "1", Some(p), before::place(true)).unwrap().new);
         assert_eq!(held(), None);
         // Two writes the game wasn't told of: it still runs the first.
-        write_filter(&d, "a.filter", "1", Some(p)).unwrap();
+        write_filter(&d, "a.filter", "1", Some(p), before::place(true)).unwrap();
         assert_eq!(held(), None);
-        write_filter(&d, "a.filter", "2", Some(p)).unwrap();
-        write_filter(&d, "a.filter", "3", Some(Why { update: true, ..Why::default() })).unwrap();
+        write_filter(&d, "a.filter", "2", Some(p), before::place(true)).unwrap();
+        write_filter(&d, "a.filter", "3", Some(Why { update: true, ..Why::default() }), before::place(true)).unwrap();
         assert_eq!(held_why(&d, "a.filter").unwrap().note(), "Loot filter updated with new prices and an app update.");
         assert_eq!(held().as_deref(), Some("1"));
         assert_eq!(std::fs::read_to_string(dir.join("game/a.filter")).unwrap(), "3");
