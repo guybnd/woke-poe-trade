@@ -60,6 +60,14 @@ cookies and close, and the folder is deleted. What is still held after 2 seconds
 by a process of Edge's engine is let go of by ending that one. What stays after 6
 seconds is put aside. The log names the files, the error and who holds them.
 
+## When the site stalls
+
+`woke_net::http::within`: a call to pathofexile.com has 30 seconds in all, from
+connecting to the last byte, redirects included, and then fails with today's
+"pathofexile.com did not answer." A trade search gives up after 10 by itself
+(`trade/ask.rs`), a trip says "No answer from the trade site". It is no answer about
+the login, nothing of a late one counts, and neither a sign-out nor closing waits for it.
+
 ## Tests
 
 `cargo test -p woke-signin`, on any PC, on a made-up site. `tests/from_before.rs`
@@ -76,19 +84,18 @@ No real login needed:
 2. `cargo run -p woke-signin --example window`: the sign-in window, signing out with a trade window open, and a sleeping page that login news wakes.
 3. `cargo run -p woke-signin --example tool`: takes several minutes. Don't touch the mouse or cover its window meanwhile. Send back all it prints. For PoE 1 and PoE 2, on the made-up site with a made-up login:
    - `starts`: the tools' browser opens at all. If it doesn't, the rest is skipped.
-   - `one-window`: what no document settles: a window of one browser shows inside one of the other's (it reads the colour on screen).
-   - `over-window`: the same checks with the site in a window of its own over its place in the tool. Both move, resize, cut and hide it, click on it once, press Escape on it, and try each screen with its scale.
+   - `one-window`: what no document settles: a window of one browser shows inside one of the other's (it reads the colour on screen). Moves, resizes, cuts and hides it, clicks on it once, presses Escape on it, and tries each screen with its scale.
    - `signed-in`: a visitor, then signed in; the price check's site beside it in the same browser; asleep and back.
    - `elsewhere`: other sites, a pop-up and a frame never get the login.
    - `login-ends`: expired, signed out and signed in on the site itself, with the tool open.
    - `tool-closes`: closed with its tool, a live search with the tool closed, closed mid-load.
    - `browser-breaks`: its browser ended by force, and a sign-out during a live search.
    - `put-back`: the browser lost the login, or has a visitor's: it gets the app's again, and not after a sign-out.
-   - `memory`: the `MEMORY` lines are the measurement. "Tool closed" and "the live search over" should be about "before opening", with 1 browser.
+   - `memory`: the `MEMORY` lines are the measurement. "Tool closed" and "the live search over" should be about "before opening", with 1 browser. Whether the page fell asleep is a check; the line above it is what the browser answered.
    - `old-login`: a login an earlier build left in the `tools` folder is dropped at a start and at a sign-out, and another site's cookie stays.
    - `app-closes`, `app-crashes`: the app closed, and ended by force with a start and a sign-out right after.
 
-   If `one-window` fails and `over-window` passes, set `STANDS` in `src/tool.rs` to `Stands::Over`: that one line changes it for the app and for all parts of the example.
+   Inside the tools' window is the choice (24 Dec). `Stands::Over`, a window of its own over the tool, goes once `one-window` passes.
 
 Both run each part by itself, in a new folder and with a time limit, and go on
 after one that fails. They end with what passed, failed and was skipped: "all

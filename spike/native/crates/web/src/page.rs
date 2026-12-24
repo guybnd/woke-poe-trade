@@ -144,8 +144,13 @@ struct Region { spots: Option<Vec<[i32; 4]>>, under: Vec<[i32; 4]>, active: bool
 type Watch = std::rc::Rc<dyn Fn(bool, Vec<[i32; 4]>)>;
 thread_local! {
     static REGION: RefCell<Region> = RefCell::default();
+    static FOLLOW: RefCell<Option<std::rc::Rc<dyn Fn()>>> = const { RefCell::new(None) };
     static WATCH: RefCell<Option<Watch>> = const { RefCell::new(None) };
 }
+/// Told each time the window has moved: a browser window in it hears that from
+/// nobody else, and opens its menus where it was.
+pub fn follow(f: Option<std::rc::Rc<dyn Fn()>>) { FOLLOW.with(|w| *w.borrow_mut() = f) }
+pub fn moved() { if let Some(f) = FOLLOW.with(|f| f.borrow().clone()) { f() } }
 /// Told now, and each time it moves, shows, goes or is cut. On the window's thread, until `None`.
 pub fn watch(f: Option<Watch>) {
     WATCH.with(|w| *w.borrow_mut() = f);

@@ -30,6 +30,8 @@ pub fn sites(keys: Keys, signed: Box<dyn signed::Opener>, seen: bool, stands: St
     let beside = (stands == Stands::Over).then(|| Beside { made: Rc::new(made), front: Rc::new(page::active) });
     let all = Sites::new(env, window, keys, signed, seen, beside, say);
     let it = Rc::downgrade(&all);
+    let it_too = it.clone();
+    page::follow(Some(Rc::new(move || if let Some(all) = it_too.upgrade() { all.moved() })));
     page::watch((stands == Stands::Over).then(|| Rc::new(move |seen, over| if let Some(all) = it.upgrade() { all.stands(seen, over) }) as _));
     Some(all)
 }
@@ -104,13 +106,13 @@ impl signed::Opener for Opener {
             _ => {}
         });
         match opened {
-            Ok(browser) => Some(Box::new(View { id, browser, tell: Arc::new(tell), home: self.home.clone() })),
+            Ok(browser) => Some(Box::new(View { id, browser, tell: Arc::new(tell), home: self.home.clone(), log: self.log.clone() })),
             Err(e) => { (self.log)(format!("the trade site in a tool: {e}")); None }
         }
     }
 }
 
-struct View { id: u64, browser: Browser, tell: Arc<dyn Fn(News) + Send + Sync>, home: Home }
+struct View { id: u64, browser: Browser, tell: Arc<dyn Fn(News) + Send + Sync>, home: Home, log: Arc<dyn Fn(String) + Send + Sync> }
 impl signed::View for View {
     fn go(&self, url: &str) {
         self.browser.page(|_, v| { sent(); wake(v) });
@@ -136,7 +138,16 @@ impl signed::View for View {
             if let Err(e) = unsafe { run(id, call, v, &code, say.clone()) } { say(woke_pages::sites::failed(id, call, &e.message())) }
         })
     }
-    fn sleep(&self) { self.browser.page(|_, v| sleep(v)) }
+    fn sleep(&self) {
+        let log = self.log.clone();
+        self.browser.page(move |c, v| {
+            // Only a hidden page may.
+            let mut shows = Default::default();
+            let was = unsafe { c.IsVisible(&mut shows) }.is_ok() && shows.as_bool();
+            if was { let _ = unsafe { c.SetIsVisible(false) }; }
+            sleep(v, move |r| log(format!("the trade site in a tool, out of sight: {}{}", match r { Ok(true) => "asleep".into(), Ok(false) => "the browser won't let it sleep".into(), Err(e) => format!("it can't sleep: {e}") }, if was { " (it still counted as shown)" } else { "" })))
+        })
+    }
     fn moved(&self) { self.browser.page(|c, _| { let _ = unsafe { c.NotifyParentWindowPositionChanged() }; }) }
 }
 fn sent() { if let Some(f) = FLOW.with(|f| f.borrow().clone()) { f.borrow_mut().sent() } }

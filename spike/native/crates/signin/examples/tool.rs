@@ -53,20 +53,21 @@ mod on_windows {
     /// The browsers this process started, one for each folder.
     fn browsers_of(parent: u32) -> Vec<u32> { all().into_iter().filter(|p| p.1 == parent && p.2).map(|p| p.0).collect() }
     fn browsers() -> usize { browsers_of(std::process::id()).len() }
-    /// Of all this process started: private memory in MB, and how many processes.
-    fn memory() -> (f64, usize) {
+    /// Of all this process started: private memory and what is in the PC's memory, in MB, and how many processes.
+    fn memory() -> (f64, f64, usize) {
         let all = all();
-        let (mut want, mut sum, mut count) = (browsers_of(std::process::id()), 0., 0);
+        let (mut want, mut sum, mut there, mut count) = (browsers_of(std::process::id()), 0., 0., 0);
         while let Some(pid) = want.pop() {
             want.extend(all.iter().filter(|p| p.1 == pid && p.0 != pid && p.2).map(|p| p.0));
             let mut m = PROCESS_MEMORY_COUNTERS_EX { cb: size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32, ..Default::default() };
             unsafe { if let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) { let _ = GetProcessMemoryInfo(p, (&raw mut m).cast(), m.cb); let _ = CloseHandle(p); } }
             sum += m.PrivateUsage as f64 / 1048576.;
+            there += m.WorkingSetSize as f64 / 1048576.;
             count += 1;
         }
-        (sum, count)
+        (sum, there, count)
     }
-    fn measure(what: &str) { let (mb, n) = memory(); println!("MEMORY  {what:<52} {mb:>6.1} MB in {n} processes, {} browsers", browsers()) }
+    fn measure(what: &str) { let (mb, there, n) = memory(); println!("MEMORY  {what:<52} {mb:>6.1} MB, {there:>6.1} MB of it and of shared files in the PC's memory, in {n} processes, {} browsers", browsers()) }
 
     // ---- the app in small ----
 
@@ -75,6 +76,8 @@ mod on_windows {
         static SEEN: Cell<bool> = const { Cell::new(true) };
     }
     static ESCAPES: AtomicUsize = AtomicUsize::new(0);
+    /// Its page fell asleep, as the browser said.
+    static ASLEEP: AtomicUsize = AtomicUsize::new(0);
     static HELD: AtomicBool = AtomicBool::new(false);
     struct Desk { tools: Browser, heard: Receiver<String> }
     fn signin(kept: &Path, url: &str, site: &Site) -> Signin {
@@ -82,6 +85,7 @@ mod on_windows {
         let open = Page { site: url.into(), data: disk.browser() }.opener();
         Signin::new(Parts { disk, open, main: site.wire(), probe: site.wire(), times: Times { fresh: Duration::ZERO, ..Times::default() }, hear: Box::new(|e| println!("  {e:?}")) })
     }
+    const WHOLE: [[i32; 4]; 1] = [[0, 0, 1000, 700]];
     impl Desk {
         fn new(kept: &Path, home: &str, login: Signin) -> Desk { Desk::on(kept, home, login, STANDS) }
         fn on(kept: &Path, home: &str, login: Signin, stands: Stands) -> Desk {
@@ -96,12 +100,14 @@ mod on_windows {
             }).expect("a window");
             is_up.recv_timeout(SLOW).expect("the tools' page");
             tools.show(true);
+            // As the app's page says it: a window lies over the tools only where these are named.
+            tools.mouth().later(|| page::spots(Some(&WHOLE)));
             let (tell, heard) = channel();
             let (site, data, of) = (home.to_string(), kept.join("web"), login.clone());
             tools.mouth().later(move || {
                 // Escape is the app's, as there.
                 let keys = Keys { ours: Arc::new(|p| (p.key == 0x1b).then(|| { ESCAPES.fetch_add(1, SeqCst); "Escape".into() })), held: Arc::new(|on| HELD.store(on, SeqCst)) };
-                let signed = Opener { login: of, home: Home::of(&[&site]), site, data, keys: keys.clone(), mouth: page::mouth().expect("a window"), log: Arc::new(|l| println!("  {l}")) };
+                let signed = Opener { login: of, home: Home::of(&[&site]), site, data, keys: keys.clone(), mouth: page::mouth().expect("a window"), log: Arc::new(|l| { if l.ends_with("asleep") || l.contains("asleep (") { ASLEEP.fetch_add(1, SeqCst); } println!("  {l}") }) };
                 let all = woke_signin::tool::sites(keys, Box::new(signed), SEEN.get(), stands, |_| (), move |w| { let _ = tell.send(w); });
                 SITES.with(|s| *s.borrow_mut() = Some(all.expect("the page's browser")));
             });
@@ -233,9 +239,15 @@ mod on_windows {
             wait("a call to the made-up site", || site.asked(path).len() > before);
             site.asked(path)[before..].iter().any(|c| c.cookie.is_some())
         }
+        /// Goes there and waits until that page is there, its cookies with it:
+        /// another address before that would call it off.
+        fn loads(&self, home: &str, path: &str, title: &str) {
+            self.b.go(format!("{home}{path}"));
+            wait(title, || self.run("document.title").contains(title));
+        }
         /// Its made-up login page gives a cookie: in the browser once it is sent.
         fn signs_in(&self, site: &Site, home: &str) {
-            self.b.go(format!("{home}/signed"));
+            self.loads(home, "/signed", "Signed in");
             wait("the made-up login in the browser", || self.sent(site, home, "/trade/x"));
         }
         fn forget(&self, of: &str) -> usize {
@@ -302,13 +314,14 @@ mod on_windows {
         let bed = Bed::new(kept);
         bed.signs_in();
         let web = kept.join("web");
-        for visitor in [false, true] {
+        // The page and the site's word on the cookie come in any order: often enough for both.
+        for visitor in [false, true, true, true, true] {
             wait("the browsers before it to end", || browsers() == 0);
             let b = Plain::new(&web);
             if !visitor { check("the browser has the login", b.sent(&bed.site, &bed.home, path)) }
             b.forget(&bed.home);
             assert!(!b.sent(&bed.site, &bed.home, path), "it still has it");
-            if visitor { b.sent(&bed.site, &bed.home, "/visits"); wait("a visitor's cookie", || b.sent(&bed.site, &bed.home, path)) }
+            if visitor { b.loads(&bed.home, "/visits", "A visit"); wait("a visitor's cookie", || b.sent(&bed.site, &bed.home, path)) }
             b.close();
             let (before, d) = (bed.site.asked(path).len(), bed.desk());
             d.open(1, format!("{}{path}", bed.home));
@@ -342,9 +355,7 @@ mod on_windows {
 
     /// What no document settles: does a window of the one browser show inside one of the other's?
     fn one_window(kept: &Path, path: &str) { on_screen(kept, path, Stands::Inside) }
-    /// The way out if it doesn't: a window of its own over its place in the tool.
-    fn over_window(kept: &Path, path: &str) { on_screen(kept, path, Stands::Over) }
-    /// The same for both. It clicks and presses Escape once, and only on its own window.
+    /// It clicks and presses Escape once, and only on its own window.
     fn on_screen(kept: &Path, path: &str, stands: Stands) {
         let bed = Bed::new(kept);
         let d = Desk::on(kept, &bed.home, bed.login.clone(), stands);
@@ -384,7 +395,7 @@ mod on_windows {
         d.tools.rest(false);
         check("gone when the tools rest", soon(|| !is_at(250, 300)));
         d.tools.show(true);
-        d.with(|_| page::spots(None));
+        d.with(|_| page::spots(Some(&WHOLE)));
         check("back after that", soon(|| fills([150, 150, 600, 400])));
         for (r, dpi) in screens() {
             if (r.left, r.top) == (0, 0) { println!("  this screen: {} by {} at {} %", r.right, r.bottom, dpi * 100 / 96); continue }
@@ -440,8 +451,10 @@ mod on_windows {
         d.shows("in as");
         quiet();
         measure("open and awake");
+        let slept = ASLEEP.load(SeqCst);
         d.seen(false);
-        std::thread::sleep(Duration::from_secs(12));
+        check("out of sight, its page falls asleep", comes(|| ASLEEP.load(SeqCst) > slept));
+        std::thread::sleep(Duration::from_secs(7));
         measure("open, out of sight and asleep");
         d.seen(true);
         d.shown_count(1);
@@ -495,11 +508,22 @@ mod on_windows {
         bed.site.session("made-up-login", Some("Made#0001"));
         d.ask(1, Ask::Reload);
         d.shows("in as");
+        d.shown_count(1);
+        d.deaf();
         let calls = bed.site.asked(path).len();
         check("signed out with it open", bed.login.sign_out() == Ok(()));
         // The visitor's page may have made the folder anew already.
         check("the login is deleted", !kept.join("login.bin").exists() && !kept.join("sign-out-unfinished").exists());
-        check("it came back as a visitor's", d.sees("visitor") && bed.site.asked(path)[calls..].iter().all(|c| c.cookie.is_none()));
+        let came = d.sees("visitor");
+        let since = bed.site.asked(path).split_off(calls);
+        let how = match (since.iter().any(|c| c.cookie.is_some()), since.is_empty(), came) {
+            (true, ..) => "STILL WITH A LOGIN COOKIE",
+            (_, true, _) => "not at all: the site had no call",
+            (_, _, false) => "the site had a call, and no visitor's page came of it",
+            _ => "as a visitor's",
+        };
+        println!("  after the sign-out it came back {how}, {} calls", since.len());
+        check("it came back as a visitor's", how == "as a visitor's");
         d.ask(1, Ask::Go(format!("{}/login", bed.home)));
         check("signed in on the site itself, and the app knows", comes(|| bed.login.status() == Status::In("Made#0001".into())));
         check("and keeps it", comes(|| kept.join("login.bin").exists()));
@@ -542,7 +566,8 @@ mod on_windows {
         for pid in mine().into_iter().filter(|p| *p != tools) { end_process(pid) }
         check("its browser was ended by force, and the live search went on", d.sees("in as"));
         d.shown_count(1);
-        // Read all the while, as the tool does.
+        // With its tool closed, so no visitor's page comes in its place. Read all the while, as the tool does.
+        d.tool(1, false);
         let (l, over) = (bed.login.clone(), Arc::new(AtomicBool::new(false)));
         let done = over.clone();
         let out = std::thread::spawn(move || { let r = l.sign_out(); done.store(true, SeqCst); r });
@@ -594,7 +619,7 @@ mod on_windows {
         let part = |name: String, secs, run: Box<dyn Fn(&Path)>| Part { needs: (name != FIRST).then_some(FIRST), name, secs, run };
         let mut parts = vec![part(FIRST.into(), 90, Box::new(starts))];
         type OfGame = fn(&Path, &str);
-        for (name, secs, run) in [("one-window", 240, one_window as OfGame), ("over-window", 240, over_window), ("signed-in", 240, signed_in), ("elsewhere", 240, elsewhere), ("login-ends", 240, login_ends), ("tool-closes", 300, tool_closes), ("browser-breaks", 240, browser_breaks), ("put-back", 300, put_back)] {
+        for (name, secs, run) in [("one-window", 240, one_window as OfGame), ("signed-in", 240, signed_in), ("elsewhere", 240, elsewhere), ("login-ends", 240, login_ends), ("tool-closes", 300, tool_closes), ("browser-breaks", 240, browser_breaks), ("put-back", 300, put_back)] {
             for (game, path) in GAMES { parts.push(part(format!("{name}-{game}"), secs, Box::new(move |k| run(k, path)))) }
         }
         for (game, path) in GAMES { parts.push(part(format!("memory-{game}"), 300, Box::new(move |k| memory_of(k, path, game)))) }

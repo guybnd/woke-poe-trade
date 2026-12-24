@@ -56,6 +56,7 @@ thread_local! {
     static GIVE_UP: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// The innermost call that failed, until `why` says it.
     static FAILED: RefCell<Option<String>> = const { RefCell::new(None) };
+    static LOADS: RefCell<super::Loads> = const { RefCell::new(super::Loads { now: None, owed: false }) };
     static HEARD: RefCell<Option<Heard>> = const { RefCell::new(None) };
 }
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
@@ -182,6 +183,7 @@ extern "system" fn proc(window: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESU
         }
         WM_MOVE => {
             if let Some(Some(c)) = with(|s| s.controller.clone()) { unsafe { let _ = c.NotifyParentWindowPositionChanged(); } }
+            page::moved();
             page::stands();
         }
         WM_SETFOCUS => {
@@ -240,7 +242,7 @@ fn obey(cmd: Cmd) {
                 page::stands();
             }
             Cmd::Go(url) if is_page(&url) => match view {
-                Some(v) if with(|s| s.is_new) != Some(true) => { let _ = v.Navigate(&HSTRING::from(url)); }
+                Some(v) if with(|s| s.is_new) != Some(true) => { loads(|l| l.sent()); let _ = v.Navigate(&HSTRING::from(url)); }
                 _ => { with(|s| s.options.url = url); }
             },
             Cmd::Go(_) => {}
@@ -447,11 +449,13 @@ fn fill(controller: ICoreWebView2Controller) -> Result<()> {
 /// To its first address, once.
 unsafe fn first_page(view: &ICoreWebView2) -> Result<()> {
     let Some(Some(url)) = with(|s| std::mem::take(&mut s.is_new).then(|| s.options.url.clone())) else { return Ok(()) };
+    loads(|l| l.sent());
     by("Navigate", unsafe { view.Navigate(&HSTRING::from(if is_page(&url) && !url.is_empty() { url.as_str() } else { "about:blank" })) })
 }
 /// Gives the browser the app's login if it has none, then opens the first page.
 /// Another one is left alone until the site has said that it is a visitor's.
 unsafe fn put_back(view: &ICoreWebView2, gate: Arc<dyn Gate>, kept: Kept) -> Result<()> {
+    unsafe { follow_loads(view, &kept.site)? }
     let (of, name, page) = (kept.site.clone(), kept.name.clone(), view.clone());
     unsafe {
         cookies(view, &of, &name, move |there| {
@@ -466,6 +470,26 @@ unsafe fn put_back(view: &ICoreWebView2, gate: Arc<dyn Gate>, kept: Kept) -> Res
         })
     }
 }
+fn loads<R>(f: impl FnOnce(&mut super::Loads) -> R) -> R { LOADS.with(|l| f(&mut l.borrow_mut())) }
+/// Loads a page again whose call was under way with the other cookie, once it is there.
+unsafe fn follow_loads(view: &ICoreWebView2, site: &str) -> Result<()> {
+    let (mut token, site) = (0, site.to_string());
+    unsafe {
+        view.add_NavigationStarting(&NavigationStartingEventHandler::create(Box::new(|_, args| {
+            let mut id = 0;
+            if let Some(a) = args { a.NavigationId(&mut id)?; loads(|l| l.starts(id)) }
+            Ok(())
+        })), &mut token)?;
+        view.add_NavigationCompleted(&NavigationCompletedEventHandler::create(Box::new(move |view, args| {
+            let mut id = 0;
+            if let Some(a) = args { a.NavigationId(&mut id)? }
+            if loads(|l| l.ends(id)) && let Some(v) = view { again(&v, &site) }
+            Ok(())
+        })), &mut token)
+    }
+}
+/// Someone signing in there right now isn't disturbed.
+fn again(view: &ICoreWebView2, site: &str) { if address(view).is_ok_and(|url| is_signed_in_page(&url, site)) { let _ = unsafe { view.Reload() }; } }
 fn ask_about(all: Vec<String>, gate: Arc<dyn Gate>, site: String) {
     let Some(line) = with(|s| s.line.clone()) else { return };
     std::thread::spawn(move || {
@@ -475,8 +499,7 @@ fn ask_about(all: Vec<String>, gate: Arc<dyn Gate>, site: String) {
             let Some(kept) = gate.kept() else { return };
             let done = unsafe { drop_login(v, &kept) }.and_then(|()| give(v, &kept));
             if let Err(e) = done { return tell(Event::Uneasy(format!("the login in the browser: {}", why(&e)))) }
-            // Someone signing in there right now isn't disturbed.
-            if address(v).is_ok_and(|url| is_signed_in_page(&url, &site)) { let _ = unsafe { v.Reload() }; }
+            if loads(|l| l.owes()) { again(v, &site) }
         })));
     });
 }

@@ -27,6 +27,12 @@ pub struct Placed { pub at: Spot, pub cuts: Vec<Spot> }
 
 fn spot(v: &Value) -> Option<Spot> { v.as_array()?.iter().map(|n| n.as_i64().map(|n| n as i32)).collect::<Option<Vec<_>>>()?.try_into().ok() }
 
+/// Where a page belongs that is in the middle of opening: `waits` is what was
+/// asked of it since, `now` where it stood before.
+pub fn place_of(waits: &[Ask], now: Option<&Placed>) -> Option<Placed> {
+    waits.iter().rev().find_map(|a| if let Ask::Place(p) = a { Some(p.clone()) } else { None }).unwrap_or_else(|| now.cloned())
+}
+
 /// A web address, or the blank page one starts on.
 pub fn may_show(url: &str) -> bool { url.is_empty() || url == "about:blank" || is_web(url) }
 
@@ -71,6 +77,14 @@ pub fn failed(id: u64, call: u64, why: &str) -> String { line(json!({ "id": id, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_last_place_counts() {
+        let at = |x| Placed { at: [x, 0, 10, 10], cuts: vec![] };
+        assert_eq!(place_of(&[], Some(&at(1))), Some(at(1)));
+        assert_eq!(place_of(&[Ask::Reload], None), None);
+        assert_eq!(place_of(&[Ask::Place(Some(at(2))), Ask::Place(Some(at(3))), Ask::Reload], Some(&at(1))), Some(at(3)));
+        assert_eq!(place_of(&[Ask::Place(Some(at(2))), Ask::Place(None)], Some(&at(1))), None);
+    }
     #[test]
     fn reads_what_the_page_asks() {
         let r = |v: Value| read(&v).unwrap().ask;

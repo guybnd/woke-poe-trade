@@ -41,7 +41,9 @@ pub struct Keys {
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pressed { pub ctrl: bool, pub shift: bool, pub alt: bool, /** Windows' number of it. */ pub key: u32 }
-pub struct Sites { env: ICoreWebView2Environment, window: HWND, keys: Keys, say: Rc<dyn Fn(String)>, all: RefCell<HashMap<u64, Held>>, signed: Box<dyn Opener>, /** The tools are on screen. */ seen: Cell<bool>, /** Ticks while there is a `Signed` one. */ clock: Cell<usize>, beside: Option<Beside>, /** The page's window: something of it shows, and what lies in front of it. */ stands: RefCell<(bool, Vec<Spot>)> }
+/// Starts a browser in this window; it is handed over later.
+type Make = Box<dyn Fn(HWND, &ICoreWebView2CreateCoreWebView2ControllerCompletedHandler) -> Result<()>>;
+pub struct Sites { make: Make, window: HWND, keys: Keys, say: Rc<dyn Fn(String)>, all: RefCell<HashMap<u64, Held>>, signed: Box<dyn Opener>, /** The tools are on screen. */ seen: Cell<bool>, /** Ticks while there is a `Signed` one. */ clock: Cell<usize>, beside: Option<Beside>, /** The page's window: something of it shows, and what lies in front of it. */ stands: RefCell<(bool, Vec<Spot>)> }
 /// With this, the site with the login stands in a window of its own over its
 /// place in the tool, which Windows keeps right above the page's; without, in
 /// the page's own window.
@@ -93,7 +95,10 @@ impl Sites {
     /// `env`, `window`: the page's own. `say` goes to the page, on this thread.
     /// `signed` opens what belongs in the browser with the login.
     pub fn new(env: ICoreWebView2Environment, window: HWND, keys: Keys, signed: Box<dyn Opener>, seen: bool, beside: Option<Beside>, say: impl Fn(String) + 'static) -> Rc<Sites> {
-        let all = Rc::new(Sites { env, window, keys, say: Rc::new(say), all: RefCell::default(), signed, seen: Cell::new(seen), clock: Cell::new(0), beside, stands: RefCell::new((unsafe { IsWindowVisible(window) }.as_bool(), vec![])) });
+        Sites::with(Box::new(move |frame, done| unsafe { env.CreateCoreWebView2Controller(frame, done) }), window, keys, signed, seen, beside, say)
+    }
+    fn with(make: Make, window: HWND, keys: Keys, signed: Box<dyn Opener>, seen: bool, beside: Option<Beside>, say: impl Fn(String) + 'static) -> Rc<Sites> {
+        let all = Rc::new(Sites { make, window, keys, say: Rc::new(say), all: RefCell::default(), signed, seen: Cell::new(seen), clock: Cell::new(0), beside, stands: RefCell::new((unsafe { IsWindowVisible(window) }.as_bool(), vec![])) });
         HERE.with(|h| *h.borrow_mut() = Rc::downgrade(&all));
         all
     }
@@ -142,7 +147,7 @@ impl Sites {
         for s in self.all.borrow().values() {
             let State::Shown(c, v) = &s.state else { continue };
             let mut seen = BOOL(0);
-            if unsafe { c.IsVisible(&mut seen) }.is_ok() && !seen.as_bool() { sleep(v) }
+            if unsafe { c.IsVisible(&mut seen) }.is_ok() && !seen.as_bool() { sleep(v, |_| ()) }
         }
     }
     /// The page's window moved: menus of the sites follow.
@@ -190,7 +195,11 @@ impl Sites {
     }
     /// Shows this address in the browser it belongs to, in the place it has.
     fn put(self: &Rc<Self>, id: u64, url: String) {
-        let Some((window, at, open)) = self.all.borrow().get(&id).map(|h| (h.frame.window, h.frame.now.clone(), h.open)) else { return };
+        let Some((window, at, open)) = self.all.borrow().get(&id).map(|h| {
+            // A page still being made hasn't taken its place yet, and goes with it.
+            let waits: &[Ask] = if let State::Making(asks) = &h.state { asks } else { &[] };
+            (h.frame.window, sites::place_of(waits, h.frame.now.as_ref()), h.open)
+        }) else { return };
         let signed = self.signed.home().has(&url);
         let is_beside = signed && self.beside.is_some();
         // The other kind of frame, in the same place.
@@ -214,12 +223,12 @@ impl Sites {
                 let old = self.all.borrow_mut().get_mut(&id).map(|h| std::mem::replace(&mut h.frame, new));
                 drop(old);
                 if let Some(b) = self.beside.as_ref().filter(|_| is_beside) { (b.made)(window.0 as isize) }
-                if signed { self.stand(id, at.clone()); }
                 window
             }
             None => window,
         };
         if signed {
+            self.stand(id, at.clone());
             let at_it = Where { id, turns: TURNS.fetch_add(1 << 20, Relaxed), frame: window.0 as isize, seen: self.seen.get(), open };
             let mut t = Tab::new(&*self.signed, at_it, &url, self.say.clone(), Instant::now());
             if at.is_some() { t.ask(&*self.signed, Ask::Place(at), Instant::now()) }
@@ -255,7 +264,7 @@ impl Sites {
             if filled.is_err() && is_ours { this.lost(id) }
             Ok(())
         }));
-        unsafe { self.env.CreateCoreWebView2Controller(frame, &done) }
+        (self.make)(frame, &done)
     }
     fn fill(self: &Rc<Self>, id: u64, c: ICoreWebView2Controller) -> Result<()> {
         let v = unsafe { c.CoreWebView2()? };
@@ -535,10 +544,18 @@ impl Area {
 impl Drop for Area { fn drop(&mut self) { let _ = unsafe { DeleteObject(self.0.into()) }; } }
 
 /// Its scripts stop and the engine takes back what memory it can. Edge too old for it goes on as it was.
-pub fn sleep(v: &ICoreWebView2) {
+/// `told`: whether it does, or why it can't.
+pub fn sleep(v: &ICoreWebView2, told: impl FnOnce(std::result::Result<bool, String>) + 'static) {
     unsafe {
         if let Ok(v) = v.cast::<ICoreWebView2_19>() { let _ = v.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW); }
-        if let Ok(v) = v.cast::<ICoreWebView2_3>() { let _ = v.TrySuspend(&TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(())))); }
+        let told = Rc::new(Cell::new(Some(told)));
+        let later = told.clone();
+        let done = TrySuspendCompletedHandler::create(Box::new(move |ran, asleep| {
+            if let Some(told) = later.take() { told(ran.map(|()| asleep).map_err(|e| e.message())) }
+            Ok(())
+        }));
+        let asked = v.cast::<ICoreWebView2_3>().and_then(|v| v.TrySuspend(&done));
+        if let (Err(e), Some(told)) = (asked, told.take()) { told(Err(e.message())) }
     }
 }
 pub fn wake(v: &ICoreWebView2) {
@@ -638,6 +655,58 @@ mod tests {
     use windows::Win32::Graphics::Gdi::{GetWindowRgn, PtInRegion};
     use windows::Win32::UI::Input::KeyboardAndMouse::GetFocus;
 
+    /// What the site's page was told, by its frame.
+    struct Made(Rc<RefCell<Vec<String>>>);
+    struct Page(Rc<RefCell<Vec<String>>>);
+    impl crate::signed::View for Page {
+        fn go(&self, _: &str) {}
+        fn reload(&self) {}
+        fn place(&self, size: Option<(i32, i32)>) { self.0.borrow_mut().push(format!("{size:?}")) }
+        fn run(&self, _: u64, _: &str) {}
+        fn sleep(&self) {}
+        fn moved(&self) { self.0.borrow_mut().push("moved".into()) }
+    }
+    impl Opener for Made {
+        fn home(&self) -> Home { Home::poe() }
+        fn open(&self, _: u64, _: u64, _: isize, url: &str) -> Option<Box<dyn crate::signed::View>> { self.0.borrow_mut().push(url.into()); Some(Box::new(Page(self.0.clone()))) }
+        fn later(&self, _: Box<dyn FnOnce() + Send>) {}
+    }
+    /// A tool opens a blank page, gives it its place and then its address, all
+    /// before that page is made: the site stands there from the start.
+    #[test]
+    fn a_place_given_before_the_page_is_made() {
+        unsafe {
+            for url in ["https://www.pathofexile.com/trade/search/L/abc", "https://www.pathofexile.com/trade2/search/poe2/L/abc"] {
+                let page = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, w!("STATIC"), None, WS_POPUP | WS_VISIBLE, 100, 80, 800, 600, None, None, None, None).unwrap();
+                let told = Rc::new(RefCell::new(vec![]));
+                let keys = Keys { ours: Arc::new(|_| None), held: Arc::new(|_| ()) };
+                let all = Sites::with(Box::new(|_, _| Ok(())), page, keys, Box::new(Made(told.clone())), true, None, |_| ());
+                let ask = |ask| all.hear(Site { id: 1, ask, tool: Some(3) });
+                let at = |spot| Ask::Place(Some(Placed { at: spot, cuts: vec![] }));
+                ask(Ask::Open("about:blank".into()));
+                ask(at([1, 2, 30, 40]));
+                ask(at([50, 60, 300, 200]));
+                ask(Ask::Go(url.into()));
+                let frame = GetWindow(page, GW_CHILD).unwrap();
+                let stands = || { let mut r = RECT::default(); GetWindowRect(frame, &mut r).unwrap(); ([r.left, r.top, r.right - r.left, r.bottom - r.top], IsWindowVisible(frame).as_bool()) };
+                assert_eq!(stands(), ([150, 140, 300, 200], true));
+                assert_eq!(told.borrow_mut().split_off(0), [url, "Some((300, 200))"]);
+                // The same place again changes nothing; another one does.
+                ask(at([50, 60, 300, 200]));
+                assert!(told.borrow().is_empty());
+                ask(at([10, 20, 100, 100]));
+                assert_eq!((stands(), told.borrow_mut().split_off(0)), (([110, 100, 100, 100], true), vec!["Some((100, 100))".to_string()]));
+                all.moved();
+                assert_eq!(told.borrow_mut().split_off(0), ["moved"]);
+                // Away with the tools and back: there again.
+                all.seen(false);
+                all.seen(true);
+                assert_eq!(told.borrow_mut().split_off(0), ["None", "Some((100, 100))"]);
+                drop(all);
+                DestroyWindow(page).unwrap();
+            }
+        }
+    }
     /// Windows' side of a site that stands beside the page's window; no browser needed.
     #[test]
     fn a_window_beside_the_page() {

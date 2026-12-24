@@ -281,6 +281,26 @@ fn is_link_out(url: &str) -> bool {
 /// An address without encryption: a window that began on an encrypted one doesn't go there.
 fn is_open_to_all(url: &str) -> bool { url.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("http://")) }
 
+/// What a page is in the middle of, for one that has to load again with another
+/// cookie. Loading again too early would do so with the page before it, or
+/// with none: then it waits for the one under way.
+struct Loads { /** The browser's number of it; 0 until it says so. */ now: Option<u64>, owed: bool }
+impl Loads {
+    fn sent(&mut self) { self.now = Some(0) }
+    fn starts(&mut self, id: u64) { self.now = Some(id) }
+    /// True: now again. One that another replaced is no end.
+    fn ends(&mut self, id: u64) -> bool {
+        if self.now != Some(id) { return false }
+        self.now = None;
+        std::mem::take(&mut self.owed)
+    }
+    /// It has to: true for at once.
+    fn owes(&mut self) -> bool {
+        self.owed = self.now.is_some();
+        !self.owed
+    }
+}
+
 /// `url` is on `site` ("https://host"), and past its sign-in page.
 fn is_signed_in_page(url: &str, site: &str) -> bool {
     url.strip_prefix(site).is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#'])) && !url[site.len()..].contains("/login")
@@ -310,6 +330,31 @@ mod tests {
     fn no_open_address_where_a_login_is() {
         for yes in ["http://www.pathofexile.com/", "HTTP://pathofexile.com"] { assert!(is_open_to_all(yes), "{yes}") }
         for no in ["https://www.pathofexile.com/", "about:blank", "", "https://x/http://"] { assert!(!is_open_to_all(no), "{no}") }
+    }
+    #[test]
+    fn loaded_again_once_it_is_there() {
+        let new = || Loads { now: None, owed: false };
+        // There already.
+        let mut l = new();
+        l.sent(); l.starts(7);
+        assert!(!l.ends(7) && l.owes() && !l.ends(7));
+        // The cookie came in before the browser said that it goes there, and on its way.
+        for early in [true, false] {
+            let mut l = new();
+            l.sent();
+            if early { assert!(!l.owes()) }
+            l.starts(7);
+            if !early { assert!(!l.owes()) }
+            assert!(l.ends(7) && !l.ends(7));
+        }
+        // Sent on elsewhere meanwhile: that one's end counts.
+        let mut l = new();
+        l.sent(); l.starts(7);
+        assert!(!l.owes());
+        l.sent();
+        assert!(!l.ends(7));
+        l.starts(8);
+        assert!(!l.ends(7) && l.ends(8));
     }
     #[test]
     fn the_account_page() {
