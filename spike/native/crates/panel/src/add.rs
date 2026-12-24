@@ -8,6 +8,7 @@ use std::sync::Arc;
 use woke_price::actions::runes;
 use woke_price::add::{self, GROUP_TYPES, Gear, Hit, KINDS, SHOWN};
 use woke_price::look::kind::Kind;
+use woke_price::suggest::{self, From, Known};
 use woke_price::*;
 use woke_ui::text_input::{Field, FieldEvent, well};
 use woke_ui::look;
@@ -21,7 +22,14 @@ struct AddLine {
     wanted: Option<AddedModKind>,
     counts: [usize; KINDS.len()],
     hits: Vec<Hit>,
-    sel: usize,
+    /// Nothing typed: where each line of `hits` is from.
+    from: Vec<From>,
+    /// What those went by: the stats on the list, and those of them ticked.
+    went_by: Option<(Vec<String>, Vec<String>)>,
+    /// None until you point or press an arrow, so a stray Enter adds nothing.
+    sel: Option<usize>,
+    /// Esc put the suggestions away.
+    dismissed: bool,
 }
 impl AddLine {
     /// The kind shown: All when the picked one has no match.
@@ -36,6 +44,9 @@ pub(crate) struct Adding {
     menu: Option<u32>,
     /// "+ group" with nothing added yet shows the first group.
     opened: bool,
+    /// What the empty box offers, read each time it's clicked into: the build may have changed.
+    known: Option<Known>,
+    asked: bool,
 }
 
 fn colour(kind: AddedModKind) -> Rgba {
@@ -77,7 +88,7 @@ impl Panel {
             for g in &groups { out = out.child(self.group(g, &groups, window, cx)) }
         }
         let first = groups[0].id;
-        out.child(div().flex().items_start().justify_end().gap(px(6.))
+        out.child(div().relative().children(super::flash::mark("add-mod")).flex().items_start().justify_end().gap(px(6.))
             .when(one, |d| d.child(div().flex_1().min_w_0().child(self.add_line(first, "Add a mod to search for\u{2026}", window, cx))))
             .child(div().id("new-group").flex_none().mt(px(5.)).px(px(8.)).border_1().border_dashed().border_color(GOLD_FADE).label(MD).text_color(GOLD).cursor_pointer()
                 .hover(|s| s.text_color(GOLD_HI)).tooltip(tip("Another group, like the trade site's: Not, Count, Weighted sum\u{2026}")).child("+ group")
@@ -157,7 +168,7 @@ impl Panel {
         }
         row = row.child(text);
         if add::is_weighted(group) {
-            row = row.child(div().flex_none().text_color(DIM).child("\u{d7}")).child(self.add_box(AddBox::Weight(at), "1", 38., window, cx));
+            row = row.child(div().flex_none().text_color(DIM).child("\u{d7}")).child(div().id(("weight", at)).child(self.add_box(AddBox::Weight(at), "1", 38., window, cx)).tooltip(tip("Weight: this mod's value counts this many times in the sum")));
         }
         row.child(self.add_box(AddBox::Min(at), "min", 52., window, cx)).child(self.add_box(AddBox::Max(at), "max", 52., window, cx))
             .child(cross(("remove", at)).tooltip(tip("Remove")).on_click(cx.listener(move |this, _, _, cx| {
@@ -197,19 +208,23 @@ impl Panel {
             let field = cx.new(|cx| Field::new(hint, window, cx).centred());
             let events = cx.subscribe_in(&field, window, move |this: &mut Panel, _, e: &FieldEvent, w, cx| match e {
                 FieldEvent::Changed => this.look_up(group, cx),
-                FieldEvent::Submit => if let Some(l) = this.search_line(group) { let sel = l.sel; this.pick_added(group, sel, w, cx) },
+                FieldEvent::Submit => if let Some(sel) = this.search_line(group).and_then(|l| l.sel) { this.pick_added(group, sel, w, cx) },
                 _ => cx.notify(),
             });
-            self.adding.lines.push((group, AddLine { field, _events: events, wanted: None, counts: [0; KINDS.len()], hits: vec![], sel: 0 }));
+            self.adding.lines.push((group, AddLine { field, _events: events, wanted: None, counts: [0; KINDS.len()], hits: vec![], from: vec![], went_by: None, sel: None, dismissed: false }));
         }
+        self.offer(group, window, cx);
         let map = self.on_map();
         let poe2 = self.data.is_poe2();
         let kit = self.kit.clone();
+        let build = self.adding.known.as_ref().map_or(vec![], |k| k.build.clone());
         let l = self.search_line(group).unwrap();
         let field = l.field.clone();
         let blank = field.read(cx).text().is_empty();
-        let open = !field.read(cx).text().trim().is_empty() && field.read(cx).is_focused(window);
+        let typed = !field.read(cx).text().trim().is_empty();
+        let open = field.read(cx).is_focused(window) && (typed || !l.dismissed && !l.hits.is_empty());
         let (kind, sel, counts, hits) = (l.kind(), l.sel, l.counts, if open { l.hits.clone() } else { vec![] });
+        let from = l.from.clone();
         let bar = div().flex().items_center().gap(px(6.)).mt(px(2.)).px(px(6.)).h(look::tall(28.)).border_t_1().border_dashed().border_color(LINE).label(LG)
             .when(open, |d| d.bg(ca(0, 0.45)).border_1().border_color(GOLD_FADE))
             .child(icon('\u{2b}', px(10.)).w(px(20.)).text_color(DIM)).child(div().flex_1().min_w_0().h_full().pr(px(20.)).when(blank, |d| d.italic()).child(field));
@@ -229,32 +244,79 @@ impl Panel {
             let index = kit.add_index(map);
             let mut lines: Vec<AnyElement> = Vec::new();
             for (i, h) in hits.iter().enumerate() {
+                if !typed && let Some(f) = from.get(i).filter(|f| i == 0 || from[i - 1] != **f) {
+                    lines.push(div().when(i > 0, |d| d.mt(px(2.)).border_t_1().border_color(LINE)).pt(px(4.)).pb(px(2.)).px(px(8.)).label(px(12.)).text_color(DIM).child(f.label()).into_any_element());
+                }
                 if h.unusual && !(i > 0 && hits[i - 1].unusual) {
                     lines.push(div().id("unusual").mt(px(2.)).pt(px(4.)).pb(px(2.)).px(px(8.)).border_t_1().border_color(LINE).label(px(12.)).text_color(DIM)
                         .tooltip(tip("Mods this kind of item doesn't roll as a prefix or suffix, by the game's data. Still searchable: a unique, a corruption or an older item can have them."))
                         .child("Not usually on this item").into_any_element());
                 }
                 let mut line = div().id(("hit", i)).flex().items_center().gap(px(8.)).px(px(8.)).py(px(3.)).cursor_pointer().body(LG).text_color(colour(h.kind))
-                    .when(i == sel, |d| d.bg(ground()))
-                    .on_hover(cx.listener(move |this, on: &bool, _, cx| if *on && let Some(l) = this.search_line(group) { l.sel = i; cx.notify() }))
+                    .when(Some(i) == sel, |d| d.bg(ground()))
+                    .on_hover(cx.listener(move |this, on: &bool, _, cx| if *on && let Some(l) = this.search_line(group) { l.sel = Some(i); cx.notify() }))
                     .on_click(cx.listener(move |this, _, w, cx| this.pick_added(group, i, w, cx)));
                 let text = div().flex_1().min_w_0().when(h.unusual, |d| d.opacity(0.7));
                 line = match &h.rune {
                     Some(r) => line.child(item_picture(&r.icon, 22.)).child(text.flex().flex_wrap().gap_x(px(5.)).child(div().id(("rune", i)).text_color(GOLD_HI).tooltip(super::by_name::name_tip(&self.data, r.rune.clone())).child(r.rune.clone())).child(format!("\u{b7} {}", r.line))),
                     None => line.child(text.child(index.entry(h).stat_ref.clone())),
                 };
-                lines.push(line.child(div().flex_none().num(XS).text_color(DIM).child(add::label(h.kind).to_lowercase())).into_any_element());
+                let mine = h.rune.is_none() && !h.unusual && build.contains(&index.entry(h).stat_ref);
+                lines.push(line.when(mine, |d| d.child(div().id(("mine", i)).flex_none().tooltip(tip("In your build")).child(icon('\u{f4fc}', px(11.)).text_color(GOLD))))
+                    .child(div().flex_none().num(XS).text_color(DIM).child(add::label(h.kind).to_lowercase())).into_any_element());
             }
-            if hits.is_empty() {
+            if typed && hits.is_empty() {
                 let word = kind.map_or(String::new(), |k| format!("{} ", add::label(k).to_lowercase()));
                 lines.push(div().px(px(8.)).py(px(3.)).body(MD).text_color(DIM).child(format!("No {word}mod matches")).into_any_element());
             }
             debug_assert!(hits.len() <= SHOWN);
             out = out.child(div().mx(px(2.)).mb(px(2.)).pb(px(2.)).flex().flex_col().border_1().border_color(GOLD_FADE).bg(PANEL_SOLID)
-                .child(div().flex().flex_wrap().gap(px(4.)).px(px(8.)).pt(px(4.)).pb(px(5.)).border_b_1().border_color(LINE).children(chips)).children(lines)
-                .child(div().flex().gap(px(12.)).px(px(8.)).pt(px(3.)).border_t_1().border_color(LINE).num(XS).text_color(DIM).child("Tab kind").child("\u{2191}\u{2193} pick").child("Enter add")));
+                .when(typed, |d| d.child(div().flex().flex_wrap().gap(px(4.)).px(px(8.)).pt(px(4.)).pb(px(5.)).border_b_1().border_color(LINE).children(chips))).children(lines)
+                .child(div().flex().gap(px(12.)).px(px(8.)).pt(px(3.)).border_t_1().border_color(LINE).num(XS).text_color(DIM).when(typed, |d| d.child("Tab kind")).child("\u{2191}\u{2193} pick").child("Enter add")));
         }
         out.into_any_element()
+    }
+
+    /// The empty box's list, while it has the keyboard.
+    fn offer(&mut self, group: u32, window: &Window, cx: &mut Context<Self>) {
+        if self.on_map() { return }
+        let fields: Vec<_> = self.adding.lines.iter().map(|l| l.1.field.clone()).collect();
+        if !fields.iter().any(|f| f.read(cx).is_focused(window)) {
+            self.adding.asked = false;
+            for (_, l) in &mut self.adding.lines { l.dismissed = false }
+            return;
+        }
+        if !self.adding.asked { self.adding.asked = true; self.know_offers(cx) }
+        let Some(k) = self.adding.known.clone() else { return };
+        let rows = || self.stats().iter().flat_map(FilterOrGroup::rows);
+        let added = &self.preset().filters.added_mods;
+        let have: Vec<String> = rows().map(|r| r.stat_ref.clone()).chain(added.iter().map(|m| m.stat_ref.clone())).collect();
+        let picked: Vec<String> = rows().filter(|r| !r.disabled).map(|r| r.stat_ref.clone()).chain(added.iter().filter(|m| !m.disabled).map(|m| m.stat_ref.clone())).collect();
+        let kit = self.kit.clone();
+        let Some(l) = self.search_line(group) else { return };
+        let went_by = Some((have, picked));
+        if !l.field.read(cx).text().trim().is_empty() || l.went_by == went_by { return }
+        l.went_by = went_by;
+        let (have, picked) = l.went_by.as_ref().unwrap();
+        fn all(v: &[String]) -> Vec<&str> { v.iter().map(String::as_str).collect() }
+        (l.hits, l.from) = suggest::suggest(kit.add_index(false), &k, &all(have), &all(picked)).into_iter().unzip();
+        l.sel = None;
+    }
+    /// Reads what the item can roll and the build in use, off the window's thread.
+    fn know_offers(&mut self, cx: &mut Context<Self>) {
+        let (kit, item) = (self.kit.clone(), self.item.clone());
+        let read = cx.background_spawn({ let item = item.clone(); async move { kit.offers(&item) } });
+        cx.spawn(async move |this, cx| {
+            let known = read.await;
+            let _ = this.update(cx, |this, cx| {
+                if !Arc::ptr_eq(&this.item, &item) { return }
+                this.adding.known = Some(known);
+                let mut typed = vec![];
+                for (id, l) in &mut this.adding.lines { l.went_by = None; if !l.field.read(cx).text().trim().is_empty() { typed.push(*id) } }
+                for id in typed { this.look_up(id, cx) }
+                cx.notify();
+            });
+        }).detach();
     }
 
     fn look_up(&mut self, group: u32, cx: &mut Context<Self>) {
@@ -263,23 +325,26 @@ impl Panel {
             Arc::new(if self.data.is_poe2() && !map { Gear::new(&self.data, &self.item, self.kit.pools()) } else { Gear::default() })
         }).clone();
         let kit = self.kit.clone();
+        let build = self.adding.known.as_ref().map_or(vec![], |k| k.build.clone());
         let Some(l) = self.search_line(group) else { return };
         let query = l.field.read(cx).text().to_string();
         let index = kit.add_index(map);
         l.counts = index.counts(&query, &gear);
-        l.hits = index.search(&query, l.kind(), &gear);
-        l.sel = 0;
+        l.hits = index.search(&query, l.kind(), &gear, &build);
+        (l.from, l.went_by, l.sel) = (vec![], None, Some(0));
         cx.notify();
     }
 
     fn add_key(&mut self, group: u32, e: &KeyDownEvent, cx: &mut Context<Self>) {
         let chips = add::chips(self.on_map(), self.data.is_poe2());
         let Some(l) = self.search_line(group) else { return };
-        if l.field.read(cx).text().trim().is_empty() { return }
+        let typed = !l.field.read(cx).text().trim().is_empty();
+        if !typed && (l.dismissed || l.hits.is_empty()) { return }
+        let last = l.hits.len().saturating_sub(1);
         match e.keystroke.key.as_str() {
-            "down" => l.sel = (l.sel + 1).min(l.hits.len().saturating_sub(1)),
-            "up" => l.sel = l.sel.saturating_sub(1),
-            "tab" => {
+            "down" => l.sel = Some(l.sel.map_or(0, |s| (s + 1).min(last))),
+            "up" => l.sel = Some(l.sel.map_or(0, |s| s.saturating_sub(1))),
+            "tab" if typed => {
                 // Steps through the kinds that have a match.
                 let live: Vec<_> = std::iter::once(None).chain(chips.into_iter().map(Some)).filter(|k| k.map_or(l.counts.iter().any(|n| *n > 0), |k| l.counts[k as usize] > 0)).collect();
                 if !live.is_empty() {
@@ -299,9 +364,9 @@ impl Panel {
         let Some(l) = self.search_line(group) else { return };
         let Some(hit) = l.hits.get(i).cloned() else { return };
         let field = l.field.clone();
-        if field.read(cx).text().trim().is_empty() { return }
         field.update(cx, |f, cx| f.set("", cx));
         l.hits.clear();
+        l.went_by = None;
         let (kit, data, item, map) = (self.kit.clone(), self.data.clone(), self.item.clone(), self.on_map());
         let gear = self.adding.gear.clone().unwrap_or_default();
         let at = kit.add_index(map).add(&data, &item, &gear, &hit, &mut self.preset_mut().filters, group);
@@ -313,6 +378,12 @@ impl Panel {
 
     /// Esc empties an open search line before it closes anything else.
     pub(crate) fn clear_add_line(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        // The suggestions go first, then the box has nothing more to give up.
+        if let Some((_, l)) = self.adding.lines.iter_mut().find(|(_, l)| l.field.read(cx).is_focused(window) && l.field.read(cx).text().is_empty() && !l.dismissed && !l.hits.is_empty()) {
+            l.dismissed = true;
+            cx.notify();
+            return true;
+        }
         let open = self.adding.lines.iter().map(|l| l.1.field.clone()).find(|f| f.read(cx).is_focused(window) && !f.read(cx).text().is_empty());
         if let Some(f) = &open { f.update(cx, |f, cx| f.set("", cx)); cx.notify() }
         if self.adding.menu.take().is_some() { self.shut_group_menu(cx); return true }

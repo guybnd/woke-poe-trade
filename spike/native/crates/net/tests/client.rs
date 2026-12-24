@@ -407,7 +407,8 @@ fn a_pages_trade_calls_share_the_price_checks_count() {
         assert!(no.headers.get("retry-after").unwrap().parse::<f64>().unwrap() > 200.0);
         // And the price check waits for the page's too.
         assert!(client.search(Search { body: json!({ "query": {} }), league: "Y".into(), ..Default::default() }).wait().unwrap_err().starts_with("Retry after"));
-        assert_eq!(client.allowance_card(woke_net::trade::allowance::Kind::Search).unwrap().types, [("Rare belts".to_string(), 1)]);
+        let card = client.traffic().card(woke_net::trade::allowance::Kind::Search).unwrap();
+        assert_eq!(card.types.iter().map(|t| (t.label.as_str(), t.n)).collect::<Vec<_>>(), [("Rare belts", 1)]);
         assert_eq!(*seen.0.lock().unwrap(), ["start", "7 Some((Search, 200)) false Some(\"Rare belts\")", "start", "7 Some((Search, 200)) true None", "start", "7 Some((Search, 200)) false None"]);
     }
 }

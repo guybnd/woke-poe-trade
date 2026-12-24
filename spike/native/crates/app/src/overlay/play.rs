@@ -6,6 +6,7 @@ use crate::tools::READY;
 use gpui::{ClipboardItem, Context, Entity, Subscription, Window, prelude::*};
 use serde_json::{Value, json};
 use woke_dock::play::{Play, PlayEvent};
+use std::time::Instant;
 use woke_pages::Said;
 
 /// All the overlay keeps for them.
@@ -68,7 +69,7 @@ impl Overlay {
                 self.tools.read(cx).to_dock(what)
             }
             // The page knows each line's own place.
-            PlayEvent::ShowNews(id) => { platform::send(Cmd::OpenOverlay); self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "whats-new", "do": "show", "arg": id }), true, cx)) }
+            PlayEvent::ShowNews(id) => { self.flash = woke_panel::flash::spot_of(id).map(|s| (s, Instant::now())); platform::send(Cmd::OpenOverlay); self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "whats-new", "do": "show", "arg": id }), true, cx)) }
             PlayEvent::Pins(text) => super::place::save("pins.json", &Value::from(text.as_str())),
             PlayEvent::Keyboard(Some(area)) => platform::ask_keyboard(*area),
             PlayEvent::Keyboard(None) => platform::give_back_keyboard(),

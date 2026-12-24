@@ -485,8 +485,9 @@ impl Client {
     pub fn allowance(&self) -> Allowance {
         lock(&self.0.owed.0.ledger).snapshot(self.0.clock.now())
     }
-    pub fn allowance_card(&self, kind: allowance::Kind) -> Option<allowance::Card> {
-        lock(&self.0.owed.0.ledger).card(kind, self.0.clock.now())
+    /// Who used it, of this app's price checks.
+    pub fn traffic(&self) -> allowance::Traffic {
+        lock(&self.0.owed.0.ledger).traffic(self.0.clock.now())
     }
     /// What the calls from here on count under in the allowance's card.
     pub fn count_as(&self, about: String) {

@@ -3,6 +3,8 @@
 //! Everything is measured once when the tooltip opens; drawing only places it.
 #[path = "item_tip_gem.rs"]
 mod gem;
+#[path = "item_tip_inspect.rs"]
+pub(crate) mod inspect;
 #[path = "item_tip_named.rs"]
 pub(crate) mod named;
 #[path = "item_tip_mods.rs"]
@@ -245,7 +247,17 @@ impl ItemTip {
 
         let mut blocks = vec![];
         let lines = |l: Vec<Rc<Rich>>, blocks: &mut Vec<Block>| if !l.is_empty() { blocks.push(Block::Lines(l)) };
-        lines(detail.props.iter().map(|l| line(l.iter().flat_map(|p| part(p, true)).collect())).collect(), &mut blocks);
+        let worded: Vec<String> = detail.implicits.iter().chain(detail.groups.iter().flat_map(|g| &g.lines)).map(|l| l.parts.iter().filter(|p| !p.range && !p.raw).map(|p| p.text.as_str()).collect()).collect();
+        let base = if tip.base.is_empty() { &tip.name } else { &tip.base };
+        let base = data.items_by_ref(woke_core::data::Namespace::Item, base.split(" (").next().unwrap_or(base)).and_then(|l| l.first()?.armour.clone());
+        let adds_up = |l: &[PropPart]| {
+            let label = l.first().filter(|p| p.tone == Tone::Label)?.text.trim_end().trim_end_matches(':');
+            inspect::steps(label, &l[1..].iter().map(|p| p.text.as_str()).collect::<String>(), &worded, tip.quality.unwrap_or(0.), base.as_ref()).map(Arc::new)
+        };
+        lines(detail.props.iter().map(|l| {
+            let say = adds_up(l);
+            line(l.iter().flat_map(|p| part(p, true)).map(|s| if say.is_some() { Span { say: say.clone(), ..s } } else { s }).collect())
+        }).collect(), &mut blocks);
         if !detail.requires.is_empty() { lines(vec![line(detail.requires.iter().flat_map(|p| part(p, false)).collect())], &mut blocks) }
         let groups: Vec<Vec<char>> = tip.sockets.to_lowercase().split(' ').map(|g| g.chars().filter(|c| "rgbw".contains(*c)).collect()).filter(|g: &Vec<char>| !g.is_empty()).collect();
         if !groups.is_empty() {
@@ -342,10 +354,10 @@ impl Foot {
 impl Render for ItemTip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let look = self.look;
-        div().p(px(GAP)).child(look.shell(self.w).child(self.head.draw(&look))
+        div().debug_selector(|| "item-tip".into()).p(px(GAP)).child(look.shell(self.w).child(self.head.draw(&look))
             .children(self.blocks.iter().enumerate().map(|(i, b)| b.draw().when(i > 0, |d| d.child(look.separator()))))
             .children(self.foot.as_ref().map(|f| f.draw(&look)))
-            .children(self.strip.as_ref().map(|s| s.draw(look.edge))))
+            .children(self.strip.as_ref().map(|s| s.draw(look.edge)))).child(inspect::layer(look.poe2))
     }
 }
 

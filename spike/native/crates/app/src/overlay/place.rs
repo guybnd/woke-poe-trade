@@ -26,7 +26,10 @@ const SIDES: f64 = 22.;
 const FILE: &str = "window.json";
 /// As today's app calls it (tour-steps.ts).
 const TOUR: &str = "price-check-tour";
-pub(super) fn saved_place() -> Option<Position> { load::<Option<Position>>(FILE).flatten() }
+/// Never placed here: where today's app has it (`wokeWindow` in the settings).
+pub(super) fn saved_place(todays: &serde_json::Value) -> Option<Position> {
+    load::<Option<Position>>(FILE).unwrap_or_else(|| serde_json::from_value(todays.clone()).ok())
+}
 
 impl Overlay {
     pub(super) fn screen(&self) -> Screen { Screen { w: (self.rect.w as f32 / self.scale) as f64, h: (self.rect.h as f32 / self.scale) as f64 } }
@@ -61,11 +64,12 @@ impl Overlay {
         let (view, f) = (view.clone(), self.standing(*right));
         let (tall, moved) = (Some(f.tallest(self.screen()) as f32), self.place.is_some());
         let (banner, key, craft) = (self.banner(), self.pin_key(), self.craft_help());
+        let font = self.check_font();
         // Where it will be, so the first drawing is already right.
         // The window counts in its own pixels.
         let z = self.check_zoom();
         let at = gpui::bounds(point(px(f.left as f32 / z), px(f.top as f32 / z)), size(px(f.width as f32 / z), px(0.)));
-        view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.pin_key, v.craft) = (f.width as f32 / z, tall.map(|t| t / z), moved, banner, key, craft) });
+        view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.pin_key, v.craft, v.font) = (f.width as f32 / z, tall.map(|t| t / z), moved, banner, key, craft, font) });
         cx.notify();
     }
 

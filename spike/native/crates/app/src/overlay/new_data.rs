@@ -49,6 +49,7 @@ impl Overlay {
         if let Some(set) = &books.set { self.say(format!("data: version {}", set.version)) }
         self.books = Some(books);
         self.apply_choices(cx);
+        self.offer_build();
     }
 
     /// Asks now and then for as long as this game runs.

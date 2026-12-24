@@ -2,6 +2,7 @@
 //! lays out inline text, with the words that carry meaning in their colour and
 //! the game's keywords underlined.
 use gpui::{App, Bounds, Font, FontFallbacks, FontFeatures, FontStyle, FontWeight, Hsla, Pixels, Rgba, ShapedLine, SharedString, TextAlign, TextRun, Window, canvas, fill, font, point, prelude::*, px, size};
+use super::inspect::Say;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -46,12 +47,14 @@ pub struct Span {
     pub face: Face,
     pub color: Hsla,
     pub under: Option<Hsla>,
+    /// What it says with Alt held.
+    pub say: Option<Arc<Say>>,
 }
 pub fn span(text: impl Into<String>, face: Face, color: Rgba) -> Span {
-    Span { text: text.into(), face, color: color.into(), under: None }
+    Span { text: text.into(), face, color: color.into(), under: None, say: None }
 }
 
-struct Seg { x: f32, baseline: f32, width: f32, line: ShapedLine, under: Option<Hsla> }
+struct Seg { x: f32, baseline: f32, width: f32, line: ShapedLine, under: Option<Hsla>, say: Option<Arc<Say>> }
 
 /// Shaped and broken into lines, ready to paint.
 pub struct Rich { pub w: f32, pub h: f32, segs: Vec<Seg> }
@@ -128,7 +131,7 @@ pub fn lay(spans: &[Span], strut: Face, max: f32, left: bool, window: &Window) -
         let mut x = if left { 0. } else { (w - width) / 2. };
         for (i, line) in shaped {
             let width = f32::from(line.width);
-            segs.push(Seg { x, baseline: baseline - spans[i].face.rise, width, line, under: spans[i].under });
+            segs.push(Seg { x, baseline: baseline - spans[i].face.rise, width, line, under: spans[i].under, say: spans[i].say.clone() });
             x += width;
         }
     }
@@ -148,24 +151,32 @@ impl Rich {
             let _ = s.line.paint(point(x, baseline - s.line.ascent), s.line.ascent + s.line.descent, TextAlign::Left, None, window, cx);
         }
     }
+    fn words(&self, b: Bounds<Pixels>, w: &Window) {
+        for s in &self.segs {
+            let Some(say) = &s.say else { continue };
+            let l = &s.line;
+            super::inspect::word(say, Bounds::new(point(b.origin.x + px(s.x), b.origin.y + px(s.baseline) - l.ascent), size(px(s.width), l.ascent + l.descent)), w);
+        }
+    }
     pub fn draw(self: &Rc<Self>) -> gpui::Canvas<()> {
-        let rich = self.clone();
-        canvas(|_, _, _| (), move |b, _, w, cx| rich.paint(b, w, cx)).flex_none().w(px(self.w)).h(px(self.h))
+        let (rich, words) = (self.clone(), self.clone());
+        canvas(move |b, w, _| words.words(b, w), move |b, _, w, cx| rich.paint(b, w, cx)).flex_none().w(px(self.w)).h(px(self.h))
     }
 }
 
 /// Lines one under the other, drawn as one: each line's height ends in a part of a
 /// pixel, and rounded one by one they would drift apart.
 pub fn stack(lines: &[Rc<Rich>]) -> gpui::Canvas<()> {
-    let lines = lines.to_vec();
+    let (lines, words) = (lines.to_vec(), lines.to_vec());
     let (w, h) = (lines.iter().map(|l| l.w).fold(0., f32::max), lines.iter().map(|l| l.h).sum::<f32>());
-    canvas(|_, _, _| (), move |b, _, window, cx| {
+    fn each(lines: &[Rc<Rich>], b: Bounds<Pixels>, mut f: impl FnMut(&Rich, Bounds<Pixels>)) {
         let mut y = b.origin.y;
-        for l in &lines {
-            l.paint(Bounds::new(point(b.origin.x + (b.size.width - px(l.w)) / 2., y), size(px(l.w), px(l.h))), window, cx);
+        for l in lines {
+            f(l, Bounds::new(point(b.origin.x + (b.size.width - px(l.w)) / 2., y), size(px(l.w), px(l.h))));
             y += px(l.h);
         }
-    }).flex_none().w(px(w)).h(px(h))
+    }
+    canvas(move |b, window, _| each(&words, b, |l, b| l.words(b, window)), move |b, _, window, cx| each(&lines, b, |l, b| l.paint(b, window, cx))).flex_none().w(px(w)).h(px(h))
 }
 
 // ---- words ----
@@ -193,8 +204,8 @@ fn coloured(rest: &str) -> Option<(usize, u32)> {
     })
 }
 
-fn words(text: &str, face: Face, color: Rgba, under: Option<Hsla>, out: &mut Vec<Span>) {
-    let mut push = |t: &str, c: Rgba| if !t.is_empty() { out.push(Span { under, ..span(t, face, c) }) };
+fn words(text: &str, face: Face, color: Rgba, under: Option<Hsla>, say: Option<&Arc<Say>>, out: &mut Vec<Span>) {
+    let mut push = |t: &str, c: Rgba| if !t.is_empty() { out.push(Span { under, say: say.cloned(), ..span(t, face, c) }) };
     let (mut from, mut at) = (0, 0);
     while at < text.len() {
         let hit = if text[..at].ends_with(is_word) { None } else { coloured(&text[at..]) };
@@ -210,17 +221,34 @@ fn words(text: &str, face: Face, color: Rgba, under: Option<Hsla>, out: &mut Vec
     push(&text[from..], color);
 }
 
+/// A definition as it reads: "[Thread|Threads]" links are their words.
+fn shown(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some((before, (link, after))) = rest.split_once('[').and_then(|(b, r)| Some((b, r.split_once(']')?))) {
+        out += before;
+        out += link.rsplit('|').next().unwrap_or(link);
+        rest = after;
+    }
+    out + rest
+}
+
 /// The phrases the game links in its tooltips (keywords.json).
 #[derive(Default)]
-pub struct Keywords(HashMap<char, Vec<(String, bool)>>);
+pub struct Keywords(HashMap<char, Vec<(String, bool, Option<Arc<Say>>)>>);
 
 impl Keywords {
     pub fn read(json: &str) -> Option<Keywords> {
         let file: serde_json::Value = serde_json::from_str(json).ok()?;
-        let mut by: HashMap<char, Vec<(String, bool)>> = HashMap::new();
+        let mut by: HashMap<char, Vec<(String, bool, Option<Arc<Say>>)>> = HashMap::new();
+        let mut said: HashMap<&str, Arc<Say>> = HashMap::new();
+        for (id, k) in file.get("k")?.as_object()? {
+            let (Some(term), Some(means)) = (k[0].as_str(), k[1].as_str()) else { continue };
+            said.insert(id, Arc::new(Say::Keyword { term: term.into(), means: shown(means) }));
+        }
         for p in file.get("p")?.as_array()? {
             let (Some(phrase), Some(id)) = (p[0].as_str(), p[1].as_str()) else { continue };
-            if let Some(first) = phrase.chars().next() { by.entry(first).or_default().push((phrase.into(), BUFFS.contains(&id))) }
+            if let Some(first) = phrase.chars().next() { by.entry(first).or_default().push((phrase.into(), BUFFS.contains(&id), said.get(id).cloned())) }
         }
         // Longest first, so "Critical Hit" wins over "Critical".
         for list in by.values_mut() { list.sort_by_key(|p| std::cmp::Reverse(p.0.encode_utf16().count())) }
@@ -235,17 +263,17 @@ impl Keywords {
         while at < text.len() {
             let ch = text[at..].chars().next().unwrap();
             let hit = if text[..at].ends_with(joins) { None } else {
-                self.0.get(&ch).and_then(|l| l.iter().find(|(p, _)| text[at..].starts_with(p.as_str()) && !text[at + p.len()..].starts_with(joins)))
+                self.0.get(&ch).and_then(|l| l.iter().find(|(p, ..)| text[at..].starts_with(p.as_str()) && !text[at + p.len()..].starts_with(joins)))
             };
-            let Some((phrase, buff)) = hit else { at += ch.len_utf8(); continue };
-            words(&text[from..at], face, color, None, &mut out);
+            let Some((phrase, buff, say)) = hit else { at += ch.len_utf8(); continue };
+            words(&text[from..at], face, color, None, None, &mut out);
             let own = if *buff { BUFF } else { color };
             let under = Some(Hsla::from(Rgba { a: own.a * 0.7, ..own }));
-            if *buff { out.push(Span { under, ..span(phrase.as_str(), face, own) }) } else { words(phrase, face, own, under, &mut out) }
+            if *buff { out.push(Span { under, say: say.clone(), ..span(phrase.as_str(), face, own) }) } else { words(phrase, face, own, under, say.as_ref(), &mut out) }
             at += phrase.len();
             from = at;
         }
-        words(&text[from..], face, color, None, &mut out);
+        words(&text[from..], face, color, None, None, &mut out);
         out
     }
 }
