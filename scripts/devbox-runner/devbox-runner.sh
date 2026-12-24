@@ -36,9 +36,10 @@ RUNNERS=(
 # All of them together, whatever each is allowed.
 SLICE=wokerunner.slice
 SLICE_MAX=16G
-# The machine's slot pool (see job-started.sh): its program and settings
-# read-only, and its state, which holds nothing but who waits and who runs.
-POOL="-v /opt/slotpool:/opt/slotpool:ro -v /run/slotpool:/run/slotpool"
+# The machine's slot pool (see job-started.sh): its program and settings, and
+# what the machine writes for it, read-only; its state, which holds nothing but
+# who waits and who runs, writable. The machine never follows a link in there.
+POOL="-v /opt/slotpool:/opt/slotpool:ro -v /run/slotpool:/run/slotpool -v /run/slotpool-host:/run/slotpool-host:ro"
 # Their own docker network, apart from the machine's other containers.
 NET=woke-runner
 

@@ -171,8 +171,8 @@ jobs", which sends them back to the devbox. "Windows package" needs
 Windows: it runs on the laptop below, or on GitHub's.
 
 Each runner is a container with nothing of the machine's in it: no sudo, no
-docker, none of its folders but the slot pool's (its program and settings
-read-only, and its state: who waits and who runs). It can reach the internet but not the home network
+docker, none of its folders but the slot pool's (its program, settings and what the
+machine writes for it read-only, and its state: who waits and who runs). It can reach the internet but not the home network
 or the machine itself (`net.sh`; `devbox-runner.sh net-test` checks it). This repo is public, so outsiders are kept out three
 times over:
 
