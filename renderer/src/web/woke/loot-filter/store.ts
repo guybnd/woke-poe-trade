@@ -1452,6 +1452,8 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
 
   const reloadCommand = () => `/itemfilter ${stem(outputName(cfg()))}`
 
+  // Its name for main: lost, it goes back to waiting here instead of a note.
+  const RELOAD_LINE = 'filter-reload'
   function sendReload () {
     netWaitsForReload.value = false
     // The game moves to the file as it is now.
@@ -1460,13 +1462,13 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     MainProcess.sendEvent({
       name: 'CLIENT->MAIN::user-action',
       // Right away: extra presses can't pile up and fire later, mid-fight.
-      payload: { action: 'paste-in-chat', text: reloadCommand(), immediate: true }
+      payload: { action: 'paste-in-chat', text: reloadCommand(), immediate: true, id: RELOAD_LINE }
     })
   }
 
   // The game didn't have focus, so the command never went out: still waiting.
   const chatDropped = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
-    if (topic !== 'chat-dropped' || (data as { text?: string }).text !== reloadCommand()) return
+    if (topic !== 'chat-dropped' || (data as { id?: string }).id !== RELOAD_LINE) return
     sentOver.value = null
     holdReload()
   })
