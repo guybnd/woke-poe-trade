@@ -16,7 +16,7 @@ const ids = (text: string) => {
 describe('PoE 2: trade-site items and stats from 15 Dec', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(() => {

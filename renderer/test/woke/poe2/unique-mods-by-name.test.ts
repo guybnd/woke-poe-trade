@@ -28,10 +28,10 @@ import { priceCheckRequest } from '@/web/woke/ui/tooltip/item-price-check'
 /* eslint-enable import-x/first */
 
 const U: Record<string, Poe2UniqueInfo> = JSON.parse(readFileSync('public/data/poe2/uniques.json', 'utf8')).uniques
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: true }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 beforeAll(async () => {
-  Data.useGameData('poe2'); await Data.init('en')
+  Data.useGameData('poe2'); await Data.init()
   useGameReader(POE2_READER)
   usePoe2PriceRows(POE2_PRICE_ROWS)
 })
@@ -108,8 +108,9 @@ describe('PoE 2: a unique priced by name', () => {
     }
     expect(withMods).toBeGreaterThan(500)
     // Only lines that are all random or hidden: From Nothing's <Keystone>,
-    // Heart of the Well's custom mods, Tabula Rasa's hidden sockets.
-    expect(without.sort()).toEqual(['From Nothing', 'Heart of the Well', 'Tabula Rasa', 'Tabula Rasa'])
+    // Heart of the Well's custom mods, Tabula Rasa's hidden sockets. And Gatecrasher
+    // (both its bases), dropping since 1.0.1: the wiki has no mods for it yet.
+    expect(without.sort()).toEqual(['From Nothing', 'Gatecrasher', 'Gatecrasher', 'Heart of the Well', 'Tabula Rasa', 'Tabula Rasa'])
   })
 
   it('keeps the readable lines when one is not', () => {

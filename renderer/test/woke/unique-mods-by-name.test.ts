@@ -21,7 +21,7 @@ import type { TipUnique } from '@/web/woke/ui/tooltip/tip-content'
 beforeAll(loadGameData)
 
 const TIPS: Record<string, TipUnique> = JSON.parse(readFileSync('public/data/tips/uniques.json', 'utf8'))
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: true }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 function checkOf (name: string, variant?: string) {
   const info = ITEM_BY_REF('UNIQUE', name)![0]
@@ -73,12 +73,12 @@ describe('a unique priced by name', () => {
     expect(item.unknownModifiers).toEqual([])
   })
 
-  it('goes on without mods when none load, or the game is not in English', () => {
+  it('goes on without mods when none load', () => {
     const info = ITEM_BY_REF('UNIQUE', 'Mortem Morsu')![0]
     expect(virtualUnique(info).rawText).toBe('VIRTUAL_ITEM')
     const mods = uniqueModLines(TIPS['Mortem Morsu'])
-    expect(priceCheckInput({ name: 'Mortem Morsu' }, 'unique', info, false, mods)!.item!.rawText).toBe('VIRTUAL_ITEM')
-    expect(priceCheckInput({ name: 'Mortem Morsu' }, 'unique', info, true, mods)!.item!.newMods.length).toBeGreaterThan(0)
+    expect(priceCheckInput({ name: 'Mortem Morsu' }, 'unique', info)!.item!.rawText).toBe('VIRTUAL_ITEM')
+    expect(priceCheckInput({ name: 'Mortem Morsu' }, 'unique', info, mods)!.item!.newMods.length).toBeGreaterThan(0)
   })
 
   it('gives most uniques their mods, all unticked, none with a range across zero', () => {

@@ -556,8 +556,79 @@ function bootsCases () {
   })
 }
 
+// Saved while a Wombgift was one Loot tab row (up to 1.330.48), opened by
+// today's, which has one per item level.
+const OLD_GIFT = 'Ancient Wombgift'
+const giftRows = (c: LootFilterWidget) => Object.keys(c.presets.currency.items).filter(n => n.includes('Wombgift'))
+async function savedWithOneGiftRow () {
+  P.league.value = 'Keepers'
+  P.safety.value = P.lookup.value
+  if (!ownTables.value) await loadOwnTables()
+  const config = widget({ ownBase: true, sourceName: OUTPUT })
+  config.presets.currency.on = true
+  const first = make(() => config)
+  await first.listFiles()
+  await first.load()
+  for (const [name, step] of [[OLD_GIFT, 0], ['Divine Orb', 4], ['Chaos Orb', 3]] as const) {
+    config.presets.currency.items = { ...config.presets.currency.items, [name]: { step } }
+    // Its own undo step: the store gathers changes for half a second.
+    await new Promise(resolve => setTimeout(resolve, 600))
+  }
+  await first.save()
+  await settled()
+  expect(first.dirty.value).toBe(false)
+  expect(giftRows(config)).toEqual([OLD_GIFT])
+  expect(Object.keys(config.savedSettings!.presets!.currency.items)).toContain(OLD_GIFT)
+  first.flushHistory()
+  await settled()
+  scopes.splice(0).forEach(s => { s.stop() })
+  sent.version.value = '1.330.47'
+  const writes = host.writes.length
+  normalizeLootFilterWidget(config)
+  const store = make(() => config)
+  await store.listFiles()
+  await store.load()
+  await settled()
+  return { config, store, wrote: () => host.writes.slice(writes).filter(w => w.name === OUTPUT).length }
+}
+
 describe('new shipped defaults reach the file by themselves: PoE 1', () => {
   cases('poe1')
+
+  it('a Wombgift set while it was one row: not unsaved after the update, written once', async () => {
+    const { config, store, wrote } = await savedWithOneGiftRow()
+    expect(giftRows(config)).toHaveLength(4)
+    expect(store.userDirty()).toBe(false)
+    expect(store.dirty.value).toBe(false)
+    expect(wrote()).toBe(1)
+  })
+
+  it('and Undo still walks all the way back, Redo all the way forward', async () => {
+    const { config, store } = await savedWithOneGiftRow()
+    const now = JSON.stringify(config.presets.currency.items)
+    const seen: string[][] = []
+    for (let i = 0; i < 3; i++) {
+      store.undoStep()
+      await settled()
+      seen.push(Object.keys(config.presets.currency.items))
+    }
+    expect(seen.map(k => [k.length, k.includes('Divine Orb')])).toEqual([[5, true], [4, false], [0, false]])
+    for (let i = 0; i < 3; i++) { store.redoStep(); await settled() }
+    expect(Object.keys(config.presets.currency.items).sort()).toEqual(Object.keys(JSON.parse(now)).sort())
+    expect(store.dirty.value).toBe(false)
+  })
+
+  it('and Discard takes back a change made since, nothing more', async () => {
+    const { config, store } = await savedWithOneGiftRow()
+    config.presets.currency.items = { ...config.presets.currency.items, 'Exalted Orb': { step: 1 } }
+    await settled()
+    expect(store.userDirty()).toBe(true)
+    store.discardUnsaved()
+    await settled()
+    expect(giftRows(config)).toHaveLength(4)
+    expect(config.presets.currency.items['Exalted Orb']).toBeUndefined()
+    expect(store.dirty.value).toBe(false)
+  })
 
   it('the stamp follows the base rank table and DEFAULTS_V', () => {
     const h = (s: string) => String(s.length) + s.slice(0, 40)

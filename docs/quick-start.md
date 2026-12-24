@@ -11,8 +11,7 @@ Run Path of Exile in **Windowed** or **Windowed Fullscreen**.
 
 ### 2. The setup window
 
-On first launch a setup window opens. It finds the game's log file (`Client.txt`), asks for your league and game
-language, and lets you pick your tools from a preset (Everything, Mapper, Leveling, Trader or Price check only).
+On first launch a setup window opens. It finds the game's log file (`Client.txt`), asks for your league, and lets you pick your tools from a preset (Everything, Mapper, Leveling, Trader or Price check only).
 You can open it again from the tray icon (right-click > Run setup again) or under Settings, **All modules**.
 
 ### 3. In game

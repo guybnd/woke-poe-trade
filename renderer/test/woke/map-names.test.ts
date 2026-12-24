@@ -25,7 +25,7 @@ describe('the hover tooltip of a tier', () => {
 
 describe('Item lookup', () => {
   it('opens the wiki list of maps for a map with no area name', () => {
-    expect(lookupUrl('wiki', { rawText: '', info: { refName: 'Map' } }, 'en')).toBe('https://www.poewiki.net/wiki/List_of_maps')
-    expect(lookupUrl('wiki', { rawText: '', info: { refName: 'Blighted Map' } }, 'en')).toBe('https://www.poewiki.net/wiki/Blighted_Map')
+    expect(lookupUrl('wiki', { rawText: '', info: { refName: 'Map' } })).toBe('https://www.poewiki.net/wiki/List_of_maps')
+    expect(lookupUrl('wiki', { rawText: '', info: { refName: 'Blighted Map' } })).toBe('https://www.poewiki.net/wiki/Blighted_Map')
   })
 })

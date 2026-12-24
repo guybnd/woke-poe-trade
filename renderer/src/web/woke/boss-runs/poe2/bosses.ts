@@ -73,6 +73,9 @@ export const POE2_PINNACLES: Poe2PinnacleSpec[] = [
   { id: 'poe2-arbiter-of-divinity', name: 'The Arbiter of Divinity', areas: ['MapUberBoss_Divinity'], entry: [{ name: 'Origin Core', qty: 1 }], runSeconds: 240 },
   { id: 'poe2-aberration', name: 'The Aberration', areas: ['MapUberBoss_FallenStar'], entry: [{ name: 'The Triskelion Reforged', qty: 1 }], runSeconds: 240 },
   { id: 'poe2-bodach', name: 'The Bodach', areas: ['MapUberBoss_Ritual'], entry: [{ name: 'Call of the Shadows', qty: 5 }], runSeconds: 240 },
+  // The Conquerors of Wraeclast pinnacle: "Can be placed in the mouth of the
+  // Bloodbound Guardians in the Sanguar Sanctuary". The wiki has no area id for it.
+  { id: 'poe2-sevira', name: 'Sevira, Sovereign of Silas', areas: ['Conquerors_Castle_Vampire_Arena'], entry: [{ name: "Sevira's First Signet", qty: 1 }, { name: "Sevira's Second Signet", qty: 1 }, { name: "Sevira's Third Signet", qty: 1 }], runSeconds: 240, wikiArena: false },
   // The Delirium pinnacle, The Withered Willow. The wiki gives the boss no
   // area id ("The Withered Hollow"), so the arena is matched by hand: the
   // Delirium uniques it drops (Split Personality and the rest).

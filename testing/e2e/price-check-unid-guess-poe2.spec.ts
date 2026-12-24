@@ -1,5 +1,5 @@
-// PoE 2's unidentified uniques: the price check names one from its art, a
-// two-cell belt too (main/src/woke/unid-art.ts), leaves out uniques that can't
+// PoE 2's unidentified uniques: the price check lists what one can be, the one
+// its art shows first (a two-cell belt too, main/src/woke/unid-art.ts), leaves out uniques that can't
 // drop (a Linen Wraps is Killjoy), and Ctrl+Space's "unid <base>" lists them.
 import fs from 'fs'
 import path from 'path'
@@ -56,19 +56,19 @@ function iconPng (url: string): Uint8Array | null {
 }
 
 // The game's screen: dark slots, this belt's art over two cells, the mouse on its right cell.
-function screenWith (game: { bounds: { width: number, height: number }, screen: Uint8Array }, name: string, at: { x: number, y: number }) {
+function screenWith (game: { bounds: { width: number, height: number }, screen: Uint8Array }, name: string | null, at: { x: number, y: number }) {
   const { width, height } = game.bounds
   const cell = height * 0.0488
   const screen = new Uint8Array(width * height * 4)
   const ox = Math.round(at.x - cell * 1.4)
   const oy = Math.round(at.y - cell * 0.5)
   const W = PX * CELLS.w; const H = PX * CELLS.h
-  const px = ART.get(BELTS.find(c => c.name === name)!.icon)!
+  const px = name ? ART.get(BELTS.find(c => c.name === name)!.icon)! : null
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       let col = [20, 22, 30]
       const u = (x - ox) / (cell * CELLS.w); const v = (y - oy) / (cell * CELLS.h)
-      if (u >= 0 && u < 1 && v >= 0 && v < 1) {
+      if (px && u >= 0 && u < 1 && v >= 0 && v < 1) {
         col = [38, 44, 70]
         const io = (Math.floor(v * H) * W + Math.floor(u * W)) * 4
         const al = px[io + 3] / 255
@@ -93,7 +93,7 @@ async function openUnidSearch (overlay: Overlay, query: string) {
   return palette
 }
 
-test('a two-cell belt is named from its art', async ({ overlay, fakeApp }) => {
+test('a two-cell belt: the one its art shows is first, highlighted, and not picked', async ({ overlay, fakeApp }) => {
   expect(BELTS.map(b => b.name).sort()).toEqual(['Headhunter', 'Waistgate', "Zerphi's Genesis"])
   fakeApp.site.reply = (url) => {
     const png = iconPng(url)
@@ -105,12 +105,48 @@ test('a two-cell belt is named from its art', async ({ overlay, fakeApp }) => {
     await overlay.boot({ game: 'poe2' })
     fakeApp.game.cursor = { x: 400, y: 600 }
     screenWith(fakeApp.game, 'Waistgate', { x: 400, y: 600 })
-    await overlay.copyItem(unidText('Belts', BELT))
     const panel = overlay.widget('price-check')
     const strip = panel.getByTestId('unid-guess')
-    await expect(strip).toContainText('Waistgate', { timeout: 15_000 })
-    await expect(strip.getByTestId('unid-guess-star')).toHaveAttribute('title', `Guessed from the art: 3 ${BELT} uniques compared`)
-    await overlay.snap('poe2 unid belt guessed')
+    const tiles = panel.getByTestId('unid-picker').locator('button')
+    // A slow test machine can answer after the tiles are up (marked in place, not first): check again then.
+    await expect(async () => {
+      await overlay.copyItem(unidText('Belts', BELT))
+      await expect(tiles).toHaveCount(3, { timeout: 5000 })
+      await expect(tiles.nth(0)).toContainText('best match', { timeout: 1000 })
+    }).toPass({ timeout: 30_000 })
+    await expect(tiles.nth(0)).toContainText('Waistgate')
+    await expect(tiles.nth(0)).toContainText('best match')
+    await expect(panel.getByText('best match')).toHaveCount(1)
+    await expect(strip).toHaveCount(0)
+    await overlay.snap('poe2 unid belt best match')
+    await tiles.nth(0).click()
+    await expect(strip).toContainText('Waistgate')
+    await expect(strip.getByTestId('unid-guess-why')).toHaveAttribute('title', `Your pick of 3 ${BELT} uniques`)
+  } finally {
+    fakeApp.game.screen = saved
+    fakeApp.game.cursor = savedCursor
+  }
+})
+
+test('art that shows no belt clearly: the list, no best match', async ({ overlay, fakeApp }) => {
+  fakeApp.site.reply = (url) => {
+    const png = iconPng(url)
+    return png ? { status: 200, body: png } : null
+  }
+  const saved = fakeApp.game.screen
+  const savedCursor = fakeApp.game.cursor
+  try {
+    await overlay.boot({ game: 'poe2' })
+    fakeApp.game.cursor = { x: 400, y: 600 }
+    screenWith(fakeApp.game, null, { x: 400, y: 600 })
+    await overlay.copyItem(unidText('Belts', BELT))
+    const panel = overlay.widget('price-check')
+    const picker = panel.getByTestId('unid-picker')
+    await expect(picker.getByTestId('unid-guess-note')).toHaveText('Not clear from the art: pick one.', { timeout: 15_000 })
+    await expect(picker.locator('button')).toHaveCount(3)
+    await expect(picker).not.toContainText('best match')
+    await expect(panel.getByTestId('unid-guess')).toHaveCount(0)
+    await overlay.snap('poe2 unid belt no match')
   } finally {
     fakeApp.game.screen = saved
     fakeApp.game.cursor = savedCursor
@@ -123,7 +159,7 @@ test('a Linen Wraps is Killjoy: the other unique on it is gone from the game', a
   const panel = overlay.widget('price-check')
   const strip = panel.getByTestId('unid-guess')
   await expect(strip).toContainText('Killjoy', { timeout: 15_000 })
-  await expect(strip.getByTestId('unid-guess-star')).toHaveAttribute('title', 'The only Linen Wraps unique that can drop')
+  await expect(strip.getByTestId('unid-guess-why')).toHaveAttribute('title', 'The only Linen Wraps unique that can drop')
   // Change still lists the ruled-out one, last.
   await panel.getByTestId('unid-guess-change').click()
   const list = panel.getByTestId('unid-guess-list')

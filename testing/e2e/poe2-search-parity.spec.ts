@@ -43,7 +43,7 @@ test('essences: life on boots, each tier priced', async ({ overlay }) => {
   await ask(panel, box, 'life boots', 'Essence of the Body on Boots')
   await panel.getByText('Essence of the Body on Boots').first().click()
   await expect(panel.getByText('Greater Essence of the Body').first()).toBeVisible({ timeout: 10_000 })
-  await expect(panel.getByText('+(85-99) to maximum Life').first()).toBeVisible()
+  await expect(panel.getByText('+(80-99) to maximum Life').first()).toBeVisible()
   await overlay.snap('poe2 essences life boots')
 })
 

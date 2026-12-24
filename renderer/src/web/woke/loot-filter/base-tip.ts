@@ -12,7 +12,7 @@ type Breakdown = (group: EconomyGroup, base: string) => PricedName[]
 // tooltip?"). A unique base, Foulborn too, lists the uniques that drop on it
 // with their prices; anything else is its own item.
 export function lootTipRef (it: CurrencyItem, breakdown: Breakdown | null, line: number): ItemTipRef {
-  if (it.cls !== UNIQUE_CLS) return { name: it.bt ?? it.name }
+  if (it.cls !== UNIQUE_CLS) return { name: it.bt ?? it.name, ...(it.level ? { variant: it.level } : {}) }
   const foul = it.name.startsWith(FOULBORN_PREFIX)
   const base = it.bt ?? (foul ? it.name.slice(FOULBORN_PREFIX.length) : it.name)
   const page = ECONOMY_GROUPS.find(g => g.unique)

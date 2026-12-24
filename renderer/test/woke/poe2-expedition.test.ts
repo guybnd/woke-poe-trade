@@ -27,14 +27,14 @@ import { poe2State } from '@/web/woke/map-mods/poe2/state'
 import type { LookupContext } from '@/web/woke/search/lookups/types'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 const data: ExpeditionData = JSON.parse(readFileSync(join(__dirname, '../../public/data/poe2/expedition-mods.json'), 'utf8'))
 const ctx = { price: () => null, items: [], tools: new Set(['woke-map-mods']), divine: null, now: 0, league: null } as unknown as LookupContext
 
 describe('PoE 2 0.5 Logbook and Saga price check', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
 

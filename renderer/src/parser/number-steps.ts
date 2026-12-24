@@ -205,7 +205,7 @@ export const stackSize: SectionStep = {
   read (section, item) {
     const text = labelled(section.slice(0, 1), _$.STACK_SIZE)
     if (text === undefined) return false
-    // "2 448/40": each language separates thousands its own way.
+    // "2,448/40": the thousands' separator goes.
     const [value, max] = text.replace(/[^\d/]/g, '').split('/').map(Number)
     item.stackSize = { value, max }
     readStoredExperience(section, item)

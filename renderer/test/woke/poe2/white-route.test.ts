@@ -21,7 +21,7 @@ import { stepRarityChip } from '@/web/woke/price-insight/white-route'
 import type { StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 const ticked = (stats: ReturnType<typeof initUiModFilters>) => stats.filter((f): f is StatFilter => !f.group && !f.disabled).map(f => f.text)
 
 function setup (file: string) {
@@ -34,7 +34,7 @@ function setup (file: string) {
 describe('PoE 2: Normal on a rare prices its base as a white', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
   })
   afterAll(() => useGameReader(null))

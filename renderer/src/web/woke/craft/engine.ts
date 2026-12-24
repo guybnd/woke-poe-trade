@@ -507,7 +507,7 @@ export function outcomeOf (item: CraftItem, pool: ModPool, action: CraftAction, 
 // PoE 2 essences that swap a mod on a Rare item (the rest upgrade a Magic item to Rare).
 // Every alloy swaps: "Removes a random modifier and augments a Rare item with a
 // new guaranteed modifier".
-const POE2_SWAP_ESSENCE = /^Perfect |^Essence of (?:Hysteria|Delirium|Horror|Insanity|the Abyss|the Breach)$| Alloy$/
+export const POE2_SWAP_ESSENCE = /^Perfect |^Bloodbound Essence$|^Essence of (?:Hysteria|Delirium|Horror|Insanity|the Abyss|the Breach|the Sanguar)$| Alloy$/
 
 // PoE 1's essences that only take a Normal item.
 const POE1_LOW_ESSENCE = /^(?:Whispering|Muttering|Weeping|Wailing) /

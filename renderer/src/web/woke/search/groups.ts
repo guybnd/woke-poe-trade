@@ -9,7 +9,8 @@ export type GroupMode = 'open' | 'folded' | 'off'
 // Rows a folded group shows before its "+N more" row.
 export const GROUP_CAP = 3
 
-// Every group a search can show, in the order they come, with its default.
+// Every group a PoE 1 search can show, in the order they come, with its default
+// (PoE 2's: poe2/group-list.ts).
 // Groups not listed (a new lookup) start folded too.
 export interface GroupInfo { id: string, name: string, mode: GroupMode, note?: string }
 // A mod search's uniques ("item rarity"): mod-index.ts.
@@ -41,6 +42,7 @@ export const SEARCH_GROUPS: readonly GroupInfo[] = [
   { id: "Watcher's Eye mods", name: "Watcher's Eye mods", mode: 'folded' },
   { id: 'Pantheon', name: 'Pantheon', mode: 'folded' },
   { id: 'Zones', name: 'Zones', mode: 'folded' },
+  { id: 'Quest items', name: 'Quest items', mode: 'folded' },
   { id: 'Your saved items', name: 'Your saved items', mode: 'folded' },
   { id: 'Your sales', name: 'Your sales', mode: 'folded' },
   { id: 'Crafting bench', name: 'Crafting bench', mode: 'folded' },

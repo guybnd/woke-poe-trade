@@ -26,7 +26,7 @@ import { rowLabel } from '@/web/price-check/filters/row-label'
 import { affixSlots } from '@/web/price-check/filters/create-stat-filters'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 function openRows (text: string) {
   const out = createPresets(parseItem(text), OPTS)
@@ -61,7 +61,7 @@ function withoutBlock (text: string, header: RegExp) {
 describe('PoE 2: the open-affix rows', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     usePoe2PriceRows(POE2_PRICE_ROWS)
   })
@@ -69,7 +69,7 @@ describe('PoE 2: the open-affix rows', () => {
     usePoe2PriceRows(null)
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('two prefixes and three suffixes: a "1 Empty Prefix" row, unticked, and no suffix row', () => {
@@ -238,12 +238,5 @@ describe('PoE 1: the open-affix rows', () => {
       expect.objectContaining({ id: EMPTY, value: { min: 1 } }),
       expect.objectContaining({ id: CRAFTED, value: { min: 1 } })
     ])
-  })
-
-  it("a Korean or Russian label's count changes too", () => {
-    const ko = { t: () => '비었거나 작업대 모드 1', te: () => true }
-    const ru = { t: () => '1 свободное или ремесленное свойство', te: () => true }
-    expect(rowLabel(ko, 'item.has_empty_modifier', '1 Empty or Crafted Modifier', { min: 3 })).toBe('비었거나 작업대 모드 3')
-    expect(rowLabel(ru, 'item.has_empty_modifier', '1 Empty or Crafted Modifier', { min: 3 })).toBe('3 свободное или ремесленное свойство')
   })
 })

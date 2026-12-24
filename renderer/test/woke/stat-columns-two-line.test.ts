@@ -18,7 +18,7 @@ afterAll(() => { useGameReader(null); Data.useGameData('poe1') })
 describe('a two-line stat in a listing column', () => {
   it('PoE 1: reads the implicit "Gain Maximum Life instead ... at #% of the value"', async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     const ref = 'Gain Maximum Life instead of Maximum Energy Shield from Equipped Armour Items\nat #% of the value'
     const [column] = pickStatColumns([{
       tradeId: ['implicit.stat_581055101'],
@@ -36,7 +36,7 @@ describe('a two-line stat in a listing column', () => {
 
   it('PoE 2: Andvarius\'s rarity column reads its listings, and harvest-style reads see the same stat', async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     const item = parseClipboard(`Item Class: Rings
 Rarity: Unique

@@ -1,7 +1,7 @@
 // The launch-day data patch (scripts/trade-data-patch.mjs): only what changed
 // between two trade-site snapshots reaches our data.
 import { describe, it, expect } from 'vitest'
-import { certainChance, diff, matcherText, remap, remapIds, scope } from '../../../scripts/trade-data-patch.mjs'
+import { certainChance, diff, matcherText, remap, scope } from '../../../scripts/trade-data-patch.mjs'
 
 const stat = (id: string, text: string, type = 'explicit') => ({ id, text, type })
 type Line = { ref: string, better: number, matchers: Array<{ string: string }>, trade: { ids: Record<string, string[]> } }
@@ -86,13 +86,6 @@ describe('moved trade stat ids', () => {
     expect(gmp.trade.ids).toEqual({ explicit: ['explicit.stat_1|1|150'] })
     expect(lines[0]).toEqual({ stats: [fresh] })
     expect(r.renumbered).toHaveLength(1)
-  })
-
-  it('moves or drops dead ids in other languages the way English did', () => {
-    const ru = [line('Даёт Гнев', { explicit: ['explicit.stat_1', 'explicit.stat_2'], fractured: ['fractured.stat_1'] })]
-    const n = remapIds(ru, new Set(['explicit.effect_1', 'explicit.stat_2']), new Map([['explicit.stat_1', 'explicit.effect_1']]))
-    expect(ru[0].trade.ids).toEqual({ explicit: ['explicit.effect_1', 'explicit.stat_2'] })
-    expect(n).toBe(1)
   })
 
   it('changes nothing on a second run', () => {

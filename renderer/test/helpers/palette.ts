@@ -92,7 +92,7 @@ export async function openPalette (game: Game) {
   g.hideForGame(game)
   const Data = await import('@/assets/data')
   Data.useGameData(game)
-  await Data.init('en')
+  await Data.init()
   if (game === 'poe2') await (await import('@/web/woke/poe2/start')).startPoe2()
   const { Host } = await import('@/web/background/IPC')
   Host.proxy = (async (url: string) => reply(url)) as any

@@ -16,10 +16,10 @@ describe('PoE 2 essence gear groups', () => {
     expect(lines.map(l => l.map(p => p.text).join(''))).toEqual([
       'Removes a random modifier and augments a Rare item with a new guaranteed modifier',
       'One Handed Melee Weapon or Bow: Gain (15-20)% of Damage as Extra Fire Damage',
-      'Two Handed Melee Weapon or Crossbow: Gain (25-33)% of Damage as Extra Fire Damage',
+      'Two Handed Melee Weapon, Trap or Crossbow: Gain (25-33)% of Damage as Extra Fire Damage',
       'Right click this item then left click a Rare item to apply it.'
     ])
     expect(lines[1][0].tags).toEqual([['One Handed Melee Weapon', 'Cutlass'], ['Bow', 'Crude Bow']])
-    expect(lines[2][0].tags).toEqual([['Two Handed Melee Weapon', 'Jagged Greataxe'], ['Crossbow', 'Makeshift Crossbow']])
+    expect(lines[2][0].tags).toEqual([['Two Handed Melee Weapon', 'Jagged Greataxe'], ['Trap', 'Clay Trap'], ['Crossbow', 'Makeshift Crossbow']])
   })
 })

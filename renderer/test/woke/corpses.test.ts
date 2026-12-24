@@ -21,7 +21,7 @@ import { loadGameData } from '../helpers/game-data'
 
 beforeAll(loadGameData)
 
-const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Mirage', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 const items: Array<{ name: string, namespace: string, craftable?: unknown }> = readFileSync(join(__dirname, '../../public/data/en/items.ndjson'), 'utf8')
   .trim().split('\n').map(l => JSON.parse(l))

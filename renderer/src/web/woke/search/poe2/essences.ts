@@ -3,7 +3,7 @@
 // "essence boots") and get the essences that add it, each tier's roll on that
 // slot, priced. A provider of registry.ts.
 //
-// The mods are each essence's item text (poe2wiki, data/poe2/item-text.json):
+// The mods are each essence's item text (the game's, data/poe2/item-text.json):
 // "Belt, Body Armour, Helmet or Shield: +(85-99) to maximum Life Amulet, ...".
 import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { shallowRef } from 'vue'
@@ -28,16 +28,17 @@ export interface Essence {
 
 // The slot names the item text uses, longest first so "Body Armour" wins over
 // "Armour".
-const SLOT_NAMES = ['One Handed Melee Weapon', 'Two Handed Melee Weapon', 'Melee Weapon', 'Martial Weapon', 'Body Armour', 'Crossbow', 'Equipment', 'Jewellery', 'Sceptre', 'Helmet', 'Shield', 'Amulet', 'Gloves', 'Quiver', 'Armour', 'Boots', 'Focus', 'Staff', 'Wand', 'Belt', 'Ring', 'Bow']
+const SLOT_NAMES = ['One Handed Melee Weapon', 'Two Handed Melee Weapon', 'Melee Weapon', 'Martial Weapon', 'Body Armour', 'Crossbow', 'Equipment', 'Jewellery', 'Sceptre', 'Helmet', 'Shield', 'Amulet', 'Gloves', 'Quiver', 'Armour', 'Boots', 'Focus', 'Staff', 'Wand', 'Belt', 'Ring', 'Trap', 'Bow']
 const SLOT = `(?:${SLOT_NAMES.join('|')})`
 const SLOT_LIST = new RegExp(`(${SLOT}(?:, ${SLOT})*(?: or ${SLOT})?): `, 'g')
 
 export function parseEssence (name: string, text: string): Essence | null {
-  const m = /^(Lesser |Greater |Perfect )?(Essence of .+)$/.exec(name)
+  const m = /^(Lesser |Greater |Perfect )?(Essence of .+|\S+ Essence)$/.exec(name)
   if (!m) return null
-  const at = text.indexOf('guaranteed modifier')
-  if (at < 0) return null
-  const body = text.slice(at + 'guaranteed modifier'.length).trim()
+  // "guaranteed Fractured Crafted modifier" on Essence of the Breach.
+  const lead = /guaranteed (?:Fractured Crafted )?modifier/.exec(text)
+  if (!lead) return null
+  const body = text.slice(lead.index + lead[0].length).trim()
   const heads = [...body.matchAll(SLOT_LIST)]
   const lines: EssenceLine[] = []
   heads.forEach((h, i) => {
@@ -60,10 +61,10 @@ const COVERS: Record<string, string[]> = {
   'One Handed Melee Weapon': ['one hand', 'weapon'],
   'Two Handed Melee Weapon': ['two hand', 'weapon'],
   'Melee Weapon': ['one hand', 'two hand', 'weapon'],
-  'Martial Weapon': ['one hand', 'two hand', 'bow', 'crossbow', 'weapon'],
+  'Martial Weapon': ['one hand', 'two hand', 'bow', 'crossbow', 'trap', 'weapon'],
   'Armour': ['body armour', 'helmet', 'gloves', 'boots', 'shield'],
   'Jewellery': ['ring', 'amulet'],
-  'Equipment': ['body armour', 'helmet', 'gloves', 'boots', 'shield', 'ring', 'amulet', 'belt', 'one hand', 'two hand', 'bow', 'crossbow', 'weapon', 'quiver', 'focus', 'wand', 'staff', 'sceptre']
+  'Equipment': ['body armour', 'helmet', 'gloves', 'boots', 'shield', 'ring', 'amulet', 'belt', 'one hand', 'two hand', 'bow', 'crossbow', 'trap', 'weapon', 'quiver', 'focus', 'wand', 'staff', 'sceptre']
 }
 const covers = (slot: string, want: string) => (COVERS[slot] ?? [slot.toLowerCase()]).includes(want)
 
@@ -92,6 +93,8 @@ const SLOT_WORDS: Record<string, string> = {
   sceptre: 'sceptre',
   bow: 'bow',
   crossbow: 'crossbow',
+  trap: 'trap',
+  traps: 'trap',
   weapon: 'weapon'
 }
 // Short words players use for a mod.
@@ -186,7 +189,7 @@ export function essenceLookup (essences: readonly Essence[]): Lookup {
     // An essence by its name ("essence of the body", "greater essence of
     // ice"): that family's card, every slot.
     const named = query.trim().toLowerCase().replace(/^(lesser|greater|perfect)\s+/, '')
-    if (/^essence of\s+\S/.test(named)) {
+    if (/^essence of\s+\S|^\S+ essence$/.test(named)) {
       const fams = [...byFamily.keys()].filter(f => f.toLowerCase().startsWith(named))
       if (fams.length) return fams.slice(0, 4).map(f => familyCard(f, byFamily.get(f)!, null, [], ctx)).filter((c): c is LookupCard => c != null)
     }
@@ -210,7 +213,7 @@ export function essenceLookup (essences: readonly Essence[]): Lookup {
 export function readEssences (stackables: Record<string, { text?: string }>): Essence[] {
   const out: Essence[] = []
   for (const [name, s] of Object.entries(stackables)) {
-    if (!s.text || !/Essence of /.test(name)) continue
+    if (!s.text || !/\bEssence\b/.test(name)) continue
     const e = parseEssence(name, s.text)
     if (e) out.push(e)
   }

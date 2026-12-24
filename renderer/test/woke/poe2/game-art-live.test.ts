@@ -20,7 +20,7 @@ describe('PoE 2 local art the app does not ship', () => {
     })
     Data.useArtFallback((ns, name) => ns === 'GEM' && name === 'Shroud' ? LEARNED : undefined)
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
   })
   afterAll(() => {
     Data.useArtFallback(null)

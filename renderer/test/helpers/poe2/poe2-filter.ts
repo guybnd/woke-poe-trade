@@ -31,7 +31,7 @@ export const poe2 = { items: [] as Poe2DataItem[], own: null as OwnTables | null
 
 export async function setupPoe2Filter () {
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
   lootGame.value = 'poe2'
   // As the app has them once the filter loads (filter-names.ts loadFilterNames).
   filterNames.value = NAMES

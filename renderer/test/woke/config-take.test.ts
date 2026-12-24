@@ -16,6 +16,8 @@ vi.hoisted(() => {
 
 type Payload = { contents: string, quiet?: boolean }
 const handlers = new Map<string, (payload: Payload) => void>()
+// What the settings file holds when the app starts.
+let file: string | null = null
 const sent: Array<{ name: string, payload: Payload }> = []
 vi.mock('@/web/background/IPC', () => ({
   MainProcess: { onEvent () {}, sendEvent () {} },
@@ -23,7 +25,7 @@ vi.mock('@/web/background/IPC', () => ({
     isElectron: false,
     onEvent: (name: string, fn: (payload: Payload) => void) => { handlers.set(name, fn) },
     sendEvent: (e: { name: string, payload: Payload }) => { sent.push(e) },
-    getConfig: async () => null
+    getConfig: async () => file
   }
 }))
 vi.mock('@/web/overlay/widget-registry.js', () => ({ registry: { widgets: [] } }))
@@ -152,5 +154,15 @@ describe("each game's own fields", () => {
     expect(widget('woke-pob-builds')).toMatchObject({ pinned: ['Boneshatter.xml'], activeBuild: 'Boneshatter.xml', byGame: { poe2: { pinned: ['Lightning Arrow.xml'] } } })
     expect('fieldsGame' in widget('woke-pob-builds')).toBe(false)
     expect(widget('woke-loot-filter')).toMatchObject({ sourceName: 'Mine.filter', edits: loot().edits })
+  })
+})
+
+describe('a config saved in a language that is gone', () => {
+  it('reads the English game and its site, and keeps what 1.330.47 needs to open it', async () => {
+    const own = ['price-check', 'item-check'].map((wmType, i) => ({ wmId: 8 + i, wmType, wmTitle: '', wmWants: 'hide', wmZorder: 8 + i, wmFlags: [] }))
+    file = JSON.stringify({ ...base(), widgets: [...base().widgets, ...own], language: 'cmn-Hant', realm: 'pc-garena', useIntlSite: true, leagueId: 'Covens' })
+    await initConfig()
+    file = null
+    expect(AppConfig()).toMatchObject({ language: 'en', realm: 'pc-ggg', useIntlSite: false, leagueId: 'Covens' })
   })
 })

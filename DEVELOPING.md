@@ -322,8 +322,6 @@ reply; `node scripts/poe2-trade-sync.mjs snapshot --trust` accepts it. Push your
 own commit to its branch and it leaves the pull request to you. New wordings the item parser
 has to know are found by the weekly "Game wording" workflow.
 
-Russian, Korean and Chinese item data stays as it last was: English only for now.
-
 By hand, once the league is out (one Event Horizon ticket each):
 
 - [ ] Item tooltips: in `renderer/`, after the patch is out, `npm run gem-tips` and `npm run base-tips` (gems, currency, cards, tattoos and bases, read from the game's own files), then `npm run tip-data -- <League>` once poe.ninja lists the league's uniques.

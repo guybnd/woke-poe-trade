@@ -85,7 +85,7 @@
       @preset="selectPreset"
       @submit="doSearch = true">
       <template #rolls>
-        <woke-roll-presets v-if="!isPoe2" ref="rollPresets" :stats="rowStats" :item="item" :filters="itemFilters" @apply="searchAfterPreset" />
+        <woke-roll-presets v-if="!isPoe2" ref="rollPresets" :stats="rowStats" :item="item" :filters="itemFilters" :as-base="presets.some(p => p.active && p.id === 'filters.preset_base_item')" @apply="searchAfterPreset" />
       </template>
     </filters-block>
     <!-- woke: over the old results' toolbar, so the listings stay where they are. -->
@@ -290,7 +290,7 @@ export default defineComponent({
     // poe.ninja loads for this league (Prices.ts) and hasn't yet.
     function pricesPending (): boolean {
       const league = leagues.selected.value
-      return poeninja.updatedAt.value == null && Boolean(league?.isPopular) && league?.realm === 'pc-ggg' &&
+      return poeninja.updatedAt.value == null && Boolean(league?.isPopular) &&
         itemFilters.value.trade.league === league?.id
     }
 
@@ -475,7 +475,6 @@ export default defineComponent({
         collapseListings: widget.value.collapseListings,
         activateStockFilter: widget.value.activateStockFilter,
         searchStatRange: widget.value.searchStatRange,
-        useEn: AppConfig().useIntlSite,
         currency: (prevItem && !isWarmItem(prevItem) &&
           item.info.namespace === prevItem.info.namespace &&
           item.info.refName === prevItem.info.refName
@@ -786,9 +785,8 @@ export default defineComponent({
       presets: computed(() => presets.value.presets.map(preset =>
         ({ id: preset.id, active: (preset.id === presets.value.active) }))),
       selectPreset (id: string) {
-        // woke: each preset has its own filters; the added mods go along.
-        const added = itemFilters.value.addedMods
-        const groups = itemFilters.value.addedGroups
+        // woke: each preset has its own filters; the added mods go along, except into Bulk, which has no rows to show them.
+        const { addedMods: added, addedGroups: groups } = id === 'filters.preset_bulk' ? {} as Partial<ItemFilters> : itemFilters.value
         presets.value.active = id
         if (added) itemFilters.value.addedMods = added
         if (groups) itemFilters.value.addedGroups = groups

@@ -24,7 +24,7 @@ import { POE2_PRICE_ROWS } from '@/web/price-check/filters/poe2/rows'
 import type { FilterPreset, StatFilter } from '@/web/price-check/filters/interfaces'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 function presetsOf (text: string) {
   const item = parseItem(text)
@@ -37,7 +37,7 @@ const row = (p: FilterPreset, ref: string) => statsOf(p).find(f => f.statRef ===
 describe('PoE 2 price check parity', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     usePoe2PriceRows(POE2_PRICE_ROWS)
   })
@@ -45,7 +45,7 @@ describe('PoE 2 price check parity', () => {
     usePoe2PriceRows(null)
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
   })
 
   it('PC-1: reads "Fire/Cold/Lightning Damage:" lines, so the weapon gets eDPS and total DPS', () => {

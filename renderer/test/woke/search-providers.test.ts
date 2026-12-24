@@ -71,7 +71,7 @@ describe.each(['poe1', 'poe2'] as const)('%s', (game) => {
   const other = game === 'poe1' ? 'poe2' : 'poe1'
   beforeAll(async () => {
     Data.useGameData(game)
-    await Data.init('en')
+    await Data.init()
     updateConfig(defaultConfig())
     gameProviders()
     await vi.waitFor(() => { expect(gameProviders().length).toBeGreaterThan(10) }, 30_000)

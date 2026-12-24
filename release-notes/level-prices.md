@@ -1,0 +1,1 @@
+- Wombgifts are priced by level everywhere (PoE 1): Net worth and your sales use the level of each one you own (a level 40 Ancient Wombgift counted as 14c, not 174c), and where only the name is known, prices go by one dropped in a tier 15 map.

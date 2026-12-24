@@ -15,7 +15,7 @@ import type { StatFilter } from '@/web/price-check/filters/interfaces'
 import { listingTipItem } from '@/web/woke/price-insight/listing-tip'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 
 function presetOf (file: string) {
   const out = createPresets(parseItem(fixture(`items/${file}`)), OPTS)

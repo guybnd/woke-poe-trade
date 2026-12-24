@@ -13,6 +13,8 @@ vi.mock('@/web/Config', () => ({
 }))
 
 /* eslint-disable import-x/first */
+import { ITEM_BY_REF } from '@/assets/data'
+import { priceCheckInput } from '@/web/woke/ui/tooltip/item-menu-logic'
 import { getDetailsId } from '@/web/price-check/trends/getDetailsId'
 import { initUiModFilters } from '@/web/price-check/filters/create-stat-filters'
 import { pickStatColumns, listingStatValue, statTone } from '@/web/woke/price-insight/stat-columns'
@@ -43,6 +45,17 @@ const WOMBGIFT = (ilvl: number) => [
 
 describe('poe.ninja lookups, 3.30 names', () => {
   beforeAll(loadGameData)
+
+  it('a Wombgift checked by name is a tier 15 map drop, one of a known level its own', () => {
+    const check = (variant?: string) => {
+      const ref = { name: 'Ancient Wombgift', variant }
+      const info = ITEM_BY_REF('ITEM', ref.name)![0]
+      const input = priceCheckInput(ref, 'item', info) as { clipboard: string }
+      return getDetailsId(parseItem(input.clipboard))
+    }
+    expect(check()).toEqual({ ns: 'ITEM', name: 'Ancient Wombgift', variant: '75' })
+    expect(check('40')).toEqual({ ns: 'ITEM', name: 'Ancient Wombgift', variant: '40' })
+  })
 
   it('names a tiered map as poe.ninja does', () => {
     const item = parseItem(fixture('items/map-rare-t16-330.txt'))

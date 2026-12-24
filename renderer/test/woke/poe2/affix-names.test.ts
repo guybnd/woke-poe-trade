@@ -15,12 +15,12 @@ const read = (f: string) => JSON.parse(fs.readFileSync(path.join(__dirname, '../
 const ctx: LookupContext = { price: () => null, items: [], tools: new Set(), divine: 100, now: 0, league: { name: 'Standard', startedAt: null } }
 const load = (game: 'poe1' | 'poe2') => async () => {
   useGameData(game)
-  await init('en')
+  await init()
   setGearData({ game, mods: read(game === 'poe1' ? 'craft-mods.json' : 'poe2/mod-tiers.json'), stats: () => null as never, uniqueLevel: () => undefined, baseLevel: () => undefined })
 }
 const show = (look: Lookup, q: string) => look(q, ctx).map(c => `${c.name} | ${c.sub}`)
 const queryOf = (look: Lookup, q: string) => JSON.parse(new URL((look(q, ctx)[0].actions![0] as { url: string }).url).searchParams.get('q')!).query
-afterAll(async () => { setGearData(null); useGameData('poe1'); await init('en') })
+afterAll(async () => { setGearData(null); useGameData('poe1'); await init() })
 
 const min = (id: number, v: number) => ({ id: `explicit.stat_${id}`, value: { min: v } })
 const nothing = (look: Lookup, qs: string[]) => { for (const q of qs) expect({ q, found: show(look, q) }).toEqual({ q, found: [] }) }

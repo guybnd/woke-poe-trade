@@ -21,7 +21,7 @@ import { frameRarity, lineTip } from '@/web/woke/net-worth/tips'
 
 beforeAll(loadGameData)
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: true }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10 }
 
 function query (name: string) {
   const info = ITEM_BY_REF('ITEM', name)![0]

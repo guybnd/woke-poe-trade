@@ -24,13 +24,13 @@ import { POE2_PRICE_ROWS } from '@/web/price-check/filters/poe2/rows'
 import { poeLook } from '@/web/woke/price-insight/poe-kind'
 /* eslint-enable import-x/first */
 
-const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, useEn: false, exact: false }
+const OPTS = { league: 'Standard', merchantOnly: true, currency: null, collapseListings: 'api' as const, activateStockFilter: false, searchStatRange: 10, exact: false }
 const TEXT = fixture('poe2/FracturedCraftedDagger.txt')
 
 describe('PoE 2 fractured crafted mod', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader(POE2_READER)
     usePoe2PriceRows(POE2_PRICE_ROWS)
   })

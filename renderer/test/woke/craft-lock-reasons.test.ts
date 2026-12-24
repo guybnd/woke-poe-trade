@@ -43,7 +43,7 @@ function checkFull (item: CraftItem, pool: ModPool, side: 'prefix' | 'suffix') {
 }
 
 describe('PoE 1', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('a body armour with full prefixes: faded odds there, links for a shared group', () => {
     const { item, pool } = read('poe1', 'items/rare-body-armour-tiers.txt')
@@ -77,7 +77,7 @@ describe('PoE 1', () => {
 
 describe('PoE 2', () => {
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader(POE2_READER)
   })
 

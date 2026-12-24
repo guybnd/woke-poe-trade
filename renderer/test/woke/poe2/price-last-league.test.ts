@@ -114,7 +114,7 @@ describe('real PoE 2 items on the Conquerors chart', () => {
   let unique = ''
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     const g = parseItem(fixture('poe2/UncutSkillGem.txt'))
     gem = { name: g.info.refName, id: denseInfoToDetailsId({ name: g.info.refName }) }

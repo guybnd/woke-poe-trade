@@ -4,6 +4,7 @@
 
 import { shallowRef } from 'vue'
 import type { PriceItem } from '../market/types'
+import { isMapDropRow } from '../shared/price-row'
 import { TROPHY_SLOTS, slotMatcher } from './covens'
 import { BEAST_FAMILIES, beastKind } from './beast-kinds'
 import { TATTOO_TRIBES, tattooTribe, tribeIconItem } from '../scarab-flip/tattoos'
@@ -407,10 +408,11 @@ export function priceGroup (group: PriceGroup, items: PriceItem[], leaveOut?: (i
   const unit = group.unit ?? 1
   // One row per name. Variants: prefer the plain one, and never a 5- or
   // 6-link unique (poe.ninja lists those separately at many times the
-  // price of the one that drops) unless that is all there is.
+  // price of the one that drops) unless that is all there is. An item listed
+  // by level is a map drop's.
   const linked = (i: PriceItem) => /\b[56]L\b/.test(i.variant)
   const better = (a: PriceItem, b: PriceItem) =>
-    group.cheapest ? a.chaos < b.chaos
+    isMapDropRow(a) !== isMapDropRow(b) ? isMapDropRow(a) : group.cheapest ? a.chaos < b.chaos
       : linked(a) !== linked(b) ? !linked(a) : (!a.variant && Boolean(b.variant))
   const best = new Map<string, PriceItem>()
   for (const item of items) {

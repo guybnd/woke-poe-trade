@@ -6,7 +6,7 @@ import type { ParsedItem } from '@/parser'
 import type { FilterOrGroup, FilterPreset, ItemFilters } from './interfaces'
 import type { TradeRequest } from '../trade/pathofexile-trade'
 
-export interface PresetOptions { searchStatRange: number, league: string, merchantOnly: boolean, currency: string | null, collapseListings: 'app' | 'api', activateStockFilter: boolean, useEn: boolean }
+export interface PresetOptions { searchStatRange: number, league: string, merchantOnly: boolean, currency: string | null, collapseListings: 'app' | 'api', activateStockFilter: boolean }
 
 export interface Poe2PriceRows {
   /** Adds PoE 2's rows and chips to every preset; may add a preset. */

@@ -1,6 +1,6 @@
 {
   "source": "the game's Mods (corrupted) and BaseItemTypes (item classes)",
-  "built": "2026-12-20",
+  "built": "2026-12-24",
   "enchants": [
     {"text":"(10-15) Mana gained when you Block","on":{"Buckler":null,"Shield":null}},
     {"text":"(10-15)% chance to Maim on Hit","on":{"Bow":null,"Crossbow":null}},

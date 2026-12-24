@@ -30,7 +30,7 @@ const renamed = items.replaceAll('"Divine Crown"', '"Conqueror Crown"')
 
 beforeAll(async () => {
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
   useGameReader(POE2_READER)
 })
 afterAll(() => { Data.useGameData('poe1') })
@@ -38,9 +38,9 @@ afterAll(() => { Data.useGameData('poe1') })
 describe('PoE 2 data downloaded while the app runs', () => {
   it('reads a new base as soon as the data has it', () => {
     expect(() => parseItem(copy)).toThrow('Parser error')
-    Data.useLiveData('en', renamed, stats)
+    Data.useLiveData(renamed, stats)
     expect(parseItem(copy).info.refName).toBe('Conqueror Crown')
-    Data.useLiveData('en', items, stats)
+    Data.useLiveData(items, stats)
     expect(parseItem(fixture('poe2/NormalItem.txt')).info.refName).toBe('Divine Crown')
   })
 
@@ -49,19 +49,19 @@ describe('PoE 2 data downloaded while the app runs', () => {
     const { readLists } = await import('@/web/woke/loot-filter/item-lists2')
     const has = (name: string) => [readIndex()!.byName.has(name), [...readLists()!.gear.values()].flat().includes(name)]
     expect(has('Divine Crown')).toEqual([true, true])
-    Data.useLiveData('en', renamed, stats)
+    Data.useLiveData(renamed, stats)
     for (const fn of listeners) fn()
     expect(has('Conqueror Crown')).toEqual([true, true])
     expect(has('Divine Crown')).toEqual([false, false])
-    Data.useLiveData('en', items, stats)
+    Data.useLiveData(items, stats)
     for (const fn of listeners) fn()
   })
 
   it("refuses PoE 1's data, broken data and data without its stats, and keeps what it had", () => {
-    expect(() => { Data.useLiveData('en', read('en/items.ndjson'), read('en/stats.ndjson')) }).toThrow('PoE 1 data')
-    expect(() => { Data.useLiveData('en', items, '{"ref":\n') }).toThrow()
-    expect(() => { Data.useLiveData('en', items, stats.split('\n').slice(0, 5).join('\n') + '\n') }).toThrow('Most stats are missing')
-    expect(() => { Data.useLiveData('en', renamed.replaceAll('"Divine Orb"', '"Gone"'), stats) }).toThrow('Cannot find item')
+    expect(() => { Data.useLiveData(read('en/items.ndjson'), read('en/stats.ndjson')) }).toThrow('PoE 1 data')
+    expect(() => { Data.useLiveData(items, '{"ref":\n') }).toThrow()
+    expect(() => { Data.useLiveData(items, stats.split('\n').slice(0, 5).join('\n') + '\n') }).toThrow('Most stats are missing')
+    expect(() => { Data.useLiveData(renamed.replaceAll('"Divine Orb"', '"Gone"'), stats) }).toThrow('Cannot find item')
     expect(parseItem(fixture('poe2/NormalItem.txt')).info.refName).toBe('Divine Crown')
   })
 })

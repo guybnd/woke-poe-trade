@@ -12,7 +12,7 @@ const read = (name: string) => parseItem(fixture(`poe2/${name}.txt`))
 
 beforeAll(async () => {
   Data.useGameData('poe2')
-  await Data.init('en')
+  await Data.init()
   useGameReader(POE2_READER)
 })
 
@@ -141,7 +141,7 @@ describe('PoE 1 is untouched', () => {
   it('reads a PoE 1 copy as before once the PoE 2 reader is off', async () => {
     useGameReader(null)
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     const item = parseItem(fixture('items/' + fixtureFiles('items', '.txt')[0]))
     expect(item.info).toBeTruthy()
   })

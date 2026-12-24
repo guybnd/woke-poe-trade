@@ -12,7 +12,7 @@ export type BaseRename = (name: string) => string | undefined
 
 // Every rebuild asks this for each of the filter's few thousand BaseType names,
 // twice, and each lookup hashes the name: remembered per loaded item data
-// (the lookup is replaced when the data loads or the language changes).
+// (the lookup is replaced when the data loads or updates).
 let cache = new Map<string, string | undefined>()
 let cacheFor: typeof ITEM_BY_REF | null = null
 export const gemBaseName: BaseRename = name => {

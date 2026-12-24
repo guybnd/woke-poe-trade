@@ -266,7 +266,7 @@ async function tipFor (ref: ItemTipRef): Promise<{ model: TipModel | null, marke
   if (model && kind === 'item' && /^(?:\w+ )?Essence of /.test(ref.name)) model = await withEssence(model, ref.name)
   // Corpses have an empty bases entry; they take "You have" like currency.
   if (model && kind === 'item' && pack.bases?.[ref.name] && !isCorpse(ref.name)) return await withBaseExtras(model, ref, market)
-  if (model && (kind === 'item' || kind === 'card')) model = await withHeld(model, ref.name, market)
+  if (model && (kind === 'item' || kind === 'card')) model = await withHeld(model, ref.name, market, ref.variant)
   return { model, market }
 }
 
@@ -293,7 +293,7 @@ async function rowTipFor (ref: ItemTipRef, kind: TipKind): Promise<{ model: TipM
     if (done.uniques) return { model, market, uniques: done.uniques }
   }
   // "You have N" counts by name: only where the row is the item itself.
-  if (model.name === ref.name && (row.kind === 'item' || row.kind === 'card')) model = await withHeld(model, ref.name, market)
+  if (model.name === ref.name && (row.kind === 'item' || row.kind === 'card')) model = await withHeld(model, ref.name, market, ref.variant)
   return { model, market }
 }
 
@@ -314,13 +314,15 @@ async function forbiddenNotable (name: string): Promise<{ cls: string, group: st
 }
 
 // "You have 34 · 1.2 div" from Net worth's last stash read.
-async function withHeld (model: TipModel, name: string, market: TipMarket | null): Promise<TipModel> {
+async function withHeld (model: TipModel, name: string, market: TipMarket | null, variant?: string): Promise<TipModel> {
   try {
+    // A PoE 1 Wombgift is priced by its level: counted by it, or with no worth.
+    const byLevel = !isPoe2Data() && name.endsWith(' Wombgift')
     const { heldCount, heldParts } = await import('./held')
-    const n = await heldCount(name)
+    const n = await heldCount(name, byLevel ? variant : undefined)
     if (!n) return model
     price ??= usePrice()
-    const worth = market && !market.range && !market.varies ? market.chaos * n : null
+    const worth = market && !(byLevel && !variant) && !market.range && !market.varies ? market.chaos * n : null
     const line = heldParts(n, worth ? formatChaos(worth, price.divine.value) : null, isPoe2Data())
     return { ...model, sections: [...model.sections, [line]] }
   } catch {

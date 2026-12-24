@@ -89,7 +89,7 @@ for (const game of ['poe2', 'poe1'] as const) {
   describe(`${game} unique mod lines`, () => {
     beforeAll(async () => {
       Data.useGameData(game)
-      await Data.init('en')
+      await Data.init()
     })
     afterAll(() => { Data.useGameData('poe1') })
 
@@ -216,7 +216,7 @@ describe('real copies', () => {
 
   it('PoE 2: The Wanderer reads all five lines, with their trade stats', async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     const res = parseClipboard(WANDERER)
     if (res.isErr()) throw new Error(res.error)
     const item = res.value
@@ -230,7 +230,7 @@ describe('real copies', () => {
 
   it('PoE 2: Andvarius reads its two rarity lines as one stat, not plain rarity plus a leftover', async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     const res = parseClipboard(ANDVARIUS)
     if (res.isErr()) throw new Error(res.error)
     expect(res.value.unknownModifiers).toEqual([])
@@ -241,7 +241,7 @@ describe('real copies', () => {
 
   it.each([['as shown', ''], ['with the break\'s space', ' ']])('PoE 2: Greentusk reads its three Parried lines as one stat (%s)', async (_, indent) => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
     const res = parseClipboard(greentusk(indent))
     if (res.isErr()) throw new Error(res.error)
     expect(res.value.unknownModifiers).toEqual([])
@@ -250,7 +250,7 @@ describe('real copies', () => {
 
   it('PoE 1: Vis Mortis reads its Unholy Might line', async () => {
     Data.useGameData('poe1')
-    await Data.init('en')
+    await Data.init()
     const res = parseClipboard(VIS_MORTIS)
     if (res.isErr()) throw new Error(res.error)
     expect(res.value.unknownModifiers).toEqual([])
@@ -271,7 +271,7 @@ ROLL seconds to Minion Revival timer when you cast Bunkerbuster`
 describe('a stat whose minus stays outside the number', () => {
   beforeAll(async () => {
     Data.useGameData('poe2')
-    await Data.init('en')
+    await Data.init()
   })
   afterAll(() => { Data.useGameData('poe1') })
 

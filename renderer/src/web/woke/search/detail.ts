@@ -4,7 +4,6 @@
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
 import { ITEM_BY_REF, isPoe2Data } from '@/assets/data'
-import { poeWebApi } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
 import { onSharedDataChange } from '@/web/woke/app/live-data'
 import { savedPriceSeries } from '../market/db'
@@ -13,7 +12,6 @@ import type { PriceItem } from '../market/types'
 import type { MarketTrackerWidget } from '../market/widget'
 import { VARIABLE_ITEMS, useTradePrices } from '../shared/unid-prices'
 import { uniquesOnBase } from '../shared/uniques-on-base'
-import { toast } from '../ui'
 import { loadTipBases, loadTipDrops, loadTipUniques, loadTipVestigial } from '../ui/tooltip/item-tip'
 import { dropOf } from '../ui/tooltip/tip-content'
 import type { TipPack } from '../ui/tooltip/tip-content'
@@ -84,8 +82,6 @@ export function useSearchDetail (selected: Ref<Entry | null>, prices: SearchPric
     : 'One trade search for unidentified copies.')
   function lookUpUnid () {
     const league = leagues.selectedId.value
-    // The queries use English names, which the regional trade sites won't match.
-    if (poeWebApi() !== 'www.pathofexile.com') { toast('Needs the international trade site'); return }
     if (!unidName.value || !league || !prices.divine.value) return
     tradePrices.ask(league, prices.divine.value, unidName.value)
   }

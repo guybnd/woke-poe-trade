@@ -131,9 +131,8 @@ function toggle (g: NewsGroup) {
   saveConfigQuietly()
   uiTrace(`What's new › ${picked.value ? 'open' : 'fold'} ${g.key}`)
 }
-// A sample price check goes by the item's English name.
-// A sample check needs English names, and its items are PoE 1's.
-function sampleChecks () { return AppConfig().language === 'en' && !isPoe2Data() }
+// A sample price check's items are PoE 1's.
+const sampleChecks = () => !isPoe2Data()
 const byName = computed(sampleChecks)
 // What a SHOW_ME_NEEDS line needs: a build in the PoB builds list (read by
 // its window when it mounts; none read yet counts as none).

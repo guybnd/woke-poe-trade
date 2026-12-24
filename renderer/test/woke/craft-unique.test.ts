@@ -31,7 +31,7 @@ function load (game: 'poe1' | 'poe2', name: string) {
 
 describe('Craft on uniques (PoE 2)', () => {
   beforeAll(async () => {
-    Data.useGameData('poe2'); await Data.init('en')
+    Data.useGameData('poe2'); await Data.init()
     useGameReader((await import('@/parser/poe2/steps')).POE2_READER)
     poe2KindOf = (await import('@/web/woke/craft/poe2/kind')).poe2KindOf
   })
@@ -139,7 +139,7 @@ describe('Craft on uniques (PoE 2)', () => {
 })
 
 describe('Craft on uniques (PoE 1)', () => {
-  beforeAll(async () => { Data.useGameData('poe1'); await Data.init('en') })
+  beforeAll(async () => { Data.useGameData('poe1'); await Data.init() })
 
   it('a PoE 1 unique keeps its Divine and Vaal Orb, and no Architect\'s Orb', () => {
     const { item, pool } = load('poe1', 'items/unique-belt-catalysed.txt')
