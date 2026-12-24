@@ -19,6 +19,7 @@ use woke_net::Client;
 use woke_pages::log::Goes;
 use woke_pages::{Pages, Part, Said};
 use woke_pob::Pob;
+use woke_settings::merge::merge;
 use woke_setup::{Ask, Setup};
 use woke_web::{Browser, Event, Mouth, Options, Own, Place, page};
 
@@ -30,7 +31,7 @@ const SETUP: (i32, i32) = (820, 600);
 
 /// For the overlay, from any thread.
 pub enum Word {
-    /// The settings changed somewhere else: the setup window.
+    /// The settings changed, in another window or a tab.
     Settings,
     /// The app starts again, or ends.
     Restart,
@@ -85,10 +86,12 @@ pub struct Host {
     mouths: Arc<Mouths>,
     tell: UnboundedSender<Word>,
     playing: Mutex<Playing>,
-    /// The settings as the overlay holds them: what it last took or saved.
-    had: Mutex<Arc<Value>>,
     /// Where the marks of a scan are over the game: the same for each game played.
     pub marks: Arc<woke_screen::marks::Marks>,
+    /// The settings as the native windows last had them all: what they change is told from these.
+    had: Mutex<Arc<Value>>,
+    /// And as the setup window has them, while it's open.
+    setup_has: Mutex<Option<SetupHas>>,
     /// The setup window, while it's open.
     window: Mutex<Option<Browser>>,
     /// Nothing is asked of the internet, for tests.
@@ -170,7 +173,11 @@ impl woke_setup::Events for Events {
             if let Some(h) = self.host.get().and_then(Weak::upgrade) { h.flushed() }
             return
         }
-        if name == "MAIN->CLIENT::config-changed" { self.mouths.tabs.told(&payload["contents"]) }
+        // The tools' page gets them from the overlay, once what it holds itself is in (`Tools::told`).
+        if name == "MAIN->CLIENT::config-changed" {
+            if let Some(h) = self.host.get().and_then(Weak::upgrade) { h.tabs().changed(&h.setup); h.tell_setup() }
+            return
+        }
         self.mouths.say(&woke_pages::event(name, payload));
     }
     fn log(&self, line: &str) { let _ = self.tell.unbounded_send(Word::Log(line.into())); }
@@ -208,6 +215,30 @@ impl woke_setup::Desk for Ours {
     fn set_opens_at_login(&self, on: bool) { updates::set_opens_at_login(on) }
 }
 
+/// The setup window works on a copy too. Before each save it asks for the settings as they
+/// are (`config-fresh`) and puts what was picked there into those: so what it changed is told
+/// from that answer, whatever it heard meanwhile.
+struct SetupHas { fresh: Arc<Value>, told: Arc<Value> }
+/// Its calls.
+struct SetupPage(Weak<Host>);
+impl Part for SetupPage {
+    fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
+        let got = Present(self.0.clone()).answer(op, args);
+        if op == "config-fresh"
+            && let Some(Ok(Value::String(text))) = &got
+            && let Some(fresh) = woke_setup::files::parse(text)
+            && let Some(host) = self.0.upgrade()
+            && let Some(has) = lock(&host.setup_has).as_mut()
+        {
+            has.fresh = Arc::new(fresh);
+        }
+        got
+    }
+    fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> { if op == "config-fresh" { None } else { Present(self.0.clone()).answer_text(op, args) } }
+    fn event(&self, name: &str, payload: &Value) -> bool { Present(self.0.clone()).event(name, payload) }
+    fn flush(&self, within: Duration) -> bool { Present(self.0.clone()).flush(within) }
+}
+
 impl Host {
     /// For what else has news for the overlay.
     pub fn teller(&self) -> UnboundedSender<Word> { self.tell.clone() }
@@ -240,27 +271,59 @@ impl Host {
         let read = setup.clone();
         let switches = move || { read.wait_for_prefs(); let p = read.prefs(); (p.auto_update, p.update_while_playing) };
         updates::start((prefs.auto_update, prefs.update_while_playing), switches, move |name, payload| open.say(&woke_pages::event(name, payload)), tell.clone());
-        let host = Arc::new(Host { had: Mutex::new(setup.settings()), setup, mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), window: Mutex::default(), offline, ui });
+        let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), had: Mutex::default(), setup_has: Mutex::default(), window: Mutex::default(), offline, ui });
         let _ = own.set(Arc::downgrade(&host));
         host
     }
 
-    /// The settings as the native windows and the page have them together.
-    /// Never waits for the disk. The page was told already.
-    pub fn save(&self, now: &Value) {
-        debug_assert_eq!(std::thread::current().id(), self.ui);
-        // `had` stays what the overlay holds: the rest reaches it with `Word::Settings`.
-        let had = std::mem::replace(&mut *lock(&self.had), Arc::new(now.clone()));
-        let saved = self.setup.save_over(&had, now);
-        // The setup window holds a copy of its own.
-        if let Some(m) = &*lock(&self.mouths.setup) { m.say(woke_pages::tell::changed(&saved.to_string())) }
-        self.mouths.tabs.changed(&saved);
-    }
-    /// The settings as they are now, for the overlay to hold.
-    pub fn take_settings(&self) -> Arc<Value> {
+    /// The settings, for the native windows: they hold a copy from here on.
+    pub fn start_settings(&self) -> Value {
         let now = self.setup.settings();
         *lock(&self.had) = now.clone();
-        now
+        (*now).clone()
+    }
+    /// The settings as the native windows and the page have them together. What
+    /// changed in them is saved: a change of the setup window's or a tab's that
+    /// they haven't heard of yet stays, and reaches them as `Word::Settings`.
+    /// Never waits for the disk. The page was told already.
+    pub fn save(&self, mine: &Value) {
+        debug_assert_eq!(std::thread::current().id(), self.ui);
+        let mut had = lock(&self.had);
+        let now = self.setup.save_since(&had, mine);
+        // They hold `mine`: what else is in `now` is news to them.
+        *had = if *now == *mine { now } else { Arc::new(mine.clone()) };
+        drop(had);
+        // The setup window and the tabs hold copies of their own.
+        self.tell_setup();
+        self.mouths.tabs.changed(&self.setup);
+    }
+    /// The settings as they are now, with what the native windows changed and haven't saved.
+    pub fn take_settings(&self, mine: &Value) -> Value {
+        let (mut had, now) = (lock(&self.had), self.setup.settings());
+        let all = merge(&had, mine, &now);
+        *had = now;
+        all
+    }
+    /// The setup window hears of the settings as they are now, unless it has them.
+    pub(crate) fn tell_setup(&self) {
+        // Held while it's said, so that it hears of two changes in their order.
+        let mut held = lock(&self.setup_has);
+        let Some(has) = held.as_mut() else { return };
+        let now = self.setup.settings();
+        if *now != *has.told { self.say_setup(&now.to_string()) }
+        has.told = now;
+    }
+    fn say_setup(&self, contents: &str) { if let Some(m) = &*lock(&self.mouths.setup) { m.say(woke_pages::tell::changed(contents)) } }
+    /// The setup window saved.
+    fn setup_saved(&self, value: Value, text: &str, quiet: bool) {
+        let mut held = lock(&self.setup_has);
+        let fresh = held.as_ref().map_or_else(|| self.setup.settings(), |h| h.fresh.clone());
+        let now = self.setup.save_since(&fresh, &value);
+        // Its own words come back to it, unless there is more to tell: then all of it.
+        if *now != value { self.say_setup(&now.to_string()) } else if !quiet { self.say_setup(text) }
+        *held = Some(SetupHas { fresh: Arc::new(value), told: now });
+        drop(held);
+        if !quiet { self.mouths.tabs.changed(&self.setup) }
     }
     pub(crate) fn tabs(&self) -> &Tabs { &self.mouths.tabs }
     pub(crate) fn tell(&self, word: Word) { let _ = self.tell.unbounded_send(word); }
@@ -421,8 +484,16 @@ impl Host {
         let (poe2, client) = { let now = lock(&self.playing); (now.poe2, now.client.clone()) };
         // Its league list. The first setup is before any game, so there may be no client yet.
         let client = client.or_else(|| if self.offline { None } else { crate::overlay::client(poe2).inspect_err(|e| { let _ = self.tell.unbounded_send(Word::Log(format!("setup: {e}"))); }).ok() });
-        let parts: [Arc<dyn Part>; 1] = [Arc::new(Present(Arc::downgrade(self)))];
-        let pages = self.pages(poe2, client, move || kept.settings().to_string(), &parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
+        let parts: [Arc<dyn Part>; 1] = [Arc::new(SetupPage(Arc::downgrade(self)))];
+        let own = Arc::downgrade(self);
+        let contents = move || {
+            let Some(host) = own.upgrade() else { return kept.settings().to_string() };
+            let mut held = lock(&host.setup_has);
+            let now = kept.settings();
+            *held = Some(SetupHas { fresh: now.clone(), told: now.clone() });
+            now.to_string()
+        };
+        let pages = self.pages(poe2, client, contents, &parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
         let options = Options {
             title: "Woke PoE Trade · Setup".into(), url: format!("{}/index.html#setup", woke_pages::SITE), place: Place::Window { w: SETUP.0, h: SETUP.1 },
             data: paths::kept().join("tools"), new_windows_here: false, login: None, own: Some(self.own(&pages, None)),
@@ -432,7 +503,8 @@ impl Host {
             let Some(this) = this.upgrade() else { return };
             match e {
                 Event::Said(words) => match pages.hear(&words) {
-                    Said::Save { text, temporary, quiet, .. } => this.setup.save(&text, temporary, quiet),
+                    Said::Save { text, temporary: true, quiet, .. } => this.setup.save(&text, true, quiet),
+                    Said::Save { value, text, quiet, .. } => this.setup_saved(value, &text, quiet),
                     Said::Restart => { let _ = this.tell.unbounded_send(Word::Restart); }
                     Said::Quit => { let _ = this.tell.unbounded_send(Word::Quit); }
                     Said::Look(all) => { let _ = this.tell.unbounded_send(Word::Look(all)); }
@@ -442,6 +514,7 @@ impl Host {
                 Event::Failed(why) => { let _ = this.tell.unbounded_send(Word::Log(format!("setup: {why}"))); }
                 Event::Closed { .. } => {
                     (*lock(&this.mouths.setup), *lock(&this.window)) = (None, None);
+                    *lock(&this.setup_has) = None;
                     this.setup.setup_closed(false);
                 }
                 _ => {}

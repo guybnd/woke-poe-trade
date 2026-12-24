@@ -156,6 +156,7 @@ pub(super) fn put_starter(bytes: &[u8], own: &Path) -> Result<(), String> {
 fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle, n: u32, reopened: bool) -> End {
     let dir = root.version(v);
     let Ok(m) = Manifest::at(&dir) else { return End::Failed };
+    if !Root::may_run(&dir.join(&m.exe)) { return End::Broken(format!("{}: version {v} isn't one, so it isn't started.", woke_made_up::MARK)) }
     let Ok(local) = super::local() else { return End::Failed };
     let (data, moved) = who.settle_data(&local);
     let guard = guard(n);
@@ -223,6 +224,8 @@ fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle,
         return if leaving.is_some() { End::Quit } else { End::Crashed };
     }
     if shared.is_some_and(|s| s.restart.load(Acquire) == 1) && leaving.is_none() { let _ = root.ended_well(v); return End::Restart }
+    // A test build that found a folder of the player's: no other version is tried.
+    if woke_made_up::TEST && code == woke_made_up::STOPPED as u32 { return End::Quit }
     // Task Manager's "End task", and Windows signing out: meant, and no fault of a new version.
     if matches!(code, 0 | 1 | 0x4001_0004) { let _ = root.ended_well(v); return End::Quit }
     if leaving.is_some() { End::Quit } else { End::Failed }

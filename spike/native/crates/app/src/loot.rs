@@ -88,6 +88,8 @@ pub fn reload_line(file: &str) -> String { format!("/itemfilter {}", file.strip_
 /// saved again is reloaded however soon that follows.
 fn reload() -> Option<ui::Reload> {
     in_game().then(|| Rc::new(move |file: &Path, _: &mut App| {
+        // Another filter of that name may lie in the player's real folder.
+        if woke_made_up::TEST { return eprintln!("A test build types no /itemfilter: {}", file.display()) }
         use std::hash::{DefaultHasher, Hash, Hasher};
         let mut h = DefaultHasher::new();
         std::fs::read(file).unwrap_or_default().hash(&mut h);

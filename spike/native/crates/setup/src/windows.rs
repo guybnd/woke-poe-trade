@@ -17,7 +17,9 @@ use windows::core::{GUID, HSTRING, PCWSTR, PWSTR, Result};
 /// one, and the caller's may be set up otherwise. `owner`: the window it
 /// belongs to, which takes no clicks meanwhile.
 pub fn pick(ask: &Ask, owner: Option<isize>) -> Option<PathBuf> {
-    let ask = ask.clone();
+    let mut ask = ask.clone();
+    // Where it opens; for `Save` only a name.
+    ask.start = ask.start.filter(|s| (ask.what == What::Save && !s.contains(['\\', '/', ':'])) || woke_made_up::may(std::path::Path::new(s)));
     std::thread::spawn(move || unsafe {
         let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
         let out = show(&ask, owner).ok();
@@ -28,6 +30,7 @@ pub fn pick(ask: &Ask, owner: Option<isize>) -> Option<PathBuf> {
     })
     .join()
     .ok()?
+    .filter(|p| woke_made_up::may(p))
 }
 
 unsafe fn show(ask: &Ask, owner: Option<isize>) -> Result<PathBuf> {
@@ -86,14 +89,17 @@ fn known(id: &GUID, made: &str) -> Option<PathBuf> {
 
 /// Documents (wherever the player moved them) and the user's own folder.
 pub fn places() -> Places {
+    if let Some(pc) = woke_made_up::pc() { return Places { documents: pc.documents.clone(), home: pc.home.clone() } }
     Places { documents: known(&FOLDERID_Documents, woke_home::DOCUMENTS).unwrap_or_default(), home: known(&FOLDERID_Profile, "").unwrap_or_default() }
 }
 
 /// Where today's app keeps its settings, whether or not they are there.
 pub fn todays_folder() -> Option<PathBuf> {
+    if let Some(pc) = woke_made_up::pc() { return Some(crate::desk::todays_folder(&pc.roaming)) }
     known(&FOLDERID_RoamingAppData, woke_home::ROAMING).map(|d| crate::desk::todays_folder(&d))
 }
 /// The one the first start takes over.
 pub fn source() -> Option<PathBuf> {
+    if let Some(pc) = woke_made_up::pc() { return crate::takeover::source(&pc.roaming) }
     known(&FOLDERID_RoamingAppData, woke_home::ROAMING).and_then(|d| crate::takeover::source(&d))
 }

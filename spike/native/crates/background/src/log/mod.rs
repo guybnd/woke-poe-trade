@@ -4,7 +4,7 @@ mod follow;
 mod range;
 mod tail;
 
-pub use find::{Found, find_logs, running_game_log};
+pub use find::{Found, find_logs, looks_at, running_game_log};
 pub use follow::{Follower, start_offset};
 pub use range::{line_time, read_range};
 pub use tail::read_tail;
