@@ -883,7 +883,8 @@ const mine = game => kept => {
 const own = {
   name: 'price-check-own', page: true, start: 60000,
   open: open(ctx => ({
-    before: mine(ctx.game),
+    // PoE 2's stash is read by the stash sync, and counts while that is on.
+    before: kept => { mine(ctx.game)(kept); if (ctx.game === 2) put(path.join(kept, 'apt-data/woke-app.json'), { stashReader: true, stashReaderChosen: true, poe2StashSync: true }) },
     change: c => {
       settings(c)
       wants(c, WORTH)
@@ -1012,20 +1013,26 @@ const signedIn = kept => {
 }
 const sync = {
   name: 'price-check-sync', page: true, games: [2], start: 60000,
-  open: open(() => ({ env: { WOKE_SAVED_LIMIT: '40:60:60' }, before: signedIn })),
+  // Signed in as someone who doesn't exist, told only to saved answers (crates/signin/tests/made_up.rs).
+  open: open(() => ({ page: true, env: { WOKE_SAVED_LIMIT: '12:300:60', WOKE_SAVED_ACCOUNT: 'MadeUp#0001' }, before: signedIn, change: c => { settings(c); wants(c, WORTH, { poe2View: 'stash' }) } })),
   parts: [
-    of('undo-after-exclude', 90, "Exclude on the trade allowance's card leaves that kind out of the stash sync, and Undo brings it back.", 'The account and what it lists are made up.', async (c, finds, ctx, s) => {
+    of('undo-after-exclude', 150, "Exclude on the trade allowance's card leaves that kind out of the stash sync, and Undo brings it back.", 'The account and what it lists are made up.', async (c, finds, ctx, s) => {
       const { p } = ctx, kept = () => JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/woke-app.json'), 'utf8')).poe2StashExclude ?? []
-      await c.window(c.of('rare'))
-      await c.search()
-      // The sync fills it by itself, a search at a time.
+      const synced = () => p.session.log.filter(l => /app: asked: .*\/search\/.*"account":/.test(l)).length
+      await p.must(WORTH, 'net worth')
+      await p.press('[data-poe2-stash-sync]', WORTH)
+      // A third of the limit is the sync's: there it waits.
+      if (!finds.check('the stash sync searches', await p.wait(() => synced() >= 4, 40000, 300), `${synced()} searches: ${(await p.js(inTool(WORTH)))?.slice(0, 200)}`)) return
+      await p.overlay(false)
+      // Three checks bring it past half, where the bar shows.
+      for (const f of ['RareRingResLife', 'RareBuckler', 'MagicItem']) { await c.rest(); await c.window(`poe2/${f}.txt`); await c.search() }
       const card = await p.wait(async () => {
         const bar = p.place(O, 'allowance')
         if (!bar) { await sleep(1000); return null }
         await c.away()
         await p.act(`move ${middle(bar).map(Math.round).join(' ')}`)
         return await p.wait(() => c.names(/^exclude-/).length && p.place(O, 'allowance-card'), 1500)
-      }, 45000, 200)
+      }, 20000, 200)
       if (!finds.check('the card has the sync, with Exclude', card, c.names(/allowance|clude/).join(' '))) return
       const name = c.names(/^exclude-(?!top)/)[0] ?? 'exclude-top'
       const before = kept().length
@@ -1055,6 +1062,8 @@ const tools = {
   name: 'price-check-tools', page: true, start: 60000,
   open: open(ctx => ({
     page: true,
+    // The searches of the last ten minutes count, not only the last second's.
+    env: { WOKE_SAVED_LIMIT: '100:600:60' },
     before: kept => { signedIn(kept); worth(kept, ctx.game); fs.mkdirSync(gameFolder(kept, ctx.game), { recursive: true }) },
     // Tools a player has had for a while: without them the check offers no bookmark and its menus no Watch.
     change: c => { settings(c); withFilter(c); wants(c, SEARCHES, { entries: [], poe2: { entries: [] } }); wants(c, WORTH); wants(c, MARKET, { view: 'watchlist', period: '24h', minChaos: 5, typeFilter: '', watchlist: [] }) }
@@ -1100,9 +1109,10 @@ const tools = {
       finds.check('eight checks searched', made === files.length, String(made))
       await p.must(WORTH, 'net worth')
       const used = () => p.js(`(() => { const e = document.querySelector('[data-allowance="meter"] [data-allowance-kind="search"]'); return e ? e.innerText : null })()`)
-      const said = await p.wait(async () => /\d/.test(await used() ?? '') && used(), 10000, 300)
+      const count = t => Number(/(\d+)\s*\//.exec(t ?? '')?.[1] ?? -1)
+      const said = await p.wait(async () => { const t = await used(); return count(t) >= made && t }, 10000, 300) || await used()
       if (!finds.check('Net worth shows the allowance', said, (await p.js(inTool(WORTH)))?.slice(0, 300))) return
-      finds.check("and counts the price check's searches", Number(/(\d+)\s*\//.exec(said)?.[1]) >= 1, said)
+      finds.check("and counts the price check's searches", count(said) >= made, said)
       await p.keep('net-worth')
     }, { app: true }),
     of('wiki-in-item-info', 60, "Wiki on an item's menu opens the wiki inside the overlay.", 'What the wiki says: nothing of the internet is asked.', async (c, finds, ctx) => {
