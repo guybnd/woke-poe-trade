@@ -13,7 +13,7 @@ pub fn extra_ink(p: f64) -> Rgba { if p > 0. { UP } else if p < 0. { DOWN } else
 pub enum Extra { Set(f64), Step(f64) }
 
 /// None: what it covers have different ones.
-pub fn extra_score(id: &'static str, v: Option<f64>, title: impl Into<SharedString>, act: On<Extra>, window: &mut Window, cx: &mut App) -> AnyElement {
+pub fn extra_score(id: &'static str, v: Option<f64>, title: impl Into<SharedString> + 'static, act: On<Extra>, window: &mut Window, cx: &mut App) -> AnyElement {
     let button = |sign: &'static str, by: f64, says: &'static str| {
         let act = act.clone();
         div().id(says).flex().flex_none().items_center().justify_center().w(px(20.)).h(px(22.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).text_color(GOLD_HI).cursor_pointer().hover(|s| s.border_color(ACCENT)).child(sign).tooltip(tip(says))

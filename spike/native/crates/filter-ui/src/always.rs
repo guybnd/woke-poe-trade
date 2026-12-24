@@ -88,7 +88,7 @@ pub fn lists(c: &Currency, rows: &[Row], poe2: bool) -> Lists {
         let row = by.get(name.as_str()).copied();
         let cat = row.map(|r| r.cat);
         let kind = cat.map_or(Kind::Currency, Cat::kind);
-        let mut add = |list: &mut Vec<Line>, is: Is, why: String, step: Option<u8>, reset: Reset| list.push(Line {
+        let add = |list: &mut Vec<Line>, is: Is, why: String, step: Option<u8>, reset: Reset| list.push(Line {
             is, key: name.clone(), name: name.clone(), item: true, cat, kind, why, step, reset: Some(reset), open: cat.is_some() && kind != Kind::Special, reason: Reason::Mine, art: art_of(row, name), count: None,
         });
         // A step of its own wins over everything else on the row.

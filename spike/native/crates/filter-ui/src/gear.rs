@@ -155,7 +155,7 @@ pub fn is_changed(w: &Weights, d: &Weights, c: &Currency, game: Game) -> bool {
     w.need != d.need || w.always.len() != d.always.len() || w.always.iter().any(|k| !d.always.contains(k)) || !w.off.is_empty() || !w.cases.is_empty() || !w.case_off.is_empty() || !w.case_always.is_empty() || w.loud != d.loud || w.look != d.look || !w.ranks.is_empty() || !w.extra.is_empty() || steps_by_hand(c, game).next().is_some() || Wk::ALL.iter().any(|k| w.mult[*k] != d.mult[*k])
 }
 /// Special gear with a step set by hand (PoE 1's rows).
-fn steps_by_hand(c: &Currency, game: Game) -> impl Iterator<Item = &'static Str> { t::SPECIAL_ROWS.iter().map(|r| &r.name).filter(move |n: &&'static Str| game == Game::Poe1 && c.items.get(**n).is_some_and(|e| e.step.is_some())) }
+fn steps_by_hand(c: &Currency, game: Game) -> impl Iterator<Item = &'static Str> { t::SPECIAL_ROWS.iter().map(|r| r.name).filter(move |n| game == Game::Poe1 && c.items.get(n.as_str()).is_some_and(|e| e.step.is_some())) }
 /// Back to its points: no step by hand.
 pub fn clear_step(c: &mut Currency, name: &str) {
     let mut e = c.items.get(name).cloned().unwrap_or_default();
@@ -293,7 +293,7 @@ mod tests {
     #[test]
     fn shares_and_looks() {
         assert_eq!((share(1, 2000), share(500, 2000), share(0, 2000)), ("0.1%".into(), "25%".into(), "0%".into()));
-        let (mut w, mut cur) = (Weights::defaults(Game::Poe1), Currency::default());
+        let (mut w, mut cur) = (Weights::defaults(Game::Poe1), Currency::read(&serde_json::Value::Null, Game::Poe1));
         let d = Weights::defaults(Game::Poe1);
         assert!(!is_changed(&w, &d, &cur, Game::Poe1));
         move_look(&mut w, Look::Fract, Some(Channel::Text), Some(0));

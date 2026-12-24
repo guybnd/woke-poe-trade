@@ -233,7 +233,7 @@ impl Ranks {
                     let w = &mut c.presets.weights;
                     w.ranks.retain(|r| r.0.ends_with(" Flask") || r.0.ends_with(" Tincture"));
                     if w.on { w.extra.clear() }
-                })))))).into_any_element())
+                }))))).into_any_element())
     }
     fn bar(&self, poe2: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let field = woke_ui::text_input::well(false).w(px(160.)).h(px(24.)).child(self.find.clone());

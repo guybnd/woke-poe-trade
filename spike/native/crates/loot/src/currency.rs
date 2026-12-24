@@ -20,7 +20,7 @@ pub mod poe2 {
     pub const FROM: [f64; 4] = [0.1, 0.3, 1.0, 6.0];
     pub const SLOT_FLOOR: [f64; 7] = [0.005, 0.01, 0.02, 0.1, 0.2, 0.4, 0.8];
     pub const CURRENCY: [f64; 5] = [0.1, 0.25, 1.0, 2.5, 10.0];
-    pub const CURRENCY_STRICT: [f64; 7] = [1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 4.0];
+    pub const CURRENCY_STRICT: [f64; 7] = [1.0, 1.0, 1.0, 1.0, 1.0, 2.5, 4.0];
     pub const BIG_FLOOR: [f64; 7] = [0.0, 0.0, 0.0, 2.0, 2.0, 4.0, 4.0];
     pub const KEPT_MIN: (usize, f64) = (3, 0.015);
     pub const MIN_CARDS: [f64; 7] = [0.0, 0.0, 0.0, 0.2, 0.2, 0.2, 0.2];

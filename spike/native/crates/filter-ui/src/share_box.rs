@@ -1,5 +1,4 @@
 //! Share a profile as a code or a file, or bring one in (ShareBox.vue). Files go to and come from the app's own `shared` folder.
-use crate::level;
 use crate::look::*;
 use crate::model::{Filter, FilterEvent};
 use crate::pages::PageCx;
@@ -260,6 +259,7 @@ impl Render for ShareBox {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     use woke_loot::currency::ItemEdit;
     use woke_loot::tuning::Game;
     fn cats() -> Cats { [("Chaos Orb", "orbs"), ("The Doctor", "cardcur")].map(|(a, b)| (a.to_string(), b.to_string())).into() }

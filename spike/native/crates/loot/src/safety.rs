@@ -307,7 +307,8 @@ pub fn net2(cx: &Ctx, doc: &Doc, prices: &Prices2, divine: f64) -> NetList {
     let mut stacks: HashMap<i64, Vec<Str>> = HashMap::new();
     let mut seen = HashSet::new();
     for (name, cls, kind) in drops2(&cx.items) {
-        let Some(chaos) = prices.item(name).filter(|_| seen.insert(name)) else { continue };
+        // A logbook is in the data twice, as a fragment and as a book: each is judged.
+        let Some(chaos) = prices.item(name).filter(|_| seen.insert((name, cls.clone()))) else { continue };
         let mut f = Facts {
             name: name.clone(),
             base_type: Some(name.clone()),
@@ -353,6 +354,7 @@ pub fn net2(cx: &Ctx, doc: &Doc, prices: &Prices2, divine: f64) -> NetList {
         }
     }
     js::sort(&mut out.plain);
+    out.plain.dedup();
     js::sort(&mut out.unique);
     if !stacks.is_empty() {
         let mut s: Vec<_> = stacks.into_iter().collect();

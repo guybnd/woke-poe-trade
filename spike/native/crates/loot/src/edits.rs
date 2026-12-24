@@ -426,7 +426,9 @@ pub fn homes(doc: &Doc, edit: &Edit) -> Vec<Home> {
             out.push(s.clone());
         }
     }
-    let of = |kind: &Str| doc.blocks().filter(move |b| b.kind == *kind);
+    fn of<'a>(doc: &'a Doc, kind: &'a Str) -> impl Iterator<Item = &'a Block> {
+        doc.blocks().filter(move |b| b.kind == *kind)
+    }
     let mine = edit.rule.as_str();
     let last = |s: &str| s.rsplit("->").next().unwrap_or("").to_string();
     let under = |a: &str, b: &str| a.strip_prefix(b).is_some_and(|r| r.starts_with("->"));
@@ -449,11 +451,11 @@ pub fn homes(doc: &Doc, edit: &Edit) -> Vec<Home> {
     let mut out = vec![];
     for kind in kinds {
         let mut tiers = vec![];
-        for b in of(&kind).filter(|b| !b.disabled && (!matches!(edit.what, What::Move { .. }) || list(b).is_some())) {
+        for b in of(doc, &kind).filter(|b| !b.disabled && (!matches!(edit.what, What::Move { .. }) || list(b).is_some())) {
             put(&mut tiers, &b.tier);
         }
         for tier in tiers {
-            let some = |ok: &dyn Fn(&Cond) -> bool| of(&kind).filter(|b| b.tier == tier).any(|b| b.conditions.iter().any(ok));
+            let some = |ok: &dyn Fn(&Cond) -> bool| of(doc, &kind).filter(|b| b.tier == tier).any(|b| b.conditions.iter().any(ok));
             let fits = match &edit.what {
                 What::Stack { .. } => some(&|c| c.key == "StackSize" && c.op == ">="),
                 What::Number { key, .. } => some(&|c| c.key == *key),
@@ -466,7 +468,7 @@ pub fn homes(doc: &Doc, edit: &Edit) -> Vec<Home> {
             let mut label = rule_label(&kind, &tier);
             // Rules with no tags all read the same, so say what each one is.
             if tier.starts_with('#') {
-                let first = of(&kind).find(|b| b.tier == tier);
+                let first = of(doc, &kind).find(|b| b.tier == tier);
                 let what: Vec<String> = first.into_iter().flat_map(|b| b.conditions.iter().take(2)).map(|c| format!("{} {}", c.key, c.values.iter().take(2).map(|v| v.as_str()).collect::<Vec<_>>().join(" "))).collect();
                 label = format!("{label}: {}", if what.is_empty() { "every item".to_string() } else { what.join(", ") });
             }
