@@ -80,6 +80,12 @@ async function attach (name) {
           },
           mounted: async () => await run('(document.querySelector("#app")?.childElementCount ?? 0) > 0'),
           state: async () => { const s = await run('fetch("/config").then(r => r.json())'); return s },
+          ask: async (op) => await run(`new Promise((res, rej) => { const w = new WebSocket(location.origin.replace("http", "ws") + "/events"); const id = 777000 + Math.floor(Math.random() * 999); w.onopen = () => w.send(JSON.stringify({ name: "CLIENT->MAIN::woke-request", payload: { id, op: "${op}", args: null } })); w.onmessage = m => { const e = JSON.parse(m.data); if (e.name === "MAIN->CLIENT::woke-response" && e.payload.id === id) { res(e.payload); w.close() } }; w.onerror = () => rej(new Error("ws")); setTimeout(() => rej(new Error(op + ": no answer")), 12000) })`),
+          reader: async () => {
+            const warm = await app.ask('ocr-warm')
+            const load = (await app.ask('perf-stats')).data?.timings?.find(t => t.name === 'OCR worker load')
+            check(warm.ok && warm.data?.ok, `${name}: the screen reader loads`, `${Math.round(load?.last)} ms`)
+          },
           log: async () => await run('new Promise((res, rej) => { const w = new WebSocket(location.origin.replace("http", "ws") + "/events"); w.onmessage = m => { const e = JSON.parse(m.data); if (e.name === "MAIN->CLIENT::log-entry") { res(e.payload.message); w.close() } }; w.onerror = () => rej(new Error("ws")) })'),
           quit: async () => {
             await run('new Promise(res => { const w = new WebSocket(location.origin.replace("http", "ws") + "/events"); w.onopen = () => { w.send(JSON.stringify({ name: "CLIENT->MAIN::user-action", payload: { action: "quit" } })); res(1) } })').catch(() => {})
@@ -178,6 +184,9 @@ try {
   console.log(updateLines(log))
   check(/not available/i.test(log), 'the real update feed offers it nothing')
   check(!/Installing 1\./.test(log) && asarHash() === hashTest, 'it does not update itself back')
+  const ocr = fs.readdirSync(path.join(appDir(), 'resources/cv-ocr'))
+  check(!ocr.some(f => /opencv/.test(f)) && ocr.some(f => /tesseract/.test(f)), 'OpenCV is gone from the installed files', ocr.join(' '))
+  await app.reader()
   await app.priceCheck('install-check/poe1.txt', 'Adds 7 to 13 Physical Damage to Attacks')
   await app.quit()
   const after = readCfg()
@@ -189,6 +198,7 @@ try {
   fs.writeFileSync(PREFS, JSON.stringify({ ...prefs, game: 'poe2', gameChosen: true }))
   app = await start('test build, PoE 2')
   check(await app.mounted(), 'it starts for PoE 2')
+  await app.reader()
   await app.priceCheck('install-check/poe2.txt', '+75 to maximum Energy Shield')
   check(asarHash() === hashTest, 'still the test build')
   await app.quit()
