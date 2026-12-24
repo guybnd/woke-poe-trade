@@ -7,32 +7,18 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use woke_net::cookies::SESSION;
 use woke_pages::signed::{self, Flow, Goes, Home, News};
-use woke_pages::windows::{Beside, Keys, Sites, Ways, dress, heard, run, sleep, wake};
-use woke_web::{Browser, Event, Extra, Mouth, Options, Place, page, read_login};
+use woke_pages::windows::{Keys, Sites, Ways, dress, heard, run, scroll_to, scrolled, sleep, wake};
+use woke_web::{Browser, Event, Extra, Mouth, Options, Place, is_asleep, is_visible, page, read_login};
 
-/// Where the site with the login stands. The one switch between the two.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Stands {
-    /// In the tools' own window.
-    Inside,
-    /// In a window of its own over its place in the tool.
-    Over,
-}
-pub const STANDS: Stands = Stands::Inside;
-
-/// The sites in the tools' window, on its thread. `made`: a new window of the
-/// app's own, which having the keyboard puts nothing away.
-pub fn sites(keys: Keys, signed: Box<dyn signed::Opener>, seen: bool, stands: Stands, made: impl Fn(isize) + 'static, say: impl Fn(String) + 'static) -> Option<Rc<Sites>> {
+/// The sites in the tools' window, on its thread.
+pub fn sites(keys: Keys, signed: Box<dyn signed::Opener>, seen: bool, say: impl Fn(String) + 'static) -> Option<Rc<Sites>> {
     let (env, window) = page::stage()?;
-    let beside = (stands == Stands::Over).then(|| Beside { made: Rc::new(made), front: Rc::new(page::active) });
-    let all = Sites::new(env, window, keys, signed, seen, beside, say);
+    let all = Sites::new(env, window, keys, signed, seen, say);
     let it = Rc::downgrade(&all);
-    let it_too = it.clone();
-    page::follow(Some(Rc::new(move || if let Some(all) = it_too.upgrade() { all.moved() })));
-    page::watch((stands == Stands::Over).then(|| Rc::new(move |seen, over| if let Some(all) = it.upgrade() { all.stands(seen, over) }) as _));
+    page::follow(Some(Rc::new(move || if let Some(all) = it.upgrade() { all.moved() })));
     Some(all)
 }
 
@@ -53,8 +39,11 @@ pub struct Opener {
     /// The tools' own window: all news goes over its thread.
     pub mouth: Mouth,
     pub log: Arc<dyn Fn(String) + Send + Sync>,
+    /// `signed::CLOSES`, but for a test.
+    pub closes: Duration,
 }
 impl signed::Opener for Opener {
+    fn closes(&self) -> Duration { self.closes }
     fn home(&self) -> Home { self.home.clone() }
     fn later(&self, what: Box<dyn FnOnce() + Send>) { self.mouth.later(what) }
     fn open(&self, id: u64, turn: u64, frame: isize, url: &str) -> Option<Box<dyn signed::View>> {
@@ -62,7 +51,9 @@ impl signed::Opener for Opener {
         let tell = move |news: News| mouth.later(move || heard(id, turn, news));
         let pass = self.login.pass();
         let options = Options { title: String::new(), url: url.into(), place: Place::Inside { parent: frame }, data: self.data.clone(), new_windows_here: false, login: None, own: None };
-        let (home, site, keys, words) = (self.home.clone(), self.site.clone(), self.keys.clone(), tell.clone());
+        let (held, on_it) = (self.keys.held.clone(), tell.clone());
+        let keys = Keys { ours: self.keys.ours.clone(), held: Arc::new(move |on| { held(on); on_it(News::Held(on)) }) };
+        let (home, site, words) = (self.home.clone(), self.site.clone(), tell.clone());
         let gate = Door { pass: pass.clone(), site: self.site.clone() };
         let fill = move |c: &_, v: &_| {
             let flow = Rc::new(RefCell::new(Flow::new(home.clone())));
@@ -121,11 +112,16 @@ impl signed::View for View {
     fn reload(&self) { self.browser.page(|_, v| { wake(v); let _ = unsafe { v.Reload() }; }) }
     fn place(&self, size: Option<(i32, i32)>) {
         if let Some((w, h)) = size { self.browser.size(w, h) }
+        let log = self.log.clone();
         self.browser.page(move |c, v| {
-            if size.is_some() { wake(v) }
+            if size.is_some() {
+                if !is_visible(c) && is_asleep(v) { log(format!("{IT}, back in sight: it slept until now")) }
+                wake(v)
+            }
             let _ = unsafe { c.SetIsVisible(size.is_some()) };
         })
     }
+    fn scroll(&self, to: [i32; 2]) { self.browser.page(move |_, v| scroll_to(v, to)) }
     fn run(&self, call: u64, code: &str) {
         let (id, code, tell, home) = (self.id, code.to_string(), self.tell.clone(), self.home.clone());
         self.browser.page(move |_, v| {
@@ -139,17 +135,27 @@ impl signed::View for View {
         })
     }
     fn sleep(&self) {
-        let log = self.log.clone();
+        let (log, tell) = (self.log.clone(), self.tell.clone());
         self.browser.page(move |c, v| {
             // Only a hidden page may.
-            let mut shows = Default::default();
-            let was = unsafe { c.IsVisible(&mut shows) }.is_ok() && shows.as_bool();
+            let was = is_visible(c);
             if was { let _ = unsafe { c.SetIsVisible(false) }; }
-            sleep(v, move |r| log(format!("the trade site in a tool, out of sight: {}{}", match r { Ok(true) => "asleep".into(), Ok(false) => "the browser won't let it sleep".into(), Err(e) => format!("it can't sleep: {e}") }, if was { " (it still counted as shown)" } else { "" })))
+            log(format!("{IT}, out of sight: asked to sleep{}", if was { ", though it still counted as shown" } else { "" }));
+            // Asked first: a script wakes a page that sleeps.
+            let page = v.clone();
+            scrolled(v, move |at| {
+                if let Some(at) = at { tell(News::Scrolled(at)) }
+                sleep(&page, move |r| {
+                    log(format!("{IT}, out of sight: {}", match &r { Ok(true) => "asleep".into(), Ok(false) => "the browser won't let it sleep".into(), Err(e) => format!("it can't sleep: {e}") }));
+                    tell(News::Slept(r == Ok(true)))
+                })
+            })
         })
     }
     fn moved(&self) { self.browser.page(|c, _| { let _ = unsafe { c.NotifyParentWindowPositionChanged() }; }) }
 }
+/// In the app's log.
+const IT: &str = "the trade site in a tool";
 fn sent() { if let Some(f) = FLOW.with(|f| f.borrow().clone()) { f.borrow_mut().sent() } }
 
 /// A `Pass` for windows on this site, "https://www.pathofexile.com": the browser has the app's login there.

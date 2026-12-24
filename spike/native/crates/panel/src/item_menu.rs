@@ -138,7 +138,7 @@ pub(crate) fn copy_or_wiki(act: Act, item: &Entry, cx: &mut App) -> Option<(Stri
             let undo = ties()?.watch(item.kind?, &item.name, on, cx);
             Some((if on { format!("Watching {} in Market", item.name) } else { format!("Stopped watching {}", item.name) }, Some(undo)))
         }
-        Act::Wiki => { match ties() { Some(t) => t.wiki(&item.plate, cx), None => cx.open_url(&item.wiki) } None }
+        Act::Wiki => { match ties() { Some(t) => t.wiki(&item.plate, cx), None => woke_ui::open_link(&item.wiki, cx) } None }
         Act::Copy => { cx.write_to_clipboard(ClipboardItem::new_string(item.name.clone())); said(format!("Copied \"{}\"", item.name)) }
         Act::Text => { cx.write_to_clipboard(ClipboardItem::new_string(item.text.clone()?)); said("Copied the item text".into()) }
         Act::Price | Act::Trade => None,

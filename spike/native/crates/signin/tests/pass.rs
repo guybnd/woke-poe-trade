@@ -198,6 +198,7 @@ impl View for Page {
     fn place(&self, _: Option<(i32, i32)>) {}
     fn run(&self, _: u64, _: &str) {}
     fn sleep(&self) {}
+    fn scroll(&self, _: [i32; 2]) {}
 }
 impl Drop for Page { fn drop(&mut self) { self.of.open.lock().unwrap().retain(|t| *t != self.turn) } }
 impl Opener for Browser {
