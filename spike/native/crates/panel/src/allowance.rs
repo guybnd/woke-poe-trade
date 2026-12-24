@@ -1,5 +1,6 @@
 //! The trade allowance: the bar under a check once half of it is used, its
 //! hover card with who used it, and the line under a "Retry after" error.
+use woke_ui::places::Placed as _;
 use super::frame::{Frame, Framed};
 use gpui::{AnyElement, Bounds, Context, Div, PathBuilder, Pixels, Rgba, SharedString, Stateful, Task, anchored, canvas, deferred, div, point, prelude::*, px, relative};
 use serde_json::{Value, json};
@@ -122,11 +123,11 @@ pub(crate) fn bar<T: Framed>(f: &mut Frame, cx: &mut Context<T>) -> Option<AnyEl
     let at = f.meter.at.clone();
     let card = f.meter.open.then(|| all.card(kind)).flatten().map(|c| {
         let b = f.meter.at.get();
-        let body = card(&c, all.sync.as_ref(), &client, f.is_poe2(), cx).id("allowance-card").occlude()
+        let body = card(&c, all.sync.as_ref(), &client, f.is_poe2(), cx).placed("allowance-card").occlude()
             .on_hover(cx.listener(|this, on: &bool, _, cx| { this.frame().meter.on_card = *on; hovered(this, cx) }));
         deferred(anchored().position(b.origin + point(px(10.), px(-6.))).anchor(gpui::Anchor::BottomLeft).snap_to_window_with_margin(px(8.)).child(body)).with_priority(9)
     });
-    Some(div().id("allowance").relative().flex_none().flex().items_center().gap(px(8.)).px(px(10.)).pt(px(2.)).pb(px(3.)).border_t_1().border_color(LINE).num(XS)
+    Some(div().placed("allowance").relative().flex_none().flex().items_center().gap(px(8.)).px(px(10.)).pt(px(2.)).pb(px(3.)).border_t_1().border_color(LINE).num(XS)
         .child(canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().top_0().left_0().size_full())
         .on_hover(cx.listener(|this, on: &bool, _, cx| { this.frame().meter.on_bar = *on; hovered(this, cx) }))
         .child(div().text_color(DIM).whitespace_nowrap().child("TRADE ALLOWANCE")).child(track(share, 4., tone(level)))
@@ -210,7 +211,7 @@ fn card<T: Framed>(card: &Card, sync: Option<&Sync>, client: &Client, poe2: bool
     }).collect();
     let tips: Vec<_> = card.tips.iter().enumerate().map(|(i, t)| {
         let row = div().mt(px(2.)).flex().items_center().gap(px(6.))
-            .child(chip(WARN, if t.sync { '\u{f2f1}' } else { '\u{f071}' }, t.short.clone()).id(("allowance-tip", i)).tooltip(tip(t.line.clone())));
+            .child(chip(WARN, if t.sync { '\u{f2f1}' } else { '\u{f071}' }, t.short.clone()).placed(("allowance-tip", i)).tooltip(tip(t.line.clone())));
         if !t.sync || sync.is_none() { return row }
         row.child(div().flex_1())
             .children(t.exclude.as_ref().map(|(key, name)| leave_out("exclude-top".into(), format!("Exclude {name}"), key, name, cx)))
@@ -226,7 +227,7 @@ fn card<T: Framed>(card: &Card, sync: Option<&Sync>, client: &Client, poe2: bool
         .child(div().flex().items_center().gap(px(6.)).pb(px(4.)).mb(px(2.)).border_b_1().border_color(LINE).child(ring(share, tone))
             .child(div().label(SM).child(card.kind.label())).child(div().bold().text_color(if card.level == Level::Ok { FG } else { tone }).child(format!("{}/{}", num(card.window.hits), num(card.window.max))))
             .child(div().text_color(DIM).child(format!("in {period}"))).child(div().flex_1())
-            .when(card.blocked_for <= 0. && card.clears_in > 0., |d| d.child(div().flex().items_center().gap(px(3.)).id("allowance-clears").text_size(XS).text_color(DIM).tooltip(tip(format!("The {period} window clears within {}.", wait_label(card.clears_in)))).child(icon('\u{f017}', px(10.))).child(short_wait(card.clears_in))))
+            .when(card.blocked_for <= 0. && card.clears_in > 0., |d| d.child(div().flex().items_center().gap(px(3.)).placed("allowance-clears").text_size(XS).text_color(DIM).tooltip(tip(format!("The {period} window clears within {}.", wait_label(card.clears_in)))).child(icon('\u{f017}', px(10.))).child(short_wait(card.clears_in))))
             .child(div().text_size(XS).text_color(DIM).child(if poe2 { "PoE 2" } else { "PoE 1" })))
         .children(card.tools.iter().map(|(t, n)| {
             let sign = ['\u{f688}', '\u{f2f1}', '\u{f00a}'][*t as usize];
@@ -235,7 +236,7 @@ fn card<T: Framed>(card: &Card, sync: Option<&Sync>, client: &Client, poe2: bool
                 .child(track(*n as f64 / top as f64, 5., fill(*t))).child(number(*n))
         }))
         .when(!types.is_empty(), |d| d.child(sub(format!("{} by item type", card.kind.label()))).children(types))
-        .when(card.blocked_for > 0., |d| d.child(div().mt(px(2.)).flex().child(chip(DOWN, '\u{f023}', format!("locked {}", short_wait(card.blocked_for))).id("allowance-locked").tooltip(tip(format!("Locked by the trade site for {}.", wait_label(card.blocked_for)))))))
+        .when(card.blocked_for > 0., |d| d.child(div().mt(px(2.)).flex().child(chip(DOWN, '\u{f023}', format!("locked {}", short_wait(card.blocked_for))).placed("allowance-locked").tooltip(tip(format!("Locked by the trade site for {}.", wait_label(card.blocked_for)))))))
         .children(tips).children(acts)
         .child(sub("Trade site rules".into()))
         .children(client.rules().into_iter().map(|(label, rules, waiting)| div().flex().gap(px(6.)).text_size(XS).child(div().w(px(69.)).flex_none().text_color(if waiting > 0 { WARN } else { DIM }).child(label))

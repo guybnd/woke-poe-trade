@@ -412,6 +412,7 @@ impl Render for Field {
             .on_mouse_move(cx.listener(Self::mouse_move))
             .child(FieldText(cx.entity()))
             .children(self.peek.as_ref().filter(|_| !crate::tips::gone(wheel::HINT)).map(|_| peek(self.bounds)))
+            .children(crate::places::spot(|| format!("box {}", self.placeholder))).children(crate::places::word(|| self.text.clone()))
     }
 }
 

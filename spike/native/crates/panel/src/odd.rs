@@ -1,5 +1,6 @@
 //! The window for a check that isn't a price: a quest item's notes, an item
 //! too new for the data, one that can't be read, and no league to price in.
+use woke_ui::places::Placed as _;
 use super::frame::{Frame, Framed, note_box, shell};
 use super::listings::Market;
 use super::ninja::coin_file;
@@ -210,8 +211,8 @@ impl Odd {
             .child(div().flex().items_start().justify_between().gap(px(8.)).child(div().min_w_0().body(px(16.)).flex().flex_col()
                 .children(item.name.clone().map(|n| div().truncate().text_color(UNIQUE).child(n)))
                 .child(div().truncate().when(item.name.is_some(), |d| d.text_color(DIM)).child(item.r#type.clone())))
-                .children(count.map(|n| div().id("new-count").flex_none().px(px(6.)).num(SM).text_color(DIM).bg(CHIP_GROUND).rounded(px(8.)).tooltip(tip(format!("{n} listed on the trade site"))).child(n))))
-            .child(div().flex().child(small_chip(item.note_short()).id("new-note").child(icon('\u{f05a}', px(10.))).flex_row_reverse().tooltip(tip(item.note()))));
+                .children(count.map(|n| div().placed("new-count").flex_none().px(px(6.)).num(SM).text_color(DIM).bg(CHIP_GROUND).rounded(px(8.)).tooltip(tip(format!("{n} listed on the trade site"))).child(n))))
+            .child(div().flex().child(small_chip(item.note_short()).placed("new-note").child(icon('\u{f05a}', px(10.))).flex_row_reverse().tooltip(tip(item.note()))));
         if item.transfigured { return out }
         let body = match found {
             Found::Loading => div().flex().flex_col().gap(px(6.)).children((0..3).map(|_| div().h(look::tall(20.)).bg(CHIP_ON).rounded(px(2.)))),
@@ -226,7 +227,7 @@ impl Odd {
                         .child(div().flex().flex_none().items_center().gap(px(3.)).child(js::locale((l.price_amount * 100.).round() / 100.)).children(coin.map(|u| picture(coin_file(u, poe2), 16.)))
                             .child(div().label(SM).text_color(DIM).child(coin.map_or(l.price_currency.clone(), Into::into))))
                         .child(div().flex_1().text_size(SM).text_color(FAINT).children(worth.as_ref().and_then(|w| w.your_unit(l.price_amount, &l.price_currency))))
-                        .child(div().id(("new-age", i)).flex_none().text_color(FAINT).tooltip(tip(l.relative_date.clone())).child(age))
+                        .child(div().placed(("new-age", i)).flex_none().text_color(FAINT).tooltip(tip(l.relative_date.clone())).child(age))
                 }))
             }
         };

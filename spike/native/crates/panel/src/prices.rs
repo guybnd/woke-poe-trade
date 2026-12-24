@@ -1,5 +1,6 @@
 //! poe.ninja and the bulk exchange in the window: which of them answers a check
 //! instead of a trade search, and where their parts sit.
+use woke_ui::places::Placed as _;
 use super::bulk_table::{Ask, BulkEvent, BulkTable};
 use super::ninja::{About, Kept, NinjaEvent, NinjaMark, NinjaVerdict, stack_value};
 use super::saved_day::SavedPrices;
@@ -327,7 +328,7 @@ impl Panel {
         let poe2 = self.data.is_poe2();
         let switch = super::item_menu::unit_switch(p.about.unit, poe2, Panel::pick_unit, cx);
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
-            div().id("unit-menu").occlude().min_w(px(200.)).p(px(4.)).flex().flex_col()
+            div().placed("unit-menu").occlude().min_w(px(200.)).p(px(4.)).flex().flex_col()
                 .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
                 .body(MD).text_color(FG)
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.shut_unit_menu(cx); }))

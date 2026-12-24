@@ -1,4 +1,5 @@
 //! The price check in its window: what is in it, top to bottom.
+use woke_ui::places::Placed as _;
 use super::frame::{Frame, Framed, note_box, plaque_left, shell};
 use super::{Escape, Panel};
 use gpui::{AnyElement, Context, MouseButton, Window, div, prelude::*, px};
@@ -71,7 +72,7 @@ impl Render for Panel {
         let mods_spot = self.mark_spot(Stop::Mods).filter(|_| self.list_open && !self.stats().is_empty());
         let content = div().flex().flex_col().children(unid)
             .child(div().p(px(16.)).pt(px(12.)).flex().flex_col().children(verdict.map(|v| div().relative().child(v).children(super::flash::mark("ninja-price")).children(super::flash::mark("card-set")).children(self.mark_spot(Stop::Ninja)))).children(self.retired_note()).children(self.mods_lost_note())
-                .child(div().id("filters").on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
+                .child(div().placed("filters").on_hover(cx.listener(|this, on: &bool, _, _| if !on { this.left = Some(std::time::Instant::now()) }))
                     .child(head).children(chart).children(maps)
                     .when(!strips.is_empty(), |d| d.child(div().pt(px(10.)).mb(px(-6.)).flex().flex_col().children(strips)))
                     .child(div().relative().pt(px(4.)).child(mods).children(mods_spot)))

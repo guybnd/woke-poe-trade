@@ -2,6 +2,7 @@
 //! a new price for it from what the check found, or your own. It is a note to
 //! yourself on Net worth's Listed page; you reprice in game.
 //! (net-worth/ListedPriceBar.vue)
+use woke_ui::places::Placed as _;
 use super::Panel;
 use super::docs::{self, Shelf};
 use super::listed_rules::{self as rules, Checked, Copy, Price, Rates};
@@ -263,7 +264,7 @@ impl Panel {
         let dim = || div().label(XS).text_color(DIM);
         let place = |t: &rules::Tab, col: &str, row: &str| t.x.zip(t.y).map(|(x, y)| format!("{col}{}{row}{}", x + 1., y + 1.));
 
-        let name = div().id("listed-name").min_w_0().truncate().child(l.label()).map(|d| match l.tip.clone().filter(|t| super::item_tip::has_item_tip(&self.data, t)) {
+        let name = div().placed("listed-name").min_w_0().truncate().child(l.label()).map(|d| match l.tip.clone().filter(|t| super::item_tip::has_item_tip(&self.data, t)) {
             Some(t) => self.with_name_menu(d, super::item_menu::Named::Item(l.title().into())).tooltip(super::item_tip::inspect::with_menu(super::item_tip::item_tip(self.data.clone(), t))),
             None => self.names_item(d, l.title()),
         });
@@ -274,7 +275,7 @@ impl Panel {
         if let Some(t) = &l.tab {
             let at = place(t, ", column ", " and row ").map(|at| at + " from the top left").unwrap_or_default();
             let help = if poe2 { format!("Your public stash tab \"{}\"{at}. Stash sync reads it at most every hour", t.name) } else { format!("Your merchant tab \"{}\"{at}, at Faustus", t.name) };
-            first.push(dim().id("listed-tab").tooltip(tip(help)).child(format!("in {}{}", t.name, place(t, " \u{b7} col ", ", row ").unwrap_or_default())).into_any_element());
+            first.push(dim().placed("listed-tab").tooltip(tip(help)).child(format!("in {}{}", t.name, place(t, " \u{b7} col ", ", row ").unwrap_or_default())).into_any_element());
         }
         if b.copies.len() > 1 {
             let few = !b.all_chips && b.copies.len() > CHIPS + 1;
@@ -317,26 +318,26 @@ impl Panel {
         let ready = field.read(cx).value().is_some_and(|n| n > 0.);
         let coin = b.coin();
         let word = |coin: &str| match coin { "exalted" => "ex", "divine" => "div", _ => "chaos" };
-        let list = b.coin_open.then(|| deferred(div().id("listed-coins").absolute().left_0().bottom(px(24.)).occlude().flex().flex_col().bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(2.))
+        let list = b.coin_open.then(|| deferred(div().placed("listed-coins").absolute().left_0().bottom(px(24.)).occlude().flex().flex_col().bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(2.))
             .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.listed.coin_open = false; cx.notify() }))
-            .children([b.small(), "divine"].map(|c| div().id(c).px(px(8.)).h(look::tall(22.)).flex().items_center().num(SM).cursor_pointer().text_color(if c == coin { GOLD } else { FG }).hover(|s| s.bg(ACCENT_SOFT)).child(word(c))
+            .children([b.small(), "divine"].map(|c| div().placed(c).px(px(8.)).h(look::tall(22.)).flex().items_center().num(SM).cursor_pointer().text_color(if c == coin { GOLD } else { FG }).hover(|s| s.bg(ACCENT_SOFT)).child(word(c))
                 .on_click(cx.listener(move |this, _, _, cx| { if let Some(id) = this.listed.copy().map(|l| l.id.clone()) { this.listed.coin = Some((id, c)) } this.listed.coin_open = false; cx.notify() }))))).with_priority(5));
         let mut third: Vec<AnyElement> = vec![
             well(field.read(cx).is_focused(window)).w(look::tall(78.)).h(look::tall(22.)).px(px(4.)).flex().items_center().label(SM).child(field)
                 .on_scroll(cx.listener(|this, e, _, cx| if let Some(up) = wheel::notch("listed-price", e, cx) { this.step_typed(up, cx) })).into_any_element(),
-            div().relative().child(div().id("listed-coin").flex().items_center().gap(px(5.)).h(look::tall(22.)).px(px(6.)).bg(WELL).border_1().border_color(WELL_LINE).label(SM).cursor_pointer().child(word(coin)).child(icon('\u{f078}', px(8.)).text_color(FAINT))
+            div().relative().child(div().placed("listed-coin").flex().items_center().gap(px(5.)).h(look::tall(22.)).px(px(6.)).bg(WELL).border_1().border_color(WELL_LINE).label(SM).cursor_pointer().child(word(coin)).child(icon('\u{f078}', px(8.)).text_color(FAINT))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(|this, _, _, cx| { this.listed.coin_open = !this.listed.coin_open; cx.notify() }))).children(list).into_any_element(),
             small("listed-save").child("Save").tooltip(tip("Saves the price you typed as this listing's new price on Net worth \u{203a} Listed"))
                 .map(|d| if ready { d.on_click(cx.listener(|this, _, _, cx| this.save_typed(cx))) } else { d.opacity(0.5) }).into_any_element(),
         ];
         if set.is_some() {
-            third.push(div().id("listed-clear").flex().items_center().px(px(7.)).h(look::tall(22.)).label(MD).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child("Clear").tooltip(tip("Clear the price you set"))
+            third.push(div().placed("listed-clear").flex().items_center().px(px(7.)).h(look::tall(22.)).label(MD).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child("Clear").tooltip(tip("Clear the price you set"))
                 .on_click(cx.listener(|this, _, _, cx| this.set_listed(None, cx))).into_any_element());
         }
 
         let line = || div().flex().flex_wrap().items_center().gap(px(8.)).min_w_0();
-        let bar = div().id("listed-bar").mx(px(16.)).mb(px(8.)).px(px(12.)).py(px(6.)).border_t_1().border_color(LINE).bg(PANEL_SOLID).label(MD).text_color(FG);
+        let bar = div().placed("listed-bar").mx(px(16.)).mb(px(8.)).px(px(12.)).py(px(6.)).border_t_1().border_color(LINE).bg(PANEL_SOLID).label(MD).text_color(FG);
         Some(if poe2 { bar.flex().flex_col().gap(px(8.)).child(line().children(first)).child(line().children(second)).child(line().children(third)) }
             else { bar.flex().flex_wrap().items_center().gap(px(8.)).children(first).child(div().flex_1()).children(second).children(third) }.into_any_element())
     }
@@ -370,7 +371,7 @@ impl Panel {
 
 fn small(id: &'static str) -> Stateful<Div> { button(id).h(look::tall(22.)).px(px(7.)) }
 fn chip(id: impl Into<gpui::ElementId>, on: bool) -> Stateful<Div> {
-    div().id(id).flex().flex_none().items_center().h(look::tall(20.)).px(px(7.)).label(MD).border_1().rounded(px(2.)).cursor_pointer()
+    div().placed(id).flex().flex_none().items_center().h(look::tall(20.)).px(px(7.)).label(MD).border_1().rounded(px(2.)).cursor_pointer()
         .map(|d| if on { d.border_color(FRAME_HI).text_color(GOLD_HI).bg(CHIP_ON) } else { d.border_color(CHIP_LINE).text_color(DIM).bg(CHIP_GROUND) })
         .hover(|s| s.text_color(GOLD_HI).border_color(FRAME_HI))
 }

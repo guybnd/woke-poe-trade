@@ -246,6 +246,7 @@ import { isWidgetTypeOn } from '../modules'
 import { followChar } from './follow-char'
 import { followGameLog } from '../shared/game-log'
 import type { LogLine } from '../shared/game-log'
+import { fillTool } from '../shared/fill-defaults'
 import type { CampaignRun, RunTimerStore } from './run-timer'
 
 const props = defineProps<{
@@ -254,18 +255,17 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Run timer'
-  props.config.anchor = { pos: 'tc', x: 50, y: 1 }
-  props.config.autoStart = true
-  props.config.charName = ''
-  props.config.expanded = false
-  props.config.compareTo = null
-  props.config.run = null
-  props.config.history = []
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Run timer'
+  w.anchor = { pos: 'tc', x: 50, y: 1 }
+  w.autoStart = true
+  w.charName = ''
+  w.expanded = false
+  w.compareTo = null
+  w.run = null
+  w.history = []
+})) wm.show(props.config.wmId)
 migrateRunTimer(props.config)
 hideWhilePlaying(props.config)
 if (!props.config.lastLogAt) props.config.lastLogAt = Date.now()

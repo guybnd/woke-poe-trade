@@ -1,6 +1,7 @@
 //! A group of rows under one switch: a mercenary's skill with its support gems,
 //! "None of" the skills it lacks, "One of" a timeless jewel's leaders. These are
 //! plain rows on the left, not the game's centred lines.
+use woke_ui::places::Placed as _;
 use super::numbers::{End2, NumberBox};
 use super::row::gem_icon;
 use super::Panel;
@@ -34,19 +35,19 @@ impl Panel {
             Some(g) if g.kind == GroupKind::One => "One of".into_any_element(),
             _ => self.mod_text(f).into_any_element(),
         };
-        let words = self.words_on_hover(div().id(key("words")), f, None).flex().items_center().gap(px(4.)).min_w_0().cursor_pointer()
+        let words = self.words_on_hover(div().placed(key("words")), f, None).flex().items_center().gap(px(4.)).min_w_0().cursor_pointer()
             .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
             .children(gem_icon(f))
             .when(f.not, |d| d.child(tag("not", SLATE, c(0))))
             .child(div().min_w_0().child(text));
-        let arrow = head.map(|g| div().id(key("arrow")).flex_none().pl(px(6.)).pr(px(4.)).cursor_pointer().text_color(GREY)
+        let arrow = head.map(|g| div().placed(key("arrow")).flex_none().pl(px(6.)).pr(px(4.)).cursor_pointer().text_color(GREY)
             .child(icon(if g.expanded { '\u{f078}' } else { '\u{f054}' }, px(13.)))
             .on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |p| p.fold_group(id)))));
         let boxes = (f.roll.is_some() && f.option.is_none()).then(|| {
             let mut ends = div().group("boxes").relative().flex().flex_none().gap(px(1.));
             for (end, hint) in [(End2::Min, "min"), (End2::Max, "max")] {
                 let b = self.box_of(NumberBox::Row(id, end), hint, GOLD_HI, window, cx);
-                ends = ends.child(woke_ui::text_input::well(false).id(key(hint)).tooltip(tip(Self::box_help(f, end == End2::Min))).w(px(48.)).h(tall(24.)).flex().items_center().num(MD).semibold().child(b.w_full()));
+                ends = ends.child(woke_ui::text_input::well(false).placed(key(hint)).tooltip(tip(Self::box_help(f, end == End2::Min))).w(px(48.)).h(tall(24.)).flex().items_center().num(MD).semibold().child(b.w_full()));
             }
             ends.children(self.empty_boxes(f, cx))
         });
@@ -58,9 +59,9 @@ impl Panel {
         let under = kind_word(f).map(|word| if f.tag == FilterTag::Brick { tag(word, c(0xc53030), c(0xfff5f5)) } else if word == "pseudo" { tag(word, SLATE, c(0)) } else { div().label(XS).line_height(relative(1.1)).text_color(if word == "variant" { FG } else { DARK_GREY }).child(word) });
         let bar = under.is_some().then(|| self.roll_bar(f, cx)).flatten();
         let pick = under.is_some().then(|| self.roll_pick(f, cx)).flatten();
-        div().id(key("group-row")).flex().flex_col().py(px(7.)).pr(px(4.)).pl(px(if head.is_some() { 4. } else { 24. })).border_b_1().border_color(SLATE)
+        div().placed(key("group-row")).flex().flex_col().py(px(7.)).pr(px(4.)).pl(px(if head.is_some() { 4. } else { 24. })).border_b_1().border_color(SLATE)
             .child(div().flex().items_center().min_h(px(18.)).label(LG).line_height(relative(1.2)).text_color(FG)
-                .child(div().id(key("tick")).flex_none().w(px(20.)).cursor_pointer().text_color(if on { FG } else { GREY })
+                .child(div().placed(key("tick")).flex_none().w(px(20.)).cursor_pointer().text_color(if on { FG } else { GREY })
                     .map(|d| if !on && head.is_some_and(|g| g.expanded) {
                         // Open but not ticked: its rows do nothing until it is.
                         let mix = |t: f32| Rgba { r: SLATE.r + (GREY.r - SLATE.r) * t, g: SLATE.g + (GREY.g - SLATE.g) * t, b: SLATE.b + (GREY.b - SLATE.b) * t, a: 1. };

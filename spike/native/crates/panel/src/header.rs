@@ -1,4 +1,5 @@
 //! The item's name and what it is: chips that switch parts of the search, and its numbers.
+use woke_ui::places::Placed as _;
 use super::numbers::Num;
 use super::Panel;
 use gpui::{AnyElement, Context, Rgba, SharedString, Window, div, prelude::*, px};
@@ -98,13 +99,13 @@ impl Panel {
         let whole = base.as_ref().map(|b| format!("{name}\n{b}")).unwrap_or_else(|| name.to_string());
         let cluster = self.cluster_size();
         let title = match cluster {
-            Some(own) => div().id("cluster-title").flex().min_w_0().items_center().gap(px(6.)).label(px(19.)).line_height(px(24.)).text_color(rarity_colour(self.item.rarity)).cursor_pointer()
+            Some(own) => div().placed("cluster-title").flex().min_w_0().items_center().gap(px(6.)).label(px(19.)).line_height(px(24.)).text_color(rarity_colour(self.item.rarity)).cursor_pointer()
                 .child(div().min_w_0().truncate().child(self.cluster_title(own))).child(icon('\u{f0d7}', px(11.)).text_color(FAINT))
                 .tooltip(tip("Search a different cluster jewel: pick its size and type"))
                 .on_mouse_down(gpui::MouseButton::Left, |_, w, _| w.prevent_default())
                 .on_click(cx.listener(|this, _, w, cx| this.toggle_cluster(w, cx))),
-            None => div().id("name").flex().min_w_0().items_center().gap(px(6.)).label(px(19.)).line_height(px(24.)).text_color(self.heading_colour())
-            .child(div().min_w_0().truncate().child(name))
+            None => div().placed("name").flex().min_w_0().items_center().gap(px(6.)).label(px(19.)).line_height(px(24.)).text_color(self.heading_colour())
+            .child(div().min_w_0().truncate().children(woke_ui::places::word(|| name.to_string())).child(name))
             .when(swap.is_none(), |d| d.tooltip(tip(whole)))
             .when_some(swap, |d, own| d.cursor_pointer().child(icon('\u{f362}', px(10.)).text_color(FAINT))
                 .tooltip(tip(self.scope_help(own)))
@@ -279,7 +280,7 @@ impl Panel {
             .when(!self.by_exchange(), |d| d.child(woke_ui::widgets::button("bulk").h(look::tall(26.)).child("Search bulk")
                 .tooltip(tip("Search, then show only sellers with 2 or more copies at one price. Loads more listings (up to 100) if fewer than 10 sellers show."))
                 .on_click(cx.listener(|this, _, _, cx| this.search(true, false, cx)))))
-            .when_some(matched, |d, (fit, loaded, total)| d.child(div().id("matched").min_w_0().truncate().mx(px(4.)).num(SM).text_color(INFO).flex().gap(px(4.))
+            .when_some(matched, |d, (fit, loaded, total)| d.child(div().placed("matched").min_w_0().truncate().mx(px(4.)).num(SM).text_color(INFO).flex().gap(px(4.))
                 .tooltip(tip(format!("Filtered from the {loaded} listings already loaded, without a new search. They're still the cheapest that fit; the search found {total}.")))
                 .child(div().text_color(DIM).child("Matched")).child(format!("{fit} of {loaded} here"))))
             .children(exchange)

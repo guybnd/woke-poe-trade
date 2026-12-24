@@ -1,6 +1,7 @@
 //! The ruler of one item (LootRuler.vue as CurrencyCard.vue uses it): the steps
 //! as wide as their prices, and where the item's pile and one of it land. A
 //! needle dragged sets the price bias.
+use woke_ui::places::Placed as _;
 use crate::edit::Ruler;
 use crate::look::*;
 use crate::parts::bits::{NONE, css, measured, text_width};
@@ -114,14 +115,14 @@ pub fn view(o: Opts, r: &Ruler, held: &Entity<Held>, window: &mut Window, cx: &m
         let title = if s == 0 { if o.faint { format!("Faint: under Small ({small}), see-through") } else { format!("Under Small ({small}): hidden") } }
             else if k.ghost { if s == 1 || r.nominal[s as usize - 1] < r.shown[0] - 1e-9 { format!("{}: off at this Strictness", name(s)) } else { format!("{}: starts at the same price as the next step", name(s)) } }
             else { format!("{} from {}{}", name(s), price(r.shown[s as usize - 1]), if off { ", turned off" } else { "" }) };
-        div().id(("tag", i)).absolute().top(px(2.)).left(px(left)).px(px(6.)).py(px(1.)).border_1().whitespace_nowrap().line_height(relative(1.2))
+        div().placed(("tag", i)).absolute().top(px(2.)).left(px(left)).px(px(6.)).py(px(1.)).border_1().whitespace_nowrap().line_height(relative(1.2))
             .when(s > 0, |d| d.text_color(look.text.as_ref().map_or(NORMAL, css)).bg(look.background.as_ref().map_or(c(0), css)).border_color(look.border.as_ref().and_then(|b| b.as_ref()).map_or(NONE, css)))
             .when(s == 0, |d| d.text_color(DIM).border_color(NONE)).when(off, |d| d.opacity(0.55).line_through()).when(!k.ghost && s > 0 && s == o.shown, |d| d.shadow(vec![shadow(0., 0., 0., 1., FG, false)]))
             .child(SharedString::from(if fits { name(s).to_string() } else { name(s)[..1].to_string() })).tooltip(tip(title))
     }).collect::<Vec<_>>();
     let lane = t.tiles.iter().enumerate().map(|(i, k)| {
         let look = &o.looks[k.step as usize];
-        let d = div().id(("lane", i)).absolute().top_0().bottom_0().left(relative((k.a / 100.) as f32)).w(relative(((k.b - k.a) / 100.) as f32)).when(k.a > 0., |d| d.border_l_1().border_color(ca(0, 0.7)))
+        let d = div().placed(("lane", i)).absolute().top_0().bottom_0().left(relative((k.a / 100.) as f32)).w(relative(((k.b - k.a) / 100.) as f32)).when(k.a > 0., |d| d.border_l_1().border_color(ca(0, 0.7)))
             .when_some(dropped(k.a, k.b, k.step), |d, t| d.tooltip(tip(t)));
         let hatch = |ink: gpui::Rgba| div().absolute().size_full().bg(pattern_slash(ink, 3., 4.));
         let ground = look.background.as_ref().map_or(c(0x2a251e), css);
@@ -143,7 +144,7 @@ pub fn view(o: Opts, r: &Ruler, held: &Entity<Held>, window: &mut Window, cx: &m
     }).collect::<Vec<_>>();
     let ghost = o.ghost.map(|v| div().absolute().top_0().bottom_0().left(relative((t.x(v) / 100.) as f32)).w(px(2.)).border_l_2().border_dashed().border_color(ca(0xffffff, 0.5)));
 
-    let track = div().id("track").relative().h(px(18.)).child({ let b = bounds.clone(); canvas(move |at, _, _| b.set(at), |_, _, _, _| ()).absolute().top_0().left_0().size_full() })
+    let track = div().placed("track").relative().h(px(18.)).child({ let b = bounds.clone(); canvas(move |at, _, _| b.set(at), |_, _, _, _| ()).absolute().top_0().left_0().size_full() })
         .child(div().absolute().left_0().right_0().top(px(6.)).h(px(6.)).rounded(px(3.)).overflow_hidden().shadow(vec![shadow(0., 0., 0., 1., c(0), false)]).children(lane)).children(ghost).children(needles)
         .when_some(o.drag.clone(), |d, set| {
             let piles: Vec<(f64, f64)> = o.piles.iter().map(|p| p.n).zip(at.iter().copied()).collect();
@@ -163,7 +164,7 @@ pub fn view(o: Opts, r: &Ruler, held: &Entity<Held>, window: &mut Window, cx: &m
     let joins = t.joins.iter().zip(texts).zip(boxes).zip(kept).enumerate().filter(|(_, x)| x.1).map(|(i, (((j, (text, sub)), (left, ..)), _))| {
         let (off, from) = (is_off(j.step), o.from[j.step as usize - 1]);
         let more = if off { ", turned off".into() } else if !o.stackable { String::new() } else { match from { None => ": no stack reaches it".into(), Some(n) if n > 1. => format!(": a stack of {} or more", woke_loot::js::num(n)), _ => ": any stack".into() } };
-        div().id(("join", i)).absolute().top_0().left(px(left)).flex().gap(px(3.)).whitespace_nowrap().text_color(if j.step == o.shown { FG } else if off { FAINT } else { GOLD_HI })
+        div().placed(("join", i)).absolute().top_0().left(px(left)).flex().gap(px(3.)).whitespace_nowrap().text_color(if j.step == o.shown { FG } else if off { FAINT } else { GOLD_HI })
             .child(div().when(off, |d| d.line_through()).child(text.clone())).children(sub.map(|s| div().text_color(FAINT).child(s))).tooltip(tip(format!("{} from {text}{more}", name(j.step))))
     }).collect::<Vec<_>>();
 
@@ -184,7 +185,7 @@ pub fn view(o: Opts, r: &Ruler, held: &Entity<Held>, window: &mut Window, cx: &m
             .child((o.picture)(&o.name, cx)).when(o.stackable, |d| d.child(woke_loot::js::num(p.n).to_string())).child((o.picture)(coin, cx)).child(number(&o.rates, v, &o.name)).when(o.avg, |d| d.child("avg"))
     }).collect::<Vec<_>>();
 
-    div().id(o.id.clone()).relative().flex().flex_col().flex_1().min_w(px(200.)).label(XS).child(sizer).child(div().relative().h(px(22.)).children(tags)).child(track)
+    div().placed(o.id.clone()).relative().flex().flex_col().flex_1().min_w(px(200.)).label(XS).child(sizer).child(div().relative().h(px(22.)).children(tags)).child(track)
         .child(div().relative().h(px(16.)).num(XS).children(joins)).when(!o.piles.is_empty(), |d| d.child(div().relative().h(px(16.)).num(XS).children(under))).into_any_element()
 }
 /// A price without its unit: the coin says it.

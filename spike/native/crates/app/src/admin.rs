@@ -23,6 +23,8 @@ impl Desk for Player {
     fn ask(&self, always: bool) -> Answer { admin::ask(always) }
     fn tell(&self, words: &str) { admin::tell(words) }
     fn start(&self) -> Started {
+        // Windows gives the copy none of this one's variables: it would start as a player's.
+        if woke_home::is_test() { return Started::Failed }
         // A copy setup put here goes through its starter, for updates and crash
         // reports: that waits for this one and its own starter to go.
         if let Some(h) = guard::join() {

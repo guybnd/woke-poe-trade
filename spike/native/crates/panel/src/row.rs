@@ -1,4 +1,5 @@
 //! One mod: a tooltip line, and once ticked a framed row with its min and max.
+use woke_ui::places::{self, Placed as _};
 use super::edits::Fact;
 use super::numbers::{End2, NumberBox};
 use super::by_name::priced_tip;
@@ -100,7 +101,7 @@ impl Panel {
 
     /// The tier at the row's left; a total without one says how many mods it adds up.
     pub(crate) fn tier_mark(&self, f: &StatFilter) -> AnyElement {
-        let d = self.tiers_on_hover(div().id(("tier", f.id.0 as usize)), f).flex_none().min_w(px(20.)).whitespace_nowrap().num(XS).semibold().text_color(FAINT);
+        let d = self.tiers_on_hover(div().placed(("tier", f.id.0 as usize)), f).flex_none().min_w(px(20.)).whitespace_nowrap().num(XS).semibold().text_color(FAINT);
         let t = kind::tier(f);
         let d = d.relative().when(!t.is_empty(), |d| d.children(super::flash::mark("mod-tiers")));
         let top = kind::is_top_tier(&t);
@@ -111,7 +112,7 @@ impl Panel {
     /// "Q20": a catalyst raised this line.
     fn quality_tag(&self, f: &StatFilter, fact: &Fact, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (q, on) = fact.quality?;
-        Some(div().id(("q", f.id.0 as usize)).flex_none().num(XS).px(px(4.)).rounded(px(2.)).border_1().cursor_pointer()
+        Some(div().placed(("q", f.id.0 as usize)).flex_none().num(XS).px(px(4.)).rounded(px(2.)).border_1().cursor_pointer()
             .border_color(if on { MAGIC } else { CHIP_LINE }).text_color(if on { MAGIC } else { DIM })
             .tooltip(tip(if on { "Only items with this catalyst quality or more. Click to search any quality." } else { "A catalyst raised this line. Click to only find items with the same catalyst quality." }))
             .on_click(cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.toggle_catalyst()) }))
@@ -147,7 +148,7 @@ impl Panel {
         let id = f.id;
         let on = !f.disabled;
         let fact = self.facts.of(id);
-        let row = div().id(("row", id.0 as usize))
+        let row = div().placed(("row", id.0 as usize))
             .when(self.filters_here(id), |d| d.shadow(vec![shadow(2., 0., 0., 0., INFO, true)]))
             .when(faded, |d| d.opacity(0.5))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, _| this.drag = Some(Drag::Paint { first: id, on: !on, moved: false })))
@@ -165,10 +166,10 @@ impl Panel {
             .hover(|s| s.bg(ACCENT_SOFT).opacity(1.))
             .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
             .child(div().absolute().left(px(6.)).top_0().bottom_0().flex().items_center().child(self.tier_mark(f)))
-            .child(self.words_on_hover(div().id(("words", id.0 as usize)), f, None).flex().min_w_0().items_center().gap(px(6.)).label(LG).line_height(relative(1.35)).text_center().text_color(kind_colour(look.kind))
+            .child(self.words_on_hover(div().placed(("words", id.0 as usize)), f, None).flex().min_w_0().items_center().gap(px(6.)).label(LG).line_height(relative(1.35)).text_center().text_color(kind_colour(look.kind))
                 .children(Self::lead(&look)).children(gem_icon(f))
                 .when(f.not, |d| d.child(not_tag()))
-                .child(div().min_w_0().child(self.mod_text(f)))
+                .child(div().min_w_0().child(self.mod_text(f)).children(places::word(|| text::row_text(f))))
                 .children(ring_spot(f)))
             .children(self.quality_tag(f, fact, cx))
             .into_any_element()
@@ -181,7 +182,7 @@ impl Panel {
         if boxes {
             for (end, hint) in [(End2::Min, "min"), (End2::Max, "max")] {
                 let b = self.box_of(NumberBox::Row(id, end), hint, GOLD_HI, window, cx);
-                ends = ends.child(woke_ui::text_input::well(false).id((hint, id.0 as usize)).tooltip(tip(Self::box_help(f, end == End2::Min))).w(look::tall(48.)).h(look::tall(24.)).flex().items_center().num(MD).semibold().child(b.w_full()));
+                ends = ends.child(woke_ui::text_input::well(false).placed((hint, id.0 as usize)).tooltip(tip(Self::box_help(f, end == End2::Min))).w(look::tall(48.)).h(look::tall(24.)).flex().items_center().num(MD).semibold().child(b.w_full()));
             }
             ends = ends.children(self.empty_boxes(f, cx));
         }
@@ -191,19 +192,19 @@ impl Panel {
             .tooltip(tip(if on { "Fractured copies only: click for any copy" } else { "Any copy: click for fractured only" }))
             .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.edit(cx, |p| p.set_fractured_only(id, !on)) })));
         let past = slider_note(f);
-        let hidden = f.hidden.map(|why| div().id("why").flex_none().child(icon('\u{f070}', px(11.)).text_color(FAINT)).tooltip(tip(hidden_reason(why))));
+        let hidden = f.hidden.map(|why| div().placed("why").flex_none().child(icon('\u{f070}', px(11.)).text_color(FAINT)).tooltip(tip(hidden_reason(why))));
         let choice = self.support_choice(f, cx);
         let more = choice.is_some() || bar.is_some() || pick.is_some() || fractured.is_some() || hidden.is_some();
         row.mx(px(6.)).my(px(2.)).pl(px(4.)).pr(px(8.)).py(px(6.)).flex().flex_col().border_1().border_color(FRAME).rounded(px(2.))
             .bg(vertical(ca(0xd4a64a, 0.10), ca(0xd4a64a, 0.04))).shadow(bevel_shadow())
             .child(div().flex().items_start()
                 .child(div().flex_1().flex().pt(px(3.)).child(self.tier_mark(f)))
-                .child(div().id("text").flex().min_w_0().justify_center().items_start().gap(px(5.)).px(px(4.)).label(LG).line_height(relative(1.3)).text_center()
+                .child(div().placed("text").flex().min_w_0().justify_center().items_start().gap(px(5.)).px(px(4.)).label(LG).line_height(relative(1.3)).text_center()
                     .text_color(kind_colour(look.kind)).cursor_pointer().map(|d| self.words_on_hover(d, f, Some(look.label.clone().into())))
                     .on_click(cx.listener(move |this, e, _, cx| this.click_row(id, e, cx)))
                     .children(Self::lead(&look)).children(gem_icon(f))
                     .when(f.not, |d| d.child(not_tag()))
-                    .child(div().min_w_0().child(self.mod_text(f)))
+                    .child(div().min_w_0().child(self.mod_text(f)).children(places::word(|| text::row_text(f))))
                     .children(ring_spot(f)))
                 .child(div().flex_1().flex().justify_end().items_center().gap(px(4.))
                     .children(boxes.then(|| self.compared_at(f)).flatten())
@@ -213,7 +214,7 @@ impl Panel {
                     .children(self.oil_price(f)).child(ends)))
             .when(more, |d| d.child(div().flex().items_center().gap(px(8.)).mt(px(4.)).pl(px(20.)).children(hidden).children(fractured).children(choice)
                 .child(match bar { Some(bar) => bar, None => div().flex_1().into_any_element() }).children(pick)))
-            .children(f.reminder_text.as_ref().map(|t| div().id("reminder").ml(px(20.)).body(MD).italic().text_color(DIM).truncate().tooltip(tip(t.clone())).child(t.clone())))
+            .children(f.reminder_text.as_ref().map(|t| div().placed("reminder").ml(px(20.)).body(MD).italic().text_color(DIM).truncate().tooltip(tip(t.clone())).child(t.clone())))
             .children(past.map(|t| div().ml(px(20.)).body(MD).text_color(MAGIC).child(t)))
             .into_any_element()
     }
@@ -228,7 +229,7 @@ impl Panel {
             (RollPreset::Top, "Top", "Top rolls: the best quarter of this range"),
         ];
         Some(div().flex().flex_none().min_w(px(97.)).border_1().border_color(FRAME).rounded(px(2.)).overflow_hidden().label(MD).line_height(px(16.)).text_color(GOLD)
-            .children(options.into_iter().enumerate().map(|(i, (p, word, help))| div().id(word).flex_1().px(px(2.)).text_center().cursor_pointer()
+            .children(options.into_iter().enumerate().map(|(i, (p, word, help))| div().placed(word).flex_1().px(px(2.)).text_center().cursor_pointer()
                 .when(i > 0, |d| d.border_l_1().border_color(LINE_SOFT)).hover(|s| s.text_color(GOLD_HI))
                 .when(now == Some(p), |d| d.bg(ACCENT_SOFT).text_color(GOLD_HI)).tooltip(tip(help)).child(word)
                 .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.roll_one(id, p, cx) })))).into_any_element())
@@ -276,5 +277,5 @@ fn ring_spot(f: &StatFilter) -> Option<AnyElement> {
         Side::Front => "Front: the nearest notable. ", Side::Middle => "Middle: between the nearest and the farthest notable. ", Side::Back => "Back: the farthest notable. ",
     });
     Some(super::item_tip::spot_box(&woke_price::filters::pseudo::cluster::ClusterSpot { points, side, index, slots }).h(look::tall(18.)).label(XS).child(format!("{points} pts"))
-        .id(("spot", f.id.0 as usize)).tooltip(tip(format!("{place}{points} passives to reach it in PoB, entry included. Grey dot: the entry."))).into_any_element())
+        .placed(("spot", f.id.0 as usize)).tooltip(tip(format!("{place}{points} passives to reach it in PoB, entry included. Grey dot: the entry."))).into_any_element())
 }

@@ -1,5 +1,6 @@
 //! What an item's own kind adds to a check, in the window and on the instant card:
 //! a card's full set and drops, a Stacked Deck's worth, and "Imbue it?".
+use woke_ui::places::Placed as _;
 use super::{STACKED_DECKS, tool_on};
 use super::chips::{alpha, card, coined_or_none, pill_at, signed, tone};
 use super::files::{CARDS, DROPS, IMBUED, SOUL_CORES};
@@ -163,7 +164,7 @@ impl Special {
         let z = |v: f32| px(v * zoom);
         let chips = facts.maps.iter().zip(tips).enumerate().map(|(i, (m, t))| {
             let t = t.clone();
-            div().id(("drop", i)).flex().flex_none().items_center().px(z(7.)).py(z(1.)).label(z(13.)).line_height(z(16.)).border_1().border_color(CHIP_LINE).rounded(px(2.)).bg(CHIP_GROUND).text_color(DIM).whitespace_nowrap()
+            div().placed(("drop", i)).flex().flex_none().items_center().px(z(7.)).py(z(1.)).label(z(13.)).line_height(z(16.)).border_1().border_color(CHIP_LINE).rounded(px(2.)).bg(CHIP_GROUND).text_color(DIM).whitespace_nowrap()
                 .child(m.label().to_string()).children(m.tier.map(|t| div().ml(z(4.)).text_size(z(11.5)).child(format!("T{t}"))))
                 .tooltip(move |_, cx| cx.new(|_| MapTipView(t.clone())).into())
         });
@@ -177,8 +178,8 @@ impl Special {
         let deck = about.data.items_by_ref(Namespace::Item, cards::STACKED_DECK).and_then(|i| i.first().map(|i| i.icon.clone()));
         Some(div().flex().flex_wrap().when(centred, |d| d.justify_center()).items_center().gap(z(4.)).my(z(2.)).label(if centred { z(11.5) } else { px(14.) }).child(quiet("Drops:")).children(chips)
             .when(facts.maps.is_empty() && facts.other.is_empty(), |d| d.child(quiet(if facts.disabled { "no longer drops" } else { "no verified source yet" })))
-            .children(other.map(|t| div().id("drop-other").text_size(z(11.5)).text_color(DIM).child(t).tooltip(tip(facts.other.join("\n")))))
-            .children(facts.one_in.map(|n| div().id("drop-rarity").flex().flex_none().items_center().gap(z(3.)).ml(z(8.)).text_size(z(11.5)).text_color(DIM).whitespace_nowrap()
+            .children(other.map(|t| div().placed("drop-other").text_size(z(11.5)).text_color(DIM).child(t).tooltip(tip(facts.other.join("\n")))))
+            .children(facts.one_in.map(|n| div().placed("drop-rarity").flex().flex_none().items_center().gap(z(3.)).ml(z(8.)).text_size(z(11.5)).text_color(DIM).whitespace_nowrap()
                 .child(cards::one_in_text(n)).map(|d| match &deck { Some(i) => d.child(item_picture(i, 17. * zoom)), None => d.child("stacked decks") }).tooltip(tip(cards::rarity_words(n))))))
     }
 
@@ -206,7 +207,7 @@ impl Special {
         let money = |t: &str| price_text(t, 15. * Z, self.poe2);
         div().flex().flex_col().items_center().gap(z(2.)).label(z(15.)).text_center()
             .child(div().text_color(DIM).child(format!("Full set of {} gives", s.n)))
-            .children(s.lines.iter().enumerate().map(|(i, l)| div().id(("gives", i))
+            .children(s.lines.iter().enumerate().map(|(i, l)| div().placed(("gives", i))
                 .when_some(s.gives.clone().filter(|_| i == 0), |d, item| { let check = check.clone(); let (menu, of) = (check.clone(), item.clone());
                     d.tooltip(super::item_tip::inspect::with_menu(super::by_name::name_tip(&s.data, item.ref_name.clone()))).cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx| check(&item, None, cx))
                         .on_mouse_down(gpui::MouseButton::Right, move |e, _, cx| { cx.stop_propagation(); menu(&of, Some(e.position), cx) }) })
@@ -214,7 +215,7 @@ impl Special {
             .children(s.sum.as_ref().map(|sum| div().mt(z(2.)).flex().flex_wrap().justify_center().gap_x(z(6.)).text_color(DIM)
                 .child(div().flex().items_center().child(format!("{} cards\u{a0}", s.n)).child(money(&sum.set)))
                 .children(sum.reward.as_ref().map(|_| div().text_color(FAINT).child("·")))
-                .children(sum.reward.as_ref().map(|r| div().id("reward").flex().items_center().child("reward\u{a0}").child(money(r)).when_some(sum.approx.clone(), |d, why| d.tooltip(tip(why)))))
+                .children(sum.reward.as_ref().map(|r| div().placed("reward").flex().items_center().child("reward\u{a0}").child(money(r)).when_some(sum.approx.clone(), |d, why| d.tooltip(tip(why)))))
                 .children(sum.gain.as_ref().map(|(t, up)| div().text_color(if *up { UP } else { DOWN }).child(t.clone())))))
     }
 }

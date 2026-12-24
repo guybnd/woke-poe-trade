@@ -1,5 +1,6 @@
 //! Look & sound: settings for the whole filter, not one class (LookPage.vue,
 //! PresetsTab.vue).
+use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::look::*;
 use crate::parts::bits::{COLOURS, info, toggle};
@@ -47,7 +48,7 @@ impl Render for Style {
         let volume_box = number_box("volume-percent", percent, 56., num(|v| (5. ..=100.).contains(&v).then(|| js::round(v)), |p, v| p.volume.percent = v), window, cx);
         let ink = |n: &str| COLOURS.iter().find(|c| c.0 == n).map_or(FG, |c| c.1);
         let dot = |n: &'static str| div().flex().items_center().gap(px(4.)).child(div().size(px(8.)).rounded_full().bg(ink(n))).child(n);
-        div().id("style").size_full().overflow_y_scroll().flex().flex_col().gap(px(8.)).px(px(10.)).pt(px(8.)).pb(px(12.)).children(old)
+        div().placed("style").size_full().overflow_y_scroll().flex().flex_col().gap(px(8.)).px(px(10.)).pt(px(8.)).pb(px(12.)).children(old)
             .child(card().child(div().flex().items_center().gap(px(8.)).child(toggle("bigger", bigger, "Bigger labels: never smaller than", edit(|p, v| p.bigger.on = v))).child(size_box)
                 .child(label("Orb of Augmentation", &Patch { font_size: Some(size), ..Patch::default() }, 1., false))))
             .child(card().child(div().flex().child(toggle("blind", blind, "Colour-blind safe beams and map icons", edit(|p, v| p.colour_blind.on = v))))

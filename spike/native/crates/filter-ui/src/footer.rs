@@ -1,4 +1,5 @@
 //! What isn't saved yet, the file, and what saves it (FilterEditor.vue's foot).
+use woke_ui::places::Placed as _;
 use crate::level::{choice_label, copy_choices};
 use crate::move_log::day_of;
 use crate::nav::Tab;
@@ -38,14 +39,14 @@ pub fn footer(p: &PageCx, cx: &App) -> AnyElement {
         let (n, nav) = (changes.len(), p.nav.clone());
         div().flex().items_center().gap(px(8.)).child(div().size(px(8.)).rounded_full().bg(ACCENT))
             .child(div().px(px(5.)).border_1().border_color(ACCENT).rounded(px(2.)).num(XS).semibold().text_color(GOLD_HI).child("UNSAVED"))
-            .when(n > 0, |d| d.child(div().id("changes").border_b_1().border_dashed().border_color(DIM).cursor_pointer().child(format!("{n} change{}", if n == 1 { "" } else { "s" }))
+            .when(n > 0, |d| d.child(div().placed("changes").border_b_1().border_dashed().border_color(DIM).cursor_pointer().child(format!("{n} change{}", if n == 1 { "" } else { "s" }))
                 .tooltip(move |_, cx| { let c = changes.clone(); cx.new(|_| Changes(c)).into() }).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(Tab::History, None, cx)))))
     } else { div() };
     let copied = f.copied.as_ref().map(|x| format!("Saved {}, {}{}", x.name, LEVEL_NAMES[x.level], if x.no_start { " · League start: not included" } else { "" }));
     let saved = f.last_save().is_some();
-    let file = div().flex().min_w_0().items_center().text_color(DIM).child(div().id("file").truncate().child(f.file()).tooltip(tip("The file Save writes"))).map(|d| if dirty { d } else if f.waits_for_reload() {
+    let file = div().flex().min_w_0().items_center().text_color(DIM).child(div().placed("file").truncate().child(f.file()).tooltip(tip("The file Save writes"))).map(|d| if dirty { d } else if f.waits_for_reload() {
         let how = if f.new_file_steps().is_some() { "To use it, in Options › Game, press Reload next to Item Filter, then press Reload now" } else { "Press Reload now to use it" };
-        d.child(div().id("waits").flex_none().whitespace_nowrap().child(" · not in game yet").tooltip(tip(how)))
+        d.child(div().placed("waits").flex_none().whitespace_nowrap().child(" · not in game yet").tooltip(tip(how)))
     } else if saved { d.child(" · saved") } else { d });
     let undo = f.undo_label().map(|l| {
         let filter = p.filter.clone();

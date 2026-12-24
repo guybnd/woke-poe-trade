@@ -1,5 +1,6 @@
 //! Picking one of a few: a dropdown, a row of buttons, and a box that
 //! suggests names as you type.
+use woke_ui::places::Placed as _;
 use super::bits::Spot;
 use super::popup::{Entry, Popups, item, menu};
 use super::reach::ByKey;
@@ -14,7 +15,7 @@ pub fn select(id: impl Into<SharedString>, shown: impl Into<SharedString>, popup
     let id: SharedString = id.into();
     let spot = Spot::default();
     let opens = super::popup::opener(&spot, popups, id.to_string(), draw);
-    div().id(id).relative().flex().flex_none().items_center().gap(px(5.)).h(woke_ui::look::tall(22.)).px(px(6.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).num(SM).text_color(FG).cursor_pointer().reach()
+    div().placed(id).relative().flex().flex_none().items_center().gap(px(5.)).h(woke_ui::look::tall(22.)).px(px(6.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).num(SM).text_color(FG).cursor_pointer().reach()
         .hover(|s| s.border_color(LINE_STRONG)).child(spot.mark()).child(div().flex_1().min_w_0().truncate().child(shown.into())).child(icon('\u{f0d7}', XS).text_color(DIM)).on_click(opens)
 }
 /// A dropdown of plain choices.
@@ -28,9 +29,9 @@ pub fn choose<T: Clone + PartialEq + 'static>(id: impl Into<SharedString>, now: 
 }
 /// Buttons side by side, one lit (WSegmented). Each: value, words, icon, colour when lit.
 pub fn segmented<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: &[(T, &'static str, Option<char>, Rgba)], set: On<T>) -> Stateful<Div> {
-    div().id(id).flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(all.iter().enumerate().map(|(i, (v, label, sign, ink))| {
+    div().placed(id).flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(all.iter().enumerate().map(|(i, (v, label, sign, ink))| {
         let (lit, set, v) = (*v == now, set.clone(), *v);
-        div().id(i).flex().flex_1().items_center().justify_center().gap(px(5.)).px(px(10.)).h(woke_ui::look::tall(22.)).label(SM).whitespace_nowrap().cursor_pointer().reach()
+        div().placed(i).flex().flex_1().items_center().justify_center().gap(px(5.)).px(px(10.)).h(woke_ui::look::tall(22.)).label(SM).whitespace_nowrap().cursor_pointer().reach()
             .when(i > 0, |d| d.border_l_1().border_color(LINE)).when(lit, |d| d.bg(ACCENT_SOFT).text_color(*ink)).when(!lit, |d| d.text_color(DIM).hover(|s| s.text_color(FG)))
             .children(sign.map(|s| icon(s, XS))).child(*label).on_click(move |_, w, cx| if !lit { set(v, w, cx) })
     }))

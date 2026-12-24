@@ -1,5 +1,6 @@
 //! What poe.ninja says an item is worth: its mark in the title bar, the small
 //! card shown instead of a search, the card held above one, and the stack's value.
+use woke_ui::places::Placed as _;
 use super::Market;
 use super::cards::Special;
 use super::chart::Chart;
@@ -271,7 +272,7 @@ pub(crate) fn segments<T: Copy + PartialEq + 'static>(
         .children(options.into_iter().enumerate().map(|(i, (value, label))| {
             let (picked, pick) = (value == on, pick.clone());
             let glow = |a: f32, b: Rgba, z: Rgba| linear_gradient(90., linear_color_stop(b, a), linear_color_stop(z, a + 0.5));
-            div().id((id, i)).relative().h(look::tall(22.)).px(px(9.)).flex().items_center().label(MD).cursor_pointer()
+            div().placed((id, i)).relative().h(look::tall(22.)).px(px(9.)).flex().items_center().label(MD).cursor_pointer()
                 .when(i > 0, |d| d.border_l_1().border_color(c(0)))
                 .map(|d| if picked {
                     d.bg(vertical(c(0x3a2a16), c(0x241a0e))).text_color(c(0xf2d38c)).child(
@@ -391,7 +392,7 @@ impl Render for NinjaMark {
         if mine && self.chart.read(cx).ranges().is_empty() { return div().into_any_element() }
         let on = self.chart.read(cx).is_open();
         let edge = if self.is_apart() { Rgba { a: 0.7, ..WARN } } else if on { LINE_STRONG } else { ca(0, 0.) };
-        div().id("ninja-mark").size(px(24.)).flex_none().flex().items_center().justify_center().border_1().rounded(px(2.)).cursor_pointer()
+        div().placed("ninja-mark").size(px(24.)).flex_none().flex().items_center().justify_center().border_1().rounded(px(2.)).cursor_pointer()
             .border_color(edge).when(on, |d| d.bg(PANEL_3)).when(!self.is_apart(), |d| d.hover(|s| s.border_color(LINE_STRONG).bg(PANEL_3)))
             .when(self.is_apart(), |d| d.hover(|s| s.bg(PANEL_3)))
             .when(!self.fits && !mine, |d| d.opacity(0.6))
@@ -587,7 +588,7 @@ impl InstantCard {
                 .child(div().h_full().flex_1().bg(soft(0.26)))
                 .child(div().h_full().w(relative(0.22)).bg(linear_gradient(90., linear_color_stop(soft(0.26), 0.), linear_color_stop(soft(0.08), 1.))))),
         };
-        head.child(div().id("instant-name").on_mouse_down(MouseButton::Right, self.menu(false, cx)).tooltip(with_menu(super::by_name::name_tip(&self.about.data, self.about.item.info.ref_name.clone()))).relative().flex().items_center().min_w_0().whitespace_nowrap()
+        head.child(div().placed("instant-name").on_mouse_down(MouseButton::Right, self.menu(false, cx)).tooltip(with_menu(super::by_name::name_tip(&self.about.data, self.about.item.info.ref_name.clone()))).relative().flex().items_center().min_w_0().whitespace_nowrap()
             .child(div().mr(z(4.)).child(self.about.picture(13. * 1.4 * BIG))).child(self.about.name().to_string()))
     }
 
@@ -630,12 +631,12 @@ impl InstantCard {
         let from = if own { "the prices this app saves about every 30 minutes" } else { "poe.ninja's daily prices" };
         let tan = |a: f32| ca(0xaa9e82, a);
         let updated = self.about.updated();
-        div().id("instant-graph").flex_1().min_w_0().flex().flex_col().items_center().gap(z(2.)).px(z(6.)).pt(z(4.)).pb(z(5.))
+        div().placed("instant-graph").flex_1().min_w_0().flex().flex_col().items_center().gap(z(2.)).px(z(6.)).pt(z(4.)).pb(z(5.))
             .border_1().border_color(tan(0.55)).bg(c(0x060504)).shadow(vec![shadow(0., 6. * BIG, 24. * BIG, 0., ca(0, 0.7), false)])
             .label(z(11.5)).text_color(DIM)
             .when(has, |d| d.tooltip(tip("Scroll or click: 24h, 3 days, 7 days")).on_scroll(cx.listener(|this, e, _, cx| this.wheel(e, cx)))
                 .child(div().flex().gap(z(2.)).children(SPANS.into_iter().map(|(span, label)| {
-                    div().id(label).px(z(5.)).border_1().border_color(ca(0, 0.)).text_size(z(11.)).cursor_pointer()
+                    div().placed(label).px(z(5.)).border_1().border_color(ca(0, 0.)).text_size(z(11.)).cursor_pointer()
                         .map(|d| if span == self.span { d.text_color(CURRENCY).border_color(tan(0.55)).bg(tan(0.1)) } else { d.hover(|s| s.text_color(FG)) })
                         .child(label).on_click(cx.listener(move |this, _, _, cx| this.set_span(span, cx)))
                 }))))
@@ -644,8 +645,8 @@ impl InstantCard {
             } else if has {
                 d.child(div().py(z(8.)).text_size(z(11.)).child("No change yet"))
             } else { d })
-            .children(change.map(|ch| div().id("instant-change").child(change_text(ch.round(), "")).tooltip(tip(format!("Change over the last {long}, from {from}")))))
-            .child(div().id("instant-badge").text_size(z(11.)).opacity(0.8).map(|d| if self.about.name() == "Chaos Orb" {
+            .children(change.map(|ch| div().placed("instant-change").child(change_text(ch.round(), "")).tooltip(tip(format!("Change over the last {long}, from {from}")))))
+            .child(div().placed("instant-badge").text_size(z(11.)).opacity(0.8).map(|d| if self.about.name() == "Chaos Orb" {
                 d.tooltip(tip("This is used to provide instant pricing without any delay. Chaos for divines trades in the game's Currency Exchange."))
             } else { d.tooltip(tip("This is used to provide instant pricing without any delay. For live data, press Space")) }).child(if updated.is_empty() { "poe.ninja".into() } else { format!("poe.ninja, {updated}") }))
             .into_any_element()
@@ -684,8 +685,8 @@ impl Render for InstantCard {
         let open = self.special.imbue_card().filter(|_| self.imbue).map(|body| gpui::deferred(gpui::anchored().position(point(b.origin.x, b.origin.y + b.size.height + px(4.))).snap_to_window_with_margin(px(4.)).child(body)).with_priority(5));
         let card = div().flex().flex_col().min_w(z(240.)).max_w(z(320.)).border_1().border_color(edge).bg(c(0x060504))
             .shadow(vec![shadow(0., 6. * BIG, 24. * BIG, 0., ca(0, 0.7), false)]).text_color(DIM).label(z(11.5)).line_height(relative(1.3))
-            .child(self.head(tint, art, cx)).child(self.rates(found.as_ref()).id("instant-price").on_mouse_down(MouseButton::Right, self.menu(true, cx))).children(self.special.blocks(&self.about, tint, imbue, check))
-            .when(ask, |d| d.child(div().id("instant-live").flex().justify_center().items_center().gap(z(5.)).px(z(8.)).py(z(4.)).border_t_1().border_color(edge)
+            .child(self.head(tint, art, cx)).child(self.rates(found.as_ref()).placed("instant-price").on_mouse_down(MouseButton::Right, self.menu(true, cx))).children(self.special.blocks(&self.about, tint, imbue, check))
+            .when(ask, |d| d.child(div().placed("instant-live").flex().justify_center().items_center().gap(z(5.)).px(z(8.)).py(z(4.)).border_t_1().border_color(edge)
                 .bg(vertical(c(0x2a2117), c(0x1a140e))).text_color(CURRENCY).cursor_pointer().hover(|s| s.bg(vertical(c(0x3a2e20), c(0x241b12))))
                 .child("Price check").child(div().ml(z(2.)).child(key_cap("Space").text_size(z(11.)).line_height(z(14.)).px(z(5.))))
                 .child(div().text_color(DIM).child("/")).child(left_click(11. * BIG))
@@ -772,12 +773,12 @@ impl NinjaVerdict {
                 .child(match &spread {
                     Some(s) => {
                         let read = unid_read(quote.map_or_else(|| f.map_or(0., |f| f.row.chaos), |q| q.0), s);
-                        div().id("identified").flex().items_center().child("identified\u{a0}").child(price_text(&range_text(s.low, s.high, &rates), 11.5, poe2))
+                        div().placed("identified").flex().items_center().child("identified\u{a0}").child(price_text(&range_text(s.low, s.high, &rates), 11.5, poe2))
                             .tooltip(tip(read.text())).into_any_element()
                     }
                     None => {
                         let url = trade_url(&a.market.client, &a.data, &a.league, &name, true);
-                        div().id("identified-link").text_color(ACCENT).underline().cursor_pointer().child("identified on trade")
+                        div().placed("identified-link").text_color(ACCENT).underline().cursor_pointer().child("identified on trade")
                             .tooltip(tip("Opens the trade site in your browser: identified copies, cheapest first"))
                             .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&url))).into_any_element()
                     }
@@ -795,7 +796,7 @@ impl NinjaVerdict {
         let after = total.is_some();
         div().flex().flex_col().gap(px(6.))
             .child(div().flex().items_center().gap(px(8.)).num(SM).line_height(px(16.)).text_color(DIM)
-                .child(div().id("ninja-badge").flex_none().text_size(XS).semibold().line_height(px(14.)).px(px(5.)).border_1().border_color(NINJA_BLUE).rounded(px(2.)).text_color(NINJA_BLUE)
+                .child(div().placed("ninja-badge").flex_none().text_size(XS).semibold().line_height(px(14.)).px(px(5.)).border_1().border_color(NINJA_BLUE).rounded(px(2.)).text_color(NINJA_BLUE)
                     .child("POE.NINJA").tooltip(tip("This is used to provide instant pricing without any delay. For live data, press Enter")))
                 .child(if updated.is_empty() { "Cached price".into() } else { format!("Cached price, updated {updated}") }).child(div().flex_1())
                 .when_some(line.last().copied(), |d, week| d.child(div().w(px(32.)).flex_none().child(spark(line.clone(), 14.))).child(change_text(week.round(), " 7d"))))

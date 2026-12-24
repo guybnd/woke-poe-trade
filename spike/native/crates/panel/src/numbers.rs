@@ -1,5 +1,6 @@
 //! Number boxes: the header's chips and a row's min and max. Type, scroll or
 //! drag sideways.
+use woke_ui::places::Placed as _;
 use super::{Drag, Panel};
 use gpui::{Context, Focusable, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, ScrollDelta, ScrollEvent, SharedString, Window, div, prelude::*, px};
 use std::collections::HashMap;
@@ -349,7 +350,7 @@ impl Panel {
         let id = NumberBox::Head(n, false);
         let wide = |v: Option<f64>| look::tall((0.6 + v.map_or(1, |v| v.to_string().len()) as f32) * 7.6) + px(2.);
         let arrow = |key: &'static str, sign: &'static str, by: f64, cx: &mut Context<Self>| {
-            div().id(key).w(px(12.)).text_center().num(MD).bold().text_color(GOLD).opacity(0.).group_hover("num", |s| s.opacity(1.))
+            div().placed(key).w(px(12.)).text_center().num(MD).bold().text_color(GOLD).opacity(0.).group_hover("num", |s| s.opacity(1.))
                 .hover(|s| s.text_color(GOLD_HI)).cursor_pointer().child(sign)
                 .on_click(cx.listener(move |this, _, _, cx| this.nudge(n, false, by, cx)))
         };
@@ -362,7 +363,7 @@ impl Panel {
         let help: SharedString = if tiles { format!("{help}\nRight-click: {}", if shut { "Socket colour tiles" } else { "Socket colour tiles: show or hide" }).into() } else { help.into() };
         let max = f.max.is_some().then(|| self.box_of(NumberBox::Head(n, true), "\u{2026}", ink, window, cx).w(wide(f.max)));
         let spot = match n { Num::Sockets => "socket-box", Num::Uses => "uses-box", Num::Links => "links-box", Num::ItemLevel | Num::RequiredLevel => "req-level", _ => "" };
-        Some(div().id(("num", n as usize)).relative().children(super::flash::mark(spot)).group("num").flex().flex_none().items_center().gap(px(1.)).h(h).pl(px(if shut { 21. } else { 8. })).pr(px(2.))
+        Some(div().placed(("num", n as usize)).relative().children(super::flash::mark(spot)).group("num").flex().flex_none().items_center().gap(px(1.)).h(h).pl(px(if shut { 21. } else { 8. })).pr(px(2.))
             .label(text).text_color(ink).bg(c(0x0f0b07)).border_1().rounded(px(2.)).shadow(vec![shadow(0., 1., 2., 0., c(0), true)])
             .border_color(if on { c(0xc8a25a) } else { c(0x3a2c18) })
             .when(f.suggested && !on, |d| d.border_dashed())
@@ -370,11 +371,11 @@ impl Panel {
             .when(tiles, |d| d.relative().on_mouse_down(MouseButton::Right, cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.toggle_colour_tiles(cx) })))
             .when(shut, |d| d.child(div().absolute().left(px(6.)).top_0().bottom_0().flex().items_center().gap(px(1.))
                 .children([0xe0645c, 0x7fc94f, 0x6f9cf0].map(|dot| div().size(px(3.)).rounded_full().bg(c(dot))))))
-            .child(div().id("word").when_some(letter, |d, ink| d.text_color(ink)).pr(px(2.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).tooltip(tip(help))
+            .child(div().placed("word").when_some(letter, |d, ink| d.text_color(ink)).pr(px(2.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).tooltip(tip(help))
                 .on_click(cx.listener(move |this, _, _, cx| { this.edit_num(n, |f| f.disabled = !f.disabled); this.changed(cx) }))
                 .map(|d| if n == Num::Sockets { d.child(div().when(!on, |d| d.opacity(0.55)).child(self.orb("Artificer's Orb", 18.))) } else { d.child(word) })
                 .when(both && n == Num::ItemLevel, |d| d.flex().gap(px(3.)).child(div().font_family(NUM).child("\u{2265}"))))
-            .when(both, |d| d.child(div().id("swap").px(px(2.)).cursor_pointer().text_color(FAINT).hover(|s| s.text_color(GOLD_HI))
+            .when(both, |d| d.child(div().placed("swap").px(px(2.)).cursor_pointer().text_color(FAINT).hover(|s| s.text_color(GOLD_HI))
                 .tooltip(tip(if n == Num::RequiredLevel { "Swap to item level" } else { "Swap to level requirement" }))
                 .child(icon('\u{f362}', px(9.)))
                 .on_click(cx.listener(move |this, _, _, cx| this.swap_level(n, cx)))))

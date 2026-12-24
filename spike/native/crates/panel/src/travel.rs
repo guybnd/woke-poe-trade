@@ -1,5 +1,6 @@
 //! The travel door on instant buyouts, the "Sign in" one when signed out, and
 //! where "Trade" opens. The rules are woke_net::travel's.
+use woke_ui::places::Placed as _;
 use super::{Panel, PanelEvent};
 use gpui::{Animation, AnimationExt, AnyElement, Context, Div, FontWeight, Rgba, SharedString, canvas, div, point, prelude::*, px};
 use std::sync::Arc;
@@ -121,7 +122,7 @@ fn read(d: travel::Door) -> Shown {
 /// 20 by 20; with the mouse on its row it slides out over what follows, to read its word.
 fn door(i: usize, over: bool, s: Shown) -> gpui::Stateful<Div> {
     let tone = s.tone.unwrap_or(ACCENT);
-    let d = div().id(("door", i)).absolute().top_0().left_0().h(px(20.)).flex().items_center().justify_center().border_1().rounded(px(2.)).label(XS).line_height(px(11.)).whitespace_nowrap()
+    let d = div().placed(("door", i)).absolute().top_0().left_0().h(px(20.)).flex().items_center().justify_center().border_1().rounded(px(2.)).label(XS).line_height(px(11.)).whitespace_nowrap()
         .tooltip(tip(s.title)).when(!s.disabled, |d| d.cursor_pointer());
     if over {
         // Solid, so the count under it doesn't show through.
@@ -146,7 +147,7 @@ impl Panel {
     pub(crate) fn way(&self, i: usize, way: &Way, note: bool, ways: Ways, over: bool, count: Option<u32>, cx: &mut Context<Self>) -> Div {
         let client = self.market.as_ref().map(|m| &m.client);
         let first = match way {
-            Way::Stash => Some(div().id(("from", i)).absolute().left_0().top_0().size(px(20.)).flex().items_center().justify_center()
+            Way::Stash => Some(div().placed(("from", i)).absolute().left_0().top_0().size(px(20.)).flex().items_center().justify_center()
                 .tooltip(tip(if note { "Stash listing" } else { "Stash listing without a price note" })).child(picture("stash.png", 16.)).into_any_element()),
             Way::Door(token, ends) => client.map(|c| {
                 let s = read(travel::door(c.trips().get(token).as_ref(), *ends, c.now()));
@@ -164,7 +165,7 @@ impl Panel {
         // The door comes last: slid out, it's drawn over the count.
         div().relative().flex_none().h(px(20.)).w(px(ways.width(count.is_some()).max(0.)))
             .children(count.map(|n| div().absolute().top_0().h_full().left(px(if ways.icons { 25. } else { 0. })).flex().items_center().num(SM).text_color(DIM).gap(px(5.))
-                .when(ways.most > 1, |d| d.child(div().id(("count-bar", i)).w(px(BAR)).h(px(3.)).rounded(px(1.5)).overflow_hidden()
+                .when(ways.most > 1, |d| d.child(div().placed(("count-bar", i)).w(px(BAR)).h(px(3.)).rounded(px(1.5)).overflow_hidden()
                     .when(n > 1, |d| d.bg(LINE).child(div().h_full().w(gpui::relative(n as f32 / ways.most as f32)).bg(Rgba { a: 0.75, ..ACCENT })))))
                 .children((n > 1).then(|| format!("×{n}")))))
             .children(first)
@@ -215,7 +216,7 @@ impl Panel {
 
 /// One "Trade" button for the browser; with the built-in one, "Trade" and beside it the browser's.
 pub(crate) fn trade_links(high: f32, builtin: bool, inside: impl Fn(&mut gpui::App) + 'static, outside: impl Fn(&mut gpui::App) + 'static) -> AnyElement {
-    let base = |id: &'static str| div().id(id).flex().flex_none().items_center().gap(px(5.)).h(look::tall(high)).px(px(6.)).border_1().border_color(LINE).label(SM).text_color(FG).cursor_pointer()
+    let base = |id: &'static str| div().placed(id).flex().flex_none().items_center().gap(px(5.)).h(look::tall(high)).px(px(6.)).border_1().border_color(LINE).label(SM).text_color(FG).cursor_pointer()
         .hover(|s| s.border_color(LINE_STRONG).bg(ACCENT_SOFT));
     let out = || Panel::icon("\u{f35d}", 10.).text_color(DIM);
     if !builtin {

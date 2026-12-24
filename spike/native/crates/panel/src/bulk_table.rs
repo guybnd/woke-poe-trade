@@ -1,5 +1,6 @@
 //! The bulk exchange: offers for one kind of item, cheapest first, with
 //! poe.ninja's price among them and a whisper to each seller.
+use woke_ui::places::Placed as _;
 use super::listing_words as words;
 use super::ninja::{About, coin_file};
 use super::no_answer::{Slow, silent_strip};
@@ -377,7 +378,7 @@ impl BulkTable {
         side_coin(self.side, self.about.poe2())
     }
     fn small(id: impl Into<gpui::ElementId>) -> Stateful<Div> {
-        div().id(id).flex().flex_none().items_center().px(px(6.)).border_1().border_color(LINE_STRONG).rounded(px(3.)).num(XS).line_height(px(16.))
+        div().placed(id).flex().flex_none().items_center().px(px(6.)).border_1().border_color(LINE_STRONG).rounded(px(3.)).num(XS).line_height(px(16.))
             .text_color(GOLD_HI).cursor_pointer().hover(|s| s.border_color(GOLD))
     }
 
@@ -386,7 +387,7 @@ impl BulkTable {
         let bar = div().flex().items_start().gap(px(5.)).min_h(px(24.)).mb(px(4.)).pl(px(8.)).label(SM).text_color(DIM).whitespace_nowrap();
         // Three sides and a map's chip take two lines; the link stays on the first.
         let left = div().flex().flex_1().min_w_0().flex_wrap().items_center().gap_x(px(5.)).gap_y(px(4.));
-        let map = self.is_map().then(|| div().id("exchange-chip").flex().items_center().h(look::tall(19.)).px(px(6.)).border_1().border_color(GOLD).rounded(px(3.)).label(XS).text_color(GOLD_HI)
+        let map = self.is_map().then(|| div().placed("exchange-chip").flex().items_center().h(look::tall(19.)).px(px(6.)).border_1().border_color(GOLD).rounded(px(3.)).label(XS).text_color(GOLD_HI)
             .cursor_pointer().child("Exchange").tooltip(tip("Back to listings")).on_click(cx.listener(|_, _, _, cx| cx.emit(BulkEvent::Back))));
         if !self.searched { return bar.child(left.child(div().text_color(FAINT).child("...")).children(map)) }
         let sides = Side::all(poe2).iter().enumerate().map(|(i, side)| {
@@ -394,7 +395,7 @@ impl BulkTable {
             let total = self.sides.get(&side).and_then(|s| s.found.as_ref()).map(|f| f.total);
             let (on, off) = (self.side == side, !self.asked.contains(&side));
             let hint = format!("Offers asking {}: {}", side.what(), total.map_or("not searched yet, click to search".into(), number_text));
-            div().id(side.label()).flex().items_center().gap(px(3.)).h(look::tall(20.)).px(px(7.)).when(i > 0, |d| d.border_l_1().border_color(LINE_SOFT))
+            div().placed(side.label()).flex().items_center().gap(px(3.)).h(look::tall(20.)).px(px(7.)).when(i > 0, |d| d.border_l_1().border_color(LINE_SOFT))
                 .when(on, |d| d.bg(CHIP_GROUND).text_color(GOLD_HI))
                 .map(|d| if off { d.opacity(0.5) } else { d.cursor_pointer().when(!on, |d| d.hover(|s| s.text_color(FG))).on_click(cx.listener(move |this, _, _, cx| this.pick(side, cx))) })
                 .child(picture(side_coin(side, poe2), 18.)).child(side.label())
@@ -403,7 +404,7 @@ impl BulkTable {
         let (who, narrow) = self.who.clone();
         let link = self.trade_link();
         bar.child(left.child(div().flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).overflow_hidden().children(sides))
-            .child(div().id("bulk-online").flex().items_center().gap(px(3.)).px(px(4.)).cursor_pointer().when(narrow, |d| d.text_color(WARN)).hover(|s| s.text_color(FG)).child(icon('\u{f1da}', px(10.))).child(who)
+            .child(div().placed("bulk-online").flex().items_center().gap(px(3.)).px(px(4.)).cursor_pointer().when(narrow, |d| d.text_color(WARN)).hover(|s| s.text_color(FG)).child(icon('\u{f1da}', px(10.))).child(who)
                 .on_hover(cx.listener(|_, on: &bool, w, cx| cx.emit(BulkEvent::OnlineHover(*on, w.mouse_position() + gpui::point(px(-8.), px(14.))))))
                 .on_mouse_down(MouseButton::Left, cx.listener(|_, e: &MouseDownEvent, _, cx| cx.emit(BulkEvent::OnlineMenu(e.position + gpui::point(px(-8.), px(14.)))))))
             .children(map))
@@ -417,13 +418,13 @@ impl BulkTable {
     fn head(&self) -> Div {
         let cell = || div().flex_none().px(px(8.));
         // A line of its own would move the rows under the mouse.
-        let seller = div().id("bulk-seller").flex_1().min_w_0().px(px(8.)).truncate().map(|d| match &self.note {
+        let seller = div().placed("bulk-seller").flex_1().min_w_0().px(px(8.)).truncate().map(|d| match &self.note {
             Some(n) => d.text_color(FG).tooltip(tip(n.clone())).child(n.clone()),
             None => d.child("Seller"),
         });
         div().flex().w_full().items_center().h(look::tall(21.)).border_b_1().border_color(LINE_STRONG).num(MD).text_color(DIM)
             .child(cell().w(look::wide(EACH)).child("Each")).child(cell().w(look::wide(STOCK)).flex().justify_end().child("Stock")).child(seller)
-            .child(cell().w(look::wide(LISTED)).flex().justify_end().child(div().id("listed").child("Listed")
+            .child(cell().w(look::wide(LISTED)).flex().justify_end().child(div().placed("listed").child("Listed")
                 .tooltip(tip("When the offer was listed. Green: under an hour. Yellow: over a day. Red: over a week."))))
     }
 
@@ -448,20 +449,20 @@ impl BulkTable {
         };
         let lot = (o.item_amount != 1.).then(|| format!("Sold by {}, for {} {}", amount(o.item_amount), amount(o.exchange_amount), self.side.tag()));
         let name = if o.is_mine {
-            div().id(("bulk-name", i)).flex_none().px(px(4.)).rounded(px(2.)).bg(ACCENT_SOFT).text_color(ACCENT).text_size(XS).child("You")
-        } else { let who = self.seller(o); div().id(("bulk-name", i)).min_w_0().truncate().tooltip(tip(who.clone())).child(who) };
+            div().placed(("bulk-name", i)).flex_none().px(px(4.)).rounded(px(2.)).bg(ACCENT_SOFT).text_color(ACCENT).text_size(XS).child("You")
+        } else { let who = self.seller(o); div().placed(("bulk-name", i)).min_w_0().truncate().tooltip(tip(who.clone())).child(who) };
         let field = self.boxes.get(&o.id).filter(|_| Self::can_whisper(o)).map(|b| b.0.clone());
         div().flex().w_full().items_center().h(look::tall(ROW)).border_b_1().border_color(LINE_SOFT).num(MD).hover(|s| s.bg(CHIP_GROUND))
-            .child(div().id(("bulk-each", i)).w(look::wide(EACH)).flex_none().px(px(8.)).child(self.each(unit(o))).when_some(lot, |d, t| d.tooltip(tip(t))))
+            .child(div().placed(("bulk-each", i)).w(look::wide(EACH)).flex_none().px(px(8.)).child(self.each(unit(o))).when_some(lot, |d, t| d.tooltip(tip(t))))
             .child(div().w(look::wide(STOCK)).flex_none().px(px(8.)).flex().justify_end().child(o.stock.to_string()))
             .child(div().flex().flex_1().min_w_0().items_center().px(px(8.)).whitespace_nowrap().overflow_hidden().child(name)
                 .children(status.map(|(t, colour)| div().flex_none().ml(px(4.)).text_size(XS).text_color(colour).child(t))))
             .children(field.map(|field| div().w(look::wide(ASK)).flex().flex_none().items_center().justify_end().gap(px(4.)).px(px(8.)).whitespace_nowrap()
-                .child(div().id(("bulk-amount", i)).on_scroll(cx.listener({ let id = o.id.clone(); move |this, e, _, cx| if let Some(up) = wheel::notch(&id, e, cx) { this.step(&id, up, cx) } }))
+                .child(div().placed(("bulk-amount", i)).on_scroll(cx.listener({ let id = o.id.clone(); move |this, e, _, cx| if let Some(up) = wheel::notch(&id, e, cx) { this.step(&id, up, cx) } }))
                     .child(amount_box(MD).child(field)).tooltip(tip(format!("How many from {}: up to {}", self.seller(o), number_text(most(o))))))
                 .child(Self::small(("bulk-whisper", i)).child("Whisper").tooltip(tip(format!("Whisper: {}", self.text_for(o).unwrap_or_default())))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.whisper(i, cx))))))
-            .child(div().id(("bulk-age", i)).w(look::wide(LISTED)).flex_none().px(px(8.)).flex().justify_end().child(Self::age_cell(self.age(o))).tooltip(tip(o.relative_date.clone())))
+            .child(div().placed(("bulk-age", i)).w(look::wide(LISTED)).flex_none().px(px(8.)).flex().justify_end().child(Self::age_cell(self.age(o))).tooltip(tip(o.relative_date.clone())))
             .into_any_element()
     }
     /// poe.ninja's price, when it stands before offer `at`.
