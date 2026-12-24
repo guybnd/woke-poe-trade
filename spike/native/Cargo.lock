@@ -5429,6 +5429,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sha1"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aacc4cc499359472b4abe1bf11d0b12e688af9a805fa5e3016f9a386dc2d0214"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.3.2",
+ "digest 0.11.3",
+]
+
+[[package]]
 name = "sha1_smol"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6170,7 +6181,7 @@ dependencies = [
  "httparse",
  "log",
  "rand 0.9.5",
- "sha1",
+ "sha1 0.10.7",
  "thiserror 2.0.23",
  "utf-8",
 ]
@@ -7337,6 +7348,7 @@ dependencies = [
  "woke-settings",
  "woke-setup",
  "woke-signin",
+ "woke-tab",
  "woke-ui",
  "woke-web",
 ]
@@ -7638,6 +7650,17 @@ dependencies = [
  "woke-net",
  "woke-pages",
  "woke-web",
+]
+
+[[package]]
+name = "woke-tab"
+version = "0.0.0"
+dependencies = [
+ "base64 0.22.1",
+ "getrandom 0.3.4",
+ "serde_json",
+ "sha1 0.11.0",
+ "woke-pages",
 ]
 
 [[package]]
