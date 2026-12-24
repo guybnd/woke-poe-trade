@@ -25,7 +25,6 @@ mod leagues;
 mod loot_window;
 use loot_window::LootWindow;
 mod place;
-mod ready;
 use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui::prelude::FluentBuilder as _;
@@ -727,8 +726,10 @@ impl Overlay {
             EditorEvent::Close => this.shut_loot(cx),
             EditorEvent::Bar(e) => this.grab_loot(Edge::Bar, e, cx),
         });
-        self.count += 1;
-        self.loot_up = Some(LootWindow { editor, front: true, opened: self.count, _events });
+        // Already on screen: it doesn't fade in again.
+        let there = self.loot_up.as_ref().filter(|_| self.active).map(|w| w.opened);
+        let opened = there.unwrap_or_else(|| { self.count += 1; self.count });
+        self.loot_up = Some(LootWindow { editor, front: true, opened, _events });
         platform::send(Cmd::OpenOverlay);
         cx.notify();
     }
@@ -1234,7 +1235,7 @@ impl Render for Overlay {
                     Shown::Ready => {
                         let s = self.settings.borrow();
                         let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
-                        div().absolute().left_0().right_0().bottom(screen.height * 0.2).flex().justify_center().child(ready::strip(&text("overlayKey"), &text("appIcon"), self.game == Game::Poe2))
+                        div().absolute().left_0().right_0().bottom(screen.height * 0.2).flex().justify_center().child(woke_ui::ready::strip(&text("overlayKey"), &text("appIcon"), self.game == Game::Poe2))
                     }
                     Shown::Card { card, mouse, size, side, side_size, .. } => {
                         let mouse = point(px((mouse.0 - self.rect.x) as f32 / self.scale), px((mouse.1 - self.rect.y) as f32 / self.scale));

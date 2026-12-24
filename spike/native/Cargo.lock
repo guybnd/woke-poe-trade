@@ -6880,6 +6880,7 @@ version = "0.0.0"
 dependencies = [
  "gpui",
  "gpui_platform",
+ "gpui_renderer_wgpu",
  "image",
 ]
 
