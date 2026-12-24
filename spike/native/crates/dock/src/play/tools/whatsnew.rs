@@ -11,7 +11,7 @@ use gpui::{AnyElement, Div, div, prelude::*};
 use serde_json::{Value, json};
 use woke_settings::Settings;
 use woke_ui::theme::*;
-use crate::{DIM, FAINT};
+use crate::FAINT;
 
 /// A line shows for the release it came in and the next one.
 const RELEASES: u32 = 2;
