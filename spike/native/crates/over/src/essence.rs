@@ -5,7 +5,7 @@ use crate::prices::Prices;
 use crate::rules::essence::{Rated, Verdict, parse, rate};
 use crate::{Over, Sources};
 use gpui::{AnyElement, Context, Div, Pixels, Rgba, Stateful, Task, div, prelude::*, px, relative};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::time::Duration;
 use woke_net::prices::units::Rates;
 use woke_ui::theme::*;
@@ -70,6 +70,15 @@ impl Essence {
         for l in self.now.iter_mut().chain(&mut self.pins) {
             if let Some(m) = parse(&l.lines) { l.rated = rate(&m, &flags, &|n| prices.essence(n), prices.vaal()) }
         }
+    }
+    /// For a test.
+    pub fn says(&self) -> Value {
+        let one = |l: &Label| {
+            let r = &l.rated;
+            let rows: Vec<Value> = r.rows.iter().map(|x| json!([x.essence.name, x.chaos, x.flagged])).collect();
+            json!({ "at": [l.at.0, l.at.1], "verdict": r.verdict, "total": r.total_chaos, "rows": rows })
+        };
+        json!({ "card": self.now.as_ref().map(one), "pins": self.pins.iter().map(one).collect::<Vec<_>>() })
     }
     pub fn draw(&self, s: &Sources, prices: &Prices, rates: &Rates, places: &Places, tips: Tips) -> Vec<AnyElement> {
         let d = Draw { s, rates, places, tips };
