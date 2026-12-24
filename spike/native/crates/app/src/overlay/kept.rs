@@ -3,11 +3,9 @@
 //! through them; with Alt held they take the mouse, to be moved or closed.
 use super::Overlay;
 use crate::platform::{self, HitArea, Rect};
+use crate::touch::KEPT;
 use gpui::{AnyElement, Context, Entity, Subscription, Window, div, prelude::*};
 use woke_ui::kept::KeptTips;
-
-/// The icons' areas count from 0, these from here.
-const FIRST: u32 = 0x7000_0000;
 
 pub(super) struct Keeping {
     tips: Entity<KeptTips>,
@@ -30,7 +28,7 @@ impl Overlay {
         if std::mem::replace(&mut self.kept.seen, seen) != seen { self.on_screen() }
         let real = |v: gpui::Pixels| (f32::from(v) * self.scale).round() as i32;
         let now: Vec<HitArea> = places.into_iter().map(|(id, b)| HitArea {
-            id: FIRST + id as u32, takes, rect: Rect { x: real(b.origin.x), y: real(b.origin.y), w: real(b.size.width), h: real(b.size.height) },
+            id: KEPT + id as u32, takes, rect: Rect { x: real(b.origin.x), y: real(b.origin.y), w: real(b.size.width), h: real(b.size.height) },
         }).collect();
         if now != self.kept.told { self.kept.told = now; self.tell_areas() }
         cx.notify();
