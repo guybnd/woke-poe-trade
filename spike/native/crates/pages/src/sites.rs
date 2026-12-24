@@ -33,6 +33,12 @@ pub fn place_of(waits: &[Ask], now: Option<&Placed>) -> Option<Placed> {
     waits.iter().rev().find_map(|a| if let Ask::Place(p) = a { Some(p.clone()) } else { None }).unwrap_or_else(|| now.cloned())
 }
 
+/// JavaScript for the start of each page of a new site: what a site kept in the app you had (woke-setup, `poe_re`).
+static KEPT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+/// Once, before any site shows.
+pub fn start_with(script: String) { let _ = KEPT.set(script); }
+pub fn starts_with() -> Option<&'static str> { KEPT.get().map(String::as_str) }
+
 /// A web address, or the blank page one starts on.
 pub fn may_show(url: &str) -> bool { url.is_empty() || url == "about:blank" || is_web(url) }
 

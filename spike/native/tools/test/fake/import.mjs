@@ -28,6 +28,13 @@ async function begin () {
   let log = lines
   const config = f => { const c = read(at(CONFIG)); if (c) { f(c, t => c.widgets.find(w => w.wmType === t)); write(at(CONFIG), c) } }
   const searches = f => config((c, w) => { const s = w('woke-trade-searches'); if (s) for (const e of [s, s.poe2]) e.entries = f(e.entries) })
+  // A start for PoE 2 puts its fields on top, as the page does.
+  if (read(at('apt-data/woke-app.json'))?.game === 'poe2') config((c, w) => {
+    const b = w('woke-pob-builds')
+    if (!b?.byGame?.poe2 || b.fieldsGame === 'poe2') return
+    const { buildsDir, pinned, myNotes } = b
+    Object.assign(b, b.byGame.poe2, { fieldsGame: 'poe2', byGame: { poe1: { buildsDir, pinned, myNotes } } })
+  })
   if (how === 'silent') { log = []; says.note = says.problem = null }
   if (how === 'touches' && fs.existsSync(old)) fs.utimesSync(path.join(old, 'woke-trades/Made up.json'), 1, 1)
   if (how === 'login') fs.appendFileSync(at('web/EBWebView/Local State'), ' ')
@@ -50,7 +57,7 @@ async function begin () {
 let now = kept ? await begin() : null
 
 export default ({ how, say, where }) => {
-  let open = false, up = false, chart = false, closed = false
+  let open = false, up = false, searched = false, chart = false, closed = false
   const start = () => { for (const l of now.log) say(l) }
   start()
   const draw = () => {
@@ -60,7 +67,7 @@ export default ({ how, say, where }) => {
       if (now.says.note && !closed) { put('notice-joined', 200); put('joined-folder', 230); put('joined-dismiss', 260); w[now.says.note] = [500, 200, 60, 20] }
       if (now.says.problem) { put('notice-takeover', 300); put('takeover-again', 330); w[now.says.problem.partly ? "Some of your old settings didn't come over" : "Your old settings didn't come over"] = [500, 300, 60, 20] }
     }
-    if (up) for (const [i, n] of ['name', 'filters', 'listing-0', 'ninja-mark', ...(chart ? ['price-chart'] : [])].entries()) put(n, 500 + i * 30)
+    if (up) for (const [i, n] of ['name', 'filters', ...(searched ? ['listing-0', 'ninja-mark'] : ['search']), ...(chart ? ['price-chart'] : [])].entries()) put(n, 500 + i * 30)
     where(a, w)
   }
   const app = {
@@ -71,6 +78,11 @@ export default ({ how, say, where }) => {
       if (what === 'key' && rest === 'Escape') up = chart = false
       if (what === 'key' && rest === 'Ctrl+D') {
         up = true
+        searched = false
+      }
+      if (what === 'click' && at_('search')) {
+        // A rare waits for it, and is only then written down.
+        searched = true
         if (how !== 'no-list') write(at(CHECKS), [...(read(at(CHECKS)) ?? []), { ts: Date.now(), key: how === 'other-key' ? `k${Date.now()}` : 'made', label: 'Ring', fair: 10 }])
       }
       if (what === 'click') {
