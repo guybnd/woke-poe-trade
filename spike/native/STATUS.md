@@ -35,6 +35,7 @@ Run of 24 December: i9-12900H, 2560x1440 at 240 Hz, both games, four starts a se
 - Today's app here is `9d793972`, with the same `one-piece.ts` as 1.330.47.
 - "No fade" for today's app is its reduced motion setting, which also skips the wait that shows the window in one piece.
 - Today's app looks at the clipboard every 24 ms (`HostClipboard.ts`); native is told of a change. Estimated at 10 to 16 ms of the 34 ms left between them.
+- The first program to use WebView2 after Windows starts waits for Edge's files to come off the disk: 5, 11, 25 and 50 s on GitHub's fresh machines, 0.3 s for the next program on the same one, with its own new data folder. Not measured after a restart of a real PC. While a tool waits longer than 0.7 s the overlay says "Opening" and its name.
 - Native has only the price check, filter and hotkeys, so its memory is not a forecast for a finished app. One browser window (WebView2) adds about 87 MB, measured on GitHub's machine.
 - Not measured: a real game running, the rare slow check, a new item's first check on its own, live trade searches.
 
