@@ -31,6 +31,10 @@ fn plain(name: &str) -> bool {
     !name.is_empty() && !name.contains(['/', '\\', ':', '\0']) && name != "." && name != ".."
 }
 pub fn filter_path(dir: &Path, name: &str) -> io::Result<PathBuf> {
+    // Before anything asks whether it is there.
+    if !woke_made_up::may(dir) {
+        return refuse(OUTSIDE);
+    }
     if name.is_empty() {
         return refuse("Missing filter name");
     }
