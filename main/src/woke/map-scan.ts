@@ -576,11 +576,12 @@ export class ScreenScanner {
       // Stopped or paused while the worker was reading, or Esc took it down
       // since the shot: drop the result.
       if (!this.running || this.paused || hide !== this.hideSeq) return
-      this.failures = 0
+      const before = this.prevSig
       this.prevSig = res.sig
       this.emptyAt = res.sig == null ? { ...this.mouse } : null
       if (res.sig != null && (!this.kind.keepsAlive || this.kind.keepsAlive(res))) this.lastReadingAt = Date.now()
       if (res.sig == null) {
+        this.failures = 0
         // Tooltip gone: hovering the same map again later reads it again.
         if (this.lastReadSig != null) {
           this.lastReadSig = null
@@ -588,9 +589,9 @@ export class ScreenScanner {
         }
         return
       }
-      // Only one quick look in a row: something that never holds still is
-      // looked at as often as ever.
-      if (!res.lines && !res.lineImages && res.sig !== this.lastReadSig && why !== 'new') this.soon = 'new'
+      // Just appeared, or just changed from what was read. Something that never
+      // holds still is looked at as often as ever.
+      if (!res.lines && !res.lineImages && res.sig !== this.lastReadSig && (before == null || before === this.lastReadSig)) this.soon = 'new'
       if (res.lineImages) {
         const t1 = performance.now()
         res.lines = res.lineImages.length ? await this.worker!.ocrLines(res.lineImages) : []
@@ -606,6 +607,7 @@ export class ScreenScanner {
         if (!this.running || this.paused || hide !== this.hideSeq) return
       }
       if (res.lines) {
+        this.failures = 0
         perfRecord(`${this.kind.name}: read text`, res.elapsed)
         this.lastReadSig = res.sig
         const reading: MapScanReading = {

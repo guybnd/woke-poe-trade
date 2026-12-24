@@ -15,7 +15,7 @@ export class OcrWorker {
   private binDir = ocrDir()
   private api: Comlink.Remote<WorkerAPI>
   private worker: Worker
-  // The text reader loads in the background; every call waits for this first.
+  // The text reader's load. Every call waits for it, and fails if it failed.
   private ready: Promise<void> = Promise.resolve()
 
   private constructor () {
@@ -25,6 +25,7 @@ export class OcrWorker {
     this.api = Comlink.wrap<WorkerAPI>(nodeEndpoint(this.worker))
   }
 
+  // Resolves once the reader is loaded (or failed to: then every call says why).
   // model: the text model to read with, or none for Tesseract's English.
   static async create (model: Promise<Uint8Array | null>) {
     const worker = new OcrWorker()
@@ -32,7 +33,8 @@ export class OcrWorker {
       const data = await model
       await worker.api.init(worker.binDir, data && Comlink.transfer(data, [data.buffer]))
     }
-    worker.ready = perfTime('OCR worker load', load()).catch(() => {})
+    worker.ready = perfTime('OCR worker load', load())
+    await worker.ready.catch(() => {})
     return worker
   }
 

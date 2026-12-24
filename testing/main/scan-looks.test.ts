@@ -3,13 +3,13 @@
 // by the mouse, PoE 2's Expedition Solver the whole window.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-const h = vi.hoisted(() => ({ live: 0, made: 0, hooks: new Map<string, Set<(e: unknown) => void>>() }))
+const h = vi.hoisted(() => ({ live: 0, made: 0, broken: false, hooks: new Map<string, Set<(e: unknown) => void>>() }))
 vi.mock('../../main/src/vision/link-main', () => ({
   OcrWorker: {
     create: async () => {
       h.live++
       h.made++
-      return { ocrLines: async (l: unknown[]) => l.map(String), terminate: async () => { h.live-- } }
+      return { ocrLines: async (l: unknown[]) => { if (h.broken) throw new Error('no reader'); return l.map(String) }, terminate: async () => { h.live-- } }
     }
   }
 }))
@@ -29,7 +29,7 @@ const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
 beforeEach(async () => {
   vi.resetModules()
   vi.useFakeTimers()
-  Object.assign(h, { live: 0, made: 0, hooks: new Map() })
+  Object.assign(h, { live: 0, made: 0, broken: false, hooks: new Map() })
   // The copy the scan gets: modules are fresh for each test.
   game = (await import('../fake-host/game')).game
   game.cursor = { x: 50, y: 50 }
@@ -47,13 +47,13 @@ async function scan (kind: 'ESSENCE_SCAN' | 'RUNESHAPE_SCAN', screen: () => Show
   const sent: string[] = []
   const started = Date.now()
   const server = {
-    sendEventTo: (_: string, e: { payload: { data: { type: string, reading?: { lines: string[] } } } }) => {
+    sendEventTo: (_: string, e: { payload: { data: { type: string, message?: string, reading?: { lines: string[] } } } }) => {
       const d = e.payload.data
-      if (d.type !== 'state') sent.push(d.reading ? d.reading.lines.join() : d.type)
+      if (d.type === 'state') { if (d.message) sent.push(d.message) } else sent.push(d.reading ? d.reading.lines.join() : d.type)
     }
   }
   const win = { isActive: true, bounds: { x: 0, y: 0, width: 200, height: 200 }, screenshot: () => { looks.push(Date.now() - started); return new Uint8Array(200 * 200 * 4) } }
-  const s = new m.ScreenScanner(server as never, { write: (t: string) => { throw new Error(t) } } as never, win as never, {
+  const s = new m.ScreenScanner(server as never, { write: () => {} } as never, win as never, {
     ...m[kind],
     // As the vision worker answers.
     read: async (_w, _i, o) => {
@@ -83,9 +83,8 @@ describe('looks', () => {
     let n = 0
     const { s, looks, wait } = await scan('RUNESHAPE_SCAN', () => ({ sig: `moving ${n++}` }))
     await wait(4000)
-    // At most one quick look between two usual ones.
-    const gaps = looks.slice(1).map((t, i) => t - looks[i])
-    expect(gaps.some((g, i) => g < 400 && gaps[i + 1] < 400)).toBe(false)
+    // One quick look when it showed up, then the usual pace.
+    expect(looks.length).toBeLessThanOrEqual(12)
     s.stop()
   })
 
@@ -138,6 +137,18 @@ describe('a panel read as soon as it showed', () => {
     expect(sent).toEqual(['panel', 'clear', 'panel'])
     s.stop()
   })
+})
+
+describe('a text reader that fails', () => {
+  for (const kind of ['ESSENCE_SCAN', 'RUNESHAPE_SCAN'] as const) {
+    it(`${kind}: the scan stops and says so`, async () => {
+      h.broken = true
+      const { s, sent, wait } = await scan(kind, () => ({ sig: 'c:panel' }))
+      await wait(10_000)
+      expect(s.isRunning).toBe(false)
+      expect(sent).toEqual([expect.stringMatching(/^OCR failed: Error: no reader\. Check that the OCR files/)])
+    })
+  }
 })
 
 describe('the reader loading ahead (ocr-warm)', () => {
