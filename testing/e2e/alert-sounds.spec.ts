@@ -6,6 +6,7 @@ import fs from 'fs'
 import path from 'path'
 import type { Page } from '@playwright/test'
 import { test, expect, fixtureText, type FakeApp } from './harness'
+import { poe2League, routePoe2 } from './poe2-world'
 
 type Heard = { freqs: number[], peak: number, contexts: Array<{ state: string }> }
 type Tap = { tap: Heard, late: number }
@@ -120,6 +121,66 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(overlay.shelfLines('trade')).toHaveCount(1, { timeout: 20_000 })
     await page.waitForTimeout(1500)
     expect((await heard(page)).freqs).toEqual([])
+  })
+}
+
+// A live search, with a made-up results page in the trade site's place: the
+// tool's own scripts count its rows and read the newest.
+type Results = { rows: Array<{ name: string, price: string }>, breaks?: boolean, asked: string[] }
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: a live search's new result is heard, counted and named, once, with the overlay shut`, async ({ overlay, page }) => {
+    if (game === 'poe2') await routePoe2(overlay)
+    await listen(page)
+    const site = `https://www.pathofexile.com/${game === 'poe2' ? 'trade2/search/poe2' : 'trade/search'}/Standard`
+    const list = { levelling: true, entries: [{ id: 1, name: 'Live one', url: `${site}/a/live`, category: 'Rings', pinned: false, tags: [], notes: '', hotkeyOverlay: null, hotkeyExternal: null }] }
+    await overlay.boot({
+      game,
+      overlayActive: true,
+      ...(game === 'poe2' ? { patch: poe2League } : {}),
+      widgets: [{ wmType: 'woke-trade-searches', wmWants: 'show', liveAlert: true, followLeague: false, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 5, y: 5 }, ...(game === 'poe2' ? { entries: [], poe2: list } : list) }]
+    })
+    const w = overlay.widget('woke-trade-searches')
+    await w.locator('[data-row="s:1"]').getByText('Live one').click()
+    await expect.poll(() => w.locator('webview').evaluate(el => (el as HTMLElement & { src: string }).src)).toBe(`${site}/a/live`)
+    await w.locator('webview').evaluate((el) => {
+      const results: Results = { rows: [{ name: 'Old ring', price: '1 chaos' }], asked: [] }
+      Object.assign(window, { results })
+      ;(el as unknown as { executeJavaScript: (code: string) => Promise<unknown> }).executeJavaScript = async (code) => {
+        results.asked.push(code)
+        if (results.breaks && code.includes('itemName')) throw new Error('The page is gone')
+        const doc = document.implementation.createHTMLDocument()
+        doc.body.innerHTML = `<div class="resultset">${results.rows.map((r, i) => `<div class="row" data-id="${i}"><span class="itemName">${r.name}</span><span data-field="price">${r.price}</span></div>`).join('')}</div>`
+        return new Function('document', `return ${code}`)(doc)
+      }
+    })
+    const add = (name: string, breaks = false) => page.evaluate(({ name, breaks }) => {
+      const { results } = window as unknown as { results: Results }
+      results.breaks = breaks
+      results.rows.unshift({ name, price: '5 divine' })
+    }, { name, breaks })
+    const asks = () => page.evaluate(() => (window as unknown as { results: Results }).results.asked.length)
+    await expect.poll(asks).toBeGreaterThan(1)
+    // Shut: it runs on, and what was there already is no news.
+    overlay.app.focusGame(true)
+    const icon = overlay.dockIcon('trade-live')
+    await expect(icon).toBeVisible()
+    expect((await heard(page)).freqs).toEqual([])
+
+    await add('New ring')
+    await expect.poll(async () => (await heard(page)).peak).toBeGreaterThan(0.08)
+    await expect(overlay.shelfLines('trade-live')).toContainText('New ring · 5 divine')
+    await expect(icon).toContainText('1')
+    const after = await asks()
+    await expect.poll(asks).toBeGreaterThan(after + 2)
+    expect((await heard(page)).freqs).toEqual([880])
+
+    // Its page can't say what is new: counted and heard all the same, and once.
+    await add('Newest ring', true)
+    await expect.poll(async () => (await heard(page)).freqs).toEqual([880, 880])
+    const then = await asks()
+    await expect.poll(asks).toBeGreaterThan(then + 2)
+    expect((await heard(page)).freqs).toEqual([880, 880])
+    await expect(icon).toContainText('2')
   })
 }
 
