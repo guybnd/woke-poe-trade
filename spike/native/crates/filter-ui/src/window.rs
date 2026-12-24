@@ -7,7 +7,8 @@ use crate::model::{Filter, FilterEvent};
 use crate::nav::{Loot, Nav, Tab};
 use crate::pages::{self, PageCx};
 use crate::parts::bits::{NONE, empty, ghost, info, keys};
-use crate::parts::popup::Popups;
+use crate::parts::on;
+use crate::parts::popup::{Popups, item, menu};
 use crate::parts::reach::{ByKey, typing, walk};
 use crate::share_box::ShareBox;
 use crate::tour::{self, Sample, Tour};
@@ -26,8 +27,11 @@ use woke_ui::widgets::{button, picture, shaded, tip};
 /// 68rem wide; as tall as 85% of the game's window, at most this.
 pub const SIZE: (f32, f32) = (1088., 860.);
 
-pub enum EditorEvent { Close, /** The mouse went down on the title bar: whoever shows the window moves it. */ Bar(gpui::MouseDownEvent) }
-const KEYS: &str = "Keys and mouse in this window\n- Ctrl + Z: Undo\n- Ctrl + Y: Redo\n- Ctrl + S: Save\n- Tab: To the next button; Enter presses it, arrow keys move a slider\n- Mouse back: Back\n- Double-click: The title: back to its size";
+pub enum EditorEvent { Close, /** To its title bar alone, or back. */ Small, /** Back to its own size, where it stands. */ OwnSize, /** The mouse went down on the title bar: whoever shows the window moves it. */ Bar(gpui::MouseDownEvent) }
+const KEYS: &str = "Keys and mouse in this window\n- Ctrl + Z: Undo\n- Ctrl + Y: Redo\n- Ctrl + S: Save\n- Tab: To the next button; Enter presses it, arrow keys move a slider\n- Mouse back: Back\n- Double-click: The title: minimize";
+const BAR: f32 = 40.;
+/// Its title bar alone, and as wide.
+pub const SMALL: (f32, f32) = (256., BAR);
 /// What a note's Undo puts back.
 #[derive(Clone)]
 enum Undo { Settings(Arc<Part>, usize), Level(crate::follow::Back) }
@@ -45,6 +49,10 @@ pub struct Editor {
     had: bool,
     toast: Option<(SharedString, Option<Undo>)>,
     toasts: usize,
+    /// Its title bar alone. Whoever shows the window sets both.
+    pub small: bool,
+    /// It was given another size.
+    pub sized: bool,
     _subs: Vec<Subscription>,
 }
 impl EventEmitter<EditorEvent> for Editor {}
@@ -87,7 +95,7 @@ impl Editor {
         let lost = cx.on_focus_lost(window, |this: &mut Self, window, cx| if std::mem::take(&mut this.had) { window.focus(&this.focus, cx) });
         let subs = subs.into_iter().chain([lost]).collect();
         let finder = cx.new(|cx| Finder::new(&p, &find, window, cx));
-        Editor { p, pages: HashMap::new(), ask, share, tour, find, finder, focus: cx.focus_handle(), had: false, toast: None, toasts: 0, _subs: subs }
+        Editor { p, pages: HashMap::new(), ask, share, tour, find, finder, focus: cx.focus_handle(), had: false, toast: None, toasts: 0, small: false, sized: false, _subs: subs }
     }
     pub fn filter(&self) -> &Entity<Filter> { &self.p.filter }
     pub fn search_box(&self) -> &Entity<Field> { &self.find }
@@ -158,6 +166,32 @@ impl Editor {
         self.p.filter.update(cx, |f, cx| match undo { Undo::Settings(p, level) => f.put_back(p, *level, cx), Undo::Level(b) => f.undo_switch(*b, cx) });
         cx.notify();
     }
+    /// The title bar: held, it moves the window.
+    fn bar(&self, cx: &mut Context<Self>) -> gpui::Div {
+        div().absolute().top_0().left_0().right_0().h(px(BAR)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Loot filter".into()))
+            .on_mouse_down(MouseButton::Left, cx.listener(|_, e: &gpui::MouseDownEvent, _, cx| cx.emit(if e.click_count == 2 { EditorEvent::Small } else { EditorEvent::Bar(e.clone()) })))
+            .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &gpui::MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                let (me, popups, small, sized) = (cx.entity(), this.p.popups.clone(), this.small, this.sized);
+                let inner = popups.clone();
+                popups.update(cx, |p, cx| p.show("window-menu", e.position, cx, move |_, _| {
+                    let tell = |what: fn() -> EditorEvent| { let me = me.clone(); on(move |(), _: &mut Window, cx: &mut gpui::App| me.update(cx, |_, cx| cx.emit(what()))) };
+                    let mut all = vec![
+                        item(if small { "Restore window" } else { "Minimize window" }, tell(|| EditorEvent::Small)).sign(if small { '\u{f2d0}' } else { '\u{f068}' }).into(),
+                        item("Hide window", tell(|| EditorEvent::Close)).sign('\u{f00d}').into(),
+                    ];
+                    if sized && !small { all.push(item("Reset size", tell(|| EditorEvent::OwnSize)).sign('\u{f0e2}').into()) }
+                    menu(&inner, all)
+                }));
+            }))
+    }
+    /// Minimize and close, at the bar's end.
+    fn ends(&self, poe2: bool, cx: &mut Context<Self>) -> gpui::Div {
+        let small = self.small;
+        div().absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).h(px(22.)).flex().items_center().gap(px(6.))
+            .child(div().placed("small").flex().items_center().justify_center().w(px(20.)).h_full().cursor_pointer().text_color(GOLD).hover(|s| s.text_color(GOLD_HI)).child(icon(if small { '\u{f2d0}' } else { '\u{f068}' }, XS)).tooltip(tip(if small { "Restore" } else { "Minimize" })).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Small))))
+            .child(div().placed("close").cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(EditorEvent::Close))))
+    }
     fn tabs(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let f = self.p.filter.read(cx);
         let (poe2, now, homeless, waits) = (f.poe2(), self.p.nav.read(cx).tab, f.homeless(), f.waiting());
@@ -207,6 +241,11 @@ impl Render for Editor {
         let (set, dirty, ready, failed) = (woke_ui::look::art(f.poe2()), f.dirty(), f.ready(), f.error.is_some());
         let poe2 = f.poe2();
         let opens = f.hotkey("editorHotkey").map(str::to_owned);
+        if self.small {
+            return div().placed("loot-filter").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().w(px(SMALL.0)).h(px(SMALL.1)).bg(PANEL_SOLID).occlude()
+                .child(canvas(|_, _, _| (), move |b, _, w, _| art::title_bar(w, set, b)).absolute().size_full())
+                .child(self.bar(cx)).child(self.ends(poe2, cx)).child(self.p.popups.clone())
+        }
         // The Loot pages are told apart; the other tabs are one page each.
         let key = (tab, if tab == Tab::Loot { loot } else { Loot::Priced(Kind::Currency) });
         let body = if !ready { div().flex().flex_col().flex_1().child(empty(if failed { "The filter couldn't be read. Press Retry, or open the filter folder and check the file." } else { "Loading the filter…" }))
@@ -223,7 +262,6 @@ impl Render for Editor {
             ghost("back").child(icon('\u{f060}', XS)).child(name).tooltip(tip(format!("Back to {name} (mouse back button)"))).on_click(move |_, _, cx| nav.update(cx, |n, cx| n.back_out(cx)))
         });
         let tools = div().flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).children(back).child(self.finder.clone());
-        let close = cx.listener(|_, _: &gpui::ClickEvent, _, cx| cx.emit(EditorEvent::Close));
         let nav = self.p.nav.clone();
         div().placed("loot-filter").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).on_mouse_down(MouseButton::Navigate(gpui::NavigationDirection::Back), move |_, _, cx| nav.update(cx, |n, cx| n.back(cx)))
             .relative().size_full().bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
@@ -233,14 +271,13 @@ impl Render for Editor {
                 .child(self.tabs(cx)).child(tools).children(self.banner(cx)).child(body).child(footer(&self.p, cx)))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
-                let bar = bounds(b.origin, size(b.size.width, px(40.)));
+                let bar = bounds(b.origin, size(b.size.width, px(BAR)));
                 art::title_bar(w, set, bar);
                 art::crest(w, set, bounds(point(bar.center().x - px(32.), bar.origin.y + px(14.)), size(px(64.), px(10.))));
             }).absolute().size_full())
-            .child(div().absolute().top_0().left_0().right_0().h(px(40.)).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Loot filter".into()))
-                .on_mouse_down(MouseButton::Left, cx.listener(|_, e: &gpui::MouseDownEvent, _, cx| cx.emit(EditorEvent::Bar(e.clone())))))
+            .child(self.bar(cx))
             .child(div().absolute().top_0().right(px(64.)).h(px(40.)).flex().items_center().gap(px(8.)).children(opens.map(|k| div().placed("opens").child(keys(&k)).tooltip(tip(format!("Opens with {k}"))))).child(info("window-keys", KEYS)).child(profiles::switcher(&self.p, &self.ask, &self.share, cx)).children(ready.then(|| self.tour.update(cx, |t, cx| t.button(cx)))))
-            .child(div().placed("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(close))
+            .child(self.ends(poe2, cx))
             .child(tour::mark("window")).child(self.tour.clone())
             .child(div().absolute().top(px(40.)).right(px(64.)).child(self.share.clone()))
             .children(self.toast.clone().map(|(t, undo)| div().absolute().bottom(px(62.)).left_0().right_0().flex().justify_center().child(

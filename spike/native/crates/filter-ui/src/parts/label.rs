@@ -1,9 +1,9 @@
 //! An item's label as the filter draws it in game (LabelPreview.vue).
 use woke_ui::places::Placed as _;
-use super::On;
 use super::bits::{NONE, css, game_colour, glyph};
-use woke_loot::Str;
-use gpui::{Div, SharedString, div, prelude::*, px, relative};
+use crate::model::Filter;
+use crate::sound::{can_play, is_file};
+use gpui::{Div, Entity, SharedString, div, prelude::*, px, relative};
 use woke_loot::style::Patch;
 use crate::look::*;
 use woke_ui::widgets::tip;
@@ -23,19 +23,20 @@ pub fn label(text: impl Into<SharedString>, look: &Patch, scale: f32, hidden: bo
         .label(px(as_in_game(text_px(look.font_size.unwrap_or(SIZE), scale)))).line_height(relative(1.35)).truncate()
         .when(hidden, |d| d.opacity(0.45).line_through()).child(text.into())
 }
-/// The beam, the map icon and the sound a look has, to stand beside its label.
-pub fn extras(look: &Patch) -> Div { extras_heard(look, None) }
-/// The same; a click on the sound plays it.
-pub fn extras_heard(look: &Patch, play: Option<On<(Str, f64)>>) -> Div {
+/// The beam, the map icon and the sound a look has, to stand beside its label. A click on the sound plays it.
+pub fn extras(look: &Patch, filter: &Entity<Filter>) -> Div {
     let beam = look.effect.clone().flatten();
     let mark = look.icon.clone().flatten();
     let sound = look.sound.clone().flatten();
     div().flex().flex_none().items_center().gap(px(6.)).num(SM)
         .children(beam.map(|b| div().placed("beam").w(px(3.)).h(px(14.)).rounded(px(2.)).bg(game_colour(&b.color)).tooltip(tip(format!("Beam: {}{}", b.color, if b.temp { " (temporary)" } else { "" })))))
         .children(mark.map(|m| div().placed("icon").text_color(game_colour(&m.color)).child(glyph(&m.shape)).tooltip(tip(format!("Minimap: {} {}", m.color, m.shape)))))
-        .children(sound.map(|s| div().placed("sound").flex().items_center().gap(px(3.)).text_color(DIM).child(icon('\u{f028}', XS)).child(s.id.to_string())
-            .tooltip(tip(format!("{}, volume {}{}", sound_name(&s.id), woke_loot::js::num(s.volume), if play.is_some() { " (click to play)" } else { "" })))
-            .when_some(play, |d, play| d.cursor_pointer().on_click(move |_, w, cx| { cx.stop_propagation(); play((s.id.clone(), s.volume), w, cx) }))))
+        .children(sound.map(|s| {
+            let (own, plays, filter) = (is_file(&s.id), can_play(&s.id), filter.clone());
+            div().placed("sound").flex().items_center().gap(px(3.)).text_color(DIM).child(icon(if own { '\u{f001}' } else { '\u{f028}' }, XS)).when(!own, |d| d.child(s.id.to_string()))
+                .tooltip(tip(format!("{}, volume {}{}", sound_name(&s.id), woke_loot::js::num(s.volume), if plays { " (click to play)" } else { "" })))
+                .when(plays, |d| d.cursor_pointer().hover(|x| x.text_color(ACCENT)).on_click(move |_, _, cx| { cx.stop_propagation(); filter.update(cx, |f, cx| f.play(&s.id, s.volume, cx)) }))
+        }))
 }
 
 const GAME_SOUNDS: [(&str, &str); 7] = [("1", "Shboong (big)"), ("2", "Normal"), ("3", "Decent"), ("4", "Map drop"), ("5", "Big map"), ("6", "Tink"), ("9", "Small")];

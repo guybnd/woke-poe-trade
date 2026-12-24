@@ -189,6 +189,20 @@ impl Overlay {
         }).detach();
     }
 
+    /// Ctrl + Space names items (PoE 2): what the filter does with each, once it's read. Never set up, it has no say.
+    pub(super) fn filter_takes(&mut self, items: Value, cx: &mut Context<Self>) {
+        if self.filter.is_none() && !self.disk().dir.join("settings.json").exists() { return }
+        let (filter, host) = (self.filter(cx), self.host.clone());
+        cx.spawn(async move |_, cx| {
+            for _ in 0..200 {
+                if filter.update(cx, |f, _| f.ready()) { break }
+                cx.background_executor().timer(std::time::Duration::from_millis(50)).await;
+            }
+            let Some((built, area, prices)) = filter.update(cx, |f, _| Some((f.built.clone()?, f.area_level(), f.currency().on))) else { return };
+            cx.background_spawn(async move { host.filter_takes(woke_filter_ui::takes::takes(&built, &items, area, prices)) }).await;
+        }).detach();
+    }
+
     /// A note about a switch of the strictness. With the overlay open it can be undone there.
     pub(super) fn note_back(&mut self, words: SharedString, back: Option<Back>, window: &mut Window, cx: &mut Context<Self>) {
         self.note(words, window, cx);

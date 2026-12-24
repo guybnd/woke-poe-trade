@@ -63,7 +63,7 @@ use woke_core::parser::meta::ItemCategory;
 use woke_net::trade::leagues::Leagues;
 use woke_price::maps::{settings::MapMods, shared};
 use crate::map_mods::Kept;
-use woke_panel::{Edge, Escape, Kit, Market, Odd, Panel, PanelEvent, SignIn, Sources, UNSUPPORTED, View, is_retired};
+use woke_panel::{Escape, Kit, Market, Odd, Panel, PanelEvent, SignIn, Sources, UNSUPPORTED, View, is_retired};
 use woke_price::frame::Position;
 use woke_ui::look;
 use woke_ui::theme::*;
@@ -634,6 +634,7 @@ impl Overlay {
                 if let Some(e) = &self.loot { e.update(cx, |e, cx| e.show_me(spot, cx)) }
             }
             Said::FilterKey(what) => self.filter_key(what, window, cx),
+            Said::FilterTakes(items) => self.filter_takes(items.clone(), cx),
             Said::ShowMe { kind, .. } | Said::OpenNative(kind) => self.other(kind, window, cx),
             Said::PriceCheck { clipboard, item, at, listing, .. } => {
                 self.reprice = listing.clone().map(|id| (id, Instant::now()));
@@ -1165,12 +1166,17 @@ impl Overlay {
         window.focus(&editor.focus_handle(cx), cx);
         let _events = cx.subscribe(&editor, |this: &mut Overlay, _, e, cx| match e {
             EditorEvent::Close => this.shut_loot(cx),
-            EditorEvent::Bar(e) => { let z = this.panel_zoom(); this.grab_loot(Edge::Bar, &MouseDownEvent { position: e.position * z, ..e.clone() }, cx) } // heard in its own pixels
+            EditorEvent::Small => { let small = this.loot_up.as_ref().is_some_and(|w| w.small.is_none()); this.small_loot(small, cx) }
+            EditorEvent::OwnSize => this.own_size_loot(cx),
+            EditorEvent::Bar(e) => { let z = this.panel_zoom(); this.grab_loot(None, &MouseDownEvent { position: e.position * z, ..e.clone() }, cx) } // heard in its own pixels
         });
         // Already on screen: it doesn't fade in again.
         let there = self.loot_up.as_ref().filter(|_| self.active).map(|w| w.opened);
         let opened = there.unwrap_or_else(|| { self.count += 1; self.count });
-        self.loot_up = Some(LootWindow { editor, front: true, opened, next_time: None, _events });
+        // Asked for on purpose: a title bar alone isn't what was asked for.
+        self.small_loot(false, cx);
+        self.loot_up = Some(LootWindow { editor, front: true, opened, next_time: None, small: None, _events });
+        self.loot_told(cx);
         platform::send(Cmd::OpenOverlay);
         cx.notify();
     }
