@@ -3,6 +3,8 @@
 use super::super::pins::Spot as At;
 use super::*;
 
+/// The room its body keeps from the carved frame (--w-frame-inset).
+const INSET: f32 = 11.;
 const LEAST: f32 = super::super::pins::LEAST as f32;
 
 impl Play {
@@ -29,7 +31,7 @@ impl Play {
         let hidden = move |d: Stateful<Div>| if controls { d } else { d.opacity(0.) };
         let button = |name: &'static str, s: &str| div().id(name).flex_none().flex().items_center().px(p(6.)).py(p(2.)).rounded(px(2.)).text_color(dim).cursor_pointer().hover(|s| s.text_color(FG).bg(ca(0xffffff, 0.06))).child(icon(glyph(s), p(11.)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
-        let help = help("pin-help", "Drag the title: move it. Towns and hideouts keep one spot, maps another\nWheel over the half-moon: more or less see-through\nClick the crossed-out pin: unpin it", z);
+        let help = help("pin-help", "Drag the title: move it. Towns and hideouts keep one spot, maps another\nWheel over the half-moon: more or less see-through\nClick the crossed-out pin: unpin it", self.set(), z);
         let head = div().id("pin-head").flex_none().flex().items_center().gap(p(6.)).py(p(4.)).pr(p(4.)).pl(p(12.)).border_b_1().border_color(LINE).cursor_grab()
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                 cx.stop_propagation();
@@ -67,13 +69,13 @@ impl Play {
         let seen = self.area(Spot::Pin(id), self.core.takes(id), move |b| { pins.borrow_mut().insert(id, b); });
         Some(div().absolute().left(left.max(px(0.))).top(top.max(px(0.))).flex().child(
             div().id(("pin", super::super::row::order(id))).relative().flex().flex_col().min_w(p(192.)).max_w(p(640.)).max_h(screen.height * 0.7).bg(PANEL).border_1().border_color(c(0)).rounded(px(2.)).shadow(vec![shadow(0., 4., 16., 0., ca(0, 0.5), false)])
-                .text_size(p(13.)).line_height(tall(20. * z)).text_color(FG).occlude()
+                .text_size(p(13.)).line_height(p(20.)).text_color(FG).occlude()
                 // Unseen until its size is known, so it doesn't jump in from the edge.
                 .opacity(if was.is_some() { self.core.pin_solid(id) } else { 0. })
                 .child(seen)
                 .child(canvas(move |b, w, cx| if Some(b.size) != was.map(|b| b.size) { let me = me.clone(); w.defer(cx, move |_, cx| { let _ = me.update(cx, |_, cx| cx.notify()); }) }, |_, _, _, _| ()).absolute().size_full())
                 .child(floor).child(head)
-                .child(div().id("pin-body").min_h_0().overflow_y_scroll().children(own).child(self.inside(id, z, cx)).children(more)).child(frame)
+                .child(div().id("pin-body").min_h_0().mx(p(INSET)).mb(p(INSET)).overflow_y_scroll().children(own).child(self.inside(id, z, cx)).children(more)).child(frame)
                 .on_hover(cx.listener(move |this, _, w, cx| { let at = w.mouse_position(); this.on_card(id, at, cx) }))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         ).into_any_element())
