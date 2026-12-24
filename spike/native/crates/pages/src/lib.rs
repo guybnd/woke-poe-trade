@@ -433,7 +433,7 @@ impl Pages {
             "lab-layout-image" => return Some(lab::picture(&self.fetch, args["url"].as_str().unwrap_or("")).map(|p| json!(p))),
             "update-check" => updates::check(&self.fetch, &self.o.version),
             "rollback-state" | "rollback-start" | "rollback-cancel" | "rollback-undo-skip" => updates::rollback(&self.o.version),
-            "perf-stats" => self.perf.snapshot(),
+            "perf-stats" => { desk::changed(); self.perf.snapshot() }
             "game-filter" => {
                 let files = self.parts().iter().find_map(|p| p.answer("game-files", &Value::Null)).and_then(Result::ok).unwrap_or_default();
                 game_filter(files["config"].as_str().and_then(|f| std::fs::read(f).ok()).map(|b| String::from_utf8_lossy(&b).into_owned()).as_deref())

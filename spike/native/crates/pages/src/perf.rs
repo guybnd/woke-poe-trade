@@ -56,6 +56,7 @@ impl Perf {
             let mut last = Instant::now();
             if let Some(p) = this.upgrade() { p.take(&desk.processes(), None) }
             while stopped.recv_timeout(EVERY) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+                woke_base::wakes::count("performance reading");
                 let Some(p) = this.upgrade() else { return };
                 p.take(&desk.processes(), Some(last.elapsed().as_secs_f64() * 1000.));
                 last = Instant::now();

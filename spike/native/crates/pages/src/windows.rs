@@ -231,6 +231,7 @@ impl Sites {
         (self.say)(sites::event(id, "did-stop-loading", "", "", json!({})));
     }
     fn make(self: &Rc<Self>, id: u64, frame: HWND) -> Result<()> {
+        crate::desk::changed();
         let this = Rc::downgrade(self);
         let done = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |made, controller| {
             let Some(this) = this.upgrade() else { return Ok(()) };

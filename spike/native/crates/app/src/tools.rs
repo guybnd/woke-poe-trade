@@ -413,6 +413,7 @@ impl Tools {
     }
 
     fn start(&mut self, cx: &mut Context<Self>) {
+        woke_pages::desk::changed();
         let s = self.settings.borrow();
         let key = s.value["overlayKey"].as_str().filter(|k| !k.is_empty());
         let (desk, own) = self.host.serve(key);
