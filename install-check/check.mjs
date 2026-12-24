@@ -40,7 +40,7 @@ async function attach (name) {
   while (Date.now() < end) {
     try {
       const pages = await (await fetch('http://127.0.0.1:9333/json')).json(); seen = JSON.stringify(pages.map(p => [p.type, p.url]))
-      const page = pages.find(p => p.type === 'page' && /127\.0\.0\.1:\d+/.test(p.url) && !/setup/.test(p.url))
+      const page = pages.find(p => p.type === 'page' && /(127\.0\.0\.1|localhost):\d+/.test(p.url) && !/setup/.test(p.url))
       if (page) {
         const ws = new WebSocket(page.webSocketDebuggerUrl)
         await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject })
