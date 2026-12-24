@@ -20,7 +20,7 @@ export default [{
     })
   },
   parts: [{
-    id: 'overlay-keys', limit: 150000,
+    id: 'overlay-keys', covers: [], limit: 150000,
     proves: { shows: 'Shift + Space, Escape, All tools, the Regex library opened, typed in and closed, a click beside everything, and that the game gets none of those keys.', not: "What F5, Ctrl + wheel, Ctrl + D and Alt + [ or ] gave the game is only written to the log. All tools is clicked at a fixed place, scaled from the laptop's screen." },
     run: async (s, finds) => {
       const code = await s.until(l => { if (l === null) return s.code; checked(l.replace(/^(PASS|FAIL) poe\d /, '$1 '), finds) })
