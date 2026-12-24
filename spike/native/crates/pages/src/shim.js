@@ -67,14 +67,39 @@
   const dispatch = EventTarget.prototype.dispatchEvent
   EventTarget.prototype.dispatchEvent = function (e) {
     if (e.type === 'MAIN->CLIENT::item-text' && e.detail?.target === 'price-check' && native.includes('price-check')) {
-      const { clipboard, item, position, live, focusOverlay } = e.detail
+      const { clipboard, item, position, live, focusOverlay, listing } = e.detail
       const at = toApp(position ?? { x: window.screenX, y: window.screenY })
       let whole = null
       try { whole = item === undefined ? null : JSON.parse(JSON.stringify(item)) } catch {}
-      tellApp({ priceCheck: { clipboard, item: whole, px: at, live: live === true, focusOverlay: focusOverlay !== false } })
+      tellApp({ priceCheck: { clipboard, item: whole, px: at, live: live === true, focusOverlay: focusOverlay !== false, listing } })
       return true
     }
     return dispatch.call(this, e)
+  }
+
+  // ---- The look ----
+
+  // The native windows wear what Settings › Look keeps in this page's storage:
+  // all of it now, and again whenever one of them changes, here or in the setup window.
+  const looks = /*looks*/[]
+  let looked = ''
+  const tellLook = () => {
+    const all = {}
+    for (const k of looks) { const v = localStorage.getItem(k); if (v !== null) all[k] = v }
+    const text = JSON.stringify(all)
+    if (text !== looked) { looked = text; tellApp({ look: all }) }
+  }
+  if (looks.length) {
+    for (const name of ['setItem', 'removeItem', 'clear']) {
+      const real = Storage.prototype[name]
+      Storage.prototype[name] = function (...args) {
+        const out = real.apply(this, args)
+        if (this === localStorage && (name === 'clear' || looks.includes(String(args[0])))) tellLook()
+        return out
+      }
+    }
+    window.addEventListener('storage', e => { if (e.storageArea === localStorage) tellLook() })
+    tellLook()
   }
 
   // ---- What is native, or the app's to do ----

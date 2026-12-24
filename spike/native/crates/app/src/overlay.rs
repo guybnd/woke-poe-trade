@@ -23,6 +23,7 @@ use woke_dock::{Dock, DockEvent, Shared};
 use woke_settings::{Settings, keys};
 mod checks;
 mod leagues;
+mod looks;
 mod loot_window;
 mod marks;
 mod new_data;
@@ -55,6 +56,7 @@ use woke_core::parser::meta::ItemCategory;
 use woke_net::trade::leagues::Leagues;
 use woke_panel::{Edge, Escape, Kit, Market, Odd, Panel, PanelEvent, SignIn, Sources, UNSUPPORTED, View, is_retired};
 use woke_price::frame::{Hints, Position};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_panel::related::{CARD_GAP, Folds, SIDE_COLUMN, SIDE_WIDTH, Side, SideEvent};
 
@@ -115,6 +117,9 @@ const SIDE_PANEL: f32 = 986. / 1600.;
 /// The circle on the checked item.
 const CIRCLE: f32 = 80.;
 
+
+/// How long Reprice's check may take to open.
+const REPRICE: Duration = Duration::from_secs(10);
 
 /// One game's items and mods, read once. `root`: the "public" folder they are from.
 pub struct Books { pub kit: Arc<Kit>, pub root: std::path::PathBuf, /** Newer than the app's own. */ pub set: Option<woke_live::Set> }
@@ -263,6 +268,8 @@ pub struct Overlay {
     areas: Vec<(String, u32)>,
     rule: Option<Entity<ItemCard>>,
     pub(crate) judged: Option<crate::verdict::Judge>,
+    /// The listing Net worth's Reprice asked a check for, and when.
+    reprice: Option<(String, Instant)>,
     /// New prices on their way to the filter.
     pricing: Option<Task<()>>,
     notices: notices::Notices,
@@ -297,6 +304,7 @@ impl Overlay {
                 if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
                 // Nothing on it was clicked yet: Escape and the overlay's key work all the same.
                 if overlay && window.focused(cx).is_none() { window.focus(&self.keys, cx) }
+                if overlay { crate::updates::used() }
                 if overlay { self.used = true } else if game && std::mem::take(&mut self.used) && !self.pinned { self.close(cx) }
                 // Only the dock was up: with the game in front there's nothing to show.
                 if game { self.on_screen() }
@@ -422,7 +430,8 @@ impl Overlay {
             DockEvent::Close { kind, .. } => if kind == "woke-loot-filter" { self.shut_loot(cx) },
             DockEvent::Settings(kind) => self.open_settings(kind, cx),
             DockEvent::Paste(text) => {
-                let at = (self.rect.x + if self.dock.read(cx).stands_right(window) { self.rect.w } else { 0 }, self.rect.y);
+                let right = window.at_zoom(self.panel_zoom(), |w| self.dock.read(cx).stands_right(w));
+                let at = (self.rect.x + if right { self.rect.w } else { 0 }, self.rect.y);
                 self.check(text, at, true, Instant::now(), window, cx);
             }
         }
@@ -451,7 +460,8 @@ impl Overlay {
             Said::OpenOverlay => platform::send(Cmd::OpenOverlay),
             Said::OpenNative(kind) if kind == "woke-loot-filter" => self.open_loot_at(None, window, cx),
             Said::OpenNative(kind) => self.other(kind, window, cx),
-            Said::PriceCheck { clipboard, item, at, .. } => {
+            Said::PriceCheck { clipboard, item, at, listing, .. } => {
+                self.reprice = listing.clone().map(|id| (id, Instant::now()));
                 let at = (self.rect.x + at[0] as i32, self.rect.y + at[1] as i32);
                 if !clipboard.is_empty() { return self.check(clipboard, at, true, Instant::now(), window, cx) }
                 // One with no text of its own, known by its name.
@@ -462,6 +472,7 @@ impl Overlay {
                 let Some(info) = found else { return self.say(format!("not priced: {name}")) };
                 self.check_named(&info, at, window, cx);
             }
+            Said::Look(all) => self.looks(all, cx),
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),
             // The dock's cards while you play: theirs to place.
@@ -499,6 +510,8 @@ impl Overlay {
                     for id in all { s.set_open(id, open.contains(&id)) }
                 }
                 self.apply_settings(cx);
+                // "Price check window size" is one of them.
+                self.stand(cx);
                 self.tools.read(cx).told();
                 self.dock.update(cx, |_, cx| cx.notify());
             }
@@ -518,7 +531,9 @@ impl Overlay {
                 self.apply_settings(cx);
                 self.tools.read(cx).told();
             }
+            Word::Look(all) => self.looks(&all, cx),
             Word::Prefs => self.apply_prefs(cx),
+            Word::Update(waits) => { self.notices.update = waits.map(|(version, when)| notices::Update { version, when }); cx.notify() }
             // For the dock's icons too: not in here yet.
             Word::Zones(lines) => self.zones(&lines, cx),
             Word::Scan(said) => self.marks_heard(&said, cx),
@@ -543,7 +558,7 @@ impl Overlay {
     fn tool_said(&mut self, e: &ToolsEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {
             ToolsEvent::ToGame => self.leave(cx),
-            ToolsEvent::Changed => { self.save_settings(); self.apply_settings(cx); self.dock.update(cx, |_, cx| cx.notify()) }
+            ToolsEvent::Changed => { self.save_settings(); self.apply_settings(cx); self.stand(cx); self.dock.update(cx, |_, cx| cx.notify()) }
             ToolsEvent::Saved => self.host.flushed(),
             ToolsEvent::Asked(said) => self.asked(said, window, cx),
             ToolsEvent::Link(url) => cx.open_url(url),
@@ -765,6 +780,14 @@ impl Overlay {
         platform::send(Cmd::OpenOverlay);
         cx.notify();
     }
+    /// About the login: it waits for a check that is up, and isn't said once it's no longer so.
+    fn note_when_free(&mut self, text: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.open.as_ref().is_some_and(|o| !matches!(o.shown, Shown::Note(_) | Shown::Ready)) { return self.note(text, window, cx) }
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let _ = this.update_in(cx, |this, w, cx| if crate::web::still_so(text) { this.note_when_free(text, w, cx) });
+        }).detach();
+    }
     fn note(&mut self, text: impl Into<gpui::SharedString>, window: &mut Window, cx: &mut Context<Self>) {
         // A newer note takes the place of the last.
         if self.open.as_ref().is_some_and(|o| !matches!(o.shown, Shown::Note(_) | Shown::Ready)) { return }
@@ -842,7 +865,7 @@ impl Overlay {
         window.focus(&editor.focus_handle(cx), cx);
         let _events = cx.subscribe(&editor, |this: &mut Overlay, _, e, cx| match e {
             EditorEvent::Close => this.shut_loot(cx),
-            EditorEvent::Bar(e) => this.grab_loot(Edge::Bar, e, cx),
+            EditorEvent::Bar(e) => { let z = this.panel_zoom(); this.grab_loot(Edge::Bar, &MouseDownEvent { position: e.position * z, ..e.clone() }, cx) } // heard in its own pixels
         });
         // Already on screen: it doesn't fade in again.
         let there = self.loot_up.as_ref().filter(|_| self.active).map(|w| w.opened);
@@ -1039,6 +1062,12 @@ impl Overlay {
         if let Some(Open { shown: Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }, .. }) = &self.open { crate::faults::note(&format!("shown {:.0} ms after the key", ms(built))) }
     }
 
+    /// The loot filter's word on a window that shows: on a new check, and again on one that comes
+    /// back, as another item may have been checked between.
+    fn judge_checked(&mut self, checked: &Checked, window: &mut Window, cx: &mut Context<Self>) {
+        if let View::Check(p) = &checked.view { let item = p.read(cx).item().clone(); self.judge(item, Some(p), checked.side.as_ref(), window, cx) }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn open_window(&mut self, mut made: Result<Check, String>, at: (i32, i32), focus: bool, live: bool, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
         // The same item again while its check is up.
@@ -1054,7 +1083,10 @@ impl Overlay {
         // On the item's side of the screen, beside the game's own panel.
         let right = at.0 > self.rect.x + self.rect.w / 2;
         let Some(checked) = self.make(made, Some(live), focus, right, at, cx) else { return };
-        if let View::Check(p) = &checked.view { let item = p.read(cx).item().clone(); self.judge(item, Some(p), checked.side.as_ref(), window, cx) }
+        // A Listed row's Reprice: this check is of that very listing.
+        let reprice = self.reprice.take().filter(|(_, at)| at.elapsed() < REPRICE).map(|(id, _)| id);
+        if let View::Check(p) = &checked.view { p.update(cx, |p, _| p.set_reprice(reprice)) }
+        self.judge_checked(&checked, window, cx);
         if let View::Check(p) = &checked.view && self.count_check() { p.update(cx, |p, _| p.start_tour()) }
         let events = self.hear(&checked, window, cx);
         self.last = Some(checked.clone());
@@ -1165,6 +1197,7 @@ impl Overlay {
             Some(Shown::Rule { .. } | Shown::Note(_) | Shown::Ready) => {}
             None => {
                 let Some(checked) = self.last.clone() else { return };
+                self.judge_checked(&checked, window, cx);
                 let events = self.hear(&checked, window, cx);
                 self.show(Shown::Window(checked), events, Instant::now(), Duration::ZERO, window);
                 self.stand(cx);
@@ -1200,6 +1233,7 @@ impl Overlay {
         if self.open.is_some() { return }
         let Some(checked) = self.last.clone() else { return };
         window.focus(&self.keys, cx);
+        self.judge_checked(&checked, window, cx);
         let events = self.hear(&checked, window, cx);
         self.show(Shown::Window(checked), events, Instant::now(), Duration::ZERO, window);
         self.stand(cx);
@@ -1215,7 +1249,7 @@ impl Overlay {
     /// It ends short of where the item was checked, which stays the game's.
     fn reach(&self, right: bool, from: i32) -> Rect {
         let (mut a, right) = (self.area(right), self.standing(right).right);
-        let (column, clear) = ((SIDE_COLUMN * self.scale) as i32, (40. * self.scale) as i32);
+        let (column, clear) = ((SIDE_COLUMN * self.check_zoom() * self.scale) as i32, (40. * self.scale) as i32);
         if right {
             let edge = if from < a.x { (a.x - column).max(from + clear) } else { a.x - column };
             let grow = (a.x - edge).max(0);
@@ -1235,7 +1269,7 @@ impl Overlay {
             _ => (false, false),
         };
         let (all, window) = (self.rect, self.area(right));
-        let column = if list { (SIDE_COLUMN * self.scale) as i32 } else { 0 };
+        let column = if list { (SIDE_COLUMN * self.check_zoom() * self.scale) as i32 } else { 0 };
         let (mut before, mut after) = (window.x - all.x, all.x + all.w - window.x - window.w);
         *(if self.standing(right).right { &mut before } else { &mut after }) -= column;
         if before > after { Rect { w: before, ..all } } else { Rect { x: all.x + all.w - after, w: after, ..all } }
@@ -1262,7 +1296,7 @@ impl Overlay {
         let Some(Open { shown: Shown::Card { mouse, size, side, side_size, .. }, .. }) = &self.open else { return };
         let mouse = point(px((mouse.0 - rect.x) as f32 / scale), px((mouse.1 - rect.y) as f32 / scale));
         let (at, _, whole) = beside(mouse, size.get(), side_size.get(), screen);
-        side.clone().update(cx, |s, cx| s.set_reach(size.get().height, cx));
+        side.clone().update(cx, |s, cx| s.set_reach(size.get().height / look::now().ui_zoom(), cx));
         let area = instant_area(mouse, at, whole);
         let real = |v: Pixels| (f32::from(v) * scale) as i32;
         let area = Rect { x: rect.x + real(area.origin.x), y: rect.y + real(area.origin.y), w: real(area.size.width), h: real(area.size.height) };
@@ -1316,7 +1350,7 @@ pub fn sources(market: &Market, changed: impl Fn() + Send + Sync + 'static) -> S
 /// The instant card with its lists beyond it: where both start, where the card
 /// does, and their size together. Only the card's own height moves them up.
 fn beside(mouse: Point<Pixels>, card: Size<Pixels>, side: Size<Pixels>, screen: Size<Pixels>) -> (Point<Pixels>, Pixels, Size<Pixels>) {
-    let more = if side.height > px(0.) { side.width + px(CARD_GAP) } else { px(0.) };
+    let more = if side.height > px(0.) { side.width + px(CARD_GAP * look::now().ui_zoom()) } else { px(0.) };
     let at = instant_place(mouse, size(card.width + more, card.height), screen);
     // Left of the mouse the card stays on the mouse's side.
     let x = if at.x < mouse.x { at.x + more } else { at.x };
@@ -1352,25 +1386,26 @@ impl Render for Overlay {
             .children(self.active.then(|| {
                 let s = self.settings.borrow();
                 // No shade behind the small poe.ninja card.
-                let shade = (!matches!(&self.open, Some(Open { shown: Shown::Card { .. }, .. }))).then(|| shade(s.value["overlayBackground"].as_str().unwrap_or(""))).flatten();
+                let shade = (!matches!(&self.open, Some(Open { shown: Shown::Card { .. }, .. }))).then(|| look::backdrop(look::darkness(s.value["overlayBackground"].as_str().unwrap_or("")))).flatten();
                 let closes = s.value["overlayBackgroundClose"] != false;
-                div().id("ground").absolute().top_0().left_0().size_full().when_some(shade, |d, c| d.bg(c))
+                div().id("ground").absolute().top_0().left_0().size_full().children(shade)
                     .when(closes, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.leave(cx))))
             }))
-            .children(self.dock_up().then(|| self.dock.clone()))
+            .children(self.dock_up().then(|| div().absolute().top_0().left_0().size_full().child(look::frame(self.panel_zoom(), self.dock.clone()))))
             .children(self.loot_drawn(false, screen, cx))
             .children(self.open.as_ref().map(|o| {
                 mark("render");
                 let place = match &o.shown {
                     Shown::Window(Checked { view, side, right, at }) => {
                         let (f, drawn, me) = (self.standing(*right), self.drawn.clone(), cx.entity().downgrade());
-                        let half = CIRCLE / 2.;
+                        let (z, big) = (self.check_zoom(), look::now().ui_zoom());
+                        let half = CIRCLE * big / 2.;
                         // On the checked item, under the window, while the overlay has the mouse.
                         let circle = (self.active && self.web.read(cx).settings.circle).then(|| {
                             let (x, y) = ((at.0 - self.rect.x) as f32 / self.scale, (at.1 - self.rect.y) as f32 / self.scale);
-                            div().absolute().left(px(x - half)).top(px(y - half)).size(px(CIRCLE)).rounded_full().bg(rgba(0xffffff59)).flex().items_center().justify_center()
+                            div().absolute().left(px(x - half)).top(px(y - half)).size(px(CIRCLE * big)).rounded_full().bg(rgba(0xffffff59)).flex().items_center().justify_center()
                                 .shadow(vec![BoxShadow { color: rgba(0x000000ff).into(), offset: point(px(0.), px(1.)), blur_radius: px(3.), spread_radius: px(0.), inset: false }])
-                                .child(div().size(px(20.)).rounded_full().bg(rgba(0xffffff80)))
+                                .child(div().size(px(20. * big)).rounded_full().bg(rgba(0xffffff80)))
                         });
                         // Under the loot filter's window: a click brings it up.
                         let under = self.loot_up.as_ref().is_some_and(|w| w.front);
@@ -1379,18 +1414,18 @@ impl Render for Overlay {
                         let back = cx.entity().downgrade();
                         let stand = |left: f32| div().on_mouse_up(BACK, { let me = back.clone(); move |_, _, cx| { let _ = me.update(cx, |this, cx| this.back_on_check(cx)); } }).when(under, |d| { let up = up.clone(); d.capture_any_mouse_down(move |e, w, cx| up(e, w, cx)) }).occlude().absolute().left(px(left)).top(px(f.top as f32));
                         // The list towards the screen's middle, and with a dragged window.
-                        let beside = if f.right { f.left as f32 - SIDE_WIDTH } else { (f.left + f.width) as f32 };
+                        let beside = if f.right { f.left as f32 - SIDE_WIDTH * z } else { (f.left + f.width) as f32 };
                         div().absolute().size_full().children(circle)
                             .child(stand(f.left as f32).w(px(f.width as f32))
-                                .child(view.draw()).child(canvas(move |b, w, cx| if drawn.replace(b).size != b.size {
+                                .child(look::window(z, view.draw())).child(canvas(move |b, w, cx| if drawn.replace(b).size != b.size {
                                     w.defer(cx, move |_, cx| { let _ = me.update(cx, |this, _| this.redrawn()); });
                                 }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()))
-                            .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH)).child(s)))
+                            .children(side.clone().map(|s| stand(beside).w(px(SIDE_WIDTH * z)).child(look::window(z, s))))
                     }
                     Shown::Rule { card, right } => {
                         // Beside the game's side panel, half way down.
                         let gap = px(self.gap());
-                        div().absolute().top_0().h_full().flex().items_center().when(*right, |d| d.right(gap)).when(!*right, |d| d.left(gap)).child(div().occlude().child(card.clone()))
+                        div().absolute().top_0().h_full().flex().items_center().when(*right, |d| d.right(gap)).when(!*right, |d| d.left(gap)).child(div().occlude().child(look::window(self.panel_zoom(), card.clone())))
                     }
                     Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone())),
                     Shown::Ready => {
@@ -1401,7 +1436,8 @@ impl Render for Overlay {
                     Shown::Card { card, mouse, size, side, side_size, .. } => {
                         let mouse = point(px((mouse.0 - self.rect.x) as f32 / self.scale), px((mouse.1 - self.rect.y) as f32 / self.scale));
                         let (at, x, _) = beside(mouse, size.get(), side_size.get(), screen);
-                        let lists = if at.x < mouse.x { at.x } else { x + size.get().width + px(CARD_GAP) };
+                        let z = look::now().ui_zoom();
+                        let lists = if at.x < mouse.x { at.x } else { x + size.get().width + px(CARD_GAP * z) };
                         // Their sizes are known once laid out: they move then, the card still unseen, and the mouse is tracked into them.
                         let measure = |size: &Rc<Cell<Size<Pixels>>>| {
                             let (size, overlay) = (size.clone(), cx.entity().downgrade());
@@ -1411,8 +1447,8 @@ impl Render for Overlay {
                                 w.defer(cx, move |_, cx| { let _ = overlay.update(cx, |this, cx| this.placed(screen, cx)); });
                             }, |_, _, _, _| ()).absolute().size_full()
                         };
-                        div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(x).top(at.y).child(card.clone()).child(measure(size)))
-                            .child(div().occlude().absolute().left(lists).top(at.y).child(side.clone()).child(measure(side_size)))
+                        div().absolute().size_full().child(div().occlude().on_mouse_up(BACK, cx.listener(|this, _, _, cx| this.back_on_check(cx))).absolute().left(x).top(at.y).child(look::window(z, card.clone())).child(measure(size)))
+                            .child(div().occlude().absolute().left(lists).top(at.y).child(look::window(z, side.clone())).child(measure(side_size)))
                     }
                 };
                 let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return place.opacity(solid).into_any_element() };
@@ -1450,13 +1486,6 @@ fn open_settings(host: &Host, game: Game) -> Settings {
     s
 }
 
-/// The settings' "rgba(129, 139, 149, 0.15)"; none for a see-through one.
-fn shade(css: &str) -> Option<Rgba> {
-    let v: Vec<f32> = css.trim().strip_prefix("rgba(").or(css.trim().strip_prefix("rgb("))?.strip_suffix(')')?.split(',').filter_map(|n| n.trim().parse().ok()).collect();
-    let a = v.get(3).copied().unwrap_or(1.);
-    (v.len() >= 3 && a > 0.).then(|| Rgba { r: v[0] / 255., g: v[1] / 255., b: v[2] / 255., a })
-}
-
 pub fn run(args: &[String]) {
     let after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
     let log = args.iter().any(|a| a == "--log");
@@ -1481,6 +1510,7 @@ pub fn run(args: &[String]) {
         let (word, mut words) = mpsc::unbounded();
         if !test { crate::tray::start(word.clone()) }
         let host = Host::new(word, !test);
+        looks::first(|| host.setup.page_storage(), cx);
         let (first, sight, titled) = (host.clone(), host.clone(), stand_in.is_some());
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(1280.), px(800.))))),
@@ -1500,7 +1530,7 @@ pub fn run(args: &[String]) {
             let web = cx.new(Web::new);
             let _web = cx.subscribe_in(&web, window, |this: &mut Overlay, _, e: &WebEvent, w, cx| match e {
                 WebEvent::SignIn(how) => this.signed_in(*how, cx),
-                WebEvent::Expired(words) => { this.say(words.to_string()); this.note(*words, w, cx) }
+                WebEvent::Note(words) => { this.say(words.to_string()); this.note_when_free(words, w, cx) }
                 WebEvent::Log(line) => this.say(line.clone()),
             });
             let tools = cx.new(|cx| Tools::new(settings.clone(), host.clone(), cx));
@@ -1561,6 +1591,7 @@ pub fn run(args: &[String]) {
                 areas: vec![],
                 rule: None,
                 judged: None,
+                reprice: None,
                 pricing: None,
                 newer: None,
                 notices: Default::default(),

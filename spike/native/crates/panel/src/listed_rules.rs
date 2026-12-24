@@ -24,7 +24,26 @@ pub struct Copy {
     pub tab: Option<Tab>,
     /// The item as the trade site sent it.
     pub tip: Option<Arc<Value>>,
+    corrupted: bool,
     at: f64,
+}
+/// Uniques of one name whose rolls or mods set the price (ROLLED_UNIQUES in net-worth/pending.ts).
+const ROLLED: [&str; 32] = [
+    "Watcher's Eye", "Glorious Vanity", "Lethal Pride", "Brutal Restraint", "Militant Faith", "Elegant Hubris", "Forbidden Flame", "Forbidden Flesh",
+    "Impossible Escape", "Thread of Hope", "Megalomaniac", "Voices", "Split Personality", "Unnatural Instinct", "Sublime Vision", "Grand Spectrum",
+    "Precursor's Emblem", "Bottled Faith", "Dying Sun", "Ventor's Gamble", "Aul's Uprising", "Darkness Enthroned", "Ashes of the Stars", "Nimis", "The Squire",
+    "Kalandra's Touch", "Replica Dragonfang's Flight", "Dragonfang's Flight", "Inspired Learning", "Small Cluster Jewel", "Medium Cluster Jewel", "Large Cluster Jewel",
+];
+impl Copy {
+    /// A search by its name alone says little of its price.
+    pub fn is_rough(&self) -> bool {
+        let rolled = |n: &str| ROLLED.contains(&n);
+        match self.frame {
+            1 | 2 => true,
+            3 | 9 => self.corrupted || rolled(&self.name) || rolled(&self.type_line),
+            _ => false,
+        }
+    }
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tab { pub name: String, pub x: Option<f64>, pub y: Option<f64> }
@@ -50,6 +69,7 @@ impl Copy {
             price: Price::read(&v["price"]).or_else(|| Price::read(&v["ask"]))?,
             map_tier: v["mapTier"].as_f64(), gem_level: v["gemLevel"].as_f64(), quality: v["quality"].as_f64(), tab,
             tip: v.get("tip").filter(|t| t.is_object()).map(|t| Arc::new(t.clone())),
+            corrupted: v["corrupted"] == true,
             at: v["at"].as_f64().or_else(|| v["indexed"].as_f64().filter(|t| *t > 0.)).or_else(|| v["readAt"].as_f64()).unwrap_or(0.),
         })
     }

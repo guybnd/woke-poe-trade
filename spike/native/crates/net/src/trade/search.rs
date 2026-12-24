@@ -140,7 +140,7 @@ struct Shared {
     changed: Box<dyn Fn() + Send + Sync>,
 }
 
-#[derive(Clone)]
+/// Dropped with the window or the item it was for: pages still waiting their turn aren't sent.
 pub struct ListingSearch {
     client: Client,
     shared: Arc<Shared>,
@@ -476,8 +476,9 @@ impl ListingSearch {
         self.after(move |p| p.pricier(&q, min))
     }
 
-    /// Stops everything, for a closed window. What's shown stays.
-    pub fn stop(&self) {
+}
+impl Drop for ListingSearch {
+    fn drop(&mut self) {
         let _state = lock(&self.shared.state);
         lock(&self.shared.run).id.cancel();
     }

@@ -8,7 +8,7 @@ use super::no_answer::{Slow, silent_strip};
 use futures::StreamExt;
 use gpui::{AnyElement, Context, FontWeight, Rgba, SharedString, Window, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use woke_choices::Seller;
 use woke_core::parser::meta::ItemCategory;
@@ -130,6 +130,10 @@ pub(crate) struct Listings {
     searched: Vec<StatRow>,
     /// How the filters now relate to that search.
     pub(crate) now: Results,
+    /// What's picked of the three below, read by a loading that runs: it ends when its own is put off.
+    want: Arc<Mutex<(bool, bool, Coins)>>,
+    /// How the listings before were looked at, for when the trade site puts them back.
+    before: Option<(bool, Coins)>,
     bulk: bool,
     /// Only beasts with a chance not to be used up.
     keep: bool,
@@ -148,6 +152,8 @@ pub(crate) struct Listings {
 
 impl Listings {
     pub(crate) fn league(&self) -> &str { &self.query.search.league }
+    /// The trade site refused the newer search: these are of the one before.
+    pub(crate) fn is_put_back(&self) -> bool { self.table.view.limit_old }
     /// Seconds until Load more can be pressed.
     pub(crate) fn more_wait(&self) -> f64 {
         self.stopped.as_ref().and_then(|s| s.until).map_or(0., |t| t.saturating_duration_since(Instant::now()).as_secs_f64().ceil())
@@ -274,6 +280,9 @@ impl Panel {
         market.prices.want();
         market.client.count_as(woke_net::trade::allowance::type_label(&self.item));
         let keep = self.listings.as_ref().is_some_and(|l| l.keep);
+        let before = self.listings.as_ref().filter(|l| !l.table.view.listings.is_empty()).map(|l| (l.bulk, l.coins));
+        // The same verdict again is a new point when it's from a new search.
+        self.log.last = None;
         let search = match self.listings.take() {
             Some(l) => l.search,
             None => {
@@ -289,11 +298,11 @@ impl Panel {
         };
         if again { search.try_again(query.clone()) } else { search.search(query.clone()) }
         self.listings = Some(Listings {
-            search, query, columns, asked: body, searched: rows, now: Results::Current, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), lit: None, over: None,
+            search, query, columns, asked: body, searched: rows, now: Results::Current, want: Arc::new(Mutex::new((bulk, keep, Coins::All))), before, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, stopped: None, wait: None, slow: Slow::new(), table: Table::default(), lit: None, over: None,
         });
         self.recount(cx);
         self.count_up(cx);
-        if bulk || keep { self.load_enough(if bulk { Spot::Bulk } else { Spot::Keep }, cx) }
+        if bulk { self.load_enough(Spot::Bulk, cx) }
     }
 
     fn kind(&self, g: &Grouped, columns: &[Column]) -> String {
@@ -319,9 +328,13 @@ impl Panel {
     pub(crate) fn recount(&mut self, cx: &mut Context<Self>) {
         let Some(market) = self.market.clone() else { return };
         self.note_valdo_mods();
-        let Some(l) = self.listings.as_ref() else { return };
+        let Some(l) = self.listings.as_mut() else { return };
         let poe2 = self.data.is_poe2();
         let view = l.search.view();
+        // Refused for now, or not answered: the listings from before stay as they were looked at.
+        if !view.fetching && view.result.is_some() && (view.limit_wait.is_some() || view.no_answer) && let Some(b) = l.before.take() { (l.bulk, l.coins) = b }
+        *l.want.lock().unwrap_or_else(|e| e.into_inner()) = (l.bulk, l.keep, l.coins);
+        let Some(l) = self.listings.as_ref() else { return };
         let grouped = l.search.grouped();
         let loaded = view.listings.len();
         let category = self.item.category.as_ref();
@@ -443,7 +456,7 @@ impl Panel {
     }
 
     /// The search went out and nothing came back yet.
-    fn unanswered(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.table.view.fetching && l.table.listings.is_empty() && l.wait.is_none()) }
+    fn unanswered(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.table.view.fetching && l.table.view.listings.is_empty() && l.wait.is_none()) }
     /// A tick a second while it's unanswered, for the slow answer's clock.
     fn count_up(&self, cx: &mut Context<Self>) {
         let Some(began) = self.listings.as_ref().map(|l| l.slow.began) else { return };
@@ -463,6 +476,8 @@ impl Panel {
     pub(crate) fn can_ask_again(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.search.stage() == woke_net::trade::ask::Stage::Ready) }
     #[cfg(test)]
     pub(crate) fn is_silent(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.table.view.no_answer) }
+    #[cfg(test)]
+    pub(crate) fn is_bulk(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.bulk) }
     #[cfg(test)]
     pub(crate) fn loaded(&self) -> usize { self.listings.as_ref().map_or(0, |l| l.table.loaded) }
     #[cfg(test)]
@@ -485,7 +500,8 @@ impl Panel {
                 cx.notify();
                 let Some((from, all)) = this.listings.as_ref().and_then(|l| l.wait) else { return false };
                 if from.elapsed() < all { return true }
-                let bulk = this.listings.as_ref().is_some_and(|l| l.bulk);
+                // A new search's listings start with Bulk off, but for Search bulk's own.
+                let bulk = this.listings.as_ref().is_some_and(|l| l.bulk && l.table.view.listings.is_empty());
                 this.search(bulk, false, cx);
                 false
             });
@@ -515,19 +531,24 @@ impl Panel {
 
     /// Bulk and the currency chip filter what's loaded, so they load on until enough show.
     fn load_enough(&mut self, spot: Spot, cx: &mut Context<Self>) {
-        let (data, category, poe2) = (self.data.clone(), self.item.category.clone(), self.data.is_poe2());
+        let (data, category) = (self.data.clone(), self.item.category.clone());
         let Some(l) = self.listings.as_ref() else { return };
-        let (bulk, keep, coins, columns, collapse, same) = (l.bulk, l.keep, l.coins, l.columns.clone(), l.query.collapse_merchant, l.query.same.clone());
-        let _ = poe2;
+        let (want, picked, columns, collapse, same) = (l.want.clone(), l.coins, l.columns.clone(), l.query.collapse_merchant, l.query.same.clone());
         let job = l.search.load_more(usize::MAX, move |v| {
+            let (bulk, keep, coins) = *want.lock().unwrap_or_else(|e| e.into_inner());
+            // Put off meanwhile, or the search has to wait: these would be the older one's pages.
+            if v.limit_wait.is_some() || !match spot { Spot::Bulk => bulk, Spot::Keep => keep, _ => coins == picked } { return true }
             let all: Vec<Grouped> = woke_net::trade::listing::fold_seller_listings(&v.listings, collapse, &*same).into_iter()
                 .filter(|g| coins.holds(&g.listing.price_currency) && (!keep || beast_keep(category.as_ref(), &g.listing.listed_item).is_some())).collect();
             if !bulk { return all.len() >= currency::ENOUGH }
             rows::bulk_seller_count(&all, |g| format!("{}|{}", corrupt(g), joined(&values(&data, &g.listing.listed_item, category.as_ref(), &columns)))) >= rows::BULK_ENOUGH
         });
-        self.after(job, move |this, note, cx| if let Some(n) = note { this.say_there(spot, n, cx) }, cx);
+        self.after(job, move |this, note, cx| {
+            let still = this.listings.as_ref().is_some_and(|l| match spot { Spot::Bulk => l.bulk, Spot::Keep => l.keep, _ => l.coins == picked });
+            if let Some(n) = note.filter(|_| still) { this.say_there(spot, n, cx) }
+        }, cx);
     }
-    fn toggle_bulk(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_bulk(&mut self, cx: &mut Context<Self>) {
         let Some(l) = self.listings.as_mut() else { return };
         l.bulk = !l.bulk;
         l.note = None;
@@ -580,10 +601,10 @@ impl Panel {
     pub(crate) fn refresh(&mut self, cx: &mut Context<Self>) {
         let (Some(l), Some(market)) = (self.listings.as_mut().filter(|l| !l.table.view.fetching), &self.market) else { return };
         l.note = None;
-        let bulk = l.bulk;
         match market.client.may_search() {
             Err(wait) => self.say_there(Spot::Again, wait, cx),
-            Ok(()) => self.search(bulk, true, cx),
+            // The pages too: a seller may have changed a price.
+            Ok(()) => { market.client.clear_trade_cache(); self.search(false, true, cx) }
         }
     }
     fn floor(&self) -> Option<currency::Floor> {
@@ -953,7 +974,7 @@ impl Panel {
             return Some(div().mt(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
                 .child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(e))
                 .children(why(wait_named(e).is_some()))
-                .child(div().flex().gap(px(6.)).child(self.small("retry", false).child("Retry").on_click(cx.listener(|this, _, _, cx| this.search(false, true, cx)))).child(link(cx)))
+                .child(div().flex().gap(px(6.)).child(self.small("retry", false).child("Retry").on_click(cx.listener(|this, _, _, cx| this.search(false, false, cx)))).child(link(cx)))
                 .into_any_element());
         }
         let loading = v.fetching && t.lines.is_empty();

@@ -1,0 +1,1195 @@
+diff --git a/vendor/gpui/src/app.rs b/vendor/gpui/src/app.rs
+index 52cf2e0ef..a126f1f70 100644
+--- a/vendor/gpui/src/app.rs
++++ b/vendor/gpui/src/app.rs
+@@ -3853,6 +3853,9 @@ pub struct AnyDrag {
+     /// on the original element that the drag was initiated
+     pub cursor_offset: Point<Pixels>,
+ 
++    /// How much bigger the element was drawn, see [`crate::zoomed`].
++    pub zoom: f32,
++
+     /// The cursor style to use while dragging
+     pub cursor_style: Option<CursorStyle>,
+ 
+diff --git a/vendor/gpui/src/elements/div.rs b/vendor/gpui/src/elements/div.rs
+index 7d67693d1..59038cff4 100644
+--- a/vendor/gpui/src/elements/div.rs
++++ b/vendor/gpui/src/elements/div.rs
+@@ -2641,7 +2641,10 @@ impl Interactivity {
+                 if let Some(debug_selector) = &self.debug_selector {
+                     window
+                         .next_frame
+-                        .record_debug_bounds(debug_selector.clone(), bounds);
++                        .record_debug_bounds(
++                            debug_selector.clone(),
++                            crate::zoom::zoom_bounds(bounds, window.zoom),
++                        );
+                 }
+ 
+                 self.paint_hover_group_handler(window, cx);
+@@ -3124,6 +3127,7 @@ impl Interactivity {
+                                 view: drag,
+                                 value: listener.value,
+                                 cursor_offset,
++                                zoom: window.zoom(),
+                                 cursor_style: drag_cursor_style,
+                                 external_payload_source,
+                             });
+@@ -4064,7 +4068,8 @@ fn show_tooltip(
+         ActiveTooltip::Visible {
+             tooltip: AnyTooltip {
+                 view,
+-                mouse_position: window.mouse_position(),
++                // In the window's own pixels: this may run from a task.
++                mouse_position: window.mouse_position() * window.zoom(),
+                 check_visible_and_update: Rc::new(move |tooltip_bounds, window, cx| {
+                     if long_press_tooltip_active
+                         .as_ref()
+diff --git a/vendor/gpui/src/elements/text.rs b/vendor/gpui/src/elements/text.rs
+index 096e3040f..256119bfd 100644
+--- a/vendor/gpui/src/elements/text.rs
++++ b/vendor/gpui/src/elements/text.rs
+@@ -832,11 +832,14 @@ impl TextLayout {
+     ) -> TextMeasure {
+         let text_style = window.text_style();
+         let font_size = text_style.font_size.to_pixels(window.rem_size());
++        let scale = crate::text_scale();
+         let line_height = window.pixel_snap(
+             text_style
+                 .line_height
+-                .to_pixels(font_size.into(), window.rem_size()),
++                .to_pixels(font_size.into(), window.rem_size())
++                * scale,
+         );
++        let font_size = font_size * scale;
+ 
+         let runs = if let Some(runs) = runs {
+             runs
+diff --git a/vendor/gpui/src/gestures.rs b/vendor/gpui/src/gestures.rs
+index 24062d21f..d611a81ef 100644
+--- a/vendor/gpui/src/gestures.rs
++++ b/vendor/gpui/src/gestures.rs
+@@ -395,7 +395,14 @@ impl InputEvent for TouchDragEvent {
+     }
+ }
+ impl GestureEvent for TouchDragEvent {}
+-impl MouseEvent for TouchDragEvent {}
++impl MouseEvent for TouchDragEvent {
++    fn zoomed(&self, zoom: f32) -> Self {
++        let mut event = self.clone();
++        event.position = event.position * zoom;
++        event.start_position = event.start_position * zoom;
++        event
++    }
++}
+ 
+ /// A back-navigation gesture, such as the iOS swipe from the leading screen
+ /// edge.
+@@ -438,7 +445,13 @@ impl InputEvent for BackGestureEvent {
+     }
+ }
+ impl GestureEvent for BackGestureEvent {}
+-impl MouseEvent for BackGestureEvent {}
++impl MouseEvent for BackGestureEvent {
++    fn zoomed(&self, zoom: f32) -> Self {
++        let mut event = self.clone();
++        event.start_position = event.start_position * zoom;
++        event
++    }
++}
+ 
+ /// A phased long-press gesture recognized from a touch.
+ #[derive(Clone, Debug)]
+@@ -468,7 +481,14 @@ impl InputEvent for LongPressEvent {
+     }
+ }
+ impl GestureEvent for LongPressEvent {}
+-impl MouseEvent for LongPressEvent {}
++impl MouseEvent for LongPressEvent {
++    fn zoomed(&self, zoom: f32) -> Self {
++        let mut event = self.clone();
++        event.position = event.position * zoom;
++        event.start_position = event.start_position * zoom;
++        event
++    }
++}
+ 
+ /// Platform gesture recognition services.
+ ///
+diff --git a/vendor/gpui/src/gpui.rs b/vendor/gpui/src/gpui.rs
+index 7381a6e80..c72e6c441 100644
+--- a/vendor/gpui/src/gpui.rs
++++ b/vendor/gpui/src/gpui.rs
+@@ -60,6 +60,7 @@ mod text_system;
+ mod util;
+ mod view;
+ mod window;
++mod zoom;
+ 
+ #[cfg(feature = "profiler")]
+ mod debug_overlay;
+@@ -149,6 +150,7 @@ pub use text_system::*;
+ pub use util::{FutureExt, Timeout};
+ pub use view::*;
+ pub use window::*;
++pub use zoom::{Palette, Zoomed, recolored, set_text_scale, text_scale, with_text, zoomed};
+ 
+ #[cfg(not(target_family = "wasm"))]
+ pub use pollster::block_on;
+diff --git a/vendor/gpui/src/interactive.rs b/vendor/gpui/src/interactive.rs
+index 054c0a605..dd132bb82 100644
+--- a/vendor/gpui/src/interactive.rs
++++ b/vendor/gpui/src/interactive.rs
+@@ -15,7 +15,12 @@ pub trait InputEvent: Sealed + 'static {
+ pub trait KeyEvent: InputEvent {}
+ 
+ /// A mouse event from the platform.
+-pub trait MouseEvent: InputEvent {}
++pub trait MouseEvent: InputEvent {
++    /// The same event with its places in pixels of another size, see [`crate::zoomed`].
++    fn zoomed(&self, zoom: f32) -> Self
++    where
++        Self: Sized;
++}
+ 
+ /// A gesture event from the platform.
+ pub trait GestureEvent: InputEvent {}
+@@ -168,7 +173,13 @@ impl InputEvent for MouseDownEvent {
+         PlatformInput::MouseDown(self)
+     }
+ }
+-impl MouseEvent for MouseDownEvent {}
++impl MouseEvent for MouseDownEvent {
++    fn zoomed(&self, zoom: f32) -> Self {
++        let mut event = self.clone();
++        event.position = event.position * zoom;
++        event
++    }
++}
+ 
+ impl MouseDownEvent {
+     /// Returns true if this mouse up event should focus the element.
+@@ -203,7 +214,13 @@ impl InputEvent for MouseUpEvent {
+     }
+ }
+ 
+-impl MouseEvent for MouseUpEvent {}
++impl MouseEvent for MouseUpEvent {
++    fn zoomed(&self, zoom: f32) -> Self {
++        let mut event = self.clone();
++        event.position = event.position * zoom;
++        event
++    }
++}
+ 
+ impl MouseUpEvent {
+     /// Returns true if this mouse up event should focus the element.
+@@ -257,7 +274,13 @@ impl InputEvent for MousePressureEvent {
+         PlatformInput::MousePressure(self)
+     }
+ }
+-impl MouseEvent for MousePressureEvent {}
++impl MouseEvent for MousePressureEvent {
++    fn zoomed(&self, zoom: f32) -> Self {
++        let mut event = self.clone();
++        event.position = event.position * zoom;
++        event
++    }
++}
+ 
+ /// A click event that was generated by a keyboard button being pressed and released.
+ #[derive(Clone, Debug, Default)]
+@@ -508,7 +531,13 @@ impl InputEvent for MouseMoveEvent {
+         PlatformInput::MouseMove(self)
+     }
+ }
+-impl MouseEvent for MouseMoveEvent {}
++impl MouseEvent for MouseMoveEvent {
++    fn zoomed(&self, zoom: f32) -> Self {
++        let mut event = self.clone();
++        event.position = event.position * zoom;
++        event
++    }
++}
+ 
+ impl MouseMoveEvent {
+     /// Returns true if the left mouse button is currently held down.
+@@ -560,7 +589,16 @@ impl InputEvent for ScrollEvent {
+         PlatformInput::Scroll(self)
+     }
+ }
+-impl MouseEvent for ScrollEvent {}
++impl MouseEvent for ScrollEvent {
++    fn zoomed(&self, zoom: f32) -> Self {
++        let mut event = self.clone();
++        event.position = event.position * zoom;
++        if let ScrollDelta::Pixels(delta) = &mut event.delta {
++            *delta = *delta * zoom;
++        }
++        event
++    }
++}
+ 
+ impl Deref for ScrollEvent {
+     type Target = Modifiers;
+@@ -612,7 +650,13 @@ impl InputEvent for PinchEvent {
+     }
+ }
+ impl GestureEvent for PinchEvent {}
+-impl MouseEvent for PinchEvent {}
++impl MouseEvent for PinchEvent {
++    fn zoomed(&self, zoom: f32) -> Self {
++        let mut event = self.clone();
++        event.position = event.position * zoom;
++        event
++    }
++}
+ 
+ impl Deref for PinchEvent {
+     type Target = Modifiers;
+@@ -700,7 +744,13 @@ impl InputEvent for MouseExitEvent {
+     }
+ }
+ 
+-impl MouseEvent for MouseExitEvent {}
++impl MouseEvent for MouseExitEvent {
++    fn zoomed(&self, zoom: f32) -> Self {
++        let mut event = self.clone();
++        event.position = event.position * zoom;
++        event
++    }
++}
+ 
+ impl Deref for MouseExitEvent {
+     type Target = Modifiers;
+@@ -785,7 +835,18 @@ impl InputEvent for FileDropEvent {
+         PlatformInput::FileDrop(self)
+     }
+ }
+-impl MouseEvent for FileDropEvent {}
++impl MouseEvent for FileDropEvent {
++    fn zoomed(&self, zoom: f32) -> Self {
++        let mut event = self.clone();
++        match &mut event {
++            Self::Entered { position, .. }
++            | Self::Pending { position }
++            | Self::Submit { position } => *position = *position * zoom,
++            Self::Exited | Self::Ended => {}
++        }
++        event
++    }
++}
+ 
+ /// An enum corresponding to all kinds of platform input events.
+ #[derive(Clone, Debug)]
+diff --git a/vendor/gpui/src/platform.rs b/vendor/gpui/src/platform.rs
+index 5607135c9..f41bae982 100644
+--- a/vendor/gpui/src/platform.rs
++++ b/vendor/gpui/src/platform.rs
+@@ -2259,6 +2259,7 @@ pub struct PlatformInputHandler {
+     cx: AsyncWindowContext,
+     handler: Box<dyn InputHandler>,
+     focus_id: Option<crate::FocusId>,
++    zoom: f32,
+ }
+ 
+ #[expect(missing_docs)]
+@@ -2275,9 +2276,16 @@ impl PlatformInputHandler {
+             cx,
+             handler,
+             focus_id: None,
++            zoom: 1.,
+         }
+     }
+ 
++    /// How much bigger the field is drawn, see [`crate::zoomed`].
++    pub(crate) fn with_zoom(mut self, zoom: f32) -> Self {
++        self.zoom = zoom;
++        self
++    }
++
+     pub(crate) fn with_focus(mut self, focus_id: crate::FocusId) -> Self {
+         self.focus_id = Some(focus_id);
+         self
+@@ -2373,6 +2381,7 @@ impl PlatformInputHandler {
+             .update(|window, cx| self.handler.bounds_for_range(range_utf16, window, cx))
+             .ok()
+             .flatten()
++            .map(|bounds| crate::zoom::zoom_bounds(bounds, self.zoom))
+     }
+ 
+     pub fn selection_bounds_for_range(&mut self, range_utf16: Range<usize>) -> Vec<Bounds<Pixels>> {
+@@ -2438,7 +2447,9 @@ impl PlatformInputHandler {
+         let marked_range = self.handler.marked_text_range(window, cx);
+         let selection = self.handler.selected_text_range(true, window, cx)?;
+         Self::compute_ime_candidate_bounds(marked_range, &selection, |range| {
+-            self.handler.bounds_for_range(range, window, cx)
++            self.handler
++                .bounds_for_range(range, window, cx)
++                .map(|bounds| crate::zoom::zoom_bounds(bounds, self.zoom))
+         })
+     }
+ 
+@@ -2453,7 +2464,10 @@ impl PlatformInputHandler {
+     #[allow(unused)]
+     pub fn character_index_for_point(&mut self, point: Point<Pixels>) -> Option<usize> {
+         self.cx
+-            .update(|window, cx| self.handler.character_index_for_point(point, window, cx))
++            .update(|window, cx| {
++                self.handler
++                    .character_index_for_point(point / self.zoom, window, cx)
++            })
+             .ok()
+             .flatten()
+     }
+@@ -2474,6 +2488,7 @@ impl PlatformInputHandler {
+             .update(|window, cx| self.handler.element_bounds(window, cx))
+             .ok()
+             .flatten()
++            .map(|bounds| crate::zoom::zoom_bounds(bounds, self.zoom))
+     }
+ 
+     /// See [`InputHandler::text_length_utf16`].
+diff --git a/vendor/gpui/src/style.rs b/vendor/gpui/src/style.rs
+index 7ec12d39a..1c8fa8b31 100644
+--- a/vendor/gpui/src/style.rs
++++ b/vendor/gpui/src/style.rs
+@@ -552,7 +552,7 @@ impl TextStyle {
+ 
+     /// Returns the rounded line height in pixels.
+     pub fn line_height_in_pixels(&self, rem_size: Pixels) -> Pixels {
+-        self.line_height.to_pixels(self.font_size, rem_size).round()
++        (self.line_height.to_pixels(self.font_size, rem_size) * crate::text_scale()).round()
+     }
+ 
+     /// Convert this text style into a [`TextRun`], for the given length of the text.
+diff --git a/vendor/gpui/src/taffy.rs b/vendor/gpui/src/taffy.rs
+index 35ee91445..9e59140b2 100644
+--- a/vendor/gpui/src/taffy.rs
++++ b/vendor/gpui/src/taffy.rs
+@@ -139,7 +139,8 @@ pub struct TaffyLayoutEngine {
+     /// Keeps layout nodes alive from one frame to the next, so Taffy's layout cache can
+     /// skip subtrees whose styles and children didn't change.
+     cache: LayoutCache,
+-    absolute_layout_bounds: FxHashMap<LayoutId, Bounds<Pixels>>,
++    /// In device pixels: a zoomed part's elements ask in their own pixels.
++    absolute_layout_bounds: FxHashMap<LayoutId, Bounds<f32>>,
+     /// Unrounded absolute border-box top-left per-node coordinate in device pixels.
+     absolute_outer_origins: FxHashMap<LayoutId, Point<f32>>,
+     computed_layouts: FxHashSet<LayoutId>,
+@@ -512,6 +513,7 @@ impl TaffyLayoutEngine {
+         );
+ 
+         let contexts = &mut self.contexts;
++        let nodes = &self.cache.nodes;
+         self.taffy
+             .compute_layout_with_measure(
+                 id.into(),
+@@ -526,6 +528,10 @@ impl TaffyLayoutEngine {
+                             let Some(node_context) = node_context else {
+                                 return taffy::geometry::Size::default();
+                             };
++                            // A zoomed part measures in its own pixels.
++                            let scale_factor = nodes
++                                .get(node_key(id))
++                                .map_or(scale_factor, |node| node.style.scale_factor);
+ 
+                             let known_dimensions = Size {
+                                 width: known_dimensions.width.map(|e| Pixels(e / scale_factor)),
+@@ -546,13 +552,16 @@ impl TaffyLayoutEngine {
+                             );
+ 
+                             let final_layout = input.run_mode == taffy::RunMode::PerformLayout;
+-                            let measured_size = node_context.measure(
+-                                known_dimensions,
+-                                available_space,
+-                                final_layout,
+-                                window,
+-                                cx,
+-                            );
++                            let zoom = scale_factor / window.scale_factor();
++                            let measured_size = window.with_zoom(zoom, |window| {
++                                node_context.measure(
++                                    known_dimensions,
++                                    available_space,
++                                    final_layout,
++                                    window,
++                                    cx,
++                                )
++                            });
+                             snap_measured_size_to_device_pixels(measured_size, scale_factor).into()
+                         },
+                     )
+@@ -638,7 +647,7 @@ impl TaffyLayoutEngine {
+ 
+     pub fn layout_bounds(&mut self, id: LayoutId, scale_factor: f32) -> Bounds<Pixels> {
+         if let Some(layout) = self.absolute_layout_bounds.get(&id).cloned() {
+-            return layout;
++            return (layout / scale_factor).map(Pixels);
+         }
+ 
+         let layout = self.taffy.layout(id.into()).expect(EXPECT_MESSAGE);
+@@ -667,9 +676,8 @@ impl TaffyLayoutEngine {
+             absolute_far.map(round_half_toward_zero),
+         );
+ 
+-        let bounds = (snapped_bounds / scale_factor).map(Pixels);
+-        self.absolute_layout_bounds.insert(id, bounds);
+-        bounds
++        self.absolute_layout_bounds.insert(id, snapped_bounds);
++        (snapped_bounds / scale_factor).map(Pixels)
+     }
+ }
+ 
+diff --git a/vendor/gpui/src/text_system.rs b/vendor/gpui/src/text_system.rs
+index b42d7622f..657d3b723 100644
+--- a/vendor/gpui/src/text_system.rs
++++ b/vendor/gpui/src/text_system.rs
+@@ -813,6 +813,7 @@ impl WindowTextSystem {
+             });
+         }
+ 
++        let font_size = font_size * crate::text_scale();
+         let layout = self.layout_line(&text, font_size, runs, force_width);
+ 
+         ShapedLine {
+diff --git a/vendor/gpui/src/window.rs b/vendor/gpui/src/window.rs
+index 1eeae7060..8d5c53c9c 100644
+--- a/vendor/gpui/src/window.rs
++++ b/vendor/gpui/src/window.rs
+@@ -882,7 +882,7 @@ impl Hitbox {
+     /// Checks whether this hitbox would be hovered at `position`, regardless of the current input
+     /// modality or mouse position.
+     pub fn is_hovered_at(&self, position: Point<Pixels>, window: &Window) -> bool {
+-        let hit_test = window.rendered_frame.hit_test(position);
++        let hit_test = window.rendered_frame.hit_test(position * window.zoom);
+         hit_test
+             .ids
+             .iter()
+@@ -972,7 +972,9 @@ impl TooltipId {
+             .as_ref()
+             .is_some_and(|tooltip_bounds| {
+                 tooltip_bounds.id == *self
+-                    && tooltip_bounds.bounds.contains(&window.mouse_position())
++                    && tooltip_bounds
++                        .bounds
++                        .contains(&(window.mouse_position() * window.zoom))
+             })
+     }
+ }
+@@ -986,6 +988,7 @@ pub(crate) struct TooltipBounds {
+ pub(crate) struct TooltipRequest {
+     id: TooltipId,
+     tooltip: AnyTooltip,
++    drawn: crate::zoom::Drawn,
+ }
+ 
+ /// The ids of the elements being drawn, root first, with the hash of every
+@@ -1052,6 +1055,7 @@ pub(crate) struct DeferredDraw {
+     rem_size: Pixels,
+     element: Option<AnyElement>,
+     absolute_offset: Point<Pixels>,
++    drawn: crate::zoom::Drawn,
+     prepaint_range: Range<PrepaintStateIndex>,
+     paint_range: Range<PaintIndex>,
+     /// The entities the deferred element accessed while it was last drawn, in
+@@ -1570,11 +1574,14 @@ pub struct Window {
+     pub(crate) focus_lost_listeners: SingleSubscriberSet<AnyObserver>,
+     focus_lost_path: SmallVec<[FocusId; 8]>,
+     default_prevented: bool,
+-    mouse_position: Point<Pixels>,
++    pub(crate) mouse_position: Point<Pixels>,
+     mouse_hit_test: HitTest,
+     modifiers: Modifiers,
+     capslock: Capslock,
+-    scale_factor: f32,
++    pub(crate) scale_factor: f32,
++    /// See `zoom.rs`: how much of `scale_factor` is a zoomed part's.
++    pub(crate) zoom: f32,
++    pub(crate) palette: Option<Rc<crate::Palette>>,
+     pub(crate) bounds_observers: SingleSubscriberSet<AnyObserver>,
+     appearance: WindowAppearance,
+     pub(crate) appearance_observers: SingleSubscriberSet<AnyObserver>,
+@@ -2779,6 +2786,8 @@ impl Window {
+             modifiers,
+             capslock,
+             scale_factor,
++            zoom: 1.,
++            palette: None,
+             bounds_observers: SingleSubscriberSet::new(),
+             appearance,
+             appearance_observers: SingleSubscriberSet::new(),
+@@ -3276,8 +3285,14 @@ impl Window {
+     /// that are currently on the stack to be returned to the app.
+     pub fn defer(&self, cx: &mut App, f: impl FnOnce(&mut Window, &mut App) + 'static) {
+         let handle = self.handle;
++        // In the pixels of the listener or drawing that asked.
++        let zoom = self.zoom;
+         cx.defer(move |cx| {
+-            handle.update(cx, |_, window, cx| f(window, cx)).ok();
++            handle
++                .update(cx, |_, window, cx| {
++                    window.at_zoom(zoom, |window| f(window, cx))
++                })
++                .ok();
+         });
+     }
+ 
+@@ -3376,7 +3391,10 @@ impl Window {
+ 
+     /// Schedule the given closure to be run directly after the current frame is rendered.
+     pub fn on_next_frame(&self, callback: impl FnOnce(&mut Window, &mut App) + 'static) {
+-        RefCell::borrow_mut(&self.next_frame_callbacks).push(Box::new(callback));
++        let zoom = self.zoom;
++        RefCell::borrow_mut(&self.next_frame_callbacks).push(Box::new(move |window, cx| {
++            window.at_zoom(zoom, |window| callback(window, cx))
++        }));
+         self.platform_window.schedule_frame();
+         // Next-frame callbacks create frame demand without dirtying the
+         // window, so the platform's frame source must be woken explicitly.
+@@ -3625,7 +3643,7 @@ impl Window {
+ 
+     /// Returns the size of the drawable area within the window.
+     pub fn viewport_size(&self) -> Size<Pixels> {
+-        self.viewport_size
++        self.viewport_size / self.zoom
+     }
+ 
+     /// Returns the platform's visible viewport in window-local logical pixels.
+@@ -4017,9 +4035,8 @@ impl Window {
+             pad: 0,
+             bounds: self.underline_bounds(origin, width, style),
+             content_mask: self.snapped_content_mask(),
+-            color: style
+-                .color
+-                .unwrap_or_default()
++            color: self
++                .painted(style.color.unwrap_or_default())
+                 .opacity(self.element_opacity()),
+             thickness: self.snap_stroke(style.thickness),
+             wavy: style.wavy.into(),
+@@ -4524,8 +4541,12 @@ impl Window {
+             prompt_element = Some(element);
+             self.prompt = Some(prompt);
+         } else if let Some(active_drag) = cx.active_drag.take() {
+-            let mut element = active_drag.view.clone().into_any_element();
+-            let offset = self.mouse_position() - active_drag.cursor_offset;
++            let mut element = crate::zoomed(
++                active_drag.zoom,
++                active_drag.view.clone().into_any_element(),
++            )
++            .into_any_element();
++            let offset = self.mouse_position() - active_drag.cursor_offset * active_drag.zoom;
+             element.prepaint_as_root(offset, AvailableSpace::min_size(), self, cx);
+             active_drag_element = Some(element);
+             cx.active_drag = Some(active_drag);
+@@ -4550,8 +4571,8 @@ impl Window {
+             prompt_element.paint(self, cx);
+         } else if let Some(mut drag_element) = active_drag_element {
+             drag_element.paint(self, cx);
+-        } else if let Some(mut tooltip_element) = tooltip_element {
+-            tooltip_element.paint(self, cx);
++        } else if let Some((mut tooltip_element, drawn)) = tooltip_element {
++            self.as_drawn(&drawn, |window| tooltip_element.paint(window, cx));
+         }
+ 
+         #[cfg(any(feature = "inspector", debug_assertions))]
+@@ -4593,7 +4614,7 @@ impl Window {
+         }
+     }
+ 
+-    fn prepaint_tooltip(&mut self, cx: &mut App) -> Option<AnyElement> {
++    fn prepaint_tooltip(&mut self, cx: &mut App) -> Option<(AnyElement, crate::zoom::Drawn)> {
+         // Use indexing instead of iteration to avoid borrowing self for the duration of the loop.
+         for tooltip_request_index in (0..self.next_frame.tooltip_requests.len()).rev() {
+             let Some(Some(tooltip_request)) = self
+@@ -4606,60 +4627,77 @@ impl Window {
+                 continue;
+             };
+             let mut element = tooltip_request.tooltip.view.clone().into_any_element();
+-            let mouse_position = tooltip_request.tooltip.mouse_position;
+-            let tooltip_size = element.layout_as_root(AvailableSpace::min_size(), self, cx);
+-
+-            let mut tooltip_bounds =
+-                Bounds::new(mouse_position + point(px(1.), px(1.)), tooltip_size);
+-            let window_bounds = Bounds {
+-                origin: Point::default(),
+-                size: self.viewport_size(),
++            let drawn = tooltip_request.drawn.clone();
++            let shown = self.as_drawn(&drawn, |window| {
++                window.prepaint_tooltip_element(&mut element, &tooltip_request, cx)
++            });
++            let Some(tooltip_bounds) = shown else {
++                continue;
+             };
++            self.tooltip_bounds = Some(TooltipBounds {
++                id: tooltip_request.id,
++                bounds: crate::zoom::zoom_bounds(tooltip_bounds, drawn.zoom),
++            });
++            return Some((element, drawn));
++        }
++        None
++    }
+ 
+-            if tooltip_bounds.right() > window_bounds.right() {
+-                let new_x = mouse_position.x - tooltip_bounds.size.width - px(1.);
+-                if new_x >= Pixels::ZERO {
+-                    tooltip_bounds.origin.x = new_x;
+-                } else {
+-                    tooltip_bounds.origin.x = cmp::max(
+-                        Pixels::ZERO,
+-                        tooltip_bounds.origin.x - tooltip_bounds.right() - window_bounds.right(),
+-                    );
+-                }
+-            }
++    /// Where the tooltip stands, or none when it isn't to be seen.
++    fn prepaint_tooltip_element(
++        &mut self,
++        element: &mut AnyElement,
++        tooltip_request: &TooltipRequest,
++        cx: &mut App,
++    ) -> Option<Bounds<Pixels>> {
++        let mouse_position = tooltip_request.tooltip.mouse_position / self.zoom;
++        let tooltip_size = element.layout_as_root(AvailableSpace::min_size(), self, cx);
++
++        let mut tooltip_bounds =
++            Bounds::new(mouse_position + point(px(1.), px(1.)), tooltip_size);
++        let window_bounds = Bounds {
++            origin: Point::default(),
++            size: self.viewport_size(),
++        };
+ 
+-            if tooltip_bounds.bottom() > window_bounds.bottom() {
+-                let new_y = mouse_position.y - tooltip_bounds.size.height - px(1.);
+-                if new_y >= Pixels::ZERO {
+-                    tooltip_bounds.origin.y = new_y;
+-                } else {
+-                    tooltip_bounds.origin.y = cmp::max(
+-                        Pixels::ZERO,
+-                        tooltip_bounds.origin.y - tooltip_bounds.bottom() - window_bounds.bottom(),
+-                    );
+-                }
++        if tooltip_bounds.right() > window_bounds.right() {
++            let new_x = mouse_position.x - tooltip_bounds.size.width - px(1.);
++            if new_x >= Pixels::ZERO {
++                tooltip_bounds.origin.x = new_x;
++            } else {
++                tooltip_bounds.origin.x = cmp::max(
++                    Pixels::ZERO,
++                    tooltip_bounds.origin.x - tooltip_bounds.right() - window_bounds.right(),
++                );
+             }
++        }
+ 
+-            // It's possible for an element to have an active tooltip while not being painted (e.g.
+-            // via the `visible_on_hover` method). Since mouse listeners are not active in this
+-            // case, instead update the tooltip's visibility here.
+-            let is_visible =
+-                (tooltip_request.tooltip.check_visible_and_update)(tooltip_bounds, self, cx);
+-            if !is_visible {
+-                continue;
++        if tooltip_bounds.bottom() > window_bounds.bottom() {
++            let new_y = mouse_position.y - tooltip_bounds.size.height - px(1.);
++            if new_y >= Pixels::ZERO {
++                tooltip_bounds.origin.y = new_y;
++            } else {
++                tooltip_bounds.origin.y = cmp::max(
++                    Pixels::ZERO,
++                    tooltip_bounds.origin.y - tooltip_bounds.bottom() - window_bounds.bottom(),
++                );
+             }
++        }
+ 
+-            self.with_absolute_element_offset(tooltip_bounds.origin, |window| {
+-                element.prepaint(window, cx)
+-            });
+-
+-            self.tooltip_bounds = Some(TooltipBounds {
+-                id: tooltip_request.id,
+-                bounds: tooltip_bounds,
+-            });
+-            return Some(element);
++        // It's possible for an element to have an active tooltip while not being painted (e.g.
++        // via the `visible_on_hover` method). Since mouse listeners are not active in this
++        // case, instead update the tooltip's visibility here.
++        let is_visible =
++            (tooltip_request.tooltip.check_visible_and_update)(tooltip_bounds, self, cx);
++        if !is_visible {
++            return None;
+         }
+-        None
++
++        self.with_absolute_element_offset(tooltip_bounds.origin, |window| {
++            element.prepaint(window, cx)
++        });
++
++        Some(tooltip_bounds)
+     }
+ 
+     fn prepaint_deferred_draws(&mut self, cx: &mut App) {
+@@ -4712,8 +4750,11 @@ impl Window {
+                 if let Some(mut element) = element {
+                     let content_mask =
+                         self.next_frame.deferred_draws[deferred_draw_ix].content_mask;
++                    let drawn = self.next_frame.deferred_draws[deferred_draw_ix]
++                        .drawn
++                        .clone();
+                     let ((), accessed_entities) = cx.detect_accessed_entities(|cx| {
+-                        self.with_rendered_view(current_view, |window| {
++                        self.draw_as(current_view, &drawn, |window| {
+                             window.with_rem_size(Some(rem_size), |window| {
+                                 window.with_absolute_element_offset(absolute_offset, |window| {
+                                     window.with_content_mask(content_mask, |window| {
+@@ -4769,7 +4810,7 @@ impl Window {
+             let content_mask = deferred_draw.content_mask;
+             if let Some(element) = deferred_draw.element.as_mut() {
+                 let ((), accessed_entities) = cx.detect_accessed_entities(|cx| {
+-                    self.with_rendered_view(deferred_draw.current_view, |window| {
++                    self.draw_as(deferred_draw.current_view, &deferred_draw.drawn, |window| {
+                         window.with_content_mask(content_mask, |window| {
+                             window.with_rem_size(Some(deferred_draw.rem_size), |window| {
+                                 element.paint(window, cx);
+@@ -4851,6 +4892,7 @@ impl Window {
+                     priority: deferred_draw.priority,
+                     element: None,
+                     absolute_offset: deferred_draw.absolute_offset,
++                    drawn: deferred_draw.drawn.clone(),
+                     prepaint_range: deferred_draw.prepaint_range.clone(),
+                     paint_range: deferred_draw.paint_range.clone(),
+                     accessed_entities: deferred_draw.accessed_entities.clone(),
+@@ -4970,7 +5012,11 @@ impl Window {
+         let id = TooltipId(post_inc(&mut self.next_tooltip_id.0));
+         self.next_frame
+             .tooltip_requests
+-            .push(Some(TooltipRequest { id, tooltip }));
++            .push(Some(TooltipRequest {
++                id,
++                tooltip,
++                drawn: self.drawn_now(),
++            }));
+         id
+     }
+ 
+@@ -5135,7 +5181,7 @@ impl Window {
+             .unwrap_or_else(|| ContentMask {
+                 bounds: Bounds {
+                     origin: Point::default(),
+-                    size: self.viewport_size,
++                    size: self.viewport_size(),
+                 },
+             })
+     }
+@@ -5339,6 +5385,7 @@ impl Window {
+             priority,
+             element: Some(element),
+             absolute_offset,
++            drawn: self.drawn_now(),
+             prepaint_range: PrepaintStateIndex::default()..PrepaintStateIndex::default(),
+             paint_range: PaintIndex::default()..PaintIndex::default(),
+             accessed_entities: FxHashSet::default(),
+@@ -5395,7 +5442,7 @@ impl Window {
+                 bounds: shape_bounds.dilate(blur_radius * 3.),
+                 content_mask,
+                 corner_radii: Corners::default(),
+-                color: shadow.color.opacity(opacity),
++                color: self.painted(shadow.color).opacity(opacity),
+                 shape_bounds,
+                 shape_corner_radii: corner_radii.scale(scale_factor),
+                 inset: false.into(),
+@@ -5440,7 +5487,7 @@ impl Window {
+                 bounds: element_bounds,
+                 content_mask,
+                 corner_radii: element_corner_radii,
+-                color: shadow.color.opacity(opacity),
++                color: self.painted(shadow.color).opacity(opacity),
+                 shape_bounds: self.cover_bounds(hole),
+                 shape_corner_radii: hole_corner_radii.scale(scale_factor),
+                 inset: true.into(),
+@@ -5510,8 +5557,8 @@ impl Window {
+             order: 0,
+             bounds: snapped_bounds,
+             content_mask: self.snapped_content_mask(),
+-            background: quad.background.opacity(opacity),
+-            border_color: quad.border_color.opacity(opacity),
++            background: self.painted_ground(quad.background).opacity(opacity),
++            border_color: self.painted(quad.border_color).opacity(opacity),
+             corner_radii: quad.corner_radii.scale(self.scale_factor()),
+             border_widths: snapped_border_widths,
+             border_style: quad.border_style,
+@@ -5618,7 +5665,7 @@ impl Window {
+         let scale_factor = self.scale_factor();
+         let content_mask = self.content_mask();
+         let opacity = self.element_opacity();
+-        let color: Background = color.into();
++        let color: Background = self.painted_ground(color.into());
+         self.next_frame.scene.insert_primitive(PaintedPath::new(
+             path,
+             scale_factor,
+@@ -5666,7 +5713,9 @@ impl Window {
+             bounds,
+             content_mask: self.snapped_content_mask(),
+             thickness: self.snap_stroke(style.thickness),
+-            color: style.color.unwrap_or_default().opacity(opacity),
++            color: self
++                .painted(style.color.unwrap_or_default())
++                .opacity(opacity),
+             wavy: false.into(),
+         });
+     }
+@@ -5733,7 +5782,7 @@ impl Window {
+                     pad: 0,
+                     bounds,
+                     content_mask,
+-                    color: color.opacity(element_opacity),
++                    color: self.painted(color).opacity(element_opacity),
+                     tile,
+                     transformation: TransformationMatrix::unit(),
+                 });
+@@ -5743,7 +5792,7 @@ impl Window {
+                     animation: SpriteAnimationId::NONE,
+                     bounds,
+                     content_mask,
+-                    color: color.opacity(element_opacity),
++                    color: self.painted(color).opacity(element_opacity),
+                     tile,
+                     transformation: TransformationMatrix::unit(),
+                 });
+@@ -5901,7 +5950,7 @@ impl Window {
+             animation: SpriteAnimationId::NONE,
+             bounds: final_bounds,
+             content_mask,
+-            color: color.opacity(element_opacity),
++            color: self.painted(color).opacity(element_opacity),
+             tile,
+             transformation,
+         };
+@@ -6303,7 +6352,8 @@ impl Window {
+             content_mask,
+             behavior,
+         };
+-        self.next_frame.hitboxes.push(hitbox.clone());
++        // The mouse is tested against them in the window's own pixels.
++        self.next_frame.hitboxes.push(self.unzoomed(&hitbox));
+         hitbox
+     }
+ 
+@@ -6312,7 +6362,9 @@ impl Window {
+     /// This method should only be called as part of the paint phase of element drawing.
+     pub fn insert_window_control_hitbox(&mut self, area: WindowControlArea, hitbox: Hitbox) {
+         self.invalidator.debug_assert_paint();
+-        self.next_frame.window_control_hitboxes.push((area, hitbox));
++        self.next_frame
++            .window_control_hitboxes
++            .push((area, self.unzoomed(&hitbox)));
+     }
+ 
+     /// Sets the key context for the current element. This context will be used to translate
+@@ -6398,7 +6450,9 @@ impl Window {
+         if focus_handle.is_focused(self) {
+             let cx = self.to_async(cx);
+             self.next_frame.input_handlers.push(Some(
+-                PlatformInputHandler::new(cx, Box::new(input_handler)).with_focus(focus_handle.id),
++                PlatformInputHandler::new(cx, Box::new(input_handler))
++                    .with_focus(focus_handle.id)
++                    .with_zoom(self.zoom),
+             ));
+         }
+     }
+@@ -6456,10 +6510,17 @@ impl Window {
+     ) {
+         self.invalidator.debug_assert_paint();
+ 
++        let zoom = self.zoom;
+         self.next_frame.mouse_listeners.push(Some(Box::new(
+             move |event: &dyn Any, phase: DispatchPhase, window: &mut Window, cx: &mut App| {
+-                if let Some(event) = event.downcast_ref() {
++                let Some(event) = event.downcast_ref::<Event>() else {
++                    return;
++                };
++                if zoom == 1. {
+                     listener(event, phase, window, cx)
++                } else {
++                    let event = event.zoomed(1. / zoom);
++                    window.with_zoom(zoom, |window| listener(&event, phase, window, cx))
+                 }
+             },
+         )));
+@@ -6686,6 +6747,7 @@ impl Window {
+                             value: Arc::new(paths.clone()),
+                             view: cx.new(|_| paths).into(),
+                             cursor_offset: position,
++                            zoom: 1.,
+                             cursor_style: None,
+                             external_payload_source: None,
+                         });
+diff --git a/vendor/gpui/src/zoom.rs b/vendor/gpui/src/zoom.rs
+new file mode 100644
+index 000000000..42615ecca
+--- /dev/null
++++ b/vendor/gpui/src/zoom.rs
+@@ -0,0 +1,264 @@
++//! Not in the published crate: a part of a window drawn bigger or smaller, as
++//! the web's `zoom` does, and text drawn bigger or smaller everywhere.
++//!
++//! Inside `zoomed(1.5, part)` one pixel of the part is 1.5 of the window's.
++//! The part never knows: sizes, places, the mouse, `viewport_size` and
++//! `scale_factor` are all in its own pixels, while it is laid out, drawn and
++//! while its listeners run. Popups and tooltips it opens are zoomed with it.
++//! Text is rasterised at its real size, so it stays sharp.
++use crate::fault::and_then_always;
++use crate::{
++    AnyElement, App, Background, Bounds, ContentMask, Element, ElementId, EntityId,
++    GlobalElementId, Hitbox, Hsla, InspectorElementId, IntoElement, LayoutId, Pixels, Window,
++};
++use std::cell::Cell;
++use std::ops::Range;
++use std::rc::Rc;
++
++thread_local! {
++    static TEXT: Cell<f32> = const { Cell::new(1.) };
++}
++
++fn usable(factor: f32) -> f32 {
++    if factor.is_finite() && factor > 0. { factor } else { 1. }
++}
++
++/// What text sizes and line heights are multiplied by. Boxes keep their size.
++pub fn text_scale() -> f32 {
++    TEXT.get()
++}
++/// Refresh the windows after this: what is drawn stays as it was until then.
++pub fn set_text_scale(scale: f32) {
++    TEXT.set(usable(scale));
++}
++pub(crate) fn with_text_scale<R>(scale: f32, f: impl FnOnce() -> R) -> R {
++    let mut was = TEXT.replace(usable(scale));
++    and_then_always(&mut was, |_| f(), |was| TEXT.set(*was))
++}
++
++impl Window {
++    /// How many of the window's pixels one pixel is here.
++    pub fn zoom(&self) -> f32 {
++        self.zoom
++    }
++
++    /// Everything `f` does with the window is in pixels `zoom` times as big.
++    pub(crate) fn with_zoom<R>(&mut self, zoom: f32, f: impl FnOnce(&mut Self) -> R) -> R {
++        let zoom = usable(zoom);
++        if zoom == 1. {
++            return f(self);
++        }
++        let was = (self.scale_factor, self.zoom, self.mouse_position);
++        self.scale_factor *= zoom;
++        self.zoom *= zoom;
++        self.mouse_position = self.mouse_position / zoom;
++        let mask = self.content_mask_stack.last().map(|m| m.zoomed(1. / zoom));
++        let offset = self.element_offset_stack.last().map(|o| *o / zoom);
++        self.content_mask_stack.extend(mask);
++        self.element_offset_stack.extend(offset);
++        let depth = (
++            self.content_mask_stack.len() - usize::from(mask.is_some()),
++            self.element_offset_stack.len() - usize::from(offset.is_some()),
++        );
++        and_then_always(self, f, |this| {
++            this.content_mask_stack.truncate(depth.0);
++            this.element_offset_stack.truncate(depth.1);
++            (this.scale_factor, this.zoom, this.mouse_position) = was;
++        })
++    }
++
++    /// The same by the zoom something is drawn with, whatever it is here: for
++    /// code outside a [`zoomed`] part that asks it something.
++    pub fn at_zoom<R>(&mut self, zoom: f32, f: impl FnOnce(&mut Self) -> R) -> R {
++        self.with_zoom(zoom / self.zoom, f)
++    }
++
++    /// How many parts that feel the mouse are placed in this frame so far.
++    pub fn felt_parts(&self) -> usize {
++        self.next_frame.hitboxes.len()
++    }
++    /// Whether the mouse is over one of those, by their count before and after
++    /// some part was placed. `drawn`: of the frame on screen, for a listener.
++    pub fn mouse_over_parts(&self, parts: Range<usize>, drawn: bool) -> bool {
++        let frame = if drawn { &self.rendered_frame } else { &self.next_frame };
++        let mouse = self.mouse_position * self.zoom;
++        frame.hitboxes.get(parts).is_some_and(|all| {
++            all.iter().any(|h| h.bounds.intersect(&h.content_mask.bounds).contains(&mouse))
++        })
++    }
++
++    pub(crate) fn drawn_now(&self) -> Drawn {
++        Drawn { zoom: self.zoom, text: text_scale(), palette: self.palette.clone() }
++    }
++    /// Draws what was put off as it would have been in its place.
++    pub(crate) fn as_drawn<R>(&mut self, drawn: &Drawn, f: impl FnOnce(&mut Self) -> R) -> R {
++        with_text_scale(drawn.text, || {
++            self.with_palette(drawn.palette.clone(), |window| window.at_zoom(drawn.zoom, f))
++        })
++    }
++    pub(crate) fn draw_as<R>(
++        &mut self,
++        view: EntityId,
++        drawn: &Drawn,
++        f: impl FnOnce(&mut Self) -> R,
++    ) -> R {
++        self.with_rendered_view(view, |window| window.as_drawn(drawn, f))
++    }
++
++    fn with_palette<R>(
++        &mut self,
++        palette: Option<Rc<Palette>>,
++        f: impl FnOnce(&mut Self) -> R,
++    ) -> R {
++        let was = std::mem::replace(&mut self.palette, palette);
++        and_then_always(self, f, |this| this.palette = was)
++    }
++    pub(crate) fn painted(&self, color: Hsla) -> Hsla {
++        self.palette.as_ref().map_or(color, |p| p.of(color))
++    }
++    pub(crate) fn painted_ground(&self, mut ground: Background) -> Background {
++        if let Some(p) = &self.palette {
++            ground.solid = p.of(ground.solid);
++            for stop in &mut ground.colors {
++                stop.color = p.of(stop.color);
++            }
++        }
++        ground
++    }
++
++    pub(crate) fn unzoomed(&self, hitbox: &Hitbox) -> Hitbox {
++        Hitbox {
++            bounds: zoom_bounds(hitbox.bounds, self.zoom),
++            content_mask: hitbox.content_mask.zoomed(self.zoom),
++            ..hitbox.clone()
++        }
++    }
++}
++
++impl ContentMask<Pixels> {
++    pub(crate) fn zoomed(&self, zoom: f32) -> Self {
++        Self { bounds: zoom_bounds(self.bounds, zoom) }
++    }
++}
++pub(crate) fn zoom_bounds(bounds: Bounds<Pixels>, zoom: f32) -> Bounds<Pixels> {
++    Bounds { origin: bounds.origin * zoom, size: bounds.size.map(|v| v * zoom) }
++}
++
++/// Draws `child` at `zoom` times its size.
++pub fn zoomed(zoom: f32, child: impl IntoElement) -> Zoomed {
++    Zoomed { zoom: usable(zoom), text: None, palette: None, child: child.into_any_element() }
++}
++
++/// Draws `child` with its text at `scale` times its size, instead of the
++/// scale set for all text.
++pub fn with_text(scale: f32, child: impl IntoElement) -> Zoomed {
++    Zoomed { zoom: 1., text: Some(scale), palette: None, child: child.into_any_element() }
++}
++
++/// Draws `child` with some colours changed for others. Pictures keep theirs.
++pub fn recolored(palette: Option<Rc<Palette>>, child: impl IntoElement) -> Zoomed {
++    Zoomed { zoom: 1., text: None, palette, child: child.into_any_element() }
++}
++
++/// Colours and what is drawn in their place. Only the very same colour is
++/// changed, also in how see-through it is.
++#[derive(Default)]
++pub struct Palette(Vec<([u32; 4], Hsla)>);
++
++impl Palette {
++    /// The first of two for the same colour counts.
++    pub fn new<A: Into<Hsla>, B: Into<Hsla>>(colors: impl IntoIterator<Item = (A, B)>) -> Self {
++        let mut all: Vec<_> = colors.into_iter().map(|(a, b)| (bits(a.into()), b.into())).collect();
++        all.sort_by_key(|c| c.0);
++        all.dedup_by_key(|c| c.0);
++        Self(all)
++    }
++    fn of(&self, color: Hsla) -> Hsla {
++        let key = bits(color);
++        self.0.binary_search_by_key(&key, |c| c.0).map_or(color, |i| self.0[i].1)
++    }
++}
++fn bits(c: Hsla) -> [u32; 4] {
++    [c.h, c.s, c.l, c.a].map(f32::to_bits)
++}
++
++/// How a part was drawn, for its popups and tooltips, which are drawn later.
++#[derive(Clone)]
++pub(crate) struct Drawn {
++    pub zoom: f32,
++    text: f32,
++    palette: Option<Rc<Palette>>,
++}
++
++/// See [`zoomed`], [`with_text`] and [`recolored`].
++pub struct Zoomed {
++    zoom: f32,
++    text: Option<f32>,
++    palette: Option<Rc<Palette>>,
++    child: AnyElement,
++}
++
++impl Zoomed {
++    /// For a palette known only once the part has its place.
++    pub fn set_palette(&mut self, palette: Option<Rc<Palette>>) {
++        self.palette = palette;
++    }
++
++    fn run<R>(&mut self, window: &mut Window, f: impl FnOnce(&mut AnyElement, &mut Window) -> R) -> R {
++        let child = &mut self.child;
++        let palette = self.palette.clone().or_else(|| window.palette.clone());
++        with_text_scale(self.text.unwrap_or_else(text_scale), || {
++            window.with_palette(palette, |window| window.with_zoom(self.zoom, |window| f(child, window)))
++        })
++    }
++}
++
++impl Element for Zoomed {
++    type RequestLayoutState = ();
++    type PrepaintState = ();
++
++    fn id(&self) -> Option<ElementId> {
++        None
++    }
++
++    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
++        None
++    }
++
++    fn request_layout(
++        &mut self,
++        _id: Option<&GlobalElementId>,
++        _inspector_id: Option<&InspectorElementId>,
++        window: &mut Window,
++        cx: &mut App,
++    ) -> (LayoutId, ()) {
++        (self.run(window, |child, window| child.request_layout(window, cx)), ())
++    }
++
++    fn prepaint(
++        &mut self,
++        _id: Option<&GlobalElementId>,
++        _inspector_id: Option<&InspectorElementId>,
++        _bounds: Bounds<Pixels>,
++        _request_layout: &mut (),
++        window: &mut Window,
++        cx: &mut App,
++    ) {
++        self.run(window, |child, window| {
++            child.prepaint(window, cx);
++        });
++    }
++
++    fn paint(
++        &mut self,
++        _id: Option<&GlobalElementId>,
++        _inspector_id: Option<&InspectorElementId>,
++        _bounds: Bounds<Pixels>,
++        _request_layout: &mut (),
++        _prepaint: &mut (),
++        window: &mut Window,
++        cx: &mut App,
++    ) {
++        self.run(window, |child, window| child.paint(window, cx));
++    }
++}

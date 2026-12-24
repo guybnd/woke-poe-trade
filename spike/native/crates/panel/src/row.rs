@@ -76,10 +76,10 @@ fn eldritch(m: &kind::EldritchMark) -> AnyElement {
 }
 
 impl Panel {
-    /// What hovering a row's words shows: a skill's or a mercenary's gem, else the mod's tiers.
+    /// What hovering a row's words shows: a skill's or a mercenary's gem. The mod's tiers open from its tier alone.
     fn words_on_hover(&self, d: gpui::Stateful<gpui::Div>, f: &StatFilter, or: Option<gpui::SharedString>) -> gpui::Stateful<gpui::Div> {
         let gem = f.mercenary.as_ref().filter(|m| m.icon.is_some()).map(|_| f.text.clone()).or_else(|| f.item_tip.clone());
-        match gem { Some(gem) => d.tooltip(name_tip(&self.data, gem)), None => self.tiers_on_hover(d, f, 250, or) }
+        match gem { Some(gem) => d.tooltip(name_tip(&self.data, gem)), None => match or { Some(t) => d.tooltip(tip(t)), None => d } }
     }
     pub(crate) fn mod_text(&self, f: &StatFilter) -> StyledText {
         let ranges = text::line_ranges(f, &self.item);
@@ -90,8 +90,7 @@ impl Panel {
 
     /// The tier at the row's left; a total without one says how many mods it adds up.
     fn tier_mark(&self, f: &StatFilter) -> AnyElement {
-        // Its tiers open at once.
-        let d = self.tiers_on_hover(div().id(("tier", f.id.0 as usize)), f, 0, None).flex_none().min_w(px(20.)).whitespace_nowrap().num(XS).semibold().text_color(FAINT);
+        let d = self.tiers_on_hover(div().id(("tier", f.id.0 as usize)), f).flex_none().min_w(px(20.)).whitespace_nowrap().num(XS).semibold().text_color(FAINT);
         let t = kind::tier(f);
         let top = kind::is_top_tier(&t);
         if let Some(m) = kind::eldritch_mark(f) { return d.child(eldritch(&m)).into_any_element() }

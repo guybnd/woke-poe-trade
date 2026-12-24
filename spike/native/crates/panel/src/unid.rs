@@ -107,7 +107,9 @@ impl Panel {
     }
     /// The open window, on another item: nothing the app gave it is lost, and nothing is searched.
     fn start_over(&mut self, item: ParsedItem, cx: &mut Context<Self>) -> bool {
-        let mut presets = match create_presets(&self.data, &self.kit.tables, &item, &self.kit.player().options(&self.title, None)) {
+        // Another copy of the same unique keeps the currency picked.
+        let kept = (item.info.namespace == self.item.info.namespace && item.info.ref_name == self.item.info.ref_name).then(|| self.currency());
+        let mut presets = match create_presets(&self.data, &self.kit.tables, &item, &self.kit.player().options(&self.title, kept)) {
             Ok(p) => p,
             Err(e) => { self.say(e.to_string(), cx); return false }
         };

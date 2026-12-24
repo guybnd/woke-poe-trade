@@ -76,8 +76,10 @@ impl Overlay {
     pub(crate) fn judge(&mut self, item: Arc<ParsedItem>, panel: Option<&Entity<Panel>>, side: Option<&Entity<Side>>, window: &mut Window, cx: &mut Context<Self>) {
         self.judged = None;
         let side = side.filter(|_| item.rarity == Some(ItemRarity::Unique) && self.game == Game::Poe1).map(Entity::downgrade);
-        // An item made from its name has no text to read: a unique's base is enough for its step.
-        let panel = panel.filter(|_| !item.raw_text.is_empty() && item.raw_text != VIRTUAL);
+        // An item made from its name has no text to read, or lines nobody rolled: a unique's base is enough for its step.
+        let real = !item.raw_text.is_empty() && item.raw_text != VIRTUAL && !item.rolls_from_data;
+        if !real && let Some(p) = panel { p.update(cx, |p, _| p.filter_chip = None) }
+        let panel = panel.filter(|_| real);
         if side.is_none() && panel.is_none() { return }
         // Another item in the same window keeps the chip it has until its own is known.
         let chip = panel.map(|p| p.update(cx, |p, cx| p.filter_chip.get_or_insert_with(|| cx.new(|_| FilterChip::default())).clone()));
@@ -111,7 +113,7 @@ impl Overlay {
         let (Some(built), Some(c)) = (f.built.clone(), f.ctx()) else { return };
         if j.built.as_ref().is_some_and(|b| Arc::ptr_eq(b, &built)) { return }
         j.built = Some(built.clone());
-        let mut facts = item_facts(&c, if j.item.raw_text == VIRTUAL { "" } else { &j.item.raw_text }, Some(&j.item));
+        let mut facts = item_facts(&c, if j.item.raw_text == VIRTUAL || j.item.rolls_from_data { "" } else { &j.item.raw_text }, Some(&j.item));
         facts.area_level = Some(f.area_level());
         let game = built.game;
         let (prices, line, price) = (f.currency().on, f.cfg.safety_net.min_chaos, j.price);
