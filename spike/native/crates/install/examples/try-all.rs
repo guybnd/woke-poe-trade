@@ -1,19 +1,23 @@
 //! Every step a player's PC goes through, on real Windows or in Wine, with the
 //! stand-in app: `try-all <folder with 1.0.0, 1.0.1, 1.0.2, 1.0.3>` (packaging/try.sh
-//! makes it). Only ever touches the test app's own id and folders.
+//! makes it). Only ever touches the test app's own id and folders. A `PART` line says
+//! which part of the list the steps after it are of: `test-installer` reads them.
 #[cfg(not(windows))]
 fn main() { eprintln!("Only on Windows") }
 #[cfg(windows)]
 fn main() { it::main() }
 
 #[cfg(windows)]
+#[path = "test-installer/feed.rs"]
+mod feed;
+
+#[cfg(windows)]
 mod it {
-    use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
-    use std::net::{TcpListener, TcpStream};
+    use super::feed::{Server, serve};
     use std::path::{Path, PathBuf};
     use std::process::{Child, Command};
-    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
+    use std::sync::atomic::Ordering::Relaxed;
     use std::time::{Duration, Instant};
     use woke_install::layout::{Root, State};
     use woke_install::{Version, identity::Identity, win};
@@ -27,44 +31,6 @@ mod it {
         ("apt-data/woke-app.json", r#"{"game":"poe2","autoUpdate":true}"#), ("apt-data/docs/sessions.json", "[1]"), ("apt-data/docs/poe2-sessions.json", "[2]"),
     ];
 
-    #[derive(Default)]
-    struct Server { newest: Mutex<String>, off: AtomicBool, slow: AtomicBool, sent: AtomicU64 }
-    fn serve(from: PathBuf) -> Arc<Server> {
-        let s = Arc::new(Server::default());
-        let l = TcpListener::bind("127.0.0.1:8765").expect("port 8765 is in use");
-        let it = s.clone();
-        std::thread::spawn(move || for c in l.incoming().flatten() { let (it, from) = (it.clone(), from.clone()); std::thread::spawn(move || one(&it, &from, c)); });
-        s
-    }
-    fn one(s: &Server, from: &Path, mut c: TcpStream) -> Option<()> {
-        let (mut line, mut range) = (String::new(), None);
-        let mut r = BufReader::new(c.try_clone().ok()?);
-        r.read_line(&mut line).ok()?;
-        let path = line.split(' ').nth(1)?.trim_start_matches('/').replace("latest/", &format!("{}/", s.newest.lock().unwrap()));
-        loop {
-            line.clear();
-            r.read_line(&mut line).ok()?;
-            if line.trim().is_empty() { break }
-            if let Some(v) = line.to_ascii_lowercase().strip_prefix("range: bytes=") { let (a, b) = v.trim().split_once('-')?; range = Some((a.parse::<u64>().ok()?, b.parse::<u64>().ok()? + 1)) }
-        }
-        if s.off.load(Relaxed) { return None }
-        let Ok(mut f) = std::fs::File::open(from.join(&path)) else { return write!(c, "HTTP/1.1 404 No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").ok() };
-        let all = f.metadata().ok()?.len();
-        let (a, b) = range.unwrap_or((0, all));
-        f.seek(SeekFrom::Start(a)).ok()?;
-        let head = if range.is_some() { format!("206 Part\r\nContent-Range: bytes {a}-{}/{all}", b - 1) } else { "200 OK".into() };
-        write!(c, "HTTP/1.1 {head}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", b - a).ok()?;
-        let (mut left, mut buf) = (b - a, vec![0; 16 << 10]);
-        while left > 0 {
-            if path.ends_with(".pack") && s.slow.load(Relaxed) { std::thread::sleep(Duration::from_millis(150)) }
-            let n = f.read(&mut buf[..(left as usize).min(16 << 10)]).ok()?;
-            c.write_all(&buf[..n]).ok()?;
-            s.sent.fetch_add(n as u64, Relaxed);
-            left -= n as u64;
-        }
-        Some(())
-    }
-
     struct Pc { from: PathBuf, who: Identity, root: Root, data: PathBuf, server: Arc<Server>, bad: u32 }
     fn v(s: &str) -> Version { Version::read(s).unwrap() }
     fn until(secs: u64, f: impl Fn() -> bool) -> bool { let t = Instant::now(); while !f() { if t.elapsed() > Duration::from_secs(secs) { return false } std::thread::sleep(Duration::from_millis(50)) } true }
@@ -77,6 +43,22 @@ mod it {
         fn said(&self) -> String { std::fs::read_to_string(self.data.join("said.txt")).unwrap_or_default() }
         /// What the app does at its next starts.
         fn plan(&self, what: &str) { std::fs::create_dir_all(&self.data).unwrap(); let _ = std::fs::remove_file(self.data.join("said.txt")); std::fs::write(self.data.join("do.txt"), what).unwrap() }
+        /// How many seconds the app takes to quit; the real one waits for its browsers.
+        fn slow(&self, secs: u32) { let at = self.data.join("slow.txt"); if secs == 0 { let _ = std::fs::remove_file(at); } else { std::fs::write(at, secs.to_string()).unwrap() } }
+        /// It is on its way out, slowly: `before` is still the version in use and nothing else was opened.
+        /// Then `after` opens, once the old one has let go of everything, and nothing counts as a crash.
+        fn waits_for(&self, before: &str, after: &str, word: &str, reports: usize) -> bool {
+            let began = until(60, || self.said().contains(word));
+            std::thread::sleep(Duration::from_secs(1));
+            let said = self.said();
+            let still = !said.contains("browsers gone") && !said.contains(&format!("{after} up ")) && self.state().current == Some(v(before)) && self.root.is_whole(v(before));
+            let opened = until(40, || self.said().contains(&format!("{after} up ")));
+            let said = self.said();
+            let order = said.find("browsers gone").zip(said.find(&format!("{after} up "))).is_some_and(|(a, b)| a < b);
+            let once = said.matches(" up ").count() == 2 && self.state().trying.is_none_or(|t| t.starts <= 1);
+            if !(began && still && opened && order && once) { println!("     began {began}, waited {still}, opened {opened}, in order {order}, once {once}") }
+            began && still && opened && order && once && self.reports().len() == reports
+        }
         fn open(&self) -> Child { Command::new(self.starter()).spawn().expect("the starter starts") }
         /// Its starter holds this; one that only sees to the web view doesn't.
         fn runs(&self) -> bool { win::is_open(ID) }
@@ -91,7 +73,7 @@ mod it {
             fn walk(at: &Path, top: &Path, all: &mut Vec<(String, Vec<u8>)>) {
                 for e in std::fs::read_dir(at).into_iter().flatten().flatten() {
                     let name = e.path().strip_prefix(top).unwrap().to_string_lossy().replace('\\', "/");
-                    if e.path().is_dir() { if name != "crash-reports" { walk(&e.path(), top, all) } } else if name != "said.txt" && name != "do.txt" { all.push((name, std::fs::read(e.path()).unwrap_or_default())) }
+                    if e.path().is_dir() { if name != "crash-reports" { walk(&e.path(), top, all) } } else if !["said.txt", "do.txt", "slow.txt"].contains(&&*name) { all.push((name, std::fs::read(e.path()).unwrap_or_default())) }
                 }
             }
             let mut all = vec![];
@@ -142,6 +124,7 @@ mod it {
         assert!(!pc.root.0.exists(), "an earlier run is still there");
 
         // ---------- Setup ----------
+        println!("PART installer");
         let code = |s: std::io::Result<std::process::ExitStatus>| s.ok().and_then(|s| s.code());
         let t = Instant::now();
         let got = code(Command::new(pc.setup("1.0.0")).arg("/S").status());
@@ -176,6 +159,17 @@ mod it {
         let gone = pc.close() && pc.said().contains("asked Quit") && code(c.wait()) == Some(0);
         pc.check("asked to close, it closes", gone);
 
+        pc.plan("quit-soon\nwait");
+        pc.slow(5);
+        let mut c = pc.open();
+        until(20, || pc.said().contains("quitting"));
+        let second = code(Command::new(pc.starter()).status());
+        let back = second == Some(0) && until(20, || pc.said().matches(" up ").count() == 2) && pc.said().contains("browsers gone") && pc.runs();
+        pc.slow(0);
+        pc.check("opened again while it is still quitting: it comes back", back && pc.reports().is_empty());
+        pc.close();
+        let _ = c.wait();
+
         // ---------- Crashes ----------
         pc.crash("fault", "native-crash", "0xC0000005 (a memory fault)", true);
         // Wine ends the program itself then, with no word to anyone.
@@ -207,10 +201,16 @@ mod it {
         pc.check("an end with a plain error: no report, not opened again", ended == Some(1) && pc.reports().len() == had && pc.said().matches(" up ").count() == 1);
 
         // ---------- Update ----------
+        println!("PART updates");
         *pc.server.newest.lock().unwrap() = "1.0.1".into();
         pc.server.sent.store(0, Relaxed);
         pc.plan("update\nwait");
+        pc.slow(5);
+        let had = pc.reports().len();
         let mut c = pc.open();
+        let waited = pc.waits_for("1.0.0", "1.0.1", "restarting", had);
+        pc.slow(0);
+        pc.check("Restart now with an app that takes 5 seconds to quit: 1.0.1 only opens once it is gone, and it is no crash", waited);
         let new = until(60, || pc.said().contains("1.0.1 up "));
         pc.check("1.0.0 updates itself to 1.0.1", new && pc.state().current == Some(v("1.0.1")) && pc.state().previous == Some(v("1.0.0")));
         let (sent, whole) = (pc.server.sent.load(Relaxed), std::fs::metadata(pc.from.join("1.0.1/woke-1.0.1.pack")).unwrap().len());
@@ -227,9 +227,15 @@ mod it {
         pc.files_stay("by the update");
 
         // ---------- Back ----------
+        println!("PART previous-version");
         pc.server.off.store(true, Relaxed);
         pc.plan("back\nwait");
+        pc.slow(5);
+        let had = pc.reports().len();
         let mut c = pc.open();
+        let waited = pc.waits_for("1.0.1", "1.0.0", "restarting", had);
+        pc.slow(0);
+        pc.check("going back with an app that takes 5 seconds to quit: 1.0.0 only opens once it is gone, and it is no crash", waited);
         let old = until(30, || pc.said().contains("1.0.0 up "));
         pc.check("back to 1.0.0, with no connection", old && pc.state().skip == Some(v("1.0.1")));
         pc.close();
@@ -254,6 +260,7 @@ mod it {
         until(10, || !pc.runs());
 
         // ---------- Killed in the middle of a download ----------
+        println!("PART updates");
         *pc.server.newest.lock().unwrap() = "1.0.3".into();
         pc.server.slow.store(true, Relaxed);
         pc.plan("update\nupdate\nwait");
@@ -272,6 +279,7 @@ mod it {
         pc.check("the next start goes on with it, and 1.0.3 runs", done && pc.root.is_whole(v("1.0.3")));
 
         // ---------- Setup over a running app ----------
+        println!("PART installer");
         let bytes = std::fs::read(pc.setup("1.0.1")).unwrap();
         let cut = pc.from.join("damaged-setup.exe");
         let mut wrong = bytes.clone();
@@ -292,9 +300,16 @@ mod it {
         let _ = std::fs::remove_file(&cut);
         pc.check("a damaged setup changes nothing", refused == Some(1) && pc.state().current == Some(v("1.0.3")) && pc.runs());
         std::fs::write(pc.data.join("do.txt"), "wait").unwrap();
+        // Longer than the app ever takes, and still not ended by force.
+        pc.slow(12);
+        let had = pc.reports().len();
         let got = code(Command::new(pc.setup("1.0.1")).args(["/S", "--updated", "--force-run"]).status());
+        pc.slow(0);
         let over = until(30, || pc.said().contains("1.0.1 up "));
         pc.check("setup over a running app closes it, puts its own version in and opens it", got == Some(0) && over && pc.said().contains("asked Quit") && pc.state().current == Some(v("1.0.1")));
+        let said = pc.said();
+        let waited = said.find("browsers gone").zip(said.rfind("1.0.1 up ")).is_some_and(|(a, b)| a < b) && pc.reports().len() == had;
+        pc.check("setup waits for an app that takes 12 seconds to quit, and it is no crash", waited);
         let _ = c.wait();
         // Setup opened this one, so its starter is found by name.
         for (id, _) in win::running().unwrap_or_default().iter().filter(|p| p.1.eq_ignore_ascii_case(&pc.who.starter())) { let _ = Command::new("taskkill").args(["/f", "/pid", &id.to_string()]).output(); }
@@ -333,6 +348,7 @@ mod it {
         pc.files_stay("by setup");
 
         // ---------- Start with Windows ----------
+        println!("PART start-with-windows");
         win::place::start_with_windows(&pc.who, &pc.root.0, true).unwrap();
         let on = win::place::starts_with_windows(&pc.who, &pc.root.0);
         win::place::start_with_windows(&pc.who, &pc.root.0, false).unwrap();
@@ -341,6 +357,7 @@ mod it {
         pc.check("start with Windows, on and off", on && off);
 
         // ---------- Microsoft's web view ----------
+        println!("PART installer");
         let has = woke_install::runtime::installed();
         println!("     web view: {}", has.clone().unwrap_or("missing".into()));
         if has.is_some() {

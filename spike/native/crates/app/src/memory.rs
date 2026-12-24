@@ -29,30 +29,71 @@ fn name(own: bool, line: &str) -> &'static str {
     else if is("crashpad-handler") { "crash" } else if is("utility") { if line.contains("NetworkService") { "network" } else if line.contains("StorageService") { "storage" } else { "other" } } else { "browser" }
 }
 
-/// What this process holds, in MB: its heaps, the pieces of 4 MB and more
-/// beside them, and what the graphics card keeps for it.
+/// What our heaps have given out, and what they took from Windows for it, in bytes.
+fn heaps() -> (u64, u64) {
+    use windows::Win32::System::Memory::*;
+    // Wine, where some of our own tests run, hasn't got the call.
+    #[cfg(feature = "heap")]
+    if std::env::var_os("WINEPREFIX").is_some() { return (0, 0) }
+    let (mut all, mut used, mut held) = ([HANDLE::default(); 64], 0, 0);
+    // SAFETY: each call fills a struct or list of ours whose size it knows.
+    unsafe {
+        let n = (GetProcessHeaps(&mut all) as usize).min(all.len());
+        for h in &all[..n] {
+            let mut s = HEAP_SUMMARY { cb: size_of::<HEAP_SUMMARY>() as u32, ..Default::default() };
+            if HeapSummary(*h, 0, &mut s).as_bool() { used += s.cbAllocated as u64; held += s.cbCommitted as u64 }
+        }
+    }
+    (used, held)
+}
+
+/// What this process holds, in MB: each kind of memory that counts as its own,
+/// the pieces of 4 MB and more beside the heaps, and what the graphics card keeps for it.
 fn own() -> String {
     use windows::Win32::Graphics::Dxgi::*;
     use windows::Win32::System::Memory::*;
+    use windows::Win32::System::ProcessStatus::GetMappedFileNameW;
+    use windows::Win32::System::Threading::GetCurrentProcess;
     use windows::core::Interface;
     let mb = |n: u64| n as f64 / 1048576.;
     // SAFETY: each call fills a struct of ours whose size it knows; the walk only asks about addresses.
     unsafe {
-        let mut heaps = [HANDLE::default(); 64];
-        let n = (GetProcessHeaps(&mut heaps) as usize).min(heaps.len());
-        let (mut used, mut held) = (0, 0);
-        for h in &heaps[..n] {
-            let mut s = HEAP_SUMMARY { cb: size_of::<HEAP_SUMMARY>() as u32, ..Default::default() };
-            if HeapSummary(*h, 0, &mut s).as_bool() { used += s.cbAllocated as u64; held += s.cbCommitted as u64 }
-        }
-        let (mut at, mut pieces) = (0usize, std::collections::BTreeMap::<usize, u64>::new());
+        let (used, held) = heaps();
+        #[derive(Default)]
+        struct Piece { size: u64, stack: bool, card: bool }
+        let (mut at, mut pieces) = (0usize, std::collections::BTreeMap::<usize, Piece>::new());
+        let mut programs = std::collections::BTreeMap::<usize, u64>::new();
         let mut info = MEMORY_BASIC_INFORMATION::default();
         while VirtualQuery(Some(at as *const _), &mut info, size_of::<MEMORY_BASIC_INFORMATION>()) != 0 {
-            if info.State == MEM_COMMIT && info.Type == MEM_PRIVATE { *pieces.entry(info.AllocationBase as usize).or_default() += info.RegionSize as u64 }
+            if info.State == MEM_COMMIT {
+                let (base, size, how) = (info.AllocationBase as usize, info.RegionSize as u64, info.Protect.0);
+                if info.Type == MEM_PRIVATE {
+                    let p = pieces.entry(base).or_default();
+                    p.size += size;
+                    // Only a stack ends in a guard page; only a driver writes past the processor's cache.
+                    p.stack |= how & PAGE_GUARD.0 != 0;
+                    p.card |= how & PAGE_WRITECOMBINE.0 != 0;
+                } else if info.Type == MEM_IMAGE && how & (PAGE_READWRITE.0 | PAGE_WRITECOPY.0 | PAGE_EXECUTE_READWRITE.0 | PAGE_EXECUTE_WRITECOPY.0) != 0 {
+                    *programs.entry(base).or_default() += size;
+                }
+            }
             let Some(next) = (info.BaseAddress as usize).checked_add(info.RegionSize) else { break };
             at = next;
         }
-        let mut big: Vec<u64> = pieces.values().copied().filter(|n| *n >= 4 << 20).collect();
+        let of = |f: fn(&Piece) -> bool| pieces.values().filter(|p| f(p)).map(|p| p.size).sum::<u64>();
+        let (stacks, card_side) = (of(|p| p.stack), of(|p| p.card && !p.stack));
+        let rest = of(|_| true).saturating_sub(stacks + card_side + held);
+        let threads = pieces.values().filter(|p| p.stack).count();
+        let data = programs.values().sum::<u64>();
+        let mut most: Vec<(usize, u64)> = programs.into_iter().collect();
+        most.sort_unstable_by_key(|p| std::cmp::Reverse(p.1));
+        let most: Vec<String> = most.iter().take(5).map(|(base, size)| {
+            let mut path = [0u16; 512];
+            let n = GetMappedFileNameW(GetCurrentProcess(), *base as *const _, &mut path) as usize;
+            let path = String::from_utf16_lossy(&path[..n]);
+            format!("{} {:.1}", path.rsplit('\\').next().unwrap_or_default(), mb(*size))
+        }).collect();
+        let mut big: Vec<u64> = pieces.values().map(|p| p.size).filter(|n| *n >= 4 << 20).collect();
         big.sort_unstable_by(|a, b| b.cmp(a));
         let big: Vec<String> = big.iter().take(12).map(|n| format!("{:.0}", mb(*n))).collect();
         let mut card = vec![];
@@ -66,8 +107,30 @@ fn own() -> String {
                 }
             }
         }
-        format!("app: heaps {:.0} of {:.0}, pieces {}, graphics card {}", mb(used), mb(held), big.join("+"), if card.is_empty() { "none".into() } else { card.join(", ") })
+        format!("app: heaps {:.0} of {:.0}, stacks of {threads} threads {:.0}, for the card {:.0}, programs' data {:.0} ({}), rest {:.0}, pieces {}, graphics card {}",
+            mb(used), mb(held), mb(stacks), mb(card_side), mb(data), most.join(", "), mb(rest), big.join("+"), if card.is_empty() { "none".into() } else { card.join(", ") })
     }
+}
+
+/// While it's followed: what this process has just now, after a step of the start.
+/// Beside the step before it, that is what the step cost.
+pub fn step(what: &str) {
+    static ON: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var_os("WOKE_MEMORY").is_some());
+    if !*ON { return }
+    let mut m = PROCESS_MEMORY_COUNTERS_EX::default();
+    let (used, held) = heaps();
+    // SAFETY: the call fills a struct of ours whose size it knows.
+    unsafe {
+        let _ = GetProcessMemoryInfo(windows::Win32::System::Threading::GetCurrentProcess(), (&raw mut m).cast::<PROCESS_MEMORY_COUNTERS>(), size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32);
+    }
+    let mb = |n: u64| n as f64 / 1048576.;
+    #[cfg(feature = "heap")]
+    let ours = format!(", in Rust's hands {:.1}", mb(crate::heap::held() as u64));
+    #[cfg(not(feature = "heap"))]
+    let ours = "";
+    let line = format!("memory at {what}: {:.1} MB, heaps {:.1} of {:.1}{ours}", mb(m.PrivateUsage as u64), mb(used), mb(held));
+    crate::faults::note(&line);
+    println!("{line}");
 }
 
 /// Its line in the log every so many seconds, to see which tool takes what: `WOKE_MEMORY=5`.

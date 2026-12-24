@@ -1,7 +1,7 @@
 //! Stands in for the app in the tests of the starter and setup: opens no
 //! window, writes down what it was given, and does what `do.txt` in its data
 //! folder says: quit, fault, overflow, panic, thread, abort, c-abort, fail, update, back,
-//! restart-soon, begin, wait, helper, helper-panic.
+//! restart-soon, quit-soon, begin, wait, helper, helper-panic.
 use std::sync::Arc;
 use std::time::Duration;
 use woke_install::{fetch, guard, identity::Identity, update::{App, Updater}};
@@ -14,11 +14,17 @@ impl App for It {
     fn game_runs(&self) -> Option<bool> { Some(false) }
     fn in_use(&self) -> bool { false }
     fn unused_for(&self) -> Option<Duration> { Some(Duration::ZERO) }
-    fn restart(&self) { say("restarting"); guard::restart_after_quit(); std::process::exit(0) }
+    fn restart(&self) { say("restarting"); leave(); guard::restart_after_quit(); std::process::exit(0) }
 }
 fn say(line: &str) {
     use std::io::Write;
     if let Some(h) = guard::join() { let _ = std::fs::File::options().create(true).append(true).open(h.data.join("said.txt")).and_then(|mut f| f.write_all(format!("{} {line}\n", h.version).as_bytes())); }
+}
+/// Quits as the app does: what it still has open goes first, for as many seconds as `slow.txt` says.
+fn leave() {
+    guard::quitting();
+    let secs = guard::join().and_then(|h| std::fs::read_to_string(h.data.join("slow.txt")).ok()?.trim().parse().ok()).unwrap_or(0);
+    if secs > 0 { std::thread::sleep(Duration::from_secs(secs)); say("browsers gone") }
 }
 #[allow(unconditional_recursion)]
 fn deep(n: u64) -> u64 { let a = [n; 64]; std::hint::black_box(&a); deep(n + 1) + a[3] }
@@ -32,7 +38,7 @@ fn main() {
     guard::log("info [App] up");
     guard::game(true);
     say(&format!("up {} {args:?}", std::process::id()));
-    guard::on_ask(|a| { say(&format!("asked {a:?}")); if a == guard::Asked::Quit { std::process::exit(0) } });
+    guard::on_ask(|a| { say(&format!("asked {a:?}")); if a == guard::Asked::Quit { leave(); std::process::exit(0) } });
     // One line for each start; the last one stays.
     let file = here.data.join("do.txt");
     let text = std::fs::read_to_string(&file).unwrap_or_default();
@@ -54,8 +60,11 @@ fn main() {
             let u = updater();
             u.answer("rollback-start", &serde_json::Value::Null);
             while u.rollback_state()["phase"] != "ready" { std::thread::sleep(Duration::from_millis(50)) }
+            say("restarting");
+            leave();
             guard::restart_after_quit();
         }
+        "quit-soon" => { std::thread::sleep(Duration::from_secs(1)); say("quitting"); leave(); std::process::exit(0) }
         "restart-soon" => { std::thread::sleep(Duration::from_secs(4)); say("restarting"); guard::restart_after_quit(); }
         "begin" => { let u = updater(); u.begin(); wait() }
         "wait" => wait(),

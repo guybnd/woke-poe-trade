@@ -8,7 +8,7 @@ use crate::Version;
 use crate::layout::Root;
 use std::path::PathBuf;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicU32, AtomicU64, AtomicU8, Ordering::{Relaxed, Release}};
+use std::sync::atomic::{AtomicU32, AtomicU64, AtomicU8, Ordering::{Acquire, Relaxed, Release}};
 
 /// Set by the starter.
 pub const GUARD: &str = "WOKE_GUARD";
@@ -17,6 +17,10 @@ pub const VERSION: &str = "WOKE_VERSION";
 pub const APP_ID: &str = "WOKE_APP_ID";
 /// Set when this start follows a crash.
 pub const REOPENED: &str = "WOKE_REOPENED";
+/// How long the app may take to quit, asked to or by itself: what was changed is
+/// written (3 s), then its browsers get 4 s and are ended. Nobody ends it sooner,
+/// and nothing of it is touched before it is gone.
+pub const QUITS: std::time::Duration = std::time::Duration::from_secs(15);
 /// The one `crates/app` reads for its own folder.
 pub const KEPT: &str = "WOKE_NATIVE_KEPT";
 
@@ -92,7 +96,7 @@ impl Shared {
 #[derive(Clone, Debug)]
 pub struct Here { pub version: Version, pub root: Root, /** The player's own files. */ pub data: PathBuf, /** This start follows a crash. */ pub reopened: bool, /** False in another process of the app, such as the text reader's. */ pub main: bool }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Asked { /** The player opened the app again. */ Show, /** Setup or the uninstaller needs it closed: save and quit, within 10 seconds. */ Quit }
+pub enum Asked { /** The player opened the app again. */ Show, /** Setup or the uninstaller needs it closed: save and quit, within `QUITS`. */ Quit }
 
 static HERE: OnceLock<Option<Here>> = OnceLock::new();
 static SHARED: OnceLock<&'static Shared> = OnceLock::new();
@@ -162,6 +166,13 @@ pub fn restart_after_quit() -> bool {
     }
     true
 }
+/// The app has begun to quit. Opened again from here on, there is no window
+/// left to show: the starter opens it again once it is gone.
+pub fn quitting() { QUITTING.store(1, Release) }
+static QUITTING: AtomicU32 = AtomicU32::new(0);
+/// The player opened the app again. True: it was on its way out, and comes back.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn comes_back() -> bool { QUITTING.load(Acquire) == 1 && restart_after_quit() }
 /// `f` runs on a thread of its own.
 pub fn on_ask(f: impl Fn(Asked) + Send + 'static) {
     #[cfg(windows)]
