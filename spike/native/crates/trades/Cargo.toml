@@ -5,6 +5,8 @@ edition = "2024"
 publish = false
 
 [dependencies]
+woke-choices = { path = "../choices" }
+woke-settings = { path = "../settings" }
 woke-base = { path = "../base" }
 woke-core = { path = "../core" }
 woke-feature = { path = "../feature" }
@@ -14,5 +16,4 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
-woke-settings = { path = "../settings" }
 flate2 = "1"

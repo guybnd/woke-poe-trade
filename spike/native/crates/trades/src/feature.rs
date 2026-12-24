@@ -10,30 +10,25 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use woke_core::Game;
-use woke_feature::{Cx, Feature, Lane, Log, Played, Sound, Unsent};
+use woke_feature::{Cx, Feature, Lane, Line, Log, Played, Sound, Unsent};
+use woke_net::prices::book::PriceBook;
+use woke_net::prices::units::PriceUnit;
 
 pub const KIND: &str = "woke-trade";
 
-/// What the app has that `Cx` doesn't, for as long as it runs: a fault that makes the feature anew keeps it.
+/// What outlasts the feature: a fault makes it anew, and nothing is announced twice.
 pub struct Around {
-    pub prices: Box<dyn Prices>,
-    /// The time written on a line, in milliseconds.
-    pub written: fn(&str) -> Option<i64>,
     /// When the app started; the log has whole seconds.
-    pub since: i64,
+    since: i64,
     announced: Mutex<HashMap<String, i64>>,
 }
-/// poe.ninja's, for what is played now.
-pub trait Prices: Send + Sync {
-    fn chaos(&self, played: &Played, name: &str) -> Option<f64>;
-    fn divine(&self, played: &Played) -> Option<f64>;
-    /// "120 div", in the unit the player picked.
-    fn text(&self, played: &Played, chaos: f64) -> String;
-    /// When they were read.
-    fn at(&self, played: &Played) -> Option<i64>;
-}
 impl Around {
-    pub fn new(prices: Box<dyn Prices>, written: fn(&str) -> Option<i64>, now: i64) -> Arc<Around> { Arc::new(Around { prices, written, since: now.div_euclid(1000) * 1000, announced: Mutex::default() }) }
+    pub fn new(now: i64) -> Arc<Around> { Arc::new(Around { since: now.div_euclid(1000) * 1000, announced: Mutex::default() }) }
+}
+
+/// Any item is asked for by its name alone.
+fn worth(book: &PriceBook, name: &str) -> Option<f64> {
+    book.worth(name).or_else(|| ["DIVINATION_CARD", "GEM", "UNIQUE", "CAPTURED_BEAST"].iter().find_map(|ns| book.by_name(ns, name)).map(|r| r.chaos))
 }
 
 /// An offer with what is said next to it.
@@ -103,22 +98,21 @@ pub enum Do {
 }
 
 /// A line that waits for the files it's measured against.
-struct Held { text: Arc<str>, at: i64, live: bool }
+struct Held { line: Line, live: bool }
 /// The desk of a game, and how far its files were read.
 struct Table { desk: Desk, ready: bool, tries: u8, held: Vec<Held>, /** The log was read back meanwhile. */ back: bool, league: Arc<Vec<Sale>>, /** What `league` was made of. */ made_of: (Arc<Vec<Sale>>, String) }
 
-pub struct Trades { around: Arc<Around>, now: Game, tables: [Option<Table>; 2], played: Played }
+pub struct Trades { around: Arc<Around>, now: Game, tables: [Option<Table>; 2], prices: Arc<PriceBook>, unit: PriceUnit }
 
 const TRIES: u8 = 3;
 const AGAIN: Duration = Duration::from_secs(2);
 
 struct Here<'a, 'b> { cx: &'a mut Cx<Trades>, around: &'b Around, game: Game }
 fn game_of(p: &Played) -> Game { if p.poe2() { Game::Poe2 } else { Game::Poe1 } }
-fn name(g: Game) -> &'static str { if g == Game::Poe2 { "poe2" } else { "poe1" } }
+fn files_of(g: Game) -> woke_settings::Game { if g == Game::Poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 } }
 /// A file of this game's, whatever is played by the time it's written.
-fn save(cx: &mut Cx<Trades>, game: Game, op: &'static str, mut args: Value, failed: impl FnOnce(String, &mut Desk) + Send + 'static) {
-    args["game"] = name(game).into();
-    cx.ask_later(Lane::Files, op, args, move |said, f, cx| if let (Err(e), Some(t)) = (said, &mut f.tables[game as usize]) { failed(e, &mut t.desk); cx.changed() });
+fn save(cx: &mut Cx<Trades>, game: Game, op: &'static str, args: Value, failed: impl FnOnce(String, &mut Desk) + Send + 'static) {
+    cx.ask_later_in(files_of(game), Lane::Files, op, args, move |said, f, cx| if let (Err(e), Some(t)) = (said, &mut f.tables[game as usize]) { failed(e, &mut t.desk); cx.changed() });
 }
 impl Hands for Here<'_, '_> {
     fn now(&self) -> i64 { self.cx.now() }
@@ -133,9 +127,9 @@ impl Hands for Here<'_, '_> {
     }
     fn log_sale(&mut self, s: &Sale) { save(self.cx, self.game, "trades-add", json!({ "trade": s }), |e, d| d.trouble(format!("Couldn't save the trade: {e}"))) }
     fn unlog_sale(&mut self, s: &Sale) { save(self.cx, self.game, "trades-delete", json!({ "id": s.id, "league": s.league }), |e, d| d.trouble(format!("Couldn't remove the trade: {e}"))) }
-    fn ping(&mut self) { self.cx.sound(Sound::Whisper { volume: 1. }) }
-    fn price(&self, name: &str) -> Option<f64> { self.around.prices.chaos(self.cx.played(), name) }
-    fn divine(&self) -> Option<f64> { self.around.prices.divine(self.cx.played()) }
+    fn ping(&mut self) { self.cx.sound(Sound::Whisper) }
+    fn price(&self, name: &str) -> Option<f64> { worth(self.cx.prices(), name) }
+    fn divine(&self) -> Option<f64> { self.cx.prices().divine }
     fn announced(&mut self, line: &str) -> bool {
         let now = self.cx.now();
         let mut all = self.around.announced.lock().unwrap_or_else(|e| e.into_inner());
@@ -151,7 +145,7 @@ fn records<T: serde::de::DeserializeOwned>(text: &str) -> Result<Vec<T>, String>
 }
 
 impl Trades {
-    pub fn new(around: Arc<Around>, played: Played) -> Trades { Trades { around, now: game_of(&played), tables: [None, None], played } }
+    pub fn new(around: Arc<Around>) -> Trades { Trades { around, now: Game::Poe1, tables: [None, None], prices: Arc::default(), unit: PriceUnit::default() } }
     fn table(&self) -> Option<&Table> { self.tables[self.now as usize].as_ref() }
     /// Something the desk of the game you play does.
     fn at_desk(&mut self, cx: &mut Cx<Self>, f: impl FnOnce(&mut Desk, &mut Here)) {
@@ -161,8 +155,9 @@ impl Trades {
     }
     /// What is drawn, and when to look again.
     fn done(&mut self, cx: &mut Cx<Self>) {
-        self.played = cx.played().clone();
-        let league = self.played.league.to_string();
+        self.prices = cx.prices().clone();
+        self.unit = woke_choices::unit(&cx.settings(), cx.played().poe2());
+        let league = cx.played().league.to_string();
         let now = cx.now();
         for t in self.tables.iter_mut().flatten().filter(|t| t.desk.game == self.now) {
             if !Arc::ptr_eq(&t.made_of.0, &t.desk.sales) || t.made_of.1 != league {
@@ -186,9 +181,8 @@ impl Trades {
         let t = self.tables[game as usize].get_or_insert_with(|| Table { desk: Desk::new(game, set.clone()), ready: false, tries: 0, held: vec![], back: false, league: Arc::default(), made_of: (Arc::default(), String::new()) });
         t.desk.set = set;
         if t.ready { return }
-        let args = json!({ "game": name(game) });
         if !t.desk.sales_read { Self::read_sales(&mut t.desk, cx) }
-        let said = cx.ask("offer-history-list", &args).and_then(|s| records::<Offer>(&s));
+        let said = cx.ask("offer-history-list", &json!({})).and_then(|s| records::<Offer>(&s));
         let mut here = Here { cx, around: &self.around, game };
         t.tries += 1;
         match said {
@@ -199,12 +193,11 @@ impl Trades {
         }
         t.ready = true;
         let held = std::mem::take(&mut t.held);
-        let written = self.around.written;
-        if std::mem::take(&mut t.back) { t.desk.read_back(held.iter().filter(|l| !l.live).map(|l| (&*l.text, l.at)), &mut here) }
-        for l in held.iter().filter(|l| l.live) { t.desk.live(&l.text, l.at, written(&l.text).unwrap_or(l.at), &mut here) }
+        if std::mem::take(&mut t.back) { t.desk.read_back(held.iter().filter(|l| !l.live).map(|l| (&*l.line.text, l.line.at)), &mut here) }
+        for l in held.iter().filter(|l| l.live) { t.desk.live(&l.line.text, l.line.at, l.line.written.unwrap_or(l.line.at), &mut here) }
     }
     fn read_sales(desk: &mut Desk, cx: &mut Cx<Self>) {
-        match cx.ask("trades-list", &json!({ "game": name(desk.game) })).and_then(|s| records::<Sale>(&s)) { Ok(list) => desk.sales_loaded(list), Err(e) => desk.sales_error = Some(e) }
+        match cx.ask("trades-list", &json!({})).and_then(|s| records::<Sale>(&s)) { Ok(list) => desk.sales_loaded(list), Err(e) => desk.sales_error = Some(e) }
     }
 }
 
@@ -214,12 +207,12 @@ impl Feature for Trades {
     type Do = Do;
 
     fn state(&self) -> Shown {
-        let p = &self.around.prices;
-        let price = |n: &str| p.chaos(&self.played, n);
+        let price = |n: &str| worth(&self.prices, n);
+        let rates = self.prices.rates(self.unit);
         let Some(t) = self.table() else { return Shown { game: self.now, offers: vec![], older: vec![], front: None, expanded: None, afk: false, in_dock: false, count: 0, unseen: false, here: false, lines: vec![], note: None, sales: Arc::default(), sales_read: false, sales_error: None, divine: None, prices_at: None } };
         let d = &t.desk;
         let row = |o: &Offer| Row {
-            value: sales::chaos(o.price.as_ref(), &price).map(|c| p.text(&self.played, c)).filter(|v| *v != crate::read::price_label(o.price.as_ref(), d.game)),
+            value: sales::chaos(o.price.as_ref(), &price).map(|c| rates.price(c)).filter(|v| *v != crate::read::price_label(o.price.as_ref(), d.game)),
             delta: sales::delta(o, &price),
             unsent: d.unsent(&o.id).map(Into::into),
             offer: o.clone(),
@@ -240,20 +233,19 @@ impl Feature for Trades {
             sales: t.league.clone(),
             sales_read: d.sales_read,
             sales_error: d.sales_error.clone(),
-            divine: p.divine(&self.played),
-            prices_at: p.at(&self.played),
+            divine: self.prices.divine,
+            prices_at: self.prices.updated_at.map(|t| t as i64),
         }
     }
     fn start(&mut self, cx: &mut Cx<Self>) { self.now = game_of(cx.played()); self.read(cx); self.done(cx) }
     fn back_to(&self, cx: &Cx<Self>) -> Option<i64> { Some(cx.now() - crate::book::REPLAY) }
     fn log(&mut self, log: Log<'_>, cx: &mut Cx<Self>) {
-        let written = self.around.written;
-        if let Some(t) = &mut self.tables[self.now as usize] && !t.ready { t.back |= !log.live(); t.held.extend(log.lines().iter().map(|l| Held { text: l.text.clone(), at: l.at, live: log.live() })); return }
+        if let Some(t) = &mut self.tables[self.now as usize] && !t.ready { t.back |= !log.live(); t.held.extend(log.lines().iter().map(|l| Held { line: l.clone(), live: log.live() })); return }
         // Nearly every line is about nothing here: nothing is drawn anew for those.
         if log.live() && !log.lines().iter().any(|l| crate::read::line(&l.text, self.now).is_some()) { return }
         self.at_desk(cx, |d, h| match log {
             Log::Back { lines, .. } => d.read_back(lines.iter().map(|l| (&*l.text, l.at)), h),
-            Log::Live(lines) => for l in lines { d.live(&l.text, l.at, written(&l.text).unwrap_or(l.at), h) },
+            Log::Live(lines) => for l in lines { d.live(&l.text, l.at, l.written.unwrap_or(l.at), h) },
         });
     }
     fn played(&mut self, _was: &Played, cx: &mut Cx<Self>) {
@@ -270,7 +262,7 @@ impl Feature for Trades {
     fn sent(&mut self, id: u32, how: Result<(), Unsent>, cx: &mut Cx<Self>) {
         if let Err(why) = how { self.at_desk(cx, |d, h| d.dropped(id, why == Unsent::Busy, h)) }
     }
-    fn told(&mut self, topic: &str, _: &Value, cx: &mut Cx<Self>) { if topic == "prices" { self.done(cx) } }
+    fn prices(&mut self, cx: &mut Cx<Self>) { self.done(cx) }
     fn tick(&mut self, cx: &mut Cx<Self>) {
         if self.table().is_some_and(|t| !t.ready) { self.read(cx) }
         self.at_desk(cx, |d, h| d.tick(h));

@@ -8,7 +8,8 @@ use woke_feature::log::Opened;
 use woke_feature::*;
 use woke_settings::{Game, Settings};
 use woke_trades::book::{Reply, Step, StepState};
-use woke_trades::feature::{Around, Do, KIND, Prices, Shown, Trades};
+use woke_net::prices::book::PriceBook;
+use woke_trades::feature::{Around, Do, KIND, Shown, Trades};
 
 type Lines = Vec<(String, Option<i64>)>;
 #[derive(Default)]
@@ -16,9 +17,9 @@ struct Fake { settings: Mutex<Arc<Value>>, asked: Mutex<Vec<(String, Value)>>, o
 impl App for Fake {
     fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
-    fn ask(&self, op: &str, args: &Value) -> Asked {
+    fn ask(&self, game: Option<Game>, op: &str, args: &Value) -> Asked {
         if self.locked.load(SeqCst) { return Err("held by another program".into()) }
-        let g = match args["game"].as_str() { Some("poe1") => 0, Some("poe2") => 1, _ => panic!("{op} without its game") };
+        let g = two(game.expect("a game's file"));
         self.asked.lock().unwrap().push((op.into(), args.clone()));
         let (mut offers, mut trades) = (self.offers.lock().unwrap(), self.trades.lock().unwrap());
         Ok(match op {
@@ -39,16 +40,15 @@ impl App for Fake {
     fn search_stash(&self, _: &str) {}
     fn sound(&self, _: Sound) { self.sounds.fetch_add(1, SeqCst); }
     fn open(&self, _: &str, _: Value) {}
+    fn link(&self, _: &str) {}
     fn alert(&self, _: &str, _: &str) {}
     fn tell_page(&self, _: &str, _: Value) {}
     fn log(&self, line: &str) { if line.contains("a fault") { self.faults.fetch_add(1, SeqCst); } }
 }
-struct Ninja;
-impl Prices for Ninja {
-    fn chaos(&self, p: &Played, name: &str) -> Option<f64> { match name { "Divine Orb" => Some(if p.poe2() { 300. } else { 200. }), "Chaos Orb" => Some(1.), "Exalted Orb" => Some(10.), _ => None } }
-    fn divine(&self, p: &Played) -> Option<f64> { self.chaos(p, "Divine Orb") }
-    fn text(&self, _: &Played, chaos: f64) -> String { format!("{chaos} c") }
-    fn at(&self, _: &Played) -> Option<i64> { Some(1) }
+fn book(g: Game) -> Arc<PriceBook> {
+    let divine = if g == Game::Poe2 { 300 } else { 200 };
+    let text = json!([{ "type": "Currency", "lines": [{ "name": "Divine Orb", "chaos": divine }, { "name": "Exalted Orb", "chaos": 10 }] }]).to_string();
+    Arc::new(PriceBook::read(text, "Mirage", g == Game::Poe2, 1.).unwrap())
 }
 /// The tests' lines have their milliseconds second.
 fn written(l: &str) -> Option<i64> { l.split(' ').nth(2)?.parse().ok() }
@@ -64,17 +64,19 @@ fn run(game: Game, app: Arc<Fake>) -> Run {
     let played = Played::new(game, "Mirage");
     *app.settings.lock().unwrap() = Arc::new(json!({ "widgets": [{ "wmId": 3, "wmType": KIND }] }));
     let all = Features::new(app.clone(), played.clone());
-    let around = Around::new(Box::new(Ninja), written, now());
-    let h = all.add(move || Trades::new(around.clone(), played.clone()));
+    let around = Around::new(now());
+    let h = all.add(move || Trades::new(around.clone()));
     let mut r = Run { app, all, h, at: [0; 2], game };
-    r.all.settings(&settings(game, true));
+    let s = settings(game, true);
+    r.all.settings(&|k| s.widget_on(k));
+    r.all.prices(book(game));
     r.open();
     r
 }
 fn now() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64 }
 fn two(g: Game) -> usize { (g == Game::Poe2) as usize }
 fn line(at: i64, text: &str) -> String { format!("2026/11/04 21:40:00 {at} cff94598 [INFO Client 21088] {text}") }
-fn wants(g: Game, who: &str) -> String { format!("@From {who}: Hi, I would like to buy your {} in Standard (stash tab \"Sale\"; position: left 3, top 5)", if g == Game::Poe2 { "Tabula Rasa Garment listed for 5 exalted" } else { "Tabula Rasa Simple Robe listed for 1 divine" }) }
+fn wants(g: Game, who: &str) -> String { format!("@From {who}: Hi, I would like to buy your {} in Standard (stash tab \"Sale\"; position: left 3, top 5)", if g == Game::Poe2 { "Tabula Rasa Garment listed for 60 exalted" } else { "Tabula Rasa Simple Robe listed for 300 chaos" }) }
 impl Run {
     fn open(&mut self) {
         let i = two(self.game);
@@ -85,7 +87,7 @@ impl Run {
         let (i, l) = (two(self.game), line(now(), text));
         self.app.logs.lock().unwrap()[i].push((l.clone(), Some(now())));
         self.at[i] += 10;
-        self.all.log_lines(&[l], self.at[i]);
+        self.all.log_lines(["one", "two"][i], &[l], written, self.at[i]);
     }
     fn switch(&mut self, g: Game) { self.game = g; self.all.played(Played::new(g, "Mirage")); self.open() }
     fn until(&self, what: &str, f: impl Fn(&Shown) -> bool) -> Arc<Shown> {
@@ -107,7 +109,7 @@ fn a_whisper_is_kept_answered_and_logged_with_no_window() {
         r.write(&wants(g, "Kaltenhalt"));
         let s = r.until("it came", |s| s.count == 1);
         assert!(s.in_dock && s.lines.len() == 1 && s.front.is_some());
-        assert_eq!(s.offers[0].value.as_deref(), Some(if g == Game::Poe2 { "50 c" } else { "200 c" }));
+        assert_eq!(s.offers[0].value.as_deref(), Some(if g == Game::Poe2 { "2 div" } else { "1.5 div" }));
         assert_eq!(r.app.sounds.load(SeqCst), 1);
         assert!(r.all.key("woke-trade:3:step"));
         let s = r.until("invited", |s| s.offers[0].offer.step == 1);
