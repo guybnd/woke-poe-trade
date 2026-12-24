@@ -185,7 +185,7 @@ impl Editor {
             (Some(e), _) => e.to_string(),
             (None, 0) if f.rejected => "The game would reject this filter as it is. See History for the rule to fix.".into(),
             (None, 0) if f.game_failed() => return Some(bar("The game couldn't load your filter last time it tried. In Options › Game, press Reload next to Item Filter, then reload it here. Still failing? Save again; the syntax check will name the rule if one is broken.".into())),
-            (None, 0) if f.leaves_yours() => return Some(bar("The filter in your game stays as it is until you press Save.".into())),
+            (None, 0) if let Some(why) = f.says_it_waits() => return Some(bar(why)),
             (None, 0) => {
                 let filter = self.p.filter.clone();
                 let text = format!("Your changes won't show in game: it's using \"{}\", not your saved copy \"{}\".", f.wrong_in_game()?, new_file::listed_as(&f.file()));
