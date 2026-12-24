@@ -1,0 +1,13 @@
+file:///C:/GitHub/woke/scratch/native-test/firsttool.mjs:16
+await a.act(`click ${Math.round(it[1][0] + it[1][2] / 2)} ${Math.round(it[1][1] + it[1][3] / 2)}`); await sleep(5000)
+                                  ^
+
+TypeError: Cannot read properties of undefined (reading '1')
+    at file:///C:/GitHub/woke/scratch/native-test/firsttool.mjs:16:35
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v22.24.0
+
+thread 'main' (23220) panicked at /rustc/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/std\src\io\stdio.rs:1209:9:
+failed printing to stdout: The pipe is being closed. (os error 232)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
