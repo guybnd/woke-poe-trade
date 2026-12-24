@@ -6,7 +6,7 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { after, describe, test as one } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { badMoment, mayStart, real } from './safe.mjs'
+import { badFolder, badMoment, changed, look, mayStart, real } from './safe.mjs'
 import { AREAS } from './run.mjs'
 import { cross, grown } from './png.mjs'
 
@@ -126,13 +126,56 @@ test('a guard that lets a start through ends the run there', { timeout: 60000 },
     assert.deepEqual(alive(root), [])
   }
 })
-test('a build without the guard: said, without a start', async () => {
-  const root = pc(), app = path.join(root, 'bin/woke-app')
+test('a build without the guard: nothing is started, and it says so', async () => {
+  const root = pc(), app = path.join(root, 'bin/woke-app'), mark = path.join(root, 'it-ran')
   fs.unlinkSync(app)
-  fs.writeFileSync(app, "#!/usr/bin/env node\nconsole.log('ready'); setInterval(() => {}, 1000)", { mode: 0o755 })
-  await play(root, ['--only', 'item-keys', '--game', '1'])
-  const r = results(root)
-  assert.deepEqual([of(r, 'guard-stops', 1).result, of(r, 'guard-stops', 1).why, of(r, 'item-keys', 1).result], ['NOT REACHED', 'no guard in this build', 'PASS'])
+  fs.writeFileSync(app, `#!/usr/bin/env node\nrequire('node:fs').writeFileSync(${JSON.stringify(mark)}, ''); console.log('ready'); setInterval(() => {}, 1000)`, { mode: 0o755 })
+  for (const args of [[], ['--only', 'item-keys']]) {
+    const { code, said } = await play(root, args)
+    assert.equal(code, 2)
+    assert.match(said, /Not started: this build has no guard, so nothing was started/)
+  }
+  assert.ok(!fs.existsSync(mark))
+})
+test('no other part without a PASS of guard-stops in the same run, for the same program', { timeout: 60000 }, async () => {
+  const { play: run } = await import('./runner.mjs')
+  const root = pc(), ran = []
+  const part = (id, f) => ({ name: id, games: [1], open: async () => ({ log: [], close: async () => null, picture: async () => false }), parts: [{ id, proves: {}, run: f }] })
+  const other = part('other', async (s, f) => { ran.push('other'); f.check('a', true); return true })
+  for (const [name, f, why] of [
+    ['fails', async (s, f) => { f.check('a', false); return true }, /guard-stops didn't pass: a/], ['proves nothing', async (s, f) => { f.check('a', true); f.unproven('only half'); return true }, /only half/],
+    ['checks nothing', async () => true, /without checking/], ['throws', async () => { throw new Error('no') }, /didn't pass: no/], ['is not there', null, /wasn't played/], ['comes after', async (s, f) => { f.check('a', true); return true }, /wasn't played/]
+  ]) {
+    const first = f && part('guard-stops', f), areas = name === 'comes after' ? [other, first] : [first, other].filter(Boolean)
+    const out = await run({ areas, games: [1], first: { id: 'guard-stops', passed: () => ran.push('passed') }, wanted: () => true, dir: path.join(root, name), ctx: {}, say: () => {} })
+    assert.match(out.run.stopped, why, name)
+    assert.equal(out.results.find(r => r.id === 'other').result, 'NOT REACHED')
+  }
+  assert.deepEqual(ran, [])
+  // Built again after the guard was tried: that PASS says nothing of the new one.
+  const again = pc(), app = path.join(again, 'bin/woke-app'), old = fs.readFileSync(app, 'utf8')
+  fs.unlinkSync(app); fs.writeFileSync(app, old, { mode: 0o755 })
+  const p = begin(again, ['--only', 'item-keys', '--game', '1'], { FAKE_GROWS: app })
+  const { code, said } = await p.done
+  assert.equal(code, 1)
+  assert.match(said, /THE RUN FAILED: the app was built again during the run/)
+  assert.deepEqual(starts(again), [])
+})
+test('every folder it is told of is compared, one that comes too', () => {
+  const root = pc(), docs = path.join(root, 'docs'), at = (...p) => path.join(docs, ...p)
+  fs.mkdirSync(at('Other'), { recursive: true })
+  const folders = { building: { dir: docs, only: /^path ?of ?building/i }, own: path.join(root, 'own') }
+  const before = look(folders)
+  assert.deepEqual(changed(before, look(folders)), [])
+  fs.writeFileSync(at('Other/new.txt'), 'of another program')
+  assert.deepEqual(changed(before, look(folders)), [])
+  fs.mkdirSync(at('Path of Building (PoE2)')); fs.mkdirSync(path.join(root, 'own'))
+  assert.deepEqual(changed(before, look(folders)), ['new: building/Path of Building (PoE2)', 'new: own'], 'also empty')
+  const there = look(folders)
+  fs.mkdirSync(at('Path of Building (PoE2)/Builds')); fs.writeFileSync(at('Path of Building (PoE2)/Builds/a.xml'), 'a')
+  assert.equal(changed(there, look(folders)).length, 2)
+  assert.match(badFolder(at('Path of Building (PoE2)/test'), folders), /building/)
+  assert.equal(badFolder(at('Other/test'), folders), null)
 })
 test('stopped half way, by Ctrl+C or killed: what was done is there, and nothing runs on', { timeout: 60000 }, async () => {
   for (const how of ['SIGINT', 'SIGKILL']) {

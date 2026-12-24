@@ -41,6 +41,8 @@ static TEXTS: OnceLock<Texts> = OnceLock::new();
 
 /// Reads the gems' files, off the window's thread.
 pub(crate) fn read(poe2: bool) {
+    // Read now they'd be kept as empty.
+    if super::data_root().is_none() { return }
     if poe2 { gem::texts(); return }
     TEXTS.get_or_init(|| Texts {
         gems: data_file("tips/gems.json").and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default(),
