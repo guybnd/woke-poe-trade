@@ -10,7 +10,7 @@ lines = (Path(__file__).parent.parent / "GAPS.md").read_text().splitlines()
 start = next(i for i, l in enumerate(lines) if l.startswith("| Feature |"))
 names = [c.strip() for c in lines[start].strip("|").split("|")]
 rows = [dict(zip(names, (c.strip() for c in l[1:-1].split("|")), strict=True)) for l in lines[start + 2:] if l.startswith("|")]
-assert len(rows) == 119, len(rows)
+assert len(rows) == 129, len(rows)
 assert all(r["State"] in STATES and r["Area"] in AREAS for r in rows)
 
 def line(some):
