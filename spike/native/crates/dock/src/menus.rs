@@ -16,7 +16,7 @@ impl Dock {
     pub(super) fn popup_layer(&mut self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (popup, at) = self.popup?;
         let (r, flat, size) = (self.rail.get(), self.settings.borrow().dock_flat(), self.popup_size.get());
-        let want = px(match popup { Popup::Launcher => LAUNCHER, Popup::Layout => LAYOUT * gpui::text_scale().max(1.), Popup::Menu(_) => MENU });
+        let want = px(match popup { Popup::Launcher => LAUNCHER, Popup::Layout => LAYOUT * gpui::text_scale().max(1.), Popup::Menu(_) => MENU * gpui::text_scale().max(1.) });
         let mut width = want.min(screen.width - px(8.));
         // Its top going down, and its foot going up when there's more room there.
         let (x, y, above) = match popup {
@@ -125,12 +125,15 @@ impl Dock {
         // Only what was picked: the page may still have to say its own of the other.
         let was = self.looks_now();
         self.looks = Some(to);
-        if was.poe2 != to.poe2 { cx.emit(DockEvent::Page(json!({ "id": "rail", "do": "art", "arg": if to.poe2 { "poe2" } else { "poe1" } }))) }
+        if was.poe2 != to.poe2 {
+            look::set_art(self.settings.borrow().poe2(), if to.poe2 { Set::Poe2 } else { Set::Poe1 }, cx);
+            cx.emit(DockEvent::Page(json!({ "id": "rail", "do": "art", "arg": if to.poe2 { "poe2" } else { "poe1" } })));
+        }
         if was.size != to.size { cx.emit(DockEvent::Page(json!({ "id": "rail", "do": "ui-size", "arg": to.size.to_string() }))) }
         cx.notify();
     }
-    /// Until the page has said: each game starts on its own art.
-    fn looks_now(&self) -> Looks { self.looks.unwrap_or(Looks { poe2: self.settings.borrow().poe2(), size: 100 }) }
+    /// Until the page has said: the art kept for this game.
+    fn looks_now(&self) -> Looks { self.looks.unwrap_or_else(|| Looks { poe2: look::art(self.settings.borrow().poe2()) == Set::Poe2, size: 100 }) }
     fn layout_menu(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let (flat, size) = { let s = self.settings.borrow(); (s.dock_flat(), s.dock_size()) };
         let head = |t: &'static str| div().flex().items_center().gap(px(6.)).px(px(8.)).pt(px(5.)).pb(px(3.)).text_size(SM).text_color(DIM).child(t);

@@ -97,7 +97,7 @@ impl Levelling {
         let line = || div().flex().items_center().gap(px(8.));
         let axis = line().child(div().flex_none().w(px(190.))).child(div().flex().flex_1().num(XS).text_color(DIM).children((1..=11).map(|n| div().flex().flex_1().justify_center().child(if n == 11 { "Maps".to_string() } else { n.to_string() }))));
         let rows = TIMELINE.iter().map(|(name, art, look, sound, says, segs)| {
-            let bar = div().id("bar").relative().flex_1().h(px(18.)).bg(ca(0, 0.35)).border_1().border_color(LINE).rounded(px(2.)).children(segs.iter().enumerate().map(|(i, (from, to, l, own))| {
+            let bar = div().id("bar").relative().flex_1().h(woke_ui::look::tall(18.)).bg(ca(0, 0.35)).border_1().border_color(LINE).rounded(px(2.)).children(segs.iter().enumerate().map(|(i, (from, to, l, own))| {
                 let (bg, ink) = match l { Big => (0xf0a848, 0x120e0a), Decent => (0xddd3bf, 0x120e0a), Normal => (0x9d9586, 0x120e0a), Small => (0x4c463e, 0xd8cfc0), Green => (0x3f9a35, 0x120e0a) };
                 div().absolute().top_0().bottom_0().left(relative((from - 1) as f32 * COL)).w(relative((to + 1 - from) as f32 * COL)).flex().items_center().justify_center().overflow_hidden().num(XS).semibold().bg(c(bg)).text_color(c(ink)).when(i > 0, |d| d.border_l_1().border_color(ca(0, 0.6)))
                     .child(format!("{}{}", own.unwrap_or(look), if *sound && i == 0 { " ♪" } else { "" }))
@@ -110,7 +110,7 @@ impl Levelling {
     // ---- your build ----
 
     fn tile(&self, key: &str, art: &str, words: &'static str, title: SharedString, lit: bool, act: On<()>, cx: &App) -> AnyElement {
-        div().id(SharedString::from(key.to_string())).flex().flex_col().items_center().gap(px(3.)).min_w(px(62.)).max_w(px(126.)).px(px(4.)).pt(px(5.)).pb(px(3.)).label(MD).line_height(relative(1.1)).text_center().border_1().rounded(px(2.)).cursor_pointer()
+        div().id(SharedString::from(key.to_string())).flex().flex_col().items_center().gap(px(3.)).min_w(px(62.)).max_w(woke_ui::look::wide(126.)).px(px(4.)).pt(px(5.)).pb(px(3.)).label(MD).line_height(relative(1.1)).text_center().border_1().rounded(px(2.)).cursor_pointer()
             .text_color(if lit { GOLD_HI } else { DIM }).border_color(if lit { FRAME_HI } else { CHIP_LINE }).bg(if lit { CHIP_ON } else { CHIP_GROUND }).hover(|s| s.text_color(GOLD_HI).border_color(FRAME_HI))
             .child(div().when(!lit, |d| d.opacity(0.5)).child(picture(self.p.filter.read(cx), art, 40.))).child(words).tooltip(tip(title)).on_click(move |_, w, cx| act((), w, cx)).into_any_element()
     }
@@ -127,7 +127,7 @@ impl Levelling {
         let now = TYPES.iter().find(|x| x.0 == w.archetype);
         let (spot, popups, p) = (Spot::default(), self.p.popups.clone(), self.p.clone());
         let (at, of) = (spot.clone(), w.archetype);
-        let kind = div().id("build-type").relative().flex().items_center().gap(px(6.)).h(px(22.)).px(px(7.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).label(SM).text_color(GOLD).cursor_pointer().hover(|s| s.border_color(FRAME_HI)).tooltip(tip("Build type"))
+        let kind = div().id("build-type").relative().flex().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(7.)).border_1().border_color(CHIP_LINE).bg(CHIP_GROUND).rounded(px(2.)).label(SM).text_color(GOLD).cursor_pointer().hover(|s| s.border_color(FRAME_HI)).tooltip(tip("Build type"))
             .child(spot.mark()).children(now.map(|x| art(x.2))).child(now.map_or("Build type", |x| x.1)).child(icon('\u{f0d7}', XS).opacity(0.6))
             .on_click(move |_, _, cx| {
                 let (inner, p) = (popups.clone(), p.clone());
@@ -241,7 +241,7 @@ impl Render for Levelling {
         let small = |t: String| div().flex_none().num(XS).text_color(DIM).child(t);
         let seg = gates.iter().enumerate().map(|(i, (v, words, _))| {
             let (p, v, lit) = (self.p.clone(), *v, *v == gate);
-            div().id(*words).flex().items_center().h(px(22.)).px(px(10.)).label(SM).cursor_pointer().text_color(if lit { GOLD_HI } else { DIM }).when(i > 0, |d| d.border_l_1().border_color(CHIP_LINE)).when(lit, |d| d.bg(CHIP_ON)).hover(|s| s.text_color(GOLD_HI)).child(*words)
+            div().id(*words).flex().items_center().h(woke_ui::look::tall(22.)).px(px(10.)).label(SM).cursor_pointer().text_color(if lit { GOLD_HI } else { DIM }).when(i > 0, |d| d.border_l_1().border_color(CHIP_LINE)).when(lit, |d| d.bg(CHIP_ON)).hover(|s| s.text_color(GOLD_HI)).child(*words)
                 .on_click(move |_, _, cx| if !lit { put(&p, cx, |_, x| lv::set_switch(x, "lvgate", Some(v.into()))) })
         }).collect::<Vec<_>>();
         let currency = self.currency(cx);

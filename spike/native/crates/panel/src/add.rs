@@ -10,6 +10,7 @@ use woke_price::add::{self, GROUP_TYPES, Gear, Hit, KINDS, SHOWN};
 use woke_price::look::kind::Kind;
 use woke_price::*;
 use woke_ui::text_input::{Field, FieldEvent, well};
+use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, tip};
 
@@ -170,7 +171,7 @@ impl Panel {
 
     fn add_box(&mut self, id: AddBox, hint: &'static str, width: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let field = self.number_box(NumberBox::Add(id), hint, window, cx);
-        well(field.read(cx).is_focused(window)).flex_none().w(px(width)).h(px(24.)).child(field).into_any_element()
+        well(field.read(cx).is_focused(window)).flex_none().w(px(width)).h(look::tall(24.)).child(field).into_any_element()
     }
 
     /// With the lone first group still an empty And there is nothing to show.
@@ -209,7 +210,7 @@ impl Panel {
         let blank = field.read(cx).text().is_empty();
         let open = !field.read(cx).text().trim().is_empty() && field.read(cx).is_focused(window);
         let (kind, sel, counts, hits) = (l.kind(), l.sel, l.counts, if open { l.hits.clone() } else { vec![] });
-        let bar = div().flex().items_center().gap(px(6.)).mt(px(2.)).px(px(6.)).h(px(28.)).border_t_1().border_dashed().border_color(LINE).label(LG)
+        let bar = div().flex().items_center().gap(px(6.)).mt(px(2.)).px(px(6.)).h(look::tall(28.)).border_t_1().border_dashed().border_color(LINE).label(LG)
             .when(open, |d| d.bg(ca(0, 0.45)).border_1().border_color(GOLD_FADE))
             .child(icon('\u{2b}', px(10.)).w(px(20.)).text_color(DIM)).child(div().flex_1().min_w_0().h_full().pr(px(20.)).when(blank, |d| d.italic()).child(field));
         let mut out = div().id(("add", group as usize)).flex().flex_col()

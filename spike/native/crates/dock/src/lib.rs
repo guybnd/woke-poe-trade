@@ -276,7 +276,7 @@ impl Dock {
         cx.emit(DockEvent::Changed);
         cx.notify();
     }
-    fn set(&self) -> Set { if self.settings.borrow().poe2() { Set::Poe2 } else { Set::Poe1 } }
+    fn set(&self) -> Set { woke_ui::look::art(self.settings.borrow().poe2()) }
 
     fn open_popup(&mut self, popup: Popup, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         (self.popup, self.tip, self.renaming, self.lit, self.lit_news) = (Some((popup, at)), None, false, None, None);
@@ -508,7 +508,7 @@ impl Dock {
         let on = matches!(self.popup, Some((Popup::Launcher, _)));
         let news = self.news_count();
         let tools = self.slot("all-tools", on, z).when(!on, |d| d.text_color(c(0xe3c48d))).child(icon('\u{f00a}', px(13. * z)).relative())
-            .when(news > 0, |d| d.child(div().absolute().right(px(-1. * z)).top(px(-2. * z)).min_w(px(15. * z)).h(px(15. * z)).px(px(3. * z)).flex().justify_center().rounded(px(8.)).bg(GOLD).border_1().border_color(c(0)).shadow(vec![shadow(0., 0., 0., 1., FRAME_HI, false)])
+            .when(news > 0, |d| d.child(div().absolute().right(px(-1. * z)).top(px(-2. * z)).min_w(px(15. * z)).h(woke_ui::look::tall(15. * z)).px(px(3. * z)).flex().justify_center().rounded(px(8.)).bg(GOLD).border_1().border_color(c(0)).shadow(vec![shadow(0., 0., 0., 1., FRAME_HI, false)])
                 .num(XS * z).bold().line_height(px(13. * z)).text_color(c(0x1a1408)).child(news.to_string())))
             .on_click(cx.listener(|this, _, w, cx| this.open_popup(Popup::Launcher, Point::default(), w, cx)));
         let tools = self.marked(tools, "All tools");

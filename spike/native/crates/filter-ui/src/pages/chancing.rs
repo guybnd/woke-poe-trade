@@ -88,7 +88,7 @@ impl Render for Page {
         div().id("chancing").flex().flex_col().size_full().overflow_y_scroll().gap(px(6.)).px(px(12.)).py(px(10.))
             .child(div().flex().flex_none().flex_wrap().items_center().gap(px(8.)).mb(px(4.))
                 .child(toggle("on", c.on, "Show bases worth chancing: uniques on them average", set_on))
-                .child(div().flex().items_center().gap(px(5.)).w(px(88.)).h(px(24.)).px(px(7.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).num(SM).child(div().flex_1().child(field)).child(div().text_color(FAINT).child("div")))
+                .child(div().flex().items_center().gap(px(5.)).w(px(88.)).h(woke_ui::look::tall(24.)).px(px(7.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).num(SM).child(div().flex_1().child(field)).child(div().text_color(FAINT).child("div")))
                 .child(info("info", INFO)))
             .when(c.on, |d| d.child(div().num(XS).text_color(FAINT).child(words)).child(div().flex().flex_col().flex_none().gap(px(2.)).children(above)))
             .when(under > 0, |d| d

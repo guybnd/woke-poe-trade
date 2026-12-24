@@ -24,6 +24,24 @@ fn flat(s: &mut Settings) { placed(s); s.set_dock_flat(true); s.set_dock_size("m
 fn right(s: &mut Settings) { placed(s); s.set_dock_place(96.5, 20.) }
 fn menu(s: &Settings) -> Popup { Popup::Menu(s.widget("woke-map-mods")["wmId"].as_i64().unwrap()) }
 
+/// Windows: a hidden window, as the app draws it.
+#[cfg(not(target_os = "linux"))]
+fn run(go: impl FnOnce(&mut App) + 'static) { gpui_platform::application().run(go) }
+/// Linux: no display needed. Drawn by Vulkan (Mesa's software one will do).
+#[cfg(target_os = "linux")]
+fn run(go: impl FnOnce(&mut App) + 'static) {
+    let text = std::sync::Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
+    let mut cx = HeadlessAppContext::with_platform(text, std::sync::Arc::new(()), gpui_platform::current_headless_renderer);
+    cx.allow_parking();
+    cx.update(go);
+    loop {
+        cx.run_until_parked();
+        // Threads that ask for prices and pictures don't follow this clock.
+        std::thread::sleep(Duration::from_millis(10));
+        cx.advance_clock(Duration::from_millis(10));
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let (out, only) = (PathBuf::from(&args[1]), args.get(2).cloned().unwrap_or_default());
@@ -41,8 +59,9 @@ fn main() {
         add(["layout-poe1", "layout-poe2"], placed, Some(|_| Popup::Layout));
         add(["menu-poe1", "menu-poe2"], placed, Some(menu));
     }
-    gpui_platform::application().run(move |cx| {
+    run(move |cx| {
         woke_ui::init(assets.as_ref(), cx);
+        woke_ui::look::set(woke_ui::look::Look::from_env(), cx);
         let full = size(px(1600.), px(900.));
         let opening = cx.open_window(WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), full))),

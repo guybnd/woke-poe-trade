@@ -10,25 +10,16 @@ window is drawn anew.
 | UI size, Panel size, Price check window size | `look::window(zoom, view)`: the view is drawn that many times as big and never knows |
 | Text size | every text, by the drawing library. Boxes with a height of their own use `look::tall(24.)` |
 | Panel opacity, solid under the mouse | the grounds named in `SURFACES`. The stone art stays, as today |
+| Window art, for each game | `look::art(poe2)`; a pick in the price check or the dock shows at once and is told to the page |
 | Row density | `look::row_height()` |
 | Dock colours | `look::frame(zoom, view)`: the dock's colours are changed for the player's as it's drawn |
 | Darken the game | `look::backdrop` |
 
 Loot filter labels are the game's: `as_in_game` keeps "Text size" off them.
 
-## Still to change in crates/panel and crates/dock
+## In new code
 
-Without these a line of text can be cut at a big "Text size", and "Row density"
-does nothing in the menus. Line heights grow by themselves. `use woke_ui::look;`
-
-- `panel/src/header.rs`: the three `.h(px(24.))` of the item's name row: `look::tall(24.)`. Search and Search bulk: `.h(px(26.))`: `look::tall(26.)`.
-- `panel/src/row.rs`: the min and max boxes `.h(px(24.))`: `look::tall(24.)`, their `.w(px(48.))`: `look::tall(48.)`; "fractured" `.h(px(20.))`: `look::tall(20.)`.
-- `panel/src/add.rs`: `.h(px(24.))` of the box, `.h(px(28.))` of the bar: `look::tall`.
-- `panel/src/list.rs`: `.h(px(22.))`, `.h(px(24.))`: `look::tall`. `filter_chip.rs`: the pill's `.h(px(18.))`: `look::tall(18.)`.
-- `dock/src/menus.rs:15`: `Popup::Layout => LAYOUT * gpui::text_scale().max(1.)`,
-  or "Reset toolbar position and size" is cut.
-- Menu rows, `.h(px(28.))`: `look::row_height()` in `panel/src/menu.rs`, `panel/src/filter_chip.rs` ("Go to rule") and `dock/src/menus.rs`.
-
-The art of the other game (`woke.uiArt`, `woke.uiArt.poe2`) isn't carried over:
-the price check has its own picker, kept in `<game>/look`, and the dock always
-wears its game's.
+- A box with a height of its own and text in it: `look::tall(24.)` in place of `px(24.)`, or big text is cut. The same for the width of a number box. Line heights grow by themselves.
+- A menu's row: `look::row_height()`.
+- The game's stone and frames: `look::art(poe2)`, never the game's own by hand.
+- To see it: `LOOK_SET="woke.textScale=150 woke.uiSize=160 woke.density=compact" ./look.sh pic out.png price poe2`.

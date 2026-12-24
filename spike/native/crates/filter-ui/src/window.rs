@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use woke_loot::cats::Kind;
 use woke_loot::history::Part;
-use woke_ui::art::{self, Set};
+use woke_ui::art;
 use woke_ui::text_input::{Field, FieldEvent};
 use crate::look::*;
 use woke_ui::widgets::{button, picture, shaded, tip};
@@ -176,7 +176,7 @@ impl Render for Editor {
         tour::frame(cx);
         let (tab, loot, behind) = { let n = self.p.nav.read(cx); (n.tab, n.loot, n.behind()) };
         let f = self.p.filter.read(cx);
-        let (set, dirty, ready, failed) = (if f.poe2() { Set::Poe2 } else { Set::Poe1 }, f.dirty(), f.ready(), f.error.is_some());
+        let (set, dirty, ready, failed) = (woke_ui::look::art(f.poe2()), f.dirty(), f.ready(), f.error.is_some());
         let poe2 = f.poe2();
         // The Loot pages are told apart; the other tabs are one page each.
         let key = (tab, if tab == Tab::Loot { loot } else { Loot::Priced(Kind::Currency) });

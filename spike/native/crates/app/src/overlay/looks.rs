@@ -2,8 +2,10 @@
 //! tells them; the last ones wait in a file for the next start.
 use super::{Overlay, place};
 use gpui::{App, Context};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
+use woke_core::Game;
+use woke_ui::art::Set;
 use woke_ui::look::{self, Look};
 
 const FILE: &str = "looks.json";
@@ -26,6 +28,14 @@ impl Overlay {
         let Some(kept) = all.as_object().map(only_ours) else { return };
         if place::load::<Kept>(FILE).as_ref() != Some(&kept) { place::save(FILE, &kept) }
         self.wear(|cx| wear(&kept, cx), cx);
+    }
+    /// Picked in the price check's window. The page keeps it, and tells it at its next start.
+    pub(super) fn keep_art(&mut self, art: Set, cx: &mut Context<Self>) {
+        let art = if art == Set::Poe2 { "poe2" } else { "poe1" };
+        let mut kept = place::load::<Kept>(FILE).unwrap_or_default();
+        kept.insert(look::ART[usize::from(self.game == Game::Poe2)].into(), art.into());
+        place::save(FILE, &kept);
+        self.to_page(&json!({ "id": "rail", "do": "art", "arg": art }), cx);
     }
     /// What is open takes its new size where it stands.
     fn wear(&mut self, set: impl FnOnce(&mut App), cx: &mut Context<Self>) {
