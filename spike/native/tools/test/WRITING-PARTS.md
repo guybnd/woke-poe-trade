@@ -113,6 +113,10 @@ compared after each, also after those the app makes itself, and one process of t
 | `p.act('browser 9333 <folder>')` | Edge without a window, asked by that port, for what a player opens in a browser of his own: `up`, `none` without Edge, `refused` for a folder outside this run's. All it keeps goes in that folder, so make it with `ctx.folder(name)`, or under `s.kept`. It reaches only this PC, runs inside the app's guard, and ends with `p.act('browser')` or with the start |
 | `p.act('move 5 5')` | also `right x y`, `wheel -120`, `back`, `drag x y x y`, `down Alt`, `up Alt` |
 | `p.overlay(true)`, `p.front()` | the overlay opened or shut; whether the game is in front |
+| `p.act('back')` | the mouse's Back button where the cursor is; the game writes `back` for one it gets |
+| `p.act('clip')`, `'clip <words>'` | what is on the clipboard, in one line; or puts words there first, to see that they come back: `'true'` |
+| `p.act('held')` | the keys Windows says are down, by number: empty when none is stuck |
+| `p.act('light NumLock')`, `'light CapsLock'` | whether that light is on, `'true'` or `'false'`; put it back as it was, by its key |
 | `p.got()` | what the game was sent since the last time: ask once before, to empty it |
 | `p.mark()`, `p.said('check: copied')` | whether the log has a line that holds this since `mark` |
 | `p.wait(() => ..., ms)` | until it answers something |

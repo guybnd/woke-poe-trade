@@ -1,0 +1,383 @@
+// The player's hotkeys over the game: each one does its thing once, the tools' own keys, the keys
+// for the hovered item, those of Trades, and the mouse's Back.
+import fs from 'node:fs'
+import path from 'node:path'
+import { NotReached } from '../runner.mjs'
+import { middle, part, start } from '../player.mjs'
+import { sleep } from '../session.mjs'
+import { library, wants } from './windows.mjs'
+
+const O = 'overlay', TRADES = 'woke-trade', INFO = 'item-check', LIB = 'woke-regex-library'
+const show = v => JSON.stringify(v)
+/** `Ctrl + Alt + J` as `key` wants it. */
+const chord = k => k.replaceAll(' ', '')
+const RARE = { 1: ['items/rare-ring.txt', 'Two-Stone Ring'], 2: ['poe2/RareRingResLife.txt', 'Gold Ring'] }
+const MAP = { 1: 'items/map-rare-t16.txt', 2: 'poe2/RareWaystoneT15Corrupted.txt' }
+
+// ---- what the game got ----
+
+export const copies = got => (got.match(/(^| )Ctrl\+C(?= |$)/g) ?? []).length
+/** The lines pasted into the game, in order. */
+export const lines = got => [...got.matchAll(/paste\[(.*?)\](?= |$)/g)].map(m => m[1])
+/** The key itself must not reach the game: it isn't among what it got. */
+export const leaked = (got, key) => got.replace(/paste\[.*?\](?= |$)/g, '').split(' ').some(k => k.replace(/^Ctrl\+/, '') === key.split('+').at(-1).trim())
+
+/** Presses a hotkey with the game in front, and says what came of it once it's quiet. */
+async function pressed (p, key, ms = 900) {
+  if (!await p.overlay(false)) throw new NotReached('the game is not in front')
+  await p.got()
+  p.mark()
+  await p.key(chord(key))
+  await p.wait(() => p.said(`hotkey ${key}`), 1500)
+  await sleep(ms)
+  return { heard: heard(p, key), got: await p.got(), front: await p.front(), held: await p.act('held') }
+}
+/** How often the app says it heard this key since `mark`. */
+const heard = (p, key) => p.since().filter(l => l === `  app: hotkey ${key}`).length
+async function item (p, name) { await p.act('move 900 700'); await p.item(name) }
+
+// ---- every key of the settings ----
+
+/** Keys for a test that no other program is likely to have, and that nothing here has by default. */
+// Not those the app itself presses for a copy, a search or a paste: one that got through couldn't be told from it.
+const KEYS = [...'ABDEGHIJKLMNOPQRSTUWXYZ1234567890'].map(k => `Ctrl + Alt + ${k}`)
+// What a test must not do, and who proves it.
+const LEFT_OUT = {
+  hotkeyExternal: "opens the player's own browser", listedHotkey: 'is on the net worth list', stricterHotkey: 'saves the filter: filter-level-keys', looserHotkey: 'saves the filter: filter-level-keys',
+  reloadHotkey: 'is only there with another setting on: filter-reload'
+}
+/** The tools' own keys, of the list the app itself reads: [tool, what it's called there, its action]. */
+export function toolKeys (repo, game) {
+  const book = JSON.parse(fs.readFileSync(path.join(repo, `spike/native/crates/settings/data/poe${game}.json`), 'utf8'))
+  return book.tools.flatMap(t => (t.keys ?? []).filter(k => (!k.games || k.games.includes(`poe${game}`)) && !LEFT_OUT[k.prop]).map(k => ({ tool: t.wmType ?? t.type, prop: k.prop, ...k.action, keep: !!k.keep, when: !!k.when })))
+}
+/** Every key a player can set, with one each here: what it's called, the key, and what it does. */
+export function every (repo, game) {
+  const free = [...KEYS], next = () => { const k = free.shift(); if (!k) throw new Error('more hotkeys than keys for them'); return k }
+  const own = [
+    { name: 'price check', set: ['price-check', 'hotkeyLocked'], does: 'copy' },
+    { name: 'item info', set: [INFO, 'hotkey'], does: 'copy' },
+    { name: 'wiki', set: [INFO, 'wikiKey'], does: 'copy' },
+    { name: 'poedb', set: [INFO, 'poedbKey'], does: 'copy' },
+    { name: 'Craft of Exile', set: [INFO, 'craftOfExileKey'], does: 'copy' },
+    { name: 'similar items', set: [INFO, 'stashSearchKey'], does: 'similar' },
+    { name: 'bookmarks', set: [INFO, 'bookmarksKey'], does: 'opens' },
+    { name: 'a chat command', command: '/hideout', does: 'line' },
+    { name: 'a saved search', search: true, does: 'line' },
+    { name: 'hide all', hide: true, does: 'nothing' }
+  ]
+  const tools = toolKeys(repo, game).map(k => ({
+    name: `${k.tool} ${k.prop}`, set: [k.tool, k.prop],
+    does: k.type === 'copy-item' ? 'copy' : k.type === 'stash-search' ? 'line' : k.focusOverlay ? 'opens' : 'nothing', line: k.type === 'stash-search' ? '"woke test map"' : undefined
+  }))
+  return [...own, ...tools].map(k => ({ ...k, key: next() }))
+}
+const SEARCH_TEXT = '"test 1"'
+/** Writes them into a new player's settings. */
+export function bind (c, keys, game) {
+  library(c)
+  for (const k of keys) {
+    if (k.command) c.commands = [{ text: k.command, hotkey: k.key, send: true }]
+    else if (k.hide) c.woke = { ...c.woke, hideAllHotkey: k.key }
+    else if (k.search) {
+      const w = c.widgets.find(w => w.wmType === LIB)
+      w.enableHotkeys = true
+      const one = { id: 1, hotkey: k.key, name: 'Test 1', text: SEARCH_TEXT, category: 'Test', tags: [], notes: '' }
+      if (game === 2) w.poe2.entries[0] = one; else w.entries = [one]
+    } else wants(c, k.set[0], { [k.set[1]]: k.key })
+  }
+  const maps = keys.find(k => k.set?.[1] === 'regexHotkey')
+  if (maps) wants(c, 'woke-map-mods', game === 2 ? { poe2: { kind: 'waystone', regexText: { waystone: maps.line, tablet: '' } } } : { regexText: maps.line })
+}
+
+const hotkeys = [
+  part('hotkeys', 420, 'Every hotkey a player can set, pressed once with the game in front: the app hears it once, it copies, types or opens once, the key itself never reaches the game, and none stays held.', `That a tool then shows what it should is in tool-hotkeys and hovered-item-keys. Left out: ${Object.entries(LEFT_OUT).map(([k, why]) => `${k} ${why}`).join('; ')}; the saved trade searches, which open the game's own site.`, async (p, finds, ctx) => {
+    const all = every(ctx.repo, ctx.game)
+    const log = p.session.log.filter(l => /app: hotkeys taken:|is on more than one action|is the game's own/.test(l))
+    if (log.some(l => l.includes('hotkeys taken'))) throw new NotReached(`another program has some of the test's keys: ${log[0]}`)
+    finds.check('no key is on two actions', !log.length, log.join('; '))
+    for (const k of all) {
+      await item(p, k.set?.[1] === 'hotkey' && k.set[0] === 'woke-map-mods' ? MAP[ctx.game] : RARE[ctx.game][0])
+      const { heard, got, front, held } = await pressed(p, k.key, k.does === 'nothing' ? 500 : 1100)
+      const want = { copy: copies(got) === 1 && !lines(got).length, similar: copies(got) === 1 && lines(got).length === 1, line: !copies(got) && show(lines(got)) === show([k.command ?? k.line ?? SEARCH_TEXT]) && front, opens: !copies(got) && !lines(got).length && !front, nothing: !got && front }[k.does]
+      finds.check(`${k.name}: heard once, and it does its one thing`, heard === 1 && want, `heard ${heard} times, the game got "${got}", in front ${front ? 'the game' : 'the overlay'}`)
+      finds.check(`${k.name}: the key doesn't reach the game and none stays held`, !leaked(got, k.key) && !held, `the game got "${got}", held: ${held || 'none'}`)
+      if (k.hide) await pressed(p, k.key, 300)
+      await p.tidy()
+    }
+  })
+]
+
+// ---- the hovered item ----
+
+const ITEM_KEYS = { wikiKey: 'Ctrl + Alt + W', poedbKey: 'Ctrl + Alt + P', craftOfExileKey: 'Ctrl + Alt + X', stashSearchKey: 'Ctrl + Alt + S', bookmarksKey: 'Ctrl + Alt + B' }
+/** The address in the item page's window, or its title with no item. */
+const lookup = p => p.js(`(() => {
+  const w = document.querySelector('#overlay-window > [data-wm-type="${INFO}"]')
+  if (!w || getComputedStyle(w).display === 'none') return null
+  const all = [...w.querySelectorAll('webview')].filter(v => getComputedStyle(v).display !== 'none')
+  return { urls: all.map(v => v.src || v.getAttribute('src') || ''), text: w.textContent.replace(/\\s+/g, ' ').trim().slice(0, 200) }
+})()`)
+const items = part('hovered-item-keys', 150, "The keys for the wiki, poedb and Craft of Exile copy the hovered item once and open that item's page; the bookmarks open without a copy; Similar items pastes one search with its name. The clipboard has the player's own words again after each.", "The sites themselves don't load: only this PC answers. The address is what is checked.", async (p, finds, ctx) => {
+  const [file, base] = RARE[ctx.game], words = base.replaceAll(' ', '_')
+  await item(p, file)
+  const of = { wikiKey: [/^https:\/\/www\.poe2?wiki\.net\/wiki\//, words], poedbKey: [/^https:\/\/poe2?db\.tw\/us\//, words], craftOfExileKey: [new RegExp(`^https://craftofexile\\.com/\\?game=poe${ctx.game}&eimport=`), encodeURIComponent(base)] }
+  for (const [prop, [site, name]] of Object.entries(of)) {
+    const what = { wikiKey: 'the wiki key', poedbKey: 'the poedb key', craftOfExileKey: 'the Craft of Exile key' }[prop]
+    if (!await p.overlay(false) || await p.act('clip MINE') !== 'true') throw new NotReached("the clipboard doesn't take what is put there")
+    const { heard, got } = await pressed(p, ITEM_KEYS[prop], 700)
+    finds.check(`${what} copies the item once`, heard === 1 && copies(got) === 1 && !lines(got).length, `heard ${heard} times, the game got "${got}"`)
+    let seen
+    const ok = await p.wait(async () => { seen = await lookup(p); return seen?.urls.some(u => site.test(u) && u.includes(name)) }, 6000, 150)
+    finds.check(`${what} opens the page of that item`, ok, show(seen))
+    finds.check(`after ${what} the clipboard is as it was`, await p.act('clip') === 'MINE', await p.act('clip'))
+    await p.keep(prop)
+    await p.tidy()
+  }
+  const mark = await pressed(p, ITEM_KEYS.bookmarksKey, 700)
+  await p.wait(() => lookup(p), 4000, 150)
+  const book = await lookup(p)
+  finds.check('the bookmarks key opens the bookmarks, and copies nothing', mark.heard === 1 && !mark.got && /Bookmarks/.test(book?.text ?? ''), `the game got "${mark.got}", ${show(book)}`)
+  await p.tidy()
+  await p.overlay(false)
+  await p.act('clip MINE')
+  const { heard, got, front } = await pressed(p, ITEM_KEYS.stashSearchKey, 1500)
+  finds.check('the Similar items key copies once and pastes one search with its name', heard === 1 && copies(got) === 1 && show(lines(got)) === show([`"${base}"`]) && front, `heard ${heard} times, the game got "${got}"`)
+  finds.check('after it the clipboard is as it was', await p.act('clip') === 'MINE', await p.act('clip'))
+})
+
+// ---- Trades ----
+
+const STEP = 'Ctrl + Alt + T', BUSY = 'Ctrl + Alt + U', SKIP = 'Ctrl + Alt + N'
+const SELLS = { 1: 'Tabula Rasa Simple Robe listed for 5 chaos', 2: 'Tabula Rasa Garment listed for 5 exalted' }
+const whisper = (game, who) => `@From ${who}: Hi, I would like to buy your ${SELLS[game]} in Standard (stash tab "Sale"; position: left 1, top 2)`
+/** The buyers with an open offer, as the page has them, and each one's next step. */
+const offers = p => p.js(`Object.fromEntries([...document.querySelectorAll('[data-offer]')].filter(e => e.querySelector('[data-step-state]')).map(e => [e.dataset.offer, [...e.querySelectorAll('[data-step-state]')].find(b => b.dataset.stepState === 'now')?.dataset.reply ?? null]))`)
+const trades = part('trade-keys', 150, "The Trades keys: nothing with no offer; then Invite, Trade and Thanks to that buyer, one line a press; Busy, and Next goes on to the other buyer.", 'The game is a stand-in: it takes the lines, nobody is invited.', async (p, finds, ctx, s) => {
+  const g = ctx.game, [one, two, three] = ['Key_buyer', 'Key_second', 'Key_third'], write = (...said) => ctx.logged(s.kept, g, said)
+  const none = []
+  for (const k of [STEP, BUSY, SKIP]) { const r = await pressed(p, k); none.push(`${k}: heard ${r.heard}, "${r.got}"`); if (r.heard !== 1 || r.got) none.bad = true }
+  finds.check('with no offer open the three keys are heard and type nothing', !none.bad, none.join('; '))
+  const comes = async who => { write(whisper(g, who)); if (!await p.wait(async () => who in (await offers(p) ?? {}), 5000)) throw new NotReached(`${who}'s whisper made no offer: ${show(await offers(p))}`) }
+  const types = async (name, key, line) => {
+    const r = await pressed(p, key, 1200)
+    finds.check(`${name} types "${line}" once`, r.heard === 1 && show(lines(r.got)) === show([line]) && r.front && !leaked(r.got, key), `heard ${r.heard} times, the game got "${r.got}"`)
+  }
+  await comes(one)
+  await types('the step key, first', STEP, `/invite ${one}`)
+  write(`: ${one} has joined the area.`)
+  await sleep(700)
+  await types('the step key, then', STEP, `/tradewith ${one}`)
+  write(': Trade accepted.')
+  await p.wait(async () => (await offers(p))?.[one] === 'thanks', 3000)
+  await types('the step key, last', STEP, `@${one} Thanks, have fun!`)
+  write(`: ${one} has left the area.`)
+  if (!await p.wait(async () => !(one in (await offers(p) ?? {})), 4000)) throw new NotReached(`${one}'s offer stays open: ${show(await offers(p))}`)
+  await comes(two)
+  await sleep(1100)
+  await comes(three)
+  const busy = await pressed(p, BUSY, 1200)
+  const first = /^@(\S+) /.exec(lines(busy.got)[0] ?? '')?.[1]
+  finds.check('Busy types one whisper to the first of the two who wait', busy.heard === 1 && lines(busy.got).length === 1 && first === two, `the game got "${busy.got}"`)
+  const skip = await pressed(p, SKIP, 900)
+  finds.check('Next types nothing', skip.heard === 1 && !skip.got, `the game got "${skip.got}"`)
+  await types('the step key after Next', STEP, `/invite ${three}`)
+  await p.keep('two-buyers')
+})
+
+// ---- the tools' own keys ----
+
+const at = { map: 'Ctrl + Alt + M', craft: 'Ctrl + Alt + C', worth: 'Ctrl + Alt + W', guide: 'Ctrl + Alt + G', card: 'Ctrl + Alt + K', next: 'Ctrl + Alt + O', prev: 'Ctrl + Alt + I', splits: 'Ctrl + Alt + S', lab: 'Ctrl + Alt + L', find: 'Ctrl + Space' }
+const ZONES = { 1: [['1_1_1', 'The Twilight Strand', 1], ['1_1_2', 'The Coast', 2]], 2: [['G1_1', 'The Riverbank', 1], ['G1_2', 'Clearfell', 2]] }
+const enter = (game, [id, name, level], seed) => [`Generating level ${level} area "${id}" with seed ${seed}`, game === 2 ? `[SCENE] Set Source [${name}]` : `: You have entered ${name}.`]
+const campaign = p => p.js(`document.querySelector('[data-native-card="campaign"]')?.textContent.replace(/\\s+/g, ' ').trim() ?? ''`)
+const tools = part('tool-hotkeys', 240, "Each tool's own key opens its window and the same key shuts it, with the game back in front. In play, Campaign's key holds its card without the mouse until the same key, and step done and step back move it; the run timer's key shows and hides the splits; PoE 1's Lab key does as Campaign's.", 'Pause of the run timer is only heard, in hotkeys. The layout itself comes from a site that is off here.', async (p, finds, ctx, s) => {
+  const list = [['Craft', at.craft, ['woke-craft'], RARE[ctx.game][0]], ['Map mods', at.map, ['woke-map-mods', 'woke-map-check'], MAP[ctx.game]], ['Net worth', at.worth, ['woke-net-worth']], ['the search', at.find, ['woke-search']], ...(ctx.game === 1 ? [['Challenges', at.guide, ['woke-challenges']]] : [])]
+  for (const [name, key, types, copied] of list) {
+    if (copied) await item(p, copied)
+    const open = async () => (await p.tools() ?? []).find(t => types.includes(t))
+    await pressed(p, key, 300)
+    const type = await p.wait(open, 8000)
+    if (!finds.check(`${name}'s key opens it`, type && !await p.front(), `open: ${show(await p.tools())}, in front ${await p.front() ? 'the game' : 'the overlay'}`)) { await p.tidy(); continue }
+    await p.keep(name.toLowerCase().replace(/\W+/g, '-'))
+    await sleep(700)
+    await p.key(chord(key))
+    finds.check(`the same key shuts ${name}`, await p.wait(async () => !await open(), 4000), `open: ${show(await p.tools())}`)
+    finds.check(`and the game is in front after ${name}`, await p.wait(() => p.front(), 3000))
+    await p.tidy()
+  }
+  // From here on the game stays in front.
+  if (!await p.overlay(false)) throw new NotReached('the game is not in front')
+  await p.act('move 900 700')
+  const zones = ZONES[ctx.game]
+  ctx.logged(s.kept, ctx.game, enter(ctx.game, zones[0], 77001)); await sleep(700)
+  ctx.logged(s.kept, ctx.game, enter(ctx.game, zones[1], 77002))
+  const held = async (name, key, icon) => {
+    const card = () => p.place('dock', `card ${icon}`)
+    if (card()) throw new NotReached(`${name}'s card is up already`)
+    const r = await pressed(p, key, 300)
+    const came = await p.wait(card, 4000)
+    if (!finds.check(`${name}'s key holds its card in play, with no mouse on it`, r.heard === 1 && !!came && r.front && !r.got, `heard ${r.heard} times, on the dock: ${p.places('dock').map(a => a[0]).join(', ')}, the game got "${r.got}"`)) return false
+    await sleep(3500)
+    finds.check(`${name}'s card stays`, !!card() && await p.front())
+    await p.keep(`${icon}-held`)
+    return async () => {
+      await pressed(p, key, 300)
+      finds.check(`the same key lets go of ${name}'s card`, await p.wait(() => !card(), 4000))
+    }
+  }
+  if (!await p.at('dock', 'icon campaign', 12000)) throw new NotReached(`no Campaign icon: ${p.places('dock').map(a => a[0]).join(', ')}`)
+  const drop = await held('Campaign', at.card, 'campaign')
+  if (drop) {
+    const was = await campaign(p)
+    const on = await pressed(p, at.next, 700), then = await campaign(p)
+    finds.check('step done moves the card on', was && on.heard === 1 && then !== was && on.front && !on.got, `"${was.slice(0, 120)}", then "${then.slice(0, 120)}"`)
+    const off = await pressed(p, at.prev, 700), now = await campaign(p)
+    finds.check('step back moves it back', off.heard === 1 && now !== then && off.front && !off.got, `"${then.slice(0, 120)}", then "${now.slice(0, 120)}"`)
+    await drop()
+  }
+  const timer = () => p.js(`document.querySelector('#overlay-window > [data-wm-type="woke-run-timer"]')?.textContent.replace(/\\s+/g, ' ').trim().length ?? -1`)
+  const shut = await timer(), up = await pressed(p, at.splits, 900), wide = await timer(), down = await pressed(p, at.splits, 900), again = await timer()
+  if (shut < 0) finds.check('the run timer is there', false, 'it has no place on the page')
+  else finds.check("the run timer's key shows the splits, and hides them again", up.heard === 1 && down.heard === 1 && wide > shut && again < wide && !up.got && !down.got, `letters in it: ${shut}, ${wide}, ${again}`)
+  if (ctx.game === 1) {
+    const go = await held('Lab', at.lab, 'lab')
+    if (go) await go()
+  }
+})
+
+/** Asks the app as a tool's page does. */
+const ask = (p, op) => p.js(`new Promise(done => {
+  const id = 9000000 + Math.floor(Math.random() * 100000), app = chrome.webview
+  const on = e => { if (typeof e.data !== 'string' || !e.data.includes('woke-response')) return; const d = JSON.parse(e.data); if (d.payload?.id === id) { app.removeEventListener('message', on); done(d.payload.data ?? { error: d.payload.error }) } }
+  app.addEventListener('message', on)
+  app.postMessage(JSON.stringify({ name: 'CLIENT->MAIN::woke-request', payload: { id, op: '${op}', args: null } }))
+  setTimeout(() => done(null), 3000)
+})`)
+const scanning = (id, key, op, name, games) => part(id, 60, `${name}'s key turns it on and off with the game in front all along: no window opens.`, 'That it reads the screen right is in the on-screen reads.', async (p, finds) => {
+  const state = () => ask(p, op)
+  const before = await state()
+  if (!before || before.error || before.running) throw new NotReached(`it should be off at first: ${show(before)}`)
+  const opened = () => p.since().filter(l => /app: tools: .* opens/.test(l))
+  for (const on of [true, false]) {
+    const r = await pressed(p, key, 400), told = opened()
+    let now
+    const ok = await p.wait(async () => { now = await state(); return now?.running === on }, 4000, 150)
+    finds.check(`the ${on ? 'first' : 'second'} press turns it ${on ? 'on' : 'off'}`, ok && r.heard === 1, `heard ${r.heard} times, ${show(now)}`)
+    finds.check(`and the game stays in front, with no window opened (${on ? 'on' : 'off'})`, r.front && await p.front() && !told.length && !(await p.tools())?.length && !r.got, `the game got "${r.got}", ${told.join('; ')}`)
+    // Two presses close together would count as one held key.
+    await sleep(800)
+  }
+}, { games })
+
+// ---- odd keys ----
+
+const ODD = ['CapsLock', 'NumpadAdd', 'NumpadSubtract', 'NumpadMultiply', 'NumpadDivide', 'NumpadDecimal']
+const odd = part('tool-hotkeys/odd-keys', 120, "Caps Lock and the number pad's + - * / . as hotkeys: each types its own line once, with Num Lock on and with it off. With it off the pad's . is Delete in Windows, so there it is the game's.", "What Caps Lock's light does with today's app isn't compared: both ask Windows for the key the same way.", async (p, finds) => {
+  const taken = p.session.log.filter(l => l.includes('app: hotkeys taken:'))
+  if (!finds.check('no other program has one of them', !taken.length, taken.join('; '))) return
+  const light = async k => await p.act(`light ${k}`) === 'true'
+  if (!await p.overlay(false)) throw new NotReached('the game is not in front')
+  const num = await light('NumLock'), caps = await light('CapsLock')
+  const lock = async on => { if (await light('NumLock') !== on) { await p.key('NumLock'); await sleep(150) } return await light('NumLock') === on }
+  try {
+    for (const on of [true, false]) {
+      if (!await lock(on)) throw new NotReached(`Num Lock doesn't go ${on ? 'on' : 'off'}`)
+      for (const k of ODD) {
+        const r = await pressed(p, k, 700), name = `${k} with Num Lock ${on ? 'on' : 'off'}`
+        if (k === 'NumpadDecimal' && !on) finds.check(`${name} is Delete: the game's, and no hotkey`, !r.heard && r.got === '.', `heard ${r.heard} times, the game got "${r.got}"`)
+        else finds.check(`${name} types its line once`, r.heard === 1 && show(lines(r.got)) === show([`/test ${k}`]) && r.front && !r.held, `heard ${r.heard} times, the game got "${r.got}", held: ${r.held || 'none'}`)
+      }
+    }
+  } finally {
+    await lock(num)
+    if (await light('CapsLock') !== caps) await p.key('CapsLock')
+    await sleep(200)
+  }
+  finds.check('the lights are as they were', await light('NumLock') === num && await light('CapsLock') === caps)
+})
+
+// ---- the mouse's Back ----
+
+const back = part('mouse-back', 90, "The mouse's Back button over a price check shuts it, over the loot filter's window it goes to the page before, and over a tool it shuts that. The game gets no Back.", "Of the windows with a second page only the loot filter's is tried: Net worth's runs and Craft's undo need a run or a craft first. Beside everything is in hide-and-back.", async (p, finds, ctx) => {
+  const over = async (b, name) => { await p.act(`move ${middle(b).map(Math.round).join(' ')}`); await p.got(); await p.act('back'); await sleep(500); const got = await p.got(); finds.check(`the game gets no Back from ${name}`, !/\bback\b/.test(got), got) }
+  await p.overlay(true)
+  await item(p, RARE[ctx.game][0])
+  if (!await p.overlay(false)) throw new NotReached('the game is not in front')
+  p.mark()
+  await p.key('Ctrl+Alt+D')
+  if (!await p.at(O, 'close', 8000) || !await p.at(O, 'league')) throw new NotReached(`no price check: ${p.places(O).map(a => a[0]).slice(0, 30).join(', ')}`)
+  await sleep(700)
+  await over(p.place(O, 'league'), 'the price check')
+  finds.check('Back shuts the price check', await p.gone(O, 'league'))
+  await p.tidy()
+
+  if (!await p.overlay(false)) throw new NotReached('the game is not in front')
+  await p.key('Ctrl+Alt+E')
+  const editor = await p.at(O, 'loot-filter', 15000), rail = await p.at(O, 'rail', 8000)
+  if (!editor || !rail) throw new NotReached("the loot filter's window didn't open")
+  const page = async name => { const b = await p.wait(() => p.inside(O, p.place(O, 'rail'), name), 3000); if (!b) throw new NotReached(`no page ${name}`); await p.click(middle(b)); await sleep(500) }
+  await page('Uniques')
+  finds.check('no way back is offered before a jump', !p.place(O, 'back'))
+  await p.keep('filter-page')
+  // A jump leaves a trail: the search opens an item's own row on another page.
+  await p.tap(O, 'find')
+  await p.key('Ctrl+A')
+  await p.act('type Orb of Annulment')
+  if (!await p.wait(() => p.place(O, 'found') && p.inside(O, p.place(O, 'found'), '0'), 5000)) throw new NotReached('the search finds no Orb of Annulment')
+  await p.key('Enter')
+  if (!await p.at(O, 'row-Orb of Annulment', 5000)) throw new NotReached('Orb of Annulment has no row there')
+  if (finds.check('after a jump there is a way back', await p.at(O, 'back', 3000), p.places(O).map(a => a[0]).slice(0, 40).join(', '))) {
+    await over(p.place(O, 'loot-filter'), "the filter's window")
+    finds.check('Back goes to the page before, and the window stays', await p.gone(O, 'row-Orb of Annulment') && p.place(O, 'loot-filter') && !p.place(O, 'back') && !await p.front())
+    await p.keep('filter-back')
+  }
+  await p.tidy()
+
+  await p.must(LIB, 'regex library')
+  const box = await p.box('[data-widget-drag]', LIB)
+  await over(box, 'a tool')
+  finds.check('Back shuts the tool under it', await p.wait(async () => !await p.shows(LIB), 3000), show(await p.tools()))
+})
+
+// ---- the starts ----
+
+const set = (c, type, more) => Object.assign(wants(c, type, {}), more)
+export default [
+  {
+    name: 'play-keys', start: 90000,
+    open: start(ctx => ({ run: 'keys', title: `Woke play keys ${ctx.game}`, saved: true, change: c => bind(c, every(ctx.repo, ctx.game), ctx.game) })), parts: hotkeys
+  },
+  {
+    name: 'play-tools', start: 90000,
+    open: start(ctx => ({
+      run: 'keys', title: `Woke tool keys ${ctx.game}`, saved: true,
+      change: c => {
+        library(c)
+        c.restoreClipboard = true
+        set(c, INFO, ITEM_KEYS)
+        set(c, 'price-check', { hotkeyLocked: 'Ctrl + Alt + D' })
+        set(c, TRADES, { stepHotkey: STEP, busyHotkey: BUSY, skipHotkey: SKIP, ping: false, trackBuying: true, tab: 'offers' })
+        set(c, 'woke-loot-filter', { editorHotkey: 'Ctrl + Alt + E' })
+        set(c, 'woke-map-mods', { hotkey: at.map })
+        set(c, 'woke-craft', { hotkey: at.craft })
+        set(c, 'woke-net-worth', { hotkey: at.worth })
+        set(c, 'woke-campaign', { hotkeyCard: at.card, hotkeyNext: at.next, hotkeyPrev: at.prev, wmWants: 'show' })
+        set(c, 'woke-run-timer', { hotkeySplits: at.splits, wmWants: 'show' })
+        if (ctx.game === 1) {
+          set(c, 'woke-challenges', { hotkey: at.guide })
+          set(c, 'woke-lab', { hotkeyOverlay: at.lab })
+          set(c, 'woke-essence-scan', { hotkey: 'Alt + V' })
+        } else set(c, 'woke-runeshape-scan', { hotkey: 'Ctrl + Alt + V' })
+      }
+    })),
+    parts: [items, back,
+      scanning('tool-hotkeys/scan-key', 'Alt + V', 'essence-scan-status', 'Essence scan', [1]),
+      scanning('tool-hotkeys/expedition-key', 'Ctrl + Alt + V', 'runeshape-scan-status', 'Expedition mode', [2]),
+      trades, tools]
+  },
+  {
+    name: 'play-odd', start: 60000,
+    open: start(ctx => ({ run: 'keys', title: `Woke odd keys ${ctx.game}`, page: false, change: c => { c.commands = ODD.map(k => ({ text: `/test ${k}`, hotkey: k, send: true })) } })), parts: [odd]
+  }
+]
