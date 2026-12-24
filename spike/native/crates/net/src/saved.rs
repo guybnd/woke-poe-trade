@@ -4,7 +4,9 @@
 use crate::http::{Headers, Request, Response, Transport};
 use serde_json::{Value, json};
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Instant;
 
 pub struct Saved(PathBuf);
 
@@ -17,6 +19,14 @@ impl Saved {
 
     fn read(&self, file: &str) -> Option<Value> { serde_json::from_slice(&std::fs::read(self.0.join(file)).ok()?).ok() }
 
+    /// poe.ninja's price lists as they are in the file: the reader needs their own order.
+    fn prices(&self, req: &Request) -> Option<Vec<u8>> {
+        if req.host != "poe.ninja" { return None }
+        if req.path.contains("/dense/overviews") { return std::fs::read(self.0.join("native/overviews.json")).ok() }
+        let kind = req.path.split("type=").nth(1)?.split('&').next()?;
+        std::fs::read(self.0.join(format!("poe2-ninja/{kind}.json"))).ok()
+    }
+
     fn answer(&self, req: &Request) -> Option<Value> {
         let path = req.path.split('?').next()?;
         let (poe2, api) = match (path.strip_prefix("/api/trade2/"), path.strip_prefix("/api/trade/")) { (Some(p), _) => (true, p), (_, Some(p)) => (false, p), _ => (false, "") };
@@ -28,8 +38,27 @@ impl Saved {
         if let Some(ids) = api.strip_prefix("fetch/") {
             let had = self.read(if poe2 { "poe2-trade2/fetch-gold-rings.json" } else { "http/www.pathofexile.com/api/trade/fetch/_any.json" })?;
             let had = had["result"].as_array()?;
-            let rows: Vec<Value> = ids.split(',').enumerate().map(|(i, id)| { let mut r = had[i % had.len()].clone(); r["id"] = id.into(); r }).collect();
+            let rows: Vec<Value> = ids.split(',').enumerate().map(|(i, id)| {
+                let mut r = had[i % had.len()].clone();
+                r["id"] = id.into();
+                if r["listing"]["whisper"].is_null() { r["listing"]["whisper"] = format!("@SellerChar{i} Hi, a made-up whisper").into() }
+                r
+            }).collect();
             return Some(json!({ "result": rows }));
+        }
+        if poe2 && api == "data/leagues" { return self.read("native/leagues-poe2.json") }
+        // Both games' bulk exchange answers alike.
+        if api.starts_with("exchange/") {
+            let mut all = self.read("http/www.pathofexile.com/api/trade/exchange/_any.post.json")?;
+            // The saved ones came without what to say to the seller.
+            for r in all["result"].as_object_mut()?.values_mut() {
+                r["listing"]["whisper"] = "@SellerChar Hi, I want to buy your {0} for my {1}, a made-up whisper".into();
+                for o in r["listing"]["offers"].as_array_mut().into_iter().flatten() { for side in ["item", "exchange"] { o[side]["whisper"] = format!("{{0}} {}", o[side]["currency"].as_str().unwrap_or_default()).into() } }
+            }
+            return Some(all);
+        }
+        if let Some(id) = req.path.split("/details?").nth(1).and_then(|q| q.split('&').find_map(|a| a.strip_prefix("id="))) {
+            return self.read(&format!("ninja-history/{}-{id}.json", if path.starts_with("/poe2") { "poe2-forbidden-rites" } else { "covens" }));
         }
         let folder = format!("http/{}{path}", req.host);
         let any = format!("{}/_any", folder.rsplit_once('/')?.0);
@@ -60,8 +89,23 @@ impl Transport for Saved {
     fn send(&self, req: &Request) -> Result<Response, String> {
         // About as long as the site takes.
         std::thread::sleep(std::time::Duration::from_millis(60));
-        let Some(answer) = self.answer(req) else { return Ok(Response { status: 404, ..Response::default() }) };
-        let limit = [("content-type", "application/json"), ("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", "100:1:0"), ("x-rate-limit-ip-state", "1:1:0")];
-        Ok(Response { status: 200, headers: Headers(limit.map(|(k, v)| (k.into(), v.into())).into()), body: answer.to_string().into_bytes() })
+        // What was asked for, for the test that is watching: it never leaves this PC.
+        println!("asked: {}{}{}", req.host, req.path, req.body.as_ref().map(|b| format!(" {b}")).unwrap_or_default());
+        let Some(body) = self.prices(req).or_else(|| self.answer(req).map(|v| v.to_string().into_bytes())) else { return Ok(Response { status: 404, ..Response::default() }) };
+        // `WOKE_SAVED_LIMIT=12:60:60` for a tight one: calls, in seconds, then shut for seconds.
+        // Only for searches; the state it answers with counts them, as the site does.
+        let search = ["/search/", "/exchange/"].iter().any(|k| req.path.contains(k));
+        let rule = std::env::var("WOKE_SAVED_LIMIT").ok().filter(|_| search).unwrap_or_else(|| "100:1:0".into());
+        let span: u64 = rule.split(':').nth(1).and_then(|s| s.parse().ok()).unwrap_or(1);
+        let used = if search {
+            static TIMES: Mutex<Vec<Instant>> = Mutex::new(vec![]);
+            let mut t = TIMES.lock().unwrap_or_else(|e| e.into_inner());
+            t.retain(|t| t.elapsed().as_secs() < span);
+            t.push(Instant::now());
+            t.len()
+        } else { 1 };
+        let state = format!("{used}:{span}:0");
+        let limit = [("content-type", "application/json"), ("x-rate-limit-rules", "Ip"), ("x-rate-limit-ip", &rule), ("x-rate-limit-ip-state", &state)];
+        Ok(Response { status: 200, headers: Headers(limit.map(|(k, v)| (k.into(), v.into())).into()), body })
     }
 }

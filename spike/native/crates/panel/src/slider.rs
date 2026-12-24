@@ -55,7 +55,7 @@ impl Panel {
             .on_mouse_down(MouseButton::Left, press(MouseButton::Left, None))
             .on_mouse_down(MouseButton::Right, press(MouseButton::Right, None))
             .child(bound(b.min, r.min.is_none_or(|m| m <= b.min)))
-            .child(div().relative().flex_1().min_w_0().h(px(10.)).rounded(px(2.)).bg(c(0x211a12)).border_1().border_color(LINE)
+            .child(div().relative().children(woke_ui::places::spot(move || format!("slider-{}", id.0))).flex_1().min_w_0().h(px(10.)).rounded(px(2.)).bg(c(0x211a12)).border_1().border_color(LINE)
                 .child(canvas({ let track = track.clone(); move |b, _, _| track.set(b) }, |_, _, _, _| ()).absolute().size_full())
                 .children(slider::catalyst_bands(b, r.plain).into_iter().map(|(from, to)|
                     div().absolute().top_0().bottom_0().left(relative(from as f32)).w(relative((to - from) as f32)).bg(ca(0x8888ff, 0.2))))

@@ -3,7 +3,6 @@
 use woke_ui::places::Placed as _;
 use super::by_name::rolled;
 use super::item_tip::inspect::with_menu;
-use super::item_tip::{has_item_tip, item_tip};
 use super::unid_art::{self, ArtLook, Guess};
 use super::{Kit, Panel};
 use gpui::{AnyElement, Context, Div, FontWeight, SharedString, div, prelude::*, px, relative};
@@ -18,7 +17,7 @@ use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{item_picture, tip};
 
-struct Row { base: Arc<BaseType>, price: Option<SharedString>, tip: Option<Arc<serde_json::Value>> }
+struct Row { base: Arc<BaseType>, price: Option<SharedString> }
 pub(crate) struct Picker {
     of: Unid,
     /// One was taken: by the player, or as the only one it can be.
@@ -47,12 +46,6 @@ impl Kit {
 fn price_text(rates: &Rates, chaos: f64) -> String {
     let p = rates.auto_currency(&[chaos]);
     format!("{}{}", format_amount(p.min), match p.currency { "div" => " div", "ex" => " ex", _ => "c" })
-}
-/// A unique by name, as a listing's item: what its tooltip can say without one.
-fn as_listed(b: &BaseType) -> serde_json::Value {
-    let base = b.unique.as_ref().map(|u| u.base.as_str()).unwrap_or_default();
-    let mods = b.unique.as_ref().and_then(|u| u.fixed_stats.clone()).unwrap_or_default();
-    serde_json::json!({ "frameType": 3, "name": b.name, "typeLine": base, "baseType": base, "identified": true, "explicitMods": mods })
 }
 
 impl Panel {
@@ -182,8 +175,7 @@ impl Panel {
         };
         rows.sort_by_key(|r| order.iter().position(|n| *n == r.0.ref_name));
         let rows = rows.into_iter().map(|(base, _)| {
-            let listed = as_listed(&base);
-            Row { price: words.remove(&base.ref_name), tip: has_item_tip(&self.data, &listed).then(|| Arc::new(listed)), base }
+            Row { price: words.remove(&base.ref_name), base }
         }).collect();
         if let Some(u) = &mut self.unid { (u.rows, u.order) = (rows, Some(order)) }
     }
@@ -197,7 +189,7 @@ impl Panel {
 
     fn unique_name(&self, id: (&'static str, usize), r: &Row) -> AnyElement {
         let name = self.with_name_menu(div().placed(id), super::item_menu::Named::Item(r.base.ref_name.clone())).child(r.base.name.clone());
-        name.when_some(r.tip.clone(), |d, t| d.tooltip(with_menu(item_tip(self.data.clone(), t)))).into_any_element()
+        name.tooltip(with_menu(super::by_name::name_tip(&self.data, r.base.ref_name.clone()))).into_any_element()
     }
     /// Over the check: the pick, or the one that was taken with a way to change it.
     pub(crate) fn unid_part(&self, cx: &mut Context<Self>) -> Option<AnyElement> {

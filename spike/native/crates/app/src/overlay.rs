@@ -1184,6 +1184,12 @@ impl Overlay {
         self.shut(cx);
     }
 
+    /// A menu or list open over the check goes before the check itself.
+    fn check_back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(Open { shown: Shown::Window(c), .. }) = self.open.as_ref().filter(|_| !self.hidden) else { return false };
+        c.view.back_out(w, cx)
+    }
+
     /// Draws a sample item unseen, so the first real check is as quick as the next.
     fn warm(&mut self, game: Game, cx: &mut Context<Self>) -> bool {
         let Some(books) = self.books.clone().filter(|_| self.open.is_none()) else { return false };
@@ -1758,7 +1764,7 @@ impl Render for Overlay {
             })).on_modifiers_changed(cx.listener(|this, e: &ModifiersChangedEvent, _, cx| {
                 let m = e.modifiers;
                 this.play.icons.update(cx, |p, cx| p.alt(m.alt, !(m.control || m.shift || m.platform), cx));
-            })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, w, cx| if !this.kept_escape(w, cx) { this.escape(cx) }))
+            })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, w, cx| if !this.kept_escape(w, cx) && !this.check_back_out(w, cx) { this.escape(cx) }))
             // Asked last of all: whatever lies above may take the button first.
             .child(canvas(|_, _, _| (), { let me = cx.entity().downgrade(); move |_, _, w, _| w.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
                 if phase == DispatchPhase::Bubble && e.button == BACK { let _ = me.update(cx, |this, cx| this.mouse_back(e.position, screen, cx)); }

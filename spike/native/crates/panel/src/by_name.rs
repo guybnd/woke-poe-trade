@@ -203,7 +203,7 @@ impl Render for NameTip {
         };
         let base = self.info.as_ref().and_then(|i| if i.namespace == Namespace::CapturedBeast { Some("Captured beast".into()) } else { Some(i.unique.as_ref()?.base.clone()) }).map(|b| div().text_color(DIM).child(b));
         tip_frame().max_w(px(360.)).when(self.price.is_some(), |d| d.min_w(px(270.))).flex().flex_col().items_center().text_center()
-            .child(div().label(LG).text_color(ink).child(self.name.clone())).children(base)
+            .child(div().relative().label(LG).text_color(ink).child(self.name.clone()).children(woke_ui::places::word(|| self.name.clone()))).children(base)
             .children(self.words().into_iter().map(|g| div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center().children(g)))
             .children(self.facts.iter().map(|g| div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center()
                 .children(g.iter().map(|l| lit(l.iter().map(|p| p.0.as_str()).collect(), div().w_full().flex().flex_wrap().justify_center()).children(l.iter().map(|(t, ink)| div().max_w_full().text_color(*ink).child(whole(t))))))))

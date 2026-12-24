@@ -2,7 +2,7 @@
 //! `overlay where {"areas": [["button undo", [x, y, w, h]], ...], "words": [["Search", ...]]}`, each
 //! time that changes, in the overlay's own real pixels, as the dock's `dock where`. Off, and
 //! nothing is measured or kept, unless `on` was called.
-use gpui::{Bounds, Canvas, ElementId, InteractiveElement, ParentElement, Pixels, Stateful, Styled, canvas};
+use gpui::{Bounds, Canvas, ElementId, InteractiveElement, ParentElement, Pixels, Stateful, Styled, Window, canvas};
 use std::cell::{Cell, RefCell};
 
 type Place = (String, [i32; 4]);
@@ -33,6 +33,12 @@ fn seen<S: Into<String>>(kind: usize, name: impl FnOnce() -> S) -> Option<Canvas
             if f32::from(b.size.width) >= 1. && f32::from(b.size.height) >= 1. { note(kind, name, b, w.scale_factor()) }
         }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()
     })
+}
+/// A line of a text drawn by hand, at `b`.
+pub fn line(text: &str, b: Bounds<Pixels>, w: &Window) {
+    if !ON.get() { return }
+    let b = b.intersect(&w.content_mask().bounds);
+    if f32::from(b.size.width) >= 1. && f32::from(b.size.height) >= 1. { note(1, text.into(), b, w.scale_factor()) }
 }
 /// As a child of what is to be found. The name is only made in a test.
 pub fn spot<S: Into<String>>(name: impl FnOnce() -> S) -> Option<Canvas<()>> { seen(0, name) }

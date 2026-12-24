@@ -3876,7 +3876,12 @@ pub(crate) fn register_tooltip_mouse_handlers(
 
     window.on_mouse_event({
         let active_tooltip = active_tooltip.clone();
-        move |_: &MouseDownEvent, _phase, window: &mut Window, _cx| {
+        move |e: &MouseDownEvent, _phase, window: &mut Window, _cx| {
+            // A right-click opens a menu here: one still on its way would cover it.
+            let on_its_way = matches!(active_tooltip.borrow().as_ref(), Some(ActiveTooltip::WaitingForShow { .. }));
+            if e.button == MouseButton::Right && on_its_way {
+                active_tooltip.borrow_mut().take();
+            }
             // A click beside one kept with Alt leaves it.
             if !window.modifiers().alt
                 && !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)) {

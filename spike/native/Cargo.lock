@@ -7577,6 +7577,7 @@ dependencies = [
  "libc",
  "serde",
  "serde_json",
+ "woke-background",
  "woke-choices",
  "woke-core",
  "woke-net",

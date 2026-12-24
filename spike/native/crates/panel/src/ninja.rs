@@ -621,7 +621,7 @@ impl InstantCard {
                 d.child(div().mt(z(2.)).flex().items_center().label(z(15.)).text_color(DIM).child(format!("Your {have} =\u{a0}"))
                     .child(price_text(&total, 15. * BIG, poe2).text_color(MAGIC)))
             })
-            .children(doubt.map(|x| price_lines(&a.doubt_text(&x), 11.5 * BIG, poe2).label(z(11.5)).max_w(z(288.)).justify_center().text_color(WARN)))
+            .children(doubt.map(|x| price_lines(&a.doubt_text(&x), 11.5 * BIG, poe2).relative().children(woke_ui::places::word(|| format!("doubt {}", a.doubt_text(&x)))).label(z(11.5)).max_w(z(288.)).justify_center().text_color(WARN)))
     }
 
     fn graph(&self, f: &Found, cx: &mut Context<Self>) -> AnyElement {
@@ -685,7 +685,7 @@ impl Render for InstantCard {
         let open = self.special.imbue_card().filter(|_| self.imbue).map(|body| gpui::deferred(gpui::anchored().position(point(b.origin.x, b.origin.y + b.size.height + px(4.))).snap_to_window_with_margin(px(4.)).child(body)).with_priority(5));
         let card = div().flex().flex_col().min_w(z(240.)).max_w(z(320.)).border_1().border_color(edge).bg(c(0x060504))
             .shadow(vec![shadow(0., 6. * BIG, 24. * BIG, 0., ca(0, 0.7), false)]).text_color(DIM).label(z(11.5)).line_height(relative(1.3))
-            .child(self.head(tint, art, cx)).child(self.rates(found.as_ref()).placed("instant-price").on_mouse_down(MouseButton::Right, self.menu(true, cx))).children(self.special.blocks(&self.about, tint, imbue, check))
+            .child(self.head(tint, art, cx)).child(self.rates(found.as_ref()).relative().children(woke_ui::places::word(|| found.as_ref().map_or("no price".into(), |f| format!("price {}", f.row.chaos)))).placed("instant-price").on_mouse_down(MouseButton::Right, self.menu(true, cx))).children(self.special.blocks(&self.about, tint, imbue, check))
             .when(ask, |d| d.child(div().placed("instant-live").flex().justify_center().items_center().gap(z(5.)).px(z(8.)).py(z(4.)).border_t_1().border_color(edge)
                 .bg(vertical(c(0x2a2117), c(0x1a140e))).text_color(CURRENCY).cursor_pointer().hover(|s| s.bg(vertical(c(0x3a2e20), c(0x241b12))))
                 .child("Price check").child(div().ml(z(2.)).child(key_cap("Space").text_size(z(11.)).line_height(z(14.)).px(z(5.))))

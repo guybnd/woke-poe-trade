@@ -14,6 +14,15 @@ impl Framed for Panel {
 }
 
 impl Panel {
+    /// Escape shuts what lies over the check first: a menu, a list, the box for a saved
+    /// search, or the line being added. False: there was nothing. The window that holds
+    /// the check asks too: a click on a menu's button leaves the keyboard outside of it.
+    pub fn back_out(&mut self, w: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.item_menu.take().is_some() | self.menu.take().is_some() || self.magic_menu.take().is_some() || self.cluster.take().is_some() { cx.notify(); return true }
+        if self.shut_save(cx) || self.shut_unit_menu(cx) || self.shut_online(cx) || self.shut_map_parts(w, cx) { return true }
+        if self.frame.shut() || self.shut_picker(w, cx) { cx.notify(); return true }
+        self.clear_add_line(w, cx)
+    }
     /// Its listings are often for signed-in players only.
     fn warrant_hint(&self) -> Option<gpui::Div> {
         (self.item.info.ref_name == "Mercenary Warrant" && self.listings.is_none() && !self.web.builtin).then(|| div().mt(px(16.)).child(
@@ -32,7 +41,7 @@ impl Panel {
 impl Panel {
     fn note_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let words = self.note.clone()?;
-        Some(div().flex().items_center().gap(px(12.)).child(words).children(self.undo.clone().map(|undo| {
+        Some(div().relative().children(woke_ui::places::word(|| format!("note {words}"))).flex().items_center().gap(px(12.)).child(words).children(self.undo.clone().map(|undo| {
             woke_ui::widgets::button("note-undo").occlude().child("Undo").on_click(cx.listener(move |this, _, _, cx| {
                 (this.note, this.undo) = (None, None);
                 undo(cx);
@@ -79,7 +88,7 @@ impl Render for Panel {
                 .children(search).children(results).children(bulk).children(self.warrant_hint()).children(self.stack_line()));
         // The bar for a new price stays in view under a long list.
         shell(self, &scroll, rate, right, content, listed, note, window, cx)
-            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.item_menu.take().is_some() | this.menu.take().is_some() || this.magic_menu.take().is_some() || this.cluster.take().is_some() { cx.notify() } else if this.shut_save(cx) {} else if this.shut_unit_menu(cx) || this.shut_online(cx) || this.shut_map_parts(w, cx) {} else if this.frame.shut() || this.shut_picker(w, cx) { cx.notify() } else if this.clear_add_line(w, cx) {}
+            .on_action(cx.listener(|this, _: &Escape, w, cx| if this.back_out(w, cx) {}
                 // Out of the box typed in first; the next one closes the check.
                 else if w.context_stack().iter().any(|c| c.contains("Field")) { w.blur(cx) } else { cx.propagate() }))
             .on_mouse_move(cx.listener(|this, e, _, cx| this.drag_to(e, cx)))

@@ -7,6 +7,7 @@
 //! [`wrap`] is for whoever makes a tooltip, whatever view it is; a tooltip that is
 //! only a hint in words stays `widgets::tip`. [`KeptTips`] holds the kept ones; whoever owns the window makes one, says so with
 //! [`KeptTips::host`] and draws it over everything else while it is [`KeptTips::busy`].
+use crate::places::Placed as _;
 use crate::theme::*;
 use crate::widgets::{key_cap, tip};
 use gpui::{AnyElement, AnyView, App, AvailableSpace, Bounds, Context, CursorStyle, Div, Element, ElementId, Entity, Global, GlobalElementId, InspectorElementId, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Size, Style, Window, canvas, div, fill, point, prelude::*, px, zoomed};
@@ -65,7 +66,7 @@ pub fn light_line(text: &str, b: Bounds<Pixels>, w: &mut Window) {
 /// The same for a line that is an element: behind its words.
 pub fn lit(text: String, line: Div) -> Div {
     let own = text.clone();
-    line.relative().child(canvas(move |_, _, _| line_placed(&own), move |b, _, w, _| light_line(&text, b, w)).absolute().top_0().left_0().size_full())
+    line.relative().child(canvas(move |b, w, _| { line_placed(&own); crate::places::line(&own, b, w) }, move |b, _, w, _| light_line(&text, b, w)).absolute().top_0().left_0().size_full())
 }
 
 // ---- one tooltip ----
@@ -103,7 +104,7 @@ impl RenderOnce for KeyLine {
         if SAID.take() { self.says.set(true) }
         let alt = w.modifiers().alt;
         let line = |key: Option<&'static str>, text: &'static str| div().w_full().flex().flex_wrap().items_center().justify_center().text_center().gap(px(6.)).px(px(8.)).pt(px(3.)).pb(px(4.))
-            .bg(TIP_BG).border_1().border_t_0().border_color(LINE).body(XS).text_color(DIM).children(key.map(key_cap)).child(div().max_w_full().child(text));
+            .bg(TIP_BG).border_1().border_t_0().border_color(LINE).body(XS).text_color(DIM).children(key.map(key_cap)).child(div().max_w_full().relative().children(crate::places::word(|| text)).child(text));
         let own = match self.kept {
             Some((true, _)) => Some(line(Some("Alt"), "Hold to move or close · clicks go to the game").text_color(GOLD_HI)),
             Some((_, true)) => Some(line(None, "Lines the other lacks are lit · drag apart to split")),
@@ -141,7 +142,7 @@ impl Element for Under {
 }
 
 fn round(id: &'static str, right: f32, sign: AnyElement, help: &'static str) -> gpui::Stateful<Div> {
-    div().id(id).debug_selector(move || id.into()).absolute().top(px(4.)).right(px(right)).size(px(20.)).rounded_full().flex().items_center().justify_center().occlude().cursor_pointer()
+    div().placed(id).debug_selector(move || id.into()).absolute().top(px(4.)).right(px(right)).size(px(20.)).rounded_full().flex().items_center().justify_center().occlude().cursor_pointer()
         .bg(ca(0x140e08, 0.92)).border_1().border_color(c(0x6b5636)).text_color(c(0xd8cfc0)).hover(|s| s.text_color(c(0xffffff)).bg(c(0x3a2c18))).tooltip(tip(help)).child(sign)
 }
 
@@ -164,7 +165,7 @@ impl Render for Tip {
         let handle = host.filter(|_| w.modifiers().alt || is_kept).map(|host| {
             let here = Rc::new(Cell::new(Point::default()));
             let seen = here.clone();
-            div().id("tip-handle").debug_selector(|| "tip-handle".into()).absolute().top_0().left_0().w_full().h(px(HANDLE)).cursor(CursorStyle::OpenHand)
+            div().placed("tip-handle").debug_selector(|| "tip-handle".into()).absolute().top_0().left_0().w_full().h(px(HANDLE)).cursor(CursorStyle::OpenHand)
                 .child(canvas(move |b, _, _| seen.set(b.origin), |_, _, _, _| ()).absolute().size_full())
                 .on_mouse_down(MouseButton::Left, move |e: &MouseDownEvent, w, cx| {
                     let z = w.zoom();
@@ -182,7 +183,7 @@ impl Render for Tip {
                 .when(over, |d| d.text_color(c(0x0b0b0b)).bg(GOLD_HI).border_color(GOLD_HI)).on_click(act(KeptTips::over))]
         });
         let away = kept.is_some_and(|k| !k.2);
-        div().debug_selector(|| "item-tip".into()).when(!is_kept, |d| d.p(px(GAP))).flex().flex_col().items_start()
+        div().relative().children(crate::places::spot(move || id.map_or("item-tip".to_string(), |id| format!("kept-tip-{id}")))).debug_selector(|| "item-tip".into()).when(!is_kept, |d| d.p(px(GAP))).flex().flex_col().items_start()
             .child(Under {
                 top: div().relative().child(start).child(self.inner.clone()).child(end).children(handle).children(buttons.into_iter().flatten()).into_any_element(),
                 foot: KeyLine { says: self.says.clone(), kept: kept.map(|_| (away, paired)), menu: self.menu }.into_any_element(),
@@ -389,7 +390,7 @@ impl Render for KeptTips {
             }))
             .children(self.words.iter().enumerate().map(|(i, word)| {
                 let x = round("word-close", 4., div().body(MD).child("×").into_any_element(), "Close").on_click(cx.listener(move |this, _, _, cx| this.close_words(i, cx)));
-                div().id(("kept-word", i)).debug_selector(move || format!("kept-word-{i}")).absolute().left(word.at.x).top(word.at.y).occlude().on_any_mouse_down(|_, _, cx| cx.stop_propagation())
+                div().placed(("kept-word", i)).debug_selector(move || format!("kept-word-{i}")).absolute().left(word.at.x).top(word.at.y).occlude().on_any_mouse_down(|_, _, cx| cx.stop_propagation())
                     .child(zoomed(word.zoom, div().relative().child(mark(true)).child((word.draw)()).child(mark(false)).child(x))).child(measured(&word.size))
             }))
             .children(over.map(|l| zoomed(zoom, div().absolute().size_0().child(l(true))))).children(drag)
