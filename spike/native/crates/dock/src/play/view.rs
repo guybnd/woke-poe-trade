@@ -219,7 +219,10 @@ impl Play {
         // While you play the game side says where the mouse is: a window that gave it back hears no leaving.
         if self.core.active && self.core.is_over(s) != on { self.with(cx, |c| c.mouse_on(s, on)); }
     }
-    fn down(&mut self, id: Id, cx: &mut Context<Self>) { if !self.core.active { self.opened = self.with(cx, |c| c.press(id, true)) } }
+    fn down(&mut self, id: Id, cx: &mut Context<Self>) {
+        // A new press: the one that opened the overlay may have come up where we didn't hear it.
+        self.opened = !self.core.active && self.with(cx, |c| c.press(id, true));
+    }
     fn up(&mut self, id: Id, cx: &mut Context<Self>) {
         if std::mem::take(&mut self.opened) || !self.core.active { return }
         self.with(cx, |c| c.click(id));

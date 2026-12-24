@@ -69,7 +69,8 @@ impl Overlay {
                 platform::set_hit_areas(&areas);
             }
         }
-        cx.notify();
+        // These change nothing here, and the page's clock comes by all the time.
+        if !matches!(e, PlayEvent::Page(_) | PlayEvent::Areas(_) | PlayEvent::Pins(_) | PlayEvent::Keyboard(_)) { cx.notify() }
     }
     fn open_from_play(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
         let kind = self.settings.borrow_mut().widget_by_id(id).and_then(|w| w["wmType"].as_str().map(str::to_owned));

@@ -524,3 +524,20 @@ fn pins_from_before_come_once() {
         assert!(c.pins.0.is_empty());
     }
 }
+
+/// Putting away the only icon while you play leaves its Undo to be seen.
+#[test]
+fn an_undo_is_seen_without_any_icon() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        c.from_page(&json!({ "icons": [{ "id": "trade", "title": "Trades", "show": true }] }));
+        c.state(true, false, false);
+        for id in c.shown().iter().map(|s| s.id).collect::<Vec<_>>() { c.dismiss(id, For::Here) }
+        assert!(c.groups().is_empty() && c.wanted());
+        c.state(true, false, true);
+        assert!(!c.wanted());
+        c.state(true, false, false);
+        c.tick(c.world.now + 11_000.);
+        assert!(!c.wanted());
+    }
+}

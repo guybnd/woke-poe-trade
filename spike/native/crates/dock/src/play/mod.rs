@@ -142,7 +142,7 @@ impl Spot {
 pub enum Held { /** Until the overlay shuts. */ Click, Key }
 #[derive(Default)]
 struct Lines { list: Vec<Message>, closed: Vec<(String, String)> }
-pub enum Back { Icons(Undo, Value), Module(String) }
+pub enum Back { Icons(Undo, Option<Value>), Module(String) }
 pub struct Toast { pub id: Id, pub text: String, until: f64, back: Back }
 
 /// `r`: left, top, width and height on the overlay.
@@ -285,7 +285,7 @@ impl Core {
     fn tool(&self, id: Id) -> Option<&dyn Tool> { self.tools.iter().find(|t| t.id() == id).map(|t| &**t) }
     pub fn place(&self) -> Where { Where::of(self.world.zone.kind) }
     /// Anything to be seen while the game has the keyboard.
-    pub fn wanted(&self) -> bool { self.found && !self.active && (!self.groups().is_empty() || !self.pinned().is_empty() || self.kept().is_some()) }
+    pub fn wanted(&self) -> bool { self.found && !self.active && (!self.groups().is_empty() || !self.pinned().is_empty() || self.kept().is_some() || (self.toast.is_some() && !self.blocked)) }
     /// With the overlay open the window itself is there.
     fn kept(&self) -> Option<&Kept> { self.kept.as_ref().filter(|_| !self.active && !self.blocked) }
     pub fn lines(&self) -> (Vec<(Id, Message)>, usize) {
@@ -503,8 +503,10 @@ impl Core {
         if how == For::Always { ids.extend(self.page.iter().filter(|(_, l)| l.into.as_deref() == Some(id)).map(|(i, _)| *i)) }
         ids.sort_unstable();
         ids.dedup();
-        let seen = self.world.settings.borrow().value["woke"]["seenNews"].clone();
-        if how == For::Always && id == "whats-new" { self.act(id, "all", "") }
+        // For good, What's new counts as read; its Undo takes that back too.
+        let news = how == For::Always && id == "whats-new";
+        let seen = news.then(|| self.world.settings.borrow().value["woke"]["seenNews"].clone());
+        if news { self.act(id, "all", "") }
         let w = &mut self.world;
         let (said, undo) = self.away.put(&mut w.settings.borrow_mut(), &ids, how, &w.zone, w.now, w.offset);
         w.say(PlayEvent::Changed);
@@ -522,7 +524,7 @@ impl Core {
         match self.toast.take().map(|t| t.back) {
             Some(Back::Icons(u, seen)) => {
                 self.away.undo(&mut self.world.settings.borrow_mut(), u);
-                if !seen.is_null() { self.world.settings.borrow_mut().value["woke"]["seenNews"] = seen }
+                if let Some(seen) = seen { self.world.settings.borrow_mut().value["woke"]["seenNews"] = seen }
                 self.world.say(PlayEvent::Changed);
             }
             Some(Back::Module(m)) => self.world.change(|s| s.set_module(&m, true)),
