@@ -7719,6 +7719,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-trades"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "regex",
+ "serde",
+ "serde_json",
+ "woke-base",
+ "woke-core",
+ "woke-net",
+]
+
+[[package]]
 name = "woke-ui"
 version = "0.0.0"
 dependencies = [

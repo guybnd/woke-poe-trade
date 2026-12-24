@@ -1,0 +1,16 @@
+[package]
+name = "woke-trades"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-base = { path = "../base" }
+woke-core = { path = "../core" }
+woke-net = { path = "../net" }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+flate2 = "1"
