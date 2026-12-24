@@ -2,7 +2,6 @@
 //! The icons themselves are `woke_dock::play`.
 use super::Overlay;
 use crate::platform::{self, Cmd, HitArea, Rect};
-use crate::tools::READY;
 use gpui::{ClipboardItem, Context, Entity, Subscription, Window, prelude::*};
 use serde_json::{Value, json};
 use woke_dock::play::{Play, PlayEvent};
@@ -84,9 +83,9 @@ impl Overlay {
     fn open_from_play(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
         let kind = self.settings.borrow_mut().widget_by_id(id).and_then(|w| w["wmType"].as_str().map(str::to_owned));
         match kind.as_deref() {
+            // It brings the overlay up itself.
             Some("woke-loot-filter") => return self.open_loot_at(None, window, cx),
-            Some(kind) if READY.contains(&kind) => self.tools.update(cx, |t, cx| t.set(id, true, cx)),
-            Some(kind) => self.other(kind, window, cx),
+            Some(kind) => self.open_tool(Some(id), kind, window, cx),
             None => return,
         }
         if !self.active { platform::send(Cmd::OpenOverlay) }

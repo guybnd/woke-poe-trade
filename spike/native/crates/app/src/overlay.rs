@@ -22,7 +22,7 @@ use crate::web::{Web, WebEvent};
 use woke_pages::Said;
 use crate::platform::{self, Cmd, Event, Hold, Rect};
 use woke_dock::{Dock, DockEvent, Shared};
-use woke_settings::{Settings, keys};
+use woke_settings::{Settings, keys, opens::{Opens, opens}};
 mod dock;
 mod checks;
 mod item_ties;
@@ -578,14 +578,8 @@ impl Overlay {
                 self.apply_settings(cx);
                 self.tools.read(cx).told();
             }
-            DockEvent::Open { id, kind } if READY.contains(&kind.as_str()) => self.tools.update(cx, |t, cx| t.set(*id, true, cx)),
+            DockEvent::Open { id, kind } => self.open_tool(Some(*id), kind, window, cx),
             DockEvent::Close { id, kind } if READY.contains(&kind.as_str()) => self.tools.update(cx, |t, cx| t.set(*id, false, cx)),
-            DockEvent::Open { kind, .. } if kind == "woke-loot-filter" => self.open_loot_at(None, window, cx),
-            DockEvent::Open { id, kind } => {
-                self.settings.borrow_mut().set_open(*id, false);
-                self.save_settings();
-                self.other(kind, window, cx);
-            }
             DockEvent::Close { kind, .. } => if kind == "woke-loot-filter" { self.shut_loot(cx) },
             DockEvent::Settings(kind) => self.open_settings(kind, cx),
             DockEvent::Search(text) => self.search_for(text, cx),
@@ -598,6 +592,18 @@ impl Overlay {
             }
         }
         cx.notify();
+    }
+    /// Every way to open a tool ends here: `id` is its window's, when it has one saved.
+    fn open_tool(&mut self, id: Option<i64>, kind: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let id = id.or_else(|| self.settings.borrow().widget(kind)["wmId"].as_i64());
+        match (opens(kind), id) {
+            (Opens::Page, Some(id)) => return self.tools.update(cx, |t, cx| t.set(id, true, cx)),
+            (Opens::Filter, _) => return self.open_loot_at(None, window, cx),
+            _ => {}
+        }
+        // It has no window that could be open.
+        if let Some(id) = id { self.settings.borrow_mut().set_open(id, false); self.save_settings() }
+        if opens(kind) == Opens::Settings { self.open_settings(kind, cx) } else { self.other(kind, window, cx) }
     }
     /// The settings window, on the page of a tool that has no window of its own.
     fn open_settings(&mut self, kind: &str, cx: &mut Context<Self>) {
@@ -623,13 +629,12 @@ impl Overlay {
         if platform::page_asked(said) { return }
         match said {
             Said::OpenOverlay => platform::send(Cmd::OpenOverlay),
-            Said::OpenNative(kind) if kind == "woke-loot-filter" => self.open_loot_at(None, window, cx),
             Said::ShowMe { kind, spot } if kind == "woke-loot-filter" => {
                 self.open_loot_at(None, window, cx);
                 if let Some(e) = &self.loot { e.update(cx, |e, cx| e.show_me(spot, cx)) }
             }
             Said::FilterKey(what) => self.filter_key(what, window, cx),
-            Said::ShowMe { kind, .. } | Said::OpenNative(kind) => self.other(kind, window, cx),
+            Said::ShowMe { kind, .. } | Said::OpenNative(kind) => self.open_tool(None, kind, window, cx),
             Said::PriceCheck { clipboard, item, at, listing, .. } => {
                 self.reprice = listing.clone().map(|id| (id, Instant::now()));
                 let at = (self.rect.x + at[0] as i32, self.rect.y + at[1] as i32);

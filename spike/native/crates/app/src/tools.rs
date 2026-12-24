@@ -16,18 +16,16 @@ use std::sync::{Arc, Mutex};
 use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
 use woke_dock::Shared;
+use woke_settings::opens::{Opens, opens};
 use woke_pages::sites::Site;
 use woke_pages::tell::{changed, flush};
 use woke_pages::windows::{Keys, Pressed, Sites};
 use woke_pages::{Said, tell};
 use woke_web::{Browser, Event, Options, Place, page};
 
-/// The windows whose calls are all answered. The rest say they aren't in the native app yet:
-/// - campaign: an icon and its card on the dock, no window
-pub const READY: [&str; 32] = ["woke-net-worth", "woke-trade", "woke-session-analytics", "woke-stacked-decks", "woke-market-tracker", "woke-essence-scan", "woke-runeshape-scan",
-    "settings", "woke-regex-library", "woke-poe-re", "woke-trade-searches", "woke-boss-runs", "woke-map-mods", "woke-map-check", "woke-megalo", "woke-forbidden",
-    "woke-watchers-eye", "woke-lab-gems", "woke-lab", "woke-challenges", "woke-disenchant", "woke-soul-cores", "woke-wickerman", "woke-scrying", "woke-scarab-flip", "woke-pob-builds",
-    "woke-mechanics", "woke-run-timer", "woke-atlas-strategies", "woke-craft", "woke-search", "item-check"];
+pub use woke_settings::opens::PAGES as READY;
+/// Nothing of it is ever on the browser window: drawn here, or an icon over the game only.
+fn no_window(kind: &str) -> bool { NATIVE.contains(&kind) || opens(kind) == Opens::Settings }
 /// The one a kept browser draws unseen after launch.
 const TRIED: &str = "woke-regex-library";
 /// An item can be for a look only, with the game still in front.
@@ -420,7 +418,7 @@ impl Tools {
         self.hand(Hand { words: woke_pages::event("MAIN->OVERLAY::woke-dock", what.clone()), wake }, cx)
     }
     fn any_open(&self) -> bool {
-        self.boxed || self.settings.borrow().widgets().iter().any(|w| w["wmWants"] == "show" && !w["wmType"].as_str().is_some_and(|k| NATIVE.contains(&k)))
+        self.boxed || self.settings.borrow().widgets().iter().any(|w| w["wmWants"] == "show" && !w["wmType"].as_str().is_some_and(no_window))
     }
 
     /// The page is to open a tool by itself. It is asked again when it had its
@@ -500,7 +498,7 @@ impl Tools {
                 // It ended by itself: nothing of it is open.
                 self.shut();
                 self.again(cx);
-                let open: Vec<i64> = self.settings.borrow().widgets().iter().filter(|w| w["wmWants"] == "show" && !w["wmType"].as_str().is_some_and(|k| NATIVE.contains(&k))).filter_map(|w| w["wmId"].as_i64()).collect();
+                let open: Vec<i64> = self.settings.borrow().widgets().iter().filter(|w| w["wmWants"] == "show" && !w["wmType"].as_str().is_some_and(no_window)).filter_map(|w| w["wmId"].as_i64()).collect();
                 for id in open { self.settings.borrow_mut().set_open(id, false) }
                 cx.emit(ToolsEvent::Changed);
             }
@@ -588,7 +586,7 @@ impl Tools {
             },
             // Its settings follow; the window doesn't wait for them.
             Heard::Said(Said::Opened { id: tool, kind }) => {
-                if !w.held.ready() || self.trying.is_some() || NATIVE.contains(&kind.as_str()) { return }
+                if !w.held.ready() || self.trying.is_some() || no_window(&kind) { return }
                 // One opened here, that the page heard of.
                 if !self.resting && self.settings.borrow_mut().widget_by_id(tool).is_some_and(|w| w["wmWants"] == "show") { return self.give_keys() }
                 self.expect(false, cx);
