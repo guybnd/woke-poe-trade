@@ -1,19 +1,26 @@
 diff --git a/spike/native/vendor/gpui/src/elements/div.rs b/spike/native/vendor/gpui/src/elements/div.rs
-index 59038cf..a4bc4c9 100644
+index 59038cf..e8e53a8 100644
 --- a/spike/native/vendor/gpui/src/elements/div.rs
 +++ b/spike/native/vendor/gpui/src/elements/div.rs
-@@ -3877,7 +3877,9 @@ pub(crate) fn register_tooltip_mouse_handlers(
+@@ -3876,8 +3876,15 @@ pub(crate) fn register_tooltip_mouse_handlers(
+ 
      window.on_mouse_event({
          let active_tooltip = active_tooltip.clone();
-         move |_: &MouseDownEvent, _phase, window: &mut Window, _cx| {
+-        move |_: &MouseDownEvent, _phase, window: &mut Window, _cx| {
 -            if !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)) {
++        move |e: &MouseDownEvent, _phase, window: &mut Window, _cx| {
++            // A right-click opens a menu here: one still on its way would cover it.
++            let on_its_way = matches!(active_tooltip.borrow().as_ref(), Some(ActiveTooltip::WaitingForShow { .. }));
++            if e.button == MouseButton::Right && on_its_way {
++                active_tooltip.borrow_mut().take();
++            }
 +            // A click beside one kept with Alt leaves it.
 +            if !window.modifiers().alt
 +                && !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)) {
                  clear_active_tooltip_if_not_hoverable(&active_tooltip, window);
              }
          }
-@@ -3924,6 +3926,9 @@ pub(crate) fn register_tooltip_mouse_handlers(
+@@ -3924,6 +3931,9 @@ pub(crate) fn register_tooltip_mouse_handlers(
      window.on_mouse_event({
          let active_tooltip = active_tooltip.clone();
          move |_: &ScrollEvent, _phase, window: &mut Window, _cx| {
@@ -23,7 +30,7 @@ index 59038cf..a4bc4c9 100644
              // Scrolling moves content under a still pointer, so a pending tooltip would otherwise
              // be shown over whatever element ends up beneath it.
              let is_waiting_for_show = matches!(
-@@ -3974,7 +3979,8 @@ fn handle_tooltip_mouse_move(
+@@ -3974,7 +3984,8 @@ fn handle_tooltip_mouse_move(
      let action = match active_tooltip.borrow().as_ref() {
          None => {
              let is_hovered = check_is_hovered(window);
@@ -33,7 +40,7 @@ index 59038cf..a4bc4c9 100644
                  Action::ScheduleShow
              } else {
                  Action::None
-@@ -3989,7 +3995,9 @@ fn handle_tooltip_mouse_move(
+@@ -3989,7 +4000,9 @@ fn handle_tooltip_mouse_move(
              }
          }
          Some(ActiveTooltip::Visible { is_hoverable, .. }) => {
@@ -43,7 +50,7 @@ index 59038cf..a4bc4c9 100644
                  && !check_is_hovered(window)
                  && (!*is_hoverable
                      || !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)))
-@@ -4119,7 +4127,12 @@ fn handle_tooltip_check_visible_and_update(
+@@ -4119,7 +4132,12 @@ fn handle_tooltip_check_visible_and_update(
          CancelHide(AnyTooltip),
      }
  

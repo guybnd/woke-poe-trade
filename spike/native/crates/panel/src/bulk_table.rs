@@ -477,7 +477,7 @@ impl BulkTable {
         let link = self.trade_link();
         let retry = Self::small("bulk-retry").child(if wait > 0. { format!("Retry ({wait}s)") } else { "Retry".into() });
         div().mt(px(8.)).mb(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
-            .child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(error))
+            .relative().children(woke_ui::places::word(|| format!("failed {}", words::failure(error)))).child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(error))
             .child(div().flex().gap(px(6.))
                 .child(if wait > 0. { retry.opacity(0.5) } else { retry.on_click(cx.listener(|this, _, _, cx| this.search(cx))) })
                 .child(Self::small("bulk-browser").child("Browser").on_click(cx.listener(move |_, _, _, cx| cx.emit(BulkEvent::Browse(link.clone())))))

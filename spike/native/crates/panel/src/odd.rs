@@ -281,6 +281,13 @@ impl Render for Odd {
 #[derive(Clone)]
 pub enum View { Check(Entity<Panel>), Odd(Entity<Odd>) }
 impl View {
+    /// Escape, for what lies over it: see `Panel::back_out`.
+    pub fn back_out(&self, w: &mut Window, cx: &mut App) -> bool {
+        match self {
+            View::Check(p) => p.update(cx, |p, cx| p.back_out(w, cx)),
+            View::Odd(p) => p.update(cx, |p, cx| { let shut = p.frame.shut(); if shut { cx.notify() } shut }),
+        }
+    }
     pub fn frame<R>(&self, cx: &mut App, f: impl FnOnce(&mut Frame) -> R) -> R {
         match self {
             View::Check(p) => p.update(cx, |p, cx| {
