@@ -127,7 +127,14 @@ every call to it too: no call leaves the PC.
 
 ## Results (24 December 2026)
 
-@@CASES@@
+| Piece | Where | Compared | Handed over |
+| --- | --- | --- | --- |
+| Game log | `src/log` | 3,200 cases, 0 different | yes, `81555d612` |
+| Saved files: sessions, deck sessions, trades, offers, deaths | `src/files/{sessions,lists,mod}.rs` | with the price files: 6,344 cases, 0 different | yes, this commit |
+| Price files | `src/files/market.rs` | as above | not yet |
+| Stash tabs, sales, PoE 2 stash, character, switches, trade allowance | `src/site` | 11,606 cases on a made-up site | not yet |
+
+PoE 1 and PoE 2 are both in every number.
 
 No difference is left out of the comparison. What it treats as equal: each
 app's own folder in a path, the time in a set-aside file's name and in the
@@ -141,22 +148,7 @@ too.
 
 ### Times
 
-Today / native in ms, the middle of three runs, on a busy devbox
-(`SPEED=1 sh goldens/background/run.sh files signed`). Native was faster in
-every row of all three.
-
 @@TIMES@@
-
-6,000 items and 5,000 sales are stress sizes: the site sends at most the last
-100 sales. Those two run from the site's reply to the page's answer, so they
-include the test's own passing of the reply.
-
-- "Asked again" comes from memory: the last 100 histories are kept until the
-  next save. One not asked before, and near the top of the price list, took
-  0.4 to 0.5 ms against 0.06 in earlier runs: today keeps every day in memory.
-  After the same work today's side held 316 to 337 MB, native 97 to 98 MB.
-- Answer on threads that are kept. A new thread's first answer costs about
-  0.1 ms more; both examples keep theirs.
 
 ### Who writes woke-app.json
 

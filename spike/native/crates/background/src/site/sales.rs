@@ -3,9 +3,9 @@
 use super::items::{jn, s, sale_fields};
 use super::limit::{Limiter, SALES};
 use super::{Fail, Reader, SIGNED_OUT};
-use crate::files::{league_name, read_strict_text, write};
+use crate::files::{league_name, read_file, read_strict_text, write};
 use crate::game::Game;
-use crate::json::{fields, parse, rows, shown, text};
+use crate::json::{fields, parse, rows, shown, text, utf8};
 use crate::spread;
 use serde::Deserialize;
 use serde_json::value::RawValue;
@@ -85,10 +85,17 @@ fn ours<'a>(f: &File<'a>) -> Option<&'a str> {
     f.sales.map(RawValue::get).filter(|l| f.version.is_some_and(|v| v.get() == "1") && l.starts_with('['))
 }
 
-/// The sales of a file's text, when it is one of ours.
+/// The sales of a file's text, when it is one of ours. Looked through once.
 fn saved(file: &str) -> Option<Vec<&RawValue>> {
-    let f: File = serde_json::from_str(file).ok()?;
-    rows(ours(&f)?)
+    #[derive(Deserialize)]
+    struct Whole<'a> {
+        #[serde(borrow)]
+        version: Option<&'a RawValue>,
+        #[serde(borrow)]
+        sales: Vec<&'a RawValue>,
+    }
+    let f: Whole = serde_json::from_str(file).ok()?;
+    f.version.is_some_and(|v| v.get() == "1").then_some(f.sales)
 }
 
 /// By id and time (an item sold again is another sale), newest first.
@@ -130,6 +137,8 @@ fn with_error(mut file: String, error: Option<&Fail>) -> String {
 #[derive(Default)]
 struct State {
     running: Option<String>,
+    /// Reads that wait for the one running: only they need its answer kept.
+    waiting: usize,
     answer: Option<Result<String, String>>,
     last_fetch: f64,
     last_try: f64,
@@ -192,8 +201,11 @@ impl Sales {
                     drop(st);
                     return Ok(self.reply(r, league));
                 }
-                st = self.done.wait_while(st, |st| st.running.is_some()).unwrap();
-                return st.answer.clone().expect("a read that ended has an answer");
+                st.waiting += 1;
+                st = self.done.wait_while(st, |st| st.answer.is_none()).unwrap();
+                st.waiting -= 1;
+                let answer = if st.waiting > 0 { st.answer.clone() } else { st.answer.take() };
+                return answer.expect("a read that ended has an answer");
             }
             let now = r.site.now();
             let due = match mode {
@@ -217,7 +229,7 @@ impl Sales {
         }
         let answer = self.ask(r, league);
         let mut st = self.state.lock().unwrap();
-        st.answer = Some(answer.clone());
+        st.answer = (st.waiting > 0).then(|| answer.clone());
         st.running = None;
         drop(st);
         self.done.notify_all();
@@ -262,10 +274,18 @@ impl Sales {
         let file = self.file(league);
         // A file that can't be read right now stops this: the sales in it that
         // the site no longer has would be gone.
-        let kept = read_strict_text(&file).and_then(|old| {
-            let sales = merge(&old.as_deref().and_then(saved).unwrap_or_default(), fresh);
-            let next = file_text(league, Some(r.site.now()), &sales);
+        let add = |old: Vec<&RawValue>| {
+            let next = file_text(league, Some(r.site.now()), &merge(&old, fresh));
             write(&file, &next).map(|_| next)
+        };
+        let kept = read_file(&file).and_then(|bytes| {
+            let old = utf8(bytes.unwrap_or_default());
+            if let Some(sales) = saved(&old) {
+                return add(sales);
+            }
+            // Missing, damaged, or not ours: with all care.
+            let old = read_strict_text(&file)?.unwrap_or_default();
+            add(saved(&old).unwrap_or_default())
         });
         match kept {
             Ok(next) => {

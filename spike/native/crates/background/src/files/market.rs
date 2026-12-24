@@ -197,6 +197,20 @@ impl Day {
     }
 }
 
+/// The text of a long list, by a few threads.
+fn long(v: &Value) -> String {
+    let Some(list) = v.as_array().filter(|l| l.len() > 1000) else { return text(v) };
+    let parts: Vec<&[Value]> = list.chunks(list.len() / 4 + 1).collect();
+    let parts = spread(&parts, 1, |p| text(p));
+    let mut out = String::with_capacity(parts.iter().map(String::len).sum::<usize>() + 2);
+    for p in &parts {
+        out.push(if out.is_empty() { '[' } else { ',' });
+        out.push_str(&p[1..p.len() - 1]);
+    }
+    out.push(']');
+    out
+}
+
 fn day_file(dir: &Path, date: &str) -> PathBuf {
     dir.join("daily").join(format!("{date}.json"))
 }
@@ -240,7 +254,7 @@ impl Market {
         let ts = snap["ts"].as_f64().ok_or("The prices have no time.")?;
         let day = utc_date(ts);
         // Written once: megabytes.
-        let items = text(&snap["items"]);
+        let items = long(&snap["items"]);
         let key = prices_key(&text(&snap["divine"]), &items);
         // Every start sends the prices it has again: those get their snapshot,
         // and the day's rows, which wouldn't change, are left alone.
