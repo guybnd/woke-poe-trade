@@ -77,7 +77,7 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             }
         }
         WM_KEYUP | WM_SYSKEYUP => { if game { DOWN.lock().unwrap().remove(&vk); } got(format!("-{}", name(vk))) }
-        // The one that leaves the front to nobody, see `nobody`.
+        // See `odd`.
         WM_MOUSEACTIVATE if unsafe { GetWindowLongPtrW(h, GWL_USERDATA) } == 2 => return LRESULT(MA_NOACTIVATE as isize),
         WM_LBUTTONDOWN => got("press".into()),
         WM_LBUTTONUP => got("let go".into()),
@@ -410,34 +410,69 @@ fn asked_by_a_click(t: &mut Try, other: HWND) {
     t.stuck("a line asked for by a click");
     t.tell("areas on");
 
-    // A click on a window of another thread that doesn't want to be active, with no
-    // more said: nobody has the front then. A small one, off our places.
-    let odd = window("Nobody's", (600, 500, 200, 100), false);
-    unsafe { SetWindowLongPtrW(odd, GWL_USERDATA, 2); let _ = SetWindowPos(odd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
-    let nobody = |t: &mut Try| { t.fresh(); go((700, 550)); click(); go(OFF); got(); said(); front().is_invalid() };
-    if nobody(t) {
-        combo(&[VK_ESCAPE]);
-        wait(400);
-        let s = said();
-        t.say("nobody in front: Escape gives the game the keyboard back", t.playing(), format!("{s:?}, in front {}", who()));
-    } else { println!("NOTE nobody in front couldn't be brought about for Escape: in front {}", who()) }
-    if nobody(t) {
-        t.tell("chat hello");
+    // Nobody has the front after a click on another program's overlay that takes
+    // clicks and refuses the front: the one way a player gets there (front.rs).
+    let mut odd = Kill(Command::new(std::env::current_exe().unwrap()).arg("--odd").stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("the other program's overlay"));
+    let _ = BufReader::new(odd.0.stdout.take().unwrap()).read_line(&mut String::new());
+    // By a click, as a player: Windows doesn't let this program take the front back then.
+    let into_the_game = || { go(OFF); click(); wait(300) };
+    let nobody = |t: &mut Try, what: &str| {
+        into_the_game();
+        t.fresh();
+        go((700, 550));
+        click();
+        go(OFF);
+        got();
+        said();
+        let none = front().is_invalid();
+        if !none { t.say(&format!("nobody in front for {what}"), false, format!("couldn't be brought about, in front {}", who())) }
+        none
+    };
+    if nobody(t, "F5") {
+        combo(&[VK_F5]);
         wait(1200);
         let (g, s) = (got(), said());
-        t.say("nobody in front: a page's line brings the game back and goes out once", pastes(&g) == 1 && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
-        t.stuck("a line with nobody in front");
-    } else { println!("NOTE nobody in front couldn't be brought about for a line: in front {}", who()) }
-    unsafe { let _ = ShowWindow(odd, SW_HIDE); }
+        t.say("nobody in front: F5 brings the game back and types its line once", pastes(&g) == 1 && has(&g, "paste[/hideout]") && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
+        t.stuck("F5 with nobody in front");
+    }
+    t.tell("says /invite Someone");
+    if nobody(t, "a click on a place") {
+        go(TAKES);
+        click();
+        wait(1200);
+        let (g, s) = (got(), said());
+        t.say("nobody in front: a click on a place brings the game back and types its line once", pastes(&g) == 1 && has(&g, "paste[/invite Someone]") && line(&s, "sent") == 1 && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
+        t.stuck("a click on a place with nobody in front");
+    }
+    t.tell("areas on");
+    if nobody(t, "a line with no input") {
+        t.tell("chat hello");
+        let s = said();
+        let still = front().is_invalid();
+        into_the_game();
+        wait(1000);
+        let g = got();
+        t.say("nobody in front: a line with no key or click behind it is dropped and told, and not typed later", has(&s, "rig dropped hello") && still && has(&g, "press") && pastes(&g) == 0 && !g.iter().any(|k| k.starts_with('+')) && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
+    }
+    // The refusal costs the hotkeys nothing.
+    if nobody(t, "F5 after a refusal") {
+        t.tell("chat hello");
+        combo(&[VK_F5]);
+        wait(1200);
+        let (g, s) = (got(), said());
+        t.say("nobody in front: F5 still works after such a line, and types only its own", pastes(&g) == 1 && has(&g, "paste[/hideout]") && t.playing(), format!("app {s:?}, game {g:?}, in front {}", who()));
+        t.stuck("F5 after a refused line");
+    }
+    drop(odd);
+    into_the_game();
     t.fresh();
     to_front(other);
     wait(400);
     got();
-    combo(&[VK_ESCAPE]);
     t.tell("chat hello");
     wait(1000);
     let (g, s) = (got(), said());
-    t.say("another program in front: neither Escape nor a line pulls the game over it", front() == other && g.is_empty(), format!("app {s:?}, game {g:?}, in front {}", who()));
+    t.say("another program in front: a line doesn't pull the game over it", front() == other && g.is_empty(), format!("app {s:?}, game {g:?}, in front {}", who()));
 }
 
 fn alt(t: &mut Try, other: HWND) {
@@ -616,8 +651,23 @@ fn back(t: &mut Try, item: &std::path::Path) {
     t.say("no crash", !up && runs, "");
 }
 
+/// This program once more, as another program's overlay that takes clicks and
+/// refuses the front. Gone when the first one is.
+fn odd() {
+    std::thread::spawn(|| { for _ in std::io::stdin().lines() {} std::process::exit(0) });
+    unsafe {
+        RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(seen), lpszClassName: w!("WokeActsOdd"), hbrBackground: windows::Win32::Graphics::Gdi::CreateSolidBrush(COLORREF(0x0080_4020)), hCursor: LoadCursorW(None, IDC_ARROW).unwrap(), ..Default::default() });
+        let h = CreateWindowExW(WS_EX_TOPMOST, w!("WokeActsOdd"), w!("Another program's overlay"), WS_POPUP, 600, 500, 200, 100, None, None, None, None).unwrap();
+        SetWindowLongPtrW(h, GWL_USERDATA, 2);
+        let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
+        println!("ready");
+        let mut m = MSG::default();
+        while GetMessageW(&mut m, None, 0, 0).as_bool() { DispatchMessageW(&m); }
+    }
+}
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
+    if a.first().is_some_and(|x| x == "--odd") { unsafe { let _ = windows::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(windows::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2); } return odd() }
     let cut = a.iter().position(|x| x == "--").expect("-- <app>");
     let mut files: Vec<_> = std::fs::read_dir(&a[1]).expect("items folder").flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "txt")).collect();
     files.sort();
