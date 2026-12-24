@@ -28,18 +28,11 @@ pub fn login() -> Result<Signin, String> {
 }
 pub fn connection() -> Result<Arc<dyn Transport>, String> { login().map(|l| l.transport()) }
 
-/// The player's switches, as today's app starts: the browser ones off, the circle on. There is no
-/// settings screen yet: `settings.json` in the app's own folder has them.
-#[derive(Clone, Copy, serde::Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+/// The player's switches (`Overlay::apply_settings` keeps them), as today's app starts: the browser off, the circle on.
+#[derive(Clone, Copy)]
 pub struct Settings { pub builtin_browser: bool, pub stash_reader: bool, /** The circle on the checked item. */ pub circle: bool }
 impl Default for Settings {
     fn default() -> Settings { Settings { builtin_browser: false, stash_reader: false, circle: true } }
-}
-impl Settings {
-    pub fn read() -> Settings {
-        std::fs::read(paths::kept().join("settings.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
-    }
 }
 
 struct Window { id: u64, browser: Browser }
@@ -73,7 +66,7 @@ impl Web {
         cx.spawn(async move |this, cx| while let Some(e) = news.next().await {
             if this.update(cx, |this: &mut Web, cx| this.news(e, cx)).is_err() { break }
         }).detach();
-        Web { settings: Settings::read(), client: None, trade: None, signing_in: Arc::default(), tell, count: 0 }
+        Web { settings: Settings::default(), client: None, trade: None, signing_in: Arc::default(), tell, count: 0 }
     }
     /// What the panel draws by.
     pub fn for_panel(&self) -> woke_panel::Web {

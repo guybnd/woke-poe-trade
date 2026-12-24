@@ -20,5 +20,5 @@ pub fn decode(bytes: &[u8], most: u64) -> Result<Image, Bad> {
     if w as u64 * h as u64 > most { return Err(Bad::TooBig) }
     let mut data = open()?.decode().map_err(|_| Bad::Format)?.into_rgba8().into_raw();
     for p in data.as_chunks_mut::<4>().0 { p.swap(0, 2) }
-    Ok(Image { w: w as i32, h: h as i32, data })
+    Ok(Image { w: w as i32, h: h as i32, data: data.into() })
 }

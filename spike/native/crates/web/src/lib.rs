@@ -22,8 +22,10 @@ use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Place {
-    /// In the middle of the screen, with a title bar; sizes at 100% scale.
+    /// In the middle of the screen, with a title bar, over everything; sizes at 100% scale.
     Middle { w: i32, h: i32 },
+    /// The same as any program's window: it takes the keyboard, and others can cover it.
+    Window { w: i32, h: i32 },
     /// Exactly here, with no frame, in real pixels.
     At { x: i32, y: i32, w: i32, h: i32 },
     /// The same, hidden at first and see-through where the page is.
@@ -64,6 +66,8 @@ pub enum Event {
     Said(String),
     /// It wants this web page opened, in the player's own browser.
     Link(String),
+    /// Its page is about to go: what stands on it goes first. On the window's thread.
+    Ending,
     /// It couldn't be made; `Closed` follows.
     Failed(String),
     /// The window is gone. False: its browser had to be ended by force.
@@ -124,17 +128,22 @@ pub fn forget(data: &Path) -> std::io::Result<()> {
     done
 }
 
+/// Dropping it closes the window.
+pub struct Browser { line: Arc<Mutex<Line>> }
+
+/// Says things to the app's own page, from any thread. It keeps no window open.
+#[derive(Clone)]
+pub struct Mouth { line: Arc<Mutex<Line>> }
+impl Mouth { pub fn say(&self, words: impl Into<String>) { send(&self.line, Cmd::Say(words.into())) } }
+
+const WM_WAKE: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 1;
+
 fn send(line: &Mutex<Line>, cmd: Cmd) {
     let mut line = line.lock().unwrap_or_else(|e| e.into_inner());
     if line.over { return }
     line.waiting.push(cmd);
     if line.window != 0 { unsafe { let _ = PostMessageW(Some(HWND(line.window as _)), WM_WAKE, WPARAM(0), LPARAM(0)); } }
 }
-
-/// Dropping it closes the window.
-pub struct Browser { line: Arc<Mutex<Line>> }
-
-const WM_WAKE: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 1;
 
 impl Browser {
     /// `heard` runs on the window's thread.
@@ -148,6 +157,7 @@ impl Browser {
         Ok(Browser { line })
     }
     fn send(&self, cmd: Cmd) { send(&self.line, cmd) }
+    pub fn mouth(&self) -> Mouth { Mouth { line: self.line.clone() } }
     pub fn show(&self, on: bool) { self.send(Cmd::Show(on)) }
     /// Hidden with nothing on it, kept for the next time. `asleep`: Windows stops
     /// its page and takes back what memory it can; showing or telling it something wakes it.

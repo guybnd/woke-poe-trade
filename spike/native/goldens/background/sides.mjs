@@ -89,3 +89,10 @@ export class Tally {
 }
 
 export const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]
+
+// The two took turns: the middle of each, and from the quickest to the slowest.
+export function clocks (speed) {
+  console.log('\nms, asked in turns: middle (quickest to slowest)          today                      native')
+  const said = (ms) => `${middle(ms).toFixed(2).padStart(8)} (${Math.min(...ms).toFixed(2)} to ${Math.max(...ms).toFixed(2)})`.padEnd(28)
+  for (const [game, what, a, b] of speed) console.log(`  ${game} ${what.padEnd(42)} ${said(a)} ${said(b)}${middle(b) > middle(a) ? '  SLOWER' : ''}`)
+}

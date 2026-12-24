@@ -201,7 +201,7 @@ impl Site {
         let req = if req.body.is_none() { req.with("Accept", "application/json, text/html;q=0.9") } else { req };
         let req = req.stay();
         let r = self.transport.send(&req)?;
-        let body = items::body(&r.body).into_owned();
+        let body = String::from_utf8(r.body).unwrap_or_else(|e| items::body(e.as_bytes()).into_owned());
         let only_this = req.path != ACCOUNT_PAGE && looks_signed_out(r.status, &body) && self.login.is_good();
         Ok(Reply { status: r.status, headers: r.headers, body, only_this })
     }

@@ -9,6 +9,7 @@ pub mod game_config;
 pub mod import;
 mod pages;
 pub mod prefs;
+pub mod storage;
 pub mod store;
 #[cfg(windows)]
 pub mod windows;
@@ -108,6 +109,14 @@ impl Setup {
     }
     pub fn game(&self) -> Game {
         self.run.lock().unwrap().game
+    }
+    /// A game's window appeared: from here on the settings are read for that
+    /// one, without starting again. Not on the UI thread: it writes a file.
+    pub fn playing(&self, game: Game) {
+        self.run.lock().unwrap().game = game;
+        if self.prefs.get().last_game != Some(game) {
+            self.change_prefs(&json!({ "lastGame": game::id(game) }));
+        }
     }
 
     // ---- settings ----
@@ -356,6 +365,20 @@ impl Setup {
         drop(run);
         tell(&self.on_prefs, &self.prefs.get());
         Ok(out)
+    }
+
+    /// The looks and small state brought over for the pages, as they keep them:
+    /// name and text. Empty when there are none.
+    pub fn page_storage(&self) -> serde_json::Map<String, Value> {
+        self.page_file()["values"].as_object().cloned().unwrap_or_default()
+    }
+    /// JavaScript that puts them into a page's own storage the first time. Run
+    /// it before the page's own code, in every window that shares the storage.
+    pub fn page_script(&self) -> Option<String> {
+        storage::script(&self.page_file())
+    }
+    fn page_file(&self) -> Value {
+        files::read_text(&self.kept.join(import::LOOKS)).ok().and_then(|t| files::parse(&t)).unwrap_or_default()
     }
 
     // ---- messages ----

@@ -258,8 +258,8 @@ fn game_has(f: &mut Filter, name: Option<&str>, cx: &mut Context<Filter>) {
     f.game_uses(GameFilter { name, loaded: Some(true) }, cx);
 }
 const OURS: Do = Ui(|e, _, cx| e.filter().clone().update(cx, |f, cx| game_has(f, None, cx)));
-const IN_GAME1: &[Shot] = &[("altf-wrong", &[Copy(WHITE1), Hover(5., 700.)]), ("altf-older-hidden", &[OURS, Key("4"), Hover(5., 700.)]), ("altf-older-look", &[Copy(CHAOS), Key("2"), Hover(5., 700.)])];
-const IN_GAME2: &[Shot] = &[("altf-wrong", &[Copy(WHITE2), Hover(5., 700.)]), ("altf-older-hidden", &[OURS, Key("4"), Hover(5., 700.)]), ("altf-older-look", &[Copy(CHAOS), Key("2"), Hover(5., 700.)])];
+const IN_GAME1: &[Shot] = &[("ingame-altf-wrong", &[Copy(WHITE1), Hover(5., 700.)]), ("ingame-altf-older-hidden", &[OURS, Key("2"), Hover(5., 700.)]), ("ingame-altf-older-look", &[Copy(CHAOS), Key("2"), Hover(5., 700.)])];
+const IN_GAME2: &[Shot] = &[("ingame-altf-wrong", &[Copy(WHITE2), Hover(5., 700.)]), ("ingame-altf-older-hidden", &[OURS, Key("4"), Hover(5., 700.)]), ("ingame-altf-older-look", &[Copy(CHAOS), Key("2"), Hover(5., 700.)])];
 
 fn mouse(w: &mut Window, cx: &mut App, what: Do) {
     let at = |x: f32, y: f32| point(px(x + 4.), px(y + 4.));
@@ -285,6 +285,29 @@ fn mouse(w: &mut Window, cx: &mut App, what: Do) {
     }
 }
 
+/// Windows: hidden windows, as the app draws them. `go` calls its second
+/// argument when it's through.
+#[cfg(not(target_os = "linux"))]
+fn run(go: impl FnOnce(&mut App, fn(&mut App)) + 'static) {
+    gpui_platform::application().run(move |cx| go(cx, |cx| cx.quit()));
+}
+/// Linux: no display needed. Drawn by Vulkan (Mesa's software one will do), on a clock of its own.
+#[cfg(target_os = "linux")]
+fn run(go: impl FnOnce(&mut App, fn(&mut App)) + 'static) {
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let text = Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("IBM Plex Sans"));
+    let mut cx = HeadlessAppContext::with_platform(text, Arc::new(()), gpui_platform::current_headless_renderer);
+    cx.allow_parking();
+    cx.update(|cx| go(cx, |_| DONE.store(true, std::sync::atomic::Ordering::Relaxed)));
+    while !DONE.load(std::sync::atomic::Ordering::Relaxed) {
+        cx.run_until_parked();
+        // Pictures load on threads that don't follow this clock.
+        std::thread::sleep(Duration::from_millis(1));
+        cx.advance_clock(Duration::from_millis(20));
+    }
+    std::process::exit(0);
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let (out, only) = (PathBuf::from(&args[1]), args.get(2).cloned().unwrap_or_default());
@@ -295,7 +318,7 @@ fn main() {
     let icons = public.join("../../testing/fixtures/icons");
     woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
     woke_panel::item_tip::set_data_root(public.clone());
-    gpui_platform::application().run(move |cx| {
+    run(move |cx, done| {
         woke_ui::init(assets.as_ref(), cx);
         let full = size(px(SIZE.0 + 8.), px(SIZE.1 + 8.));
         let opening = cx.open_window(WindowOptions {
@@ -370,7 +393,7 @@ fn main() {
                 }
             }
             let _ = std::fs::remove_dir_all(&kept);
-            cx.update(|cx| cx.quit());
+            cx.update(done);
         }).detach();
     });
 }

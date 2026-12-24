@@ -3,6 +3,7 @@
 //!
 //! Nothing is loaded until the first line is asked for (or `warm`), and `rest`
 //! gives the memory back.
+use crate::apart::{Apart, Helper};
 use crate::image::Line;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::path::{Path, PathBuf};
@@ -45,14 +46,33 @@ impl Engine {
 pub struct Ocr {
     model: PathBuf,
     most: usize,
+    /// Read in a process of its own, and that process while it runs.
+    helper: Option<Helper>,
+    apart: Mutex<Option<Apart>>,
     bytes: Mutex<Option<Arc<Vec<u8>>>>,
     free: Mutex<Vec<Engine>>,
 }
 
+/// In this process.
+impl<P: Into<PathBuf>> From<P> for Ocr { fn from(model: P) -> Ocr { Ocr::new(model) } }
 impl Ocr {
     pub fn new(model: impl Into<PathBuf>) -> Ocr { Ocr::with(model, MOST) }
     /// With up to `most` engines at once.
-    pub fn with(model: impl Into<PathBuf>, most: usize) -> Ocr { Ocr { model: model.into(), most, bytes: Mutex::default(), free: Mutex::default() } }
+    pub fn with(model: impl Into<PathBuf>, most: usize) -> Ocr { Ocr { model: model.into(), most, helper: None, apart: Mutex::default(), bytes: Mutex::default(), free: Mutex::default() } }
+    /// In a process of its own: a fault in the reader is an error here, and
+    /// the next line starts it again.
+    pub fn apart(mut self, helper: Helper) -> Ocr { self.helper = Some(helper); self }
+    #[doc(hidden)]
+    pub fn process(&self) -> Option<u32> { self.apart.lock().unwrap().as_ref().map(Apart::id) }
+    /// Breaks the process, for the tests: it must have WOKE_READER_FAULT set.
+    #[doc(hidden)]
+    pub fn fault(&self) -> Result<serde_json::Value, String> { self.across(self.helper.as_ref().expect("apart"), Apart::fault) }
+    fn across<T>(&self, helper: &Helper, f: impl FnOnce(&mut Apart) -> Result<Result<T, String>, String>) -> Result<T, String> {
+        let mut held = self.apart.lock().unwrap();
+        let running = match held.take() { Some(a) => a, None => Apart::start(helper, &self.model, self.most)? };
+        // Lost, it's dropped here and not kept.
+        f(held.insert(running)).unwrap_or_else(|e| { *held = None; Err(e) })
+    }
     pub fn model(&self) -> &Path { &self.model }
     pub fn there(&self) -> bool { self.model.is_file() }
 
@@ -70,6 +90,7 @@ impl Ocr {
 
     /// Loads the engines, so the first tooltip doesn't wait for them.
     pub fn warm(&self) -> Result<(), String> {
+        if let Some(h) = &self.helper { return self.across(h, |a| a.lines(&[])).map(|_| ()) }
         let made = std::thread::scope(|s| {
             let all: Vec<_> = (0..self.workers(self.most)).map(|_| s.spawn(|| self.engine())).collect();
             all.into_iter().map(|t| t.join().unwrap()).collect::<Result<Vec<_>, _>>()
@@ -83,6 +104,7 @@ impl Ocr {
     /// The text of each, in order.
     pub fn lines(&self, lines: &[Line]) -> Result<Vec<String>, String> {
         if lines.is_empty() { return Ok(vec![]) }
+        if let Some(h) = &self.helper { return self.across(h, |a| a.lines(lines)) }
         let next = AtomicUsize::new(0);
         let work = || -> Result<Vec<(usize, String)>, String> {
             let mut engine = self.engine()?;
@@ -103,10 +125,11 @@ impl Ocr {
 
     /// Frees the engines; the next line loads them again.
     pub fn rest(&self) {
+        *self.apart.lock().unwrap() = None;
         self.free.lock().unwrap().clear();
         *self.bytes.lock().unwrap() = None;
     }
-    pub fn loaded(&self) -> bool { !self.free.lock().unwrap().is_empty() }
+    pub fn loaded(&self) -> bool { !self.free.lock().unwrap().is_empty() || self.apart.lock().unwrap().is_some() }
 
     fn workers(&self, lines: usize) -> usize {
         let cores = std::thread::available_parallelism().map_or(2, |n| n.get());

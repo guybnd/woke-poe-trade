@@ -71,6 +71,7 @@ pub fn run(options: Options, line: Arc<Mutex<Line>>, heard: Heard) {
         let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
         SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let hidden = matches!(options.place, Place::Over { .. });
+        let shows = if matches!(options.place, Place::Window { .. }) { SW_SHOWNORMAL } else { SW_SHOWNOACTIVATE };
         match make_window(&options) {
             Err(e) => tell(Event::Failed(e.message())),
             Ok(window) => {
@@ -80,7 +81,7 @@ pub fn run(options: Options, line: Arc<Mutex<Line>>, heard: Heard) {
                     })
                 });
                 line.lock().unwrap_or_else(|e| e.into_inner()).window = window.0 as isize;
-                if !hidden { let _ = ShowWindow(window, SW_SHOWNOACTIVATE); }
+                if !hidden { let _ = ShowWindow(window, shows); }
                 tell(Event::Opened { window: window.0 as isize });
                 // What was asked for before there was a window.
                 let _ = PostMessageW(Some(window), WM_WAKE, WPARAM(0), LPARAM(0));
@@ -125,7 +126,7 @@ unsafe fn make_window(o: &Options) -> Result<HWND> {
         });
         let (style, x, y, w, h) = match o.place {
             Place::At { x, y, w, h } | Place::Over { x, y, w, h } => (WS_POPUP | WS_CLIPCHILDREN, x, y, w, h),
-            Place::Middle { w, h } => {
+            Place::Middle { w, h } | Place::Window { w, h } => {
                 let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
                 let dpi = GetDpiForSystem();
                 let real = |v: i32| v * dpi as i32 / 96;
@@ -137,7 +138,7 @@ unsafe fn make_window(o: &Options) -> Result<HWND> {
                 (style, (area.left + area.right - w) / 2, (area.top + area.bottom - h) / 2, w, h)
             }
         };
-        let ex = if !matches!(o.place, Place::Middle { .. }) { WS_EX_TOPMOST | WS_EX_TOOLWINDOW } else { WS_EX_TOPMOST };
+        let ex = match o.place { Place::Middle { .. } => WS_EX_TOPMOST, Place::Window { .. } => WS_EX_APPWINDOW, _ => WS_EX_TOPMOST | WS_EX_TOOLWINDOW };
         let over = matches!(o.place, Place::Over { .. });
         let window = CreateWindowExW(ex, if over { w!("woke-tools") } else { w!("woke-web") }, &HSTRING::from(&o.title), style, x, y, w, h, None, None, Some(module.into()), None)?;
         if over {
@@ -263,6 +264,7 @@ fn shut() {
     unsafe {
         let _ = ShowWindow(window, SW_HIDE);
         if wait { return }
+        tell(Event::Ending);
         if let Some(c) = controller { let _ = c.Close(); }
         let _ = DestroyWindow(window);
     }

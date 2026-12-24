@@ -28,6 +28,12 @@ pub fn shaded(text: SharedString) -> Div {
         .child(div().relative().child(text.clone()))
 }
 
+/// What stands in for a part whose drawing failed; a report was written then.
+pub fn fault(_: &mut Window, _: &mut App) -> AnyElement {
+    div().px(px(8.)).py(px(4.)).num(SM).text_color(DOWN).bg(ca(0xe0675a, 0.1)).border_1().border_color(ca(0xe0675a, 0.3)).rounded(px(2.))
+        .child("This part couldn't be drawn. The rest still works.").into_any_element()
+}
+
 struct Tip(SharedString);
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {

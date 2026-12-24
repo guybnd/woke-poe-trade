@@ -17,4 +17,5 @@ pub fn init(assets: &Path, cx: &mut App) {
         eprintln!("fonts: {e}");
     }
     text_input::bind_keys(cx);
+    gpui::set_fault_view(widgets::fault);
 }

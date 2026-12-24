@@ -251,16 +251,15 @@ impl ItemCard {
     fn banner(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let f = self.p.filter.read(cx);
         let (can, off) = (f.reload().is_some(), f.saving);
-        let reload = |words: &'static str, cx: &mut Context<Self>| button("banner-reload").child(words).on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.reload_now(cx))));
+        let reload = |words: &'static str, cx: &mut Context<Self>| crate::banner_button("banner-reload").child(words).on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.reload_now(cx))));
         let (text, act) = if let Some(name) = f.wrong_in_game() {
             (format!("Your changes won't show in game: it's using \"{name}\", not your saved copy."), can.then(|| reload("Use mine in game", cx)))
         } else {
             let (is, old) = (self.older.as_ref()?, f.dirty());
-            let act = if old { Some(button("banner-save").child("Save").map(|d| if off { d.opacity(0.5) } else { d.on_click(cx.listener(|this, _, _, cx| this.save(cx))) })) } else { can.then(|| reload("Reload", cx)) };
+            let act = if old { Some(crate::banner_button("banner-save").child("Save").map(|d| if off { d.opacity(0.5) } else { d.on_click(cx.listener(|this, _, _, cx| this.save(cx))) })) } else { can.then(|| reload("Reload", cx)) };
             (format!("Your game is still on an older version of this filter. There, this item {is}. {}", if old { "Save to bring it up to date." } else { "Reload it to use this one." }), act)
         };
-        Some(div().id("banner").flex().flex_none().items_center().gap(px(8.)).px(px(12.)).py(px(8.)).num(SM).text_color(WARN).bg(ca(0xe0a040, 0.1)).border_b_1().border_color(ca(0xe0a040, 0.3))
-            .child(icon('\u{f06a}', SM)).child(div().flex_1().min_w_0().child(text)).children(act).into_any_element())
+        Some(crate::warning(text).children(act).into_any_element())
     }
 
     fn cap(key: impl Into<SharedString>, lit: bool) -> gpui::Div {
