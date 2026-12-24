@@ -22,7 +22,9 @@ export class Session {
     this.child = spawn(guard, [program, ...args], { env, cwd: folder, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     this.child.stdin.on('error', () => {})
     const line = l => {
-      this.log.push(`${((Date.now() - this.from) / 1000).toFixed(2).padStart(7)}  ${l}`)
+      // What is on the clipboard may be the player's own: in the log it's as long as it was, no more.
+      const kept = /^did clip (?!true$|false$)/.test(l) ? `did clip (${l.length - 9} characters)` : l
+      this.log.push(`${((Date.now() - this.from) / 1000).toFixed(2).padStart(7)}  ${kept}`)
       if (l.startsWith('## left ')) this.left = l.slice(8)
       if (l.startsWith('## stopped: ')) this.halt ??= l.slice(12)
       if (l.startsWith('## app ')) this.onApp?.(l.slice(7))

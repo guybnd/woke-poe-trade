@@ -134,7 +134,7 @@ const items = part('hovered-item-keys', 150, "The keys for the wiki, poedb and C
     let seen
     const ok = await p.wait(async () => { seen = await lookup(p); return seen?.urls.some(u => site.test(u) && u.includes(name)) }, 6000, 150)
     finds.check(`${what} opens the page of that item`, ok, show(seen))
-    finds.check(`after ${what} the clipboard is as it was`, await p.act('clip') === 'MINE', await p.act('clip'))
+    finds.check(`after ${what} the clipboard is as it was`, await p.act('clip') === 'MINE', `${(await p.act('clip')).length} characters`)
     await p.keep(prop)
     await p.tidy()
   }
@@ -147,7 +147,7 @@ const items = part('hovered-item-keys', 150, "The keys for the wiki, poedb and C
   await p.act('clip MINE')
   const { heard, got, front } = await pressed(p, ITEM_KEYS.stashSearchKey, 1500)
   finds.check('the Similar items key copies once and pastes one search with its name', heard === 1 && copies(got) === 1 && show(lines(got)) === show([`"${base}"`]) && front, `heard ${heard} times, the game got "${got}"`)
-  finds.check('after it the clipboard is as it was', await p.act('clip') === 'MINE', await p.act('clip'))
+  finds.check('after it the clipboard is as it was', await p.act('clip') === 'MINE', `${(await p.act('clip')).length} characters`)
 })
 
 // ---- Trades ----
