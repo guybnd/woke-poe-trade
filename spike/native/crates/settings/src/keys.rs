@@ -136,7 +136,7 @@ impl Settings {
 }
 
 /// "Shift + Alt + F" and "Alt + Shift + F" are one key.
-fn key_id(shortcut: &str) -> String {
+pub fn key_id(shortcut: &str) -> String {
     let parts: Vec<String> = shortcut.split('+').map(|p| p.trim().to_lowercase()).filter(|p| !p.is_empty()).collect();
     let mods = ["ctrl", "shift", "alt"];
     let held = mods.iter().filter(|m| parts.iter().any(|p| p == *m)).map(|m| m.to_string());

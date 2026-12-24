@@ -10,7 +10,7 @@ use woke_settings::Settings;
 use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::theme::*;
-use woke_ui::widgets::item_picture;
+use woke_ui::widgets::picture_or;
 
 mod launcher;
 mod menus;
@@ -83,10 +83,9 @@ fn glyph(name: &str) -> char {
 }
 
 fn tool_icon(art: Option<&str>, sign: &str, size: f32) -> AnyElement {
-    match art {
-        Some(a) => item_picture(a, size),
-        None => div().w(px(size)).flex().justify_center().child(icon(glyph(sign), px(size * 0.75))).into_any_element(),
-    }
+    let code = glyph(sign);
+    let drawn = move || div().w(px(size)).flex().justify_center().child(icon(code, px(size * 0.75))).into_any_element();
+    match art { Some(a) => picture_or(a, size, drawn), None => drawn() }
 }
 
 /// Keys as caps: "Alt + M".
@@ -117,6 +116,7 @@ impl Dock {
         (self.popup, self.tip, self.drag, self.over, self.renaming) = (None, None, None, false, false);
         cx.notify();
     }
+    pub fn stands_right(&self, window: &Window) -> bool { self.on_right(window.viewport_size()) }
     pub fn has_popup(&self) -> bool { self.popup.is_some() }
     pub fn close_popup(&mut self, cx: &mut Context<Self>) { self.popup = None; self.renaming = false; cx.notify() }
     /// For pictures: a pop-up as a click opens it.

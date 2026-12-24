@@ -57,6 +57,11 @@ pub fn web(url: &str, window: &mut Window, cx: &mut App) -> Option<Arc<RenderIma
     window.use_asset::<Web>(&SharedString::from(url.to_owned()), cx).flatten()
 }
 
+/// The picture was asked for and can't be had.
+pub fn web_failed(url: &str, window: &mut Window, cx: &mut App) -> bool {
+    matches!(window.use_asset::<Web>(&SharedString::from(url.to_owned()), cx), Some(None))
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Set {
     Poe1,

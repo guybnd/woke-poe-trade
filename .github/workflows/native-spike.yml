@@ -60,15 +60,19 @@ jobs:
         run: |
           export WOKE_NATIVE_DATA=../../renderer/public WOKE_NATIVE_ASSETS=out/assets
           F=../../testing/fixtures
+          # A first start has no key for the quick check; these time that one.
+          QUICK=(--key price-check.hotkey=D --key "price-check.hotkeyLocked=Ctrl + Alt + D")
           mkdir -p out/i1 out/i2
           for f in rare-body-armour-tiers rare-eldritch rare-sword-ele-chaos rare-belt-catalysed unique-impresence-fire map-rare-t16 rare-fractured beast-black-morrigan; do cp $F/items/$f.txt out/i1/; done
           for f in HighDamageRareItem RareStaffSanctified BowThreeAugments UniqueKeystone RareTrap RareWaystoneT15Corrupted; do cp $F/poe2/$f.txt out/i2/; done
           ls -la target/release/woke-app.exe
-          ./target/release/examples/press.exe "Path of Exile" out/i1 out/shots1 ready 8000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile"
-          ./target/release/examples/press.exe "Path of Exile 2" out/i2 out/shots2 ready 8000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile 2"
+          ./target/release/examples/press.exe "Path of Exile" out/i1 out/shots1 ready 8000 -- ./target/release/woke-app.exe "${QUICK[@]}" --log --offline --title "Path of Exile"
+          ./target/release/examples/press.exe "Path of Exile 2" out/i2 out/shots2 ready 8000 -- ./target/release/woke-app.exe "${QUICK[@]}" --log --offline --title "Path of Exile 2"
+          # Every hotkey, with the game's own account of what it was sent. Its settings start empty.
+          for g in 1 2; do T="Path of Exile"; [ $g = 2 ] && T="Path of Exile 2"; echo "== keys, PoE $g"; WOKE_NATIVE_KEPT=out/kept$g ./target/release/examples/press.exe "$T" out/i$g out/shots-keys$g keys 8000 -- ./target/release/woke-app.exe --log --offline --title "$T" || echo "::error::hotkeys, PoE $g"; done
           # Where the time goes: no fade, and the 115 ms one it had before.
-          for ms in 0 85; do for g in 1 2; do T="Path of Exile"; [ $g = 2 ] && T="Path of Exile 2"; echo "== fade $ms"; WOKE_FADE=$ms ./target/release/examples/press.exe "$T" out/i$g out/fade$ms-$g ready 8000 -- ./target/release/woke-app.exe --log --offline --title "$T"; done; done
-          for i in 1 2 3; do ./target/release/examples/press.exe "Path of Exile" out/i1 out/launch1 launch 60000 -- ./target/release/woke-app.exe --log --offline --title "Path of Exile" | grep launch: ; done
+          for ms in 0 85; do for g in 1 2; do T="Path of Exile"; [ $g = 2 ] && T="Path of Exile 2"; echo "== fade $ms"; WOKE_FADE=$ms ./target/release/examples/press.exe "$T" out/i$g out/fade$ms-$g ready 8000 -- ./target/release/woke-app.exe "${QUICK[@]}" --log --offline --title "$T"; done; done
+          for i in 1 2 3; do ./target/release/examples/press.exe "Path of Exile" out/i1 out/launch1 launch 60000 -- ./target/release/woke-app.exe "${QUICK[@]}" --log --offline --title "Path of Exile" | grep launch: ; done
       # The app players have today, on the same machine with the same stand-in
       # game, items and clock. Its settings are a first start's defaults.
       - name: Download size of today's app

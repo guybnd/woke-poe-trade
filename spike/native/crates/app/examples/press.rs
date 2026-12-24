@@ -12,6 +12,9 @@
 //! of its final one) and to the last changed pixel. `PRESS_BAND=x,width` is the
 //! part of the screen it watches, top to bottom; without it, it prints where the
 //! window appeared (`band`) and measures nothing.
+//! The log word `keys` plays a player's hotkeys instead: the dock, All tools, a chat
+//! command, a stash search and the wheel, and says of each whether the game got what
+//! it should. It ends with an error when one didn't.
 //! It takes the keyboard and mouse: only for a machine nobody is using.
 mod eye;
 use eye::Eye;
@@ -35,6 +38,16 @@ use windows::core::{PCWSTR, w};
 static ITEM: Mutex<String> = Mutex::new(String::new());
 /// How often an app has asked for the item's text: its key works.
 static ASKED: AtomicU32 = AtomicU32::new(0);
+/// Keys the game was sent, with what a paste put in.
+static GOT: Mutex<Vec<String>> = Mutex::new(vec![]);
+fn clipboard() -> String {
+    unsafe {
+        if OpenClipboard(None).is_err() { return "?".into() }
+        let text = GetClipboardData(13).ok().map(|h| { let p = GlobalLock(HGLOBAL(h.0)) as *const u16; let t = PCWSTR(p).to_string().unwrap_or_default(); let _ = GlobalUnlock(HGLOBAL(h.0)); t });
+        let _ = CloseClipboard();
+        text.unwrap_or_default()
+    }
+}
 /// The game takes about this long to copy.
 const COPY_MS: u64 = 8;
 
@@ -59,6 +72,18 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                     let _ = SetClipboardData(13, Some(HANDLE(g.0)));
                     let _ = CloseClipboard();
                 }
+            }
+            WM_KEYDOWN | WM_SYSKEYDOWN => {
+                let vk = VIRTUAL_KEY(wp.0 as u16);
+                let held = |k: VIRTUAL_KEY| GetKeyState(k.0 as i32) < 0;
+                let name = match vk {
+                    VK_CONTROL | VK_MENU | VK_SHIFT => return LRESULT(0),
+                    VK_RETURN => "Enter".into(), VK_UP => "Up".into(), VK_ESCAPE => "Esc".into(), VK_LEFT => "Left".into(), VK_RIGHT => "Right".into(),
+                    _ => char::from_u32(vk.0 as u32).map_or("?".into(), |c| c.to_string()),
+                };
+                let mut line = format!("{}{name}", if held(VK_CONTROL) { "Ctrl+" } else { "" });
+                if line == "Ctrl+V" { line = format!("paste[{}]", clipboard()) }
+                GOT.lock().unwrap().push(line);
             }
             _ => return DefWindowProcW(h, m, wp, lp),
         }
@@ -290,6 +315,112 @@ fn measure(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: i
     true
 }
 
+/// Every hotkey a player has at a first start, and those the test sets.
+fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize) -> bool {
+    let k = |c: u16| VIRTUAL_KEY(c);
+    let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+    let combo = |keys: &[VIRTUAL_KEY]| {
+        press(&keys.iter().map(|k| (*k, true)).collect::<Vec<_>>());
+        wait(40);
+        press(&keys.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
+    };
+    let front = || unsafe { GetForegroundWindow() }.0 as isize == h;
+    let got = || std::mem::take(&mut *GOT.lock().unwrap()).join(" ");
+    let mut fine = true;
+    let mut say = |what: &str, ok: bool, saw: String| { fine &= ok; println!("{} {what}{}", if ok { "PASS" } else { "FAIL" }, if saw.is_empty() { saw } else { format!(": {saw}") }) };
+    let shot = |name: &str| save(&format!("{shots}/{name}.png"), 0, 0, sw, sh);
+    let click = |x: i32, y: i32| {
+        unsafe { let _ = SetCursorPos(x, y); }
+        nudge(1, 0);
+        wait(120);
+        for flag in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] {
+            let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flag, ..Default::default() } } };
+            unsafe { SendInput(&[one], size_of::<INPUT>() as i32) };
+            wait(40);
+        }
+        wait(500);
+    };
+    // The dock is on the left, a tenth down; its look at the first start's size.
+    let row = || grab(0, sh / 10, 50, sh / 2);
+    unsafe { let _ = SetCursorPos(sw / 2, sh / 2); }
+    let bare = row();
+    got();
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(700);
+    shot("dock");
+    say("Shift + Space opens the overlay with the dock", !front() && row() != bare, String::new());
+    // All tools: the second sign down.
+    let tools = (sh as f64 * 0.105) as i32 + 94;
+    let before = grab(sw / 2, sh / 10, 200, sh / 2);
+    click(27, tools);
+    shot("all-tools");
+    say("All tools opens on a click", grab(sw / 2, sh / 10, 200, sh / 2) != before, String::new());
+    for c in "MAP".bytes() { combo(&[k(c as u16)]); wait(40) }
+    wait(300);
+    shot("all-tools-map");
+    combo(&[VK_ESCAPE]);
+    wait(400);
+    say("Escape shuts All tools, not the overlay", !front() && grab(sw / 2, sh / 10, 200, sh / 2) == before, String::new());
+    combo(&[VK_ESCAPE]);
+    wait(600);
+    say("Escape again goes back to the game", front() && row() == bare, String::new());
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(600);
+    let up = !front();
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(600);
+    say("Shift + Space opens it and shuts it", up && front() && row() == bare, String::new());
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(600);
+    click(sw / 2, sh * 3 / 4);
+    say("A click beside everything goes back to the game", front() && row() == bare, String::new());
+    let typed = got();
+    say("The game got none of those keys", typed.is_empty(), typed);
+
+    combo(&[VK_F5]);
+    wait(700);
+    let saw = got();
+    say("F5 types /hideout in the chat", saw == "Enter paste[/hideout] Enter Enter Up Up Esc", saw);
+    wait(300);
+    let wheel = |by: i32| {
+        press(&[(VK_CONTROL, true)]);
+        wait(120);
+        let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: MOUSEEVENTF_WHEEL, mouseData: by as u32, ..Default::default() } } };
+        unsafe { SendInput(&[one], size_of::<INPUT>() as i32) };
+        wait(200);
+        press(&[(VK_CONTROL, false)]);
+        wait(150);
+    };
+    unsafe { let _ = SetCursorPos(sw * 3 / 4, sh / 2); }
+    wheel(-120);
+    wheel(120);
+    let saw = got();
+    say("Ctrl + wheel turns the stash's tabs", saw == "Ctrl+Right Ctrl+Left", saw);
+    unsafe { let _ = SetCursorPos(sh / 4, sh / 2); }
+    wheel(-120);
+    let saw = got();
+    say("Over the stash the wheel is left to the game", saw.is_empty(), saw);
+
+    // The stay-open check: Ctrl held, a second D must not reach the game as a plain D.
+    *ITEM.lock().unwrap() = item.into();
+    unsafe { let _ = SetCursorPos(sw * 3 / 4, sh / 2); }
+    wait(100);
+    let asked = ASKED.load(Ordering::Relaxed);
+    press(&[(VK_CONTROL, true)]);
+    wait(40);
+    // Twice, as an impatient hand does.
+    for _ in 0..2 { combo(&[k(0x44)]); wait(120) }
+    press(&[(VK_CONTROL, false)]);
+    wait(1200);
+    shot("check");
+    say("The stay-open check opens with the keyboard", !front() && ASKED.load(Ordering::Relaxed) > asked, String::new());
+    combo(&[VK_ESCAPE]);
+    wait(600);
+    let saw = got();
+    say("Escape shuts it, and the game got no stray key", front() && saw.is_empty(), saw);
+    fine
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     // How fast the screen can be read here. Opens nothing, keeps nothing.
@@ -400,12 +531,17 @@ fn main() {
     }
     let ready = loop {
         let left = Duration::from_millis(wait).saturating_sub(start.elapsed());
-        match lines.recv_timeout(left) { Ok((t, l)) if l.contains(&word) => break Some(t - start), Ok(_) => {} Err(_) => break None }
+        match lines.recv_timeout(left) { Ok((t, l)) if l.contains(if word == "keys" { "ready" } else { &word }) => break Some(t - start), Ok(_) => {} Err(_) => break None }
     };
     match ready { Some(t) => println!("ready {:.0} ms after start", t.as_secs_f64() * 1000.), None => println!("no \"{word}\" line in {wait} ms; going on") }
     std::thread::sleep(Duration::from_millis(1500));
     println!("stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
     memory(pid);
+    if word == "keys" {
+        let fine = play(&shots, &std::fs::read_to_string(&files[0]).unwrap(), (sw, sh), h);
+        drop(app);
+        std::process::exit(if fine { 0 } else { 1 });
+    }
     let mut times = vec![];
     for (i, f) in files.iter().enumerate() {
         *ITEM.lock().unwrap() = std::fs::read_to_string(f).unwrap();
