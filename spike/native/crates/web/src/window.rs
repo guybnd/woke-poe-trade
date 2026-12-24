@@ -18,7 +18,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject};
 use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem, SetThreadDpiAwarenessContext};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HRESULT, HSTRING, Interface, PWSTR, Result, w};
+use windows::core::{HRESULT, HSTRING, Interface, PCWSTR, PWSTR, Result, w};
 
 /// The browser process of each open window: windows with one data folder share it.
 static IN_USE: Mutex<Vec<u32>> = Mutex::new(vec![]);
@@ -235,6 +235,7 @@ fn obey(cmd: Cmd) {
                 let _ = ShowWindow(window, SW_HIDE);
                     if let Some(v) = view.filter(|_| asleep) { let _ = sleep(&v); }
             }
+            Cmd::Tidy => if let Some(v) = &view { ask_engine(v, COLLECT) },
             Cmd::Lean(clear) => if let Some(v) = &view { lean(v, true, clear); tell(Event::Lean) },
             Cmd::Show(on) => {
                 if on && let Some(v) = &view { wake(v); lean(v, false, false) }
@@ -291,11 +292,19 @@ fn lean(view: &ICoreWebView2, on: bool, clear: bool) {
     // Nothing shows, so the next opening pays: pictures come from the disk again.
     // `WOKE_WEB_LEAN` picks which, to measure: "", "pressure", "collect".
     let which = std::env::var("WOKE_WEB_LEAN").unwrap_or_else(|_| "pressure,collect".into());
-    for (name, call, with) in [("pressure", w!("Memory.simulatePressureNotification"), w!("{\"level\":\"critical\"}")), ("collect", w!("HeapProfiler.collectGarbage"), w!("{}"))] {
-        if !which.split(',').any(|n| n == name) { continue }
-        let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
-        unsafe { let _ = view.CallDevToolsProtocolMethod(call, with, &done); }
+    for (name, what) in [("pressure", PRESSURE), ("collect", COLLECT)] {
+        if which.split(',').any(|n| n == name) { ask_engine(view, what) }
     }
+}
+const PRESSURE: [PCWSTR; 2] = [w!("Memory.simulatePressureNotification"), w!("{\"level\":\"critical\"}")];
+const COLLECT: [PCWSTR; 2] = [w!("HeapProfiler.collectGarbage"), w!("{}")];
+fn ask_engine(view: &ICoreWebView2, [call, with]: [PCWSTR; 2]) {
+    let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |made, answer| {
+        // SAFETY: one of the two texts above.
+        if let Err(e) = made { tell(Event::Uneasy(format!("{}: {e} {answer}", unsafe { call.display() }))) }
+        Ok(())
+    }));
+    unsafe { let _ = view.CallDevToolsProtocolMethod(call, with, &done); }
 }
 
 fn fail(e: &windows::core::Error) {

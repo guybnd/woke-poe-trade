@@ -67,12 +67,13 @@ pub trait Part: Send + Sync {
     fn flush(&self, _within: Duration) -> bool { true }
 }
 
-/// A part as it is, but the app looks at each answer to `op` before the page has it.
+/// A part as it is, but the app hears when `op` is asked (`None`), and looks at its answer before the page has it.
 pub struct Watched<P, F> { pub part: P, pub op: &'static str, pub look: F }
-impl<P: Part, F: Fn(&Value) + Send + Sync> Part for Watched<P, F> {
+impl<P: Part, F: Fn(Option<&Value>) + Send + Sync> Part for Watched<P, F> {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
+        if op == self.op { (self.look)(None) }
         let got = self.part.answer(op, args);
-        if op == self.op && let Some(Ok(v)) = &got { (self.look)(v) }
+        if op == self.op && let Some(Ok(v)) = &got { (self.look)(Some(v)) }
         got
     }
     /// What the page is answered with: the watched call too, or nobody answers it.
@@ -143,6 +144,8 @@ pub enum Said {
     /// The page opened a tool: by a key or an item it was handed, a link, a scan.
     /// Said at once, also by a hidden page; its settings follow.
     Opened { id: i64, kind: String },
+    /// The answer to [`tell::fresh`]: what the page holds that a new one couldn't know.
+    Fresh { holds: Option<String> },
     /// A box to pick a file opens.
     PickedFile,
     /// A window the app draws itself, asked for on the page.
@@ -234,7 +237,7 @@ impl Pages {
     /// `looks`: the names in the page's storage that `Said::Look` tells.
     pub fn script(&self, key: Option<&str>, native: &[&str], looks: &[&str]) -> String {
         include_str!("shim.js").replacen("/*setup*/{ key: null, native: [] }", &json!({ "key": key, "native": native }).to_string(), 1)
-            .replacen("/*looks*/[]", &json!(looks).to_string(), 1).replacen("/*unsaved*/", include_str!("unsaved.js"), 1)
+            .replacen("/*looks*/[]", &json!(looks).to_string(), 1).replacen("/*unsaved*/", include_str!("unsaved.js"), 1).replacen("/*holds*/", include_str!("holds.js"), 1)
             .replacen("/*heard*/undefined", &json!(self.o.heard.words()).to_string(), 1)
     }
 
@@ -354,6 +357,7 @@ impl Pages {
         if let Some(site) = v.get("site") { return sites::read(site).map_or(Said::Nothing, Said::Site) }
         if let Some(words) = v["heard"].as_str() { self.o.heard.keep(words); return Said::Nothing }
         if v["pickedFile"] == true { return Said::PickedFile }
+        if v["fresh"] == true { return Said::Fresh { holds: v["holds"].as_str().map(Into::into) } }
         if let Some(all) = v.get("look") { return Said::Look(all.clone()) }
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
         if let Some(on) = v["box"].as_bool() { return Said::Box(on) }
@@ -522,6 +526,8 @@ pub mod tell {
     use serde_json::{Value, json};
     pub fn focus(overlay: bool, game: bool, by_key: bool) -> String { event("MAIN->OVERLAY::focus-change", json!({ "game": game, "overlay": overlay, "usingHotkey": by_key })) }
     pub fn changed(contents: &str) -> String { event("MAIN->CLIENT::config-changed", json!({ "contents": contents })) }
+    /// May a new page take this one's place? `Said::Fresh` answers.
+    pub fn fresh() -> String { r#"!{"fresh":true}"#.into() }
     /// Asks for the settings as the page has them; `Said::Flushed` follows the save.
     pub fn flush() -> String { event("MAIN->CLIENT::config-flush", Value::Null) }
     pub fn attached() -> String { event("MAIN->OVERLAY::overlay-attached", Value::Null) }
@@ -701,11 +707,11 @@ mod tests {
             config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default(),
         }, Arc::new(|_| ()));
         let (seen, saw) = std::sync::mpsc::channel();
-        pages.join(Arc::new(Watched { part: Two, op: "one", look: move |v: &Value| seen.send(v.clone()).unwrap() }));
+        pages.join(Arc::new(Watched { part: Two, op: "one", look: move |v: Option<&Value>| seen.send(v.cloned()).unwrap() }));
         assert_eq!(pages.answer("one", &Value::Null), Ok(r#""one""#.into()));
         assert_eq!(pages.answer("two", &Value::Null), Ok("as text".into()));
         assert!(pages.answer("three", &Value::Null).is_err());
-        assert_eq!(saw.try_iter().collect::<Vec<_>>(), [json!("one")]);
+        assert_eq!(saw.try_iter().collect::<Vec<_>>(), [None, Some(json!("one"))]);
     }
     #[test]
     fn the_games_own_filter() {

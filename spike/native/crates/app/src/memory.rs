@@ -112,19 +112,24 @@ pub fn line() -> String {
     line
 }
 
-/// Takes some 10 ms.
-fn now() -> String {
+/// What the largest page holds, in MB: the tools' own, unless a site in a tool holds more.
+pub fn page() -> f64 { processes().into_iter().filter(|p| p.0 == "page").map(|p| p.1).fold(0., f64::max) }
+
+/// Each process of ours by what it is, and its MB. Takes some 10 ms.
+fn processes() -> Vec<(&'static str, f64)> {
     let me = unsafe { GetCurrentProcessId() };
-    let ours = woke_pages::desk::family(|_| true);
     // SAFETY: a plain struct whose size is given, and every handle closed.
-    let mut found: Vec<(&str, f64)> = ours.into_iter().filter_map(|id| unsafe {
+    woke_pages::desk::family(|_| true).into_iter().filter_map(|id| unsafe {
         let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id).ok()?;
         let mut m = PROCESS_MEMORY_COUNTERS_EX::default();
         let got = GetProcessMemoryInfo(p, (&raw mut m).cast::<PROCESS_MEMORY_COUNTERS>(), size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32).is_ok();
         let kind = name(id == me, &started_with(p));
         let _ = CloseHandle(p);
         got.then_some((kind, m.PrivateUsage as f64 / 1048576.))
-    }).collect();
+    }).collect()
+}
+fn now() -> String {
+    let mut found = processes();
     found.sort_by(|a, b| b.1.total_cmp(&a.1));
     #[cfg_attr(not(feature = "heap"), expect(unused_mut))]
     let mut each: Vec<String> = found.iter().map(|(n, mb)| format!("{n} {mb:.0}")).collect();
