@@ -70,6 +70,14 @@ fn show_site(ask: Site) {
 }
 /// Told in the order of the window's own commands, on its thread.
 fn sites_seen(w: &Browser, on: bool) { w.mouth().later(move || { SEEN.set(on); if let Some(all) = SITES.with(|s| s.borrow().clone()) { all.seen(on) } }) }
+/// A login made in a tool by an earlier build is in this browser: the site is
+/// shown by the other one now, so nothing of it belongs here.
+fn forget_login(w: &Browser) {
+    w.page(|_, v| {
+        let told = |n| if n > 0 { crate::faults::note(&format!("tools: {n} old cookies of the trade site dropped")) };
+        if let Err(e) = woke_pages::windows::forget(v, signed::Home::poe(), told) { crate::faults::note(&format!("tools: the trade site's old cookies: {}", e.message())) }
+    })
+}
 fn rest_sites() { if let Some(all) = SITES.with(|s| s.borrow().clone()) { all.rest() } }
 fn drop_sites() { if let Some(all) = SITES.with(|s| s.borrow_mut().take()) { all.clear() } }
 
@@ -340,6 +348,7 @@ impl Tools {
         });
         match browser {
             Ok(browser) => {
+                forget_login(&browser);
                 browser.under(self.front.clone());
                 self.host.speaks(browser.mouth());
                 self.window = Some(Window { id, browser, desk, held: Held::new(s.value.clone()), shown: vec![] })
@@ -347,6 +356,8 @@ impl Tools {
             Err(e) => cx.emit(ToolsEvent::Log(format!("tools: {e}"))),
         }
     }
+    /// Without a browser now, the next one does it as it starts.
+    pub fn signed_out(&self) { if let Some(w) = &self.window { forget_login(&w.browser) } }
     pub fn shut(&mut self) {
         if let Some(w) = self.window.take() { self.host.rest(&w.desk) }
         (self.todo, self.hands, self.resting, self.trying, self.leaving, self.starts, self.boxed) = (vec![], Waiting::default(), false, None, None, false, false);

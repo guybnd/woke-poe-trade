@@ -67,6 +67,7 @@ No real login needed:
    - first what no document settles: a window of one browser shows inside one of the other's (it reads the colour on screen);
    - signed in, signed out, expired and signed in on the site itself, with the tool open; the price check's site beside it in the same browser;
    - other sites, a pop-up and a frame never get the login;
+   - a login an earlier build left in the `tools` folder (made up here, in a folder of its own) is dropped at a start and at a sign-out, and another site's cookie stays;
    - closed with its tool, closed mid-load, its browser ended by force, the app closed and the app ended by force, with a start and a sign-out right after;
    - a live search with the tool closed, and a sign-out during it.
    The `MEMORY` lines are the measurement: before opening, open and awake, asleep, tool closed, a live search with the tool closed, and after it. "Tool closed" and "the live search over" should be about "before opening", with 1 browser.

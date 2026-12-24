@@ -164,6 +164,9 @@ mod on_windows {
         let at = Instant::now();
         let step = |what: &str| println!("{:>6} ms  {what}", at.elapsed().as_millis());
 
+        old_login(&home, &format!("http://localhost:{}", other.1));
+        step("a login an earlier build left in the tools' folder is dropped, and only that");
+
         // First, what no document settles: does a window of the one browser show inside one of the other's?
         let login = signin(&kept, &home, &site);
         let d = Desk::new(&kept, &home, login.clone());
@@ -362,6 +365,65 @@ mod on_windows {
         }
         let _ = std::fs::remove_dir_all(&k);
         println!("all good");
+    }
+
+    /// A tools' folder of its own, with a login made in it as an earlier build let
+    /// the player do, and another site's.
+    fn old_login(home: &str, other: &str) {
+        let data = std::env::temp_dir().join(format!("woke-signin-old-tools-{}", std::process::id()));
+        let open = |url: String| Browser::open(Options { title: "Old tools".into(), url, place: Place::At { x: 100, y: 100, w: 300, h: 200 }, data: data.clone(), new_windows_here: false, login: None, own: None }, |_| ()).expect("a window");
+        let forget = |b: &Browser, of: &str| {
+            let (tell, told) = channel();
+            let of = Home::of(&[of]);
+            b.page(move |_, v| woke_pages::windows::forget(v, of, move |n| { let _ = tell.send(n); }).expect("asked"));
+            told.recv_timeout(SLOW).expect("an answer about its cookies")
+        };
+        // The storage of the page that is there, after this script.
+        let storage = |b: &Browser, code: &'static str| {
+            let (tell, told) = channel();
+            b.page(move |_, v| unsafe { woke_pages::windows::run(1, 1, v, code, Rc::new(move |w| { let _ = tell.send(w); })) }.expect("asked"));
+            told.recv_timeout(SLOW).expect("an answer about its storage")
+        };
+        let there = |b: &Browser, on: &str| {
+            let on = on.to_string();
+            let end = Instant::now() + SLOW;
+            loop {
+                let (tell, told) = channel();
+                let part = on.clone();
+                b.page(move |_, v| { let _ = tell.send(woke_web::address(v).is_ok_and(|u| u.starts_with(&part))); });
+                if told.recv_timeout(SLOW) == Ok(true) { return std::thread::sleep(Duration::from_secs(1)) }
+                assert!(Instant::now() < end, "never at {on}");
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        };
+        let signs_in = |b: &Browser| for of in [home, other] { b.go(&format!("{of}/signed")); there(b, &format!("{of}/signed")) };
+        let ended = || wait("its browser to end", || browsers() == 0);
+        let b = open("about:blank".into());
+        signs_in(&b);
+        b.go(&format!("{home}/signed"));
+        there(&b, &format!("{home}/signed"));
+        assert!(storage(&b, "localStorage.setItem('a','made up');localStorage.length").contains("\"value\":1"));
+        drop(b);
+        ended();
+        // The next start finds it on the disk, and drops it.
+        let b = open(format!("{home}/elsewhere"));
+        there(&b, home);
+        assert!(storage(&b, "localStorage.length").contains("\"value\":1"));
+        assert_eq!(forget(&b, home), 1, "the old login wasn't there to start with");
+        wait("it to be gone", || forget(&b, home) == 0);
+        wait("its storage to be gone", || storage(&b, "localStorage.length").contains("\"value\":0"));
+        // Signed out while it runs.
+        signs_in(&b);
+        assert_eq!(forget(&b, home), 1);
+        wait("it to be gone", || forget(&b, home) == 0);
+        drop(b);
+        ended();
+        let b = open("about:blank".into());
+        assert_eq!(forget(&b, home), 0, "it came back from the disk");
+        assert_eq!(forget(&b, other), 1, "another site's was dropped too");
+        drop(b);
+        ended();
+        let _ = std::fs::remove_dir_all(&data);
     }
 
     /// Another run of the app, with the site open until it is ended.

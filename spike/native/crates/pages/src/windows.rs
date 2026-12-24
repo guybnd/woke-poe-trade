@@ -2,7 +2,7 @@
 //! frame of ours: a child of the page's window, on the window's own thread. The
 //! frame moves at once and can be cut; the browser's own window does neither.
 //! WebView2 is only on Windows: only a PC with it can prove this file.
-use crate::signed::{News, Opener, Tab, Where};
+use crate::signed::{Home, News, Opener, Tab, Where};
 use crate::sites::{self, Ask, Placed, Site, Spot, may_show};
 use serde_json::json;
 use std::cell::{Cell, RefCell};
@@ -396,6 +396,34 @@ pub unsafe fn run(id: u64, call: u64, v: &ICoreWebView2, code: &str, say: Say) -
             Ok(())
         }));
         v.ExecuteScript(&code, &done)
+    }
+}
+
+/// Drops the site's cookies and storage from this page's browser, and nothing of
+/// any other site: an earlier build let the player sign in there. `told`: how
+/// many cookies there were. None of them is read.
+pub fn forget(v: &ICoreWebView2, home: Home, told: impl FnOnce(usize) + 'static) -> Result<()> {
+    unsafe {
+        for what in home.storage() {
+            let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
+            v.CallDevToolsProtocolMethod(w!("Storage.clearDataForOrigin"), &HSTRING::from(what), &done)?;
+        }
+        let all = v.cast::<ICoreWebView2_2>()?.CookieManager()?;
+        let from = all.clone();
+        let got = GetCookiesCompletedHandler::create(Box::new(move |done, list| {
+            done?;
+            let list = list.ok_or(E_POINTER)?;
+            let (mut count, mut dropped) = (0, 0);
+            list.Count(&mut count)?;
+            for i in 0..count {
+                let cookie = list.GetValueAtIndex(i)?;
+                if home.owns_cookie(&text(|p| cookie.Domain(p))?) { from.DeleteCookie(&cookie)?; dropped += 1 }
+            }
+            told(dropped);
+            Ok(())
+        }));
+        // No address: those of every site and path.
+        all.GetCookies(w!(""), &got)
     }
 }
 

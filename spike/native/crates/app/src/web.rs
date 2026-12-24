@@ -44,6 +44,8 @@ pub enum WebEvent {
     SignIn(SignIn),
     /// Words for the player: the site has ended the login, or a sign-out isn't finished.
     Note(&'static str),
+    /// Nobody is signed in: the tools' browser drops what it has of the site too.
+    SignedOut,
     Log(String),
 }
 
@@ -139,7 +141,9 @@ impl Web {
             woke_signin::Event::Changed => {
                 // Listings kept from before have the travel passes of before.
                 if let Some(c) = &self.client { c.clear_trade_cache() }
-                if let Some(words) = login().ok().and_then(|l| l.status().note()) { cx.emit(WebEvent::Note(words)) }
+                let Ok(status) = login().map(|l| l.status()) else { return };
+                if let Some(words) = status.note() { cx.emit(WebEvent::Note(words)) }
+                if status == woke_signin::Status::Out { cx.emit(WebEvent::SignedOut) }
             }
         }
     }

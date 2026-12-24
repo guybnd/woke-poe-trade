@@ -25,6 +25,13 @@ impl Home {
         (u.username().is_empty() && u.password().is_none() && self.0.contains(&u.origin())).then_some(u)
     }
     pub fn has(&self, url: &str) -> bool { self.read(url).is_some() }
+    /// A cookie of this domain can be sent to the site, or is one of its other addresses'.
+    pub fn owns_cookie(&self, domain: &str) -> bool {
+        let domain = domain.trim_start_matches('.').to_ascii_lowercase();
+        self.0.iter().any(|o| matches!(o, Origin::Tuple(_, host, _) if { let host = host.to_string(); domain == host || domain.strip_suffix(&host).is_some_and(|sub| sub.ends_with('.')) }))
+    }
+    /// What the browser is asked for to clear the site's storage: `Storage.clearDataForOrigin`, one for each address.
+    pub fn storage(&self) -> Vec<String> { self.0.iter().map(|o| json!({ "origin": o.ascii_serialization(), "storageTypes": "all" }).to_string()).collect() }
     /// The address as the tool may know it: on a sign-in's way it can hold a pass, so only its site.
     pub fn told(&self, url: &str) -> String {
         if url.is_empty() || url == "about:blank" || self.has(url) && !self.is_login(url) { return url.into() }
@@ -422,6 +429,15 @@ mod tests {
         ] { assert!(!home.has(no), "{no}") }
         for yes in ["https://www.pathofexile.com/login", "https://www.pathofexile.com/login/steam?x"] { assert!(home.is_login(yes), "{yes}") }
         for no in ["https://www.pathofexile.com/logins", "https://www.pathofexile.com/forum/login", "https://evil.example/login", "https://www.pathofexile.com/?/login"] { assert!(!home.is_login(no), "{no}") }
+    }
+
+    /// What an earlier build may have left in the tools' own browser.
+    #[test]
+    fn only_the_sites_own_is_dropped() {
+        let home = Home::poe();
+        for yes in ["www.pathofexile.com", ".pathofexile.com", "pathofexile.com", ".WWW.PathOfExile.com", "ru.pathofexile.com"] { assert!(home.owns_cookie(yes), "{yes}") }
+        for no in ["poe.re", ".steamcommunity.com", "evilpathofexile.com", "www-pathofexile.com", "pathofexile.com.evil.example", "pathofexile2.com", "com", ".com", "", "."] { assert!(!home.owns_cookie(no), "{no}") }
+        assert_eq!(home.storage(), ["https://www.pathofexile.com", "https://pathofexile.com"].map(|o| json!({ "origin": o, "storageTypes": "all" }).to_string()));
     }
 
     #[test]
