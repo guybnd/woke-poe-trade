@@ -411,7 +411,7 @@ impl BulkTable {
             .child({
                 let (this, inside, saved) = (cx.weak_entity(), link.clone(), link.clone());
                 let mark = self.save.clone().map(|(done, press)| super::save_box::bookmark(22., done, move |at, w, cx| press(at, saved.clone(), w, cx)));
-                div().flex().flex_none().child(super::travel::trade_links(22., self.builtin, move |cx| { let _ = this.update(cx, |_, cx| cx.emit(BulkEvent::Browse(inside.clone()))); }, move |cx| cx.open_url(&link))).children(mark)
+                div().flex().flex_none().child(super::travel::trade_links(22., self.builtin, move |cx| { let _ = this.update(cx, |_, cx| cx.emit(BulkEvent::Browse(inside.clone()))); }, move |cx| woke_ui::open_link(&link, cx))).children(mark)
             })
     }
 

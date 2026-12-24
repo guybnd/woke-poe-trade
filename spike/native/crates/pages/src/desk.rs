@@ -84,7 +84,7 @@ mod win {
         mine
     }
     impl Desk for Windows {
-        fn open_link(&self, url: &str) -> Result<(), String> { if is_web(url) { start(url.as_ref()) } else { Err("Not a web address".into()) } }
+        fn open_link(&self, url: &str) -> Result<(), String> { if is_web(url) { if woke_base::links::may_open(url) { start(url.as_ref()) } else { Ok(()) } } else { Err("Not a web address".into()) } }
         fn open_folder(&self, folder: &Path) -> Result<(), String> { if folder.is_dir() { start(folder.as_os_str()) } else { Err("No such folder".into()) } }
         fn copy(&self, text: &str) -> Result<(), String> {
             let wide = woke_base::text::wide(text);
