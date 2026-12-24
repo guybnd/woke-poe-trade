@@ -405,6 +405,8 @@ impl Host {
     pub fn doc_changed(&self, collection: &Value, key: &Value) {
         self.mouths.say(&woke_pages::event("MAIN->CLIENT::woke-event", json!({ "topic": "doc-changed", "data": { "collection": collection, "key": key } })));
     }
+    /// What the loot filter does with the items a page asked about.
+    pub fn filter_takes(&self, all: Value) { self.mouths.say(&woke_pages::event("MAIN->CLIENT::woke-event", json!({ "topic": "loot-filter-takes", "data": all }))) }
     pub fn speaks(&self, mouth: Mouth) { *lock(&self.mouths.tools) = Some(mouth) }
 
     /// The setup window: today's page in a window like any program's. True: a new one.

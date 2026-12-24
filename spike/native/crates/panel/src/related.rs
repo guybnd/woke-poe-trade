@@ -210,13 +210,14 @@ pub struct Side {
     menu: Option<ItemMenu>,
     said: Option<(SharedString, Option<super::ties::Undo>)>,
     said_gone: Option<Task<()>>,
+    said_at: std::time::Instant,
 }
 impl EventEmitter<SideEvent> for Side {}
 
 impl Side {
     /// `card`: beside the instant card, whose own lines say what a full set gives.
     pub fn new(about: About, folds: Arc<Folds>, card: bool, cx: &mut Context<Self>) -> Side {
-        let mut side = Side { about, folds, card, reach: None, loaded: None, filter: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, menu: None, said: None, said_gone: None };
+        let mut side = Side { about, folds, card, reach: None, loaded: None, filter: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, menu: None, said: None, said_gone: None, said_at: std::time::Instant::now() };
         // Mostly read in a millisecond: then it stands in the window's first picture, not a frame or two after it.
         let (about, card) = (side.about.clone(), side.card);
         let read = cx.background_spawn(async move { Loaded::read(&about, card) });
@@ -661,18 +662,26 @@ impl Side {
     /// What a click in its menu did, where no window over it can say so.
     pub fn say(&mut self, words: String, undo: Option<super::ties::Undo>, cx: &mut Context<Self>) {
         let stays = std::time::Duration::from_millis(if undo.is_some() { 6000 } else { 2500 });
-        self.said = Some((words.into(), undo));
+        (self.said, self.said_at) = (Some((words.into(), undo)), std::time::Instant::now());
         self.said_gone = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(stays).await;
             let _ = this.update(cx, |this, cx| { this.said = None; cx.notify() });
         }));
         cx.notify();
     }
+    /// When its line with an Undo came up.
+    pub fn undo_since(&self) -> Option<std::time::Instant> { self.said.as_ref().filter(|s| s.1.is_some()).map(|_| self.said_at) }
+    /// The Undo of its line, by its button or Ctrl + Z.
+    pub fn undo_said(&mut self, cx: &mut Context<Self>) {
+        self.said_gone = None;
+        if let Some((_, Some(undo))) = self.said.take() { undo(cx) }
+        cx.notify();
+    }
     fn said_line(&self, cx: &mut Context<Self>) -> Option<Div> {
         let (words, undo) = self.said.as_ref()?;
         Some(div().debug_selector(|| "side-said".into()).flex().items_center().gap(px(12.)).px(px(12.)).py(px(7.)).bg(gpui::Rgba { a: 1., ..TIP_BG }).border_1().border_color(LINE_STRONG).body(MD).text_color(FG)
-            .child(div().flex_1().min_w_0().child(words.clone())).children(undo.clone().map(|undo| div().placed("side-undo").flex_none().text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Undo")
-                .on_click(cx.listener(move |this, _, _, cx| { (this.said, this.said_gone) = (None, None); undo(cx); cx.notify() })))))
+            .child(div().flex_1().min_w_0().child(words.clone())).children(undo.as_ref().map(|_| div().placed("side-undo").flex_none().text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).child("Undo")
+                .on_click(cx.listener(|this, _, _, cx| this.undo_said(cx))))))
     }
 }
 

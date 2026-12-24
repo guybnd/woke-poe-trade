@@ -113,10 +113,6 @@ pub fn group_of(r: &SetRow) -> Option<Group> {
 }
 /// PoE 2 has none of PoE 1's special gear.
 pub fn cases(cx: &Ctx, g: Group) -> Vec<&'static SetRow> { if cx.poe2() { vec![] } else { t::SPECIAL_ROWS.iter().filter(|r| group_of(r) == Some(g)).collect() } }
-pub fn case_points(r: &SetRow, w: &Weights, step: Option<i64>) -> f64 {
-    let own = w.cases.iter().find(|x| x.0 == *r.name).map(|x| x.1);
-    own.unwrap_or_else(|| [0., 42., 54., 56., 66., 80.][step.or(r.fixed).unwrap_or(0).clamp(0, 5) as usize])
-}
 pub fn set_case(w: &mut Weights, name: &Str, p: f64) {
     let p = js::round(p).clamp(-99., 300.);
     match w.cases.iter_mut().find(|x| x.0 == *name) { Some(x) => x.1 = p, None => w.cases.push((name.clone(), p)) }

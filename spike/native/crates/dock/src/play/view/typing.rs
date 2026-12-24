@@ -27,7 +27,7 @@ impl Play {
                 FieldEvent::Changed => ("type", f.read(cx).text().replace(',', if num { "." } else { "," })),
                 FieldEvent::Submit => ("press", "Enter".into()),
                 FieldEvent::Blur => ("blur", String::new()),
-                FieldEvent::Focus => return,
+                FieldEvent::Focus | FieldEvent::Step(_) => return,
             };
             this.tell_box(text.0, &text.1, cx);
         });

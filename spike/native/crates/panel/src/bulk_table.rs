@@ -20,7 +20,8 @@ use woke_net::trade::bulk::{BulkQuery, BulkSearch, Offer, STALE, thin_note, whis
 use woke_net::trade::listing::AccountStatus;
 use woke_net::trade::poe2::exchange_url;
 use woke_net::trade::ratelimit::wait_named;
-use woke_ui::text_input::{Field, FieldEvent};
+use woke_price::actions::number;
+use woke_ui::text_input::{Field, FieldEvent, wheel};
 use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
@@ -340,8 +341,9 @@ impl BulkTable {
         let rows: Vec<(String, f64)> = self.shown.offers.iter().filter(|o| Self::can_whisper(o)).map(|o| (o.id.clone(), self.items(o))).collect();
         for (id, items) in rows {
             let field = self.boxes.entry(id.clone()).or_insert_with(|| {
-                let field = cx.new(|cx| Field::number("", window, cx));
+                let field = cx.new(|cx| Field::number("", window, cx).stepped());
                 let heard = cx.subscribe(&field, move |this: &mut Self, field, e: &FieldEvent, cx| {
+                    if let FieldEvent::Step(up) = e { return this.step(&id, *up, cx) }
                     if !matches!(e, FieldEvent::Submit | FieldEvent::Blur) { return }
                     let Some(o) = this.shown.offers.iter().find(|o| o.id == id) else { return };
                     // Shown as snapped: the box says what Whisper asks for.
@@ -355,6 +357,19 @@ impl BulkTable {
             }).0.clone();
             if !field.read(cx).is_focused(window) && field.read(cx).value() != Some(items) { field.update(cx, |f, cx| f.set_value(Some(items), cx)) }
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn asked(&self, id: &str) -> Option<f64> { self.typed.get(id).copied() }
+    /// One lot more or fewer, up to what they have.
+    pub(crate) fn step(&mut self, id: &str, up: bool, cx: &mut Context<Self>) {
+        let Some(o) = self.shown.offers.iter().find(|o| o.id == id) else { return };
+        let Some((field, _)) = self.boxes.get(id) else { return };
+        let lot = Some(o.item_amount);
+        let Some(n) = number::wheel(&number::WheelBox { value: field.read(cx).value(), step: lot, min: lot, max: Some(most(o)), from: None }, up) else { return };
+        self.typed.insert(id.into(), n);
+        field.update(cx, |f, cx| f.set_value(Some(n), cx));
+        cx.notify();
     }
 
     // ---- drawing ----
@@ -443,7 +458,8 @@ impl BulkTable {
             .child(div().flex().flex_1().min_w_0().items_center().px(px(8.)).whitespace_nowrap().overflow_hidden().child(name)
                 .children(status.map(|(t, colour)| div().flex_none().ml(px(4.)).text_size(XS).text_color(colour).child(t))))
             .children(field.map(|field| div().w(look::wide(ASK)).flex().flex_none().items_center().justify_end().gap(px(4.)).px(px(8.)).whitespace_nowrap()
-                .child(div().placed(("bulk-amount", i)).child(amount_box(MD).child(field)).tooltip(tip(format!("How many from {}: up to {}", self.seller(o), number_text(most(o))))))
+                .child(div().placed(("bulk-amount", i)).on_scroll(cx.listener({ let id = o.id.clone(); move |this, e, _, cx| if let Some(up) = wheel::notch(&id, e, cx) { this.step(&id, up, cx) } }))
+                    .child(amount_box(MD).child(field)).tooltip(tip(format!("How many from {}: up to {}", self.seller(o), number_text(most(o))))))
                 .child(Self::small(("bulk-whisper", i)).child("Whisper").tooltip(tip(format!("Whisper: {}", self.text_for(o).unwrap_or_default())))
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.whisper(i, cx))))))
             .child(div().placed(("bulk-age", i)).w(look::wide(LISTED)).flex_none().px(px(8.)).flex().justify_end().child(Self::age_cell(self.age(o))).tooltip(tip(o.relative_date.clone())))
