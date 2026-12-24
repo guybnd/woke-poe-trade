@@ -503,3 +503,24 @@ fn a_tooltip_comes_from_the_page() {
         assert!(c.page_tip.is_none());
     }
 }
+
+/// The first start of this app takes over the pins of today's; after that they are its own.
+#[test]
+fn pins_from_before_come_once() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut c = core(g);
+        let said = |id: &str| json!({ "icons": [], "pinScale": 75, "pins": json!([{ "id": format!("dock:{id}"), "kind": "dock", "title": "x", "opacity": 60, "spots": { "field": { "x": 5, "y": 5 } }, "data": { "dock": id } }]).to_string() });
+        c.stored_pins(None);
+        c.from_page(&said("trade"));
+        assert_eq!((c.pin_scale, c.pins.0.len()), (75., 1));
+        assert!(c.said().iter().any(|e| matches!(e, PlayEvent::Pins(_))), "kept from now on");
+        let first = c.pins.text();
+        c.from_page(&said("lab"));
+        assert_eq!(c.pins.text(), first);
+        // One who took all pins off keeps none.
+        let mut c = core(g);
+        c.stored_pins(Some("[]"));
+        c.from_page(&said("trade"));
+        assert!(c.pins.0.is_empty());
+    }
+}

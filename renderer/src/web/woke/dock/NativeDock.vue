@@ -14,6 +14,8 @@ import { HOTKEY_PROBLEMS, healthProblems } from './health'
 import { MAIN_KEY } from './shelf'
 import { clockEvery, nativeActs, onClocks, runClocks } from './native'
 import { HOVER, hoverLooks, isTextBox, pictureOf } from './native-card'
+import { pinScale, pins } from '../pins/pins'
+import { uiSize } from '../ui/ui-size'
 import { setAppHover } from '../ui/app-hover'
 import { tip as gameTip } from '../ui/tooltip/tooltip'
 import type { CardPicture } from './native-card'
@@ -159,6 +161,9 @@ onUnmounted(() => { pointAt(null); tips.disconnect() })
 const all = computed(() => JSON.stringify({
   kept: kept.value,
   tip: tipOut.value,
+  // The app keeps the pins; these are the ones from before it did.
+  pins: JSON.stringify(pins.value),
+  pinScale: pinScale.value * uiSize.value / 100,
   icons: dockEntries.value.map(said),
   problems: [...(hotkeys.summary.value ? [{ key: HOTKEY_PROBLEMS, text: hotkeys.summary.value }] : []), ...[...healthProblems].map(([key, text]) => ({ key, text }))],
   every: every.value

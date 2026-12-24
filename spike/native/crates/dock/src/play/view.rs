@@ -204,8 +204,8 @@ impl Play {
         self.with(cx, |c| c.from_page(&icons));
         self.page = icons;
     }
-    /// The pins and their size, as kept (`pins::KEY`, `pins::SCALE_KEY`).
-    pub fn stored_pins(&mut self, raw: Option<&str>, scale: Option<&str>, cx: &mut Context<Self>) { self.with(cx, |c| c.stored_pins(raw, scale)) }
+    /// The pins, as `PlayEvent::Pins` last gave them.
+    pub fn stored_pins(&mut self, raw: Option<&str>, cx: &mut Context<Self>) { self.with(cx, |c| c.stored_pins(raw)) }
     /// `MouseOver`: the areas the mouse is in while the game has the keyboard.
     pub fn mouse_over(&mut self, ids: &[u32], cx: &mut Context<Self>) {
         if self.core.active { return }

@@ -31,11 +31,6 @@ fn number(v: &Value) -> Option<f64> { match v { Value::String(s) => s.trim().par
 fn keep(s: Spot) -> Option<Spot> { (s.x.is_finite() && s.y.is_finite()).then(|| Spot { x: s.x.clamp(0., 98.), y: s.y.clamp(0., 98.) }) }
 fn spot(v: &Value) -> Option<Spot> { keep(Spot { x: v["x"].as_f64()?, y: v["y"].as_f64()? }) }
 
-pub const KEY: &str = "woke.pins";
-pub const SCALE_KEY: &str = "woke.pinScale";
-/// Percent, 50 to 100.
-pub fn scale(raw: Option<&str>) -> f32 { raw.and_then(|r| r.trim().parse::<f32>().ok()).filter(|n| n.is_finite()).map_or(100., |n| n.round().clamp(50., 100.)) }
-
 #[derive(Default, Clone, PartialEq, Debug)]
 pub struct Pins(pub Vec<Pin>);
 impl Pins {

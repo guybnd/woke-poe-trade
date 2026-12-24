@@ -168,7 +168,10 @@ pub struct Core {
     lines: HashMap<Id, Lines>,
     away: Away,
     pub pins: Pins,
+    /// How big pinned cards are, in percent: a setting of the page's.
     pub pin_scale: f32,
+    /// The app has pins of its own: today's app's are only for the first time.
+    own_pins: bool,
     over: HashSet<Spot>,
     card: Option<Id>,
     menu: Option<Id>,
@@ -203,7 +206,7 @@ impl Core {
         let game = settings.borrow().game;
         let mut c = Core {
             world: World { settings, facts: Facts::of(game), zone: Zone::default(), active: false, now, offset, prices: None, league: String::new(), kept: HashSet::new(), out: vec![], peeks: vec![] },
-            tools: tools::all(game), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100.,
+            tools: tools::all(game), page: HashMap::new(), cards: HashMap::new(), kept: None, page_tip: None, page_clock: None, shown: vec![], lines: HashMap::new(), away: Away::default(), pins: Pins::default(), pin_scale: 100., own_pins: false,
             over: HashSet::new(), card: None, menu: None, held: HashMap::new(), due: HashMap::new(), open: vec![], rested: None, rest: None, slider: None, on_moon: None, just_set: None, dragged: None, woke: HashMap::new(), started: now,
             all_lines: false, asking: None, toast: None, found: false, active: false, blocked: false, seen: false,
         };
@@ -314,6 +317,8 @@ impl Core {
         self.page_clock = all["every"].as_f64().filter(|ms| *ms >= 100.);
         // Null once it is gone, or the overlay open.
         self.kept = serde_json::from_value(all["kept"].clone()).unwrap_or_default();
+        if let Some(z) = all["pinScale"].as_f64().filter(|z| *z >= 10.) { self.pin_scale = z as f32 }
+        if !self.own_pins && let Some(p) = all["pins"].as_str().map(|p| Pins::read(Some(p))).filter(|p| !p.0.is_empty()) { self.pins = p; self.pins_changed() }
         self.page_tip = serde_json::from_value::<PageTip>(all["tip"].clone()).ok().and_then(|t| Some((known(&t.id)?, t.n, t.card)));
         let Some(list) = all["icons"].as_array() else { return self.look_again() };
         self.page.clear();
@@ -566,8 +571,8 @@ impl Core {
         self.pins_changed();
     }
     /// The pins kept from the last time.
-    pub fn stored_pins(&mut self, raw: Option<&str>, scale: Option<&str>) { self.pins = Pins::read(raw); self.pin_scale = pins::scale(scale); self.look_again() }
-    pub fn pins_changed(&mut self) { let t = self.pins.text(); self.world.say(PlayEvent::Pins(t)); self.look_again() }
+    pub fn stored_pins(&mut self, raw: Option<&str>) { self.own_pins = raw.is_some(); self.pins = Pins::read(raw); self.look_again() }
+    pub fn pins_changed(&mut self) { self.own_pins = true; let t = self.pins.text(); self.world.say(PlayEvent::Pins(t)); self.look_again() }
 
     // ---- the clock ----
 

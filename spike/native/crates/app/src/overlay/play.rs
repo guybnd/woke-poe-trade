@@ -21,7 +21,7 @@ pub(super) struct Playing {
 pub(super) fn new(settings: woke_dock::Shared, window: &mut Window, cx: &mut Context<Overlay>) -> Playing {
     let play = cx.new(|cx| {
         let mut p = Play::new(settings, woke_panel::chart::local(0.) / 60_000., cx);
-        p.stored_pins(super::place::load::<String>("pins.json").as_deref(), super::place::load::<String>("pin-scale.json").as_deref(), cx);
+        p.stored_pins(super::place::load::<String>("pins.json").as_deref(), cx);
         p
     });
     let _heard = cx.subscribe_in(&play, window, |this: &mut Overlay, _, e: &PlayEvent, w, cx| this.play_said(e, w, cx));
