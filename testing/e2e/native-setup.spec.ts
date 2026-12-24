@@ -209,6 +209,23 @@ for (const g of ['poe1', 'poe2'] as const) {
     await win.locator('[data-setting="Scroll stash tabs with Ctrl + mouse wheel"], :text("Scroll stash tabs with Ctrl + mouse wheel")').first().locator('xpath=ancestor-or-self::*[.//input[@type="checkbox"] or .//*[@role="switch"]][1]').locator('input[type="checkbox"], [role="switch"]').first().click()
     await expect.poll(async () => await reads(v => v.value.stashScroll), SAVED).toBe(!wheel)
 
+    // How the native windows look: the page keeps it, and tells it at once.
+    const look = async () => (await app.reads()).look
+    const slide = async (id: string, to: number) => {
+      await win.locator(id).evaluate((el: Json, v) => { el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })) }, to)
+    }
+    await expect.poll(look, SAVED).toMatchObject({ ui: 100, text: 100, panel: null, opacity: 100, compact: false, colors: false, check: 1 })
+    await go('Look & icon row')
+    await slide('#woke-panel-opacity', 70)
+    await win.getByRole('radio', { name: 'Compact', exact: true }).click()
+    await win.locator('#woke-size-fine-tune').click()
+    await slide('#woke-text-scale', 120)
+    await slide('#woke-ui-size', 110)
+    await expect.poll(look, SAVED).toMatchObject({ ui: 110, text: 120, opacity: 70, compact: true })
+    await slide('#woke-window-size', 20)
+    await expect.poll(async () => await reads(v => v.value.fontSize), SAVED).toBe(20)
+    expect((await look()).check).toBeCloseTo(1.1 * 20 / 16, 3)
+
     // The other game's league is its own.
     expect(await reads(v => v[other[g]].league)).not.toBe('My League (PL12345)')
 
@@ -230,6 +247,7 @@ for (const g of ['poe1', 'poe2'] as const) {
     expect(now[g].league).toBe('My League (PL12345)')
     expect(now[g].keys).toEqual(last[g].keys)
     expect(now.value.stashScroll).toBe(!wheel)
+    await expect.poll(async () => (await next.reads()).look, SAVED).toMatchObject({ ui: 110, text: 120, opacity: 70, compact: true })
     expect(errors).toEqual([])
   })
 }

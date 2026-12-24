@@ -54,7 +54,8 @@ impl woke_pages::desk::Desk for Paper {
 }
 
 /// What a check, the hotkeys and the prices go by.
-fn native(setup: &Setup) -> Value {
+fn native(setup: &Setup, looks: &Value) -> Value {
+    let look = woke_ui::look::Look::read(|k| looks[k].as_str());
     let v = setup.settings();
     let seen = |poe2: bool| {
         let c = Choices::read(&v, poe2);
@@ -63,11 +64,13 @@ fn native(setup: &Setup) -> Value {
         let keys: Vec<Value> = woke_settings::Settings::new(game, (*v).clone()).shortcuts().iter().map(|s| json!([s.shortcut, format!("{:?}", s.action)])).collect();
         json!({ "league": l.league_id, "listed": l.list, "account": c.account, "autoSearch": c.auto_search, "latency": c.latency, "ticks": format!("{:?}", Ticks::read(&v)), "keys": keys })
     };
-    json!({ "poe1": seen(false), "poe2": seen(true), "restoreClipboard": v["restoreClipboard"], "logKeys": v["logKeys"], "setupDone": v["woke"]["setupDone"], "prefs": setup.prefs(), "value": *v })
+    json!({ "poe1": seen(false), "poe2": seen(true), "restoreClipboard": v["restoreClipboard"], "logKeys": v["logKeys"], "setupDone": v["woke"]["setupDone"], "prefs": setup.prefs(), "value": *v,
+        "look": { "ui": look.ui_size, "text": look.text, "panel": look.panel_size, "opacity": look.opacity, "compact": look.compact, "colors": look.colors.is_some(), "check": look.check_zoom(v["fontSize"].as_f64().unwrap_or(16.)) } })
 }
 
 fn main() {
     let mut now: Option<(Arc<Setup>, Arc<Pages>)> = None;
+    let mut looks = Value::Null;
     for line in std::io::stdin().lock().lines() {
         let m: Value = serde_json::from_str(&line.unwrap()).unwrap();
         if let Some(s) = m.get("start") {
@@ -85,7 +88,7 @@ fn main() {
             pages.join(Arc::new(Logs(s["logs"].clone())));
             pages.perf.watch(Arc::new(Paper));
             pages.perf.mark("overlay window created");
-            let script = format!("{}\n{}", setup.page_script().unwrap_or_default(), pages.script(None, &["menu", "price-check", "woke-loot-filter", "notices"]));
+            let script = format!("{}\n{}", setup.page_script().unwrap_or_default(), pages.script(None, &["menu", "price-check", "woke-loot-filter", "notices"], &woke_ui::look::KEYS));
             out(json!({ "ready": { "script": script, "wantsSetup": setup.wants_setup(false) } }));
             now = Some((setup, pages));
             continue;
@@ -96,6 +99,7 @@ fn main() {
                 Said::Save { text, temporary, quiet, .. } => setup.save(&text, temporary, quiet),
                 Said::Flushed => { setup.event("CLIENT->MAIN::config-flushed", &Value::Null); }
                 Said::Ready => out(json!({ "desk": "page ready" })),
+                Said::Look(all) => looks = all,
                 Said::Restart => out(json!({ "desk": "restart" })),
                 _ => {}
             }
@@ -106,7 +110,7 @@ fn main() {
                 out(json!({ "reply": { "id": m["ask"]["id"], "status": got.status, "headers": got.headers, "body": String::from_utf8_lossy(&got.body) } }));
             });
         } else if m.get("native").is_some() {
-            out(json!({ "native": native(&setup) }));
+            out(json!({ "native": native(&setup, &looks) }));
         } else if m.get("open").is_some() {
             setup.open_setup();
         } else if m.get("closed").is_some() {
