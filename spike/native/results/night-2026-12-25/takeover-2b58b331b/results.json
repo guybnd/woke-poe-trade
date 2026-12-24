@@ -1,0 +1,1108 @@
+{
+ "build": "13c1e0126820",
+ "screen": "2560x1440 at 150 %",
+ "last": "20261225-025010",
+ "live": false,
+ "byHand": [
+  "travel-and-whispers",
+  "your-build-in-the-filter/real-points",
+  "path-of-building-files/open",
+  "sites-in-tools/signed-in",
+  "price-alerts-in-windows",
+  "work-with-no-tool-open/sound",
+  "net-worth",
+  "poe-2-stash-sync",
+  "character-sync",
+  "sign-in",
+  "game-as-admin",
+  "tray-icon",
+  "start-with-windows/login",
+  "taskbar-icon",
+  "hotkeys/real-game",
+  "overlay-on-the-game/real-game",
+  "dock-while-playing/real-game",
+  "essence-scan/real-game",
+  "expedition-solver/real-game"
+ ],
+ "started": "2026-12-24T16:32:38.465Z",
+ "ended": "2026-12-24T16:37:11.552Z",
+ "stopped": null,
+ "left": [],
+ "filters": "Loot filters in the real game folders: 1, unchanged.",
+ "results": [
+  {
+   "id": "guard-stops",
+   "game": 1,
+   "area": "guard",
+   "proves": {
+    "shows": "Started as a test without a made-up user's folder or one of its own, the app ends with code 78 at once, keeps nothing, and no real folder changed.",
+    "not": "Real folders given by name: only the unit tests of crates/home try those."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "WOKE_TEST_HOME missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 418 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 364 ms"
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 371 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 371 ms"
+    },
+    {
+     "name": "both missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 364 ms"
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_NATIVE_KEPT missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 362 ms"
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, WOKE_TEST_HOME missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, both missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 362 ms"
+    },
+    {
+     "name": "--test, both missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "--test, both missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/guard-poe1-1.txt",
+   "seconds": 14
+  },
+  {
+   "id": "taking-over-your-settings",
+   "game": 1,
+   "area": "import-first",
+   "proves": {
+    "shows": "The first start brings over settings, lists, looks and filters of both games and changes nothing in the old folder. With a file another program holds it says so, and Try again finishes it. With only the folder of Awakened PoE Trade there, that one comes over.",
+    "not": "That a login isn't lost: none comes along, on purpose. The folders are made up."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the log says it took them over",
+     "ok": true,
+     "saw": "   2.45    app: Took over the settings of the app you had."
+    },
+    {
+     "name": "and nothing is left to say",
+     "ok": true,
+     "saw": "[null,{\"at\":1798129975177,\"done\":true,\"settings\":true}]"
+    },
+    {
+     "name": "at first: every list and note of both games is there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "at first: so are the settings",
+     "ok": true,
+     "saw": "[18,[\"Ring of both\",\"Amulet of today\"]]"
+    },
+    {
+     "name": "at first: and all 19 looks",
+     "ok": true,
+     "saw": "not as they were: "
+    },
+    {
+     "name": "at first: the filter of PoE 1 came along",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "at first: the filter of PoE 2 came along",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "no login of today's app came along",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a price check works with them",
+     "ok": true,
+     "saw": "row-grip, scroll, filters, name, filter-chip, corrupted, rarity, uncatalysed, num-6, word, swap, less, box , more, Pseudo, Base item, all, fold, details, Base, Any, Near, Top, By value, hidden, empty-7, row-5, tier-5, text, worth-5, min-5, box min, max-5, box max, any-value-5, row-6, tier-6, worth-6, min-6, max-6, any-value-6, row-1, tier-1, worth-1, min-1, max-1, any-value-1, add-0, box Add a mod to search for…, new-group, tip-gone, search, bulk, trade, save-search, bar, league, pin, divine-rate, craft"
+    },
+    {
+     "name": "after it: today's folder is as it was, all 29 files and folders",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with a file held, the log says that not all came over",
+     "ok": true,
+     "saw": "{\"why\":\"One file couldn't be read: woke-trades/Made up.json\",\"partly\":true}"
+    },
+    {
+     "name": "and names the file",
+     "ok": true,
+     "saw": "{\"why\":\"One file couldn't be read: woke-trades/Made up.json\",\"partly\":true}"
+    },
+    {
+     "name": "it is not there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the overlay says so",
+     "ok": true,
+     "saw": "layout, all-tools, tool-2, tool-3, tool-390, tool-392, grip, row-grip, notice-takeover, takeover-again, takeover-dismiss"
+    },
+    {
+     "name": "Try again starts the app once more",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and this time all of it comes over",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "after Try again: every list and note of both games is there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "after Try again: so are the settings",
+     "ok": true,
+     "saw": "[18,[\"Ring of both\",\"Amulet of today\"]]"
+    },
+    {
+     "name": "after Try again: and all 19 looks",
+     "ok": true,
+     "saw": "not as they were: "
+    },
+    {
+     "name": "after Try again: the filter of PoE 1 came along",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "after Try again: the filter of PoE 2 came along",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "nothing is said any more",
+     "ok": true,
+     "saw": "layout, all-tools, tool-2, tool-3, tool-390, tool-392, grip, row-grip"
+    },
+    {
+     "name": "after both tries: today's folder is as it was, all 29 files and folders",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with only Awakened PoE Trade's folder there, that is taken over",
+     "ok": true,
+     "saw": "18"
+    },
+    {
+     "name": "after that: today's folder is as it was, all 29 files and folders",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/import-first-poe1-2.txt",
+   "seconds": 21.1
+  },
+  {
+   "id": "taking-over-your-settings/your-own-checks",
+   "game": 1,
+   "area": "import-checks",
+   "proves": {
+    "shows": "Two older checks of a ring in today's app's list are in native's after the takeover, and a new check of that ring joins them and shows its graph.",
+    "not": "That today's app names the search the same: the made-up list has the name native gives it, which goldens compare. What the graph says is in the picture."
+   },
+   "result": "NOT REACHED",
+   "why": "no listings came: row-grip, scroll, filters, name, corrupted, rarity, uncatalysed, num-6, word, swap, less, box , more, Pseudo, Base item, all, fold, details, Base, Any, Near, Top, By value, hidden, empty-7, row-5, tier-5, text, worth-5, min-5, box min, max-5, box max, any-value-5, row-6, tier-6, worth-6, min-6, max-6, any-value-6, row-1, tier-1, worth-1, min-1, max-1, any-value-1, add-0, box Add a mod to search for…, new-group, tip-gone, search, bulk, trade, save-search, bar, league, pin, divine-rate, craft, look",
+   "checks": [],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/import-checks-poe1-3.txt",
+   "seconds": 10.3
+  },
+  {
+   "id": "taking-over-your-settings/added-later",
+   "game": 1,
+   "area": "import-later",
+   "proves": {
+    "shows": "Native was used first. What today's app has besides is added at the next start, once, and nothing of native's own is lost. A start that is ended half way is finished by the next.",
+    "not": ""
+   },
+   "result": "NOT REACHED",
+   "why": "no listings came: row-grip, scroll, filters, name, corrupted, rarity, uncatalysed, num-6, word, swap, less, box , more, Pseudo, Base item, all, fold, details, Base, Any, Near, Top, By value, hidden, empty-7, row-5, tier-5, text, worth-5, min-5, box min, max-5, box max, any-value-5, row-6, tier-6, worth-6, min-6, max-6, any-value-6, row-1, tier-1, worth-1, min-1, max-1, any-value-1, add-0, box Add a mod to search for…, new-group, tip-gone, search, bulk, trade, save-search, bar, league, pin, divine-rate, craft, look",
+   "checks": [],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/import-later-poe1-4.txt",
+   "seconds": 10.3
+  },
+  {
+   "id": "taking-over-your-settings/settings-on-both-sides",
+   "game": 1,
+   "area": "import-both",
+   "proves": {
+    "shows": "Native was used, has a login and settings of its own; today's app has newer notes, searches and builds. All of those come in, in both games. Native's changes stay, the login's files are the same byte for byte, the settings from before are kept in a folder and the note says so. A second start changes nothing, and today's folder is as it was.",
+    "not": "The login's files are made up: that a real one still counts is seen at the real start. The folder that Old settings opens isn't opened."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the settings are there, whole",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "searches1: Ring of both, Belt of native, Amulet of today",
+     "ok": true,
+     "saw": "[\"Ring of both\",\"Belt of native\",\"Amulet of today\"]"
+    },
+    {
+     "name": "searches2: Bow of both, Helmet of native, Staff of today",
+     "ok": true,
+     "saw": "[\"Bow of both\",\"Helmet of native\",\"Staff of today\"]"
+    },
+    {
+     "name": "zones: The Coast, The Prison, The Ledge",
+     "ok": true,
+     "saw": "[\"The Coast\",\"The Prison\",\"The Ledge\"]"
+    },
+    {
+     "name": "builds1: both.xml, today.xml",
+     "ok": true,
+     "saw": "[\"both.xml\",\"today.xml\"]"
+    },
+    {
+     "name": "builds2: two.xml, today2.xml",
+     "ok": true,
+     "saw": "[\"two.xml\",\"today2.xml\"]"
+    },
+    {
+     "name": "the notes of the newer builds too",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "no two searches have one number",
+     "ok": true,
+     "saw": "[1,2,3]"
+    },
+    {
+     "name": "native's own changes stay: the text size, its note of an act, its switches",
+     "ok": true,
+     "saw": "[20,{\"1\":\"one of native\",\"2\":\"two of today\"},{\"wizardShown\":true,\"autoUpdate\":false,\"stashReader\":false,\"stashReaderChosen\":true,\"game\":\"poe1\",\"gameChosen\":true,\"lastGame\":\"poe1\",\"stashSignedIn\":true}]"
+    },
+    {
+     "name": "after it: the login's 4 files are the same byte for byte",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the settings from before are in one folder, to the letter",
+     "ok": true,
+     "saw": "[\"before-import-1798130021081\"]"
+    },
+    {
+     "name": "the log has the note: what was added, what stayed, and where the old ones are",
+     "ok": true,
+     "saw": "   2.16    app: Added from the app you had: 9 files, 0 entries, 0 leagues' daily prices |    2.16    app: Added 6 saved things and 3 settings from the app you had. 2 settings you have different here stayed. Added: Campaign 1, PoB builds 2, Settings 1, Trade searches 2. Different in the app you had, and left as they are here: Settings: font size; Campaign: 1. Your settings from before this are in C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\import-both-poe1-5-14\\before-import-1798130021081"
+    },
+    {
+     "name": "after it: today's folder is as it was, all 29 files and folders",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the overlay shows the note",
+     "ok": true,
+     "saw": "layout, all-tools, tool-2, tool-3, tool-326, grip, row-grip, notice-joined, joined-folder, joined-dismiss"
+    },
+    {
+     "name": "with a button to the old settings",
+     "ok": true,
+     "saw": "layout, all-tools, tool-2, tool-3, tool-326, grip, row-grip, notice-joined, joined-folder, joined-dismiss"
+    },
+    {
+     "name": "Dismiss takes it away",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the second start adds nothing",
+     "ok": true,
+     "saw": "[[\"Ring of both\",\"Belt of native\",\"Amulet of today\"],[\"Bow of both\",\"Helmet of native\",\"Staff of today\"],[\"The Coast\",\"The Prison\",\"The Ledge\"],{\"1\":\"one of native\",\"2\":\"two of today\"},[\"both.xml\",\"today.xml\"],[\"two.xml\",\"today2.xml\"],{\"both.xml\":\"of both\",\"today.xml\":\"a build of today\"},{\"two.xml\":\"of both\",\"today2.xml\":\"a build of today\"}]"
+    },
+    {
+     "name": "and puts nothing else aside",
+     "ok": true,
+     "saw": "[\"before-import-1798130021081\"]"
+    },
+    {
+     "name": "the note does not come again",
+     "ok": true,
+     "saw": "layout, all-tools, tool-2, tool-3, grip, row-grip"
+    },
+    {
+     "name": "after the second start: the login's 4 files are the same byte for byte",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "after the second start: today's folder is as it was, all 29 files and folders",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/import-both-poe1-5.txt",
+   "seconds": 12.4
+  },
+  {
+   "id": "taking-over-your-settings/both-sides-shown",
+   "game": 1,
+   "area": "import-both-shown",
+   "proves": {
+    "shows": "After such a start the tools show it: Trade searches has native's own and today's newer one, Settings the note of a zone, and PoB builds the build that was pinned in today's app.",
+    "not": "It opens no search."
+   },
+   "result": "NOT REACHED",
+   "why": "trade searches didn't open",
+   "checks": [],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/import-both-shown-poe1-6.txt",
+   "seconds": 17.2
+  },
+  {
+   "id": "old-settings-files",
+   "game": 1,
+   "area": "import-old",
+   "proves": {
+    "shows": "With settings of an older version in today's folder it says to start today's app first, takes nothing and changes nothing there.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the log says why, and to start today's app",
+     "ok": true,
+     "saw": "   2.21    app: Couldn't take over the settings of the app you had: Those settings are from an older version. Update today's app, start it once and try again."
+    },
+    {
+     "name": "it is written down, to be offered again",
+     "ok": true,
+     "saw": "{\"why\":\"Those settings are from an older version. Update today's app, start it once and try again.\",\"partly\":false}"
+    },
+    {
+     "name": "nothing came over",
+     "ok": true,
+     "saw": "apt-data, card-range.json, engine, items, looks.json, native-log.txt, shots, takeover.json, tools, woke-market"
+    },
+    {
+     "name": "after it: today's folder is as it was, all 29 files and folders",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [
+    "import-old-poe1-7-too-old.png: a window of explorer.exe lies over the stand-in"
+   ],
+   "log": "logs/import-old-poe1-7.txt",
+   "seconds": 11.9,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "first-setup",
+   "game": 1,
+   "area": "import-setup",
+   "proves": {
+    "shows": "With nothing to take over setup opens by itself. Each page follows the one before, Back goes back, Finish saves the game that was picked, and the overlay works after it.",
+    "not": "The league list and the log of the game: there is no internet, and no game installed."
+   },
+   "result": "FAIL",
+   "why": "it is written down that setup was done, and for which game (and 1 more)",
+   "checks": [
+    {
+     "name": "setup opens by itself",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it asks which game",
+     "ok": true,
+     "saw": "[\"Automatic\",\"Path of Exile\",\"Path of Exile 2\"]"
+    },
+    {
+     "name": "Path of Exile 1 can be picked",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Back goes back",
+     "ok": true,
+     "saw": "1Game"
+    },
+    {
+     "name": "Next goes through all five pages",
+     "ok": true,
+     "saw": "[\"1Game\",\"2League\",\"3Tools\",\"4Updates\",\"5Ready\"]"
+    },
+    {
+     "name": "Finish is there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is written down that setup was done, and for which game",
+     "ok": false,
+     "saw": "{\"wizardShown\":true,\"autoUpdate\":true,\"updateWhilePlaying\":false,\"crashPrompt\":true,\"experimental\":false,\"stashReader\":true,\"stashReaderChosen\":false,\"stashSignedIn\":false,\"poe2StashSync\":false,\"poe2StashExclude\":[\"nonunique\"],\"poe2StashExcludeChosen\":false,\"gpuDrawing\":false,\"gpuDrawingChosen\":false,\"alwaysAdmin\":false,\"game\":\"poe1\",\"gameChosen\":true,\"lastGame\":\"poe1\"}"
+    },
+    {
+     "name": "its window goes",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the game is in front again",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and the overlay opens over it",
+     "ok": true,
+     "saw": "layout, all-tools, tool-2, tool-3, grip, row-grip"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [
+    "import-setup-poe1-8-setup.png: a window of explorer.exe lies over the stand-in",
+    "import-setup-poe1-8-setup-end.png: a window of explorer.exe lies over the stand-in",
+    "first-setup-poe1-1.png: a window of explorer.exe lies over the stand-in",
+    "first-setup-poe1-1.png: a window of explorer.exe lies over the stand-in"
+   ],
+   "log": "logs/import-setup-poe1-8.txt",
+   "lines": [
+    "  30.68  did key ",
+    "  30.68  did front true",
+    "  30.74  did move ",
+    "  30.74  did up ",
+    "  30.74  did up ",
+    "  30.74  did up ",
+    "  30.74  did front true",
+    "  30.75    app: hotkey Shift + Space",
+    "  30.75    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1280,1325,22,40]]],\"words\":[]}",
+    "  30.76    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1269,1325,22,40]]],\"words\":[]}",
+    "  30.78  did key ",
+    "  30.78  did front false",
+    "  31.09  did front false",
+    "  31.09    app: overlay where {\"areas\":[],\"words\":[]}",
+    "  31.09    app: tools: none open, the browser window rests",
+    "  31.13  did key ",
+    "  31.13  did front true",
+    "  31.19  did move ",
+    "  31.19  did got click",
+    "  31.19  did front true"
+   ],
+   "seconds": 31.7
+  },
+  {
+   "id": "taking-over-your-settings",
+   "game": 2,
+   "area": "import-first",
+   "proves": {
+    "shows": "The first start brings over settings, lists, looks and filters of both games and changes nothing in the old folder. With a file another program holds it says so, and Try again finishes it. With only the folder of Awakened PoE Trade there, that one comes over.",
+    "not": "That a login isn't lost: none comes along, on purpose. The folders are made up."
+   },
+   "result": "FAIL",
+   "why": "a price check works with them",
+   "checks": [
+    {
+     "name": "the log says it took them over",
+     "ok": true,
+     "saw": "   2.22    app: Took over the settings of the app you had."
+    },
+    {
+     "name": "and nothing is left to say",
+     "ok": true,
+     "saw": "[null,{\"at\":1798130100532,\"done\":true,\"settings\":true}]"
+    },
+    {
+     "name": "at first: every list and note of both games is there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "at first: so are the settings",
+     "ok": true,
+     "saw": "[18,[\"Ring of both\",\"Amulet of today\"]]"
+    },
+    {
+     "name": "at first: and all 20 looks",
+     "ok": true,
+     "saw": "not as they were: "
+    },
+    {
+     "name": "at first: the filter of PoE 1 came along",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "at first: the filter of PoE 2 came along",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "at first: and PoE 2's days of prices",
+     "ok": true,
+     "saw": "apt-data, card-range.json, caught-up.json, engine, items, looks.json, loot, native-log.txt, pins.json, poe2-price-days-M%C3%A4rkte%20%F0%9F%98%80.json, shots, tools, woke-death-recap, woke-death-recap-poe2, woke-docs, woke-market, woke-market-poe2, woke-sessions, woke-sessions-poe2, woke-trades, woke-trades-poe2"
+    },
+    {
+     "name": "no login of today's app came along",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "a price check works with them",
+     "ok": false,
+     "saw": "row-grip, leagues-retry, leagues-browser, bar, league, pin, look, close, edge-right, edge-bottom, corner"
+    },
+    {
+     "name": "after it: today's folder is as it was, all 29 files and folders",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with a file held, the log says that not all came over",
+     "ok": true,
+     "saw": "{\"why\":\"One file couldn't be read: woke-trades/Made up.json\",\"partly\":true}"
+    },
+    {
+     "name": "and names the file",
+     "ok": true,
+     "saw": "{\"why\":\"One file couldn't be read: woke-trades/Made up.json\",\"partly\":true}"
+    },
+    {
+     "name": "it is not there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the overlay says so",
+     "ok": true,
+     "saw": "layout, all-tools, tool-2, tool-3, tool-390, tool-392, grip, row-grip, notice-takeover, takeover-again, takeover-dismiss"
+    },
+    {
+     "name": "Try again starts the app once more",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and this time all of it comes over",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "after Try again: every list and note of both games is there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "after Try again: so are the settings",
+     "ok": true,
+     "saw": "[18,[\"Ring of both\",\"Amulet of today\"]]"
+    },
+    {
+     "name": "after Try again: and all 20 looks",
+     "ok": true,
+     "saw": "not as they were: "
+    },
+    {
+     "name": "after Try again: the filter of PoE 1 came along",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "after Try again: the filter of PoE 2 came along",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "after Try again: and PoE 2's days of prices",
+     "ok": true,
+     "saw": "apt-data, before-import-1798130116112, card-range.json, caught-up.json, engine, items, looks.json, loot, native-log-before.txt, native-log.txt, pins.json, poe2-price-days-M%C3%A4rkte%20%F0%9F%98%80.json, shots, tools, woke-death-recap, woke-death-recap-poe2, woke-docs, woke-market, woke-market-poe2, woke-sessions, woke-sessions-poe2, woke-trades, woke-trades-poe2"
+    },
+    {
+     "name": "nothing is said any more",
+     "ok": true,
+     "saw": "layout, all-tools, tool-2, tool-3, tool-390, tool-392, grip, row-grip"
+    },
+    {
+     "name": "after both tries: today's folder is as it was, all 29 files and folders",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "with only Awakened PoE Trade's folder there, that is taken over",
+     "ok": true,
+     "saw": "18"
+    },
+    {
+     "name": "after that: today's folder is as it was, all 29 files and folders",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\taking-over-your-settings-poe2-1.png"
+   ],
+   "noPicture": [],
+   "log": "logs/import-first-poe2-9.txt",
+   "lines": [
+    "   3.10    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-390\",[11,578,79,79]],[\"tool-392\",[11,694,79,79]],[\"grip\",[11,780,79,33]],[\"row-grip\",[1217,1325,37,70]]],\"words\":[]}",
+    "   3.10    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"tool-390\",[11,578,79,79]],[\"tool-392\",[11,694,79,79]],[\"grip\",[11,780,79,33]],[\"row-grip\",[1172,1325,37,70]]],\"words\":[]}",
+    "   3.10    app: dock where {\"areas\":[[\"icon whats-new\",[1223,1325,75,75]],[\"icon loot-filter\",[1312,1325,75,75]]],\"words\":[]}",
+    "   3.10    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\import-first-poe2-9-user-23\\Documents\\My Games\\Path of Exile 2",
+    "   3.11  did key ",
+    "   3.11  did front false",
+    "   3.42  did front false",
+    "   3.42    app: window kept up by: the ready note, dock",
+    "   3.42    app: window kept up by: dock",
+    "   3.42    app: dock over the game: whats-new",
+    "   3.43    app: overlay where {\"areas\":[[\"row-grip\",[1172,1325,37,70]]],\"words\":[]}",
+    "   3.43    app: tools: the browser window goes, the overlay is away or a check is up",
+    "   3.44    app: filters where C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\import-first-poe2-9-user-23\\Documents\\My Games\\Path of Exile 2",
+    "   3.46    app: overlay where {\"areas\":[[\"row-grip\",[1217,1325,37,70]]],\"words\":[]}",
+    "   3.46    app: dock where {\"areas\":[[\"icon whats-new\",[1268,1325,75,75]]],\"words\":[]}",
+    "   3.46  did key ",
+    "   3.46  did front true",
+    "   3.53  did move ",
+    "   3.53  did got ",
+    "   3.53  did front true"
+   ],
+   "seconds": 26.8
+  },
+  {
+   "id": "taking-over-your-settings/your-own-checks",
+   "game": 2,
+   "area": "import-checks",
+   "proves": {
+    "shows": "Two older checks of a ring in today's app's list are in native's after the takeover, and a new check of that ring joins them and shows its graph.",
+    "not": "That today's app names the search the same: the made-up list has the name native gives it, which goldens compare. What the graph says is in the picture."
+   },
+   "result": "NOT REACHED",
+   "why": "no price check window for the ring: row-grip, leagues-retry, leagues-browser, bar, league, pin, look, close, edge-right, edge-bottom, corner",
+   "checks": [],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/import-checks-poe2-10.txt",
+   "seconds": 10.2
+  },
+  {
+   "id": "taking-over-your-settings/added-later",
+   "game": 2,
+   "area": "import-later",
+   "proves": {
+    "shows": "Native was used first. What today's app has besides is added at the next start, once, and nothing of native's own is lost. A start that is ended half way is finished by the next.",
+    "not": ""
+   },
+   "result": "NOT REACHED",
+   "why": "no price check window for the ring: row-grip, leagues-retry, leagues-browser, bar, league, pin, look, close, edge-right, edge-bottom, corner",
+   "checks": [],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/import-later-poe2-11.txt",
+   "seconds": 10.2
+  },
+  {
+   "id": "taking-over-your-settings/settings-on-both-sides",
+   "game": 2,
+   "area": "import-both",
+   "proves": {
+    "shows": "Native was used, has a login and settings of its own; today's app has newer notes, searches and builds. All of those come in, in both games. Native's changes stay, the login's files are the same byte for byte, the settings from before are kept in a folder and the note says so. A second start changes nothing, and today's folder is as it was.",
+    "not": "The login's files are made up: that a real one still counts is seen at the real start. The folder that Old settings opens isn't opened."
+   },
+   "result": "FAIL",
+   "why": "builds1: both.xml, today.xml (and 2 more)",
+   "checks": [
+    {
+     "name": "the settings are there, whole",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "searches1: Ring of both, Belt of native, Amulet of today",
+     "ok": true,
+     "saw": "[\"Ring of both\",\"Belt of native\",\"Amulet of today\"]"
+    },
+    {
+     "name": "searches2: Bow of both, Helmet of native, Staff of today",
+     "ok": true,
+     "saw": "[\"Bow of both\",\"Helmet of native\",\"Staff of today\"]"
+    },
+    {
+     "name": "zones: The Coast, The Prison, The Ledge",
+     "ok": true,
+     "saw": "[\"The Coast\",\"The Prison\",\"The Ledge\"]"
+    },
+    {
+     "name": "builds1: both.xml, today.xml",
+     "ok": false,
+     "saw": "[\"two.xml\",\"today2.xml\"]"
+    },
+    {
+     "name": "builds2: two.xml, today2.xml",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the notes of the newer builds too",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "no two searches have one number",
+     "ok": true,
+     "saw": "[1,2,3]"
+    },
+    {
+     "name": "native's own changes stay: the text size, its note of an act, its switches",
+     "ok": true,
+     "saw": "[20,{\"1\":\"one of native\",\"2\":\"two of today\"},{\"wizardShown\":true,\"autoUpdate\":false,\"stashReader\":false,\"stashReaderChosen\":true,\"game\":\"poe2\",\"gameChosen\":true,\"lastGame\":\"poe2\",\"stashSignedIn\":true}]"
+    },
+    {
+     "name": "after it: the login's 4 files are the same byte for byte",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the settings from before are in one folder, to the letter",
+     "ok": true,
+     "saw": "[\"before-import-1798130152354\"]"
+    },
+    {
+     "name": "the log has the note: what was added, what stayed, and where the old ones are",
+     "ok": true,
+     "saw": "   2.26    app: Added from the app you had: 9 files, 0 entries, 1 leagues' daily prices |    2.26    app: Added 6 saved things and 3 settings from the app you had. 2 settings you have different here stayed. Added: Campaign 1, PoB builds 2, Settings 1, Trade searches 2. Different in the app you had, and left as they are here: Settings: font size; Campaign: 1. Your settings from before this are in C:\\GitHub\\woke\\wt\\native-app\\spike\\native\\out\\test\\data\\import-both-poe2-12-28\\before-import-1798130152354"
+    },
+    {
+     "name": "after it: today's folder is as it was, all 29 files and folders",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the overlay shows the note",
+     "ok": true,
+     "saw": "layout, all-tools, tool-2, tool-3, tool-326, grip, row-grip, notice-joined, joined-folder, joined-dismiss"
+    },
+    {
+     "name": "with a button to the old settings",
+     "ok": true,
+     "saw": "layout, all-tools, tool-2, tool-3, tool-326, grip, row-grip, notice-joined, joined-folder, joined-dismiss"
+    },
+    {
+     "name": "Dismiss takes it away",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the second start adds nothing",
+     "ok": true,
+     "saw": "[[\"Ring of both\",\"Belt of native\",\"Amulet of today\"],[\"Bow of both\",\"Helmet of native\",\"Staff of today\"],[\"The Coast\",\"The Prison\",\"The Ledge\"],{\"1\":\"one of native\",\"2\":\"two of today\"},[\"two.xml\",\"today2.xml\"],null,{\"two.xml\":\"of both\",\"today2.xml\":\"a build of today\"},null]"
+    },
+    {
+     "name": "and puts nothing else aside",
+     "ok": true,
+     "saw": "[\"before-import-1798130152354\"]"
+    },
+    {
+     "name": "the note does not come again",
+     "ok": true,
+     "saw": "layout, all-tools, tool-2, tool-3, grip, row-grip"
+    },
+    {
+     "name": "after the second start: the login's 4 files are the same byte for byte",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "after the second start: today's folder is as it was, all 29 files and folders",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [
+    "pictures\\taking-over-your-settings\\settings-on-both-sides-poe2-1.png",
+    "pictures\\taking-over-your-settings\\settings-on-both-sides-poe2-2.png",
+    "pictures\\taking-over-your-settings\\settings-on-both-sides-poe2-3.png"
+   ],
+   "noPicture": [],
+   "log": "logs/import-both-poe2-12.txt",
+   "lines": [
+    "   4.49  did up ",
+    "   4.49  did up ",
+    "   4.49  did up ",
+    "   4.49  did front true",
+    "   4.50    app: window kept up by: the open overlay",
+    "   4.50    app: dock over the game: put away",
+    "   4.50    app: hotkey Shift + Space",
+    "   4.50    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   4.53  did key ",
+    "   4.53  did front false",
+    "   4.84  did front false",
+    "   4.84    app: window kept up by: dock",
+    "   4.84    app: dock over the game: whats-new",
+    "   4.84    app: overlay where {\"areas\":[[\"row-grip\",[1243,1325,22,40]]],\"words\":[]}",
+    "   4.84    app: tools: none open, the browser window rests",
+    "   4.88  did key ",
+    "   4.88  did front true",
+    "   4.95  did move ",
+    "   4.95  did got ",
+    "   4.95  did front true"
+   ],
+   "seconds": 12.5
+  },
+  {
+   "id": "taking-over-your-settings/both-sides-shown",
+   "game": 2,
+   "area": "import-both-shown",
+   "proves": {
+    "shows": "After such a start the tools show it: Trade searches has native's own and today's newer one, Settings the note of a zone, and PoB builds the build that was pinned in today's app.",
+    "not": "It opens no search."
+   },
+   "result": "NOT REACHED",
+   "why": "trade searches didn't open",
+   "checks": [],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/import-both-shown-poe2-13.txt",
+   "seconds": 17.1
+  },
+  {
+   "id": "old-settings-files",
+   "game": 2,
+   "area": "import-old",
+   "proves": {
+    "shows": "With settings of an older version in today's folder it says to start today's app first, takes nothing and changes nothing there.",
+    "not": ""
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "the log says why, and to start today's app",
+     "ok": true,
+     "saw": "   2.20    app: Couldn't take over the settings of the app you had: Those settings are from an older version. Update today's app, start it once and try again."
+    },
+    {
+     "name": "it is written down, to be offered again",
+     "ok": true,
+     "saw": "{\"why\":\"Those settings are from an older version. Update today's app, start it once and try again.\",\"partly\":false}"
+    },
+    {
+     "name": "nothing came over",
+     "ok": true,
+     "saw": "apt-data, card-range.json, engine, items, looks.json, native-log.txt, shots, takeover.json, tools"
+    },
+    {
+     "name": "after it: today's folder is as it was, all 29 files and folders",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [
+    "import-old-poe2-14-too-old.png: a window of explorer.exe lies over the stand-in"
+   ],
+   "log": "logs/import-old-poe2-14.txt",
+   "seconds": 11.9,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "first-setup",
+   "game": 2,
+   "area": "import-setup",
+   "proves": {
+    "shows": "With nothing to take over setup opens by itself. Each page follows the one before, Back goes back, Finish saves the game that was picked, and the overlay works after it.",
+    "not": "The league list and the log of the game: there is no internet, and no game installed."
+   },
+   "result": "FAIL",
+   "why": "it is written down that setup was done, and for which game (and 1 more)",
+   "checks": [
+    {
+     "name": "setup opens by itself",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it asks which game",
+     "ok": true,
+     "saw": "[\"Automatic\",\"Path of Exile\",\"Path of Exile 2\"]"
+    },
+    {
+     "name": "Path of Exile 2 can be picked",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "Back goes back",
+     "ok": true,
+     "saw": "1Game"
+    },
+    {
+     "name": "Next goes through all five pages",
+     "ok": true,
+     "saw": "[\"1Game\",\"2League\",\"3Tools\",\"4Updates\",\"5Ready\"]"
+    },
+    {
+     "name": "Finish is there",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "it is written down that setup was done, and for which game",
+     "ok": false,
+     "saw": "{\"wizardShown\":true,\"autoUpdate\":true,\"updateWhilePlaying\":false,\"crashPrompt\":true,\"experimental\":false,\"stashReader\":true,\"stashReaderChosen\":false,\"stashSignedIn\":false,\"poe2StashSync\":false,\"poe2StashExclude\":[\"nonunique\"],\"poe2StashExcludeChosen\":false,\"gpuDrawing\":false,\"gpuDrawingChosen\":false,\"alwaysAdmin\":false,\"game\":\"poe2\",\"gameChosen\":true,\"lastGame\":\"poe2\"}"
+    },
+    {
+     "name": "its window goes",
+     "ok": false,
+     "saw": ""
+    },
+    {
+     "name": "the game is in front again",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and the overlay opens over it",
+     "ok": true,
+     "saw": "layout, all-tools, tool-2, tool-3, grip, row-grip"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [
+    "import-setup-poe2-15-setup.png: a window of explorer.exe lies over the stand-in",
+    "import-setup-poe2-15-setup-end.png: a window of explorer.exe lies over the stand-in",
+    "first-setup-poe2-1.png: a window of explorer.exe lies over the stand-in",
+    "first-setup-poe2-1.png: a window of explorer.exe lies over the stand-in"
+   ],
+   "log": "logs/import-setup-poe2-15.txt",
+   "lines": [
+    "  30.67  did key ",
+    "  30.67  did front true",
+    "  30.73  did move ",
+    "  30.73  did up ",
+    "  30.73  did up ",
+    "  30.73  did up ",
+    "  30.73  did front true",
+    "  30.74    app: hotkey Shift + Space",
+    "  30.74    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1280,1325,22,40]]],\"words\":[]}",
+    "  30.75    app: overlay where {\"areas\":[[\"layout\",[11,167,79,56]],[\"all-tools\",[11,260,79,79]],[\"tool-2\",[11,376,79,79]],[\"tool-3\",[11,462,79,79]],[\"grip\",[11,548,79,33]],[\"row-grip\",[1269,1325,22,40]]],\"words\":[]}",
+    "  30.77  did key ",
+    "  30.77  did front false",
+    "  31.08  did front false",
+    "  31.08    app: overlay where {\"areas\":[],\"words\":[]}",
+    "  31.09    app: tools: none open, the browser window rests",
+    "  31.12  did key ",
+    "  31.12  did front true",
+    "  31.18  did move ",
+    "  31.18  did got click",
+    "  31.18  did front true"
+   ],
+   "seconds": 31.7
+  }
+ ]
+}

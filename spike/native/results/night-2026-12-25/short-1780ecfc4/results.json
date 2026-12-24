@@ -1,0 +1,452 @@
+{
+ "build": "ba9ef302b774",
+ "screen": "2560x1440 at 150 %",
+ "last": "20261225-012302",
+ "live": false,
+ "byHand": [
+  "travel-and-whispers",
+  "your-build-in-the-filter/real-points",
+  "path-of-building-files/open",
+  "sites-in-tools/signed-in",
+  "price-alerts-in-windows",
+  "work-with-no-tool-open/sound",
+  "net-worth",
+  "poe-2-stash-sync",
+  "character-sync",
+  "sign-in",
+  "game-as-admin",
+  "tray-icon",
+  "start-with-windows/login",
+  "taskbar-icon",
+  "hotkeys/real-game",
+  "overlay-on-the-game/real-game",
+  "dock-while-playing/real-game",
+  "essence-scan/real-game",
+  "expedition-solver/real-game"
+ ],
+ "started": "2026-12-24T15:18:27.593Z",
+ "ended": "2026-12-24T15:20:31.416Z",
+ "stopped": null,
+ "left": [],
+ "results": [
+  {
+   "id": "guard-stops",
+   "game": 1,
+   "area": "guard",
+   "proves": {
+    "shows": "Started as a test without a made-up user's folder or one of its own, the app ends with code 78 at once, keeps nothing, and no real folder changed.",
+    "not": "Real folders given by name: only the unit tests of crates/home try those."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "WOKE_TEST_HOME missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 417 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 362 ms"
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_NATIVE_KEPT missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 362 ms"
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "WOKE_TEST_HOME a folder that isn't there: no real folder changed",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: the app stops itself",
+     "ok": true,
+     "saw": "code 78, with its line, after 360 ms"
+    },
+    {
+     "name": "both missing: nothing was written",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "both missing: no real folder changed",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/guard-poe1-1.txt",
+   "seconds": 8
+  },
+  {
+   "id": "refused-front",
+   "game": 1,
+   "area": "game",
+   "proves": {
+    "shows": "With the overlay refused the front: the hotkeys and typed lines still reach the game, its key shuts it, and in another program it is gone and the hotkeys are off.",
+    "not": "Windows' own refusal: the app is told to act as if."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "refused the front, the overlay is open over the game, which keeps the keyboard",
+     "ok": true,
+     "saw": "open: true, in front WokeActsGame 0x27609f0 of process 8064"
+    },
+    {
+     "name": "F5 works there",
+     "ok": true,
+     "saw": "its line reaches the game once, and the overlay shuts: open: false, game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\", \"-F5\"]"
+    },
+    {
+     "name": "no key stuck after F5 with a refused overlay",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "so does a page's stash search",
+     "ok": true,
+     "saw": "open: false, game [\"+Ctrl\", \"+F\", \"-F\", \"-Ctrl\", \"+Ctrl\", \"+V\", \"paste[life]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\"]"
+    },
+    {
+     "name": "its key shuts it, and the next press gets the front",
+     "ok": true,
+     "saw": "shut: true, in front Zed::Window 0x1b40a54 of process 29016"
+    },
+    {
+     "name": "then to another program",
+     "ok": true,
+     "saw": "the overlay is gone and the hotkeys are that program's: shows: false, game [], other [\"+F5\", \"-F5\"]"
+    },
+    {
+     "name": "no key stuck after a refused overlay",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe1-2.txt",
+   "seconds": 21.7
+  },
+  {
+   "id": "other-program",
+   "game": 1,
+   "area": "game",
+   "proves": {
+    "shows": "Nothing opens or stays over another program, also when the player leaves during a copy; \"Log keys\" hears its keys only while on; a second window of the game takes over."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "off to another program during a copy",
+     "ok": true,
+     "saw": "nothing opens over it: in front WokeActsOther 0x208094e of process 6896, app [\"hotkey Alt + I\", \"rig focus game=false overlay=false\", \"the item for item-check is dropped: another program is in front\"]"
+    },
+    {
+     "name": "nor does the overlay, asked for late",
+     "ok": true,
+     "saw": "in front WokeActsOther 0x208094e of process 6896"
+    },
+    {
+     "name": "\"Log keys\" hears another program's keys only while it's on",
+     "ok": true,
+     "saw": "on [\"rig elsewhere key F9 down\", \"rig elsewhere key F9 up\", \"rig elsewhere a key down\", \"rig elsewhere a key up\"], off []"
+    },
+    {
+     "name": "\"Log keys\" doesn't name a letter that was typed",
+     "ok": true,
+     "saw": "[\"rig elsewhere key F9 down\", \"rig elsewhere key F9 up\", \"rig elsewhere a key down\", \"rig elsewhere a key up\"]"
+    },
+    {
+     "name": "a price check left open is gone after a trip to another program",
+     "ok": true,
+     "saw": "it was up: true, gone there: true, window kept up by: nothing; "
+    },
+    {
+     "name": "no key stuck after a price check",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "a second window of the game",
+     "ok": true,
+     "saw": "the hotkeys go with the player: game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\", \"-F5\"], in front WokeActsGame 0x2670394 of process 6896"
+    },
+    {
+     "name": "and back to the first one once that is closed",
+     "ok": true,
+     "saw": "game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\", \"-F5\"], in front WokeActsGame 0x2df09c0 of process 6896"
+    },
+    {
+     "name": "no key stuck after two windows of the game",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe1-3.txt",
+   "seconds": 21.4
+  },
+  {
+   "id": "filter-help-page",
+   "game": 1,
+   "area": "filter-window",
+   "proves": {
+    "shows": "The ? of the filter's window opens the page on how it works, and Close brings the window back.",
+    "not": "What the page says isn't read, and its Show me buttons aren't pressed."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "its key opens the window",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the filter is read",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the ? opens the page",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page is drawn there",
+     "ok": true,
+     "saw": "39 % of [562,195,1437,1089] changed"
+    },
+    {
+     "name": "Close shuts it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and the window is back",
+     "ok": true,
+     "saw": "39 % changed again"
+    },
+    {
+     "name": "the window's own cross shuts it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the game got none of it",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/filter-window-poe1-4.txt",
+   "seconds": 9.9,
+   "fresh": "the game is not in front"
+  },
+  {
+   "id": "refused-front",
+   "game": 2,
+   "area": "game",
+   "proves": {
+    "shows": "With the overlay refused the front: the hotkeys and typed lines still reach the game, its key shuts it, and in another program it is gone and the hotkeys are off.",
+    "not": "Windows' own refusal: the app is told to act as if."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "refused the front, the overlay is open over the game, which keeps the keyboard",
+     "ok": true,
+     "saw": "open: true, in front WokeActsGame 0x18508f0 of process 3872"
+    },
+    {
+     "name": "F5 works there",
+     "ok": true,
+     "saw": "its line reaches the game once, and the overlay shuts: open: false, game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\", \"-F5\"]"
+    },
+    {
+     "name": "no key stuck after F5 with a refused overlay",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "so does a page's stash search",
+     "ok": true,
+     "saw": "open: false, game [\"+Ctrl\", \"+F\", \"-F\", \"-Ctrl\", \"+Ctrl\", \"+V\", \"paste[life]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\"]"
+    },
+    {
+     "name": "its key shuts it, and the next press gets the front",
+     "ok": true,
+     "saw": "shut: true, in front Zed::Window 0x1e003a8 of process 26664"
+    },
+    {
+     "name": "then to another program",
+     "ok": true,
+     "saw": "the overlay is gone and the hotkeys are that program's: shows: false, game [], other [\"+F5\", \"-F5\"]"
+    },
+    {
+     "name": "no key stuck after a refused overlay",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe2-5.txt",
+   "seconds": 21.5
+  },
+  {
+   "id": "other-program",
+   "game": 2,
+   "area": "game",
+   "proves": {
+    "shows": "Nothing opens or stays over another program, also when the player leaves during a copy; \"Log keys\" hears its keys only while on; a second window of the game takes over."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "off to another program during a copy",
+     "ok": true,
+     "saw": "nothing opens over it: in front WokeActsOther 0x18a0a0c of process 28204, app [\"hotkey Alt + I\", \"rig focus game=false overlay=false\", \"the item for item-check is dropped: another program is in front\"]"
+    },
+    {
+     "name": "nor does the overlay, asked for late",
+     "ok": true,
+     "saw": "in front WokeActsOther 0x18a0a0c of process 28204"
+    },
+    {
+     "name": "\"Log keys\" hears another program's keys only while it's on",
+     "ok": true,
+     "saw": "on [\"rig elsewhere key F9 down\", \"rig elsewhere key F9 up\", \"rig elsewhere a key down\", \"rig elsewhere a key up\"], off []"
+    },
+    {
+     "name": "\"Log keys\" doesn't name a letter that was typed",
+     "ok": true,
+     "saw": "[\"rig elsewhere key F9 down\", \"rig elsewhere key F9 up\", \"rig elsewhere a key down\", \"rig elsewhere a key up\"]"
+    },
+    {
+     "name": "a price check left open is gone after a trip to another program",
+     "ok": true,
+     "saw": "it was up: true, gone there: true, window kept up by: nothing; "
+    },
+    {
+     "name": "no key stuck after a price check",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    },
+    {
+     "name": "a second window of the game",
+     "ok": true,
+     "saw": "the hotkeys go with the player: game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\", \"-F5\"], in front WokeActsGame 0x11e0a6e of process 28204"
+    },
+    {
+     "name": "and back to the first one once that is closed",
+     "ok": true,
+     "saw": "game [\"-F5\", \"+Enter\", \"-Enter\", \"+Ctrl\", \"+V\", \"paste[/hideout]\", \"-V\", \"-Ctrl\", \"+Enter\", \"-Enter\", \"+Enter\", \"-Enter\", \"+Up\", \"-Up\", \"+Up\", \"-Up\", \"+Esc\", \"-Esc\", \"-F5\"], in front WokeActsGame 0x1ed02ae of process 28204"
+    },
+    {
+     "name": "no key stuck after two windows of the game",
+     "ok": true,
+     "saw": "the game thinks [], Windows says []"
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/game-poe2-6.txt",
+   "seconds": 21.4
+  },
+  {
+   "id": "filter-help-page",
+   "game": 2,
+   "area": "filter-window",
+   "proves": {
+    "shows": "The ? of the filter's window opens the page on how it works, and Close brings the window back.",
+    "not": "What the page says isn't read, and its Show me buttons aren't pressed."
+   },
+   "result": "PASS",
+   "why": null,
+   "checks": [
+    {
+     "name": "its key opens the window",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the filter is read",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the ? opens the page",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the page is drawn there",
+     "ok": true,
+     "saw": "40 % of [562,195,1437,1089] changed"
+    },
+    {
+     "name": "Close shuts it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "and the window is back",
+     "ok": true,
+     "saw": "40 % changed again"
+    },
+    {
+     "name": "the window's own cross shuts it",
+     "ok": true,
+     "saw": ""
+    },
+    {
+     "name": "the game got none of it",
+     "ok": true,
+     "saw": ""
+    }
+   ],
+   "pictures": [],
+   "noPicture": [],
+   "log": "logs/filter-window-poe2-7.txt",
+   "seconds": 9.6,
+   "fresh": "the game is not in front"
+  }
+ ]
+}
