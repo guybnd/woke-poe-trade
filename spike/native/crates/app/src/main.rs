@@ -35,6 +35,7 @@ mod tab;
 mod tools;
 mod touch;
 mod tray;
+mod typed;
 mod updates;
 mod verdict;
 mod web;
@@ -65,5 +66,8 @@ fn main() {
     }
     faults::keep_log();
     memory::follow();
+    // A start for a try, by hand and without a made-up home, keeps its filters to itself.
+    let tries = args.iter().any(|a| matches!(a.as_str(), "--offline" | "--no-setup" | "--key"));
+    if woke_home::is_test() || !tries { loot::plays() }
     overlay::run(&args);
 }

@@ -78,11 +78,12 @@ impl Overlay {
     pub(super) fn page_note(&mut self, note: &Value, window: &mut Window, cx: &mut Context<Self>) {
         self.play.icons.update(cx, |p, cx| p.note(if self.active { &Value::Null } else { note }, cx));
         let text = note["text"].as_str().unwrap_or_default();
+        if !text.is_empty() { self.say(format!("note: {text}")) }
         if !text.is_empty() && self.active {
             self.note_for(text.to_owned(), Duration::from_millis(note["ms"].as_u64().unwrap_or(5000)), window, cx);
             self.page_undo = note["n"].as_u64().filter(|_| note["undo"] == true);
             self.page_noted = Some(self.noted);
-        } else if text.is_empty() && self.page_noted.take() == Some(self.noted) && matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) }
+        } else if text.is_empty() && self.page_noted.take() == Some(self.noted) { self.end_note(cx) }
         self.playing(cx);
     }
     pub(super) fn page_undo_button(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
@@ -113,7 +114,7 @@ impl Overlay {
             Open { shown: Shown::Note(_), .. } => "a note",
             Open { shown: Shown::Ready, .. } => "the ready note",
         });
-        let rest = [(self.active, "the open overlay"), (self.hidden, "hide all"), (self.marks.up, "marks"), (self.kept.seen, "a kept tooltip"), (self.notices.keys, "log keys"), (self.notices.left_open.on, "settings left open"), (self.rig_up(), "rig"), (self.play.seen, "dock")];
+        let rest = [(self.active, "the open overlay"), (self.aside.is_some(), "a note over a check"), (self.hidden, "hide all"), (self.marks.up, "marks"), (self.kept.seen, "a kept tooltip"), (self.notices.keys, "log keys"), (self.notices.left_open.on, "settings left open"), (self.rig_up(), "rig"), (self.play.seen, "dock")];
         let all: Vec<&str> = open.into_iter().chain(rest.into_iter().filter(|r| r.0).map(|r| r.1)).collect();
         let now = if all.is_empty() { "nothing".into() } else { all.join(", ") };
         if *self.holding.borrow() == now { return }

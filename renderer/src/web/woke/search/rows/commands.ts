@@ -12,7 +12,7 @@ import { LOOT_FILTER_TYPE, levelsOn, parseReloadHotkeyTarget, parseStrictnessTar
 import { isWidgetTypeOn } from '../../modules'
 import { RUNESHAPE_SCAN_TYPE, runeshapeHotkeyTarget } from '../../runeshape/widget'
 import { runUpdateCheck } from '../../settings/update-check'
-import { filterKeyNatively } from '../../shared/native'
+import { drawnNatively, filterKeyNatively } from '../../shared/native'
 import { toast } from '../../ui'
 import { nudgeUiSize, uiSize } from '../../ui/ui-size'
 import type { ActionEntry } from '../entries'
@@ -29,7 +29,7 @@ export function windowCommands (widgets: readonly Widget[]): SearchCommand[] {
     if (w.wmType === LOOT_FILTER_TYPE && w.reloadViaChat) {
       add('Reload the saved loot filter in game', 'reloadHotkey', reloadHotkeyTarget(w.wmId))
     }
-    if (w.wmType === LOOT_FILTER_TYPE && levelsOn(w as { ownBase?: boolean })) {
+    if (w.wmType === LOOT_FILTER_TYPE && (drawnNatively('woke-loot-filter') || levelsOn(w as { ownBase?: boolean }))) {
       add('Make the loot filter stricter', 'stricterHotkey', strictnessHotkeyTarget(w.wmId, 'stricter'))
       add('Make the loot filter looser', 'looserHotkey', strictnessHotkeyTarget(w.wmId, 'looser'))
     } else if (w.wmType === RUNESHAPE_SCAN_TYPE && isPoe2Data()) {

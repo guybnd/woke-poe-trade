@@ -45,6 +45,10 @@ impl Overlay {
             ("takes", _) => if let Some(r) = &mut self.rig { r.places[1].takes = true; platform::set_hit_areas(&r.places) },
             ("says", text) => if let Some(r) = &mut self.rig { r.says = Some(text.into()) },
             ("moves", _) => if let Some(r) = &mut self.rig { r.moves = true },
+            // As a click on a window of the app's does, and as if Windows then kept the front from it.
+            ("open", _) => platform::send(Cmd::OpenOverlay),
+            ("refuse", on) => platform::REFUSES.store(on == "on", std::sync::atomic::Ordering::Relaxed),
+            ("keys", on) => platform::send(Cmd::LogKeys(on == "on")),
             ("hide", _) => self.hide_all(!self.hidden, cx),
             _ => {}
         }
@@ -60,6 +64,7 @@ impl Overlay {
             Event::Alt(down) => tell(format!("alt {down}")),
             Event::Line { number, sent } => tell(format!("line {number} {}", match sent { Ok(()) => "sent".to_string(), Err(why) => format!("dropped: {why}") })),
             Event::Lost(l) => { tell(format!("dropped {}", l.what.text())); tell(format!("why {}", if l.busy { "busy" } else { "away" })) }
+            Event::KeyElsewhere(line) => tell(format!("elsewhere {line}")),
             Event::Focus { game, overlay } => tell(format!("focus game={game} overlay={overlay}")),
             _ => {}
         }

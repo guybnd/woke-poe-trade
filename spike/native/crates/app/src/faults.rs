@@ -18,7 +18,7 @@ static HEARS: OnceLock<Hears> = OnceLock::new();
 /// it, the last 60 lines go with a report, and `native-log.txt` keeps it.
 pub fn log() -> Arc<Log> { LOG.get_or_init(|| Arc::new(Log::new(Arc::new(|words| {
     // The starter has the last of it for a crash report.
-    if woke_install::guard::join().is_some() && let Ok(v) = serde_json::from_str::<serde_json::Value>(&words) { woke_install::guard::log(v["payload"]["message"].as_str().unwrap_or("").trim_end()) }
+    if woke_install::guard::join().is_some() && let Ok(v) = serde_json::from_str::<serde_json::Value>(&words) && let Some(line) = v["payload"]["message"].as_str().filter(|l| !woke_pages::log::only_shown(l)) { woke_install::guard::log(line.trim_end()) }
     if let Some(h) = HEARS.get() { h(words) }
 })))).clone() }
 /// The open pages: each new line goes there too.

@@ -147,7 +147,7 @@ pub(crate) fn bar_button(id: &'static str, sign: char, on: bool) -> gpui::Statef
 pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option<AnyElement>, right: Vec<AnyElement>, content: Div, foot: Option<AnyElement>, note: Option<AnyElement>, window: &mut Window, cx: &mut Context<T>) -> Div {
     let (pinned, league) = (this.pinned(), this.league());
     let banners = banner(this.frame(), cx);
-    let update = this.frame().update.as_ref().map(|(there, then)| note_box(WARN, '\u{f06a}', div().child(there.clone()).child(div().text_color(DIM).child(then.clone())), vec![]).mx(px(16.)).mt(px(8.)));
+    let update = this.frame().update.as_ref().map(|(there, then)| note_box(WARN, '\u{f06a}', div().flex().flex_wrap().gap_x(px(4.)).child(there.clone()).child(div().text_color(DIM).child(then.clone())), vec![]).mx(px(16.)).mt(px(8.)));
     let allowance = allowance_bar(this.frame(), cx);
     let menus = [look_menu(this.frame(), cx), league_menu(this.frame(), &league, cx)];
     let f = this.frame();

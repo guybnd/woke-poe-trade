@@ -16,6 +16,7 @@ import { clockEvery, nativeActs, onClocks, runClocks } from './native'
 import { HOVER, hoverLooks, isTextBox, pictureOf } from './native-card'
 import { pinScale, pins } from '../pins/pins'
 import { setAppHover } from '../ui/app-hover'
+import { helpTip } from '../ui/help-tip'
 import { closeMenu, menuRefreshing, menuState, settleMenuOffer, undoToast } from '../ui/layer'
 import { useNotesOut } from './notes-out'
 import { closeUnheld, keywordStack } from '../ui/tooltip/keyword-stack'
@@ -186,7 +187,9 @@ let tipDue = false
 const tips = new MutationObserver(() => { if (!tipDue) { tipDue = true; queueMicrotask(lookAtTip) } })
 function lookAtTip () {
   tipDue = false
-  const el = under && gameTip.value ? document.querySelector<HTMLElement>('[data-tip-game]:not([data-tip-parked], [data-keyword-tip])') : null
+  // An item's, a mod's, or the card of plain help that a tile or a "?" brings up.
+  const wanted = gameTip.value ? '[data-tip-game]:not([data-tip-parked], [data-keyword-tip])' : helpTip.value ? '[data-help-card]' : null
+  const el = under && wanted ? document.querySelector<HTMLElement>(wanted) : null
   if (!under || !el) { tipOut.value = null; tipFor = null; return }
   // Hidden until it has its size.
   if (el.style.visibility === 'hidden') return
@@ -366,7 +369,11 @@ function heard ({ id, do: act, arg, on, key, n, at }: Heard) {
     case 'click': {
       const el = partOf(id, arg)
       if (el && isTextBox(el)) el.focus()
-      doing(id, () => { el?.click() })
+      doing(id, () => {
+        // What closes on a press elsewhere (a chart's picked point) hears only presses.
+        document.dispatchEvent(Object.defineProperty(new PointerEvent('pointerdown'), 'target', { value: el ?? document.body }))
+        el?.click()
+      })
       // A box that opens takes the keyboard a turn later, and that changes nothing the page would hear of.
       nextTick().then(() => nextTick()).then(measure).catch(() => {})
       break
@@ -377,6 +384,14 @@ function heard ({ id, do: act, arg, on, key, n, at }: Heard) {
       if (tipPinned.value && !el?.matches('[data-keyword]')) { closeUnheld(); break }
       if (el) pointAt({ id, n: Number(arg), el })
       else if (under?.id === id) pointAt(null)
+      break
+    }
+    // `at`: how far along and down that part, of 1.
+    case 'move': {
+      const el = partOf(id, arg)
+      if (!el || !at || under?.el !== el) break
+      const r = el.getBoundingClientRect()
+      el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: r.left + at[0] * r.width, clientY: r.top + at[1] * r.height }))
       break
     }
     // The mouse is `at` this place of the screen, and there on the card.
@@ -420,6 +435,7 @@ function typed (id: string, act: string, box: number, what: string) {
 // What the toolbar over there can't do itself.
 const RAIL_ACTS: Record<string, (arg: string) => void> = {
   'search': (query) => { searchRequest.value = { query } },
+  'search-typed': (query) => { searchRequest.value = { query, typed: true } },
   'key-peek': (id) => {
     const w = wm.widgets.value.find(w => w.wmId === Number(id))
     if (w) peekKey(w as unknown as Parameters<typeof peekKey>[0])

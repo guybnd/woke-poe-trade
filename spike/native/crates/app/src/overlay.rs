@@ -12,7 +12,7 @@
 //!   activates it but on `Cmd::OpenOverlay`: the game must keep the keyboard.
 //! - Between the key and `show` this thread works for about 1 ms. Nothing there
 //!   reads a file, waits for a lock someone holds long, or asks another thread.
-//! - `loot::IN_GAME` stays false until Guy says yes: no filter in PoE's own folder.
+//! - The loot filter goes into PoE's own folder (Guy's yes, 24 Dec): only from `main`, past `loot::plays`.
 use crate::game_actions::{Lost, What, Who};
 use crate::lost_lines::{self, LostLines, Tell};
 use crate::{game_actions, loot, paths};
@@ -29,7 +29,6 @@ mod item_ties;
 mod kept;
 mod leagues;
 mod looks;
-mod loot_page;
 mod loot_ties;
 mod loot_window;
 mod marks;
@@ -319,6 +318,10 @@ pub struct Overlay {
     page_undo: Option<u64>,
     /// When a note of the page's last went up here.
     page_noted: Option<Instant>,
+    /// A note while a check is up, which stays.
+    aside: Option<SharedString>,
+    /// Letters typed beside every box, until search has the keyboard.
+    typed: crate::typed::Typed,
     ties: loot_ties::Ties,
     /// The last areas you entered, for a filter that is read later.
     areas: Vec<(String, u32)>,
@@ -378,6 +381,9 @@ impl Overlay {
                 // PoB may have saved it since.
                 if overlay { crate::updates::used(); self.loot_build(true, cx) }
                 if overlay { self.used = true } else if game && std::mem::take(&mut self.used) && !self.pinned { self.close(cx) }
+                // Off to another program, a check goes too, unless it's pinned or has the trade site
+                // beside it. The one that only readies the pictures isn't on screen.
+                else if !game && !overlay && !self.pinned && !self.web.read(cx).has_trade() && matches!(&self.open, Some(Open { shown: Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }, fade: Some(_), .. })) { self.close(cx) }
                 // Only the dock was up: with the game in front there's nothing to show.
                 self.playing(cx);
                 if game { self.on_screen() }
@@ -428,6 +434,7 @@ impl Overlay {
             Event::Line { .. } => {}
             Event::Lost(l) => self.line_lost(l, cx),
             Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
+            Event::KeyElsewhere(line) => { crate::faults::log().show(&line); if self.notices.keys { cx.notify() } }
             Event::HotkeysFailed(keys) => {
                 if !keys.is_empty() { self.say(format!("hotkeys taken: {}", keys.join(", "))) }
                 self.host.setup.hotkeys_failed(keys);
@@ -671,7 +678,7 @@ impl Overlay {
             }
             Word::Restart => self.end(true, cx),
             Word::Quit => self.end(false, cx),
-            Word::OpenSettings => { platform::send(Cmd::OpenOverlay); self.open_settings("settings", cx) }
+            Word::OpenSettings => { platform::send(Cmd::OpenFromMenu); self.open_settings("settings", cx) }
             // It reads files and starts a browser.
             Word::OpenSetup => { let host = self.host.clone(); cx.background_spawn(async move { host.setup.open_setup() }).detach() }
             Word::Page(said) => match said {
@@ -733,12 +740,12 @@ impl Overlay {
     fn tool_said(&mut self, e: &ToolsEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {
             ToolsEvent::ToGame => self.leave(cx),
-            ToolsEvent::Changed => { self.save_settings(); self.apply_settings(cx); self.stand(cx); self.dock.update(cx, |_, cx| cx.notify()) }
+            ToolsEvent::Changed => { self.see_typed(); self.save_settings(); self.apply_settings(cx); self.stand(cx); self.dock.update(cx, |_, cx| cx.notify()) }
             ToolsEvent::Saved => self.host.flushed(),
             ToolsEvent::Asked(said) => self.asked(said, window, cx),
             ToolsEvent::Link(url) => if woke_pages::desk::is_web(url) { cx.open_url(url) },
             ToolsEvent::Slow(Some(name)) => self.note(format!("Opening {name}…"), window, cx),
-            ToolsEvent::Slow(None) => if matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) },
+            ToolsEvent::Slow(None) => self.end_note(cx),
             ToolsEvent::Dock(icons) => {
                 if icons["kind"] == "note" { return self.page_note(icons, window, cx) }
                 self.marks_told(icons, cx);
@@ -766,7 +773,7 @@ impl Overlay {
     /// The window is over the game only while there's something to draw on it.
     /// Whatever else is drawn while you play counts here too.
     fn on_screen(&self) {
-        platform::send(Cmd::Show(self.open.is_some() || self.active || self.lost.note().is_some()));
+        platform::send(Cmd::Show(self.open.is_some() || self.active || self.aside.is_some() || self.lost.note().is_some()));
         platform::set_shown_without_focus(self.drawn_in_play());
         self.say_holding();
     }
@@ -930,13 +937,14 @@ impl Overlay {
         let Some((market, sources)) = self.market.clone() else { return };
         let clusters = self.clusters.clone();
         let (league, game, filter, root) = (self.league.clone(), self.game, self.filter.clone(), self.root());
+        let folder = self.loot_folder();
         let (build, data) = (self.build_in_use(), self.books.as_ref().map(|b| b.kit.data.clone()));
         let wait = if filter.is_some() { Duration::from_millis(500) } else { SETTLE };
         self.pricing = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
             let saved = filter.is_none();
             let made = cx.background_spawn(async move {
-                let disk = loot::disk(game);
+                let disk = loot::disk(game, Some(&folder));
                 // Nothing saved: nothing to keep, and nothing read.
                 if saved && !disk.dir.join("settings.json").exists() { return Ok(None) }
                 let mut m = loot::market_of(&market.prices.book(), sources.chances.as_deref(), clusters.as_ref(), &league, sources.league_start);
@@ -958,11 +966,11 @@ impl Overlay {
         (self.loot, self.filter, self.rule, self.judged, self.pricing) = (None, None, None, None, None);
         self.areas.clear();
     }
-    pub(crate) fn disk(&self) -> Disk { loot::disk(self.game) }
+    pub(crate) fn disk(&self) -> Disk { loot::disk(self.game, Some(&self.loot_folder())) }
     /// The loot filter, read when something first asks for it.
     pub(crate) fn filter(&mut self, cx: &mut Context<Self>) -> Entity<Filter> {
         if let Some(f) = &self.filter { return f.clone() }
-        let f = loot::filter(self.root(), self.game, self.books.as_ref().map(|b| b.kit.data.clone()), cx);
+        let f = loot::filter(self.root(), self.disk(), self.game, self.books.as_ref().map(|b| b.kit.data.clone()), cx);
         if let Some(b) = &self.books { let unit = b.kit.unit(); f.update(cx, |f, cx| f.show_in(unit, cx)) }
         self.filter = Some(f.clone());
         self.watch_filter(&f, cx);
@@ -975,7 +983,6 @@ impl Overlay {
             cx.spawn(async move |this, cx| { let _ = win.update(cx, |_, w, cx| this.update(cx, |this, cx| this.note_back(words, back, w, cx))); }).detach();
         }).detach();
         self.loot_opened(&f, cx);
-        cx.observe(&f, |this, _, cx| this.loot_page(cx)).detach();
         // Where you've been since the start.
         f.update(cx, |f, cx| for (id, level) in &self.areas { f.entered(id, *level, cx) });
         f
@@ -1039,16 +1046,25 @@ impl Overlay {
     fn note_for(&mut self, text: impl Into<gpui::SharedString>, stays: Duration, window: &mut Window, cx: &mut Context<Self>) {
         (self.undo, self.page_undo) = (None, None);
         // A newer note takes the place of the last.
-        if self.open.as_ref().is_some_and(|o| !matches!(o.shown, Shown::Note(_) | Shown::Ready)) { return }
         let (text, at) = (text.into(), Instant::now());
         self.noted = at;
+        let beside = self.open.as_ref().is_some_and(|o| !matches!(o.shown, Shown::Note(_) | Shown::Ready));
+        self.aside = beside.then(|| text.clone());
         // The same words again only stay longer.
-        if !matches!(&self.open, Some(Open { shown: Shown::Note(t), .. }) if *t == text) { self.show(Shown::Note(text), vec![], Instant::now(), Duration::ZERO, window) }
+        if !beside && !matches!(&self.open, Some(Open { shown: Shown::Note(t), .. }) if *t == text) { self.show(Shown::Note(text), vec![], Instant::now(), Duration::ZERO, window) }
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(stays).await;
-            let _ = this.update(cx, |this, cx| if this.noted == at && matches!(&this.open, Some(Open { shown: Shown::Note(_), .. })) { this.close(cx) });
+            let _ = this.update(cx, |this, cx| if this.noted == at { this.end_note(cx) });
         }).detach();
         cx.notify();
+    }
+    fn end_note(&mut self, cx: &mut Context<Self>) {
+        if self.aside.take().is_some() { self.on_screen(); cx.notify() }
+        if matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) }
+    }
+    fn note_drawn(&self, text: &SharedString, cx: &mut Context<Self>) -> Div {
+        div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.))
+            .body(MD).text_color(FG).child(text.clone()).children(self.marks_undo(text, cx)).children(self.undo_button(cx)).children(self.page_undo_button(cx)))
     }
     /// Says that it's ready, with its key, for 3 s: the player sees that it runs.
     fn greet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1082,7 +1098,7 @@ impl Overlay {
         let by = match what {
             "stricter" => 1,
             "looser" => -1,
-            _ if loot::IN_GAME => return self.reload_key(window, cx),
+            _ if loot::in_game() => return self.reload_key(window, cx),
             _ => return self.note("The native app's loot filters aren't in the game's folder yet.", window, cx),
         };
         let filter = self.filter(cx);
@@ -1710,6 +1726,7 @@ impl Render for Overlay {
                 let own = this.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed.to_lowercase());
                 if own && !e.is_held { cx.stop_propagation(); return this.leave(cx) }
                 if !e.is_held { this.filter_hint(&pressed, w, cx) }
+                if this.typed_beside(e, w, cx) { return cx.stop_propagation() }
                 // The filter's window took it already when the keyboard was in there.
                 if let Some(up) = this.loot_up.as_ref().filter(|_| this.active && !this.hidden) && up.editor.clone().update(cx, |ed, cx| ed.undo_key(e, w, cx)) { return cx.stop_propagation() }
                 let plain = !e.is_held && !e.keystroke.modifiers.modified();
@@ -1773,7 +1790,7 @@ impl Render for Overlay {
                         let gap = px(self.gap());
                         div().absolute().top_0().h_full().flex().items_center().when(*right, |d| d.right(gap)).when(!*right, |d| d.left(gap)).child(div().occlude().child(look::window(self.panel_zoom(), card.clone())))
                     }
-                    Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone()).children(self.marks_undo(text, cx)).children(self.undo_button(cx)).children(self.page_undo_button(cx))),
+                    Shown::Note(text) => self.note_drawn(text, cx),
                     Shown::Ready => {
                         let s = self.settings.borrow();
                         let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
@@ -1799,7 +1816,7 @@ impl Render for Overlay {
                 };
                 let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return place.opacity(solid).into_any_element() };
                 place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity((SEEN + (1. - SEEN) * t) * solid)).into_any_element()
-            })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.lost.note().map(lost_drawn)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.reminder_drawn()).children(self.drag_ears(cx)).children(self.rig_drawn(cx))
+            })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.aside.clone().map(|t| self.note_drawn(&t, cx))).children(self.lost.note().map(lost_drawn)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.reminder_drawn()).children(self.drag_ears(cx)).children(self.rig_drawn(cx))
             .children(self.kept_drawn(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
@@ -1960,6 +1977,8 @@ pub fn run(args: &[String]) {
                 undo: None,
                 page_undo: None,
                 page_noted: None,
+                aside: None,
+                typed: Default::default(),
                 ties: Default::default(),
                 loot_up: None,
                 loot_place: loot_window::saved_place(),

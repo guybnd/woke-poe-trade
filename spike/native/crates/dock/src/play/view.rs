@@ -132,6 +132,18 @@ impl Ink {
             });
         }).absolute().inset_0()
     }
+    /// The page hears where on a part of its own the mouse is, as far as that part is the one under it.
+    pub fn follows(&self, n: u32) -> impl IntoElement + use<> {
+        let (play, id, own) = (self.play.clone(), self.id, matches!(self.lies, Lies::InCard));
+        canvas(|_, _, _| (), move |b, _, w, _| {
+            if !own { return }
+            w.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
+                if phase != DispatchPhase::Bubble || !b.contains(&e.position) { return }
+                let to = [(e.position.x - b.left()) / b.size.width, (e.position.y - b.top()) / b.size.height];
+                let _ = play.update(cx, |p, cx| p.moved_on(id, n, to, cx));
+            });
+        }).absolute().inset_0()
+    }
     /// A click on it goes to the tool, under this name.
     pub fn does(&self, d: Div, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
         let (play, tool, act, arg) = (self.play.clone(), self.id, act.to_string(), arg.to_string());
@@ -190,6 +202,7 @@ pub struct Play {
     /// Told to the page: Alt is down over a tooltip.
     alt: bool,
     /// Where the mouse went on the cards meanwhile: off them, or on this part.
+    along: Option<hovered::Along>,
     waiting: Option<Option<(Id, u32, Point<Pixels>)>>,
     /// The wheel's turn that is no whole notch yet, when it last turned, and when it last did something.
     spin: (f32, f64, f64),
@@ -209,7 +222,7 @@ impl Play {
     pub fn new(settings: Shared, offset: f64, cx: &mut Context<Self>) -> Play {
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., unseen: false, zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, tip: None, press_at: Point::default(), alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
@@ -911,6 +924,44 @@ mod tests {
         show(page(200, tip(false, 5)), cx);
         play.update(cx, |p, cx| { p.alt(true, true, cx); p.state(true, false, false, cx) });
         assert_eq!(take("alt").last().unwrap()["on"], json!(false));
+    }
+    /// A chart on a card: the page hears where along it the mouse is, first of the chart itself, and not too often.
+    #[gpui::test]
+    fn a_chart_follows_the_mouse(cx: &mut TestAppContext) {
+        for game in [Game::Poe1, Game::Poe2] {
+            let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
+            let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
+            let said = Rc::new(RefCell::new(Vec::<Value>::new()));
+            let all = said.clone();
+            cx.update(|_, cx| cx.subscribe(&play, move |_, e: &PlayEvent, _| if let PlayEvent::Page(v) = e { all.borrow_mut().push(v.clone()) }).detach());
+            let page = |x: u32| json!({ "icons": [{ "id": "campaign", "title": "Campaign", "show": true, "card": { "h": 200, "parts": [{ "k": "hit", "r": [0, 100, 200, 50], "n": 4, "over": true, "move": true }] } }], "x": x });
+            let show = |x: u32, cx: &mut gpui::VisualTestContext| { play.update(cx, |p, cx| p.from_page(page(x), cx)); for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() } };
+            play.update(cx, |p, cx| p.state(true, true, false, cx));
+            show(0, cx);
+            play.update(cx, |p, cx| p.with(cx, |c| c.click("campaign")));
+            show(1, cx);
+            let card = play.read_with(cx, |p, _| p.scroll(Spot::Card("campaign")).bounds());
+            let on = |x: f32, y: f32| point(card.left() + px(x), card.bottom() - px(200.) + px(y));
+            let acts = || said.borrow_mut().drain(..).filter(|v| v["do"] == "hover" || v["do"] == "move").map(|v| if v["do"] == "hover" { format!("on {}", v["arg"].as_str().unwrap()) } else { format!("{:.2} {:.2}", v["at"][0].as_f64().unwrap(), v["at"][1].as_f64().unwrap()) }).collect::<Vec<_>>();
+            let wait = |ms: u64, cx: &mut gpui::VisualTestContext| { cx.executor().advance_clock(Duration::from_millis(ms)); cx.run_until_parked() };
+            acts();
+            cx.simulate_mouse_move(on(50., 125.), None, Modifiers::none());
+            wait(0, cx);
+            assert!(acts().is_empty(), "{game:?}: it only passes");
+            wait(70, cx);
+            assert_eq!(acts(), ["on 4", "0.25 0.50"], "{game:?}");
+            wait(40, cx);
+            for x in [60., 80., 100.] { cx.simulate_mouse_move(on(x, 125.), None, Modifiers::none()) }
+            wait(0, cx);
+            assert_eq!(acts(), ["0.30 0.50"], "{game:?}");
+            wait(40, cx);
+            assert_eq!(acts(), ["0.50 0.50"], "{game:?}: where it ended");
+            wait(200, cx);
+            assert!(acts().is_empty(), "{game:?}: a mouse at rest says nothing");
+            cx.simulate_mouse_move(on(50., 20.), None, Modifiers::none());
+            wait(200, cx);
+            assert_eq!(acts(), ["on "], "{game:?}");
+        }
     }
     /// Alt over a tooltip, then its name dragged: it stays there, and a word's card with a click.
     #[gpui::test]

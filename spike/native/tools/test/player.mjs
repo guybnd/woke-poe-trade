@@ -71,9 +71,13 @@ export class Player {
   said (part) { return this.session.log.slice(this.#from).some(l => l.includes(`app: ${part}`)) }
   async shot (name) {
     const file = `${this.ctx.name}-${name}`.replace(/[^\w-]/g, '_')
-    await this.act(`shot ${file}`)
+    // It begins at the corner of the stand-in's window: what is measured in it needs that at the screen's.
+    const at = await this.act(`shot ${file}`)
+    if (at !== '0 0') throw new NotReached(at === 'none' ? `no picture ${name} to measure: ${this.session.log.findLast(l => l.includes(`no picture ${file}.png: `))?.split('.png: ')[1] ?? 'no reason'}` : `the stand-in is at ${at}, not in the screen's corner`)
     return Picture.read(path.join(this.shots, `${file}.png`))
   }
+  /** One to look at only. Why there's none is in the results. */
+  async keep (name) { await this.act(`shot ${`${this.ctx.name}-${name}`.replace(/[^\w-]/g, '_')}`) }
 
   // ---- the page ----
   async pages () { return await (await fetch(`http://127.0.0.1:${this.port}/json`)).json() }
