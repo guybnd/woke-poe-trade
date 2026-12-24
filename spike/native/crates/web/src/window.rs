@@ -17,7 +17,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, TerminateProcess, WaitForSingleObject};
 use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForSystem, SetThreadDpiAwarenessContext};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{HSTRING, Interface, PWSTR, Result, w};
+use windows::core::{HRESULT, HSTRING, Interface, PWSTR, Result, w};
 
 /// The browser process of each open window: windows with one data folder share it.
 static IN_USE: Mutex<Vec<u32>> = Mutex::new(vec![]);
@@ -33,6 +33,8 @@ struct State {
     line: Arc<Mutex<Line>>,
     /// Alive while the engine or the page is still being made.
     making: bool,
+    /// How often it waited for another run's browser to end.
+    waits: u32,
     closing: bool,
     env: Option<ICoreWebView2Environment>,
     controller: Option<ICoreWebView2Controller>,
@@ -77,7 +79,7 @@ pub fn run(options: Options, line: Arc<Mutex<Line>>, heard: Heard) {
             Ok(window) => {
                 STATE.with(|s| {
                     *s.borrow_mut() = Some(State {
-                        window, options, line: line.clone(), making: true, closing: false, env: None, controller: None, view: None, browser: None,
+                        window, options, line: line.clone(), making: true, waits: 0, closing: false, env: None, controller: None, view: None, browser: None,
                     })
                 });
                 line.lock().unwrap_or_else(|e| e.into_inner()).window = window.0 as isize;
@@ -329,8 +331,18 @@ fn start_page(env: ICoreWebView2Environment) -> Result<()> {
     }) else { return Ok(()) };
     // No browser process yet: nothing to see off.
     if closing { return Err(E_ABORT.into()) }
-    let done = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(|made, controller| {
-        if let Err(e) = made.and_then(|()| controller.ok_or_else(|| E_FAIL.into())).and_then(fill) { fail(&e) }
+    let again = env.clone();
+    let done = CreateCoreWebView2ControllerCompletedHandler::create(Box::new(move |made, controller| {
+        let made = match made {
+            // The app started again with other flags (Settings' graphics card switch),
+            // and the browser of its last run still holds the folder for a moment.
+            Err(e) if e.code() == HRESULT::from_win32(ERROR_INVALID_STATE.0) && with(|s| { s.waits += 1; s.waits <= 40 }) == Some(true) => {
+                std::thread::sleep(Duration::from_millis(250));
+                start_page(again)
+            }
+            made => made.and_then(|()| controller.ok_or_else(|| E_FAIL.into())).and_then(fill),
+        };
+        if let Err(e) = made { fail(&e) }
         Ok(())
     }));
     unsafe { env.CreateCoreWebView2Controller(window, &done) }

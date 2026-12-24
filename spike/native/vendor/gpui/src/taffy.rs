@@ -139,7 +139,8 @@ pub struct TaffyLayoutEngine {
     /// Keeps layout nodes alive from one frame to the next, so Taffy's layout cache can
     /// skip subtrees whose styles and children didn't change.
     cache: LayoutCache,
-    absolute_layout_bounds: FxHashMap<LayoutId, Bounds<Pixels>>,
+    /// In device pixels: a zoomed part's elements ask in their own pixels.
+    absolute_layout_bounds: FxHashMap<LayoutId, Bounds<f32>>,
     /// Unrounded absolute border-box top-left per-node coordinate in device pixels.
     absolute_outer_origins: FxHashMap<LayoutId, Point<f32>>,
     computed_layouts: FxHashSet<LayoutId>,
@@ -512,6 +513,7 @@ impl TaffyLayoutEngine {
         );
 
         let contexts = &mut self.contexts;
+        let nodes = &self.cache.nodes;
         self.taffy
             .compute_layout_with_measure(
                 id.into(),
@@ -526,6 +528,10 @@ impl TaffyLayoutEngine {
                             let Some(node_context) = node_context else {
                                 return taffy::geometry::Size::default();
                             };
+                            // A zoomed part measures in its own pixels.
+                            let scale_factor = nodes
+                                .get(node_key(id))
+                                .map_or(scale_factor, |node| node.style.scale_factor);
 
                             let known_dimensions = Size {
                                 width: known_dimensions.width.map(|e| Pixels(e / scale_factor)),
@@ -546,13 +552,16 @@ impl TaffyLayoutEngine {
                             );
 
                             let final_layout = input.run_mode == taffy::RunMode::PerformLayout;
-                            let measured_size = node_context.measure(
-                                known_dimensions,
-                                available_space,
-                                final_layout,
-                                window,
-                                cx,
-                            );
+                            let zoom = scale_factor / window.scale_factor();
+                            let measured_size = window.with_zoom(zoom, |window| {
+                                node_context.measure(
+                                    known_dimensions,
+                                    available_space,
+                                    final_layout,
+                                    window,
+                                    cx,
+                                )
+                            });
                             snap_measured_size_to_device_pixels(measured_size, scale_factor).into()
                         },
                     )
@@ -638,7 +647,7 @@ impl TaffyLayoutEngine {
 
     pub fn layout_bounds(&mut self, id: LayoutId, scale_factor: f32) -> Bounds<Pixels> {
         if let Some(layout) = self.absolute_layout_bounds.get(&id).cloned() {
-            return layout;
+            return (layout / scale_factor).map(Pixels);
         }
 
         let layout = self.taffy.layout(id.into()).expect(EXPECT_MESSAGE);
@@ -667,9 +676,8 @@ impl TaffyLayoutEngine {
             absolute_far.map(round_half_toward_zero),
         );
 
-        let bounds = (snapped_bounds / scale_factor).map(Pixels);
-        self.absolute_layout_bounds.insert(id, bounds);
-        bounds
+        self.absolute_layout_bounds.insert(id, snapped_bounds);
+        (snapped_bounds / scale_factor).map(Pixels)
     }
 }
 

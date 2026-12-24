@@ -395,7 +395,14 @@ impl InputEvent for TouchDragEvent {
     }
 }
 impl GestureEvent for TouchDragEvent {}
-impl MouseEvent for TouchDragEvent {}
+impl MouseEvent for TouchDragEvent {
+    fn zoomed(&self, zoom: f32) -> Self {
+        let mut event = self.clone();
+        event.position = event.position * zoom;
+        event.start_position = event.start_position * zoom;
+        event
+    }
+}
 
 /// A back-navigation gesture, such as the iOS swipe from the leading screen
 /// edge.
@@ -438,7 +445,13 @@ impl InputEvent for BackGestureEvent {
     }
 }
 impl GestureEvent for BackGestureEvent {}
-impl MouseEvent for BackGestureEvent {}
+impl MouseEvent for BackGestureEvent {
+    fn zoomed(&self, zoom: f32) -> Self {
+        let mut event = self.clone();
+        event.start_position = event.start_position * zoom;
+        event
+    }
+}
 
 /// A phased long-press gesture recognized from a touch.
 #[derive(Clone, Debug)]
@@ -468,7 +481,14 @@ impl InputEvent for LongPressEvent {
     }
 }
 impl GestureEvent for LongPressEvent {}
-impl MouseEvent for LongPressEvent {}
+impl MouseEvent for LongPressEvent {
+    fn zoomed(&self, zoom: f32) -> Self {
+        let mut event = self.clone();
+        event.position = event.position * zoom;
+        event.start_position = event.start_position * zoom;
+        event
+    }
+}
 
 /// Platform gesture recognition services.
 ///
