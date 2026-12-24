@@ -7,11 +7,14 @@ pub struct Line {
     pub text: Arc<str>,
     /// Milliseconds: when it came, or for one read back the time written on it.
     pub at: i64,
+    /// The time written on it, to the second. The same when it's read back after a
+    /// restart, so what is kept for a line is named by this. None on some lines.
+    pub written: Option<i64>,
     /// What the game says in it, when it is one of the lines every tool wants.
     pub said: Option<Said>,
 }
 impl Line {
-    pub fn new(text: &str, at: i64, poe2: bool) -> Line { Line { text: text.into(), at, said: zone::read(text, poe2) } }
+    pub fn new(text: &str, at: i64, written: Option<i64>, poe2: bool) -> Line { Line { text: text.into(), at, written, said: zone::read(text, poe2) } }
 }
 
 #[derive(Clone, Copy, Debug)]

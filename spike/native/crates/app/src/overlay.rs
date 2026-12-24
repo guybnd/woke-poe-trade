@@ -367,7 +367,7 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.loads += 1; self.forget_filter(cx); self.marks_clear(cx);
+            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_played(); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.loads += 1; self.forget_filter(cx); self.marks_clear(cx);
                 // Prices go on, as today, and into the saved loot filter: what its open window was still waiting for, too.
                 self.loot_prices(cx);
                 self.price_dock(cx);
@@ -401,6 +401,7 @@ impl Overlay {
             Event::ItemText { target, focus_overlay, text, at, pressed } => {
                 // As in today's app, the page used last gets it: you check an item in a tab beside the game.
                 if self.host.tabs().takes(|| game_actions::item_for_tab(&target, &text, at, focus_overlay, pressed)) { return }
+                self.host.features.told(woke_feature::topics::ITEM, &serde_json::json!({ "text": &text }));
                 let corner = (self.rect.x, self.rect.y);
                 let copy = |text: &str| game_actions::item(&target, text, at, corner, focus_overlay, pressed);
                 match target.as_str() {
@@ -423,7 +424,7 @@ impl Overlay {
                 t if t.starts_with("woke-loot-filter:") => self.filter_key(t.rsplit(':').next().unwrap_or_default(), window, cx),
                 t => match keys::window_key(t, focus_overlay).filter(|(kind, _)| READY.contains(kind)) {
                     Some((_, id)) => self.toggle_tool(id, cx),
-                    None if self.marks_key(t, cx) => {}
+                    None if self.marks_key(t, cx) || self.host.features.key(t) => {}
                     None => if !game_actions::hand(game_actions::action(&target, focus_overlay || self.active)) { self.other(&target, cx) },
                 },
             },
@@ -437,6 +438,7 @@ impl Overlay {
             // A tooltip left over the game takes the mouse while it's held. With the overlay open it hears the key itself.
             Event::Alt(on) => self.kept_alt(on, cx),
             // For whoever asked with `platform::type_line`: Lost says it for everyone.
+            Event::Line { number, sent: Ok(()) } => if self.host.chats.take(number) { self.host.features.sent(number, Ok(())) },
             Event::Line { .. } => {}
             Event::Lost(l) => self.line_lost(l, cx),
             Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
@@ -455,6 +457,13 @@ impl Overlay {
     }
     /// The page tells the player of its own lines, and the note of all others: never both.
     fn line_lost(&mut self, l: Lost, cx: &mut Context<Self>) {
+        // Features say it of their own lines themselves.
+        let theirs = l.asks.iter().filter(|w| matches!(w, Who::App(Some(n)) if {
+            let theirs = self.host.chats.take(*n);
+            if theirs { self.host.features.sent(*n, Err(if l.busy { woke_feature::Unsent::Busy } else { woke_feature::Unsent::Away })) }
+            theirs
+        })).count();
+        if theirs == l.asks.len() { return }
         // The native filter's own reload goes back to waiting, unless another filter was picked meanwhile.
         if l.asks.iter().any(|w| matches!(w, Who::App(_))) && let Some(f) = &self.filter {
             f.update(cx, |f, cx| if l.what.text() == loot::reload_line(&f.file()) { f.reload_dropped(cx) });
@@ -559,10 +568,26 @@ impl Overlay {
         platform::send(Cmd::StashScroll(on("stashScroll")));
         platform::send(Cmd::Hotkeys(s.shortcuts()));
         let keys = on("logKeys");
+        self.host.features.settings(&|kind| s.widget_on(kind));
         drop(s);
+        self.follow_log(cx);
         self.play.icons.update(cx, |p, cx| p.settings(cx));
         self.see_tray();
         if std::mem::replace(&mut self.notices.keys, keys) != keys { platform::send(Cmd::LogKeys(keys)); self.on_screen(); cx.notify() }
+    }
+    /// The features work for what is played now: the game, its league, and whether it runs.
+    fn see_played(&self) {
+        let l = self.leagues.as_ref().filter(|l| l.poe2 == (self.game == Game::Poe2));
+        self.host.features.played(woke_feature::Played {
+            game: settings_game(self.game), league: l.and_then(|l| l.selected()).unwrap_or_default().into(),
+            league_start: l.and_then(|l| l.started_at()).map(|t| t as i64), running: self.found,
+        });
+        if let Some((m, _)) = self.market.as_ref().filter(|_| l.is_some()) { self.host.features.prices(m.prices.book()) }
+    }
+    fn follow_log(&self, cx: &mut Context<Self>) {
+        if !self.host.features.any() { return }
+        let host = self.host.clone();
+        cx.background_spawn(async move { host.follow_log() }).detach();
     }
     fn see_tray(&self) {
         let s = self.settings.borrow();
@@ -752,6 +777,14 @@ impl Overlay {
             Word::Scan(said) => self.marks_heard(&said, cx),
             Word::Character(status) => self.loot_character(&status, cx),
             Word::MapMods(c) => self.keep_maps(&c.0, &c.1, cx),
+            // `to` is for its own window, once it has one here: a page opens as it was.
+            Word::Open(kind, _to) => match self.win {
+                Some(win) => {
+                    let me = cx.weak_entity();
+                    cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| { this.open_tool(None, &kind, w, cx); if !this.active { platform::send(Cmd::OpenOverlay) } })); });
+                }
+                None => self.say(format!("not opened, no game yet: {kind}")),
+            },
             Word::Log(line) => self.say(line),
         }
     }
@@ -851,9 +884,11 @@ impl Overlay {
         self.game = game;
         crate::performance::mark(if game == Game::Poe2 { "game poe2" } else { "game poe1" });
         self.settings.borrow_mut().game = settings_game(game);
+        self.see_played();
         self.play.icons.update(cx, |p, cx| p.game(settings_game(game), cx));
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
+        self.follow_log(cx);
         self.read_back(cx);
         self.loads += 1;
         let load = self.loads;
@@ -936,9 +971,11 @@ impl Overlay {
         }
         self.game = game;
         self.settings.borrow_mut().game = settings_game(game);
+        self.see_played();
         self.play.icons.update(cx, |p, cx| p.game(settings_game(game), cx));
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
+        self.follow_log(cx);
         self.tools.update(cx, |t, cx| t.before_game(cx));
     }
 
@@ -977,6 +1014,7 @@ impl Overlay {
                 this.loot_prices(cx);
                 this.price_dock(cx);
                 this.marks_know(cx);
+                this.see_played();
             });
             if told.is_err() { break }
         }).detach();

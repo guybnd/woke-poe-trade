@@ -50,7 +50,19 @@ impl Feature for Trades {
   made meanwhile go on top. Name each in `docs()`. Lists of records
   (`trades-add`, `sessions-save`) through `cx.ask_later(Lane::Files, ..)`: in
   order, away from the thread, the error comes back to `then`. What asks a site:
-  `Lane::Sites`.
+  `Lane::Aside`.
+- **Which game's file** a request is about is the game played as it was asked,
+  however late its turn comes. In `played` that is the new one: what is left to
+  save of the last game goes through `cx.ask_later_in(was.game, ..)`. An answer
+  may come when another game or league is played: `then` checks that.
+- **Prices**: `cx.prices()` is poe.ninja's book for the league played now, the
+  one the price check has: `worth("Divine Orb")` in chaos, `find`, `by_name`,
+  `rates`. `prices(cx)` says there are new ones. Ask poe.ninja for nothing the
+  book has.
+- **A line's own time** is `line.written`, the same when it's read back after a
+  restart; `line.at` is for clocks.
+- **Hotkeys** come to the tool that has the number in their name, whatever the
+  name begins with.
 - **Settings**: `cx.tool(kind)` reads, `cx.change_tool(kind, |w| w["x"] = ..)`
   changes. The change is made on the settings of that moment, under one lock, and
   every window hears of it. Set only the keys you mean. Never keep a copy and

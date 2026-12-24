@@ -17,14 +17,16 @@ pub mod facts;
 mod hub;
 pub mod log;
 mod run;
+mod sound;
 pub mod zone;
 
-pub use app::{App, Asked, Sound, Unsent};
+pub use app::{App, Asked, Unsent};
 pub use cx::{Cx, Lane};
 pub use doc::{Doc, Kept};
 pub use hub::Features;
 pub use log::{Line, Log};
 pub use run::{Handle, Watch};
+pub use sound::Sound;
 pub use woke_settings::played::Played;
 
 use serde_json::Value;
@@ -49,6 +51,8 @@ pub trait Feature: Sized + Send + 'static {
     fn log(&mut self, _log: Log<'_>, _cx: &mut Cx<Self>) {}
     /// Another game or league, or the game's window came or went: `cx.played()`.
     fn played(&mut self, _was: &Played, _cx: &mut Cx<Self>) {}
+    /// New prices for the league played now: `cx.prices()`.
+    fn prices(&mut self, _cx: &mut Cx<Self>) {}
     /// The settings were changed, here or anywhere: `cx.tool(kind)`.
     fn settings(&mut self, _cx: &mut Cx<Self>) {}
     /// One of its hotkeys: "woke-trade:3:step" is `("woke-trade", 3, "step")`.
@@ -70,10 +74,9 @@ pub trait Feature: Sized + Send + 'static {
 pub mod topics {
     /// An item was copied in the game: `{ "text" }`.
     pub const ITEM: &str = "item-copied";
-    /// The mods of the map you're in, read off the screen.
-    pub const MAP_MODS: &str = "map-mods-read";
-    /// How the last read of your character went.
+    /// How the last read of your character went. Whatever else the stash and
+    /// sales readers tell comes as well, by their names (background/src/site).
     pub const CHARACTER: &str = "character-sync";
-    /// Another window or a page wrote a kept file: `{ "collection", "key" }`.
+    /// One of the app's own windows wrote a kept file, no feature: `{ "collection", "key" }`.
     pub const DOC: &str = "doc-changed";
 }
