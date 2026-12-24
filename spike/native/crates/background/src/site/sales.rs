@@ -246,7 +246,7 @@ impl Sales {
         match reply.status {
             200 => {}
             // This call's 403 says nothing about the login.
-            401 | 300..=399 => {
+            401 | 300..=399 if !reply.only_this => {
                 self.set_error(league, Some(Fail::new("signed-out", SIGNED_OUT)));
                 r.login_lost();
                 return Ok(self.reply(r, league));

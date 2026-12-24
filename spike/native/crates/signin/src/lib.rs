@@ -200,6 +200,18 @@ impl Signin {
         let me = self.clone();
         std::thread::spawn(move || then(me.sign_in()));
     }
+    /// Passes on what the login is now, after `Event::Changed`: so that a sign-in
+    /// from a price check is one for Net worth too. Not from `hear` itself.
+    pub fn tell(&self, background: &woke_background::Background) {
+        use woke_background::LoginNow;
+        match self.status() {
+            Status::In(name) => background.login_now(LoginNow::In(&name)),
+            Status::Expired => background.login_now(LoginNow::Ended),
+            Status::Out => background.login_now(LoginNow::Out),
+            Status::Kept => {}
+        }
+    }
+
     /// Calls off a sign-in under way.
     pub fn close(&self) {
         let attempt = lock(&self.0.core).attempt.clone();
@@ -540,4 +552,5 @@ impl woke_background::Login for Signin {
     }
     fn close(&self) { Signin::close(self) }
     fn sign_out(&self) { if let Err(e) = Signin::sign_out(self) { self.0.log(e) } }
+    fn is_good(&self) -> bool { Signin::is_good(self) }
 }

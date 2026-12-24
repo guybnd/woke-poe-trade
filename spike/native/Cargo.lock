@@ -6673,6 +6673,7 @@ dependencies = [
  "woke-panel",
  "woke-price",
  "woke-settings",
+ "woke-signin",
  "woke-tools",
  "woke-ui",
  "woke-web",

@@ -42,9 +42,9 @@ fn stop(kind: &'static str, message: &str) -> End {
     End::Stop(Fail::new(kind, message))
 }
 
-fn refused(e: Refused) -> End {
+fn refused(r: &Reader, e: Refused) -> End {
     // 6: forbidden, so logged out, or another account's stash.
-    if e.code == Some(6.) { stop("signed-out", SIGNED_OUT) } else { stop("failed", &e.text) }
+    if e.code == Some(6.) && !r.login.is_good() { stop("signed-out", SIGNED_OUT) } else { stop("failed", &e.text) }
 }
 
 #[derive(Clone, Default)]
@@ -251,12 +251,12 @@ impl Stash {
 
     fn tab(&self, r: &Reader, league: &str, account: &str, index: f64, list: bool) -> Result<(Option<Vec<Value>>, String), End> {
         let q = query(&[("league", league), ("realm", "pc"), ("accountName", account), ("tabIndex", &woke_net::js::num(index)), ("tabs", if list { "1" } else { "0" })]);
-        parse_stash(&self.get(r, format!("/character-window/get-stash-items?{q}"), false)?.body).map_err(refused)
+        parse_stash(&self.get(r, format!("/character-window/get-stash-items?{q}"), false)?.body).map_err(|e| refused(r, e))
     }
 
     fn map(&self, r: &Reader, league: &str, id: &str, section: Option<&str>) -> Result<(Vec<Value>, Vec<Value>), End> {
         let parts: Vec<String> = [Some(league), Some(id), section].into_iter().flatten().map(encode_uri_component).collect();
-        parse_api(&self.get(r, format!("/api/stash/{}", parts.join("/")), true)?.body).map_err(refused)
+        parse_api(&self.get(r, format!("/api/stash/{}", parts.join("/")), true)?.body).map_err(|e| refused(r, e))
     }
 
     /// A map tab comes back empty the usual way, so: one call for its

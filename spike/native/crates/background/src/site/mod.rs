@@ -33,6 +33,7 @@ use woke_net::http::{Headers, Request, Transport};
 use woke_net::session::{Account, read_account};
 
 const SITE: &str = "www.pathofexile.com";
+const ACCOUNT_PAGE: &str = "/my-account";
 const SIGNED_OUT: &str = "Signed out of pathofexile.com. Sign in again in Settings › Game & league.";
 const NO_ANSWER: &str = "pathofexile.com did not answer.";
 
@@ -58,6 +59,21 @@ pub trait Login: Send + Sync {
     fn close(&self);
     /// Forgets the login, everywhere it is kept.
     fn sign_out(&self);
+    /// A call was turned away. Whether the login still counts all the same, as
+    /// for a private profile. May ask the site. Today's app takes it as ended.
+    fn is_good(&self) -> bool {
+        false
+    }
+}
+
+/// What became of the login elsewhere in the app.
+#[derive(Clone, Copy, Debug)]
+pub enum LoginNow<'a> {
+    In(&'a str),
+    /// The site has ended it.
+    Ended,
+    /// The player signed out.
+    Out,
 }
 
 /// Set once, when the reader is turned off or the app ends.
@@ -129,17 +145,23 @@ struct Reply {
     status: u16,
     headers: Headers,
     body: String,
+    /// Turned away, though the login is good: it is this one thing that is refused.
+    only_this: bool,
 }
 
 /// A 401, a redirect (to the login), or a 403 of the site's own. Cloudflare's
 /// page says nothing about the login.
 fn is_signed_out(r: &Reply) -> bool {
-    matches!(r.status, 401 | 300..=399) || r.status == 403 && !trim(&r.body).starts_with('<')
+    !r.only_this && looks_signed_out(r.status, &r.body)
+}
+fn looks_signed_out(status: u16, body: &str) -> bool {
+    matches!(status, 401 | 300..=399) || status == 403 && !trim(body).starts_with('<')
 }
 
 /// The site as one turned-on reader sees it.
 struct Site {
     transport: Arc<dyn Transport>,
+    login: Arc<dyn Login>,
     clock: Arc<dyn Clock>,
     events: Arc<dyn Events>,
     stopped: Stopped,
@@ -173,15 +195,18 @@ impl Site {
     }
     fn send(&self, req: Request) -> Result<Reply, String> {
         if !self.may_ask() {
-            return Ok(Reply { status: 401, headers: Headers::default(), body: String::new() });
+            return Ok(Reply { status: 401, headers: Headers::default(), body: String::new(), only_this: false });
         }
         // JSON for most of it, HTML for the account page.
         let req = if req.body.is_none() { req.with("Accept", "application/json, text/html;q=0.9") } else { req };
-        let r = self.transport.send(&req.stay())?;
-        Ok(Reply { status: r.status, headers: r.headers, body: items::body(&r.body).into_owned() })
+        let req = req.stay();
+        let r = self.transport.send(&req)?;
+        let body = items::body(&r.body).into_owned();
+        let only_this = req.path != ACCOUNT_PAGE && looks_signed_out(r.status, &body) && self.login.is_good();
+        Ok(Reply { status: r.status, headers: r.headers, body, only_this })
     }
     fn ask_account(&self) -> Result<Reply, String> {
-        self.send(Request::get(SITE, "/my-account"))
+        self.send(Request::get(SITE, ACCOUNT_PAGE))
     }
 }
 
@@ -271,7 +296,7 @@ impl Reader {
             }
             // No answer (offline, busy): what we knew.
             match reply.map(|r| read_account(r.status, &r.body)) {
-                Ok(Account::Out) => {
+                Ok(Account::Out) if !self.login.is_good() => {
                     self.stash.signed_out(self);
                     self.save_account(None)?;
                 }
@@ -306,11 +331,29 @@ impl Reader {
         self.who()
     }
 
+    /// The login changed elsewhere in the app.
+    fn login_now(&self, now: LoginNow) {
+        match now {
+            LoginNow::In(name) if self.site.may_ask() && self.stash.account().as_deref() == Some(name) => {}
+            LoginNow::In(name) => {
+                self.set_signed_in(true);
+                self.sales.signed_in();
+                self.stash.signed_in(self, name);
+                let _ = self.save_account(Some(name));
+            }
+            LoginNow::Ended => self.login_lost(),
+            LoginNow::Out => if self.site.may_ask() || self.stash.account().is_some() { let _ = self.signed_out(|| ()); },
+        }
+    }
+
     fn sign_out(&self) -> Result<Value, String> {
+        self.signed_out(|| self.login.sign_out())
+    }
+    fn signed_out(&self, forget: impl FnOnce()) -> Result<Value, String> {
         self.sign_outs.fetch_add(1, SeqCst);
         self.poe2.signed_out();
         self.set_signed_in(false);
-        self.login.sign_out();
+        forget();
         self.stash.signed_out(self);
         self.save_account(None)?;
         Ok(json!({ "signedIn": false, "account": null }))
@@ -573,6 +616,7 @@ impl Personal {
         let r = Arc::new(Reader {
             site: Site {
                 transport: self.signed.transport.clone(),
+                login: self.signed.login.clone(),
                 clock: self.signed.clock.clone(),
                 events: self.events.clone(),
                 stopped: Stopped::default(),
@@ -662,6 +706,12 @@ impl Personal {
             && let Some(r) = self.reader()
         {
             r.lines(lines);
+        }
+    }
+
+    pub fn login_now(&self, now: LoginNow) {
+        if let Some(r) = self.reader() {
+            r.login_now(now);
         }
     }
 

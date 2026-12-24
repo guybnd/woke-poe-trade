@@ -13,6 +13,7 @@ woke-net = { path = "../net" }
 woke-ui = { path = "../ui" }
 woke-panel = { path = "../panel" }
 woke-web = { path = "../web" }
+woke-signin = { path = "../signin" }
 woke-tools = { path = "../tools" }
 woke-loot = { path = "../loot" }
 woke-filter-ui = { path = "../filter-ui" }
