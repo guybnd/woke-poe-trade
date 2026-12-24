@@ -93,7 +93,7 @@ impl Stop {
     pub fn text(self, poe2: bool) -> Vec<Bit> {
         use Bit::*;
         match self {
-            Stop::Mods => vec![Text("Click a mod to switch it on or off. "), Key("Ctrl + Click"), Text(" searches only that one. "), Key("Right-click"), Text(" for its tiers and more.")],
+            Stop::Mods => vec![Text("Click a mod to switch it on or off. "), Key("Ctrl + Click"), Text(" searches only that one. "), Key("Right-click"), Text(" to always tick it.")],
             Stop::Ninja => vec![Text(if poe2 {
                 "poe.ninja's price, with no trade search spent. When it has a dashed line, click it to read it per divine or in exalts."
             } else {

@@ -1,5 +1,6 @@
 //! A section's or a tier's state: a quiet chip whose menu says what each
 //! choice does (StateChip.vue).
+use woke_ui::places::Placed as _;
 use super::On;
 use super::bits::{NONE, Spot};
 use super::popup::Popups;
@@ -28,7 +29,7 @@ pub fn state_chip_says<T: Copy + PartialEq + 'static>(id: impl Into<SharedString
     let (word, ink, sign) = cur.map_or(("Mixed", DIM, '\u{f0ec}'), |o| (o.label, o.ink, o.sign));
     let spot = Spot::default();
     let (at, popups, key) = (spot.clone(), popups.clone(), id.clone());
-    div().id(id).relative().flex().flex_none().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(7.)).border_1().rounded(px(2.)).cursor_pointer()
+    div().placed(id).relative().flex().flex_none().items_center().gap(px(6.)).h(woke_ui::look::tall(22.)).px(px(7.)).border_1().rounded(px(2.)).cursor_pointer()
         .border_color(if moved { FRAME } else { NONE }).num(SM).text_color(DIM).hover(|s| s.border_color(LINE).bg(PANEL_2).text_color(FG))
         .child(spot.mark()).child(div().w(px(12.)).flex().justify_center().text_color(ink).child(icon(sign, XS)))
         .child(div().label(MD).text_color(GOLD).whitespace_nowrap().child(word)).child(icon('\u{f0d7}', XS).opacity(0.6))
@@ -38,7 +39,7 @@ pub fn state_chip_says<T: Copy + PartialEq + 'static>(id: impl Into<SharedString
             popups.update(cx, |p, cx| p.toggle(key.clone(), at.under(), cx, move |_, _| {
                 let lines = choices.iter().enumerate().map(|(i, o)| {
                     let (set, inner, v, lit) = (set.clone(), inner.clone(), o.value, Some(o.value) == now);
-                    div().id(i).flex().items_start().gap(px(8.)).px(px(10.)).py(px(5.)).cursor_pointer().line_height(relative(1.35)).hover(|s| s.bg(PANEL_2)).when(lit, |d| d.bg(PANEL_2))
+                    div().placed(i).flex().items_start().gap(px(8.)).px(px(10.)).py(px(5.)).cursor_pointer().line_height(relative(1.35)).hover(|s| s.bg(PANEL_2)).when(lit, |d| d.bg(PANEL_2))
                         .child(div().w(px(12.)).pt(px(3.)).flex().justify_center().text_color(o.ink).child(icon(o.sign, XS)))
                         .child(div().flex_1().min_w_0().child(div().label(MD).text_color(if lit { GOLD_HI } else { GOLD }).child(o.label)).children(says.get(i).cloned().or((!o.says.is_empty()).then(|| o.says.into())).map(|t: SharedString| div().text_color(DIM).child(t))))
                         .on_click(move |_, w, cx| { inner.update(cx, |p, cx| p.close(cx)); if !lit { set(v, w, cx) } })

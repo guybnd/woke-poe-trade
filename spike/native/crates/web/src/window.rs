@@ -1,6 +1,6 @@
 //! The window's own thread: its message loop, the page in it, and seeing the
 //! browser's processes off when it closes.
-use super::{Browser, Cmd, Event, Line, Options, Place, WM_WAKE, is_account_page, is_page, is_signed_in_page, loader, page};
+use super::{Browser, Cmd, Event, Line, Options, Place, WM_WAKE, is_account_page, is_link_out, is_page, is_signed_in_page, loader, page};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
@@ -469,6 +469,8 @@ unsafe fn guard(view: &ICoreWebView2, o: &Options) -> Result<()> {
             let Some(args) = args else { return Ok(()) };
             let url = text(|p| args.Uri(p))?;
             if !is_page(&url) || own && !ours(&url) { args.SetCancel(true)?; }
+            // A plain link would have replaced the app's page.
+            if own && is_link_out(&url) { tell(Event::Link(url)) }
             Ok(())
         }));
         view.add_NavigationStarting(&starting, &mut token)?;
@@ -476,13 +478,18 @@ unsafe fn guard(view: &ICoreWebView2, o: &Options) -> Result<()> {
             let Some(args) = args else { return Ok(()) };
             args.SetHandled(true)?;
             let url = text(|p| args.Uri(p))?;
-            if own { if url.starts_with("https://") && !ours(&url) { tell(Event::Link(url)) } return Ok(()) }
+            if own { if is_link_out(&url) { tell(Event::Link(url)) } return Ok(()) }
             if let Some(v) = view.filter(|_| here && is_page(&url)) { v.Navigate(&HSTRING::from(url))?; }
             Ok(())
         }));
         view.add_NewWindowRequested(&window, &mut token)?;
-        let asks = PermissionRequestedEventHandler::create(Box::new(|_, args| {
-            args.map_or(Ok(()), |a| a.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY))
+        // Our own page may read the clipboard, as today (poe.re's Save to library falls back to it).
+        let asks = PermissionRequestedEventHandler::create(Box::new(move |_, args| {
+            let Some(a) = args else { return Ok(()) };
+            let mut kind = Default::default();
+            a.PermissionKind(&mut kind)?;
+            let may = own && kind == COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ && ours(&text(|p| a.Uri(p))?);
+            a.SetState(if may { COREWEBVIEW2_PERMISSION_STATE_ALLOW } else { COREWEBVIEW2_PERMISSION_STATE_DENY })
         }));
         view.add_PermissionRequested(&asks, &mut token)
     }

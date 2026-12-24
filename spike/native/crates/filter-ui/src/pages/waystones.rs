@@ -1,5 +1,6 @@
 //! Maps by tier: the slider over the Maps page, and PoE 2's Waystones page
 //! which is only that (MapsTab.vue).
+use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::look::*;
 use crate::parts::bits::{NAME, info};
@@ -17,7 +18,7 @@ pub fn view(p: &PageCx, _: &mut Window, cx: &mut App) -> AnyView {
 }
 impl Render for Page {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div().id("waystones").flex().flex_col().size_full().overflow_y_scroll().px(px(12.)).py(px(10.)).child(map_from(&self.p, window, cx))
+        div().placed("waystones").flex().flex_col().size_full().overflow_y_scroll().px(px(12.)).py(px(10.)).child(map_from(&self.p, window, cx))
     }
 }
 

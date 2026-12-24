@@ -59,7 +59,7 @@ pub enum Part {
     Fade { r: Place, #[serde(deserialize_with = "stops")] stops: Vec<(f32, Rgba)>, #[serde(default)] down: bool, #[serde(default)] round: f32 },
     /// `over`: the page is told when the mouse comes and goes. `still`: it's no button.
     /// `acts`: what the mouse does with it, "click:Fold|right:Menu"; `keys`: its shortcut.
-    Hit { r: Place, n: u32, tip: Option<SharedString>, #[serde(default)] acts: String, keys: Option<SharedString>, #[serde(default)] off: bool, #[serde(default)] over: bool, #[serde(default)] still: bool },
+    Hit { r: Place, n: u32, tip: Option<SharedString>, #[serde(default)] acts: String, keys: Option<SharedString>, #[serde(default)] off: bool, #[serde(default)] over: bool, #[serde(default)] still: bool, /** It follows the mouse on it: a chart. */ #[serde(default, rename = "move")] moves: bool },
     /// The wheel here is the icon's own, while its card has nothing to scroll.
     Wheel { r: Place },
 }
@@ -170,13 +170,13 @@ impl Picture {
                 ink.over(ink.does(d.block_mouse_except_scroll().child(words), ("box", *u), "click", &n.to_string()), None).cursor_text().into_any_element()
             }
             Part::Wheel { r } => ink.steps(at(r)).into_any_element(),
-            Part::Hit { r, n, tip: words, acts, keys, off, over, still } => {
+            Part::Hit { r, n, tip: words, acts, keys, off, over, still, moves } => {
                 let d = at(r).rounded(px(2.)).block_mouse_except_scroll();
                 let d = if *off { d.id(("hit", *n)) } else {
                     let d = ink.does(d, ("hit", *n), "click", &n.to_string());
-                    if *still { d.cursor_default() } else { d.hover(|s| s.bg(ACCENT_SOFT)) }
+                    if *still { d.cursor_default() } else if *moves { d } else { d.hover(|s| s.bg(ACCENT_SOFT)) }
                 };
-                let d = ink.over(d, over.then_some(*n));
+                let d = ink.over(d, over.then_some(*n)).when(*moves, |d| d.child(ink.follows(*n)));
                 match words { Some(w) => d.tooltip(tip_acts(w.clone(), Act::read(acts), keys.clone())), None => d }.into_any_element()
             }
         })).into_any_element()

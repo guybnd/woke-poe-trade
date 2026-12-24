@@ -7,6 +7,8 @@ import type { FakeApp } from '../fake-host/app'
 import type { Overlay } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
+test.skip(!!process.env.WOKE_NATIVE_HOST, 'plays the native app\'s side by hand, on the fake app')
+
 type Game = 'poe1' | 'poe2'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Config = any
@@ -30,6 +32,9 @@ async function change (app: FakeApp, edit: (c: Config) => void) {
 async function boot (overlay: Overlay, game: Game, patch?: (c: Config) => void) {
   if (game === 'poe2') await routePoe2(overlay)
   await overlay.boot({ overlayActive: true, game, patch: (c: Config) => { if (game === 'poe2') poe2League(c); patch?.(c) } })
+  // Its first saves come right after the start. One on its way while the settings change here
+  // comes back over them: only the native app puts the two together (merge.rs), the fake one doesn't.
+  await settle(overlay)
 }
 const head = (overlay: Overlay) => overlay.widget('settings').locator('[data-page-head]')
 // Longer than the hide that used to follow.

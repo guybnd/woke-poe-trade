@@ -47,7 +47,7 @@ pub struct Kit {
     player: Mutex<Choices>,
     pub(crate) folds: Folds,
     /// Map mods' settings and files.
-    pub(crate) maps: super::maps::Store,
+    pub maps: super::maps::Store,
 }
 impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
@@ -172,11 +172,16 @@ impl Panel {
 
     pub(crate) fn open_menu(&mut self, id: RowId, at: Point<Pixels>, cx: &mut Context<Self>) {
         let items = self.act(|p| p.menu(id));
+        // A row that names an item has that item's menu over its own.
+        let item = self.row(id).and_then(super::row::named_item);
+        self.item_menu = None;
+        if let Some(n) = item { self.open_name_menu(&super::item_menu::Named::Item(n), at, cx) }
         if !items.is_empty() { self.retire_tip(); self.menu = Some(Menu::new(id, at, items)); cx.notify() }
     }
+    pub(crate) fn shut_menu(&mut self) { (self.menu, self.item_menu) = (None, None) }
     /// Does a menu line's work and closes the menu.
     pub(crate) fn pick(&mut self, id: RowId, action: Action, cx: &mut Context<Self>) {
-        self.menu = None;
+        self.shut_menu();
         self.edit(cx, |p| p.run_from_menu(id, action));
     }
     pub(crate) fn choose_tick(&mut self, id: RowId, choice: Option<bool>, cx: &mut Context<Self>) {

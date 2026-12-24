@@ -17,7 +17,7 @@ export const SCENES = {
   poe2: [
     ['combos-1080p', 'runeshape-combos-1080p', '1400,900', READ, WATCH, WATCH],
     ['combos-1440p', 'runeshape-combos-1440p-orbs', '1900,1200', READ, WATCH, WATCH],
-    ['rumours', 'runeshape-rumours', '1400,900', READ, WATCH, WATCH],
+    ['rumours', 'runeshape-rumours', '1300,800', READ, WATCH, WATCH],
     ['map', 'runeshape-map-tooltip', '1010,250', READ, WATCH, WATCH],
     ['island', 'runeshape-island-panel-1440p', '684,961', READ, WATCH, WATCH]
   ]

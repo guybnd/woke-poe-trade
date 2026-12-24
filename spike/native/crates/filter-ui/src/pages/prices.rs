@@ -1,5 +1,6 @@
 //! The Price updates tab (PriceReviewTab.vue): how the filter follows prices,
 //! what waits for your answer, what moves soon and what moved.
+use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::look::*;
 use crate::move_log::{self, Count, Logged, Who, day_of};
@@ -201,25 +202,25 @@ impl Prices {
         let looks = [l.m.from, l.m.to].map(|s| (s, if s == 0 { None } else { Some(step_look(self.p.filter.read(cx), l.m.cat, s)) }));
         let name: SharedString = l.m.name.to_string().into();
 
-        div().id(id).flex().flex_none().w(px(150.)).items_center().gap(px(4.)).child(self.tag(l.m.cat, l.m.from, cx)).child(arrow()).child(self.tag(l.m.cat, l.m.to, cx))
+        div().placed(id).flex().flex_none().w(px(150.)).items_center().gap(px(4.)).child(self.tag(l.m.cat, l.m.from, cx)).child(arrow()).child(self.tag(l.m.cat, l.m.to, cx))
             .tooltip(move |_, cx| {
                 let (looks, name) = (looks.clone(), name.clone());
                 cx.new(|_| Labels(looks, name)).into()
             })
     }
     fn named(&self, id: SharedString, name: &str, it: &Item, cx: &App) -> Stateful<Div> {
-        div().id(id).flex().min_w_0().items_center().gap(px(8.)).child(picture(self.p.filter.read(cx), &it.art, 24.))
+        div().placed(id).flex().min_w_0().items_center().gap(px(8.)).child(picture(self.p.filter.read(cx), &it.art, 24.))
             .child(div().min_w_0().truncate().num(SM).when(it.unique, |d| d.text_color(UNIQUE)).child(name.to_string()))
             .tooltip(name_tip(&self.p.filter, it.art.to_string(), it.frame, it.note.clone()))
     }
     fn top(&self, key: &str, it: &Item) -> Option<Stateful<Div>> {
         let (name, of) = it.top.as_ref()?;
-        let d = div().id(SharedString::from(format!("top-{key}"))).min_w_0().flex_shrink(1.).truncate().num(XS).text_color(DIM);
+        let d = div().placed(SharedString::from(format!("top-{key}"))).min_w_0().flex_shrink(1.).truncate().num(XS).text_color(DIM);
         Some(match of { Some(n) => d.child(format!("· average of {n} uniques")), None => d.child(format!("· {name}")).tooltip(name_tip(&self.p.filter, name.to_string(), "unique", None)) })
     }
     /// A tick box: all, some or none.
     fn tick(&self, id: SharedString, some: bool, all: bool) -> Stateful<Div> {
-        div().id(id).flex().flex_none().items_center().justify_center().size(px(16.)).rounded(px(2.)).border_1().cursor_pointer()
+        div().placed(id).flex().flex_none().items_center().justify_center().size(px(16.)).rounded(px(2.)).border_1().cursor_pointer()
             .border_color(if some || all { ACCENT } else { LINE_STRONG }).bg(if all { ACCENT } else { NONE }).hover(|s| s.border_color(ACCENT))
             .when(all, |d| d.text_color(c(0x1a1209)).child(icon('\u{f00c}', px(9.)))).when(some && !all, |d| d.child(div().w(px(8.)).h(px(2.)).bg(c(0xe3b75f))))
     }
@@ -246,22 +247,22 @@ impl Prices {
         };
         let why = (g == Fold::Second).then(|| {
             let says = format!("{} on poe.ninja\n\nWas {} in your filter.", doubt_why(m, &l.trust), self.price(m.was, cx));
-            div().id(id("why")).flex().flex_none().items_center().justify_center().size(px(16.)).rounded_full().border_1().border_color(WARN).text_color(WARN).num(XS).child("!").tooltip(tip(says))
+            div().placed(id("why")).flex().flex_none().items_center().justify_center().size(px(16.)).rounded_full().border_1().border_color(WARN).text_color(WARN).num(XS).child("!").tooltip(tip(says))
         });
-        let week = if l.trust.week.is_empty() { div().id(id("week")).child(div().num(XS).text_color(FAINT).child("no week")).tooltip(tip("poe.ninja has no 7-day line for it yet: a doubt sign of its own")) } else {
+        let week = if l.trust.week.is_empty() { div().placed(id("week")).child(div().num(XS).text_color(FAINT).child("no week")).tooltip(tip("poe.ninja has no 7-day line for it yet: a doubt sign of its own")) } else {
             let w = &l.trust.week;
-            div().id(id("week")).h(px(18.)).child(spark(w, if week_against(w, m.was, m.live) { WARN } else if w[w.len() - 1] >= w[0] { UP } else { DOWN })).tooltip(tip(self.week_tip(l, cx)))
+            div().placed(id("week")).h(px(18.)).child(spark(w, if week_against(w, m.was, m.live) { WARN } else if w[w.len() - 1] >= w[0] { UP } else { DOWN })).tooltip(tip(self.week_tip(l, cx)))
         };
         let pct = move_pct(m.was, m.live);
         let (ticked, right) = (key.clone(), key.clone());
-        div().id(id("move")).relative().flex().flex_none().items_center().gap(px(8.)).min_h(px(32.)).px(px(12.)).border_b_1().border_color(LINE).when(on_, |d| d.bg(ca(0xd9a441, 0.1)).child(div().absolute().left_0().top_0().bottom_0().w(px(3.)).bg(ACCENT)))
+        div().placed(id("move")).relative().flex().flex_none().items_center().gap(px(8.)).min_h(px(32.)).px(px(12.)).border_b_1().border_color(LINE).when(on_, |d| d.bg(ca(0xd9a441, 0.1)).child(div().absolute().left_0().top_0().bottom_0().w(px(3.)).bg(ACCENT)))
             .child(self.tick(id("tick"), false, on_).on_click(cx.listener(move |this, e: &ClickEvent, _, cx| this.click(&ticked, e.modifiers().shift, cx))))
             .child(div().flex().flex_1().min_w_0().items_center().gap(px(6.)).child(self.named(id("name"), &m.name, &l.item, cx)).children(self.top(&key, &l.item)).children(why))
             .child(self.full(id("steps"), l, cx))
             .child(div().flex_none().w(px(72.)).num(SM).flex().justify_end().child(self.price(m.was, cx)))
             .child(arrow().w(px(14.)).flex().justify_center())
             .child(div().flex_none().w(px(72.)).num(SM).text_color(ink).child(self.price(m.live, cx)))
-            .child(div().flex_none().w(px(62.)).flex().justify_center().child(div().id(id("pct")).px(px(6.)).rounded(px(2.)).num(XS).text_color(ink).bg(Rgba { a: 0.12, ..ink }).child(change_text(m.was, m.live))
+            .child(div().flex_none().w(px(62.)).flex().justify_center().child(div().placed(id("pct")).px(px(6.)).rounded(px(2.)).num(XS).text_color(ink).bg(Rgba { a: 0.12, ..ink }).child(change_text(m.was, m.live))
                 .tooltip(tip(format!("{}{}% on the price it counts at", if pct > 0. { "+" } else { "" }, woke_loot::js::num(pct))))))
             .child(week.flex_none().w(px(56.)))
             .child(div().flex().flex_none().gap(px(2.))
@@ -312,12 +313,12 @@ impl Prices {
             .child(if n > 0 { box_.on_click(cx.listener(move |this, _, _, cx| this.put_ticks(None, |_| !all, cx))) } else { box_.opacity(0.45).cursor_default() })
             .child(div().flex().gap(px(4.)).child(strong(if waiting > 0 { waiting.to_string() } else { "Nothing".into() })).child("waiting for you").when(ticked > 0, |d| d.child("·").child(strong(ticked.to_string())).child("ticked")))
             .when(n > 0, |d| d
-                .child(div().id("select").flex().items_center().gap(px(5.)).px(px(8.)).py(px(1.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).num(XS).text_color(ACCENT).cursor_pointer().hover(|s| s.border_color(ACCENT)).child("Select").child(icon('\u{f0d7}', XS)).tooltip(tip("Tick a whole list at once")).on_click(cx.listener(|this, e: &ClickEvent, _, cx| this.select(e, cx))))
-                .child(div().id("tick-help").flex_none().text_color(DIM).hover(|s| s.text_color(ACCENT)).child(icon('\u{f059}', MD)).tooltip(tip(words(TICK_HELP)))))
+                .child(div().placed("select").flex().items_center().gap(px(5.)).px(px(8.)).py(px(1.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).num(XS).text_color(ACCENT).cursor_pointer().hover(|s| s.border_color(ACCENT)).child("Select").child(icon('\u{f0d7}', XS)).tooltip(tip("Tick a whole list at once")).on_click(cx.listener(|this, e: &ClickEvent, _, cx| this.select(e, cx))))
+                .child(div().placed("tick-help").flex_none().text_color(DIM).hover(|s| s.text_color(ACCENT)).child(icon('\u{f059}', MD)).tooltip(tip(words(TICK_HELP)))))
             .child(div().flex_1())
             .when(undo, |d| d.child(ghost("undo-answer").child(icon('\u{f0e2}', XS)).child("Undo").tooltip(tip("Undo your last answer (Ctrl + Z)")).on_click(cx.listener(|this, _, _, cx| this.undo(cx)))))
             .when(n > 0, |d| {
-                let b = div().id("apply-picked").flex().flex_none().items_center().h(woke_ui::look::tall(22.)).px(px(10.)).rounded(px(2.)).border_1().border_color(ACCENT).bg(ACCENT_SOFT).text_color(GOLD_HI).label(SM).child(if ticked > 0 { format!("Apply {ticked}") } else { "Apply".into() }).tooltip(tip("Move the ticked items to today's price"));
+                let b = div().placed("apply-picked").flex().flex_none().items_center().h(woke_ui::look::tall(22.)).px(px(10.)).rounded(px(2.)).border_1().border_color(ACCENT).bg(ACCENT_SOFT).text_color(GOLD_HI).label(SM).child(if ticked > 0 { format!("Apply {ticked}") } else { "Apply".into() }).tooltip(tip("Move the ticked items to today's price"));
                 d.child(if ticked > 0 { b.cursor_pointer().on_click(cx.listener(|this, _, _, cx| { let l = this.ticked(); this.answer(l, Answer::Apply, false, cx) })) } else { b.opacity(0.45) })
             }).into_any_element()
     }
@@ -325,7 +326,7 @@ impl Prices {
         let all = review::sections(&self.lists.waiting);
         if all.len() < 2 { return None }
         let (line, more) = review::chip_line(&all, self.cat);
-        let chip = |id: SharedString, lit: bool| div().id(id).flex().flex_none().items_center().gap(px(5.)).h(woke_ui::look::tall(22.)).px(px(8.)).rounded(px(2.)).border_1().num(SM).cursor_pointer().border_color(if lit { ACCENT } else { CHIP_LINE }).bg(if lit { ACCENT_SOFT } else { CHIP_GROUND }).text_color(if lit { GOLD_HI } else { FG }).hover(|s| s.border_color(ACCENT));
+        let chip = |id: SharedString, lit: bool| div().placed(id).flex().flex_none().items_center().gap(px(5.)).h(woke_ui::look::tall(22.)).px(px(8.)).rounded(px(2.)).border_1().num(SM).cursor_pointer().border_color(if lit { ACCENT } else { CHIP_LINE }).bg(if lit { ACCENT_SOFT } else { CHIP_GROUND }).text_color(if lit { GOLD_HI } else { FG }).hover(|s| s.border_color(ACCENT));
         let rest = (!more.is_empty()).then(|| chip("more".into(), false).child(format!("More {}", more.len())).child(icon('\u{f0d7}', XS)).on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
             let (me, popups, more) = (cx.entity(), this.p.popups.clone(), more.clone());
             this.p.popups.update(cx, |p, cx| p.toggle("price-more", e.position(), cx, move |_, _| menu(&popups, more.iter().map(|(c, n)| {
@@ -366,7 +367,7 @@ impl Prices {
             let (under, title, button) = if f == Fold::Later { (cat_name(m.cat).to_string(), format!("Ask about {} now", m.name), "Ask now") } else {
                 (format!("kept{} at {} · market now {}", m.kept_at.map_or(String::new(), |at| format!(" {}", days_ago(at, self.now))), self.price(m.was, cx), self.price(m.live, cx)), format!("Ask about {} again", m.name), "Let it move")
             };
-            let who = div().id(id("who")).flex().flex_1().min_w_0().items_center().gap(px(8.)).child(picture(self.p.filter.read(cx), &l.item.art, 24.))
+            let who = div().placed(id("who")).flex().flex_1().min_w_0().items_center().gap(px(8.)).child(picture(self.p.filter.read(cx), &l.item.art, 24.))
                 .child(div().flex().flex_col().min_w_0().child(div().truncate().num(SM).when(l.item.unique, |d| d.text_color(UNIQUE)).child(m.name.to_string())).child(div().truncate().num(XS).text_color(FAINT).child(under)))
                 .tooltip(name_tip(&self.p.filter, l.item.art.to_string(), l.item.frame, l.item.note.clone()));
             let mid = if f == Fold::Later {
@@ -375,7 +376,7 @@ impl Prices {
                 let look = if m.from == 0 { div().num(XS).text_color(DIM).child("Hidden") } else { label(m.name.to_string(), &step_look(self.p.filter.read(cx), m.cat, m.from), 0.7, false) };
                 div().flex().flex_none().max_w(px(420.)).items_center().gap(px(10.)).child(look).children(kept_drift(m, self.now).map(|r| {
                     let says = drift_text(r);
-                    div().id(id("drift")).flex_none().px(px(5.)).border_1().border_color(Rgba { a: 0.45, ..WARN }).rounded(px(2.)).num(XS).text_color(WARN).child(format!("{} at {says}", step_name(m.from))).tooltip(tip(format!("Still shows as {}, priced at {says}. Let it move to follow the market.", step_name(m.from))))
+                    div().placed(id("drift")).flex_none().px(px(5.)).border_1().border_color(Rgba { a: 0.45, ..WARN }).rounded(px(2.)).num(XS).text_color(WARN).child(format!("{} at {says}", step_name(m.from))).tooltip(tip(format!("Still shows as {}, priced at {says}. Let it move to follow the market.", step_name(m.from))))
                 }))
             };
             div().flex().flex_none().items_center().gap(px(10.)).px(px(12.)).py(px(3.)).border_b_1().border_color(LINE).child(div().flex_none().w(px(14.))).child(who).child(mid)
@@ -394,7 +395,7 @@ impl Prices {
         let sorts = open.then(|| {
             let col = |by: Sort, name: &'static str| {
                 let sign = (self.sort.0 == by).then(|| icon(if self.sort.1 { '\u{f0d8}' } else { '\u{f0d7}' }, XS));
-                div().id(name).flex().items_center().gap(px(4.)).cursor_pointer().hover(|s| s.text_color(ACCENT)).child(name).children(sign).tooltip(tip(format!("Sort by {}; click again to turn it round", name.to_lowercase())))
+                div().placed(name).flex().items_center().gap(px(4.)).cursor_pointer().hover(|s| s.text_color(ACCENT)).child(name).children(sign).tooltip(tip(format!("Sort by {}; click again to turn it round", name.to_lowercase())))
                     .on_click(cx.listener(move |this, _, _, cx| { this.sort = (by, this.sort.0 == by && !this.sort.1); review::sort(&mut this.lists.soon, this.sort.0, this.sort.1); cx.notify() }))
             };
             columns(22.).num(XS).text_color(DIM).child(name_col().child(col(Sort::Name, "Item"))).child(step_col().flex().justify_center().child(col(Sort::Step, "Step"))).child(price_col().child(col(Sort::Price, "Price")))
@@ -404,7 +405,7 @@ impl Prices {
             let (m, one) = (&l.m, answers([l]));
             let id = |what: &str| SharedString::from(format!("soon-{what}-{}", m.key));
             columns(28.).child(name_col().child(self.named(id("name"), &m.name, &l.item, cx))).child(self.full(id("steps"), l, cx)).child(self.old_new(m.was, m.live, m.to > m.from, cx)).child(week_cell(id("week"), &l.trust.week))
-                .child(end_col().child(div().id(id("when")).num(XS).text_color(WARN).child(in_text(l.at, self.now)).tooltip(tip(format!("Moves {} if poe.ninja's price stays past the step's line{}", until_text(l.at), if m.doubt { " (3 days: few listings or a 10x rise)" } else { "" })))))
+                .child(end_col().child(div().placed(id("when")).num(XS).text_color(WARN).child(in_text(l.at, self.now)).tooltip(tip(format!("Moves {} if poe.ninja's price stays past the step's line{}", until_text(l.at), if m.doubt { " (3 days: few listings or a 10x rise)" } else { "" })))))
                 .child(last_col().child(icon_button(id("apply"), '\u{f00c}', format!("Move {} to {} now", m.name, step_name(m.to))).text_color(ACCENT).on_click(cx.listener(move |this, _, _, cx| this.answer(one.clone(), Answer::Apply, true, cx)))))
         }).collect::<Vec<_>>());
         Some(div().flex().flex_col().flex_none().child(head).children(sorts).children(lines.into_iter().flatten()).into_any_element())
@@ -426,7 +427,7 @@ impl Prices {
                 let steps = step_col().flex().items_center().gap(px(4.)).child(self.tag(cat, m.f, cx)).map(|d| if m.w == Who::Kept { d.child(div().flex_1().num(XS).text_color(DIM).child("stayed")) } else { d.child(arrow()).child(self.tag(cat, m.t, cx)) });
                 let who = match m.w { Who::Auto => "by itself", Who::You => "you applied", Who::Kept => "you kept it" };
                 columns(28.).when(m.w == Who::Kept, |d| d.opacity(0.8)).child(name_col().child(self.named(id("name"), &m.n, &r.item, cx))).child(steps).child(self.old_new(m.a, m.b, m.t > m.f, cx)).child(week_cell(id("week"), &r.week))
-                    .child(end_col().child(div().id(id("who")).num(XS).text_color(if m.w == Who::Auto { DIM } else { ACCENT }).child(who).tooltip(tip(time_text(m.at))))).child(last_col()).into_any_element()
+                    .child(end_col().child(div().placed(id("who")).num(XS).text_color(if m.w == Who::Auto { DIM } else { ACCENT }).child(who).tooltip(tip(time_text(m.at))))).child(last_col()).into_any_element()
             }).collect(),
         });
         div().flex().flex_col().flex_none().child(head).children(body.into_iter().flatten()).into_any_element()
@@ -439,10 +440,10 @@ fn hint_(t: impl Into<SharedString>) -> Div { div().min_w_0().truncate().num(XS)
 fn badge(n: usize, ink: Rgba) -> Div { div().flex_none().px(px(7.)).rounded(px(9.)).bg(if ink == WARN { WARN } else { GOLD }).text_color(PANEL_SOLID).num(XS).child(n.to_string()) }
 /// A list's header: a click folds it.
 fn band(id: SharedString, open: bool, ink: Rgba) -> Stateful<Div> {
-    div().id(id).flex().flex_none().items_center().gap(px(10.)).px(px(12.)).py(px(6.)).bg(PANEL_2).border_t_1().border_b_1().border_color(LINE_STRONG).label(px(16.)).text_color(ink).cursor_pointer().reach().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, XS))
+    div().placed(id).flex().flex_none().items_center().gap(px(10.)).px(px(12.)).py(px(6.)).bg(PANEL_2).border_t_1().border_b_1().border_color(LINE_STRONG).label(px(16.)).text_color(ink).cursor_pointer().reach().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, XS))
 }
-fn fold_button(id: &'static str) -> Stateful<Div> { div().id(id).flex_none().px(px(12.)).py(px(1.)).border_1().border_color(FRAME_HI).rounded(px(2.)).label(px(13.)).text_color(GOLD_HI).cursor_pointer().hover(|s| s.border_color(ACCENT).text_color(ACCENT)) }
-fn link(id: &'static str) -> Stateful<Div> { div().id(id).flex_none().num(XS).text_color(ACCENT).cursor_pointer().hover(|s| s.underline()) }
+fn fold_button(id: &'static str) -> Stateful<Div> { div().placed(id).flex_none().px(px(12.)).py(px(1.)).border_1().border_color(FRAME_HI).rounded(px(2.)).label(px(13.)).text_color(GOLD_HI).cursor_pointer().hover(|s| s.border_color(ACCENT).text_color(ACCENT)) }
+fn link(id: &'static str) -> Stateful<Div> { div().placed(id).flex_none().num(XS).text_color(ACCENT).cursor_pointer().hover(|s| s.underline()) }
 fn columns(tall: f32) -> Div { div().flex().flex_none().items_center().gap(px(8.)).min_h(px(tall)).px(px(12.)).border_b_1().border_color(LINE) }
 fn name_col() -> Div { div().flex().w(px(300.)).min_w_0() }
 fn step_col() -> Div { div().flex_none().w(px(150.)) }
@@ -451,7 +452,7 @@ fn week_col() -> Div { div().flex_1().min_w(px(48.)) }
 fn end_col() -> Div { div().flex().flex_none().w(px(76.)).justify_end() }
 fn last_col() -> Div { div().flex().flex_none().w(px(24.)).justify_center() }
 fn week_cell(id: SharedString, week: &[f64]) -> Div {
-    week_col().when(week.len() > 1, |d| d.child(div().id(id).w_full().h(px(16.)).child(spark(week, if week[week.len() - 1] >= week[0] { UP } else { DOWN })).tooltip(tip("poe.ninja, last 7 days"))))
+    week_col().when(week.len() > 1, |d| d.child(div().placed(id).w_full().h(px(16.)).child(spark(week, if week[week.len() - 1] >= week[0] { UP } else { DOWN })).tooltip(tip("poe.ninja, last 7 days"))))
 }
 /// The labels as they drop, for a move's hover.
 struct Labels([(u8, Option<Patch>); 2], SharedString);
@@ -472,7 +473,7 @@ impl Render for Prices {
             .when(self.saved, |d| d.child(hint_("Saved"))).child(div().flex_1()).child(hint_(from));
         let modes = div().flex().flex_none().gap(px(6.)).px(px(12.)).py(px(8.)).border_b_1().border_color(LINE).children(MODES.iter().enumerate().map(|(i, (id, name, hint, title))| {
             let lit = i == mode;
-            div().id(*id).flex().flex_1().min_w_0().flex_col().gap(px(2.)).px(px(8.)).py(px(5.)).border_1().rounded(px(2.)).cursor_pointer().border_color(if lit { ACCENT } else { LINE_STRONG }).bg(if lit { ACCENT_SOFT } else { CHIP_GROUND }).hover(|s| s.border_color(FRAME_HI))
+            div().placed(*id).flex().flex_1().min_w_0().flex_col().gap(px(2.)).px(px(8.)).py(px(5.)).border_1().rounded(px(2.)).cursor_pointer().border_color(if lit { ACCENT } else { LINE_STRONG }).bg(if lit { ACCENT_SOFT } else { CHIP_GROUND }).hover(|s| s.border_color(FRAME_HI))
                 .child(div().label(px(14.)).text_color(if lit { GOLD_HI } else { GOLD }).child(*name)).child(div().num(XS).text_color(DIM).child(*hint)).tooltip(tip(*title)).on_click(cx.listener(move |this, _, _, cx| this.set_mode(i, cx)))
         }));
         let note = |t: &'static str| div().flex_none().px(px(12.)).py(px(8.)).num(SM).text_color(DIM).child(t);
@@ -488,8 +489,8 @@ impl Render for Prices {
         lists.extend(self.soon(cx));
         let empty = self.days.is_empty().then(|| note("No moves logged yet. From now on, each item that moves to another step by its price, and each one you keep, is listed here by day."));
         let days: Vec<AnyElement> = self.days.iter().map(|(d, n)| self.day(d, *n, cx)).collect();
-        div().id("prices").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).size_full().flex().flex_col().num(MD).child(head).child(modes).children(bar).children(chips)
-            .child(div().id("price-lists").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().children(none).children(lists)
+        div().placed("prices").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).size_full().flex().flex_col().num(MD).child(head).child(modes).children(bar).children(chips)
+            .child(div().placed("price-lists").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().children(none).children(lists)
                 .child(div().flex_none().px(px(12.)).pt(px(10.)).pb(px(4.)).label(px(15.)).text_color(GOLD).child("Recent moves")).children(empty).children(days))
     }
 }

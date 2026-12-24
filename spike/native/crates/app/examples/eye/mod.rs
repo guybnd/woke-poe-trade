@@ -12,7 +12,7 @@ use windows::Win32::System::Performance::*;
 use windows::core::Interface;
 
 /// Every third row is enough to tell pictures apart.
-const ROWS: usize = 3;
+pub const ROWS: usize = 3;
 
 pub struct Eye { x: i32, w: i32, h: i32, dup: Option<Dup>, latest: Vec<u8> }
 struct Dup { ctx: ID3D11DeviceContext, out: IDXGIOutputDuplication, staging: ID3D11Texture2D }

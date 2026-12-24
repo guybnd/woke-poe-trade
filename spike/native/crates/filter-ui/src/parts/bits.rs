@@ -1,4 +1,5 @@
 //! Small things: colours, switches, icon buttons, hints, measured text.
+use woke_ui::places::Placed as _;
 use super::On;
 use super::reach::ByKey;
 use gpui::{AnyElement, App, Bounds, Div, ElementId, Font, FontWeight, Pixels, Point, Rgba, SharedString, Stateful, TextRun, Window, canvas, div, font, point, prelude::*, px};
@@ -46,34 +47,34 @@ pub fn keys(all: &str) -> Div {
 }
 /// The round "i" with its words on hover.
 pub fn info(id: impl Into<ElementId>, text: &str) -> Stateful<Div> {
-    div().id(id).flex_none().size(px(14.)).rounded_full().border_1().border_color(LINE_STRONG).flex().items_center().justify_center()
+    div().placed(id).flex_none().size(px(14.)).rounded_full().border_1().border_color(LINE_STRONG).flex().items_center().justify_center()
         .num(px(10.)).text_color(DIM).child("i").tooltip(tip(words(text)))
 }
 /// A bare icon to click (w-icon-btn).
 pub fn icon_button(id: impl Into<ElementId>, sign: char, title: impl Into<SharedString>) -> Stateful<Div> {
     let title: SharedString = title.into();
-    div().id(id).flex_none().size(px(20.)).flex().items_center().justify_center().rounded(px(2.)).text_color(DIM).cursor_pointer().reach()
+    div().placed(id).flex_none().size(px(20.)).flex().items_center().justify_center().rounded(px(2.)).text_color(DIM).cursor_pointer().reach()
         .hover(|s| s.text_color(FG).bg(PANEL_2)).tooltip(tip(title)).child(icon(sign, XS))
 }
 /// A small flat button (WButton ghost, sm).
 pub fn ghost(id: impl Into<ElementId>) -> Stateful<Div> {
-    div().id(id).flex().flex_none().items_center().gap(px(5.)).h(woke_ui::look::tall(22.)).px(px(7.)).rounded(px(2.)).border_1().border_color(NONE)
+    div().placed(id).flex().flex_none().items_center().gap(px(5.)).h(woke_ui::look::tall(22.)).px(px(7.)).rounded(px(2.)).border_1().border_color(NONE)
         .label(SM).text_color(GOLD).cursor_pointer().reach().hover(|s| s.border_color(FRAME).text_color(GOLD_HI))
 }
 /// The square switch of the step popover, 22 by 12.
 pub fn switch(id: impl Into<ElementId>, is_on: bool) -> Stateful<Div> {
-    div().id(id).relative().flex_none().w(px(22.)).h(px(12.)).rounded(px(2.)).border_1().bg(c(0)).cursor_pointer()
+    div().placed(id).relative().flex_none().w(px(22.)).h(px(12.)).rounded(px(2.)).border_1().bg(c(0)).cursor_pointer()
         .border_color(if is_on { ACCENT } else { LINE })
         .child(div().absolute().top(px(1.)).left(px(if is_on { 11. } else { 1. })).size(px(8.)).bg(if is_on { GOLD_HI } else { c(0x555555) }))
 }
 /// A switch and its words.
 pub fn toggle(id: impl Into<ElementId>, is_on: bool, words: impl Into<SharedString>, set: On<bool>) -> Stateful<Div> {
-    div().id(id).flex().flex_none().items_center().gap(px(6.)).label(MD).text_color(if is_on { FG } else { DIM }).cursor_pointer().reach()
+    div().placed(id).flex().flex_none().items_center().gap(px(6.)).label(MD).text_color(if is_on { FG } else { DIM }).cursor_pointer().reach()
         .on_click(move |_, w, cx| set(!is_on, w, cx)).child(switch("switch", is_on)).child(words.into())
 }
 /// A chip that holds a control (StepPopover's .chip).
 pub fn control(id: impl Into<ElementId>) -> Stateful<Div> {
-    div().id(id).flex().flex_none().items_center().gap(px(5.)).px(px(7.)).py(px(2.)).border_1().border_color(LINE).bg(c(0x0f0c09)).rounded(px(2.)).num(XS).text_color(FG)
+    div().placed(id).flex().flex_none().items_center().gap(px(5.)).px(px(7.)).py(px(2.)).border_1().border_color(LINE).bg(c(0x0f0c09)).rounded(px(2.)).num(XS).text_color(FG)
 }
 /// A line that says a list is empty (WEmpty).
 pub fn empty(text: impl Into<SharedString>) -> Div {

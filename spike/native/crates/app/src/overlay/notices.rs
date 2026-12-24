@@ -15,6 +15,8 @@ pub struct Update { pub version: String, pub when: &'static str }
 #[derive(Default)]
 pub(super) struct Notices {
     pub update: Option<Update>,
+    /// The line over a price check, of an update that waits or that you fetch yourself.
+    pub there_is: Option<(gpui::SharedString, gpui::SharedString)>,
     hidden_update: Option<String>,
     config_hidden: bool,
     crash: Option<Crash>,

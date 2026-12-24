@@ -666,6 +666,10 @@ fn where_you_are_at_the_start(cx: &mut gpui::TestAppContext) {
         let tail = [line("MapWorldsStrand"), name("Strand"), line("MapWorldsTower"), name("Tower"), "2026/12/24 10:00:09 3 abc [INFO Client 1] @From Someone: hi".into()];
         play.update(cx, |p, cx| p.read_back(&tail, cx));
         play.read_with(cx, |p, _| { let z = &p.core().world.zone; assert_eq!((z.area.as_str(), z.name.as_str(), z.live), ("MapWorldsTower", "Tower", false), "{g:?}") });
+        // Lines of that read which only now come live, too: still the same visit.
+        let here = super::zone::Here::of(&play.read_with(cx, |p, _| p.core().world.zone.clone()));
+        play.update(cx, |p, cx| p.log(&tail[2..4], cx));
+        play.read_with(cx, |p, _| { let z = &p.core().world.zone; assert_eq!((z.area.as_str(), z.name.as_str()), ("MapWorldsTower", "Tower"), "{g:?}"); assert!(!here.ended(z), "{g:?}") });
         // A log with no area in it says nothing.
         play.update(cx, |p, cx| p.read_back(&tail[4..], cx));
         play.read_with(cx, |p, _| assert_eq!(p.core().world.zone.area, "MapWorldsTower"));

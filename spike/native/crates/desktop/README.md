@@ -34,6 +34,16 @@ Closing a quick check waits for the same answer. Between the keys and the tool,
 today's app looks every 120 ms; here Windows says when another program comes to
 the front, so nothing polls.
 
+## What "Log keys" may name (`typing`)
+
+What a player types is never readable in the log, on the screen or in a file: a
+key that types is "a key down" and "a key up". It's named with Ctrl or Alt held,
+and as one of the player's own hotkeys, exactly. AltGr (Ctrl + Alt, or the right
+Alt) is typing too, and so are Alt and the number pad. If a modifier was missed,
+nothing that types is named. Connected in `app/src/platform.rs` (`key_for_log`),
+where the line is made. Notes the app shows may quote a chat line, so the log
+only says that there was one.
+
 ## To try on Windows: Settings as a whole
 
 Set `WOKE_TEST_HOME` too, to a made-up user's folder with `Documents` and

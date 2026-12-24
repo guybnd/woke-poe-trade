@@ -67,7 +67,7 @@ impl Reports {
         let errors: Vec<String> = self.noted.lock().unwrap_or_else(|e| e.into_inner()).errors.iter().filter(|e| at - e.0 < TEN_MINUTES).map(|e| e.1.clone()).collect();
         json!({
             "id": format!("{}-{kind}", iso(at).replace([':', '.'], "-")), "at": at, "kind": kind, "title": title, "detail": detail, "version": self.version,
-            "electron": "native", "os": self.desk.system(), "log": self.log.last(60), "rendererErrors": errors, "session": self.session, "seen": kind == "manual",
+            "electron": "native", "os": self.desk.system(), "log": self.log.to_send(60), "rendererErrors": errors, "session": self.session, "seen": kind == "manual",
             "game": if (self.poe2)() { "poe2" } else { "poe1" }
         })
     }
@@ -152,7 +152,7 @@ impl Reports {
                 let text = |k: &str| args[k].as_str().unwrap_or("").to_string();
                 let issue = build(&Draft {
                     kind: if args["kind"] == "idea" { "idea" } else { "bug" }, title: text("title"), text: text("text"), info,
-                    log: if args["includeLog"] == true { self.log.last(200) } else { String::new() }, ..Default::default()
+                    log: if args["includeLog"] == true { self.log.to_send(200) } else { String::new() }, ..Default::default()
                 }, &self.hide(words(&args["names"])), LIMIT);
                 if args["open"] == true { self.show(&issue).map(|_| issue.json()) } else { Ok(issue.json()) }
             }

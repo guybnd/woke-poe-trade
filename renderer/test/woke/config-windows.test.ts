@@ -175,6 +175,23 @@ describe('what has to run when a config comes in', () => {
     expect(config.safetyNet.minChaos).toBe(20)
   })
 
+  it.each(['poe1', 'poe2'] as const)('League mechanics (%s): saved without its list of hidden ones, it still shows one, and again after a save', async (game) => {
+    const { activeGame } = await import('@/web/woke/game')
+    const { default: comp } = await import('@/web/woke/mechanics/WidgetMechanics.vue')
+    const was = activeGame.value
+    activeGame.value = game
+    try {
+      const config = placed('woke-mechanics', w => ({ ...w, wmFlags: ['invisible-on-blur'], expanded: true }))
+      const w = mount(comp, { config })
+      expect(w.dockMech.value.label).toBeTruthy()
+      expect(config.hidden).toEqual([])
+      takeIn(c => { delete c.widgets[0].hidden; c.widgets[0].tab = 'gone' })
+      await nextTick()
+      expect(w.dockMech.value.label).toBeTruthy()
+      expect(w.visible.value).toBeInstanceOf(Array)
+    } finally { activeGame.value = was }
+  })
+
   it("Setup (both games): the log shown follows another window's pick, and nothing is saved back", async () => {
     const { default: comp } = await import('@/web/woke/setup/SetupWizard.vue')
     const w = mount(comp, {})

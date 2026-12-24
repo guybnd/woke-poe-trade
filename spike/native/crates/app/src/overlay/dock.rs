@@ -1,16 +1,18 @@
 //! What the dock needs of the overlay: prices and pictures for its find box,
 //! and what it asks of the page.
 use super::Overlay;
+use crate::typed::Up;
 use gpui::*;
 use serde_json::{Value, json};
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use woke_core::Namespace;
-use woke_dock::{ItemLook, Items};
+use woke_dock::{DockEvent, ItemLook, Items, ReadsItem};
 use woke_net::prices::search::Group;
 use woke_panel::by_name::name_tip;
 use woke_ui::theme::*;
 
+const SEARCH: &str = "woke-search";
 /// How long "Next time" stays under the window's title.
 const NEXT_TIME: Duration = Duration::from_secs(3);
 
@@ -28,8 +30,55 @@ impl Overlay {
             }) as Items
         });
         let book = self.market.as_ref().map(|(m, _)| m.prices.book());
-        self.dock.update(cx, |d, cx| d.prices(book, items, cx));
+        let reads = self.books.as_ref().map(|b| {
+            let data = b.kit.data.clone();
+            Rc::new(move |text: &str| woke_pob::pasted::item_text(&data, text)) as ReadsItem
+        });
+        self.dock.update(cx, |d, cx| { d.reads(reads); d.prices(book, items, cx) });
     }
+    /// What the page has up that a letter or a paste here would replace.
+    fn page_up(&self) -> Up {
+        let s = self.settings.borrow();
+        let mut open = s.widgets().iter().filter(|w| w["wmWants"] == "show" && (w["wmType"] == "settings" || w["wmZorder"] == "exclusive"));
+        open.next().map_or(Up::Free, |w| if w["wmType"] == SEARCH { Up::Search } else { Up::Other })
+    }
+    pub(super) fn see_typed(&mut self) { let up = self.page_up(); self.typed.see(up) }
+    /// A key that nothing under the keyboard used: a letter or digit opens search
+    /// with it, Ctrl + V price checks the clipboard's item. In a box, or another
+    /// tool's window, they are that one's.
+    pub(super) fn typed_beside(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let (k, m) = (&e.keystroke, e.keystroke.modifiers);
+        if e.is_held || !self.active || self.hidden || m.alt || m.platform || window.context_stack().iter().any(|c| c.contains("Field")) { return false }
+        if m.control {
+            // A price check would shut Settings, which a stray paste there doesn't mean.
+            if k.key != "v" || m.shift || self.settings_up() { return false }
+            let Some(item) = self.dock.read(cx).item_copied(cx) else { return false };
+            self.dock.update(cx, |d, cx| d.close_popup(cx));
+            self.docked(&DockEvent::Paste(item), window, cx);
+            return true
+        }
+        // A stray flask key would lose a check, a menu or the filter's card.
+        if !self.dock_up() || self.dock.read(cx).has_popup() { return false }
+        {
+            let s = self.settings.borrow();
+            if !s.widget_on(SEARCH) || !s.widgets().iter().any(|w| w["wmType"] == SEARCH) { return false }
+        }
+        let Some(text) = self.typed.key(k.key_char.as_deref().unwrap_or_default(), self.page_up(), Instant::now()).map(str::to_owned) else { return false };
+        self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "rail", "do": "search-typed", "arg": text }), true, cx));
+        true
+    }
+    /// Ctrl + Z for the newest note with an Undo, and the keys of the icon row's own menu and pins.
+    pub(super) fn play_key(&mut self, e: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) -> bool {
+        // A box being typed in keeps its keys.
+        if window.context_stack().iter().any(|c| c.contains("Field")) { return false }
+        let m = e.keystroke.modifiers;
+        // With Shift it is a redo.
+        if e.keystroke.key == "z" && m.control && !m.shift && !m.alt {
+            return self.press_undo(cx) || self.active && !self.hidden && (self.play.icons.update(cx, |p, cx| p.undo_note(cx)) || self.dock.update(cx, |d, cx| d.undo_note(cx)))
+        }
+        self.active && !self.hidden && self.play.icons.update(cx, |p, cx| p.key(e, cx))
+    }
+    fn settings_up(&self) -> bool { self.settings.borrow().widgets().iter().any(|w| w["wmType"] == "settings" && w["wmWants"] == "show") }
     pub(super) fn search_for(&mut self, text: &str, cx: &mut Context<Self>) {
         self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "rail", "do": "search", "arg": text }), true, cx));
     }

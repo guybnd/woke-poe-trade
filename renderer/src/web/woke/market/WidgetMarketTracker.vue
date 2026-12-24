@@ -205,6 +205,7 @@ import { GOTO_TARGETS } from '../tab-bar/goto-targets'
 import type { DockMenuAction } from '../dock/dock'
 import { openSettingsPage } from '../dock/dock'
 import { useZone } from '../shared/zone'
+import { fillTool } from '../shared/fill-defaults'
 
 // The Map tab, loaded when it is first opened: kept out of startup.
 const MarketMap = defineAsyncComponent(() => import('./MarketMap.vue'))
@@ -215,17 +216,16 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Market'
-  props.config.anchor = popupAnchor()
-  props.config.view = 'prices'
-  props.config.period = '24h'
-  props.config.minChaos = 5
-  props.config.typeFilter = ''
-  props.config.watchlist = []
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Market'
+  w.anchor = popupAnchor()
+  w.view = 'prices'
+  w.period = '24h'
+  w.minChaos = 5
+  w.typeFilter = ''
+  w.watchlist = []
+})) wm.show(props.config.wmId)
 
 // This game's watchlist and filters (PoE 2 keeps its own: marketState).
 marketState(props.config, true)

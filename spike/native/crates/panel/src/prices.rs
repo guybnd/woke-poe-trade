@@ -1,5 +1,6 @@
 //! poe.ninja and the bulk exchange in the window: which of them answers a check
 //! instead of a trade search, and where their parts sit.
+use woke_ui::places::Placed as _;
 use super::bulk_table::{Ask, BulkEvent, BulkTable};
 use super::ninja::{About, Kept, NinjaEvent, NinjaMark, NinjaVerdict, stack_value};
 use super::saved_day::SavedPrices;
@@ -31,9 +32,9 @@ pub struct Sources {
 
 pub(crate) struct Parts {
     pub about: About,
-    mark: Entity<NinjaMark>,
+    pub(crate) mark: Entity<NinjaMark>,
     rate: Entity<RateChip>,
-    verdict: Entity<NinjaVerdict>,
+    pub(crate) verdict: Entity<NinjaVerdict>,
     bulk: Option<(Entity<BulkTable>, Subscription)>,
     /// The bulk table shows a map's exchange entry, not the item's own.
     exchange: bool,
@@ -73,7 +74,7 @@ impl Panel {
         let (unit, poe2) = (self.kit.unit(), self.data.is_poe2());
         let about = About {
             item: self.item.clone(), data: self.data.clone(), market: market.clone(), league: self.preset().filters.trade.league.clone(),
-            unit, league_start: sources.league_start, chances: sources.chances,
+            unit, league_start: sources.league_start, chances: sources.chances, own: Default::default(),
         };
         let need = self.stack_wanted();
         let tagged = self.has_tag();
@@ -82,7 +83,11 @@ impl Panel {
         let rate = cx.new(|_| RateChip::new(market, poe2, unit));
         let verdict = cx.new(|_| NinjaVerdict::new(about.clone(), Some(sources.unid), need, tagged));
         let events = [
-            cx.subscribe(&verdict, |this: &mut Panel, _, e: &NinjaEvent, cx| match e { NinjaEvent::Search => this.search(false, false, cx), NinjaEvent::Check(_) => {} }),
+            cx.subscribe(&verdict, |this: &mut Panel, _, e: &NinjaEvent, cx| match e { 
+                NinjaEvent::Search => this.search(false, false, cx),
+                NinjaEvent::UnitMenu(at) => if let Some(p) = &mut this.parts { p.unit_menu = Some(*at); cx.notify() },
+                NinjaEvent::Check(_) | NinjaEvent::ItemMenu { .. } => {}
+            }),
             cx.subscribe(&rate, |this: &mut Panel, _, e: &RateEvent, cx| match e {
                 RateEvent::UnitMenu(at) => if let Some(p) = &mut this.parts { p.unit_menu = Some(*at); cx.notify() },
             }),
@@ -162,13 +167,14 @@ impl Panel {
     }
 
     /// A new check: searches by itself, or shows poe.ninja's price and waits for a click.
-    pub fn begin(&mut self, cx: &mut Context<Self>) {
+    pub fn begin(&mut self, cx: &mut Context<Self>) { self.begin_for(false, cx) }
+    /// `wanted`: asked for inside the overlay (a tool's list, a paste), where listings are wanted.
+    pub fn begin_for(&mut self, wanted: bool, cx: &mut Context<Self>) {
         // `WOKE_NO_SEARCH`: a measurement asks the trade site nothing.
-        if self.searches_itself() && std::env::var_os("WOKE_NO_SEARCH").is_none() {
+        if self.searches_itself(wanted) && std::env::var_os("WOKE_NO_SEARCH").is_none() {
             // Prices on their way might make the search unneeded.
-            let bulk = self.presets.active == "filters.preset_bulk";
             let loading = self.market.as_ref().is_some_and(|m| m.prices.is_loading() && m.prices.book().is_empty());
-            if loading && hold_search(self.kit.player().ninja_first, false, bulk, is_priced_as_is(&self.item, self.data.is_poe2()), Some(1.)) && let Some(p) = &mut self.parts {
+            if loading && hold_search(self.kit.player().ninja_first, wanted, self.by_exchange(), is_priced_as_is(&self.item, self.data.is_poe2()), Some(1.)) && let Some(p) = &mut self.parts {
                 p.waiting = true;
                 return;
             }
@@ -292,6 +298,10 @@ impl Panel {
     }
     #[cfg(test)]
     pub(crate) fn chart_view<'a>(&self, cx: &'a gpui::App) -> Option<&'a super::chart::Chart> { Some(self.parts.as_ref()?.mark.read(cx).chart().read(cx)) }
+    /// A chat line never went out, so nothing here says it did.
+    pub fn line_lost(&self, text: &str, cx: &mut Context<Self>) {
+        if let Some(bulk) = self.bulk_table() { bulk.update(cx, |b, cx| b.line_lost(text, cx)) }
+    }
     pub(crate) fn bulk_table(&self) -> Option<gpui::Entity<BulkTable>> { Some(self.parts.as_ref()?.bulk.as_ref()?.0.clone()) }
     pub(crate) fn bulk(&self) -> Option<AnyElement> {
         Some(self.parts.as_ref()?.bulk.as_ref()?.0.clone().into_any_element())
@@ -315,7 +325,7 @@ impl Panel {
         let poe2 = self.data.is_poe2();
         let switch = super::item_menu::unit_switch(p.about.unit, poe2, Panel::pick_unit, cx);
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
-            div().id("unit-menu").occlude().min_w(px(200.)).p(px(4.)).flex().flex_col()
+            div().placed("unit-menu").occlude().min_w(px(200.)).p(px(4.)).flex().flex_col()
                 .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
                 .body(MD).text_color(FG)
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.shut_unit_menu(cx); }))

@@ -23,9 +23,11 @@ export function inside (folder, p) {
   const away = path.relative(low(real(folder)), low(real(p)))
   return away === '' || (!away.startsWith('..') && !path.isAbsolute(away))
 }
+/** The names straight in a folder that are looked at, where it holds other programs' too. */
+function some ({ dir, only }) { try { return fs.readdirSync(dir).filter(n => only.test(n)) } catch { return [] } }
 /** Why this can't be the folder for tests, or null. Neither in a real one nor around it. */
 export function badFolder (out, folders) {
-  for (const [name, folder] of Object.entries(folders)) {
+  for (const [name, folder] of Object.entries(folders).flatMap(([n, f]) => (typeof f === 'string' ? [[n, f]] : some(f).map(c => [n, path.join(f.dir, c)])))) {
     if (inside(folder, out) || inside(out, folder)) return `${out} is ${name} (${folder}), or beside it in one folder. Tests never use that.`
   }
   return null
@@ -82,7 +84,10 @@ export function mayStart ({ run, args, env, home, made }) {
 /** The line the app stops with rather than use a real folder in a test (crates/home), which ends it with 78. */
 export const STOPS = "Stopped: a test would have used the real user's folders"
 
-/** Names, sizes and times of change of all there is in these folders. Never what is in a file. */
+/**
+ * Names, sizes and times of change of all there is in these folders. Never what is in a file.
+ * A folder is a path, or `{ dir, only }` for the names straight in it that fit `only`.
+ */
 export function look (folders) {
   const seen = new Map()
   const walk = (dir, name) => {
@@ -93,7 +98,15 @@ export function look (folders) {
       if (f.isDirectory()) { seen.set(n, 'folder'); walk(p, n) } else { try { const s = fs.lstatSync(p); seen.set(n, `${s.size} bytes, ${s.mtimeMs}`) } catch { seen.set(n, 'gone while looking') } }
     }
   }
-  for (const [name, dir] of Object.entries(folders)) walk(dir, name)
+  // That it is there at all counts too: one that wasn't may come.
+  const whole = (dir, name) => {
+    let s
+    try { s = fs.lstatSync(dir) } catch { return }
+    if (!s.isDirectory() && !s.isSymbolicLink()) { seen.set(name, `${s.size} bytes, ${s.mtimeMs}`); return }
+    seen.set(name, 'folder')
+    walk(dir, name)
+  }
+  for (const [name, f] of Object.entries(folders)) if (typeof f === 'string') whole(f, name); else for (const n of some(f)) whole(path.join(f.dir, n), `${name}/${n}`)
   return seen
 }
 export function changed (before, after) {

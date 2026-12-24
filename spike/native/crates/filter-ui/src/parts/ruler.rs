@@ -1,5 +1,6 @@
 //! The step ruler (StepRuler.vue on LootRuler.vue): a stretch and a name for
 //! each step, gold handles on the prices between them, and what each does.
+use woke_ui::places::Placed as _;
 use super::bits::{NONE, Spot, css, measured, text_width};
 use super::drag::{Held, follow, held};
 use super::label::SIZE;
@@ -104,7 +105,7 @@ pub fn ruler(id: impl Into<SharedString>, filter: &Entity<Filter>, popups: &Enti
         };
         let key = SharedString::from(format!("{id}-step-{s}"));
         let open = popups.read(cx).is_open(&key);
-        let words = div().id("name").child(SharedString::from(if fits { name(s).to_string() } else { name(s)[..1].to_string() })).tooltip(tip(title)).when(off || (s == 0 && !faint_on), |d| d.line_through())
+        let words = div().placed("name").child(SharedString::from(if fits { name(s).to_string() } else { name(s)[..1].to_string() })).tooltip(tip(title)).when(off || (s == 0 && !faint_on), |d| d.line_through())
             .when(!ghost, |d| {
                 let (popups, filter, spot, o) = (popups.clone(), filter.clone(), spot.clone(), o.clone());
                 d.cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx| {
@@ -118,10 +119,10 @@ pub fn ruler(id: impl Into<SharedString>, filter: &Entity<Filter>, popups: &Enti
             } else { Some(eye_does(&r, s)) };
             let title = if ghost { format!("{} · click to turn on", ghost_title(s)) } else if off { format!("{}: off · click to turn on", name(s)) } else { format!("{}: on · click to turn off", name(s)) };
             let act = act.clone();
-            div().id("eye").flex().flex_none().items_center().justify_center().size(px(12.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).tooltip(tip(format!("{head}{title}")))
+            div().placed("eye").flex().flex_none().items_center().justify_center().size(px(12.)).cursor_pointer().hover(|s| s.text_color(GOLD_HI)).tooltip(tip(format!("{head}{title}")))
                 .child(icon(if off { '\u{f070}' } else { '\u{f06e}' }, px(9.))).when_some(what, |d, what| d.on_click(move |_, w, cx| { cx.stop_propagation(); act(what.clone(), w, cx) }))
         });
-        div().id(("tag", i)).absolute().top(px(2.)).left(px(left)).flex().items_center().gap(px(3.)).px(px(6.)).py(px(1.)).border_1().whitespace_nowrap().line_height(relative(1.2))
+        div().placed(("tag", i)).absolute().top(px(2.)).left(px(left)).flex().items_center().gap(px(3.)).px(px(6.)).py(px(1.)).border_1().whitespace_nowrap().line_height(relative(1.2))
             .text_color(look.text.as_ref().map_or(NORMAL, css)).bg(look.background.as_ref().map_or(c(0), css)).border_color(look.border.as_ref().and_then(|b| b.as_ref()).map_or(NONE, css))
             .when(off, |d| d.opacity(0.55)).when(open, |d| d.shadow(vec![shadow(0., 0., 0., 1., FG, false)]))
             .child(spot.mark()).child(words).children(eye)
@@ -148,7 +149,7 @@ pub fn ruler(id: impl Into<SharedString>, filter: &Entity<Filter>, popups: &Enti
         let (from, to) = if lit { (c(0xffe0a0), c(0xc08a3a)) } else { (c(0xe8c27a), c(0x9a6a2a)) };
         let keys = hold(SharedString::from(format!("{id}-keys-{i}")), window, cx);
         let step = { let (act, all) = (act.clone(), r.shown); on(move |d: f64, w: &mut Window, cx: &mut App| { let n = nudge(&all, i, v, d, unit); if n != v { act(Do::Start(i, n), w, cx) } }) };
-        div().id(("handle", i)).absolute().top(px(2.)).left(relative((at(i, j.x) / 100.) as f32)).ml(px(-5.)).w(px(10.)).h(px(14.)).bg(vertical(from, to)).border_1().border_color(c(0)).rounded(px(2.)).cursor_ew_resize().grip(&keys, step)
+        div().placed(("handle", i)).absolute().top(px(2.)).left(relative((at(i, j.x) / 100.) as f32)).ml(px(-5.)).w(px(10.)).h(px(14.)).bg(vertical(from, to)).border_1().border_color(c(0)).rounded(px(2.)).cursor_ew_resize().grip(&keys, step)
             .hover(|s| s.bg(vertical(c(0xffe0a0), c(0xc08a3a))).border_color(ACCENT))
             .tooltip(tip(format!("{head}{} from {}", name(step_at(i)), unit.text(held_now.value(i).unwrap_or(v)))))
             .on_mouse_down(MouseButton::Left, move |_: &MouseDownEvent, w, cx| { w.focus(&keys, cx); state.update(cx, |s, cx| { *s = Held(Some((i, v))); cx.notify() }); cx.stop_propagation() })
@@ -167,7 +168,7 @@ pub fn ruler(id: impl Into<SharedString>, filter: &Entity<Filter>, popups: &Enti
         div().absolute().top_0().left(px(left)).whitespace_nowrap().text_color(if off { DIM } else { GOLD_HI })
             .child(shown(format!("{id}-price-{i}"), unit.text(v), n, on(move |n: f64, w, cx| act(Do::Start(i, if unit.gold { n } else { unit.rates.from(n, label) }), w, cx)), window, cx))
     }).collect::<Vec<_>>();
-    div().id(id).flex().flex_col().flex_1().min_w(px(200.)).px(px(10.)).pb(px(2.)).child(
+    div().placed(id).flex().flex_col().flex_1().min_w(px(200.)).px(px(10.)).pb(px(2.)).child(
         div().relative().flex().flex_col().label(XS).child(sizer)
             .child(div().relative().h(px(22.)).children(tags))
             .child(div().relative().h(px(18.)).child(div().absolute().left_0().right_0().top(px(6.)).h(px(6.)).rounded(px(3.)).overflow_hidden().shadow(vec![shadow(0., 0., 0., 1., c(0), false)]).children(lane)).child(drag).children(handles))

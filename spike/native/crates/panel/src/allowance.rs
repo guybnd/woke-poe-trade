@@ -1,5 +1,6 @@
 //! The trade allowance: the bar under a check once half of it is used, its
 //! hover card with who used it, and the line under a "Retry after" error.
+use woke_ui::places::Placed as _;
 use super::frame::{Frame, Framed};
 use gpui::{AnyElement, Bounds, Context, Div, PathBuilder, Pixels, Rgba, SharedString, Stateful, Task, anchored, canvas, deferred, div, point, prelude::*, px, relative};
 use serde_json::{Value, json};
@@ -121,11 +122,11 @@ pub(crate) fn bar<T: Framed>(f: &mut Frame, cx: &mut Context<T>) -> Option<AnyEl
     let at = f.meter.at.clone();
     let card = f.meter.open.then(|| all.card(kind)).flatten().map(|c| {
         let b = f.meter.at.get();
-        let body = card(&c, all.sync.as_ref(), &client, f.is_poe2(), cx).id("allowance-card").occlude()
+        let body = card(&c, all.sync.as_ref(), &client, f.is_poe2(), cx).placed("allowance-card").occlude()
             .on_hover(cx.listener(|this, on: &bool, _, cx| { this.frame().meter.on_card = *on; hovered(this, cx) }));
         deferred(anchored().position(b.origin + point(px(10.), px(-6.))).anchor(gpui::Anchor::BottomLeft).snap_to_window_with_margin(px(8.)).child(body)).with_priority(9)
     });
-    Some(div().id("allowance").relative().flex_none().flex().items_center().gap(px(8.)).px(px(10.)).pt(px(2.)).pb(px(3.)).border_t_1().border_color(LINE).num(XS)
+    Some(div().placed("allowance").relative().flex_none().flex().items_center().gap(px(8.)).px(px(10.)).pt(px(2.)).pb(px(3.)).border_t_1().border_color(LINE).num(XS)
         .child(canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().top_0().left_0().size_full())
         .on_hover(cx.listener(|this, on: &bool, _, cx| { this.frame().meter.on_bar = *on; hovered(this, cx) }))
         .child(div().text_color(DIM).whitespace_nowrap().child("TRADE ALLOWANCE")).child(track(share, 4., tone(level)))
@@ -162,16 +163,24 @@ fn type_colour(t: &TypeRow) -> Rgba {
     }
 }
 
+fn small_button(id: SharedString, words: String) -> Stateful<Div> { button(id).h(look::tall(20.)).px(px(6.)).text_size(XS).whitespace_nowrap().child(words) }
 /// A small button that asks the app something.
 fn act<T: Framed>(id: impl Into<SharedString>, words: String, op: &'static str, args: Value, cx: &mut Context<T>) -> Stateful<Div> {
-    button(id.into()).h(look::tall(20.)).px(px(6.)).text_size(XS).whitespace_nowrap().child(words)
+    small_button(id.into(), words)
         .on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); refresh(this.frame(), Duration::ZERO, Some((op, args.clone())), cx) }))
 }
 fn pause<T: Framed>(id: &'static str, words: &str, minutes: u32, cx: &mut Context<T>) -> Stateful<Div> {
     act(id, words.into(), "poe2-stash-sync-pause", json!({ "minutes": minutes }), cx)
 }
+fn exclude<T: Framed>(this: &mut T, key: &str, cx: &mut Context<T>) {
+    let set = |key: &str, excluded: bool| Some(("poe2-sync-exclusions", json!({ "category": key, "excluded": excluded })));
+    refresh(this.frame(), Duration::ZERO, set(key, true), cx);
+    let (me, key) = (cx.weak_entity(), key.to_string());
+    this.told("Left out of the stash sync", Rc::new(move |cx| { let _ = me.update(cx, |this: &mut T, cx| refresh(this.frame(), Duration::ZERO, set(&key, false), cx)); }), cx);
+}
 fn leave_out<T: Framed>(id: String, words: String, key: &str, name: &str, cx: &mut Context<T>) -> Stateful<Div> {
-    act(id, words, "poe2-sync-exclusions", json!({ "category": key, "excluded": true }), cx)
+    let key = key.to_string();
+    small_button(id.into(), words).on_click(cx.listener(move |this, _, _, cx| { cx.stop_propagation(); exclude(this, &key, cx) }))
         .tooltip(tip(format!("Leave {name} out of the stash sync from its next read. Undo in Settings.")))
 }
 
@@ -191,15 +200,17 @@ fn card<T: Framed>(card: &Card, sync: Option<&Sync>, client: &Client, poe2: bool
     let in_tip = sync.is_some() && paused <= 0. && card.tips.iter().any(|t| t.sync);
     let num = woke_net::client::number_text;
     let types: Vec<_> = card.types.iter().map(|t| {
-        let end = if t.can_exclude { leave_out(format!("exclude-{}", t.key), "Exclude".into(), &t.key, &t.label.to_lowercase(), cx).into_any_element() } else {
-            div().text_size(XS).text_color(DIM).child(if t.tool == Tool::PriceCheck { "price check" } else if t.excluded { "left out" } else { "" }).into_any_element()
+        let end = if t.can_exclude { leave_out(format!("exclude-{}", t.key), "Exclude".into(), &t.key, &t.label.to_lowercase(), cx).into_any_element() } else if t.excluded && sync.is_some() {
+            act(format!("include-{}", t.key), "Undo".into(), "poe2-sync-exclusions", json!({ "category": t.key, "excluded": false }), cx).tooltip(tip("Left out of the stash sync. Undo reads it again.")).into_any_element()
+        } else {
+            div().text_size(XS).text_color(DIM).child(if t.tool == Tool::PriceCheck { "price check" } else { "" }).into_any_element()
         };
         div().flex().items_center().gap(px(6.)).child(div().w(px(104.)).flex_none().truncate().text_color(type_colour(t)).child(t.label.clone()))
             .child(track(t.n as f64 / most as f64, 5., fill(t.tool))).child(number(t.n)).child(div().w(px(60.)).flex_none().flex().justify_end().child(end))
     }).collect();
     let tips: Vec<_> = card.tips.iter().enumerate().map(|(i, t)| {
         let row = div().mt(px(2.)).flex().items_center().gap(px(6.))
-            .child(chip(WARN, if t.sync { '\u{f2f1}' } else { '\u{f071}' }, t.short.clone()).id(("allowance-tip", i)).tooltip(tip(t.line.clone())));
+            .child(chip(WARN, if t.sync { '\u{f2f1}' } else { '\u{f071}' }, t.short.clone()).placed(("allowance-tip", i)).tooltip(tip(t.line.clone())));
         if !t.sync || sync.is_none() { return row }
         row.child(div().flex_1())
             .children(t.exclude.as_ref().map(|(key, name)| leave_out("exclude-top".into(), format!("Exclude {name}"), key, name, cx)))
@@ -249,5 +260,6 @@ impl Frame {
 }
 #[cfg(test)]
 impl super::Panel {
+    pub(crate) fn leave_out_of_sync(&mut self, key: &str, cx: &mut Context<Self>) { exclude(self, key, cx) }
     pub(crate) fn ask_app(&mut self, op: &'static str, args: Value, cx: &mut Context<Self>) { refresh(&mut self.frame, Duration::ZERO, Some((op, args)), cx) }
 }

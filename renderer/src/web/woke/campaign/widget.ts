@@ -145,6 +145,22 @@ export function saveCharacter (w: CampaignProgress) {
   w.chars = Object.fromEntries(kept.slice(0, MAX_SAVED_CHARS))
 }
 
+// What a tracker placed for the first time starts with.
+export const newCampaignWidget = (wmId: number) => ({
+  wmId,
+  wmType: CAMPAIGN_TYPE,
+  wmTitle: 'Campaign',
+  wmWants: 'show',
+  wmZorder: null,
+  wmFlags: ['invisible-on-blur'],
+  anchor: { pos: 'tc', x: 50, y: 1 },
+  charName: '',
+  actNotes: {},
+  zoneNotes: [],
+  showBuild: true,
+  state: emptyState()
+}) as unknown as CampaignWidget
+
 export function emptyState (): CampaignState {
   return { zone: '', areaId: '', areaLevel: null, act: null, charName: '', className: '', level: null, updatedAt: 0, gemsGot: [], stepStarts: {} }
 }

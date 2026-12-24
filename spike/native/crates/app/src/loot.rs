@@ -9,9 +9,10 @@ use crate::paths;
 use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui::*;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use woke_core::{Game, GameData};
 use woke_filter_ui as ui;
@@ -55,40 +56,42 @@ fn day1() -> Vec<Price> {
     serde_json::from_str::<Table>(table).map(|t| t.items.into_iter().map(|(kind, name, variant, chaos)| Price { kind, name, variant, chaos, ..Price::default() }).collect()).unwrap_or_default()
 }
 
-/// Where filters are written: the app's own folder, and the game's once `IN_GAME`.
-pub fn disk(game: Game) -> Disk {
+/// Where filters are written: the game's folder or the one named in Settings, and
+/// the app's own when this isn't the app at play. In a test the game's folder is
+/// one in a made-up home (crates/home), or the app stops.
+pub fn disk(game: Game, named: Option<&str>) -> Disk {
     let (kept, own) = (paths::kept(), game_of(game));
-    if !IN_GAME { return Disk::new(&kept, own) }
+    if !in_game() { return Disk::new(&kept, own) }
     let two = if game == Game::Poe2 { woke_setup::Game::Poe2 } else { woke_setup::Game::Poe1 };
-    Disk::for_game(&kept, own, woke_setup::windows::places().documents.join("My Games").join(woke_setup::game::folder(two)))
+    let disk = Disk::for_game(&kept, own, woke_setup::windows::places().documents.join("My Games").join(woke_setup::game::folder(two)));
+    if named.is_some() { disk.in_folder(named) } else { disk }
 }
 pub fn editor(filter: Entity<Filter>, window: &mut Window, cx: &mut App) -> Entity<Editor> {
-    let reload = reload(&filter, cx);
-    cx.new(|cx| Editor::new(filter, reload, window, cx))
+    cx.new(|cx| Editor::new(filter, reload(), window, cx))
 }
 /// The Alt+F card, with the editor's own reload.
 pub fn card(filter: Entity<Filter>, cx: &mut App) -> Entity<ui::ItemCard> {
-    let reload = reload(&filter, cx);
-    cx.new(|cx| ui::ItemCard::new(filter, reload, cx))
+    cx.new(|cx| ui::ItemCard::new(filter, reload(), cx))
 }
-pub fn filter(public: PathBuf, game: Game, data: Option<Arc<GameData>>, cx: &mut App) -> Entity<Filter> {
+pub fn filter(public: PathBuf, disk: Disk, game: Game, data: Option<Arc<GameData>>, cx: &mut App) -> Entity<Filter> {
     ui::app_version(env!("CARGO_PKG_VERSION"));
-    Filter::open(public, disk(game), game_of(game), data, Default::default(), cx)
+    Filter::open(public, disk, game_of(game), data, Default::default(), cx)
 }
-/// Our filters lie in the app's own folder, where the game never looks: it has
-/// nothing to load, so its buttons stay hidden. True once they're in PoE's
-/// (`Disk::for_game`), and the game's config is read into `Filter::game_uses`.
-pub const IN_GAME: bool = false;
+/// Our filters lie in PoE's own folder, so the game can load them. Only for the app
+/// that plays over the game: `loot`, `draw`, `bench` and unit tests keep theirs in
+/// the app's own, where the game never looks, and show none of its buttons.
+static PLAYS: AtomicBool = AtomicBool::new(false);
+pub fn plays() { PLAYS.store(true, Ordering::Relaxed) }
+pub fn in_game() -> bool { PLAYS.load(Ordering::Relaxed) }
 pub fn reload_line(file: &str) -> String { format!("/itemfilter {}", file.strip_suffix(".filter").unwrap_or(file)) }
 /// Types it in the game's chat, once a click. What the file holds goes with it: one
 /// saved again is reloaded however soon that follows.
-fn reload(filter: &Entity<Filter>, cx: &App) -> Option<ui::Reload> {
-    let folder = filter.read(cx).disk().filters();
-    IN_GAME.then(|| Rc::new(move |file: &str, _: &mut App| {
+fn reload() -> Option<ui::Reload> {
+    in_game().then(|| Rc::new(move |file: &Path, _: &mut App| {
         use std::hash::{DefaultHasher, Hash, Hasher};
         let mut h = DefaultHasher::new();
-        std::fs::read(folder.join(file)).unwrap_or_default().hash(&mut h);
-        crate::platform::send_chat(&reload_line(file), Some(h.finish().to_string()));
+        std::fs::read(file).unwrap_or_default().hash(&mut h);
+        crate::platform::send_chat(&reload_line(&file.file_name().unwrap_or_default().to_string_lossy()), Some(h.finish().to_string()));
     }) as ui::Reload)
 }
 
@@ -126,7 +129,7 @@ pub fn run(args: &[String]) {
             window_bounds: Some(WindowBounds::centered(None, full, cx)), titlebar: (!time).then(Default::default), focus: !time, show: !time,
             kind: if time { WindowKind::PopUp } else { WindowKind::Normal }, ..Default::default()
         }, move |w, cx| cx.new(|cx| {
-            let filter = filter(paths::data(), game, books, cx);
+            let filter = filter(paths::data(), disk(game, None), game, books, cx);
             let editor = editor(filter, w, cx);
             let events = cx.subscribe(&editor, |_, _, e, cx| if matches!(e, EditorEvent::Close) { cx.quit() });
             Alone { editor, _events: events }
@@ -169,3 +172,23 @@ pub fn run(args: &[String]) {
     });
 }
 fn ms(d: Duration) -> f64 { d.as_secs_f64() * 1000. }
+
+#[cfg(test)]
+mod tests {
+    use super::{Game, disk, paths, reload};
+    /// Nothing but the app at play reaches the game's folder: not a test, and not `loot`, `draw` or `bench`.
+    #[test]
+    fn only_the_app_at_play_writes_into_the_game() {
+        for g in [Game::Poe1, Game::Poe2] {
+            for named in [None, Some(""), Some("C:\\Somewhere")] {
+                let d = disk(g, named);
+                assert!(!d.in_game() && d.filters().starts_with(paths::kept()), "{}", d.filters().display());
+            }
+        }
+        assert!(reload().is_none());
+        // `plays` is said once, right before the app itself runs.
+        let main = include_str!("main.rs");
+        assert_eq!(main.matches("loot::plays()").count(), 1);
+        assert!(main.contains("if woke_home::is_test() || !tries { loot::plays() }\n    overlay::run(&args);"));
+    }
+}

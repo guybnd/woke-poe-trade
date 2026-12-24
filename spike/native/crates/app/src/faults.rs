@@ -7,22 +7,22 @@ use std::process::Command;
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use woke_pages::log::Log;
+use woke_pages::log::{Goes, Log, entry};
 use woke_pages::reports::Reports;
 
 static LOG: OnceLock<Arc<Log>> = OnceLock::new();
-type Hears = Box<dyn Fn(String) + Send + Sync>;
+type Hears = Box<dyn Fn(String, Goes) + Send + Sync>;
 static HEARS: OnceLock<Hears> = OnceLock::new();
 
 /// The app's one log: its own lines and the pages'. Settings › Debug shows
 /// it, the last 60 lines go with a report, and `native-log.txt` keeps it.
-pub fn log() -> Arc<Log> { LOG.get_or_init(|| Arc::new(Log::new(Arc::new(|words| {
+pub fn log() -> Arc<Log> { LOG.get_or_init(|| Arc::new(Log::new(Arc::new(|line, goes| {
     // The starter has the last of it for a crash report.
-    if woke_install::guard::join().is_some() && let Ok(v) = serde_json::from_str::<serde_json::Value>(&words) { woke_install::guard::log(v["payload"]["message"].as_str().unwrap_or("").trim_end()) }
-    if let Some(h) = HEARS.get() { h(words) }
+    if goes <= Goes::ThisPc && woke_install::guard::join().is_some() { woke_install::guard::log(line.trim_end()) }
+    if let Some(h) = HEARS.get() { h(entry(line), goes) }
 })))).clone() }
 /// The open pages: each new line goes there too.
-pub fn heard_by(pages: impl Fn(String) + Send + Sync + 'static) { let _ = HEARS.set(Box::new(pages)); }
+pub fn heard_by(pages: impl Fn(String, Goes) + Send + Sync + 'static) { let _ = HEARS.set(Box::new(pages)); }
 pub fn note(line: &str) {
     // Something was put on the screen: the player is using it.
     if line.starts_with("shown ") { crate::updates::used() }
@@ -88,7 +88,7 @@ fn crashed(code: i32) -> bool { code as u32 >= 0xC000_0000 || code == 101 }
 /// that is done, and this process has nothing left to do. Only for the app as a
 /// player starts it: a test or a measurement runs without the second process.
 pub fn watch(args: &[String]) -> bool {
-    let plain = args.iter().enumerate().all(|(i, a)| a == "--setup" || a == "--after" || i > 0 && args[i - 1] == "--after");
+    let plain = args.iter().enumerate().all(|(i, a)| a == "--setup" || a.starts_with("--listen") || a == "--after" || i > 0 && args[i - 1] == "--after");
     let Ok(exe) = std::env::current_exe() else { return false };
     if !plain { return false }
     let (mut args, mut ends): (Vec<String>, Vec<Instant>) = (args.to_vec(), vec![]);
@@ -98,7 +98,8 @@ pub fn watch(args: &[String]) -> bool {
         ends.retain(|e| e.elapsed() < WITHIN);
         ends.push(Instant::now());
         if ends.len() > MOST { return true }
-        args = vec![AFTER_CRASH.into(), format!("{:#x}", code as u32)];
+        args.retain(|a| a.starts_with("--listen"));
+        args.extend([AFTER_CRASH.into(), format!("{:#x}", code as u32)]);
     }
 }
 

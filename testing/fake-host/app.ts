@@ -214,6 +214,8 @@ export class FakeApp {
     eventPipe.sendEventTo('broadcast', event)
   }
 
+  // The dock icons as last told: a test that clears what came in still has them.
+  dockTold: { icons: Array<{ id: string, show: boolean }> } | null = null
   clearReceived () { this.received.length = 0 }
 
   async waitForReceived (name: string, pred: (payload: any) => boolean = () => true, timeoutMs = 5000) { // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -350,6 +352,7 @@ export async function startFakeApp (opts: FakeAppOptions): Promise<FakeApp> {
   for (const name of CLIENT_EVENTS) {
     eventPipe.onEventAnyClient(name, (payload: unknown) => {
       app.received.push({ name, payload, at: Date.now() })
+      if (name === 'OVERLAY->MAIN::woke-dock' && (payload as { icons?: unknown }).icons) app.dockTold = payload as FakeApp['dockTold']
     })
   }
 

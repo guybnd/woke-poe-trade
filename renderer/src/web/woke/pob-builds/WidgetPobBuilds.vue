@@ -115,6 +115,7 @@ import { POB_BUILDS_TYPE, buildMatches, describe, lastBuildList, migratePobWidge
 import { onSavedOpen } from '../shared/saved-open'
 import type { PobBuildEntry, PobDetails } from './widget'
 import { folderMenuEntries } from '../shared/folder-menu'
+import { fillTool } from '../shared/fill-defaults'
 
 // The window's "?": the saved list's keys.
 const LIST_KEYS = [...savedListKeys({ copy: false }), { keys: 'P', label: 'Pin to top (again: unpin)' }]
@@ -130,17 +131,18 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'PoB builds'
-  props.config.anchor = popupAnchor()
-  props.config.buildsDir = ''
-  props.config.pobExe = ''
-  props.config.pinned = []
-  props.config.activeBuild = null
-  props.config.followChars = {}
-  props.config.followOff = []
-  props.config.loadouts = {}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'PoB builds'
+  w.anchor = popupAnchor()
+  w.buildsDir = ''
+  w.pobExe = ''
+  w.pinned = []
+  w.activeBuild = null
+  w.followChars = {}
+  w.followOff = []
+  w.loadouts = {}
+})) {
   // Made in PoE 2: its fields are PoE 2's, or the next start's swap files
   // them under PoE 1 (game-fields.ts reads a missing fieldsGame as poe1).
   if (activeGame.value !== 'poe1') props.config.fieldsGame = activeGame.value

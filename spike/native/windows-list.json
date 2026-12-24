@@ -1231,7 +1231,7 @@
    "run": "tools",
    "steps": "Open the address Settings shows in a browser.",
    "proof": "The page loads with the same settings; a change there shows in the app.",
-   "needs": "not built",
+   "needs": "",
    "leaves": "",
    "group": "b"
   },
@@ -1745,6 +1745,184 @@
    "group": "b"
   },
   {
+   "id": "tool-hotkeys/scan-key",
+   "row": "Tool hotkeys",
+   "who": "script",
+   "games": [
+    1
+   ],
+   "run": "rig",
+   "steps": "Essence scan on with its default key; press Alt + V twice with the stand-in in front.",
+   "proof": "`front` stays true; no log line `tools: … opens`; the page's `essence-scan-status` says running, then not.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "tool-hotkeys/expedition-key",
+   "row": "Tool hotkeys",
+   "who": "script",
+   "games": [
+    2
+   ],
+   "run": "rig",
+   "steps": "Give Expedition mode a key (`woke-runeshape-scan`'s own) and press it twice with the stand-in in front.",
+   "proof": "`front` stays true; no window opens; `runeshape-scan-status` says running, then not.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "tool-hotkeys/odd-keys",
+   "row": "Tool hotkeys",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "rig",
+   "steps": "Keys on Caps Lock and Numpad + - * / . ; press each with Num Lock on, then off.",
+   "proof": "Log `hotkey …` for each press, no `hotkeys taken:`; Caps Lock's light does the same as with today's app.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "taken-key-warning/goes",
+   "row": "Taken key warning",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "rig",
+   "steps": "The small program holds a key of the settings, then lets go; bring another program to the front and the stand-in back, without a restart.",
+   "proof": "Pictures: the warning on the Toolkit icon, then none.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "overlay-on-the-game/other-program",
+   "row": "Overlay on the game",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "rig",
+   "steps": "With a check open and not pinned, bring another program to the front; then press the check key in the game and go to the other program before the copy is back.",
+   "proof": "The check is gone from over the other program; log `the item for … is dropped: another program is in front`; that program gets its clicks.",
+   "needs": "",
+   "leaves": "",
+   "group": "d"
+  },
+  {
+   "id": "overlay-on-the-game/same-name",
+   "row": "Overlay on the game",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "rig",
+   "steps": "Two stand-ins of the game's name, one of them a folder window called `Path of Exile`; go from one to the other.",
+   "proof": "The overlay and hotkeys follow the game's own window, never the folder.",
+   "needs": "",
+   "leaves": "",
+   "group": "d"
+  },
+  {
+   "id": "app-log/other-program",
+   "row": "App log",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "rig",
+   "steps": "Log keys on: press keys in the game and in another program; look at the log file and make a report; turn it off and press again.",
+   "proof": "On screen the other program's keys start with `outside the game:`; the log file and the report have none of them; nothing is heard once it's off.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "tool-hotkeys/switched-off",
+   "row": "Tool hotkeys",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "settings",
+   "steps": "Switch a tool off that the price check shows (PoE 1: Stacked decks, Nightmare; both: Craft), check an item of its kind; on again.",
+   "proof": "Pictures: its card, strip or button is gone, then back.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "map-and-item-strips/one-set",
+   "row": "Map and item strips",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "settings",
+   "steps": "Rate a mod in the Map mods page, check a map (PoE 2: waystone) with it; change the rating in the price check, look at the page; restart.",
+   "proof": "Both show the same rating each time, also after the restart.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "dock-layout/typing-and-pasting",
+   "row": "Dock layout",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "dock",
+   "steps": "Steps 24 to 26 of PLAY-LATER.md: type `head` on the open overlay; Ctrl + V an item from the game, Path of Building and poe.ninja; a note while a price check is up.",
+   "proof": "Search has all four letters; three price checks; the note is at the foot and the check stays.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "dock-cards/hovers",
+   "row": "Dock cards",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "dock",
+   "steps": "Step 27 of PLAY-LATER.md: the Sessions card's tiles and bar; PoE 1: Net worth's chart, hover, click, click beside.",
+   "proof": "Pictures: what each one is; the point under the mouse, kept by a click, let go by the next.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "overlay-on-the-game/refused",
+   "row": "Overlay on the game",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "rig",
+   "steps": "Make Windows refuse the front (`LockSetForegroundWindow` from the stand-in), open the overlay from the app, not by a hotkey; press the check key, then the overlay key; do it again and bring another program to the front.",
+   "proof": "Log `Windows refused to change who is in front`, then `hotkey …` for each press; the overlay key shuts the overlay; no hotkey works in the other program.",
+   "needs": "",
+   "leaves": "",
+   "group": "d"
+  },
+  {
    "id": "mouse-back",
    "row": "Mouse Back",
    "who": "script",
@@ -2153,6 +2331,256 @@
    "needs": "",
    "leaves": "",
    "group": "b"
+  },
+  {
+   "id": "small-price-check-bits/kept-currency",
+   "row": "Small price check bits",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "Pick another currency on a check, close it, check the same item again; then after a restart.",
+   "proof": "Picture: the picked currency is still there both times.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "essence-scan/settings-words",
+   "row": "Essence scan",
+   "who": "script",
+   "games": [
+    1
+   ],
+   "run": "settings",
+   "steps": "Settings › Essence scan.",
+   "proof": "It says 40 MB.",
+   "needs": "",
+   "leaves": "",
+   "group": "d"
+  },
+  {
+   "id": "app-in-a-browser-tab/log-keys",
+   "row": "App in a browser tab",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Log keys on, a tab open on this PC and one by the device link; type in Notepad; then start the app again.",
+   "proof": "Neither tab nor `native-log.txt` has the keys, the app's own Settings › Debug does; after the start Log keys is off.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "keys-in-price-boxes",
+   "row": "Keys in price boxes",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "Click into a mod's minimum, Up, Down, Escape; roll the wheel down the list with the mouse over the boxes; the wheel on How many.",
+   "proof": "The number goes up and back, the check stays open; a scroll changes no number; How many steps by one lot.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "exchange-and-bulk-stay",
+   "row": "Exchange and Bulk stay",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "Tick Bulk, search, press the round arrow. PoE 1: check a map and search.",
+   "proof": "Bulk is still ticked; Exchange is still there beside the map's listings.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "look-settings/motion",
+   "row": "Look settings",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "settings",
+   "steps": "Animations off, then with Windows' own Animation effects off instead: open a check, the filter's Preview, a group with nothing ticked. Own colours: look at the icons over the game. A note with Undo at Panel size 160 %.",
+   "proof": "Two shots 200 ms apart are the same; the icons wear the colours, their cards don't; the note is as big as the panels.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "tips-and-tours/map",
+   "row": "Tips and tours",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "settings",
+   "steps": "New profile, a map line in Client.txt, three checks by the hotkey; then a hideout line and one more.",
+   "proof": "No tip or tour in the map; both in the hideout.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "nightmare-by-your-numbers",
+   "row": "Nightmare by your numbers",
+   "who": "script",
+   "games": [
+    1
+   ],
+   "run": "check",
+   "steps": "Settings with own numbers in Boss runs; check a nightmare map.",
+   "proof": "Picture: Worth running changes with those numbers.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "your-own-stacked-deck-results",
+   "row": "Your own Stacked Deck results",
+   "who": "script",
+   "games": [
+    1
+   ],
+   "run": "check",
+   "steps": "Settings with 500 decks of your own; check a Stacked Deck.",
+   "proof": "Picture: the verdict names your own results.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "wiki-in-item-info",
+   "row": "Wiki in Item info",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "Right-click a unique in Related, Wiki.",
+   "proof": "Item info opens on its wiki tab; no browser starts.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "your-prices-as-a-check",
+   "row": "Your prices as a check",
+   "who": "script",
+   "games": [
+    1
+   ],
+   "run": "check",
+   "steps": "A kept day of prices far from poe.ninja's made-up one; check the item.",
+   "proof": "Picture: the price is marked as doubtful, as today.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "item-menu-on-every-name",
+   "row": "Item menu on every name",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "Right-click an item's name in a strip, a card and the unidentified list.",
+   "proof": "The same menu each time.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "prices-in-on-poe-ninja-prices",
+   "row": "Prices in on poe.ninja prices",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "Right-click the poe.ninja price, pick another currency.",
+   "proof": "Every price in the check follows.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "undo-after-exclude",
+   "row": "Undo after Exclude",
+   "who": "script",
+   "games": [
+    2
+   ],
+   "run": "check",
+   "steps": "Trade allowance card: Exclude a tab, press Undo.",
+   "proof": "The tab is back in the list and in `config.json`.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "small-toolbar-bits",
+   "row": "Small toolbar bits",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "dock",
+   "steps": "A note with Undo, Ctrl + Z; Up and Down on a pin's see-through button; Hide all during a tree scan. PoE 1: hover the Challenges card's head and its synced chip.",
+   "proof": "The Undo happens; the pin's level moves by 5; the log says the scan stopped; two hints.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "save-from-poe-re",
+   "row": "Save from poe.re",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "The page of this PC in poe.re's place copies a text and says so; press Save to library.",
+   "proof": "The text is in the Regex library.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "what-s-new-at-each-release",
+   "row": "What's new at each release",
+   "who": "test",
+   "games": [
+    1,
+    2
+   ],
+   "run": "test",
+   "steps": "",
+   "proof": "A test or the packaging compares crates/dock/data with the app's own list of news.",
+   "needs": "",
+   "leaves": "",
+   "group": "a"
   }
  ],
  "not_sorted_yet": []

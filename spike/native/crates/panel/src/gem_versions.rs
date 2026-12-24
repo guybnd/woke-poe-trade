@@ -1,4 +1,8 @@
 //! A gem's other versions with their poe.ninja prices, and "Vaal it?".
+use woke_ui::places::Placed as _;
+use super::by_name::version_tip;
+use super::item_menu::Named;
+use super::item_tip::inspect::with_menu;
 use super::Panel;
 use super::chips::{alpha, card, coined, coined_or_none, pill, signed, tone};
 use gpui::{AnyElement, Context, Div, SharedString, div, linear_color_stop, linear_gradient, prelude::*, px, relative};
@@ -66,7 +70,7 @@ impl Panel {
         let g = self.extras.gem.as_ref().filter(|g| g.count > 1 && !self.by_exchange())?;
         let (rates, poe2, open) = (self.rates(), self.data.is_poe2(), self.kit.folds.is_open("gem-versions"));
         let price = |c: f64| coined(&rates, c, 11.5, 16., poe2);
-        let head = div().id("gem-fold").flex().items_center().gap(px(5.)).py(px(1.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
+        let head = div().placed("gem-fold").flex().items_center().gap(px(5.)).py(px(1.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
             .child(div().w(px(8.)).flex().justify_center().child(icon(if open { '\u{f078}' } else { '\u{f054}' }, px(8.))))
             .child(div().text_color(FG).child(format!("{} versions", g.count)))
             .on_click(cx.listener(|this, _, _, cx| { this.kit.folds.toggle("gem-versions"); cx.notify() }))
@@ -74,7 +78,7 @@ impl Panel {
                 let span = format!("{} to {}", rates.price(r.low), rates.price(r.high));
                 let title = r.own.map_or(span.clone(), |own| format!("{span}, yours {}", rates.price(own)));
                 d.child(div().flex().items_center().gap(px(6.)).child(price(r.low))
-                    .child(div().id("gem-range").relative().w(px(72.)).h(px(4.)).rounded(px(2.)).bg(linear_gradient(90., linear_color_stop(c(0x3d3220), 0.), linear_color_stop(c(0x8a6d36), 1.)))
+                    .child(div().placed("gem-range").relative().w(px(72.)).h(px(4.)).rounded(px(2.)).bg(linear_gradient(90., linear_color_stop(c(0x3d3220), 0.), linear_color_stop(c(0x8a6d36), 1.)))
                         .children(r.at.map(|at| div().absolute().left(relative(at as f32)).top(px(-3.)).bottom(px(-3.)).ml(px(-1.)).w(px(2.)).rounded(px(1.)).bg(GOLD_HI)
                             .shadow(vec![shadow(0., 0., 4., 0., ACCENT, false)])))
                         .tooltip(tip(title)))
@@ -95,7 +99,7 @@ impl Panel {
         let head = div().flex().w_full().label(MD).text_color(FAINT).border_b_1().border_color(LINE)
             .child(lead().py(px(1.)).child("Lv / Q"))
             .children(["Clean", "Corrupted", "Vaal"][..cols].iter().map(|t| cell().py(px(1.)).flex_1().justify_end().child(*t)))
-            .child(last().id("gem-vs").h_full().when(has_own, |d| d.tooltip(tip("vs yours: the row's best price minus your gem's"))));
+            .child(last().placed("gem-vs").h_full().when(has_own, |d| d.tooltip(tip("vs yours: the row's best price minus your gem's"))));
         let rows = g.rows.iter().map(|r| {
             let is = |v: &GemVersion| searched.as_deref() == Some(key_of(v).as_str());
             let words: Vec<&str> = [(r.own, "yours"), (r.cells.iter().flatten().any(is), "searched")].into_iter().filter(|w| w.0).map(|w| w.1).collect();
@@ -106,14 +110,15 @@ impl Panel {
                 let gem = if v.is.vaal { g.forms.vaal.as_ref().unwrap_or(&g.forms.base) } else { &g.forms.base };
                 let note = if on { "The search below" } else if v.own { "Click to search your gem again (1 trade search)" } else { "Click to search this version (1 trade search)" };
                 let ink = if on || v.own { GOLD_HI } else if i > 0 { MOD_CORRUPTED } else { FG };
-                cell().id(SharedString::from(key.clone())).flex_1().justify_end().rounded(px(2.)).cursor_pointer().text_color(ink)
+                cell().placed(SharedString::from(key.clone())).flex_1().justify_end().rounded(px(2.)).cursor_pointer().text_color(ink)
                     .hover(|s| s.bg(CHIP_GROUND).shadow(vec![shadow(0., 0., 0., 1., LINE_STRONG, true)]))
                     .child(div().when(on, |d| d.px(px(4.)).rounded(px(2.)).bg(ACCENT_SOFT).shadow(vec![shadow(0., 0., 0., 1., FRAME_HI, true)])).child(coined(&rates, v.chaos, 11.5, 16., poe2)))
-                    .tooltip(tip(format!("{} {}\n{note}", gem.name, v.key)))
+                    .tooltip(with_menu(version_tip(&self.data, gem.ref_name.clone(), &v.key, note)))
+                    .map(|d| self.with_name_menu(d, Named::Item(gem.ref_name.clone())))
                     .on_click(cx.listener(move |this, _, _, cx| this.search_gem(&key, cx))).into_any_element()
             }).collect();
             div().flex().w_full().items_center().border_b_1().border_color(LINE_SOFT).when(r.first_of_level, |d| d.border_t_1().border_color(LINE))
-                .child(lead().id(name.clone()).text_color(if r.own { GOLD_HI } else { FG }).when(r.own, |d| d.shadow(vec![shadow(2., 0., 0., 0., ACCENT, true)]))
+                .child(lead().placed(name.clone()).text_color(if r.own { GOLD_HI } else { FG }).when(r.own, |d| d.shadow(vec![shadow(2., 0., 0., 0., ACCENT, true)]))
                     .child(name).when(!words.is_empty(), |d| d.tooltip(tip(words.join(", ")))))
                 .children(cells)
                 .child(last().text_size(XS).children(r.delta.filter(|_| !r.own).map(|d| div().text_color(tone(d)).child(signed(&rates, d)))))

@@ -17,6 +17,7 @@ use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::look::tall;
 use woke_ui::theme::*;
 use woke_ui::widgets::{Act, tip, tip_acts, whole};
+use keys::GripMenu;
 
 /// A part of the overlay the mouse matters in, in the screen's own pixels from the overlay's top left.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -132,6 +133,18 @@ impl Ink {
             });
         }).absolute().inset_0()
     }
+    /// The page hears where on a part of its own the mouse is, as far as that part is the one under it.
+    pub fn follows(&self, n: u32) -> impl IntoElement + use<> {
+        let (play, id, own) = (self.play.clone(), self.id, matches!(self.lies, Lies::InCard));
+        canvas(|_, _, _| (), move |b, _, w, _| {
+            if !own { return }
+            w.on_mouse_event(move |e: &MouseMoveEvent, phase, _, cx| {
+                if phase != DispatchPhase::Bubble || !b.contains(&e.position) { return }
+                let to = [(e.position.x - b.left()) / b.size.width, (e.position.y - b.top()) / b.size.height];
+                let _ = play.update(cx, |p, cx| p.moved_on(id, n, to, cx));
+            });
+        }).absolute().inset_0()
+    }
     /// A click on it goes to the tool, under this name.
     pub fn does(&self, d: Div, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
         let (play, tool, act, arg) = (self.play.clone(), self.id, act.to_string(), arg.to_string());
@@ -140,6 +153,7 @@ impl Ink {
 }
 
 mod hovered;
+mod keys;
 mod pinned;
 mod typing;
 
@@ -171,7 +185,7 @@ pub struct Play {
     drag: Option<Drag>,
     /// The press that opened the overlay is still down.
     opened: bool,
-    grip_menu: Option<Point<Pixels>>,
+    grip_menu: Option<GripMenu>,
     /// Where each pin was laid out, and its slider.
     pins: Rc<RefCell<HashMap<Id, Bounds<Pixels>>>>,
     range: Rc<Cell<Bounds<Pixels>>>,
@@ -190,6 +204,7 @@ pub struct Play {
     /// Told to the page: Alt is down over a tooltip.
     alt: bool,
     /// Where the mouse went on the cards meanwhile: off them, or on this part.
+    along: Option<hovered::Along>,
     waiting: Option<Option<(Id, u32, Point<Pixels>)>>,
     /// The wheel's turn that is no whole notch yet, when it last turned, and when it last did something.
     spin: (f32, f64, f64),
@@ -209,7 +224,7 @@ impl Play {
     pub fn new(settings: Shared, offset: f64, cx: &mut Context<Self>) -> Play {
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., unseen: false, zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, tip: None, press_at: Point::default(), alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), words: None, told: String::new(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, along: None, tip: None, press_at: Point::default(), alt: false, waiting: None, spin: (0., 0., 0.), scrolls: RefCell::default(), timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
@@ -440,7 +455,7 @@ impl Play {
             })))
             // Its name and what its clicks do, once the overlay is open: while you play the card says it.
             .when(active && !hot, |d| d.tooltip(tip_acts(l.title.clone(), [l.wm_id.map(|_| (Act::Click, "Open".into())), Some((Act::Right, "Menu".into())), l.wheel.then(|| (Act::Wheel, "Step through".into()))].into_iter().flatten().collect(), None)));
-        div().relative().flex_none().child(body).children(hot.then(|| self.popup(g, screen, cx))).into_any_element()
+        div().relative().flex_none().child(own(body)).children(hot.then(|| self.popup(g, screen, cx))).into_any_element()
     }
 
     /// The icon's card, or its menu: on the side with room.
@@ -608,7 +623,7 @@ impl Play {
             }, |_, _, _, _| ()).absolute().inset_0());
         let place = div().absolute().flex().map(|d| match side { Side::Below => d.top(relative(1.)).pt(px(GAP)), Side::Above => d.bottom(relative(1.)).pb(px(GAP)), Side::Right => d.left(relative(1.)).pl(px(GAP)).top(px(22.)), Side::Left => d.right(relative(1.)).pr(px(GAP)).top(px(22.)) })
             .map(|d| match (side, end) { (Side::Below | Side::Above, true) => d.right_0(), (Side::Below | Side::Above, false) => d.left(px(22.)), _ => d });
-        Some(deferred(place.child(strip)).with_priority(1).into_any_element())
+        Some(deferred(place.child(own(strip))).with_priority(1).into_any_element())
     }
 
     fn row(&mut self, screen: Size<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -629,7 +644,7 @@ impl Play {
                 if e.click_count == 2 { this.drag = None; this.with(cx, |c| c.world.change(row::flip)) }
                 cx.notify();
             }))
-            .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.grip_menu = Some(e.position); cx.notify() })));
+            .on_mouse_down(MouseButton::Right, cx.listener(|this, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); this.grip_menu = Some(GripMenu { at: e.position, lit: None }); cx.notify() })));
         let icons: Vec<AnyElement> = ids.into_iter().filter_map(|id| cx.part_if_any(self, window, |t, _, cx| { let groups = t.core.groups(); let g = groups.iter().find(|g| g.host.id == id)?; Some(t.icon(g, screen, cx)) })).collect();
         let shelf = cx.part_if_any(self, window, |t, _, cx| t.shelf(screen, cx));
         let seen = self.row.clone();
@@ -637,20 +652,23 @@ impl Play {
             // Its place is known once it was laid out.
             .when(size.width == px(0.), |d| d.opacity(0.))
             .child(canvas(move |b, _, _| seen.set(b), |_, _, _, _| ()).absolute().inset_0())
-            .child(grip).children(icons).children(shelf).into_any_element())
+            .child(own(grip)).children(icons).children(shelf).into_any_element())
     }
 
     /// The grip's menu: icons put away, to bring back.
     fn grip_layer(&self, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let at = self.grip_menu?;
+        let GripMenu { at, lit } = self.grip_menu?;
+        // One line lit at a time, the mouse's or the arrow keys'.
+        let line = |i: usize, id: ElementId, c: &Choice, cx: &mut Context<Self>| choice_line(id, c).when(lit == Some(i), |d| d.bg(ACCENT_SOFT))
+            .on_mouse_move(cx.listener(move |this, _, _, cx| if let Some(m) = &mut this.grip_menu && m.lit != Some(i) { m.lit = Some(i); cx.notify() }))
+            .on_click(cx.listener(move |this, _, _, cx| this.grip_pick(i, cx))).into_any_element();
         let away = self.core.away();
-        let mut rows: Vec<AnyElement> = away.iter().map(|(id, left)| {
-            let id = *id;
-            let name = self.core.world.facts.icons.get(id).map_or(id, |i| &i.name);
-            choice(id, &Choice::new(format!("{name} · {left}"), "fas fa-eye", "")).on_click(cx.listener(move |this, _, _, cx| { this.grip_menu = None; this.with(cx, |c| c.bring_back(id)) })).into_any_element()
+        let mut rows: Vec<AnyElement> = away.iter().enumerate().map(|(i, (id, left))| {
+            let name = self.core.world.facts.icons.get(*id).map_or(*id, |i| &i.name);
+            line(i, (*id).into(), &Choice::new(format!("{name} · {left}"), "fas fa-eye", ""), cx)
         }).collect();
         if !rows.is_empty() { rows.push(div().h(px(1.)).mx(px(2.)).my(px(4.)).bg(LINE).into_any_element()) }
-        rows.push(choice("row-settings", &Choice::new("Icon row settings", "fas fa-cog", "")).on_click(cx.listener(|this, _, _, cx| { this.grip_menu = None; this.with(cx, |c| c.world.say(PlayEvent::Settings("Icon row".into()))) })).into_any_element());
+        rows.push(line(away.len(), "row-settings".into(), &Choice::new("Icon row settings", "fas fa-cog", ""), cx));
         let up = at.y > screen.height / 2.;
         Some(deferred(div().absolute().inset_0().child(div().id("grip-away").absolute().inset_0().occlude().on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| { cx.stop_propagation(); this.grip_menu = None; cx.notify() })))
             .child(div().absolute().left(at.x.min(screen.width - px(280.)).max(px(EDGE))).map(|d| if up { d.bottom(screen.height - at.y) } else { d.top(at.y) }).child(window(self.set()).child(div().p(px(4.)).min_w(px(200.)).children(rows))))).with_priority(3).into_any_element())
@@ -672,6 +690,11 @@ impl Play {
     }
 }
 
+/// In the player's own colours, when there are any: icons, grip and messages wear them, cards don't.
+fn own(part: impl IntoElement) -> AnyElement {
+    if woke_ui::look::now().colors.is_some() { woke_ui::look::frame(1., part).into_any_element() } else { part.into_any_element() }
+}
+
 /// "fas fa-route" is the sign "fa-route".
 fn sign(class: &str) -> &str { class.rsplit(' ').next().unwrap_or(class) }
 
@@ -691,9 +714,11 @@ fn card_window(set: Set) -> Div {
         .child(div().absolute().inset(px(THIN)).shadow(vec![shadow(0., 0., 12., 2., ca(0, 0.45), true)])))
 }
 /// A row of a menu.
-fn choice(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> {
+fn choice(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> { choice_line(id, a).when(!a.disabled, |d| d.hover(|s| s.bg(ACCENT_SOFT))) }
+/// Unlit under the mouse: for a menu that says itself which line is on.
+fn choice_line(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> {
     div().id(id).flex().items_center().gap(px(8.)).h(woke_ui::look::row_height()).px(px(8.)).rounded(px(2.)).body(MD).text_color(FG)
-        .map(|d| if a.disabled { d.opacity(0.45) } else { d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)) })
+        .map(|d| if a.disabled { d.opacity(0.45) } else { d.cursor_pointer() })
         .child(div().w(px(16.)).flex_none().flex().justify_center().child(icon(glyph(sign(&a.icon)), SM).text_color(DIM)))
         .child(whole("label", a.label.clone()).flex_1())
         .when(a.checked, |d| d.child(icon(glyph("fa-check"), XS).text_color(ACCENT)))
@@ -911,6 +936,44 @@ mod tests {
         show(page(200, tip(false, 5)), cx);
         play.update(cx, |p, cx| { p.alt(true, true, cx); p.state(true, false, false, cx) });
         assert_eq!(take("alt").last().unwrap()["on"], json!(false));
+    }
+    /// A chart on a card: the page hears where along it the mouse is, first of the chart itself, and not too often.
+    #[gpui::test]
+    fn a_chart_follows_the_mouse(cx: &mut TestAppContext) {
+        for game in [Game::Poe1, Game::Poe2] {
+            let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
+            let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
+            let said = Rc::new(RefCell::new(Vec::<Value>::new()));
+            let all = said.clone();
+            cx.update(|_, cx| cx.subscribe(&play, move |_, e: &PlayEvent, _| if let PlayEvent::Page(v) = e { all.borrow_mut().push(v.clone()) }).detach());
+            let page = |x: u32| json!({ "icons": [{ "id": "campaign", "title": "Campaign", "show": true, "card": { "h": 200, "parts": [{ "k": "hit", "r": [0, 100, 200, 50], "n": 4, "over": true, "move": true }] } }], "x": x });
+            let show = |x: u32, cx: &mut gpui::VisualTestContext| { play.update(cx, |p, cx| p.from_page(page(x), cx)); for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() } };
+            play.update(cx, |p, cx| p.state(true, true, false, cx));
+            show(0, cx);
+            play.update(cx, |p, cx| p.with(cx, |c| c.click("campaign")));
+            show(1, cx);
+            let card = play.read_with(cx, |p, _| p.scroll(Spot::Card("campaign")).bounds());
+            let on = |x: f32, y: f32| point(card.left() + px(x), card.bottom() - px(200.) + px(y));
+            let acts = || said.borrow_mut().drain(..).filter(|v| v["do"] == "hover" || v["do"] == "move").map(|v| if v["do"] == "hover" { format!("on {}", v["arg"].as_str().unwrap()) } else { format!("{:.2} {:.2}", v["at"][0].as_f64().unwrap(), v["at"][1].as_f64().unwrap()) }).collect::<Vec<_>>();
+            let wait = |ms: u64, cx: &mut gpui::VisualTestContext| { cx.executor().advance_clock(Duration::from_millis(ms)); cx.run_until_parked() };
+            acts();
+            cx.simulate_mouse_move(on(50., 125.), None, Modifiers::none());
+            wait(0, cx);
+            assert!(acts().is_empty(), "{game:?}: it only passes");
+            wait(70, cx);
+            assert_eq!(acts(), ["on 4", "0.25 0.50"], "{game:?}");
+            wait(40, cx);
+            for x in [60., 80., 100.] { cx.simulate_mouse_move(on(x, 125.), None, Modifiers::none()) }
+            wait(0, cx);
+            assert_eq!(acts(), ["0.30 0.50"], "{game:?}");
+            wait(40, cx);
+            assert_eq!(acts(), ["0.50 0.50"], "{game:?}: where it ended");
+            wait(200, cx);
+            assert!(acts().is_empty(), "{game:?}: a mouse at rest says nothing");
+            cx.simulate_mouse_move(on(50., 20.), None, Modifiers::none());
+            wait(200, cx);
+            assert_eq!(acts(), ["on "], "{game:?}");
+        }
     }
     /// Alt over a tooltip, then its name dragged: it stays there, and a word's card with a click.
     #[gpui::test]

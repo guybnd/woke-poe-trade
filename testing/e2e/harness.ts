@@ -30,7 +30,8 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 export const FIXTURES = path.resolve(here, '../fixtures')
 // The app's OCR files (opencv + tesseract): `npm run get:ocr`.
 export const OCR_DIR = process.env.WOKE_OCR_DIR ?? path.resolve(here, '../.cache/cv-ocr')
-export const haveOcr = fs.existsSync(path.join(OCR_DIR, 'opencv.js'))
+// The native side reads with its own, which needs none of today's files.
+export const haveOcr = !!process.env.WOKE_NATIVE_HOST || fs.existsSync(path.join(OCR_DIR, 'opencv.js'))
 const require = createRequire(import.meta.url)
 
 // Typed loosely: the bundle is built from TypeScript sources at test time.
@@ -307,6 +308,7 @@ export class Overlay {
     this.app.setGame(opts.game ?? 'poe1')
     this.app.newClientLog(typeof opts.logBefore === 'string' ? logFixture(opts.logBefore) : opts.logBefore ?? [])
     this.app.clearReceived()
+    this.app.dockTold = null
     this.app.game.resetInputLog()
     this.firstCheck = true
     this.ninjaDoneAt = 0
@@ -358,8 +360,7 @@ export class Overlay {
   // Icons in the page's row that its last word to the native app doesn't show.
   async untoldIcons (): Promise<string[]> {
     const row = await this.page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-dock]')].filter(e => e.offsetWidth > 0).map(e => e.dataset.dock!))
-    const said = this.app.received.map(e => e as unknown as { name: string, payload: { icons?: Array<{ id: string, show: boolean }> } }).filter(e => e.name === 'OVERLAY->MAIN::woke-dock' && e.payload.icons).at(-1)
-    const told = new Set(said?.payload.icons!.filter(i => i.show).map(i => i.id))
+    const told = new Set(this.app.dockTold?.icons.filter(i => i.show).map(i => i.id))
     return row.filter(id => !told.has(id))
   }
 
@@ -568,7 +569,7 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
   ownApp: [false, { scope: 'worker', option: true }],
   fakeApp: [async ({ ownApp: _ownApp }, use, workerInfo) => {
     const userData = fs.mkdtempSync(path.join(os.tmpdir(), `woke-e2e-${workerInfo.workerIndex}-`))
-    if (haveOcr) {
+    if (fs.existsSync(OCR_DIR)) {
       fs.cpSync(OCR_DIR, path.join(userData, 'apt-data', 'cv-ocr'), { recursive: true })
     }
     const app = await loadFakeApp().startFakeApp({ userData, httpFixtures: path.join(FIXTURES, 'http') })

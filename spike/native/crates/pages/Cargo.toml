@@ -14,6 +14,7 @@ sha2 = { version = "0.11", default-features = false }
 
 [dev-dependencies]
 woke-settings = { path = "../settings" }
+woke-price = { path = "../price" }
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"

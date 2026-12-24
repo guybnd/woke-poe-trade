@@ -6,7 +6,6 @@ use serde_json::ser::{CompactFormatter, Formatter, PrettyFormatter, Serializer};
 use serde_json::value::RawValue;
 use std::borrow::Cow;
 use std::io;
-use woke_base::text::halves_out;
 pub use woke_base::text::lossy as utf8;
 
 /// An answer as a value, or as JSON text that needs no second look: files of
@@ -99,11 +98,7 @@ pub fn lined(v: &Value, indent: &str) -> String {
     String::from_utf8(out).expect("JSON is UTF-8")
 }
 
-/// `JSON.parse` of a file's or a page's message's bytes: whatever today's app
-/// can read, this can. serde alone refuses a text cut in the middle of an emoji.
-pub fn parse(bytes: &[u8]) -> Result<Value, String> {
-    serde_json::from_slice(bytes).or_else(|_| serde_json::from_str(&halves_out(&String::from_utf8_lossy(bytes)))).map_err(|e| e.to_string())
-}
+pub use woke_net::js::parse;
 
 /// Text that is JSON, checked but not taken apart.
 pub fn checked(bytes: Vec<u8>) -> Option<String> {

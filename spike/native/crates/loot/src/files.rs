@@ -6,7 +6,7 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
-use woke_base::file::{How, LONG, whole};
+use woke_base::file::{How, LONG, beside, patient, whole};
 
 const ONLINE: &str = "OnlineFilters";
 const MAX_ONLINE: u64 = 8 * 1024 * 1024;
@@ -28,7 +28,7 @@ fn refuse<T>(why: &str) -> io::Result<T> {
 fn plain(name: &str) -> bool {
     !name.is_empty() && !name.contains(['/', '\\', ':', '\0']) && name != "." && name != ".."
 }
-fn filter_path(dir: &Path, name: &str) -> io::Result<PathBuf> {
+pub fn filter_path(dir: &Path, name: &str) -> io::Result<PathBuf> {
     if name.is_empty() {
         return refuse("Missing filter name");
     }
@@ -82,17 +82,21 @@ pub fn read(dir: &Path, name: &str, online: bool) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&fs::read(path)?).into_owned())
 }
 
-/// Writes beside the file, then swaps it in: the game never sees half a file.
-/// True when the file is new.
+/// A file's bytes, waiting out a moment in which the game or a virus scanner holds it.
+pub fn bytes(path: &Path) -> io::Result<Vec<u8>> { patient(&[50, 150, 400], || fs::read(path)) }
+/// Writes beside the file, then swaps it in: whoever reads it, and a crash at
+/// any moment, finds the old file or the new one, never half of one.
+pub fn put(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    whole(path, &How { beside: &beside(path, ".tmp"), waits: LONG, flush: true }, |f| f.write_all(bytes)).map_err(|e| e.1)
+}
+/// Writes a filter as `put` does. True when the file is new.
 pub fn write(dir: &Path, name: &str, text: &str) -> io::Result<bool> {
     let path = filter_path(dir, name)?;
     if text.is_empty() {
         return refuse("Nothing to write");
     }
     let new = !path.exists();
-    let tmp = dir.join(format!("{name}.tmp"));
-    let done = whole(&path, &How { beside: &tmp, waits: LONG, flush: true }, |f| f.write_all(text.as_bytes()));
-    done.map(|()| new).map_err(|e| e.1)
+    put(&path, text.as_bytes()).map(|()| new)
 }
 
 fn sounds_in(dir: &Path, under: &str, out: &mut Vec<(String, u64)>) {

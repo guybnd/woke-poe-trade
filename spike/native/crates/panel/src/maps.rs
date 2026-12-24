@@ -1,5 +1,6 @@
 //! The map strips' common parts: Map mods' own settings, what each strip found
 //! out about the open check, a rating chip and the Any / Has / Not switch.
+use woke_ui::places::Placed as _;
 use super::Panel;
 use gpui::{AnyElement, AnyView, ClickEvent, Context, Entity, FontWeight, MouseButton, MouseDownEvent, Pixels, Point, Render, Rgba, SharedString, Stateful, Subscription, Window, anchored, deferred, div, prelude::*, px};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -7,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
-use woke_base::file::{broken, cache, keep};
+use woke_base::file::cache;
 use woke_net::nightmare::{self, Vaults};
 use woke_price::RowId;
 use woke_price::maps::check::{self, MapCheck};
@@ -33,47 +34,63 @@ pub(crate) fn faint(colour: Rgba, a: f32) -> Rgba { Rgba { a, ..colour } }
 
 // ---- what is kept ----
 
+/// Hears of a change made here: the settings as they were, and as they are.
+type Tell = Box<dyn Fn(MapMods, MapMods) + Send + Sync>;
+
 /// Map mods' settings and the files its strips read, shared by a game's checks.
 pub struct Store {
     kept: PathBuf,
     data: PathBuf,
     set: Mutex<MapMods>,
-    /// The ratings on the disk are what was read, so they may be written over.
-    known: bool,
+    tell: OnceLock<Tell>,
     folds: Mutex<BTreeMap<String, bool>>,
     waystone: OnceLock<Option<WaystoneMods>>,
     remnants: OnceLock<Option<Remnants>>,
     vaults: OnceLock<Vaults>,
 }
+const BROUGHT: &str = "map-mods-brought";
 fn bytes(file: PathBuf) -> Vec<u8> { std::fs::read(file).unwrap_or_default() }
-const SET: &str = "map-mods.json";
-/// The player's own ratings, and whether they may be written over: not when a
-/// file is there that couldn't be read. A damaged one is set aside, kept.
-fn ratings(file: &Path) -> (MapMods, bool) {
-    let known = match woke_base::file::read(file) {
-        Ok(None) => true,
-        Ok(Some(b)) => match serde_json::from_slice::<MapMods>(&b) { Ok(set) => return (set.mended(), true), Err(_) => std::fs::rename(file, broken(file)).is_ok() },
-        Err(_) => false,
-    };
-    (MapMods::default().mended(), known)
-}
 
 impl Store {
     pub fn open(kept: &Path, data: &Path) -> Store {
-        let (set, known) = ratings(&kept.join(SET));
         Store {
-            set: Mutex::new(set), known,
+            set: Mutex::default(), tell: OnceLock::new(),
             folds: Mutex::new(serde_json::from_slice(&bytes(kept.join("folds.json"))).unwrap_or_default()),
             kept: kept.into(), data: data.into(), waystone: OnceLock::new(), remnants: OnceLock::new(), vaults: OnceLock::new(),
         }
     }
     pub(crate) fn set(&self) -> MutexGuard<'_, MapMods> { self.set.lock().unwrap_or_else(PoisonError::into_inner) }
-    /// Changes the settings and keeps them; for this run only when what is on the disk couldn't be read.
+    fn write(&self, name: &str, json: serde_json::Result<Vec<u8>>) {
+        let _ = json.map(|b| cache(&self.kept.join(name), &b));
+    }
+    pub fn on_change(&self, tell: impl Fn(MapMods, MapMods) + Send + Sync + 'static) { let _ = self.tell.set(Box::new(tell)); }
+    /// As the app's settings have them now: the Map mods page changes them too. True: that's news.
+    /// None: its window was never set up.
+    pub fn know(&self, on: bool, kept: Option<MapMods>) -> bool {
+        let mut set = self.set();
+        let now = match kept {
+            _ if !on => MapMods::off(),
+            Some(kept) => kept,
+            None => MapMods { valdo_seen: set.valdo_seen.clone(), ..MapMods::default() },
+        };
+        let news = *set != now;
+        *set = now;
+        news
+    }
+    /// What an older version kept in a file of its own, until `brought`. The file stays where it is.
+    pub fn old(&self) -> Option<MapMods> {
+        if self.kept.join(BROUGHT).exists() { return None }
+        serde_json::from_slice::<MapMods>(&std::fs::read(self.kept.join("map-mods.json")).ok()?).ok().map(MapMods::mended)
+    }
+    pub fn brought(&self) { self.write(BROUGHT, Ok(b"map-mods.json is in the app's settings now".to_vec())) }
+    /// Changes the settings. The overlay keeps them. Nothing to change with the tool off.
     pub(crate) fn change<R>(&self, f: impl FnOnce(&mut MapMods) -> R) -> R {
         let mut set = self.set();
         let was = set.clone();
         let out = f(&mut set);
-        if *set != was && self.known { let _ = serde_json::to_vec(&*set).map(|b| keep(&self.kept.join(SET), &b)); }
+        if *set == was { return out }
+        if !was.on { *set = was; return out }
+        if let Some(tell) = self.tell.get() { tell(was, set.clone()) }
         out
     }
     pub(crate) fn is_open(&self, name: &str, start: bool) -> bool {
@@ -221,13 +238,23 @@ impl Panel {
         if self.is_valdo() && self.listings.is_some() { self.recount(cx) }
     }
 
+    /// Map mods' settings changed elsewhere: on its page, or it was switched on or off.
+    pub fn know_maps(&mut self, on: bool, kept: Option<MapMods>, cx: &mut Context<Self>) {
+        if !self.kit.maps.know(on, kept) { return }
+        self.maps.fresh = false;
+        self.maps.menu = None;
+        self.changed(cx);
+        if self.is_valdo() && self.listings.is_some() { self.recount(cx) }
+    }
+
     /// Weighs the five maps off the drawing thread: it looks through every price.
     pub(crate) fn weigh_nightmare(&mut self, cx: &mut Context<Self>) {
         if !self.is_nightmare() { return }
         let Some(market) = &self.market else { return };
         let (book, kit) = (market.prices.book(), self.kit.clone());
+        let mine = cx.try_global::<super::ties::Ties>().map(|t| t.bosses.clone()).unwrap_or_default();
         if book.is_empty() { return }
-        let done = cx.background_spawn(async move { nightmare::facts(&book, kit.maps.vaults()) });
+        let done = cx.background_spawn(async move { nightmare::facts(&book, kit.maps.vaults(), &mine) });
         cx.spawn(async move |this, cx| {
             let facts = done.await;
             let _ = this.update(cx, |this, cx| { this.maps.nightmare = Some(Rc::new(facts)); cx.notify() });
@@ -251,7 +278,7 @@ impl Panel {
         let colour = rating_colour(now);
         let title = format!("{}. Click for the next: Bad, Care, Want, none; right-click to pick{}.", now.title(), profile.map_or(String::new(), |p| format!(". Saved to {p}")));
         let (next, menu) = (of.clone(), of);
-        rating_box(div().id(id), now).w(px(37.4)).flex().justify_center().cursor_pointer()
+        rating_box(div().placed(id), now).w(px(37.4)).flex().justify_center().cursor_pointer()
             .hover(move |s| match colour { Some(_) => s, None => s.border_color(LINE_STRONG).text_color(FG) })
             .tooltip(tip(title)).child(now.word())
             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); this.rate(&next, now.next(), cx) }))
@@ -267,7 +294,7 @@ impl Panel {
     pub(crate) fn states(&self, id: (&'static str, usize), now: State, title: fn(State) -> &'static str, cx: &mut Context<Self>, set: impl Fn(&mut Panel, State, &mut Context<Panel>) + Clone + 'static) -> AnyElement {
         segment().children(State::ALL.into_iter().enumerate().map(|(i, s)| {
             let set = set.clone();
-            div().id((id.0, id.1 * 3 + i)).px(px(6.)).text_size(XS).text_color(DIM).cursor_pointer().when(i > 0, |d| d.border_l_1().border_color(LINE))
+            div().placed((id.0, id.1 * 3 + i)).px(px(6.)).text_size(XS).text_color(DIM).cursor_pointer().when(i > 0, |d| d.border_l_1().border_color(LINE))
                 .map(|d| if s != now { d.hover(|h| h.bg(CHIP_GROUND)) } else { d.text_color(FG).bg(match s { State::Any => RAISED, State::Has => faint(UP, 0.28), State::Not => faint(DOWN, 0.28) }) })
                 .tooltip(tip(title(s))).child(s.label())
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| { cx.stop_propagation(); set(this, s, cx) }))
@@ -276,7 +303,7 @@ impl Panel {
 
     /// The menu open over a strip: a rating to pick, or a profile.
     pub(crate) fn map_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let line = |id: usize, on: bool, text: SharedString| div().id(("map-menu", id)).flex().items_center().gap(px(8.)).h(look::tall(24.)).px(px(8.)).rounded(px(2.)).cursor_pointer()
+        let line = |id: usize, on: bool, text: SharedString| div().placed(("map-menu", id)).flex().items_center().gap(px(8.)).h(look::tall(24.)).px(px(8.)).rounded(px(2.)).cursor_pointer()
             .hover(|s| s.bg(ACCENT_SOFT)).child(div().w(px(12.)).when(on, |d| d.child(icon('\u{f00c}', px(11.)).text_color(GOLD)))).child(text);
         let (at, lines): (_, Vec<AnyElement>) = match self.maps.menu.as_ref()? {
             MapMenu::Rate { at, of, now } => (*at, Rating::ALL.into_iter().enumerate().map(|(i, r)| {
@@ -294,7 +321,7 @@ impl Panel {
             }
         };
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
-            div().id("map-menu").occlude().min_w(px(120.)).p(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.))
+            div().placed("map-menu").occlude().min_w(px(120.)).p(px(4.)).flex().flex_col().bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.))
                 .shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(FG)
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.maps.menu = None; cx.notify() })).children(lines))).with_priority(10).into_any_element())
     }
@@ -352,7 +379,7 @@ pub(crate) fn zone() -> gpui::Div {
 }
 /// Today's small framed button, lit while `on`.
 pub(crate) fn tool(id: &'static str, on: bool) -> Stateful<gpui::Div> {
-    div().id(id).flex().flex_none().items_center().gap(px(4.)).px(px(7.)).line_height(px(17.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).text_size(XS).text_color(DIM).bg(RAISED).cursor_pointer()
+    div().placed(id).flex().flex_none().items_center().gap(px(4.)).px(px(7.)).line_height(px(17.)).border_1().border_color(LINE_STRONG).rounded(px(2.)).text_size(XS).text_color(DIM).bg(RAISED).cursor_pointer()
         .hover(|s| s.text_color(FG)).when(on, |d| d.text_color(FG).border_color(ACCENT).bg(ACCENT_SOFT))
 }
 pub(crate) fn chevron(open: bool) -> gpui::Div { icon(if open { '\u{f077}' } else { '\u{f078}' }, XS).text_color(DIM) }
@@ -360,7 +387,7 @@ pub(crate) fn chevron(open: bool) -> gpui::Div { icon(if open { '\u{f077}' } els
 /// The "?" with a long explanation: `**bold**` and `[[keys]]` lose their marks.
 pub(crate) fn help(id: &'static str, text: &'static str) -> AnyElement {
     let plain = text.replace("**", "").replace("[[", "").replace("]]", "").replace("\n- ", "\n\u{2022} ");
-    div().id(id).flex().flex_none().items_center().justify_center().size(px(15.)).rounded_full().border_1().border_color(LINE_STRONG).text_color(DIM).text_size(XS)
+    div().placed(id).flex().flex_none().items_center().justify_center().size(px(15.)).rounded_full().border_1().border_color(LINE_STRONG).text_color(DIM).text_size(XS)
         .font_weight(FontWeight::SEMIBOLD).line_height(px(13.)).hover(|s| s.text_color(ACCENT).border_color(ACCENT).bg(ACCENT_SOFT)).tooltip(tip(plain))
         .on_click(|_, _, cx| cx.stop_propagation()).child("?").into_any_element()
 }

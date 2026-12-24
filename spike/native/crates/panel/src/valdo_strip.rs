@@ -1,5 +1,6 @@
 //! A Valdo map's strip: Void and the Reward for the trade search, and the map's
 //! mods, whose Has and Not filter the listings already loaded.
+use woke_ui::places::Placed as _;
 use super::Panel;
 use super::maps::*;
 use gpui::{AnyElement, ClickEvent, Context, Focusable, FontWeight, MouseButton, MouseDownEvent, Window, div, prelude::*, px};
@@ -21,7 +22,7 @@ impl Panel {
         let open = self.kit.maps.is_open(VALDO, true);
         let hidden = self.hidden_by_valdo().filter(|(n, _)| *n > 0).map(|(n, all)| format!("{n} of {all} listings hidden"));
         let headline = [(f.not > 0).then(|| format!("{} Not", f.not)), (f.has > 0).then(|| format!("{} Has", f.has)), hidden].into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ");
-        let head = div().id("valdo-head").flex().items_center().gap(px(8.)).cursor_pointer()
+        let head = div().placed("valdo-head").flex().items_center().gap(px(8.)).cursor_pointer()
             .child(div().flex_none().label(SM).text_color(GOLD).child("Trade search")).child(div().flex_1())
             .when(!headline.is_empty(), |d| d.child(div().min_w_0().truncate().text_size(SM).font_weight(FontWeight::MEDIUM).child(headline)))
             .child(help("valdo-help", HELP)).child(chevron(open))
@@ -34,7 +35,7 @@ impl Panel {
                 .child(tool("reward", false).text_size(SM).px(px(8.)).gap(px(6.)).when(r.on, |d| d.text_color(FG).border_color(ACCENT)).tooltip(tip("Search Valdo maps with another reward"))
                     .child(r.text.clone()).child(icon('\u{f078}', px(10.)).text_color(DIM))
                     .on_click(cx.listener(|this, _: &ClickEvent, w, cx| if this.maps.reward.is_some() { this.maps.reward = None; cx.notify() } else { this.open_rewards("", w, cx) })))
-                .when(!r.is_own, |d| d.child(div().id("own-reward").text_size(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG).underline())
+                .when(!r.is_own, |d| d.child(div().placed("own-reward").text_size(XS).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG).underline())
                     .tooltip(tip(format!("Back to this map's reward, Foil {own}"))).child("This map's")
                     .on_click(cx.listener(|this, _, _, cx| {
                         let own = this.item.map_completion_reward.as_ref().and_then(|o| this.data.items_by_name(woke_core::Namespace::Unique, &o.name)).and_then(|u| u.first().cloned());
@@ -42,18 +43,19 @@ impl Panel {
                     })))));
             zone = zone.children(self.reward_list(window, cx));
         }
+        let on = self.kit.maps.set().on;
         let (name, several) = { let set = self.kit.maps.set(); (set.profile().name.clone(), set.profiles.len()) };
-        zone = zone.child(div().flex().items_center().gap(px(8.)).child(label("Profile"))
+        if on { zone = zone.child(div().flex().items_center().gap(px(8.)).child(label("Profile"))
             .child(tool("valdo-profile", false).text_size(SM).px(px(8.)).gap(px(6.)).text_color(FG)
                 .tooltip(tip("Your Not mods are kept on this Map mods profile and apply to every Valdo map. Switching it switches Map mods too.")).child(name.clone()).child(icon('\u{f078}', px(10.)).text_color(DIM))
                 .when(several > 0, |d| d.on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| { this.maps.menu = Some(MapMenu::Profiles(e.position)); cx.notify() }))))
-            .when(self.maps.saved, |d| d.child(div().min_w_0().truncate().text_size(XS).text_color(DIM).child(format!("Saved to {name}")))));
+            .when(self.maps.saved, |d| d.child(div().min_w_0().truncate().text_size(XS).text_color(DIM).child(format!("Saved to {name}"))))) }
 
         let shown: Vec<(usize, &Row)> = f.rows.iter().enumerate().filter(|(_, r)| open || r.is_void).collect();
         if !shown.is_empty() {
             let mut list = div().flex().flex_col().gap(px(2.)).pt(px(4.)).border_t_1().border_color(LINE);
             for (i, r) in shown { list = list.child(self.valdo_mod(i, r, &name, cx)) }
-            if open { list = list.child(self.valdo_add(&f, window, cx)) }
+            if open && on { list = list.child(self.valdo_add(&f, window, cx)) }
             zone = zone.child(list);
         }
         Some(zone.into_any_element())
@@ -66,16 +68,16 @@ impl Panel {
         let colour = match r.state { State::Has => UP, State::Not => DOWN, State::Any => FG };
         let over = self.maps.over == Some(i);
         let (state, text, next) = (r.state, r.text.clone(), r.text.clone());
-        div().id(("valdo-mod", i)).flex().items_center().gap(px(6.)).px(px(2.)).py(px(1.)).text_size(SM).line_height(px(16.)).rounded(px(2.))
+        div().placed(("valdo-mod", i)).flex().items_center().gap(px(6.)).px(px(2.)).py(px(1.)).text_size(SM).line_height(px(16.)).rounded(px(2.))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| {
                 if *on { this.maps.over = Some(i) } else if this.maps.over == Some(i) { this.maps.over = None }
                 cx.notify();
             }))
             .when(r.can_cycle, |d| d.cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).on_click(cx.listener(move |this, _, _, cx| this.set_valdo(&next, state.next(), cx))))
-            .child(if r.is_void { div().flex_none().w(px(37.4)).into_any_element() } else { self.rate_chip_for(("valdo-rate", i), Rated::Valdo(r.text.clone()), r.rating, Some(profile), cx) })
-            .child(div().id(("valdo-text", i)).flex_1().min_w_0().truncate().text_color(colour).when(state == State::Not, |d| d.line_through()).tooltip(mod_tip("Valdo map mod", &r.text, notes))
+            .child(if r.is_void || !self.kit.maps.set().on { div().flex_none().w(px(37.4)).into_any_element() } else { self.rate_chip_for(("valdo-rate", i), Rated::Valdo(r.text.clone()), r.rating, Some(profile), cx) })
+            .child(div().placed(("valdo-text", i)).flex_1().min_w_0().truncate().text_color(colour).when(state == State::Not, |d| d.line_through()).tooltip(mod_tip("Valdo map mod", &r.text, notes))
                 .child(r.text.split('\n').next().unwrap_or("").to_owned()))
-            .children(r.tag.map(|(word, why)| div().id(("valdo-tag", i)).flex_none().px(px(4.)).text_size(XS).text_color(DIM).border_1().border_color(LINE).rounded(px(2.)).tooltip(tip(why)).child(word)))
+            .children(r.tag.map(|(word, why)| div().placed(("valdo-tag", i)).flex_none().px(px(4.)).text_size(XS).text_color(DIM).border_1().border_color(LINE).rounded(px(2.)).tooltip(tip(why)).child(word)))
             // The switch shows on the row under the mouse; its place is always held.
             .when(r.can_cycle, |d| d.child(div().flex_none().relative()
                 .when(!over && state != State::Any, |d| d.child(div().absolute().size_full().flex().items_center().justify_end().pr(px(4.)).text_size(XS).text_color(colour).child(state.label())))
@@ -128,13 +130,13 @@ impl Panel {
         let (field, _) = self.maps.reward.as_ref()?;
         let query = field.read(cx).text().trim().to_owned();
         let lit = field.read(cx).is_focused(window);
-        let option = |i: usize, words: String| div().id(("reward-option", i)).px(px(6.)).py(px(1.)).text_size(SM).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).child(words);
+        let option = |i: usize, words: String| div().placed(("reward-option", i)).px(px(6.)).py(px(1.)).text_size(SM).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).child(words);
         Some(div().flex().flex_col().gap(px(2.)).pl(px(60.)).py(px(4.))
             .child(div().h(look::tall(22.)).px(px(6.)).body(SM).border_1().border_color(if lit { ACCENT } else { LINE_STRONG }).rounded(px(2.)).bg(RAISED).child(field.clone()))
             .child(option(0, "Any reward".into()).on_click(cx.listener(|this, _, _, cx| this.pick_reward(None, cx))))
             .children(self.maps.rewards.iter().enumerate().map(|(i, u)| {
                 let to = u.clone();
-                option(i + 1, format!("Foil {}", u.name)).tooltip(super::by_name::name_tip(&self.data, u.ref_name.clone())).on_click(cx.listener(move |this, _, _, cx| this.pick_reward(Some(&to), cx)))
+                self.names_item(option(i + 1, format!("Foil {}", u.name)), u.ref_name.clone()).on_click(cx.listener(move |this, _, _, cx| this.pick_reward(Some(&to), cx)))
             }))
             .when(!query.is_empty() && self.maps.rewards.is_empty(), |d| d.child(div().text_size(XS).text_color(DIM).child(format!("No unique matches \"{query}\""))))
             .into_any_element())
@@ -163,7 +165,7 @@ impl Panel {
         div().flex().flex_col().gap(px(2.)).pt(px(2.)).pl(px(13.))
             .child(div().h(look::tall(21.)).px(px(6.)).body(SM).when(!lit, |d| d.italic().border_dashed()).border_1().border_color(LINE_STRONG).rounded(px(2.)).child(field))
             .when(!query.is_empty() && hits.is_empty(), |d| d.child(div().text_size(XS).text_color(DIM).child(format!("No Valdo mod met yet matches \"{query}\". Enter adds it as typed."))))
-            .children(hits.into_iter().enumerate().map(|(i, m)| div().id(("valdo-hit", i)).px(px(6.)).py(px(1.)).text_size(SM).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).child(m.clone())
+            .children(hits.into_iter().enumerate().map(|(i, m)| div().placed(("valdo-hit", i)).px(px(6.)).py(px(1.)).text_size(SM).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(CHIP_GROUND)).child(m.clone())
                 .on_click(cx.listener(move |this, _, _, cx| this.add_valdo(&m, cx)))))
             .into_any_element()
     }
