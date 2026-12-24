@@ -42,11 +42,22 @@ pub struct Set {
     pub buying: bool,
     /// How long the lines in the dock stay after the last thing that happened, in ms. 0: until no offer is open.
     pub stay: i64,
+    pub rows: Rows,
+    /// The key that sends the front offer's next line.
+    pub step_key: Option<String>,
+    /// Its window is on the sales log, not on the offers.
+    pub on_log: bool,
+    pub history_open: bool,
 }
+/// How a folded offer looks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Rows { /** One line, its next step under the mouse. */ #[default] Hover, /** One line, its next step always there. */ Button, /** Two lines, without. */ Full }
 impl Set {
     pub fn of(tool: &Value) -> Set {
         let on = |k: &str| tool[k] != false;
-        Set { replies: tool["replies"].clone(), ping: on("ping"), buying: on("trackBuying"), stay: (tool["bubbleSeconds"].as_f64().unwrap_or(30.) * 1000.).ceil().clamp(0., 7. * 86_400_000.) as i64 }
+        Set { replies: tool["replies"].clone(), ping: on("ping"), buying: on("trackBuying"), stay: (tool["bubbleSeconds"].as_f64().unwrap_or(30.) * 1000.).ceil().clamp(0., 7. * 86_400_000.) as i64,
+            rows: match tool["rowStyle"].as_str() { Some("button") => Rows::Button, Some("full") => Rows::Full, _ => Rows::Hover },
+            step_key: tool["stepHotkey"].as_str().filter(|k| !k.is_empty()).map(Into::into), on_log: tool["tab"] == "log", history_open: tool["historyOpen"] == true }
     }
 }
 

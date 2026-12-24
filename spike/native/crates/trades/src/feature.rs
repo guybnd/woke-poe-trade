@@ -2,7 +2,7 @@
 //! desk of the game you play gets the log, the keys and the clicks, and what it
 //! wants done is done here.
 use crate::book::{Offer, Reply};
-use crate::desk::{Desk, DockLine, Hands, Set};
+use crate::desk::{Desk, DockLine, Hands, Rows, Set};
 use crate::history::{Save, What};
 use crate::sales::{self, Sale};
 use serde_json::{Value, json};
@@ -12,7 +12,7 @@ use std::time::Duration;
 use woke_core::Game;
 use woke_feature::{Cx, Feature, Lane, Line, Log, Played, Sound, Unsent};
 use woke_net::prices::book::PriceBook;
-use woke_net::prices::units::PriceUnit;
+use woke_net::prices::units::{PriceUnit, Rates};
 
 pub const KIND: &str = "woke-trade";
 
@@ -85,7 +85,12 @@ pub struct Shown {
     pub sales: Arc<Vec<Sale>>,
     pub sales_read: bool,
     pub sales_error: Option<String>,
-    pub divine: Option<f64>,
+    /// What sums are written with.
+    pub rates: Rates,
+    pub rows: Rows,
+    pub step_key: Option<String>,
+    pub on_log: bool,
+    pub history_open: bool,
     pub prices_at: Option<i64>,
 }
 
@@ -113,6 +118,11 @@ pub enum Do {
     ReadSales,
     /// "Sound on new offers".
     Ping(bool),
+    /// The window's tab: the sales log, or the offers.
+    OnLog(bool),
+    HistoryOpen(bool),
+    /// Settings, at Trades.
+    Settings,
 }
 
 /// A line that waits for the files it's measured against.
@@ -233,7 +243,7 @@ impl Feature for Trades {
     fn state(&self) -> Shown {
         let price = |n: &str| worth(&self.prices, n);
         let rates = self.prices.rates(self.unit);
-        let Some(t) = self.table() else { return Shown { game: self.now, offers: vec![], older: vec![], front: None, expanded: None, afk: false, in_dock: false, count: 0, unseen: false, here: false, lines: vec![], note: None, sales: Arc::default(), sales_read: false, sales_error: None, divine: None, prices_at: None } };
+        let Some(t) = self.table() else { return Shown { game: self.now, offers: vec![], older: vec![], front: None, expanded: None, afk: false, in_dock: false, count: 0, unseen: false, here: false, lines: vec![], note: None, sales: Arc::default(), sales_read: false, sales_error: None, rates, rows: Rows::default(), step_key: None, on_log: false, history_open: false, prices_at: None } };
         let d = &t.desk;
         let row = |o: &Offer| Row {
             value: sales::chaos(o.price.as_ref(), &price).map(|c| rates.price(c)).filter(|v| *v != crate::read::price_label(o.price.as_ref(), d.game)),
@@ -257,7 +267,11 @@ impl Feature for Trades {
             sales: t.league.clone(),
             sales_read: d.sales_read,
             sales_error: d.sales_error.clone(),
-            divine: self.prices.divine,
+            rates,
+            rows: d.set.rows,
+            step_key: d.set.step_key.clone(),
+            on_log: d.set.on_log,
+            history_open: d.set.history_open,
             prices_at: self.prices.updated_at.map(|t| t as i64),
         }
     }
@@ -297,7 +311,13 @@ impl Feature for Trades {
         self.at_desk(cx, |d, h| d.tick(h));
     }
     fn act(&mut self, what: Do, cx: &mut Cx<Self>) {
-        if let Do::Ping(on) = what { return cx.change_tool(KIND, |w| w["ping"] = on.into()) }
+        match what {
+            Do::Ping(on) => return cx.change_tool(KIND, |w| w["ping"] = on.into()),
+            Do::OnLog(on) => return cx.change_tool(KIND, |w| w["tab"] = if on { "log" } else { "offers" }.into()),
+            Do::HistoryOpen(on) => return cx.change_tool(KIND, |w| w["historyOpen"] = on.into()),
+            Do::Settings => return cx.open("settings", json!({ "page": "Trades" })),
+            _ => {}
+        }
         if what == Do::ReadSales && let Some(t) = &mut self.tables[self.now as usize] { Self::read_sales(&mut t.desk, cx) }
         match what { Do::Card(open) => self.look.card = open, Do::Window { shown, on_offers } => (self.look.window, self.look.on_offers) = (shown, on_offers), _ => {} }
         let look = self.look;
@@ -314,7 +334,7 @@ impl Feature for Trades {
             Do::NoteOver(n) => d.note_over(n),
             Do::LineClosed(key) => d.line_closed(&key, h),
             Do::Card(_) | Do::Window { .. } => look.tell(d),
-            Do::ReadSales | Do::Ping(_) => {}
+            Do::ReadSales | Do::Ping(_) | Do::OnLog(_) | Do::HistoryOpen(_) | Do::Settings => {}
         })
     }
 }

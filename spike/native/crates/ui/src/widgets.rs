@@ -74,7 +74,8 @@ impl Act {
             Some((act, word.trim().to_string().into()))
         }).collect()
     }
-    fn sign(self) -> Div {
+    /// The mouse by itself, as in a window's foot.
+    pub fn sign(self) -> Div {
         let mouse = |lit: Div| div().relative().flex_none().w(px(9.)).h(px(12.)).rounded(px(4.)).border_1().border_color(Rgba { a: 0.75, ..DIM }).child(lit.absolute().bg(ACCENT));
         let left = || mouse(div().left_0().top_0().w(px(3.5)).h(px(5.)).rounded_tl(px(3.)));
         match self {
