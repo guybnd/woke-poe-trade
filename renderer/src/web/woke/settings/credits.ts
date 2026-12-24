@@ -1,8 +1,7 @@
 // Every outside project the toolkit forks, ports from, reads data from or took
 // an idea from. Shown on the Credits page in settings; add a row when a new
-// source comes in. `license` is only for projects that publish one.
-import { inNativeApp } from '../shared/native'
-
+// source comes in. `license` is only for projects that publish one. The website
+// reads this file too, so it brings nothing else in.
 export interface Credit {
   name: string
   url: string
@@ -32,7 +31,7 @@ const NATIVE_ONLY: Credit[] = [
   { name: 'Leptonica', url: 'http://www.leptonica.org/', use: 'Prepares pictures of the screen for reading.', license: 'BSD-2-Clause' }
 ]
 
-export const CREDIT_GROUPS: CreditGroup[] = [
+export const creditGroups = (native: boolean): CreditGroup[] => [
   {
     id: 'built-on',
     title: 'Built on',
@@ -98,7 +97,7 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     id: 'libraries',
     title: 'Libraries',
     credits: [
-      ...(inNativeApp() ? NATIVE_ONLY : TODAY_ONLY),
+      ...(native ? NATIVE_ONLY : TODAY_ONLY),
       { name: 'Vue', url: 'https://vuejs.org/', use: 'Draws the interface.', license: 'MIT' },
       { name: 'Tesseract', url: 'https://github.com/tesseract-ocr/tesseract', use: 'Reads text on screen for scans.', license: 'Apache-2.0' },
       { name: 'Font Awesome Free', url: 'https://fontawesome.com/', use: 'Interface icons.', license: 'CC BY 4.0, OFL-1.1, MIT' },
@@ -111,5 +110,6 @@ export const CREDIT_GROUPS: CreditGroup[] = [
     ]
   }
 ]
+export const CREDIT_GROUPS = creditGroups(false)
 
 export const CREDIT_NAMES = CREDIT_GROUPS.flatMap(g => g.credits.map(c => c.name))

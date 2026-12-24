@@ -135,5 +135,9 @@ test('the run timer draws no empty box while the campaign card holds it', async 
   await overlay.boot({ widgets: [CAMPAIGN, RUN_TIMER], overlayActive: true })
   await overlay.replayLog('client-logs/campaign-act1.txt')
   await expect(overlay.dockIcon('campaign')).toBeVisible()
-  await expect(overlay.widget('woke-run-timer').locator('[data-w-panel]')).toHaveCount(0)
+  // The native app starts with every window shut: one open at the start was
+  // clicked, and shows its splits.
+  const timer = overlay.widget('woke-run-timer')
+  if (process.env.WOKE_NATIVE_HOST) await expect(timer.getByRole('tab', { name: 'Splits' })).toBeVisible()
+  else await expect(timer.locator('[data-w-panel]')).toHaveCount(0)
 })
