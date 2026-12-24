@@ -9,11 +9,11 @@ import { priceHistory } from './history'
 import { STACKED_DECK, cardCap, cardChance } from '../shared/card-cap'
 import { useUnidPrice } from '../shared/price'
 import { VARIABLE_ITEMS } from '../shared/unid-prices'
-import { cheapestRow, isMapDropRow, isRunicBase, itemChaos, withoutRunicBases, wombgiftLevel } from '../shared/price-row'
+import { cheapestRow, isMapDropRow, isRunicBase, itemChaos, withoutRunicBases } from '../shared/price-row'
 import { uniqueFromArt } from '../shared/unid-art'
 import { MOD_KEYED_UNIQUES, forbiddenQuery, modKeyedVariant, shrineBeltQuery } from '../shared/unique-mod-variant'
 import { isPoe2Data } from '@/assets/data'
-import { categoryOfSlug, gemVariant, isRolledMap, isUniqueFrame, mapBase, modKind } from './valuation'
+import { categoryOfSlug, gemVariant, giftLevel, isRolledMap, isUniqueFrame, mapBase, modKind } from './valuation'
 import type { Priced, PriceOf, StashItemLike } from './valuation'
 
 interface Row { name?: string, chaos: number, variant?: string, graph?: Array<number | null> }
@@ -160,7 +160,7 @@ export function ninjaPriceOf (): PriceOf {
     }
     const rows = ninja.findPricesByName('ITEM', item.typeLine) as Row[]
     // A Wombgift: its own level's row; that one missing, or its level unread, a map drop's.
-    const level = item.ilvl ? wombgiftLevel(item.typeLine, item.ilvl) : null
+    const level = giftLevel(item)
     const gift = rows.find(r => level != null && r.variant === level) ?? rows.find(isMapDropRow)
     if (gift) return { chaos: gift.chaos, category: 'other', graph: gift.graph, variant: gift.variant, history: priceHistory('ITEM', item.typeLine, gift.variant) }
     const any = cheapestRow(rows

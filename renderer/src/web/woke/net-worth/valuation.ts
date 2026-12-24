@@ -6,7 +6,7 @@ import type { StashGain } from '../shared/stash-gain'
 import { HOLD_RATIO, HOLD_MIN_JUMP, HOLD_MS, ONE_DAY_MIN, priceStep } from '../shared/price-trust'
 import type { Category, HoldKind } from '../shared/price-trust'
 import { localDay } from '../shared/numbers'
-import { wombgiftLevel } from '../shared/price-row'
+import { WOMBGIFT_LEVELS, wombgiftLevel } from '../shared/price-row'
 import { isWombgiftKey, kindlessKey, uniqueModKind } from '../shared/unique-mod-variant'
 import { isPoe2Data } from '@/assets/data'
 
@@ -334,8 +334,13 @@ const TIER_MAP_KEY = /^[MR]:.*\bMap \(Tier \d+\)(\|T\d+)?$/
 // is. null for everything else.
 export function modKind (item: StashItemLike): string | null {
   if (isUniqueFrame(item.frame)) return item.mods?.length ? uniqueModKind(item.name || item.typeLine, item.mods) : null
-  const level = item.ilvl && !isPoe2Data() ? wombgiftLevel(item.typeLine, item.ilvl) : null
+  const level = giftLevel(item)
   return level && `Level ${level}+`
+}
+
+// The level poe.ninja lists a PoE 1 Wombgift at; null for all else, or its level unread.
+export function giftLevel (item: Pick<StashItemLike, 'typeLine' | 'ilvl'>): string | null {
+  return item.ilvl && !isPoe2Data() ? wombgiftLevel(item.typeLine, item.ilvl) : null
 }
 
 export function itemKey (item: StashItemLike): string {
@@ -394,6 +399,9 @@ export function unidPrefs (prefs: PricePrefs, items: readonly StashItemLike[], i
   return { ...prefs, prices: Object.fromEntries(prices), ignored: [...ignored], unidKeys: true }
 }
 
+// Every level's key of a Wombgift: one left out by name is left out whatever its level.
+const giftKeys = (name: string) => WOMBGIFT_LEVELS.map(ilvl => itemKey({ name: '', typeLine: name, baseType: name, frame: 5, stack: 1, icon: '', ilvl }))
+
 // Your price or ignore for a unique priced by a mod went by one key for every
 // kind ("Mageblood Heavy Belt"): the kinds you hold take it over, once. With
 // none held it waits for the first one. The old key stays: an unidentified
@@ -411,7 +419,7 @@ export function kindPrefs (prefs: PricePrefs, items: readonly StashItemLike[]): 
       if (from == null || from === key || !waiting.includes(from)) continue
       taken.add(from)
       if (prices[from] != null && prices[key] == null) prices[key] = prices[from]
-      if (ignored.has(from)) ignored.add(key)
+      if (ignored.has(from)) for (const k of isWombgiftKey(from) ? giftKeys(from) : [key]) ignored.add(k)
     }
   }
   if (prefs.kindsLeft && !gifts.length && !taken.size) return prefs
@@ -431,7 +439,8 @@ export function kindBaseline (before: Baseline | null, items: readonly StashItem
   const out = { ...before }
   for (const [from, kinds] of held) {
     const [key] = kinds
-    if (kinds.size === 1 && before[from] && !before[key]) out[key] = before[from]
+    // A Wombgift's old price was the cheapest level's, not the one held.
+    if (kinds.size === 1 && !isWombgiftKey(from) && before[from] && !before[key]) out[key] = before[from]
   }
   return out
 }

@@ -6,7 +6,7 @@ export interface PriceRowLike { type?: string, name?: string, variant?: string |
 // "40"), and the low ones cost the most (174c at 40 against 14c at 75,
 // Covens). An item goes with the highest level it reaches. PoE 2's have one
 // plain row each.
-const WOMBGIFT_LEVELS = [40, 68, 75, 84]
+export const WOMBGIFT_LEVELS = [40, 68, 75, 84]
 export function wombgiftLevel (name: string, itemLevel: number): string | null {
   if (!name.endsWith(' Wombgift')) return null
   return String(WOMBGIFT_LEVELS.filter(l => l <= itemLevel).at(-1) ?? WOMBGIFT_LEVELS[0])
@@ -15,7 +15,7 @@ export function wombgiftLevel (name: string, itemLevel: number): string | null {
 // With only a name to go by, an item is taken as a drop in a map of this tier
 // (Guy, 2026-12-24). Tier 1 is area level 68.
 export const ASSUMED_MAP_TIER = 15
-const ASSUMED_LEVEL = 67 + ASSUMED_MAP_TIER
+export const ASSUMED_LEVEL = 67 + ASSUMED_MAP_TIER
 
 // The row such a drop has, where poe.ninja lists the item by level.
 export function isMapDropRow (row: { name?: string, variant?: string | null }): boolean {

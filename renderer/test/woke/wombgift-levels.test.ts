@@ -25,16 +25,20 @@ vi.mock('@/web/background/Prices', () => ({
     findPricesByName: (ns: string, name: string) => findVariants(db, ns, name)
   })
 }))
+vi.mock('@/web/Config', () => ({ AppConfig: () => ({ leagueId: 'Covens' }) }))
+vi.mock('@/web/woke/shared/host', () => ({ hostRequest: async () => null }))
 vi.mock('@/web/woke/market/hook', () => ({ lastWokePrices: () => null }))
 vi.mock('@/web/woke/shared/price', () => ({ useUnidPrice: () => () => null }))
 vi.mock('@/web/woke/shared/unid-art', () => ({ uniqueFromArt: () => null }))
 const { ninjaPriceOf } = await import('@/web/woke/net-worth/prices')
-const { baselineOf, diffStash, itemKey, kindPrefs, valueStash } = await import('@/web/woke/net-worth/valuation')
+const { baselineOf, diffStash, itemKey, kindBaseline, kindPrefs, valueStash } = await import('@/web/woke/net-worth/valuation')
 const { lineTip, plainItemName } = await import('@/web/woke/net-worth/tips')
 
+const { saleMenuRef, saleTip } = await import('@/web/woke/net-worth/sale-tip')
+const { countHeld } = await import('@/web/woke/ui/tooltip/held')
 const poe1 = splitJsonBlob(await FEEDS.poe1())
 const poe2 = splitJsonBlob(JSON.stringify({ itemOverviews: [{ type: 'Wombgift', lines: [{ name: 'Lavish Wombgift', chaos: 3, graph: [0, 0, 0, 0, 0, 0, 0] }] }] }))
-const gift = (name: string, ilvl?: number, stack = 1) => ({ name: '', typeLine: name, baseType: name, frame: 0, stack, icon: '', ...(ilvl ? { ilvl } : {}) })
+const gift = (name: string, ilvl?: number, stack = 1) => ({ name: '', typeLine: name, baseType: name, frame: 5, stack, icon: '', ...(ilvl ? { ilvl } : {}) })
 const read = (items: Array<ReturnType<typeof gift>>, prefs?: Parameters<typeof valueStash>[2]) =>
   valueStash([{ id: 't', name: 'Breach', items }], ninjaPriceOf(), prefs)
 const ANCIENT = 'Ancient Wombgift'
@@ -76,6 +80,8 @@ describe('PoE 1', () => {
       ['Ancient Wombgift', 1, 14, '75']
     ])
     expect(v.chaos).toBeCloseTo(174 + 54.8 + 28 + 14)
+    // Marked as a plain item, not currency: the same.
+    expect(read([{ ...gift(ANCIENT, 40), frame: 0 }]).chaos).toBe(174)
     // The hover asks for the same row.
     expect(lineTip(v.lines[0])).toMatchObject({ name: ANCIENT, variant: '40', menu: { name: ANCIENT, variant: '40' } })
     expect(plainItemName(v.lines[0].name)).toBe(ANCIENT)
@@ -85,6 +91,8 @@ describe('PoE 1', () => {
     db = poe1
     const before = baselineOf(read([gift(ANCIENT, undefined, 3)]))
     expect(diffStash(before, read([gift(ANCIENT, 40), gift(ANCIENT, 82, 2)]), 2)).toMatchObject({ added: [], removed: [], netChaos: 0 })
+    // The old price isn't the one a level 40 one is held at.
+    expect(kindBaseline(before, [gift(ANCIENT, 40)])![itemKey(gift(ANCIENT, 40))]).toBeUndefined()
     // One more is the only gain.
     expect(diffStash(before, read([gift(ANCIENT, 82, 4)]), 2)).toMatchObject({ removed: [], netChaos: 14 })
   })
@@ -96,6 +104,8 @@ describe('PoE 1', () => {
     const moved = kindPrefs({ prices: { [ANCIENT]: 50 }, ignored: ['Lavish Wombgift'], kindsLeft: [] }, [gift(ANCIENT, 40), gift('Lavish Wombgift', 75)])
     expect(moved.prices[key(40)]).toBe(50)
     expect(moved.ignored).toContain(itemKey(gift('Lavish Wombgift', 75)))
+    // Left out: every level.
+    expect(moved.ignored).toContain(itemKey(gift('Lavish Wombgift', 40)))
     // Another level found later keeps poe.ninja's price.
     expect(kindPrefs(moved, [gift(ANCIENT, 40), gift(ANCIENT, 82)])).toBe(moved)
     const cleared = { ...moved, prices: { [ANCIENT]: 50 } }
@@ -103,6 +113,14 @@ describe('PoE 1', () => {
     // None held yet: it waits.
     const waits = kindPrefs({ prices: { [ANCIENT]: 50 }, ignored: [] }, [])
     expect(kindPrefs(waits, [gift(ANCIENT, 68)]).prices[key(68)]).toBe(50)
+  })
+
+  it('a sale is hovered and priced at its level, and held ones are counted by it', () => {
+    const sale = { ...gift(ANCIENT, 40), id: 's', at: 1, frameType: 5, price: { amount: 1, currency: 'chaos' } } as never
+    expect(saleTip(sale)).toMatchObject({ name: ANCIENT, variant: '40' })
+    expect(saleMenuRef(sale)).toEqual({ name: ANCIENT, variant: '40' })
+    const held = countHeld({ tabs: [{ items: [gift(ANCIENT, 40), gift(ANCIENT, 82, 4)] }] })
+    expect([...held]).toEqual([[ANCIENT, 5], [`${ANCIENT}|40`, 1], [`${ANCIENT}|75`, 4]])
   })
 
   it('the loot filter tiers one by the tier 15 price, but never hides by it', () => {
