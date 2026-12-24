@@ -7350,10 +7350,12 @@ dependencies = [
  "woke-pob",
  "woke-price",
  "woke-screen",
+ "woke-searches",
  "woke-settings",
  "woke-setup",
  "woke-signin",
  "woke-tab",
+ "woke-trades",
  "woke-ui",
  "woke-web",
 ]
@@ -7677,6 +7679,23 @@ dependencies = [
  "image",
  "serde_json",
  "woke-base",
+]
+
+[[package]]
+name = "woke-searches"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "regex",
+ "serde_json",
+ "url",
+ "woke-base",
+ "woke-core",
+ "woke-feature",
+ "woke-net",
+ "woke-price",
+ "woke-settings",
+ "woke-tree",
 ]
 
 [[package]]

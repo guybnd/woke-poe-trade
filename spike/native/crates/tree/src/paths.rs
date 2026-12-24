@@ -68,7 +68,7 @@ pub(crate) fn tree<'a>(items: impl IntoIterator<Item = &'a Item>, kept: &[String
     root
 }
 /// Every folder, as the list shows them.
-pub(crate) fn full_order(items: &[Item], kept: &[String], order: &[String]) -> Vec<String> {
+pub fn full_order(items: &[Item], kept: &[String], order: &[String]) -> Vec<String> {
     let mut out = vec![];
     tree(items, kept, order).paths(&mut out);
     out

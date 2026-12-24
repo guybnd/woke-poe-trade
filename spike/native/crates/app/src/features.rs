@@ -11,6 +11,9 @@ use woke_feature::{App, Asked, Features, Played, Sound};
 use woke_settings::Game;
 
 /// Every feature of the app, a line each.
+///
+/// Trades (woke_trades) and Trade searches (woke_searches) join with their windows:
+/// as long as today's pages do the same work, each line would be heard twice.
 fn all(_to: &Features) {}
 
 pub fn new(host: Arc<OnceLock<Weak<Host>>>, tell: UnboundedSender<Word>) -> (Arc<Features>, Arc<Chats>) {
