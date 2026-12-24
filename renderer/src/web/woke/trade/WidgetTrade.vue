@@ -683,12 +683,8 @@ onUnmounted(() => {
   stopFollowing?.()
   stopPoe2Prices?.()
   hotkeys.abort()
-<<<<<<< ours
-  stopClock()
-=======
-  clearInterval(clock)
   chatDropped.abort()
->>>>>>> theirs
+  stopClock()
   clearTimeout(lingerTimer)
 })
 

@@ -65,7 +65,7 @@ impl Overlay {
             // Not a window of the page's.
             PlayEvent::ShowNews(id) if self.play.icons.read(cx).news_kind(id) == Some("woke-loot-filter") => self.show_filter_news(id, window, cx),
             // The page knows each line's own place.
-            PlayEvent::ShowNews(id) => { platform::send(Cmd::OpenOverlay); self.tools.read(cx).to_dock(&json!({ "id": "whats-new", "do": "show", "arg": id })) }
+            PlayEvent::ShowNews(id) => { platform::send(Cmd::OpenOverlay); self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "whats-new", "do": "show", "arg": id }), true, cx)) }
             PlayEvent::Pins(text) => super::place::save("pins.json", &Value::from(text.as_str())),
             PlayEvent::Keyboard(Some(area)) => platform::ask_keyboard(*area),
             PlayEvent::Keyboard(None) => platform::give_back_keyboard(),
