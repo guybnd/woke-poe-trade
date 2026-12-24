@@ -1,6 +1,6 @@
 # What is left to prove on Windows
 
-Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.json` is the same for a script. Change the parts, not this file. Every row of GAPS.md that isn't proven on Windows is in one group: the hardest its parts need. Ids never change. A row counts as proven only when all its parts passed in each game they name; "What it leaves open" says what a pass doesn't show.
+Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.json` is the same for a script. Change the parts, not this file. Every row of GAPS.md that isn't proven on Windows is in one group: the hardest its parts need. Ids never change. A part stays here when its row is proven, marked "proven": it still runs each time, to notice when it breaks. A row counts as proven only when all its parts passed in each game they name; "What it leaves open" says what a pass doesn't show.
 
 | Group | Rows |
 |---|---|
@@ -8,6 +8,7 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 | b: can be scripted | 117 |
 | c: needs a person at the laptop | 7 |
 | d: needs the real game or Guy's sign-in | 12 |
+| proven, still run | 1 |
 
 **a** (4): First-day prices, PoE 2 filter names, Not needed in native, What's new at each release.
 
@@ -212,6 +213,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `stacked-decks` | Stacked decks | b | PoE 1 | script | Open, type an own price, sort, close, open. | `js`: rows with prices from the made-up answers, the own price kept; picture. |  | nothing |
 | `tool-data` | Tool data | b | both | script | Open every tool. | No page error, no failed request (`a.errors`, the debug port's network list), item pictures drawn. |  | nothing |
 | `path-of-building-files` | Path of Building files | c | both | script | The made-up home has `Documents/Path of Building/Builds` (`Path of Building (PoE2)`) with `testing/fixtures/pob`; open PoB builds, open one, then save that file from outside. | `js`: the builds are listed; the changed one is read again. |  | nothing |
+| `f5-and-zoom-in-tools` | F5 and zoom in tools | proven | both | script | Keyboard in the Regex library's box, `abc` typed: F5, Ctrl + R, Ctrl + Plus, Ctrl + Minus, Ctrl + wheel, Ctrl + F; copy and paste; right-click a row. | `js`: the page didn't load again, `devicePixelRatio` and width as before, `abcabc` after the paste, the row's own menu opens; `got` is empty. |  | nothing |
 | `sites-in-tools` | Sites in tools | d | both | script | Regex builder's poe.re, Labyrinth's picture (PoE 1), the wiki and trade site tabs: click in the site, then Escape, Ctrl + W and Shift + Space. | The debug port lists each site as a page of its own; picture: our window over it; each key works while the site has the keyboard. | Not written yet: the only part that looks at the real sites. | Opens real public sites, not signed in |
 | `site-over` | Sites in tools | d | both | script | A page of this PC in poe.re's window: drag the window, lay the Regex library over it, right-click its title bar, rest on Reload. | Pictures: the site moves with its window and leaves nothing behind; the other window, the menu and the tooltip lie over it. | A page of this PC, not a real site; a trail in the middle of a drag isn't looked for. | nothing |
 | `all-tools-over-tools` | Sites in tools | d | both | script | Click in the site, then All tools' icon, type `regex library`, Enter. | The site had the click but none of the typing; the Regex library opens; picture: All tools lies over the site. | A page of this PC, not a real site. If All tools and the site don't share a place, that it lies over the site stays unproven. | nothing |
