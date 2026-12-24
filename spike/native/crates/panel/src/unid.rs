@@ -19,7 +19,12 @@ pub(crate) struct Picker {
     made: Option<bool>,
     open: bool,
     rows: Vec<Row>,
+    /// Set once, so no tile moves under the mouse; none while the prices are on their way.
+    order: Option<Vec<String>>,
+    late: bool,
 }
+/// How long the tiles wait for the prices.
+const HOLD: std::time::Duration = std::time::Duration::from_millis(1500);
 
 /// PoE 2's uniques that can't drop.
 static RULES: OnceLock<RuledOut> = OnceLock::new();
@@ -48,9 +53,19 @@ impl Panel {
     pub fn with_unid(mut self, cx: &mut Context<Self>) -> Panel {
         let Some(of) = resolve(&self.data, &self.item, RULES.get()) else { return self };
         let only = if of.fits.len() == 1 { Some(of.fits[0].clone()) } else { None };
-        self.unid = Some(Picker { of, made: None, open: false, rows: vec![] });
+        self.unid = Some(Picker { of, made: None, open: false, rows: vec![], order: None, late: false });
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(HOLD).await;
+            let _ = this.update(cx, |this, cx| { this.unid_late(); cx.notify() });
+        }).detach();
         if let Some(one) = only { self.take_unique(one, false, cx); }
         self
+    }
+    /// The prices took too long: the tiles show in the order known now.
+    fn unid_late(&mut self) {
+        let Some(u) = self.unid.as_mut().filter(|u| u.order.is_none()) else { return };
+        u.late = true;
+        self.unid_rows();
     }
     /// The check starts over as this unique.
     fn take_unique(&mut self, unique: Arc<BaseType>, by_you: bool, cx: &mut Context<Self>) -> bool {
@@ -97,14 +112,20 @@ impl Panel {
             }
             rows.push((b.clone(), chaos.unwrap_or(0.)));
         }
-        u.of.sort(&mut rows);
+        let order = match &u.order {
+            Some(o) => o.clone(),
+            None if book.is_some() || u.late => { u.of.sort(&mut rows); rows.iter().map(|r| r.0.ref_name.clone()).collect() }
+            None => return,
+        };
+        rows.sort_by_key(|r| order.iter().position(|n| *n == r.0.ref_name));
         let rows = rows.into_iter().map(|(base, _)| {
             let listed = as_listed(&base);
             Row { price: words.remove(&base.ref_name), tip: has_item_tip(&self.data, &listed).then(|| Arc::new(listed)), base }
         }).collect();
-        if let Some(u) = &mut self.unid { u.rows = rows }
+        if let Some(u) = &mut self.unid { (u.rows, u.order) = (rows, Some(order)) }
     }
     pub(crate) fn unid_step(&mut self, step: &str, cx: &mut Context<Self>) {
+        self.unid_late();
         match step {
             "list" => if let Some(u) = &mut self.unid { u.open = true },
             _ => if let Some(b) = self.unid.as_ref().and_then(|u| u.rows.first()).map(|r| r.base.clone()) { self.pick_unique(b, cx) },
@@ -123,14 +144,17 @@ impl Panel {
         }
     }
     fn unid_picker(&self, u: &Picker, cx: &mut Context<Self>) -> Div {
-        let tiles: Vec<_> = u.rows.iter().enumerate().map(|(i, r)| {
+        // Empty tiles while the prices are on their way: nothing to click until the order is final.
+        let waiting = if u.order.is_none() { u.of.on_base.len() } else { 0 };
+        let tiles: Vec<_> = (0..waiting).map(|_| div().flex_1().min_w_0().p(px(8.)).h(px(66.)).bg(CHIP_ON).border_1().border_color(ca(0, 0.)).rounded(px(4.)).into_any_element()).chain(u.rows.iter().enumerate().map(|(i, r)| {
             let pick = r.base.clone();
             div().id(("unid", i)).flex_1().min_w_0().flex().items_center().gap(px(12.)).p(px(8.)).bg(CHIP_ON).border_1().border_color(ca(0, 0.)).rounded(px(4.)).cursor_pointer().hover(|s| s.border_color(CHIP_LINE))
                 .child(item_picture(&r.base.icon, 48.))
                 .child(div().flex_1().min_w_0().flex().flex_col().line_height(relative(1.25)).child(self.unique_name(("unid-name", i), r))
-                    .children(r.price.clone().map(|p| div().num(SM).text_color(DIM).flex().justify_end().child(p))))
+                    // Its line is kept, so a late price moves nothing.
+                    .child(div().num(SM).text_color(DIM).min_h(px(14.)).flex().justify_end().children(r.price.clone())))
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_unique(pick.clone(), cx))).into_any_element()
-        }).collect();
+        })).collect();
         let mut tiles = tiles.into_iter();
         let mut rows = vec![];
         while let Some(a) = tiles.next() {
@@ -150,7 +174,7 @@ impl Panel {
         let head = div().flex().items_center().gap(px(8.)).px(px(16.)).py(px(3.)).bg(WELL).border_b_1().border_color(LINE).body(MD)
             .child(item_picture(&now.icon, 22.))
             .child(div().min_w_0().truncate().text_color(UNIQUE).map(|d| match row { Some(r) => d.child(self.unique_name(("unid-now", 0), r)), None => d.child(now.name.clone()) }))
-            .child(div().id("unid-why").flex_none().ml(px(-4.)).text_color(DIM).tooltip(tip(why)).map(|d| if by_you { d.child(icon('\u{f00c}', px(10.))) } else { d.child("*") }))
+            .child(div().id("unid-why").flex_none().ml(px(-4.)).text_color(DIM).tooltip(tip(why)).child(icon('\u{f00c}', px(10.))))
             .child(div().flex_1())
             .child(div().id("unid-change").flex_none().text_size(SM).text_color(DIM).underline().cursor_pointer().hover(|s| s.text_color(ACCENT)).child(if u.open { "Close" } else { "Change" })
                 .on_click(cx.listener(|this, _, _, cx| { if let Some(u) = &mut this.unid { u.open = !u.open } cx.notify() })));
