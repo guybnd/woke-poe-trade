@@ -6,7 +6,7 @@ const list = () => (window as { wokeNative?: string[] }).wokeNative
 export function inNativeApp (): boolean {
   return list() != null
 }
-export function drawnNatively (part: 'big-hit' | 'notices'): boolean {
+export function drawnNatively (part: 'big-hit' | 'notices' | 'scan-marks' | 'tree-marks'): boolean {
   return list()?.includes(part) ?? false
 }
 /** The app shows its browser window for a tool the page opens by itself. */

@@ -189,3 +189,81 @@ fn a_scan_goes_on_when_its_reader_dies() {
     wait("another reading", || d.count("reading") == 2);
     assert_eq!(d.ask("runeshape-scan-status", json!({}))["running"], true);
 }
+
+/// What the app drew over the game, as the overlay's window does it: off and
+/// on a little after it's asked.
+fn mark(d: &Desk, places: Vec<Rect>) -> (Arc<woke_screen::marks::Marks>, Arc<AtomicUsize>) {
+    let (marks, hides) = (d.screen.marks(), Arc::new(AtomicUsize::new(0)));
+    let clean = d.game.img.lock().unwrap().crop(Rect { x: 0, y: 0, w: 1920, h: 1080 });
+    let (game, m, h) = (d.game.clone(), Arc::downgrade(&marks), hides.clone());
+    let show = move |up: bool| {
+        let Some(m) = m.upgrade() else { return };
+        if up { m.at(places.clone()) }
+        for p in &places { game.img.lock().unwrap().fill(*p, if up { None } else { Some((&clean, p.x, p.y)) }) }
+        if !up { m.at(vec![]) }
+    };
+    show(true);
+    marks.told(move |hide| { h.fetch_add(hide as usize, Ordering::SeqCst); show(!hide) });
+    (marks, hides)
+}
+
+#[test]
+fn our_own_marks_are_never_read() {
+    let d = desk(combos(), 60_000);
+    d.ask("runeshape-scan-start", json!({}));
+    wait("a reading", || d.count("reading") == 1);
+    let first = d.said.lock().unwrap().iter().find(|(_, d)| d["type"] == "reading").unwrap().1["reading"]["data"].clone();
+    // Black over the runes themselves: nothing is read again, or taken off the screen.
+    let on = |r: &Value| { let n = |k: &str, by: i32| (r[k].as_f64().unwrap() * by as f64) as i32; Rect { x: n("x", 1920), y: n("y", 1080), w: n("width", 1920), h: n("height", 1080) } };
+    let places: Vec<Rect> = first["rows"].as_array().unwrap().iter().flat_map(|r| r["keys"].as_array().unwrap()).map(|k| on(&k["rect"])).collect();
+    assert!(places.len() > 3);
+    let (_marks, hides) = mark(&d, places);
+    let shots = d.shots();
+    wait("three more looks", || d.shots() >= shots + 3);
+    assert_eq!((d.count("reading"), d.count("clear"), hides.load(Ordering::SeqCst)), (1, 0, 0));
+    // Read anew at the player's wish: once, without them, and the same is read.
+    d.ask("runeshape-scan-reread", json!({}));
+    wait("it read again", || d.count("reading") == 2);
+    let again = d.said.lock().unwrap().iter().filter(|(_, d)| d["type"] == "reading").nth(1).unwrap().1["reading"]["data"].clone();
+    assert_eq!((again, hides.load(Ordering::SeqCst)), (first, 1));
+}
+
+fn states(d: &Desk) -> Vec<(bool, bool)> { d.said.lock().unwrap().iter().filter(|(_, d)| d["type"] == "state").map(|(_, d)| (d["running"] == true, d["once"] == true)).collect() }
+fn once(d: &Desk) -> bool { d.ask("runeshape-scan-status", json!({}))["once"] == true }
+
+#[test]
+fn a_single_look_ends_by_itself() {
+    // 0.3 s with nothing found, 0.15 s once it's gone.
+    let d = desk(blank(), 6000);
+    d.ask("runeshape-scan-start", json!({ "once": true }));
+    assert!(once(&d));
+    wait("its end", || states(&d) == [(true, true), (false, false)]);
+    d.show(combos());
+    d.ask("runeshape-scan-start", json!({ "once": true }));
+    wait("a reading", || d.count("reading") == 1);
+    nap(600);
+    assert_eq!(states(&d).len(), 3, "it stays while there's something");
+    d.show(blank());
+    wait("its end", || states(&d).last() == Some(&(false, false)));
+}
+
+#[test]
+fn a_single_look_turns_into_watching() {
+    let d = desk(combos(), 6000);
+    d.ask("runeshape-scan-start", json!({ "once": true }));
+    wait("a reading", || d.count("reading") == 1);
+    d.ask("runeshape-scan-start", json!({}));
+    assert_eq!((states(&d), once(&d)), (vec![(true, true), (true, false)], false));
+    // Neither a click nor what's read going ends it now.
+    d.screen.input(Input::Down { button: 1, x: 50, y: 50 });
+    d.show(blank());
+    wait("the marks go", || d.count("clear") == 1);
+    nap(500);
+    assert_eq!(states(&d).len(), 2);
+    // Watching, the read key only reads again: it stays watching.
+    d.show(combos());
+    wait("it back", || d.count("reading") == 2);
+    d.ask("runeshape-scan-reread", json!({}));
+    wait("read again", || d.count("reading") == 3);
+    assert_eq!((states(&d).len(), once(&d)), (2, false));
+}

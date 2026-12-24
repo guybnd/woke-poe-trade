@@ -40,3 +40,34 @@ fn essences_as_today() {
     }
     println!("{} lines, {named} of them essences; {} labels", lines.len(), rated.len());
 }
+
+#[test]
+fn expedition_as_today() {
+    use woke_over::rules::{rumour, rune};
+    let g = &golden()["rune"];
+    let list = |k: &str| g[k].as_array().unwrap().clone();
+    let table = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public/data/runeshape-combinations.json")).unwrap();
+    let table = rune::Table::parse(&table).unwrap();
+    for r in list("rewards") {
+        let text = r[0].as_str().unwrap();
+        assert!(same(&json!(rune::read(text)), &r[1]), "{text:?}\nours  {}\ntoday {}", json!(rune::read(text)), r[1]);
+        assert!(same(&json!(table.reward(text)), &r[2]), "{text:?}\nours  {}\ntoday {}", json!(table.reward(text)), r[2]);
+    }
+    for s in list("scored") {
+        let rows: Vec<rune::FoundRow> = serde_json::from_value(s["rows"].clone()).unwrap();
+        let set = rune::Rules { weights: serde_json::from_value(s["set"]["weights"].clone()).unwrap(), carried: serde_json::from_value(s["set"]["carried"].clone()).unwrap(), glyphs: serde_json::from_value(s["set"]["glyphs"].clone()).unwrap() };
+        let got = json!(rune::score(&rows, &table, &set));
+        assert!(same(&got, &s["is"]), "{}\nours  {got}\ntoday {}", s["rows"], s["is"]);
+    }
+    for t in list("tips") {
+        let lines: Vec<String> = serde_json::from_value(t[0].clone()).unwrap();
+        assert_eq!(rune::of_tooltip(&lines).map(|r| r.id.as_str()), t[1].as_str(), "{t}");
+    }
+    for t in list("talk") {
+        let line = t[0].as_str().unwrap();
+        assert_eq!((rumour::of_line(line).map(|r| r.id.as_str()), rumour::of_map(line).map(|r| r.id.as_str())), (t[1].as_str(), t[2].as_str()), "{t}");
+    }
+    for l in list("lists") { assert_eq!(rumour::rate(l[0].as_array().unwrap().iter().map(|t| t.as_str().unwrap())).1.map_or(-1, |i| i as i64), l[1].as_i64().unwrap(), "{l}") }
+    for p in list("prices") { assert_eq!(rune::best_price(p[0].as_array().unwrap().iter().map(|p| p.as_f64())), p[1].as_f64(), "{p}") }
+    println!("{} rewards, {} panels, {} tooltips, {} rumour lines", list("rewards").len(), list("scored").len(), list("tips").len(), list("talk").len());
+}

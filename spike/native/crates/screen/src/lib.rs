@@ -18,6 +18,7 @@ pub mod fit;
 #[doc(hidden)]
 pub mod image;
 mod later;
+pub mod marks;
 #[doc(hidden)]
 pub mod ocr;
 #[doc(hidden)]
@@ -78,16 +79,22 @@ fn missing(ocr: &Ocr) -> Option<String> { (!ocr.there()).then(|| format!("OCR fi
 impl Screen {
     /// `reader`: the path of the app's data/ocr/poe.traineddata, or an `Ocr`
     /// made `apart` to read in a process of its own.
-    pub fn new(game: Arc<dyn Game>, emit: Emit, reader: impl Into<Ocr>, icons: Option<Arc<Fetch>>) -> Screen { Screen::with_minute(game, emit, reader, icons, Duration::from_secs(60)) }
+    pub fn new(game: Arc<dyn Game>, emit: Emit, reader: impl Into<Ocr>, icons: Option<Arc<Fetch>>) -> Screen { Screen::with(game, emit, reader, icons, Duration::from_secs(60), Arc::default()) }
+    /// Sharing what is drawn over the game with the readers before and after it: one per game played.
+    pub fn under(marks: Arc<marks::Marks>, game: Arc<dyn Game>, emit: Emit, reader: impl Into<Ocr>, icons: Option<Arc<Fetch>>) -> Screen { Screen::with(game, emit, reader, icons, Duration::from_secs(60), marks) }
     /// With its long waits counted in shorter minutes, for the tests.
     #[doc(hidden)]
-    pub fn with_minute(game: Arc<dyn Game>, emit: Emit, reader: impl Into<Ocr>, icons: Option<Arc<Fetch>>, minute: Duration) -> Screen {
+    pub fn with_minute(game: Arc<dyn Game>, emit: Emit, reader: impl Into<Ocr>, icons: Option<Arc<Fetch>>, minute: Duration) -> Screen { Screen::with(game, emit, reader, icons, minute, Arc::default()) }
+    fn with(game: Arc<dyn Game>, emit: Emit, reader: impl Into<Ocr>, icons: Option<Arc<Fetch>>, minute: Duration, marks: Arc<marks::Marks>) -> Screen {
         let ocr = Arc::new(reader.into());
         Screen {
-            scans: Scans::new(game.clone(), emit.clone(), ocr.clone(), minute), tree: Tree::passive(game.clone(), emit.clone()), atlas: Tree::atlas(game.clone(), emit), pictures: Pictures::default(),
+            scans: Scans::new(game.clone(), emit.clone(), ocr.clone(), minute, marks.clone()), tree: Tree::passive(game.clone(), emit.clone(), marks.clone()), atlas: Tree::atlas(game.clone(), emit, marks), pictures: Pictures::default(),
             unid: Unid::new(game.clone(), icons), game, ocr,
         }
     }
+
+    /// What draws over the game says here where its marks are, so none is read.
+    pub fn marks(&self) -> Arc<marks::Marks> { self.scans.marks() }
 
     /// Whether the reader is in memory, for the tests.
     #[doc(hidden)]
