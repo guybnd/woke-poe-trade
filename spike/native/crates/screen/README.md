@@ -16,6 +16,17 @@ worker, `map-scan.ts`, `tree-overlay.ts`, `atlas-shot.ts` and `unid-art.ts` do.
 - Call it from any thread; it may block. Made, it does nothing: a scan is a
   thread from its start to its stop, the reader loads at the first line (about
   10 ms) and goes ten minutes after the last. Dropped, everything has stopped.
+- The text reader is C++. So a memory fault in it can't close the app, give it a
+  process of its own, and call `woke_screen::apart::run_if_asked()` first thing
+  in `main`:
+
+      let reader = Ocr::from(model).apart(Helper { program: std::env::current_exe()?, args: vec![] });
+      Screen::new(game, emit, reader, Some(icons));
+
+  It starts at the first line read and goes with the reader (ten minutes idle),
+  the `Screen` or the app. A fault is an error to that one read; the next
+  starts it again. `woke-reader`, built with this crate, is the same thing as a
+  small program for an app without this crate; `apart.rs` has the messages.
 - Changing the game: drop it and make a new one.
 
 | Window | Ops |
