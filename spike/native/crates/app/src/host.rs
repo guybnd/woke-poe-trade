@@ -57,6 +57,8 @@ pub enum Word {
     LogOpened,
     /// What a scan of the game's screen said, as the page gets it.
     Scan(Value),
+    /// The last read of your character from pathofexile.com, and how it went.
+    Character(Value),
     Log(String),
 }
 
@@ -77,6 +79,8 @@ pub struct Host {
     pub marks: Arc<woke_screen::marks::Marks>,
     /// The setup window, while it's open.
     window: Mutex<Option<Browser>>,
+    /// Nothing is asked of the internet, for tests.
+    offline: bool,
     ui: ThreadId,
 }
 /// What goes with the game that runs. Made when a page first asks.
@@ -162,6 +166,7 @@ impl woke_background::Events for Events {
             if !zones.is_empty() { let _ = self.tell.unbounded_send(Word::Zones(zones)); }
         }
         if name == "MAIN->CLIENT::game-log-opened" { let _ = self.tell.unbounded_send(Word::LogOpened); }
+        if payload["topic"] == "character-sync" { let _ = self.tell.unbounded_send(Word::Character(payload["data"].clone())); }
         self.mouths.say(&woke_pages::event(name, payload))
     }
     fn log(&self, line: &str) { let _ = self.tell.unbounded_send(Word::Log(line.into())); }
@@ -189,7 +194,7 @@ impl woke_setup::Desk for Ours {
 impl Host {
     /// On the window's thread. Reads the app's own switches, one small file.
     /// `bring_over`: the first start takes a copy of what today's app saved.
-    pub fn new(tell: UnboundedSender<Word>, bring_over: bool) -> Arc<Host> {
+    pub fn new(tell: UnboundedSender<Word>, bring_over: bool, offline: bool) -> Arc<Host> {
         let own: Arc<OnceLock<Weak<Host>>> = Arc::default();
         let mouths: Arc<Mouths> = Arc::default();
         let events = Arc::new(Events { mouths: mouths.clone(), tell: tell.clone(), host: own.clone() });
@@ -206,12 +211,14 @@ impl Host {
         crate::faults::heard_by(move |words| open.say(&words));
         crate::performance::watch();
         if bring_over { today(&setup, &tell) }
+        // Until a game's window is there: the one picked, else the last one played. Setup is for it.
+        let poe2 = setup.start(&[]) == woke_setup::Game::Poe2;
         let (prefs, open) = (setup.prefs(), mouths.clone());
         woke_web::use_card(prefs.gpu_drawing);
         let read = setup.clone();
         let switches = move || { read.wait_for_prefs(); let p = read.prefs(); (p.auto_update, p.update_while_playing) };
         updates::start((prefs.auto_update, prefs.update_while_playing), switches, move |name, payload| open.say(&woke_pages::event(name, payload)), tell.clone());
-        let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::default(), marks: Arc::default(), window: Mutex::default(), ui });
+        let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), window: Mutex::default(), offline, ui });
         let _ = own.set(Arc::downgrade(&host));
         host
     }
@@ -234,21 +241,8 @@ impl Host {
     pub fn play(&self, game: Game, client: Option<Client>) {
         let poe2 = game == Game::Poe2;
         updates::playing(poe2);
-        crate::faults::playing(poe2);
-        // The same game again, and its page stayed: both go on with the calls they have.
-        let stayed = { let now = lock(&self.playing); now.desk.clone().filter(|_| now.poe2 == poe2 && now.client.is_some() == client.is_some()) };
-        if let Some(desk) = stayed { desk.background.game_started() } else {
-            let sight = {
-                let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
-                let (mouths, tell) = (self.mouths.clone(), self.tell.clone());
-                Sight::new(Arc::new(move |name: &str, payload: Value| {
-                    if payload["topic"].as_str().is_some_and(|t| DRAWN.contains(&t)) { let _ = tell.unbounded_send(Word::Scan(payload.clone())); }
-                    // A right-click on a rune is answered where the rune is drawn.
-                    if payload["topic"] != "runeshape-scan" || payload["data"]["type"] != "right-click" { mouths.say(&woke_pages::event(name, payload)) }
-                }), web, self.marks.clone())
-            };
-            *lock(&self.playing) = Playing { poe2, client, desk: None, sight: Some(sight) };
-        }
+        // Its page was there before it, or stayed: the log is read from here on.
+        if let Some(desk) = self.take_up(poe2, client) { desk.background.game_started() }
         let setup = self.setup.clone();
         let game = if game == Game::Poe2 { woke_setup::Game::Poe2 } else { woke_setup::Game::Poe1 };
         // The game's own keys, from its settings file.
@@ -262,6 +256,28 @@ impl Host {
                 crate::tray::say("The overlay can't show over this game", "Path of Exile is in Fullscreen. Switch to Windowed Fullscreen in its Options, under Graphics.");
             }
         });
+    }
+    /// No game's window yet: its page works all the same.
+    pub fn before_play(&self, game: Game, client: Option<Client>) {
+        self.take_up(game == Game::Poe2, client);
+        let setup = self.setup.clone();
+        let game = if game == Game::Poe2 { woke_setup::Game::Poe2 } else { woke_setup::Game::Poe1 };
+        std::thread::spawn(move || { setup.playing(game); setup.read_game_config() });
+    }
+    /// The same game again, and its page is there: both go on with the calls they have.
+    fn take_up(&self, poe2: bool, client: Option<Client>) -> Option<Arc<Desk>> {
+        crate::faults::playing(poe2);
+        let mut now = lock(&self.playing);
+        if now.poe2 == poe2 && now.client.is_some() == client.is_some() && now.desk.is_some() { return now.desk.clone() }
+        let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
+        let (mouths, tell) = (self.mouths.clone(), self.tell.clone());
+        let sight = Sight::new(Arc::new(move |name: &str, payload: Value| {
+            if payload["topic"].as_str().is_some_and(|t| DRAWN.contains(&t)) { let _ = tell.unbounded_send(Word::Scan(payload.clone())); }
+            // A right-click on a rune is answered where the rune is drawn.
+            if payload["topic"] != "runeshape-scan" || payload["data"]["type"] != "right-click" { mouths.say(&woke_pages::event(name, payload)) }
+        }), web, self.marks.clone());
+        *now = Playing { poe2, client, desk: None, sight: Some(sight) };
+        None
     }
     /// The trade client of the page that stayed when this game closed.
     pub fn client(&self, game: Game) -> Option<Client> {
@@ -347,9 +363,11 @@ impl Host {
         if let Some(w) = &*window { w.focus(); return false }
         let kept = self.setup.clone();
         let mouths = self.mouths.clone();
-        let poe2 = lock(&self.playing).poe2;
+        let (poe2, client) = { let now = lock(&self.playing); (now.poe2, now.client.clone()) };
+        // Its league list. The first setup is before any game, so there may be no client yet.
+        let client = client.or_else(|| if self.offline { None } else { crate::overlay::client(poe2).inspect_err(|e| { let _ = self.tell.unbounded_send(Word::Log(format!("setup: {e}"))); }).ok() });
         let parts: [Arc<dyn Part>; 1] = [Arc::new(Present(Arc::downgrade(self)))];
-        let pages = self.pages(poe2, None, move || kept.settings().to_string(), &parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
+        let pages = self.pages(poe2, client, move || kept.settings().to_string(), &parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
         let options = Options {
             title: "Woke PoE Trade · Setup".into(), url: format!("{}/index.html#setup", woke_pages::SITE), place: Place::Window { w: SETUP.0, h: SETUP.1 },
             data: paths::kept().join("tools"), new_windows_here: false, login: None, own: Some(self.own(&pages, None)),

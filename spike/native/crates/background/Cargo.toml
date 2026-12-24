@@ -8,6 +8,7 @@ publish = false
 woke-core = { path = "../core" }
 woke-net = { path = "../net" }
 woke-prefs-lock = { path = "../prefs-lock" }
+woke-home = { path = "../home" }
 foldhash = "0.2"
 memchr = "2"
 memmap2 = "0.9"

@@ -33,8 +33,9 @@ pub fn view(p: &PageCx, _: &mut Window, cx: &mut App) -> AnyView {
 }
 struct Legend { p: PageCx, kind: Option<Kind>, bases: Option<(u64, Arc<Vec<BaseRow>>)> }
 impl Legend {
-    /// A Loot page's Legend button opens it on that page's class.
+    /// A Loot page's Legend button opens it on that page's class; its tab, on Currency.
     fn asked(&mut self, cx: &mut Context<Self>) {
+        if self.p.nav.read(cx).tab != crate::nav::Tab::Legend { self.kind = Some(Kind::Currency); return }
         let kind = self.p.nav.update(cx, |n, _| n.legend.take());
         if let Some(k) = kind.filter(|k| TABS.iter().any(|t| t.0 == Some(*k))) { self.kind = Some(k); cx.notify() }
     }

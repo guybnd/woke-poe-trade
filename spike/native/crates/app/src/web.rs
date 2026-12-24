@@ -156,6 +156,7 @@ impl Web {
                 platform::send(Cmd::Friend(window));
                 w.browser.focus();
             }
+            Event::Link(url) => { let _ = woke_pages::desk::Desk::open_link(&woke_pages::desk::Windows, &url); }
             Event::Failed(e) | Event::Uneasy(e) => cx.emit(WebEvent::Log(format!("browser window: {e}"))),
             Event::Closed { cleanly } => {
                 self.trade = None;

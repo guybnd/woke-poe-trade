@@ -224,7 +224,9 @@ impl Background {
     /// when no page has sent one.
     pub fn follow_log(&self, path: Option<&str>) {
         if !self.left.load(SeqCst) {
-            self.log.follow(path_for_game(path, self.game));
+            let path = path_for_game(path, self.game);
+            if !path.is_empty() { woke_home::allow("the game's log", std::path::Path::new(path)) }
+            self.log.follow(path);
             // Should another have been started just now.
             if self.left.load(SeqCst) {
                 self.log.stop();

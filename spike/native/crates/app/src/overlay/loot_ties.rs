@@ -4,10 +4,12 @@
 use super::Overlay;
 use gpui::{AnyElement, Context, Entity, SharedString, Window, prelude::*};
 use serde_json::{Value, json};
+use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::Arc;
 use woke_core::Game;
 use woke_filter_ui::GameRun;
-use woke_filter_ui::my_build::{Progress, Using};
+use woke_filter_ui::my_build::{Live, Progress, Using, no_points};
 use woke_filter_ui::{Back, Filter};
 use woke_pob::Pob;
 
@@ -17,6 +19,9 @@ pub(super) struct Ties {
     /// The build last told: its file, your place in the campaign and the sets you picked.
     build: Option<Value>,
     pob: Option<(bool, Arc<Pob>)>,
+    /// PoE 1: the last read of your character, and the tree's nodes that cost no point, with where they were read.
+    character: Option<Value>,
+    free: Option<(PathBuf, Arc<HashSet<u64>>)>,
 }
 
 /// The filter page's own fields of `poe2`'s filter: the other game's lie apart (swap-game-fields.ts).
@@ -54,8 +59,45 @@ impl Overlay {
             _ => { let p = Arc::new(Pob::new(two, Arc::new(woke_pob::launch::Windows), None)); self.ties.pob = Some((two, p.clone())); p }
         };
         let file = rel.clone();
-        // PoE 1's real passive points are read by the page alone: sets go by the campaign's own table here.
-        Some(Using { rel, xml: Arc::new(move || pob.xml(&dir, &file)), now, live: None })
+        let live = self.live_points(two, now.level);
+        Some(Using { rel, xml: Arc::new(move || pob.xml(&dir, &file)), now, live })
+    }
+    /// Your real passive points (PoE 1). None goes by the campaign's own table.
+    fn live_points(&self, two: bool, level: Option<i64>) -> Option<Live> {
+        let s = self.settings.borrow();
+        if two || !s.reader { return None }
+        Live::of(self.ties.character.as_ref()?, s.widget("woke-campaign")["state"]["charName"].as_str()?, level, &self.ties.free.as_ref()?.1)
+    }
+    /// A read of your character landed, or one began: the read before it still counts.
+    pub(super) fn loot_character(&mut self, status: &Value, cx: &mut Context<Self>) {
+        let of = |v: &Value| (v["readAt"].clone(), v["character"]["name"].clone());
+        let new = Some(&status["snapshot"]).filter(|v| v.is_object());
+        if new.map(of) != self.ties.character.as_ref().map(of) { self.ties.character = new.cloned() }
+        self.know_the_tree(cx);
+        self.loot_build(false, cx);
+    }
+    /// The read kept from before. Nothing is asked of the site.
+    pub(super) fn look_for_character(&mut self, cx: &mut Context<Self>) {
+        if !self.settings.borrow().reader { self.ties.character = None; return }
+        if self.two() || self.filter.is_none() { return }
+        let host = self.host.clone();
+        let job = cx.background_spawn(async move { host.ask("character-sync", &json!({})).and_then(Result::ok).and_then(|t| serde_json::from_str::<Value>(&t).ok()) });
+        cx.spawn(async move |this, cx| {
+            let Some(status) = job.await else { return };
+            // One that landed meanwhile is newer.
+            let _ = this.update(cx, |this, cx| if this.ties.character.is_none() { this.loot_character(&status, cx) });
+        }).detach();
+    }
+    /// Which of the tree's nodes are points, once there is a character to count; again when newer data came.
+    fn know_the_tree(&mut self, cx: &mut Context<Self>) {
+        let root = self.root();
+        if self.two() || self.ties.character.is_none() || self.ties.free.as_ref().is_some_and(|f| f.0 == root) { return }
+        let from = root.clone();
+        let job = cx.background_spawn(async move { no_points(&serde_json::from_slice(&std::fs::read(from.join("data/tree/passive-tree.json")).ok()?).ok()?) });
+        cx.spawn(async move |this, cx| {
+            let Some(free) = job.await else { return };
+            let _ = this.update(cx, |this, cx| { this.ties.free = Some((root, Arc::new(free))); this.loot_build(false, cx) });
+        }).detach();
     }
     /// The settings changed: the filter's page, or the build in use.
     pub(super) fn loot_settings(&mut self, cx: &mut Context<Self>) {
@@ -69,7 +111,7 @@ impl Overlay {
     pub(super) fn loot_build(&mut self, again: bool, cx: &mut Context<Self>) {
         let Some(f) = self.filter.clone() else { return };
         let b = self.build_in_use();
-        let mark = b.as_ref().map_or(Value::Null, |b| json!([b.rel, format!("{:?}", b.now), self.settings.borrow().widget("woke-pob-builds")["buildsDir"]]));
+        let mark = b.as_ref().map_or(Value::Null, |b| json!([b.rel, format!("{:?}", b.now), b.live.as_ref().map(|l| l.have), self.settings.borrow().widget("woke-pob-builds")["buildsDir"]]));
         if !again && self.ties.build.as_ref() == Some(&mark) { return }
         self.ties.build = Some(mark);
         f.update(cx, |f, cx| f.use_build(b, cx));
@@ -80,6 +122,7 @@ impl Overlay {
         let run = self.ties.run;
         f.update(cx, |f, cx| f.game_runs(run, cx));
         self.loot_settings(cx);
+        self.look_for_character(cx);
     }
     /// The game's window came or went. When one that ran before the app started isn't known.
     pub(super) fn game_run(&mut self, on: bool, cx: &mut Context<Self>) {

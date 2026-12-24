@@ -17,7 +17,7 @@ use crate::game_actions::{Lost, What, Who};
 use crate::lost_lines::{self, LostLines, Tell};
 use crate::{game_actions, loot, paths};
 use crate::host::{Host, Word};
-use crate::tools::{READY, Tools, ToolsEvent};
+use crate::tools::{READY, SCANS, Tools, ToolsEvent};
 use crate::web::{Web, WebEvent};
 use woke_pages::Said;
 use crate::platform::{self, Cmd, Event, Hold, Rect};
@@ -26,6 +26,7 @@ use woke_settings::{Settings, keys};
 mod dock;
 mod checks;
 mod item_ties;
+mod kept;
 mod leagues;
 mod looks;
 mod loot_ties;
@@ -78,6 +79,8 @@ use woke_price::tables::Tables;
 const BACK: MouseButton = MouseButton::Navigate(gpui::NavigationDirection::Back);
 /// Prices come in parts: a saved filter is rewritten once they've settled.
 const SETTLE: Duration = Duration::from_secs(10);
+/// How long a game that runs already has to be found, before the tools start without one.
+const FINDS: Duration = Duration::from_secs(2);
 const FADE: Duration = Duration::from_millis(50);
 /// The fade starts partly there: a first picture nobody can see is a frame lost.
 const SEEN: f32 = 0.35;
@@ -168,11 +171,15 @@ impl Books {
     }
 }
 
-/// The trade client and price book of one game.
-pub fn market(poe2: bool, kept: Option<Client>, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
+/// A client for one game's trade site and leagues.
+pub fn client(poe2: bool) -> Result<Client, String> {
     /// The trade site's limits, for both games and as long as the app runs.
     static OWED: LazyLock<Owed> = LazyLock::new(Owed::default);
-    let client = match kept { Some(c) => { c.clear_trade_cache(); c } None => Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?, OWED.clone()) };
+    Ok(Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?, OWED.clone()))
+}
+/// The trade client and price book of one game.
+pub fn market(poe2: bool, kept: Option<Client>, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
+    let client = match kept { Some(c) => { c.clear_trade_cache(); c } None => client(poe2)? };
     let prices = Prices::new(&client, paths::kept(), paths::data().join("data"), changed);
     Ok(Market { client, prices: Arc::new(prices) })
 }
@@ -256,6 +263,8 @@ pub struct Overlay {
     _dock: [Subscription; 2],
     /// The icons over the game while you play.
     play: play::Playing,
+    /// The tooltips dragged off their rows.
+    kept: kept::Keeping,
     /// What the scans found, drawn on the game.
     marks: marks::Marks,
     /// Every panel is hidden, until the same key. Not kept.
@@ -324,9 +333,15 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.drop_market(); self.forget_filter(); self.marks_clear(cx) }
+            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.forget_filter(); self.marks_clear(cx);
+                // Prices go on, as today, and into the saved loot filter: what its open window was still waiting for, too.
+                self.loot_prices(cx);
+                self.price_dock(cx);
+                self.marks_know(cx);
+            }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
+                self.kept_opened(overlay, cx);
                 crate::performance::in_game(game);
                 self.marks_front(game || overlay, overlay, cx);
                 self.tools.update(cx, |t, _| t.near(game || overlay));
@@ -365,7 +380,8 @@ impl Overlay {
                 keys::PRICE_PIN => self.pin_pressed(window, cx),
                 t if t.strip_prefix("woke-loot-filter:").is_some_and(|id| id.parse::<i64>().is_ok()) => self.open_loot_at(None, window, cx),
                 t if t.starts_with("woke-loot-filter:") => self.filter_key(t.rsplit(':').next().unwrap_or_default(), window, cx),
-                t => match t.rsplit_once(':').and_then(|(kind, id)| Some((kind, id.parse().ok()?))).filter(|(kind, _)| READY.contains(kind)) {
+                // A scan's key starts or stops it with the game in front: the page's (`action` below), not its window's.
+                t => match t.rsplit_once(':').and_then(|(kind, id)| Some((kind, id.parse().ok()?))).filter(|(kind, _)| READY.contains(kind) && !SCANS.contains(kind)) {
                     Some((_, id)) => self.toggle_tool(id, cx),
                     None if self.marks_key(t, cx) => {}
                     None => if !game_actions::hand(game_actions::action(&target)) { self.other(&target, window, cx) },
@@ -378,14 +394,14 @@ impl Overlay {
             Event::Pressed { id, right } => self.play.icons.update(cx, |p, cx| p.pressed(id, right, cx)),
             Event::SiteKey => self.leave(cx),
             Event::KeyboardLost => self.play.icons.update(cx, |p, cx| p.keyboard_lost(cx)),
-            // For keywords in a tooltip that holds the mouse: with the overlay open it hears the key itself.
-            Event::Alt(_) => {}
+            // A tooltip left over the game takes the mouse while it's held. With the overlay open it hears the key itself.
+            Event::Alt(on) => self.kept_alt(on, cx),
             // For whoever asked with `platform::type_line`: Lost says it for everyone.
             Event::Line { .. } => {}
             Event::Lost(l) => self.line_lost(l, cx),
             Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
             Event::HotkeysFailed(keys) => {
-                self.say(format!("hotkeys taken: {}", keys.join(", ")));
+                if !keys.is_empty() { self.say(format!("hotkeys taken: {}", keys.join(", "))) }
                 self.host.setup.hotkeys_failed(keys);
             }
         }
@@ -558,7 +574,7 @@ impl Overlay {
             }
             Said::PickedFile => self.notices.left_open.pick(),
             Said::Look(all) => self.looks(all, cx),
-            Said::Alert { title, body } => crate::tray::say(title, body),
+            Said::Alert { title, body } => { self.say(format!("price alert: {title}: {body}")); crate::tray::say(title, body) }
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),
             said => self.say(format!("not in the native app yet: {said:?}")),
@@ -619,8 +635,9 @@ impl Overlay {
             Word::TakeOver => { woke_setup::takeover::ask(&paths::kept()); self.end(true, cx) }
             Word::Tips => if self.keep_tips() { self.save_settings(); self.tools.read(cx).told() },
             Word::Look(all) => self.looks(&all, cx),
-            Word::Prefs => self.apply_prefs(cx),
+            Word::Prefs => { self.apply_prefs(cx); self.before_game(cx) }
             Word::Reader(on) => if std::mem::replace(&mut self.settings.borrow_mut().reader, on) != on {
+                self.look_for_character(cx);
                 self.apply_settings(cx);
                 self.dock.update(cx, |_, cx| cx.notify());
             }
@@ -628,6 +645,7 @@ impl Overlay {
             Word::LogOpened => self.read_back(cx),
             Word::Zones(lines) => { self.moved = true; self.zones(&lines, cx); self.play.icons.update(cx, |p, cx| p.log(&lines, cx)) }
             Word::Scan(said) => self.marks_heard(&said, cx),
+            Word::Character(status) => self.loot_character(&status, cx),
             Word::Log(line) => self.say(line),
         }
     }
@@ -651,7 +669,7 @@ impl Overlay {
             ToolsEvent::Changed => { self.save_settings(); self.apply_settings(cx); self.stand(cx); self.dock.update(cx, |_, cx| cx.notify()) }
             ToolsEvent::Saved => self.host.flushed(),
             ToolsEvent::Asked(said) => self.asked(said, window, cx),
-            ToolsEvent::Link(url) => cx.open_url(url),
+            ToolsEvent::Link(url) => if woke_pages::desk::is_web(url) { cx.open_url(url) },
             ToolsEvent::Slow(Some(name)) => self.note(format!("Opening {name}…"), window, cx),
             ToolsEvent::Slow(None) => if matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) },
             ToolsEvent::Dock(icons) => {
@@ -662,6 +680,7 @@ impl Overlay {
                 self.dock.update(cx, |d, cx| d.page_looks(&icons["look"], cx));
                 self.play.icons.update(cx, |p, cx| p.from_page(icons.clone(), cx));
             }
+            ToolsEvent::Quiet => self.give_back(),
             ToolsEvent::Log(line) => self.say(line.clone()),
         }
         self.playing(cx);
@@ -684,6 +703,13 @@ impl Overlay {
         platform::set_shown_without_focus(self.drawn_in_play());
         self.say_holding();
     }
+    /// Nothing was open for a while: memory nobody uses goes back to Windows.
+    fn give_back(&self) {
+        if self.open.is_some() || self.active { return }
+        let start = Instant::now();
+        crate::memory::let_go();
+        self.say(format!("memory: spare parts given back in {:.1} ms", ms(start.elapsed())));
+    }
     /// The dock shows whenever the overlay has the keyboard, but not over a price check.
     fn dock_up(&self) -> bool {
         self.active && !self.hidden && !matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }))
@@ -703,6 +729,7 @@ impl Overlay {
         if self.game != game {
             self.forget_filter();
             self.marks_clear(cx);
+            self.kept_clear(cx);
             // Its page is the other game's; a kept one starts again below.
             self.tools.update(cx, |t, cx| t.change_game(cx));
         }
@@ -732,7 +759,10 @@ impl Overlay {
                 this.greeting = !this.titled;
                 this.tools.update(cx, |t, cx| t.warm(cx));
                 cx.spawn(async move |this, cx| {
-                    cx.background_executor().timer(Duration::from_secs(60)).await;
+                    cx.background_executor().timer(Duration::from_secs(40)).await;
+                    // What reading the item data and starting up left behind.
+                    let _ = this.update(cx, |this, _| this.give_back());
+                    cx.background_executor().timer(Duration::from_secs(20)).await;
                     let memory = cx.background_spawn(async { crate::memory::line() }).await;
                     let _ = this.update(cx, |this, _| this.say(format!("memory a minute after launch: {memory}")));
                 }).detach();
@@ -764,17 +794,39 @@ impl Overlay {
         if let Some(last) = market.prices.last() { let game = usize::from(last.poe2); self.prices[game] = Some(last) }
     }
 
+    fn host_game(&self, game: Game, client: Option<Client>) { if self.found { self.host.play(game, client) } else { self.host.before_play(game, client) } }
+    /// No game runs yet: the page and the prices start all the same, for the
+    /// game today's app would pick, the one set in Settings or else the last
+    /// played. Again when setup or Settings picks the other one.
+    fn before_game(&mut self, cx: &mut Context<Self>) {
+        let setup = &self.host.setup;
+        if self.found || self.titled || !setup.prefs().wizard_shown { return }
+        let game = if setup.start(&[]) == woke_setup::Game::Poe2 { Game::Poe2 } else { Game::Poe1 };
+        if self.market.is_some() && self.game == game { return }
+        self.say(format!("no game yet: the tools start for {}", if game == Game::Poe2 { "PoE 2" } else { "PoE 1" }));
+        if self.game != game {
+            self.forget_filter();
+            self.tools.update(cx, |t, cx| t.change_game(cx));
+        }
+        self.game = game;
+        self.settings.borrow_mut().game = settings_game(game);
+        self.play.icons.update(cx, |p, cx| p.game(settings_game(game), cx));
+        self.apply_settings(cx);
+        self.connect(game == Game::Poe2, cx);
+        self.tools.update(cx, |t, cx| t.before_game(cx));
+    }
+
     /// The league list, then prices in the league a new player starts in.
     fn connect(&mut self, poe2: bool, cx: &mut Context<Self>) {
         self.drop_market();
         let game = self.game;
-        if self.offline { return self.host.play(game, None) }
+        if self.offline { return self.host_game(game, None) }
         let (tell, mut heard) = mpsc::unbounded();
         let (told, clusters) = (tell.clone(), tell.clone());
-        let market = match market(poe2, self.host.client(game), move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => { self.say(format!("trade: {e}")); return self.host.play(game, None) } };
+        let market = match market(poe2, self.host.client(game), move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => { self.say(format!("trade: {e}")); return self.host_game(game, None) } };
         let sources = sources(&market, move || { let _ = told.unbounded_send(()); });
         self.web.update(cx, |w, _| w.connected(&market.client));
-        self.host.play(game, Some(market.client.clone()));
+        self.host_game(game, Some(market.client.clone()));
         self.clusters = Some(Clusters::new(&market.client, move || { let _ = clusters.unbounded_send(()); }));
         market.prices.go_on(self.prices[usize::from(poe2)].take());
         self.market = Some((market.clone(), sources));
@@ -823,6 +875,7 @@ impl Overlay {
                 let mut m = loot::market_of(&market.prices.book(), sources.chances.as_deref(), clusters.as_ref(), &league, sources.league_start);
                 if !saved { return Ok(Some(m)) }
                 // Without the build it was saved with, a filter isn't written.
+                let data = data.or_else(|| build.as_ref().and_then(|_| new_data::read(game).ok()).map(|b| b.kit.data.clone()));
                 m.build = match (build, data) { (None, _) => Some(None), (Some(b), Some(d)) => Some(woke_filter_ui::my_build::read(&b, &d, game == Game::Poe2).map(Arc::new)), _ => None };
                 woke_filter_ui::keep_written(&root, &disk, loot::game_of(game), &m).map(|_| None)
             }).await;
@@ -1069,7 +1122,7 @@ impl Overlay {
         (side, events)
     }
     fn hear_side(&self, side: &Entity<Side>, window: &mut Window, cx: &mut Context<Self>) -> Subscription {
-        cx.subscribe_in(side, window, |this: &mut Overlay, _, e: &SideEvent, w, cx| match e {
+        cx.subscribe_in(side, window, |this: &mut Overlay, side, e: &SideEvent, w, cx| match e {
             SideEvent::Check(item) => this.check_related(item, w, cx),
             SideEvent::Keystone(id) => if let Some(Open { shown: Shown::Window(c), .. }) = &this.open {
                 if let View::Check(p) = c.view.clone() { p.update(cx, |p, cx| p.pick_keystone(id, cx)) }
@@ -1078,7 +1131,7 @@ impl Overlay {
             SideEvent::Laid => cx.notify(),
             SideEvent::GoToRule => this.go_to_rule(w, cx),
             SideEvent::Unit(unit) => this.show_in(*unit, cx),
-            SideEvent::Say(words, undo) => if let Some(Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), .. }) = &this.open { p.clone().update(cx, |p, cx| p.say_with(words.clone(), undo.clone(), cx)) },
+            SideEvent::Say(words, undo) => if let Some(Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), .. }) = &this.open { p.clone().update(cx, |p, cx| p.say_with(words.clone(), undo.clone(), cx)) } else { side.update(cx, |s, cx| s.say(words.clone(), undo.clone(), cx)) },
         })
     }
     /// "Prices in", from the list: the window or the card, and the list with it.
@@ -1517,6 +1570,7 @@ impl Overlay {
         self.web.update(cx, |w, _| w.close_trade());
         // Already on its way back: the dock doesn't flash up in between.
         self.active = false;
+        self.kept_opened(false, cx);
         self.playing(cx);
         if self.open.is_some() { self.close(cx) } else { self.on_screen() }
         cx.notify();
@@ -1565,6 +1619,8 @@ impl Render for Overlay {
                 let own = this.settings.borrow().value["overlayKey"].as_str().is_some_and(|k| !k.is_empty() && keys::key_id(k) == pressed.to_lowercase());
                 if own && !e.is_held { cx.stop_propagation(); return this.leave(cx) }
                 if !e.is_held { this.filter_hint(&pressed, w, cx) }
+                // The filter's window took it already when the keyboard was in there.
+                if let Some(up) = this.loot_up.as_ref().filter(|_| this.active && !this.hidden) && up.editor.clone().update(cx, |ed, cx| ed.undo_key(e, w, cx)) { return cx.stop_propagation() }
                 let plain = !e.is_held && !e.keystroke.modifiers.modified();
                 if plain && matches!(e.keystroke.key.as_str(), "space" | "enter") && matches!(&this.open, Some(Open { shown: Shown::Card { .. }, .. })) { this.live(true, w, cx) }
                 // Enter searches wherever the keyboard is in the window; a box or a menu takes its own.
@@ -1574,7 +1630,7 @@ impl Render for Overlay {
             })).on_modifiers_changed(cx.listener(|this, e: &ModifiersChangedEvent, _, cx| {
                 let m = e.modifiers;
                 this.play.icons.update(cx, |p, cx| p.alt(m.alt, !(m.control || m.shift || m.platform), cx));
-            })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, _, cx| this.escape(cx)))
+            })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, w, cx| if !this.kept_escape(w, cx) { this.escape(cx) }))
             // Asked last of all: whatever lies above may take the button first.
             .child(canvas(|_, _, _| (), { let me = cx.entity().downgrade(); move |_, _, w, _| w.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
                 if phase == DispatchPhase::Bubble && e.button == BACK { let _ = me.update(cx, |this, cx| this.mouse_back(e.position, screen, cx)); }
@@ -1653,8 +1709,13 @@ impl Render for Overlay {
                 let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return place.opacity(solid).into_any_element() };
                 place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity((SEEN + (1. - SEEN) * t) * solid)).into_any_element()
             })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.lost.note().map(lost_drawn)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.reminder_drawn()).children(self.drag_ears(cx)).children(self.rig_drawn(cx))
+            .children(self.kept_drawn(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
+            .children({
+                if let Some(b) = self.dock.read(cx).popup_at().filter(|_| self.dock_up()) { woke_ui::places::put("popup", b, self.scale) }
+                woke_ui::places::told()
+            })
     }
 }
 
@@ -1705,12 +1766,13 @@ pub fn run(args: &[String]) {
         Some((kind.into(), prop.into(), key.into()))
     }).collect();
     // A stand-in window's title, for tests.
-    // `--title` ending in 2 is PoE 2's stand-in.
+    // `--title` ending in 2 is PoE 2's stand-in; "Woke 1|Woke 2" waits for either, as in play.
     let flag = |f: &str| args.iter().any(|a| a == f);
     // Setup opens by itself the first time, but not in a test.
     let (setup, test) = (flag("--setup"), offline || flag("--title") || flag("--no-setup"));
     let stand_in = after("--title");
     let rigged = stand_in.is_some() && flag("--rig");
+    if log && stand_in.is_some() { woke_ui::places::on() }
     gpui_platform::application().run(move |cx| {
         let _starting = crate::faults::Starting;
         start(offline, cx);
@@ -1720,7 +1782,7 @@ pub fn run(args: &[String]) {
         if !test { crate::tray::start(word.clone()) }
         let tips = word.clone();
         woke_ui::tips::heard_by(move || { let _ = tips.unbounded_send(Word::Tips); });
-        let host = Host::new(word.clone(), !test);
+        let host = Host::new(word.clone(), !test, offline);
         if !test { crate::admin::start(host.setup.clone(), word) }
         looks::first(|| host.setup.page_storage(), cx);
         let (first, sight, titled) = (host.clone(), host.clone(), stand_in.is_some());
@@ -1739,7 +1801,8 @@ pub fn run(args: &[String]) {
                 // A box that had the keyboard is gone: Escape and the overlay's key still work.
                 cx.on_focus_lost(window, |this: &mut Overlay, w, cx| w.focus(&this.keys, cx)),
             ];
-            let play = play::new(settings.clone(), window, cx);
+            let play = play::new(settings.clone(), log && titled, window, cx);
+            let kept = kept::new(cx);
             let marks = marks::new(host.clone(), settings.clone(), window, cx);
             let web = cx.new(Web::new);
             let _web = cx.subscribe_in(&web, window, |this: &mut Overlay, _, e: &WebEvent, w, cx| match e {
@@ -1778,7 +1841,7 @@ pub fn run(args: &[String]) {
                 marks,
                 hidden: false,
                 holding: Default::default(),
-                play,
+                play, kept,
                 rig: rigged.then(rig::new),
                 span: Span::Day,
                 lost: LostLines::default(),
@@ -1829,7 +1892,7 @@ pub fn run(args: &[String]) {
                 Ok(RawWindowHandle::Win32(h)) => h.hwnd.get(),
                 _ => 0,
             }).unwrap_or(0);
-            let titles = stand_in.map_or_else(|| titles(&first.setup.settings(), &first.setup.prefs()), |t| vec![t]);
+            let titles = stand_in.map_or_else(|| titles(&first.setup.settings(), &first.setup.prefs()), |t| t.split('|').map(str::to_owned).collect());
             platform::start(titles, move |e| {
                 // The item's picture is kept before anything is drawn over it.
                 match (&e, sight.sight()) {
@@ -1845,6 +1908,11 @@ pub fn run(args: &[String]) {
             let _ = win.update(cx, |this, _, cx| this.apply_settings(cx));
             crate::performance::mark("hotkeys ready");
             drop(starting);
+            // One that runs is found well before this.
+            cx.spawn(async move |cx| {
+                cx.background_executor().timer(FINDS).await;
+                let _ = win.update(cx, |this, _, cx| this.before_game(cx));
+            }).detach();
             cx.background_spawn(async move { if setup || !test && first.setup.wants_setup(false) { first.setup.open_setup() } }).detach();
             let told = win;
             cx.spawn(async move |cx| while let Some(w) = words.next().await {

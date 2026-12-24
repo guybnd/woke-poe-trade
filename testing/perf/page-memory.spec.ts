@@ -1,7 +1,7 @@
 // What each tool's window costs the page's process, in one game: opened once,
 // closed again. Run by hand, no budget:
 //   GAME=poe2 PAGE_MEMORY=out.json npx playwright test -c playwright.perf.config.ts page-memory
-// NATIVE=0 leaves the page as today's app has it. Linux only (reads /proc).
+// PICTURES=<a png> answers every item picture with it. NATIVE=0 leaves the page as today's app has it. Linux only (reads /proc).
 import fs from 'fs'
 import { test } from '../e2e/harness'
 import { MODULES } from '../../renderer/src/web/woke/modules'
@@ -21,7 +21,7 @@ const privateMb = (pid: number) => {
   return [...roll.matchAll(/^Private_Dirty:\s+(\d+)/gm)].reduce((a, m) => a + Number(m[1]), 0) / 1024
 }
 
-// Browser arguments to try, one per line.
+// Browser arguments to try, one per line. 'whole' is every process of the browser.
 if (process.env.ARGS) test.use({ launchOptions: { args: process.env.ARGS.split('\n') } })
 
 test('each window, opened once', async ({ overlay, page }) => {
@@ -29,6 +29,11 @@ test('each window, opened once', async ({ overlay, page }) => {
   test.setTimeout(900_000)
   if (NATIVE) await page.addInitScript(n => { Object.assign(window, { wokeNative: n, wokeTell: () => {} }) }, NATIVE)
   if (GAME === 'poe2') await routePoe2(overlay)
+  // The game's item pictures, which nothing here can load: one that size for each.
+  if (process.env.PICTURES) {
+    const body = fs.readFileSync(process.env.PICTURES)
+    await page.route(/poecdn\.com|\/gen\/image/, r => r.fulfill({ status: 200, contentType: 'image/png', headers: { 'cache-control': 'max-age=86400' }, body }))
+  }
   const types = [...new Set(MODULES.flatMap(m => m.widgetTypes))].filter(t => !NATIVE?.includes(t))
   let ids: Array<[string, number]> = []
   await overlay.boot({
@@ -51,8 +56,9 @@ test('each window, opened once', async ({ overlay, page }) => {
     if (gc && !LEAVE) { for (let i = 0; i < 2; i++) await cdp.send('HeapProfiler.collectGarbage') }
     const heap = await cdp.send('Runtime.getHeapUsage') as { usedSize: number, totalSize: number, embedderHeapUsedSize?: number, backingStorageSize?: number }
     const dom = await cdp.send('Memory.getDOMCounters')
+    const { processInfo: every } = await all.send('SystemInfo.getProcessInfo')
     const mb = (n = 0) => Math.round(n / 1048576 * 10) / 10
-    return { private: Math.round(privateMb(pid) * 10) / 10, js: mb(heap.usedSize), jsHeld: mb(heap.totalSize), blink: mb(heap.embedderHeapUsedSize), buffers: mb(heap.backingStorageSize), nodes: dom.nodes, listeners: dom.jsEventListeners }
+    return { private: Math.round(privateMb(pid) * 10) / 10, whole: Math.round(every.reduce((a, p) => a + privateMb(p.id), 0)), js: mb(heap.usedSize), jsHeld: mb(heap.totalSize), blink: mb(heap.embedderHeapUsedSize), buffers: mb(heap.backingStorageSize), nodes: dom.nodes, listeners: dom.jsEventListeners }
   }
   const dump = async (name: string) => {
     const events: Array<Record<string, unknown>> = []

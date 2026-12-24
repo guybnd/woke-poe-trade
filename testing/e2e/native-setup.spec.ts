@@ -10,7 +10,8 @@ import { createInterface } from 'readline'
 import { fileURLToPath } from 'url'
 import { test, expect, type Page } from '@playwright/test'
 
-const PROGRAM = process.env.WOKE_NATIVE_PAGE
+// The native side's own run names its page with it.
+const PROGRAM = process.env.WOKE_NATIVE_HOST ? undefined : process.env.WOKE_NATIVE_PAGE
 const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../renderer/dist')
 const SITE = 'https://woke.invalid'
 type Game = 'poe1' | 'poe2'

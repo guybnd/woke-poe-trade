@@ -5,6 +5,7 @@ const attach = (overlay: import('./harness').Overlay) =>
   overlay.app.sendToOverlay({ name: 'MAIN->OVERLAY::overlay-attached', payload: undefined })
 
 test('the launch toast names the overlay key and version, never takes the mouse and leaves on its own', async ({ overlay }) => {
+  test.skip(!!process.env.WOKE_NATIVE_HOST, 'the app draws its own ("ready")')
   const { page } = overlay
   await page.setViewportSize({ width: 2560, height: 1440 })
   await overlay.boot({ patch: (config) => { config.overlayKey = 'Shift + Space' } })

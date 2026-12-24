@@ -27,6 +27,25 @@ pub struct Progress {
 #[derive(Clone)]
 pub struct Live { pub have: i64, /** Counts a tree's points as `have` was. */ pub points: Arc<dyn Fn(&[u64]) -> i64 + Send + Sync> }
 
+/// The tree's nodes that cost no passive point (class and ascendancy starts, what
+/// is in an ascendancy), from the app's passive-tree.json.
+pub fn no_points(tree: &serde_json::Value) -> Option<HashSet<u64>> {
+    let nodes = tree["nodes"].as_array()?;
+    Some(nodes.iter().filter(|n| matches!(n[3].as_str(), Some("asc" | "ascstart" | "start"))).filter_map(|n| n[0].as_u64()).collect())
+}
+impl Live {
+    /// Of the last read of a character from pathofexile.com, when it is of the one
+    /// the game's log names, at the level it says or a later one. `free`: `no_points`.
+    pub fn of(read: &serde_json::Value, name: &str, level: Option<i64>, free: &Arc<HashSet<u64>>) -> Option<Live> {
+        let who = &read["character"];
+        if name.is_empty() || who["name"].as_str() != Some(name) || who["level"].as_i64()? < level? { return None }
+        let nodes: Vec<u64> = read["tree"]["nodes"].as_array()?.iter().filter_map(|n| n.as_u64()).collect();
+        // From 65536 up they are a cluster jewel's own.
+        let points = { let free = free.clone(); move |ids: &[u64]| ids.iter().filter(|id| **id < 0x10000 && !free.contains(id)).count() as i64 };
+        Some(Live { have: points(&nodes), points: Arc::new(points) })
+    }
+}
+
 /// A build in use: its file under PoB's builds folder, and how to read it.
 #[derive(Clone)]
 pub struct Using { pub rel: String, pub xml: Arc<dyn Fn() -> Result<String, String> + Send + Sync>, pub now: Progress, pub live: Option<Live> }
@@ -302,4 +321,29 @@ pub fn input(xml: &str, rel: &str, now: &Progress, live: Option<&Live>, gems: Op
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn real_points_of_the_character_in_play() {
+        let tree = json!({ "nodes": [[1, 0, 0, "start"], [2, 0, 0, "small"], [3, 0, 0, "notable"], [4, 0, 0, "asc"], [5, 0, 0, "ascstart"], [6, 0, 0, "jewel"]] });
+        let free = Arc::new(no_points(&tree).unwrap());
+        let read = json!({ "character": { "name": "Mine", "level": 31 }, "tree": { "nodes": [1, 2, 3, 4, 5, 6, 70000] } });
+        let have = |name, level| Live::of(&read, name, level, &free).map(|l| l.have);
+        assert_eq!(have("Mine", Some(31)), Some(3));
+        assert_eq!(have("Mine", Some(30)), Some(3));
+        // An older read, another character, or a level nobody knows: by the campaign's table.
+        assert_eq!((have("Mine", Some(32)), have("Other", Some(31)), have("", Some(31)), have("Mine", None)), (None, None, None, None));
+        assert_eq!((Live::of(&read, "Mine", Some(31), &free).unwrap().points)(&[1, 2, 9, 70000]), 2);
+        assert_eq!(no_points(&json!({})), None);
+    }
+    #[test]
+    fn the_apps_own_tree_says_which_are_free() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../renderer/public/data/tree/passive-tree.json");
+        let free = no_points(&serde_json::from_slice(&std::fs::read(file).unwrap()).unwrap()).unwrap();
+        assert!(free.len() > 100 && !free.contains(&6), "Twin Terrors costs a point");
+    }
 }

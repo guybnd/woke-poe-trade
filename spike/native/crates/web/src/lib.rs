@@ -106,7 +106,8 @@ pub enum Event {
     Account,
     /// The app's own page said this.
     Said(String),
-    /// It wants this web page opened, in the player's own browser.
+    /// This web page is for the player's own browser: a link out of the app's
+    /// page, or one without encryption where a login is.
     Link(String),
     /// It holds as little as it can from here (`Browser::lean`). On the window's thread.
     Lean,
@@ -271,6 +272,15 @@ pub fn is_page(url: &str) -> bool {
     low.is_empty() || low == "about:blank" || low.starts_with("https://") || low.starts_with("http://")
 }
 
+/// A link in the app's own page to some website: the player's browser opens it.
+fn is_link_out(url: &str) -> bool {
+    let low = url.to_ascii_lowercase();
+    (low.starts_with("https://") || low.starts_with("http://")) && !low.starts_with(page::SITE)
+}
+
+/// An address without encryption: a window that began on an encrypted one doesn't go there.
+fn is_open_to_all(url: &str) -> bool { url.get(..7).is_some_and(|s| s.eq_ignore_ascii_case("http://")) }
+
 /// `url` is on `site` ("https://host"), and past its sign-in page.
 fn is_signed_in_page(url: &str, site: &str) -> bool {
     url.strip_prefix(site).is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#'])) && !url[site.len()..].contains("/login")
@@ -290,6 +300,16 @@ mod tests {
     fn only_web_pages() {
         for good in ["https://www.pathofexile.com/login", "HTTP://127.0.0.1:80/", "about:blank", ""] { assert!(is_page(good), "{good}") }
         for bad in ["file:///C:/x.html", "steam://run/238960", "javascript:alert(1)", "data:text/html,x", "ms-settings:"] { assert!(!is_page(bad), "{bad}") }
+    }
+    #[test]
+    fn links_that_go_to_the_players_browser() {
+        for yes in ["https://poe.ninja/x", "http://my-guide.example/a?b", "HTTP://a.b"] { assert!(is_link_out(yes), "{yes}") }
+        for no in ["https://woke.invalid/index.html", "file:///C:/x.html", "steam://run/238960", "ms-settings:", "javascript:alert(1)", "data:text/html,x", "about:blank", ""] { assert!(!is_link_out(no), "{no}") }
+    }
+    #[test]
+    fn no_open_address_where_a_login_is() {
+        for yes in ["http://www.pathofexile.com/", "HTTP://pathofexile.com"] { assert!(is_open_to_all(yes), "{yes}") }
+        for no in ["https://www.pathofexile.com/", "about:blank", "", "https://x/http://"] { assert!(!is_open_to_all(no), "{no}") }
     }
     #[test]
     fn the_account_page() {

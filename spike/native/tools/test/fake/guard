@@ -1,0 +1,15 @@
+#!/usr/bin/env node
+// Stands in for examples/guard.rs in the runner's own tests.
+const { spawn } = require('node:child_process'), fs = require('node:fs')
+console.log('## screen 2560 1440 144')
+const [program, ...args] = process.argv.slice(2)
+if (program) {
+  const p = spawn(program, args, { stdio: ['pipe', 'inherit', 'inherit'], detached: true })
+  p.stdin.on('error', () => {})
+  let over = false
+  const finish = code => { if (over) return; over = true; try { process.kill(-p.pid, 'SIGKILL') } catch {} console.log(process.env.FAKE_LEFT ?? '## left keys=[] clipboard=put back'); setTimeout(() => process.exit(code), 30) }
+  p.on('exit', code => finish(code ?? 1))
+  const lines = require('node:readline').createInterface({ input: process.stdin })
+  lines.on('line', l => { if (l.startsWith('guard picture ')) { fs.writeFileSync(l.slice(14), 'a picture'); console.log('## picture taken') } else p.stdin.write(l + '\n') })
+  lines.on('close', () => { p.stdin.end(); setTimeout(() => finish(0), 300) })
+}

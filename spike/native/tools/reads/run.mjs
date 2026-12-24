@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn, spawnSync, execFileSync } from 'node:child_process'
+import { SCENES, TOOLS, put } from './scenes.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repo = path.join(here, '../../../..')
@@ -22,34 +23,7 @@ if (tasks.includes('"pathofexile')) throw new Error('Path of Exile is running: c
 if (tasks.includes('"logonui.exe"')) throw new Error('The screen is locked.')
 fs.mkdirSync(out, { recursive: true })
 
-const ONCE = 'Ctrl + Alt + E', READ = 'Alt + Q', WATCH = 'Ctrl + Alt + Q', TREE = 'Alt + T'
-// Name, picture, mouse, key, key again with the marks up, key that ends it.
-const SCENES = {
-  poe1: [
-    ...['17', '18', '20', '23', 'two'].map(n => [`essence-${n}`, `essence-real-${n}`, '1280,1300', ONCE, ONCE, '']),
-    ['passive-out', 'passive-tree-real-zoomed-out', '1280,1300', TREE, '', TREE],
-    ['atlas-out', 'atlas-tree-real-zoomed-out', '200,900', TREE, '', TREE],
-    ['atlas-in', 'atlas-tree-real-zoomed-in', '200,900', TREE, '', TREE]
-  ],
-  poe2: [
-    ['combos-1080p', 'runeshape-combos-1080p', '1400,900', READ, WATCH, WATCH],
-    ['combos-1440p', 'runeshape-combos-1440p-orbs', '1900,1200', READ, WATCH, WATCH],
-    ['rumours', 'runeshape-rumours', '1400,900', READ, WATCH, WATCH],
-    ['map', 'runeshape-map-tooltip', '1010,250', READ, WATCH, WATCH],
-    ['island', 'runeshape-island-panel-1440p', '684,961', READ, WATCH, WATCH]
-  ]
-}
 const TITLES = { poe1: 'Woke reads 1', poe2: 'Woke reads 2' }
-const MADE = path.join(here, '../../goldens/over/trees')
-const HIDDEN = { wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 5, y: 12 } }
-const TOOLS = {
-  poe1: [
-    { wmType: 'woke-essence-scan', hotkey: null, onceHotkey: ONCE, flagTypes: ['Misery', 'Envy', 'Dread', 'Scorn'], valueAlertChaos: 50, autoInMaps: false, iconWhenOff: true },
-    { wmType: 'woke-pob-builds', buildsDir: MADE, pobExe: '', pinned: [], activeBuild: 'Showcase.xml', followChars: {}, treeHotkey: TREE },
-    { wmType: 'woke-atlas-strategies', dataUrl: '', selectedId: 1, strategies: [{ id: 1, name: 'Breach threads', folder: '', league: '', tags: [], treeUrl: fs.readFileSync(path.join(MADE, 'atlas.txt'), 'utf8'), threads: [], scarabs: '', device: '', regex: '', notes: '' }] }
-  ],
-  poe2: [{ wmType: 'woke-runeshape-scan', hotkey: WATCH, scanHotkey: READ, keysQV: true, keysQ1: true, carryHotkey: 'Alt + G', resetHotkey: 'Ctrl + Alt + G', weights: {}, carried: [], glyphs: [], showPrices: true, showRumours: true, area: null }]
-}
 const profile = game => path.join(out, `today-${game}`)
 
 // Today's app writes its own settings on a first start; the tools' keys go in there.
@@ -64,11 +38,7 @@ async function setUp (game) {
   if (left == null) { spawnSync('taskkill', ['/F', '/T', '/PID', String(app.pid)]); await wait(2500) }
   const file = path.join(dir, 'config.json')
   const config = JSON.parse(fs.readFileSync(file, 'utf8'))
-  for (const tool of TOOLS[game]) {
-    const old = config.widgets.find(w => w.wmType === tool.wmType)
-    if (old) Object.assign(old, { ...tool, wmWants: 'hide' })
-    else config.widgets.push({ ...HIDDEN, ...tool, wmId: Math.max(0, ...config.widgets.map(w => w.wmId)) + 1 })
-  }
+  put(config, TOOLS[game])
   config.windowTitle = TITLES[game]
   fs.writeFileSync(file, JSON.stringify(config))
 }
@@ -83,8 +53,14 @@ for (const game of games) {
   for (const app of apps) {
     const kept = path.join(out, 'native-kept')
     fs.rmSync(path.join(kept, 'settings.json'), { force: true })
+    // A made-up user, for the native app's rule about tests.
+    const home = path.join(kept, 'user')
+    fs.mkdirSync(home, { recursive: true })
+    // The same settings, in the native app's own folder.
+    fs.mkdirSync(path.join(kept, 'apt-data'), { recursive: true })
+    fs.copyFileSync(path.join(profile(game), 'appdata/woke-poe-trade/apt-data/config.json'), path.join(kept, 'apt-data/config.json'))
     const cmd = app === 'today' ? [today, '--no-updates', '--force-prefers-reduced-motion'] : [native, '--log', '--title', TITLES[game]]
-    const env = { ...process.env, READS: list, PRESS_PASSES: String(passes), PRESS_TAG: `"app":"${app}","game":"${game}",`, WOKE_NO_SEARCH: '1', WOKE_FADE: '0', WOKE_USER_DATA: profile(game), WOKE_NATIVE_KEPT: kept }
+    const env = { ...process.env, READS: list, PRESS_PASSES: String(passes), PRESS_TAG: `"app":"${app}","game":"${game}",`, WOKE_NO_SEARCH: '1', WOKE_FADE: '0', WOKE_USER_DATA: profile(game), WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: home }
     const r = spawnSync(presser, [TITLES[game], none, path.join(out, 'shots', `${app}-${game}`), 'reads', '20000', '--', ...cmd], { encoding: 'utf8', env, timeout: 900000, maxBuffer: 2 ** 28 })
     fs.writeFileSync(path.join(out, `log-${app}-${game}.txt`), r.stdout + r.stderr)
     for (const l of r.stdout.split('\n')) if (l.startsWith('{')) { console.log(l); rows.push(JSON.parse(l)) }

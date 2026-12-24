@@ -74,6 +74,7 @@ impl Line {
             LineKind::Enchant => look.enchant,
             LineKind::Scourge => MOD_SCOURGE,
             LineKind::Vestigial => MOD_VESTIGIAL,
+            LineKind::Foulborn => MOD_FOULBORN,
         };
         let spans: Vec<Span> = line.parts.iter().flat_map(|p| match p {
             p if p.number => vec![span(p.text.as_str(), NUMBER_FACE, c(0xffffff))],

@@ -1,6 +1,6 @@
 //! The first checks' tour: a small card by what it explains, one after another.
 use super::frame::TITLE;
-use super::ninja::key_cap;
+use woke_ui::widgets::key_cap;
 use super::{Panel, PanelEvent};
 use gpui::{AnyElement, Bounds, Context, PathBuilder, Pixels, anchored, canvas, deferred, div, point, prelude::*, px, relative};
 use std::cell::Cell;

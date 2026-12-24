@@ -307,6 +307,7 @@ export class Overlay {
     this.app.setGame(opts.game ?? 'poe1')
     this.app.newClientLog(typeof opts.logBefore === 'string' ? logFixture(opts.logBefore) : opts.logBefore ?? [])
     this.app.clearReceived()
+    this.app.dockTold = null
     this.app.game.resetInputLog()
     this.firstCheck = true
     this.ninjaDoneAt = 0
@@ -358,8 +359,7 @@ export class Overlay {
   // Icons in the page's row that its last word to the native app doesn't show.
   async untoldIcons (): Promise<string[]> {
     const row = await this.page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-dock]')].filter(e => e.offsetWidth > 0).map(e => e.dataset.dock!))
-    const said = this.app.received.map(e => e as unknown as { name: string, payload: { icons?: Array<{ id: string, show: boolean }> } }).filter(e => e.name === 'OVERLAY->MAIN::woke-dock' && e.payload.icons).at(-1)
-    const told = new Set(said?.payload.icons!.filter(i => i.show).map(i => i.id))
+    const told = new Set(this.app.dockTold?.icons.filter(i => i.show).map(i => i.id))
     return row.filter(id => !told.has(id))
   }
 
