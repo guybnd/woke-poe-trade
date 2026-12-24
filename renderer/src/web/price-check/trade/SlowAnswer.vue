@@ -26,7 +26,8 @@ const waited = useSlowAnswer(() => props.asked)
 // The rate limit has no place for another request yet: the button counts down to it.
 const refused = shallowRef<string | null>(null)
 const { retryIn } = useRetryCountdown(refused)
-watch(() => props.again, () => { refused.value = null })
+// Another question, or another search: the wait was the last one's.
+watch(() => props.again?.isReady, (isReady) => { if (!isReady) refused.value = null })
 watch(retryIn, (left) => { if (left === 0) refused.value = null })
 function press () { refused.value = props.again?.press() ?? null }
 </script>

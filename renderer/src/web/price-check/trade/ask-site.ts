@@ -69,7 +69,7 @@ export function askTradeSite<T> (path: string, question: Question): Promise<T> {
             // Throws the wait when there's no place for it now: nothing is sent then.
             preventQueueCreation([{ count: 1, limiters: limits }])
             startClock()
-            void ask()
+            ask().catch(reject)
           })
         })
         if (isOver) return
@@ -80,10 +80,10 @@ export function askTradeSite<T> (path: string, question: Question): Promise<T> {
         // The other request can still be answered.
         if (isOver || open > 0) return
         finish()
-        reject(err as Error)
+        reject(err instanceof Error ? err : new Error(String(err)))
       }
     }
-    void ask()
+    ask().catch(reject)
   })
 }
 
