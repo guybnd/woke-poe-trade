@@ -432,6 +432,8 @@ impl Overlay {
             }
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),
+            // The dock's cards while you play: theirs to place.
+            Said::Zones(_) => {}
             said => self.say(format!("not in the native app yet: {said:?}")),
         }
     }
@@ -503,7 +505,7 @@ impl Overlay {
             let b = self.loot_standing(screen);
             [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32)
         });
-        self.tools.update(cx, |t, _| { t.under(front); t.show(on) });
+        self.tools.update(cx, |t, cx| { t.under(front); t.show(on, cx) });
     }
     fn tool_said(&mut self, e: &ToolsEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {
@@ -520,7 +522,14 @@ impl Overlay {
         }
     }
     fn save_settings(&self) {
-        if !self.trial { self.host.save(&self.settings.borrow().value) }
+        if self.trial { return }
+        let s = self.settings.borrow();
+        // One that has the overlay to itself (Settings) doesn't open with the next start.
+        let alone = |w: &serde_json::Value| w["wmZorder"] == "exclusive" && w["wmWants"] == "show";
+        if !s.widgets().iter().any(alone) { return self.host.save(&s.value) }
+        let mut shut = s.value.clone();
+        for w in shut["widgets"].as_array_mut().into_iter().flatten().filter(|w| alone(w)) { w["wmWants"] = "hide".into() }
+        self.host.save(&shut);
     }
     /// The window is over the game only while there's something to draw on it.
     /// Whatever else is drawn while you play counts here too.
@@ -565,6 +574,11 @@ impl Overlay {
                 this.say("ready".into());
                 this.greeting = !this.titled;
                 this.tools.update(cx, |t, cx| t.warm(cx));
+                cx.spawn(async move |this, cx| {
+                    cx.background_executor().timer(Duration::from_secs(60)).await;
+                    let memory = cx.background_spawn(async { crate::memory::line() }).await;
+                    let _ = this.update(cx, |this, _| this.say(format!("memory a minute after launch: {memory}")));
+                }).detach();
                 cx.notify();
                 if let Some(b) = this.books.clone() {
                     let tiers = cx.background_spawn(async move { b.read_tiers() });

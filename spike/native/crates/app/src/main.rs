@@ -15,6 +15,7 @@ mod faults;
 mod host;
 mod look;
 mod loot;
+mod memory;
 mod overlay;
 mod paths;
 #[allow(dead_code)]

@@ -202,8 +202,9 @@ fn obey(cmd: Cmd) {
                 let _ = ShowWindow(window, SW_HIDE);
                 if let Some(v) = view.filter(|_| asleep) { let _ = sleep(&v); }
             }
+            Cmd::Lean => if let Some(v) = &view { lean(v, true) },
             Cmd::Show(on) => {
-                if on && let Some(v) = &view { wake(v) }
+                if on && let Some(v) = &view { wake(v); lean(v, false) }
                 if let Some(c) = controller { let _ = c.SetIsVisible(on); }
                 let _ = ShowWindow(window, if on { SW_SHOWNOACTIVATE } else { SW_HIDE });
             }
@@ -230,8 +231,8 @@ fn obey(cmd: Cmd) {
 
 /// Only a hidden page can sleep. Edge too old for it stays awake.
 fn sleep(view: &ICoreWebView2) -> Result<()> {
+    lean(view, true);
     unsafe {
-        if let Ok(v) = view.cast::<ICoreWebView2_19>() { let _ = v.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW); }
         view.cast::<ICoreWebView2_3>()?.TrySuspend(&TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(()))))
     }
 }
@@ -240,8 +241,12 @@ fn wake(view: &ICoreWebView2) {
         let Ok(v) = view.cast::<ICoreWebView2_3>() else { return };
         let mut asleep = Default::default();
         if v.IsSuspended(&mut asleep).is_ok() && asleep.as_bool() { let _ = v.Resume(); }
-        if let Ok(v) = view.cast::<ICoreWebView2_19>() { let _ = v.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL); }
     }
+}
+/// Edge too old for it goes on as it was.
+fn lean(view: &ICoreWebView2, on: bool) {
+    let level = if on { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
+    if let Ok(v) = view.cast::<ICoreWebView2_19>() { unsafe { let _ = v.SetMemoryUsageTargetLevel(level); } }
 }
 
 fn fail(e: &windows::core::Error) {
