@@ -950,7 +950,7 @@ export function compileWeights (wIn: WeightSettings, bases: BaseRow[], ids: IdGr
   const ss = splits(bases, m)
   // Pinned rows ("always show"): what reaches a Hide with one of them shows
   // Small instead (louder ones were shown above already).
-  const pins: Array<{ k: WeightKey | null, conds: FilterCondition[], label: string }> = pinnedKeys(w).flatMap(k => pinConds(k, bases).map(conds => ({ k, conds, label: WEIGHT_LABEL[k].toLowerCase() })))
+  const pins: Array<{ k: WeightKey | null, conds: FilterCondition[], label: string }> = pinnedKeys(w).flatMap(k => pinConds(k, bases).map(conds => ({ k, conds, label: weightLabel(k).toLowerCase() })))
   // A base set to Always show: its rares pin like a row.
   const baseAlways = Object.keys(w.bases ?? {}).filter(n => w.bases[n] === 'always')
   if (baseAlways.length) pins.push({ k: null, conds: [c('Rarity', '', ['Rare']), c('BaseType', '==', baseAlways)], label: 'this base' })
