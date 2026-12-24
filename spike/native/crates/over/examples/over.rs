@@ -34,7 +34,8 @@ fn main() {
     brotli_decompressor::Decompressor::new(std::fs::File::open(repo("spike/native/goldens/screen/today.json.br")).unwrap(), 1 << 16).read_to_end(&mut read).unwrap();
     let read: Value = serde_json::from_slice(&read).unwrap();
     let scene = |name: &str| read["scenes"].as_array().unwrap().iter().find(|s| s["name"] == name).cloned().unwrap_or_default();
-    let had: Value = serde_json::from_slice(&std::fs::read(today.join("essence.json")).unwrap()).unwrap();
+    let page = |name: &str| std::fs::read(today.join(name)).ok().map(|b| serde_json::from_slice::<Value>(&b).unwrap());
+    let had = page("essence.json").unwrap_or_else(|| json!({ "prices": null, "shots": [] }));
     let saved = Value::Array(vec![had["prices"].clone()]).to_string();
     let icons: HashMap<String, String> = std::fs::read_to_string(repo("renderer/public/data/en/items.ndjson")).unwrap().lines()
         .filter_map(|l| { let v: Value = serde_json::from_str(l).ok()?; Some((v["refName"].as_str()?.into(), v["icon"].as_str()?.into())) }).collect();
@@ -45,7 +46,7 @@ fn main() {
         settings: Rc::new(RefCell::new(Settings::new(Game::Poe1, Book::of(Game::Poe1).default.clone()))),
         book: Rc::new(|| None), unit: Rc::new(Default::default), icon: Rc::new({ let icons = icons.clone(); move |n| icons.get(n).map(|i| i.clone().into()) }), marks: Arc::default(), file: Arc::new(|_| None),
     };
-    let shots: Vec<Shot> = had["shots"].as_array().unwrap().iter().filter(|s| s["name"].as_str().unwrap().contains(&only)).map(|shot| {
+    let mut shots: Vec<Shot> = had["shots"].as_array().unwrap().iter().filter(|s| s["name"].as_str().unwrap().contains(&only)).map(|shot| {
         let (name, kind) = (shot["name"].as_str().unwrap().to_owned(), shot["kind"].as_str().unwrap());
         let (img, w, h) = screen(&name);
         let feed: Box<dyn Fn(&mut Over, &mut Context<Over>)> = if kind == "card" {
@@ -58,6 +59,14 @@ fn main() {
         };
         Shot { file: format!("{name}-{kind}.png"), img, size: size(px(w as f32), px(h as f32)), feed }
     }).collect();
+    // What the page tells the native app to draw: a tree, and a big hit.
+    let trees = page("trees.json").unwrap_or_else(|| json!({}));
+    let hit = json!({ "kind": "deck-hit", "hit": { "name": "The Doctor", "art": null, "chaos": 900, "deck": 2, "result": 894.5, "chaosText": "5 div", "resultText": "+5 div", "sample": true } });
+    let told = trees.as_object().unwrap().iter().map(|(name, what)| (name.clone(), name.clone(), what.clone())).chain([("popup".into(), "area-mods-real-1".into(), hit)]);
+    shots.extend(told.filter(|(file, ..)| file.contains(&only)).map(|(file, name, what)| {
+        let (img, w, h) = screen(&name);
+        Shot { file: format!("{file}.png"), img, size: size(px(w as f32), px(h as f32)), feed: Box::new(move |o, cx| o.told(&what, cx)) }
+    }));
     if !shots.is_empty() { draw(&assets, &out, sources, shots) }
     // Expedition: the same screens, with the player's list and weights of each run.
     let feed = |t: &str| serde_json::from_slice::<Value>(&std::fs::read(repo("testing/fixtures/poe2-ninja").join(format!("{t}.json"))).unwrap()).unwrap();

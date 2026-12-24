@@ -1,6 +1,7 @@
 // What the build tree overlay draws: the active build's nodes and lines, in
 // tree coordinates, with sample points along each line so the main process
 // can tell which are already lit (allocated) in game.
+import type { TreeMarks, TreeStroke } from '@ipc/types'
 import type { TreeArt, TreeNode } from './passive-tree'
 import { NODE_RADIUS } from './passive-tree'
 
@@ -179,4 +180,77 @@ export function ascPath (all: Map<number, TreeNode>, ids: number[], art: TreeArt
   }
   // Its start isn't a point to take, and only shows where a line leaves it.
   return { nodes: nodes.filter(n => n.kind !== 'ascstart' || lines.some(l => l.a === n.id || l.b === n.id)), lines }
+}
+
+// ---- the drawing, on this page or by the native app ----
+
+export const REFUND = 'rgba(235, 64, 52, 0.95)'
+
+export function lineMarks (lines: BuildLine[], all: Map<number, TreeNode>): number[][] {
+  return lines.map(l => {
+    if (l.arc) return [l.arc.cx, l.arc.cy, l.arc.r, l.arc.from, l.arc.to]
+    const a = all.get(l.a)!
+    const b = all.get(l.b)!
+    return [a.x, a.y, b.x, b.y]
+  })
+}
+export function ringMarks (nodes: TreeNode[]): number[][] {
+  return nodes.map(n => [n.x, n.y, n.kind === 'asc' || n.kind === 'ascstart' ? ascRadius(n) : NODE_RADIUS[n.kind] ?? 40])
+}
+// Taken in game, not in the plan: red over the lit line and a ring with a
+// cross, the game's own refund colour.
+export function refundMarks (lit: BuildLine[], refund: Set<number>, all: Map<number, TreeNode>): TreeStroke[] {
+  if (!refund.size) return []
+  const nodes = [...refund].map(id => all.get(id)).filter(n => n != null)
+  return [{ colour: REFUND, lines: lineMarks(lit, all) }, { colour: REFUND, rings: ringMarks(nodes), cross: true }]
+}
+
+// The canvas covers the game window.
+export function paintMarks (el: HTMLCanvasElement, { view, strokes }: TreeMarks) {
+  const W = Math.round(window.innerWidth * devicePixelRatio)
+  const H = Math.round(window.innerHeight * devicePixelRatio)
+  if (el.width !== W || el.height !== H) { el.width = W; el.height = H }
+  const ctx = el.getContext('2d')!
+  ctx.clearRect(0, 0, W, H)
+  // Game pixels to canvas pixels.
+  const k = W / view.width
+  const z = view.zoom * k
+  const X = (x: number) => x * z + view.ox * k
+  const Y = (y: number) => y * z + view.oy * k
+  ctx.lineCap = 'round'
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.9)'
+  ctx.shadowBlur = 4
+  for (const s of strokes) {
+    ctx.strokeStyle = s.colour
+    if (s.lines) {
+      ctx.lineWidth = Math.max(2.5, 11 * z)
+      ctx.beginPath()
+      for (const [a, b, c, d, e] of s.lines) {
+        if (e == null) {
+          ctx.moveTo(X(a), Y(b))
+          ctx.lineTo(X(c), Y(d))
+        } else {
+          ctx.moveTo(X(a + c * Math.cos(d)), Y(b + c * Math.sin(d)))
+          ctx.arc(X(a), Y(b), c * z, d, e, e < d)
+        }
+      }
+      ctx.stroke()
+    }
+    ctx.lineWidth = Math.max(2, 8 * z) * (s.bold ? 1.5 : 1)
+    for (const [cx, cy, size] of s.rings ?? []) {
+      const r = size * 1.2 * z + 3
+      const x = X(cx)
+      const y = Y(cy)
+      ctx.beginPath()
+      ctx.arc(x, y, r, 0, 2 * Math.PI)
+      if (s.cross) {
+        const d = r * 0.5
+        ctx.moveTo(x - d, y - d)
+        ctx.lineTo(x + d, y + d)
+        ctx.moveTo(x + d, y - d)
+        ctx.lineTo(x - d, y + d)
+      }
+      ctx.stroke()
+    }
+  }
 }

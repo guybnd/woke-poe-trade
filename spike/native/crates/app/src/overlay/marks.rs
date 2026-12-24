@@ -24,9 +24,10 @@ pub(super) struct Marks { over: Entity<Over>, known: Rc<RefCell<Known>>, /** The
 pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Window, cx: &mut Context<Overlay>) -> Marks {
     let known = Rc::<RefCell<Known>>::default();
     let (book, unit, data) = (known.clone(), known.clone(), known.clone());
-    let over = cx.new(|_| Over::new(Sources {
+    let marks = host.marks.clone();
+    let over = cx.new(|cx| Over::new(Sources {
         ask: Arc::new(move |op, args| host.ask(op, args)),
-        settings,
+        settings, marks,
         book: Rc::new(move || book.borrow().book.clone()),
         unit: Rc::new(move || unit.borrow().unit),
         icon: Rc::new(move |name| {
@@ -35,9 +36,10 @@ pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Win
             let found = [Namespace::Item, Namespace::Unique, Namespace::DivinationCard, Namespace::Gem].into_iter().find_map(|ns| d.items_by_ref(ns, name)?.first().map(|b| b.icon.to_string()))?;
             (found.starts_with('/') || found.starts_with("http")).then(|| found.into())
         }),
-    }));
+    }, cx));
     let _heard = cx.subscribe_in(&over, window, |this: &mut Overlay, _, e: &OverEvent, w, cx| match e {
         OverEvent::Shows(on) => { this.marks.up = *on; this.on_screen(); cx.notify() }
+        OverEvent::Changed => this.save_settings(),
         OverEvent::Failed(why) => { this.say(format!("scan: {why}")); this.note(why.clone(), w, cx) }
     });
     Marks { over, known, up: false, _heard }
@@ -47,7 +49,9 @@ impl Overlay {
     pub(super) fn marks_heard(&self, event: &Value, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| o.heard(event, cx)) }
     /// A scan's key that the marks answer. False: the page's.
     pub(super) fn marks_key(&self, target: &str, cx: &mut Context<Self>) -> bool { self.marks.over.update(cx, |o, cx| o.key(target, cx)) }
-    pub(super) fn marks_front(&self, on: bool, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| o.front(on, cx)) }
+    pub(super) fn marks_front(&self, on: bool, open: bool, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| { o.open(open, cx); o.front(on, cx) }) }
+    /// What a page found and leaves to be drawn here.
+    pub(super) fn marks_told(&self, what: &Value, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| o.told(what, cx)) }
     /// New prices, another league, or another game's data.
     pub(super) fn marks_know(&self) {
         *self.marks.known.borrow_mut() = Known {

@@ -11,6 +11,7 @@ use woke_capture::{Grab, Way};
 use woke_net::http::{Request, Transport};
 use woke_pages::Part;
 use woke_screen::image::{Image, Rect};
+use woke_screen::marks::Marks;
 use woke_screen::ocr::Ocr;
 use woke_screen::{Emit, Fetch, Game, Input, Key, Screen};
 
@@ -44,12 +45,13 @@ fn cursor() -> (i32, i32) {
 pub struct Sight(Arc<Screen>);
 impl Sight {
     /// It does nothing until it's asked something. `web`: for icons, never with the login.
-    pub fn new(emit: Emit, web: Option<Arc<dyn Transport>>) -> Arc<Sight> {
+    /// `marks`: where the app draws over the game, so that is never read.
+    pub fn new(emit: Emit, web: Option<Arc<dyn Transport>>, marks: Arc<Marks>) -> Arc<Sight> {
         let ocr = Ocr::from(paths::data().join("data").join("ocr").join("poe.traineddata"));
         // In a process of its own: it's C++, and a fault in it is only one read lost.
         let ocr = match std::env::current_exe() { Ok(program) => ocr.apart(woke_screen::apart::Helper { program, args: vec![] }), Err(_) => ocr };
         let icons: Arc<Fetch> = Arc::new(move |url: &str| icon(url, web.as_deref()));
-        Arc::new(Sight(Arc::new(Screen::new(Arc::<Playing>::default(), emit, ocr, Some(icons)))))
+        Arc::new(Sight(Arc::new(Screen::under(marks, Arc::<Playing>::default(), emit, ocr, Some(icons)))))
     }
     /// At a copy, before anything is drawn over the item.
     pub fn copied(&self, text: &str, mouse: (i32, i32)) { self.0.keep_unid_art(text, mouse) }

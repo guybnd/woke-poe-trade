@@ -74,12 +74,12 @@ pub struct Scans(Arc<Inner>);
 pub struct Seen { pub sig: Option<String>, pub lines: Option<Vec<String>>, pub data: Option<Value> }
 
 impl Scans {
-    pub fn new(game: Arc<dyn Game>, emit: Emit, ocr: Arc<Ocr>, minute: Duration) -> Scans {
+    pub fn new(game: Arc<dyn Game>, emit: Emit, ocr: Arc<Ocr>, minute: Duration, marks: Arc<Marks>) -> Scans {
         let now = Instant::now();
         let one = |kind| One { kind, running: false, paused: false, auto: false, once: false, ends: None, run: 0, hidden: 0, due: now, in_frame: false, soon: false, instant: false, mouse: (0, 0), empty_at: None, prev: None, read: None, read_at: now, active_at: now, failures: 0, clean: None, filled: None };
         let all = Mutex::new(All { scans: KINDS.map(one), owner: None, waiting: vec![], area: None, threads: vec![], gone: false });
         let reader = ocr.clone();
-        Scans(Arc::new(Inner { marks: Arc::default(), game, emit, ocr, all, wake: Condvar::new(), rest: Later::new(move || reader.rest()), listening: AtomicBool::new(false), minute }))
+        Scans(Arc::new(Inner { marks, game, emit, ocr, all, wake: Condvar::new(), rest: Later::new(move || reader.rest()), listening: AtomicBool::new(false), minute }))
     }
 
     pub fn marks(&self) -> Arc<Marks> { self.0.marks.clone() }

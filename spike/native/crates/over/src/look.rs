@@ -10,7 +10,7 @@ use woke_ui::widgets::picture;
 /// theme.css --w-corrupt.
 pub const CORRUPT: Rgba = c(0xc58bd6);
 /// theme.css --w-panel: a little of the game shows through.
-const PANEL: Rgba = ca(0x0a0806, 0.96);
+pub const PANEL: Rgba = ca(0x0a0806, 0.96);
 /// How tall a line of text is, as a share of its size.
 pub const LINE_HEIGHT: f32 = 1.5;
 

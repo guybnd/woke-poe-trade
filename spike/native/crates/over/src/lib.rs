@@ -5,9 +5,11 @@ mod essence;
 mod expedition;
 #[doc(hidden)]
 pub mod look;
+mod popup;
 pub mod prices;
 #[doc(hidden)]
 pub mod rules;
+mod tree;
 
 use futures::StreamExt;
 use futures::channel::mpsc;
@@ -79,6 +81,8 @@ pub struct Over {
     /// When they were asked for, and the league.
     asked: Option<(Instant, String)>,
     essence: essence::Essence,
+    popup: popup::Popup,
+    trees: tree::Trees,
     expedition: expedition::Expedition,
     /// The game's place in this window; none: all of it.
     zone: Option<Bounds<Pixels>>,
@@ -103,7 +107,7 @@ impl Over {
             while let Ok(h) = told.try_recv() { last = h }
             if this.update(cx, |o, cx| o.hold(last, cx)).is_err() { break }
         }).detach();
-        Over { from, front: true, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), expedition: Default::default(), zone: None, held: false, news: false, asking: None, told: Rc::default() }
+        Over { from, front: true, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), expedition: Default::default(), popup: Default::default(), trees: Default::default(), zone: None, held: false, news: false, asking: None, told: Rc::default() }
     }
 
     fn hold(&mut self, hold: bool, cx: &mut Context<Self>) {
@@ -119,6 +123,8 @@ impl Over {
     /// Another game or league, or none: nothing of the old one stays.
     pub fn clear(&mut self, cx: &mut Context<Self>) {
         self.essence.clear();
+        self.popup.clear();
+        self.trees.clear();
         self.expedition.clear();
         (self.prices, self.asked) = (Prices::default(), None);
         self.changed(cx);
@@ -149,7 +155,23 @@ impl Over {
             if d["running"] == true || d["type"] == "reading" { self.want_prices(cx) }
             if self.essence.heard(d, &self.from, &self.prices) { self.changed(cx) }
         }
+        if self.trees.heard(event) { self.changed(cx) }
         true
+    }
+
+    /// What the page found and leaves to the app to draw (`woke-dock`): a big
+    /// Stacked decks hit, a build or an atlas strategy on the game's tree.
+    pub fn told(&mut self, what: &Value, cx: &mut Context<Self>) {
+        let ours = match what["kind"].as_str() {
+            Some("deck-hit") => { self.popup.hit(&what["hit"], cx); true }
+            Some("tree-marks") => self.trees.told(what),
+            _ => false,
+        };
+        if ours { self.changed(cx) }
+    }
+    /// The overlay is open, so the popup can be dragged, or the game has the mouse.
+    pub fn open(&mut self, open: bool, cx: &mut Context<Self>) {
+        if self.popup.open(open) { self.changed(cx) }
     }
 
     /// A key of the player's, by its shortcut's target. True: it was ours, and
@@ -210,7 +232,7 @@ impl Over {
     /// Something to draw came, went or is another.
     fn changed(&mut self, cx: &mut Context<Self>) {
         self.news = true;
-        let shows = self.front && (self.essence.any() || self.expedition.any());
+        let shows = self.front && (self.essence.any() || self.expedition.any() || self.popup.any() || self.trees.any());
         if shows || self.shows { cx.notify() }
         if std::mem::replace(&mut self.shows, shows) == shows { return }
         cx.emit(OverEvent::Shows(shows));
@@ -259,7 +281,7 @@ impl Render for Over {
         let told = Told { marks: self.from.marks.clone(), last: self.told.clone() };
         let all = self.zone.map_or(window.viewport_size(), |z| z.size);
         div().absolute().map(|d| match self.zone { Some(z) => d.left(z.origin.x).top(z.origin.y).w(z.size.width).h(z.size.height), None => d.top_0().left_0().size_full() }).overflow_hidden()
-            .when(self.shows && !self.held, |d| d.children(self.essence.draw(&self.from, &self.prices, &rates, &places)).children(self.expedition.draw(&self.from, &live_rates, all, &places, cx)))
+            .when(self.shows && !self.held, |d| d.children(self.trees.draw(&places, all.width)).children(self.essence.draw(&self.from, &self.prices, &rates, &places)).children(self.expedition.draw(&self.from, &live_rates, all, &places, cx)).children(self.popup.draw(&self.from, &places, cx)))
             // Last: the marks' places are known by now.
             .child(canvas(move |all, window, _| {
                 let scale = window.scale_factor();
