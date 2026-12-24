@@ -9,6 +9,7 @@ use std::rc::{Rc, Weak};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::*;
 use windows::Win32::Foundation::{E_POINTER, HWND, RECT};
+use windows::Win32::UI::WindowsAndMessaging::{GW_CHILD, GW_HWNDLAST, GetWindow, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos};
 use windows::core::{BOOL, HSTRING, Interface, PWSTR, Result};
 
 enum State {
@@ -90,6 +91,7 @@ impl Sites {
         };
         unsafe {
             c.SetIsVisible(false)?;
+            raise(self.window);
             lock(&v)?;
             watch(&v, id, Rc::downgrade(self))?;
         }
@@ -138,6 +140,14 @@ impl Sites {
             }));
             v.ExecuteScript(&code, &done)
         }
+    }
+}
+
+/// The newest browser of the window goes over the others. WebView2 puts it under them: the page itself hid every site.
+fn raise(window: HWND) {
+    unsafe {
+        let Ok(newest) = GetWindow(window, GW_CHILD).and_then(|c| GetWindow(c, GW_HWNDLAST)) else { return };
+        let _ = SetWindowPos(newest, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 }
 

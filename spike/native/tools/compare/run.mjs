@@ -47,7 +47,7 @@ const prefs = (game, gpu) => {
   return path.join(dir, 'config.json')
 }
 // Only the program started here, with its helpers.
-const stop = async pid => { spawnSync('taskkill', ['/F', '/T', '/PID', String(pid)]); await wait(2500) }
+const stop = async pid => { spawnSync('taskkill', ['/F', '/PID', String(pid)]); await wait(2500) }
 const MAPS = { wmType: 'woke-map-mods', wmTitle: 'Map mods', wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tc', x: 50, y: 10 }, hotkey: null, regexHotkey: null, regexText: '', scanHotkey: null, scanRollHotkey: null, scanAlertOnPass: true, stripOnPriceCheck: true, aptImported: true, aptImportedFinal: true, activeProfile: 1, weights: { quantity: 1, rarity: 0.4, packSize: 0.8, currency: 1, scarabs: 1, maps: 0.6, divCards: 0.6 }, profiles: [{ id: 1, name: 'Default', mins: {}, highlight: 'good', ratings: {} }] }
 
 async function setUp (game, gpu) {

@@ -1,0 +1,27 @@
+// Drives the native app over the stand-in game: keys and clicks by press.exe, looks into the page by its debug port.
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+export const sleep = ms => new Promise(r => setTimeout(r, ms))
+export async function start({ game, kept, shots, port = 9555, args = [], wait = 5000, today = null, exe = 'C:/GitHub/woke/wt/native-app/spike/native/target/release/' }) {
+  const title = `Woke window test ${game}`, R = 'C:\\GitHub\\woke\\wt\\native-app\\'
+  const env = { ...process.env, WOKE_NATIVE_DATA: R + 'renderer\\public', WOKE_NATIVE_PAGE: R + 'renderer\\dist', WOKE_NATIVE_ASSETS: R + 'spike\\native\\out\\assets', WOKE_NATIVE_KEPT: kept, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }
+  if (today) { delete env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS; env.WOKE_USER_DATA = today.profile }
+  const p = spawn(exe + 'examples/press.exe', [title, `C:/GitHub/woke/wt/native-spike/spike/native/out/kit/items/poe${game}`, shots, 'drive', String(wait), '--', ...(today ? [today.exe, '--no-updates', `--remote-debugging-port=${port}`] : [exe + 'woke-app.exe', '--log', '--title', title]), ...args], { env, stdio: ['pipe', 'pipe', 'inherit'] })
+  const log = [], waiting = []; let n = 0
+  createInterface({ input: p.stdout }).on('line', l => { if (l.startsWith('did ')) waiting.shift()?.(l.split(' ').slice(2).join(' ')); else { log.push(l); if (process.env.LOUD) console.log(l) } })
+  p.on('exit', c => { log.push('exit ' + c); while (waiting.length) waiting.shift()('gone') })
+  const act = line => new Promise(r => { waiting.push(r); p.stdin.write(line + '\n') })
+  let ws, id = 0; const asks = new Map(), errors = []
+  async function look() {
+    const t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page' && (today ? !/devtools|setup/.test(t.url) : t.url.includes('woke.invalid')))
+    if (!t) throw new Error('no page')
+    ws = new WebSocket(t.webSocketDebuggerUrl)
+    await new Promise((r, j) => { ws.onopen = r; ws.onerror = j })
+    ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) asks.get(d.id)?.(d.result); else if (d.method === 'Runtime.exceptionThrown') errors.push((d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text).slice(0, 300)); else if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') errors.push('log: ' + d.params.entry.text.slice(0, 200) + ' ' + (d.params.entry.url ?? '').slice(0, 120)) }
+    send('Runtime.enable'); send('Log.enable')
+  }
+  const send = (method, params = {}) => new Promise(r => { asks.set(++id, r); ws.send(JSON.stringify({ id, method, params })) })
+  const js = async expression => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result?.value
+  await act('front'); for (let i = 0; i < 20 && !(await fetch(`http://127.0.0.1:${port}/json`).then(() => 1, () => 0)); i++) await sleep(500)
+  return { act, js, look, log, errors, pid: p.pid, end: async () => { await act('quit'); ws?.close(); await new Promise(r => p.exitCode !== null ? r() : p.on('exit', r)) } }
+}
