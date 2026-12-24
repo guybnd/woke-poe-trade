@@ -118,6 +118,7 @@ for (const game of ['poe1', 'poe2'] as const) {
     const code = await page.evaluate(() => performance.getEntriesByType('resource').map(r => r.name).filter(n => /WidgetLootFilter/.test(n)))
     expect(code).toEqual([])
   })
+
   // Campaign has no window: the native dock adds it and opens its page in
   // Settings with one click. Outside a campaign zone that page is all there is to see.
   for (const timer of [false, true]) {
