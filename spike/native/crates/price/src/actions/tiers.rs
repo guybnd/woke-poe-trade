@@ -1,10 +1,13 @@
 //! Every tier of a mod on this kind of item (TypeScript's ui/tooltip/mod-tiers.ts,
 //! tier-ladder.ts and poe2/tier-data.ts), and how far a box's wheel goes.
 
+mod table;
+pub use table::{BenchCraft, TableStep, TierTable, may_have_tiers};
+
 use super::Panel;
 use crate::filters::eldritch::eldritch_steps;
 use crate::filters::types::*;
-use crate::tables::{TableError, read};
+use crate::tables::{TableError, Tables, read};
 use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, Visitor};
 use std::fmt;
@@ -60,10 +63,11 @@ impl Row {
 }
 
 #[derive(Deserialize)]
-struct Craft { f: String, r: Vec<(String, serde::de::IgnoredAny, Vec<usize>, serde::de::IgnoredAny)> }
+/// A line, its best text, what it costs (how many of which currency), its item classes and where it's unlocked.
+struct Craft { f: String, r: Vec<(String, Vec<(f64, usize)>, Vec<usize>, String)> }
 /// The crafting bench (PoE 1).
 #[derive(Deserialize)]
-struct Bench { cls: Vec<String>, bench: Vec<Craft> }
+struct Bench { cur: Vec<String>, cls: Vec<String>, bench: Vec<Craft> }
 
 /// The tier tables. About 1 MB of JSON: read them off the window's thread.
 pub struct Tiers { texts: Vec<String>, classes: Vec<Class>, poe2: bool, bench: Option<Bench> }
@@ -197,6 +201,12 @@ impl Tiers {
 
     /// The bench's best craft of the row's line, when the item's own is one of its tiers.
     fn best_craft(&self, item: &ParsedItem, f: &StatFilter) -> Option<f64> {
+        let (tiers, _) = self.bench_tiers(item, f)?;
+        tiers.iter().map(|r| r.iter().map(|r| r.1).sum::<f64>() / r.len() as f64).reduce(js::max)
+    }
+    /// Each range of every tier the bench crafts of the row's line on this item
+    /// class, best first, and the item's own.
+    fn bench_tiers(&self, item: &ParsedItem, f: &StatFilter) -> Option<(Vec<Vec<(f64, f64)>>, usize)> {
         let bench = self.bench.as_ref().filter(|_| !f.not && f.roll.as_ref().is_some_and(|r| !r.is_negated))?;
         let s = f.sources.first()?;
         let cls = bench_class(item.category.as_ref()?.as_str())?;
@@ -221,8 +231,8 @@ impl Tiers {
             .collect();
         let sum = |r: &Vec<(f64, f64)>| r.iter().map(|r| r.1).sum::<f64>();
         tiers.sort_by(|a, b| sum(b).total_cmp(&sum(a)));
-        tiers.iter().any(|r| holds(r, &values)).then_some(())?;
-        tiers.iter().map(|r| sum(r) / r.len() as f64).reduce(js::max)
+        let mine = tiers.iter().position(|r| holds(r, &values))? + 1;
+        Some((tiers, mine))
     }
 }
 
