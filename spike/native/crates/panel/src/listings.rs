@@ -621,15 +621,19 @@ impl Panel {
     fn pricier(&mut self, cx: &mut Context<Self>) {
         let (Some(floor), Some(l)) = (self.floor(), self.listings.as_ref()) else { return };
         if l.table.view.fetching { return }
-        let job = l.search.load_pricier(l.query.clone(), floor.min);
+        let (job, began) = (l.search.load_pricier(l.query.clone(), floor.min), l.slow.began);
         if let Some(l) = self.listings.as_mut() { l.note = None }
-        self.after(job, move |this, note, cx| match note.as_deref() {
-            Some("none") => {
-                if let Some(l) = this.listings.as_mut() { l.past = Some(floor.min) }
-                this.say_there(Spot::Pricier, floor.none_new(), cx);
+        self.after(job, move |this, note, cx| {
+            // A newer search has its own.
+            let Some(l) = this.listings.as_mut().filter(|l| l.slow.began == began) else { return };
+            match note.as_deref() {
+                Some("none") => {
+                    l.past = Some(floor.min);
+                    this.say_there(Spot::Pricier, floor.none_new(), cx);
+                }
+                Some(n) => this.say_there(Spot::Pricier, n.into(), cx),
+                None => {}
             }
-            Some(n) => this.say_there(Spot::Pricier, n.into(), cx),
-            None => {}
         }, cx);
     }
     /// The search on the trade site: the answer on screen, or the filters as they are.

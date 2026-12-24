@@ -153,11 +153,13 @@ impl Panel {
     }
     fn drop_template(&mut self, id: &str, cx: &mut Context<Self>) {
         self.maps.deleted = self.kit.maps.change(|set| set.delete_template(id));
+        self.maps.deletes += 1;
+        let mine = self.maps.deletes;
         self.maps.picked_since = false;
         self.changed(cx);
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_secs(8)).await;
-            let _ = this.update(cx, |this, cx| { this.maps.deleted = None; cx.notify() });
+            let _ = this.update(cx, |this, cx| if this.maps.deletes == mine { this.maps.deleted = None; cx.notify() });
         }).detach();
     }
     fn undo_line(&self, cx: &mut Context<Self>) -> Option<AnyElement> {

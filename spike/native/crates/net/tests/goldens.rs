@@ -436,7 +436,7 @@ fn insights(i: &Value) -> Value {
         "unvalued": insight::one_unvalued_currency(&plain, &worth),
         "units": plain.iter().map(|l| worth.your_unit(l.price_amount, &l.price_currency)).collect::<Vec<_>>(),
         "asks": a,
-        "quote": unid::quote(&plain, rates.divine.unwrap_or(0.0), 3)
+        "quote": unid::quote(&plain, unid::Worth { divine: rates.divine, exalt: None }, 3)
     })
 }
 

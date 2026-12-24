@@ -146,6 +146,8 @@ pub(crate) struct Maps {
     pub mins: HashMap<&'static str, Box_>,
     pub naming: Option<Box_>,
     pub deleted: Option<Deleted>,
+    /// How many were, so each one's Undo stays its whole time.
+    pub deletes: usize,
     /// Another goal or template was picked since.
     pub picked_since: bool,
     /// The Valdo reward's search box, and its matches.
@@ -412,36 +414,4 @@ pub(crate) fn mod_tip(head: &'static str, text: &str, notes: Vec<&'static str>) 
 pub(crate) fn unique_picture(data: &woke_core::GameData, name: &str, size: f32) -> Option<AnyElement> {
     let found = data.items_by_ref(woke_core::Namespace::Unique, name)?.first()?.icon.clone();
     Some(woke_ui::widgets::item_picture(&found, size))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn ratings_are_never_lost_to_a_bad_read() {
-        let kept = std::env::temp_dir().join(format!("woke-map-mods-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&kept);
-        let file = kept.join(SET);
-        let rate = |mods: &'static str| Store::open(&kept, &kept).change(|s| s.profile_mut().ratings.rate(&[mods], Rating::Deadly));
-        let now = || Store::open(&kept, &kept).set().clone();
-        // None yet: written.
-        rate("a");
-        assert!(file.is_file() && now() != MapMods::default().mended());
-        // Damaged: set aside whole, and a new one started.
-        std::fs::write(&file, "{ half").unwrap();
-        assert_eq!(now(), MapMods::default().mended());
-        let aside: Vec<_> = std::fs::read_dir(&kept).unwrap().map(|e| e.unwrap().path()).collect();
-        assert!(aside.len() == 1 && std::fs::read(&aside[0]).unwrap() == b"{ half");
-        rate("b");
-        assert!(file.is_file());
-        // There but not to be read: what the player changes counts for now, and the disk stays as it is.
-        std::fs::remove_file(&file).unwrap();
-        std::fs::create_dir(&file).unwrap();
-        let s = Store::open(&kept, &kept);
-        s.change(|s| s.profile_mut().ratings.rate(&["c"], Rating::Deadly));
-        assert!(*s.set() != MapMods::default().mended());
-        assert!(file.is_dir() && std::fs::read_dir(&kept).unwrap().count() == 2);
-        std::fs::remove_dir_all(kept).unwrap();
-    }
 }

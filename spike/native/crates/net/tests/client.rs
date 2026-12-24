@@ -10,7 +10,7 @@ use woke_net::http::{Headers, Request, Response, Transport};
 use woke_net::prices::book::Query;
 use woke_net::prices::history::{History, NinjaItem};
 use woke_net::prices::store::Prices;
-use woke_net::prices::unid::{Next, Quote, Quotes};
+use woke_net::prices::unid::{Next, Quote, Quotes, Worth};
 use woke_net::trade::bulk::BulkQuery;
 use woke_net::trade::search::{ListingQuery, ListingSearch, View};
 use woke_net::{Client, ClientOptions};
@@ -300,13 +300,14 @@ fn daily_history_is_asked_for_once_a_day() {
     assert_eq!(site.asked().len(), 5);
 }
 
+const WORTH: Worth = Worth { divine: Some(200.0), exalt: None };
 #[test]
 fn unid_quotes_take_turns() {
     let mut q = Quotes::new(Default::default(), START);
-    q.set_league("Covens", None, 200.0);
+    q.set_league("Covens", None, WORTH);
     q.request(&["A", "B"], START);
     q.ask("C", START);
-    let look = |n: &str| Next::LookUp { league: "Covens".into(), name: n.into(), divine: 200.0 };
+    let look = |n: &str| Next::LookUp { league: "Covens".into(), name: n.into(), worth: WORTH };
     assert_eq!(q.next(START), look("C"));
     assert_eq!(q.next(START), Next::Nothing, "one at a time");
     let quote = |chaos| Quote { chaos, listings: 3.0, ts: START };
@@ -324,7 +325,7 @@ fn unid_quotes_take_turns() {
     assert_eq!(q.next(START + 90_000.0), Next::Nothing);
     q.request(&["A"], START + 320_000.0);
     assert!(q.is_pending("A"));
-    q.set_league("Standard", None, 200.0);
+    q.set_league("Standard", None, WORTH);
     assert!(!q.is_pending("A"));
 }
 
@@ -441,4 +442,15 @@ fn a_game_started_again_still_owes_the_site_its_wait() {
         clock.forward(25_000);
         assert!(ask(&again).is_ok());
     }
+}
+
+/// PoE 2 asks mostly in exalts; an orb with no price known counts for nothing.
+#[test]
+fn unid_listings_in_every_orb() {
+    let at = |amount: f64, currency: &str| woke_net::trade::listing::Listing { price_amount: amount, price_currency: currency.into(), ..Default::default() };
+    let all = [at(90.0, "chaos"), at(2.0, "exalted"), at(1.0, "divine"), at(5.0, "regal")];
+    let quote = |worth, min| woke_net::prices::unid::quote(&all, worth, min);
+    assert_eq!(quote(Worth { divine: Some(200.0), exalt: Some(50.0) }, 3), Some(100.0));
+    assert_eq!(quote(Worth { divine: Some(200.0), exalt: None }, 2), Some(145.0));
+    assert_eq!(quote(Worth::default(), 2), None);
 }

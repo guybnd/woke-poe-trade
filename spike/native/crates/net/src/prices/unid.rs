@@ -56,12 +56,24 @@ pub fn trade_url(client: &Client, data: &GameData, league: &str, name: &str, ide
     trade_link(&client.options(), league, &trade_query(data, name, Some(identified)), None)
 }
 
+/// The orbs listings ask in, in chaos. One not known: its listings don't count.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Worth {
+    pub divine: Option<f64>,
+    /// PoE 2, where most listings ask in these.
+    pub exalt: Option<f64>,
+}
+impl Worth {
+    pub fn of(r: &Rates) -> Worth { Worth { divine: r.divine, exalt: r.exalt } }
+}
+
 /// The middle of the cheapest few in chaos, so a bait listing doesn't set the
 /// price. None with fewer than `min` priced.
-pub fn quote(listings: &[Listing], divine: f64, min: usize) -> Option<f64> {
+pub fn quote(listings: &[Listing], worth: Worth, min: usize) -> Option<f64> {
     let chaos = |l: &Listing| match l.price_currency.as_str() {
         "chaos" => Some(l.price_amount),
-        "divine" => Some(l.price_amount * divine),
+        "divine" => Some(l.price_amount * worth.divine?),
+        "exalted" => Some(l.price_amount * worth.exalt?),
         _ => None,
     };
     let prices: Vec<f64> = listings.iter().filter_map(chaos).filter(|c| *c > 0.0).collect();
@@ -77,7 +89,7 @@ pub struct Quote {
 }
 
 /// Looks one name up. An unidentified price replaces poe.ninja's, so it needs a few listings.
-fn look_up(client: &Client, data: Arc<GameData>, league: String, name: String, divine: f64) -> Job<Quote> {
+fn look_up(client: &Client, data: Arc<GameData>, league: String, name: String, worth: Worth) -> Job<Quote> {
     client.job(move |c, cancel| {
         let unid = is_variable(&name, data.is_poe2());
         let body = trade_query(&data, &name, unid.then_some(false));
@@ -86,7 +98,7 @@ fn look_up(client: &Client, data: Arc<GameData>, league: String, name: String, d
         let (chaos, listings) = if ids.is_empty() {
             (None, 0.0)
         } else {
-            (quote(&c.fetch(&found.id, ids, false, cancel, || {})?, divine, if unid { 3 } else { 1 }), found.total)
+            (quote(&c.fetch(&found.id, ids, false, cancel, || {})?, worth, if unid { 3 } else { 1 }), found.total)
         };
         Ok(Quote { chaos, listings, ts: c.clock.wall() })
     })
@@ -120,7 +132,7 @@ pub enum Next {
     Nothing,
     /// Milliseconds.
     Wait(f64),
-    LookUp { league: String, name: String, divine: f64 },
+    LookUp { league: String, name: String, worth: Worth },
 }
 
 /// The saved quotes and the queue; pure, with the time passed in.
@@ -133,7 +145,7 @@ pub struct Quotes {
     failed: HashMap<(String, String), f64>,
     league: String,
     league_start: Option<f64>,
-    divine: f64,
+    worth: Worth,
     busy: bool,
     next_at: f64,
 }
@@ -170,15 +182,15 @@ impl Quotes {
         !fresh && failed.is_none_or(|at| now - at >= RETRY_MS)
     }
 
-    /// The league played, when it opened, and a Divine Orb in chaos. Another
+    /// The league played, when it opened, and what orbs are worth there. Another
     /// league's queue is dropped.
-    pub fn set_league(&mut self, league: &str, start: Option<f64>, divine: f64) {
+    pub fn set_league(&mut self, league: &str, start: Option<f64>, worth: Worth) {
         if self.league != league {
             self.queue.clear();
             self.asked.clear();
             self.league = league.into();
         }
-        (self.league_start, self.divine) = (start, divine);
+        (self.league_start, self.worth) = (start, worth);
     }
 
     /// Replaces what's queued: the names on screen, the most wanted first.
@@ -212,7 +224,7 @@ impl Quotes {
         }
         self.busy = true;
         self.next_at = now + GAP_MS;
-        Next::LookUp { league: self.league.clone(), name: name.clone(), divine: self.divine }
+        Next::LookUp { league: self.league.clone(), name: name.clone(), worth: self.worth }
     }
 
     pub fn done(&mut self, league: &str, name: &str, answer: Result<Quote, String>, now: f64) {
@@ -248,7 +260,8 @@ pub struct UnidPrices(Arc<Shared>);
 impl UnidPrices {
     /// `changed` is called from a worker thread after each lookup.
     pub fn new(client: &Client, store_dir: PathBuf, changed: impl Fn() + Send + Sync + 'static) -> Self {
-        let file = store_dir.join("unid-prices.json");
+        // Both games have a Standard, and uniques of the same name.
+        let file = store_dir.join(if client.options().poe2 { "unid-prices-poe2.json" } else { "unid-prices.json" });
         let stored = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         let state = Mutex::new((Quotes::new(stored, client.now()), None, false));
         let shared = Arc::new(Shared { client: client.clone(), file, state, wake: Condvar::new(), changed: Box::new(changed) });
@@ -262,10 +275,10 @@ impl UnidPrices {
         self.0.wake.notify_all();
         out
     }
-    /// Call when the league, its rate or the game changes.
-    pub fn set_league(&self, data: Arc<GameData>, league: &str, start: Option<f64>, divine: f64) {
+    /// Before asking: nothing is looked up until this was said once.
+    pub fn set_league(&self, data: Arc<GameData>, league: &str, start: Option<f64>, worth: Worth) {
         lock(&self.0.state).1 = Some(data);
-        self.with(|q, _| q.set_league(league, start, divine));
+        self.with(|q, _| q.set_league(league, start, worth));
     }
     pub fn get(&self, league: &str, name: &str) -> Option<Quote> {
         self.with(|q, now| q.get(league, name, now))
@@ -302,10 +315,10 @@ fn work(s: &Shared) {
         }
         let next = if state.1.is_some() { state.0.next(s.client.now()) } else { Next::Nothing };
         match (next, state.1.clone()) {
-            (Next::LookUp { league, name, divine }, Some(data)) => {
+            (Next::LookUp { league, name, worth }, Some(data)) => {
                 drop(state);
                 // A request that never answers mustn't stop every later one.
-                let answer = look_up(&s.client, data, league.clone(), name.clone(), divine).wait_for(TIMEOUT);
+                let answer = look_up(&s.client, data, league.clone(), name.clone(), worth).wait_for(TIMEOUT);
                 state = lock(&s.state);
                 let found = answer.is_ok();
                 state.0.done(&league, &name, answer, s.client.now());
