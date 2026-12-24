@@ -6823,6 +6823,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-setup"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
+ "windows 0.62.2",
+ "woke-loot",
+ "woke-settings",
+]
+
+[[package]]
 name = "woke-tools"
 version = "0.0.0"
 dependencies = [
