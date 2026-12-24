@@ -8,6 +8,8 @@ use woke_ui::kept::KeptTips;
 
 /// The icons' areas count from 0, these from here.
 const FIRST: u32 = 0x7000_0000;
+/// The pinned price check's.
+const CHECK: u32 = 0x6000_0000;
 
 pub(super) struct Keeping {
     tips: Entity<KeptTips>,
@@ -16,12 +18,14 @@ pub(super) struct Keeping {
     /// The icons', and these, as the platform last had them.
     icons: Vec<HitArea>,
     told: Vec<HitArea>,
+    /// The pinned price check, while the mouse rests on it.
+    check: Option<HitArea>,
     _heard: Subscription,
 }
 pub(super) fn new(cx: &mut Context<Overlay>) -> Keeping {
     let tips = KeptTips::host(cx);
     let _heard = cx.observe(&tips, |this, _, cx| this.kept_changed(cx));
-    Keeping { tips, seen: false, icons: vec![], told: vec![], _heard }
+    Keeping { tips, seen: false, icons: vec![], told: vec![], check: None, _heard }
 }
 
 impl Overlay {
@@ -37,7 +41,12 @@ impl Overlay {
     }
     /// The icons over the game have new places.
     pub(super) fn icon_areas(&mut self, areas: Vec<HitArea>) { self.kept.icons = areas; self.tell_areas() }
-    fn tell_areas(&self) { platform::set_hit_areas(&[&self.kept.icons[..], &self.kept.told[..]].concat()) }
+    /// `at`: on the screen, where it takes the mouse over the game.
+    pub(super) fn check_area(&mut self, at: Option<Rect>) {
+        let now = at.map(|r| HitArea { id: CHECK, takes: true, rect: Rect { x: r.x - self.rect.x, y: r.y - self.rect.y, ..r } });
+        if now != self.kept.check { self.kept.check = now; self.tell_areas() }
+    }
+    fn tell_areas(&self) { platform::set_hit_areas(&[&self.kept.icons[..], self.kept.check.as_slice(), &self.kept.told[..]].concat()) }
 
     pub(super) fn kept_opened(&mut self, on: bool, cx: &mut Context<Self>) { self.kept.tips.update(cx, |t, cx| t.opened(on, cx)); super::item_ties::opened(on) }
     pub(super) fn kept_alt(&mut self, on: bool, cx: &mut Context<Self>) { self.kept.tips.update(cx, |t, cx| t.alt(on, cx)) }

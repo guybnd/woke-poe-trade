@@ -64,8 +64,14 @@ impl Overlay {
     }
     /// A pinned window grew or shrank with its content: the mouse is felt on it alone.
     pub(super) fn redrawn(&mut self) {
-        let Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) = &self.open else { return };
-        if self.pinned { platform::send(Cmd::Zone(Some(self.ground(*right)))) }
+        if self.pinned || self.leaves { self.feel() }
+    }
+    /// Where the mouse is felt while you play: on a pinned window, and on one just
+    /// unpinned by a click there until the mouse leaves it.
+    pub(super) fn feel(&mut self) {
+        let at = match &self.open { Some(Open { shown: Shown::Window(Checked { right, .. }), .. }) if self.pinned || self.leaves => Some(self.ground(*right)), _ => None };
+        platform::send(Cmd::Zone(at));
+        self.check_area(at.filter(|_| self.rest.takes()));
     }
     /// Tells the window its size, after a check opens and on every resize.
     pub(super) fn stand(&mut self, cx: &mut Context<Self>) {
