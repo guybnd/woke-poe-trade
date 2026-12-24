@@ -3,13 +3,13 @@
 use crate::overlay::Overlay;
 use gpui::{AppContext, Context, Entity, Subscription, Task, WeakEntity, Window, div, prelude::*, px};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 use woke_core::parser::item::ItemRarity;
 use woke_core::{Game, ParsedItem};
 use woke_filter_ui::altf::{self, Found, Rule, Source};
 use woke_filter_ui::item_facts::item_facts;
-use woke_filter_ui::Filter;
+use woke_filter_ui::{Filter, Showing};
 use woke_filter_ui::parts::label::{extras, label};
 use woke_loot::compose::Built;
 use woke_loot::names::rule_label;
@@ -30,7 +30,9 @@ pub struct Judge {
     item: Arc<ParsedItem>,
     /// poe.ninja's price of it, in chaos as the filter counts.
     price: Option<f64>,
-    built: Option<Arc<Built>>,
+    built: Option<Weak<Built>>,
+    /// The filter stays built until it is known.
+    showing: Option<Showing>,
     rule: Option<(Rule, Option<Row>)>,
     job: Option<Task<()>>,
     _subs: Vec<Subscription>,
@@ -94,12 +96,13 @@ impl Overlay {
                 if !kept && this.filter.is_none() { return }
                 let filter = this.filter(cx);
                 let price = this.ninja_price();
+                let showing = filter.update(cx, |f, cx| f.show(cx));
                 let news = cx.observe(&filter, |this: &mut Overlay, _, cx| this.weigh(cx));
-                if let Some(j) = &mut this.judged { j.price = price; j._subs.push(news) }
+                if let Some(j) = &mut this.judged { (j.price, j.showing) = (price, Some(showing)); j._subs.push(news) }
                 this.weigh(cx);
             });
         });
-        self.judged = Some(Judge { chip, side, item, price: None, built: None, rule: None, job: Some(wait), _subs: picked.into_iter().collect() });
+        self.judged = Some(Judge { chip, side, item, price: None, built: None, showing: None, rule: None, job: Some(wait), _subs: picked.into_iter().collect() });
     }
     /// "Go to rule", from the chip or the list.
     pub(crate) fn go_to_rule(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -112,8 +115,8 @@ impl Overlay {
         let (Some(j), Some(filter)) = (&mut self.judged, self.filter.clone()) else { return };
         let f = filter.read(cx);
         let (Some(built), Some(c)) = (f.built.clone(), f.ctx()) else { return };
-        if j.built.as_ref().is_some_and(|b| Arc::ptr_eq(b, &built)) { return }
-        j.built = Some(built.clone());
+        if j.built.as_ref().is_some_and(|b| b.as_ptr() == Arc::as_ptr(&built)) { return }
+        j.built = Some(Arc::downgrade(&built));
         let mut facts = item_facts(&c, if j.item.raw_text == VIRTUAL || j.item.rolls_from_data { "" } else { &j.item.raw_text }, Some(&j.item));
         facts.area_level = Some(f.area_level());
         let game = built.game;
@@ -122,6 +125,7 @@ impl Overlay {
         j.job = Some(cx.spawn(async move |this, cx| {
             let (says, x) = job.await;
             let _ = this.update(cx, |this, cx| if let Some(j) = &mut this.judged {
+                j.showing = None;
                 if let Some(side) = &j.side { let tier = filter_tier(&x, game, filter); let _ = side.update(cx, |s, cx| s.set_filter_tier(Some(tier), cx)); }
                 j.rule = x.rule.map(|r| (r, x.row));
                 if let Some(chip) = &j.chip { chip.update(cx, |c, cx| c.set(says, cx)) }

@@ -28,5 +28,5 @@ is drawn gets the mouse wheel instead of closing (a PoE 2 gem's level). The test
 
 The fourth is `trim.patch`, in the renderer only: `trim()` asks the graphics
 driver to give back the memory it keeps to draw faster, for when no window is open
-(`crates/app/src/memory.rs`), and `WOKE_ONE_DRIVER_THREAD=1` starts the driver
-without its own threads, to measure what they take.
+(`crates/app/src/memory.rs`), and the driver starts without its own
+threads, which took 18 MB (`WOKE_ONE_DRIVER_THREAD=0` gives them back, to measure).

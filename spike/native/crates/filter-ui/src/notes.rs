@@ -69,16 +69,16 @@ impl Filter {
     }
     fn all_notes(&self, now: f64) -> Vec<DockNote> {
         let mut out = vec![];
-        let Some(b) = &self.built else { return out };
+        if !self.was_built() { return out }
         let settled = self.notes.since.elapsed() >= SETTLED;
         let s = |n: usize| if n == 1 { "" } else { "s" };
         let moves = self.waiting();
         if moves > 0 { out.push(note("prices", moves, false, Some(Tab::Prices), format!("{moves} item{} would move to match today's prices.", s(moves)))) }
-        let caught = b.net.plain.len() + b.net.unique.len();
+        let (caught, stacks) = self.counts.net;
         if caught > 0 { out.push(note("safety", caught, false, None, format!("Safety net shows {caught} valuable item{} the filter hides.", s(caught)))) }
         let age = self.market.at.map(|at| (now - at) / HOUR);
         if self.cfg.safety_net.on && self.market.prices.is_none() {
-            let all = caught + b.net.stacks.iter().flatten().map(|x| x.1.len()).sum::<usize>();
+            let all = caught + stacks;
             let words = if all > 0 { format!("The safety net is using its last list of {all}.") } else { String::new() };
             let text = if words.is_empty() { "No poe.ninja prices for this league yet, so the safety net is empty.".into() } else { format!("No poe.ninja prices for this league yet. {words}") };
             if settled { out.push(note("net-prices", all, false, None, text)) }

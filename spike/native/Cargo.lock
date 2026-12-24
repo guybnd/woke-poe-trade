@@ -7404,6 +7404,7 @@ version = "0.0.0"
 dependencies = [
  "flate2",
  "memchr",
+ "memmap2",
  "regex",
  "serde",
  "serde_json",

@@ -25,6 +25,7 @@ impl Overlay {
             if now != last { last = now; this.play.icons.update(cx, |p, cx| p.tell("loot-filter", "state", &last, cx)) }
             this.loot_rules(&f, cx);
         }));
+        cx.subscribe(filter, |this, _, e: &woke_filter_ui::FilterEvent, cx| if matches!(e, woke_filter_ui::FilterEvent::Rested) { this.give_back(cx) }).detach();
         let now = state(filter.read(cx));
         self.play.icons.update(cx, |p, cx| p.tell("loot-filter", "state", &now, cx));
     }
