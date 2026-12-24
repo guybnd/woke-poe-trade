@@ -197,6 +197,7 @@ jobs:
           cp target/release/woke-app.exe target/release/examples/press.exe out/kit/native/
           cp -r out/assets out/kit/native/assets && cp -r ../../renderer/public out/kit/native/public
           cp -r ../../renderer/dist out/kit/native/page
+          (cd ../../renderer && find src/web/woke/loot-filter -name "*.json" | cpio -pdm ../spike/native/out/kit/native)
           cp -r ../../main/dist/win-unpacked out/kit/today
           cp tools/compare/run.mjs out/kit/
           F=../../testing/fixtures

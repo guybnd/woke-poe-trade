@@ -33,7 +33,9 @@ fs.mkdirSync(out, { recursive: true })
 // Not the games' own titles: another copy of today's app waits for those.
 const only = process.env.COMPARE_GAME
 const TITLES = Object.fromEntries(Object.entries({ poe1: 'Woke speed test 1', poe2: 'Woke speed test 2' }).filter(([g]) => !only || g === only))
-const acts = process.env.COMPARE_ACTIONS === '1'
+const acts = !!process.env.COMPARE_ACTIONS
+// COMPARE_ACTIONS=only leaves out the price checks and the launches.
+const solo = process.env.COMPARE_ACTIONS === 'only'
 const log = fs.createWriteStream(path.join(out, 'checks.ndjson'))
 const say = s => { console.log(s); if (s.startsWith('{')) log.write(s + '\n') }
 
@@ -101,7 +103,7 @@ let note = ''
 try {
   for (const game of Object.keys(TITLES)) for (const gpu of variants.some(v => v.includes('gpu')) ? [false, true] : [false]) await setUp(game, gpu)
   const bands = {}
-  for (const game of Object.keys(TITLES)) {
+  for (const game of solo ? [] : Object.keys(TITLES)) {
     const at = ['today', 'native'].map(v => press(v, game, 0))
     if (at.some(b => !b)) throw new Error(`${game}: a window never showed: ${JSON.stringify(at)}`)
     // The part both windows cover, for the same pixels in both.
@@ -115,8 +117,8 @@ try {
     for (const game of Object.keys(TITLES)) {
       // Forwards, then backwards: neither app is always first.
       const order = round % 2 ? variants : [...variants].reverse()
-      for (const v of order) { press(v, game, round, bands[game]); await wait(1500) }
-      for (let i = 0; i < 2; i++) for (const v of order.filter(v => !v.includes('still'))) { press(v, game, round, bands[game], 'launch'); await wait(2500) }
+      for (const v of solo ? [] : order) { press(v, game, round, bands[game]); await wait(1500) }
+      for (let i = 0; i < (solo ? 0 : 2); i++) for (const v of order.filter(v => !v.includes('still'))) { press(v, game, round, bands[game], 'launch'); await wait(2500) }
       if (acts) for (const v of order) { press(v, game, round, bands[game], 'actions'); await wait(2500) }
     }
     console.log(`round ${round} done after ${Math.round((Date.now() - began) / 60000)} minutes`)

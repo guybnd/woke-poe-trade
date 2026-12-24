@@ -62,6 +62,8 @@ pub struct Items {
     list: Vec<Item>,
     /// Name to its first place in the list.
     at: HashMap<Str, u32>,
+    /// The later places of a name the list holds more than once.
+    more: HashMap<Str, Vec<u32>>,
 }
 
 #[derive(Deserialize)]
@@ -131,7 +133,8 @@ impl Items {
         let text = std::fs::read_to_string(path)?;
         let lineage = if game == Game::Poe2 { Some(crate::lists::Lineage::load(public)?) } else { None };
         let mut list = Vec::with_capacity(8192);
-        let mut at = HashMap::with_capacity(8192);
+        let mut at: HashMap<Str, u32> = HashMap::with_capacity(8192);
+        let mut more: HashMap<Str, Vec<u32>> = HashMap::new();
         let mut words: HashMap<String, Str> = HashMap::new();
         for line in text.lines().filter(|l| !l.is_empty()) {
             let r: Raw = serde_json::from_str(line).map_err(std::io::Error::other)?;
@@ -157,7 +160,10 @@ impl Items {
                 }
             });
             let lineage = r.namespace == "GEM" && category.as_deref() == Some("Support Skill Gem") && lineage.as_ref().is_some_and(|l| l.has(&name, r.icon.as_ref()));
-            at.entry(name.clone()).or_insert(list.len() as u32);
+            let place = list.len() as u32;
+            if *at.entry(name.clone()).or_insert(place) != place {
+                more.entry(name.clone()).or_default().push(place);
+            }
             list.push(Item {
                 ns: match &*r.namespace {
                     "ITEM" => Ns::Item,
@@ -183,7 +189,7 @@ impl Items {
         }
         list.shrink_to_fit();
         at.shrink_to_fit();
-        Ok(Items { list, at })
+        Ok(Items { list, at, more })
     }
 
     /// The first record of a name in a namespace (`ITEM_BY_REF(ns, name)[0]`).
@@ -193,7 +199,7 @@ impl Items {
         if it.ns == ns {
             return Some(it);
         }
-        self.list[first..].iter().find(|i| i.ns == ns && i.name == name)
+        self.more.get(name)?.iter().map(|i| &self.list[*i as usize]).find(|i| i.ns == ns)
     }
     /// The name as the items hold it, so tables share its text.
     pub fn name(&self, name: &str) -> Str {

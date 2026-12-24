@@ -406,6 +406,26 @@ fn bare() {
     }
 }
 
+/// On the window's own thread. A hidden window stays "to be painted" whatever
+/// the toolkit says, and Windows asks again at once: a whole core, all the
+/// time the app waits in the background. Only a real paint ends it.
+pub fn calm(window: isize) {
+    use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
+    use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+    unsafe extern "system" fn proc(h: HWND, msg: u32, w: WPARAM, l: LPARAM, _: usize, _: usize) -> LRESULT {
+        unsafe {
+            let done = DefSubclassProc(h, msg, w, l);
+            if msg == WM_PAINT && !IsWindowVisible(h).as_bool() {
+                let mut p = PAINTSTRUCT::default();
+                BeginPaint(h, &mut p);
+                let _ = EndPaint(h, &p);
+            }
+            done
+        }
+    }
+    unsafe { let _ = SetWindowSubclass(hwnd(window), Some(proc), 1, 0); }
+}
+
 fn click_through(on: bool) {
     let ov = with(|s| s.overlay);
     if ov == 0 { return }
