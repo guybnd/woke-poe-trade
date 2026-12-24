@@ -1,0 +1,114 @@
+
+Woke overlay test 1
+ok    the app starts and its page loads
+ok    it saves its settings
+ok    it quits by itself
+ok    and starts again with them
+ok    it uses the empty test settings
+ok    the stand-in game opens
+ok    the overlay finds the game and covers it exactly
+ok    the game keeps focus
+ok    clicks go through the overlay to the game
+ok    hotkeys are on
+ok    the overlay follows a move
+ok    the overlay follows a resize
+ok    Shift + Space opens the overlay and gives it focus
+ok    and it takes clicks
+ok    Shift + Space again gives focus back to the game
+ok    and clicks go to the game again
+ok    the game never got the Space
+ok    Escape gives focus back too
+ok    hotkeys are back on
+ok    Ctrl + D copies the item from the game
+ok    and the price check opens for it (Adds 7 to 13 Physical Damage to Attacks)
+ok    no key is left held down
+ok    another program in front hides the overlay
+ok    and lets go of the hotkeys
+ok    which then reach that program
+ok    back in the game, the overlay is back on it
+ok    and so are the hotkeys
+ok    minimising the game hides the overlay
+ok    and lets go of the hotkeys
+ok    restoring it brings the overlay back on it
+ok    and the hotkeys
+ok    Windows refuses the overlay the front, Electron says it has it
+ok    and the hotkeys stay on for the game
+ok    another program still hides the overlay
+ok    and lets go of the hotkeys
+ok    which then reach that program
+ok    and the game brings it back
+ok    and minimising the game still hides it
+ok    and restoring it brings it back
+ok    and Shift + Space still opens it
+ok    and it takes clicks again
+ok    and Escape still closes it
+ok    Windows refuses the overlay the front again
+ok    and Shift + Space in the game goes to the app, not the game
+ok    another program hides the overlay after that too
+ok    and lets go of the hotkeys again
+ok    going back to the game leaves that program alone
+ok    and the game brings both back
+ok    closing the game hides the overlay
+ok    and lets go of the hotkeys
+ok    a game started again gets the overlay too
+ok    and the hotkeys
+ok    no key is left held down at the end
+ok    the app quits by itself
+all right
+
+Woke overlay test 2
+ok    the app starts and its page loads
+ok    it saves its settings
+ok    it quits by itself
+ok    and starts again with them
+ok    it uses the empty test settings
+ok    the stand-in game opens
+ok    the overlay finds the game and covers it exactly
+ok    the game keeps focus
+ok    clicks go through the overlay to the game
+ok    hotkeys are on
+ok    the overlay follows a move
+ok    the overlay follows a resize
+ok    Shift + Space opens the overlay and gives it focus
+ok    and it takes clicks
+ok    Shift + Space again gives focus back to the game
+ok    and clicks go to the game again
+ok    the game never got the Space
+ok    Escape gives focus back too
+ok    hotkeys are back on
+ok    Ctrl + D copies the item from the game
+ok    and the price check opens for it (+75 to maximum Energy Shield)
+ok    no key is left held down
+ok    another program in front hides the overlay
+ok    and lets go of the hotkeys
+ok    which then reach that program
+ok    back in the game, the overlay is back on it
+ok    and so are the hotkeys
+ok    minimising the game hides the overlay
+ok    and lets go of the hotkeys
+ok    restoring it brings the overlay back on it
+ok    and the hotkeys
+ok    Windows refuses the overlay the front, Electron says it has it
+ok    and the hotkeys stay on for the game
+ok    another program still hides the overlay
+ok    and lets go of the hotkeys
+ok    which then reach that program
+ok    and the game brings it back
+ok    and minimising the game still hides it
+ok    and restoring it brings it back
+ok    and Shift + Space still opens it
+ok    and it takes clicks again
+ok    and Escape still closes it
+ok    Windows refuses the overlay the front again
+ok    and Shift + Space in the game goes to the app, not the game
+ok    another program hides the overlay after that too
+ok    and lets go of the hotkeys again
+ok    going back to the game leaves that program alone
+ok    and the game brings both back
+ok    closing the game hides the overlay
+ok    and lets go of the hotkeys
+ok    a game started again gets the overlay too
+ok    and the hotkeys
+ok    no key is left held down at the end
+ok    the app quits by itself
+all right
