@@ -473,7 +473,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   }
 
   function readPage (_searchId: number, { id }: SearchResult, ids: string[], mostWait: number, isWanted = () => true) {
-    return requestResults(id, ids, { accountName: AppConfig().accountName, tag: tagOf(), mostWait, isCurrent: () => _searchId === searchId && isWanted() })
+    return requestResults(id, ids, { accountName: AppConfig().accountName, tag: tagOf(), mostWait, afterWaiting: mostWait === NEXT_PAGE_WAIT_MS, isCurrent: () => _searchId === searchId && isWanted() })
   }
 
   function fetchPage (_searchId: number, _searchResult: SearchResult, into: PricingResult[]) {

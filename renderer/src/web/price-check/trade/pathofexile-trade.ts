@@ -142,16 +142,18 @@ export async function requestTradeResultList (body: TradeRequest, leagueId: stri
 /**
  * @param opts.isCurrent false once nobody looks at this search any more: its pages aren't sent
  * @param opts.mostWait throws the wait instead of standing in line this many milliseconds or longer
+ * @param opts.afterWaiting counts the requests already in line towards that wait
  */
 export async function requestResults (
   queryId: string,
   resultIds: string[],
-  opts: { accountName: string, fresh?: boolean, tag?: TradeCallTag, isCurrent?: () => boolean, mostWait?: number }
+  opts: { accountName: string, fresh?: boolean, tag?: TradeCallTag, isCurrent?: () => boolean, mostWait?: number, afterWaiting?: boolean }
 ): Promise<PricingResult[]> {
   let listings = opts.fresh ? undefined : answers.get<Listing[]>(resultIds)
   if (!listings) {
     throwIfRestricted(RATE_LIMIT_RULES.FETCH)
-    if (opts.mostWait != null) preventQueueCreation([{ count: 1, limiters: RATE_LIMIT_RULES.FETCH }], opts.mostWait)
+    const ahead = opts.afterWaiting ? Math.max(0, ...Array.from(RATE_LIMIT_RULES.FETCH, rule => rule.queue.value)) : 0
+    if (opts.mostWait != null) preventQueueCreation([{ count: 1 + ahead, limiters: RATE_LIMIT_RULES.FETCH }], opts.mostWait)
     const { result } = await askTradeSite<{ result: Array<Listing | null> }>(
       `${tradeApiPath('fetch')}/${resultIds.join(',')}?query=${queryId}`,
       {

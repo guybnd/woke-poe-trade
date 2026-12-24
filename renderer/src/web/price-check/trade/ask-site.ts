@@ -21,11 +21,12 @@ interface Question {
 
 export async function askTradeSite<T> (path: string, { limits, body, tag, beforeSending }: Question): Promise<T> {
   // Looked at before the turn is taken: a question left unsent uses none of the allowance.
+  let question!: ReturnType<typeof noteSent>
   await RateLimiter.waitMulti(limits, () => {
     beforeSending?.()
     // The site can shut us out while this waits for its turn.
     throwIfRestricted(limits)
-    noteSent(limits)
+    question = noteSent(limits)
   })
 
   let headers: Headers | null = null
@@ -40,7 +41,7 @@ export async function askTradeSite<T> (path: string, { limits, body, tag, before
         })
     headers = response.headers
   } finally {
-    noteAnswered(limits, headers)
+    noteAnswered(limits, question, headers)
   }
   throwIfRateLimited(limits, response)
 

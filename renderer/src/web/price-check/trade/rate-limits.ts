@@ -110,35 +110,44 @@ export function adjustRateLimits (limits: Limits, headers: Headers): void {
 // them. So once every question under way has its answer, the site's count is
 // taken over where it's lower. The highest of those answers: they can cross, and
 // the one the site took last counted all the others.
-interface Burst { open: number, highest: Map<string, number>, allTold: boolean }
+interface Question { at: number }
+interface Burst { open: Set<Question>, highest: Map<string, number>, allTold: boolean }
 const bursts = new WeakMap<Limits, Burst>()
-const newBurst = (): Burst => ({ open: 0, highest: new Map(), allTold: true })
+// A question the site never answers isn't waited for longer than this: the site
+// has counted it by then, or never will.
+const LOST_AFTER_MS = 60_000
 
-/** Call as a question takes its turn; `noteAnswered` once its answer is in. */
-export function noteSent (limits: Limits): void {
-  const burst = bursts.get(limits) ?? newBurst()
-  burst.open += 1
+/** Call as a question takes its turn; hand what it returns to `noteAnswered`. */
+export function noteSent (limits: Limits): Question {
+  const burst: Burst = bursts.get(limits) ?? { open: new Set(), highest: new Map(), allTold: true }
+  const question = { at: performance.now() }
+  burst.open.add(question)
   bursts.set(limits, burst)
+  return question
 }
 
 /** @param headers the answer's; null when none came */
-export function noteAnswered (limits: Limits, headers: Headers | null): void {
+export function noteAnswered (limits: Limits, question: Question, headers: Headers | null): void {
   if (headers) adjustRateLimits(limits, headers)
   const burst = bursts.get(limits)
-  if (!burst) return
+  // Given up as lost, and answered after all.
+  if (!burst?.open.delete(question)) return
   const told = headers ? siteRules(headers) : []
   // A question always counts itself: a 0 is a count that wasn't sent.
   if (!told.length || told.some(rule => !rule.used)) burst.allTold = false
   for (const rule of told) {
-    const key = `${rule.max}:${rule.window}`
+    // The limiter's own sum: taking the latency off again can miss by a rounding.
+    const key = `${rule.max}:${rule.window + latencySeconds()}`
     burst.highest.set(key, Math.max(burst.highest.get(key) ?? 0, rule.used))
   }
-  burst.open -= 1
-  if (burst.open > 0) return
+  for (const other of burst.open) {
+    if (performance.now() - other.at >= LOST_AFTER_MS) burst.open.delete(other)
+  }
+  if (burst.open.size) return
   bursts.delete(limits)
   if (!burst.allTold) return
   for (const limit of limits) {
-    const used = burst.highest.get(`${limit.max}:${limit.window - latencySeconds()}`)
+    const used = burst.highest.get(`${limit.max}:${limit.window}`)
     if (used != null) limit.giveBack(limit.stack.length - used)
   }
 }

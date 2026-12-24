@@ -160,6 +160,28 @@ describe.each([['poe1', 'items/rare-body-armour-es.txt'], ['poe2', 'poe2/NormalI
     expect(site.refused).toBe(0)
   })
 
+  it('a second page that would wait minutes behind the first is left to Load more', async () => {
+    await check(5)
+    // One page from now and 49 from later: the five minutes' pages are all used, and
+    // one comes free just after the next search, the rest minutes later.
+    const rules = [...limits.RATE_LIMIT_RULES.FETCH]
+    for (const rule of rules) rule.giveBack(1)
+    const [, first] = site.sent.fetch.splice(0, 2)
+    site.sent.fetch.push(first)
+    await vi.advanceTimersByTimeAsync(150_000)
+    for (let i = 0; i < 49; i++) {
+      for (const rule of rules) if (rule.window > 100) rule.take()
+      site.sent.fetch.push(performance.now())
+    }
+    await vi.advanceTimersByTimeAsync(rules[2].stack[0].until - 1200 - performance.now())
+    const shown = await check(6)
+    expect(mounted.state.rows.length).toBeGreaterThan(0)
+    expect(shown.wait).toBeNull()
+    expect(mounted.state.fetching).toBe(false)
+    expect(mounted.state.morePages).toBe(true)
+    expect(site.refused).toBe(0)
+  })
+
   it('items checked past while their search waits its turn are never searched for', async () => {
     for (let i = 0; i < 7; i++) await check(2.2)
     const before = site.searchedAt.size

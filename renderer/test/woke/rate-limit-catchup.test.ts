@@ -2,9 +2,10 @@
 // must count all of them, or it believes it has searches left that it hasn't.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const config = vi.hoisted(() => ({ apiLatencySeconds: 2, accountName: '' }))
 vi.mock('@/web/background/IPC', () => ({ Host: { proxy: async () => { throw new Error('no network') } } }))
 vi.mock('@/web/Config', () => ({
-  AppConfig: () => ({ apiLatencySeconds: 2, accountName: '' }),
+  AppConfig: () => config,
   poeWebApi: () => 'www.pathofexile.com'
 }))
 
@@ -69,6 +70,42 @@ describe('a server count lower than the app\'s', () => {
       }
       expect(left()).toBe(5)
     }
+  })
+
+  it('is taken over with any latency set', async () => {
+    // 10 + 6.1 - 6.1 isn't 10.
+    config.apiLatencySeconds = 6.1
+    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(6))
+    const asked = ask()
+    await sent(1)
+    answers[0](answer(2))
+    await asked
+    config.apiLatencySeconds = 2
+    expect(left()).toBe(6)
+  })
+
+  it('is taken over a minute after a question the site never answered', async () => {
+    const now = vi.spyOn(performance, 'now')
+    const start = performance.now()
+    adjustRateLimits(RATE_LIMIT_RULES.SEARCH, reply(5))
+    const lost = ask()
+    await sent(1)
+    const second = ask()
+    await sent(2)
+    answers[1](answer(2))
+    await second
+    expect(left()).toBe(1)
+    now.mockReturnValue(start + 61_000)
+    const third = ask()
+    await sent(3)
+    answers[2](answer(3))
+    await third
+    expect(left()).toBe(5)
+    // Its answer after all changes nothing.
+    answers[0](answer(1))
+    await lost
+    expect(left()).toBe(5)
+    now.mockRestore()
   })
 
   it('is left alone when an answer had no count', async () => {
