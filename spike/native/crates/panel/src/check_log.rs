@@ -32,9 +32,10 @@ pub(crate) struct CheckLog {
 }
 
 /// A short name for a search: the league and the trade site's request.
-pub fn log_key(league: &str, body: &Value) -> String {
+pub fn log_key(league: &str, body: &Value) -> String { hash(&format!("{league}\0{}", js::json(body))) }
+pub(crate) fn hash(text: &str) -> String {
     let (mut a, mut b) = (0x811c_9dc5_u32, 0_u32);
-    for c in format!("{league}\0{}", js::json(body)).encode_utf16() {
+    for c in text.encode_utf16() {
         a = (a ^ u32::from(c)).wrapping_mul(0x0100_0193);
         b = b.wrapping_mul(31).wrapping_add(u32::from(c));
     }

@@ -5,6 +5,7 @@
 pub mod desk;
 #[path = "../../tools/src/docs.rs"]
 mod docs;
+pub use docs::answer as doc_answer;
 pub mod hover;
 pub mod issue;
 mod lab;

@@ -101,7 +101,7 @@ impl Panel {
     /// The parts again, for another item in this window.
     pub(crate) fn renew_prices(&mut self, cx: &mut Context<Self>) {
         if let Some(p) = self.parts.take() { self.set_prices(p.sources, cx) }
-        self.read_listed(cx);
+        self.forget_listed();
     }
     /// The window got wider or narrower.
     pub fn width_changed(&mut self, cx: &mut Context<Self>) {

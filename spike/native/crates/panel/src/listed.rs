@@ -34,6 +34,7 @@ enum Edit { Price(String, Option<Price>), Rank(String, Value) }
 
 #[derive(Default)]
 pub(crate) struct Listed {
+    asked: bool,
     copies: Vec<Copy>,
     /// The file with the prices you set.
     prices: Value,
@@ -86,25 +87,26 @@ fn look_up(shelf: &Shelf, checked: &Checked, league: &str, poe2: bool) -> Option
 
 impl Panel {
     /// The files today's tools share. `listed`: Net worth is on, so an item you
-    /// have for sale gets its price bar. Call it before `with_prices`.
-    pub fn with_docs(mut self, shelf: Shelf, listed: bool, cx: &mut Context<Self>) -> Panel {
+    /// have for sale gets its price bar.
+    pub fn with_docs(mut self, shelf: Shelf, listed: bool) -> Panel {
         self.shelf = Some(shelf);
         self.lists = listed;
-        self.read_listed(cx);
         self
     }
-    /// Again for another item in this window.
-    pub(crate) fn read_listed(&mut self, cx: &mut Context<Self>) {
-        let turn = self.listed.turn + 1;
-        self.listed = Listed { turn, ..Listed::default() };
-        let Some(shelf) = self.shelf.clone().filter(|_| self.lists) else { return };
+    /// Another item is in this window.
+    pub(crate) fn forget_listed(&mut self) { self.listed = Listed { turn: self.listed.turn + 1, ..Listed::default() } }
+    /// Once an item, asked while the window is drawn the first time: it starts when that is done.
+    fn read_listed(&mut self, cx: &mut Context<Self>) {
+        self.listed.asked = true;
+        let turn = self.listed.turn;
+        let Some(shelf) = self.shelf.clone() else { return };
         let (item, league, poe2) = (self.item.clone(), self.title.clone(), self.data.is_poe2());
-        let read = cx.background_spawn(async move {
+        let read = async move {
             let checked = Checked { text: item.raw_text.clone(), named: matches!(item.rarity, Some(ItemRarity::Unique | ItemRarity::Rare)), map_tier: item.map_tier, gem_level: item.gem_level };
             look_up(&shelf, &checked, &league, poe2)
-        });
+        };
         cx.spawn(async move |this, cx| {
-            let Some((copies, prices)) = read.await else { return };
+            let Some((copies, prices)) = cx.background_spawn(read).await else { return };
             let _ = this.update(cx, |this, cx| {
                 if this.listed.turn != turn { return }
                 (this.listed.copies, this.listed.prices) = (copies, prices);
@@ -213,6 +215,7 @@ impl Panel {
     }
 
     pub(crate) fn listed_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.lists && !self.listed.asked { self.read_listed(cx) }
         self.listed.copy()?;
         if self.listed.typed.is_none() {
             let field = cx.new(|cx| Field::number("Your price", window, cx));

@@ -337,3 +337,88 @@ pub fn rank(l: &Copy, rates: &Rates, asks: &Asks, total: Option<f64>, all: bool,
     if !asks.chaos.is_empty() && cheaper == asks.chaos.len() && !all { out["more"] = true.into() }
     Some(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::BufRead;
+    use woke_net::table::asks::Cheapest;
+
+    /// Today's answers to the same made-up listings, sales and asks (goldens/price/price-listed.golden.ts).
+    #[test]
+    fn your_listings_and_their_prices_as_today() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../goldens/price/listed.ndjson.gz");
+        let (mut seen, mut wrong) = (HashMap::<String, usize>::new(), vec![]);
+        let mut doc = Value::Null;
+        for line in std::io::BufReader::new(flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap())).lines() {
+            let g: Value = serde_json::from_str(&line.unwrap()).unwrap();
+            let (kind, a, want) = (g["kind"].as_str().unwrap(), &g["args"], &g["out"]);
+            let list = |v: &Value| v.as_array().unwrap().iter().filter_map(Copy::read).collect::<Vec<_>>();
+            let price = |p: &Price| json!({ "amount": p.amount, "currency": p.currency });
+            let got = match kind {
+                "copies" => {
+                    let checked = Checked { text: a["text"].as_str().unwrap().into(), named: matches!(a["rarity"].as_str(), Some("Unique" | "Rare")), map_tier: a["mapTier"].as_f64(), gem_level: a["gemLevel"].as_f64() };
+                    copies(&checked, list(&a["listings"])).iter().map(|l| json!([l.id, l.label()])).collect()
+                }
+                "unsold" => with_stash(saved_read(&a["doc"], "L"), &a["stash"]).map_or(Value::Null, |r| unsold(r, &a["sales"]).iter().map(|l| json!(l.id)).collect()),
+                "price" => {
+                    let poe2 = a["poe2"] == true;
+                    let mut other: HashMap<String, f64> = serde_json::from_value(a["other"].clone()).unwrap();
+                    if let (true, Some(e)) = (poe2, a["exalt"].as_f64()) { other.insert("exalted".into(), e); }
+                    let rates = Rates { divine: a["divine"].as_f64(), exalt: a["exalt"].as_f64(), small: a["small"].as_f64(), other };
+                    let rows = a["list"].as_array().unwrap();
+                    let mut asks = Asks { loaded: rows.len(), mine: rows.iter().filter(|r| r["isMine"] == true).count(), ..Default::default() };
+                    let mut each: Vec<(f64, Cheapest)> = rows.iter().filter(|r| r["isMine"] != true).filter_map(|r| {
+                        let p = Price::new(r["priceAmount"].as_f64()?, r["priceCurrency"].as_str()?);
+                        let rate = match p.currency.as_str() { "chaos" => 1., "divine" => rates.divine?, "exalted" => rates.exalt?, _ => return None };
+                        let stack = r["stackSize"].as_f64().unwrap_or(1.);
+                        Some((p.amount * rate / stack, Cheapest { amount: p.amount, currency: p.currency, stack }))
+                    }).collect();
+                    each.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    (asks.chaos, asks.cheapest) = (each.iter().map(|e| e.0).collect(), each.first().map(|e| e.1.clone()));
+                    let l = Copy::read(&a["listing"]).unwrap();
+                    let total = a["total"].as_f64();
+                    let s = rates.suggest(&asks, l.stack);
+                    json!({
+                        "suggest": s.as_ref().map(|s| s.each_ref().map(&price)), "words": s.as_ref().map(|s| s.each_ref().map(|p| price_words(p, poe2))), "own": price_words(&l.price, poe2),
+                        "shown": s.as_ref().map(|s| s.each_ref().map(|p| !rates.asks_at_most(&l.price, p))),
+                        "rank": rank(&l, &rates, &asks, total, total.is_some_and(|t| rows.len() as f64 >= t), poe2, 1_797_000_000_000.),
+                    })
+                }
+                "edit" => {
+                    let id = a["id"].as_str().unwrap();
+                    doc = if a["check"].is_object() { with_check(&doc, "L", id, a["check"].clone()) } else { with_target(&doc, "L", id, Price::read(&a["target"]).as_ref().map(|p| (p, a["target"]["at"].as_f64().unwrap()))) };
+                    if want.is_null() { continue }
+                    doc.clone()
+                }
+                _ => continue,
+            };
+            *seen.entry(kind.into()).or_default() += 1;
+            // 1 and 1.0 are one number.
+            if woke_net::js::json(&got) != woke_net::js::json(want) && !same(&got, want) { wrong.push(format!("{kind} {a}\n  mine  {got}\n  today {want}")) }
+        }
+        assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.iter().take(5).cloned().collect::<Vec<_>>().join("\n"));
+        assert!(seen["copies"] >= 400 && seen["unsold"] >= 400 && seen["price"] >= 2000 && seen["edit"] >= 7, "{seen:?}");
+    }
+    /// The same but for the order of an object's keys.
+    fn same(a: &Value, b: &Value) -> bool {
+        match (a, b) {
+            (Value::Array(a), Value::Array(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b)),
+            (Value::Object(a), Value::Object(b)) => a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| same(v, w))),
+            _ => woke_net::js::json(a) == woke_net::js::json(b),
+        }
+    }
+
+    #[test]
+    fn a_searchs_key_is_todays() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../goldens/price/listed.ndjson.gz");
+        let mut n = 0;
+        for line in std::io::BufReader::new(flate2::read::GzDecoder::new(std::fs::File::open(file).unwrap())).lines() {
+            let g: Value = serde_json::from_str(&line.unwrap()).unwrap();
+            if g["kind"] != "hash" { continue }
+            assert_eq!(crate::check_log::hash(g["args"].as_str().unwrap()), g["out"].as_str().unwrap());
+            n += 1;
+        }
+        assert_eq!(n, 3);
+    }
+}
