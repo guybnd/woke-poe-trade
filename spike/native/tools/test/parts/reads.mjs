@@ -10,7 +10,7 @@ const part = (id, no, which, shows) => ({
   get limit () { return 20000 + 25000 * this.names.length },
   proves: { shows, not: "That each mark is in the right place with the right words: the pictures of it are in files/reads-..., for a person to look at." },
   async run (s, finds) {
-    let skipped = []
+    let skipped = [], under = []
     for (const name of this.names) {
       const r = s.rows.shift() ?? await s.until(l => (l === null ? 'ended' : l.startsWith('{') ? s.rows.shift() : undefined))
       if (r === 'ended') { finds.check(`${name}: the test program ended before it, with ${s.code}`, false); return 'it ended' }
@@ -18,11 +18,14 @@ const part = (id, no, which, shows) => ({
       if (r.skipped) { skipped.push(`${name}, ${r.skipped}`); continue }
       const saw = JSON.stringify(r)
       if (!finds.check(`${name}: marks show`, r.marks != null && r.changed > 40, saw)) continue
-      if (r.moved != null) finds.check(`${name}: read again, the marks stay the same`, r.moved <= 40, saw)
+      // The solver's icon comes to the dock with Watch, as in today's app: that row is counted apart.
+      if (r.moved != null) finds.check(`${name}: read again, the marks stay the same${r.under ? `, but for ${r.under} under the dock's icons` : ''}`, r.moved <= 40, saw)
+      if (r.under) under.push(`${name}, ${r.under}`)
       finds.check(`${name}: they go`, r.cleared, saw)
     }
     if (skipped.length === this.names.length) throw new NotReached(`the pictures are bigger than the screen: ${skipped.join('; ')}`)
     if (skipped.length) finds.unproven(`not all were played, the picture is bigger than the screen: ${skipped.join('; ')}`)
+    if (under.length && !skipped.length) finds.unproven(`marks lie under the dock's icons, so they weren't compared there: ${under.join('; ')}`)
     return 'rested'
   }
 })

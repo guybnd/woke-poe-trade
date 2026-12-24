@@ -26,6 +26,7 @@ use eye::Eye;
 #[allow(dead_code)]
 mod shot;
 use shot::tree;
+use woke_desktop::shot::Rect;
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
@@ -146,7 +147,7 @@ fn grab_as(x: i32, y: i32, w: i32, h: i32, op: ROP_CODE) -> Vec<u8> {
     }
 }
 /// Only of the stand-in's window. Says why when there's none.
-fn save(path: &str) -> Option<woke_desktop::shot::Rect> {
+fn save(path: &str) -> Option<Rect> {
     let ours = tree(std::process::id());
     let done = shot::take(HWND(GAME.load(Ordering::SeqCst) as *mut _), |p| ours.contains(&p)).and_then(|p| shot::write(path, p.at.w, &p.pixels).map(|_| p.at));
     done.map_err(|why| println!("no picture {}: {why}", path.rsplit(['/', '\\']).next().unwrap_or_default())).ok()
@@ -226,8 +227,8 @@ fn readable(before: &[u8], seen: &[(Duration, Vec<u8>)]) -> Option<Duration> {
 fn band() -> Option<(i32, i32)> { std::env::var("PRESS_BAND").ok().and_then(|b| { let (x, w) = b.split_once(',')?; Some((x.parse().ok()?, w.parse().ok()?)) }) }
 
 /// What of the watched column is the stand-in's, if a picture may be taken.
-fn of_band() -> Option<(woke_desktop::shot::Rect, woke_desktop::shot::Rect)> {
-    use woke_desktop::shot::{Rect, thinned};
+fn of_band() -> Option<(Rect, Rect)> {
+    use woke_desktop::shot::thinned;
     let ours = tree(std::process::id());
     let at = shot::place(HWND(GAME.load(Ordering::SeqCst) as *mut _), &|p| ours.contains(&p)).ok()?;
     let (x, w) = band()?;
@@ -917,6 +918,20 @@ fn chord(keys: &str) -> Instant {
     for k in held.iter().rev() { press(&[(*k, false)]) }
     t
 }
+/// What the app says of where its things are over the game: the row's icons now, all their places
+/// since a scene began, and the marks.
+struct Places { icons: Vec<Rect>, seen: Vec<Rect>, marks: Vec<Rect> }
+static PLACES: Mutex<Places> = Mutex::new(Places { icons: vec![], seen: vec![], marks: vec![] });
+fn places(line: &str) {
+    let rect = |v: &serde_json::Value| serde_json::from_value::<[i32; 4]>(v.clone()).ok().map(|[x, y, w, h]| Rect { x, y, w, h });
+    let read = |l: &str| serde_json::from_str::<serde_json::Value>(l).ok();
+    if let Some(v) = line.strip_prefix("dock where ").and_then(read) {
+        let icons: Vec<Rect> = v["areas"].as_array().into_iter().flatten().filter(|a| a[0].as_str().is_some_and(|n| n.starts_with("icon "))).filter_map(|a| rect(&a[1])).collect();
+        let mut p = PLACES.lock().unwrap();
+        p.seen.extend(&icons);
+        p.icons = icons;
+    } else if let Some(v) = line.strip_prefix("marks where ").and_then(read) { PLACES.lock().unwrap().marks = v.as_array().into_iter().flatten().filter_map(rect).collect() }
+}
 /// Saved screenshots as the game. `READS` is a file with a scene a line, its parts
 /// split by tabs: a name, the picture, the mouse as `x,y`, the key that reads, the
 /// key that reads again with the marks up (or nothing), the key that ends it (or
@@ -924,6 +939,11 @@ fn chord(keys: &str) -> Instant {
 /// `marks`, ms from the key to the marks as they stay; `blink`, ms the marks were
 /// off or other while read again; `moved`, pixels that differ after it: 0 when our own
 /// marks don't spoil a read. Pictures of both go in the shots folder.
+///
+/// The app's row of icons isn't compared: Watch puts the solver's icon there, with its green
+/// light, and leaves it there when it's turned off, as today's does. Where the row is, before
+/// and after it moves for that, is as the app says (`dock where`). `dock`: pixels that differ
+/// there, after the second key and at the end. `under`: marks that lie there, so aren't all compared.
 fn reads(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
     let list = std::fs::read_to_string(std::env::var("READS").expect("READS")).unwrap();
     let passes: usize = std::env::var("PRESS_PASSES").ok().and_then(|p| p.parse().ok()).unwrap_or(1);
@@ -946,12 +966,19 @@ fn reads(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
             if !in_front(h, app) { return false }
             // Beside the corner that keeps drawing.
             let mut eye = Eye::new(4, w - 4, high);
+            { let mut p = PLACES.lock().unwrap(); p.seen = p.icons.clone() }
             let before = eye.look();
             let (seen, _) = eye.watch(chord(first), &before, 700);
             let marks = readable(&before, &seen);
             if pass == 0 { save(&format!("{shots}/{name}.png")); }
             let Some((_, up)) = seen.last() else { println!("{{{tag}\"read\":\"{name}\",\"pass\":{pass},\"marks\":null}}"); if !off.is_empty() { chord(off); } continue };
-            let differ = |a: &[u8], b: &[u8]| a.chunks_exact(4).zip(b.chunks_exact(4)).filter(|(a, b)| apart(&a[..3], &b[..3]) > 24).count();
+            // An icon's light, number and glow reach a little out of its place.
+            let edge = (8 * unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(HWND(h as *mut _)) } as i32 + 95) / 96;
+            let row = || PLACES.lock().unwrap().seen.iter().map(|r| Rect { x: r.x - edge, y: r.y - edge, w: r.w + 2 * edge, h: r.h + 2 * edge }).collect::<Vec<_>>();
+            let both = |a: &[u8], b: &[u8]| woke_desktop::shot::differ(a, b, Rect { x: 4, y: 0, w: w - 4, h: high }, eye::ROWS as i32, &row());
+            let differ = |a: &[u8], b: &[u8]| both(a, b).0;
+            let under = || { let row = row(); PLACES.lock().unwrap().marks.iter().filter(|m| row.iter().any(|r| r.both(**m).is_some())).count() };
+            let (mut dock, mut hid) = ("null".to_string(), under());
             let (mut blink, mut moved) = ("null".to_string(), "null".to_string());
             if !again.is_empty() {
                 let (seen, _) = eye.watch(chord(again), up, 1200);
@@ -961,13 +988,16 @@ fn reads(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
                 let back = seen.iter().rev().take_while(|s| differ(&s.1, end) <= 40).last().map(|s| s.0);
                 blink = ms(gone.zip(back).map_or(Duration::ZERO, |(g, b)| b.saturating_sub(g))).to_string();
                 moved = differ(up, end).to_string();
+                dock = both(up, end).1.to_string();
+                hid = hid.max(under());
                 if pass == 0 { save(&format!("{shots}/{name}-again.png")); }
             }
             if !off.is_empty() { chord(off); }
             // The next one starts on a clean game.
             let from = Instant::now();
             while differ(&eye.look(), &before) > 40 && from.elapsed() < Duration::from_secs(13) { std::thread::sleep(Duration::from_millis(100)) }
-            println!("{{{tag}\"read\":\"{name}\",\"pass\":{pass},\"marks\":{},\"changed\":{},\"blink\":{blink},\"moved\":{moved},\"cleared\":{}}}", marks.map_or("null".into(), |m| ms(m).to_string()), differ(&before, up), differ(&eye.look(), &before) <= 40);
+            let end = eye.look();
+            println!("{{{tag}\"read\":\"{name}\",\"pass\":{pass},\"marks\":{},\"changed\":{},\"blink\":{blink},\"moved\":{moved},\"dock\":[{dock},{}],\"under\":{hid},\"cleared\":{}}}", marks.map_or("null".into(), |m| ms(m).to_string()), differ(&before, up), both(&end, &before).1, differ(&end, &before) <= 40);
         }
     }
     true
@@ -1065,7 +1095,7 @@ fn main() {
     let pid = app.0.id();
     let (line, lines) = mpsc::channel();
     let out = BufReader::new(app.0.stdout.take().unwrap());
-    std::thread::spawn(move || for l in out.lines().map_while(Result::ok) { println!("  app: {l}"); let _ = line.send((Instant::now(), l)); });
+    std::thread::spawn(move || for l in out.lines().map_while(Result::ok) { places(&l); println!("  app: {l}"); let _ = line.send((Instant::now(), l)); });
     if word == "measure" {
         std::thread::sleep(Duration::from_millis(wait));
         println!("stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);

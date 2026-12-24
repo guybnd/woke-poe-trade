@@ -12,6 +12,10 @@ thread_local! {
     static TOLD: RefCell<String> = const { RefCell::new(String::new()) };
 }
 pub fn on() { ON.set(true) }
+/// What lies over the game by itself, from the game window's corner: `marks where [[x, y, w, h], ...]`.
+pub fn marks(all: impl IntoIterator<Item = [i32; 4]>) {
+    if ON.get() { println!("marks where {}", serde_json::json!(all.into_iter().collect::<Vec<_>>())) }
+}
 /// A place known without measuring.
 pub fn put(name: &str, b: Bounds<Pixels>, scale: f32) {
     if !ON.get() { return }
