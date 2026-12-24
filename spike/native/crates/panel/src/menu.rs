@@ -25,8 +25,8 @@ impl Menu {
     }
 }
 
-/// A line's picture: a dot for one without.
-fn glyph(a: Action) -> Option<char> { (a == Action::Exclude).then_some('\u{f05e}') }
+/// A line's picture.
+fn glyph(a: Action) -> char { match a { Action::SearchOnly => '\u{f002}', Action::Exclude => '\u{f05e}' } }
 
 impl Panel {
     pub(crate) fn menu_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -55,8 +55,7 @@ impl Panel {
             .bg(if e.checked { ACCENT_SOFT } else { c(0x120e09) })
             .border_color(if e.checked || lit { FRAME_HI } else { ca(0x6b5636, 0.55) })
             .text_color(if e.checked || lit { GOLD_HI } else { GOLD });
-        let mark = if e.checked { Some('\u{f00c}') } else { glyph(action) };
-        let mark = icon(mark.unwrap_or('\u{f111}'), px(if mark.is_none() { 4. } else { 11. })).when(mark.is_none(), |d| d.opacity(0.6));
+        let mark = icon(if e.checked { '\u{f00c}' } else { glyph(action) }, px(11.));
         div().id(("line", i)).flex().flex_none().items_center().gap(px(9.)).h(px(28.)).pl(px(6.)).pr(px(8.)).rounded(px(2.)).border_1().cursor_pointer()
             .border_color(gpui::transparent_black())
             .when(after_line && !lit, |d| d.border_t_1().border_color(LINE_SOFT))

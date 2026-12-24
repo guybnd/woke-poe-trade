@@ -20,11 +20,11 @@ use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
 
-const EACH: f32 = 84.;
-const STOCK: f32 = 58.;
+const EACH: f32 = 72.;
+const STOCK: f32 = 54.;
 /// The amount box and Whisper.
-const ASK: f32 = 126.;
-const LISTED: f32 = 58.;
+const ASK: f32 = 118.;
+const LISTED: f32 = 56.;
 const ROW: f32 = 25.;
 const WAITING_ROWS: usize = 8;
 const RAISED: Rgba = c(0x27221b);
