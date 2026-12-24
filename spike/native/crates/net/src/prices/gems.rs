@@ -1,13 +1,10 @@
-//! A gem's other versions at poe.ninja (gem-versions/versions.ts, table.ts,
-//! targets.ts), and what a Vaal Orb on a max-level one gives (vaal-ev.ts).
+//! A gem's other versions at poe.ninja (gem-versions/versions.ts, table.ts), and what a Vaal Orb on a max-level one gives (vaal-ev.ts).
 
 use super::book::{PriceBook, Query, Row};
-use super::lookup::exact_query;
 use crate::js;
 use std::sync::Arc;
 use woke_core::data::{BaseType, GameData, Namespace};
 use woke_core::parser::item::ParsedItem;
-use woke_core::parser::meta::ItemCategory;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Kind { pub vaal: bool, pub level: u32, pub quality: u32, pub corrupted: bool }
@@ -237,41 +234,6 @@ pub fn chance(x: f64) -> String {
     format!("{}%", js::num(js::fixed(x * 100., 1)))
 }
 
-// ---- corruption targets, on the instant card ----
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct GemTarget { /** "21/20", or "Lv 4" for a gem with no quality. */ pub label: String, pub key: String, pub chaos: f64, /** The level went up, not the quality. */ pub level: bool }
-
-/// The corrupted versions one Vaal Orb can reach, that poe.ninja prices.
-pub fn targets(versions: &[GemVersion], own: Kind) -> Vec<GemTarget> {
-    if own.corrupted || own.vaal { return vec![] }
-    let corrupted = || versions.iter().filter(|v| !v.is.vaal && v.is.corrupted);
-    let make = |v: &GemVersion, level| GemTarget {
-        label: if v.is.quality > 0 { format!("{}/{}", v.is.level, v.is.quality) } else { format!("Lv {}", v.is.level) }, key: v.key.clone(), chaos: v.chaos, level,
-    };
-    let up = corrupted().find(|v| v.is.level == own.level + 1 && v.is.quality == own.quality).map(|v| make(v, true));
-    // Only a gem that has some quality, so the orb's +1 to +10 lands near the cap.
-    let top = QUALITY_CAP.min(own.quality + QUALITY_STEP);
-    let best = corrupted().filter(|v| own.quality > 0 && v.is.level == own.level && v.is.quality > own.quality && v.is.quality <= top)
-        .max_by_key(|v| v.is.quality).map(|v| make(v, false));
-    up.into_iter().chain(best).collect()
-}
-
-/// A copied gem's targets. PoE 1 only: PoE 2's gems have no such rows.
-pub fn item_targets(book: &PriceBook, data: &GameData, item: &ParsedItem) -> Vec<GemTarget> {
-    let read = || {
-        if data.is_poe2() || item.category != Some(ItemCategory::Gem) || item.is_corrupted { return None }
-        // The version poe.ninja prices it as: "20/20" for a 20/17, "3" for an Enlighten.
-        let (level, quality, corrupted) = parse_variant(exact_query(item, false)?.variant.as_deref())?;
-        let forms = GemForms::of(data, item)?;
-        // Priced as another level: its targets would be that one's.
-        if f64::from(level) != item.gem_level.unwrap_or(1.) { return None }
-        let own = Kind { vaal: is_vaal(&item.info), level, quality, corrupted };
-        Some(targets(&list(&book.variants("GEM", &forms.base.ref_name), &[], own), own))
-    };
-    read().unwrap_or_default()
-}
-
 pub fn vaal_orb(book: &PriceBook) -> Option<f64> {
     book.find(&Query::item("Vaal Orb")).map(|f| f.row.chaos)
 }
@@ -323,10 +285,7 @@ mod tests {
     }
 
     #[test]
-    fn targets_one_orb_can_reach() {
-        let t = targets(&versions(), OWN);
-        assert_eq!(t.iter().map(|t| (t.label.as_str(), t.chaos)).collect::<Vec<_>>(), [("21/20", 60.), ("20/23", 40.)]);
-        assert!(targets(&versions(), Kind { corrupted: true, ..OWN }).is_empty());
+    fn words() {
         assert_eq!(signed(-12., |v| format!("{v} c")), "−12 c");
         assert_eq!(chance(0.0125), "1.3%");
     }

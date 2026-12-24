@@ -70,13 +70,14 @@ impl Panel {
         let hidden = l.hidden;
         let quiet = |d: gpui::Stateful<gpui::Div>| d.cursor_pointer().text_color(DIM).hover(|s| s.text_color(FG));
         div().flex().flex_wrap().items_center().gap_x(px(8.)).gap_y(px(4.)).min_h(px(32.)).pb(px(4.)).label(LG).border_b_1().border_color(LINE)
+            .children(self.area_strip(cx))
             .child(quiet(div().id("all").flex().items_center().gap(px(5.)).text_size(px(12.75)))
                 .when(!none, |d| d.text_color(FG))
                 .child(icon(glyph, px(12.)).when(none, |d| d.opacity(0.6))).child("All")
                 .tooltip(tip(if !none { "Untick every mod. Searches only when you press Search." } else { "Tick the mods back. Searches only when you press Search." }))
                 .on_click(cx.listener(|this, _, _, cx| { this.beside_strips(|p| p.act(|p| p.toggle_all())); this.changed(cx) })))
             .child(div().id("fold").flex().items_center().gap(px(5.)).cursor_pointer().text_color(FG)
-                .child(if l.counted > 0 && self.presets.presets.len() > 1 { format!("{} of {}", l.ticked, l.counted) } else if l.counted > 0 { format!("Mods {} of {}", l.ticked, l.counted) } else { "No mods".into() })
+                .child(if l.counted > 0 && self.areas().len() > 1 { format!("{} of {}", l.ticked, l.counted) } else if l.counted > 0 { format!("Mods {} of {}", l.ticked, l.counted) } else { "No mods".into() })
                 .child(icon(if self.list_open { '\u{f077}' } else { '\u{f078}' }, px(10.)).text_color(DIM))
                 .on_click(cx.listener(|this, _, _, cx| { this.list_open = !this.list_open; cx.notify() })))
             .when(self.list_open && !self.facts.sources.is_empty(), |d| d.child(quiet(div().id("details")).flex().items_center().gap(px(5.)).text_size(px(12.75))
@@ -172,6 +173,13 @@ impl Panel {
             .into_any_element()
     }
 
+    /// An Expedition Logbook's areas, I to III: an item's other presets aren't offered.
+    pub(crate) fn areas(&self) -> Vec<&'static str> { self.presets.presets.iter().map(|p| p.id).filter(|id| !id.starts_with("filters.")).collect() }
+    fn area_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let areas = self.areas();
+        (areas.len() > 1).then(|| strip(areas.into_iter().map(|id| segment(id, self.presets.active == id).on_click(cx.listener(move |this, _, _, cx| this.switch_preset(id, cx)))).collect()))
+    }
+
     /// Base, Any, Near, Top and By value for every ticked mod (PoE 1).
     fn roll_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.data.is_poe2() { return None }
@@ -196,7 +204,7 @@ impl Panel {
         }
         if self.item.rarity == Some(woke_core::parser::item::ItemRarity::Rare) {
             options.push(segment("By value", by_value).gap(px(4.)).child(div().font_family(NUM).child("\u{2248}"))
-                .tooltip(tip(self.worth.help.clone()))
+                .tooltip(tip(super::worth::BY_VALUE))
                 .on_click(cx.listener(|this, _, _, cx| this.roll_by_value(cx))));
         }
         Some(div().ml_auto().child(strip(options)).into_any_element())

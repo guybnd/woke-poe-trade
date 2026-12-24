@@ -112,13 +112,12 @@ impl Panel {
         let league = self.preset().filters.trade.league.clone();
         let Ok(mut presets) = create_presets(&self.data, &self.kit.tables, &item, &Options::new(&league)) else { return false };
         for p in presets.presets.iter_mut().filter(|p| p.id != "filters.preset_bulk") { self.kit.choices.apply(&mut p.stats) }
-        self.edits = Edits::new(&presets);
+        self.edits = Edits::default();
         (self.item, self.presets) = (item, presets);
         (self.listings, self.menu, self.by_value, self.drag) = (None, None, None, None);
         self.boxes.clear();
         self.extras = Default::default();
         self.ceilings = self.start_ceilings();
-        self.swaps = Default::default();
         self.changed(cx);
         self.renew_prices(cx);
         true

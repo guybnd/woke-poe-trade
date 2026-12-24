@@ -4,7 +4,7 @@ use super::{Drag, Panel};
 use gpui::{Context, Focusable, MouseButton, MouseDownEvent, MouseMoveEvent, Rgba, ScrollDelta, ScrollEvent, SharedString, Window, div, prelude::*, px};
 use std::collections::HashMap;
 use woke_price::actions::number::{self, limit};
-use woke_price::look::order::is_socket_box;
+use woke_price::look::order::{is_socket_box, is_uses_box};
 use woke_price::look::slider::{self, End};
 use woke_price::*;
 use woke_ui::theme::*;
@@ -12,12 +12,17 @@ use woke_ui::widgets::tip;
 
 /// The header's numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Num { Links, MapTier, AreaLevel, SentinelCharge, Sockets, ItemLevel, RequiredLevel, Stock, WhiteSockets, GemLevel, Quality, Red, Green, Blue }
+pub enum Num { Links, MapTier, AreaLevel, SentinelCharge, Sockets, Uses, ItemLevel, RequiredLevel, Stock, WhiteSockets, GemLevel, Quality, Red, Green, Blue }
 
 impl Num {
+    /// The mod row a box stands for.
+    fn is_row(self, r: &StatFilter) -> bool {
+        match self { Num::Sockets => is_socket_box(r), Num::Uses => is_uses_box(r), _ => false }
+    }
+
     /// In the order the chips stand.
-    pub const CHIPS: [Num; 11] = [
-        Num::Links, Num::MapTier, Num::AreaLevel, Num::SentinelCharge, Num::Sockets, Num::ItemLevel, Num::RequiredLevel,
+    pub const CHIPS: [Num; 12] = [
+        Num::Links, Num::MapTier, Num::AreaLevel, Num::SentinelCharge, Num::Sockets, Num::Uses, Num::ItemLevel, Num::RequiredLevel,
         Num::Stock, Num::WhiteSockets, Num::GemLevel, Num::Quality,
     ];
     pub const COLOURS: [Num; 3] = [Num::Red, Num::Green, Num::Blue];
@@ -27,6 +32,7 @@ impl Num {
         Some(match self {
             Num::Links => limit::LINKS,
             Num::Sockets | Num::WhiteSockets | Num::Red | Num::Green | Num::Blue => limit::SOCKETS,
+            Num::Uses => limit::USES,
             Num::MapTier => limit::MAP_TIER,
             Num::AreaLevel => limit::AREA_LEVEL,
             Num::ItemLevel => limit::ITEM_LEVEL,
@@ -75,17 +81,17 @@ impl Panel {
             Num::Red => f.socket_colours.map(|c| c[0]),
             Num::Green => f.socket_colours.map(|c| c[1]),
             Num::Blue => f.socket_colours.map(|c| c[2]),
-            Num::Sockets => self.stats().iter().map(FilterOrGroup::head).find(|r| is_socket_box(r)).map(|r| FilterNumeric {
+            Num::Sockets | Num::Uses => self.stats().iter().map(FilterOrGroup::head).find(|r| n.is_row(r)).map(|r| FilterNumeric {
                 value: r.roll.as_ref().and_then(|r| r.min).unwrap_or(0.), max: None, disabled: r.disabled, suggested: false,
             }),
         }
     }
 
     fn edit_num(&mut self, n: Num, change: impl FnOnce(&mut FilterNumeric)) {
-        if n == Num::Sockets {
+        if matches!(n, Num::Sockets | Num::Uses) {
             let Some(mut now) = self.num(n) else { return };
             change(&mut now);
-            let row = self.preset_mut().stats.iter_mut().map(FilterOrGroup::head_mut).find(|r| is_socket_box(r));
+            let row = self.preset_mut().stats.iter_mut().map(FilterOrGroup::head_mut).find(|r| n.is_row(r));
             if let Some(row) = row {
                 row.disabled = now.disabled;
                 if let Some(r) = &mut row.roll { r.min = Some(now.value) }
@@ -109,7 +115,7 @@ impl Panel {
                 if let Some(c) = &mut f.socket_colours { change(&mut c[i]) }
                 return;
             }
-            Num::Sockets => return,
+            Num::Sockets | Num::Uses => return,
         };
         if let Some(at) = at { change(at) }
     }
@@ -283,6 +289,7 @@ impl Panel {
             Num::AreaLevel => "Area Level:",
             Num::SentinelCharge => "Charge:",
             Num::Sockets => "",
+            Num::Uses => "Uses \u{2265}",
             Num::ItemLevel => "iLvl",
             Num::RequiredLevel => "Req \u{2264}",
             Num::Stock => "Stock:",
@@ -293,6 +300,7 @@ impl Panel {
         }.trim_end_matches(':');
         let help = match n {
             Num::Sockets => "Augmentable sockets, for runes and soul cores.\nClick to turn on or off. Scroll or type to change it.",
+            Num::Uses => "Uses left: tablets with this many uses or more.",
             Num::ItemLevel => "Item level: items of this level or higher.",
             Num::RequiredLevel => "Level requirement: items that need this level or lower.",
             _ => "Click to turn on or off. Scroll, drag or type to change it.",

@@ -37,7 +37,6 @@ mod row_parts;
 mod slider;
 mod valdo_strip;
 mod strips;
-mod swap;
 mod travel;
 mod window;
 mod worth;
@@ -154,7 +153,6 @@ pub struct Panel {
 
     maps: maps::Maps,
     extras: chips::Extras,
-    swaps: swap::Swaps,
     worth: worth::Worth,
     oils: row_parts::Oils,
     tip_line: row_parts::TipLine,
@@ -169,10 +167,10 @@ impl Panel {
         let frame = Frame::new(kit.data.is_poe2(), kit.kept());
         let mut panel = Panel {
             frame, unid: None, tour: Default::default(), filter_chip: None,
-            data: kit.data.clone(), kit, item: check.item, edits: Edits::new(&check.presets), presets: check.presets, title,
+            data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, who_hover: Default::default(), item_menu: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), maps: Default::default(), extras: Default::default(), swaps: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, online: None, who_hover: Default::default(), item_menu: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), maps: Default::default(), extras: Default::default(),
             worth: Default::default(), oils: Default::default(), tip_line: Default::default(), no_trade: vec![],
             web: Web::default(), signed_in_anyway: false, door_clock: None,
         };

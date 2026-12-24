@@ -13,7 +13,7 @@ use woke_net::Client;
 use woke_net::client::Search;
 use woke_net::prices::store::Prices;
 use woke_net::prices::units::Rates;
-use woke_net::table::columns::{self as cols, AddedRow, Column, ListedStats, RowRoll as ColumnRoll, StatRow, SwapKey, Tone};
+use woke_net::table::columns::{self as cols, AddedRow, Column, ListedStats, RowRoll as ColumnRoll, StatRow, Tone};
 use woke_net::table::currency::{self, View as Coins};
 use woke_net::table::insight::{self, Insight, Worth};
 use woke_net::table::local::{self, Change, Check, Results};
@@ -51,7 +51,7 @@ fn now_ms() -> f64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0., |d| d.as_secs_f64() * 1000.)
 }
 
-struct Cell { text: SharedString, key: Option<SharedString>, tone: Option<Tone> }
+struct Cell { text: SharedString, tone: Option<Tone> }
 struct Line {
     row: Row,
     way: Way,
@@ -136,7 +136,6 @@ fn stat_rows(stats: &[FilterOrGroup], poe2: bool) -> Vec<StatRow> {
             trade_id: r.trade_id.clone(), stat_ref: r.stat_ref.clone(), text: r.text.clone(), disabled: r.disabled,
             is_group: matches!(s, FilterOrGroup::Group(_)), not: r.not, has_option: r.option.is_some(), map_extra: r.map_extra,
             roll: r.roll.as_ref().map(|r| ColumnRoll { value: r.value, min: r.min, max: r.max, dp: r.dp, is_negated: r.is_negated, better: r.better }),
-            swap: r.swap_pick.as_ref().map(|p| p.keys.iter().map(|(label, ref_)| SwapKey { label: label.clone(), ref_: ref_.clone() }).collect()).unwrap_or_default(),
             total: parts(&r.stat_ref, poe2),
         }
     }).collect()
@@ -156,7 +155,7 @@ fn values(data: &woke_core::GameData, item: &serde_json::Value, category: Option
     let stats = ListedStats::read(data, item, category);
     columns.iter().map(|c| {
         let v = c.value(item, &stats, data.is_poe2());
-        Cell { text: c.text(v).into(), key: c.picked_label(&stats).map(|s| s.to_string().into()), tone: c.tone(v) }
+        Cell { text: c.text(v).into(), tone: c.tone(v) }
     }).collect()
 }
 fn joined(cells: &[Cell]) -> String {
@@ -230,8 +229,6 @@ impl Panel {
         };
         market.prices.want();
         market.client.count_as(woke_net::trade::allowance::type_label(&self.item));
-        self.note_version(&body);
-        self.note_picks();
         let keep = self.listings.as_ref().is_some_and(|l| l.keep);
         let search = match self.listings.take() {
             Some(l) => l.search,
@@ -329,7 +326,7 @@ impl Panel {
         width += marks as f64;
         let fit = cols::columns_that_fit(self.frame.inner() as f64, width, 1., columns.len()).min(columns.len());
 
-        let mut made = rows::group(&listings, now, &found.dropped, true, |g| {
+        let mut made = rows::group(&listings, now, &found.dropped, |g| {
             let x = &g.listing;
             let mut key = format!("{}|{:?}", corrupt(g), beast_keep(self.item.category.as_ref(), &x.listed_item));
             if stack { key += &format!("|{:?}", x.stack_size) }
@@ -381,7 +378,6 @@ impl Panel {
         let Some(l) = self.listings.as_mut() else { return };
         l.table = table;
         let settled = l.table.view.result.is_some() && !l.table.view.fetching;
-        let league = l.query.search.league.clone();
         let starts = wait.is_some() && l.wait.is_none();
         match wait {
             Some(s) if starts => l.wait = Some((Instant::now(), Duration::from_secs_f64(s as f64))),
@@ -390,7 +386,6 @@ impl Panel {
         }
         self.wind_clock(cx);
         if starts { self.count_down(cx) }
-        if settled { self.keep_read(&found, &league, cx); self.price_picks(&plain) }
         self.tell_mark(found.range.as_ref().map(|r| r.fair).filter(|_| settled), cx);
         self.tell_worth(settled.then_some(found));
         cx.notify();
@@ -438,7 +433,7 @@ impl Panel {
         let (bulk, keep, coins, columns, collapse, same) = (l.bulk, l.keep, l.coins, l.columns.clone(), l.query.collapse_merchant, l.query.same.clone());
         let _ = poe2;
         let job = l.search.load_more(usize::MAX, move |v| {
-            let all: Vec<Grouped> = woke_net::trade::listing::group_by_account(&v.listings, collapse, &*same).into_iter()
+            let all: Vec<Grouped> = woke_net::trade::listing::fold_seller_listings(&v.listings, collapse, &*same).into_iter()
                 .filter(|g| coins.holds(&g.listing.price_currency) && (!keep || beast_keep(category.as_ref(), &g.listing.listed_item).is_some())).collect();
             if !bulk { return all.len() >= currency::ENOUGH }
             rows::bulk_seller_count(&all, |g| format!("{}|{}", corrupt(g), joined(&values(&data, &g.listing.listed_item, category.as_ref(), &columns)))) >= rows::BULK_ENOUGH
@@ -717,8 +712,7 @@ impl Panel {
         let stats = line.cells.iter().map(|cell| {
             let colour = cell.tone.map_or(FG, |t| mix(if t.higher { HIGHER } else { LOWER }, FG, 0.3 + 0.7 * t.strength as f32));
             div().w_full().flex().items_center().justify_end().gap(px(2.)).px(px(4.)).num(MD).text_color(colour).whitespace_nowrap()
-                .children(cell.tone.map(|t| div().text_size(px(8.)).child(if t.higher { "▲" } else { "▼" }))).child(cell.text.clone())
-                .children(cell.key.clone().map(|k| div().text_size(XS).text_color(DIM).child(k))).into_any_element()
+                .children(cell.tone.map(|t| div().text_size(px(8.)).child(if t.higher { "▲" } else { "▼" }))).child(cell.text.clone()).into_any_element()
         }).collect();
         let right = |s: Option<String>| div().w_full().flex().justify_end().px(px(8.)).num(MD).children(s).into_any_element();
         let age = match line.row.tone { Some(AgeTone::New) => UP, Some(AgeTone::Week) => WARN, Some(AgeTone::Old) => DOWN, _ => DIM };

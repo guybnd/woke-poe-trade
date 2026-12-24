@@ -56,7 +56,7 @@ impl Panel {
         say(&mut line, "a mod: search only it \u{b7}");
         if excludable { line.push(keys(&["Alt", "Click"])); say(&mut line, "leave it out \u{b7}") }
         line.push(keys(&["Right-click"]));
-        say(&mut line, "tiers and more");
+        say(&mut line, "always tick it");
         Some(div().flex().items_center().gap(px(8.)).px(px(12.)).py(px(5.)).border_t_1().border_color(LINE_STRONG).bg(c(0x1d1a16)).num(XS).line_height(relative(1.5)).text_color(FG)
             .child(div().flex_none().size(px(15.)).flex().items_center().justify_center().rounded_full().border_1().border_color(ACCENT).text_color(ACCENT).label(XS).bold().line_height(px(13.)).child("i"))
             .child(div().flex_1().min_w_0().flex().flex_wrap().items_center().gap_x(px(3.)).children(line))

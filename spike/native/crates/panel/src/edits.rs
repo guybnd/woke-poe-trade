@@ -1,9 +1,9 @@
 //! What clicks do to the open check, by the price crate's rules, and what each
 //! row can do.
 use super::Panel;
-use super::chips::{DustLine, Folds, Reads};
+use super::chips::{DustLine, Folds};
 use super::menu::Menu;
-use gpui::{ClipboardItem, Context, Pixels, Point, SharedString};
+use gpui::{Context, Pixels, Point, SharedString};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -36,19 +36,15 @@ pub struct Kit {
     pools: OnceLock<Option<Pools>>,
     /// The unit prices show in, and its file.
     unit: (PathBuf, Mutex<PriceUnit>),
-    pub(crate) reads: Reads,
     pub(crate) dust: DustLine,
     pub(crate) folds: Folds,
-    /// Which swaps to show: today's own settings page isn't here, only its file.
-    pub(crate) swap: woke_price::swap::Config,
     /// Map mods' settings and files.
     pub(crate) maps: super::maps::Store,
 }
 impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
         Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::open(kept.join("tick-choices.json")), files: files.into(), add: Default::default(), pools: OnceLock::new(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
-            reads: Reads::open(kept), dust: DustLine::read(kept), folds: Folds::open(kept),
-            swap: std::fs::read(kept.join("harvest-swap.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(),
+            dust: DustLine::read(kept), folds: Folds::open(kept),
             unit: { let file = kept.join("price-unit.json"); let unit = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(); (file, Mutex::new(unit)) } }
     }
     /// The app's `data` folder, and this game's kept settings.
@@ -94,15 +90,8 @@ impl TickChoices {
 /// What a row can do, worked out once after each change.
 #[derive(Default, Clone)]
 pub(crate) struct Fact {
-    /// Whether it's open, for a total with mods behind it.
-    pub split: Option<bool>,
-    pub child: bool,
-    /// Its first and last line, for a hybrid mod's box.
-    pub hybrid: Option<(bool, bool)>,
     /// The catalyst quality behind it, and whether that is searched.
     pub quality: Option<(f64, bool)>,
-    /// A local line's own mod, after a split.
-    pub name: String,
     /// Whether it's searched as a fractured mod only.
     pub fractured: Option<bool>,
 }
@@ -126,7 +115,7 @@ impl Panel {
     }
 
     pub(crate) fn lay_out(&mut self) {
-        let shown = self.edits.shown(self.hidden_too);
+        let shown = self.edits.shown(self.hidden_too, &self.preset().filters);
         self.map_facts();
         self.layout = layout_without(&self.data, &self.item, self.stats(), &shown, &self.maps.owned);
         let item = self.item.clone();
@@ -134,16 +123,8 @@ impl Panel {
             let quality = scope::catalyst_quality(p.stats).cloned();
             let mut facts = Facts { all: Some(p.all_state()), base: p.is_base_on(), ..Facts::default() };
             for f in actions::rows(p.stats) {
-                let hybrid = p.hybrid_part(f.id);
-                let child = p.is_child(f.id);
-                let name = f.sources.first().and_then(|s| s.modifier.info.name.clone()).filter(|_| f.in_total && child).unwrap_or_default();
-                let open = p.is_split(f.id);
                 facts.rows.insert(f.id, Fact {
-                    split: p.can_split(f).then_some(open),
-                    child,
-                    hybrid: hybrid.map(|h| (h.first, h.last)),
                     quality: quality.as_ref().and_then(|q| Some((scope::tag_quality(f, q)?, !q.disabled))),
-                    name: if hybrid.is_some_and(|h| h.first) && !name.is_empty() { format!("{name} \u{b7} hybrid") } else { name },
                     fractured: actions::fractured_only_ids(f, &item).map(|_| actions::is_fractured_only(f, &item)),
                 });
             }
@@ -157,7 +138,7 @@ impl Panel {
             for line in &self.layout.lines {
                 let Line::Row { at, faded } = line else { continue };
                 let FilterOrGroup::Row(f) = &self.stats()[*at] else { continue };
-                if *faded != late || f.option.is_some() || f.sources.len() < 2 || self.facts.of(f.id).split == Some(true) { continue }
+                if *faded != late || f.option.is_some() || f.sources.len() < 2 { continue }
                 let new: Vec<StatSource> = f.sources.iter().filter(|s| !listed.iter().any(|m| Arc::ptr_eq(m, &s.modifier))).cloned().collect();
                 listed.extend(new.iter().map(|s| s.modifier.clone()));
                 if !new.is_empty() { sources.insert(f.id, new); }
@@ -178,54 +159,21 @@ impl Panel {
         self.changed(cx);
     }
 
-    /// A click on a row's words. An unticked line of a hybrid searches the whole
-    /// mod; an open total folds back first.
+    /// A click on a row's words.
     pub(crate) fn click(&mut self, id: RowId, keys: Keys, cx: &mut Context<Self>) {
         if keys.ctrl || (keys.alt && self.row(id).is_some_and(actions::can_exclude)) { self.retire_tip() }
-        let fact = self.facts.of(id);
-        let off = self.row(id).is_some_and(|r| r.disabled && !r.removed_mod);
-        let plain = off && !keys.ctrl && !keys.alt;
-        if let Some(at) = self.stats().iter().position(|s| matches!(s, FilterOrGroup::Group(g) if g.meta.id == id)) {
-            return self.edit(cx, |p| p.click_group(at));
-        }
-        let done = self.act(|p| match fact {
-            Fact { hybrid: Some(_), .. } if off => p.search_mod(id),
-            Fact { split: Some(true), .. } if plain => p.toggle_split(id).map(|_| if let Some(r) = p.row_mut(id) { r.disabled = false }),
-            _ => { p.click(id, keys); Ok(()) }
-        });
-        if let Err(e) = done { self.say(e.to_string(), cx) }
-        self.changed(cx);
+        let group = self.stats().iter().position(|s| matches!(s, FilterOrGroup::Group(g) if g.meta.id == id));
+        self.edit(cx, |p| match group { Some(at) => p.click_group(at), None => p.click(id, keys) });
     }
-
-    pub(crate) fn split(&mut self, id: RowId, cx: &mut Context<Self>) { self.run(id, &Action::Split, cx) }
 
     pub(crate) fn open_menu(&mut self, id: RowId, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let mut items = self.act(|p| p.menu(id));
-        if !items.is_empty() { self.price_as(id, &mut items) }
+        let items = self.act(|p| p.menu(id));
         if !items.is_empty() { self.retire_tip(); self.menu = Some(Menu::new(id, at, items)); cx.notify() }
     }
-    /// Does a menu line's work and closes the menu, or opens the tiers in its place.
-    pub(crate) fn pick(&mut self, id: RowId, action: &Action, cx: &mut Context<Self>) {
-        let at = self.menu.take().map(|m| m.at).unwrap_or_default();
-        if *action == Action::AllTiers {
-            let tiers = self.act(|p| p.tiers_menu(id));
-            self.menu = Some(Menu::new(id, at, tiers.into_iter().map(actions::MenuItem::Entry).collect()));
-            return cx.notify();
-        }
-        self.run(id, action, cx);
-    }
-    fn run(&mut self, id: RowId, action: &Action, cx: &mut Context<Self>) {
-        if let Action::Copy(text) = action {
-            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-            return self.say("Copied", cx);
-        }
-        if let Action::PriceAs(mode) = action { return self.run_swap(id, *mode, vec![], cx) }
-        match self.act(|p| p.run(id, action)) {
-            Ok(false) => self.say("Its mods are already listed on their own.", cx),
-            Err(e) => self.say(e.to_string(), cx),
-            Ok(true) => {}
-        }
-        self.changed(cx);
+    /// Does a menu line's work and closes the menu.
+    pub(crate) fn pick(&mut self, id: RowId, action: Action, cx: &mut Context<Self>) {
+        self.menu = None;
+        self.edit(cx, |p| p.run(id, action));
     }
     pub(crate) fn choose_tick(&mut self, id: RowId, choice: Option<bool>, cx: &mut Context<Self>) {
         let Some(row) = self.row(id).cloned() else { return };
@@ -244,12 +192,9 @@ impl Panel {
         cx.notify();
     }
 
-    /// Another preset: its splits fold, and the mods added by hand go along.
-    /// Only the look with preset tabs calls this; the default one hides them.
-    #[allow(dead_code)]
+    /// Another of a Logbook's areas: the mods added by hand go along.
     pub(crate) fn switch_preset(&mut self, id: &'static str, cx: &mut Context<Self>) {
         if self.presets.active == id { return }
-        self.act(|p| p.leave());
         let f = &self.preset().filters;
         let (added, groups) = (f.added_mods.clone(), f.added_groups.clone());
         self.presets.active = id;

@@ -25,22 +25,8 @@ impl Menu {
     }
 }
 
-/// A line's picture, from the first words of its label.
-fn glyph(label: &str) -> char {
-    const BY_WORD: [(&str, char); 18] = [
-        ("Stash search", '\u{f187}'), ("Search", '\u{f002}'), ("Remove", '\u{f1f8}'), ("Clear", '\u{f00d}'),
-        ("Put back", '\u{f2ea}'), ("Back to", '\u{f2ea}'), ("Fractured", '\u{f3a5}'), ("Change to", '\u{f362}'),
-        ("Exclude", '\u{f05e}'), ("Split", '\u{f126}'), ("Show the mod", '\u{f126}'), ("Fold", '\u{f066}'),
-        ("My roll", '\u{f05b}'), ("Next tier", '\u{f062}'), ("Top of", '\u{f062}'), ("Bottom of", '\u{f063}'),
-        ("All tiers", '\u{f5fd}'), ("Mod text", '\u{f0c5}'),
-    ];
-    if label.ends_with("under") { return '\u{f063}' }
-    if label.ends_with("over") { return '\u{f062}' }
-    BY_WORD.iter().find(|w| label.starts_with(w.0)).map_or('\u{f111}', |w| w.1)
-}
-fn heading_glyph(words: &str) -> char {
-    match words { "Search" => '\u{f002}', "Min" | "Max" => '\u{f1de}', "Copy" => '\u{f0c5}', "Price as" => '\u{f362}', _ => '\u{f2f9}' }
-}
+/// A line's picture: a dot for one without.
+fn glyph(a: Action) -> Option<char> { (a == Action::Exclude).then_some('\u{f05e}') }
 
 impl Panel {
     pub(crate) fn menu_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -48,7 +34,7 @@ impl Panel {
         let lines: Vec<AnyElement> = m.items.iter().enumerate().map(|(i, item)| match item {
             MenuItem::Heading(words) => div().flex().items_center().gap(px(7.)).px(px(8.)).pt(px(7.)).pb(px(3.)).label(MD).text_color(GOLD)
                 .when(i > 0, |d| d.mt(px(3.)).border_t_1().border_color(LINE))
-                .child(icon(heading_glyph(words), px(10.)).text_color(FRAME_HI)).child(*words).into_any_element(),
+                .child(icon('\u{f2f9}', px(10.)).text_color(FRAME_HI)).child(*words).into_any_element(),
             MenuItem::TickPref => self.tick_switch(m.row, cx),
             MenuItem::Entry(e) => self.menu_line(m, i, e, cx),
         }).collect();
@@ -63,25 +49,22 @@ impl Panel {
     }
 
     fn menu_line(&self, m: &Menu, i: usize, e: &Entry, cx: &mut Context<Self>) -> AnyElement {
-        let (id, action, lit) = (m.row, e.action.clone(), m.lit == Some(i));
+        let (id, action, lit) = (m.row, e.action, m.lit == Some(i));
         let after_line = i > 0 && matches!(m.items[i - 1], MenuItem::Entry(_));
         let square = div().flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).border_1()
             .bg(if e.checked { ACCENT_SOFT } else { c(0x120e09) })
             .border_color(if e.checked || lit { FRAME_HI } else { ca(0x6b5636, 0.55) })
             .text_color(if e.checked || lit { GOLD_HI } else { GOLD });
-        let mark = if e.checked { '\u{f00c}' } else { glyph(&e.label) };
-        let mark = icon(mark, px(if mark == '\u{f111}' { 4. } else { 11. })).when(mark == '\u{f111}', |d| d.opacity(0.6));
+        let mark = if e.checked { Some('\u{f00c}') } else { glyph(action) };
+        let mark = icon(mark.unwrap_or('\u{f111}'), px(if mark.is_none() { 4. } else { 11. })).when(mark.is_none(), |d| d.opacity(0.6));
         div().id(("line", i)).flex().flex_none().items_center().gap(px(9.)).h(px(28.)).pl(px(6.)).pr(px(8.)).rounded(px(2.)).border_1().cursor_pointer()
             .border_color(gpui::transparent_black())
             .when(after_line && !lit, |d| d.border_t_1().border_color(LINE_SOFT))
             .when(lit, |d| d.bg(ACCENT_SOFT).border_color(ca(0xd9c08a, 0.6)))
             .on_hover(cx.listener(move |this, over, _, cx| if let (true, Some(m)) = (*over, &mut this.menu) { m.lit = Some(i); cx.notify() }))
-            .on_click(cx.listener(move |this, _, _, cx| this.pick(id, &action, cx)))
+            .on_click(cx.listener(move |this, _, _, cx| this.pick(id, action, cx)))
             .child(square.child(mark))
-            .child(div().flex_1().min_w_0().flex().items_baseline().gap(px(5.)).whitespace_nowrap().child(div().truncate().child(e.label.clone()))
-                .when(!e.note.is_empty(), |d| d.child(div().flex_none().text_size(SM).text_color(DIM).child(e.note.clone()))))
-            .when(!e.value.is_empty(), |d| d.child(div().flex_none().min_w(px(34.)).px(px(6.)).num(MD).semibold().line_height(px(18.)).text_center().rounded(px(2.))
-                .border_1().border_color(ca(0x6b5636, 0.7)).bg(WELL).text_color(GOLD_HI).child(e.value.clone())))
+            .child(div().flex_1().min_w_0().whitespace_nowrap().truncate().child(e.label))
             .when(!e.keys.is_empty(), |d| d.child(div().flex_none().ml(px(12.)).num(XS).px(px(5.)).line_height(px(16.)).rounded(px(2.)).border_1().border_color(LINE).text_color(DIM).child(e.keys)))
             .into_any_element()
     }
@@ -113,9 +96,9 @@ impl Panel {
             "up" => m.step(-1),
             "escape" => self.menu = None,
             "enter" | "space" => {
-                let picked = m.lit.and_then(|i| match &m.items[i] { MenuItem::Entry(e) => Some(e.action.clone()), _ => None });
+                let picked = m.lit.and_then(|i| match &m.items[i] { MenuItem::Entry(e) => Some(e.action), _ => None });
                 let row = m.row;
-                if let Some(a) = picked { self.pick(row, &a, cx) }
+                if let Some(a) = picked { self.pick(row, a, cx) }
             }
             _ => return,
         }
@@ -126,7 +109,7 @@ impl Panel {
 
 impl Panel {
     /// Does one thing a mouse would, for drawing it off screen: `click=text`,
-    /// `only=text`, `not=text`, `split=text`, `menu=text`, `tiers`, `details`,
+    /// `only=text`, `not=text`, `menu=text`, `area=II`, `details`,
     /// `hidden`, `base`, `value`, `any`, `near`, `top`, `search`, `exchange`, `chart`, `unit`, `online`.
     pub fn show(&mut self, step: &str, window: &mut gpui::Window, cx: &mut Context<Self>) {
         let (what, text) = step.split_once('=').unwrap_or((step, ""));
@@ -134,9 +117,8 @@ impl Panel {
         let keys = Keys { ctrl: what == "only", alt: what == "not" };
         match (what, id) {
             ("click" | "only" | "not", Some(id)) => self.click(id, keys, cx),
-            ("split", Some(id)) => self.split(id, cx),
             ("menu", Some(id)) => self.open_menu(id, gpui::point(px(150.), px(230.)), cx),
-            ("tiers", _) => if let Some(id) = self.menu.as_ref().map(|m| m.row) { self.pick(id, &Action::AllTiers, cx) },
+            ("area", _) => if let Some(id) = self.areas().into_iter().find(|id| *id == text) { self.switch_preset(id, cx) },
             ("type", _) => self.type_added(text, false, window, cx),
             ("add", _) => self.type_added(text, true, window, cx),
             ("group", _) => self.group_step(text, cx),

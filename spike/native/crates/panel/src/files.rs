@@ -10,9 +10,6 @@ use woke_net::prices::cards::{CardDrops, CardText};
 use woke_net::prices::imbue::{ImbuedStore, SoulData};
 use woke_net::prices::special::VisceraTable;
 
-/// c: its kind, a: what it does, m: only in Mirage areas.
-#[derive(Deserialize)]
-pub(crate) struct Corpse { pub c: String, #[serde(default)] pub a: Vec<String>, #[serde(default)] pub m: u8 }
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub(crate) struct Augment { pub stats: Vec<String>, pub bonded: Vec<String> }
@@ -50,8 +47,6 @@ pub(crate) static DROPS: Lazy<CardDrops> = Lazy::of("card-drops.json");
 /// What each card's full set gives (it holds other items' texts too).
 pub(crate) static CARDS: Lazy<HashMap<String, CardText>> = Lazy::of("tips/items.json");
 pub(crate) static PATCHES: Lazy<Patches> = Lazy::of("league/patches.json");
-/// The monster each corpse item raises.
-pub(crate) static CORPSES: Lazy<HashMap<String, Corpse>> = Lazy::of("tips/corpses.json");
 /// PoE 2's stackables and gems, by name.
 pub(crate) static POE2_TEXTS: Lazy<Poe2Texts> = Lazy::of("poe2/item-text.json");
 pub(crate) static SOUL_CORES: Lazy<SoulData> = Lazy::of("soul-cores.json");

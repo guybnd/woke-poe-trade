@@ -102,6 +102,7 @@ thread_local! {
     static LISTS: std::cell::RefCell<Vec<Entity<SideList>>> = const { std::cell::RefCell::new(vec![]) };
 }
 
+const LOGBOOK: &str = "Item Class: Expedition Logbooks\nRarity: Normal\nExpedition Logbook\n--------\nArea Level: 81\n--------\nItem Level: 81\n--------\nForest Ruins\nBlack Scythe Mercenaries\nArea contains 20% increased number of Runic Monster Markers (implicit)\n--------\nCemetery\nKnights of the Sun\nArea contains 25% increased number of Runic Monster Markers (implicit)\n--------\nTake this item to Dannig in your Hideout to open portals to an expedition.\n";
 /// Answers from testing/fixtures; anything else is a 404.
 struct Saved { fixtures: PathBuf, site: Site, now: f64 }
 impl Saved {
@@ -164,11 +165,6 @@ impl Saved {
     fn body(&self, req: &Request) -> Option<Vec<u8>> {
         let path = req.path.as_str();
         let has = |t: &str| path.contains(t);
-        // poeprices.info, for the "value" pictures' armour.
-        if req.host == "www.poeprices.info" {
-            let mods = [("+170 to maximum Life (pseudo)", 0.52), ("96% increased Energy Shield", 0.33), ("+47% to Fire Resistance", 0.03)];
-            return (self.site == Site::Listed).then(|| json!({ "error": 0, "currency": "divine", "min": 1.4, "max": 2.6, "pred_confidence_score": 74.2, "pred_explanation": mods }).to_string().into_bytes());
-        }
         if self.site == Site::Beasts && has("/search/") { return Some(json!({ "id": "B", "total": 10, "result": (0..10).map(|i| format!("b{i}")).collect::<Vec<_>>() }).to_string().into_bytes()) }
         if self.site == Site::Beasts && has("/fetch/") { return Some(self.beasts().to_string().into_bytes()) }
         let doors = matches!(self.site, Site::Doors | Site::SignedOut);
@@ -537,12 +533,10 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
                     cx.background_executor().timer(Duration::from_millis(250)).await;
                     cx.update(|cx| {
                         t.update(cx, |t, cx| t.pick_side(side, cx));
-                        println!("{name}: {:?}", t.read(cx).verdict().read(cx).detail());
                     });
                 }).detach();
             }
-            let verdict = table.read(cx).verdict();
-            (vec![Part::View(verdict.into()), Part::View(table.into())], true)
+            (vec![Part::View(table.into())], true)
         }));
     }
 
@@ -586,40 +580,27 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("map-poe2-tablet", true, poe2("TabletCorruptedFiveMods"), Site::Offers, &[]),
         ("map-poe2-logbook", true, poe2("Logbook"), Site::Offers, &[]), ("map-poe2-saga", true, poe2("SagaOlroth"), Site::Offers, &[]),
         ("window-doors", false, armour.clone(), Site::Doors, &["search"] as &'static [&'static str]), ("window-doors-over", false, armour.clone(), Site::Doors, &["search", "over=3"]),
-        ("window-doors-again", false, armour.clone(), Site::Doors, &["search", "over=0"]), ("window-sign-in", false, armour, Site::SignedOut, &["search"]),
+        ("window-doors-again", false, armour.clone(), Site::Doors, &["search", "over=0"]), ("window-sign-in", false, armour.clone(), Site::SignedOut, &["search"]),
         ("window-poe2-doors", true, staff.clone(), Site::Doors, &["search"]), ("window-poe2-doors-over", true, staff.clone(), Site::Doors, &["search", "over=3"]), ("window-poe2-sign-in", true, staff, Site::SignedOut, &["search", "over=1"]),
     ]).collect();
-    // The header's chips and strips: your own reads, and the dust line switched on for one.
-    let read = |g: Option<&str>, league: &str, name: &str, tag: &str, s: Option<u32>, fair: f64, now: f64| json!({ "g": g, "league": league, "name": name, "tag": tag, "s": s, "fair": fair, "n": 14, "ts": now - 5_400_000. });
-    let reads = json!([
-        read(None, "Covens", "Carcass Jack", "corrupted", None, 7., one.now), read(None, "Covens", "Carcass Jack", "foil", None, 160., one.now),
-        read(Some("poe2"), "Forbidden Rites", "Morior Invictus", "plain", None, 40., two.now), read(Some("poe2"), "Forbidden Rites", "Morior Invictus", "corrupted", None, 32., two.now),
-        read(Some("poe2"), "Forbidden Rites", "Morior Invictus", "sockets", Some(3), 190., two.now),
-    ]);
+    // The header's chips and strips, with the dust line switched on for one.
     for dir in ["kit", "kit-dust"] {
         std::fs::create_dir_all(kept.join(dir)).unwrap();
-        std::fs::write(kept.join(dir).join("unique-premiums.json"), reads.to_string()).unwrap();
         let _ = std::fs::remove_file(kept.join(dir).join("folded.json"));
     }
     std::fs::write(kept.join("kit-dust/disenchant-verdict.json"), "{\"on\":true,\"line\":5000}").unwrap();
     let jack = one.item("unique-carcass-jack-6l");
     let high = jack.replace("140(120", "149(120").replace("+62(", "+69(").replace("+11(", "+12(").replace("45(", "49(");
     let fireball = FIREBALL.to_string();
-    let ring = one.item("rare-ring");
-    // Short enough for the Flip tab to be in the picture.
-    let two_res = "Item Class: Rings\nRarity: Rare\nWoe Loop\nIron Ring\n--------\nItem Level: 84\n--------\n{ Suffix Modifier \"of the Volcano\" (Tier: 3) — Elemental, Fire, Resistance }\n+38(36-41)% to Fire Resistance\n{ Suffix Modifier \"of Tzteosh\" (Tier: 1) — Elemental, Lightning, Resistance }\n+46(46-48)% to Lightning Resistance\n".to_string();
     let chips: Vec<Whole> = vec![
         ("chips-drops", false, one.item("card-the-doctor"), Site::Empty, &[]), ("chips-deck", false, one.item("currency-stacked-deck"), Site::Empty, &[]),
         ("chips-imbue", false, FIREBALL.into(), Site::Empty, &["hover=imbue"]),
         ("chips-viscera", false, one.item("viscera-greater-skeletal-leg"), Site::Empty, &[]), ("chips-viscera-tier", false, one.item("viscera-greater-skeletal-leg"), Site::Empty, &["tier=0"]),
         ("chips-ultimatum", false, one.item("ultimatum-cards"), Site::Empty, &[]), ("chips-ultimatum-currency", false, one.item("ultimatum-currency"), Site::Empty, &[]),
         ("chips-temple", false, one.item("chronicle-atzoatl"), Site::Empty, &[]), ("chips-temple-mine", false, one.item("chronicle-atzoatl"), Site::Empty, &["temple"]),
-        ("chips-swap", false, ring.clone(), Site::Offers, &["split=total Elemental Resistance", "swap=Fire"]), ("chips-swap-element", false, ring.clone(), Site::Offers, &["split=total Elemental Resistance", "element=Fire"]),
-        ("chips-swap-flip", false, two_res.clone(), Site::Offers, &["split=total Elemental Resistance", "flip-all"]), ("chips-swap-unchecked", false, two_res, Site::Offers, &["split=total Elemental Resistance", "flip"]),
-        ("chips-swap-pick", false, ring.clone(), Site::Offers, &["split=total Elemental Resistance", "as=Fire>Cold", "search"]), ("chips-swap-menu", false, ring, Site::Offers, &["split=total Elemental Resistance", "menu=to Fire Resistance"]),
-        ("chips-poe2-swap", true, two.item("../poe2/RareStaffSanctified"), Site::Offers, &["click=increased Fire Damage", "swap=Fire"]),
-        ("chips-unique", false, high.clone(), Site::Empty, &[]), ("chips-unique-all", false, high, Site::Empty, &["versions"]), ("chips-unique-version", false, jack.clone(), Site::Empty, &["version=5-link"]),
-        ("chips-dust-verdict", false, jack, Site::Empty, &[]), ("chips-poe2-unique", true, two.item("../poe2/MoriorInvictus"), Site::Empty, &["version=3 sockets"]),
+        ("chips-unique", false, high, Site::Empty, &[]), ("chips-dust-verdict", false, jack, Site::Empty, &[]), ("chips-poe2-unique", true, two.item("../poe2/MoriorInvictus"), Site::Empty, &[]),
+        ("chips-menu", false, armour.clone(), Site::Listed, &["menu=to Fire Resistance"]), ("chips-poe2-menu", true, poe2("HighDamageRareItem"), Site::Listed, &["menu=Physical Damage"]),
+        ("chips-logbook", false, LOGBOOK.into(), Site::Empty, &["area=II"]),
         ("chips-base", false, one.item("normal-glorious-plate"), Site::Empty, &[]),
         ("chips-gem", false, fireball.clone(), Site::Empty, &["gem=21/20c"]), ("chips-gem-vaal", false, fireball.clone(), Site::Empty, &["hover=vaal"]),
         ("chips-gem-folded", false, fireball, Site::Empty, &["fold=gem-versions"]), ("chips-gem-enlighten", false, one.item("gem-enlighten"), Site::Empty, &["fold=gem-versions"]),
@@ -641,7 +622,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
             // Each picture starts on a fresh profile.
             let own = kept.join("kit").join(name).join("game");
             let _ = std::fs::remove_dir_all(&own);
-            // The chips' pictures start with your own reads saved.
+            // One of the chips' pictures has the dust line on.
             if name.starts_with("chips-") {
                 std::fs::create_dir_all(&own).unwrap();
                 for f in std::fs::read_dir(kept.join(if name == "chips-dust-verdict" { "kit-dust" } else { "kit" })).unwrap().flatten().filter(|f| f.path().is_file()) { std::fs::copy(f.path(), own.join(f.file_name())).unwrap(); }

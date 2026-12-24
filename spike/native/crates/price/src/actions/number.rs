@@ -119,6 +119,7 @@ pub fn drag_row(f: &mut StatFilter, start: f64, steps: f64) {
 pub mod limit {
     pub const LINKS: f64 = 6.0;
     pub const SOCKETS: f64 = 6.0;
+    pub const USES: f64 = 20.0;
     pub const MAP_TIER: f64 = 17.0;
     pub const AREA_LEVEL: f64 = 86.0;
     pub const ITEM_LEVEL: f64 = 100.0;
