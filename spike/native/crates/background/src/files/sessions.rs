@@ -163,7 +163,7 @@ impl Records {
             lines.push(cols.iter().map(|c| cell(&r[c.as_str()])).collect::<Vec<_>>().join(","));
         }
         // Excel reads a CSV without the mark as the PC's old code page.
-        let (y, m, d) = crate::time::local_date(now_ms());
+        let (y, m, d) = woke_clock::local_date(now_ms());
         let file = self.root.join(format!("maps-{y}-{m:02}-{d:02}.csv"));
         write(&file, &format!("\u{feff}{}", lines.join("\r\n")))?;
         Ok(file)

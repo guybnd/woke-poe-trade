@@ -1,21 +1,21 @@
 //! Picking one of a few: a dropdown, a row of buttons, and a box that
 //! suggests names as you type.
-use woke_ui::places::Placed as _;
+use crate::places::Placed as _;
 use super::bits::Spot;
 use super::popup::{Entry, Popups, item, menu};
 use super::reach::ByKey;
 use super::{On, on};
-use crate::look::*;
+use super::look::*;
 use gpui::{AnyElement, App, Div, ElementId, Entity, Rgba, SharedString, Stateful, Subscription, Window, div, prelude::*, px};
-use woke_loot::Str;
-use woke_ui::text_input::{Field, FieldEvent, well};
+use std::sync::Arc;
+use crate::text_input::{Field, FieldEvent, well};
 
 /// The box of a dropdown; a click opens what `draw` makes under it.
 pub fn select(id: impl Into<SharedString>, shown: impl Into<SharedString>, popups: &Entity<Popups>, draw: impl Fn(&Entity<Popups>) -> AnyElement + 'static) -> Stateful<Div> {
     let id: SharedString = id.into();
     let spot = Spot::default();
     let opens = super::popup::opener(&spot, popups, id.to_string(), draw);
-    div().placed(id).relative().flex().flex_none().items_center().gap(px(5.)).h(woke_ui::look::tall(22.)).px(px(6.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).num(SM).text_color(FG).cursor_pointer().reach()
+    div().placed(id).relative().flex().flex_none().items_center().gap(px(5.)).h(crate::look::tall(22.)).px(px(6.)).bg(PANEL_2).border_1().border_color(LINE).rounded(px(2.)).num(SM).text_color(FG).cursor_pointer().reach()
         .hover(|s| s.border_color(LINE_STRONG)).child(spot.mark()).child(div().flex_1().min_w_0().truncate().child(shown.into())).child(icon('\u{f0d7}', XS).text_color(DIM)).on_click(opens)
 }
 /// A dropdown of plain choices.
@@ -31,7 +31,7 @@ pub fn choose<T: Clone + PartialEq + 'static>(id: impl Into<SharedString>, now: 
 pub fn segmented<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T, all: &[(T, &'static str, Option<char>, Rgba)], set: On<T>) -> Stateful<Div> {
     div().placed(id).flex().flex_none().border_1().border_color(LINE).rounded(px(2.)).bg(WELL).children(all.iter().enumerate().map(|(i, (v, label, sign, ink))| {
         let (lit, set, v) = (*v == now, set.clone(), *v);
-        div().placed(i).flex().flex_1().items_center().justify_center().gap(px(5.)).px(px(10.)).h(woke_ui::look::tall(22.)).label(SM).whitespace_nowrap().cursor_pointer().reach()
+        div().placed(i).flex().flex_1().items_center().justify_center().gap(px(5.)).px(px(10.)).h(crate::look::tall(22.)).label(SM).whitespace_nowrap().cursor_pointer().reach()
             .when(i > 0, |d| d.border_l_1().border_color(LINE)).when(lit, |d| d.bg(ACCENT_SOFT).text_color(*ink)).when(!lit, |d| d.text_color(DIM).hover(|s| s.text_color(FG)))
             .children(sign.map(|s| icon(s, XS))).child(*label).on_click(move |_, w, cx| if !lit { set(v, w, cx) })
     }))
@@ -40,7 +40,7 @@ pub fn segmented<T: Copy + PartialEq + 'static>(id: impl Into<ElementId>, now: T
 struct Adding { field: Entity<Field>, _heard: Subscription }
 /// A box that takes a name: typed and Enter, or picked from what `names` has
 /// with those letters.
-pub fn adder(id: impl Into<SharedString>, placeholder: &'static str, names: std::sync::Arc<Vec<Str>>, popups: &Entity<Popups>, add: On<String>, window: &mut Window, cx: &mut App) -> AnyElement {
+pub fn adder<N: std::ops::Deref<Target = str> + 'static>(id: impl Into<SharedString>, placeholder: &'static str, names: Arc<Vec<N>>, popups: &Entity<Popups>, add: On<String>, window: &mut Window, cx: &mut App) -> AnyElement {
     let id: SharedString = id.into();
     // The box outlives a draw; what it calls must be today's.
     let calls = window.use_keyed_state(SharedString::from(format!("{id}-add")), cx, |_, _| None::<On<String>>);
@@ -72,12 +72,12 @@ pub fn adder(id: impl Into<SharedString>, placeholder: &'static str, names: std:
     };
     let field = state.read(cx).field.clone();
     let focused = field.read(cx).is_focused(window);
-    well(focused).relative().flex().items_center().h(woke_ui::look::tall(22.)).px(px(6.)).children(woke_ui::places::spot(|| "adder")).child(spot.mark()).child(div().flex_1().min_w_0().child(field)).into_any_element()
+    well(focused).relative().flex().items_center().h(crate::look::tall(22.)).px(px(6.)).children(crate::places::spot(|| "adder")).child(spot.mark()).child(div().flex_1().min_w_0().child(field)).into_any_element()
 }
 const SHOWN: usize = 40;
-fn suggestions(popups: &Entity<Popups>, field: &Entity<Field>, names: &[Str], calls: &Entity<Option<On<String>>>, cx: &App) -> AnyElement {
+fn suggestions<N: std::ops::Deref<Target = str>>(popups: &Entity<Popups>, field: &Entity<Field>, names: &[N], calls: &Entity<Option<On<String>>>, cx: &App) -> AnyElement {
     let typed = field.read(cx).text().trim().to_lowercase();
-    let found: Vec<&Str> = if typed.is_empty() { vec![] } else { names.iter().filter(|n| n.to_lowercase().contains(&typed)).take(SHOWN).collect() };
+    let found: Vec<&N> = if typed.is_empty() { vec![] } else { names.iter().filter(|n| n.to_lowercase().contains(&typed)).take(SHOWN).collect() };
     if found.is_empty() { return div().into_any_element() }
     menu(popups, found.into_iter().map(|n| {
         let (n, field, calls) = (n.to_string(), field.clone(), calls.clone());
@@ -109,5 +109,5 @@ pub fn number_box(id: impl Into<SharedString>, v: f64, width: f32, set: On<f64>,
     let field = state.read(cx).field.clone();
     let focused = field.read(cx).is_focused(window);
     if !focused && field.read(cx).value() != Some(v) { field.update(cx, |f, cx| f.set_value(Some(v), cx)) }
-    well(focused).flex().flex_none().items_center().w(px(width)).h(woke_ui::look::tall(22.)).px(px(5.)).child(div().flex_1().min_w_0().child(field)).into_any_element()
+    well(focused).flex().flex_none().items_center().w(px(width)).h(crate::look::tall(22.)).px(px(5.)).child(div().flex_1().min_w_0().child(field)).into_any_element()
 }

@@ -1,8 +1,8 @@
 //! A checkbox.
-use woke_ui::places::Placed as _;
+use crate::places::Placed as _;
 use super::On;
 use super::reach::ByKey;
-use crate::look::*;
+use super::look::*;
 use gpui::{Div, ElementId, Stateful, div, prelude::*, px};
 
 /// `set` gets what it becomes. None: it can't be changed.

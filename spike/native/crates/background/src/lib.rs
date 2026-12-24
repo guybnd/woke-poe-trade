@@ -6,7 +6,6 @@ mod json;
 pub mod log;
 mod scan;
 mod site;
-mod time;
 
 pub use json::parse;
 pub use log::{line_time, read_between};

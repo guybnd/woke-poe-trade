@@ -1,9 +1,9 @@
 //! A number you click to type over (ClickNum.vue).
-use woke_ui::places::Placed as _;
+use crate::places::Placed as _;
 use super::{On, on};
 use gpui::{AnyElement, App, Focusable, Entity, KeyDownEvent, ScrollEvent, SharedString, Subscription, Window, div, prelude::*, px};
 use std::time::Duration;
-use woke_ui::text_input::{Field, FieldEvent, show_number};
+use crate::text_input::{Field, FieldEvent, show_number};
 
 #[derive(Default)]
 struct Typing { field: Option<Entity<Field>>, /** What was last handed over. */ given: Option<f64>, /** The wheel's last turn. */ turn: usize, notch: f64, _heard: Option<Subscription> }

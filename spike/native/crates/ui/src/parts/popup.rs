@@ -1,21 +1,24 @@
 //! One popup at a time over the window: menus and popovers. What it draws is
-//! asked for on every frame, so it shows the filter as it is now.
-use woke_ui::places::Placed as _;
+//! asked for on every frame, so it shows things as they are now.
+use crate::places::Placed as _;
 use super::On;
 use super::bits::{NONE, Spot};
-use crate::model::Filter;
 use gpui::{AnyElement, App, Bounds, Context, Entity, Pixels, Point, Rgba, SharedString, Window, anchored, canvas, deferred, div, prelude::*, px};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
-use crate::look::*;
-use woke_ui::widgets::tip;
+use super::look::*;
+use crate::widgets::tip;
 
 type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 pub struct Popups { open: Option<(SharedString, Point<Pixels>, Draw)>, shut: Option<(SharedString, Instant)>, /** Where it was drawn, in the window's own pixels. */ at: Bounds<Pixels> }
 
 impl Popups {
-    pub fn new(filter: &Entity<Filter>, cx: &mut Context<Self>) -> Popups {
-        cx.observe(filter, |_, _, cx| cx.notify()).detach();
+    /// `of`: what its menus show; an open one is drawn anew when that changes.
+    pub fn new<T: 'static>(of: &Entity<T>, cx: &mut Context<Self>) -> Popups {
+        cx.observe(of, |_, _, cx| cx.notify()).detach();
+        Popups::alone()
+    }
+    pub fn alone() -> Popups {
         Popups { open: None, shut: None, at: Bounds::default() }
     }
     /// Opens it, or closes it when it's the one open.
@@ -83,7 +86,7 @@ pub fn menu(popups: &Entity<Popups>, entries: Vec<Entry>) -> AnyElement {
         };
         let sign = if e.checked { Some('\u{f00c}') } else { e.sign };
         let (popups, act) = (popups.clone(), e.act.filter(|_| !e.off));
-        div().placed(i).flex().flex_none().items_center().gap(px(9.)).h(woke_ui::look::row_height()).pl(px(6.)).pr(px(8.)).rounded(px(2.)).border_1().border_color(NONE)
+        div().placed(i).flex().flex_none().items_center().gap(px(9.)).h(crate::look::row_height()).pl(px(6.)).pr(px(8.)).rounded(px(2.)).border_1().border_color(NONE)
             .when(e.off, |d| d.opacity(0.5)).when(!e.off, |d| d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT).border_color(ca(0xd9c08a, 0.6))))
             .child(div().flex_none().size(px(22.)).flex().items_center().justify_center().rounded(px(2.)).border_1()
                 .bg(if e.checked { ACCENT_SOFT } else { c(0x120e09) }).border_color(if e.checked { FRAME_HI } else { ca(0x6b5636, 0.55) }).text_color(if e.checked { GOLD_HI } else { GOLD })
