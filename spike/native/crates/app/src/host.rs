@@ -79,6 +79,8 @@ pub struct Host {
     pub marks: Arc<woke_screen::marks::Marks>,
     /// The setup window, while it's open.
     window: Mutex<Option<Browser>>,
+    /// Nothing is asked of the internet, for tests.
+    offline: bool,
     ui: ThreadId,
 }
 /// What goes with the game that runs. Made when a page first asks.
@@ -192,7 +194,7 @@ impl woke_setup::Desk for Ours {
 impl Host {
     /// On the window's thread. Reads the app's own switches, one small file.
     /// `bring_over`: the first start takes a copy of what today's app saved.
-    pub fn new(tell: UnboundedSender<Word>, bring_over: bool) -> Arc<Host> {
+    pub fn new(tell: UnboundedSender<Word>, bring_over: bool, offline: bool) -> Arc<Host> {
         let own: Arc<OnceLock<Weak<Host>>> = Arc::default();
         let mouths: Arc<Mouths> = Arc::default();
         let events = Arc::new(Events { mouths: mouths.clone(), tell: tell.clone(), host: own.clone() });
@@ -209,12 +211,14 @@ impl Host {
         crate::faults::heard_by(move |words| open.say(&words));
         crate::performance::watch();
         if bring_over { today(&setup, &tell) }
+        // Until a game's window is there: the one picked, else the last one played. Setup is for it.
+        let poe2 = setup.start(&[]) == woke_setup::Game::Poe2;
         let (prefs, open) = (setup.prefs(), mouths.clone());
         woke_web::use_card(prefs.gpu_drawing);
         let read = setup.clone();
         let switches = move || { read.wait_for_prefs(); let p = read.prefs(); (p.auto_update, p.update_while_playing) };
         updates::start((prefs.auto_update, prefs.update_while_playing), switches, move |name, payload| open.say(&woke_pages::event(name, payload)), tell.clone());
-        let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::default(), marks: Arc::default(), window: Mutex::default(), ui });
+        let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), window: Mutex::default(), offline, ui });
         let _ = own.set(Arc::downgrade(&host));
         host
     }
@@ -350,9 +354,11 @@ impl Host {
         if let Some(w) = &*window { w.focus(); return false }
         let kept = self.setup.clone();
         let mouths = self.mouths.clone();
-        let poe2 = lock(&self.playing).poe2;
+        let (poe2, client) = { let now = lock(&self.playing); (now.poe2, now.client.clone()) };
+        // Its league list. The first setup is before any game, so there may be no client yet.
+        let client = client.or_else(|| if self.offline { None } else { crate::overlay::client(poe2).inspect_err(|e| { let _ = self.tell.unbounded_send(Word::Log(format!("setup: {e}"))); }).ok() });
         let parts: [Arc<dyn Part>; 1] = [Arc::new(Present(Arc::downgrade(self)))];
-        let pages = self.pages(poe2, None, move || kept.settings().to_string(), &parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
+        let pages = self.pages(poe2, client, move || kept.settings().to_string(), &parts, move |words| if let Some(m) = &*lock(&mouths.setup) { m.say(words) });
         let options = Options {
             title: "Woke PoE Trade · Setup".into(), url: format!("{}/index.html#setup", woke_pages::SITE), place: Place::Window { w: SETUP.0, h: SETUP.1 },
             data: paths::kept().join("tools"), new_windows_here: false, login: None, own: Some(self.own(&pages, None)),
