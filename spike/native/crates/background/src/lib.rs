@@ -67,7 +67,7 @@ impl Background {
     }
 
     /// Stops the log. `config` or `follow_log` starts it again.
-    pub fn stop(&self) {
+    pub fn stop_log(&self) {
         self.log.stop();
     }
 

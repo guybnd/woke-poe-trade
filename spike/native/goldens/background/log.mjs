@@ -4,7 +4,7 @@ import { execFileSync, spawn } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { Side, Tally, middle, sleep } from './sides.mjs'
+import { Side, today as startToday, Tally, middle, sleep } from './sides.mjs'
 
 const [todayJs, serve, outDir] = process.argv.slice(2)
 const fixtures = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../testing/fixtures/client-logs')
@@ -31,7 +31,7 @@ for (const game of ['poe1', 'poe2']) {
   const dir = path.join(root, game)
   const kept = path.join(dir, 'kept')
   fs.mkdirSync(path.join(kept, 'home'), { recursive: true })
-  const sides = [new Side('today', process.execPath, [todayJs]), new Side('native', serve, [], { HOME: path.join(kept, 'home') })]
+  const sides = [startToday(todayJs), new Side('native', serve, [], { HOME: path.join(kept, 'home') })]
   const [today, native] = sides
   for (const s of sides) await s.start(kept, game)
   const both = async (fn) => await Promise.all(sides.map(fn))
@@ -296,7 +296,8 @@ for (const game of ['poe1', 'poe2']) {
 
   // Work done while nothing happens, following the log.
   const cpu = (s) => {
-    if (!win) { const f = fs.readFileSync(`/proc/${s.proc.pid}/stat`, 'utf8').split(') ')[1].split(' '); return (Number(f[11]) + Number(f[12])) * 10 }
+    // Every thread's, in nanoseconds.
+    if (!win) return fs.readdirSync(`/proc/${s.proc.pid}/task`).reduce((ms, t) => ms + Number(fs.readFileSync(`/proc/${s.proc.pid}/task/${t}/schedstat`, 'utf8').split(' ')[0]) / 1e6, 0)
     return Number(execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${s.proc.pid}).TotalProcessorTime.TotalMilliseconds`], { encoding: 'utf8' }))
   }
   const was = sides.map(cpu)

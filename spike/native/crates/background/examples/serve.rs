@@ -1,6 +1,6 @@
 //! This crate's side of the comparison with today's app: commands come in on
 //! stdin as JSON lines, and every message for the page goes out on stdout.
-//! goldens/background/today.ts is the other side, compare.mjs runs both.
+//! goldens/background/today.ts is the other side, log.mjs runs both.
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 use std::sync::Arc;

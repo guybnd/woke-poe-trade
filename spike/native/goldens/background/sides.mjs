@@ -1,8 +1,19 @@
 // Starts today's code and the native code side by side and speaks to both.
 import { spawn } from 'child_process'
+import fs from 'fs'
+import { createRequire } from 'module'
 import readline from 'readline'
 
 export const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+
+// Today's code runs in the app's own Electron: its Node cuts lines, for one,
+// where another version doesn't.
+export function today (js, env = {}) {
+  let electron
+  try { electron = createRequire(new URL('../../../../main/package.json', import.meta.url))('electron') } catch {}
+  if (!electron || !fs.existsSync(electron)) throw new Error("main's Electron isn't installed")
+  return new Side('today', electron, [js], { ...env, ELECTRON_RUN_AS_NODE: '1' })
+}
 
 export class Side {
   constructor (name, cmd, args, env = {}) {
@@ -29,7 +40,8 @@ export class Side {
     }
   }
 
-  send (m) { this.proc.stdin.write(JSON.stringify(m) + '\n') }
+  // Electron's readline would cut a message at these two.
+  send (m) { this.proc.stdin.write(JSON.stringify(m).replace(/[\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16)}`) + '\n') }
   async start (kept, game) {
     this.send({ start: { kept, game } })
     while (!this.messages.some(m => m.name === 'ready')) await sleep(5)
@@ -46,7 +58,7 @@ export class Side {
 
   async quiet (ms = 1200) {
     const from = performance.now()
-    while (performance.now() - Math.max(from, this.heard) < ms) await sleep(50)
+    while (performance.now() - Math.max(from, this.heard) < ms) await sleep(Math.min(50, ms))
   }
 
   take () { const m = this.messages; this.messages = []; return m }

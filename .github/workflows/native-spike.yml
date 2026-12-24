@@ -237,7 +237,7 @@ jobs:
             spike/native/out/compare/shots
   # Pictures of the window, drawn off screen.
   draw:
-    if: "!startsWith(github.ref_name, 'native-spike-loot') && github.ref_name != 'native-spike-background'"
+    if: "!startsWith(github.ref_name, 'native-spike-loot')"
     concurrency:
       group: native-draw-${{ github.ref }}
       cancel-in-progress: false
@@ -396,32 +396,3 @@ jobs:
         with:
           name: loot
           path: spike/native/out/draws/loot
-  # The work behind the browser windows, against today's code on the same files.
-  background:
-    concurrency:
-      group: native-background-${{ github.ref }}
-      cancel-in-progress: true
-    if: github.ref_name == 'native-spike-background' && contains(github.event.head_commit.message, '[run]')
-    runs-on: windows-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-        working-directory: spike/native
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            spike/native/target
-          key: native-background-${{ hashFiles('spike/native/Cargo.lock') }}-${{ github.sha }}
-          restore-keys: native-background-
-      - run: cargo test -p woke-background
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-        working-directory: main
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-        working-directory: testing
-      # A place whose clocks change, as most players have.
-      - run: tzutil //s "AUS Eastern Standard Time" && node -e 'console.log(String(new Date()))'
-      - run: sh goldens/background/run.sh log
