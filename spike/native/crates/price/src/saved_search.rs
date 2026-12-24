@@ -47,7 +47,7 @@ impl SavedList {
         })
     }
     /// The search with this link, if it's saved already: saving then renames it.
-    pub fn saved_as(&self, url: &str) -> Option<&SavedSearch> { self.entries.iter().find(|e| e.url == url) }
+    pub fn saved_as(&self, url: &str) -> Option<&SavedSearch> { self.entries.iter().find(|e| same_search(&e.url, url)) }
     pub fn by_id(&self, id: i64) -> Option<&SavedSearch> { self.entries.iter().find(|e| e.id == id) }
     /// What can be replaced, by folder and name.
     pub fn replaceable(&self) -> Vec<&SavedSearch> {
@@ -206,6 +206,26 @@ pub fn propose_name(item: &ParsedItem, stats: &[FilterOrGroup]) -> String {
     clip(if labels.is_empty() { name.clone() } else { format!("{name}: {}", labels.join(", ")) })
 }
 
+/// Two links to one search. Today's app writes the filters as they are after
+/// "?q=", this one with "%7B" and the like, as a browser does.
+fn same_search(a: &str, b: &str) -> bool {
+    let read = |url: &str| {
+        let (page, q) = url.split_once("?q=")?;
+        Some((plain(page)?, serde_json::from_str::<serde_json::Value>(q).ok().or_else(|| serde_json::from_str(&plain(q)?).ok())?))
+    };
+    a == b || read(a).is_some_and(|a| read(b).is_some_and(|b| a == b))
+}
+/// "%20" and the like read.
+fn plain(text: &str) -> Option<String> {
+    let (mut out, mut rest) = (vec![], text.as_bytes());
+    while let Some((&b, more)) = rest.split_first() {
+        let hex = (b == b'%').then(|| more.get(..2)).flatten().and_then(|h| u8::from_str_radix(std::str::from_utf8(h).ok()?, 16).ok());
+        rest = if hex.is_some() { &more[2..] } else { more };
+        out.push(hex.unwrap_or(b));
+    }
+    String::from_utf8(out).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -273,6 +293,11 @@ mod tests {
             assert_eq!((w["entries"].as_array().unwrap().len(), &w["entries"][0]["id"], &w["entries"][0]["url"]), (1, &json!(left), &json!(A)));
         }
         let l = SavedList::read(&json!({ "entries": [entry(1, "Copy", A, "x"), entry(2, "Kept", B, "y")] }), false).unwrap();
+        // Saved by today's app, before the search ran: the filters stand there as they are.
+        let raw = r#"https://t/search/The%20League?q={"query":{"term":"50% more é"}}"#;
+        let l2 = SavedList::read(&json!({ "entries": [entry(1, "Raw", raw, "x")] }), false).unwrap();
+        assert!(l2.saved_as("https://t/search/The%20League?q=%7B%22query%22%3A%7B%22term%22%3A%2250%25%20more%20%C3%A9%22%7D%7D").is_some());
+        assert!(l2.saved_as("https://t/search/The%20League?q=%7B%22query%22%3A%7B%22term%22%3A%22less%22%7D%7D").is_none());
         assert_eq!((l.will(A, None).unwrap().1, l.will(A, Some(1)).unwrap().1, l.will("https://other", None)), ("renames the saved one", "replaces its search", None));
     }
     #[test]

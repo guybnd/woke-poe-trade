@@ -24,6 +24,8 @@ pub(crate) struct Picking {
     /// Forbidden: whose notables are listed.
     class: Option<&'static str>,
     class_open: bool,
+    /// Open as the mouse went down.
+    class_was: bool,
     field: Option<(Entity<Field>, Subscription)>,
     sel: usize,
     /// Esc closed the list; typing or coming back opens it.
@@ -122,8 +124,10 @@ impl Panel {
     fn class_chip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.picking.read().filter(|l| !l.classes.is_empty())?;
         Some(div().id("picker-class").flex().items_center().gap(px(5.)).px(px(6.)).border_1().border_color(LINE).rounded(px(3.)).bg(ca(0, 0.3)).cursor_pointer().hover(|s| s.border_color(FRAME_HI))
-            .tooltip(tip("Whose notables to list")).child(self.picking.class.unwrap_or_default()).child(icon('\u{f0d7}', px(9.)).text_color(DIM))
-            .on_click(cx.listener(|this, _, _, cx| { this.picking.class_open = !this.picking.class_open; cx.notify() })).into_any_element())
+            .tooltip(tip("Whose notables to list"))
+            // Before the list hears of the press and shuts.
+            .capture_any_mouse_down(cx.listener(|this, _, _, _| this.picking.class_was = this.picking.class_open)).child(self.picking.class.unwrap_or_default()).child(icon('\u{f0d7}', px(9.)).text_color(DIM))
+            .on_click(cx.listener(|this, _, _, cx| { this.picking.class_open = !std::mem::take(&mut this.picking.class_was); cx.notify() })).into_any_element())
     }
     fn class_list(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let l = self.picking.read().filter(|_| self.picking.class_open)?;

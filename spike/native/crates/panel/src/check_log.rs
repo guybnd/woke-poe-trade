@@ -26,7 +26,7 @@ pub(crate) struct CheckLog {
     /// The search whose checks the chart has, or is being given.
     read: Option<String>,
     /// The verdict on its way to the file.
-    last: Option<(String, [f64; 4])>,
+    pub(crate) last: Option<(String, [f64; 4])>,
     /// Counts verdicts: only the newest is written.
     turn: Rc<Cell<u32>>,
 }
@@ -76,8 +76,8 @@ impl Panel {
     /// After each change of the listings. `found`: their verdict, once they're in.
     pub(crate) fn log_check(&mut self, found: Option<&Insight>, cx: &mut Context<Self>) {
         let (Some(shelf), Some(l)) = (self.shelf.clone(), self.listings.as_ref()) else { return };
-        // Tightened here, or filters changed since: not that search's own verdict.
-        let key = matches!(l.now, Results::Current).then(|| log_key(l.league(), &l.asked)).filter(|_| found.is_some());
+        // Tightened here, filters changed since, or put back from an older search: not that search's own verdict.
+        let key = (matches!(l.now, Results::Current) && !l.is_put_back()).then(|| log_key(l.league(), &l.asked)).filter(|_| found.is_some());
         let Some(key) = key else {
             if !matches!(l.now, Results::Current) && self.log.read.take().is_some() { self.set_mine(vec![], cx) }
             return;

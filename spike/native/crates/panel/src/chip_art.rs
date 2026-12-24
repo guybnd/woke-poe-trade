@@ -59,11 +59,13 @@ impl Panel {
     }
     /// The mouse is on a left out chip (`on_chip`) or its card, or left it: a moment to cross over.
     pub(crate) fn runes_hover(&mut self, on_chip: Option<(RowId, Rc<Cell<Bounds<Pixels>>>)>, on: bool, cx: &mut Context<Self>) {
-        self.extras.runes_shut = None;
         if on {
+            self.extras.runes_shut = None;
             if on_chip.is_some() { self.extras.runes_open = on_chip; cx.notify() }
             return;
         }
+        // The next chip was entered before this one was left.
+        if let Some((id, _)) = on_chip && self.extras.runes_open.as_ref().is_some_and(|(open, _)| *open != id) { return }
         self.extras.runes_shut = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(std::time::Duration::from_millis(150)).await;
             let _ = this.update(cx, |this, cx| { this.extras.runes_open = None; cx.notify() });

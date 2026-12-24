@@ -63,6 +63,8 @@ struct SideState {
     /// It failed because the trade site never answered.
     unanswered: bool,
     loading: bool,
+    /// Its own question's clock and Try again, once it is asked for alone.
+    slow: Option<(Slow, AskAgain)>,
 }
 
 /// The shown side, worked out once per change.
@@ -90,7 +92,7 @@ pub struct BulkTable {
     retry_at: Option<Instant>,
     /// The trade site never answered: the player says when to ask again.
     no_answer: bool,
-    /// What the trade site is taking its time over: the first search, or the shown side's own.
+    /// What the trade site is taking its time over: the first search. A side asked for later has its own.
     slow: Slow,
     again: AskAgain,
     shown: Shown,
@@ -144,7 +146,8 @@ impl BulkTable {
         self.asked = Side::first_search(self.about.name(), self.about.poe2());
         (self.searched, self.error, self.retry_at, self.picked) = (false, None, None, false);
         self.no_answer = false;
-        self.count_up(cx);
+        (self.slow, self.again) = (Slow::new(), AskAgain::default());
+        self.count_up(None, cx);
         self.sides.clear();
         self.typed.clear();
         self.boxes.clear();
@@ -171,18 +174,20 @@ impl BulkTable {
         self.work(cx);
     }
     /// A new question: a tick a second while it's unanswered, for the slow answer's clock.
-    fn count_up(&mut self, cx: &mut Context<Self>) {
-        (self.slow, self.again) = (Slow::new(), AskAgain::default());
-        let began = self.slow.began;
+    fn count_up(&self, side: Option<Side>, cx: &mut Context<Self>) {
+        let run = self.run;
         cx.spawn(async move |this, cx| loop {
             cx.background_executor().timer(Duration::from_secs(1)).await;
-            let more = this.update(cx, |this, cx| { let more = this.slow.began == began && this.loading(); if more { cx.notify() } more });
+            let more = this.update(cx, |this, cx| { let more = this.run == run && match side { Some(s) => this.sides.get(&s).is_some_and(|s| s.loading), None => this.loading() }; if more { cx.notify() } more });
             if !more.unwrap_or(false) { break }
         }).detach();
     }
+    /// The shown side's question.
+    fn asking(&self) -> (&Slow, &AskAgain) { self.sides.get(&self.side).and_then(|s| s.slow.as_ref()).map_or((&self.slow, &self.again), |(s, a)| (s, a)) }
     /// Asks the same once more; the first request stays open.
     fn ask_again(&mut self, cx: &mut Context<Self>) {
-        self.slow.pressed(self.again.press());
+        let (slow, again) = self.sides.get_mut(&self.side).and_then(|s| s.slow.as_mut()).map_or((&mut self.slow, &self.again), |(s, a)| (s, a));
+        slow.pressed(again.press());
         cx.notify();
     }
     fn fail(&mut self, error: String, cx: &mut Context<Self>) {
@@ -203,9 +208,10 @@ impl BulkTable {
     fn load(&mut self, side: Side, cx: &mut Context<Self>) {
         let state = self.sides.entry(side).or_default();
         if state.loading || state.found.is_some() { return }
-        (state.loading, state.failed) = (true, false);
-        self.count_up(cx);
-        let (run, job) = (self.run, self.about.market.client.bulk_asked(self.query(&[side]), self.again.clone()));
+        let again = AskAgain::default();
+        (state.loading, state.failed, state.slow) = (true, false, Some((Slow::new(), again.clone())));
+        self.count_up(Some(side), cx);
+        let (run, job) = (self.run, self.about.market.client.bulk_asked(self.query(&[side]), again));
         cx.spawn(async move |this, cx| {
             let answer = job.await;
             let _ = this.update(cx, |this, cx| {
@@ -221,7 +227,7 @@ impl BulkTable {
                     // Its count was a guess: it is all that search found less this side.
                     rest.total = (rest.query_total - found.total).max(0.);
                 }
-                this.sides.insert(side, SideState { failed: found.is_none(), unanswered, found, loading: false });
+                this.sides.insert(side, SideState { failed: found.is_none(), unanswered, found, loading: false, slow: None });
                 this.lead();
                 this.work(cx);
             });
@@ -488,7 +494,7 @@ impl Render for BulkTable {
                 let link = self.trade_link();
                 silent_strip(false, cx.listener(|this, _, _, cx| this.search(cx)), Self::small("bulk-browser").child("Browser").on_click(cx.listener(move |_, _, _, cx| cx.emit(BulkEvent::Browse(link.clone())))))
             }))
-            .children(loading.then(|| self.slow.strip(self.again.stage(), cx.listener(|this, _, _, cx| this.ask_again(cx)))).flatten())
+            .children(loading.then(|| self.asking()).and_then(|(slow, again)| slow.strip(again.stage(), cx.listener(|this, _, _, cx| this.ask_again(cx)))))
             .children(thin.map(|t| div().px(px(8.)).mb(px(4.)).num(MD).text_color(DIM).child(t)))
             .child(self.head()).children(rows)
     }

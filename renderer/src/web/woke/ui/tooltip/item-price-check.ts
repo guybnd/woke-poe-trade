@@ -57,20 +57,21 @@ export function elementPoint (e: MouseEvent): ScreenPoint {
 }
 
 // Hands the price check its input, as a game copy would.
-export function dispatchPriceCheck (input: PriceCheckInput, position: ScreenPoint) {
+// `listing`: the listing of yours it is for (the native price check's bar).
+export function dispatchPriceCheck (input: PriceCheckInput, position: ScreenPoint, listing?: string) {
   Host.selfDispatch({
     name: 'MAIN->CLIENT::item-text',
-    payload: { clipboard: input.clipboard, item: input.item, position, focusOverlay: true, target: 'price-check', live: true }
+    payload: { clipboard: input.clipboard, item: input.item, position, focusOverlay: true, target: 'price-check', live: true, listing }
   })
 }
 
 // The one way to price check an item from a list, a menu or a build: by name
 // (a unique gets its mods), or by its game text (`ref.text`). False when the
 // item can't be price checked.
-export async function openPriceCheck (ref: ItemMenuRef, at: ScreenPoint, info?: BaseType): Promise<boolean> {
+export async function openPriceCheck (ref: ItemMenuRef, at: ScreenPoint, info?: BaseType, listing?: string): Promise<boolean> {
   hideTip()
   const input = await priceCheckRequest(ref, info)
   if (!input) return false
-  dispatchPriceCheck(input, at)
+  dispatchPriceCheck(input, at, listing)
   return true
 }

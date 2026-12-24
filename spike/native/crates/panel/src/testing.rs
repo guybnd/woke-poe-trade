@@ -366,6 +366,72 @@ mod troubles {
     #[gpui::test]
     fn a_refused_search_says_the_sites_words_poe2(cx: &mut TestAppContext) { a_refused_search_says_the_sites_words(Game::Poe2, "RareItem", cx) }
 
+    /// The next item in the window, or another window: pages still waiting their turn aren't sent.
+    fn an_item_gone_asks_no_more_pages(game: Game, name: &str, cx: &mut TestAppContext) {
+        let (tell, wait) = std::sync::mpsc::channel::<()>();
+        let wait = std::sync::Mutex::new(wait);
+        // Nine of ten are one seller's: it loads on until enough sellers are in.
+        let (site, pages) = sells(move |n| { if n == 0 { let _ = wait.lock().unwrap().recv(); } None });
+        let mut o = open(game, &item(game, name), site, |p, _| p, cx);
+        o.step("search");
+        o.until("the first page asked for", |_, _| pages.load(Ordering::Relaxed) >= 1);
+        o.panel.update(o.cx, |p, _| p.listings = None);
+        let before = pages.load(Ordering::Relaxed);
+        tell.send(()).unwrap();
+        std::thread::sleep(Duration::from_millis(150));
+        o.cx.run_until_parked();
+        assert!(before <= 2 && pages.load(Ordering::Relaxed) == before, "{before} then {}", pages.load(Ordering::Relaxed));
+    }
+    #[gpui::test]
+    fn an_item_gone_asks_no_more_pages_poe1(cx: &mut TestAppContext) { an_item_gone_asks_no_more_pages(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn an_item_gone_asks_no_more_pages_poe2(cx: &mut TestAppContext) { an_item_gone_asks_no_more_pages(Game::Poe2, "RareItem", cx) }
+
+    /// The arrow: the same ids, but their prices are asked for again, and Bulk starts off.
+    fn searching_anew_reads_the_pages_anew(game: Game, name: &str, cx: &mut TestAppContext) {
+        let (site, pages) = sells(|_| None);
+        let mut o = searched(game, name, site, cx);
+        std::thread::sleep(Duration::from_millis(100));
+        o.panel.update(o.cx, |p, cx| p.toggle_bulk(cx));
+        o.until("the pages for Bulk", |p, _| p.settled() && p.loaded() == 60);
+        let before = pages.load(Ordering::Relaxed);
+        std::thread::sleep(Duration::from_millis(100));
+        o.panel.update(o.cx, |p, cx| p.refresh(cx));
+        o.until("the new listings", |p, _| p.settled() && p.loaded() == 20);
+        assert_eq!(pages.load(Ordering::Relaxed) - before, 2);
+        assert!(!o.panel.read_with(o.cx, |p, _| p.is_bulk()));
+    }
+    #[gpui::test]
+    fn searching_anew_reads_the_pages_anew_poe1(cx: &mut TestAppContext) { searching_anew_reads_the_pages_anew(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn searching_anew_reads_the_pages_anew_poe2(cx: &mut TestAppContext) { searching_anew_reads_the_pages_anew(Game::Poe2, "RareItem", cx) }
+
+    /// A changed search has to wait: the older listings stay as they were looked at, and no more of them are asked for.
+    fn a_search_that_waits_loads_nothing_older(game: Game, name: &str, cx: &mut TestAppContext) {
+        let (plain, pages) = sells(|_| None);
+        let searches = Arc::new(AtomicUsize::new(0));
+        let count = searches.clone();
+        let site: Trade = Arc::new(move |req| {
+            if req.path.contains("/search/") && count.fetch_add(1, Ordering::Relaxed) == 1 {
+                return Ok(Response { status: 429, headers: Headers::new([("Retry-After", "60")]), body: vec![] });
+            }
+            plain(req)
+        });
+        let mut o = searched(game, name, site, cx);
+        o.panel.update(o.cx, |p, cx| {
+            p.preset_mut().filters.trade.offline ^= true;
+            p.search(true, false, cx);
+        });
+        o.until("the wait", |p, _| p.settled() && p.listings.as_ref().is_some_and(|l| l.is_put_back()));
+        std::thread::sleep(Duration::from_millis(150));
+        o.cx.run_until_parked();
+        assert_eq!((pages.load(Ordering::Relaxed), o.panel.read_with(o.cx, |p, _| (p.loaded(), p.is_bulk()))), (2, (20, false)));
+    }
+    #[gpui::test]
+    fn a_search_that_waits_loads_nothing_older_poe1(cx: &mut TestAppContext) { a_search_that_waits_loads_nothing_older(Game::Poe1, "rare-ring", cx) }
+    #[gpui::test]
+    fn a_search_that_waits_loads_nothing_older_poe2(cx: &mut TestAppContext) { a_search_that_waits_loads_nothing_older(Game::Poe2, "RareItem", cx) }
+
     /// The site's own rule is full: searching anew would take the listings away for a wait.
     #[gpui::test]
     fn searching_anew_leaves_the_listings_while_the_site_says_wait(cx: &mut TestAppContext) {
@@ -486,7 +552,36 @@ mod kept {
         o.step("listed-match");
         o.until("that it failed", |p, _| p.listed_failed());
         assert!(files.lock().unwrap()[&format!("{dir}/Standard-cheapest")]["targets"]["b"].is_null());
+        // A minute later it can be written, though the window has another item by then.
+        files.lock().unwrap().remove("locked");
+        o.panel.update(o.cx, |p, _| p.forget_listed());
+        o.cx.executor().advance_clock(Duration::from_secs(61));
+        o.until("it saved after all", |_, _| files.lock().unwrap()[&format!("{dir}/Standard-cheapest")]["targets"]["b"]["amount"] == json!(20.0));
     }
+    /// Net worth's Reprice: the bar is of that very listing, and the check ranks it. By name there is no text to match.
+    fn reprice_is_of_that_listing(game: Game, name: &str, cx: &mut TestAppContext) {
+        let poe2 = game == Game::Poe2;
+        let (coin, dir) = if poe2 { ("exalted", "net-worth-poe2") } else { ("chaos", "net-worth") };
+        let files: Files = Arc::default();
+        let unique = |id: &str, amount: f64| { let mut l = mine(id, name, name, amount, coin); l["frameType"] = json!(3); l };
+        files.lock().unwrap().insert(format!("{dir}/Standard-pending"), json!({ "league": "Standard", "readAt": 5000, "listings": [unique("a", 90.), unique("b", 95.)], "firstSeen": { "a": 1000, "b": 1000 } }));
+        let docs = shelf(&files, json!([]), json!({ "off": true }));
+        let mut o = open_made(game, |data| {
+            let info = data.items_by_ref(woke_core::data::Namespace::Unique, name).and_then(|l| l.first().cloned()).unwrap();
+            crate::by_name::made(data, &info).unwrap()
+        }, sells(coin), move |p, _| { let mut p = p.with_docs(docs, true); p.set_reprice(Some("b".into())); p }, cx);
+        o.until("the listing", |p, _| p.listed_copies() == 1);
+        o.step("search");
+        o.until("its rank", |p, _| files.lock().unwrap().contains_key(&format!("{dir}/Standard-cheapest")) && !p.listed_saving());
+        let doc = files.lock().unwrap()[&format!("{dir}/Standard-cheapest")].clone();
+        assert_eq!((&doc["checks"]["b"]["cheaper"], doc["checks"]["a"].is_null()), (&json!(10), true));
+        // Only one with rolls is rough, checked by its name.
+        assert_eq!(doc["checks"]["b"]["rough"], if poe2 { Value::Null } else { json!(true) });
+    }
+    #[gpui::test]
+    fn reprice_is_of_that_listing_poe1(cx: &mut TestAppContext) { reprice_is_of_that_listing(Game::Poe1, "Watcher's Eye", cx) }
+    #[gpui::test]
+    fn reprice_is_of_that_listing_poe2(cx: &mut TestAppContext) { reprice_is_of_that_listing(Game::Poe2, "Mageblood", cx) }
     #[gpui::test]
     fn a_price_is_set_on_your_listing_poe1(cx: &mut TestAppContext) { a_price_is_set_on_your_listing(Game::Poe1, "rare-ring", cx) }
     #[gpui::test]
@@ -713,12 +808,14 @@ mod header {
             p.unid_clicked(cx);
         });
         assert!(o.panel.read_with(o.cx, |p, _| p.item().is_unidentified));
+        o.panel.update(o.cx, |p, _| p.preset_mut().filters.trade.currency = Some("chaos".into()));
         chip(&mut o, true);
         o.until("the copy with its mods", |p, _| p.item().unid_unticked);
         o.panel.read_with(o.cx, |p, _| {
             assert!(!p.item().is_unidentified && !p.stats().is_empty());
             assert!(p.preset().filters.unidentified.unwrap().disabled, "the chip stays, off");
             assert!(p.web.signs_in && p.market.is_some());
+            assert_eq!(p.currency().as_deref(), Some("chaos"), "the currency picked stays");
         });
         chip(&mut o, false);
         o.until("as it drops", |p, _| p.item().is_unidentified);

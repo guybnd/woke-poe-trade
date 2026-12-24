@@ -207,7 +207,7 @@ impl Panel {
         if !added.is_empty() { f.added_mods = added }
         if !groups.is_empty() { f.added_groups = groups }
         self.ceilings = self.start_ceilings();
-        self.by_value = None;
+        (self.by_value, self.legacies_open) = (None, false);
         self.changed(cx);
     }
 

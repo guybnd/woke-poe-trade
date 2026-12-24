@@ -3,12 +3,11 @@
 use super::Panel;
 use super::item_tip::ladder_tip;
 use super::item_tip::text::{FOOT_FACE, Face, LINE_FACE};
-use gpui::{AnyView, App, Div, Rgba, SharedString, Stateful, Window, prelude::*};
+use gpui::{AnyView, App, Div, Rgba, Stateful, Window, prelude::*};
 use std::time::Duration;
 use woke_price::StatFilter;
 use woke_price::actions::tiers::{TierTable, may_have_tiers};
 use woke_ui::theme::*;
-use woke_ui::widgets::tip;
 
 fn draw(t: &TierTable, poe2: bool, window: &mut Window, cx: &mut App) -> AnyView {
     let rows: Vec<([String; 3], Rgba)> = t.steps.iter().map(|s| {
@@ -26,15 +25,14 @@ impl Panel {
     fn has_tiers(&self, f: &StatFilter) -> bool {
         may_have_tiers(f) && self.kit.tiers.get().is_some_and(|t| t.may_have(&self.item, f))
     }
-    /// `after`: how long the mouse rests on it first, in ms.
-    /// `or`: what it says when the tables turn out not to have it.
-    pub(crate) fn tiers_on_hover(&self, d: Stateful<Div>, f: &StatFilter, after: u64, or: Option<SharedString>) -> Stateful<Div> {
-        if !self.has_tiers(f) { return match or { Some(t) => d.tooltip(tip(t)), None => d } }
+    /// Opens at once.
+    pub(crate) fn tiers_on_hover(&self, d: Stateful<Div>, f: &StatFilter) -> Stateful<Div> {
+        if !self.has_tiers(f) { return d }
         let (kit, item, row) = (self.kit.clone(), self.item.clone(), std::rc::Rc::new(f.clone()));
-        d.tooltip_show_delay(Duration::from_millis(after)).tooltip(move |window, cx| {
+        d.tooltip_show_delay(Duration::ZERO).tooltip(move |window, cx| {
             match kit.tiers.get().and_then(|t| t.table(&kit.tables, &item, &row)) {
                 Some(t) => draw(&t, kit.data.is_poe2(), window, cx),
-                None => match &or { Some(t) => tip(t.clone())(window, cx), None => cx.new(|_| gpui::EmptyView).into() },
+                None => cx.new(|_| gpui::EmptyView).into(),
             }
         })
     }

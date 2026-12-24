@@ -110,7 +110,7 @@ pub enum Said {
     /// An item to price in the native price check, at a place in real pixels
     /// from the page's corner. `item`: the page's own reading of it, for one
     /// that has no game text of its own.
-    PriceCheck { clipboard: String, item: Value, at: [f64; 2], live: bool },
+    PriceCheck { clipboard: String, item: Value, at: [f64; 2], live: bool, /** The listing of yours it's for. */ listing: Option<String> },
     /// Types this in the stash's search box, with the game in front.
     StashSearch(String),
     /// Sends this in chat: at once, or after a pause in typing. Say
@@ -284,7 +284,7 @@ impl Pages {
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative(kind.into()) }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);
-            return Said::PriceCheck { clipboard: p["clipboard"].as_str().unwrap_or("").into(), item: p["item"].clone(), at: [at("x"), at("y")], live: p["live"] == true };
+            return Said::PriceCheck { clipboard: p["clipboard"].as_str().unwrap_or("").into(), item: p["item"].clone(), at: [at("x"), at("y")], live: p["live"] == true, listing: p["listing"].as_str().map(Into::into) };
         }
         let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
         if v.get("shown").is_none() { return Said::Nothing }

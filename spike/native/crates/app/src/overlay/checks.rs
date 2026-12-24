@@ -32,7 +32,12 @@ impl Links {
 impl Overlay {
     pub(super) fn links(&self, cx: &mut Context<Self>) -> Links {
         let host = self.host.clone();
-        let shelf: Shelf = Arc::new(move |op, args| match woke_pages::doc_answer(&paths::kept(), op, &args) { Some(a) => a.ok(), None => ask(&host, op, &args) });
+        let shelf: Shelf = Arc::new(move |op, args| {
+            let Some(answer) = woke_pages::doc_answer(&paths::kept(), op, &args) else { return ask(&host, op, &args) };
+            // A page keeps its files in memory: it reads this one again.
+            if op == "doc-put" && answer.is_ok() { host.doc_changed(&args["collection"], &args["key"]) }
+            answer.ok()
+        });
         let s = self.settings.borrow();
         let (settings, this) = (self.settings.clone(), cx.weak_entity());
         let searches: Searches = Rc::new(move |edit, cx| {

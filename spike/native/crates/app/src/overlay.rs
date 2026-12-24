@@ -116,6 +116,9 @@ const SIDE_PANEL: f32 = 986. / 1600.;
 const CIRCLE: f32 = 80.;
 
 
+/// How long Reprice's check may take to open.
+const REPRICE: Duration = Duration::from_secs(10);
+
 /// One game's items and mods, read once. `root`: the "public" folder they are from.
 pub struct Books { pub kit: Arc<Kit>, pub root: std::path::PathBuf, /** Newer than the app's own. */ pub set: Option<woke_live::Set> }
 impl Books {
@@ -263,6 +266,8 @@ pub struct Overlay {
     areas: Vec<(String, u32)>,
     rule: Option<Entity<ItemCard>>,
     pub(crate) judged: Option<crate::verdict::Judge>,
+    /// The listing Net worth's Reprice asked a check for, and when.
+    reprice: Option<(String, Instant)>,
     /// New prices on their way to the filter.
     pricing: Option<Task<()>>,
     notices: notices::Notices,
@@ -451,7 +456,8 @@ impl Overlay {
             Said::OpenOverlay => platform::send(Cmd::OpenOverlay),
             Said::OpenNative(kind) if kind == "woke-loot-filter" => self.open_loot_at(None, window, cx),
             Said::OpenNative(kind) => self.other(kind, window, cx),
-            Said::PriceCheck { clipboard, item, at, .. } => {
+            Said::PriceCheck { clipboard, item, at, listing, .. } => {
+                self.reprice = listing.clone().map(|id| (id, Instant::now()));
                 let at = (self.rect.x + at[0] as i32, self.rect.y + at[1] as i32);
                 if !clipboard.is_empty() { return self.check(clipboard, at, true, Instant::now(), window, cx) }
                 // One with no text of its own, known by its name.
@@ -1039,6 +1045,12 @@ impl Overlay {
         if let Some(Open { shown: Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }, .. }) = &self.open { crate::faults::note(&format!("shown {:.0} ms after the key", ms(built))) }
     }
 
+    /// The loot filter's word on a window that shows: on a new check, and again on one that comes
+    /// back, as another item may have been checked between.
+    fn judge_checked(&mut self, checked: &Checked, window: &mut Window, cx: &mut Context<Self>) {
+        if let View::Check(p) = &checked.view { let item = p.read(cx).item().clone(); self.judge(item, Some(p), checked.side.as_ref(), window, cx) }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn open_window(&mut self, mut made: Result<Check, String>, at: (i32, i32), focus: bool, live: bool, pressed: Instant, copied: Duration, window: &mut Window, cx: &mut Context<Self>) {
         // The same item again while its check is up.
@@ -1054,7 +1066,10 @@ impl Overlay {
         // On the item's side of the screen, beside the game's own panel.
         let right = at.0 > self.rect.x + self.rect.w / 2;
         let Some(checked) = self.make(made, Some(live), focus, right, at, cx) else { return };
-        if let View::Check(p) = &checked.view { let item = p.read(cx).item().clone(); self.judge(item, Some(p), checked.side.as_ref(), window, cx) }
+        // A Listed row's Reprice: this check is of that very listing.
+        let reprice = self.reprice.take().filter(|(_, at)| at.elapsed() < REPRICE).map(|(id, _)| id);
+        if let View::Check(p) = &checked.view { p.update(cx, |p, _| p.set_reprice(reprice)) }
+        self.judge_checked(&checked, window, cx);
         if let View::Check(p) = &checked.view && self.count_check() { p.update(cx, |p, _| p.start_tour()) }
         let events = self.hear(&checked, window, cx);
         self.last = Some(checked.clone());
@@ -1165,6 +1180,7 @@ impl Overlay {
             Some(Shown::Rule { .. } | Shown::Note(_) | Shown::Ready) => {}
             None => {
                 let Some(checked) = self.last.clone() else { return };
+                self.judge_checked(&checked, window, cx);
                 let events = self.hear(&checked, window, cx);
                 self.show(Shown::Window(checked), events, Instant::now(), Duration::ZERO, window);
                 self.stand(cx);
@@ -1200,6 +1216,7 @@ impl Overlay {
         if self.open.is_some() { return }
         let Some(checked) = self.last.clone() else { return };
         window.focus(&self.keys, cx);
+        self.judge_checked(&checked, window, cx);
         let events = self.hear(&checked, window, cx);
         self.show(Shown::Window(checked), events, Instant::now(), Duration::ZERO, window);
         self.stand(cx);
@@ -1561,6 +1578,7 @@ pub fn run(args: &[String]) {
                 areas: vec![],
                 rule: None,
                 judged: None,
+                reprice: None,
                 pricing: None,
                 newer: None,
                 notices: Default::default(),
