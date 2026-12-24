@@ -1,5 +1,6 @@
 //! What an item's own kind adds to a check, in the window and on the instant card:
 //! a card's full set and drops, a Stacked Deck's worth, and "Imbue it?".
+use super::{STACKED_DECKS, tool_on};
 use super::chips::{alpha, card, coined_or_none, pill_at, signed, tone};
 use super::files::{CARDS, DROPS, IMBUED, SOUL_CORES};
 use super::ninja::{About, price_text};
@@ -105,7 +106,7 @@ impl Special {
     // ---- Stacked Deck ----
 
     pub fn deck_chip(&self, zoom: f32) -> Option<Stateful<Div>> {
-        let (call, label, title) = self.deck.as_ref()?;
+        let (call, label, title) = self.deck.as_ref().filter(|_| tool_on(STACKED_DECKS))?;
         Some(pill_at("deck", zoom).map(|d| match call { DeckCall::Open => d.text_color(UP).bg(alpha(0.12, UP)), DeckCall::Luck => d.text_color(WARN), DeckCall::Sell => d.text_color(DIM) })
             .child(icon('\u{f5fd}', px(11. * zoom))).child(label.clone()).tooltip(tip(title.clone())))
     }

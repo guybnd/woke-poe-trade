@@ -457,6 +457,25 @@ mod troubles {
     }
 
     #[gpui::test]
+    fn a_whisper_that_never_went_out_isnt_said_to_have(cx: &mut TestAppContext) {
+        for game in [Game::Poe1, Game::Poe2] {
+            let site: Trade = std::sync::Arc::new(|_| super::json(200, serde_json::json!({ "id": "Q", "total": 1, "result": { "a": { "id": "a", "item": null, "listing": {
+                "indexed": "2026-12-24T01:00:00Z", "account": { "name": "seller#1234", "lastCharacterName": "Seller", "online": {} }, "whisper": "@Seller I'd like your {0} for my {1}.",
+                "offers": [{ "exchange": { "currency": "divine", "amount": 1, "whisper": "{0} Divine Orb" }, "item": { "currency": "annul", "amount": 9, "stock": 90, "id": "a", "whisper": "{0} Orb of Annulment" } }] } } } })));
+            let mut o = open(game, "Item Class: Stackable Currency\nRarity: Currency\nOrb of Annulment\n--------\nStack Size: 1/20\n", site, |p, _| p, cx);
+            o.step("search");
+            o.until("offers", |p, cx| p.bulk_table().is_some_and(|b| b.read(cx).has_offers()));
+            let bulk = o.panel.read_with(o.cx, |p, _| p.bulk_table()).unwrap();
+            bulk.update(o.cx, |b, cx| b.whisper(0, cx));
+            let text = bulk.read_with(o.cx, |b, _| { assert!(b.said().0.unwrap().starts_with("Whispered ")); b.said().1.to_string() });
+            o.panel.update(o.cx, |p, cx| p.line_lost("/hideout", cx));
+            assert!(bulk.read_with(o.cx, |b, _| b.said().0.is_some()), "another line");
+            o.panel.update(o.cx, |p, cx| p.line_lost(&text, cx));
+            assert_eq!(bulk.read_with(o.cx, |b, _| b.said().0.map(str::to_owned)), None);
+        }
+    }
+
+    #[gpui::test]
     fn pointing_at_who_opens_the_exchanges_own_menu(cx: &mut TestAppContext) {
         for (game, name) in [(Game::Poe1, "currency-divine"), (Game::Poe2, "RareItem")] {
             let o = open(game, &item(game, name), empty(), |p, _| p, cx);
@@ -1341,39 +1360,6 @@ mod shown {
         assert_eq!(view.read_with(cx, |g, _| g.levels().unwrap().0), most);
     }
 
-    /// What a tool asks a check of searches as today's does: a base and currency at once, a map only by its button, nothing where auto search is off.
-    fn clicked_names_search(game: Game, all: [(&str, bool, bool); 4], cx: &mut TestAppContext) {
-        let data = GameData::load(&public(), game).unwrap();
-        super::super::item_tip::set_data_root(public());
-        let made = |name: &str| {
-            let info = [woke_core::Namespace::Unique, woke_core::Namespace::Item].into_iter().find_map(|ns| data.items_by_ref(ns, name)?.first().cloned()).unwrap();
-            let item = super::super::by_name::made(&data, &info).unwrap_or_else(|| woke_core::ParsedItem { category: info.craftable.as_ref().map(|c| c.category.clone()), rarity: Some(woke_core::parser::item::ItemRarity::Normal), ..woke_core::ParsedItem::from_info(info) });
-            woke_net::related::made::from_page(&data, &item.raw_text, &serde_json::to_value(&item).unwrap()).unwrap()
-        };
-        let shop = item(game, if game == Game::Poe2 { "RareItem" } else { "rare-ring" });
-        let o = open(game, &shop, empty(), |p, _| p, cx);
-        for (name, clicked, checked) in all {
-            let item = Arc::new(made(name));
-            o.panel.update(o.cx, |p, _| {
-                p.presets = create_presets(&p.data, &p.kit.tables, &item, &p.kit.player().options("L", None)).unwrap();
-                p.item = item;
-                p.clicked = true;
-                assert_eq!(p.searches_itself(), clicked, "{name}, clicked");
-                p.clicked = false;
-                assert_eq!(p.searches_itself(), checked, "{name}, checked");
-                let was = p.kit.player();
-                p.clicked = true;
-                p.kit.set_player(woke_choices::Choices { auto_search_locked: false, ..was.clone() });
-                assert!(!p.searches_itself(), "{name}, auto search off");
-                p.kit.set_player(was);
-            });
-        }
-    }
-    #[gpui::test]
-    fn clicked_names_search_poe1(cx: &mut TestAppContext) { clicked_names_search(Game::Poe1, [("Leather Belt", true, false), ("Headhunter", true, true), ("Divine Orb", true, true), ("Map", false, false)], cx) }
-    #[gpui::test]
-    fn clicked_names_search_poe2(cx: &mut TestAppContext) { clicked_names_search(Game::Poe2, [("Heavy Belt", true, false), ("Headhunter", true, true), ("Exalted Orb", true, true), ("Iron Rune", true, true)], cx) }
-
     /// A part below the window's edge is scrolled to, flashed, and left alone after.
     fn show_me(game: Game, name: &str, cx: &mut TestAppContext) {
         let o = open(game, &item(game, name), empty(), |p, _| p, cx);
@@ -1449,4 +1435,87 @@ mod names {
             assert!(p.menu.is_some() && p.item_menu.is_none());
         });
     }
+}
+
+/// A tool's list, a menu or a paste asks for a check: what today's page sends for one, and what is searched.
+mod asked_for {
+    use super::*;
+    use crate::by_name::asked;
+    use serde_json::{Value, json};
+    use woke_core::parser::meta::ItemCategory;
+
+    /// `[name, kind, a unique's base]` as the page has it.
+    fn named(name: &str, kind: &str, base: Option<&str>) -> Value {
+        json!({ "rawText": "VIRTUAL_ITEM", "info": { "refName": name, "namespace": kind, "unique": base.map(|b| json!({ "base": b })) } })
+    }
+    fn by_name(game: Game, unique: (&str, &str), base: (&str, ItemCategory), gem: &str) {
+        crate::item_tip::set_data_root(public());
+        let data = GameData::load(&public(), game).unwrap();
+        let made = |v: Value| asked(&data, "VIRTUAL_ITEM", &v);
+        let u = made(named(unique.0, "UNIQUE", Some(unique.1))).unwrap();
+        assert_eq!((u.info.ref_name.as_str(), u.info.unique.as_ref().unwrap().base.as_str()), unique);
+        let b = made(named(base.0, "ITEM", None)).unwrap();
+        assert_eq!((b.info.ref_name.as_str(), b.category.as_ref(), b.item_level), (base.0, Some(&base.1), Some(86.)));
+        assert_eq!(made(named(gem, "GEM", None)).unwrap().gem_level, Some(1.));
+        assert!(made(named("No Such Thing", "ITEM", None)).is_err());
+        // One with its mods comes with a text, each roll at its lowest.
+        let text = u.raw_text.clone();
+        let mut v = named(unique.0, "UNIQUE", Some(unique.1));
+        v["rollsFromData"] = json!(true);
+        let again = asked(&data, &text, &v).unwrap();
+        assert!(u.rolls_from_data && again.rolls_from_data && !u.new_mods.is_empty());
+        assert_eq!((again.new_mods.len(), again.is_corrupted), (u.new_mods.len(), false));
+        // A copy, or what stands for one.
+        let own = item(game, if game == Game::Poe2 { "RareItem" } else { "rare-ring" });
+        assert_eq!(asked(&data, &own, &Value::Null).unwrap().raw_text, parse(&data, &own).unwrap().raw_text);
+    }
+    /// The page's item comes over as JSON of the same shape as ours, with what it knows of the copy.
+    #[test]
+    fn a_pages_item_is_the_same_one() {
+        crate::item_tip::set_data_root(public());
+        for (game, all) in [
+            (Game::Poe1, &["Headhunter", "Watcher's Eye", "Leather Belt", "Expedition Logbook", "Chronicle of Atzoatl", "Divine Orb", "The Doctor", "Enlighten Support", "Vaal Grace", "Craicic Croaker", "Incandescent Invitation"][..]),
+            (Game::Poe2, &["Headhunter", "Heavy Belt", "Exalted Orb", "Iron Rune", "Fireball"][..]),
+        ] {
+            let data = GameData::load(&public(), game).unwrap();
+            use woke_core::Namespace::*;
+            for name in all {
+                let info = [Unique, Gem, DivinationCard, Item, CapturedBeast].into_iter().find_map(|ns| data.items_by_ref(ns, name)?.first().cloned()).unwrap_or_else(|| panic!("{name}"));
+                let ours = if info.namespace == Item { woke_net::related::made::make(&data, &info, true, None) } else { crate::by_name::made(&data, &info) }.unwrap_or_else(|| panic!("{name}"));
+                let sent = serde_json::to_value(&ours).unwrap();
+                let got = asked(&data, &ours.raw_text, &sent).unwrap_or_else(|e| panic!("{name}: {e}"));
+                assert_eq!(serde_json::to_value(&got).unwrap(), sent, "{name}");
+            }
+        }
+        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        // Each base of a unique on several is its own item, and one asked for as it drops has no mods.
+        for i in data.items_by_ref(woke_core::Namespace::Unique, "Grand Spectrum").unwrap() {
+            let mut v = named("Grand Spectrum", "UNIQUE", i.unique.as_ref().map(|u| u.base.as_str()));
+            v["isUnidentified"] = json!(true);
+            let got = asked(&data, "VIRTUAL_ITEM", &v).unwrap();
+            assert_eq!((got.info.unique.as_ref().map(|u| &u.base), got.is_unidentified, got.new_mods.len()), (i.unique.as_ref().map(|u| &u.base), true, 0));
+        }
+        let mut v = named("Chronicle of Atzoatl", "ITEM", None);
+        v["areaLevel"] = json!(83);
+        assert_eq!(asked(&data, "VIRTUAL_ITEM", &v).unwrap().area_level, Some(83.));
+    }
+    #[test]
+    fn by_name_poe1() { by_name(Game::Poe1, ("Headhunter", "Leather Belt"), ("Vaal Regalia", ItemCategory::BodyArmour), "Arc") }
+    #[test]
+    fn by_name_poe2() { by_name(Game::Poe2, ("Headhunter", "Heavy Belt"), ("Sapphire Ring", ItemCategory::Ring), "Arc") }
+
+    /// From a tool a base is searched at once, and poe.ninja's price doesn't stand in for listings.
+    fn searches(game: Game, base: &str, coin: &str, cx: &mut TestAppContext) {
+        for (name, wanted) in [(base, false), (base, true), (coin, false), (coin, true)] {
+            let v = named(name, "ITEM", None);
+            let text = format!("Item Class: Stackable Currency\nRarity: Currency\n{name}\n--------\nStack Size: 1/1\n");
+            let o = open_made(game, move |data| if name == base { asked(data, "VIRTUAL_ITEM", &v) } else { asked(data, &text, &Value::Null) }.unwrap(), empty(), |p, _| p, cx);
+            let itself = o.panel.read_with(o.cx, |p, _| { p.kit.set_player(woke_choices::Choices::read(&json!({}), game == Game::Poe2)); p.searches_itself(wanted) });
+            assert_eq!(itself, wanted, "{name}, {wanted}");
+        }
+    }
+    #[gpui::test]
+    fn searches_poe1(cx: &mut TestAppContext) { searches(Game::Poe1, "Vaal Regalia", "Divine Orb", cx) }
+    #[gpui::test]
+    fn searches_poe2(cx: &mut TestAppContext) { searches(Game::Poe2, "Sapphire Ring", "Divine Orb", cx) }
 }

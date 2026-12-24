@@ -166,13 +166,14 @@ impl Panel {
     }
 
     /// A new check: searches by itself, or shows poe.ninja's price and waits for a click.
-    pub fn begin(&mut self, cx: &mut Context<Self>) {
+    pub fn begin(&mut self, cx: &mut Context<Self>) { self.begin_for(false, cx) }
+    /// `wanted`: asked for inside the overlay (a tool's list, a paste), where listings are wanted.
+    pub fn begin_for(&mut self, wanted: bool, cx: &mut Context<Self>) {
         // `WOKE_NO_SEARCH`: a measurement asks the trade site nothing.
-        if self.searches_itself() && std::env::var_os("WOKE_NO_SEARCH").is_none() {
+        if self.searches_itself(wanted) && std::env::var_os("WOKE_NO_SEARCH").is_none() {
             // Prices on their way might make the search unneeded.
-            let bulk = self.presets.active == "filters.preset_bulk";
             let loading = self.market.as_ref().is_some_and(|m| m.prices.is_loading() && m.prices.book().is_empty());
-            if loading && hold_search(self.kit.player().ninja_first, false, bulk, is_priced_as_is(&self.item, self.data.is_poe2()), Some(1.)) && let Some(p) = &mut self.parts {
+            if loading && hold_search(self.kit.player().ninja_first, wanted, self.by_exchange(), is_priced_as_is(&self.item, self.data.is_poe2()), Some(1.)) && let Some(p) = &mut self.parts {
                 p.waiting = true;
                 return;
             }
@@ -296,6 +297,10 @@ impl Panel {
     }
     #[cfg(test)]
     pub(crate) fn chart_view<'a>(&self, cx: &'a gpui::App) -> Option<&'a super::chart::Chart> { Some(self.parts.as_ref()?.mark.read(cx).chart().read(cx)) }
+    /// A chat line never went out, so nothing here says it did.
+    pub fn line_lost(&self, text: &str, cx: &mut Context<Self>) {
+        if let Some(bulk) = self.bulk_table() { bulk.update(cx, |b, cx| b.line_lost(text, cx)) }
+    }
     pub(crate) fn bulk_table(&self) -> Option<gpui::Entity<BulkTable>> { Some(self.parts.as_ref()?.bulk.as_ref()?.0.clone()) }
     pub(crate) fn bulk(&self) -> Option<AnyElement> {
         Some(self.parts.as_ref()?.bulk.as_ref()?.0.clone().into_any_element())

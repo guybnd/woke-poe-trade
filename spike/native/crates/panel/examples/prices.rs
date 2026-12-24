@@ -703,6 +703,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         ("frame-allowance", false, armour.clone(), Site::Half, "Covens", &["search", "allowance"]), ("frame-allowance-poe2", true, poe2_rare.clone(), Site::Locked, "Forbidden Rites", &["search", "allowance"]),
         ("frame-sync-half", true, poe2_rare.clone(), Site::Half, "Forbidden Rites", &["search", "allowance"]), ("frame-sync-locked", true, poe2_rare.clone(), Site::Locked, "Forbidden Rites", &["search"]),
         ("frame-offer", false, armour.clone(), Site::Listed, "Standard", &["offer"]), ("frame-stale", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["stale"]),
+        ("frame-update", false, armour.clone(), Site::Listed, "Covens", &["update"]), ("frame-update-poe2", true, poe2_rare.clone(), Site::Listed, "Forbidden Rites", &["update", "stale"]),
         ("frame-failed", false, armour.clone(), Site::Listed, "", &["failed"]), ("frame-loading", true, poe2_rare.clone(), Site::Listed, "", &["loading"]),
         ("frame-tour-mods", false, armour.clone(), Site::Listed, "Covens", &["search", "tour"]), ("frame-tour-listings", false, armour.clone(), Site::Listed, "Covens", &["search", "tour", "later:next"]),
         ("frame-tour-ninja", true, own("Orb of Annulment", "10/20"), Site::Offers, "Forbidden Rites", &["tour"]),

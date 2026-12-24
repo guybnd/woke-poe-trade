@@ -213,7 +213,7 @@ impl Strip {
                 else if skips.iter().any(|s| s.key == k) { State::Not } else { State::Any };
             let tag = if is_void { (!has_void).then_some(("not on this map", "This map doesn't send you to the Void; the search looks for maps without it until you change it")) }
                 else { (!on_map.contains(&k)).then_some(("other maps", "Not on this map: it still filters the listings")) };
-            Row { rating: rating_key(p, &text).map_or(Rating::Ok, |(_, r)| r), can_cycle: !is_void || void.is_some(), text, is_void, state, tag }
+            Row { rating: rating_key(p, &text).map_or(Rating::Ok, |(_, r)| r), can_cycle: if is_void { void.is_some() } else { set.on }, text, is_void, state, tag }
         }).collect();
         let n = |s: State| rows.iter().filter(|r| !r.is_void && r.state == s).count();
         let reward = preset.filters.map_completion_reward.as_ref().map(|r| Reward {

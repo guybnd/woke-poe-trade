@@ -1,9 +1,9 @@
 //! PoE 1's special items in the window: a Viscera's versions, an Inscribed
 //! Ultimatum's deal and a Chronicle of Atzoatl's rooms.
-use super::Panel;
-use super::by_name::room_tip;
 use super::item_menu::Named;
 use super::item_tip::inspect::with_menu;
+use super::{Panel, WICKERMAN, tool_on};
+use super::by_name::room_tip;
 use super::chips::coined;
 use super::files::VISCERA;
 use gpui::{AnyElement, Context, Div, SharedString, Stateful, Task, div, prelude::*, px};
@@ -129,7 +129,7 @@ impl Panel {
         true
     }
     pub(crate) fn viscera_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let v = self.extras.strips.viscera.as_ref()?;
+        let v = self.extras.strips.viscera.as_ref().filter(|_| tool_on(WICKERMAN))?;
         let tag = |t: &'static str| div().flex_none().ml_auto().text_size(XS).px(px(5.)).rounded(px(2.)).border_1().border_color(ACCENT).child(t);
         let tiers = v.all.tiers.iter().enumerate().map(|(i, t)| {
             let (on, can) = (Some(i) == v.shown, Self::can_price(v, i));

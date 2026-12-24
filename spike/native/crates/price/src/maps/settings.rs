@@ -177,6 +177,9 @@ impl Default for Poe2 {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct MapMods {
+    /// The Map mods tool is on. Off: no strips, and nothing to rate.
+    #[serde(skip)]
+    pub on: bool,
     /// Show the strips on the price check.
     pub strip_on_price_check: bool,
     pub active_profile: u32,
@@ -194,12 +197,17 @@ pub struct MapMods {
 impl Default for MapMods {
     fn default() -> MapMods {
         MapMods {
-            strip_on_price_check: true, active_profile: 1, profiles: vec![Profile::default()], weights: Weights::default(), goal: Goal::Any,
+            on: true, strip_on_price_check: true, active_profile: 1, profiles: vec![Profile::default()], weights: Weights::default(), goal: Goal::Any,
             farm_templates: vec![], farm_template: None, valdo_seen: vec![], poe2: Poe2::default(),
         }
     }
 }
 impl MapMods {
+    /// What the strips go by with the tool off.
+    pub fn off() -> MapMods {
+        let bare = Profile { ratings: Ratings::default(), ..Profile::default() };
+        MapMods { on: false, strip_on_price_check: false, profiles: vec![bare], ..MapMods::default() }
+    }
     /// A file as read: never without a profile.
     pub fn mended(mut self) -> MapMods {
         if self.profiles.is_empty() { self.profiles.push(Profile::default()) }

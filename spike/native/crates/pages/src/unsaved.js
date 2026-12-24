@@ -5,10 +5,15 @@ function unsavedKept ({ hear, tell }) {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const isObj = v => typeof v === 'object' && v !== null && !Array.isArray(v)
   const byId = l => Array.isArray(l) && l.every(v => isObj(v) && Number.isInteger(v.wmId))
+  const bare = w => Array.isArray(w.wmFlags) && w.wmFlags.includes('uninitialized')
   // As settings/src/merge.rs, the app's word first.
   const one = (b, app, page) => {
     if (same(page, b) || same(page, app)) return app
     if (same(app, b)) return page
+    // A tool one side has bare: the filled in one, whole (merge.rs says why).
+    if (isObj(app) && isObj(page) && Number.isInteger(app.wmId) && app.wmType === page.wmType && bare(app) !== bare(page) && !(b && bare(b))) {
+      return { ...(bare(app) ? page : app), wmWants: b ? one(b.wmWants, app.wmWants, page.wmWants) : app.wmWants }
+    }
     if (isObj(b) && isObj(app) && isObj(page)) {
       const out = {}
       for (const k of new Set([...Object.keys(app), ...Object.keys(page)])) {

@@ -1745,6 +1745,79 @@
    "group": "b"
   },
   {
+   "id": "tool-hotkeys/scan-key",
+   "row": "Tool hotkeys",
+   "who": "script",
+   "games": [
+    1
+   ],
+   "run": "rig",
+   "steps": "Essence scan on with its default key; press Alt + V twice with the stand-in in front.",
+   "proof": "`front` stays true; no log line `tools: … opens`; the page's `essence-scan-status` says running, then not.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "tool-hotkeys/expedition-key",
+   "row": "Tool hotkeys",
+   "who": "script",
+   "games": [
+    2
+   ],
+   "run": "rig",
+   "steps": "Give Expedition mode a key (`woke-runeshape-scan`'s own) and press it twice with the stand-in in front.",
+   "proof": "`front` stays true; no window opens; `runeshape-scan-status` says running, then not.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "tool-hotkeys/odd-keys",
+   "row": "Tool hotkeys",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "rig",
+   "steps": "Keys on Caps Lock and Numpad + - * / . ; press each with Num Lock on, then off.",
+   "proof": "Log `hotkey …` for each press, no `hotkeys taken:`; Caps Lock's light does the same as with today's app.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "taken-key-warning/goes",
+   "row": "Taken key warning",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "rig",
+   "steps": "The small program holds a key of the settings, then lets go; bring another program to the front and the stand-in back, without a restart.",
+   "proof": "Pictures: the warning on the Toolkit icon, then none.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "overlay-on-the-game/refused",
+   "row": "Overlay on the game",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "rig",
+   "steps": "Make Windows refuse the front (`LockSetForegroundWindow` from the stand-in), open the overlay from the app, not by a hotkey; press the check key, then the overlay key; do it again and bring another program to the front.",
+   "proof": "Log `Windows refused to change who is in front`, then `hotkey …` for each press; the overlay key shuts the overlay; no hotkey works in the other program.",
+   "needs": "",
+   "leaves": "",
+   "group": "d"
+  },
+  {
    "id": "mouse-back",
    "row": "Mouse Back",
    "who": "script",

@@ -5,6 +5,7 @@
 //! `woke-app` runs it over the game. `woke-app bench <poe1|poe2> <items folder>`
 //! times a check of each item text without a game; `draw` draws one, `look` with its listings;
 //! `loot <poe1|poe2>` opens the loot filter in a window of its own;
+//! `--listen` lets a browser tab be opened from other devices (crates/tab/README.md).
 //! `sign-out` forgets the pathofexile.com login.
 //! `sign-in` opens the sign-in window with no game open; `signed-in` says whether it still counts.
 mod admin;
@@ -19,6 +20,7 @@ mod held;
 mod heap;
 mod host;
 mod look;
+mod map_mods;
 mod loot;
 mod lost_lines;
 mod memory;
@@ -29,6 +31,7 @@ mod performance;
 mod platform;
 mod sight;
 mod sign_in;
+mod tab;
 mod tools;
 mod touch;
 mod tray;
