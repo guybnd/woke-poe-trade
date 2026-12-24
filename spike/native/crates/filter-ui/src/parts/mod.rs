@@ -4,6 +4,7 @@ pub mod bits;
 pub mod choose;
 pub mod drag;
 pub mod extra_score;
+pub mod in_sight;
 pub mod ink;
 pub mod item;
 pub mod label;

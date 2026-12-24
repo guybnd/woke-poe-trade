@@ -19,6 +19,7 @@ use crate::parts::state_chip::{Choice, MODES, state_chip};
 use crate::parts::tick::tick;
 use crate::parts::on;
 use crate::pile::{self, Rect};
+use crate::parts::in_sight::in_sight;
 use gpui::{AnyElement, AnyView, App, Context, Entity, SharedString, Window, ScrollHandle, canvas, div, pattern_slash, point, prelude::*, px, relative};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -395,9 +396,15 @@ impl Priced {
         });
         let rows: Vec<AnyElement> = if is_open { g.rows.iter().flat_map(|i| {
             let cut = g.cuts.get(i).map(|c| self.cut(*c, s.cat, cx));
-            let row = self.row(*i, window, cx);
             let r = &self.facts.rows[*i];
-            let under = (self.picked.as_ref() == Some(&r.name)).then(|| item_card::card(&self.p, &self.rows[r.at], window, cx));
+            let open = self.picked.as_ref() == Some(&r.name);
+            // Gold's pills may take a second line.
+            let row = if open || r.segs.is_none() { self.row(*i, window, cx) } else {
+                let (this, facts, i) = (cx.entity(), self.facts.clone(), *i);
+                // Made in the same frame, so of the same page; checked all the same.
+                in_sight(ROW, move |w, cx| this.update(cx, |p, cx| if Arc::ptr_eq(&p.facts, &facts) { p.row(i, w, cx) } else { div().into_any_element() })).into_any_element()
+            };
+            let under = open.then(|| item_card::card(&self.p, &self.rows[r.at], window, cx));
             cut.into_iter().chain([row]).chain(under)
         }).collect() } else { vec![] };
         div().flex().flex_col().children(head).children(rows).into_any_element()
@@ -581,7 +588,9 @@ const TAG: f32 = 42.;
 /// The item a row's picture is of: a gem band's gem, a map kind's map.
 fn picture_name(it: &Row) -> &str { it.top.as_deref().or(it.bt.as_deref()).unwrap_or(&it.name) }
 fn c_(hex: u32) -> gpui::Rgba { c(hex) }
-fn line() -> gpui::Div { div().flex().flex_none().items_center().gap(px(8.)).px(px(2.)).py(px(1.)).min_h(px(23.)).num(SM) }
+/// How tall an item's row is.
+const ROW: f32 = 23.;
+fn line() -> gpui::Div { div().flex().flex_none().items_center().gap(px(8.)).px(px(2.)).py(px(1.)).min_h(px(ROW)).num(SM) }
 fn panel_box() -> gpui::Div { div().flex().flex_col().gap(px(6.)).mt(px(2.)).mb(px(4.)).px(px(8.)).py(px(6.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2) }
 fn chip_of(look: &Patch) -> gpui::Div {
     div().flex_none().border_1().text_color(look.text.as_ref().map_or(FG, css)).bg(look.background.as_ref().map_or(c(0), css)).border_color(look.border.as_ref().and_then(|b| b.as_ref()).map_or(NONE, css))
