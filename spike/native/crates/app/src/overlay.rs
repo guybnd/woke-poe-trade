@@ -378,7 +378,7 @@ impl Overlay {
     fn apply_choices(&self) {
         let c = Choices::read(&self.settings.borrow().value, self.game == Game::Poe2);
         if let Some((m, _)) = &self.market { m.client.set_options(ClientOptions { api_latency_seconds: c.latency, account_name: c.account.clone(), ..m.client.options() }) }
-        if let Some(b) = &self.books { b.kit.set_player(c); b.kit.choices.know(Ticks::read(&self.settings.borrow().value)) }
+        if let Some(b) = &self.books { b.kit.set_player(c); b.kit.choices.know(Ticks::read(&self.settings.borrow().value)); b.kit.set_unit(woke_choices::unit(&self.settings.borrow().value, self.game == Game::Poe2)) }
         self.marks_know();
     }
     /// Always or Never from a mod's menu. Settings and today's pages have the same ones.
@@ -393,6 +393,7 @@ impl Overlay {
     /// The hotkeys and what else the game side needs, from the settings as they are now.
     fn apply_settings(&mut self, cx: &mut Context<Self>) {
         self.apply_prefs(cx);
+        self.follow_unit(cx);
         self.apply_choices();
         self.follow_league(cx);
         let s = self.settings.borrow();
@@ -943,12 +944,27 @@ impl Overlay {
     }
     /// "Prices in", from the list: the window or the card, and the list with it.
     fn show_in(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
+        self.wear_unit(unit, cx);
+        self.keep_unit(unit, cx);
+    }
+    fn keep_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
+        self.marks_know();
+        if !woke_choices::keep_unit(&mut self.settings.borrow_mut().value, self.game == Game::Poe2, unit) { return }
+        self.save_settings();
+        self.tools.read(cx).told();
+    }
+    /// It was picked in Settings, or on a page.
+    fn follow_unit(&mut self, cx: &mut Context<Self>) {
+        let unit = woke_choices::unit(&self.settings.borrow().value, self.game == Game::Poe2);
+        if self.books.as_ref().is_some_and(|b| b.kit.unit() != unit) { self.wear_unit(unit, cx) }
+    }
+    fn wear_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
+        if let Some(b) = &self.books { b.kit.set_unit(unit) }
         if let Some(f) = &self.filter { f.update(cx, |f, cx| f.show_in(unit, cx)) }
         match self.open.as_ref().map(|o| &o.shown) {
             Some(Shown::Window(Checked { view: View::Check(p), .. })) => p.clone().update(cx, |p, cx| p.pick_unit(unit, cx)),
             Some(Shown::Card { card, side, .. }) => {
                 let (card, side) = (card.clone(), side.clone());
-                if let Some(b) = &self.books { b.kit.set_unit(unit) }
                 card.update(cx, |c, cx| c.set_unit(unit, cx));
                 side.update(cx, |s, cx| s.set_unit(unit, cx));
             }
@@ -1005,6 +1021,10 @@ impl Overlay {
             PanelEvent::League(id) => this.pick_league(id, cx),
             PanelEvent::Leagues(act) => this.league_act(*act, cx),
             PanelEvent::TourOver => this.tour_over(),
+            PanelEvent::Unit(unit) => {
+                if let Some(f) = &this.filter { f.update(cx, |f, cx| f.show_in(*unit, cx)) }
+                this.keep_unit(*unit, cx)
+            }
             PanelEvent::Tick(row, choice) => this.keep_tick(row, *choice, cx),
             PanelEvent::Close => this.shut(cx),
             PanelEvent::Craft { text, at } => this.craft(text, *at, cx),

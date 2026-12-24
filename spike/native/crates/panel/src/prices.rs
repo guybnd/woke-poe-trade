@@ -308,6 +308,7 @@ impl Panel {
     }
     pub fn pick_unit(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
         self.kit.set_unit(unit);
+        cx.emit(super::PanelEvent::Unit(unit));
         self.unid_rows();
         let Some(p) = &mut self.parts else { return };
         p.about.unit = unit;

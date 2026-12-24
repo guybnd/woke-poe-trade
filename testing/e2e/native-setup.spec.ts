@@ -204,6 +204,10 @@ for (const g of ['poe1', 'poe2'] as const) {
     await win.locator('[data-league-private-field]').press('Enter')
     await expect.poll(async () => await reads(v => v[g].league), SAVED).toBe('My League (PL12345)')
 
+    await win.locator('[data-setting="Prices in"]').getByRole('button', { name: 'Divines' }).click()
+    await expect.poll(async () => await reads(v => v[g].unit), SAVED).toBe('div')
+    expect(await reads(v => v[other[g]].unit)).not.toBe('div')
+
     await go('Hotkeys')
     const wheel = await reads(v => v.value.stashScroll)
     await win.locator('[data-setting="Scroll stash tabs with Ctrl + mouse wheel"], :text("Scroll stash tabs with Ctrl + mouse wheel")').first().locator('xpath=ancestor-or-self::*[.//input[@type="checkbox"] or .//*[@role="switch"]][1]').locator('input[type="checkbox"], [role="switch"]').first().click()

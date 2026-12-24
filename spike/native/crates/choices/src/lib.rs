@@ -2,6 +2,7 @@
 //! how a search starts, and what shows. Read from the settings as saved, for
 //! either game. See README.md for the lines that connect it.
 use serde_json::{Map, Value, json};
+use woke_net::prices::units::PriceUnit;
 use woke_net::trade::leagues::Saved;
 use woke_price::filters::{Collapse, FilterOrGroup, Options, StatFilter, magic_base::MagicBase};
 use std::collections::BTreeMap;
@@ -127,6 +128,26 @@ impl Ticks {
             if let Some(on) = self.get(row) { row.disabled = !on }
         }
     }
+}
+
+/// "Prices in", of this game: Settings, the pages and every price's own menu.
+pub fn unit(settings: &Value, poe2: bool) -> PriceUnit {
+    let woke = &settings["woke"];
+    match (poe2, woke["priceUnit"][if poe2 { "poe2" } else { "poe1" }].as_str()) {
+        (_, Some("div")) => PriceUnit::Divine,
+        (false, _) | (true, Some("chaos")) => PriceUnit::Chaos,
+        (true, Some("ex")) => PriceUnit::Exalt,
+        // Its older pick.
+        (true, _) => if woke["poe2"]["smallUnit"] == "chaos" { PriceUnit::Chaos } else { PriceUnit::Exalt },
+    }
+}
+/// Puts it there. False: nothing to save.
+pub fn keep_unit(settings: &mut Value, poe2: bool, to: PriceUnit) -> bool {
+    // PoE 1 has no price in exalts.
+    let to = if !poe2 && to == PriceUnit::Exalt { PriceUnit::Chaos } else { to };
+    if unit(settings, poe2) == to { return false }
+    settings["woke"]["priceUnit"][if poe2 { "poe2" } else { "poe1" }] = json!(to);
+    true
 }
 
 /// The league picked in this game, and those listed and seen before. Settings,

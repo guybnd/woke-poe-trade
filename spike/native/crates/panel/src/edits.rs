@@ -36,7 +36,8 @@ pub struct Kit {
     add: [OnceLock<Index>; 2],
     pools: OnceLock<Option<Pools>>,
     /// The unit prices show in, and its file.
-    unit: (PathBuf, Mutex<PriceUnit>),
+    unit: Mutex<PriceUnit>,
+    kept: PathBuf,
     /// What the player chose in Settings for every check.
     player: Mutex<Choices>,
     pub(crate) dust: DustLine,
@@ -49,17 +50,14 @@ impl Kit {
         Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::default(), files: files.into(), add: Default::default(), pools: OnceLock::new(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
             player: Mutex::new(Choices::read(&serde_json::Value::Null, false)),
             dust: DustLine::read(kept), folds: Folds::open(kept),
-            unit: { let file = kept.join("price-unit.json"); let unit = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(); (file, Mutex::new(unit)) } }
+            unit: Mutex::default(), kept: kept.into() }
     }
     /// The app's `data` folder, and this game's kept settings.
     pub(crate) fn files(&self) -> &Path { &self.files }
-    pub(crate) fn kept(&self) -> &Path { self.unit.0.parent().unwrap_or(Path::new(".")) }
-    pub fn unit(&self) -> PriceUnit { self.unit.1.lock().map(|u| *u).unwrap_or_default() }
-    pub fn set_unit(&self, unit: PriceUnit) {
-        if let Ok(mut u) = self.unit.1.lock() { *u = unit }
-        if let Some(dir) = self.unit.0.parent() { let _ = std::fs::create_dir_all(dir); }
-        let _ = serde_json::to_vec(&unit).map(|b| std::fs::write(&self.unit.0, b));
-    }
+    pub(crate) fn kept(&self) -> &Path { &self.kept }
+    pub fn unit(&self) -> PriceUnit { *self.unit.lock().unwrap_or_else(|e| e.into_inner()) }
+    /// "Prices in", as the settings have it. The overlay keeps a new pick there (`PanelEvent::Unit`).
+    pub fn set_unit(&self, unit: PriceUnit) { *self.unit.lock().unwrap_or_else(|e| e.into_inner()) = unit }
     pub fn player(&self) -> Choices { self.player.lock().unwrap_or_else(|e| e.into_inner()).clone() }
     pub fn set_player(&self, c: Choices) { *self.player.lock().unwrap_or_else(|e| e.into_inner()) = c }
     pub(crate) fn add_index(&self, map: bool) -> &Index { self.add[map as usize].get_or_init(|| Index::new(&self.data, map)) }

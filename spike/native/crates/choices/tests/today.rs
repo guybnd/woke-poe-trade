@@ -1,7 +1,7 @@
 //! Against what today's app reads from the same settings (goldens/choices).
 use serde_json::{Value, json};
 use std::io::Read;
-use woke_choices::{Choices, Seller, keep_league, league};
+use woke_choices::{Choices, Seller, keep_league, keep_unit, league, unit};
 use woke_net::trade::leagues::{Leagues, poe1_listed, poe2_listed};
 use woke_price::filters::{Collapse, magic_base::MagicBase};
 
@@ -38,6 +38,13 @@ fn choices() {
             "league": o.league, "merchantOnly": o.merchant_only, "currency": o.currency, "activateStockFilter": o.activate_stock_filter,
             "collapseListings": if o.collapse_listings == Collapse::Api { "api" } else { "app" }, "autoTick": o.rare_auto_tick,
             "auto": c.auto_search, "locked": c.auto_search_locked, "ninjaFirst": c.ninja_first, "card": c.ninja_card, "account": c.account,
+            "unit": unit(&l["config"], l["poe2"] == true),
+            "picks": ["ex", "chaos", "div"].map(|u| {
+                let (mut to, u2) = (l["config"].clone(), serde_json::from_value(json!(u)).unwrap());
+                let changed = keep_unit(&mut to, l["poe2"] == true, u2);
+                assert_eq!(changed, to != l["config"]);
+                (u, json!(unit(&to, l["poe2"] == true)))
+            }).into_iter().collect::<std::collections::BTreeMap<_, _>>(),
             "seller": match c.seller { Seller::No => "no", Seller::Account => "account", Seller::Character => "character" },
         });
         for (k, v) in got.as_object().unwrap() { assert_eq!(*v, want[k], "{k} of {want}") }

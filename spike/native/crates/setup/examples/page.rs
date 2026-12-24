@@ -62,7 +62,7 @@ fn native(setup: &Setup, looks: &Value) -> Value {
         let l = woke_choices::league(&v, poe2);
         let game = if poe2 { woke_settings::Game::Poe2 } else { woke_settings::Game::Poe1 };
         let keys: Vec<Value> = woke_settings::Settings::new(game, (*v).clone()).shortcuts().iter().map(|s| json!([s.shortcut, format!("{:?}", s.action)])).collect();
-        json!({ "league": l.league_id, "listed": l.list, "account": c.account, "autoSearch": c.auto_search, "latency": c.latency, "ticks": format!("{:?}", Ticks::read(&v)), "keys": keys })
+        json!({ "league": l.league_id, "listed": l.list, "account": c.account, "autoSearch": c.auto_search, "latency": c.latency, "unit": woke_choices::unit(&v, poe2), "ticks": format!("{:?}", Ticks::read(&v)), "keys": keys })
     };
     json!({ "poe1": seen(false), "poe2": seen(true), "restoreClipboard": v["restoreClipboard"], "logKeys": v["logKeys"], "setupDone": v["woke"]["setupDone"], "prefs": setup.prefs(), "value": *v,
         "look": { "ui": look.ui_size, "text": look.text, "panel": look.panel_size, "opacity": look.opacity, "compact": look.compact, "colors": look.colors.is_some(), "check": look.check_zoom(v["fontSize"].as_f64().unwrap_or(16.)) } })
