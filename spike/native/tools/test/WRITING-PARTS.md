@@ -53,7 +53,7 @@ something there? Ask the thread "Finish the native game actions" and it's added 
 
 | | |
 |---|---|
-| `run` | the row's `run` in the list. `import`, `filter-in-game` and `desktop` are shut |
+| `run` | the row's `run` in the list. `import`, `filter-in-game` and `desktop` start the app as a player does: see below |
 | `title` | the stand-in game's window: it has to end in 1 or 2, which tells the app the game |
 | `page: false` | for parts that never ask the tools' page: the price check, the toolbar, the filter. Starts sooner |
 | `change: c => {}` | the settings: a new player's of that game, to change in place |
@@ -70,6 +70,27 @@ on the same folder; go on with `p2`. `ctx.again({ crash: true })` kills it inste
 real folders are compared after both. In a part,
 `s.kept` is the app's folder, and `ctx.logged(s.kept, ctx.game, [': Hello'])` writes a line in
 the game's log.
+
+`before` runs for the first start only: `ctx.again()` finds what the app left. Give it again,
+`ctx.again({ before: ... })`, to change files in between.
+
+**As a player starts it.** A part of the runs `import`, `filter-in-game` or `desktop` asks for it
+by that name in `run`, and by nothing more. The app then gets `--test`, and no `--title` unless
+you give one (`filter-in-game` needs one), so it goes by the game's real window name, which the
+stand-in has. The made-up user is a folder beside the app's own then: `s.user`, and
+`before: (kept, user) => {}` puts files there. It has to be `saved`. Two more options:
+
+| | |
+|---|---|
+| `prefs: {...}` | `desktop`: more for the app's own small settings file, which says the first questions were answered |
+| `up: 'line'` | what the log says once it's up, where that isn't `ready` |
+
+`p.crash()` lets the app fall over, and the start it makes by itself is found and held like the
+first. `p.second()` starts the app a second time and says how that ended. Each such start needs
+guard-stops passed with `--test` too, a program that knows `--test`, both folders made by this
+run, and nothing in the made-up AppData that the part didn't put there. The real folders are
+compared after each, also after those the app makes itself, and one process of the app without
+`--test` ends the whole run. A program of before `--test`: the part is NOT REACHED and says so.
 
 ## Playing
 
@@ -94,8 +115,10 @@ the game's log.
 
 `overlay` is what the app draws while the overlay is open or a panel is up: the price check, the
 filter, its card, notes. `dock` is the toolbar over the game: `icon <id>`, `card <id>`, `grip`,
-`button ...`. With the overlay open the bar has no names yet. A place that several rows have
-carries their number: `row-3`. The names now are in the log, `overlay where {...}`.
+`button ...`. With the overlay open the toolbar's names are under `overlay`: `all-tools`,
+`layout`, `tool-<number>`, `grip`, `tip <the tool's name>` while its tooltip is up, a menu's rows
+by their words, pins and icon menus. A place that several rows have carries their number:
+`row-3`. The names now are in the log, `overlay where {...}`.
 
 **Notes**: several can be up at once, each with an Undo, and all of those are called
 `button undo`. `tap` and `place` take the first: find the one inside your note's own box, or leave
@@ -138,7 +161,7 @@ Windows. That a part passes here says nothing about the real app.
 ## Never
 
 - No start of the app but through `start` (or `ctx.start`). It has the made-up user's folder
-  (`WOKE_TEST_HOME`) and the app's (`WOKE_NATIVE_KEPT`) inside the run's own, and a title.
+  (`WOKE_TEST_HOME`) and the app's (`WOKE_NATIVE_KEPT`) inside the run's own, and a title or `--test`.
 - Nothing starts unless `guard-stops` passed in the same run, for the same program. No way around it.
 - No real folder: not today's app's settings, not the game's documents, not Guy's login folder,
   neither to write nor to read. Write only under `s.kept`. The run compares the real ones after
