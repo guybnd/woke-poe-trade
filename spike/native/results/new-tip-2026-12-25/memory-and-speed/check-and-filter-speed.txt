@@ -1,4 +1,4 @@
-First 21 lines: as built, PoE 1 then PoE 2. After them PoE 1 with WOKE_ONE_DRIVER_THREAD=0, whose first three checks another run of mine disturbed: do not read those.
+First 26 lines: as built, PoE 1 then PoE 2. After them PoE 1 with WOKE_ONE_DRIVER_THREAD=0, whose first three checks another run of mine disturbed: do not read those.
 CHECK poe1 first opening: 52.0 166682
 CHECK poe1 repeat: 54.8 166682
 CHECK poe1 repeat 2: 40.3 166682
