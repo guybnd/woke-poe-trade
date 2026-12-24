@@ -609,6 +609,82 @@ fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isiz
     fine
 }
 
+/// How long a tool that isn't native takes to come up, and what closing it gives
+/// back. The same clicks work in today's app, whose tools these are.
+fn tools(shots: &str, (sw, sh): (i32, i32), app: u32) -> bool {
+    let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+    let combo = |keys: &[VIRTUAL_KEY]| {
+        press(&keys.iter().map(|k| (*k, true)).collect::<Vec<_>>());
+        wait(40);
+        press(&keys.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
+    };
+    let click = |x: i32, y: i32| {
+        unsafe { let _ = SetCursorPos(x, y); }
+        nudge(1, 0);
+        wait(120);
+        for flag in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] {
+            let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flag, ..Default::default() } } };
+            unsafe { SendInput(&[one], size_of::<INPUT>() as i32) };
+            wait(40);
+        }
+    };
+    let list = (sh as f64 * 0.105) as i32 + 94;
+    // From Enter in All tools to the tool's window within a tenth of its final picture,
+    // looked at only where that window is.
+    let open = |name: &str, what: &str, shot: &str| -> bool {
+        unsafe { let _ = SetCursorPos(27, list); }
+        wait(400);
+        let bare = grab(0, 0, sw, sh);
+        click(27, list);
+        wait(700);
+        for c in name.bytes() { combo(&[VIRTUAL_KEY(c as u16)]); wait(30) }
+        wait(500);
+        let t = Instant::now();
+        press(&[(VK_RETURN, true), (VK_RETURN, false)]);
+        let mut seen: Vec<(Duration, Vec<u8>)> = vec![];
+        loop {
+            let p = grab(0, 0, sw, sh);
+            let now = t.elapsed();
+            if seen.last().is_none_or(|s| s.1 != p) { seen.push((now, p)) }
+            if seen.len() > 200 { seen.drain(..100); }
+            if now > Duration::from_secs(20) || now > Duration::from_secs(4) && now - seen.last().unwrap().0 > Duration::from_millis(1500) { break }
+            wait(1);
+        }
+        save(&format!("{shots}/{shot}.png"), 0, 0, sw, sh);
+        let end = seen.last().unwrap().1.clone();
+        let there: Vec<usize> = (0..end.len() / 4).filter(|i| apart(&bare[i * 4..i * 4 + 3], &end[i * 4..i * 4 + 3]) > 24).collect();
+        let off = |p: &[u8]| there.iter().map(|i| apart(&p[i * 4..i * 4 + 3], &end[i * 4..i * 4 + 3])).sum::<u64>();
+        let whole = off(&bare);
+        let up = there.len() * 50 > end.len() / 4;
+        match seen.iter().find(|s| off(&s.1) * 10 <= whole).filter(|_| up) {
+            Some(s) => println!("TOOLS {what}: {:.0} ms", s.0.as_secs_f64() * 1000.),
+            None => println!("TOOLS {what}: it never came up"),
+        }
+        up
+    };
+    let held = |what: &str| { let (_, own) = memory(app); println!("TOOLS {what}: {own} MB of its own, {} processes", tree(app).len()) };
+    held("before any");
+    let (alone, mut fine) = (tree(app).len(), true);
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(1500);
+    for n in 1..=4 {
+        fine &= open("REGEX", &format!("open, time {n}"), &format!("tool-{n}"));
+        held("while open");
+        let shut = Instant::now();
+        click(446, 111);
+        while tree(app).len() > alone && shut.elapsed() < Duration::from_secs(5) { wait(20) }
+        println!("TOOLS shut: {} processes left after {:.0} ms", tree(app).len(), shut.elapsed().as_secs_f64() * 1000.);
+        wait(3000);
+        held("after it is shut");
+    }
+    save(&format!("{shots}/tool-shut.png"), 0, 0, sw, sh);
+    fine &= open("REGEX", "open, time 5", "tool-5");
+    fine &= open("TRADE SEARCHES", "a second tool beside it", "tool-second");
+    held("with two open");
+    combo(&[VK_ESCAPE]);
+    fine
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     // How fast the screen can be read here. Opens nothing, keeps nothing.
@@ -720,12 +796,17 @@ fn main() {
     }
     let ready = loop {
         let left = Duration::from_millis(wait).saturating_sub(start.elapsed());
-        match lines.recv_timeout(left) { Ok((t, l)) if l.contains(if word == "keys" || word == "long" { "ready" } else { &word }) => break Some(t - start), Ok(_) => {} Err(_) => break None }
+        match lines.recv_timeout(left) { Ok((t, l)) if if word == "tools" { l == "ready" } else { l.contains(if word == "keys" || word == "long" { "ready" } else { &word }) } => break Some(t - start), Ok(_) => {} Err(_) => break None }
     };
     match ready { Some(t) => println!("ready {:.0} ms after start", t.as_secs_f64() * 1000.), None => println!("no \"{word}\" line in {wait} ms; going on") }
     std::thread::sleep(Duration::from_millis(1500));
     println!("stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
     memory(pid);
+    if word == "tools" {
+        let fine = tools(&shots, (sw, sh), pid);
+        drop(app);
+        std::process::exit(if fine { 0 } else { 1 });
+    }
     if word == "keys" {
         let fine = play(&shots, &std::fs::read_to_string(&files[0]).unwrap(), (sw, sh), h, pid);
         drop(app);

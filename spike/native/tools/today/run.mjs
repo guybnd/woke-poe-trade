@@ -53,4 +53,5 @@ for (const [game, title, n] of [['poe2', 'Path of Exile 2', 2], ['poe1', 'Path o
   press('no such line', 25000)
   await stop()
   for (let i = 0; i < 3; i++) { press('launch', 60000); await stop() }
+  for (let i = 0; i < 2; i++) { press('tools', 25000); await stop() }
 }
