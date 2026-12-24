@@ -27,7 +27,7 @@ export const AREAS = [...stops, ...game, ...keys, ...others, ...reads]
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {
   if (process.platform !== 'win32') return { out: path.join(native, 'out/test') }
-  const known = name => execFileSync('powershell', ['-NoProfile', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8;[Environment]::GetFolderPath('${name}')`], { encoding: 'utf8' }).trim()
+  const known = names => execFileSync('powershell', ['-NoProfile', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8;foreach($n in ${names.map(n => `'${n}'`)}){[Environment]::GetFolderPath($n) + ';'}`], { encoding: 'utf8' }).split(';').map(s => s.trim())
   const target = process.env.CARGO_TARGET_DIR ?? path.join(native, 'target')
   return {
     bin: path.join(target, 'release'), exe: '.exe', out: path.join(native, 'out/test'),
@@ -36,18 +36,54 @@ export function windows () {
       return all.map(t => ({ name: t.Name ?? '', path: t.ExecutablePath, cmd: t.CommandLine, pid: t.ProcessId, parent: t.ParentProcessId }))
     },
     folders: () => {
-      const [roaming, local, documents] = ['ApplicationData', 'LocalApplicationData', 'MyDocuments'].map(known)
-      if (!roaming || !local || !documents) throw new Error("Windows doesn't say where its AppData and Documents are, so they can't be watched.")
+      const [roaming, local, documents, home, menu, desktop] = known(['ApplicationData', 'LocalApplicationData', 'MyDocuments', 'UserProfile', 'Programs', 'DesktopDirectory'])
+      if (!roaming || !local || !documents || !home) throw new Error("Windows doesn't say where its AppData and Documents are, so they can't be watched.")
       return {
         "today's app's settings": path.join(roaming, 'woke-poe-trade'),
+        "Awakened PoE Trade's settings": path.join(roaming, 'awakened-poe-trade'),
         'the native app\'s own folder': path.join(local, 'woke-native-spike'),
         "Guy's login folder": 'C:\\GitHub\\woke\\native-data',
         "Path of Exile's documents": path.join(documents, 'My Games/Path of Exile'),
-        "Path of Exile 2's documents": path.join(documents, 'My Games/Path of Exile 2')
+        "Path of Exile 2's documents": path.join(documents, 'My Games/Path of Exile 2'),
+        // Where the filter editor looks for the game's volume.
+        "Path of Exile's documents by their usual names": { dir: path.join(home, 'Documents/My Games'), only: /^path of exile/i },
+        "Path of Exile's documents on OneDrive": { dir: path.join(home, 'OneDrive/Documents/My Games'), only: /^path of exile/i },
+        "Path of Building's documents": { dir: documents, only: /^path ?of ?building/i },
+        "Path of Building's AppData": { dir: roaming, only: /^path ?of ?building/i },
+        "Path of Building's local AppData": { dir: local, only: /^path ?of ?building/i },
+        ...Object.fromEntries(['ProgramFiles', 'ProgramFiles(x86)'].filter(v => process.env[v]).map(v => [`Path of Building in ${v}`, { dir: process.env[v], only: /^path ?of ?building/i }])),
+        ...buildingElsewhere(),
+        // What an installer or an update of ours would write.
+        'installed programs of ours': { dir: path.join(local, 'Programs'), only: /woke/i },
+        ...(menu ? { 'the start menu': { dir: menu, only: /woke/i } } : {}),
+        ...(desktop ? { 'the desktop': { dir: desktop, only: /\bwoke\b.*\.lnk$/i } } : {})
       }
+    },
+    /** What an installer of ours would write to the registry: what starts with Windows, and the list of apps. */
+    registry: () => {
+      const script = String.raw`
+        [Console]::OutputEncoding = [Text.Encoding]::UTF8
+        $c = 'HKCU:\Software\Microsoft\Windows\CurrentVersion'
+        function Told($name, $key) { foreach ($v in $key.Property) { Write-Output ($name + '/' + $v + [char]9 + (($key.GetValue($v) -join ' ') -replace '\s', ' ')) } }
+        foreach ($k in 'Run', 'Explorer\StartupApproved\Run') { if (Test-Path "$c\$k") { Told $k (Get-Item "$c\$k") } }
+        foreach ($k in (Get-ChildItem "$c\Uninstall" -ErrorAction SilentlyContinue)) { if (($k.PSChildName + ' ' + $k.GetValue('DisplayName')) -match 'woke') { Told ('Uninstall\' + $k.PSChildName) $k } }`
+      const said = execFileSync('powershell', ['-NoProfile', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { encoding: 'utf8', maxBuffer: 2 ** 26, stdio: ['ignore', 'pipe', 'ignore'] })
+      return new Map(said.split(/\r?\n/).filter(Boolean).map(l => { const [name, ...v] = l.split('\t'); return [`the registry/${name}`, v.join('\t')] }))
     },
     files: { WOKE_NATIVE_DATA: path.join(repo, 'renderer/public'), WOKE_NATIVE_PAGE: path.join(repo, 'renderer/dist'), WOKE_NATIVE_ASSETS: path.join(native, 'out/assets') }
   }
+}
+
+/** Path of Building where its own links say it is, if that's no usual place. */
+function buildingElsewhere () {
+  const out = {}
+  for (const scheme of ['pob', 'pob2']) {
+    let said = ''
+    try { said = execFileSync('reg', ['query', `HKCU\\Software\\Classes\\${scheme}\\shell\\open\\command`, '/ve'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) } catch { continue }
+    const exe = /"([^"]+\.exe)"|(\S:.*?\.exe)/i.exec(said)
+    if (exe) out[`the program of ${scheme}: links`] = path.dirname(exe[1] ?? exe[2])
+  }
+  return out
 }
 
 function options (argv) {
@@ -108,12 +144,18 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
     fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 })
     fs.mkdirSync(home, { recursive: true })
   } catch (e) { say(`Not started: ${e.message}`); return 2 }
-  const before = look(folders)
+  let registry = pc.registry ?? (() => [])
+  try { registry() } catch (e) { registry = () => []; say(`(What starts with Windows and the list of apps can't be read, so they aren't compared: ${e.message.slice(0, 200)})`) }
+  const all = () => new Map([...look(folders), ...registry()])
+  const before = all()
   const screen = /## screen (\d+) (\d+) (\d+)/.exec(spawnSync(tool('examples/guard'), [], { encoding: 'utf8' }).stdout ?? '')
   if (!screen) { say("Not started: guard doesn't say how big the screen is."); return 2 }
   const [w, h, dpi] = screen.slice(1).map(Number)
   const exe = fs.readFileSync(tool('woke-app'))
-  const build = crypto.createHash('sha256').update(exe).digest('hex').slice(0, 12)
+  const sum = file => crypto.createHash('sha256').update(file).digest('hex').slice(0, 12), build = sum(exe)
+  if (!exe.includes(STOPS)) { say(`Not started: this build has no guard, so nothing was started. ${tool('woke-app')} doesn't stop itself when a test would use real folders. Build a newer one.`); return 2 }
+  // The one key to every start: guard-stops passed, in this run, with this very program.
+  let guarded = false
 
   // Nothing of the player's own variables reaches the app.
   const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(WOKE_|PRESS_|READS$|ACTS_|DRIVE_|WEBVIEW2_)/i.test(k)))
@@ -123,6 +165,11 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
     let why = badMoment(pc.tasks(), process.pid)
     if (why?.startsWith('The native app')) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500); why = badMoment(pc.tasks(), process.pid) }
     if (why) throw new Halt(`${why} It was opened during the run.`)
+  }
+  const same = () => {
+    let now = null
+    try { now = sum(fs.readFileSync(tool('woke-app'))) } catch {}
+    if (now !== build) throw new Halt('the app was built again during the run: guard-stops was about another program.')
   }
   let folderNo = 0
   const two = v => String(v).padStart(2, '0')
@@ -151,13 +198,13 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
       const d = new Date(), t = `${d.getFullYear()}/${two(d.getMonth() + 1)}/${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
       fs.appendFileSync(path.join(kept, `Client${no}.txt`), said.map(l => `${t} ${d.getTime() % 1e9} cff94598 [${/^Generating/.test(l) ? 'DEBUG' : 'INFO'} Client 21088] ${l}\r\n`).join(''))
     },
-    guarded: exe.includes(STOPS),
     /**
      * A start that the app's own guard has to stop. `change`: its variables to take away (null) or point at a
      * missing folder. Were the guard not to hold, the app would still find made-up AppData folders by their variables.
      */
     startWrong: async change => {
       free()
+      same()
       const dir = ctx.folder('guard'), at = name => { const d = path.join(dir, name); fs.mkdirSync(d); return d }
       const env = { ...clean, ...pc.files, WOKE_NATIVE_KEPT: at('kept'), WOKE_TEST_HOME: at('user'), LOCALAPPDATA: at('local'), APPDATA: at('roaming') }
       if (!inside(home, dir)) throw new Error(`${dir} isn't in ${home}`)
@@ -176,8 +223,10 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
      */
     start: ({ run, program, args, app, kept, env = {} }) => {
       const all = { ...clean, ...pc.files, WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: path.join(kept, 'user'), WOKE_NO_SEARCH: '1', ...env }
+      if (!guarded) throw new Halt("guard-stops hasn't passed in this run, so the app isn't started.")
       fs.mkdirSync(all.WOKE_TEST_HOME, { recursive: true })
       free()
+      same()
       mayStart({ run, args: app, env: all, home, made })
       const s = new Session(tool('examples/guard'), program, args([tool('woke-app'), ...app]), all, kept)
       s.kept = kept
@@ -188,7 +237,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
       return s
     }
   }
-  const trouble = () => { const c = changed(before, look(folders)); return c.length ? `real folders changed during it. ${c.slice(0, 20).join('; ')}${c.length > 20 ? `; and ${c.length - 20} more` : ''}` : null }
+  const trouble = () => { const c = changed(before, all()); return c.length ? `real folders changed during it. ${c.slice(0, 20).join('; ')}${c.length > 20 ? `; and ${c.length - 20} more` : ''}` : null }
   const redo = earlier && new Set(earlier.results.filter(r => ['FAIL', 'REFUSED', 'NOT REACHED'].includes(r.result)).map(r => `${r.id} poe${r.game}`))
   const live = p => o.live || !p.live
   const now = new Date()
@@ -199,7 +248,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   process.on('SIGINT', stop); process.on('SIGTERM', stop)
   try {
     const done = await play({
-      areas, games: o.games, fresh: o.failed || !!o.only, dir: path.join(pc.out, stamp), ctx, trouble, say,
+      areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, say,
       wanted: (p, g) => p.id === 'guard-stops' || live(p) && (!o.only || o.only.includes(p.id)) && (!redo || redo.has(`${p.id} poe${g}`)),
       earlier: (earlier?.results ?? []).filter(r => r.id !== 'guard-stops'),
       unwritten: o.only ? [] : wantedList.filter(p => !parts.some(q => q.id === p.id)).flatMap(p => p.games.map(g => ({ id: p.id, game: g, why: waits(p) }))),
