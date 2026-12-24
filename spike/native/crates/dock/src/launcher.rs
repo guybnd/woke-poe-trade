@@ -1,15 +1,13 @@
 //! All tools: every tool by group, one box to find one or paste an item.
 use super::*;
 use woke_ui::look::tall;
+use woke_ui::text_input::Paste;
 use woke_ui::widgets::whole;
 use play::facts::{Facts, News};
 use play::tools::whatsnew;
 
 /// More prices than this and it's no longer a glance.
 const PRICES: usize = 5;
-
-/// An item as the game copies it.
-fn is_item(text: &str) -> bool { text.starts_with("Item Class: ") || text.starts_with("Rarity: ") }
 
 impl Dock {
     fn query(&self, cx: &App) -> String { self.find.read(cx).text().split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase() }
@@ -22,13 +20,17 @@ impl Dock {
     pub(super) fn typed(&mut self, cx: &mut Context<Self>) {
         (self.lit, self.lit_news) = (None, None);
         self.find_prices(cx);
-        // The box keeps one line; the item itself is still on the clipboard.
-        if is_item(self.find.read(cx).text()) && let Some(item) = cx.read_from_clipboard().and_then(|c| c.text()).filter(|t| is_item(t.trim_start())) {
-            self.close_popup(cx);
-            cx.emit(DockEvent::Paste(item));
-        }
         cx.notify();
     }
+    /// An item pasted into the box is price checked; other text is a search.
+    fn pasted(&mut self, cx: &mut Context<Self>) {
+        let Some(item) = self.item_copied(cx) else { return };
+        cx.stop_propagation();
+        self.close_popup(cx);
+        cx.emit(DockEvent::Paste(item));
+    }
+    /// The clipboard's item as the game copies it, whichever program it is from.
+    pub fn item_copied(&self, cx: &App) -> Option<String> { self.reads.as_ref()?(&cx.read_from_clipboard()?.text()?) }
     pub(super) fn open_first(&mut self, cx: &mut Context<Self>) {
         if self.query(cx).is_empty() { return }
         // A tool that's placed beats a price. Typing "essence" to price one
@@ -182,6 +184,7 @@ impl Dock {
             div().w(column).flex_none().flex().flex_col().children(head).children(items.iter().map(|e| self.tool_row(e, fresh(e), cx))).into_any_element()
         }).collect();
         let find = div().flex().flex_none().items_center().gap(px(9.)).h(tall(40.)).px(px(10.)).mb(px(10.)).rounded(px(2.)).border_1().border_color(LINE_STRONG).text_color(DIM)
+            .capture_action(cx.listener(|this, _: &Paste, _, cx| this.pasted(cx)))
             .child(icon('\u{f002}', LG)).child(div().flex_1().min_w_0().body(LG).child(self.find.clone()));
         // With only prices found there is no tool to describe, so no line for one.
         let foot = if no_tools && !self.priced.is_empty() {

@@ -10,11 +10,15 @@ const REST: Duration = Duration::from_millis(60);
 /// From the mouse, and from the screen's edge.
 pub(super) const AWAY: f32 = 16.;
 const EDGE: f32 = 8.;
+/// How often the page hears where along a chart the mouse is.
+const FOLLOW: Duration = Duration::from_millis(33);
 /// What a tooltip has around it, for the way to the mouse (`kept::wrap`).
 const AROUND: f32 = 15.;
 /// A keyword's tooltip from its word.
 const WORD_AWAY: f32 = 6.;
 
+/// Where on a part that follows the mouse it is, of 1 along and down; and whether the page has that.
+pub(super) struct Along { id: Id, n: u32, at: [f32; 2], told: bool, _next: Option<Task<()>> }
 pub(super) struct Under { id: Id, n: u32, pub(super) at: Point<Pixels>, told: bool, _rest: Task<()> }
 
 /// The page's tooltip as a view of its own, so that it can be dragged off and kept.
@@ -60,13 +64,14 @@ impl Play {
         if let Some(u) = old { cx.emit(hover(u.id, None)) }
         let _rest = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(REST).await;
-            let _ = this.update(cx, |this, cx| if let Some(u) = &mut this.under { u.told = true; let e = hover(u.id, Some(u.n)); cx.emit(e) });
+            let _ = this.update(cx, |this, cx| if let Some(u) = &mut this.under { u.told = true; let e = hover(u.id, Some(u.n)); cx.emit(e); this.tell_along(cx) });
         });
         self.under = Some(Under { id, n, at, told: false, _rest });
         cx.notify();
     }
     fn leave_part(&mut self, cx: &mut Context<Self>) {
         // Told even when it wasn't of this one: it may still have the one before.
+        self.along = None;
         if let Some(u) = self.under.take() { cx.emit(hover(u.id, None)); cx.notify() }
     }
     pub(super) fn moved_over(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
@@ -76,6 +81,25 @@ impl Play {
         if u.at == at { return }
         u.at = at;
         if self.shows_tip() { cx.notify() }
+    }
+    pub(super) fn moved_on(&mut self, id: Id, n: u32, at: [f32; 2], cx: &mut Context<Self>) {
+        match &mut self.along {
+            Some(a) if (a.id, a.n) == (id, n) => if a.at != at { (a.at, a.told) = (at, false) },
+            a => *a = Some(Along { id, n, at, told: false, _next: None }),
+        }
+        self.tell_along(cx);
+    }
+    /// Now, or a moment after the last time. The page hears of the part itself first.
+    fn tell_along(&mut self, cx: &mut Context<Self>) {
+        if self.core.tip_held() { return }
+        let Some(a) = self.along.as_mut().filter(|a| !a.told && a._next.is_none()) else { return };
+        if !self.under.as_ref().is_some_and(|u| u.told && (u.id, u.n) == (a.id, a.n)) { return }
+        a.told = true;
+        cx.emit(PlayEvent::Page(serde_json::json!({ "id": a.id, "do": "move", "arg": a.n.to_string(), "at": a.at })));
+        a._next = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(FOLLOW).await;
+            let _ = this.update(cx, |this, cx| { if let Some(a) = &mut this.along { a._next = None } this.tell_along(cx) });
+        }));
     }
     fn shows_tip(&self) -> bool { self.tip_now().is_some() }
     fn tip_now(&self) -> Option<(&Under, &super::super::PageTip)> {
