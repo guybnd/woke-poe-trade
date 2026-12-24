@@ -553,10 +553,11 @@ export function tempDir (prefix: string): string {
   return dir
 }
 
-export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp: boolean }>({
+export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp: boolean | string }>({
   // `test.use({ ownApp: true })`: the file's tests get a worker (so a fake
   // app) of their own, for a spec that leaves main-side state behind (a
   // stash sync's cooldown, its left-out categories) other specs start without.
+  // A name instead of true: not even other ownApp specs share it.
   ownApp: [false, { scope: 'worker', option: true }],
   fakeApp: [async ({ ownApp: _ownApp }, use, workerInfo) => {
     const userData = fs.mkdtempSync(path.join(os.tmpdir(), `woke-e2e-${workerInfo.workerIndex}-`))

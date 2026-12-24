@@ -230,6 +230,16 @@
    "main/src/woke/essence-scan-vision.ts",
    "renderer/src/web/woke/essence-scan/"
   ],
+  "scan-warm-poe1.spec.ts": [
+   "main/src/vision/",
+   "main/src/woke/map-scan.ts",
+   "renderer/src/web/woke/essence-scan/"
+  ],
+  "scan-warm-poe2.spec.ts": [
+   "main/src/vision/",
+   "main/src/woke/map-scan.ts",
+   "renderer/src/web/woke/runeshape/"
+  ],
   "runeshape-scan.spec.ts": [
    "main/src/woke/rumour-vision.ts",
    "main/src/woke/runeshape-scan-vision.ts",

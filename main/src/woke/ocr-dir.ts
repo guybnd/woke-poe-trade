@@ -1,4 +1,4 @@
-// Where the OCR data (opencv + tesseract) lives. Files the player put in the
+// Where the OCR data (tesseract's files) lives. Files the player put in the
 // config folder win (newer data); otherwise the copy that
 // ships with the installer is used. When neither folder is complete (an
 // antivirus took the installer's copy, an old partial folder), the files are

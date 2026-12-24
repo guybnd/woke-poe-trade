@@ -15,7 +15,7 @@ Woke PoE Trade is an overlay for Path of Exile 1, built on [Awakened PoE Trade](
 | Global keyboard hook (libuiohook) | Your hotkeys, and knowing when keys are idle | `main/src/shortcuts/`, `main/native/uiohook/` |
 | Simulated key presses | Ctrl+C to copy an item for a price check; pasting a stash search or chat command after you press a key or click. Never the mouse, never more than one in-game action per press | `main/src/shortcuts/text-box.ts`, `Shortcuts.ts` |
 | Clipboard | Reading the copied item; it puts your clipboard back afterwards | `main/src/shortcuts/HostClipboard.ts` |
-| Screenshots of the game window | Map, essence and stash scans, processed locally (OpenCV/Tesseract) | `main/src/vision/`, `main/src/woke/*-scan*` |
+| Screenshots of the game window | Map, essence and stash scans, processed locally (Tesseract) | `main/src/vision/`, `main/src/woke/*-scan*` |
 | `Client.txt` (read only) | Zones, trade whispers, deaths for the run timer, trades and farming | `main/src/host-files/GameLogWatcher.ts` |
 | Folders you choose | Reading PoB builds and loot filters; writing only a loot filter you edit or a build you import | `main/src/woke/pob-builds.ts`, `loot-filter.ts` |
 | Local server on 127.0.0.1:8585 | The overlay page talks to the app. Requests from other web pages and other host names are refused | `main/src/server.ts`, `main/src/host-files/request-guard.ts` |

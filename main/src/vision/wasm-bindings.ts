@@ -1,11 +1,9 @@
 import fs from 'fs/promises'
 import path from 'path'
 import { pathToFileURL } from 'url'
-import type { ImageData } from './utils'
 
 let tessModule: any
 export let tessApi: any
-export let cv: any
 
 const langMap = new Map([['en', 'eng']])
 
@@ -20,9 +18,6 @@ export async function init (binDir: string, anyPlatform = false) {
   const tessInstantiate = (await import(pathToFileURL(path.join(binDir, 'tesseract-core-simd.js')).href)).default
   tessModule = await tessInstantiate()
   tessApi = new tessModule.TessBaseAPI()
-
-  const cvPromise = (await import(pathToFileURL(path.join(binDir, 'opencv.js')).href)).default
-  cv = await cvPromise
 }
 
 export async function changeLanguage (lang: string, binDir: string) {
@@ -60,10 +55,4 @@ export function ocrSetImage (data: Uint8Array, width: number, height: number, bp
     tessApi.SetImage(imgPtr, width, height, bpp, width * bpp)
   }
   tessModule._free(imgPtr)
-}
-
-export function cvMatFromImage (img: ImageData) {
-  const mat = new cv.Mat(img.height, img.width, cv.CV_8UC4)
-  mat.data.set(img.data)
-  return mat
 }
