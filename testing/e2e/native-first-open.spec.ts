@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url'
 import { test, expect } from './harness'
 import type { FakeApp } from '../fake-host/app'
 import { poe2League, routePoe2 } from './poe2-world'
+import { filterFolder, lootFilter } from './loot-filter-kit'
 
 test.skip(!!process.env.WOKE_NATIVE_HOST, 'plays the native app\'s side by hand, on the fake app')
 
@@ -87,6 +88,35 @@ for (const game of ['poe1', 'poe2'] as const) {
     const saved = (await flush(fakeApp)).widgets.find((w: Config) => w.wmId === wmId)
     expect(saved).toMatchObject({ wmWants: 'show', wmFlags: ['invisible-on-blur'] })
     expect(saved.anchor).toBeTruthy()
+  })
+
+  // The app reads, steps and saves the loot filter itself. A second one on the
+  // page held 10 MB, and could have saved over it.
+  test(`the page keeps the loot filter's settings and no filter (${game})`, async ({ overlay, fakeApp, page }) => {
+    await page.addInitScript(() => { (window as { wokeNative?: string[] }).wokeNative = ['menu', 'price-check', 'woke-loot-filter'] })
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.boot({
+      overlayActive: true,
+      game,
+      widgets: [{ ...lootFilter(filterFolder()), ownBase: false, reloadWhenSafe: undefined }],
+      patch: (c: Config) => { if (game === 'poe2') poe2League(c) }
+    })
+    const filter = (c: Config) => c.widgets.find((w: Config) => w.wmType === 'woke-loot-filter')
+    // What the saved settings lacked is filled in.
+    await expect.poll(async () => filter(await flush(fakeApp)).reloadWhenSafe, { timeout: 20_000 }).toBe(true)
+    const c = await flush(fakeApp)
+    const w = filter(c)
+    w.ownBase = true
+    const level = w.neversink.level
+    fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::config-changed', payload: { contents: JSON.stringify(c) } })
+    fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::widget-action', payload: { target: `woke-loot-filter:${w.wmId}:stricter` } })
+    await page.waitForTimeout(1500)
+    const now = filter(await flush(fakeApp))
+    expect({ ownBase: now.ownBase, level: now.neversink.level }).toEqual({ ownBase: true, level })
+    const asked = fakeApp.received.map(e => JSON.stringify([e.name, e.payload])).filter(t => /"(filter|game-filter)[a-z-]*"/.test(t)).map(t => t.slice(0, 120))
+    expect(asked).toEqual([])
+    const code = await page.evaluate(() => performance.getEntriesByType('resource').map(r => r.name).filter(n => /WidgetLootFilter/.test(n)))
+    expect(code).toEqual([])
   })
 
   // Campaign has no window: the native dock adds it and opens its page in

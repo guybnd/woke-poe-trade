@@ -54,3 +54,6 @@ fault. Apply it last.
 move to where it last saw the mouse for one that Windows made up, and drops it. The overlay hears
 nothing of the mouse while the game is played, so a mouse that came back to the very same pixel
 was lost, and with it the hover. The first move after the mouse was away is heard now, wherever it is.
+
+And `with_keys_as_held` (`events.rs`): while a mouse message is handed on from another window, Shift and
+its like are read off the keyboard itself, so nobody has to write the thread's record of the keys.

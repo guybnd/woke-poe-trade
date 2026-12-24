@@ -158,6 +158,54 @@ for (const game of ['poe1', 'poe2'] as const) {
   })
 }
 
+// The app opens and shuts a window by a change of the settings. The campaign card
+// has the time, so only the splits are left to open. A strip that was open when
+// the campaign began goes, with nothing coming up by itself.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: the app's click opens the Run timer's splits, and the campaign takes an open strip over`, async ({ overlay, fakeApp, page }) => {
+    test.skip(!!process.env.WOKE_NATIVE_HOST, 'plays the native app\'s side by hand, on the fake app')
+    await native(page)
+    await page.addInitScript(() => { (window as unknown as { wokeNative: string[] }).wokeNative = ['menu', 'price-check'] })
+    if (game === 'poe2') await routePoe2(overlay)
+    await overlay.boot({ game, patch: game === 'poe2' ? poe2League : undefined, widgets: [{ wmType: 'woke-campaign', wmWants: 'show', timerPlaced: true }, { wmType: 'woke-run-timer', wmWants: 'hide' }], overlayActive: true })
+    const timer = overlay.widget('woke-run-timer')
+    const config = async () => {
+      fakeApp.clearReceived()
+      fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::config-flush', payload: undefined })
+      await fakeApp.waitForReceived('CLIENT->MAIN::config-flushed')
+      const c = JSON.parse(fakeApp.lastSavedContents()!)
+      return { c, w: c.widgets.find((w: { wmType: string }) => w.wmType === 'woke-run-timer') }
+    }
+    const wants = async () => (await config()).w.wmWants
+    const set = async (to: 'show' | 'hide') => {
+      const { c, w } = await config()
+      w.wmWants = to
+      fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::config-changed', payload: { contents: JSON.stringify(c) } })
+    }
+    // Past its start, where an open one counts as clicked.
+    await page.waitForTimeout(10_500)
+    await set('show')
+    await expect(timer.locator('[data-w-strip]')).toBeVisible()
+    if (game === 'poe2') await overlay.log([...enter('G1_1', 'The Riverbank', 1), ...enter('G1_2', 'Clearfell', 2, 7)])
+    else await overlay.replayLog('client-logs/campaign-act1.txt')
+    await expect(timer.locator('[data-w-strip]')).toHaveCount(0)
+    await expect.poll(wants).toBe('hide')
+    await expect(timer.locator('[data-w-panel]')).toHaveCount(0)
+    for (let i = 0; i < 2; i++) {
+      await set('show')
+      await expect(timer.getByRole('tab', { name: 'Splits' })).toBeVisible()
+      await set('hide')
+      await expect(timer.getByRole('tab', { name: 'Splits' })).toBeHidden()
+      expect(await wants()).toBe('hide')
+    }
+    // It was open before the campaign took it over: back in a hideout, on its own.
+    await overlay.log(game === 'poe2' ? enter('HideoutFelled', 'Felled Hideout', 65, 60) : enter('HideoutLuxurious', 'Luxurious Hideout', 60, 60))
+    await expect(timer.locator('[data-w-strip]')).toBeVisible()
+    await expect(timer.locator('[data-w-panel]')).toHaveCount(0)
+    expect(await wants()).toBe('show')
+  })
+}
+
 // ---- Charts and tiles that show something for the mouse ----
 
 const lastSaid = (fakeApp: FakeApp) => fakeApp.received.filter(e => e.name === 'OVERLAY->MAIN::woke-dock').at(-1)?.payload as unknown as Said | undefined
@@ -243,11 +291,14 @@ test('letters the app hands over open one search', async ({ overlay, fakeApp, pa
 // Hide all's key is the app's own: the page is told, and what it draws on the game's tree stops.
 test('hiding every panel stops the strategy on the atlas tree', async ({ overlay, fakeApp, page }) => {
   await native(page)
-  await page.addInitScript(() => { (window as unknown as { wokeNative: string[] }).wokeNative = ['tree-marks'] })
+  // Held on to: the native app's own page script sets it too.
+  await page.addInitScript(() => { Object.defineProperty(window, 'wokeNative', { get: () => ['tree-marks'], set: () => {} }) })
   // The screen reader's part: a tree is open, with nothing of the plan taken.
   await page.routeWebSocket('**/*', (ws) => {
     const server = ws.connectToServer()
     ws.onMessage((text) => {
+      // On the native parts the page also tells the app what shows, in lines of its own.
+      if (!String(text).startsWith('{')) { server.send(text); return }
       const { name, payload } = JSON.parse(String(text))
       if (name !== 'CLIENT->MAIN::woke-request' || payload.op !== 'atlas-overlay-fit') { server.send(text); return }
       const data = { ok: true, fit: { zoom: 0.2, ox: 900, oy: 500 }, lit: [], width: 1920, height: 1080 }

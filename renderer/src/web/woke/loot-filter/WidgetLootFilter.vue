@@ -94,7 +94,6 @@ import { WPanel, WEmpty, WButton, WBanner, WSkeleton, WKbd, WInfo, gameIcon, toa
 import DockItem from '../dock/DockItem.vue'
 import { dockPinId, openSettingsPage, showWithOverlay } from '../dock/dock'
 import { isPinned } from '../pins/pins'
-import { configTaken } from '../shared/apply-config'
 import type { DockMenuAction } from '../dock/dock'
 import { LEVEL_NAMES, LEVEL_SHORT, clampLevel, stepLabel } from './strictness'
 import { canTurnOff, markSeen, noticeAction, priceNoticeTab, visibleNotices, withButton } from './notices'
@@ -107,18 +106,16 @@ import { useGoto } from '../tab-bar/goto'
 import { askLegend } from './legend-ask'
 import { askBaseExtra, askGearRanks, askGearScore, askRareLegend } from './gear-drag'
 import { useLootFilter } from './store'
+import { useStartSettings } from './start-settings'
 import { setRuleOpener } from './open-rule'
 import { pressedKeys, sortKeys } from './hotkey-match'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
 import { matchItem, sameOutcome } from './match'
-import { LOOT_FILTER_SAMPLE_TARGET, initLootFilterWidget, levelsOn, normalizeLootFilterWidget, parseEditorHotkeyTarget, parseReloadHotkeyTarget, parseStrictnessTarget } from './widget'
+import { LOOT_FILTER_SAMPLE_TARGET, levelsOn, parseEditorHotkeyTarget, parseReloadHotkeyTarget, parseStrictnessTarget } from './widget'
 import type { LootFilterWidget } from './widget'
 import { RELOAD_STEPS } from './new-file'
 import type { Anchor } from '@/web/overlay/widgets'
-import { activeGame } from '../game'
-import { drawnNatively } from '../shared/native'
-import { lootGame } from './loot-game'
 import { autoNote } from './auto-note'
 
 const props = defineProps<{
@@ -126,33 +123,7 @@ const props = defineProps<{
 }>()
 
 const wm = inject<WidgetManager>('wm')!
-// The loot filter's own copy of the game, for its pure modules (loot-game.ts).
-lootGame.value = activeGame.value
-
-if (props.config.wmFlags[0] === 'uninitialized') {
-  initLootFilterWidget(props.config)
-  // A new filter starts with the Loot and Equipment tabs on, in both games
-  // (PoE 2 scores its rares too: v9 turned them on for saved configs).
-  props.config.presets.currency.on = true
-  props.config.presets.weights.on = true
-  wm.show(props.config.wmId)
-}
-normalizeLootFilterWidget(props.config)
-// This game's first start (game-fields.ts): the Loot tab on, as a new filter.
-if (props.config.lootFresh) {
-  props.config.presets.currency.on = true
-  props.config.presets.weights.on = true
-  // Your own rules from the old PoE 2 filter come along (the same rule builder).
-  const old = (props.config as { poe2Loot?: { rules?: LootFilterWidget['rules'] } }).poe2Loot?.rules
-  if (activeGame.value === 'poe2' && old?.length && !props.config.rules.length) props.config.rules = JSON.parse(JSON.stringify(old))
-  delete props.config.lootFresh
-}
-// Left over if the app closed while the sample card was open.
-if (props.config.wmZorder === 'exclusive') props.config.wmZorder = null
-props.config.wmFlags = props.config.wmFlags.filter(f => f !== 'hide-on-blur')
-// Settings can bring in a whole new config; fill in any new fields, before
-// anything reads them.
-watch([() => props.config, configTaken], ([c]) => { normalizeLootFilterWidget(c) }, { flush: 'sync' })
+useStartSettings(props)
 
 const store = useLootFilter(() => props.config)
 // Undo steps still waiting to be written go out before the app quits.
@@ -197,8 +168,6 @@ const gameMatch = computed(() => {
 // One load at a time: store.loading only turns on after listFiles resolves.
 let loading: Promise<void> | null = null
 function ensureLoaded () {
-  // The native app reads, shows and saves the filter itself.
-  if (drawnNatively('woke-loot-filter')) return null
   if (store.doc.value || store.loading.value || loading) return loading
   loading = (async () => {
     try {
