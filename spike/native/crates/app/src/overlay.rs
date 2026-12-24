@@ -429,6 +429,8 @@ impl Overlay {
                     for id in all { s.set_open(id, open.contains(&id)) }
                 }
                 self.apply_settings(cx);
+                // "Price check window size" is one of them.
+                self.stand(cx);
                 self.tools.read(cx).told();
                 self.dock.update(cx, |_, cx| cx.notify());
             }
@@ -469,7 +471,7 @@ impl Overlay {
     fn tool_said(&mut self, e: &ToolsEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {
             ToolsEvent::ToGame => self.leave(cx),
-            ToolsEvent::Changed => { self.save_settings(); self.apply_settings(cx); self.dock.update(cx, |_, cx| cx.notify()) }
+            ToolsEvent::Changed => { self.save_settings(); self.apply_settings(cx); self.stand(cx); self.dock.update(cx, |_, cx| cx.notify()) }
             ToolsEvent::Saved => self.host.flushed(),
             ToolsEvent::Asked(said) => self.asked(said, window, cx),
             ToolsEvent::Link(url) => cx.open_url(url),

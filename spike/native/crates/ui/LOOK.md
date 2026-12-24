@@ -25,6 +25,8 @@ does nothing in the menus. Line heights grow by themselves. `use woke_ui::look;`
 - `panel/src/row.rs`: the min and max boxes `.h(px(24.))`: `look::tall(24.)`, their `.w(px(48.))`: `look::tall(48.)`; "fractured" `.h(px(20.))`: `look::tall(20.)`.
 - `panel/src/add.rs`: `.h(px(24.))` of the box, `.h(px(28.))` of the bar: `look::tall`.
 - `panel/src/list.rs`: `.h(px(22.))`, `.h(px(24.))`: `look::tall`. `filter_chip.rs`: the pill's `.h(px(18.))`: `look::tall(18.)`.
+- `dock/src/menus.rs:15`: `Popup::Layout => LAYOUT * gpui::text_scale().max(1.)`,
+  or "Reset toolbar position and size" is cut.
 - Menu rows, `.h(px(28.))`: `look::row_height()` in `panel/src/menu.rs`, `panel/src/filter_chip.rs` ("Go to rule") and `dock/src/menus.rs`.
 
 The art of the other game (`woke.uiArt`, `woke.uiArt.poe2`) isn't carried over:
