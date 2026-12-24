@@ -18,5 +18,9 @@ How it works is written at the top of `gpui/src/zoom.rs`;
 `crates/ui/tests/zoom.rs` proves it. Apply it after `faults.patch`.
 
 The third is `kept-tooltip.patch`: while Alt is held a tooltip stays where it is
-and no other takes its place, as with the game's own inspect. The tests named
-`alt_keeps_a_tooltip` in `crates/panel/src/testing.rs` prove it. Apply it last.
+and no other takes its place, as with the game's own inspect, and a press on it
+doesn't close it. `Window::hide_tooltip` closes the open one (it was dragged off,
+`crates/ui/src/kept.rs`), and one that calls `Window::keep_tooltip_on_wheel` as it
+is drawn gets the mouse wheel instead of closing (a PoE 2 gem's level). The tests
+`alt_keeps_a_tooltip`, `a_tooltip_is_dragged_off_and_compared` and
+`the_wheel_turns_a_gems_level` in `crates/panel/src/testing.rs` prove it. Apply it last.

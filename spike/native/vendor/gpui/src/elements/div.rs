@@ -3877,7 +3877,9 @@ pub(crate) fn register_tooltip_mouse_handlers(
     window.on_mouse_event({
         let active_tooltip = active_tooltip.clone();
         move |_: &MouseDownEvent, _phase, window: &mut Window, _cx| {
-            if !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)) {
+            // A click beside one kept with Alt leaves it.
+            if !window.modifiers().alt
+                && !tooltip_id.is_some_and(|tooltip_id| tooltip_id.is_hovered(window)) {
                 clear_active_tooltip_if_not_hoverable(&active_tooltip, window);
             }
         }
@@ -3924,6 +3926,9 @@ pub(crate) fn register_tooltip_mouse_handlers(
     window.on_mouse_event({
         let active_tooltip = active_tooltip.clone();
         move |_: &ScrollEvent, _phase, window: &mut Window, _cx| {
+            if window.tooltip_takes_wheel {
+                return;
+            }
             // Scrolling moves content under a still pointer, so a pending tooltip would otherwise
             // be shown over whatever element ends up beneath it.
             let is_waiting_for_show = matches!(
@@ -4122,6 +4127,10 @@ fn handle_tooltip_check_visible_and_update(
         CancelHide(AnyTooltip),
     }
 
+    if window.tooltip_let_go {
+        clear_active_tooltip(active_tooltip, window);
+        return false;
+    }
     let is_hovered = window.modifiers().alt
         || check_is_hovered(window)
         || (tooltip_is_hoverable && tooltip_bounds.contains(&window.mouse_position()));

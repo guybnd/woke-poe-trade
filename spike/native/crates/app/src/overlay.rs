@@ -24,6 +24,7 @@ use woke_settings::{Settings, keys};
 mod dock;
 mod checks;
 mod item_ties;
+mod kept;
 mod leagues;
 mod looks;
 mod loot_ties;
@@ -256,6 +257,8 @@ pub struct Overlay {
     _dock: [Subscription; 2],
     /// The icons over the game while you play.
     play: play::Playing,
+    /// The tooltips dragged off their rows.
+    kept: kept::Keeping,
     /// What the scans found, drawn on the game.
     marks: marks::Marks,
     /// Every panel is hidden, until the same key. Not kept.
@@ -321,6 +324,7 @@ impl Overlay {
             Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.drop_market(); self.forget_filter(); self.marks_clear(cx) }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
+                self.kept_opened(overlay, cx);
                 crate::performance::in_game(game);
                 self.marks_front(game || overlay, overlay, cx);
                 if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
@@ -369,8 +373,8 @@ impl Overlay {
             Event::MouseOver(ids) => self.play.icons.update(cx, |p, cx| p.mouse_over(&ids, cx)),
             Event::Pressed { id, right } => self.play.icons.update(cx, |p, cx| p.pressed(id, right, cx)),
             Event::KeyboardLost => self.play.icons.update(cx, |p, cx| p.keyboard_lost(cx)),
-            // For keywords in a tooltip that holds the mouse: none does while you play.
-            Event::Alt(_) => {}
+            // A tooltip left over the game takes the mouse while it's held.
+            Event::Alt(on) => self.kept_alt(on, cx),
             // For whoever asked with `platform::type_line`: nobody yet, ChatFailed says it for the pages.
             Event::Line { .. } => {}
             Event::ChatFailed { text } => {
@@ -671,6 +675,7 @@ impl Overlay {
         if self.game != game {
             self.forget_filter();
             self.marks_clear(cx);
+            self.kept_clear(cx);
             // Its page is the other game's; a kept one starts again below.
             self.tools.update(cx, |t, _| t.shut());
         }
@@ -1002,7 +1007,7 @@ impl Overlay {
         (side, events)
     }
     fn hear_side(&self, side: &Entity<Side>, window: &mut Window, cx: &mut Context<Self>) -> Subscription {
-        cx.subscribe_in(side, window, |this: &mut Overlay, _, e: &SideEvent, w, cx| match e {
+        cx.subscribe_in(side, window, |this: &mut Overlay, side, e: &SideEvent, w, cx| match e {
             SideEvent::Check(item) => this.check_related(item, w, cx),
             SideEvent::Keystone(id) => if let Some(Open { shown: Shown::Window(c), .. }) = &this.open {
                 if let View::Check(p) = c.view.clone() { p.update(cx, |p, cx| p.pick_keystone(id, cx)) }
@@ -1011,7 +1016,7 @@ impl Overlay {
             SideEvent::Laid => cx.notify(),
             SideEvent::GoToRule => this.go_to_rule(w, cx),
             SideEvent::Unit(unit) => this.show_in(*unit, cx),
-            SideEvent::Say(words, undo) => if let Some(Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), .. }) = &this.open { p.clone().update(cx, |p, cx| p.say_with(words.clone(), undo.clone(), cx)) },
+            SideEvent::Say(words, undo) => if let Some(Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), .. }) = &this.open { p.clone().update(cx, |p, cx| p.say_with(words.clone(), undo.clone(), cx)) } else { side.update(cx, |s, cx| s.say(words.clone(), undo.clone(), cx)) },
         })
     }
     /// "Prices in", from the list: the window or the card, and the list with it.
@@ -1450,6 +1455,7 @@ impl Overlay {
         self.web.update(cx, |w, _| w.close_trade());
         // Already on its way back: the dock doesn't flash up in between.
         self.active = false;
+        self.kept_opened(false, cx);
         self.playing(cx);
         if self.open.is_some() { self.close(cx) } else { self.on_screen() }
         cx.notify();
@@ -1497,7 +1503,7 @@ impl Render for Overlay {
                 if plain && e.keystroke.key == "enter" && let Some(Open { shown: Shown::Window(Checked { view: View::Check(panel), .. }), .. }) = &this.open {
                     panel.clone().update(cx, |p, cx| if p.can_search() { p.submit(cx) });
                 }
-            })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, _, cx| this.escape(cx)))
+            })).key_context("Overlay").size_full().on_action(cx.listener(|this, _: &Escape, w, cx| if !this.kept_escape(w, cx) { this.escape(cx) }))
             // Asked last of all: whatever lies above may take the button first.
             .child(canvas(|_, _, _| (), { let me = cx.entity().downgrade(); move |_, _, w, _| w.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
                 if phase == DispatchPhase::Bubble && e.button == BACK { let _ = me.update(cx, |this, cx| this.mouse_back(e.position, screen, cx)); }
@@ -1576,6 +1582,7 @@ impl Render for Overlay {
                 let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return place.opacity(solid).into_any_element() };
                 place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity((SEEN + (1. - SEEN) * t) * solid)).into_any_element()
             })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.reminder_drawn()).children(self.drag_ears(cx)).children(self.rig_drawn(cx))
+            .children(self.kept_drawn(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
     }
@@ -1653,6 +1660,7 @@ pub fn run(args: &[String]) {
                 cx.on_focus_lost(window, |this: &mut Overlay, w, cx| w.focus(&this.keys, cx)),
             ];
             let play = play::new(settings.clone(), window, cx);
+            let kept = kept::new(cx);
             let marks = marks::new(host.clone(), settings.clone(), window, cx);
             let web = cx.new(Web::new);
             let _web = cx.subscribe_in(&web, window, |this: &mut Overlay, _, e: &WebEvent, w, cx| match e {
@@ -1691,7 +1699,7 @@ pub fn run(args: &[String]) {
                 marks,
                 hidden: false,
                 holding: Default::default(),
-                play,
+                play, kept,
                 rig: rigged.then(rig::new),
                 span: Span::Day,
                 whisper: None,

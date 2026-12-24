@@ -4,7 +4,7 @@
 use super::numbers::{End2, NumberBox};
 use super::row::gem_icon;
 use super::Panel;
-use gpui::{AnyElement, Bounds, Context, Div, Path, PathBuilder, Pixels, Rgba, SharedString, Window, canvas, div, point, prelude::*, px, relative};
+use gpui::{AnimationExt, AnyElement, Bounds, Context, Div, Path, PathBuilder, Pixels, Rgba, SharedString, Window, canvas, div, point, prelude::*, px, relative};
 use woke_price::*;
 use woke_ui::look::tall;
 use woke_ui::theme::*;
@@ -61,7 +61,12 @@ impl Panel {
         div().id(key("group-row")).flex().flex_col().py(px(7.)).pr(px(4.)).pl(px(if head.is_some() { 4. } else { 24. })).border_b_1().border_color(SLATE)
             .child(div().flex().items_center().min_h(px(18.)).label(LG).line_height(relative(1.2)).text_color(FG)
                 .child(div().id(key("tick")).flex_none().w(px(20.)).cursor_pointer().text_color(if on { FG } else { GREY })
-                    .child(tick_box(on, px(14.)))
+                    .map(|d| if !on && head.is_some_and(|g| g.expanded) {
+                        // Open but not ticked: its rows do nothing until it is.
+                        let mix = |t: f32| Rgba { r: SLATE.r + (GREY.r - SLATE.r) * t, g: SLATE.g + (GREY.g - SLATE.g) * t, b: SLATE.b + (GREY.b - SLATE.b) * t, a: 1. };
+                        d.child(div().child(tick_box(false, px(14.))).with_animation("unticked", gpui::Animation::new(std::time::Duration::from_secs(1)).repeat(),
+                            move |d, t| d.text_color(mix(gpui::ease_out_quint()(1. - (2. * t - 1.).abs())))))
+                    } else { d.child(tick_box(on, px(14.))) })
                     .on_click(cx.listener(move |this, _, _, cx| this.edit(cx, |p| p.tick(id)))))
                 .child(words).children(arrow).children(support_tier(f).map(|t| t.ml(px(8.))))
                 .child(div().flex_1().min_w(px(8.))).children(right))

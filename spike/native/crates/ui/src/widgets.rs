@@ -74,3 +74,8 @@ pub fn picture(path: &str, size: f32) -> AnyElement {
         None => div().size(px(size)).flex_none().into_any_element(),
     }
 }
+
+/// A key, as it's named on the keyboard.
+pub fn key_cap(key: &'static str) -> Div {
+    div().flex_none().num(XS).line_height(px(14.)).px(px(5.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).text_color(FG).child(key)
+}

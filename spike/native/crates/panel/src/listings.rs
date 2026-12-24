@@ -917,7 +917,7 @@ impl Panel {
             .id(("listing", i)).relative().border_b_1().border_color(LINE_SOFT).opacity(fade).hover(|s| s.bg(ACCENT_SOFT).opacity(fade.max(0.85)))
             .when(lit, |d| d.bg(Rgba { a: 0.14, ..line.seller.map_or(LOWER, |s| s.0) }))
             .when(line.in_range, |d| d.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(ACCENT)))
-            .map(|d| if super::item_tip::has_item_tip(&self.data, &x.listed_item) { d.tooltip(super::item_tip::item_tip(self.data.clone(), x.listed_item.clone())) }
+            .map(|d| if super::item_tip::has_item_tip(&self.data, &x.listed_item) { d.tooltip(super::item_tip::inspect::with_menu(super::item_tip::item_tip(self.data.clone(), x.listed_item.clone()))) }
                 else if let Some(words) = line.row.title(&t.listings[line.row.members[0]]) { d.tooltip(tip(words)) } else { d })
             .children(line.seller.map(|(tone, _)| div().absolute().right_0().top_0().bottom_0().w(px(3.)).bg(tone)))
             .when(woke_net::table::tip::tip_item(&x.listed_item).is_some(), |d| d.on_mouse_down(gpui::MouseButton::Right, cx.listener(move |this, e: &gpui::MouseDownEvent, _, cx| this.open_item_menu(i, e.position, cx))))
@@ -964,6 +964,7 @@ impl Panel {
         entry.colour = match t.rarity { "UNIQUE" | "RELIC" => UNIQUE, "RARE" => RARE, "MAGIC" => MAGIC, _ => NORMAL };
         entry.kind = None;
         if let Some(r) = read { (entry.text, entry.check) = (Some(text), Some(Box::new(r))) }
+        if let Some(t) = super::ties::menu(cx) { t.menu_known(cx) }
         self.item_menu = Some(ItemMenu { at, item: Some(entry), units: false });
         cx.notify();
     }

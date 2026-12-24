@@ -3,7 +3,7 @@
 //! filter, and the tip at the list's foot.
 use super::Panel;
 use super::files;
-use super::ninja::key_cap;
+use woke_ui::widgets::key_cap;
 use gpui::{AnyElement, Context, Div, SharedString, Stateful, div, prelude::*, px, relative};
 use std::collections::HashMap;
 use woke_core::Namespace;

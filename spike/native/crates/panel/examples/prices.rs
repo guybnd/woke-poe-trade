@@ -364,13 +364,15 @@ fn lend(shop: &Shop, kept: &Path, cx: &mut App) {
         fn search_keys(&self) -> Option<String> { Some("Ctrl + Space".into()) }
         fn search(&self, _: &str, _: &mut App) {}
         fn watched(&self, _: &str, _: &str) -> Option<bool> { Some(false) }
+        fn menu_hint(&self) -> bool { std::env::var("WOKE_MENU_HINT").is_ok() }
+        fn menu_known(&self, _: &mut App) {}
         fn watch(&self, _: &str, _: &str, _: bool, _: &mut App) -> woke_panel::ties::Undo { std::rc::Rc::new(|_| {}) }
     }
     let game = if shop.data.is_poe2() { Game::Poe2 } else { Game::Poe1 };
     let kit = Kit::new(shop.data.clone(), Tables::load(&shop.public.join("data"), game).unwrap(), &shop.public.join("data"), &kept.join("lend"));
     let market = shop.market(Site::Listed);
     let sources = Sources { history: History::new(&market.client, kept), unid: Arc::new(UnidPrices::new(&market.client, kept.join("none"), || {})), chances: None, league_start: None, leagues: Arc::from([]) };
-    cx.set_global(woke_panel::ties::Ties { market: Some(market), sources: Some(sources), kit: Some(Arc::new(kit)), menu: Some(std::rc::Rc::new(Menu)) });
+    cx.set_global(woke_panel::ties::Ties { market: Some(market), sources: Some(sources), kit: Some(Arc::new(kit)), menu: Some(std::rc::Rc::new(Menu)), stash: Some(Arc::new(woke_panel::ties::Stash::new(|_| Some(serde_json::json!({ "tabs": [{ "items": [{ "name": "", "typeLine": "Deafening Essence of Greed", "stack": 34 }, { "name": "", "typeLine": "Iron Rune", "stack": 1200 }] }] }))))) });
 }
 
 type Made = (Vec<Part>, bool);
@@ -391,7 +393,7 @@ fn main() {
     let one = Arc::new(Shop::new(&public, &fixtures, &kept, false));
     let two = Arc::new(Shop::new(&public, &fixtures, &kept, true));
     let shots = shots(one, two, kept);
-    let full = size(px(1240.), px(800.));
+    let full = size(px(1620.), px(900.));
     let icons = fixtures.join("icons");
     woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
     run(move |cx, done| {
@@ -794,9 +796,9 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         About { item: Arc::new(item), ..about }
     };
     // Whole windows with their list, as the overlay lays them: the list towards the screen's middle.
-    let windows: [(&'static str, bool, &'static str, bool); 11] = [
+    let windows: [(&'static str, bool, &'static str, bool); 12] = [
         ("side-menu", false, "unique-kaoms-heart", true), ("side-menu-poe2", true, "ITEM::Exalted Orb", true),
-        ("side-unique", false, "unique-kaoms-heart", false), ("side-foulborn", false, "unique-kaoms-heart-foulborn", true), ("side-beast", false, "beast-craicic-vassal", false),
+        ("side-unique", false, "unique-kaoms-heart", false), ("side-said", false, "unique-kaoms-heart", false), ("side-foulborn", false, "unique-kaoms-heart-foulborn", true), ("side-beast", false, "beast-craicic-vassal", false),
         ("side-beast-keep", false, "beast-wild-hellion-alpha-keep", false), ("side-timeless", false, "unique-brutal-restraint-330", false), ("side-version", false, "unique-impresence-fire", false),
         ("side-base", false, "normal-glorious-plate", false), ("side-jewel", false, "rare-jewel-cobalt", false), ("side-poe2-exalted", true, "ITEM::Exalted Orb", false),
     ];
@@ -822,6 +824,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
                     let _ = cx.update(|cx| list.update(cx, |l, cx| l.show_menu(cx)));
                 }).detach();
             }
+            if name == "side-said" { list.update(cx, |l, cx| l.say("Watching Kaom's Heart".into(), Some(std::rc::Rc::new(|_| {})), cx)) }
             let list: AnyView = list.into();
             (vec![Part::Row(0., if right { vec![list, window] } else { vec![window, list] })], false)
         }));
@@ -862,6 +865,45 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         add(name, (1220., 780.), 2500, Box::new(move |w, cx| (vec![Part::Row(16., { lend(&shop, &kept, cx); names }.iter().map(|n| woke_panel::by_name::name_tip(&shop.data, *n)(w, cx)).collect())], false)));
     }
 
+    // Tooltips dragged off their rows: two compared, one more at the pointer with Alt held.
+    for (name, poe2, names) in [("kept", false, ["Headhunter", "Belt of the Deceiver", "The Doctor"]), ("kept-poe2", true, ["Headhunter", "Mageblood", "Fireball"])] {
+        let shop = if poe2 { two.clone() } else { one.clone() };
+        let kept = kept.clone();
+        add(name, (1600., 600.), 6500, Box::new(move |w, cx| {
+            lend(&shop, &kept, cx);
+            let tips = woke_ui::kept::KeptTips::host(cx);
+            let table = cx.new(|cx| { cx.observe(&tips, |_, _, cx| cx.notify()).detach(); Table { data: shop.data.clone(), names, tips: tips.clone() } });
+            let win = w.window_handle();
+            cx.spawn(async move |cx| {
+                let alt = Modifiers::alt();
+                let go = async |cx: &mut AsyncApp, wait: u64, event: PlatformInput| {
+                    let _ = win.update(cx, |_, w, cx| { w.dispatch_event(event, cx); w.refresh(); w.draw(cx).clear(cx) });
+                    cx.background_executor().timer(Duration::from_millis(wait)).await;
+                    let _ = win.update(cx, |_, w, cx| { w.refresh(); w.draw(cx).clear(cx); w.draw(cx).clear(cx) });
+                };
+                let to = |x: f32, y: f32, modifiers, held: bool| PlatformInput::MouseMove(MouseMoveEvent { position: point(px(x), px(y)), modifiers, pressed_button: held.then_some(MouseButton::Left) });
+                for (n, (x, y)) in [(640., 130.), (700., 190.)].into_iter().enumerate() {
+                    let row = 30. + 24. * n as f32;
+                    go(cx, 800, to(60., row, Modifiers::none(), false)).await;
+                    let grip = (60. + 80., row + 30.);
+                    go(cx, 100, to(grip.0, grip.1, alt, false)).await;
+                    go(cx, 100, PlatformInput::MouseDown(MouseDownEvent { button: MouseButton::Left, position: point(px(grip.0), px(grip.1)), modifiers: alt, click_count: 1, first_mouse: false })).await;
+                    go(cx, 50, to(grip.0 + 9., grip.1, alt, true)).await;
+                    go(cx, 100, to(x, y, alt, true)).await;
+                    go(cx, 100, PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position: point(px(x), px(y)), modifiers: alt, click_count: 1 })).await;
+                }
+                go(cx, 800, to(60., 78., Modifiers::none(), false)).await;
+                go(cx, 50, to(62., 78., alt, false)).await;
+            }).detach();
+            (vec![Part::Wide(table.into(), 1560.)], false)
+        }));
+    }
+    // What a unique's says under its mods, and with the menu's hint.
+    for (name, names) in [("name-uniques", &["Glorious Vanity", "Foulborn Carcass Jack", "Mageblood"][..])] {
+        let (shop, kept) = (one.clone(), kept.clone());
+        add(name, (1500., 780.), 2500, Box::new(move |w, cx| (vec![Part::Row(16., { lend(&shop, &kept, cx); names }.iter().map(|n| woke_panel::by_name::name_tip(&shop.data, *n)(w, cx)).collect())], false)));
+    }
+
     // The title bar's rate.
     add("rate", (700., 400.), 60, Box::new(move |_, cx| {
         let mut parts = vec![];
@@ -875,6 +917,14 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
         (parts, false)
     }));
     all
+}
+
+struct Table { data: Arc<GameData>, names: [&'static str; 3], tips: Entity<woke_ui::kept::KeptTips> }
+impl Render for Table {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().flex().flex_col().children(self.names.iter().map(|n| div().id(*n).h(px(24.)).w(px(200.)).child(*n).tooltip(woke_panel::by_name::name_tip(&self.data, *n))))
+            .children(self.tips.read(cx).busy().then(|| self.tips.clone()))
+    }
 }
 
 /// `go` calls its second argument when it's through.

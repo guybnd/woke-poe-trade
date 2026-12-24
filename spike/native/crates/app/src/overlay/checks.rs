@@ -13,7 +13,7 @@ use woke_panel::{KeepMagicBase, Panel, SavedPrices, Searches};
 const NET_WORTH: &str = "woke-net-worth";
 const TRADE_SEARCHES: &str = "woke-trade-searches";
 
-fn ask(host: &Host, op: &str, args: &Value) -> Option<Value> { serde_json::from_str(&host.ask(op, args)?.ok()?).ok() }
+pub(super) fn ask(host: &Host, op: &str, args: &Value) -> Option<Value> { serde_json::from_str(&host.ask(op, args)?.ok()?).ok() }
 
 pub(super) fn saved_prices(host: &Arc<Host>) -> SavedPrices {
     let host = host.clone();
