@@ -14,6 +14,9 @@ serde_json = { workspace = true }
 woke-ui = { path = "../ui" }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit"] }
 
+[target.'cfg(not(windows))'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 gpui_platform = { version = "=0.3.0", default-features = false, features = ["test-support"] }
 gpui = { version = "=0.3.0", default-features = false, features = ["font-kit", "test-support"] }
