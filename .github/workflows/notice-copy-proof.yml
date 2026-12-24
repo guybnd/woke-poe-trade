@@ -14,7 +14,7 @@ jobs:
       with: { fetch-depth: 0 }
     - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with: { node-version: 22 }
-    - run: (cd main && npm ci) && (cd renderer && npm ci)
+    - run: (cd main && npm ci && node node_modules/electron/install.js) && (cd renderer && npm ci)
     - name: How long after the copy the item is noticed
       run: |
         /c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe -nologo -platform:x64 -r:System.Windows.Forms.dll -out:proof\\copy.exe proof\\Copy.cs
