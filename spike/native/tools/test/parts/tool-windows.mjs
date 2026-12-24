@@ -45,7 +45,10 @@ export const TOOLS = [
 ].map(([type, name, sign, game]) => ({ type, name, sign, game }))
 const nameOf = type => TOOLS.find(t => t.type === type).name
 /** Every tool of the game in the settings, as a player has them who put all of them on. */
-const all = (c, game) => { for (const t of TOOLS) if (!t.game || t.game === game) wants(c, t.type, {}) }
+const all = (c, game) => {
+  // One nowhere yet is as the toolbar adds it, so the tool gives itself its own key and place: `wants` skips that.
+  for (const t of TOOLS) if ((!t.game || t.game === game) && !c.widgets.some(w => w.wmType === t.type)) wants(c, t.type, { wmFlags: ['uninitialized'], anchor: undefined })
+}
 
 // ---- a window of a tool ----
 

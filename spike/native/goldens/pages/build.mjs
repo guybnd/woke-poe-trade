@@ -23,7 +23,7 @@ for (const [name, commit] of Object.entries(parts)) {
   fs.writeFileSync(mark, commit)
 }
 for (const name of fs.readdirSync(path.join(native, 'crates'))) {
-  if (['app', 'web', 'platform'].includes(name) || parts[name]) continue
+  if (['app', 'platform'].includes(name) || parts[name]) continue
   run('rsync', ['-a', '--delete', '--exclude', 'target', path.join(native, 'crates', name) + '/', path.join(world, 'crates', name) + '/'])
 }
 run('rsync', ['-a', '--delete', path.join(here, 'host') + '/', path.join(world, 'crates/host') + '/'])

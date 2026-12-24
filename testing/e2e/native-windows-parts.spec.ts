@@ -241,7 +241,7 @@ for (const name of AREAS) {
       if (only && only !== '1' && !only.split(',').includes(id)) continue
       for (const broken of process.env.WOKE_PARTS_BREAK ? [BREAKS[id]].filter(Boolean) : [null]) {
         test(`PoE ${game}: ${id}${broken ? `, broken: ${broken}` : ''}`, async ({ overlay }) => {
-          test.setTimeout(400_000)
+          test.setTimeout(broken ? 900_000 : 400_000)
           const { default: areas } = await import(pathToFileURL(path.join(tools, 'parts/tool-windows.mjs')).href)
           const area = areas.find((a: any) => a.name === name), part = area.parts.find((x: any) => x.id === id)
           const { s, ctx, shut, NotReached } = await rig(overlay, area, game, broken)

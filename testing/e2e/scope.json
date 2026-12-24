@@ -1572,6 +1572,7 @@
   "native-beside.spec.ts": [],
   "native-dock-cards.spec.ts": [],
   "native-first-open.spec.ts": [],
+  "native-holds.spec.ts": [],
   "native-notes.spec.ts": [],
   "native-opens-itself.spec.ts": [
    "renderer/src/parser/",
