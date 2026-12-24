@@ -426,8 +426,6 @@ impl Waiting {
         std::mem::take(&mut self.0).into_iter().filter(|w| now.saturating_duration_since(w.0) < KEPT_FOR).map(|w| w.1).collect()
     }
 }
-/// False: everything over the game is hidden while Alt is held.
-pub fn seen(on: bool) -> Hand { Hand { words: woke_pages::tell::visible(on), wake: false } }
 pub fn chat_dropped(text: &str) -> Hand { Hand { words: woke_pages::tell::chat_dropped(text), wake: false } }
 
 #[cfg(test)]

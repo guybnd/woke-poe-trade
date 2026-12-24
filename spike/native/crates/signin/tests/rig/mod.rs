@@ -1,0 +1,100 @@
+//! The service on a made-up site, with a made-up browser window and disk.
+#![allow(dead_code)]
+use crate::site::{Site, until};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::Duration;
+use woke_net::http::Transport;
+use woke_signin::*;
+
+/// Windows' encryption can't run here. This only keeps the value out of plain sight.
+fn turned(b: &[u8]) -> Vec<u8> { b.iter().map(|b| b ^ 0x5a).collect() }
+pub const STAND_IN: Cipher = Cipher {
+    save: |file, secret| { std::fs::create_dir_all(file.parent().unwrap())?; std::fs::write(file, turned(secret.as_bytes())) },
+    load: |file| String::from_utf8(turned(&std::fs::read(file).ok()?)).ok(),
+    forget: |file| match std::fs::remove_file(file) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e), _ => Ok(()) },
+    wipe: |dir| if dir.join("locked").exists() { Err(std::io::Error::other("in use")) } else { match std::fs::remove_dir_all(dir) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e), _ => Ok(()) } },
+};
+
+/// The window as the player has it.
+#[derive(Default)]
+pub struct Shown { pub heard: Mutex<Option<Heard>>, pub opened: AtomicUsize, pub focused: AtomicUsize, pub closed: AtomicUsize }
+impl Shown {
+    pub fn says(&self, s: Seen) { if let Some(h) = &mut *self.heard.lock().unwrap() { h(s) } }
+    pub fn count(&self) -> (usize, usize) { (self.opened.load(SeqCst), self.closed.load(SeqCst)) }
+}
+struct Fake(Arc<Shown>);
+impl Window for Fake {
+    fn focus(&self) { self.0.focused.fetch_add(1, SeqCst); }
+    fn close(&self) {
+        // It says so later, as a real one does.
+        if let Some(mut h) = self.0.heard.lock().unwrap().take() {
+            self.0.closed.fetch_add(1, SeqCst);
+            std::thread::spawn(move || h(Seen::Closed));
+        }
+    }
+}
+
+pub struct Rig { pub site: Site, pub dir: PathBuf, pub shown: Arc<Shown>, pub events: Arc<Mutex<Vec<Event>>>, pub login: Signin }
+
+pub const QUICK: Times = Times {
+    again: Duration::from_millis(30), patience: Duration::from_secs(20), fresh: Duration::from_secs(30), gap: Duration::ZERO, offer_gap: Duration::ZERO,
+};
+
+pub fn folder(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("woke-signin-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("web/EBWebView")).unwrap();
+    std::fs::write(dir.join("web/EBWebView/Cookies"), "made-up browser cookies").unwrap();
+    dir
+}
+pub fn keep(dir: &Path, secret: &str) { (STAND_IN.save)(&dir.join("login.bin"), secret).unwrap() }
+
+pub fn start(site: &Site, dir: PathBuf, times: Times) -> Rig { start_on(site, dir, times, site.wire(), site.wire()) }
+pub fn start_on(site: &Site, dir: PathBuf, times: Times, main: Arc<dyn Transport>, probe: Arc<dyn Transport>) -> Rig {
+    let (shown, events) = (Arc::new(Shown::default()), Arc::new(Mutex::new(vec![])));
+    let (theirs, to) = (shown.clone(), events.clone());
+    let open: Open = Box::new(move |mut heard| {
+        theirs.opened.fetch_add(1, SeqCst);
+        heard(Seen::Opened(7));
+        *theirs.heard.lock().unwrap() = Some(heard);
+        Ok(Box::new(Fake(theirs.clone())))
+    });
+    let login = Signin::new(Parts { disk: Disk::new(dir.clone(), STAND_IN), open, main, probe, times, hear: Box::new(move |e| to.lock().unwrap().push(e)) });
+    Rig { site: site.clone(), dir, shown, events, login }
+}
+/// Signed in as Made#0001 with the cookie "good", kept from before.
+pub fn signed_in(name: &str) -> Rig { signed_in_with(name, QUICK) }
+pub fn signed_in_with(name: &str, times: Times) -> Rig {
+    let site = Site::new();
+    site.session("good", Some("Made#0001"));
+    let dir = folder(name);
+    keep(&dir, "good");
+    let r = start(&site, dir, times);
+    assert_eq!(r.login.check(), me());
+    r
+}
+pub fn me() -> Status { Status::In("Made#0001".into()) }
+
+impl Rig {
+    pub fn kept(&self) -> Option<String> { (STAND_IN.load)(&self.dir.join("login.bin")) }
+    pub fn asks(&self) -> JoinHandle<Ended> {
+        let l = self.login.clone();
+        std::thread::spawn(move || l.sign_in())
+    }
+    pub fn window(&self, n: usize) { until("the window", || self.shown.count().0 == n && self.shown.heard.lock().unwrap().is_some()) }
+    /// What a call made now carries.
+    pub fn carries(&self) -> Option<String> {
+        use woke_net::http::Request;
+        let _ = self.login.transport().send(&Request::get("www.pathofexile.com", "/carries")).unwrap();
+        self.site.asked("/carries").pop().unwrap().cookie
+    }
+    pub fn again(self) -> Rig {
+        let (site, dir) = (self.site.clone(), self.dir.clone());
+        std::mem::forget(self);
+        start(&site, dir, QUICK)
+    }
+}
+impl Drop for Rig { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.dir); } }

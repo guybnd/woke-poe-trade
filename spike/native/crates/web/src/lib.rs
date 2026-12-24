@@ -14,8 +14,9 @@ pub mod page;
 pub mod vault;
 mod window;
 
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
@@ -59,6 +60,8 @@ pub enum Event {
     /// A page of the site loaded, and this is its login cookie. It may be a
     /// visitor's: only the site can say whose.
     Login(String),
+    /// The site's account page opened, which a visitor is sent away from.
+    Account,
     /// The app's own page said this.
     Said(String),
     /// It wants this web page opened, in the player's own browser.
@@ -77,6 +80,55 @@ enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard
 
 #[derive(Default)]
 struct Line { window: isize, waiting: Vec<Cmd>, answers: Vec<(u64, page::Answer)>, over: bool }
+
+/// The open windows and their folders, and the folders being emptied.
+#[derive(Default)]
+struct Folders { open: Vec<(PathBuf, Arc<Mutex<Line>>)>, emptied: Vec<PathBuf> }
+static FOLDERS: Mutex<Folders> = Mutex::new(Folders { open: vec![], emptied: vec![] });
+static FREED: Condvar = Condvar::new();
+fn folders() -> MutexGuard<'static, Folders> { FOLDERS.lock().unwrap_or_else(|e| e.into_inner()) }
+
+/// A window's hold on its folder, for as long as its browser may write there.
+struct Hold(Arc<Mutex<Line>>);
+impl Hold {
+    fn new(data: &Path, line: &Arc<Mutex<Line>>) -> Hold {
+        let mut all = FREED.wait_while(folders(), |f| f.emptied.iter().any(|d| d == data)).unwrap_or_else(|e| e.into_inner());
+        all.open.push((data.into(), line.clone()));
+        Hold(line.clone())
+    }
+}
+impl Drop for Hold {
+    fn drop(&mut self) {
+        folders().open.retain(|(_, l)| !Arc::ptr_eq(l, &self.0));
+        FREED.notify_all();
+    }
+}
+
+/// Deletes all a browser kept in this folder: logins, cookies, saved pages.
+/// Closes the windows on it first, and one opened meanwhile waits. It takes
+/// seconds, so not for a window's thread. An error: some of it may be left.
+pub fn forget(data: &Path) -> std::io::Result<()> {
+    let lines: Vec<_> = {
+        let mut all = FREED.wait_while(folders(), |f| f.emptied.iter().any(|d| d == data)).unwrap_or_else(|e| e.into_inner());
+        all.emptied.push(data.into());
+        all.open.iter().filter(|(d, _)| d == data).map(|(_, l)| l.clone()).collect()
+    };
+    lines.iter().for_each(|l| send(l, Cmd::Close));
+    // Longer than a window waits for its browser before it ends it.
+    drop(FREED.wait_timeout_while(folders(), Duration::from_secs(20), |f| f.open.iter().any(|(d, _)| d == data)));
+    let until = Instant::now() + Duration::from_secs(5);
+    let done = loop {
+        match std::fs::remove_dir_all(data) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => break Ok(()),
+            // Its last processes let go of their files a moment after they end.
+            Err(_) if Instant::now() < until => std::thread::sleep(Duration::from_millis(100)),
+            done => break done,
+        }
+    };
+    folders().emptied.retain(|d| d != data);
+    FREED.notify_all();
+    done
+}
 
 /// Dropping it closes the window.
 pub struct Browser { line: Arc<Mutex<Line>> }
@@ -100,7 +152,10 @@ impl Browser {
     pub fn open(options: Options, heard: impl FnMut(Event) + Send + 'static) -> std::io::Result<Browser> {
         let line = Arc::new(Mutex::new(Line::default()));
         let theirs = line.clone();
-        std::thread::Builder::new().name("woke-web".into()).spawn(move || window::run(options, theirs, Box::new(heard)))?;
+        std::thread::Builder::new().name("woke-web".into()).spawn(move || {
+            let _hold = Hold::new(&options.data, &theirs);
+            window::run(options, theirs, Box::new(heard))
+        })?;
         Ok(Browser { line })
     }
     fn send(&self, cmd: Cmd) { send(&self.line, cmd) }
@@ -142,6 +197,11 @@ fn is_signed_in_page(url: &str, site: &str) -> bool {
     url.strip_prefix(site).is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#'])) && !url[site.len()..].contains("/login")
 }
 
+/// The account page itself. Signed out, the site sends you from it to the sign-in one.
+fn is_account_page(url: &str, site: &str) -> bool {
+    url.strip_prefix(site).and_then(|rest| rest.strip_prefix("/my-account")).is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#']))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -150,6 +210,30 @@ mod tests {
     fn only_web_pages() {
         for good in ["https://www.pathofexile.com/login", "HTTP://127.0.0.1:80/", "about:blank", ""] { assert!(is_page(good), "{good}") }
         for bad in ["file:///C:/x.html", "steam://run/238960", "javascript:alert(1)", "data:text/html,x", "ms-settings:"] { assert!(!is_page(bad), "{bad}") }
+    }
+    #[test]
+    fn the_account_page() {
+        let site = "https://www.pathofexile.com";
+        for yes in ["https://www.pathofexile.com/my-account", "https://www.pathofexile.com/my-account?x"] { assert!(is_account_page(yes, site), "{yes}") }
+        for no in ["https://www.pathofexile.com/", "https://www.pathofexile.com/my-accounts", "https://www.pathofexile.com/login?to=/my-account", "https://evil.example/my-account"] { assert!(!is_account_page(no, site), "{no}") }
+    }
+    /// No engine runs here: only the folder's part.
+    #[test]
+    fn a_folder_is_emptied_once_its_windows_are_gone() {
+        let data = std::env::temp_dir().join(format!("woke-forget-{}", std::process::id()));
+        std::fs::create_dir_all(data.join("EBWebView")).unwrap();
+        std::fs::write(data.join("EBWebView/Cookies"), "made up").unwrap();
+        let line = Arc::new(Mutex::new(Line::default()));
+        let hold = Hold::new(&data, &line);
+        let there = data.clone();
+        let done = std::thread::spawn(move || forget(&there));
+        while line.lock().unwrap().waiting.is_empty() { std::thread::yield_now() }
+        assert!(matches!(line.lock().unwrap().waiting[0], Cmd::Close));
+        assert!(data.exists());
+        drop(hold);
+        done.join().unwrap().unwrap();
+        assert!(!data.exists());
+        forget(&data).unwrap();
     }
     #[test]
     fn when_to_look_for_the_login() {

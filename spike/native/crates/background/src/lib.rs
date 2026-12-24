@@ -9,7 +9,7 @@ mod time;
 
 pub use json::parse;
 pub use game::{Game, game_of_path, path_for_game};
-pub use site::{Clock, Login, PcClock, SignIn, Signed, Stopped, Tool, TradeKind};
+pub use site::{Clock, Login, LoginNow, PcClock, SignIn, Signed, Stopped, Tool, TradeKind};
 
 use json::Out;
 use serde_json::{Value, json};
@@ -117,6 +117,15 @@ impl Background {
         self.log.on_lines(Some(Box::new(move |lines| to.lines(lines))));
         self.site = Some(site);
         self
+    }
+
+    /// The player signed in or out, or the site ended the login, somewhere
+    /// else in the app. Nothing if this one knows already. Writes a file, and
+    /// may send events.
+    pub fn login_now(&self, now: LoginNow) {
+        if let Some(s) = &self.site {
+            s.login_now(now);
+        }
     }
 
     /// Before each call to the trade site, so that the PoE 2 stash sync gives

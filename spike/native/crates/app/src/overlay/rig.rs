@@ -27,7 +27,7 @@ pub(super) fn listen() -> mpsc::UnboundedReceiver<String> {
 
 impl Overlay {
     pub(super) fn rig_up(&self) -> bool { self.rig.as_ref().is_some_and(|r| r.up) }
-    pub(super) fn rig_told(&mut self, line: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn rig_told(&mut self, line: &str, cx: &mut Context<Self>) {
         let (word, rest) = line.trim_end().split_once(' ').unwrap_or((line.trim_end(), ""));
         match (word, rest) {
             ("areas", on) => {
@@ -41,10 +41,10 @@ impl Overlay {
             ("restore", on) => platform::send(Cmd::RestoreClipboard(on == "on")),
             ("stash", text) => { platform::page_asked(&Said::StashSearch(text.into())); }
             ("chat", text) => { platform::page_asked(&Said::Chat { text: text.into(), at_once: true }); }
-            ("hide", _) => self.hide_all(!self.hidden, window, cx),
+            ("hide", _) => self.hide_all(!self.hidden, cx),
             _ => {}
         }
-        tell(format!("did {line}: open={} active={} pinned={} hidden={} through={}", self.open.is_some(), self.active, self.pinned, self.hidden, self.through));
+        tell(format!("did {line}: open={} active={} pinned={} hidden={}", self.open.is_some(), self.active, self.pinned, self.hidden));
         cx.notify();
     }
     pub(super) fn rig_heard(&mut self, e: &Event) {
@@ -54,7 +54,6 @@ impl Overlay {
             Event::Pressed { id, right } => tell(format!("told {id} {}", if *right { "right" } else { "left" })),
             Event::KeyboardLost => { r.typing = false; tell("lost".into()) }
             Event::Alt(down) => tell(format!("alt {down}")),
-            Event::SeeThrough(on) => tell(format!("through {on}")),
             Event::ChatFailed { text } => tell(format!("dropped {text}")),
             Event::Focus { game, overlay } => tell(format!("focus game={game} overlay={overlay}")),
             _ => {}

@@ -365,6 +365,11 @@ impl Client {
         Ok(Self::with(options, Box::new(crate::http::WinHttp::new(USER_AGENT)?), Box::new(SystemClock::default())))
     }
 
+    /// On a connection others use too, such as the one with the login.
+    pub fn on(options: ClientOptions, transport: Arc<dyn Transport>) -> Self {
+        Self::with(options, Box::new(transport), Box::new(SystemClock::default()))
+    }
+
     pub fn with(options: ClientOptions, transport: Box<dyn Transport>, clock: Box<dyn Clock>) -> Self {
         Client(Arc::new(Inner {
             watch: RwLock::default(),
