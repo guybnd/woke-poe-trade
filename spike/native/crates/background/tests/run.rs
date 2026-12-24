@@ -358,3 +358,21 @@ fn saves_keep_the_order_they_came_in() {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
+
+/// Whoever saves a game's records, the others with that game open know of it, and the other game never has it.
+#[test]
+fn a_game_s_files_are_one_for_everybody() {
+    let dir = folder("one", Game::Poe1);
+    let w = Arc::new(World::new(|_| reply(200, &[], "")));
+    for (game, other) in [(Game::Poe1, Game::Poe2), (Game::Poe2, Game::Poe1)] {
+        let (mine, theirs) = (app(&dir, game, &w), app(&dir, other, &w));
+        let list = |a: &Background| ask(a, "sessions-list", Value::Null).as_array().unwrap().len();
+        assert_eq!((list(&mine), list(&theirs)), (0, 0));
+        woke_background::files_of(&dir, game, "sessions-save", &json!({ "session": { "id": "a", "startedAt": 1 } })).unwrap().unwrap();
+        assert_eq!((list(&mine), list(&theirs)), (1, 0));
+        ask(&mine, "sessions-delete", json!({ "id": "a" }));
+        assert_eq!(woke_background::files_of(&dir, game, "sessions-list", &Value::Null).unwrap().unwrap(), "[]");
+    }
+    assert!(woke_background::files_of(&dir, Game::Poe1, "stash-reader-read", &Value::Null).is_none());
+    let _ = std::fs::remove_dir_all(dir);
+}

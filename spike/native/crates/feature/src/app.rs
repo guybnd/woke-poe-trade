@@ -1,6 +1,8 @@
 //! What the app does for a feature. The app has one, tests have their own.
+use crate::sound::Sound;
 use serde_json::Value;
 use std::sync::Arc;
+use woke_settings::Game;
 
 /// The answer to `App::ask`, as JSON text.
 pub type Asked = Result<String, String>;
@@ -9,9 +11,6 @@ pub type Asked = Result<String, String>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unsent { /** The game wasn't in front. */ Away, /** Too many lines before it. */ Busy }
 
-/// The app's short sounds. Whether and how loud is the player's setting, which the feature reads.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Sound { Whisper { /** 0 to 1. */ volume: f32 }, LiveSearch { volume: f32 }, BigCard { volume: f32 } }
 
 /// Called on a feature's own threads.
 pub trait App: Send + Sync + 'static {
@@ -19,7 +18,8 @@ pub trait App: Send + Sync + 'static {
     /// Changes the settings as they are at that moment, saves them, and tells every window.
     fn change(&self, f: &mut dyn FnMut(&mut Value));
     /// What today's page can ask of its main process: "doc-put", "sessions-list", "trades-add". Waits for the answer.
-    fn ask(&self, op: &str, args: &Value) -> Asked;
+    /// `game`: whose files it's about, which needn't be the one played now; none for what is the same in both.
+    fn ask(&self, game: Option<Game>, op: &str, args: &Value) -> Asked;
     /// Whole lines of a log between two places in it, from the first written at
     /// `since`, each with the time written on it (milliseconds; none on some).
     fn read_back(&self, path: &str, since: Option<i64>, from: u64, to: u64) -> Vec<(String, Option<i64>)>;
@@ -29,6 +29,8 @@ pub trait App: Send + Sync + 'static {
     fn sound(&self, sound: Sound);
     /// Opens a tool's window. `to`: where in it, as its window understands it.
     fn open(&self, kind: &str, to: Value);
+    /// A web page, in the player's own browser: http and https only.
+    fn link(&self, url: &str);
     /// A notification of Windows' own.
     fn alert(&self, title: &str, body: &str);
     /// An event for today's pages that are still open.
