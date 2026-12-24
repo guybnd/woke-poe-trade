@@ -310,7 +310,7 @@ export interface TreeNote {
   underBold: boolean
 }
 type IpcWokeDock =
-  Event<'OVERLAY->MAIN::woke-dock', { kind: 'deck-hit', hit: DeckHit | null } | { kind: 'tree-marks', of: 'build' | 'atlas', marks: TreeMarks | null }>
+  Event<'OVERLAY->MAIN::woke-dock', { kind: 'deck-hit', hit: DeckHit | null } | { kind: 'tree-marks', of: 'build' | 'atlas', marks: TreeMarks | null } | { kind: 'essence-labels', labels: Array<{ lines: string[], at: { x: number, y: number } }> }>
 
 type IpcWokeHoverZones =
   Event<'OVERLAY->MAIN::woke-open-overlay', undefined> |

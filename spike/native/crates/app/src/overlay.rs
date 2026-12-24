@@ -369,16 +369,16 @@ impl Overlay {
         if !self.titled { platform::send(Cmd::Titles(titles(&s.value, &prefs))) }
     }
     /// What the Price check page says, for the next checks and the trade client.
-    fn apply_choices(&self) {
+    fn apply_choices(&self, cx: &mut Context<Self>) {
         let c = Choices::read(&self.settings.borrow().value, self.game == Game::Poe2);
         if let Some((m, _)) = &self.market { m.client.set_options(ClientOptions { api_latency_seconds: c.latency, account_name: c.account.clone(), ..m.client.options() }) }
         if let Some(b) = &self.books { b.kit.set_player(c) }
-        self.marks_know();
+        self.marks_know(cx);
     }
     /// The hotkeys and what else the game side needs, from the settings as they are now.
     fn apply_settings(&mut self, cx: &mut Context<Self>) {
         self.apply_prefs(cx);
-        self.apply_choices();
+        self.apply_choices(cx);
         self.follow_league(cx);
         let s = self.settings.borrow();
         let on = |k: &str| s.value[k] == true;
@@ -657,7 +657,7 @@ impl Overlay {
         self.clusters = Some(Clusters::new(&market.client, move || { let _ = clusters.unbounded_send(()); }));
         market.prices.go_on(self.prices[usize::from(poe2)].take());
         self.market = Some((market.clone(), sources));
-        self.apply_choices();
+        self.apply_choices(cx);
         self.keep_prices();
         cx.spawn(async move |this, cx| while heard.next().await.is_some() {
             while heard.try_recv().is_ok() {}
@@ -676,7 +676,7 @@ impl Overlay {
                     Some(Shown::Rule { .. } | Shown::Note(_) | Shown::Ready) | None => {}
                 }
                 this.loot_prices(cx);
-                this.marks_know();
+                this.marks_know(cx);
             });
             if told.is_err() { break }
         }).detach();
@@ -1385,7 +1385,7 @@ impl Render for Overlay {
                         let gap = px(self.gap());
                         div().absolute().top_0().h_full().flex().items_center().when(*right, |d| d.right(gap)).when(!*right, |d| d.left(gap)).child(div().occlude().child(card.clone()))
                     }
-                    Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone())),
+                    Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone()).children(self.marks_undo(text, cx))),
                     Shown::Ready => {
                         let s = self.settings.borrow();
                         let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();

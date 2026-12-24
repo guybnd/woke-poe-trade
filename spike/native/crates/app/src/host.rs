@@ -21,9 +21,9 @@ use woke_setup::{Ask, Setup};
 use woke_web::{Browser, Event, Mouth, Options, Own, Place, page};
 
 /// Drawn natively, so never on a page.
-pub const NATIVE: [&str; 6] = ["menu", "price-check", "woke-loot-filter", "big-hit", "tree-marks", "notices"];
+pub const NATIVE: [&str; 7] = ["menu", "price-check", "woke-loot-filter", "big-hit", "tree-marks", "scan-marks", "notices"];
 /// The scans whose results are drawn over the game here.
-const DRAWN: [&str; 3] = ["essence-scan", "tree-overlay", "atlas-overlay"];
+const DRAWN: [&str; 4] = ["essence-scan", "runeshape-scan", "tree-overlay", "atlas-overlay"];
 const SETUP: (i32, i32) = (820, 600);
 
 /// For the overlay, from any thread.
@@ -192,7 +192,8 @@ impl Host {
             let (mouths, tell) = (self.mouths.clone(), self.tell.clone());
             Sight::new(Arc::new(move |name: &str, payload: Value| {
                 if payload["topic"].as_str().is_some_and(|t| DRAWN.contains(&t)) { let _ = tell.unbounded_send(Word::Scan(payload.clone())); }
-                mouths.say(&woke_pages::event(name, payload))
+                // A right-click on a rune is answered where the rune is drawn.
+                if payload["topic"] != "runeshape-scan" || payload["data"]["type"] != "right-click" { mouths.say(&woke_pages::event(name, payload)) }
             }), web, self.marks.clone())
         };
         *lock(&self.playing) = Playing { poe2: game == Game::Poe2, client, desk: None, sight: Some(sight) };

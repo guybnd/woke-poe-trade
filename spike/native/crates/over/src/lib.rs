@@ -165,6 +165,8 @@ impl Over {
         let ours = match what["kind"].as_str() {
             Some("deck-hit") => { self.popup.hit(&what["hit"], cx); true }
             Some("tree-marks") => self.trees.told(what),
+            // "Read once" pressed in the page's own window.
+            Some("essence-labels") => { self.labels(what, cx); false }
             _ => false,
         };
         if ours { self.changed(cx) }

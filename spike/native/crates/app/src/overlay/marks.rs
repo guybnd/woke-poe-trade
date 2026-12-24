@@ -19,7 +19,7 @@ use woke_ui::theme::*;
 #[derive(Default)]
 pub(super) struct Known { book: Option<Arc<PriceBook>>, unit: PriceUnit, data: Option<Arc<GameData>> }
 
-pub(super) struct Marks { over: Entity<Over>, known: Rc<RefCell<Known>>, /** There's something to draw. */ up: bool, _heard: Subscription }
+pub(super) struct Marks { over: Entity<Over>, known: Rc<RefCell<Known>>, /** There's something to draw. */ up: bool, /** The note with a way back: its words. */ undo: Option<SharedString>, _heard: Subscription }
 
 pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Window, cx: &mut Context<Overlay>) -> Marks {
     let known = Rc::<RefCell<Known>>::default();
@@ -36,32 +36,45 @@ pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Win
             let found = [Namespace::Item, Namespace::Unique, Namespace::DivinationCard, Namespace::Gem].into_iter().find_map(|ns| d.items_by_ref(ns, name)?.first().map(|b| b.icon.to_string()))?;
             (found.starts_with('/') || found.starts_with("http")).then(|| found.into())
         }),
+        file: Arc::new(|name| std::fs::read_to_string(crate::paths::data().join("data").join(name)).ok()),
     }, cx));
     let _heard = cx.subscribe_in(&over, window, |this: &mut Overlay, _, e: &OverEvent, w, cx| match e {
         OverEvent::Shows(on) => { this.marks.up = *on; this.on_screen(); cx.notify() }
-        OverEvent::Changed => this.save_settings(),
+        OverEvent::Settings => { this.save_settings(); this.tools.read(cx).told() }
+        OverEvent::Say { text, undo } => { let text = SharedString::from(text.clone()); this.marks.undo = undo.then(|| text.clone()); this.note(text, w, cx) }
+        // The item's tooltip over the open overlay isn't in yet.
+        OverEvent::Tip(_) => {}
         OverEvent::Failed(why) => { this.say(format!("scan: {why}")); this.note(why.clone(), w, cx) }
     });
-    Marks { over, known, up: false, _heard }
+    Marks { over, known, up: false, undo: None, _heard }
 }
 
 impl Overlay {
-    pub(super) fn marks_heard(&self, event: &Value, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| o.heard(event, cx)) }
+    pub(super) fn marks_heard(&self, event: &Value, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| { o.heard(event, cx); }) }
     /// A scan's key that the marks answer. False: the page's.
     pub(super) fn marks_key(&self, target: &str, cx: &mut Context<Self>) -> bool { self.marks.over.update(cx, |o, cx| o.key(target, cx)) }
     pub(super) fn marks_front(&self, on: bool, open: bool, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| { o.open(open, cx); o.front(on, cx) }) }
     /// What a page found and leaves to be drawn here.
     pub(super) fn marks_told(&self, what: &Value, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| o.told(what, cx)) }
     /// New prices, another league, or another game's data.
-    pub(super) fn marks_know(&self) {
+    pub(super) fn marks_know(&self, cx: &mut Context<Self>) {
         *self.marks.known.borrow_mut() = Known {
             book: self.market.as_ref().map(|(m, _)| m.prices.book()),
             unit: self.books.as_ref().map(|b| b.kit.unit()).unwrap_or_default(),
             data: self.books.as_ref().map(|b| b.kit.data.clone()),
         };
+        self.marks.over.update(cx, |o, cx| o.known(cx));
+    }
+    /// The way back on a note that has one.
+    pub(super) fn marks_undo(&self, note: &SharedString, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        (self.marks.undo.as_ref() == Some(note)).then(|| woke_ui::widgets::button("marks-undo").child("Undo").on_click(cx.listener(|this, _, _, cx| {
+            this.marks.undo = None;
+            this.marks.over.update(cx, |o, cx| o.undo(cx));
+            this.close(cx);
+        })))
     }
     pub(super) fn marks_clear(&self, cx: &mut Context<Self>) {
-        self.marks_know();
+        self.marks_know(cx);
         self.marks.over.update(cx, |o, cx| o.clear(cx));
     }
     /// The marks lie under every window.

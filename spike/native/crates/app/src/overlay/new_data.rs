@@ -48,7 +48,7 @@ impl Overlay {
         if let Some((market, _)) = &self.market { market.prices.read_from(books.root.join("data")) }
         if let Some(set) = &books.set { self.say(format!("data: version {}", set.version)) }
         self.books = Some(books);
-        self.apply_choices();
+        self.apply_choices(cx);
     }
 
     /// Asks now and then for as long as this game runs.

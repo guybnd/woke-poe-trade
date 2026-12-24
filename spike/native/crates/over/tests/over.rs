@@ -112,6 +112,14 @@ fn told(d: &mut Desk, what: Value) { let o = d.over.clone(); d.cx.update_entity(
 fn hit(sample: bool) -> Value { json!({ "kind": "deck-hit", "hit": { "name": "The Doctor", "art": null, "chaos": 900, "deck": 2, "result": 894.5, "chaosText": "5 div", "resultText": "+5 div", "sample": sample } }) }
 
 #[test]
+fn read_once_in_the_pages_window_pins_too() {
+    let mut d = Desk::new(Ok(Value::Null));
+    told(&mut d, json!({ "kind": "essence-labels", "labels": [{ "lines": ["Screaming Essence of Misery"], "at": { "x": 0.5, "y": 0.5 } }] }));
+    assert_eq!(d.said(), [OverEvent::Shows(true)]);
+    d.later(11);
+    assert_eq!(d.said(), [OverEvent::Shows(false)]);
+}
+#[test]
 fn a_big_hit_shows_for_six_seconds() {
     let mut d = Desk::new(Ok(Value::Null));
     told(&mut d, hit(false));
