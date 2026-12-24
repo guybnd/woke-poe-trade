@@ -127,12 +127,27 @@ every call to it too: no call leaves the PC.
 
 ## Results (24 December 2026)
 
-| Piece | Where | Compared | Handed over |
-| --- | --- | --- | --- |
-| Game log | `src/log` | 3,200 cases, 0 different | yes, `81555d612` |
-| Saved files: sessions, deck sessions, trades, offers, deaths | `src/files/{sessions,lists,mod}.rs` | with the price files: 6,344 cases, 0 different | yes, this commit |
-| Price files | `src/files/market.rs` | as above | not yet |
-| Stash tabs, sales, PoE 2 stash, character, switches, trade allowance | `src/site` | 11,606 cases on a made-up site | not yet |
+All of it is written. It is handed over once, as a whole, after one last test
+pass on the final code (steps under "On a clean Linux machine"). The last full
+comparison was at `84e8783b3`, before the price history's last speed change:
+
+| Piece | Where | Cases | Different cases (PoE 1 / PoE 2) | Differences |
+| --- | --- | --- | --- | --- |
+| Game log | `src/log` | 3,200 | 1,731 / 1,253 | 1, a fault in the test (below) |
+| Saved files and market prices | `src/files` | 6,344 | 1,511 / 1,510 | 0 |
+| Stash tabs, sales, PoE 2 stash, character, switches, trade allowance | `src/site` | 11,606, on a made-up site | 1,714 / 1,716 | 0 |
+
+The one difference: the test deleted the log and made it again, and Linux can
+give the new file the old one's number. Both apps then read on from the old
+place. The test now makes the new file first; that has not been run yet.
+
+**Still owed on the final code:**
+
+- the full comparison, and the counts of different cases with it
+- the Windows compile check
+- the times, above all "history of new items near the top" (the slow first
+  price history request): one run at `84e8783b3` had PoE 2 slower than today,
+  0.09 ms against 0.07. The speed change since is for that and is not measured.
 
 PoE 1 and PoE 2 are both in every number.
 
@@ -148,7 +163,40 @@ too.
 
 ### Times
 
-@@TIMES@@
+**Not the final code, and a busy PC.** Three runs while the code still changed;
+milliseconds, the middle one (quickest to slowest). Under load, single runs had
+native slower at times in "save the deaths", "save the same prices", "reads and
+merges sales" and finding the log.
+
+| | PoE 1 today | PoE 1 native | PoE 2 today | PoE 2 native |
+| --- | --- | --- | --- | --- |
+| first list of 600 sessions | 252 (198-624) | 39.4 (38.6-232) | 349 (335-437) | 85.9 (49.5-113) |
+| 600 sessions again | 16.1 (9.32-32.9) | 5.89 (2.69-15.4) | 17.4 (10.9-39.6) | 5.63 (3.02-20.9) |
+| save a session | 7.01 (4.36-13.5) | 5.01 (3.31-9.11) | 5.44 (4.19-46.8) | 4.23 (3.33-8) |
+| list 2,000 trades | 6.18 (2.94-18.7) | 2.63 (1.76-4.72) | 4.85 (3.07-19.8) | 2.64 (1.91-13.8) |
+| add a trade | 10.6 (4.8-29.1) | 6.31 (3.17-15.2) | 11.8 (5.23-31.8) | 7.46 (3.28-20.9) |
+| read the deaths | 3.21 (1.69-4.47) | 1.14 (0.77-2.29) | 3.36 (1.83-21.2) | 1.14 (0.67-7.51) |
+| save the deaths | 7.78 (4.79-15.3) | 5.09 (4.26-19.2) | 9 (4.71-36.3) | 7.1 (4.39-11.8) |
+| first prices of 60 items over 14 days | 227 (175-555) | 121 (82.1-337) | 291 (185-387) | 163 (101-175) |
+| prices of 60 items over 14 days, again | 191 (116-907) | 1.9 (1.39-15.2) | 231 (146-534) | 2.98 (1.65-7.52) |
+| first history of an item, 45 days | 690 (507-1.62e+03) | 222 (189-441) | 713 (571-727) | 293 (214-312) |
+| history of an item, again | 0.1 (0.08-0.48) | 0.01 (0.01-0.04) | 0.14 (0.07-1.46) | 0.02 (0.01-0.11) |
+| history of new items near the top | 0.15 (0.09-1.48) | 0.09 (0.04-0.21) | 0.22 (0.15-0.89) | 0.1 (0.06-0.21) |
+| history of other items | 9.47 (5.92-48.1) | 0.15 (0.08-6.01) | 10.1 (5.93-16.3) | 0.15 (0.09-0.41) |
+| prices of 60 items, history open | 5.52 (3.36-46.1) | 2.01 (1.58-5.05) | 5.57 (4.16-27) | 2.73 (1.94-13.2) |
+| all prices of a day | 8.14 (4.91-23.3) | 0.87 (0.75-3.34) | 9.48 (5.85-33.1) | 0.87 (0.67-7.01) |
+| all prices at a time | 17.6 (10.1-37.5) | 7.06 (4.04-26.6) | 21.1 (10.6-35.5) | 7.18 (5.73-14.3) |
+| first line of a category, 6 hours | 239 (142-324) | 94.4 (72.1-182) | 228 (201-241) | 115 (104-137) |
+| line of a category, again | 1.66 (1.26-3.42) | 1.51 (0.93-1.94) | 2.15 (1.42-6.59) | 1.55 (1.11-4.58) |
+| save new prices | 77.6 (53.9-174) | 44.7 (36.4-140) | 88.3 (71.7-146) | 50.6 (46-125) |
+| save the same prices | 28.5 (15.7-35.1) | 12.7 (8.09-47) | 24.2 (19.4-41.3) | 13.7 (9.7-53.2) |
+| reads a tab of 6,000 items | 102 (68-288) | 70.9 (56.8-203) | 84 (52.1-751) | 59.5 (45.3-546) |
+| shows the saved stash | 14.7 (6.45-39.1) | 2.77 (1.79-6.23) | 9.98 (6.76-26.9) | 2.65 (1.65-3.98) |
+| reads and merges 5,000 sales | 363 (213-561) | 283 (145-464) | 262 (131-911) | 255 (116-690) |
+| shows the saved sales | 28.6 (16.2-70.5) | 10.1 (5.96-28.9) | 41.9 (14.9-80.5) | 19.1 (5.61-23) |
+| character status | 0.03 (0.02-1.7) | 0.01 (0.01-0.06) | 0.03 (0.01-0.4) | 0.01 (0.01-0.06) |
+| shows the PoE 2 stash | 6.27 (4.31-19.3) | 1.86 (1.22-6.36) | 6.52 (3.97-17.1) | 1.7 (1.1-3.09) |
+| trade allowance | 0.05 (0.03-0.61) | 0.02 (0.02-0.05) | 0.08 (0.05-0.18) | 0.03 (0.02-0.04) |
 
 ### Who writes woke-app.json
 
@@ -157,6 +205,26 @@ back: a lock shared with the app's other settings must cover both. Ops:
 `personal-set`, `experimental-set`, `poe2-stash-sync-set`, `poe2-sync-exclusions`
 with a change, `stash-sign-in`, `stash-sign-out` and `stash-auth-status` when
 that changes who is signed in, and the first read of an older version's file.
+
+### On a clean Linux machine
+
+Not as root (some cases need a file that can't be read). It needs `/proc`, and
+about 1 GB of free disk for the made-up logs. Made with Rust 1.100.1 and Node 22.22.1.
+
+```
+rustup toolchain install 1.100.1 && rustup default 1.100.1
+rustup target add x86_64-pc-windows-msvc
+(cd main && npm ci)          # today's app's Electron and esbuild
+(cd testing && npm ci)
+cd spike/native
+cargo test -p woke-background
+cargo check -p woke-background --all-targets --target x86_64-pc-windows-msvc
+sh goldens/background/run.sh log files signed
+for i in 1 2 3; do SPEED=1 sh goldens/background/run.sh files signed; done
+```
+
+Run the times with nothing else running. All fixtures are in the repo; no login
+and no call to a live site.
 
 ### On the laptop
 

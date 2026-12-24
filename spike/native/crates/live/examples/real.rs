@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 use woke_core::{Game, GameData, parse};
-use woke_live::Sets;
+use woke_live::{SAMPLES, Sets};
 use woke_net::http::Response;
 use woke_price::filters::{Options, create_presets};
 use woke_price::tables::Tables;
@@ -46,19 +46,27 @@ fn main() {
     show(&set.root);
     time("look for a set, one there", &mut || drop(sets.now(game)));
     // In turns, so a busy PC is as busy for both.
-    let (mut before, mut after) = (vec![], vec![]);
+    let sample = SAMPLES[usize::from(game == Game::Poe2)].replace('\r', "");
+    let ms = |t: Instant| t.elapsed().as_secs_f64() * 1000.;
+    let first = |(data, tables): (GameData, Tables), start: &mut Vec<f64>, check: &mut Vec<f64>, t: Instant| {
+        start.push(ms(t));
+        let t = Instant::now();
+        let item = parse(&data, &sample).expect("the sample");
+        let made = create_presets(&data, &tables, &item, &Options::new("Standard")).expect("a check");
+        check.push(ms(t));
+        drop(made);
+    };
+    let [mut before, mut after, mut check_before, mut check_after]: [Vec<f64>; 4] = Default::default();
     for _ in 0..60 {
         let t = Instant::now();
-        drop(load(own, game));
-        before.push(t.elapsed().as_secs_f64() * 1000.);
+        first(load(own, game), &mut before, &mut check_before, t);
         let t = Instant::now();
         let s = sets.now(game).unwrap();
-        drop(load(&s.root, game));
-        after.push(t.elapsed().as_secs_f64() * 1000.);
+        first(load(&s.root, game), &mut after, &mut check_after, t);
     }
-    for (what, all) in [("start before, in turns", &mut before), ("start after, in turns", &mut after)] {
+    for (what, all) in [("start before, in turns", &mut before), ("start after, in turns", &mut after), ("first check before", &mut check_before), ("first check after", &mut check_after)] {
         all.sort_by(f64::total_cmp);
-        println!("{what}: fastest {:.1} ms, middle {:.1} ms", all[0], all[30]);
+        println!("{what}: fastest {:.2} ms, middle {:.2} ms", all[0], all[30]);
     }
     time("every file read and hashed (once a run, in the background)", &mut || assert!(sets.is_sound(&set)));
 }
