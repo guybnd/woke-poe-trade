@@ -49,7 +49,7 @@ pub struct Facts {
 impl Facts {
     pub fn of(game: Game) -> &'static Facts {
         static F: [OnceLock<Facts>; 2] = [OnceLock::new(), OnceLock::new()];
-        let (i, text) = match game { Game::Poe1 => (0, include_str!("../../data/poe1.json")), Game::Poe2 => (1, include_str!("../../data/poe2.json")) };
+        let (i, text) = match game { Game::Poe1 => (0, include_str!("../../dock/data/poe1.json")), Game::Poe2 => (1, include_str!("../../dock/data/poe2.json")) };
         F[i].get_or_init(|| { let mut f: Facts = serde_json::from_str(text).expect("the icon row's data"); f.poe2 = i == 1; f })
     }
 }

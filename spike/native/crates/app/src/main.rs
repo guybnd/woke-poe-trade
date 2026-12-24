@@ -15,6 +15,7 @@ mod bench;
 mod draw;
 mod game_actions;
 mod faults;
+mod features;
 mod held;
 #[cfg(feature = "heap")]
 mod heap;

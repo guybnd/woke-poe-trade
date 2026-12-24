@@ -283,6 +283,8 @@ pub struct Overlay {
     pub(crate) settings: Shared,
     /// Who keeps the settings, and what the browser's pages call.
     host: Arc<Host>,
+    /// The game the host has the calls of.
+    hosted: Option<Game>,
     /// The game's window is there.
     found: bool,
     /// `--title`: a stand-in's window, whatever the settings say.
@@ -373,7 +375,7 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.loads += 1; self.forget_filter(cx); self.marks_clear(cx);
+            Event::GameGone => { self.game_run(false, cx); (self.found, self.active, self.greeting) = (false, false, false); self.see_played(); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.loads += 1; self.forget_filter(cx); self.marks_clear(cx);
                 // Prices go on, as today, and into the saved loot filter: what its open window was still waiting for, too.
                 self.loot_prices(cx);
                 self.price_dock(cx);
@@ -411,6 +413,7 @@ impl Overlay {
             Event::ItemText { target, focus_overlay, text, at, pressed } => {
                 // As in today's app, the page used last gets it: you check an item in a tab beside the game.
                 if self.host.tabs().takes(|| game_actions::item_for_tab(&target, &text, at, focus_overlay, pressed)) { return }
+                self.host.features.told(woke_feature::topics::ITEM, &serde_json::json!({ "text": &text }));
                 let corner = (self.rect.x, self.rect.y);
                 let copy = |text: &str| game_actions::item(&target, text, at, corner, focus_overlay, pressed);
                 match target.as_str() {
@@ -433,7 +436,7 @@ impl Overlay {
                 t if t.starts_with("woke-loot-filter:") => self.filter_key(t.rsplit(':').next().unwrap_or_default(), window, cx),
                 t => match keys::window_key(t, focus_overlay).filter(|(kind, _)| READY.contains(kind)) {
                     Some((_, id)) => self.toggle_tool(id, cx),
-                    None if self.marks_key(t, cx) => {}
+                    None if self.marks_key(t, cx) || self.host.features.key(t) => {}
                     None => if !game_actions::hand(game_actions::action(&target, focus_overlay || self.active)) { self.other(&target, cx) },
                 },
             },
@@ -447,6 +450,7 @@ impl Overlay {
             // A tooltip left over the game takes the mouse while it's held. With the overlay open it hears the key itself.
             Event::Alt(on) => self.kept_alt(on, cx),
             // For whoever asked with `platform::type_line`: Lost says it for everyone.
+            Event::Line { number, sent: Ok(()) } => if self.host.chats.take(number) { self.host.features.sent(number, Ok(())) },
             Event::Line { .. } => {}
             Event::Lost(l) => self.line_lost(l, cx),
             Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
@@ -465,6 +469,13 @@ impl Overlay {
     }
     /// The page tells the player of its own lines, and the note of all others: never both.
     fn line_lost(&mut self, l: Lost, cx: &mut Context<Self>) {
+        // Features say it of their own lines themselves.
+        let theirs = l.asks.iter().filter(|w| matches!(w, Who::App(Some(n)) if {
+            let theirs = self.host.chats.take(*n);
+            if theirs { self.host.features.sent(*n, Err(if l.busy { woke_feature::Unsent::Busy } else { woke_feature::Unsent::Away })) }
+            theirs
+        })).count();
+        if theirs == l.asks.len() { return }
         // The native filter's own reload goes back to waiting, unless another filter was picked meanwhile.
         if l.asks.iter().any(|w| matches!(w, Who::App(_))) && let Some(f) = &self.filter {
             f.update(cx, |f, cx| if l.what.text() == loot::reload_line(&f.file()) { f.reload_dropped(cx) });
@@ -570,10 +581,31 @@ impl Overlay {
         platform::send(Cmd::Hotkeys(s.shortcuts()));
         let keys = on("logKeys");
         drop(s);
+        self.see_features(cx);
         self.play.icons.update(cx, |p, cx| p.settings(cx));
         self.see_tray();
         if std::mem::replace(&mut self.notices.keys, keys) != keys { platform::send(Cmd::LogKeys(keys)); self.on_screen(); cx.notify() }
     }
+    /// The features work for what is played now: the game, its league, and whether it runs.
+    fn see_played(&self) {
+        if self.hosted != Some(self.game) { return }
+        let l = self.leagues.as_ref().filter(|l| l.poe2 == (self.game == Game::Poe2));
+        self.host.features.played(woke_feature::Played {
+            game: settings_game(self.game), league: l.and_then(|l| l.selected()).unwrap_or_default().into(),
+            league_start: l.and_then(|l| l.started_at()).map(|t| t as i64), running: self.found,
+        });
+        if let Some((m, _)) = self.market.as_ref().filter(|_| l.is_some()) { self.host.features.prices(m.prices.book()) }
+    }
+    /// The settings, for the features. Not before the host has this game too:
+    /// one that starts asks for its files at once.
+    fn see_features(&self, cx: &mut Context<Self>) {
+        if self.hosted != Some(self.game) { return }
+        self.features_settings();
+        if self.host.log_is_the_pages() { return }
+        let host = self.host.clone();
+        cx.background_spawn(async move { host.follow_log() }).detach();
+    }
+    fn features_settings(&self) { if self.hosted == Some(self.game) { let s = self.settings.borrow(); self.host.features.settings(&|kind| s.widget_on(kind)) } }
     fn see_tray(&self) {
         let s = self.settings.borrow();
         let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
@@ -762,6 +794,14 @@ impl Overlay {
             Word::Scan(said) => self.marks_heard(&said, cx),
             Word::Character(status) => self.loot_character(&status, cx),
             Word::MapMods(c) => self.keep_maps(&c.0, &c.1, cx),
+            // `to` is for its own window, once it has one here: a page opens as it was.
+            Word::Open(kind, _to) => match self.win {
+                Some(win) => {
+                    let me = cx.weak_entity();
+                    cx.defer(move |cx| { let _ = win.update(cx, |_, w, cx| me.update(cx, |this, cx| { this.open_tool(None, &kind, w, cx); if !this.active { platform::send(Cmd::OpenOverlay) } })); });
+                }
+                None => self.say(format!("not opened, no game yet: {kind}")),
+            },
             Word::Log(line) => self.say(line),
         }
     }
@@ -807,10 +847,16 @@ impl Overlay {
         let s = self.settings.borrow();
         // One that has the overlay to itself (Settings) doesn't open with the next start.
         let alone = |w: &serde_json::Value| w["wmZorder"] == "exclusive" && w["wmWants"] == "show";
-        if !s.widgets().iter().any(alone) { return self.host.save(&s.value) }
+        if !s.widgets().iter().any(alone) {
+            self.host.save(&s.value);
+            drop(s);
+            return self.features_settings()
+        }
         let mut shut = s.value.clone();
         for w in shut["widgets"].as_array_mut().into_iter().flatten().filter(|w| alone(w)) { w["wmWants"] = "hide".into() }
         self.host.save(&shut);
+        drop(s);
+        self.features_settings();
     }
     /// The window is over the game only while there's something to draw on it.
     /// Whatever else is drawn while you play counts here too.
@@ -930,7 +976,12 @@ impl Overlay {
         if let Some(last) = market.prices.last() { let game = usize::from(last.poe2); self.prices[game] = Some(last) }
     }
 
-    fn host_game(&self, game: Game, client: Option<Client>) { if self.found { self.host.play(game, client) } else { self.host.before_play(game, client) } }
+    fn host_game(&mut self, game: Game, client: Option<Client>, cx: &mut Context<Self>) {
+        if self.found { self.host.play(game, client) } else { self.host.before_play(game, client) }
+        self.hosted = Some(game);
+        self.see_played();
+        self.see_features(cx);
+    }
     /// No game runs yet: the page and the prices start all the same, for the
     /// game today's app would pick, the one set in Settings or else the last
     /// played. Again when setup or Settings picks the other one.
@@ -956,13 +1007,13 @@ impl Overlay {
     fn connect(&mut self, poe2: bool, cx: &mut Context<Self>) {
         self.drop_market();
         let game = self.game;
-        if self.offline { return self.host_game(game, None) }
+        if self.offline { return self.host_game(game, None, cx) }
         let (tell, mut heard) = mpsc::unbounded();
         let (told, clusters) = (tell.clone(), tell.clone());
-        let market = match market(poe2, self.host.client(game), move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => { self.say(format!("trade: {e}")); return self.host_game(game, None) } };
+        let market = match market(poe2, self.host.client(game), move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => { self.say(format!("trade: {e}")); return self.host_game(game, None, cx) } };
         let sources = sources(&market, move || { let _ = told.unbounded_send(()); });
         self.web.update(cx, |w, _| w.connected(&market.client));
-        self.host_game(game, Some(market.client.clone()));
+        self.host_game(game, Some(market.client.clone()), cx);
         self.clusters = Some(Clusters::new(&market.client, move || { let _ = clusters.unbounded_send(()); }));
         market.prices.go_on(self.prices[usize::from(poe2)].take());
         self.market = Some((market.clone(), sources));
@@ -987,6 +1038,7 @@ impl Overlay {
                 this.loot_prices(cx);
                 this.price_dock(cx);
                 this.marks_know(cx);
+                this.see_played();
             });
             if told.is_err() { break }
         }).detach();
@@ -2040,6 +2092,7 @@ pub fn run(args: &[String]) {
             Overlay {
                 // One a line: every feature adds its own here.
                 host,
+                hosted: None,
                 found: false,
                 titled,
                 greeting: false,
