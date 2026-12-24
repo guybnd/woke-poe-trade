@@ -8,9 +8,9 @@ Today's app compared with the native one, feature by feature, in PoE 1 and PoE 2
 |---|---|---|---|
 | missing | 1 | 1 | 1 |
 | written, not connected | 5 | 5 | 5 |
-| being built | 3 | 3 | 3 |
+| being built | 5 | 5 | 5 |
 | unclear | 4 | 2 | 5 |
-| done | 102 | 98 | 105 |
+| done | 100 | 96 | 103 |
 | all | 115 | 109 | 119 |
 
 A row is a feature or a group of small ones, so the counts show where work is left, not how much. A feature that is there but lacks a part has a row for the part. The "done" rows are the widest groups.
@@ -25,7 +25,7 @@ A row is a feature or a group of small ones, so the counts show where work is le
 | What | Commit |
 |---|---|
 | Today's app, `master` | `3cbad2fc1` |
-| All native parts, `claude/project-thread-b0g92h` (the merge branch) | `0ebb95c4e` |
+| All native parts, `claude/project-thread-b0g92h` (the merge branch) | `5e65bf65a` |
 
 First count: `278c1ad8a`, of 120 rows. "Tools kept on screen while you play" was a misreading and is gone since `8ff909ef0`: today's app hides the Campaign and Run timer windows in play too, and shows their icon and card, which "Dock cards" and "Pins" cover. Each later count looks at what changed in the merge branch since the last one. Only what is connected there can be "done". The other branches and their unsaved work on the devbox were looked at for "being built" only, and not checked.
 
@@ -41,6 +41,8 @@ First count: `278c1ad8a`, of 120 rows. "Tools kept on screen while you play" was
 | Price check: the skill tooltip on a mercenary warrant (PoE 1) | native-spike-price-check |
 | Reads of a real screen: essence, Expedition, map mods | a Windows run |
 
+The price check's own list (STATUS.md, "Known gaps in the price check") names a few small things no row here covers: the build fit chip, Filters and Size in the look menu, the Rows layout's fold headings, and the PoE 2 Pause sync button.
+
 ## All of it
 
 In "Today", `web/` is `renderer/src/web/`. In "Native", paths start at `spike/native/crates/`. "Notice" is a guess at how much a player would miss it. "-" means the game doesn't have the feature.
@@ -55,7 +57,9 @@ In "Today", `web/` is `renderer/src/web/`. In "Native", paths start at `spike/na
 | Sounds of a pack are copied beside the filter on every save; your own sounds in subfolders | written, not connected | written, not connected | written, not connected | native-spike-look; waits for Guy's yes | main/src/woke/loot-filter.ts | filter-ui/src/sound.rs `install_all`, only called with `IN_GAME` on | some | loot filter | no |
 | Look settings on the native windows: UI size, text size, panel opacity, app colours, window art, Prices in | being built | being built | being built | nobody yet | web/woke/ui/{ui-size,text-scale,panel-opacity,app-colors,ui-art}.ts | connected: sizes, text size, panel opacity, colours, Prices in (app/src/overlay/looks.rs, overlay.rs `follow_unit`). Left: window art, and small ones in ui/LOOK.md: row density in the menus, some boxes that cut big text | some | settings | no |
 | Click a hotkey field and press the new key | being built | being built | being built | native-spike-windows | web/settings/HotkeyInput.vue | a field that waits gets every key (7a50c835d), not merged | some | settings | no |
+| Hover zones: pins, cards, toasts and kept tooltips of the pages take the mouse over the game | being built | being built | being built | native-spike-windows | main/src/woke/hover.ts | pins, cards, kept tooltips and the dock's own notes are native and take the mouse (PlayEvent::Areas, app/src/touch.rs). Left: a page's own notes, with Undo, while its window is hidden (05da4b98e), not merged |  | toolbar during play | no |
 | Gem tooltip on skill rows; rune names with tooltips | being built | being built | being built | the price check thread, no code yet | web/price-check/filters/FilterModifier.vue | panel/src/{row,list}.rs. Left, PoE 1: the skill tooltip on a mercenary warrant |  | price check extras | no |
+| Small listing texts: hover lines, count bar, Currency Exchange note, bulk menu on hover | being built | being built | being built | the price check thread, no code yet | web/price-check/trade/TradeListing.vue | panel/src/listing_words.rs is in. Left: the bulk table's online menu opens on click, not on hover, and Keep only's hint is cut off at the window's edge (STATUS.md) |  | price check | no |
 | Essence scan | unclear | - | unclear | merge branch | main/src/woke/essence-scan-vision.ts | connected, and its prices are drawn over the game (crates/over, app/src/overlay/marks.rs). Reading saved pictures was compared with today's; a real screen was never read | a lot | screen reads | partly: opens, and the reader reads saved screens as today's; no scan tried (PROVEN.md) |
 | Expedition Solver | - | unclear | unclear | merge branch | main/src/woke/runeshape-*.ts | connected (app/src/sight.rs). Reading pictures was compared with today's; taking them from a real screen was never run | a lot | screen reads | partly: opens, and the reader reads saved screens as today's; no scan tried (PROVEN.md) |
 | Stacked decks window | unclear | - | unclear | merge branch | web/woke/stacked-decks | as Sessions | some | other windows | no |
@@ -87,7 +91,6 @@ In "Today", `web/` is `renderer/src/web/`. In "Native", paths start at `spike/na
 | Prices and answers in All tools' find box | done | done | done | merge branch | web/woke/tab-bar/TabBar.vue | net/src/prices/search.rs, dock/src/launcher.rs |  | toolbar during play | no |
 | Theme and size in the dock's layout pop-up; "Next time" keys | done | done | done | merge branch | web/woke/tab-bar/TabBar.vue, web/woke/dock/DockSettings.vue | dock/src/menus.rs, app/src/overlay/dock.rs `next_time` |  | toolbar during play | no |
 | Wickerman dock icon and viscera strip while playing | done | - | done | merge branch | web/woke/wickerman/WickermanDock.vue | crates/dock/src/play/tools/wickerman.rs |  | toolbar during play | no |
-| Hover zones: pins, cards, toasts and kept tooltips of the pages take the mouse over the game | done | done | done | merge branch | main/src/woke/hover.ts | every place over the game that takes the mouse is native now: pins, cards, kept tooltips and the dock's own notes with Undo (PlayEvent::Areas, app/src/touch.rs). What the page still sends about its own (`Said::Zones`) is dropped on purpose |  | toolbar during play | no |
 | Game choice: Auto, PoE 1 or PoE 2, and the last game | done | done | done | merge branch | main/src/woke/game.ts, web/woke/settings/InstallPage.vue | setup/src/game.rs `titles`, app/src/overlay.rs `game_of`. Never seen running |  | settings | no |
 | Own title of the game window (renamed or streamed clients) | done | done | done | merge branch | main/src/windowing/GameWindow.ts (`windowTitle`) | setup/src/game.rs `titles`, both without a restart. Never seen running |  | settings | no |
 | Crash of the native app is caught and offered to report | done | done | done | merge branch | main/src/woke/crash-reports.ts | app/src/faults.rs `report` keeps a report of every fault, and a second process starts the app again. Never seen running |  | everything else | no |
@@ -121,7 +124,7 @@ In "Today", `web/` is `renderer/src/web/`. In "Native", paths start at `spike/na
 | Mod tier table when you hover a mod | done | done | done | merge branch | web/woke/price-insight/mod-tip.ts | panel/src/tier_tip.rs, on every mod row |  | price check extras | no |
 | Save search button on listings and bulk | done | done | done | merge branch | web/woke/trade-searches/SaveSearchButton.vue | panel/src/save_box.rs, app/src/overlay/checks.rs keeps it in Trade searches |  | price check extras | no |
 | Trade site doesn't answer: strip with Try again and Browser, Try again after 5 s, stop at 10 s | done | done | done | merge branch | web/price-check/trade/{NoAnswer,SlowAnswer}.vue, ask-again.ts | net/src/trade/ask.rs, panel/src/no_answer.rs, in listings and bulk |  | price check | no |
-| 24 h prices and your own checks in the price chart | done | done | done | merge branch | web/woke/price-insight/{PriceHistoryChart.vue,useCheckLog.ts} | panel/src/saved_day.rs, app/src/overlay/checks.rs `saved_prices` |  | price check extras | no |
+| 24 h prices and your own checks in the price chart | done | done | done | merge branch | web/woke/price-insight/{PriceHistoryChart.vue,useCheckLog.ts} | panel/src/saved_day.rs, app/src/overlay/checks.rs `saved_prices`. Your own checks saved by today's app don't carry over; new ones are kept |  | price check extras | no |
 | Listed price bar for an item you have for sale | done | done | done | merge branch | web/woke/net-worth/ListedPriceBar.vue | panel/src/{listed,listed_rules}.rs, app/src/overlay/checks.rs |  | price check extras | no |
 | Magic items: remembered base type choice, its menu and thumbtack | done | done | done | merge branch | web/price-check/filters/FilterName.vue | panel/src/magic_menu.rs, kept through app/src/overlay/checks.rs |  | price check | no |
 | Unidentified chip swaps in your identified copy of a rolled unique | done | done | done | merge branch | web/price-check/filters/FilterName.vue | panel/src/unid.rs. Compared with today's |  | price check | no |
@@ -132,7 +135,6 @@ In "Today", `web/` is `renderer/src/web/`. In "Native", paths start at `spike/na
 | Disenchant or sell verdict | done | - | done | merge branch | web/woke/disenchant | panel/src/chips.rs with your switch and line from Settings (choices/src/lib.rs) |  | price check extras | no |
 | Search errors: countdown to the next try, why it waits, failure text on Load more | done | done | done | merge branch | web/price-check/trade/TradeListing.vue | panel/src/listings.rs, net/src/trade/ask.rs |  | price check | no |
 | Loot filter step on the unique's line in the side list | done | - | done | merge branch | web/woke/loot-filter/UniqueTierLine.vue | panel/src/related.rs, app/src/verdict.rs `filter_tier` |  | price check extras | no |
-| Small listing texts: hover lines, count bar, Currency Exchange note, bulk menu on hover | done | done | done | merge branch | web/price-check/trade/TradeListing.vue | panel/src/listing_words.rs |  | price check | no |
 | Loot filter chip's menu, focus after dragging a roll bar | done | done | done | merge branch | web/woke/loot-filter/FilterVerdictChip.vue | panel/src/numbers.rs, slider.rs, filter_chip.rs |  | price check extras | no |
 | Dock card and icon: level buttons, wheel, reload, notice count, right-click Stricter and Looser | done | done | done | merge branch | web/woke/loot-filter/WidgetLootFilter.vue | crates/dock/src/play/tools/filter.rs, app/src/overlay/play_filter.rs. Reload stays hidden until the filter goes to the game's folder |  | toolbar during play | no |
 | Notices: prices waiting, old prices, wrong league, lost changes, update waiting | done | done | done | merge branch | web/woke/loot-filter/notices.ts | filter-ui/src/notes.rs, on the dock's icon (app/src/overlay/play_filter.rs). The ones about the game's own copy wait for `IN_GAME` |  | loot filter | no |
