@@ -2,7 +2,7 @@
 //! the arrows move what is held on a track.
 use super::On;
 use gpui::{App, Div, ElementId, FocusHandle, KeyDownEvent, Stateful, Window, prelude::*};
-use crate::look::*;
+use super::look::*;
 
 pub trait ByKey { fn reach(self) -> Self; fn grip(self, at: &FocusHandle, step: On<f64>) -> Self; }
 impl ByKey for Stateful<Div> {

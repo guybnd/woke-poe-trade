@@ -76,33 +76,55 @@ impl Feature for Trades {
 Test a feature with a made-up `App`, as `tests/feature.rs` does, and its rules
 against today's code on the same log. Both games.
 
-## 2. The window (crates/window: being built, this is its shape)
+## 2. The window (crates/window: its shape is settled, being connected to the app)
+
+`crates/window/src/lib.rs` is the whole contract:
 
 ```rust
-pub trait Body: Render + Focusable + 'static {
-    const KIND: &'static str;
-    fn spec() -> Spec;                       // title, picture, first size, least size
-    fn head(&self, cx: &App) -> Head;        // status dots, data age, own buttons, hotkey, help keys
-    fn go(&mut self, to: &Value, window, cx) // opened at a place: a tab, a spot, a run
-    fn shown(&mut self, on: bool, cx)        // came up, or was put away
-    fn back_out(&mut self, cx) -> bool       // Escape: a menu or field of its own first
+impl EventEmitter<Say> for TradesWindow {}
+impl Focusable for TradesWindow { .. }
+impl Body for TradesWindow {
+    const KIND: &'static str = "woke-trade";
+    fn spec(poe2: bool) -> Spec { Spec { title: "Trades", picture: Some("/images/chaos.png"), width: 460., tall: Tall::Fits(0.75), least: (340., 240.) } }
+    fn head(&mut self, w, cx) -> Head { Head { hotkey, lights, updated, busy, keys, buttons, title } }  // asked for on every draw
+    fn go(&mut self, to: &Value, w, cx) {}        // opened at a place: { "tab", "spot", .. }
+    fn shown(&mut self, on: bool, cx) {}          // in sight, or gone
+    fn back_out(&mut self, w, cx) -> bool { false } // Escape, after open menus
+    fn key(&mut self, e, w, cx) -> bool { false }   // a key nobody in the window took
+    fn search_box(&self) -> Option<Entity<Field>> { None } // where "/" goes
 }
 ```
 
-- The frame is not yours: title bar with the game's art, crest, Minimize and
-  Close, double-click, right-click menu, moving, eight edges, which window is in
-  front, fade, zoom, and the opaque-under-mouse setting. You draw what is under
-  the title bar.
+- **You draw what is under the title bar**: a column that fills its room,
+  `div().flex().flex_col().flex_1().min_h_0()`, tabs and tools at the top, what
+  scrolls in the middle, a foot below. Ground, edge and text colour are there.
+- **`At` comes with a new body**: `id` (the number of its entry in the settings:
+  a player can have a tool twice), `poe2`, and `popups`, in which every menu and
+  list of yours opens (`parts::popup`, `parts::choose`). The frame draws them.
+- **`cx.emit(Say::..)`** closes it, makes it small, gives the game the keyboard,
+  or puts a note at its foot; with an Undo that Ctrl + Z does too.
+- The frame is not yours: title, crest, buttons, double-click, right-click menu
+  (a row with a menu of its own stops the event), moving, eight edges, the
+  anchor, which window is in front, fade, zoom, Tab, "/".
 - Its place, size and whether it's minimized or open stay where today's app has
-  them (`anchor`, `wokeSizes`, `wokeMinimized`, `wmWants` of the tool's entry),
-  so a player's windows are where they left them.
+  them (`anchor`, `wokeSizes.main`, `wokeMinimized`, `wmWants` of the entry), so
+  a player's windows are where they left them.
 - It's made when it first opens, stays for a minute after it was closed, and is
   then let go. So nothing may depend on it: that is the feature's.
-- Opening: `cx.open(kind, to)` from a feature; a card, hotkey, Ctrl + Space and
-  What's new all end in the same call. `to` is `{ "tab", "spot", .. }`, with
-  today's names from `tab-bar/goto-targets.ts`.
 - Following a feature: `woke_window::follow(&handle, cx)` in `new`; it draws anew
-  when the state changed, and not while the window is away.
+  when the state changed.
+- Opening: `cx.open(kind, to)` from a feature; a card, a hotkey, Ctrl + Space and
+  What's new all end in the same call. The player's own hotkey for a tool opens
+  and shuts it. `to` has today's names from `tab-bar/goto-targets.ts`.
+- **A tool is ours or the page's, never both**: its line in
+  `crates/app/src/features.rs` (`windows.add(|at, w, cx| TradesWindow::new(..))`)
+  makes the page stop that tool.
+
+Controls are in `crates/ui/src/parts`: `popup` (menus), `choose` (dropdown,
+segmented buttons, a box that suggests names, a number box), `search`, `slider`,
+`number` (typed in place), `tick`, `spark`, `help` (the "?"), `in_sight` (rows
+made only when seen), `reach` (Tab and Enter), `bits` (icon button, quiet button,
+switch, key caps). `parts::look` has the colours. A new one is a file beside them.
 
 ## 3. The dock
 

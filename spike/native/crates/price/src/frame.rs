@@ -1,11 +1,11 @@
 //! Where the window stands and how big it is, and the first checks' tour.
 //! Lengths are unscaled pixels; the place is kept as a share of the screen.
 use serde::{Deserialize, Serialize};
+pub use woke_base::place::{DRAG_FROM, Screen, Start, clamp_drag};
+use woke_base::place::between;
 
 pub const MIN_WIDTH: f64 = 320.;
 pub const MIN_HEIGHT: f64 = 200.;
-/// A drag moves the window once the mouse has gone this far.
-pub const DRAG_FROM: f64 = 4.;
 
 /// Where the player left it. `x` and `y` are percent of the screen.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -17,12 +17,6 @@ pub struct Position {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub h: Option<f64>,
 }
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Screen { pub w: f64, pub h: f64 }
-/// The window as it stood when a drag began.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Start { pub left: f64, pub top: f64, pub width: f64, pub height: f64 }
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Floating {
     pub left: f64,
@@ -36,8 +30,6 @@ pub struct Floating {
 impl Floating {
     pub fn tallest(&self, screen: Screen) -> f64 { self.height.unwrap_or(screen.h - self.top) }
 }
-
-fn between(v: f64, lo: f64, hi: f64) -> f64 { v.min(hi).max(lo) }
 
 pub fn floating(pos: &Position, screen: Screen, default_width: f64) -> Floating {
     let width = pos.w.unwrap_or(default_width).min(screen.w);
@@ -62,19 +54,6 @@ pub fn resized(saved: Position, start: Start, dw: Option<f64>, dh: Option<f64>, 
     next
 }
 pub(crate) use woke_base::num::half_up as round;
-
-/// How far a drag can take a window: a big one may hang off the screen, with
-/// enough of it left to catch.
-pub fn clamp_drag(start: Start, dx: f64, dy: f64, screen: Screen) -> (f64, f64) {
-    const BIG: f64 = 0.5;
-    const KEEP: f64 = 160.;
-    let axis = |from: f64, size: f64, screen: f64, d: f64| {
-        let room = screen - (from + size);
-        let most = if size > screen * BIG { room.max(screen - KEEP - from).max(0.) } else { room.max(0.) };
-        between(d, -from, most)
-    };
-    (axis(start.left, start.width, screen.w, dx), axis(start.top, start.height, screen.h, dy))
-}
 
 // ---- the tour ----
 
