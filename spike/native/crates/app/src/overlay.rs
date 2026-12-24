@@ -49,7 +49,7 @@ use woke_net::art::Pictures;
 use woke_net::http::Transport;
 use woke_net::prices::clusters::Clusters;
 use woke_net::prices::store::{Last, Prices};
-use woke_net::{Client, ClientOptions};
+use woke_net::{Client, ClientOptions, Owed};
 use woke_net::prices::history::History;
 use woke_net::prices::trust::CardChances;
 use woke_net::prices::unid::UnidPrices;
@@ -166,7 +166,9 @@ impl Books {
 
 /// The trade client and price book of one game.
 pub fn market(poe2: bool, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
-    let client = Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?);
+    /// The trade site's limits, for both games and as long as the app runs.
+    static OWED: LazyLock<Owed> = LazyLock::new(Owed::default);
+    let client = Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?, OWED.clone());
     let prices = Prices::new(&client, paths::kept(), paths::data().join("data"), changed);
     Ok(Market { client, prices: Arc::new(prices) })
 }
