@@ -7,7 +7,7 @@ import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { middle, part, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
-import { TOP, ask, check, config, hold, listed, mustCheck, names, page, show, shut, widget } from './settings-page.mjs'
+import { TOP, ask, check, config, hold, mustCheck, names, page, search, show, shut, widget } from './settings-page.mjs'
 
 const TOOK = 'Took over the settings of the app you had.', ADDED = 'Added from the app you had:'
 const roaming = user => path.join(user, 'AppData/Roaming')
@@ -42,7 +42,7 @@ function shared (ctx) {
   const c = json(path.join(ctx.native, 'crates/settings/data/poe1.json')).default
   c.woke = { ...c.woke, setupDone: true, hints: { done: ['price-check-tour', 'loot-filter-tour'] }, seenNews: ['a'] }
   c.widgets.push(
-    window(320, 'woke-trade-searches', { entries: [{ id: 1, name: 'Ring of both', url: 'https://www.pathofexile.com/trade/search/Standard/one', category: 'A' }], folders: [{ name: 'A' }], poe2: { entries: [{ id: 1, name: 'Bow of both', url: 'https://www.pathofexile.com/trade2/search/poe2/Standard/one', category: 'A' }] } }),
+    window(320, 'woke-trade-searches', { entries: [{ id: 1, name: 'Ring of both', url: 'https://www.pathofexile.com/trade/search/Standard/one', category: 'A', tags: [], notes: '' }], folders: [{ name: 'A' }], poe2: { entries: [{ id: 1, name: 'Bow of both', url: 'https://www.pathofexile.com/trade2/search/poe2/Standard/one', category: 'A', tags: [], notes: '' }] } }),
     window(321, 'woke-campaign', { zoneNotes: [{ id: 1, zone: 'The Coast', text: 'left' }], actNotes: { 1: 'one' }, charName: '' }),
     window(323, 'woke-pob-builds', { buildsDir: '', pinned: ['both.xml'], myNotes: { 'both.xml': 'of both' }, byGame: { poe2: { buildsDir: '', pinned: ['two.xml'], myNotes: { 'two.xml': 'of both' } } } })
   )
@@ -53,8 +53,8 @@ function newer (ctx) {
   const c = shared(ctx), w = t => widget(c, t)
   c.fontSize = 18
   c.woke.seenNews.push('b')
-  w('woke-trade-searches').entries.push({ id: 2, name: 'Amulet of today', url: 'https://www.pathofexile.com/trade/search/Standard/two', category: 'A' })
-  w('woke-trade-searches').poe2.entries.push({ id: 2, name: 'Staff of today', url: 'https://www.pathofexile.com/trade2/search/poe2/Standard/two', category: 'A' })
+  w('woke-trade-searches').entries.push({ id: 2, name: 'Amulet of today', url: 'https://www.pathofexile.com/trade/search/Standard/two', category: 'A', tags: [], notes: '' })
+  w('woke-trade-searches').poe2.entries.push({ id: 2, name: 'Staff of today', url: 'https://www.pathofexile.com/trade2/search/poe2/Standard/two', category: 'A', tags: [], notes: '' })
   w('woke-campaign').zoneNotes.push({ id: 2, zone: 'The Ledge', text: 'up, says today' })
   w('woke-campaign').actNotes = { 1: 'one of today', 2: 'two of today' }
   Object.assign(w('woke-pob-builds'), { pinned: ['both.xml', 'today.xml'], myNotes: { 'both.xml': 'of both', 'today.xml': 'a build of today' } })
@@ -66,8 +66,8 @@ function used (ctx) {
   const c = shared(ctx), w = t => widget(c, t)
   c.fontSize = 20
   // The number today's app gave another one.
-  w('woke-trade-searches').entries.push({ id: 2, name: 'Belt of native', url: 'https://www.pathofexile.com/trade/search/Standard/three', category: 'A' })
-  w('woke-trade-searches').poe2.entries.push({ id: 2, name: 'Helmet of native', url: 'https://www.pathofexile.com/trade2/search/poe2/Standard/three', category: 'A' })
+  w('woke-trade-searches').entries.push({ id: 2, name: 'Belt of native', url: 'https://www.pathofexile.com/trade/search/Standard/three', category: 'A', tags: [], notes: '' })
+  w('woke-trade-searches').poe2.entries.push({ id: 2, name: 'Helmet of native', url: 'https://www.pathofexile.com/trade2/search/poe2/Standard/three', category: 'A', tags: [], notes: '' })
   w('woke-campaign').actNotes = { 1: 'one of native' }
   w('woke-campaign').zoneNotes.push({ id: 2, zone: 'The Prison', text: 'says native' })
   return c
@@ -169,7 +169,7 @@ const LOG = 'woke-docs/price-log/checks.json'
 const logged = async (p, s, more = 0) => await p.wait(() => { const l = json(path.join(s.kept, LOG)); return l?.length > more && l }, 12000, 200) || null
 async function firstCheck (p, ctx, s) {
   await mustCheck(p, ctx, 'ring')
-  if (!await listed(p)) throw new NotReached(`no listings came: ${names(p)}`)
+  if (!await search(p)) throw new NotReached(`no listings came: ${names(p)}`)
   const l = await logged(p, s)
   if (!l) throw new NotReached('the first check was not written down')
   await shut(p)
@@ -184,7 +184,7 @@ const ownChecks = part('taking-over-your-settings/your-own-checks', 150, "Two ol
   finds.check('taken over', q.said(TOOK))
   finds.check('both older checks are there', show(json(path.join(s.kept, LOG))) === show(had), show(json(path.join(s.kept, LOG))))
   await mustCheck(q, ctx, 'ring')
-  await listed(q)
+  await search(q)
   const all = await logged(q, s, 2)
   finds.check('the new one is the third of the same search', all?.length === 3 && all.every(e => e.key === mine.key) && show(all.slice(0, 2)) === show(had), show(all))
   if (finds.check('the price has a graph', await q.at('overlay', 'ninja-mark', 4000), names(q))) {
@@ -261,7 +261,9 @@ function bothSides (ctx, user, kept) {
 /** What was there before the app first started, by its folder. */
 const before = new Map()
 const named = (c, what) => {
-  const s = widget(c, 'woke-trade-searches'), n = widget(c, 'woke-campaign'), b = widget(c, 'woke-pob-builds'), two = b?.byGame?.poe2 ?? {}
+  const s = widget(c, 'woke-trade-searches'), n = widget(c, 'woke-campaign'), all = widget(c, 'woke-pob-builds')
+  // On top is the game it was last started for.
+  const b = all?.fieldsGame === 'poe2' ? all.byGame?.poe1 : all, two = (all?.fieldsGame === 'poe2' ? all : all?.byGame?.poe2) ?? {}
   return { searches1: s?.entries.map(e => e.name), searches2: s?.poe2?.entries.map(e => e.name), zones: n?.zoneNotes.map(e => e.zone), acts: n?.actNotes, builds1: b?.pinned, notes1: b?.myNotes, builds2: two.pinned, notes2: two.myNotes }[what]
 }
 const asides = kept => fs.readdirSync(kept).filter(f => f.startsWith('before-import-'))
