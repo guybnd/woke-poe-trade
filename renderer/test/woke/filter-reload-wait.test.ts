@@ -2,6 +2,7 @@
 // asked for close together: only what the last one that went out brought counts.
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest'
 import { reactive, ref, shallowRef } from 'vue'
+import { parseFilter } from '@/web/woke/loot-filter/parse'
 import { useLootFilter } from '@/web/woke/loot-filter/store'
 import { initLootFilterWidget } from '@/web/woke/loot-filter/widget'
 import type { LootFilterWidget } from '@/web/woke/loot-filter/widget'
@@ -133,9 +134,44 @@ describe.each(['poe1', 'poe2'] as const)('two quick saves, each with its reload 
     } finally { clock.mockRestore() }
   })
 
-  it('the other game picked meanwhile: its filter is not marked', async () => {
+  it('saved once more, held back by itself, before the loss is heard of: still waiting', async () => {
+    const { store } = await twoSaves()
+    const before = host.writes.at(-1)!.text
+    const shown = parseFilter(before).blocks.find(b => b.type === 'woke->rest' && b.tier && b.visibility === 'Show')!
+    store.edit({ kind: 'visibility', type: 'woke->rest', tier: shown.tier!, visibility: 'Hide' })
+    await store.save({ auto: true })
+    expect(host.writes.at(-1)!.text).not.toBe(before)
+    expect(sent.chat).toHaveLength(2)
+    lose(0)
+    expect(store.pendingReload.value).toBe(true)
+  })
+
+  it('a second filter asked for after a lost one still counts: waiting', async () => {
+    const { store } = await twoSaves()
+    store.useFilter('Other.filter')
+    store.reloadInGame(true)
+    store.useFilter('Other.filter')
+    store.reloadInGame(true)
+    lose(2)
+    lose(5)
+    expect(store.pendingReload.value).toBe(true)
+  })
+
+  it('an older save went out: the game is on this filter, only behind', async () => {
+    host.gameFilter = { name: 'Other.filter', loaded: true }
+    const { store } = await twoSaves()
+    expect(store.gameFilter.value.name).toBe('Other.filter')
+    store.reloadInGame(true)
+    await store.setLevel(2)
+    expect(store.wrongFilterInGame.value).toBe(false)
+    lose(3)
+    expect(store.pendingReload.value).toBe(true)
+    expect(store.wrongFilterInGame.value).toBe(false)
+  })
+
+  it('another filter folder picked meanwhile: its filter is not marked', async () => {
     const { store, config } = await twoSaves()
-    config.folder = 'C:\\the other game'
+    config.folder = 'C:\\another folder'
     lose(1)
     expect(store.pendingReload.value).toBe(false)
   })

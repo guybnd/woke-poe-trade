@@ -1261,7 +1261,7 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
       }
       const text = serializeFilter(doc.value, header())
       const res = await hostRequest('filter-write', { dir: cfg().folder, name, text })
-      fileText = hash(text)
+      fileText = hash(`${name}\n${text}`)
       // A file the game hasn't listed yet: "/itemfilter" would fail with
       // "Failed to load Item Filter" until its filter list is refreshed.
       if (res?.created) notListed(name)
@@ -1489,13 +1489,15 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
     const lost = asked.find(a => a.id === id && a.text === text)
     if (!lost) return
     const now = Date.now()
-    asked = asked.filter(a => !(a.id === id && a.text === text) && now - a.at < ASKED_MS)
-    // Another filter, or the other game's, was picked meanwhile.
+    asked = asked.filter(a => a !== lost && now - a.at < ASKED_MS)
+    // Another filter or folder was picked meanwhile.
     const isMine = (a: Asked) => a.text === reloadCommand() && a.folder === cfg().folder
     if (id == null || !isMine(lost)) return
     const last = asked.at(-1)
-    if (last && isMine(last) && last.version === fileText) return
-    sentOver.value = null
+    const gotOlder = last != null && isMine(last)
+    if (gotOlder && last.version === fileText) return
+    // An older save of it did go out: the game is still on this filter.
+    if (!gotOlder) sentOver.value = null
     holdReload()
   })
   onUnmounted(() => { chatDropped.abort() })
