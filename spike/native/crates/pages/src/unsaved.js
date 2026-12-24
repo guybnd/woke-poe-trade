@@ -4,7 +4,9 @@
 function unsavedKept ({ hear, tell }) {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const isObj = v => typeof v === 'object' && v !== null && !Array.isArray(v)
-  const byId = l => Array.isArray(l) && l.every(v => isObj(v) && Number.isInteger(v.wmId))
+  // Tools, and what a tool keeps a list of by id, such as Map mods' profiles.
+  const idOf = v => !isObj(v) ? undefined : Number.isInteger(v.wmId) ? v.wmId : Number.isInteger(v.id) || typeof v.id === 'string' ? v.id : undefined
+  const byId = l => Array.isArray(l) && l.every(v => idOf(v) !== undefined) && new Set(l.map(idOf)).size === l.length
   const bare = w => Array.isArray(w.wmFlags) && w.wmFlags.includes('uninitialized')
   // As settings/src/merge.rs, the app's word first.
   const one = (b, app, page) => {
@@ -23,8 +25,10 @@ function unsavedKept ({ hear, tell }) {
       return out
     }
     if (byId(b) && byId(app) && byId(page)) {
-      const at = (l, id) => l.find(w => w.wmId === id)
-      return [...new Set([...app, ...page].map(w => w.wmId))]
+      const at = (l, id) => l.find(v => idOf(v) === id)
+      // Whoever put them in another order has it their way.
+      const moved = !same(app.map(idOf), b.map(idOf))
+      return [...new Set((moved ? [...app, ...page] : [...page, ...app]).map(idOf))]
         .map(id => one(at(b, id), at(app, id), at(page, id))).filter(w => w !== undefined)
     }
     return app === undefined ? page : app

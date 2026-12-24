@@ -41,6 +41,13 @@ describe('settings from the native app', () => {
     kept.came(JSON.stringify({ size: 3, a: 1, widgets: [] }))
     expect(now()).toEqual({ size: 3, a: 2, widgets: [] })
   })
+  it('keep what the page rated in a profile the price check rated too', () => {
+    const { p, kept, save, now } = page({ profiles: [{ id: 1, ratings: { a: 'warn' } }, { id: 2, ratings: {} }] })
+    save()
+    p.config = JSON.stringify({ profiles: [{ id: 2, ratings: {} }, { id: 1, ratings: { a: 'warn', c: 'deadly' } }] })
+    kept.came(JSON.stringify({ profiles: [{ id: 1, ratings: { a: 'good' } }, { id: 2, ratings: { b: 'warn' } }] }))
+    expect(now()).toEqual({ profiles: [{ id: 2, ratings: { b: 'warn' } }, { id: 1, ratings: { a: 'good', c: 'deadly' } }] })
+  })
   it.each(['woke-campaign', 'woke-mechanics'])('never leave %s without its contents and without the mark that has them filled in', (wmType) => {
     const bare = (wmWants: string) => ({ wmId: 2, wmType, wmTitle: '', wmWants, wmFlags: ['uninitialized'] })
     const full = (wmWants: string, wmFlags: string[], own: number) => ({ wmId: 2, wmType, wmTitle: 'T', wmWants, wmFlags, hidden: [own] })
