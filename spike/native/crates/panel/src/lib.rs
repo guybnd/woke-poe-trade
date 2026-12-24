@@ -292,7 +292,7 @@ impl Panel {
             return field;
         }
         let field = cx.new(|cx| {
-            let mut f = Field::number(placeholder, window, cx);
+            let mut f = Field::number(placeholder, window, cx).stepped();
             f.set_value(value, cx);
             f
         });
@@ -302,7 +302,9 @@ impl Panel {
                 this.set_number(id, v, cx);
             }
             FieldEvent::Submit => this.search(false, false, cx),
-            FieldEvent::Focus => {}
+            FieldEvent::Step(up) => this.step(id, *up, cx),
+            // However it was reached: typing in it turns it on.
+            FieldEvent::Focus => this.enter_box(id, cx),
             FieldEvent::Blur => this.left_box(id, cx),
         });
         self.boxes.insert(id, (field.clone(), events));

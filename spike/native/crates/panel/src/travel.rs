@@ -14,6 +14,7 @@ use woke_ui::widgets::{picture, tip};
 const SIGN_IN: &str = "Travel needs a pathofexile.com sign-in: the trade site only sends the travel pass to signed-in searches. Click to sign in.";
 /// A door slid out to read its word covers this much.
 const WIDE: f32 = 64.;
+const BAR: f32 = 28.;
 
 /// What the app can do with a browser window. Off, as for a new player.
 #[derive(Clone, Default)]
@@ -43,14 +44,14 @@ pub(crate) enum Way {
 
 /// How the rows start, as one: a door anywhere makes room on every row.
 #[derive(Clone, Copy, Default)]
-pub(crate) struct Ways { needs_sign_in: bool, icons: bool, wide: bool, tight: bool }
+pub(crate) struct Ways { needs_sign_in: bool, icons: bool, wide: bool, tight: bool, /** The most at one price, with a bar for each line's share of it. */ most: u32 }
 impl Ways {
     pub fn read(all: &[Grouped], shown: &[Grouped], can_sign_in: bool) -> Ways {
         let needs = can_sign_in && travel::needs_sign_in(all.iter().map(|g| &g.listing));
         let rows = || shown.iter().map(|g| &g.listing);
         Ways {
             needs_sign_in: needs, icons: rows().any(|x| !x.has_fee || (!x.is_mine && (pass(x).is_some() || needs))),
-            wide: needs || rows().any(|x| !x.is_mine && pass(x).is_some()), tight: false,
+            wide: needs || rows().any(|x| !x.is_mine && pass(x).is_some()), tight: false, most: 0,
         }
     }
     pub fn of(&self, x: &Listing) -> Way {
@@ -66,6 +67,7 @@ impl Ways {
     pub fn sets_aside(&self, counts: bool) -> f64 {
         (if self.icons { 24. } else { 0. }) + if !self.wide { 0. } else if counts { 12. } else { 44. }
     }
+    pub fn bar(&mut self, most: u32) { self.most = most }
     /// No room for a word beside the tags: a door slides out over them instead.
     pub fn tighten(&mut self) { self.tight = self.wide }
     pub fn covers_tags(&self, way: &Way, over: bool) -> bool {
@@ -73,7 +75,7 @@ impl Ways {
     }
     /// The room it takes, with the ×N after it or not.
     pub fn width(&self, counts: bool) -> f32 {
-        let plain: f32 = if self.icons { 25. } else { 0. } + if counts { 24. } else { -5. };
+        let plain: f32 = if self.icons { 25. } else { 0. } + if counts { 24. } else { -5. } + if self.most > 1 { BAR + 5. } else { 0. };
         plain.max(if self.wide && !self.tight { WIDE } else { 0. })
     }
 }
@@ -141,7 +143,7 @@ impl Panel {
     }
 
     /// The start of row `i`, with its count.
-    pub(crate) fn way(&self, i: usize, way: &Way, note: bool, ways: Ways, over: bool, count: Option<Option<String>>, cx: &mut Context<Self>) -> Div {
+    pub(crate) fn way(&self, i: usize, way: &Way, note: bool, ways: Ways, over: bool, count: Option<u32>, cx: &mut Context<Self>) -> Div {
         let client = self.market.as_ref().map(|m| &m.client);
         let first = match way {
             Way::Stash => Some(div().id(("from", i)).absolute().left_0().top_0().size(px(20.)).flex().items_center().justify_center()
@@ -161,7 +163,10 @@ impl Panel {
         };
         // The door comes last: slid out, it's drawn over the count.
         div().relative().flex_none().h(px(20.)).w(px(ways.width(count.is_some()).max(0.)))
-            .children(count.map(|n| div().absolute().top_0().h_full().left(px(if ways.icons { 25. } else { 0. })).flex().items_center().num(SM).text_color(DIM).children(n)))
+            .children(count.map(|n| div().absolute().top_0().h_full().left(px(if ways.icons { 25. } else { 0. })).flex().items_center().num(SM).text_color(DIM).gap(px(5.))
+                .when(ways.most > 1, |d| d.child(div().id(("count-bar", i)).w(px(BAR)).h(px(3.)).rounded(px(1.5)).overflow_hidden()
+                    .when(n > 1, |d| d.bg(LINE).child(div().h_full().w(gpui::relative(n as f32 / ways.most as f32)).bg(Rgba { a: 0.75, ..ACCENT })))))
+                .children((n > 1).then(|| format!("×{n}")))))
             .children(first)
     }
 

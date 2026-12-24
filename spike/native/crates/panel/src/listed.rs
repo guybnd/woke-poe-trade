@@ -19,7 +19,8 @@ use woke_net::table::local::{self, Results};
 use woke_net::table::columns::ListedStats;
 use woke_net::trade::listing::Grouped;
 use woke_net::trade::search::View;
-use woke_ui::text_input::{Field, FieldEvent, well};
+use woke_price::actions::number;
+use woke_ui::text_input::{Field, FieldEvent, well, wheel};
 use woke_ui::look;
 use woke_ui::theme::*;
 use woke_ui::widgets::{button, item_picture, tip};
@@ -221,6 +222,14 @@ impl Panel {
         let Some(id) = self.listed.copy().map(|l| l.id.clone()) else { return };
         self.edit_listed(Edit::Price(id, to), cx);
     }
+    fn step_typed(&mut self, up: bool, cx: &mut Context<Self>) {
+        let Some((field, _)) = &self.listed.typed else { return };
+        field.update(cx, |f, cx| {
+            let next = number::wheel(&number::WheelBox { value: f.value(), min: Some(0.), ..Default::default() }, up);
+            if next.is_some() { f.set_value(next, cx) }
+        });
+        cx.notify();
+    }
     fn save_typed(&mut self, cx: &mut Context<Self>) {
         let n = self.listed.typed.as_ref().and_then(|(f, _)| f.read(cx).value()).unwrap_or(0.);
         self.set_listed(Some(Price::new(n, self.listed.coin())), cx);
@@ -243,8 +252,8 @@ impl Panel {
         if self.lists && !self.listed.asked { self.read_listed(cx) }
         self.listed.copy()?;
         if self.listed.typed.is_none() {
-            let field = cx.new(|cx| Field::number("Your price", window, cx));
-            let events = cx.subscribe(&field, |this: &mut Panel, _, e: &FieldEvent, cx| match e { FieldEvent::Submit => this.save_typed(cx), FieldEvent::Changed => cx.notify(), _ => {} });
+            let field = cx.new(|cx| Field::number("Your price", window, cx).stepped());
+            let events = cx.subscribe(&field, |this: &mut Panel, _, e: &FieldEvent, cx| match e { FieldEvent::Submit => this.save_typed(cx), FieldEvent::Changed => cx.notify(), FieldEvent::Step(up) => this.step_typed(*up, cx), _ => {} });
             self.listed.typed = Some((field, events));
         }
         let b = &self.listed;
@@ -313,7 +322,8 @@ impl Panel {
             .children([b.small(), "divine"].map(|c| div().id(c).px(px(8.)).h(look::tall(22.)).flex().items_center().num(SM).cursor_pointer().text_color(if c == coin { GOLD } else { FG }).hover(|s| s.bg(ACCENT_SOFT)).child(word(c))
                 .on_click(cx.listener(move |this, _, _, cx| { if let Some(id) = this.listed.copy().map(|l| l.id.clone()) { this.listed.coin = Some((id, c)) } this.listed.coin_open = false; cx.notify() }))))).with_priority(5));
         let mut third: Vec<AnyElement> = vec![
-            well(field.read(cx).is_focused(window)).w(look::tall(78.)).h(look::tall(22.)).px(px(4.)).flex().items_center().label(SM).child(field).into_any_element(),
+            well(field.read(cx).is_focused(window)).w(look::tall(78.)).h(look::tall(22.)).px(px(4.)).flex().items_center().label(SM).child(field)
+                .on_scroll(cx.listener(|this, e, _, cx| if let Some(up) = wheel::notch("listed-price", e, cx) { this.step_typed(up, cx) })).into_any_element(),
             div().relative().child(div().id("listed-coin").flex().items_center().gap(px(5.)).h(look::tall(22.)).px(px(6.)).bg(WELL).border_1().border_color(WELL_LINE).label(SM).cursor_pointer().child(word(coin)).child(icon('\u{f078}', px(8.)).text_color(FAINT))
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(|this, _, _, cx| { this.listed.coin_open = !this.listed.coin_open; cx.notify() }))).children(list).into_any_element(),

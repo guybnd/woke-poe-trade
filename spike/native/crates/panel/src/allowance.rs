@@ -37,6 +37,7 @@ fn own(client: &Client) -> Own { let a = client.allowance(); [a.search, a.fetch]
 
 impl Meter {
     pub(crate) fn ask_with(&mut self, ask: Ask) { self.ask = Some(ask) }
+    pub(crate) fn asks(&self) -> Option<Ask> { self.ask.clone() }
     pub(crate) fn show(&mut self) { self.open = true }
     /// Every tool's count, unless a check has been answered since it was read.
     fn now(&self, client: &Client) -> Traffic {
@@ -225,7 +226,7 @@ fn card<T: Framed>(card: &Card, sync: Option<&Sync>, client: &Client, poe2: bool
         .child(div().flex().items_center().gap(px(6.)).pb(px(4.)).mb(px(2.)).border_b_1().border_color(LINE).child(ring(share, tone))
             .child(div().label(SM).child(card.kind.label())).child(div().bold().text_color(if card.level == Level::Ok { FG } else { tone }).child(format!("{}/{}", num(card.window.hits), num(card.window.max))))
             .child(div().text_color(DIM).child(format!("in {period}"))).child(div().flex_1())
-            .when(card.blocked_for <= 0. && card.clears_in > 0., |d| d.child(div().flex().items_center().gap(px(3.)).text_size(XS).text_color(DIM).child(icon('\u{f017}', px(10.))).child(short_wait(card.clears_in))))
+            .when(card.blocked_for <= 0. && card.clears_in > 0., |d| d.child(div().flex().items_center().gap(px(3.)).id("allowance-clears").text_size(XS).text_color(DIM).tooltip(tip(format!("The {period} window clears within {}.", wait_label(card.clears_in)))).child(icon('\u{f017}', px(10.))).child(short_wait(card.clears_in))))
             .child(div().text_size(XS).text_color(DIM).child(if poe2 { "PoE 2" } else { "PoE 1" })))
         .children(card.tools.iter().map(|(t, n)| {
             let sign = ['\u{f688}', '\u{f2f1}', '\u{f00a}'][*t as usize];
@@ -234,7 +235,7 @@ fn card<T: Framed>(card: &Card, sync: Option<&Sync>, client: &Client, poe2: bool
                 .child(track(*n as f64 / top as f64, 5., fill(*t))).child(number(*n))
         }))
         .when(!types.is_empty(), |d| d.child(sub(format!("{} by item type", card.kind.label()))).children(types))
-        .when(card.blocked_for > 0., |d| d.child(div().mt(px(2.)).flex().child(chip(DOWN, '\u{f023}', format!("locked {}", short_wait(card.blocked_for))))))
+        .when(card.blocked_for > 0., |d| d.child(div().mt(px(2.)).flex().child(chip(DOWN, '\u{f023}', format!("locked {}", short_wait(card.blocked_for))).id("allowance-locked").tooltip(tip(format!("Locked by the trade site for {}.", wait_label(card.blocked_for)))))))
         .children(tips).children(acts)
         .child(sub("Trade site rules".into()))
         .children(client.rules().into_iter().map(|(label, rules, waiting)| div().flex().gap(px(6.)).text_size(XS).child(div().w(px(69.)).flex_none().text_color(if waiting > 0 { WARN } else { DIM }).child(label))

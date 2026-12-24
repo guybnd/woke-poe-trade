@@ -53,6 +53,7 @@ impl Finder {
                     FieldEvent::Focus => this.open = true,
                     FieldEvent::Blur => this.open = false,
                     FieldEvent::Submit => this.pick(this.at, cx),
+                    FieldEvent::Step(_) => {}
                 }
                 cx.notify();
             }),

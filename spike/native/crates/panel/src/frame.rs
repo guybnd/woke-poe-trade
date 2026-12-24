@@ -85,6 +85,7 @@ impl Frame {
     pub fn look(&self) -> Set { look::art(self.poe2) }
     pub(crate) fn is_poe2(&self) -> bool { self.poe2 }
     /// The app's own calls, for the trade allowance.
+    pub(crate) fn asks(&self) -> Option<super::allowance::Ask> { self.meter.asks() }
     pub fn ask_with(&mut self, ask: super::allowance::Ask) { self.meter.ask_with(ask) }
     /// The width left for what's in the window.
     pub fn inner(&self) -> f32 { self.width - SIDES }
@@ -168,7 +169,7 @@ pub(crate) fn shell<T: Framed>(this: &mut T, scroll: &ScrollHandle, left: Option
             }
         }).absolute().top_0().left_0().size_full())
         .children(update).children(banners)
-        .child(div().id("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).child(content))
+        .child(div().id("scroll").relative().min_h_0().flex_initial().overflow_y_scroll().track_scroll(scroll).on_scroll(|_, _, _| woke_ui::text_input::wheel::elsewhere()).child(content))
         .children(foot.map(|f| div().relative().flex_none().child(f)))
         .children(allowance)
         .child(canvas(|_, _, _| (), move |b, _, w, _| {

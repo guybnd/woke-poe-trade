@@ -125,6 +125,8 @@ pub fn picture(path: &str, size: f32) -> AnyElement {
 }
 
 /// A key, as it's named on the keyboard.
+/// "Wheel", with the mouse it's on.
+pub fn wheel_cap() -> Div { key_cap("").flex().items_center().gap(px(4.)).child(Act::Wheel.sign()).child("Wheel") }
 pub fn key_cap(key: &'static str) -> Div {
     div().flex_none().num(XS).line_height(px(14.)).px(px(5.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).text_color(FG).child(key)
 }

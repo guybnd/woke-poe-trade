@@ -633,7 +633,7 @@ impl InstantCard {
         div().id("instant-graph").flex_1().min_w_0().flex().flex_col().items_center().gap(z(2.)).px(z(6.)).pt(z(4.)).pb(z(5.))
             .border_1().border_color(tan(0.55)).bg(c(0x060504)).shadow(vec![shadow(0., 6. * BIG, 24. * BIG, 0., ca(0, 0.7), false)])
             .label(z(11.5)).text_color(DIM)
-            .when(has, |d| d.on_scroll(cx.listener(|this, e, _, cx| this.wheel(e, cx)))
+            .when(has, |d| d.tooltip(tip("Scroll or click: 24h, 3 days, 7 days")).on_scroll(cx.listener(|this, e, _, cx| this.wheel(e, cx)))
                 .child(div().flex().gap(z(2.)).children(SPANS.into_iter().map(|(span, label)| {
                     div().id(label).px(z(5.)).border_1().border_color(ca(0, 0.)).text_size(z(11.)).cursor_pointer()
                         .map(|d| if span == self.span { d.text_color(CURRENCY).border_color(tan(0.55)).bg(tan(0.1)) } else { d.hover(|s| s.text_color(FG)) })
@@ -645,7 +645,9 @@ impl InstantCard {
                 d.child(div().py(z(8.)).text_size(z(11.)).child("No change yet"))
             } else { d })
             .children(change.map(|ch| div().id("instant-change").child(change_text(ch.round(), "")).tooltip(tip(format!("Change over the last {long}, from {from}")))))
-            .child(div().text_size(z(11.)).opacity(0.8).child(if updated.is_empty() { "poe.ninja".into() } else { format!("poe.ninja, {updated}") }))
+            .child(div().id("instant-badge").text_size(z(11.)).opacity(0.8).map(|d| if self.about.name() == "Chaos Orb" {
+                d.tooltip(tip("This is used to provide instant pricing without any delay. Chaos for divines trades in the game's Currency Exchange."))
+            } else { d.tooltip(tip("This is used to provide instant pricing without any delay. For live data, press Space")) }).child(if updated.is_empty() { "poe.ninja".into() } else { format!("poe.ninja, {updated}") }))
             .into_any_element()
     }
 
@@ -816,10 +818,13 @@ impl Render for NinjaVerdict {
             _ => return div().into_any_element(),
         };
         let row = div().flex().items_center().gap(px(10.)).num(SM).text_color(DIM);
+        // The price is in doubt: a live search settles it.
+        let glow = found.as_ref().and_then(|f| self.about.doubt(f)).is_some_and(|d| !matches!(d, Doubt::Thin(_)));
         verdict_box().id("verdict").on_mouse_down(MouseButton::Right, cx.listener(|_, e: &MouseDownEvent, _, cx| { cx.stop_propagation(); cx.emit(NinjaEvent::UnitMenu(e.position)) })).child(body).child(if self.about.name() == "Chaos Orb" {
             row.child("Chaos for divines trades in the game's Currency Exchange")
         } else {
             row.child(Self::button("live", "Check live offers").bg(BEVEL_PRIMARY).border_color(FRAME_LIT).text_color(GOLD_HI).child(key_cap("Enter"))
+                .when(glow, |d| d.shadow(vec![shadow(0., 0., 0., 1., ACCENT, false), shadow(0., 0., 10., 2., Rgba { a: 0.55, ..ACCENT }, false)]))
                 .on_click(cx.listener(|_, _, _, cx| cx.emit(NinjaEvent::Search))))
                 .child(format!("uses one {} search", if self.bulk { "exchange" } else { "trade" }))
         }).into_any_element()

@@ -64,7 +64,7 @@ pub fn adder(id: impl Into<SharedString>, placeholder: &'static str, names: std:
                     let calls = calls.clone();
                     window.defer(cx, move |w, cx| if let Some(add) = calls.read(cx).clone() { add(typed, w, cx) });
                 }
-                FieldEvent::Focus => {}
+                FieldEvent::Focus | FieldEvent::Step(_) => {}
             });
             Adding { field, _heard: heard }
         })

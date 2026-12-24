@@ -8,6 +8,7 @@ use woke_price::look::order::{is_socket_box, is_uses_box};
 use woke_price::look::slider::{self, End};
 use woke_price::*;
 use woke_ui::look;
+use woke_ui::text_input::wheel;
 use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
@@ -202,14 +203,35 @@ impl Panel {
         self.changed(cx);
     }
     fn wheel(&mut self, id: NumberBox, e: &ScrollEvent, cx: &mut Context<Self>) {
+        // The header's chips don't scroll, so theirs is always meant for them.
+        if !matches!(id, NumberBox::Head(..)) {
+            if let Some(up) = wheel::notch(id, e, cx) { self.step(id, up, cx) }
+            return;
+        }
         let y = match e.delta { ScrollDelta::Lines(l) => l.y, ScrollDelta::Pixels(p) => p.y.into() };
         cx.stop_propagation();
-        if y == 0. { return }
+        if y != 0. { self.step(id, y > 0., cx) }
+    }
+    /// One up or down, by the wheel or the arrow keys.
+    pub(crate) fn step(&mut self, id: NumberBox, up: bool, cx: &mut Context<Self>) {
         match id {
-            NumberBox::Head(n, max) => self.nudge(n, max, if y > 0. { 1. } else { -1. }, cx),
-            NumberBox::Row(row, end) => self.wheel_row(row, end.into(), y > 0., cx),
-            NumberBox::Add(_) | NumberBox::Pick(_) => {}
+            NumberBox::Head(n, max) => self.nudge(n, max, if up { 1. } else { -1. }, cx),
+            NumberBox::Row(row, end) => self.wheel_row(row, end.into(), up, cx),
+            NumberBox::Add(_) | NumberBox::Pick(_) => {
+                let min = matches!(id, NumberBox::Pick(_)).then_some(0.);
+                let next = number::wheel(&number::WheelBox { value: self.number(id), step: Some(1.), min, ..Default::default() }, up);
+                if next.is_some() { self.set_number(id, next, cx) }
+            }
         }
+    }
+    #[cfg(test)]
+    pub(crate) fn switch_num(&mut self, n: Num, cx: &mut Context<Self>) { self.edit_num(n, |f| f.disabled = !f.disabled); self.changed(cx) }
+    /// A header number turns on as it's clicked or tabbed into.
+    pub(crate) fn enter_box(&mut self, id: NumberBox, cx: &mut Context<Self>) {
+        let NumberBox::Head(n, _) = id else { return };
+        if self.num(n).is_none_or(|f| !f.disabled) { return }
+        self.edit_num(n, |f| f.disabled = false);
+        self.changed(cx);
     }
     fn press(&mut self, id: NumberBox, e: &MouseDownEvent, cx: &mut Context<Self>) {
         let start = match id {
