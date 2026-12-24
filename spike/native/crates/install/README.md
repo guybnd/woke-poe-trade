@@ -112,7 +112,7 @@ Microsoft signed it, and runs it for this user. The app can ask again:
 
 - How much memory the starter keeps, measured on real Windows (`try-all` prints it).
 - A stack overflow's report on real Windows: Wine can't show it.
-- What signing changes for players, the options and their prices.
+- Signing: what it changes for players, the options and their prices are in SIGNING.md.
 - Moving players of today's app over: same name and app id or beside it, start
   with Windows, and going back from native to today's app.
 - Wider failure tests: a really full disk, antivirus holding files, no rights to
