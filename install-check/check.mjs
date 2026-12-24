@@ -1,0 +1,215 @@
+// Installs the released app, then the test build over it, then the released one
+// again, and looks at settings, updates and versions after each step.
+import { spawn, execFileSync } from 'node:child_process'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import http from 'node:http'
+import path from 'node:path'
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+const OUT = 'out'; fs.mkdirSync(OUT, { recursive: true })
+const find = d => path.resolve(d, fs.readdirSync(d).find(f => /Setup.*\.exe$/.test(f)))
+const RELEASED = find('released'); const TEST = find('test-build')
+const DATA = path.join(process.env.APPDATA, 'woke-poe-trade')
+const CFG = path.join(DATA, 'apt-data/config.json')
+const PREFS = path.join(DATA, 'apt-data/woke-app.json')
+let wrong = 0
+const check = (ok, what, more = '') => { if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${more ? ` :: ${more}` : ''}`) }
+const readCfg = () => JSON.parse(fs.readFileSync(CFG, 'utf8'))
+
+function appDir () {
+  const base = path.join(process.env.LOCALAPPDATA, 'Programs')
+  for (const d of fs.existsSync(base) ? fs.readdirSync(base) : []) if (fs.existsSync(path.join(base, d, 'Woke PoE Trade.exe'))) return path.join(base, d)
+  return null
+}
+const asarHash = () => crypto.createHash('sha256').update(fs.readFileSync(path.join(appDir(), 'resources/app.asar'))).digest('hex').slice(0, 12)
+const running = () => /Woke PoE Trade\.exe/.test(execFileSync('tasklist', { encoding: 'utf8' }))
+async function install (file) {
+  execFileSync(file, ['/S'], { stdio: 'inherit', timeout: 240000 })
+  await wait(3000)
+  if (running()) { execFileSync('taskkill', ['/F', '/IM', 'Woke PoE Trade.exe']); await wait(1500) }
+}
+async function start (name) {
+  spawn(path.join(appDir(), 'Woke PoE Trade.exe'), ['--remote-debugging-port=9333'], { detached: true, stdio: 'ignore' }).unref()
+  return await attach(name)
+}
+async function attach (name) {
+  const end = Date.now() + 90000
+  while (Date.now() < end) {
+    try {
+      const pages = await (await fetch('http://127.0.0.1:9333/json')).json()
+      const page = pages.find(p => p.type === 'page' && /127\.0\.0\.1:\d+/.test(p.url) && !/setup/.test(p.url))
+      if (page) {
+        const ws = new WebSocket(page.webSocketDebuggerUrl)
+        await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject })
+        let id = 0
+        const run = (expression) => new Promise((resolve, reject) => {
+          const me = ++id
+          const t = setTimeout(() => reject(new Error('page: no answer')), 15000)
+          const on = m => { const d = JSON.parse(m.data); if (d.id !== me) return; clearTimeout(t); ws.removeEventListener('message', on); d.result?.exceptionDetails ? reject(new Error(JSON.stringify(d.result.exceptionDetails).slice(0, 500))) : resolve(d.result.result.value) }
+          ws.addEventListener('message', on)
+          ws.send(JSON.stringify({ id: me, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }))
+        })
+        for (let i = 0; i < 60 && !(await run('(document.querySelector("#app")?.childElementCount ?? 0) > 0').catch(() => false)); i++) await wait(500)
+        await wait(4000)
+        const app = {
+          run,
+          mounted: async () => await run('(document.querySelector("#app")?.childElementCount ?? 0) > 0'),
+          state: async () => { const s = await run('fetch("/config").then(r => r.json())'); return s },
+          log: async () => await run('new Promise((res, rej) => { const w = new WebSocket(location.origin.replace("http", "ws") + "/events"); w.onmessage = m => { const e = JSON.parse(m.data); if (e.name === "MAIN->CLIENT::log-entry") { res(e.payload.message); w.close() } }; w.onerror = () => rej(new Error("ws")) })'),
+          quit: async () => {
+            await run('new Promise(res => { const w = new WebSocket(location.origin.replace("http", "ws") + "/events"); w.onopen = () => { w.send(JSON.stringify({ name: "CLIENT->MAIN::user-action", payload: { action: "quit" } })); res(1) } })').catch(() => {})
+            for (let i = 0; i < 40 && running(); i++) await wait(500)
+            const clean = !running()
+            if (!clean) { execFileSync('taskkill', ['/F', '/IM', 'Woke PoE Trade.exe']); await wait(1000) }
+            check(clean, `${name}: quits by itself`)
+          }
+        }
+        return app
+      }
+    } catch {}
+    await wait(500)
+  }
+  throw new Error(`${name}: the page never came up`)
+}
+// Every leaf, by widget type instead of position.
+function leaves (cfg) {
+  const out = new Map()
+  const walk = (v, p) => {
+    if (v && typeof v === 'object') {
+      for (const k of Object.keys(v)) {
+        const key = p === 'widgets' && v[k]?.wmType ? `${v[k].wmType}#${v[k].wmId}` : k
+        walk(v[k], p ? `${p}.${key}` : key)
+      }
+      if (!Object.keys(v).length) out.set(p, JSON.stringify(v))
+    } else out.set(p, JSON.stringify(v))
+  }
+  walk(cfg, '')
+  return out
+}
+function diff (before, after, file) {
+  const a = leaves(before); const b = leaves(after)
+  const lines = []
+  for (const [k, v] of a) if (!b.has(k)) lines.push(`- ${k} = ${v}`); else if (b.get(k) !== v) lines.push(`~ ${k}: ${v} -> ${b.get(k)}`)
+  for (const [k, v] of b) if (!a.has(k)) lines.push(`+ ${k} = ${v}`)
+  fs.writeFileSync(path.join(OUT, file), lines.join('\n'))
+  const gone = lines.filter(l => l[0] !== '+')
+  console.log(`${file}: ${lines.length - gone.length} added, ${gone.length} removed or changed`)
+  console.log(gone.slice(0, 60).join('\n').slice(0, 6000))
+}
+const updateLines = log => log.split('\n').filter(l => /AppUpdater|ConfigStore/.test(l)).join('\n')
+const kept = (c) => {
+  const by = t => c.widgets.find(w => w.wmType === t)
+  return {
+    overlayKey: c.overlayKey, fontSize: c.fontSize, leagueId: c.leagueId, accountName: c.accountName,
+    command: c.commands.find(x => x.text === '/test-kept')?.hotkey, priceKey: `${by('price-check').hotkeyHold} + ${by('price-check').hotkey}`,
+    regex: JSON.stringify(c).includes('kept-regex'), poe2: c.woke?.poe2?.leagueId, off: c.woke?.off?.includes('stacked-decks')
+  }
+}
+const same = (x, y) => JSON.stringify(x) === JSON.stringify(y)
+
+try {
+  console.log('\n== 1. 1.330.47, with settings of its own')
+  await install(RELEASED)
+  fs.mkdirSync(path.dirname(PREFS), { recursive: true })
+  fs.writeFileSync(PREFS, JSON.stringify({ wizardShown: true, game: 'poe1', gameChosen: true, autoUpdate: true }))
+  let app = await start('47')
+  const hashReleased = asarHash()
+  await app.quit()
+  const c = readCfg()
+  c.overlayKey = 'Shift + F7'; c.fontSize = 18; c.leagueId = 'Standard'; c.accountName = 'kept#1234'
+  c.commands.push({ text: '/test-kept', hotkey: 'Ctrl + F8', send: true })
+  const pc = c.widgets.find(w => w.wmType === 'price-check'); pc.hotkey = 'G'
+  c.woke.poe2 = { ...c.woke.poe2, leagueId: 'Standard' }
+  c.woke.off = [...new Set([...(c.woke.off ?? []), 'stacked-decks'])]
+  const rx = c.widgets.find(w => w.wmType === 'woke-regex-library')
+  if (rx?.entries) rx.entries.push({ id: 987654, name: 'kept-regex', text: 'kept-regex', category: 'Other', tags: [], notes: '', hotkey: null })
+  fs.writeFileSync(CFG, JSON.stringify(c))
+  app = await start('47 again')
+  let s = await app.state()
+  check(s.version === '1.330.47' && await app.mounted(), 'released app runs', s.version)
+  await app.quit()
+  const before = readCfg()
+  const want = kept(before)
+  console.log('settings to keep:', JSON.stringify(want))
+  fs.cpSync(DATA, 'backup', { recursive: true, filter: f => !/Cache|lockfile|Singleton/i.test(f) })
+  for (const f of ['woke-docs', 'woke-market', 'woke-sessions']) { fs.mkdirSync(path.join(DATA, f), { recursive: true }); fs.writeFileSync(path.join(DATA, f, 'marker.txt'), 'kept') }
+
+  console.log('\n== 2. The test build over it')
+  await install(TEST)
+  const hashTest = asarHash()
+  check(hashTest !== hashReleased, 'the app files were replaced', `${hashReleased} -> ${hashTest}`)
+  check(fs.existsSync(path.join(DATA, 'woke-docs/marker.txt')), 'the data folder is untouched by the installer')
+  app = await start('test build')
+  s = await app.state()
+  check(await app.mounted() && s.configNotice == null, 'it starts with the old settings and no warning', `v${s.version} notice ${s.configNotice}`)
+  await wait(15000)
+  let log = await app.log(); fs.writeFileSync(path.join(OUT, 'log-test.txt'), log)
+  console.log(updateLines(log))
+  check(/not available/i.test(log), 'the real update feed offers it nothing')
+  check(!/Installing 1\./.test(log) && asarHash() === hashTest, 'it does not update itself back')
+  await app.quit()
+  const after = readCfg()
+  check(same(kept(after), want), 'every setting made in 1.330.47 is still there', JSON.stringify(kept(after)))
+  diff(before, after, 'diff-47-to-test.txt')
+
+  console.log('\n== 3. The test build in PoE 2')
+  const prefs = JSON.parse(fs.readFileSync(PREFS, 'utf8'))
+  fs.writeFileSync(PREFS, JSON.stringify({ ...prefs, game: 'poe2', gameChosen: true }))
+  app = await start('test build, PoE 2')
+  check(await app.mounted(), 'it starts for PoE 2')
+  fs.writeFileSync(path.join(OUT, 'log-test-poe2.txt'), await app.log())
+  await app.quit()
+  check(same(kept(readCfg()), want), 'and keeps the settings')
+  fs.writeFileSync(PREFS, JSON.stringify({ ...JSON.parse(fs.readFileSync(PREFS, 'utf8')), game: 'poe1' }))
+
+  console.log('\n== 4. A later release, from a feed on this machine')
+  const feed = path.join(appDir(), 'resources/app-update.yml')
+  const realFeed = fs.readFileSync(feed, 'utf8')
+  console.log(realFeed)
+  const next = fs.readFileSync(RELEASED); const name = 'Woke-PoE-Trade-Setup-1.330.48.exe'
+  const sha = crypto.createHash('sha512').update(next).digest('base64')
+  const yml = `version: 1.330.48\nfiles:\n  - url: ${name}\n    sha512: ${sha}\n    size: ${next.length}\npath: ${name}\nsha512: ${sha}\nreleaseDate: '2026-12-28T00:00:00.000Z'\n`
+  const asked = []
+  const server = http.createServer((req, res) => {
+    asked.push(req.url)
+    if (req.url.startsWith('/latest.yml')) return res.end(yml)
+    if (req.url.startsWith(`/${name}`) && !/blockmap/.test(req.url)) { res.setHeader('content-length', next.length); return res.end(next) }
+    res.statusCode = 404; res.end()
+  }).listen(8099, '127.0.0.1')
+  fs.writeFileSync(feed, `provider: generic\nurl: http://127.0.0.1:8099\nupdaterCacheDirName: ${/updaterCacheDirName: (.*)/.exec(realFeed)?.[1] ?? 'woke-poe-trade-updater'}\n`)
+  app = await start('test build with a newer release out')
+  for (let i = 0; i < 40; i++) { try { log = await app.log(); fs.writeFileSync(path.join(OUT, 'log-update.txt'), log) } catch { break } await wait(1000) }
+  console.log(updateLines(log)); console.log('asked the feed for:', asked.join(' '))
+  check(/Installing 1\.330\.48/.test(log), 'a later release is downloaded and installed by itself')
+  for (let i = 0; i < 60 && (() => { try { return asarHash() !== hashReleased } catch { return true } })(); i++) await wait(2000)
+  check(asarHash() === hashReleased, 'and its files are in place afterwards', asarHash())
+  await wait(8000)
+  if (running()) execFileSync('taskkill', ['/F', '/IM', 'Woke PoE Trade.exe'])
+  server.close(); await wait(2000)
+
+  console.log('\n== 5. Back to 1.330.47: test build, a save, then the released installer over it')
+  await install(TEST)
+  app = await start('test build once more'); await app.quit()
+  const last = readCfg()
+  await install(RELEASED)
+  check(asarHash() === hashReleased, 'the released files are back', asarHash())
+  app = await start('47 after the test build')
+  s = await app.state()
+  check(await app.mounted() && s.configNotice == null && s.version === '1.330.47', '1.330.47 starts on the settings the test build saved', `notice ${s.configNotice}`)
+  log = await app.log(); fs.writeFileSync(path.join(OUT, 'log-back.txt'), log); console.log(updateLines(log))
+  await app.quit()
+  check(same(kept(readCfg()), want), 'and still has every setting', JSON.stringify(kept(readCfg())))
+  diff(last, readCfg(), 'diff-test-to-47.txt')
+  diff(before, readCfg(), 'diff-47-round-trip.txt')
+  fs.rmSync(DATA, { recursive: true, force: true }); fs.cpSync('backup', DATA, { recursive: true })
+  app = await start('47 on the copied folder')
+  s = await app.state()
+  check(await app.mounted() && s.configNotice == null, 'the copied settings folder works when put back')
+  await app.quit()
+  check(same(kept(readCfg()), want), 'with every setting')
+} catch (e) {
+  check(false, 'the check ran to the end', String(e?.stack ?? e))
+}
+console.log(wrong ? `\n${wrong} wrong` : '\nall right')
+process.exit(wrong ? 1 : 0)
