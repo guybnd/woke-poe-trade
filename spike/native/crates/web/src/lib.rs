@@ -63,6 +63,8 @@ pub enum Event {
     Said(String),
     /// It wants this web page opened, in the player's own browser.
     Link(String),
+    /// It holds as little as it can from here (`Browser::lean`). On the window's thread.
+    Lean,
     /// Its page is about to go: what stands on it goes first. On the window's thread.
     Ending,
     /// It couldn't be made; `Closed` follows.

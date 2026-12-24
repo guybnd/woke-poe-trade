@@ -202,7 +202,7 @@ fn obey(cmd: Cmd) {
                 let _ = ShowWindow(window, SW_HIDE);
                 if let Some(v) = view.filter(|_| asleep) { let _ = sleep(&v); }
             }
-            Cmd::Lean => if let Some(v) = &view { lean(v, true) },
+            Cmd::Lean => if let Some(v) = &view { lean(v, true); tell(Event::Lean) },
             Cmd::Show(on) => {
                 if on && let Some(v) = &view { wake(v); lean(v, false) }
                 if let Some(c) = controller { let _ = c.SetIsVisible(on); }

@@ -43,6 +43,7 @@ fn show_site(ask: Site) {
     });
     if let Some(all) = all { all.hear(ask) }
 }
+fn rest_sites() { if let Some(all) = SITES.with(|s| s.borrow().clone()) { all.rest() } }
 fn drop_sites() { if let Some(all) = SITES.with(|s| s.borrow_mut().take()) { all.clear() } }
 
 pub enum ToolsEvent {
@@ -273,6 +274,7 @@ impl Tools {
                         Heard::Said(said)
                     }
                 },
+                Event::Lean => return rest_sites(),
                 Event::Ending => return drop_sites(),
                 e => Heard::Web(e),
             };
