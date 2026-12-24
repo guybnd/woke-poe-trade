@@ -2,9 +2,10 @@
 // In the native app this stands in for the dock: it tells the app what each
 // icon shows, lays out the cards that are open there, and passes clicks on.
 // The page isn't on screen while you play: no animation frames here.
-import { computed, defineComponent, onMounted, onUnmounted, shallowReactive, shallowRef, watch } from 'vue'
+import { computed, defineComponent, inject, nextTick, onMounted, onUnmounted, shallowReactive, shallowRef, watch } from 'vue'
 import type { PropType } from 'vue'
 import { Host } from '@/web/background/IPC'
+import type { WidgetManager } from '@/web/overlay/interfaces'
 import { dockArt, dockEntries, dockIcon, ensureDockConfig, holdOpen, runDismissals } from './dock'
 import type { DockEntry, DockMenuAction } from './dock'
 import { useZone } from '../shared/zone'
@@ -12,7 +13,7 @@ import { useHotkeyHealth } from '../switchboard/hotkey-health'
 import { HOTKEY_PROBLEMS, healthProblems } from './health'
 import { MAIN_KEY } from './shelf'
 import { clockEvery, nativeActs, onClocks, runClocks } from './native'
-import { pictureOf } from './native-card'
+import { isTextBox, numberOf, pictureOf } from './native-card'
 import type { CardPicture } from './native-card'
 
 ensureDockConfig()
@@ -80,7 +81,39 @@ function said (e: DockEntry) {
     card
   }
 }
+// ---- A window you pinned (Craft) ----
+
+// While you play it can only be looked at, today too: the app draws a picture
+// of it in its place, made anew when something in it changes.
+const wm = inject<WidgetManager>('wm')!
+const keptWanted = computed(() => !wm.active.value && wm.widgets.value.some(w => w.wmType === 'woke-craft' && w.wmWants === 'show' && (w as { pinned?: boolean }).pinned === true))
+const kept = shallowRef<{ id: string, r: number[], card: CardPicture } | null>(null)
+let keptDue = false
+function lookAtKept () {
+  keptDue = false
+  const el = keptWanted.value ? document.querySelector<HTMLElement>('[data-craft]') : null
+  if (!el) { kept.value = null; return }
+  const r = el.getBoundingClientRect()
+  const { picture } = pictureOf(el)
+  // Nothing in it takes the mouse.
+  picture.parts = picture.parts.filter(p => p.k !== 'hit')
+  const now = { id: 'craft', r: [r.left, r.top, r.width, r.height].map(Math.round), card: picture }
+  if (JSON.stringify(now) !== JSON.stringify(kept.value)) kept.value = now
+}
+const keptSoon = () => { if (!keptDue) { keptDue = true; queueMicrotask(lookAtKept) } }
+const keptChanges = new MutationObserver(keptSoon)
+watch(keptWanted, (on) => {
+  keptChanges.disconnect()
+  if (on) {
+    const el = document.querySelector('[data-craft]')
+    if (el) keptChanges.observe(el, { subtree: true, childList: true, attributes: true, characterData: true })
+  }
+  nextTick(lookAtKept).catch(() => {})
+}, { immediate: true, flush: 'post' })
+onUnmounted(() => { keptChanges.disconnect() })
+
 const all = computed(() => JSON.stringify({
+  kept: kept.value,
   icons: dockEntries.value.map(said),
   problems: [...(hotkeys.summary.value ? [{ key: HOTKEY_PROBLEMS, text: hotkeys.summary.value }] : []), ...[...healthProblems].map(([key, text]) => ({ key, text }))],
   every: every.value
@@ -148,7 +181,15 @@ function heard ({ id, do: act, arg, on, key }: { id?: string, do: string, arg?: 
     case 'game-click': p.gameClick?.(); break
     case 'activate': e.onClick(); break
     case 'wheel': p.wheel?.(Number(arg) > 0 ? 1 : -1); break
-    case 'click': hits.get(id)?.[Number(arg)]?.click(); break
+    case 'click': {
+      const el = hits.get(id)?.[Number(arg)]
+      if (el && isTextBox(el)) el.focus()
+      el?.click()
+      // A box that opens takes the keyboard a turn later, and that changes nothing the page would hear of.
+      nextTick().then(() => nextTick()).then(measure).catch(() => {})
+      break
+    }
+    case 'type': case 'press': case 'blur': typed(id, act, Number(arg), key ?? ''); break
     case 'close': {
       const m = e.messages.find(m => (m.key ?? MAIN_KEY) === key)
       if (!m) return
@@ -156,6 +197,24 @@ function heard ({ id, do: act, arg, on, key }: { id?: string, do: string, arg?: 
       e.messages = e.messages.filter(x => x !== m)
     }
   }
+}
+// A box typed in over there: the same as typing here.
+function typed (id: string, act: string, box: number, what: string) {
+  const el = hits.get(id)?.find(e => isTextBox(e) && numberOf(e) === box) as HTMLInputElement | undefined
+  if (!el) return
+  if (act === 'type') {
+    el.value = what
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  } else if (act === 'press') {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: what, code: what, bubbles: true, cancelable: true }))
+  } else {
+    // A page nobody looks at says nothing when a box loses the keyboard.
+    let said = false
+    el.addEventListener('blur', () => { said = true }, { once: true })
+    el.blur()
+    if (!said) el.dispatchEvent(new FocusEvent('blur'))
+  }
+  nextTick(measure).catch(() => {})
 }
 const ear = Host.onEvent('MAIN->OVERLAY::woke-dock', heard)
 onUnmounted(() => { ear.abort() })

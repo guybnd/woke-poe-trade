@@ -15,6 +15,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use woke_net::prices::{book::PriceBook, units::Rates};
 use woke_settings::Game;
 use woke_ui::art::{self, Set};
+use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::theme::*;
 use woke_ui::widgets::{picture, tip};
 
@@ -31,8 +32,10 @@ const EDGE: f32 = 4.;
 fn clock() -> f64 { SystemTime::now().duration_since(UNIX_EPOCH).map_or(0., |d| d.as_millis() as f64) }
 
 /// What a card is drawn with: a pinned one can be smaller.
-pub struct Ink { pub z: f32, pub id: Id, pub poe2: bool, pub rates: Rates, play: WeakEntity<Play> }
+pub struct Ink { pub z: f32, pub id: Id, pub poe2: bool, pub rates: Rates, play: WeakEntity<Play>, typing: Option<(u32, Entity<Field>)> }
 impl Ink {
+    /// The box typed in now, when it's this one.
+    pub fn typing(&self, u: u32) -> Option<Entity<Field>> { self.typing.as_ref().filter(|t| t.0 == u).map(|t| t.1.clone()) }
     pub fn px(&self, v: f32) -> Pixels { px(v * self.z) }
     pub fn row(&self, gap: f32) -> Div { div().flex().items_center().gap(self.px(gap)) }
     pub fn col(&self, gap: f32) -> Div { div().flex().flex_col().gap(self.px(gap)) }
@@ -87,6 +90,7 @@ impl Ink {
 }
 
 mod pinned;
+mod typing;
 
 enum Drag { Row { grab: Point<Pixels>, from: Point<Pixels>, moving: bool }, Pin { id: Id, grab: Point<Pixels>, live: Option<super::pins::Spot> }, Fade(Id) }
 
@@ -112,6 +116,10 @@ pub struct Play {
     range: Rc<Cell<Bounds<Pixels>>>,
     /// Pinned from a row low on the screen: it stands above this, once its height is known.
     above: Option<(Id, Pixels)>,
+    /// The box on a card that has the keyboard.
+    typing: Option<typing::Typing>,
+    /// One that lost it, until its page has heard.
+    dropped: Option<(Id, u32)>,
     timer: Option<(f64, Task<()>)>,
     /// The page's clock, run from here while the game is there.
     beat: Option<(f64, Task<()>)>,
@@ -126,7 +134,7 @@ impl Play {
     pub fn new(settings: Shared, offset: f64, cx: &mut Context<Self>) -> Play {
         let mut p = Play {
             core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
-            areas: Rc::default(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
+            areas: Rc::default(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
         p
@@ -266,7 +274,7 @@ impl Play {
     // ---- drawing ----
 
     fn set(&self) -> Set { if self.core.world.poe2() { Set::Poe2 } else { Set::Poe1 } }
-    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { z, id, poe2: self.core.world.poe2(), rates: self.core.world.rates(), play: cx.entity().downgrade() } }
+    fn ink(&self, id: Id, z: f32, cx: &Context<Self>) -> Ink { Ink { z, id, poe2: self.core.world.poe2(), rates: self.core.world.rates(), play: cx.entity().downgrade(), typing: self.typing.as_ref().filter(|t| t.id == id).map(|t| (t.u, t.field.clone())) } }
 
     fn icon(&self, g: &Group, screen: Size<Pixels>, cx: &mut Context<Self>) -> AnyElement {
         let (id, l) = (g.host.id, &g.host.look);
@@ -597,6 +605,7 @@ impl Render for Play {
         let screen = window.viewport_size();
         self.areas.borrow_mut().clear();
         self.drawn.set(self.drawn.get() + 1);
+        self.box_asked(window, cx);
         let seen = self.core.active || self.core.found;
         let row = seen.then(|| self.row(screen, window, cx)).flatten();
         let toast = seen.then(|| self.toast(screen, cx)).flatten();

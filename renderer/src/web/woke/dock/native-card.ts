@@ -10,6 +10,8 @@ export type CardPart =
   | { k: 'img', r: Rect, src: string, o?: number }
   | { k: 'svg', r: Rect, src: string }
   // The mouse on it; `n` goes back with a click.
+  // A box to type in: `u` names it, `on` has the keyboard.
+  | { k: 'field', r: Rect, u: number, n: number, v: string, ph?: string, s: number, c: string, num?: true, right?: true, on?: true }
   | { k: 'hit', r: Rect, n: number, tip?: string, off?: true }
 export interface CardPicture { w?: number, h: number, parts: CardPart[], rich?: true }
 
@@ -61,6 +63,16 @@ function linesOf (node: Text): Array<{ t: string, r: DOMRect }> {
   return out
 }
 
+/** A box's own number, for as long as the page keeps it. */
+const numbers = new WeakMap<HTMLElement, number>()
+let last = 0
+export function numberOf (el: HTMLElement): number {
+  let n = numbers.get(el)
+  if (n == null) numbers.set(el, n = ++last)
+  return n
+}
+export const isTextBox = (el: Element): el is HTMLInputElement => el instanceof HTMLInputElement && ['text', 'number', 'search', ''].includes(el.type)
+
 const CLICKS = 'button, a[href], [role="button"], [role="switch"], [role="checkbox"], [role="menuitem"], input[type="checkbox"], label, summary'
 
 export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: HTMLElement[] } {
@@ -102,16 +114,36 @@ export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: HTM
     opacity *= Number(style.opacity)
     if (opacity < 0.01) return
     const r = el.getBoundingClientRect()
+    // A picture half scrolled away can't be cut: it's there once most of it is.
+    const half = !clip || el.childElementCount > 0 || (within(r, clip).width * within(r, clip).height >= r.width * r.height / 2)
     const seen = r.width > 0 && r.height > 0 && !(clip && (r.top >= clip.bottom || r.bottom <= clip.top || r.left >= clip.right))
     if (seen) {
+      if (!half && el.matches('svg, img, canvas')) return
       if (el instanceof SVGSVGElement) { parts.push({ k: 'svg', r: place(r), src: svgOf(el) }); return }
       if (el instanceof HTMLImageElement) {
         if (el.getAttribute('src')) parts.push({ k: 'img', r: place(r), src: el.getAttribute('src')!, ...(opacity < 0.99 && { o: round(opacity) }) })
         return
       }
       if (el instanceof HTMLCanvasElement) { parts.push({ k: 'img', r: place(r), src: el.toDataURL() }); return }
+      box(style, clip ? within(r, clip) : r, opacity)
+      if (isTextBox(el)) {
+        parts.push({
+          k: 'field',
+          r: place(r),
+          u: numberOf(el),
+          n: hits.length,
+          v: el.value,
+          s: round(parseFloat(style.fontSize)),
+          c: hexOf(style.color, opacity) ?? '#ffffffff',
+          ...(el.placeholder && { ph: el.placeholder }),
+          ...(el.type === 'number' && { num: true as const }),
+          ...(['right', 'end'].includes(style.textAlign) && { right: true as const }),
+          ...(document.activeElement === el && { on: true as const })
+        })
+        hits.push(el)
+        return
+      }
       if (el.matches('input:not([type="checkbox"]):not([type="hidden"]), select, textarea')) rich = true
-      box(style, r, opacity)
       const url = /^url\("?([^")]+)"?\)/.exec(style.backgroundImage)?.[1]
       if (url) parts.push({ k: 'img', r: place(r), src: url, ...(opacity < 0.99 && { o: round(opacity) }) })
       if (el.matches(CLICKS) || (style.cursor === 'pointer' && getComputedStyle(el.parentElement!).cursor !== 'pointer')) {

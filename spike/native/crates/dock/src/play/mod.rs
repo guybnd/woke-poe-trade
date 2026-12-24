@@ -54,6 +54,8 @@ pub enum PlayEvent {
     Copy(String),
     /// Show me: the news line's own place, by its id.
     ShowNews(String),
+    /// A box on this area takes the keyboard while you play; none: the game has it back.
+    Keyboard(Option<u32>),
     /// For the page whose icon it is.
     Page(Value),
     /// The loot filter: "level" with its number, "auto", "reload" and so on.
@@ -257,6 +259,13 @@ impl Core {
     /// The icons whose cards go inside this one's.
     pub fn inside(&self, host: Id) -> Vec<Id> { self.shown.iter().filter(|s| s.id != host && s.look.into.as_deref() == Some(host)).map(|s| s.id).collect() }
     fn page_card(&self, id: Id) -> Option<&picture::Picture> { self.page.get(id)?.card.as_ref().or_else(|| self.cards.get(id)) }
+    /// The box on an open card that its page gave the keyboard.
+    fn asked_box(&self) -> Option<(Id, bool, &picture::Part)> { self.open.iter().find_map(|(id, pin)| Some((*id, *pin, self.page.get(id)?.card.as_ref()?.asks()?))) }
+    /// The area a card is in: its own, or the one of the icon it's folded into.
+    fn area_of(&self, id: Id, pin: bool) -> Spot {
+        let host = self.look(id).and_then(|l| l.into.as_deref()).and_then(known).filter(|h| self.open.contains(&(*h, pin))).unwrap_or(id);
+        if pin { Spot::Pin(host) } else { Spot::Card(host) }
+    }
     pub fn native(&self, id: Id) -> bool { self.tools.iter().any(|t| t.id() == id) }
     fn tool(&self, id: Id) -> Option<&dyn Tool> { self.tools.iter().find(|t| t.id() == id).map(|t| &**t) }
     pub fn place(&self) -> Where { Where::of(self.world.zone.kind) }
@@ -349,7 +358,7 @@ impl Core {
         let was: Vec<bool> = ids.iter().map(|id| self.on(id)).collect();
         self.over = over;
         let pin = self.over.iter().find_map(|s| if let Spot::Pin(id) = s { Some(*id) } else { None });
-        if pin != self.rested && pin != self.rest.map(|r| r.0) {
+        if pin != self.rested.or(self.rest.map(|r| r.0)) {
             (self.rested, self.slider, self.on_moon) = (None, None, None);
             self.rest = pin.map(|id| (id, self.world.now + REST));
         }

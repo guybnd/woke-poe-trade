@@ -330,8 +330,9 @@ impl Overlay {
             // The dock's, once it asks for them (platform::set_hit_areas).
             Event::MouseOver(ids) => self.play.update(cx, |p, cx| p.mouse_over(&ids, cx)),
             Event::Pressed { id, right } => self.play.update(cx, |p, cx| p.pressed(id, right, cx)),
-            // For boxes to type in and keyword tooltips on the dock's cards: not in here yet.
-            Event::KeyboardLost | Event::Alt(_) => {}
+            Event::KeyboardLost => self.play.update(cx, |p, cx| p.keyboard_lost(cx)),
+            // For keyword tooltips on the dock's cards: not in here yet.
+            Event::Alt(_) => {}
             Event::ChatFailed { text } => {
                 game_actions::hand(game_actions::chat_dropped(&text));
                 if let Some((t, _)) = self.whisper.take_if(|w| w.1 == text) { let _ = t.update(cx, |t, cx| t.not_sent(cx)); }
@@ -826,6 +827,7 @@ impl Overlay {
     }
     /// Escape: a menu in the loot filter first, then what is open.
     fn escape(&mut self, cx: &mut Context<Self>) {
+        if self.play.update(cx, |p, cx| p.escape(cx)) { return }
         if self.dock.read(cx).has_popup() { return self.dock.update(cx, |d, cx| d.close_popup(cx)) }
         if let Some(w) = &self.loot_up && w.editor.clone().update(cx, |e, cx| e.back_out(cx)) { return }
         if let Some(Open { shown: Shown::Rule { card, .. }, .. }) = &self.open && card.clone().update(cx, |c, cx| c.back_out(cx)) { return }

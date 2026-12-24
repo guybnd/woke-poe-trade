@@ -51,6 +51,8 @@ impl Overlay {
             // The page knows each line's own place.
             PlayEvent::ShowNews(id) => { platform::send(Cmd::OpenOverlay); self.tools.read(cx).to_dock(&json!({ "id": "whats-new", "do": "show", "arg": id })) }
             PlayEvent::Pins(text) => super::place::save("pins.json", &Value::from(text.as_str())),
+            PlayEvent::Keyboard(Some(area)) => platform::ask_keyboard(*area),
+            PlayEvent::Keyboard(None) => platform::give_back_keyboard(),
             PlayEvent::Filter(what, arg) => self.filter_from_play(what, arg, window, cx),
             PlayEvent::Areas(areas) => {
                 let areas: Vec<HitArea> = areas.iter().map(|a| HitArea { id: a.id, rect: Rect { x: a.rect.origin.x.0, y: a.rect.origin.y.0, w: a.rect.size.width.0, h: a.rect.size.height.0 }, takes: a.takes }).collect();

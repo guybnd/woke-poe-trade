@@ -27,12 +27,16 @@ pub enum Part {
     Sign { r: Place, t: SharedString, s: f32, #[serde(deserialize_with = "one")] c: Rgba },
     Img { r: Place, src: String, o: Option<f32> },
     Svg { r: Place, #[serde(deserialize_with = "drawing")] src: Arc<Image> },
+    /// A box to type in: `u` is its name, `on` it has the keyboard.
+    Field { r: Place, u: u32, n: u32, v: String, #[serde(default)] ph: String, s: f32, #[serde(deserialize_with = "one")] c: Rgba, #[serde(default)] num: bool, #[serde(default)] right: bool, #[serde(default)] on: bool },
     Hit { r: Place, n: u32, tip: Option<SharedString>, #[serde(default)] off: bool },
 }
 #[derive(Clone, PartialEq, Debug, Default, Deserialize)]
 pub struct Picture { /** As wide as this in a pin; else as its card. */ #[serde(default)] pub w: Option<f32>, pub h: f32, pub parts: Vec<Part>, /** It has a box to type in: that needs its window. */ #[serde(default)] pub rich: bool }
 
 impl Picture {
+    /// The box the page gave the keyboard.
+    pub fn asks(&self) -> Option<&Part> { self.parts.iter().find(|p| matches!(p, Part::Field { on: true, .. })) }
     pub fn draw(&self, ink: &Ink) -> AnyElement {
         let at = |r: &Place| div().absolute().left(ink.px(r.0)).top(ink.px(r.1)).w(ink.px(r.2)).h(ink.px(r.3));
         div().relative().map(|d| match self.w { Some(w) => d.w(ink.px(w)), None => d.w_full() }).h(ink.px(self.h)).children(self.parts.iter().map(|p| match p {
@@ -63,6 +67,12 @@ impl Picture {
             Part::Sign { r, t, s, c } => at(r).flex().items_center().justify_center().text_color(*c).children(t.chars().next().map(|g| icon(g, ink.px(*s)))).into_any_element(),
             Part::Img { r, src, o } => at(r).flex().items_center().justify_center().opacity(o.unwrap_or(1.)).child(picture_or(src, r.2.min(r.3) * ink.z, || div().into_any_element())).into_any_element(),
             Part::Svg { r, src } => at(r).child(img(ImageSource::Image(src.clone())).size_full()).into_any_element(),
+            Part::Field { r, u, n, v, ph, s, c, right, .. } => {
+                let d = at(r).px(ink.px(4.)).flex().items_center().overflow_hidden().num(ink.px(*s)).text_color(*c).whitespace_nowrap().when(*right, |d| d.justify_end());
+                if let Some(f) = ink.typing(*u) { return d.child(f).into_any_element() }
+                let words = if v.is_empty() { div().text_color(FAINT).child(ph.clone()) } else { div().child(v.clone()) };
+                ink.does(d.block_mouse_except_scroll().child(words), ("box", *u), "click", &n.to_string()).cursor_text().into_any_element()
+            }
             Part::Hit { r, n, tip: words, off } => {
                 let d = at(r).rounded(px(2.)).block_mouse_except_scroll();
                 if *off { return d.into_any_element() }
