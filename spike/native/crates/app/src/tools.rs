@@ -2,6 +2,7 @@
 //! today's own windows in it. Its page stays loaded, unseen, with none open.
 use crate::asked::{Asked, Next, OPENS};
 use crate::game_actions::{self, Give, Hand, Page, Waiting, give};
+use crate::held::Held;
 use crate::host::{Host, NATIVE};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};
@@ -12,13 +13,13 @@ use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::mpsc::{Sender, channel};
 use std::time::{Duration, Instant};
 use woke_dock::Shared;
 use woke_pages::sites::Site;
 use woke_pages::tell::{changed, flush};
 use woke_pages::windows::Sites;
 use woke_pages::{Said, tell};
-use woke_settings::merge::merge;
 use woke_web::{Browser, Event, Options, Place, page};
 
 /// The windows whose calls are all answered. The rest say they aren't in the native app yet:
@@ -64,8 +65,6 @@ pub enum ToolsEvent {
     Slow(Option<String>),
     Log(String),
 }
-/// The page takes new settings in at once, busy or not. Later than this, a save is its own again.
-const TAKES: Duration = Duration::from_secs(2);
 /// With no tool open for this long, memory counts for more than how fast the next one opens.
 const LEAN: Duration = Duration::from_secs(30);
 /// What becomes of the browser when no tool is open. Loaded, as Guy chose for
@@ -78,9 +77,9 @@ impl Keep {
         match std::env::var("WOKE_BROWSER").as_deref() { Ok("off") => Keep::No, Ok("minute") => Keep::Minute, Ok("asleep") => Keep::Asleep, _ => Keep::Loaded }
     }
 }
-enum Heard { Said(Said), Web(Event), /** From the game, whichever page is loaded. */ Hand(Hand) }
+enum Heard { /** The page loads, and asks for the settings to start with. */ Loads(Sender<String>), Said(Said), Web(Event), /** From the game, whichever page is loaded. */ Hand(Hand) }
 
-struct Window { id: u64, browser: Browser, /** The settings as the page has them. */ page: Value, /** And as it had them until it takes in the last ones sent. */ before: Option<(Value, Instant)>, ready: bool, shown: Vec<String> }
+struct Window { id: u64, browser: Browser, held: Held, shown: Vec<String> }
 
 pub struct Tools {
     settings: Shared,
@@ -162,7 +161,7 @@ impl Tools {
     /// comes first; the new ones follow once that is in (`Said::Flushed`).
     pub fn told(&self) { self.ask() }
     fn ask(&self) {
-        if let Some(w) = self.window.as_ref().filter(|w| w.ready) { w.browser.say(flush()) }
+        if let Some(w) = self.window.as_ref().filter(|w| w.held.ready()) { w.browser.say(flush()) }
     }
 
     /// A browser starting for the first time can take seconds: the player is told.
@@ -180,7 +179,7 @@ impl Tools {
                 cx.background_executor().timer(wait).await;
                 wait = Duration::from_millis(100);
                 let Ok(over) = this.update(cx, |this, cx| {
-                    let over = this.window.as_ref().is_none_or(|w| w.id != browser || w.ready);
+                    let over = this.window.as_ref().is_none_or(|w| w.id != browser || w.held.ready());
                     if over && told { cx.emit(ToolsEvent::Slow(None)) }
                     if !over && this.seen { cx.emit(ToolsEvent::Slow(Some(name.clone()))); told = true }
                     over
@@ -193,12 +192,7 @@ impl Tools {
     /// The settings as they are now, to the page.
     fn pass(&mut self) {
         let Some(w) = self.window.as_mut() else { return };
-        let now = self.settings.borrow().value.clone();
-        if now != w.page {
-            w.browser.say(changed(&now.to_string()));
-            let had = std::mem::replace(&mut w.page, now);
-            if w.before.as_ref().is_none_or(|b| b.1.elapsed() > TAKES) { w.before = Some((had, Instant::now())) }
-        }
+        if let Some(text) = w.held.pass(&self.settings.borrow().value, Instant::now()) { w.browser.say(changed(&text)) }
     }
     /// The app is up: a browser that is kept starts now, unseen.
     pub fn warm(&mut self, cx: &mut Context<Self>) {
@@ -254,7 +248,7 @@ impl Tools {
         (self.resting, self.trying) = (true, Some(id));
         w.browser.unseen(true, true);
         w.browser.say(changed(&value.to_string()));
-        w.page = value;
+        w.held.put(value);
         w.browser.show(true);
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(1500)).await;
@@ -268,9 +262,16 @@ impl Tools {
 
     fn start(&mut self, cx: &mut Context<Self>) {
         let s = self.settings.borrow();
-        let (pages, own) = self.host.serve(&s.value, s.value["overlayKey"].as_str().filter(|k| !k.is_empty()));
+        let (pages, own) = self.host.serve(s.value["overlayKey"].as_str().filter(|k| !k.is_empty()));
         self.count += 1;
         let (id, tell, r) = (self.count, self.tell.clone(), self.rect);
+        let asks = tell.clone();
+        // Every load asks, on a thread of its own. Behind what an earlier page still said.
+        self.host.serves(move || {
+            let (give, get) = channel();
+            asks.unbounded_send((id, Heard::Loads(give))).ok()?;
+            get.recv_timeout(Duration::from_secs(5)).ok()
+        });
         let options = Options {
             title: "Tools".into(), url: format!("{}/index.html", woke_pages::SITE), place: Place::Over { x: r.x, y: r.y, w: r.w, h: r.h },
             // Of its own: the login is only in the other one.
@@ -296,7 +297,7 @@ impl Tools {
             Ok(browser) => {
                 browser.under(self.front);
                 self.host.speaks(browser.mouth());
-                self.window = Some(Window { id, browser, page: s.value.clone(), before: None, ready: false, shown: vec![] })
+                self.window = Some(Window { id, browser, held: Held::new(s.value.clone()), shown: vec![] })
             }
             Err(e) => cx.emit(ToolsEvent::Log(format!("tools: {e}"))),
         }
@@ -307,7 +308,7 @@ impl Tools {
     }
     /// The game is gone. What the page changed in its last seconds is saved first.
     pub fn leave(&mut self, cx: &mut Context<Self>) {
-        let Some(id) = self.window.as_ref().filter(|w| w.ready).map(|w| w.id) else { return self.shut() };
+        let Some(id) = self.window.as_ref().filter(|w| w.held.ready()).map(|w| w.id) else { return self.shut() };
         if self.leaving.replace(id).is_some() { return }
         self.ask();
         cx.spawn(async move |this, cx| {
@@ -327,7 +328,7 @@ impl Tools {
     /// On screen while the overlay has the keyboard and no price check is up.
     pub fn show(&mut self, on: bool, cx: &mut Context<Self>) {
         if std::mem::replace(&mut self.seen, on) == on { return self.give_keys() }
-        let Some(w) = self.window.as_ref().filter(|w| w.ready) else { return };
+        let Some(w) = self.window.as_ref().filter(|w| w.held.ready()) else { return };
         // Also at rest: tools look again at what changed meanwhile (a build's file).
         w.browser.say(focus(on));
         if self.resting { return }
@@ -339,7 +340,7 @@ impl Tools {
     }
     /// Something was clicked on a dock card that the page wrote.
     pub fn to_dock(&self, what: &Value) {
-        if let Some(w) = self.window.as_ref().filter(|w| w.ready) { w.browser.say(woke_pages::event("MAIN->OVERLAY::woke-dock", what.clone())) }
+        if let Some(w) = self.window.as_ref().filter(|w| w.held.ready()) { w.browser.say(woke_pages::event("MAIN->OVERLAY::woke-dock", what.clone())) }
     }
     /// The same, for what must not get lost: `wake` brings the page back for a
     /// window it opens, or starts it.
@@ -363,7 +364,7 @@ impl Tools {
     fn give_keys(&mut self) {
         if !self.asked.wants_keys() { return }
         let open = !self.resting && self.any_open();
-        if let Some(w) = self.window.as_ref().filter(|w| w.ready) && self.asked.takes_keys(self.seen, open, Instant::now()) { w.browser.focus() }
+        if let Some(w) = self.window.as_ref().filter(|w| w.held.ready()) && self.asked.takes_keys(self.seen, open, Instant::now()) { w.browser.focus() }
     }
     /// The page opened a tool while the window rested. Over the game it stays
     /// away until the overlay is up.
@@ -392,7 +393,7 @@ impl Tools {
     /// An item or a tool's key: the page opens what it's for by itself.
     fn hand(&mut self, h: Hand, cx: &mut Context<Self>) {
         if self.leaving.is_some() { self.shut() }
-        let page = match &self.window { None => Page::None, Some(w) if !w.ready => Page::Starting, _ if self.resting => Page::Resting, _ => Page::Up };
+        let page = match &self.window { None => Page::None, Some(w) if !w.held.ready() => Page::Starting, _ if self.resting => Page::Resting, _ => Page::Up };
         let give = give(h.wake, page);
         if h.wake { self.expect(with_overlay(&h.words), cx) }
         match give {
@@ -425,7 +426,17 @@ impl Tools {
                 cx.emit(ToolsEvent::Changed);
             }
             Heard::Web(_) | Heard::Hand(_) => {}
-            Heard::Said(Said::Ready) => if !std::mem::replace(&mut w.ready, true) {
+            Heard::Loads(give) => {
+                let now = self.settings.borrow().value.clone();
+                if w.held.loads(&now) {
+                    // It loaded anew: what it was in the middle of is gone.
+                    w.shown = vec![];
+                    if self.trying.take().is_some() { w.browser.unseen(false, true) }
+                    cx.emit(ToolsEvent::Log("tools: the page loads again, with the settings as they are now".into()));
+                }
+                let _ = give.send(now.to_string());
+            }
+            Heard::Said(Said::Ready) => if w.held.up() {
                 if !self.any_open() && self.todo.is_empty() && !self.hands.any(Instant::now()) { return if matches!(self.keep, Keep::Loaded | Keep::Asleep) { self.try_out(cx) } else { self.rest(cx) } }
                 let Some(w) = self.window.as_mut() else { return };
                 w.browser.say(focus(self.seen));
@@ -436,24 +447,23 @@ impl Tools {
                 let hands = self.hands.take(Instant::now());
                 let (any, keys) = (!hands.is_empty(), hands.iter().any(|w| with_overlay(w)));
                 for words in hands { w.browser.say(words) }
-                if !self.todo.is_empty() || *self.settings.borrow().value.as_object().unwrap() != *w.page.as_object().unwrap() { self.ask() }
+                if !self.todo.is_empty() || w.held.differs(&self.settings.borrow().value) { self.ask() }
                 if any { self.expect(keys, cx) }
             },
             Heard::Said(Said::Save { value, text, temporary, quiet }) => {
                 if temporary { return }
                 let mut s = self.settings.borrow_mut();
+                let (now, owed) = w.held.saved(&s.value, value, Instant::now());
+                s.value = now;
                 // Sent before it heard of the last settings: a tool just opened is still shut in
                 // these. The page has ours by now, so what it changed goes back to it with them.
-                if let Some((had, _)) = w.before.as_ref().filter(|b| b.1.elapsed() < TAKES) {
-                    s.value = merge(had, &s.value, &value);
+                if owed {
                     drop(s);
                     cx.emit(ToolsEvent::Changed);
                     return self.pass()
                 }
-                s.value = merge(&w.page, &s.value, &value);
                 // The unseen try catches up with the game's log too: only the tool it opened isn't yours to keep.
                 if let Some(id) = self.trying { s.set_open(id, false) }
-                w.page = value;
                 // It waits for its own save to come back.
                 if !quiet { w.browser.say(changed(&text)) }
                 drop(s);
@@ -483,16 +493,16 @@ impl Tools {
                 if todo.iter().any(|t| t.1) && self.seen { w.browser.focus() }
             }
             // It took the last settings in. The hotkeys are set from the settings themselves.
-            Heard::Said(Said::HostConfig(_)) => w.before = None,
+            Heard::Said(Said::HostConfig(_)) => w.held.taken(),
             Heard::Said(Said::Dock(what)) => cx.emit(ToolsEvent::Dock(what)),
             Heard::Said(Said::ToGame) => cx.emit(ToolsEvent::ToGame),
-            Heard::Said(Said::Showing { kinds, .. }) => if self.seen && w.ready && self.trying.is_none() && w.shown != kinds {
+            Heard::Said(Said::Showing { kinds, .. }) => if self.seen && w.held.ready() && self.trying.is_none() && w.shown != kinds {
                 w.shown = kinds;
                 self.ask();
             },
             // Its settings follow; the window doesn't wait for them.
             Heard::Said(Said::Opened { id: tool, kind }) => {
-                if !w.ready || self.trying.is_some() || NATIVE.contains(&kind.as_str()) { return }
+                if !w.held.ready() || self.trying.is_some() || NATIVE.contains(&kind.as_str()) { return }
                 // One opened here, that the page heard of.
                 if !self.resting && self.settings.borrow_mut().widget_by_id(tool).is_some_and(|w| w["wmWants"] == "show") { return self.give_keys() }
                 self.expect(false, cx);
