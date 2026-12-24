@@ -2,10 +2,10 @@
 //! `overlay where {"areas": [["button undo", [x, y, w, h]], ...], "words": [["Search", ...]]}`, each
 //! time that changes, in the overlay's own real pixels, as the dock's `dock where`. Off, and
 //! nothing is measured or kept, unless `on` was called.
-use gpui::{Bounds, Canvas, ElementId, InteractiveElement, ParentElement, Pixels, Stateful, Styled, canvas};
+use gpui::{Bounds, Canvas, ElementId, InteractiveElement, ParentElement, Pixels, Stateful, Styled, Window, canvas};
 use std::cell::{Cell, RefCell};
 
-type Place = (String, [i32; 4]);
+pub type Place = (String, [i32; 4]);
 thread_local! {
     static ON: Cell<bool> = const { Cell::new(false) };
     static NOW: RefCell<[Vec<Place>; 2]> = const { RefCell::new([vec![], vec![]]) };
@@ -35,6 +35,12 @@ fn seen<S: Into<String>>(kind: usize, name: impl FnOnce() -> S) -> Option<Canvas
         }, |_, _, _, _| ()).absolute().top_0().left_0().size_full()
     })
 }
+/// A line of a text drawn by hand, at `b`.
+pub fn line(text: &str, b: Bounds<Pixels>, w: &Window) {
+    if !ON.get() { return }
+    let b = b.intersect(&w.content_mask().bounds);
+    if f32::from(b.size.width) >= 1. && f32::from(b.size.height) >= 1. { note(1, text.into(), b, w.scale_factor()) }
+}
 /// As a child of what is to be found. The name is only made in a test.
 pub fn spot<S: Into<String>>(name: impl FnOnce() -> S) -> Option<Canvas<()>> { seen(0, name) }
 /// The same for words on the screen, which go by what they say.
@@ -53,6 +59,8 @@ impl<E: InteractiveElement + ParentElement> Placed for E {}
 pub fn told() -> Option<Canvas<()>> {
     ON.get().then(|| canvas(|_, _, _| (), |_, _, _, _| if let Some(line) = news() { println!("overlay where {line}") }).absolute().size_0())
 }
+/// Areas and words put since the last time: for a test in the same process.
+pub fn taken() -> [Vec<Place>; 2] { NOW.take() }
 fn news() -> Option<String> {
     let [areas, words] = NOW.take();
     let line = serde_json::json!({ "areas": areas, "words": words }).to_string();

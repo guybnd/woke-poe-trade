@@ -99,6 +99,7 @@ fn keep(disk: &Disk, k: &mut Kept, held: Option<&[u8]>, needed: Option<&str>) ->
 fn there(e: io::Error) -> io::Error { io::Error::new(e.kind(), format!("what is in the file now couldn't be kept first: {e}")) }
 /// Swaps `bytes` in at `path`, with what is there kept first. `back`: the copy they are from; else we made them.
 fn swap(disk: &Disk, path: &Path, bytes: &[u8], mut index: Index, back: Option<&str>) -> io::Result<(bool, bool)> {
+    woke_home::allow("a filter to write", path);
     let held = match files::bytes(path) { Ok(b) => Some(b), Err(e) if e.kind() == io::ErrorKind::NotFound => None, Err(e) => return Err(there(e)) };
     let ours = back.is_none();
     let (never, waited) = index.get(&key(path)).map_or((true, false), |k| (k.never, k.back));

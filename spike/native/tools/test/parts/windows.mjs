@@ -17,6 +17,15 @@ export const library = c => {
   Object.assign(w, { poe2Starters: true, poe2StartersMoved: true })
 }
 
+/** A tool with these settings, added where a new player has it nowhere yet. */
+export const wants = (c, type, more) => {
+  let w = c.widgets.find(w => w.wmType === type)
+  if (!w) c.widgets.push(w = { wmId: Math.max(0, ...c.widgets.map(w => w.wmId)) + 1, wmType: type, wmTitle: '', wmWants: 'hide', wmZorder: null, wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 30, y: 15 } })
+  return Object.assign(w, more)
+}
+const traded = c => { library(c); wants(c, 'woke-trade', { ping: true }) }
+const hits = c => { library(c); wants(c, 'woke-stacked-decks', { hitDiv: 1, hitPopup: true, hitSound: true }) }
+
 const open = o => async ctx => {
   const own = await site()
   try {
@@ -229,25 +238,118 @@ const parts = [
     finds.unproven("a test start has no icon by the clock, so Windows shows nothing: the notification itself is by hand, and so is a price that crosses its limit")
   })
 ]
+/** What the page's sounds do, written down by the page: made, playing, closed. */
+const EAR = `(() => {
+  if (window.__ear) return 0
+  window.__ear = []
+  const Real = window.AudioContext
+  window.AudioContext = class extends Real {
+    constructor (...a) {
+      super(...a)
+      const own = { made: Date.now(), runs: null, moves: null, notes: 0, ctx: this }
+      window.__ear.push(own)
+      const look = () => { if (this.state === 'running') own.runs ??= Date.now(); if (this.currentTime > 0) own.moves ??= Date.now(); if (this.state !== 'closed' && Date.now() - own.made < 12000) setTimeout(look, 20) }
+      look()
+    }
+    createOscillator () { const own = window.__ear.find(e => e.ctx === this); if (own) own.notes++; return super.createOscillator() }
+  }
+  return 1 })()`
+const heardBy = p => p.js(`(window.__ear ?? []).map(e => \`made, running after \${e.runs === null ? 'never' : e.runs - e.made + ' ms'}, clock after \${e.moves === null ? 'never' : e.moves - e.made + ' ms'}, \${e.notes} notes, now \${e.ctx.state} at \${e.ctx.currentTime.toFixed(2)} s\`)`)
+/** Listens in short pieces for up to `long` ms: when the first sound came, and how loud. */
+async function hears (p, long = 5000) {
+  const from = Date.now()
+  let first = null, top = 0
+  while (Date.now() - from < long && (first === null || Date.now() - from < first + 700)) {
+    const v = +await p.act('sound 200')
+    if (v > 2 && first === null) first = Date.now() - from
+    top = Math.max(top, v || 0)
+  }
+  return { first, top }
+}
+let buyers = 0
+const buyer = () => `Woke_test_${String.fromCharCode(65 + buyers++ % 26)}${buyers}`
+const whisper = who => `@From ${who}: Hi, I would like to buy your Headhunter Leather Belt listed for 5 divine in Standard (stash tab "Sale"; position: left 3, top 5)`
+/** The tool's own alert, by a line of the game's log. Late and lost are told apart by the page's own word. */
+async function alerts (p, finds, s, name, line) {
+  await p.js(EAR)
+  await p.js('window.__ear.length = 0; 0')
+  if ((await hears(p, 600)).first !== null) throw new NotReached('something of the app is playing already')
+  p.mark()
+  s.lines(line)
+  const got = await hears(p), said = await heardBy(p)
+  finds.check(`${name}: heard`, got.first !== null, `${got.first === null ? 'nothing in 5 s' : `after ${got.first} ms, ${got.top} of 1000`}; the page: ${show(said)}${p.said('alert sound not played') ? '; the log says it was not played' : ''}`)
+  await sleep(1500)
+  const after = await heardBy(p) ?? []
+  finds.check(`${name}: one sound, closed after`, after.length > 0 && after.every(l => l.includes('now closed')) && after.filter(l => !l.includes(' 0 notes')).length === 1, show(after))
+}
 const sounds = [
-  part('tool-sounds', 60, 'A sound of a tool is heard before anything was clicked; a site is silent until it is clicked, and heard after.', "Measured as what the app's processes give to Windows, not at the speakers. The site is a page of this PC.", async (p, finds, ctx, s) => {
-    const tone = "setTimeout(() => { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); g.gain.value = 0.05; o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 0.8); o.onended = () => c.close() }, 200); 0"
+  part('tool-sounds', 60, 'A site is silent until it is clicked, and heard after.', "Measured as what the app's processes give to Windows, not at the speakers. The site is a page of this PC. The tools' own sounds: alert-sounds.", async (p, finds, ctx, s) => {
     if (await p.act('sound 300') === 'none') throw new NotReached('this PC has nothing to play sound on')
-    await p.js(tone)
-    const own = +await p.act('sound 1500')
-    finds.check("a tool's sound is heard, with nothing clicked yet", own > 2, `${own} of 1000`)
+    await p.js(EAR)
+    s.lines(whisper(buyer()))
+    const own = await hears(p)
+    finds.check("a tool's sound is heard, with nothing clicked yet", own.first !== null, `${own.first} ms, ${own.top} of 1000; the page: ${show(await heardBy(p))}`)
     const at = await withSite(p, s, '#sound')
     await alone(p)
     finds.check('the site plays', await p.wait(() => s.site.said.includes('sound running'), 4000), show(s.site.said.slice(-3)))
     const muted = +await p.act('sound 1200')
     finds.check('but nobody hears it before a click', muted <= 1, `${muted} of 1000`)
     await p.click(middle(at))
-    await sleep(400)
-    const loud = +await p.act('sound 1200')
-    finds.check('and after a click it is heard', loud > 2, `${loud} of 1000`)
+    const loud = await hears(p)
+    finds.check('and after a click it is heard', loud.first !== null, `${loud.first} ms, ${loud.top} of 1000`)
     await p.js(`document.querySelector('[data-wm-type="${RE}"] webview').src = 'about:blank'; 0`)
     await sleep(300)
   })
+]
+/** Each with the page in another state. A run that hears nothing fails. */
+const alarms = [
+  part('alert-sounds', 150, "The real alert of a whisper is heard within 5 s, once: on a fresh start, again after a pause, and with the tools' page at rest.", 'What the app gives to Windows, not the speakers. A live search needs the real site, so its sound is on no script; it is played by the same code.', async (p, finds, ctx, s) => {
+    if (await p.act('sound 300') === 'none') throw new NotReached('this PC has nothing to play sound on')
+    await alerts(p, finds, s, 'the first after the start', whisper(buyer()))
+    // Windows lets go of a sound device after a while with nothing on it.
+    await sleep(12000)
+    await alerts(p, finds, s, 'after a pause', whisper(buyer()))
+    await p.must(LIB, 'regex library')
+    p.mark()
+    await alone(p)
+    await p.overlay(false)
+    if (!await p.wait(() => p.said('the browser window rests'), 8000)) throw new NotReached("the tools' page never went to rest")
+    // After 30 s it gives back what memory it can.
+    await sleep(33000)
+    await alerts(p, finds, s, "with the tools' page at rest", whisper(buyer()))
+  }, { covers: [] }),
+  part('alert-while-loading', 60, "A whisper written while the tools' page loads anew is heard once it is up, once, and the toolbar shows it.", '', async (p, finds, ctx, s) => {
+    if (await p.act('sound 300') === 'none') throw new NotReached('this PC has nothing to play sound on')
+    p.mark()
+    await p.js('setTimeout(() => location.reload(), 50); 0')
+    // The log has whole seconds: this one is in the next, with the page still loading.
+    await sleep(1050)
+    const who = buyer()
+    s.lines(whisper(who))
+    const got = await hears(p, 15000)
+    finds.check('the page loaded anew', p.said('the page loads again'))
+    finds.check('it is heard', got.first !== null, `${got.first} ms, ${got.top} of 1000`)
+    finds.check('the toolbar shows it', await p.wait(() => p.place('dock', 'icon trade'), 5000), p.places('dock').map(a => a[0]).join(', '))
+    const more = await hears(p, 4000)
+    finds.check('and no second time', got.first !== null && more.first === null, `${more.first} ms, ${more.top} of 1000`)
+  }, { covers: [] })
+]
+/** A big card, with the saved prices: The Doctor is worth more than any limit here. */
+const chime = [
+  part('big-card-sound', 75, "A big card's sound is heard, once, and its popup shows for some seconds.", "What the popup says: that is in the picture.", async (p, finds, ctx, s) => {
+    if (await p.act('sound 300') === 'none') throw new NotReached('this PC has nothing to play sound on')
+    const { w, h } = ctx.screen, middle = [Math.round(w * 0.3), Math.round(h * 0.15), Math.round(w * 0.4), Math.round(h * 0.35)]
+    const none = await p.shot('big-card-none')
+    s.lines(': Card drawn from the deck: <divination>{Rain of Chaos}')
+    if (!await p.wait(() => p.place('dock', 'icon stacked-decks'), 8000)) throw new NotReached('no Stacked decks icon after a card in the log')
+    await sleep(1500)
+    finds.check('a cheap card has no popup', (await p.shot('big-card-cheap')).changed(none, middle).share < 0.002)
+    await alerts(p, finds, s, 'The Doctor', ': Card drawn from the deck: <divination>{The Doctor}')
+    const up = await p.shot('big-card')
+    finds.check('its popup shows', up.changed(none, middle).share > 0.01, `${up.changed(none, middle).yes} pixels changed`)
+    await sleep(7000)
+    finds.check('and goes', (await p.shot('big-card-after')).changed(none, middle).share < 0.002)
+  }, { covers: [] })
 ]
 const goes = [
   part('game-closes', 90, 'The game closes with a tool open: the app stays, and the same game again has the tool with what was in it.', '', async (p, finds) => {
@@ -327,7 +429,9 @@ const decks = [
 /** `page`: they ask the tools' page, which the runner's own tests don't have. */
 export default [
   { name: 'windows', page: true, start: 90000, open: open(() => ({})), parts },
-  { name: 'sounds', page: true, start: 90000, open: open(() => ({})), parts: sounds },
+  { name: 'sounds', page: true, start: 90000, open: open(() => ({ change: traded })), parts: sounds },
+  { name: 'alarms', page: true, start: 90000, open: open(() => ({ change: traded })), parts: alarms },
+  { name: 'big-card', page: true, games: [1], start: 90000, open: open(() => ({ saved: true, change: hits })), parts: chime },
   { name: 'decks', page: true, games: [1], start: 90000, open: open(() => ({ saved: true })), parts: decks },
   { name: 'game-goes', page: true, start: 90000, open: open(ctx => ({ also: [`Woke windows ${3 - ctx.game}`] })), parts: goes }
 ]

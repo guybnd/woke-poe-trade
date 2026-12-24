@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 woke-base = { path = "../base" }
+woke-made-up = { path = "../made-up" }
 woke-core = { path = "../core" }
 woke-settings = { path = "../settings" }
 woke-dock = { path = "../dock" }
@@ -46,6 +47,8 @@ windows = { version = "0.62", features = [
 ] }
 
 [features]
+# The test build for a player's PC: only its own folders, on a made-up PC (crates/made-up). Never in a release.
+test-build = ["woke-made-up/on"]
 # Off-screen pictures of a check (`woke-app bench`), for checks only.
 shots = ["dep:image", "gpui/test-support", "gpui_platform/test-support"]
 # Beside each memory line in the log, a file that says who holds the memory Rust gave out: heap.rs.
@@ -53,4 +56,4 @@ heap = ["dep:backtrace"]
 
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["png"] }
-windows = { version = "0.62", features = ["Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Console", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_Variant"] }
+windows = { version = "0.62", features = ["Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Console", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_System_Variant"] }

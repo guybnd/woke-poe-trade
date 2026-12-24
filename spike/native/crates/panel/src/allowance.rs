@@ -131,7 +131,7 @@ pub(crate) fn bar<T: Framed>(f: &mut Frame, cx: &mut Context<T>) -> Option<AnyEl
         .child(canvas(move |b, _, _| at.set(b), |_, _, _, _| ()).absolute().top_0().left_0().size_full())
         .on_hover(cx.listener(|this, on: &bool, _, cx| { this.frame().meter.on_bar = *on; hovered(this, cx) }))
         .child(div().text_color(DIM).whitespace_nowrap().child("TRADE ALLOWANCE")).child(track(share, 4., tone(level)))
-        .child(div().whitespace_nowrap().text_color(tone(level)).child(words)).children(card).into_any_element())
+        .child(div().whitespace_nowrap().text_color(tone(level)).relative().children(woke_ui::places::word(|| format!("allowance {words}"))).child(words.clone())).children(card).into_any_element())
 }
 
 fn ring(share: f64, tone: Rgba) -> impl IntoElement {
@@ -225,7 +225,7 @@ fn card<T: Framed>(card: &Card, sync: Option<&Sync>, client: &Client, poe2: bool
     div().min_w(px(219.)).max_w(px(320.)).w(px(300.)).px(px(10.)).py(px(8.)).flex().flex_col().gap(px(4.)).num(SM).text_color(FG)
         .bg(TIP_BG).border_1().border_color(FRAME).rounded(px(2.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
         .child(div().flex().items_center().gap(px(6.)).pb(px(4.)).mb(px(2.)).border_b_1().border_color(LINE).child(ring(share, tone))
-            .child(div().label(SM).child(card.kind.label())).child(div().bold().text_color(if card.level == Level::Ok { FG } else { tone }).child(format!("{}/{}", num(card.window.hits), num(card.window.max))))
+            .child(div().label(SM).child(card.kind.label())).child(div().bold().relative().children(woke_ui::places::word(|| format!("used {}/{}", num(card.window.hits), num(card.window.max)))).text_color(if card.level == Level::Ok { FG } else { tone }).child(format!("{}/{}", num(card.window.hits), num(card.window.max))))
             .child(div().text_color(DIM).child(format!("in {period}"))).child(div().flex_1())
             .when(card.blocked_for <= 0. && card.clears_in > 0., |d| d.child(div().flex().items_center().gap(px(3.)).placed("allowance-clears").text_size(XS).text_color(DIM).tooltip(tip(format!("The {period} window clears within {}.", wait_label(card.clears_in)))).child(icon('\u{f017}', px(10.))).child(short_wait(card.clears_in))))
             .child(div().text_size(XS).text_color(DIM).child(if poe2 { "PoE 2" } else { "PoE 1" })))
@@ -240,7 +240,7 @@ fn card<T: Framed>(card: &Card, sync: Option<&Sync>, client: &Client, poe2: bool
         .children(tips).children(acts)
         .child(sub("Trade site rules".into()))
         .children(client.rules().into_iter().map(|(label, rules, waiting)| div().flex().gap(px(6.)).text_size(XS).child(div().w(px(69.)).flex_none().text_color(if waiting > 0 { WARN } else { DIM }).child(label))
-            .child(rules.iter().map(|(used, max, sec)| format!("{used}/{} in {}s", num(*max), num(*sec))).collect::<Vec<_>>().join(" \u{b7} ")).when(waiting > 0, |d| d.child(div().ml_auto().flex_none().text_color(WARN).child(format!("{waiting} waiting"))))))
+            .child(rules.iter().map(|(used, max, sec)| format!("{used}/{} in {}s", num(*max), num(*sec))).collect::<Vec<_>>().join(" \u{b7} ")).when(waiting > 0, |d| d.child(div().ml_auto().flex_none().text_color(WARN).relative().children(woke_ui::places::word(|| format!("{waiting} waiting"))).child(format!("{waiting} waiting"))))))
 }
 
 /// Under the price check's "Retry after" error: which limit ran out and which

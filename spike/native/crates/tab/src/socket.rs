@@ -29,19 +29,32 @@ pub(crate) fn run(shared: &Arc<Shared>, stream: TcpStream, call: Call, open: &Op
     let asked = call.head.one("upgrade").is_some_and(|u| u.eq_ignore_ascii_case("websocket")) && call.head.one("sec-websocket-version") == Some("13");
     let Some(key) = key.filter(|_| asked) else { return http::write(&stream, &Answer::empty(400)) };
     let hello = format!("HTTP/1.1 101 -\r\nupgrade: websocket\r\nconnection: Upgrade\r\nsec-websocket-accept: {}\r\n\r\n", accept(key));
-    if (&stream).write_all(hello.as_bytes()).is_err() || stream.set_read_timeout(Some(GONE)).is_err() { return }
+    if stream.set_read_timeout(Some(GONE)).is_err() { return }
     let Ok(id) = shared.line_opened(&stream) else { return };
     /// Also when reading its words panics.
     struct Gone<'a>(&'a Shared, &'a TcpStream, usize);
     impl Drop for Gone<'_> { fn drop(&mut self) { let _ = self.1.shutdown(Shutdown::Both); self.0.line_gone(self.2) } }
     let _gone = Gone(shared, &stream, id);
-    let _ = talk(shared, &stream, call.rest, open, afar);
+    let _ = talk(shared, &stream, &hello, call.rest, open, afar);
 }
 fn accept(key: &str) -> String { BASE64_STANDARD.encode(Sha1::new().chain_update(key).chain_update("258EAFA5-E914-47DA-95CA-C5AB0DC85B11").finalize()) }
 
-fn talk(shared: &Shared, stream: &TcpStream, rest: Vec<u8>, open: &Open, afar: bool) -> Option<()> {
+fn talk(shared: &Shared, stream: &TcpStream, hello: &str, rest: Vec<u8>, open: &Open, afar: bool) -> Option<()> {
     let (tell, words) = channel::<(u8, Vec<u8>)>();
     let waiting = Arc::new(AtomicUsize::new(0));
+    let (to, stops) = (Mutex::new(tell.clone()), stream.try_clone().ok()?);
+    let count = waiting.clone();
+    let say: Say = Arc::new(move |words: String| {
+        // It hasn't read for a long time: it connects anew if it's still there.
+        if count.fetch_add(words.len(), Relaxed) > WAITING_MOST { let _ = stops.shutdown(Shutdown::Both); return }
+        let _ = lock(&to).send((TEXT, words.into_bytes()));
+    });
+    // Before the page hears that it's connected: it asks for the settings at once, and those
+    // are only its own once the app knows its line.
+    let mut line = open.app().line(say, afar);
+    // Stopped, or made anew, while it was being let in.
+    if shared.stop.load(Relaxed) { return None }
+    (&mut &*stream).write_all(hello.as_bytes()).ok()?;
     let (writes, counted) = (stream.try_clone().ok()?, waiting.clone());
     std::thread::Builder::new().name("browser tab hears".into()).stack_size(256 << 10).spawn(move || {
         let mut asked = Instant::now();
@@ -59,16 +72,6 @@ fn talk(shared: &Shared, stream: &TcpStream, rest: Vec<u8>, open: &Open, afar: b
         }
         let _ = writes.shutdown(Shutdown::Both);
     }).ok()?;
-    let (to, stops) = (Mutex::new(tell.clone()), stream.try_clone().ok()?);
-    let count = waiting.clone();
-    let say: Say = Arc::new(move |words: String| {
-        // It hasn't read for a long time: it connects anew if it's still there.
-        if count.fetch_add(words.len(), Relaxed) > WAITING_MOST { let _ = stops.shutdown(Shutdown::Both); return }
-        let _ = lock(&to).send((TEXT, words.into_bytes()));
-    });
-    let mut line = open.app().line(say, afar);
-    // Stopped, or made anew, while it was being let in.
-    if shared.stop.load(Relaxed) { return None }
     listen(stream, rest, &waiting, &tell, &mut *line)
 }
 

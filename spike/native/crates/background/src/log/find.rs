@@ -136,6 +136,7 @@ fn running_exes() -> Vec<String> {
 
 /// The game can be installed anywhere, so ask the running one where it is.
 pub fn running_game_log(game: Game) -> Option<String> {
+    if woke_made_up::TEST { return None }
     // Both games' exes are PathOfExile*: this game's first, else one in a
     // folder of the player's own naming.
     // A test has its log named in its settings: never a real game's.
@@ -220,7 +221,11 @@ fn possible_paths(game: Game) -> Vec<String> {
     ]
 }
 
+/// Every place a log is looked for, there or not.
+pub fn looks_at(game: Game) -> Vec<String> { candidates(false, game, game).into_iter().map(|c| c.0).collect() }
+
 fn candidates(quick: bool, game: Game, active: Game) -> Vec<(String, Source)> {
+    if let Some(pc) = woke_made_up::pc() { return vec![(client_txt(&pc.programs.join(game.folder()).to_string_lossy()), Source::Folder)] }
     if let Some(home) = woke_home::at("") { return vec![(home.join(game.folder()).join("logs").join("Client.txt").to_string_lossy().into_owned(), Source::Folder)] }
     let mut out = vec![];
     // The running game is only asked for this start's game.

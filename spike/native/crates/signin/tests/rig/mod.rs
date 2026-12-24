@@ -42,9 +42,13 @@ pub const STAND_IN: Cipher = Cipher {
     load: |file| String::from_utf8(turned(&std::fs::read(file).ok()?)).ok(),
     forget: |file| quietly(delete(file, |p| std::fs::remove_file(p))),
     // Tried for a while, as the app's own does.
+    has_asides: |dir| dir.with_file_name("web-old-1").exists(),
+    clear_asides: |dir| std::fs::remove_dir_all(dir.with_file_name("web-old-1")),
     wipe: |dir, gone| {
+        // Something holds a file of it: it goes to its side.
+        if dir.with_file_name("held").exists() { return std::fs::rename(dir, dir.with_file_name("web-old-1")).map(|()| Some("web/EBWebView/Cookies: in use".into())) }
         let once = || if dir.join("locked").exists() { Err(std::io::Error::other("in use")) } else { quietly(delete(dir, |p| std::fs::remove_dir_all(p))).and(gone(dir)) };
-        (0..50).find_map(|_| once().inspect_err(|_| std::thread::sleep(Duration::from_millis(10))).ok()).map_or_else(once, Ok)
+        (0..50).find_map(|_| once().inspect_err(|_| std::thread::sleep(Duration::from_millis(10))).ok()).map_or_else(once, Ok).map(|()| None)
     },
 };
 
@@ -92,6 +96,9 @@ pub fn keep(dir: &Path, secret: &str) { (STAND_IN.save)(&dir.join("login.bin"), 
 
 pub fn start(site: &Site, dir: PathBuf, times: Times) -> Rig { start_on(site, dir, times, site.wire(), site.wire()) }
 pub fn start_on(site: &Site, dir: PathBuf, times: Times, main: Arc<dyn Transport>, probe: Arc<dyn Transport>) -> Rig {
+    start_with(site, dir, times, |open| start::Web { main, probe, open: Some(open) })
+}
+pub fn start_with(site: &Site, dir: PathBuf, times: Times, web: impl FnOnce(Open) -> start::Web) -> Rig {
     let (shown, events) = (Arc::new(Shown::default()), Arc::new(Mutex::new(vec![])));
     let then = Then::default();
     let (theirs, to, once) = (shown.clone(), events.clone(), then.clone());
@@ -101,6 +108,7 @@ pub fn start_on(site: &Site, dir: PathBuf, times: Times, main: Arc<dyn Transport
         *theirs.heard.lock().unwrap() = Some(heard);
         Ok(Box::new(Fake(theirs.clone(), n)))
     });
+    let start::Web { main, probe, open } = web(open);
     let login = Signin::new(Parts { disk: Disk::on(dir.clone(), STAND_IN, FILES), open, main, probe, times, hear: Box::new(move |e| {
         to.lock().unwrap().push(e);
         let then = once.lock().unwrap().take();

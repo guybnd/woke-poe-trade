@@ -2,6 +2,7 @@
 //   node tools/test/run.mjs                 everything
 //   node tools/test/run.mjs --failed        what failed or wasn't reached last time
 //   node tools/test/run.mjs --only a,b      these parts; --game 1 or 2 for one game
+//   --only a,b --repeat 5                   each of them 5 times, each with a fresh start; it passes only if all do
 //   node tools/test/run.mjs --list          which parts there are
 //   --windows-list <file>  another list of what is to be proven than windows-list.json
 //   --live also plays what asks the real internet (off by default)
@@ -13,7 +14,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Halt, Shut, play } from './runner.mjs'
 import { Session, within } from './session.mjs'
-import { KNOWS_TEST, OPEN, STOPS, TEST, badFolder, badMoment, changed, inside, look, mayStart, real } from './safe.mjs'
+import { KNOWS_TEST, OPEN, STOPS, TEST, badFolder, badMoment, changed, filters, inside, look, mayStart, real, unnamed } from './safe.mjs'
 import game from './parts/game.mjs'
 import keys from './parts/keys.mjs'
 import reads from './parts/reads.mjs'
@@ -25,10 +26,11 @@ import toolbar from './parts/toolbar.mjs'
 import settings from './parts/settings.mjs'
 import lootFilter from './parts/loot-filter.mjs'
 import log from './parts/log.mjs'
+import screenshots from './parts/screenshots.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...log, ...reads]
+export const AREAS = [...stops, ...game, ...keys, ...others, ...priceCheck, ...toolbar, ...settings, ...toolWindows, ...lootFilter, ...log, ...reads, ...screenshots]
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {
@@ -93,17 +95,19 @@ function buildingElsewhere () {
 }
 
 function options (argv) {
-  const o = { games: [1, 2], only: null, failed: false, live: false, list: false, app: null, windowsList: null }
+  const o = { games: [1, 2], only: null, repeat: 1, failed: false, live: false, list: false, app: null, windowsList: null }
   for (let i = 0; i < argv.length; i++) {
     const next = () => { const v = argv[++i]; if (v === undefined) throw new Error(`${argv[i - 1]} needs something after it.`); return v }
     if (argv[i] === '--game') { o.games = next().split(',').map(Number); if (!o.games.every(g => g === 1 || g === 2)) throw new Error('--game is 1, 2 or 1,2.') } else if (argv[i] === '--only') o.only = next().split(',').map(s => s.trim()).filter(Boolean)
-    else if (argv[i] === '--failed') o.failed = true
+    else if (argv[i] === '--repeat') { o.repeat = Number(next()); if (!Number.isInteger(o.repeat) || o.repeat < 1 || o.repeat > 50) throw new Error('--repeat is how many times, 1 to 50.') } else if (argv[i] === '--failed') o.failed = true
     else if (argv[i] === '--live') o.live = true
     else if (argv[i] === '--list') o.list = true
     else if (argv[i] === '--windows-list') o.windowsList = path.resolve(next())
     else if (argv[i] === '--app') o.app = next()
     else throw new Error(`What is ${argv[i]}? See the top of run.mjs.`)
   }
+  if (o.repeat > 1 && !o.only) throw new Error('--repeat goes with --only: name the parts to repeat.')
+  if (o.repeat > 1 && o.failed) throw new Error('--failed plays each part as often as last time: leave --repeat out.')
   return o
 }
 
@@ -209,10 +213,10 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
     try { now = sum(fs.readFileSync(tool('woke-app'))) } catch {}
     if (now !== build) throw new Halt('the app was built again during the run: guard-stops was about another program.')
   }
-  let folderNo = 0
+  let folderNo = 0, running = null
   const two = v => String(v).padStart(2, '0')
   const ctx = {
-    screen: { w, h, dpi }, repo, native, tool, keys: pc.keys ?? path.join(native, 'tools/drive/keys.mjs'),
+    live: o.live, screen: { w, h, dpi }, repo, native, tool, keys: pc.keys ?? path.join(native, 'tools/drive/keys.mjs'),
     /** A folder of its own for one start of the app, away once that is over. */
     folder: name => { const d = path.join(home, `${name}-${++folderNo}`); fs.mkdirSync(d, { recursive: true }); made.add(real(d)); return d },
     /** Whether this program has the word for starts without a title. */ knows,
@@ -278,11 +282,20 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
       if (Object.hasOwn(OPEN, run) && !knows) throw new Shut(`this build lacks the text "${KNOWS_TEST}", so nothing is started as "${run}". Build a newer one.`)
       fs.mkdirSync(all.WOKE_TEST_HOME, { recursive: true })
       same()
+      // Its guard would take the new one for one that got away, and end the run.
+      if (running && !running.over) throw new Error('the start before this one still runs')
       // Last of all: what runs beside us.
       const now = free()
       mayStart({ run, args: app, env: all, home, open: { passed: guarded && tried.size === 3 ? build : null, build, knows, made, put: put.get(real(all.WOKE_TEST_HOME)), now } })
       const s = new Session(tool('examples/guard'), program, args([tool('woke-app'), ...app]), all, kept)
-      Object.assign(s, { kept, user })
+      running = s
+      Object.assign(s, { kept, user, filters: null })
+      // Said before the first save: elsewhere than under this start's own user, nothing may be saved at all.
+      s.until(l => {
+        const to = l && /^ {2}app: filters where (.*)$/.exec(l)?.[1].trim()
+        if (to) { s.filters = to; if (!path.isAbsolute(to) || !inside(user, to)) s.end("the app would save loot filters outside the made-up user's folder.") }
+        return l === null ? null : undefined
+      })
       // The app starts itself again after a crash or a setting: a start as any other.
       let apps = 0
       s.onApp = () => { if (++apps > 1) { const why = trouble(); if (why) s.end(why) } }
@@ -298,9 +311,12 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
       return s
     }
   }
-  const trouble = () => { const c = changed(before, all()); return c.length ? `real folders changed during it. ${c.slice(0, 20).join('; ')}${c.length > 20 ? `; and ${c.length - 20} more` : ''}` : null }
+  const trouble = () => { const c = unnamed(changed(before, all())); return c.length ? `real folders changed during it. ${c.slice(0, 20).join('; ')}${c.length > 20 ? `; and ${c.length - 20} more` : ''}` : null }
   const redo = earlier && new Set(earlier.results.filter(r => ['FAIL', 'REFUSED', 'NOT REACHED'].includes(r.result)).map(r => `${r.id} poe${r.game}`))
   const live = p => o.live || !p.live
+  // With --failed a part is played as often as it was, and what went wrong then stays in its result.
+  const was = (p, g) => { const r = redo?.has(`${p.id} poe${g}`) && p.id !== 'guard-stops' && earlier.results.find(r => r.id === p.id && r.game === g); return r ? { ...r, build: earlier.build, same: earlier.build === build } : null }
+  const times = (p, g) => { if (p.id === 'guard-stops') return 1; const r = was(p, g); return r?.tries ? r.tries.length - (r.old ?? 0) : o.repeat }
   const now = new Date()
   const stamp = `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`
   if (earlier && earlier.build !== build) say(`The app was built again since the run of ${last}: what passed then keeps its result, marked as from there.`)
@@ -309,11 +325,12 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   process.on('SIGINT', stop); process.on('SIGTERM', stop)
   try {
     const done = await play({
-      areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, say,
+      areas, games: o.games, fresh: o.failed || !!o.only, first: { id: 'guard-stops', passed: () => { guarded = true } }, dir: path.join(pc.out, stamp), ctx, trouble, say, times, past: was,
       wanted: (p, g) => p.id === 'guard-stops' || live(p) && (!o.only || o.only.includes(p.id)) && (!redo || redo.has(`${p.id} poe${g}`)),
       earlier: (earlier?.results ?? []).filter(r => r.id !== 'guard-stops'),
       unwritten: o.only ? [] : wantedList.flatMap(p => p.games.filter(g => !proved(p.id, g)).map(g => ({ id: p.id, game: g, why: waits(p) }))),
-      about: { build, screen: `${w}x${h} at ${Math.round(dpi / 0.96)} %`, last, live: o.live, byHand }
+      about: { build, screen: `${w}x${h} at ${Math.round(dpi / 0.96)} %`, last, live: o.live, byHand, filters: () => { const [was, now] = [before, all()].map(filters); const many = new Set([...now].map(([n, v]) => path.basename(n) + v)).size
+        return `Loot filters in the real game folders: ${many}, ${changed(was, now).length ? 'and something there CHANGED' : 'unchanged'}.` } }
     })
     const gone = pc.tasks().filter(t => ['woke-app.exe', 'acts.exe', 'press.exe', 'guard.exe'].includes(t.name.toLowerCase()))
     if (gone.length) say(`!!! still running: ${gone.map(t => t.path || t.name).join(', ')}`)

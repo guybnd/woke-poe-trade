@@ -216,6 +216,49 @@ fn offline_says_nothing_about_the_login() {
 }
 
 #[test]
+fn a_stalled_answer_says_nothing_about_the_login() {
+    for how in STALLS {
+        let site = Site::new();
+        let dir = folder("stalled");
+        keep(&dir, "good");
+        site.session("good", Some("Made#0001"));
+        let short = || site.wire_for(Duration::from_millis(150));
+        let r = start_on(&site, dir, QUICK, short(), short());
+        assert_eq!(r.login.check(), me());
+        r.site.set(|w| w.stalls = Some(("/".into(), how)));
+        for path in ["/character-window/get-items", "/api/trade/search/L", "/my-account"] {
+            assert_eq!(r.login.transport().send(&Request::get(WWW, path)).map(|a| a.status), Err("pathofexile.com did not answer.".into()), "{how:?}");
+        }
+        assert_ne!(r.login.check(), Status::Expired, "{how:?}");
+        assert!(r.login.is_good());
+        r.site.set(|w| w.stalls = None);
+        assert_eq!((r.kept().as_deref(), r.carries().as_deref()), (Some("good"), Some("good")));
+        until("asked again", || r.login.check() == me());
+    }
+}
+
+/// With the app's own thirty seconds, which nobody here waits for.
+#[test]
+fn signing_out_and_closing_wait_for_no_stalled_answer() {
+    for how in STALLS {
+        for path in ["/api/trade/fetch/i0", "/my-account"] {
+            let r = signed_in("stalled-out");
+            r.site.set(|w| w.stalls = Some((path.into(), how)));
+            let (t, l) = (r.login.transport(), r.login.clone());
+            std::thread::spawn(move || { if path == "/my-account" { l.check(); } else { let _ = t.send(&Request::get(WWW, path)); } });
+            r.site.until_held();
+            let from = std::time::Instant::now();
+            r.login.sign_out().unwrap();
+            assert_eq!((r.login.status(), r.kept(), r.carries()), (Status::Out, None, None), "{how:?} {path}");
+            let r = r.again();
+            assert_eq!((r.login.status(), r.carries()), (Status::Out, None));
+            drop(r);
+            assert!(from.elapsed() < Duration::from_secs(2), "{how:?} {path} {:?}", from.elapsed());
+        }
+    }
+}
+
+#[test]
 fn an_old_refusal_after_a_fresh_sign_in() {
     let r = signed_in("old-refusal");
     // Turned away with the old login, and the answer is slow.
@@ -537,7 +580,7 @@ fn what_gone_means() {
     // A file where the folder was.
     std::fs::write(dir.join("file"), "").unwrap();
     let odd = disk(&dir.join("file"), rig::FILES);
-    for r in [odd.begin_forgetting(), odd.forget(), odd.wipe(), odd.end_forgetting(), odd.save("x")] { assert!(r.is_err()) }
+    for r in [odd.begin_forgetting(), odd.forget(), odd.wipe().map(drop), odd.end_forgetting(), odd.save("x")] { assert!(r.is_err()) }
     // A drive that isn't there, and a folder that can't be read.
     const NONE: fn(&std::path::Path) -> std::io::Result<Vec<std::ffi::OsString>> = |_| Err(std::io::ErrorKind::NotFound.into());
     assert!(disk(&dir, Files { list: NONE, look: |_| Err(std::io::ErrorKind::NotFound.into()), ..rig::FILES }).gone(&d.login()).is_err());
@@ -622,4 +665,25 @@ fn a_check_on_the_news_is_a_new_one() {
     }));
     r.login.check();
     assert_eq!(told.recv_timeout(Duration::from_secs(5)), Ok(me()));
+}
+
+/// A file of the browser's that something holds is put aside: signed out, told
+/// so, signing in works at once, and the next start deletes it and nothing else.
+#[test]
+fn a_held_file_keeps_nobody_from_signing_in() {
+    let r = signed_in("aside");
+    std::fs::write(r.dir.join("held"), "").unwrap();
+    assert_eq!(r.login.sign_out(), Err(FINISHES_LATER.to_string()));
+    assert!(r.events.lock().unwrap().iter().any(|e| matches!(e, Event::Log(l) if l.contains("Cookies: in use"))));
+    assert_eq!((r.login.status(), r.kept(), r.carries()), (Status::Out, None, None));
+    assert!(!r.dir.join("web").exists() && !r.dir.join("sign-out-unfinished").exists());
+    std::fs::remove_file(r.dir.join("held")).unwrap();
+    r.site.session("new", Some("Made#0001"));
+    let over = r.asks();
+    r.window(1);
+    r.shown.says(Seen::Login("new".into()));
+    assert_eq!(over.join().unwrap(), Ended::Done("Made#0001".into()));
+    let r = r.again();
+    until("deleted", || !r.dir.join("web-old-1").exists());
+    assert_eq!((r.login.status(), r.kept().as_deref()), (Status::Kept, Some("new")));
 }

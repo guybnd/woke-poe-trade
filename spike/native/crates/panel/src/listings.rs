@@ -748,6 +748,7 @@ impl Panel {
                 .child(div().text_size(XS).text_color(FAINT).child(format!("/ {}{}", r.total, plus(r)))),
             Some(r) => d.child(div().font_weight(FontWeight::SEMIBOLD).child(format!("{}{}", r.total, plus(r)))),
         });
+        let count = count.children(woke_ui::places::word(|| v.result.as_ref().map_or("…".into(), |r| format!("{shown} of {}{} found", r.total, plus(r)))));
         let bar = div().flex().items_center().gap(px(5.)).h(look::tall(24.)).mb(px(8.)).label(SM).whitespace_nowrap().child(count);
         // Until the answer: the dots alone.
         if v.result.is_none() { return bar.into_any_element() }
@@ -1019,7 +1020,7 @@ impl Panel {
         let why = |limited: bool, cx: &mut Context<Self>| if limited { super::allowance::why(&self.frame, cx) } else { None };
         if let Some(e) = &v.error {
             return Some(div().mt(px(8.)).p(px(12.)).border_1().border_color(BAD_LINE).bg(WELL).num(SM).flex().flex_col().gap(px(8.))
-                .child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(e))
+                .relative().children(woke_ui::places::word(|| format!("failed {}", words::failure(e)))).child(div().label(LG).text_color(BAD_FG).child(words::FAILED)).child(words::failure(e))
                 .children(why(wait_named(e).is_some(), cx))
                 .child(div().flex().gap(px(6.)).child(self.small("retry", false).child("Retry").on_click(cx.listener(|this, _, _, cx| this.search(false, false, cx)))).child(link(cx)))
                 .into_any_element());
@@ -1037,7 +1038,7 @@ impl Panel {
         let wait = l.wait.map(|(from, all)| {
             let left = all.saturating_sub(from.elapsed());
             div().placed("trade-wait").tooltip(tip(words::WAIT)).mb(px(8.)).px(px(8.)).py(px(4.)).flex().flex_col().gap(px(3.)).bg(WELL).border_1().border_color(CHIP_LINE).num(SM)
-                .child(div().flex().items_center().gap(px(6.)).child(Self::icon("\u{f252}", 10.).text_color(WARN)).child(div().label(SM).text_color(WARN).child("Trade site wait"))
+                .child(div().flex().items_center().gap(px(6.)).child(Self::icon("\u{f252}", 10.).text_color(WARN)).child(div().label(SM).text_color(WARN).relative().children(woke_ui::places::spot(|| "trade-wait")).child("Trade site wait"))
                     .child(div().font_weight(FontWeight::SEMIBOLD).child(wait_clock(left.as_secs_f64())))
                     .when(v.limit_old, |d| d.child(div().placed("wait-old").text_size(XS).text_color(FAINT).child("last search")
                         .tooltip(tip("These listings are from your last search of this item. The new search runs when the wait ends.")))).child(div().flex_1()).child(link(cx)))

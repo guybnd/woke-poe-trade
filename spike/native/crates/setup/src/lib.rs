@@ -26,6 +26,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
+use woke_settings::merge::merge;
 
 /// Messages for every open page. Called from whichever thread has news, never
 /// with anything of ours locked.
@@ -144,41 +145,51 @@ impl Setup {
         self.on_settings.lock().unwrap().push(Arc::new(f));
     }
 
-    /// New settings from a page (`CLIENT->MAIN::save-config`) or from a native
-    /// window. Never waits for the disk. `quiet`: the pages aren't told.
+    /// New settings from a page (`CLIENT->MAIN::save-config`), whole: they replace what is
+    /// there. Never waits for the disk. `quiet`: the pages aren't told.
+    /// Something that holds a copy for longer saves with `save_since`.
     pub fn save(&self, contents: &str, temporary: bool, quiet: bool) {
         let one = self.changing.lock().unwrap();
         self.store.save(contents, temporary);
         drop(one);
         self.saved_now(contents, quiet);
     }
+    /// A save by something that holds a copy of the settings, and may not have heard of the last
+    /// change: `f` gets them as they are now and says what they become. One at a time with
+    /// every other, so none is lost. No page is told, `on_settings` is.
+    pub fn save_with(&self, f: impl FnOnce(&Arc<Value>) -> Value) -> Arc<Value> {
+        let one = self.changing.lock().unwrap();
+        let now = Arc::new(f(&self.settings()));
+        self.store.save_value(now.clone());
+        drop(one);
+        tell(&self.on_settings, &now);
+        now
+    }
+    /// Saves what a holder of a copy changed since `had`, the settings as it last had them:
+    /// what others changed meanwhile stays. The settings as they are then.
+    pub fn save_since(&self, had: &Arc<Value>, mine: &Value) -> Arc<Value> {
+        self.save_with(|now| if Arc::ptr_eq(now, had) { mine.clone() } else { merge(had, mine, now) })
+    }
+
     /// The same from a page that may not be allowed to turn "Log keys" on: that one setting
     /// stays off then, the rest is saved. What was saved, if it isn't what the page sent.
     /// Whole settings, an import and a restored backup all come through here.
     pub fn save_from(&self, contents: &str, temporary: bool, quiet: bool, keys: Keys) -> Option<Arc<Value>> {
-        if let Keys::Stay(why) = keys
-            && self.settings()["logKeys"] != true
-            && let Some(mut v) = files::parse(contents).filter(|v| v["logKeys"] == true)
-        {
-            v["logKeys"] = false.into();
-            self.events.log(&format!("warn [settings] Log keys stays off: {why}. The rest was saved."));
+        if let Some(v) = files::parse(contents).and_then(|v| self.allowed(&v, keys)) {
             self.save(&v.to_string(), temporary, quiet);
             return Some(Arc::new(v));
         }
         self.save(contents, temporary, quiet);
         None
     }
-    /// All of `mine`, quietly, from who had them as `had`: what another window saved since
-    /// stays. What was saved.
-    pub fn save_over(&self, had: &Value, mine: &Value) -> Arc<Value> {
-        let one = self.changing.lock().unwrap();
-        let now = self.settings();
-        let both = if *now == *had { mine.clone() } else { woke_settings::merge::merge(had, mine, &now) };
-        let contents = both.to_string();
-        self.store.save(&contents, false);
-        drop(one);
-        self.saved_now(&contents, true);
-        Arc::new(both)
+    /// What such a page may save instead. None: all of it.
+    pub fn allowed(&self, said: &Value, keys: Keys) -> Option<Value> {
+        let Keys::Stay(why) = keys else { return None };
+        if said["logKeys"] != true || self.settings()["logKeys"] == true { return None }
+        self.events.log(&format!("warn [settings] Log keys stays off: {why}. The rest was saved."));
+        let mut v = said.clone();
+        v["logKeys"] = false.into();
+        Some(v)
     }
     fn saved_now(&self, contents: &str, quiet: bool) {
         if let Some(now) = self.store.now() {
@@ -372,6 +383,7 @@ impl Setup {
     }
     fn read_game_config_at(&self, path: Option<&str>) {
         let game = self.game();
+        let path = path.filter(|p| woke_made_up::may(Path::new(p)));
         self.game_config.read(game::path_for(path, game), &self.desk.places(), game);
     }
     /// The game's window appeared.

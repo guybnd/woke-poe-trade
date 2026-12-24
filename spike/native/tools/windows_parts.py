@@ -89,7 +89,7 @@ for row, what, proof in [
     ("Filter warnings", "Change the filter's file from outside; pick another filter in the made-up game settings.", "Picture of each warning on the dock's icon."),
     ("Filter settings page", "Pick another folder on Settings › Loot filter, turn reload on.", "The next save goes there; `config.json` has it."),
     ("Sound packs", "Save a filter that plays a pack's sounds, with a file of one of those names there already.", "The missing sounds are beside the filter; the file that was there is unchanged.")]:
-    P(row, "script", "both", "filter-in-game", what, proof, "a build with 053603b70, and tools/test/safe.mjs letting this run start")
+    P(row, "script", "both", "filter-in-game", what, proof, "a build with 053603b70")
 R("filter-in-game", BOTH + "As `filter`. The made-up home has `Documents/My Games/Path of Exile` and `Path of Exile 2`; the app stops if its filter folder is anywhere else. Always with `--title` too, and never as an installed copy. Put a filter of the player's in that folder first, under the name native saves to.")
 
 # Settings and taking over.

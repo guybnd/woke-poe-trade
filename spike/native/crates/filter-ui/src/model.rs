@@ -235,6 +235,8 @@ impl Filter {
     pub fn ready(&self) -> bool { self.tables.is_some() }
     /// Nothing is being built or saved: it can be let go and read again.
     pub fn settled(&self) -> bool { self.error.is_some() || self.ready() && !self.saving && !self.building && self.save_next.is_none() && self.writes == 0 && self.keeping.get() == 0 }
+    /// Something of yours is still to be written.
+    pub fn owes(&self) -> bool { self.save_next.is_some() || self.saving || self.writes > 0 || self.keeping.get() > 0 }
     /// A card or panel every page shares: open until you fold it, and remembered.
     /// A tip ("hint-" and its name in today's app) is open until it was seen.
     pub fn is_open(&self, key: &str) -> bool { if let Some(tip) = key.strip_prefix("hint-") { return !woke_ui::tips::gone(tip) } !self.shut.iter().any(|k| k == key) }
@@ -665,7 +667,13 @@ impl Filter {
                         if here && f.profiles.active() == profile { f.reload_now(cx) }
                     }
                     Err(e) => {
-                        if here && f.profiles.active() == profile { store::put_last_save(&mut f.cfg.rest, was); f.keep(cx) }
+                        // Nothing changed in the file, so what was known of it still holds: for the profile
+                        // it was, in use or not. One it saved since says more.
+                        let again = |rest: &mut serde_json::Map<String, Value>| if store::last_save(rest).is_none() { store::put_last_save(rest, was) };
+                        if here {
+                            if f.profiles.active() == profile { again(&mut f.cfg.rest) } else { f.profiles.change(profile, |c| again(&mut c.rest)); }
+                            f.keep(cx);
+                        }
                         f.error = Some(format!("Not put back: {}", in_words(e, "Try again in a moment.")).into());
                     }
                 }

@@ -44,6 +44,7 @@
       app.addEventListener('message', e => {
         if (typeof e.data !== 'string') return
         if (e.data[0] === '!') { heard(JSON.parse(e.data.slice(1))); return }
+        if (/^\{"name":"MAIN->(CLIENT::config-changed|OVERLAY::woke-dock)"/.test(e.data)) { told = performance.now(); files.length = 0 }
         let text = e.data
         if (text.includes('"px":')) {
           const event = JSON.parse(text)
@@ -215,7 +216,9 @@
       el.site.id = ++count
       sites.set(el.site.id, el.site)
       grown.observe(el)
-      tellApp({ site: { id: el.site.id, open: el.site.src || 'about:blank' } })
+      // Its window, `widget-<number>`: the site may end with it.
+      const tool = Number(/^widget-(\d+)$/.exec(el.closest('[data-wm-type]')?.id)?.[1])
+      tellApp({ site: { id: el.site.id, open: el.site.src || 'about:blank', ...(tool ? { tool } : {}) } })
     }
     for (const [id, site] of sites) {
       if (!site.el.isConnected) {
@@ -319,6 +322,18 @@
 
   // ---- Where the page draws ----
 
+  // For the log, when a tool comes up: how long this page took since it was told, and the
+  // files it had to get for it.
+  let told = 0
+  const files = []
+  const fetched = new PerformanceObserver(all => { if (files.length < 200) files.push(...all.getEntries()) })
+  fetched.observe({ type: 'resource' })
+  function took () {
+    files.push(...fetched.takeRecords())
+    const ms = t => Math.round(t - told)
+    return `the page took ${ms(performance.now())}, ${files.length} files${files.length ? ` until ${ms(Math.max(...files.map(f => f.responseEnd)))}` : ''}`
+  }
+
   // Room for a window's shadow.
   const PAD = 40
   function spots () {
@@ -360,6 +375,30 @@
     for (const kind of now) if (!asked.has(kind)) tellApp({ open: kind })
     asked = now
   }
+  // For the log: a window that came up with something to read in it, or still has nothing
+  // after a while. One of that says what went wrong meanwhile.
+  const EMPTY_AFTER = 2000
+  const filled = new Set()
+  const empty = new Map()
+  const wrong = []
+  window.addEventListener('error', e => { if (empty.size) wrong.push(e.message || e.target?.src || e.target?.href) }, true)
+  window.addEventListener('unhandledrejection', e => { if (empty.size) wrong.push(e.reason) })
+  function contents (kinds) {
+    for (const kind of filled) if (!kinds.includes(kind)) filled.delete(kind)
+    for (const [kind, wait] of empty) if (!kinds.includes(kind)) { clearTimeout(wait); empty.delete(kind) }
+    for (const kind of kinds) {
+      if (filled.has(kind) || native.includes(kind)) continue
+      const says = () => document.querySelector(`#overlay-window > [data-wm-type="${kind}"]`)?.textContent.trim()
+      if (says()) {
+        clearTimeout(empty.get(kind))
+        empty.delete(kind)
+        filled.add(kind)
+        tellApp({ came: kind, took: took() })
+      } else if (!empty.has(kind)) {
+        empty.set(kind, post(() => { if (!says()) tellApp({ empty: kind, took: [took(), ...wrong.splice(0).map(String)].join('; ') }) }, EMPTY_AFTER))
+      }
+    }
+  }
   let last = ''
   let held = false
   let due = 0
@@ -369,8 +408,13 @@
     placeSites()
     askedFor()
     // Held: a window being dragged moves faster than its place is told.
-    const now = JSON.stringify({ shown: shown(), spots: held ? null : spots() })
-    if (now !== last) { last = now; say('!' + now) }
+    const kinds = shown()
+    contents(kinds)
+    const now = { shown: kinds, spots: held ? null : spots() }
+    const text = JSON.stringify(now)
+    if (text === last) return
+    last = text
+    tellApp(now)
   }
   const soon = () => { due ||= requestAnimationFrame(tell) }
   const grown = new ResizeObserver(soon)

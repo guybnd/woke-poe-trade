@@ -296,8 +296,9 @@ fn base36(mut n: u32) -> String {
     }
 }
 
-/// Every tooltip on the picture, top to bottom: its lines and its middle.
-pub fn all(img: &Image) -> Vec<(Vec<Line>, (f64, f64))> {
+/// Every tooltip on the picture, top to bottom: its lines, their places, and its middle.
+pub struct Tip { pub lines: Vec<Line>, pub places: Vec<Rect>, pub at: (f64, f64) }
+pub fn all(img: &Image) -> Vec<Tip> {
     let line_h = line_h(img.h);
     let m = Masks::of(img, 0, img.w, true, true);
     let mut found = stacks(&m, line_h);
@@ -310,7 +311,14 @@ pub fn all(img: &Image) -> Vec<(Vec<Line>, (f64, f64))> {
         if !tips.iter().any(over) { tips.push(t) }
     }
     tips.sort_by_key(|t| t.all.y0);
-    tips.iter().map(|t| (t.lines.iter().take(MAX_LINES).map(|l| cut(&m, BLUE | GREY | RED, l, line_h)).collect(), (t.all.middle(), (t.all.y0 + t.all.y1) as f64 / 2.))).collect()
+    tips.iter().map(|t| {
+        let lines = || t.lines.iter().take(MAX_LINES);
+        Tip {
+            lines: lines().map(|l| cut(&m, BLUE | GREY | RED, l, line_h)).collect(),
+            places: lines().map(|l| Rect { x: l.x0, y: l.y0, w: l.w(), h: l.h() }).collect(),
+            at: (t.all.middle(), (t.all.y0 + t.all.y1) as f64 / 2.),
+        }
+    }).collect()
 }
 
 /// The game's own list of an area's mods: blue lines right-aligned against the

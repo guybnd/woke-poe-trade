@@ -101,7 +101,7 @@ static SHARED: OnceLock<&'static Shared> = OnceLock::new();
 pub fn join() -> Option<&'static Here> {
     HERE.get_or_init(|| {
         let var = |n| std::env::var_os(n);
-        let mut here = Here { main: true, reopened: var(REOPENED).is_some(), version: Version::read(var(VERSION)?.to_str()?)?, root: Root(var(ROOT)?.into()), data: var(KEPT)?.into() };
+        let mut here = Here { main: true, reopened: var(REOPENED).is_some(), version: Version::read(var(VERSION)?.to_str()?)?, root: Root(var(ROOT)?.into()), data: woke_made_up::pc().map_or(PathBuf::from(var(KEPT)?), |pc| pc.data.clone()) };
         // A program the player started from the app has these too, and isn't part of it.
         let exe = std::env::current_exe().ok()?;
         if !exe.starts_with(here.root.version(here.version)) { return None }

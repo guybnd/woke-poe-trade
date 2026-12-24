@@ -223,3 +223,92 @@ fn an_item_pasted_in_all_tools_is_checked(cx: &mut TestAppContext) {
         }
     }
 }
+
+/// Every tool this game offers, from All tools, the toolbar, its menu and its
+/// key: switched off, not placed yet, placed and open. Each ends in a window or
+/// a page the app has, never in "isn't in the native app yet".
+fn every_tool_opens(game: Game, cx: &mut TestAppContext) {
+    use woke_settings::{Action, dock::State, opens::{CAMPAIGN, Opens, opens}};
+    let kinds: Vec<String> = Book::of(game).tools.iter().filter(|t| t.offered).map(|t| t.kind.clone()).collect();
+    assert!(kinds.len() > 12 && kinds.iter().any(|k| k == CAMPAIGN), "{kinds:?}");
+    let mut o = Open::new(game, cx, |_| ());
+    let start = o.settings.borrow().value.clone();
+    // What the overlay is asked for, and that it can do it.
+    let went = |o: &Open, kind: &str, how: &str| {
+        let said: Vec<String> = o.said().into_iter().filter(|s| !s.starts_with("peek ")).collect();
+        for s in said.iter().filter_map(|s| s.strip_prefix("open ")) { assert_ne!(opens(s), Opens::Unknown, "{kind}, {how}") }
+        assert!(said == [format!("open {kind}")] || said == [format!("settings {kind}")] && opens(kind) == Opens::Settings, "{kind}, {how}: {said:?}");
+    };
+    for kind in &kinds {
+        let modules: Vec<String> = Book::of(game).modules.iter().filter(|m| m.widgets.contains(kind)).map(|m| m.id.clone()).collect();
+        // Saved before its window ever filled it in, and after: the flag of a tool with no window is the page's to add.
+        for (placed, skips, off) in [(false, false, false), (false, false, true), (true, false, false), (true, false, true), (true, true, false), (true, true, true)] {
+            if skips && kind != CAMPAIGN { continue }
+            let how = format!("placed {placed}, its own flag {skips}, off {off}");
+            o.act(|d, _, cx| d.change(cx, |s| {
+                s.value = start.clone();
+                s.value["widgets"].as_array_mut().unwrap().retain(|w| w["wmType"] != **kind);
+                if placed {
+                    let id = s.place(kind);
+                    if skips { s.widget_by_id(id).unwrap()["wmFlags"] = json!(["invisible-on-blur", "menu::skip"]) }
+                }
+                for m in &modules { s.set_module(m, !off) }
+            }));
+            o.said();
+            let entry = o.settings.borrow().launcher().into_iter().flat_map(|g| g.1).find(|e| e.kind == *kind).unwrap_or_else(|| panic!("{kind} isn't in All tools, {how}"));
+            assert_eq!(entry.state == State::Off, off, "{kind}, {how}");
+            o.act(|d, _, cx| d.activate(&entry, cx));
+            went(&o, kind, &how);
+            // It is on the toolbar now, unless it is an icon over the game.
+            let tab = o.settings.borrow().tabs().into_iter().find(|t| t.kind == *kind);
+            assert_eq!(tab.is_none(), kind == CAMPAIGN, "{kind}, {how}");
+            let Some(tab) = tab else { continue };
+            o.act(|d, _, cx| d.toggle(&tab, cx));
+            assert_eq!(o.said(), [format!("close {kind}")], "{how}");
+            let tab = o.settings.borrow().tabs().into_iter().find(|t| t.kind == *kind).unwrap();
+            o.act(|d, _, cx| d.toggle(&tab, cx));
+            went(&o, kind, &how);
+        }
+    }
+    // Each key that brings the overlay with it opens a window there is, of tools All tools doesn't list too.
+    for t in Book::of(game).tools.iter().filter(|t| !t.keys.is_empty()) {
+        o.act(|d, _, cx| d.change(cx, |s| {
+            s.value = start.clone();
+            for m in &Book::of(game).modules { s.set_module(&m.id, true) }
+            let id = s.place(&t.kind);
+            for (i, k) in t.keys.iter().enumerate() { s.widget_by_id(id).unwrap()[&k.prop] = format!("Ctrl + Alt + F{}", i + 1).into() }
+        }));
+        for s in o.settings.borrow().shortcuts() {
+            if let Action::TriggerEvent { target, focus_overlay: Some(true) } = &s.action && let Some((of, _)) = woke_settings::keys::window_key(target, true) { assert_ne!(opens(of), Opens::Unknown, "{target}") }
+        }
+    }
+    // A new player's first tools, and what's new in one.
+    for kind in o.settings.borrow().menu()["starterPins"].as_array().into_iter().flatten().filter_map(|k| k.as_str()) { assert_ne!(opens(kind), Opens::Unknown, "{kind}") }
+    for n in o.dock.read_with(o.cx, |d, _| d.news()) { assert_ne!(opens(&n.wm_type), Opens::Unknown, "what's new: {}", n.wm_type) }
+    // A tool today's app doesn't have in this game is nowhere, also when an older settings file holds it.
+    let gone = &Book::of(game).removed;
+    assert!(gone.iter().any(|k| k == if game == Game::Poe2 { "woke-atlas-strategies" } else { "woke-runeshape-scan" }), "{gone:?}");
+    o.act(|d, _, cx| d.change(cx, |s| {
+        s.value = start.clone();
+        for kind in gone {
+            let id = s.place(kind);
+            s.set_open(id, true);
+            s.toggle_pin(id);
+            for k in Book::of(game).tool(kind).map_or(&[][..], |t| &t.keys) { s.widget_by_id(id).unwrap()[&k.prop] = "Ctrl + Alt + F9".into() }
+        }
+    }));
+    let s = o.settings.borrow();
+    let (listed, rail) = (s.launcher(), s.rail());
+    // Net worth is listed by hand while its reader is off.
+    for kind in gone.iter().filter(|k| *k != woke_settings::NET_WORTH) {
+        assert!(!listed.iter().any(|g| g.1.iter().any(|e| e.kind == *kind)), "{kind} in All tools");
+        assert!(![&rail.fixed, &rail.pins, &rail.open].iter().any(|r| r.iter().any(|t| t.kind == *kind)), "{kind} on the toolbar");
+    }
+    assert!(!s.shortcuts().iter().any(|k| k.shortcut == "Ctrl + Alt + F9"), "a key of the other game's tool");
+    // Only what nobody offers is unknown.
+    assert_eq!((opens("woke-map-scan"), opens(""), opens("woke-loot-filter"), opens(CAMPAIGN)), (Opens::Unknown, Opens::Unknown, Opens::Filter, Opens::Settings));
+}
+#[gpui::test]
+fn every_tool_opens_poe1(cx: &mut TestAppContext) { every_tool_opens(Game::Poe1, cx) }
+#[gpui::test]
+fn every_tool_opens_poe2(cx: &mut TestAppContext) { every_tool_opens(Game::Poe2, cx) }

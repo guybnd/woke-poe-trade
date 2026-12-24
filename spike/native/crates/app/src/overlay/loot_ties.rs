@@ -26,7 +26,7 @@ pub(super) struct Ties {
 }
 
 /// The filter page's own fields of `poe2`'s filter: the other game's lie apart (swap-game-fields.ts).
-fn page_of(w: &Value, poe2: bool) -> Value {
+pub(crate) fn page_of(w: &Value, poe2: bool) -> Value {
     let here = if poe2 { "poe2" } else { "poe1" };
     let mine = if w["fieldsGame"].as_str().unwrap_or("poe1") == here { w } else { &w["byGame"][here] };
     let mut out = json!({ "folder": mine["folder"].as_str().unwrap_or("") });

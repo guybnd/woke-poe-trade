@@ -11,7 +11,7 @@ use std::time::Duration;
 
 actions!(field, [
     Backspace, Delete, DeleteWord, Left, Right, WordLeft, WordRight, SelectLeft, SelectRight, SelectWordLeft,
-    SelectWordRight, SelectHome, SelectEnd, SelectAll, Home, End, Paste, Cut, Copy, Submit, StepUp, StepDown
+    SelectWordRight, SelectHome, SelectEnd, SelectAll, Home, End, Paste, Cut, Copy, Submit, StepUp, StepDown, Undo, Redo
 ]);
 
 pub fn bind_keys(cx: &mut App) {
@@ -36,6 +36,9 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-v", Paste, on),
         KeyBinding::new("ctrl-x", Cut, on),
         KeyBinding::new("ctrl-c", Copy, on),
+        KeyBinding::new("ctrl-z", Undo, on),
+        KeyBinding::new("ctrl-y", Redo, on),
+        KeyBinding::new("ctrl-shift-z", Redo, on),
         KeyBinding::new("enter", Submit, on),
         KeyBinding::new("up", StepUp, Some("Steps")),
         KeyBinding::new("down", StepDown, Some("Steps")),
@@ -52,7 +55,31 @@ pub enum FieldEvent {
     Blur,
 }
 
+type Was = (SharedString, Range<usize>);
+/// What Undo and Redo go through in one box, as a browser's: letters typed in a row are one step.
+#[derive(Default)]
+struct Past { back: Vec<Was>, on: Vec<Was>, /** Where the next letter typed belongs to the last step. */ typed_to: Option<usize> }
+impl Past {
+    /// Before a change of `was` that puts `new` at `at`.
+    fn note(&mut self, was: Was, at: usize, new: &str) {
+        let letter = was.1.is_empty() && new.chars().count() == 1;
+        if !(letter && self.typed_to == Some(at)) { self.back.push(was); }
+        if self.back.len() > 200 { self.back.remove(0); }
+        self.on.clear();
+        self.typed_to = letter.then_some(at + new.len());
+    }
+    /// The one before or after `now`.
+    fn turn(&mut self, now: Was, back: bool) -> Option<Was> {
+        let (from, to) = if back { (&mut self.back, &mut self.on) } else { (&mut self.on, &mut self.back) };
+        let was = from.pop()?;
+        to.push(now);
+        self.typed_to = None;
+        Some(was)
+    }
+}
+
 pub struct Field {
+    past: Past,
     focus: FocusHandle,
     text: SharedString,
     placeholder: SharedString,
@@ -96,7 +123,7 @@ impl Field {
             cx.notify()
         });
         Field {
-            focus, text: "".into(), placeholder: placeholder.into(), hint: FAINT.into(), numeric: false, steps: false, peek: None, align: TextAlign::Left,
+            past: Past::default(), focus, text: "".into(), placeholder: placeholder.into(), hint: FAINT.into(), numeric: false, steps: false, peek: None, align: TextAlign::Left,
             colour: theme::FG.into(), selected: 0..0, reversed: false, marked: None, line: None, bounds: None,
             scroll: px(0.), selecting: false, _focus: [on, off],
         }
@@ -142,6 +169,7 @@ impl Field {
             return;
         }
         self.text = text;
+        self.past = Past::default();
         self.selected = self.text.len()..self.text.len();
         self.reversed = false;
         self.marked = None;
@@ -207,6 +235,12 @@ impl Field {
             TextAlign::Center => room / 2.,
             TextAlign::Right => room,
         }
+    }
+    fn turn(&mut self, back: bool, cx: &mut Context<Self>) {
+        let Some((text, selected)) = self.past.turn((self.text.clone(), self.selected.clone()), back) else { return };
+        (self.text, self.selected, self.reversed, self.marked) = (text, selected, false, None);
+        cx.emit(FieldEvent::Changed);
+        cx.notify();
     }
     fn erase(&mut self, to: usize, window: &mut Window, cx: &mut Context<Self>) {
         if self.selected.is_empty() {
@@ -287,6 +321,7 @@ impl EntityInputHandler for Field {
     fn replace_text_in_range(&mut self, r: Option<Range<usize>>, new: &str, _: &mut Window, cx: &mut Context<Self>) {
         let range = r.map(|r| self.range_from_utf16(&r)).or(self.marked.take()).unwrap_or(self.selected.clone());
         let new = self.clean(new);
+        if new != self.text[range.clone()] { self.past.note((self.text.clone(), self.selected.clone()), range.start, &new) }
         self.text = format!("{}{new}{}", &self.text[..range.start], &self.text[range.end..]).into();
         self.move_to(range.start + new.len(), cx);
         cx.emit(FieldEvent::Changed);
@@ -395,6 +430,8 @@ impl Render for Field {
                     f.replace_text_in_range(None, &text.replace(['\r', '\n'], " "), w, cx);
                 }
             }))
+            .on_action(cx.listener(|f, _: &Undo, _, cx| f.turn(true, cx)))
+            .on_action(cx.listener(|f, _: &Redo, _, cx| f.turn(false, cx)))
             .on_action(cx.listener(|f, _: &Copy, _, cx| {
                 if !f.selected.is_empty() {
                     cx.write_to_clipboard(ClipboardItem::new_string(f.text[f.selected.clone()].to_string()));
@@ -496,4 +533,29 @@ pub mod wheel {
 pub fn well(focused: bool) -> gpui::Div {
     div().bg(theme::WELL).border_1().border_color(if focused { theme::FRAME_HI } else { theme::WELL_LINE })
         .rounded(px(2.)).shadow(theme::well_shadow()).num(theme::MD)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Types `new` over `now`'s selection.
+    fn put(past: &mut Past, now: &mut Was, new: &str) {
+        let r = now.1.clone();
+        past.note(now.clone(), r.start, new);
+        *now = (format!("{}{new}{}", &now.0[..r.start], &now.0[r.end..]).into(), r.start + new.len()..r.start + new.len());
+    }
+    #[test]
+    fn a_box_undoes_its_own_typing() {
+        let (mut past, mut now): (Past, Was) = (Past::default(), ("".into(), 0..0));
+        for l in ["a", "b", "é"] { put(&mut past, &mut now, l) }
+        put(&mut past, &mut now, " pasted");
+        put(&mut past, &mut now, "!");
+        let mut go = |past: &mut Past, back| { now = past.turn(now.clone(), back)?; Some(now.0.to_string()) };
+        let some = |t: &str| Some(t.to_string());
+        assert_eq!([go(&mut past, true), go(&mut past, true), go(&mut past, true), go(&mut past, true)], [some("abé pasted"), some("abé"), some(""), None]);
+        assert_eq!([go(&mut past, false), go(&mut past, false)], [some("abé"), some("abé pasted")]);
+        // Something new typed, and there is nothing to go forward to.
+        put(&mut past, &mut now, "x");
+        assert!(past.turn(now.clone(), false).is_none() && past.turn(now, true).is_some_and(|w| w.0 == "abé pasted"));
+    }
 }

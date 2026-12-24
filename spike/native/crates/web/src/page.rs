@@ -3,9 +3,10 @@
 //! Its line to the app (a WebSocket in today's app) goes over the browser's
 //! own message channel.
 use super::Event;
-use super::window::{take_answers, tell, text, view_of, window_of, with_env};
+use super::window::{by, take_answers, tell, text, view_of, window_of, with_env};
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
@@ -14,6 +15,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_DIFF, RGN_OR, SetWindowRgn};
 use windows::Win32::System::Com::{ISequentialStream, IStream, STREAM_SEEK_SET};
 use windows::Win32::UI::Shell::SHCreateMemStream;
+use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
 use windows::core::{HSTRING, Interface, Result};
 
 /// A name no real site can have.
@@ -47,7 +49,9 @@ fn clerks(desk: Desk, done: impl Fn(u64, Answer) + Clone + Send + 'static) -> im
             std::thread::spawn(move || loop {
                 let next = rx.lock().unwrap_or_else(|e| e.into_inner()).recv();
                 let Ok((id, ask)) = next else { return };
-                done(id, desk(ask));
+                // One bad answer would hang its request for good, and cost the clerk.
+                let got = catch_unwind(AssertUnwindSafe(|| desk(ask)));
+                done(id, got.unwrap_or_else(|_| Answer { status: 500, headers: vec![], body: vec![] }));
             });
         }
         tx
@@ -71,13 +75,13 @@ unsafe fn read_all(from: IStream) -> Vec<u8> {
 pub unsafe fn serve(view: &ICoreWebView2, desk: Desk, script: &str, done: impl Fn(u64, Answer) + Clone + Send + 'static) -> Result<()> {
     let mut token = 0;
     unsafe {
-        view.Settings()?.SetIsWebMessageEnabled(true)?;
+        by("SetIsWebMessageEnabled", view.Settings()?.SetIsWebMessageEnabled(true))?;
         // Today's page takes itself for the overlay by this.
         let s: ICoreWebView2Settings2 = view.Settings()?.cast()?;
-        let agent = text(|p| s.UserAgent(p))?;
-        s.SetUserAgent(&HSTRING::from(format!("{agent} Electron")))?;
+        let agent = by("UserAgent", text(|p| s.UserAgent(p)))?;
+        by("SetUserAgent", s.SetUserAgent(&HSTRING::from(format!("{agent} Electron"))))?;
         let give = clerks(desk, done);
-        view.AddWebResourceRequestedFilter(&HSTRING::from(format!("{SITE}/*")), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)?;
+        by("AddWebResourceRequestedFilter", view.AddWebResourceRequestedFilter(&HSTRING::from(format!("{SITE}/*")), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL))?;
         let asked = WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
             let Some(args) = args else { return Ok(()) };
             let req = args.Request()?;
@@ -101,7 +105,7 @@ pub unsafe fn serve(view: &ICoreWebView2, desk: Desk, script: &str, done: impl F
             give(id, ask);
             Ok(())
         }));
-        view.add_WebResourceRequested(&asked, &mut token)?;
+        by("add_WebResourceRequested", view.add_WebResourceRequested(&asked, &mut token))?;
         let said = WebMessageReceivedEventHandler::create(Box::new(|_, args| {
             let Some(args) = args else { return Ok(()) };
             // Another page could sit in a frame: only our own is heard.
@@ -109,9 +113,11 @@ pub unsafe fn serve(view: &ICoreWebView2, desk: Desk, script: &str, done: impl F
             tell(Event::Said(text(|p| args.TryGetWebMessageAsString(p))?));
             Ok(())
         }));
-        view.add_WebMessageReceived(&said, &mut token)?;
+        by("add_WebMessageReceived", view.add_WebMessageReceived(&said, &mut token))?;
+        // Edge takes no empty one.
+        if script.is_empty() { return Ok(()) }
         let added = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(|_, _| Ok(())));
-        view.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(script), &added)
+        by("AddScriptToExecuteOnDocumentCreated", view.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(script), &added))
     }
 }
 
@@ -119,23 +125,46 @@ pub unsafe fn serve(view: &ICoreWebView2, desk: Desk, script: &str, done: impl F
 pub fn hand_over() {
     for (id, a) in take_answers() {
         let Some((args, later)) = WAITING.with(|w| w.borrow_mut().1.remove(&id)) else { continue };
-        let _ = with_env(|env| unsafe {
+        let given = with_env(|env| unsafe {
             let body = SHCreateMemStream(Some(&a.body));
             let answer = env.CreateWebResourceResponse(body.as_ref(), a.status as i32, &HSTRING::from(if a.status < 400 { "OK" } else { "Failed" }), &HSTRING::from(a.headers.join("\r\n")))?;
             args.SetResponse(&answer)
         });
-        unsafe { let _ = later.Complete(); }
+        let done = given.and_then(|()| unsafe { later.Complete() });
+        if let Err(e) = done { tell(Event::Uneasy(format!("an answer didn't reach the page: {e}"))) }
     }
 }
 /// The page's browser and its window, for another site shown on it. On the window's thread.
 pub fn stage() -> Option<(ICoreWebView2Environment, HWND)> { Some((with_env(|e| Ok(e.clone())).ok()?, window_of()?)) }
+/// For another thread's words to it.
+pub fn mouth() -> Option<super::Mouth> { super::window::mouth_of() }
 pub fn say(words: &str) {
     if let Some(v) = view_of() { unsafe { let _ = v.PostWebMessageAsString(&HSTRING::from(words)); } }
 }
 #[derive(Clone, Default)]
 struct Region { spots: Option<Vec<[i32; 4]>>, under: Vec<[i32; 4]>, active: bool, unseen: bool }
+/// How the window is on screen, for what stands beside it: whether anything of
+/// it shows, and what lies in front of it, in its own places.
+type Watch = std::rc::Rc<dyn Fn(bool, Vec<[i32; 4]>)>;
 thread_local! {
     static REGION: RefCell<Region> = RefCell::default();
+    static FOLLOW: RefCell<Option<std::rc::Rc<dyn Fn()>>> = const { RefCell::new(None) };
+    static WATCH: RefCell<Option<Watch>> = const { RefCell::new(None) };
+}
+/// Told each time the window has moved: a browser window in it hears that from
+/// nobody else, and opens its menus where it was.
+pub fn follow(f: Option<std::rc::Rc<dyn Fn()>>) { FOLLOW.with(|w| *w.borrow_mut() = f) }
+pub fn moved() { if let Some(f) = FOLLOW.with(|f| f.borrow().clone()) { f() } }
+/// Told now, and each time it moves, shows, goes or is cut. On the window's thread, until `None`.
+pub fn watch(f: Option<Watch>) {
+    WATCH.with(|w| *w.borrow_mut() = f);
+    stands();
+}
+pub fn stands() {
+    let (Some(f), Some(window)) = (WATCH.with(|w| w.borrow().clone()), window_of()) else { return };
+    let r = REGION.with(|r| r.borrow().clone());
+    let seen = unsafe { IsWindowVisible(window) }.as_bool() && !r.unseen && r.spots.is_none_or(|s| !s.is_empty());
+    f(seen, if r.active { vec![] } else { r.under })
 }
 /// Where the window is at all: the rest of it isn't drawn, and clicks there go
 /// to what is behind. None is the whole of it.
@@ -162,6 +191,10 @@ pub fn unseen(on: bool, forget: bool) {
     cut();
 }
 fn cut() {
+    cut_window();
+    stands();
+}
+fn cut_window() {
     let Some(window) = window_of() else { return };
     let Region { spots, under, active, unseen } = REGION.with(|r| r.borrow().clone());
     let spots = if unseen { Some(vec![]) } else { spots };

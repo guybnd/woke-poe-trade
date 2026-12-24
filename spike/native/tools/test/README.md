@@ -11,9 +11,10 @@ any moment; what was done so far is written down.
 |---|---|
 | `--failed` | only what failed or wasn't reached last time, each with a fresh start |
 | `--only game-lines,item-keys` | these parts, each with a fresh start |
+| `--only tool-sounds --repeat 5` | each of these 5 times, each time with a fresh start; `guard-stops` once |
 | `--game 1` | one game |
 | `--list` | every part, what its PASS shows and what it doesn't |
-| `--live` | also what asks the real internet. No part does yet |
+| `--live` | also what asks the real internet. A part that needs real sites names them (`sites`), and without this is NOT REACHED |
 | `--windows-list <file>` | another list than `windows-list.json` of what is to be proven |
 | `--app <folder>` | the programs from another folder than `target/release` |
 
@@ -39,6 +40,11 @@ is none, and `summary.md` says why. A line for each part:
 - **UNPROVEN**: it ran, but that doesn't show that the thing works.
 - **NOT REACHED**: it couldn't get to it. Counts as not passed.
 - **NOT WRITTEN**: on `windows-list.json`, with no script yet.
+
+A part played with `--repeat` passes only if every try did: `3 of 5 passed` is a FAIL. All tries
+are in `results.json` under `tries`. `--failed` plays such a part as often again. With the same build the
+tries that failed before still count, so it can't pass by luck; with a new build it starts over. What a part
+came to before is told in its line of `summary.md`.
 
 It ends with 0 if all is well, 1 if not, 2 if it never started.
 
@@ -102,3 +108,21 @@ changes, tooltips, an unidentified ring, a map's mods. `parts/tab.mjs` opens the
 without a window, on this PC's own address only. How long each read took is in `read-times.md` of
 the run. After a change to what the marks say: `node tools/test/fake/said.mjs`, which the made-up
 apps of `reads.test.mjs` read.
+
+## The price check
+
+`parts/price-check.mjs`, on `testing/fixtures`' own answers (`crates/net/src/saved.rs`), which prints
+an `asked: <address> <body>` line for every question to the trade site. Its starts can set
+`WOKE_SAVED_LIMIT=12:60:60` (12 searches in 60 s, then shut for 60) and `WOKE_SAVED_SILENT=/search/`
+(those are never answered).
+
+Most of it can be tried on Linux first, over the same panel with no app around it. Parts marked
+`app: true` are left out there:
+
+    cargo build -p woke-panel --example stand_in
+    node tools/test/fake/stand-in.mjs [--game 2] [--only id,id]
+
+`price-check-window/speed` times the native app alone, into `check-times.md` of the run. Beside today's app,
+item by item, with a verdict at the end (it takes about half an hour):
+
+    node tools/compare/run.mjs <today's exe> <native exe> <press exe> samples <out folder> 4 2 today-still,native-still
