@@ -12,6 +12,7 @@ pub mod reach;
 pub mod search;
 pub mod slider;
 pub mod spark;
+pub mod tabs;
 pub mod tick;
 
 use gpui::{App, Window};
