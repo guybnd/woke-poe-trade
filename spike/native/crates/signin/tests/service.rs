@@ -216,6 +216,49 @@ fn offline_says_nothing_about_the_login() {
 }
 
 #[test]
+fn a_stalled_answer_says_nothing_about_the_login() {
+    for how in STALLS {
+        let site = Site::new();
+        let dir = folder("stalled");
+        keep(&dir, "good");
+        site.session("good", Some("Made#0001"));
+        let short = || site.wire_for(Duration::from_millis(150));
+        let r = start_on(&site, dir, QUICK, short(), short());
+        assert_eq!(r.login.check(), me());
+        r.site.set(|w| w.stalls = Some(("/".into(), how)));
+        for path in ["/character-window/get-items", "/api/trade/search/L", "/my-account"] {
+            assert_eq!(r.login.transport().send(&Request::get(WWW, path)).map(|a| a.status), Err("pathofexile.com did not answer.".into()), "{how:?}");
+        }
+        assert_ne!(r.login.check(), Status::Expired, "{how:?}");
+        assert!(r.login.is_good());
+        r.site.set(|w| w.stalls = None);
+        assert_eq!((r.kept().as_deref(), r.carries().as_deref()), (Some("good"), Some("good")));
+        until("asked again", || r.login.check() == me());
+    }
+}
+
+/// With the app's own thirty seconds, which nobody here waits for.
+#[test]
+fn signing_out_and_closing_wait_for_no_stalled_answer() {
+    for how in STALLS {
+        for path in ["/api/trade/fetch/i0", "/my-account"] {
+            let r = signed_in("stalled-out");
+            r.site.set(|w| w.stalls = Some((path.into(), how)));
+            let (t, l) = (r.login.transport(), r.login.clone());
+            std::thread::spawn(move || { if path == "/my-account" { l.check(); } else { let _ = t.send(&Request::get(WWW, path)); } });
+            r.site.until_held();
+            let from = std::time::Instant::now();
+            r.login.sign_out().unwrap();
+            assert_eq!((r.login.status(), r.kept(), r.carries()), (Status::Out, None, None), "{how:?} {path}");
+            let r = r.again();
+            assert_eq!((r.login.status(), r.carries()), (Status::Out, None));
+            drop(r);
+            assert!(from.elapsed() < Duration::from_secs(2), "{how:?} {path} {:?}", from.elapsed());
+        }
+    }
+}
+
+#[test]
 fn an_old_refusal_after_a_fresh_sign_in() {
     let r = signed_in("old-refusal");
     // Turned away with the old login, and the answer is slow.
