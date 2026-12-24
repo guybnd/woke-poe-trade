@@ -477,6 +477,7 @@ impl Overlay {
         if self.pinned { platform::send(Cmd::FocusGame) } else { self.shut(cx) }
     }
     fn say(&self, line: String) {
+        crate::faults::note(&line);
         if self.log { println!("{line}") }
     }
 

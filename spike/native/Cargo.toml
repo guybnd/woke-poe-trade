@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-exclude = ["probe-gpui", "tools"]
+exclude = ["probe-gpui", "tools", "vendor"]
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive", "rc"] }
@@ -11,8 +11,12 @@ serde_json = { version = "1", features = ["preserve_order"] }
 [profile.release]
 lto = "thin"
 codegen-units = 1
-panic = "abort"
 strip = true
+
+# The published GPUI with the fault guards: vendor/README.md.
+[patch.crates-io]
+gpui = { path = "vendor/gpui" }
+gpui_platform_windows = { path = "vendor/gpui_platform_windows" }
 
 [profile.dev]
 opt-level = 1

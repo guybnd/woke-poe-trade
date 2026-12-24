@@ -1,12 +1,11 @@
-//! Starting again: after a setting that needs it, and after a fault.
+//! Starting again, after a setting that needs it. After a fault: faults.rs.
 use std::process::Command;
 
 /// The app as it was started, once this one has ended: two at a time would
 /// fight over the hotkeys.
 pub fn start() {
     let Ok(exe) = std::env::current_exe() else { return };
-    let mut args: Vec<String> = std::env::args().skip(1).filter(|a| a != "--setup").collect();
-    if let Some(at) = args.iter().position(|a| a == "--after") { args.drain(at..(at + 2).min(args.len())); }
+    let args = crate::faults::plain(std::env::args().skip(1));
     let _ = Command::new(exe).args(args).args(["--after".into(), std::process::id().to_string()]).spawn();
 }
 
