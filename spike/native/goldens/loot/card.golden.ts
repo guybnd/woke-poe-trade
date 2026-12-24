@@ -110,17 +110,14 @@ for (const game of ['poe1', 'poe2'] as Game[]) {
       before = parseFilter(serializeFilter(doc))
       const rows = items(seed).flatMap((text, i) => [30, 80].filter(a => a === 80 || i % 3 === 0).map(areaLevel => {
         const facts = { ...itemFacts(text, parseClipboard(text).unwrapOr(null)), areaLevel }
-        // Today reads the base Imbued Wand as a gem's Imbued mark; the game doesn't.
-        if (facts.itemClass === 'Wands') facts.imbued = false
         const match = matchItem(doc, facts)
         const card = useItemCard(reactive({ store: shallowRef(store), config: w, facts, match, areaLevel }) as any)
         const key = (k: any) => [k.label, k.title, !!k.on, k.disabled ? 0 : 1]
         const g = old && matchItem(old, facts)
-        // `why`: today PoE 2 names that mark by PoE 1's item level; its own score line says 82.
         const at = () => g.final ? card.placeOf(g.final.block) : 'no rule, the game default'
         const older = !g || sameOutcome(g, match) ? null : g.visibility === 'Hide' ? `is hidden: ${at()}` : match.visibility !== 'Hide' && sameRule(g, match) ? `shows with that version's look or sound: ${at()}` : `shows: ${at()}`
         return {
-          text, area: areaLevel, name: card.name.value, verdict: card.verdict.value, why: card.why.value.replace('Always shows: White or magic, ilvl 86.', game === 'poe2' ? 'Always shows: White or magic, ilvl 82.' : '$&'), price: card.price.value, keys: card.steps.value.map(key), hide: key(card.hide.value), auto: [card.auto.value.label, card.auto.value.title, card.auto.value.on],
+          text, area: areaLevel, name: card.name.value, verdict: card.verdict.value, why: card.why.value, price: card.price.value, keys: card.steps.value.map(key), hide: key(card.hide.value), auto: [card.auto.value.label, card.auto.value.title, card.auto.value.on],
           go: card.goTo.value?.label ?? null, own: !!card.look.value, maybe: match.uncertain.length ? maybeLabel(match.uncertain) : null, older, tier: `${match.final?.block.type} ${match.final?.block.tier}`
         }
       }))
