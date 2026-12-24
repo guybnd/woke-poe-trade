@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
     CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler, GetCookiesCompletedHandler, NavigationCompletedEventHandler,
-    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, TrySuspendCompletedHandler, take_pwstr,
+    NavigationStartingEventHandler, NewWindowRequestedEventHandler, PermissionRequestedEventHandler, TrySuspendCompletedHandler, take_pwstr, CallDevToolsProtocolMethodCompletedHandler,
 };
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::{DWM_BB_BLURREGION, DWM_BB_ENABLE, DWM_BLURBEHIND, DwmEnableBlurBehindWindow};
@@ -249,6 +249,11 @@ fn wake(view: &ICoreWebView2) {
 fn lean(view: &ICoreWebView2, on: bool) {
     let level = if on { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
     if let Ok(v) = view.cast::<ICoreWebView2_19>() { unsafe { let _ = v.SetMemoryUsageTargetLevel(level); } }
+    // On trial, for the memory round: that level alone leaves the page's garbage where it is.
+    if on && std::env::var_os("WOKE_WEB_COLLECT").is_some() {
+        let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
+        unsafe { let _ = view.CallDevToolsProtocolMethod(w!("HeapProfiler.collectGarbage"), w!("{}"), &done); }
+    }
 }
 
 fn fail(e: &windows::core::Error) {
