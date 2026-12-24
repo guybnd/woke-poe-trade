@@ -987,6 +987,7 @@ impl Overlay {
     /// file it was last saved to, once they've settled.
     fn loot_prices(&mut self, cx: &mut Context<Self>) {
         let Some((market, sources)) = self.market.clone() else { return };
+        if self.loot_off() { return }
         let clusters = self.clusters.clone();
         let (league, game, filter, root) = (self.league.clone(), self.game, self.filter.clone(), self.root());
         let folder = self.loot_folder();
@@ -1069,7 +1070,7 @@ impl Overlay {
     }
     /// A filter you saved is read at the start: its icon says when it needs you.
     fn saved_filter(&mut self, cx: &mut Context<Self>) {
-        if self.disk().dir.join("settings.json").exists() { self.filter(cx); }
+        if !self.loot_off() && self.disk().dir.join("settings.json").exists() { self.filter(cx); }
     }
     /// Lines of the game's log that name an area: the filter follows your maps.
     fn zones(&mut self, lines: &[String], cx: &mut Context<Self>) {
