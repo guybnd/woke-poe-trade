@@ -185,7 +185,9 @@ fn beside(job: isize, test: bool) {
                 while on {
                     let name = String::from_utf16_lossy(&e.szExeFile[..e.szExeFile.iter().position(|c| *c == 0).unwrap_or(e.szExeFile.len())]).to_lowercase();
                     let ours = || OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, e.th32ProcessID).is_ok_and(|p| { let mut is = BOOL(0); let ok = IsProcessInJob(p, Some(HANDLE(job as *mut _)), &mut is).is_ok(); let _ = CloseHandle(p); ok && is.as_bool() });
-                    if name.starts_with("pathofexile") { stop(&format!("Path of Exile was started ({name})")) }
+                    // examples/acts.rs copies itself under this name, for the game's own window beside another of its title.
+                    let twin = name == "pathofexile_woketest.exe" && (ours() || about(e.th32ProcessID).is_none());
+                    if name.starts_with("pathofexile") && !twin { stop(&format!("Path of Exile was started ({name})")) }
                     // One that just ended can't be asked any more.
                     if test && name == APP && !ours() && about(e.th32ProcessID).is_some() { stop("a process of the app runs that this one doesn't hold") }
                     on = Process32NextW(snap, &mut e).is_ok();

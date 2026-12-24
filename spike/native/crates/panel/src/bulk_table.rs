@@ -419,7 +419,7 @@ impl BulkTable {
         let cell = || div().flex_none().px(px(8.));
         // A line of its own would move the rows under the mouse.
         let seller = div().placed("bulk-seller").flex_1().min_w_0().px(px(8.)).truncate().map(|d| match &self.note {
-            Some(n) => d.text_color(FG).tooltip(tip(n.clone())).child(n.clone()),
+            Some(n) => d.text_color(FG).tooltip(tip(n.clone())).children(woke_ui::places::word(|| n.clone())).child(n.clone()),
             None => d.child("Seller"),
         });
         div().flex().w_full().items_center().h(look::tall(21.)).border_b_1().border_color(LINE_STRONG).num(MD).text_color(DIM)

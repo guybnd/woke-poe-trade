@@ -245,21 +245,24 @@ pub(crate) fn unhold_at(path: &Path) { if let Some(h) = HELD.lock().unwrap().as_
 /// Writes a filter into its folder. In the game's, what someone else wrote there is
 /// kept first (before.rs). `keep`: the game runs on with the version there, so that
 /// one is held on to, with why. `place`: taken where the order of writes is known.
-pub fn write_filter(disk: &Disk, name: &str, text: &str, keep: Option<Why>, place: Place) -> io::Result<Wrote> {
+pub fn write_filter(disk: &Disk, name: &str, text: &str, keep: Option<Why>, place: Place) -> io::Result<Wrote> { write_with(disk, name, text, keep, place, || ()) }
+/// The same. `sounds` puts what it plays beside it in the game's folder: once the copy
+/// of what was there is safe, before the filter. Not for a filter that isn't written.
+pub fn write_with(disk: &Disk, name: &str, text: &str, keep: Option<Why>, place: Place, sounds: impl FnOnce()) -> io::Result<Wrote> {
     let dir = disk.filters();
     if !disk.in_game() {
         std::fs::create_dir_all(&dir)?;
         return files::write(&dir, name, text).map(|new| Wrote { new, ..Wrote::default() });
     }
     if !dir.is_dir() { return Err(io::Error::new(io::ErrorKind::NotFound, format!("there is no filter folder at {}", dir.display()))) }
-    before::put(disk, &files::filter_path(&dir, name)?, text, place, || if let Some(why) = keep {
+    before::put(disk, &files::filter_path(&dir, name)?, text, place, || { sounds(); if let Some(why) = keep {
         let at = before::key(&dir.join(name));
         let old = if held(disk, name).is_none() { files::read(&dir, name, false).ok().filter(|t| t != text) } else { None };
         let mut held = HELD.lock().unwrap();
         let held = held.get_or_insert_default();
         if let Some(old) = old { held.insert(at.clone(), (old.into(), Why::default())); }
         if let Some((_, w)) = held.get_mut(&at) { *w = Why { prices: w.prices || why.prices, update: w.update || why.update } }
-    })
+    } })
 }
 
 /// Saved settings, or a new player's.
@@ -330,8 +333,7 @@ pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::R
     let b = make(&t, &cfg, m, hold.as_ref(), true, now());
     let why = saved.map(|s| Why::since(&s, &t.stamp, m.at)).unwrap_or_default();
     let text = checked(&b).map_err(io::Error::other)?;
-    if disk.in_game() { let _ = sound::install_all(public, &disk.filters(), &b.doc); }
-    let wrote = write_filter(disk, &profiles.file(profiles.active()), &text, disk.in_game().then_some(why), place)?;
+    let wrote = write_with(disk, &profiles.file(profiles.active()), &text, disk.in_game().then_some(why), place, || { let _ = sound::install_all(public, &disk.filters(), &b.doc); })?;
     // Newer things were said meanwhile.
     if wrote.late || wrote.waits { return Ok(false) }
     // Whose prices the file has now, for the dock's note about old ones.

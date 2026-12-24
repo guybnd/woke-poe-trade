@@ -186,6 +186,8 @@ impl Filter {
                         f.opened(cx);
                         if let Some(w) = f.page.take() { f.page_settings(&w, cx) }
                         f.start_in_game(made, cx);
+                        // Prices that came while the settings were still being read.
+                        f.prices_go_in();
                         f.rebuild(cx);
                     }
                     Err(e) => f.error = Some(e.into()),
@@ -507,10 +509,14 @@ impl Filter {
     pub fn set_market(&mut self, market: Market, cx: &mut Context<Self>) {
         let build = market.build.clone().or(self.market.build.take());
         self.market = Market { build, ..market }.heeding(&self.cfg);
-        // The file keeps up with prices, unless changes of yours wait for Save.
-        if self.follows() && !Filter::too_old(self.market.at) { self.save_next.get_or_insert(false); }
+        self.prices_go_in();
         self.rebuild(cx);
         cx.notify();
+    }
+    /// The file keeps up with prices, unless changes of yours wait for Save.
+    /// Before the first ones are loaded it stays as it is.
+    fn prices_go_in(&mut self) {
+        if self.market.prices.is_some() && self.follows() && !Filter::too_old(self.market.at) { self.save_next.get_or_insert(false); }
     }
 
     /// The PoB builds page was given these switches.
@@ -700,8 +706,7 @@ impl Filter {
                 prices_at: market.at.filter(|_| market.prices.is_some()), league_start: market.start.is_some(),
             });
             let text = store::checked(&b).map_err(|e| format!("the game would reject it: {e}"))?;
-            if disk.in_game() { let _ = sound::install_all(&public, &disk.filters(), &b.doc); }
-            store::write_filter(&disk, &name, &text, None, place).map_err(|e| in_words(e, "Try again in a moment."))
+            store::write_with(&disk, &name, &text, None, place, || { let _ = sound::install_all(&public, &disk.filters(), &b.doc); }).map_err(|e| in_words(e, "Try again in a moment."))
         });
         cx.spawn(async move |this, cx| {
             let done = job.await;
@@ -935,9 +940,8 @@ impl Filter {
         let (public, place, folder, press) = (self.public.clone(), before::place(yours), self.folder(), format!("Press {}{} in a moment.", self.save_name(), if asked { " again" } else { "" }));
         let job = cx.background_spawn(async move {
             let text = store::checked(&b).map_err(|e| format!("the game would reject it: {e}"))?;
-            // Its sounds go first, so the game finds them.
-            let silent = disk.in_game() && disk.filters().is_dir() && sound::install_all(&public, &disk.filters(), &b.doc).is_err();
-            store::write_filter(&disk, &name, &text, keep, place).map(|w| (w, silent)).map_err(|e| in_words(e, &press))
+            let mut silent = false;
+            store::write_with(&disk, &name, &text, keep, place, || silent = sound::install_all(&public, &disk.filters(), &b.doc).is_err()).map(|w| (w, silent)).map_err(|e| in_words(e, &press))
         });
         cx.spawn(async move |this, cx| {
             let done = job.await;

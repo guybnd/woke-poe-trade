@@ -82,6 +82,25 @@ fn clipboard() -> String {
         text.unwrap_or_default()
     }
 }
+/// Puts words on the clipboard, as the stand-in's.
+fn copied(words: &str) -> bool {
+    let Some(h) = the_game() else { return false };
+    let from = Instant::now();
+    unsafe {
+        while OpenClipboard(Some(h)).is_err() { if from.elapsed() > Duration::from_millis(500) { return false } std::thread::sleep(Duration::from_millis(2)) }
+        let text: Vec<u16> = words.encode_utf16().chain([0]).collect();
+        let _ = EmptyClipboard();
+        let done = GlobalAlloc(GMEM_MOVEABLE, text.len() * 2).is_ok_and(|g| {
+            std::ptr::copy_nonoverlapping(text.as_ptr(), GlobalLock(g) as *mut u16, text.len());
+            let _ = GlobalUnlock(g);
+            SetClipboardData(13, Some(HANDLE(g.0))).is_ok()
+        });
+        let _ = CloseClipboard();
+        done
+    }
+}
+/// The lights that are on, as the window's own thread knows them.
+static LIT: Mutex<Vec<u16>> = Mutex::new(vec![]);
 /// The game takes about this long to copy.
 const COPY_MS: u64 = 8;
 
@@ -108,6 +127,8 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                 }
             }
             WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MOUSEWHEEL if std::env::var_os("WOKE_CLICKS").is_some() => GOT.lock().unwrap().push(match m { WM_LBUTTONDOWN => "click", WM_RBUTTONDOWN => "right", _ => "wheel" }.into()),
+            // The mouse's Back button alone.
+            WM_XBUTTONDOWN if wp.0 >> 16 & 0xFFFF == 1 => GOT.lock().unwrap().push("back".into()),
             WM_KEYDOWN | WM_SYSKEYDOWN => {
                 let vk = VIRTUAL_KEY(wp.0 as u16);
                 let held = |k: VIRTUAL_KEY| GetKeyState(k.0 as i32) < 0;
@@ -138,10 +159,12 @@ unsafe extern "system" fn game(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
 }
 
 /// The arrows and the block above them, not the number pad's: with Shift held Windows would let go of it for those.
-fn side(k: VIRTUAL_KEY) -> KEYBD_EVENT_FLAGS { if matches!(k, VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN | VK_HOME | VK_END | VK_PRIOR | VK_NEXT | VK_INSERT | VK_DELETE | VK_LWIN | VK_SNAPSHOT) { KEYEVENTF_EXTENDEDKEY } else { Default::default() } }
+fn side(k: VIRTUAL_KEY) -> KEYBD_EVENT_FLAGS { if matches!(k, VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN | VK_HOME | VK_END | VK_PRIOR | VK_NEXT | VK_INSERT | VK_DELETE | VK_LWIN | VK_SNAPSHOT | VK_NUMLOCK) { KEYEVENTF_EXTENDEDKEY } else { Default::default() } }
+/// The number pad's signs go in as the keys of a keyboard, not by what they mean: with Num Lock off Windows makes another key of one.
+fn sign(k: VIRTUAL_KEY) -> KEYBD_EVENT_FLAGS { match k { VK_ADD | VK_SUBTRACT | VK_MULTIPLY | VK_DECIMAL => KEYEVENTF_SCANCODE, VK_DIVIDE => KEYEVENTF_SCANCODE | KEYEVENTF_EXTENDEDKEY, _ => Default::default() } }
 fn press(keys: &[(VIRTUAL_KEY, bool)]) {
     let list: Vec<INPUT> = keys.iter().map(|(k, down)| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT {
-        wVk: *k, wScan: unsafe { MapVirtualKeyW(k.0 as u32, MAPVK_VK_TO_VSC) } as u16, dwFlags: if *down { side(*k) } else { side(*k) | KEYEVENTF_KEYUP }, time: 0, dwExtraInfo: 0,
+        wVk: *k, wScan: unsafe { MapVirtualKeyW(k.0 as u32, MAPVK_VK_TO_VSC) } as u16, dwFlags: side(*k) | sign(*k) | if *down { Default::default() } else { KEYEVENTF_KEYUP }, time: 0, dwExtraInfo: 0,
     } } }).collect();
     unsafe { SendInput(&list, size_of::<INPUT>() as i32) };
 }
@@ -855,6 +878,7 @@ const LEAVE: u32 = WM_APP + 1;
 const ENTER: u32 = WM_APP + 2;
 const OTHER: u32 = WM_APP + 3;
 const BACK_TO_GAME: u32 = WM_APP + 4;
+const LIGHTS: u32 = WM_APP + 5;
 /// Another program's window beside the game's, and the keys it was sent.
 static BESIDE: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
 static BESIDE_GOT: Mutex<Vec<String>> = Mutex::new(vec![]);
@@ -1043,7 +1067,8 @@ fn named(name: &str) -> Option<VIRTUAL_KEY> {
     Some(match name {
         "Tab" => VK_TAB, "Delete" => VK_DELETE, "Insert" => VK_INSERT, "Home" => VK_HOME, "End" => VK_END, "PageUp" => VK_PRIOR, "PageDown" => VK_NEXT,
         "Up" => VK_UP, "Down" => VK_DOWN, "Left" => VK_LEFT, "Right" => VK_RIGHT, "Plus" => VK_OEM_PLUS, "Minus" => VK_OEM_MINUS,
-        "Shift" => VK_SHIFT, "Ctrl" => VK_CONTROL, "Alt" => VK_MENU, "Space" => VK_SPACE, "Escape" => VK_ESCAPE, "Enter" => VK_RETURN, "Back" => VK_BACK, "[" => VIRTUAL_KEY(0xDB), "]" => VIRTUAL_KEY(0xDD),
+        "Shift" => VK_SHIFT, "Ctrl" => VK_CONTROL, "Alt" => VK_MENU, "Space" => VK_SPACE, "Escape" => VK_ESCAPE, "Enter" => VK_RETURN, "Back" => VK_BACK, "CapsLock" => VK_CAPITAL, "NumLock" => VK_NUMLOCK,
+        "NumpadAdd" => VK_ADD, "NumpadSubtract" => VK_SUBTRACT, "NumpadMultiply" => VK_MULTIPLY, "NumpadDivide" => VK_DIVIDE, "NumpadDecimal" => VK_DECIMAL, "[" => VIRTUAL_KEY(0xDB), "]" => VIRTUAL_KEY(0xDD),
         k if k.len() == 1 && k.as_bytes()[0].is_ascii_alphanumeric() => VIRTUAL_KEY(k.as_bytes()[0].to_ascii_uppercase() as u16),
         k => VIRTUAL_KEY(VK_F1.0 - 1 + k.strip_prefix('F')?.parse::<u16>().ok().filter(|n| (1..=12).contains(n))?),
     })
@@ -1091,6 +1116,8 @@ fn of_this_run(folder: &str) -> bool {
 /// the overlay is on the screen.
 /// "snip win" opens Windows' snipping bar by Win + Shift + S and shuts it with Escape, "snip print" by Print
 /// Screen: see `snip`. It answers in JSON; with `no`, nothing was pressed.
+/// "clip" is what is on the clipboard, "clip <words>" puts some there; "held" is the keys that are down, by number;
+/// "light CapsLock" and "light NumLock" are whether that light is on.
 /// "second" starts the app once more, "crash" has it die as of a memory fault.
 fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process::ChildStdin, mut taken: i32) {
     let app = child.0.id();
@@ -1161,6 +1188,11 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
             "over" => told = overlay_shows().to_string(),
             "snip" => told = if matches!(rest, "win" | "print") { snip(rest).to_string() } else { "?".into() },
             "sound" => told = sound(app, Duration::from_millis(n[0] as u64)).map_or("none".into(), |p| ((p * 1000.).round() as i32).to_string()),
+            // What was copied last, as a player would paste it. With words: those are copied now.
+            "clip" => told = if rest.is_empty() { clipboard().replace(['\r', '\n'], " ") } else { copied(rest).to_string() },
+            // The keys Windows says are down.
+            "held" => told = (0x08u16..0xFF).filter(|k| unsafe { GetAsyncKeyState(*k as i32) } < 0).map(|k| format!("{k:#x}")).collect::<Vec<_>>().join(" "),
+            "light" => match named(rest) { Some(k) => { ask_window(LIGHTS); told = LIT.lock().unwrap().contains(&k.0).to_string() } None => told = format!("?? {rest}") },
             "got" => told = std::mem::take(&mut *GOT.lock().unwrap()).join(" "),
             "item" => *ITEM.lock().unwrap() = std::fs::read_to_string(rest).unwrap_or_default(),
             "browser" => {
@@ -1375,6 +1407,10 @@ fn main() {
                         }
                         let _ = SetForegroundWindow(HWND(BESIDE.load(Ordering::SeqCst) as *mut _));
                     }
+                    DONE.fetch_add(1, Ordering::SeqCst);
+                }
+                LIGHTS if m.hwnd.is_invalid() => {
+                    *LIT.lock().unwrap() = [VK_CAPITAL, VK_NUMLOCK].iter().filter(|k| GetKeyState(k.0 as i32) & 1 != 0).map(|k| k.0).collect();
                     DONE.fetch_add(1, Ordering::SeqCst);
                 }
                 BACK_TO_GAME if m.hwnd.is_invalid() => {

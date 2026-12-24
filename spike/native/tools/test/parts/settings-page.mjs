@@ -9,10 +9,10 @@ import { sleep } from '../session.mjs'
 
 export const show = v => JSON.stringify(v)
 export const pct = v => `${Math.round(v * 100)} %`
-/** Items of each game: files of testing/fixtures, or a text of its own where there's none. */
+/** Items of each game: files of testing/fixtures, or a text of its own where there's none. `itself`: one that is searched without a click. */
 export const ITEMS = {
-  1: { ring: 'items/rare-ring.txt', belt: 'items/rare-belt-catalysed.txt', map: 'items/map-rare-t16.txt', money: 'items/currency-divine.txt' },
-  2: { ring: 'poe2/RareRingResLife.txt', belt: 'poe2/RareAmuletInstilled.txt', map: 'poe2/RareWaystoneT15Corrupted.txt', money: 'Item Class: Stackable Currency\r\nRarity: Currency\r\nDivine Orb\r\n--------\r\nStack Size: 3/10\r\n--------\r\nRandomises the numeric values of modifiers on an item\r\n--------\r\nRight click this item then left click a magic, rare or unique item to apply it.\r\nShift click to unstack.\r\n' }
+  1: { itself: 'items/viscera-ghostly-claw.txt', ring: 'items/rare-ring.txt', belt: 'items/rare-belt-catalysed.txt', map: 'items/map-rare-t16.txt', money: 'items/currency-divine.txt' },
+  2: { itself: 'poe2/MagicRelic.txt', ring: 'poe2/RareRingResLife.txt', belt: 'poe2/RareAmuletInstilled.txt', map: 'poe2/RareWaystoneT15Corrupted.txt', money: 'Item Class: Stackable Currency\r\nRarity: Currency\r\nDivine Orb\r\n--------\r\nStack Size: 3/10\r\n--------\r\nRandomises the numeric values of modifiers on an item\r\n--------\r\nRight click this item then left click a magic, rare or unique item to apply it.\r\nShift click to unstack.\r\n' }
 }
 
 // ---- the price check ----
@@ -67,6 +67,11 @@ export async function tickAlways (p, r, word) {
   await p.gone('overlay', 'menu', 1500)
 }
 export const listed = (p, ms = 6000) => p.wait(() => p.place('overlay', 'listing-0'), ms)
+/** Its listings, for one that waits for Search too: a rare does, so that its mods can be picked first. */
+export async function search (p) {
+  if (!p.place('overlay', 'listing-0') && p.place('overlay', 'search')) await p.tap('overlay', 'search')
+  return listed(p)
+}
 
 // ---- the pages ----
 

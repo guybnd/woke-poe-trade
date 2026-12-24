@@ -203,6 +203,13 @@ impl Signin {
         me
     }
 
+    /// Held by a player who doesn't exist, for a test's start with saved answers: no site has this
+    /// login, and it isn't written down.
+    pub fn made_up(self, name: &str) -> Signin {
+        if let Some(login) = Secret::new("made-up") { self.0.hold(&mut lock(&self.0.core), &login, Some(name.into())) }
+        self
+    }
+
     pub fn status(&self) -> Status { lock(&self.0.core).status.clone() }
     pub fn is_signing_in(&self) -> bool { lock(&self.0.core).attempt.is_some() }
 

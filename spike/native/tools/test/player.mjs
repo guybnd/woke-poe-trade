@@ -142,7 +142,14 @@ export class Player {
   second () { return this.act('second') }
   /** Lines of the app since `mark()`. */
   mark () { this.#from = this.session.log.length; return this }
-  said (part) { return this.session.log.slice(this.#from).some(l => l.includes(`app: ${part}`)) }
+  /**
+   * Whether the app logged this since then, anywhere in a line: many begin with who says it (`tools: `).
+   * A single word is the line's beginning, so `ready` isn't found in the middle of another.
+   */
+  said (part) {
+    const word = !/\W/.test(part)
+    return this.session.log.slice(this.#from).some(l => { const i = l.indexOf('app: '), said = l.slice(i + 5); return i >= 0 && (word ? said.startsWith(part) : said.includes(part)) })
+  }
   async shot (name) {
     const file = `${this.ctx.name}-${name}`.replace(/[^\w-]/g, '_')
     // It begins at the corner of the stand-in's window: what is measured in it needs that at the screen's.

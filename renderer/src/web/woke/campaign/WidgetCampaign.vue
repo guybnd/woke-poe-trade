@@ -147,7 +147,7 @@ import { fillDefaults } from '../shared/fill-defaults'
 import { followGameLog } from '../shared/game-log'
 import type { LogLine } from '../shared/game-log'
 import {
-  RUN_TIMER_TYPE, adjustedStore, formatDelta, headlineDelta, isApprox, leaveOutOf, runElapsed, runRules, timerStore
+  RUN_TIMER_TYPE, adjustedStore, formatDelta, headlineDelta, isApprox, isTiming, leaveOutOf, runElapsed, runRules, timerStore
 } from './run-timer'
 import { requestGoto } from '../tab-bar/goto'
 import type { RunTimerWidget } from './run-timer'
@@ -451,7 +451,7 @@ function placeRunTimer () {
 const timerWidget = computed(() => {
   const cfg = AppConfig()
   if (!isWidgetTypeOn(cfg, RUN_TIMER_TYPE)) return undefined
-  return cfg.widgets.find(w => w.wmType === RUN_TIMER_TYPE && w.wmWants === 'show') as RunTimerWidget | undefined
+  return cfg.widgets.find(isTiming) as RunTimerWidget | undefined
 })
 // This game's runs (PoE 2 keeps its own), with town or AFK time left out
 // when the Splits tab says so.
