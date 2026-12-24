@@ -12,11 +12,14 @@ pub const SIZE: f64 = 32.;
 /// Letter height on screen for a label size of 18 to 45.
 pub fn text_px(size: f64, scale: f32) -> f32 { (11. + (size as f32 - 18.) * 0.28) * scale }
 
+/// The same whatever "Text size" says: the game draws these, not the app.
+pub fn as_in_game(size: f32) -> f32 { size / gpui::text_scale() }
+
 pub fn label(text: impl Into<SharedString>, look: &Patch, scale: f32, hidden: bool) -> Div {
     let edge = look.border.as_ref().and_then(|b| b.as_ref());
     div().min_w_0().max_w_full().px(px(7.)).py(px(1.)).border_1().border_color(edge.map_or(NONE, css))
         .bg(look.background.as_ref().map_or(ca(0, 240. / 255.), css)).text_color(look.text.as_ref().map_or(NORMAL, css))
-        .label(px(text_px(look.font_size.unwrap_or(SIZE), scale))).line_height(relative(1.35)).truncate()
+        .label(px(as_in_game(text_px(look.font_size.unwrap_or(SIZE), scale)))).line_height(relative(1.35)).truncate()
         .when(hidden, |d| d.opacity(0.45).line_through()).child(text.into())
 }
 /// The beam, the map icon and the sound a look has, to stand beside its label.

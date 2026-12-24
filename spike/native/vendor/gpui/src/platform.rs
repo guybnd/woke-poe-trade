@@ -2259,6 +2259,7 @@ pub struct PlatformInputHandler {
     cx: AsyncWindowContext,
     handler: Box<dyn InputHandler>,
     focus_id: Option<crate::FocusId>,
+    zoom: f32,
 }
 
 #[expect(missing_docs)]
@@ -2275,7 +2276,14 @@ impl PlatformInputHandler {
             cx,
             handler,
             focus_id: None,
+            zoom: 1.,
         }
+    }
+
+    /// How much bigger the field is drawn, see [`crate::zoomed`].
+    pub(crate) fn with_zoom(mut self, zoom: f32) -> Self {
+        self.zoom = zoom;
+        self
     }
 
     pub(crate) fn with_focus(mut self, focus_id: crate::FocusId) -> Self {
@@ -2373,6 +2381,7 @@ impl PlatformInputHandler {
             .update(|window, cx| self.handler.bounds_for_range(range_utf16, window, cx))
             .ok()
             .flatten()
+            .map(|bounds| crate::zoom::zoom_bounds(bounds, self.zoom))
     }
 
     pub fn selection_bounds_for_range(&mut self, range_utf16: Range<usize>) -> Vec<Bounds<Pixels>> {
@@ -2438,7 +2447,9 @@ impl PlatformInputHandler {
         let marked_range = self.handler.marked_text_range(window, cx);
         let selection = self.handler.selected_text_range(true, window, cx)?;
         Self::compute_ime_candidate_bounds(marked_range, &selection, |range| {
-            self.handler.bounds_for_range(range, window, cx)
+            self.handler
+                .bounds_for_range(range, window, cx)
+                .map(|bounds| crate::zoom::zoom_bounds(bounds, self.zoom))
         })
     }
 
@@ -2453,7 +2464,10 @@ impl PlatformInputHandler {
     #[allow(unused)]
     pub fn character_index_for_point(&mut self, point: Point<Pixels>) -> Option<usize> {
         self.cx
-            .update(|window, cx| self.handler.character_index_for_point(point, window, cx))
+            .update(|window, cx| {
+                self.handler
+                    .character_index_for_point(point / self.zoom, window, cx)
+            })
             .ok()
             .flatten()
     }
@@ -2474,6 +2488,7 @@ impl PlatformInputHandler {
             .update(|window, cx| self.handler.element_bounds(window, cx))
             .ok()
             .flatten()
+            .map(|bounds| crate::zoom::zoom_bounds(bounds, self.zoom))
     }
 
     /// See [`InputHandler::text_length_utf16`].
