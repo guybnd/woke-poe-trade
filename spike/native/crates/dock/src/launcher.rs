@@ -3,7 +3,6 @@ use super::*;
 use woke_ui::look::tall;
 use play::facts::{Facts, News};
 use play::tools::whatsnew;
-use woke_net::prices::units::PriceUnit;
 
 /// More prices than this and it's no longer a glance.
 const PRICES: usize = 5;
@@ -42,7 +41,8 @@ impl Dock {
         // Enter opens; it never shuts one that's open.
         match first.tab.clone().filter(|t| t.open) {
             Some(t) if t.kind != OLD_SEARCH => { self.close_popup(cx); cx.emit(DockEvent::Open { id: t.id, kind: t.kind }) }
-            _ => self.activate(&first, cx),
+            // The hands are on the keys already: its own key isn't said.
+            _ => { self.quiet = true; self.activate(&first, cx); self.quiet = false }
         }
     }
 
@@ -63,7 +63,7 @@ impl Dock {
         if self.priced.is_empty() { return None }
         let (poe2, rates) = {
             let s = self.settings.borrow();
-            let pick = match s.value["woke"]["priceUnit"][if s.poe2() { "poe2" } else { "poe1" }].as_str() { Some("chaos") => PriceUnit::Chaos, Some("div") => PriceUnit::Divine, _ => PriceUnit::Exalt };
+            let pick = price_unit(&s);
             (s.poe2(), self.book.as_ref().map_or(Rates { pick, ..Default::default() }, |b| b.rates(pick)))
         };
         let rows: Vec<AnyElement> = self.priced.iter().enumerate().map(|(i, g)| {
@@ -111,6 +111,11 @@ impl Dock {
         self.lit_news = news.map(|n| n.note.as_str());
         if let Some(n) = news { self.change(cx, |s| whatsnew::mark_seen(s, &n.id)) }
         cx.notify();
+    }
+
+    /// The mouse left the list: its foot goes empty, and a tool pointed at again says its next news.
+    fn point_away(&mut self, cx: &mut Context<Self>) {
+        if self.lit.is_some() { (self.lit, self.lit_news) = (None, None); cx.notify() }
     }
 
     fn activate(&mut self, e: &Entry, cx: &mut Context<Self>) {
@@ -180,8 +185,8 @@ impl Dock {
             div()
         } else if no_tools {
             let q = self.find.read(cx).text().trim().to_string();
-            div().flex().flex_col().items_center().gap(px(8.)).py(px(24.)).text_color(DIM).child(format!("Nothing matches \"{q}\""))
-                .child(woke_ui::widgets::button("clear").child("Clear search").on_click(cx.listener(|this, _, w, cx| {
+            div().flex().flex_col().items_center().gap(px(8.)).py(px(24.)).text_color(DIM).child(icon('\u{f002}', px(18.)).text_color(FAINT)).child(format!("Nothing matches \"{q}\""))
+                .child(plate(self.set(), "clear", "Clear search").on_click(cx.listener(|this, _, w, cx| {
                     this.find.update(cx, |f, cx| f.set("", cx));
                     let focus = this.find.focus_handle(cx);
                     w.focus(&focus, cx);
@@ -202,6 +207,6 @@ impl Dock {
             div().flex().flex_none().items_baseline().gap(px(8.)).min_h(tall(38.)).mt(px(8.)).px(px(8.)).pt(px(8.)).border_t_1().border_color(LINE)
                 .when_some(said, |d, (name, about)| d.child(div().flex_none().label(XL).text_color(ACCENT).child(name)).child(div().min_w_0().truncate().body(LG).text_color(DIM).child(about)))
         };
-        div().flex().flex_col().child(find).children(self.price_rows(cx)).child(div().flex().items_start().gap(px(14.)).children(columns)).child(foot).into_any_element()
+        div().flex().flex_col().child(find).children(self.price_rows(cx)).child(div().id("columns").flex().items_start().gap(px(14.)).on_hover(cx.listener(|this, on: &bool, _, cx| if !*on { this.point_away(cx) })).children(columns)).child(foot).into_any_element()
     }
 }

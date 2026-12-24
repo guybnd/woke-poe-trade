@@ -6,6 +6,7 @@ use super::super::{Id, PlayEvent, Tool, World};
 use gpui::{AnyElement, prelude::*};
 use serde_json::Value;
 use woke_ui::theme::*;
+use crate::FAINT;
 
 #[derive(Default)]
 pub struct Toolkit { /** Key and text, the hotkeys' first. */ lines: Vec<(String, String)>, seen: Vec<String>, wake: u32 }
