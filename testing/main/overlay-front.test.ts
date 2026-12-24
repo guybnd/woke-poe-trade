@@ -331,10 +331,10 @@ describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (titl
     expect(on()).toBe(false)
   })
 
-  // A price check follows the mouse, and gives the game the front back when it
-  // leaves the check. By then the player can be in another program.
-  it.each([true, false])('the mouse leaving a refused price check changes nothing in another program (Windows refuses again: %s)', async (again) => {
-    const { overlay, game, window } = await start(title)
+  // An open price check follows the mouse, and gives the game the front back
+  // when the mouse leaves it.
+  const openCheck = async (refused: boolean) => {
+    const app = await start(title)
     const { Shortcuts } = await import('../../main/src/shortcuts/Shortcuts')
     const { uIOhook } = await import('../../main/native/uiohook')
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -342,28 +342,57 @@ describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (titl
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const server = { onEventAnyClient (name: string, cb: (e: any) => void) { fromPage[name] = cb }, sendEventTo () {} } as any
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const shortcuts = await Shortcuts.create({ write () {} } as any, overlay, game, {} as any, server)
+    const shortcuts = await Shortcuts.create({ write () {} } as any, app.overlay, app.game, {} as any, server)
     shortcuts.updateActions([{ shortcut: 'Shift + Space', action: { type: 'toggle-overlay' }, keepModKeys: true }], false, false, true)
-    desk.refuses = true
-    overlay.assertOverlayActive()
+    desk.refuses = refused
+    app.overlay.assertOverlayActive()
     fromPage['OVERLAY->MAIN::track-area']({ holdKey: 'Ctrl', closeThreshold: 40, dpr: 1, from: { x: 100, y: 100 }, area: { x: 50, y: 50, width: 200, height: 200 } })
+    const settle = async () => { await vi.advanceTimersByTimeAsync(0) }
+    await settle()
+    expect(desk.front).toBe(refused ? 'game' : 'overlay')
+    return {
+      ...app,
+      settle,
+      hotkeysOn: () => hotkeys.has('Shift+Space'),
+      mouseLeaves: async () => {
+        uIOhook.emit('mousemove', { x: 900, y: 900, ctrlKey: false, altKey: false } as never)
+        await settle()
+      }
+    }
+  }
+
+  it.each([true, false])('the mouse leaving a refused price check changes nothing in another program (Windows refuses again: %s)', async (again) => {
+    const { overlay, game, window, settle, hotkeysOn, mouseLeaves } = await openCheck(true)
     desk.bring('other')
-    await vi.advanceTimersByTimeAsync(0)
-    expect(hotkeys.has('Shift+Space')).toBe(false)
+    await settle()
+    expect(hotkeysOn()).toBe(false)
 
     desk.refuses = again
-    uIOhook.emit('mousemove', { x: 900, y: 900, ctrlKey: false, altKey: false } as never)
-    await vi.advanceTimersByTimeAsync(0)
+    await mouseLeaves()
     expect.soft(desk.front).toBe('other')
-    expect.soft(hotkeys.has('Shift+Space')).toBe(false)
+    expect.soft(hotkeysOn()).toBe(false)
     expect.soft(game.isActive).toBe(false)
     expect.soft(window.visible).toBe(false)
 
     // And the game still works when the player is back in it.
     desk.bring('game')
-    await vi.advanceTimersByTimeAsync(0)
-    expect.soft(hotkeys.has('Shift+Space')).toBe(true)
+    await settle()
+    expect.soft(hotkeysOn()).toBe(true)
+    expect.soft(window.visible).toBe(true)
+    expect.soft(window.clickThrough).toBe(true)
     expect.soft(overlay.isInteractable).toBe(false)
+  })
+
+  it.each([true, false])('the mouse leaving a price check gives the game its hotkeys back at once (Windows refused the overlay: %s)', async (refused) => {
+    const { overlay, game, window, hotkeysOn, mouseLeaves } = await openCheck(refused)
+    desk.refuses = false
+    await mouseLeaves()
+    expect(desk.front).toBe('game')
+    expect(hotkeysOn()).toBe(true)
+    expect(game.isActive).toBe(true)
+    expect(overlay.isInteractable).toBe(false)
+    expect(window.visible).toBe(true)
+    expect(window.clickThrough).toBe(true)
   })
 
   it('a dock card that was refused the front never pulls the game over another program', async () => {
