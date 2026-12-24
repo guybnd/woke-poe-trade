@@ -4,7 +4,6 @@ import { computed, onUnmounted, shallowRef, ref, toRaw, watch } from 'vue'
 import type { BaseRow } from './weights'
 import type { CurrencyItem } from './loot-item'
 import { divReset, slotFollows } from './currency-migrate'
-import { splitGiftEdits } from './league-classes'
 import { shownLevel, startCapped, withStart } from './loot-strictness'
 import { isPoe2Loot } from './loot-game'
 import { leagueStartMode, pricesSettled } from './league-start'
@@ -124,11 +123,6 @@ export function useLootFilter (cfg: () => LootFilterWidget) {
   // defaults, once (currency-migrate.ts divReset).
   watch(() => cfg().presets.currency.divV, () => {
     if (isPoe2Loot() && cfg().presets.currency.divV !== 2) divReset(cfg().presets.currency)
-  }, { immediate: true })
-  // PoE 1: a Wombgift's one row became a row per item level.
-  watch(() => cfg().presets.currency.items, items => {
-    const split = isPoe2Loot() ? null : splitGiftEdits(items)
-    if (split) cfg().presets.currency.items = split
   }, { immediate: true })
   watch([doc, loading, () => cfg().presets.currency.slotV], () => {
     if (doc.value && !loading.value && cfg().presets.currency.slotV !== 1) slotFollows(cfg().presets.currency, doc.value.strictness ?? null)

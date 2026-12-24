@@ -19,7 +19,9 @@ import { FLASK_PAGE, FLASK_ROWS } from './flask-classes'
 import { LINEAGE_CAT, LINEAGE_FLOOR, gemBand, gemCategoryOf } from './gem-classes'
 import type { GemBand, GemLine } from './gem-classes'
 import { CLUSTER_ROWS, JEWEL_ROWS, JEWEL_ROWS2, JEWEL_TYPE, clusterEnchantRows, clusterFloor } from './jewel-classes'
-import { CHRONICLE, LEAGUE_PRICED, LEAGUE_ROWS, WOMBGIFTS, WOMBGIFT_BANDS, corpseGuess, wombgiftGuess, wombgiftRow } from './league-classes'
+import { CHRONICLE, LEAGUE_PRICED, LEAGUE_ROWS, WOMBGIFTS, WOMBGIFT_BANDS, corpseGuess, wombgiftGuess } from './league-classes'
+import { wombgiftRow } from './wombgift-rows'
+import { ASSUMED_LEVEL, wombgiftLevel } from '../shared/price-row'
 import { isPoe2Loot } from './loot-game'
 import { SHARD_OF, pushTo, withEdits } from './loot-item'
 import type { CurrencyItem } from './loot-item'
@@ -575,14 +577,15 @@ function nameRows ({ doc, lookup, lists, seen, add }: Rows, cls: string, cat: st
 }
 
 // PoE 1's Wombgifts: poe.ninja prices each by item level and the low ones are
-// the dear ones, so a row per level. A level it doesn't list counts as a map drop.
-const GIFT_PAGE = groupOf('wombgifts')
-const GIFT_PAGES = new Map(WOMBGIFT_BANDS.map(b => [b.level, { ...GIFT_PAGE, level: b.level }]))
+// the dear ones, so a row per level. A level it doesn't list counts as a map
+// drop; with that one missing too, a guess (never another level's price).
+const GIFT_PAGES = new Map(WOMBGIFT_BANDS.map(b => [b.level, { ...groupOf('wombgifts'), level: b.level }]))
 function giftRows ({ lookup, lists, add }: Rows) {
   const names = lists?.lists.filter(r => r[1] === 'Wombgifts').map(r => r[0]) ?? []
+  const mapDrop = GIFT_PAGES.get(wombgiftLevel(WOMBGIFTS[0], ASSUMED_LEVEL)!)!
   for (const name of names.length ? names : WOMBGIFTS) {
     for (const b of WOMBGIFT_BANDS) {
-      const p = lookup?.(GIFT_PAGES.get(b.level)!, name) ?? lookup?.(GIFT_PAGE, name) ?? null
+      const p = lookup?.(GIFT_PAGES.get(b.level)!, name) ?? lookup?.(mapDrop, name) ?? null
       add({
         name: wombgiftRow(name, b.text),
         cls: 'Wombgifts',

@@ -135,7 +135,7 @@ function priceFinder (items: PriceItem[], rule: VariantRule = 'market', links = 
     for (const t of types) {
       const lines = byName.get(`${t}\u0000${name}`)
       if (!lines) continue
-      if (level) return lines.find(i => i.variant === level)
+      if (level) return lines.find(i => i.variant === level) ?? lines.find(i => !i.variant)
       const plain = all ? undefined : lines.find(i => !i.variant)
       if (plain) return plain
       const drop = rule !== 'safety' && !all ? lines.find(isMapDropRow) : undefined
