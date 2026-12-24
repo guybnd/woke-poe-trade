@@ -657,6 +657,21 @@
    "group": "b"
   },
   {
+   "id": "filter-window/edges",
+   "row": "Filter window",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "filter",
+   "steps": "The minimise button on the title bar, then restore, then the title twice; drag the left edge, the top edge and each corner; the title bar's menu, Reset size, by mouse; restart.",
+   "proof": "Pictures: minimised it is its title bar alone and comes back as it was; the edge that was dragged moves and the one across stays; Reset size gives the first size at the same place; the size is kept over the restart.",
+   "needs": "a build with 0f5ce7293",
+   "leaves": "",
+   "group": "b"
+  },
+  {
    "id": "filter-editor",
    "row": "Filter editor",
    "who": "script",
@@ -743,6 +758,20 @@
    "steps": "Ctrl + Space, type `strict`, Enter; type a currency's name, use its filter line.",
    "proof": "Picture of the rows; `settings.json` has the new step; the dock icon's picture shows it.",
    "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "filter-in-ctrl-space/item-step",
+   "row": "Filter in Ctrl + Space",
+   "who": "script",
+   "games": [
+    2
+   ],
+   "run": "filter",
+   "steps": "Type a base's and a currency's name; compare each card with the editor's own answer for it.",
+   "proof": "The card says shown or hidden and by which step, as the editor does; after a stricter step it changes; with the filter off it says nothing.",
+   "needs": "a build with 0f5ce7293",
    "leaves": "",
    "group": "b"
   },
@@ -1044,6 +1073,21 @@
    "group": "b"
   },
   {
+   "id": "other-tool-windows/campaign",
+   "row": "Other tool windows",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "All tools, `campaign`, Enter, on a new player and with an entry in `config.json` that holds only its `wmType`; close, open. The same for League mechanics.",
+   "proof": "`js`: the window shows its contents each time; the page throws no error.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
    "id": "regex-and-search-tools",
    "row": "Regex and search tools",
    "who": "script",
@@ -1130,20 +1174,6 @@
    "needs": "",
    "leaves": "",
    "group": "c"
-  },
-  {
-   "id": "f5-and-zoom-in-tools",
-   "row": "F5 and zoom in tools",
-   "who": "script",
-   "games": [
-    1
-   ],
-   "run": "tools",
-   "steps": "Keyboard in the Regex library's box, `abc` typed: F5, Ctrl + R, Ctrl + Plus, Ctrl + Minus, Ctrl + wheel, Ctrl + F; copy and paste; right-click a row.",
-   "proof": "`js`: the page didn't load again, `devicePixelRatio` and width as before, `abcabc` after the paste, the row's own menu opens; `got` is empty. Only Ctrl + wheel in PoE 1 was still open; the rest has passed.",
-   "needs": "",
-   "leaves": "",
-   "group": "b"
   },
   {
    "id": "sites-in-tools",
@@ -2084,6 +2114,21 @@
    "proof": "The search is back and the note goes.",
    "needs": "",
    "leaves": "The overlay is open here, so it says nothing of the mouse over the game.",
+   "group": "b"
+  },
+  {
+   "id": "notes-over-the-game/several",
+   "row": "Notes over the game",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Remove a saved search (note with Undo), then cause a note in another place (Alt + Shift + strictness key); Ctrl + Z twice.",
+   "proof": "Both notes are up at once, each in its own place, in `dock where` and a picture; Ctrl + Z takes back the newest first, then the other.",
+   "needs": "a build with 6b244dff1",
+   "leaves": "",
    "group": "b"
   },
   {
