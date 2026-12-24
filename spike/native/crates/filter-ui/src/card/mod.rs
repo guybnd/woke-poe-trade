@@ -363,7 +363,7 @@ impl ItemCard {
         let drawn = match &s.look { Some(l) => div().min_w_0().child(label(text, l, 0.6, !s.visible)), None => div().flex().min_w_0().items_center().gap(px(6.)).child(label(text, &found.look, 1.15, !s.visible)).child(extras(&found.look, &self.p.filter)) };
         div().flex().flex_col().gap(px(4.)).px(px(10.)).py(px(8.)).bg(PANEL_2).border_1().border_color(LINE_STRONG).rounded(px(2.))
             .child(div().flex().items_center().gap(px(8.)).child(div().flex_none().label(LG).text_color(if s.maybe { WARN } else if up { UP } else { DOWN }).child(s.verdict.clone()).children(places::word(|| format!("card says: {}", s.verdict)))).child(drawn))
-            .child(div().num(XS).text_color(DIM).child(s.why.clone()))
+            .child(div().num(XS).text_color(DIM).child(s.why.clone()).children(places::word(|| format!("card why: {}", s.why))))
             // Rules above that may catch it first, when the copy doesn't say (Vaal...).
             .when(!found.maybe.is_empty(), |d| d.child(div().placed("maybe").num(XS).text_color(WARN).child(found.maybe_label()).tooltip(tip(found.maybe_tip()))))
             .child(div().num(XS).child(s.price.clone()))

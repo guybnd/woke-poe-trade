@@ -905,6 +905,14 @@ fn take(chord: &str, n: i32) -> Result<(), String> {
     let last = last.ok_or_else(|| format!("no key {chord}"))?;
     unsafe { RegisterHotKey(None, n, with, last.0 as u32) }.map_err(|e| e.message())
 }
+/// Whether a folder lies beside or in the app's own of this start, where it really is: the run's data folder has them all.
+fn of_this_run(folder: &str) -> bool {
+    let run = || std::fs::canonicalize(std::env::var_os("WOKE_NATIVE_KEPT")?).ok()?.parent().map(|p| p.to_path_buf());
+    let at = std::path::Path::new(folder);
+    // One that is there already may be a link.
+    let real = if at.exists() { std::fs::canonicalize(at).ok() } else { at.parent().and_then(|p| std::fs::canonicalize(p).ok()) };
+    at.is_absolute() && !folder.contains("..") && run().zip(real).is_some_and(|(run, real)| real != run && real.starts_with(&run))
+}
 
 /// "key Shift+Space", "type map", "click 10 20", "move 10 20", "wheel -120", "drag 1 2 3 4",
 /// "shot name", "front", "got", "memory", "item <file>", "quit". "leave" shuts the game's
@@ -913,7 +921,8 @@ fn take(chord: &str, n: i32) -> Result<(), String> {
 /// has that hotkey, "give" lets go of them all. "end" has the app quit as its menu does and says whether it
 /// did. A key by a name it doesn't know: "?? <name>", and nothing is pressed.
 /// "browser 9333 <folder>" is Edge without a window, asked by that port, all it keeps in that folder, and
-/// only this PC to reach; "browser" alone ends it. "none" where Edge isn't. It ends with this program too.
+/// only this PC to reach; "browser" alone ends it. "none" where Edge isn't, "refused" for a folder that isn't
+/// this run's: a player's own profile is never opened. It ends with this program too.
 /// "scene [1920x1080 900,500] <png>"
 /// shows a picture as the game, or that part of a black one, and says how big the game is now;
 /// "watch 700 Alt+Q" presses keys and says, as `reads` does, the ms until what they bring stands
@@ -985,10 +994,12 @@ fn drive(shots: &str, child: &mut Kill, start: &[String], mut tell: std::process
             "browser" => {
                 web = None;
                 if let Some((port, folder)) = rest.split_once(' ') {
+                    if !of_this_run(folder) { println!("NOTE {folder} isn't in this run's folder: no browser is started"); told = "refused".into() } else {
                     let edge = ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"].iter().filter_map(std::env::var_os).map(|d| std::path::Path::new(&d).join("Microsoft/Edge/Application/msedge.exe")).find(|f| f.exists());
                     web = edge.and_then(|e| Command::new(e).args(["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--window-size=1600,1000", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"])
                         .arg(format!("--remote-debugging-port={port}")).arg(format!("--user-data-dir={folder}")).arg("about:blank").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok()).map(Kill);
                     told = if web.is_some() { "up" } else { "none" }.into();
+                    }
                 }
             }
             "scene" => told = scene(rest).map_or_else(|why| format!("none: {why}"), |(w, h)| format!("{w} {h}")),
