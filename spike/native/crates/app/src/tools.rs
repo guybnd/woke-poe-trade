@@ -1,6 +1,6 @@
 //! The tools that aren't native yet: one browser window over the game with
 //! today's own windows in it. Its page stays loaded, unseen, with none open.
-use crate::game_actions::{self, Hand};
+use crate::game_actions::{self, Give, Hand, Page, Waiting, give};
 use crate::host::{Host, NATIVE};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};
@@ -86,7 +86,7 @@ pub struct Tools {
     /// To open or shut once the page's own settings are in.
     todo: Vec<(i64, bool)>,
     /// Items and keys from the game for a page that isn't there yet.
-    hands: Vec<String>,
+    hands: Waiting,
     seen: bool,
     rect: Rect,
     host: Arc<Host>,
@@ -113,7 +113,7 @@ impl Tools {
         }).detach();
         let hands = tell.clone();
         game_actions::on_hand(move |h| { let _ = hands.unbounded_send((0, Heard::Hand(h))); });
-        Tools { settings, window: None, todo: vec![], hands: vec![], seen: false, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: None, ends: vec![] }
+        Tools { settings, window: None, todo: vec![], hands: Waiting::default(), seen: false, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: None, ends: vec![] }
     }
 
     /// Opens or shuts a tool's window.
@@ -290,7 +290,7 @@ impl Tools {
         }
     }
     pub fn shut(&mut self) {
-        (self.window, self.todo, self.hands, self.resting, self.trying) = (None, vec![], vec![], false, None);
+        (self.window, self.todo, self.hands, self.resting, self.trying) = (None, vec![], Waiting::default(), false, None);
         self.host.rest();
     }
 
@@ -323,25 +323,32 @@ impl Tools {
         self.settings.borrow().widgets().iter().any(|w| w["wmWants"] == "show" && !w["wmType"].as_str().is_some_and(|k| NATIVE.contains(&k)))
     }
 
+    /// Back from its rest, on screen if the overlay is open.
+    fn wake(&mut self) {
+        self.resting = false;
+        let tried = self.trying.take().is_some();
+        self.pass();
+        let Some(w) = &self.window else { return };
+        if tried { w.browser.unseen(false, true) }
+        if self.seen {
+            w.browser.say(focus(true));
+            w.browser.show(true);
+            w.browser.focus();
+        } else { w.browser.show(false) }
+    }
     /// An item or a tool's key: the page opens what it's for by itself.
     fn hand(&mut self, h: Hand, cx: &mut Context<Self>) {
-        if !self.window.as_ref().is_some_and(|w| w.ready) {
-            if h.wake {
-                self.hands.push(h.words);
-                if self.window.is_none() { self.start(cx) }
+        let page = match &self.window { None => Page::None, Some(w) if !w.ready => Page::Starting, _ if self.resting => Page::Resting, _ => Page::Up };
+        let give = give(h.wake, page);
+        match give {
+            Give::Drop => return,
+            Give::Keep | Give::KeepAndStart => {
+                self.hands.keep(h.words, Instant::now());
+                if give == Give::KeepAndStart { self.start(cx) }
+                return
             }
-            return
-        }
-        if h.wake && std::mem::take(&mut self.resting) {
-            let tried = self.trying.take().is_some();
-            self.pass();
-            let Some(w) = &self.window else { return };
-            if tried { w.browser.unseen(false, true) }
-            if self.seen {
-                w.browser.say(focus(true));
-                w.browser.show(true);
-                w.browser.focus();
-            } else { w.browser.show(false) }
+            Give::WakeAndSay => self.wake(),
+            Give::Say => {}
         }
         if let Some(w) = &self.window { w.browser.say(h.words) }
     }
@@ -363,14 +370,14 @@ impl Tools {
             }
             Heard::Web(_) | Heard::Hand(_) => {}
             Heard::Said(Said::Ready) => if !std::mem::replace(&mut w.ready, true) {
-                if !self.any_open() && self.todo.is_empty() && self.hands.is_empty() { return if matches!(self.keep, Keep::Loaded | Keep::Asleep) { self.try_out(cx) } else { self.rest(cx) } }
+                if !self.any_open() && self.todo.is_empty() && !self.hands.any(Instant::now()) { return if matches!(self.keep, Keep::Loaded | Keep::Asleep) { self.try_out(cx) } else { self.rest(cx) } }
                 let Some(w) = self.window.as_mut() else { return };
                 w.browser.say(focus(self.seen));
                 if self.seen {
                     w.browser.show(true);
                     w.browser.focus();
                 }
-                for words in std::mem::take(&mut self.hands) { w.browser.say(words) }
+                for words in self.hands.take(Instant::now()) { w.browser.say(words) }
                 if !self.todo.is_empty() || *self.settings.borrow().value.as_object().unwrap() != *w.page.as_object().unwrap() { self.ask() }
             },
             Heard::Said(Said::Save { value, text, temporary, quiet }) => {

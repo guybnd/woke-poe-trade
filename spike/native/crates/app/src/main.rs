@@ -23,6 +23,7 @@ mod platform;
 mod sight;
 mod sign_in;
 mod tools;
+mod touch;
 mod tray;
 mod verdict;
 mod web;
