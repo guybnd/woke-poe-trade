@@ -1,6 +1,6 @@
 <template>
   <div :class="$style.widget">
-    <div :class="$style.itemName">{{ itemName }}</div>
+    <div :class="$style.itemName" data-no-item-tip="the window's own heading: the item under the mouse">{{ itemName }}</div>
     <div :class="$style.actionBtns">
       <button class="btn flex-1" @click="openWiki">wiki</button>
       <button class="btn flex-1" @click="openPoedb">poedb</button>

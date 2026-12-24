@@ -91,6 +91,7 @@ pub struct Host {
     /// What works with no window open.
     pub features: Arc<Features>,
     pub chats: Arc<crate::features::Chats>,
+    log: Arc<LogFor>,
     mouths: Arc<Mouths>,
     tell: UnboundedSender<Word>,
     playing: Mutex<Playing>,
@@ -133,7 +134,10 @@ struct Builds(Pob);
 impl Part for Builds {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> { self.0.answer(op, args) }
 }
-struct Log(Arc<Background>, UnboundedSender<Word>, Arc<Features>);
+/// Who the game's log is followed for.
+#[derive(Default)]
+struct LogFor { page: AtomicBool, features: AtomicBool }
+struct Log(Arc<Background>, UnboundedSender<Word>, Arc<LogFor>);
 impl Part for Log {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
         let said = self.0.answer(op, args);
@@ -145,8 +149,8 @@ impl Part for Log {
     fn event(&self, name: &str, payload: &Value) -> bool {
         if name == "CLIENT->MAIN::update-host-config" {
             // The page may need no log any more, but features do.
-            let log = payload["clientLog"].as_str();
-            if self.2.any() { self.0.follow_log(log) } else { self.0.config(payload) }
+            self.2.page.store(payload["wokeGameLog"] != false, Relaxed);
+            if self.2.features.load(Relaxed) { self.0.follow_log(payload["clientLog"].as_str()) } else { self.0.config(payload) }
         }
         false
     }
@@ -269,7 +273,7 @@ impl Host {
         let read = setup.clone();
         let switches = move || { read.wait_for_prefs(); let p = read.prefs(); (p.auto_update, p.update_while_playing) };
         updates::start((prefs.auto_update, prefs.update_while_playing), switches, move |name, payload| open.say(&woke_pages::event(name, payload)), tell.clone());
-        let host = Arc::new(Host { setup, features, chats, mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), had: Mutex::default(), setup_has: Mutex::default(), window: Mutex::default(), offline, heard: woke_pages::Heard::new(), ui });
+        let host = Arc::new(Host { setup, features, chats, log: Arc::default(), mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), had: Mutex::default(), setup_has: Mutex::default(), window: Mutex::default(), offline, heard: woke_pages::Heard::new(), ui });
         let _ = own.set(Arc::downgrade(&host));
         host
     }
@@ -389,10 +393,14 @@ impl Host {
             // A right-click on a rune is answered where the rune is drawn.
             if payload["topic"] != "runeshape-scan" || payload["data"]["type"] != "right-click" { mouths.say(&woke_pages::event(name, payload)) }
         }), web, self.marks.clone());
-        *now = Playing { poe2, client, desk: None, sight: Some(sight) };
+        let was = std::mem::replace(&mut *now, Playing { poe2, client, desk: None, sight: Some(sight) });
         // A tab connects anew, to this game's calls.
         let mouths = self.mouths.clone();
-        std::thread::spawn(move || mouths.tabs.renew());
+        std::thread::spawn(move || {
+            mouths.tabs.renew();
+            // It waits for threads of its own.
+            drop(was);
+        });
         None
     }
     /// The trade client of the page that stayed when this game closed.
@@ -404,15 +412,23 @@ impl Host {
     /// which is the other game's when the player changed games.
     pub fn rest(&self, desk: &Desk) {
         *lock(&self.mouths.tools) = None;
-        if !self.features.any() { desk.background.stop_log() }
+        self.log.page.store(false, Relaxed);
+        if !self.log.features.load(Relaxed) { desk.background.stop_log() }
     }
     /// The features need the game's log, page or no page. Not on the window's
     /// thread: it may make the game's calls. Again after every change of the
     /// settings or the game: following the same one goes on.
     pub fn follow_log(&self) {
-        if !self.features.any() { return }
-        self.desk().background.follow_log(self.setup.settings()["clientLog"].as_str());
+        if self.features.any() {
+            self.log.features.store(true, Relaxed);
+            self.desk().background.follow_log(self.setup.settings()["clientLog"].as_str());
+        } else if self.log.features.swap(false, Relaxed) && !self.log.page.load(Relaxed) {
+            let desk = lock(&self.playing).desk.clone();
+            if let Some(d) = desk { d.background.stop_log() }
+        }
     }
+    /// Nothing for `follow_log` to do: nobody but a page wants it, now or before.
+    pub fn log_is_the_pages(&self) -> bool { !self.features.any() && !self.log.features.load(Relaxed) }
 
     /// What reads the game's screen.
     pub fn sight(&self) -> Option<Arc<Sight>> { lock(&self.playing).sight.clone() }
@@ -425,6 +441,11 @@ impl Host {
     /// changed games since it wanted that. Of the game not played now there are
     /// only its files.
     pub fn ask_in(&self, game: Option<woke_settings::Game>, op: &str, args: &Value) -> Result<String, String> {
+        // Kept documents are the same in both games.
+        if let Some(said) = woke_pages::doc_answer(&paths::kept(), op, args) {
+            if op == "doc-put" && said.is_ok() { self.tell_pages("MAIN->CLIENT::woke-event", changed(&args["collection"], &args["key"])) }
+            return said.map(|v| v.to_string())
+        }
         let poe2 = game.map(|g| g == woke_settings::Game::Poe2);
         let desk = {
             let mut now = lock(&self.playing);
@@ -434,9 +455,7 @@ impl Host {
             let game = if poe2 == Some(true) { woke_background::Game::Poe2 } else { woke_background::Game::Poe1 };
             return woke_background::files_of(&paths::kept(), game, op, args).unwrap_or_else(|| Err(format!("{op}: the other game is played now")));
         };
-        let said = desk.pages.answer(op, args);
-        if op == "doc-put" && said.is_ok() { self.tell_pages("MAIN->CLIENT::woke-event", changed(&args["collection"], &args["key"])) }
-        said
+        desk.pages.answer(op, args)
     }
     pub fn tell_pages(&self, name: &str, payload: Value) { self.mouths.say(&woke_pages::event(name, payload)) }
 
@@ -462,7 +481,7 @@ impl Host {
         if let Some(c) = &client { c.watch(Arc::new(Counted(background.clone()))) }
         // Links to builds lead to other sites, and never with the login.
         let web = client.as_ref().and_then(|_| woke_net::saved::plain().ok());
-        let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(updates::Updates), Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone(), self.tell.clone(), self.features.clone()))];
+        let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(updates::Updates), Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone(), self.tell.clone(), self.log.clone()))];
         if let Some(s) = sight { parts.push(s) }
         let mouths = self.mouths.clone();
         let load: Arc<Mutex<Option<Load>>> = Arc::default();

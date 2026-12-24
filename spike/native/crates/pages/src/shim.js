@@ -140,7 +140,7 @@
 
   const css = new CSSStyleSheet()
   const hidden = ['#overlay-window > div:first-child', '.w-backdrop', '[data-woke-launch-toast]', '#overlay-window > .bg-blue-600',
-    ...(native.includes('menu') ? ['[data-dock-row]'] : []), ...native.map(k => `[data-wm-type="${k}"]`)]
+    ...native.map(k => `[data-wm-type="${k}"]`)]
   css.replaceSync(`${hidden.join(', ')} { display: none !important } webview { display: flex }`)
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, css]
 
@@ -339,8 +339,10 @@
     return `the page took ${ms(performance.now())}, ${files.length} files${files.length ? ` until ${ms(Math.max(...files.map(f => f.responseEnd)))}` : ''}`
   }
 
-  // Room for a window's shadow.
+  // Room for a window's shadow. It takes the mouse as well, so there is hardly any under a
+  // note, which stands on the app's icons.
   const PAD = 40
+  const NOTE_PAD = 4
   function spots () {
     const out = []
     const take = (el, deep) => {
@@ -351,7 +353,7 @@
       const none = r.width < 1 || r.height < 1
       const all = r.width >= innerWidth * 0.98 && r.height >= innerHeight * 0.98
       // A layer over everything that takes clicks (behind an open menu) counts whole.
-      if (!none && !(all && (style.pointerEvents === 'none' || el.id || deep < 2))) out.push([r.left - PAD, r.top - PAD, r.width + PAD * 2, r.height + PAD * 2])
+      if (!none && !(all && (style.pointerEvents === 'none' || el.id || deep < 2))) out.push([r.left - PAD, r.top - PAD, r.width + PAD * 2, r.height + PAD + (el.getAttribute('role') === 'status' ? NOTE_PAD : PAD)])
       else if (deep < 6) for (const c of el.children) take(c, deep + 1)
     }
     const overlay = document.getElementById('overlay-window')
@@ -433,7 +435,9 @@
     if (!document.hidden) soon()
   })
   document.addEventListener('scroll', () => { if (sites.size) soon() }, true)
-  window.addEventListener('pointerdown', () => { held = true; tell() }, true)
+  // Only a real press: one the page makes up for a click in a card the app draws (dock/NativeDock.vue)
+  // has no end, and the window would lie over the whole screen and take every click from then on.
+  window.addEventListener('pointerdown', e => { if (e.isTrusted) { held = true; tell() } }, true)
   for (const end of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(end, () => { held = false; soon() }, true)
   for (const end of ['transitionend', 'animationend']) document.addEventListener(end, soon, true)
 })()

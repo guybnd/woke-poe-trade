@@ -81,7 +81,7 @@
    "proof": "Log `league: <the picked one>` at the pick and at the second start; `<kept>/poe1|poe2/leagues.json` names it; the picture shows it.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -383,7 +383,7 @@
    "proof": "Picture: your listed price in the panel.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -431,7 +431,7 @@
    "proof": "Picture: a check of that unique with no copied item; no `not priced:` line in the log.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -447,7 +447,7 @@
    "proof": "Log `tools: … opens the browser window, shown`; `js`: the Craft tool holds the item's base name.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -509,7 +509,7 @@
    "proof": "Picture: the filter's step and its reason.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -731,7 +731,7 @@
    "proof": "Pictures after each; `<kept>/loot/poe1|poe2/settings.json` and `history.json` hold what is on screen; in PoE 2 a right own rule isn't struck through.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -747,7 +747,7 @@
    "proof": "One picture a key; `got` stays empty.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -763,7 +763,7 @@
    "proof": "`settings.json` goes back and forward again; with the note up it is the note's Undo that happens.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -779,7 +779,7 @@
    "proof": "`settings.json` stays the same all three times; the boxes undo their own typing (`js` for the tool); the game got its Ctrl + Z (`got`).",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -889,7 +889,7 @@
    "proof": "Pictures; the code read again gives the same `settings.json`.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -1207,7 +1207,7 @@
    "proof": "The change is there; `config.json` is whole JSON both times; no reset to a first start's settings.",
    "needs": "",
    "leaves": "",
-   "proven": false,
+   "proven": true,
    "group": "b"
   },
   {
@@ -2734,7 +2734,7 @@
    "proof": "Pictures; `<kept>/loot/…/settings.json` has the level; Rebuild says what it did; the icon is there at once.",
    "needs": "",
    "leaves": "",
-   "proven": true,
+   "proven": false,
    "group": "b"
   },
   {

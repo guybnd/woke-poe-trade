@@ -135,6 +135,8 @@ export interface RunTimerWidget extends Widget {
   charNamePoe2?: string
   // Show the splits panel under the strip.
   expanded: boolean
+  // The native app: its strip comes back where the campaign icon isn't.
+  stripWaits?: boolean
   // Run to race against; null = personal best.
   compareTo: number | null
   // Time bosses and key zones inside each act.

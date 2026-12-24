@@ -1851,9 +1851,29 @@ fn should_use_ime_cursor_position(ctx: HIMC, cursor_pos: usize) -> bool {
     at_cursor_is_input || before_cursor_is_input
 }
 
+thread_local!(static AS_HELD_NOW: Cell<bool> = const { Cell::new(false) });
+
+/// While `f` runs, Shift and its like are taken from the keyboard itself. (Ours: see `vendor/idle.patch`.)
+///
+/// For a mouse message handed on by another window: Windows brings this thread's own record of
+/// the keys up to date only along with real input for it. Writing that record instead
+/// (`SetKeyboardState`) is no way out: a key let go while another program had the keyboard then
+/// stays down in it, and its next press counts as one held.
+pub fn with_keys_as_held<R>(f: impl FnOnce() -> R) -> R {
+    struct Back(bool);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            AS_HELD_NOW.set(self.0);
+        }
+    }
+    let _back = Back(AS_HELD_NOW.replace(true));
+    f()
+}
+
 #[inline]
 fn is_virtual_key_pressed(vkey: VIRTUAL_KEY) -> bool {
-    unsafe { GetKeyState(vkey.0 as i32) < 0 }
+    let key = vkey.0 as i32;
+    unsafe { if AS_HELD_NOW.get() { GetAsyncKeyState(key) < 0 } else { GetKeyState(key) < 0 } }
 }
 
 #[inline]
