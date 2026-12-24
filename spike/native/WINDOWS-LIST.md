@@ -5,14 +5,14 @@ Made by `tools/windows_list.py` from `tools/windows_parts.py`; `windows-list.jso
 | Group | Rows |
 |---|---|
 | a: needs no Windows test | 4 |
-| b: can be scripted | 58 |
+| b: can be scripted | 57 |
 | c: needs a person at the laptop | 7 |
 | d: needs the real game or Guy's sign-in | 12 |
-| proven, still run | 60 |
+| proven, still run | 61 |
 
 **a** (4): First-day prices, PoE 2 filter names, Not needed in native, What's new at each release.
 
-**b** (58): Price check window, League choice, Price check settings, Price check switches, Kept tooltips, Tooltips by name, Small price check bits, Your listed price, Uniques by name, Craft button, Filter step on uniques, Map and item strips, Save search, Filter editor, Filter editor keys, Alt + F card, Filter in Ctrl + Space, Small filter bits, Reload filter, Filter warnings, Taking over your settings, First setup, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Stacked decks, Tool data, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Hovered item keys, Trade keys, Chat lines, Tool hotkeys, Dock cards, Mouse Back, Notes over the game, Build on the tree, Undo after Exclude, Save from poe.re.
+**b** (57): Price check window, League choice, Price check settings, Price check switches, Kept tooltips, Tooltips by name, Small price check bits, Your listed price, Uniques by name, Craft button, Filter step on uniques, Map and item strips, Save search, Filter editor, Filter editor keys, Alt + F card, Filter in Ctrl + Space, Small filter bits, Reload filter, Filter warnings, Taking over your settings, Settings file, Look settings, Picking a new hotkey, Game choice, Own window title, App log, Performance page, Other tool windows, Regex and search tools, PoE 1 tool windows, Stacked decks, Tool data, Market, Shared trade limit, App notices, Ready note, Fullscreen warning, Second start, Installer, Updates, Previous version, Crash reports, Reminders, Screenshots, Ctrl + W, Tips and tours, Hovered item keys, Trade keys, Chat lines, Tool hotkeys, Dock cards, Mouse Back, Notes over the game, Build on the tree, Undo after Exclude, Save from poe.re.
 
 **c** (7): Path of Building files, Price alerts in Windows, Work with no tool open, Game as admin, Tray icon, Start with Windows, Taskbar icon.
 
@@ -147,7 +147,7 @@ Set `WOKE_TEST_HOME` (a made-up user's folder, made before the start) and `WOKE_
 | `taking-over-your-settings/settings-on-both-sides` | Taking over your settings | b | both | script | Both made-up folders have settings: a saved search, a zone note and a pinned build of its own in each, another font size in each, and a file `web/login` beside native's. Start; open the overlay; Old settings, then Dismiss; start again. | The note says what was added and what stayed; `config.json` has the entries of both and native's font size; its text from before is in `before-import-*/apt-data`; `web/login` and every hash of the old folder are unchanged; no note and no change at the second start. |  | a build with 95f0f447d; a build with the joined settings |
 | `taking-over-your-settings/your-loot-filter` | Taking over your settings | b | both | script | Native was used and has a loot filter of each game: this game's as an earlier build gave it to a new player, the other game's changed by hand. Today's app has another filter in both. Start, then start again. | This game's filter in `loot/<game>/settings.json` is today's and the other game's is the one from before; what was there is in `before-import-*/loot`; the log says both; the game's own filter folder is unchanged, and so is every hash of the old folder; the second start changes nothing. |  | a build with 95f0f447d; a build that compares the loot filters |
 | `old-settings-files` | Old settings files | proven | both | script | Same start with `testing`'s version 17 settings file. | It says to start today's app first; nothing is written; hashes unchanged. |  | a build with 95f0f447d |
-| `first-setup` | First setup | b | both | script | Start with nothing to take over in the made-up home: setup opens by itself. Go through every page by the debug port. | The window shows (picture), Next and Done work, `woke-app.json` has `wizardShown`, and the overlay starts by itself after. |  | a build with 95f0f447d |
+| `first-setup` | First setup | proven | both | script | Start with nothing to take over in the made-up home: setup opens by itself. Go through every page by the debug port. | The window shows (picture), Next and Done work, `woke-app.json` has `wizardShown`, and the overlay starts by itself after. |  | a build with 95f0f447d |
 
 ## Run `reads`
 
