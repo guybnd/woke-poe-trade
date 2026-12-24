@@ -148,7 +148,10 @@ static void check_and_handle_window(HWND hwnd, struct ow_target_window* target_i
     if (target_info->hwnd != hwnd) {
       if (target_info->is_focused) {
         target_info->is_focused = false;
-        struct ow_event e = { .type = OW_BLUR };
+        struct ow_event e = {
+          .type = OW_BLUR,
+          .data.blur.to_overlay = (hwnd != NULL && hwnd == overlay_info.hwnd)
+        };
         ow_emit_event(&e);
       }
 
@@ -350,6 +353,10 @@ void ow_activate_overlay() {
 
 void ow_focus_target() {
   SetForegroundWindow(target_info.hwnd);
+}
+
+bool ow_overlay_in_front() {
+  return overlay_info.hwnd != NULL && GetForegroundWindow() == overlay_info.hwnd;
 }
 
 void ow_screenshot(uint8_t* out, uint32_t width, uint32_t height) {

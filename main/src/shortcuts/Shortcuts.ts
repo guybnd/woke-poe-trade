@@ -55,7 +55,8 @@ export class Shortcuts {
       return
     }
     if (this.overlay.isInteractable) {
-      if (!this.overlay.isFocused) {
+      // The overlay can be open with the game still in front: Windows refused it.
+      if (!this.overlay.isFocused && !this.poeWindow.hasFocus) {
         dropped()
         return
       }

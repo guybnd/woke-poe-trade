@@ -153,7 +153,7 @@ export class OverlayWindow {
 
   get isGameActive () { return this.poeWindow.isActive }
 
-  get isFocused () { return this.window?.isFocused() ?? true }
+  get isFocused () { return this.window ? OverlayController.overlayHasFocus : true }
 
   // The mouse is over a dock icon or card: the window takes clicks while the
   // game keeps focus, so keys still reach the game.
@@ -209,7 +209,7 @@ export class OverlayWindow {
   // in the meantime, the game mustn't jump back in front of it.
   releaseCard = (why = 'mouse left the dock card') => {
     if (!this.isCardActive) return
-    if (!this.window || this.window.isFocused() || OverlayController.targetHasFocus) {
+    if (this.isFocused || OverlayController.targetHasFocus) {
       this.assertGameActive(why)
     } else {
       this.isCardActive = false
@@ -280,7 +280,7 @@ export class OverlayWindow {
     const snipHold = new SnipHold(
       () => { if (!window.isDestroyed()) hide() },
       // A closed window has nothing left to hide.
-      () => window.isDestroyed() || this.poeWindow.hasFocus || window.isFocused(),
+      () => window.isDestroyed() || this.poeWindow.hasFocus || this.isFocused,
       (m) => this.logger.write(m),
       startForegroundWatch
     )

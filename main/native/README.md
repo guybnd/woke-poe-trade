@@ -12,8 +12,8 @@ fixed without anyone else's package.
 In each:
 
 - `index.ts` (and `uiohook/keys.ts`): ours. Everything in the app imports these.
-- `source/`: the C source, `binding.gyp` and licence, byte for byte as published on npm. `uiohook/source/libuiohook.patch` is what uiohook-napi changed in libuiohook (already applied to the files beside it); libuiohook's licence texts and authors come from its own repository.
-- `prebuilds/<system>/`: the binaries, byte for byte as published on npm. `win32-x64` is what ships. `linux-x64` is only for CI's real-Electron smoke test. The packages' Mac and ARM binaries were left out: we build for neither.
+- `source/`: the C source, `binding.gyp` and licence, as published on npm apart from the changes listed at the end of this file. `uiohook/source/libuiohook.patch` is what uiohook-napi changed in libuiohook (already applied to the files beside it); libuiohook's licence texts and authors come from its own repository.
+- `prebuilds/<system>/`: the binaries, byte for byte as published on npm, except the Windows overlay window one, which GitHub built from our source with `rebuild.mjs` (run 51524919669). `win32-x64` is what ships. `linux-x64` is only for CI's real-Electron smoke test. The packages' Mac and ARM binaries were left out: we build for neither.
 
 `SHA256SUMS` lists every file under `source/` and `prebuilds/`; `testing/main/native-files.test.ts` checks it. `addon.ts` picks and loads the right binary.
 
@@ -34,12 +34,13 @@ A build never gives the same bytes twice (the linker writes the time in), so a r
 
 ## How the C side behaves
 
-Things to know before touching the code above it. None of this was changed. Read from the Windows source.
+Things to know before touching the code above it. Read from the Windows source.
 
 Overlay window (`overlay-window/source/src/lib/windows.c`):
 
 - The game is found by its **exact** window title, and only once it is in front. Later title changes are only watched on the window in front.
-- **Any** other window coming to the front is a blur, whatever it is, and `index.ts` then hides the overlay. The Snipping Tool counts: `src/windowing/snip-hold.ts` holds that hide back.
+- **Any** other window coming to the front is a blur, whatever it is, and `index.ts` then hides the overlay, unless it is the overlay itself. The Snipping Tool counts: `src/windowing/snip-hold.ts` holds that hide back.
+- Windows may refuse to bring the overlay to the front (after Ctrl+D's item copy the last key press went to the game). Electron's `isFocused()` is then still true, since it only looks at our own program. Ask `overlayInFront()` instead. A blur's `toOverlay` is what the hook saw when it happened, and can be out of date when JavaScript gets it.
 - Windows' foreground event can be missed or false, so a timer also looks every 83 ms. A focus change can therefore arrive that much late.
 - A closed game gives blur, then detach. There is no detach while it's only minimised; its size becomes 0.
 - Attach says `hasAccess: false` when the game runs as administrator and the app doesn't (`src/woke/run-as-admin.ts`). `isFullscreen` is always undefined on Windows.
@@ -58,4 +59,4 @@ Input hook (`uiohook/source`):
 
 ## Our changes to the C source
 
-None yet.
+- 2026-12-24, overlay window, Windows only: a blur says whether the overlay itself came to the front (`toOverlay`), and `overlayInFront()` asks Windows for the window in front. The Linux binary is still the published one and has neither.

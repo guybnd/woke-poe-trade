@@ -138,6 +138,7 @@ async function run (game, deskExe) {
     const g = await ask('picture', 'game')
     return (o && near(o.rect, g)) || { overlay: o?.rect ?? 'hidden', game: g }
   }
+  const gone = async () => { const o = await overlay(); return !o || { still: o } }
   const HOTKEYS = ['Shift+Space', 'CommandOrControl+D']
   const hotkeys = async (on) => { const r = await door('registered', { keys: HOTKEYS }); return r.every(x => x === on) || r }
   const inFront = async (who) => { const w = await ask('inFront'); return w === who || w }
@@ -215,7 +216,7 @@ async function run (game, deskExe) {
     if ((await ask('inFront')) !== 'game') { await ask('press', 'Escape'); await until(() => inFront('game')) }
 
     await ask('open', 'other', 'Some other program', ...at(400, 200, 600, 400))
-    await expect('another program in front hides the overlay', async () => !(await overlay()))
+    await expect('another program in front hides the overlay', gone)
     await expect('and lets go of the hotkeys', () => hotkeys(false))
     await until(() => inFront('other'))
     await ask('got', 'other')
@@ -226,14 +227,39 @@ async function run (game, deskExe) {
     await expect('and so are the hotkeys', () => hotkeys(true))
 
     await ask('min', 'game')
-    await expect('minimising the game hides the overlay', async () => !(await overlay()))
+    await expect('minimising the game hides the overlay', gone)
     await expect('and lets go of the hotkeys', () => hotkeys(false))
     await ask('restore', 'game')
     await expect('restoring it brings the overlay back on it', onGame)
     await expect('and the hotkeys', () => hotkeys(true))
 
+    // The last key went to the game, so Windows refuses the overlay the front,
+    // and Electron calls it focused all the same.
+    await ask('press', 'Ctrl+C')
+    await door('askFront')
+    await wait(200)
+    if (await ask('inFront') === 'game') {
+      check((await door('state')).focused, 'Windows refuses the overlay the front, Electron says it has it')
+      await ask('front', 'other')
+      await expect('another program still hides the overlay', gone)
+      await ask('front', 'game')
+      await expect('and the game brings it back', onGame)
+      await ask('min', 'game')
+      await expect('and minimising the game still hides it', gone)
+      await ask('restore', 'game')
+      await expect('and restoring it brings it back', onGame)
+      await ask('press', 'Shift+Space')
+      await expect('and Shift + Space still opens it', () => inFront('app'))
+      await expect('and it takes clicks again', async () => (await overlay())?.clickThrough === false)
+      await ask('press', 'Escape')
+      await expect('and Escape still closes it', () => inFront('game'))
+    } else {
+      check(false, 'Windows refuses the overlay the front', 'it gave it, so what follows a refusal was not checked')
+      await ask('front', 'game')
+    }
+
     await ask('close', 'game')
-    await expect('closing the game hides the overlay', async () => !(await overlay()))
+    await expect('closing the game hides the overlay', gone)
     await expect('and lets go of the hotkeys', () => hotkeys(false))
     await ask('open', 'game', title, ...at(120, 90, 1100, 720))
     await expect('a game started again gets the overlay too', onGame, 8000)
