@@ -15,6 +15,8 @@ use std::thread::ThreadId;
 use std::time::Duration;
 use woke_background::{Background, PcClock, Signed};
 use woke_core::Game;
+use woke_feature::log::Opened;
+use woke_feature::{Features, topics};
 use woke_net::Client;
 use woke_setup::held::Held;
 use woke_pages::log::Goes;
@@ -69,6 +71,8 @@ pub enum Word {
     TabLink,
     /// Something of Map mods' was set in the price check: its settings before, and now.
     MapMods(Box<(woke_price::maps::settings::MapMods, woke_price::maps::settings::MapMods)>),
+    /// A feature wants that tool's window opened, there.
+    Open(String, Value),
     Log(String),
 }
 
@@ -84,6 +88,9 @@ impl Mouths {
 
 pub struct Host {
     pub setup: Arc<Setup>,
+    /// What works with no window open.
+    pub features: Arc<Features>,
+    pub chats: Arc<crate::features::Chats>,
     mouths: Arc<Mouths>,
     tell: UnboundedSender<Word>,
     playing: Mutex<Playing>,
@@ -126,7 +133,7 @@ struct Builds(Pob);
 impl Part for Builds {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> { self.0.answer(op, args) }
 }
-struct Log(Arc<Background>, UnboundedSender<Word>);
+struct Log(Arc<Background>, UnboundedSender<Word>, Arc<Features>);
 impl Part for Log {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
         let said = self.0.answer(op, args);
@@ -136,7 +143,11 @@ impl Part for Log {
     fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> { self.0.answer_text(op, args) }
     fn flush(&self, within: Duration) -> bool { self.0.flush(within) }
     fn event(&self, name: &str, payload: &Value) -> bool {
-        if name == "CLIENT->MAIN::update-host-config" { self.0.config(payload) }
+        if name == "CLIENT->MAIN::update-host-config" {
+            // The page may need no log any more, but features do.
+            let log = payload["clientLog"].as_str();
+            if self.2.any() { self.0.follow_log(log) } else { self.0.config(payload) }
+        }
         false
     }
 }
@@ -168,7 +179,7 @@ impl woke_net::client::Watch for Counted {
 }
 
 /// Messages for every open page.
-struct Events { mouths: Arc<Mouths>, tell: UnboundedSender<Word>, host: Arc<OnceLock<Weak<Host>>> }
+struct Events { mouths: Arc<Mouths>, tell: UnboundedSender<Word>, host: Arc<OnceLock<Weak<Host>>>, features: Arc<Features>, /** Whose log it is, for a game's own. */ poe2: bool }
 impl woke_setup::Events for Events {
     fn send(&self, name: &str, payload: Value) {
         // Nobody holds anything back: no wait for an answer that can't come.
@@ -193,10 +204,13 @@ impl woke_background::Events for Events {
             if !zones.is_empty() { let _ = self.tell.unbounded_send(Word::Zones(zones)); }
         }
         if name == "MAIN->CLIENT::game-log-opened" { let _ = self.tell.unbounded_send(Word::LogOpened); }
+        if name == "MAIN->CLIENT::woke-event" && let Some(topic) = payload["topic"].as_str() { self.features.told(topic, &payload["data"]) }
         if payload["topic"] == "character-sync" { let _ = self.tell.unbounded_send(Word::Character(payload["data"].clone())); }
         self.mouths.say(&woke_pages::event(name, payload))
     }
     fn log(&self, line: &str) { let _ = self.tell.unbounded_send(Word::Log(line.into())); }
+    fn log_opened(&self, path: &str, id: u64, at: u64) { self.features.log_opened(Opened { path: path.into(), poe2: self.poe2, id, at }) }
+    fn log_lines(&self, path: &str, lines: &[String], to: u64) { self.features.log_lines(path, lines, |l| woke_background::line_time(l.as_bytes()), to) }
 }
 
 /// What only the app can do for the settings and the setup window.
@@ -226,7 +240,8 @@ impl Host {
     pub fn new(tell: UnboundedSender<Word>, bring_over: bool, offline: bool) -> Arc<Host> {
         let own: Arc<OnceLock<Weak<Host>>> = Arc::default();
         let mouths: Arc<Mouths> = Arc::default();
-        let events = Arc::new(Events { mouths: mouths.clone(), tell: tell.clone(), host: own.clone() });
+        let (features, chats) = crate::features::new(own.clone(), tell.clone());
+        let events = Arc::new(Events { mouths: mouths.clone(), tell: tell.clone(), host: own.clone(), features: features.clone(), poe2: false });
         let setup = Setup::new(&paths::kept(), Arc::new(Ours { host: own.clone(), tell: tell.clone() }), events);
         let ui = std::thread::current().id();
         let to = tell.clone();
@@ -254,7 +269,7 @@ impl Host {
         let read = setup.clone();
         let switches = move || { read.wait_for_prefs(); let p = read.prefs(); (p.auto_update, p.update_while_playing) };
         updates::start((prefs.auto_update, prefs.update_while_playing), switches, move |name, payload| open.say(&woke_pages::event(name, payload)), tell.clone());
-        let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), had: Mutex::default(), setup_has: Mutex::default(), window: Mutex::default(), offline, heard: woke_pages::Heard::new(), ui });
+        let host = Arc::new(Host { setup, features, chats, mouths, tell, playing: Mutex::new(Playing { poe2, ..Default::default() }), marks: Arc::default(), had: Mutex::default(), setup_has: Mutex::default(), window: Mutex::default(), offline, heard: woke_pages::Heard::new(), ui });
         let _ = own.set(Arc::downgrade(&host));
         host
     }
@@ -277,6 +292,13 @@ impl Host {
         *had = if *now == *mine { now } else { Arc::new(mine.clone()) };
         drop(had);
         // The setup window and the tabs hold copies of their own.
+        self.tell_setup();
+        self.mouths.tabs.changed(&self.setup);
+    }
+    /// From any other thread: only what differs from `had` is changed. The overlay
+    /// and its page hear of it as `Word::Settings`.
+    pub fn save_from_elsewhere(&self, had: &Arc<Value>, mine: &Value) {
+        self.setup.save_since(had, mine);
         self.tell_setup();
         self.mouths.tabs.changed(&self.setup);
     }
@@ -382,7 +404,14 @@ impl Host {
     /// which is the other game's when the player changed games.
     pub fn rest(&self, desk: &Desk) {
         *lock(&self.mouths.tools) = None;
-        desk.background.stop_log();
+        if !self.features.any() { desk.background.stop_log() }
+    }
+    /// The features need the game's log, page or no page. Not on the window's
+    /// thread: it may make the game's calls. Again after every change of the
+    /// settings or the game: following the same one goes on.
+    pub fn follow_log(&self) {
+        if !self.features.any() { return }
+        self.desk().background.follow_log(self.setup.settings()["clientLog"].as_str());
     }
 
     /// What reads the game's screen.
@@ -392,8 +421,27 @@ impl Host {
         Some(self.desk().pages.answer(op, args))
     }
 
-    fn desk(&self) -> Arc<Desk> {
-        let mut now = lock(&self.playing);
+    /// The same for a feature, about the files of `game`: the player may have
+    /// changed games since it wanted that. Of the game not played now there are
+    /// only its files.
+    pub fn ask_in(&self, game: Option<woke_settings::Game>, op: &str, args: &Value) -> Result<String, String> {
+        let poe2 = game.map(|g| g == woke_settings::Game::Poe2);
+        let desk = {
+            let mut now = lock(&self.playing);
+            if poe2.is_none_or(|p| p == now.poe2) { Some(self.desk_of(&mut now)) } else { None }
+        };
+        let Some(desk) = desk else {
+            let game = if poe2 == Some(true) { woke_background::Game::Poe2 } else { woke_background::Game::Poe1 };
+            return woke_background::files_of(&paths::kept(), game, op, args).unwrap_or_else(|| Err(format!("{op}: the other game is played now")));
+        };
+        let said = desk.pages.answer(op, args);
+        if op == "doc-put" && said.is_ok() { self.tell_pages("MAIN->CLIENT::woke-event", changed(&args["collection"], &args["key"])) }
+        said
+    }
+    pub fn tell_pages(&self, name: &str, payload: Value) { self.mouths.say(&woke_pages::event(name, payload)) }
+
+    fn desk(&self) -> Arc<Desk> { self.desk_of(&mut lock(&self.playing)) }
+    fn desk_of(&self, now: &mut Playing) -> Arc<Desk> {
         if let Some(d) = &now.desk { return d.clone() }
         now.connect(self.offline);
         let made = Arc::new(self.make_desk(now.poe2, now.client.clone(), now.sight.clone()));
@@ -401,7 +449,7 @@ impl Host {
         made
     }
     fn make_desk(&self, poe2: bool, client: Option<Client>, sight: Option<Arc<Sight>>) -> Desk {
-        let events: Arc<dyn woke_background::Events> = Arc::new(Events { mouths: self.mouths.clone(), tell: self.tell.clone(), host: Arc::default() });
+        let events: Arc<dyn woke_background::Events> = Arc::new(Events { mouths: self.mouths.clone(), tell: self.tell.clone(), host: Arc::default(), features: self.features.clone(), poe2 });
         let background = Background::new(paths::kept(), if poe2 { woke_background::Game::Poe2 } else { woke_background::Game::Poe1 }, events);
         // Stash, sales and your character, on the app's one login.
         let login = client.as_ref().and_then(|_| crate::web::login().ok());
@@ -414,7 +462,7 @@ impl Host {
         if let Some(c) = &client { c.watch(Arc::new(Counted(background.clone()))) }
         // Links to builds lead to other sites, and never with the login.
         let web = client.as_ref().and_then(|_| woke_net::saved::plain().ok());
-        let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(updates::Updates), Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone(), self.tell.clone()))];
+        let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(updates::Updates), Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone(), self.tell.clone(), self.features.clone()))];
         if let Some(s) = sight { parts.push(s) }
         let mouths = self.mouths.clone();
         let load: Arc<Mutex<Option<Load>>> = Arc::default();
@@ -448,7 +496,9 @@ impl Host {
     pub fn serves(&self, load: impl Fn() -> Option<String> + Send + Sync + 'static) { *lock(&self.desk().load) = Some(Arc::new(load)) }
     /// A native window wrote a file the pages keep too.
     pub fn doc_changed(&self, collection: &Value, key: &Value) {
-        self.mouths.say(&woke_pages::event("MAIN->CLIENT::woke-event", json!({ "topic": "doc-changed", "data": { "collection": collection, "key": key } })));
+        let said = changed(collection, key);
+        self.features.told(topics::DOC, &said["data"]);
+        self.tell_pages("MAIN->CLIENT::woke-event", said);
     }
     /// What the loot filter does with the items a page asked about.
     pub fn filter_takes(&self, all: Value) { self.mouths.say(&woke_pages::event("MAIN->CLIENT::woke-event", json!({ "topic": "loot-filter-takes", "data": all }))) }
@@ -521,14 +571,20 @@ impl Host {
         Own { desk: Arc::new(desk), script: format!("{looks}\n{}", pages.script(key, &NATIVE, &woke_ui::look::KEYS)) }
     }
 
-    /// Before the app ends: what the pages hold is asked for and written. 2.5 s at most.
+    /// Before the app ends: what the features and the pages hold is written. 3 s at most.
     pub fn before_quit(&self) {
         updates::end();
         let desk = lock(&self.playing).desk.clone();
-        if let Some(d) = desk { d.pages.flush(Duration::from_millis(500)); }
+        // Side by side: a page that hangs costs the features none of their time.
+        std::thread::scope(|s| {
+            if let Some(d) = &desk { s.spawn(|| d.pages.flush(Duration::from_millis(500))); }
+            if !self.features.stop(Duration::from_secs(1)) { crate::faults::note("something was still being written as the app ended") }
+        });
         self.setup.before_quit();
     }
 }
+
+fn changed(collection: &Value, key: &Value) -> Value { json!({ "topic": topics::DOC, "data": { "collection": collection, "key": key } }) }
 
 /// The first start: everything today's app saved on this PC is copied over, or
 /// once more when you asked for it. Its own folder is only read. Before

@@ -9,6 +9,7 @@ mod site;
 mod time;
 
 pub use json::parse;
+pub use log::{line_time, read_between};
 pub use game::{Game, game_of_path, path_for_game};
 pub use site::{Clock, Login, LoginNow, PcClock, SignIn, Signed, Stopped, Tool, TradeKind};
 
@@ -33,6 +34,13 @@ pub trait Events: Send + Sync {
 
     /// A line for the app's own log: "warn [stash-reader] ...".
     fn log(&self, _line: &str) {}
+
+    /// The game's log opened, or opened again: it's followed from `at` on, the
+    /// start of a line. Before any line from it. `id`: the file's own number.
+    fn log_opened(&self, _path: &str, _id: u64, _at: u64) {}
+
+    /// Lines just written to it, up to `to`.
+    fn log_lines(&self, _path: &str, _lines: &[String], _to: u64) {}
 }
 
 impl<F: Fn(&str, Value) + Send + Sync> Events for F {
@@ -77,6 +85,12 @@ pub(crate) fn spread_parts<T: Sync, R: Send>(list: &[T], least: usize, each: imp
 
 /// Old price snapshots go a minute in, out of the way of the app's start.
 const TRIM_AFTER: Duration = Duration::from_secs(60);
+
+/// What a game's windows save, also while the other game is played: sessions,
+/// trades, deaths, prices. None: not one of these.
+pub fn files_of(kept: &Path, game: Game, op: &str, args: &Value) -> Option<Result<String, String>> {
+    files::Files::shared(kept, game).answer(op, args, &files::show_in_folder).map(|r| r.map(Out::text))
+}
 
 /// Starts nothing by itself: no thread, no look at a file and no timer until
 /// `start`, or `config` or `follow_log` asks for the log. Dropping it stops
@@ -127,7 +141,7 @@ impl Background {
             game,
             kept: kept.clone(),
             log: Arc::new(log::Follower::new(game, events.clone())),
-            files: Arc::new(files::Files::new(&kept, game)),
+            files: files::Files::shared(&kept, game),
             events,
             site: None,
             busy: Mutex::new(0),
