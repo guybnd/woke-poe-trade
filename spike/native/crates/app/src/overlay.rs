@@ -37,7 +37,7 @@ use woke_filter_ui::{CardEvent, Disk, Editor, EditorEvent, Filter, ItemCard};
 use woke_net::art::Pictures;
 use woke_net::http::{Transport, WinHttp};
 use woke_net::prices::clusters::Clusters;
-use woke_net::prices::store::Prices;
+use woke_net::prices::store::{Last, Prices};
 use woke_net::{Client, ClientOptions};
 use woke_net::prices::history::History;
 use woke_net::prices::lookup::is_unid_variable_unique;
@@ -183,6 +183,8 @@ struct Open { shown: Shown, fade: Option<Duration>, _events: Vec<Subscription> }
 pub struct Overlay {
     pub(crate) books: Option<Arc<Books>>,
     market: Option<(Market, Sources)>,
+    /// Each game's last prices, for when it starts again soon.
+    prices: [Option<Last>; 2],
     league: String,
     /// The instant card's range, as last left.
     span: Span,
@@ -263,7 +265,7 @@ impl Overlay {
                 self.load(if title.contains('2') { Game::Poe2 } else { Game::Poe1 }, window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { self.found = false; self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, _| t.shut()); self.close(cx); self.last = None; self.books = None; self.newer = None; self.market = None; self.forget_filter() }
+            Event::GameGone => { self.found = false; self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, _| t.shut()); self.close(cx); self.last = None; self.books = None; self.newer = None; self.drop_market(); self.forget_filter() }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
                 if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
@@ -472,6 +474,7 @@ impl Overlay {
         }
     }
     fn save_settings(&self) {
+        self.keep_prices();
         if !self.trial { self.host.save(&self.settings.borrow().value) }
     }
     /// The dock shows whenever the overlay has the keyboard, but not over a price check.
@@ -523,9 +526,24 @@ impl Overlay {
         }).detach();
     }
 
+    /// Prices stay fresh with no window open, while a tool that follows them is on.
+    fn keep_prices(&self) {
+        let Some((market, _)) = &self.market else { return };
+        let s = self.settings.borrow();
+        // Today's widgets that ask for prices while they are hidden.
+        let tools: &[&str] = if self.game == Game::Poe2 { &["woke-market-tracker", "woke-loot-filter", "woke-trade"] } else { &["woke-market-tracker", "woke-lab-gems", "woke-scarab-flip"] };
+        market.prices.keep(tools.iter().any(|t| s.widget_on(t)));
+    }
+    fn drop_market(&mut self) {
+        let Some((market, _)) = self.market.take() else { return };
+        // Windows and running work may hold it a while longer.
+        market.prices.stop();
+        if let Some(last) = market.prices.last() { let game = usize::from(last.poe2); self.prices[game] = Some(last) }
+    }
+
     /// The league list, then prices in the league a new player starts in.
     fn connect(&mut self, poe2: bool, cx: &mut Context<Self>) {
-        self.market = None;
+        self.drop_market();
         let game = self.game;
         if self.offline { return self.host.play(game, None) }
         let (tell, mut heard) = mpsc::unbounded();
@@ -535,7 +553,9 @@ impl Overlay {
         self.web.update(cx, |w, _| w.connected(&market.client));
         self.host.play(game, Some(market.client.clone()));
         self.clusters = Some(Clusters::new(&market.client, move || { let _ = clusters.unbounded_send(()); }));
+        market.prices.go_on(self.prices[usize::from(poe2)].take());
         self.market = Some((market.clone(), sources));
+        self.keep_prices();
         cx.spawn(async move |this, cx| while heard.next().await.is_some() {
             while heard.try_recv().is_ok() {}
             let told = this.update(cx, |this: &mut Overlay, cx| {
@@ -1290,7 +1310,7 @@ pub fn run(args: &[String]) {
             Overlay {
                 host, found: false, tools, _tools, web, _web, signing_in: None,
                 text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), noted: Instant::now(), dock, _dock,
-                span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, clusters: None, filter: None, rule: None, judged: None, pricing: None, newer: None, count: 0, log,
+                span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, prices: [None, None], offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, clusters: None, filter: None, rule: None, judged: None, pricing: None, newer: None, count: 0, log,
             }
         }));
         cx.spawn(async move |cx| {
