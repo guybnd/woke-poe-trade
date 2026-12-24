@@ -1,4 +1,4 @@
-//! What today's app knows of areas, bosses, its news and each icon's picture,
+//! What today's app knows of areas, its news and each icon's picture,
 //! written by today's code (goldens/dock).
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -7,39 +7,6 @@ use woke_settings::Game;
 
 #[derive(Deserialize)]
 pub struct Arenas { /** By area id in lower case. */ pub areas: HashMap<String, Vec<String>>, pub names: HashMap<String, Vec<String>> }
-#[derive(Deserialize)]
-pub struct Entry { pub name: String, pub qty: f64 }
-#[derive(Deserialize, Clone, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct Drop {
-    pub name: String,
-    pub chance: Option<f64>,
-    pub variant: Option<String>,
-    pub qty: Option<f64>,
-    /// Its `qty` belongs to the estimated chance only.
-    #[serde(default)]
-    pub estimate_qty: bool,
-    /// Its worth depends on a roll nobody has seen.
-    #[serde(default)]
-    pub variable: bool,
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Boss {
-    pub id: String,
-    pub name: String,
-    pub tier: String,
-    pub drops: Vec<Drop>,
-    pub entry: Vec<Entry>,
-    #[serde(default)]
-    pub entry_unknown: bool,
-    #[serde(default)]
-    pub estimates: HashMap<String, f64>,
-    /// PoE 2 only.
-    #[serde(default)]
-    pub areas: Vec<String>,
-    pub min_level: Option<u32>,
-}
 #[derive(Deserialize, Clone, PartialEq, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct News {
@@ -70,7 +37,6 @@ pub struct Facts {
     pub version: String,
     pub arenas: Arenas,
     pub kinds: HashMap<String, String>,
-    pub bosses: Vec<Boss>,
     pub news: Vec<News>,
     /// About things that aren't new but easy to miss: one a day, picked by the page.
     pub worth: Vec<News>,
@@ -78,8 +44,6 @@ pub struct Facts {
     pub tool_icons: HashMap<String, Icon>,
     /// Those a menu can turn off.
     pub modules: Vec<String>,
-    /// Uniques whose worth hangs on a roll nobody has seen.
-    pub variable: Vec<String>,
     pub icons: HashMap<String, Icon>,
 }
 impl Facts {

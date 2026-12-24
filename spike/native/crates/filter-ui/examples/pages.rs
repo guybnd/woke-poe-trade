@@ -211,6 +211,12 @@ const MORE: &[Shot] = &[
     ("league", &[Go(Tab::Loot, Loot::Priced(Kind::League))]),
     ("chancing", &[Go(Tab::Loot, Loot::Chancing)]),
     ("recipes", &[Go(Tab::Loot, Loot::Recipes)]),
+    ("ladder-key", &[Go(Tab::Loot, Loot::Priced(Kind::Maps)), Hover(5., 400.)]),
+    ("ring", &[Go(Tab::Loot, CURRENCY), Click(5., 400.), Key("tab"), Key("tab"), Key("tab"), Key("tab"), Key("tab"), Key("tab")]),
+    ("ring-ladder", &[Key("tab"), Key("tab"), Key("tab"), Key("tab")]),
+    ("ring-arrow", &[Key("right")]),
+    ("ring-on", &[Key("tab"), Key("tab"), Key("tab"), Key("tab")]),
+    ("title-keys", &[Go(Tab::Loot, CURRENCY), Hover(903., 21.)]),
     ("cards-open", &[Sec(Kind::Cards, Cat::Cardcur)]),
     ("uniques-open", &[Sec(Kind::Uniques, Cat::Uniqplain)]),
     ("uniques-item", &[Item(Kind::Uniques, "Onyx Amulet")]),
@@ -223,6 +229,7 @@ const MORE: &[Shot] = &[
     ("league-open", &[Sec(Kind::League, Cat::Lgheist)]),
 ];
 const MORE2: &[Shot] = &[
+    ("ring", &[Go(Tab::Loot, CURRENCY), Click(5., 400.), Key("tab"), Key("tab"), Key("tab"), Key("tab"), Key("tab"), Key("tab")]),
     ("gold", &[Go(Tab::Loot, Loot::Priced(Kind::Gold))]),
     ("fragments", &[Go(Tab::Loot, Loot::Priced(Kind::Fragments))]),
     ("uniques", &[Go(Tab::Loot, Loot::Priced(Kind::Uniques))]),

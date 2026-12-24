@@ -146,6 +146,7 @@ impl Filter {
             cx.emit(FilterEvent::Toast("Your filter has unsaved changes: save them in the editor, and today's prices go with them.".into()));
             return false;
         }
+        if self.ready() && !self.saving { self.once_saved = Some(crate::model::OnceSaved::Rebuilt) }
         self.save(cx);
         true
     }

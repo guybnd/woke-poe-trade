@@ -7,6 +7,7 @@ use crate::pages::PageCx;
 use crate::parts::bits::{NAME, icon_button};
 use crate::parts::drag::{Held, follow, held};
 use crate::parts::on;
+use crate::parts::reach::{ByKey, hold};
 use crate::parts::ruler::{RulerOpts, first_cat, ruler};
 use gpui::{AnyElement, App, MouseButton, Window, div, prelude::*, px};
 use std::rc::Rc;
@@ -22,6 +23,7 @@ const NOTCH: f32 = 54.4;
 /// The Strictness ladder and what stands beside it. `tune`: with the tuning switch.
 pub fn strictness(p: &PageCx, tune: bool, window: &mut Window, cx: &mut App) -> AnyElement {
     let state = held("strictness", window, cx);
+    let keys = hold("strictness-keys", window, cx);
     let f = p.filter.read(cx);
     let c = f.currency();
     let start = f.market.start;
@@ -48,10 +50,11 @@ pub fn strictness(p: &PageCx, tune: bool, window: &mut Window, cx: &mut App) -> 
                 else { div().flex().items_center().gap(px(3.)).label(XS).text_color(FAINT).when(capped(i), |d| d.child(icon('\u{f023}', px(8.)))).child(SHORT[i]) })
     });
     let filter = p.filter.clone();
-    let press = { let state = state.clone(); move |_: &gpui::MouseDownEvent, _: &mut Window, cx: &mut App| { state.update(cx, |s, cx| { *s = Held(Some((0, now as f64))); cx.notify() }); cx.stop_propagation() } };
+    let step = { let f = filter.clone(); on(move |d: f64, _: &mut Window, cx: &mut App| { let to = (level as f64 + d).clamp(0., 6.) as usize; if to != level { f.update(cx, |f, cx| f.set_level(to, cx)) } }) };
+    let press = { let (state, keys) = (state.clone(), keys.clone()); move |_: &gpui::MouseDownEvent, w: &mut Window, cx: &mut App| { w.focus(&keys, cx); state.update(cx, |s, cx| { *s = Held(Some((0, now as f64))); cx.notify() }); cx.stop_propagation() } };
     // Pressed notch by notch: each is its own target, a drag goes on from there.
-    let targets = (0..7).map(|i| { let state = state.clone(); div().w(px(notch)).h_full().on_mouse_down(MouseButton::Left, move |_, _, cx| { state.update(cx, |s, cx| { *s = Held(Some((0, i as f64))); cx.notify() }); cx.stop_propagation() }) });
-    let ladder = div().id("ladder").relative().flex_none().w(px(notch * 7.)).h(high).cursor_pointer().tooltip(tip(says)).on_mouse_down(MouseButton::Left, press)
+    let targets = (0..7).map(|i| { let (state, keys) = (state.clone(), keys.clone()); div().w(px(notch)).h_full().on_mouse_down(MouseButton::Left, move |_, w, cx| { w.focus(&keys, cx); state.update(cx, |s, cx| { *s = Held(Some((0, i as f64))); cx.notify() }); cx.stop_propagation() }) });
+    let ladder = div().id("ladder").relative().flex_none().w(px(notch * 7.)).h(high).cursor_pointer().grip(&keys, step).tooltip(tip(says)).on_mouse_down(MouseButton::Left, press)
         .child(div().absolute().left(px(notch / 2.)).right(px(notch / 2.)).top(px(7.)).h(px(2.)).bg(c_(0x3a2e1f)))
         .child(div().absolute().top_0().left_0().flex().children(notches))
         .child(div().absolute().top_0().left_0().size_full().flex().children(targets))
@@ -65,6 +68,12 @@ pub fn strictness(p: &PageCx, tune: bool, window: &mut Window, cx: &mut App) -> 
         div().id(name).px(px(8.)).py(px(1.)).num(XS).cursor_pointer().whitespace_nowrap().text_color(if lit { ACCENT } else { c_(0xa8987a) }).when(lit, |d| d.bg(ca(0xc8a565, 0.18))).when(t == TuningId::Woke, |d| d.border_l_1().border_color(c_(0x4a3c26)))
             .child(name).tooltip(tip(says)).on_click(move |_, _, cx| f.update(cx, |f, cx| f.edit_currency(cx, |c| c.tuning = (t != TuningId::default()).then_some(t))))
     })));
+    // An older version's strictness by hand, beside the levels.
+    let by_hand = c.mult.is_some().then(|| {
+        let f = p.filter.clone();
+        crate::parts::bits::ghost("default-level").child(icon('\u{f0e2}', XS)).child("Default").tooltip(tip(format!("Back to the filter's strictness, {} now", LEVEL_NAMES[f.read(cx).cfg.level.min(6)])))
+            .on_click(move |_, _, cx| f.update(cx, |f, cx| f.edit_currency(cx, |c| c.mult = None)))
+    });
     let league = start.map(|(cap, days)| {
         let f = p.filter.clone();
         div().id("league").flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(1.)).rounded(px(10.)).border_1().border_color(c_(0x6fbf7a)).num(XS).text_color(c_(0x8fd49a)).cursor_pointer().whitespace_nowrap()
@@ -81,7 +90,7 @@ pub fn strictness(p: &PageCx, tune: bool, window: &mut Window, cx: &mut App) -> 
             .on_click(move |_, _, cx| nav.update(cx, |n, cx| n.go(crate::nav::Tab::Loot, Some(Loot::AlwaysOn), cx)))
     });
     let (maps, fold) = crate::ladder::maps(p, window, cx);
-    div().flex().flex_wrap().items_center().gap(px(8.)).child(div().label(SM).text_color(NAME).child("Strictness")).child(ladder).children(tunes).children(league).child(maps).children(hand).children(fold).into_any_element()
+    div().flex().flex_wrap().items_center().gap(px(8.)).child(div().label(SM).text_color(NAME).child("Strictness")).child(ladder).children(tunes).children(by_hand).children(league).child(maps).children(hand).children(fold).into_any_element()
 }
 fn c_(hex: u32) -> gpui::Rgba { c(hex) }
 
@@ -98,7 +107,7 @@ pub fn all_loot(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement {
     let filter = p.filter.clone();
     let row = div().flex().flex_wrap().items_center().gap(px(10.))
         .child(div().id("all").relative().child(crate::tour::mark("all-open")).flex().flex_none().items_center().gap(px(6.)).cursor_pointer().child(icon(if is_open { '\u{f078}' } else { '\u{f054}' }, px(9.)).text_color(DIM)).child(div().num(MD).bold().text_color(FG).child("All loot"))
-            .tooltip(tip(title)).on_click(move |_, _, cx| fold.update(cx, |f, cx| f.fold("all-loot", cx))))
+            .reach().tooltip(tip(title)).on_click(move |_, _, cx| fold.update(cx, |f, cx| f.fold("all-loot", cx))))
         .child(strictness(p, true, window, cx)).child(div().flex_1())
         .child(icon_button("palette", '\u{f53f}', if vivid { "Palette: Colourful. Each section its own colours and map icon colour" } else { "Palette: Classic. One ladder and one map icon per class, like the in-game filters players know; each section only colours the edge" })
             .when(vivid, |d| d.text_color(ACCENT)).on_click(move |_, _, cx| filter.update(cx, |f, cx| f.edit_currency(cx, |c| c.palette = if c.vivid() { None } else { Some("vivid".into()) }))))

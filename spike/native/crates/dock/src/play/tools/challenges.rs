@@ -2,9 +2,10 @@
 use super::super::look::{Choice, Look};
 use super::super::view::Ink;
 use super::super::{Id, PlayEvent, Tool, World};
-use gpui::{AnyElement, div, prelude::*, relative};
+use gpui::{AnyElement, SharedString, div, prelude::*, relative};
 use serde_json::json;
 use woke_ui::theme::*;
+use woke_ui::widgets::whole;
 use crate::DIM;
 
 const KIND: &str = "woke-challenges";
@@ -57,7 +58,7 @@ impl Tool for Challenges {
             let part = have.zip(need).filter(|(h, n)| *h > 0. && *n > 0. && c["done"] != true).map(|(h, n)| (h / n).min(1.) as f32);
             ink.row(6.).relative().pl(ink.px(6.)).pr(ink.px(12.)).pt(ink.px(2.)).pb(ink.px(2.))
                 .child(div().w(ink.px(19.)).flex_none().child(div().size(ink.px(10.)).rounded_full().border(ink.px(1.)).border_color(DIM)))
-                .child(div().flex_1().min_w_0().truncate().child(format!("{} {}", c["n"], c["name"].as_str().unwrap_or(""))))
+                .child(whole(SharedString::from(format!("name-{}", c["n"])), format!("{} {}", c["n"], c["name"].as_str().unwrap_or(""))).flex_1())
                 .children(need.map(|n| div().num(ink.px(11.5)).text_color(if part.is_some() { FG } else { DIM }).child(format!("{}/{n}", c["have"]))))
                 .children(part.map(|p| div().absolute().left(ink.px(6.)).right(ink.px(8.)).bottom(ink.px(1.)).h(ink.px(3.)).child(div().h_full().w(relative(p)).rounded(ink.px(2.)).bg(ACCENT))))
         })).children(none).into_any_element()

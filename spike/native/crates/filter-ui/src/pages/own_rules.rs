@@ -15,7 +15,7 @@ use crate::store;
 use gpui::{AnyElement, AnyView, App, Context, Entity, MouseButton, MouseDownEvent, SharedString, Subscription, Task, Window, div, prelude::*, px};
 use std::sync::Arc;
 use woke_loot::doc::{Cond, Visibility};
-use woke_loot::own_rules::{Input, KINDS, OwnRule};
+use woke_loot::own_rules::{Input, OwnRule};
 use woke_loot::style::Patch;
 use woke_loot::{Str, js};
 use woke_ui::text_input::{Field, FieldEvent, well};
@@ -132,14 +132,13 @@ impl Rules {
 
     fn list(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let f = self.p.filter.read(cx);
-        let ctx = f.ctx();
+        let (ctx, kinds) = (f.ctx(), rules::kinds(f.poe2()));
         let rows: Vec<AnyElement> = f.cfg.rules.iter().enumerate().map(|(i, r)| {
-            // Today's app reads a rule with PoE 1's conditions in both games.
-            let wrong = ctx.as_ref().and_then(|c| rules::problem(c, &self.read.known, r, KINDS));
+            let wrong = ctx.as_ref().and_then(|c| rules::problem(c, &self.read.known, r, kinds));
             let text = base_of(r).unwrap_or_else(|| r.name.clone());
             let lit = self.picked == Some(r.id);
             let off = !r.on || wrong.is_some();
-            let says = match wrong { Some(w) => div().text_color(WARN).child(w), None => div().text_color(DIM).child(format!("{}{}", if r.on { "" } else { "off · " }, rules::summary(KINDS, r))) };
+            let says = match wrong { Some(w) => div().text_color(WARN).child(w), None => div().text_color(DIM).child(format!("{}{}", if r.on { "" } else { "off · " }, rules::summary(kinds, r))) };
             let (id, own) = (r.id, r.clone());
             div().id(i).flex().flex_none().items_center().gap(px(10.)).px(px(8.)).py(px(6.)).border_1().rounded(px(2.)).cursor_pointer().bg(if lit { ACCENT_SOFT } else { PANEL_2 }).border_color(if lit { LINE_STRONG } else { NONE })
                 .when(!lit, |d| d.hover(|s| s.border_color(LINE))).when(off, |d| d.opacity(0.5).line_through())

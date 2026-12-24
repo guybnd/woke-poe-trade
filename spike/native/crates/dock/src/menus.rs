@@ -154,7 +154,7 @@ impl Dock {
             .child(div().px(px(8.)).pt(px(6.)).body(MD).bold().child("Toolbar layout and size"))
             .child(head("Layout"))
             .child(row().children([("Vertical", false), ("Horizontal", true)].map(|(t, on)| chip(t.into(), flat == on).on_click(cx.listener(move |this, _, w, cx| if flat != on { this.set_flat(on, w, cx) })))))
-            .child(head("Size").child(caps("Ctrl + Wheel", 1.)))
+            .child(head("Size").child(div().id("size-keys").tooltip(tip("Over the toolbar")).child(caps("Ctrl + Wheel", 1.))))
             .child(row().children(SIZES.map(|s| chip(s.to_uppercase(), s == size).on_click(cx.listener(move |this, _, w, cx| this.set_size(s, w, cx))))))
             .child(rule())
             .child(div().px(px(8.)).pt(px(6.)).body(MD).bold().child("Tools look and size"))

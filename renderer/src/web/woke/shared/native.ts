@@ -1,7 +1,7 @@
 // Whether this page runs in the native app, and what that app draws over the
 // game itself, so the page doesn't. Its page script sets the list
 // (spike/native/crates/pages/src/shim.js); today's app has none.
-const list = () => (window as { wokeNative?: string[] }).wokeNative
+const list = () => (globalThis as { wokeNative?: string[] }).wokeNative
 
 export function inNativeApp (): boolean {
   return list() != null
@@ -23,5 +23,12 @@ export function showMeNatively (wmType: string, spot?: string): boolean {
   if (!list()?.includes(wmType)) return false
   const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
   app?.postMessage('!' + JSON.stringify({ showMe: wmType, spot }))
+  return app != null
+}
+// Ctrl+Space's loot filter commands: the native app steps the filter it draws.
+export function filterKeyNatively (what: 'stricter' | 'looser' | 'reload'): boolean {
+  if (!drawnNatively('woke-loot-filter')) return false
+  const app = (window as { chrome?: { webview?: { postMessage: (text: string) => void } } }).chrome?.webview
+  app?.postMessage('!' + JSON.stringify({ filterKey: what }))
   return app != null
 }

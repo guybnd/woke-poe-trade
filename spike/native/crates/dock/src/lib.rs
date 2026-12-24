@@ -15,7 +15,7 @@ use woke_net::prices::{book::PriceBook, search::{Group, Names}, units::{PriceUni
 use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::theme::*;
-use woke_ui::widgets::{picture, picture_or, tip};
+use woke_ui::widgets::{Act, picture, picture_or, tip, tip_acts};
 
 mod launcher;
 mod menus;
@@ -548,6 +548,7 @@ impl Dock {
         row.push(div().id("grip").flex_none().flex().items_center().justify_center().text_color(FAINT).hover(|s| s.text_color(DIM)).cursor_move()
             .map(|d| if flat { d.w(px(14. * z)).h(px(32. * z)) } else { d.w(px(34. * z)).h(px(14. * z)) })
             .on_mouse_down(MouseButton::Right, cx.listener(|this, _, w, cx| { cx.stop_propagation(); this.open_popup(Popup::Layout, Point::default(), w, cx) }))
+            .tooltip(tip_acts("Toolbar", Act::read("drag:Move|right:Layout and size"), None))
             .child(icon(if flat { '\u{f7a5}' } else { '\u{f7a4}' }, px(11. * z))).into_any_element());
 
         let (bounds, me) = (self.rail.clone(), cx.entity().downgrade());

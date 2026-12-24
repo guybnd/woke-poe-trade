@@ -61,7 +61,7 @@ impl Overlay {
     }
     /// A native window changed the settings: kept, and the pages take it over so
     /// they don't put their older copy back.
-    fn settings_changed_here(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn settings_changed_here(&mut self, cx: &mut Context<Self>) {
         self.save_settings();
         self.apply_settings(cx);
         self.tools.read(cx).told();

@@ -1,6 +1,6 @@
 //! Buttons, chips and tooltips as today's controls.css draws them.
 use super::theme::*;
-use gpui::{AnyElement, AnyView, App, Context, Div, ElementId, Render, SharedString, Stateful, Window, div, prelude::*, px, relative};
+use gpui::{AnyElement, AnyView, App, Context, Div, ElementId, Empty, Render, Rgba, SharedString, Stateful, StyledText, Window, div, prelude::*, px, relative};
 
 pub fn button(id: impl Into<ElementId>) -> Stateful<Div> {
     div().id(id).flex().flex_none().items_center().justify_center().gap(px(6.)).px(px(8.)).h(crate::look::tall(24.))
@@ -37,7 +37,7 @@ pub fn fault(_: &mut Window, _: &mut App) -> AnyElement {
 struct Tip(SharedString);
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        tip_frame().max_w(px(320.)).child(self.0.clone())
+        tip_frame().debug_selector(|| "tip".into()).max_w(px(320.)).child(self.0.clone())
     }
 }
 pub fn tip_frame() -> Div {
@@ -51,12 +51,61 @@ pub fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> A
     move |_, cx| cx.new(|_| Tip(text.clone())).into()
 }
 
+/// A line that ends in "…" where it doesn't fit, and then shows whole on hover (title-tip.ts).
+pub fn whole(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Stateful<Div> {
+    let text = text.into();
+    let line = StyledText::new(text.clone());
+    let drawn = line.layout().clone();
+    div().id(id).min_w_0().truncate().child(line)
+        .tooltip(move |_, cx| if drawn.text() == *text { cx.new(|_| Empty).into() } else { cx.new(|_| Tip(text.clone())).into() })
+}
+
+/// What the mouse does with a thing, said under its name: a small mouse with
+/// the part that does it lit, and a word (mouse-glyph.ts).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Act { Click, Right, Wheel, Twice, Drag }
+impl Act {
+    /// "click:Open|right:Menu", as the page writes them.
+    pub fn read(all: &str) -> Vec<(Act, SharedString)> {
+        all.split('|').filter_map(|one| {
+            let (act, word) = one.split_once(':').unwrap_or((one, ""));
+            let act = match act.trim() { "click" => Act::Click, "right" => Act::Right, "wheel" => Act::Wheel, "dbl" => Act::Twice, "drag" => Act::Drag, _ => return None };
+            Some((act, word.trim().to_string().into()))
+        }).collect()
+    }
+    fn sign(self) -> Div {
+        let mouse = |lit: Div| div().relative().flex_none().w(px(9.)).h(px(12.)).rounded(px(4.)).border_1().border_color(Rgba { a: 0.75, ..DIM }).child(lit.absolute().bg(ACCENT));
+        let left = || mouse(div().left_0().top_0().w(px(3.5)).h(px(5.)).rounded_tl(px(3.)));
+        match self {
+            Act::Click => left(),
+            Act::Twice => div().flex().gap(px(1.)).child(left()).child(left()),
+            Act::Right => mouse(div().right_0().top_0().w(px(3.5)).h(px(5.)).rounded_tr(px(3.))),
+            Act::Wheel => mouse(div().left(px(2.5)).top(px(1.5)).w(px(2.)).h(px(3.)).rounded(px(1.))),
+            Act::Drag => icon('\u{f0b2}', px(11.)).text_color(ACCENT),
+        }
+    }
+}
+struct Acts { text: SharedString, acts: Vec<(Act, SharedString)>, keys: Option<SharedString> }
+impl Render for Acts {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        tip_frame().max_w(px(300.)).child(self.text.clone()).children((!self.acts.is_empty()).then(|| div().flex().flex_wrap().gap_x(px(10.)).gap_y(px(4.)).mt(px(4.)).text_size(XS).text_color(DIM)
+            .children(self.acts.iter().map(|(act, word)| div().flex().items_center().gap(px(4.)).whitespace_nowrap().child(act.sign()).child(word.clone())))))
+            .children(self.keys.as_ref().map(|k| div().flex().gap(px(3.)).mt(px(5.)).children(k.split(" + ").map(|k| div().num(XS).line_height(px(14.)).px(px(5.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).child(k.to_string())))))
+    }
+}
+pub fn tip_acts(text: impl Into<SharedString>, acts: Vec<(Act, SharedString)>, keys: Option<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
+    let text = text.into();
+    move |_, cx| cx.new(|_| Acts { text: text.clone(), acts: acts.clone(), keys: keys.clone() }).into()
+}
+
 /// An item's picture: the game's own (`/images/…`) or from its site, empty until it's in.
+/// Square even so: gpui gives a picture its own shape, and in a plain box that
+/// beats the height, so a dagger hung out of its tile.
 pub fn item_picture(icon: &str, size: f32) -> AnyElement {
     if let Some(own) = icon.strip_prefix("/images/") { return picture(own, size) }
     let url: SharedString = icon.to_owned().into();
     let source = gpui::ImageSource::Custom(std::sync::Arc::new(move |w: &mut Window, cx: &mut App| super::art::web(&url, w, cx).map(Ok)));
-    gpui::img(source).size(px(size)).object_fit(gpui::ObjectFit::Contain).flex_none().into_any_element()
+    gpui::img(source).size(px(size)).aspect_square().object_fit(gpui::ObjectFit::Contain).flex_none().into_any_element()
 }
 /// The same, with something to show when the picture can't be had.
 pub fn picture_or(icon: &str, size: f32, instead: impl Fn() -> AnyElement + 'static) -> AnyElement {
@@ -66,11 +115,11 @@ pub fn picture_or(icon: &str, size: f32, instead: impl Fn() -> AnyElement + 'sta
         if super::art::web_failed(&url, w, cx) { return Some(Err(gpui::ImageCacheError::Asset("no picture".into()))) }
         super::art::web(&url, w, cx).map(Ok)
     }));
-    gpui::img(source).size(px(size)).object_fit(gpui::ObjectFit::Contain).flex_none().with_fallback(instead).into_any_element()
+    gpui::img(source).size(px(size)).aspect_square().object_fit(gpui::ObjectFit::Contain).flex_none().with_fallback(instead).into_any_element()
 }
 pub fn picture(path: &str, size: f32) -> AnyElement {
     match super::art::image(path) {
-        Some(img) => gpui::img(img).w(px(size)).h(px(size)).flex_none().into_any_element(),
+        Some(img) => gpui::img(img).size(px(size)).aspect_square().flex_none().into_any_element(),
         None => div().size(px(size)).flex_none().into_any_element(),
     }
 }

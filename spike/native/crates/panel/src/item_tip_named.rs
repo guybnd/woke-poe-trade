@@ -4,6 +4,8 @@
 use super::text::*;
 use super::{Block, Head, ItemTip, Look, MIN, data_file, gem, keywords};
 use crate::Market;
+use crate::ties::Ties;
+use woke_net::prices::variable::is_variable;
 use crate::ninja::{price_text, spark};
 use gpui::{AnyView, App, Div, Rgba, Window, div, prelude::*, px};
 use serde::Deserialize;
@@ -51,6 +53,45 @@ pub(crate) fn is_read(poe2: bool) -> bool { if poe2 { gem::is_read() } else { TE
 #[derive(Clone)]
 pub(crate) struct Shop { pub market: Market, pub league: String, pub unit: PriceUnit }
 
+impl Shop {
+    pub fn now(t: &Ties) -> Option<Shop> {
+        let market = t.market.clone()?;
+        Some(Shop { league: market.prices.book().league.clone(), unit: t.kit.as_ref().map(|k| k.unit()).unwrap_or_default(), market })
+    }
+}
+
+/// What the foot of a tooltip by name says of its price.
+pub(crate) enum Priced {
+    One(Strip),
+    /// The trade site's own unidentified ones, looked up before.
+    Unid(String, bool),
+    /// A unique's roll decides, and nothing is known of it.
+    Varies,
+}
+impl Priced {
+    pub fn of(t: &Ties, ns: &'static str, name: &str, poe2: bool) -> Option<Priced> {
+        let shop = Shop::now(t)?;
+        if ns == "UNIQUE" && is_variable(name, poe2) {
+            let rates = shop.market.prices.book().rates(shop.unit);
+            let unid = t.sources.as_ref().and_then(|s| s.unid.get(&shop.league, name)).and_then(|q| q.chaos);
+            return Some(unid.map_or(Priced::Varies, |c| Priced::Unid(rates.unit_price(c), poe2)));
+        }
+        let book = shop.market.prices.book();
+        let row = book.by_name(ns, name)?;
+        let rates = book.rates(shop.unit);
+        let held = held_price(&row, book.feed_days(), category_of_ns(ns), poe2).map(|h| h.text(&rates));
+        Some(Priced::One(Strip { rates, row, held, poe2 }))
+    }
+    pub fn draw(&self) -> Div {
+        let line = || div().flex().items_center().gap(px(8.)).px(px(12.)).py(px(6.)).num(SM).text_color(DIM);
+        match self {
+            Priced::One(s) => s.draw(0x6b5636),
+            Priced::Unid(price, poe2) => line().text_color(FG).child(price_text(price, 13., *poe2)).child(div().text_color(DIM).child("unidentified")),
+            Priced::Varies => line().child("Price depends on the hidden roll"),
+        }
+    }
+}
+
 /// What a gem sells for, as of when its tooltip opened.
 struct Prices { rates: Rates, row: Option<Row>, held: Option<String>, versions: Vec<Row> }
 impl Prices {
@@ -65,7 +106,7 @@ impl Prices {
 }
 
 /// The strip under a tooltip: poe.ninja's price and its last 7 days.
-pub(super) struct Strip { rates: Rates, row: Row, held: Option<String>, poe2: bool }
+pub(crate) struct Strip { rates: Rates, row: Row, held: Option<String>, poe2: bool }
 /// Room for it on one line.
 pub(super) const STRIP: f32 = 300.;
 impl Strip {

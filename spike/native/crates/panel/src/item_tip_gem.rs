@@ -238,6 +238,6 @@ impl Render for GemView {
             .child(block().children(self.left.iter().map(Rich::draw)))
             .children(self.sections.iter().map(|(tabs, lines)| block().items_center().child(divider())
                 .when(!tabs.is_empty(), |d| d.child(tab_row(tabs))).children(lines.iter().map(Rich::draw))))
-            .children(self.strip.as_ref().map(|s| s.draw(0x84c5bf))))
+            .children(self.strip.as_ref().map(|s| s.draw(0x84c5bf)))).child(super::inspect::layer(true))
     }
 }

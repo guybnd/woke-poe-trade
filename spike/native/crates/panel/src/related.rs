@@ -64,8 +64,8 @@ pub enum SideEvent {
     Laid,
     /// Show prices in this from now on, in every window.
     Unit(PriceUnit),
-    /// A short note for the window's foot.
-    Say(String),
+    /// A short note for the window's foot, and what its Undo does.
+    Say(String, Option<super::ties::Undo>),
     /// "Go to rule" beside the loot filter's step.
     GoToRule,
 }
@@ -634,7 +634,7 @@ impl MenuHost for Side {
         match act {
             Act::Price => self.check(item.check.map(|c| *c), cx),
             Act::Trade => cx.emit(SideEvent::Open(item.trade)),
-            _ => if let Some(words) = item_menu::copy_or_wiki(act, &item, cx) { cx.emit(SideEvent::Say(words)) },
+            _ => if let Some((words, undo)) = item_menu::copy_or_wiki(act, &item, cx) { cx.emit(SideEvent::Say(words, undo)) },
         }
     }
     fn show_in(&mut self, unit: PriceUnit, cx: &mut Context<Self>) { cx.emit(SideEvent::Unit(unit)) }
@@ -667,7 +667,7 @@ impl Render for Side {
             let end = end.clone();
             boxes.push(last.when(long.is_some(), |d| d.flex_grow(1.)).child(canvas(move |b, _, _| end.set(b.top()), |_, _, _, _| ()).h(px(0.)).flex_none()));
         }
-        div().relative().flex().flex_col().occlude().when(!self.card, |d| d.pt(px(gap))).gap(px(gap)).when(!self.shown, |d| d.opacity(0.))
+        div().relative().children(super::flash::mark("related")).flex().flex_col().occlude().when(!self.card, |d| d.pt(px(gap))).gap(px(gap)).when(!self.shown, |d| d.opacity(0.))
             .when_some(long, |d, h| d.min_h(h)).children(boxes).children(menu)
             .child(canvas(move |b, w, cx| {
                 let was = own.replace(end.get() - b.top());

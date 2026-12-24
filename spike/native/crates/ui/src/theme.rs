@@ -73,7 +73,8 @@ pub const NUM: &str = "Inter";
 pub const BODY: &str = "Fontin";
 pub const LABEL: &str = "Fontin SmallCaps";
 // Windows goes by the font's own name, Linux (pictures only) by its family.
-const OUTLINE_ICONS: &str = if cfg!(windows) { "Font Awesome 6 Free Regular" } else { "Font Awesome 6 Free" };
+/// Windows drops "Regular" from a family's name, so the outline signs go by the plain one everywhere.
+const OUTLINE_ICONS: &str = "Font Awesome 6 Free";
 pub const ICONS: &str = if cfg!(windows) { "Font Awesome 6 Free Solid" } else { "Font Awesome 6 Free" };
 
 static TABULAR: LazyLock<FontFeatures> = LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".into(), 1)])));
@@ -123,6 +124,8 @@ pub fn icon(code: char, size: Pixels) -> Div {
 pub fn tick_box(on: bool, size: Pixels) -> Div {
     if on { icon('\u{f14a}', size) } else { sign('\u{f0c8}', size, OUTLINE_ICONS, FontWeight::NORMAL) }
 }
+/// The same sign's outline, for the few the free font has.
+pub fn outline_icon(code: char, size: Pixels) -> Div { sign(code, size, OUTLINE_ICONS, FontWeight::NORMAL) }
 fn sign(code: char, size: Pixels, family: &'static str, weight: FontWeight) -> Div {
     gpui::div().flex_none().font_family(family).font_weight(weight).text_size(size).line_height(size).child(code.to_string())
 }

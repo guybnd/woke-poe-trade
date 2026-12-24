@@ -1,0 +1,40 @@
+tool open: open [menu woke-pob-builds] {"browser":[15736],"pages":[10448]}
+    screen 2560x1440, stand-in in front: true
+    app: rescue hotkey Ctrl + Shift + Alt + Space is taken
+    app: game: Woke window test 2
+    app: league: Conquerors of Wraeclast
+    app: data: read in 12.0 ms
+    app: ready
+    app: info [personal] stash reader on.
+    app: tools: none open, the browser window rests
+    app: hotkey Shift + Space
+    app: tools: 35 opens the browser window, shown
+page ended: open [menu woke-pob-builds] {"browser":[15736],"pages":[25812]}
+    app: tools: the page ended by itself
+    app: tools: the page loads again, with the settings as they are now
+browser ended: open [menu] {"browser":[28972],"pages":[4800]}
+    app: tools: the browser ended by itself
+    app: tools: the browser ended by itself, starting it again
+    app: tools: none open, the browser window rests
+pressed again: open [menu woke-pob-builds] {"browser":[28972],"pages":[4800]}
+    app: tools: 35 opens the browser window, shown
+page ended, time 1: open [menu woke-pob-builds] {"browser":[28972],"pages":[26112]}
+    app: tools: the page ended by itself
+    app: tools: the page loads again, with the settings as they are now
+page ended, time 2: open [menu woke-pob-builds] {"browser":[28972],"pages":[1360]}
+    app: tools: the page ended by itself
+    app: tools: the page loads again, with the settings as they are now
+page ended, time 3: open [menu woke-pob-builds] {"browser":[28972],"pages":[21524]}
+    app: tools: the page ended by itself
+    app: tools: the page loads again, with the settings as they are now
+page ended, time 4: open [menu] {"browser":[23756],"pages":[7600]}
+    app: tools: the page ended by itself
+    app: tools: the browser ended by itself, starting it again
+    app: tools: none open, the browser window rests
+page ended, time 5: open [menu] {"browser":[23756],"pages":[17284]}
+    app: tools: the page ended by itself
+    app: tools: the page loads again, with the settings as they are now
+    app: tools: none open, the browser window rests
+pressed after all that: open [menu woke-pob-builds] {"browser":[23756],"pages":[17284]}
+    app: tools: 35 opens the browser window, shown
+front false
