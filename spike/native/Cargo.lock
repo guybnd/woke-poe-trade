@@ -6762,6 +6762,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-pages"
+version = "0.0.0"
+dependencies = [
+ "regex",
+ "serde_json",
+ "sha2",
+ "webview2-com",
+ "windows 0.62.2",
+ "woke-net",
+]
+
+[[package]]
 name = "woke-panel"
 version = "0.0.0"
 dependencies = [
