@@ -34,7 +34,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use woke_core::parser::item::ItemRarity;
 use woke_core::{BaseType, Game, GameData, Namespace, ParsedItem};
-use woke_filter_ui::{CardEvent, Disk, Editor, EditorEvent, Filter, ItemCard};
+use woke_filter_ui::{CardEvent, Disk, Editor, EditorEvent, Filter, FilterEvent, ItemCard};
 use woke_net::art::Pictures;
 use woke_net::http::{Transport, WinHttp};
 use woke_net::prices::clusters::Clusters;
@@ -96,6 +96,11 @@ fn frames(left: u8, pressed: Instant, window: &mut Window) {
         let all = MARKS.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default();
         println!("steps: {}", all.iter().map(|(n, t)| format!("{n} {:.1}", ms(t.saturating_duration_since(pressed)))).collect::<Vec<_>>().join(", "));
     });
+}
+/// `Generating level 83 area "MapWorldsStrand" with seed 1` in the game's log: the area and its level.
+fn area_of(line: &str) -> Option<(&str, u32)> {
+    let (level, rest) = line.split_once("Generating level ")?.1.split_once(" area \"")?;
+    Some((rest.split_once('"')?.0, level.parse().ok()?))
 }
 /// How long the key again on the card's item means "live offers".
 const AGAIN: Duration = Duration::from_secs(15);
@@ -245,6 +250,8 @@ pub struct Overlay {
     clusters: Option<Clusters>,
     /// The filter that window, the item card and the price check's chip read.
     pub(crate) filter: Option<Entity<Filter>>,
+    /// The last areas you entered, for a filter that is read later.
+    areas: Vec<(String, u32)>,
     rule: Option<Entity<ItemCard>>,
     pub(crate) judged: Option<crate::verdict::Judge>,
     /// New prices on their way to the filter.
@@ -487,8 +494,8 @@ impl Overlay {
                 self.tools.read(cx).told();
             }
             Word::Prefs => self.apply_prefs(cx),
-            // For the dock's icons and the filter's strictness: neither is in here yet.
-            Word::Zones(_) => {}
+            // For the dock's icons too: not in here yet.
+            Word::Zones(lines) => self.zones(&lines, cx),
             Word::Log(line) => self.say(line),
         }
     }
@@ -653,7 +660,8 @@ impl Overlay {
     }
     fn forget_filter(&mut self) {
         if self.loot_up.take().is_some() { self.loot_open(false) }
-        (self.loot, self.filter, self.rule, self.judged, self.pricing) = (None, None, None, None, None)
+        (self.loot, self.filter, self.rule, self.judged, self.pricing) = (None, None, None, None, None);
+        self.areas.clear();
     }
     pub(crate) fn disk(&self) -> Disk { Disk::new(&paths::kept(), loot::game_of(self.game)) }
     /// The loot filter, read when something first asks for it.
@@ -663,7 +671,30 @@ impl Overlay {
         if let Some(b) = &self.books { let unit = b.kit.unit(); f.update(cx, |f, cx| f.show_in(unit, cx)) }
         self.filter = Some(f.clone());
         self.loot_prices(cx);
+        // With its window open they show in there, with their Undo.
+        cx.subscribe(&f, |this, _, e: &FilterEvent, cx| {
+            let (FilterEvent::Toast(words) | FilterEvent::Switched(words, _)) = e else { return };
+            let (Some(win), words) = (this.win.filter(|_| this.loot_up.is_none()), words.clone()) else { return };
+            this.say(words.to_string());
+            cx.spawn(async move |this, cx| { let _ = win.update(cx, |_, w, cx| this.update(cx, |this, cx| this.note(words, w, cx))); }).detach();
+        }).detach();
+        // Where you've been since the start.
+        f.update(cx, |f, cx| for (id, level) in &self.areas { f.entered(id, *level, cx) });
         f
+    }
+    /// Lines of the game's log that name an area: the filter follows your maps.
+    fn zones(&mut self, lines: &[String], cx: &mut Context<Self>) {
+        for (id, level) in lines.iter().filter_map(|l| area_of(l)) {
+            // Your last three maps decide, and towns lie between them.
+            if self.areas.len() == 12 { self.areas.remove(0); }
+            self.areas.push((id.into(), level));
+            match &self.filter {
+                Some(f) => f.update(cx, |f, cx| f.entered(id, level, cx)),
+                // One you saved is read once you're in an area; it hears of this one as it opens.
+                None if self.disk().dir.join("settings.json").exists() => { self.filter(cx); }
+                None => {}
+            }
+        }
     }
     /// The item card's hotkey: what the filter does with the item under the mouse.
     fn open_rule(&mut self, text: String, at: (i32, i32), pressed: Instant, window: &mut Window, cx: &mut Context<Self>) {
@@ -1392,7 +1423,7 @@ pub fn run(args: &[String]) {
             Overlay {
                 host, found: false, titled, greeting: false, tools, _tools, web, _web, signing_in: None,
                 text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), noted: Instant::now(), dock, _dock,
-                span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, loot_up: None, loot_place: loot_window::saved_place(), clusters: None, filter: None, rule: None, judged: None, pricing: None, count: 0, log,
+                span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, loot_up: None, loot_place: loot_window::saved_place(), clusters: None, filter: None, areas: vec![], rule: None, judged: None, pricing: None, count: 0, log,
             }
         }));
         cx.spawn(async move |cx| {
@@ -1424,4 +1455,14 @@ pub fn run(args: &[String]) {
             }
         }).detach();
     });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn area_lines() {
+        let one = r#"2026/12/20 17:00:00 1 abc [DEBUG Client 1] Generating level 83 area "MapWorldsStrand" with seed 7"#;
+        assert_eq!(super::area_of(one), Some(("MapWorldsStrand", 83)));
+        assert_eq!(super::area_of("] : You have entered Strand."), None);
+    }
 }
