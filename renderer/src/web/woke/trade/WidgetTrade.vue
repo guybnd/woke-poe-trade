@@ -8,7 +8,7 @@
       <template #card>
         <div v-if="book.afk" class="text-xs" style="padding: 2px var(--w-pad); color: var(--w-warn);">You're AFK: buyers get your autoreply.</div>
         <OfferRow v-for="o in shown" :key="o.id" :offer="o" :expanded="o.id === expandedId" :now="now" :row-style="rowStyle"
-          :step-key="o.id === frontId ? config.stepHotkey : null" :key-room="!!config.stepHotkey" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)"
+          :step-key="o.id === frontId ? config.stepHotkey : null" :key-room="!!config.stepHotkey" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)" :unsent="unsent === o.id"
           @expand="expand(o)" @reply="reply(o, $event)" @traded="traded(o)" @dismiss="dismissOffer(o)" @reopen="reopenOffer(o)" @remove="removeOffer(o)" />
         <OfferHistory :offers="older" :open="historyOpen" :now="now" :row-style="rowStyle" :art-for="artFor"
           @toggle="toggleHistory" @reopen="reopenOffer" @remove="removeOffer" />
@@ -39,7 +39,7 @@
           </template>
         </WEmpty>
         <OfferRow v-for="o in shown" :key="o.id" :offer="o" :expanded="o.id === expandedId" :now="now" :row-style="rowStyle"
-          :step-key="o.id === frontId ? config.stepHotkey : null" :key-room="!!config.stepHotkey" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)"
+          :step-key="o.id === frontId ? config.stepHotkey : null" :key-room="!!config.stepHotkey" :value="valueText(o)" :delta="deltaOf(o)" :art="artFor(o)" :unsent="unsent === o.id"
           @expand="expand(o)" @reply="reply(o, $event)" @traded="traded(o)" @dismiss="dismissOffer(o)" @reopen="reopenOffer(o)" @remove="removeOffer(o)" />
         <OfferHistory :offers="older" :open="historyOpen" :now="now" :row-style="rowStyle" :art-for="artFor"
           @toggle="toggleHistory" @reopen="reopenOffer" @remove="removeOffer" />
@@ -505,10 +505,41 @@ function reply (o: Offer, id: ReplyId) {
   lastSentAt = Date.now()
   markSeen(o.id)
   touched()
+  unsent.value = null
+  dockRef.value?.unpeek(UNSENT)
   send(text)
-  markSent(book, o, id, Date.now())
+  const saved = history.get(o.id)
+  const wasPicked = picked.value
+  const undo = markSent(book, o, id, Date.now())
+  lastLine = {
+    text,
+    o,
+    undo: () => {
+      const closed = o.closed != null
+      undo()
+      if (!closed || o.closed) return
+      picked.value = wasPicked
+      // It went into the history as it closed.
+      if (saved?.reopenedAt != null) history.markReopened(o.id, saved.reopenedAt).catch(() => {})
+      else history.remove(o.id).catch(() => {})
+    }
+  }
   if (picked.value === o.id && o.closed) picked.value = null
 }
+
+// The game didn't take the line, so the step isn't done: it's lit again, and says so.
+const UNSENT = 'unsent'
+const unsent = shallowRef<string | null>(null)
+let lastLine: { text: string, o: Offer, undo: () => void } | null = null
+const chatDropped = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data }) => {
+  if (topic !== 'chat-dropped' || !lastLine || (data as { text?: string }).text !== lastLine.text) return
+  const { o, undo } = lastLine
+  lastLine = null
+  lastSentAt = 0
+  undo()
+  unsent.value = o.id
+  dockRef.value?.peek(`Your message to ${o.who} wasn't sent: the game wasn't in front`, 8000, UNSENT)
+})
 
 function traded (o: Offer) {
   touched()
@@ -636,6 +667,7 @@ onUnmounted(() => {
   stopFollowing?.()
   stopPoe2Prices?.()
   hotkeys.abort()
+  chatDropped.abort()
   stopClock()
   clearTimeout(lingerTimer)
 })
