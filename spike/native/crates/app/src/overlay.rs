@@ -825,13 +825,19 @@ impl Overlay {
         self.active && !self.hidden && !matches!(self.open.as_ref().map(|o| &o.shown), Some(Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }))
     }
     /// A click beside everything, or the overlay's own key: back to the game.
+    #[track_caller]
     fn leave(&mut self, cx: &mut Context<Self>) {
-        if self.pinned { platform::send(Cmd::FocusGame) } else { self.shut(cx) }
+        if self.pinned { self.say_who("left"); platform::send(Cmd::FocusGame) } else { self.shut(cx) }
     }
     /// A note may quote a chat line, a buyer or a name the player gave: its words go to a test only, never to the log.
     fn say_note(&self, text: &str) {
         crate::faults::note("a note was shown");
         if self.log { println!("note: {text}") }
+    }
+    /// Which of the many ways out it was, for an overlay that goes away with nobody asking for it.
+    #[track_caller]
+    fn say_who(&self, what: &str) {
+        if self.active { let by = std::panic::Location::caller(); self.say(format!("the overlay is {what} by {}:{}", by.file().rsplit(['/', '\\']).next().unwrap_or(""), by.line())) }
     }
     fn say(&self, line: String) {
         crate::faults::note(&line);
@@ -1619,7 +1625,7 @@ impl Overlay {
     fn hover(&mut self, on: bool, cx: &mut Context<Self>) {
         self.hovered = on;
         cx.notify();
-        if !on { if self.active { platform::send(Cmd::FocusGame) } return }
+        if !on { if self.active { self.say_who("left"); platform::send(Cmd::FocusGame) } return }
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(250)).await;
             let _ = this.update(cx, |this, _| if this.pinned && this.hovered { platform::send(Cmd::OpenOverlay) });
@@ -1735,7 +1741,9 @@ impl Overlay {
         let side = match self.open.as_ref().map(|o| &o.shown) { Some(Shown::Window(c)) => c.side.clone(), Some(Shown::Card { side, .. }) => Some(side.clone()), _ => None };
         side.is_some_and(|s| s.update(cx, |s, cx| s.shut_menu(cx)))
     }
+    #[track_caller]
     fn shut(&mut self, cx: &mut Context<Self>) {
+        self.say_who("shut");
         self.web.update(cx, |w, _| w.close_trade());
         // Already on its way back: the dock doesn't flash up in between.
         self.active = false;

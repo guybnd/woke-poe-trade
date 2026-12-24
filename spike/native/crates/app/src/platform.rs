@@ -926,6 +926,8 @@ fn on_foreground() {
     if is_game == was_game && open == was_open && typing == was_typing { place(); return }
     with(|s| { s.game_active = is_game; s.open = open });
     if was_open != open { click_through(!open) }
+    // Asked by us, there is a line of who did it before this one.
+    if was_open && !open && !with(|s| s.asked_front).is_some_and(|t| t.elapsed() < COMING) { log(format!("the overlay lost the front unasked, to {}", if is_game { "the game" } else if fg == 0 { "nobody" } else { "another program" })) }
     if !open { site_key(None) }
     if is_game != was_game { if is_game { register() } else { unregister() } }
     if is_game != was_game || open != was_open { listen() }
