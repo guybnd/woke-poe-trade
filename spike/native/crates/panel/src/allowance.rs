@@ -191,8 +191,10 @@ fn card<T: Framed>(card: &Card, sync: Option<&Sync>, client: &Client, poe2: bool
     let in_tip = sync.is_some() && paused <= 0. && card.tips.iter().any(|t| t.sync);
     let num = woke_net::client::number_text;
     let types: Vec<_> = card.types.iter().map(|t| {
-        let end = if t.can_exclude { leave_out(format!("exclude-{}", t.key), "Exclude".into(), &t.key, &t.label.to_lowercase(), cx).into_any_element() } else {
-            div().text_size(XS).text_color(DIM).child(if t.tool == Tool::PriceCheck { "price check" } else if t.excluded { "left out" } else { "" }).into_any_element()
+        let end = if t.can_exclude { leave_out(format!("exclude-{}", t.key), "Exclude".into(), &t.key, &t.label.to_lowercase(), cx).into_any_element() } else if t.excluded && sync.is_some() {
+            act(format!("include-{}", t.key), "Undo".into(), "poe2-sync-exclusions", json!({ "category": t.key, "excluded": false }), cx).tooltip(tip("Left out of the stash sync. Undo reads it again.")).into_any_element()
+        } else {
+            div().text_size(XS).text_color(DIM).child(if t.tool == Tool::PriceCheck { "price check" } else { "" }).into_any_element()
         };
         div().flex().items_center().gap(px(6.)).child(div().w(px(104.)).flex_none().truncate().text_color(type_colour(t)).child(t.label.clone()))
             .child(track(t.n as f64 / most as f64, 5., fill(t.tool))).child(number(t.n)).child(div().w(px(60.)).flex_none().flex().justify_end().child(end))

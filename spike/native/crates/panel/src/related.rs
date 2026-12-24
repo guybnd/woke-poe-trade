@@ -611,7 +611,7 @@ impl Side {
                 let name = beast.clone();
                 needs.push(plus());
                 needs.push(div().id(SharedString::from(format!("beast/{i}/{j}"))).text_color(NAME).border_b_1().border_dashed().border_color(NAME).cursor_pointer().hover(|s| s.text_color(ACCENT))
-                    .child(beasts::short_beast(beast).to_string()).tooltip(tip(beast.clone())).on_click(cx.listener(move |this, _, _, cx| this.check_beast(&name, cx)))
+                    .child(beasts::short_beast(beast).to_string()).tooltip(with_menu(name_tip(&self.about.data, beast.clone()))).on_click(cx.listener(move |this, _, _, cx| this.check_beast(&name, cx)))
                     .on_mouse_down(MouseButton::Right, cx.listener({ let name = beast.clone(); move |this, e: &MouseDownEvent, _, cx| {
                         let info = this.about.data.items_by_ref(Namespace::CapturedBeast, &name).and_then(|l| l.into_iter().next());
                         if let Some(i) = info { this.open_menu(&i, false, None, e.position, false, cx) }

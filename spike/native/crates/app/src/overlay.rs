@@ -29,6 +29,7 @@ mod item_ties;
 mod kept;
 mod leagues;
 mod looks;
+mod loot_page;
 mod loot_ties;
 mod loot_window;
 mod marks;
@@ -889,6 +890,7 @@ impl Overlay {
             cx.spawn(async move |this, cx| { let _ = win.update(cx, |_, w, cx| this.update(cx, |this, cx| this.note_back(words, back, w, cx))); }).detach();
         }).detach();
         self.loot_opened(&f, cx);
+        cx.observe(&f, |this, _, cx| this.loot_page(cx)).detach();
         // Where you've been since the start.
         f.update(cx, |f, cx| for (id, level) in &self.areas { f.entered(id, *level, cx) });
         f

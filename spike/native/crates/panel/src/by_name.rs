@@ -94,7 +94,7 @@ impl NameTip {
     fn new(data: Arc<GameData>, name: String, shop: Option<Shop>, cx: &mut Context<Self>) -> NameTip {
         // poe.ninja's Foulborn uniques share their unique's data.
         let plain = name.strip_prefix("Foulborn ").unwrap_or(&name);
-        let info = [Namespace::Unique, Namespace::Gem, Namespace::DivinationCard, Namespace::Item].into_iter()
+        let info = [Namespace::Unique, Namespace::Gem, Namespace::DivinationCard, Namespace::CapturedBeast, Namespace::Item].into_iter()
             .find_map(|ns| data.items_by_ref(ns, plain).and_then(|l| l.first().cloned()));
         match info.as_ref().map(|i| i.namespace) {
             Some(Namespace::Unique) => {
@@ -117,7 +117,7 @@ impl NameTip {
         }
         let kind = info.as_ref().map(|i| i.namespace);
         let price = if kind == Some(Namespace::Gem) { None } else { cx.try_global::<Ties>().and_then(|t| named::Priced::of(t, kind.unwrap_or_default().as_str(), &name, data.is_poe2())) };
-        if matches!(kind, Some(Namespace::Item | Namespace::DivinationCard)) {
+        if matches!(kind, Some(Namespace::Item | Namespace::DivinationCard | Namespace::CapturedBeast)) {
             let asked = cx.try_global::<Ties>().and_then(name_facts::Asked::now);
             let (data, info) = (data.clone(), info.clone());
             let read = cx.background_spawn(async move { name_facts::of(&data, info.as_ref().map_or("", |i| &i.ref_name), info.as_ref(), asked.as_ref()) });
@@ -179,7 +179,7 @@ impl Render for NameTip {
             Some((_, true)) => CURRENCY,
             _ => NORMAL,
         };
-        let base = self.info.as_ref().and_then(|i| i.unique.as_ref()).map(|u| div().text_color(DIM).child(u.base.clone()));
+        let base = self.info.as_ref().and_then(|i| if i.namespace == Namespace::CapturedBeast { Some("Captured beast".into()) } else { Some(i.unique.as_ref()?.base.clone()) }).map(|b| div().text_color(DIM).child(b));
         tip_frame().max_w(px(360.)).when(self.price.is_some(), |d| d.min_w(px(270.))).flex().flex_col().items_center().text_center()
             .child(div().label(LG).text_color(ink).child(self.name.clone())).children(base)
             .children(self.words().into_iter().map(|g| div().w_full().mt(px(5.)).pt(px(5.)).border_t_1().border_color(LINE).flex().flex_col().items_center().children(g)))

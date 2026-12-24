@@ -39,6 +39,8 @@ import WHotkeyCell from '../ui/WHotkeyCell.vue'
 import WInfo from '../ui/WInfo.vue'
 import WToggle from '../ui/WToggle.vue'
 import { configProp, configModelValue } from '@/web/settings/utils'
+import { activeGame } from '../game'
+import { inNativeApp } from '../shared/native'
 import { outputName } from './widget'
 import type { LootFilterWidget } from './widget'
 
@@ -59,7 +61,8 @@ export default defineComponent({
           if (v !== '' && Number.isFinite(n) && n >= 1 && n <= 86) props.configWidget.fallbackAreaLevel = Math.round(n)
         }
       }),
-      savesTo: computed(() => outputName(props.configWidget)),
+      // The native app keeps the filter itself, and says here where it saves.
+      savesTo: computed(() => (inNativeApp() && props.configWidget.native?.[activeGame.value]?.file) || outputName(props.configWidget)),
       reloadViaChat: configModelValue(() => props.configWidget, 'reloadViaChat'),
       reloadWhenSafe: configModelValue(() => props.configWidget, 'reloadWhenSafe')
     }
