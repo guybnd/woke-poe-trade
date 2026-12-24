@@ -560,3 +560,45 @@ fn the_builds_page_has_the_same_switches(cx: &mut TestAppContext) {
         assert_eq!(is(&r), (true, true));
     }
 }
+
+/// Settings taken over from today's app: their filter in the game stays until a save, or a level or profile picked here.
+#[gpui::test]
+fn todays_filter_stays_until_you_save(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        for how in 0..3 {
+            // As the takeover leaves it: saved settings, no word of ours about the file.
+            let mut r = Run::new(game, true, cx);
+            r.act(|f, cx| f.save(cx));
+            let kept = r.dir.join("kept");
+            std::fs::remove_dir_all(kept.join("filters-before")).ok();
+            let name = r.filter.read_with(&r.cx, |f, _| f.file());
+            std::fs::write(r.games.join(&name), "today's").unwrap();
+            let market = r.filter.read_with(&r.cx, |f, _| Market { at: f.market.at.map(|a| a + 1000.), ..f.market.clone() });
+            // With no window open, then with prices and a map.
+            assert!(!woke_filter_ui::keep_written(&public(), &Disk::for_game(&kept, game, r.games.clone()), game, &market).unwrap());
+            let mut r = again(r, game, cx);
+            let maps = MAPS[(game == Game::Poe2) as usize];
+            r.act(|f, cx| f.set_market(market.clone(), cx));
+            r.go(maps[2]); r.go(maps[0]); r.wait(5);
+            let stays = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.leaves_yours());
+            assert_eq!((r.file().as_str(), r.is().0, stays(&r)), ("today's", 1, true));
+            match how {
+                0 => r.act(|f, cx| f.save(cx)),
+                1 => r.act(|f, cx| f.pick_level(3, cx)),
+                _ => r.act(|f, cx| f.add_profile("Second", true, cx)),
+            }
+            r.wait(1);
+            assert!(!stays(&r), "{how}");
+            assert!(r.file().len() > 1000, "{how}");
+            if how == 2 { assert_eq!(std::fs::read_to_string(r.games.join(&name)).unwrap(), "today's"); continue }
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| f.before.len()), 1);
+            // From here it keeps itself up.
+            r.go(maps[2]); r.go(maps[0]); r.wait(5);
+            if how == 0 { assert_eq!(r.is().0, 4) }
+            let at = r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at);
+            r.act(|f, cx| { let m = Market { at: at.map(|a| a + 1000.), ..f.market.clone() }; f.set_market(m, cx) });
+            r.wait(1);
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at), at.map(|a| a + 1000.));
+        }
+    }
+}

@@ -75,7 +75,9 @@ pub enum Word {
 struct Mouths { tools: Mutex<Option<Mouth>>, setup: Mutex<Option<Mouth>>, tabs: Tabs }
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
 impl Mouths {
-    fn say(&self, words: &str) { for m in [&self.tools, &self.setup] { if let Some(m) = &*lock(m) { m.say(words) } } self.tabs.say(words) }
+    fn say(&self, words: &str) { self.here(words); self.tabs.say(words) }
+    /// The app's own windows on this PC, and no browser tab.
+    fn here(&self, words: &str) { for m in [&self.tools, &self.setup] { if let Some(m) = &*lock(m) { m.say(words) } } }
 }
 
 pub struct Host {
@@ -223,7 +225,7 @@ impl Host {
         let to = tell.clone();
         setup.on_prefs(move |p| { updates::set_auto(p.auto_update); updates::set_while_playing(p.update_while_playing); let _ = to.unbounded_send(Word::Prefs); });
         let open = mouths.clone();
-        crate::faults::heard_by(move |words| open.say(&words));
+        crate::faults::heard_by(move |words, goes| if goes == woke_pages::log::Goes::Anywhere { open.say(&words) } else { open.here(&words) });
         crate::performance::watch();
         if bring_over { today(&setup, &tell) }
         // Until a game's window is there: the one picked, else the last one played. Setup is for it.

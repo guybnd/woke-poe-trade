@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 use woke_pages::{Pages, Part, Said};
+use woke_setup::Keys;
 use woke_tab::settings::{Theirs, may_ask_from_afar, names_new_paths};
 use woke_tab::{Answer, App, Ask, Line, Listen, Options, Say, Server};
 
@@ -93,7 +94,7 @@ impl App for Page {
     fn ask(&self, ask: Ask) -> Answer {
         if ask.path == "/config" && let Some(host) = self.host.upgrade() {
             let now = host.setup.settings();
-            lock(&host.tabs().theirs).have((*now).clone());
+            lock(&host.tabs().theirs).load((*now).clone());
             let notice = host.setup.notice().or(host.tabs().moved.load(Relaxed).then_some("port-busy"));
             let body = json!({ "version": updates::version(), "updater": updates::state(), "contents": now.to_string(), "configNotice": notice });
             return Answer { status: 200, headers: vec!["content-type: application/json".into()], body: body.to_string().into_bytes() }
@@ -107,17 +108,18 @@ impl App for Page {
         // Its own calls: two tabs count theirs from the same number.
         let to = say.clone();
         let pages = served(&host, afar, move |words| to(words));
-        say(pages.log.so_far());
+        say(pages.log.so_far(woke_pages::log::Goes::Anywhere));
         lock(&host.tabs().lines).push((id, say));
         let behind = lock(&host.tabs().behind).take().is_some_and(|t| t.elapsed() < Duration::from_secs(10));
-        Box::new(Tab { id, host: self.host.clone(), pages, afar, behind })
+        let loads = lock(&host.tabs().theirs).loads();
+        Box::new(Tab { id, host: self.host.clone(), pages, afar, loads, behind })
     }
 }
 /// The last tab went a while ago.
 impl Drop for Page { fn drop(&mut self) { if let Some(h) = self.host.upgrade() { h.tabs_gone() } } }
 struct Nobody;
 impl Line for Nobody { fn hear(&mut self, _: &str) {} }
-struct Tab { id: u64, host: Weak<Host>, pages: Arc<Pages>, /** On another device. */ afar: bool, /** It came back, and wasn't the one used last. */ behind: bool }
+struct Tab { id: u64, host: Weak<Host>, pages: Arc<Pages>, /** On another device. */ afar: bool, /** How often settings had been loaded when it connected. */ loads: u64, /** It came back, and wasn't the one used last. */ behind: bool }
 impl Line for Tab {
     fn hear(&mut self, words: &str) {
         // Only the page inside the app speaks through the script put before it.
@@ -132,8 +134,16 @@ impl Line for Tab {
                     host.tell(Word::Log("tab: another device may not change a file or program in the settings".into()));
                     return host.tabs().say(&woke_pages::tell::changed(&now.to_string()))
                 }
+                // A page loads the settings after it connects. One that hasn't is from before the
+                // app started again: what it holds says nothing about now.
+                let from_before = lock(&host.tabs().theirs).loads() == self.loads;
                 lock(&host.tabs().theirs).have(value);
-                host.setup.save(&text, temporary, quiet)
+                let keys = if self.afar { Keys::Stay("another device may not turn it on") } else if from_before { Keys::Stay("this tab is from before the app started again") } else { Keys::AsSaid };
+                if let Some(saved) = host.setup.save_from(&text, temporary, quiet, keys) {
+                    lock(&host.tabs().theirs).have((*saved).clone());
+                    // Every page was told unless it was a quiet one: the switch goes back there too.
+                    if quiet { host.tabs().say(&woke_pages::tell::changed(&saved.to_string())) }
+                }
             }
             said @ (Said::StashSearch(_) | Said::Chat { .. } | Said::Quit | Said::Restart) => host.tell(Word::Page(said)),
             _ => {}

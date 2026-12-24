@@ -54,6 +54,18 @@ pub fn crop(pixels: &[u8], from: Rect, part: Rect) -> Option<Vec<u8>> {
     Some((part.y - from.y..part.y - from.y + part.h).flat_map(|y| { let at = y as usize * row + left; &pixels[at..at + wide] }).copied().collect())
 }
 
+/// Pixels that plainly differ in two pictures of `at`, of which only every so manyth row was
+/// kept: outside of `but`, and inside it. `at` and `but` in the screen's pixels.
+pub fn differ(a: &[u8], b: &[u8], at: Rect, every: i32, but: &[Rect]) -> (usize, usize) {
+    let mut n = (0, 0);
+    for (i, (p, q)) in a.chunks_exact(4).zip(b.chunks_exact(4)).enumerate() {
+        if (0..3).map(|c| p[c].abs_diff(q[c]) as u32).sum::<u32>() <= 24 { continue }
+        let (x, y) = (at.x + i as i32 % at.w, at.y + i as i32 / at.w * every);
+        if but.iter().any(|r| (r.x..r.x + r.w).contains(&x) && (r.y..r.y + r.h).contains(&y)) { n.1 += 1 } else { n.0 += 1 }
+    }
+    n
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,6 +127,18 @@ mod tests {
             assert_eq!((t.x, t.w), (5, 9));
             assert_eq!((t.y..t.y + t.h).collect::<Vec<_>>(), (0..400).filter(|n| (at.y..at.y + at.h).contains(&(n * 3))).collect::<Vec<_>>());
         }
+    }
+    #[test]
+    fn what_changed_in_the_dock_is_counted_apart_to_the_pixel() {
+        let at = r(4, 0, 20, 30);
+        let a = vec![0u8; 20 * 10 * 4];
+        let mut b = a.clone();
+        // The screen's (10, 6), (11, 6) and (10, 9).
+        for (x, row) in [(10, 2), (11, 2), (10, 3)] { b[(row * 20 + x - 4) * 4] = 200 }
+        assert_eq!(differ(&a, &b, at, 3, &[]), (3, 0));
+        assert_eq!(differ(&a, &b, at, 3, &[r(10, 6, 1, 1)]), (2, 1));
+        assert_eq!(differ(&a, &b, at, 3, &[r(10, 6, 2, 4), r(0, 0, 11, 7)]), (0, 3));
+        assert_eq!(differ(&a, &b, at, 3, &[r(12, 0, 9, 30), r(0, 0, 10, 30), r(10, 0, 2, 6), r(10, 10, 9, 9)]), (3, 0));
     }
     #[test]
     fn a_crop_is_never_wider_than_its_picture() {
