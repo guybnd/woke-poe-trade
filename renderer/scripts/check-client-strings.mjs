@@ -1,4 +1,4 @@
-// Checks PoE 1's game wording sheets (public/data/en/client_strings.js)
+// Checks PoE 1's game wording (public/data/en/client_strings.js)
 // against the game's own text (ClientStrings and a few other tables, read with
 // scripts/game-data).
 //

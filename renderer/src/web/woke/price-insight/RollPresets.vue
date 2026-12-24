@@ -87,15 +87,16 @@ async function pickBase (keepOn = false) {
   } finally { baseBusy = false }
 }
 
-// The base price chip's click: turn the Base step on (never off) and search.
-defineExpose({ runBase: () => pickBase(true).catch(() => {}) })
+// The base price chip's click: turn the Base step on (never off) and search. The Base item search only has to run.
+defineExpose({ runBase: () => props.asBase ? emit('apply', 'base') : pickBase(true).catch(() => {}) })
 
 function pick (value: string) {
   if (value === 'base') {
     pickBase().catch(() => {})
     return
   }
-  base.value = null
+  // On the Base item search, the state kept is the Pseudo search's.
+  if (!props.asBase) base.value = null
   if (value === 'value') {
     if (!worth.value) return
     applyValueChanges(props.stats, valueChanges(props.stats, worth.value))

@@ -135,7 +135,7 @@ export function useItemCard (props: CardProps) {
     const own = ownEdit.value
     return own?.visibility === 'Show' ? ([1, 2, 3, 4, 5] as CStep[]).find(n => sameLook(own.patch, n)) ?? 0 : 0
   })
-  const step = computed(() => visible.value ? stepOfRule(rule.value) ?? said.value : 0)
+  const step = computed(() => visible.value ? (byNet.value && rule.value?.type === LV_GEAR_TYPE ? null : stepOfRule(rule.value)) ?? said.value : 0)
   const agrees = computed(() => step.value === said.value && visible.value === (said.value !== 0 || (onRow.value && loot.verdict.value === 'Faint')))
   // Your changes to the whole rule, made in an older version.
   const older = computed(() => props.config.edits.filter(e => e.type === rule.value?.type && (e.kind === 'group' || (e.kind !== 'item' && 'tier' in e && e.tier === rule.value.tier))))

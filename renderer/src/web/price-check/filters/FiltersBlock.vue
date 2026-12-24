@@ -148,7 +148,7 @@ import { vItemTip } from '@/web/woke/ui/tooltip/item-tip'
 // What each of an item's searches is for, on its button.
 const PRESET_TITLES: Record<string, string> = {
   'filters.preset_pseudo': 'Search by its mods and totals',
-  'filters.preset_base_item': 'Search it as a base to craft on: this base and item level, with only the mods that stay on it',
+  'filters.preset_base_item': 'Search it as a base to craft on: this base and item level',
   'filters.preset_bulk': 'Search it as one of many: its kind and tier, not its mods'
 }
 

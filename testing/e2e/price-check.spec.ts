@@ -706,7 +706,7 @@ test('a rare ring switches to Base item and back', async ({ overlay }) => {
   await overlay.copyItem('items/rare-ring.txt')
   const panel = overlay.widget('price-check')
   const tabs = panel.locator('[data-trade-presets]')
-  const life = panel.locator('[data-stat-row]').filter({ hasText: /to maximum Life/i })
+  const life = panel.locator('[data-stat-row]').filter({ hasText: /maximum Life/i })
   await expect(tabs.getByRole('button')).toHaveText(['Pseudo', 'Base item'])
   await expect(life.first()).toBeVisible()
   await expect(panel.locator('[data-base-preset]')).toBeVisible()

@@ -5,7 +5,6 @@ import type { Ref } from 'vue'
 import { ITEM_BY_REF } from '@/assets/data'
 import type { BaseType } from '@/assets/data/interfaces'
 import { createVirtualItem, ItemRarity } from '@/parser/ParsedItem'
-import { poeWebApi } from '@/web/Config'
 import { Host } from '@/web/background/IPC'
 import { useLeagues } from '@/web/background/Leagues'
 import type { WidgetManager } from '@/web/overlay/interfaces'
@@ -146,9 +145,7 @@ export function useItemActions ({ wm, prices, selected, foulPicked, remember, se
   function tradeBeast (name: string) {
     const league = leagues.selectedId.value
     if (!league) { toast(NO_LEAGUE); return }
-    // The international site takes the English name, a regional one its own.
-    const type = poeWebApi() === 'www.pathofexile.com' ? name : ITEM_BY_REF('CAPTURED_BEAST', name)?.[0]?.name ?? name
-    window.open(tradeUrl(league, { type, status: priceCheckTradeStatus() }, getTradeEndpoint()))
+    window.open(tradeUrl(league, { type: name, status: priceCheckTradeStatus() }, getTradeEndpoint()))
   }
 
   // Craft on the picked item (pick 2 C): a base, Normal at item level 82, or a

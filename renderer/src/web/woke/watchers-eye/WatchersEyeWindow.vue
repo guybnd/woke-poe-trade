@@ -85,7 +85,6 @@
 // see every mod Watcher's Eye can roll for them, pick some, and price a jewel
 // with them, in the price check or on the trade site. PoE 1 only.
 import { computed, nextTick, shallowRef, watch } from 'vue'
-import { ITEM_BY_REF } from '@/assets/data'
 import { poeWebApi, saveConfig } from '@/web/Config'
 import { useLeagues } from '@/web/background/Leagues'
 import { WButton, WChip, WIcon, WInfo, WPanel, WSegmented, itemArt, vItemTip } from '../ui'
@@ -100,7 +99,7 @@ import { loadoutOf } from '../pob-builds/build-model'
 import JewelFoot from '../megalo/JewelFoot.vue'
 import JewelLoad from '../megalo/JewelLoad.vue'
 import SavedMenu from '../megalo/SavedMenu.vue'
-import { WATCHERS_EYE, WATCHERS_EYE_BASE, WE_AURAS, WE_MAX_MODS, auraOfGem, byAura, clampMin, weItemText, weMods, weRowParts, weTradeQuery } from './mods'
+import { WATCHERS_EYE, WE_AURAS, WE_MAX_MODS, auraOfGem, byAura, clampMin, weItemText, weMods, weRowParts, weTradeQuery } from './mods'
 import type { WeAura, WeMod } from './mods'
 import { weStatId } from './trade'
 import type { WatchersEyeWidget } from './widget'
@@ -352,13 +351,7 @@ function tradeUrl (): string {
   const league = leagues.selectedId.value
   if (!league) return ''
   const q = weTradeQuery(mods.value, picksFor(), weStatId, { atLeast: atLeast.value, status: priceCheckTradeStatus().option })
-  const host = poeWebApi()
-  // The international site takes English names, a regional one its own.
-  if (host !== 'www.pathofexile.com') {
-    q.query.name = ITEM_BY_REF('UNIQUE', WATCHERS_EYE)?.[0]?.name ?? WATCHERS_EYE
-    q.query.type = ITEM_BY_REF('ITEM', WATCHERS_EYE_BASE)?.[0]?.name ?? WATCHERS_EYE_BASE
-  }
-  return tradeSearchUrl(league, q, { host })
+  return tradeSearchUrl(league, q, { host: poeWebApi() })
 }
 function tradeName (): string { return `${WATCHERS_EYE}: ${defaultName()}` }
 

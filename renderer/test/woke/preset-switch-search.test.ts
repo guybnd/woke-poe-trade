@@ -67,4 +67,22 @@ describe.each([['poe1', 'items/rare-body-armour-ar-ev.txt', 'items/map-rare-t16.
     expect([state.exchangeView, state.doSearch]).toEqual([false, false])
     unmount()
   })
+
+  // Bulk has no rows to show or untick a mod added by hand.
+  it('to Bulk leaves the added mods behind, and they are there again on the way back', async () => {
+    const { state, unmount } = mountSetup(CheckedItem, { item: parseItem(fixture(mapFile)), advancedCheck: true })
+    await settle()
+    const presets: Array<{ id: string, active: boolean }> = state.presets
+    const first = presets.find(p => p.active)!.id
+    expect(presets.map(p => p.id)).toContain('filters.preset_bulk')
+    const added = [{ ref: 'x', text: 'x', tradeIds: ['explicit.stat_1'], disabled: false }]
+    state.itemFilters.addedMods = added
+    state.selectPreset('filters.preset_bulk')
+    await settle()
+    expect(state.itemFilters.addedMods).toBeUndefined()
+    state.selectPreset(first)
+    await settle()
+    expect(state.itemFilters.addedMods).toEqual(added)
+    unmount()
+  })
 })

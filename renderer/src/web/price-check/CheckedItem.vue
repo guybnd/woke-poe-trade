@@ -785,9 +785,8 @@ export default defineComponent({
       presets: computed(() => presets.value.presets.map(preset =>
         ({ id: preset.id, active: (preset.id === presets.value.active) }))),
       selectPreset (id: string) {
-        // woke: each preset has its own filters; the added mods go along.
-        const added = itemFilters.value.addedMods
-        const groups = itemFilters.value.addedGroups
+        // woke: each preset has its own filters; the added mods go along, except into Bulk, which has no rows to show them.
+        const { addedMods: added, addedGroups: groups } = id === 'filters.preset_bulk' ? {} as Partial<ItemFilters> : itemFilters.value
         presets.value.active = id
         if (added) itemFilters.value.addedMods = added
         if (groups) itemFilters.value.addedGroups = groups

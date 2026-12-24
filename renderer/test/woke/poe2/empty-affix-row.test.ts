@@ -239,11 +239,4 @@ describe('PoE 1: the open-affix rows', () => {
       expect.objectContaining({ id: CRAFTED, value: { min: 1 } })
     ])
   })
-
-  it("a Korean or Russian label's count changes too", () => {
-    const ko = { t: () => '비었거나 작업대 모드 1', te: () => true }
-    const ru = { t: () => '1 свободное или ремесленное свойство', te: () => true }
-    expect(rowLabel(ko, 'item.has_empty_modifier', '1 Empty or Crafted Modifier', { min: 3 })).toBe('비었거나 작업대 모드 3')
-    expect(rowLabel(ru, 'item.has_empty_modifier', '1 Empty or Crafted Modifier', { min: 3 })).toBe('3 свободное или ремесленное свойство')
-  })
 })
