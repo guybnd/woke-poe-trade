@@ -7324,6 +7324,7 @@ dependencies = [
  "woke-dock",
  "woke-filter-ui",
  "woke-install",
+ "woke-live",
  "woke-loot",
  "woke-net",
  "woke-over",
@@ -7334,6 +7335,7 @@ dependencies = [
  "woke-screen",
  "woke-settings",
  "woke-setup",
+ "woke-signin",
  "woke-ui",
  "woke-web",
 ]
@@ -7426,6 +7428,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-live"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "woke-core",
+ "woke-loot",
+ "woke-net",
+ "woke-pages",
+ "woke-price",
+]
+
+[[package]]
 name = "woke-look"
 version = "0.0.0"
 dependencies = [
@@ -7497,6 +7513,7 @@ dependencies = [
  "regex",
  "serde_json",
  "sha2",
+ "url",
  "webview2-com",
  "windows 0.62.2",
  "woke-net",
@@ -7506,6 +7523,7 @@ dependencies = [
 name = "woke-panel"
 version = "0.0.0"
 dependencies = [
+ "base64 0.22.1",
  "flate2",
  "futures",
  "gpui",
@@ -7581,6 +7599,19 @@ dependencies = [
  "woke-loot",
  "woke-prefs-lock",
  "woke-settings",
+]
+
+[[package]]
+name = "woke-signin"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "windows 0.62.2",
+ "woke-background",
+ "woke-core",
+ "woke-net",
+ "woke-pages",
+ "woke-web",
 ]
 
 [[package]]

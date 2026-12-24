@@ -47,7 +47,7 @@ const LEAGUES = ['Standard', 'Mirage']
 const RANGE = 10
 
 const dir = (d: string) => fixtureFiles(d, '.txt').map(f => `${d}/${f}`)
-const FILES: Record<Game, () => string[]> = {
+export const FILES: Record<Game, () => string[]> = {
   poe1: () => [...dir('items'), ...dir('items-new-league'), ...dir('pickers/poe1'), ...dir('quest-items').filter(f => !f.includes('/poe2-')), ...dir('ninja-picks-price')],
   poe2: () => [...dir('poe2'), ...dir('pickers/poe2'), ...dir('quest-items').filter(f => f.includes('/poe2-'))]
 }
@@ -80,11 +80,11 @@ const rowOrGroup = (s: FilterOrGroup) => s.group
   ? plain({ group: s.group, expanded: s.expanded, meta: row(s.meta), stats: s.stats.map(row) })
   : row(s)
 
-function bodyOf (filters: ItemFilters, stats: FilterOrGroup[]): unknown {
+export function bodyOf (filters: ItemFilters, stats: FilterOrGroup[]): unknown {
   const body = createTradeRequest(filters, stats)
   return JSON.parse(JSON.stringify(isPoe2Data() ? toPoe2Request(body) : body))
 }
-const attempt = <T>(f: () => T): T | { throws: true } => { try { return f() } catch { return { throws: true } } }
+export const attempt = <T>(f: () => T): T | { throws: true } => { try { return f() } catch { return { throws: true } } }
 
 // ---- one open check ----
 
@@ -95,7 +95,7 @@ vi.mock('@/web/woke/price-insight/stat-actions', async (original) => {
   return { ...real, useStatActions: () => current }
 })
 
-function build (item: ParsedItem, league: string) {
+export function build (item: ParsedItem, league: string) {
   const out = createPresets(item, {
     league, merchantOnly: true, currency: null, collapseListings: 'api', activateStockFilter: false, searchStatRange: RANGE, useEn: false
   })

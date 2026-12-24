@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::thread::ThreadId;
 use std::time::Duration;
-use woke_background::Background;
+use woke_background::{Background, PcClock, Signed};
 use woke_core::Game;
 use woke_net::Client;
 use woke_net::http::{Transport, WinHttp};
@@ -22,7 +22,7 @@ use woke_setup::{Ask, Setup};
 use woke_web::{Browser, Event, Mouth, Options, Own, Place, page};
 
 /// Drawn natively, so never on a page.
-pub const NATIVE: [&str; 3] = ["menu", "price-check", "woke-loot-filter"];
+pub const NATIVE: [&str; 4] = ["menu", "price-check", "woke-loot-filter", "notices"];
 const SETUP: (i32, i32) = (820, 600);
 
 /// For the overlay, from any thread.
@@ -129,6 +129,7 @@ impl woke_background::Events for Events {
         }
         self.mouths.say(&woke_pages::event(name, payload))
     }
+    fn log(&self, line: &str) { let _ = self.tell.unbounded_send(Word::Log(line.into())); }
 }
 
 /// What only the app can do for the settings and the setup window.
@@ -224,7 +225,7 @@ impl Host {
     pub fn sight(&self) -> Option<Arc<Sight>> { lock(&self.playing).sight.clone() }
     /// What the page would be told, for a native window. It may take long.
     pub fn ask(&self, op: &str, args: &Value) -> Option<Result<String, String>> {
-        self.sight().and_then(|s| s.answer_text(op, args)).or_else(|| self.desk().background.answer_text(op, args))
+        Some(self.desk().pages.answer(op, args))
     }
 
     fn desk(&self) -> Arc<Desk> {
@@ -236,7 +237,14 @@ impl Host {
     }
     fn make_desk(&self, poe2: bool, client: Option<Client>, sight: Option<Arc<Sight>>) -> Desk {
         let events: Arc<dyn woke_background::Events> = Arc::new(Events { mouths: self.mouths.clone(), tell: self.tell.clone(), host: Arc::default() });
-        let background = Arc::new(Background::new(paths::kept(), if poe2 { woke_background::Game::Poe2 } else { woke_background::Game::Poe1 }, events));
+        let background = Background::new(paths::kept(), if poe2 { woke_background::Game::Poe2 } else { woke_background::Game::Poe1 }, events);
+        // Stash, sales and your character, on the app's one login.
+        let login = client.as_ref().and_then(|_| crate::web::login().ok());
+        let background = Arc::new(match &login {
+            Some(l) => background.signed(Signed { transport: l.transport(), login: Arc::new(l.clone()), clock: Arc::new(PcClock) }),
+            None => background,
+        });
+        if let Some(l) = &login { l.follow(&background) }
         background.start();
         if let Some(c) = &client { c.watch(Arc::new(Counted(background.clone()))) }
         // Links to builds lead to other sites, and never with the login.

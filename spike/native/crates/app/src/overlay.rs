@@ -24,6 +24,8 @@ use woke_settings::{Settings, keys};
 mod leagues;
 mod loot_window;
 mod marks;
+mod new_data;
+mod notices;
 use loot_window::LootWindow;
 mod place;
 use futures::StreamExt;
@@ -37,9 +39,9 @@ use woke_core::parser::item::ItemRarity;
 use woke_core::{BaseType, Game, GameData, Namespace, ParsedItem};
 use woke_filter_ui::{CardEvent, Disk, Editor, EditorEvent, Filter, FilterEvent, ItemCard};
 use woke_net::art::Pictures;
-use woke_net::http::{Transport, WinHttp};
+use woke_net::http::Transport;
 use woke_net::prices::clusters::Clusters;
-use woke_net::prices::store::Prices;
+use woke_net::prices::store::{Last, Prices};
 use woke_net::{Client, ClientOptions};
 use woke_net::prices::history::History;
 use woke_net::prices::trust::CardChances;
@@ -110,18 +112,21 @@ const SIDE_PANEL: f32 = 986. / 1600.;
 const CIRCLE: f32 = 80.;
 
 
-/// One game's items and mods, read once.
-pub struct Books { pub kit: Arc<Kit> }
+/// One game's items and mods, read once. `root`: the "public" folder they are from.
+pub struct Books { pub kit: Arc<Kit>, pub root: std::path::PathBuf, /** Newer than the app's own. */ pub set: Option<woke_live::Set> }
 impl Books {
-    pub fn read(game: Game) -> Result<Books, String> {
-        let data = GameData::load(&paths::data(), game).map_err(|e| format!("{e:?}"))?;
-        let tables = Tables::load(&paths::data().join("data"), game).map_err(|e| format!("{e:?}"))?;
-        Ok(Books { kit: Arc::new(Kit::new(Arc::new(data), tables, &paths::data().join("data"), &paths::kept().join(if game == Game::Poe2 { "poe2" } else { "poe1" }))) })
+    /// The app's own.
+    pub fn read(game: Game) -> Result<Books, String> { Self::read_at(paths::data(), None, game) }
+    pub fn read_at(root: std::path::PathBuf, set: Option<woke_live::Set>, game: Game) -> Result<Books, String> {
+        let data = GameData::load(&root, game).map_err(|e| format!("{e:?}"))?;
+        let files = root.join("data");
+        let tables = Tables::load(&files, game).map_err(|e| format!("{e:?}"))?;
+        Ok(Books { root, set, kit: Arc::new(Kit::new(Arc::new(data), tables, &files, &paths::kept().join(if game == Game::Poe2 { "poe2" } else { "poe1" }))) })
     }
     /// The mod tiers, for the menu and the wheel. Half the reading time, so not before "ready".
     pub fn read_tiers(&self) -> Result<(), String> {
         let game = if self.kit.data.is_poe2() { Game::Poe2 } else { Game::Poe1 };
-        let tiers = Tiers::load(&paths::data().join("data"), game).map_err(|e| format!("{e:?}"))?;
+        let tiers = Tiers::load(&self.root.join("data"), game).map_err(|e| format!("{e:?}"))?;
         let _ = self.kit.tiers.set(tiers);
         self.kit.read_unid_rules();
         Ok(())
@@ -148,7 +153,7 @@ impl Books {
 
 /// The trade client and price book of one game.
 pub fn market(poe2: bool, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
-    let client = Client::new(ClientOptions { poe2, ..Default::default() })?;
+    let client = Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?);
     let prices = Prices::new(&client, paths::kept(), paths::data().join("data"), changed);
     Ok(Market { client, prices: Arc::new(prices) })
 }
@@ -182,6 +187,8 @@ struct Open { shown: Shown, fade: Option<Duration>, _events: Vec<Subscription> }
 pub struct Overlay {
     pub(crate) books: Option<Arc<Books>>,
     market: Option<(Market, Sources)>,
+    /// Each game's last prices, for when it starts again soon.
+    prices: [Option<Last>; 2],
     league: String,
     /// The instant card's range, as last left.
     span: Span,
@@ -252,6 +259,9 @@ pub struct Overlay {
     pub(crate) judged: Option<crate::verdict::Judge>,
     /// New prices on their way to the filter.
     pricing: Option<Task<()>>,
+    notices: notices::Notices,
+    /// Looks for newer item data while the game runs.
+    newer: Option<Task<()>>,
     count: usize,
     log: bool,
     /// Never calls the trade site or poe.ninja, for tests.
@@ -273,7 +283,7 @@ impl Overlay {
                 self.load(self.game_of(&title), window, cx);
             }
             Event::GameRect { rect, scale } => { self.tools.update(cx, |t, _| t.placed(rect)); self.rect = rect; self.scale = scale; cx.notify() }
-            Event::GameGone => { (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, _| t.shut()); self.close(cx); self.last = None; self.books = None; self.market = None; self.forget_filter(); self.marks_clear(cx) }
+            Event::GameGone => { (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.newer = None; self.drop_market(); self.forget_filter(); self.marks_clear(cx) }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
                 self.marks_front(game || overlay, cx);
@@ -322,7 +332,7 @@ impl Overlay {
                 game_actions::hand(game_actions::chat_dropped(&text));
                 if let Some((t, _)) = self.whisper.take_if(|w| w.1 == text) { let _ = t.update(cx, |t, cx| t.not_sent(cx)); }
             }
-            Event::Log(line) => self.say(line),
+            Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
             Event::HotkeysFailed(keys) => {
                 self.say(format!("hotkeys taken: {}", keys.join(", ")));
                 self.host.setup.hotkeys_failed(keys);
@@ -370,13 +380,21 @@ impl Overlay {
         platform::send(Cmd::RestoreClipboard(on("restoreClipboard")));
         platform::send(Cmd::StashScroll(on("stashScroll")));
         platform::send(Cmd::Hotkeys(s.shortcuts()));
+        let keys = on("logKeys");
         drop(s);
         self.see_tray();
+        if std::mem::replace(&mut self.notices.keys, keys) != keys { platform::send(Cmd::LogKeys(keys)); self.on_screen(); cx.notify() }
     }
     fn see_tray(&self) {
         let s = self.settings.borrow();
         let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
         crate::tray::set(crate::tray::Now { found: self.found, key: text("overlayKey"), icon: text("appIcon") });
+    }
+    /// The price check's hammer: with its key, as the player set it.
+    fn craft_help(&self) -> Option<SharedString> {
+        let s = self.settings.borrow();
+        let key = match &s.widget("woke-craft")["hotkey"] { serde_json::Value::Null if s.widget("woke-craft").is_null() => "Alt + C", k => k.as_str().unwrap_or("") };
+        s.widget_on("woke-craft").then(|| if key.is_empty() { "Craft this item: try currency on it".into() } else { format!("Craft this item: try currency on it ({key} on an item in game)").into() })
     }
     fn pin_key(&self) -> Option<String> { self.settings.borrow().widget("price-check")["wokePinKey"].as_str().filter(|k| !k.is_empty()).map(Into::into) }
     fn docked(&mut self, e: &DockEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -530,6 +548,7 @@ impl Overlay {
         }
     }
     fn save_settings(&self) {
+        self.keep_prices();
         if self.trial { return }
         let s = self.settings.borrow();
         // One that has the overlay to itself (Settings) doesn't open with the next start.
@@ -571,11 +590,11 @@ impl Overlay {
         self.settings.borrow_mut().game = settings_game(game);
         self.apply_settings(cx);
         self.connect(game == Game::Poe2, cx);
-        let books = cx.background_spawn(async move { Books::read(game).map(Arc::new) });
+        let books = cx.background_spawn(async move { let start = Instant::now(); (new_data::read(game), ms(start.elapsed())) });
         cx.spawn(async move |this, cx| {
-            let books = books.await;
+            let (books, took) = books.await;
             let warm = this.update(cx, |this, cx| match books {
-                Ok(b) => { this.books = Some(b); this.apply_choices(); this.warm(game, cx) }
+                Ok(b) => { this.say(format!("data: read in {took:.1} ms")); this.use_books(b); this.warm(game, cx) }
                 Err(e) => { this.say(format!("data: {e}")); false }
             });
             if !warm.unwrap_or(false) { return }
@@ -592,6 +611,8 @@ impl Overlay {
                     let _ = this.update(cx, |this, _| this.say(format!("memory a minute after launch: {memory}")));
                 }).detach();
                 cx.notify();
+                this.look_for_data(cx);
+                this.look_for_crash(cx);
                 if let Some(b) = this.books.clone() {
                     let tiers = cx.background_spawn(async move { b.read_tiers() });
                     cx.spawn(async move |this, cx| if let Err(e) = tiers.await { let _ = this.update(cx, |this, _| this.say(format!("tiers: {e}"))); }).detach();
@@ -601,9 +622,24 @@ impl Overlay {
         }).detach();
     }
 
+    /// Prices stay fresh with no window open, while a tool that follows them is on.
+    fn keep_prices(&self) {
+        let Some((market, _)) = &self.market else { return };
+        let s = self.settings.borrow();
+        // Today's widgets that ask for prices while they are hidden.
+        let tools: &[&str] = if self.game == Game::Poe2 { &["woke-market-tracker", "woke-loot-filter", "woke-trade"] } else { &["woke-market-tracker", "woke-lab-gems", "woke-scarab-flip"] };
+        market.prices.keep(tools.iter().any(|t| s.widget_on(t)));
+    }
+    fn drop_market(&mut self) {
+        let Some((market, _)) = self.market.take() else { return };
+        // Windows and running work may hold it a while longer.
+        market.prices.stop();
+        if let Some(last) = market.prices.last() { let game = usize::from(last.poe2); self.prices[game] = Some(last) }
+    }
+
     /// The league list, then prices in the league a new player starts in.
     fn connect(&mut self, poe2: bool, cx: &mut Context<Self>) {
-        self.market = None;
+        self.drop_market();
         let game = self.game;
         if self.offline { return self.host.play(game, None) }
         let (tell, mut heard) = mpsc::unbounded();
@@ -613,8 +649,10 @@ impl Overlay {
         self.web.update(cx, |w, _| w.connected(&market.client));
         self.host.play(game, Some(market.client.clone()));
         self.clusters = Some(Clusters::new(&market.client, move || { let _ = clusters.unbounded_send(()); }));
+        market.prices.go_on(self.prices[usize::from(poe2)].take());
         self.market = Some((market.clone(), sources));
         self.apply_choices();
+        self.keep_prices();
         cx.spawn(async move |this, cx| while heard.next().await.is_some() {
             while heard.try_recv().is_ok() {}
             let told = this.update(cx, |this: &mut Overlay, cx| {
@@ -644,7 +682,7 @@ impl Overlay {
     fn loot_prices(&mut self, cx: &mut Context<Self>) {
         let Some((market, sources)) = self.market.clone() else { return };
         let clusters = self.clusters.clone();
-        let (league, game, filter) = (self.league.clone(), self.game, self.filter.clone());
+        let (league, game, filter, root) = (self.league.clone(), self.game, self.filter.clone(), self.root());
         let wait = if filter.is_some() { Duration::from_millis(500) } else { SETTLE };
         self.pricing = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
@@ -655,7 +693,7 @@ impl Overlay {
                 if saved && !disk.dir.join("settings.json").exists() { return Ok(None) }
                 let m = loot::market_of(&market.prices.book(), sources.chances.as_deref(), clusters.as_ref(), &league, sources.league_start);
                 if !saved { return Ok(Some(m)) }
-                woke_filter_ui::keep_written(&paths::data(), &disk, loot::game_of(game), &m).map(|_| None)
+                woke_filter_ui::keep_written(&root, &disk, loot::game_of(game), &m).map(|_| None)
             }).await;
             match (made, filter) {
                 (Ok(Some(m)), Some(f)) => f.update(cx, |f, cx| f.set_market(m, cx)),
@@ -673,7 +711,7 @@ impl Overlay {
     /// The loot filter, read when something first asks for it.
     pub(crate) fn filter(&mut self, cx: &mut Context<Self>) -> Entity<Filter> {
         if let Some(f) = &self.filter { return f.clone() }
-        let f = loot::filter(self.game, self.books.as_ref().map(|b| b.kit.data.clone()), cx);
+        let f = loot::filter(self.root(), self.game, self.books.as_ref().map(|b| b.kit.data.clone()), cx);
         if let Some(b) = &self.books { let unit = b.kit.unit(); f.update(cx, |f, cx| f.show_in(unit, cx)) }
         self.filter = Some(f.clone());
         self.loot_prices(cx);
@@ -932,6 +970,7 @@ impl Overlay {
             PanelEvent::Leagues(act) => this.league_act(*act, cx),
             PanelEvent::TourOver => this.tour_over(),
             PanelEvent::Close => this.shut(cx),
+            PanelEvent::Craft { text, at } => this.craft(text, *at, cx),
             // `hear` has the window it needs.
             PanelEvent::Check(_) => {}
             PanelEvent::Pin => this.set_pinned(!this.pinned, cx),
@@ -939,6 +978,14 @@ impl Overlay {
             PanelEvent::SignIn => { this.signing_in = this.last.as_ref().and_then(|c| if let View::Check(p) = &c.view { Some(p.downgrade()) } else { None }); this.web.update(cx, |w, cx| w.sign_in(cx)); cx.notify() }
             PanelEvent::Chat { text, from } => { this.whisper = Some((from.clone(), text.clone())); platform::send(Cmd::Chat { text: text.clone(), idle: false }) }
         })
+    }
+
+    /// Craft on the checked item, as its own key's copy would open it. The tools don't show under a price check.
+    fn craft(&mut self, text: &str, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let at = ((f32::from(at.x) * self.scale) as i32, (f32::from(at.y) * self.scale) as i32);
+        if !game_actions::hand(game_actions::item("woke-craft-item", text, at, (0, 0), true, Instant::now())) { return self.say("no tools to open Craft in".into()) }
+        if !self.pinned { self.close(cx) }
+        platform::send(Cmd::OpenOverlay);
     }
 
     /// From the card to the window, with a search.
@@ -1072,8 +1119,11 @@ impl Overlay {
                 return Some(View::Odd(odd));
             }
         };
+        // The picture under the mouse at the key press, for which unique an unidentified one is.
+        let host = self.host.clone();
+        let art: woke_panel::ArtLook = Arc::new(move |args| host.ask("unid-art-guess", &args).and_then(Result::ok).and_then(|a| serde_json::from_str(&a).ok()).unwrap_or_default());
         Some(View::Check(cx.new(|cx| {
-            let mut panel = Panel::new(kit, check, league, cx).with_web(web).with_unid(cx);
+            let mut panel = Panel::new(kit, check, league, cx).with_web(web).with_art(art).with_unid(cx);
             if let Some((m, s)) = market { panel = panel.with_market(m).with_prices(s, cx) }
             panel.set_pinned(pinned, cx);
             panel.stays_open(stays);
@@ -1352,7 +1402,7 @@ impl Render for Overlay {
                 };
                 let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return place.opacity(solid).into_any_element() };
                 place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity((SEEN + (1. - SEEN) * t) * solid)).into_any_element()
-            })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.drag_ears(cx))
+            })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.drag_ears(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
     }
@@ -1361,14 +1411,12 @@ impl Render for Overlay {
 /// The internet, or a test's saved answers.
 fn internet(offline: bool) -> Option<Arc<dyn Transport>> {
     if offline { return None }
-    if let Some(saved) = woke_net::saved::Saved::wanted() { return Some(Arc::new(saved)) }
-    WinHttp::new(woke_net::client::USER_AGENT).ok().map(|h| Arc::new(h) as Arc<dyn Transport>)
+    crate::web::connection().ok()
 }
 
 /// Fonts, art, and where item pictures come from.
 pub fn start(offline: bool, cx: &mut App) {
     woke_ui::init(&paths::assets(), cx);
-    woke_panel::item_tip::set_data_root(paths::data());
     let http = internet(offline);
     let pictures = Pictures { dir: paths::kept().join("pictures"), http };
     woke_ui::art::set_fetch(move |url| pictures.get(url));
@@ -1434,16 +1482,73 @@ pub fn run(args: &[String]) {
             ];
             let marks = marks::new(host.clone(), settings.clone(), window, cx);
             let web = cx.new(Web::new);
-            let _web = cx.subscribe(&web, |this: &mut Overlay, _, e: &WebEvent, cx| match e {
+            let _web = cx.subscribe_in(&web, window, |this: &mut Overlay, _, e: &WebEvent, w, cx| match e {
                 WebEvent::SignIn(how) => this.signed_in(*how, cx),
+                WebEvent::Expired(words) => { this.say(words.to_string()); this.note(*words, w, cx) }
                 WebEvent::Log(line) => this.say(line.clone()),
             });
             let tools = cx.new(|cx| Tools::new(settings.clone(), host.clone(), cx));
             let _tools = cx.subscribe_in(&tools, window, |this: &mut Overlay, _, e: &ToolsEvent, w, cx| this.tool_said(e, w, cx));
             Overlay {
-                host, found: false, titled, greeting: false, tools, _tools, web, _web, signing_in: None,
-                text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), noted: Instant::now(), dock, _dock, marks, hidden: false,
-                span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, loot_up: None, loot_place: loot_window::saved_place(), clusters: None, filter: None, areas: vec![], rule: None, judged: None, pricing: None, count: 0, log,
+                // One a line: every feature adds its own here.
+                host,
+                found: false,
+                titled,
+                greeting: false,
+                tools,
+                _tools,
+                web,
+                _web,
+                signing_in: None,
+                text: String::new(),
+                place: place::saved_place(),
+                drag: None,
+                drawn: Rc::default(),
+                leagues: None,
+                leagues_read: false,
+                asking: false,
+                reading: None,
+                hints: place::load("tour.json").unwrap_or_default(),
+                settings,
+                trial: !set.is_empty(),
+                noted: Instant::now(),
+                dock,
+                _dock,
+                marks,
+                hidden: false,
+                span: Span::Day,
+                whisper: None,
+                keys: cx.focus_handle(),
+                pinned: false,
+                hovered: false,
+                active: false,
+                last: None,
+                folds: Arc::new(Folds::open(&paths::kept())),
+                item: None,
+                win: None,
+                books: None,
+                market: None,
+                prices: [None, None],
+                offline,
+                league: "Standard".into(),
+                rect: Rect { x: 0, y: 0, w: 1920, h: 1200 },
+                scale: 1.,
+                used: false,
+                open: None,
+                game: Game::Poe1,
+                loot: None,
+                loot_up: None,
+                loot_place: loot_window::saved_place(),
+                clusters: None,
+                filter: None,
+                areas: vec![],
+                rule: None,
+                judged: None,
+                pricing: None,
+                newer: None,
+                notices: Default::default(),
+                count: 0,
+                log,
             }
         }));
         cx.spawn(async move |cx| {
