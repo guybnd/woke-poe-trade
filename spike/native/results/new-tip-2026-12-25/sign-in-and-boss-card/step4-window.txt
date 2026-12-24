@@ -1,0 +1,41 @@
+
+---- signs-in ----
+  Window(23988728)
+  Changed
+  ok      signed in through the window, which closed by itself
+  ok      the login is kept encrypted
+  ok      a second start has it
+  Changed
+  ok      and knows whose it is, with no window
+passed
+
+---- signs-out ----
+  Window(29624374)
+  Changed
+  Changed
+  ok      signed out with a trade window open
+  login.bin: gone, left: 0
+  ok      nothing left on the disk
+  Window(43976938)
+  Changed
+  ok      signed in again after it
+  Changed
+  ok      and out
+  login.bin: gone, left: 0
+  ok      nothing left then either
+passed
+
+---- sleeps ----
+  ok      the page fell asleep
+  ok      it gave its memory back
+  ok      a sleeping page heard of all three, in order
+  ok      it gave its memory back
+  ok      a resting page did too
+passed
+
+==== signin-window, 9 s ====
+signs-in                     passed
+signs-out                    passed
+sleeps                       passed
+3 passed, 0 failed, 0 skipped
+all good

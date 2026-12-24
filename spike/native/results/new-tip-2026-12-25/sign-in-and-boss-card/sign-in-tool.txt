@@ -1,0 +1,89 @@
+---- starts ----
+passed
+---- one-window-poe1 ----
+passed
+---- one-window-poe2 ----
+passed
+---- signed-in-poe1 ----
+passed
+---- signed-in-poe2 ----
+passed
+---- elsewhere-poe1 ----
+passed
+---- elsewhere-poe2 ----
+passed
+---- login-ends-poe1 ----
+passed
+---- login-ends-poe2 ----
+passed
+---- tool-closes-poe1 ----
+passed
+---- tool-closes-poe2 ----
+passed
+---- browser-breaks-poe1 ----
+passed
+---- browser-breaks-poe2 ----
+passed
+---- put-back-poe1 ----
+passed
+---- put-back-poe2 ----
+passed
+---- gives-back-poe1 ----
+passed
+---- gives-back-poe2 ----
+passed
+---- ends-at-once-poe1 ----
+passed
+---- ends-at-once-poe2 ----
+passed
+---- memory-poe1 ----
+MEMORY  poe1, before opening                                   66.1 MB,  213.1 MB of it and of shared files in the PC's memory, in 4 processes, 1 browsers
+MEMORY  poe1, open and awake                                  137.5 MB,  437.8 MB of it and of shared files in the PC's memory, in 8 processes, 2 browsers
+MEMORY  poe1, open, out of sight and asleep                   137.4 MB,  403.7 MB of it and of shared files in the PC's memory, in 8 processes, 2 browsers
+MEMORY  poe1, tool closed                                      67.9 MB,  229.0 MB of it and of shared files in the PC's memory, in 4 processes, 1 browsers
+MEMORY  poe1, tool closed, a live search running              131.4 MB,  437.4 MB of it and of shared files in the PC's memory, in 8 processes, 2 browsers
+MEMORY  poe1, the live search over                             67.9 MB,  229.0 MB of it and of shared files in the PC's memory, in 4 processes, 1 browsers
+passed
+---- memory-poe2 ----
+MEMORY  poe2, before opening                                   65.8 MB,  213.0 MB of it and of shared files in the PC's memory, in 4 processes, 1 browsers
+MEMORY  poe2, open and awake                                  130.3 MB,  423.9 MB of it and of shared files in the PC's memory, in 8 processes, 2 browsers
+MEMORY  poe2, open, out of sight and asleep                   130.1 MB,  389.7 MB of it and of shared files in the PC's memory, in 8 processes, 2 browsers
+MEMORY  poe2, tool closed                                      67.8 MB,  228.1 MB of it and of shared files in the PC's memory, in 4 processes, 1 browsers
+MEMORY  poe2, tool closed, a live search running              132.8 MB,  436.4 MB of it and of shared files in the PC's memory, in 8 processes, 2 browsers
+MEMORY  poe2, the live search over                             68.8 MB,  230.6 MB of it and of shared files in the PC's memory, in 4 processes, 1 browsers
+passed
+---- old-login ----
+passed
+---- app-closes ----
+passed
+---- app-crashes-start ----
+passed
+---- app-crashes-sign-out ----
+passed
+starts                       passed
+one-window-poe1              passed
+one-window-poe2              passed
+signed-in-poe1               passed
+signed-in-poe2               passed
+elsewhere-poe1               passed
+elsewhere-poe2               passed
+login-ends-poe1              passed
+login-ends-poe2              passed
+tool-closes-poe1             passed
+tool-closes-poe2             passed
+browser-breaks-poe1          passed
+browser-breaks-poe2          passed
+put-back-poe1                passed
+put-back-poe2                passed
+gives-back-poe1              passed
+gives-back-poe2              passed
+ends-at-once-poe1            passed
+ends-at-once-poe2            passed
+memory-poe1                  passed
+memory-poe2                  passed
+old-login                    passed
+app-closes                   passed
+app-crashes-start            passed
+app-crashes-sign-out         passed
+25 passed, 0 failed, 0 skipped
+all good

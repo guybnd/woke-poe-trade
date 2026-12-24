@@ -1,0 +1,11 @@
+---- signs-in ----
+passed
+---- signs-out ----
+passed
+---- sleeps ----
+passed
+signs-in                     passed
+signs-out                    passed
+sleeps                       passed
+3 passed, 0 failed, 0 skipped
+all good

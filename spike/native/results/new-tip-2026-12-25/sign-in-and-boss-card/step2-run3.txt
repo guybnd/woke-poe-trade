@@ -1,0 +1,149 @@
+
+---- starts ----
+  ok      one browser for the tools
+  ok      it ends with its window
+passed
+
+---- one-window-poe1 ----
+  ok      the site's colour on screen, in its place in the tool
+  ok      all of its place and no more
+  ok      it follows the tools' window
+  ok      it follows its tool, and its size
+  ok      another tool lies over it
+  ok      and is gone again
+  ok      a window of the app lies over it
+  ok      clicked, the app has the keyboard
+  ok      the site has it, as the app is told
+  ok      it lies in front now
+  ok      Escape on it is the app's
+  ok      gone with the tools
+  ok      and doesn't keep the keyboard
+  ok      back with them
+  ok      gone when the tools rest
+  ok      back after that
+  this screen: 2560 by 1440 at 150 %
+  ok      gone with its tool
+passed
+
+---- one-window-poe2 ----
+  ok      the site's colour on screen, in its place in the tool
+  ok      all of its place and no more
+  ok      it follows the tools' window
+  ok      it follows its tool, and its size
+  ok      another tool lies over it
+  ok      and is gone again
+  ok      a window of the app lies over it
+  ok      clicked, the app has the keyboard
+  ok      the site has it, as the app is told
+  ok      it lies in front now
+  ok      Escape on it is the app's
+  ok      gone with the tools
+  ok      and doesn't keep the keyboard
+  ok      back with them
+  ok      gone when the tools rest
+  ok      back after that
+  this screen: 2560 by 1440 at 150 %
+  ok      gone with its tool
+passed
+
+---- login-ends-poe1 ----
+  Window(31000816)
+  Changed
+  ok      a login the site has ended shows as ended
+  Changed
+  ok      signed out with it open
+  ok      the login is deleted
+  after the sign-out it came back as a visitor's, 1 calls
+  ok      it came back as a visitor's
+  Changed
+  ok      signed in on the site itself, and the app knows
+  ok      and keeps it
+passed
+
+---- login-ends-poe2 ----
+  Window(31131888)
+  Changed
+  ok      a login the site has ended shows as ended
+  Changed
+  ok      signed out with it open
+  ok      the login is deleted
+  after the sign-out it came back as a visitor's, 1 calls
+  ok      it came back as a visitor's
+  Changed
+  ok      signed in on the site itself, and the app knows
+  ok      and keeps it
+passed
+
+---- put-back-poe1 ----
+  Window(31262960)
+  Changed
+  ok      the browser has the login
+  ok      the browser ended by itself
+  ok      it is back
+  ok      with the very first call
+  ok      the browser ended by itself
+  ok      the price check's site has it too
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  Changed
+  login.bin: gone, left: 0
+  ok      signed out
+  ok      a visitor after a sign-out
+  FAILED  1 browser processes stayed behind and were ended
+FAILED, see above
+
+---- put-back-poe2 ----
+  Window(33030934)
+  Changed
+  ok      the browser has the login
+  ok      the browser ended by itself
+  ok      it is back
+  ok      with the very first call
+  ok      the browser ended by itself
+  ok      the price check's site has it too
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  ok      the browser ended by itself
+  ok      a visitor's cookie made room for it
+  Changed
+  login.bin: gone, left: 0
+  ok      signed out
+  ok      a visitor after a sign-out
+passed
+
+---- old-login ----
+  ok      both logins are there
+  ok      the browser ended by itself
+  ok      both are there after a restart
+  ok      the site's storage too
+  ok      one cookie dropped
+  ok      its storage is gone
+  ok      the site gets no login now
+  ok      one more dropped
+  ok      the site gets none again
+  ok      the browser ended by itself
+  ok      it isn't back after a restart
+  ok      the other site's is still there
+  ok      the browser ended by itself
+passed
+
+==== signin-tool, 52 s ====
+starts                       passed
+one-window-poe1              passed
+one-window-poe2              passed
+login-ends-poe1              passed
+login-ends-poe2              passed
+put-back-poe1                FAILED, see above
+put-back-poe2                passed
+old-login                    passed
+7 passed, 1 failed, 0 skipped
