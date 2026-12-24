@@ -102,7 +102,7 @@ impl Expedition {
                     let chip = pays.as_ref().filter(|_| *priced).map(|(reward, p)| {
                         let (lit, name) = (is_best(p), reward.name.clone());
                         beside(column, text.y + text.height / 2.).pl(px(8.)).child(
-                            div().id(("over-price", i)).relative().flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).h(LG * LINE_HEIGHT + px(if lit { 8. } else { 6. })).rounded(px(2.)).bg(ca(0x0c0a08, 0.92)).text_color(FG)
+                            div().id(("over-price", i)).relative().flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).h(high(LG) + px(if lit { 8. } else { 6. })).rounded(px(2.)).bg(ca(0x0c0a08, 0.92)).text_color(FG)
                                 .map(|d| if lit { d.border_2().border_color(UP).text_color(UP).children(glow(UP, 0.55, 8., 1., 2., 2.)) } else { d.border_1().border_color(LINE_STRONG) })
                                 .children(lit.then(|| icon('\u{f062}', LG)))
                                 .child(price(rates, *p, LG, poe2).semibold())
@@ -163,9 +163,11 @@ fn rated(big: bool) -> Div {
         .map(|d| if big { d.body(XL).line_height(XL * LINE_HEIGHT).gap(px(10.)).pt(px(6.)).pr(px(6.)).pb(px(6.)).pl(px(12.)).max_w(px(640.)) } else { d.body(LG).line_height(LG * LINE_HEIGHT).gap(px(6.)).pt(px(2.)).pr(px(3.)).pb(px(2.)).pl(px(7.)).max_w(px(416.)) })
 }
 fn mods(r: &Rumour) -> Div { div().min_w_0().truncate().text_color(DIM).child(r.mods.clone()) }
+/// #0a0806 on the page, and never see-through there: a hair off, so the panels' opacity passes it by.
+const TIER: Rgba = c(0x0a0807);
 fn tier(rating: &str, best: bool, big: bool) -> Div {
     let colour = match rating.trim().chars().next().map(|c| c.to_ascii_uppercase()) { Some('S') => c(0xf480f6), Some('A') if rating.contains('+') => c(0xffec6e), Some('A') => c(0x78d878), Some('B') => c(0x60b0e8), Some('D') => c(0xd66060), _ => c(0xb0b0b0) };
-    div().relative().flex_none().flex().items_center().justify_center().gap(px(4.)).rounded(px(2.)).label(if big { XL } else { LG }).bg(PANEL_SOLID).border_1().border_color(if best { FRAME_HI } else { FRAME }).text_color(colour)
+    div().relative().flex_none().flex().items_center().justify_center().gap(px(4.)).rounded(px(2.)).label(if big { XL } else { LG }).bg(TIER).border_1().border_color(if best { FRAME_HI } else { FRAME }).text_color(colour)
         .map(|d| if big { d.min_w(px(40.)).px(px(8.)).py(px(2.)) } else { d.min_w(px(26.)).px(px(5.)).py(px(1.)) })
         .when(best, |d| d.children(glow(GOLD_HI, 0.45, 6., 0., 2., 1.)).child(icon('\u{f005}', LG).text_color(STAR)))
         .child(rating.to_owned())

@@ -49,6 +49,6 @@ impl Overlay {
         self.redrawn();
         cx.notify();
     }
-    /// The dock, the loot filter and its item card.
+    /// The icons over the game, the loot filter and its item card. The dock has sizes of its own.
     pub(super) fn panel_zoom(&self) -> f32 { look::now().panel_zoom(self.rect.h as f32 / self.scale) }
 }

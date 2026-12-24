@@ -10,6 +10,7 @@ const shots = fs.readdirSync(path.join(FIXTURES, 'screens')).filter(f => /^essen
 test.setTimeout(600_000)
 
 test('essence', async ({ overlay }) => {
+  if (process.env.WOKE_LOOK) await overlay.page.addInitScript(l => { const [text, solid] = l.split(','); localStorage.setItem('woke.textScale', text); localStorage.setItem('woke.panelOpacity', solid) }, process.env.WOKE_LOOK)
   fs.mkdirSync(out, { recursive: true })
   await overlay.page.route('https://web.poecdn.com/**', (route) => {
     const file = path.join(FIXTURES, 'icons', decodeURIComponent(new URL(route.request().url()).pathname))

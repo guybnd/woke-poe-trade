@@ -52,7 +52,10 @@ impl Overlay {
                 self.tools.read(cx).told();
                 self.dock.update(cx, |_, cx| cx.notify());
             }
-            PlayEvent::Shown(on) => self.see_play(*on),
+            PlayEvent::Shown(on) => {
+                self.say(format!("dock over the game: {}", if *on { self.play.icons.read(cx).names() } else { "put away".into() }));
+                self.see_play(*on);
+            }
             PlayEvent::Open(id) => self.open_from_play(*id, window, cx),
             PlayEvent::Settings(page) => self.open_page(page, cx),
             PlayEvent::Search(text) => self.asked(&Said::StashSearch(text.clone()), window, cx),

@@ -6,6 +6,7 @@ use serde::{Deserialize, Deserializer};
 use std::sync::Arc;
 use woke_ui::art;
 use woke_ui::theme::*;
+use crate::FAINT;
 use woke_ui::widgets::{picture_or, tip};
 
 type Place = (f32, f32, f32, f32);
@@ -52,6 +53,8 @@ pub enum Part {
     Field { r: Place, u: u32, n: u32, v: String, #[serde(default)] ph: String, s: f32, #[serde(deserialize_with = "one")] c: Rgba, #[serde(default)] num: bool, #[serde(default)] right: bool, #[serde(default)] on: bool },
     /// A picture as a ground, its size, place and repeating as CSS says them.
     Back { r: Place, src: String, size: String, at: String, rep: String },
+    /// A picture stretched between its two ends.
+    Plate { r: Place, src: String, slice: f32, end: f32 },
     /// Colours fading into each other, each with its place from 0 to 1.
     Fade { r: Place, #[serde(deserialize_with = "stops")] stops: Vec<(f32, Rgba)>, #[serde(default)] down: bool, #[serde(default)] round: f32 },
     /// `over`: the page is told when the mouse comes and goes. `still`: it's no button.
@@ -106,6 +109,11 @@ impl Picture {
                     let ((x, wide, fx), (y, tall, fy)) = (line(across, from.0, one.0, b.size.width), line(down, from.1, one.1, b.size.height));
                     art::tile(w, &image, Bounds::new(b.origin + point(x, y), gpui::size(wide, tall)), (one.0 * z, one.1 * z), (fx, fy));
                 }).size_full()).into_any_element()
+            }
+            Part::Plate { r, src, slice, end } => {
+                let Some(image) = src.strip_prefix("/images/").and_then(art::image) else { return at(r).into_any_element() };
+                let (slice, end) = (*slice, *end * ink.z);
+                at(r).child(canvas(|_, _, _| (), move |b, _, w, _| art::plate(w, &image, b, slice, end)).size_full()).into_any_element()
             }
             Part::Fade { r, stops, down, round } => {
                 let whole = if *down { r.3 } else { r.2 } * ink.z;
