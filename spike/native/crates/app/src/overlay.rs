@@ -359,6 +359,7 @@ impl Overlay {
                 self.marks_know(cx);
             }
             Event::Focus { game, overlay } => {
+                if overlay { self.host.tabs().overlay_used() }
                 self.active = overlay;
                 self.kept_opened(overlay, cx);
                 crate::performance::in_game(game);
@@ -380,6 +381,8 @@ impl Overlay {
                 cx.notify();
             }
             Event::ItemText { target, focus_overlay, text, at, pressed } => {
+                // As in today's app, the page used last gets it: you check an item in a tab beside the game.
+                if self.host.tabs().takes(|| game_actions::item_for_tab(&target, &text, at, focus_overlay, pressed)) { return }
                 let corner = (self.rect.x, self.rect.y);
                 let copy = |text: &str| game_actions::item(&target, text, at, corner, focus_overlay, pressed);
                 match target.as_str() {
@@ -389,6 +392,7 @@ impl Overlay {
                     _ => if !game_actions::hand(copy(&text)) { self.other(&target, window, cx) } else if focus_overlay && !self.pinned { self.close(cx) },
                 }
             }
+            Event::ItemFailed { target, at } if self.host.tabs().takes(|| game_actions::no_item_for_tab(&target, at)) => {}
             Event::ItemFailed { target, .. } => { self.say(format!("no item text for {target}")); match target.as_str() {
                 keys::PRICE_CHECK => self.reopen(window, cx),
                 keys::FILTER_RULE => self.note("The game gave no item text for what is under the mouse.", window, cx),
@@ -632,6 +636,13 @@ impl Overlay {
             Word::OpenSettings => { platform::send(Cmd::OpenOverlay); self.open_settings("settings", cx) }
             // It reads files and starts a browser.
             Word::OpenSetup => { let host = self.host.clone(); cx.background_spawn(async move { host.setup.open_setup() }).detach() }
+            Word::Page(said) => match said {
+                Said::Quit => self.end(false, cx),
+                Said::Restart => self.end(true, cx),
+                said => { platform::page_asked(&said); }
+            },
+            Word::OpenTab => { let host = self.host.clone(); cx.background_spawn(async move { host.open_tab() }).detach() }
+            Word::TabLink => { let host = self.host.clone(); cx.background_spawn(async move { host.copy_tab_link() }).detach() }
             Word::OpenFolder => {
                 use woke_pages::desk::Desk as _;
                 // The settings are in its apt-data, the log beside that.
@@ -1795,6 +1806,7 @@ pub fn run(args: &[String]) {
     // Setup opens by itself the first time, but not in a test.
     let (setup, test) = (flag("--setup"), offline || flag("--title") || flag("--no-setup"));
     let stand_in = after("--title");
+    let listen: Vec<String> = args.iter().filter(|a| a.starts_with("--listen")).cloned().collect();
     let rigged = stand_in.is_some() && flag("--rig");
     if log && stand_in.is_some() { woke_ui::places::on() }
     gpui_platform::application().run(move |cx| {
@@ -1807,6 +1819,7 @@ pub fn run(args: &[String]) {
         let tips = word.clone();
         woke_ui::tips::heard_by(move || { let _ = tips.unbounded_send(Word::Tips); });
         let host = Host::new(word.clone(), !test, offline);
+        if !listen.is_empty() { let host = host.clone(); std::thread::spawn(move || host.listen(&listen)); }
         if !test { crate::admin::start(host.setup.clone(), word) }
         looks::first(|| host.setup.page_storage(), cx);
         let (first, sight, titled) = (host.clone(), host.clone(), stand_in.is_some());
