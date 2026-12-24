@@ -10,7 +10,7 @@ A test never gets the real ones. A run is a test with `--title`, `--rig` or
 Both are full paths. Without one of them, or with a real one, the app stops
 before it reads anything: exit code 78 and a line that starts with "Stopped: a
 test would have used the real user's folders". Real is the user's own folder or
-one above it, what today's app, Awakened PoE Trade or this app keep, and
+one above it, the game's in My Games (OneDrive's too), what today's app, Awakened PoE Trade or this app keep, and
 `native-data` (start.cmd's). An installed copy can't be a test.
 
 `WOKE_NATIVE_KEPT` alone makes no test: the starter and start.cmd set it for a

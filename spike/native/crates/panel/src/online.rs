@@ -1,5 +1,6 @@
 //! Which sellers, how long ago, which league and which currency a search asks
 //! for: the menu under the listings' "Merchant Only".
+use woke_ui::places::Placed as _;
 use super::Panel;
 use std::time::Duration;
 use gpui::{AnyElement, Context, Pixels, Point, SharedString, anchored, deferred, div, prelude::*, px};
@@ -72,7 +73,7 @@ impl Panel {
         let poe2 = self.data.is_poe2();
         type Set = Box<dyn Fn(&mut TradeOptions)>;
         let pick = |id: SharedString, mark: char, on: bool, word: SharedString, set: Set, cx: &mut Context<Self>| {
-            div().id(id).flex().items_center().gap(px(5.)).h(look::tall(22.)).cursor_pointer().whitespace_nowrap().text_color(if on { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
+            div().placed(id).flex().items_center().gap(px(5.)).h(look::tall(22.)).cursor_pointer().whitespace_nowrap().text_color(if on { GOLD_HI } else { DIM }).hover(|s| s.text_color(FG))
                 .child(icon(mark, px(12.))).child(word).on_click(cx.listener(move |this, _, _, cx| this.set_trade(cx, |t| set(t)))).into_any_element()
         };
         let radio = |on: bool| if on { '\u{f058}' } else { '\u{f111}' };
@@ -105,7 +106,7 @@ impl Panel {
             }
         }
         Some(deferred(anchored().position(o.at).snap_to_window_with_margin(px(8.)).child(
-            div().id("online-menu").occlude().p(px(8.)).flex().gap(px(32.)).body(MD)
+            div().placed("online-menu").occlude().p(px(8.)).flex().gap(px(32.)).body(MD)
                 .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)])
                 .on_hover(cx.listener(|this, on: &bool, _, cx| { this.who_hover.menu = *on; if !on { this.leave_online(cx) } }))
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.shut_online(cx); }))

@@ -1,6 +1,8 @@
 //! An unidentified unique: the pick between the uniques on its base, and the
 //! line that says which one is priced.
+use woke_ui::places::Placed as _;
 use super::by_name::rolled;
+use super::item_tip::inspect::with_menu;
 use super::item_tip::{has_item_tip, item_tip};
 use super::unid_art::{self, ArtLook, Guess};
 use super::{Kit, Panel};
@@ -194,7 +196,8 @@ impl Panel {
     }
 
     fn unique_name(&self, id: (&'static str, usize), r: &Row) -> AnyElement {
-        div().id(id).child(r.base.name.clone()).when_some(r.tip.clone(), |d, t| d.tooltip(item_tip(self.data.clone(), t))).into_any_element()
+        let name = self.with_name_menu(div().placed(id), super::item_menu::Named::Item(r.base.ref_name.clone())).child(r.base.name.clone());
+        name.when_some(r.tip.clone(), |d, t| d.tooltip(with_menu(item_tip(self.data.clone(), t)))).into_any_element()
     }
     /// Over the check: the pick, or the one that was taken with a way to change it.
     pub(crate) fn unid_part(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -209,7 +212,7 @@ impl Panel {
         let waiting = if u.order.is_none() { u.of.on_base.len() } else { 0 };
         let tiles: Vec<_> = (0..waiting).map(|_| div().flex_1().min_w_0().p(px(8.)).h(px(66.)).bg(CHIP_ON).border_1().border_color(ca(0, 0.)).rounded(px(4.)).into_any_element()).chain(u.rows.iter().enumerate().map(|(i, r)| {
             let (pick, best) = (r.base.clone(), u.guess.is_best(&r.base.ref_name));
-            div().id(("unid", i)).flex_1().min_w_0().flex().items_center().gap(px(12.)).p(px(8.)).bg(CHIP_ON).border_1().border_color(if best { ACCENT } else { ca(0, 0.) }).rounded(px(4.)).cursor_pointer().hover(|s| s.border_color(if best { ACCENT } else { CHIP_LINE }))
+            div().placed(("unid", i)).flex_1().min_w_0().flex().items_center().gap(px(12.)).p(px(8.)).bg(CHIP_ON).border_1().border_color(if best { ACCENT } else { ca(0, 0.) }).rounded(px(4.)).cursor_pointer().hover(|s| s.border_color(if best { ACCENT } else { CHIP_LINE }))
                 .child(item_picture(&r.base.icon, 48.))
                 .child(div().flex_1().min_w_0().flex().flex_col().line_height(relative(1.25)).child(self.unique_name(("unid-name", i), r))
                     // Its line is kept, so a late price moves nothing.
@@ -235,14 +238,14 @@ impl Panel {
         let head = div().flex().items_center().gap(px(8.)).px(px(16.)).py(px(3.)).bg(WELL).border_b_1().border_color(LINE).body(MD)
             .child(item_picture(&now.icon, 22.))
             .child(div().min_w_0().truncate().text_color(UNIQUE).map(|d| match row { Some(r) => d.child(self.unique_name(("unid-now", 0), r)), None => d.child(now.name.clone()) }))
-            .child(div().id("unid-why").flex_none().ml(px(-4.)).text_color(DIM).tooltip(tip(why)).child(icon('\u{f00c}', px(10.))))
+            .child(div().placed("unid-why").flex_none().ml(px(-4.)).text_color(DIM).tooltip(tip(why)).child(icon('\u{f00c}', px(10.))))
             .child(div().flex_1())
-            .child(div().id("unid-change").flex_none().text_size(SM).text_color(DIM).underline().cursor_pointer().hover(|s| s.text_color(ACCENT)).child(if u.open { "Close" } else { "Change" })
+            .child(div().placed("unid-change").flex_none().text_size(SM).text_color(DIM).underline().cursor_pointer().hover(|s| s.text_color(ACCENT)).child(if u.open { "Close" } else { "Change" })
                 .on_click(cx.listener(|this, _, _, cx| { if let Some(u) = &mut this.unid { u.open = !u.open } cx.notify() })));
-        let list = u.open.then(|| div().id("unid-list").max_h(px(256.)).overflow_y_scroll().border_b_1().border_color(LINE).flex().flex_col().num(MD).font_weight(FontWeight::NORMAL)
+        let list = u.open.then(|| div().placed("unid-list").max_h(px(256.)).overflow_y_scroll().border_b_1().border_color(LINE).flex().flex_col().num(MD).font_weight(FontWeight::NORMAL)
             .children(u.rows.iter().enumerate().map(|(i, r)| {
                 let (pick, on) = (r.base.clone(), r.base.ref_name == now.ref_name);
-                div().id(("unid-row", i)).flex_none().flex().items_center().gap(px(8.)).px(px(16.)).py(px(3.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
+                div().placed(("unid-row", i)).flex_none().flex().items_center().gap(px(8.)).px(px(16.)).py(px(3.)).border_b_1().border_color(LINE_SOFT).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
                     .when(on, |d| d.shadow(vec![shadow(3., 0., 0., 0., ACCENT, true)]))
                     .child(item_picture(&r.base.icon, 24.)).child(div().flex_1().min_w_0().truncate().child(self.unique_name(("unid-row-name", i), r))).children(r.price.clone())
                     .child(div().w(px(48.)).flex_none().flex().justify_end().text_size(SM).text_color(DIM).when(u.guess.is_best(&r.base.ref_name), |d| d.child("match")))

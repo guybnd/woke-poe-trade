@@ -30,6 +30,8 @@ struct Kept {
     copies: Vec<Copy>,
     /// You put one back: the file is yours until you save again.
     back: bool,
+    /// Your first save there failed: what is in the file was never ours.
+    never: bool,
 }
 type Index = BTreeMap<String, Kept>;
 /// One of them, to show and to put back.
@@ -100,18 +102,18 @@ fn swap(disk: &Disk, path: &Path, bytes: &[u8], mut index: Index, back: Option<&
     woke_home::allow("a filter to write", path);
     let held = match files::bytes(path) { Ok(b) => Some(b), Err(e) if e.kind() == io::ErrorKind::NotFound => None, Err(e) => return Err(there(e)) };
     let ours = back.is_none();
-    let waited = waits(&index, path);
+    let (never, waited) = index.get(&key(path)).map_or((true, false), |k| (k.never, k.back));
     let k = index.entry(key(path)).or_default();
     k.path = path.into();
     let (gone, kept) = keep(disk, k, held.as_deref(), back).map_err(there)?;
     let was = held.as_deref().map(mark).filter(|m| k.ours.contains(m));
     k.ours = was.into_iter().chain(ours.then(|| mark(bytes))).collect();
-    k.back = !ours;
+    (k.back, k.never) = (!ours, false);
     std::fs::create_dir_all(dir(disk))?;
     write(disk, &index).map_err(there)?;
     if let Err(e) = files::put(path, bytes) {
         // The file is what it was, and so is whose it is.
-        if let Some(k) = index.get_mut(&key(path)) { k.back = waited }
+        if let Some(k) = index.get_mut(&key(path)) { (k.back, k.never) = (waited, never) }
         let _ = write(disk, &index);
         return Err(e);
     }
@@ -130,7 +132,7 @@ pub(crate) fn put(disk: &Disk, path: &Path, text: &str, place: Place, first: imp
     let done = l.get_or_insert_default();
     if done.get(&key(path)).is_some_and(|d| *d > place.at) { return Ok(Wrote { late: true, ..Wrote::default() }) }
     let index = read_to_write(disk).map_err(there)?;
-    if !place.yours && waits(&index, path) { return Ok(Wrote { waits: true, ..Wrote::default() }) }
+    if !place.yours && waits(&index, path, files::bytes).map_err(there)?.is_some() { return Ok(Wrote { waits: true, ..Wrote::default() }) }
     first();
     let (new, kept) = swap(disk, path, text.as_bytes(), index, None)?;
     done.insert(key(path), place.at);
@@ -160,14 +162,31 @@ pub fn list(disk: &Disk) -> Vec<Before> {
     out.sort_by(|a, b| b.at.total_cmp(&a.at));
     out
 }
-/// Nothing goes into this file by itself: you haven't saved here since it was yours. That's so
-/// for a file we never wrote, whatever today's app or a try in the app's own folder saved, and
-/// for one you put back.
-pub fn waits_for_save(disk: &Disk, name: &str) -> bool {
-    // An index that can't be read now is read again before anything is written.
-    disk.in_game() && read(disk).is_ok_and(|i| waits(&i, &disk.filters().join(name)))
+/// Why nothing goes into a file by itself until you save.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Waits {
+    /// We never wrote it, whatever today's app or a try in the app's own folder saved.
+    Never,
+    /// You put a copy back.
+    PutBack,
+    /// Another program wrote it since we did.
+    Changed,
 }
-fn waits(index: &Index, path: &Path) -> bool { index.get(&key(path)).is_none_or(|k| k.back) }
+pub fn waits_for_save(disk: &Disk, name: &str) -> Option<Waits> {
+    if !disk.in_game() { return None }
+    // What can't be read now is read again before anything is written.
+    waits(&read(disk).ok()?, &disk.filters().join(name), |p| std::fs::read(p)).ok()?
+}
+/// The one rule for it. By what the file holds, never its time; one that is gone has nothing to lose.
+fn waits(index: &Index, path: &Path, bytes: impl FnOnce(&Path) -> io::Result<Vec<u8>>) -> io::Result<Option<Waits>> {
+    let Some(k) = index.get(&key(path)).filter(|k| !k.never) else { return Ok(Some(Waits::Never)) };
+    if k.back { return Ok(Some(Waits::PutBack)) }
+    match bytes(path) {
+        Ok(b) => Ok((!k.ours.contains(&mark(&b))).then_some(Waits::Changed)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -202,14 +221,14 @@ mod tests {
             assert_eq!(s.save("one"), Wrote { new: false, kept: true, ..Wrote::default() });
             assert_eq!(s.save("two"), Wrote::default());
             assert_eq!((s.file(), s.copies()), (b"two".to_vec(), vec![yours.to_vec()]));
-            assert!(!waits_for_save(&s.disk, NAME));
+            assert_eq!(waits_for_save(&s.disk, NAME), None);
             put_back(&s.disk, &list(&s.disk)[0], place(true)).unwrap();
             assert_eq!(s.file(), yours);
-            assert!(waits_for_save(&s.disk, NAME));
+            assert_eq!(waits_for_save(&s.disk, NAME), Some(Waits::PutBack));
             // The next save: it has its copy already.
             assert_eq!(s.save("three"), Wrote::default());
             assert_eq!((s.file(), s.copies()), (b"three".to_vec(), vec![yours.to_vec()]));
-            assert!(!waits_for_save(&s.disk, NAME));
+            assert_eq!(waits_for_save(&s.disk, NAME), None);
             // Nothing of ours is left in the game's folder but the filter.
             assert_eq!(std::fs::read_dir(s.dir.join("game")).unwrap().count(), 1);
         });
@@ -241,6 +260,57 @@ mod tests {
         assert!(s.save("one").kept);
     }
     #[test]
+    fn what_another_program_wrote_waits_for_your_save() {
+        both(|g| {
+            let s = Stand::new("theirs", g, b"yours");
+            let prices = |t: &str| write_filter(&s.disk, NAME, t, None, place(false)).unwrap();
+            let why = || waits_for_save(&s.disk, NAME);
+            assert!(prices("zero").waits && s.file() == b"yours" && why() == Some(Waits::Never));
+            s.save("one");
+            // Our own writes, the same again, and only a new time on the file.
+            for t in ["two", "two"] { assert!(!prices(t).waits && s.file() == b"two" && why().is_none()) }
+            std::fs::write(s.path(), "two").unwrap();
+            std::fs::File::options().write(true).open(s.path()).unwrap().set_modified(std::time::UNIX_EPOCH).unwrap();
+            assert!(why().is_none() && !prices("three").waits);
+            // Whole, cut off while it's written, or only just begun.
+            for theirs in [&b"\xff\xfeShow\r\n\0 theirs"[..], b"thr", b""] {
+                std::fs::write(s.path(), theirs).unwrap();
+                for t in ["four", "five"] { assert!(prices(t).waits && s.file() == theirs && why() == Some(Waits::Changed)) }
+                // Your own save goes over it, with a copy of what there was.
+                assert_eq!(s.save("mine").kept, !theirs.is_empty());
+                assert!(theirs.is_empty() || s.copies().contains(&theirs.to_vec()));
+                assert!(why().is_none() && !prices("six").waits && s.file() == b"six");
+            }
+            // A save of yours that fails doesn't make it ours.
+            std::fs::write(s.path(), "theirs").unwrap();
+            let tmp = s.dir.join("game").join(format!("{NAME}.tmp"));
+            std::fs::create_dir(&tmp).unwrap();
+            assert!(write_filter(&s.disk, NAME, "mine", None, place(true)).is_err());
+            std::fs::remove_dir(&tmp).unwrap();
+            assert!(why() == Some(Waits::Changed) && prices("seven").waits && s.file() == b"theirs");
+            // Put back by you is that, whoever writes it after.
+            put_back(&s.disk, &list(&s.disk)[0], place(true)).unwrap();
+            std::fs::write(s.path(), "theirs again").unwrap();
+            assert!(why() == Some(Waits::PutBack) && prices("eight").waits);
+            // Gone, there is nothing to go over.
+            s.save("mine");
+            std::fs::remove_file(s.path()).unwrap();
+            assert!(why().is_none() && !prices("nine").waits && s.file() == b"nine");
+        });
+    }
+    #[test]
+    fn a_file_that_cant_be_read_stays() {
+        both(|g| {
+            let s = Stand::new("unread", g, b"yours");
+            s.save("one");
+            std::fs::remove_file(s.path()).unwrap();
+            // Stands for any: there, and no bytes to be had.
+            std::fs::create_dir(s.path()).unwrap();
+            for yours in [false, true] { assert!(write_filter(&s.disk, NAME, "two", None, place(yours)).unwrap_err().to_string().contains("couldn't be kept first")) }
+            assert!(s.path().is_dir());
+        });
+    }
+    #[test]
     fn no_copy_no_write() {
         let s = Stand::new("no-copy", Game::Poe2, b"yours");
         std::fs::create_dir_all(dir(&s.disk).parent().unwrap()).unwrap();
@@ -257,7 +327,7 @@ mod tests {
         std::fs::create_dir(&tmp).unwrap();
         assert!(write_filter(&s.disk, NAME, "one", None, place(true)).is_err());
         // Never replaced, so still not ours to keep up.
-        assert!(waits_for_save(&s.disk, NAME));
+        assert_eq!(waits_for_save(&s.disk, NAME), Some(Waits::Never));
         assert_eq!((s.file(), s.copies()), (b"yours".to_vec(), vec![b"yours".to_vec()]));
         std::fs::remove_dir(&tmp).unwrap();
         // Cut off while the new one was being written: what is left of it does no harm.
@@ -283,7 +353,7 @@ mod tests {
         let tmp = s.dir.join("game").join(format!("{NAME}.tmp"));
         std::fs::create_dir(&tmp).unwrap();
         assert!(put_back(&s.disk, b, place(true)).is_err());
-        assert!(!waits_for_save(&s.disk, NAME) && s.file() == b"other 5");
+        assert_eq!((waits_for_save(&s.disk, NAME), s.file()), (Some(Waits::Changed), b"other 5".to_vec()));
         assert!(s.copies().contains(&b"other 0".to_vec()) && s.copies().contains(&b"other 5".to_vec()) && s.copies().contains(&b"yours".to_vec()));
         std::fs::remove_dir(&tmp).unwrap();
         put_back(&s.disk, b, place(true)).unwrap();
@@ -327,11 +397,11 @@ mod tests {
     fn saved_in_the_apps_own_folder_is_not_saved_in_the_games() {
         both(|g| {
             let s = Stand::new("own", g, b"yours");
-            assert!(waits_for_save(&s.disk, NAME));
+            assert_eq!(waits_for_save(&s.disk, NAME), Some(Waits::Never));
             write_filter(&Disk::new(&s.dir, g), NAME, "a try", None, place(true)).unwrap();
-            assert!(waits_for_save(&s.disk, NAME) && s.file() == b"yours");
+            assert_eq!((waits_for_save(&s.disk, NAME), s.file()), (Some(Waits::Never), b"yours".to_vec()));
             s.save("one");
-            assert!(!waits_for_save(&s.disk, NAME));
+            assert_eq!(waits_for_save(&s.disk, NAME), None);
         });
     }
 }

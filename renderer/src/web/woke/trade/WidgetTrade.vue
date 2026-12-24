@@ -134,6 +134,7 @@ import type { PriceLookup } from './value'
 import { isPoe2Data } from '@/assets/data'
 import { formatChaos, formatSigned, formatTimeOfDay, nowMinute } from '../ui/format'
 import { usePriceText } from '../shared/price'
+import { fillTool } from '../shared/fill-defaults'
 import { tradeTotals, tradesInRange, useOfferHistory, useTradeLog } from './log-store'
 // The header shows the module's own art, the same as the dock and tab bar.
 const panelIcon = moduleIcon('trade').art ?? 'divine'
@@ -154,19 +155,18 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Trades'
-  props.config.anchor = { pos: 'tr', x: 98, y: 15 }
-  props.config.stepHotkey ??= null
-  props.config.busyHotkey ??= null
-  props.config.skipHotkey ??= null
-  props.config.replies ??= { ...DEFAULT_REPLIES }
-  props.config.ping ??= true
-  props.config.trackBuying ??= true
-  props.config.tab ??= 'offers'
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Trades'
+  w.anchor = { pos: 'tr', x: 98, y: 15 }
+  w.stepHotkey ??= null
+  w.busyHotkey ??= null
+  w.skipHotkey ??= null
+  w.replies ??= { ...DEFAULT_REPLIES }
+  w.ping ??= true
+  w.trackBuying ??= true
+  w.tab ??= 'offers'
+})) wm.show(props.config.wmId)
 props.config.replies ??= { ...DEFAULT_REPLIES }
 props.config.tab ??= 'offers'
 hideWhilePlaying(props.config)

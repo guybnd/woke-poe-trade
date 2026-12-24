@@ -1,6 +1,7 @@
 //! What a priced page has beside its rows: the words after a row's name, a
 //! unique base's tooltip, PoE 2's exceptional uniques and the unique jewels
 //! under the Jewels page (CurrencyTab, base-tip.ts, ExceptionalUniques, JewelsTab).
+use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::edit;
 use crate::facts::RowFacts;
@@ -59,7 +60,7 @@ pub fn notes(it: &Row, r: &RowFacts, eff: &Eff, rates: &Rates) -> Vec<Note> {
 pub fn note_view(i: usize, n: &Note, f: &Filter) -> AnyElement {
     let ink = match n.ink { Ink::Unique => UNIQUE, Ink::Corrupted => c(0xd26b6b), Ink::Edited => ACCENT };
     let words = SharedString::from(n.tip.clone());
-    div().id(("note", i)).flex().flex_none().max_w_full().items_center().gap(px(3.)).num(XS).text_color(ink).whitespace_nowrap()
+    div().placed(("note", i)).flex().flex_none().max_w_full().items_center().gap(px(3.)).num(XS).text_color(ink).whitespace_nowrap()
         .when(n.ink == Ink::Corrupted, |d| d.ml(px(6.)).child(picture(f, "Vaal Orb", 14.))).when(n.text.starts_with(' '), |d| d.pl(px(3.)))
         .child(div().min_w_0().truncate().child(SharedString::from(n.text.trim_start().to_string()))).when(!words.is_empty(), |d| d.tooltip(tip(words))).into_any_element()
 }
@@ -112,8 +113,8 @@ pub fn exceptional(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement 
         let (a, b) = (p.filter.clone(), p.filter.clone());
         let v = own.unwrap_or(built_in);
         let box_ = shown(format!("mult-{id}"), js::num(v).to_string(), v, on(move |n, _: &mut Window, cx: &mut App| set(Some(n), a.clone(), cx)), window, cx);
-        div().id(id).flex().items_center().gap(px(3.)).whitespace_nowrap().w(px(178.)).child(div().text_color(DIM).child(name)).child(div().text_color(FAINT).child("×"))
-            .child(div().id("n").text_color(GOLD_HI).child(box_).tooltip(tip(format!("{name}: times its base's price (built-in ×{})", js::num(built_in)))))
+        div().placed(id).flex().items_center().gap(px(3.)).whitespace_nowrap().w(px(178.)).child(div().text_color(DIM).child(name)).child(div().text_color(FAINT).child("×"))
+            .child(div().placed("n").text_color(GOLD_HI).child(box_).tooltip(tip(format!("{name}: times its base's price (built-in ×{})", js::num(built_in)))))
             .when(own.is_some(), |d| d.child(icon_button("undo", '\u{f0e2}', format!("Back to ×{}", js::num(built_in))).on_click(move |_, _, cx| set(None, b.clone(), cx)))).into_any_element()
     }).collect();
     let mut cells = cells.into_iter();
@@ -124,7 +125,7 @@ pub fn exceptional(p: &PageCx, window: &mut Window, cx: &mut App) -> AnyElement 
         rows.push(div().flex().gap(px(18.)).children(line));
     }
     div().flex().flex_col().flex_none().gap(px(4.)).px(px(8.)).py(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(PANEL_2).num(SM)
-        .child(div().flex().items_center().gap(px(6.)).child(div().id("exceptional").bold().text_color(UNIQUE).child("Exceptional uniques").tooltip(tip("Exceptional uniques: price multipliers"))).child(info("exceptional-info", HELP)))
+        .child(div().flex().items_center().gap(px(6.)).child(div().placed("exceptional").bold().text_color(UNIQUE).child("Exceptional uniques").tooltip(tip("Exceptional uniques: price multipliers"))).child(info("exceptional-info", HELP)))
         .child(div().flex().flex_col().gap(px(4.)).children(rows)).into_any_element()
 }
 
@@ -145,12 +146,12 @@ pub fn jewel_card(p: &PageCx, list: &[(Row, u8)], cx: &App) -> AnyElement {
     let rows = list.iter().enumerate().filter(|_| open).map(|(i, (r, step))| {
         let (nav, name) = (p.nav.clone(), r.name.clone());
         let top = r.top.clone();
-        div().id(("jewel", i)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(1.)).num(SM).cursor_pointer().rounded(px(2.)).hover(|s| s.bg(PANEL_2))
+        div().placed(("jewel", i)).flex().items_center().gap(px(8.)).px(px(4.)).py(px(1.)).num(SM).cursor_pointer().rounded(px(2.)).hover(|s| s.bg(PANEL_2))
             .child(picture(f, top.as_deref().unwrap_or(&r.name), 18.))
-            .child(div().id("name").flex().flex_1().min_w_0().truncate().text_color(c(0xc9b98c)).child(top.as_ref().unwrap_or(&r.name).to_string()).children(top.as_ref().map(|_| div().text_color(FAINT).child(format!(" · {}", r.name)))).tooltip(row_tip(&p.filter, r)))
-            .child(div().id("price").flex().flex_none().justify_end().w(px(88.)).child(rates.text(r.chaos, None)).when(r.est, |d| d.child(div().text_color(FAINT).child(" est."))).tooltip(tip(price_note(f, r).unwrap_or_default())))
+            .child(div().placed("name").flex().flex_1().min_w_0().truncate().text_color(c(0xc9b98c)).child(top.as_ref().unwrap_or(&r.name).to_string()).children(top.as_ref().map(|_| div().text_color(FAINT).child(format!(" · {}", r.name)))).tooltip(row_tip(&p.filter, r)))
+            .child(div().placed("price").flex().flex_none().justify_end().w(px(88.)).child(rates.text(r.chaos, None)).when(r.est, |d| d.child(div().text_color(FAINT).child(" est."))).tooltip(tip(price_note(f, r).unwrap_or_default())))
             .child(div().flex_none().px(px(5.)).rounded(px(2.)).num(XS).bg(STEP_CSS[*step as usize]).text_color(if *step >= 3 { c(0x140f08) } else { c(0xefe4cc) }).child(STEP_NAMES[*step as usize]))
-            .child(div().id("go").flex_none().text_color(FAINT).child(icon('\u{f061}', XS)).tooltip(tip("Open in Uniques")))
+            .child(div().placed("go").flex_none().text_color(FAINT).child(icon('\u{f061}', XS)).tooltip(tip("Open in Uniques")))
             .on_click(move |_, _, cx| nav.update(cx, |n, cx| n.open_item(Kind::Uniques, name.clone(), cx)))
     }).collect::<Vec<_>>();
     card().child(head).when(open, |d| d.child(div().flex().flex_col().px(px(8.)).pt(px(4.)).pb(px(6.)).border_t_1().border_color(LINE).children(rows))).into_any_element()

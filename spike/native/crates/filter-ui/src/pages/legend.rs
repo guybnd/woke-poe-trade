@@ -1,5 +1,6 @@
 //! The Legend tab: every section from Small to Tink with its map icon, from
 //! your own settings (LootLegend.vue). Rare gear has its own.
+use woke_ui::places::Placed as _;
 use super::PageCx;
 use super::gear_legend;
 use crate::always::{in_game, section};
@@ -62,7 +63,7 @@ impl Legend {
         let steps = (1..=5u8).map(|s| col().min_w_0().child(cell().text_color(FAINT).child(STEP_NAMES[s as usize])).children(cats.iter().map(|x| {
             let look = full(s, *x, c, None, None, false);
             let mark = look.icon.clone().flatten();
-            cell().child(label(section(*x).0.split(" (").next().unwrap_or_default(), &look, if poe2 { 0.55 } else { 0.6 }, false)).children(mark.map(|m| div().id((x.as_str(), s as usize)).flex_none().text_color(game_colour(&m.color)).child(glyph(&m.shape)).tooltip(tip(format!("{} {}", m.color, m.shape)))))
+            cell().child(label(section(*x).0.split(" (").next().unwrap_or_default(), &look, if poe2 { 0.55 } else { 0.6 }, false)).children(mark.map(|m| div().placed((x.as_str(), s as usize)).flex_none().text_color(game_colour(&m.color)).child(glyph(&m.shape)).tooltip(tip(format!("{} {}", m.color, m.shape)))))
         })));
         div().flex().flex_col().gap(px(8.)).children(note).child(div().w_full().flex().gap(px(if poe2 { 6. } else { 10. })).num(XS).child(names).children(steps)).into_any_element()
     }
@@ -72,9 +73,9 @@ impl Render for Legend {
         let body = match self.kind { Some(k) => self.grid(k, cx), None => self.rares(cx) };
         let tabs = TABS.map(|(kind, name, color, shape)| {
             let lit = kind == self.kind;
-            div().id(name).flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).border_1().rounded(px(2.)).bg(PANEL_2).num(XS).cursor_pointer().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { ACCENT } else { DIM })
+            div().placed(name).flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).border_1().rounded(px(2.)).bg(PANEL_2).num(XS).cursor_pointer().border_color(if lit { ACCENT } else { LINE }).text_color(if lit { ACCENT } else { DIM })
                 .child(div().text_color(game_colour(color)).child(glyph(shape))).child(name).on_click(cx.listener(move |this, _, _, cx| { this.kind = kind; cx.notify() }))
         });
-        div().id("legend").size_full().overflow_y_scroll().flex().flex_col().gap(px(8.)).px(px(10.)).py(px(8.)).child(div().flex().flex_none().flex_wrap().gap(px(4.)).children(tabs)).child(body)
+        div().placed("legend").size_full().overflow_y_scroll().flex().flex_col().gap(px(8.)).px(px(10.)).py(px(8.)).child(div().flex().flex_none().flex_wrap().gap(px(4.)).children(tabs)).child(body)
     }
 }

@@ -499,8 +499,13 @@ unsafe fn guard(view: &ICoreWebView2, o: &Options) -> Result<()> {
             Ok(())
         }));
         view.add_NewWindowRequested(&window, &mut token)?;
-        let asks = PermissionRequestedEventHandler::create(Box::new(|_, args| {
-            args.map_or(Ok(()), |a| a.SetState(COREWEBVIEW2_PERMISSION_STATE_DENY))
+        // Our own page may read the clipboard, as today (poe.re's Save to library falls back to it).
+        let asks = PermissionRequestedEventHandler::create(Box::new(move |_, args| {
+            let Some(a) = args else { return Ok(()) };
+            let mut kind = Default::default();
+            a.PermissionKind(&mut kind)?;
+            let may = own && kind == COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ && ours(&text(|p| a.Uri(p))?);
+            a.SetState(if may { COREWEBVIEW2_PERMISSION_STATE_ALLOW } else { COREWEBVIEW2_PERMISSION_STATE_DENY })
         }));
         view.add_PermissionRequested(&asks, &mut token)
     }

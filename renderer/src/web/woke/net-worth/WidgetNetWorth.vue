@@ -50,6 +50,7 @@ import type { LedgerPoint } from './ledger'
 import { isListedWorth, isPendingGlance, keptSales, listedGlance, listedOpenStale, listedTotal, listedWorth, listedWorthKey, pendingGlanceKey, staleIds, DEFAULT_STALE_DAYS } from './pending-glance'
 import { lineOutDoc, loadLineOut, outIdsOf } from './line-out-store'
 import { useZone } from '../shared/zone'
+import { fillTool } from '../shared/fill-defaults'
 import type { NetWorthWidget, ReaderStatus } from './widget'
 import { useGoto } from '../tab-bar/goto'
 import { foldedOf, toggleFold } from './layout'
@@ -100,14 +101,13 @@ useGoto(props.config, 'woke-net-worth', {
   }
 })
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Net worth'
-  props.config.anchor = popupAnchor()
-  props.config.hotkey = null
-  props.config.dockIcon = true
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Net worth'
+  w.anchor = popupAnchor()
+  w.hotkey = null
+  w.dockIcon = true
+})) wm.show(props.config.wmId)
 hideWhilePlaying(props.config)
 
 const status = shallowRef<ReaderStatus | null>(null)

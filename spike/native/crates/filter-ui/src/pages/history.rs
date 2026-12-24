@@ -1,6 +1,7 @@
 //! The History tab: what the game would reject, Undo and Redo, changes that do
 //! nothing now, older ones, and earlier saves (FilterEditor.vue's changes tab,
 //! OlderChanges.vue).
+use woke_ui::places::Placed as _;
 use super::PageCx;
 use crate::altf::Rule;
 use crate::look::*;
@@ -119,8 +120,8 @@ impl History {
         let list = f.saves.iter().enumerate().map(|(i, s)| {
             let (filter, ts, whole) = (self.p.filter.clone(), s["ts"].as_f64().unwrap_or_default(), is_whole(s));
             line().child(icon('\u{f1da}', SM).text_color(DIM)).child(div().flex_1().min_w_0().truncate().child(s["label"].as_str().unwrap_or_default().to_string()))
-                .when(!whole, |d| d.child(div().id(("old", i)).num(XS).text_color(FAINT).child("only rule changes").tooltip(tip(OLD_SAVE))))
-                .child(div().id(("saved", i)).num(XS).text_color(FAINT).child(ago_phrase(Some(ts), now)).tooltip(tip(moment(ts))))
+                .when(!whole, |d| d.child(div().placed(("old", i)).num(XS).text_color(FAINT).child("only rule changes").tooltip(tip(OLD_SAVE))))
+                .child(div().placed(("saved", i)).num(XS).text_color(FAINT).child(ago_phrase(Some(ts), now)).tooltip(tip(moment(ts))))
                 .child(ghost(("restore", i)).child("Go back to this").tooltip(tip(if whole { "Everything you set goes back to how it was at this save. Strictness stays." } else { OLD_SAVE }))
                     .on_click(move |_, _, cx| filter.update(cx, |f, cx| f.restore_save(ts, cx)))).into_any_element()
         });
@@ -150,7 +151,7 @@ impl Render for History {
                 })))
         })));
         let saves = self.saves(cx);
-        div().id("history").size_full().overflow_y_scroll().flex().flex_col().num(MD).children(problems)
+        div().placed("history").size_full().overflow_y_scroll().flex().flex_col().num(MD).children(problems)
             .child(line().child(icon('\u{f0f3}', SM).text_color(DIM)).child(tell)).child(self.undo_row(cx)).children(self.changes(cx))
             .child(title("Share")).child(line().child(icon('\u{f1e0}', SM).text_color(DIM)).child(div().flex_1().min_w_0().num(SM).text_color(DIM).child("To share this profile or bring one in, open the profile menu at the top: Share… or Import a shared filter…")))
             .when(!saves.is_empty(), |d| d.child(title("Earlier saves")).children(saves))

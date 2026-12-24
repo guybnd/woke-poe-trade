@@ -9,6 +9,7 @@ use std::time::Duration;
 use woke_filter_ui::areas::Areas;
 use woke_filter_ui::ladder::Auto;
 use woke_filter_ui::my_build::{Progress, Using};
+use woke_filter_ui::before::Waits;
 use woke_filter_ui::{Back, Disk, Filter, FilterEvent, GameFilter, Market};
 use woke_loot::compose::Snapshot;
 use woke_loot::tuning::Game;
@@ -322,6 +323,7 @@ fn an_update_writes_it_again(cx: &mut TestAppContext) {
         r.act(|f, cx| f.close_new_file(true, cx));
         let (settings, mine) = (r.dir.join("kept/loot").join(if game == Game::Poe2 { "poe2" } else { "poe1" }).join("settings.json"), r.games.join(r.filter.read_with(&r.cx, |f, _| f.file())));
         let new = r.file();
+        let index = woke_filter_ui::before::dir(&Disk::for_game(&r.dir.join("kept"), game, r.games.clone())).join("index.json");
         // As an older version of the app left them.
         let old = || {
             let mut v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&settings).unwrap()).unwrap();
@@ -329,6 +331,11 @@ fn an_update_writes_it_again(cx: &mut TestAppContext) {
             v["savedDefaultsSig"] = "old".into();
             std::fs::write(&settings, v.to_string()).unwrap();
             std::fs::write(&mine, "Show\n").unwrap();
+            // It wrote that itself, so its mark is known: FNV-1a and the length.
+            let mut v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&index).unwrap()).unwrap();
+            let h = b"Show\n".iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100_0000_01b3));
+            for k in v.as_object_mut().unwrap().values_mut() { k["ours"] = serde_json::json!([format!("{h:016x}-5")]) }
+            std::fs::write(&index, v.to_string()).unwrap();
         };
         old();
         let mut r = again(r, game, cx);
@@ -517,6 +524,32 @@ fn your_old_filter_goes_back(cx: &mut TestAppContext) {
         assert_eq!(r.filter.read_with(&r.cx, |f, _| f.before.len()), 1);
     }
 }
+/// Another program writes the file while the app runs, or between two starts: it stays until you save, and the window says why.
+#[gpui::test]
+fn a_file_changed_outside_stays_until_you_save(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        for restart in [false, true] {
+            let mut r = Run::new(game, true, cx);
+            let news = |f: &mut Filter, cx: &mut gpui::Context<Filter>| { let m = Market { at: f.market.at.map(|a| a + 1000.), ..f.market.clone() }; f.set_market(m, cx) };
+            let why = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.leaves_yours());
+            r.act(|f, cx| f.save(cx));
+            r.act(news); r.wait(1);
+            assert!(r.file().len() > 1000 && why(&r).is_none());
+            let path = r.games.join(r.filter.read_with(&r.cx, |f, _| f.file()));
+            std::fs::write(&path, "theirs").unwrap();
+            if restart { r = again(r, game, cx); }
+            let maps = MAPS[(game == Game::Poe2) as usize];
+            r.act(news); r.go(maps[2]); r.go(maps[0]); r.wait(5);
+            assert_eq!((r.file().as_str(), why(&r), r.is().0), ("theirs", Some(Waits::Changed), 1), "{restart}");
+            r.act(|f, cx| f.save(cx)); r.wait(1);
+            assert!(r.file().len() > 1000 && why(&r).is_none());
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| f.before.len()), 1);
+            let at = r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at);
+            r.act(news); r.wait(1);
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at), at.map(|a| a + 1000.));
+        }
+    }
+}
 /// A filter saved while they went into the app's own folder isn't put over yours by itself.
 #[gpui::test]
 fn a_try_before_the_switch_stays_out(cx: &mut TestAppContext) {
@@ -580,7 +613,7 @@ fn todays_filter_stays_until_you_save(cx: &mut TestAppContext) {
             let maps = MAPS[(game == Game::Poe2) as usize];
             r.act(|f, cx| f.set_market(market.clone(), cx));
             r.go(maps[2]); r.go(maps[0]); r.wait(5);
-            let stays = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.leaves_yours());
+            let stays = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.leaves_yours() == Some(Waits::Never));
             assert_eq!((r.file().as_str(), r.is().0, stays(&r)), ("today's", 1, true));
             match how {
                 0 => r.act(|f, cx| f.save(cx)),

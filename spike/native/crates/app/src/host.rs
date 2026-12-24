@@ -17,6 +17,7 @@ use woke_background::{Background, PcClock, Signed};
 use woke_core::Game;
 use woke_net::Client;
 use woke_net::http::{Transport, WinHttp};
+use woke_pages::log::Goes;
 use woke_pages::{Pages, Part, Said};
 use woke_pob::Pob;
 use woke_setup::{Ask, Setup};
@@ -50,8 +51,8 @@ pub enum Word {
     Prefs,
     /// The stash reader is on, or off: with it Net worth is a tool.
     Reader(bool),
-    /// The update that waits, and when it goes in; None: none does.
-    Update(Option<(String, &'static str)>),
+    /// What became of an update, as the pages hear it.
+    Update(Value),
     /// Areas entered, as the game's log has them, while you play.
     Zones(Vec<String>),
     /// The game's log was found, or another one: lines from before are in it.
@@ -225,7 +226,10 @@ impl Host {
         let to = tell.clone();
         setup.on_prefs(move |p| { updates::set_auto(p.auto_update); updates::set_while_playing(p.update_while_playing); let _ = to.unbounded_send(Word::Prefs); });
         let open = mouths.clone();
-        crate::faults::heard_by(move |words, goes| if goes == woke_pages::log::Goes::Anywhere { open.say(&words) } else { open.here(&words) });
+        crate::faults::heard_by(move |words, goes| {
+            open.here(&words);
+            match goes { Goes::Anywhere => open.tabs.say(&words), Goes::ThisPc => open.tabs.say_here(&words), Goes::ScreenOnly => {} }
+        });
         crate::performance::watch();
         if bring_over { today(&setup, &tell) }
         // Until a game's window is there: the one picked, else the last one played. Setup is for it.

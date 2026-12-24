@@ -3,19 +3,25 @@
 use serde_json::Value;
 
 #[derive(Default)]
-pub struct Theirs(Option<Value>, u64);
+pub struct Theirs { all: Option<Value>, /** The tabs, by number, the newest last, and whether each loaded these in this run. */ tabs: Vec<(u64, bool)> }
 impl Theirs {
     /// A tab loaded these, saved them, or was told of them.
-    pub fn have(&mut self, all: Value) { self.0 = Some(all) }
-    /// A tab's page starts with these.
-    pub fn load(&mut self, all: Value) { self.have(all); self.1 += 1 }
-    pub fn loads(&self) -> u64 { self.1 }
+    pub fn have(&mut self, all: Value) { self.all = Some(all) }
+    /// A tab connected.
+    pub fn came(&mut self, tab: u64) { self.tabs.push((tab, false)) }
+    pub fn went(&mut self, tab: u64) { self.tabs.retain(|t| t.0 != tab) }
+    /// A tab's page starts with these. It asks right after it connected, without saying which
+    /// it is: the newest, if that one didn't yet. Else nobody's, so an older one never counts by it.
+    pub fn load(&mut self, all: Value) { self.have(all); if let Some(t) = self.tabs.last_mut() { t.1 = true } }
+    /// It loaded them itself. One that didn't is from before the app started again: what it
+    /// holds says nothing about now.
+    pub fn is_current(&self, tab: u64) -> bool { self.tabs.contains(&(tab, true)) }
     /// No tab is left.
-    pub fn forget(&mut self) { self.0 = None }
+    pub fn forget(&mut self) { self.all = None }
     /// They changed in the app. What to tell the tabs; None when it's nothing
     /// new to them: a page that is told drops what it holds, and shuts Settings.
     pub fn changed(&mut self, now: &Value) -> Option<String> {
-        let theirs = self.0.as_ref()?;
+        let theirs = self.all.as_ref()?;
         let mut next = now.clone();
         for w in next["widgets"].as_array_mut().into_iter().flatten() {
             let old = theirs["widgets"].as_array().into_iter().flatten().find(|o| o["wmId"] == w["wmId"]);
@@ -23,7 +29,7 @@ impl Theirs {
         }
         if next == *theirs { return None }
         let text = next.to_string();
-        self.0 = Some(next);
+        self.all = Some(next);
         Some(text)
     }
 }
@@ -80,14 +86,33 @@ mod tests {
         more["widgets"].as_array_mut().unwrap().push(json!({ "wmId": 3, "wmWants": "show" }));
         let told: Value = serde_json::from_str(&t.changed(&more).unwrap()).unwrap();
         assert_eq!(told["widgets"][2]["wmWants"], "show");
-        // Only a page's start counts as one.
-        let loads = t.loads();
-        t.have(all("Standard", "hide"));
-        assert_eq!(t.loads(), loads);
-        t.load(all("Standard", "hide"));
         t.forget();
-        assert_eq!(t.loads(), loads + 1);
         assert_eq!(t.changed(&all("x", "hide")), None);
+    }
+    #[test]
+    fn a_tab_from_before_stays_one_whatever_another_loads() {
+        let (mut t, now) = (Theirs::default(), || all("Mirage", "hide"));
+        // The old one comes back by itself, then a new one opens.
+        t.came(1);
+        t.have(now());
+        assert!(!t.is_current(1), "told or saving isn't loading");
+        t.came(2);
+        t.load(now());
+        assert_eq!((t.is_current(1), t.is_current(2)), (false, true));
+        t.load(now());
+        assert!(!t.is_current(1), "nor by a second load");
+        // It reloads: another line.
+        t.went(1);
+        t.came(3);
+        assert!(!t.is_current(3));
+        t.load(now());
+        assert_eq!((t.is_current(1), t.is_current(2), t.is_current(3)), (false, true, true));
+        // The new one was first.
+        let mut t = Theirs::default();
+        t.came(1);
+        t.load(now());
+        t.came(2);
+        assert_eq!((t.is_current(1), t.is_current(2)), (true, false));
     }
     #[test]
     fn another_device_names_no_file_or_program() {

@@ -146,6 +146,7 @@ impl Screen {
                 let lost: Vec<String> = message.iter().map(|_| file(self.ocr.model().file_name())).collect();
                 Some(Ok(json!({ "ok": message.is_none(), "windows": cfg!(windows), "dir": file(self.ocr.model().parent().map(Path::as_os_str)), "missing": lost, "message": message })))
             }
+            "ocr-warm" => Some(Ok(json!({ "ok": self.scans.warm() }))),
             "area-mods-read" => Some(self.scans.area_mods(args["delayMs"].as_f64().unwrap_or(0.))),
             "tree-overlay-points" => done(self.tree.set_points(args)),
             "tree-overlay-fit" => Some(self.tree.fit(args)),

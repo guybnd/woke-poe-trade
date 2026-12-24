@@ -457,6 +457,25 @@ mod troubles {
     }
 
     #[gpui::test]
+    fn a_whisper_that_never_went_out_isnt_said_to_have(cx: &mut TestAppContext) {
+        for game in [Game::Poe1, Game::Poe2] {
+            let site: Trade = std::sync::Arc::new(|_| super::json(200, serde_json::json!({ "id": "Q", "total": 1, "result": { "a": { "id": "a", "item": null, "listing": {
+                "indexed": "2026-12-24T01:00:00Z", "account": { "name": "seller#1234", "lastCharacterName": "Seller", "online": {} }, "whisper": "@Seller I'd like your {0} for my {1}.",
+                "offers": [{ "exchange": { "currency": "divine", "amount": 1, "whisper": "{0} Divine Orb" }, "item": { "currency": "annul", "amount": 9, "stock": 90, "id": "a", "whisper": "{0} Orb of Annulment" } }] } } } })));
+            let mut o = open(game, "Item Class: Stackable Currency\nRarity: Currency\nOrb of Annulment\n--------\nStack Size: 1/20\n", site, |p, _| p, cx);
+            o.step("search");
+            o.until("offers", |p, cx| p.bulk_table().is_some_and(|b| b.read(cx).has_offers()));
+            let bulk = o.panel.read_with(o.cx, |p, _| p.bulk_table()).unwrap();
+            bulk.update(o.cx, |b, cx| b.whisper(0, cx));
+            let text = bulk.read_with(o.cx, |b, _| { assert!(b.said().0.unwrap().starts_with("Whispered ")); b.said().1.to_string() });
+            o.panel.update(o.cx, |p, cx| p.line_lost("/hideout", cx));
+            assert!(bulk.read_with(o.cx, |b, _| b.said().0.is_some()), "another line");
+            o.panel.update(o.cx, |p, cx| p.line_lost(&text, cx));
+            assert_eq!(bulk.read_with(o.cx, |b, _| b.said().0.map(str::to_owned)), None);
+        }
+    }
+
+    #[gpui::test]
     fn pointing_at_who_opens_the_exchanges_own_menu(cx: &mut TestAppContext) {
         for (game, name) in [(Game::Poe1, "currency-divine"), (Game::Poe2, "RareItem")] {
             let o = open(game, &item(game, name), empty(), |p, _| p, cx);
@@ -963,7 +982,7 @@ mod header {
         use crate::related::{FilterTier, Folds, Side};
         for name in ["unique-carcass-jack-6l", "rare-ring"] {
             let o = open(Game::Poe1, &item(Game::Poe1, name), empty(), |p, _| p, cx);
-            let about = o.panel.read_with(o.cx, |p, _| crate::ninja::About { item: p.item().clone(), data: p.data.clone(), market: p.market.clone().unwrap(), league: p.title.clone(), unit: p.kit.unit(), league_start: None, chances: None });
+            let about = o.panel.read_with(o.cx, |p, _| crate::ninja::About { item: p.item().clone(), data: p.data.clone(), market: p.market.clone().unwrap(), league: p.title.clone(), unit: p.kit.unit(), league_start: None, chances: None, own: Default::default() });
             let kept = std::env::temp_dir().join(format!("woke-side-{}", std::process::id()));
             std::fs::create_dir_all(&kept).unwrap();
             let words: Rc<RefCell<Vec<(String, bool)>>> = Default::default();
@@ -1042,7 +1061,7 @@ mod header {
             let (named, shop) = o.panel.read_with(o.cx, |p, _| (p.stats().iter().filter_map(|s| s.head().mercenary.as_ref().filter(|m| m.icon.is_some()).map(|_| s.head().text.clone()).or(s.head().item_tip.clone())).collect::<Vec<_>>(), p.shop()));
             assert_eq!(named, gems);
             for gem in gems {
-                o.cx.update(|w, cx| assert!(gem_by_name(gem, game == Game::Poe2, shop.as_ref(), w, cx).is_some(), "{gem}"));
+                o.cx.update(|w, cx| assert!(gem_by_name(gem, game == Game::Poe2, None, shop.as_ref(), w, cx).is_some(), "{gem}"));
             }
         }
     }
@@ -1086,6 +1105,25 @@ mod allowance {
             }
             assert!(!*paused.lock().unwrap());
         }
+    }
+
+    /// A kind left out of the stash sync comes back with Undo.
+    #[gpui::test]
+    fn exclude_can_be_undone(cx: &mut TestAppContext) {
+        let asked: Arc<Mutex<Vec<Value>>> = Default::default();
+        let log = asked.clone();
+        let ask: crate::allowance::Ask = Arc::new(move |op, args| {
+            if op == "poe2-sync-exclusions" && args["category"].is_string() { log.lock().unwrap().push(args.clone()) }
+            Some(json!({}))
+        });
+        let o = open(Game::Poe2, &item(Game::Poe2, "RareItem"), empty(), |p, _| p, cx);
+        o.panel.update(o.cx, |p, cx| { p.frame().ask_with(ask); p.leave_out_of_sync("gem", cx) });
+        o.cx.run_until_parked();
+        assert_eq!(o.panel.read_with(o.cx, |p, _| p.note.clone()).as_deref(), Some("Left out of the stash sync"));
+        let undo = o.panel.update(o.cx, |p, _| p.undo.clone()).unwrap();
+        o.cx.update(|_, cx| undo(cx));
+        o.cx.run_until_parked();
+        assert_eq!(*asked.lock().unwrap(), [json!({ "category": "gem", "excluded": true }), json!({ "category": "gem", "excluded": false })]);
     }
 
     /// Size steps the window's text size and stops at the ends.
@@ -1344,6 +1382,61 @@ mod shown {
     fn show_me_poe2(cx: &mut TestAppContext) { show_me(Game::Poe2, "HighDamageRareItem", cx) }
 }
 
+/// Names in the window, and the menu of what they stand for.
+mod names {
+    use super::*;
+    use gpui::px;
+    use crate::item_menu::Named;
+
+    fn a_name_has_its_items_menu(game: Game, check: &str, names: &[(Named, &str, bool)], cx: &mut TestAppContext) {
+        let o = open(game, &item(game, check), empty(), |p, _| p, cx);
+        for (name, plate, priced) in names {
+            o.panel.update(o.cx, |p, cx| { p.item_menu = None; p.open_name_menu(name, gpui::point(px(40.), px(40.)), cx) });
+            o.cx.run_until_parked();
+            o.panel.read_with(o.cx, |p, _| {
+                let e = p.item_menu.as_ref().and_then(|m| m.item.as_ref()).unwrap_or_else(|| panic!("no menu for {plate}"));
+                assert_eq!((e.plate.as_str(), e.check.is_some()), (*plate, *priced));
+            });
+        }
+        o.panel.update(o.cx, |p, cx| { p.item_menu = None; p.open_name_menu(&Named::Item("Nothing Of The Kind".into()), Default::default(), cx) });
+        assert!(o.panel.read_with(o.cx, |p, _| p.item_menu.is_none()));
+    }
+    #[gpui::test]
+    fn a_name_has_its_items_menu_poe1(cx: &mut TestAppContext) {
+        let of = |n: &str| Named::Item(n.into());
+        a_name_has_its_items_menu(Game::Poe1, "rare-ring", &[
+            (of("Headhunter"), "Rarity: Unique\nHeadhunter", true), (of("Enlighten Support"), "Rarity: Gem\nEnlighten Support", true),
+            (of("Craicic Croaker"), "Rarity: Normal\nCraicic Croaker", true), (Named::Room("Locus of Corruption (Tier 3)".into()), "Rarity: Normal\nLocus of Corruption (Tier 3)", false),
+        ], cx)
+    }
+    #[gpui::test]
+    fn a_name_has_its_items_menu_poe2(cx: &mut TestAppContext) {
+        let of = |n: &str| Named::Item(n.into());
+        a_name_has_its_items_menu(Game::Poe2, "RareItem", &[(of("Iron Rune"), "Rarity: Normal\nIron Rune", true), (of("Mageblood"), "Rarity: Unique\nMageblood", true)], cx)
+    }
+
+    /// A row that names a gem opens both menus as one, and they close together.
+    #[gpui::test]
+    fn a_rows_item_stands_over_its_own_menu(cx: &mut TestAppContext) {
+        let o = open(Game::Poe1, &item(Game::Poe1, "rare-ring"), empty(), |p, _| p, cx);
+        let id = o.panel.update(o.cx, |p, cx| {
+            let id = woke_price::actions::rows(p.stats()).next().unwrap().id;
+            p.row_mut(id).unwrap().item_tip = Some("Fireball".into());
+            p.open_menu(id, gpui::point(px(40.), px(40.)), cx);
+            id
+        });
+        o.cx.run_until_parked();
+        o.panel.update(o.cx, |p, cx| {
+            assert!(p.menu.is_some() && p.item_menu.is_some() && p.item_menu_layer(cx).is_none());
+            p.shut_menu();
+            assert!(p.menu.is_none() && p.item_menu.is_none());
+            p.row_mut(id).unwrap().item_tip = None;
+            p.open_menu(id, Default::default(), cx);
+            assert!(p.menu.is_some() && p.item_menu.is_none());
+        });
+    }
+}
+
 /// A tool's list, a menu or a paste asks for a check: what today's page sends for one, and what is searched.
 mod asked_for {
     use super::*;
@@ -1375,6 +1468,36 @@ mod asked_for {
         // A copy, or what stands for one.
         let own = item(game, if game == Game::Poe2 { "RareItem" } else { "rare-ring" });
         assert_eq!(asked(&data, &own, &Value::Null).unwrap().raw_text, parse(&data, &own).unwrap().raw_text);
+    }
+    /// The page's item comes over as JSON of the same shape as ours, with what it knows of the copy.
+    #[test]
+    fn a_pages_item_is_the_same_one() {
+        crate::item_tip::set_data_root(public());
+        for (game, all) in [
+            (Game::Poe1, &["Headhunter", "Watcher's Eye", "Leather Belt", "Expedition Logbook", "Chronicle of Atzoatl", "Divine Orb", "The Doctor", "Enlighten Support", "Vaal Grace", "Craicic Croaker", "Incandescent Invitation"][..]),
+            (Game::Poe2, &["Headhunter", "Heavy Belt", "Exalted Orb", "Iron Rune", "Fireball"][..]),
+        ] {
+            let data = GameData::load(&public(), game).unwrap();
+            use woke_core::Namespace::*;
+            for name in all {
+                let info = [Unique, Gem, DivinationCard, Item, CapturedBeast].into_iter().find_map(|ns| data.items_by_ref(ns, name)?.first().cloned()).unwrap_or_else(|| panic!("{name}"));
+                let ours = if info.namespace == Item { woke_net::related::made::make(&data, &info, true, None) } else { crate::by_name::made(&data, &info) }.unwrap_or_else(|| panic!("{name}"));
+                let sent = serde_json::to_value(&ours).unwrap();
+                let got = asked(&data, &ours.raw_text, &sent).unwrap_or_else(|e| panic!("{name}: {e}"));
+                assert_eq!(serde_json::to_value(&got).unwrap(), sent, "{name}");
+            }
+        }
+        let data = GameData::load(&public(), Game::Poe1).unwrap();
+        // Each base of a unique on several is its own item, and one asked for as it drops has no mods.
+        for i in data.items_by_ref(woke_core::Namespace::Unique, "Grand Spectrum").unwrap() {
+            let mut v = named("Grand Spectrum", "UNIQUE", i.unique.as_ref().map(|u| u.base.as_str()));
+            v["isUnidentified"] = json!(true);
+            let got = asked(&data, "VIRTUAL_ITEM", &v).unwrap();
+            assert_eq!((got.info.unique.as_ref().map(|u| &u.base), got.is_unidentified, got.new_mods.len()), (i.unique.as_ref().map(|u| &u.base), true, 0));
+        }
+        let mut v = named("Chronicle of Atzoatl", "ITEM", None);
+        v["areaLevel"] = json!(83);
+        assert_eq!(asked(&data, "VIRTUAL_ITEM", &v).unwrap().area_level, Some(83.));
     }
     #[test]
     fn by_name_poe1() { by_name(Game::Poe1, ("Headhunter", "Leather Belt"), ("Vaal Regalia", ItemCategory::BodyArmour), "Arc") }

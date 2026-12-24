@@ -1,4 +1,5 @@
 //! Share a profile as a code or a file, or bring one in (ShareBox.vue). Files go to and come from the app's own `shared` folder.
+use woke_ui::places::Placed as _;
 use crate::look::*;
 use crate::model::{Filter, FilterEvent};
 use crate::pages::PageCx;
@@ -259,7 +260,7 @@ impl ShareBox {
                 .child(button("as-new").border_color(ACCENT).text_color(GOLD_HI).when(none, |d| d.opacity(0.5)).child("As a new profile").on_click(cx.listener(move |this, _, _, cx| if !none { this.bring(true, cx) })))
                 .child(button("into").when(none, |d| d.opacity(0.5)).child(format!("Into “{name}”")).tooltip(tip(o.code.as_ref().filter(|s| !whole(s)).map_or(format!("Replaces everything in {name}. Undo works."), |s| format!("Replaces only what the code holds: {}. Undo works.", held(s))))).on_click(cx.listener(move |this, _, _, cx| if !none { this.bring(false, cx) }))))
         };
-        div().id("share-box").occlude().flex().flex_col().gap(px(8.)).w(px(544.)).px(px(10.)).py(px(8.)).bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(3.)).num(SM).text_color(FG)
+        div().placed("share-box").occlude().flex().flex_col().gap(px(8.)).w(px(544.)).px(px(10.)).py(px(8.)).bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded(px(3.)).num(SM).text_color(FG)
             .shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).child(head).children(input).children(warn).children(foot).into_any_element()
     }
 }
