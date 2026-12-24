@@ -7462,6 +7462,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-over"
+version = "0.0.0"
+dependencies = [
+ "brotli-decompressor",
+ "gpui",
+ "gpui_platform",
+ "gpui_renderer_wgpu",
+ "image",
+ "serde",
+ "serde_json",
+ "woke-net",
+ "woke-settings",
+ "woke-ui",
+]
+
+[[package]]
 name = "woke-pages"
 version = "0.0.0"
 dependencies = [
