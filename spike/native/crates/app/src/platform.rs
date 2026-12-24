@@ -54,6 +54,9 @@ pub enum Cmd {
     Show(bool),
     /// Not over another program: that one stays as it is.
     OpenOverlay,
+    /// The same for the mouse resting on a pinned check this long. Not when the game was
+    /// asked to the front meanwhile: a whisper clicked there is on its way to it.
+    OpenRested(Duration),
     /// The same from the menu by the clock, which any program can be behind.
     OpenFromMenu,
     FocusGame,
@@ -447,6 +450,7 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
         }
         Cmd::Show(on) => { with(|s| s.show = on); place(); }
         Cmd::OpenOverlay => open_overlay(),
+        Cmd::OpenRested(rest) => if with(|s| s.asked_front).is_none_or(|t| t.elapsed() >= rest) { open_overlay() },
         Cmd::OpenFromMenu => open_now(),
         Cmd::FocusGame => focus_game(),
         // Late, with the game in front again: its own hotkeys are on.

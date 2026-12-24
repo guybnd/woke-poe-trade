@@ -255,6 +255,8 @@ pub struct Overlay {
     pinned: bool,
     /// The mouse is on the pinned window; the overlay has the keyboard.
     hovered: bool,
+    /// Whether it has rested there long enough to open the overlay.
+    rest: woke_desktop::front::Rest,
     active: bool,
     /// The last check in the window, for the key with nothing under the mouse.
     last: Option<Checked>,
@@ -376,6 +378,7 @@ impl Overlay {
             Event::Focus { game, overlay } => {
                 if overlay { self.host.tabs().overlay_used() }
                 self.active = overlay;
+                if game { self.rest.game_in_front() }
                 self.kept_opened(overlay, cx);
                 crate::performance::in_game(game);
                 self.marks_front(game || overlay, overlay, cx);
@@ -1617,10 +1620,11 @@ impl Overlay {
     fn hover(&mut self, on: bool, cx: &mut Context<Self>) {
         self.hovered = on;
         cx.notify();
-        if !on { if self.active { platform::send(Cmd::FocusGame) } return }
+        let Some(asked) = self.rest.mouse(on) else { if self.active { platform::send(Cmd::FocusGame) } return };
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_millis(250)).await;
-            let _ = this.update(cx, |this, _| if this.pinned && this.hovered { platform::send(Cmd::OpenOverlay) });
+            const REST: Duration = Duration::from_millis(250);
+            cx.background_executor().timer(REST).await;
+            let _ = this.update(cx, |this, _| if this.pinned && this.rest.opens(asked) { platform::send(Cmd::OpenRested(REST)) });
         }).detach();
     }
     /// The key with no item under the mouse: the last check comes back as it was left, to be used.
@@ -2037,6 +2041,7 @@ pub fn run(args: &[String]) {
                 keys: cx.focus_handle(),
                 pinned: false,
                 hovered: false,
+                rest: Default::default(),
                 active: false,
                 last: None,
                 folds: Arc::new(Folds::open(&paths::kept())),
