@@ -331,6 +331,44 @@ describe.each([
     expect(mounted.state).toMatchObject({ noAnswer: false, bulk: true })
   })
 
+  it('Pricier given up on, then finding nothing new: the note goes', async () => {
+    await search()
+    await pass(3)
+    const { list } = mounted.state
+    list.total = 500
+    site.silent = ({ kind }) => kind === 'search'
+    mounted.state.pricier()
+    await pass(25)
+    expect(mounted.state.moreFailed).toBe("Trade site didn't answer")
+    site.silent = () => false
+    // The next search hands back only what is shown already.
+    site.found = 20
+    site.searches -= 1
+    mounted.state.pricier()
+    await pass(2)
+    expect(mounted.state.pricierNote).toContain('none new')
+    expect(mounted.state).toMatchObject({ loadedCount: 20, moreFailed: null })
+  })
+
+  it('Load more given up on under the strip of a newer search: the note goes once Bulk brings the page', async () => {
+    await search()
+    await pass(3)
+    site.silent = () => true
+    mounted.props.filters = inNewLeague(props).filters
+    await nextTick()
+    mounted.state.execSearch()
+    await pass(25)
+    expect(mounted.state).toMatchObject({ noAnswer: true, limitOld: true, loadedCount: 20 })
+    mounted.state.loadMoreRows()
+    await pass(25)
+    expect(mounted.state).toMatchObject({ noAnswer: true, moreFailed: "Trade site didn't answer" })
+    site.silent = () => false
+    mounted.state.toggleBulk()
+    await pass(10)
+    // The strip is about the newer search, so it stays.
+    expect(mounted.state).toMatchObject({ noAnswer: true, loadedCount: 100, moreFailed: null })
+  })
+
   it('a refresh that gets no answer keeps the listings it had', async () => {
     await search()
     await pass(3)

@@ -708,6 +708,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         price.price = { ...price.price, min } as typeof price.price
         const found = await requestTradeResultList(request, filters.trade.league, false, false, tagOf(), () => _searchId === searchId)
         if (_searchId !== searchId) return null
+        pageNoAnswer.value = false
         const shown = new Set(into.map(r => r.id))
         const src: SearchResult = { ...found, result: found.result.filter(id => !shown.has(id)) }
         source = src
@@ -1172,7 +1173,11 @@ export default defineComponent({
       const forSearch = searchResult.value
       try {
         const note = await loadMore(() => false, MORE_PAGES)
-        if (note && searchResult.value === forSearch) moreNote.value = note
+        if (note && searchResult.value === forSearch) {
+          moreNote.value = note
+          // Also under the strip of a newer search: the next page that arrives takes the note away.
+          if (note === NO_ANSWER) pageNoAnswer.value = true
+        }
       } finally {
         loadingMore.value = false
       }
