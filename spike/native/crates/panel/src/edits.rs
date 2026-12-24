@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
+use woke_choices::Choices;
 use woke_core::GameData;
 use woke_core::parser::modifiers::StatSource;
 use woke_core::parser::mods::ParsedModifier;
@@ -36,6 +37,8 @@ pub struct Kit {
     pools: OnceLock<Option<Pools>>,
     /// The unit prices show in, and its file.
     unit: (PathBuf, Mutex<PriceUnit>),
+    /// What the player chose in Settings for every check.
+    player: Mutex<Choices>,
     pub(crate) dust: DustLine,
     pub(crate) folds: Folds,
     /// Map mods' settings and files.
@@ -44,6 +47,7 @@ pub struct Kit {
 impl Kit {
     pub fn new(data: Arc<GameData>, tables: Tables, files: &Path, kept: &Path) -> Kit {
         Kit { data, tables, tiers: OnceLock::new(), choices: TickChoices::open(kept.join("tick-choices.json")), files: files.into(), add: Default::default(), pools: OnceLock::new(), maps: super::maps::Store::open(kept, &files.to_path_buf()),
+            player: Mutex::new(Choices::read(&serde_json::Value::Null, false)),
             dust: DustLine::read(kept), folds: Folds::open(kept),
             unit: { let file = kept.join("price-unit.json"); let unit = std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default(); (file, Mutex::new(unit)) } }
     }
@@ -56,6 +60,8 @@ impl Kit {
         if let Some(dir) = self.unit.0.parent() { let _ = std::fs::create_dir_all(dir); }
         let _ = serde_json::to_vec(&unit).map(|b| std::fs::write(&self.unit.0, b));
     }
+    pub fn player(&self) -> Choices { self.player.lock().unwrap_or_else(|e| e.into_inner()).clone() }
+    pub fn set_player(&self, c: Choices) { *self.player.lock().unwrap_or_else(|e| e.into_inner()) = c }
     pub(crate) fn add_index(&self, map: bool) -> &Index { self.add[map as usize].get_or_init(|| Index::new(&self.data, map)) }
     pub(crate) fn pools(&self) -> Option<&Pools> { self.pools.get_or_init(|| Pools::load(&self.files)).as_ref() }
 }

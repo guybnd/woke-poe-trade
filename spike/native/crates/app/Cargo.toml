@@ -9,6 +9,7 @@ woke-core = { path = "../core" }
 woke-settings = { path = "../settings" }
 woke-dock = { path = "../dock" }
 woke-price = { path = "../price" }
+woke-choices = { path = "../choices" }
 woke-net = { path = "../net" }
 woke-ui = { path = "../ui" }
 woke-panel = { path = "../panel" }
@@ -16,6 +17,7 @@ woke-web = { path = "../web" }
 woke-pages = { path = "../pages" }
 woke-setup = { path = "../setup" }
 woke-screen = { path = "../screen" }
+woke-capture = { path = "../capture" }
 woke-background = { path = "../background" }
 woke-pob = { path = "../pob" }
 woke-loot = { path = "../loot" }

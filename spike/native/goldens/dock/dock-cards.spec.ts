@@ -1,13 +1,13 @@
 // Each scene twice: today's dock with every card opened (out/today), and the
 // same page inside the native app, whose icons and cards go to out/page as
 // JSON for examples/play.rs to draw.
-//   cd testing && bwrap --dev-bind / / --unshare-net npx playwright test --config ../spike/native/goldens/dock/playwright.config.ts --trace off
+//   sh run.sh  (needs `npx vite build` in renderer/ first)
 import fs from 'fs'
 import path from 'path'
-import { test, logFixture } from '../../../../testing/e2e/harness'
-import type { Overlay } from '../../../../testing/e2e/harness'
+import { test, logFixture } from './harness'
+import type { Overlay } from './harness'
 
-const out = (dir: string) => { const d = path.join(__dirname, 'out', dir); fs.mkdirSync(d, { recursive: true }); return d }
+const out = (dir: string) => { const d = path.join(process.env.WOKE_DOCK_OUT!, dir); fs.mkdirSync(d, { recursive: true }); return d }
 const session = logFixture('client-logs/mapping-session.txt')
 const home = session.slice(0, session.findIndex(l => l.includes('You have entered')) + 1)
 const at = '2026/12/24 10:00:00 500000000 cff94598'

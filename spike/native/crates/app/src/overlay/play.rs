@@ -1,7 +1,7 @@
 //! What the icons over the game need of the overlay, and what they ask of it.
 //! The icons themselves are `woke_dock::play`.
 use super::Overlay;
-use crate::platform::{self, Cmd};
+use crate::platform::{self, Cmd, HitArea, Rect};
 use crate::tools::READY;
 use gpui::{ClipboardItem, Context, Entity, Window, prelude::*};
 use serde_json::{Value, json};
@@ -52,8 +52,10 @@ impl Overlay {
             PlayEvent::ShowNews(id) => { platform::send(Cmd::OpenOverlay); self.tools.read(cx).to_dock(&json!({ "id": "whats-new", "do": "show", "arg": id })) }
             PlayEvent::Pins(text) => super::place::save("pins.json", &Value::from(text.as_str())),
             PlayEvent::Filter(what, arg) => self.filter_from_play(what, arg, window, cx),
-            // Wait for the mouse over the game (`set_hit_areas`).
-            PlayEvent::Areas(_) => {}
+            PlayEvent::Areas(areas) => {
+                let areas: Vec<HitArea> = areas.iter().map(|a| HitArea { id: a.id, rect: Rect { x: a.rect.origin.x.0, y: a.rect.origin.y.0, w: a.rect.size.width.0, h: a.rect.size.height.0 }, takes: a.takes }).collect();
+                platform::set_hit_areas(&areas);
+            }
         }
         cx.notify();
     }

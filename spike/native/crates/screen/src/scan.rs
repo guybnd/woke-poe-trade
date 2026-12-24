@@ -225,7 +225,9 @@ impl Scans {
     /// The reader's memory goes back once nothing was read for 10 minutes.
     fn done(&self) {
         let all = self.0.all.lock().unwrap();
-        if all.scans.iter().all(|s| !s.running) && self.0.ocr.loaded() { self.0.rest.after(10 * self.0.minute) }
+        if all.scans.iter().any(|s| s.running) { return }
+        self.0.game.rest();
+        if self.0.ocr.loaded() { self.0.rest.after(10 * self.0.minute) }
     }
 }
 impl Drop for Scans {
@@ -294,7 +296,7 @@ impl Inner {
                     if s.running && s.paused { s.paused = false; self.fresh(s); self.state(s, None) }
                 }
             }
-            if all.scans.iter().all(|s| !s.running) { self.rest.after(10 * self.minute) }
+            if all.scans.iter().all(|s| !s.running) { self.rest.after(10 * self.minute); self.game.rest() }
             self.state(&all.scans[kind as usize], reason.map(str::to_string));
         }
         self.listen(all);
@@ -361,13 +363,29 @@ impl Inner {
             Rect { x, y: 0, w: b.w.min(mouse.0 + half) - x, h: b.h }
         };
         let look = Look { cursor: (mouse.0 - crop.x, mouse.1), instant, origin: (crop.x, 0), ref_h: b.h, whole: false, stable: prev.as_deref(), last_read: read.as_deref() };
-        let seen = self.game.shot(crop).and_then(|img| if whole { self.reading(|r| runeshape(&img, &look, area, r)) } else { self.reading(|r| essence(&img, &look, r)) });
+        let seen = if !whole { self.game.shot(crop).and_then(|img| self.reading(|r| essence(&img, &look, r))) } else {
+            // Its place alone is a quarter or less of the picture: grabbed first
+            // at the first look and while the panel's up. With no panel there,
+            // and at every look without one, it's the whole window.
+            let there = region(b.w, b.h, area);
+            let first = instant || prev.as_ref().is_some_and(|p| p.starts_with("c:"));
+            let near = if first { self.game.shot(there).and_then(|img| self.reading(|r| combos(&img, there, (b.w, b.h), &look, r))) } else { Ok(None) };
+            match near {
+                Ok(None) => self.game.shot(crop).and_then(|img| self.reading(|r| if first { others(&img, &look, r) } else { runeshape(&img, &look, area, r) })),
+                Ok(Some(seen)) => Ok(seen),
+                Err(e) => Err(e),
+            }
+        };
 
         let mut all = self.all.lock().unwrap();
         let gone = all.gone;
         let s = &mut all.scans[kind as usize];
         // Stopped, paused or put away meanwhile: too late.
-        if gone || !s.running || s.run != run || s.paused || s.hidden != hidden { return all }
+        if gone || !s.running || s.run != run || s.paused || s.hidden != hidden {
+            // The grab may have come after the stop closed it.
+            if gone || all.scans.iter().all(|s| !s.running) { self.game.rest() }
+            return all;
+        }
         let seen = match seen {
             Ok(seen) => seen,
             Err(e) => {
@@ -420,35 +438,42 @@ fn part(r: Rect, w: i32, h: i32) -> Value {
 /// The Runeshape Combinations panel, the Uncharted Waters list, or a charted
 /// island's tooltip, on the whole window.
 pub fn runeshape(img: &Image, look: &Look, area: Option<[f64; 4]>, read: rumour::Read) -> Seen {
-    let place = |r: Rect| part(r, img.w, img.h);
-    let region = match area {
-        None => runes::region(img.w, img.h),
-        Some([x, y, w, h]) => {
-            let (iw, ih) = (img.w as f64, img.h as f64);
-            let (x, y) = (round(x * iw).min(img.w - 1).max(0), round(y * ih).min(img.h - 1).max(0));
-            Rect { x, y, w: round(w * iw).min(img.w - x).max(1), h: round(h * ih).min(img.h - y).max(1) }
-        }
-    };
+    let region = region(img.w, img.h, area);
+    combos(&img.crop(region), region, (img.w, img.h), look, read).unwrap_or_else(|| others(img, look, read))
+}
+/// Where the Combinations panel is in a window of this size.
+pub fn region(iw: i32, ih: i32, area: Option<[f64; 4]>) -> Rect {
+    let Some([x, y, w, h]) = area else { return runes::region(iw, ih) };
+    let (fw, fh) = (iw as f64, ih as f64);
+    let (x, y) = (round(x * fw).min(iw - 1).max(0), round(y * fh).min(ih - 1).max(0));
+    Rect { x, y, w: round(w * fw).min(iw - x).max(1), h: round(h * fh).min(ih - y).max(1) }
+}
+/// The Combinations panel, from a picture of just its place in the window.
+pub fn combos(panel: &Image, region: Rect, (iw, ih): (i32, i32), look: &Look, read: rumour::Read) -> Option<Seen> {
+    let place = |r: Rect| part(r, iw, ih);
     if region.w > 0 && region.h > 0 {
-        let panel = img.crop(region);
-        let rows: Vec<_> = runes::rows(&panel).into_iter().filter(|r| r.cells.len() >= 2).collect();
+        let rows: Vec<_> = runes::rows(panel).into_iter().filter(|r| r.cells.len() >= 2).collect();
         // A lone row of two boxes is too easy to find elsewhere.
         if rows.len() >= 3 || rows.len() == 2 && rows.iter().all(|r| r.cells.len() >= 3) || rows.iter().any(|r| r.cells.len() >= 5 || !r.keys.is_empty()) {
             // A row the mouse tints gold changes nothing here.
             let sig = "c:".to_string() + &rows.iter().map(|r| format!("{}/{}/{}", round(r.text.y as f64 / 6.), r.cells.len(), r.keys.iter().map(|k| k.cell.to_string()).collect::<Vec<_>>().join("."))).collect::<Vec<_>>().join("|");
-            if !look.reads(&sig) { return Seen { sig: Some(sig), ..Default::default() } }
+            if !look.reads(&sig) { return Some(Seen { sig: Some(sig), ..Default::default() }) }
             let there = |r: Rect| place(Rect { x: r.x + region.x, y: r.y + region.y, ..r });
-            let mut texts = read(&rows.iter().filter(|r| r.text.w > 0).map(|r| rumour::line(&panel, r.text, false)).collect::<Vec<_>>()).into_iter();
+            let mut texts = read(&rows.iter().filter(|r| r.text.w > 0).map(|r| rumour::line(panel, r.text, false)).collect::<Vec<_>>()).into_iter();
             let rows: Vec<Value> = rows.iter().map(|r| json!({
                 "text": if r.text.w > 0 { texts.next().unwrap_or_default() } else { String::new() },
                 "textRect": there(r.text),
                 "cellCount": r.cells.len(),
                 "keys": r.keys.iter().map(|k| json!({ "cellIndex": k.cell, "cellCount": r.cells.len(), "rect": there(k.rect), "hash": format!("{:016x}", k.hash), "hue": k.hue })).collect::<Vec<_>>(),
             })).collect();
-            return Seen { sig: Some(sig), lines: Some(vec!["combos".into()]), data: Some(json!({ "kind": "combos", "rows": rows })) };
+            return Some(Seen { sig: Some(sig), lines: Some(vec!["combos".into()]), data: Some(json!({ "kind": "combos", "rows": rows })) });
         }
     }
-
+    None
+}
+/// What else is read: it can be anywhere, so it takes the whole window.
+pub fn others(img: &Image, look: &Look, read: rumour::Read) -> Seen {
+    let place = |r: Rect| part(r, img.w, img.h);
     if let Some(p) = rumour::panel(img, look.ref_h) {
         let six = |n: i32| round(n as f64 / 6.);
         let sig = format!("r:{},{}/{}", six(p.header.x), six(p.header.y), p.lines.iter().map(|l| six(l.y).to_string()).collect::<Vec<_>>().join("."));

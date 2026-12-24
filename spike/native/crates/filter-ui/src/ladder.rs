@@ -1,6 +1,5 @@
 //! Strictness that follows your maps (strictness.ts, StrictnessMenu.vue): the
-//! ladder, and the Maps chip that folds it out. Nothing here knows yet which
-//! area you're in, so `target` waits for a feed of the game's log.
+//! ladder, and the Maps chip that folds it out. `follow` switches by it.
 use crate::look::*;
 use crate::model::Filter;
 use crate::pages::PageCx;
@@ -12,6 +11,8 @@ use serde_json::{Value, json};
 use woke_loot::LEVEL_NAMES;
 use woke_ui::widgets::{button, tip};
 
+/// The levels on the dock's card.
+pub const LEVEL_SHORT: [&str; 7] = ["So", "R", "SS", "S", "VS", "U", "U+"];
 pub const KEY: &str = "strictAuto";
 pub const RECENT_MAPS: usize = 3;
 
@@ -88,7 +89,7 @@ pub fn maps(p: &PageCx, window: &mut Window, cx: &mut App) -> (AnyElement, Optio
     let follow = { let f = p.filter.clone(); on(move |v: bool, _: &mut Window, cx: &mut App| set(&f, cx, |a| a.on = v)) };
     let resume = (a.on && a.paused).then(|| {
         let f = p.filter.clone();
-        div().flex().items_center().gap(px(8.)).child(div().num(XS).text_color(WARN).child("Paused after a manual change")).child(button("resume").child("Resume").on_click(move |_, _, cx| set(&f, cx, |a| a.paused = false)))
+        div().flex().items_center().gap(px(8.)).child(div().num(XS).text_color(WARN).child("Paused after a manual change")).child(button("resume").child("Resume").on_click(move |_, _, cx| f.update(cx, |f, cx| f.resume_auto(cx))))
     });
     let levels: Vec<(usize, SharedString)> = LEVEL_NAMES.iter().enumerate().map(|(i, n)| (i, SharedString::from(*n))).collect();
     let steps = a.ladder.iter().enumerate().map(|(i, s)| {

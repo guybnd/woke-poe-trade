@@ -54,6 +54,9 @@ pub trait Game: Send + Sync {
     /// What's on screen in a part of it, counted from its corner.
     fn shot(&self, part: Rect) -> Result<Image, String>;
     fn cursor(&self) -> (i32, i32);
+    /// Nothing will be looked at for now: what `shot` keeps open can go. It's
+    /// quick, and may come with nothing open.
+    fn rest(&self) {}
 }
 /// An event's name and its payload.
 pub type Emit = Arc<dyn Fn(&str, Value) + Send + Sync>;

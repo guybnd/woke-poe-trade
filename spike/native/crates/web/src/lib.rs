@@ -63,6 +63,8 @@ pub enum Event {
     Said(String),
     /// It wants this web page opened, in the player's own browser.
     Link(String),
+    /// It holds as little as it can from here (`Browser::lean`). On the window's thread.
+    Lean,
     /// Its page is about to go: what stands on it goes first. On the window's thread.
     Ending,
     /// It couldn't be made; `Closed` follows.
@@ -71,7 +73,7 @@ pub enum Event {
     Closed { cleanly: bool },
 }
 
-enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Option<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf) }
+enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Option<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), /** Little memory rather than speed. */ Lean, Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf) }
 
 #[derive(Default)]
 struct Line { window: isize, waiting: Vec<Cmd>, answers: Vec<(u64, page::Answer)>, over: bool }
@@ -107,6 +109,9 @@ impl Browser {
     /// Hidden with nothing on it, kept for the next time. `asleep`: Windows stops
     /// its page and takes back what memory it can; showing or telling it something wakes it.
     pub fn rest(&self, asleep: bool) { self.send(Cmd::Rest(asleep)) }
+    /// The page works on, and the engine lets go of what it can make again:
+    /// pictures, compiled scripts. Showing it ends that.
+    pub fn lean(&self) { self.send(Cmd::Lean) }
     pub fn go(&self, url: impl Into<String>) { self.send(Cmd::Go(url.into())) }
     /// To the app's own page.
     pub fn say(&self, words: impl Into<String>) { self.send(Cmd::Say(words.into())) }

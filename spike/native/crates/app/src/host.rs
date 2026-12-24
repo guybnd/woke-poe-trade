@@ -121,7 +121,7 @@ impl woke_background::Events for Events {
     fn send(&self, name: &str, payload: Value) {
         if name == "MAIN->CLIENT::game-log" {
             // Which area is entered, for the dock and the loot filter.
-            let zones: Vec<String> = payload["lines"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|l| l.contains("Generating level ") || l.contains("] : You have entered ")).map(Into::into).collect();
+            let zones: Vec<String> = payload["lines"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|l| l.contains("Generating level ") || l.contains("] : You have entered ") || l.contains("[SCENE] Set Source [")).map(Into::into).collect();
             if !zones.is_empty() { let _ = self.tell.unbounded_send(Word::Zones(zones)); }
         }
         self.mouths.say(&woke_pages::event(name, payload))

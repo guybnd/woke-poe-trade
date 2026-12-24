@@ -82,7 +82,7 @@ impl Tool for LootFilter {
         let show = w.settings.borrow().widget_on(KIND) && (s.reload.is_some() || (s.ready && (!s.notes.is_empty() || (s.levels && (w.active || w.kept.contains(&"loot-filter"))))));
         let mut menu = vec![];
         if s.levels { menu.extend([Choice::new("Stricter", "fas fa-filter", "step").arg("1"), Choice::new("Looser", "fas fa-border-none", "step").arg("-1")]) }
-        if s.ready { menu.extend(s.copies.iter().map(|(l, t)| Choice::new(format!("Offline copy: {t}"), "fas fa-file-export", "copy").arg(l.to_string()))) }
+        if s.ready { menu.extend(s.copies.iter().map(|(l, t)| Choice::new(t.clone(), "fas fa-file-export", "copy").arg(l.to_string()))) }
         if self.dismissable() {
             if self.seeable().is_some() { menu.push(Choice::new("See the notice", "fas fa-eye", "see")) }
             menu.push(Choice::new("Got it", "fas fa-check", "got-it"));

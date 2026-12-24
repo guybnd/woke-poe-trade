@@ -1,0 +1,26 @@
+# over: what's drawn over the game itself
+
+One view, `Over`, a child of the overlay's window under the price check. It never takes the mouse, holds no thread and no timer while nothing changes, and is drawn again only when something did.
+
+    let over = cx.new(|_| Over::new(Sources { ask, settings, book, unit, icon }));
+    cx.subscribe(&over, …)                 // OverEvent::Shows(bool): the overlay window can go or must come
+    over.update(cx, |o, cx| o.heard(&payload, cx));      // every MAIN->CLIENT::woke-event of host.sight()
+    if over.update(cx, |o, cx| o.key(target, cx)) { return }   // before the page gets a key
+    over.update(cx, |o, cx| o.front(in_front, cx));
+    over.update(cx, |o, cx| o.clear(cx));                // another league or game, or the game went
+
+`ask` is the parts' `answer_text`: `host.sight()` for the scans, the background part for `market-latest`. It's called off the drawing thread.
+
+## Essence (PoE 1)
+
+The card by the monolith while the scan runs, and pins on every monolith for 10 s after "read once". Keys: `woke-essence-once:` is native, `woke-essence-scan:` stays the page's (it remembers a stop by hand for that map). If the player presses "Read once" in the page's window, pass its answer to `Over::labels`.
+
+Prices are the ones the app last saved (`market-latest`), the same file the essence window reads, with the same rule for prices that look fake. Only while none were ever saved are poe.ninja's live ones used, through the same check. So a card and a window never show two prices.
+
+## Against today's app
+
+- `goldens/over/rules.golden.ts` saves what today's rules make of real, misread and mixed readings; `tests/rules.rs` compares.
+- `goldens/over/run.sh <folder>` takes pictures of today's page over the test screenshots and saves its prices; `tests/prices.rs` compares those.
+- `cargo run -p woke-over --example over -- <that folder> <out>` draws the same with this crate. On Linux it needs no screen: `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json`. `WOKE_SCALE=1.5` draws as at 150%.
+
+`goldens/over/essence.webp`: today left, native right, in each pair.

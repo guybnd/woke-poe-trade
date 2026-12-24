@@ -10,10 +10,12 @@
 mod again;
 mod bench;
 mod draw;
+mod game_actions;
 mod faults;
 mod host;
 mod look;
 mod loot;
+mod memory;
 mod overlay;
 mod paths;
 #[allow(dead_code)]
@@ -21,6 +23,7 @@ mod platform;
 mod sight;
 mod sign_in;
 mod tools;
+mod touch;
 mod tray;
 mod verdict;
 mod web;
