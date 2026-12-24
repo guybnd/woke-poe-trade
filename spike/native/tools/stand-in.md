@@ -1,50 +1,86 @@
-# Game actions on Windows, with a stand-in window
+# Game actions, the dock's places, Alt and Back: the Windows run
 
-Never with the real game open: `press.exe` and `stand-in.ps1` stand in for it.
-Run from `spike/native` in Git Bash, on a PC nobody is using for the moment.
+Stand-in windows only. Path of Exile has to be closed, and nobody may use the PC
+meanwhile. Part 1 is a script: another Claude session can run it and read the
+result. Part 2 needs hands.
+
+## Build
+
+In Git Bash, from `spike/native`:
 
     source env.sh
-    cargo build --release -p woke-app --example press --bin woke-app
-    export WOKE_NATIVE_KEPT="$PWD/out/keys" WOKE_USER_DATA="$PWD/out/keys-profile" WOKE_NO_SEARCH=1
-    mkdir -p out/keys-items && cp ../../testing/fixtures/items/beast-*.txt out/keys-items/
+    cargo build --release -p woke-app --bin woke-app --example acts --example press
+    export WOKE_NATIVE_KEPT="$PWD/out/acts" WOKE_USER_DATA="$PWD/out/acts-profile" WOKE_NO_SEARCH=1
+    mkdir -p out/acts out/acts-poe1 out/acts-poe2 out/acts-shots
+    cp ../../testing/fixtures/items/beast-*.txt out/acts-poe1/
+    cp ../../testing/fixtures/poe2/{AnointedAmuletAdvanced,ArmourHighValueRareItem,BowThreeAugments}.txt out/acts-poe2/
 
-Both folders are the test's own, so no real settings are read or written.
+The two exported folders keep the player's real settings out of it.
 
-## 1. By itself
+## 1. By script
 
-    target/release/examples/press.exe "Woke key test 1" out/keys-items out/keys-shots keys 60000 -- target/release/woke-app.exe --log --offline --title "Woke key test 1"
+About a minute a game. The app's title ending in 2 makes it PoE 2.
 
-Every line must start with PASS. Again with `"Woke key test 2"` in both places
-(PoE 2) and one text from `testing/fixtures/poe2` in the items folder.
-A price check prints `check: copied X ms, built Y ms`: Y minus X is the main
-thread's part. Compare it with the same line from the build before 51fe54f2c,
-ten checks each, leaving out the first: no more than 1 ms apart.
+    for n in 1 2; do target/release/examples/acts.exe "Woke acts $n" out/acts-poe$n -- target/release/woke-app.exe --log --offline --title "Woke acts $n" --rig --key "item-check.hotkey=Alt + I" > out/acts-$n.txt 2>&1; echo "game $n: $?"; grep -E "^(FAIL|NOTE|PASS OPEN)" out/acts-$n.txt; done
+    for n in 1 2; do target/release/examples/press.exe "Woke acts $n" out/acts-poe$n out/acts-shots keys 60000 -- target/release/woke-app.exe --log --offline --title "Woke acts $n" | grep -E "^(FAIL|PASS)"; done
+
+0 and `ALL PASS` at the end of `out/acts-1.txt` and `out/acts-2.txt` is a good
+run. Send both files back whole, also when all is well. Read these first:
+
+- `OPEN QUESTION 1a` and `1b`: a click on the dock leaves the keyboard with the
+  game, and our window may still come to the front for a text box after it.
+- `OPEN QUESTION 2`: with our window hung, clicks still reach the game.
+
+If 1b fails, the later lines about the box fail with it. The rest still counts.
+
+What it covers: a click on a place, one beside it, typing in a box and Enter;
+Alt held alone; F5 once, held and twice; the clipboard put back, text and
+picture; a page's stash search with the game in front and with the overlay open,
+Shift held; nothing typed with another program in front; an item key with Alt
+held; no item under the mouse; hide all; Back beside everything. After each
+group: no key stuck, neither for the game nor for Windows.
+
+`--rig` does nothing without `--title`, and is off unless asked for.
 
 ## 2. By hand
 
-Window A, the game (PoE 2: `Woke key test 2` and a PoE 2 item):
+Window A, then window B (PoE 2: `Woke acts 2` and a PoE 2 item):
 
-    powershell -ExecutionPolicy Bypass -File tools/stand-in.ps1 -Title "Woke key test 1" -Item ../../testing/fixtures/items/beast-black-morrigan.txt
+    powershell -ExecutionPolicy Bypass -File tools/stand-in.ps1 -Title "Woke acts 1" -Item out/acts-poe1/beast-black-morrigan.txt
+    target/release/woke-app.exe --log --offline --title "Woke acts 1"
 
-Window B, the app:
-
-    target/release/woke-app.exe --log --offline --title "Woke key test 1"
-
-Read what the game got in A's console. `held:` at the foot of the stand-in must
-say `none` after every step, once your hands are off the keys.
+With your hands off the keys, `game thinks` and `Windows says` at the foot of the
+stand-in both have to be `none` once it's back in front. Two exceptions, the same
+in today's app: Shift + Space leaves Shift under `game thinks` until its next
+press, as the overlay takes the front with the key still down; and Alt + Tab does
+that with Alt.
 
 | Do | Look for |
 |---|---|
-| Restore clipboard on in Settings. Copy `MINE` in Notepad, click the stand-in, press F5 | One `PASTED: /hideout`. Half a second later Ctrl+V in Notepad gives `MINE` |
-| The same with a picture copied from Paint | Ctrl+V in Paint gives the picture |
-| Restore clipboard off, F5 | Notepad gets `/hideout`: today's app does the same |
-| Hold F5 for three seconds | One `PASTED`, not two |
-| F5 twice within a quarter of a second | One `PASTED` |
-| Click Notepad, press F5 | Nothing in the console, nothing typed in Notepad |
-| Shift + Space, open the Regex library, click a saved entry's search button, and at once click Notepad | No `PASTED` and nothing in Notepad |
-| The same without clicking Notepad | `IN FRONT`, then Ctrl+F, one `PASTED`, Enter |
-| The same with Shift held through the click | `up   ShiftKey` comes before the Ctrl+F; `held: none` after letting go |
-| Alt + C over the stand-in (open Craft once first, so its key exists) | One `copied the item`, and Craft opens with it |
-| Hold Alt, press D, keep Alt down for two seconds, let go | `held: none`, also after a second try where Alt goes up at once |
-| Stand-in started without `-Item`, Alt + C | "No item under the mouse" after half a second; Notepad still has `MINE` with Restore clipboard on |
-| Shift + Space, then the rescue key Ctrl + Shift + Alt + Space | The overlay goes, `held: none`, and the next click is a `press` line |
+| Shift + Space, open the Regex library, click a saved entry's search button | `IN FRONT`, Ctrl+F, one `PASTED`, Enter |
+| The same, and at once click Notepad | No `PASTED`, nothing in Notepad |
+| Open Craft once so its key exists, back to the stand-in, Alt + C | One `copied the item`, and Craft opens with that item |
+| The first Alt + C after starting the app, with every tool shut | The same: the page wakes for it |
+| Alt + C twice within a second | Craft has the item, no second window |
+| Pin a price check, hold left Alt | It goes after a quarter of a second, and is back at once on letting go |
+| Hold right Alt, or tap Alt | Nothing changes |
+| Alt + Tab away and back with it pinned | It's there |
+| Give "Hide all panels" F8, open the loot filter, go back, press F8 | "Toolkit panels hidden, press F8 to show" at the top; the pinned check stays; a click on the note is a `press` line |
+| Then Shift + Space | The note and the check: no dock, no tools, no filter. The eye brings them back, the filter where it was |
+| Back on the mouse over an unpinned price check | It closes, the overlay stays |
+| Over a pinned one | `IN FRONT`: the game has the keyboard, the check stays |
+| On the dock | Nothing |
+| In the loot filter after two pages | One page back, the window stays |
+| In a page's tool with nothing to go back to | That tool closes |
+
+## Later
+
+Not needed to put the pieces together. The first line of part 1 again with
+`ACTS_ALL=1` in front of `target/release/examples/acts.exe`. It adds:
+
+- the dock: a told-only place, a press that starts on a place and ends outside
+  and the other way round, the list emptied under the mouse, the mouse leaving
+  an open box, another program coming to the front meanwhile, a key held on the
+  way in, Alt told of
+- the processor at rest with the list unchanged: under 1 % of one core
+- the main thread's time from the item's text to the window: about 1 ms

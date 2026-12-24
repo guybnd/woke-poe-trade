@@ -286,10 +286,10 @@ fn run(titles: Vec<String>) {
                 WM_TIMER if watch_timer != 0 && msg.wParam.0 == watch_timer => watch(),
                 WM_TIMER if with(|s| s.peek_timer != 0 && s.peek_timer == msg.wParam.0) => peek_tick(),
                 WM_INPUT => {
-                    if let Some((vk, down, ours)) = on_input(HRAWINPUT(msg.lParam.0 as *mut _)) {
+                    if let Some((vk, down, ours, right)) = on_input(HRAWINPUT(msg.lParam.0 as *mut _)) {
                         actions.key(vk, down, ours, pc.now());
                         if vk == VK_MENU.0 && !ours { touched(with(|s| s.touch.alt(down))) }
-                        if !ours { peek_key(vk, down) }
+                        if !ours { peek_key(vk, down, right) }
                         if with(|s| s.log_keys) { log(format!("key {} {}{}", name_of(vk as u32), if down { "down" } else { "up" }, if ours { ", sent by the app" } else { "" })) }
                     }
                     DispatchMessageW(&msg);
@@ -760,10 +760,11 @@ fn hear_wheel(on: bool) {
     if with(|s| std::mem::replace(&mut s.wheel_on, on)) != on { hear(2, on) }
 }
 /// A key of the player's while the game has the keyboard. Any other key ends the
-/// wait: Alt + D is a hotkey, not a look at the game.
-fn peek_key(vk: u16, down: bool) {
+/// wait: Alt + D is a hotkey, not a look at the game. So does the right Alt, which
+/// types letters on many keyboards.
+fn peek_key(vk: u16, down: bool, right: bool) {
     let held = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) } < 0;
-    if vk == VK_MENU.0 && down && !held(VK_SHIFT) && !held(VK_CONTROL) {
+    if vk == VK_MENU.0 && down && !right && !held(VK_SHIFT) && !held(VK_CONTROL) {
         if with(|s| s.peek_timer == 0 && (s.show || s.quiet)) { let t = unsafe { SetTimer(None, TIMER_PEEK, PEEK_AFTER, None) }; with(|s| s.peek_timer = t) }
     } else if down || vk == VK_MENU.0 { peek_over() }
 }
@@ -784,8 +785,8 @@ fn listen() {
     hear(6, on);
     hear_wheel(on && with(|s| s.stash_scroll) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0);
 }
-/// A key: which, whether it went down, and whether this app sent it.
-fn on_input(h: HRAWINPUT) -> Option<(u16, bool, bool)> {
+/// A key: which, whether it went down, whether this app sent it, and whether it's the right one of two.
+fn on_input(h: HRAWINPUT) -> Option<(u16, bool, bool, bool)> {
     let mut raw = RAWINPUT::default();
     let mut size = size_of::<RAWINPUT>() as u32;
     let got = unsafe { GetRawInputData(h, RID_INPUT, Some(&mut raw as *mut _ as *mut _), &mut size, size_of::<RAWINPUTHEADER>() as u32) };
@@ -797,7 +798,7 @@ fn on_input(h: HRAWINPUT) -> Option<(u16, bool, bool)> {
             if !down { with(|s| s.ctrl_kept = false) }
             hear_wheel(down && with(|s| s.game_active && s.stash_scroll));
         }
-        return Some((k.VKey, down, k.ExtraInformation == OURS as u32));
+        return Some((k.VKey, down, k.ExtraInformation == OURS as u32, k.Flags as u32 & RI_KEY_E0 != 0));
     } else if raw.header.dwType == RIM_TYPEMOUSE.0 {
         let m = unsafe { raw.data.mouse.Anonymous.Anonymous };
         if m.usButtonFlags as u32 & RI_MOUSE_WHEEL == 0 { return None }
