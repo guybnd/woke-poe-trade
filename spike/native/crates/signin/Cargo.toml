@@ -1,0 +1,17 @@
+[package]
+name = "woke-signin"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+woke-background = { path = "../background" }
+woke-net = { path = "../net" }
+serde_json = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+woke-web = { path = "../web" }
+
+[dev-dependencies]
+# The background part against the same made-up site.
+woke-core = { path = "../core" }

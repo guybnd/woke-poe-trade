@@ -1,6 +1,6 @@
 //! The window's own thread: its message loop, the page in it, and seeing the
 //! browser's processes off when it closes.
-use super::{Browser, Cmd, Event, Line, Options, Place, WM_WAKE, is_page, is_signed_in_page, loader, page};
+use super::{Browser, Cmd, Event, Line, Options, Place, WM_WAKE, is_account_page, is_page, is_signed_in_page, loader, page};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
@@ -418,14 +418,26 @@ unsafe fn guard(view: &ICoreWebView2, o: &Options) -> Result<()> {
     }
 }
 
+/// The page itself came, and not an error in its place.
+unsafe fn is_whole(args: &ICoreWebView2NavigationCompletedEventArgs) -> bool {
+    let (mut ok, mut status) = (Default::default(), 0);
+    unsafe {
+        if args.IsSuccess(&mut ok).is_err() || !ok.as_bool() { return false }
+        // Edge too old to say has only the first.
+        args.cast::<ICoreWebView2NavigationCompletedEventArgs2>().and_then(|a| a.HttpStatusCode(&mut status)).is_err() || status == 200
+    }
+}
+
 /// After each of the site's own pages, past the sign-in one: its login cookie.
 /// Again each time, as signing in may keep a visitor's cookie and change whose it is.
 unsafe fn watch_login(view: &ICoreWebView2, (site, name): (String, String)) -> Result<()> {
     let mut token = 0;
     unsafe {
-        let loaded = NavigationCompletedEventHandler::create(Box::new(move |view, _| {
+        let loaded = NavigationCompletedEventHandler::create(Box::new(move |view, args| {
             let Some(view) = view else { return Ok(()) };
-            if !is_signed_in_page(&text(|p| view.Source(p))?, &site) { return Ok(()) }
+            let url = text(|p| view.Source(p))?;
+            if !is_signed_in_page(&url, &site) { return Ok(()) }
+            if is_account_page(&url, &site) && args.is_some_and(|a| is_whole(&a)) { tell(Event::Account) }
             let name = name.clone();
             let got = GetCookiesCompletedHandler::create(Box::new(move |done, list| {
                 done?;

@@ -6849,6 +6849,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-signin"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "woke-background",
+ "woke-core",
+ "woke-net",
+ "woke-web",
+]
+
+[[package]]
 name = "woke-tools"
 version = "0.0.0"
 dependencies = [

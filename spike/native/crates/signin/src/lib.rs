@@ -1,0 +1,543 @@
+//! The one pathofexile.com login of the app, for everything that needs it in
+//! both games: trade searches, travel, stash, sales and your character.
+//!
+//! It keeps the login, opens the window to sign in, forgets it, and notices
+//! when the site has ended it. Everyone else gets a connection
+//! ([`Signin::transport`]) whose calls carry the login, and never the login
+//! itself. See README.md for how to connect it.
+//!
+//! Two rules hold it together:
+//! - A new login only counts once the site's account page has said whose it is.
+//!   It is asked beside the app's own calls, so those never carry a visitor's.
+//! - No other answer changes the login. One that looks like an ended login is
+//!   a reason to ask the account page about the login held at that moment.
+mod ask;
+mod disk;
+mod once;
+#[cfg(windows)]
+mod win;
+
+pub use disk::{Cipher, Disk};
+#[cfg(windows)]
+pub use win::{CIPHER, Page, pc};
+
+use once::{Finally, Once, lock};
+use std::io;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+use woke_net::cookies::{Jar, Secret};
+use woke_net::http::{Request, Response, Transport};
+use woke_net::session::Account;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Status {
+    Out,
+    /// A login is kept; the site hasn't said yet whose.
+    Kept,
+    In(String),
+    /// The site has ended it. The player has to sign in again.
+    Expired,
+}
+impl Status {
+    /// What to tell the player, if anything.
+    pub fn note(&self) -> Option<&'static str> {
+        (*self == Status::Expired).then_some("Your pathofexile.com login has ended. Sign in again.")
+    }
+    /// Signed in, as far as we know.
+    pub fn is_in(&self) -> bool { matches!(self, Status::Kept | Status::In(_)) }
+}
+
+/// How a sign-in ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ended {
+    /// The login was good: no window was needed.
+    Already(String),
+    Done(String),
+    /// Signed in, though the site never told us the name.
+    Unsure,
+    /// The player closed it, or it was called off.
+    Closed,
+    Failed(String),
+}
+
+/// Told on the service's own threads: pass it on, and don't wait for a sign-in here.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Event {
+    /// `status` has something new to say.
+    Changed,
+    /// The sign-in window opened: the app's own, so having it in front puts nothing away.
+    Window(isize),
+    /// For the app's log. Never holds a login.
+    Log(String),
+}
+
+/// What the sign-in window says. Not `Debug`: a login must not end up in a log.
+pub enum Seen {
+    Opened(isize),
+    /// The site's cookie, after a page of the site loaded. It may be a visitor's.
+    Login(String),
+    /// The account page opened, which a visitor is sent away from.
+    Account,
+    Failed(String),
+    Closed,
+}
+pub type Heard = Box<dyn FnMut(Seen) + Send>;
+
+/// An open sign-in window. Dropping it closes it.
+pub trait Window: Send + Sync {
+    fn focus(&self);
+    fn close(&self);
+}
+pub type Open = Box<dyn Fn(Heard) -> io::Result<Box<dyn Window>> + Send + Sync>;
+
+#[derive(Clone, Copy)]
+pub struct Times {
+    /// Until the site is asked again about a cookie it said nothing of.
+    pub again: Duration,
+    /// A sign-in window left open this long is closed.
+    pub patience: Duration,
+    /// An answer this young needs no new one.
+    pub fresh: Duration,
+    /// Between two questions an answer led to; the player's own aren't held back.
+    pub gap: Duration,
+    /// The same, where the site only gave another cookie.
+    pub offer_gap: Duration,
+}
+impl Default for Times {
+    fn default() -> Times {
+        let s = Duration::from_secs;
+        Times { again: s(3), patience: s(30 * 60), fresh: s(30), gap: s(30), offer_gap: s(600) }
+    }
+}
+
+pub struct Parts {
+    pub disk: Disk,
+    pub open: Open,
+    /// The app's calls go over `main`, questions about a login over `probe`:
+    /// two connections with cookies of their own.
+    pub main: Arc<dyn Transport>,
+    pub probe: Arc<dyn Transport>,
+    pub times: Times,
+    pub hear: Box<dyn Fn(Event) + Send + Sync>,
+}
+
+type Flight = Arc<Once<()>>;
+
+struct Core {
+    status: Status,
+    /// Counts the logins held. What was found out about an older one is no news.
+    turn: u64,
+    /// When the site last said whose it is.
+    known: Option<Instant>,
+    asked: Option<Instant>,
+    offered: Option<Instant>,
+    /// The question under way, and the turn it is about.
+    flight: Option<(u64, Flight)>,
+    attempt: Option<Arc<Attempt>>,
+    wiping: bool,
+}
+
+struct Attempt { stop: AtomicBool, tell: Mutex<Sender<Option<Seen>>>, window: Mutex<Option<Box<dyn Window>>>, done: Once<Ended> }
+impl Attempt {
+    fn is_stopped(&self) -> bool { self.stop.load(SeqCst) }
+    fn stop(&self) {
+        self.stop.store(true, SeqCst);
+        let _ = lock(&self.tell).send(None);
+    }
+}
+
+struct Inner { parts: Parts, core: Mutex<Core>, wiped: Condvar, /** One question at a time; until when the site wants none. */ probe: Mutex<Option<Instant>> }
+
+/// The handle; clones are the same login.
+#[derive(Clone)]
+pub struct Signin(Arc<Inner>);
+
+impl Signin {
+    /// Takes up the kept login. Asks the site nothing.
+    pub fn new(parts: Parts) -> Signin {
+        let core = Core { status: Status::Out, turn: 0, known: None, asked: None, offered: None, flight: None, attempt: None, wiping: false };
+        let me = Signin(Arc::new(Inner { parts, core: Mutex::new(core), wiped: Condvar::new(), probe: Mutex::default() }));
+        if me.0.parts.disk.is_unfinished() {
+            lock(&me.0.core).wiping = true;
+            let it = me.0.clone();
+            std::thread::spawn(move || { if let Err(e) = it.finish_forgetting() { it.log(format!("the last sign-out is still not finished: {e}")) } });
+        } else {
+            me.0.take_up(&mut lock(&me.0.core));
+            if me.status() == Status::Out && me.0.parts.disk.has_file() { me.0.log("the kept login can't be read".into()) }
+        }
+        me
+    }
+
+    pub fn status(&self) -> Status { lock(&self.0.core).status.clone() }
+    pub fn is_signing_in(&self) -> bool { lock(&self.0.core).attempt.is_some() }
+
+    /// The connection for everything in the app: its calls carry the login.
+    pub fn transport(&self) -> Arc<dyn Transport> { Arc::new(Shared(self.0.clone())) }
+
+    /// Asks the site whose the login is, and waits for the answer. No answer
+    /// (offline, busy, a check by Cloudflare) leaves what we knew.
+    pub fn check(&self) -> Status { self.0.check() }
+
+    /// False only when the site has said so: for a caller that was turned
+    /// away, to tell an ended login from a private profile. May ask the site.
+    pub fn is_good(&self) -> bool {
+        {
+            let core = lock(&self.0.core);
+            if !core.status.is_in() { return false }
+            if core.known.is_some_and(|at| at.elapsed() < self.0.parts.times.fresh) { return true }
+        }
+        self.0.check().is_in()
+    }
+
+    /// Opens the window unless the login is good, and waits for the player.
+    /// Asked twice, both wait for the one window. Can take half an hour: from
+    /// a window's thread, use `start`.
+    pub fn sign_in(&self) -> Ended { self.0.attempt().done.wait() }
+    /// The same, with the result told on another thread.
+    pub fn start(&self, then: impl FnOnce(Ended) + Send + 'static) {
+        let me = self.clone();
+        std::thread::spawn(move || then(me.sign_in()));
+    }
+    /// Calls off a sign-in under way.
+    pub fn close(&self) {
+        let attempt = lock(&self.0.core).attempt.clone();
+        if let Some(a) = attempt { a.stop() }
+    }
+
+    /// Forgets the login: here, in its file, and in the browser's folder, whose
+    /// windows (the trade site's too) are closed. No call carries it from the
+    /// moment this starts. The browser can take seconds: not for a window's
+    /// thread. An error: something is left, and the next start finishes it.
+    pub fn sign_out(&self) -> Result<(), String> {
+        let me = &*self.0;
+        let attempt = {
+            let mut core = me.settled(lock(&me.core));
+            core.wiping = true;
+            me.drop_login(&mut core);
+            core.attempt.take()
+        };
+        if let Some(a) = attempt { a.stop() }
+        me.hear(Event::Changed);
+        me.finish_forgetting().map_err(|e| format!("Signed out, but not all of the login could be deleted: {e}. The next start tries again."))
+    }
+}
+
+impl Inner {
+    fn hear(&self, e: Event) { (self.parts.hear)(e) }
+    fn log(&self, line: String) { self.hear(Event::Log(line)) }
+    fn give(&self, login: Option<&Secret>) {
+        if let Some(jar) = self.parts.main.jar() { jar.set_session(login) }
+    }
+    /// Once no sign-out is under way.
+    fn settled<'a>(&self, core: MutexGuard<'a, Core>) -> MutexGuard<'a, Core> {
+        self.wiped.wait_while(core, |c| c.wiping).unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn hold(&self, core: &mut Core, login: &Secret, name: Option<String>) {
+        core.turn += 1;
+        (core.asked, core.offered) = (None, None);
+        core.known = name.is_some().then(Instant::now);
+        core.status = name.map_or(Status::Kept, Status::In);
+        self.give(Some(login));
+    }
+    fn take_up(&self, core: &mut Core) {
+        if let Some(kept) = self.parts.disk.load().and_then(Secret::new) { self.hold(core, &kept, None) }
+    }
+    /// A login the site knows: held, and kept for the next start.
+    fn adopt(&self, core: &mut Core, login: &Secret, name: Option<String>) -> io::Result<()> {
+        self.hold(core, login, name);
+        self.parts.disk.save(login.expose())?;
+        self.parts.disk.end_forgetting()
+    }
+
+    // ---- signing out ----
+
+    fn drop_login(&self, core: &mut Core) {
+        core.turn += 1;
+        (core.status, core.known, core.asked, core.offered) = (Status::Out, None, None, None);
+        self.give(None);
+        let disk = &self.parts.disk;
+        if let Err(e) = disk.begin_forgetting().and(disk.forget()) { self.log(format!("signing out: {e}")) }
+    }
+    /// The slow part; `wiping` is set by the caller.
+    fn finish_forgetting(&self) -> io::Result<()> {
+        let _over = Finally(|| {
+            lock(&self.core).wiping = false;
+            self.wiped.notify_all();
+        });
+        let disk = &self.parts.disk;
+        // Both, whatever the first one says.
+        let (file, folder) = (disk.forget(), disk.wipe());
+        file.and(folder)?;
+        disk.end_forgetting()
+    }
+
+    // ---- whose login it is ----
+
+    /// The site's word on this login, and another cookie it gave along with it.
+    fn ask(&self, login: &Secret) -> (Account, Option<Secret>) {
+        let mut quiet = lock(&self.probe);
+        if quiet.is_some_and(|until| Instant::now() < until) { return (Account::Unknown, None) }
+        let jar = self.parts.probe.jar();
+        if let Some(j) = jar { j.set_session(Some(login)) }
+        let answer = self.parts.probe.send(&ask::request());
+        let newer = jar.and_then(Jar::take_offer).flatten();
+        if let Some(j) = jar { j.set_session(None) }
+        let Ok(answer) = answer else { return (Account::Unknown, None) };
+        *quiet = ask::wait(&answer).map(|s| Instant::now() + Duration::from_secs_f64(s));
+        (ask::read(&answer), newer)
+    }
+    /// The login as it is to be kept, and its owner. The site may have replaced
+    /// it with its answer: the new one counts if the site knows it too.
+    fn find_out(&self, login: Secret) -> (Account, Secret) {
+        match self.ask(&login) {
+            (Account::In(name), Some(newer)) => match self.ask(&newer) {
+                (Account::In(name), _) => (Account::In(name), newer),
+                _ => (Account::In(name), login),
+            },
+            (account, _) => (account, login),
+        }
+    }
+
+    fn check(&self) -> Status {
+        let (turn, login, flight) = {
+            let mut core = lock(&self.core);
+            let Some(login) = self.parts.main.jar().and_then(Jar::session) else { return core.status.clone() };
+            if let Some((turn, f)) = core.flight.clone().filter(|(t, _)| *t == core.turn) {
+                drop(core);
+                f.wait();
+                let core = lock(&self.core);
+                // Another login meanwhile: this answer was about the old one.
+                debug_assert!(core.turn >= turn);
+                return core.status.clone();
+            }
+            let flight: Flight = Arc::new(Once::new());
+            core.flight = Some((core.turn, flight.clone()));
+            core.asked = Some(Instant::now());
+            (core.turn, login, flight)
+        };
+        let _over = Finally(|| {
+            let mut core = lock(&self.core);
+            if core.flight.as_ref().is_some_and(|(_, f)| Arc::ptr_eq(f, &flight)) { core.flight = None }
+            drop(core);
+            flight.set(());
+        });
+        let (mut account, mut found) = self.find_out(login.clone());
+        if account == Account::Out {
+            // The site may have replaced it in an answer to another call, or
+            // another run of the app may have signed in.
+            let others = [self.parts.main.jar().and_then(Jar::take_offer).flatten(), self.parts.disk.load().and_then(Secret::new)];
+            for other in others.into_iter().flatten().filter(|o| *o != login) {
+                if lock(&self.core).turn != turn { break }
+                let (theirs, kept) = self.find_out(other);
+                if matches!(theirs, Account::In(_)) { (account, found) = (theirs, kept); break }
+            }
+        }
+        let (mut changed, mut trouble) = (false, None);
+        let status = {
+            let mut core = lock(&self.core);
+            // Signed out or in again meanwhile: this is no news.
+            if core.turn == turn {
+                let before = core.status.clone();
+                match account {
+                    Account::In(name) if found == login => {
+                        // Another cookie that came along was a visitor's.
+                        if let Some(j) = self.parts.main.jar() { j.take_offer(); }
+                        (core.status, core.known) = (Status::In(name), Some(Instant::now()));
+                    }
+                    Account::In(name) => trouble = self.adopt(&mut core, &found, Some(name)).err(),
+                    // It stays kept: should the site have been wrong, a later look finds it good again.
+                    Account::Out => (core.status, core.known) = (Status::Expired, None),
+                    Account::Unknown => {}
+                }
+                changed = core.status != before;
+            }
+            core.status.clone()
+        };
+        if let Some(e) = trouble { self.log(format!("the login isn't kept: {e}")) }
+        if changed { self.hear(Event::Changed) }
+        status
+    }
+
+    /// An answer to one of the app's calls gave a reason to ask.
+    fn suspect(self: &Arc<Self>, refused: bool) {
+        {
+            let mut core = lock(&self.core);
+            let times = &self.parts.times;
+            let is_soon = |at: Option<Instant>, gap: Duration| at.is_some_and(|at| at.elapsed() < gap);
+            if !core.status.is_in() || core.flight.is_some() || is_soon(core.asked, times.gap) { return }
+            if !refused {
+                if is_soon(core.offered, times.offer_gap) { return }
+                core.offered = Some(Instant::now());
+            }
+            // Before its thread runs, so that ten refusals at once ask once.
+            core.asked = Some(Instant::now());
+        }
+        let me = self.clone();
+        std::thread::spawn(move || me.check());
+    }
+
+    // ---- signing in ----
+
+    fn attempt(self: &Arc<Self>) -> Arc<Attempt> {
+        let mut core = lock(&self.core);
+        if let Some(a) = core.attempt.clone() {
+            drop(core);
+            if let Some(w) = &*lock(&a.window) { w.focus() }
+            return a;
+        }
+        let (tell, seen) = channel();
+        let a = Arc::new(Attempt { stop: AtomicBool::new(false), tell: Mutex::new(tell), window: Mutex::default(), done: Once::new() });
+        core.attempt = Some(a.clone());
+        drop(core);
+        let (me, mine) = (self.clone(), a.clone());
+        let run = move || {
+            let _over = Finally(|| {
+                let mut core = lock(&me.core);
+                if core.attempt.as_ref().is_some_and(|now| Arc::ptr_eq(now, &mine)) { core.attempt = None }
+                drop(core);
+                mine.done.set(Ended::Failed("The sign-in stopped".into()));
+            });
+            let how = me.run(&mine, &seen);
+            // The window goes first, then whoever waits is told.
+            let window = lock(&mine.window).take();
+            if let Some(w) = window { w.close() }
+            {
+                let mut core = lock(&me.core);
+                if core.attempt.as_ref().is_some_and(|now| Arc::ptr_eq(now, &mine)) { core.attempt = None }
+            }
+            mine.done.set(how);
+        };
+        if let Err(e) = std::thread::Builder::new().name("sign in".into()).spawn(run) {
+            lock(&self.core).attempt = None;
+            a.done.set(Ended::Failed(e.to_string()));
+        }
+        a
+    }
+
+    /// The login that is there already, if the site knows it.
+    fn already(&self) -> Option<String> {
+        {
+            let mut core = lock(&self.core);
+            if core.status == Status::Out { self.take_up(&mut core) }
+            if let Status::In(name) = &core.status
+                && core.known.is_some_and(|at| at.elapsed() < self.parts.times.fresh)
+            {
+                return Some(name.clone());
+            }
+        }
+        match self.check() { Status::In(name) if lock(&self.core).known.is_some_and(|at| at.elapsed() < self.parts.times.fresh) => Some(name), _ => None }
+    }
+
+    /// The player signed in, unless it was called off or they signed out since.
+    fn welcome(&self, a: &Arc<Attempt>, login: &Secret, name: Option<String>) -> bool {
+        let kept = {
+            let mut core = lock(&self.core);
+            if a.is_stopped() || !core.attempt.as_ref().is_some_and(|now| Arc::ptr_eq(now, a)) { return false }
+            self.adopt(&mut core, login, name)
+        };
+        if let Err(e) = kept { self.log(format!("the login isn't kept: {e}")) }
+        self.hear(Event::Changed);
+        true
+    }
+
+    fn run(&self, a: &Arc<Attempt>, seen: &Receiver<Option<Seen>>) -> Ended {
+        {
+            let mut core = self.settled(lock(&self.core));
+            if a.is_stopped() { return Ended::Closed }
+            // Else the window would open signed in as whoever just signed out.
+            if self.parts.disk.is_unfinished() {
+                core.wiping = true;
+                drop(core);
+                if let Err(e) = self.finish_forgetting() { return Ended::Failed(format!("The last login could not be deleted: {e}")) }
+            }
+        }
+        if let Some(name) = self.already() { return if a.is_stopped() { Ended::Closed } else { Ended::Already(name) } }
+        if a.is_stopped() { return Ended::Closed }
+        let tell = lock(&a.tell).clone();
+        match (self.parts.open)(Box::new(move |s| { let _ = tell.send(Some(s)); })) {
+            Ok(w) => *lock(&a.window) = Some(w),
+            Err(e) => return Ended::Failed(e.to_string()),
+        }
+
+        let times = self.parts.times;
+        let end = Instant::now() + times.patience;
+        /// The newest cookie the site hasn't given its word on.
+        struct Pending { login: Secret, tries: u32, next: Instant }
+        let mut pending: Option<Pending> = None;
+        let (mut account_opened, mut failure, mut closed) = (false, None, false);
+        loop {
+            let until = pending.as_ref().map_or(end, |p| p.next.min(end));
+            let mut next = match seen.recv_timeout(until.saturating_duration_since(Instant::now())) {
+                Ok(s) => Some(s),
+                Err(RecvTimeoutError::Timeout) => None,
+                Err(RecvTimeoutError::Disconnected) => return Ended::Closed,
+            };
+            // All that came meanwhile: only the newest cookie matters.
+            while let Some(s) = next {
+                match s {
+                    None => return Ended::Closed,
+                    Some(Seen::Opened(window)) => {
+                        self.hear(Event::Window(window));
+                        if let Some(w) = &*lock(&a.window) { w.focus() }
+                    }
+                    Some(Seen::Login(value)) => if let Some(login) = Secret::new(value) { pending = Some(Pending { login, tries: 0, next: Instant::now() }) },
+                    Some(Seen::Account) => account_opened = true,
+                    Some(Seen::Failed(e)) => failure = Some(e),
+                    Some(Seen::Closed) => closed = true,
+                }
+                next = seen.try_recv().ok();
+            }
+            if let Some(mut p) = pending.take_if(|p| closed || p.next <= Instant::now()) {
+                match self.find_out(p.login.clone()) {
+                    (Account::In(name), login) => return if self.welcome(a, &login, Some(name.clone())) { Ended::Done(name) } else { Ended::Closed },
+                    // A visitor's.
+                    (Account::Out, _) => {}
+                    (Account::Unknown, _) => {
+                        p.tries += 1;
+                        // The browser was let in, and only we can't hear whose it is.
+                        if account_opened && (closed || p.tries >= 3) {
+                            return if self.welcome(a, &p.login, None) { Ended::Unsure } else { Ended::Closed };
+                        }
+                        p.next = Instant::now() + times.again * p.tries.min(5);
+                        pending = Some(p);
+                    }
+                }
+            }
+            if closed { return failure.map_or(Ended::Closed, Ended::Failed) }
+            if Instant::now() >= end { return Ended::Closed }
+        }
+    }
+}
+
+/// The app's connection. It has no cookies to show: only the service sees the login.
+struct Shared(Arc<Inner>);
+impl Transport for Shared {
+    fn send(&self, req: &Request) -> Result<Response, String> {
+        let main = &self.0.parts.main;
+        let answer = main.send(req)?;
+        if req.host == ask::HOST {
+            if ask::is_refusal(&answer) { self.0.suspect(true) } else if main.jar().is_some_and(Jar::has_offer) { self.0.suspect(false) }
+        }
+        Ok(answer)
+    }
+}
+
+/// The background work's side of it.
+impl woke_background::Login for Signin {
+    fn sign_in(&self) -> woke_background::SignIn {
+        match Signin::sign_in(self) {
+            Ended::Already(name) | Ended::Done(name) => woke_background::SignIn::As(name),
+            Ended::Unsure => woke_background::SignIn::Unsure,
+            Ended::Closed => woke_background::SignIn::Closed,
+            Ended::Failed(e) => {
+                self.0.log(format!("the sign-in window: {e}"));
+                woke_background::SignIn::Closed
+            }
+        }
+    }
+    fn close(&self) { Signin::close(self) }
+    fn sign_out(&self) { if let Err(e) = Signin::sign_out(self) { self.0.log(e) } }
+}
