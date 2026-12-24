@@ -46,6 +46,9 @@ It ends with 0 if all is well, 1 if not, 2 if it never started.
   stop itself (code 78, `crates/home`). If it doesn't, nothing else is started.
 - Each start of the app has a folder and a made-up user of its own under
   `out/test/data`, `--title`, and is offline. It refuses to start otherwise.
+- It never starts while Path of Exile, today's app (installed, or from its source:
+  an `electron.exe` in a woke folder) or a native app runs, and looks again before
+  each start of the app. It names the program and closes nothing.
 - The runs `import` and `filter-in-game` are shut by name (`safe.mjs`).
 - Names, sizes and times in today's app's settings, the native app's own folder,
   Guy's login folder and both games' documents are compared after every start. Any
