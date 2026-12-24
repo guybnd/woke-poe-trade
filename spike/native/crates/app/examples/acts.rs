@@ -12,13 +12,15 @@
 //! leaves pictures `out/toolkit-*.png` of the icon that says so.
 //! It takes the keyboard, the mouse and the clipboard for two to four minutes:
 //! only for a PC nobody is using, and never with the game open.
+#[allow(dead_code)]
+mod shot;
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, mpsc};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::Memory::*;
 use windows::Win32::System::Threading::*;
@@ -34,6 +36,8 @@ static DOWN: Mutex<BTreeSet<u16>> = Mutex::new(BTreeSet::new());
 /// The same of the other program's window.
 static OTHER: Mutex<Vec<String>> = Mutex::new(vec![]);
 static ITEM: Mutex<String> = Mutex::new(String::new());
+/// How long the stand-in takes to copy it, in ms.
+static LAG: AtomicU64 = AtomicU64::new(0);
 static SAID: Mutex<Vec<String>> = Mutex::new(vec![]);
 /// What the app last said keeps its window over the game.
 static HOLDS: Mutex<String> = Mutex::new(String::new());
@@ -84,7 +88,10 @@ unsafe extern "system" fn seen(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
             got(format!("{}{}", if again { "again " } else { "+" }, name(vk)));
             if unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0 && !again {
                 if vk == b'V' as u16 { got(format!("paste[{}]", text(h))) }
-                if vk == b'C' as u16 { let item = ITEM.lock().unwrap().clone(); if game && !item.is_empty() { put_text(h, &item) } }
+                if vk == b'C' as u16 { let item = ITEM.lock().unwrap().clone(); if game && !item.is_empty() {
+                    let (lag, to) = (LAG.load(Ordering::Relaxed), h.0 as isize);
+                    if lag == 0 { put_text(h, &item) } else { std::thread::spawn(move || { wait(lag); put_text(HWND(to as *mut _), &item) }); }
+                } }
             }
         }
         WM_KEYUP | WM_SYSKEYUP => { if game { DOWN.lock().unwrap().remove(&vk); } got(format!("-{}", name(vk))) }
@@ -575,12 +582,12 @@ fn lines_close_together(t: &mut Try) {
     t.fresh();
     for q in ["a", "b", "c", "d", "e"] { t.tell_now(&format!("stash {q}")) }
     wait(1500);
-    let (g, s) = (pasted(&got()), said());
+    let (g, s, up) = (pasted(&got()), said(), holds());
     wait(2000);
     let (late, lost) = (pasted(&got()), lost(&s));
     let all: Vec<String> = g.iter().map(|p| p[6..p.len() - 1].to_string()).chain(lost.iter().map(|l| l["rig dropped ".len()..].to_string())).collect();
-    let note: Vec<&String> = s.iter().filter(|l| l.contains("Not sent: ")).collect();
-    t.say("five searches at once: the first ones in order, the rest told with one note and never typed", all == ["a", "b", "c", "d", "e"] && !g.is_empty() && !lost.is_empty() && late.is_empty() && has(&s, "rig why busy") && note.last().is_some_and(|n| n.contains("the stash search. Too many at once")), format!("typed {g:?}, dropped {lost:?}, later {late:?}, notes {note:?}"));
+    let note: Vec<&String> = s.iter().filter(|l| l.starts_with("note: Not sent: ")).collect();
+    t.say("five searches at once: the first ones in order, the rest told with one note over the game and never typed", all == ["a", "b", "c", "d", "e"] && !g.is_empty() && !lost.is_empty() && late.is_empty() && has(&s, "rig why busy") && !note.is_empty() && note.iter().all(|n| n.contains("the stash search. Too many at once")) && up.contains("a note"), format!("typed {g:?}, dropped {lost:?}, later {late:?}, notes {note:?}, on screen: {up}"));
     t.stuck("five searches at once");
 }
 fn typing(t: &mut Try, other: HWND) {
@@ -691,6 +698,116 @@ fn items(t: &mut Try, files: &[std::path::PathBuf]) {
     t.say("no item under the mouse: the clipboard is as it was", now == "MINE" && s.iter().any(|l| l.contains("no item text")), format!("{now:?}, {s:?}"));
 }
 
+/// The overlay opens, and Windows leaves the front with the game.
+fn refused(t: &mut Try, other: HWND) {
+    fn opened(t: &mut Try) { t.fresh(); t.tell("refuse on"); t.tell("open"); wait(500); }
+    fn is_open(t: &mut Try) -> bool { said(); t.tell("state"); said().iter().any(|l| l.contains("did state: ") && l.contains("active=true")) }
+    t.tell("restore on");
+    opened(t);
+    let open = is_open(t);
+    t.say("refused the front, the overlay is open over the game, which keeps the keyboard", open && overlay_shows(t.pid) && t.playing(), format!("open: {open}, in front {}", who()));
+    combo(&[VK_F5]);
+    wait(1200);
+    let (g, open) = (got(), is_open(t));
+    t.say("F5 works there: its line reaches the game once, and the overlay shuts", pastes(&g) == 1 && has(&g, "paste[/hideout]") && !open && t.playing(), format!("open: {open}, game {g:?}"));
+    t.stuck("F5 with a refused overlay");
+    opened(t);
+    got();
+    t.tell("stash life");
+    wait(1200);
+    let (g, open) = (got(), is_open(t));
+    t.say("so does a page's stash search", pastes(&g) == 1 && has(&g, "paste[life]") && !open && t.playing(), format!("open: {open}, game {g:?}"));
+    opened(t);
+    t.tell("refuse off");
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(700);
+    let shut = !is_open(t) && t.playing();
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(700);
+    t.say("its key shuts it, and the next press gets the front", shut && t.ours(), format!("shut: {shut}, in front {}", who()));
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(700);
+    opened(t);
+    to_front(other);
+    wait(700);
+    got();
+    OTHER.lock().unwrap().clear();
+    combo(&[VK_F5]);
+    wait(700);
+    let (g, o, shows) = (got(), std::mem::take(&mut *OTHER.lock().unwrap()), overlay_shows(t.pid));
+    t.say("then to another program: the overlay is gone and the hotkeys are that program's", g.is_empty() && has(&o, "+F5") && !shows && front() == other, format!("shows: {shows}, game {g:?}, other {o:?}"));
+    t.tell("refuse off");
+    t.fresh();
+    t.stuck("a refused overlay");
+}
+
+/// Nothing of ours opens or stays over another program, and the game is the window the player went to.
+fn went_elsewhere(t: &mut Try, other: HWND, item: &std::path::Path) {
+    t.fresh();
+    *ITEM.lock().unwrap() = std::fs::read_to_string(item).unwrap();
+    LAG.store(300, Ordering::Relaxed);
+    combo(&[VK_MENU, letter('I')]);
+    to_front(other);
+    wait(1000);
+    LAG.store(0, Ordering::Relaxed);
+    let s = said();
+    t.say("off to another program during a copy: nothing opens over it", front() == other && !overlay_shows(t.pid) && s.iter().any(|l| l.contains("is dropped: another program is in front")), format!("in front {}, app {s:?}", who()));
+    t.tell("open");
+    wait(500);
+    t.say("nor does the overlay, asked for late", front() == other && !overlay_shows(t.pid), format!("in front {}", who()));
+    t.tell("keys on");
+    said();
+    combo(&[VK_F9]);
+    combo(&[letter('A')]);
+    wait(300);
+    let on = said();
+    t.tell("keys off");
+    said();
+    combo(&[VK_F9]);
+    combo(&[letter('A')]);
+    wait(300);
+    let off = said();
+    let heard = |l: &[String], what: &str| l.iter().any(|x| x.contains(what));
+    t.say("\"Log keys\" hears another program's keys only while it's on", heard(&on, "elsewhere key F9 down") && !heard(&off, "elsewhere"), format!("on {on:?}, off {off:?}"));
+    t.say("\"Log keys\" doesn't name a letter that was typed", heard(&on, "elsewhere a key down") && !heard(&on, "key A "), format!("{on:?}"));
+
+    t.fresh();
+    combo(&[VK_CONTROL, letter('D')]);
+    wait(1000);
+    let up = overlay_shows(t.pid);
+    to_front(other);
+    wait(500);
+    let gone = !overlay_shows(t.pid);
+    to_front(t.game);
+    wait(700);
+    t.say("a price check left open is gone after a trip to another program", up && gone && !overlay_shows(t.pid), format!("it was up: {up}, gone there: {gone}, {}", holds()));
+    t.stuck("a price check");
+    ITEM.lock().unwrap().clear();
+
+    // Started twice: a window of the same name.
+    t.fresh();
+    let mut title = [0u16; 128];
+    let n = unsafe { GetWindowTextW(t.game, &mut title) } as usize;
+    let twin = window(&String::from_utf16_lossy(&title[..n]), (100, 100, 900, 600), true);
+    to_front(twin);
+    wait(800);
+    got();
+    combo(&[VK_F5]);
+    wait(900);
+    let (g, there) = (got(), front() == twin);
+    t.say("a second window of the game: the hotkeys go with the player", there && pastes(&g) == 1, format!("game {g:?}, in front {}", who()));
+    unsafe { let _ = PostMessageW(Some(twin), WM_CLOSE, WPARAM(0), LPARAM(0)); }
+    wait(400);
+    to_front(t.game);
+    wait(2500);
+    got();
+    combo(&[VK_F5]);
+    wait(900);
+    let g = got();
+    t.say("and back to the first one once that is closed", t.playing() && pastes(&g) == 1, format!("game {g:?}, in front {}", who()));
+    t.stuck("two windows of the game");
+}
+
 fn back(t: &mut Try, item: &std::path::Path) {
     let side = || { mouse(MOUSEEVENTF_XDOWN, 0, 0, 1); wait(40); mouse(MOUSEEVENTF_XUP, 0, 0, 1); wait(400) };
     t.fresh();
@@ -788,28 +905,16 @@ fn start(app: &[String], kept: &std::path::Path) -> Kill {
 }
 /// Where a new player's row of icons is: the middle of the screen's foot.
 fn foot() -> (i32, i32, i32, i32) { let (sw, sh) = screen(); (sw * 3 / 10, sh * 4 / 5, sw * 4 / 10, sh / 5) }
-/// Those pixels, layered windows too, as BGRA rows. Also a picture `out/<name>.png`.
-fn grab(name: &str) -> Vec<u8> {
+/// Those pixels, as BGRA rows. Also a picture `out/<name>.png`, if the stand-in has nobody else's window over it.
+fn grab(name: &str, game: HWND) -> Vec<u8> {
+    use woke_desktop::shot::{Rect, crop};
     let (x, y, w, h) = foot();
-    let mut out = vec![0u8; (w * h * 4) as usize];
-    unsafe {
-        let s = GetDC(None);
-        let dc = CreateCompatibleDC(Some(s));
-        let bmp = CreateCompatibleBitmap(s, w, h);
-        let old = SelectObject(dc, bmp.into());
-        let ok = BitBlt(dc, 0, 0, w, h, Some(s), x, y, SRCCOPY | CAPTUREBLT);
-        let mut info = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() };
-        let rows = GetDIBits(dc, bmp, 0, h as u32, Some(out.as_mut_ptr() as *mut _), &mut info, DIB_RGB_COLORS);
-        SelectObject(dc, old);
-        let _ = DeleteObject(bmp.into());
-        let _ = DeleteDC(dc);
-        ReleaseDC(None, s);
-        assert!(ok.is_ok() && rows == h, "the screen couldn't be read");
-    }
-    let mut p = out.clone();
-    for c in p.chunks_mut(4) { c.swap(0, 2); c[3] = 255 }
+    let foot = Rect { x, y, w, h };
+    let out = shot::read(foot).unwrap();
     let _ = std::fs::create_dir_all("out");
-    if let Err(e) = image::save_buffer(format!("out/{name}.png"), &p, w as u32, h as u32, image::ColorType::Rgba8) { println!("NOTE out/{name}.png: {e}") }
+    let ours = shot::tree(std::process::id());
+    let saved = shot::take(game, |p| ours.contains(&p)).and_then(|p| shot::write(&format!("out/{name}.png"), w, &crop(&p.pixels, p.at, foot).ok_or("the stand-in isn't where the icons go")?));
+    if let Err(why) = saved { println!("no picture {name}.png: {why}") }
     out
 }
 /// How many pixels are plainly another colour, and the box around them on the screen.
@@ -833,14 +938,14 @@ fn toolkit(t: &mut Try) {
     let clear = !overlay_shows(t.pid);
     t.say("game files missing: nothing of ours is on screen at first", clear, holds());
     if !clear { return }
-    let before = grab("toolkit-before");
+    let before = grab("toolkit-before", t.game);
     let named = || DOCK.lock().unwrap().contains("toolkit");
     while !named() && from.elapsed() < Duration::from_secs(60) { wait(100) }
     t.say("game files missing: the dock names the Toolkit icon", named(), format!("after {} s more, {}", from.elapsed().as_secs(), holds()));
     // At once, with its line, and later.
     for (name, ms) in [("toolkit-after", 2000), ("toolkit-later", 10_000)] {
         wait(ms);
-        let (n, at) = drawn(&before, &grab(name));
+        let (n, at) = drawn(&before, &grab(name, t.game));
         let up = overlay_shows(t.pid);
         // An icon is some 30 pixels wide and high at the least.
         t.say(&format!("game files missing: the window is up and something is drawn where the icons go ({name})"), up && n >= 300 && t.playing(), format!("window up: {up}, {n} pixels changed, within {at:?}, {}", holds()));
@@ -849,7 +954,7 @@ fn toolkit(t: &mut Try) {
 
 type Part = fn(&mut Try, HWND, &[std::path::PathBuf]);
 /// Each stands by itself. The last one needs a start of its own.
-const PARTS: [(&str, Part); 9] = [
+const PARTS: [(&str, Part); 11] = [
     ("dock-places", |t, other, _| places(t, other)),
     ("dock-mouse", |t, _, _| handed_on(t)),
     ("dock-lines", |t, other, _| asked_by_a_click(t, other)),
@@ -857,6 +962,8 @@ const PARTS: [(&str, Part); 9] = [
     ("game-typing", |t, other, _| typing(t, other)),
     ("game-lines", |t, _, _| lines_close_together(t)),
     ("item-keys", |t, _, files| items(t, files)),
+    ("refused-front", |t, other, _| refused(t, other)),
+    ("other-program", |t, other, files| went_elsewhere(t, other, &files[0])),
     ("hide-and-back", |t, _, files| back(t, &files[0])),
     ("toolkit-no-files", |t, _, _| toolkit(t)),
 ];

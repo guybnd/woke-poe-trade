@@ -36,7 +36,12 @@ class HostTransport {
     const url = `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/events${hash === '#setup' ? '?role=setup' : ''}`
     await new Promise<void>(resolve => {
       this.socket = new LastingSocket(url, {
-        open: resolve,
+        open: () => {
+          // A browser tab whose line comes back missed what was said meanwhile,
+          // and the app may run for the other game by now.
+          if (this.connected && !this.isElectron) window.location.reload()
+          resolve()
+        },
         message: text => { this.selfDispatch(JSON.parse(text)) }
       })
     })

@@ -1,6 +1,7 @@
 //! What some rows and lists have beside the plain mod: the quality tag, roll
 //! signs, a support gem's choice, an anointment's oils, the lines with no
 //! filter, and the tip at the list's foot.
+use woke_ui::places::Placed as _;
 use super::Panel;
 use super::files;
 use woke_ui::widgets::key_cap;
@@ -40,12 +41,12 @@ impl Panel {
         self.tip_line = TipLine::Off;
         tips::retire(MOD_KEYS);
     }
-    /// Ctrl + click a mod, Alt + click, right-click. Counted once for each window opened.
+    /// Ctrl + click a mod, Alt + click, right-click. Counted once each time the overlay opens.
     pub(crate) fn tip_line(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let rows: Vec<&FilterOrGroup> = self.layout.lines.iter().filter_map(|l| match l { Line::Row { at, .. } => self.stats().get(*at), _ => None }).collect();
-        if rows.len() < 2 || self.tour.is_up() || self.market.is_none() { return None }
+        if rows.len() < 2 || self.tour.is_up() || self.market.is_none() || !tips::may_show() { return None }
         let excludable = rows.iter().any(|r| matches!(r, FilterOrGroup::Row(f) if can_exclude(f)));
-        if self.tip_line == TipLine::Unasked { self.tip_line = if tips::take(MOD_KEYS, 3) { TipLine::On } else { TipLine::Off } }
+        if self.tip_line == TipLine::Unasked { self.tip_line = if tips::line(MOD_KEYS, 3) { TipLine::On } else { TipLine::Off } }
         if self.tip_line == TipLine::Off { return None }
         let keys = |keys: &[&'static str]| div().flex().gap(px(3.)).mx(px(1.)).children(keys.iter().map(|k| key_cap(*k)).collect::<Vec<_>>()).into_any_element();
         let mut line = vec![keys(&["Ctrl", "Click"])];
@@ -58,7 +59,7 @@ impl Panel {
         Some(div().flex().items_center().gap(px(8.)).px(px(12.)).py(px(5.)).border_t_1().border_color(LINE_STRONG).bg(c(0x1d1a16)).num(XS).line_height(relative(1.5)).text_color(FG)
             .child(div().flex_none().size(px(15.)).flex().items_center().justify_center().rounded_full().border_1().border_color(ACCENT).text_color(ACCENT).label(XS).bold().line_height(px(13.)).child("i"))
             .child(div().flex_1().min_w_0().flex().flex_wrap().items_center().gap_x(px(3.)).children(line))
-            .child(div().id("tip-gone").flex_none().px(px(2.)).text_size(MD).line_height(relative(1.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child("\u{d7}")
+            .child(div().placed("tip-gone").flex_none().px(px(2.)).text_size(MD).line_height(relative(1.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG)).child("\u{d7}")
                 .tooltip(tip("Don't show this tip again")).on_click(cx.listener(|this, _, _, cx| { this.retire_tip(); cx.notify() })))
             .into_any_element())
     }
@@ -68,7 +69,7 @@ impl Panel {
         const COMPARED: [&str; 6] = ["item.armour", "item.evasion_rating", "item.energy_shield", "item.ward", "item.total_dps", "item.physical_dps"];
         if !f.trade_id.first().is_some_and(|t| COMPARED.contains(&t.as_str())) { return None }
         let q = show_number(trade_max_quality(&self.item));
-        Some(div().id(("compared", f.id.0 as usize)).flex_none().ml(px(8.)).mr(px(4.)).px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).body(XS).line_height(relative(1.3)).text_color(DIM).whitespace_nowrap()
+        Some(div().placed(("compared", f.id.0 as usize)).flex_none().ml(px(8.)).mr(px(4.)).px(px(4.)).border_1().border_color(LINE).rounded(px(2.)).body(XS).line_height(relative(1.3)).text_color(DIM).whitespace_nowrap()
             .tooltip(tip(format!("Compared at {q}% quality, as the trade site does."))).child(format!("Q{q}")).into_any_element())
     }
 
@@ -111,7 +112,7 @@ impl Panel {
     pub(crate) fn empty_boxes(&self, f: &StatFilter, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let id = f.id;
         f.roll.as_ref().filter(|r| r.min.is_some() || r.max.is_some())?;
-        Some(div().id(("any-value", id.0 as usize)).absolute().top_0().bottom_0().right(relative(1.)).w(px(19.)).flex().items_center().justify_center()
+        Some(div().placed(("any-value", id.0 as usize)).absolute().top_0().bottom_0().right(relative(1.)).w(px(19.)).flex().items_center().justify_center()
             .bg(ca(0x0a0806, 0.9)).border_1().border_color(LINE).rounded_l(px(4.)).text_color(ACCENT).num(MD).line_height(relative(1.)).cursor_pointer().hover(|s| s.text_color(c(0xffffff)))
             .invisible().group_hover("boxes", |s| s.visible())
             .tooltip(tip("Any value: empty both boxes")).child("\u{d7}")
@@ -160,9 +161,9 @@ impl Panel {
             let grey = c(0x718096);
             div().flex().flex_col().px(px(6.)).py(px(8.)).border_b_1().border_color(c(0x4a5568))
                 .child(div().flex().items_center().pb(px(4.)).child(div().flex_none().w(px(20.)).when(!plain, |d| d.child(icon('\u{f071}', px(13.)).text_color(ORANGE))))
-                    .child(div().id(("unknown", i)).min_w_0().truncate().label(px(14.)).line_height(px(16.)).tooltip(tip(line.text.clone())).child(SharedString::from(line.text.clone()))))
+                    .child(div().placed(("unknown", i)).min_w_0().truncate().label(px(14.)).line_height(px(16.)).tooltip(tip(line.text.clone())).child(SharedString::from(line.text.clone()))))
                 .child(div().ml(px(20.)).flex().label(px(12.)).line_height(px(12.)).text_color(grey).child(format!("{} \u{2014}\u{a0}", line.kind.as_str())).child(if plain {
-                    div().id(("no-filter", i)).tooltip(tip("The trade site has no filter for this line. It comes with the unique, so searching by its name already covers it.")).child("no trade filter").into_any_element()
+                    div().placed(("no-filter", i)).tooltip(tip("The trade site has no filter for this line. It comes with the unique, so searching by its name already covers it.")).child("no trade filter").into_any_element()
                 } else { div().text_color(ORANGE).child("Not recognized modifier").into_any_element() }))
                 .into_any_element()
         }).collect()

@@ -1,4 +1,5 @@
 //! A number you click to type over (ClickNum.vue).
+use woke_ui::places::Placed as _;
 use super::{On, on};
 use gpui::{AnyElement, App, Focusable, Entity, KeyDownEvent, ScrollEvent, SharedString, Subscription, Window, div, prelude::*, px};
 use std::time::Duration;
@@ -67,7 +68,7 @@ fn typed(id: impl Into<SharedString>, text: impl Into<SharedString>, v: f64, wid
                 }).detach();
             }).into_any_element();
     }
-    div().id(id).cursor_pointer().hover(|s| s.underline()).child(text.into()).on_click(move |_, window, cx| {
+    div().placed(id).cursor_pointer().hover(|s| s.underline()).child(text.into()).on_click(move |_, window, cx| {
         let set = set.clone();
         state.update(cx, |s, cx| {
             let field = cx.new(|cx| { let mut f = Field::number("", window, cx); f.set_value((!v.is_nan()).then_some(v), cx); f.select_all_text(cx); f });

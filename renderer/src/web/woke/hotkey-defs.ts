@@ -16,6 +16,7 @@ import { ESSENCE_SCAN_TYPE, essenceHotkeyTarget, essenceOnceTarget } from './ess
 import type { EssenceScanWidget } from './essence-scan/widget'
 import { RUNESHAPE_SCAN_TYPE, runeshapeHotkeyTarget } from './runeshape/widget'
 import type { RuneshapeScanWidget } from './runeshape/widget'
+import { drawnNatively } from './shared/native'
 import { LOOT_FILTER_TYPE, LOOT_FILTER_SAMPLE_TARGET, editorHotkeyTarget, levelsOn, reloadHotkeyTarget, strictnessHotkeyTarget } from './loot-filter/widget'
 import type { LootFilterWidget } from './loot-filter/widget'
 import { CAMPAIGN_TYPE, hotkeyTarget as campaignHotkeyTarget } from './campaign/widget'
@@ -36,7 +37,7 @@ const focusEvent = (target: string): Action => ({ type: 'trigger-event', target,
 const focusCopyItem = (target: string): Action => ({ type: 'copy-item', target, focusOverlay: true })
 
 // Strictness steps: our own filter, or NeverSink from GitHub (always, in PoE 2).
-const hasLevels = (w: LootFilterWidget) => levelsOn(w) || isPoe2Data()
+const hasLevels = (w: LootFilterWidget) => levelsOn(w) || isPoe2Data() || drawnNatively('woke-loot-filter')
 
 // Built on first use, never while modules load: map-mods/widget imports Config,
 // which leads back here, so when it loads first its type isn't set yet and its

@@ -165,6 +165,33 @@ fn it_stops_with_nothing_to_read_and_the_reader_is_freed() {
 }
 
 #[test]
+fn a_scan_tool_opened_loads_the_reader_and_unused_it_goes_again() {
+    let d = desk(blank(), 60);
+    assert!(!d.screen.reader_loaded());
+    assert_eq!(d.ask("ocr-warm", json!(null)), json!({ "ok": true }));
+    assert!(d.shots() == 0, "nothing is looked at");
+    wait("the reader is freed", || !d.screen.reader_loaded());
+}
+#[test]
+fn without_its_files_the_reader_says_so() {
+    let d = desk_with(blank(), 60, PathBuf::from("/nowhere/poe.traineddata").into());
+    assert_eq!(d.ask("ocr-warm", json!(null)), json!({ "ok": false }));
+}
+#[test]
+fn a_reader_of_its_own_starts_with_the_press_and_goes_soon_after() {
+    let apart = Ocr::from(model()).apart(Helper { program: env!("CARGO_BIN_EXE_woke-reader").into(), args: vec![] });
+    // Nothing to read, so only the press can start it. A minute is 300 ms.
+    let d = desk_with(blank(), 300, apart);
+    d.ask("runeshape-scan-tooltip", json!({}));
+    wait("it starts", || d.screen.reader_process().is_some());
+    wait("it goes", || d.screen.reader_process().is_none());
+    // The game's own list of mods is looked for unasked: closed, it starts none.
+    d.ask("area-mods-read", json!({}));
+    nap(200);
+    assert_eq!(d.screen.reader_process(), None);
+}
+
+#[test]
 fn dropped_mid_scan_everything_stops() {
     let d = desk(combos(), 60_000);
     d.ask("runeshape-scan-start", json!({}));

@@ -1,6 +1,7 @@
 //! Magic items: whether a check starts on the base type or on its category
 //! (FilterName.vue's name, magic-base-menu.ts). A click on the name switches
 //! and, per group, is remembered; its right-click menu sets every group.
+use woke_ui::places::Placed as _;
 use super::Panel;
 use gpui::{AnyElement, App, Context, Pixels, Point, anchored, deferred, div, prelude::*, px};
 use std::rc::Rc;
@@ -67,7 +68,7 @@ impl Panel {
         let group = self.magic_group()?;
         if !self.preset().filters.search_relaxed.as_ref()?.disabled || !self.starts_on_base(&group) { return None }
         let why = if self.magic_mode() == Mode::Always { "Magic items always use their base type.\nClick to change." } else { "Remembered: magic items like this use their base type.\nClick to change." };
-        Some(div().id("magic-pin").flex_none().size(px(22.)).flex().items_center().justify_center().border_1().border_color(LINE_SOFT).rounded(px(2.)).text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(FG))
+        Some(div().placed("magic-pin").flex_none().size(px(22.)).flex().items_center().justify_center().border_1().border_color(LINE_SOFT).rounded(px(2.)).text_color(ACCENT).cursor_pointer().hover(|s| s.text_color(FG))
             .child(icon('\u{f08d}', px(10.))).tooltip(tip(why)).on_click(cx.listener(|this, e: &gpui::ClickEvent, _, cx| this.open_magic_menu(e.position(), cx))).into_any_element())
     }
     pub(crate) fn open_magic_menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
@@ -118,7 +119,7 @@ impl Panel {
             .bg(if on { ACCENT_SOFT } else { c(0x120e09) }).border_color(if on { FRAME_HI } else { ca(0x6b5636, 0.55) }).text_color(if on { GOLD_HI } else { GOLD });
         // Its own sign or picture stays when it's on, with a small tick on the corner.
         let tick = || div().absolute().right(px(-4.)).bottom(px(-4.)).p(px(1.)).rounded(px(2.)).bg(c(0x0a0806)).text_color(GOLD_HI).child(icon('\u{f00c}', px(8.)));
-        let line = |id: (&'static str, usize)| div().id(id).flex().flex_none().items_center().gap(px(9.)).min_h(look::row_height()).pl(px(6.)).pr(px(8.)).rounded(px(2.));
+        let line = |id: (&'static str, usize)| div().placed(id).flex().flex_none().items_center().gap(px(9.)).min_h(look::row_height()).pl(px(6.)).pr(px(8.)).rounded(px(2.));
         let modes = [
             (Mode::Never, '\u{f5fd}', "Never: any item of the category", "Magic items always open on their category, e.g. any Helmet. The name click still switches one check."),
             (Mode::Group, '\u{f0ae}', "Per group: the ones ticked below", "Each group remembers its own choice. Clicking an item's name ticks or unticks its group."),
@@ -137,7 +138,7 @@ impl Panel {
                 .map(|d| if per_group { d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)).on_click(cx.listener(move |this, _, _, cx| this.pick_magic_group(id, cx))) } else { d.opacity(0.4) })
         }).collect::<Vec<_>>();
         Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(
-            div().id("magic-menu").occlude().min_w(px(260.)).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
+            div().placed("magic-menu").occlude().min_w(px(260.)).max_h(px(620.)).overflow_y_scroll().p(px(4.)).flex().flex_col()
                 .bg(ca(0x0a0806, 0.98)).border_1().border_color(LINE_STRONG).rounded(px(4.)).shadow(vec![shadow(0., 10., 30., 0., ca(0, 0.6), false)]).body(MD).text_color(FG)
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| { this.magic_menu = None; cx.notify() }))
                 .child(head("Magic items: use base type?", true)).children(modes)

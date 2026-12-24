@@ -53,6 +53,8 @@ pub enum DockEvent {
 }
 /// How a priced item looks: the picture's address, and its tooltip.
 pub struct ItemLook { pub icon: String, pub tip: Rc<dyn Fn(&mut Window, &mut App) -> AnyView> }
+/// Copied text as the game's own copy of an item; none when it isn't one.
+pub type ReadsItem = Rc<dyn Fn(&str) -> Option<String>>;
 pub type Items = Rc<dyn Fn(&Group) -> Option<ItemLook>>;
 /// The theme and UI size of every tool, which the page keeps.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -94,6 +96,7 @@ pub struct Dock {
     lit_news: Option<&'static str>,
     book: Option<Arc<PriceBook>>,
     items: Option<Items>,
+    reads: Option<ReadsItem>,
     /// Every priced name, read once All tools opens and kept while the overlay is up.
     names: Option<Names>,
     _names: Option<Task<()>>,
@@ -255,7 +258,7 @@ impl Dock {
         Dock {
             settings, rail: Rc::default(), cells: Rc::default(), popup: None, popup_size: Rc::default(), popup_spot: Rc::default(), tip: None, over: false, drag: None, dragged: false,
             reshape: None, find, name, renaming: false, lit: None, lit_news: None, undo: None, _undo: None, scroll: ScrollHandle::new(), _fields: [on_find, on_name],
-            book: None, items: None, names: None, _names: None, priced: vec![], looks: None, marks: Rc::default(), carded: false, folded: false, labelled: false, quiet: false,
+            book: None, items: None, reads: None, names: None, _names: None, priced: vec![], looks: None, marks: Rc::default(), carded: false, folded: false, labelled: false, quiet: false,
         }
     }
 
@@ -298,6 +301,8 @@ impl Dock {
         (self.book, self.items, self.names, self._names) = (book, items, None, None);
         if matches!(self.popup, Some((Popup::Launcher, _))) { self.read_names(cx) }
     }
+    /// How pasted text is read as an item, once the game's data is there.
+    pub fn reads(&mut self, by: Option<ReadsItem>) { self.reads = by }
     /// What the page says of the look it keeps.
     pub fn page_looks(&mut self, v: &Value, cx: &mut Context<Self>) {
         let (Some(art), Some(size)) = (v["art"].as_str(), v["size"].as_i64()) else { return };
@@ -634,14 +639,18 @@ impl Dock {
             let _ = this.update(cx, |this, cx| { this.undo = None; cx.notify() });
         }));
     }
+    /// The Undo of its note, by its button or Ctrl + Z. False: no note is up.
+    pub fn undo_note(&mut self, cx: &mut Context<Self>) -> bool {
+        self._undo = None;
+        let Some((_, gone)) = self.undo.take() else { return false };
+        self.change(cx, |s| s.put_back(gone));
+        true
+    }
     fn undo_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (said, _) = self.undo.as_ref()?;
         Some(div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(
             div().id("undo").occlude().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(said.clone())
-                .child(woke_ui::widgets::button("undo-button").child("Undo").on_click(cx.listener(|this, _, _, cx| {
-                    this._undo = None;
-                    if let Some((_, gone)) = this.undo.take() { this.change(cx, |s| s.put_back(gone)) }
-                })))).into_any_element())
+                .child(woke_ui::widgets::button("undo-button").child("Undo").on_click(cx.listener(|this, _, _, cx| { this.undo_note(cx); })))).into_any_element())
     }
 }
 

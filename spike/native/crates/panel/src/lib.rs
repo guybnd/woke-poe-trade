@@ -37,6 +37,7 @@ mod maps;
 mod menu;
 mod name_facts;
 mod nightmare_strip;
+pub mod own;
 mod no_answer;
 pub mod ninja;
 mod numbers;
@@ -177,6 +178,8 @@ pub struct Panel {
     /// The mouse is on the button that opens it, or on the menu.
     who_hover: online::Hover,
     item_menu: Option<item_menu::ItemMenu>,
+    /// For a name drawn where no listener can be made.
+    me: gpui::WeakEntity<Panel>,
     /// "Magic items: use base type?", where it was opened.
     magic_menu: Option<Point<Pixels>>,
     cluster: Option<cluster::ClusterList>,
@@ -230,7 +233,7 @@ impl Panel {
             data: kit.data.clone(), kit, item: check.item, edits: Edits::default(), presets: check.presets, title,
             hidden_too: false, layout: Layout::default(), facts: Default::default(), list_open: true, details: false, by_value: None,
             menu: None, menu_focus: cx.focus_handle(), note: None, undo: None, note_gone: None, level: Num::ItemLevel, ceilings: HashMap::new(), boxes: HashMap::new(),
-            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), item_menu: None, magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: Default::default(), extras: Default::default(),
+            drag: None, scroll: ScrollHandle::new(), market: None, listings: None, parts: None, pinned: false, stays: true, seller: woke_choices::Seller::No, online: None, who_hover: Default::default(), item_menu: None, me: cx.weak_entity(), magic_menu: None, cluster: None, keep_magic: None, left: None, on_search: false, leagues: Arc::new([]), adding: Default::default(), picking: Default::default(), saving: Default::default(), legacies_open: false, maps: Default::default(), extras: Default::default(),
             worth: Default::default(), oils: Default::default(), tip_line: Default::default(), no_trade: vec![],
             web: Web::default(), signed_in_anyway: false, door_clock: None,
         };
@@ -311,3 +314,14 @@ impl Panel {
 static MOVING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 pub fn moving() -> bool { MOVING.load(std::sync::atomic::Ordering::Relaxed) }
 pub fn set_moving(on: bool) { MOVING.store(on, std::sync::atomic::Ordering::Relaxed) }
+
+/// Tools with a part in the check, by their id in Settings › Tools.
+pub(crate) const BOSS_RUNS: &str = "boss-runs";
+pub(crate) const STACKED_DECKS: &str = "stacked-decks";
+pub(crate) const WICKERMAN: &str = "wickerman";
+pub const TOOLS: [&str; 3] = [BOSS_RUNS, STACKED_DECKS, WICKERMAN];
+/// The ones switched off: their part of the check doesn't show.
+static OFF: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(vec![]);
+pub(crate) fn tool_on(id: &str) -> bool { !OFF.lock().unwrap_or_else(|e| e.into_inner()).contains(&id) }
+/// True: that's news.
+pub fn set_off(off: Vec<&'static str>) -> bool { let mut now = OFF.lock().unwrap_or_else(|e| e.into_inner()); let news = *now != off; *now = off; news }

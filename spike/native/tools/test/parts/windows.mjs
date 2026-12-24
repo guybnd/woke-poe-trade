@@ -1,5 +1,7 @@
 // Today's other windows in the native app: sites inside a tool, All tools over
 // them, the page's notes, keys, sound, and the game that goes and comes back.
+import fs from 'node:fs'
+import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { player, middle } from '../player.mjs'
 import { cross, grown } from '../png.mjs'
@@ -123,7 +125,7 @@ const parts = [
     await alone(p)
     finds.check('the overlay is still open', !await p.front())
     const undo = await p.wait(() => p.place('overlay', 'button undo'), 2500)
-    await p.shot('undo-overlay')
+    await p.keep('undo-overlay')
     if (!undo) {
       if (!p.session.log.some(l => l.includes('app: overlay where'))) throw new NotReached("this build doesn't say where the note's Undo is")
       return finds.check('the note with Undo shows', false, 'no "button undo" in "overlay where"')
@@ -142,9 +144,10 @@ const parts = [
     finds.check('the overlay shuts', await p.overlay(false))
     await p.got()
     const button = await p.wait(() => p.places('dock').find(a => a[0].startsWith('button') && !old.has(a[0]))?.[1], 3000)
-    await p.shot('undo-play')
+    await p.keep('undo-play')
     if (!button) return finds.check('the note with Undo shows over the game', false, `the dock's places: ${p.places('dock').map(a => a[0]).join(', ') || 'none'}`)
-    await p.click(middle(button))
+    // The place is the whole note's, its text too: Undo is at the right end of it.
+    await p.click([button[0] + button[2] - 30 * p.ctx.screen.dpi / 96, button[1] + button[3] / 2])
     finds.check('it is back', await p.wait(async () => await rows() === had, 3000), `${had}, now ${await rows()}`)
     const got = await p.got()
     finds.check('the game got nothing, and stays in front', !got && await p.front(), got)
@@ -197,7 +200,7 @@ const parts = [
     const got = await p.got()
     finds.check('the game got none of it', !got, got)
   }),
-  part('site-keys', 75, 'With the keyboard in a site: Escape, Ctrl + W and Shift + Space go back to the game, Ctrl + Space opens the search.', "The site is a page of this PC, not one of the internet's.", async (p, finds, ctx, s) => {
+  part('site-keys', 75, 'With the keyboard in a site: Escape, Ctrl + W and Shift + Space go back to the game, Ctrl + Space stays the site\'s own, as in today\'s app.', "The site is a page of this PC, not one of the internet's.", async (p, finds, ctx, s) => {
     const at = await withSite(p, s)
     await alone(p)
     const inSite = async () => {
@@ -216,7 +219,9 @@ const parts = [
     }
     if (finds.check('the site has the keyboard before Ctrl+Space', await inSite(), show(s.site.said))) {
       await p.key('Ctrl+Space')
-      finds.check('Ctrl+Space on a site opens the search', await p.wait(() => p.shows('woke-search'), 3000))
+      finds.check('Ctrl+Space goes to the site', await p.wait(() => s.site.said.includes('key Ctrl+Space'), 2000), show(s.site.said))
+      await sleep(700)
+      finds.check('and opens nothing: no search, no All tools, and the overlay stays', !await p.shows('woke-search') && !p.place('overlay', 'popup') && await p.shows(RE) && !await p.front())
       await p.key('Escape')
       await sleep(400)
     }
@@ -268,7 +273,7 @@ const goes = [
     finds.check("the same page, with what was typed in it", text === 'flec', String(text))
   }),
   part('game-switch', 90, "The game closes and the other one starts: the tools are the other game's.", 'Back to the first game.', async (p, finds) => {
-    const to = 3 - p.ctx.game, [type, name] = to === 2 ? ['woke-soul-cores', 'soul cores'] : ['woke-stacked-decks', 'stacked decks']
+    const to = 3 - p.ctx.game, [type, name] = to === 2 ? ['woke-runeshape-scan', 'expedition solver'] : ['woke-stacked-decks', 'stacked decks']
     await p.must(LIB, 'regex library')
     p.mark()
     if (await p.act('leave') !== 'true') throw new NotReached("the stand-in's window didn't shut")
@@ -280,7 +285,7 @@ const goes = [
     await p.look()
     await sleep(2500)
     finds.check(`${name}, only in PoE ${to}, opens`, await p.open(type, name))
-    await p.shot('other-game')
+    await p.keep('other-game')
   })
 ]
 
@@ -300,9 +305,12 @@ const decks = [
     const price = () => words().filter(a => Math.abs(middle(a[1])[1] - middle(row[1])[1]) < row[1][3] && a[1][0] > row[1][0] && /[\d—–-]/.test(a[0])).at(-1)
     const old = price()
     if (!old) throw new NotReached(`no price beside The Doctor: ${words().map(a => a[0]).join(' | ')}`)
+    // Yours, in chaos. The card shows it in divines, so its words don't say what was saved.
+    const saved = () => { try { return JSON.parse(fs.readFileSync(path.join(s.kept, 'apt-data/config.json'), 'utf8')).widgets.find(w => w.wmType === 'woke-stacked-decks')?.session?.edits?.['The Doctor']?.each ?? null } catch { return 'unread' } }
+    const before = saved()
     await p.got()
     p.mark()
-    for (const [end, want] of [['Escape', old[0]], ['Enter', '777']]) {
+    for (const end of ['Escape', 'Enter']) {
       await p.click(middle((price() ?? old)[1]))
       finds.check(`a click on the price opens a box for ${end}`, await p.wait(async () => !await p.front(), 2500))
       await p.key('Ctrl+A')
@@ -310,7 +318,10 @@ const decks = [
       await p.key(end)
       finds.check(`${end} ends it, and the game has the keyboard`, await p.wait(() => p.front(), 2500) && p.said(`dock: stacked-decks press ${end}`))
       await p.act('move 5 5'); await sleep(700); await card(); await sleep(600)
-      finds.check(end === 'Escape' ? 'Escape keeps the old price' : 'Enter saves yours', end === 'Escape' ? price()?.[0] === want : (price()?.[0] ?? '').includes(want), `${old[0]}, now ${price()?.[0]}`)
+      const right = () => saved() === (end === 'Escape' ? before : 777)
+      // Settings are written a moment later: for Escape, time for a wrong one to get there.
+      if (end === 'Escape') await sleep(3000); else await p.wait(right, 6000, 200)
+      finds.check(end === 'Escape' ? 'Escape keeps the old price' : 'Enter saves yours', right() && (end === 'Enter' || price()?.[0] === old[0]), `saved ${before}, now ${saved()}; on the card ${old[0]}, now ${price()?.[0]}`)
     }
     const got = await p.got()
     finds.check('the game got no key and no click', !got, got)

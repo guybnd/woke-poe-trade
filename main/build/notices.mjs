@@ -105,8 +105,9 @@ export function sourceTexts () {
 const RULE = '='.repeat(78)
 const THIN = '-'.repeat(78)
 
-/** @param {Pkg[]} pkgs */
-export function render (pkgs) {
+/** `keep`: the sources that ship; the native app leaves some out.
+ * @param {Pkg[]} pkgs @param {(s: { name: string }) => boolean} [keep] */
+export function render (pkgs, keep = () => true) {
   const out = [
     'Woke PoE Trade: third-party notices',
     '',
@@ -116,8 +117,10 @@ export function render (pkgs) {
     ''
   ]
   for (const g of sourceTexts()) {
+    const sources = g.sources.filter(keep)
+    if (!sources.length) continue
     out.push(RULE, g.title.toUpperCase(), RULE, '')
-    for (const s of g.sources) {
+    for (const s of sources) {
       out.push(`${s.name} (${s.license})`, s.url)
       if (s.notice) out.push('', s.notice)
       if (s.text) out.push('', s.text)

@@ -1,7 +1,7 @@
 //! An item picker in place of the rows it stands in for (ItemPicker.vue): a
 //! short list as chips, a long one as picks with a box to add more by typing.
 //! Its list is read after the window is up, off its thread.
-use super::by_name::name_tip;
+use woke_ui::places::Placed as _;
 use super::item_tip::{data_file, words_tip};
 use super::numbers::{End2, NumberBox};
 use super::{Panel, PanelEvent};
@@ -66,7 +66,7 @@ fn art_of(o: &PickOption, poe2: bool) -> Option<AnyElement> {
 }
 
 pub(super) fn tick(id: &'static str, on: bool, word: &'static str) -> Stateful<Div> {
-    div().id(id).flex().flex_none().items_center().gap(px(6.)).cursor_pointer().text_color(if on { FG } else { DIM }).hover(|s| s.text_color(FG))
+    div().placed(id).flex().flex_none().items_center().gap(px(6.)).cursor_pointer().text_color(if on { FG } else { DIM }).hover(|s| s.text_color(FG))
         .child(tick_box(on, px(13.))).child(word)
 }
 pub(super) fn frame() -> Div { div().mx(px(6.)).mb(px(8.)).flex().flex_col().border_1().border_color(LINE).rounded(px(3.)).bg(WELL).label(LG) }
@@ -124,7 +124,7 @@ impl Panel {
 
     fn class_chip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.picking.read().filter(|l| !l.classes.is_empty())?;
-        Some(div().id("picker-class").flex().items_center().gap(px(5.)).px(px(6.)).border_1().border_color(LINE).rounded(px(3.)).bg(ca(0, 0.3)).cursor_pointer().hover(|s| s.border_color(FRAME_HI))
+        Some(div().placed("picker-class").flex().items_center().gap(px(5.)).px(px(6.)).border_1().border_color(LINE).rounded(px(3.)).bg(ca(0, 0.3)).cursor_pointer().hover(|s| s.border_color(FRAME_HI))
             .tooltip(tip("Whose notables to list"))
             // Before the list hears of the press and shuts.
             .capture_any_mouse_down(cx.listener(|this, _, _, _| this.picking.class_was = this.picking.class_open)).child(self.picking.class.unwrap_or_default()).child(icon('\u{f0d7}', px(9.)).text_color(DIM))
@@ -133,7 +133,7 @@ impl Panel {
     fn class_list(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let l = self.picking.read().filter(|_| self.picking.class_open)?;
         let rows = l.classes.iter().map(|&class| {
-            div().id(class).px(px(8.)).cursor_pointer().when(self.picking.class == Some(class), |d| d.text_color(ACCENT)).hover(|s| s.bg(ca(0xffffff, 0.08))).child(class)
+            div().placed(class).px(px(8.)).cursor_pointer().when(self.picking.class == Some(class), |d| d.text_color(ACCENT)).hover(|s| s.bg(ca(0xffffff, 0.08))).child(class)
                 .on_click(cx.listener(move |this, _, _, cx| { this.set_class(class); cx.notify() })).into_any_element()
         }).collect::<Vec<_>>();
         Some(div().mx(px(8.)).mt(px(2.)).border_1().border_color(LINE_STRONG).rounded(px(3.)).bg(PANEL_SOLID)
@@ -155,7 +155,7 @@ impl Panel {
         let chips = self.picking.offered(list, None).into_iter().enumerate().map(|(i, o)| {
             let (on, key) = (f.has(&o.key), o.key.clone());
             let off = full && !on;
-            let chip = div().id(("pick", i)).flex().items_center().gap(px(4.)).px(px(8.)).border_1().rounded_full()
+            let chip = div().placed(("pick", i)).flex().items_center().gap(px(4.)).px(px(8.)).border_1().rounded_full()
                 .border_color(if on { ACCENT } else { LINE }).text_color(if on { ACCENT } else { DIM }).when(off, |d| d.opacity(0.4))
                 .when(!off, |d| d.cursor_pointer().hover(move |s| if on { s } else { s.text_color(FG).border_color(LINE_STRONG) })
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_pick(&key, cx))))
@@ -167,7 +167,7 @@ impl Panel {
 
     /// What an option is, on hover: a gem's own tooltip, or its lines on a card.
     fn pick_tip(&self, d: Stateful<Div>, o: &PickOption, always: bool) -> Stateful<Div> {
-        if let Some(gem) = &o.gem { return d.tooltip(name_tip(&self.data, gem.clone())) }
+        if let Some(gem) = &o.gem { return self.names_item(d, gem.clone()) }
         if o.lines.is_empty() { return if always { d.tooltip(tip(o.label.clone())) } else { d } }
         let head = match (&o.group, o.class) { (Some(g), Some(_)) => format!("{} \u{b7} {g}", o.label), _ => one_line(&o.label) };
         d.tooltip(words_tip(self.data.is_poe2(), "normal", head, vec![o.lines.iter().map(|l| (l.clone(), MAGIC)).collect()]))
@@ -185,14 +185,14 @@ impl Panel {
             let o = self.picking.option(k);
             let must = f.must.contains(k);
             let (gone, turned) = (k.clone(), k.clone());
-            let name = div().id(("picked", i)).flex_1().min_w_0().flex().items_center().gap(px(6.)).text_color(ink)
+            let name = div().placed(("picked", i)).flex_1().min_w_0().flex().items_center().gap(px(6.)).text_color(ink)
                 .children(o.and_then(|o| art_of(o, self.data.is_poe2()))).child(div().min_w_0().truncate().child(self.picking.label(k)));
             div().flex().items_center().gap(px(6.)).px(px(8.)).when(i % 2 == 0, |d| d.bg(ca(0xffffff, 0.025)))
-                .child(div().id(("unpick", i)).flex_none().w(px(16.)).cursor_pointer().text_color(ACCENT).tooltip(tip(format!("Take {} out of the search", self.picking.label(k)))).child(icon('\u{f14a}', px(13.)))
+                .child(div().placed(("unpick", i)).flex_none().w(px(16.)).cursor_pointer().text_color(ACCENT).tooltip(tip(format!("Take {} out of the search", self.picking.label(k)))).child(icon('\u{f14a}', px(13.)))
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_pick(&gone, cx))))
                 .child(match o { Some(o) => self.pick_tip(name, o, false), None => name })
                 .children(o.and_then(|o| o.group.clone()).map(|g| small().flex_none().child(g).when(desecrated, |d| d.px(px(5.)).border_1().border_color(MOD_DESECRATED).rounded_full().text_color(MOD_DESECRATED))))
-                .when(f.kind == PickerKind::Megalo, |d| d.child(div().id(("must", i)).flex_none().px(px(6.)).border_1().rounded(px(3.)).text_size(px(12.)).cursor_pointer()
+                .when(f.kind == PickerKind::Megalo, |d| d.child(div().placed(("must", i)).flex_none().px(px(6.)).border_1().rounded(px(3.)).text_size(px(12.)).cursor_pointer()
                     .border_color(if must { ACCENT } else { LINE }).text_color(if must { ACCENT } else { DIM })
                     .tooltip(tip(if must { "Must: the jewel has this notable. Click to make it a Want." }
                         else if f.has_choice() { "Want: counts towards the number below. Click to make it a Must." }
@@ -227,7 +227,7 @@ impl Panel {
             return bar(div().flex_1().h(look::tall(22.)).border_b_1().border_color(LINE).text_color(DIM).opacity(0.7).child(format!("{} picked: take one out to add another", f.kind.max())).into_any_element()).into_any_element();
         }
         let open = self.is_pick_list_open(f, window, cx);
-        div().id("add-pick").flex().flex_col().on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| this.pick_key(&e.keystroke.key, w, cx)))
+        div().placed("add-pick").flex().flex_col().on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| this.pick_key(&e.keystroke.key, w, cx)))
             .child(bar(div().flex_1().min_w_0().h(look::tall(22.)).border_b_1().border_color(LINE).child(field).into_any_element()))
             .when(open, |d| d.child(self.pick_menu(f, ink, cx)))
             .into_any_element()
@@ -262,7 +262,7 @@ impl Panel {
                     }
                     let why = line.map(|l| match &o.group { Some(g) => format!("{g} \u{b7} {l}"), None => l.to_owned() });
                     let key = o.key.clone();
-                    let row = div().id(("option", i)).flex().items_center().gap(px(6.)).px(px(8.)).cursor_pointer().when(i == self.picking.sel, |d| d.bg(ca(0xffffff, 0.08))).hover(|s| s.bg(ca(0xffffff, 0.08)))
+                    let row = div().placed(("option", i)).flex().items_center().gap(px(6.)).px(px(8.)).cursor_pointer().when(i == self.picking.sel, |d| d.bg(ca(0xffffff, 0.08))).hover(|s| s.bg(ca(0xffffff, 0.08)))
                         .children(art_of(o, self.data.is_poe2()))
                         .child(div().flex_1().min_w_0().flex().flex_col().child(div().truncate().when(desecrated, |d| d.text_color(ink)).child(one_line(&o.label)))
                             .children(why.map(|w| small().pb(px(2.)).truncate().child(w))))
@@ -323,7 +323,7 @@ impl Panel {
             // PoE 2's Megalomaniac has 2 or 3 notables: how many of the picks to ask for.
             let button = |n: u32, word: &'static str, help: &'static str| {
                 let on = f.need == Some(n);
-                div().id(word).h(look::tall(20.)).flex().items_center().px(px(10.)).cursor_pointer().when(n == 3, |d| d.border_l_1().border_color(c(0x2a2014)))
+                div().placed(word).h(look::tall(20.)).flex().items_center().px(px(10.)).cursor_pointer().when(n == 3, |d| d.border_l_1().border_color(c(0x2a2014)))
                     .map(|d| if on { d.bg(vertical(c(0xe8c470), c(0xa8792a))).text_color(c(0x1a1209)) } else { d.text_color(DIM).hover(|s| s.text_color(FG)) })
                     .tooltip(tip(help)).child(word).on_click(cx.listener(move |this, _, _, cx| this.change_picks(cx, |f, _| f.need = Some(n))))
             };
@@ -334,7 +334,7 @@ impl Panel {
         }
         if f.kind.counts() && f.picks.len() > 1 {
             let need = f.needed();
-            let step = |id: &'static str, word: &'static str, help: &'static str, to: u32, off: bool| div().id(id).px(px(8.)).text_color(FG).when(off, |d| d.opacity(0.35))
+            let step = |id: &'static str, word: &'static str, help: &'static str, to: u32, off: bool| div().placed(id).px(px(8.)).text_color(FG).when(off, |d| d.opacity(0.35))
                 .when(!off, |d| d.cursor_pointer().tooltip(tip(help)).on_click(cx.listener(move |this, _, _, cx| this.change_picks(cx, |f, _| f.need = Some(to))))).child(word);
             let stepper = div().flex().items_center().border_1().border_color(LINE_STRONG).rounded(px(3.))
                 .child(step("fewer", "-", "Fewer", need.saturating_sub(1), need <= 1))
@@ -354,7 +354,7 @@ impl Panel {
         if f.kind == PickerKind::Forbidden && let Some(o) = f.picks.first().and_then(|k| self.picking.option(k)) {
             // The other jewel of the pair, with the same notable.
             let (jewel, text) = pick_list::other_jewel(&self.item, &o.label);
-            out.push(line().child(div().id("pair").flex().items_center().gap(px(6.)).text_size(px(12.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
+            out.push(line().child(div().placed("pair").flex().items_center().gap(px(6.)).text_size(px(12.)).text_color(DIM).cursor_pointer().hover(|s| s.text_color(FG))
                 .tooltip(tip(format!("Price check a {jewel} that allocates {}", o.label))).child(icon('\u{f0c1}', px(11.))).child(format!("Price the {jewel} for it"))
                 .on_click(cx.listener(move |this, _, _, cx| match woke_core::parse(&this.data, &text) {
                     Ok(item) => cx.emit(PanelEvent::Check(Box::new(item))),

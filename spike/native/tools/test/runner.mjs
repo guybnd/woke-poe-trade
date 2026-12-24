@@ -32,12 +32,13 @@ class Finds {
  *   `open` gives a session with `close()`, `log` and `picture(file)`. A part's `run` answers `rested` (or true) if
  *   the next one can go on in the same session; anything else says why not.
  * @param {(part, game) => boolean} o.wanted
+ * @param {{ id: string, passed: () => void }} [o.first]  the part that has to PASS before any other is played
  * @param {boolean} o.fresh    a start of its own for each part
  * @param {string} o.dir       where the results go
  * @param {object} o.earlier   results of the last run, for the parts that aren't wanted now
  * @param {() => string | null} o.trouble  asked after each session: why the whole run has to stop
  */
-export async function play ({ areas, games, wanted, fresh, dir, ctx, earlier = [], unwritten = [], trouble = () => null, say = console.log, about = {} }) {
+export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx, earlier = [], unwritten = [], trouble = () => null, say = console.log, about = {} }) {
   fs.mkdirSync(dir, { recursive: true })
   ctx.results = dir
   const plan = []
@@ -70,7 +71,9 @@ export async function play ({ areas, games, wanted, fresh, dir, ctx, earlier = [
   }
   ctx.stop = async why => { run.stopped ??= why; await shut(); run.ended = new Date().toISOString(); write() }
 
+  let open = !gate
   for (const [at, { area, part, game }] of plan.entries()) {
+    if (!open && part.id !== gate.id) run.stopped ??= `${gate.id} comes first, and wasn't played. Nothing else is started.`
     if (run.stopped) break
     const own = `${area.name}-poe${game}`
     if (held && !held.startsWith(`${own}-`)) await shut()
@@ -100,6 +103,8 @@ export async function play ({ areas, games, wanted, fresh, dir, ctx, earlier = [
     await finds.shots
     r.checks = finds.checks
     r.pictures = finds.pictures
+    // Whoever was to take one says why there's none.
+    r.noPicture = (session?.log.slice(first) ?? []).flatMap(l => /no picture (.+)/.exec(l)?.[1] ?? [])
     r.log = held ? `logs/${held}.txt` : null
     const wrong = finds.checks.filter(c => !c.ok)
     if (wrong.length) {
@@ -116,6 +121,7 @@ export async function play ({ areas, games, wanted, fresh, dir, ctx, earlier = [
       [r.result, r.why] = ['REFUSED', `the app stopped itself: ${session.refused}`]
       run.stopped = `a mistake in this script, not in the app: it was started without folders of the test's own for ${key(part.id, game)}.`
     }
+    if (gate?.id === part.id) if (r.result === 'PASS' && !run.stopped) { open = true; gate.passed() } else run.stopped ??= `${gate.id} didn't pass: ${r.why ?? r.result}. Nothing else is started.`
     r.seconds = Math.round((Date.now() - from) / 100) / 10
     r.fresh = rested === true || rested === 'rested' ? undefined : rested ?? undefined
     say(`${r.result.padEnd(11)} ${key(part.id, game).padEnd(28)} ${r.seconds.toFixed(1).padStart(6)} s  ${finds.checks.length - wrong.length} of ${finds.checks.length} checks${r.why ? `. ${r.why}` : ''}`)
@@ -158,6 +164,8 @@ export function summary (run, all) {
     for (const p of r.pictures ?? []) out.push(`![](${p.replaceAll('\\', '/')})`, '')
     if (r.lines?.length) out.push('```', ...r.lines, '```', '')
   }
+  const missing = done.filter(r => !r.from && r.noPicture?.length)
+  if (missing.length) out.push('## Pictures not taken', '', 'A picture holds only the stand-in game, so there is none while something else is in front or over it.', '', ...missing.flatMap(r => r.noPicture.map(p => `- ${r.id}, PoE ${r.game}: ${p}`)), '')
   const limits = done.filter((r, i) => r.proves?.not && done.findIndex(o => o.id === r.id) === i)
   if (limits.length) out.push("## What a PASS doesn't show", '', ...limits.map(r => `- ${r.id}: ${r.proves.not}`), '')
   const none = of('NOT WRITTEN').filter((r, i, l) => l.findIndex(o => o.id === r.id) === i)

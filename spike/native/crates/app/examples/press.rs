@@ -23,6 +23,10 @@
 //! It takes the keyboard and mouse: only for a machine nobody is using.
 mod eye;
 use eye::Eye;
+#[allow(dead_code)]
+mod shot;
+use shot::tree;
+use woke_desktop::shot::Rect;
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
@@ -142,39 +146,13 @@ fn grab_as(x: i32, y: i32, w: i32, h: i32, op: ROP_CODE) -> Vec<u8> {
         out
     }
 }
-fn save(path: &str, x: i32, y: i32, w: i32, h: i32) {
-    let mut p = grab(x, y, w, h);
-    for c in p.chunks_mut(4) { c.swap(0, 2); c[3] = 255 }
-    image::save_buffer(path, &p, w as u32, h as u32, image::ColorType::Rgba8).unwrap();
+/// Only of the stand-in's window. Says why when there's none.
+fn save(path: &str) -> Option<Rect> {
+    let ours = tree(std::process::id());
+    let done = shot::take(HWND(GAME.load(Ordering::SeqCst) as *mut _), |p| ours.contains(&p)).and_then(|p| shot::write(path, p.at.w, &p.pixels).map(|_| p.at));
+    done.map_err(|why| println!("no picture {}: {why}", path.rsplit(['/', '\\']).next().unwrap_or_default())).ok()
 }
 
-/// A process and everything it started.
-fn tree(root: u32) -> Vec<u32> {
-    use windows::Win32::System::Diagnostics::ToolHelp::*;
-    unsafe {
-        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).unwrap();
-        let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
-        let mut all = vec![];
-        let mut on = Process32FirstW(snap, &mut e).is_ok();
-        while on { all.push((e.th32ProcessID, e.th32ParentProcessID)); on = Process32NextW(snap, &mut e).is_ok() }
-        let _ = CloseHandle(snap);
-        let mut tree = vec![root];
-        let mut i = 0;
-        while i < tree.len() { let (p, from) = (tree[i], born(tree[i])); tree.extend(all.iter().filter(|a| a.1 == p && a.0 != p && from.is_some_and(|f| born(a.0).is_some_and(|b| b >= f))).map(|a| a.0)); i += 1 }
-        tree
-    }
-}
-/// When a process started. Windows gives numbers out again, so a child is only one if it's younger.
-fn born(pid: u32) -> Option<u64> {
-    unsafe {
-        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
-        let mut t = [FILETIME::default(); 4];
-        let [made, gone, kernel, user] = &mut t;
-        let ok = GetProcessTimes(h, made, gone, kernel, user).is_ok();
-        let _ = CloseHandle(h);
-        ok.then_some((t[0].dwHighDateTime as u64) << 32 | t[0].dwLowDateTime as u64)
-    }
-}
 /// The app and every process it started: (working set, private) in MB.
 fn memory(root: u32) -> (u64, u64) {
     let tree = tree(root);
@@ -248,6 +226,15 @@ fn readable(before: &[u8], seen: &[(Duration, Vec<u8>)]) -> Option<Duration> {
 }
 fn band() -> Option<(i32, i32)> { std::env::var("PRESS_BAND").ok().and_then(|b| { let (x, w) = b.split_once(',')?; Some((x.parse().ok()?, w.parse().ok()?)) }) }
 
+/// What of the watched column is the stand-in's, if a picture may be taken.
+fn of_band() -> Option<(Rect, Rect)> {
+    use woke_desktop::shot::thinned;
+    let ours = tree(std::process::id());
+    let at = shot::place(HWND(GAME.load(Ordering::SeqCst) as *mut _), &|p| ours.contains(&p)).ok()?;
+    let (x, w) = band()?;
+    let column = Rect { x, y: 0, w, h: unsafe { GetSystemMetrics(SM_CYSCREEN) } };
+    Some((thinned(column, eye::ROWS as i32), thinned(column.both(at)?, eye::ROWS as i32)))
+}
 /// One picture a press, taken `at` ms after it: reading the screen takes 31 ms
 /// here and holds up what is drawn meanwhile, so a second one would already
 /// measure the first. Earlier after a readable one, later after one that isn't:
@@ -257,6 +244,7 @@ fn settle(name: &str, count: usize, eye: &mut Eye, mut ready: impl FnMut(usize) 
     let (mut at, mut step, mut was, mut empty) = (100f64, 32f64, None, None::<Vec<u8>>);
     for n in 0..count {
         if !ready(n) { return false }
+        let place = of_band();
         let before = eye.look();
         let clean = apart(empty.get_or_insert_with(|| before.clone()), &before) < before.len() as u64 / 50;
         std::thread::sleep(Duration::from_millis(150));
@@ -274,7 +262,12 @@ fn settle(name: &str, count: usize, eye: &mut Eye, mut ready: impl FnMut(usize) 
         let there = shown && far * 10 <= own;
         // Neither the empty game nor the finished check: something else was seen.
         let odd = shown && !there && far * 50 < own * 49;
-        if odd || !clean { let w = band().map_or(1, |b| b.1) as usize; let mut p = if odd { one.clone() } else { before.clone() }; for c in p.chunks_mut(4) { c.swap(0, 2); c[3] = 255 } let _ = image::save_buffer(format!("{}-{n}.png", if odd { "odd" } else { "unclean" }), &p, w as u32, (p.len() / 4 / w) as u32, image::ColorType::Rgba8); }
+        if odd || !clean {
+            let name = format!("{}-{n}.png", if odd { "odd" } else { "unclean" });
+            // It was taken a moment ago: the stand-in has to have been free before it and still be.
+            let saved = place.filter(|_| of_band() == place).and_then(|(all, own)| shot::write(&name, own.w, &woke_desktop::shot::crop(if odd { &one } else { &before }, all, own)?).ok());
+            if saved.is_none() { println!("no picture {name}: the stand-in wasn't alone in front") }
+        }
         println!("{{{tag}\"odd\":{odd},\"settle\":\"{name}\",\"n\":{},\"at\":{:.1},\"took\":{:.1},\"shown\":{shown},\"clean\":{clean},\"there\":{there},\"step\":{step}}}", n + 1, from.as_secs_f64() * 1000., (to - from).as_secs_f64() * 1000.);
         if !shown || !clean { continue }
         if was.is_some_and(|w| w != there) { step = (step / 2.).max(3.) }
@@ -326,7 +319,7 @@ fn measure(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: i
             press(&[(VIRTUAL_KEY(0x44), true), (VIRTUAL_KEY(0x44), false)]);
             let (seen, looks) = match &mut eye { Some(e) => e.watch(t, &before, 400), None => { std::thread::sleep(Duration::from_millis(1500)); let now = look(&mut None); (if now == before { vec![] } else { vec![(t.elapsed(), now)] }, 1) } };
             let name = f.file_stem().unwrap().to_string_lossy().into_owned();
-            if pass == 0 { save(&format!("{shots}/{name}.png"), 0, 0, sw, sh) }
+            if pass == 0 { save(&format!("{shots}/{name}.png")); }
             press(&[(VK_CONTROL, false)]);
             for _ in 0..10 { nudge(16, 16); std::thread::sleep(Duration::from_millis(8)); }
             std::thread::sleep(Duration::from_millis(300));
@@ -363,7 +356,7 @@ fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bo
     let got = || std::mem::take(&mut *GOT.lock().unwrap()).join(" ");
     let mut fine = true;
     let mut say = |what: &str, ok: bool, saw: String| { fine &= ok; println!("{} {what}{}", if ok { "PASS" } else { "FAIL" }, if saw.is_empty() { saw } else { format!(": {saw}") }) };
-    let shot = |name: &str| save(&format!("{shots}/{name}.png"), 0, 0, sw, sh);
+    let shot = |name: &str| { save(&format!("{shots}/{name}.png")); };
     let click = |x: i32, y: i32| {
         unsafe { let _ = SetCursorPos(x, y); }
         nudge(1, 0);
@@ -577,7 +570,7 @@ fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isiz
         // Long enough for the listings, which take 0.2 s here.
         wait(700);
         if apart(&before, &grab(0, 0, sw * 2 / 3, sh)) > before.len() as u64 / 4 { opened += 1 }
-        if n == 20 { save(&format!("{shots}/long-check.png"), 0, 0, sw, sh) }
+        if n == 20 { save(&format!("{shots}/long-check.png")); }
         press(&[(VK_CONTROL, false)]);
         for _ in 0..10 { nudge(16, 16); wait(8) }
         wait(250);
@@ -605,7 +598,7 @@ fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isiz
         combo(&[VK_RETURN]);
         wait(if n == 1 { 5000 } else { 700 });
         if apart(&before, &grab(0, 0, sw, sh)) > before.len() as u64 / 4 { seen += 1 }
-        if n == 1 { save(&format!("{shots}/long-filter.png"), 0, 0, sw, sh) }
+        if n == 1 { save(&format!("{shots}/long-filter.png")); }
         if [1, 25, 50].contains(&n) { holds(&format!("loot filter open, time {n}"), app, from) }
         combo(&[VK_ESCAPE]);
         wait(500);
@@ -633,7 +626,7 @@ fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isiz
         wait(400);
         if [1, 10, 20].contains(&n) { holds(&format!("browser window shut, time {n}"), app, from) }
     }
-    save(&format!("{shots}/long-end.png"), 0, 0, sw, sh);
+    save(&format!("{shots}/long-end.png"));
     fine &= up == 20 && left == 0;
     println!("{} the browser window opened {up} of 20 times, and its browser stayed behind {left} times", if up == 20 && left == 0 { "PASS" } else { "FAIL" });
     wait(60_000);
@@ -733,7 +726,7 @@ fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
     let open = |what: &str, name: &str, shot: &str, area| -> bool {
         find(name);
         let up = time(what, area, &enter);
-        save(&format!("{shots}/{shot}.png"), 0, 0, sw, sh);
+        save(&format!("{shots}/{shot}.png"));
         up
     };
     held("nothing opened yet");
@@ -743,7 +736,7 @@ fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
         unsafe { let _ = SetCursorPos(sw / 2, sh / 2); }
         wait(300);
         fine &= time(if n == 0 { "dock, first time" } else { "dock, again" }, rail, &|| combo(&[VK_SHIFT, VK_SPACE]));
-        if n == 0 { save(&format!("{shots}/act-dock.png"), 0, 0, sw, sh) }
+        if n == 0 { save(&format!("{shots}/act-dock.png")); }
         if n < 5 { combo(&[VK_ESCAPE]); wait(900) }
     }
     let alone = tree(app).len();
@@ -756,7 +749,7 @@ fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
         println!("{{{tag}\"left\":{},\"ms\":{:.0}}}", tree(app).len() as i64 - alone as i64, shut.elapsed().as_secs_f64() * 1000.);
         wait(2000);
     }
-    save(&format!("{shots}/act-tool-shut.png"), 0, 0, sw, sh);
+    save(&format!("{shots}/act-tool-shut.png"));
     combo(&[VK_ESCAPE]);
     wait(3000);
     held("the browser window shut");
@@ -781,7 +774,7 @@ fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
         combo(&[VK_ESCAPE]);
         wait(1200);
         let now = look(middle);
-        save(&format!("{shots}/act-filter-shut.png"), 0, 0, sw, sh);
+        save(&format!("{shots}/act-filter-shut.png"));
         if (0..now.len() / 4).filter(|i| away(&clear, &now, *i) > 90).count() * 20 > now.len() / 4 { println!("the filter didn't shut"); break }
         combo(&[VK_SHIFT, VK_SPACE]);
         wait(1500);
@@ -864,7 +857,7 @@ fn family(app: u32) -> Vec<u32> {
 /// "shot name", "front", "got", "memory", "item <file>", "quit". "leave" shuts the game's
 /// window, "enter <title>" opens one, "sound 1500" is the loudest the app and its browsers were
 /// for that long, 0 to 1000, or "none" with nothing to play on.
-fn drive(shots: &str, (sw, sh): (i32, i32), app: u32) {
+fn drive(shots: &str, app: u32) {
     let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
     let mouse = |flags, data: i32| { let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, mouseData: data as u32, ..Default::default() } } }; unsafe { SendInput(&[one], size_of::<INPUT>() as i32) }; };
     let go = |x: i32, y: i32| { unsafe { let _ = SetCursorPos(x, y); } nudge(1, 0); wait(60) };
@@ -898,7 +891,7 @@ fn drive(shots: &str, (sw, sh): (i32, i32), app: u32) {
                 for i in 1..=10 { go(n[0] + (n[2] - n[0]) * i / 10, n[1] + (n[3] - n[1]) * i / 10) }
                 mouse(MOUSEEVENTF_LEFTUP, 0);
             }
-            "shot" => save(&format!("{shots}/{rest}.png"), 0, 0, sw, sh),
+            "shot" => told = save(&format!("{shots}/{rest}.png")).map_or("none".into(), |at| format!("{} {}", at.x, at.y)),
             "front" => told = (unsafe { GetForegroundWindow() }.0 as isize == GAME.load(Ordering::SeqCst)).to_string(),
             "leave" => { ask_window(LEAVE); told = (GAME.load(Ordering::SeqCst) == 0).to_string() }
             "enter" => { *TITLE.lock().unwrap() = rest.into(); ask_window(ENTER); told = (GAME.load(Ordering::SeqCst) != 0).to_string() }
@@ -925,6 +918,20 @@ fn chord(keys: &str) -> Instant {
     for k in held.iter().rev() { press(&[(*k, false)]) }
     t
 }
+/// What the app says of where its things are over the game: the row's icons now, all their places
+/// since a scene began, and the marks.
+struct Places { icons: Vec<Rect>, seen: Vec<Rect>, marks: Vec<Rect> }
+static PLACES: Mutex<Places> = Mutex::new(Places { icons: vec![], seen: vec![], marks: vec![] });
+fn places(line: &str) {
+    let rect = |v: &serde_json::Value| serde_json::from_value::<[i32; 4]>(v.clone()).ok().map(|[x, y, w, h]| Rect { x, y, w, h });
+    let read = |l: &str| serde_json::from_str::<serde_json::Value>(l).ok();
+    if let Some(v) = line.strip_prefix("dock where ").and_then(read) {
+        let icons: Vec<Rect> = v["areas"].as_array().into_iter().flatten().filter(|a| a[0].as_str().is_some_and(|n| n.starts_with("icon "))).filter_map(|a| rect(&a[1])).collect();
+        let mut p = PLACES.lock().unwrap();
+        p.seen.extend(&icons);
+        p.icons = icons;
+    } else if let Some(v) = line.strip_prefix("marks where ").and_then(read) { PLACES.lock().unwrap().marks = v.as_array().into_iter().flatten().filter_map(rect).collect() }
+}
 /// Saved screenshots as the game. `READS` is a file with a scene a line, its parts
 /// split by tabs: a name, the picture, the mouse as `x,y`, the key that reads, the
 /// key that reads again with the marks up (or nothing), the key that ends it (or
@@ -932,6 +939,11 @@ fn chord(keys: &str) -> Instant {
 /// `marks`, ms from the key to the marks as they stay; `blink`, ms the marks were
 /// off or other while read again; `moved`, pixels that differ after it: 0 when our own
 /// marks don't spoil a read. Pictures of both go in the shots folder.
+///
+/// The app's row of icons isn't compared: Watch puts the solver's icon there, with its green
+/// light, and leaves it there when it's turned off, as today's does. Where the row is, before
+/// and after it moves for that, is as the app says (`dock where`). `dock`: pixels that differ
+/// there, after the second key and at the end. `under`: marks that lie there, so aren't all compared.
 fn reads(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
     let list = std::fs::read_to_string(std::env::var("READS").expect("READS")).unwrap();
     let passes: usize = std::env::var("PRESS_PASSES").ok().and_then(|p| p.parse().ok()).unwrap_or(1);
@@ -954,12 +966,19 @@ fn reads(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
             if !in_front(h, app) { return false }
             // Beside the corner that keeps drawing.
             let mut eye = Eye::new(4, w - 4, high);
+            { let mut p = PLACES.lock().unwrap(); p.seen = p.icons.clone() }
             let before = eye.look();
             let (seen, _) = eye.watch(chord(first), &before, 700);
             let marks = readable(&before, &seen);
-            if pass == 0 { save(&format!("{shots}/{name}.png"), 0, 0, w, high) }
+            if pass == 0 { save(&format!("{shots}/{name}.png")); }
             let Some((_, up)) = seen.last() else { println!("{{{tag}\"read\":\"{name}\",\"pass\":{pass},\"marks\":null}}"); if !off.is_empty() { chord(off); } continue };
-            let differ = |a: &[u8], b: &[u8]| a.chunks_exact(4).zip(b.chunks_exact(4)).filter(|(a, b)| apart(&a[..3], &b[..3]) > 24).count();
+            // An icon's light, number and glow reach a little out of its place.
+            let edge = (8 * unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(HWND(h as *mut _)) } as i32 + 95) / 96;
+            let row = || PLACES.lock().unwrap().seen.iter().map(|r| Rect { x: r.x - edge, y: r.y - edge, w: r.w + 2 * edge, h: r.h + 2 * edge }).collect::<Vec<_>>();
+            let both = |a: &[u8], b: &[u8]| woke_desktop::shot::differ(a, b, Rect { x: 4, y: 0, w: w - 4, h: high }, eye::ROWS as i32, &row());
+            let differ = |a: &[u8], b: &[u8]| both(a, b).0;
+            let under = || { let row = row(); PLACES.lock().unwrap().marks.iter().filter(|m| row.iter().any(|r| r.both(**m).is_some())).count() };
+            let (mut dock, mut hid) = ("null".to_string(), under());
             let (mut blink, mut moved) = ("null".to_string(), "null".to_string());
             if !again.is_empty() {
                 let (seen, _) = eye.watch(chord(again), up, 1200);
@@ -969,13 +988,16 @@ fn reads(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
                 let back = seen.iter().rev().take_while(|s| differ(&s.1, end) <= 40).last().map(|s| s.0);
                 blink = ms(gone.zip(back).map_or(Duration::ZERO, |(g, b)| b.saturating_sub(g))).to_string();
                 moved = differ(up, end).to_string();
-                if pass == 0 { save(&format!("{shots}/{name}-again.png"), 0, 0, w, high) }
+                dock = both(up, end).1.to_string();
+                hid = hid.max(under());
+                if pass == 0 { save(&format!("{shots}/{name}-again.png")); }
             }
             if !off.is_empty() { chord(off); }
             // The next one starts on a clean game.
             let from = Instant::now();
             while differ(&eye.look(), &before) > 40 && from.elapsed() < Duration::from_secs(13) { std::thread::sleep(Duration::from_millis(100)) }
-            println!("{{{tag}\"read\":\"{name}\",\"pass\":{pass},\"marks\":{},\"changed\":{},\"blink\":{blink},\"moved\":{moved},\"cleared\":{}}}", marks.map_or("null".into(), |m| ms(m).to_string()), differ(&before, up), differ(&eye.look(), &before) <= 40);
+            let end = eye.look();
+            println!("{{{tag}\"read\":\"{name}\",\"pass\":{pass},\"marks\":{},\"changed\":{},\"blink\":{blink},\"moved\":{moved},\"dock\":[{dock},{}],\"under\":{hid},\"cleared\":{}}}", marks.map_or("null".into(), |m| ms(m).to_string()), differ(&before, up), both(&end, &before).1, differ(&end, &before) <= 40);
         }
     }
     true
@@ -1073,7 +1095,7 @@ fn main() {
     let pid = app.0.id();
     let (line, lines) = mpsc::channel();
     let out = BufReader::new(app.0.stdout.take().unwrap());
-    std::thread::spawn(move || for l in out.lines().map_while(Result::ok) { println!("  app: {l}"); let _ = line.send((Instant::now(), l)); });
+    std::thread::spawn(move || for l in out.lines().map_while(Result::ok) { places(&l); println!("  app: {l}"); let _ = line.send((Instant::now(), l)); });
     if word == "measure" {
         std::thread::sleep(Duration::from_millis(wait));
         println!("stand-in in front: {}", unsafe { GetForegroundWindow() }.0 as isize == h);
@@ -1096,7 +1118,7 @@ fn main() {
     // Steps from another program, one a line, answered with one line each.
     if word == "drive" {
         std::thread::sleep(Duration::from_millis(wait));
-        drive(&shots, (sw, sh), pid);
+        drive(&shots, pid);
         drop(app);
         return
     }
@@ -1133,7 +1155,7 @@ fn main() {
         };
         press(&[(VK_CONTROL, false)]);
         std::thread::sleep(Duration::from_millis(1500));
-        save(&format!("{shots}/launch.png"), 0, 0, sw, sh);
+        save(&format!("{shots}/launch.png"));
         match shown { Some(t) => println!("launch: first check readable {:.0} ms after start", t.as_secs_f64() * 1000.), None => println!("launch: nothing on screen in {wait} ms") }
         return;
     }
@@ -1181,7 +1203,7 @@ fn main() {
             std::thread::sleep(Duration::from_millis(1));
         }
         let name = f.file_stem().unwrap().to_string_lossy().into_owned();
-        save(&format!("{shots}/{name}.png"), 0, 0, sw, sh);
+        save(&format!("{shots}/{name}.png"));
         press(&[(VK_CONTROL, false)]);
         for _ in 0..10 {
             nudge(16, 16);

@@ -42,10 +42,12 @@ export class Session {
     })
   }
   async picture (file) {
-    if (this.over) return false
-    const taken = this.until(l => (l === null ? false : l.startsWith('## picture ') ? l === '## picture taken' : undefined))
+    const none = why => { this.log.push(`no picture ${path.basename(file)}: ${why}`); return false }
+    if (this.over) return none('the test program had ended')
+    const taken = this.until(l => (l === null ? none('the test program ended') : l.startsWith('## no picture ') ? false : l === '## picture taken' ? true : undefined))
     this.send(`guard picture ${file}`)
-    return await Promise.race([taken, sleep(5000).then(() => false)]) && fs.existsSync(file)
+    const got = await Promise.race([taken, sleep(5000)])
+    return got === undefined ? none('no answer in 5 s') : got && fs.existsSync(file)
   }
   async close () {
     if (!this.over) {

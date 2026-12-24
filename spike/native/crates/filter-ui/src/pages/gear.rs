@@ -1,4 +1,5 @@
 //! The Gear tab (EquipmentTab.vue): its rail, and the page picked on it.
+use woke_ui::places::Placed as _;
 use super::{PageCx, flasks, gear_ranks, gear_rares};
 use crate::look::*;
 use crate::nav::Gear;
@@ -49,11 +50,11 @@ impl Render for GearTab {
         let f = self.p.filter.read(cx);
         let presets = &f.cfg.presets;
         let moved = crate::base_ranks::moved_count(&presets.gear, &presets.weights);
-        let rail = div().id("gear-rail").flex().flex_col().flex_none().w(px(176.)).h_full().overflow_y_scroll().gap(px(2.)).p(px(6.)).border_r_1().border_color(LINE)
+        let rail = div().placed("gear-rail").flex().flex_col().flex_none().w(px(176.)).h_full().overflow_y_scroll().gap(px(2.)).p(px(6.)).border_r_1().border_color(LINE)
             .children(if f.poe2() { &TWO } else { &ONE }.iter().map(|(page, name, art)| {
                 let (lit, nav, page) = (*page == now, self.p.nav.clone(), *page);
                 let state = if page != Gear::Ranks { if presets.weights.on { "On" } else { "Off" }.to_string() } else if moved > 0 { format!("{moved} moved") } else { String::new() };
-                div().id(*name).flex().flex_none().items_center().gap(px(7.)).px(px(7.)).py(px(4.)).border_1().rounded(px(2.)).cursor_pointer().num(SM).border_color(if lit { ACCENT } else { NONE }).when(lit, |d| d.bg(PANEL_2)).hover(|s| s.bg(PANEL_2))
+                div().placed(*name).flex().flex_none().items_center().gap(px(7.)).px(px(7.)).py(px(4.)).border_1().rounded(px(2.)).cursor_pointer().num(SM).border_color(if lit { ACCENT } else { NONE }).when(lit, |d| d.bg(PANEL_2)).hover(|s| s.bg(PANEL_2))
                     .child(picture(f, art, 18.)).child(div().flex_1().min_w_0().truncate().child(*name)).child(div().text_size(XS).text_color(DIM).child(state))
                     .on_click(move |_, _, cx| nav.update(cx, |n, cx| n.pick_gear(page, cx)))
             }));

@@ -52,7 +52,8 @@ fn works(kind: &str, key: &ToolKey, w: &Value, poe2: bool) -> bool {
     match (kind, key.prop.as_str()) {
         ("woke-map-mods", "regexHotkey") => !map_regex(w, poe2).is_empty(),
         ("woke-loot-filter", "reloadHotkey") => truthy(&w["reloadViaChat"]),
-        ("woke-loot-filter", "stricterHotkey" | "looserHotkey") => poe2 || w["ownBase"] == true || w["neversink"]["on"] == true,
+        // Today's PoE 1 waits for a filter of ours; here it always is one.
+        ("woke-loot-filter", "stricterHotkey" | "looserHotkey") => true,
         _ => !key.when,
     }
 }
@@ -133,6 +134,14 @@ impl Settings {
         });
         out.0
     }
+}
+
+/// The tool whose window a key shows or hides, and its id. Only a key that takes
+/// the overlay with it does that: every other one is the tool's own to act on,
+/// with the game still in front (a scan, a step, a pause).
+pub fn window_key(target: &str, focus_overlay: bool) -> Option<(&str, i64)> {
+    let (kind, id) = target.rsplit_once(':').filter(|_| focus_overlay)?;
+    Some((kind, id.parse().ok()?))
 }
 
 /// "Shift + Alt + F" and "Alt + Shift + F" are one key.

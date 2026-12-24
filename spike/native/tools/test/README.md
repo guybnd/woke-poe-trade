@@ -27,8 +27,10 @@ In Git Bash, from `spike/native`, with `renderer/dist` and `out/assets` there:
 ## What comes out
 
 `out/test/<date-time>/`: send that folder back whole. `summary.md` is for reading,
-`results.json` for programs, `logs/` has all the app said, `pictures/` the screen
-at each failure, `files/` pictures the parts made. A line for each part:
+`results.json` for programs, `logs/` has all the app said, `pictures/` the
+stand-in game at each failure, `files/` pictures the parts made. No picture holds
+anything beside the stand-in's window; with another program in front or over it there
+is none, and `summary.md` says why. A line for each part:
 
 - **PASS**: all it checked held.
 - **FAIL**: something didn't. Its picture and the log around it are in the summary.
@@ -43,16 +45,24 @@ It ends with 0 if all is well, 1 if not, 2 if it never started.
 ## What it keeps its hands off
 
 - `guard-stops` comes first in every run: started wrong on purpose, the app has to
-  stop itself (code 78, `crates/home`). If it doesn't, nothing else is started.
+  stop itself (code 78, `crates/home`). No other part starts the app unless that
+  ended as PASS in the same run, with the same program: its sum is taken again
+  before each start. A build without the guard isn't started at all. No switch
+  gets around this.
 - Each start of the app has a folder and a made-up user of its own under
   `out/test/data`, `--title`, and is offline. It refuses to start otherwise.
 - It never starts while Path of Exile, today's app (installed, or from its source:
   an `electron.exe` in a woke folder) or a native app runs, and looks again before
   each start of the app. It names the program and closes nothing.
 - The runs `import` and `filter-in-game` are shut by name (`safe.mjs`).
-- Names, sizes and times in today's app's settings, the native app's own folder,
-  Guy's login folder and both games' documents are compared after every start. Any
-  change fails the whole run.
+- Names, sizes and times are compared after every start in all real folders the
+  app can look up (`crates/home/README.md`): the settings of today's app, Awakened
+  PoE Trade and the native app, Guy's login folder, both games' documents (also on
+  OneDrive), Path of Building's documents, AppData and program, and what of ours is
+  in the start menu, on the desktop, in Programs, in the list of apps and what
+  starts with Windows. A folder that wasn't there and comes counts too. Any change
+  fails the whole run. Not compared: where the games are installed (Steam, drives).
+  The app only reads the log and the settings there, and a test start doesn't.
 - `guard.exe` holds every program it starts: they end with it, held keys are let
   go and the clipboard is put back, also when the script is killed.
 

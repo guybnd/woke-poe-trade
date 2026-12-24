@@ -111,6 +111,7 @@ impl Web {
         });
     }
     pub fn close_trade(&mut self) { self.trade = None }
+    pub fn has_trade(&self) -> bool { self.trade.is_some() }
     /// Out of the way while the game is played; back with the check it belongs to.
     pub fn show_trade(&self, on: bool) {
         if let Some(w) = &self.trade { w.browser.show(on) }

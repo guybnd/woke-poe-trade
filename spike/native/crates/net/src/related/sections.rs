@@ -34,6 +34,8 @@ pub struct Ask<'a> {
     pub tips: &'a Tips,
     /// Beside the instant card, whose Full set line says it already.
     pub no_full_stack: bool,
+    /// The check itself has a Nightmare Map's vaults, under Worth running.
+    pub has_vaults: bool,
 }
 
 /// A second name under a row's: the keystone an Abyss jewel gives.
@@ -689,7 +691,7 @@ impl Ask<'_> {
         extras.extend(cards);
         if sources.is_empty() { extras.extend(self.boss()) } else { extras.extend(sources) }
         // A Nightmare Map's vaults are in its map check's Worth running.
-        if own.ref_name != "Nightmare Map" {
+        if own.ref_name != "Nightmare Map" || !self.has_vaults {
             // A vault doesn't repeat what the item's own group lists.
             let grouped: HashSet<&str> = others.iter().filter(|s| s.key == "related").flat_map(|s| &s.rows).filter(|r| !r.own).map(|r| r.info.name.as_str()).collect();
             let gives = |v: &&Vault| v.rewards.iter().flat_map(|r| &r.items).any(|i| i.name == own.ref_name);
@@ -851,7 +853,7 @@ mod tests {
     impl Shop {
         fn list(&self, item: &ParsedItem) -> List {
             let rates = self.book.rates(PriceUnit::Exalt);
-            Ask { data: &self.data, item, book: &self.book, rates, tips: &self.tips, no_full_stack: false }.list()
+            Ask { data: &self.data, item, book: &self.book, rates, tips: &self.tips, no_full_stack: false, has_vaults: true }.list()
         }
         fn item(&self, ns: Namespace, name: &str) -> ParsedItem {
             let info = self.data.items_by_ref(ns, name).unwrap().remove(0);

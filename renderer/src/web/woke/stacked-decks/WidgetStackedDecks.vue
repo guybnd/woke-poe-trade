@@ -88,6 +88,7 @@ import { dockIconEl, openOverlay, showWithOverlay, tickWhile } from '../dock/doc
 import { dragSpot, spotStyle } from '../ui/drag-spot'
 import type { DockMenuAction } from '../dock/dock'
 import { followGameLog } from '../shared/game-log'
+import { fillTool } from '../shared/fill-defaults'
 import { lineTime } from '../campaign/log-tail'
 import DeckSummary from './DeckSummary.vue'
 import DeckHistory from './DeckHistory.vue'
@@ -104,13 +105,12 @@ const props = defineProps<{
 
 const wm = inject<WidgetManager>('wm')!
 
-if (props.config.wmFlags[0] === 'uninitialized') {
-  props.config.wmFlags = ['invisible-on-blur']
-  props.config.wmTitle = 'Stacked decks'
-  props.config.anchor = popupAnchor()
-  initStackedDecks(props.config)
-  wm.show(props.config.wmId)
-}
+if (fillTool(props.config, w => {
+  w.wmFlags = ['invisible-on-blur']
+  w.wmTitle = 'Stacked decks'
+  w.anchor = popupAnchor()
+  initStackedDecks(w)
+})) wm.show(props.config.wmId)
 
 const store = useDeckStore()
 store.load()

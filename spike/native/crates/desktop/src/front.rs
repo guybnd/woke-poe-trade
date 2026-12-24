@@ -1,0 +1,97 @@
+//! Whether the app still has right who is in front. Windows tells it with an
+//! event for each change, but one can come before the window it names is really
+//! in front, with none after it: the hotkeys then stay off with the game there.
+
+/// Who Windows says is in front.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Front { Game, /** The overlay, or a window that belongs to it. */ Ours, Other, Nobody }
+
+/// What the app goes by.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Seen {
+    /// The game is in front, so the hotkeys are on.
+    pub game: bool,
+    pub open: bool,
+    /// The overlay is open, but Windows left the game in front.
+    pub kept: bool,
+    /// The overlay has the keyboard for a box on the dock.
+    pub typing: bool,
+}
+
+/// Whether a change was missed. Nobody in front is no change: the last one has it still.
+pub fn missed(front: Front, seen: Seen) -> bool {
+    match front {
+        Front::Game => !seen.game && !seen.kept,
+        Front::Ours => !seen.open && !seen.typing,
+        Front::Other => seen.game || seen.open || seen.typing,
+        Front::Nobody => false,
+    }
+}
+
+/// A window with a title the app looks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Named { pub title: String, /** One of the game's own programs has it. */ pub real: bool }
+
+/// The player went to `new`: whether that's the game from now on. A program of the
+/// game's comes before any other window of its name (a folder called "Path of Exile").
+/// Else the newest one with the same title. With both games open the app stays with
+/// the one it has, as today's does.
+pub fn follows(old: Option<&Named>, new: &Named) -> bool {
+    old.is_none_or(|old| if new.real == old.real { new.title == old.title } else { new.real })
+}
+/// Found by its title alone. One not in front has to be the game itself, unless the
+/// title is the player's own (a game streamed from elsewhere).
+pub fn is_one(w: &Named, in_front: bool) -> bool { w.real || in_front || !["Path of Exile", "Path of Exile 2"].contains(&w.title.as_str()) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const SHUT: Seen = Seen { game: false, open: false, kept: false, typing: false };
+    const PLAYING: Seen = Seen { game: true, ..SHUT };
+    const OPEN: Seen = Seen { open: true, ..SHUT };
+
+    /// What `on_foreground` makes of an event, in short.
+    fn told(front: Front, seen: Seen) -> Seen {
+        match front { Front::Game => PLAYING, Front::Ours => OPEN, Front::Other => SHUT, Front::Nobody => seen }
+    }
+
+    #[test]
+    fn the_same_game_again_is_seen_whatever_the_order() {
+        // It closed with a tool open. The new window's only event came with nobody in front yet.
+        let seen = told(Front::Nobody, SHUT);
+        assert_eq!(seen, SHUT);
+        assert!(missed(Front::Game, seen), "the hotkeys stay dead");
+        let seen = told(Front::Game, seen);
+        assert!(seen.game && !missed(Front::Game, seen));
+        // Its event came while the last program was still in front.
+        assert!(missed(Front::Game, told(Front::Other, SHUT)));
+    }
+
+    #[test]
+    fn the_games_own_window_is_the_one_in_both_games() {
+        for title in ["Path of Exile", "Path of Exile 2"] {
+            let (game, folder) = (Named { title: title.into(), real: true }, Named { title: title.into(), real: false });
+            assert!(is_one(&game, false) && !is_one(&folder, false) && is_one(&folder, true));
+            assert!(follows(None, &folder) && follows(Some(&folder), &game) && !follows(Some(&game), &folder));
+            // Started twice.
+            assert!(follows(Some(&game), &game.clone()));
+        }
+        let of = |title: &str, real| Named { title: title.into(), real };
+        assert!(!follows(Some(&of("Path of Exile", true)), &of("Path of Exile 2", true)) && !follows(Some(&of("Path of Exile 2", true)), &of("Path of Exile", true)));
+        assert!(is_one(&of("Path of Exile on GeForce NOW", false), false));
+    }
+
+    #[test]
+    fn nothing_is_done_twice() {
+        for (front, seen) in [(Front::Game, PLAYING), (Front::Ours, OPEN), (Front::Ours, Seen { typing: true, ..SHUT }), (Front::Other, SHUT),
+            // Windows refused the overlay the front: it stays open over the game.
+            (Front::Game, Seen { kept: true, ..OPEN }),
+            // The hotkeys stay on, the way back from there.
+            (Front::Nobody, PLAYING), (Front::Nobody, OPEN), (Front::Nobody, SHUT)] { assert!(!missed(front, seen), "{front:?} {seen:?}") }
+    }
+
+    #[test]
+    fn any_other_missed_change_is_seen() {
+        for (front, seen) in [(Front::Other, PLAYING), (Front::Other, OPEN), (Front::Other, Seen { typing: true, ..SHUT }), (Front::Ours, PLAYING), (Front::Game, OPEN)] { assert!(missed(front, seen), "{front:?} {seen:?}") }
+    }
+}

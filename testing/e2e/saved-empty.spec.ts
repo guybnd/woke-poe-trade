@@ -17,3 +17,27 @@ for (const game of ['poe1', 'poe2'] as const) {
     await expect(overlay.widget('woke-mechanics').getByText('League mechanics').first()).toBeVisible()
   })
 }
+
+// Every tool at once, open, with nothing but its window's basics: an error in
+// the page fails the test.
+const TOOLS = ['run-timer', 'boss-runs', 'essence-scan', 'runeshape-scan', 'trade-searches', 'atlas-strategies', 'market-tracker', 'scarab-flip', 'pob-builds', 'trade', 'lab', 'lab-gems', 'map-mods', 'challenges', 'regex-library', 'disenchant', 'soul-cores', 'wickerman', 'watchers-eye', 'scrying', 'net-worth']
+const BASICS = ['wmId', 'wmType', 'wmTitle', 'wmZorder', 'wmFlags', 'anchor']
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`every tool saved without its contents (${game})`, async ({ overlay }) => {
+    test.slow()
+    await overlay.boot({
+      game,
+      overlayActive: true,
+      widgets: TOOLS.map(t => ({ wmType: `woke-${t}`, wmWants: 'show', wmFlags: ['invisible-on-blur'], anchor })),
+      patch: c => {
+        // The tools a new player has already, too.
+        c.widgets = c.widgets.map((w: Record<string, unknown>) => {
+          if (!String(w.wmType).startsWith('woke-')) return w
+          return { ...Object.fromEntries(BASICS.filter(k => k in w).map(k => [k, w[k]])), wmFlags: ['invisible-on-blur'], wmWants: 'show' }
+        })
+      }
+    })
+    await expect(overlay.page.locator('[data-wm-type^="woke-"]').nth(game === 'poe1' ? 15 : 8)).toBeAttached()
+    await overlay.page.waitForTimeout(3000)
+  })
+}

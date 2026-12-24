@@ -239,7 +239,7 @@ impl Filter {
         self.forget_listed(|n| same_file(&n.file, &file), cx);
         let g = &mut self.game_side;
         (g.pending, g.sent_over) = (false, g.uses.name.clone());
-        r(&file, cx);
+        r(&self.folder().join(&file), cx);
         cx.notify();
     }
     /// The game wasn't in front, so the reload never went out: it still waits.

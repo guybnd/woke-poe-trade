@@ -9,6 +9,7 @@ use std::time::Duration;
 use woke_filter_ui::areas::Areas;
 use woke_filter_ui::ladder::Auto;
 use woke_filter_ui::my_build::{Progress, Using};
+use woke_filter_ui::before::Waits;
 use woke_filter_ui::{Back, Disk, Filter, FilterEvent, GameFilter, Market};
 use woke_loot::compose::Snapshot;
 use woke_loot::tuning::Game;
@@ -71,7 +72,7 @@ impl Run {
         });
         if reloads {
             let sent = sent.clone();
-            filter.update(cx, |f, _| f.reloads_with(Some(Rc::new(move |file: &str, _: &mut gpui::App| sent.borrow_mut().push(file.to_string())))));
+            filter.update(cx, |f, _| f.reloads_with(Some(Rc::new(move |file: &std::path::Path, _: &mut gpui::App| sent.borrow_mut().push(file.to_string_lossy().into_owned())))));
         }
         let mut run = Run { filter, said, sent, dir, games, cx: cx.clone(), _sub };
         run.settle();
@@ -322,6 +323,7 @@ fn an_update_writes_it_again(cx: &mut TestAppContext) {
         r.act(|f, cx| f.close_new_file(true, cx));
         let (settings, mine) = (r.dir.join("kept/loot").join(if game == Game::Poe2 { "poe2" } else { "poe1" }).join("settings.json"), r.games.join(r.filter.read_with(&r.cx, |f, _| f.file())));
         let new = r.file();
+        let index = woke_filter_ui::before::dir(&Disk::for_game(&r.dir.join("kept"), game, r.games.clone())).join("index.json");
         // As an older version of the app left them.
         let old = || {
             let mut v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&settings).unwrap()).unwrap();
@@ -329,6 +331,11 @@ fn an_update_writes_it_again(cx: &mut TestAppContext) {
             v["savedDefaultsSig"] = "old".into();
             std::fs::write(&settings, v.to_string()).unwrap();
             std::fs::write(&mine, "Show\n").unwrap();
+            // It wrote that itself, so its mark is known: FNV-1a and the length.
+            let mut v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&index).unwrap()).unwrap();
+            let h = b"Show\n".iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100_0000_01b3));
+            for k in v.as_object_mut().unwrap().values_mut() { k["ours"] = serde_json::json!([format!("{h:016x}-5")]) }
+            std::fs::write(&index, v.to_string()).unwrap();
         };
         old();
         let mut r = again(r, game, cx);
@@ -474,4 +481,157 @@ fn undo_of_discard_brings_the_strictness(cx: &mut TestAppContext) {
         r.act(|f, cx| f.put_back(&part, level, cx));
         assert_eq!(r.filter.read_with(&r.cx, |f, _| (f.cfg.level, f.currency().map_from, f.dirty())), (5, 7, true));
     });
+}
+
+/// What was in the file before our first save goes back, and stays until you save again.
+#[gpui::test]
+fn your_old_filter_goes_back(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut r = Run::new(game, true, cx);
+        let name = r.filter.read_with(&r.cx, |f, _| f.file());
+        std::fs::write(r.games.join(&name), "Show # mine\r\n").unwrap();
+        r.act(|f, cx| f.save(cx));
+        let ours = r.file();
+        assert!(ours.len() > 1000);
+        assert!(r.said.borrow().iter().any(|s| s.0.starts_with("Kept a copy of the filter")), "{:?}", r.said.borrow());
+        // Not new to the game, so it's told at once, with the whole path.
+        assert_eq!(*r.sent.borrow(), [r.games.join(&name).to_string_lossy()]);
+        // Nothing half written lies beside it.
+        let files: Vec<String> = std::fs::read_dir(&r.games).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
+        assert!(!files.iter().any(|f| f.ends_with(".tmp")), "{files:?}");
+
+        let b = r.filter.read_with(&r.cx, |f, _| f.before.clone());
+        assert_eq!(b.len(), 1);
+        r.act(|f, cx| f.put_file_back(&b[0], cx));
+        assert_eq!((r.file().as_str(), r.sent.borrow().len()), ("Show # mine\r\n", 2));
+        // New prices, a map and another start of the app: it stays.
+        let news = |f: &mut Filter, cx: &mut gpui::Context<Filter>| { let m = Market { at: f.market.at.map(|a| a + 1000.), ..f.market.clone() }; f.set_market(m, cx) };
+        r.act(news);
+        let maps = MAPS[(game == Game::Poe2) as usize];
+        r.go(maps[2]); r.go(maps[0]); r.wait(5);
+        assert_eq!(r.file(), "Show # mine\r\n");
+        let kept = r.dir.join("kept");
+        let market = r.filter.read_with(&r.cx, |f, _| f.market.clone());
+        let mut r = again(r, game, cx);
+        r.act(news);
+        assert_eq!(r.file(), "Show # mine\r\n");
+        let disk = Disk::for_game(&kept, game, r.games.clone());
+        assert!(!woke_filter_ui::keep_written(&public(), &disk, game, &market).unwrap());
+        assert_eq!(r.file(), "Show # mine\r\n");
+        // Save: ours again, with prices following, and the copy still there.
+        r.act(|f, cx| f.save(cx));
+        assert!(r.file().len() > 1000);
+        assert_eq!(r.filter.read_with(&r.cx, |f, _| f.before.len()), 1);
+    }
+}
+/// Another program writes the file while the app runs, or between two starts: it stays until you save, and the window says why.
+#[gpui::test]
+fn a_file_changed_outside_stays_until_you_save(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        for restart in [false, true] {
+            let mut r = Run::new(game, true, cx);
+            let news = |f: &mut Filter, cx: &mut gpui::Context<Filter>| { let m = Market { at: f.market.at.map(|a| a + 1000.), ..f.market.clone() }; f.set_market(m, cx) };
+            let why = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.leaves_yours());
+            r.act(|f, cx| f.save(cx));
+            r.act(news); r.wait(1);
+            assert!(r.file().len() > 1000 && why(&r).is_none());
+            let path = r.games.join(r.filter.read_with(&r.cx, |f, _| f.file()));
+            std::fs::write(&path, "theirs").unwrap();
+            if restart { r = again(r, game, cx); }
+            let maps = MAPS[(game == Game::Poe2) as usize];
+            r.act(news); r.go(maps[2]); r.go(maps[0]); r.wait(5);
+            assert_eq!((r.file().as_str(), why(&r), r.is().0), ("theirs", Some(Waits::Changed), 1), "{restart}");
+            r.act(|f, cx| f.save(cx)); r.wait(1);
+            assert!(r.file().len() > 1000 && why(&r).is_none());
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| f.before.len()), 1);
+            let at = r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at);
+            r.act(news); r.wait(1);
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at), at.map(|a| a + 1000.));
+        }
+    }
+}
+/// A filter saved while they went into the app's own folder isn't put over yours by itself.
+#[gpui::test]
+fn a_try_before_the_switch_stays_out(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut r = Run::new(game, true, cx);
+        r.act(|f, cx| f.save(cx));
+        let name = r.filter.read_with(&r.cx, |f, _| f.file());
+        // As it lay then.
+        let own = Disk::new(&r.dir.join("kept"), game);
+        std::fs::create_dir_all(own.filters()).unwrap();
+        std::fs::rename(r.games.join(&name), own.filters().join(&name)).unwrap();
+        std::fs::remove_dir_all(woke_filter_ui::before::dir(&own)).unwrap();
+        std::fs::write(r.games.join(&name), "mine").unwrap();
+        let market = r.filter.read_with(&r.cx, |f, _| f.market.clone());
+        let kept = r.dir.join("kept");
+        assert!(!woke_filter_ui::keep_written(&public(), &Disk::for_game(&kept, game, r.games.clone()), game, &market).unwrap());
+        let mut r = again(r, game, cx);
+        r.act(|f, cx| { let m = Market { at: f.market.at.map(|a| a + 1000.), ..f.market.clone() }; f.set_market(m, cx) });
+        assert_eq!(r.file(), "mine");
+        assert!(r.filter.read_with(&r.cx, |f, _| f.last_save().is_none()));
+        r.act(|f, cx| f.save(cx));
+        assert!(r.file().len() > 1000 && r.filter.read_with(&r.cx, |f, _| f.before.len()) == 1);
+    }
+}
+
+/// The switches on a build's Filter tab in PoB builds are the filter's own.
+#[gpui::test]
+fn the_builds_page_has_the_same_switches(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        let mut r = Run::new(game, true, cx);
+        let is = |r: &Run| r.filter.read_with(&r.cx, |f, _| (f.cfg.build_rules.uniques, f.cfg.build_rules.bases));
+        assert_eq!(is(&r), (true, false));
+        let page = |u: bool, b: bool| serde_json::json!({ "folder": "", "buildRules": { "uniques": u, "bases": b } });
+        r.act(|f, cx| f.page_settings(&page(false, false), cx));
+        assert_eq!(is(&r), (false, false));
+        // Changed here: what the page had before doesn't undo it.
+        r.act(|f, cx| f.edit(cx, |c| c.build_rules.bases = true));
+        r.act(|f, cx| f.page_settings(&page(false, false), cx));
+        assert_eq!(is(&r), (false, true));
+        r.act(|f, cx| f.page_settings(&page(true, true), cx));
+        assert_eq!(is(&r), (true, true));
+    }
+}
+
+/// Settings taken over from today's app: their filter in the game stays until a save, or a level or profile picked here.
+#[gpui::test]
+fn todays_filter_stays_until_you_save(cx: &mut TestAppContext) {
+    for game in [Game::Poe1, Game::Poe2] {
+        for how in 0..3 {
+            // As the takeover leaves it: saved settings, no word of ours about the file.
+            let mut r = Run::new(game, true, cx);
+            r.act(|f, cx| f.save(cx));
+            let kept = r.dir.join("kept");
+            std::fs::remove_dir_all(kept.join("filters-before")).ok();
+            let name = r.filter.read_with(&r.cx, |f, _| f.file());
+            std::fs::write(r.games.join(&name), "today's").unwrap();
+            let market = r.filter.read_with(&r.cx, |f, _| Market { at: f.market.at.map(|a| a + 1000.), ..f.market.clone() });
+            // With no window open, then with prices and a map.
+            assert!(!woke_filter_ui::keep_written(&public(), &Disk::for_game(&kept, game, r.games.clone()), game, &market).unwrap());
+            let mut r = again(r, game, cx);
+            let maps = MAPS[(game == Game::Poe2) as usize];
+            r.act(|f, cx| f.set_market(market.clone(), cx));
+            r.go(maps[2]); r.go(maps[0]); r.wait(5);
+            let stays = |r: &Run| r.filter.read_with(&r.cx, |f, _| f.leaves_yours() == Some(Waits::Never));
+            assert_eq!((r.file().as_str(), r.is().0, stays(&r)), ("today's", 1, true));
+            match how {
+                0 => r.act(|f, cx| f.save(cx)),
+                1 => r.act(|f, cx| f.pick_level(3, cx)),
+                _ => r.act(|f, cx| f.add_profile("Second", true, cx)),
+            }
+            r.wait(1);
+            assert!(!stays(&r), "{how}");
+            assert!(r.file().len() > 1000, "{how}");
+            if how == 2 { assert_eq!(std::fs::read_to_string(r.games.join(&name)).unwrap(), "today's"); continue }
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| f.before.len()), 1);
+            // From here it keeps itself up.
+            r.go(maps[2]); r.go(maps[0]); r.wait(5);
+            if how == 0 { assert_eq!(r.is().0, 4) }
+            let at = r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at);
+            r.act(|f, cx| { let m = Market { at: at.map(|a| a + 1000.), ..f.market.clone() }; f.set_market(m, cx) });
+            r.wait(1);
+            assert_eq!(r.filter.read_with(&r.cx, |f, _| f.last_save().unwrap().prices_at), at.map(|a| a + 1000.));
+        }
+    }
 }

@@ -1,6 +1,6 @@
 //! The pictures on the tiles' chips: a rune line's rune and a granted skill's icon.
+use woke_ui::places::Placed as _;
 use super::Panel;
-use super::by_name::name_tip;
 use gpui::{AnyElement, Bounds, Context, Pixels, anchored, deferred, div, point, prelude::*, px};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -46,14 +46,14 @@ impl Panel {
         let mut given = div().flex().flex_wrap().gap_x(px(4.)).child("Given by");
         for (i, n) in names.iter().take(8).enumerate() {
             let last = i + 1 == names.len().min(8);
-            given = given.child(div().flex().child(div().id(("rune", i)).text_color(CURRENCY).child(n.clone()).tooltip(name_tip(&self.data, n.clone())))
+            given = given.child(div().flex().child(self.names_item(div().placed(("rune", i)), n.clone()).text_color(CURRENCY).child(n.clone()))
                 .child(if !last { "," } else if more == 0 { "." } else { "" }));
         }
         let given = given.when(more > 0, |d| d.child(format!("and {more} more.")));
         let b = at.get();
         // It starts right under the chip, so the mouse can go from one to the other.
         Some(deferred(anchored().position(point(b.origin.x, b.origin.y + b.size.height)).snap_to_window_with_margin(px(4.)).child(
-            div().id("runes-card").occlude().pt(px(2.)).on_hover(cx.listener(|this, on: &bool, _, cx| this.runes_hover(None, *on, cx)))
+            div().placed("runes-card").occlude().pt(px(2.)).on_hover(cx.listener(|this, on: &bool, _, cx| this.runes_hover(None, *on, cx)))
                 .child(tip_frame().max_w(px(360.)).flex().flex_col().child(full).child("Leaves out listings with this line from a rune or soul core.")
                     .child(given).child("Click or Alt + Click to search with it again.")))).with_priority(5).into_any_element())
     }
