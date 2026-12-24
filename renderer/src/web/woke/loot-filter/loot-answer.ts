@@ -6,8 +6,8 @@ import { CSTEP_NAMES } from './currency-settings'
 import type { CStep, CurrencySettings, ItemEdit, SectionMode } from './currency-settings'
 import { ALL_CATEGORIES, kindOf, sectionMode } from './loot-sections'
 import { faintOn, scaled, startCapped } from './loot-strictness'
-import { fixedOf, forcedHidden, offSteps, pileWorth, sizeCutNow, slotWeight, stacksFor, startShows, stepOfPile, stepStarts } from './loot-steps'
-import { lootPriceText } from './loot-game'
+import { fixedOf, forcedHidden, kindMin, normalMapFrom, normalMapOn, offSteps, pileWorth, sizeCutNow, slotWeight, stacksFor, startShows, stepOfPile, stepStarts } from './loot-steps'
+import { isPoe2Loot, lootPriceText } from './loot-game'
 import { withEdit } from './loot-item'
 import type { CurrencyItem } from './loot-item'
 import { NORMAL_MAP_CAT } from './map-classes'
@@ -101,6 +101,8 @@ export function useLootAnswer (store: LootFilterStore, cfg: Get<CurrencySettings
   })
   const names = (xs: number[]) => xs.map(n => CSTEP_NAMES[n]).join(xs.length === 2 ? ' and ' : ', ')
   const biased = computed(() => liveMult.value !== 1 || secPct.value !== 100)
+  // A normal map the Maps slider hides, not its own switch or price.
+  const underSlider = computed(() => normalMap.value && edit.value.step == null && cfg.value.mapNormal !== 'auto' && !!it.value && !normalMapOn(it.value.name, cfg.value))
   // Why it lands where it does, terse.
   const whyLine = computed(() => {
     const i = it.value
@@ -116,13 +118,23 @@ export function useLootAnswer (store: LootFilterStore, cfg: Get<CurrencySettings
     if (s !== 0) return `${w} → ${CSTEP_NAMES[s]}`
     const p = pileStep.value
     if (p !== 0) return `${w} → ${CSTEP_NAMES[p]}, which ${offWho.value} turns off`
-    return `${w}, under Small (${lootPriceText(starts.value[0])})${isFaint.value ? ': faint' : ''}`
+    if (underSlider.value) {
+      const from = normalMapFrom(cfg.value)
+      return `${isPoe2Loot() ? 'Waystones' : 'Normal maps'} ${from > 16 ? 'are all hidden' : `show from tier ${from}`}`
+    }
+    if (forcedHidden(i, eff.value)) return 'Hidden unless you turn it on'
+    // Clears Small's price, but not what its size, or a card or unique, needs.
+    const least = kindMin(i, eff.value)
+    const over = byPrice === 0 ? 0 : Math.max(slotFloor.value, least)
+    const need = over <= liveWorth.value ? `Small (${lootPriceText(starts.value[0])})` : over === least ? `the ${lootPriceText(least)} ${kindOf(i.cat) === 'uniques' ? 'a unique' : 'a card'} needs at this Strictness` : `Small for its size (${lootPriceText(over)})`
+    return `${w}, under ${need}${isFaint.value ? ': faint' : ''}`
   })
   // What decides it: the item's own say, its section's, or All loot.
   const decides = computed(() => {
     const i = it.value
     if (!i) return ''
     const e = edit.value
+    if (underSlider.value) return `the ${isPoe2Loot() ? 'Waystones' : 'Maps'} slider`
     if (layer.value === 'item') {
       const bits = [mode.value === 'always' && e.supply === 1 ? 'Always show' : '', e.price != null ? `your ${lootPriceText(e.price)} price` : '', e.mult != null ? `your ${itemPct.value}% bias` : '',
         e.step != null && e.step !== 0 ? `set to ${CSTEP_NAMES[e.step]}` : '', e.step === 0 ? 'Always hide' : '', e.min ? 'Collecting' : '', e.supply != null && e.supply > 1 ? `always from a stack of ${e.supply}` : '', e.look ? 'a custom look' : '']

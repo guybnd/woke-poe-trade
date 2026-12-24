@@ -1,0 +1,1 @@
+- **Loot filter:** Alt + F now says in plain words why an item shows or hides. Plain gear, flasks, jewels, maps and special uniques used to show a name from inside the filter, such as "Rule: Everything else › Plaingear".

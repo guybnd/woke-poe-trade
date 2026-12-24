@@ -15,7 +15,7 @@ Standing product rules Guy has decided. Change them only with his say. Process r
 
 ## Data
 
-- **Installed apps read `renderer/public/data` from master**, so a data file goes only when no released app in use asks for it, not when this app stops using it. `renderer/test/woke/released-app-data.test.ts` lists what the last release reads. The Russian, Korean and Chinese `items.ndjson` and `stats.ndjson` are there only for 1.330.47 and older. They can go three months after the first English-only release at the earliest (proposed, Guy to confirm); players who still haven't updated by then keep the data they have.
+- **Installed apps read `renderer/public/data` from master**, so a data file goes only when no released app in use asks for it, not when this app stops using it. `renderer/test/woke/released-app-data.test.ts` lists what the last release reads. The Russian, Korean and Chinese `items.ndjson` and `stats.ndjson` are there only for 1.330.47 and older. They stay for at least three months after the first English-only release; players who still haven't updated by then keep the data they have.
 - As little third-party dependency as possible. Game files come first, in both games (`scripts/game-data`). Third parties only fill gaps on release day and the days after.
 - Outside data that stays is credited: every new outside source gets an entry in `main/build/notices/sources.mjs` (which writes `THIRD_PARTY_NOTICES.txt`) and a row in Credits (`renderer/src/web/woke/settings/credits.ts`).
 - Never drop data on spawn-weight evidence alone. Zero spawn weight isn't "can't roll" (Delve, fossils, other routes): check live trade listings first.
@@ -92,6 +92,8 @@ Levels: 0 Soft, 1 Regular, 2 Semi-strict, 3 Strict, 4 Very strict, 5 Uber strict
 
 - Every class and section has a forced-show option (Off / Weighted / Always), switchable per item from Alt+F.
 - League items that drop once from an encounter the player chose default to Always (Chronicles, Viscera, Reliquary keys, Inscribed Ultimatums, Mercenary warrants, Expedition logbooks).
+- Breach Rings and every exotic base always show, at every Strictness and in every rarity, in both games: they only drop where the player went looking for them (2026-12-24, replaces "up to Very strict"). The exotic bases are the x1 and x2 lists in `base-ranks.json` (PoE 1) and `base-ranks2.json` (PoE 2).
+- PoE 2 gear bases take the reference filter's newest ranks (2026-12-24). Rings, belts and amulets keep our own.
 - The **Classic** palette is the default: classic in-game ladders per class. The top step keeps the iconic red text and red border on white.
 - Label text colour always shows item rarity, the same way in every section.
 - One minimap icon shape per class: Square maps, Circle currency, Cross gold, UpsideDownHouse fragments, Moon cards, Hexagon gear, Raindrop flasks and tinctures.

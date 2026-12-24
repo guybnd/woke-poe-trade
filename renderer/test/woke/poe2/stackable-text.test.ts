@@ -64,3 +64,36 @@ describe('Ctrl+Space card for an item poe.ninja does not list', () => {
     expect(card.sections.flatMap(s => s.text ?? [])).toContain('Can grow into a Currency item on the Genesis Tree')
   })
 })
+
+describe('Ctrl+Space card lines, as the game words them', () => {
+  const deps = {
+    tradeUrl: () => null,
+    price: () => null,
+    prices: 'loaded',
+    canPrice: () => true,
+    divine: 100,
+    implicits: (n: string) => (JSON.parse(fs.readFileSync(path.join(P2, 'base-drops.json'), 'utf8')).implicits as Record<string, string[]>)[n],
+    wiki: { unique: () => undefined, gem: () => undefined, stackable: (n: string) => text.stackable(n) }
+  } as unknown as Poe2Deps
+  const sections = (n: string) => poe2Card(index.byName.get(n)!, index, deps).sections
+  const texts = (n: string) => sections(n).flatMap(s => s.text ?? [])
+
+  it('says what a rune or idol is limited to, on the card and the tooltip', () => {
+    expect(texts('Bat Idol')).toContain('Limited to: 1')
+    expect(texts('Bat Idol')).not.toContain('1')
+    const tip = poe2StackableTip('Bat Idol', text.stackable('Bat Idol')!)
+    expect(tip.sections.flat().map(l => l.map(p => p.text).join(''))).toContain('Limited to: 1')
+    // One with no limit says nothing.
+    expect(texts('Snake Idol').some(t => t.startsWith('Limited to'))).toBe(false)
+  })
+  it('gives each gear group of an essence its own line', () => {
+    expect(texts('Bloodbound Essence')).toEqual([
+      'Removes a random modifier and augments a Rare Martial Weapon with a new guaranteed modifier',
+      expect.stringMatching(/^Martial Weapon: Critical Hits with this weapon/)
+    ])
+    expect(texts('Perfect Essence of Flames').filter(t => /^(One|Two) Handed/.test(t))).toHaveLength(2)
+  })
+  it("shows a base's implicit", () => {
+    expect(sections('Enriched Crimson Amulet').find(s => s.label === 'Implicit')?.text).toEqual(['Regenerate (1.5-3)% of maximum Life per second'])
+  })
+})

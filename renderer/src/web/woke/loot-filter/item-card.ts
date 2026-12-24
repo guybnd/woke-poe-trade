@@ -16,12 +16,18 @@ import { isPoe2Loot, lootPriceText } from './loot-game'
 import { currencyFullLook } from './loot-looks'
 import { POE2_LOOT } from './loot-numbers2'
 import { lootRows } from './loot-rows'
-import { matchItem } from './match'
+import { evalCondition, matchItem } from './match'
 import type { MatchResult } from './match'
 import { OWN_REST_TYPE, PLAIN_GEAR } from './own-base'
 import { ruleLabel } from './parse'
+import { chancingWhy, keptUniqueWhy, plainFlaskWhy, restWhy, ruleNote } from './rule-names'
+import { CHANCING_TYPE } from './chancing'
+import { gateConds } from './levelling'
 import type { FilterBlock } from './parse'
 import { SAFETY_RULE_TYPE } from './safety'
+import { PRESET_TYPE } from './preset-rules'
+import { BUILD_RULE_TYPE } from './build-rules'
+import { RULE_TYPE } from './rules'
 import { GEAR_STEP_CSS, LOOT_STEP_CSS } from './step-css'
 import { STEP_SHORT } from './score-steps'
 import type { LootFilterStore } from './store'
@@ -169,7 +175,31 @@ export function useItemCard (props: CardProps) {
     if (isLevellingRule(b.comment)) return `The levelling rules show it at ${CSTEP_NAMES[step.value]} below maps.`
     // The game knows a transfigured gem only by its base gem.
     if (onRow.value && props.facts.transfigured) return `The filter can't tell the versions of ${props.facts.filterBase ?? 'a transfigured gem'} apart, so the loudest one's step decides.`
-    return isRecipeRule(b.comment) ? placeLine(b.tier ?? '', b.comment, props.facts, cfg.value) : `Rule: ${placeOf(b)}.`
+    return isRecipeRule(b.comment) ? placeLine(b.tier ?? '', b.comment, props.facts, cfg.value) : ruleWhy(b)
+  }
+
+  // A rule that isn't the Loot or Gear settings' own answer: what it's for.
+  function ruleWhy (b: FilterBlock): string {
+    // Its look or limits aren't what the filter wrote.
+    if (older.value.length) return `An older change of yours is on this rule (${placeOf(b)}). See it in the editor, on History.`
+    const at = { ...props.facts, areaLevel: props.areaLevel }
+    const rest = b.type === OWN_REST_TYPE
+      ? restWhy(b, {
+          visible: visible.value,
+          loot: !cfg.value.on ? 'off' : gateConds(cfg.value).some(c => evalCondition(c, at) === false) ? 'later' : 'on',
+          gear: props.config.presets.weights.on,
+          newestFlasks: !!props.store.doc.value?.blocks.some(x => x.type === OWN_REST_TYPE && x.tier === 'newestflasks'),
+          inMaps: props.areaLevel >= (isPoe2Loot() ? 65 : 68)
+        })
+      : null
+    if (rest) return rest
+    const note = b.type === PRESET_TYPE || b.type === BUILD_RULE_TYPE || b.type === RULE_TYPE ? ruleNote(b.comment) : ''
+    if (note) return `${b.type === PRESET_TYPE ? 'Preset' : b.type === BUILD_RULE_TYPE ? 'Your build' : 'Your rule'}: ${note}.`
+    if (b.type === CURRENCY_TYPE && b.tier?.startsWith('u-')) return keptUniqueWhy(b.tier)
+    if (b.type === CHANCING_TYPE) return chancingWhy(b.comment, props.config.presets.chancing.extra.includes(props.facts.baseType ?? ''))
+    if (b.type === WEIGHT_TYPE && /: (?:always hide|never): these bases$/.test(b.comment)) return `${name.value}: Always hide.`
+    if (b.type === WEIGHT_TYPE) return plainFlaskWhy(b.comment) ?? `${byScore.value || visible.value ? 'A rule of Gear\'s' : 'Gear has no score for it, so its rule for the rest'} ${!visible.value ? 'hides it' : step.value ? `shows it at ${STEP_SHORT[step.value]}` : 'shows it faint'}.`
+    return `Rule: ${placeOf(b)}.`
   }
 
   const why = computed(() => {
@@ -195,7 +225,7 @@ export function useItemCard (props: CardProps) {
       return note === QUESTLIKE_NOTE ? `Always shows: ${note}.` : `The levelling rules ${visible.value ? 'show' : 'hide'} it: ${note}.`
     }
     if (isOwn.value) return visible.value ? 'Your own rule for this item.' : 'Your own rule hides it.'
-    return `Rule: ${placeOf(b)}.`
+    return ruleWhy(b)
   })
 
   // What it's worth: the price the filter uses. Gear has none: it's scored.

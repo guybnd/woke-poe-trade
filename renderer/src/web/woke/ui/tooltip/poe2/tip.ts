@@ -21,6 +21,7 @@ import { uniquesOnBase } from '../../../shared/uniques-on-base'
 import { poe2GemTip } from './gem-tip'
 import { poe2SlotLine, poe2SlotLines } from '../gear-groups'
 import { variesParts } from './varies'
+import { limitText } from './limit'
 // The gem tooltip lives in gem-tip.ts, light enough for Ctrl+Space's cards.
 export { poe2GemTip }
 
@@ -83,6 +84,7 @@ export function poe2StackableTip (name: string, s: Poe2Stackable): TipModel {
       augment?.bonded?.length ? [line('Bonded:', 'label'), ...augment.bonded.map(t => poe2SlotLine(t, 'mod'))] : [],
       // An essence's groups run into one paragraph: one line per group.
       s.text ? orVaries(s.text, 'text', poe2SlotLines(s.text, 'text')) : [],
+      augment?.limit ? [line(limitText(augment.limit), 'label')] : [],
       s.help ? [line(s.help, 'help')] : []
     ])
   }

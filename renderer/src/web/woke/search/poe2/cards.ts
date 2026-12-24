@@ -19,6 +19,8 @@ import type { LadderRow } from '../../ui/tooltip/tooltip'
 import { poe2LookupUrl } from '@/web/woke/item-lookup/poe2/links'
 import { UNCUT, cheapestUncut, uncutKindFor, uncutName } from './uncut'
 import { poe2GemRange, poe2GemTip } from '../../ui/tooltip/poe2/gem-tip'
+import { limitText } from '../../ui/tooltip/poe2/limit'
+import { poe2SlotLines } from '../../ui/tooltip/gear-groups'
 import { withVaries } from '../../ui/tooltip/poe2/varies'
 import { ATTRIBUTE_NAMES, attributeAt } from '../../ui/tooltip/poe2/gem-attributes'
 
@@ -430,6 +432,8 @@ export interface Poe2Deps {
   // The item level a gear base starts dropping at (data/poe2/base-drops.json),
   // once that's loaded.
   dropLevel?: (base: string) => number | undefined
+  // A gear base's implicit lines, from the same file.
+  implicits?: (base: string) => readonly string[] | undefined
   // A gem's numbers by level
   // (data/poe2/gem-levels.json), once that's loaded.
   gemLevels?: (gem: string) => Poe2GemLevels | undefined
@@ -507,6 +511,8 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   sections.push({ rows: facts })
   // Its base, as an item row with the base's tooltip.
   if (entry.bases.length) sections.push({ label: entry.bases.length > 1 ? 'Bases' : 'Base', rows: entry.bases.map(b => ({ label: b, item: { name: b } })) })
+  const implicits = entry.kind === 'base' ? deps.implicits?.(entry.name) : undefined
+  if (implicits?.length) sections.push({ label: 'Implicit', text: [...implicits] })
   if (unique) sections.push(...uniqueSections(unique))
   // A gem: its own tooltip from its lowest level (the wheel moves it), as the game draws it (tags, cost,
   // description, lines, quality, the uncut gem), then its numbers by level.
@@ -524,8 +530,9 @@ export function poe2Card (entry: Poe2Entry, index: Poe2Index, deps: Poe2Deps): L
   const gameSlots = !!stack?.augment?.stats.length
   if (gameSlots) sections.push({ text: stack.augment!.stats })
   if (stack?.augment?.bonded?.length) sections.push({ label: 'Bonded', text: stack.augment.bonded })
-  if (stack?.augment?.limit) sections.push({ text: [stack.augment.limit] })
-  if (stack?.text) sections.push({ text: [withVaries(stack.text)] })
+  if (stack?.augment?.limit) sections.push({ text: [limitText(stack.augment.limit)] })
+  // An essence's gear groups, a line each, as its tooltip has them.
+  if (stack?.text) sections.push({ text: poe2SlotLines(withVaries(stack.text), 'text').map(l => l.map(p => p.text).join('')) })
   // No description, only how it's used (a signet, a key): that, unless it's
   // a rune's "Place into an empty Augment Socket" (its slots say more).
   else if (stack?.help && stack.class !== 'SoulCore') sections.push({ text: [stack.help] })

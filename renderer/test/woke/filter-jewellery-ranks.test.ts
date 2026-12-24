@@ -26,6 +26,8 @@ describe('jewellery base ranks', () => {
     // Guy's Base ranks page, 2026-12-17: the five top belts are exotic x1.
     for (const b of ['Loaded Belt', 'Stalking Belt', 'Forking Belt', 'Invoking Belt', 'Sinew Belt']) expect(table2.x1, b).toContain(b)
     expect((table2.x2 as string[]).filter((b: string) => / Belt$/.test(b))).toEqual([])
+    // Guy 2026-12-24: the Breach Ring is exotic, so it always shows.
+    expect(table2.x2).toContain('Breach Ring')
     // None is a gear rank, and the filter's three ranks get the same split.
     expect([...table2.r1, ...table2.r2, ...table2.r3, ...table2.r4].filter(jewel)).toEqual([])
     const r = ranks2(table2, fresh2.bases)
