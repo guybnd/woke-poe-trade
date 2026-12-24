@@ -1576,6 +1576,9 @@ fn open_settings(host: &Host, game: Game) -> Settings {
     // Windows start shut: which are open is this run's own.
     let open: Vec<i64> = s.widgets().iter().filter(|w| w["wmWants"] == "show").filter_map(|w| w["wmId"].as_i64()).collect();
     for id in open { s.set_open(id, false) }
+    // The bar counts as a window in there. Saved as shut, today's app would show none.
+    let bar = s.menu()["wmId"].as_i64();
+    if let Some(id) = bar { s.set_open(id, true) }
     s
 }
 
