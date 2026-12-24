@@ -1231,7 +1231,7 @@
    "run": "tools",
    "steps": "Open the address Settings shows in a browser.",
    "proof": "The page loads with the same settings; a change there shows in the app.",
-   "needs": "not built",
+   "needs": "",
    "leaves": "",
    "group": "b"
   },
@@ -2333,6 +2333,50 @@
    "group": "b"
   },
   {
+   "id": "small-price-check-bits/kept-currency",
+   "row": "Small price check bits",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "check",
+   "steps": "Pick another currency on a check, close it, check the same item again; then after a restart.",
+   "proof": "Picture: the picked currency is still there both times.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
+   "id": "essence-scan/settings-words",
+   "row": "Essence scan",
+   "who": "script",
+   "games": [
+    1
+   ],
+   "run": "settings",
+   "steps": "Settings › Essence scan.",
+   "proof": "It says 40 MB.",
+   "needs": "",
+   "leaves": "",
+   "group": "d"
+  },
+  {
+   "id": "app-in-a-browser-tab/log-keys",
+   "row": "App in a browser tab",
+   "who": "script",
+   "games": [
+    1,
+    2
+   ],
+   "run": "tools",
+   "steps": "Log keys on, a tab open on this PC and one by the device link; type in Notepad; then start the app again.",
+   "proof": "Neither tab nor `native-log.txt` has the keys, the app's own Settings › Debug does; after the start Log keys is off.",
+   "needs": "",
+   "leaves": "",
+   "group": "b"
+  },
+  {
    "id": "keys-in-price-boxes",
    "row": "Keys in price boxes",
    "who": "script",
@@ -2440,8 +2484,7 @@
    "row": "Your prices as a check",
    "who": "script",
    "games": [
-    1,
-    2
+    1
    ],
    "run": "check",
    "steps": "A kept day of prices far from poe.ninja's made-up one; check the item.",
