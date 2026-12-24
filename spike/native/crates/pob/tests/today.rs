@@ -1,9 +1,11 @@
 //! Against what today's app answers (goldens/pob).
 use serde_json::{Value, json};
+#[cfg(not(windows))]
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+#[cfg(not(windows))]
 use std::time::{Duration, SystemTime};
 use woke_net::http::{Headers, Request, Response, Transport};
 use woke_pob::{Pob, launch::Desk};
@@ -102,6 +104,7 @@ fn builds_and_items_read_as_today() {
     assert!(n > 200, "{n}");
 }
 
+#[cfg(not(windows))]
 fn files(home: &Path, dir: &Path, out: &mut BTreeMap<String, Value>) {
     for e in std::fs::read_dir(dir).unwrap().flatten() {
         let p = e.path();
@@ -188,4 +191,96 @@ fn no_thread_stays() {
     drop(pob);
     assert_eq!(ours(), 1);
     std::fs::remove_dir_all(&home).unwrap();
+}
+
+/// The same work as goldens/pob/pob.time.ts, in ms.
+#[test]
+#[ignore]
+fn how_fast() {
+    use std::io::Write;
+    for (game, files) in [("poe1", &["pob/Loadouts.xml", "pob/Showcase.xml"][..]), ("poe2", &["pob-poe2/Flameblast Gemling.xml", "pob-poe2/Forge Hammer Titan.xml", "pob-poe2/Gemling import.xml", "pob-poe2/Hollow Form Monk.xml"])] {
+        let mut texts: Vec<String> = files.iter().map(|f| std::fs::read_to_string(at("../../testing/fixtures").join(f)).unwrap()).collect();
+        texts.sort_by_key(|t| std::cmp::Reverse(t.len()));
+        let mut z = flate2::write::ZlibEncoder::new(vec![], flate2::Compression::default());
+        z.write_all(texts[0].as_bytes()).unwrap();
+        let code = base64(&z.finish().unwrap());
+        let mut times: Vec<(&str, Vec<f64>)> = vec![];
+        let home = temp(&format!("time-{game}"));
+        let (pob, _) = pob(&home, game == "poe2", json!({}));
+        for round in 0..15 {
+            let dir = home.join(round.to_string());
+            std::fs::create_dir(&dir).unwrap();
+            for i in 0..120 { std::fs::write(dir.join(format!("{i}.xml")), &texts[i % texts.len()]).unwrap() }
+            for (name, op, args) in [
+                ("first list of 120", "pob-list", json!({ "dir": dir })), ("list again", "pob-list", json!({ "dir": dir })), ("read a build", "pob-read", json!({ "dir": dir, "relPath": "0.xml" })),
+                ("import a code", "pob-import", json!({ "dir": dir, "input": code, "name": "new" })), ("rename", "pob-rename", json!({ "dir": dir, "relPath": "1.xml", "name": "other" })),
+            ] {
+                let from = std::time::Instant::now();
+                pob.answer(op, &args).unwrap().unwrap();
+                let ms = from.elapsed().as_secs_f64() * 1e3;
+                match times.iter_mut().find(|t| t.0 == name) { Some(t) => t.1.push(ms), None => times.push((name, vec![ms])) }
+            }
+        }
+        std::fs::remove_dir_all(&home).unwrap();
+        for (name, all) in &mut times {
+            let first = all.remove(0);
+            all.sort_by(f64::total_cmp);
+            println!("TIME {game} native {name}: first {first:.2}, usual {:.2}", all[7]);
+        }
+    }
+}
+fn base64(b: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    b.chunks(3).map(|c| {
+        let n = c.iter().fold(0u32, |n, b| n << 8 | *b as u32) << (8 * (3 - c.len()));
+        (0..4).map(|i| if i <= c.len() { A[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' }).collect::<String>()
+    }).collect()
+}
+
+/// The file ops where letter case doesn't matter, on Windows too.
+#[test]
+fn files_move_on_any_system() {
+    const XML: &str = "<PathOfBuilding><Build level=\"1\"/></PathOfBuilding>";
+    let home = temp("any");
+    std::fs::write(home.join("One.xml"), XML).unwrap();
+    let (pob, _) = pob(&home, false, json!({}));
+    let run = |op: &str, args: Value| {
+        let mut args = args;
+        args["dir"] = json!(home);
+        pob.answer(op, &args).unwrap()
+    };
+    let there = || {
+        let mut names: Vec<String> = run("pob-list", json!({})).unwrap()["builds"].as_array().unwrap().iter().map(|b| b["relPath"].as_str().unwrap().into()).collect();
+        names.sort();
+        names
+    };
+    assert_eq!(run("pob-rename", json!({ "relPath": "One.xml", "name": "one" })), Ok(json!({ "relPath": "one.xml" })));
+    assert_eq!(there(), ["one.xml"]);
+    assert_eq!(run("pob-duplicate", json!({ "relPath": "one.xml" })), Ok(json!({ "relPath": "one (copy).xml" })));
+    assert_eq!(run("pob-move", json!({ "relPath": "one.xml", "folder": "A/B" })), Ok(json!({ "relPath": "A/B/one.xml" })));
+    assert_eq!(run("pob-move-folder", json!({ "from": "A", "to": "a" })), Ok(json!({ "to": "a" })));
+    assert_eq!(there(), ["a/B/one.xml", "one (copy).xml"]);
+    assert_eq!(run("pob-delete", json!({ "relPath": "a/B/one.xml" })), Ok(json!({ "xml": XML })));
+    assert_eq!(run("pob-restore", json!({ "relPath": "a/B/one.xml", "xml": XML })), Ok(Value::Null));
+    assert!(run("pob-read", json!({ "relPath": "a/none.xml" })).unwrap_err().starts_with("ENOENT"));
+    assert!(run("pob-read", json!({ "relPath": "../x.xml" })).is_err());
+    assert_eq!(there(), ["a/B/one.xml", "one (copy).xml"]);
+    std::fs::remove_dir_all(&home).unwrap();
+}
+
+/// Finds this PC's own Path of Building and reads its builds.
+#[cfg(windows)]
+#[test]
+#[ignore]
+fn on_this_pc() {
+    for poe2 in [false, true] {
+        let pob = Pob::new(poe2, Arc::new(woke_pob::launch::Windows), None);
+        for what in ["first", "again"] {
+            let from = std::time::Instant::now();
+            match pob.answer("pob-list", &json!({})).unwrap() {
+                Ok(l) => println!("TIME poe{} {what}: {} builds in {} in {:.2} ms", poe2 as u8 + 1, l["builds"].as_array().unwrap().len(), l["dir"], from.elapsed().as_secs_f64() * 1e3),
+                Err(e) => println!("poe{} {what}: {e}", poe2 as u8 + 1),
+            }
+        }
+    }
 }

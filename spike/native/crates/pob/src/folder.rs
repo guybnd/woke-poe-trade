@@ -1,6 +1,6 @@
 //! The builds folder: listing it, and every change to its files. Ported from
 //! main/src/woke/pob-builds.ts. Nothing outside it is touched.
-use crate::disk::{self, millis, resolve, said};
+use crate::disk::{self, millis, resolve, said, said_to};
 use crate::parse::{self, Summary};
 use crate::text::json_num;
 use serde::Serialize;
@@ -100,8 +100,8 @@ pub fn rel(root: &Path, full: &Path) -> String {
 /// A name Windows takes: no trailing dots or spaces, none of its devices.
 pub fn clean(name: &str) -> String {
     let spaced: String = name.chars().map(|c| if matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' | '\0'..='\x1f' | '\u{feff}') { ' ' } else { c }).collect();
-    let mut left = 80;
-    let s: String = spaced.split_whitespace().collect::<Vec<_>>().join(" ").chars().take_while(|c| { let n = c.len_utf16(); let fits = left >= n; left = if fits { left - n } else { 0 }; fits }).collect();
+    // Cut to 80 UTF-16 units; half a letter at the cut turns into U+FFFD, as today.
+    let s = String::from_utf16_lossy(&spaced.split_whitespace().collect::<Vec<_>>().join(" ").encode_utf16().take(80).collect::<Vec<_>>());
     let s = s.trim_end_matches(['.', ' ']);
     let word = s.split('.').next().unwrap_or("").to_ascii_lowercase();
     let device = matches!(word.as_str(), "con" | "prn" | "aux" | "nul") || word.len() == 4 && (word.starts_with("com") || word.starts_with("lpt")) && word.as_bytes()[3].is_ascii_digit();
@@ -117,7 +117,7 @@ fn free(folder: &Path, base: &str) -> PathBuf {
 }
 fn taken(p: &Path) -> bool { p.symlink_metadata().is_ok() }
 fn stem(p: &Path) -> String { p.file_stem().unwrap_or_default().to_string_lossy().into_owned() }
-fn rename(from: &Path, to: &Path) -> Res<()> { std::fs::rename(from, to).map_err(|e| said(&e, "rename", from)) }
+fn rename(from: &Path, to: &Path) -> Res<()> { std::fs::rename(from, to).map_err(|e| said_to(&e, "rename", from, to)) }
 fn make(dir: &Path) -> Res<()> { std::fs::create_dir_all(dir).map_err(|e| said(&e, "mkdir", dir)) }
 
 /// A folder as typed ("3.30/Leveling"), and how deep it is.
@@ -148,7 +148,7 @@ pub fn moved(root: &Path, from: &Path, to: Option<&str>) -> Res<String> {
 }
 pub fn copied(root: &Path, from: &Path) -> Res<String> {
     let to = free(from.parent().unwrap_or(root), &format!("{} (copy)", stem(from)));
-    std::fs::copy(from, &to).map_err(|e| said(&e, "copyfile", from))?;
+    std::fs::copy(from, &to).map_err(|e| said_to(&e, "copyfile", from, &to))?;
     Ok(rel(root, &to))
 }
 pub fn imported(root: &Path, xml: &str, name: Option<&str>) -> Res<String> {

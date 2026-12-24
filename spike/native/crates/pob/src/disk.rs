@@ -15,6 +15,8 @@ pub fn said(e: &std::io::Error, doing: &str, path: &Path) -> String {
     format!("{what}, {doing} '{}'", path.display())
 }
 
+pub fn said_to(e: &std::io::Error, doing: &str, from: &Path, to: &Path) -> String { format!("{} -> '{}'", said(e, doing, from), to.display()) }
+
 /// A path without its "." and "..", as written: links aren't followed.
 pub fn resolve(base: &Path, more: &str) -> PathBuf {
     let whole = base.join(more);

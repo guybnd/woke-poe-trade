@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 flate2 = "1"
-regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] }
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl", "unicode-case"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 woke-net = { path = "../net" }

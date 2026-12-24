@@ -13,8 +13,9 @@ import { shellCalls } from '../../../../testing/fake-host/stubs/electron'
 
 const here = __dirname
 const fixtures = path.resolve(here, '../../../../testing/fixtures')
+// JSON.stringify escapes only half letters: a name cut in the middle of one.
 const save = (name: string, v: unknown) => {
-  fs.writeFileSync(path.join(here, name), brotliCompressSync(JSON.stringify(v), { params: { [constants.BROTLI_PARAM_LGWIN]: 24, [constants.BROTLI_PARAM_QUALITY]: 9 } }))
+  fs.writeFileSync(path.join(here, name), brotliCompressSync(JSON.stringify(v).replace(/\\ud[89a-f][0-9a-f]{2}/g, '\\ufffd'), { params: { [constants.BROTLI_PARAM_LGWIN]: 24, [constants.BROTLI_PARAM_QUALITY]: 9 } }))
 }
 const FILES = ['pob/Loadouts.xml', 'pob/Showcase.xml', 'pob-poe2/Flameblast Gemling.xml', 'pob-poe2/Forge Hammer Titan.xml', 'pob-poe2/Gemling import.xml', 'pob-poe2/Hollow Form Monk.xml']
 
@@ -97,7 +98,7 @@ function script (game: Game): { steps: Step[], web: Record<string, { status: num
     ...['One.xml', 'A/../One.xml', '../Builds/One.xml', '../x.xml', '..', '', '/etc/passwd', 'One.txt', 'Missing.xml', '.xml', '../Builds-2/One.xml'].map(relPath => op('pob-read', { relPath })),
     op('pob-read', {}),
     op('pob-show', { relPath: 'One.xml' }),
-    ...['', '  ', 'One', 'one', 'Three.xml', 'a:b/c*?"<>|', 'CON', 'com1.x', 'com10', 'nul .x', 'dots. . .', 'x'.repeat(90), `${'x'.repeat(79)}🎲`, '..', 'tab\there'].flatMap(name => [op('pob-rename', { relPath: 'One.xml', name }), op('pob-rename', { relPath: 'Three.xml', name: 'One' })]),
+    ...['', '  ', 'One', 'one', 'Three.xml', 'a:b/c*?"<>|', 'CON', 'com1.x', 'com10', 'nul .x', 'dots. . .', 'x'.repeat(90), `${'x'.repeat(79)}🎲`, '..', 'tab\there'].flatMap(name => [{ write: `${B}/One.xml`, text: own }, op('pob-rename', { relPath: 'One.xml', name })]),
     { write: `${B}/One.xml`, text: own },
     op('pob-rename', { relPath: 'One.xml', name: 'two' }),
     op('pob-rename', { relPath: 'One.xml' }),

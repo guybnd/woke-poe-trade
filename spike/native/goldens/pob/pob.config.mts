@@ -30,7 +30,7 @@ export default {
   plugins: [...base.plugins!, ...(capture ? [recorder] : [])],
   test: {
     ...base.test,
-    ...(capture ? { include: ['test/woke/**/*.test.ts'] } : { dir: here, include: ['**/*.golden.ts'] }),
+    ...(capture ? { include: ['test/woke/**/*.test.ts'] } : { dir: here, include: [process.env.WOKE_TIME ? '**/*.time.ts' : '**/*.golden.ts'] }),
     testTimeout: 600_000,
     hookTimeout: 600_000
   }

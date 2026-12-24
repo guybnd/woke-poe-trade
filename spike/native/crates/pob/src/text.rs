@@ -33,24 +33,24 @@ pub fn blocks<'a>(s: &'a str, tag: &'a str, short: bool) -> impl Iterator<Item =
     let close = format!("</{}>", &tag[1..]);
     let mut at = 0;
     std::iter::from_fn(move || loop {
-        let (start, from) = find(s, tag, at)?;
+        let (_, from) = find(s, tag, at)?;
         let end = from + s[from..].find('>')?;
         let attrs = &s[from..end];
         if let Some(attrs) = attrs.strip_suffix('/').filter(|_| short) {
             at = end + 1;
-            return Some(Block { attrs, body: "", start, end: at });
+            return Some(Block { attrs, body: "" });
         }
         match s[end + 1..].find(&close) {
             Some(n) => {
                 at = end + 1 + n + close.len();
-                return Some(Block { attrs, body: &s[end + 1..end + 1 + n], start, end: at });
+                return Some(Block { attrs, body: &s[end + 1..end + 1 + n] });
             }
             None => at = from,
         }
     })
 }
 #[derive(Clone, Copy)]
-pub struct Block<'a> { pub attrs: &'a str, pub body: &'a str, pub start: usize, pub end: usize }
+pub struct Block<'a> { pub attrs: &'a str, pub body: &'a str }
 
 /// The attributes of a tag; one said twice is the last.
 pub struct Attrs(Vec<(String, String)>);
