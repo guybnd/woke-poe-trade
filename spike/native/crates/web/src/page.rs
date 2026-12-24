@@ -10,6 +10,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
+use woke_base::wakes;
 use webview2_com::{CapturePreviewCompletedHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler, WebMessageReceivedEventHandler, WebResourceRequestedEventHandler};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_DIFF, RGN_OR, SetWindowRgn};
@@ -86,6 +87,7 @@ pub unsafe fn serve(view: &ICoreWebView2, desk: Desk, script: &str, done: impl F
             let req = args.Request()?;
             let uri = text(|p| req.Uri(p))?;
             let Some(path) = uri.strip_prefix(SITE) else { return Ok(()) };
+            if wakes::on() { wakes::count(&format!("the page asks for {}", path.split('?').next().unwrap_or("").replace([',', ' '], "_"))) }
             let given = req.Headers()?;
             let headers = HEADERS.iter().filter_map(|name| {
                 let name_ = HSTRING::from(*name);
@@ -109,7 +111,9 @@ pub unsafe fn serve(view: &ICoreWebView2, desk: Desk, script: &str, done: impl F
             let Some(args) = args else { return Ok(()) };
             // Another page could sit in a frame: only our own is heard.
             if !text(|p| args.Source(p))?.starts_with(&format!("{SITE}/")) { return Ok(()) }
-            tell(Event::Said(text(|p| args.TryGetWebMessageAsString(p))?));
+            let words = text(|p| args.TryGetWebMessageAsString(p))?;
+            count("from the page", &words);
+            tell(Event::Said(words));
             Ok(())
         }));
         by("add_WebMessageReceived", view.add_WebMessageReceived(&said, &mut token))?;
@@ -137,7 +141,17 @@ pub fn hand_over() {
 pub fn stage() -> Option<(ICoreWebView2Environment, HWND)> { Some((with_env(|e| Ok(e.clone())).ok()?, window_of()?)) }
 /// For another thread's words to it.
 pub fn mouth() -> Option<super::Mouth> { super::window::mouth_of() }
+/// For `WOKE_WAKES`: what kind of message it was, never what it says.
+fn count(way: &str, words: &str) {
+    if !wakes::on() { return }
+    let word = |s: &str| s.chars().take_while(|c| c.is_ascii_alphanumeric() || "-_:>".contains(*c)).take(60).collect::<String>();
+    // Only a message's own name: a player's could stand further in.
+    let name = words.strip_prefix("{\"name\":\"").map_or("something else".into(), word);
+    let op = words.split_once("\"op\":\"").filter(|_| name.ends_with("woke-request")).map(|o| format!(" {}", word(o.1))).unwrap_or_default();
+    wakes::count(&format!("{way}: {name}{op}"));
+}
 pub fn say(words: &str) {
+    count("to the page", words);
     if let Some(v) = view_of() { unsafe { let _ = v.PostWebMessageAsString(&HSTRING::from(words)); } }
 }
 #[derive(Clone, Default)]
