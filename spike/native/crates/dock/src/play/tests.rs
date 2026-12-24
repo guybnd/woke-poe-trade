@@ -137,7 +137,8 @@ fn news_until_seen() {
         c.look_again();
         assert_eq!(ids(&c), ["whats-new"]);
         enter(&mut c, "MapWorldsStrand", 83, "Strand");
-        assert!(!ids(&c).contains(&"whats-new"), "{:?}", ids(&c));
+        // Strand has a viscera boss, so in PoE 1 the Wickerman icon is there.
+        assert_eq!(ids(&c), if g == Game::Poe1 { vec!["wickerman"] } else { vec![] });
         c.act("whats-new", "seen", "wk-hotkeys");
         assert!(!ids(&c).contains(&"whats-new") && c.world.settings.borrow().value["woke"]["hints"]["done"] == json!(["wk-hotkeys"]));
     }
@@ -278,19 +279,22 @@ fn dismissed_for_this_map_lasts_through_a_trip_home() {
     assert_eq!(c.here(), "This map");
     let map = c.world.zone.clone();
     c.dismiss("toolkit", For::Here);
-    assert!(!ids(&c).contains(&"toolkit"), "{:?}", ids(&c));
+    // Strand has a viscera boss, so the Wickerman icon stays (wickerman/WickermanDock.vue:3).
+    assert_eq!(ids(&c), ["wickerman"]);
     assert_eq!(c.toast.as_ref().unwrap().text, "Toolkit dismissed for this map");
     assert_eq!(c.away(), [("toolkit", "this map".to_string())]);
     at(&mut c, 1000.);
     enter(&mut c, "HideoutLuxurious", 60, "Luxurious Hideout");
-    assert!(!ids(&c).contains(&"toolkit"), "{:?}", ids(&c));
+    assert!(ids(&c).is_empty());
     // Back through the portal: the same instance.
     let line = [format!("x] Generating level 83 area \"MapWorldsStrand\" with seed {}", map.seed), "2026 [INFO Client 1] : You have entered Strand.".to_string()];
     c.log(&line, true);
-    assert!(!ids(&c).contains(&"toolkit"), "{:?}", ids(&c));
+    assert_eq!(ids(&c), ["wickerman"]);
     at(&mut c, 2000.);
     enter(&mut c, "MapWorldsStrand", 83, "Strand");
-    assert!(ids(&c).contains(&"toolkit"), "{:?}", ids(&c));
+    let mut both = ids(&c);
+    both.sort_unstable();
+    assert_eq!(both, ["toolkit", "wickerman"]);
 }
 #[test]
 fn dismissed_for_a_time_and_for_good() {
