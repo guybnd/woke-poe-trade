@@ -89,7 +89,7 @@ impl Expedition {
         rows.iter().flat_map(|r| &r.0.keys).map(|k| (off(&k.rect), k)).filter(|k| k.0 < 0.75).min_by(|a, b| a.0.total_cmp(&b.0)).map(|k| k.1.carry_id.clone())
     }
 
-    pub fn draw(&self, s: &Sources, rates: &Rates, all: Size<Pixels>, places: &Places, cx: &mut Context<Over>) -> Vec<AnyElement> {
+    pub fn draw(&self, s: &Sources, rates: &Rates, all: Size<Pixels>, places: &Places, tips: Tips) -> Vec<AnyElement> {
         let poe2 = s.settings.borrow().poe2();
         match &self.seen {
             _ if !self.running => vec![],
@@ -100,29 +100,27 @@ impl Expedition {
                 let is_best = |p: &Option<f64>| best.zip(*p).is_some_and(|(b, p)| p >= b * SAME);
                 rows.iter().enumerate().flat_map(|(i, (row, text, pays))| {
                     let chip = pays.as_ref().filter(|_| *priced).map(|(reward, p)| {
-                        let (lit, name) = (is_best(p), reward.name.clone());
+                        let lit = is_best(p);
                         beside(column, text.y + text.height / 2.).pl(px(8.)).child(
-                            div().id(("over-price", i)).relative().flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).h(high(LG) + px(if lit { 8. } else { 6. })).rounded(px(2.)).bg(ca(0x0c0a08, 0.92)).text_color(FG)
+                            tips.item(div().relative().flex().flex_none().items_center().gap(px(4.)).px(px(8.)).py(px(2.)).h(high(LG) + px(if lit { 8. } else { 6. })).rounded(px(2.)).bg(ca(0x0c0a08, 0.92)).text_color(FG)
                                 .map(|d| if lit { d.border_2().border_color(UP).text_color(UP).children(glow(UP, 0.55, 8., 1., 2., 2.)) } else { d.border_1().border_color(LINE_STRONG) })
                                 .children(lit.then(|| icon('\u{f062}', LG)))
                                 .child(price(rates, *p, LG, poe2).semibold())
-                                // Only over the open overlay: the game keeps its mouse.
-                                .on_hover(cx.listener(move |_, on: &bool, _, cx| cx.emit(OverEvent::Tip(on.then(|| name.clone())))))
-                                .child(places.note_with(if lit { 9. } else { 1. }, if lit { 9. } else { 1. }))).into_any_element()
+                                .child(places.note_with(if lit { 9. } else { 1. }, if lit { 9. } else { 1. })), ("over-price", i), &reward.name)).into_any_element()
                     });
                     let around = (*priced && pays.as_ref().is_some_and(|p| is_best(&p.1))).then(|| at(text).border_2().border_color(UP).rounded(px(2.)).children(glow(UP, 0.45, 8., 1., 2., 2.)).child(places.note_with(9., 9.)).into_any_element());
-                    row.keys.iter().map(|k| mark(k, places)).chain(around).chain(chip).collect::<Vec<_>>()
+                    row.keys.iter().enumerate().map(move |(n, k)| mark(k, places, tips, ("over-rune", i * 100 + n))).chain(around).chain(chip).collect::<Vec<_>>()
                 }).collect()
             }
             Some(Seen::Rumours { right, lines, best }) => lines.iter().enumerate().map(|(i, (at, r))| {
                 div().absolute().right(relative(*right as f32)).top(relative((at.y + at.height / 2.) as f32)).h_0().flex().items_center().child(match r {
-                    Some(r) => rated(false).child(div().flex_none().text_color(MAP).child(r.map.as_str())).child(mods(r)).child(tier(&r.rating, *best == Some(i), false)),
+                    Some(r) => rated(false).child(div().flex_none().text_color(MAP).child(r.map.as_str())).child(tips.words(mods(r), ("over-mods", i), r.mods.clone())).child(tier(&r.rating, *best == Some(i), false, tips, i)),
                     None => rated(false).child(div().text_color(FAINT).child("Can't read this one")),
                 }.child(places.note())).into_any_element()
             }).collect(),
             Some(Seen::Map { title, rect, mods: under, rumour }) => {
                 let said = match rumour {
-                    Some(r) => rated(true).child(div().flex_none().text_color(MAP).child(r.name.as_str())).child(mods(r)).child(tier(&r.rating, false, true)),
+                    Some(r) => rated(true).child(div().flex_none().text_color(MAP).child(r.name.as_str())).child(tips.words(mods(r), "over-mods", r.mods.clone())).child(tier(&r.rating, false, true, tips, 0)),
                     None => rated(true).child(div().flex_none().text_color(MAP).child(title.clone())).child(div().text_color(FAINT).child("not rated")),
                 }.child(places.note());
                 let right = |p: &Place| p.x + p.width;
@@ -142,9 +140,9 @@ fn at(r: &Place) -> Div { div().absolute().left(relative(r.x as f32)).top(relati
 /// Starts at a point, centred on its height.
 fn beside(x: f64, y: f64) -> Div { div().absolute().left(relative(x as f32)).top(relative(y as f32)).h_0().flex().items_center() }
 
-fn mark(k: &rune::Key, places: &Places) -> AnyElement {
+fn mark(k: &rune::Key, places: &Places, tips: Tips, id: (&'static str, usize)) -> AnyElement {
     let round = |size: f32, off: f32| div().absolute().top(px(off)).right(px(off)).size(px(size)).rounded_full().flex().items_center().justify_center();
-    at(&k.rect).rounded(px(2.)).map(|d| match k.mark {
+    tips.words(at(&k.rect).rounded(px(2.)), id, k.says()).map(|d| match k.mark {
         // Dimmed, with a slash from corner to corner.
         Mark::Carried => d.child(div().absolute().inset_0().overflow_hidden().rounded(px(2.)).bg(ca(0x050404, 0.62)).child(slash(BAD_FG)))
             .child(ring(1., 1., BAD_LINE, 2.)),
@@ -163,13 +161,11 @@ fn rated(big: bool) -> Div {
         .map(|d| if big { d.body(XL).line_height(XL * LINE_HEIGHT).gap(px(10.)).pt(px(6.)).pr(px(6.)).pb(px(6.)).pl(px(12.)).max_w(px(640.)) } else { d.body(LG).line_height(LG * LINE_HEIGHT).gap(px(6.)).pt(px(2.)).pr(px(3.)).pb(px(2.)).pl(px(7.)).max_w(px(416.)) })
 }
 fn mods(r: &Rumour) -> Div { div().min_w_0().truncate().text_color(DIM).child(r.mods.clone()) }
-/// #0a0806 on the page, and never see-through there: a hair off, so the panels' opacity passes it by.
-const TIER: Rgba = c(0x0a0807);
-fn tier(rating: &str, best: bool, big: bool) -> Div {
+fn tier(rating: &str, best: bool, big: bool, tips: Tips, i: usize) -> Div {
     let colour = match rating.trim().chars().next().map(|c| c.to_ascii_uppercase()) { Some('S') => c(0xf480f6), Some('A') if rating.contains('+') => c(0xffec6e), Some('A') => c(0x78d878), Some('B') => c(0x60b0e8), Some('D') => c(0xd66060), _ => c(0xb0b0b0) };
-    div().relative().flex_none().flex().items_center().justify_center().gap(px(4.)).rounded(px(2.)).label(if big { XL } else { LG }).bg(TIER).border_1().border_color(if best { FRAME_HI } else { FRAME }).text_color(colour)
+    div().relative().flex_none().flex().items_center().justify_center().gap(px(4.)).rounded(px(2.)).label(if big { XL } else { LG }).bg(PANEL_SOLID).border_1().border_color(if best { FRAME_HI } else { FRAME }).text_color(colour)
         .map(|d| if big { d.min_w(px(40.)).px(px(8.)).py(px(2.)) } else { d.min_w(px(26.)).px(px(5.)).py(px(1.)) })
-        .when(best, |d| d.children(glow(GOLD_HI, 0.45, 6., 0., 2., 1.)).child(icon('\u{f005}', LG).text_color(STAR)))
+        .when(best, |d| d.children(glow(GOLD_HI, 0.45, 6., 0., 2., 1.)).child(tips.words(div().child(icon('\u{f005}', LG).text_color(STAR)), ("over-best", i), "Best rumour here")))
         .child(rating.to_owned())
 }
 

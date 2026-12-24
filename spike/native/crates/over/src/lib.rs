@@ -11,6 +11,8 @@ pub mod prices;
 pub mod rules;
 mod tree;
 
+pub use look::ItemTip;
+
 use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui::{Bounds, Context, EventEmitter, Pixels, SharedString, Task, Window, canvas, div, prelude::*};
@@ -41,6 +43,8 @@ pub struct Sources {
     pub unit: Rc<dyn Fn() -> PriceUnit>,
     /// An item's picture by its name.
     pub icon: Rc<dyn Fn(&str) -> Option<SharedString>>,
+    /// An item's tooltip by its name.
+    pub tip: Rc<dyn Fn(&str) -> Option<ItemTip>>,
     /// `Screen::marks` of the reader that looks at this game: it's told where
     /// the marks are, and asks them off the screen when it has to read there.
     pub marks: Arc<Marks>,
@@ -59,8 +63,6 @@ pub enum OverEvent {
     Say { text: String, undo: bool },
     /// A mark changed the settings: save them, and tell the page.
     Settings,
-    /// The mouse is on a price of this item, over the open overlay: its tooltip.
-    Tip(Option<String>),
 }
 
 /// After the reader's grab, for what it read to get here first: old marks
@@ -76,6 +78,8 @@ const PRICES_KEEP: Duration = Duration::from_secs(120);
 pub struct Over {
     from: Sources,
     front: bool,
+    /// The overlay has the mouse.
+    open: bool,
     shows: bool,
     prices: Prices,
     /// When they were asked for, and the league.
@@ -107,7 +111,7 @@ impl Over {
             while let Ok(h) = told.try_recv() { last = h }
             if this.update(cx, |o, cx| o.hold(last, cx)).is_err() { break }
         }).detach();
-        Over { from, front: true, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), expedition: Default::default(), popup: Default::default(), trees: Default::default(), zone: None, held: false, news: false, asking: None, told: Rc::default() }
+        Over { from, front: true, open: false, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), expedition: Default::default(), popup: Default::default(), trees: Default::default(), zone: None, held: false, news: false, asking: None, told: Rc::default() }
     }
 
     fn hold(&mut self, hold: bool, cx: &mut Context<Self>) {
@@ -171,9 +175,10 @@ impl Over {
         };
         if ours { self.changed(cx) }
     }
-    /// The overlay is open, so the popup can be dragged, or the game has the mouse.
+    /// The overlay is open, so the popup can be dragged and the marks have tooltips, or the game has the mouse.
     pub fn open(&mut self, open: bool, cx: &mut Context<Self>) {
-        if self.popup.open(open) { self.changed(cx) }
+        if !open { self.popup.let_go() }
+        if std::mem::replace(&mut self.open, open) != open && self.shows { cx.notify() }
     }
 
     /// A key of the player's, by its shortcut's target. True: it was ours, and
@@ -280,10 +285,11 @@ impl Render for Over {
         let rates = self.prices.rates(live, (self.from.unit)());
         let live_rates = (self.from.book)().map(|b| b.rates((self.from.unit)())).unwrap_or_default();
         let places = look::Places::default();
+        let tips = look::Tips { open: self.open, item: &*self.from.tip };
         let told = Told { marks: self.from.marks.clone(), last: self.told.clone() };
         let all = self.zone.map_or(window.viewport_size(), |z| z.size);
         div().absolute().map(|d| match self.zone { Some(z) => d.left(z.origin.x).top(z.origin.y).w(z.size.width).h(z.size.height), None => d.top_0().left_0().size_full() }).overflow_hidden()
-            .when(self.shows && !self.held, |d| d.children(self.trees.draw(&places, all.width)).children(self.essence.draw(&self.from, &self.prices, &rates, &places)).children(self.expedition.draw(&self.from, &live_rates, all, &places, cx)).children(self.popup.draw(&self.from, &places, cx)))
+            .when(self.shows && !self.held, |d| d.children(self.trees.draw(&places, all.width)).children(self.essence.draw(&self.from, &self.prices, &rates, &places, tips)).children(self.expedition.draw(&self.from, &live_rates, all, &places, tips)).children(self.popup.draw(&self.from, &places, tips, cx)))
             // Last: the marks' places are known by now.
             .child(canvas(move |all, window, _| {
                 let scale = window.scale_factor();
