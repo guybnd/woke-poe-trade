@@ -217,8 +217,8 @@ fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle,
         if let (false, Some(s)) = (told, shared) {
             let at = s.panicked.load(Acquire);
             let panic = (at > 0 && now_ms().saturating_sub(at) < 15_000).then(|| s.panic());
-            // The app may have written this one down itself.
-            if panic.is_none() || !report::since(&data, at.saturating_sub(3000)) { ended(code, panic, &data, about(s)) }
+            // The app may have written this one down itself: in this run, not the one that crashed just before.
+            if panic.is_none() || !report::since(&data, at.saturating_sub(3000).max(started.1)) { ended(code, panic, &data, about(s)) }
         }
         return if leaving.is_some() { End::Quit } else { End::Crashed };
     }
