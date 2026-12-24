@@ -1,0 +1,77 @@
+// Starts today's code and the native code side by side and speaks to both.
+import { spawn } from 'child_process'
+import readline from 'readline'
+
+export const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms))
+
+export class Side {
+  constructor (name, cmd, args, env = {}) {
+    this.name = name
+    this.messages = []
+    this.waiting = new Map()
+    this.n = 0
+    this.heard = 0
+    this.proc = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, ...env } })
+    this.proc.on('exit', (code) => { if (!this.over) { console.error(`${name} ended with ${code}`); process.exit(1) } })
+    readline.createInterface({ input: this.proc.stdout, crlfDelay: Infinity }).on('line', (l) => this.hear(l))
+  }
+
+  hear (line) {
+    const m = JSON.parse(line)
+    this.heard = performance.now()
+    if (m.name === 'MAIN->CLIENT::woke-response') {
+      const done = this.waiting.get(m.payload.id)
+      this.waiting.delete(m.payload.id)
+      done(m)
+    } else {
+      this.messages.push(m)
+      this.on?.(m)
+    }
+  }
+
+  send (m) { this.proc.stdin.write(JSON.stringify(m) + '\n') }
+  async start (kept, game) {
+    this.send({ start: { kept, game } })
+    while (!this.messages.some(m => m.name === 'ready')) await sleep(5)
+    this.messages = []
+  }
+
+  // { payload, ms }
+  async ask (op, args) {
+    const id = ++this.n
+    const got = new Promise(resolve => this.waiting.set(id, resolve))
+    this.send({ ask: { id, op, args } })
+    return await got
+  }
+
+  async quiet (ms = 1200) {
+    const from = performance.now()
+    while (performance.now() - Math.max(from, this.heard) < ms) await sleep(50)
+  }
+
+  take () { const m = this.messages; this.messages = []; return m }
+  async end () { this.over = true; this.proc.stdin.end(); await new Promise(resolve => this.proc.once('exit', resolve)) }
+}
+
+export class Tally {
+  constructor () { this.rows = []; this.bad = 0 }
+  // Both as JSON text: same values, same order.
+  same (area, what, today, native) {
+    const [a, b] = [JSON.stringify(today), JSON.stringify(native)]
+    this.rows.push(area)
+    if (a === b) return
+    this.bad++
+    let i = 0
+    while (a?.[i] === b?.[i]) i++
+    console.log(`DIFFERENT ${area}: ${what}\n  today  ...${a?.slice(Math.max(0, i - 80), i + 160)}\n  native ...${b?.slice(Math.max(0, i - 80), i + 160)}`)
+  }
+
+  report () {
+    const by = {}
+    for (const r of this.rows) by[r] = (by[r] ?? 0) + 1
+    for (const [area, n] of Object.entries(by)) console.log(`  ${area}: ${n} cases`)
+    console.log(`${this.rows.length} cases, ${this.bad} differences`)
+  }
+}
+
+export const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]
