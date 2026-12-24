@@ -24,15 +24,7 @@ pub fn copy_name(file: &str) -> String {
 
 /// 23 Dec 2026, in UTC.
 pub fn day(ms: f64) -> String {
-    // Days to a date, counting years from March (Howard Hinnant's civil_from_days).
-    let z = (ms / 86_400_000.).floor() as i64 + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
-    let y = yoe + era * 400 + i64::from(m <= 2);
+    let (y, m, d) = woke_base::time::civil_from_days((ms / 86_400_000.).floor() as i64);
     const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
     format!("{d} {} {y}", MONTHS[m as usize - 1])
 }

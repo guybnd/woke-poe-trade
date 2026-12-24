@@ -132,4 +132,4 @@ pub fn stop(id: &str) -> Option<Closed> {
 }
 /// One spelling of a path, to compare.
 pub(crate) fn known_path(p: &std::path::Path) -> String { std::fs::canonicalize(p).unwrap_or_else(|_| p.into()).to_string_lossy().to_lowercase() }
-pub(crate) fn wide(p: &std::path::Path) -> Vec<u16> { use std::os::windows::ffi::OsStrExt; p.as_os_str().encode_wide().chain([0]).collect() }
+pub(crate) use woke_base::text::wide;

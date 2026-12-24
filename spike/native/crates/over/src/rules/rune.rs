@@ -94,8 +94,7 @@ pub fn read(text: &str) -> Read {
 fn cased(name: &str) -> String {
     name.split_whitespace().enumerate().map(|(i, w)| {
         if i > 0 && ["of", "the", "and"].contains(&w.to_ascii_lowercase().as_str()) { return w.to_lowercase() }
-        let mut c = w.chars();
-        c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+        woke_base::text::capital(w)
     }).collect::<Vec<String>>().join(" ")
 }
 

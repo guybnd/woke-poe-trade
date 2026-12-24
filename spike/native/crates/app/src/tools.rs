@@ -113,6 +113,10 @@ pub struct Tools {
     /// No tool is open, and the page has every setting as it is here.
     resting: bool,
     rests: u64,
+    /// A tool showed since the page last gave back what it could.
+    used: bool,
+    /// When a tool was opened that hasn't drawn yet.
+    opened: Option<Instant>,
     /// The tool a browser just started draws unseen: the first one you open comes as quickly as the next.
     trying: Option<i64>,
     /// The loot filter's window, in real pixels from the game's corner.
@@ -139,7 +143,7 @@ impl Tools {
         }).detach();
         let hands = tell.clone();
         game_actions::on_hand(move |h| { let _ = hands.unbounded_send((0, Heard::Hand(h))); });
-        Tools { settings, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: vec![], ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default() }
+        Tools { settings, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, used: true, opened: None, trying: None, front: vec![], ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default() }
     }
 
     /// Opens or shuts a tool's window.
@@ -147,6 +151,8 @@ impl Tools {
         // With the game in front the overlay comes up after this, and takes the keyboard first.
         if open { self.asked.want_keys(Instant::now()) }
         self.seen |= open;
+        self.used |= open;
+        self.opened = open.then(Instant::now);
         if self.leaving.is_some() {
             self.settings.borrow_mut().set_open(id, open);
             self.starts |= open;
@@ -169,7 +175,7 @@ impl Tools {
             // Its last changes first, without waiting for them: `before` puts them together.
             self.ask();
             self.pass();
-            if let (Some(t), Some(w)) = (tried, &self.window) { w.browser.unseen(false, t != id) }
+            if let Some(w) = &self.window { w.browser.unseen(false, tried.is_some_and(|t| t != id)) }
             if let Some(w) = self.window.as_ref().filter(|_| self.seen) {
                 w.browser.say(focus(true, self.near));
                 w.browser.show(true);
@@ -250,10 +256,24 @@ impl Tools {
         if self.keep == Keep::No { return self.shut() }
         self.pass();
         self.resting = true;
+        if let Some(w) = self.window.as_mut() { w.shown = vec![] }
+        if self.seen && self.keep == Keep::Loaded {
+            if let Some(w) = &self.window { w.browser.unseen(true, true) }
+            return cx.emit(ToolsEvent::Log("tools: none open, the browser window waits".into()))
+        }
+        self.put_away(cx)
+    }
+    /// The page is off the screen, and after a while it gives back what it can.
+    fn put_away(&mut self, cx: &mut Context<Self>) {
         self.rests += 1;
-        if let Some(w) = self.window.as_mut() {
-            w.shown = vec![];
+        if let Some(w) = &self.window {
+            w.browser.unseen(false, true);
             w.browser.rest(self.keep == Keep::Asleep);
+        }
+        if !self.used {
+            // Only the overlay was open. Low memory again, with nothing to clear.
+            if let Some(w) = &self.window { w.browser.lean(false) }
+            return
         }
         cx.emit(ToolsEvent::Log("tools: none open, the browser window rests".into()));
         let (nap, keep) = (self.rests, self.keep);
@@ -261,7 +281,8 @@ impl Tools {
             cx.background_executor().timer(if keep == Keep::Minute { Duration::from_secs(60) } else { LEAN }).await;
             let still = this.update(cx, |this, cx| {
                 if !this.resting || this.rests != nap { return false }
-                if keep == Keep::Minute { this.shut() } else if let Some(w) = &this.window { w.browser.lean() }
+                this.used = false;
+                if keep == Keep::Minute { this.shut() } else if let Some(w) = &this.window { w.browser.lean(true) }
                 cx.emit(ToolsEvent::Quiet);
                 true
             });
@@ -280,7 +301,7 @@ impl Tools {
             s.widget(TRIED)["wmId"].as_i64().map(|id| { s.set_open(id, true); (id, std::mem::replace(&mut s.value, was)) })
         };
         let (Some((id, value)), Some(w)) = (with_tool, self.window.as_mut()) else { return self.rest(cx) };
-        (self.resting, self.trying) = (true, Some(id));
+        (self.resting, self.used, self.trying) = (true, true, Some(id));
         w.browser.unseen(true, true);
         w.browser.say(changed(&value.to_string()));
         w.held.put(value);
@@ -290,7 +311,6 @@ impl Tools {
             let _ = this.update(cx, |this, cx| if this.trying.take().is_some() {
                 this.ask();
                 this.rest(cx);
-                if let Some(w) = &this.window { w.browser.unseen(false, true) }
             });
         }).detach();
     }
@@ -301,7 +321,7 @@ impl Tools {
         let (desk, own) = self.host.serve(key);
         let pages = desk.pages.clone();
         *site_keys() = (key.unwrap_or_default().into(), vec![]);
-        self.boxed = false;
+        (self.boxed, self.used) = (false, true);
         self.count += 1;
         let (id, tell, r) = (self.count, self.tell.clone(), self.rect);
         let asks = tell.clone();
@@ -358,7 +378,7 @@ impl Tools {
         self.ask();
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_secs(1)).await;
-            let _ = this.update(cx, |this, _| if this.gone && let Some(w) = &this.window { w.browser.lean() });
+            let _ = this.update(cx, |this, _| if this.gone && let Some(w) = &this.window { w.browser.lean(true) });
         }).detach();
     }
     /// The other game runs: the page is for one. What it changed in its last
@@ -401,12 +421,29 @@ impl Tools {
         let Some(w) = self.window.as_ref().filter(|w| w.held.ready()) else { return };
         // Also at rest: tools look again at what changed meanwhile (a build's file).
         w.browser.say(focus(on, self.near));
-        if self.resting { return }
+        if self.resting { return self.stand_by(on, cx) }
         cx.emit(ToolsEvent::Log(format!("tools: the browser window {}", if on { "comes back" } else { "goes, the overlay is away or a check is up" })));
         w.browser.show(on);
         // Some shut when the game is back; the last one takes the browser along.
         if !on { w.browser.say(flush()) }
         self.give_keys();
+    }
+    /// The overlay opened or shut with no tool open. A browser brought back from
+    /// hiding needs a while for its first picture: it is on screen from here on,
+    /// with nothing on it, so that a tool you open only has itself to draw.
+    fn stand_by(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.trying.is_some() || self.keep != Keep::Loaded { return }
+        if !on { return self.put_away(cx) }
+        self.rests += 1;
+        let nap = self.rests;
+        cx.spawn(async move |this, cx| {
+            // After the overlay's own first picture.
+            cx.background_executor().timer(Duration::from_millis(100)).await;
+            let _ = this.update(cx, |this, _| if this.resting && this.seen && this.rests == nap && let Some(w) = &this.window {
+                w.browser.unseen(true, true);
+                w.browser.show(true);
+            });
+        }).detach();
     }
     /// Something was clicked on a dock card that the page wrote.
     pub fn to_dock(&self, what: &Value) {
@@ -441,9 +478,10 @@ impl Tools {
     /// The page opened a tool while the window rested. Over the game it stays
     /// away until the overlay is up.
     fn rise(&mut self, cx: &mut Context<Self>) {
-        self.resting = false;
+        (self.resting, self.used) = (false, true);
         let Some(w) = &self.window else { return };
         if self.seen { w.browser.say(focus(true, self.near)) }
+        w.browser.unseen(false, false);
         w.browser.show(self.seen);
         cx.emit(ToolsEvent::Log(format!("tools: the page opened one by itself, the browser window is {}", if self.seen { "shown" } else { "unseen" })));
         self.give_keys();
@@ -451,12 +489,12 @@ impl Tools {
 
     /// Back from its rest, on screen if the overlay is open.
     fn wake(&mut self) {
-        self.resting = false;
+        (self.resting, self.used) = (false, true);
         let tried = self.trying.take().is_some();
         self.ask();
         self.pass();
         let Some(w) = &self.window else { return };
-        if tried { w.browser.unseen(false, true) }
+        w.browser.unseen(false, tried);
         if self.seen {
             w.browser.say(focus(true, self.near));
             w.browser.show(true);
@@ -518,6 +556,7 @@ impl Tools {
                 if !self.any_open() && self.todo.is_empty() && !self.hands.any(Instant::now()) { return if matches!(self.keep, Keep::Loaded | Keep::Asleep) { self.try_out(cx) } else { self.rest(cx) } }
                 let Some(w) = self.window.as_mut() else { return };
                 w.browser.say(focus(self.seen, self.near));
+                w.browser.unseen(false, false);
                 if self.seen {
                     w.browser.show(true);
                     if self.asked.may_take() { w.browser.focus() }
@@ -581,6 +620,7 @@ impl Tools {
             Heard::Said(Said::Dock(what)) => cx.emit(ToolsEvent::Dock(what)),
             Heard::Said(Said::ToGame) => cx.emit(ToolsEvent::ToGame),
             Heard::Said(Said::Showing { kinds, .. }) => if self.seen && w.held.ready() && self.trying.is_none() && w.shown != kinds {
+                if kinds.len() > w.shown.len() && let Some(t) = self.opened.take() { cx.emit(ToolsEvent::Log(format!("tools: drawn {} ms after it was opened", t.elapsed().as_millis()))) }
                 w.shown = kinds;
                 self.ask();
             },

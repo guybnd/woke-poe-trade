@@ -279,8 +279,7 @@ pub fn type_label(item: &ParsedItem) -> String {
     };
     let rarity = match item.rarity { Some(ItemRarity::Rare) => "Rare", Some(ItemRarity::Magic) => "Magic", Some(ItemRarity::Normal) => "Normal", _ => "" };
     if !rarity.is_empty() && !matches!(category, Gem | Currency | DivinationCard | Map) { return format!("{rarity} {plural}") }
-    let mut letters = plural.chars();
-    letters.next().map(|f| f.to_uppercase().chain(letters).collect()).unwrap_or_default()
+    woke_base::text::capital(&plural)
 }
 
 pub fn period_label(sec: f64) -> String {

@@ -5,6 +5,7 @@ import net from 'node:net'
 import path from 'node:path'
 import { Picture } from './png.mjs'
 import { NotReached } from './runner.mjs'
+import { OPEN, TEST } from './safe.mjs'
 import { sleep } from './session.mjs'
 
 const free = () => new Promise((resolve, reject) => { const s = net.createServer(); s.on('error', reject); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)) }) })
@@ -13,22 +14,32 @@ const free = () => new Promise((resolve, reject) => { const s = net.createServer
  * @param {object} o  `run`: the list's name; `title`: the stand-in's; `also`: other titles the app waits for;
  *   `change`: the settings; `saved`: true for the answers of testing/fixtures in place of none, or a function
  *   that is given a copy of them (its folder and the game) to change; `before`: is given the app's folder before the
- *   start; `flags`, `keys`: the app's; `page`: false for parts that never ask the tools' page, which start sooner.
+ *   start, and the made-up user's; `up`: the line that says it's up, if not `ready`; `prefs`: the app's own switches, for `desktop`; `flags`, `keys`: the app's; `page`: false for parts that never ask the tools' page, which start sooner.
  *   `takes`: hotkeys another program has before the app starts, as 'Ctrl+Alt+J'.
- *   `kept` is only for `again`: the folder of the start before.
+ *   `kept` and `user` are only for `again`: the folders of the start before.
+ * The runs of OPEN (safe.mjs) get `--test`, a made-up user's folder beside the app's, and no title for the app
+ * where a player's own start has none: the stand-in has the game's then, unless `title` says otherwise.
  */
 export async function player (ctx, o) {
-  const { run, title, also = [], change, saved = false, before = () => {}, page = true, flags = [], keys = [], takes = [], env = {}, kept = ctx.folder(ctx.name) } = o
+  const { run } = o, open = Object.hasOwn(OPEN, run), plain = open && !OPEN[run].title
+  const { title = `Path of Exile${ctx.game === 2 ? ' 2' : ''}`, also = [], change, saved = false, before = () => {}, page = true, flags = [], keys = [], takes = [], env = {}, up = 'ready', prefs = {}, kept = ctx.folder(ctx.name) } = o
+  const user = o.user ?? (open ? ctx.folder(`${ctx.name}-user`) : path.join(kept, 'user'))
+  if (open && !saved) throw new Error(`"${run}" starts with \`saved\`: nothing of it asks the internet`)
   const shots = path.join(kept, 'shots'), items = path.join(kept, 'items'), web = path.join(kept, 'web'), port = await free()
-  if (!o.kept) { fs.mkdirSync(shots); fs.mkdirSync(items); ctx.settings(kept, ctx.game, change) }
+  if (!o.kept) {
+    fs.mkdirSync(shots); fs.mkdirSync(items)
+    // It takes over what the made-up user has, only into a folder with nothing in it.
+    if (run !== 'import') ctx.settings(kept, ctx.game, change)
+    if (run === 'desktop') fs.writeFileSync(path.join(kept, 'apt-data/woke-app.json'), JSON.stringify({ wizardShown: true, game: `poe${ctx.game}`, ...prefs }))
+  }
   if (typeof saved === 'function') {
     if (!o.kept) copyAnswers(path.join(ctx.repo, 'testing/fixtures'), web)
     saved(web, ctx.game)
   }
-  before(kept)
+  if (open) ctx.put(user, () => before(kept, user)); else before(kept, user)
   const s = ctx.start({
-    run, kept, program: ctx.tool('examples/press'),
-    app: ['--log', '--quits', ...(saved ? [] : ['--offline']), '--title', [title, ...also].join('|'), ...flags, ...keys.flatMap(k => ['--key', k])],
+    run, kept, user, program: ctx.tool('examples/press'),
+    app: ['--log', '--quits', ...(open ? [TEST] : []), ...(saved ? [] : ['--offline']), ...(plain ? [] : ['--title', [title, ...also].join('|')]), ...flags, ...keys.flatMap(k => ['--key', k])],
     args: app => [title, items, shots, 'drive', '1000', '--', ...app],
     env: {
       WOKE_CLICKS: '1', ...(takes.length ? { PRESS_TAKE: takes.join() } : {}), ...(saved ? { WOKE_SAVED_WEB: saved === true ? path.join(ctx.repo, 'testing/fixtures') : web } : {}),
@@ -40,9 +51,10 @@ export async function player (ctx, o) {
   const p = new Player(s, port, shots, ctx)
   s.player = p
   s.quit = async () => await p.act('end') === 'true'
-  s.redo = (opened, more = {}) => player({ ...ctx, opened }, { ...o, ...more, kept })
-  const up = await s.until(l => (l === null ? 'ended' : l === '  app: ready' ? 'ready' : undefined))
-  if (up === 'ended') throw new Error('the app ended before it was ready')
+  // What was put there for the first start isn't put there again.
+  s.redo = (opened, more = {}) => player({ ...ctx, opened }, { ...o, before: undefined, ...more, kept, user })
+  const said = await s.until(l => (l === null ? 'ended' : l === `  app: ${up}` ? 'up' : undefined))
+  if (said === 'ended') throw new Error('the app ended before it was ready')
   await p.wait(async () => await p.front(), 5000)
   if (page) await p.look()
   // The page draws a tool unseen once: over after that.
@@ -117,6 +129,10 @@ export class Player {
   async click ([x, y]) { await this.act(`click ${Math.round(x)} ${Math.round(y)}`) }
   async front () { return await this.act('front') === 'true' }
   got () { return this.act('got') }
+  /** The app dies as of a memory fault. In a run without a title its first process starts it again. */
+  crash () { return this.act('crash') }
+  /** The player starts it once more: `ended after 300 ms`, or `still runs` after 5 s, and is ended. */
+  second () { return this.act('second') }
   /** Lines of the app since `mark()`. */
   mark () { this.#from = this.session.log.length; return this }
   said (part) { return this.session.log.slice(this.#from).some(l => l.includes(`app: ${part}`)) }

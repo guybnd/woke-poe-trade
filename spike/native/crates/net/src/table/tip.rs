@@ -1,6 +1,7 @@
 //! A listed item in the shape the item tooltip draws, all from what the trade
 //! site sends with each listing.
 
+use woke_base::text::capital;
 use crate::js;
 use serde::Serialize;
 use serde_json::Value;
@@ -200,11 +201,6 @@ pub struct TipItem {
 const WHITE_GEAR: [&str; 8] =
     ["Armour", "Evasion Rating", "Energy Shield", "Ward", "Physical Damage", "Attacks per Second", "Chance to Block", "Block chance"];
 
-fn capitalized(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
-}
-
 /// None for what has no mods to show: gems, currency and the like.
 pub fn tip_item(item: &Value) -> Option<TipItem> {
     let rarity = match item.get("frameType").and_then(Value::as_i64) {
@@ -265,7 +261,7 @@ pub fn tip_item(item: &Value) -> Option<TipItem> {
         corrupted: on(item, "corrupted"),
         twice_corrupted: on(item, "doubleCorrupted"),
         mirrored: on(item, "mirrored"),
-        influences: item.get("influences").and_then(Value::as_object).map(|o| o.keys().map(|k| capitalized(k)).collect()).unwrap_or_default(),
+        influences: item.get("influences").and_then(Value::as_object).map(|o| o.keys().map(|k| capital(k)).collect()).unwrap_or_default(),
         vestigial: on(item, "vestigial"),
     })
 }

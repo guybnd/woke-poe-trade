@@ -492,7 +492,7 @@ fn shots(one: Arc<Shop>, two: Arc<Shop>, kept: PathBuf) -> Vec<Shot> {
                 std::fs::write(store.join("unid-prices.json"), quote.to_string()).unwrap();
             }
             let unid = Arc::new(UnidPrices::new(&about.market.client, store, || {}));
-            unid.set_league(shop.data.clone(), shop.league, None, 180.);
+            unid.set_league(shop.data.clone(), shop.league, None, woke_net::prices::unid::Worth { divine: Some(180.), exalt: None });
             parts.push(Part::View(cx.new(|_| NinjaVerdict::new(about, Some(unid), 1., false)).into()));
         }
         (parts, true)

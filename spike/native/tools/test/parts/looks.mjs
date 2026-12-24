@@ -19,6 +19,8 @@ export async function played (ctx, o = {}) {
   const change = c => {
     put(c, TOOLS[`poe${ctx.game}`])
     if (ctx.game === 1) c.widgets.find(w => w.wmType === 'woke-essence-scan').hotkey = 'Ctrl + Alt + W'
+    // It opens with a scan, over the game's own panel: out of the way of the runes under the mouse.
+    else c.widgets.find(w => w.wmType === 'woke-runeshape-scan').anchor = { pos: 'br', x: 95, y: 90 }
     o.change?.(c)
   }
   try {
@@ -40,10 +42,10 @@ const now = s => (Date.now() - s.from) / 1000
 /** What the marks said from a line of the log on. */
 const since = (s, from, kind) => s.log.slice(from).map(heard).filter(h => h && (!kind || h.kind === kind))
 const wait = (p, s, from, kind, ok, ms) => p.wait(() => since(s, from, kind).find(h => ok(h.is)), ms, 20)
-/** Where the marks are, without the shadow they are told with: 30 around and 40 more below. */
+/** Where the marks are, without the shadow they are told with: 30 around and 40 below. The card comes before the pins. */
 function boxes (s, ctx) {
   const l = s.log.findLast(l => l.includes('app: marks where ')), z = ctx.screen.dpi / 96
-  return l ? JSON.parse(l.slice(l.indexOf('['))).map(([x, y, w, h]) => [x + 30 * z, y + 30 * z, w - 60 * z, h - 100 * z]) : []
+  return l ? JSON.parse(l.slice(l.indexOf('['))).map(([x, y, w, h]) => [x + 30 * z, y + 30 * z, w - 60 * z, h - 70 * z]) : []
 }
 /** The mouse on a point until a tooltip comes: its words, or null. */
 async function tip (p, s, at) {
@@ -125,13 +127,11 @@ const parts = [
       if (!await wait(p, s, from, 'say', a.is, 6000)) return finds.check('the card shows', false)
       await p.overlay(true)
       await sleep(400)
-      const card = boxes(s, ctx).at(-1), had = []
+      const card = boxes(s, ctx)[0], had = []
       for (let y = 34 * z; card && y < Math.min(card[3], 110 * z) && !had.some(h => /Essence of/.test(h)); y += 15 * z) had.push(await tip(p, s, [card[0] + 40 * z, card[1] + y]) ?? '')
       await p.keep('tooltip-card')
-      const gone = !drawn(since(s, 0, 'say').at(-1)?.is)
-      if (had.some(h => /Essence of/.test(h))) finds.check("an essence on the card has its item's tooltip", true, show(had))
-      else if (gone) finds.unproven('the card goes when the mouse leaves its label, so its names were never under the mouse')
-      else finds.check("an essence on the card has its item's tooltip", false, `${show(had)} at ${show(card)}`)
+      finds.check('the card stays up with the overlay open', drawn(since(s, 0, 'say').at(-1)?.is))
+      finds.check("an essence on the card has its item's tooltip", had.some(h => /Essence of/.test(h)), `${show(had)} at ${show(card)}`)
       await p.overlay(false)
       await p.key(ESSENCES)
       return

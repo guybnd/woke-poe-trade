@@ -111,6 +111,7 @@ impl<T: Transport + ?Sized> Transport for std::sync::Arc<T> {
 }
 
 /// Where a redirect leads: one of our sites and a path there, or nowhere we go.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn hop(host: &str, to: &str) -> Option<(String, String)> {
     let to = to.split('#').next()?;
     if to.starts_with('/') && !to.starts_with("//") { return Some((host.into(), to.into())) }
@@ -121,6 +122,7 @@ fn hop(host: &str, to: &str) -> Option<(String, String)> {
 }
 
 /// The header lines of a request, its cookies aside.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn head(req: &Request) -> String {
     let usual: &[(&str, &str)] = if req.body.is_some() { &[("Accept", "application/json"), ("Content-Type", "application/json")] } else { &[("Accept", "*/*")] };
     let usual = usual.iter().filter(|(k, _)| !req.headers.iter().any(|(own, _)| own.eq_ignore_ascii_case(k))).copied();
@@ -136,6 +138,7 @@ mod win {
     use std::ffi::c_void;
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Networking::WinHttp::*;
+    use woke_base::text::wide;
 
     // Nothing the app reads comes near this.
     const MAX_BODY: usize = 128 * 1024 * 1024;
@@ -154,9 +157,6 @@ mod win {
     }
     fn check(ok: i32) -> Result<(), String> {
         if ok == 0 { Err(FAILED.into()) } else { Ok(()) }
-    }
-    fn wide(s: &str) -> Vec<u16> {
-        s.encode_utf16().chain([0]).collect()
     }
 
     pub struct WinHttp {

@@ -169,17 +169,7 @@ pub fn problem(r: &OwnRule, known: Option<&dyn Fn(&str) -> bool>, kinds: Kinds) 
     r.conditions.is_empty().then(|| "Add a condition: a rule with none would catch every item".into())
 }
 
-/// The first `n` UTF-16 units.
-pub fn cut(s: &str, n: usize) -> &str {
-    let mut left = n;
-    let end = s.char_indices().find(|(_, c)| {
-        let wide = c.len_utf16();
-        let over = wide > left;
-        left = left.saturating_sub(wide);
-        over
-    });
-    end.map_or(s, |(i, _)| &s[..i])
-}
+pub use woke_base::text::cut;
 pub fn blocks(cx: &Ctx, rules: &[OwnRule], doc: &Doc) -> Vec<Block> {
     if !rules.iter().any(|r| r.on) {
         return Vec::new();

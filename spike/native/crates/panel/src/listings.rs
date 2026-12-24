@@ -2,6 +2,7 @@
 use woke_ui::places::Placed as _;
 use super::Panel;
 use super::travel::{Way, Ways, trade_links};
+use super::listed::now_ms;
 use super::item_menu::{self, Act, Entry, ItemMenu, MenuHost};
 use super::listing_words as words;
 use super::maps::rating_box;
@@ -54,10 +55,6 @@ fn stat_width(c: &Column) -> f32 { STAT.max(c.label.chars().count() as f32 * 7.2
 const NUMBER: f32 = 44.;
 /// A seller with several rows gets one of these.
 const SELLERS: [Rgba; 4] = [LOWER, MOD_VESTIGIAL, MOD_PSEUDO, MOD_FOULBORN];
-
-fn now_ms() -> f64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0., |d| d.as_secs_f64() * 1000.)
-}
 
 struct Cell { text: SharedString, tone: Option<Tone> }
 struct Line {
@@ -634,15 +631,19 @@ impl Panel {
     fn pricier(&mut self, cx: &mut Context<Self>) {
         let (Some(floor), Some(l)) = (self.floor(), self.listings.as_ref()) else { return };
         if l.table.view.fetching { return }
-        let job = l.search.load_pricier(l.query.clone(), floor.min);
+        let (job, began) = (l.search.load_pricier(l.query.clone(), floor.min), l.slow.began);
         if let Some(l) = self.listings.as_mut() { l.note = None }
-        self.after(job, move |this, note, cx| match note.as_deref() {
-            Some("none") => {
-                if let Some(l) = this.listings.as_mut() { l.past = Some(floor.min) }
-                this.say_there(Spot::Pricier, floor.none_new(), cx);
+        self.after(job, move |this, note, cx| {
+            // A newer search has its own.
+            let Some(l) = this.listings.as_mut().filter(|l| l.slow.began == began) else { return };
+            match note.as_deref() {
+                Some("none") => {
+                    l.past = Some(floor.min);
+                    this.say_there(Spot::Pricier, floor.none_new(), cx);
+                }
+                Some(n) => this.say_there(Spot::Pricier, n.into(), cx),
+                None => {}
             }
-            Some(n) => this.say_there(Spot::Pricier, n.into(), cx),
-            None => {}
         }, cx);
     }
     /// The search on the trade site: the answer on screen, or the filters as they are.

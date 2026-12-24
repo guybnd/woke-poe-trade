@@ -7,6 +7,11 @@
 //! left down that wasn't before, and the clipboard holds what it did.
 //! It ends when the program does, when its input ends, and on Ctrl+C.
 //!
+//! Each process of the app gets a line, whoever started it: `## app <number> <its command line>`.
+//! It ends everything at once, with a line `## stopped: <why>` and code 4, when the real game
+//! is started; and when it was given `--test` for the app, also when a process of the app has no
+//! `--test` or isn't held here.
+//!
 //! Its input goes to the program, but for lines that begin with `guard `:
 //! `guard picture <file.png>` takes one of the stand-in game's window
 //! and nothing beside it, and answers `## picture taken` or `## no picture <file>: <why>`. `guard screen` prints
@@ -25,6 +30,7 @@ use windows::Win32::Foundation::*;
 use windows::Win32::System::Console::*;
 use windows::Win32::System::DataExchange::*;
 use windows::Win32::System::Diagnostics::ToolHelp::*;
+use windows::Win32::System::IO::*;
 use windows::Win32::System::JobObjects::*;
 use windows::Win32::System::Memory::*;
 use windows::Win32::System::Threading::*;
@@ -35,6 +41,8 @@ use windows::core::BOOL;
 
 #[link(name = "kernel32")]
 unsafe extern "system" { fn SetThreadExecutionState(flags: u32) -> u32; }
+#[link(name = "ntdll")]
+unsafe extern "system" { fn NtQueryInformationProcess(process: HANDLE, what: u32, into: *mut u8, size: u32, needed: *mut u32) -> i32; }
 
 /// What the clipboard held, each format as bytes. Pictures come as plain bytes
 /// too (CF_DIB); what only lives as a drawing handle Windows makes again from those.
@@ -126,6 +134,69 @@ fn picture(file: &str) -> Result<(), String> {
     shot::save(file, game, ours)
 }
 
+const APP: &str = "woke-app.exe";
+/// A process: the name of its program, and its command line. None: it's gone already.
+fn about(pid: u32) -> Option<(String, String)> {
+    unsafe {
+        let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let (mut path, mut n) = ([0u16; 1024], 1024);
+        let named = QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, windows::core::PWSTR(path.as_mut_ptr()), &mut n).is_ok();
+        // A UNICODE_STRING, its text behind it (crates/app/src/memory.rs).
+        let (mut buf, mut needed) = (vec![0u64; 8192], 0);
+        let ok = NtQueryInformationProcess(p, 60, buf.as_mut_ptr().cast(), (buf.len() * 8) as u32, &mut needed) >= 0;
+        let bytes = *buf.as_ptr().cast::<u16>() as usize;
+        let line = if ok && 16 + bytes <= buf.len() * 8 { String::from_utf16_lossy(std::slice::from_raw_parts(buf.as_ptr().cast::<u8>().add(16).cast::<u16>(), bytes / 2)) } else { String::new() };
+        let _ = CloseHandle(p);
+        named.then(|| (String::from_utf16_lossy(&path[..n as usize]).rsplit('\\').next().unwrap_or_default().to_lowercase(), line))
+    }
+}
+/// Ends all of it now: something runs that no test may be beside, or that is no test.
+fn stop(why: &str) -> ! {
+    println!("## stopped: {why}");
+    finish();
+    std::process::exit(4)
+}
+/// `test`: each process of the app has to say `--test`. Its text reader is the same program and
+/// opens nothing but its model.
+fn seen(pid: u32, test: bool) {
+    let Some((name, line)) = about(pid) else { return println!("## came and went {pid}") };
+    if name != APP { return }
+    let has = |w: &str| line.split_whitespace().any(|x| x.trim_matches('"') == w);
+    if has("--woke-reader") { return }
+    println!("## app {pid} {}", line.replace(['\r', '\n'], " "));
+    if test && !has("--test") { stop(&format!("a process of the app was started without --test: {line}")) }
+}
+/// Windows says of each process that comes into the job, also of one a process of ours starts.
+fn follow(port: isize, test: bool) {
+    const NEW_PROCESS: u32 = 6;
+    loop {
+        let (mut what, mut key, mut pid) = (0, 0, std::ptr::null_mut());
+        if unsafe { GetQueuedCompletionStatus(HANDLE(port as *mut _), &mut what, &mut key, &mut pid, u32::MAX) }.is_err() { return }
+        if what == NEW_PROCESS { seen(pid as usize as u32, test) }
+    }
+}
+/// The real game, or, in a run with `--test`, a process of the app that got away from this one.
+fn beside(job: isize, test: bool) {
+    loop {
+        unsafe {
+            if let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) {
+                let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+                let mut on = Process32FirstW(snap, &mut e).is_ok();
+                while on {
+                    let name = String::from_utf16_lossy(&e.szExeFile[..e.szExeFile.iter().position(|c| *c == 0).unwrap_or(e.szExeFile.len())]).to_lowercase();
+                    let ours = || OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, e.th32ProcessID).is_ok_and(|p| { let mut is = BOOL(0); let ok = IsProcessInJob(p, Some(HANDLE(job as *mut _)), &mut is).is_ok(); let _ = CloseHandle(p); ok && is.as_bool() });
+                    if name.starts_with("pathofexile") { stop(&format!("Path of Exile was started ({name})")) }
+                    // One that just ended can't be asked any more.
+                    if test && name == APP && !ours() && about(e.th32ProcessID).is_some() { stop("a process of the app runs that this one doesn't hold") }
+                    on = Process32NextW(snap, &mut e).is_ok();
+                }
+                let _ = CloseHandle(snap);
+            }
+        }
+        std::thread::sleep(Duration::from_millis(300));
+    }
+}
+
 /// The program was started asleep, so nothing it starts is missed: off it goes.
 fn go(pid: u32) -> bool {
     unsafe {
@@ -153,6 +224,14 @@ fn main() {
         SetInformationJobObject(job, JobObjectExtendedLimitInformation, &l as *const _ as *const _, size_of_val(&l) as u32).expect("the job's limits");
         job
     };
+    let test = a[1..].iter().any(|w| w == "--test");
+    // Before anything is in it, so nothing is missed.
+    let port = unsafe {
+        let port = CreateIoCompletionPort(INVALID_HANDLE_VALUE, None, 0, 1).expect("a port");
+        let to = JOBOBJECT_ASSOCIATE_COMPLETION_PORT { CompletionKey: std::ptr::null_mut(), CompletionPort: port };
+        SetInformationJobObject(job, JobObjectAssociateCompletionPortInformation, &to as *const _ as *const _, size_of_val(&to) as u32).expect("the job's news");
+        port.0 as isize
+    };
     let _ = BEFORE.set(Before { clip: clipboard(), seq: unsafe { GetClipboardSequenceNumber() }, down: down(), job: job.0 as isize });
     unsafe {
         let _ = SetConsoleCtrlHandler(Some(stopped), true);
@@ -161,6 +240,9 @@ fn main() {
     }
     let mut child = match Command::new(program).args(&a[1..]).stdin(Stdio::piped()).creation_flags(CREATE_SUSPENDED.0).spawn() { Ok(c) => c, Err(e) => { println!("## failed {program}: {e}"); std::process::exit(3) } };
     if unsafe { AssignProcessToJobObject(job, HANDLE(child.as_raw_handle())) }.is_err() || !go(child.id()) { let _ = child.kill(); println!("## failed {program}: it couldn't be held on to"); std::process::exit(3) }
+    std::thread::spawn(move || follow(port, test));
+    let held = job.0 as isize;
+    std::thread::spawn(move || beside(held, test));
     let mut into = child.stdin.take();
     std::thread::spawn(move || {
         for line in std::io::stdin().lines().map_while(Result::ok) {

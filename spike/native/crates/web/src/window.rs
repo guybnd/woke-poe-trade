@@ -204,9 +204,9 @@ fn obey(cmd: Cmd) {
                 let _ = ShowWindow(window, SW_HIDE);
                 if let Some(v) = view.filter(|_| asleep) { let _ = sleep(&v); }
             }
-            Cmd::Lean => if let Some(v) = &view { lean(v, true); tell(Event::Lean) },
+            Cmd::Lean(clear) => if let Some(v) = &view { lean(v, true, clear); tell(Event::Lean) },
             Cmd::Show(on) => {
-                if on && let Some(v) = &view { wake(v); lean(v, false) }
+                if on && let Some(v) = &view { wake(v); lean(v, false, false) }
                 if let Some(c) = controller { let _ = c.SetIsVisible(on); }
                 let _ = ShowWindow(window, if on { SW_SHOWNOACTIVATE } else { SW_HIDE });
             }
@@ -233,7 +233,7 @@ fn obey(cmd: Cmd) {
 
 /// Only a hidden page can sleep. Edge too old for it stays awake.
 fn sleep(view: &ICoreWebView2) -> Result<()> {
-    lean(view, true);
+    lean(view, true, true);
     unsafe {
         view.cast::<ICoreWebView2_3>()?.TrySuspend(&TrySuspendCompletedHandler::create(Box::new(|_, _| Ok(()))))
     }
@@ -246,10 +246,10 @@ fn wake(view: &ICoreWebView2) {
     }
 }
 /// Edge too old for it goes on as it was.
-fn lean(view: &ICoreWebView2, on: bool) {
+fn lean(view: &ICoreWebView2, on: bool, clear: bool) {
     let level = if on { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
     if let Ok(v) = view.cast::<ICoreWebView2_19>() { unsafe { let _ = v.SetMemoryUsageTargetLevel(level); } }
-    if !on { return }
+    if !clear { return }
     // That level alone leaves the pictures and the page's garbage where they are.
     // Nothing shows, so the next opening pays: pictures come from the disk again.
     // `WOKE_WEB_LEAN` picks which, to measure: "", "pressure", "collect".
