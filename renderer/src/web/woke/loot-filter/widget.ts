@@ -108,8 +108,8 @@ export interface LootFilterWidget extends Widget {
   fallbackAreaLevel: number
   // Rules made from the active PoB build (top of the saved filter).
   buildRules: BuildRuleSwitches
-  // The native app's: what its own filter had here last (its page.rs).
-  native?: Partial<Record<'poe1' | 'poe2', { file: string, buildRules: BuildRuleSwitches }>>
+  // The native app's: where its own filter saves (its loot_ties.rs).
+  native?: Partial<Record<'poe1' | 'poe2', { file: string }>>
   // Fingerprint of the build rules at the last save, to flag unsaved changes.
   savedBuildSig?: string
   // Fingerprint of the rules, presets and safety net at the last save.
