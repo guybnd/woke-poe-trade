@@ -73,7 +73,8 @@ export function mayStart ({ run, args, env, home, made }) {
   const user = env.WOKE_TEST_HOME
   if (!user || !path.isAbsolute(user) || !inside(home, user) || !fs.existsSync(user)) no(`WOKE_TEST_HOME has to be a folder of this run's own that is there, not ${user || 'missing'}.`)
   const at = args.indexOf('--title'), title = at < 0 ? '' : (args[at + 1] ?? '')
-  if (title && REAL_TITLES.includes(title.trim().toLowerCase())) no("it would look for the real game's window.")
+  if (title && title.split('|').some(t => REAL_TITLES.includes(t.trim().toLowerCase()))) no("it would look for the real game's window.")
+  if (title.includes('|') && title.split('|').some(t => !t.trim())) no('one of its titles is empty.')
   // Without a title, and with nothing in its folder, it takes over the real settings by itself.
   if ((!title || title.startsWith('--')) && !(made.has(real(kept)) && fs.existsSync(path.join(kept, 'apt-data')))) no('without --title it needs settings this run made.')
 }

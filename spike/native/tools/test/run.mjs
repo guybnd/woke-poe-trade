@@ -18,10 +18,11 @@ import game from './parts/game.mjs'
 import keys from './parts/keys.mjs'
 import reads from './parts/reads.mjs'
 import stops from './parts/stops.mjs'
+import others from './parts/windows.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const native = path.join(here, '../..'), repo = path.join(native, '../..')
-export const AREAS = [...stops, ...game, ...keys, ...reads]
+export const AREAS = [...stops, ...game, ...keys, ...others, ...reads]
 
 /** This PC, as the run needs to know it. The tests on Linux have one of their own. */
 export function windows () {
@@ -124,6 +125,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
     if (why) throw new Halt(`${why} It was opened during the run.`)
   }
   let folderNo = 0
+  const two = v => String(v).padStart(2, '0')
   const ctx = {
     screen: { w, h, dpi }, repo, native, tool, keys: pc.keys ?? path.join(native, 'tools/drive/keys.mjs'),
     /** A folder of its own for one start of the app, away once that is over. */
@@ -132,16 +134,22 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
     settings: (kept, no, change = () => {}) => {
       const c = JSON.parse(fs.readFileSync(path.join(native, `crates/settings/data/poe${no}.json`), 'utf8')).default
       c.woke = { ...c.woke, setupDone: true }
-      const at = no === 2 ? (c.woke.poe2 ??= {}) : c
-      // Never the ones the app would find by itself.
-      at.clientLog = path.join(kept, 'Client.txt'); at.gameConfig = path.join(kept, 'game.ini')
-      const lines = fs.readFileSync(path.join(repo, 'testing/fixtures/client-logs/version-lines.txt'), 'utf8').split('\n').filter(l => !l.startsWith('#') && l.includes(no === 2 ? 'poe2_production' : 'PoE release'))
-      fs.writeFileSync(at.clientLog, lines.map(l => l.trim() + '\r\n').join(''))
-      fs.writeFileSync(at.gameConfig, '[DISPLAY]\r\nborderless_windowed_fullscreen=true\r\nfullscreen=false\r\n[ACTION_KEYS]\r\nuse_flask_in_slot1=49\r\n')
+      // Never the ones the app would find by itself, of neither game.
+      for (const [at, n] of [[c, 1], [(c.woke.poe2 ??= {}), 2]]) {
+        at.clientLog = path.join(kept, `Client${n}.txt`); at.gameConfig = path.join(kept, `game${n}.ini`)
+        const lines = fs.readFileSync(path.join(repo, 'testing/fixtures/client-logs/version-lines.txt'), 'utf8').split('\n').filter(l => !l.startsWith('#') && l.includes(n === 2 ? 'poe2_production' : 'PoE release'))
+        fs.writeFileSync(at.clientLog, lines.map(l => l.trim() + '\r\n').join(''))
+        fs.writeFileSync(at.gameConfig, '[DISPLAY]\r\nborderless_windowed_fullscreen=true\r\nfullscreen=false\r\n[ACTION_KEYS]\r\nuse_flask_in_slot1=49\r\n')
+      }
       change(c)
       fs.mkdirSync(path.join(kept, 'apt-data'), { recursive: true })
       fs.writeFileSync(path.join(kept, 'apt-data/config.json'), JSON.stringify(c))
       made.add(real(kept))
+    },
+    /** Lines the game writes now, each what follows "[INFO Client 1] ". */
+    logged: (kept, no, said) => {
+      const d = new Date(), t = `${d.getFullYear()}/${two(d.getMonth() + 1)}/${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
+      fs.appendFileSync(path.join(kept, `Client${no}.txt`), said.map(l => `${t} ${d.getTime() % 1e9} cff94598 [${/^Generating/.test(l) ? 'DEBUG' : 'INFO'} Client 21088] ${l}\r\n`).join(''))
     },
     guarded: exe.includes(STOPS),
     /**
@@ -172,6 +180,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
       free()
       mayStart({ run, args: app, env: all, home, made })
       const s = new Session(tool('examples/guard'), program, args([tool('woke-app'), ...app]), all, kept)
+      s.kept = kept
       s.after = () => {
         keep(kept, path.join(ctx.results, 'files', path.basename(kept)))
         try { fs.rmSync(kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }) } catch (e) { say(`(left for the next run to clear: ${e.message})`) }
@@ -182,7 +191,7 @@ export async function main (argv, pc, areas = AREAS, say = console.log) {
   const trouble = () => { const c = changed(before, look(folders)); return c.length ? `real folders changed during it. ${c.slice(0, 20).join('; ')}${c.length > 20 ? `; and ${c.length - 20} more` : ''}` : null }
   const redo = earlier && new Set(earlier.results.filter(r => ['FAIL', 'REFUSED', 'NOT REACHED'].includes(r.result)).map(r => `${r.id} poe${r.game}`))
   const live = p => o.live || !p.live
-  const now = new Date(), two = v => String(v).padStart(2, '0')
+  const now = new Date()
   const stamp = `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`
   if (earlier && earlier.build !== build) say(`The app was built again since the run of ${last}: what passed then keeps its result, marked as from there.`)
   let asked = false

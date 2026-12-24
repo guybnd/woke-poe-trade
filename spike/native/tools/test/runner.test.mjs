@@ -7,6 +7,8 @@ import { spawn } from 'node:child_process'
 import { after, describe, test as one } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { badMoment, mayStart, real } from './safe.mjs'
+import { AREAS } from './run.mjs'
+import { cross, grown } from './png.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const roots = []
@@ -230,5 +232,20 @@ test('the list tells what is not written yet, apart from the rest', async () => 
   const { code } = await play(root, [], {}, { list })
   assert.equal(code, 0)
   assert.deepEqual(results(root).results.filter(x => x.result === 'NOT WRITTEN').map(x => `${x.id} ${x.game}`), ['league-list 1', 'league-list 2', 'first-setup 1'])
+})
+test('each part has a name of its own and says what it shows, and the pages parts have a time', () => {
+  const parts = AREAS.flatMap(a => a.parts.map(p => [a, p]))
+  assert.equal(new Set(parts.map(([, p]) => p.id)).size, parts.length)
+  for (const [a, p] of parts) assert.ok(p.id && p.proves.shows && (!a.page || p.limit > 0), p.id)
+  assert.ok(AREAS.filter(a => a.page).length >= 4)
+})
+test('a tool may wait for two stand-ins, never for the game', () => {
+  const home = path.join(pc(), 'data'), kept = path.join(home, 'a')
+  fs.mkdirSync(kept, { recursive: true })
+  const ask = title => mayStart({ run: 'tools', args: ['--title', title], env: { WOKE_NATIVE_KEPT: kept, WOKE_TEST_HOME: kept }, home, made: new Set() })
+  ask('Woke windows 1|Woke windows 2')
+  assert.throws(() => ask('Woke windows 1|Path of Exile'), /real game/)
+  assert.throws(() => ask('Woke windows 1|'), /titles is empty/)
+  assert.deepEqual([cross([0, 0, 10, 10], [5, 5, 10, 10]), grown([5, 5, 10, 10], -2)], [[5, 5, 5, 5], [7, 7, 6, 6]])
 })
 describe('the runner', { concurrency: 8 }, () => { for (const a of all) one(...a) })

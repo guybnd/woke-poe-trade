@@ -558,7 +558,7 @@ impl Overlay {
             }
             Said::PickedFile => self.notices.left_open.pick(),
             Said::Look(all) => self.looks(all, cx),
-            Said::Alert { title, body } => crate::tray::say(title, body),
+            Said::Alert { title, body } => { self.say(format!("price alert: {title}: {body}")); crate::tray::say(title, body) }
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),
             said => self.say(format!("not in the native app yet: {said:?}")),
@@ -1655,6 +1655,10 @@ impl Render for Overlay {
             })).children(self.loot_drawn(true, screen, cx)).children(self.hidden_note(cx)).children(self.lost.note().map(lost_drawn)).children(self.notices_drawn(cx)).children(self.log_drawn()).children(self.reminder_drawn()).children(self.drag_ears(cx)).children(self.rig_drawn(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
             .child(canvas(|_, _, _| (), |_, _, _, _| mark("painted")).absolute().size_0())
+            .children({
+                if let Some(b) = self.dock.read(cx).popup_at().filter(|_| self.dock_up()) { woke_ui::places::put("popup", b, self.scale) }
+                woke_ui::places::told()
+            })
     }
 }
 
@@ -1705,12 +1709,13 @@ pub fn run(args: &[String]) {
         Some((kind.into(), prop.into(), key.into()))
     }).collect();
     // A stand-in window's title, for tests.
-    // `--title` ending in 2 is PoE 2's stand-in.
+    // `--title` ending in 2 is PoE 2's stand-in; "Woke 1|Woke 2" waits for either, as in play.
     let flag = |f: &str| args.iter().any(|a| a == f);
     // Setup opens by itself the first time, but not in a test.
     let (setup, test) = (flag("--setup"), offline || flag("--title") || flag("--no-setup"));
     let stand_in = after("--title");
     let rigged = stand_in.is_some() && flag("--rig");
+    if log && stand_in.is_some() { woke_ui::places::on() }
     gpui_platform::application().run(move |cx| {
         let _starting = crate::faults::Starting;
         start(offline, cx);
@@ -1828,7 +1833,7 @@ pub fn run(args: &[String]) {
                 Ok(RawWindowHandle::Win32(h)) => h.hwnd.get(),
                 _ => 0,
             }).unwrap_or(0);
-            let titles = stand_in.map_or_else(|| titles(&first.setup.settings(), &first.setup.prefs()), |t| vec![t]);
+            let titles = stand_in.map_or_else(|| titles(&first.setup.settings(), &first.setup.prefs()), |t| t.split('|').map(str::to_owned).collect());
             platform::start(titles, move |e| {
                 // The item's picture is kept before anything is drawn over it.
                 match (&e, sight.sight()) {

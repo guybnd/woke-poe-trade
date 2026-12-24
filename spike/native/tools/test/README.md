@@ -56,6 +56,22 @@ It ends with 0 if all is well, 1 if not, 2 if it never started.
 - `guard.exe` holds every program it starts: they end with it, held keys are let
   go and the clipboard is put back, also when the script is killed.
 
+## How the tools are played
+
+`player.mjs` presses keys and clicks through `press.exe ... drive` and reads the
+tools' page by WebView2's debug port. What the app draws itself says where it is:
+with `--title` and `--log` it prints `dock where {...}` and `overlay where {...}`
+(`crates/ui/src/places.rs`), each `{"areas": [[name, [x, y, w, h]]], "words": []}`
+in real pixels. A build without a line a part needs: that part is NOT REACHED.
+
+The site in a tool is a page of this PC (`site.mjs`); the browser finds no other
+address. It is bright pink, so a picture shows what lies over it and what is left
+behind. Sound is measured as what the app's processes give to Windows, so it needs
+something to play on.
+
+Under the mouse a button has no `title`: the page's tooltip takes it. Move the
+mouse away before asking for it again.
+
 ## A new part
 
 In `parts/`: an area has `open(ctx, parts)`, which starts the app through

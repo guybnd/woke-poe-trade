@@ -88,7 +88,7 @@ impl Overlay {
     pub(super) fn page_undo_button(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         // In the game the mouse is the game's.
         let n = self.page_undo.filter(|_| self.active)?;
-        Some(woke_ui::widgets::button("page-undo").occlude().child("Undo").on_click(cx.listener(move |this, _, _, cx| {
+        Some(woke_ui::widgets::button("page-undo").occlude().child("Undo").children(woke_ui::places::spot("button undo")).on_click(cx.listener(move |this, _, _, cx| {
             this.page_undo = None;
             this.close(cx);
             this.tools.read(cx).to_dock(&serde_json::json!({ "do": "note-undo", "arg": n.to_string() }));
