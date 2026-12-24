@@ -207,7 +207,7 @@ impl Follower {
         let runs = thread.get_or_insert_with(|| {
             let (tell, asked) = channel();
             let shared = self.shared.clone();
-            let run = move || Run { shared, wanted: None, running: false, at: None, buf: vec![0; CHUNK] }.run(&asked);
+            let run = move || Run { shared, wanted: None, running: false, dropped: false, at: None, buf: vec![0; CHUNK] }.run(&asked);
             let thread = std::thread::Builder::new().name("game log".into()).spawn(run).expect("a thread");
             let (shared, to) = (self.shared.clone(), tell.clone());
             let look = pulse::look(NAME, move || {
@@ -270,6 +270,8 @@ struct Run {
     wanted: Option<String>,
     /// The running game chose the log, which beats a guess.
     running: bool,
+    /// What the last search found was dropped: another call came in meanwhile.
+    dropped: bool,
     at: Option<At>,
     buf: Vec<u8>,
 }
@@ -295,9 +297,11 @@ impl Run {
     }
 
     fn follow(&mut self, path: String, n: u64) {
-        if self.wanted.as_ref() == Some(&path) {
+        // The same again, for which that search was dropped, has to search itself.
+        if self.wanted.as_ref() == Some(&path) && !std::mem::take(&mut self.dropped) {
             return;
         }
+        self.dropped = false;
         self.wanted = Some(path.clone());
         self.running = false;
         self.close();
@@ -310,7 +314,8 @@ impl Run {
         self.running = running.is_some();
         let found = running.or_else(|| find_logs(true, game, game).into_iter().next().map(|f| f.path));
         // Something else was asked for during the search.
-        if self.shared.asked.load(SeqCst) == n
+        self.dropped = self.shared.asked.load(SeqCst) != n;
+        if !self.dropped
             && let Some(path) = found
         {
             self.open(path);
