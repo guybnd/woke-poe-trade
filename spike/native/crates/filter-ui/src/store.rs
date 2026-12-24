@@ -109,7 +109,7 @@ pub fn checked(b: &Built) -> Result<String, String> {
 /// The folder, and an order for its writes: they run on other threads, and an
 /// older one never lands on a newer.
 #[derive(Clone)]
-pub struct Disk { pub dir: PathBuf, games: Option<Games>, turns: Arc<Mutex<Turns>> }
+pub struct Disk { pub dir: PathBuf, games: Option<Games>, turns: Arc<Turns> }
 /// `home`: where the game keeps its settings, and filters unless you named another folder.
 #[derive(Clone)]
 struct Games { home: PathBuf, filters: PathBuf }
@@ -120,15 +120,19 @@ impl Games {
         Games { home, filters }
     }
 }
+/// `done` is held for as long as a write takes; the window's thread only ever asks for `given`.
 #[derive(Default)]
-struct Turns { given: HashMap<String, u64>, done: HashMap<String, u64> }
+struct Turns { given: Mutex<HashMap<String, u64>>, done: Mutex<HashMap<String, u64>>, /** The newest that is sure to be written: those before it needn't be. */ sure: Mutex<HashMap<String, u64>> }
 impl Turns {
     /// One line for a folder, however often it's opened: a rewrite with no window open lands before what the window writes next.
-    fn of(kept: &Path, game: Game) -> Arc<Mutex<Turns>> {
-        static ALL: Mutex<Option<HashMap<(PathBuf, bool), Arc<Mutex<Turns>>>>> = Mutex::new(None);
+    fn of(kept: &Path, game: Game) -> Arc<Turns> {
+        static ALL: Mutex<Option<HashMap<(PathBuf, bool), Arc<Turns>>>> = Mutex::new(None);
         ALL.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_default().entry((kept.into(), game == Game::Poe2)).or_default().clone()
     }
 }
+const SETTINGS: &str = "settings.json";
+/// As they were at the last start that could read them.
+const BACKUP: &str = "settings.backup.json";
 pub struct Turn { disk: Disk, name: String, n: u64 }
 impl Disk {
     /// `kept`: the app's own folder.
@@ -155,26 +159,64 @@ impl Disk {
     pub fn filters(&self) -> PathBuf { self.games.as_ref().map_or_else(|| self.dir.join("filters"), |g| g.filters.clone()) }
     /// Codes and filters saved for other players, and theirs to read.
     pub fn shared(&self) -> PathBuf { self.dir.join("shared") }
-    pub fn read(&self, name: &str) -> Value {
-        std::fs::read_to_string(self.dir.join(name)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null)
+    /// What nobody misses: null when it isn't there, or can't be read.
+    pub fn read(&self, name: &str) -> Value { self.strict(name).unwrap_or(Value::Null) }
+    /// Null when it isn't there. One that is and can't be read is an error: nothing is written over it.
+    pub fn strict(&self, name: &str) -> io::Result<Value> {
+        let Some(bytes) = woke_base::file::read(&self.dir.join(name))? else { return Ok(Value::Null) };
+        serde_json::from_slice(&bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{name}: {e}")))
+    }
+    /// The same, with a damaged one put aside for you: null then, and true.
+    pub fn mended(&self, name: &str) -> io::Result<(Value, bool)> {
+        match self.strict(name) {
+            Err(e) if e.kind() == io::ErrorKind::InvalidData => {
+                let file = self.dir.join(name);
+                std::fs::rename(&file, woke_base::file::broken(&file))?;
+                Ok((Value::Null, true))
+            }
+            v => Ok((v?, false)),
+        }
+    }
+    /// Your settings, or those of the last start when the file is damaged, with what to say then.
+    fn settings(&self) -> io::Result<(Value, Option<&'static str>)> {
+        let v = match self.strict(SETTINGS) {
+            Err(e) if e.kind() == io::ErrorKind::InvalidData => {
+                let (file, old) = (self.dir.join(SETTINGS), self.read(BACKUP));
+                if !old.is_object() {
+                    self.mended(SETTINGS)?;
+                    return Ok((Value::Null, Some("Your filter settings file was damaged, so the filter starts afresh. The damaged file is kept beside it.")));
+                }
+                // The damaged one stays until the other is on the disk: whatever fails here, the next try finds it again.
+                std::fs::copy(&file, woke_base::file::broken(&file))?;
+                woke_base::file::keep(&file, old.to_string().as_bytes())?;
+                return Ok((old, Some("Your filter settings file was damaged, so these are the ones from the last start. The damaged file is kept beside it.")));
+            }
+            v => v?,
+        };
+        if v.is_object() { let _ = woke_base::file::cache(&self.dir.join(BACKUP), v.to_string().as_bytes()); }
+        Ok((v, None))
     }
     /// Takes a place in line, on the thread that knows the order.
     pub fn turn(&self, name: &str) -> Turn {
-        let mut t = self.turns.lock().unwrap();
-        let n = t.given.entry(name.into()).or_default();
+        let mut given = self.turns.given.lock().unwrap_or_else(|e| e.into_inner());
+        let n = given.entry(name.into()).or_default();
         *n += 1;
         Turn { n: *n, disk: self.clone(), name: name.into() }
+    }
+    /// The same for a write that is on its way for certain: older ones still in line give way to it.
+    pub fn sure_turn(&self, name: &str) -> Turn {
+        let t = self.turn(name);
+        self.turns.sure.lock().unwrap_or_else(|e| e.into_inner()).insert(t.name.clone(), t.n);
+        t
     }
 }
 impl Turn {
     pub fn write(self, text: &str) -> io::Result<()> {
-        let mut t = self.disk.turns.lock().unwrap();
-        if t.done.get(&self.name).is_some_and(|d| *d > self.n) { return Ok(()) }
-        std::fs::create_dir_all(&self.disk.dir)?;
-        let (path, tmp) = (self.disk.dir.join(&self.name), self.disk.dir.join(format!("{}.tmp", self.name)));
-        std::fs::write(&tmp, text)?;
-        std::fs::rename(tmp, path)?;
-        t.done.insert(self.name, self.n);
+        let mut done = self.disk.turns.done.lock().unwrap_or_else(|e| e.into_inner());
+        let later = |m: &HashMap<String, u64>| m.get(&self.name).is_some_and(|n| *n > self.n);
+        if later(&done) || later(&self.disk.turns.sure.lock().unwrap_or_else(|e| e.into_inner())) { return Ok(()) }
+        woke_base::file::keep(&self.disk.dir.join(&self.name), text.as_bytes())?;
+        done.insert(self.name, self.n);
         Ok(())
     }
 }
@@ -224,18 +266,20 @@ pub fn write_filter(disk: &Disk, name: &str, text: &str, keep: Option<Why>, plac
 }
 
 /// Saved settings, or a new player's.
-pub struct Saved { pub profiles: Profiles, pub cfg: Config, pub timeline: Timeline, pub saves: Vec<Value>, pub hold: Option<StepHold> }
+pub struct Saved { pub profiles: Profiles, pub cfg: Config, pub timeline: Timeline, pub saves: Vec<Value>, pub hold: Option<StepHold>, /** What to say when the settings file was damaged. */ pub damaged: Option<&'static str> }
 pub fn history_file(profile: u64) -> String { format!("{}.json", history::doc_key(profile)) }
-pub fn read(disk: &Disk, t: &Tables) -> Saved {
+/// Fails when what is there can't be read just now: a new player's settings must not go over yours.
+pub fn read(disk: &Disk, t: &Tables) -> io::Result<Saved> {
     let game = t.game.game;
-    let v = disk.read("settings.json");
+    let (v, damaged) = disk.settings()?;
     let fresh = !v.is_object();
     let mut profiles = Profiles::read(if fresh { json!({}) } else { v }, game);
     let mut cfg = if fresh { Config::fresh(game) } else { profiles.settings().own(game) };
     cfg.settle(&t.game);
     profiles.keep(&cfg);
-    let kept = disk.read(&history_file(profiles.active()));
-    Saved { timeline: Timeline::read(&kept), saves: history::read_saves(&kept["saves"]), hold: StepHold::read(&disk.read("hold.json")), cfg, profiles }
+    let kept = disk.mended(&history_file(profiles.active()))?.0;
+    let hold = StepHold::read(&disk.mended("hold.json")?.0);
+    Ok(Saved { timeline: Timeline::read(&kept), saves: history::read_saves(&kept["saves"]), hold, cfg, profiles, damaged })
 }
 
 /// What the last save wrote, kept in the settings.
@@ -273,7 +317,7 @@ fn as_saved(profiles: &Profiles, game: Game) -> Option<Config> {
 /// one small read. Slow: never on the window's thread.
 pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::Result<bool> {
     let (stamp, place) = (disk.turn("settings.json"), before::place(false));
-    let v = disk.read("settings.json");
+    let v = disk.strict("settings.json")?;
     if m.prices.is_none() || !v["savedSettings"].is_object() || crate::Filter::too_old(m.at) { return Ok(false) }
     let mut kept = v.clone();
     let profiles = Profiles::read(v, game);
@@ -284,7 +328,7 @@ pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::R
     if saved.as_ref().is_some_and(|s| m.build_waits(s) || m.build.is_some() && s.build.as_ref().is_some_and(|b| *b != m.build_mark(&cfg.build_rules))) { return Ok(false) }
     let t = Tables::load(public, game)?;
     let m = &m.clone().heeding(&cfg);
-    let hold = StepHold::read(&disk.read("hold.json"));
+    let hold = StepHold::read(&disk.strict("hold.json")?);
     let turn = disk.turn("hold.json");
     let b = make(&t, &cfg, m, hold.as_ref(), true, now());
     let why = saved.map(|s| Why::since(&s, &t.stamp, m.at)).unwrap_or_default();
@@ -322,6 +366,30 @@ mod tests {
         assert_eq!(d.read("x.json"), 2);
         assert!(!dir.join("loot/poe2").exists());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+    /// Settings that can't be read are never taken for a new player's.
+    #[test]
+    fn settings_outlive_a_bad_read() {
+        for game in [Game::Poe1, Game::Poe2] {
+            let dir = temp(&format!("bad-{}", game == Game::Poe2));
+            let d = Disk::new(&dir, game);
+            let file = d.dir.join(SETTINGS);
+            assert_eq!(d.settings().unwrap(), (Value::Null, None));
+            d.turn(SETTINGS).write(r#"{"mine":1}"#).unwrap();
+            assert_eq!(d.settings().unwrap(), (json!({ "mine": 1 }), None));
+            // Damaged: put aside, and those of the last start are in use.
+            std::fs::write(&file, "{ half").unwrap();
+            assert!(d.strict(SETTINGS).is_err());
+            assert!(matches!(d.settings().unwrap(), (v, Some(_)) if v == json!({ "mine": 1 })));
+            // The next start has them too.
+            assert_eq!(d.settings().unwrap(), (json!({ "mine": 1 }), None));
+            assert!(std::fs::read_dir(&d.dir).unwrap().any(|f| std::fs::read(f.unwrap().path()).unwrap() == b"{ half"));
+            // There, and not to be read.
+            std::fs::remove_file(&file).unwrap();
+            std::fs::create_dir(&file).unwrap();
+            assert!(d.settings().is_err() && file.is_dir());
+            std::fs::remove_dir_all(dir).unwrap();
+        }
     }
     #[test]
     fn the_version_the_game_runs_is_held() {

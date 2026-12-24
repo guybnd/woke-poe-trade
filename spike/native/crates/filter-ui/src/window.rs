@@ -45,6 +45,8 @@ pub struct Editor {
     had: bool,
     toast: Option<(SharedString, Option<Undo>)>,
     toasts: usize,
+    /// The filter right after what the note is about: its Undo is for that alone.
+    then: Option<(u64, Part, usize)>,
     _subs: Vec<Subscription>,
 }
 impl EventEmitter<EditorEvent> for Editor {}
@@ -60,7 +62,15 @@ impl Editor {
         let p = PageCx { filter: filter.clone(), popups: popups.clone(), nav: nav.clone() };
         let (share, tour) = (cx.new(|_| ShareBox::new(p.clone())), cx.new(|_| Tour::new(p.clone())));
         let subs = vec![
-            cx.observe(&filter, |_, _, cx| cx.notify()),
+            cx.observe(&filter, |this, f, cx| {
+                let f = f.read(cx);
+                // Changed again since: that Undo would throw the later changes away.
+                if this.then.as_ref().is_some_and(|(p, part, level)| (*p, *level) != (f.profiles.active(), f.cfg.level) || !f.is_now(part)) {
+                    this.then = None;
+                    if let Some(t) = &mut this.toast { t.1 = None }
+                }
+                cx.notify()
+            }),
             cx.observe(&popups, |_, _, cx| cx.notify()),
             cx.observe(&ask, |_, _, cx| cx.notify()),
             cx.observe(&share, |_, _, cx| cx.notify()),
@@ -87,7 +97,7 @@ impl Editor {
         let lost = cx.on_focus_lost(window, |this: &mut Self, window, cx| if std::mem::take(&mut this.had) { window.focus(&this.focus, cx) });
         let subs = subs.into_iter().chain([lost]).collect();
         let finder = cx.new(|cx| Finder::new(&p, &find, window, cx));
-        Editor { p, pages: HashMap::new(), ask, share, tour, find, finder, focus: cx.focus_handle(), had: false, toast: None, toasts: 0, _subs: subs }
+        Editor { p, pages: HashMap::new(), ask, share, tour, find, finder, focus: cx.focus_handle(), had: false, toast: None, toasts: 0, then: None, _subs: subs }
     }
     pub fn filter(&self) -> &Entity<Filter> { &self.p.filter }
     pub fn search_box(&self) -> &Entity<Field> { &self.find }
@@ -121,6 +131,8 @@ impl Editor {
     /// Shows the steps for a new file, as after its first save.
     pub fn show_new_file(&mut self, cx: &mut Context<Self>) { self.p.filter.update(cx, |f, cx| f.show_new_file(cx)) }
     fn say(&mut self, t: SharedString, undo: Option<Undo>, cx: &mut Context<Self>) {
+        let f = self.p.filter.read(cx);
+        self.then = undo.is_some().then(|| (f.profiles.active(), f.settings_now(), f.cfg.level));
         self.toast = Some((t, undo));
         self.toasts += 1;
         let mine = self.toasts;
