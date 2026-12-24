@@ -21,9 +21,27 @@ pub struct Around {
     /// When the app started; the log has whole seconds.
     since: i64,
     announced: Mutex<HashMap<String, i64>>,
+    /// What was given to the disk in the last minute, oldest first. One made anew reads the
+    /// history at once, and may be there before it.
+    given: Mutex<Vec<(i64, Game, What)>>,
 }
+const ON_ITS_WAY: i64 = 60_000;
 impl Around {
-    pub fn new(now: i64) -> Arc<Around> { Arc::new(Around { since: now.div_euclid(1000) * 1000, announced: Mutex::default() }) }
+    pub fn new(now: i64) -> Arc<Around> { Arc::new(Around { since: now.div_euclid(1000) * 1000, announced: Mutex::default(), given: Mutex::default() }) }
+    fn give(&self, now: i64, game: Game, what: &What) {
+        let mut all = self.given.lock().unwrap_or_else(|e| e.into_inner());
+        all.retain(|g| now - g.0 < ON_ITS_WAY);
+        all.push((now, game, what.clone()));
+    }
+    /// A file as it will be with all of that in it.
+    fn with_given(&self, now: i64, game: Game, list: &mut Vec<Offer>) {
+        let all = self.given.lock().unwrap_or_else(|e| e.into_inner());
+        for (_, _, what) in all.iter().filter(|g| g.1 == game && now - g.0 < ON_ITS_WAY) {
+            let id = match what { What::Keep(o) => &o.id, What::Delete(id) => id };
+            list.retain(|o| o.id != *id);
+            if let What::Keep(o) = what { list.insert(0, (**o).clone()) }
+        }
+    }
 }
 
 /// Any item is asked for by its name alone.
@@ -123,6 +141,7 @@ impl Hands for Here<'_, '_> {
     fn league(&self) -> String { self.cx.played().league.to_string() }
     fn chat(&mut self, text: &str) -> u32 { self.cx.chat(text) }
     fn keep(&mut self, s: Save) {
+        self.around.give(self.cx.now(), self.game, &s.what);
         let (op, args, why) = match &s.what {
             What::Keep(o) => ("offer-history-add", json!({ "offer": o }), "save the offer history"),
             What::Delete(id) => ("offer-history-delete", json!({ "id": id }), "remove the offer"),
@@ -191,7 +210,7 @@ impl Trades {
         let mut here = Here { cx, around: &self.around, game };
         t.tries += 1;
         match said {
-            Ok(list) => t.desk.loaded(list, &mut here),
+            Ok(mut list) => { here.around.with_given(here.cx.now(), game, &mut list); t.desk.loaded(list, &mut here) }
             // Held by another program for a moment: once more.
             Err(_) if t.tries < TRIES => return,
             Err(e) => t.desk.trouble(format!("Couldn't read the offer history: {e}")),

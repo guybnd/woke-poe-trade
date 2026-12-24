@@ -13,13 +13,14 @@ use woke_trades::feature::{Around, Do, KIND, Shown, Trades};
 
 type Lines = Vec<(String, Option<i64>)>;
 #[derive(Default)]
-struct Fake { settings: Mutex<Arc<Value>>, asked: Mutex<Vec<(String, Value)>>, offers: Mutex<[Vec<Value>; 2]>, trades: Mutex<[Vec<Value>; 2]>, locked: AtomicBool, logs: Mutex<[Lines; 2]>, chat: Mutex<Vec<String>>, sounds: AtomicU32, faults: AtomicU32 }
+struct Fake { settings: Mutex<Arc<Value>>, asked: Mutex<Vec<(String, Value)>>, offers: Mutex<[Vec<Value>; 2]>, trades: Mutex<[Vec<Value>; 2]>, locked: AtomicBool, logs: Mutex<[Lines; 2]>, chat: Mutex<Vec<String>>, sounds: AtomicU32, faults: AtomicU32, /** The next sound is a fault. */ breaks: AtomicBool, slow: AtomicBool }
 impl App for Fake {
     fn settings(&self) -> Arc<Value> { self.settings.lock().unwrap().clone() }
     fn change(&self, f: &mut dyn FnMut(&mut Value)) { let mut s = self.settings.lock().unwrap(); let mut v = (**s).clone(); f(&mut v); *s = Arc::new(v) }
     fn ask(&self, game: Option<Game>, op: &str, args: &Value) -> Asked {
         if self.locked.load(SeqCst) { return Err("held by another program".into()) }
         let g = two(game.expect("a game's file"));
+        if op == "offer-history-add" && self.slow.load(SeqCst) { std::thread::sleep(Duration::from_millis(400)) }
         self.asked.lock().unwrap().push((op.into(), args.clone()));
         let (mut offers, mut trades) = (self.offers.lock().unwrap(), self.trades.lock().unwrap());
         Ok(match op {
@@ -38,7 +39,7 @@ impl App for Fake {
     }
     fn chat(&self, text: &str) -> u32 { let mut c = self.chat.lock().unwrap(); c.push(text.into()); c.len() as u32 }
     fn search_stash(&self, _: &str) {}
-    fn sound(&self, _: Sound) { self.sounds.fetch_add(1, SeqCst); }
+    fn sound(&self, _: Sound) { assert!(!self.breaks.swap(false, SeqCst), "made to break"); self.sounds.fetch_add(1, SeqCst); }
     fn open(&self, _: &str, _: Value) {}
     fn link(&self, _: &str) {}
     fn alert(&self, _: &str, _: &str) {}
@@ -264,5 +265,29 @@ fn what_you_did_in_one_game_holds_after_going_to_the_other() {
         let s = r.until("there again", is(other));
         assert!(s.note.is_none() && s.count == 0, "{s:?}");
         r.stop();
+    }
+}
+
+#[test]
+fn a_fault_right_after_closing_an_offer_doesnt_open_it_again() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let mut r = run(g, Arc::default());
+        r.write(&wants(g, "Closed"));
+        let s = r.until("came", |s| s.count == 1);
+        r.app.slow.store(true, SeqCst);
+        r.h.act(Do::Dismiss(s.offers[0].offer.id.clone()));
+        r.until("closed", |s| s.count == 0);
+        r.app.breaks.store(true, SeqCst);
+        r.write(&wants(g, "Breaks"));
+        // That line is lost with the fault; the next comes through.
+        let end = Instant::now() + Duration::from_secs(5);
+        while r.app.faults.load(SeqCst) == 0 { assert!(Instant::now() < end, "no fault"); std::thread::sleep(Duration::from_millis(1)) }
+        assert!(r.app.offers.lock().unwrap()[two(g)].is_empty(), "the disk has it already: the test shows nothing");
+        r.write(&wants(g, "Next"));
+        let s = r.until("made anew", |s| s.offers.iter().any(|o| o.offer.who == "Next"));
+        assert!(!s.offers.iter().any(|o| o.offer.who == "Closed" && o.offer.is_open()), "{s:?}");
+        assert!(s.offers.iter().map(|o| &o.offer).chain(&s.older).any(|o| o.who == "Closed"), "{s:?}");
+        r.app.faults.store(0, SeqCst);
+        assert!(whos(&r.stop().offers.lock().unwrap()[two(g)]).contains(&"Closed"));
     }
 }
