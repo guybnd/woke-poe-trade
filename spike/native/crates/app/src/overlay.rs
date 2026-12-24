@@ -1963,7 +1963,11 @@ pub fn run(args: &[String]) {
             let _dock = [
                 cx.subscribe_in(&dock, window, |this: &mut Overlay, _, e: &DockEvent, w, cx| this.docked(e, w, cx)),
                 // A box that had the keyboard is gone: Escape and the overlay's key still work.
-                cx.on_focus_lost(window, |this: &mut Overlay, w, cx| w.focus(&this.keys, cx)),
+                // A button that was pressed and went, as the end of the item card's tour: the card keeps its keys.
+                cx.on_focus_lost(window, |this: &mut Overlay, w, cx| {
+                    let to = match &this.open { Some(Open { shown: Shown::Rule { card, .. }, .. }) => card.focus_handle(cx), _ => this.keys.clone() };
+                    w.focus(&to, cx)
+                }),
             ];
             let play = play::new(settings.clone(), log && told, window, cx);
             let kept = kept::new(cx);
