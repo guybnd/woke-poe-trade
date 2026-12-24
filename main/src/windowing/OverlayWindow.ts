@@ -206,27 +206,25 @@ export class OverlayWindow {
     this.noteState('dock card clicked')
   }
 
-  // The mouse left a clicked dock icon or card. If you tabbed to another program
-  // in the meantime, the game mustn't jump back in front of it.
+  // The mouse left a clicked dock icon or card.
   releaseCard = (why = 'mouse left the dock card') => {
-    if (!this.isCardActive) return
-    if (this.isFocused || OverlayController.targetHasFocus) {
-      this.assertGameActive(why)
-    } else {
-      this.isCardActive = false
-      this.isInteractable = false
-      this.setClickThrough(true, why)
-    }
+    if (this.isCardActive) this.assertGameActive(why)
   }
 
+  // If you tabbed to another program in the meantime, the game mustn't jump back
+  // in front of it, nor its hotkeys come on there: both wait for the game.
   assertGameActive = (why: unknown = 'back to the game') => {
     this.why = typeof why === 'string' ? why : 'back to the game'
     if (this.isInteractable) {
       this.isCardActive = false
       this.isInteractable = false
-      OverlayController.focusTarget()
-      this.mirrorLibrary(true)
-      this.poeWindow.isActive = true
+      if (this.isFocused || OverlayController.targetHasFocus || OverlayController.overlayTookFocus) {
+        OverlayController.focusTarget()
+        this.mirrorLibrary(true)
+        this.poeWindow.isActive = true
+      } else {
+        this.setClickThrough(true, this.why)
+      }
     }
     this.noteState(this.why)
   }

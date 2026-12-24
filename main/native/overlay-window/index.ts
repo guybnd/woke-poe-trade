@@ -73,6 +73,9 @@ class OverlayFollower {
   // The game's picture (no title bar), in physical pixels.
   targetBounds: Rectangle = { x: 0, y: 0, width: 0, height: 0 }
   targetHasFocus = false
+  // The overlay took the front from the game, but overlayHasFocus still said no:
+  // Windows can be a moment behind its own event. Until the front moves again.
+  overlayTookFocus = false
 
   private window?: BrowserWindow
   private started = false
@@ -97,10 +100,14 @@ class OverlayFollower {
     this.started = true
     this.window = window
     window?.on('blur', () => {
+      this.overlayTookFocus = false
       // Overlay to some other program (to the game is handled by its focus).
       if (!this.targetHasFocus && this.handingFocusTo !== 'game') window.hide()
     })
-    window?.on('focus', () => { this.handingFocusTo = undefined })
+    window?.on('focus', () => {
+      this.handingFocusTo = undefined
+      this.overlayTookFocus = false
+    })
     addon.start(window?.getNativeWindowHandle(), title, e => { this.handle(e) })
   }
 
@@ -140,17 +147,20 @@ class OverlayFollower {
       case FOCUS:
         this.handingFocusTo = undefined
         this.targetHasFocus = true
+        this.overlayTookFocus = false
         this.window?.setIgnoreMouseEvents(true)
         if (this.window && !this.window.isVisible()) this.showOverGame(this.window)
         this.events.emit('focus')
         break
       case BLUR:
         this.targetHasFocus = false
-        if (!this.wentToOverlay(e.toOverlay)) this.window?.hide()
+        if (this.wentToOverlay(e.toOverlay)) this.overlayTookFocus = !this.overlayHasFocus
+        else this.window?.hide()
         this.events.emit('blur')
         break
       case DETACH:
         this.targetHasFocus = false
+        this.overlayTookFocus = false
         this.window?.hide()
         this.events.emit('detach')
         break

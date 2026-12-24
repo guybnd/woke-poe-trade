@@ -49,7 +49,7 @@ class Desktop {
 
   addon = {
     start: (_h: unknown, _title: string, cb: (e: object) => void) => { this.send = cb },
-    focusTarget: () => { this.bring('game') },
+    focusTarget: () => { if (!this.refuses) this.bring('game') },
     overlayInFront: () => !this.lagging && this.front === 'overlay'
   }
 }
@@ -105,7 +105,7 @@ async function start (title: string) {
     },
     clipboard: {},
     dialog: {},
-    screen: { screenToDipRect: (_w: unknown, r: object) => r, getCursorScreenPoint: () => ({ x: 0, y: 0 }) }
+    screen: { screenToDipRect: (_w: unknown, r: object) => r, getCursorScreenPoint: () => ({ x: 0, y: 0 }), dipToScreenPoint: (p: object) => p, dipToScreenRect: (_w: unknown, r: object) => r }
   }
   vi.doMock('electron', () => ({ ...electron, default: electron }))
   vi.doMock('../../main/native/addon', () => ({
@@ -329,6 +329,104 @@ describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (titl
     desk.arrive()
     await settle()
     expect(on()).toBe(false)
+  })
+
+  // An open price check follows the mouse, and gives the game the front back
+  // when the mouse leaves it.
+  const openCheck = async (refused: boolean, lagging = false) => {
+    const app = await start(title)
+    const { Shortcuts } = await import('../../main/src/shortcuts/Shortcuts')
+    const { uIOhook } = await import('../../main/native/uiohook')
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const fromPage: Record<string, (e: any) => void> = {}
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const server = { onEventAnyClient (name: string, cb: (e: any) => void) { fromPage[name] = cb }, sendEventTo () {} } as any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const shortcuts = await Shortcuts.create({ write () {} } as any, app.overlay, app.game, {} as any, server)
+    shortcuts.updateActions([{ shortcut: 'Shift + Space', action: { type: 'toggle-overlay' }, keepModKeys: true }], false, false, true)
+    desk.refuses = refused
+    desk.lagging = lagging
+    app.overlay.assertOverlayActive()
+    fromPage['OVERLAY->MAIN::track-area']({ holdKey: 'Ctrl', closeThreshold: 40, dpr: 1, from: { x: 100, y: 100 }, area: { x: 50, y: 50, width: 200, height: 200 } })
+    const settle = async () => { await vi.advanceTimersByTimeAsync(0) }
+    await settle()
+    expect(desk.front).toBe(refused ? 'game' : 'overlay')
+    return {
+      ...app,
+      settle,
+      hotkeysOn: () => hotkeys.has('Shift+Space'),
+      mouseLeaves: async () => {
+        uIOhook.emit('mousemove', { x: 900, y: 900, ctrlKey: false, altKey: false } as never)
+        await settle()
+      }
+    }
+  }
+
+  it.each([true, false])('the mouse leaving a refused price check changes nothing in another program (Windows refuses again: %s)', async (again) => {
+    const { overlay, game, window, settle, hotkeysOn, mouseLeaves } = await openCheck(true)
+    desk.bring('other')
+    await settle()
+    expect(hotkeysOn()).toBe(false)
+
+    desk.refuses = again
+    await mouseLeaves()
+    expect.soft(desk.front).toBe('other')
+    expect.soft(hotkeysOn()).toBe(false)
+    expect.soft(game.isActive).toBe(false)
+    expect.soft(window.visible).toBe(false)
+
+    // And the game still works when the player is back in it.
+    desk.bring('game')
+    await settle()
+    expect.soft(hotkeysOn()).toBe(true)
+    expect.soft(window.visible).toBe(true)
+    expect.soft(window.clickThrough).toBe(true)
+    expect.soft(overlay.isInteractable).toBe(false)
+  })
+
+  it.each([true, false])('the mouse leaving a price check gives the game its hotkeys back at once (Windows refused the overlay: %s)', async (refused) => {
+    const { overlay, game, window, hotkeysOn, mouseLeaves } = await openCheck(refused)
+    desk.refuses = false
+    await mouseLeaves()
+    expect(desk.front).toBe('game')
+    expect(hotkeysOn()).toBe(true)
+    expect(game.isActive).toBe(true)
+    expect(overlay.isInteractable).toBe(false)
+    expect(window.visible).toBe(true)
+    expect(window.clickThrough).toBe(true)
+  })
+
+  it('the mouse leaving a price check goes back to the game while Windows is a moment behind its own event', async () => {
+    const { overlay, game, hotkeysOn, mouseLeaves } = await openCheck(false, true)
+    expect(overlay.isFocused).toBe(false) // what Windows still says
+    await mouseLeaves()
+    expect(desk.front).toBe('game')
+    expect(hotkeysOn()).toBe(true)
+    expect(game.isActive).toBe(true)
+  })
+
+  it('the mouse leaving a price check that had the front changes nothing in another program', async () => {
+    const { game, window, settle, hotkeysOn, mouseLeaves } = await openCheck(false)
+    desk.bring('other')
+    await settle()
+    await mouseLeaves()
+    expect(desk.front).toBe('other')
+    expect(hotkeysOn()).toBe(false)
+    expect(game.isActive).toBe(false)
+    expect(window.visible).toBe(false)
+  })
+
+  it.each([true, false])('and neither when Electron hears about the lost front only after that (Windows refuses the game: %s)', async (refused) => {
+    const { game, window, settle, hotkeysOn, mouseLeaves } = await openCheck(false)
+    desk.refuses = refused
+    desk.front = 'other'
+    await mouseLeaves()
+    window.setActive(false)
+    await settle()
+    expect(desk.front).toBe('other')
+    expect(hotkeysOn()).toBe(false)
+    expect(game.isActive).toBe(false)
+    expect(window.visible).toBe(false)
   })
 
   it('a dock card that was refused the front never pulls the game over another program', async () => {

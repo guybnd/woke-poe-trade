@@ -283,6 +283,12 @@ async function run (game, deskExe) {
       await ask('front', 'other')
       await expect('another program hides the overlay after that too', gone)
       await expect('and lets go of the hotkeys again', () => hotkeys(false))
+      // The price check can still ask to go back: not over another program.
+      await until(() => inFront('other'))
+      await door('backToGame')
+      await wait(500)
+      const stays = [await inFront('other'), await gone(), await hotkeys(false)]
+      check(stays.every(x => x === true), 'going back to the game leaves that program alone', JSON.stringify(stays))
       await ask('front', 'game')
       await expect('and the game brings both back', async () => { const r = await onGame(); return r === true ? hotkeys(true) : r })
     } else {
