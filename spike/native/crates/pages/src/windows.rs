@@ -404,22 +404,26 @@ pub unsafe fn run(id: u64, call: u64, v: &ICoreWebView2, code: &str, say: Say) -
 /// many cookies there were. None of them is read.
 pub fn forget(v: &ICoreWebView2, home: Home, told: impl FnOnce(usize) + 'static) -> Result<()> {
     unsafe {
-        for what in home.storage() {
-            let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
-            v.CallDevToolsProtocolMethod(w!("Storage.clearDataForOrigin"), &HSTRING::from(what), &done)?;
-        }
-        let all = v.cast::<ICoreWebView2_2>()?.CookieManager()?;
+        let (all, page) = (v.cast::<ICoreWebView2_2>()?.CookieManager()?, v.clone());
         let from = all.clone();
         let got = GetCookiesCompletedHandler::create(Box::new(move |done, list| {
-            done?;
-            let list = list.ok_or(E_POINTER)?;
-            let (mut count, mut dropped) = (0, 0);
-            list.Count(&mut count)?;
-            for i in 0..count {
-                let cookie = list.GetValueAtIndex(i)?;
-                if home.owns_cookie(&text(|p| cookie.Domain(p))?) { from.DeleteCookie(&cookie)?; dropped += 1 }
+            // The storage after the cookies: clearing it takes the cookies of the
+            // very address along, and they wouldn't be counted.
+            let cookies = done.and_then(|()| {
+                let list = list.ok_or(E_POINTER)?;
+                let (mut count, mut dropped) = (0, 0);
+                list.Count(&mut count)?;
+                for i in 0..count {
+                    let cookie = list.GetValueAtIndex(i)?;
+                    if home.owns_cookie(&text(|p| cookie.Domain(p))?) { from.DeleteCookie(&cookie)?; dropped += 1 }
+                }
+                Ok(dropped)
+            });
+            for what in home.storage() {
+                let done = CallDevToolsProtocolMethodCompletedHandler::create(Box::new(|_, _| Ok(())));
+                page.CallDevToolsProtocolMethod(w!("Storage.clearDataForOrigin"), &HSTRING::from(what), &done)?;
             }
-            told(dropped);
+            told(cookies?);
             Ok(())
         }));
         // No address: those of every site and path.

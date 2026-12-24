@@ -685,6 +685,19 @@ impl Pass {
         self.outs.store(core.outs, SeqCst);
         !core.wiping && !core.left
     }
+    /// The app's login, for the browser that lost its own: only while it counts,
+    /// and not for a window from before a sign-out.
+    pub fn kept(&self) -> Option<Secret> {
+        let core = lock(&self.login.core);
+        if core.wiping || core.left || core.outs != self.outs.load(SeqCst) || !matches!(core.status, Status::Kept | Status::In(_)) { return None }
+        self.login.parts.main.jar().and_then(Jar::session)
+    }
+    /// The site says that this other cookie is a visitor's, and there is a login
+    /// for its place. Asks the site: not for a window's thread.
+    pub fn is_nobodys(&self, value: String) -> bool {
+        let Some(other) = Secret::new(value) else { return false };
+        self.kept().is_some() && matches!(self.login.find_out(other).0, Account::Out) && self.kept().is_some()
+    }
     /// The site's cookie after someone may have signed in on its own page. It
     /// counts once the site has said whose it is, and not after a sign-out.
     /// Asks the site: not for a window's thread.
@@ -721,6 +734,13 @@ impl Pass {
             if lock(&me.core).turn != turn { return }
         }
     }
+}
+
+/// The domain the site gives its login cookie: every address of it.
+pub fn wide(site: &str) -> String {
+    let host = site.split_once("://").map_or(site, |s| s.1).split(['/', ':']).next().unwrap_or_default();
+    // A bare address, as the tests' own, has only itself.
+    if host.parse::<std::net::IpAddr>().is_ok() { host.into() } else { format!(".{}", host.strip_prefix("www.").unwrap_or(host)) }
 }
 
 /// The app's connection. It has no cookies to show: only the service sees the login.

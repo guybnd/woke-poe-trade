@@ -39,7 +39,8 @@ impl signed::Opener for Opener {
         let tell = move |news: News| mouth.later(move || heard(id, turn, news));
         let pass = self.login.pass();
         let options = Options { title: String::new(), url: url.into(), place: Place::Inside { parent: frame }, data: self.data.clone(), new_windows_here: false, login: None, own: None };
-        let (home, site, keys, gate, words) = (self.home.clone(), self.site.clone(), self.keys.clone(), pass.clone(), tell.clone());
+        let (home, site, keys, words) = (self.home.clone(), self.site.clone(), self.keys.clone(), tell.clone());
+        let gate = Door { pass: pass.clone(), site: self.site.clone() };
         let fill = move |c: &_, v: &_| {
             let flow = Rc::new(RefCell::new(Flow::new(home.clone())));
             FLOW.with(|f| *f.borrow_mut() = Some(flow.clone()));
@@ -73,6 +74,7 @@ impl signed::Opener for Opener {
                 log(format!("the trade site in a tool: {why}"));
                 news(if why == woke_web::PAGE_ENDED { News::Again } else { News::Failed })
             }
+            Event::Uneasy(why) => log(format!("the trade site in a tool: {why}")),
             Event::Closed { cleanly } => {
                 FLOW.with(|f| f.borrow_mut().take());
                 if !cleanly { log("the trade site in a tool had to be ended".into()) }
@@ -118,7 +120,11 @@ impl signed::View for View {
 }
 fn sent() { if let Some(f) = FLOW.with(|f| f.borrow().clone()) { f.borrow_mut().sent() } }
 
-impl woke_web::Gate for Pass {
-    fn waits(&self) -> bool { Pass::waits(self) }
-    fn is_open(&self) -> bool { Pass::is_open(self) }
+/// A `Pass` for windows on this site, "https://www.pathofexile.com": the browser has the app's login there.
+pub struct Door { pub pass: Pass, pub site: String }
+impl woke_web::Gate for Door {
+    fn waits(&self) -> bool { self.pass.waits() }
+    fn is_open(&self) -> bool { self.pass.is_open() }
+    fn kept(&self) -> Option<woke_web::Kept> { self.pass.kept().map(|s| woke_web::Kept { site: self.site.clone(), domain: crate::wide(&self.site), name: SESSION.into(), value: s.expose().into() }) }
+    fn is_nobodys(&self, value: String) -> bool { self.pass.is_nobodys(value) }
 }

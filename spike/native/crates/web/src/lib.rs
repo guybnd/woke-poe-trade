@@ -17,7 +17,7 @@ mod window;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
-pub use window::{address, read_login};
+pub use window::{address, is_asleep, read_login};
 use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2, ICoreWebView2Controller};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
@@ -46,7 +46,16 @@ pub trait Gate: Send + Sync {
     fn waits(&self) -> bool;
     /// The same at this moment, asked once the folder is held.
     fn is_open(&self) -> bool;
+    /// The app's login, if its browser is to have it. Its own copy can be lost:
+    /// Edge writes a new cookie down up to half a minute late, and a crash or a
+    /// power cut before that leaves the app signed in and the browser not.
+    fn kept(&self) -> Option<Kept> { None }
+    /// The browser has this other one. Asks the site, on a thread of its own:
+    /// true when it is a visitor's, and `kept` belongs in its place.
+    fn is_nobodys(&self, _value: String) -> bool { false }
 }
+/// A login for one site's browser. Not `Debug`: it must not end up in a log.
+pub struct Kept { /** "https://www.pathofexile.com". */ pub site: String, /** Of the cookie, as the site's own has it: ".pathofexile.com". */ pub domain: String, pub name: String, pub value: String }
 type Fill = Box<dyn FnOnce(&ICoreWebView2Controller, &ICoreWebView2) -> windows::core::Result<()> + Send>;
 /// What only some windows have.
 #[derive(Default)]
@@ -95,6 +104,8 @@ pub enum Event {
     Ending,
     /// It couldn't be made; `Closed` follows.
     Failed(String),
+    /// Something for the log; the window goes on.
+    Uneasy(String),
     /// The window is gone. False: its browser had to be ended by force.
     Closed { cleanly: bool },
 }
@@ -211,7 +222,7 @@ impl Browser {
                 if !closed { heard(Event::Failed("the last sign-out isn't finished".into())) }
                 return heard(Event::Closed { cleanly: true })
             };
-            window::run(options, extra.fill, theirs, Box::new(heard))
+            window::run(options, extra, theirs, Box::new(heard))
         })?;
         Ok(Browser { line })
     }

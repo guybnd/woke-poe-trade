@@ -79,6 +79,65 @@ fn a_note_that_stays_costs_no_good_login() {
     assert!(!r.dir.join("web").exists() && r.kept().is_none());
 }
 
+/// A crash right after a sign-in, before Edge wrote the cookie down: the app is
+/// signed in and its browser isn't. It gets the app's, and only while that counts.
+#[test]
+fn the_browser_gets_a_lost_login_back() {
+    let r = signed_in("back");
+    // The next start, with what is on the disk.
+    let r = start(&r.site, r.dir.clone(), QUICK);
+    let p = r.login.pass();
+    assert!(p.waits() && p.is_open());
+    let kept = |p: &Pass| p.kept().map(|s| s.expose().to_string());
+    assert_eq!((r.login.status(), kept(&p).as_deref()), (Status::Kept, Some("good")));
+    r.login.check();
+    assert_eq!((r.login.status(), kept(&p).as_deref()), (me(), Some("good")));
+    // Another cookie in there: a visitor's makes room, someone's doesn't, nor one the site says nothing about.
+    r.site.session("visitor", None);
+    r.site.session("other", Some("Next#0002"));
+    assert!(p.is_nobodys("visitor".into()) && p.is_nobodys("unknown".into()) && !p.is_nobodys("other".into()));
+    r.site.set(|w| w.mood = Mood::Down);
+    assert!(!p.is_nobodys("visitor".into()));
+    r.site.set(|w| w.mood = Mood::Fine);
+    assert_eq!((r.login.status(), r.kept().as_deref()), (me(), Some("good")));
+    // Ended by the site: not given.
+    r.site.end("good");
+    r.login.check();
+    assert_eq!((r.login.status(), kept(&p), p.is_nobodys("visitor".into())), (Status::Expired, None, false));
+}
+#[test]
+fn never_after_a_sign_out() {
+    for noted in [true, false] {
+        let r = signed_in("back-out");
+        let p = r.login.pass();
+        assert!(p.is_open() && p.kept().is_some());
+        r.site.session("visitor", None);
+        let lock = r.dir.join("web/locked");
+        if noted { std::fs::write(&lock, "").unwrap() }
+        // It comes while the site is asked about another cookie.
+        r.site.set(|w| w.holds = Some("/my-account".into()));
+        let it = p.clone();
+        let asks = std::thread::spawn(move || it.is_nobodys("visitor".into()));
+        r.site.until_held();
+        assert_eq!(r.login.sign_out().is_err(), noted);
+        r.site.set(|w| w.holds = None);
+        assert!(!asks.join().unwrap() && p.kept().is_none());
+        if noted { std::fs::remove_file(&lock).unwrap() }
+        // Someone signed in after it: the old window still gets nothing, a new one does.
+        assert!(p.waits());
+        assert_eq!(r.login.sign_out(), Ok(()));
+        r.site.session("new", Some("Made#0001"));
+        let new = r.login.pass();
+        assert!(new.waits() && new.is_open() && new.kept().is_none());
+        new.offer("new".into());
+        assert_eq!((new.kept().map(|s| s.expose().to_string()).as_deref(), p.kept().is_none()), (Some("new"), true));
+    }
+}
+#[test]
+fn the_cookies_domain() {
+    for (site, domain) in [("https://www.pathofexile.com", ".pathofexile.com"), ("https://pathofexile.com", ".pathofexile.com"), ("http://127.0.0.1:81", "127.0.0.1")] { assert_eq!(wide(site), domain) }
+}
+
 #[test]
 fn a_sign_in_on_the_site_is_the_apps() {
     let site = Site::new();

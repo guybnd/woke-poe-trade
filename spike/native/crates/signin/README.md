@@ -40,6 +40,7 @@ the site: `tool.rs`, by the rules in `crates/pages/src/signed.rs`.
 - Only `https://www.pathofexile.com` and `https://pathofexile.com` go there. A link to any other site goes to the tools' own browser, which has no login, and a link back returns. Another site is only shown there on the way of a sign-in that began on the site's own login page: until it is back, the tool goes elsewhere, or 10 minutes are over.
 - The tool's page can run the three scripts today's tools run there, to the letter, and gets their answers. It never gets the login, nor an address from the way of a sign-in.
 - A `Pass` lets a window onto the folder: it waits for a sign-out under way, and refuses while an unfinished one left something. The price check's trade site asks it too.
+- The browser can lose its own copy of the login: Edge writes a new cookie down up to half a minute late, so a crash or a power cut right after signing in loses it, while `login.bin` was saved before the sign-in was reported. A window of the `web` browser therefore looks before its first page, and gives the browser the app's login back when it has none, or when the site says that the one it has is a visitor's. Never after a sign-out, and only for pathofexile.com.
 - Signing in on the site itself signs the app in, once the account page has said whose login it is.
 - It costs memory while its tool is open, or while a live search in it is read. Out of sight for 5 seconds it sleeps.
 
@@ -62,17 +63,26 @@ Not run on Windows yet: the site inside a tool (steps 3 and 8), and the last cha
 No real login needed:
 
 1. `cargo test -p woke-signin -p woke-web -p woke-net`.
-2. `cargo run -p woke-signin --example window`: ends with "all good" in under a minute. It also puts a page to sleep and checks that login news wakes it.
-3. `cargo run -p woke-signin --example tool`: ends with "all good" after a few minutes, or stops at what isn't so. Don't touch the mouse or cover its window meanwhile. Send back all it prints. It proves, for PoE 1 and PoE 2, on the made-up site with a made-up login:
-   - first what no document settles: a window of one browser shows inside one of the other's (it reads the colour on screen);
-   - signed in, signed out, expired and signed in on the site itself, with the tool open; the price check's site beside it in the same browser;
-   - other sites, a pop-up and a frame never get the login;
-   - a login an earlier build left in the `tools` folder (made up here, in a folder of its own) is dropped at a start and at a sign-out, and another site's cookie stays;
-   - closed with its tool, closed mid-load, its browser ended by force, the app closed and the app ended by force, with a start and a sign-out right after;
-   - a live search with the tool closed, and a sign-out during it.
-   The `MEMORY` lines are the measurement: before opening, open and awake, asleep, tool closed, a live search with the tool closed, and after it. "Tool closed" and "the live search over" should be about "before opening", with 1 browser.
+2. `cargo run -p woke-signin --example window`: the sign-in window, signing out with a trade window open, and a sleeping page that login news wakes.
+3. `cargo run -p woke-signin --example tool`: takes several minutes. Don't touch the mouse or cover its window meanwhile. Send back all it prints. For PoE 1 and PoE 2, on the made-up site with a made-up login:
+   - `starts`: the tools' browser opens at all. If it doesn't, the rest is skipped.
+   - `one-window`: what no document settles: a window of one browser shows inside one of the other's (it reads the colour on screen).
+   - `signed-in`: a visitor, then signed in; the price check's site beside it in the same browser; asleep and back.
+   - `elsewhere`: other sites, a pop-up and a frame never get the login.
+   - `login-ends`: expired, signed out and signed in on the site itself, with the tool open.
+   - `tool-closes`: closed with its tool, a live search with the tool closed, closed mid-load.
+   - `browser-breaks`: its browser ended by force, and a sign-out during a live search.
+   - `put-back`: the browser lost the login, or has a visitor's: it gets the app's again, and not after a sign-out.
+   - `memory`: the `MEMORY` lines are the measurement. "Tool closed" and "the live search over" should be about "before opening", with 1 browser.
+   - `old-login`: a login an earlier build left in the `tools` folder is dropped at a start and at a sign-out, and another site's cookie stays.
+   - `app-closes`, `app-crashes`: the app closed, and ended by force with a start and a sign-out right after.
 
-   Stops at "the site's colour on screen": the window doesn't show inside the other's. Say so before anything else is tried: the way out is a window of its own over the tool's place, still on the `web` browser.
+   If `one-window` fails at the site's colour, the window doesn't show inside the other's. Say so before anything else is tried: the way out is a window of its own over the tool's place, still on the `web` browser.
+
+Both run each part by itself, in a new folder and with a time limit, and go on
+after one that fails. They end with what passed, failed and was skipped: "all
+good" and exit code 0, or 1. Names run only those parts: `cargo run -p woke-signin
+--example tool -- old-login put-back-poe2`.
 
 With the login that is there (`WOKE_NATIVE_KEPT` as usual), in this order:
 

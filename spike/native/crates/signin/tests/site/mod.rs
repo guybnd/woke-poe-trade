@@ -119,6 +119,7 @@ fn answer(w: &World, method: &str, path: &str, cookie: Option<&str>, body: &str)
         "/login" => page(200, "", "<title>Log in</title><a href=/signed>Sign in</a><script>setTimeout(()=>location='/signed',300)</script>"),
         // Only the real window comes here (examples/window.rs).
         "/signed" => page(200, "Set-Cookie: POESESSID=made-up-login; Path=/; HttpOnly; Max-Age=86400", "<title>Signed in</title>Signed in"),
+        "/visits" => page(200, "Set-Cookie: POESESSID=made-up-visitor; Path=/; HttpOnly; Max-Age=86400", "<title>A visit</title>A visit"),
         // The trade site's own pages, for the real browser (examples/tool.rs).
         _ if route.starts_with("/trade/") || route.starts_with("/trade2/") => page(200, "", &trade_page(path, account.as_deref())),
         "/elsewhere" => page(200, "", "<title>elsewhere</title><script>fetch('/read?'+encodeURIComponent(document.cookie))</script>Another site"),

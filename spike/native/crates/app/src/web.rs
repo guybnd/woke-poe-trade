@@ -93,6 +93,7 @@ impl Web {
         let (id, tell) = (self.count, self.tell.clone());
         // Not onto what an unfinished sign-out left: it would open with the last login.
         let gate = login().inspect_err(|e| crate::faults::note(&format!("browser window: {e}"))).ok()?.pass();
+        let gate = woke_signin::tool::Door { pass: gate, site: "https://www.pathofexile.com".into() };
         let browser = Browser::open_with(options, Extra { gate: Some(Arc::new(gate)), fill: None }, move |e| { let _ = tell.unbounded_send((id, e)); }).ok()?;
         Some(Window { id, browser })
     }
@@ -155,7 +156,7 @@ impl Web {
                 platform::send(Cmd::Friend(window));
                 w.browser.focus();
             }
-            Event::Failed(e) => cx.emit(WebEvent::Log(format!("browser window: {e}"))),
+            Event::Failed(e) | Event::Uneasy(e) => cx.emit(WebEvent::Log(format!("browser window: {e}"))),
             Event::Closed { cleanly } => {
                 self.trade = None;
                 if !cleanly { cx.emit(WebEvent::Log("a browser window had to be ended".into())) }

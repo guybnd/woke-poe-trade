@@ -1,6 +1,6 @@
 //! The window's own thread: its message loop, the page in it, and seeing the
 //! browser's processes off when it closes.
-use super::{Browser, Cmd, Fill, OnPage, Event, Line, Options, Place, WM_WAKE, is_account_page, is_page, is_signed_in_page, loader, page};
+use super::{Browser, Cmd, Extra, Fill, Gate, Kept, OnPage, Event, Line, Options, Place, WM_WAKE, is_account_page, is_page, is_signed_in_page, loader, page};
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
@@ -40,6 +40,9 @@ struct State {
     controller: Option<ICoreWebView2Controller>,
     view: Option<ICoreWebView2>,
     fill: Option<Fill>,
+    gate: Option<Arc<dyn Gate>>,
+    /// Its first address is still ahead.
+    is_new: bool,
     /// For the page, from before there was one.
     later: Vec<OnPage>,
     browser: Option<(u32, HANDLE)>,
@@ -72,7 +75,7 @@ pub fn tell(e: Event) {
     HEARD.with(|h| *h.borrow_mut() = Some(heard));
 }
 
-pub fn run(options: Options, fill: Option<Fill>, line: Arc<Mutex<Line>>, heard: Heard) {
+pub fn run(options: Options, extra: Extra, line: Arc<Mutex<Line>>, heard: Heard) {
     HEARD.with(|h| *h.borrow_mut() = Some(heard));
     let mut cleanly = true;
     unsafe {
@@ -85,7 +88,7 @@ pub fn run(options: Options, fill: Option<Fill>, line: Arc<Mutex<Line>>, heard: 
             Ok(window) => {
                 STATE.with(|s| {
                     *s.borrow_mut() = Some(State {
-                        window, options, line: line.clone(), making: true, waits: 0, closing: false, env: None, controller: None, view: None, fill, later: vec![], browser: None,
+                        window, options, line: line.clone(), making: true, waits: 0, closing: false, env: None, controller: None, view: None, fill: extra.fill, gate: extra.gate, is_new: true, later: vec![], browser: None,
                     })
                 });
                 line.lock().unwrap_or_else(|e| e.into_inner()).window = window.0 as isize;
@@ -231,8 +234,8 @@ fn obey(cmd: Cmd) {
                 let _ = ShowWindow(window, if on { SW_SHOWNOACTIVATE } else { SW_HIDE });
             }
             Cmd::Go(url) if is_page(&url) => match view {
-                Some(v) => { let _ = v.Navigate(&HSTRING::from(url)); }
-                None => { with(|s| s.options.url = url); }
+                Some(v) if with(|s| s.is_new) != Some(true) => { let _ = v.Navigate(&HSTRING::from(url)); }
+                _ => { with(|s| s.options.url = url); }
             },
             Cmd::Go(_) => {}
             Cmd::Focus => {
@@ -420,10 +423,69 @@ fn fill(controller: ICoreWebView2Controller) -> Result<()> {
         if let Some(fill) = with(|s| s.fill.take()).flatten() { fill(&controller, &view)? }
         fit(window, &controller)?;
         controller.SetIsVisible(IsWindowVisible(window).as_bool())?;
-        view.Navigate(&HSTRING::from(if is_page(&options.url) { options.url.as_str() } else { "about:blank" }))?;
+        // With the login in place first, where one belongs.
+        match with(|s| s.gate.clone()).flatten().and_then(|g| g.kept().map(|k| (g, k))) {
+            Some((gate, kept)) => if let Err(e) = put_back(&view, gate, kept) { tell(Event::Uneasy(format!("the login in the browser: {}", e.message()))); first_page(&view)? },
+            None => first_page(&view)?,
+        }
         for what in with(|s| std::mem::take(&mut s.later)).unwrap_or_default() { what(&controller, &view) }
         Ok(())
     }
+}
+
+/// To its first address, once.
+unsafe fn first_page(view: &ICoreWebView2) -> Result<()> {
+    let Some(Some(url)) = with(|s| std::mem::take(&mut s.is_new).then(|| s.options.url.clone())) else { return Ok(()) };
+    unsafe { view.Navigate(&HSTRING::from(if is_page(&url) { url.as_str() } else { "about:blank" })) }
+}
+/// Gives the browser the app's login if it has none, then opens the first page.
+/// Another one is left alone until the site has said that it is a visitor's.
+unsafe fn put_back(view: &ICoreWebView2, gate: Arc<dyn Gate>, kept: Kept) -> Result<()> {
+    let (of, name, page) = (kept.site.clone(), kept.name.clone(), view.clone());
+    unsafe {
+        cookies(view, &of, &name, move |there| {
+            if with(|s| s.closing) != Some(false) { return }
+            match there {
+                Ok(all) if all.is_empty() => if let Err(e) = give(&page, &kept) { tell(Event::Uneasy(format!("the login in the browser: {}", e.message()))) },
+                Ok(all) if !all.contains(&kept.value) => ask_about(all, gate, kept.site),
+                Ok(_) => {}
+                Err(e) => tell(Event::Uneasy(format!("the login in the browser: {}", e.message()))),
+            }
+            let _ = first_page(&page);
+        })
+    }
+}
+fn ask_about(all: Vec<String>, gate: Arc<dyn Gate>, site: String) {
+    let Some(line) = with(|s| s.line.clone()) else { return };
+    std::thread::spawn(move || {
+        if !all.into_iter().all(|v| gate.is_nobodys(v)) { return }
+        super::send(&line, Cmd::Page(Box::new(move |_, v| {
+            // Signed out meanwhile: there is none to give.
+            let Some(kept) = gate.kept() else { return };
+            let done = unsafe { drop_login(v, &kept) }.and_then(|()| give(v, &kept));
+            if let Err(e) = done { return tell(Event::Uneasy(format!("the login in the browser: {}", e.message()))) }
+            // Someone signing in there right now isn't disturbed.
+            if address(v).is_ok_and(|url| is_signed_in_page(&url, &site)) { let _ = unsafe { v.Reload() }; }
+        })));
+    });
+}
+unsafe fn drop_login(view: &ICoreWebView2, kept: &Kept) -> Result<()> {
+    unsafe { view.cast::<ICoreWebView2_2>()?.CookieManager()?.DeleteCookies(&HSTRING::from(&kept.name), &HSTRING::from(&kept.site)) }
+}
+/// For as long as this browser runs: the next one is given it anew.
+fn give(view: &ICoreWebView2, kept: &Kept) -> Result<()> {
+    unsafe {
+        let all = view.cast::<ICoreWebView2_2>()?.CookieManager()?;
+        let cookie = all.CreateCookie(&HSTRING::from(&kept.name), &HSTRING::from(&kept.value), &HSTRING::from(&kept.domain), w!("/"))?;
+        cookie.SetIsHttpOnly(true)?;
+        cookie.SetIsSecure(kept.site.starts_with("https:"))?;
+        all.AddOrUpdateCookie(&cookie)
+    }
+}
+/// The page stopped, and what memory it can spare is back with Windows.
+pub fn is_asleep(view: &ICoreWebView2) -> bool {
+    let mut asleep = Default::default();
+    view.cast::<ICoreWebView2_3>().and_then(|v| unsafe { v.IsSuspended(&mut asleep) }).is_ok() && asleep.as_bool()
 }
 
 /// When the page ends by itself it loads again, unless it keeps doing that.
@@ -544,19 +606,26 @@ unsafe fn watch_login(view: &ICoreWebView2, (site, name): (String, String)) -> R
 pub fn address(view: &ICoreWebView2) -> Result<String> { text(|p| unsafe { view.Source(p) }) }
 /// The site's login cookie, if it has one. For `told` alone: not for a log.
 pub fn read_login(view: &ICoreWebView2, site: &str, name: &str, mut told: impl FnMut(String) + 'static) -> Result<()> {
+    unsafe { cookies(view, site, name, move |all| all.into_iter().flatten().for_each(&mut told)) }
+}
+/// The values of this name that the site is sent, the empty ones left out.
+unsafe fn cookies(view: &ICoreWebView2, site: &str, name: &str, told: impl FnOnce(Result<Vec<String>>) + 'static) -> Result<()> {
     let name = name.to_string();
     unsafe {
         let got = GetCookiesCompletedHandler::create(Box::new(move |done, list| {
-            done?;
-            let Some(list) = list else { return Ok(()) };
-            let mut count = 0;
-            list.Count(&mut count)?;
-            for i in 0..count {
-                let cookie = list.GetValueAtIndex(i)?;
-                if text(|p| cookie.Name(p))? != name { continue }
-                let value = text(|p| cookie.Value(p))?;
-                if !value.is_empty() { told(value) }
-            }
+            let read = || -> Result<Vec<String>> {
+                done?;
+                let (list, mut count, mut all) = (list.ok_or(E_FAIL)?, 0, vec![]);
+                list.Count(&mut count)?;
+                for i in 0..count {
+                    let cookie = list.GetValueAtIndex(i)?;
+                    if text(|p| cookie.Name(p))? != name { continue }
+                    let value = text(|p| cookie.Value(p))?;
+                    if !value.is_empty() { all.push(value) }
+                }
+                Ok(all)
+            };
+            told(read());
             Ok(())
         }));
         view.cast::<ICoreWebView2_2>()?.CookieManager()?.GetCookies(&HSTRING::from(site), &got)
