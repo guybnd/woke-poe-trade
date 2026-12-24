@@ -98,6 +98,16 @@ pub trait Transport: Send + Sync {
     }
 }
 
+/// One connection for everyone who holds it.
+impl<T: Transport + ?Sized> Transport for std::sync::Arc<T> {
+    fn send(&self, req: &Request) -> Result<Response, String> {
+        (**self).send(req)
+    }
+    fn jar(&self) -> Option<&Jar> {
+        (**self).jar()
+    }
+}
+
 /// Where a redirect leads: one of our sites and a path there, or nowhere we go.
 fn hop(host: &str, to: &str) -> Option<(String, String)> {
     let to = to.split('#').next()?;
@@ -197,7 +207,8 @@ mod win {
             // Today's app hands the address to the browser, which encodes what it must.
             let path = escape_path(&req.path);
             let mut head = head(req);
-            if let Some(cookies) = self.jar.header(&req.host, &path) {
+            let (cookies, turn) = self.jar.header_now(&req.host, &path);
+            if let Some(cookies) = cookies {
                 head += &format!("\r\nCookie: {cookies}");
             }
             let (path, head) = (wide(&path), wide(&head));
@@ -213,7 +224,7 @@ mod win {
                 check(WinHttpReceiveResponse(call.0, null_mut()))?;
                 let (status, mut headers) = read_headers(&call)?;
                 for (_, set) in headers.0.iter().filter(|(k, _)| k == "set-cookie") {
-                    self.jar.take(&req.host, set);
+                    self.jar.take_for(&req.host, set, turn);
                 }
                 // Nothing past here sees a cookie.
                 headers.0.retain(|(k, _)| k != "set-cookie");
