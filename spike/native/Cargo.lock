@@ -7645,6 +7645,7 @@ dependencies = [
  "windows 0.62.2",
  "woke-background",
  "woke-core",
+ "woke-home",
  "woke-net",
  "woke-pages",
  "woke-web",
