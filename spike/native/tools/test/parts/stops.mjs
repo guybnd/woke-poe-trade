@@ -12,7 +12,7 @@ export default [{
   name: 'guard', first: true, start: 20000,
   open: async () => ({ log: [], close: async () => null, picture: async () => false }),
   parts: [{
-    id: 'guard-stops', limit: 90000,
+    id: 'guard-stops', covers: [], limit: 90000,
     proves: { shows: "Started as a test without a made-up user's folder or one of its own, the app ends with code 78 at once, keeps nothing, and no real folder changed.", not: 'Real folders given by name: only the unit tests of crates/home try those.' },
     run: async (s, finds, ctx) => {
       for (const [name, change] of TRIES) {

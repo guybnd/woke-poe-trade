@@ -34,7 +34,7 @@ const run = id => async (s, finds) => {
   if (how === 'the test program ended') finds.check(how, false)
   return how
 }
-const part = (id, limit, shows, not) => ({ id, limit: limit * 1000, proves: { shows, not }, run: run(id) })
+const part = (id, limit, shows, not) => ({ id, covers: [], limit: limit * 1000, proves: { shows, not }, run: run(id) })
 
 export default [{
   name: 'game', start: 120000, open: open(), parts: [

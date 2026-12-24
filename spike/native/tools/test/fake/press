@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Stands in for examples/press.rs `reads`. FAKE_READS: {"<scene>": "none" | "big"}
+// Stands in for examples/press.rs `reads`, and with `drive` hands over to drive.mjs. FAKE_READS: {"<scene>": "none" | "big"}
+if (process.argv.includes('drive')) return import('./drive.mjs')
 const { spawn } = require('node:child_process'), fs = require('node:fs')
 const a = process.argv.slice(2), cut = a.indexOf('--'), what = JSON.parse(process.env.FAKE_READS ?? '{}')
 const app = spawn(a[cut + 1], a.slice(cut + 2), { stdio: ['ignore', 'pipe', 'inherit'] })
