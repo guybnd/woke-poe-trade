@@ -92,7 +92,10 @@ fn crashed(code: i32) -> bool { code as u32 >= 0xC000_0000 || code == 101 }
 /// that is done, and this process has nothing left to do. Only for the app as a
 /// player starts it: a test or a measurement runs without the second process.
 pub fn watch(args: &[String]) -> bool {
-    let plain = args.iter().enumerate().all(|(i, a)| a == "--setup" || a == woke_home::TEST || a.starts_with("--listen") || a == "--after" || i > 0 && args[i - 1] == "--after");
+    // What a test hears by goes along, and only a test's.
+    let test = args.iter().any(|a| a == woke_home::TEST);
+    let told = move |a: &String| a == woke_home::TEST || test && ["--log", "--quits"].contains(&a.as_str());
+    let plain = args.iter().enumerate().all(|(i, a)| a == "--setup" || told(a) || a.starts_with("--listen") || a == "--after" || i > 0 && args[i - 1] == "--after");
     let Ok(exe) = std::env::current_exe() else { return false };
     if !plain { return false }
     let (mut args, mut ends): (Vec<String>, Vec<Instant>) = (args.to_vec(), vec![]);
@@ -102,7 +105,7 @@ pub fn watch(args: &[String]) -> bool {
         ends.retain(|e| e.elapsed() < WITHIN);
         ends.push(Instant::now());
         if ends.len() > MOST { return true }
-        args.retain(|a| a.starts_with("--listen") || a == woke_home::TEST);
+        args.retain(|a| a.starts_with("--listen") || told(a));
         args.extend([AFTER_CRASH.into(), format!("{:#x}", code as u32)]);
     }
 }
