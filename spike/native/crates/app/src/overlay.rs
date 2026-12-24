@@ -169,11 +169,15 @@ impl Books {
     }
 }
 
-/// The trade client and price book of one game.
-pub fn market(poe2: bool, kept: Option<Client>, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
+/// A client for one game's trade site and leagues.
+pub fn client(poe2: bool) -> Result<Client, String> {
     /// The trade site's limits, for both games and as long as the app runs.
     static OWED: LazyLock<Owed> = LazyLock::new(Owed::default);
-    let client = match kept { Some(c) => { c.clear_trade_cache(); c } None => Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?, OWED.clone()) };
+    Ok(Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?, OWED.clone()))
+}
+/// The trade client and price book of one game.
+pub fn market(poe2: bool, kept: Option<Client>, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
+    let client = match kept { Some(c) => { c.clear_trade_cache(); c } None => client(poe2)? };
     let prices = Prices::new(&client, paths::kept(), paths::data().join("data"), changed);
     Ok(Market { client, prices: Arc::new(prices) })
 }
@@ -1747,7 +1751,7 @@ pub fn run(args: &[String]) {
         if !test { crate::tray::start(word.clone()) }
         let tips = word.clone();
         woke_ui::tips::heard_by(move || { let _ = tips.unbounded_send(Word::Tips); });
-        let host = Host::new(word.clone(), !test);
+        let host = Host::new(word.clone(), !test, offline);
         if !test { crate::admin::start(host.setup.clone(), word) }
         looks::first(|| host.setup.page_storage(), cx);
         let (first, sight, titled) = (host.clone(), host.clone(), stand_in.is_some());
