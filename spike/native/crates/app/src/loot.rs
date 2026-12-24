@@ -106,7 +106,7 @@ pub fn run(args: &[String]) {
         }, move |w, cx| cx.new(|cx| {
             let filter = filter(game, books, cx);
             let editor = editor(filter, w, cx);
-            let events = cx.subscribe(&editor, |_, _, e, cx| match e { EditorEvent::Close => cx.quit() });
+            let events = cx.subscribe(&editor, |_, _, e, cx| if matches!(e, EditorEvent::Close) { cx.quit() });
             Alone { editor, _events: events }
         }));
         cx.spawn(async move |cx| {
