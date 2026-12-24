@@ -147,6 +147,9 @@ export interface Toast {
   beside?: { top: number, bottom: number }
   // Takes the mouse while it's over it, so Undo can be clicked in game.
   clickable: boolean
+  until: number
+  // The dock icon it belongs to: the native app shows it there while the page is off screen.
+  icon?: string
 }
 
 export const toasts = shallowRef<Toast[]>([])
@@ -164,6 +167,8 @@ export function toast (text: string, opts: { undo?: () => void, anchor?: Element
   // At the bottom of the screen, a note stands above an icon row kept there.
   const row = r || opts.center ? undefined : window.document?.querySelector('[data-dock-row]')?.getBoundingClientRect()
   const over = row && row.height > 0 && row.bottom > window.innerHeight - 140 ? row : undefined
+  const of = opts.anchor?.closest<HTMLElement>('[data-dock], [data-native-card]')?.dataset
+  const ms = opts.ms ?? 5000
   const t: Toast = {
     id: nextId++,
     text,
@@ -172,10 +177,12 @@ export function toast (text: string, opts: { undo?: () => void, anchor?: Element
     x: r ? r.left + r.width / 2 : window.innerWidth / 2,
     y: r ? r.bottom - 10 : opts.center ? Math.round(window.innerHeight * 0.3) : window.innerHeight - 80,
     beside: r && opts.dock ? { top: r.top, bottom: r.bottom } : over && { top: over.top, bottom: over.bottom },
-    clickable: opts.dock === true && opts.undo != null
+    clickable: opts.dock === true && opts.undo != null,
+    until: Date.now() + ms,
+    icon: of?.dock ?? of?.nativeCard
   }
   toasts.value = [...toasts.value.filter(o => Math.abs(o.y - t.y) > 4 || Math.abs(o.x - t.x) > 4), t]
-  setTimeout(() => dismissToast(t.id), opts.ms ?? 5000)
+  setTimeout(() => dismissToast(t.id), ms)
   return t.id
 }
 

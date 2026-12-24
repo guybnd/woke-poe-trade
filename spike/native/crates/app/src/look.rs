@@ -13,7 +13,7 @@ pub fn run(args: &[String]) {
         crate::overlay::start(false, cx);
         woke_panel::item_tip::set_data_root(crate::paths::data());
         let books = Books::read(game).expect("data");
-        let market = market(game == Game::Poe2, || ()).expect("trade client");
+        let market = market(game == Game::Poe2, None, || ()).expect("trade client");
         let signed_in = market.client.clone();
         let full = size(px(woke_panel::WIDTH), px(height));
         cx.spawn(async move |cx| {

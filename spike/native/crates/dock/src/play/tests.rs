@@ -515,8 +515,13 @@ fn a_note_of_the_page_shows_and_its_undo_goes_back() {
         // Pressed too late, or twice: nothing.
         c.undo();
         assert!(!c.said().iter().any(|e| matches!(e, PlayEvent::Page(v) if v["do"] == "note-undo")));
-        c.note(&json!({ "n": 9, "text": "" }));
+        // The page is back on screen and shows them itself: only its own note ends.
+        c.note(&json!({ "n": 9, "text": "Window hidden", "undo": true, "ms": 10000 }));
+        c.note(&json!({ "n": 0 }));
         assert!(c.toast.is_none());
+        c.toast = Some(Toast { id: None, text: "ours".into(), until: c.world.now + 5_000., back: Back::Module("trade".into()) });
+        c.note(&json!({ "n": 0 }));
+        assert!(c.toast.is_some());
     }
 }
 

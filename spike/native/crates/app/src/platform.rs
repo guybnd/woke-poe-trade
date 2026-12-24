@@ -54,6 +54,9 @@ pub enum Cmd {
     Show(bool),
     OpenOverlay,
     FocusGame,
+    /// The overlay's key, while a site inside a tool has the keyboard: the browser
+    /// tells nobody of a key that types something (Shift + Space).
+    SiteKey(Option<String>),
     Track { from: (i32, i32), area: Rect, close_px: f64, hold: Hold },
     StopTrack,
     /// See [`set_hit_areas`] and [`set_shown_without_focus`].
@@ -97,6 +100,8 @@ pub enum Event {
     Pressed { id: u32, right: bool },
     /// The box on a hit area has the keyboard no longer, or didn't get it: it closes.
     KeyboardLost,
+    /// The overlay's key, pressed on a site.
+    SiteKey,
     /// Alt went down or up in the game, which gets it too; only while there are hit areas.
     Alt(bool),
     /// Hotkeys another program holds, or the game's own.
@@ -111,6 +116,7 @@ pub enum Event {
 
 const WM_CMD: u32 = WM_APP + 1;
 const RESCUE_ID: i32 = 1;
+const SITE_ID: i32 = 2;
 const FIRST_ID: i32 = 10;
 const TIMER_ACTIONS: usize = 1;
 const TIMER_UNHOOK: usize = 2;
@@ -300,6 +306,7 @@ fn run(titles: Vec<String>) {
                 WM_HOTKEY => {
                     let id = msg.wParam.0 as i32;
                     if id == RESCUE_ID { rescue() }
+                    else if id == SITE_ID { emit(Event::SiteKey) }
                     else if let Some(hk) = with(|s| s.hotkeys.get((id - FIRST_ID) as usize).cloned()) {
                         pressed(&hk, &mut actions, &mut pc);
                         log(format!("hotkey {}", hk.shortcut));
@@ -393,6 +400,8 @@ fn command(c: Cmd, actions: &mut GameActions, pc: &mut Windows) {
         Cmd::Show(on) => { with(|s| s.show = on); place(); }
         Cmd::OpenOverlay => open_overlay(),
         Cmd::FocusGame => focus_game(),
+        // Late, with the game in front again: its own hotkeys are on.
+        Cmd::SiteKey(key) => site_key(key.filter(|_| with(|s| s.open))),
         Cmd::Track { from, area, close_px, hold } => {
             with(|s| s.track = Some(Track { from, area, close_px, hold }));
             hook_mouse();
@@ -721,6 +730,7 @@ fn game_gone() {
     with(|s| { s.game = 0; s.game_active = false; s.open = false; s.typing = false; s.rect = Rect::default() });
     stop_track();
     unregister();
+    site_key(None);
     listen();
     place();
     emit(Event::GameGone);
@@ -750,6 +760,7 @@ fn on_foreground() {
     if is_game == was_game && open == was_open && typing == was_typing { place(); return }
     with(|s| { s.game_active = is_game; s.open = open });
     if was_open != open { click_through(!open) }
+    if !open { site_key(None) }
     if is_game != was_game { if is_game { register() } else { unregister() } }
     if is_game != was_game || open != was_open { listen() }
     if !is_game && !is_overlay { stop_track() }
@@ -1083,7 +1094,7 @@ fn name_of(vk: u32) -> String {
 }
 
 /// "Ctrl + Alt + D" to what Windows takes. None: a key it can't use.
-fn parse_keys(s: &str) -> Option<(HOT_KEY_MODIFIERS, u32)> {
+pub fn parse_keys(s: &str) -> Option<(HOT_KEY_MODIFIERS, u32)> {
     let (mut m, mut vk) = (MOD_NOREPEAT, None);
     for k in s.split(" + ") {
         match k {
@@ -1094,6 +1105,11 @@ fn parse_keys(s: &str) -> Option<(HOT_KEY_MODIFIERS, u32)> {
     Some((m, vk?))
 }
 
+fn site_key(key: Option<String>) {
+    unsafe { let _ = UnregisterHotKey(None, SITE_ID); }
+    let Some((m, vk)) = key.as_deref().and_then(parse_keys) else { return };
+    if unsafe { RegisterHotKey(None, SITE_ID, m, vk) }.is_err() { log(format!("{} doesn't work on a site: taken", key.unwrap_or_default())) }
+}
 fn register() {
     let keys: Vec<String> = with(|s| s.hotkeys.iter().map(|h| h.shortcut.clone()).collect());
     let mut failed = vec![];

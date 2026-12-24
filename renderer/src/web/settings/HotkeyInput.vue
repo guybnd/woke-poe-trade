@@ -1,6 +1,6 @@
 <template>
   <!-- Press a key to set it. Its value shows as the placeholder: nothing is typed here. -->
-  <input class="px-1 rounded bg-gray-900 font-poe text-center" :class="{ 'placeholder-red-400': !modelValue }"
+  <input data-takes-hotkey class="px-1 rounded bg-gray-900 font-poe text-center" :class="{ 'placeholder-red-400': !modelValue }"
     :placeholder="modelValue || t('settings.no_key')"
     @keydown.prevent @keyup.prevent.stop="take" />
 </template>

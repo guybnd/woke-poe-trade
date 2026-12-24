@@ -76,7 +76,7 @@ export class FakeApp {
   logWatcher: GameLogWatcher | null = null
   overlayWindow: OverlayWindow | null = null
   // What the 'draw-mode' op answers: false is a start without the graphics card.
-  gpuDrawing = true
+  gpuDrawing = process.env.WOKE_NO_GPU !== '1'
   // The game is running and only lists filter files it has seen: a new one
   // comes back as created, as on Windows with the game open. Reset per boot.
   newFilterFiles = false

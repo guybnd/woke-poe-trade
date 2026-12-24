@@ -9,6 +9,7 @@ use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 use woke_core::{GameData, Namespace};
 use woke_net::prices::book::PriceBook;
 use woke_net::prices::units::PriceUnit;
@@ -70,6 +71,27 @@ impl Overlay {
             this.marks.undo = None;
             this.marks.over.update(cx, |o, cx| o.undo(cx));
             this.close(cx);
+        })))
+    }
+    /// A note of the page while it is off screen; a number 0 ends it, the page shows its own again.
+    /// The row over the game has it while you play, else it stands where ours do.
+    pub(super) fn page_note(&mut self, note: &Value, window: &mut Window, cx: &mut Context<Self>) {
+        self.play.icons.update(cx, |p, cx| p.note(if self.active { &Value::Null } else { note }, cx));
+        let text = note["text"].as_str().unwrap_or_default();
+        if !text.is_empty() && self.active {
+            self.note_for(text.to_owned(), Duration::from_millis(note["ms"].as_u64().unwrap_or(5000)), window, cx);
+            self.page_undo = note["n"].as_u64().filter(|_| note["undo"] == true);
+            self.page_noted = Some(self.noted);
+        } else if text.is_empty() && self.page_noted.take() == Some(self.noted) && matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) }
+        self.playing(cx);
+    }
+    pub(super) fn page_undo_button(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        // In the game the mouse is the game's.
+        let n = self.page_undo.filter(|_| self.active)?;
+        Some(woke_ui::widgets::button("page-undo").occlude().child("Undo").on_click(cx.listener(move |this, _, _, cx| {
+            this.page_undo = None;
+            this.close(cx);
+            this.tools.read(cx).to_dock(&serde_json::json!({ "do": "note-undo", "arg": n.to_string() }));
         })))
     }
     pub(super) fn marks_clear(&self, cx: &mut Context<Self>) {

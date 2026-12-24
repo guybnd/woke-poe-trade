@@ -169,10 +169,10 @@ impl Books {
 }
 
 /// The trade client and price book of one game.
-pub fn market(poe2: bool, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
+pub fn market(poe2: bool, kept: Option<Client>, changed: impl Fn() + Send + Sync + 'static) -> Result<Market, String> {
     /// The trade site's limits, for both games and as long as the app runs.
     static OWED: LazyLock<Owed> = LazyLock::new(Owed::default);
-    let client = Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?, OWED.clone());
+    let client = match kept { Some(c) => { c.clear_trade_cache(); c } None => Client::on(ClientOptions { poe2, ..Default::default() }, crate::web::connection()?, OWED.clone()) };
     let prices = Prices::new(&client, paths::kept(), paths::data().join("data"), changed);
     Ok(Market { client, prices: Arc::new(prices) })
 }
@@ -281,6 +281,10 @@ pub struct Overlay {
     pub(crate) filter: Option<Entity<Filter>>,
     /// What the note on screen can undo, and what the filter knows of the game and the build.
     undo: Option<Back>,
+    /// The number of the page's note on screen, for its Undo.
+    page_undo: Option<u64>,
+    /// When a note of the page's last went up here.
+    page_noted: Option<Instant>,
     ties: loot_ties::Ties,
     /// The last areas you entered, for a filter that is read later.
     areas: Vec<(String, u32)>,
@@ -372,6 +376,7 @@ impl Overlay {
             // The dock's, once it asks for them (platform::set_hit_areas).
             Event::MouseOver(ids) => self.play.icons.update(cx, |p, cx| p.mouse_over(&ids, cx)),
             Event::Pressed { id, right } => self.play.icons.update(cx, |p, cx| p.pressed(id, right, cx)),
+            Event::SiteKey => self.leave(cx),
             Event::KeyboardLost => self.play.icons.update(cx, |p, cx| p.keyboard_lost(cx)),
             // For keywords in a tooltip that holds the mouse: with the overlay open it hears the key itself.
             Event::Alt(_) => {}
@@ -553,10 +558,9 @@ impl Overlay {
             }
             Said::PickedFile => self.notices.left_open.pick(),
             Said::Look(all) => self.looks(all, cx),
+            Said::Alert { title, body } => crate::tray::say(title, body),
             Said::Quit => self.end(false, cx),
             Said::Restart => self.end(true, cx),
-            // The dock's cards while you play: theirs to place.
-            Said::Zones(_) => {}
             said => self.say(format!("not in the native app yet: {said:?}")),
         }
     }
@@ -636,10 +640,9 @@ impl Overlay {
     /// The other tools show beside the dock, but not over a price check.
     fn see_tools(&self, screen: Size<Pixels>, cx: &mut Context<Self>) {
         let on = self.dock_up();
-        let front = self.loot_up.as_ref().filter(|_| !self.hidden).map(|_| {
-            let b = self.loot_standing(screen);
-            [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32)
-        });
+        let loot = self.loot_up.as_ref().filter(|_| !self.hidden).map(|_| self.loot_standing(screen));
+        let front = loot.into_iter().chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden))
+            .map(|b| [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32)).collect();
         self.tools.update(cx, |t, cx| { t.under(front); t.show(on, cx) });
     }
     fn tool_said(&mut self, e: &ToolsEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -652,7 +655,10 @@ impl Overlay {
             ToolsEvent::Slow(Some(name)) => self.note(format!("Opening {name}…"), window, cx),
             ToolsEvent::Slow(None) => if matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) },
             ToolsEvent::Dock(icons) => {
+                if icons["kind"] == "note" { return self.page_note(icons, window, cx) }
                 self.marks_told(icons, cx);
+                // Not about the icons.
+                if icons["kind"].is_string() { return self.playing(cx) }
                 self.dock.update(cx, |d, cx| d.page_looks(&icons["look"], cx));
                 self.play.icons.update(cx, |p, cx| p.from_page(icons.clone(), cx));
             }
@@ -698,7 +704,7 @@ impl Overlay {
             self.forget_filter();
             self.marks_clear(cx);
             // Its page is the other game's; a kept one starts again below.
-            self.tools.update(cx, |t, _| t.shut());
+            self.tools.update(cx, |t, cx| t.change_game(cx));
         }
         self.game = game;
         crate::performance::mark(if game == Game::Poe2 { "game poe2" } else { "game poe1" });
@@ -765,7 +771,7 @@ impl Overlay {
         if self.offline { return self.host.play(game, None) }
         let (tell, mut heard) = mpsc::unbounded();
         let (told, clusters) = (tell.clone(), tell.clone());
-        let market = match market(poe2, move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => return self.say(format!("trade: {e}")) };
+        let market = match market(poe2, self.host.client(game), move || { let _ = tell.unbounded_send(()); }) { Ok(m) => m, Err(e) => { self.say(format!("trade: {e}")); return self.host.play(game, None) } };
         let sources = sources(&market, move || { let _ = told.unbounded_send(()); });
         self.web.update(cx, |w, _| w.connected(&market.client));
         self.host.play(game, Some(market.client.clone()));
@@ -908,8 +914,9 @@ impl Overlay {
             let _ = this.update_in(cx, |this, w, cx| if crate::web::still_so(text) { this.note_when_free(text, w, cx) });
         }).detach();
     }
-    fn note(&mut self, text: impl Into<gpui::SharedString>, window: &mut Window, cx: &mut Context<Self>) {
-        self.undo = None;
+    fn note(&mut self, text: impl Into<gpui::SharedString>, window: &mut Window, cx: &mut Context<Self>) { self.note_for(text, Duration::from_secs(4), window, cx) }
+    fn note_for(&mut self, text: impl Into<gpui::SharedString>, stays: Duration, window: &mut Window, cx: &mut Context<Self>) {
+        (self.undo, self.page_undo) = (None, None);
         // A newer note takes the place of the last.
         if self.open.as_ref().is_some_and(|o| !matches!(o.shown, Shown::Note(_) | Shown::Ready)) { return }
         let (text, at) = (text.into(), Instant::now());
@@ -917,7 +924,7 @@ impl Overlay {
         // The same words again only stay longer.
         if !matches!(&self.open, Some(Open { shown: Shown::Note(t), .. }) if *t == text) { self.show(Shown::Note(text), vec![], Instant::now(), Duration::ZERO, window) }
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(4)).await;
+            cx.background_executor().timer(stays).await;
             let _ = this.update(cx, |this, cx| if this.noted == at && matches!(&this.open, Some(Open { shown: Shown::Note(_), .. })) { this.close(cx) });
         }).detach();
         cx.notify();
@@ -1545,6 +1552,12 @@ impl Render for Overlay {
         self.see_tools(screen, cx);
         let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
         div().id("overlay").track_focus(&self.keys)
+            // Before what is under the mouse hears it: a click that asks the page for a tool counts anew.
+            .capture_any_mouse_down(cx.listener(|this, _, _, cx| this.tools.update(cx, |t, _| t.went_elsewhere())))
+            // Letters typed before the tool is there don't count, nor a key still held from the game.
+            .capture_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
+                if !e.is_held && w.focused(cx).is_some_and(|f| f != this.keys) { this.tools.update(cx, |t, _| t.went_elsewhere()) }
+            }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
                 if this.rig_typed(&e.keystroke.key) { return cx.stop_propagation() }
                 let m = e.keystroke.modifiers;
@@ -1613,7 +1626,7 @@ impl Render for Overlay {
                         let gap = px(self.gap());
                         div().absolute().top_0().h_full().flex().items_center().when(*right, |d| d.right(gap)).when(!*right, |d| d.left(gap)).child(div().occlude().child(look::window(self.panel_zoom(), card.clone())))
                     }
-                    Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone()).children(self.marks_undo(text, cx)).children(self.undo_button(cx))),
+                    Shown::Note(text) => div().absolute().left_0().right_0().bottom(px(90.)).flex().justify_center().child(div().flex().items_center().gap(px(12.)).px(px(14.)).py(px(8.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).body(MD).text_color(FG).child(text.clone()).children(self.marks_undo(text, cx)).children(self.undo_button(cx)).children(self.page_undo_button(cx))),
                     Shown::Ready => {
                         let s = self.settings.borrow();
                         let text = |k: &str| s.value[k].as_str().unwrap_or("").to_string();
@@ -1788,6 +1801,8 @@ pub fn run(args: &[String]) {
                 game: Game::Poe1,
                 loot: None,
                 undo: None,
+                page_undo: None,
+                page_noted: None,
                 ties: Default::default(),
                 loot_up: None,
                 loot_place: loot_window::saved_place(),

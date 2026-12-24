@@ -320,13 +320,13 @@ fn see_off() -> bool {
 }
 
 fn start_engine() -> Result<()> {
-    let folder = with(|s| s.options.data.clone()).unwrap_or_default();
+    let (folder, own) = with(|s| (s.options.data.clone(), s.options.own.is_some())).unwrap_or_default();
     let _ = std::fs::create_dir_all(&folder);
     let done = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(|made, env| {
         if let Err(e) = made.and_then(|()| env.ok_or_else(|| E_FAIL.into())).and_then(start_page) { fail(&e) }
         Ok(())
     }));
-    loader::start(&HSTRING::from(folder.as_os_str()), &done)
+    loader::start(&HSTRING::from(folder.as_os_str()), own, &done)
 }
 
 fn start_page(env: ICoreWebView2Environment) -> Result<()> {
