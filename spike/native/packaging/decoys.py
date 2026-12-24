@@ -2,6 +2,7 @@
 """Shows that the test app leaves a player's real files alone, in Wine on Linux.
 
   decoys.py put <wine prefix>                 decoy files where the real ones are on a player's PC
+  decoys.py put <wine prefix> named           the same, and the made-up settings name all of them: filter folders, logs, game settings, Path of Building
   strace -f -qq -e trace=%file,getdents64 -o <log> wine ...   what is tried out; no wineserver may run before it
   decoys.py look <wine prefix> <log> [text]   each text has to be in an opened path: that part ran; ends with 1 when one was opened, asked about or changed
 
@@ -50,6 +51,22 @@ if what == "put":
             f.write_text(text)
         all_[str(d)] = state(d)
     kept.write_text(json.dumps(all_))
+    if sys.argv[3:] == ["named"]:
+        # The app leaves settings that are there already.
+        win = lambda p: "C:\\" + str(p.relative_to(Path(prefix) / "drive_c")).replace("/", "\\")
+        one, two = docs / "My Games/Path of Exile", docs / "My Games/Path of Exile 2"
+        logs = [Path(prefix) / f"drive_c/Program Files (x86)/Grinding Gear Games/{g}/logs/Client.txt" for g in ("Path of Exile", "Path of Exile 2")]
+        c = json.loads((Path(__file__).resolve().parent / "../crates/made-up/pc/config.json").read_text())
+        c["clientLog"], c["gameConfig"] = win(logs[0]), win(one / "production_Config.ini")
+        c["woke"].setdefault("poe2", {}).update(clientLog=win(logs[1]), gameConfig=win(two / "poe2_production_Config.ini"))
+        w = next(w for w in c["widgets"] if w["wmType"] == "woke-loot-filter")
+        w["folder"], w["byGame"]["poe1"]["folder"] = win(two), win(one)
+        assert w["fieldsGame"] == "poe2"
+        c["widgets"].append({"wmId": 990, "wmType": "woke-pob-builds", "wmTitle": "", "wmWants": "hide", "wmZorder": None, "wmFlags": [], "buildsDir": win(docs / "Path of Building/Builds"), "activeBuild": "mine.xml"})
+        at = Path(prefix) / "drive_c/users" / os.environ.get("USER", "guy") / "AppData/Local/woke-native-test-pc/AppData/Roaming/woke-poe-trade/apt-data/config.json"
+        at.parent.mkdir(parents=True)
+        at.write_text(json.dumps(c))
+        print("the made-up settings name the real folders")
     print(sum(len(s) for s in all_.values()), "decoys in", len(all_), "folders")
 else:
     before, bad = json.loads(kept.read_text()), 0

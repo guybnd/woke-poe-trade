@@ -11,6 +11,7 @@ use woke_core::Game;
 use woke_filter_ui::GameRun;
 use woke_filter_ui::my_build::{Live, Progress, Using, no_points};
 use woke_filter_ui::{Back, Filter};
+use woke_loot::build_rules::Switches;
 use woke_pob::Pob;
 
 #[derive(Default)]
@@ -25,14 +26,30 @@ pub(super) struct Ties {
 }
 
 /// The filter page's own fields of `poe2`'s filter: the other game's lie apart (swap-game-fields.ts).
-fn page_of(w: &Value, poe2: bool) -> Value {
+pub(crate) fn page_of(w: &Value, poe2: bool) -> Value {
     let here = if poe2 { "poe2" } else { "poe1" };
     let mine = if w["fieldsGame"].as_str().unwrap_or("poe1") == here { w } else { &w["byGame"][here] };
     let mut out = json!({ "folder": mine["folder"].as_str().unwrap_or("") });
     if mine["fallbackAreaLevel"].is_number() { out["fallbackAreaLevel"] = mine["fallbackAreaLevel"].clone() }
+    if mine["buildRules"].is_object() { out["buildRules"] = mine["buildRules"].clone() }
     for k in woke_filter_ui::HOTKEYS { if w[k].is_string() { out[k] = w[k].clone() } }
     for k in ["reloadViaChat", "reloadWhenSafe"] { if w[k].is_boolean() { out[k] = w[k].clone() } }
     out
+}
+/// The switches of the build's rules, for the Filter tab of the PoB builds page. False when it has them.
+fn keep_rules(w: &mut Value, poe2: bool, rules: Switches) -> bool {
+    let here = if poe2 { "poe2" } else { "poe1" };
+    if !w.is_object() { return false }
+    let mine = if w["fieldsGame"].as_str().unwrap_or("poe1") == here { w } else {
+        if !w["byGame"].is_object() { w["byGame"] = json!({}) }
+        let g = &mut w["byGame"][here];
+        // As a game's first start has it (loot-filter/game-fields.ts).
+        if !g.is_object() { *g = json!({ "ownBase": true, "lootFresh": true }) }
+        g
+    };
+    if mine["buildRules"].is_object() && Switches::read(&mine["buildRules"]) == rules { return false }
+    mine["buildRules"] = json!(rules);
+    true
 }
 /// The build in use as the settings have it (active.ts): where, and your progress.
 fn build_of(pob: &Value, campaign: &Value, poe2: bool) -> Option<(String, String, Progress)> {
@@ -99,6 +116,8 @@ impl Overlay {
             let _ = this.update(cx, |this, cx| { this.ties.free = Some((root, Arc::new(free))); this.loot_build(false, cx) });
         }).detach();
     }
+    /// The folder for this game's filters in Settings; none named is the game's own.
+    pub(super) fn loot_folder(&self) -> String { page_of(self.settings.borrow().widget("woke-loot-filter"), self.two())["folder"].as_str().unwrap_or("").into() }
     /// The settings changed: the filter's page, or the build in use.
     pub(super) fn loot_settings(&mut self, cx: &mut Context<Self>) {
         self.offer_build();
@@ -107,6 +126,15 @@ impl Overlay {
         f.update(cx, |f, cx| f.page_settings(&page, cx));
         self.loot_page(cx);
         self.loot_build(false, cx);
+    }
+    /// Switched in the filter's window, by a profile, or never told: the page shows them as they are.
+    pub(super) fn loot_rules(&mut self, f: &Entity<Filter>, cx: &mut Context<Self>) {
+        let rules = { let f = f.read(cx); if !f.ready() { return } f.cfg.build_rules };
+        let two = self.two();
+        if !self.settings.borrow_mut().widget_mut("woke-loot-filter").is_some_and(|w| keep_rules(w, two, rules)) { return }
+        f.update(cx, |f, _| f.page_has(rules));
+        self.save_settings();
+        self.tools.read(cx).told();
     }
     /// `again`: its file may have changed too.
     pub(super) fn loot_build(&mut self, again: bool, cx: &mut Context<Self>) {
@@ -177,8 +205,22 @@ mod tests {
         // Its keys are both games' alike.
         let three = json!({ "folder": "", "sampleHotkey": "Alt + G", "reloadHotkey": null, "fieldsGame": "poe2" });
         assert_eq!((page_of(&three, false), page_of(&three, true)), (json!({ "folder": "", "sampleHotkey": "Alt + G" }), json!({ "folder": "", "sampleHotkey": "Alt + G" })));
+        // The PoB builds page's switches, each game's own.
+        let four = json!({ "folder": "", "buildRules": { "bases": true }, "byGame": { "poe2": { "buildRules": { "uniques": false } } } });
+        assert_eq!((&page_of(&four, false)["buildRules"], &page_of(&four, true)["buildRules"]), (&json!({ "bases": true }), &json!({ "uniques": false })));
         // Never set, or never read by the page yet.
         assert_eq!(page_of(&Value::Null, true), json!({ "folder": "" }));
+    }
+    #[test]
+    fn the_page_gets_the_switches() {
+        let all = Switches { bases: true, ..Switches::default() };
+        for two in [false, true] {
+            let mut w = json!({ "folder": "" });
+            assert!(keep_rules(&mut w, two, all) && !keep_rules(&mut w, two, all));
+            assert_eq!(Switches::read(&page_of(&w, two)["buildRules"]), all);
+            assert!(page_of(&w, !two).get("buildRules").is_none());
+        }
+        assert!(!keep_rules(&mut Value::Null, false, all));
     }
     #[test]
     fn the_build_in_use() {

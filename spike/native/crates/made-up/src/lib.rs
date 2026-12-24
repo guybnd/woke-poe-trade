@@ -53,10 +53,23 @@ impl Pc {
     /// Below one of its folders, by name: nothing is asked of the disk, so
     /// asking about a real folder doesn't touch it either.
     pub fn has(&self, p: &Path) -> bool {
-        if p.components().any(|c| c == Component::ParentDir) { return false }
+        // Windows drops a space or a dot at a name's end: ".. " would be "..".
+        if p.components().any(|c| match c { Component::ParentDir => true, Component::Normal(n) => { let n = n.to_string_lossy(); n != n.trim_end_matches([' ', '.']) }, _ => false }) { return false }
         let low = |p: &Path| p.to_string_lossy().replace('/', "\\").to_lowercase();
         let p = low(p);
         [&self.data, &self.program, &self.root].into_iter().map(|d| low(d)).any(|d| p.strip_prefix(&d).is_some_and(|rest| rest.is_empty() || rest.starts_with('\\')))
+    }
+    /// The same, with every link on the way followed: one in there could lead out.
+    #[cfg_attr(not(feature = "on"), allow(dead_code))]
+    fn holds(&self, p: &Path) -> bool {
+        if !self.has(p) { return false }
+        let Some(local) = self.root.parent() else { return false };
+        for at in p.ancestors().take_while(|a| self.has(a)) {
+            if std::fs::symlink_metadata(at).is_err() { continue }
+            let (Ok(full), Ok(top)) = (std::fs::canonicalize(at), std::fs::canonicalize(local)) else { return false };
+            return [&self.data, &self.program, &self.root].into_iter().filter_map(|d| d.strip_prefix(local).ok()).any(|d| full.starts_with(top.join(d)));
+        }
+        true
     }
 }
 
@@ -72,9 +85,9 @@ pub fn pc() -> Option<&'static Pc> {
 }
 
 /// A path the player, a page or a settings file names. Always, but in a test
-/// build only one of its own.
+/// build only one of its own, also after its links are followed.
 #[inline]
-pub fn may(p: &Path) -> bool { pc().is_none_or(|pc| pc.has(p)) }
+pub fn may(p: &Path) -> bool { pc().is_none_or(|pc| pc.holds(p)) }
 
 #[cfg(all(feature = "on", windows))]
 fn local() -> Option<PathBuf> {
@@ -137,7 +150,7 @@ pub fn begin() {
         // SAFETY: the first line of `main`: there is no other thread yet.
         for (name, _) in std::env::vars_os() {
             let n = name.to_string_lossy().to_uppercase();
-            if n.starts_with("WEBVIEW2_") || ["WOKE_NATIVE_DATA", "WOKE_NATIVE_PAGE", "WOKE_NATIVE_ASSETS", "WOKE_SAVED_WEB", "WOKE_WEB_FLAGS"].contains(&&*n) { unsafe { std::env::remove_var(&name) } }
+            if n.starts_with("WEBVIEW2_") || ["WOKE_TEST_HOME", "WOKE_NATIVE_DATA", "WOKE_NATIVE_PAGE", "WOKE_NATIVE_ASSETS", "WOKE_SAVED_WEB", "WOKE_WEB_FLAGS"].contains(&&*n) { unsafe { std::env::remove_var(&name) } }
         }
         #[cfg(windows)]
         if web_view_is_led() { stop("a policy of this PC says where Microsoft's web view keeps its files") }
@@ -154,6 +167,15 @@ fn web_view_is_led() -> bool {
         unsafe { RegOpenKeyExW(root, key.as_ptr(), 0, KEY_READ, &mut h) == 0 && { RegCloseKey(h); true } }
     })
 }
+/// The first link or junction below a folder.
+#[cfg(feature = "on")]
+fn link_in(dir: &Path) -> Option<PathBuf> {
+    std::fs::read_dir(dir).ok()?.flatten().find_map(|e| match e.file_type() {
+        Ok(t) if t.is_symlink() => Some(e.path()),
+        Ok(t) if t.is_dir() => link_in(&e.path()),
+        _ => None,
+    })
+}
 #[cfg(feature = "on")]
 fn make(pc: &Pc) -> Result<(), String> {
     let said = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
@@ -166,6 +188,8 @@ fn make(pc: &Pc) -> Result<(), String> {
         if std::fs::symlink_metadata(own).is_err() { continue }
         if real(own)? != top.join(own.strip_prefix(local).map_err(|e| e.to_string())?) { return Err(format!("{} leads to another folder", own.display())) }
     }
+    // Nor inside: a filter folder or the sign-in's could be one.
+    for own in [&pc.data, &pc.program, &pc.root] { if let Some(link) = link_in(own) { return Err(format!("{} leads to another folder", link.display())) } }
     for (name, bytes) in FILES {
         let to = name.split('/').fold(pc.root.clone(), |d, n| d.join(n));
         let dir = to.parent().unwrap();
@@ -192,7 +216,7 @@ mod tests {
             r"C:\Users\me\AppData\Local\woke-native-spike\login.bin", r"C:\Users\me\AppData\Local\woke-native-tests", r"C:\Users\me\AppData\Roaming\woke-poe-trade", r"C:\GitHub\woke\native-data",
             r"C:\Users\me\Documents\My Games\Path of Exile\x.filter", r"C:\Users\me\AppData\Local", "x", "",
         ] { assert!(!has(real), "{real}") }
-        assert!(!pc.has(&pc.data.join("..").join("woke-native-spike")));
+        for out in ["..", ".. ", "...", "x. "] { assert!(!pc.has(&pc.data.join(out).join("woke-native-spike")), "{out:?}") }
     }
     #[cfg(feature = "on")]
     #[test]
@@ -207,8 +231,21 @@ mod tests {
         #[cfg(unix)]
         {
             std::fs::create_dir_all(pc.root.parent().unwrap().join("real")).unwrap();
-            std::os::unix::fs::symlink(pc.root.parent().unwrap().join("real"), &pc.data).unwrap();
-            assert!(make(pc).unwrap_err().contains("leads to another folder"));
+            // The game's folder led to the real one, then a file, then its own whole folder.
+            let real = pc.root.parent().unwrap().join("real");
+            std::fs::write(real.join("my.filter"), "Show").unwrap();
+            for link in [pc.documents.join("My Games/Path of Exile/led"), pc.documents.join("My Games/Path of Exile 2/led.filter"), pc.data.clone()] {
+                assert!(may(&link) && may(&link.join("x")), "{}", link.display());
+                std::os::unix::fs::symlink(if link.ends_with("led.filter") { real.join("my.filter") } else { real.clone() }, &link).unwrap();
+                assert!(!may(&link) && !may(&link.join("x")), "{}", link.display());
+                assert!(make(pc).unwrap_err().contains("leads to another folder"));
+                std::fs::remove_file(&link).unwrap();
+                assert!(make(pc).is_ok());
+            }
+            // One that leads nowhere yet.
+            let gone = pc.documents.join("gone");
+            std::os::unix::fs::symlink(real.join("not there"), &gone).unwrap();
+            assert!(!may(&gone) && !may(&gone.join("x")));
         }
         std::fs::remove_dir_all(pc.root.parent().unwrap()).unwrap();
     }

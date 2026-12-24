@@ -7,15 +7,19 @@ use std::path::Path;
 const KNOWN: &[(&str, &str, usize)] = &[
     // The made-up PC itself, and the installer: only `%LOCALAPPDATA%`, for its own two folders (tests/identity.rs)...
     ("made-up/src/lib.rs", "FOLDERID_", 1), ("made-up/src/lib.rs", "SHGetKnownFolderPath", 1), ("made-up/src/lib.rs", "\"APPDATA\"", 1),
-    ("install/src/win/mod.rs", "SHGetKnownFolderPath", 2), ("install/src/win/mod.rs", "FOLDERID_", 2),
+    ("install/src/win/mod.rs", "SHGetKnownFolderPath", 2), ("install/src/win/mod.rs", "FOLDERID_", 7),
     // ...and the Start menu and desktop, for shortcuts by its own name.
     ("install/src/win/place.rs", "FOLDERID_", 2),
     // These ask `pc()` first: the line has to be in the same function.
     ("app/src/paths.rs", "\"LOCALAPPDATA\"", 1),
-    ("setup/src/windows.rs", "FOLDERID_", 6), ("setup/src/windows.rs", "SHGetKnownFolderPath", 2),
-    ("pob/src/launch.rs", "FOLDERID_", 1), ("pob/src/launch.rs", "SHGetKnownFolderPath", 1), ("pob/src/launch.rs", "\"USERPROFILE\"", 1), ("pob/src/launch.rs", "\"APPDATA\"", 1), ("pob/src/launch.rs", "\"ProgramFiles", 2),
+    ("setup/src/windows.rs", "FOLDERID_", 7), ("setup/src/windows.rs", "SHGetKnownFolderPath", 2),
+    ("pob/src/launch.rs", "FOLDERID_", 1), ("pob/src/launch.rs", "SHGetKnownFolderPath", 1), ("pob/src/launch.rs", "\"USERPROFILE\"", 1), ("pob/src/launch.rs", "\"APPDATA\"", 1), ("pob/src/launch.rs", "\"ProgramFiles", 2), ("pob/src/launch.rs", "Program Files", 1),
     ("background/src/log/find.rs", "var(\"HOME\"", 1), ("background/src/log/find.rs", "Program Files", 7),
     ("filter-ui/src/sound.rs", "\"USERPROFILE\"", 1),
+    // The home of a test by hand, after the lock.
+    ("home/src/lib.rs", "\"USERPROFILE\"", 1), ("home/src/lib.rs", "\"APPDATA\"", 2), ("home/src/lib.rs", "\"LOCALAPPDATA\"", 1), ("home/src/lib.rs", "var(\"HOME\"", 1),
+    // A name to be refused by: nothing is asked of the disk.
+    ("app/src/made_up.rs", "\"USERPROFILE\"", 1),
     // Only to take the name out of a problem report.
     ("pages/src/desk.rs", "\"USERPROFILE\"", 1),
 ];
@@ -55,7 +59,7 @@ fn nobody_else_asks_for_the_players_folders() {
 fn those_who_do_ask_the_made_up_pc_first() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     for (file, function) in [
-        ("app/src/paths.rs", "pub fn kept()"), ("setup/src/windows.rs", "pub fn places()"), ("setup/src/windows.rs", "pub fn todays_folder()"),
+        ("app/src/paths.rs", "pub fn kept()"), ("setup/src/windows.rs", "pub fn places()"), ("setup/src/windows.rs", "pub fn todays_folder()"), ("setup/src/windows.rs", "pub fn source()"),
         ("pob/src/launch.rs", "fn documents(&self) -> PathBuf {"), ("pob/src/launch.rs", "fn programs(&self) -> Vec<PathBuf> {"), ("pob/src/launch.rs", "fn command(&self, scheme: &str) -> Option<String> {"),
         ("background/src/log/find.rs", "fn candidates("), ("background/src/log/find.rs", "pub fn running_game_log("), ("app/src/again.rs", "fn todays_app_runs()"),
     ] {
@@ -72,7 +76,10 @@ fn named_paths_are_looked_at() {
     for (file, n) in [("background/src/lib.rs", 1), ("filter-ui/src/share_box.rs", 2), ("filter-ui/src/store.rs", 2), ("pob/src/launch.rs", 1), ("pob/src/lib.rs", 4), ("setup/src/lib.rs", 1), ("setup/src/pages.rs", 1), ("setup/src/windows.rs", 2)] {
         assert_eq!(std::fs::read_to_string(crates.join(file)).unwrap().matches("woke_made_up::may(").count(), n, "{file}");
     }
-    assert!(std::fs::read_to_string(crates.join("filter-ui/src/sound.rs")).unwrap().contains("None if woke_made_up::TEST => vec![],\n        None => std::env::var_os(\"USERPROFILE\")"));
+    assert!(std::fs::read_to_string(crates.join("filter-ui/src/sound.rs")).unwrap().contains("None if woke_made_up::TEST => vec![],\n        None => woke_home::at(\"\")"));
+    // The other guard's paths, and every file that is swapped in, ask it too.
+    assert_eq!(std::fs::read_to_string(crates.join("home/src/lib.rs")).unwrap().matches("woke_made_up::").count(), 3);
+    assert!(std::fs::read_to_string(crates.join("loot/src/files.rs")).unwrap().split("pub fn put(").nth(1).unwrap()[..260].contains("!woke_made_up::may(path)"));
     let main = std::fs::read_to_string(crates.join("app/src/main.rs")).unwrap();
     assert!(main.split("fn main() {\n").nth(1).unwrap().lines().find(|l| !l.trim().starts_with("//")).unwrap().contains("woke_made_up::begin()"));
 }

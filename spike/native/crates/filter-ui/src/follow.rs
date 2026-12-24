@@ -17,7 +17,7 @@ const ANY_AREA: f64 = 83.;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Back { pub level: usize, pub paused: bool }
 /// A switch on its way to the file: what to say when it's there, and how things were.
-pub(crate) struct Switch { said: Option<SharedString>, was: Back, undo: Back }
+pub(crate) struct Switch { said: Option<SharedString>, was: Back, undo: Back, /** Yours, not the maps'. */ yours: bool }
 
 #[derive(Default)]
 pub(crate) struct Follow {
@@ -79,7 +79,7 @@ impl Filter {
         if level == was.level {
             if auto.on && auto.paused && wanted { auto.paused = false; self.keep_apart(KEY, auto.save(), cx) }
             // Moved with the slider and not saved: now it's meant.
-            if self.last_save().is_some_and(|s| s.level != level) { self.save_quietly(cx) }
+            if self.last_save().is_some_and(|s| s.level != level) { self.save_quietly(true, cx) }
             return;
         }
         let edits = self.edited();
@@ -87,7 +87,7 @@ impl Filter {
         self.cfg.rest.insert(KEY.into(), auto.save());
         let said = if edits { Some(format!("Loot filter: {}. Your unsaved edits were saved with it.", LEVEL_NAMES[level])) }
             else { (self.disk_in_game() && self.reload().is_none()).then(|| format!("Loot filter: {}. Reload it in the game's options to use it.", LEVEL_NAMES[level])) };
-        self.switch_to(level, Switch { said: said.map(Into::into), was, undo: was }, cx);
+        self.switch_to(level, Switch { said: said.map(Into::into), was, undo: was, yours: true }, cx);
     }
     /// "Back to auto", and Resume.
     pub fn resume_auto(&mut self, cx: &mut Context<Self>) {
@@ -102,7 +102,7 @@ impl Filter {
         if !self.ready() || self.busy() { return }
         let was = Back { level: self.cfg.level, paused: self.auto().paused };
         self.pause(to.paused);
-        self.switch_to(to.level, Switch { said: None, was, undo: was }, cx);
+        self.switch_to(to.level, Switch { said: None, was, undo: was, yours: true }, cx);
     }
 
     /// Switches to what your last maps ask for. False when there's nothing to switch.
@@ -119,12 +119,13 @@ impl Filter {
         let top = self.follow.recent.iter().copied().fold(0., f64::max);
         let was = Back { level: self.cfg.level, paused: self.auto().paused };
         let said = format!("Loot filter: {}, for area level {top} maps.{}", LEVEL_NAMES[to], self.reload_hint().map(|h| format!(" {h}")).unwrap_or_default());
-        self.switch_to(to, Switch { said: Some(said.into()), was, undo: Back { paused: true, ..was } }, cx);
+        self.switch_to(to, Switch { said: Some(said.into()), was, undo: Back { paused: true, ..was }, yours: false }, cx);
         true
     }
     fn switch_to(&mut self, level: usize, s: Switch, cx: &mut Context<Self>) {
+        let yours = s.yours;
         self.follow.switch = Some(s);
-        self.save_quietly(cx);
+        self.save_quietly(yours, cx);
         self.edit(cx, |c| { c.level = level; c.presets.currency.mult = None });
     }
     /// The switch reached the file, or didn't: then it's back to the level the file has.

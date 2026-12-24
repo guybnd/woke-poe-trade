@@ -7456,6 +7456,9 @@ dependencies = [
 [[package]]
 name = "woke-home"
 version = "0.0.0"
+dependencies = [
+ "woke-made-up",
+]
 
 [[package]]
 name = "woke-install"
@@ -7517,6 +7520,7 @@ dependencies = [
  "ryu-js",
  "serde",
  "serde_json",
+ "woke-made-up",
  "woke-net",
 ]
 
