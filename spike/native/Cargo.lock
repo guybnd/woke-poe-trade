@@ -6665,17 +6665,32 @@ dependencies = [
  "serde",
  "serde_json",
  "windows 0.62.2",
+ "woke-background",
  "woke-core",
  "woke-dock",
  "woke-filter-ui",
  "woke-loot",
  "woke-net",
+ "woke-pages",
  "woke-panel",
+ "woke-pob",
  "woke-price",
  "woke-settings",
- "woke-tools",
+ "woke-setup",
  "woke-ui",
  "woke-web",
+]
+
+[[package]]
+name = "woke-background"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "memchr",
+ "regex",
+ "serde_json",
+ "windows-sys 0.61.2",
+ "woke-core",
 ]
 
 [[package]]
@@ -6715,6 +6730,7 @@ dependencies = [
  "flate2",
  "gpui",
  "gpui_platform",
+ "gpui_renderer_wgpu",
  "image",
  "indexmap",
  "rodio",
@@ -6757,6 +6773,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-pages"
+version = "0.0.0"
+dependencies = [
+ "regex",
+ "serde_json",
+ "sha2",
+ "webview2-com",
+ "windows 0.62.2",
+ "woke-net",
+]
+
+[[package]]
 name = "woke-panel"
 version = "0.0.0"
 dependencies = [
@@ -6787,6 +6815,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-prefs-lock"
+version = "0.0.0"
+
+[[package]]
 name = "woke-price"
 version = "0.0.0"
 dependencies = [
@@ -6815,6 +6847,19 @@ dependencies = [
  "flate2",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "woke-setup"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
+ "windows 0.62.2",
+ "woke-loot",
+ "woke-prefs-lock",
+ "woke-settings",
 ]
 
 [[package]]

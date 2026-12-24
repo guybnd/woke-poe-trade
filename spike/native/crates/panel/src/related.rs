@@ -10,6 +10,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::Duration;
 use std::sync::{Arc, Mutex, OnceLock};
 use woke_core::{BaseType, GameData, Namespace, ParsedItem};
 use woke_net::prices::book::Query;
@@ -48,6 +49,8 @@ const BIG: f32 = 1.4;
 pub const CARD_GAP: f32 = 6. * BIG;
 /// Room kept under the list when groups fold to fit.
 const FIT_MARGIN: f32 = 8.;
+/// How long the window waits for its list, at most.
+const AT_ONCE: Duration = Duration::from_millis(4);
 const TIER_FOLD: &str = "tier";
 
 pub enum SideEvent {
@@ -184,13 +187,21 @@ impl Side {
     /// `card`: beside the instant card, whose own lines say what a full set gives.
     pub fn new(about: About, folds: Arc<Folds>, card: bool, cx: &mut Context<Self>) -> Side {
         let mut side = Side { about, folds, card, reach: None, loaded: None, open: HashSet::new(), all: HashSet::new(), touched: false, fitted: false, shown: false, heights: Default::default(), own: Default::default(), work: None, menu: None };
-        side.refresh(cx);
+        // Mostly read in a millisecond: then it stands in the window's first picture, not a frame or two after it.
+        let (about, card) = (side.about.clone(), side.card);
+        let read = cx.background_spawn(async move { Loaded::read(&about, card) });
+        match cx.foreground_executor().block_with_timeout(AT_ONCE, read) {
+            Ok(loaded) => if let Some(l) = loaded { side.take(l, cx) },
+            Err(read) => side.follow(read, cx),
+        }
         side
     }
     /// The prices or their unit changed.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         let (about, card) = (self.about.clone(), self.card);
-        let read = cx.background_spawn(async move { Loaded::read(&about, card) });
+        self.follow(cx.background_spawn(async move { Loaded::read(&about, card) }), cx);
+    }
+    fn follow(&mut self, read: impl Future<Output = Option<Loaded>> + 'static, cx: &mut Context<Self>) {
         self.work = Some(cx.spawn(async move |this, cx| {
             let Some(loaded) = read.await else { return };
             let _ = this.update(cx, |this, cx| this.take(loaded, cx));
@@ -224,6 +235,16 @@ impl Side {
         self.loaded = Some(loaded);
         cx.emit(SideEvent::Laid);
         cx.notify();
+    }
+    /// Even with every line at its tallest the lists end above the screen's bottom: nothing to fold.
+    fn surely_fits(&self, screen: f32) -> bool {
+        let Some(l) = &self.loaded else { return false };
+        if !l.list.keystones.is_empty() || l.list.tier.is_some() || l.list.error.is_some() || !l.altar.rows.is_empty() || l.altar.keep.is_some() { return false }
+        l.list.sections.iter().map(|s| {
+            // Its lines, and up to three under them: more, the sum, a note.
+            let lines = s.shown_foul(false).len() + s.versions.len() + s.vest.iter().map(|v| v.len() + 1).sum::<usize>() + s.shown_rows(false).len();
+            60. + 72. * (lines + 3) as f32
+        }).sum::<f32>() * self.k() < screen
     }
     /// Every group is open and laid out: folds from the last until the list ends above the screen's bottom.
     fn fit(&mut self, over: f32, cx: &mut Context<Self>) {
@@ -569,6 +590,7 @@ impl MenuHost for Side {
 
 impl Render for Side {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !self.fitted && self.surely_fits(window.viewport_size().height.into()) { (self.fitted, self.shown) = (true, true) }
         let Some(l) = self.loaded.as_ref().filter(|l| !l.empty()) else { return div() };
         let mut boxes: Vec<Div> = vec![];
         if !l.no_list() {
@@ -583,7 +605,7 @@ impl Render for Side {
 
         let menu = self.menu.as_ref().map(|m| item_menu::layer(m, self.about.unit, self.about.poe2(), cx));
         let (screen, this) = (window.viewport_size().height, cx.entity().downgrade());
-        let fitted = self.fitted;
+        let (fitted, card) = (self.fitted, self.card);
         let gap = if self.card { CARD_GAP } else { 24. };
         let reach = self.reach.filter(|_| fitted);
         // The lists reach down to the card's bottom only when they nearly do on their own.
@@ -598,7 +620,7 @@ impl Render for Side {
             .child(canvas(move |b, w, cx| {
                 let was = own.replace(end.get() - b.top());
                 // One more frame, for the reach.
-                if was != own.get() { let this = this.clone(); w.defer(cx, move |_, cx| { let _ = this.update(cx, |_, cx| cx.notify()); }) }
+                if card && was != own.get() { let this = this.clone(); w.defer(cx, move |_, cx| { let _ = this.update(cx, |_, cx| cx.notify()); }) }
                 if fitted { return }
                 let over = f32::from(b.bottom()) - (f32::from(screen) - FIT_MARGIN);
                 w.defer(cx, move |_, cx| { let _ = this.update(cx, |this, cx| this.fit(over, cx)); });

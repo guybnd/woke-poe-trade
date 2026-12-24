@@ -72,7 +72,7 @@ jobs:
           ./target/release/examples/press.exe "Path of Exile" out/i1 out/shots1 ready 8000 -- ./target/release/woke-app.exe "${QUICK[@]}" --log --offline --title "Path of Exile"
           ./target/release/examples/press.exe "Path of Exile 2" out/i2 out/shots2 ready 8000 -- ./target/release/woke-app.exe "${QUICK[@]}" --log --offline --title "Path of Exile 2"
           # Every hotkey, with the game's own account of what it was sent. Its settings start empty.
-          for g in 1 2; do T="Path of Exile"; [ $g = 2 ] && T="Path of Exile 2"; echo "== keys, PoE $g"; WOKE_NATIVE_KEPT=out/kept$g ./target/release/examples/press.exe "$T" out/i$g out/shots-keys$g keys 8000 -- ./target/release/woke-app.exe --log --offline --title "$T" || echo "::error::hotkeys, PoE $g"; done
+          for g in 1 2; do T="Path of Exile"; [ $g = 2 ] && T="Path of Exile 2"; echo "== keys, PoE $g"; WOKE_NATIVE_KEPT=out/kept$g ./target/release/examples/press.exe "$T" out/i$g out/shots-keys$g keys 8000 -- ./target/release/woke-app.exe --key woke-loot-filter.ownBase=true --log --offline --title "$T" || { echo "::error::hotkeys, PoE $g"; touch out/keys-failed; }; done
           # Where the time goes: no fade, and the 115 ms one it had before.
           for ms in 0 85; do for g in 1 2; do T="Path of Exile"; [ $g = 2 ] && T="Path of Exile 2"; echo "== fade $ms"; WOKE_FADE=$ms ./target/release/examples/press.exe "$T" out/i$g out/fade$ms-$g ready 8000 -- ./target/release/woke-app.exe "${QUICK[@]}" --log --offline --title "$T"; done; done
           for i in 1 2 3; do ./target/release/examples/press.exe "Path of Exile" out/i1 out/launch1 launch 60000 -- ./target/release/woke-app.exe "${QUICK[@]}" --log --offline --title "Path of Exile" | grep launch: ; done
@@ -106,6 +106,8 @@ jobs:
         with:
           name: shots
           path: spike/native/out/shots*
+      # Last, so the rest still runs; a failed check must not read as a pass.
+      - run: test ! -e out/keys-failed
   # A long session with saved listings: does memory keep growing? Only for [long].
   long:
     concurrency:
@@ -153,11 +155,11 @@ jobs:
           name: long
           path: spike/native/out/shots*
   # Both apps against the clock, and a kit to run the same on a real PC.
-  compare:
+  kit:
     concurrency:
       group: native-compare-${{ github.ref }}
       cancel-in-progress: false
-    if: github.ref_name == 'native-spike-speed' && contains(github.event.head_commit.message, '[run]')
+    if: contains(github.event.head_commit.message, '[actions]') || contains(github.event.head_commit.message, '[compare]')
     runs-on: windows-latest
     timeout-minutes: 120
     defaults:
@@ -194,6 +196,8 @@ jobs:
           mkdir -p out/kit/native out/kit/items/poe1 out/kit/items/poe2
           cp target/release/woke-app.exe target/release/examples/press.exe out/kit/native/
           cp -r out/assets out/kit/native/assets && cp -r ../../renderer/public out/kit/native/public
+          cp -r ../../renderer/dist out/kit/native/page
+          (cd ../../renderer && find src/web/woke/loot-filter -name "*.json" | cpio -pdm ../spike/native/out/kit/native)
           cp -r ../../main/dist/win-unpacked out/kit/today
           cp tools/compare/run.mjs out/kit/
           F=../../testing/fixtures
@@ -204,6 +208,38 @@ jobs:
         with:
           name: kit
           path: spike/native/out/kit
+  # Everything a player waits for, in each browser setup, against today's app.
+  actions:
+    needs: kit
+    if: contains(github.event.head_commit.message, '[actions]')
+    strategy: { fail-fast: false, matrix: { game: [poe1, poe2] } }
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults: { run: { shell: bash, working-directory: spike/native } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: kit, path: spike/native/out/kit }
+      - run: node out/kit/run.mjs "$(ls out/kit/today/*.exe | head -1)" out/kit/native/woke-app.exe out/kit/native/press.exe out/kit/items out/compare 2 1 today,native,native-minute,native-loaded,native-asleep
+        env: { COMPARE_ACTIONS: '1', COMPARE_GAME: '${{ matrix.game }}' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actions-${{ matrix.game }}
+          path: |
+            spike/native/out/compare/*.md
+            spike/native/out/compare/*.ndjson
+            spike/native/out/compare/shots
+  compare:
+    needs: kit
+    if: contains(github.event.head_commit.message, '[compare]')
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults: { run: { shell: bash, working-directory: spike/native } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: kit, path: spike/native/out/kit }
       - name: The short run
         env: { COMPARE_REST: '8000' }
         # Another copy stays open meanwhile, as a player's own would, on the usual port.

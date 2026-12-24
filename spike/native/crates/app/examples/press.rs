@@ -215,11 +215,20 @@ impl Drop for Kill { fn drop(&mut self) { let _ = self.0.kill(); } }
 /// How far two pictures are apart, summed over their pixels.
 fn apart(a: &[u8], b: &[u8]) -> u64 { a.iter().zip(b).map(|(a, b)| a.abs_diff(*b) as u64).sum() }
 
+/// How far `one` still is from `end`, and how far the start was: on the window's own
+/// pixels alone. The game behind it is also shaded, a little and a little later.
+fn left(before: &[u8], one: &[u8], end: &[u8]) -> (u64, u64) {
+    let mut sum = (0, 0);
+    for ((b, o), e) in before.chunks_exact(4).zip(one.chunks_exact(4)).zip(end.chunks_exact(4)) {
+        let whole = apart(&b[..3], &e[..3]);
+        if whole > 75 { sum.0 += apart(&o[..3], &e[..3]); sum.1 += whole }
+    }
+    sum
+}
 /// The first picture within a tenth of the finished one.
 fn readable(before: &[u8], seen: &[(Duration, Vec<u8>)]) -> Option<Duration> {
     let end = &seen.last()?.1;
-    let whole = apart(before, end).max(1);
-    seen.iter().find(|s| apart(&s.1, end) * 10 <= whole).map(|s| s.0)
+    seen.iter().find(|s| { let (far, whole) = left(before, &s.1, end); far * 10 <= whole }).map(|s| s.0)
 }
 fn band() -> Option<(i32, i32)> { std::env::var("PRESS_BAND").ok().and_then(|b| { let (x, w) = b.split_once(',')?; Some((x.parse().ok()?, w.parse().ok()?)) }) }
 
@@ -245,8 +254,12 @@ fn settle(name: &str, count: usize, eye: &mut Eye, mut ready: impl FnMut(usize) 
         end();
         let all = apart(&before, &whole);
         let shown = all > before.len() as u64 / 2;
-        let there = shown && apart(&one, &whole) * 10 <= all;
-        println!("{{{tag}\"settle\":\"{name}\",\"n\":{},\"at\":{:.1},\"took\":{:.1},\"shown\":{shown},\"clean\":{clean},\"there\":{there},\"step\":{step}}}", n + 1, from.as_secs_f64() * 1000., (to - from).as_secs_f64() * 1000.);
+        let (far, own) = left(&before, &one, &whole);
+        let there = shown && far * 10 <= own;
+        // Neither the empty game nor the finished check: something else was seen.
+        let odd = shown && !there && far * 50 < own * 49;
+        if odd || !clean { let w = band().map_or(1, |b| b.1) as usize; let mut p = if odd { one.clone() } else { before.clone() }; for c in p.chunks_mut(4) { c.swap(0, 2); c[3] = 255 } let _ = image::save_buffer(format!("{}-{n}.png", if odd { "odd" } else { "unclean" }), &p, w as u32, (p.len() / 4 / w) as u32, image::ColorType::Rgba8); }
+        println!("{{{tag}\"odd\":{odd},\"settle\":\"{name}\",\"n\":{},\"at\":{:.1},\"took\":{:.1},\"shown\":{shown},\"clean\":{clean},\"there\":{there},\"step\":{step}}}", n + 1, from.as_secs_f64() * 1000., (to - from).as_secs_f64() * 1000.);
         if !shown || !clean { continue }
         if was.is_some_and(|w| w != there) { step = (step / 2.).max(3.) }
         was = Some(there);
@@ -317,6 +330,9 @@ fn measure(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: i
     }
     true
 }
+
+/// The × of the Regex library on a 1024x768 screen, where it opens first.
+const CROSS: (i32, i32) = (336, 107);
 
 /// Every hotkey a player has at a first start, and those the test sets.
 fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
@@ -417,7 +433,7 @@ fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bo
     say("Escape in it goes back to the game", front() && spot() == bare_spot, String::new());
     combo(&[VK_SHIFT, VK_SPACE]);
     wait(900);
-    click(446, 111);
+    click(CROSS.0, CROSS.1);
     let shut = Instant::now();
     while tree(app).len() > alone && shut.elapsed() < Duration::from_secs(15) { wait(100) }
     shot("tool-shut");
@@ -593,7 +609,7 @@ fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isiz
         wait(2500);
         if tree(app).len() > alone { up += 1 }
         if [1, 10, 20].contains(&n) { holds(&format!("browser window open, time {n}"), app, from) }
-        click(446, 111);
+        click(CROSS.0, CROSS.1);
         let shut = Instant::now();
         while tree(app).len() > alone && shut.elapsed() < Duration::from_secs(15) { wait(100) }
         if tree(app).len() > alone { left += 1 }
@@ -607,6 +623,167 @@ fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isiz
     wait(60_000);
     holds("a minute later", app, from);
     fine
+}
+
+/// Ends it all when another program came to the front: somebody wants their PC.
+fn still_ours(app: u32) {
+    let front = unsafe { GetForegroundWindow() };
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(front, Some(&mut pid)) };
+    if front.is_invalid() || pid == std::process::id() || tree(app).contains(&pid) { return }
+    let mut title = [0u16; 80];
+    let t = unsafe { GetWindowTextW(front, &mut title) };
+    println!("in front: \"{}\", process {pid}", String::from_utf16_lossy(&title[..t.max(0) as usize]));
+    let _ = Command::new("taskkill").args(["/F", "/T", "/PID", &app.to_string()]).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    std::process::exit(IN_USE)
+}
+/// Where to click on this screen: `PRESS_AT` is "x,y" of the tool's ×, the
+/// filter's "Got it", the filter's × and the dock's All tools, with ; between.
+fn spots(sh: i32) -> [(i32, i32); 4] {
+    let given: Vec<(i32, i32)> = std::env::var("PRESS_AT").unwrap_or_default().split(';').filter_map(|p| { let (x, y) = p.split_once(',')?; Some((x.parse().ok()?, y.parse().ok()?)) }).collect();
+    given.try_into().unwrap_or([CROSS, (240, 393), (994, 77), (27, (sh as f64 * 0.105) as i32 + 94)])
+}
+
+/// Everything else a player waits for, in either app: the dock, the loot filter,
+/// and tools that are today's own page. The same clicks work in both. A line a
+/// time, and the memory and the processor time while nothing is open.
+fn actions(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bool {
+    let tag = std::env::var("PRESS_TAG").unwrap_or_default();
+    let [cross, got_it, filter_cross, tools] = spots(sh);
+    let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+    let combo = |keys: &[VIRTUAL_KEY]| {
+        press(&keys.iter().map(|k| (*k, true)).collect::<Vec<_>>());
+        wait(40);
+        press(&keys.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
+    };
+    let click = |x: i32, y: i32| {
+        unsafe { let _ = SetCursorPos(x, y); }
+        nudge(1, 0);
+        wait(120);
+        for flag in [MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP] {
+            let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flag, ..Default::default() } } };
+            unsafe { SendInput(&[one], size_of::<INPUT>() as i32) };
+            wait(40);
+        }
+    };
+    // Only where the window comes: a picture of the whole screen takes long, and holds the app up.
+    let u = |v: i32| v * sh / 768;
+    let rail = (0, sh * 11 / 100, u(50), sh * 28 / 100);
+    let (tool, middle) = ((cross.0 - u(200), cross.1 + u(20), u(190), u(200)), (sw / 2 - u(150), sh / 2 - u(60), u(300), u(120)));
+    let look = |(x, y, w, h): (i32, i32, i32, i32)| grab(x, y, w, h);
+    let away = |a: &[u8], b: &[u8], i: usize| apart(&a[i * 4..i * 4 + 3], &b[i * 4..i * 4 + 3]);
+    // From `go` to a picture within a tenth of the final one, looked at only where
+    // the final one differs from `bare`: what else goes or comes doesn't count.
+    let time = |what: &str, area: (i32, i32, i32, i32), go: &dyn Fn()| -> bool {
+        still_ours(app);
+        let bare = look(area);
+        let t = Instant::now();
+        go();
+        let mut seen: Vec<(Duration, Vec<u8>)> = vec![];
+        loop {
+            let p = look(area);
+            let now = t.elapsed();
+            if seen.last().is_none_or(|s| s.1 != p) { seen.push((now, p)) }
+            if seen.len() > 300 { seen.drain(..100); }
+            if now > Duration::from_secs(20) || now > Duration::from_millis(2500) && now - seen.last().unwrap().0 > Duration::from_millis(1200) { break }
+            wait(1);
+        }
+        let end = seen.last().unwrap().1.clone();
+        let there: Vec<usize> = (0..end.len() / 4).filter(|i| away(&bare, &end, *i) > 24).collect();
+        let off = |p: &[u8]| there.iter().map(|i| away(p, &end, *i)).sum::<u64>();
+        let whole = off(&bare);
+        let up = there.len() * 10 > end.len() / 4;
+        let at = seen.iter().find(|s| off(&s.1) * 10 <= whole).filter(|_| up).map(|s| s.0.as_secs_f64() * 1000.);
+        println!("{{{tag}\"action\":\"{what}\",\"ms\":{}}}", at.map_or("null".into(), |ms| format!("{ms:.0}")));
+        up
+    };
+    let held = |when: &str| {
+        still_ours(app);
+        let busy = || tree(app).iter().map(|p| cpu(*p)).sum::<u64>();
+        let from = busy();
+        wait(10_000);
+        let used = busy().saturating_sub(from) as f64 / 10_000. / 100.;
+        let (set, own) = memory(app);
+        println!("{{{tag}\"idle\":\"{when}\",\"working\":{set},\"private\":{own},\"processes\":{},\"cpu\":{used:.2}}}", tree(app).len());
+    };
+    let find = |name: &str| {
+        click(tools.0, tools.1);
+        wait(700);
+        for c in name.bytes() { combo(&[VIRTUAL_KEY(c as u16)]); wait(30) }
+        wait(500);
+    };
+    let enter = || press(&[(VK_RETURN, true), (VK_RETURN, false)]);
+    let open = |what: &str, name: &str, shot: &str, area| -> bool {
+        find(name);
+        let up = time(what, area, &enter);
+        save(&format!("{shots}/{shot}.png"), 0, 0, sw, sh);
+        up
+    };
+    held("nothing opened yet");
+    if !in_front(h, app) { return false }
+    let mut fine = true;
+    for n in 0..6 {
+        unsafe { let _ = SetCursorPos(sw / 2, sh / 2); }
+        wait(300);
+        fine &= time(if n == 0 { "dock, first time" } else { "dock, again" }, rail, &|| combo(&[VK_SHIFT, VK_SPACE]));
+        if n == 0 { save(&format!("{shots}/act-dock.png"), 0, 0, sw, sh) }
+        if n < 5 { combo(&[VK_ESCAPE]); wait(900) }
+    }
+    let alone = tree(app).len();
+    for n in 0..4 {
+        fine &= open(if n == 0 { "browser window, first time" } else { "browser window, again after closing" }, "REGEX", &format!("act-tool-{n}"), tool);
+        if n == 0 { held("a browser window open") }
+        let shut = Instant::now();
+        click(cross.0, cross.1);
+        while tree(app).len() > alone && shut.elapsed() < Duration::from_secs(4) { wait(20) }
+        println!("{{{tag}\"left\":{},\"ms\":{:.0}}}", tree(app).len() as i64 - alone as i64, shut.elapsed().as_secs_f64() * 1000.);
+        wait(2000);
+    }
+    save(&format!("{shots}/act-tool-shut.png"), 0, 0, sw, sh);
+    combo(&[VK_ESCAPE]);
+    wait(3000);
+    held("the browser window shut");
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(1500);
+    fine &= open("browser window, again after closing", "REGEX", "act-tool-5", tool);
+    fine &= open("browser window, beside another", "TRADE SEARCHES", "act-tool-second", (cross.0 + u(55), cross.1 + u(60), u(100), u(300)));
+    combo(&[VK_ESCAPE]);
+    wait(1500);
+    // The filter last: what is left open doesn't lie over it.
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(1500);
+    for n in 0..4 {
+        let clear = look(middle);
+        fine &= open(if n == 0 { "loot filter, first time" } else { "loot filter, again" }, "LOOT FILTER", &format!("act-filter-{n}"), middle);
+        if n == 3 { break }
+        // The first-run tour lies over it: "Got it", then its own ×.
+        click(got_it.0, got_it.1);
+        wait(600);
+        click(filter_cross.0, filter_cross.1);
+        wait(700);
+        combo(&[VK_ESCAPE]);
+        wait(1200);
+        let now = look(middle);
+        save(&format!("{shots}/act-filter-shut.png"), 0, 0, sw, sh);
+        if (0..now.len() / 4).filter(|i| away(&clear, &now, *i) > 90).count() * 20 > now.len() / 4 { println!("the filter didn't shut"); break }
+        combo(&[VK_SHIFT, VK_SPACE]);
+        wait(1500);
+    }
+    held("after all of it");
+    fine
+}
+/// Processor time a program has used, in tenths of a microsecond.
+fn cpu(pid: u32) -> u64 {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::GetProcessTimes;
+    unsafe {
+        let Ok(h) = OpenProcess(PROCESS_QUERY_INFORMATION, false, pid) else { return 0 };
+        let mut t = [FILETIME::default(); 4];
+        let [a, b, k, u] = &mut t;
+        let _ = GetProcessTimes(h, a, b, k, u);
+        let _ = CloseHandle(h);
+        [t[2], t[3]].iter().map(|t| (t.dwHighDateTime as u64) << 32 | t.dwLowDateTime as u64).sum()
+    }
 }
 
 fn main() {
@@ -686,6 +863,12 @@ fn main() {
         if fine { told("after") }
         drop(app);
         std::process::exit(if fine { 0 } else { IN_USE });
+    }
+    if word == "actions" {
+        std::thread::sleep(Duration::from_millis(wait));
+        let fine = actions(&shots, (sw, sh), h, pid);
+        drop(app);
+        std::process::exit(if fine { 0 } else { 1 });
     }
     if word == "launch" {
         *ITEM.lock().unwrap() = std::fs::read_to_string(&files[0]).unwrap();

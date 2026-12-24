@@ -9,8 +9,8 @@ The shape is direction C: price check, loot filter, dock and hotkeys native; eve
 | Part | State |
 |---|---|
 | Price check | Matches master of 24 December in the recorded comparisons, both games. Real searches on the trade site returned 15 to 20 listings each. |
-| Hotkeys, dock | Real key presses on a GitHub Windows machine pass in both games. Reload, stricter and looser for the filter are not wired. |
-| Loot filter | Being finished on `native-spike-filter`, to be merged here. |
+| Hotkeys, dock | Real key presses on a GitHub Windows machine pass in both games. The filter's stricter and looser keys work; its reload key waits until filters are written to the game's own folder. |
+| Loot filter | Merged in, all pages and the Alt+F card. Matches master of 24 December in the recorded comparisons, both games. Still to come: the "Wrong filter in game" and "older version" banners. |
 | Other tools | 11 open from the dock. What the rest need is in `WINDOWS.md`. |
 | Sign-in | **Not tested.** It needs Guy's own login. |
 | A real game client | **Not tested.** Only a stand-in window. |
@@ -35,6 +35,7 @@ Run of 24 December: i9-12900H, 2560x1440 at 240 Hz, both games, four starts a se
 - Today's app here is `9d793972`, with the same `one-piece.ts` as 1.330.47.
 - "No fade" for today's app is its reduced motion setting, which also skips the wait that shows the window in one piece.
 - Today's app looks at the clipboard every 24 ms (`HostClipboard.ts`); native is told of a change. Estimated at 10 to 16 ms of the 34 ms left between them.
+- The first program to use WebView2 after Windows starts waits for Edge's files to come off the disk: 5, 11, 25 and 50 s on GitHub's fresh machines, 0.3 s for the next program on the same one, with its own new data folder. Not measured after a restart of a real PC. While a tool waits longer than 0.7 s the overlay says "Opening" and its name.
 - Native has only the price check, filter and hotkeys, so its memory is not a forecast for a finished app. One browser window (WebView2) adds about 87 MB, measured on GitHub's machine.
 - Not measured: a real game running, the rare slow check, a new item's first check on its own, live trade searches.
 
@@ -42,7 +43,7 @@ Run of 24 December: i9-12900H, 2560x1440 at 240 Hz, both games, four starts a se
 
 - **Price check**, both games: item reading, trade searches, filters, presets, listings, bulk exchange, related items, map strips, chips, poe.ninja prices, item tooltips. Compared with today's TypeScript answers on real items ("goldens").
 - **Loot filter writer**: 21 of 21 test filters equal today's file for a fresh profile, in both games.
-- **Loot filter, 24 December**: brought in line with master after the big cut, on `native-spike-filter`: one Alt+F card, one style editor, whole-filter share codes, extra scores on Base ranks.
+- **Loot filter, 24 December**: in line with master after the big cut: one Alt+F card, one style editor, whole-filter share codes, extra scores on Base ranks.
 - **Loot filter window**: all pages and the Alt+F card compile and are drawn in both games, 98 unit tests pass.
 
 Never tried by hand over a real game: dragging, pinning, saved places, sign-in and travel.
@@ -55,9 +56,9 @@ Everything is pushed. `native-spike` is the main one.
 
 ## Build and test
 
-- On GitHub: push to a `native-spike*` branch with `[run]` in the newest commit's message; without it nothing runs. `.github/workflows/native-spike.yml` compiles, tests, draws pictures and presses real keys. A new branch with no new commit starts nothing.
+- On GitHub: push to a `native-spike*` branch with `[run]` in the newest commit's message; without it nothing runs. `[long]` adds the long session: 300 checks, the dock, the filter and a browser window opened over and over, with memory after each step. A new push ends a long session still going. `.github/workflows/native-spike.yml` compiles, tests, draws pictures and presses real keys. A new branch with no new commit starts nothing.
 - On Windows: `source env.sh` in Git Bash, then `cargo build --release -p woke-app`. The paths in it are the laptop's: `C:\GitHub\woke\tools`. Rust 1.100.1 `x86_64-pc-windows-gnullvm` with llvm-mingw, no admin needed. One build at a time, and none while PoE is open.
-- Tests: `cargo test -p woke-core -p woke-price -p woke-net -p woke-panel -p woke-settings -p woke-tools`. The goldens they read are written by the scripts in `goldens/`.
+- Tests: `cargo test -p woke-core -p woke-price -p woke-net -p woke-panel -p woke-settings -p woke-tools -p woke-loot`. The goldens they read are written by the scripts in `goldens/`.
 
 ## The comparison on a real PC
 

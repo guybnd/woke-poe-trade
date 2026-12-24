@@ -77,16 +77,19 @@ pub fn checked(b: &Built) -> Result<String, String> {
 /// The folder, and an order for its writes: they run on other threads, and an
 /// older one never lands on a newer.
 #[derive(Clone)]
-pub struct Disk { pub dir: PathBuf, turns: Arc<Mutex<Turns>> }
+pub struct Disk { pub dir: PathBuf, games: Option<PathBuf>, turns: Arc<Mutex<Turns>> }
 #[derive(Default)]
 struct Turns { given: HashMap<String, u64>, done: HashMap<String, u64> }
 pub struct Turn { disk: Disk, name: String, n: u64 }
 impl Disk {
     /// `kept`: the app's own folder.
     pub fn new(kept: &Path, game: Game) -> Disk {
-        Disk { dir: kept.join("loot").join(if game == Game::Poe2 { "poe2" } else { "poe1" }), turns: Arc::default() }
+        Disk { dir: kept.join("loot").join(if game == Game::Poe2 { "poe2" } else { "poe1" }), games: None, turns: Arc::default() }
     }
-    pub fn filters(&self) -> PathBuf { self.dir.join("filters") }
+    /// Filters go into the game's own folder, all else stays in the app's.
+    pub fn for_game(kept: &Path, game: Game, folder: PathBuf) -> Disk { Disk { games: Some(folder), ..Disk::new(kept, game) } }
+    pub fn in_game(&self) -> bool { self.games.is_some() }
+    pub fn filters(&self) -> PathBuf { self.games.clone().unwrap_or_else(|| self.dir.join("filters")) }
     /// Codes and filters saved for other players, and theirs to read.
     pub fn shared(&self) -> PathBuf { self.dir.join("shared") }
     pub fn read(&self, name: &str) -> Value {
@@ -112,9 +115,21 @@ impl Turn {
         Ok(())
     }
 }
-/// Writes a filter into our own folder. True when the file is new.
-pub fn write_filter(disk: &Disk, name: &str, text: &str) -> io::Result<bool> {
+/// The versions of our files the game still runs, by path: what each held before
+/// a write the game wasn't told of. For as long as the app runs, since a file is
+/// also kept up with prices while no window has its filter open.
+static HELD: Mutex<Option<HashMap<PathBuf, Arc<str>>>> = Mutex::new(None);
+pub fn held(disk: &Disk, name: &str) -> Option<Arc<str>> { HELD.lock().unwrap().as_ref()?.get(&disk.filters().join(name)).cloned() }
+/// The game has read the file as it is now.
+pub fn unhold(disk: &Disk, name: &str) { if let Some(h) = HELD.lock().unwrap().as_mut() { h.remove(&disk.filters().join(name)); } }
+
+/// Writes a filter into its folder. True when the file is new. `keep`: the game
+/// runs on with the version there, so that one is held on to.
+pub fn write_filter(disk: &Disk, name: &str, text: &str, keep: bool) -> io::Result<bool> {
     std::fs::create_dir_all(disk.filters())?;
+    if keep && held(disk, name).is_none() && let Some(old) = files::read(&disk.filters(), name, false).ok().filter(|t| t != text) {
+        HELD.lock().unwrap().get_or_insert_default().insert(disk.filters().join(name), old.into());
+    }
     files::write(&disk.filters(), name, text)
 }
 
@@ -173,7 +188,7 @@ pub fn keep_written(public: &Path, disk: &Disk, game: Game, m: &Market) -> io::R
     let hold = StepHold::read(&disk.read("hold.json"));
     let turn = disk.turn("hold.json");
     let b = make(&t, &cfg, m, hold.as_ref(), true, now());
-    write_filter(disk, &profiles.file(profiles.active()), &checked(&b).map_err(io::Error::other)?)?;
+    write_filter(disk, &profiles.file(profiles.active()), &checked(&b).map_err(io::Error::other)?, disk.in_game())?;
     if let Some(h) = &b.hold {
         // Before the hold: the next build no longer sees them as moves. A log that can't be written holds nothing up.
         let _ = move_log::append(disk, &h.league, &b.moved.iter().map(|m| Logged::moved(m, Who::Auto, m.at)).collect::<Vec<_>>());
@@ -199,6 +214,25 @@ mod tests {
         a.write("1").unwrap();
         assert_eq!(d.read("x.json"), 2);
         assert!(!dir.join("loot/poe2").exists());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn the_version_the_game_runs_is_held() {
+        let dir = temp("held");
+        let d = Disk::for_game(&dir, Game::Poe1, dir.join("game"));
+        let held = || held(&d, "a.filter").map(|t| t.to_string());
+        assert!(d.in_game() && write_filter(&d, "a.filter", "1", true).unwrap());
+        assert_eq!(held(), None);
+        // Two writes the game wasn't told of: it still runs the first.
+        write_filter(&d, "a.filter", "1", true).unwrap();
+        assert_eq!(held(), None);
+        write_filter(&d, "a.filter", "2", true).unwrap();
+        write_filter(&d, "a.filter", "3", true).unwrap();
+        assert_eq!(held().as_deref(), Some("1"));
+        assert_eq!(std::fs::read_to_string(dir.join("game/a.filter")).unwrap(), "3");
+        unhold(&d, "a.filter");
+        assert_eq!(held(), None);
+        assert!(!Disk::new(&dir, Game::Poe1).in_game());
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]

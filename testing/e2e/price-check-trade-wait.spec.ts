@@ -122,7 +122,8 @@ for (const game of ['poe1', 'poe2'] as const) {
     else await fakeTrade(page)
     let answer!: () => void
     const answered = new Promise<void>(resolve => { answer = resolve })
-    await page.route(`**/api/${game === 'poe2' ? 'trade2' : 'trade'}/search/**`, async (route) => { await answered; await route.fallback() })
+    let searches = 0
+    await page.route(`**/api/${game === 'poe2' ? 'trade2' : 'trade'}/search/**`, async (route) => { searches += 1; await answered; await route.fallback().catch(() => {}) })
     await overlay.boot(game === 'poe2' ? { game, patch: poe2League } : {})
     await overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-body-armour-es.txt')
     const panel = overlay.widget('price-check')
@@ -132,10 +133,48 @@ for (const game of ['poe1', 'poe2'] as const) {
 
     const slow = panel.locator('[data-slow-answer]')
     await expect(slow).toContainText(/Trade site slow to answer\s*0:0[4-9]/, SLOW)
+    // From 5 seconds on it can be asked once more; the first request stays under way.
+    const again = slow.getByRole('button', { name: 'Try again' })
+    await expect(again).toBeVisible(SLOW)
     await overlay.snap(`${game} trade site slow to answer`)
+    expect(searches).toBe(1)
+    await again.click()
+    await expect(slow).toContainText('asked again')
+    await expect(again).toHaveCount(0)
+    expect(searches).toBe(2)
     answer()
     await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(game === 'poe2' ? 5 : 12, SLOW)
     await expect(slow).toHaveCount(0)
+  })
+}
+
+// Listings the site never sends: loading stops, and Try again brings them without a second search.
+for (const game of ['poe1', 'poe2'] as const) {
+  test(`${game}: a trade site that never answers is given up on, and Try again loads the listings`, async ({ overlay }) => {
+    const { page } = overlay
+    const api = game === 'poe2' ? 'trade2' : 'trade'
+    if (game === 'poe2') await routePoe2(overlay)
+    else await fakeTrade(page)
+    let isSilent = true
+    let searches = 0
+    await page.route(`**/api/${api}/search/**`, (route) => { searches += 1; return route.fallback() })
+    await page.route(`**/api/${api}/fetch/**`, (route) => isSilent ? undefined : route.fallback())
+    await overlay.boot(game === 'poe2' ? { game, patch: poe2League } : {})
+    await overlay.copyItem(game === 'poe2' ? poe2Item('RareRingResLife') : 'items/rare-body-armour-es.txt')
+    const panel = overlay.widget('price-check')
+    await expect(panel).toContainText(game === 'poe2' ? 'total maximum Life' : 'Energy Shield', SLOW)
+    const button = panel.getByRole('button', { name: 'Search', exact: true })
+    if (await button.isVisible()) await pressButton(button)
+
+    const gone = panel.locator('[data-no-answer]')
+    await expect(gone).toContainText("Trade site didn't answer", { timeout: 40_000 })
+    await expect(panel.locator('.w-pc-skel')).toHaveCount(0)
+    await overlay.snap(`${game} trade site did not answer`)
+    isSilent = false
+    await gone.getByRole('button', { name: 'Try again' }).click()
+    await expect(panel.locator('.w-pc-table tbody tr:not(.w-pc-yours)')).toHaveCount(game === 'poe2' ? 5 : 12, SLOW)
+    await expect(gone).toHaveCount(0)
+    expect(searches).toBe(1)
   })
 }
 

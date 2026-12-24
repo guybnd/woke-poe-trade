@@ -4,7 +4,7 @@
 use crate::level;
 use crate::edit::{self, Do, Scope};
 use crate::move_log::{self, Logged, Who};
-use crate::price::Rates;
+use crate::price::{PriceUnit, Rates};
 use crate::sound;
 use crate::store::{self, Disk, LastSave, Market, Tables};
 use crate::texts::Texts;
@@ -55,6 +55,8 @@ pub struct Filter {
     pub cfg: Config,
     pub profiles: Profiles,
     pub market: Market,
+    /// The unit prices read in, picked once for the whole app.
+    unit: PriceUnit,
     /// The newest finished build. Older than `cfg` while `building`.
     pub built: Option<Arc<Built>>,
     pub building: bool,
@@ -91,6 +93,7 @@ pub struct Filter {
     generation: u64,
     /// Save once the build in hand lands: true when you asked for it.
     save_next: Option<bool>,
+    pub(crate) game_side: crate::in_game::InGame,
 }
 impl EventEmitter<FilterEvent> for Filter {}
 
@@ -125,8 +128,8 @@ impl Filter {
             }).detach();
             let cfg = Config::fresh(game);
             Filter {
-                game, market, disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
-                saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, part: Part::new(), first: Default::default(), generation: 0, save_next: None,
+                game, market, unit: PriceUnit::default(), disk, data, public: own, profiles: Profiles::read(cfg.save(), game), cfg, built: None, building: false, timeline: Timeline::default(), saves: vec![], hold: None, logs: 0, answers: vec![], to_log: vec![], logging: false,
+                saving: false, copied: None, error: None, texts: Arc::default(), shut: vec![], icons: RefCell::default(), mine: Default::default(), said_mine: false, rejected: false, tables: None, part: Part::new(), first: Default::default(), generation: 0, save_next: None, game_side: Default::default(),
             }
         })
     }
@@ -159,7 +162,11 @@ impl Filter {
     pub fn level(&self) -> usize { shown_level(self.currency().mult, self.cfg.level) }
     pub fn rates(&self) -> Rates {
         let p = self.market.prices.as_deref();
-        Rates { poe2: self.poe2(), divine: p.and_then(|p| p.divine), exalt: p.filter(|_| self.poe2()).and_then(|p| p.two.item.get("Exalted Orb").copied()) }
+        Rates { poe2: self.poe2(), divine: p.and_then(|p| p.divine), exalt: p.filter(|_| self.poe2()).and_then(|p| p.two.item.get("Exalted Orb").copied()), pick: self.unit }
+    }
+    /// Prices read in another unit from now on.
+    pub fn show_in(&mut self, unit: PriceUnit, cx: &mut Context<Self>) {
+        if self.unit != unit { self.unit = unit; self.generation += 1; cx.notify() }
     }
     /// The picture of an item, by its name.
     pub fn icon(&self, name: &str) -> Option<SharedString> {
@@ -172,6 +179,7 @@ impl Filter {
     pub fn file(&self) -> String { self.profiles.file(self.profiles.active()) }
     pub fn folder(&self) -> PathBuf { self.disk.filters() }
     pub fn disk(&self) -> Disk { self.disk.clone() }
+    pub(crate) fn disk_in_game(&self) -> bool { self.disk.in_game() }
     /// Prices that wait for your answer (the Price updates tab's count).
     pub fn waiting(&self) -> usize { self.built.as_ref().map_or(0, |b| b.review.iter().filter(|m| !m.kept && m.snoozed.is_none()).count()) }
     /// Where the filter's sounds are read from.
@@ -457,7 +465,7 @@ impl Filter {
                 prices_at: market.at.filter(|_| market.prices.is_some()), league_start: market.start.is_some(),
             });
             let text = store::checked(&b).map_err(|e| format!("the game would reject it: {e}"))?;
-            store::write_filter(&disk, &name, &text).map_err(|e| e.to_string())
+            store::write_filter(&disk, &name, &text, false).map_err(|e| e.to_string())
         });
         cx.spawn(async move |this, cx| {
             let done = job.await;
@@ -537,6 +545,7 @@ impl Filter {
         let kept = self.disk.read(&store::history_file(self.profiles.active()));
         (self.timeline, self.saves) = (Timeline::read(&kept), history::read_saves(&kept["saves"]));
         self.opened();
+        self.game_reset();
         (self.copied, self.error) = (None, None);
         self.keep(cx);
         self.rebuild(cx);
@@ -638,8 +647,8 @@ impl Filter {
             step: self.timeline.at.checked_sub(1).map_or(0., |i| self.timeline.steps[i].ts),
             prices_at: self.market.at.filter(|_| self.market.prices.is_some()),
         };
-        let profile = self.profiles.active();
-        let job = cx.background_spawn(async move { store::write_filter(&disk, &name, &store::checked(&b).map_err(|e| format!("the game would reject it: {e}"))?).map_err(|e| e.to_string()) });
+        let (profile, keep) = (self.profiles.active(), self.runs_on(asked));
+        let job = cx.background_spawn(async move { store::write_filter(&disk, &name, &store::checked(&b).map_err(|e| format!("the game would reject it: {e}"))?, keep).map_err(|e| e.to_string()) });
         cx.spawn(async move |this, cx| {
             let done = job.await;
             let _ = this.update(cx, |f, cx| {
@@ -649,6 +658,7 @@ impl Filter {
                         if history::put_save(&mut f.saves, &save.settings, f.game, store::now()) { f.keep_history(cx) }
                         store::put_last_save(&mut f.cfg.rest, Some(save));
                         f.keep(cx);
+                        f.landed_in_game(Saved { asked, new }, cx);
                         cx.emit(FilterEvent::Written(Saved { asked, new }));
                     }
                     Ok(_) => {}

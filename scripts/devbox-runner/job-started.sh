@@ -51,9 +51,17 @@ check () {
 if reason=$(check); then
   echo "Guard: $OWNER's own job, allowed."
   [ -n "$1" ] && exit 0
-  # The machine is shared: a test job waits (10 minutes at most) until 4 GB are
-  # free, so it isn't the one that fills it up.
   case "$HOSTNAME" in *-small) exit 0 ;; esac
+  # The machine is shared: a test job waits for room in its slot pool, which
+  # all its CI runners and local runs use (/opt/slotpool, mounted read-only;
+  # its state in /run/slotpool). The pool says how long a job may wait, and it
+  # never fails the job: missing or broken, the job starts.
+  if [ -x /usr/bin/python3 ] && [ -f /opt/slotpool/slots ] && [ -w /run/slotpool ]; then
+    /usr/bin/timeout -k 5 3600 /usr/bin/python3 /opt/slotpool/slots hook-start --class woke
+    exit 0
+  fi
+  # No pool: wait (10 minutes at most) until 4 GB are free, so this job isn't
+  # the one that fills the machine up.
   for i in {1..40}; do
     free=$(/usr/bin/awk '/^MemAvailable/ { print int($2 / 1024) }' /proc/meminfo)
     [ "${free:-9999}" -ge 4096 ] && break

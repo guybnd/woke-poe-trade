@@ -4,6 +4,9 @@
 // With COMPARE_SWEEP=42 each start takes one picture a press, 42 presses, and the
 // first table is where half of the checks are readable. Rounds without it show slow ones.
 // Decide on the `-still` pairs: without fades, which are a choice in either app.
+// `-minute`, `-loaded` and `-asleep` keep the native app's browser when no tool is
+// open. COMPARE_ACTIONS=1 also times the dock, the loot filter and browser windows;
+// COMPARE_GAME=poe1 or poe2 does one game.
 // Each app keeps its own data in the out folder: no real profile is read or
 // written. Neither asks the trade site anything (searching by itself is off).
 // It takes the keyboard, the mouse and the clipboard. PoE must be closed and the
@@ -28,7 +31,11 @@ if (tasks.includes('"electron.exe"') || tasks.includes('"other-copy.exe"')) cons
 const began = Date.now()
 fs.mkdirSync(out, { recursive: true })
 // Not the games' own titles: another copy of today's app waits for those.
-const TITLES = { poe1: 'Woke speed test 1', poe2: 'Woke speed test 2' }
+const only = process.env.COMPARE_GAME
+const TITLES = Object.fromEntries(Object.entries({ poe1: 'Woke speed test 1', poe2: 'Woke speed test 2' }).filter(([g]) => !only || g === only))
+const acts = !!process.env.COMPARE_ACTIONS
+// COMPARE_ACTIONS=only leaves out the price checks and the launches.
+const solo = process.env.COMPARE_ACTIONS === 'only'
 const log = fs.createWriteStream(path.join(out, 'checks.ndjson'))
 const say = s => { console.log(s); if (s.startsWith('{')) log.write(s + '\n') }
 
@@ -59,6 +66,15 @@ async function setUp (game, gpu) {
   if (!config.widgets.some(w => w.wmType === MAPS.wmType)) config.widgets.push({ ...MAPS, wmId: Math.max(0, ...config.widgets.map(w => w.wmId)) + 1 })
   config.windowTitle = TITLES[game]
   fs.writeFileSync(file, JSON.stringify(config))
+  fs.copyFileSync(file, file + '.fresh')
+}
+// What a run left open or moved doesn't greet the next one.
+function afresh (game, gpu) {
+  const file = path.join(profile(game, gpu), 'appdata', 'woke-poe-trade', 'apt-data', 'config.json')
+  if (fs.existsSync(file + '.fresh')) fs.copyFileSync(file + '.fresh', file)
+  fs.rmSync(path.join(out, 'native-kept', 'settings.json'), { force: true })
+  // The game's folder, as a player has it: without one the filter only says so.
+  fs.mkdirSync(path.join(profile(game, gpu), 'documents', 'My Games', game === 'poe2' ? 'Path of Exile 2' : 'Path of Exile'), { recursive: true })
 }
 
 class InUse extends Error {}
@@ -69,7 +85,9 @@ function press (variant, game, round, band, word = 'measure') {
   const cmd = app === 'today'
     ? [today, '--no-updates', ...(still ? ['--force-prefers-reduced-motion'] : [])]
     : [native, '--log', '--title', TITLES[game]]
-  const env = { ...process.env, PRESS_TAG: `"app":"${variant}","game":"${game}","round":${round},`, PRESS_PASSES: String(passes), ...(sweep && band ? { PRESS_SWEEP: String(sweep) } : {}), ...(ended ? { PRESS_QUIET: String(Date.now() - ended) } : {}), WOKE_NO_SEARCH: '1', WOKE_USER_DATA: profile(game, gpu), WOKE_NATIVE_KEPT: path.join(out, 'native-kept'), ...(still ? { WOKE_FADE: '0' } : {}), ...(band ? { PRESS_BAND: band } : {}) }
+  const keep = how.find(h => ['minute', 'loaded', 'asleep'].includes(h))
+  if (acts) afresh(game, gpu)
+  const env = { ...process.env, ...(app === 'native' ? { WOKE_BROWSER: keep ?? 'close' } : {}), PRESS_TAG: `"app":"${variant}","game":"${game}","round":${round},`, PRESS_PASSES: String(passes), ...(sweep && band ? { PRESS_SWEEP: String(sweep) } : {}), ...(ended ? { PRESS_QUIET: String(Date.now() - ended) } : {}), WOKE_NO_SEARCH: '1', WOKE_USER_DATA: profile(game, gpu), WOKE_NATIVE_KEPT: path.join(out, 'native-kept'), ...(still ? { WOKE_FADE: '0' } : {}), ...(band ? { PRESS_BAND: band } : {}) }
   if (!band) delete env.PRESS_BAND
   const r = spawnSync(presser, [TITLES[game], path.join(items, game), path.join(out, 'shots', variant + '-' + game), word, word === 'launch' ? '60000' : rest, '--', ...cmd], { encoding: 'utf8', env, timeout: 600000 })
   ended = Date.now()
@@ -87,7 +105,7 @@ let note = ''
 try {
   for (const game of Object.keys(TITLES)) for (const gpu of variants.some(v => v.includes('gpu')) ? [false, true] : [false]) await setUp(game, gpu)
   const bands = {}
-  for (const game of Object.keys(TITLES)) {
+  for (const game of solo ? [] : Object.keys(TITLES)) {
     const at = ['today', 'native'].map(v => press(v, game, 0))
     if (at.some(b => !b)) throw new Error(`${game}: a window never showed: ${JSON.stringify(at)}`)
     // The part both windows cover, for the same pixels in both.
@@ -101,8 +119,9 @@ try {
     for (const game of Object.keys(TITLES)) {
       // Forwards, then backwards: neither app is always first.
       const order = round % 2 ? variants : [...variants].reverse()
-      for (const v of order) { press(v, game, round, bands[game]); await wait(1500) }
-      for (let i = 0; i < 2; i++) for (const v of order.filter(v => !v.includes('still'))) { press(v, game, round, bands[game], 'launch'); await wait(2500) }
+      for (const v of solo ? [] : order) { press(v, game, round, bands[game]); await wait(1500) }
+      for (let i = 0; i < (solo ? 0 : 2); i++) for (const v of order.filter(v => !v.includes('still') || order.every(o => o.includes('still')))) { press(v, game, round, bands[game], 'launch'); await wait(2500) }
+      if (acts) for (const v of order) { press(v, game, round, bands[game], 'actions'); await wait(2500) }
     }
     console.log(`round ${round} done after ${Math.round((Date.now() - began) / 60000)} minutes`)
   }
@@ -138,6 +157,22 @@ for (const game of Object.keys(TITLES)) for (const v of variants) {
   const mine = rows.filter(r => r.game === game && r.app === v && r.round > 0), l = mine.filter(r => 'launch' in r).map(r => r.launch ?? Infinity)
   const mb = (when, k) => at(mine.filter(r => r.memory === when).map(r => r[k]), 0.5)
   table.push(`| ${game} | ${v} | ${at(l, 0.5)}, ${at(l, 1)} (${l.length}) | ${mb('rest', 'private')} | ${mb('after', 'private')} |`)
+}
+const timed = rows.filter(r => r.action), names = [...new Set(timed.map(r => r.action))]
+if (timed.length) {
+  const of = (g, v, a) => timed.filter(r => r.game === g && r.app === v && r.action === a).map(r => r.ms ?? Infinity)
+  table.push('', '| Game | Action | App | Times | Middle, ms | Slowest, ms | Against today\'s |', '|---|---|---|---|---|---|---|')
+  for (const g of Object.keys(TITLES)) for (const a of names) for (const v of variants) {
+    const l = of(g, v, a), t = of(g, 'today', a)
+    const beats = p => at(l, p) !== 'never' && at(l, p) < (at(t, p) === 'never' ? Infinity : at(t, p))
+    table.push(`| ${g} | ${a} | ${v} | ${l.length} | ${at(l, 0.5)} | ${at(l, 1)} | ${v === 'today' || !l.length || !t.length ? '' : beats(0.5) && beats(1) ? 'faster' : beats(0.5) ? 'SLOWER AT WORST' : 'NOT FASTER'} |`)
+  }
+  const idle = rows.filter(r => r.idle)
+  table.push('', '| Game | When | App | Own memory, MB | In use, MB | Programs | Processor at rest, % of one core |', '|---|---|---|---|---|---|---|')
+  for (const g of Object.keys(TITLES)) for (const w of new Set(idle.map(r => r.idle))) for (const v of variants) {
+    const l = idle.filter(r => r.game === g && r.idle === w && r.app === v)
+    table.push(`| ${g} | ${w} | ${v} | ${at(l.map(r => r.private), 0.5)} | ${at(l.map(r => r.working), 0.5)} | ${at(l.map(r => r.processes), 0.5)} | ${l.length ? Math.max(...l.map(r => r.cpu)) : '-'} |`)
+  }
 }
 fs.writeFileSync(path.join(out, 'table.md'), table.join('\n') + '\n')
 console.log(table.join('\n'))

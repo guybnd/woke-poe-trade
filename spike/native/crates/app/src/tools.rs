@@ -1,28 +1,68 @@
 //! The tools that aren't native yet: one browser window over the game with
 //! today's own windows in it, there only while one of them is open.
+use crate::host::{Host, NATIVE};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};
 use futures::StreamExt;
 use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::{Context, EventEmitter};
 use serde_json::Value;
-use std::sync::{Arc, Mutex};
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
 use woke_dock::Shared;
-use woke_net::http::Transport;
+use woke_pages::sites::Site;
+use woke_pages::tell::{changed, flush};
+use woke_pages::windows::Sites;
+use woke_pages::{Said, tell};
 use woke_settings::merge::merge;
-use woke_tools::{Home, Said, changed, flush, focus};
 use woke_web::{Browser, Event, Options, Place, page};
 
-/// Drawn natively, so never in the page.
-const NATIVE: [&str; 3] = ["menu", "price-check", "woke-loot-filter"];
+/// The windows whose calls are all answered. The rest say they aren't in the native app yet:
+/// - sessions, stacked decks, market, trades, net worth: saved files, stash and sales (crates/background)
+/// - essence scan, Expedition: the screen reader (crates/screen)
+pub const READY: [&str; 26] = ["settings", "woke-regex-library", "woke-poe-re", "woke-trade-searches", "woke-boss-runs", "woke-map-mods", "woke-map-check", "woke-megalo", "woke-forbidden",
+    "woke-watchers-eye", "woke-lab-gems", "woke-lab", "woke-challenges", "woke-disenchant", "woke-soul-cores", "woke-wickerman", "woke-scrying", "woke-scarab-flip", "woke-pob-builds",
+    "woke-mechanics", "woke-campaign", "woke-run-timer", "woke-atlas-strategies", "woke-craft", "woke-search", "item-check"];
+/// The one a kept browser draws unseen after launch.
+const TRIED: &str = "woke-regex-library";
+fn focus(on: bool) -> String { tell::focus(on, !on, false) }
+
+thread_local! {
+    /// Other sites shown inside a tool, on the browser window's own thread.
+    static SITES: RefCell<Option<Rc<Sites>>> = const { RefCell::new(None) };
+}
+fn show_site(ask: Site) {
+    let all = SITES.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.is_none() { *s = page::stage().map(|(env, window)| Sites::new(env, window, |w| page::say(&w))) }
+        s.clone()
+    });
+    if let Some(all) = all { all.hear(ask) }
+}
+fn drop_sites() { if let Some(all) = SITES.with(|s| s.borrow_mut().take()) { all.clear() } }
 
 pub enum ToolsEvent {
     /// Escape, or the overlay's own key.
     ToGame,
     /// The settings hold what a tool changed.
     Changed,
+    /// Everything the page held is in the settings now.
+    Saved,
+    /// For the overlay or the game: a price check, a line of chat, a window of our own.
+    Asked(Said),
     Link(String),
+    /// The browser takes a while to start: what it is for. None once it's there.
+    Slow(Option<String>),
     Log(String),
+}
+/// What becomes of the browser when no tool is open.
+#[derive(Clone, Copy, PartialEq)]
+enum Keep { /** It ends. */ No, /** It ends after a minute. */ Minute, /** Started with the app, and stays. */ Loaded, /** The same, asleep. */ Asleep }
+impl Keep {
+    fn chosen() -> Keep {
+        match std::env::var("WOKE_BROWSER").as_deref() { Ok("minute") => Keep::Minute, Ok("loaded") => Keep::Loaded, Ok("asleep") => Keep::Asleep, _ => Keep::No }
+    }
 }
 enum Heard { Said(Said), Web(Event) }
 
@@ -35,19 +75,27 @@ pub struct Tools {
     todo: Vec<(i64, bool)>,
     seen: bool,
     rect: Rect,
-    pub http: Option<Arc<dyn Transport>>,
+    host: Arc<Host>,
     tell: UnboundedSender<(u64, Heard)>,
     count: u64,
+    keep: Keep,
+    /// No tool is open, and the page has every setting as it is here.
+    resting: bool,
+    rests: u64,
+    /// The tool a browser just started draws unseen: the first one you open comes as quickly as the next.
+    trying: Option<i64>,
+    /// The loot filter's window, in real pixels from the game's corner.
+    front: Option<[i32; 4]>,
 }
 impl EventEmitter<ToolsEvent> for Tools {}
 
 impl Tools {
-    pub fn new(settings: Shared, cx: &mut Context<Self>) -> Tools {
+    pub fn new(settings: Shared, host: Arc<Host>, cx: &mut Context<Self>) -> Tools {
         let (tell, mut heard) = unbounded();
         cx.spawn(async move |this, cx| while let Some((id, h)) = heard.next().await {
             if this.update(cx, |this: &mut Tools, cx| this.heard(id, h, cx)).is_err() { break }
         }).detach();
-        Tools { settings, window: None, todo: vec![], seen: false, rect: Rect::default(), http: None, tell, count: 0 }
+        Tools { settings, window: None, todo: vec![], seen: false, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: None }
     }
 
     /// Opens or shuts a tool's window.
@@ -56,51 +104,159 @@ impl Tools {
         if self.window.is_none() {
             self.settings.borrow_mut().set_open(id, open);
             cx.emit(ToolsEvent::Changed);
-            return if open { self.start(cx) };
+            if open {
+                self.start(cx);
+                self.watch_start(id, cx);
+            }
+            return
+        }
+        if self.resting && open {
+            self.resting = false;
+            let tried = self.trying.take();
+            self.settings.borrow_mut().set_open(id, true);
+            cx.emit(ToolsEvent::Changed);
+            self.pass();
+            if let (Some(t), Some(w)) = (tried, &self.window) { w.browser.unseen(false, t != id) }
+            if let Some(w) = self.window.as_ref().filter(|_| self.seen) {
+                w.browser.say(focus(true));
+                w.browser.show(true);
+                w.browser.focus();
+            }
+            return
         }
         // What the page holds comes first: it would be lost under the new settings.
         self.todo.push((id, open));
         self.ask();
     }
     /// The settings changed on the native side.
-    pub fn told(&self) { self.ask() }
+    pub fn told(&self) {
+        // A page at rest hears of it when a tool opens.
+        if !self.resting { self.ask() }
+    }
     fn ask(&self) {
         if let Some(w) = self.window.as_ref().filter(|w| w.ready) { w.browser.say(flush()) }
     }
 
+    /// A browser starting for the first time can take seconds: the player is told.
+    fn watch_start(&self, tool: i64, cx: &mut Context<Self>) {
+        let Some(browser) = self.window.as_ref().map(|w| w.id) else { return };
+        let name = {
+            let mut s = self.settings.borrow_mut();
+            let kind = s.widget_by_id(tool).and_then(|w| w["wmType"].as_str().map(str::to_string)).unwrap_or_default();
+            s.book().tool(&kind).map_or("the tool".to_string(), |t| t.name.to_string())
+        };
+        cx.spawn(async move |this, cx| {
+            let mut wait = std::time::Duration::from_millis(700);
+            let mut told = false;
+            loop {
+                cx.background_executor().timer(wait).await;
+                wait = std::time::Duration::from_millis(100);
+                let Ok(over) = this.update(cx, |this, cx| {
+                    let over = this.window.as_ref().is_none_or(|w| w.id != browser || w.ready);
+                    if over && told { cx.emit(ToolsEvent::Slow(None)) }
+                    if !over && this.seen { cx.emit(ToolsEvent::Slow(Some(name.clone()))); told = true }
+                    over
+                }) else { return };
+                if over { return }
+            }
+        }).detach();
+    }
+
+    /// The settings as they are now, to the page.
+    fn pass(&mut self) {
+        let Some(w) = self.window.as_mut() else { return };
+        let now = self.settings.borrow().value.clone();
+        if now != w.page {
+            w.browser.say(changed(&now.to_string()));
+            w.page = now;
+        }
+    }
+    /// The app is up: a browser that is kept starts now, unseen.
+    pub fn warm(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.keep, Keep::Loaded | Keep::Asleep) && self.window.is_none() { self.start(cx) }
+    }
+    /// No tool is open.
+    fn rest(&mut self, cx: &mut Context<Self>) {
+        if self.keep == Keep::No { return self.shut() }
+        self.pass();
+        self.resting = true;
+        self.rests += 1;
+        if let Some(w) = self.window.as_mut() {
+            w.shown = vec![];
+            w.browser.rest(self.keep == Keep::Asleep);
+        }
+        if self.keep != Keep::Minute { return }
+        let nap = self.rests;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(std::time::Duration::from_secs(60)).await;
+            let _ = this.update(cx, |this, _| if this.resting && this.rests == nap { this.shut() });
+        }).detach();
+    }
+
+    fn try_out(&mut self, cx: &mut Context<Self>) {
+        let with_tool = {
+            let mut s = self.settings.borrow_mut();
+            let was = s.value.clone();
+            s.widget(TRIED)["wmId"].as_i64().map(|id| { s.set_open(id, true); (id, std::mem::replace(&mut s.value, was)) })
+        };
+        let (Some((id, value)), Some(w)) = (with_tool, self.window.as_mut()) else { return self.rest(cx) };
+        (self.resting, self.trying) = (true, Some(id));
+        w.browser.unseen(true, true);
+        w.browser.say(changed(&value.to_string()));
+        w.page = value;
+        w.browser.show(true);
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(std::time::Duration::from_millis(1500)).await;
+            let _ = this.update(cx, |this, cx| if this.trying.take().is_some() {
+                this.rest(cx);
+                if let Some(w) = &this.window { w.browser.unseen(false, true) }
+            });
+        }).detach();
+    }
+
     fn start(&mut self, cx: &mut Context<Self>) {
         let s = self.settings.borrow();
-        let key = s.value["overlayKey"].as_str().filter(|k| !k.is_empty()).map(Into::into);
-        let home = Arc::new(Home { page: paths::page(), kept: paths::kept(), poe2: s.poe2(), http: self.http.clone(), key });
-        let own = woke_tools::own(home.clone(), Arc::new(Mutex::new(s.value.to_string())));
+        let (pages, own) = self.host.serve(&s.value, s.value["overlayKey"].as_str().filter(|k| !k.is_empty()));
         self.count += 1;
         let (id, tell, r) = (self.count, self.tell.clone(), self.rect);
         let options = Options {
-            title: "Tools".into(), url: woke_tools::address(), place: Place::Over { x: r.x, y: r.y, w: r.w, h: r.h },
+            title: "Tools".into(), url: format!("{}/index.html", woke_pages::SITE), place: Place::Over { x: r.x, y: r.y, w: r.w, h: r.h },
             // Of its own: the login is only in the other one.
             data: paths::kept().join("tools"), new_windows_here: false, login: None, own: Some(own),
         };
         let browser = Browser::open(options, move |e| {
             let heard = match e {
-                Event::Said(words) => match home.hear(&words) {
-                    Said::Answer(a) => return page::say(&a),
+                Event::Said(words) => match pages.hear(&words) {
                     Said::Nothing => return,
+                    Said::Site(ask) => return show_site(ask),
                     said => {
                         if let Said::Showing { spots, .. } = &said { page::spots(spots.as_deref()) }
                         Heard::Said(said)
                     }
                 },
+                Event::Ending => return drop_sites(),
                 e => Heard::Web(e),
             };
             let _ = tell.unbounded_send((id, heard));
         });
         match browser {
-            Ok(browser) => self.window = Some(Window { id, browser, page: s.value.clone(), ready: false, shown: vec![] }),
+            Ok(browser) => {
+                browser.under(self.front);
+                self.host.speaks(browser.mouth());
+                self.window = Some(Window { id, browser, page: s.value.clone(), ready: false, shown: vec![] })
+            }
             Err(e) => cx.emit(ToolsEvent::Log(format!("tools: {e}"))),
         }
     }
-    pub fn shut(&mut self) { (self.window, self.todo) = (None, vec![]) }
+    pub fn shut(&mut self) {
+        (self.window, self.todo, self.resting, self.trying) = (None, vec![], false, None);
+        self.host.rest();
+    }
 
+    /// A native window that lies in front while it has the keyboard, or none.
+    pub fn under(&mut self, front: Option<[i32; 4]>) {
+        if std::mem::replace(&mut self.front, front) != front && let Some(w) = &self.window { w.browser.under(front) }
+    }
     pub fn placed(&mut self, r: Rect) {
         self.rect = r;
         if let Some(w) = &self.window { w.browser.place(r.x, r.y, r.w, r.h) }
@@ -108,6 +264,8 @@ impl Tools {
     /// On screen while the overlay has the keyboard and no price check is up.
     pub fn show(&mut self, on: bool) {
         if std::mem::replace(&mut self.seen, on) == on { return }
+        // Nothing to show: it stays as it is until a tool opens.
+        if self.resting { return }
         let Some(w) = self.window.as_ref().filter(|w| w.ready) else { return };
         w.browser.say(focus(on));
         w.browser.show(on);
@@ -133,6 +291,8 @@ impl Tools {
             }
             Heard::Web(_) => {}
             Heard::Said(Said::Ready) => if !std::mem::replace(&mut w.ready, true) {
+                if !self.any_open() && self.todo.is_empty() { return if matches!(self.keep, Keep::Loaded | Keep::Asleep) { self.try_out(cx) } else { self.rest(cx) } }
+                let Some(w) = self.window.as_mut() else { return };
                 w.browser.say(focus(self.seen));
                 if self.seen {
                     w.browser.show(true);
@@ -142,6 +302,12 @@ impl Tools {
             },
             Heard::Said(Said::Save { value, text, temporary, quiet }) => {
                 if temporary { return }
+                // Only the unseen try: none of it is yours to keep.
+                if self.trying.is_some() {
+                    w.page = value;
+                    if !quiet { w.browser.say(changed(&text)) }
+                    return
+                }
                 let mut s = self.settings.borrow_mut();
                 s.value = merge(&w.page, &s.value, &value);
                 w.page = value;
@@ -151,24 +317,22 @@ impl Tools {
                 cx.emit(ToolsEvent::Changed);
             }
             Heard::Said(Said::Flushed) => {
+                if self.trying.is_some() { return }
                 let todo = std::mem::take(&mut self.todo);
                 for (id, open) in &todo { self.settings.borrow_mut().set_open(*id, *open) }
                 if !todo.is_empty() { cx.emit(ToolsEvent::Changed) }
-                if !self.any_open() { return self.shut() }
+                cx.emit(ToolsEvent::Saved);
+                if !self.any_open() { return self.rest(cx) }
+                self.pass();
                 let Some(w) = self.window.as_mut() else { return };
-                let now = self.settings.borrow().value.clone();
-                if now != w.page {
-                    w.browser.say(changed(&now.to_string()));
-                    w.page = now;
-                }
                 if todo.iter().any(|t| t.1) && self.seen { w.browser.focus() }
             }
             Heard::Said(Said::ToGame) => cx.emit(ToolsEvent::ToGame),
-            Heard::Said(Said::Showing { kinds, .. }) => if self.seen && w.ready && w.shown != kinds {
+            Heard::Said(Said::Showing { kinds, .. }) => if self.seen && w.ready && self.trying.is_none() && w.shown != kinds {
                 w.shown = kinds;
                 self.ask();
             },
-            Heard::Said(Said::Answer(_) | Said::Nothing) => {}
+            Heard::Said(said) => if self.trying.is_none() { cx.emit(ToolsEvent::Asked(said)) }
         }
     }
 }

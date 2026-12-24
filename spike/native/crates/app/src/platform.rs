@@ -388,7 +388,7 @@ fn place() {
         if show && !visible {
             crate::overlay::mark("window shown");
             let _ = SetWindowPos(ov, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        } else if !show && visible {
+        } else if !show && visible && !(std::env::var_os("WOKE_STAY").is_some() && with(|s| s.game_active)) {
             let _ = ShowWindow(ov, SW_HIDE);
         }
     }
@@ -404,6 +404,26 @@ fn bare() {
         SetWindowLongPtrW(hwnd(ov), GWL_STYLE, (style & !frame) | WS_POPUP.0 as isize);
         let _ = SetWindowPos(hwnd(ov), None, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     }
+}
+
+/// On the window's own thread. A hidden window stays "to be painted" whatever
+/// the toolkit says, and Windows asks again at once: a whole core, all the
+/// time the app waits in the background. Only a real paint ends it.
+pub fn calm(window: isize) {
+    use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, PAINTSTRUCT};
+    use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
+    unsafe extern "system" fn proc(h: HWND, msg: u32, w: WPARAM, l: LPARAM, _: usize, _: usize) -> LRESULT {
+        unsafe {
+            let done = DefSubclassProc(h, msg, w, l);
+            if msg == WM_PAINT && !IsWindowVisible(h).as_bool() {
+                let mut p = PAINTSTRUCT::default();
+                BeginPaint(h, &mut p);
+                let _ = EndPaint(h, &p);
+            }
+            done
+        }
+    }
+    unsafe { let _ = SetWindowSubclass(hwnd(window), Some(proc), 1, 0); }
 }
 
 fn click_through(on: bool) {

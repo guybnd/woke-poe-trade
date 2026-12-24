@@ -3,7 +3,7 @@
 use super::{Checked, Open, Overlay, Shown};
 use crate::paths;
 use crate::platform::{self, Cmd, Rect};
-use gpui::{Context, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, canvas, prelude::*};
+use gpui::{Context, MouseButton, MouseMoveEvent, MouseUpEvent, Pixels, Point, canvas, point, px, size, prelude::*};
 use serde::{Serialize, de::DeserializeOwned};
 use woke_panel::Edge;
 use woke_price::frame::{DRAG_FROM, Floating, Position, Screen, Start, clamp_drag, floating, moved, resized};
@@ -55,7 +55,9 @@ impl Overlay {
         let (view, f) = (view.clone(), self.standing(*right));
         let (tall, moved) = (Some(f.tallest(self.screen()) as f32), self.place.is_some());
         let (banner, key) = (self.banner(), self.pin_key());
-        view.frame(cx, |v| { (v.width, v.tall, v.moved, v.banner, v.pin_key) = (f.width as f32, tall, moved, banner, key) });
+        // Where it will be, so the first drawing is already right.
+        let at = gpui::bounds(point(px(f.left as f32), px(f.top as f32)), size(px(f.width as f32), px(0.)));
+        view.frame(cx, |v| { if v.at.get().size.width == px(0.) { v.at.set(at) } (v.width, v.tall, v.moved, v.banner, v.pin_key) = (f.width as f32, tall, moved, banner, key) });
         cx.notify();
     }
 

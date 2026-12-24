@@ -143,7 +143,7 @@ fn round(name: &str, data: &Path, port: u16, open: &dyn Fn(Options) -> Browser, 
         GetWindowRect(HWND(window as _), &mut r).expect("window's place");
         let screen = GetDC(None);
         let mut at = None;
-        while at.is_none() && ms() < 20_000. {
+        while at.is_none() && ms() < drawn + 20_000. {
             if GetPixel(screen, (r.left + r.right) / 2, (r.top + r.bottom) / 2).0 == PIXEL { at = Some(ms()) } else { std::thread::sleep(Duration::from_millis(2)) }
         }
         ReleaseDC(None, screen);

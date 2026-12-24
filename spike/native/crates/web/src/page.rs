@@ -10,7 +10,8 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{CapturePreviewCompletedHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler, WebMessageReceivedEventHandler, WebResourceRequestedEventHandler};
-use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_OR, SetWindowRgn};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, DeleteObject, RGN_DIFF, RGN_OR, SetWindowRgn};
 use windows::Win32::System::Com::{ISequentialStream, IStream, STREAM_SEEK_SET};
 use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::core::{HSTRING, Interface, Result};
@@ -18,7 +19,9 @@ use windows::core::{HSTRING, Interface, Result};
 /// A name no real site can have.
 pub const SITE: &str = "https://woke.invalid";
 
-pub struct Ask { pub method: String, /** With its query, "/config". */ pub path: String, pub body: Vec<u8> }
+pub struct Ask { pub method: String, /** With its query, "/config". */ pub path: String, /** Those of `HEADERS` it has. */ pub headers: Vec<(String, String)>, pub body: Vec<u8> }
+/// The ones the app reads; the rest are the browser's own.
+const HEADERS: [&str; 4] = ["accept", "content-type", "x-requested-with", "x-woke-trade"];
 pub struct Answer { pub status: u16, /** "name: value" lines. */ pub headers: Vec<String>, pub body: Vec<u8> }
 impl Answer {
     pub fn new(status: u16, kind: &str, body: Vec<u8>) -> Answer { Answer { status, headers: vec![format!("Content-Type: {kind}")], body } }
@@ -80,7 +83,14 @@ pub unsafe fn serve(view: &ICoreWebView2, desk: Desk, script: &str, done: impl F
             let req = args.Request()?;
             let uri = text(|p| req.Uri(p))?;
             let Some(path) = uri.strip_prefix(SITE) else { return Ok(()) };
-            let ask = Ask { method: text(|p| req.Method(p))?, path: path.into(), body: req.Content().map(|c| read_all(c)).unwrap_or_default() };
+            let given = req.Headers()?;
+            let headers = HEADERS.iter().filter_map(|name| {
+                let name_ = HSTRING::from(*name);
+                let mut has = Default::default();
+                given.Contains(&name_, &mut has).ok()?;
+                has.as_bool().then(|| text(|p| given.GetHeader(&name_, p)).ok()).flatten().map(|v| (name.to_string(), v))
+            }).collect();
+            let ask = Ask { method: text(|p| req.Method(p))?, path: path.into(), headers, body: req.Content().map(|c| read_all(c)).unwrap_or_default() };
             let later = args.GetDeferral()?;
             let id = WAITING.with(|w| {
                 let (last, all) = &mut *w.borrow_mut();
@@ -117,21 +127,55 @@ pub fn hand_over() {
         unsafe { let _ = later.Complete(); }
     }
 }
+/// The page's browser and its window, for another site shown on it. On the window's thread.
+pub fn stage() -> Option<(ICoreWebView2Environment, HWND)> { Some((with_env(|e| Ok(e.clone())).ok()?, window_of()?)) }
 pub fn say(words: &str) {
     if let Some(v) = view_of() { unsafe { let _ = v.PostWebMessageAsString(&HSTRING::from(words)); } }
+}
+#[derive(Clone, Default)]
+struct Region { spots: Option<Vec<[i32; 4]>>, under: Option<[i32; 4]>, active: bool, unseen: bool }
+thread_local! {
+    static REGION: RefCell<Region> = RefCell::default();
 }
 /// Where the window is at all: the rest of it isn't drawn, and clicks there go
 /// to what is behind. None is the whole of it.
 pub fn spots(list: Option<&[[i32; 4]]>) {
+    REGION.with(|r| r.borrow_mut().spots = list.map(Into::into));
+    cut();
+}
+pub fn under(front: Option<[i32; 4]>) {
+    REGION.with(|r| r.borrow_mut().under = front);
+    cut();
+}
+pub fn active(on: bool) {
+    REGION.with(|r| r.borrow_mut().active = on);
+    // Only with something to lie under does it change anything.
+    if REGION.with(|r| r.borrow().under.is_some()) { cut() }
+}
+/// Unseen, the page draws as ever and nothing of it is on screen.
+pub fn unseen(on: bool, forget: bool) {
+    REGION.with(|r| {
+        let mut r = r.borrow_mut();
+        r.unseen = on;
+        if forget { r.spots = Some(vec![]) }
+    });
+    cut();
+}
+fn cut() {
     let Some(window) = window_of() else { return };
+    let Region { spots, under, active, unseen } = REGION.with(|r| r.borrow().clone());
+    let spots = if unseen { Some(vec![]) } else { spots };
     unsafe {
-        let Some(list) = list else { SetWindowRgn(window, None, false); return };
+        // Held: the whole of it, while something on it is dragged.
+        let Some(list) = spots else { SetWindowRgn(window, None, false); return };
         let all = CreateRectRgn(0, 0, 0, 0);
-        for [x, y, w, h] in list {
-            let one = CreateRectRgn(*x, *y, x + w, y + h);
-            CombineRgn(Some(all), Some(all), Some(one), RGN_OR);
+        let mix = |[x, y, w, h]: [i32; 4], how| {
+            let one = CreateRectRgn(x, y, x + w, y + h);
+            CombineRgn(Some(all), Some(all), Some(one), how);
             let _ = DeleteObject(one.into());
-        }
+        };
+        for spot in list { mix(spot, RGN_OR) }
+        if let Some(front) = under.filter(|_| !active) { mix(front, RGN_DIFF) }
         // The window owns it from here.
         if SetWindowRgn(window, Some(all), false) == 0 { let _ = DeleteObject(all.into()); }
     }

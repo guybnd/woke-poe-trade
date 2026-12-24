@@ -7,6 +7,7 @@ import { baseFacts } from './base-facts'
 import { overSocketed } from './oversocket2'
 import { isPoe2Loot } from './loot-game'
 import type { BaseRow, Rank, WeightItem, WeightKey, WeightRarity } from './weights'
+import { WEIGHT_LABEL } from './weight-settings'
 import type { ItemTipRef } from '../ui/tooltip/item-tip'
 
 // Points: every +10 doubles (×2 = +10, ×0.5 = -10).
@@ -205,7 +206,7 @@ export function samplePile (bases: BaseRow[], n = 2000, seed = 7): Array<{ row: 
 }
 
 // The chip for one multiplier: a short name for the row it comes from.
-export const CHIP_LABEL: Partial<Record<WeightKey, string>> = {
+const CHIP_LABEL: Partial<Record<WeightKey, string>> = {
   wr: 'Rare',
   wm: 'Magic',
   wn: 'White',
@@ -249,6 +250,9 @@ export const CHIP_LABEL: Partial<Record<WeightKey, string>> = {
   mirr: 'Mirrored',
   fated: 'Fated'
 }
+// PoE 2's item level bands are its own.
+const CHIP_LABEL2: Partial<Record<WeightKey, string>> = { w86: 'Craft 82', i68: 'ilvl 65-74', i75: 'ilvl 75-80', i83: 'ilvl 81', i86: 'ilvl 82' }
+export const chipLabel = (k: WeightKey): string => (isPoe2Loot() ? CHIP_LABEL2[k] : undefined) ?? CHIP_LABEL[k] ?? WEIGHT_LABEL[k]
 
 // The test rare as its own item tooltip: what it is (item level, drop tier,
 // sockets, influence, corruption, its marks), not just the plain base.
