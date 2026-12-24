@@ -96,6 +96,24 @@ The page's script takes Escape, Ctrl + W, the overlay's own key and the tools' k
 
 Not needed. They let the page take the mouse while the game has the keyboard, and the app hides the page then. Dock cards and pins over the game are native (`crates/dock`) and answer the mouse themselves. A toast or a kept tooltip of the page goes with the page. `crates/pages/src/hover.rs` stays unused; it is only needed if the page is ever shown while you play.
 
+## Sites inside a window
+
+Each `<webview>` is a browser of its own (`pages/src/windows.rs`) in a frame of ours, a child of the page's window. The page script (`shim.js`, `coversOf`) tells where it goes and what of the page lies over it: a window in front, a menu, a tooltip. The frame is cut there, so the page shows through and takes the mouse. It moves with a drag, at most once a frame, as today.
+
+- **The white trail**: a browser paints its white ground into the page's window, under the page. A repaint can't clear it, as the page covers that place. `stand` clears the place it left itself. Worked out from the code; not seen on Windows yet.
+- A layer that only dims the page doesn't cut a site: it stays bright under it.
+- poelab stops at its own visitor check. We don't get around it; the page has the button that opens it in the player's browser.
+- `testing/e2e/native-sites.spec.ts` checks what the page tells, in both games.
+
+## The keyboard
+
+`app/src/asked.rs` decides who gets it when a page opens a tool. A click in one of our own windows, or typing in a box there, keeps it there however late the page opens what was asked for. All tools and the dock's menus are cut out of the browser window while they are open (`Dock::popup_at`, `Tools::under`).
+
+## Same as today, looked at again
+
+- Net worth in All tools opens Settings while it is off: today's does too ("Off. Click for its switch in Settings").
+- The run timer's strip has no close button in either game: today's has none. It is shut from the dock.
+
 ## Put off
 
 Put off until the features are in. Measured on 24 December on the devbox, once, headless, short of memory, with made-up prices: sizes are rough.
@@ -105,4 +123,6 @@ Put off until the features are in. Measured on 24 December on the devbox, once, 
 - **Layers and web view size**: with everything closed one 14 MB screen layer is left at 2560x1440, in both games. With several windows open 40 to 124 MB, most of it layers that overlap (resize grips, Boss runs' long list at 28 MB, Settings' opening fade at 14 MB). A web view smaller than the overlay could move windows, as their places count from its full size; not checked.
 - **The graphics process** (`--disable-gpu`, one process, a memory limit): with the laptop thread.
 - **A cap on kept windows**: not started.
+- **The first window** opens in 216 to 250 ms on the laptop, today's in 124.
+- **PoE 2 memory** after opening every window: 402 MB on the laptop against 280 today, 209 of it in the page.
 - `goldens/pages/memory.config.ts` runs the two measuring tools; they are not tests.

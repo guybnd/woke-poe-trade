@@ -27,7 +27,7 @@ const SHIM = process.env.WOKE_NATIVE_SHIM !== '0'
 
 // Not for the pages crate: the native loot filter and setup window have these,
 // and the fake app answers them with what a spec sets.
-const today = (op: string) => op.startsWith('filter-') || /^(setup-prefs|setup-prefs-set|setup-game-logs|setup-finish|draw-mode)$/.test(op)
+const today = (op: string) => op.startsWith('filter-') || /^(setup-prefs|setup-prefs-set|setup-game-logs|setup-finish|draw-mode|game)$/.test(op)
 // Sent by today's code for what the native side now does.
 const doubled = new Set(['MAIN->CLIENT::game-log', 'MAIN->CLIENT::game-log-opened', 'MAIN->CLIENT::config-changed', 'MAIN->CLIENT::config-flush', 'MAIN->CLIENT::log-entry'])
 const doubledTopics = new Set(['personal', 'stash-reader', 'character-sync', 'trade-history', 'poe2-stash', 'trade-allowance', 'essence-scan', 'runeshape-scan', 'tree-overlay', 'atlas-overlay'])

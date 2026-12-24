@@ -77,7 +77,8 @@ impl Sites {
     }
 
     fn lost(&self, id: u64) {
-        self.all.borrow_mut().remove(&id);
+        let gone = self.all.borrow_mut().remove(&id);
+        drop(gone);
         (self.say)(sites::event(id, "did-fail-load", "", "", json!({ "errorCode": -2, "isMainFrame": true })));
         (self.say)(sites::event(id, "did-stop-loading", "", "", json!({})));
     }
@@ -128,27 +129,31 @@ impl Sites {
     }
     /// Puts its frame there, or away; where it was before.
     fn stand(&self, id: u64, to: Option<Placed>) -> Option<Spot> {
-        let mut all = self.all.borrow_mut();
-        let f = &mut all.get_mut(&id)?.frame;
-        if f.now == to { return to.map(|p| p.at) }
-        let was = std::mem::replace(&mut f.now, to);
+        // Let go of before Windows is asked anything: it may call back.
+        let (window, was, stay) = {
+            let mut all = self.all.borrow_mut();
+            let f = &mut all.get_mut(&id)?.frame;
+            if f.now == to { return to.map(|p| p.at) }
+            let (window, was) = (f.window, std::mem::replace(&mut f.now, to.clone()));
+            (window, was, all.values().filter_map(|h| h.frame.now.clone()).collect::<Vec<_>>())
+        };
         unsafe {
-            match &f.now {
-                None => { let _ = ShowWindow(f.window, SW_HIDE); }
+            match &to {
+                None => { let _ = ShowWindow(window, SW_HIDE); }
                 Some(p) => {
                     let [x, y, w, h] = p.at;
-                    if p.cuts.is_empty() { SetWindowRgn(f.window, None, true); } else {
+                    if p.cuts.is_empty() { SetWindowRgn(window, None, true); } else {
                         let shape = Area::of(Some(p), (x, y));
                         // The window owns it from here.
-                        if SetWindowRgn(f.window, Some(shape.0), true) != 0 { std::mem::forget(shape) }
+                        if SetWindowRgn(window, Some(shape.0), true) != 0 { std::mem::forget(shape) }
                     }
-                    let _ = SetWindowPos(f.window, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                    let _ = SetWindowPos(window, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
                 }
             }
             // A browser paints its ground (white) into the page's window, which
             // never clears it: the page lies over it and draws elsewhere.
             let left = Area::of(was.as_ref(), (0, 0));
-            for h in all.values() { left.less(&Area::of(h.frame.now.as_ref(), (0, 0))) }
+            for p in &stay { left.less(&Area::of(Some(p), (0, 0))) }
             // Not cut around the page's own browser, as a repaint would be.
             let dc = GetDCEx(Some(self.window), None, DCX_CACHE);
             if !dc.is_invalid() { let _ = FillRgn(dc, left.0, clear()); ReleaseDC(Some(self.window), dc); }
