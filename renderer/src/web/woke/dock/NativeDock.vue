@@ -9,6 +9,7 @@ import type { WidgetManager } from '@/web/overlay/interfaces'
 import { dockArt, dockEntries, dockIcon, ensureDockConfig, holdOpen, runDismissals } from './dock'
 import type { DockEntry, DockMenuAction } from './dock'
 import { useZone } from '../shared/zone'
+import { panelsHidden } from '../shared/hide-all'
 import { useHotkeyHealth } from '../switchboard/hotkey-health'
 import { HOTKEY_PROBLEMS, healthProblems } from './health'
 import { MAIN_KEY } from './shelf'
@@ -441,6 +442,8 @@ const RAIL_ACTS: Record<string, (arg: string) => void> = {
     if (w) peekKey(w as unknown as Parameters<typeof peekKey>[0])
   },
   'art': (id) => { uiArt.value = WOKE_LOOKS.find(l => l.id === id)?.id ?? uiArt.value },
+  // Its key is the app's: a build or strategy on the game's tree stops here too.
+  'panels-hidden': (on) => { panelsHidden.value = on === '1' },
   'ui-size': (size) => { uiSize.value = clampUiSize(Number(size)) }
 }
 for (const [act, run] of Object.entries(RAIL_ACTS)) nativeActs.set(`rail:${act}`, run)

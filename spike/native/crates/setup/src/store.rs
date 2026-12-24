@@ -1,7 +1,8 @@
 //! The settings file, `apt-data/config.json`. The page owns what is in it, this
 //! keeps it safe on disk. Ported from main/src/host-files/ConfigStore.ts.
 //!
-//! The text goes to disk as the page sent it. Beside it is `now`: the same
+//! The text goes to disk as the page sent it, but for "Log keys", which is
+//! never on there. Beside it is `now`: the same
 //! settings as a value, for native's own parts, new the moment a save comes in
 //! and before anything is written.
 use crate::Events;
@@ -29,6 +30,18 @@ pub fn is_config(text: &str) -> bool {
     }
     // serde refuses a key that is there twice, or named with half an emoji.
     serde_json::from_str::<Shape>(text).is_ok() || parse(text).is_some_and(|v| v["widgets"].is_array())
+}
+
+/// The settings' text with "Log keys" on or off. It hears every program's keys, so it lasts
+/// as long as the run that it was turned on in.
+fn keys(text: String, on: bool) -> String {
+    match parse(&text) {
+        Some(mut v) if (v["logKeys"] == true) != on && v.is_object() => {
+            v["logKeys"] = on.into();
+            v.to_string()
+        }
+        _ => text,
+    }
 }
 
 #[derive(Default)]
@@ -83,9 +96,13 @@ impl Store {
             // A page that loads again in this run gets what the file holds now.
             let first = first.clone();
             self.flushed(None);
-            return read_text(&self.path(self.temp())).ok().or(first);
+            let text = read_text(&self.path(self.temp())).ok().or(first);
+            let on = self.state.lock().unwrap().now.as_ref().is_some_and(|v| v["logKeys"] == true);
+            // Before this run's first save the file is still the older one.
+            return text.map(|t| keys(t, on));
         }
-        let text = self.load_first();
+        // A file of an older version, a backup or today's app may have it on.
+        let text = self.load_first().map(|t| keys(t, false));
         *first = Some(text.clone());
         let mut s = self.state.lock().unwrap();
         // A save that came in meanwhile is newer.
@@ -183,7 +200,11 @@ impl Store {
         let value = parse(contents);
         let mut s = self.state.lock().unwrap();
         s.temp |= temporary;
-        s.pending = Some(contents.to_string());
+        // Never on in the file, so no start has it on, also after a crash.
+        s.pending = Some(match &value {
+            Some(v) if v["logKeys"] == true => keys(contents.to_string(), false),
+            _ => contents.to_string(),
+        });
         if let Some(v) = value {
             s.now = Some(Arc::new(v));
         }

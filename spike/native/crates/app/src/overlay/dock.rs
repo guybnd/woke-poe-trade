@@ -67,6 +67,17 @@ impl Overlay {
         self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "rail", "do": "search-typed", "arg": text }), true, cx));
         true
     }
+    /// Ctrl + Z for the newest note with an Undo, and the keys of the icon row's own menu and pins.
+    pub(super) fn play_key(&mut self, e: &KeyDownEvent, window: &Window, cx: &mut Context<Self>) -> bool {
+        // A box being typed in keeps its keys.
+        if window.context_stack().iter().any(|c| c.contains("Field")) { return false }
+        let m = e.keystroke.modifiers;
+        // With Shift it is a redo.
+        if e.keystroke.key == "z" && m.control && !m.shift && !m.alt {
+            return self.press_undo(cx) || self.active && !self.hidden && (self.play.icons.update(cx, |p, cx| p.undo_note(cx)) || self.dock.update(cx, |d, cx| d.undo_note(cx)))
+        }
+        self.active && !self.hidden && self.play.icons.update(cx, |p, cx| p.key(e, cx))
+    }
     fn settings_up(&self) -> bool { self.settings.borrow().widgets().iter().any(|w| w["wmType"] == "settings" && w["wmWants"] == "show") }
     pub(super) fn search_for(&mut self, text: &str, cx: &mut Context<Self>) {
         self.tools.update(cx, |t, cx| t.ask_page(&json!({ "id": "rail", "do": "search", "arg": text }), true, cx));

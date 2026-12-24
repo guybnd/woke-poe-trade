@@ -97,10 +97,11 @@ fn keep(disk: &Disk, k: &mut Kept, held: Option<&[u8]>, needed: Option<&str>) ->
 fn there(e: io::Error) -> io::Error { io::Error::new(e.kind(), format!("what is in the file now couldn't be kept first: {e}")) }
 /// Swaps `bytes` in at `path`, with what is there kept first. `back`: the copy they are from; else we made them.
 fn swap(disk: &Disk, path: &Path, bytes: &[u8], mut index: Index, back: Option<&str>) -> io::Result<(bool, bool)> {
+    woke_home::allow("a filter to write", path);
     let held = match files::bytes(path) { Ok(b) => Some(b), Err(e) if e.kind() == io::ErrorKind::NotFound => None, Err(e) => return Err(there(e)) };
     let ours = back.is_none();
+    let waited = waits(&index, path);
     let k = index.entry(key(path)).or_default();
-    let waited = k.back;
     k.path = path.into();
     let (gone, kept) = keep(disk, k, held.as_deref(), back).map_err(there)?;
     let was = held.as_deref().map(mark).filter(|m| k.ours.contains(m));
@@ -129,7 +130,7 @@ pub(crate) fn put(disk: &Disk, path: &Path, text: &str, place: Place, first: imp
     let done = l.get_or_insert_default();
     if done.get(&key(path)).is_some_and(|d| *d > place.at) { return Ok(Wrote { late: true, ..Wrote::default() }) }
     let index = read_to_write(disk).map_err(there)?;
-    if !place.yours && waits(&index, disk, path) { return Ok(Wrote { waits: true, ..Wrote::default() }) }
+    if !place.yours && waits(&index, path) { return Ok(Wrote { waits: true, ..Wrote::default() }) }
     first();
     let (new, kept) = swap(disk, path, text.as_bytes(), index, None)?;
     done.insert(key(path), place.at);
@@ -159,16 +160,14 @@ pub fn list(disk: &Disk) -> Vec<Before> {
     out.sort_by(|a, b| b.at.total_cmp(&a.at));
     out
 }
-/// The saved filter isn't what the game's folder has, so nothing goes there before you save: you put an
-/// older one back, or it was last saved while filters still went into the app's own folder.
+/// Nothing goes into this file by itself: you haven't saved here since it was yours. That's so
+/// for a file we never wrote, whatever today's app or a try in the app's own folder saved, and
+/// for one you put back.
 pub fn waits_for_save(disk: &Disk, name: &str) -> bool {
-    // One that can't be read now is read again before anything is written.
-    disk.in_game() && read(disk).is_ok_and(|i| waits(&i, disk, &disk.filters().join(name)))
+    // An index that can't be read now is read again before anything is written.
+    disk.in_game() && read(disk).is_ok_and(|i| waits(&i, &disk.filters().join(name)))
 }
-fn waits(index: &Index, disk: &Disk, path: &Path) -> bool {
-    if let Some(k) = index.get(&key(path)) { return k.back }
-    path.file_name().is_some_and(|name| disk.dir.join("filters").join(name).exists() && !index.values().any(|k| k.path.file_name() == Some(name)))
-}
+fn waits(index: &Index, path: &Path) -> bool { index.get(&key(path)).is_none_or(|k| k.back) }
 
 #[cfg(test)]
 mod tests {
@@ -257,6 +256,8 @@ mod tests {
         let tmp = s.dir.join("game").join(format!("{NAME}.tmp"));
         std::fs::create_dir(&tmp).unwrap();
         assert!(write_filter(&s.disk, NAME, "one", None, place(true)).is_err());
+        // Never replaced, so still not ours to keep up.
+        assert!(waits_for_save(&s.disk, NAME));
         assert_eq!((s.file(), s.copies()), (b"yours".to_vec(), vec![b"yours".to_vec()]));
         std::fs::remove_dir(&tmp).unwrap();
         // Cut off while the new one was being written: what is left of it does no harm.
@@ -326,8 +327,7 @@ mod tests {
     fn saved_in_the_apps_own_folder_is_not_saved_in_the_games() {
         both(|g| {
             let s = Stand::new("own", g, b"yours");
-            // Taken over from today's app: its filter is in the game already.
-            assert!(!waits_for_save(&s.disk, NAME));
+            assert!(waits_for_save(&s.disk, NAME));
             write_filter(&Disk::new(&s.dir, g), NAME, "a try", None, place(true)).unwrap();
             assert!(waits_for_save(&s.disk, NAME) && s.file() == b"yours");
             s.save("one");

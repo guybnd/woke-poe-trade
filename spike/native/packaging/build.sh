@@ -6,7 +6,8 @@
 #            [--app <the app's exe>] [--page <built page>] [--assets <pictures>] [--data <renderer/public>]
 #
 # --bin has woke-app.exe, woke-start.exe and any DLL they need; --app takes
-# another program for the app. Needs makensis, python3 and woke-pack ($PACK, or `cargo run`).
+# another program for the app. Without it, the app must know today's What's new
+# lines (crates/dock/data), or there is no release. Needs makensis, python3 and woke-pack ($PACK, or `cargo run`).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 before= page= assets= data= app=
@@ -20,9 +21,23 @@ mkdir -p "$out" "$work/app" "$work/setup"
 # The test app is only ever built to stay in folders of its own (crates/made-up), and a release never is.
 test=no; case $(get id) in *.native-test) test=yes ;; esac
 for f in "${app:-$bin/woke-app.exe}" "$bin/woke-start.exe"; do
-  mark=no; if grep -qaF 'Woke test build: made-up folders only' "$f"; then mark=yes; fi
+  mark=no; if grep -qaF 'Woke test build: made-up folders only' "$f"; then mark=old; if grep -qaF 'Woke test build: made-up folders only, lock 3' "$f"; then mark=yes; fi; fi
   [ $test = $mark ] || { echo "$f: a test build is $mark, and $who wants $test. Build with --features test-build for the test app only." >&2; exit 1; }
 done
+
+# What's new, the areas and the icons are saved in crates/dock/data and built into
+# the app: neither the files nor the program may be older than the renderer's.
+if [ -z "$app" ]; then
+  (cd "$here/../../../renderer" && WOKE_CHECK=1 node node_modules/vitest/vitest.mjs run --config ../spike/native/goldens/dock/dock.config.mts)
+  python3 -I - "$bin/woke-app.exe" "$here"/../crates/dock/data/poe[12].json <<'PY'
+import sys
+app = open(sys.argv[1], 'rb').read()
+for name in sys.argv[2:]:
+    text = open(name, 'rb').read().replace(b'\r\n', b'\n')
+    if text not in app and text.replace(b'\n', b'\r\n') not in app:
+        sys.exit(f'{sys.argv[1]} was built before {name} changed: build it again')
+PY
+fi
 
 cp "${app:-$bin/woke-app.exe}" "$work/app/woke-app.exe"
 cp "$bin/woke-start.exe" "$work/app/"

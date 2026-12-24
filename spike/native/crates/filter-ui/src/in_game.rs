@@ -102,7 +102,6 @@ impl Filter {
     pub(crate) fn start_in_game(&mut self, made: serde_json::Value, cx: &mut Context<Self>) {
         if !self.disk_in_game() { return }
         let run = self.game_side.run;
-        self.look_before(cx);
         for (file, at) in made.as_object().into_iter().flatten().filter_map(|(f, t)| Some((f.clone(), t.as_f64()?))) {
             if run == GameRun::No || matches!(run, GameRun::Since(t) if t > at) { continue }
             self.game_side.new.push(NewFile { file, at, told: false, shown: false, recalled: true });

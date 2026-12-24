@@ -59,7 +59,13 @@ export async function writeGoldens (game: 'poe1' | 'poe2') {
           : id === 'trade-live' ? { ...moduleIcon('trade-searches'), fa: 'fas fa-bolt' } : moduleIcon(id))
     }]))
   }
-  fs.writeFileSync(path.join(__dirname, `../../crates/dock/data/${game}.json`), JSON.stringify(data, null, 1) + '\n')
+  const [file, text] = [path.join(__dirname, `../../crates/dock/data/${game}.json`), JSON.stringify(data, null, 1) + '\n']
+  // A release is being made: what the app has must be today's. Nothing is written.
+  if (process.env.WOKE_CHECK) {
+    if (fs.readFileSync(file, 'utf-8').replace(/\r\n/g, '\n') !== text) throw new Error(`crates/dock/data/${game}.json is out of date (What's new, areas or icons changed). Run this without WOKE_CHECK, then build the app again.`)
+    return
+  }
+  fs.writeFileSync(file, text)
 
   const names = ['', 'Luxurious Hideout', 'Highgate', "Aspirants' Plaza", 'The Feared', ...Object.keys(BOSS_ARENAS)]
   const ids = [...new Set(['', '1_1_1', '1_1_town', '2_6_town', '1_11_town', '1_3_7', 'HideoutLuxurious', 'HeistHub', 'Menagerie_Hub', 'KalguuranSettlersLeague', 'Abyss_Hub', 'SanctumFoyer_Hub',

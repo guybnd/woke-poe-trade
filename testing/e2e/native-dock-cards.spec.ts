@@ -1,7 +1,9 @@
 // The native app draws an open icon's card from what the page sends, and says
 // what was typed and pressed in it.
+import fs from 'fs'
+import path from 'path'
 import type { Page } from '@playwright/test'
-import { test, expect, fixtureText } from './harness'
+import { test, expect, fixtureText, FIXTURES } from './harness'
 import type { FakeApp } from '../fake-host/app'
 import { enter, poe2League, routePoe2 } from './poe2-world'
 import { clearDocs, firstRead, localIcons, reload, seedWeek, showcaseSite } from './profit-showcase'
@@ -221,4 +223,40 @@ test('letters the app hands over open one search', async ({ overlay, fakeApp, pa
   await expect(box).toBeFocused()
   await page.keyboard.type('d')
   await expect(box).toHaveValue('Head')
+})
+
+// Hide all's key is the app's own: the page is told, and what it draws on the game's tree stops.
+test('hiding every panel stops the strategy on the atlas tree', async ({ overlay, fakeApp, page }) => {
+  await native(page)
+  await page.addInitScript(() => { (window as unknown as { wokeNative: string[] }).wokeNative = ['tree-marks'] })
+  // The screen reader's part: a tree is open, with nothing of the plan taken.
+  await page.routeWebSocket('**/*', (ws) => {
+    const server = ws.connectToServer()
+    ws.onMessage((text) => {
+      const { name, payload } = JSON.parse(String(text))
+      if (name !== 'CLIENT->MAIN::woke-request' || payload.op !== 'atlas-overlay-fit') { server.send(text); return }
+      const data = { ok: true, fit: { zoom: 0.2, ox: 900, oy: 500 }, lit: [], width: 1920, height: 1080 }
+      ws.send(JSON.stringify({ name: 'MAIN->CLIENT::woke-response', payload: { id: payload.id, ok: true, data } }))
+    })
+  })
+  // A tree of one passive, beside the start.
+  const link = Buffer.from([0, 0, 0, 6, 0, 0, 1, 0, 0, 0, 0])
+  const { nodes } = JSON.parse(fs.readFileSync(path.join(FIXTURES, '../../renderer/public/spare-tree/data.json'), 'utf8')) as { nodes: Record<string, { out?: string[] }> }
+  const first = nodes[nodes.root.out![0]].out![0]
+  link.writeUInt16BE(Number(first), 7)
+  await overlay.boot({
+    overlayActive: false,
+    widgets: [{
+      wmType: 'woke-atlas-strategies', wmTitle: 'Atlas strategies', wmWants: 'hide', wmFlags: ['invisible-on-blur'], anchor: { pos: 'tl', x: 2, y: 8 }, dataUrl: '', selectedId: 1,
+      strategies: [{ id: 1, name: 'Breach threads', folder: '', league: '', tags: [], treeUrl: `https://www.pathofexile.com/fullscreen-atlas-skill-tree/${link.toString('base64url')}`, threads: [], scarabs: '', device: '', regex: '', notes: '' }]
+    } as never]
+  })
+  const drawn = () => (fakeApp.received.filter(e => e.name === 'OVERLAY->MAIN::woke-dock' && (e.payload as { kind?: string }).kind === 'tree-marks').at(-1) as { payload: { marks: unknown } } | undefined)?.payload.marks != null
+  await expect.poll(() => lastSaid(fakeApp) != null).toBe(true)
+  fakeApp.sendToOverlay({ name: 'MAIN->CLIENT::widget-action', payload: { target: 'woke-pob-tree-overlay' } } as never)
+  await expect.poll(drawn, { timeout: 30_000 }).toBe(true)
+  fakeApp.sendToOverlay({ name: 'MAIN->OVERLAY::woke-dock', payload: { id: 'rail', do: 'panels-hidden', arg: '1' } } as never)
+  await expect.poll(drawn).toBe(false)
+  // The app writes the note about it itself.
+  await expect(page.getByText('Toolkit panels hidden')).toHaveCount(0)
 })

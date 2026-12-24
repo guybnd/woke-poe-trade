@@ -73,7 +73,7 @@ fn those_who_do_ask_the_made_up_pc_first() {
 #[test]
 fn named_paths_are_looked_at() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    for (file, n) in [("background/src/lib.rs", 1), ("filter-ui/src/share_box.rs", 2), ("filter-ui/src/store.rs", 2), ("pob/src/launch.rs", 1), ("pob/src/lib.rs", 4), ("setup/src/lib.rs", 1), ("setup/src/pages.rs", 1), ("setup/src/windows.rs", 2)] {
+    for (file, n) in [("pages/src/lib.rs", 1), ("loot/src/files.rs", 4), ("background/src/lib.rs", 1), ("filter-ui/src/share_box.rs", 2), ("filter-ui/src/store.rs", 2), ("pob/src/launch.rs", 1), ("pob/src/lib.rs", 4), ("setup/src/lib.rs", 1), ("setup/src/pages.rs", 1), ("setup/src/windows.rs", 2)] {
         assert_eq!(std::fs::read_to_string(crates.join(file)).unwrap().matches("woke_made_up::may(").count(), n, "{file}");
     }
     assert!(std::fs::read_to_string(crates.join("filter-ui/src/sound.rs")).unwrap().contains("None if woke_made_up::TEST => vec![],\n        None => woke_home::at(\"\")"));
@@ -82,6 +82,8 @@ fn named_paths_are_looked_at() {
     assert!(std::fs::read_to_string(crates.join("loot/src/files.rs")).unwrap().split("pub fn put(").nth(1).unwrap()[..260].contains("!woke_made_up::may(path)"));
     let main = std::fs::read_to_string(crates.join("app/src/main.rs")).unwrap();
     assert!(main.split("fn main() {\n").nth(1).unwrap().lines().find(|l| !l.trim().starts_with("//")).unwrap().contains("woke_made_up::begin()"));
+    // Packaging takes only this lock.
+    if woke_made_up::TEST { assert!(std::fs::read_to_string(crates.join("../packaging/build.sh")).unwrap().contains(&format!("'{}'", woke_made_up::MARK))) }
 }
 
 /// The names built in are those of the test app, and no other app has them.

@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, Once};
 use std::time::{Duration, Instant};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
+    AddScriptToExecuteOnDocumentCreatedCompletedHandler, DownloadStartingEventHandler,
     CreateCoreWebView2ControllerCompletedHandler, CreateCoreWebView2EnvironmentCompletedHandler, GetCookiesCompletedHandler, NavigationCompletedEventHandler,
     NavigationStartingEventHandler, NewWindowRequestedEventHandler, CallDevToolsProtocolMethodCompletedHandler, PermissionRequestedEventHandler, ProcessFailedEventHandler, TrySuspendCompletedHandler, take_pwstr,
 };
@@ -380,6 +381,7 @@ fn fill(controller: ICoreWebView2Controller) -> Result<()> {
         }
         lock_down(&view)?;
         guard(&view, &options)?;
+        if woke_made_up::TEST { no_files(&controller, &view)? }
         if let Some(own) = options.own {
             let clear = COREWEBVIEW2_COLOR { A: 0, R: 0, G: 0, B: 0 };
             no_browser_keys(&view)?;
@@ -457,6 +459,20 @@ pub fn text(get: impl FnOnce(*mut PWSTR) -> Result<()>) -> Result<String> {
     let mut p = PWSTR::null();
     get(&mut p)?;
     Ok(take_pwstr(p))
+}
+
+/// A test build's pages: no download, no right-click menu with "Save as", no
+/// file dropped on a page or picked in one. An Edge too old for it gets no page.
+unsafe fn no_files(controller: &ICoreWebView2Controller, view: &ICoreWebView2) -> Result<()> {
+    let mut token = 0;
+    unsafe {
+        view.Settings()?.SetAreDefaultContextMenusEnabled(false)?;
+        view.Settings()?.cast::<ICoreWebView2Settings3>()?.SetAreBrowserAcceleratorKeysEnabled(false)?;
+        controller.cast::<ICoreWebView2Controller4>()?.SetAllowExternalDrop(false)?;
+        view.cast::<ICoreWebView2_4>()?.add_DownloadStarting(&DownloadStartingEventHandler::create(Box::new(|_, a| a.map_or(Ok(()), |a| a.SetCancel(true)))), &mut token)?;
+        let no = "(() => { const file = (e) => e && e.tagName === 'INPUT' && e.type === 'file'; addEventListener('click', (e) => { if (e.composedPath().some(file)) { e.preventDefault(); e.stopImmediatePropagation() } }, true); const click = HTMLElement.prototype.click; HTMLElement.prototype.click = function () { if (!file(this)) click.call(this) }; if (HTMLInputElement.prototype.showPicker) { const show = HTMLInputElement.prototype.showPicker; HTMLInputElement.prototype.showPicker = function () { if (!file(this)) show.call(this) } } for (const n of ['showOpenFilePicker', 'showSaveFilePicker', 'showDirectoryPicker']) { try { delete window[n]; window[n] = undefined } catch {} } })()";
+        view.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(no), &AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(|_, _| Ok(()))))
+    }
 }
 
 /// Web pages only, no camera or location, and no windows beside this one.

@@ -7573,6 +7573,7 @@ dependencies = [
  "url",
  "webview2-com",
  "windows 0.62.2",
+ "woke-made-up",
  "woke-net",
  "woke-price",
  "woke-settings",
@@ -7720,6 +7721,7 @@ version = "0.0.0"
 dependencies = [
  "webview2-com",
  "windows 0.62.2",
+ "woke-made-up",
  "woke-net",
 ]
 

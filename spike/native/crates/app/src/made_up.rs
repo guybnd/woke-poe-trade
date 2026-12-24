@@ -94,6 +94,9 @@ fn try_folders(text: &mut String) {
 
 pub fn check(args: &[String]) {
     let Some(pc) = woke_made_up::pc() else { return };
+    // For work on the app: they read the files they are given.
+    #[cfg(feature = "test-build")]
+    if let Some(a) = args.first().filter(|a| matches!(a.as_str(), "bench" | "draw" | "look" | "loot")) { woke_made_up::stop(&format!("it was started with {a}")) }
     let all = everywhere();
     let real: Vec<_> = all.iter().filter(|(_, p)| !pc.has(p)).collect();
     let mut text = format!("{}\nstarted {} with {args:?}\n\n", woke_made_up::MARK, woke_pages::time::iso(woke_pages::time::now_ms()));

@@ -13,7 +13,8 @@ use std::path::{Component, Path, PathBuf};
 
 pub const TEST: bool = cfg!(feature = "on");
 /// In every program of a test build, and in no other: packaging/build.sh looks for it.
-pub const MARK: &str = if TEST { "Woke test build: made-up folders only" } else { "" };
+/// One more with each stricter lock: a version with an older one is never started again.
+pub const MARK: &str = if TEST { "Woke test build: made-up folders only, lock 3" } else { "" };
 
 /// How a test build ends that would have left its own folders.
 pub const STOPPED: i32 = 78;
@@ -154,14 +155,27 @@ pub fn begin() {
         }
         #[cfg(windows)]
         if web_view_is_led() { stop("a policy of this PC says where Microsoft's web view keeps its files") }
+        // A path to read or write, by hand: only its own.
+        for a in std::env::args_os().skip(1) {
+            let path = a.to_string_lossy();
+            if (path.contains(['\\', '/']) || path.chars().nth(1) == Some(':')) && !may(Path::new(&a)) { stop(&format!("it was started with {path}")) }
+        }
         if let Err(e) = make(pc) { stop(&e) }
     }
+}
+/// The same for the starter and setup's own work: nothing is made, and no link in
+/// the test build's folders is followed.
+#[inline]
+pub fn no_links() {
+    #[cfg(feature = "on")]
+    if let Some(pc) = pc() && let Err(e) = unlinked(pc) { stop(&e) }
 }
 #[cfg(all(feature = "on", windows))]
 fn web_view_is_led() -> bool {
     use windows_sys::Win32::System::Registry::*;
-    let key: Vec<u16> = r"Software\Policies\Microsoft\Edge\WebView2\UserDataFolder".encode_utf16().chain([0]).collect();
-    [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER].into_iter().any(|root| {
+    // Either can name another folder.
+    ["UserDataFolder", "AdditionalBrowserArguments"].iter().flat_map(|k| [(HKEY_LOCAL_MACHINE, k), (HKEY_CURRENT_USER, k)]).any(|(root, k)| {
+        let key: Vec<u16> = format!(r"Software\Policies\Microsoft\Edge\WebView2\{k}").encode_utf16().chain([0]).collect();
         let mut h = std::ptr::null_mut();
         // SAFETY: only looks; closed again.
         unsafe { RegOpenKeyExW(root, key.as_ptr(), 0, KEY_READ, &mut h) == 0 && { RegCloseKey(h); true } }
@@ -177,9 +191,9 @@ fn link_in(dir: &Path) -> Option<PathBuf> {
     })
 }
 #[cfg(feature = "on")]
-fn make(pc: &Pc) -> Result<(), String> {
-    let said = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
-    std::fs::create_dir_all(&pc.root).map_err(|e| said(&pc.root, e))?;
+fn said(p: &Path, e: std::io::Error) -> String { format!("{}: {e}", p.display()) }
+#[cfg(feature = "on")]
+fn unlinked(pc: &Pc) -> Result<PathBuf, String> {
     // A link in the place of one of these would lead to files of the player's.
     let real = |p: &Path| std::fs::canonicalize(p).map_err(|e| said(p, e));
     let local = pc.root.parent().ok_or("it has no folder")?;
@@ -190,11 +204,17 @@ fn make(pc: &Pc) -> Result<(), String> {
     }
     // Nor inside: a filter folder or the sign-in's could be one.
     for own in [&pc.data, &pc.program, &pc.root] { if let Some(link) = link_in(own) { return Err(format!("{} leads to another folder", link.display())) } }
+    Ok(top)
+}
+#[cfg(feature = "on")]
+fn make(pc: &Pc) -> Result<(), String> {
+    std::fs::create_dir_all(&pc.root).map_err(|e| said(&pc.root, e))?;
+    let top = unlinked(pc)?;
     for (name, bytes) in FILES {
         let to = name.split('/').fold(pc.root.clone(), |d, n| d.join(n));
         let dir = to.parent().unwrap();
         std::fs::create_dir_all(dir).map_err(|e| said(dir, e))?;
-        if !real(dir)?.starts_with(top.join(PC)) { return Err(format!("{} leads to another folder", dir.display())) }
+        if !std::fs::canonicalize(dir).map_err(|e| said(dir, e))?.starts_with(top.join(PC)) { return Err(format!("{} leads to another folder", dir.display())) }
         if to.exists() { continue }
         // Whole or not at all, also with two of us starting.
         let half = to.with_extension(format!("{}.half", std::process::id()));

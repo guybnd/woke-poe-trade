@@ -10,6 +10,8 @@ use std::time::{Duration, SystemTime};
 
 const ONLINE: &str = "OnlineFilters";
 const MAX_ONLINE: u64 = 8 * 1024 * 1024;
+/// A test build reads and writes only in its own, whoever named the folder.
+const OUTSIDE: &str = "Outside the test build's made-up folders";
 const SOUNDS: [&str; 3] = [".mp3", ".wav", ".ogg"];
 
 #[derive(Debug, Clone, PartialEq)]
@@ -45,6 +47,9 @@ fn entry(f: &fs::DirEntry) -> Option<Entry> {
 
 /// Your filters, newest first, then the ones you follow.
 pub fn list(dir: &Path) -> io::Result<Vec<Entry>> {
+    if !woke_made_up::may(dir) {
+        return refuse(OUTSIDE);
+    }
     let mut out: Vec<Entry> = fs::read_dir(dir)?.flatten().filter_map(|f| entry(&f)).filter(|e| e.name.to_lowercase().ends_with(".filter")).collect();
     out.sort_by_key(|e| std::cmp::Reverse(e.modified));
     let mut online: Vec<Entry> = match fs::read_dir(dir.join(ONLINE)) {
@@ -79,6 +84,9 @@ pub fn read(dir: &Path, name: &str, online: bool) -> io::Result<String> {
     } else {
         dir.join(ONLINE).join(name)
     };
+    if !woke_made_up::may(&path) {
+        return refuse(OUTSIDE);
+    }
     Ok(String::from_utf8_lossy(&fs::read(path)?).into_owned())
 }
 
@@ -114,7 +122,7 @@ fn save(tmp: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
 pub fn put(path: &Path, bytes: &[u8]) -> io::Result<()> {
     // Whoever named the folder: a test build only writes in its own.
     if !woke_made_up::may(path) {
-        return refuse("Outside the test build's made-up folders");
+        return refuse(OUTSIDE);
     }
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
@@ -154,6 +162,9 @@ fn sounds_in(dir: &Path, under: &str, out: &mut Vec<(String, u64)>) {
 /// Your own sounds, with their sizes: in the folder and one folder down.
 pub fn sounds(dir: &Path) -> Vec<(String, u64)> {
     let mut out = vec![];
+    if !woke_made_up::may(dir) {
+        return out;
+    }
     sounds_in(dir, "", &mut out);
     out.sort_by(|a, b| js::locale_cmp(&a.0, &b.0));
     out

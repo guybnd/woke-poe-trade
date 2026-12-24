@@ -36,20 +36,26 @@ pub(crate) fn page_of(w: &Value, poe2: bool) -> Value {
     for k in ["reloadViaChat", "reloadWhenSafe"] { if w[k].is_boolean() { out[k] = w[k].clone() } }
     out
 }
-/// The switches of the build's rules, for the Filter tab of the PoB builds page. False when it has them.
-fn keep_rules(w: &mut Value, poe2: bool, rules: Switches) -> bool {
+/// What the pages say of the filter: the switches of the build's rules (PoB builds' Filter tab), the file
+/// it saves to (Settings), and that there is one (Ctrl + Space, the hotkey list). False when they have it.
+fn tell_page(w: &mut Value, poe2: bool, rules: Switches, file: &str) -> bool {
     let here = if poe2 { "poe2" } else { "poe1" };
     if !w.is_object() { return false }
-    let mine = if w["fieldsGame"].as_str().unwrap_or("poe1") == here { w } else {
+    let mine = if w["fieldsGame"].as_str().unwrap_or("poe1") == here { &mut *w } else {
         if !w["byGame"].is_object() { w["byGame"] = json!({}) }
         let g = &mut w["byGame"][here];
         // As a game's first start has it (loot-filter/game-fields.ts).
         if !g.is_object() { *g = json!({ "ownBase": true, "lootFresh": true }) }
         g
     };
-    if mine["buildRules"].is_object() && Switches::read(&mine["buildRules"]) == rules { return false }
-    mine["buildRules"] = json!(rules);
-    true
+    let mut new = false;
+    if !mine["buildRules"].is_object() || Switches::read(&mine["buildRules"]) != rules { (mine["buildRules"], new) = (json!(rules), true) }
+    if mine["ownBase"] != true { (mine["ownBase"], new) = (true.into(), true) }
+    if w["native"][here]["file"] != file {
+        if !w["native"].is_object() { w["native"] = json!({}) }
+        (w["native"][here], new) = (json!({ "file": file }), true);
+    }
+    new
 }
 /// The build in use as the settings have it (active.ts): where, and your progress.
 fn build_of(pob: &Value, campaign: &Value, poe2: bool) -> Option<(String, String, Progress)> {
@@ -121,17 +127,24 @@ impl Overlay {
     /// The settings changed: the filter's page, or the build in use.
     pub(super) fn loot_settings(&mut self, cx: &mut Context<Self>) {
         self.offer_build();
-        let Some(f) = self.filter.clone() else { return };
+        let Some(f) = self.filter.clone() else { return self.first_rules(cx) };
         let page = page_of(self.settings.borrow().widget("woke-loot-filter"), self.two());
         f.update(cx, |f, cx| f.page_settings(&page, cx));
-        self.loot_page(cx);
+        self.loot_rules(&f, cx);
         self.loot_build(false, cx);
+    }
+    /// No filter opened yet: PoB builds has the switches of a new one, to set before it is.
+    fn first_rules(&mut self, cx: &mut Context<Self>) {
+        let two = self.two();
+        if !self.settings.borrow_mut().widget_mut("woke-loot-filter").is_some_and(|w| page_of(w, two)["buildRules"].is_null() && tell_page(w, two, Switches::default(), "")) { return }
+        self.save_settings();
+        self.tools.read(cx).told();
     }
     /// Switched in the filter's window, by a profile, or never told: the page shows them as they are.
     pub(super) fn loot_rules(&mut self, f: &Entity<Filter>, cx: &mut Context<Self>) {
-        let rules = { let f = f.read(cx); if !f.ready() { return } f.cfg.build_rules };
+        let (rules, file) = { let f = f.read(cx); if !f.ready() { return } (f.cfg.build_rules, f.file()) };
         let two = self.two();
-        if !self.settings.borrow_mut().widget_mut("woke-loot-filter").is_some_and(|w| keep_rules(w, two, rules)) { return }
+        if !self.settings.borrow_mut().widget_mut("woke-loot-filter").is_some_and(|w| tell_page(w, two, rules, &file)) { return }
         f.update(cx, |f, _| f.page_has(rules));
         self.save_settings();
         self.tools.read(cx).told();
@@ -183,12 +196,8 @@ impl Overlay {
     }
     pub(super) fn undo_button(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         // In the game the mouse is the game's.
-        let back = self.undo.filter(|_| self.active)?;
-        Some(woke_ui::widgets::button("undo-switch").occlude().child("Undo").on_click(cx.listener(move |this, _, _, cx| {
-            this.undo = None;
-            if let Some(f) = &this.filter { f.update(cx, |f, cx| f.undo_switch(back, cx)) }
-            this.close(cx);
-        })).into_any_element())
+        self.undo.filter(|_| self.active)?;
+        Some(woke_ui::widgets::button("undo-switch").occlude().child("Undo").on_click(cx.listener(|this, _, _, cx| { this.press_undo(cx); })).into_any_element())
     }
 }
 
@@ -216,11 +225,14 @@ mod tests {
         let all = Switches { bases: true, ..Switches::default() };
         for two in [false, true] {
             let mut w = json!({ "folder": "" });
-            assert!(keep_rules(&mut w, two, all) && !keep_rules(&mut w, two, all));
+            assert!(tell_page(&mut w, two, all, "Mine") && !tell_page(&mut w, two, all, "Mine"));
             assert_eq!(Switches::read(&page_of(&w, two)["buildRules"]), all);
+            assert_eq!(if two { &w["byGame"]["poe2"]["ownBase"] } else { &w["ownBase"] }, true);
+            // Another profile, so another file.
+            assert!(tell_page(&mut w, two, all, "Other") && w["native"][if two { "poe2" } else { "poe1" }]["file"] == "Other");
             assert!(page_of(&w, !two).get("buildRules").is_none());
         }
-        assert!(!keep_rules(&mut Value::Null, false, all));
+        assert!(!tell_page(&mut Value::Null, false, all, ""));
     }
     #[test]
     fn the_build_in_use() {
