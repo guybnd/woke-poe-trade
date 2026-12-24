@@ -97,12 +97,12 @@ pub struct Dock {
     _names: Option<Task<()>>,
     priced: Vec<Group>,
     looks: Option<Looks>,
-    /// Settings' Panel size in percent; none: by the screen.
-    panel: Option<f32>,
     /// Where the buttons named for a new player are.
     marks: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
     /// The welcome card was up since the overlay opened: the names wait for the next time.
     carded: bool,
+    /// Only the welcome card's title shows.
+    folded: bool,
     labelled: bool,
     /// Opened with Enter: no word about its key.
     quiet: bool,
@@ -125,6 +125,51 @@ fn glyph(name: &str) -> char {
         "fa-bell-slash" => '\u{f1f6}', "fa-bell" => '\u{f0f3}', "fa-power-off" => '\u{f011}', "fa-times" => '\u{f00d}', "fa-exclamation-triangle" => '\u{f071}', "fa-chevron-right" => '\u{f054}',
         "fa-grip-vertical" => '\u{f58e}', "fa-sync-alt" => '\u{f2f1}', "fa-pause" => '\u{f04c}', "fa-play" => '\u{f04b}', "fa-stop" => '\u{f04d}', "fa-circle" => '\u{f111}', "fa-coins" => '\u{f51e}',
         "fa-clock" => '\u{f017}', "fa-border-none" => '\u{f850}', "fa-file-export" => '\u{f56e}', "fa-tree" => '\u{f1bb}', "fa-arrow-left" => '\u{f060}', "fa-arrow-right" => '\u{f061}',
+        "fa-anchor" => '\u{f13d}', "fa-angle-double-left" => '\u{f100}', "fa-angle-double-right" => '\u{f101}', "fa-angle-down" => '\u{f107}',
+        "fa-angle-right" => '\u{f105}', "fa-archway" => '\u{f557}', "fa-arrow-circle-up" => '\u{f0aa}', "fa-arrow-down" => '\u{f063}',
+        "fa-arrow-down-wide-short" => '\u{f160}', "fa-arrow-trend-down" => '\u{e097}', "fa-arrow-up" => '\u{f062}', "fa-arrow-up-right-from-square" => '\u{f08e}',
+        "fa-arrows-alt" => '\u{f0b2}', "fa-arrows-alt-h" => '\u{f337}', "fa-arrows-rotate" => '\u{f021}', "fa-balance-scale" => '\u{f24e}', "fa-ban" => '\u{f05e}',
+        "fa-biohazard" => '\u{f780}', "fa-bomb" => '\u{f1e2}', "fa-book" => '\u{f02d}', "fa-book-open" => '\u{f518}', "fa-bookmark" => '\u{f02e}', "fa-box" => '\u{f466}',
+        "fa-box-archive" => '\u{f187}', "fa-box-open" => '\u{f49e}', "fa-broom" => '\u{f51a}', "fa-bug" => '\u{f188}', "fa-calculator" => '\u{f1ec}',
+        "fa-calendar-day" => '\u{f783}', "fa-campground" => '\u{f6bb}', "fa-caret-down" => '\u{f0d7}', "fa-caret-right" => '\u{f0da}', "fa-caret-up" => '\u{f0d8}',
+        "fa-check-circle" => '\u{f058}', "fa-check-double" => '\u{f560}', "fa-check-square" => '\u{f14a}', "fa-chess-rook" => '\u{f447}', "fa-chevron-down" => '\u{f078}',
+        "fa-chevron-left" => '\u{f053}', "fa-chevron-up" => '\u{f077}', "fa-child" => '\u{f1ae}', "fa-circle-dot" => '\u{f192}', "fa-circle-minus" => '\u{f056}',
+        "fa-circle-notch" => '\u{f1ce}', "fa-circle-plus" => '\u{f055}', "fa-circle-question" => '\u{f059}', "fa-clock-rotate-left" => '\u{f1da}',
+        "fa-clone" => '\u{f24d}', "fa-cloud" => '\u{f0c2}', "fa-columns" => '\u{f0db}', "fa-comment-dots" => '\u{f4ad}', "fa-compass" => '\u{f14e}',
+        "fa-compress" => '\u{f066}', "fa-compress-alt" => '\u{f422}', "fa-compress-arrows-alt" => '\u{f78c}', "fa-crown" => '\u{f521}', "fa-cube" => '\u{f1b2}',
+        "fa-cut" => '\u{f0c4}', "fa-database" => '\u{f1c0}', "fa-dharmachakra" => '\u{f655}', "fa-dice" => '\u{f522}', "fa-dice-one" => '\u{f525}',
+        "fa-dice-three" => '\u{f527}', "fa-dice-two" => '\u{f528}', "fa-dna" => '\u{f471}', "fa-door-closed" => '\u{f52a}', "fa-door-open" => '\u{f52b}',
+        "fa-dot-circle" => '\u{f192}', "fa-download" => '\u{f019}', "fa-dragon" => '\u{f6d5}', "fa-droplet" => '\u{f043}', "fa-egg" => '\u{f7fb}',
+        "fa-ellipsis-h" => '\u{f141}', "fa-ellipsis-vertical" => '\u{f142}', "fa-eraser" => '\u{f12d}', "fa-exchange-alt" => '\u{f362}',
+        "fa-exclamation-circle" => '\u{f06a}', "fa-eye-slash" => '\u{f070}', "fa-feather" => '\u{f52d}', "fa-file-code" => '\u{f1c9}', "fa-file-csv" => '\u{f6dd}',
+        "fa-file-import" => '\u{f56f}', "fa-file-lines" => '\u{f15c}', "fa-fire" => '\u{f06d}', "fa-flag" => '\u{f024}', "fa-flag-checkered" => '\u{f11e}',
+        "fa-flask-vial" => '\u{e4f3}', "fa-folder" => '\u{f07b}', "fa-folder-open" => '\u{f07c}', "fa-folder-plus" => '\u{f65e}', "fa-font" => '\u{f031}',
+        "fa-gear" => '\u{f013}', "fa-gopuram" => '\u{f664}', "fa-grip-lines" => '\u{f7a4}', "fa-hand-paper" => '\u{f256}', "fa-heart" => '\u{f004}',
+        "fa-helmet-safety" => '\u{f807}', "fa-history" => '\u{f1da}', "fa-home" => '\u{f015}', "fa-hourglass-end" => '\u{f253}', "fa-hourglass-half" => '\u{f252}',
+        "fa-i-cursor" => '\u{f246}', "fa-image" => '\u{f03e}', "fa-info-circle" => '\u{f05a}', "fa-key" => '\u{f084}', "fa-khanda" => '\u{f66d}',
+        "fa-level-up-alt" => '\u{f3bf}', "fa-life-ring" => '\u{f1cd}', "fa-link" => '\u{f0c1}', "fa-list" => '\u{f03a}', "fa-list-check" => '\u{f0ae}',
+        "fa-list-ul" => '\u{f0ca}', "fa-lock" => '\u{f023}', "fa-long-arrow-alt-right" => '\u{f30b}', "fa-low-vision" => '\u{f2a8}', "fa-magnifying-glass" => '\u{f002}',
+        "fa-magnifying-glass-chart" => '\u{e522}', "fa-magnifying-glass-dollar" => '\u{f688}', "fa-magnifying-glass-plus" => '\u{f00e}',
+        "fa-map-location-dot" => '\u{f5a0}', "fa-map-marked-alt" => '\u{f5a0}', "fa-mask" => '\u{f6fa}', "fa-minus" => '\u{f068}', "fa-minus-square" => '\u{f146}',
+        "fa-mitten" => '\u{f7b5}', "fa-moon" => '\u{f186}', "fa-mountain" => '\u{f6fc}', "fa-mouse" => '\u{f8cc}', "fa-mouse-pointer" => '\u{f245}',
+        "fa-music" => '\u{f001}', "fa-paint-brush" => '\u{f1fc}', "fa-paintbrush" => '\u{f1fc}', "fa-palette" => '\u{f53f}', "fa-paste" => '\u{f0ea}',
+        "fa-pause-circle" => '\u{f28b}', "fa-paw" => '\u{f1b0}', "fa-pen" => '\u{f304}', "fa-percent" => '\u{25}', "fa-place-of-worship" => '\u{f67f}',
+        "fa-plus-circle" => '\u{f055}', "fa-plus-minus" => '\u{e43c}', "fa-project-diagram" => '\u{f542}', "fa-question" => '\u{3f}', "fa-question-circle" => '\u{f059}',
+        "fa-random" => '\u{f074}', "fa-ranking-star" => '\u{e561}', "fa-receipt" => '\u{f543}', "fa-reply" => '\u{f3e5}', "fa-right-left" => '\u{f362}',
+        "fa-ring" => '\u{f70b}', "fa-rotate-left" => '\u{f2ea}', "fa-rotate-right" => '\u{f2f9}', "fa-running" => '\u{f70c}', "fa-save" => '\u{f0c7}',
+        "fa-scissors" => '\u{f0c4}', "fa-scroll" => '\u{f70e}', "fa-search-minus" => '\u{f010}', "fa-search-plus" => '\u{f00e}', "fa-seedling" => '\u{f4d8}',
+        "fa-share-alt" => '\u{f1e0}', "fa-share-from-square" => '\u{f14d}', "fa-share-square" => '\u{f14d}', "fa-shield-alt" => '\u{f3ed}',
+        "fa-shield-halved" => '\u{f3ed}', "fa-ship" => '\u{f21a}', "fa-shirt" => '\u{f553}', "fa-shoe-prints" => '\u{f54b}', "fa-shuffle" => '\u{f074}',
+        "fa-signal" => '\u{f012}', "fa-sitemap" => '\u{f0e8}', "fa-skull-crossbones" => '\u{f714}', "fa-sliders" => '\u{f1de}', "fa-sliders-h" => '\u{f1de}',
+        "fa-sort-alpha-down" => '\u{f15d}', "fa-sort-amount-down" => '\u{f160}', "fa-sort-numeric-up" => '\u{f163}', "fa-spinner" => '\u{f110}',
+        "fa-square" => '\u{f0c8}', "fa-square-check" => '\u{f14a}', "fa-star" => '\u{f005}', "fa-step-backward" => '\u{f048}', "fa-step-forward" => '\u{f051}',
+        "fa-store" => '\u{f54e}', "fa-sun" => '\u{f185}', "fa-sync" => '\u{f021}', "fa-table" => '\u{f0ce}', "fa-table-cells-large" => '\u{f009}',
+        "fa-tablet-alt" => '\u{f3fa}', "fa-tachometer-alt" => '\u{f625}', "fa-tag" => '\u{f02b}', "fa-tags" => '\u{f02c}', "fa-th" => '\u{f00a}',
+        "fa-th-large" => '\u{f009}', "fa-tint" => '\u{f043}', "fa-toggle-off" => '\u{f204}', "fa-toggle-on" => '\u{f205}', "fa-trash" => '\u{f1f8}',
+        "fa-trash-alt" => '\u{f2ed}', "fa-tshirt" => '\u{f553}', "fa-undo" => '\u{f0e2}', "fa-unlink" => '\u{f127}', "fa-unlock" => '\u{f09c}',
+        "fa-up-right-from-square" => '\u{f35d}', "fa-user" => '\u{f007}', "fa-user-check" => '\u{f4fc}', "fa-user-secret" => '\u{f21b}', "fa-users" => '\u{f0c0}',
+        "fa-vault" => '\u{e2c5}', "fa-vector-square" => '\u{f5cb}', "fa-vial" => '\u{f492}', "fa-volume-up" => '\u{f028}', "fa-wand-sparkles" => '\u{f72b}',
+        "fa-wave-square" => '\u{f83e}', "fa-weight-hanging" => '\u{f5cd}', "fa-window-close" => '\u{f410}', "fa-window-maximize" => '\u{f2d0}', "fa-xmark" => '\u{f00d}',
         _ => '\u{f2d0}',
     }
 }
@@ -133,18 +178,30 @@ fn glyph(name: &str) -> char {
 const EDGE: f32 = 4.;
 /// Text on a pop-up is a shade lighter than elsewhere.
 pub(crate) const DIM: Rgba = c(0xbcae95);
+pub(crate) const FAINT: Rgba = c(0x8d7e67);
 /// The pop-ups' ground and shadow; the frame is `edge` wide.
-fn sheet(set: Set, edge: f32, z: f32) -> Div {
+pub(crate) fn sheet(set: Set, edge: f32, z: f32) -> Div {
     div().absolute().inset_0()
         .shadow(vec![shadow(0., 0., 0., 1., c(0), false), shadow(0., 8., 24., 0., ca(0, 0.7), false)])
         .child(canvas(|_, _, _| (), move |b, _, w, _| art::sheet(w, set, b, edge, z)).absolute().inset_0())
         .child(div().absolute().inset(px(edge)).shadow(vec![shadow(0., 0., 12. * z, 2. * z, ca(0, 0.45), true)]))
 }
 
+/// The game's own button: carved ends, a stretched middle, lit under the mouse.
+pub(crate) fn plate(set: Set, id: impl Into<ElementId>, words: impl Into<SharedString>) -> Stateful<Div> {
+    let (slice, end, ink) = if set == Set::Poe2 { (30., 20., c(0xe3cf9e)) } else { (21., 16., c(0xf1c48c)) };
+    div().id(id).relative().flex().flex_none().items_center().h(woke_ui::look::row_height()).px(px(end + 4.)).label(MD).text_color(ink).cursor_pointer().hover(|s| s.text_color(c(0xfff3d6)))
+        .child(canvas(|_, _, _| (), move |b, _, w, _| {
+            let lit = b.contains(&w.mouse_position());
+            if let Some(img) = set.get(if lit { "button-hover" } else { "button" }) { art::plate(w, &img, b, slice, end) }
+        }).absolute().inset_0())
+        .child(div().relative().child(words.into()))
+}
+
 /// A plain sign keeps its text size beside bigger pictures.
 fn tool_icon(art: Option<&str>, sign: &str, size: f32, sign_size: f32) -> AnyElement {
     let code = glyph(sign);
-    let drawn = move || div().w(px(size)).flex().justify_center().child(icon(code, px(sign_size))).into_any_element();
+    let drawn = move || div().size(px(size)).flex().items_center().justify_center().child(icon(code, px(sign_size))).into_any_element();
     match art { Some(a) => picture_or(a, size, drawn), None => drawn() }
 }
 
@@ -193,7 +250,7 @@ impl Dock {
         Dock {
             settings, rail: Rc::default(), cells: Rc::default(), popup: None, popup_size: Rc::default(), tip: None, over: false, drag: None, dragged: false,
             reshape: None, find, name, renaming: false, lit: None, lit_news: None, undo: None, _undo: None, scroll: ScrollHandle::new(), _fields: [on_find, on_name],
-            book: None, items: None, names: None, _names: None, priced: vec![], looks: None, panel: None, marks: Rc::default(), carded: false, labelled: false, quiet: false,
+            book: None, items: None, names: None, _names: None, priced: vec![], looks: None, marks: Rc::default(), carded: false, folded: false, labelled: false, quiet: false,
         }
     }
 
@@ -238,13 +295,7 @@ impl Dock {
     pub fn page_looks(&mut self, v: &Value, cx: &mut Context<Self>) {
         let (Some(art), Some(size)) = (v["art"].as_str(), v["size"].as_i64()) else { return };
         let now = Some(Looks { poe2: art == "poe2", size });
-        let panel = v["panel"].as_f64().map(|p| p as f32);
-        if std::mem::replace(&mut self.looks, now) != now || std::mem::replace(&mut self.panel, panel) != panel { cx.notify() }
-    }
-    /// How big windows are drawn, as ui/scale.ts.
-    fn panel_zoom(&self, screen: Size<Pixels>) -> f32 {
-        let base = self.panel.unwrap_or_else(|| ((f32::from(screen.height) / 1080. * 20.).round() * 5.).clamp(70., 160.));
-        base * self.looks.map_or(1., |l| l.size as f32 / 100.) / 100.
+        if std::mem::replace(&mut self.looks, now) != now { cx.notify() }
     }
     fn search(&mut self, text: &str, cx: &mut Context<Self>) {
         (self.tip, self.dragged) = (None, false);

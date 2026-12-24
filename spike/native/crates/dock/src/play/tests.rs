@@ -572,3 +572,14 @@ fn the_run_timer_and_the_campaign_stay_while_you_play() {
         assert_eq!(c.pinned().len(), 2);
     }
 }
+
+#[test]
+fn every_icon_has_its_sign() {
+    for g in [Game::Poe1, Game::Poe2] {
+        let f = Facts::of(g);
+        for i in f.icons.values().map(|i| &i.fa).chain(f.tool_icons.values().map(|i| &i.fa)) {
+            let name = i.rsplit(' ').next().unwrap();
+            assert!(crate::glyph(name) != '\u{f2d0}' || name == "fa-window-maximize", "{i}");
+        }
+    }
+}

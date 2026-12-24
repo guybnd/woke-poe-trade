@@ -13,10 +13,11 @@ use std::rc::Rc;
 use std::time::Duration;
 use woke_dock::play::{Id, Play};
 use woke_settings::{Game, Settings};
+use woke_ui::look::{self, Look};
 
 struct Stage(Option<Entity<Play>>);
 impl Render for Stage {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().bg(rgb(0x30363c)).children(self.0.clone()) }
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div().size_full().bg(rgb(0x30363c)).children(self.0.clone().map(|p| look::window(look::now().panel_zoom(1080.), p))) }
 }
 
 fn main() {
@@ -43,6 +44,8 @@ fn main() {
             for (name, scene) in &scenes {
                 let play = win.update(cx, |view, w, cx| {
                     w.resize(full);
+                    let big = |k: &str| scene["look"][k].as_f64().unwrap_or(100.) as f32;
+                    look::set(Look { ui_size: big("size"), text: big("text"), ..Look::default() }, cx);
                     let game = if scene["game"] == "poe2" { Game::Poe2 } else { Game::Poe1 };
                     let settings = Rc::new(RefCell::new(Settings::new(game, scene["config"].clone())));
                     let play = cx.new(|cx| {

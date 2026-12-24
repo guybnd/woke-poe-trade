@@ -11,6 +11,8 @@ export type CardPart =
   | { k: 'svg', r: Rect, src: string }
   // A picture as a ground, in CSS's own words: how big, where, and repeated how.
   | { k: 'back', r: Rect, src: string, size: string, at: string, rep: string }
+  // A picture stretched between its two ends: `slice` of it is an end, drawn `end` wide.
+  | { k: 'plate', r: Rect, src: string, slice: number, end: number }
   // A ground that fades from colour to colour, left to right or down.
   | { k: 'fade', r: Rect, stops: Array<[number, string]>, down?: true, round?: number }
   // A box to type in: `u` names it, `on` has the keyboard.
@@ -121,6 +123,43 @@ export function fadeOf (css: string, opacity = 1): { stops: Array<[number, strin
   if (turn === 0 || turn === 3) return { stops: out.map(([at, c]): [number, string] => [round3(1 - at), c]).reverse(), down: turn === 0 }
   return { stops: out, down: turn === 2 }
 }
+/** Upright stripes from a sharp repeating gradient, as a drawing. */
+export function stripesOf (css: string, w: number, h: number, opacity = 1): string | null {
+  const args = layersOf(/^repeating-linear-gradient\(90deg, (.*)\)$/s.exec(css)?.[1] ?? '')
+  const stops = args.map(a => { const m = /^(.*\)) ([\d.]+)px$/.exec(a); return m && { c: hexOf(m[1], opacity), at: Number(m[2]) } })
+  const period = stops[stops.length - 1]?.at
+  if (!period || stops.length % 2 || !(w > 0 && h > 0)) return null
+  let out = ''
+  for (let i = 0; i < stops.length; i += 2) {
+    const [a, b] = [stops[i], stops[i + 1]]
+    if (!a || !b || a.c !== b.c) return null
+    if (!a.c) continue
+    let d = ''
+    for (let x = a.at; x < w; x += period) d += `M${round(x)} 0H${round(Math.min(w, x + b.at - a.at))}V${round(h)}H${round(x)}Z`
+    out += `<path d="${d}" fill="${a.c.slice(0, 7)}" fill-opacity="${round3(parseInt(a.c.slice(7), 16) / 255)}"/>`
+  }
+  return out && `<svg xmlns="http://www.w3.org/2000/svg" width="${round(w)}" height="${round(h)}">${out}</svg>`
+}
+/** The lines a box-shadow draws just inside its box: colour, then top, right, bottom, left. */
+export function insetsOf (css: string, opacity = 1): Array<[string, number, number, number, number]> {
+  return layersOf(css).reverse().flatMap((l): Array<[string, number, number, number, number]> => {
+    const m = /^(.*\)) (-?[\d.]+)px (-?[\d.]+)px 0px ([\d.]+)px inset$/.exec(l)
+    const c = m && hexOf(m[1], opacity)
+    if (!c) return []
+    const [x, y, all] = m.slice(2).map(Number)
+    const sides = [y + all, all - x, all - y, x + all].map(v => Math.max(0, v))
+    return sides.some(v => v > 0) ? [[c, sides[0], sides[1], sides[2], sides[3]]] : []
+  })
+}
+/** The game's bars and buttons: a border picture with two ends and a stretched middle. */
+export function plateOf (source: string, slice: string, width: string): { src: string, slice: number, end: number } | null {
+  const src = /^url\("?([^")]+)"?\)$/.exec(source)?.[1]
+  const cut = /^0 ([\d.]+)(?: 0(?: [\d.]+)?)? fill$/.exec(slice)?.[1]
+  const end = /^0(?:px)? ([\d.]+)px/.exec(width)?.[1]
+  if (!src || !cut || !end) return null
+  const path = src.replace(/^https?:\/\/[^/]+/, '')
+  return path.startsWith('/images/') ? { src: path, slice: Number(cut), end: Number(end) } : null
+}
 const round3 = (v: number) => Math.round(v * 1000) / 1000
 /** A part of `whole`, in CSS's percent or pixels; `none` for "auto". */
 const part = (css: string | undefined, whole: number, none: number) => css == null || css === 'auto' ? none : css.endsWith('%') ? parseFloat(css) / 100 * whole : parseFloat(css)
@@ -170,7 +209,7 @@ export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: Map
   // CSS zoom is in the places already, and not in the sizes of letters.
   const zoom = (root as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1
 
-  function text (node: Text, style: CSSStyleDeclaration, opacity: number, clip: DOMRect | null) {
+  function text (node: Text, style: CSSStyleDeclaration, opacity: number, clip: DOMRect | null, line: string) {
     if (!node.data.trim()) return
     const c = hexOf(style.color, opacity)
     if (!c) return
@@ -180,7 +219,6 @@ export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: Map
       const cut = clip != null && l.r.right > clip.right + 0.5
       if (clip && (l.r.left >= clip.right || l.r.top >= clip.bottom - 1 || l.r.bottom <= clip.top + 1)) continue
       const width = cut ? clip!.right - l.r.left : l.r.width
-      const line = style.textDecorationLine
       parts.push({
         k: 'text',
         r: place({ left: l.r.left, top: l.r.top, width, height: l.r.height }),
@@ -199,11 +237,14 @@ export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: Map
     }
   }
 
-  function walk (el: Element, opacity: number, clip: DOMRect | null) {
+  function walk (el: Element, opacity: number, clip: DOMRect | null, lines: string) {
     const style = getComputedStyle(el)
     if (style.display === 'none' || style.visibility === 'hidden') return
     opacity *= Number(style.opacity)
     if (opacity < 0.01) return
+    // A line through or under an element goes through what flows in it too.
+    if (style.display.startsWith('inline-') || ['absolute', 'fixed'].includes(style.position)) lines = ''
+    lines += style.textDecorationLine
     const r = el.getBoundingClientRect()
     // A picture half scrolled away can't be cut: it's there once most of it is.
     const half = !clip || el.childElementCount > 0 || (within(r, clip).width * within(r, clip).height >= r.width * r.height / 2)
@@ -236,14 +277,15 @@ export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: Map
       }
       if (el.matches('input:not([type="checkbox"]):not([type="hidden"]), select, textarea')) rich = true
       ground(style, r, opacity)
+      edges(style, r, opacity)
       const clicks = el.matches(CLICKS) || (style.cursor === 'pointer' && getComputedStyle(el.parentElement!).cursor !== 'pointer')
       const title = el.getAttribute('title')?.trim() || el.getAttribute('data-title')
       if (clicks || title || el.matches(TIPPED) || (revealing && el.matches(revealing))) hit(el as HTMLElement, r, el, title || (clicks ? el.getAttribute('aria-label') : null))
-      for (const which of ['::before', '::after']) sign(el, which, r, opacity)
+      for (const which of ['::before', '::after']) sign(el, which, r, opacity, style)
     }
     const inner = style.overflowX !== 'visible' || style.overflowY !== 'visible' ? within(r, clip) : clip
     for (const child of el.childNodes) {
-      if (child instanceof Text) { if (seen) text(child, style, opacity, inner) } else if (child instanceof Element) walk(child, opacity, inner)
+      if (child instanceof Text) { if (seen) text(child, style, opacity, inner, lines) } else if (child instanceof Element) walk(child, opacity, inner, lines)
     }
   }
   function box (style: CSSStyleDeclaration, r: DOMRect, opacity: number) {
@@ -253,6 +295,12 @@ export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: Map
     const on = w.findIndex(v => v > 0)
     const line = on >= 0 ? hexOf(colours[on], opacity) : null
     if (!bg && !line) return
+    // Stood on its corner.
+    if (bg && /^matrix\(0\.7071\d*, 0\.7071/.test(style.transform)) {
+      const [w, h] = [round(r.width), round(r.height)]
+      parts.push({ k: 'svg', r: place(r), src: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><path d="M${w / 2} 0L${w} ${h / 2}L${w / 2} ${h}L0 ${h / 2}Z" fill="${bg.slice(0, 7)}" fill-opacity="${round(parseInt(bg.slice(7), 16) / 255)}"/></svg>` })
+      return
+    }
     const radius = Math.min(parseFloat(style.borderTopLeftRadius) || 0, r.height / 2)
     parts.push({ k: 'box', r: place(r), ...(bg && { bg }), ...(line && { line: [line, w[0], w[1], w[2], w[3]] as [string, number, number, number, number] }), ...(radius > 0 && { round: round(radius) }) })
   }
@@ -271,8 +319,14 @@ export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: Map
     })
     hits.set(n, el)
   }
+  // Sharp lines inside an edge, as a picked row has them; glows are left out.
+  function edges (style: CSSStyleDeclaration, r: DOMRect, opacity: number) {
+    if (style.boxShadow !== 'none') for (const e of insetsOf(style.boxShadow, opacity)) parts.push({ k: 'box', r: place(r), line: e })
+  }
   // The first layer is the top one.
   function ground (style: CSSStyleDeclaration, r: DOMRect, opacity: number) {
+    const plate = plateOf(style.borderImageSource, style.borderImageSlice, style.borderImageWidth)
+    if (plate) parts.push({ k: 'plate', r: place(r), src: plate.src, slice: plate.slice, end: round(plate.end * zoom) })
     if (style.backgroundImage === 'none') return
     const [images, sizes, spots, reps] = [style.backgroundImage, style.backgroundSize, style.backgroundPosition, style.backgroundRepeat].map(layersOf)
     for (let i = images.length - 1; i >= 0; i--) {
@@ -283,6 +337,8 @@ export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: Map
         else parts.push({ k: 'img', r: place(r), src: url, ...(opacity < 0.99 && { o: round(opacity) }) })
         continue
       }
+      const stripes = stripesOf(images[i], r.width, r.height, opacity)
+      if (stripes) { parts.push({ k: 'svg', r: place(r), src: stripes }); continue }
       const fade = fadeOf(images[i], opacity)
       if (!fade) continue
       const [w, h] = size.split(' ')
@@ -299,15 +355,26 @@ export function pictureOf (root: HTMLElement): { picture: CardPicture, hits: Map
     }
   }
   // Font Awesome draws its signs with ::before, and so do a few marks of ours.
-  function sign (el: Element, which: string, r: DOMRect, opacity: number) {
+  function sign (el: Element, which: string, r: DOMRect, opacity: number, own: CSSStyleDeclaration) {
     const s = getComputedStyle(el, which)
     if (s.content === 'none' || s.content === 'normal' || s.display === 'none') return
     const t = /^"([\s\S]*)"$/.exec(s.content)?.[1]
+    if (t === '') {
+      // Only a box, placed in its element: a line, a bar.
+      if (s.position !== 'absolute' || own.position === 'static' || s.transform !== 'none') return
+      const [x, y, w, h] = [s.left, s.top, s.width, s.height].map(v => parseFloat(v) * zoom)
+      if (![x, y, w, h].every(Number.isFinite) || !w || !h) return
+      const b = new DOMRect(r.left + parseFloat(own.borderLeftWidth) * zoom + x, r.top + parseFloat(own.borderTopWidth) * zoom + y, w, h)
+      const see = opacity * (Number(s.opacity) || 0)
+      box(s, b, see)
+      ground(s, b, see)
+      return
+    }
     const c = hexOf(s.color, opacity * (Number(s.opacity) || 0))
     if (!t || !c) return
     if (/Font Awesome/i.test(s.fontFamily)) { parts.push({ k: 'sign', r: place(r), t, s: round(parseFloat(s.fontSize) * zoom), c }) }
   }
-  walk(root, 1, null)
+  walk(root, 1, null, '')
   return { picture: { h: round(at.height), parts, ...((rich as boolean) && { rich: true as const }) }, hits }
 }
 
