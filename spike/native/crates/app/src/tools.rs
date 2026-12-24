@@ -22,6 +22,8 @@ pub enum ToolsEvent {
     /// The settings hold what a tool changed.
     Changed,
     Link(String),
+    /// The browser takes a while to start: what it is for. None once it's there.
+    Slow(Option<String>),
     Log(String),
 }
 /// What becomes of the browser when no tool is open.
@@ -68,7 +70,11 @@ impl Tools {
         if self.window.is_none() {
             self.settings.borrow_mut().set_open(id, open);
             cx.emit(ToolsEvent::Changed);
-            return if open { self.start(cx) };
+            if open {
+                self.start(cx);
+                self.watch_start(id, cx);
+            }
+            return
         }
         if self.resting && open {
             self.resting = false;
@@ -93,6 +99,31 @@ impl Tools {
     }
     fn ask(&self) {
         if let Some(w) = self.window.as_ref().filter(|w| w.ready) { w.browser.say(flush()) }
+    }
+
+    /// A browser starting for the first time can take seconds: the player is told.
+    fn watch_start(&self, tool: i64, cx: &mut Context<Self>) {
+        let Some(browser) = self.window.as_ref().map(|w| w.id) else { return };
+        let name = {
+            let mut s = self.settings.borrow_mut();
+            let kind = s.widget_by_id(tool).and_then(|w| w["wmType"].as_str().map(str::to_string)).unwrap_or_default();
+            s.book().tool(&kind).map_or("the tool".to_string(), |t| t.name.to_string())
+        };
+        cx.spawn(async move |this, cx| {
+            let mut wait = std::time::Duration::from_millis(700);
+            let mut told = false;
+            loop {
+                cx.background_executor().timer(wait).await;
+                wait = std::time::Duration::from_millis(100);
+                let Ok(over) = this.update(cx, |this, cx| {
+                    let over = this.window.as_ref().is_none_or(|w| w.id != browser || w.ready);
+                    if over && told { cx.emit(ToolsEvent::Slow(None)) }
+                    if !over && this.seen { cx.emit(ToolsEvent::Slow(Some(name.clone()))); told = true }
+                    over
+                }) else { return };
+                if over { return }
+            }
+        }).detach();
     }
 
     /// The settings as they are now, to the page.

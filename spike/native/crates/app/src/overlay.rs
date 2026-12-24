@@ -38,6 +38,7 @@ use woke_ui::theme::*;
 use woke_panel::related::{CARD_GAP, Folds, SIDE_COLUMN, SIDE_WIDTH, Side, SideEvent};
 
 use std::cell::Cell;
+use std::sync::atomic::Ordering::Relaxed;
 use std::rc::Rc;
 use woke_price::actions::Tiers;
 use woke_price::filters::{Check, Options, create_presets};
@@ -49,10 +50,23 @@ const FADE: Duration = Duration::from_millis(50);
 /// The fade starts partly there: a first picture nobody can see is a frame lost.
 const SEEN: f32 = 0.35;
 /// `WOKE_FADE` sets another length in ms, 0 for none, to measure with.
-static FADES: LazyLock<Option<Duration>> = LazyLock::new(|| {
-    let ms = std::env::var("WOKE_FADE").ok().and_then(|v| v.parse().ok()).map_or(FADE, Duration::from_millis);
-    (!ms.is_zero()).then_some(ms)
-});
+static FADES: LazyLock<Duration> = LazyLock::new(|| std::env::var("WOKE_FADE").ok().and_then(|v| v.parse().ok()).map_or(FADE, Duration::from_millis));
+/// Slower to draw than this, a fade has one step or two: it's not seen, only waited for.
+const TOO_SLOW: Duration = Duration::from_millis(25);
+/// How many checks in a row were drawn that slowly.
+static SLOW: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+fn fade_now() -> Duration { if SLOW.load(Relaxed) >= 2 { Duration::ZERO } else { *FADES } }
+/// Times one more drawing of a check just opened.
+fn time_drawing(window: &mut Window) {
+    window.on_next_frame(|w, _| {
+        let first = Instant::now();
+        w.on_next_frame(move |_, _| {
+            let slow = first.elapsed() > TOO_SLOW;
+            SLOW.store(if slow { SLOW.load(Relaxed).saturating_add(1) } else { 0 }, Relaxed);
+        });
+        w.refresh();
+    });
+}
 /// What happened when since the last check opened, kept only while logging.
 static MARKS: Mutex<Option<Vec<(&'static str, Instant)>>> = Mutex::new(None);
 pub fn mark(what: &'static str) { if let Some(m) = &mut *MARKS.lock().unwrap_or_else(|e| e.into_inner()) && m.len() < 40 { m.push((what, Instant::now())) } }
@@ -309,11 +323,13 @@ impl Overlay {
         let on = self.dock_up();
         self.tools.update(cx, |t, _| t.show(on));
     }
-    fn tool_said(&mut self, e: &ToolsEvent, cx: &mut Context<Self>) {
+    fn tool_said(&mut self, e: &ToolsEvent, window: &mut Window, cx: &mut Context<Self>) {
         match e {
             ToolsEvent::ToGame => self.leave(cx),
             ToolsEvent::Changed => { self.save_settings(); self.apply_settings(); self.dock.update(cx, |_, cx| cx.notify()) }
             ToolsEvent::Link(url) => cx.open_url(url),
+            ToolsEvent::Slow(Some(name)) => self.note(format!("Opening {name}…"), window, cx),
+            ToolsEvent::Slow(None) => if matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) },
             ToolsEvent::Log(line) => self.say(line.clone()),
         }
     }
@@ -456,7 +472,8 @@ impl Overlay {
         if self.open.as_ref().is_some_and(|o| !matches!(o.shown, Shown::Note(_))) { return }
         let (text, at) = (text.into(), Instant::now());
         self.noted = at;
-        self.show(Shown::Note(text), vec![], Instant::now(), Duration::ZERO, window);
+        // The same words again only stay longer.
+        if !matches!(&self.open, Some(Open { shown: Shown::Note(t), .. }) if *t == text) { self.show(Shown::Note(text), vec![], Instant::now(), Duration::ZERO, window) }
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_secs(4)).await;
             let _ = this.update(cx, |this, cx| if this.noted == at && matches!(&this.open, Some(Open { shown: Shown::Note(_), .. })) { this.close(cx) });
@@ -670,7 +687,8 @@ impl Overlay {
 
     fn show(&mut self, shown: Shown, events: Vec<Subscription>, pressed: Instant, copied: Duration, window: &mut Window) {
         self.count += 1;
-        self.open = Some(Open { shown, fade: *FADES, _events: events });
+        self.open = Some(Open { shown, fade: Some(fade_now()), _events: events });
+        time_drawing(window);
         let built = pressed.elapsed();
         if self.log {
             println!("check: copied {:.1} ms, built {:.1} ms", ms(copied), ms(built));
@@ -1029,7 +1047,7 @@ impl Render for Overlay {
                             .child(div().occlude().absolute().left(lists).top(at.y).child(side.clone()).child(measure(side_size)))
                     }
                 };
-                let Some(fade) = o.fade else { return place.into_any_element() };
+                let Some(fade) = o.fade.filter(|f| !f.is_zero()) else { return place.opacity(solid).into_any_element() };
                 place.with_animation(("fade", self.count), Animation::new(fade).with_easing(ease_out_quint()), move |d, t| d.opacity((SEEN + (1. - SEEN) * t) * solid)).into_any_element()
             })).children(self.drag_ears(cx))
             // Painted last, so everything before it is drawn; the picture still has to reach the screen.
@@ -1109,7 +1127,7 @@ pub fn run(args: &[String]) {
             });
             let tools = cx.new(|cx| Tools::new(settings.clone(), cx));
             tools.update(cx, |t, _| t.http = internet(offline));
-            let _tools = cx.subscribe(&tools, |this: &mut Overlay, _, e: &ToolsEvent, cx| this.tool_said(e, cx));
+            let _tools = cx.subscribe_in(&tools, window, |this: &mut Overlay, _, e: &ToolsEvent, w, cx| this.tool_said(e, w, cx));
             Overlay {
                 tools, _tools, web, _web, signing_in: None,
                 text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), noted: Instant::now(), dock, _dock,
