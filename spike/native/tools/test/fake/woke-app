@@ -1,0 +1,7 @@
+#!/usr/bin/env node
+// Stands in for the app: says it's up, and what it was started with.
+require('node:fs').appendFileSync(process.env.FAKE_STARTS, JSON.stringify({ args: process.argv.slice(2), kept: process.env.WOKE_NATIVE_KEPT, home: process.env.WOKE_TEST_HOME, extra: process.env.WOKE_EXTRA ?? null }) + '\n')
+const { WOKE_TEST_HOME: home, FAKE_GUARD } = process.env
+if (FAKE_GUARD || !home || !require('node:fs').existsSync(home)) { console.error("Stopped: a test would have used the real user's folders: WOKE_TEST_HOME"); process.exit(78) }
+console.log('ready')
+setInterval(() => {}, 1000)
