@@ -318,6 +318,8 @@ pub struct Overlay {
     held_key: Option<Instant>,
     /// Runs since the last window closed: then unused memory goes back.
     unused: Option<Task<()>>,
+    /// Asks where the mouse is, after an opening.
+    mouse_again: Option<Task<()>>,
     /// Cluster jewels' prices, only the filter's.
     clusters: Option<Clusters>,
     /// The filter that window, the item card and the price check's chip read.
@@ -378,6 +380,11 @@ impl Overlay {
             Event::Focus { game, overlay } => {
                 if overlay { self.host.tabs().overlay_used() }
                 self.active = overlay;
+                // Once it's drawn, and once more when the icons that only an open overlay has have moved the rest.
+                self.mouse_again = overlay.then(|| cx.spawn(async move |_, cx| for wait in [40, 260] {
+                    cx.background_executor().timer(Duration::from_millis(wait)).await;
+                    platform::mouse_again();
+                }));
                 self.kept_opened(overlay, cx);
                 crate::performance::in_game(game);
                 self.marks_front(game || overlay, overlay, cx);
@@ -2073,6 +2080,7 @@ pub fn run(args: &[String]) {
                 loot_rest: None,
                 held_key: None,
                 unused: None,
+                mouse_again: None,
                 clusters: None,
                 filter: None,
                 areas: vec![],
