@@ -321,7 +321,8 @@ export const NEWS_DEMOS: Record<string, NewsDemo> = {
   'wk-search-sums': { search: '2 div + 30c' },
   'wk-search-drops': { search: 'awakened enlighten' },
   'wk-search-map-cards': { search: 'dunes map' },
-  'wk-search-keys': { search: 'keys' }
+  'wk-search-keys': { search: 'keys' },
+  'boss-runs-sevira': { search: 'sevira' }
 }
 
 // Tools with no window of their own to open: a line about one needs a demo,

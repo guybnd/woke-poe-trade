@@ -1,5 +1,5 @@
 {
- "source": "game files 1.0.0.5.3: Mods (domain 30, the Bloodforged suffixes), ConquerorsCurrencyTypes (Bloodvials)",
+ "source": "game files 1.0.1.1.2: Mods (domain 30, the Bloodforged suffixes), ConquerorsCurrencyTypes (Bloodvials)",
  "level": 65,
  "blood": {
   "Amulets": [
@@ -510,6 +510,32 @@
     ]
    }
   ],
+  "Bucklers": [
+   {
+    "text": "+1 to maximum number of Summoned Totems",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(20-30)% increased Cooldown Recovery Rate",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "+(2-4)% to maximum Block chance",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Hits against you have (75-100)% reduced Critical Damage Bonus",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
   "Cannons": [
    {
     "text": "(15-25)% chance to double Projectiles of Merging Skills",
@@ -573,6 +599,26 @@
     "text": "Trigger Impaling Blade when you Heavy Stun an enemy",
     "vials": [
      "Komaki"
+    ]
+   }
+  ],
+  "Foci": [
+   {
+    "text": "+1 to maximum number of Summoned Totems",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(20-30)% increased Cooldown Recovery Rate",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Hits against you have (75-100)% reduced Critical Damage Bonus",
+    "vials": [
+     "Eldra"
     ]
    }
   ],
@@ -965,6 +1011,98 @@
     "text": "(5-10)% increased Reservation Efficiency of Skills",
     "vials": [
      "Rithva"
+    ]
+   }
+  ],
+  "Sceptres": [
+   {
+    "text": "(20-30)% increased Effect of Puppet Master",
+    "vials": [
+     "Komaki"
+    ]
+   },
+   {
+    "text": "Allies in your Presence Regenerate 3 Rage per second if you have gained Rage Recently",
+    "vials": [
+     "Komaki"
+    ]
+   }
+  ],
+  "Shields_str": [
+   {
+    "text": "+1 to maximum number of Summoned Totems",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(20-30)% increased Cooldown Recovery Rate",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "+(2-4)% to maximum Block chance",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Hits against you have (75-100)% reduced Critical Damage Bonus",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Shields_str_dex": [
+   {
+    "text": "+1 to maximum number of Summoned Totems",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(20-30)% increased Cooldown Recovery Rate",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "+(2-4)% to maximum Block chance",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Hits against you have (75-100)% reduced Critical Damage Bonus",
+    "vials": [
+     "Eldra"
+    ]
+   }
+  ],
+  "Shields_str_int": [
+   {
+    "text": "+1 to maximum number of Summoned Totems",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "(20-30)% increased Cooldown Recovery Rate",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "+(2-4)% to maximum Block chance",
+    "vials": [
+     "Eldra"
+    ]
+   },
+   {
+    "text": "Hits against you have (75-100)% reduced Critical Damage Bonus",
+    "vials": [
+     "Eldra"
     ]
    }
   ],

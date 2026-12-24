@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest'
 import { addNewItems, diffData, finishSources, KNOWN_STRATS, lineKey, lostStats, lostTradeItems, rebuiltItems, setSource } from '../../scripts/refresh-poe2-data.mjs'
 import { buildStats, describe as describeStat, statHash } from '../../scripts/poe2-stat-build.mjs'
 import { buildItems } from '../../scripts/poe2-item-build.mjs'
-import { readSnapshot } from '../../../scripts/poe2-trade-sync.mjs'
+import { readSnapshot, STATIC_SKIPPED } from '../../../scripts/poe2-trade-sync.mjs'
 
 const POE2 = path.join(__dirname, '../../public/data/poe2')
 const lines = (file: string) => fs.readFileSync(path.join(POE2, file), 'utf8').split(/\r?\n/).filter(Boolean).map(l => JSON.parse(l) as Record<string, unknown>)
@@ -91,6 +91,27 @@ describe('PoE 2 data build', () => {
     expect(items.filter(i => i.namespace === 'ITEM').map(i => i.craftable?.category)).toEqual(['Sceptre', 'Sceptre'])
   })
 
+  it('gives an item only the exchange list has yet a line, once', () => {
+    const base = (name: string, item_class: string) => ({ name, item_class, tags: ['currency', 'default'], inventory_width: 1, inventory_height: 1, release_state: 'released', properties: {} })
+    const items = buildItems({
+      tradeItems: [['currency', null, 'Bat Idol', null], ['gem', null, 'Toxic Residue', null]],
+      tradeStatic: [
+        ['Essences', 'bloodbound-essence', 'Bloodbound Essence', '/gen/image/x/y/BloodboundEssence.png'],
+        ['Idols', 'bat-idol', 'Bat Idol'],
+        ['Gems', 'toxic-residue', 'Toxic Residue'],
+        ['Waystones', 'waystone-1', 'Waystone (Tier 1)'],
+        ['Misc', 'not-in-the-game', 'Not In The Game']
+      ],
+      baseItems: { a: base('Bloodbound Essence', 'StackableCurrency'), b: base('Bat Idol', 'SoulCore'), c: base('Toxic Residue', 'Support Skill Gem'), d: base('Waystone (Tier 1)', 'Map') },
+      itemClasses: { StackableCurrency: { category_id: 'Currency' }, SoulCore: { category_id: 'SoulCore' }, 'Support Skill Gem': { category_id: 'Support Skill Gem' }, Map: { category_id: 'Map' } },
+      augments: {},
+      stats: [],
+      prev: []
+    }) as unknown as Array<{ namespace: string, name: string, tradeTag?: string }>
+    expect(items.map(i => `${i.namespace} ${i.name}`)).toEqual(['GEM Toxic Residue', 'ITEM Bat Idol', 'ITEM Bloodbound Essence'])
+    expect(items.find(i => i.name === 'Bloodbound Essence')?.tradeTag).toBe('bloodbound-essence')
+  })
+
   it('reports items added, dropped and changed by key', () => {
     const key = (o: { name: string }) => [o.name]
     const d = diffData('{"name":"A","w":1}\n{"name":"B"}\n', '{"name":"A","w":2}\n{"name":"C"}\n', key)
@@ -125,6 +146,12 @@ describe('PoE 2 rebuild loses nothing', () => {
     for (const [ns, name] of [['ITEM', "Sevira's First Signet"], ['ITEM', 'Stone Greatsword'], ['GEM', "Kelari's Judgement"]]) {
       expect(items.some(i => i.namespace === ns && i.name === name), name).toBe(true)
     }
+  })
+
+  it('has a line for every item the exchange lists', () => {
+    const names = new Set(shipped.map(i => i.refName))
+    const listed = (trade.static as Array<[string, string, string]>).filter(([group, , text]) => text && !STATIC_SKIPPED.has(group))
+    expect(listed.map(([, , text]) => text).filter(n => !names.has(n))).toEqual([])
   })
 
   it('has a line for every item, gem and unique the trade site lists', () => {
