@@ -257,6 +257,8 @@ pub struct Overlay {
     marks: marks::Marks,
     /// Every panel is hidden, until the same key. Not kept.
     hidden: bool,
+    /// What keeps the window over the game, as last said in the log.
+    holding: std::cell::RefCell<String>,
     /// Only for `examples/acts.rs`.
     rig: Option<rig::Rig>,
     rect: Rect,
@@ -635,6 +637,7 @@ impl Overlay {
     fn on_screen(&self) {
         platform::send(Cmd::Show(self.open.is_some() || self.active));
         platform::set_shown_without_focus(self.drawn_in_play());
+        self.say_holding();
     }
     /// The dock shows whenever the overlay has the keyboard, but not over a price check.
     fn dock_up(&self) -> bool {
@@ -1656,6 +1659,7 @@ pub fn run(args: &[String]) {
                 _dock,
                 marks,
                 hidden: false,
+                holding: Default::default(),
                 play,
                 rig: rigged.then(rig::new),
                 span: Span::Day,
