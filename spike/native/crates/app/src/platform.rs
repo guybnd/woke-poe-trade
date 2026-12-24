@@ -922,7 +922,9 @@ fn on_foreground() {
     if snipping(is_game, is_overlay, was_game, was_open || with(|s| s.typing)) { return }
     // Nobody has it, or not yet: the game was the last, and stays that until a window
     // has it. Its hotkeys are the way back, see `game_from_nobody`.
-    let kept = with(|s| s.kept);
+    let (kept, asked) = with(|s| (s.kept, s.asked_front.is_some()));
+    // Windows may tell of the game once more right after it refused the overlay.
+    if is_game && front::told_again(kept, asked) { return place() }
     if fg == 0 && (was_game || kept) && !unsafe { IsIconic(hwnd(game)) }.as_bool() { return place() }
     if kept { with(|s| s.kept = false); if !is_game { unregister() } }
     // The overlay covers the whole game: in front, it would take their clicks.
@@ -1057,7 +1059,7 @@ fn open_now() {
     if ov == 0 || open && !with(|s| s.kept) { return }
     if with(|s| std::mem::take(&mut s.ctrl_kept)) && unsafe { GetAsyncKeyState(VK_CONTROL.0 as i32) } < 0 { send_keys(&[key(0x11, false)]); }
     // Clickable and on screen before it's focused.
-    with(|s| { s.open = true; s.show = true; s.game_active = false; s.typing = false; s.kept = false });
+    with(|s| { s.open = true; s.show = true; s.game_active = false; s.typing = false; s.kept = false; s.asked_front = None });
     click_through(false);
     unregister();
     listen();
