@@ -73,7 +73,7 @@ impl Rares {
         let (Some(c), Some(eff)) = (f.ctx(), f.eff()) else { return };
         let w = &f.cfg.presets.weights;
         if self.ranks.as_ref() != Some(&w.ranks) {
-            self.bases = Arc::new(base_rows(&c, &w.ranks));
+            self.bases = Arc::new(base_rows(&c, w));
             self.pile = score::pile(&c, &self.bases, 2000, 7).into_iter().map(|x| x.1).collect();
             self.ranks = Some(w.ranks.clone());
         }

@@ -157,7 +157,7 @@ impl Bases {
             let icon = icon(&n).or_else(|| icon(only_as(&n)?));
             Some(Info { cat: it.category.clone()?, defence: it.defence.map(word), drop: cx.facts.get(&n).map_or(0, |f| f.0), family: family(&n, icon.as_deref()), icon, exotic: exotics.contains(&n), name: n })
         }).collect();
-        Bases { at: list.iter().enumerate().map(|(i, b)| (b.name.clone(), i)).collect(), ours: base_rows(cx, &[]).into_iter().map(|r| (r.name, r.rank)).collect(), list }
+        Bases { at: list.iter().enumerate().map(|(i, b)| (b.name.clone(), i)).collect(), ours: base_rows(cx, &Weights::defaults(cx.tables.game)).into_iter().map(|r| (r.name, r.rank)).collect(), list }
     }
     pub fn find(&self, name: &str) -> Option<usize> { self.at.get(name).copied() }
     fn our_lane(&self, i: usize) -> Lane { match self.ours.get(&self.list[i].name) { Some(Wk::R1) => Lane::R1, Some(Wk::R2) => Lane::R2, Some(Wk::R3) => Lane::R3, _ => Lane::None } }

@@ -5,6 +5,7 @@ use crate::currency::{self, Currency};
 use crate::doc::{Action, Block, Cond, Doc, Visibility};
 use crate::label_look::LabelLook;
 use crate::look::Rgb;
+use crate::edits::OWN;
 use crate::own_rules::{self, added};
 use crate::style::{SOUND_KEYS, num};
 use crate::tuning::Game;
@@ -172,6 +173,8 @@ impl Presets {
         let archetype = w["archetype"].as_str().and_then(Archetype::parse).unwrap_or(Archetype::Auto);
         let picked = texts(&w["classes"]).unwrap_or_default();
         let classes = js::unique(t::WEAPON_CLASSES.iter().chain(t::WEAPON_CLASSES2).cloned());
+        let mut weights = weight_settings::normalize(&p["weights"], game, restored);
+        weights.with_never(&p["gear"]["moves"]);
         Presets {
             cheap_currency: under("cheapCurrency", 1.0),
             chaos_recipe: Recipe { on: on("chaosRecipe").on, slots },
@@ -206,7 +209,7 @@ impl Presets {
             look: LabelLook::read(&p["look"]),
             low_tiers: Tier { on: on("lowTiers").on, tier: js::round(within("lowTiers", "tier", 2.0, 5.0, 3.0)) },
             gear: p["gear"].clone(),
-            weights: weight_settings::normalize(&p["weights"], game, restored),
+            weights,
             currency: Currency::read(&p["currency"], game),
             cluster_prices: p["clusterPrices"].clone(),
         }
@@ -265,7 +268,26 @@ fn dressed(mut b: Block, c: Rgb, size: i64) -> Block {
 fn flasks(op: Cond) -> Vec<Cond> {
     vec![op, cond!("Rarity", "", "Normal", "Magic"), cond!("Class", "==", "Life Flasks", "Mana Flasks", "Hybrid Flasks", "Utility Flasks")]
 }
-/// The presets that add rules on top of the filter.
+/// Boots with movement speed until maps, which start at area level 65 in PoE 2.
+pub fn speed_boots(cx: &Ctx) -> Block {
+    let conds = vec![
+        cond!("AreaLevel", "<", if cx.poe2() { 65 } else { MAPS_FROM }),
+        cond!("Rarity", "", "Magic", "Rare"),
+        cond!("Class", "==", "Boots"),
+        cond!("HasExplicitMod", "", "Runner's", "Sprinter's", "Stallion's", "Gazelle's", "Cheetah's", "Hellion's"),
+    ];
+    let mut b = added(TYPE, l!("msboots"), "boots with movement speed while levelling", conds, Visibility::Show, SECTION);
+    b.actions = vec![
+        act!("SetFontSize", "42"),
+        act!("SetBorderColor", "0", "255", "200", "255"),
+        act!("SetBackgroundColor", "0", "40", "35", "240"),
+        act!("PlayAlertSound", "2", "300"),
+        act!("PlayEffect", "Cyan", "Temp"),
+        act!("MinimapIcon", "2", "Cyan", "Kite"),
+    ];
+    b
+}
+/// The PoE 1 presets that add rules on top of the filter.
 pub fn blocks(cx: &Ctx, p: &Presets, dust: &[Str], build_weapons: &[Str]) -> Vec<Block> {
     use Visibility::{Hide, Show};
     let mut out = Vec::new();
@@ -298,22 +320,7 @@ pub fn blocks(cx: &Ctx, p: &Presets, dust: &[Str], build_weapons: &[Str]) -> Vec
         }
     }
     if p.ms_boots.on {
-        let conds = vec![
-            levelling(),
-            cond!("Rarity", "", "Magic", "Rare"),
-            cond!("Class", "==", "Boots"),
-            cond!("HasExplicitMod", "", "Runner's", "Sprinter's", "Stallion's", "Gazelle's", "Cheetah's", "Hellion's"),
-        ];
-        let mut b = make(l!("msboots"), "boots with movement speed while levelling", conds, Show);
-        b.actions = vec![
-            act!("SetFontSize", "42"),
-            act!("SetBorderColor", "0", "255", "200", "255"),
-            act!("SetBackgroundColor", "0", "40", "35", "240"),
-            act!("PlayAlertSound", "2", "300"),
-            act!("PlayEffect", "Cyan", "Temp"),
-            act!("MinimapIcon", "2", "Cyan", "Kite"),
-        ];
-        out.push(b);
+        out.push(speed_boots(cx));
     }
     if p.vendor_quality.on {
         let mut conds = vec![cond!("AreaLevel", "<=", EARLY_MAPS_TO), cond!("Quality", ">=", "20")];
@@ -396,6 +403,25 @@ fn quieter(b: &mut Block, p: &Presets) -> bool {
     drop(p.beams.on, p.beams.tiers, |a| a.key == "PlayEffect" || a.key == "MinimapIcon");
     b.actions.len() < had
 }
+/// Bigger labels: the size a label never goes under. None for hidden ones and
+/// the rules you made or set for one item.
+pub fn label_floor(b: &Block, p: &Size) -> Option<f64> {
+    (p.on && !b.hidden() && b.kind != own_rules::TYPE && b.kind != OWN).then_some(p.size)
+}
+pub fn bigger_label(b: &mut Block, p: &Size) -> bool {
+    let Some(floor) = label_floor(b, p) else { return false };
+    let at = b.actions.iter().position(|a| a.key == "SetFontSize");
+    // A Continue rule with no size leaves it to the rules below.
+    if at.is_none() && b.goes_on || at.map_or(32.0, |i| js::number(b.actions[i].args.first().map_or("", |v| v))) >= floor {
+        return false;
+    }
+    let size = act!("SetFontSize", floor);
+    match at {
+        Some(i) => b.actions[i] = size,
+        None => b.actions.insert(0, size),
+    }
+    true
+}
 /// The presets that change rules already there; gives how many.
 pub fn change(doc: &mut Doc, p: &Presets) -> usize {
     let mut changed = 0;
@@ -404,22 +430,11 @@ pub fn change(doc: &mut Doc, p: &Presets) -> usize {
             continue;
         }
         let mut touched = p.volume.on && p.volume.percent < 100.0 && scale_volume(b, p.volume.percent);
-        touched |= quieter(b, p);
-        let ours = b.is_ours();
-        if !ours && p.bigger.on && !b.hidden() {
-            let at = b.actions.iter().position(|a| a.key == "SetFontSize");
-            if at.map_or(32.0, |i| js::number(b.actions[i].args.first().map_or("", |v| v))) < p.bigger.size {
-                let size = act!("SetFontSize", p.bigger.size);
-                match at {
-                    Some(i) => b.actions[i] = size,
-                    None => b.actions.insert(0, size),
-                }
-                touched = true;
-            }
-        }
-        if p.colour_blind.on && (!ours || b.kind == build_rules::TYPE || b.kind == TYPE || b.kind == currency::TYPE || b.kind == weight_settings::TYPE) {
+        if p.colour_blind.on && b.kind != OWN {
             touched |= colour_blind(b);
         }
+        touched |= bigger_label(b, &p.bigger);
+        touched |= quieter(b, p);
         if touched {
             b.dirty = true;
             changed += 1;
@@ -430,7 +445,7 @@ pub fn change(doc: &mut Doc, p: &Presets) -> usize {
 /// Once the Loot sections are on, these presets only count while levelling.
 pub fn levelling_only(doc: &mut Doc) {
     for b in doc.blocks_mut().filter(|b| b.kind == TYPE) {
-        if ["cheapcards", "sixsockets", "vendorflasks", "vendorgems"].iter().any(|t| b.tier.starts_with(t)) {
+        if ["sixsockets", "vendorflasks"].iter().any(|t| b.tier.starts_with(t)) {
             b.conditions.push(cond!("AreaLevel", "<", MAPS_FROM));
             b.dirty = true;
         }

@@ -108,6 +108,9 @@ pub struct Status {
     pub blocks: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<Str>,
+    /// It names an item the filter can't.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub unnamed: bool,
 }
 
 fn loud(a: &Action) -> bool {
@@ -222,8 +225,10 @@ fn one(doc: &mut Doc, e: &Edit) -> Result<usize, Str> {
         What::Visibility { tier, visibility, on } => {
             let at = some(of(doc, &|b| b.tier == *tier))?;
             Ok(each(doc, &at, |b| {
+                // Moves go first: a tier they emptied stays off.
                 if let Some(on) = on
                     && b.disabled == *on
+                    && !(*on && b.conditions.iter().any(|c| c.key == "BaseType" && c.values.is_empty()))
                 {
                     b.disabled = !on;
                     b.dirty = true;
@@ -344,7 +349,7 @@ pub fn apply(doc: &mut Doc, edits: &[&Edit]) -> Vec<Status> {
         for (i, e) in edits.iter().enumerate() {
             if matches!(e.what, What::Move { .. }) == moves {
                 let r = one(doc, e);
-                out[i] = Some(Status { id: e.id, ok: r.is_ok(), blocks: *r.as_ref().unwrap_or(&0), message: r.err() });
+                out[i] = Some(Status { id: e.id, ok: r.is_ok(), blocks: *r.as_ref().unwrap_or(&0), message: r.err(), unnamed: false });
             }
         }
     }

@@ -9,6 +9,7 @@ use crate::levelling as lv;
 use crate::look::{self, look, step_actions};
 use crate::rows::{Extra, Row, UNIQUE_CLS, map_tier, mode_of, rows};
 use crate::style::{self, Patch};
+use crate::tables::{SetRow, conds};
 use crate::{Ctx, Str, act, cond, js, l, map_floor, own_base, tables_gen as t, weight_settings};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -133,16 +134,23 @@ fn compile(eff: &Eff, items: &[&Row], opts: Opts) -> Vec<Block> {
     for (i, r) in items.iter().enumerate().filter(|(i, _)| bands[*i].is_some()) {
         by_bt.entry(&r.bases()[0]).or_default().push(i);
     }
+    // Band `n` only takes gems band `i` takes too.
+    let in_band = |n: usize, i: usize| {
+        let (b, a) = (bands[n].unwrap(), bands[i].unwrap());
+        b.level >= a.level && b.quality >= a.quality && (b.corrupted || !a.corrupted) && b.trans == a.trans
+    };
     let mut rescued: HashSet<(usize, usize)> = HashSet::new();
     let mut rescue = |blocks: &mut Vec<Block>, list: &[usize], step: u8| {
         for &i in list {
-            let Some(a) = bands[i] else { continue };
+            if bands[i].is_none() {
+                continue;
+            }
             for &n in &by_bt[&items[i].bases()[0]] {
-                let (b, r) = (bands[n].unwrap(), items[n]);
+                let r = items[n];
                 if n == i || rescued.contains(&(i, n)) || eff.forced_hidden(r) {
                     continue;
                 }
-                if !(b.level >= a.level && b.quality >= a.quality && (b.corrupted || !a.corrupted) && b.trans == a.trans) {
+                if !in_band(n, i) {
                     continue;
                 }
                 let Some(&(s, _, off)) = eff.steps(r).first() else { continue };
@@ -236,12 +244,57 @@ fn compile(eff: &Eff, items: &[&Row], opts: Opts) -> Vec<Block> {
         let list: Vec<&Row> = open.iter().copied().filter(|r| f.names.as_ref().is_none_or(|n| n.contains(&r.name))).collect();
         lv_floor(&mut blocks, f, &list, c);
     }
+    let mut first = hand_set_bands(eff, items, &bands, &by_bt, &in_band, &area);
+    first.append(&mut blocks);
+    blocks = first;
     for b in &mut blocks {
         if b.cat.is_some_and(|cat| b.shows() && b.tier != "s5" && !b.own_text && look::rarity_text(cat, c)) {
             b.actions.retain(|a| a.key != "SetTextColor");
         }
     }
     blocks
+}
+
+/// A band you set quieter than a wider band of its gem would meet that one's
+/// louder rule first: it goes above everything, under its own narrower bands
+/// that are louder.
+fn hand_set_bands(eff: &Eff, items: &[&Row], bands: &[Option<GemBand>], by_bt: &HashMap<&Str, Vec<usize>>, in_band: &dyn Fn(usize, usize) -> bool, area: &[Cond]) -> Vec<Block> {
+    let own = |i: usize| eff.edit(&items[i].name).is_some_and(|e| e.step.is_some());
+    let mine = |i: usize| eff.edit(&items[i].name).and_then(|e| e.look.as_ref());
+    let step_of = |i: usize| match eff.steps(items[i]).first() {
+        Some(&(s, _, false)) if !eff.forced_hidden(items[i]) => s,
+        _ => 0,
+    };
+    let of = |i: usize| &by_bt[&items[i].bases()[0]];
+    let mut set: Vec<usize> = (0..items.len())
+        .filter(|&i| bands[i].is_some() && own(i))
+        .filter(|&i| of(i).iter().any(|&w| w != i && in_band(i, w) && (step_of(w) > step_of(i) || (mine(w).is_some() && step_of(w) > 0))))
+        .collect();
+    // The narrowest first.
+    let size = |i: usize| bands[i].map_or(0.0, |b| b.level + b.quality + b.corrupted as u8 as f64);
+    set.sort_by(|a, b| size(*b).total_cmp(&size(*a)));
+    // What a gem on this band shows at: its own step, or a wider band's louder one.
+    let shown_at = |i: usize| if own(i) || eff.forced_hidden(items[i]) { step_of(i) } else { of(i).iter().filter(|&&w| in_band(i, w) && !own(w)).map(|&w| step_of(w)).max().unwrap_or(0) };
+    let mut done = HashSet::new();
+    let mut out = vec![];
+    let mut put = |i: usize, step: u8| {
+        if !done.insert(i) {
+            return;
+        }
+        let r = items[i];
+        let p = (step > 0).then(|| look(step, r.cat, eff.c, Some(&r.name))).map(|p| mine(i).map_or(p.clone(), |o| p.under(o)));
+        let note = format!("{}, {}", r.name, if own(i) { "set by hand" } else { "above a band set by hand" });
+        let mut b = block(step, conds_of(area, &[r], own_conds(r), 1.0), &note, p.as_ref(), Some(r.cat));
+        b.own_text = mine(i).is_some_and(|o| o.text.is_some());
+        out.push(b);
+    };
+    for i in set {
+        let mut louder: Vec<(usize, u8)> = of(i).iter().filter(|&&n| n != i && in_band(n, i)).map(|&n| (n, shown_at(n))).filter(|x| x.1 > step_of(i)).collect();
+        louder.sort_by(|a, b| b.1.cmp(&a.1));
+        louder.into_iter().for_each(|(n, s)| put(n, s));
+        put(i, step_of(i));
+    }
+    out
 }
 
 fn shown_step(b: &Block) -> u8 {
@@ -509,6 +562,44 @@ fn special_maps(eff: &Eff, items: &[&Row], faint: bool) -> Vec<Block> {
     loudest_first(all)
 }
 
+/// Whether everything special row `a` takes, row `b` takes too.
+fn row_inside(a: &SetRow, b: &SetRow) -> bool {
+    let all = |x: &[&str], y: &[&str]| !x.is_empty() && x.iter().all(|v| y.contains(v));
+    let split = |s: &'static str| s.split('|').collect::<Vec<_>>();
+    let strs = |l: &'static [Str]| l.iter().map(|s| s.as_str()).collect::<Vec<&str>>();
+    if !b.cls.is_empty() && (a.cls.is_empty() || !all(&split(&a.cls), &split(&b.cls))) {
+        return false;
+    }
+    if !b.bts.is_empty() && !all(&strs(a.bts), &strs(b.bts)) {
+        return false;
+    }
+    let (ca, cb) = (conds(a.conds), conds(b.conds));
+    cb.iter().all(|y| ca.iter().any(|x| x.key == y.key && x.op == y.op && x.count == y.count && if y.op.is_empty() { !x.values.is_empty() && x.values.iter().all(|v| y.values.contains(v)) } else { x.values == y.values }))
+}
+/// Loudest first, but a row set quieter than a wider one goes above that one,
+/// or it would never decide. Nothing is hidden but a row you hid by hand.
+fn special_gear(eff: &Eff, items: &[&Row]) -> Vec<Block> {
+    let parts: Vec<(Option<&SetRow>, Vec<Block>, f64)> = items
+        .iter()
+        .map(|r| {
+            let mut blocks = compile(eff, &[r], Opts::default());
+            let loud = |b: &Block| b.shows() && b.tier != FAINT;
+            let step = blocks.iter().filter(|b| loud(b)).map(shown_step).max().unwrap_or(0);
+            if eff.edit(&r.name).and_then(|e| e.step) != Some(0) {
+                blocks.retain(loud);
+            }
+            (t::SPECIAL_ROWS.iter().find(|x| *x.name == r.name), blocks, step as f64)
+        })
+        .collect();
+    let place = |x: &(Option<&SetRow>, Vec<Block>, f64)| {
+        let over = parts.iter().filter(|w| w.2 > x.2 && x.0.zip(w.0).is_some_and(|(a, b)| row_inside(a, b))).map(|w| w.2).reduce(f64::max);
+        over.map_or(x.2, |o| o + 0.5)
+    };
+    let mut at: Vec<(f64, usize)> = parts.iter().enumerate().map(|(i, x)| (place(x), i)).collect();
+    at.sort_by(|a, b| b.0.total_cmp(&a.0));
+    at.into_iter().flat_map(|(_, i)| parts[i].1.clone()).collect()
+}
+
 /// Special gear shows over what the rare weights would hide.
 fn over_weights(doc: &mut Doc, shown: &[Block]) {
     let ours = |b: &Block| b.kind == weight_settings::TYPE;
@@ -697,8 +788,7 @@ pub fn apply<'c>(cx: &Ctx<'c>, doc: &mut Doc, c: &'c Currency, items: &'c Edits,
     doc.insert(first, loudest_first(blocks));
     let special = pick(&|r| r.kind == "special");
     if !special.is_empty() {
-        let mut shown = loudest_first(special.iter().flat_map(|r| compile(&eff, &[r], Opts::default())).collect());
-        shown.retain(|b| b.shows() && b.tier != FAINT);
+        let shown = special_gear(&eff, &special);
         doc.insert(bottom(doc), shown.clone());
         over_weights(doc, &shown);
     }

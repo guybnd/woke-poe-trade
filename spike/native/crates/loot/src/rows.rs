@@ -177,7 +177,8 @@ fn gem_cat(name: &str, names: &HashSet<&str>) -> Cat {
         Cat::Gemexc
     } else if name.starts_with("Awakened ") {
         Cat::Gemawk
-    } else if name.find(" of ").is_some_and(|i| i > 0 && names.contains(&name[..i])) {
+    } else if name.match_indices(" of ").any(|(i, _)| i > 0 && names.contains(&name[..i])) {
+        // At any " of ": "Orb of Storms of Squalls" is of Orb of Storms.
         Cat::Gemtrans
     } else if name.starts_with("Vaal ") {
         Cat::Gemvaal
@@ -273,10 +274,8 @@ pub fn category(n: &str, kind: &str) -> Cat {
     }
 }
 pub fn full_stack(cx: &Ctx, name: &str) -> f64 {
-    if cx.poe2() && name == "Verisium" {
-        return 1000.0;
-    }
-    t::BY_SIZE.iter().find(|x| x.1.iter().any(|n| n == name)).map_or(10.0, |x| x.0)
+    let sizes = if cx.poe2() { t::BY_SIZE_POE2 } else { t::BY_SIZE };
+    sizes.iter().find(|x| x.1.iter().any(|n| n == name)).map_or(10.0, |x| x.0)
 }
 /// `Map (Tier 16)`.
 pub fn map_tier(name: &str) -> Option<i64> {

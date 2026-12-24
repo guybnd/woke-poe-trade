@@ -33,7 +33,7 @@ pub fn group_of(k: Wk) -> &'static Group { GROUPS.iter().find(|g| g.rows.contain
 pub fn weight_row(cx: &Ctx, w: &Weights, f: &Facts, id: bool) -> Option<(BaseRow, Item)> {
     if !w.on || f.item_level.unwrap_or(0.) < first_level(cx) as f64 { return None }
     if f.rarity.as_ref().is_some_and(|r| r == "Rare") && (f.identified == Some(true)) != id { return None }
-    copied(cx, f, &base_rows(cx, &w.ranks))
+    copied(cx, f, &base_rows(cx, w))
 }
 /// One rank up (-1) or down (1).
 pub fn rank_step(r: Wk, by: isize) -> Option<Wk> { RANKS.get(RANKS.iter().position(|k| *k == r)?.checked_add_signed(by)?).copied() }

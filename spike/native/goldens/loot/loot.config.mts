@@ -15,6 +15,8 @@ const consts = {
   enforce: 'pre' as const,
   transform (code: string, id: string) {
     const file = id.split('?')[0].replace(/\\/g, '/')
+    // The drops the PoE 2 corpus test makes, which it keeps to itself.
+    if (file.endsWith('/test/woke/poe2-strictness-corpus.test.ts')) return { code: `${code}\nexport { corpus2 }\n`, map: null }
     if (!/\/src\/web\/woke\/.*\.ts$/.test(file)) return
     const names = [...code.matchAll(/^(?:export )?(?:const|let) ([A-Za-z_$][\w$]*)\b/gm)].map(m => m[1])
     const fns = [...code.matchAll(/^(?:export )?function ([A-Za-z_$][\w$]*)\b/gm)].map(m => m[1])
