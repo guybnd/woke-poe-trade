@@ -67,12 +67,13 @@ pub trait Part: Send + Sync {
     fn flush(&self, _within: Duration) -> bool { true }
 }
 
-/// A part as it is, but the app looks at each answer to `op` before the page has it.
+/// A part as it is, but the app hears when `op` is asked (`None`), and looks at its answer before the page has it.
 pub struct Watched<P, F> { pub part: P, pub op: &'static str, pub look: F }
-impl<P: Part, F: Fn(&Value) + Send + Sync> Part for Watched<P, F> {
+impl<P: Part, F: Fn(Option<&Value>) + Send + Sync> Part for Watched<P, F> {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
+        if op == self.op { (self.look)(None) }
         let got = self.part.answer(op, args);
-        if op == self.op && let Some(Ok(v)) = &got { (self.look)(v) }
+        if op == self.op && let Some(Ok(v)) = &got { (self.look)(Some(v)) }
         got
     }
     /// What the page is answered with: the watched call too, or nobody answers it.
@@ -82,6 +83,22 @@ impl<P: Part, F: Fn(&Value) + Send + Sync> Part for Watched<P, F> {
     fn event(&self, name: &str, payload: &Value) -> bool { self.part.event(name, payload) }
     fn flush(&self, within: Duration) -> bool { self.part.flush(within) }
 }
+
+/// The alerts a page said were heard, for the next one: a browser that ended
+/// takes its own storage along. The words are the page's (shared/heard.ts).
+#[derive(Clone)]
+pub struct Heard(Arc<Mutex<String>>);
+impl Heard {
+    /// The app starts now: what the game's log had before is no news.
+    pub fn new() -> Heard {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
+        // The log has whole seconds.
+        Heard(Arc::new(Mutex::new(json!({ "from": now.div_ceil(1000) * 1000 }).to_string())))
+    }
+    fn keep(&self, words: &str) { *self.0.lock().unwrap_or_else(|e| e.into_inner()) = words.into() }
+    fn words(&self) -> String { self.0.lock().unwrap_or_else(|e| e.into_inner()).clone() }
+}
+impl Default for Heard { fn default() -> Heard { Heard::new() } }
 
 pub struct Options {
     /// Today's page, built.
@@ -101,6 +118,8 @@ pub struct Options {
     pub log: Option<Arc<Log>>,
     /// The app's own times and use of the PC, for Settings › Performance.
     pub perf: Option<Arc<Perf>>,
+    /// One for every page of the app, whichever game or browser it's in.
+    pub heard: Heard,
 }
 /// `/config` without the settings crate. `contents`: the settings file's text.
 pub fn config(version: &str, contents: Option<&str>) -> Value { json!({ "version": version, "updater": updates::state(), "contents": contents, "configNotice": null }) }
@@ -125,6 +144,8 @@ pub enum Said {
     /// The page opened a tool: by a key or an item it was handed, a link, a scan.
     /// Said at once, also by a hidden page; its settings follow.
     Opened { id: i64, kind: String },
+    /// The answer to [`tell::fresh`]: what the page holds that a new one couldn't know.
+    Fresh { holds: Option<String> },
     /// A box to pick a file opens.
     PickedFile,
     /// A window the app draws itself, asked for on the page.
@@ -216,7 +237,8 @@ impl Pages {
     /// `looks`: the names in the page's storage that `Said::Look` tells.
     pub fn script(&self, key: Option<&str>, native: &[&str], looks: &[&str]) -> String {
         include_str!("shim.js").replacen("/*setup*/{ key: null, native: [] }", &json!({ "key": key, "native": native }).to_string(), 1)
-            .replacen("/*looks*/[]", &json!(looks).to_string(), 1).replacen("/*unsaved*/", include_str!("unsaved.js"), 1)
+            .replacen("/*looks*/[]", &json!(looks).to_string(), 1).replacen("/*unsaved*/", include_str!("unsaved.js"), 1).replacen("/*holds*/", include_str!("holds.js"), 1)
+            .replacen("/*heard*/undefined", &json!(self.o.heard.words()).to_string(), 1)
     }
 
     // ---- requests ----
@@ -333,7 +355,9 @@ impl Pages {
             return Said::Nothing;
         }
         if let Some(site) = v.get("site") { return sites::read(site).map_or(Said::Nothing, Said::Site) }
+        if let Some(words) = v["heard"].as_str() { self.o.heard.keep(words); return Said::Nothing }
         if v["pickedFile"] == true { return Said::PickedFile }
+        if v["fresh"] == true { return Said::Fresh { holds: v["holds"].as_str().map(Into::into) } }
         if let Some(all) = v.get("look") { return Said::Look(all.clone()) }
         if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
         if let Some(on) = v["box"].as_bool() { return Said::Box(on) }
@@ -502,6 +526,8 @@ pub mod tell {
     use serde_json::{Value, json};
     pub fn focus(overlay: bool, game: bool, by_key: bool) -> String { event("MAIN->OVERLAY::focus-change", json!({ "game": game, "overlay": overlay, "usingHotkey": by_key })) }
     pub fn changed(contents: &str) -> String { event("MAIN->CLIENT::config-changed", json!({ "contents": contents })) }
+    /// May a new page take this one's place? `Said::Fresh` answers.
+    pub fn fresh() -> String { r#"!{"fresh":true}"#.into() }
     /// Asks for the settings as the page has them; `Said::Flushed` follows the save.
     pub fn flush() -> String { event("MAIN->CLIENT::config-flush", Value::Null) }
     pub fn attached() -> String { event("MAIN->OVERLAY::overlay-attached", Value::Null) }
@@ -559,7 +585,7 @@ mod tests {
             let kept = std::env::temp_dir().join(format!("woke-pages-lanes-{poe2}-{}", std::process::id()));
             let pages = Pages::new(Options {
                 page: kept.clone(), kept, poe2, version: "0".into(), http: None, desk: Arc::new(NoDesk),
-                config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+                config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default(),
             }, Arc::new(|_| ()));
             let slow = Arc::new(Slow::default());
             pages.join(slow.clone());
@@ -585,6 +611,26 @@ mod tests {
         for op in &SITE[1..] { assert_eq!(lane(op), None, "{op}") }
     }
     #[test]
+    fn the_next_page_knows_what_was_heard() {
+        let kept = std::env::temp_dir().join(format!("woke-pages-heard-{}", std::process::id()));
+        let heard = Heard::new();
+        let page = |poe2| Pages::new(Options {
+            page: kept.clone(), kept: kept.clone(), poe2, version: "0".into(), http: None, desk: Arc::new(NoDesk),
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: heard.clone(),
+        }, Arc::new(|_| ()));
+        let gets = |p: &Pages| {
+            let script = p.script(None, &[], &[]);
+            let words = script.split("window.wokeHeard = ").nth(1).unwrap().lines().next().unwrap().to_string();
+            serde_json::from_str::<String>(&words).unwrap()
+        };
+        let first = page(false);
+        assert!(serde_json::from_str::<Value>(&gets(&first)).unwrap()["from"].as_u64().unwrap() > 1_700_000_000_000);
+        // What a buyer writes stays text, also when it looks like a place in the script.
+        let words = json!({ "from": 5, "lines": [["@From \"x\": /*unsaved*/ /*looks*/[] </script>", 7]], "cards": [] }).to_string();
+        assert_eq!(first.hear(&format!("!{}", json!({ "heard": words }))), Said::Nothing);
+        for poe2 in [false, true] { assert_eq!(gets(&page(poe2)), words) }
+    }
+    #[test]
     fn files_stay_in_their_folder() {
         let at = |p: &str| under(Path::new("C:/page"), p);
         assert_eq!(at("/images/a%20b.png"), Some(PathBuf::from("C:/page").join("images").join("a b.png")));
@@ -602,7 +648,7 @@ mod tests {
         let kept = std::env::temp_dir().join(format!("woke-pages-sites-{}", std::process::id()));
         let pages = Pages::new(Options {
             page: kept.clone(), kept, poe2: true, version: "0".into(), http: Some(woke_net::Client::on(Default::default(), Arc::new(Site), Default::default())), desk: Arc::new(NoDesk),
-            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default(),
         }, Arc::new(|_| ()));
         let ask = |path: &str| pages.ask(&Ask { method: "GET".into(), path: path.into(), ..Ask::default() });
         let a = ask("/proxy/poe.ninja/api/data?x=1");
@@ -615,7 +661,7 @@ mod tests {
         let kept = std::env::temp_dir().join(format!("woke-pages-lines-{}", std::process::id()));
         let pages = Pages::new(Options {
             page: kept.clone(), kept, poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
-            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default(),
         }, Arc::new(|_| ()));
         let said = |p: Value| pages.hear(&json!({ "name": "CLIENT->MAIN::user-action", "payload": p }).to_string());
         let Said::Chat { text, at_once, id, version } = said(json!({ "action": "paste-in-chat", "text": "/itemfilter woke", "immediate": true, "id": "filter-reload", "version": "1a" })) else { panic!() };
@@ -633,7 +679,7 @@ mod tests {
         let kept = std::env::temp_dir().join(format!("woke-pages-words-{}", std::process::id()));
         let pages = Pages::new(Options {
             page: kept.clone(), kept, poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
-            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default(),
         }, Arc::new(|_| ()));
         // As the settings, too: the app writes into those.
         let save = |c: &str| pages.hear(&json!({ "name": "CLIENT->MAIN::save-config", "payload": { "contents": c } }).to_string());
@@ -658,14 +704,14 @@ mod tests {
         let kept = std::env::temp_dir().join(format!("woke-pages-watched-{}", std::process::id()));
         let pages = Pages::new(Options {
             page: kept.clone(), kept, poe2: false, version: "0".into(), http: None, desk: Arc::new(NoDesk),
-            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+            config: Arc::new(|| Value::Null), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default(),
         }, Arc::new(|_| ()));
         let (seen, saw) = std::sync::mpsc::channel();
-        pages.join(Arc::new(Watched { part: Two, op: "one", look: move |v: &Value| seen.send(v.clone()).unwrap() }));
+        pages.join(Arc::new(Watched { part: Two, op: "one", look: move |v: Option<&Value>| seen.send(v.cloned()).unwrap() }));
         assert_eq!(pages.answer("one", &Value::Null), Ok(r#""one""#.into()));
         assert_eq!(pages.answer("two", &Value::Null), Ok("as text".into()));
         assert!(pages.answer("three", &Value::Null).is_err());
-        assert_eq!(saw.try_iter().collect::<Vec<_>>(), [json!("one")]);
+        assert_eq!(saw.try_iter().collect::<Vec<_>>(), [None, Some(json!("one"))]);
     }
     #[test]
     fn the_games_own_filter() {

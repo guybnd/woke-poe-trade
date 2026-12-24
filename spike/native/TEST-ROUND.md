@@ -71,7 +71,15 @@ The bar there is 246 and 280, so 15 MB must go after use. PoE 1's bar is 234 and
 - **Item data, price lists, window art and fonts** aren't it in the app: on Linux, with a check of 17 kinds of items opened and closed, everything Rust holds for the price check is 15 MB for both games together, and it doesn't grow. So most of the 84 belongs to the graphics driver, Windows' fonts and the browser's part inside our process.
 - **The script engine's switches** (`--optimize-for-size`, `--max-semi-space-size=1`) save 10 to 15 MB while tools are in use and next to nothing after.
 
-### What the build does now, 30 s after the last tool closed
+### What the build does now, while tools are in use
+
+- The page collects its garbage 3 s after the last tool closed with the overlay still up, and 10 s after one closed beside another (`tidy_soon` in `crates/app/src/tools.rs`). On Linux, PoE 1, every tool opened once: 116 MB with Map mods open, not 160.
+
+### And a minute after the last tool closed
+
+- A new page takes the old one's place, in a browser of its own, once the old one holds 25 MB more than at its start (`weigh` in `crates/app/src/tools.rs`), with the overlay shut. Not while a live search runs, a text is half typed, or something is being saved (`crates/pages/src/holds.js`). Off until its proof is in: `WOKE_FRESH=1` turns it on, 0 off. The log says "tools: a new page takes this one's place", or what the page still holds.
+
+### And 30 s after it
 
 - The page and the browser drop their pictures and garbage (`lean` in `crates/web/src/window.rs`). `WOKE_WEB_LEAN=""` turns it off, `pressure` or `collect` picks one.
 - The app gives back the free parts of its heaps and asks the graphics driver for its spare memory (`let_go` in `crates/app/src/memory.rs`). `WOKE_LET_GO=0` turns it off.
@@ -82,7 +90,7 @@ Time the next price check and the next tool opened after it, with and without: n
 
 Each run as in section 1, in both games:
 
-1. `WOKE_MEMORY=5` writes the memory line into the log every 5 s. Beside the "tools:" lines it shows which window takes what, and what comes back.
+1. `WOKE_MEMORY=5` writes the memory line into the log every 5 s, and one "memory at …" line after each step of the start: what a step costs is the difference from the line before it. Beside the "tools:" lines it shows which window takes what, and what comes back.
 2. A build that says who holds the memory in the app itself: `cargo build -p woke-app --features heap` (not `--release`: it needs the symbols). Each "memory" line then names a file `heap-….txt` in the app's own folder: the largest holders with the calls that led to them. "in Rust's hands" in the line against "heaps" is what belongs to the driver, fonts and the browser's part.
 3. `WOKE_ONE_DRIVER_THREAD=1` starts the graphics driver without its own threads: does the app start lower, and does a price check stay as fast?
 4. Fewer browser processes: `set WOKE_WEB_FLAGS=--disable-gpu --disable-software-rasterizer --in-process-gpu --enable-features=NetworkServiceInProcess2`. The graphics and network parts (24 and 12 MB) then live in the browser's own process. On Linux, with our page, the whole browser goes from 151 to 141 MB after launch and from 204 to 192 after tools. Watch: does the memory line show both gone, does everything still open and draw, does the sign-in page load, is the first tool as fast? If one of the two spoils something, try the other alone.

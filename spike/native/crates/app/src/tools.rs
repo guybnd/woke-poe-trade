@@ -100,6 +100,17 @@ pub enum ToolsEvent {
 }
 /// With no tool open for this long, memory counts for more than how fast the next one opens.
 const LEAN: Duration = Duration::from_secs(30);
+/// A closed tool's garbage goes this long after it, with none open and with
+/// another one still in use: opening one after the other isn't held up.
+const TIDY: [Duration; 2] = [Duration::from_secs(3), Duration::from_secs(10)];
+/// The page is worth a new one from this many MB over what it held at its start
+/// (some 60 to 70 MB on Windows, if it was never measured then).
+const WORTH: f64 = 25.;
+const AT_START: f64 = 70.;
+/// Not yet: a whisper that comes while the new one loads has to be proven safe first.
+const FRESH: bool = false;
+/// It holds something a new one couldn't know: asked again after this long.
+const ASK_AGAIN: Duration = Duration::from_secs(120);
 /// What becomes of the browser when no tool is open. Loaded, as Guy chose for
 /// speed on 24 Dec: the page also writes down maps, deaths, whispers and price
 /// history then, as it does in today's app. The others are for measuring.
@@ -134,8 +145,16 @@ pub struct Tools {
     /// No tool is open, and the page has every setting as it is here.
     resting: bool,
     rests: u64,
+    /// A tool closed whose garbage is still there, and how often the wait for it began.
+    litter: bool,
+    waits: u64,
     /// A tool showed since the page last gave back what it could.
     used: bool,
+    /// One was opened on this page, and whether that was before it was last weighed.
+    visited: bool,
+    weighed: bool,
+    /// What the page held at its start, in MB.
+    at_start: Option<f64>,
     /// When a tool was opened that hasn't drawn yet.
     opened: Option<Instant>,
     /// The tool a browser just started draws unseen: the first one you open comes as quickly as the next.
@@ -164,7 +183,7 @@ impl Tools {
         }).detach();
         let hands = tell.clone();
         game_actions::on_hand(move |h| { let _ = hands.unbounded_send((0, Heard::Hand(h))); });
-        Tools { settings, live: false, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, used: true, opened: None, trying: None, front: vec![], ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default() }
+        Tools { settings, live: false, window: None, todo: vec![], hands: Waiting::default(), seen: false, near: true, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, litter: false, waits: 0, used: true, visited: false, weighed: true, at_start: None, opened: None, trying: None, front: vec![], ends: vec![], leaving: None, starts: false, gone: false, boxed: false, asked: Asked::default() }
     }
 
     /// Opens or shuts a tool's window.
@@ -173,6 +192,7 @@ impl Tools {
         if open { self.asked.want_keys(Instant::now()) }
         self.seen |= open;
         self.used |= open;
+        if open { self.visit() }
         self.opened = open.then(Instant::now);
         if self.leaving.is_some() {
             self.settings.borrow_mut().set_open(id, open);
@@ -280,6 +300,8 @@ impl Tools {
         self.resting = true;
         if let Some(w) = self.window.as_mut() { w.shown = vec![] }
         if self.seen && self.keep == Keep::Loaded {
+            self.litter = true;
+            self.tidy_soon(cx);
             if let Some(w) = &self.window {
                 w.browser.unseen(true, true);
                 // With the overlay up nothing else tells them.
@@ -289,6 +311,21 @@ impl Tools {
         }
         self.put_away(cx)
     }
+    /// The page is used one tool after the other, and its engine collects only
+    /// when it runs short: 60 MB lie there on Linux after each tool was open once. Away from the
+    /// screen `put_away` sees to it.
+    fn tidy_soon(&mut self, cx: &mut Context<Self>) {
+        self.waits += 1;
+        if !self.litter { return }
+        let (nth, open) = (self.waits, self.window.as_ref().is_some_and(|w| !w.shown.is_empty()));
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(TIDY[usize::from(open)]).await;
+            let _ = this.update(cx, |this, _| if this.waits == nth && this.seen && let Some(w) = &this.window {
+                w.browser.tidy();
+                this.litter = false;
+            });
+        }).detach();
+    }
     /// The page is off the screen, and after a while it gives back what it can.
     fn put_away(&mut self, cx: &mut Context<Self>) {
         self.rests += 1;
@@ -297,7 +334,7 @@ impl Tools {
             w.browser.rest(self.keep == Keep::Asleep && !self.live);
             sites_seen(&w.browser, false);
         }
-        if !self.used {
+        if !self.used && self.weighed {
             // Only the overlay was open. Low memory again, with nothing to clear.
             if let Some(w) = &self.window { w.browser.lean(false) }
             return
@@ -316,8 +353,41 @@ impl Tools {
             if !still.unwrap_or(false) { return }
             cx.background_executor().timer(Duration::from_secs(30)).await;
             if !this.update(cx, |this, _| this.rests == nap && (this.resting || this.window.is_none())).unwrap_or(false) { return }
-            let memory = cx.background_spawn(async { crate::memory::line() }).await;
-            let _ = this.update(cx, |_, cx| cx.emit(ToolsEvent::Log(format!("memory with no tool open: {memory}"))));
+            let (memory, page) = cx.background_spawn(async { (crate::memory::line(), crate::memory::page()) }).await;
+            let _ = this.update(cx, |this, cx| {
+                cx.emit(ToolsEvent::Log(format!("memory with no tool open: {memory}")));
+                if this.rests == nap && this.resting { this.weigh(page) }
+            });
+        }).detach();
+    }
+    fn visit(&mut self) { (self.visited, self.weighed) = (true, false) }
+    /// What the tools of this page left in it stays in it. A new page holds a
+    /// third, so with none open it takes the old one's place, in a browser of
+    /// its own: a page loaded again would get the same process back. `WOKE_FRESH=1`
+    /// or 0 says so for one run, to measure.
+    fn weigh(&mut self, page: f64) {
+        if !self.visited { self.at_start = Some(self.at_start.map_or(page, |m| m.min(page))) }
+        self.weighed = !self.visited || self.keep != Keep::Loaded || page < self.at_start.unwrap_or(AT_START) + WORTH || !std::env::var("WOKE_FRESH").map_or(FRESH, |v| v == "1");
+        if !self.weighed { self.ask_fresh() }
+    }
+    fn ask_fresh(&self) {
+        if let Some(w) = self.window.as_ref().filter(|w| w.held.ready()) { w.browser.say(tell::fresh()) }
+    }
+    /// The page's answer. The way of [`Self::change_game`]: its last changes are
+    /// saved first, and a tool opened meanwhile opens on the new one.
+    fn fresh(&mut self, holds: Option<String>, cx: &mut Context<Self>) {
+        if !self.resting || self.seen || self.weighed || self.trying.is_some() { return }
+        let holds = holds.or(self.live.then(|| "a live search".into())).or(self.boxed.then(|| "a box".into()));
+        let Some(why) = holds else {
+            cx.emit(ToolsEvent::Log("tools: a new page takes this one's place".into()));
+            self.starts = true;
+            return self.change_game(cx)
+        };
+        cx.emit(ToolsEvent::Log(format!("tools: no new page yet, this one holds {why}")));
+        let nap = self.rests;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(ASK_AGAIN).await;
+            let _ = this.update(cx, |this, _| if this.resting && this.rests == nap { this.ask_fresh() });
         }).detach();
     }
 
@@ -350,6 +420,9 @@ impl Tools {
         let pages = desk.pages.clone();
         *site_keys() = (key.unwrap_or_default().into(), vec![]);
         (self.boxed, self.used) = (false, true);
+        // One opened while the browser before this one was ending.
+        self.visited = self.any_open();
+        self.weighed = !self.visited;
         self.count += 1;
         let (id, tell, r) = (self.count, self.tell.clone(), self.rect);
         let asks = tell.clone();
@@ -514,6 +587,7 @@ impl Tools {
     /// away until the overlay is up.
     fn rise(&mut self, cx: &mut Context<Self>) {
         (self.resting, self.used) = (false, true);
+        self.visit();
         let Some(w) = &self.window else { return };
         if self.seen { w.browser.say(focus(true, self.near)) }
         w.browser.unseen(false, false);
@@ -526,6 +600,8 @@ impl Tools {
     /// Back from its rest, on screen if the overlay is open.
     fn wake(&mut self) {
         (self.resting, self.used) = (false, true);
+        // One is about to open: not now.
+        self.waits += 1;
         let tried = self.trying.take().is_some();
         self.ask();
         self.pass();
@@ -581,6 +657,7 @@ impl Tools {
                 for id in open { self.settings.borrow_mut().set_open(id, false) }
                 cx.emit(ToolsEvent::Changed);
             }
+            Heard::Web(Event::Uneasy(e)) => cx.emit(ToolsEvent::Log(format!("tools: {e}"))),
             Heard::Web(_) | Heard::Hand(_) => {}
             Heard::Loads(give) => {
                 let now = self.settings.borrow().value.clone();
@@ -658,6 +735,7 @@ impl Tools {
             }
             // The other game's page has nothing more to show or ask.
             Heard::Said(Said::Dock(_) | Said::Showing { .. } | Said::Opened { .. } | Said::Box(_) | Said::ToGame) if self.leaving.is_some() => {}
+            Heard::Said(Said::Fresh { holds }) => self.fresh(holds, cx),
             // It took the last settings in. The hotkeys are set from the settings themselves.
             Heard::Said(Said::HostConfig(_)) => w.held.taken(),
             Heard::Said(Said::Dock(what)) => {
@@ -666,7 +744,9 @@ impl Tools {
             }
             Heard::Said(Said::ToGame) => cx.emit(ToolsEvent::ToGame),
             Heard::Said(Said::Showing { kinds, .. }) => if self.seen && w.held.ready() && self.trying.is_none() && w.shown != kinds {
+                self.litter |= w.shown.iter().any(|k| !kinds.contains(k));
                 w.shown = kinds;
+                self.tidy_soon(cx);
                 self.ask();
             },
             Heard::Said(Said::Filled { kind, empty, took }) => if self.trying.is_none() {

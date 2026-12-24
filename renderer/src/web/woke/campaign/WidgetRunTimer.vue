@@ -225,6 +225,7 @@ import { useWindowKeys } from '../ui/window-keys'
 import DockItem from '../dock/DockItem.vue'
 import type { DockMenuAction } from '../dock/dock'
 import { dockIconShowing, hideWhilePlaying, tickWhile } from '../dock/dock'
+import { inNativeApp } from '../shared/native'
 import type { LogEvent } from './log-parse'
 import RunReview from './RunReview.vue'
 import { openMenu } from '../ui/layer'
@@ -286,6 +287,15 @@ const docked = computed(() => {
   // on its own only where the campaign icon doesn't (hideouts, maps).
   return campaign.state?.asleep === true || dockIconShowing('campaign')
 })
+
+// Docked, only the panel can show: opened from All tools it comes with it, and
+// with the panel shut the window is shut too. The native app starts with every
+// window shut, so there an open one was clicked.
+watch(() => [props.config.wmWants === 'show', props.config.expanded, docked.value] as const, ([shown, expanded, isDocked], was) => {
+  if (!shown || expanded || !isDocked) return
+  if (was?.[0] && was[1]) wm.hide(props.config.wmId)
+  else if ((was && !was[0]) || (!was?.[2] && inNativeApp())) props.config.expanded = true
+}, { immediate: true })
 
 const tab = shallowRef<'splits' | 'timeline' | 'history'>('splits')
 // Timeline: the run you're on, zone by zone, as it goes.

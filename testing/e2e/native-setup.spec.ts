@@ -175,6 +175,24 @@ for (const g of ['poe1', 'poe2'] as const) {
     })
   }
 
+  test(`Finish right after another change is kept while the overlay saves too (${g})`, async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 600 })
+    const app = start(g)
+    await app.open(page, '#setup')
+    app.tell({ open: true })
+    await step(page, 'Tools')
+    // This save is under way for 3 s: no other page is there to say it has saved.
+    await page.getByRole('switch', { name: 'Market', exact: true }).click()
+    await step(page, 'Ready')
+    await page.getByRole('button', { name: 'Finish' }).click()
+    app.tell({ overlaySaves: 21 })
+    await expect.poll(() => app.desk, SAVED).toContain('close setup')
+    const now = await app.reads()
+    expect(now.setupDone).toBe(true)
+    expect(now.value.woke.off).toEqual(['market'])
+    expect(now.value.fontSize).toBe(21)
+  })
+
   test(`what is changed in Settings reaches the native parts, and stays (${g})`, async ({ page, context }) => {
     await page.setViewportSize({ width: 1600, height: 1000 })
     const list = leagues()

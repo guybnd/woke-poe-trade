@@ -252,6 +252,7 @@ impl Sites {
         };
         unsafe {
             c.SetIsVisible(false)?;
+            if woke_made_up::TEST { woke_web::no_files(&c, &v)? }
             // The site with the login goes to the other browser, by a link too.
             let (home, page) = (self.signed.home(), self.window.0 as isize);
             let this = Rc::downgrade(self);

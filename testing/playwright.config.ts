@@ -27,6 +27,8 @@ export default defineConfig({
     ...process.env.WOKE_SITE_SHOTS ? { deviceScaleFactor: 2 } : {},
     // Overlay mode: APT checks for Electron in the user agent.
     userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) awakened-poe-trade/0.0.0-test Chrome/140.0.0.0 Electron/40.0.0 Safari/537.36',
+    // As in the app: a sound needs no click in the page first.
+    launchOptions: { args: ['--autoplay-policy=no-user-gesture-required'] },
     screenshot: 'only-on-failure',
     // Recording a trace of every test took 40% of the run (59 s against 100 s
     // for two spec files) and the load made tests flaky. CI records the second

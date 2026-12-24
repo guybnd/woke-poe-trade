@@ -151,7 +151,7 @@ pub fn begin() {
         // SAFETY: the first line of `main`: there is no other thread yet.
         for (name, _) in std::env::vars_os() {
             let n = name.to_string_lossy().to_uppercase();
-            if n.starts_with("WEBVIEW2_") || ["WOKE_TEST_HOME", "WOKE_NATIVE_DATA", "WOKE_NATIVE_PAGE", "WOKE_NATIVE_ASSETS", "WOKE_SAVED_WEB", "WOKE_WEB_FLAGS"].contains(&&*n) { unsafe { std::env::remove_var(&name) } }
+            if n.starts_with("WEBVIEW2_") || n.starts_with("WOKE_SAVED_") || ["WOKE_TEST_HOME", "WOKE_NATIVE_DATA", "WOKE_NATIVE_PAGE", "WOKE_NATIVE_ASSETS", "WOKE_WEB_FLAGS"].contains(&&*n) { unsafe { std::env::remove_var(&name) } }
         }
         #[cfg(windows)]
         if web_view_is_led() { stop("a policy of this PC says where Microsoft's web view keeps its files") }

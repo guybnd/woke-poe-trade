@@ -125,6 +125,22 @@ describe('alert sounds', () => {
     expect(said).toHaveLength(1)
   })
 
+  it('says when its first note plays, for each whisper it stands for, and not when none did', async () => {
+    lates = [1000, null, null]
+    const play = await load()
+    const heard: string[] = []
+    play('whisper', NOTE, () => { heard.push('a') })
+    play('whisper', NOTE, () => { heard.push('b') })
+    await vi.advanceTimersByTimeAsync(900)
+    expect(heard).toEqual([])
+    await vi.advanceTimersByTimeAsync(200)
+    expect(heard).toEqual(['a', 'b'])
+    await vi.advanceTimersByTimeAsync(2000)
+    play('whisper', NOTE, () => { heard.push('c') })
+    await vi.advanceTimersByTimeAsync(11_000)
+    expect(heard).toEqual(['a', 'b'])
+  })
+
   it('three whispers while the first waits are one sound; a later one is its own, and other alerts too', async () => {
     lates = [1000, 1000]
     const play = await load()

@@ -6,6 +6,8 @@
   const { key, native } = /*setup*/{ key: null, native: [] }
   // renderer/src/web/woke/shared/native.ts reads it.
   window.wokeNative = native
+  // What the page before this one said was heard (the same file).
+  window.wokeHeard = /*heard*/undefined
   const own = 'wss://woke.invalid/events'
   const app = window.chrome.webview
   const say = text => { app.postMessage(text) }
@@ -24,6 +26,8 @@
   let panelKeys = new Set()
   const post = window.setTimeout
   /*unsaved*/
+  /*holds*/
+  const holds = workInHand({ sites: () => [...sites.values()] })
 
   // ---- The line to the app ----
 
@@ -300,8 +304,9 @@
   }
   const fills = (s, r) => s.content !== 'none' && s.position === 'absolute' && paints(s) && parseFloat(s.width) >= r.width * 0.9 && parseFloat(s.height) >= r.height * 0.9
 
-  function heard ({ site: said, key }) {
+  function heard ({ site: said, key, fresh }) {
     if (key) pressed(key)
+    if (fresh) tellApp({ fresh: true, holds: holds() })
     if (!said) return
     if (said.call) {
       const w = waiting.get(said.call)

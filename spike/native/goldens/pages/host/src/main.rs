@@ -185,7 +185,7 @@ fn main() {
     let state = setup.clone();
     let pages = Pages::new(Options {
         page: text("page").into(), kept: kept.clone(), poe2, version: "0.0.0-test".into(), http: Some(http), desk: desk.clone(),
-        config: Arc::new(move || state.host_state(woke_pages::updater())), ask_about_crashes: Box::new(|| true), log: None, perf: None,
+        config: Arc::new(move || state.host_state(woke_pages::updater())), ask_about_crashes: Box::new(|| true), log: None, perf: None, heard: Default::default(),
     }, Arc::new(page));
     pages.join(Arc::new(Settings(setup.clone())));
     pages.join(Arc::new(Behind(behind.clone())));

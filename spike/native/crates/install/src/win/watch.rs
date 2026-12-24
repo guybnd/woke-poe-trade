@@ -2,7 +2,7 @@
 //! from outside, opens the app again after one, and leaves a new version that
 //! doesn't start.
 use super::{Handle, event, mutex, name, say, signal, system};
-use crate::guard::{APP_ID, ASKED, DONE, GUARD, KEPT, MAGIC, PANICKED, REOPENED, ROOT, Shared, Slot, VERSION};
+use crate::guard::{APP_ID, ASKED, DONE, GUARD, KEPT, MAGIC, PANICKED, QUITS, REOPENED, ROOT, Shared, Slot, VERSION};
 use crate::identity::Identity;
 use crate::layout::Root;
 use crate::pack::Manifest;
@@ -102,7 +102,7 @@ pub fn run(root: &Root, args: Vec<String>) -> i32 {
 /// Waits for an app without a starter to go. True: there is none.
 fn orphan(who: &Identity, quit: &Handle) -> bool {
     let Some(app) = mutex(&name(&who.id, "-app")) else { return false };
-    let free = app.wait(0) || { let _ = unsafe { SetEvent(quit.0) }; app.wait(12_000) };
+    let free = app.wait(0) || { let _ = unsafe { SetEvent(quit.0) }; app.wait(QUITS.as_millis() as u32 + 2000) };
     if free { let _ = unsafe { ReleaseMutex(app.0) }; }
     free
 }
@@ -182,7 +182,7 @@ fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle,
     loop {
         let bell = guard.as_ref().map(|g| g.bell.0).unwrap_or(process);
         let all = [process, bell, quit.0];
-        let ms = match leaving { Some(t) => Duration::from_secs(10).saturating_sub(t.elapsed()).as_millis() as u32, None if !well => RUNS.saturating_sub(started.0.elapsed()).as_millis() as u32, None => INFINITE };
+        let ms = match leaving { Some(t) => QUITS.saturating_sub(t.elapsed()).as_millis() as u32, None if !well => RUNS.saturating_sub(started.0.elapsed()).as_millis() as u32, None => INFINITE };
         // Once asked to go, the lasting signal is left out.
         let got = unsafe { WaitForMultipleObjects(if leaving.is_some() { &all[..2] } else { &all }, false, ms) };
         match got {
