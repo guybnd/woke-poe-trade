@@ -7,6 +7,7 @@ use gpui::prelude::FluentBuilder as _;
 use gpui::*;
 use serde_json::{Value, json};
 use woke_setup::takeover::{self, Problem};
+use woke_ui::places::{self, Placed as _};
 use woke_ui::theme::*;
 use woke_ui::widgets::{button, tip};
 
@@ -100,14 +101,14 @@ impl Overlay {
     pub(super) fn notices_drawn(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         if !self.active || self.settings.borrow().widget("settings")["wmWants"] == "show" { return None }
         let n = &self.notices;
-        let pill = |id: &'static str, sign: char, color: Rgba, text: SharedString| div().id(id).occlude().flex().items_center().gap(px(8.)).pl(px(12.)).pr(px(6.)).py(px(4.)).body(SM).text_color(FG)
+        let pill = |id: &'static str, sign: char, color: Rgba, text: SharedString| div().placed(id).occlude().flex().items_center().gap(px(8.)).pl(px(12.)).pr(px(6.)).py(px(4.)).body(SM).text_color(FG)
             .bg(PANEL_SOLID).border_1().border_color(LINE_STRONG).rounded_full().shadow(vec![shadow(0., 8., 24., 0., ca(0, 0.6), false)]).whitespace_nowrap()
-            .child(icon(sign, SM).text_color(color)).child(text);
+            .child(icon(sign, SM).text_color(color)).child(div().relative().children(places::word(|| text.clone())).child(text));
         let update = n.update.as_ref().filter(|u| n.hidden_update.as_ref() != Some(&u.version)).map(|u| {
             let version = u.version.clone();
             pill("notice-update", '\u{f0aa}', ACCENT, format!("Update {version} ready, installs {}", u.when).into())
                 .child(button("restart-now").child("Restart now").on_click(cx.listener(|this, _, _, cx| if !crate::updates::install_now() { this.end(true, cx) })))
-                .child(div().id("hide-update").p(px(4.)).cursor_pointer().text_color(DIM).hover(|d| d.text_color(FG)).tooltip(tip("Hide")).child(icon('\u{f00d}', SM))
+                .child(div().placed("hide-update").p(px(4.)).cursor_pointer().text_color(DIM).hover(|d| d.text_color(FG)).tooltip(tip("Hide")).child(icon('\u{f00d}', SM))
                     .on_click(cx.listener(move |this, _, _, cx| { this.notices.hidden_update = Some(version.clone()); cx.notify() })))
         });
         let config = self.host.setup.notice().and_then(about_settings).filter(|_| !n.config_hidden).map(|text| pill("notice-config", '\u{f06a}', DOWN, text.into())
@@ -138,7 +139,7 @@ impl Overlay {
         if self.active || !self.notices.left_open.on { return None }
         let key = self.settings.borrow().value["overlayKey"].as_str().unwrap_or("").to_owned();
         Some(div().absolute().top(px(24.)).left_0().right_0().flex().justify_center().child(
-            div().min_w(px(480.)).p(px(24.)).flex().justify_center().whitespace_nowrap().rounded(px(4.)).bg(rgb(0x3182ce)).text_color(FG).body(px(16.))
+            div().placed("settings-left-open").min_w(px(480.)).p(px(24.)).flex().justify_center().whitespace_nowrap().rounded(px(4.)).bg(rgb(0x3182ce)).text_color(FG).body(px(16.))
                 .shadow(vec![shadow(0., 1., 3., 0., ca(0, 0.75), false), shadow(0., 1., 2., 0., ca(0, 0.75), false)])
                 .child("Press\u{a0}").child(div().px(px(4.)).rounded(px(4.)).bg(rgb(0x2c5282)).child(key)).child("\u{a0}to continue editing.")
         ))

@@ -51,6 +51,9 @@ pub struct Options {
     pub own: Option<Own>,
 }
 
+/// How `Event::Failed` ends when a page or the browser broke, rather than didn't start.
+pub const BY_ITSELF: &str = "ended by itself";
+
 /// Not `Debug`: a login must not end up in a log.
 pub enum Event {
     /// On screen, still empty.

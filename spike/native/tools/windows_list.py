@@ -11,8 +11,8 @@ from pathlib import Path
 WHO = {"test": "a", "script": "b", "person": "c", "guy": "d"}
 GROUPS = {"a": "needs no Windows test", "b": "can be scripted", "c": "needs a person at the laptop", "d": "needs the real game or Guy's sign-in"}
 RUNS, PARTS = {}, []
-# These start the app without a title or let it write a filter: only a build that has this commit stops itself before a real folder.
-GUARDED, GUARD = {"import", "filter-in-game", "desktop"}, "da4ffb2eb"
+# These start the app without a title or let it write a filter: only a build that has this commit stops itself before a real folder, and the script starts them from there on.
+GUARDED, GUARD = {"import", "filter-in-game", "desktop"}, "95f0f447d"
 
 def R(run, start): RUNS[run] = start
 def slug(t): return re.sub(r"[^a-z0-9]+", "-", t.lower()).strip("-")
