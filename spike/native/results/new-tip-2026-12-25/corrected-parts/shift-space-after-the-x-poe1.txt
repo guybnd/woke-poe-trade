@@ -1,0 +1,75 @@
+screen 2560x1440, stand-in in front: true
+  app: marks say {}
+  app: overlay where {"areas":[],"words":[]}
+  app: dock where {"areas":[],"words":[]}
+  app: filters where C:\GitHub\woke\scratch\native-test\fkeys\1-1798152364356-home\Documents\My Games\Path of Exile
+  app: game: Woke window test 1
+  app: filters where C:\GitHub\woke\scratch\native-test\fkeys\1-1798152364356-home\Documents\My Games\Path of Exile
+  app: window kept up by: dock
+  app: dock over the game: whats-new
+  app: overlay where {"areas":[["row-grip",[852,913,22,40]]],"words":[]}
+  app: data: read in 11.7 ms
+  app: overlay where {"areas":[["row-grip",[1137,1319,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254,81,21,31]],["more",[1276,81,18,32]],["num-14",[1299,85,90,23]],["wor
+  app: dock where {"areas":[["icon whats-new",[1167,1319,43,43]]],"words":[]}
+  app: ready
+  app: overlay where {"areas":[["row-grip",[1137,1319,22,40]]],"words":[]}
+  app: filters where C:\GitHub\woke\scratch\native-test\fkeys\1-1798152364356-home\Documents\My Games\Path of Exile
+  app: tools: none open, the browser window rests
+  app: filters where C:\GitHub\woke\scratch\native-test\fkeys\1-1798152364356-home\Documents\My Games\Path of Exile
+  app: filters where C:\GitHub\woke\scratch\native-test\fkeys\1-1798152364356-home\Documents\My Games\Path of Exile
+  app: window kept up by: the open overlay
+  app: dock over the game: put away
+  app: hotkey Alt + Shift + F
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["tool-20",[9,871,64,64]],["grip",[9,941,64,26]],["row-grip",[1137,1319,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,
+  app: filters where C:\GitHub\woke\scratch\native-test\fkeys\1-1798152364356-home\Documents\My Games\Path of Exile
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["tool-20",[9,871,64,64]],["grip",[9,941,64,26]],["row-grip",[1137,1319,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,
+  app: dock where {"areas":[["icon whats-new",[1167,1319,43,43]],["icon loot-filter",[1218,1319,43,43]]],"words":[]}
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["tool-20",[9,871,64,64]],["grip",[9,941,64,26]],["row-grip",[1137,1319,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["tool-20",[9,871,64,64]],["grip",[9,941,64,26]],["row-grip",[1137,1319,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,
+  app: dock where {"areas":[["icon whats-new",[1167,1319,43,43]],["icon loot-filter",[1218,1319,121,43]]],"words":[]}
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["tool-20",[9,871,64,64]],["grip",[9,941,64,26]],["row-grip",[1137,1319,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["tool-20",[9,871,64,64]],["grip",[9,941,64,26]],["row-grip",[1137,1319,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["tool-20",[9,871,64,64]],["grip",[9,941,64,26]],["row-grip",[1137,1319,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["grip",[9,847,64,26]],["row-grip",[1137,1319,22,40]]],"words":[["Reload",[1273,1327,53,27]]]}
+  app: window kept up by: dock
+  app: dock over the game: whats-new, loot-filter
+  app: overlay where {"areas":[["row-grip",[1137,1319,22,40]]],"words":[["Reload",[1273,1327,53,27]]]}
+  app: tools: none open, the browser window rests
+  app: window kept up by: the open overlay
+  app: dock over the game: put away
+  app: hotkey Alt + Shift + F
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["tool-20",[9,871,64,64]],["grip",[9,941,64,26]],["row-grip",[1137,1319,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["tool-20",[9,871,64,64]],["grip",[9,941,64,26]],["row-grip",[1137,1319,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["grip",[9,847,64,26]],["row-grip",[1137,1319,22,40]]],"words":[["Reload",[1273,1327,53,27]]]}
+  app: window kept up by: dock
+  app: dock over the game: whats-new, loot-filter
+  app: overlay where {"areas":[["row-grip",[1137,1319,22,40]]],"words":[["Reload",[1273,1327,53,27]]]}
+  app: tools: none open, the browser window rests
+  app: overlay where {"areas":[["row-grip",[1137,1319,22,40]],["pin",[1691,916,29,21]],["filter-keys",[1680,955,32,32]],["level-0",[1242,996,65,41]],["level-1",[1310,996,64,41]],["level-2",[1377,996,65,41]],["level-3",[1445,996,64,41]],["level-4",[1512,996,65,41]],["level-5",[1580,996,64,41]],["level-6",[1647,996,65,41]],["reload",[1255,1177,117,30]],["open",[1226,1266,502,37]]],"words":[["Reload",[1273,1327,53,27]],["Loot fil
+  app: dock where {"areas":[["icon whats-new",[1167,1319,43,43]],["icon loot-filter",[1218,1319,121,43]],["card loot-filter",[1218,899,518,412]]],"words":[]}
+  app: overlay where {"areas":[["row-grip",[1137,1319,22,40]]],"words":[["Reload",[1273,1327,53,27]]]}
+  app: dock where {"areas":[["icon whats-new",[1167,1319,43,43]],["icon loot-filter",[1218,1319,121,43]]],"words":[]}
+  app: window kept up by: the open overlay
+  app: dock over the game: put away
+  app: hotkey Alt + Shift + F
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["tool-20",[9,871,64,64]],["grip",[9,941,64,26]],["row-grip",[1137,1319,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["tool-20",[9,871,64,64]],["grip",[9,941,64,26]],["row-grip",[1137,1319,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["grip",[9,847,64,26]],["row-grip",[1137,1319,22,40]]],"words":[["Reload",[1273,1327,53,27]]]}
+  app: window kept up by: dock
+  app: dock over the game: whats-new, loot-filter
+  app: overlay where {"areas":[["row-grip",[1137,1319,22,40]]],"words":[["Reload",[1273,1327,53,27]]]}
+  app: tools: none open, the browser window rests
+  app: overlay where {"areas":[["row-grip",[1137,1319,22,40]],["pin",[1691,916,29,21]],["filter-keys",[1680,955,32,32]],["level-0",[1242,996,65,41]],["level-1",[1310,996,64,41]],["level-2",[1377,996,65,41]],["level-3",[1445,996,64,41]],["level-4",[1512,996,65,41]],["level-5",[1580,996,64,41]],["level-6",[1647,996,65,41]],["reload",[1255,1177,117,30]],["open",[1226,1266,502,37]]],"words":[["Reload",[1273,1327,53,27]],["Loot fil
+  app: dock where {"areas":[["icon whats-new",[1167,1319,43,43]],["icon loot-filter",[1218,1319,121,43]],["card loot-filter",[1218,899,518,412]]],"words":[]}
+  app: overlay where {"areas":[["row-grip",[1137,1319,22,40]]],"words":[["Reload",[1273,1327,53,27]]]}
+  app: dock where {"areas":[["icon whats-new",[1167,1319,43,43]],["icon loot-filter",[1218,1319,121,43]]],"words":[]}
+  app: window kept up by: the open overlay
+  app: dock over the game: put away
+  app: hotkey Alt + Shift + F
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["tool-20",[9,871,64,64]],["grip",[9,941,64,26]],["row-grip",[1137,1319,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["tool-20",[9,871,64,64]],["grip",[9,941,64,26]],["row-grip",[1137,1319,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,
+  app: overlay where {"areas":[["layout",[9,164,64,45]],["all-tools",[9,239,64,64]],["tool-2",[9,333,64,64]],["tool-3",[9,403,64,64]],["tool-23",[9,497,64,64]],["woke-map-mods",[9,567,64,64]],["woke-pob-builds",[9,637,64,64]],["woke-trade",[9,707,64,64]],["woke-run-timer",[9,777,64,64]],["grip",[9,847,64,26]],["row-grip",[1137,1319,22,40]]],"words":[["Reload",[1273,1327,53,27]]]}
+  app: window kept up by: dock
+  app: dock over the game: whats-new, loot-filter
+  app: overlay where {"areas":[["row-grip",[1137,1319,22,40]]],"words":[["Reload",[1273,1327,53,27]]]}
+  app: tools: none open, the browser window rests

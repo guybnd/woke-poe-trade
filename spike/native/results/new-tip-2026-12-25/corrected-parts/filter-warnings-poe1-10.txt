@@ -1,0 +1,97 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 28304 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --test --title "Woke filter 1"
+   0.69    app: marks say {}
+   0.69    app: overlay where {"areas":[],"words":[]}
+   0.69    app: dock where {"areas":[],"words":[]}
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\filter-warnings-poe1-10-user-18\Documents\My Games\Path of Exile
+   0.69    app: game: Woke filter 1
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\filter-warnings-poe1-10-user-18\Documents\My Games\Path of Exile
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.69    app: info [personal] stash reader on.
+   0.69    app: overlay where {"areas":[["row-grip",[960,917,22,40]]],"words":[]}
+   0.70    app: data: read in 12.4 ms
+   0.73    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254,81,21,31]],["more",[1276,81,18,32]],["num-14",[1299,85,90,23]],["word",[1311,82,14,29]],["less",[1327,81,18,32]],["box ",[1346,81,21,31]],["more",[1368,81,18,32]],["cor
+   0.73    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.73    app: ready
+   0.73    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[]}
+   1.15    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\filter-warnings-poe1-10-user-18\Documents\My Games\Path of Exile
+   2.30    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\filter-warnings-poe1-10-user-18\Documents\My Games\Path of Exile
+   2.31    app: window kept up by: the open overlay
+   2.31    app: dock over the game: put away
+   2.31    app: hotkey Alt + Shift + F
+   2.32    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\filter-warnings-poe1-10-user-18\Documents\My Games\Path of Exile
+   2.34  did key 
+   2.34    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1243,1325,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,44]],["Gear",[646,194,68,44]],["Style",[717,194,71,44]],["Price updates",[791,194,140,44]],["Preview",[934,194,95,44]],["Legend",[1032,194,89,44]],["History",[1124,194,93,44]],["find",[578,250,410,32]],["box Find any item, or paste one",[611,252,36
+   2.34    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,44]],["Gear",[646,194,68,44]],["Style",[717,194,71,44]],["Price updates",[791,194,140,44]],["Preview",[934,194,95,44]],["Legend",[1032,194,89,44]],["History",[1124,194,93,44]],["find",[578,250,410,32]],["box Find any item, or paste one",[611,252,36
+   2.34    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon loot-filter",[1299,1325,43,43]]],"words":[]}
+   2.46    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,44]],["Gear",[646,194,68,44]],["Style",[717,194,71,44]],["Price updates",[791,194,140,44]],["Preview",[934,194,95,44]],["Legend",[1032,194,89,44]],["History",[1124,194,93,44]],["find",[578,250,410,32]],["box Find any item, or paste one",[611,252,36
+   2.67    app: tools: none open, the browser window waits
+   2.67    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\filter-warnings-poe1-10-user-18\Documents\My Games\Path of Exile
+   2.94    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,44]],["Gear",[646,194,68,44]],["Style",[717,194,71,44]],["Price updates",[791,194,140,44]],["Preview",[934,194,95,44]],["Legend",[1032,194,89,44]],["History",[1124,194,93,44]],["find",[578,250,410,32]],["box Find any item, or paste one",[611,252,36
+   3.21  did click 
+   3.26    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1218,1325,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,44]],["Gear",[646,194,68,44]],["Style",[717,194,71,44]],["Price updates",[791,194,140,44]],["Preview",[934,194,95,44]],["Legend",[1032,194,89,44]],["History",[1124,194,93,44]],["find",[578,250,410,32]],["box Find any item, or paste one",[611,252,36
+   3.27    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1179,1325,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,44]],["Gear",[646,194,68,44]],["Style",[717,194,71,44]],["Price updates",[791,194,140,44]],["Preview",[934,194,95,44]],["Legend",[1032,194,89,44]],["History",[1124,194,93,44]],["find",[578,250,410,32]],["box Find any item, or paste one",[611,252,36
+   3.27    app: dock where {"areas":[["icon whats-new",[1209,1325,43,43]],["icon loot-filter",[1260,1325,121,43]]],"words":[]}
+   3.54  did click 
+   3.55    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1179,1325,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,44]],["Gear",[646,194,68,44]],["Style",[717,194,71,44]],["Price updates",[791,194,140,44]],["Preview",[934,194,95,44]],["Legend",[1032,194,89,44]],["History",[1124,194,93,44]],["find",[578,250,410,32]],["box Find any item, or paste one",[611,252,36
+   3.55    app: window kept up by: dock
+   3.55    app: dock over the game: whats-new
+   3.55    app: tools: none open, the browser window rests
+   3.58    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   3.61    app: overlay where {"areas":[["row-grip",[1243,1325,22,40]]],"words":[["Reload",[1379,1333,53,27]]]}
+   3.65    app: overlay where {"areas":[["row-grip",[1179,1325,22,40]]],"words":[["Reload",[1315,1333,53,27]]]}
+   7.13    app: window kept up by: the open overlay
+   7.13    app: dock over the game: put away
+   7.13    app: hotkey Shift + Space
+   7.14    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1179,1325,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,44]],["Gear",[646,194,68,44]],["Style",[717,194,71,44]],["Price updates",[791,194,140,44]],["Preview",[934,194,95,44]],["Legend",[1032,194,89,44]],["History",[1124,194,93,44]],["find",[578,250,410,32]],["box Find any item, or paste one",[611,252,36
+   7.15    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1179,1325,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,44]],["Gear",[646,194,68,44]],["Style",[717,194,71,44]],["Price updates",[791,194,140,44]],["Preview",[934,194,95,44]],["Legend",[1032,194,89,44]],["History",[1124,194,93,44]],["find",[578,250,410,32]],["box Find any item, or paste one",[611,252,36
+   7.16  did key 
+   7.27  did click 
+   7.27    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1179,1325,22,40]]],"words":[["Reload",[1315,1333,53,27]]]}
+   7.34    app: window kept up by: dock
+   7.34    app: dock over the game: whats-new, loot-filter
+   7.34    app: overlay where {"areas":[["row-grip",[1179,1325,22,40]]],"words":[["Reload",[1315,1333,53,27]]]}
+   7.34    app: tools: none open, the browser window rests
+   7.38  did key 
+   7.41    app: overlay where {"areas":[["row-grip",[1179,1325,22,40]]],"words":[["Reload",[1366,1333,53,27]]]}
+   7.45    app: overlay where {"areas":[["row-grip",[1153,1325,22,40]]],"words":[["Reload",[1340,1333,53,27]]]}
+   7.45    app: dock where {"areas":[["icon whats-new",[1183,1325,43,43]],["icon regex-library",[1234,1325,43,43]],["icon loot-filter",[1285,1325,121,43]]],"words":[]}
+   9.95  did move 
+  10.01    app: overlay where {"areas":[["row-grip",[1153,1325,22,40]],["pin",[1758,950,29,21]],["filter-keys",[1747,989,32,32]],["level-0",[1309,1030,65,41]],["level-1",[1377,1030,64,41]],["level-2",[1444,1030,65,41]],["level-3",[1512,1030,64,41]],["level-4",[1579,1030,65,41]],["level-5",[1647,1030,64,41]],["level-6",[1714,1030,65,41]],["reload",[1322,1183,117,30]],["open",[1293,1272,502,37]]],"words":[["Reload",[1340,1333,53,27]],["Loot filter",[1510,947,103,27]],["Regular",[1309,992,69,27]]]}
+  10.02    app: dock where {"areas":[["icon whats-new",[1183,1325,43,43]],["icon regex-library",[1234,1325,43,43]],["icon loot-filter",[1285,1325,121,43]],["card loot-filter",[1285,934,518,383]]],"words":[]}
+  10.64  did move 
+  10.84    app: overlay where {"areas":[["row-grip",[1153,1325,22,40]]],"words":[["Reload",[1340,1333,53,27]]]}
+  10.84    app: dock where {"areas":[["icon whats-new",[1183,1325,43,43]],["icon regex-library",[1234,1325,43,43]],["icon loot-filter",[1285,1325,121,43]]],"words":[]}
+  10.95  did move 
+  11.01    app: overlay where {"areas":[["row-grip",[1153,1325,22,40]],["pin",[1758,822,29,21]],["filter-keys",[1747,861,32,32]],["level-0",[1309,902,65,41]],["level-1",[1377,902,64,41]],["level-2",[1444,902,65,41]],["level-3",[1512,902,64,41]],["level-4",[1579,902,65,41]],["level-5",[1647,902,64,41]],["level-6",[1714,902,65,41]],["reload",[1322,1055,117,30]],["see",[1310,1195,116,30]],["got-it",[1438,1195,68,30]],["open",[1293,1272,502,37]]],"words":[["Reload",[1340,1333,53,27]],["Loot filter",[1510,819,103,27]],["Regular",[1309,864
+  11.01    app: dock where {"areas":[["icon whats-new",[1183,1325,43,43]],["icon regex-library",[1234,1325,43,43]],["icon loot-filter",[1285,1325,121,43]],["card loot-filter",[1285,806,518,511]]],"words":[]}
+  11.64  did shot 0 0
+  11.71  did move 
+  11.90    app: overlay where {"areas":[["row-grip",[1153,1325,22,40]]],"words":[["Reload",[1340,1333,53,27]]]}
+  11.90    app: dock where {"areas":[["icon whats-new",[1183,1325,43,43]],["icon regex-library",[1234,1325,43,43]],["icon loot-filter",[1285,1325,121,43]]],"words":[]}
+  11.97    app: window kept up by: the open overlay
+  11.97    app: dock over the game: put away
+  11.97    app: hotkey Alt + Shift + F
+  11.99    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1153,1325,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,44]],["Gear",[646,194,68,44]],["Style",[717,194,71,44]],["Price updates",[791,194,140,44]],["Preview",[934,194,95,44]],["Legend",[1032,194,89,44]],["History",[1124,194,93,44]],["find",[578,250,410,32]],["box Find any item, or paste one",[611,252,36
+  11.99    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1153,1325,22,40]],["loot-filter",[547,140,1467,1159]],["Your rules",[573,194,70,44]],["Gear",[646,194,68,44]],["Style",[717,194,71,44]],["Price updates",[791,194,140,44]],["Preview",[934,194,95,44]],["Legend",[1032,194,89,44]],["History",[1124,194,93,44]],["find",[578,250,410,32]],["box Find any item, or paste one",[611,252,36
+  12.00  did key 
+  12.78  did shot 0 0
+  12.88  did click 
+  12.88    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1153,1325,22,40]]],"words":[["Reload",[1340,1333,53,27]]]}
+  12.99  did key 
+  14.94    app: Loot filter updated. Press Alt + L to use it.
+  14.94    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1153,1325,22,40]]],"words":[["Reload",[1340,1333,53,27]],["Loot filter updated. Press Alt + L to use it.",[1138,1281,288,27]]]}
+  16.06  did move 
+  16.13    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1153,1325,22,40]],["pin",[1758,822,29,21]],["filter-keys",[1747,861,32,32]],["level-0",[1309,902,65,41]],["level-1",[1377,902,64,41]],["level-2",[1444,902,65,41]],["level-3",[1512,902,64,41]],["level-4",[1579,902,65,41]],["level-5",[1647,902,64,41]],["level-6",[1714,902,65,41]],["reload",[1322,1055,117,30]],["see",[1310,1195,1
+  16.13    app: dock where {"areas":[["icon whats-new",[1183,1325,43,43]],["icon regex-library",[1234,1325,43,43]],["icon loot-filter",[1285,1325,121,43]],["card loot-filter",[1285,806,518,511]]],"words":[]}
+  16.24    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1153,1325,22,40]],["pin",[1758,877,29,21]],["filter-keys",[1747,916,32,32]],["level-0",[1309,957,65,41]],["level-1",[1377,957,64,41]],["level-2",[1444,957,65,41]],["level-3",[1512,957,64,41]],["level-4",[1579,957,65,41]],["level-5",[1647,957,64,41]],["level-6",[1714,957,65,41]],["reload",[1322,1110,117,30]],["see",[1310,1195,1
+  16.24    app: dock where {"areas":[["icon whats-new",[1183,1325,43,43]],["icon regex-library",[1234,1325,43,43]],["icon loot-filter",[1285,1325,121,43]],["card loot-filter",[1285,861,518,456]]],"words":[]}
+  16.75  did shot 0 0
+  16.81  did move 
+  17.00    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1153,1325,22,40]]],"words":[["Reload",[1340,1333,53,27]],["Loot filter updated. Press Alt + L to use it.",[1138,1281,288,27]]]}
+  17.00    app: dock where {"areas":[["icon whats-new",[1183,1325,43,43]],["icon regex-library",[1234,1325,43,43]],["icon loot-filter",[1285,1325,121,43]]],"words":[]}
+  17.10  did key 
+  19.94    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-90",[11,578,79,79]],["grip",[11,664,79,33]],["row-grip",[1153,1325,22,40]]],"words":[["Reload",[1340,1333,53,27]]]}
+  25.44  ## left keys=[] clipboard=put back

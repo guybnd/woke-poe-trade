@@ -1,0 +1,14 @@
+CAMPAIGN poe1 after 1.5 s: {"w":1707,"h":0,"shown":true,"words":0,"start":""}
+CAMPAIGN poe1 after 4.5 s: {"w":1707,"h":0,"shown":true,"words":0,"start":""}
+    app: tools: 2 opens the browser window, shown
+    app: tools: drawn 78 ms after it was opened (settings), the page took 7, 2 files until -6
+    app: tools: still empty 2 s after it came up (woke-campaign), the page took 2016, 27 files until 870
+SECOND TIME: menu,settings,price-check,woke-regex-library,woke-map-check,woke-megalo,woke-scrying,woke-watchers-eye,woke-craft,woke-run-timer
+  2nd   app: tools: drawn 54 ms after it was opened (settings), the page took 34, 7 files until 25
+CAMPAIGN poe2 after 1.5 s: {"w":1707,"h":0,"shown":true,"words":0,"start":""}
+CAMPAIGN poe2 after 4.5 s: {"w":1707,"h":0,"shown":true,"words":0,"start":""}
+    app: tools: 2 opens the browser window, shown
+    app: tools: drawn 89 ms after it was opened (settings), the page took 17, 5 files until -4
+    app: tools: still empty 2 s after it came up (woke-campaign), the page took 2000, 29 files until 113
+SECOND TIME: menu,settings,price-check,woke-regex-library,woke-map-check,woke-megalo,woke-craft,woke-run-timer
+  2nd   app: tools: drawn 55 ms after it was opened (settings), the page took 37, 7 files until 27

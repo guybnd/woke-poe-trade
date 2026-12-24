@@ -1,0 +1,85 @@
+   0.02  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.58  ## app 27200 "C:\GitHub\woke\wt\native-app\spike\native\target\release\woke-app.exe" --log --quits --title "Woke toolbar 1"
+   0.69    app: marks say {}
+   0.69    app: overlay where {"areas":[],"words":[]}
+   0.69    app: dock where {"areas":[],"words":[]}
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-play-poe1-2-8\user\Documents\My Games\Path of Exile
+   0.69    app: game: Woke toolbar 1
+   0.69    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-play-poe1-2-8\user\Documents\My Games\Path of Exile
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new, challenges
+   0.69    app: info [personal] stash reader on.
+   0.70    app: overlay where {"areas":[["row-grip",[960,917,22,40]]],"words":[]}
+   0.70    app: data: read in 12.9 ms
+   0.72    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]],["scroll",[904,61,689,838]],["filters",[928,79,641,745]],["name",[928,79,172,36]],["num-12",[1113,85,91,23]],["word",[1125,82,15,29]],["less",[1142,81,18,32]],["box ",[1161,81,21,31]],["more",[1183,81,18,32]],["num-13",[1206,85,91,23]],["word",[1218,82,15,29]],["less",[1235,81,18,32]],["box ",[1254,81,21,31]],["more",[1276,81,18,32]],["num-14",[1299,85,90,23]],["word",[1311,82,14,29]],["less",[1327,81,18,32]],["box ",[1346,81,21,31]],["more",[1368,81,18,32]],["cor
+   0.72    app: dock where {"areas":[["icon whats-new",[1248,1325,43,43]],["icon challenges",[1299,1325,43,43]]],"words":[]}
+   0.72    app: ready
+   0.73    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-play-poe1-2-8\user\Documents\My Games\Path of Exile
+   0.73    app: overlay where {"areas":[["row-grip",[1218,1325,22,40]]],"words":[]}
+   1.22    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-play-poe1-2-8\user\Documents\My Games\Path of Exile
+   1.34    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-play-poe1-2-8\user\Documents\My Games\Path of Exile
+   2.31    app: window kept up by: the open overlay
+   2.31    app: dock over the game: put away
+   2.31    app: hotkey Shift + Space
+   2.31    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-94",[11,780,79,79]],["grip",[11,866,79,33]],["row-grip",[1218,1325,22,40]]],"words":[]}
+   2.32    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-94",[11,780,79,79]],["grip",[11,866,79,33]],["tip All tools · 6 new",[111,275,206,48]],["row-grip",[1192,1325,22,40]]],"words":[]}
+   2.32    app: dock where {"areas":[["icon whats-new",[1222,1325,43,43]],["icon challenges",[1273,1325,43,43]],["icon loot-filter",[1324,1325,43,43]]],"words":[]}
+   2.33  did key 
+   2.38    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-play-poe1-2-8\user\Documents\My Games\Path of Exile
+   2.39    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["tool-94",[11,780,79,79]],["grip",[11,866,79,33]],["tip All tools · 6 new",[111,275,206,48]],["row-grip",[1116,1325,22,40]]],"words":[]}
+   2.39    app: dock where {"areas":[["icon whats-new",[1146,1325,43,43]],["icon challenges",[1197,1325,43,43]],["icon session-analytics",[1248,1325,43,43]],["icon essence-scan",[1299,1325,43,43]],["icon loot-filter",[1350,1325,43,43]],["icon wickerman",[1401,1325,43,43]]],"words":[]}
+   2.75    app: tools: none open, the browser window waits
+   2.75    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-play-poe1-2-8\user\Documents\My Games\Path of Exile
+   2.75    app: tools: the page opened one by itself, the browser window is shown
+   2.77    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-play-poe1-2-8\user\Documents\My Games\Path of Exile
+   2.77    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["tip All tools · 6 new",[111,275,206,48]],["row-grip",[1116,1325,22,40]]],"words":[]}
+   2.78    app: filters where C:\GitHub\woke\wt\native-app\spike\native\out\test\data\toolbar-play-poe1-2-8\user\Documents\My Games\Path of Exile
+   2.78    app: tools: none open, the browser window waits
+   3.15    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["row-grip",[1116,1325,22,40]]],"words":[]}
+   3.21  did move 
+   3.28    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["row-grip",[1116,1325,22,40]],["pin",[1823,1075,29,21]],["filter-keys",[1812,1114,32,32]],["level-0",[1374,1155,65,41]],["level-1",[1442,1155,64,41]],["level-2",[1509,1155,65,41]],["level-3",[1577,1155,64,41]],["level-4",[1644,1155,65,41]],["level-5",[1712,1155,64,41]],["level-6",[1779,1155,65,41]],["open",[1358
+   3.29    app: dock where {"areas":[["icon whats-new",[1146,1325,43,43]],["icon challenges",[1197,1325,43,43]],["icon session-analytics",[1248,1325,43,43]],["icon essence-scan",[1299,1325,43,43]],["icon loot-filter",[1350,1325,43,43]],["icon wickerman",[1401,1325,43,43]],["card loot-filter",[1350,1059,519,258]]],"words":[]}
+   3.85  did click 
+   3.85    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["row-grip",[1116,1325,22,40]],["shelf-icon-1",[1151,1284,27,27]],["shelf-close-1",[1457,1283,30,30]],["pin",[1823,1075,29,21]],["auto",[1676,1115,125,30]],["filter-keys",[1812,1114,32,32]],["level-0",[1374,1155,65,41]],["level-1",[1442,1155,64,41]],["level-2",[1509,1155,65,41]],["level-3",[1577,1155,64,41]],["le
+   3.85    app: dock where {"areas":[["icon whats-new",[1146,1325,43,43]],["icon challenges",[1197,1325,43,43]],["icon session-analytics",[1248,1325,43,43]],["icon essence-scan",[1299,1325,43,43]],["icon loot-filter",[1350,1325,43,43]],["icon wickerman",[1401,1325,43,43]],["button 1",[1151,1284,27,27]],["button 2",[1456,1283,31,30]],["card loot-filter",[1350,1059,519,258]]],"words":[]}
+   4.02    app: Loot filter: Strict. Reload it in the game's options to use it.
+   4.03    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["row-grip",[1116,1325,22,40]],["shelf-icon-1",[1151,1284,27,27]],["shelf-close-1",[1457,1283,30,30]],["pin",[1823,1075,29,21]],["auto",[1676,1115,125,30]],["filter-keys",[1812,1114,32,32]],["level-0",[1374,1155,65,41]],["level-1",[1442,1155,64,41]],["level-2",[1509,1155,65,41]],["level-3",[1577,1155,64,41]],["le
+   4.03    app: dock where {"areas":[["icon whats-new",[1146,1325,43,43]],["icon challenges",[1197,1325,43,43]],["icon session-analytics",[1248,1325,43,43]],["icon essence-scan",[1299,1325,43,43]],["icon loot-filter",[1350,1325,43,43]],["icon wickerman",[1401,1325,43,43]],["button 1",[1151,1284,27,27]],["button 2",[1456,1283,31,30]],["card loot-filter",[1350,1059,519,258]],["button 91",[1038,1247,484,68]]],"words":[]}
+   4.17  did shot 0 0
+   4.23  did move 
+   4.23  did wheel 
+   4.23    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["row-grip",[1116,1325,22,40]],["shelf-icon-1",[1151,1284,27,27]],["shelf-close-1",[1457,1283,30,30]],["pin",[1823,1075,29,21]],["auto",[1676,1115,125,30]],["filter-keys",[1812,1114,32,32]],["level-0",[1374,1155,65,41]],["level-1",[1442,1155,64,41]],["level-2",[1509,1155,65,41]],["level-3",[1577,1155,64,41]],["le
+   4.43    app: window kept up by: dock
+   4.43    app: dock over the game: whats-new, challenges, session-analytics, essence-scan, wickerman, a note
+   4.43    app: tools: none open, the browser window rests
+   4.55    app: overlay where {"areas":[["row-grip",[1116,1325,22,40]],["button undo",[1381,1267,50,27]]],"words":[["Loot filter: Strict. Reload it in the game's options to use it.",[1051,1254,319,54]]]}
+   4.58    app: overlay where {"areas":[["row-grip",[1141,1325,22,40]],["button undo",[1381,1267,50,27]]],"words":[["Loot filter: Strict. Reload it in the game's options to use it.",[1051,1254,319,54]]]}
+   4.59    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon challenges",[1222,1325,43,43]],["icon session-analytics",[1273,1325,43,43]],["icon essence-scan",[1324,1325,43,43]],["icon wickerman",[1375,1325,43,43]],["button 91",[1381,1267,50,27]]],"words":[]}
+   4.78    app: Loot filter: Very strict. Reload it in the game's options to use it.
+   4.78    app: overlay where {"areas":[["row-grip",[1141,1325,22,40]],["button undo",[1381,1267,50,27]]],"words":[["Loot filter: Very strict. Reload it in the game's options to use it.",[1051,1254,319,54]]]}
+   4.78    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon challenges",[1222,1325,43,43]],["icon session-analytics",[1273,1325,43,43]],["icon essence-scan",[1324,1325,43,43]],["icon wickerman",[1375,1325,43,43]],["button 92",[1381,1267,50,27]]],"words":[]}
+   9.33  ## picture taken
+   9.78    app: overlay where {"areas":[["row-grip",[1141,1325,22,40]]],"words":[]}
+   9.78    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon challenges",[1222,1325,43,43]],["icon session-analytics",[1273,1325,43,43]],["icon essence-scan",[1324,1325,43,43]],["icon wickerman",[1375,1325,43,43]]],"words":[]}
+  10.84  did shot 0 0
+  10.90  did move 
+  10.90  did up 
+  10.90  did up 
+  10.90  did up 
+  10.91    app: window kept up by: the open overlay
+  10.91    app: dock over the game: put away
+  10.91    app: hotkey Shift + Space
+  10.91    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["row-grip",[1141,1325,22,40]]],"words":[]}
+  10.91    app: overlay where {"areas":[["layout",[11,167,79,56]],["all-tools",[11,260,79,79]],["tool-2",[11,376,79,79]],["tool-3",[11,462,79,79]],["tool-19",[11,578,79,79]],["tool-90",[11,664,79,79]],["grip",[11,750,79,33]],["row-grip",[1116,1325,22,40]]],"words":[]}
+  10.91    app: dock where {"areas":[["icon whats-new",[1146,1325,43,43]],["icon challenges",[1197,1325,43,43]],["icon session-analytics",[1248,1325,43,43]],["icon essence-scan",[1299,1325,43,43]],["icon loot-filter",[1350,1325,43,43]],["icon wickerman",[1401,1325,43,43]]],"words":[]}
+  10.94  did key 
+  11.25    app: window kept up by: dock
+  11.25    app: dock over the game: whats-new, challenges, session-analytics, essence-scan, wickerman
+  11.25    app: overlay where {"areas":[["row-grip",[1116,1325,22,40]]],"words":[]}
+  11.26    app: tools: none open, the browser window rests
+  11.26    app: overlay where {"areas":[["row-grip",[1141,1325,22,40]]],"words":[]}
+  11.26    app: dock where {"areas":[["icon whats-new",[1171,1325,43,43]],["icon challenges",[1222,1325,43,43]],["icon session-analytics",[1273,1325,43,43]],["icon essence-scan",[1324,1325,43,43]],["icon wickerman",[1375,1325,43,43]]],"words":[]}
+  11.29  did key 
+  11.35  did move 
+  11.67  ## left keys=[] clipboard=untouched
