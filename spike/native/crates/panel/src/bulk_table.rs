@@ -81,6 +81,8 @@ pub struct BulkTable {
     searched: bool,
     error: Option<String>,
     retry_at: Option<Instant>,
+    /// When the first search went out.
+    began: Instant,
     shown: Shown,
     /// Amounts typed for a seller, by offer, until the next search.
     typed: HashMap<String, f64>,
@@ -99,7 +101,7 @@ impl BulkTable {
     pub fn new(about: About, ask: Ask, by_account: bool, cx: &mut Context<Self>) -> Self {
         let mut table = BulkTable {
             side: Side::all(about.poe2())[0], about, ask, by_account, asked: vec![], sides: HashMap::new(), picked: false, searched: false, error: None,
-            retry_at: None, shown: Shown::default(), typed: HashMap::new(), boxes: HashMap::new(), note: None, run: 0, builtin: false,
+            retry_at: None, began: Instant::now(), shown: Shown::default(), typed: HashMap::new(), boxes: HashMap::new(), note: None, run: 0, builtin: false,
         };
         table.search(cx);
         table
@@ -127,6 +129,13 @@ impl BulkTable {
         let run = self.run;
         self.asked = Side::first_search(self.about.name(), self.about.poe2());
         (self.searched, self.error, self.retry_at, self.picked) = (false, None, None, false);
+        self.began = Instant::now();
+        // The slow answer's clock.
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let more = this.update(cx, |this, cx| { let more = this.run == run && !this.searched && this.error.is_none(); if more { cx.notify() } more });
+            if !more.unwrap_or(false) { break }
+        }).detach();
         self.sides.clear();
         self.typed.clear();
         self.boxes.clear();
@@ -450,6 +459,7 @@ impl Render for BulkTable {
             // Only what the game's own Currency Exchange trades: maps aren't.
             .when(self.about.item.info.exchangeable == Some(true), |d| d.child(div().mb(px(8.)).num(px(12.)).text_color(DIM).child("This item is available on the Currency Exchange Market")))
             .child(self.toolbar(cx))
+            .children((!self.searched).then(|| crate::listings::slow_strip(self.began)).flatten())
             .children(thin.map(|t| div().px(px(8.)).mb(px(4.)).num(MD).text_color(DIM).child(t)))
             .child(self.head()).children(rows)
     }

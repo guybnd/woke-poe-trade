@@ -387,7 +387,7 @@ fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bo
     click(27, tools);
     for c in "REGEX".bytes() { combo(&[k(c as u16)]); wait(40) }
     wait(300);
-    click(348, 200);
+    click(743, 204);
     let asked = Instant::now();
     let mut shown = None;
     // Its window lies over All tools, or takes its place: the picture settles on something new.
@@ -468,6 +468,31 @@ fn play(shots: &str, item: &str, (sw, sh): (i32, i32), h: isize, app: u32) -> bo
     wait(600);
     let saw = got();
     say("Escape shuts it, and the game got no stray key", front() && saw.is_empty(), saw);
+
+    // The loot filter: opened by name, then its stricter and looser keys, which only say a word at the foot of the screen.
+    let before = grab(0, 0, sw, sh);
+    combo(&[VK_SHIFT, VK_SPACE]);
+    wait(500);
+    click(27, (sh as f64 * 0.105) as i32 + 94);
+    for c in "LOOT FILTER".bytes() { combo(&[k(c as u16)]); wait(20) }
+    wait(300);
+    combo(&[VK_RETURN]);
+    wait(6000);
+    shot("filter");
+    say("Enter in All tools opens the loot filter", apart(&before, &grab(0, 0, sw, sh)) > before.len() as u64 / 4, String::new());
+    combo(&[VK_ESCAPE]);
+    wait(800);
+    got();
+    let foot = || grab(sw / 2 - 100, sh - 130, 200, 40);
+    for (what, key) in [("stricter", 0xDD), ("looser", 0xDB)] {
+        wait(5000);
+        let bare = foot();
+        combo(&[VK_MENU, k(key)]);
+        wait(2500);
+        shot(what);
+        let saw = got();
+        say(&format!("Alt + bracket makes the filter {what}, and the game keeps the keyboard"), front() && saw.is_empty() && apart(&bare, &foot()) > 0, saw);
+    }
     fine
 }
 
@@ -536,6 +561,27 @@ fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isiz
         if n % 50 == 0 { holds(&format!("dock opened and shut {n} times"), app, from) }
     }
     if !front() { combo(&[VK_ESCAPE]); wait(500) }
+    // The loot filter's window: the first opening reads and builds the filter.
+    let mut seen = 0;
+    for n in 1..=50 {
+        let before = grab(0, 0, sw, sh);
+        combo(&[VK_SHIFT, VK_SPACE]);
+        wait(400);
+        click(27, (sh as f64 * 0.105) as i32 + 94);
+        for c in "LOOT FILTER".bytes() { combo(&[VIRTUAL_KEY(c as u16)]); wait(20) }
+        wait(200);
+        combo(&[VK_RETURN]);
+        wait(if n == 1 { 5000 } else { 700 });
+        if apart(&before, &grab(0, 0, sw, sh)) > before.len() as u64 / 4 { seen += 1 }
+        if n == 1 { save(&format!("{shots}/long-filter.png"), 0, 0, sw, sh) }
+        if [1, 25, 50].contains(&n) { holds(&format!("loot filter open, time {n}"), app, from) }
+        combo(&[VK_ESCAPE]);
+        wait(500);
+        if [1, 25, 50].contains(&n) { holds(&format!("loot filter shut, time {n}"), app, from) }
+    }
+    fine &= seen == 50;
+    println!("{} the loot filter came up {seen} of 50 times", if seen == 50 { "PASS" } else { "FAIL" });
+    if !front() { combo(&[VK_ESCAPE]); wait(500) }
     let (alone, mut left, mut up) = (tree(app).len(), 0, 0);
     for n in 1..=20 {
         combo(&[VK_SHIFT, VK_SPACE]);
@@ -543,7 +589,7 @@ fn long(files: &[std::path::PathBuf], shots: &str, (sw, sh): (i32, i32), h: isiz
         click(27, (sh as f64 * 0.105) as i32 + 94);
         for c in "REGEX".bytes() { combo(&[VIRTUAL_KEY(c as u16)]); wait(30) }
         wait(250);
-        click(348, 200);
+        click(743, 204);
         wait(2500);
         if tree(app).len() > alone { up += 1 }
         if [1, 10, 20].contains(&n) { holds(&format!("browser window open, time {n}"), app, from) }

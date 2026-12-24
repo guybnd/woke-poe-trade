@@ -3,7 +3,7 @@
 
 use super::listing::{Grouped, Listing, SearchResult, fold_seller_listings, seller_runs};
 use super::ratelimit::wait_named;
-use crate::client::{Client, Inner, Policy, Search};
+use crate::client::{Client, Inner, Policy, Search, Wait};
 use crate::job::{CANCELLED, Cancel, Job, lock};
 use crate::table::currency::{CHAOS_HUNT_LIMIT, chaos_may_hide};
 use serde_json::{Value, json};
@@ -161,7 +161,7 @@ impl Pager<'_> {
             s.page_loading = true;
             Ok::<_, String>((source, ids))
         })??;
-        let page = self.client.fetch(&source.id, &ids, false, self.run, || {});
+        let page = self.client.page(&source.id, &ids, false, Wait::Next, self.run, || {});
         self.update(|s| {
             s.page_loading = false;
             match page {
@@ -203,9 +203,9 @@ impl Pager<'_> {
                 None => Ok(()),
                 Some(ids) => self
                     .client
-                    .fetch(&found.id, ids, false, self.run, || {
+                    .page(&found.id, ids, false, Wait::First, self.run, || {
                         if let Some(ids) = pages.get(1) {
-                            second = Some(scope.spawn(|| self.client.fetch(&found.id, ids, false, self.run, || {})));
+                            second = Some(scope.spawn(|| self.client.page(&found.id, ids, false, Wait::Next, self.run, || {})));
                         }
                     })
                     .and_then(|rows| self.update(|s| s.view.listings.extend(rows))),

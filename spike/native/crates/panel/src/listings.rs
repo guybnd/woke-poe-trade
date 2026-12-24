@@ -20,7 +20,7 @@ use woke_net::table::local::{self, Change, Check, Results};
 use woke_net::table::rows::{self, AgeBand, AgeTone, Row};
 use woke_net::table::tip::{RuneSlot, SocketDot, own_socket_dots, rune_slots, socket_dots, socket_summary};
 use woke_net::trade::listing::{AccountStatus, Grouped};
-use woke_net::trade::ratelimit::wait_named;
+use woke_net::trade::ratelimit::{wait_clock, wait_named};
 use woke_net::trade::search::{ListingQuery, ListingSearch, MORE_PAGES, View};
 use woke_price::filters::pseudo::totals::rule_parts;
 use woke_price::maps::settings::Rating;
@@ -125,6 +125,7 @@ pub(crate) struct Listings {
     note: Option<SharedString>,
     loading_more: bool,
     wait: Option<(Instant, Duration)>,
+    began: Instant,
     table: Table,
     lit: Option<String>,
     /// The row under the mouse.
@@ -179,6 +180,17 @@ fn coin(currency: &str) -> Option<(&'static str, &'static str)> {
 fn mix(a: Rgba, b: Rgba, k: f32) -> Rgba {
     let m = |x: f32, y: f32| x * k + y * (1. - k);
     Rgba { r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b), a: 1. }
+}
+
+/// An answer usually takes about a second: this many without one is worth a word.
+const SLOW_AFTER: u64 = 4;
+/// The trade site hasn't answered since `began`.
+pub(crate) fn slow_strip(began: Instant) -> Option<impl IntoElement> {
+    let secs = began.elapsed().as_secs();
+    (secs >= SLOW_AFTER).then(|| div().id("slow-answer").mb(px(8.)).px(px(8.)).py(px(4.)).flex().items_center().gap(px(6.)).bg(WELL).border_1().border_color(CHIP_LINE).num(SM)
+        .tooltip(tip("The search went out and the trade site hasn't answered yet. It usually takes about a second."))
+        .child(Panel::icon("\u{f252}", 10.).text_color(WARN)).child(div().label(SM).text_color(WARN).child("Trade site slow to answer"))
+        .child(div().font_weight(FontWeight::SEMIBOLD).child(wait_clock(secs as f64))))
 }
 
 impl Panel {
@@ -247,9 +259,10 @@ impl Panel {
         };
         search.search(query.clone());
         self.listings = Some(Listings {
-            search, query, columns, asked: body, searched: rows, now: Results::Current, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, wait: None, table: Table::default(), lit: None, over: None,
+            search, query, columns, asked: body, searched: rows, now: Results::Current, bulk, keep, coins: Coins::All, past: None, note: None, loading_more: false, wait: None, began: Instant::now(), table: Table::default(), lit: None, over: None,
         });
         self.recount(cx);
+        self.count_up(cx);
         if bulk || keep { self.load_enough(cx) }
     }
 
@@ -391,6 +404,22 @@ impl Panel {
         self.tell_mark(found.range.as_ref().map(|r| r.fair).filter(|_| settled), cx);
         self.tell_worth(settled.then_some(found));
         cx.notify();
+    }
+
+    /// The search went out and nothing came back yet.
+    fn unanswered(&self) -> bool { self.listings.as_ref().is_some_and(|l| l.table.view.fetching && l.table.listings.is_empty() && l.wait.is_none()) }
+    /// A tick a second while it's unanswered, for the slow answer's clock.
+    fn count_up(&self, cx: &mut Context<Self>) {
+        let Some(began) = self.listings.as_ref().map(|l| l.began) else { return };
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let more = this.update(cx, |this, cx| {
+                let more = this.unanswered() && this.listings.as_ref().is_some_and(|l| l.began == began);
+                if more { cx.notify() }
+                more
+            });
+            if !more.unwrap_or(false) { break }
+        }).detach();
     }
 
     /// The trade site's wait: a tick a second, then one search by itself.
@@ -843,7 +872,7 @@ impl Panel {
         });
         let more = settled && !t.lines.is_empty() && (v.more_pages || v.source_capped);
         Some(div().mt(px(8.)).when(matches!(l.now, Results::Stale), |d| d.opacity(0.45))
-            .when(!old, |d| d.child(self.bar(l, cx))).children(wait)
+            .when(!old, |d| d.child(self.bar(l, cx))).children(wait).children(self.unanswered().then(|| slow_strip(l.began)).flatten())
             .child(self.head(t)).when(t.fit > 0, |d| d.child(self.own(t)))
             .map(|d| if loading {
                 d.children((0..WAITING_ROWS).map(|i| div().h(px(24.)).px(px(8.)).flex().items_center().border_b_1().border_color(LINE_SOFT)

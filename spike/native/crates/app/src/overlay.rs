@@ -183,6 +183,8 @@ pub struct Overlay {
     pub(crate) settings: Shared,
     /// The settings hold a test's own keys: never saved.
     trial: bool,
+    /// When the last note came up.
+    noted: Instant,
     dock: Entity<Dock>,
     _dock: [Subscription; 2],
     rect: Rect,
@@ -245,6 +247,7 @@ impl Overlay {
                 keys::HIDE_ALL => self.close(cx),
                 keys::PRICE_PIN => self.pin_pressed(window, cx),
                 t if t.strip_prefix("woke-loot-filter:").is_some_and(|id| id.parse::<i64>().is_ok()) => self.open_loot_at(None, window, cx),
+                t if t.starts_with("woke-loot-filter:") => self.filter_key(t.rsplit(':').next().unwrap_or_default(), window, cx),
                 t => match t.rsplit_once(':').and_then(|(kind, id)| Some((kind, id.parse().ok()?))).filter(|(kind, _)| READY.contains(kind)) {
                     Some((_, id)) => self.toggle_tool(id, cx),
                     None => self.other(&target, window, cx),
@@ -447,14 +450,42 @@ impl Overlay {
         platform::send(Cmd::OpenOverlay);
         cx.notify();
     }
-    fn note(&mut self, text: &'static str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.open.is_some() { return }
-        self.show(Shown::Note(text.into()), vec![], Instant::now(), Duration::ZERO, window);
+    fn note(&mut self, text: impl Into<gpui::SharedString>, window: &mut Window, cx: &mut Context<Self>) {
+        // A newer note takes the place of the last.
+        if self.open.as_ref().is_some_and(|o| !matches!(o.shown, Shown::Note(_))) { return }
+        let (text, at) = (text.into(), Instant::now());
+        self.noted = at;
+        self.show(Shown::Note(text), vec![], Instant::now(), Duration::ZERO, window);
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_secs(4)).await;
-            let _ = this.update(cx, |this, cx| if matches!(&this.open, Some(Open { shown: Shown::Note(_), .. })) { this.close(cx) });
+            let _ = this.update(cx, |this, cx| if this.noted == at && matches!(&this.open, Some(Open { shown: Shown::Note(_), .. })) { this.close(cx) });
         }).detach();
         cx.notify();
+    }
+    /// The filter's keys that open nothing: stricter, looser, and load it again.
+    fn filter_key(&mut self, what: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let by = match what {
+            "stricter" => 1,
+            "looser" => -1,
+            _ if loot::IN_GAME => return,
+            _ => return self.note("The native app's loot filters aren't in the game's folder yet.", window, cx),
+        };
+        let filter = self.filter(cx);
+        cx.spawn_in(window, async move |this, cx| {
+            let tick = Duration::from_millis(50);
+            // The first press reads the filter; one being saved goes first.
+            for _ in 0..200 {
+                if filter.update(cx, |f, _| f.ready() && !f.saving) { break }
+                cx.background_executor().timer(tick).await;
+            }
+            let Some((words, back)) = filter.update(cx, |f, cx| (f.ready() && !f.saving).then(|| f.step(by, cx))) else { return };
+            let _ = this.update(cx, |this, _| this.say(words.clone()));
+            let _ = this.update_in(cx, |this, w, cx| this.note(words, w, cx));
+            let Some(back) = back else { return };
+            while filter.update(cx, |f, _| f.saving) { cx.background_executor().timer(tick).await }
+            let failed = filter.update(cx, |f, cx| f.error.is_some().then(|| f.step_back(back, cx)));
+            if let Some(words) = failed { let _ = this.update_in(cx, |this, w, cx| { this.note(words, w, cx) }); }
+        }).detach();
     }
     /// Lights the loot filter's icon on the dock, or puts it out.
     fn loot_open(&self, open: bool) {
@@ -1080,7 +1111,7 @@ pub fn run(args: &[String]) {
             let _tools = cx.subscribe(&tools, |this: &mut Overlay, _, e: &ToolsEvent, cx| this.tool_said(e, cx));
             Overlay {
                 tools, _tools, web, _web, signing_in: None,
-                text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), dock, _dock,
+                text: String::new(), place: place::saved_place(), drag: None, drawn: Rc::default(), leagues: None, leagues_read: false, asking: false, reading: None, hints: place::load("tour.json").unwrap_or_default(), settings, trial: !set.is_empty(), noted: Instant::now(), dock, _dock,
                 span: Span::Day, whisper: None, keys: cx.focus_handle(), pinned: false, hovered: false, active: false, last: None, folds: Arc::new(Folds::open(&paths::kept())), item: None, win: None, books: None, market: None, offline, league: "Standard".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1200 }, scale: 1., used: false, open: None, game: Game::Poe1, loot: None, clusters: None, filter: None, rule: None, judged: None, pricing: None, count: 0, log,
             }
         }));

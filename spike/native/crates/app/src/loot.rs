@@ -63,7 +63,7 @@ pub fn filter(game: Game, data: Option<Arc<GameData>>, cx: &mut App) -> Entity<F
 }
 /// Our filters lie in the app's own folder, where the game never looks: it has
 /// nothing to load, so its buttons stay hidden. True once they're in PoE's.
-const IN_GAME: bool = false;
+pub const IN_GAME: bool = false;
 fn reload_line(file: &str) -> String { format!("/itemfilter {}", file.strip_suffix(".filter").unwrap_or(file)) }
 /// Types it in the game's chat, once a click.
 fn reload(file: &str, _: &mut App) { crate::platform::send(crate::platform::Cmd::Chat { text: reload_line(file), idle: true }) }
