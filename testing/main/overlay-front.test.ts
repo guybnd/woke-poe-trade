@@ -416,6 +416,19 @@ describe.each(['Path of Exile', 'Path of Exile 2'])('the overlay over %s', (titl
     expect(window.visible).toBe(false)
   })
 
+  it.each([true, false])('and neither when Electron hears about the lost front only after that (Windows refuses the game: %s)', async (refused) => {
+    const { game, window, settle, hotkeysOn, mouseLeaves } = await openCheck(false)
+    desk.refuses = refused
+    desk.front = 'other'
+    await mouseLeaves()
+    window.setActive(false)
+    await settle()
+    expect(desk.front).toBe('other')
+    expect(hotkeysOn()).toBe(false)
+    expect(game.isActive).toBe(false)
+    expect(window.visible).toBe(false)
+  })
+
   it('a dock card that was refused the front never pulls the game over another program', async () => {
     const { overlay } = await start(title)
     desk.refuses = true
