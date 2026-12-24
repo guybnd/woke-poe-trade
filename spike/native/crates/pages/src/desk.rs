@@ -27,7 +27,6 @@ pub use win::{Windows, family};
 #[cfg(windows)]
 mod win {
     use super::*;
-    use std::os::windows::ffi::OsStrExt;
     use windows::Win32::Foundation::{CloseHandle, FILETIME, GlobalFree, HANDLE};
     use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
     use windows::Win32::System::Diagnostics::ToolHelp::*;
@@ -40,7 +39,7 @@ mod win {
 
     pub struct Windows;
     fn start(what: &std::ffi::OsStr) -> Result<(), String> {
-        let wide: Vec<u16> = what.encode_wide().chain([0]).collect();
+        let wide = woke_base::text::wide(what);
         let r = unsafe { ShellExecuteW(None, w!("open"), PCWSTR(wide.as_ptr()), None, None, SW_SHOWNORMAL) };
         if r.0 as usize > 32 { Ok(()) } else { Err("Windows couldn't open it".into()) }
     }
@@ -88,7 +87,7 @@ mod win {
         fn open_link(&self, url: &str) -> Result<(), String> { if is_web(url) { start(url.as_ref()) } else { Err("Not a web address".into()) } }
         fn open_folder(&self, folder: &Path) -> Result<(), String> { if folder.is_dir() { start(folder.as_os_str()) } else { Err("No such folder".into()) } }
         fn copy(&self, text: &str) -> Result<(), String> {
-            let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
+            let wide = woke_base::text::wide(text);
             unsafe {
                 // Another program can hold it for a moment.
                 let mut tries = 0;

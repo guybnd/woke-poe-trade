@@ -30,7 +30,7 @@ pub fn text(key: HKEY, sub: &str, name: &str) -> Option<String> {
 }
 fn set(sub: &str, name: &str, value: &str) -> Result<()> {
     let sub = &woke_home::key(sub);
-    let v: Vec<u16> = value.encode_utf16().chain([0]).collect();
+    let v: Vec<u16> = wide(value);
     unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(sub), &HSTRING::from(name), REG_SZ.0, Some(v.as_ptr().cast()), (v.len() * 2) as u32).ok() }
 }
 fn set_number(sub: &str, name: &str, value: u32) -> Result<()> { let sub = &woke_home::key(sub); unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, &HSTRING::from(sub), &HSTRING::from(name), REG_DWORD.0, Some((&raw const value).cast()), 4).ok() } }

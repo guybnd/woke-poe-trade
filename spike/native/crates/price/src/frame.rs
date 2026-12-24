@@ -61,8 +61,7 @@ pub fn resized(saved: Position, start: Start, dw: Option<f64>, dh: Option<f64>, 
     if let Some(d) = dh { next.h = Some(size(start.height, d, MIN_HEIGHT, screen.h - start.top)) }
     next
 }
-/// As JavaScript rounds: halves go up.
-pub(crate) fn round(v: f64) -> f64 { (v + 0.5).floor() }
+pub(crate) use woke_base::num::half_up as round;
 
 /// How far a drag can take a window: a big one may hang off the screen, with
 /// enough of it left to catch.

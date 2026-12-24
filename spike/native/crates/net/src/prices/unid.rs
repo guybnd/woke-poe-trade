@@ -3,7 +3,7 @@
 //! spaced (it spends the same rate limit as price checks), and kept a while.
 
 use super::card::num;
-use super::trust::median;
+use crate::table::insight::median;
 use super::units::{PriceUnit, Rates, worth_a_divine};
 use super::variable::{POE1, is_variable};
 use crate::client::{Client, Search, trade_link};

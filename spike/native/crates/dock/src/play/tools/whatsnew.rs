@@ -42,9 +42,7 @@ pub fn groups(lines: &[&'static News]) -> Vec<Lines> {
 }
 /// "New: a Planner tab…" reads "A Planner tab…" under the tool's name.
 fn sentence(note: &str) -> String {
-    let s = note.strip_prefix("New: ").unwrap_or(note);
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+    woke_base::text::capital(note.strip_prefix("New: ").unwrap_or(note))
 }
 fn has(v: &Value, id: &str) -> bool { v.as_array().is_some_and(|a| a.iter().any(|x| x == id)) }
 fn add(v: &mut Value, id: &str) {

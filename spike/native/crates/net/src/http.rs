@@ -136,6 +136,7 @@ mod win {
     use std::ffi::c_void;
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Networking::WinHttp::*;
+    use woke_base::text::wide;
 
     // Nothing the app reads comes near this.
     const MAX_BODY: usize = 128 * 1024 * 1024;
@@ -154,9 +155,6 @@ mod win {
     }
     fn check(ok: i32) -> Result<(), String> {
         if ok == 0 { Err(FAILED.into()) } else { Ok(()) }
-    }
-    fn wide(s: &str) -> Vec<u16> {
-        s.encode_utf16().chain([0]).collect()
     }
 
     pub struct WinHttp {

@@ -6,6 +6,7 @@ use crate::js;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::LazyLock;
+use woke_base::text::capital;
 use woke_core::GameData;
 use woke_core::data::{Decimals, StatOrGroup};
 use woke_core::parser::ParsedItem;
@@ -266,8 +267,7 @@ pub fn column_label(stat_ref: &str) -> String {
         .split(|c: char| !c.is_ascii_alphabetic())
         .find(|w| !w.is_empty() && !LABEL_FILLER.contains(&w.to_ascii_lowercase().as_str()))
         .unwrap_or(stat_ref);
-    let mut chars = word.chars().take(LABEL_MAX);
-    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
+    capital(&word.chars().take(LABEL_MAX).collect::<String>())
 }
 
 /// An id without its search hint: "{empty}fractured.stat_1".

@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
+use woke_base::text::base36;
 use woke_net::js;
 use woke_net::prices::history::Point;
 use woke_net::table::insight::{Insight, SignalKind};
@@ -40,14 +41,6 @@ pub(crate) fn hash(text: &str) -> String {
         b = b.wrapping_mul(31).wrapping_add(u32::from(c));
     }
     base36(a) + &base36(b)
-}
-fn base36(mut n: u32) -> String {
-    let mut out = vec![];
-    loop {
-        out.push(char::from_digit(n % 36, 36).expect("a digit"));
-        n /= 36;
-        if n == 0 { return out.into_iter().rev().collect() }
-    }
 }
 
 fn entries(file: Value) -> Vec<Value> {

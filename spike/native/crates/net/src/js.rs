@@ -1,6 +1,7 @@
 //! JavaScript's number and text rules, where today's app shows their result.
 
 pub use woke_base::time::{civil_from_days, days_from_civil};
+pub use woke_base::text::base64;
 pub use woke_core::js::{number, parse_float, parse_int, round, sign, trim, truthy};
 
 /// Digits after the point when `x` sits exactly halfway between two results.
@@ -137,22 +138,6 @@ pub fn encode_uri_component(s: &str) -> String {
             out.push(b as char);
         } else {
             out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
-}
-
-pub fn base64(bytes: &[u8]) -> String {
-    const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for chunk in bytes.chunks(3) {
-        let n = chunk.iter().fold(0u32, |n, b| n << 8 | *b as u32) << (8 * (3 - chunk.len()));
-        for i in 0..4 {
-            if i <= chunk.len() {
-                out.push(ABC[(n >> (18 - 6 * i) & 63) as usize] as char);
-            } else {
-                out.push('=');
-            }
         }
     }
     out

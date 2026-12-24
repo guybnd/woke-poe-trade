@@ -11,6 +11,7 @@ use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
+use woke_base::num::half_up;
 
 /// The page's names for what is read here.
 pub const KEYS: [&str; 9] = ["woke.uiSize", "woke.uiScale", "woke.textScale", "woke.panelOpacity", "woke.panelSolidOnHover", "woke.density", "woke.appColors", ART[0], ART[1]];
@@ -45,9 +46,7 @@ fn number(v: Option<&str>) -> Option<f64> {
     if v.is_empty() { return Some(0.) }
     v.parse::<f64>().ok().filter(|n| n.is_finite() && !v.to_ascii_lowercase().contains("inf"))
 }
-/// Math.round, unlike Rust's, takes a half up.
-fn round(n: f64) -> f64 { (n + 0.5).floor() }
-fn between(n: Option<f64>, least: f64, most: f64, step: f64, usual: f32) -> f32 { n.map_or(usual, |n| (round(n / step) * step).clamp(least, most) as f32) }
+fn between(n: Option<f64>, least: f64, most: f64, step: f64, usual: f32) -> f32 { n.map_or(usual, |n| (half_up(n / step) * step).clamp(least, most) as f32) }
 
 fn hex(v: &Value) -> Option<Rgba> {
     let h = v.as_str()?.strip_prefix('#').filter(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()))?;
@@ -89,7 +88,7 @@ impl Look {
     pub fn ui_zoom(&self) -> f32 { self.ui_size / 100. }
     /// The icons over the game, the loot filter and its item card. Not the dock: today's toolbar has sizes of its own (tab-bar/TabBar.vue RAIL_ZOOM) and no data-w-panel. `height`: the game window's, in its own pixels.
     pub fn panel_zoom(&self, height: f32) -> f32 {
-        let auto = || (round(f64::from(height) / 1080. * 100. / 5.) * 5.).clamp(70., 160.) as f32;
+        let auto = || (half_up(f64::from(height) / 1080. * 100. / 5.) * 5.).clamp(70., 160.) as f32;
         self.panel_size.unwrap_or_else(auto) * self.ui_size / 10_000.
     }
     /// A table row's and a control's height, before the text size.
@@ -220,11 +219,11 @@ pub fn darkness(css: &str) -> f32 {
     let parts: Vec<&str> = inner.split([' ', ',', '/']).filter(|p| !p.is_empty()).collect();
     let Some(a) = parts.get(3) else { return 1. };
     let a = match a.strip_suffix('%') { Some(p) => p.parse::<f64>().map(|p| p / 100.), None => a.parse() };
-    a.map_or(1., |a| (round(a.clamp(0., 1.) * 100.) / 100.) as f32)
+    a.map_or(1., |a| (half_up(a.clamp(0., 1.) * 100.) / 100.) as f32)
 }
 /// Where the darkened game is clear and how dark its edges are; none at 0.
 fn stops(strength: f32) -> Option<[(f32, f32); 3]> {
-    let shade = |a: f32| (round(f64::from(a) * 1000.) as f32 / 1000.).min(0.9);
+    let shade = |a: f32| (half_up(f64::from(a) * 1000.) as f32 / 1000.).min(0.9);
     (strength > 0.).then(|| [(0.34, 0.), (0.68, shade(strength * 2.1)), (1., shade(strength * 4.1))])
 }
 /// The shade at a place, both from 0 to 1: clear around the middle, where the character is.

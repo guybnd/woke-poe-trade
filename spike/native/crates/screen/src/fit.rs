@@ -7,6 +7,7 @@
 //! how bright the screen is under all the nodes, and the best nudged to the
 //! pixel.
 use std::borrow::Cow;
+use woke_base::num::half_up as round;
 
 /// The tree's nodes as the game draws them: place and frame size.
 #[derive(Clone, Default)]
@@ -50,8 +51,6 @@ pub enum Tone { Gold, Blue, Pale, Cream }
 pub struct Shot<'a> { pub px: &'a [u8], pub w: i32, pub h: i32 }
 
 struct Screen { w: f64, h: f64, dark: f64, bright: f64, map: Vec<f32>, mw: usize, mh: usize, mean: f64, spots: Vec<(f64, f64)>, hud: f64, head: (f64, f64, f64) }
-
-fn round(v: f64) -> f64 { (v + 0.5).floor() }
 
 /// `bare`: it may be cut from the screen, so no part is known to be the HUD.
 fn screen(s: Shot, bare: bool) -> Screen {

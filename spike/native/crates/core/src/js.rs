@@ -2,15 +2,8 @@
 //! `Number()`, NaN in `Math.max`, and how `JSON.stringify` writes a number.
 
 use serde::{Serialize, Serializer};
-
-/// JavaScript's whitespace (`\s`, `trim`).
-pub fn is_space(c: char) -> bool {
-    (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}'
-}
-
-pub fn trim(s: &str) -> &str {
-    s.trim_matches(is_space)
-}
+pub use woke_base::num::round;
+pub use woke_base::text::{is_space, trim};
 
 fn digits(s: &str) -> usize {
     s.bytes().take_while(u8::is_ascii_digit).count()
@@ -62,12 +55,6 @@ pub fn max(a: f64, b: f64) -> f64 {
 /// `Math.min(a, b)`: NaN if either is.
 pub fn min(a: f64, b: f64) -> f64 {
     if a.is_nan() || b.is_nan() { f64::NAN } else { a.min(b) }
-}
-
-/// `Math.round(x)`: halves go up.
-pub fn round(x: f64) -> f64 {
-    let floor = x.floor();
-    if x - floor >= 0.5 { floor + 1.0 } else { floor }
 }
 
 /// `Math.sign(x)`, with both zeros equal.

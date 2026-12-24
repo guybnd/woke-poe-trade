@@ -7393,6 +7393,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "woke-base",
 ]
 
 [[package]]
@@ -7542,6 +7543,7 @@ dependencies = [
  "image",
  "serde",
  "serde_json",
+ "woke-base",
  "woke-net",
  "woke-screen",
  "woke-settings",
@@ -7612,6 +7614,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "woke-base",
  "woke-core",
 ]
 
@@ -7624,6 +7627,7 @@ dependencies = [
  "cc",
  "image",
  "serde_json",
+ "woke-base",
 ]
 
 [[package]]
@@ -7675,6 +7679,7 @@ dependencies = [
  "gpui_renderer_wgpu",
  "image",
  "serde_json",
+ "woke-base",
 ]
 
 [[package]]
