@@ -109,6 +109,9 @@ describe('PoE 2 pinnacle table', () => {
     expect(byId('poe2-aberration').entry).toEqual([{ name: 'The Triskelion Reforged', qty: 1 }])
     expect(byId('poe2-bodach').entry).toEqual([{ name: 'Call of the Shadows', qty: 5 }])
     expect(byId('poe2-raven-trickster').entry).toEqual([{ name: "Raven's Reflection", qty: 1 }])
+    expect(byId('poe2-sevira').entry!.map(e => e.name)).toEqual(["Sevira's First Signet", "Sevira's Second Signet", "Sevira's Third Signet"])
+    // What's new's Show me types this in Ctrl+Space.
+    expect(poe2BossLookup(BOSSES, () => null)('sevira', { tools: new Set<string>() } as never)[0].name).toBe('Sevira, Sovereign of Silas')
     expect(itemText.stackables['Call of the Shadows'].help).toMatch(/five/)
     for (const id of ['poe2-arbiter-of-divinity', 'poe2-aberration', 'poe2-bodach', 'poe2-raven-trickster']) expect(byId(id).entryUnknown, id).toBeUndefined()
   })
