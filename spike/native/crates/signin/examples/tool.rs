@@ -81,10 +81,8 @@ mod on_windows {
         fn new(kept: &Path, home: &str, login: Signin) -> Desk {
             let (up, is_up) = channel();
             let desk = |_| page::Answer::new(200, "text/html", b"<title>Tools</title><body style='background:#000'><script>chrome.webview.postMessage('here')</script>".to_vec());
-            let tools = Browser::open(Options {
-                title: "Tools".into(), url: format!("{}/index.html", page::SITE), place: Place::Over { x: 100, y: 100, w: 1000, h: 700 }, data: kept.join("tools"),
-                new_windows_here: false, login: None, own: Some(Own { desk: Arc::new(desk), script: String::new() }),
-            }, move |e| match e {
+            // As the app opens it.
+            let tools = Browser::open(Options::tools(kept, [100, 100, 1000, 700], Own { desk: Arc::new(desk), script: "window.made=1".into() }), move |e| match e {
                 Event::Said(_) => { let _ = up.send(()); }
                 Event::Ending => if let Some(s) = SITES.with(|s| s.borrow_mut().take()) { s.clear() },
                 Event::Failed(e) => println!("  the tools' window: {e}"),
@@ -170,7 +168,7 @@ mod on_windows {
             d.shows("in as Made#0001");
             d
         }
-        fn is_clean(&self) -> bool { !["login.bin", "web", "sign-out-unfinished"].iter().any(|f| self.kept.join(f).exists()) }
+        fn is_clean(&self) -> bool { super::parts::is_signed_out(&self.kept) }
     }
     const COLOUR: u32 = 0x00b4_901e;
     fn is_on_screen() -> bool { pixel(100 + 50 + 300, 100 + 50 + 200) == COLOUR }

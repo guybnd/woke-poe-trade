@@ -8,7 +8,7 @@ use woke_net::http::{Transport, WinHttp};
 use woke_net::saved::Saved;
 use woke_web::{Browser, Options, Place, vault};
 
-pub const CIPHER: Cipher = Cipher { save: vault::save, load: vault::load, forget: vault::forget, wipe: woke_web::forget };
+pub const CIPHER: Cipher = Cipher { save: vault::save, load: vault::load, forget: vault::forget, wipe: woke_web::forget, has_asides: |p| !woke_web::asides(p).is_empty(), clear_asides: woke_web::clear_asides };
 
 impl Window for Browser {
     fn focus(&self) { Browser::focus(self) }

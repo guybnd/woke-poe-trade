@@ -22,7 +22,7 @@ use woke_pages::tell::{changed, flush};
 use woke_pages::windows::{Keys, Pressed, Sites};
 use woke_pages::{Said, tell};
 use woke_signin::tool::Opener;
-use woke_web::{Browser, Event, Options, Place, page};
+use woke_web::{Browser, Event, Options, page};
 
 /// The windows whose calls are all answered. The rest say they aren't in the native app yet:
 /// - campaign: an icon and its card on the dock, no window
@@ -324,11 +324,7 @@ impl Tools {
             asks.unbounded_send((id, Heard::Loads(give))).ok()?;
             get.recv_timeout(Duration::from_secs(5)).ok()
         });
-        let options = Options {
-            title: "Tools".into(), url: format!("{}/index.html", woke_pages::SITE), place: Place::Over { x: r.x, y: r.y, w: r.w, h: r.h },
-            // Of its own: the login is only in the other one.
-            data: paths::kept().join("tools"), new_windows_here: false, login: None, own: Some(own),
-        };
+        let options = Options::tools(&paths::kept(), [r.x, r.y, r.w, r.h], own);
         let browser = Browser::open(options, move |e| {
             let heard = match e {
                 // Its first word: one that loaded anew, by itself or after a crash, knows none of its sites.

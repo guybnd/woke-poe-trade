@@ -13,6 +13,8 @@ when it's set, else `woke-native-spike` in the player's local app data):
 - `login.bin`: the login, encrypted by Windows for this user.
 - `web`: the browser's folder, shared by the sign-in window and the trade site.
 - `sign-out-unfinished`: only there while a sign-out isn't finished. The next start finishes it.
+- `web-old-<number>`: a browser folder something still held at a sign-out, put aside so that signing in works at once. The next start, sign-in or sign-out deletes it.
+- `engine`: Microsoft's loader, no login. Not in `web`: a loaded DLL can't be deleted, and that kept sign-outs from finishing.
 
 A start changes nothing else, and takes up a login made before this crate as it is.
 
@@ -49,6 +51,13 @@ the site: `tool.rs`, by the rules in `crates/pages/src/signed.rs`.
 Only the account page's own answer. A refusal elsewhere (401, 403, sent to the
 sign-in page) makes the service ask that page. Too many calls, Cloudflare,
 maintenance, no internet and a private profile change nothing.
+
+## Signing out
+
+First `login.bin`, by itself. Then the open windows on `web` delete the browser's
+cookies and close, and the folder is deleted. What is still held after 2 seconds
+by a process of Edge's engine is let go of by ending that one. What stays after 6
+seconds is put aside. The log names the files, the error and who holds them.
 
 ## Tests
 

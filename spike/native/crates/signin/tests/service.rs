@@ -537,7 +537,7 @@ fn what_gone_means() {
     // A file where the folder was.
     std::fs::write(dir.join("file"), "").unwrap();
     let odd = disk(&dir.join("file"), rig::FILES);
-    for r in [odd.begin_forgetting(), odd.forget(), odd.wipe(), odd.end_forgetting(), odd.save("x")] { assert!(r.is_err()) }
+    for r in [odd.begin_forgetting(), odd.forget(), odd.wipe().map(drop), odd.end_forgetting(), odd.save("x")] { assert!(r.is_err()) }
     // A drive that isn't there, and a folder that can't be read.
     const NONE: fn(&std::path::Path) -> std::io::Result<Vec<std::ffi::OsString>> = |_| Err(std::io::ErrorKind::NotFound.into());
     assert!(disk(&dir, Files { list: NONE, look: |_| Err(std::io::ErrorKind::NotFound.into()), ..rig::FILES }).gone(&d.login()).is_err());
@@ -622,4 +622,25 @@ fn a_check_on_the_news_is_a_new_one() {
     }));
     r.login.check();
     assert_eq!(told.recv_timeout(Duration::from_secs(5)), Ok(me()));
+}
+
+/// A file of the browser's that something holds is put aside: signed out, told
+/// so, signing in works at once, and the next start deletes it and nothing else.
+#[test]
+fn a_held_file_keeps_nobody_from_signing_in() {
+    let r = signed_in("aside");
+    std::fs::write(r.dir.join("held"), "").unwrap();
+    assert_eq!(r.login.sign_out(), Err(FINISHES_LATER.to_string()));
+    assert!(r.events.lock().unwrap().iter().any(|e| matches!(e, Event::Log(l) if l.contains("Cookies: in use"))));
+    assert_eq!((r.login.status(), r.kept(), r.carries()), (Status::Out, None, None));
+    assert!(!r.dir.join("web").exists() && !r.dir.join("sign-out-unfinished").exists());
+    std::fs::remove_file(r.dir.join("held")).unwrap();
+    r.site.session("new", Some("Made#0001"));
+    let over = r.asks();
+    r.window(1);
+    r.shown.says(Seen::Login("new".into()));
+    assert_eq!(over.join().unwrap(), Ended::Done("Made#0001".into()));
+    let r = r.again();
+    until("deleted", || !r.dir.join("web-old-1").exists());
+    assert_eq!((r.login.status(), r.kept().as_deref()), (Status::Kept, Some("new")));
 }

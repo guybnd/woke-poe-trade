@@ -9,6 +9,7 @@
 //! types their details into the site's own page. Nothing here reads a site's page
 //! or puts anything in it: no scripts, no messages, no autofill. Only the
 //! site's login cookie is asked for, once a page of the site has loaded.
+mod empty;
 mod loader;
 pub mod page;
 pub mod vault;
@@ -16,7 +17,8 @@ mod window;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+pub use empty::{asides, clear_asides};
 pub use window::{address, is_asleep, read_login};
 use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2, ICoreWebView2Controller};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
@@ -78,6 +80,14 @@ pub struct Options {
     pub login: Option<(String, String)>,
     /// Only the app's own page, at `page::SITE`; links to elsewhere are told as `Link`.
     pub own: Option<Own>,
+}
+
+impl Options {
+    /// The app's tools over the game, hidden at first. `kept`: the app's own
+    /// folder. A browser of its own: the login is only in the other one.
+    pub fn tools(kept: &Path, [x, y, w, h]: [i32; 4], own: Own) -> Options {
+        Options { title: "Tools".into(), url: format!("{}/index.html", page::SITE), place: Place::Over { x, y, w, h }, data: kept.join("tools"), new_windows_here: false, login: None, own: Some(own) }
+    }
 }
 
 /// `Event::Failed` with this: only its page, which loads again unless it keeps ending.
@@ -155,26 +165,23 @@ impl Drop for Hold {
 /// Closes the windows on it first, and one opened meanwhile waits. It takes
 /// seconds, so not for a window's thread. `gone` says whether the folder is
 /// gone for sure: Windows' own "not found" can mean other things, and a window
-/// that waits makes the folder anew. An error: some of it may be left.
-pub fn forget(data: &Path, gone: &dyn Fn(&Path) -> std::io::Result<()>) -> std::io::Result<()> {
+/// that waits makes the folder anew. Ok with words: it is gone from its place,
+/// and these files that something holds are beside it, for `clear_asides`. An
+/// error: some of it may be left, and it says what and who holds it.
+pub fn forget(data: &Path, gone: &dyn Fn(&Path) -> std::io::Result<()>) -> std::io::Result<Option<String>> {
     let lines: Vec<_> = {
         let mut all = FREED.wait_while(folders(), |f| f.emptied.iter().any(|d| d == data)).unwrap_or_else(|e| e.into_inner());
         all.emptied.push(data.into());
         all.open.iter().filter(|(d, _)| d == data).map(|(_, l)| l.clone()).collect()
     };
-    lines.iter().for_each(|l| send(l, Cmd::Close));
+    for l in &lines {
+        // By the browser itself first: then no login is left in it, whatever becomes of its files.
+        send(l, Cmd::Page(Box::new(|_, v| window::drop_cookies(v))));
+        send(l, Cmd::Close);
+    }
     // Longer than a window waits for its browser before it ends it.
     drop(FREED.wait_timeout_while(folders(), Duration::from_secs(20), |f| f.open.iter().any(|(d, _)| d == data)));
-    let until = Instant::now() + Duration::from_secs(5);
-    let done = loop {
-        let tried = std::fs::remove_dir_all(data);
-        match gone(data) {
-            Ok(()) => break Ok(()),
-            // Its last processes let go of their files a moment after they end.
-            Err(_) if Instant::now() < until => std::thread::sleep(Duration::from_millis(100)),
-            Err(left) => break Err(tried.err().unwrap_or(left)),
-        }
-    };
+    let done = empty::empty(data, gone);
     folders().emptied.retain(|d| d != data);
     FREED.notify_all();
     done
@@ -277,6 +284,7 @@ fn is_account_page(url: &str, site: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     #[test]
     fn only_web_pages() {
@@ -300,13 +308,51 @@ mod tests {
         let there = data.clone();
         let gone = |p: &Path| if p.exists() { Err(std::io::Error::other("left")) } else { Ok(()) };
         let done = std::thread::spawn(move || forget(&there, &gone));
-        while line.lock().unwrap().waiting.is_empty() { std::thread::yield_now() }
-        assert!(matches!(line.lock().unwrap().waiting[0], Cmd::Close));
+        // Its cookies go first, then the window.
+        while line.lock().unwrap().waiting.len() < 2 { std::thread::yield_now() }
+        assert!(matches!(line.lock().unwrap().waiting[..], [Cmd::Page(_), Cmd::Close]));
         assert!(data.exists());
         drop(hold);
-        done.join().unwrap().unwrap();
+        assert_eq!(done.join().unwrap().unwrap(), None);
         assert!(!data.exists());
         forget(&data, &gone).unwrap();
+    }
+    fn is_gone(p: &Path) -> std::io::Result<()> { if p.exists() { Err(std::io::Error::other("left")) } else { Ok(()) } }
+    /// Another run of these tests that has a file open, as a browser's helper that ends late.
+    #[test]
+    #[ignore = "started by the next one"]
+    fn a_holder() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let file = PathBuf::from(std::env::var_os("HOLD").unwrap());
+        // Windows' own default is no sharing; Edge has its cookies open like this.
+        let _held = std::fs::OpenOptions::new().read(true).share_mode(3).open(&file).unwrap();
+        std::fs::write(file.with_file_name("held"), "").unwrap();
+        std::thread::sleep(Duration::from_millis(std::env::var("MS").unwrap().parse().unwrap()));
+    }
+    #[test]
+    fn a_helper_that_ends_late_and_one_that_doesnt() {
+        for (ms, late) in [(1500, true), (15_000, false)] {
+            let kept = std::env::temp_dir().join(format!("woke-held-{ms}-{}", std::process::id()));
+            let data = kept.join("web");
+            std::fs::create_dir_all(data.join("EBWebView")).unwrap();
+            for f in ["Cookies", "held-not"] { std::fs::write(data.join("EBWebView").join(f), "made up").unwrap() }
+            let mut holder = std::process::Command::new(std::env::current_exe().unwrap()).args(["--ignored", "--exact", "tests::a_holder"]).env("HOLD", data.join("EBWebView/Cookies")).env("MS", ms.to_string()).stdout(std::process::Stdio::null()).spawn().unwrap();
+            while !data.join("EBWebView/held").exists() { std::thread::sleep(Duration::from_millis(10)) }
+            let out = forget(&data, &is_gone);
+            println!("{ms}: {out:?}");
+            if late { assert_eq!(out.unwrap(), None) } else {
+                // Put aside or not, all else is gone and it says which file it is.
+                let words = match &out { Ok(w) => w.clone().unwrap(), Err(e) => e.to_string() };
+                assert!(words.contains("Cookies") && !words.contains("held-not"), "{words}");
+                assert_eq!(data.exists(), out.is_err());
+                holder.kill().unwrap();
+                holder.wait().unwrap();
+                assert_eq!(forget(&data, &is_gone).unwrap(), None);
+            }
+            assert!(!data.exists() && asides(&data).is_empty());
+            let _ = holder.wait();
+            std::fs::remove_dir_all(kept).unwrap();
+        }
     }
     /// Opens after so many looks; shuts again in between.
     struct Slow { looks: std::sync::atomic::AtomicU32, opens: u32, unfinished: bool }
@@ -337,7 +383,8 @@ mod tests {
     fn one_inside_another_ends_with_it() {
         use windows::Win32::UI::WindowsAndMessaging::*;
         use windows::core::w;
-        let data = std::env::temp_dir().join(format!("woke-inside-{}", std::process::id()));
+        let kept = std::env::temp_dir().join(format!("woke-inside-{}", std::process::id()));
+        let data = kept.join("web");
         let around = unsafe { CreateWindowExW(Default::default(), w!("STATIC"), None, WS_POPUP, 0, 0, 50, 50, None, None, None, None) }.unwrap();
         let (tell, seen) = std::sync::mpsc::channel();
         let o = Options { title: String::new(), url: "about:blank".into(), place: Place::Inside { parent: around.0 as isize }, data: data.clone(), new_windows_here: false, login: None, own: None };
@@ -359,7 +406,9 @@ mod tests {
             assert!(Instant::now() < until, "it never ended");
         }
         while folders().open.iter().any(|(d, _)| *d == data) { std::thread::yield_now() }
-        let _ = std::fs::remove_dir_all(&data);
+        // Nothing this program itself holds is in there, or it could never be deleted.
+        assert_eq!(forget(&data, &is_gone).unwrap(), None);
+        let _ = std::fs::remove_dir_all(&kept);
     }
     #[test]
     fn a_shut_gate_is_a_failure_and_no_browser() {

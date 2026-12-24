@@ -55,20 +55,25 @@ fn main() {
         }, |_| ()).expect("a window");
         wait("the trade site, signed in", || site.asked("/trade/").iter().any(|c| c.cookie.is_some()));
         check("signed out with a trade window open", login.sign_out() == Ok(()) && login.status() == Status::Out);
-        check("nothing left on the disk", !["login.bin", "web", "sign-out-unfinished"].iter().any(|f| kept.join(f).exists()));
+        check("nothing left on the disk", parts::is_signed_out(kept));
         drop(trade);
         check("signed in again after it", login.sign_in() == me());
         check("and out", login.sign_out() == Ok(()));
+        check("nothing left then either", parts::is_signed_out(kept));
     };
     // The tools' page asleep, then lean, as with no tool open: it still hears each word, in order.
     let sleeps = |kept: &Path| {
         let ((tell, heard), (leans, lean)) = (std::sync::mpsc::channel(), std::sync::mpsc::channel());
         let page = "<script>const w = chrome.webview; w.addEventListener('message', e => w.postMessage(e.data)); w.postMessage('here')</script>";
         let desk = move |_| woke_web::page::Answer::new(200, "text/html", page.into());
-        let tools = Browser::open(Options {
-            title: "Tools".into(), url: format!("{}/index.html", woke_web::page::SITE), place: Place::Over { x: 100, y: 100, w: 400, h: 300 }, data: kept.join("tools"),
-            new_windows_here: false, login: None, own: Some(woke_web::Own { desk: std::sync::Arc::new(desk), script: String::new() }),
-        }, move |e| match e { Event::Said(words) => { let _ = tell.send(words); } Event::Lean => { let _ = leans.send(()); } _ => {} }).expect("a window");
+        // As the app opens it. With no script of its own, which the app always has.
+        let own = woke_web::Own { desk: std::sync::Arc::new(desk), script: String::new() };
+        let tools = Browser::open(Options::tools(kept, [100, 100, 400, 300], own), move |e| match e {
+            Event::Said(words) => { let _ = tell.send(words); }
+            Event::Lean => { let _ = leans.send(()); }
+            Event::Failed(why) => println!("  the tools' window: {why}"),
+            _ => {}
+        }).expect("a window");
         assert_eq!(heard.recv_timeout(SLOW).expect("the page's words"), "here");
         let is_asleep = || {
             let (tell, told) = std::sync::mpsc::channel();

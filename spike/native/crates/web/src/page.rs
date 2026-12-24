@@ -3,7 +3,7 @@
 //! Its line to the app (a WebSocket in today's app) goes over the browser's
 //! own message channel.
 use super::Event;
-use super::window::{take_answers, tell, text, view_of, window_of, with_env};
+use super::window::{by, take_answers, tell, text, view_of, window_of, with_env};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::mpsc::{Sender, channel};
@@ -71,13 +71,13 @@ unsafe fn read_all(from: IStream) -> Vec<u8> {
 pub unsafe fn serve(view: &ICoreWebView2, desk: Desk, script: &str, done: impl Fn(u64, Answer) + Clone + Send + 'static) -> Result<()> {
     let mut token = 0;
     unsafe {
-        view.Settings()?.SetIsWebMessageEnabled(true)?;
+        by("SetIsWebMessageEnabled", view.Settings()?.SetIsWebMessageEnabled(true))?;
         // Today's page takes itself for the overlay by this.
         let s: ICoreWebView2Settings2 = view.Settings()?.cast()?;
-        let agent = text(|p| s.UserAgent(p))?;
-        s.SetUserAgent(&HSTRING::from(format!("{agent} Electron")))?;
+        let agent = by("UserAgent", text(|p| s.UserAgent(p)))?;
+        by("SetUserAgent", s.SetUserAgent(&HSTRING::from(format!("{agent} Electron"))))?;
         let give = clerks(desk, done);
-        view.AddWebResourceRequestedFilter(&HSTRING::from(format!("{SITE}/*")), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL)?;
+        by("AddWebResourceRequestedFilter", view.AddWebResourceRequestedFilter(&HSTRING::from(format!("{SITE}/*")), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL))?;
         let asked = WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
             let Some(args) = args else { return Ok(()) };
             let req = args.Request()?;
@@ -101,7 +101,7 @@ pub unsafe fn serve(view: &ICoreWebView2, desk: Desk, script: &str, done: impl F
             give(id, ask);
             Ok(())
         }));
-        view.add_WebResourceRequested(&asked, &mut token)?;
+        by("add_WebResourceRequested", view.add_WebResourceRequested(&asked, &mut token))?;
         let said = WebMessageReceivedEventHandler::create(Box::new(|_, args| {
             let Some(args) = args else { return Ok(()) };
             // Another page could sit in a frame: only our own is heard.
@@ -109,9 +109,11 @@ pub unsafe fn serve(view: &ICoreWebView2, desk: Desk, script: &str, done: impl F
             tell(Event::Said(text(|p| args.TryGetWebMessageAsString(p))?));
             Ok(())
         }));
-        view.add_WebMessageReceived(&said, &mut token)?;
+        by("add_WebMessageReceived", view.add_WebMessageReceived(&said, &mut token))?;
+        // Edge takes no empty one.
+        if script.is_empty() { return Ok(()) }
         let added = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(|_, _| Ok(())));
-        view.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(script), &added)
+        by("AddScriptToExecuteOnDocumentCreated", view.AddScriptToExecuteOnDocumentCreated(&HSTRING::from(script), &added))
     }
 }
 

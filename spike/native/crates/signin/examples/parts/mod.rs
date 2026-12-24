@@ -29,6 +29,23 @@ pub fn check(what: &str, ok: bool) {
     if !ok { BAD.set(BAD.get() + 1) }
 }
 
+/// No file of a login is left. Prints those that are, by name.
+pub fn is_signed_out(kept: &Path) -> bool {
+    fn list(p: &Path, all: &mut Vec<PathBuf>) {
+        if p.is_dir() { std::fs::read_dir(p).into_iter().flatten().flatten().for_each(|e| list(&e.path(), all)) }
+        all.push(p.into());
+    }
+    let mut left = vec![];
+    for e in std::fs::read_dir(kept).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        // The tools' own browser and the engine's loader stay.
+        if name != "tools" && name != "engine" { list(&e.path(), &mut left) }
+    }
+    println!("  login.bin: {}, left: {}", if kept.join("login.bin").exists() { "still there" } else { "gone" }, left.len());
+    for p in left.iter().take(12) { println!("    {}", p.strip_prefix(kept).unwrap_or(p).display()) }
+    left.is_empty()
+}
+
 /// Number, parent, and whether it is Edge's engine.
 pub fn all() -> Vec<(u32, u32, bool)> {
     let mut out = vec![];

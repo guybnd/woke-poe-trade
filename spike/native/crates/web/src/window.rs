@@ -54,6 +54,8 @@ thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
     /// The timer of a window that went while its browser was being made.
     static GIVE_UP: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The innermost call that failed, until `why` says it.
+    static FAILED: RefCell<Option<String>> = const { RefCell::new(None) };
     static HEARD: RefCell<Option<Heard>> = const { RefCell::new(None) };
 }
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
@@ -84,7 +86,7 @@ pub fn run(options: Options, extra: Extra, line: Arc<Mutex<Line>>, heard: Heard)
         let hidden = matches!(options.place, Place::Over { .. });
         let shows = if matches!(options.place, Place::Window { .. }) { SW_SHOWNORMAL } else { SW_SHOWNOACTIVATE };
         match make_window(&options) {
-            Err(e) => tell(Event::Failed(e.message())),
+            Err(e) => tell(Event::Failed(why(&e))),
             Ok(window) => {
                 STATE.with(|s| {
                     *s.borrow_mut() = Some(State {
@@ -156,7 +158,8 @@ unsafe fn make_window(o: &Options) -> Result<HWND> {
         };
         let ex = match o.place { Place::Middle { .. } => WS_EX_TOPMOST, Place::Window { .. } => WS_EX_APPWINDOW, _ => WS_EX_TOPMOST | WS_EX_TOOLWINDOW };
         let over = matches!(o.place, Place::Over { .. });
-        let window = CreateWindowExW(ex, if over { w!("woke-tools") } else { w!("woke-web") }, &HSTRING::from(&o.title), style, x, y, w, h, None, None, Some(module.into()), None)?;
+        let window = CreateWindowExW(ex, if over { w!("woke-tools") } else { w!("woke-web") }, &HSTRING::from(&o.title), style, x, y, w, h, None, None, Some(module.into()), None);
+        let window = by("CreateWindowEx", window)?;
         if over {
             // Blended by its alpha, with nothing blurred: the region is empty.
             let none = CreateRectRgn(0, 0, -1, -1);
@@ -290,7 +293,7 @@ fn fail(e: &windows::core::Error) {
         s.making = false;
         s.closing
     });
-    if closing == Some(false) { tell(Event::Failed(e.message())) }
+    if closing == Some(false) { tell(Event::Failed(why(e))) }
     shut();
 }
 
@@ -354,7 +357,7 @@ fn start_engine() -> Result<()> {
     let (folder, own) = with(|s| (s.options.data.clone(), s.options.own.is_some())).unwrap_or_default();
     let _ = std::fs::create_dir_all(&folder);
     let done = CreateCoreWebView2EnvironmentCompletedHandler::create(Box::new(|made, env| {
-        if let Err(e) = made.and_then(|()| env.ok_or_else(|| E_FAIL.into())).and_then(start_page) { fail(&e) }
+        if let Err(e) = by("the environment", made.and_then(|()| env.ok_or_else(|| E_FAIL.into()))).and_then(start_page) { fail(&e) }
         Ok(())
     }));
     loader::start(&HSTRING::from(folder.as_os_str()), own, &done)
@@ -376,20 +379,20 @@ fn start_page(env: ICoreWebView2Environment) -> Result<()> {
                 std::thread::sleep(Duration::from_millis(250));
                 start_page(again)
             }
-            made => made.and_then(|()| controller.ok_or_else(|| E_FAIL.into())).and_then(fill),
+            made => by("the controller", made.and_then(|()| controller.ok_or_else(|| E_FAIL.into()))).and_then(fill),
         };
         if let Err(e) = made { fail(&e) }
         Ok(())
     }));
-    unsafe { env.CreateCoreWebView2Controller(window, &done) }
+    by("CreateCoreWebView2Controller", unsafe { env.CreateCoreWebView2Controller(window, &done) })
 }
 
 /// The page is there: settings, guards, then the address.
 fn fill(controller: ICoreWebView2Controller) -> Result<()> {
     unsafe {
-        let view = controller.CoreWebView2()?;
+        let view = by("CoreWebView2", controller.CoreWebView2())?;
         let mut pid = 0;
-        view.BrowserProcessId(&mut pid)?;
+        by("BrowserProcessId", view.BrowserProcessId(&mut pid))?;
         let process = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE, false, pid).ok();
         if process.is_some() { in_use().push(pid) }
         let Some((window, closing, options)) = with(|s| {
@@ -404,12 +407,12 @@ fn fill(controller: ICoreWebView2Controller) -> Result<()> {
             shut();
             return Ok(());
         }
-        lock_down(&view)?;
-        guard(&view, &options)?;
+        by("the settings", lock_down(&view))?;
+        by("the guards", guard(&view, &options))?;
         if let Some(own) = options.own {
             let clear = COREWEBVIEW2_COLOR { A: 0, R: 0, G: 0, B: 0 };
-            no_browser_keys(&view)?;
-            controller.cast::<ICoreWebView2Controller2>()?.SetDefaultBackgroundColor(clear)?;
+            by("the settings for keys", no_browser_keys(&view))?;
+            by("SetDefaultBackgroundColor", controller.cast::<ICoreWebView2Controller2>().and_then(|c| c.SetDefaultBackgroundColor(clear)))?;
             let Some(line) = with(|s| s.line.clone()) else { return Ok(()) };
             page::serve(&view, own.desk, &own.script, move |id, answer| {
                 let mut l = line.lock().unwrap_or_else(|e| e.into_inner());
@@ -418,14 +421,14 @@ fn fill(controller: ICoreWebView2Controller) -> Result<()> {
                 if l.window != 0 { let _ = PostMessageW(Some(HWND(l.window as _)), WM_WAKE, WPARAM(0), LPARAM(0)); }
             })?;
         }
-        watch_end(&view, window)?;
+        by("add_ProcessFailed", watch_end(&view, window))?;
         if let Some(login) = options.login { watch_login(&view, login)? }
-        if let Some(fill) = with(|s| s.fill.take()).flatten() { fill(&controller, &view)? }
-        fit(window, &controller)?;
-        controller.SetIsVisible(IsWindowVisible(window).as_bool())?;
+        if let Some(fill) = with(|s| s.fill.take()).flatten() { by("what its owner adds", fill(&controller, &view))? }
+        by("SetBounds", fit(window, &controller))?;
+        by("SetIsVisible", controller.SetIsVisible(IsWindowVisible(window).as_bool()))?;
         // With the login in place first, where one belongs.
         match with(|s| s.gate.clone()).flatten().and_then(|g| g.kept().map(|k| (g, k))) {
-            Some((gate, kept)) => if let Err(e) = put_back(&view, gate, kept) { tell(Event::Uneasy(format!("the login in the browser: {}", e.message()))); first_page(&view)? },
+            Some((gate, kept)) => if let Err(e) = put_back(&view, gate, kept) { tell(Event::Uneasy(format!("the login in the browser: {}", why(&e)))); first_page(&view)? },
             None => first_page(&view)?,
         }
         for what in with(|s| std::mem::take(&mut s.later)).unwrap_or_default() { what(&controller, &view) }
@@ -436,7 +439,7 @@ fn fill(controller: ICoreWebView2Controller) -> Result<()> {
 /// To its first address, once.
 unsafe fn first_page(view: &ICoreWebView2) -> Result<()> {
     let Some(Some(url)) = with(|s| std::mem::take(&mut s.is_new).then(|| s.options.url.clone())) else { return Ok(()) };
-    unsafe { view.Navigate(&HSTRING::from(if is_page(&url) { url.as_str() } else { "about:blank" })) }
+    by("Navigate", unsafe { view.Navigate(&HSTRING::from(if is_page(&url) && !url.is_empty() { url.as_str() } else { "about:blank" })) })
 }
 /// Gives the browser the app's login if it has none, then opens the first page.
 /// Another one is left alone until the site has said that it is a visitor's.
@@ -446,10 +449,10 @@ unsafe fn put_back(view: &ICoreWebView2, gate: Arc<dyn Gate>, kept: Kept) -> Res
         cookies(view, &of, &name, move |there| {
             if with(|s| s.closing) != Some(false) { return }
             match there {
-                Ok(all) if all.is_empty() => if let Err(e) = give(&page, &kept) { tell(Event::Uneasy(format!("the login in the browser: {}", e.message()))) },
+                Ok(all) if all.is_empty() => if let Err(e) = give(&page, &kept) { tell(Event::Uneasy(format!("the login in the browser: {}", why(&e)))) },
                 Ok(all) if !all.contains(&kept.value) => ask_about(all, gate, kept.site),
                 Ok(_) => {}
-                Err(e) => tell(Event::Uneasy(format!("the login in the browser: {}", e.message()))),
+                Err(e) => tell(Event::Uneasy(format!("the login in the browser: {}", why(&e)))),
             }
             let _ = first_page(&page);
         })
@@ -463,7 +466,7 @@ fn ask_about(all: Vec<String>, gate: Arc<dyn Gate>, site: String) {
             // Signed out meanwhile: there is none to give.
             let Some(kept) = gate.kept() else { return };
             let done = unsafe { drop_login(v, &kept) }.and_then(|()| give(v, &kept));
-            if let Err(e) = done { return tell(Event::Uneasy(format!("the login in the browser: {}", e.message()))) }
+            if let Err(e) = done { return tell(Event::Uneasy(format!("the login in the browser: {}", why(&e)))) }
             // Someone signing in there right now isn't disturbed.
             if address(v).is_ok_and(|url| is_signed_in_page(&url, &site)) { let _ = unsafe { v.Reload() }; }
         })));
@@ -481,6 +484,10 @@ fn give(view: &ICoreWebView2, kept: &Kept) -> Result<()> {
         cookie.SetIsSecure(kept.site.starts_with("https:"))?;
         all.AddOrUpdateCookie(&cookie)
     }
+}
+/// All of this browser's cookies: for a sign-out, before it closes.
+pub fn drop_cookies(view: &ICoreWebView2) {
+    let _ = view.cast::<ICoreWebView2_2>().and_then(|v| unsafe { v.CookieManager()?.DeleteAllCookies() });
 }
 /// The page stopped, and what memory it can spare is back with Windows.
 pub fn is_asleep(view: &ICoreWebView2) -> bool {
@@ -542,6 +549,16 @@ unsafe fn no_browser_keys(view: &ICoreWebView2) -> Result<()> {
     }
 }
 
+/// The call that failed, and Windows' number for it: "The parameter is incorrect" alone could be any.
+pub fn by<T>(call: &str, r: Result<T>) -> Result<T> {
+    if r.is_err() { FAILED.with(|f| { f.borrow_mut().get_or_insert_with(|| call.into()); }) }
+    r
+}
+/// An error in words, with its number and the call it came from where that is known.
+fn why(e: &windows::core::Error) -> String {
+    let call = FAILED.with(|f| f.borrow_mut().take()).map(|c| format!("{c}: ")).unwrap_or_default();
+    format!("{call}{} (0x{:08X})", e.message(), e.code().0)
+}
 pub fn text(get: impl FnOnce(*mut PWSTR) -> Result<()>) -> Result<String> {
     let mut p = PWSTR::null();
     get(&mut p)?;

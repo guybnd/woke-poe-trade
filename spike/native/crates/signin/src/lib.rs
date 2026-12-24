@@ -187,9 +187,13 @@ impl Signin {
         if me.0.parts.disk.is_unfinished() {
             lock(&me.0.core).wiping = true;
             let it = me.0.clone();
-            std::thread::spawn(move || { if let Err(e) = it.finish_forgetting() { it.unfinished(&e); } });
+            std::thread::spawn(move || { match it.finish_forgetting() { Ok(None) => {} Ok(Some(left)) => { it.later(&left); } Err(e) => { it.unfinished(&e); } } });
         } else {
             me.0.take_up(&mut lock(&me.0.core));
+            if me.0.parts.disk.has_asides() {
+                let it = me.0.clone();
+                std::thread::spawn(move || if let Err(e) = it.parts.disk.clear_asides() { it.log(format!("left of a sign-out: {e}")) });
+            }
             if me.status() == Status::Out && me.0.parts.disk.has_file() { me.0.log("the kept login can't be read".into()) }
         }
         me
@@ -294,7 +298,11 @@ impl Signin {
         me.forget_file();
         if let Some(a) = attempt { a.stop() }
         me.hear(Event::Changed);
-        me.finish_forgetting().map_err(|e| me.unfinished(&e).to_string())
+        match me.finish_forgetting() {
+            Ok(None) => Ok(()),
+            Ok(Some(left)) => Err(me.later(&left).into()),
+            Err(e) => Err(me.unfinished(&e).into()),
+        }
     }
 }
 
@@ -353,17 +361,30 @@ impl Inner {
         self.hear(Event::Note(words));
         words
     }
-    /// The slow part; `wiping` is set by the caller.
-    fn finish_forgetting(&self) -> io::Result<()> {
+    /// Signed out, and signing in works: only files put aside are still to go.
+    fn later(&self, left: &str) -> &'static str {
+        self.log(format!("signed out, with files put aside: {left}"));
+        self.hear(Event::Note(FINISHES_LATER));
+        FINISHES_LATER
+    }
+    /// The slow part; `wiping` is set by the caller. With words: what was put aside.
+    fn finish_forgetting(&self) -> io::Result<Option<String>> {
         let _over = Finally(|| {
             lock(&self.core).wiping = false;
             self.wiped.notify_all();
         });
         let disk = &self.parts.disk;
         // Both, whatever the first one says.
-        let file = { let _files = lock(&self.files); disk.forget() };
-        let folder = disk.wipe();
-        let done = file.and(folder).and_then(|()| disk.end_forgetting());
+        let named = |what: &'static str| move |e: io::Error| io::Error::new(e.kind(), format!("{what}: {e}"));
+        let file = { let _files = lock(&self.files); disk.forget().map_err(named("login.bin")) };
+        let folder = disk.wipe().map_err(named("the browser's folder"));
+        // Each with its own word: that one is gone matters when the other isn't.
+        let done = match (file, folder) {
+            (Ok(()), Ok(aside)) => disk.end_forgetting().map_err(named("the note of it")).map(|()| aside),
+            (Ok(()), Err(e)) => Err(io::Error::new(e.kind(), format!("login.bin is gone; {e}"))),
+            (Err(e), Ok(_)) => Err(e),
+            (Err(e), Err(f)) => Err(io::Error::new(e.kind(), format!("{e}; {f}"))),
+        };
         lock(&self.core).left = done.is_err();
         done
     }
@@ -384,7 +405,8 @@ impl Inner {
         }
         core.wiping = true;
         drop(core);
-        self.finish_forgetting()
+        if let Some(left) = self.finish_forgetting()? { self.later(&left); }
+        Ok(())
     }
 
     // ---- whose login it is ----
