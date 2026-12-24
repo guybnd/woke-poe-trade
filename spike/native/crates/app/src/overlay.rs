@@ -21,6 +21,7 @@ use woke_pages::Said;
 use crate::platform::{self, Cmd, Event, Hold, Rect};
 use woke_dock::{Dock, DockEvent, Shared};
 use woke_settings::{Settings, keys};
+mod dock;
 mod leagues;
 mod loot_window;
 mod marks;
@@ -417,6 +418,9 @@ impl Overlay {
             }
             DockEvent::Close { kind, .. } => if kind == "woke-loot-filter" { self.shut_loot(cx) },
             DockEvent::Settings(kind) => self.open_settings(kind, cx),
+            DockEvent::Search(text) => self.search_for(text, cx),
+            DockEvent::Peek { id, kind } => self.next_time(*id, kind, cx),
+            DockEvent::Page(what) => self.to_page(what, cx),
             DockEvent::Paste(text) => {
                 let at = (self.rect.x + if self.dock.read(cx).stands_right(window) { self.rect.w } else { 0 }, self.rect.y);
                 self.check(text, at, true, Instant::now(), window, cx);
@@ -547,7 +551,10 @@ impl Overlay {
             ToolsEvent::Link(url) => cx.open_url(url),
             ToolsEvent::Slow(Some(name)) => self.note(format!("Opening {name}…"), window, cx),
             ToolsEvent::Slow(None) => if matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) },
-            ToolsEvent::Dock(icons) => self.play.update(cx, |p, cx| p.from_page(icons.clone(), cx)),
+            ToolsEvent::Dock(icons) => {
+                self.dock.update(cx, |d, cx| d.page_looks(&icons["look"], cx));
+                self.play.update(cx, |p, cx| p.from_page(icons.clone(), cx));
+            }
             ToolsEvent::Log(line) => self.say(line.clone()),
         }
         self.playing(cx);
@@ -599,7 +606,7 @@ impl Overlay {
         cx.spawn(async move |this, cx| {
             let books = books.await;
             let warm = this.update(cx, |this, cx| match books {
-                Ok(b) => { this.books = Some(b); this.apply_choices(); this.warm(game, cx) }
+                Ok(b) => { this.books = Some(b); this.price_dock(cx); this.apply_choices(); this.warm(game, cx) }
                 Err(e) => { this.say(format!("data: {e}")); false }
             });
             if !warm.unwrap_or(false) { return }
@@ -657,6 +664,7 @@ impl Overlay {
                 }
                 this.loot_prices(cx);
                 this.price_play(cx);
+                this.price_dock(cx);
                 this.marks_know();
             });
             if told.is_err() { break }
@@ -828,7 +836,7 @@ impl Overlay {
         // Already on screen: it doesn't fade in again.
         let there = self.loot_up.as_ref().filter(|_| self.active).map(|w| w.opened);
         let opened = there.unwrap_or_else(|| { self.count += 1; self.count });
-        self.loot_up = Some(LootWindow { editor, front: true, opened, _events });
+        self.loot_up = Some(LootWindow { editor, front: true, opened, next_time: None, _events });
         platform::send(Cmd::OpenOverlay);
         cx.notify();
     }

@@ -9,6 +9,7 @@ use super::super::{Id, PlayEvent, Tool, World};
 use crate::tool_icon;
 use gpui::{AnyElement, Div, div, prelude::*};
 use serde_json::{Value, json};
+use woke_settings::Settings;
 use woke_ui::theme::*;
 
 /// A line shows for the release it came in and the next one.
@@ -48,17 +49,19 @@ fn add(v: &mut Value, id: &str) {
     if !has(v, id) { v.as_array_mut().unwrap().push(id.into()) }
 }
 
+pub fn unseen(s: &Settings, facts: &'static Facts) -> Vec<&'static News> {
+    let woke = &s.value["woke"];
+    // Before setup's end nothing is new.
+    if woke["setupDone"] != true || woke["newsOff"] == true || has(&woke["dock"]["hidden"], "whats-new") { return vec![] }
+    facts.news.iter().filter(|n| !expired(&n.since, &facts.version) && !has(&woke["seenNews"], &n.id)).collect()
+}
+pub fn mark_seen(s: &mut Settings, id: &str) { add(&mut s.value["woke"]["seenNews"], id) }
+
 #[derive(Default)]
 pub struct WhatsNew { /** The group opened or, empty, all folded; this time only. */ picked: Option<String> }
 
 impl WhatsNew {
-    fn unseen(w: &World) -> Vec<&'static News> {
-        let s = w.settings.borrow();
-        let woke = &s.value["woke"];
-        // Before setup's end nothing is new.
-        if woke["setupDone"] != true || woke["newsOff"] == true || has(&woke["dock"]["hidden"], "whats-new") { return vec![] }
-        w.facts.news.iter().filter(|n| !expired(&n.since, &w.facts.version) && !has(&woke["seenNews"], &n.id)).collect()
-    }
+    fn unseen(w: &World) -> Vec<&'static News> { unseen(&w.settings.borrow(), w.facts) }
     /// The page picks the day's line; here it's only checked that it still fits.
     fn worth(w: &World, lines: &[&News]) -> Option<&'static News> {
         let s = w.settings.borrow();

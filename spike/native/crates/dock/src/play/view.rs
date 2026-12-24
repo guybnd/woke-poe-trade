@@ -17,7 +17,7 @@ use woke_settings::Game;
 use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::theme::*;
-use woke_ui::widgets::{picture, tip};
+use woke_ui::widgets::tip;
 
 /// A part of the overlay the mouse matters in, in the screen's own pixels from the overlay's top left.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -47,14 +47,10 @@ impl Ink {
     }
     pub fn keys(&self, keys: &str) -> Div { caps(keys, self.z).flex_none() }
     pub fn price(&self, chaos: Option<f64>) -> Div {
-        let d = self.row(3.).num(self.px(13.)).whitespace_nowrap();
-        let Some(chaos) = chaos else { return d.text_color(FAINT).child("—") };
-        let text = self.rates.price(chaos);
-        let (n, unit) = text.rsplit_once(' ').unwrap_or((&text, "c"));
-        let coin = match unit { "div" => "divine.png", "ex" => "exa.png", _ => "chaos.png" };
-        let own = format!("poe2/{coin}");
-        let coin = if self.poe2 && art::image(&own).is_some() { own } else { coin.into() };
-        d.child(woke_net::prices::units::group_amount(n)).child(picture(&coin, 16. * self.z))
+        match chaos {
+            Some(c) => crate::price(&self.rates.price(c), self.poe2, self.z),
+            None => self.row(3.).num(self.px(13.)).whitespace_nowrap().text_color(FAINT).child("—"),
+        }
     }
     pub fn button(&self, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
         self.does(self.row(6.).flex_none().h(self.px(24.)).px(self.px(7.)).label(self.px(13.)).text_color(GOLD).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).shadow(bevel_shadow()), id, act, arg)

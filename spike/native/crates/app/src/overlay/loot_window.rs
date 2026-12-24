@@ -11,7 +11,7 @@ use woke_price::frame::{Position, Start, floating};
 const FILE: &str = "loot-window.json";
 /// Smaller than this its pages don't fit.
 const LEAST: (f64, f64) = (760., 420.);
-pub(super) struct LootWindow { pub editor: Entity<Editor>, /** Clicked after the check beside it: drawn over it. */ pub front: bool, pub opened: usize, pub _events: Subscription }
+pub(super) struct LootWindow { pub editor: Entity<Editor>, /** Clicked after the check beside it: drawn over it. */ pub front: bool, pub opened: usize, /** Its key, and what takes the line off again. */ pub next_time: Option<(String, Task<()>)>, pub _events: Subscription }
 pub(super) fn saved_place() -> Option<Position> { load::<Option<Position>>(FILE).flatten() }
 
 impl Overlay {
@@ -60,6 +60,7 @@ impl Overlay {
         let window = div().absolute().left(b.origin.x).top(b.origin.y).w(b.size.width).h(b.size.height).occlude()
             .when(!front, |d| d.capture_any_mouse_down(cx.listener(|this, _, _, cx| { if let Some(w) = &mut this.loot_up { w.front = true } cx.notify() })))
             .child(w.editor.clone())
+            .children(w.next_time.as_ref().map(|n| super::dock::next_time_line(&n.0).top(px(44.))))
             .child(edge("loot-right", Edge::Right, CursorStyle::ResizeLeftRight).right_0().top(px(40.)).bottom(px(14.)).w(px(6.)))
             .child(edge("loot-bottom", Edge::Bottom, CursorStyle::ResizeUpDown).bottom_0().left_0().right(px(14.)).h(px(6.)))
             .child(edge("loot-corner", Edge::Corner, CursorStyle::ResizeUpLeftDownRight).right_0().bottom_0().size(px(14.)));

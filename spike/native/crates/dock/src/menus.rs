@@ -6,6 +6,9 @@ const LAYOUT: f32 = 240.;
 /// How wide a pop-up's frame is.
 const EDGE: f32 = 6.;
 const LAUNCHER: f32 = 1360.;
+/// As ui/ui-size.ts.
+const UI_SIZES: (i64, i64) = (70, 160);
+const UI_STEP: i64 = 5;
 
 impl Dock {
     /// The open pop-up, beside the dock or at the mouse, and what shuts it.
@@ -116,6 +119,13 @@ impl Dock {
         self.close_popup(cx);
     }
 
+    /// Every tool's look is the page's to keep: shown at once here, and told to it.
+    pub(super) fn set_looks(&mut self, to: Looks, cx: &mut Context<Self>) {
+        let was = self.looks.replace(to);
+        if was.is_none_or(|w| w.poe2 != to.poe2) { cx.emit(DockEvent::Page(json!({ "id": "rail", "do": "art", "arg": if to.poe2 { "poe2" } else { "poe1" } }))) }
+        if was.is_none_or(|w| w.size != to.size) { cx.emit(DockEvent::Page(json!({ "id": "rail", "do": "ui-size", "arg": to.size.to_string() }))) }
+        cx.notify();
+    }
     fn layout_menu(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let (flat, size) = { let s = self.settings.borrow(); (s.dock_flat(), s.dock_size()) };
         let head = |t: &'static str| div().flex().items_center().gap(px(6.)).px(px(8.)).pt(px(5.)).pb(px(3.)).text_size(SM).text_color(DIM).child(t);
@@ -123,13 +133,31 @@ impl Dock {
             .map(|d| if on { d.bg(CHIP_ON).border_color(FRAME_HI).text_color(GOLD_HI) } else { d.bg(CHIP_GROUND).border_color(CHIP_LINE).text_color(DIM) })
             .hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI)).child(t);
         let row = || div().flex().flex_none().gap(px(4.)).px(px(6.)).pb(px(5.));
+        let rule = || div().h(px(1.)).mx(px(2.)).my(px(4.)).bg(LINE);
+        // Until the page has said: each game starts on its own art.
+        let looks = self.looks.unwrap_or(Looks { poe2: self.settings.borrow().poe2(), size: 100 });
+        let me = cx.entity();
+        let step = |sign: char, name: &'static str, by: i64| {
+            let (to, me) = ((looks.size + by).clamp(UI_SIZES.0, UI_SIZES.1), me.clone());
+            let on = to != looks.size;
+            div().id(name).flex_1().min_h(px(26.)).flex().items_center().justify_center().border_1().rounded(px(2.)).bg(CHIP_GROUND).border_color(CHIP_LINE).text_color(if on { DIM } else { FAINT }).child(icon(sign, SM)).tooltip(tip(name))
+                .when(on, |d| d.cursor_pointer().hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI)).on_click(move |_, _, cx| me.update(cx, |this, cx| this.set_looks(Looks { size: to, ..looks }, cx))))
+        };
         div().flex().flex_col()
             .child(div().px(px(8.)).pt(px(6.)).body(MD).bold().child("Toolbar layout and size"))
             .child(head("Layout"))
             .child(row().children([("Vertical", false), ("Horizontal", true)].map(|(t, on)| chip(t.into(), flat == on).on_click(cx.listener(move |this, _, w, cx| if flat != on { this.set_flat(on, w, cx) })))))
             .child(head("Size").child(caps("Ctrl + Wheel", 1.)))
             .child(row().children(SIZES.map(|s| chip(s.to_uppercase(), s == size).on_click(cx.listener(move |this, _, w, cx| this.set_size(s, w, cx))))))
-            .child(div().h(px(1.)).mx(px(2.)).my(px(4.)).bg(LINE))
+            .child(rule())
+            .child(div().px(px(8.)).pt(px(6.)).body(MD).bold().child("Tools look and size"))
+            .child(head("Theme"))
+            .child(row().children([("PoE 1", false), ("PoE 2", true)].map(|(t, on)| chip(t.into(), looks.poe2 == on)
+                .tooltip(tip(format!("{t}: The default UI theme of Path of Exile {}", if on { 2 } else { 1 })))
+                .on_click(cx.listener(move |this, _, _, cx| this.set_looks(Looks { poe2: on, ..looks }, cx))))))
+            .child(head("UI size"))
+            .child(row().child(step('\u{f068}', "Everything smaller", -UI_STEP)).child(div().flex_1().flex().items_center().justify_center().num(MD).child(format!("{}%", looks.size))).child(step('+', "Everything bigger", UI_STEP)))
+            .child(rule())
             .child(self.line('\u{f0e2}', "Reset toolbar position and size", true, false, cx, |this, _, cx| { this.change(cx, |s| s.reset_dock()); this.close_popup(cx) }))
             .into_any_element()
     }

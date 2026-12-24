@@ -15,6 +15,10 @@ import { MAIN_KEY } from './shelf'
 import { clockEvery, nativeActs, onClocks, runClocks } from './native'
 import { isTextBox, numberOf, pictureOf } from './native-card'
 import type { CardPicture } from './native-card'
+import { uiArt, WOKE_LOOKS } from '../ui/ui-art'
+import { clampUiSize, uiSize } from '../ui/ui-size'
+import { peekKey } from '../shared/key-peek'
+import { searchRequest } from '../search/widget'
 
 ensureDockConfig()
 useZone()
@@ -113,6 +117,8 @@ watch(keptWanted, (on) => {
 onUnmounted(() => { keptChanges.disconnect() })
 
 const all = computed(() => JSON.stringify({
+  // The toolbar's own pop-up over there picks them too.
+  look: { art: uiArt.value, size: uiSize.value },
   kept: kept.value,
   icons: dockEntries.value.map(said),
   problems: [...(hotkeys.summary.value ? [{ key: HOTKEY_PROBLEMS, text: hotkeys.summary.value }] : []), ...[...healthProblems].map(([key, text]) => ({ key, text }))],
@@ -216,6 +222,18 @@ function typed (id: string, act: string, box: number, what: string) {
   }
   nextTick(measure).catch(() => {})
 }
+// What the toolbar over there can't do itself.
+const RAIL_ACTS: Record<string, (arg: string) => void> = {
+  'search': (query) => { searchRequest.value = { query } },
+  'key-peek': (id) => {
+    const w = wm.widgets.value.find(w => w.wmId === Number(id))
+    if (w) peekKey(w as unknown as Parameters<typeof peekKey>[0])
+  },
+  'art': (id) => { uiArt.value = WOKE_LOOKS.find(l => l.id === id)?.id ?? uiArt.value },
+  'ui-size': (size) => { uiSize.value = clampUiSize(Number(size)) }
+}
+for (const [act, run] of Object.entries(RAIL_ACTS)) nativeActs.set(`rail:${act}`, run)
+onUnmounted(() => { for (const act of Object.keys(RAIL_ACTS)) nativeActs.delete(`rail:${act}`) })
 const ear = Host.onEvent('MAIN->OVERLAY::woke-dock', heard)
 onUnmounted(() => { ear.abort() })
 </script>

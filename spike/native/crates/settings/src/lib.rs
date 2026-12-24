@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 pub mod dock;
+pub mod help;
 pub mod keys;
 pub mod merge;
 

@@ -334,6 +334,11 @@ impl Tools {
     pub fn to_dock(&self, what: &Value) {
         if let Some(w) = self.window.as_ref().filter(|w| w.ready) { w.browser.say(woke_pages::event("MAIN->OVERLAY::woke-dock", what.clone())) }
     }
+    /// The same, for what must not get lost: `wake` brings the page back for a
+    /// window it opens, or starts it.
+    pub fn ask_page(&mut self, what: &Value, wake: bool, cx: &mut Context<Self>) {
+        self.hand(Hand { words: woke_pages::event("MAIN->OVERLAY::woke-dock", what.clone()), wake }, cx)
+    }
     fn any_open(&self) -> bool {
         self.settings.borrow().widgets().iter().any(|w| w["wmWants"] == "show" && !w["wmType"].as_str().is_some_and(|k| NATIVE.contains(&k)))
     }
