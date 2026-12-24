@@ -542,10 +542,9 @@ impl Overlay {
     /// The other tools show beside the dock, but not over a price check.
     fn see_tools(&self, screen: Size<Pixels>, cx: &mut Context<Self>) {
         let on = self.dock_up();
-        let front = self.loot_up.as_ref().filter(|_| !self.hidden).map(|_| {
-            let b = self.loot_standing(screen);
-            [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32)
-        });
+        let loot = self.loot_up.as_ref().filter(|_| !self.hidden).map(|_| self.loot_standing(screen));
+        let front = loot.into_iter().chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden))
+            .map(|b| [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32)).collect();
         self.tools.update(cx, |t, cx| { t.under(front); t.show(on, cx) });
     }
     fn tool_said(&mut self, e: &ToolsEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -1341,6 +1340,12 @@ impl Render for Overlay {
         self.see_tools(screen, cx);
         let solid = if self.pinned && !self.active && !self.hovered { 0.45 } else { 1. };
         div().id("overlay").track_focus(&self.keys)
+            // Before what is under the mouse hears it: a click that asks the page for a tool counts anew.
+            .capture_any_mouse_down(cx.listener(|this, _, _, cx| this.tools.update(cx, |t, _| t.went_elsewhere())))
+            // Letters typed before the tool is there don't count, nor a key still held from the game.
+            .capture_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
+                if !e.is_held && w.focused(cx).is_some_and(|f| f != this.keys) { this.tools.update(cx, |t, _| t.went_elsewhere()) }
+            }))
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
                 if this.rig_typed(&e.keystroke.key) { return cx.stop_propagation() }
                 let m = e.keystroke.modifiers;

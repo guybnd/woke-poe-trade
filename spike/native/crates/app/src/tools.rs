@@ -101,7 +101,7 @@ pub struct Tools {
     /// The tool a browser just started draws unseen: the first one you open comes as quickly as the next.
     trying: Option<i64>,
     /// The loot filter's window, in real pixels from the game's corner.
-    front: Option<[i32; 4]>,
+    front: Vec<[i32; 4]>,
     /// When the browser broke, the last few minutes.
     ends: Vec<Instant>,
     /// The game is gone: the window ends once the page's last changes are in.
@@ -118,14 +118,14 @@ impl Tools {
         }).detach();
         let hands = tell.clone();
         game_actions::on_hand(move |h| { let _ = hands.unbounded_send((0, Heard::Hand(h))); });
-        Tools { settings, window: None, todo: vec![], hands: Waiting::default(), seen: false, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: None, ends: vec![], leaving: None, asked: Asked::default() }
+        Tools { settings, window: None, todo: vec![], hands: Waiting::default(), seen: false, rect: Rect::default(), host, tell, count: 0, keep: Keep::chosen(), resting: false, rests: 0, trying: None, front: vec![], ends: vec![], leaving: None, asked: Asked::default() }
     }
 
     /// Opens or shuts a tool's window.
     pub fn set(&mut self, id: i64, open: bool, cx: &mut Context<Self>) {
         if self.leaving.is_some() { self.shut() }
-        // The overlay comes up after this, and takes the keyboard first.
-        if open && !self.seen { self.asked.want_keys(Instant::now()) }
+        // With the game in front the overlay comes up after this, and takes the keyboard first.
+        if open { self.asked.want_keys(Instant::now()) }
         self.seen |= open;
         if self.window.is_none() {
             self.settings.borrow_mut().set_open(id, open);
@@ -294,7 +294,7 @@ impl Tools {
         });
         match browser {
             Ok(browser) => {
-                browser.under(self.front);
+                browser.under(self.front.clone());
                 self.host.speaks(browser.mouth());
                 self.window = Some(Window { id, browser, page: s.value.clone(), before: None, ready: false, shown: vec![] })
             }
@@ -316,9 +316,11 @@ impl Tools {
         }).detach();
     }
 
-    /// A native window that lies in front while it has the keyboard, or none.
-    pub fn under(&mut self, front: Option<[i32; 4]>) {
-        if std::mem::replace(&mut self.front, front) != front && let Some(w) = &self.window { w.browser.under(front) }
+    /// The native windows that lie in front while the overlay has the keyboard.
+    pub fn under(&mut self, front: Vec<[i32; 4]>) {
+        if self.front == front { return }
+        if let Some(w) = &self.window { w.browser.under(front.clone()) }
+        self.front = front;
     }
     pub fn placed(&mut self, r: Rect) {
         self.rect = r;
@@ -355,6 +357,8 @@ impl Tools {
             let _ = this.update(cx, |this, _| if !this.resting { this.ask() });
         }).detach();
     }
+    /// The player clicked or typed in a window of our own.
+    pub fn went_elsewhere(&mut self) { self.asked.went_elsewhere() }
     /// To the tool the player asked for, once it's there and the overlay is up.
     fn give_keys(&mut self) {
         if !self.asked.wants_keys() { return }
@@ -427,13 +431,13 @@ impl Tools {
                 w.browser.say(focus(self.seen));
                 if self.seen {
                     w.browser.show(true);
-                    w.browser.focus();
+                    if self.asked.may_take() { w.browser.focus() }
                 }
                 let hands = self.hands.take(Instant::now());
                 let (any, keys) = (!hands.is_empty(), hands.iter().any(|w| with_overlay(w)));
                 for words in hands { w.browser.say(words) }
                 if !self.todo.is_empty() || *self.settings.borrow().value.as_object().unwrap() != *w.page.as_object().unwrap() { self.ask() }
-                if any { self.expect(keys, cx) }
+                if any { self.expect(keys && self.asked.may_take(), cx) }
             },
             Heard::Said(Said::Save { value, text, temporary, quiet }) => {
                 if temporary { return }
@@ -476,7 +480,11 @@ impl Tools {
                 }
                 self.pass();
                 let Some(w) = self.window.as_mut() else { return };
-                if todo.iter().any(|t| t.1) && self.seen { w.browser.focus() }
+                if todo.iter().any(|t| t.1) && self.seen && self.asked.may_take() {
+                    w.browser.focus();
+                    // That was it: none is owed.
+                    self.asked.takes_keys(true, true, Instant::now());
+                }
             }
             // It took the last settings in. The hotkeys are set from the settings themselves.
             Heard::Said(Said::HostConfig(_)) => w.before = None,
