@@ -186,6 +186,8 @@ try {
   check(!/Installing 1\./.test(log) && asarHash() === hashTest, 'it does not update itself back')
   const ocr = fs.readdirSync(path.join(appDir(), 'resources/cv-ocr'))
   check(!ocr.some(f => /opencv/.test(f)) && ocr.some(f => /tesseract/.test(f)), 'OpenCV is gone from the installed files', ocr.join(' '))
+  const cold = await fetch('http://localhost:8585/').then(async r => `${r.status} ${await r.text()}`)
+  check(/^403 .*Open in Browser/s.test(cold), 'a browser without the tray link is told how to open the page')
   await app.reader()
   await app.priceCheck('install-check/poe1.txt', 'Adds 7 to 13 Physical Damage to Attacks')
   await app.quit()
@@ -232,6 +234,25 @@ try {
 
   console.log('\n== 5. Back to 1.330.47: test build, a save, then the released installer over it')
   await install(TEST)
+  fs.renameSync(DATA, `${DATA}-aside`)
+  spawn(path.join(appDir(), 'Woke PoE Trade.exe'), ['--remote-debugging-port=9333'], { detached: true, stdio: 'ignore' }).unref()
+  let setup = ''
+  for (let i = 0; i < 60 && setup.length < 40; i++) {
+    await wait(500)
+    try {
+      const page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find(p => p.type === 'page' && /#setup/.test(p.url))
+      if (!page) continue
+      const ws = new WebSocket(page.webSocketDebuggerUrl)
+      await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject })
+      ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: 'document.body.innerText', returnByValue: true } }))
+      setup = await new Promise(resolve => { ws.onmessage = m => resolve(JSON.parse(m.data).result?.result?.value ?? ''); setTimeout(() => resolve(''), 5000) })
+      ws.close()
+    } catch {}
+  }
+  check(setup.length >= 40, 'a new player gets the setup window', setup.replace(/\s+/g, ' ').slice(0, 160))
+  if (running()) execFileSync('taskkill', ['/F', '/IM', 'Woke PoE Trade.exe'])
+  await wait(3000)
+  fs.rmSync(DATA, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }); fs.renameSync(`${DATA}-aside`, DATA)
   app = await start('test build once more'); await app.quit()
   const last = readCfg()
   await install(RELEASED)

@@ -24,7 +24,7 @@ jobs:
         gh release download v1.330.47 -p 'Woke-PoE-Trade-Setup-*.exe' -D released -R "$GITHUB_REPOSITORY"
         mkdir test-build
         zstd -d --long=28 --patch-from=released/Woke-PoE-Trade-Setup-1.330.47.exe install-check/new.patch -o test-build/Woke-PoE-Trade-Setup-1.330.47.exe
-        echo "2548f1032414ffc72846cc60ba6b645bdd76663bbde6afe67efa0f75e332a49b  test-build/Woke-PoE-Trade-Setup-1.330.47.exe" | sha256sum -c
+        echo "10a100647d8a3d5d7266de3fa153f11ea6f173737fdfd6883992c7d191fb2c69  test-build/Woke-PoE-Trade-Setup-1.330.47.exe" | sha256sum -c
     - run: node install-check/check.mjs
     - if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
