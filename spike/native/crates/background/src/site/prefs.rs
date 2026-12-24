@@ -139,6 +139,7 @@ impl Prefs {
     }
 
     fn save(&self, v: &Values) {
+        let _file = woke_prefs_lock::hold();
         let mut all = match read_strict(&self.file) {
             Ok(Some(Value::Object(m))) => m,
             Ok(_) => Map::new(),
@@ -162,5 +163,40 @@ impl Values {
     }
     pub fn set_exclude(&mut self, keys: Vec<Value>) {
         (self.exclude, self.exclude_chosen) = (keys, true);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The settings window writes the same file: neither loses the other's.
+    #[test]
+    fn two_writers_keep_each_others_settings() {
+        let dir = std::env::temp_dir().join(format!("woke-prefs-{}", std::process::id()));
+        let file = dir.join("apt-data/woke-app.json");
+        write(&file, r#"{"stashReader":true,"stashReaderChosen":true,"theirs":-1}"#).unwrap();
+        let ours = Prefs::new(&dir);
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                for i in 0..100 {
+                    ours.set(move |v| v.poe2 = i % 2 == 0);
+                    assert_eq!(read_strict(&file).unwrap().unwrap()["poe2StashSync"], json!(i % 2 == 0));
+                }
+            });
+            s.spawn(|| {
+                for i in 0..100 {
+                    let held = woke_prefs_lock::hold();
+                    let mut all = read_strict(&file).unwrap().unwrap();
+                    all["theirs"] = json!(i);
+                    write(&file, &lined(&all, "  ")).unwrap();
+                    drop(held);
+                    assert_eq!(read_strict(&file).unwrap().unwrap()["theirs"], json!(i));
+                }
+            });
+        });
+        let end = read_strict(&file).unwrap().unwrap();
+        assert_eq!((&end["theirs"], &end["poe2StashSync"], &end["stashReader"]), (&json!(99), &json!(false), &json!(true)));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

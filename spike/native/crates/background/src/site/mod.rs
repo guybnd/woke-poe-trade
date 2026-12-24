@@ -178,7 +178,7 @@ impl Site {
         // JSON for most of it, HTML for the account page.
         let req = if req.body.is_none() { req.with("Accept", "application/json, text/html;q=0.9") } else { req };
         let r = self.transport.send(&req.stay())?;
-        Ok(Reply { status: r.status, headers: r.headers, body: items::body(&r.body).into_owned() })
+        Ok(Reply { status: r.status, headers: r.headers, body: String::from_utf8(r.body).unwrap_or_else(|e| items::body(e.as_bytes()).into_owned()) })
     }
     fn ask_account(&self) -> Result<Reply, String> {
         self.send(Request::get(SITE, "/my-account"))

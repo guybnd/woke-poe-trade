@@ -3,7 +3,7 @@
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { Side, today as startToday, Tally, middle, sleep } from './sides.mjs'
+import { Side, today as startToday, Tally, clocks, sleep } from './sides.mjs'
 
 const [todayJs, serve, outDir] = process.argv.slice(2)
 const fixtures = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../testing/fixtures')
@@ -60,8 +60,8 @@ for (const game of ['poe1', 'poe2']) {
       }
     }
     tally.same(`${game} ${area}`, `${op} ${JSON.stringify(typeof args === 'function' ? args(0) : args)?.slice(0, 200)}`, ...got)
-    if (times > 1) speed.push([game, area, middle(ms[0]), middle(ms[1])])
-    else if (area.startsWith('first')) speed.push([game, area, ms[0][0], ms[1][0]])
+    if (times > 1) speed.push([game, area, ...ms])
+    else if (area.startsWith('first')) speed.push([game, area, ...ms])
     answers = got
     return got[0].data
   }
@@ -238,7 +238,9 @@ for (const game of ['poe1', 'poe2']) {
   await ask('prices of 60 items over 14 days, again', 'market-daily-prices', { league: 'Mirage', names, days: 14, before: today }, 9)
   await ask('first history of an item, 45 days', 'market-daily-item', { league: 'Mirage', type: 'Type4', name: 'Some Item Name 2', variant: '' })
   await ask('history of an item, again', 'market-daily-item', { league: 'Mirage', type: 'Type4', name: 'Some Item Name 2', variant: '' }, 15)
-  // Today looks through a day's rows from the first: that one is near the start.
+  // Today looks through a day's rows from the first: the first of these are near
+  // the start, the case it is best at.
+  await ask('history of new items near the top', 'market-daily-item', (n) => ({ league: 'Mirage', type: `Type${(20 + n * 2) % 25}`, name: `Some Item Name ${10 + n}`, variant: '' }), 15)
   await ask('history of other items', 'market-daily-item', (n) => ({ league: 'Mirage', type: `Type${(9000 + n * 200) % 25}`, name: `Some Item Name ${4500 + n * 100}`, variant: '' }), 15)
   await ask('prices of 60 items, history open', 'market-daily-prices', { league: 'Mirage', names, days: 14, before: today }, 9)
   await ask('all prices of a day', 'market-daily-date', { league: 'Mirage', date: dayTexts[3][0] }, 9)
@@ -251,7 +253,6 @@ for (const game of ['poe1', 'poe2']) {
   fs.rmSync(dir, { recursive: true, force: true })
 }
 
-console.log('\nms (middle of several, or the first)                 today    native')
-for (const [game, what, a, b] of speed) console.log(`  ${game} ${what.padEnd(42)} ${a.toFixed(2).padStart(8)}  ${b.toFixed(2).padStart(8)}${b > a ? '  SLOWER' : ''}`)
+clocks(speed)
 tally.report()
 process.exit(tally.bad ? 1 : 0)

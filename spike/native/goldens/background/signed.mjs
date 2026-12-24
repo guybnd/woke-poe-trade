@@ -5,7 +5,7 @@
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { Side, today, Tally, middle, sleep } from './sides.mjs'
+import { Side, today, Tally, clocks, sleep } from './sides.mjs'
 
 const [todayJs, serve, outDir] = process.argv.slice(2)
 const fixtures = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../testing/fixtures')
@@ -242,7 +242,7 @@ async function clocked (game) {
       for (const [i, s] of p.sides.entries()) { const r = await s.ask(op, args); ms[i].push(from === 'reply' ? performance.now() - s.replied : r.ms) }
     }
     await sleep(200); for (const s of p.sides) s.take()
-    speed.push([game, what, ...ms.map(middle)])
+    speed.push([game, what, ...ms])
   }
   await timed('reads a tab of 6,000 items', 'stash-reader-read', undefined, 'reply', MIN)
   await timed('shows the saved stash', 'stash-cache', {})
@@ -432,7 +432,6 @@ for (const game of ['poe1', 'poe2']) {
   await clocked(game)
 }
 
-console.log('\nms (middle of several)                      today    native')
-for (const [game, what, a, b] of speed) console.log(`  ${game} ${what.padEnd(36)} ${a.toFixed(2).padStart(8)}  ${b.toFixed(2).padStart(8)}${b > a ? '  SLOWER' : ''}`)
+clocks(speed)
 tally.report()
 process.exit(tally.bad ? 1 : 0)
