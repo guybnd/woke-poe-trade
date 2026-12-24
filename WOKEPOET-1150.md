@@ -14,6 +14,7 @@ history:
     user: Claude (connector)
     date: '2026-12-24T00:44:38.610Z'
     comment: Created ticket.
+    id: a-2026-12-24t00-44-38-610z
 ---
 > Filed by Claude through the connector. The user did not write this text.
 
