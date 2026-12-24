@@ -48,6 +48,8 @@ const doors = {
     await webContents.executeJavaScript(`window.hostSocket.dispatchEvent(new MessageEvent('message', { data: ${JSON.stringify(JSON.stringify(event))} })); true`)
     return true
   },
+  // Asks Windows for the front, as the app does. Windows may say no.
+  async askFront () { page().focus(); return true },
   async quit () { setTimeout(() => app.quit(), 50); return true }
 }
 app.whenReady().then(() => {

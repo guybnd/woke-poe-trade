@@ -1,5 +1,5 @@
-// main/native: the binaries and C source are the ones we took over, byte for
-// byte, and the installed app finds its addons where the build puts them.
+// main/native: the binaries and C source are the recorded ones, byte for byte
+// (taken over, or built by us: see its README.md), and the installed app finds its addons where the build puts them.
 import { describe, it, expect, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
@@ -60,7 +60,7 @@ describe('the native addons we keep', () => {
   // may not have: the real-Electron smoke test covers it there.
   it.runIf(process.platform === 'win32' && process.arch === 'x64')('load, with the functions we call', () => {
     expect(slashes(addonFile('uiohook'))).toContain('main/native/uiohook/prebuilds/win32-x64/')
-    expect(Object.keys(loadAddon<object>('overlay-window')).sort()).toEqual(['activateOverlay', 'focusTarget', 'screenshot', 'start'])
+    expect(Object.keys(loadAddon<object>('overlay-window')).sort()).toEqual(['activateOverlay', 'focusTarget', 'overlayInFront', 'screenshot', 'start'])
     expect(Object.keys(loadAddon<object>('uiohook')).sort()).toEqual(['keyTap', 'start', 'stop'])
   })
 })

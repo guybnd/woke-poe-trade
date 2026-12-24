@@ -125,6 +125,21 @@ napi_value ow_event_to_js_object(napi_env env, struct ow_event* event) {
     NAPI_FATAL_IF_FAILED(status, "ow_event_to_js_object", "napi_define_properties");
     return event_obj;
   }
+#ifdef _WIN32
+  else if (event->type == OW_BLUR) {
+    napi_value e_to_overlay;
+    status = napi_get_boolean(env, event->data.blur.to_overlay, &e_to_overlay);
+    NAPI_FATAL_IF_FAILED(status, "ow_event_to_js_object", "napi_get_boolean");
+
+    napi_property_descriptor descriptors[] = {
+      { "type",      NULL, NULL, NULL, NULL, e_type,       napi_enumerable, NULL },
+      { "toOverlay", NULL, NULL, NULL, NULL, e_to_overlay, napi_enumerable, NULL },
+    };
+    status = napi_define_properties(env, event_obj, sizeof(descriptors) / sizeof(descriptors[0]), descriptors);
+    NAPI_FATAL_IF_FAILED(status, "ow_event_to_js_object", "napi_define_properties");
+    return event_obj;
+  }
+#endif
   else {
     napi_property_descriptor descriptors[] = {
       { "type", NULL, NULL, NULL, NULL, e_type, napi_enumerable, NULL },
@@ -206,6 +221,15 @@ napi_value AddonFocusTarget(napi_env env, napi_callback_info info) {
   return NULL;
 }
 
+#ifdef _WIN32
+napi_value AddonOverlayInFront(napi_env env, napi_callback_info _info) {
+  napi_value in_front;
+  napi_status status = napi_get_boolean(env, ow_overlay_in_front(), &in_front);
+  NAPI_THROW_IF_FAILED(env, status, NULL);
+  return in_front;
+}
+#endif
+
 napi_value AddonScreenshot(napi_env env, napi_callback_info info) {
   napi_status status;
 
@@ -250,6 +274,13 @@ NAPI_MODULE_INIT() {
   NAPI_FATAL_IF_FAILED(status, "NAPI_MODULE_INIT", "napi_create_function");
   status = napi_set_named_property(env, exports, "screenshot", export_fn);
   NAPI_FATAL_IF_FAILED(status, "NAPI_MODULE_INIT", "napi_set_named_property");
+
+#ifdef _WIN32
+  status = napi_create_function(env, NULL, 0, AddonOverlayInFront, NULL, &export_fn);
+  NAPI_FATAL_IF_FAILED(status, "NAPI_MODULE_INIT", "napi_create_function");
+  status = napi_set_named_property(env, exports, "overlayInFront", export_fn);
+  NAPI_FATAL_IF_FAILED(status, "NAPI_MODULE_INIT", "napi_set_named_property");
+#endif
 
   status = napi_add_env_cleanup_hook(env, AddonCleanUp, NULL);
   NAPI_FATAL_IF_FAILED(status, "NAPI_MODULE_INIT", "napi_add_env_cleanup_hook");

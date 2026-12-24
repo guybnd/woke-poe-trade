@@ -27,7 +27,9 @@ export interface AttachEvent extends Rectangle {
 }
 
 type TargetEvent =
-  | { type: typeof FOCUS | typeof BLUR | typeof DETACH }
+  | { type: typeof FOCUS | typeof DETACH }
+  // Whether the game lost it to the overlay. undefined on Linux.
+  | { type: typeof BLUR, toOverlay?: boolean }
   | ({ type: typeof MOVERESIZE } & Rectangle)
   | ({ type: typeof ATTACH } & AttachEvent)
 
@@ -35,6 +37,7 @@ export interface OverlayAddon {
   start: (overlayHandle: Buffer | undefined, title: string, onEvent: (e: TargetEvent) => void) => void
   activateOverlay: () => void
   focusTarget: () => void
+  overlayInFront?: () => boolean // Windows only
   screenshot: () => Buffer
 }
 
@@ -78,6 +81,14 @@ class OverlayFollower {
   private handingFocusTo?: 'overlay' | 'game'
   private placedAt = 0
   private placeTimer?: NodeJS.Timeout
+
+  // Whether Windows has the overlay in front. Electron's own isFocused() is only
+  // about the windows of our program: when Windows refuses to bring the overlay
+  // to the front, Electron says it's focused while another program has the keys.
+  get overlayHasFocus () {
+    if (!this.window) return false
+    return addon.overlayInFront ? addon.overlayInFront() : this.window.isFocused()
+  }
 
   // Starts watching for a window titled exactly `title`. With no window there's
   // nothing to place: only the events and `targetBounds`. Works once.
@@ -135,7 +146,9 @@ class OverlayFollower {
         break
       case BLUR:
         this.targetHasFocus = false
-        if (this.handingFocusTo !== 'overlay' && !this.window?.isFocused()) this.window?.hide()
+        // What the addon saw, not what we asked for or what Electron believes:
+        // Windows can refuse the overlay the front (see overlayHasFocus).
+        if (!(e.toOverlay ?? (this.handingFocusTo === 'overlay' || this.window?.isFocused()))) this.window?.hide()
         this.events.emit('blur')
         break
       case DETACH:
