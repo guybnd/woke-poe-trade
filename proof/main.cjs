@@ -1,9 +1,12 @@
 const { app } = require('electron'); const { spawn } = require('child_process'); const readline = require('readline'); const path = require('path')
+process.on('unhandledRejection', e => { console.error('Error', e); app.exit(1) })
 app.whenReady().then(async () => {
   const { HostClipboard } = require(process.env.PROOF_CODE)
   const host = new HostClipboard({ write: s => console.log(s) })
   const kid = spawn(process.env.PROOF_COPY, [process.env.PROOF_ITEM], { stdio: ['pipe', 'pipe', 'inherit'] })
   const lines = readline.createInterface({ input: kid.stdout })[Symbol.asyncIterator]()
+  // Its first copy is slow: .NET starts up.
+  kid.stdin.write('go\n'); await lines.next()
   const took = []
   for (let i = 0; i < 200; i++) {
     const read = host.readItemText().then(() => performance.timeOrigin + performance.now())
