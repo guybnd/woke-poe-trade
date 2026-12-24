@@ -182,8 +182,8 @@
         </div>
         <div v-if="pasteNote" class="text-xs w-faint">{{ pasteNote }}</div>
         <div v-if="shown" :class="$style.why" data-no-item-tip="the item's name is in the list below, with its tooltip">
-          <span v-for="t in shown.terms" :key="t.key" :class="[$style.chip, { [$style.off]: !t.counts }]" :title="t.counts ? WEIGHT_LABEL[t.key] : `${WEIGHT_LABEL[t.key]}: doesn't count here (only the biggest mark counts, and none on a corrupted or mirrored item)`">
-            <i :class="KEY_ICON[t.key]?.[0] ?? ICON_OF[t.key]" :style="{ color: KEY_ICON[t.key]?.[1] }" /> {{ CHIP_LABEL[t.key] ?? WEIGHT_LABEL[t.key] }} <b :class="ptsOf(t.key) < 0 ? $style.negText : ''">{{ pointsText(shownFit[t.key] ?? ptsOf(t.key)) }}</b>
+          <span v-for="t in shown.terms" :key="t.key" :class="[$style.chip, { [$style.off]: !t.counts }]" :title="t.counts ? weightLabel(t.key) : `${weightLabel(t.key)}: doesn't count here (only the biggest mark counts, and none on a corrupted or mirrored item)`">
+            <i :class="KEY_ICON[t.key]?.[0] ?? ICON_OF[t.key]" :style="{ color: KEY_ICON[t.key]?.[1] }" /> {{ chipLabel(t.key) }} <b :class="ptsOf(t.key) < 0 ? $style.negText : ''">{{ pointsText(shownFit[t.key] ?? ptsOf(t.key)) }}</b>
           </span>
           <span v-if="shown.it.extra" :class="$style.chip" title="Your extra score for this base and its class, on top of its rank" data-weights-extra>
             <i class="fas fa-plus-minus" /> {{ EXTRA_LABEL }} <b :class="shown.it.extra < 0 ? $style.negText : ''">{{ pointsText(shownFit.extra ?? shown.it.extra) }}</b>
@@ -238,7 +238,7 @@ import { EXTRA_LABEL, LOOK_CHANNELS, LOOK_KEYS, LOOK_LABEL, MARK_KEYS, liveMult,
 import type { BaseRow, LookChannel, LookKey, RankKey, WeightItem, WeightKey } from './weights'
 import { itemFacts } from './item-facts'
 import type { ItemFacts } from './item-facts'
-import { CHIP_LABEL, SAMPLES, pastedRare, sampleTip, factsOf, fitPoints, fromPoints, itemOf, points, pointsText, sampleBase, samplePile } from './weight-samples'
+import { SAMPLES, chipLabel, pastedRare, sampleTip, factsOf, fitPoints, fromPoints, itemOf, points, pointsText, sampleBase, samplePile } from './weight-samples'
 
 const props = defineProps<{
   store: LootFilterStore

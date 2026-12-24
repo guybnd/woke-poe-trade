@@ -1,0 +1,1 @@
+- Price check: when the trade site is slow, you can press Try again after 5 seconds, and whichever answer comes first shows. With no answer for 10 seconds, loading stops and the window says so. Bulk does the same. Listings already loaded stay.

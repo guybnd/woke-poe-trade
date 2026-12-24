@@ -130,6 +130,12 @@ impl Names {
     }
 }
 
+/// Whether a rule of its own for this base would stay in the file. `listed`:
+/// the Loot sections' own names count too.
+pub fn can_name(cx: &Ctx, name: &str, listed: bool) -> bool {
+    let name = if cx.poe2() { name } else { crate::gem_bases::plain(cx, name).map_or(name, |n| n.as_str()) };
+    listed && cx.rows.iter().any(|r| r.name == name) || known_base(cx, name)
+}
 /// Takes bases the data doesn't know out of our own rules. `listed`: the Loot
 /// sections' own names count too.
 pub fn drop_unknown(cx: &Ctx, doc: &mut Doc, listed: bool) -> usize {
