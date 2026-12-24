@@ -88,16 +88,6 @@ searcher), Session story and Death recap (now part of Sessions).
 - **Loot filter calls (`filter-*`, `game-filter`) aren't answered here.** The
   native loot filter owns them.
 
-## Notices
-
-The page shows its notices (settings back from a backup, a crash last time, an update ready) at the top of the open overlay. With no tool open the app hides the page, so it now says when it has one: `Said::Notices(true)`, and `false` once none is left. The app has to keep the page on screen for it, as for an open tool. In `crates/app/src/tools.rs`:
-
-1. A field `notices: bool` in `Tools`, `false` in `new` and in `shut`.
-2. `any_open` answers `self.notices || ...`.
-3. In `heard`, above the last `Heard::Said(said)`:
-   `Heard::Said(Said::Notices(on)) => { self.notices = on; if on && self.resting { self.wake() } else if !on { self.ask() } }`
-   (`ask` ends in `Flushed`, which rests the browser when nothing else is open.)
-
 ## Hotkey fields
 
 The page's script takes Escape, Ctrl + W, the overlay's own key and the tools' keys before the page does, as today's main process does. A field that waits for a new hotkey (`data-takes-hotkey`) now gets them all while it waits, also Escape, which cancels there (the few old plain fields leave Escape and Ctrl + W). The app holds no hotkeys while the overlay has the keyboard (`platform.rs`, `unregister` in `on_foreground`), except the rescue key. Left for Windows: Alt with a key in the real web view.

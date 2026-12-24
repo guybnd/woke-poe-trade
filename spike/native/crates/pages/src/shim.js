@@ -10,7 +10,6 @@
   const app = window.chrome.webview
   const say = text => { app.postMessage(text) }
   const tellApp = what => { say('!' + JSON.stringify(what)) }
-  window.wokeTell = tellApp
   let overlayKey = key
   let panelKeys = new Set()
   const post = window.setTimeout

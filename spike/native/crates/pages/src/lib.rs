@@ -104,9 +104,6 @@ pub enum Said {
     Flushed,
     /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
     Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
-    /// The page has a notice for the player (a crash last time, settings from a
-    /// backup, an update), or no more: it shows while the overlay is open.
-    Notices(bool),
     /// A window the app draws itself, asked for on the page.
     OpenNative(String),
     /// An item to price in the native price check, at a place in real pixels
@@ -283,7 +280,6 @@ impl Pages {
             return Said::Nothing;
         }
         if let Some(site) = v.get("site") { return sites::read(site).map_or(Said::Nothing, Said::Site) }
-        if let Some(on) = v["notices"].as_bool() { return Said::Notices(on) }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative(kind.into()) }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);

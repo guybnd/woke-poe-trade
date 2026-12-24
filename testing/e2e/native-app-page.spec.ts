@@ -1,19 +1,12 @@
-// What the native app needs from the page beside its windows: a hotkey field
-// that gets every key, and word of a notice waiting for the player.
+// The native app's page script takes the overlay's own keys before the page
+// does, but a hotkey field that waits for a new one gets every key.
 import type { Page } from '@playwright/test'
 import { test, expect } from './harness'
 import type { Overlay } from './harness'
 import { poe2League, routePoe2 } from './poe2-world'
 
 type Game = 'poe1' | 'poe2'
-const native = (page: Page) => page.addInitScript(() => {
-  const w = window as unknown as { wokeNative?: string[], told: unknown[] }
-  w.wokeNative = ['menu', 'price-check']
-  w.told = []
-  let real: ((what: unknown) => void) | undefined
-  Object.defineProperty(w, 'wokeTell', { get: () => (what: unknown) => { w.told.push(what); real?.(what) }, set: f => { real = f } })
-})
-const told = (page: Page) => page.evaluate(() => (window as unknown as { told: Array<{ notices?: boolean }> }).told.filter(t => t.notices != null).map(t => t.notices))
+const native = (page: Page) => page.addInitScript(() => { (window as { wokeNative?: string[] }).wokeNative = ['menu', 'price-check'] })
 async function boot (overlay: Overlay, game: Game) {
   if (game === 'poe2') await routePoe2(overlay)
   await overlay.boot({ overlayActive: true, game, patch: (c: Record<string, unknown>) => { if (game === 'poe2') poe2League(c as never) } })
@@ -42,25 +35,6 @@ for (const game of ['poe1', 'poe2'] as const) {
     await field.click()
     await field.press('Backspace')
     await expect(field).toHaveText('No key')
-    expect(overlay.errors).toEqual([])
-  })
-
-  test(`the app hears of a notice while the overlay is closed, and that it is gone (${game})`, async ({ overlay, page }) => {
-    await native(page)
-    await page.route(u => u.pathname === '/config', async route => {
-      const got = await route.fetch()
-      await route.fulfill({ json: { ...await got.json(), configNotice: 'restored' } })
-    })
-    if (game === 'poe2') await routePoe2(overlay)
-    await overlay.boot({ game, patch: (c: Record<string, unknown>) => { if (game === 'poe2') poe2League(c as never) } })
-    const notice = page.getByText('settings came back from a backup')
-    await expect.poll(() => told(page)).toContain(true)
-    await expect(notice).toHaveCount(0)
-    await overlay.pressHotkey(overlay.config.overlayKey as string)
-    await expect(notice).toBeVisible()
-    await page.getByRole('button', { name: 'Dismiss', exact: true }).click()
-    await expect(notice).toHaveCount(0)
-    expect((await told(page)).at(-1)).toBe(false)
     expect(overlay.errors).toEqual([])
   })
 }
