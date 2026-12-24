@@ -26,17 +26,21 @@ pub fn installed() -> Option<String> {
     None
 }
 
-/// Puts it in when it's missing; may take a minute. `folder`: for the
-/// installer, removed after. The version that is there then.
-pub fn ensure(web: &dyn Web, folder: &Path) -> Result<String, String> { ensure_from(web, FROM, folder) }
+/// Puts it in when it's missing; may take a minute. The version that is there then.
+pub fn ensure(web: &dyn Web) -> Result<String, String> { ensure_from(web, FROM) }
 #[doc(hidden)]
-pub fn ensure_from(web: &dyn Web, from: &str, folder: &Path) -> Result<String, String> {
+pub fn ensure_from(web: &dyn Web, from: &str) -> Result<String, String> {
+    if let Some(v) = installed() { return Ok(v) }
+    // Setup and the app may both want it: the second waits for the first.
+    #[cfg(windows)]
+    let _one = crate::win::Turn::take("Local\\woke-web-view", 300_000);
     if let Some(v) = installed() { return Ok(v) }
     let bytes = crate::fetch::read(web, from, 64 << 20)?;
-    std::fs::create_dir_all(folder).map_err(|e| crate::said("Couldn't make", folder, e))?;
+    let folder = std::env::temp_dir().join(format!("woke-web-view-{}-{}", std::process::id(), crate::now_ms()));
+    std::fs::create_dir(&folder).map_err(|e| crate::said("Couldn't make", &folder, e))?;
     let file = folder.join("MicrosoftEdgeWebview2Setup.exe");
     let done = crate::write_whole(&file, &bytes).and_then(|_| run(&file));
-    let _ = std::fs::remove_file(&file);
+    let _ = std::fs::remove_dir_all(&folder);
     done?;
     installed().ok_or_else(|| "Microsoft's installer ended, but its web view still isn't there".into())
 }

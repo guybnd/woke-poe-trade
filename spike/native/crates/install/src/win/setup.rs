@@ -16,28 +16,30 @@ pub fn install(from: &Path) -> Result<Root, String> {
     let v = m.version;
     std::fs::create_dir_all(&root.0).map_err(|e| crate::said("Couldn't make", &root.0, e))?;
     let first = !root.0.join("state.json").exists();
-    {
-        let _held = match root.hold_files()? {
-            Some(h) => h,
-            // The app is fetching an update: closing it stops that.
-            None => { stop(&who.id); root.hold_files()?.ok_or("An update is being installed. Try again in a moment.")? }
-        };
-        // The same version again repairs it: its files may be the reason for setup.
-        println!("Copying files");
-        let into = root.incoming(v);
-        let last = std::sync::atomic::AtomicU64::new(0);
-        let told = |got: u64, all: u64| {
-            let part = got * 10 / all.max(1);
-            if last.swap(part, std::sync::atomic::Ordering::Relaxed) != part { println!("Copying files: {}%", part * 10) }
-        };
-        let done = stage(&m, &into, None, &mut OnDisk(from.join(&m.pack.name)), &Watch { stop: None, told: Some(&told) }).map_err(|e| e.to_string());
-        if let Err(e) = done { let _ = std::fs::remove_dir_all(&into); return Err(e) }
-        println!("Closing the running app");
-        if !stop(&who.id) && root.state().current == Some(v) { return Err(format!("{} is still running. Close it and try again.", who.name)) }
-        root.settle(&m)?;
-    }
-    let own = std::fs::read(std::env::current_exe().map_err(|e| e.to_string())?).map_err(|e| format!("Couldn't read setup's own starter: {e}"))?;
+    let _held = match root.hold_files()? {
+        Some(h) => h,
+        // The app is fetching an update: closing it stops that.
+        None => { drop(stop(&who.id)); root.hold_files()?.ok_or("An update is being installed. Try again in a moment.")? }
+    };
+    // The same version again repairs it: its files may be the reason for setup.
+    println!("Copying files");
+    let into = root.incoming(v);
+    let last = std::sync::atomic::AtomicU64::new(0);
+    let told = |got: u64, all: u64| {
+        let part = got * 10 / all.max(1);
+        if last.swap(part, std::sync::atomic::Ordering::Relaxed) != part { println!("Copying files: {}%", part * 10) }
+    };
+    let done = stage(&m, &into, None, &mut OnDisk(from.join(&m.pack.name)), &Watch { stop: None, told: Some(&told) }).map_err(|e| e.to_string());
+    if let Err(e) = done { let _ = std::fs::remove_dir_all(&into); return Err(e) }
+    println!("Closing the running app");
+    // Closed until all of it is in place: a click on the shortcut meanwhile opens nothing.
+    let _closed = stop(&who.id).ok_or_else(|| format!("{} is still running. Close it and try again.", who.name))?;
+    root.settle(&m)?;
+    // The one from the pack: its bytes were checked, setup's own copy only by setup itself.
+    let from_pack = root.version(v).join(watch::STARTER);
+    let own = std::fs::read(&from_pack).map_err(|e| crate::said("Couldn't read", &from_pack, e))?;
     if !std::fs::read(root.0.join(who.starter())).is_ok_and(|b| b == own) { watch::put_starter(&own, &root.0.join(who.starter()))? }
+    let _ = std::fs::remove_file(root.0.join(who.starter()).with_extension("old"));
     crate::write_whole(&root.0.join("starter.json"), v.to_string().as_bytes())?;
     crate::write_whole(&root.0.join("install.json"), &std::fs::read(from.join("install.json")).map_err(|e| e.to_string())?)?;
     root.change(|s| {
@@ -54,21 +56,38 @@ pub fn install(from: &Path) -> Result<Root, String> {
     Ok(root)
 }
 
-/// The program goes, the player's own files stay.
-pub fn remove(root: &Root) -> Result<(), String> {
-    let who = Identity::at(&root.0)?;
-    if !stop(&who.id) { return Err(format!("{} is still running. Close it and try again.", who.name)) }
+/// The program goes, the player's own files stay. `from` has `install.json`:
+/// the uninstaller brings its own, and this program too, so it works when
+/// antivirus or a cleaner took those in the app's folder.
+pub fn remove(from: &Path) -> Result<(), String> {
+    let who = Identity::at(from)?;
+    let root = &Root(who.root(&super::local()?));
+    let _closed = stop(&who.id).ok_or_else(|| format!("{} is still running. Close it and try again.", who.name))?;
+    // One that only waits for Microsoft's installer holds the file, and nothing else.
+    end_own(&root.0.join(who.starter()));
     root.clear()?;
     let _ = std::fs::remove_file(root.0.join("starter.json"));
     place::leave(&who, &root.0);
     Ok(())
 }
 
+fn end_own(exe: &Path) {
+    use windows::Win32::System::Threading::*;
+    let own = super::known_path(exe);
+    for (id, _) in super::running().unwrap_or_default().into_iter().filter(|(id, n)| *id != std::process::id() && exe.file_name().is_some_and(|e| e.to_string_lossy().eq_ignore_ascii_case(n))) {
+        unsafe {
+            let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, false, id).map(super::Handle) else { continue };
+            let (mut buf, mut n) = ([0u16; 1024], 1024);
+            if QueryFullProcessImageNameW(p.0, PROCESS_NAME_WIN32, windows::core::PWSTR(buf.as_mut_ptr()), &mut n).is_ok() && super::known_path(Path::new(&String::from_utf16_lossy(&buf[..n as usize]))) == own { let _ = TerminateProcess(p.0, 0); p.wait(5000); }
+        }
+    }
+}
+
 /// In a window of its own at the end of setup or when a page needs it.
-pub fn web_view(root: &Root, quiet: bool) -> i32 {
+pub fn web_view(quiet: bool) -> i32 {
     let done = crate::fetch::web().and_then(|w| {
         // Only a test has another address, and what comes from it must still be Microsoft's.
-        match std::env::var("WOKE_WEB_VIEW_FROM") { Ok(from) => crate::runtime::ensure_from(&*w, &from, &root.0.join("incoming")), Err(_) => crate::runtime::ensure(&*w, &root.0.join("incoming")) }
+        match std::env::var("WOKE_WEB_VIEW_FROM") { Ok(from) => crate::runtime::ensure_from(&*w, &from), Err(_) => crate::runtime::ensure(&*w) }
     });
     match done {
         Ok(v) => { println!("Web view {v}"); 0 }

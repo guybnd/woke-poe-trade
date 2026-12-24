@@ -116,10 +116,22 @@ impl Root {
     pub fn settle(&self, m: &Manifest) -> Result<(), String> {
         let (from, to) = (self.incoming(m.version), self.version(m.version));
         if !m.is_whole(&from) { return Err("The new version isn't whole".into()) }
-        if to.exists() { self.remove(m.version)?; }
         let up = to.parent().expect("has a folder");
         std::fs::create_dir_all(up).map_err(|e| said("Couldn't make", up, e))?;
-        patient(|| std::fs::rename(&from, &to)).map_err(|e| said("Couldn't put in place", &to, e))
+        // The same version again: the old one steps aside whole, and back when the new one can't go in.
+        let aside = self.0.join("incoming").join(format!("old-{}", m.version));
+        if to.exists() {
+            if aside.exists() { std::fs::remove_dir_all(&aside).map_err(|e| said("Couldn't remove", &aside, e))? }
+            patient(|| std::fs::rename(&to, &aside)).map_err(|e| said("Something still uses", &to, e))?;
+        }
+        patient(|| std::fs::rename(&from, &to)).map_err(|e| { let _ = patient(|| std::fs::rename(&aside, &to)); said("Couldn't put in place", &to, e) })?;
+        let _ = std::fs::remove_dir_all(&aside);
+        Ok(())
+    }
+    /// Cut off between the two steps of `settle`: the new one is whole, and goes in now.
+    fn mend(&self, v: Version) -> bool {
+        let (from, to) = (self.incoming(v), self.version(v));
+        !self.is_usable(v) && Manifest::at(&from).is_ok_and(|m| m.version == v && m.is_whole(&from)) && !to.exists() && std::fs::rename(&from, &to).is_ok()
     }
     /// Its list goes first, so a half removed one is never taken for a whole one.
     fn remove(&self, v: Version) -> Result<(), String> {
@@ -133,42 +145,55 @@ impl Root {
 
     /// Before a start: takes the version that is ready, and says which one to run.
     pub fn choose(&self) -> Result<Option<Version>, String> {
-        self.change(|s| {
-            let ready = s.ready.take();
-            let whole = ready.filter(|r| self.is_whole(r.version));
-            if let Some(r) = ready { s.lost = whole.is_none().then_some(r.version) }
-            if let Some(r) = whole && s.current != Some(r.version) {
-                let old = s.current.replace(r.version);
-                if r.back {
-                    // Going back twice must not bring the first bad one back.
-                    s.skip = s.skip.max(old);
-                    (s.previous, s.trying, s.note) = (None, None, None);
-                } else {
-                    s.previous = old.filter(|o| self.is_usable(*o));
-                    s.trying = Some(Trying { version: r.version, starts: 0 });
-                    s.note = Some(Note::Updated { version: r.version });
-                }
+        let kept = self.change(|s| self.next(s));
+        if let Err(e) = kept {
+            // The state can't be written (a full disk): no switch then, but what works still opens.
+            let mut s = self.state();
+            (s.ready, s.trying) = (None, None);
+            return self.next(&mut s).map(Some).ok_or(e);
+        }
+        kept
+    }
+    fn next(&self, s: &mut State) -> Option<Version> {
+        if let Some(c) = s.current { self.mend(c); }
+        let ready = s.ready.take();
+        let whole = ready.filter(|r| self.is_whole(r.version));
+        if let Some(r) = ready { s.lost = whole.is_none().then_some(r.version) }
+        if let Some(r) = whole && s.current != Some(r.version) {
+            let old = s.current.replace(r.version);
+            if r.back {
+                // Going back twice must not bring the first bad one back.
+                s.skip = s.skip.max(old);
+                (s.previous, s.trying, s.note) = (None, None, None);
+            } else {
+                s.previous = old.filter(|o| self.is_usable(*o));
+                s.trying = Some(Trying { version: r.version, starts: 0 });
+                s.note = Some(Note::Updated { version: r.version });
             }
-            // A new one that keeps ending at once.
-            if let Some(t) = s.trying && t.starts >= TRIES && s.current == Some(t.version) {
-                s.trying = None;
-                // With nothing to go back to, it is a version like any other from here on.
-                if let Some(p) = s.previous.filter(|p| self.is_whole(*p)) {
-                    s.skip = s.skip.max(Some(t.version));
-                    (s.current, s.previous) = (Some(p), None);
-                    s.note = Some(Note::WentBack { from: t.version, to: p });
-                }
+        }
+        // A new one that keeps ending at once.
+        if let Some(t) = s.trying && t.starts >= TRIES && s.current == Some(t.version) {
+            s.trying = None;
+            // With nothing to go back to, it is a version like any other from here on.
+            if let Some(p) = s.previous.filter(|p| self.is_whole(*p)) {
+                s.skip = s.skip.max(Some(t.version));
+                (s.current, s.previous) = (Some(p), None);
+                s.note = Some(Note::WentBack { from: t.version, to: p });
             }
-            // Files gone (antivirus, a cleaner): any whole one beats none.
-            if !s.current.is_some_and(|c| self.is_usable(c)) {
-                let left = s.previous.filter(|p| self.is_usable(*p)).or_else(|| self.usable().pop());
-                if left == s.previous { s.previous = None }
-                (s.current, s.trying) = (left, None);
-            }
-            if s.trying.is_some_and(|t| s.current != Some(t.version)) { s.trying = None }
-            if s.current.is_some() && s.current >= s.skip { s.skip = None }
-            s.current
-        })
+        }
+        // Files gone (antivirus, a cleaner): any whole one beats none.
+        if !s.current.is_some_and(|c| self.is_usable(c)) {
+            let left = s.previous.filter(|p| self.is_usable(*p)).or_else(|| self.usable().pop()).or_else(|| {
+                let mut all: Vec<Version> = std::fs::read_dir(self.0.join("incoming")).into_iter().flatten().flatten().filter_map(|e| Version::read(e.file_name().to_str()?)).filter(|v| self.mend(*v)).collect();
+                all.sort();
+                all.pop()
+            });
+            if left == s.previous { s.previous = None }
+            (s.current, s.trying) = (left, None);
+        }
+        if s.trying.is_some_and(|t| s.current != Some(t.version)) { s.trying = None }
+        if s.current.is_some() && s.current >= s.skip { s.skip = None }
+        s.current
     }
     /// Counted before a new version starts, so a start that takes the whole PC down counts too.
     pub fn starting(&self, v: Version) -> Result<(), String> { self.change(|s| if let Some(t) = &mut s.trying && t.version == v { t.starts += 1 }) }

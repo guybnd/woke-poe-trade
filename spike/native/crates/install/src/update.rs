@@ -6,7 +6,7 @@
 //! ready, and the next start uses it. All this decides is when to start again.
 use crate::fetch::{Remote, Web, read};
 use crate::identity::Identity;
-use crate::layout::{Note, Ready, Root};
+use crate::layout::{Note, Ready, Root, State};
 use crate::pack::{Fail, LIST, LIST_MOST, Manifest, Watch, stage};
 use crate::rules::{self, Closed, Playing, Verdict};
 use crate::{Version, now_ms};
@@ -73,6 +73,8 @@ pub struct Updater {
     who: Identity,
     current: Version,
     started: Instant,
+    /// Opened again after a crash: the player may be in the middle of a map.
+    reopened: bool,
     now: Mutex<Now>,
     turn: Condvar,
     jobs: Mutex<Sender<Job>>,
@@ -94,7 +96,7 @@ impl Updater {
             auto, while_playing, info: json!({ "state": "initial" }), downloaded: None, found: None, fetching: false, checking: false, checked: None, waits_for_start: None, lost: None, phase: Phase::Idle, target: None,
             progress: None, error: None, told: Instant::now(), restarting: false, game_seen: Instant::now(), verdict: None, stop: Arc::default(),
         };
-        let this = Arc::new(Updater { root, app, web, who, current, started: Instant::now(), now: Mutex::new(now), turn: Condvar::new(), jobs: Mutex::new(send), wait });
+        let this = Arc::new(Updater { root, app, web, who, current, started: Instant::now(), reopened: crate::guard::join().is_some_and(|h| h.reopened), now: Mutex::new(now), turn: Condvar::new(), jobs: Mutex::new(send), wait });
         let weak = Arc::downgrade(&this);
         let work = std::thread::Builder::new().name("woke-update".into()).spawn(move || {
             let mut due = Instant::now() + EVERY;
@@ -300,16 +302,17 @@ impl Updater {
         self.turn.notify_all();
     }
     /// Fetches what this version doesn't have, checks all of it, and puts it in place beside this one.
-    fn bring(&self, m: &Manifest, stop: &Arc<AtomicBool>, told: &(dyn Fn(u64, u64) + Sync)) -> Result<(), Fail> {
+    /// `then` marks it in the state while nobody can tidy it away.
+    fn bring(&self, m: &Manifest, stop: &Arc<AtomicBool>, told: &(dyn Fn(u64, u64) + Sync), then: impl FnOnce(&mut State)) -> Result<(), Fail> {
         let _held = self.root.hold_files().map_err(Fail::Disk)?.ok_or_else(|| Fail::Other("Another copy is installing an update".into()))?;
-        if self.root.is_usable(m.version) && Manifest::at(&self.root.version(m.version)).is_ok_and(|h| h == *m && h.is_whole(&self.root.version(m.version))) { return Ok(()) }
+        if self.root.is_usable(m.version) && Manifest::at(&self.root.version(m.version)).is_ok_and(|h| h == *m && h.is_whole(&self.root.version(m.version))) { return self.root.change(then).map_err(Fail::Disk) }
         let mut from = Remote::new(&*self.web, self.release(m.version, &m.pack.name), m.pack.size, Some(stop.clone()));
         from.wait = self.wait;
         let into = self.root.incoming(m.version);
         let done = stage(m, &into, Some(&self.root.version(self.current)), &mut from, &Watch { stop: Some(stop), told: Some(told) }).and_then(|_| self.root.settle(m).map_err(Fail::Disk));
         // Not on a full disk, and not over bytes that don't add up.
         if let Err(Fail::Disk(_) | Fail::Damaged(_)) = done { let _ = std::fs::remove_dir_all(&into); }
-        done
+        done.and_then(|_| self.root.change(then).map_err(Fail::Disk))
     }
     fn fetch(&self, m: &Manifest) {
         let v = m.version;
@@ -322,16 +325,15 @@ impl Updater {
             n.stop = Arc::default();
             n.stop.clone()
         };
-        let got = self.bring(m, &stop, &|_, _| {});
+        let got = self.bring(m, &stop, &|_, _| {}, |s| {
+            // Going back was asked for meanwhile: that comes first.
+            if s.ready.is_none_or(|r| !r.back) && Some(v) > s.skip { s.ready = Some(Ready { version: v, back: false }) }
+        });
         if got == Err(Fail::Stopped) {
             self.now().fetching = false;
             return self.set(json!({ "state": "initial" }));
         }
-        let done = got.map_err(|e| e.to_string()).and_then(|_| self.root.change(|s| {
-            // Going back was asked for meanwhile: that comes first.
-            if s.ready.is_none_or(|r| !r.back) && Some(v) > s.skip { s.ready = Some(Ready { version: v, back: false }) }
-        }));
-        if let Err(e) = done { return self.failed(v, e) }
+        if let Err(e) = got { return self.failed(v, e.to_string()) }
         let lost = self.root.state().lost;
         let info = {
             let mut n = self.now();
@@ -356,7 +358,7 @@ impl Updater {
         };
         let (Some(what), true) = (what, own) else { return };
         let (auto, while_playing, seen) = { let n = self.now(); (n.auto, n.while_playing, n.game_seen) };
-        if !back && let Some(why) = rules::also_playing(Playing { auto, while_playing, in_use: self.app.in_use(), up: self.started.elapsed(), unused: self.app.unused_for() }) {
+        if !back && !(self.reopened && !while_playing) && let Some(why) = rules::also_playing(Playing { auto, while_playing, in_use: self.app.in_use(), up: self.started.elapsed(), unused: self.app.unused_for() }) {
             self.app.notify(&format!("Updating to {what}"), "The overlay closes and starts again.");
             return self.restart(&format!("Installing {what}: {why}"));
         }
@@ -424,7 +426,7 @@ impl Updater {
                     n.told = Instant::now();
                     drop(n);
                     self.app.tell("rollback-state", self.rollback_state());
-                })?;
+                }, |s| s.ready = Some(Ready { version: v, back: true }))?;
             }
             if stop.load(Relaxed) { return Err(Fail::Stopped) }
             self.root.change(|s| s.ready = Some(Ready { version: v, back: true })).map_err(Fail::Disk)?;
@@ -435,7 +437,7 @@ impl Updater {
             let mut n = self.now();
             match &done {
                 // Stopped meanwhile, and maybe asked for again: that is another turn's.
-                _ if stop.load(Relaxed) => undo = done.is_ok(),
+                _ if stop.load(Relaxed) => undo = true,
                 Ok(_) => (n.phase, n.progress) = (Phase::Ready, Some(1.)),
                 Err(e) => (n.phase, n.progress, n.error) = (Phase::Failed, None, Some(e.to_string())),
             }
@@ -467,6 +469,8 @@ impl Updater {
             was
         };
         if was == Phase::Ready { self.drop_back() }
+        // An update found or stopped meanwhile was left alone: on with it.
+        if self.now().downloaded.is_none() { self.send(Job::Check) }
         if matches!(was, Phase::Downloading | Phase::Ready) { self.log("info [Rollback] Not going back.") }
         self.tell_back();
         self.rollback_state()

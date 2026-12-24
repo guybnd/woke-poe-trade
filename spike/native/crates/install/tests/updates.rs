@@ -206,7 +206,7 @@ fn an_update_goes_in_at_the_next_start() {
 }
 
 #[test]
-fn just_opened_it_restarts_by_itself_and_never_over_the_game() {
+fn just_opened_it_restarts_by_itself_and_later_never_over_the_game() {
     let pc = Pc::new();
     let (u, app) = pc.open(true);
     app.used.store(false, Relaxed);
@@ -484,6 +484,69 @@ fn a_first_install_that_never_starts_has_nothing_to_go_back_to() {
 }
 
 // ---------- The folder ----------
+
+#[test]
+fn a_disk_that_takes_nothing_still_opens_the_app() {
+    let pc = updated();
+    pc.root.change(|s| (s.current, s.previous, s.ready, s.trying) = (Some(v("1.0.0")), None, Some(Ready { version: v("1.0.1"), back: false }), Some(woke_install::layout::Trying { version: v("1.0.0"), starts: 1 }))).unwrap();
+    // Where the new state is written first.
+    std::fs::create_dir_all(pc.root.0.join("state.half")).unwrap();
+    assert!(pc.root.change(|s| s.skip = Some(v("0.0.1"))).is_err());
+    assert_eq!(pc.root.choose().unwrap(), Some(v("1.0.0")), "no switch that can't be kept");
+    std::fs::remove_dir(pc.root.0.join("state.half")).unwrap();
+    assert_eq!(pc.root.choose().unwrap(), Some(v("1.0.1")));
+}
+
+#[test]
+fn setup_again_cut_off_between_its_two_steps() {
+    let pc = Pc::new();
+    let m = Manifest::at(&pc.dir.0.join("out-1.0.0")).unwrap();
+    for state in [true, false] {
+        stage(&m, &pc.root.incoming(m.version), None, &mut OnDisk(pc.dir.0.join("out-1.0.0").join(&m.pack.name)), &Watch::default()).unwrap();
+        std::fs::rename(pc.root.version(m.version), pc.root.0.join("incoming/old-1.0.0")).unwrap();
+        if !state { std::fs::remove_file(pc.root.0.join("state.json")).unwrap() }
+        assert_eq!(pc.root.choose().unwrap(), Some(v("1.0.0")));
+        is_right(&pc.root, "1.0.0", &pc.dir.0);
+        pc.root.tidy();
+        assert!(!pc.root.0.join("incoming/old-1.0.0").exists());
+    }
+    // And whole: the same version goes over itself.
+    stage(&m, &pc.root.incoming(m.version), None, &mut OnDisk(pc.dir.0.join("out-1.0.0").join(&m.pack.name)), &Watch::default()).unwrap();
+    pc.root.settle(&m).unwrap();
+    is_right(&pc.root, "1.0.0", &pc.dir.0);
+}
+
+/// Windows: a file of it is open, so it can't step aside. Nothing is lost.
+#[cfg(windows)]
+#[test]
+fn setup_again_over_a_file_in_use() {
+    let pc = Pc::new();
+    let m = Manifest::at(&pc.dir.0.join("out-1.0.0")).unwrap();
+    stage(&m, &pc.root.incoming(m.version), None, &mut OnDisk(pc.dir.0.join("out-1.0.0").join(&m.pack.name)), &Watch::default()).unwrap();
+    let open = std::fs::File::open(pc.root.version(m.version).join("woke-app.exe")).unwrap();
+    assert!(pc.root.settle(&m).is_err());
+    drop(open);
+    is_right(&pc.root, "1.0.0", &pc.dir.0);
+}
+
+#[test]
+fn a_new_empty_file_asks_the_server_for_nothing() {
+    let pc = Pc::new();
+    let app = pc.dir.0.join("app-1.0.0");
+    std::fs::remove_file(app.join("page/empty.txt")).unwrap();
+    let _ = std::fs::remove_dir_all(&pc.root.0);
+    pack::make(&app, v("1.0.0"), None, "woke-app.exe", &pc.dir.0.join("less")).unwrap();
+    install(&pc.root, &pc.dir.0.join("less"));
+    put(&app.join("page/empty.txt"), b"");
+    let out = pc.dir.0.join("more");
+    pack::make(&app, v("1.0.5"), None, "woke-app.exe", &out).unwrap();
+    pc.server.publish(&out, "1.0.5", true);
+    let (u, _) = pc.open(true);
+    u.begin();
+    reaches(&u, "update-downloaded");
+    assert_eq!(std::fs::read(pc.root.version(v("1.0.5")).join("page/empty.txt")).unwrap(), b"");
+    assert!(!pc.server.asked.lock().unwrap().iter().any(|p| p.ends_with(".pack")));
+}
 
 #[test]
 fn a_lost_or_damaged_state_is_worked_out() {

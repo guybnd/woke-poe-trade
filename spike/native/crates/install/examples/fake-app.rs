@@ -1,6 +1,7 @@
 //! Stands in for the app in the tests of the starter and setup: opens no
 //! window, writes down what it was given, and does what `do.txt` in its data
-//! folder says: quit, fault, overflow, panic, abort, fail, update, back, wait, helper.
+//! folder says: quit, fault, overflow, panic, thread, abort, c-abort, fail, update, back,
+//! begin, wait, helper, helper-panic.
 use std::sync::Arc;
 use std::time::Duration;
 use woke_install::{fetch, guard, identity::Identity, update::{App, Updater}};
@@ -26,7 +27,7 @@ fn main() {
     let Some(here) = guard::join() else { eprintln!("not opened by the starter"); std::process::exit(9) };
     let _ = std::fs::create_dir_all(&here.data);
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.first().is_some_and(|a| a == "--helper") { unsafe { std::ptr::null_mut::<u8>().write_volatile(1) } }
+    if args.first().is_some_and(|a| a == "--helper") { if args.len() > 1 { panic!("a helper's panic") } unsafe { std::ptr::null_mut::<u8>().write_volatile(1) } }
     guard::log("info [App] up");
     guard::game(true);
     say(&format!("up {} {args:?}", std::process::id()));
@@ -46,7 +47,7 @@ fn main() {
         "abort" => std::process::abort(),
         "c-abort" => { unsafe extern "C" { fn abort() -> !; } unsafe { abort() } }
         "fail" => std::process::exit(7),
-        "helper" => { let _ = std::process::Command::new(std::env::current_exe().unwrap()).arg("--helper").status(); say("helper ended"); wait() }
+        "helper" | "helper-panic" => { let _ = std::process::Command::new(std::env::current_exe().unwrap()).arg("--helper").args((what.trim() != "helper").then_some("panic")).status(); say("helper ended"); wait() }
         "update" => { let u = updater(); u.begin(); while u.state()["state"] != "update-downloaded" { std::thread::sleep(Duration::from_millis(50)) } u.action("update-and-restart"); wait() }
         "back" => {
             let u = updater();
@@ -54,7 +55,7 @@ fn main() {
             while u.rollback_state()["phase"] != "ready" { std::thread::sleep(Duration::from_millis(50)) }
             guard::restart_after_quit();
         }
-        "begin" => { updater().begin(); wait() }
+        "begin" => { let u = updater(); u.begin(); wait() }
         "wait" => wait(),
         _ => {}
     }

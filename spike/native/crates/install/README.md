@@ -38,7 +38,9 @@ page with the setup program. `build.sh` prints what it made.
   away and told.
 - **Switching** is one small file, swapped in one step. The version in use is
   never written to. The next start uses the new one; `rules.rs` (today's rules)
-  says when the app may start itself again, never over the game.
+  says when the app may start itself again. Over a running game only as today's
+  app does: just after the app was opened and before it is used, or with
+  "Restart to update while playing" on. Not when it was reopened after a crash.
 - **Going back** uses the version before, kept on the disk; after a fresh
   install it is fetched. The version left is skipped until a newer one is out
   or the player undoes that.
@@ -57,7 +59,9 @@ page with the setup program. `build.sh` prints what it made.
   `guard::join()` makes a fault ring it: it reads the fault, writes a small
   memory dump (`.dmp`) beside the report, and lets the app end. So it doesn't
   matter what broke, or whether a panic aborts or unwinds. An end with no word
-  before it (killed by Windows, a "fast fail") is told by its code;
+  before it (killed by Windows, a "fast fail") is told by its code. Another process of the
+  app that joins has its faults and its first panic told too. A panic the app
+  itself lives on after is the app's own to report;
 - opens the app again after a crash, 3 times in 5 minutes at most;
 - opens it again when the app asked for that (`guard::restart_after_quit()`).
 
@@ -77,6 +81,8 @@ Microsoft signed it, and runs it for this user. The app can ask again:
 1. `woke_install::guard::join()` is the first line of `main`, before any other
    process of the app is told apart. None: the starter didn't open this copy
    (a checkout): no updates, and the app looks after itself as before.
+   An app that can't start ends with a code other than 0 and 1 (say 70), so a new
+   version that never gets going is counted. 1 is Task Manager's.
 2. With `Some(here)`: don't start another watching process, the starter is it.
    `here.data` is the player's folder, `here.version` the version.
 3. `Updater::new(..)`, `begin()` once the page listens, `end()` on quitting.
@@ -85,6 +91,8 @@ Microsoft signed it, and runs it for this user. The app can ask again:
    `updater` part of `/config`, `tray()` the tray's line.
 4. `App` is what the updater asks of the app. `restart()`: save, call
    `guard::restart_after_quit()`, quit.
+   A name for "only one copy" has to hold `WOKE_APP_ID`: a fixed one makes a
+   test build and the real app keep each other out.
 5. `guard::on_ask`: `Show` brings the app forward, `Quit` saves and quits within 10 s.
 6. `guard::log` for every line of the log, `guard::game(poe2)` when the game changes.
 7. Start with Windows: `win::place::start_with_windows` / `starts_with_windows`.

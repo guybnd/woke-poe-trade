@@ -36,6 +36,6 @@ ${PACK:-cargo run -q --release --manifest-path "$here/../Cargo.toml" -p woke-ins
 cp "$out/native.json" "$out/woke-$version.pack" "$bin/woke-start.exe" "$work/setup/"
 cp "$who" "$work/setup/install.json"
 name=$(get name)
-"${MAKENSIS:-makensis}" -V2 -NOCD -DNAME="$name" -DID="$(get id)" -DFOLDER="$(get folder)" -DDATA="$(get data)" -DPUBLISHER="$(get publisher)" -DVERSION="$version" \
+"${MAKENSIS:-makensis}" -V2 -NOCD -DNAME="$name" -DFOLDER="$(get folder)" -DDATA="$(get data)" -DPUBLISHER="$(get publisher)" -DVERSION="$version" \
   -DFROM="$work/setup" -DICON="$here/../../../main/build/icons/icon.ico" -DOUT="$out/${name// /-}-$version-setup.exe" "$here/setup.nsi"
 ls -l "$out"

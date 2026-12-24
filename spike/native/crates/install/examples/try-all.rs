@@ -72,8 +72,9 @@ mod it {
         /// What the app does at its next starts.
         fn plan(&self, what: &str) { std::fs::create_dir_all(&self.data).unwrap(); let _ = std::fs::remove_file(self.data.join("said.txt")); std::fs::write(self.data.join("do.txt"), what).unwrap() }
         fn open(&self) -> Child { Command::new(self.starter()).spawn().expect("the starter starts") }
-        fn runs(&self) -> bool { win::running().is_some_and(|all| all.iter().any(|p| p.1.eq_ignore_ascii_case(&self.who.starter()))) }
-        fn close(&self) -> bool { win::stop(ID) && until(10, || !self.runs()) }
+        /// Its starter holds this; one that only sees to the web view doesn't.
+        fn runs(&self) -> bool { win::is_open(ID) }
+        fn close(&self) -> bool { win::stop(ID).is_some() && until(10, || !self.runs()) }
         fn reports(&self) -> Vec<serde_json::Value> {
             let mut all: Vec<PathBuf> = std::fs::read_dir(self.data.join("crash-reports")).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "json")).collect();
             all.sort();
@@ -89,6 +90,8 @@ mod it {
             // It works from a copy of itself, so its end is seen by the folder.
             un.exists() && Command::new(un).arg("/S").status().is_ok() && until(40, || !self.root.0.exists())
         }
+        /// As Task Manager does it.
+        fn end_app(&self) { if let Some(id) = self.said().lines().filter_map(|l| l.split(" up ").nth(1)?.split(' ').next()?.parse::<u32>().ok()).next_back() { let _ = Command::new("taskkill").args(["/f", "/pid", &id.to_string()]).output(); } }
         /// One kind of end; the app must be back after it, and a report say this.
         fn crash(&mut self, how: &str, kind: &str, words: &str, dump: bool) {
             let had = self.reports().len();
@@ -116,7 +119,7 @@ mod it {
         let (root, data) = (Root(who.root(&local)), local.join(&who.data));
         let mut pc = Pc { server: serve(from.clone()), from, who, root, data, bad: 0 };
         println!("{}\nprogram {}\nfiles   {}\n", win::system(), pc.root.0.display(), pc.data.display());
-        win::stop(ID);
+        drop(win::stop(ID));
         pc.uninstall();
         let _ = std::fs::remove_dir_all(&pc.root.0);
         let _ = std::fs::remove_dir_all(&pc.data);
@@ -136,7 +139,7 @@ mod it {
         let listed = pc.entry("DisplayVersion").as_deref() == Some("1.0.0") && pc.entry("QuietUninstallString").is_some_and(|s| s.contains("Uninstall.exe"));
         pc.check("in Windows' list of apps", listed);
         std::thread::sleep(Duration::from_secs(1));
-        let quiet = !pc.runs();
+        let quiet = pc.said().is_empty();
         pc.check("a quiet setup doesn't open the app", quiet);
 
         // ---------- Open, open again, close ----------
@@ -161,17 +164,28 @@ mod it {
         pc.crash("panic", "main-error", "a test of panics", false);
         pc.crash("abort", "native-crash", "0xC0000409", false);
         pc.crash("c-abort", "native-crash", "stopped itself", true);
+        for (how, words) in [("helper", "0xC0000005"), ("helper-panic", "a helper's panic")] {
+            let had = pc.reports().len();
+            pc.plan(how);
+            let mut c = pc.open();
+            let on = until(30, || pc.said().contains("helper ended")) && pc.said().matches(" up ").count() == 1;
+            let r = pc.reports();
+            pc.check(&format!("{how}: another process of the app crashes: a report, and the app goes on"), on && r.len() == had + 1 && r.last().is_some_and(|r| r["kind"] == "process-gone" && r["detail"].as_str().is_some_and(|d| d.contains(words))));
+            pc.close();
+            let _ = c.wait();
+        }
         let had = pc.reports().len();
-        pc.plan("helper");
+        pc.plan("wait");
         let mut c = pc.open();
-        let on = until(30, || pc.said().contains("helper ended")) && pc.said().matches(" up ").count() == 1;
-        let r = pc.reports();
-        pc.check("another process of the app crashes: a report, and the app goes on", on && r.len() == had + 1 && r.last().is_some_and(|r| r["kind"] == "process-gone"));
-        pc.close();
+        until(20, || pc.said().contains(" up "));
+        pc.end_app();
+        let stays = until(10, || !pc.runs());
+        std::thread::sleep(Duration::from_secs(2));
+        pc.check("ended in Task Manager: stays closed, no report", stays && !pc.runs() && pc.reports().len() == had);
         let _ = c.wait();
         pc.plan("fail\nwait");
         let ended = code(pc.open().wait());
-        pc.check("an end with a plain error: no report, not opened again", ended == Some(1) && pc.reports().len() == had + 1 && pc.said().matches(" up ").count() == 1);
+        pc.check("an end with a plain error: no report, not opened again", ended == Some(1) && pc.reports().len() == had && pc.said().matches(" up ").count() == 1);
 
         // ---------- Update ----------
         *pc.server.newest.lock().unwrap() = "1.0.1".into();
@@ -228,8 +242,7 @@ mod it {
         let half = pc.root.incoming(v("1.0.3"));
         let began = until(30, || std::fs::read_dir(&half).is_ok_and(|d| d.count() > 2));
         let _ = c.kill();
-        let id = pc.said().lines().find_map(|l| l.split(" up ").nth(1)?.split(' ').next()?.parse::<u32>().ok());
-        if let Some(id) = id { let _ = Command::new("taskkill").args(["/f", "/pid", &id.to_string()]).output(); }
+        pc.end_app();
         let _ = c.wait();
         std::thread::sleep(Duration::from_secs(1));
         let safe = pc.state().current == Some(v("1.0.0")) && pc.root.is_whole(v("1.0.0")) && !half.join("native.json").exists();
@@ -243,18 +256,31 @@ mod it {
         let bytes = std::fs::read(pc.setup("1.0.1")).unwrap();
         let cut = pc.from.join("damaged-setup.exe");
         let mut wrong = bytes.clone();
-        let mid = wrong.len() / 2;
-        wrong[mid] ^= 0x55;
+        // One bit in the middle of the pack it carries.
+        let pack = std::fs::read(pc.from.join("1.0.1/woke-1.0.1.pack")).unwrap();
+        let some = &pack[pack.len() / 2..][..64];
+        let at = wrong.windows(64).position(|w| w == some).expect("setup carries the pack as it is");
+        wrong[at] ^= 1;
         std::fs::write(&cut, &wrong).unwrap();
-        let refused = code(Command::new(&cut).arg("/S").status());
+        // Without setup's own check first, so the check of every file is what refuses it.
+        let refused = code(Command::new(&cut).args(["/S", "/NCRC"]).status());
         let _ = std::fs::remove_file(&cut);
-        pc.check("a damaged setup changes nothing", refused != Some(0) && pc.state().current == Some(v("1.0.3")) && pc.runs());
+        pc.check("a damaged setup changes nothing", refused == Some(1) && pc.state().current == Some(v("1.0.3")) && pc.runs());
         std::fs::write(pc.data.join("do.txt"), "wait").unwrap();
         let got = code(Command::new(pc.setup("1.0.1")).args(["/S", "--updated", "--force-run"]).status());
         let over = until(30, || pc.said().contains("1.0.1 up "));
         pc.check("setup over a running app closes it, puts its own version in and opens it", got == Some(0) && over && pc.said().contains("asked Quit") && pc.state().current == Some(v("1.0.1")));
         let _ = c.wait();
+        // Setup opened this one, so its starter is found by name.
+        for (id, _) in win::running().unwrap_or_default().iter().filter(|p| p.1.eq_ignore_ascii_case(&pc.who.starter())) { let _ = Command::new("taskkill").args(["/f", "/pid", &id.to_string()]).output(); }
+        std::thread::sleep(Duration::from_millis(500));
+        let left = pc.said().matches("asked Quit").count();
+        std::fs::write(pc.data.join("do.txt"), "wait").unwrap();
+        let mut c = pc.open();
+        let one = until(20, || pc.said().matches("asked Quit").count() == left + 1 && pc.said().matches("1.0.1 up ").count() == 2);
+        pc.check("the starter was ended, the app wasn't: opening it again leaves one app", one);
         pc.close();
+        let _ = c.wait();
         let mut c = Command::new(pc.setup("1.0.1"));
         std::fs::remove_file(pc.root.version(v("1.0.1")).join("woke-app.exe")).unwrap();
         let fixed = code(c.arg("/S").status()) == Some(0) && pc.root.is_whole(v("1.0.1")) && pc.state().current == Some(v("1.0.1"));

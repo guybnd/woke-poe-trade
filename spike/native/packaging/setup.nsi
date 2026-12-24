@@ -1,7 +1,7 @@
 ; Setup and its uninstaller: a window, a progress bar and what goes wrong in
 ; words. The work is done by the starter it carries (crates/install), so setup
 ; and updates go one way. Never asks for an administrator.
-; build.sh gives NAME, ID, FOLDER, DATA, PUBLISHER, VERSION, FROM, ICON and OUT.
+; build.sh gives NAME, FOLDER, DATA, PUBLISHER, VERSION, FROM, ICON and OUT.
 Unicode true
 !include LogicLib.nsh
 !include WinVer.nsh
@@ -95,28 +95,17 @@ Function un.onInit
 FunctionEnd
 
 Section Uninstall
-  SetOutPath "$TEMP"
-  ${If} ${FileExists} "$INSTDIR\${NAME}.exe"
-  ${AndIf} ${FileExists} "$INSTDIR\install.json"
-    !insertmacro Starter "$INSTDIR\${NAME}.exe" "--woke-remove"
-    ${If} $0 != 0
-      MessageBox MB_OK|MB_ICONSTOP "${NAME} couldn't be removed.$\r$\n$\r$\n$1" /SD IDOK
-      SetErrorLevel 1
-      Abort
-    ${EndIf}
-  ${Else}
-    ; The starter is gone (a cleaner, antivirus): only what setup made, by name.
-    RMDir /r "$INSTDIR\versions"
-    RMDir /r "$INSTDIR\incoming"
-    Delete "$INSTDIR\install.json"
-    Delete "$INSTDIR\state.json"
-    Delete "$INSTDIR\starter.json"
-    Delete "$INSTDIR\state.lock"
-    Delete "$INSTDIR\files.lock"
-    Delete "$SMPROGRAMS\${NAME}.lnk"
-    Delete "$DESKTOP\${NAME}.lnk"
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${ID}"
-    DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${ID}"
+  ; The uninstaller brings its own starter and description: those in the
+  ; app's folder may be gone (a cleaner, antivirus).
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File "${FROM}\woke-start.exe"
+  File "${FROM}\install.json"
+  !insertmacro Starter "$PLUGINSDIR\woke-start.exe" '--woke-remove "$PLUGINSDIR"'
+  ${If} $0 != 0
+    MessageBox MB_OK|MB_ICONSTOP "${NAME} couldn't be removed.$\r$\n$\r$\n$1" /SD IDOK
+    SetErrorLevel 1
+    Abort
   ${EndIf}
   Delete "$INSTDIR\${NAME}.exe"
   Delete "$INSTDIR\${NAME}.old"

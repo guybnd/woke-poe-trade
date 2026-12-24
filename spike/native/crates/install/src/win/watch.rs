@@ -1,8 +1,8 @@
 //! The starter: opens the version in use, stays beside it, writes down a crash
 //! from outside, opens the app again after one, and leaves a new version that
 //! doesn't start.
-use super::{Handle, event, name, say, signal, system};
-use crate::guard::{APP_ID, ASKED, DONE, GUARD, KEPT, MAGIC, ROOT, Shared, Slot, VERSION};
+use super::{Handle, event, mutex, name, say, signal, system};
+use crate::guard::{APP_ID, ASKED, DONE, GUARD, KEPT, MAGIC, PANICKED, REOPENED, ROOT, Shared, Slot, VERSION};
 use crate::identity::Identity;
 use crate::layout::Root;
 use crate::pack::Manifest;
@@ -17,7 +17,8 @@ use windows::Win32::System::Diagnostics::Debug::*;
 use windows::Win32::System::Diagnostics::ToolHelp::*;
 use windows::Win32::System::Memory::*;
 use windows::Win32::System::Threading::*;
-use windows::core::HSTRING;
+use windows::Win32::Storage::FileSystem::{REPLACE_FILE_FLAGS, ReplaceFileW};
+use windows::core::{HSTRING, PCWSTR};
 
 /// A new version that ran this long starts on this PC.
 const RUNS: Duration = Duration::from_secs(60);
@@ -43,41 +44,42 @@ fn guard(n: u32) -> Option<Guard> {
 
 pub fn run(root: &Root, args: Vec<String>) -> i32 {
     let who = match Identity::at(&root.0) { Ok(w) => w, Err(e) => { say("Woke PoE Trade", &format!("{e}\n\nRun setup again. Your settings stay."), false); return 2 } };
-    let Ok(one) = (unsafe { CreateMutexW(None, false, &name(&who.id, "")) }) else { return 2 };
-    let one = Handle(one);
+    let blocked = || { say(&who.name, "It runs already, but this copy can't reach it. It may have been opened as administrator, or by another program: close it there and try again.", false); 2 };
     let after = args.iter().any(|a| a == AFTER);
+    // To the starter this one takes over from: this one works here.
+    if after { signal(&name(&who.id, "-took")); }
+    let Some(one) = mutex(&name(&who.id, "")) else { return blocked() };
     if !one.wait(if after { 20_000 } else { 0 }) {
         // It runs already: that copy shows itself.
         signal(&name(&who.id, "-again"));
         return 0;
     }
-    let (Some(quit), Some(_again)) = (event(&name(&who.id, "-quit"), true), event(&name(&who.id, "-again"), false)) else { return 2 };
+    let (Some(quit), Some(_again)) = (event(&name(&who.id, "-quit"), true), event(&name(&who.id, "-again"), false)) else { return blocked() };
+    let _ = unsafe { ResetEvent(quit.0) };
+    // An app whose starter was ended still runs: it goes first, or there would be two.
+    if !orphan(&who, &quit) { say(&who.name, "An earlier copy of it still runs and doesn't close. End it in Task Manager and try again.", false); return 2 }
     let _ = unsafe { ResetEvent(quit.0) };
     let mut args: Vec<String> = args.into_iter().filter(|a| a != AFTER).collect();
     let mut crashes: Vec<Instant> = vec![];
-    let mut code = 0;
+    let (mut code, mut last) = (0, None);
     for n in 0.. {
         let v = match root.choose() {
             Ok(Some(v)) => v,
             Ok(None) => { say(&who.name, "Its files are missing: a cleaner or antivirus may have taken them.\n\nRun setup again. Your settings stay.", false); code = 2; break }
             Err(e) => { say(&who.name, &format!("It can't start.\n\n{e}"), false); code = 2; break }
         };
-        if renew(root, &who, v) {
-            // The new starter goes on from here.
-            let go = std::process::Command::new(root.0.join(who.starter())).arg(AFTER).args(&args).spawn();
-            if go.is_ok() { break }
-        }
-        let end = once(root, &who, v, &args, &quit, n);
+        if last.replace(v) != Some(v) { crashes.clear() }
+        if renew(root, &who, v, &args) { break }
+        let end = once(root, &who, v, &args, &quit, n, !crashes.is_empty());
         // Only the first start of them all.
         args.retain(|a| a != "--setup");
         match end {
             End::Quit => break,
             End::Restart => {}
-            End::Failed if root.state().trying.is_some_and(|t| t.version == v) => {}
-            End::Failed => { code = 1; break }
-            End::Crashed => {
-                // A new version has its own count, and then the old one is back.
-                if root.state().trying.is_some_and(|t| t.version == v) { continue }
+            End::Failed if root.state().trying.is_none_or(|t| t.version != v) => { code = 1; break }
+            // A new version that has ended badly often enough is left by `choose`
+            // before this count is full; this one also holds when the disk takes no state.
+            End::Crashed | End::Failed => {
                 crashes.retain(|t| t.elapsed() < AGAIN.1);
                 crashes.push(Instant::now());
                 if crashes.len() > AGAIN.0 {
@@ -94,8 +96,16 @@ pub fn run(root: &Root, args: Vec<String>) -> i32 {
     code
 }
 
-/// The starter of a newer version takes this one's place. True: it did.
-fn renew(root: &Root, who: &Identity, v: Version) -> bool {
+/// Waits for an app without a starter to go. True: there is none.
+fn orphan(who: &Identity, quit: &Handle) -> bool {
+    let Some(app) = mutex(&name(&who.id, "-app")) else { return false };
+    let free = app.wait(0) || { let _ = unsafe { SetEvent(quit.0) }; app.wait(12_000) };
+    if free { let _ = unsafe { ReleaseMutex(app.0) }; }
+    free
+}
+
+/// The starter of a newer version takes this one's place. True: it did, and goes on from here.
+fn renew(root: &Root, who: &Identity, v: Version, args: &[String]) -> bool {
     let (new, own) = (root.version(v).join(STARTER), root.0.join(who.starter()));
     let Ok(bytes) = std::fs::read(&new) else { return false };
     let mark = root.0.join("starter.json");
@@ -103,40 +113,62 @@ fn renew(root: &Root, who: &Identity, v: Version) -> bool {
     if std::fs::read_to_string(&mark).ok().and_then(|t| Version::read(t.trim())).is_some_and(|had| had >= v) { return false }
     if std::fs::read(&own).is_ok_and(|b| b == bytes) { let _ = crate::write_whole(&mark, v.to_string().as_bytes()); return false }
     if put_starter(&bytes, &own).is_err() { return false }
+    // Also when it turns out not to work here: this version's isn't tried again.
     let _ = crate::write_whole(&mark, v.to_string().as_bytes());
-    true
+    let took = event(&name(&who.id, "-took"), true);
+    let mut new = std::process::Command::new(&own).arg(AFTER).args(args).spawn();
+    let works = match (&mut new, &took) {
+        (Ok(c), Some(t)) => (0..100).any(|_| t.wait(200) || c.try_wait().is_ok_and(|e| e.is_some())) && t.wait(0),
+        _ => false,
+    };
+    if works { return true }
+    // Blocked, taken by antivirus, or broken: this one stays.
+    if let Ok(c) = &mut new { let _ = c.kill(); let _ = c.wait(); }
+    let (bad, old) = (own.with_extension("new"), own.with_extension("old"));
+    if old.exists() {
+        let _ = std::fs::remove_file(&bad);
+        let _ = crate::patient(|| std::fs::rename(&own, &bad));
+        let _ = crate::patient(|| std::fs::rename(&old, &own));
+        let _ = std::fs::remove_file(&bad);
+    }
+    false
 }
 /// A program that runs can be renamed, not overwritten.
 pub(super) fn put_starter(bytes: &[u8], own: &Path) -> Result<(), String> {
     let (half, old) = (own.with_extension("new"), own.with_extension("old"));
     let _ = std::fs::remove_file(&old);
     crate::write_whole(&half, bytes)?;
+    // Windows' own swap leaves no moment without a starter, where it works.
+    let (o, h, b) = (super::wide(own), super::wide(&half), super::wide(&old));
+    if own.exists() && unsafe { ReplaceFileW(PCWSTR(o.as_ptr()), PCWSTR(h.as_ptr()), PCWSTR(b.as_ptr()), REPLACE_FILE_FLAGS(0), None, None) }.is_ok() { return Ok(()) }
     if own.exists() { crate::patient(|| std::fs::rename(own, &old)).map_err(|e| crate::said("Couldn't replace", own, e))? }
     if let Err(e) = crate::patient(|| std::fs::rename(&half, own)) {
         let _ = std::fs::rename(&old, own);
         return Err(crate::said("Couldn't replace", own, e));
     }
-    let _ = std::fs::remove_file(&old);
     Ok(())
 }
 
-fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle, n: u32) -> End {
+fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle, n: u32, reopened: bool) -> End {
     let dir = root.version(v);
     let Ok(m) = Manifest::at(&dir) else { return End::Failed };
     let Ok(local) = super::local() else { return End::Failed };
     let (data, moved) = who.settle_data(&local);
     let guard = guard(n);
-    if let Err(e) = root.starting(v) { say(&who.name, &format!("It can't start.\n\n{e}"), false); return End::Failed }
+    // A full disk is no reason not to open.
+    let uncounted = root.starting(v).err();
     let mut go = std::process::Command::new(dir.join(&m.exe));
     // Not in the version's folder: a program opened from the app would keep it from being removed.
     go.args(args).current_dir(&local).env(ROOT, &root.0).env(VERSION, v.to_string()).env(APP_ID, &who.id).env(KEPT, &data);
+    if reopened { go.env(REOPENED, "1"); } else { go.env_remove(REOPENED); }
     match &guard { Some(g) => go.env(GUARD, &g.name), None => go.env_remove(GUARD) };
+    // Before the app has the memory to itself.
+    if let Some(g) = &guard { for m in moved.into_iter().chain(uncounted) { g.shared.note(&format!("info [Start] {m}")) } }
     let started = (Instant::now(), now_ms());
     let mut child = match go.spawn() {
         Ok(c) => c,
         Err(e) => { if root.state().trying.is_none() { say(&who.name, &format!("It can't start: {e}\n\nRun setup again. Your settings stay."), false); } return End::Failed }
     };
-    if let (Some(g), Some(m)) = (&guard, moved) { g.shared.note(&format!("info [Start] {m}")) }
     let process = HANDLE(child.as_raw_handle());
     // This one only waits from here on.
     let _ = unsafe { SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX) };
@@ -164,6 +196,12 @@ fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle,
                     told |= own;
                     s.state.store(DONE, Release);
                 }
+                for s in g.shared.slots.iter().filter(|s| s.state.load(Acquire) == PANICKED) {
+                    let (at, words) = (now_ms(), g.shared.other_panic());
+                    let c = Crash { kind: "process-gone", title: format!("Error in another part of the app: {}", first(&words)), detail: words, ..about(g.shared) };
+                    let _ = report::write(&data, &report::new_id(at, c.kind), at, &c);
+                    s.state.store(DONE, Release);
+                }
             },
             e if e.0 == WAIT_OBJECT_0.0 + 2 => leaving = Some(Instant::now()),
             _ => break,
@@ -181,9 +219,13 @@ fn once(root: &Root, who: &Identity, v: Version, args: &[String], quit: &Handle,
         return if leaving.is_some() { End::Quit } else { End::Crashed };
     }
     if shared.is_some_and(|s| s.restart.load(Acquire) == 1) && leaving.is_none() { let _ = root.ended_well(v); return End::Restart }
-    if code == 0 { let _ = root.ended_well(v); return End::Quit }
+    // Task Manager's "End task", and Windows signing out: meant, and no fault of a new version.
+    if matches!(code, 0 | 1 | 0x4001_0004) { let _ = root.ended_well(v); return End::Quit }
     if leaving.is_some() { End::Quit } else { End::Failed }
 }
+
+/// The words of "panicked at file:line:\nwords".
+fn first(p: &str) -> String { p.lines().nth(1).unwrap_or(p).chars().take(200).collect() }
 
 /// It ended with no word before.
 fn ended(code: u32, panic: Option<String>, data: &Path, mut c: Crash) {
@@ -191,8 +233,7 @@ fn ended(code: u32, panic: Option<String>, data: &Path, mut c: Crash) {
     c.kind = if panic.is_some() { "main-error" } else { "native-crash" };
     match &panic {
         Some(p) => {
-            // "thread panicked at file:line:\nwords"
-            c.title = format!("Error in the app: {}", p.lines().nth(1).unwrap_or(p).chars().take(200).collect::<String>());
+            c.title = format!("Error in the app: {}", first(p));
             c.detail = p.clone();
         }
         None => {

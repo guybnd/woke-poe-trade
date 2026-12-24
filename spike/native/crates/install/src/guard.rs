@@ -15,6 +15,8 @@ pub const GUARD: &str = "WOKE_GUARD";
 pub const ROOT: &str = "WOKE_ROOT";
 pub const VERSION: &str = "WOKE_VERSION";
 pub const APP_ID: &str = "WOKE_APP_ID";
+/// Set when this start follows a crash.
+pub const REOPENED: &str = "WOKE_REOPENED";
 /// The one `crates/app` reads for its own folder.
 pub const KEPT: &str = "WOKE_NATIVE_KEPT";
 
@@ -24,6 +26,8 @@ pub(crate) const PANIC: usize = 4 << 10;
 /// A slot asks for a dump, and is told it's done.
 pub(crate) const ASKED: u32 = 1;
 pub(crate) const DONE: u32 = 2;
+/// A panic in another process of the app: the words are in `other`, there is nothing to dump.
+pub(crate) const PANICKED: u32 = 3;
 
 /// Memory both see. All zero to begin with; one for each run of the app.
 #[repr(C)]
@@ -36,7 +40,9 @@ pub(crate) struct Shared {
     /// All bytes ever written; the last `LOG` of them are in `log`.
     pub logged: AtomicU64,
     pub slots: [Slot; 8],
+    pub other_len: AtomicU32,
     pub panic: [AtomicU8; PANIC],
+    pub other: [AtomicU8; PANIC],
     pub log: [AtomicU8; LOG],
 }
 #[repr(C)]
@@ -64,21 +70,27 @@ impl Shared {
         let all: Vec<&str> = text.trim_end().split('\n').collect();
         all[all.len().saturating_sub(lines)..].join("\n")
     }
-    fn set_panic(&self, text: &str) {
+    fn put(text: &str, to: &[AtomicU8; PANIC], len: &AtomicU32) {
         let n = text.len().min(PANIC);
-        for (i, b) in text.as_bytes()[..n].iter().enumerate() { self.panic[i].store(*b, Relaxed) }
-        self.panic_len.store(n as u32, Relaxed);
+        for (i, b) in text.as_bytes()[..n].iter().enumerate() { to[i].store(*b, Relaxed) }
+        len.store(n as u32, Release);
+    }
+    fn get(from: &[AtomicU8; PANIC], len: &AtomicU32) -> String {
+        let n = (len.load(Relaxed) as usize).min(PANIC);
+        String::from_utf8_lossy(&from[..n].iter().map(|b| b.load(Relaxed)).collect::<Vec<_>>()).into_owned()
+    }
+    fn set_panic(&self, text: &str) {
+        Self::put(text, &self.panic, &self.panic_len);
         self.panicked.store(crate::now_ms(), Release);
     }
     #[cfg_attr(not(windows), allow(dead_code))]
-    pub fn panic(&self) -> String {
-        let n = (self.panic_len.load(Relaxed) as usize).min(PANIC);
-        String::from_utf8_lossy(&self.panic[..n].iter().map(|b| b.load(Relaxed)).collect::<Vec<_>>()).into_owned()
-    }
+    pub fn panic(&self) -> String { Self::get(&self.panic, &self.panic_len) }
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub fn other_panic(&self) -> String { Self::get(&self.other, &self.other_len) }
 }
 
 #[derive(Clone, Debug)]
-pub struct Here { pub version: Version, pub root: Root, /** The player's own files. */ pub data: PathBuf }
+pub struct Here { pub version: Version, pub root: Root, /** The player's own files. */ pub data: PathBuf, /** This start follows a crash. */ pub reopened: bool, /** False in another process of the app, such as the text reader's. */ pub main: bool }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Asked { /** The player opened the app again. */ Show, /** Setup or the uninstaller needs it closed: save and quit, within 10 seconds. */ Quit }
 
@@ -89,18 +101,27 @@ static SHARED: OnceLock<&'static Shared> = OnceLock::new();
 pub fn join() -> Option<&'static Here> {
     HERE.get_or_init(|| {
         let var = |n| std::env::var_os(n);
-        let here = Here { version: Version::read(var(VERSION)?.to_str()?)?, root: Root(var(ROOT)?.into()), data: var(KEPT)?.into() };
+        let mut here = Here { main: true, reopened: var(REOPENED).is_some(), version: Version::read(var(VERSION)?.to_str()?)?, root: Root(var(ROOT)?.into()), data: var(KEPT)?.into() };
         // A program the player started from the app has these too, and isn't part of it.
         let exe = std::env::current_exe().ok()?;
         if !exe.starts_with(here.root.version(here.version)) { return None }
         #[cfg(windows)]
-        crate::win::guard::join();
+        { here.main = crate::win::guard::join() }
+        #[cfg(not(windows))]
+        { here.main = true }
+        let main = here.main;
         if SHARED.get().is_some() {
             let usual = std::panic::take_hook();
             std::panic::set_hook(Box::new(move |info| {
                 let thread = std::thread::current();
                 let text = format!("{info}\nthread: {}\n{}", thread.name().unwrap_or("?"), stack());
-                if let Some(s) = SHARED.get() { s.set_panic(&text) }
+                if let Some(s) = SHARED.get() {
+                    if main { s.set_panic(&text) } else {
+                        Shared::put(&text, &s.other, &s.other_len);
+                        #[cfg(windows)]
+                        crate::win::guard::tell_panic();
+                    }
+                }
                 usual(info);
             }));
         }

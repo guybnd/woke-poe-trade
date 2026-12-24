@@ -1,6 +1,6 @@
 //! Inside the app: says where it crashed, and waits for the starter to write it down.
-use super::{Handle, event, name};
-use crate::guard::{APP_ID, ASKED, Asked, DONE, GUARD, MAGIC, Shared, Slot};
+use super::{Handle, event, mutex, name};
+use crate::guard::{APP_ID, ASKED, Asked, DONE, GUARD, MAGIC, PANICKED, Shared, Slot};
 use std::sync::OnceLock;
 use std::sync::atomic::Ordering::{AcqRel, Acquire, Relaxed, Release};
 use windows::Win32::Foundation::HANDLE;
@@ -18,9 +18,17 @@ pub(crate) fn map(h: HANDLE) -> Option<&'static Shared> {
     unsafe { at.Value.cast::<Shared>().as_ref() }
 }
 
-pub(crate) fn join() {
+/// True: this is the app itself, not another process of it. The first one to
+/// come has a mark for as long as it lives, which setup waits for too.
+pub(crate) fn join() -> bool {
     let id = std::env::var(APP_ID).unwrap_or_default();
-    if !id.is_empty() { let _ = unsafe { windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(id)) }; }
+    if !id.is_empty() { let _ = unsafe { windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(&id)) }; }
+    static APP: OnceLock<Handle> = OnceLock::new();
+    let main = mutex(&name(&id, "-app")).filter(|m| m.wait(0)).is_some_and(|m| APP.set(m).is_ok());
+    line();
+    main
+}
+fn line() {
     let Ok(guard) = std::env::var(GUARD) else { return };
     // Kept open for good: the memory must be there in any crash.
     let Some(shared) = (unsafe { OpenFileMappingW((FILE_MAP_READ | FILE_MAP_WRITE).0, false, &HSTRING::from(&guard)) }).ok().and_then(map).filter(|s| s.magic.load(Acquire) == MAGIC) else { return };
@@ -39,6 +47,16 @@ pub(crate) fn join() {
     crate::guard::_share(shared);
 }
 
+/// In the panic hook of another process of the app. Only its first: a part
+/// that fails again and again is one report.
+pub(crate) fn tell_panic() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| if let Some(l) = LINE.get() {
+        l.slot.state.store(PANICKED, Release);
+        let _ = unsafe { SetEvent(l.bell.0) };
+        for _ in 0..100 { if l.slot.state.load(Acquire) == DONE { break } unsafe { Sleep(20) } }
+    });
+}
 fn gone(id: u32) -> bool {
     match unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, id) } { Ok(h) => Handle(h).wait(0), Err(_) => true }
 }

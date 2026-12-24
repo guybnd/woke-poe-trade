@@ -74,7 +74,7 @@ impl Manifest {
             if !names.insert(low) { return bad(&format!("{} is there twice", f.path)) }
             if f.sha256.len() != 64 || !f.sha256.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) { return bad(&format!("the checksum of {}", f.path)) }
             all = all.saturating_add(f.size);
-            if f.size > FILE_MOST || all > ALL_MOST || f.packed > f.size || f.at.checked_add(f.packed).is_none_or(|end| end > m.pack.size) { return bad(&format!("the size of {}", f.path)) }
+            if (f.size == 0) != (f.packed == 0) || f.size > FILE_MOST || all > ALL_MOST || f.packed > f.size || f.at.checked_add(f.packed).is_none_or(|end| end > m.pack.size) { return bad(&format!("the size of {}", f.path)) }
             if *blobs.entry(&f.sha256).or_insert((f.at, f.packed, f.size)) != (f.at, f.packed, f.size) { return bad(&format!("the place of {}", f.path)) }
         }
         if names.iter().any(|n| folders.contains(n)) { return bad("a file and a folder share a name") }
@@ -171,11 +171,16 @@ pub fn stage(m: &Manifest, folder: &Path, have: Option<&Path>, source: &mut dyn 
             put(&folder.join(&e.path), &bytes)?;
             continue;
         }
+        // Nothing to ask a server for.
+        if e.size == 0 {
+            if unpack(&[], e).is_none() { return Err(Fail::Damaged(e.path.clone())) }
+            put(&folder.join(&e.path), &[])?;
+            continue;
+        }
         wanted.entry(&e.sha256).or_default().push(e);
     }
     let mut blobs: Vec<Vec<&Entry>> = wanted.into_values().collect();
-    // An empty one is at the same place as the one after it.
-    blobs.sort_by_key(|b| (b[0].at, b[0].packed));
+    blobs.sort_by_key(|b| b[0].at);
     let total: u64 = blobs.iter().map(|b| b[0].packed).sum();
     let (mut done, mut next, mut tries, mut damaged) = (0u64, 0usize, 0u32, None::<usize>);
     while next < blobs.len() {
