@@ -30,6 +30,8 @@ class Native {
   script = ''
   wantsSetup = false
   private quits = false
+  /** It ended, or stopped listening, before the test said so. */
+  crashed = false
   private readonly to: ChildProcess
   private readonly replies = new Map<number, (r: Json) => void>()
   private asked = 0
@@ -41,7 +43,8 @@ class Native {
 
   constructor (readonly kept: string, readonly game: Game, private readonly leagues: { poe1: string[], poe2: string[] }) {
     this.to = spawn(PROGRAM!, { stdio: ['pipe', 'pipe', 'inherit'] })
-    this.ended = new Promise(resolve => this.to.on('exit', () => { resolve() }))
+    this.ended = new Promise(resolve => this.to.on('exit', () => { this.crashed = !this.quits; resolve() }))
+    this.to.stdin!.on('error', () => { this.crashed ||= !this.quits })
     this.ready = new Promise(resolve => {
       createInterface({ input: this.to.stdout! }).on('line', line => {
         const v = JSON.parse(line)
@@ -63,7 +66,7 @@ class Native {
   async reads (): Promise<Json> { return await new Promise(resolve => { this.seen.push(resolve); this.tell({ native: true }) }) }
   /** In the app the page ends with the program. Here it stays open a while: what it says then goes nowhere. */
   async quit () { this.words = () => {}; this.tell({ quit: true }); this.quits = true; await this.ended }
-  kill () { this.to.kill() }
+  kill () { this.quits = true; this.to.kill() }
 
   /** Today's page, as the native app's browser window opens it. */
   async open (page: Page, hash = '') {
@@ -112,7 +115,12 @@ test.skip(!PROGRAM, 'needs the native program')
 let kept = ''
 let runs: Native[] = []
 test.beforeEach(() => { kept = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-native-setup-')); runs = [] })
-test.afterEach(() => { for (const r of runs) r.kill(); fs.rmSync(kept, { recursive: true, force: true }) })
+test.afterEach(() => {
+  const crashed = runs.some(r => r.crashed)
+  for (const r of runs) r.kill()
+  fs.rmSync(kept, { recursive: true, force: true })
+  expect(crashed, 'the native program ended by itself').toBe(false)
+})
 const start = (g: Game, list = leagues()) => { const n = new Native(kept, g, list); runs.push(n); return n }
 
 const other = { poe1: 'poe2', poe2: 'poe1' } as const
