@@ -7,7 +7,7 @@ import path from 'node:path'
 import { NotReached } from '../runner.mjs'
 import { middle, part, player, start } from '../player.mjs'
 import { sleep } from '../session.mjs'
-import { TOP, check, config, hold, listed, mustCheck, names, page, show, shut, widget } from './settings-page.mjs'
+import { TOP, ask, check, config, hold, listed, mustCheck, names, page, show, shut, widget } from './settings-page.mjs'
 
 const TOOK = 'Took over the settings of the app you had.', ADDED = 'Added from the app you had:'
 const roaming = user => path.join(user, 'AppData/Roaming')
@@ -332,20 +332,6 @@ const tooOld = part('old-settings-files', 90, "With settings of an older version
 
 // ---- setup ----
 
-/** A page of the app by its address, asked by the debug port. */
-async function ask (p, which) {
-  const t = await p.wait(async () => { try { return (await p.pages()).find(t => t.type === 'page' && which(t.url)) } catch { return null } }, 30000, 300)
-  if (!t) return null
-  const ws = new WebSocket(t.webSocketDebuggerUrl), waits = new Map()
-  let id = 0
-  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error("the page can't be asked")) })
-  ws.onmessage = m => { const d = JSON.parse(m.data); waits.get(d.id)?.(d.result); waits.delete(d.id) }
-  ws.onclose = () => { for (const f of waits.values()) f(null) }
-  return {
-    close: () => ws.close(),
-    js: code => new Promise(resolve => { if (ws.readyState !== 1) return resolve(undefined); waits.set(++id, r => resolve(r?.result?.value)); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: code, returnByValue: true, awaitPromise: true } })) })
-  }
-}
 const isSetup = url => url.includes('woke.invalid') && url.includes('#setup')
 const setup = part('first-setup', 150, 'With nothing to take over setup opens by itself. Each page follows the one before, Back goes back, Finish saves the game that was picked, and the overlay works after it.', 'The league list and the log of the game: there is no internet, and no game installed.', async (p, finds, ctx, s) => {
   const w = await ask(p, isSetup)
