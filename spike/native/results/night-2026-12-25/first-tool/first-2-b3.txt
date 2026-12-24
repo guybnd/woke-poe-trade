@@ -1,0 +1,3 @@
+poe2 tool-23 of tool-2 tool-3 tool-23 | open: woke-market-tracker
+   app: tools: 23 opens the browser window, shown
+   app: tools: drawn 44 ms after it was opened, the page took 39, 0 files

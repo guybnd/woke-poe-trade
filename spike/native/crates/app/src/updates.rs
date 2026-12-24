@@ -54,6 +54,8 @@ pub fn start((auto, while_playing): (bool, bool), switches: impl FnOnce() -> (bo
         Asked::Show => crate::tray::first_again(),
         Asked::Quit => { let _ = to.unbounded_send(Word::Quit); }
     });
+    // A start on saved answers asks nobody, for a new version neither.
+    if woke_base::links::is_saved_start() { return }
     let (who, web) = match (Identity::at(&here.root.0), fetch::web()) {
         (Ok(who), Ok(web)) => (who, web),
         (Err(e), _) | (_, Err(e)) => return crate::faults::log().write(&format!("error [Updater] {e}")),

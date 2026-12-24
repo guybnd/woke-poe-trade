@@ -167,7 +167,9 @@ fn answer(w: &World, method: &str, path: &str, cookie: Option<&str>, body: &str)
 fn trade_page(path: &str, account: Option<&str>) -> String {
     let who = account.map_or("visitor".into(), |a| format!("in as {a}"));
     let does = if let Some((_, url)) = path.split_once("?to=") { format!("setTimeout(()=>location='{url}',500)") }
-        else if let Some((_, url)) = path.split_once("?pop=") { format!("window.open('{url}')") } else { String::new() };
+        else if let Some((_, url)) = path.split_once("?pop=") { format!("window.open('{url}')") }
+        // Long, says how far it is scrolled, and scrolls by itself on the first visit only.
+        else if path.contains("?tall") { "const t=document.title;document.body.style.height='5000px';onscroll=()=>document.title=t+', at '+Math.round(scrollY);if(!localStorage.tall)setTimeout(()=>{localStorage.tall=1;scrollTo(0,900)},700)".into() } else { String::new() };
     format!("<title>{who}</title><body style='margin:0;background:#1e90b4'><div class=resultset><div class=row data-id=1>a</div><div class=row data-id=2>b</div></div><script>{does}</script>")
 }
 

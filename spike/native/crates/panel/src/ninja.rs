@@ -787,7 +787,7 @@ impl NinjaVerdict {
                         let url = trade_url(&a.market.client, &a.data, &a.league, &name, true);
                         div().placed("identified-link").text_color(ACCENT).underline().cursor_pointer().child("identified on trade")
                             .tooltip(tip("Opens the trade site in your browser: identified copies, cheapest first"))
-                            .on_click(cx.listener(move |_, _, _, cx| cx.open_url(&url))).into_any_element()
+                            .on_click(cx.listener(move |_, _, _, cx| woke_ui::open_link(&url, cx))).into_any_element()
                     }
                 }))
     }

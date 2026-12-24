@@ -1,0 +1,35 @@
+   0.03  ## screen 2560 1440 144
+   7.63  PASS poe1 Shift + Space opens the overlay 
+   8.38  PASS poe1 and shuts it 
+  10.21  PASS poe1 Escape shuts All tools, not the overlay 
+  10.86  PASS poe1 Escape again goes back to the game 
+  12.22  PASS poe1 a click beside everything goes back to the game 
+  15.83  PASS poe1 the Regex library opens 
+  16.71  PASS poe1 a click beside it goes back to the game 
+  16.71  PASS poe1 and it is out of sight 
+  16.76       the game got: 
+  17.71  PASS poe1 Shift + Space brings it back 
+  18.75  PASS poe1 its box takes typing 
+  19.60  PASS poe1 Escape in it goes back to the game 
+  21.57  PASS poe1 its × closes it 
+  22.32  PASS poe1 the game got none of those keys 
+  23.27       F5 gave the game: Enter paste[/hideout] Enter Enter Up Up Esc
+  24.07       Ctrl + wheel gave the game: Ctrl+Right Ctrl+Left
+  25.75       Ctrl + D gave the game:  | the game in front: false
+  26.40  PASS poe1 Escape after the check: the game is in front 
+  28.56  PASS poe1 Alt + ] keeps the game in front 
+  28.56       and gave the game: Ý
+  30.65  PASS poe1 Alt + [ keeps the game in front 
+  30.65       and gave the game: Û
+  30.65    app: hotkey Shift + Space
+  30.65    app: hotkey Shift + Space
+  30.65    app: hotkey Shift + Space
+  30.65    app: hotkey Shift + Space
+  30.65    app: hotkey Shift + Space
+  30.65    app: hotkey Shift + Space
+  30.65    app: hotkey F5
+  30.65    app: hotkey Ctrl + D
+  30.65  page errors: 1 [
+  30.65    'log: Failed to load resource: the server responded with a status of 503 (Failed) https://woke.invalid/proxy/www.pathofexile.com/api/leagues?type=main&realm=pc'
+  30.65  ]
+  30.98  ## left keys=[] clipboard=put back

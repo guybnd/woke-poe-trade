@@ -657,11 +657,21 @@ impl Overlay {
         cx.spawn(async move |this, cx| {
             written.await;
             // The page's answer came through here.
-            let _ = this.update(cx, |this, cx| {
+            let shut = this.update(cx, |this, cx| {
                 this.save_settings();
                 this.host.setup.store_flushed();
-                if again { crate::again::start() }
                 crate::tray::end();
+                // Its window's end is no fault now, and nobody waits to hear of it.
+                this.tools.update(cx, |t, _| t.shut());
+                this.web.update(cx, |w, _| w.close_trade());
+                // Most are gone within a second. One left behind would keep the login's folder.
+                cx.background_spawn(async { woke_web::end_all(Duration::from_secs(4)) })
+            });
+            let Ok(shut) = shut else { return };
+            let ended = shut.await;
+            if ended > 0 { crate::faults::note(&format!("{ended} browser processes had to be ended")) }
+            let _ = this.update(cx, |_, cx| {
+                if again { crate::again::start() }
                 cx.quit();
             });
         }).detach();
@@ -753,7 +763,7 @@ impl Overlay {
             ToolsEvent::Changed => { self.see_typed(); self.save_settings(); self.apply_settings(cx); self.stand(cx); self.dock.update(cx, |_, cx| cx.notify()) }
             ToolsEvent::Saved => self.host.flushed(),
             ToolsEvent::Asked(said) => self.asked(said, window, cx),
-            ToolsEvent::Link(url) => if woke_pages::desk::is_web(url) { cx.open_url(url) },
+            ToolsEvent::Link(url) => if woke_pages::desk::is_web(url) { woke_ui::open_link(url, cx) },
             ToolsEvent::Slow(name) => self.opening(name.as_deref(), cx),
             ToolsEvent::Dock(icons) => {
                 if icons["kind"] == "notes" { return self.page_notes(icons, cx) }
@@ -1644,7 +1654,7 @@ impl Overlay {
     }
     /// The trade site beside the window, if the player wants that, else in their browser.
     fn open_link(&mut self, url: &str, cx: &mut Context<Self>) {
-        if !matches!(&self.open, Some(Open { shown: Shown::Window(_), .. })) || !self.web.read(cx).for_panel().builtin { return cx.open_url(url) }
+        if !matches!(&self.open, Some(Open { shown: Shown::Window(_), .. })) || !self.web.read(cx).for_panel().builtin { return woke_ui::open_link(url, cx) }
         let at = self.beside(cx);
         self.web.update(cx, |w, _| w.browse(url, at));
     }

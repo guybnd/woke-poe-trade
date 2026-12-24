@@ -1,0 +1,75 @@
+   0.03  ## screen 2560 1440 144
+   0.58  screen 2560x1440, stand-in in front: true
+   0.69    app: overlay where {"areas":[],"words":[]}
+   0.69    app: dock where {"areas":[],"words":[]}
+   0.69    app: game: Woke reads 2
+   0.69    app: window kept up by: dock
+   0.69    app: dock over the game: whats-new
+   0.69    app: hotkeys taken: Alt + G
+   0.69    app: data: read in 6.9 ms
+   0.71    app: dock where {"areas":[["icon whats-new",[1273,1325,43,43]]],"words":[]}
+   0.71    app: ready
+   1.14    app: hotkeys taken: Alt + G
+   1.22    app: hotkeys taken: Alt + G
+   1.25    app: dock where {"areas":[["icon toolkit",[1248,1325,43,43]],["icon whats-new",[1299,1325,43,43]]],"words":[]}
+   2.66    app: tools: none open, the browser window rests
+   2.66    app: hotkeys taken: Alt + G
+  20.61    app: dock where {"areas":[["icon toolkit",[928,993,44,44]],["icon whats-new",[979,993,43,44]]],"words":[]}
+  20.67    app: dock where {"areas":[["icon toolkit",[934,994,35,34]],["icon whats-new",[974,994,34,34]]],"words":[]}
+  21.66    app: hotkey Alt + Q
+  21.73    app: window kept up by: marks, dock
+  22.73    app: hotkey Ctrl + Alt + Q
+  22.74    app: hotkeys taken: Alt + G
+  22.77    app: dock where {"areas":[["icon toolkit",[914,994,35,34]],["icon whats-new",[954,994,35,34]],["icon runeshape-scan",[994,994,34,34]]],"words":[]}
+  24.05    app: hotkey Ctrl + Alt + Q
+  24.06    app: window kept up by: dock
+  24.80    app: hotkeys taken: Alt + G
+  26.12    app: tools: none open, the browser window rests
+  26.12    app: hotkeys taken: Alt + G
+  37.16  {"read":"combos-1080p","pass":0,"marks":83,"changed":2318,"blink":16.9,"moved":1019,"cleared":false}
+  37.20  ## picture taken
+  37.24    app: dock where {"areas":[["icon toolkit",[1222,1325,43,43]],["icon whats-new",[1273,1325,43,43]],["icon runeshape-scan",[1324,1325,43,43]]],"words":[]}
+  37.26  ## picture taken
+  38.25    app: hotkey Alt + Q
+  38.31    app: window kept up by: marks, dock
+  39.35    app: hotkey Ctrl + Alt + Q
+  39.36    app: hotkeys taken: Alt + G
+  40.68    app: hotkey Ctrl + Alt + Q
+  40.68    app: window kept up by: dock
+  40.71    app: memory: spare parts given back in 1.2 ms
+  40.73  {"read":"combos-1440p","pass":0,"marks":75.1,"changed":3272,"blink":0,"moved":164,"cleared":true}
+  40.77  ## no picture runes-marks-poe2-3.png: the stand-in moved while the picture was taken
+  40.82    app: dock where {"areas":[["icon toolkit",[654,828,35,35]],["icon whats-new",[694,828,34,35]],["icon runeshape-scan",[734,828,35,35]]],"words":[]}
+  41.42    app: hotkeys taken: Alt + G
+  41.79    app: hotkey Alt + Q
+  41.85    app: window kept up by: marks, dock
+  42.75    app: tools: none open, the browser window rests
+  42.75    app: hotkeys taken: Alt + G
+  42.86    app: hotkey Ctrl + Alt + Q
+  42.87    app: hotkeys taken: Alt + G
+  44.17    app: hotkey Ctrl + Alt + Q
+  44.17    app: window kept up by: dock
+  44.30  {"read":"rumours","pass":0,"marks":81.8,"changed":16927,"blink":0,"moved":85,"cleared":true}
+  44.34  ## picture taken
+  44.92    app: hotkeys taken: Alt + G
+  45.36    app: hotkey Alt + Q
+  45.42    app: window kept up by: marks, dock
+  46.23    app: tools: none open, the browser window rests
+  46.23    app: hotkeys taken: Alt + G
+  46.43    app: hotkey Ctrl + Alt + Q
+  46.44    app: hotkeys taken: Alt + G
+  47.74    app: hotkey Ctrl + Alt + Q
+  47.74    app: window kept up by: dock
+  47.77  {"read":"map","pass":0,"marks":79,"changed":3920,"blink":0,"moved":91,"cleared":true}
+  47.87    app: dock where {"areas":[["icon toolkit",[1222,1325,43,43]],["icon whats-new",[1273,1325,43,43]],["icon runeshape-scan",[1324,1325,43,43]]],"words":[]}
+  48.49    app: hotkeys taken: Alt + G
+  48.88    app: hotkey Alt + Q
+  48.98    app: window kept up by: marks, dock
+  49.80    app: tools: none open, the browser window rests
+  49.80    app: hotkeys taken: Alt + G
+  50.00    app: hotkey Ctrl + Alt + Q
+  50.00    app: hotkeys taken: Alt + G
+  51.35    app: hotkey Ctrl + Alt + Q
+  51.36    app: window kept up by: dock
+  51.40  {"read":"island","pass":0,"marks":118.2,"changed":7017,"blink":0,"moved":147,"cleared":true}
+  51.73  ## left keys=[] clipboard=untouched

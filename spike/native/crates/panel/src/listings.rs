@@ -728,7 +728,7 @@ impl Panel {
     pub(crate) fn trade_button(&self, cx: &mut Context<Self>) -> AnyElement {
         let (inside, outside) = (cx.weak_entity(), cx.weak_entity());
         let links = trade_links(24., self.web.builtin, move |cx| { let _ = inside.update(cx, |this, cx| if let Some(url) = this.trade_link() { this.open_link(&url, cx) }); },
-            move |cx| { let _ = outside.update(cx, |this, cx| if let Some(url) = this.trade_link() { cx.open_url(&url) }); });
+            move |cx| { let _ = outside.update(cx, |this, cx| if let Some(url) = this.trade_link() { woke_ui::open_link(&url, cx) }); });
         div().flex().flex_none().child(links).children(self.save_button(24., cx)).into_any_element()
     }
     pub(crate) fn ways(&self) -> impl Iterator<Item = &Way> {
