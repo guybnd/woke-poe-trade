@@ -2,10 +2,21 @@
 // worker goes on, and every read says why it failed.
 import { describe, it, expect, vi } from 'vitest'
 
+// Answers as the worker does (Comlink's messages).
 const api = vi.hoisted(() => ({ init: vi.fn(), ocrLines: vi.fn(async () => ['text']) }))
-vi.mock('worker_threads', async (real) => ({ ...await real<object>(), Worker: class { once () {} async terminate () {} } }))
-vi.mock('comlink', async (real) => ({ ...await real<object>(), wrap: () => api }))
-vi.mock('comlink/dist/umd/node-adapter', () => ({ default: () => ({}) }))
+vi.mock('worker_threads', async (real) => {
+  const { EventEmitter } = await import('events')
+  return {
+    ...await real<object>(),
+    Worker: class extends EventEmitter {
+      postMessage ({ id, path }: { id: string, path: Array<keyof typeof api> }) {
+        Promise.resolve(api[path[0]]()).then(
+          value => { this.emit('message', { id, type: 'RAW', value }) },
+          (err: Error) => { this.emit('message', { id, type: 'HANDLER', name: 'throw', value: { isError: true, value: { message: err.message, name: err.name } } }) })
+      }
+    }
+  }
+})
 
 const { OcrWorker } = await import('../../main/src/vision/link-main')
 
