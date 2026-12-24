@@ -110,7 +110,7 @@ Two starts a game on ONE kept folder: change things in the Settings page by the 
 
 ## Run `import`
 
-A made-up folder of today's app (the one `goldens/setup/storage.mjs --keep` and `crates/setup/tests/import.rs` make), copied fresh for each part. Take a list of every file's hash before and after.
+**Don't run this yet.** It would use the real user's folders, not made-up ones.
 
 | Id | Row | Group | Games | Who | Steps | What proves it | Needs first |
 |---|---|---|---|---|---|---|---|
@@ -145,7 +145,7 @@ One short session of Guy's, signed in, with the real game.
 
 ## Run `filter-in-game`
 
-As `filter`, with `USERPROFILE` set to a made-up folder that has `Documents/My Games/Path of Exile` and `… 2`. Only after Guy's yes; the app needs `IN_GAME` on. Check first that the made-up folder is the one it writes to.
+**Don't run this yet.** It would use the real user's folders, not made-up ones.
 
 | Id | Row | Group | Games | Who | Steps | What proves it | Needs first |
 |---|---|---|---|---|---|---|---|
