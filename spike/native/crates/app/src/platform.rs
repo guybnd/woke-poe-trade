@@ -43,6 +43,8 @@ pub enum Cmd {
     Overlay(isize),
     /// A window of ours beside the overlay: in front, it counts as the overlay.
     Friend(isize),
+    /// The game windows to look for from now on.
+    Titles(Vec<String>),
     Hotkeys(Vec<Shortcut>),
     /// Something to draw: the overlay window is only on screen while true.
     Show(bool),
@@ -101,6 +103,12 @@ const POLL_LIMIT: Duration = Duration::from_millis(500);
 static THREAD: AtomicU32 = AtomicU32::new(0);
 static CMDS: Mutex<VecDeque<Cmd>> = Mutex::new(VecDeque::new());
 static EMIT: OnceLock<Box<dyn Fn(Event) + Send + Sync>> = OnceLock::new();
+
+/// The game's window for other threads, as last seen here.
+#[derive(Clone, Copy, Default)]
+pub struct Now { pub window: isize, /** Its picture; none without a window. */ pub game: Option<Rect>, /** It has the keyboard. */ pub focused: bool, /** The overlay has. */ pub open: bool }
+static NOW: Mutex<Now> = Mutex::new(Now { window: 0, game: None, focused: false, open: false });
+pub fn now() -> Now { *NOW.lock().unwrap_or_else(|e| e.into_inner()) }
 
 fn emit(e: Event) { if let Some(f) = EMIT.get() { f(e) } }
 fn log(s: impl Into<String>) { emit(Event::Log(s.into())) }
@@ -208,6 +216,7 @@ fn run(titles: Vec<String>) {
                     if id == RESCUE_ID { rescue() }
                     else if let Some(hk) = with(|s| s.hotkeys.get((id - FIRST_ID) as usize).cloned()) {
                         pressed(&hk, copy_timer, unhook_timer);
+                        log(format!("hotkey {}", hk.shortcut));
                     }
                 }
                 // The timer still ends a copy that never came.
@@ -242,6 +251,14 @@ fn command(c: Cmd) {
         Cmd::Friend(w) => {
             with(|s| s.friends.push(w));
             on_foreground();
+        }
+        Cmd::Titles(titles) => {
+            if with(|s| s.titles == titles) { return }
+            let title = title_of(hwnd(with(|s| s.game)));
+            let other = with(|s| s.game != 0) && !titles.contains(&title);
+            with(|s| s.titles = titles);
+            if other { game_gone() }
+            if with(|s| s.game) == 0 { find_game() }
         }
         Cmd::Hotkeys(list) => {
             unregister();
@@ -328,16 +345,17 @@ unsafe extern "system" fn on_win_event(_h: HWINEVENTHOOK, ev: u32, w: HWND, obj:
             on_foreground();
         }
         EVENT_OBJECT_LOCATIONCHANGE if w.0 as isize == game && obj == OBJID_WINDOW.0 => place(),
-        EVENT_OBJECT_DESTROY if w.0 as isize == game && obj == OBJID_WINDOW.0 => {
-            with(|s| { s.game = 0; s.game_active = false; s.open = false; s.rect = Rect::default() });
-            stop_track();
-            unregister();
-            listen();
-            place();
-            emit(Event::GameGone);
-        }
+        EVENT_OBJECT_DESTROY if w.0 as isize == game && obj == OBJID_WINDOW.0 => game_gone(),
         _ => {}
     }
+}
+fn game_gone() {
+    with(|s| { s.game = 0; s.game_active = false; s.open = false; s.rect = Rect::default() });
+    stop_track();
+    unregister();
+    listen();
+    place();
+    emit(Event::GameGone);
 }
 
 fn on_foreground() {
@@ -383,6 +401,7 @@ fn place() {
             let dpi = GetDpiForWindow(hwnd(game)).max(96);
             emit(Event::GameRect { rect: r, scale: dpi as f32 / 96.0 });
         }
+        *NOW.lock().unwrap_or_else(|e| e.into_inner()) = with(|s| Now { window: s.game, game: (s.game != 0).then_some(s.rect), focused: s.game_active, open: s.open });
         if overlay == 0 { return }
         let visible = IsWindowVisible(ov).as_bool();
         if show && !visible {

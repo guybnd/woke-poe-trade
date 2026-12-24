@@ -11,10 +11,12 @@ import { fileURLToPath } from 'url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(here, '../../../..')
-const require = createRequire(path.join(root, 'testing/package.json'))
+// Another checkout's node_modules can be used: only read.
+const mods = process.env.WOKE_MODULES ?? root
+const require = createRequire(path.join(mods, 'testing/package.json'))
 const esbuild = require('esbuild')
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'woke-screen-time-'))
-const ocr = path.join(root, 'testing/.cache/cv-ocr')
+const ocr = process.env.WOKE_OCR_DIR ?? path.join(root, 'testing/.cache/cv-ocr')
 const stub = {
   name: 'stub',
   setup (b) {
@@ -25,11 +27,17 @@ const stub = {
 const common = {
   bundle: true, platform: 'node', format: 'cjs', target: 'node20', logLevel: 'error', plugins: [stub], alias: { '@': path.join(root, 'renderer/src'), electron: path.join(root, 'testing/fake-host/stubs/electron.ts') },
   // The worker only starts on Windows; the pictures are laid out as there.
-  define: { 'process.platform': '"win32"', 'import.meta.env': '{}' }, nodePaths: [path.join(root, 'main/node_modules'), path.join(root, 'renderer/node_modules'), path.join(root, 'testing/node_modules')], loader: Object.fromEntries(['.vue', '.css', '.woff', '.woff2', '.png', '.svg', '.webp', '.jpg', '.mp3', '.wav'].map(e => [e, 'empty']))
+  define: { 'process.platform': '"win32"', 'import.meta.env': '{}' }, nodePaths: ['main', 'renderer', 'testing'].map(d => path.join(mods, d, 'node_modules')), loader: Object.fromEntries(['.vue', '.css', '.woff', '.woff2', '.png', '.svg', '.webp', '.jpg', '.mp3', '.wav'].map(e => [e, 'empty']))
 }
 await esbuild.build({ ...common, entryPoints: [path.join(root, 'main/src/vision/link-worker.ts')], outfile: path.join(out, 'vision.js') })
 await esbuild.build({ ...common, entryPoints: [path.join(here, 'time-run.ts')], outfile: path.join(out, 'run.js') })
 process.env.WOKE_ROOT = root
+if (process.env.WOKE_CAPTURE) {
+  // Real Electron with a window, started by today-app.mjs.
+  await esbuild.build({ ...common, alias: { '@': common.alias['@'] }, external: ['electron'], entryPoints: [path.join(here, 'capture-run.ts')], outfile: path.join(out, 'capture.js') })
+  console.log(`BUILT ${path.join(out, 'capture.js')}`)
+  process.exit(0)
+}
 await require(path.join(out, 'run.js')).run(Number(process.argv[2] ?? 15), Number(process.argv[3]) || 0)
 fs.rmSync(out, { recursive: true })
 process.exit(0)

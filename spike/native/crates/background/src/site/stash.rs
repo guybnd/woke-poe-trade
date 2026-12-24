@@ -1,0 +1,683 @@
+//! Your PoE 1 stash tabs, for Net worth. Ported from
+//! main/src/woke/personal/stash-reader.ts.
+use super::items::{jn, query, s};
+use super::limit::{Limiter, MAP_TAB, STASH};
+use super::tabs::{Refused, api_id, chosen, is_remove_only, parse_api, parse_stash};
+use super::{Fail, Reader, Reply, SIGNED_OUT, SITE, is_signed_out};
+use crate::files::{league_name, read_file, read_strict, write};
+use crate::json::{checked, num, parse, string, text, text_to, there};
+use serde::Deserialize;
+use serde_json::value::RawValue;
+use serde_json::{Map, Value, json};
+use std::path::PathBuf;
+use std::sync::{Condvar, Mutex};
+use woke_net::http::Request;
+use woke_net::js::encode_uri_component;
+use woke_net::session::{Account, read_account};
+
+/// A section whose count stayed the same is read again after this anyway: one
+/// map swapped for another keeps the count.
+const SECTION_FRESH_MS: f64 = 24. * 3_600_000.;
+/// A quiet read's tabs, the first call included.
+const AUTO_TABS: usize = 12;
+const AUTO_EVERY_MS: f64 = 10. * 60_000.;
+/// Stop rather than wait longer between calls.
+const MAX_WAIT_MS: f64 = 90_000.;
+const OFF: &str = "The stash reader is off.";
+const SLOW: &str = "pathofexile.com asked us to slow down. The rest is read later.";
+
+/// What ends a read: said to the player, or something that went wrong.
+enum End {
+    Stop(Fail),
+    Threw(String),
+}
+
+impl From<String> for End {
+    fn from(e: String) -> Self {
+        End::Threw(e)
+    }
+}
+
+fn stop(kind: &'static str, message: &str) -> End {
+    End::Stop(Fail::new(kind, message))
+}
+
+fn refused(e: Refused) -> End {
+    // 6: forbidden, so logged out, or another account's stash.
+    if e.code == Some(6.) { stop("signed-out", SIGNED_OUT) } else { stop("failed", &e.text) }
+}
+
+#[derive(Clone, Default)]
+struct Status {
+    running: bool,
+    progress: Option<(usize, usize)>,
+    league: Option<String>,
+    account: Option<String>,
+    last_read: Option<f64>,
+    waiting: usize,
+    skipped: f64,
+    listed: f64,
+    chosen: usize,
+    error: Option<Fail>,
+}
+
+impl Status {
+    fn json(&self) -> Value {
+        json!({
+            "running": self.running, "progress": self.progress.map(|(done, total)| json!({ "done": done, "total": total })), "league": self.league,
+            "account": self.account, "lastReadAt": self.last_read.map(jn), "waiting": self.waiting, "skipped": jn(self.skipped),
+            "listed": jn(self.listed), "chosen": self.chosen, "error": self.error.as_ref().map(Fail::json),
+        })
+    }
+}
+
+#[derive(Default)]
+struct State {
+    status: Status,
+    league: Option<String>,
+    /// The app's Account name setting, for when the site doesn't say.
+    fallback: Option<String>,
+    account: Option<String>,
+    /// From the last try, so that a failing one isn't tried at every hideout.
+    last_quiet: f64,
+    /// A sign-out during a read isn't undone by that read ending.
+    sign_outs: u64,
+    running: bool,
+    answer: Value,
+}
+
+pub struct Stash {
+    dir: PathBuf,
+    limiter: Mutex<Limiter>,
+    map_limiter: Mutex<Limiter>,
+    state: Mutex<State>,
+    done: Condvar,
+    writing: Mutex<()>,
+}
+
+/// The parts of a saved stash that don't need its items.
+#[derive(Deserialize)]
+struct Head<'a> {
+    #[serde(borrow)]
+    version: Option<&'a RawValue>,
+    #[serde(borrow)]
+    tabs: Option<Vec<HeadTab<'a>>>,
+    #[serde(borrow)]
+    skipped: Option<&'a RawValue>,
+    #[serde(borrow)]
+    listed: Option<&'a RawValue>,
+}
+
+#[derive(Deserialize)]
+struct HeadTab<'a> {
+    #[serde(borrow, rename = "readAt")]
+    read_at: Option<&'a RawValue>,
+}
+
+impl Stash {
+    pub fn new(dir: PathBuf) -> Self {
+        Stash {
+            dir,
+            limiter: Mutex::new(Limiter::new(STASH)),
+            map_limiter: Mutex::new(Limiter::new(MAP_TAB)),
+            state: Mutex::default(),
+            done: Condvar::new(),
+            writing: Mutex::default(),
+        }
+    }
+
+    pub fn league(&self) -> Option<String> {
+        self.state.lock().unwrap().league.clone()
+    }
+    /// Who the site says is signed in.
+    pub fn account(&self) -> Option<String> {
+        self.state.lock().unwrap().account.clone()
+    }
+    pub fn any_account(&self) -> Option<String> {
+        let st = self.state.lock().unwrap();
+        st.account.clone().or_else(|| st.fallback.clone())
+    }
+    pub fn set_fallback(&self, name: Option<String>) {
+        self.state.lock().unwrap().fallback = name;
+    }
+    pub fn status(&self) -> Value {
+        self.state.lock().unwrap().status.json()
+    }
+
+    fn set(&self, r: &Reader, change: impl FnOnce(&mut Status)) {
+        let shown = {
+            let mut st = self.state.lock().unwrap();
+            change(&mut st.status);
+            st.status.json()
+        };
+        r.site.event("stash-reader", shown);
+    }
+
+    fn file(&self, league: &str) -> PathBuf {
+        self.dir.join(format!("{}.json", league_name(&league.into())))
+    }
+
+    /// A league's last read, as the file has it.
+    pub fn cache(&self, league: &str) -> Option<String> {
+        let file = checked(std::fs::read(self.file(league)).ok()?)?;
+        self.head(&file).map(|_| file.clone())
+    }
+
+    fn head<'a>(&self, file: &'a str) -> Option<Head<'a>> {
+        serde_json::from_str::<Head>(file).ok().filter(|h| h.version.is_some_and(|v| v.get() == "1") && h.tabs.is_some())
+    }
+
+    pub fn set_league(&self, r: &Reader, league: Option<String>) {
+        {
+            let mut st = self.state.lock().unwrap();
+            if st.league == league {
+                return;
+            }
+            st.league = league.clone();
+        }
+        let file = league.as_deref().and_then(|l| self.cache(l));
+        let head = file.as_deref().and_then(|f| self.head(f));
+        let tabs = head.as_ref().and_then(|h| h.tabs.as_deref()).unwrap_or(&[]);
+        let last = tabs.iter().filter_map(|t| crate::json::num(t.read_at)).reduce(f64::max);
+        let n = |v: Option<&RawValue>| crate::json::num(v).unwrap_or(0.);
+        let (skipped, listed) = head.as_ref().map_or((0., 0.), |h| (n(h.skipped), n(h.listed)));
+        self.set(r, |s| {
+            (s.league, s.last_read, s.waiting, s.skipped, s.listed, s.chosen, s.error) = (league, last, 0, skipped, listed, tabs.len(), None);
+        });
+    }
+
+    /// The saved account, before the site has said.
+    pub fn restore(&self, r: &Reader, account: String) {
+        {
+            let mut st = self.state.lock().unwrap();
+            if st.account.is_some() {
+                return;
+            }
+            st.account = Some(account.clone());
+        }
+        self.set(r, |s| s.account = Some(account));
+    }
+
+    pub fn signed_out(&self, r: &Reader) {
+        {
+            let mut st = self.state.lock().unwrap();
+            st.account = None;
+            st.sign_outs += 1;
+        }
+        self.set(r, |s| (s.account, s.error) = (None, Some(Fail::new("signed-out", SIGNED_OUT))));
+    }
+
+    pub fn signed_in(&self, r: &Reader, account: &str) {
+        if !r.site.live() {
+            return;
+        }
+        self.state.lock().unwrap().account = Some(account.into());
+        self.set(r, |s| {
+            s.account = Some(account.into());
+            s.error = s.error.take().filter(|e| e.kind != "signed-out");
+        });
+    }
+
+    /// Waits for the limit, then asks. `map`: /api/stash, where a 403 refuses
+    /// that tab and not the login.
+    fn get(&self, r: &Reader, path: String, map: bool) -> Result<Reply, End> {
+        let limiter = if map { &self.map_limiter } else { &self.limiter };
+        let on = || if r.site.live() { Ok(()) } else { Err(stop("failed", OFF)) };
+        on()?;
+        let wait = limiter.lock().unwrap().delay(r.site.now());
+        if wait > MAX_WAIT_MS {
+            return Err(End::Stop(Fail::new("rate-limited", SLOW).until(r.site.now() + wait)));
+        }
+        r.site.sleep(wait);
+        on()?;
+        limiter.lock().unwrap().record(r.site.now());
+        let reply = r.site.send(Request::get(SITE, path))?;
+        let blocked = {
+            let mut l = limiter.lock().unwrap();
+            l.update(reply.status, &reply.headers, r.site.now());
+            l.blocked_until
+        };
+        if reply.status == 429 {
+            return Err(End::Stop(Fail::new("rate-limited", SLOW).until(blocked)));
+        }
+        if is_signed_out(&reply) && !(map && reply.status == 403) {
+            return Err(stop("signed-out", SIGNED_OUT));
+        }
+        if reply.status != 200 {
+            return Err(stop("failed", &format!("pathofexile.com answered {}.", reply.status)));
+        }
+        Ok(reply)
+    }
+
+    fn tab(&self, r: &Reader, league: &str, account: &str, index: f64, list: bool) -> Result<(Option<Vec<Value>>, String), End> {
+        let q = query(&[("league", league), ("realm", "pc"), ("accountName", account), ("tabIndex", &woke_net::js::num(index)), ("tabs", if list { "1" } else { "0" })]);
+        parse_stash(&self.get(r, format!("/character-window/get-stash-items?{q}"), false)?.body).map_err(refused)
+    }
+
+    fn map(&self, r: &Reader, league: &str, id: &str, section: Option<&str>) -> Result<(Vec<Value>, Vec<Value>), End> {
+        let parts: Vec<String> = [Some(league), Some(id), section].into_iter().flatten().map(encode_uri_component).collect();
+        parse_api(&self.get(r, format!("/api/stash/{}", parts.join("/")), true)?.body).map_err(refused)
+    }
+
+    /// A map tab comes back empty the usual way, so: one call for its
+    /// sections, then each special map one whose count changed. What was read
+    /// before a stop is kept, and the next read goes on from there.
+    fn read_map(&self, r: &Reader, league: &str, tab: &mut Tab) -> Result<(), End> {
+        let Some(id) = api_id(s(&tab.info["id"])) else { return Err(stop("failed", &format!("Can't read the map tab \"{}\".", s(&tab.info["name"])))) };
+        let (all, _) = self.map(r, league, &id, None)?;
+        let mut old = tab.sections.take().unwrap_or_default();
+        let now = r.site.now();
+        let (mut sections, mut todo) = (vec![], vec![]);
+        for c in all.iter().filter(|c| c["section"] == json!("special")) {
+            let before = old.iter_mut().rev().find(|o| o["id"] == c["id"]);
+            let count = c["count"].as_f64();
+            let mut section = c.clone();
+            if count == Some(0.) {
+                (section["items"], section["readAt"]) = (json!([]), jn(now));
+            } else if let Some(b) = before.filter(|b| b["count"].as_f64() == count && b["readAt"].as_f64().is_some_and(|at| now - at < SECTION_FRESH_MS)) {
+                (section["items"], section["readAt"]) = (b["items"].clone(), b["readAt"].clone());
+            } else {
+                // Until it's read: what we had, marked so that it's read next time.
+                let had = old.iter().rev().find(|o| o["id"] == c["id"]).map(|b| b["items"].clone()).filter(Value::is_array);
+                (section["count"], section["items"]) = (json!(-1), had.unwrap_or(json!([])));
+                todo.push((sections.len(), c["count"].clone()));
+            }
+            sections.push(section);
+        }
+        let read = || {
+            for (at, count) in todo {
+                let (_, items) = self.map(r, league, &id, Some(s(&sections[at]["id"])))?;
+                let section = &mut sections[at];
+                (section["count"], section["items"], section["readAt"]) = (count, items.into(), jn(r.site.now()));
+            }
+            Ok(())
+        };
+        let end = read();
+        tab.items = text(&sections.iter().flat_map(|c| c["items"].as_array().into_iter().flatten()).collect::<Vec<_>>());
+        tab.sections = Some(sections);
+        end
+    }
+
+    /// Who is signed in, asked when we don't know.
+    fn who(&self, r: &Reader, sign_outs: u64) -> Result<String, End> {
+        let mut account = self.account();
+        if account.is_none() {
+            let reply = r.site.ask_account()?;
+            self.limiter.lock().unwrap().update(reply.status, &reply.headers, r.site.now());
+            if self.state.lock().unwrap().sign_outs != sign_outs {
+                return Err(stop("signed-out", SIGNED_OUT));
+            }
+            if let Account::In(name) = read_account(reply.status, &reply.body) {
+                self.signed_in(r, &name);
+                account = Some(name);
+            }
+        }
+        account.or_else(|| self.state.lock().unwrap().fallback.clone()).ok_or_else(|| stop("signed-out", SIGNED_OUT))
+    }
+
+    /// The league's tabs, remove-only ones aside, in one call. Inside: why not.
+    pub fn list_tabs(&self, r: &Reader) -> Result<Result<(String, Vec<Value>), String>, String> {
+        let (league, sign_outs) = {
+            let st = self.state.lock().unwrap();
+            (st.league.clone(), st.sign_outs)
+        };
+        let Some(league) = league else { return Ok(Err("No league set.".into())) };
+        if !r.site.live() {
+            return Ok(Err(OFF.into()));
+        }
+        let account = match self.who(r, sign_outs) {
+            Ok(a) => a,
+            Err(End::Threw(e)) => return Err(e),
+            Err(End::Stop(e)) => return Ok(Err(e.message)),
+        };
+        match self.tab(r, &league, &account, 0., true) {
+            Ok((tabs, _)) => Ok(Ok((league, tabs.unwrap_or_default().into_iter().filter(|t| !is_remove_only(t)).collect()))),
+            Err(End::Threw(e)) => Err(e),
+            Err(End::Stop(e)) => {
+                if e.kind == "signed-out" {
+                    self.signed_out(r);
+                }
+                Ok(Err(match e.retry_at.filter(|_| e.kind == "rate-limited") {
+                    Some(at) => format!("pathofexile.com asked us to slow down. Try again in {} min.", ((at - r.site.now()) / 60_000.).ceil().max(1.)),
+                    None => e.message,
+                }))
+            }
+        }
+    }
+
+    /// Entering the hideout: a quiet read when one is due.
+    pub fn quiet_due(&self, now: f64) -> bool {
+        let mut st = self.state.lock().unwrap();
+        let error = st.status.error.as_ref();
+        if st.league.is_none() || st.running || error.is_some_and(|e| e.kind == "signed-out" || e.retry_at.is_some_and(|at| at > now)) {
+            return false;
+        }
+        if now - st.status.last_read.unwrap_or(0.).max(st.last_quiet) < AUTO_EVERY_MS {
+            return false;
+        }
+        st.last_quiet = now;
+        true
+    }
+
+    /// Reads every chosen tab, or, quietly, those read longest ago. One under
+    /// way answers for this one too.
+    pub fn read(&self, r: &Reader, quiet: bool) -> Value {
+        {
+            let mut st = self.state.lock().unwrap();
+            if !r.site.live() {
+                return st.status.json();
+            }
+            if st.running {
+                st = self.done.wait_while(st, |st| st.running).unwrap();
+                return st.answer.clone();
+            }
+            st.running = true;
+        }
+        self.run(r, quiet);
+        let answer = {
+            let mut st = self.state.lock().unwrap();
+            st.answer = st.status.json();
+            st.running = false;
+            st.answer.clone()
+        };
+        self.done.notify_all();
+        answer
+    }
+
+    /// The last read's error, for the log.
+    pub fn error(&self) -> Option<Fail> {
+        self.state.lock().unwrap().status.error.clone()
+    }
+
+    fn run(&self, r: &Reader, quiet: bool) {
+        let (league, sign_outs) = {
+            let st = self.state.lock().unwrap();
+            (st.league.clone(), st.sign_outs)
+        };
+        let Some(league) = league else {
+            return self.set(r, |s| s.error = Some(Fail::new("failed", "No league set.")));
+        };
+        self.set(r, |s| (s.running, s.progress, s.error) = (true, None, None));
+        let mut run = Run { stash: self, r, league: &league, sign_outs, cache: None, listed_at: 0., waiting: 0 };
+        let end = run.read(quiet);
+        let done_at = r.site.now();
+        // Written before the windows hear of the end: they read the file then.
+        let saved = run.save();
+        let (waiting, any) = (run.waiting, run.any_read());
+        let error = match end.and(saved.map_err(End::Threw)) {
+            Ok(()) => None,
+            Err(End::Stop(f)) => Some(f),
+            Err(End::Threw(e)) => Some(Fail::new("failed", &e)),
+        };
+        if error.as_ref().is_some_and(|e| e.kind == "signed-out") {
+            self.state.lock().unwrap().account = None;
+        }
+        let account = self.account();
+        let stale = run.stale();
+        self.set(r, |s| {
+            (s.running, s.progress) = (false, None);
+            // Another league, or signed out meanwhile: this one's end isn't news.
+            if stale {
+                return;
+            }
+            s.waiting = waiting;
+            if error.is_none() {
+                s.last_read = Some(done_at);
+            } else {
+                s.account = account;
+                if any {
+                    s.last_read = Some(r.site.now());
+                }
+            }
+            s.error = error;
+        });
+    }
+}
+
+/// A tab as it is saved. Its items stay text: there may be thousands, and
+/// nothing here looks at them.
+struct Tab {
+    /// As the site lists it.
+    info: Map<String, Value>,
+    read_at: Value,
+    items: String,
+    /// A map tab's.
+    sections: Option<Vec<Value>>,
+}
+
+struct Cache {
+    account: String,
+    tabs: Vec<Tab>,
+    skipped: f64,
+    listed: f64,
+}
+
+/// A saved stash.
+#[derive(Deserialize)]
+struct Kept<'a> {
+    #[serde(borrow)]
+    version: Option<&'a RawValue>,
+    #[serde(borrow)]
+    account: Option<&'a RawValue>,
+    #[serde(borrow)]
+    skipped: Option<&'a RawValue>,
+    #[serde(borrow)]
+    listed: Option<&'a RawValue>,
+    #[serde(borrow)]
+    tabs: Vec<KeptTab<'a>>,
+}
+
+#[derive(Deserialize)]
+struct KeptTab<'a> {
+    #[serde(borrow, default, deserialize_with = "there")]
+    id: Option<&'a RawValue>,
+    #[serde(borrow, default, deserialize_with = "there")]
+    index: Option<&'a RawValue>,
+    #[serde(borrow, default, deserialize_with = "there")]
+    name: Option<&'a RawValue>,
+    #[serde(borrow, default, deserialize_with = "there", rename = "type")]
+    kind: Option<&'a RawValue>,
+    #[serde(borrow, default, deserialize_with = "there")]
+    colour: Option<&'a RawValue>,
+    #[serde(borrow, default, deserialize_with = "there")]
+    hidden: Option<&'a RawValue>,
+    #[serde(borrow, rename = "readAt")]
+    read_at: Option<&'a RawValue>,
+    #[serde(borrow)]
+    items: Option<&'a RawValue>,
+    #[serde(borrow)]
+    sections: Option<&'a RawValue>,
+}
+
+fn value(r: &RawValue) -> Value {
+    parse(r.get().as_bytes()).unwrap_or_default()
+}
+
+impl KeptTab<'_> {
+    fn info(&self) -> Value {
+        let parts = [("id", self.id), ("index", self.index), ("name", self.name), ("type", self.kind), ("colour", self.colour), ("hidden", self.hidden)];
+        Value::Object(parts.into_iter().filter_map(|(k, v)| Some((k.to_string(), value(v?)))).collect())
+    }
+}
+
+struct Run<'a> {
+    stash: &'a Stash,
+    r: &'a Reader,
+    league: &'a str,
+    sign_outs: u64,
+    /// What gets saved, once the first call came back.
+    cache: Option<Cache>,
+    listed_at: f64,
+    waiting: usize,
+}
+
+impl Run<'_> {
+    fn stale(&self) -> bool {
+        let st = self.stash.state.lock().unwrap();
+        st.league.as_deref() != Some(self.league) || st.sign_outs != self.sign_outs
+    }
+
+    fn tabs(&mut self) -> &mut Vec<Tab> {
+        &mut self.cache.as_mut().expect("the tabs are listed").tabs
+    }
+
+    fn any_read(&self) -> bool {
+        self.cache.iter().flat_map(|c| &c.tabs).any(|t| t.read_at.as_f64().is_some_and(|at| at >= self.listed_at))
+    }
+
+    fn save(&self) -> Result<(), String> {
+        let Some(cache) = self.cache.as_ref().filter(|_| self.r.site.live()) else { return Ok(()) };
+        let _one = self.stash.writing.lock().unwrap();
+        let mut out = Vec::with_capacity(cache.tabs.iter().map(|t| t.items.len() + 300).sum::<usize>() + 300);
+        let head = [("{\"version\":1,\"league\":", json!(self.league)), (",\"account\":", json!(cache.account)), (",\"listedAt\":", jn(self.listed_at))];
+        for (key, v) in head {
+            out.extend(key.as_bytes());
+            text_to(&mut out, &v);
+        }
+        out.extend(b",\"tabs\":[");
+        for (i, t) in cache.tabs.iter().enumerate() {
+            out.extend(if i > 0 { &b","[..] } else { b"" });
+            text_to(&mut out, &t.info);
+            // Behind what the site says of it.
+            out.pop();
+            out.extend(b",\"readAt\":");
+            text_to(&mut out, &t.read_at);
+            out.extend(b",\"items\":");
+            out.extend(t.items.as_bytes());
+            if let Some(sections) = &t.sections {
+                out.extend(b",\"sections\":");
+                text_to(&mut out, sections);
+            }
+            out.push(b'}');
+        }
+        for (key, v) in [("],\"skipped\":", cache.skipped), (",\"listed\":", cache.listed)] {
+            out.extend(key.as_bytes());
+            text_to(&mut out, &jn(v));
+        }
+        out.push(b'}');
+        write(&self.stash.file(self.league), &String::from_utf8(out).expect("JSON is UTF-8"))
+    }
+
+    fn read(&mut self, quiet: bool) -> Result<(), End> {
+        let (stash, r, league) = (self.stash, self.r, self.league);
+        let choice = r.tabs.read(league)["choice"].take();
+        if choice.is_null() {
+            // No call at all.
+            return Err(stop("pick-tabs", "Choose which tabs to read first."));
+        }
+        let account = stash.who(r, self.sign_outs)?;
+        // Tabs this read doesn't get to keep what the file has, so one that
+        // can't be read right now stops it.
+        let file = stash.file(league);
+        let cant = |_| "Couldn't read your saved stash. Try again in a moment.".to_string();
+        let mut old = String::from_utf8(read_file(&file).map_err(cant)?.unwrap_or_default()).unwrap_or_default();
+        if serde_json::from_str::<Kept>(&old).is_err() {
+            // Missing, damaged, or odd: with all care.
+            old = read_strict(&file).map_err(cant)?.map(|v| text(&v)).unwrap_or_default();
+        }
+        let kept = serde_json::from_str::<Kept>(&old).ok();
+        let kept = kept.filter(|o| num(o.version) == Some(1.) && string(o.account).is_some_and(|a| a == *account));
+        self.listed_at = r.site.now();
+
+        let (list, items) = stash.tab(r, league, &account, 0., true)?;
+        let told = list.is_some();
+        let (had_skipped, had_listed) = kept.as_ref().map_or((None, None), |k| (num(k.skipped), num(k.listed)));
+        let before = kept.map(|k| k.tabs).unwrap_or_default();
+        // No list in the reply: the one we had.
+        let all = list.unwrap_or_else(|| before.iter().map(KeptTab::info).collect());
+        let count = all.len();
+        let listed_tabs: Vec<Value> = all.into_iter().filter(|t| !is_remove_only(t)).collect();
+        let skipped = (count - listed_tabs.len()) as f64 + if told { 0. } else { had_skipped.unwrap_or(0.) };
+        let listed = had_listed.filter(|_| !told).unwrap_or(listed_tabs.len() as f64);
+        let tab = |t: &Value| {
+            let was = before.iter().rev().find(|b| string(b.id).is_some_and(|id| id == s(&t["id"])));
+            let list = |r: Option<&'_ RawValue>| r.filter(|r| r.get().starts_with('[')).map(|r| r.get().to_string());
+            Tab {
+                info: t.as_object().cloned().unwrap_or_default(),
+                read_at: was.and_then(|w| w.read_at).map(value).unwrap_or_default(),
+                items: was.and_then(|w| list(w.items)).unwrap_or_else(|| "[]".into()),
+                sections: was.and_then(|w| list(w.sections)).and_then(|l| parse(l.as_bytes()).ok()?.as_array().cloned()),
+            }
+        };
+        let tabs: Vec<Tab> = chosen(&choice, &listed_tabs).into_iter().map(tab).collect();
+        let chosen = tabs.len();
+        self.cache = Some(Cache { account: account.clone(), tabs, skipped, listed });
+        if !self.stale() {
+            stash.set(r, |s| (s.skipped, s.listed, s.chosen) = (skipped, listed, chosen));
+        }
+        // The first call also brings tab 0's items, but never a map tab's.
+        let is_map = |t: &Tab| t.info.get("type").map_or("", s) == "MapStash";
+        let zero = self.tabs().iter().position(|t| t.info.get("index").and_then(Value::as_f64) == Some(0.) && !is_map(t));
+        if let Some(i) = zero {
+            let t = &mut self.tabs()[i];
+            (t.items, t.read_at) = (items, jn(r.site.now()));
+        }
+
+        let mut todo: Vec<usize> = (0..chosen).filter(|i| Some(*i) != zero).collect();
+        if quiet {
+            let tabs = self.tabs();
+            todo.sort_by(|a, b| tabs[*a].read_at.as_f64().unwrap_or(0.).total_cmp(&tabs[*b].read_at.as_f64().unwrap_or(0.)));
+            self.waiting = todo.len().saturating_sub(AUTO_TABS - 1);
+            todo.truncate(AUTO_TABS - 1);
+        }
+        let total = todo.len() + 1;
+        stash.set(r, |s| s.progress = Some((1, total)));
+        let mut refused = vec![];
+        let mut end = Ok(());
+        for (n, &i) in todo.iter().enumerate() {
+            let map = is_map(&self.tabs()[i]);
+            if let Err(e) = if map { self.map_tab(i, &mut refused) } else { self.plain_tab(i, &account) } {
+                self.waiting += todo.len() - n;
+                end = Err(e);
+                break;
+            }
+            if !self.stale() {
+                stash.set(r, |s| s.progress = Some((n + 2, total)));
+            }
+        }
+        // Never read and refused: left out, as if not chosen, so that a later
+        // read doesn't book its maps as a gain.
+        let mut at = 0;
+        self.tabs().retain(|_| {
+            at += 1;
+            !refused.contains(&(at - 1))
+        });
+        end
+    }
+
+    fn plain_tab(&mut self, i: usize, account: &str) -> Result<(), End> {
+        let (stash, r, league) = (self.stash, self.r, self.league);
+        let index = self.tabs()[i].info.get("index").and_then(Value::as_f64).unwrap_or(0.);
+        let (_, items) = stash.tab(r, league, account, index, false)?;
+        let t = &mut self.tabs()[i];
+        (t.items, t.read_at) = (items, jn(r.site.now()));
+        Ok(())
+    }
+
+    /// Has a limit of its own: one that is slowed down or refused doesn't stop
+    /// the other tabs. Signed out or turned off does.
+    fn map_tab(&mut self, i: usize, refused: &mut Vec<usize>) -> Result<(), End> {
+        let (stash, r, league) = (self.stash, self.r, self.league);
+        let tab = &mut self.cache.as_mut().expect("the tabs are listed").tabs[i];
+        let end = stash.read_map(r, league, tab);
+        let read_before = tab.read_at.is_number();
+        let slowed = matches!(&end, Err(End::Stop(f)) if f.kind == "rate-limited");
+        let over = !r.site.live() || matches!(&end, Err(End::Stop(f)) if f.kind == "signed-out");
+        if end.is_ok() || !slowed && !over && read_before {
+            tab.read_at = jn(r.site.now());
+        }
+        match end {
+            Err(e) if over => return Err(e),
+            Err(_) if slowed => self.waiting += 1,
+            Err(_) if !read_before => refused.push(i),
+            _ => {}
+        }
+        Ok(())
+    }
+}
+
+/// The saved account, one for both games.
+pub fn saved_account(file: &std::path::Path) -> Option<String> {
+    let v = parse(&std::fs::read(file).ok()?).ok()?;
+    v["account"].as_str().filter(|a| !a.is_empty()).map(str::to_string)
+}

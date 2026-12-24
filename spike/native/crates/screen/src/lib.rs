@@ -10,6 +10,7 @@
 //! Made, it does nothing: no thread, no timer, no reader in memory. A scan is
 //! a thread from its start to its stop. Dropped, everything has stopped.
 //! See README.md for the ops by window.
+pub mod apart;
 #[doc(hidden)]
 pub mod art;
 #[doc(hidden)]
@@ -33,10 +34,10 @@ mod tree;
 mod unid;
 
 pub use image::{Image, Pixels, Rect};
-use ocr::Ocr;
+pub use ocr::Ocr;
 use scan::{Kind, Scans};
 use serde_json::{Value, json};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 use tree::{Pictures, Tree};
@@ -53,6 +54,9 @@ pub trait Game: Send + Sync {
     /// What's on screen in a part of it, counted from its corner.
     fn shot(&self, part: Rect) -> Result<Image, String>;
     fn cursor(&self) -> (i32, i32);
+    /// Nothing will be looked at for now: what `shot` keeps open can go. It's
+    /// quick, and may come with nothing open.
+    fn rest(&self) {}
 }
 /// An event's name and its payload.
 pub type Emit = Arc<dyn Fn(&str, Value) + Send + Sync>;
@@ -72,12 +76,13 @@ fn said(e: &std::io::Error, file: &Path) -> String { format!("{e}, open '{}'", f
 fn missing(ocr: &Ocr) -> Option<String> { (!ocr.there()).then(|| format!("OCR files missing: {}. Install the app again to get them back.", ocr.model().display())) }
 
 impl Screen {
-    /// `model`: the app's data/ocr/poe.traineddata.
-    pub fn new(game: Arc<dyn Game>, emit: Emit, model: impl Into<PathBuf>, icons: Option<Arc<Fetch>>) -> Screen { Screen::with_minute(game, emit, model, icons, Duration::from_secs(60)) }
+    /// `reader`: the path of the app's data/ocr/poe.traineddata, or an `Ocr`
+    /// made `apart` to read in a process of its own.
+    pub fn new(game: Arc<dyn Game>, emit: Emit, reader: impl Into<Ocr>, icons: Option<Arc<Fetch>>) -> Screen { Screen::with_minute(game, emit, reader, icons, Duration::from_secs(60)) }
     /// With its long waits counted in shorter minutes, for the tests.
     #[doc(hidden)]
-    pub fn with_minute(game: Arc<dyn Game>, emit: Emit, model: impl Into<PathBuf>, icons: Option<Arc<Fetch>>, minute: Duration) -> Screen {
-        let ocr = Arc::new(Ocr::new(model));
+    pub fn with_minute(game: Arc<dyn Game>, emit: Emit, reader: impl Into<Ocr>, icons: Option<Arc<Fetch>>, minute: Duration) -> Screen {
+        let ocr = Arc::new(reader.into());
         Screen {
             scans: Scans::new(game.clone(), emit.clone(), ocr.clone(), minute), tree: Tree::passive(game.clone(), emit.clone()), atlas: Tree::atlas(game.clone(), emit), pictures: Pictures::default(),
             unid: Unid::new(game.clone(), icons), game, ocr,
@@ -87,6 +92,9 @@ impl Screen {
     /// Whether the reader is in memory, for the tests.
     #[doc(hidden)]
     pub fn reader_loaded(&self) -> bool { self.ocr.loaded() }
+
+    #[doc(hidden)]
+    pub fn reader_process(&self) -> Option<u32> { self.ocr.process() }
 
     /// Whether `input` has anyone to tell: ask before passing a mouse move on.
     pub fn listening(&self) -> bool { self.scans.listening() || self.tree.listening() || self.atlas.listening() }
