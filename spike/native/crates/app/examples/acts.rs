@@ -181,6 +181,7 @@ impl Drop for Kill { fn drop(&mut self) { let _ = self.0.kill(); } }
 
 struct Try { game: HWND, app: Kill, pid: u32, fine: bool }
 impl Try {
+    fn tell_now(&mut self, line: &str) { let i = self.app.0.stdin.as_mut().unwrap(); let _ = writeln!(i, "{line}"); let _ = i.flush(); }
     fn tell(&mut self, line: &str) { let i = self.app.0.stdin.as_mut().unwrap(); let _ = writeln!(i, "{line}"); let _ = i.flush(); wait(150) }
     fn say(&mut self, what: &str, ok: bool, saw: impl std::fmt::Display) { self.fine &= ok; println!("{} {what}: {saw}", if ok { "PASS" } else { "FAIL" }) }
     fn playing(&self) -> bool { front() == self.game }
@@ -522,6 +523,40 @@ fn alt(t: &mut Try, other: HWND) {
     t.stuck("Alt let go elsewhere and pressed once more in the game");
 }
 
+/// Two different lines both go out, in order; a double click is one; and what can't go out in time is told, and never typed later.
+fn lines_close_together(t: &mut Try) {
+    let g0 = t.game;
+    let pasted = |g: &[String]| g.iter().filter(|k| k.starts_with("paste[")).cloned().collect::<Vec<_>>();
+    let lost = |s: &[String]| s.iter().filter(|l| l.starts_with("rig dropped ")).cloned().collect::<Vec<_>>();
+    t.fresh();
+    put_text(g0, "MINE");
+    // 150 ms after each.
+    t.tell("chat @Ann hi");
+    t.tell("stash life");
+    combo(&[VK_F5]);
+    wait(1500);
+    let (g, s, now) = (got(), said(), text(g0));
+    t.say("a whisper, a stash search and F5 close together all go out, in order", pasted(&g) == ["paste[@Ann hi]", "paste[life]", "paste[/hideout]"] && lost(&s).is_empty() && now == "MINE", format!("{:?}, app {s:?}, clipboard {now}", pasted(&g)));
+    t.stuck("three lines close together");
+    wait(600);
+    for ask in ["chat @Ann hi", "stash life"] {
+        t.fresh();
+        for _ in 0..2 { t.tell(ask) }
+        wait(1200);
+        let g = got();
+        t.say(&format!("a double click sends once ({ask})"), pastes(&g) == 1, format!("{:?}", pasted(&g)));
+    }
+    t.fresh();
+    for q in ["a", "b", "c", "d", "e"] { t.tell_now(&format!("stash {q}")) }
+    wait(1500);
+    let (g, s) = (pasted(&got()), said());
+    wait(2000);
+    let (late, lost) = (pasted(&got()), lost(&s));
+    let all: Vec<String> = g.iter().map(|p| p[6..p.len() - 1].to_string()).chain(lost.iter().map(|l| l["rig dropped ".len()..].to_string())).collect();
+    let note: Vec<&String> = s.iter().filter(|l| l.contains("Not sent: ")).collect();
+    t.say("five searches at once: the first ones in order, the rest told with one note and never typed", all == ["a", "b", "c", "d", "e"] && !g.is_empty() && !lost.is_empty() && late.is_empty() && has(&s, "rig why busy") && note.last().is_some_and(|n| n.contains("the stash search. Too many at once")), format!("typed {g:?}, dropped {lost:?}, later {late:?}, notes {note:?}"));
+    t.stuck("five searches at once");
+}
 fn typing(t: &mut Try, other: HWND) {
     let g0 = t.game;
     let f5 = |t: &mut Try, ms: u64| { combo(&[VK_F5]); wait(ms); let g = got(); (pastes(&g), line(&g), t.playing()) };
@@ -553,6 +588,7 @@ fn typing(t: &mut Try, other: HWND) {
     wait(600);
     let n = pastes(&got());
     t.say("F5 twice within a quarter of a second types one line", n == 1, n);
+    lines_close_together(t);
 
     for (what, open) in [("the game in front", false), ("the overlay open", true)] {
         t.fresh();
@@ -579,7 +615,7 @@ fn typing(t: &mut Try, other: HWND) {
     let (g, o, s) = (got(), std::mem::take(&mut *OTHER.lock().unwrap()), said());
     // Its own F5, which also shows that this window hears what is typed. Nothing else.
     let only_f5 = o == ["+F5", "-F5"];
-    t.say("another program in front: nothing is typed anywhere, and the page is told", g.is_empty() && only_f5 && front() == other && has(&s, "rig dropped hello"), format!("game {g:?}, other {o:?}, app {s:?}"));
+    t.say("another program in front: nothing is typed anywhere, and the page is told", g.is_empty() && only_f5 && front() == other && has(&s, "rig dropped hello") && has(&s, "rig dropped life"), format!("game {g:?}, other {o:?}, app {s:?}"));
 }
 
 fn timing(t: &mut Try, files: &[std::path::PathBuf]) {
