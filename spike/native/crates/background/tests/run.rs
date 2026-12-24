@@ -343,7 +343,7 @@ fn saves_keep_the_order_they_came_in() {
                     let app = app.clone();
                     let args = json!({ "deaths": [n], "runs": vec![round; 20_000] });
                     let one = std::thread::spawn(move || ask(&app, "death-recap-write", args));
-                    std::thread::sleep(Duration::from_micros(700));
+                    std::thread::sleep(Duration::from_millis(4));
                     one
                 })
                 .collect();

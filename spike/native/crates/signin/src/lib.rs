@@ -17,7 +17,7 @@ mod once;
 #[cfg(windows)]
 mod win;
 
-pub use disk::{Cipher, Disk};
+pub use disk::{Cipher, Disk, FILES, Files, Gone};
 #[cfg(windows)]
 pub use win::{CIPHER, Page, pc};
 
@@ -215,9 +215,7 @@ impl Signin {
     /// a window's thread, use `start`.
     pub fn sign_in(&self) -> Ended {
         loop {
-            let a = self.0.attempt();
-            // Its window was closed before we asked: that was no answer to us.
-            let late = a.gone.load(SeqCst);
+            let (a, late) = self.0.attempt();
             let how = a.done.wait();
             if !(late && how == Ended::Closed) { return how }
         }
@@ -405,10 +403,9 @@ impl Inner {
             core.asked = Some(Instant::now());
             (core.turn, login, flight)
         };
+        let landed = |core: &mut Core| if core.flight.as_ref().is_some_and(|(_, f)| Arc::ptr_eq(f, &flight)) { core.flight = None };
         let _over = Finally(|| {
-            let mut core = lock(&self.core);
-            if core.flight.as_ref().is_some_and(|(_, f)| Arc::ptr_eq(f, &flight)) { core.flight = None }
-            drop(core);
+            landed(&mut lock(&self.core));
             flight.set(());
         });
         let (mut account, mut found, mut spare) = self.find_out(login.clone());
@@ -430,6 +427,8 @@ impl Inner {
         let (mut changed, mut adopted) = (false, None);
         let status = {
             let mut core = lock(&self.core);
+            // Whoever asks from here on, as on hearing the news, asks the site anew.
+            landed(&mut core);
             // Signed out or in again meanwhile: this is no news.
             if core.turn == turn {
                 let before = core.status.clone();
@@ -478,12 +477,16 @@ impl Inner {
 
     // ---- signing in ----
 
-    fn attempt(self: &Arc<Self>) -> Arc<Attempt> {
+    /// The sign-in under way, or a new one. True: its window was closed before
+    /// we asked, and that is no answer to us. Of our own that is never so,
+    /// however quickly it is closed: it would open again by itself.
+    fn attempt(self: &Arc<Self>) -> (Arc<Attempt>, bool) {
         let mut core = lock(&self.core);
         if let Some(a) = core.attempt.clone() {
+            let late = a.gone.load(SeqCst);
             drop(core);
             if let Some(w) = &*lock(&a.window) { w.focus() }
-            return a;
+            return (a, late);
         }
         let (tell, seen) = channel();
         let a = Arc::new(Attempt { stop: AtomicBool::new(false), gone: AtomicBool::new(false), tell: Mutex::new(tell), window: Mutex::default(), done: Once::new() });
@@ -511,7 +514,7 @@ impl Inner {
             lock(&self.core).attempt = None;
             a.done.set(Ended::Failed(e.to_string()));
         }
-        a
+        (a, false)
     }
 
     /// The login that is there already, if the site knows it.
@@ -542,7 +545,8 @@ impl Inner {
         };
         self.keep(turn, login);
         self.hear(Event::Changed);
-        true
+        // Signed out or called off while it was saved: nobody is told they're in.
+        lock(&self.core).attempt.as_ref().is_some_and(|now| Arc::ptr_eq(now, a))
     }
 
     fn run(&self, a: &Arc<Attempt>, seen: &Receiver<Option<Seen>>) -> Ended {

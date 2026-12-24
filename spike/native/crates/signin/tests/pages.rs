@@ -7,7 +7,7 @@ use rig::*;
 use serde_json::{Value, json};
 use site::*;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use std::time::Duration;
 use woke_background::{Background, Game, PcClock, Signed};
 use woke_net::client::{Search, Trade, Watch};
@@ -36,15 +36,25 @@ impl Watch for Counted {
     fn ended(&self, token: u64, _: Option<(Trade, u16, &Headers)>, _: bool, _: Option<&str>) { self.0.trade_ended(token, None, woke_background::Tool::PriceCheck, None) }
 }
 
-struct App { client: Client, pages: Arc<Pages>, heard: Arc<Mutex<Vec<Value>>>, counted: Arc<AtomicUsize> }
+struct App { client: Client, pages: Arc<Pages>, heard: Arc<Mutex<Vec<Value>>>, counted: Arc<AtomicUsize>, /** What a page that asks the moment it hears "signed in" is told. */ at_once: Arc<Mutex<Vec<Value>>> }
 fn app(r: &Rig, game: Game) -> App {
     let (heard, counted) = (Arc::new(Mutex::new(vec![])), Arc::<AtomicUsize>::default());
     let client = Client::on(ClientOptions { poe2: game == Game::Poe2, ..Default::default() }, r.login.transport(), Default::default());
     let to = heard.clone();
     let say = move |words: String| to.lock().unwrap().push(serde_json::from_str(&words).unwrap());
     let page = say.clone();
-    let events = move |name: &str, v: Value| page(woke_pages::event(name, v));
+    let (at_once, me) = (Arc::new(Mutex::new(vec![])), Arc::new(OnceLock::<Weak<Background>>::new()));
+    let (asks, it) = (at_once.clone(), me.clone());
+    let events = move |name: &str, v: Value| {
+        let is_in = v["topic"] == "personal" && v["data"]["signedIn"] == true;
+        page(woke_pages::event(name, v));
+        if is_in && let Some(b) = it.get().and_then(Weak::upgrade) {
+            let Some(Ok(who)) = b.answer("stash-auth-status", &json!({})) else { panic!("no answer") };
+            asks.lock().unwrap().push(who);
+        }
+    };
     let back = Arc::new(Background::new(r.dir.join("kept"), game, Arc::new(events)).signed(Signed { transport: r.login.transport(), login: Arc::new(r.login.clone()), clock: Arc::new(PcClock) }));
+    let _ = me.set(Arc::downgrade(&back));
     r.login.follow(&back);
     client.watch(Arc::new(Counted(back.clone(), counted.clone())));
     let pages = Pages::new(woke_pages::Options {
@@ -52,7 +62,7 @@ fn app(r: &Rig, game: Game) -> App {
         config: Arc::new(|| json!({})), ask_about_crashes: Box::new(|| false), log: None, perf: None,
     }, Arc::new(say));
     pages.join(Arc::new(Back(back)));
-    App { client, pages, heard, counted }
+    App { client, pages, heard, counted, at_once }
 }
 impl App {
     fn ask(&self, op: &str, args: Value) -> Value { serde_json::from_str(&self.pages.answer(op, &args).unwrap_or_else(|e| panic!("{op}: {e}"))).unwrap() }
@@ -80,7 +90,10 @@ fn a_page_with_no_window_open_hears_of_it() {
         r.shown.says(Seen::Login("new".into()));
         assert_eq!(over.join().unwrap(), Ended::Done("Made#0001".into()));
         each("the sign-in", &|a| a.news("personal").is_some_and(|n| n["signedIn"] == true));
-        for a in &apps { assert_eq!(a.ask("stash-auth-status", json!({})), json!({ "signedIn": true, "account": "Made#0001" })) }
+        let who = json!({ "signedIn": true, "account": "Made#0001" });
+        for a in &apps { assert_eq!(a.ask("stash-auth-status", json!({})), who) }
+        each("the answer", &|a| !a.at_once.lock().unwrap().is_empty());
+        for a in &apps { assert_eq!(a.at_once.lock().unwrap()[..], [who.clone()]) }
 
         // The site ends it, and a trade call notices.
         apps.iter().for_each(App::deaf);
@@ -192,11 +205,13 @@ fn a_reader_turned_on_later_knows() {
         std::fs::write(r.dir.join("kept/apt-data/woke-app.json"), r#"{"stashReader":false,"stashReaderChosen":true}"#).unwrap();
         let a = app(&r, game);
         assert_eq!(a.ask("personal-flag", json!({}))["on"], false);
-        std::thread::sleep(Duration::from_millis(50));
         a.ask("personal-set", json!({ "on": true }));
         until("told", || a.ask("personal-flag", json!({}))["signedIn"] == true);
-        // The name follows the flag by a moment, on the thread that told it.
-        until("named", || a.ask("stash-auth-status", json!({}))["signedIn"] == true);
+        // Whose it is was known first, also for a page that asks right on hearing it.
+        let who = json!({ "signedIn": true, "account": "Made#0001" });
+        assert_eq!(a.ask("stash-auth-status", json!({})), who);
+        until("asked", || !a.at_once.lock().unwrap().is_empty());
+        assert_eq!(a.at_once.lock().unwrap()[..], [who]);
     }
 }
 
@@ -258,6 +273,7 @@ fn a_slow_save_holds_nobody_up_and_no_sign_out_back() {
             let how = over.join().unwrap();
             if let Some(out) = out {
                 assert_eq!(out.join().unwrap(), json!({ "signedIn": false, "account": null }));
+                assert_eq!(how, Ended::Closed);
                 assert_eq!((r.login.status(), r.kept(), r.carries()), (Status::Out, None, None));
                 assert!(!r.dir.join("sign-out-unfinished").exists());
                 assert_eq!(r.again().login.status(), Status::Out);
