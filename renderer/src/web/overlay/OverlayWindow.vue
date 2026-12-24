@@ -50,7 +50,7 @@ import { addRuneshapeScanWidget } from '@/web/woke/runeshape/widget'
 import { bindHintsConfig, setOverlayOpen } from '@/web/woke/shared/hints'
 import { installCtrlHeld } from '@/web/woke/ui/ctrl-held'
 import { installMouseBack } from '@/web/woke/ui/mouse-back-close'
-import { inNativeApp } from '@/web/woke/shared/native'
+import { inNativeApp, tellOpened } from '@/web/woke/shared/native'
 import { CLICK_FLOOR } from '@/web/woke/ui/see-through'
 import { useBackdrop } from './backdrop'
 import type { WidgetManager } from './interfaces'
@@ -101,7 +101,12 @@ function openedOutside (wmId: number) {
 // what else opening does (in front, Settings makes way) is done here.
 const openIds = () => wm.widgets.value.filter(w => w.wmWants === 'show').map(w => w.wmId)
 let wereOpen: number[] = []
-if (inNativeApp()) watch(openIds, (ids) => { wereOpen = ids }, { immediate: true })
+if (inNativeApp()) {
+  watch(openIds, (ids) => {
+    for (const w of wm.widgets.value) if (ids.includes(w.wmId) && !wereOpen.includes(w.wmId)) tellOpened(w.wmId, w.wmType)
+    wereOpen = ids
+  }, { immediate: true })
+}
 configReplaced.add(() => {
   if (inNativeApp()) {
     const before = wereOpen

@@ -9,6 +9,7 @@
 //! `sign-in` opens the sign-in window with no game open; `signed-in` says whether it still counts.
 mod admin;
 mod again;
+mod asked;
 mod bench;
 mod draw;
 mod game_actions;

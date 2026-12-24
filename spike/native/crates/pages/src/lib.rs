@@ -106,6 +106,9 @@ pub enum Said {
     Flushed,
     /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
     Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
+    /// The page opened a tool: by a key or an item it was handed, a link, a scan.
+    /// Said at once, also by a hidden page; its settings follow.
+    Opened { id: i64, kind: String },
     /// A window the app draws itself, asked for on the page.
     OpenNative(String),
     /// An item to price in the native price check, at a place in real pixels
@@ -288,6 +291,7 @@ impl Pages {
         }
         if let Some(site) = v.get("site") { return sites::read(site).map_or(Said::Nothing, Said::Site) }
         if let Some(all) = v.get("look") { return Said::Look(all.clone()) }
+        if let Some(o) = v.get("opened") { return Said::Opened { id: o["id"].as_i64().unwrap_or(0), kind: o["kind"].as_str().unwrap_or("").into() } }
         if let Some(kind) = v["open"].as_str() { return Said::OpenNative(kind.into()) }
         if let Some(p) = v.get("priceCheck") {
             let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);
