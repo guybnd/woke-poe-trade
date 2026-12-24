@@ -247,7 +247,7 @@ mod tests {
         let kit = Arc::new(Kit::new(data.clone(), Tables::load(&folder, game).unwrap(), &folder, &kept));
         kit.read_unid_rules();
         let item = Arc::new(parse(&data, &text(game)).unwrap());
-        let presets = create_presets(&data, &kit.tables, &item, &Options::new("Standard")).unwrap();
+        let presets = create_presets(&data, &kit.tables, &item, &woke_price::Options::new("Standard")).unwrap();
         let (panel, cx) = cx.add_window_view(|_, cx| {
             let p = Panel::new(kit, Check { item, presets }, "Standard".into(), cx);
             match look { Some(l) => p.with_art(l), None => p }.with_unid(cx)
