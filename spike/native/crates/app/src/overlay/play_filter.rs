@@ -38,9 +38,9 @@ impl Overlay {
         let filter = self.filter(cx);
         let mut edit = false;
         filter.update(cx, |f, cx| match (what, arg.parse::<usize>()) {
-            ("level", Ok(l)) => f.pick_level(l, cx)
+            ("level", Ok(l)) => f.pick_level(l, cx),
             ("copy", Ok(l)) => f.offline_copy(l, cx),
-            ("auto", _) => f.resume_auto(cx)
+            ("auto", _) => f.resume_auto(cx),
             ("reload", _) => f.reload_now(cx),
             ("save", _) => f.save(cx),
             // Your unsaved changes go through the editor.
