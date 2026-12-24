@@ -5,7 +5,7 @@
       <template #card><BuildHoverCard /></template>
     </DockItem>
     <div class="flex gap-2 min-h-0 items-start">
-      <WPanel ref="panel" :keys="LIST_KEYS" :title="config.wmTitle || 'PoB builds'" icon="wisdom" :busy="loading && builds.length > 0" width="20rem" max-height="70vh">
+      <WPanel ref="panel" :keys="LIST_KEYS" :title="config.wmTitle || 'PoB builds'" icon="wisdom" :busy="loading && builds.length > 0" width="24rem" max-height="70vh">
         <template #actions>
           <button @click="importOpen = !importOpen" class="w-icon-btn" :class="{ 'w-icon-btn--on': importOpen }" title="Import a build link (pobb.in, poe.ninja, maxroll…) or PoB code">
             <i class="fas fa-file-import" />

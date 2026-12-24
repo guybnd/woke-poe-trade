@@ -57,7 +57,7 @@
         <div v-else :class="$style.empty" data-runeshape-empty>Empty.</div>
       </template>
     </DockItem>
-    <WPanel ref="panel" :title="config.wmTitle || 'Expedition Solver'" icon="runeshape" width="21rem">
+    <WPanel ref="panel" :title="config.wmTitle || 'Expedition Solver'" icon="runeshape" width="28.5rem">
       <template #actions>
         <!-- The scan area as a chip (Guy's pick A): a click opens the box. -->
         <WChip clickable :class="$style.areaChip" data-goto-spot="scan-area" data-testid="runeshape-area-open"
