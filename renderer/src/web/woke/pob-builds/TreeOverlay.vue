@@ -1,6 +1,6 @@
 <template>
-  <canvas v-show="shown" ref="canvas" :class="$style.layer" data-tree-overlay aria-hidden="true" />
-  <div v-if="shown && left != null" :class="$style.count">
+  <canvas v-if="!native" v-show="shown" ref="canvas" :class="$style.layer" data-tree-overlay aria-hidden="true" />
+  <div v-if="!native && shown && left != null" :class="$style.count">
     {{ countText }}<span v-if="refundLeft" :class="$style.refund"> · {{ refundLeft }} to refund</span><template v-if="treeTitle"> · {{ treeTitle }}</template>
     <div v-if="ascNames" :class="$style.asc">Ascendancy: {{ ascNames }}</div>
   </div>
@@ -13,14 +13,16 @@
 // ascendancy is drawn too, in its bubble beside the class start (asc-layout.ts).
 import { computed, inject, nextTick, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import type { WidgetManager } from '@/web/overlay/interfaces'
-import { MainProcess } from '@/web/background/IPC'
+import { Host, MainProcess } from '@/web/background/IPC'
+import type { TreeMarks } from '@ipc/types'
 import { hostRequest } from '../shared/host'
+import { drawnNatively } from '../shared/native'
 import { useZone } from '../shared/zone'
 import { panelsHidden } from '../shared/hide-all'
 import { toast } from '../ui'
 import { useActiveBuild } from './active'
 import { loadoutOf, realSets, treeAfter } from './build-model'
-import { loadPassiveTree, passiveTreeArt, NODE_RADIUS } from './passive-tree'
+import { loadPassiveTree, passiveTreeArt } from './passive-tree'
 import type { TreeArt, TreeNode } from './passive-tree'
 import { markTreeOverlaySeen, registerTreeDrawer, treeOn, treeOverlaySeen } from './tree-toggle'
 import type { BuildLine, BuildPath } from './tree-overlay'
@@ -195,6 +197,7 @@ function stop () {
   if (!on.value) return
   on.value = false
   shown.value = false
+  put(null)
   left.value = null
   ascLeft.value = 0
   refundLeft.value = 0
@@ -214,13 +217,11 @@ async function refit (fresh = false, hideOverlay = fresh): Promise<boolean> {
   // or a toast over the tree would hide it from the capture.
   const hideAll = fresh && hideOverlay
   try {
-    shown.value = false
     if (hideAll) document.body.style.visibility = 'hidden'
-    await nextTick()
-    await frames(2)
+    await gone()
     const asked = path
     const extra = offSent ? undefined : offProbes
-    const res = await (hostRequest('tree-overlay-fit', { probes, extra, fresh }) as Promise<FitReply>)
+    const res = await (hostRequest('tree-overlay-fit', { probes, extra, fresh, ...(native && { after: GONE_MS }) }) as Promise<FitReply>)
     if (hideAll) document.body.style.visibility = ''
     // A new start chose another tree meanwhile: this read was of the old one.
     if (!on.value || path !== asked) return true
@@ -276,83 +277,47 @@ async function refit (fresh = false, hideOverlay = fresh): Promise<boolean> {
 }
 
 function draw () {
-  const el = canvas.value
   const cur = shownPath()
   const nodes = placed ?? all
-  if (!el || !view || !cur || !nodes) return
-  const W = Math.round(window.innerWidth * devicePixelRatio)
-  const H = Math.round(window.innerHeight * devicePixelRatio)
-  if (el.width !== W || el.height !== H) { el.width = W; el.height = H }
-  const ctx = el.getContext('2d')!
-  ctx.clearRect(0, 0, W, H)
-  // Game pixels to canvas pixels: the overlay covers the game window.
-  const k = W / view.width
-  const z = view.zoom * k
-  const X = (x: number) => x * z + view!.ox * k
-  const Y = (y: number) => y * z + view!.oy * k
-  const width = Math.max(2.5, 11 * z)
-
-  ctx.lineCap = 'round'
-  ctx.strokeStyle = 'rgba(70, 215, 255, 0.9)'
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.9)'
-  ctx.shadowBlur = 4
-  ctx.lineWidth = width
-  ctx.beginPath()
-  for (const l of cur.lines) {
-    if (taken.has(l.a) && taken.has(l.b)) continue
-    const a = nodes.get(l.a)!
-    const b = nodes.get(l.b)!
-    ctx.moveTo(X(a.x), Y(a.y))
-    if (l.arc) ctx.arc(X(l.arc.cx), Y(l.arc.cy), l.arc.r * z, l.arc.from, l.arc.to, l.arc.ccw)
-    else ctx.lineTo(X(b.x), Y(b.y))
-  }
-  ctx.stroke()
-
-  ctx.lineWidth = Math.max(2, 8 * z)
-  for (const n of cur.nodes) {
-    if (taken.has(n.id)) continue
-    const asc = n.kind === 'asc'
-    const r = (asc ? lib!.ascRadius(n) : NODE_RADIUS[n.kind] ?? 40) * 1.2 * z + 3
-    const big = n.kind === 'notable' || n.kind === 'key' || n.kind === 'jewel' || (asc && n.name !== '')
-    ctx.strokeStyle = big ? 'rgba(255, 220, 90, 0.95)' : 'rgba(70, 215, 255, 0.95)'
-    ctx.beginPath()
-    ctx.arc(X(n.x), Y(n.y), r, 0, 2 * Math.PI)
-    ctx.stroke()
-  }
-
-  // Taken in game, not in the build: red over the lit line and a ring with a
-  // cross, the game's own refund colour.
-  if (!refund.size) return
-  ctx.strokeStyle = REFUND
-  ctx.lineWidth = width
-  ctx.beginPath()
-  for (const l of refundLit) {
-    const a = nodes.get(l.a)!
-    const b = nodes.get(l.b)!
-    ctx.moveTo(X(a.x), Y(a.y))
-    if (l.arc) ctx.arc(X(l.arc.cx), Y(l.arc.cy), l.arc.r * z, l.arc.from, l.arc.to, l.arc.ccw)
-    else ctx.lineTo(X(b.x), Y(b.y))
-  }
-  ctx.stroke()
-  ctx.lineWidth = Math.max(2, 8 * z)
-  for (const id of refund) {
-    const n = nodes.get(id)
-    if (!n) continue
-    const r = (NODE_RADIUS[n.kind] ?? 40) * 1.2 * z + 3
-    const x = X(n.x)
-    const y = Y(n.y)
-    const d = r * 0.5
-    ctx.beginPath()
-    ctx.arc(x, y, r, 0, 2 * Math.PI)
-    ctx.moveTo(x - d, y - d)
-    ctx.lineTo(x + d, y + d)
-    ctx.moveTo(x + d, y - d)
-    ctx.lineTo(x - d, y + d)
-    ctx.stroke()
-  }
+  if (!view || !cur || !nodes) return
+  const todo = cur.nodes.filter(n => !taken.has(n.id))
+  const big = (n: TreeNode) => n.kind === 'notable' || n.kind === 'key' || n.kind === 'jewel' || (n.kind === 'asc' && n.name !== '')
+  put({
+    view,
+    strokes: [
+      { colour: 'rgba(70, 215, 255, 0.9)', lines: lib!.lineMarks(cur.lines.filter(l => !taken.has(l.a) || !taken.has(l.b)), nodes) },
+      { colour: 'rgba(70, 215, 255, 0.95)', rings: lib!.ringMarks(todo.filter(n => !big(n))) },
+      { colour: 'rgba(255, 220, 90, 0.95)', rings: lib!.ringMarks(todo.filter(big)) },
+      ...lib!.refundMarks(refundLit, refund, nodes)
+    ],
+    note: {
+      top: 305 / 1440,
+      line: [
+        { text: countText.value },
+        ...(refundLeft.value ? [{ text: ` · ${refundLeft.value} to refund`, colour: 'rgb(235, 64, 52)' }] : []),
+        ...(treeTitle.value ? [{ text: ` · ${treeTitle.value}` }] : [])
+      ],
+      under: ascNames.value ? [{ text: `Ascendancy: ${ascNames.value}`, colour: 'rgb(255, 220, 90)' }] : [],
+      underBold: false
+    }
+  })
 }
 
-const REFUND = 'rgba(235, 64, 52, 0.95)'
+// In the native app the drawing goes to it: the page is hidden while you play,
+// so it has no canvas on screen and gets no frames.
+const native = drawnNatively('tree-marks')
+function put (marks: TreeMarks | null) {
+  if (native) Host.sendEvent({ name: 'OVERLAY->MAIN::woke-dock', payload: { kind: 'tree-marks', of: 'build', marks } })
+  else if (marks && canvas.value) lib!.paintMarks(canvas.value, marks)
+}
+// Off the screen before the game is read. The native app waits by itself.
+const GONE_MS = 40
+async function gone () {
+  shown.value = false
+  if (native) { put(null); return }
+  await nextTick()
+  await frames(2)
+}
 
 function frames (n: number) {
   return new Promise<void>(resolve => {
@@ -433,7 +398,7 @@ const events = MainProcess.onEvent('MAIN->CLIENT::woke-event', ({ topic, data })
   if (e.kind === 'tree-key') { showTip(); return }
   if (!on.value) return
   if (e.kind === 'move') {
-    if (view && !busy) { view.ox += e.dx; view.oy += e.dy; draw() }
+    if (view && !busy) { view.ox += e.dx; view.oy += e.dy; if (!native) draw() }
   } else if (e.kind === 'hide') {
     shown.value = false
   } else {
@@ -456,7 +421,7 @@ watch(() => active.pobWidget.value?.treeRefunds, () => {
 
 let onResize: (() => void) | undefined
 onMounted(() => {
-  onResize = () => { if (shown.value) draw() }
+  onResize = () => { if (shown.value && !native) draw() }
   window.addEventListener('resize', onResize)
 })
 onUnmounted(() => {

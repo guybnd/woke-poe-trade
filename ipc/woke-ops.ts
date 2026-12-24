@@ -279,11 +279,12 @@ export interface WokeOps {
   'unid-art-guess': Op<{ itemText: string, candidates: Array<{ name: string, icon: string }>, size?: { w: number, h: number } }, { ranked: Array<{ name: string, score: number }>, sure: boolean } | { ranked: null, reason: 'no-art' | 'icons' }>
   'area-mods-read': Op<{ delayMs?: number }, { lines: string[] | null, ocrMissing?: boolean }>
   'tree-overlay-points': Op<{ x: number[], y: number[], r: number[] }, null>
-  'tree-overlay-fit': Op<{ probes: number[][], extra?: number[][], fresh?: boolean }, Json>
+  // after: the native app waits this many ms before it looks, for its marks to be gone.
+  'tree-overlay-fit': Op<{ probes: number[][], extra?: number[][], fresh?: boolean, after?: number }, Json>
   'tree-overlay-stop': Op<NoArgs, null>
   'tree-overlay-tip': Op<boolean, null>
   'atlas-overlay-points': Op<{ x: number[], y: number[], r: number[] }, null>
-  'atlas-overlay-fit': Op<{ probes: number[][], extra?: number[][], fresh?: boolean }, Json>
+  'atlas-overlay-fit': Op<{ probes: number[][], extra?: number[][], fresh?: boolean, after?: number }, Json>
   'atlas-overlay-stop': Op<NoArgs, null>
   // A screenshot (data: URL) read like the game's tree: lit = probes read lax
   // (node frames), extraLit = extra read strict (lines).

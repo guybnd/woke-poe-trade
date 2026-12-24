@@ -4,9 +4,11 @@
 mod essence;
 #[doc(hidden)]
 pub mod look;
+mod popup;
 pub mod prices;
 #[doc(hidden)]
 pub mod rules;
+mod tree;
 
 use gpui::{Context, EventEmitter, SharedString, Window, div, prelude::*};
 use prices::Prices;
@@ -42,6 +44,8 @@ pub enum OverEvent {
     Shows(bool),
     /// A key of ours couldn't do its work: why, for the player.
     Failed(String),
+    /// A setting was changed here (the popup's place): to be saved.
+    Changed,
 }
 
 /// How old the saved prices may get while a scan runs before they're looked
@@ -56,11 +60,13 @@ pub struct Over {
     /// When they were asked for, and the league.
     asked: Option<(Instant, String)>,
     essence: essence::Essence,
+    popup: popup::Popup,
+    trees: tree::Trees,
 }
 impl EventEmitter<OverEvent> for Over {}
 
 impl Over {
-    pub fn new(from: Sources) -> Over { Over { from, front: true, shows: false, prices: Prices::default(), asked: None, essence: Default::default() } }
+    pub fn new(from: Sources) -> Over { Over { from, front: true, shows: false, prices: Prices::default(), asked: None, essence: Default::default(), popup: Default::default(), trees: Default::default() } }
 
     /// The game, or the app over it, is in front. Behind something else the
     /// marks are off the screen, and back with the game.
@@ -70,6 +76,8 @@ impl Over {
     /// Another game or league, or none: nothing of the old one stays.
     pub fn clear(&mut self, cx: &mut Context<Self>) {
         self.essence.clear();
+        self.popup.clear();
+        self.trees.clear();
         (self.prices, self.asked) = (Prices::default(), None);
         self.changed(cx);
     }
@@ -81,6 +89,22 @@ impl Over {
             if d["running"] == true || d["type"] == "reading" { self.want_prices(cx) }
             if self.essence.heard(d, &self.from, &self.prices) { self.changed(cx) }
         }
+        if self.trees.heard(event) { self.changed(cx) }
+    }
+
+    /// What the page found and leaves to the app to draw (`woke-dock`): a big
+    /// Stacked decks hit, a build or an atlas strategy on the game's tree.
+    pub fn told(&mut self, what: &Value, cx: &mut Context<Self>) {
+        let ours = match what["kind"].as_str() {
+            Some("deck-hit") => { self.popup.hit(&what["hit"], cx); true }
+            Some("tree-marks") => self.trees.told(what),
+            _ => false,
+        };
+        if ours { self.changed(cx) }
+    }
+    /// The overlay is open, so the popup can be dragged, or the game has the mouse.
+    pub fn open(&mut self, open: bool, cx: &mut Context<Self>) {
+        if self.popup.open(open) { self.changed(cx) }
     }
 
     /// A key of the player's, by its shortcut's target. True: it was ours, and
@@ -131,16 +155,16 @@ impl Over {
 
     /// Something to draw came, went or is another.
     fn changed(&mut self, cx: &mut Context<Self>) {
-        let shows = self.front && self.essence.any();
+        let shows = self.front && (self.essence.any() || self.popup.any() || self.trees.any());
         if shows || self.shows { cx.notify() }
         if std::mem::replace(&mut self.shows, shows) != shows { cx.emit(OverEvent::Shows(shows)) }
     }
 }
 
 impl Render for Over {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let live = (self.from.book)().and_then(|b| b.divine);
         let rates = self.prices.rates(live, (self.from.unit)());
-        div().absolute().top_0().left_0().size_full().overflow_hidden().when(self.shows, |d| d.children(self.essence.draw(&self.from, &self.prices, &rates)))
+        div().absolute().top_0().left_0().size_full().overflow_hidden().when(self.shows, |d| d.children(self.trees.draw()).children(self.essence.draw(&self.from, &self.prices, &rates)).children(self.popup.draw(&self.from, cx)))
     }
 }

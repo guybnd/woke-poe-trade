@@ -276,7 +276,7 @@ impl Overlay {
             Event::GameGone => { (self.found, self.active, self.greeting) = (false, false, false); self.see_tray(); self.web.update(cx, |w, _| w.game_gone()); self.tools.update(cx, |t, cx| t.leave(cx)); self.close(cx); self.last = None; self.books = None; self.market = None; self.forget_filter(); self.marks_clear(cx) }
             Event::Focus { game, overlay } => {
                 self.active = overlay;
-                self.marks_front(game || overlay, cx);
+                self.marks_front(game || overlay, overlay, cx);
                 if !overlay { self.drop_window(cx); self.dock.update(cx, |d, cx| d.rest(cx)) }
                 // Nothing on it was clicked yet: Escape and the overlay's key work all the same.
                 if overlay && window.focused(cx).is_none() { window.focus(&self.keys, cx) }
@@ -531,7 +531,7 @@ impl Overlay {
             ToolsEvent::Slow(Some(name)) => self.note(format!("Opening {name}…"), window, cx),
             ToolsEvent::Slow(None) => if matches!(&self.open, Some(Open { shown: Shown::Note(_), .. })) { self.close(cx) },
             // The dock takes it once its part for playing is in here.
-            ToolsEvent::Dock(_) => {}
+            ToolsEvent::Dock(what) => self.marks_told(what, cx),
             ToolsEvent::Log(line) => self.say(line.clone()),
         }
     }

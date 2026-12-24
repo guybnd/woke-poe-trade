@@ -282,8 +282,35 @@ export interface DeckHit {
   // Stays until null comes or another hit; a real one goes after 6 s.
   sample: boolean
 }
+// A build or an atlas strategy on the game's own tree. Its places are the
+// tree's, `view` says where the tree is on the game's picture. The app moves it
+// along with a drag by itself (the scan's `move` and `hide`).
+export interface TreeMarks {
+  view: { zoom: number, ox: number, oy: number, width: number, height: number }
+  // Drawn in this order.
+  strokes: TreeStroke[]
+  note: TreeNote
+}
+export interface TreeStroke {
+  colour: string
+  // Straight: ax, ay, bx, by. Along an orbit: cx, cy, r, from, to (radians).
+  lines?: number[][]
+  // Around nodes: x, y, r.
+  rings?: number[][]
+  // Half as thick again.
+  bold?: boolean
+  // With a cross in each ring.
+  cross?: boolean
+}
+export interface TreeNote {
+  // How far down the screen, as a share.
+  top: number
+  line: Array<{ text: string, colour?: string }>
+  under: Array<{ text: string, colour: string }>
+  underBold: boolean
+}
 type IpcWokeDock =
-  Event<'OVERLAY->MAIN::woke-dock', { kind: 'deck-hit', hit: DeckHit | null }>
+  Event<'OVERLAY->MAIN::woke-dock', { kind: 'deck-hit', hit: DeckHit | null } | { kind: 'tree-marks', of: 'build' | 'atlas', marks: TreeMarks | null }>
 
 type IpcWokeHoverZones =
   Event<'OVERLAY->MAIN::woke-open-overlay', undefined> |

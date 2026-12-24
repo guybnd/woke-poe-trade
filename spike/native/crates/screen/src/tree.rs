@@ -64,6 +64,8 @@ impl Tree {
             (p, s.extra.clone(), s.zoom.filter(|_| args["fresh"] != true))
         };
         let Some(b) = self.game.bounds() else { return Ok(json!({ "ok": false, "reason": "no-game" })) };
+        // Our own drawing on the tree goes first, if the page says it was up.
+        if let Some(ms) = args["after"].as_u64() { std::thread::sleep(Duration::from_millis(ms.min(200))) }
         let from = Instant::now();
         let img = self.game.shot(Rect { x: 0, y: 0, w: b.w, h: b.h })?;
         let taken = from.elapsed();

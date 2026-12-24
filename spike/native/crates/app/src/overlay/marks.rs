@@ -38,6 +38,7 @@ pub(super) fn new(host: Arc<Host>, settings: woke_dock::Shared, window: &mut Win
     }));
     let _heard = cx.subscribe_in(&over, window, |this: &mut Overlay, _, e: &OverEvent, w, cx| match e {
         OverEvent::Shows(on) => { this.marks.up = *on; this.on_screen(); cx.notify() }
+        OverEvent::Changed => this.save_settings(),
         OverEvent::Failed(why) => { this.say(format!("scan: {why}")); this.note(why.clone(), w, cx) }
     });
     Marks { over, known, up: false, _heard }
@@ -47,7 +48,9 @@ impl Overlay {
     pub(super) fn marks_heard(&self, event: &Value, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| o.heard(event, cx)) }
     /// A scan's key that the marks answer. False: the page's.
     pub(super) fn marks_key(&self, target: &str, cx: &mut Context<Self>) -> bool { self.marks.over.update(cx, |o, cx| o.key(target, cx)) }
-    pub(super) fn marks_front(&self, on: bool, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| o.front(on, cx)) }
+    pub(super) fn marks_front(&self, on: bool, open: bool, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| { o.open(open, cx); o.front(on, cx) }) }
+    /// What a page found and leaves to be drawn here.
+    pub(super) fn marks_told(&self, what: &Value, cx: &mut Context<Self>) { self.marks.over.update(cx, |o, cx| o.told(what, cx)) }
     /// New prices, another league, or another game's data.
     pub(super) fn marks_know(&self) {
         *self.marks.known.borrow_mut() = Known {

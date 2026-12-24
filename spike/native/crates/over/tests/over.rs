@@ -95,3 +95,58 @@ fn the_scan_key_stays_the_pages() {
     assert!(d.key("woke-essence-once:7"));
     assert_eq!(d.said(), [OverEvent::Failed("Game window not found.".into())]);
 }
+
+fn told(d: &mut Desk, what: Value) { let o = d.over.clone(); d.cx.update_entity(&o, |o, cx| o.told(&what, cx)); d.cx.run_until_parked() }
+fn hit(sample: bool) -> Value { json!({ "kind": "deck-hit", "hit": { "name": "The Doctor", "art": null, "chaos": 900, "deck": 2, "result": 894.5, "chaosText": "5 div", "resultText": "+5 div", "sample": sample } }) }
+
+#[test]
+fn a_big_hit_shows_for_six_seconds() {
+    let mut d = Desk::new(Ok(Value::Null));
+    told(&mut d, hit(false));
+    assert_eq!(d.said(), [OverEvent::Shows(true)]);
+    d.later(4);
+    // The next one starts its own six.
+    told(&mut d, hit(false));
+    d.later(5);
+    assert_eq!(d.said(), []);
+    d.later(2);
+    assert_eq!(d.said(), [OverEvent::Shows(false)]);
+}
+#[test]
+fn a_sample_stays_until_the_page_takes_it_away() {
+    let mut d = Desk::new(Ok(Value::Null));
+    told(&mut d, hit(true));
+    let drawn = d.drawn.get();
+    d.later(300);
+    assert_eq!((d.said(), d.drawn.get()), (vec![OverEvent::Shows(true)], drawn));
+    told(&mut d, json!({ "kind": "deck-hit", "hit": null }));
+    assert_eq!(d.said(), [OverEvent::Shows(false)]);
+}
+
+fn tree(of: &str) -> Value {
+    json!({ "kind": "tree-marks", "of": of, "marks": {
+        "view": { "zoom": 0.3, "ox": 900, "oy": 500, "width": 1920, "height": 1080 },
+        "strokes": [{ "colour": "rgba(70, 215, 255, 0.9)", "lines": [[0, 0, 100, 100], [0, 0, 50, 0, 1.5]] }, { "colour": "#f0a040", "rings": [[0, 0, 40]], "bold": true }],
+        "note": { "top": 0.2, "line": [{ "text": "2 to take" }], "under": [], "underBold": false } } })
+}
+fn scan(d: &mut Desk, topic: &str, data: Value) { let o = d.over.clone(); d.cx.update_entity(&o, |o, cx| o.heard(&json!({ "topic": topic, "data": data }), cx)); d.cx.run_until_parked() }
+
+#[test]
+fn a_tree_follows_the_drag_and_goes_before_the_game_redraws() {
+    let mut d = Desk::new(Ok(Value::Null));
+    told(&mut d, tree("build"));
+    assert_eq!(d.said(), [OverEvent::Shows(true)]);
+    let drawn = d.drawn.get();
+    scan(&mut d, "tree-overlay", json!({ "kind": "move", "dx": 5, "dy": -3 }));
+    assert_eq!(d.drawn.get(), drawn + 1);
+    // The other tree's drag isn't this one's.
+    scan(&mut d, "atlas-overlay", json!({ "kind": "move", "dx": 5, "dy": -3 }));
+    d.later(300);
+    assert_eq!((d.said(), d.drawn.get()), (vec![], drawn + 1));
+    scan(&mut d, "tree-overlay", json!({ "kind": "hide" }));
+    assert_eq!(d.said(), [OverEvent::Shows(false)]);
+    // Read again, it's back; then the page is done with it.
+    told(&mut d, tree("build"));
+    told(&mut d, json!({ "kind": "tree-marks", "of": "build", "marks": null }));
+    assert_eq!(d.said(), [OverEvent::Shows(true), OverEvent::Shows(false)]);
+}
