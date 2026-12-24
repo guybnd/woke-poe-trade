@@ -1,0 +1,1 @@
+- Price check: when the trade site doesn't answer within 20 seconds, loading stops and the window says so, with a Try again button. Bulk does the same. Listings already loaded stay.

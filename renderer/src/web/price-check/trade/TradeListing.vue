@@ -72,6 +72,9 @@
       <span class="w-pc-wait-drain"><i :style="{ width: waitLeft }" /></span>
       <AllowanceWhy />
     </div>
+    <no-answer v-else-if="noAnswer" :old="limitOld" @again="tryAgain">
+      <button type="button" class="w-pc-bulk" @click="openTradeLink">{{ t('Browser') }}</button>
+    </no-answer>
     <slow-answer v-else :asked="unanswered" />
     <teleport v-if="verdictSlot" :to="verdictSlot">
       <!-- poe.ninja's mark (on the name line) and its chart; no price row. -->
@@ -295,7 +298,7 @@
             <td colspan="100" class="px-2">
               <template v-if="morePages || loadingMore">
                 <button type="button" class="w-pc-bulk" data-load-more :disabled="loadingMore || moreWaitIn > 0"
-                  :title="moreTitle" @click="loadMoreRows"><i v-if="loadingMore" class="fas fa-spinner fa-spin mr-1" />{{ loadingMore ? 'Loading' : 'Load more' }}<span v-if="moreWaitIn > 0" class="ml-1" data-load-more-wait>{{ moreWaitClock }}</span></button>
+                  :title="moreTitle" @click="loadMoreRows"><i v-if="loadingMore" class="fas fa-spinner fa-spin mr-1" />{{ loadingMore ? 'Loading' : moreFailed === NO_ANSWER ? 'Try again' : 'Load more' }}<span v-if="moreWaitIn > 0" class="ml-1" data-load-more-wait>{{ moreWaitClock }}</span></button>
               </template>
               <template v-else>
                 <button v-if="canPricier" type="button" class="w-pc-bulk" data-load-more-pricier :disabled="fetching"
@@ -360,6 +363,8 @@ import { beastKeepChance } from '@/web/woke/shared/beast-keep'
 import { artificialSlowdown } from './artificial-slowdown'
 import { isRateLimitError, useRetryCountdown, waitClock } from './retry-countdown'
 import { priceCheckTag, type TradeCallTag } from '@/web/woke/trade-allowance/type-label'
+import { NO_ANSWER, isNoAnswer } from './ask-site'
+import NoAnswer from './NoAnswer.vue'
 import OnlineFilter from './OnlineFilter.vue'
 import SlowAnswer from './SlowAnswer.vue'
 import TradeLinks from './TradeLinks.vue'
@@ -440,7 +445,11 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   // woke: the trade site asked for a wait ("Retry after N seconds"): the last listings
   // stay on screen, at full strength, under a wait strip.
   const limitWait = shallowRef<string | null>(null)
-  // The listings kept under the wait came from an earlier search of this item, not this one.
+  // The trade site never answered: loading stops, and the player says when to ask again.
+  const noAnswer = shallowRef(false)
+  // The same for a later page, under the listings that did load.
+  const pageNoAnswer = shallowRef(false)
+  // The listings kept under either came from an earlier search of this item, not this one.
   const limitOld = shallowRef(false)
   // What the listings on screen were searched for: a wait never brings back another item's.
   let shownItem: unknown = null
@@ -482,7 +491,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     pageLoading = true
     return readPage(_searchId, _searchResult, ids, NEXT_PAGE_WAIT_MS)
       .then(
-        results => { if (_searchId === searchId) { pageLoading = false; into.push(...results) } },
+        results => { if (_searchId === searchId) { pageLoading = false; noAnswer.value = false; into.push(...results) } },
         // A failed page can be asked for again.
         err => { if (_searchId === searchId) { pageLoading = false; fetched -= 10 } throw err })
   }
@@ -491,7 +500,8 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     return fetched < _searchResult.result.length && fetched < API_FETCH_LIMIT
   }
 
-  async function search (filters: ItemFilters, stats: FilterOrGroup[]) {
+  /** @param oneByOne the second page waits for the first: a site that doesn't answer is asked once */
+  async function search (filters: ItemFilters, stats: FilterOrGroup[], oneByOne = false) {
     searchId += 1
     const _searchId = searchId
     fetching.value = true
@@ -508,6 +518,8 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
     try {
       error.value = null
       limitWait.value = null
+      noAnswer.value = false
+      pageNoAnswer.value = false
       limitOld.value = false
       searchResult.value = null
       source = null
@@ -530,7 +542,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       collapseMerchant = filters.trade.collapseMerchant
       const searchedCurrency = filters.trade.currency
 
-      // first two req are parallel, then sequential on demand
+      // first two req are parallel (but one by one on Try again), then sequential on demand
       {
         // Refused, the first page's wait is told at once, and the second isn't sent.
         let isRefused = false
@@ -539,7 +551,8 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
               .then(results => { if (_searchId === searchId) _fetchResults.push(...results) })
           : Promise.resolve()
         const r2 = (_searchResult.result.length > 10)
-          ? readPage(_searchId, _searchResult, _searchResult.result.slice(10, 20), NEXT_PAGE_WAIT_MS, () => !isRefused)
+          ? (oneByOne ? r1 : Promise.resolve())
+              .then(() => readPage(_searchId, _searchResult, _searchResult.result.slice(10, 20), NEXT_PAGE_WAIT_MS, () => !isRefused))
               .then(results => r1
                 .then(() => { if (_searchId === searchId) _fetchResults.push(...results) }))
           : Promise.resolve()
@@ -556,8 +569,9 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         } catch (reason) { failed = { reason } }
         if (_searchId === searchId) pageLoading = false
         if (failed) {
+          if (_searchId === searchId) fetched = _fetchResults.length ? 10 : 0
           if (!_fetchResults.length) throw failed.reason
-          if (_searchId === searchId) fetched = 10
+          if (_searchId === searchId) pageNoAnswer.value = isNoAnswer(failed.reason)
           return
         }
       }
@@ -581,6 +595,7 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
       await fetchMore().catch((err) => {
         halted = true
         if (!_fetchResults.length) throw err
+        if (_searchId === searchId) pageNoAnswer.value = isNoAnswer(err)
       })
       // woke: no chaos listing yet: cheaper ones may sort behind the divines (price-currency.ts).
       // Only while the fetch limit has room; a refused or failed page just ends the hunt.
@@ -590,13 +605,17 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
         try {
           preventQueueCreation([{ count: 1, limiters: RATE_LIMIT_RULES.FETCH }])
           await fetchPage(_searchId, _searchResult, _fetchResults)
-        } catch { break }
+        } catch (err) {
+          if (_searchId === searchId) pageNoAnswer.value = isNoAnswer(err)
+          break
+        }
       }
     } catch (err) {
       if (_searchId === searchId) {
         const message = (err as Error).message
-        if (isRateLimitError(message)) {
-          limitWait.value = message
+        if (isRateLimitError(message) || isNoAnswer(err)) {
+          if (isNoAnswer(err)) noAnswer.value = true
+          else limitWait.value = message
           if (kept.result && kept.rows.length && !fetchResults.value.length && kept.item === item) {
             searchResult.value = kept.result
             fetchResults.value = kept.rows
@@ -696,11 +715,11 @@ function useTradeApi (sameStats: (a: PricingResult, b: PricingResult) => boolean
   // Listings nobody looks at any more: pages still waiting their turn aren't sent.
   function cancel () { searchId += 1 }
 
-  return { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceCapped, search, loadMore, loadPricier, cancel }
+  return { error, limitWait, noAnswer, pageNoAnswer, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceCapped, search, loadMore, loadPricier, cancel }
 }
 
 export default defineComponent({
-  components: { OnlineFilter, SlowAnswer, TradeLinks, UiErrorBox, PriceVerdict, AllowanceWhy: defineAsyncComponent(() => import('@/web/woke/trade-allowance/AllowanceWhy.vue')) },
+  components: { NoAnswer, OnlineFilter, SlowAnswer, TradeLinks, UiErrorBox, PriceVerdict, AllowanceWhy: defineAsyncComponent(() => import('@/web/woke/trade-allowance/AllowanceWhy.vue')) },
   emits: ['reset', 'glow', 'any-rarity'],
   props: {
     filters: {
@@ -744,7 +763,7 @@ export default defineComponent({
     const statValue = (listing: PricingResult, col: StatColumn) =>
       listingStatValue(listing.listedItem, col, props.item.category)
 
-    const { error, limitWait, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceCapped, search, loadMore, loadPricier, cancel } = useTradeApi((a, b) =>
+    const { error, limitWait, noAnswer, pageNoAnswer, limitOld, searchResult, groupedResults, fetchResults, fetching, morePages, leftToLoad, sourceCapped, search, loadMore, loadPricier, cancel } = useTradeApi((a, b) =>
       // A beast's keep and plain copies stay apart: Keep only and the keep tag read the row's lead.
       beastKeep(a) === beastKeep(b) &&
       allColumns.value.every(col => formatStatValue(statValue(a, col), col) === formatStatValue(statValue(b, col), col)),
@@ -1113,6 +1132,7 @@ export default defineComponent({
     const { retryIn: moreWaitIn } = useRetryCountdown(moreNote)
     const moreFailed = computed(() => moreNote.value != null && !isRateLimitError(moreNote.value) ? moreNote.value : null)
     watch(searchResult, () => { moreNote.value = null })
+    watch(pageNoAnswer, (is) => { if (is) moreNote.value = NO_ANSWER })
     async function loadMoreRows () {
       if (loadingMore.value || fetching.value || moreWaitIn.value > 0) return
       loadingMore.value = true
@@ -1520,6 +1540,13 @@ export default defineComponent({
       error,
       retryIn,
       limitWait,
+      noAnswer,
+      // Asks for what's missing: a search answered in the last few minutes isn't sent again.
+      tryAgain: () => {
+        holdVerdictHeight()
+        search(props.filters, props.stats, true)
+      },
+      NO_ANSWER,
       limitOld,
       waitIn,
       waitClock: computed(() => waitClock(waitIn.value)),

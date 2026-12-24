@@ -9,6 +9,35 @@ import { noteAnswered, noteSent, throwIfRateLimited, throwIfRestricted } from '.
 /** How long the app keeps an answer of the trade site. */
 export const ANSWER_SECONDS = 300
 
+/**
+ * How long the site gets to answer, from when a request is sent: standing in our
+ * own line isn't in it. The site usually answers within a second; one that's
+ * struggling can take many, and giving up on it early only costs another request.
+ */
+export const ANSWER_LIMIT_SECONDS = 20
+
+export const NO_ANSWER = "Trade site didn't answer"
+
+export function isNoAnswer (err: unknown): boolean {
+  return err instanceof Error && err.message === NO_ANSWER
+}
+
+async function inTime<T> (ask: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const giveUp = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const tooLate = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(NO_ANSWER))
+      giveUp.abort()
+    }, ANSWER_LIMIT_SECONDS * 1000)
+  })
+  try {
+    return await Promise.race([ask(giveUp.signal), tooLate])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 interface Question {
   limits: Set<RateLimiter>
   /** Sent as JSON; a question without one is a plain read. */
@@ -21,31 +50,38 @@ interface Question {
 
 export async function askTradeSite<T> (path: string, { limits, body, tag, beforeSending }: Question): Promise<T> {
   // Looked at before the turn is taken: a question left unsent uses none of the allowance.
-  let question!: ReturnType<typeof noteSent>
   await RateLimiter.waitMulti(limits, () => {
     beforeSending?.()
     // The site can shut us out while this waits for its turn.
     throwIfRestricted(limits)
-    question = noteSent(limits)
+    noteSent(limits)
   })
 
-  let headers: Headers | null = null
-  let response: Response
-  try {
-    response = await Host.proxy(`${poeWebApi()}${path}`, body === undefined
-      ? { headers: tagHeader(tag) }
-      : {
-          method: 'POST',
-          headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', ...tagHeader(tag) },
-          body: JSON.stringify(body)
-        })
-    headers = response.headers
-  } finally {
-    noteAnswered(limits, question, headers)
+  // Once for each question: one given up on keeps its place, as the site may have counted it.
+  let isNoted = false
+  const note = (headers: Headers | null) => {
+    if (isNoted) return
+    isNoted = true
+    noteAnswered(limits, headers)
   }
-  throwIfRateLimited(limits, response)
+  try {
+    return await inTime(async (signal) => {
+      const response = await Host.proxy(`${poeWebApi()}${path}`, body === undefined
+        ? { headers: tagHeader(tag), signal }
+        : {
+            method: 'POST',
+            headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', ...tagHeader(tag) },
+            body: JSON.stringify(body),
+            signal
+          })
+      note(response.headers)
+      throwIfRateLimited(limits, response)
 
-  const answer = await response.json() as T & { error?: { code: number, message: string } | null }
-  if (answer.error) throw new Error(answer.error.message)
-  return answer
+      const answer = await response.json() as T & { error?: { code: number, message: string } | null }
+      if (answer.error) throw new Error(answer.error.message)
+      return answer
+    })
+  } finally {
+    note(null)
+  }
 }
