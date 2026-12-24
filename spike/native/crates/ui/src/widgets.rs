@@ -3,14 +3,14 @@ use super::theme::*;
 use gpui::{AnyElement, AnyView, App, Context, Div, ElementId, Render, SharedString, Stateful, Window, div, prelude::*, px, relative};
 
 pub fn button(id: impl Into<ElementId>) -> Stateful<Div> {
-    div().id(id).flex().flex_none().items_center().justify_center().gap(px(6.)).px(px(8.)).h(px(24.))
+    div().id(id).flex().flex_none().items_center().justify_center().gap(px(6.)).px(px(8.)).h(crate::look::tall(24.))
         .label(MD).text_color(GOLD).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).shadow(bevel_shadow())
         .cursor_pointer().hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI))
 }
 
 /// An item chip of the header: a dark well, gold when its filter is on.
 pub fn chip(id: impl Into<ElementId>, on: bool) -> Stateful<Div> {
-    div().id(id).flex().flex_none().items_center().gap(px(4.)).h(px(24.)).px(px(8.))
+    div().id(id).flex().flex_none().items_center().gap(px(4.)).h(crate::look::tall(24.)).px(px(8.))
         .label(MD).bg(c(0x0f0b07)).border_1().rounded(px(2.)).shadow(vec![shadow(0., 1., 2., 0., c(0), true)]).cursor_pointer()
         .map(|d| if on { d.border_color(c(0xc8a25a)).text_color(GOLD_HI) } else { d.border_color(c(0x3a2c18)).text_color(c(0x8f897e)) })
 }

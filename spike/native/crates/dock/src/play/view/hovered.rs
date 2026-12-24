@@ -64,10 +64,12 @@ impl Play {
     }
     pub(super) fn page_tip(&self, screen: Size<Pixels>, cx: &Context<Self>) -> Option<AnyElement> {
         let (u, card) = self.tip_now()?;
-        let (w, h) = (card.w.unwrap_or(0.), card.h);
+        // The page gave it as big as it is to be.
+        let ink = self.ink(u.id, 1. / self.zoom, cx);
+        let (w, h) = (card.w.unwrap_or(0.) * ink.z, card.h * ink.z);
         let (x, y) = (beside(u.at.x.into(), w, screen.width.into()), beside(u.at.y.into(), h, screen.height.into()));
         // Nothing in it takes the mouse.
-        Some(deferred(div().absolute().left(px(x)).top(px(y)).shadow(vec![shadow(0., 6., 24., 0., ca(0, 0.7), false)]).child(card.draw(&self.ink(u.id, 1., cx)))).with_priority(4).into_any_element())
+        Some(deferred(div().absolute().left(px(x)).top(px(y)).shadow(vec![shadow(0., 6., 24., 0., ca(0, 0.7), false)]).child(card.draw(&ink))).with_priority(4).into_any_element())
     }
 }
 

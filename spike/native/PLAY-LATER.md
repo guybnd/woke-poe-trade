@@ -47,5 +47,12 @@ With the game (or the stand-in game) in front and the overlay shut:
 15. With new settings: the welcome card shows once, then the names beside the
     buttons, and neither comes back. `Try it` opens the search.
 
+16. Campaign and run timer, both games: start a run by entering the first zone
+    (a log line will do), with the overlay shut. The icon and its line show, and
+    the next zone moves the step. Without the Campaign tool on, the Run timer
+    has its own icon. Pin each card: its clock counts every second in play, also
+    after 5 minutes, and it stays after the overlay opens and shuts. Their
+    windows stay hidden in play, as today.
+
 A scan that copies the screen sees the dock, as with today's app. The places
 that take the mouse are in `PlayEvent::Areas`, in real pixels.

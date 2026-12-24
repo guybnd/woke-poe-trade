@@ -16,6 +16,7 @@ use woke_net::prices::{book::PriceBook, units::Rates};
 use woke_settings::Game;
 use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
+use woke_ui::look::tall;
 use woke_ui::theme::*;
 use woke_ui::widgets::tip;
 
@@ -53,7 +54,7 @@ impl Ink {
         }
     }
     pub fn button(&self, id: impl Into<ElementId>, act: &str, arg: &str) -> Stateful<Div> {
-        self.does(self.row(6.).flex_none().h(self.px(24.)).px(self.px(7.)).label(self.px(13.)).text_color(GOLD).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).shadow(bevel_shadow()), id, act, arg)
+        self.does(self.row(6.).flex_none().h(tall(24. * self.z)).px(self.px(7.)).label(self.px(13.)).text_color(GOLD).bg(BEVEL).border_1().border_color(FRAME).rounded(px(2.)).shadow(bevel_shadow()), id, act, arg)
             .hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI))
     }
     /// The wheel over it goes to the tool, down as "1", up as "-1".
@@ -106,6 +107,8 @@ pub struct Play {
     row: Rc<Cell<Bounds<Pixels>>>,
     /// The width the row is centred for.
     middle: f32,
+    /// How much bigger than usual all of this is drawn (Settings, Look).
+    zoom: f32,
     icons: Rc<RefCell<HashMap<Id, Bounds<Pixels>>>>,
     cards: Rc<RefCell<HashMap<Id, Bounds<Pixels>>>>,
     shelf: Rc<Cell<Bounds<Pixels>>>,
@@ -140,7 +143,7 @@ impl Play {
     /// `offset`: this PC's minutes from UTC.
     pub fn new(settings: Shared, offset: f64, cx: &mut Context<Self>) -> Play {
         let mut p = Play {
-            core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
+            core: Core::new(settings, clock(), offset), still: None, row: Rc::default(), middle: 0., zoom: 1., icons: Rc::default(), cards: Rc::default(), shelf: Rc::default(), shift: 0.,
             areas: Rc::default(), sent: vec![], drag: None, opened: false, grip_menu: None, pins: Rc::default(), range: Rc::default(), above: None, typing: None, dropped: None, under: None, timer: None, beat: None, page: Value::Null, drawn: Rc::default(),
         };
         p.arm(cx);
@@ -319,7 +322,7 @@ impl Play {
             }))
             .children(badge.map(|b| {
                 let (bg, fg) = ground(l.tone);
-                div().absolute().top(px(-5.)).right(px(-5.)).min_w(px(16.)).h(px(16.)).px(px(4.)).flex().justify_center().rounded(px(8.)).bg(bg).border_1().border_color(c(0)).shadow(vec![shadow(0., 0., 0., 1., FRAME_HI, false)])
+                div().absolute().top(px(-5.)).right(px(-5.)).min_w(tall(16.)).h(tall(16.)).px(px(4.)).flex().justify_center().rounded(px(8.)).bg(bg).border_1().border_color(c(0)).shadow(vec![shadow(0., 0., 0., 1., FRAME_HI, false)])
                     .num(XS).bold().line_height(px(14.)).text_color(fg).whitespace_nowrap().child(b.clone())
             }))
             .children(l.led.map(|led| {
@@ -354,12 +357,14 @@ impl Play {
         let (spot, width) = if menu { (Spot::Menu(id), 274.) } else { (Spot::Card(id), g.host.look.card_width) };
         let cards = self.cards.clone();
         let inside = if menu { self.menu(g, cx) } else { self.card(g, cx) };
-        deferred(place.child(
+        let sheet =
             sheet(1.).id(("card", spot.number() as usize)).w(px(width)).child(self.area(spot, true, move |b| { cards.borrow_mut().insert(id, b); }))
                 .child(div().id("inside").max_h(screen.height * 0.7).overflow_y_scroll().child(inside)).child(corners(1.))
                 .on_hover(cx.listener(move |this, _, w, cx| { let at = w.mouse_position(); this.on_card(id, at, cx) }))
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        )).with_priority(2).into_any_element()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
+        // A menu wears the player's own colours, a card doesn't.
+        let sheet = if menu { woke_ui::look::frame(1., sheet).into_any_element() } else { sheet.into_any_element() };
+        deferred(place.child(sheet)).with_priority(2).into_any_element()
     }
     fn head(&self, l: &Look, acts: Vec<AnyElement>, z: f32) -> Div {
         let room = match acts.len() { 0 => 12., 1 => 32., _ => 58. } * z;
@@ -422,7 +427,7 @@ impl Play {
         // The toolkit speaks up only when something is wrong: never for good.
         let ways = [(self.core.here(), For::Here), ("30 min".into(), For::HalfHour), ("Today".into(), For::Today), ("Always".into(), For::Always)];
         rows.push(div().flex().flex_wrap().gap(px(4.)).px(px(4.)).pb(px(4.)).children(ways.into_iter().filter(|w| w.1 != For::Always || id != "toolkit").enumerate().map(|(i, (name, how))| {
-            div().id(("dismiss", i)).flex_1().flex().justify_center().items_center().h(px(25.)).px(px(7.)).border_1().border_color(CHIP_LINE).rounded(px(2.)).bg(CHIP_GROUND).label(MD).text_color(woke_ui::theme::DIM).whitespace_nowrap().cursor_pointer()
+            div().id(("dismiss", i)).flex_1().flex().justify_center().items_center().h(tall(25.)).px(px(7.)).border_1().border_color(CHIP_LINE).rounded(px(2.)).bg(CHIP_GROUND).label(MD).text_color(woke_ui::theme::DIM).whitespace_nowrap().cursor_pointer()
                 .hover(|s| s.text_color(GOLD_HI).border_color(FRAME_HI)).child(name).on_click(cx.listener(move |this, _, _, cx| this.with(cx, |c| c.dismiss(id, how))))
         })).into_any_element());
         let peeks = row::PEEKS.contains(&id) && Row::of(&self.core.world.settings.borrow()).all_peeks();
@@ -585,7 +590,7 @@ fn corners(z: f32) -> impl IntoElement {
 }
 /// A row of a menu.
 fn choice(id: impl Into<ElementId>, a: &Choice) -> Stateful<Div> {
-    div().id(id).flex().items_center().gap(px(8.)).h(px(28.)).px(px(8.)).rounded(px(2.)).body(MD).text_color(FG)
+    div().id(id).flex().items_center().gap(px(8.)).h(woke_ui::look::row_height()).px(px(8.)).rounded(px(2.)).body(MD).text_color(FG)
         .map(|d| if a.disabled { d.opacity(0.45) } else { d.cursor_pointer().hover(|s| s.bg(ACCENT_SOFT)) })
         .child(div().w(px(16.)).flex_none().flex().justify_center().child(icon(glyph(sign(&a.icon)), SM).text_color(woke_ui::theme::DIM)))
         .child(div().flex_1().min_w_0().truncate().child(a.label.clone()))
@@ -614,6 +619,7 @@ fn ring(share: f32) -> AnyElement {
 impl Render for Play {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
+        self.zoom = window.zoom();
         self.areas.borrow_mut().clear();
         self.drawn.set(self.drawn.get() + 1);
         self.box_asked(window, cx);
@@ -624,8 +630,9 @@ impl Render for Play {
         let pins = if seen { self.pins_drawn(screen, window, cx) } else { vec![] };
         // Only to look at: the mouse there is the game's.
         let kept = self.core.kept().filter(|_| seen).map(|k| {
-            let ink = self.ink("craft", 1., cx);
-            div().absolute().left(px(k.r.0)).top(px(k.r.1)).w(px(k.r.2)).h(px(k.r.3)).overflow_hidden().child(k.card.draw(&ink))
+            // The page gave it as big as it is to be.
+            let ink = self.ink("craft", 1. / self.zoom, cx);
+            div().absolute().left(ink.px(k.r.0)).top(ink.px(k.r.1)).w(ink.px(k.r.2)).h(ink.px(k.r.3)).overflow_hidden().child(k.card.draw(&ink))
         });
         let me = cx.entity().downgrade();
         div().absolute().top_0().left_0().size_full().body(MD).line_height(relative(1.45)).text_color(FG).children(kept).children(pins).children(row).children(toast).children(menu).children(self.page_tip(screen, cx)).children(self.ears(cx))

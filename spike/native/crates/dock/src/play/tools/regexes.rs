@@ -48,7 +48,7 @@ impl Tool for Regexes {
     fn card(&self, w: &World, ink: &Ink) -> AnyElement {
         let on = keys_on(w);
         div().pt(ink.px(4.)).pb(ink.px(6.)).children(first(entries(w)).into_iter().enumerate().map(|(i, e)| {
-            let row = ink.row(8.).h(ink.px(28.)).px(ink.px(12.)).hover(|s| s.bg(ACCENT_SOFT)).child(ink.sign("fa-search", 11.).text_color(FAINT))
+            let row = ink.row(8.).h(woke_ui::look::tall(28. * ink.z)).px(ink.px(12.)).hover(|s| s.bg(ACCENT_SOFT)).child(ink.sign("fa-search", 11.).text_color(FAINT))
                 .child(div().flex_1().min_w_0().truncate().child(e.name)).children(e.key.filter(|_| on).map(|k| ink.keys(&k)));
             ink.does(row, ("entry", i), "search", &e.text)
         })).into_any_element()

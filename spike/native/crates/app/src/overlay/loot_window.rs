@@ -16,7 +16,8 @@ pub(super) fn saved_place() -> Option<Position> { load::<Option<Position>>(FILE)
 
 impl Overlay {
     pub(super) fn loot_standing(&self, screen: Size<Pixels>) -> Bounds<Pixels> {
-        let (w, h) = (px(woke_filter_ui::SIZE.0).min(screen.width - px(16.)), (screen.height * 0.85).min(px(woke_filter_ui::SIZE.1)));
+        let z = self.panel_zoom();
+        let (w, h) = (px(woke_filter_ui::SIZE.0 * z).min(screen.width - px(16.)), (screen.height * 0.85).min(px(woke_filter_ui::SIZE.1 * z)));
         let Some(p) = &self.loot_place else { return bounds(point((screen.width - w) / 2., (screen.height - h) / 2.), size(w, h)) };
         let f = floating(p, self.screen(), f64::from(f32::from(w)));
         let real = |v: f64| px(v as f32);
@@ -45,7 +46,9 @@ impl Overlay {
         cx.notify();
     }
     pub(super) fn loot_to(&mut self, mut to: Position, cx: &mut Context<Self>) {
-        (to.w, to.h) = (to.w.map(|w| w.max(LEAST.0)), to.h.map(|h| h.max(LEAST.1)));
+        let (z, s) = (f64::from(self.panel_zoom()), self.screen());
+        // Never past the screen's own size, however big its pages are drawn.
+        (to.w, to.h) = (to.w.map(|w| w.max((LEAST.0 * z).min(s.w))), to.h.map(|h| h.max((LEAST.1 * z).min(s.h))));
         self.loot_place = Some(to);
         cx.notify();
     }
@@ -56,12 +59,11 @@ impl Overlay {
         let w = self.loot_up.as_ref().filter(|w| self.active && !self.hidden && w.front == front)?;
         let b = self.loot_standing(screen);
         let edge = |id: &'static str, edge: Edge, cursor: CursorStyle| div().id(id).absolute().occlude().cursor(cursor).on_mouse_down(MouseButton::Left, cx.listener(move |this, e, _, cx| { this.grab_loot(edge, e, cx); cx.stop_propagation() }));
-        let (fade, opened) = (super::fade_now(), w.opened);
+        let (fade, opened, z) = (super::fade_now(), w.opened, self.panel_zoom());
         let window = div().absolute().left(b.origin.x).top(b.origin.y).w(b.size.width).h(b.size.height).occlude()
             .when(!front, |d| d.capture_any_mouse_down(cx.listener(|this, _, _, cx| { if let Some(w) = &mut this.loot_up { w.front = true } cx.notify() })))
-            .child(w.editor.clone())
-            .children(w.next_time.as_ref().map(|n| super::dock::next_time_line(&n.0).top(px(44.))))
-            .child(edge("loot-right", Edge::Right, CursorStyle::ResizeLeftRight).right_0().top(px(40.)).bottom(px(14.)).w(px(6.)))
+            .child(woke_ui::look::window(z, div().relative().size_full().child(w.editor.clone()).children(w.next_time.as_ref().map(|n| super::dock::next_time_line(&n.0).top(px(44.))))))
+            .child(edge("loot-right", Edge::Right, CursorStyle::ResizeLeftRight).right_0().top(px(40. * z)).bottom(px(14.)).w(px(6.)))
             .child(edge("loot-bottom", Edge::Bottom, CursorStyle::ResizeUpDown).bottom_0().left_0().right(px(14.)).h(px(6.)))
             .child(edge("loot-corner", Edge::Corner, CursorStyle::ResizeUpLeftDownRight).right_0().bottom_0().size(px(14.)));
         if fade.is_zero() { return Some(window.into_any_element()) }

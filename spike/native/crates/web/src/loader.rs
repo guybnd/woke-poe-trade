@@ -1,6 +1,7 @@
 //! Starting the engine. Microsoft's loader comes as a static library for MSVC
 //! only; other toolchains carry WebView2Loader.dll in the program (build.rs)
 //! and put it into the browser's own folder with the first window.
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler as Done;
 use webview2_com::CoreWebView2EnvironmentOptions;
 use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2EnvironmentOptions;
@@ -9,9 +10,18 @@ use windows::core::{HSTRING, PCWSTR, Result};
 /// The same for every window: those that share a folder have to agree. No page
 /// process kept ready for another site, no page kept for "back": memory for nothing here.
 const FLAGS: &str = "--disable-features=SpareRendererForSitePerProcess,BackForwardCache";
-/// `WOKE_WEB_FLAGS`: more of them, to try one on a PC without a new build.
+/// Drawn without the graphics card, as today's app does: its process holds 24 MB
+/// then, not 78, and it stays out of the game's way.
+const NO_CARD: &str = "--disable-gpu --disable-software-rasterizer";
+/// The player's "Graphics card drawing" as this run started.
+pub static CARD: AtomicBool = AtomicBool::new(false);
+/// `WOKE_WEB_FLAGS`: these in place of `NO_CARD`, to try some on a PC without a
+/// new build. A space alone: with the graphics card.
+fn flags(card: bool, tried: Option<&str>) -> String {
+    match tried.unwrap_or(if card { "" } else { NO_CARD }).trim() { "" => FLAGS.into(), more => format!("{FLAGS} {more}") }
+}
 fn options() -> ICoreWebView2EnvironmentOptions {
-    let flags = match std::env::var("WOKE_WEB_FLAGS") { Ok(more) => format!("{FLAGS} {more}"), Err(_) => FLAGS.to_string() };
+    let flags = flags(CARD.load(Relaxed), std::env::var("WOKE_WEB_FLAGS").ok().as_deref());
     let o = CoreWebView2EnvironmentOptions::default();
     // SAFETY: nobody else has it yet.
     unsafe { o.set_additional_browser_arguments(flags) }
@@ -43,5 +53,17 @@ pub fn start(folder: &HSTRING, done: &Done) -> Result<()> {
         // The engine takes its own hold of them.
         let options = options();
         create(PCWSTR::null(), PCWSTR(folder.as_ptr()), options.as_raw(), done.as_raw()).ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_card_is_used_only_when_asked() {
+        use super::{FLAGS, NO_CARD, flags};
+        assert_eq!(flags(false, None), format!("{FLAGS} {NO_CARD}"));
+        assert_eq!(flags(true, None), FLAGS);
+        assert_eq!(flags(false, Some(" ")), FLAGS);
+        assert_eq!(flags(false, Some("--in-process-gpu")), format!("{FLAGS} --in-process-gpu"));
     }
 }

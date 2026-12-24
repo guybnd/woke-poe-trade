@@ -1,5 +1,6 @@
 //! All tools: every tool by group, one box to find one or paste an item.
 use super::*;
+use woke_ui::look::tall;
 use play::facts::{Facts, News};
 use play::tools::whatsnew;
 use woke_net::prices::units::PriceUnit;
@@ -71,7 +72,7 @@ impl Dock {
             let price = |v| price(&if g.high() < 1. { rates.unit_price(v) } else { rates.price(v) }, poe2, 1.);
             let ink = match g.kind.as_str() { "DivinationCard" => DIVINATION, k if k.starts_with("Unique") => UNIQUE, k if k.contains("Gem") => GEM, _ => CURRENCY };
             let sub = match &g.prices[..] { [(v, _)] => v.clone().unwrap_or_default(), all => format!("{} prices", all.len()) };
-            div().id(("price", i)).flex().flex_none().items_center().gap(px(9.)).min_h(px(32.)).px(px(7.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
+            div().id(("price", i)).flex().flex_none().items_center().gap(px(9.)).min_h(tall(32.)).px(px(7.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
                 .child(look.as_ref().map_or_else(|| div().size(px(20.)).flex_none().into_any_element(), |l| woke_ui::widgets::item_picture(&l.icon, 20.)))
                 .child(div().min_w_0().truncate().text_color(ink).child(g.name.clone()))
                 .child(div().flex_none().text_size(SM).text_color(DIM).whitespace_nowrap().child(sub))
@@ -142,7 +143,7 @@ impl Dock {
         let (clicked, over, tab) = (e.clone(), e.clone(), e.tab.as_ref().map(|t| t.id));
         let tag = |t: &'static str| div().flex_none().px(px(4.)).text_size(SM).text_color(DIM).child(t);
         let group = id.clone();
-        div().id(id.clone()).group(id).relative().flex().flex_none().items_center().gap(px(9.)).h(px(42.)).pl(px(7.)).pr(px(4.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
+        div().id(id.clone()).group(id).relative().flex().flex_none().items_center().gap(px(9.)).h(tall(42.)).pl(px(7.)).pr(px(4.)).rounded(px(2.)).cursor_pointer().hover(|s| s.bg(ACCENT_SOFT))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| if *on { this.point_at(&over, cx) }))
             .on_click(cx.listener(move |this, _, _, cx| this.activate(&clicked, cx)))
             .when_some(tab, |d, id| d.on_mouse_down(MouseButton::Right, cx.listener(move |this, e: &MouseDownEvent, w, cx| { cx.stop_propagation(); this.open_popup(Popup::Menu(id), e.position, w, cx) })))
@@ -167,12 +168,12 @@ impl Dock {
         // Five columns with 14 px between, inside the box's own edge.
         let column = (width - px(20. + 4. * 14.)) / 5.;
         let columns: Vec<AnyElement> = groups.iter().map(|(label, items)| {
-            let head = (!items.is_empty()).then(|| div().relative().h(px(32.)).mb(px(4.)).flex().items_center().justify_center()
+            let head = (!items.is_empty()).then(|| div().relative().h(tall(32.)).mb(px(4.)).flex().items_center().justify_center()
                 .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(img) = set.get("category") { art::plate(w, &img, b, 24., 22.) }).absolute().inset_0())
                 .child(div().relative().label(XL).text_color(c(0xe3c48d)).whitespace_nowrap().child(label.clone())));
             div().w(column).flex_none().flex().flex_col().children(head).children(items.iter().map(|e| self.tool_row(e, fresh(e), cx))).into_any_element()
         }).collect();
-        let find = div().flex().flex_none().items_center().gap(px(9.)).h(px(40.)).px(px(10.)).mb(px(10.)).rounded(px(2.)).border_1().border_color(LINE_STRONG).text_color(DIM)
+        let find = div().flex().flex_none().items_center().gap(px(9.)).h(tall(40.)).px(px(10.)).mb(px(10.)).rounded(px(2.)).border_1().border_color(LINE_STRONG).text_color(DIM)
             .child(icon('\u{f002}', LG)).child(div().flex_1().min_w_0().body(LG).child(self.find.clone()));
         // With only prices found there is no tool to describe, so no line for one.
         let foot = if no_tools && !self.priced.is_empty() {
@@ -198,7 +199,7 @@ impl Dock {
                 };
                 (e.name.clone(), [about, hint].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(". "))
             });
-            div().flex().flex_none().items_baseline().gap(px(8.)).min_h(px(38.)).mt(px(8.)).px(px(8.)).pt(px(8.)).border_t_1().border_color(LINE)
+            div().flex().flex_none().items_baseline().gap(px(8.)).min_h(tall(38.)).mt(px(8.)).px(px(8.)).pt(px(8.)).border_t_1().border_color(LINE)
                 .when_some(said, |d, (name, about)| d.child(div().flex_none().label(XL).text_color(ACCENT).child(name)).child(div().min_w_0().truncate().body(LG).text_color(DIM).child(about)))
         };
         div().flex().flex_col().child(find).children(self.price_rows(cx)).child(div().flex().items_start().gap(px(14.)).children(columns)).child(foot).into_any_element()

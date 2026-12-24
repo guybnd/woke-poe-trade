@@ -27,6 +27,7 @@ What comes out goes in PROVEN.md: build, game, result, one line each. A failure 
 | Restart after a crash | end the app's process and its browser process | back by itself, nothing lost, the report offered |
 | Update | an older installed build with a local update feed | updates on quit, goes back to the previous one, settings kept |
 | Long session | `press.exe … long`, 300 checks and 100 windows | memory level at the end, no growth after the first round |
+| Browser windows without the graphics card (the default; `WOKE_WEB_FLAGS=" "` turns it back on) | open a tool, click beside it, drag its rows, open poe.re and the trade site | see-through as before, clicks beside it reach the game, letting a row go over an empty place ends the drag, processor use no higher |
 
 ## 2. Speed and memory, against today's app
 

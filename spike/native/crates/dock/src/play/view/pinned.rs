@@ -6,6 +6,8 @@ use super::*;
 const LEAST: f32 = super::super::pins::LEAST as f32;
 
 impl Play {
+    /// Pins have a size of their own, whatever the rest is drawn at.
+    fn pin_zoom(&self) -> f32 { self.core.pin_scale / 100. / self.zoom }
     pub(super) fn pins_drawn(&mut self, screen: Size<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let pinned = self.core.pinned();
         self.pins.borrow_mut().retain(|id, _| pinned.iter().any(|p| p.1 == *id));
@@ -13,7 +15,7 @@ impl Play {
     }
     fn pin(&self, i: usize, id: Id, screen: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
         let l = self.core.look(id)?;
-        let z = self.core.pin_scale / 100.;
+        let z = self.pin_zoom();
         let p = |v: f32| px(v * z);
         let spot = match &self.drag { Some(Drag::Pin { id: d, live: Some(at), .. }) if *d == id => *at, _ => self.core.pins.spot(i, self.core.place()) };
         let was = self.pins.borrow().get(&id).copied();
@@ -96,7 +98,7 @@ impl Play {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
     }
     fn set_fade(&mut self, id: Id, x: Pixels, cx: &mut Context<Self>) {
-        let (b, knob) = (self.range.get(), 12. * self.core.pin_scale / 100.);
+        let (b, knob) = (self.range.get(), 12. * self.pin_zoom());
         let share = (f32::from(x - b.left()) - knob / 2.) / (f32::from(b.size.width) - knob).max(1.);
         let to = (((100. - LEAST) * share.clamp(0., 1.) / 5.).round() * 5. + LEAST) as i64;
         if to != i64::from(self.core.pin_level(id)) { self.with(cx, |c| c.fade(id, to)) }
