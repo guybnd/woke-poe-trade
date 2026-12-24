@@ -59,7 +59,7 @@ fn app(r: &Rig, game: Game) -> App {
     client.watch(Arc::new(Counted(back.clone(), counted.clone())));
     let pages = Pages::new(woke_pages::Options {
         page: r.dir.join("page"), kept: r.dir.join("kept"), poe2: game == Game::Poe2, version: "0".into(), http: Some(client.clone()), desk: Arc::new(NoDesk),
-        config: Arc::new(|| json!({})), ask_about_crashes: Box::new(|| false), log: None, perf: None,
+        config: Arc::new(|| json!({})), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default(),
     }, Arc::new(say));
     pages.join(Arc::new(Back(back)));
     App { client, pages, heard, counted, at_once }

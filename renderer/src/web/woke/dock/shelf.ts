@@ -43,7 +43,8 @@ export interface ShelfLine<T> { owner: T, msg: DockMessage }
 export const SHELF_SHOWN = 2
 export function shelfLines<T> (owners: ReadonlyArray<{ owner: T, messages: readonly DockMessage[] }>, now: number, open: boolean): { lines: Array<ShelfLine<T>>, more: number } {
   const all = owners.flatMap(o => liveMessages(o.messages, now).map(msg => ({ owner: o.owner, msg })))
-    .sort((a, b) => b.msg.at - a.msg.at)
+    // Put up together (offers read back at a start), the last one is the newest.
+    .reverse().sort((a, b) => b.msg.at - a.msg.at)
   if (open || all.length <= SHELF_SHOWN) return { lines: all, more: 0 }
   return { lines: all.slice(0, SHELF_SHOWN), more: all.length - SHELF_SHOWN }
 }

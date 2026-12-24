@@ -26,6 +26,8 @@ pub const SHOWN: usize = 2;
 /// Newest first; how many more fold away.
 pub fn lines<T: Clone>(owners: &[(T, &[Message])], now: f64, open: bool) -> (Vec<(T, Message)>, usize) {
     let mut all: Vec<(T, Message)> = owners.iter().flat_map(|(o, l)| l.iter().filter(|m| m.until > now).map(|m| (o.clone(), m.clone()))).collect();
+    // Put up together (offers read back at a start), the last one is the newest.
+    all.reverse();
     all.sort_by(|a, b| b.1.at.total_cmp(&a.1.at));
     let more = if open { 0 } else { all.len().saturating_sub(SHOWN) };
     all.truncate(all.len() - more);

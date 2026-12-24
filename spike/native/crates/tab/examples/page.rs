@@ -28,7 +28,7 @@ fn pages(page: &Path, kept: &Path, poe2: bool, now: &Arc<Now>, say: impl Fn(Stri
         if let Some(v) = s.as_ref().and_then(|s| serde_json::from_str(s).ok()) { now.theirs.lock().unwrap().have(v) }
         woke_pages::config("0.0.1", s.as_deref())
     };
-    Pages::new(woke_pages::Options { page: page.into(), kept: kept.into(), poe2, version: "0.0.1".into(), http: None, desk: Arc::new(NoDesk), config: Arc::new(config), ask_about_crashes: Box::new(|| false), log: None, perf: None }, Arc::new(say))
+    Pages::new(woke_pages::Options { page: page.into(), kept: kept.into(), poe2, version: "0.0.1".into(), http: None, desk: Arc::new(NoDesk), config: Arc::new(config), ask_about_crashes: Box::new(|| false), log: None, perf: None, heard: Default::default() }, Arc::new(say))
 }
 impl App for Page {
     fn ask(&self, a: Ask) -> Answer {

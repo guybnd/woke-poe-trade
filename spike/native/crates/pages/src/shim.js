@@ -6,6 +6,8 @@
   const { key, native } = /*setup*/{ key: null, native: [] }
   // renderer/src/web/woke/shared/native.ts reads it.
   window.wokeNative = native
+  // What the page before this one said was heard (the same file).
+  window.wokeHeard = /*heard*/undefined
   const own = 'wss://woke.invalid/events'
   const app = window.chrome.webview
   const say = text => { app.postMessage(text) }
