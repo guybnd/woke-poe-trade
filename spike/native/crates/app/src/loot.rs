@@ -187,7 +187,7 @@ mod tests {
         }
         assert!(reload().is_none());
         // `plays` is said once, right before the app itself runs.
-        let main = include_str!("main.rs");
+        let main = include_str!("main.rs").replace('\r', "");
         assert_eq!(main.matches("loot::plays()").count(), 1);
         assert!(main.contains("if woke_home::is_test() || !tries { loot::plays() }\n    overlay::run(&args);"));
     }

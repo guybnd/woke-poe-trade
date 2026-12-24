@@ -208,7 +208,13 @@ const BAR: &[Shot] = &[
     ("bar-menu", &[Set(|c| c.presets.chancing.on = false), Go(Tab::Loot, Loot::Chancing), Ui(|e, _, cx| { e.sized = true; cx.notify() }), Right(300., 20.)]),
     ("bar-small", &[Key("escape"), Ui(|e, _, cx| { e.small = true; cx.notify() }), Hover(5., 400.)]),
     ("bar-small-menu", &[Right(60., 20.)]),
-    ("bar-back", &[Ui(|e, _, cx| { (e.small, e.sized) = (false, false); cx.notify() }), Set(some_rules), Go(Tab::Loot, Loot::OwnRules), Hover(5., 400.)]),
+    ("bar-back", &[Ui(|e, _, cx| {
+        // The menu hangs under the bar and tells where; closed for a while, the pages are made anew.
+        assert!(e.popup_at(cx).is_some_and(|b| b.bottom() > px(woke_filter_ui::SMALL.1 + 20.)), "{:?}", e.popup_at(cx));
+        (e.small, e.sized) = (false, false);
+        e.rest(cx);
+        cx.notify();
+    }), Key("escape"), Set(some_rules), Go(Tab::Loot, Loot::OwnRules), Hover(5., 400.)]),
 ];
 const GEAR1: &[Shot] = &[("flasks", &[OnGear(Gear::Flasks)]), ("tinctures", &[OnGear(Gear::Tinctures)])];
 const GEAR2: &[Shot] = &[("charms", &[OnGear(Gear::Charms)]), ("lifemana", &[Go(Tab::Loot, Loot::Flasks)])];

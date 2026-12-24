@@ -39,14 +39,16 @@ pub struct Finder {
     /// The last item pasted, while the box still shows its title.
     pasted: Option<(String, Found, Facts)>,
     list: Arc<Vec<Found>>,
-    classes: (usize, HashMap<Str, Str>),
+    classes: ((u64, usize), HashMap<Str, Str>),
+    /// The filter being read ahead for the first letters.
+    ahead: (u64, usize),
     found: Option<(Key, Vec<Hit>)>,
     _subs: Vec<Subscription>,
 }
 impl Finder {
     pub fn new(p: &PageCx, field: &Entity<Field>, window: &mut Window, cx: &mut Context<Self>) -> Finder {
         let subs = vec![
-            cx.observe(&p.filter, |_, _, cx| cx.notify()),
+            cx.observe(&p.filter, |this, _, cx| { if this.open { this.read_ahead(cx) } cx.notify() }),
             cx.observe(field, |_, _, cx| cx.notify()),
             cx.subscribe_in(field, window, |this, _, e: &FieldEvent, _, cx| {
                 match e {
@@ -55,14 +57,31 @@ impl Finder {
                     FieldEvent::Blur => this.open = false,
                     FieldEvent::Submit => this.pick(this.at, cx),
                 }
+                if this.open { this.read_ahead(cx) }
                 cx.notify();
             }),
         ];
-        Finder { p: p.clone(), field: field.clone(), open: false, at: 0, rarity: 2, all: false, pasted: None, list: Arc::default(), classes: Default::default(), found: None, _subs: subs }
+        Finder { p: p.clone(), field: field.clone(), open: false, at: 0, rarity: 2, all: false, pasted: None, list: Arc::default(), classes: Default::default(), ahead: (0, 0), found: None, _subs: subs }
     }
     fn typed(&self, cx: &gpui::App) -> String { self.field.read(cx).text().to_string() }
     fn showing(&self, cx: &gpui::App) -> bool { self.open && self.typed(cx).trim().chars().count() >= 2 && self.p.filter.read(cx).built.is_some() }
 
+    /// Lets go of what it read; the next search reads it again.
+    pub fn rest(&mut self) { (self.list, self.classes, self.ahead, self.found) = (Arc::default(), Default::default(), (0, 0), None) }
+    /// What a search needs of the filter and the game's items, read on another thread while
+    /// you reach for the first letters. One typed sooner reads it itself.
+    fn read_ahead(&mut self, cx: &mut Context<Self>) {
+        let f = self.p.filter.read(cx);
+        let (Some(job), at) = (f.job(), f.stamp()) else { return };
+        if at == self.ahead || at == self.classes.0 { return }
+        self.ahead = at;
+        let list = Some(self.list.clone()).filter(|l| !l.is_empty());
+        let read = cx.background_spawn(async move { drop(job.built.matcher()); (list.unwrap_or_else(|| Arc::new(find::catalog(job.ctx().tables))), find::classes(&job.built.doc)) });
+        cx.spawn(async move |this, cx| {
+            let (list, classes) = read.await;
+            let _ = this.update(cx, |this, _| if this.ahead == at && this.classes.0 != at { (this.list, this.classes) = (list, (at, classes)) });
+        }).detach();
+    }
     /// What is found, worked out again only for other words or another filter.
     fn look(&mut self, cx: &gpui::App) {
         let q = self.typed(cx);
@@ -72,7 +91,7 @@ impl Finder {
         let key = (f.stamp(), q.clone(), self.rarity, area.to_bits());
         if self.found.as_ref().is_some_and(|x| x.0 == key) { return }
         if self.list.is_empty() { self.list = Arc::new(find::catalog(t)) }
-        if self.classes.0 != key.0.1 { self.classes = (key.0.1, find::classes(&b.doc)) }
+        if self.classes.0 != key.0 { self.classes = (key.0, find::classes(&b.doc)) }
         let rarity = RARITIES[self.rarity];
         let copy = self.pasted.as_ref().filter(|p| p.0 == q);
         let m = b.matcher();

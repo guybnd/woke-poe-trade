@@ -308,6 +308,8 @@ pub struct Overlay {
     /// While it's open, which it stays beside a check and with the game in front (then unseen).
     loot_up: Option<LootWindow>,
     loot_place: Option<Position>,
+    /// Its window closed: its pages go in a while, unless it opens again.
+    loot_rest: Option<Task<()>>,
     /// Cluster jewels' prices, only the filter's.
     clusters: Option<Clusters>,
     /// The filter that window, the item card and the price check's chip read.
@@ -742,7 +744,8 @@ impl Overlay {
     fn see_tools(&self, screen: Size<Pixels>, cx: &mut Context<Self>) {
         let on = self.dock_up();
         let loot = self.loot_up.as_ref().filter(|_| !self.hidden).map(|_| self.loot_standing(screen));
-        let front = loot.into_iter().chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden))
+        let menu = self.loot_up.as_ref().filter(|_| !self.hidden).and_then(|w| w.editor.read(cx).popup_at(cx));
+        let front = loot.into_iter().chain(menu).chain(self.dock.read(cx).popup_at().filter(|_| !self.hidden))
             .map(|b| [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| (f32::from(v) * self.scale).round() as i32)).collect();
         self.tools.update(cx, |t, cx| { t.under(front); t.show(on, cx) });
     }
@@ -1175,6 +1178,7 @@ impl Overlay {
         let opened = there.unwrap_or_else(|| { self.count += 1; self.count });
         // Asked for on purpose: a title bar alone isn't what was asked for.
         self.small_loot(false, cx);
+        self.loot_rest = None;
         self.loot_up = Some(LootWindow { editor, front: true, opened, next_time: None, small: None, _events });
         self.loot_told(cx);
         platform::send(Cmd::OpenOverlay);
@@ -2008,6 +2012,7 @@ pub fn run(args: &[String]) {
                 ties: Default::default(),
                 loot_up: None,
                 loot_place: loot_window::saved_place(),
+                loot_rest: None,
                 clusters: None,
                 filter: None,
                 areas: vec![],

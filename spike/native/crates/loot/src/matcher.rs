@@ -4,6 +4,8 @@ use crate::doc::{Action, Block, Cond, Doc, Visibility};
 use crate::{Str, js, tuning::Game};
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
+use std::sync::{Arc, OnceLock};
 
 /// What is known of a dropped item; None is "can't tell".
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -258,13 +260,44 @@ impl<'d> Match<'d> {
     }
 }
 
-/// A filter ready to look items up in: rules that list bases by name are
-/// found by the item's base.
+/// Which rules can take an item: those that list bases by name are found by
+/// the item's base. Made once for a filter, as that reads every name in it.
+#[derive(Default)]
+pub(crate) struct Index {
+    open: Vec<u32>,
+    /// By a name's hash. Two names with one hash do no harm: each rule still looks at the item itself.
+    named: HashMap<u64, Vec<u32>>,
+}
+fn mark(name: &str) -> u64 {
+    let mut h = std::hash::DefaultHasher::new();
+    name.hash(&mut h);
+    h.finish()
+}
+impl Index {
+    fn of(blocks: &[&Block]) -> Index {
+        let mut out = Index { open: Vec::new(), named: HashMap::with_capacity(2048) };
+        for (i, b) in blocks.iter().enumerate() {
+            match b.conditions.iter().find(|c| c.key == "BaseType" && c.op == "==" && c.count.is_none()) {
+                Some(list) => {
+                    for v in &list.values {
+                        let at = out.named.entry(mark(v)).or_default();
+                        if at.last() != Some(&(i as u32)) {
+                            at.push(i as u32);
+                        }
+                    }
+                }
+                None => out.open.push(i as u32),
+            }
+        }
+        out
+    }
+}
+
+/// A filter ready to look items up in.
 pub struct Matcher<'d> {
     game: Game,
     blocks: Vec<&'d Block>,
-    open: Vec<u32>,
-    named: HashMap<&'d str, Vec<u32>>,
+    index: Arc<Index>,
 }
 impl<'d> Matcher<'d> {
     pub fn new(game: Game, doc: &'d Doc) -> Matcher<'d> {
@@ -273,26 +306,19 @@ impl<'d> Matcher<'d> {
     /// Leaves one kind of rule out.
     pub fn without(game: Game, doc: &'d Doc, kind: &str) -> Matcher<'d> {
         let blocks: Vec<&Block> = doc.blocks().filter(|b| !b.disabled && (kind.is_empty() || b.kind != kind)).collect();
-        let (mut open, mut named) = (Vec::new(), HashMap::<&str, Vec<u32>>::with_capacity(2048));
-        for (i, b) in blocks.iter().enumerate() {
-            match b.conditions.iter().find(|c| c.key == "BaseType" && c.op == "==" && c.count.is_none()) {
-                Some(list) => {
-                    for v in &list.values {
-                        let at = named.entry(v).or_default();
-                        if at.last() != Some(&(i as u32)) {
-                            at.push(i as u32);
-                        }
-                    }
-                }
-                None => open.push(i as u32),
-            }
-        }
-        Matcher { game, blocks, open, named }
+        let index = Arc::new(Index::of(&blocks));
+        Matcher { game, blocks, index }
+    }
+    /// The whole filter, with its index kept in `kept` for the next time.
+    pub(crate) fn kept(game: Game, doc: &'d Doc, kept: &OnceLock<Arc<Index>>) -> Matcher<'d> {
+        let blocks: Vec<&Block> = doc.blocks().filter(|b| !b.disabled).collect();
+        let index = kept.get_or_init(|| Arc::new(Index::of(&blocks))).clone();
+        Matcher { game, blocks, index }
     }
     pub fn find(&self, i: &Facts) -> Match<'d> {
         let out = Match { rule: None, layers: Vec::new(), uncertain: Vec::new(), visibility: Visibility::Show };
         match i.base() {
-            Some(b) => self.walk(&self.open, self.named.get(b.as_str()).map_or(&[], |v| v), i, out),
+            Some(b) => self.walk(&self.index.open, self.index.named.get(&mark(b)).map_or(&[], |v| v), i, out),
             None => self.walk(&(0..self.blocks.len() as u32).collect::<Vec<_>>(), &[], i, out),
         }
     }

@@ -94,20 +94,25 @@ pub fn bytes(path: &Path) -> io::Result<Vec<u8>> {
             done => return done,
         }
     }
-    fs::read(path)
+    fs::read(path).map_err(|e| if matches!(e.raw_os_error(), Some(32 | 33)) { in_use(e) } else { e })
+}
+/// Still held after all that waiting. Its kind is `ResourceBusy`.
+fn in_use(e: io::Error) -> io::Error {
+    if cfg!(windows) { io::Error::new(io::ErrorKind::ResourceBusy, "another program is using the file") } else { e }
 }
 fn save(tmp: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut f = File::create(tmp)?;
     f.write_all(bytes)?;
     f.sync_all()?;
     drop(f);
-    for wait in [50, 150, 400, 1000] {
+    for wait in [50, 100, 200, 400, 700, 1000] {
         match fs::rename(tmp, path) {
             Err(e) if held(&e) => sleep(Duration::from_millis(wait)),
             done => return done,
         }
     }
-    fs::rename(tmp, path)
+    let shut = fs::metadata(path).is_ok_and(|m| m.permissions().readonly());
+    fs::rename(tmp, path).map_err(|e| if held(&e) && !shut { in_use(e) } else { e })
 }
 /// Writes beside the file, then swaps it in: whoever reads it, and a crash at
 /// any moment, finds the old file or the new one, never half of one.
@@ -153,4 +158,32 @@ pub fn sounds(dir: &Path) -> Vec<(String, u64)> {
     sounds_in(dir, "", &mut out);
     out.sort_by(|a, b| js::locale_cmp(&a.0, &b.0));
     out
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::os::windows::fs::OpenOptionsExt;
+    /// As a program that reads the file and lets no one replace it.
+    #[test]
+    fn a_file_another_program_reads() {
+        let dir = std::env::temp_dir().join(format!("woke-held-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.filter");
+        fs::write(&path, "old").unwrap();
+        let open = || fs::OpenOptions::new().read(true).share_mode(1).open(&path).unwrap();
+        // For a moment: the write waits it out.
+        let reads = open();
+        let lets_go = std::thread::spawn(move || { sleep(Duration::from_millis(600)); drop(reads) });
+        put(&path, b"new").unwrap();
+        lets_go.join().unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        // For good: it says so, and nothing is lost or left behind.
+        let reads = open();
+        assert_eq!(put(&path, b"newer").unwrap_err().kind(), io::ErrorKind::ResourceBusy);
+        drop(reads);
+        assert_eq!(fs::read(&path).unwrap(), b"new");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = fs::remove_dir_all(dir);
+    }
 }
