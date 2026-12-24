@@ -2,6 +2,7 @@
 //! crate. README.md says what is kept apart, and why.
 pub mod file;
 pub mod links;
+pub mod names;
 pub mod node;
 pub mod num;
 pub mod pulse;

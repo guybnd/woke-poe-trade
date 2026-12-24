@@ -7732,6 +7732,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-tree"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "serde_json",
+ "woke-base",
+]
+
+[[package]]
 name = "woke-ui"
 version = "0.0.0"
 dependencies = [
