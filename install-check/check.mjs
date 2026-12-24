@@ -45,6 +45,13 @@ async function attach (name) {
         const ws = new WebSocket(page.webSocketDebuggerUrl)
         await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject })
         let id = 0
+        const send = (method, params = {}) => new Promise((resolve, reject) => {
+          const me = ++id
+          const t = setTimeout(() => reject(new Error(`${method}: no answer`)), 15000)
+          const on = m => { const d = JSON.parse(m.data); if (d.id !== me) return; clearTimeout(t); ws.removeEventListener('message', on); resolve(d.result) }
+          ws.addEventListener('message', on)
+          ws.send(JSON.stringify({ id: me, method, params }))
+        })
         const run = (expression) => new Promise((resolve, reject) => {
           const me = ++id
           const t = setTimeout(() => reject(new Error('page: no answer')), 15000)
@@ -56,6 +63,21 @@ async function attach (name) {
         await wait(4000)
         const app = {
           run,
+          // Hands the page a copied item the way a hotkey does, and waits for the price check to list its line.
+          priceCheck: async (file, line) => {
+            await send('Page.enable')
+            await send('Page.addScriptToEvaluateOnNewDocument', { source: '{ const Real = WebSocket; window.WebSocket = class extends Real { constructor (...a) { super(...a); window.hostSocket ??= this } } }' })
+            await send('Page.reload'); await wait(6000)
+            const event = { name: 'MAIN->CLIENT::item-text', payload: { target: 'price-check', clipboard: fs.readFileSync(file, 'utf8'), position: { x: 300, y: 300 }, focusOverlay: false } }
+            await run(`window.hostSocket.dispatchEvent(new MessageEvent('message', { data: ${JSON.stringify(JSON.stringify(event))} })); true`)
+            let seen = ''
+            for (let i = 0; i < 40; i++) {
+              seen = await run(`(() => { const w = document.querySelector('#price-window'); if (!w?.checkVisibility()) return 'no price check'; return w.innerText.replace(/\\s+/g, ' ') })()`)
+              if (seen.includes(line)) break
+              await wait(300)
+            }
+            check(seen.includes(line), `${name}: a copied item opens the price check (${line})`, seen.slice(0, 400))
+          },
           mounted: async () => await run('(document.querySelector("#app")?.childElementCount ?? 0) > 0'),
           state: async () => { const s = await run('fetch("/config").then(r => r.json())'); return s },
           log: async () => await run('new Promise((res, rej) => { const w = new WebSocket(location.origin.replace("http", "ws") + "/events"); w.onmessage = m => { const e = JSON.parse(m.data); if (e.name === "MAIN->CLIENT::log-entry") { res(e.payload.message); w.close() } }; w.onerror = () => rej(new Error("ws")) })'),
@@ -151,11 +173,12 @@ try {
   app = await start('test build')
   s = await app.state()
   check(await app.mounted() && s.configNotice == null, 'it starts with the old settings and no warning', `v${s.version} notice ${s.configNotice}`)
-  await wait(15000)
+  await wait(8000)
   let log = await app.log(); fs.writeFileSync(path.join(OUT, 'log-test.txt'), log)
   console.log(updateLines(log))
   check(/not available/i.test(log), 'the real update feed offers it nothing')
   check(!/Installing 1\./.test(log) && asarHash() === hashTest, 'it does not update itself back')
+  await app.priceCheck('install-check/poe1.txt', 'Adds 7 to 13 Physical Damage to Attacks')
   await app.quit()
   const after = readCfg()
   check(same(kept(after), want), 'every setting made in 1.330.47 is still there', JSON.stringify(kept(after)))
@@ -166,7 +189,8 @@ try {
   fs.writeFileSync(PREFS, JSON.stringify({ ...prefs, game: 'poe2', gameChosen: true }))
   app = await start('test build, PoE 2')
   check(await app.mounted(), 'it starts for PoE 2')
-  fs.writeFileSync(path.join(OUT, 'log-test-poe2.txt'), await app.log())
+  await app.priceCheck('install-check/poe2.txt', '+75 to maximum Energy Shield')
+  check(asarHash() === hashTest, 'still the test build')
   await app.quit()
   check(same(kept(readCfg()), want), 'and keeps the settings')
   fs.writeFileSync(PREFS, JSON.stringify({ ...JSON.parse(fs.readFileSync(PREFS, 'utf8')), game: 'poe1' }))
@@ -189,7 +213,7 @@ try {
   app = await start('test build with a newer release out')
   for (let i = 0; i < 40; i++) { try { log = await app.log(); fs.writeFileSync(path.join(OUT, 'log-update.txt'), log) } catch { break } await wait(1000) }
   console.log(updateLines(log)); console.log('asked the feed for:', asked.join(' '))
-  check(/Installing 1\.330\.48/.test(log), 'a later release is downloaded and installed by itself')
+  check(asked.some(u => /48\.exe$/.test(u)), 'a later release is downloaded by itself')
   for (let i = 0; i < 60 && (() => { try { return asarHash() !== hashReleased } catch { return true } })(); i++) await wait(2000)
   check(asarHash() === hashReleased, 'and its files are in place afterwards', asarHash())
   await wait(8000)

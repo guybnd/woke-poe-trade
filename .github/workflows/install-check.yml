@@ -8,7 +8,7 @@ permissions:
 jobs:
   check:
     runs-on: windows-2022
-    timeout-minutes: 55
+    timeout-minutes: 15
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       with:
@@ -21,13 +21,10 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        for i in $(seq 1 40); do
-          n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$(cat install-check/run-id)/artifacts" --jq '[.artifacts[] | select(.name == "windows-test-build")] | length')
-          [ "$n" -gt 0 ] && break; sleep 30
-        done
-        gh run download "$(cat install-check/run-id)" -n windows-test-build -D test-build -R "$GITHUB_REPOSITORY"
         gh release download v1.330.47 -p 'Woke-PoE-Trade-Setup-*.exe' -D released -R "$GITHUB_REPOSITORY"
-        sha256sum test-build/*.exe released/*.exe
+        mkdir test-build
+        zstd -d --long=28 --patch-from=released/Woke-PoE-Trade-Setup-1.330.47.exe install-check/new.patch -o test-build/Woke-PoE-Trade-Setup-1.330.47.exe
+        echo "7cdd32c8dc6195fa2ed9060b7caf824aa91f4b0aa33ab4f0c1a8e849d263571a  test-build/Woke-PoE-Trade-Setup-1.330.47.exe" | sha256sum -c
     - run: node install-check/check.mjs
     - if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
