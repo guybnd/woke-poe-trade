@@ -126,7 +126,7 @@ pub enum Event {
     Closed { cleanly: bool },
 }
 
-enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Vec<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), /** Little memory rather than speed; true clears what it can at once. */ Lean(bool), Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf), Do(Box<dyn FnOnce() + Send>), /** Waits until there is a page. */ Page(OnPage), Size(i32, i32) }
+enum Cmd { Show(bool), /** What lies in front of it while it hasn't the keyboard. */ Under(Vec<[i32; 4]>), Unseen(bool, bool), /** Out of sight and out of the way; true puts it to sleep. */ Rest(bool), /** Little memory rather than speed; true clears what it can at once. */ Lean(bool), /** The page's garbage goes now, not when the engine finds the time. */ Tidy, Go(String), Focus, Close, Say(String), Move([i32; 4]), Picture(PathBuf), Do(Box<dyn FnOnce() + Send>), /** Waits until there is a page. */ Page(OnPage), Size(i32, i32) }
 type OnPage = Box<dyn FnOnce(&ICoreWebView2Controller, &ICoreWebView2) + Send>;
 
 #[derive(Default)]
@@ -253,6 +253,9 @@ impl Browser {
     /// pictures, compiled scripts. Showing it ends that. `clear`: at once, and not
     /// only as it goes.
     pub fn lean(&self, clear: bool) { self.send(Cmd::Lean(clear)) }
+    /// What the page no longer uses goes, on screen or not: a pause of a few
+    /// frames in the page, and nothing has to be loaded again.
+    pub fn tidy(&self) { self.send(Cmd::Tidy) }
     pub fn go(&self, url: impl Into<String>) { self.send(Cmd::Go(url.into())) }
     /// To the app's own page.
     pub fn say(&self, words: impl Into<String>) { self.send(Cmd::Say(words.into())) }

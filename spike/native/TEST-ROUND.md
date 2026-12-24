@@ -71,7 +71,15 @@ The bar there is 246 and 280, so 15 MB must go after use. PoE 1's bar is 234 and
 - **Item data, price lists, window art and fonts** aren't it in the app: on Linux, with a check of 17 kinds of items opened and closed, everything Rust holds for the price check is 15 MB for both games together, and it doesn't grow. So most of the 84 belongs to the graphics driver, Windows' fonts and the browser's part inside our process.
 - **The script engine's switches** (`--optimize-for-size`, `--max-semi-space-size=1`) save 10 to 15 MB while tools are in use and next to nothing after.
 
-### What the build does now, 30 s after the last tool closed
+### What the build does now, while tools are in use
+
+- The page collects its garbage 3 s after the last tool closed with the overlay still up, and 10 s after one closed beside another (`tidy_soon` in `crates/app/src/tools.rs`). On Linux, PoE 1, every tool opened once: 116 MB with Map mods open, not 160.
+
+### And a minute after the last tool closed
+
+- A new page takes the old one's place, in a browser of its own, once the old one holds 25 MB more than at its start (`weigh` in `crates/app/src/tools.rs`), with the overlay shut. Not while a live search runs, a text is half typed, or something is being saved (`crates/pages/src/holds.js`). Off until its proof is in: `WOKE_FRESH=1` turns it on, 0 off. The log says "tools: a new page takes this one's place", or what the page still holds.
+
+### And 30 s after it
 
 - The page and the browser drop their pictures and garbage (`lean` in `crates/web/src/window.rs`). `WOKE_WEB_LEAN=""` turns it off, `pressure` or `collect` picks one.
 - The app gives back the free parts of its heaps and asks the graphics driver for its spare memory (`let_go` in `crates/app/src/memory.rs`). `WOKE_LET_GO=0` turns it off.
