@@ -23,6 +23,7 @@
       <trade-links v-if="result"
         :get-link="makeTradeLink" :suggest-name="() => item.info.name" />
     </div>
+    <slow-answer :asked="result ? null : item" />
     <!-- woke: PoE 2's trade site has almost no online bulk sellers. -->
     <div v-if="thinNote" class="px-2 mb-1 text-gray-400" data-bulk-thin>{{ thinNote }}</div>
     <div class="w-pc-scroll layout-column overflow-y-auto overflow-x-hidden">
@@ -112,6 +113,7 @@ import { PriceCheckWidget } from '@/web/overlay/interfaces'
 import { artificialSlowdown } from './artificial-slowdown'
 import { useRetryCountdown } from './retry-countdown'
 import OnlineFilter from './OnlineFilter.vue'
+import SlowAnswer from './SlowAnswer.vue'
 import { thinExchangeNote } from './thin-exchange'
 import TradeLinks from './TradeLinks.vue'
 import { CURR_LABEL, CURR_TAG, CURR_WHAT, bulkAmount, bulkHave, bulkSides, buyable, cheapestFirst, cheapestSide, defaultBulkCurr, dropJunkAsks, ninjaRatio, type BulkCurr } from '@/web/woke/price-insight/bulk-sides'
@@ -270,7 +272,7 @@ function useMarketRatioFinder () {
 }
 
 export default defineComponent({
-  components: { OnlineFilter, TradeLinks, UiErrorBox },
+  components: { OnlineFilter, SlowAnswer, TradeLinks, UiErrorBox },
   emits: ['reset'],
   props: {
     filters: {

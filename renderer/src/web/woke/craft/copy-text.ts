@@ -88,8 +88,9 @@ export async function entryText (info: BaseType): Promise<string | null> {
     if (!base || !cls) return null
     if (isPoe2Data()) {
       const { loadPoe2Uniques } = await import('@/assets/data/poe2/wiki')
+      const { copiedLines } = await import('../ui/tooltip/poe2/hidden-lines')
       const u = (await loadPoe2Uniques().catch(() => null))?.get(info.refName)
-      return uniqueText(info.refName, base.refName, cls, u?.implicit ?? [], u?.explicit ?? [])
+      return uniqueText(info.refName, base.refName, cls, copiedLines(u?.implicit), copiedLines(u?.explicit))
     }
     const { loadUniqueMods } = await import('../ui/tooltip/item-tip')
     const mods = await loadUniqueMods(info.refName).catch(() => null)

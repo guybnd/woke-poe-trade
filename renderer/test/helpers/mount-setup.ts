@@ -32,7 +32,9 @@ export function stubPage () {
 /** `state`: what setup returns. Change `props` to change the component's. */
 export function mountSetup (component: any, given: Record<string, unknown>, provided: Record<string, unknown> = {}) {
   const props = shallowReactive({ ...given })
-  const app = createApp({ render: () => h({ ...component, render: () => null }, { ...props }) })
+  // One component for good: another each time would be mounted anew when a prop changes.
+  const undrawn = { ...component, render: () => null }
+  const app = createApp({ render: () => h(undrawn, { ...props }) })
   app.config.warnHandler = noop
   app.provide(ssrContextKey, {})
   for (const [k, v] of Object.entries(provided)) app.provide(k, v)

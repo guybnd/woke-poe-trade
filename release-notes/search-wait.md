@@ -1,0 +1,1 @@
+- Price check: after an app restart, or searches of your own on the trade site, the app no longer makes you wait longer than the trade site asks. When the trade site is slow to answer, the window says so, with a clock. Items you've moved on from no longer use up your trade searches.

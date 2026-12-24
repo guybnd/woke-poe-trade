@@ -21,6 +21,7 @@ vi.mock('@/web/Config', () => ({
 /* eslint-disable import-x/first */
 import { BULK_SEARCH_STALE, execBulkSearch } from '@/web/price-check/trade/pathofexile-bulk'
 import { RATE_LIMIT_RULES } from '@/web/price-check/trade/common'
+import { RateLimiter } from '@/web/price-check/trade/RateLimiter'
 /* eslint-enable import-x/first */
 
 let league = 0
@@ -65,12 +66,17 @@ describe('bulk search replaced while it waits', () => {
 
   it('checks the search is current after waiting its turn, not before', async () => {
     let current = true
+    const rule = new RateLimiter(1, 0.05)
+    rule.take()
+    RATE_LIMIT_RULES.EXCHANGE.add(rule)
     const [item, filters, have] = args(['divine', 'chaos'])
     const isCurrent = vi.fn(() => current)
     const pending = execBulkSearch(item, filters, have, { accountName: '', isCurrent })
     current = false // another item checked while this one waited
     await expect(pending).rejects.toThrow(BULK_SEARCH_STALE)
     expect(proxyBodies).toHaveLength(0)
+    // Not sent, so it used none of the allowance either.
+    expect(rule.available).toBe(1)
   })
 })
 
