@@ -198,6 +198,11 @@ for (const game of ['poe1', 'poe2'] as const) {
       await expect(timer.getByRole('tab', { name: 'Splits' })).toBeHidden()
       expect(await wants()).toBe('hide')
     }
+    // It was open before the campaign took it over: back in a hideout, on its own.
+    await overlay.log(game === 'poe2' ? enter('HideoutFelled', 'Felled Hideout', 65, 60) : enter('HideoutLuxurious', 'Luxurious Hideout', 60, 60))
+    await expect(timer.locator('[data-w-strip]')).toBeVisible()
+    await expect(timer.locator('[data-w-panel]')).toHaveCount(0)
+    expect(await wants()).toBe('show')
   })
 }
 

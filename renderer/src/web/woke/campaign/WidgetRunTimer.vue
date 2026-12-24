@@ -288,31 +288,66 @@ const docked = computed(() => {
   return campaign.state?.asleep === true || dockIconShowing('campaign')
 })
 
-// Docked, only the panel can show: a click that opens the window opens it, also
-// when the window was open already with nothing to see (a click on its icon then
-// shuts it), and with the panel shut the window is shut too.
-function onOpen () { if (docked.value) props.config.expanded = true }
-let panelShut = false
-watch(() => props.config.expanded, (expanded) => {
-  if (expanded || !docked.value || props.config.wmWants !== 'show') return
-  panelShut = true
-  wm.hide(props.config.wmId)
-})
-watch(() => props.config.wmWants, (wants) => {
-  if (wants === 'hide' && !inNativeApp() && docked.value && !props.config.expanded && !panelShut) wm.show(props.config.wmId)
-  panelShut = false
-})
-if (inNativeApp()) {
+// Docked, only the splits can show, so a click that opens the window opens them.
+// Shutting them puts the window back as it was: shut when it was opened by hand,
+// else open with nothing to see, so its strip is there where the campaign icon
+// isn't. A click on its icon, which shuts an open window, opens the splits then.
+function pastCampaign () {
+  const campaign = AppConfig().widgets.find(w => w.wmType === CAMPAIGN_TYPE) as CampaignWidget | undefined
+  return campaign?.state?.asleep === true
+}
+let byHand = false
+let back = false
+function onOpen () { if (docked.value && !back) props.config.expanded = true }
+if (!inNativeApp()) {
+  watch(() => props.config.wmWants, (wants) => {
+    if (wants === 'show') {
+      if (!back) byHand = docked.value
+      back = false
+      return
+    }
+    const { expanded } = props.config
+    // Past the campaign no strip is coming back.
+    if (!docked.value || (expanded && (byHand || pastCampaign()))) return
+    back = true
+    props.config.expanded = !expanded
+    wm.show(props.config.wmId)
+  })
+} else {
   // Its clicks come as a change of the settings, or open the page itself, which
-  // then still reads where you are in the campaign. A strip that was open when
-  // the campaign took it over just goes.
+  // then still reads where you are in the campaign. A window with nothing to see
+  // is shut there, and comes back with its strip.
   const START = 10_000
   const since = Date.now()
-  watch(() => props.config.wmWants === 'show', (shown, was) => { if (shown && was === false) onOpen() })
-  watch(docked, (on) => {
-    if (!on || props.config.wmWants !== 'show' || props.config.expanded) return
-    if (Date.now() - since < START) onOpen()
-    else wm.hide(props.config.wmId)
+  let putAway = false
+  const putAwayStrip = () => {
+    putAway = true
+    props.config.stripWaits = true
+    wm.hide(props.config.wmId)
+  }
+  byHand = props.config.wmWants === 'show' && docked.value && !props.config.stripWaits
+  watch(() => props.config.wmWants === 'show', (shown) => {
+    if (shown) {
+      byHand = docked.value && !props.config.stripWaits
+      onOpen()
+    } else if (!putAway) {
+      const waits = docked.value && !byHand && !pastCampaign()
+      props.config.stripWaits = waits
+      if (waits) props.config.expanded = false
+    }
+    putAway = false
+  })
+  watch(() => props.config.expanded, (expanded) => {
+    if (!expanded && docked.value && props.config.wmWants === 'show') putAwayStrip()
+  })
+  watch(docked, (on, was) => {
+    if (!on) {
+      if (was && props.config.stripWaits && props.config.wmWants === 'hide') wm.show(props.config.wmId)
+      if (was) props.config.stripWaits = false
+    } else if (props.config.wmWants === 'show' && !props.config.expanded) {
+      if (Date.now() - since < START) onOpen()
+      else putAwayStrip()
+    }
   }, { immediate: true })
 }
 
