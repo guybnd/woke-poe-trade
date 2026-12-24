@@ -1,33 +1,36 @@
-// Throwaway: runs the fix check and the fault 2 logging, and writes one summary.
-//   node electron/windows/laptop.mjs     (from testing/)
+// Throwaway: replays the starts that missed the game coming to the front, with
+// the C module's decisions logged from launch, and writes one summary.
+//   node electron/windows/laptop.mjs [rounds]     (from testing/)
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-const out = 'overlay-traces'
+import path from 'node:path'
+import { summarise } from './laptop-summary.mjs'
+const out = path.resolve('overlay-replay')
+const rounds = Number(process.argv[2]) || 80
+const testFile = process.env.WOKE_REPLAY_TEST ?? 'electron/windows/game-test.mjs'
+fs.rmSync(out, { recursive: true, force: true })
 fs.mkdirSync(out, { recursive: true })
 const summary = []
-const say = (l) => { console.log(l); summary.push(l) }
-const clean = (t) => t.replace(/[A-Z]:[\\/][^\s)"]*[\\/]/g, '')
-const RUNS = [['check-1', {}], ['check-2', {}], ['check-3', {}], ['stress-idle', { STRESS: '1', LOAD: '0' }], ['stress-busy', { STRESS: '1', LOAD: '12' }]]
+const say = (l) => { console.log(l); summary.push(l); fs.writeFileSync(path.join(out, 'summary.txt'), summary.join('\n') + '\n') }
+const total = { missed: 0, events: 0, dropped: 0, timer: 0, timerNo: 0, other: 0 }
 let shown = 0
-for (const [name, env] of RUNS) {
-  const r = spawnSync(process.execPath, ['electron/windows/game-test.mjs'], { env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 1 << 29, timeout: 900000 })
-  const text = clean(r.stdout + r.stderr)
-  fs.writeFileSync(`${out}/${name}.txt`, text)
-  const lines = text.split(/\r?\n/)
-  say(`== ${name}: exit ${r.status}`)
+const began = Date.now()
+for (let n = 1; n <= rounds; n++) {
+  // Both misses were PoE 2 starts: three of those for each PoE 1 one.
+  const game = n % 4 ? 'poe2' : 'poe1'
+  const cLog = path.join(out, `${n}-${game}-c.log`) // straight to a kept folder, line by line
+  const r = spawnSync(process.execPath, [testFile, game], { env: { WOKE_TEST_TITLE: 'Woke overlay test', ...process.env, REPLAY: '1', WOKE_C_LOG: cLog }, encoding: 'utf8', maxBuffer: 1 << 29, timeout: 120000 })
+  const text = (r.stdout + r.stderr).replace(/[A-Z]:[\\/][^\s)"]*[\\/]/g, '')
+  fs.writeFileSync(path.join(out, `${n}-${game}.txt`), text)
+  const c = fs.existsSync(cLog) ? fs.readFileSync(cLog, 'utf8') : ''
+  const s = summarise(text, c)
+  for (const k in total) total[k] += s[k]
   if (r.status === 2) { say(text.slice(0, 500)); break }
-  for (const l of lines) if (/WRONG|all right|wrong$|NOT CHECKED|^Path of Exile/.test(l) || (!env.STRESS && /ok .*(still|refuses|takes clicks again|brings it back)/.test(l))) say('  ' + l.slice(0, 260))
-  const count = (re) => lines.filter(l => re.test(l)).length
-  say(`  C module: ${count(/ C event [0-9a-f]+ /)} events, ${count(/ C event dropped/)} dropped, ${count(/ C timer sees/)} seen by the timer only (${count(/ C timer sees.*msaa=0/)} of them with msaa=0)`)
-  // Around the first few misses and dropped events: everything, in order of time.
-  const ev = lines.map(l => /^@(\d+) (.*)/.exec(l)).filter(Boolean).map(m => [Number(m[1]), m[2]]).sort((a, b) => a[0] - b[0])
-  const marks = ev.filter(([, l]) => /^WRONG HIDE|^C event dropped|^WRONG another program/.test(l)).sort((a, b) => /WRONG/.test(b[1]) - /WRONG/.test(a[1])).slice(0, 4)
-  for (const [t, l] of marks) {
-    if (shown++ >= 6) break
-    say(`  -- ${l.slice(0, 80)}`)
-    const before = /WRONG/.test(l) ? 2400 : 300
-    for (const [a, b] of ev) if (a > t - before && a < t + 300 && !/MOVERESIZE|done vis|isFocused/.test(b)) say(`  ${a - t} ${b.slice(0, 150)}`)
-  }
+  if (!s.events) { say(`STOPPED at round ${n}: the C module logged nothing (log ${c.length} bytes, exit ${r.status}). Nothing after this would count.\n${text.slice(-1500)}`); process.exitCode = 3; break }
+  if (s.wrong.length || r.status) say(`== round ${n} ${game}: exit ${r.status}\n${s.wrong.join('\n')}`)
+  for (const m of s.shots) if (m.missed || shown < 3) { if (!m.missed) shown++; say(`-- round ${n} ${game}, ${m.what}\n${m.lines.join('\n')}`) }
+  if (n % 10 === 0) console.log(`${n} of ${rounds}, ${Math.round((Date.now() - began) / 1000)} s, ${total.missed} missed`)
+  // Two misses caught with their log are enough.
+  if (total.missed >= 2) { say(`Enough: ${total.missed} missed by round ${n}`); break }
 }
-fs.writeFileSync(`${out}/summary.txt`, summary.join('\n'))
-console.log(`\nSaved ${out}/summary.txt`)
+say(`TOTAL ${JSON.stringify(total)} in ${Math.round((Date.now() - began) / 1000)} s`)

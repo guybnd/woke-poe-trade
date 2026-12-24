@@ -70,7 +70,9 @@ if (hidden && !process.env.WOKE_ON_HIDDEN_DESKTOP) {
 }
 
 async function run (game, deskExe) {
-  const { title, item, line, league } = GAMES[game]
+  const { item, line, league } = GAMES[game]
+  // Another copy of the app that waits for the real title can stay open.
+  const title = process.env.WOKE_TEST_TITLE ? `${process.env.WOKE_TEST_TITLE} ${game.slice(-1)}` : GAMES[game].title
   const itemFile = path.join(root, 'testing/fixtures', item)
   const dir = path.join(stage, game)
   const appDir = path.join(dir, 'app')
@@ -82,7 +84,7 @@ async function run (game, deskExe) {
   for (const f of ['main.js', 'vision.js', 'picture.js']) fs.copyFileSync(path.join(mainDir, 'dist', f), path.join(appDir, f))
   fs.cpSync(path.join(root, 'renderer/dist'), appDir, { recursive: true })
   fs.cpSync(path.join(mainDir, 'native'), path.join(appDir, 'native'), { recursive: true, filter: f => !/[\\/](source|linux-x64)$/.test(f) })
-  if (process.env.STRESS) fs.copyFileSync(path.join(here, 'logging.node'), path.join(appDir, 'native/overlay-window/prebuilds/win32-x64/electron-overlay-window.node'))
+  if (process.env.WOKE_C_LOG) fs.copyFileSync(path.join(here, 'logging.node'), path.join(appDir, 'native/overlay-window/prebuilds/win32-x64/electron-overlay-window.node'))
   fs.copyFileSync(path.join(here, 'probe.cjs'), path.join(appDir, 'probe.cjs'))
   const settings = path.join(data, 'appData/woke-poe-trade/apt-data')
   fs.mkdirSync(settings, { recursive: true })
@@ -107,7 +109,7 @@ async function run (game, deskExe) {
     return answer.ok
   }
   const start = () => spawn(path.join(mainDir, 'node_modules/electron/dist/electron.exe'), [appDir], {
-    env: { ...process.env, WOKE_GAME_TEST_DATA: data, WOKE_DIAG: path.join(dir, 'c.log'), ELECTRON_RUN_AS_NODE: undefined, VITE_DEV_SERVER_URL: '' }, stdio: ['ignore', 'pipe', 'pipe']
+    env: { ...process.env, WOKE_GAME_TEST_DATA: data, WOKE_DIAG: process.env.WOKE_C_LOG, ELECTRON_RUN_AS_NODE: undefined, VITE_DEV_SERVER_URL: '' }, stdio: ['ignore', 'pipe', 'pipe']
   })
   let app = start()
   let log = ''
@@ -161,6 +163,7 @@ async function run (game, deskExe) {
     if (!saved.ok || !quit.ok) return failed
     const config = JSON.parse(fs.readFileSync(configFile, 'utf8'))
     league(config, { list: ['Standard'], known: ['Standard'] })
+    if (process.env.WOKE_TEST_TITLE) config.windowTitle = title
     fs.writeFileSync(configFile, JSON.stringify(config))
     fs.rmSync(path.join(data, 'door'))
     app = start(); listen()
@@ -245,6 +248,22 @@ async function run (game, deskExe) {
     await expect('back in the game, the overlay is back on it', onGame)
     await expect('and so are the hotkeys', () => hotkeys(true))
 
+    if (process.env.REPLAY) {
+      // The same again in this start: price check, Escape, a moment in the game, another program.
+      for (const pause of [0, 60, 120, 220]) {
+        await ask('press', 'Ctrl+D')
+        await until(() => inFront('app'), 1500)
+        await wait(250)
+        if ((await ask('inFront')) !== 'game') { await ask('press', 'Escape'); await until(() => inFront('game')) }
+        await wait(pause)
+        await ask('front', 'other')
+        await expect(`another program hides the overlay again (${pause})`, gone, 1500)
+        await ask('front', 'game')
+        await expect('and the game brings it back again', onGame, 3000)
+      }
+      return failed
+    }
+
     await ask('min', 'game')
     await expect('minimising the game hides the overlay', gone)
     await expect('and lets go of the hotkeys', () => hotkeys(false))
@@ -296,6 +315,6 @@ async function run (game, deskExe) {
     if (desk.exitCode === null) desk.kill()
   }
   console.log(failed ? `${failed} wrong` : 'all right')
-  console.log(log); if (process.env.STRESS) console.log(fs.readFileSync(path.join(dir, 'c.log'), 'utf8'))
+  console.log(log)
   return failed
 }
