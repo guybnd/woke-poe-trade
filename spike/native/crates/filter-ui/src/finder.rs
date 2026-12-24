@@ -193,7 +193,7 @@ impl Render for Finder {
                 .on_click(cx.listener(move |this, _, _, cx| { this.rarity = i; cx.notify() }))
         })));
         let lines: Vec<_> = hits.enumerate().map(|(i, h)| {
-            div().placed(i).flex().flex_none().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).cursor_pointer().bg(if i == self.at { ACCENT_SOFT } else { NONE })
+            div().placed(i).children(woke_ui::places::word(|| format!("found {}: {}", h.name, h.line))).flex().flex_none().items_center().gap(px(6.)).px(px(6.)).py(px(3.)).cursor_pointer().bg(if i == self.at { ACCENT_SOFT } else { NONE })
                 .child(picture(filter.read(cx), &h.art, 18.))
                 .child(div().flex().flex_col().flex_1().min_w_0().gap(px(1.)).items_start().child(div().max_w_full().overflow_hidden().child(label(h.words.clone(), &h.look, 1., h.hidden))).child(div().w_full().truncate().num(XS).text_color(DIM).child(h.line.clone())))
                 .tooltip(name_tip(filter, h.name.to_string(), h.frame, Some(h.title.clone())))
