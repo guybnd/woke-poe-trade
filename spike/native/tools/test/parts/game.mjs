@@ -45,6 +45,8 @@ export default [{
     part('game-typing', 90, "F5 and a page's stash search type once, with the clipboard put back, and never into another program.", 'What the real game does with the keys.'),
     part('game-lines', 60, 'Different lines close together all go out in order, a double click is one, and what comes too late is told and never typed.', 'What the real game does with the keys.'),
     part('item-keys', 40, 'A key for the hovered item copies it once; with no item the clipboard stays.', 'That the tool then opens with the item.'),
+    part('refused-front', 60, 'With the overlay refused the front: the hotkeys and typed lines still reach the game, its key shuts it, and in another program it is gone and the hotkeys are off.', "Windows' own refusal: the app is told to act as if."),
+    part('other-program', 60, 'Nothing opens or stays over another program, also when the player leaves during a copy; "Log keys" hears its keys only while on; a second window of the game takes over.'),
     part('hide-and-back', 60, "Hide all, its note, and the mouse's Back beside everything.", 'Back beside the small poe.ninja card.')
   ]
 }, {

@@ -28,6 +28,21 @@ pub fn missed(front: Front, seen: Seen) -> bool {
     }
 }
 
+/// A window with a title the app looks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Named { pub title: String, /** One of the game's own programs has it. */ pub real: bool }
+
+/// The player went to `new`: whether that's the game from now on. A program of the
+/// game's comes before any other window of its name (a folder called "Path of Exile").
+/// Else the newest one with the same title. With both games open the app stays with
+/// the one it has, as today's does.
+pub fn follows(old: Option<&Named>, new: &Named) -> bool {
+    old.is_none_or(|old| if new.real == old.real { new.title == old.title } else { new.real })
+}
+/// Found by its title alone. One not in front has to be the game itself, unless the
+/// title is the player's own (a game streamed from elsewhere).
+pub fn is_one(w: &Named, in_front: bool) -> bool { w.real || in_front || !["Path of Exile", "Path of Exile 2"].contains(&w.title.as_str()) }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -50,6 +65,20 @@ mod tests {
         assert!(seen.game && !missed(Front::Game, seen));
         // Its event came while the last program was still in front.
         assert!(missed(Front::Game, told(Front::Other, SHUT)));
+    }
+
+    #[test]
+    fn the_games_own_window_is_the_one_in_both_games() {
+        for title in ["Path of Exile", "Path of Exile 2"] {
+            let (game, folder) = (Named { title: title.into(), real: true }, Named { title: title.into(), real: false });
+            assert!(is_one(&game, false) && !is_one(&folder, false) && is_one(&folder, true));
+            assert!(follows(None, &folder) && follows(Some(&folder), &game) && !follows(Some(&game), &folder));
+            // Started twice.
+            assert!(follows(Some(&game), &game.clone()));
+        }
+        let of = |title: &str, real| Named { title: title.into(), real };
+        assert!(!follows(Some(&of("Path of Exile", true)), &of("Path of Exile 2", true)) && !follows(Some(&of("Path of Exile 2", true)), &of("Path of Exile", true)));
+        assert!(is_one(&of("Path of Exile on GeForce NOW", false), false));
     }
 
     #[test]

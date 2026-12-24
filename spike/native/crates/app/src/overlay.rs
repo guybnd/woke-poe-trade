@@ -378,6 +378,9 @@ impl Overlay {
                 // PoB may have saved it since.
                 if overlay { crate::updates::used(); self.loot_build(true, cx) }
                 if overlay { self.used = true } else if game && std::mem::take(&mut self.used) && !self.pinned { self.close(cx) }
+                // Off to another program, a check goes too, unless it's pinned or has the trade site
+                // beside it. The one that only readies the pictures isn't on screen.
+                else if !game && !overlay && !self.pinned && !self.web.read(cx).has_trade() && matches!(&self.open, Some(Open { shown: Shown::Window(_) | Shown::Card { .. } | Shown::Rule { .. }, fade: Some(_), .. })) { self.close(cx) }
                 // Only the dock was up: with the game in front there's nothing to show.
                 self.playing(cx);
                 if game { self.on_screen() }
@@ -428,6 +431,7 @@ impl Overlay {
             Event::Line { .. } => {}
             Event::Lost(l) => self.line_lost(l, cx),
             Event::Log(line) => { self.say(line); if self.notices.keys { cx.notify() } }
+            Event::KeyElsewhere(line) => { crate::faults::log().show(&line); if self.notices.keys { cx.notify() } }
             Event::HotkeysFailed(keys) => {
                 if !keys.is_empty() { self.say(format!("hotkeys taken: {}", keys.join(", "))) }
                 self.host.setup.hotkeys_failed(keys);
@@ -670,7 +674,7 @@ impl Overlay {
             }
             Word::Restart => self.end(true, cx),
             Word::Quit => self.end(false, cx),
-            Word::OpenSettings => { platform::send(Cmd::OpenOverlay); self.open_settings("settings", cx) }
+            Word::OpenSettings => { platform::send(Cmd::OpenFromMenu); self.open_settings("settings", cx) }
             // It reads files and starts a browser.
             Word::OpenSetup => { let host = self.host.clone(); cx.background_spawn(async move { host.setup.open_setup() }).detach() }
             Word::Page(said) => match said {

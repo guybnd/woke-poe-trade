@@ -103,6 +103,8 @@ export async function play ({ areas, games, wanted, fresh, first: gate, dir, ctx
     await finds.shots
     r.checks = finds.checks
     r.pictures = finds.pictures
+    // Whoever was to take one says why there's none.
+    r.noPicture = (session?.log.slice(first) ?? []).flatMap(l => /no picture (.+)/.exec(l)?.[1] ?? [])
     r.log = held ? `logs/${held}.txt` : null
     const wrong = finds.checks.filter(c => !c.ok)
     if (wrong.length) {
@@ -162,6 +164,8 @@ export function summary (run, all) {
     for (const p of r.pictures ?? []) out.push(`![](${p.replaceAll('\\', '/')})`, '')
     if (r.lines?.length) out.push('```', ...r.lines, '```', '')
   }
+  const missing = done.filter(r => !r.from && r.noPicture?.length)
+  if (missing.length) out.push('## Pictures not taken', '', 'A picture holds only the stand-in game, so there is none while something else is in front or over it.', '', ...missing.flatMap(r => r.noPicture.map(p => `- ${r.id}, PoE ${r.game}: ${p}`)), '')
   const limits = done.filter((r, i) => r.proves?.not && done.findIndex(o => o.id === r.id) === i)
   if (limits.length) out.push("## What a PASS doesn't show", '', ...limits.map(r => `- ${r.id}: ${r.proves.not}`), '')
   const none = of('NOT WRITTEN').filter((r, i, l) => l.findIndex(o => o.id === r.id) === i)
