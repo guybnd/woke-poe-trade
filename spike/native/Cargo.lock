@@ -6679,6 +6679,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "woke-background"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "memchr",
+ "regex",
+ "serde_json",
+ "windows-sys 0.61.2",
+ "woke-core",
+]
+
+[[package]]
 name = "woke-core"
 version = "0.0.0"
 dependencies = [
