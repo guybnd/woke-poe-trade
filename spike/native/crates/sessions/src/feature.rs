@@ -15,7 +15,7 @@ use std::time::Duration;
 use woke_core::GameData;
 use woke_feature::{Asked, Cx, Doc, Feature, Kept, Lane, Line, Log, Played, topics};
 use woke_play::areas::{Rules, Table};
-use woke_play::clock::day_key;
+use woke_clock::day_key;
 use woke_settings::Game;
 
 pub const KIND: &str = "woke-session-analytics";

@@ -7,7 +7,7 @@ use crate::maps::{MapLog, MapRun};
 use crate::night::{self, Draft};
 use woke_feature::Line;
 use woke_play::areas::Rules;
-use woke_play::clock::line_time;
+use woke_clock::line_time;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Out { /** A play session is over. */ Night(Draft), /** A map is over. */ Map(MapRun), Death(Death), Entered(Entry) }

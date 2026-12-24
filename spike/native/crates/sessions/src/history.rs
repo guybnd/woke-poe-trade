@@ -7,7 +7,7 @@ use crate::rates;
 use crate::spend::{Gain, shares};
 use std::collections::{HashMap, HashSet};
 use woke_play::areas::Rules;
-use woke_play::clock::day_start;
+use woke_clock::day_start;
 
 /// What came in since the read before, and which maps that covers: reads are
 /// too far apart to pin one on a map.

@@ -9,7 +9,7 @@ use woke_core::GameData;
 use woke_feature::log::Opened;
 use woke_feature::{App, Asked, Features, Handle, Played, Sound, topics};
 use woke_play::areas::Table;
-use woke_play::clock::{day_key, line_time, local_date, time_of_day};
+use woke_clock::{day_key, line_time, local_date, time_of_day};
 use woke_sessions::feature::{Do, Outside, Sessions, State};
 use woke_net::prices::book::PriceBook;
 use woke_settings::Game;

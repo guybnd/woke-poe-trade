@@ -2,6 +2,7 @@
 pub mod art;
 pub mod kept;
 pub mod look;
+pub mod parts;
 pub mod places;
 pub mod text_input;
 pub mod ready;

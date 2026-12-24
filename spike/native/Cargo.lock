@@ -7364,7 +7364,6 @@ name = "woke-background"
 version = "0.0.0"
 dependencies = [
  "foldhash",
- "libc",
  "memchr",
  "memmap2",
  "regex",
@@ -7372,11 +7371,11 @@ dependencies = [
  "serde_json",
  "windows-sys 0.61.2",
  "woke-base",
+ "woke-clock",
  "woke-core",
  "woke-home",
  "woke-made-up",
  "woke-net",
- "woke-play",
  "woke-prefs-lock",
 ]
 
@@ -7414,6 +7413,15 @@ dependencies = [
  "woke-core",
  "woke-net",
  "woke-price",
+]
+
+[[package]]
+name = "woke-clock"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+ "woke-base",
 ]
 
 [[package]]
@@ -7655,11 +7663,9 @@ dependencies = [
 name = "woke-play"
 version = "0.0.0"
 dependencies = [
- "libc",
  "regex",
  "serde",
  "serde_json",
- "windows-sys 0.61.2",
  "woke-base",
  "woke-feature",
 ]
@@ -7718,6 +7724,7 @@ dependencies = [
  "serde",
  "serde_json",
  "woke-base",
+ "woke-clock",
  "woke-core",
  "woke-feature",
  "woke-net",

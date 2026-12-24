@@ -1,7 +1,7 @@
 //! Lines written between two times, for rebuilding a past run. Ported from
 //! main/src/woke/game-log-range.ts: the start is found by halving the file,
 //! which grows past 250 MB, and only the lines a run needs come back.
-use crate::time::local_ms;
+pub use woke_clock::line_time;
 use memchr::{memchr, memchr2, memmem};
 use regex::Regex;
 use std::fs::File;
@@ -24,16 +24,6 @@ static WANTED: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 static AFK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\] : AFK mode is now O(?:N|FF)").unwrap());
-
-/// "2026/11/04 18:00:01 ..." on the PC's clock, as the game writes it.
-pub fn line_time(line: &[u8]) -> Option<i64> {
-    let b = line.get(..20)?;
-    let n = |at: usize, len: usize| b[at..at + len].iter().try_fold(0i64, |n, c| c.is_ascii_digit().then(|| n * 10 + i64::from(c - b'0')));
-    if (b[4], b[7], b[10], b[13], b[16], b[19]) != (b'/', b'/', b' ', b':', b':', b' ') {
-        return None;
-    }
-    Some(local_ms(n(0, 4)?, n(5, 2)?, n(8, 2)?, n(11, 2)?, n(14, 2)?, n(17, 2)?))
-}
 
 /// The time of the first whole line starting after `pos`.
 fn time_after(file: &mut File, pos: u64, size: u64, buf: &mut Vec<u8>) -> std::io::Result<Option<i64>> {
