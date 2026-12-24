@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [target.'cfg(windows)'.dependencies]
+woke-base = { path = "../base" }
 woke-made-up = { path = "../made-up" }
 webview2-com = "0.39"
 windows = { version = "0.62", features = [

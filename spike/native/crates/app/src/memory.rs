@@ -175,6 +175,27 @@ pub fn line() -> String {
     line
 }
 
+/// What each of our processes is, its processor ms so far, and the cycles: Windows counts the ms
+/// in steps of 15.6, which says little of work that takes a few millionths of a second.
+pub fn busy() -> std::collections::BTreeMap<u32, (&'static str, f64, u64)> {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::GetProcessTimes;
+    use windows::Win32::System::WindowsProgramming::QueryProcessCycleTime;
+    let me = unsafe { GetCurrentProcessId() };
+    // SAFETY: four plain structs to fill in, and every handle closed.
+    woke_pages::desk::family(|_| true).into_iter().filter_map(|id| unsafe {
+        let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id).ok()?;
+        let [mut made, mut ended, mut kernel, mut user] = [FILETIME::default(); 4];
+        let got = GetProcessTimes(p, &mut made, &mut ended, &mut kernel, &mut user).is_ok();
+        let mut cycles = 0;
+        let _ = QueryProcessCycleTime(p, &mut cycles);
+        let kind = name(id == me, &started_with(p));
+        let _ = CloseHandle(p);
+        let ms = |t: FILETIME| ((t.dwHighDateTime as u64) << 32 | t.dwLowDateTime as u64) as f64 / 1e4;
+        got.then_some((id, (kind, ms(kernel) + ms(user), cycles)))
+    }).collect()
+}
+
 /// What the largest page holds, in MB: the tools' own, unless a site in a tool holds more.
 pub fn page() -> f64 { processes().into_iter().filter(|p| p.0 == "page").map(|p| p.1).fold(0., f64::max) }
 

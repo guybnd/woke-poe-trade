@@ -1,5 +1,7 @@
 //! What only Windows can do for these pages.
 use std::path::Path;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 pub trait Desk: Send + Sync {
     /// Opens a web address in the player's browser.
@@ -16,6 +18,16 @@ pub trait Desk: Send + Sync {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Process { pub kind: &'static str, pub id: u32, pub busy_ms: f64, pub memory: u64 }
 
+static CHANGED: Mutex<Option<Instant>> = Mutex::new(None);
+/// A browser or a site starts, or somebody looks at the numbers: the next readings go through all processes again.
+pub fn changed() { *CHANGED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Instant::now()) }
+/// Whether our processes, found at `looked`, are to be looked for again. Going through every process on
+/// the PC is most of what a reading costs, and ours hardly change. A browser starts its own within seconds.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn is_old(looked: Instant, changed: Option<Instant>, now: Instant) -> bool {
+    changed.is_some_and(|c| looked < c + Duration::from_secs(10)) || now.saturating_duration_since(looked) > Duration::from_secs(300)
+}
+
 /// Only web addresses are ever opened: anything else could start a program.
 pub fn is_web(url: &str) -> bool {
     let low = url.get(..8).unwrap_or(url).to_ascii_lowercase();
@@ -27,17 +39,25 @@ pub use win::{Windows, family};
 #[cfg(windows)]
 mod win {
     use super::*;
-    use windows::Win32::Foundation::{CloseHandle, FILETIME, GlobalFree, HANDLE};
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use windows::Win32::Foundation::{CloseHandle, FILETIME, GlobalFree, HANDLE, STILL_ACTIVE};
     use windows::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData};
     use windows::Win32::System::Diagnostics::ToolHelp::*;
     use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
     use windows::Win32::System::ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX};
-    use windows::Win32::System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    use windows::Win32::System::Threading::{GetExitCodeProcess, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     use windows::core::{PCWSTR, w};
 
     pub struct Windows;
+    /// Our processes, held open, and when they were looked for.
+    struct Family { looked: Instant, all: Vec<(u32, OwnedHandle)> }
+    static FAMILY: Mutex<Option<Family>> = Mutex::new(None);
+    fn runs(p: &OwnedHandle) -> bool {
+        let mut code = 0;
+        unsafe { GetExitCodeProcess(HANDLE(p.as_raw_handle()), &mut code) }.is_ok() && code == STILL_ACTIVE.0 as u32
+    }
     fn start(what: &std::ffi::OsStr) -> Result<(), String> {
         let wide = woke_base::text::wide(what);
         let r = unsafe { ShellExecuteW(None, w!("open"), PCWSTR(wide.as_ptr()), None, None, SW_SHOWNORMAL) };
@@ -120,16 +140,21 @@ mod win {
         fn player(&self) -> (Option<String>, Option<String>) { (std::env::var("USERPROFILE").ok(), std::env::var("USERNAME").ok()) }
         fn processes(&self) -> Vec<Process> {
             let own = std::process::id();
-            // The browser's processes come under its first, which is ours.
-            let mine = family(|name| name.eq_ignore_ascii_case("msedgewebview2.exe"));
-            mine.into_iter().filter_map(|id| unsafe {
-                let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id).ok()?;
+            let changed = *CHANGED.lock().unwrap_or_else(|e| e.into_inner());
+            let mut kept = FAMILY.lock().unwrap_or_else(|e| e.into_inner());
+            if !kept.as_ref().is_some_and(|f| !is_old(f.looked, changed, Instant::now()) && f.all.iter().all(|p| runs(&p.1))) {
+                // The browser's processes come under its first, which is ours.
+                let mine = family(|name| name.eq_ignore_ascii_case("msedgewebview2.exe"));
+                let all = mine.into_iter().filter_map(|id| unsafe { Some((id, OwnedHandle::from_raw_handle(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id).ok()?.0))) }).collect();
+                *kept = Some(Family { looked: Instant::now(), all });
+            }
+            kept.iter().flat_map(|f| &f.all).filter_map(|(id, p)| unsafe {
+                let (id, p) = (*id, HANDLE(p.as_raw_handle()));
                 let mut t = [FILETIME::default(); 4];
                 let [made, ended, kernel, user] = &mut t;
                 let times = GetProcessTimes(p, made, ended, kernel, user);
                 let mut m = PROCESS_MEMORY_COUNTERS_EX::default();
                 let memory = GetProcessMemoryInfo(p, (&raw mut m).cast::<PROCESS_MEMORY_COUNTERS>(), size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32);
-                let _ = CloseHandle(p);
                 times.ok()?;
                 memory.ok()?;
                 let ms = |f: &FILETIME| ((u64::from(f.dwHighDateTime) << 32) | u64::from(f.dwLowDateTime)) as f64 / 10_000.;
@@ -141,6 +166,16 @@ mod win {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn processes_are_looked_for_again_when_they_may_have_changed() {
+        let (from, s) = (std::time::Instant::now(), std::time::Duration::from_secs);
+        assert!(!super::is_old(from, None, from + s(290)));
+        assert!(super::is_old(from, None, from + s(301)));
+        // The browser is still starting its own at the first look after it.
+        assert!(super::is_old(from, Some(from + s(5)), from + s(15)));
+        assert!(super::is_old(from + s(15), Some(from + s(6)), from + s(30)));
+        assert!(!super::is_old(from + s(30), Some(from + s(6)), from + s(45)));
+    }
     #[test]
     fn only_web_addresses() {
         for ok in ["https://poe.ninja/x?y=%20", "HTTP://a.b"] { assert!(super::is_web(ok), "{ok}") }

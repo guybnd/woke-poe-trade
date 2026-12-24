@@ -1,0 +1,898 @@
+diff --git a/vendor/gpui/src/app/test_context.rs b/vendor/gpui/src/app/test_context.rs
+index 2a48c8288..92e6bee96 100644
+--- a/vendor/gpui/src/app/test_context.rs
++++ b/vendor/gpui/src/app/test_context.rs
+@@ -687,7 +687,7 @@ impl TestAppContext {
+     }
+ 
+     /// Returns the `TestWindow` backing the given handle.
+-    pub(crate) fn test_window(&self, window: AnyWindowHandle) -> TestWindow {
++    pub fn test_window(&self, window: AnyWindowHandle) -> TestWindow {
+         test_window(&self.app, window)
+     }
+ 
+diff --git a/vendor/gpui/src/executor.rs b/vendor/gpui/src/executor.rs
+index 7b45d275a..01b959506 100644
+--- a/vendor/gpui/src/executor.rs
++++ b/vendor/gpui/src/executor.rs
+@@ -201,6 +201,11 @@ impl BackgroundExecutor {
+         if duration.is_zero() {
+             return Task::ready(());
+         }
++        if crate::wakes::on() {
++            let from = std::panic::Location::caller();
++            let file = from.file().rsplit(['/', '\\']).take(2).collect::<Vec<_>>();
++            crate::wakes::count(&format!("timer {}:{}", file.into_iter().rev().collect::<Vec<_>>().join("/"), from.line()));
++        }
+         self.spawn(self.inner.scheduler().timer(duration))
+     }
+ 
+diff --git a/vendor/gpui/src/gpui.rs b/vendor/gpui/src/gpui.rs
+index c72e6c441..e117be3eb 100644
+--- a/vendor/gpui/src/gpui.rs
++++ b/vendor/gpui/src/gpui.rs
+@@ -22,6 +22,7 @@ extern crate self as gpui;
+ pub mod colors;
+ pub mod prelude;
+ pub mod profiler;
++pub mod wakes;
+ 
+ #[macro_use]
+ mod action;
+diff --git a/vendor/gpui/src/platform.rs b/vendor/gpui/src/platform.rs
+index f41bae982..a1011a2f4 100644
+--- a/vendor/gpui/src/platform.rs
++++ b/vendor/gpui/src/platform.rs
+@@ -1355,6 +1355,8 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+     fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
+         None
+     }
++    /// Whether the window needs a frame, for a frame source that rests to ask now and then.
++    fn on_frame_check(&self, _needs_frame: Box<dyn Fn() -> bool>) {}
+     fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>);
+     fn on_input(&self, callback: Box<dyn FnMut(PlatformInput) -> DispatchEventResult>);
+     fn on_active_status_change(&self, callback: Box<dyn FnMut(bool)>);
+diff --git a/vendor/gpui/src/wakes.rs b/vendor/gpui/src/wakes.rs
+new file mode 100644
+index 000000000..1bbe3f6ec
+--- /dev/null
++++ b/vendor/gpui/src/wakes.rs
+@@ -0,0 +1,64 @@
++//! Counts what wakes the app, to find what it does while nothing happens. (Ours: see
++//! `vendor/idle.patch`.) Off, a count is one look at a flag. `crates/base` has the same file for
++//! what knows nothing of GPUI.
++use std::collections::BTreeMap;
++use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
++use std::sync::{Mutex, OnceLock, PoisonError};
++
++static ON: AtomicBool = AtomicBool::new(false);
++static COUNTS: Mutex<BTreeMap<String, u64>> = Mutex::new(BTreeMap::new());
++static MISSED: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
++
++/// Starts counting.
++pub fn start() {
++    ON.store(true, Relaxed);
++}
++
++/// Whether it counts.
++#[inline]
++pub fn on() -> bool {
++    ON.load(Relaxed)
++}
++
++/// One more of `what`.
++#[inline]
++pub fn count(what: &str) {
++    if on() {
++        add(what);
++    }
++}
++
++#[cold]
++fn add(what: &str) {
++    let mut counts = COUNTS.lock().unwrap_or_else(PoisonError::into_inner);
++    match counts.get_mut(what) {
++        Some(n) => *n += 1,
++        None => _ = counts.insert(what.to_string(), 1),
++    }
++}
++
++/// A window's picture went to the screen.
++#[inline]
++pub fn frame_drawn(window: impl FnOnce() -> String) {
++    if on() {
++        add(&format!("frame drawn: {}", window()));
++    }
++}
++
++/// What was counted since the last time, in the order of the names.
++pub fn take() -> Vec<(String, u64)> {
++    std::mem::take(&mut *COUNTS.lock().unwrap_or_else(PoisonError::into_inner)).into_iter().collect()
++}
++
++/// Told when a window needed a frame that nobody had asked for: it stood still for up to a second.
++pub fn on_missed_frame(tell: impl Fn() + Send + Sync + 'static) {
++    _ = MISSED.set(Box::new(tell));
++}
++
++/// A window needed a frame that nobody had asked for.
++pub fn missed_frame() {
++    count("frame nobody asked for");
++    if let Some(tell) = MISSED.get() {
++        tell();
++    }
++}
+diff --git a/vendor/gpui/src/window.rs b/vendor/gpui/src/window.rs
+index cff5f378c..0a3ae4adf 100644
+--- a/vendor/gpui/src/window.rs
++++ b/vendor/gpui/src/window.rs
+@@ -2250,6 +2250,8 @@ impl Window {
+                 if draw_in_progress() {
+                     log::debug!("deferring re-entrant window draw request");
+                     deferred_force_render |= request_frame_options.force_render;
++                    // A frame source that rests has been served, as far as it knows.
++                    invalidator.wake_platform();
+                     #[cfg(feature = "profiler")]
+                     profiler::journal::record_reentrant_frame_skipped(window_id, Instant::now());
+                     return;
+@@ -2439,6 +2441,7 @@ impl Window {
+                 if invalidator.is_dirty()
+                     || !next_frame_callbacks.borrow().is_empty()
+                     || scene_animation_interval.get().is_some()
++                    || high_rate_input
+                 {
+                     invalidator.wake_platform();
+                 }
+@@ -2453,6 +2456,18 @@ impl Window {
+             }
+         }));
+         invalidator.set_platform_waker(platform_window.frame_waker());
++        platform_window.on_frame_check(Box::new({
++            let (invalidator, needs_present) = (invalidator.clone(), needs_present.clone());
++            let next_frame_callbacks = next_frame_callbacks.clone();
++            let scene_animation_interval = scene_animation_interval.clone();
++            move || {
++                !draw_in_progress()
++                    && (invalidator.is_dirty()
++                        || needs_present.get()
++                        || !next_frame_callbacks.borrow().is_empty()
++                        || scene_animation_interval.get().is_some())
++            }
++        }));
+         platform_window.on_visual_viewport_changed(Box::new({
+             let mut cx = cx.to_async();
+             move || {
+@@ -4424,6 +4439,7 @@ impl Window {
+         #[cfg(feature = "profiler")]
+         let present_start = Instant::now();
+         self.platform_window.draw(&self.rendered_frame.scene);
++        crate::wakes::frame_drawn(|| self.platform_window.get_title());
+         #[cfg(feature = "profiler")]
+         self.window_profiler.record_present(
+             present_start,
+diff --git a/vendor/gpui_platform_windows/src/direct_manipulation.rs b/vendor/gpui_platform_windows/src/direct_manipulation.rs
+index 4ad4cc77b..29f244764 100644
+--- a/vendor/gpui_platform_windows/src/direct_manipulation.rs
++++ b/vendor/gpui_platform_windows/src/direct_manipulation.rs
+@@ -18,6 +18,9 @@ use crate::*;
+ /// visual output.
+ const DEFAULT_VIEWPORT_SIZE: i32 = 1000;
+ 
++/// How long a gesture is still looked for after the last sign of one: a finger that lies still.
++const GESTURE_LINGERS: std::time::Duration = std::time::Duration::from_secs(5);
++
+ pub(crate) struct DirectManipulationHandler {
+     manager: IDirectManipulationManager,
+     update_manager: IDirectManipulationUpdateManager,
+@@ -26,6 +29,8 @@ pub(crate) struct DirectManipulationHandler {
+     window: HWND,
+     scale_factor: Rc<Cell<f32>>,
+     pending_events: Rc<RefCell<Vec<PlatformInput>>>,
++    /// The touchpad's contact, and the last sign of a gesture. None: no gesture runs.
++    contact: Cell<Option<(u32, std::time::Instant)>>,
+ }
+ 
+ impl DirectManipulationHandler {
+@@ -86,6 +91,7 @@ impl DirectManipulationHandler {
+                 window,
+                 scale_factor,
+                 pending_events,
++                contact: Cell::new(None),
+             })
+         }
+     }
+@@ -94,21 +100,42 @@ impl DirectManipulationHandler {
+         self.scale_factor.set(scale_factor);
+     }
+ 
+-    pub fn on_pointer_hit_test(&self, wparam: WPARAM) {
++    /// Answers whether a touchpad's gesture may begin.
++    pub fn on_pointer_hit_test(&self, wparam: WPARAM) -> bool {
+         unsafe {
+             let pointer_id = wparam.loword() as u32;
+             let mut pointer_type = POINTER_INPUT_TYPE::default();
+             if GetPointerType(pointer_id, &mut pointer_type).is_ok() && pointer_type == PT_TOUCHPAD
+             {
+                 self.viewport.SetContact(pointer_id).log_err();
++                self.contact.set(Some((pointer_id, std::time::Instant::now())));
++                return true;
+             }
+         }
++        false
+     }
+ 
+-    pub fn update(&self) {
++    /// Answers whether a gesture runs, which needs this called at every refresh.
++    pub fn update(&self) -> bool {
+         unsafe {
+             self.update_manager.Update(None).log_err();
+         }
++        let Some((pointer_id, seen)) = self.contact.get() else {
++            return false;
++        };
++        let moves = unsafe { self.viewport.GetStatus() }.is_ok_and(|status| {
++            status == DIRECTMANIPULATION_RUNNING || status == DIRECTMANIPULATION_INERTIA
++        });
++        let mut pointer = POINTER_INFO::default();
++        let touches = unsafe { GetPointerInfo(pointer_id, &mut pointer) }.is_ok()
++            && pointer.pointerFlags.contains(POINTER_FLAG_INCONTACT);
++        if moves || touches {
++            self.contact.set(Some((pointer_id, std::time::Instant::now())));
++        } else if seen.elapsed() > GESTURE_LINGERS {
++            self.contact.set(None);
++            return false;
++        }
++        true
+     }
+ 
+     pub fn drain_events(&self) -> Vec<PlatformInput> {
+diff --git a/vendor/gpui_platform_windows/src/events.rs b/vendor/gpui_platform_windows/src/events.rs
+index b28715e32..8cd0a8b8c 100644
+--- a/vendor/gpui_platform_windows/src/events.rs
++++ b/vendor/gpui_platform_windows/src/events.rs
+@@ -31,6 +31,8 @@ pub(crate) const WM_GPUI_GPU_DEVICE_LOST: u32 = WM_GPUI_KEYBOARD_LAYOUT_CHANGED
+ pub(crate) const WM_GPUI_DISPLAYS_CHANGED: u32 = WM_GPUI_GPU_DEVICE_LOST + 1;
+ pub(crate) const WM_GPUI_PRESENTABILITY_CHANGED: u32 = WM_GPUI_DISPLAYS_CHANGED + 1;
+ 
++pub(crate) const WM_GPUI_FRAME_CHECK: u32 = WM_GPUI_PRESENTABILITY_CHANGED + 1;
++
+ const SIZE_MOVE_LOOP_TIMER_ID: usize = 1;
+ 
+ /// Coordinates window draws on the UI thread. Owned by the platform and
+@@ -156,10 +158,12 @@ impl WindowsWindowInner {
+             WM_SETCURSOR => self.handle_set_cursor(handle, lparam),
+             WM_SETTINGCHANGE => self.handle_system_settings_changed(handle, wparam, lparam),
+             WM_INPUTLANGCHANGE => self.handle_input_language_changed(),
++            WM_WINDOWPOSCHANGED => self.handle_window_pos_changed(handle, lparam),
+             WM_SHOWWINDOW => self.handle_window_visibility_changed(handle, wparam),
+             DM_POINTERHITTEST => self.handle_dm_pointer_hit_test(wparam),
+             WM_GETOBJECT => self.handle_wm_getobject(wparam, lparam),
+             WM_GPUI_PRESENTABILITY_CHANGED => self.handle_presentability_changed(wparam),
++            WM_GPUI_FRAME_CHECK => self.handle_frame_check(wparam),
+             WM_GPUI_CURSOR_STYLE_CHANGED | WM_GPUI_FORCE_UPDATE_WINDOW => {
+                 self.handle_gpui_events(handle, msg, wparam, lparam)
+             }
+@@ -1287,11 +1291,28 @@ impl WindowsWindowInner {
+     ) -> Option<isize> {
+         self.report_visibility();
+         if wparam.0 == 1 {
++            // Whatever comes of the draw here: the refresh thread looks at it again now it shows.
++            self.state.wish.shown();
++            want_frame(&self.state.wish, handle);
+             self.draw_window(handle, false);
+         }
+         None
+     }
+ 
++    /// `SetWindowPos` shows a window without a `WM_SHOWWINDOW`.
++    fn handle_window_pos_changed(self: &Rc<Self>, handle: HWND, lparam: LPARAM) -> Option<isize> {
++        let flags = unsafe { (lparam.0 as *const WINDOWPOS).as_ref() }?.flags;
++        if flags.contains(SWP_SHOWWINDOW) {
++            self.state.wish.shown();
++            self.report_visibility();
++            want_frame(&self.state.wish, handle);
++        } else if flags.contains(SWP_HIDEWINDOW) {
++            self.report_visibility();
++        }
++        // The default makes `WM_MOVE` and `WM_SIZE` of it.
++        None
++    }
++
+     /// The vsync thread saw the window become presentable or stop being so.
+     /// Cloaking, e.g. switching virtual desktops, sends the window no message
+     /// of its own.
+@@ -1303,6 +1324,25 @@ impl WindowsWindowInner {
+         Some(0)
+     }
+ 
++    /// The refresh thread rests, and asks now and then whether that is right.
++    fn handle_frame_check(&self, wparam: WPARAM) -> Option<isize> {
++        if wparam.0 != self.validation_number {
++            return None;
++        }
++        // A frame may have been asked for since the question was sent.
++        if self.state.wish.wanted() {
++            return Some(0);
++        }
++        let check = self.state.callbacks.frame_check.take()?;
++        let missed = check();
++        self.state.callbacks.frame_check.set(Some(check));
++        if missed {
++            gpui::wakes::missed_frame();
++            want_frame(&self.state.wish, self.hwnd);
++        }
++        Some(0)
++    }
++
+     // The window procedure can run while GPUI is updating this window (e.g.
+     // `ShowWindow` from an action handler), so deliver observers after that
+     // update completes, as activation does. The state is read at delivery so
+@@ -1362,11 +1402,14 @@ impl WindowsWindowInner {
+         // between) is treated as a forced render so it both clears
+         // `skip_draws` and bypasses the view cache.
+         self.state.force_render_pending.set(true);
++        want_frame(&self.state.wish, self.hwnd);
+         Some(0)
+     }
+ 
+     fn handle_dm_pointer_hit_test(&self, wparam: WPARAM) -> Option<isize> {
+-        self.state.direct_manipulation.on_pointer_hit_test(wparam);
++        if self.state.direct_manipulation.on_pointer_hit_test(wparam) {
++            want_frame(&self.state.wish, self.hwnd);
++        }
+         None
+     }
+ 
+@@ -1379,16 +1422,22 @@ impl WindowsWindowInner {
+             }
+             // Validate the region so a nested message pump doesn't keep
+             // re-dispatching WM_PAINT for the still-invalid region in a busy
+-            // loop until the in-progress draw unwinds. The vsync thread
+-            // re-invalidates every window on each vsync (see
+-            // `begin_vsync_thread`), so the deferred frame still gets drawn,
+-            // at most one vsync late.
++            // loop until the in-progress draw unwinds. It still wants its
++            // frame, so the vsync thread asks for the paint again at the next
++            // vsync (see `begin_vsync_thread`).
+             unsafe { ValidateRect(Some(handle), None).ok().log_err() };
++            self.state.wish.want();
+             return Some(0);
+         };
+         let mut request_frame = self.state.callbacks.request_frame.take()?;
++        gpui::wakes::count("paint");
++        // What is wanted from here on is for the next frame.
++        self.state.wish.serve();
+ 
+-        self.state.direct_manipulation.update();
++        if self.state.direct_manipulation.update() {
++            // A touchpad's gesture is only read here, so it has frames for as long as it runs.
++            self.state.wish.want();
++        }
+ 
+         let events = self.state.direct_manipulation.drain_events();
+         if !events.is_empty() {
+diff --git a/vendor/gpui_platform_windows/src/gpui_platform_windows.rs b/vendor/gpui_platform_windows/src/gpui_platform_windows.rs
+index 95dc1fbf7..7bf387bbd 100644
+--- a/vendor/gpui_platform_windows/src/gpui_platform_windows.rs
++++ b/vendor/gpui_platform_windows/src/gpui_platform_windows.rs
+@@ -11,6 +11,7 @@ mod events;
+ mod graphics;
+ mod keyboard;
+ mod platform;
++mod rest;
+ mod system_notifications;
+ mod system_settings;
+ mod util;
+diff --git a/vendor/gpui_platform_windows/src/platform.rs b/vendor/gpui_platform_windows/src/platform.rs
+index 71a81cbf3..35ce4b8d5 100644
+--- a/vendor/gpui_platform_windows/src/platform.rs
++++ b/vendor/gpui_platform_windows/src/platform.rs
+@@ -34,6 +34,7 @@ use windows::{
+     core::*,
+ };
+ 
++use crate::rest::{FrameRest, FrameWish, Linger, Next, TICK};
+ use crate::graphics::{GraphicsSession, WINDOWING_REQUIRES_D3D11};
+ use crate::*;
+ use gpui::*;
+@@ -42,6 +43,7 @@ use windows::Win32::Graphics::Gdi::{RDW_INVALIDATE, RedrawWindow};
+ struct TrackedWindow {
+     handle: SafeHwnd,
+     frame_signal: Arc<PlatformFrameSignal>,
++    wish: Arc<FrameWish>,
+     /// Whether the window was presentable at the last vsync. Only the vsync
+     /// thread uses it.
+     presentable: AtomicBool,
+@@ -58,8 +60,8 @@ pub struct WindowsPlatform {
+     raw_window_handles: Arc<RwLock<SmallVec<[TrackedWindow; 4]>>>,
+     /// The windowing mode to start in, applied when `run` starts. Windowed when unset.
+     initial_windowing: RefCell<Option<WindowingRequest>>,
+-    /// Set to stop the current `VSyncProvider` thread, which runs while windowed.
+-    vsync_stop: RefCell<Option<Arc<AtomicBool>>>,
++    /// The rest of the current `VSyncProvider` thread, which runs while windowed.
++    frame_rest: RefCell<Arc<FrameRest>>,
+     // The below members will never change throughout the entire lifecycle of the app.
+     /// Created with `headless()`: never windowed, and without a real text system.
+     headless: bool,
+@@ -277,7 +279,7 @@ impl WindowsPlatform {
+             handle,
+             raw_window_handles,
+             initial_windowing: RefCell::new(None),
+-            vsync_stop: RefCell::new(None),
++            frame_rest: RefCell::default(),
+             headless,
+             icon,
+             background_executor,
+@@ -332,6 +334,7 @@ impl WindowsPlatform {
+             windows_build_number: self.windows_build_number,
+             graphics,
+             draw_coordinator: self.inner.state.draw_coordinator.clone(),
++            frame_rest: self.frame_rest.borrow().clone(),
+         })
+     }
+ 
+@@ -455,17 +458,15 @@ impl WindowsPlatform {
+ 
+     /// Stops vsync and releases the graphics session. No window may be open.
+     fn detach_gpu(&self) {
+-        if let Some(stop) = self.vsync_stop.borrow_mut().take() {
+-            // Not joined: the thread can be sending this thread a message. It exits after its
+-            // next vsync, and drops its reference to the devices then.
+-            stop.store(true, Ordering::Release);
+-        }
++        // Not joined: the thread can be sending this thread a message. It exits after its
++        // next vsync, and drops its reference to the devices then.
++        self.frame_rest.borrow().stop();
+         self.inner.state.graphics.borrow_mut().take();
+     }
+ 
+     fn begin_vsync_thread(&self, mut device_monitor: impl FnMut() -> Result<()> + Send + 'static) {
+-        let stop = Arc::new(AtomicBool::new(false));
+-        *self.vsync_stop.borrow_mut() = Some(stop.clone());
++        let rest = Arc::new(FrameRest::default());
++        *self.frame_rest.borrow_mut() = rest.clone();
+         let validation_number = self.inner.validation_number;
+         let all_windows = Arc::downgrade(&self.raw_window_handles);
+ 
+@@ -473,24 +474,39 @@ impl WindowsPlatform {
+             .name("VSyncProvider".to_owned())
+             .spawn(move || {
+                 let vsync_provider = VSyncProvider::new();
++                let mut linger = Linger::default();
++                let mut next = Next::Refresh;
+                 loop {
+-                    let signal_source = vsync_provider.wait_for_vsync();
++                    // Awake it stays with the screen's own refresh, whatever its rate.
++                    let signal_source = if next == Next::Refresh {
++                        vsync_provider.wait_for_vsync()
++                    } else {
++                        FrameRequestSource::LocalSchedule
++                    };
+                     let signal_at = PlatformFrameSignal::capture(gpui_scheduler::Instant::now);
+-                    if stop.load(Ordering::Acquire) {
++                    if rest.stopped() {
+                         break;
+                     }
++                    gpui::wakes::count(if next == Next::Refresh { "screen refresh" } else { "refresh thread's look" });
+                     if let Err(err) = device_monitor() {
+                         panic!("Device lost: {err}");
+                     }
+                     let Some(all_windows) = all_windows.upgrade() else {
+                         break;
+                     };
+-                    for hwnd in all_windows.read().iter() {
+-                        let presentable = is_window_presentable(hwnd.as_raw());
+-                        if hwnd.presentable.swap(presentable, Ordering::Relaxed) != presentable {
++                    // Before the windows are looked at: what is wanted from here on is asked anew.
++                    let mut busy = rest.take_asked();
++                    for window in all_windows.read().iter() {
++                        let wanted = window.wish.wanted();
++                        if !wanted && next == Next::Refresh {
++                            continue;
++                        }
++                        let presentable = is_window_presentable(window.as_raw());
++                        let changed = window.presentable.swap(presentable, Ordering::Relaxed) != presentable;
++                        if changed {
+                             unsafe {
+                                 PostMessageW(
+-                                    Some(hwnd.as_raw()),
++                                    Some(window.as_raw()),
+                                     WM_GPUI_PRESENTABILITY_CHANGED,
+                                     WPARAM(validation_number),
+                                     LPARAM(0),
+@@ -498,21 +514,47 @@ impl WindowsPlatform {
+                             }
+                             .log_err();
+                         }
+-                        if let Some(signal_at) = signal_at {
+-                            if presentable {
+-                                hwnd.frame_signal.record(signal_at, signal_source);
+-                            } else {
+-                                // Hidden, minimized or cloaked windows may not
+-                                // paint until shown, so don't latch a signal.
+-                                hwnd.frame_signal.take();
++                        let paints = window.wish.seen(presentable, next);
++                        if !presentable {
++                            // Hidden, minimized or cloaked windows may not
++                            // paint until shown, so don't latch a signal.
++                            window.frame_signal.take();
++                            if !paints {
++                                continue;
+                             }
++                        } else if next == Next::Look && !changed && !wanted {
++                            // Says so if it needs a frame that nobody asked for.
++                            unsafe {
++                                PostMessageW(
++                                    Some(window.as_raw()),
++                                    WM_GPUI_FRAME_CHECK,
++                                    WPARAM(validation_number),
++                                    LPARAM(0),
++                                )
++                            }
++                            .log_err();
++                            continue;
+                         }
++                        if let Some(signal_at) = signal_at.filter(|_| presentable) {
++                            window.frame_signal.record(signal_at, signal_source);
++                        }
++                        busy |= wanted && window.wish.asked_to_paint();
++                        gpui::wakes::count("paint asked for");
+                         unsafe {
+-                            RedrawWindow(Some(hwnd.as_raw()), None, None, RDW_INVALIDATE)
++                            RedrawWindow(Some(window.as_raw()), None, None, RDW_INVALIDATE)
+                                 .ok()
+                                 .log_err();
+                         }
+                     }
++                    drop(all_windows);
++                    next = if !linger.over(busy) && (busy || next == Next::Refresh) {
++                        Next::Refresh
++                    } else {
++                        rest.rest(TICK)
++                    };
++                    if next == Next::Stop {
++                        break;
++                    }
+                 }
+             })
+             .unwrap();
+@@ -782,6 +824,7 @@ impl Platform for WindowsPlatform {
+         self.raw_window_handles.write().push(TrackedWindow {
+             handle: handle.into(),
+             frame_signal: window.state.frame_signal.clone(),
++            wish: window.state.wish.clone(),
+             presentable: AtomicBool::new(false),
+         });
+ 
+@@ -1511,9 +1554,7 @@ unsafe fn power_saving_status(lparam: LPARAM) -> Option<bool> {
+ 
+ impl Drop for WindowsPlatform {
+     fn drop(&mut self) {
+-        if let Some(stop) = self.vsync_stop.borrow_mut().take() {
+-            stop.store(true, Ordering::Release);
+-        }
++        self.frame_rest.borrow().stop();
+         unsafe {
+             if let Some(notification) = self.suspend_resume_notification.borrow_mut().take() {
+                 // SAFETY: notification was returned by RegisterSuspendResumeNotification.
+@@ -1544,6 +1585,7 @@ pub(crate) struct WindowCreationInfo {
+     pub(crate) graphics: GraphicsSession,
+     /// Shared with [`WindowsPlatformState::draw_coordinator`] and every other window.
+     pub(crate) draw_coordinator: Rc<DrawCoordinator>,
++    pub(crate) frame_rest: Arc<FrameRest>,
+ }
+ 
+ struct PlatformWindowCreateContext {
+diff --git a/vendor/gpui_platform_windows/src/rest.rs b/vendor/gpui_platform_windows/src/rest.rs
+new file mode 100644
+index 000000000..828663ae9
+--- /dev/null
++++ b/vendor/gpui_platform_windows/src/rest.rs
+@@ -0,0 +1,176 @@
++//! When the screen refresh thread may rest, and what wakes it. (Ours: see `vendor/idle.patch`.)
++//!
++//! The published crate asks every window to paint at every refresh of the screen, 240 times
++//! a second on a fast one, whether or not anything changed. Here a window says that it wants
++//! a frame (`FrameWish::want`, called by GPUI's frame waker and by the window procedure), and
++//! it says so until a draw has served it. With no window wanting one the thread sleeps, but
++//! for a look once every `TICK` at what Windows tells nobody of.
++//!
++//! No Windows call in here, so that `crates/ui/tests/rest.rs` can prove it anywhere.
++use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
++use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
++use std::time::{Duration, Instant};
++
++/// A lost device, a window cloaked or shown with no message, a wake-up that was missed.
++pub const TICK: Duration = Duration::from_secs(1);
++/// Refreshes with nothing wanted before it rests. While it's awake every frame waits for the
++/// screen, so a fast mouse can't have the app draw more often than the screen shows.
++pub const LINGER: u32 = 4;
++/// Refreshes a window may be asked to paint without doing so (it has no area, Windows sends no
++/// paint for what is covered, or the app is busy). Then it's asked once a `TICK`. What was asked
++/// stays with Windows till it's drawn, so nothing is lost by resting.
++const UNSERVED_MOST: u32 = 240;
++/// Frames a hidden window may draw one after the other: what is new on it is there when it's
++/// shown. More than that, something moving, it draws once a `TICK` till it's shown.
++const HIDDEN_MOST: u32 = 8;
++
++#[derive(Default)]
++struct State {
++    /// Something was wanted since the thread last looked.
++    asked: bool,
++    resting: bool,
++    stopped: bool,
++}
++
++#[derive(Debug, PartialEq, Eq, Clone, Copy)]
++pub enum Next {
++    /// A window wants a frame.
++    Refresh,
++    /// Nothing does: the look once in a while.
++    Look,
++    Stop,
++}
++
++#[derive(Default)]
++pub struct FrameRest {
++    state: Mutex<State>,
++    wake: Condvar,
++}
++
++impl FrameRest {
++    fn state(&self) -> MutexGuard<'_, State> {
++        self.state.lock().unwrap_or_else(PoisonError::into_inner)
++    }
++
++    /// Answers whether the thread was resting: then the caller draws at once, not a refresh later.
++    fn ask(&self) -> bool {
++        let mut state = self.state();
++        state.asked = true;
++        let rested = std::mem::take(&mut state.resting);
++        drop(state);
++        if rested {
++            self.wake.notify_all();
++        }
++        rested
++    }
++
++    pub fn stop(&self) {
++        self.state().stopped = true;
++        self.wake.notify_all();
++    }
++
++    pub fn stopped(&self) -> bool {
++        self.state().stopped
++    }
++
++    /// Whether anything was asked since this was last called.
++    pub fn take_asked(&self) -> bool {
++        std::mem::take(&mut self.state().asked)
++    }
++
++    /// Sleeps till something is wanted, at most for `tick`.
++    pub fn rest(&self, tick: Duration) -> Next {
++        let until = Instant::now() + tick;
++        let mut state = self.state();
++        loop {
++            if state.stopped {
++                return Next::Stop;
++            }
++            if state.asked {
++                state.resting = false;
++                return Next::Refresh;
++            }
++            let left = until.saturating_duration_since(Instant::now());
++            if left.is_zero() {
++                state.resting = false;
++                return Next::Look;
++            }
++            state.resting = true;
++            state = self.wake.wait_timeout(state, left).unwrap_or_else(PoisonError::into_inner).0;
++        }
++    }
++}
++
++/// One window's: wanted from the moment it's said until a draw begins that serves it.
++pub struct FrameWish {
++    wanted: AtomicBool,
++    unserved: AtomicU32,
++    hidden: AtomicBool,
++    drawn_hidden: AtomicU32,
++    rest: Arc<FrameRest>,
++}
++
++impl FrameWish {
++    pub fn new(rest: Arc<FrameRest>) -> Self {
++        Self { wanted: AtomicBool::new(false), unserved: AtomicU32::new(0), hidden: AtomicBool::new(false), drawn_hidden: AtomicU32::new(0), rest }
++    }
++
++    /// Answers whether the thread was resting: then the caller asks for the paint itself.
++    pub fn want(&self) -> bool {
++        // Asked for once more while the last is still unserved, it gets no new patience: a window
++        // that shows and never paints would keep the thread awake with every tick of its timers.
++        if !self.wanted.swap(true, SeqCst) {
++            self.unserved.store(0, SeqCst);
++        }
++        if self.hidden.load(SeqCst) && self.drawn_hidden.load(SeqCst) >= HIDDEN_MOST {
++            return false;
++        }
++        self.rest.ask()
++    }
++
++    /// As the thread sees it. Answers whether it's to be asked for a paint now.
++    pub fn seen(&self, shows: bool, next: Next) -> bool {
++        self.hidden.store(!shows, SeqCst);
++        if shows || next == Next::Look {
++            self.drawn_hidden.store(0, SeqCst);
++        }
++        self.wanted() && (shows || self.drawn_hidden.load(SeqCst) < HIDDEN_MOST)
++    }
++
++    /// It comes on the screen, and has its frames from here on.
++    pub fn shown(&self) {
++        self.hidden.store(false, SeqCst);
++        self.drawn_hidden.store(0, SeqCst);
++        self.unserved.store(0, SeqCst);
++    }
++
++    pub fn wanted(&self) -> bool {
++        self.wanted.load(SeqCst)
++    }
++
++    /// A draw begins. What is wanted during it is for the next one.
++    pub fn serve(&self) {
++        self.wanted.store(false, SeqCst);
++        self.unserved.store(0, SeqCst);
++        if self.hidden.load(SeqCst) {
++            self.drawn_hidden.fetch_add(1, SeqCst);
++        }
++    }
++
++    /// The window is asked to paint. Answers whether the next refresh is worth staying awake for.
++    pub fn asked_to_paint(&self) -> bool {
++        self.unserved.fetch_add(1, SeqCst) < UNSERVED_MOST
++    }
++}
++
++/// Counts the refreshes since a frame was wanted.
++#[derive(Default)]
++pub struct Linger(u32);
++
++impl Linger {
++    /// After a refresh: whether to rest now.
++    pub fn over(&mut self, wanted: bool) -> bool {
++        self.0 = if wanted { 0 } else { self.0 + 1 };
++        self.0 >= LINGER
++    }
++}
+diff --git a/vendor/gpui_platform_windows/src/window.rs b/vendor/gpui_platform_windows/src/window.rs
+index 85850e7e5..8e82085d4 100644
+--- a/vendor/gpui_platform_windows/src/window.rs
++++ b/vendor/gpui_platform_windows/src/window.rs
+@@ -29,6 +29,7 @@ use windows::{
+ };
+ 
+ use crate::direct_manipulation::DirectManipulationHandler;
++use crate::rest::{FrameRest, FrameWish};
+ use crate::graphics::{GraphicsRenderer, GraphicsSession};
+ use crate::*;
+ use gpui::*;
+@@ -58,6 +59,8 @@ pub struct WindowsWindowState {
+ 
+     pub callbacks: Callbacks,
+     pub frame_signal: Arc<PlatformFrameSignal>,
++    /// Whether it wants a frame; the refresh thread rests when no window does.
++    pub(crate) wish: Arc<FrameWish>,
+     pub input_handler: Cell<Option<PlatformInputHandler>>,
+     pub ime_enabled: Cell<bool>,
+     pub pending_surrogate: Cell<Option<u16>>,
+@@ -94,7 +97,7 @@ pub struct WindowsWindowState {
+ }
+ 
+ pub(crate) struct WindowsWindowInner {
+-    hwnd: HWND,
++    pub(crate) hwnd: HWND,
+     platform: Weak<WindowsPlatformInner>,
+     pub(crate) destroyed: Cell<bool>,
+     pub(crate) dialog_owner: Rc<crate::dialog::DialogOwner>,
+@@ -125,6 +128,7 @@ impl WindowsWindowState {
+         min_size: Option<Size<Pixels>>,
+         appearance: WindowAppearance,
+         draw_coordinator: Rc<DrawCoordinator>,
++        frame_rest: Arc<FrameRest>,
+     ) -> Result<Self> {
+         let scale_factor = {
+             let monitor_dpi = unsafe { GetDpiForWindow(hwnd) } as f32;
+@@ -174,6 +178,7 @@ impl WindowsWindowState {
+             min_size,
+             callbacks,
+             frame_signal: Arc::new(PlatformFrameSignal::new()),
++            wish: Arc::new(FrameWish::new(frame_rest)),
+             input_handler: Cell::new(input_handler),
+             ime_enabled: Cell::new(true),
+             pending_surrogate: Cell::new(pending_surrogate),
+@@ -286,6 +291,7 @@ impl WindowsWindowInner {
+             context.min_size,
+             context.appearance,
+             context.draw_coordinator.clone(),
++            context.frame_rest.clone(),
+         )?;
+ 
+         Ok(Rc::new(Self {
+@@ -406,6 +412,7 @@ impl WindowsWindowInner {
+ #[derive(Default)]
+ pub(crate) struct Callbacks {
+     pub(crate) request_frame: Cell<Option<Box<dyn FnMut(RequestFrameOptions)>>>,
++    pub(crate) frame_check: Cell<Option<Box<dyn Fn() -> bool>>>,
+     pub(crate) input: Cell<Option<Box<dyn FnMut(PlatformInput) -> DispatchEventResult>>>,
+     pub(crate) active_status_change: Cell<Option<Box<dyn FnMut(bool)>>>,
+     pub(crate) visibility_change: Cell<Option<Box<dyn FnMut(WindowVisibility)>>>,
+@@ -440,6 +447,7 @@ struct WindowCreateContext {
+     windows_build_number: u32,
+     graphics: GraphicsSession,
+     draw_coordinator: Rc<DrawCoordinator>,
++    frame_rest: Arc<FrameRest>,
+     parent_hwnd: Option<HWND>,
+ }
+ 
+@@ -468,6 +476,7 @@ impl WindowsWindow {
+             windows_build_number,
+             graphics,
+             draw_coordinator,
++            frame_rest,
+         } = creation_info;
+         register_window_class(icon);
+         let parent_hwnd = if params.kind == WindowKind::Dialog {
+@@ -553,6 +562,7 @@ impl WindowsWindow {
+             windows_build_number,
+             graphics,
+             draw_coordinator,
++            frame_rest,
+             parent_hwnd,
+         };
+         let creation_result = unsafe {
+@@ -927,6 +937,12 @@ impl PlatformWindow for WindowsWindow {
+         true
+     }
+ 
++    fn get_title(&self) -> String {
++        let mut title = [0; 128];
++        let len = unsafe { GetWindowTextW(self.inner.hwnd, &mut title) };
++        String::from_utf16_lossy(&title[..len.max(0) as usize])
++    }
++
+     fn set_title(&mut self, title: &str) {
+         unsafe { SetWindowTextW(self.inner.hwnd, &HSTRING::from(title)) }
+             .inspect_err(|e| log::error!("Set title failed: {e}"))
+@@ -989,6 +1005,15 @@ impl PlatformWindow for WindowsWindow {
+         self.state.is_fullscreen()
+     }
+ 
++    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
++        let (wish, hwnd) = (self.state.wish.clone(), self.inner.hwnd);
++        Some(Rc::new(move || want_frame(&wish, hwnd)))
++    }
++
++    fn on_frame_check(&self, needs_frame: Box<dyn Fn() -> bool>) {
++        self.state.callbacks.frame_check.set(Some(needs_frame));
++    }
++
+     fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>) {
+         self.state.callbacks.request_frame.set(Some(callback));
+     }
+@@ -1733,6 +1758,15 @@ fn set_non_rude_hwnd(hwnd: HWND, non_rude: bool) {
+     }
+ }
+ 
++/// The window has something to draw. With the refresh thread at rest it's painted at once,
++/// as soon as the messages before it are through; else at the screen's next refresh.
++pub(crate) fn want_frame(wish: &FrameWish, hwnd: HWND) {
++    if wish.want() {
++        // A window that is gone, or going, has nothing to paint.
++        let _ = unsafe { RedrawWindow(Some(hwnd), None, None, RDW_INVALIDATE) };
++    }
++}
++
+ /// Whether the window's contents can reach the screen: it's shown, not
+ /// minimized, and not cloaked by DWM, which hides windows on other virtual
+ /// desktops without changing their visible state.

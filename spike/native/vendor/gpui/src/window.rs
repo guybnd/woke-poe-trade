@@ -2250,6 +2250,8 @@ impl Window {
                 if draw_in_progress() {
                     log::debug!("deferring re-entrant window draw request");
                     deferred_force_render |= request_frame_options.force_render;
+                    // A frame source that rests has been served, as far as it knows.
+                    invalidator.wake_platform();
                     #[cfg(feature = "profiler")]
                     profiler::journal::record_reentrant_frame_skipped(window_id, Instant::now());
                     return;
@@ -2439,6 +2441,7 @@ impl Window {
                 if invalidator.is_dirty()
                     || !next_frame_callbacks.borrow().is_empty()
                     || scene_animation_interval.get().is_some()
+                    || high_rate_input
                 {
                     invalidator.wake_platform();
                 }
@@ -2453,6 +2456,18 @@ impl Window {
             }
         }));
         invalidator.set_platform_waker(platform_window.frame_waker());
+        platform_window.on_frame_check(Box::new({
+            let (invalidator, needs_present) = (invalidator.clone(), needs_present.clone());
+            let next_frame_callbacks = next_frame_callbacks.clone();
+            let scene_animation_interval = scene_animation_interval.clone();
+            move || {
+                !draw_in_progress()
+                    && (invalidator.is_dirty()
+                        || needs_present.get()
+                        || !next_frame_callbacks.borrow().is_empty()
+                        || scene_animation_interval.get().is_some())
+            }
+        }));
         platform_window.on_visual_viewport_changed(Box::new({
             let mut cx = cx.to_async();
             move || {
@@ -4424,6 +4439,7 @@ impl Window {
         #[cfg(feature = "profiler")]
         let present_start = Instant::now();
         self.platform_window.draw(&self.rendered_frame.scene);
+        crate::wakes::frame_drawn(|| self.platform_window.get_title());
         #[cfg(feature = "profiler")]
         self.window_profiler.record_present(
             present_start,

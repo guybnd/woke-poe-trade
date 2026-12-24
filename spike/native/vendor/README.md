@@ -1,7 +1,7 @@
 # GPUI, with the fault guards
 
 `gpui`, `gpui_platform_windows` and `gpui_renderer_d3d11` are the published 0.3.0
-crates (Apache-2.0), without their examples, tests and docs, plus four changes. A panic costs the part
+crates (Apache-2.0), without their examples, tests and docs, plus five changes. A panic costs the part
 it happened in, not the app: `faults.patch` is that change; what it guards is
 written at the top of `gpui/src/fault.rs`. `crates/ui/tests/faults.rs` proves it.
 
@@ -30,3 +30,22 @@ The fourth is `trim.patch`, in the renderer only: `trim()` asks the graphics
 driver to give back the memory it keeps to draw faster, for when no window is open
 (`crates/app/src/memory.rs`), and `WOKE_ONE_DRIVER_THREAD=1` starts the driver
 without its own threads, to measure what they take.
+
+The fifth is `idle.patch`: the screen refresh thread rests while no window needs a
+frame. The published crate asks every window to paint at every refresh of the screen,
+14,400 times a minute at 240 Hz, with nothing to draw. Now a window says that it wants a
+frame, by GPUI's own frame waker, which the Windows side never used, and the thread
+sleeps when none does. How it works, and what the slow look once a second is for, is
+written at the top of `gpui_platform_windows/src/rest.rs`; `crates/ui/tests/rest.rs`
+proves it. What wants a frame:
+
+- a window that became dirty (`notify`, `refresh`), also from a timer or another thread;
+- `on_next_frame` and `request_animation_frame`, so everything that moves;
+- a frame put off by a frame limit, or asked for in the middle of another draw;
+- the frames GPUI keeps presenting for a second after fast input;
+- a touchpad's gesture, which is only read while drawing;
+- a window that comes on the screen, and one whose graphics device was lost.
+
+`gpui/src/wakes.rs` counts what woke the app (`WOKE_WAKES`, `crates/app/src/wakes.rs`).
+A frame that nobody asked for is found by the slow look and written to the log as a
+fault. Apply it last.
