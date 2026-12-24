@@ -786,6 +786,49 @@ fn cpu(pid: u32) -> u64 {
     }
 }
 
+/// "key Shift+Space", "type map", "click 10 20", "move 10 20", "wheel -120", "drag 1 2 3 4",
+/// "shot name", "front", "got", "memory", "item <file>", "quit".
+fn drive(shots: &str, (sw, sh): (i32, i32), h: isize, app: u32) {
+    let wait = |ms| std::thread::sleep(Duration::from_millis(ms));
+    let mouse = |flags, data: i32| { let one = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: flags, mouseData: data as u32, ..Default::default() } } }; unsafe { SendInput(&[one], size_of::<INPUT>() as i32) }; };
+    let go = |x: i32, y: i32| { unsafe { let _ = SetCursorPos(x, y); } nudge(1, 0); wait(60) };
+    let key = |name: &str| match name {
+        "Shift" => VK_SHIFT, "Ctrl" => VK_CONTROL, "Alt" => VK_MENU, "Space" => VK_SPACE, "Escape" => VK_ESCAPE, "Enter" => VK_RETURN, "Back" => VK_BACK, "F5" => VK_F5,
+        k => VIRTUAL_KEY(k.as_bytes().first().copied().unwrap_or(b'?').to_ascii_uppercase() as u16),
+    };
+    for line in std::io::stdin().lines().map_while(Result::ok) {
+        let (what, rest) = line.split_once(' ').unwrap_or((&line, ""));
+        let n: Vec<i32> = rest.split(' ').filter_map(|v| v.parse().ok()).collect();
+        let mut told = String::new();
+        match what {
+            "key" => {
+                let keys: Vec<_> = rest.split('+').map(key).collect();
+                press(&keys.iter().map(|k| (*k, true)).collect::<Vec<_>>());
+                wait(40);
+                press(&keys.iter().rev().map(|k| (*k, false)).collect::<Vec<_>>());
+            }
+            "type" => for c in rest.chars() { let k = if c == ' ' { VK_SPACE } else { key(&c.to_string()) }; press(&[(k, true), (k, false)]); wait(30) },
+            "click" => { go(n[0], n[1]); mouse(MOUSEEVENTF_LEFTDOWN, 0); wait(40); mouse(MOUSEEVENTF_LEFTUP, 0) }
+            "move" => go(n[0], n[1]),
+            "wheel" => mouse(MOUSEEVENTF_WHEEL, n[0]),
+            "drag" => {
+                go(n[0], n[1]);
+                mouse(MOUSEEVENTF_LEFTDOWN, 0);
+                for i in 1..=10 { go(n[0] + (n[2] - n[0]) * i / 10, n[1] + (n[3] - n[1]) * i / 10) }
+                mouse(MOUSEEVENTF_LEFTUP, 0);
+            }
+            "shot" => save(&format!("{shots}/{rest}.png"), 0, 0, sw, sh),
+            "front" => told = (unsafe { GetForegroundWindow() }.0 as isize == h).to_string(),
+            "got" => told = std::mem::take(&mut *GOT.lock().unwrap()).join(" "),
+            "item" => *ITEM.lock().unwrap() = std::fs::read_to_string(rest).unwrap_or_default(),
+            "memory" => { let (set, own) = memory(app); told = format!("{set} {own}") }
+            "quit" => return,
+            _ => told = "?".into(),
+        }
+        println!("did {what} {told}");
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     // How fast the screen can be read here. Opens nothing, keeps nothing.
@@ -863,6 +906,13 @@ fn main() {
         if fine { told("after") }
         drop(app);
         std::process::exit(if fine { 0 } else { IN_USE });
+    }
+    // Steps from another program, one a line, answered with one line each.
+    if word == "drive" {
+        std::thread::sleep(Duration::from_millis(wait));
+        drive(&shots, (sw, sh), h, pid);
+        drop(app);
+        return
     }
     if word == "actions" {
         std::thread::sleep(Duration::from_millis(wait));
