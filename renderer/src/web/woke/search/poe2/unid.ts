@@ -38,7 +38,7 @@ export function poe2UnidLookup (bases: readonly UnidBase[], rules: Poe2UnidRules
         icon: b.uniques[0]?.icon ?? 'fas fa-eye',
         tip: { name: b.base },
         sections: [
-          { text: ['Price check an unidentified one and it tells them apart from the art.'] },
+          { text: ['Price check an unidentified one: the one its art looks like is listed first.'] },
           {
             label: 'Can be',
             rows: b.uniques.map(u => row(u.name, ctx, rules))

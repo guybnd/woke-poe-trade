@@ -1,10 +1,10 @@
-// Guessing an unidentified unique from its art (unid-art-match.ts). At the
+// Which unique an unidentified one looks like, from its art (unid-art-match.ts). At the
 // price check hotkey, when the copied text is an unidentified unique, the
 // square around the mouse is kept, before the overlay can draw over it. The
-// price check then asks which of its candidates that square shows.
+// price check then asks which of its candidates that square shows, to list it first.
 import { net, nativeImage, screen } from 'electron'
 import type { GameWindow } from '../windowing/GameWindow'
-import { CELL, MARGIN_CELLS, cellPxFor, cropSquare, finishGuess, makeTemplate, prepareShot, scoreCandidate, type ArtGuess, type Candidate, type Template } from './unid-art-match'
+import { CELL, MARGIN_CELLS, cellPxFor, cropSquare, finishGuess, makeTemplate, prepareShot, scoreCandidate, type ArtGuess, type Candidate, type Square, type Template } from './unid-art-match'
 import { perfRecord } from './perf'
 
 // The kept square fits the biggest item PoE 2 compares (2x4) wherever the
@@ -15,8 +15,8 @@ const KEEP_MS = 20_000
 const ICON_TIMEOUT_MS = 8_000
 
 // The item text it was kept for: a check from a menu or a paste is another item.
-interface Square { at: number, text: string, width: number, height: number, data: Uint8Array, cellPx: number, mx: number, my: number }
-let last: Square | null = null
+interface Kept extends Square { at: number, text: string, cellPx: number }
+let last: Kept | null = null
 
 const UNID_UNIQUE = /^Rarity: Unique\r?$/m
 const UNIDENTIFIED = /^Unidentified\r?$/m
@@ -134,5 +134,5 @@ export async function guessUnidArt (args: { itemText?: string, candidates?: Arra
   }
   busy += performance.now() - t0
   perfRecord('Unid unique: art match', busy)
-  return finishGuess(cands, scores, cells)
+  return finishGuess(cands, scores)
 }

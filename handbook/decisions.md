@@ -41,6 +41,7 @@ MIT. The repo stays a GitHub fork of Awakened PoE Trade, with Guy's own copyrigh
 
 - One line per mod on the main screen; extra forms fold under the pseudo row.
 - No extra trade searches unless the player clicks for one. poe.ninja's price shows first.
+- An unidentified unique is never named from its art, however clear the match (24 Dec 2026). The price check always lists the uniques it can be with their prices, and the player picks. A clear match comes first, highlighted as "best match"; when none is clear, nothing is highlighted and the list is priciest first. A base with only one possible unique is still named: that isn't a guess. Net worth names one only when the stash gives the item's exact icon and one unique on that base has it.
 - A magic item's search defaults rarity to Magic; base searches (base preset, unidentified, fractured, overquality) stay Any.
 
 ## Net worth
