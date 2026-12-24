@@ -68,7 +68,7 @@ impl Trees {
         }
         true
     }
-    pub fn draw(&self, places: &Places) -> Vec<AnyElement> { self.shown().flat_map(|m| [m.lines(), m.note(places)]).collect() }
+    pub fn draw(&self, places: &Places, wide: Pixels) -> Vec<AnyElement> { self.shown().flat_map(|m| [m.lines(), m.note(places, wide)]).collect() }
 }
 
 impl Marks {
@@ -77,13 +77,13 @@ impl Marks {
         canvas(|_, _, _| (), move |b, _, w, _| paint(b, view, &strokes, w)).absolute().inset_0().into_any_element()
     }
     /// The one mark of it that says its place: the lines come and go with it.
-    fn note(&self, places: &Places) -> AnyElement {
+    fn note(&self, places: &Places, wide: Pixels) -> AnyElement {
         let n = &self.note;
         let say = |w: &Words| div().whitespace_nowrap().when_some(w.colour, |d, c| d.text_color(c)).child(w.text.clone());
         div().absolute().left_0().right_0().top(relative(n.top)).flex().justify_center().child(
-            div().flex().flex_col().items_center().px(px(8.)).py(px(1.)).rounded(px(3.)).bg(ca(0x0a0a08, 0.85)).num(MD).line_height(MD * 1.4).bold().text_color(c(0x46d7ff))
+            div().flex().flex_col().map(|d| if n.bold { d.items_start() } else { d.items_center() }).px(px(8.)).py(px(1.)).rounded(px(3.)).bg(ca(0x0a0a08, 0.85)).num(MD).line_height(MD * 1.4).bold().text_color(c(0x46d7ff))
                 .child(div().flex().whitespace_nowrap().children(n.line.iter().map(say)))
-                .children((!n.under.is_empty()).then(|| div().flex().flex_wrap().justify_center().gap_x(px(8.)).max_w(relative(0.6))
+                .children((!n.under.is_empty()).then(|| div().flex().flex_wrap().justify_center().gap_x(px(8.)).max_w(wide * 0.6)
                     .font_weight(if n.bold { FontWeight::SEMIBOLD } else { FontWeight::NORMAL }).children(n.under.iter().map(say))))
                 .child(places.note_with(0., 0.)),
         ).into_any_element()

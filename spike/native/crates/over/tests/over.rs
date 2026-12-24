@@ -9,12 +9,13 @@ use std::time::Duration;
 use woke_over::{Over, OverEvent, Sources};
 use woke_settings::{Book, Game, Settings};
 
-struct Desk { cx: HeadlessAppContext, over: Entity<Over>, said: Rc<RefCell<Vec<OverEvent>>>, drawn: Rc<Cell<usize>>, asked: Arc<Mutex<Vec<String>>>, prices: Arc<AtomicUsize> }
+struct Desk { cx: HeadlessAppContext, over: Entity<Over>, said: Rc<RefCell<Vec<OverEvent>>>, drawn: Rc<Cell<usize>>, asked: Arc<Mutex<Vec<String>>>, prices: Arc<AtomicUsize>, marks: Arc<woke_screen::marks::Marks> }
 impl Desk {
     fn new(once: Result<Value, String>) -> Desk {
         let mut cx = HeadlessAppContext::new(Arc::new(NoopTextSystem::new()));
         let (asked, prices) = (Arc::new(Mutex::new(vec![])), Arc::new(AtomicUsize::new(0)));
         let (a, p) = (asked.clone(), prices.clone());
+        let marks: Arc<woke_screen::marks::Marks> = Arc::default();
         let from = Sources {
             ask: Arc::new(move |op, _| {
                 if op == "market-latest" {
@@ -25,7 +26,7 @@ impl Desk {
                 Some(once.clone().map(|v| v.to_string()))
             }),
             settings: Rc::new(RefCell::new(Settings::new(Game::Poe1, Book::of(Game::Poe1).default.clone()))),
-            book: Rc::new(|| None), unit: Rc::new(Default::default), icon: Rc::new(|_| None), marks: Arc::default(),
+            book: Rc::new(|| None), unit: Rc::new(Default::default), icon: Rc::new(|_| None), marks: marks.clone(),
         };
         let over = cx.new(|cx| Over::new(from, cx));
         let (said, drawn) = (Rc::new(RefCell::new(vec![])), Rc::new(Cell::new(0)));
@@ -35,7 +36,7 @@ impl Desk {
             let drawn = drawn.clone();
             cx.observe(&over, move |_, _| drawn.set(drawn.get() + 1)).detach();
         });
-        Desk { cx, over, said, drawn, asked, prices }
+        Desk { cx, over, said, drawn, asked, prices, marks }
     }
     fn hear(&mut self, data: Value) { let o = self.over.clone(); self.cx.update_entity(&o, |o, cx| o.heard(&json!({ "topic": "essence-scan", "data": data }), cx)); self.cx.run_until_parked() }
     fn key(&mut self, target: &str) -> bool { let o = self.over.clone(); let ours = self.cx.update_entity(&o, |o, cx| o.key(target, cx)); self.cx.run_until_parked(); ours }
@@ -111,6 +112,22 @@ fn a_big_hit_shows_for_six_seconds() {
     assert_eq!(d.said(), []);
     d.later(2);
     assert_eq!(d.said(), [OverEvent::Shows(false)]);
+}
+/// A popup never dragged has no place saved: it goes to its own.
+#[test]
+fn a_big_hit_is_drawn_where_none_was_dragged() {
+    let mut d = Desk::new(Ok(Value::Null));
+    let over = d.over.clone();
+    let win = d.cx.open_window(gpui::size(gpui::px(1000.), gpui::px(500.)), |_, _| over).unwrap();
+    told(&mut d, hit(true));
+    for _ in 0..4 {
+        d.cx.update_window(win.into(), |_, w, cx| { w.refresh(); w.draw(cx).clear(cx) }).unwrap();
+        d.cx.run_until_parked();
+    }
+    // In the middle of a window twice as fine, about a quarter down (its glow included).
+    let places = d.marks.places();
+    assert_eq!((places.len(), places[0].x + places[0].w / 2), (1, 1000));
+    assert!((places[0].y..places[0].y + places[0].h).contains(&240), "{places:?}");
 }
 #[test]
 fn a_sample_stays_until_the_page_takes_it_away() {

@@ -231,13 +231,13 @@ fn pixels(b: &Bounds<Pixels>, from: &Bounds<Pixels>, scale: f32) -> Rect {
 }
 
 impl Render for Over {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let live = (self.from.book)().and_then(|b| b.divine);
         let rates = self.prices.rates(live, (self.from.unit)());
-        let places = Places::default();
+        let places = look::Places::default();
         let told = Told { marks: self.from.marks.clone(), last: self.told.clone() };
         div().absolute().top_0().left_0().size_full().overflow_hidden()
-            .when(self.shows && !self.held, |d| d.children(self.trees.draw(&places)).children(self.essence.draw(&self.from, &self.prices, &rates, &places)).children(self.popup.draw(&self.from, &places, cx)))
+            .when(self.shows && !self.held, |d| d.children(self.trees.draw(&places, window.viewport_size().width)).children(self.essence.draw(&self.from, &self.prices, &rates, &places)).children(self.popup.draw(&self.from, &places, cx)))
             // Last: the marks' places are known by now.
             .child(canvas(move |all, window, _| {
                 let scale = window.scale_factor();

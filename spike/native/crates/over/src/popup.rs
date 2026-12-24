@@ -67,8 +67,9 @@ impl Popup {
 
     pub fn draw(&self, s: &Sources, places: &Places, cx: &mut Context<Over>) -> Option<AnyElement> {
         let h = self.hit.as_ref()?;
-        let at = { let set = s.settings.borrow(); let p = &set.widget(KIND)["hitPos"]; Some((p["x"].as_f64()? as f32, p["y"].as_f64()? as f32)).filter(|_| p.is_object()) };
-        let (x, y) = at.unwrap_or((0.5, 0.24));
+        let set = s.settings.borrow();
+        let at = &set.widget(KIND)["hitPos"];
+        let (x, y) = at["x"].as_f64().zip(at["y"].as_f64()).map_or((0.5, 0.24), |(x, y)| (x as f32, y as f32));
         let seen = self.seen.clone();
         let art = h.art.clone().or_else(|| (s.icon)(&h.name).map(|i| i.to_string()));
         let none = || icon('\u{f24d}', px(18.)).size(px(24.)).flex().items_center().justify_center().text_color(DIM).into_any_element();
