@@ -57,4 +57,4 @@ jobs:
         name: native-addons-${{ matrix.system }}
         path: main/dist/native-rebuilt/*/prebuilds/**/*.node
         if-no-files-found: error
-        retention-days: 30
+        retention-days: 7
