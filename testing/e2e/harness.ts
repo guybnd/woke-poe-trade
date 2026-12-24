@@ -573,6 +573,12 @@ export const test = base.extend<{ overlay: Overlay }, { fakeApp: FakeApp, ownApp
     }
   }, { scope: 'worker' }],
 
+  // The app lets its own windows in before they load the page (main.ts).
+  context: async ({ context, fakeApp }, use) => {
+    await context.addCookies([fakeApp.pageCookie])
+    await use(context)
+  },
+
   overlay: async ({ page, fakeApp }, use, testInfo) => {
     await page.route('**/__fake/screen.png*', async (route) => {
       const file = fakeApp.game.screenFile

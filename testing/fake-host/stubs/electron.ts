@@ -169,7 +169,7 @@ export const net = {
     return req
   }
 }
-export const session = { defaultSession: { webRequest: { onHeadersReceived () {} }, cookies: Object.assign(new EventEmitter(), { async remove () {}, async flushStore () {} }) } }
+export const session = { defaultSession: { webRequest: { onHeadersReceived () {} }, cookies: Object.assign(new EventEmitter(), { async set () {}, async remove () {}, async flushStore () {} }) } }
 export type Rectangle = { x: number, y: number, width: number, height: number }
 
 export default { app, shell, screen, crashReporter, powerMonitor, clipboard, globalShortcut, dialog, Menu, BrowserWindow, nativeImage, Tray, net, session }

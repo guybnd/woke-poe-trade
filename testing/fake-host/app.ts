@@ -12,7 +12,7 @@ import { game } from './game'
 import { fakeHook } from './stubs/native-addon'
 import { registeredShortcuts, shellCalls, site } from 'electron'
 import { uIOhook, UiohookKey, EventType } from '../../main/native/uiohook'
-import { startServer, eventPipe, httpRoutes, startConfigOver, configFlushed } from '../../main/src/server'
+import { startServer, eventPipe, httpRoutes, startConfigOver, configFlushed, appPageCookie, browserLink } from '../../main/src/server'
 import { Logger } from '../../main/src/RemoteLogger'
 import { GameWindow } from '../../main/src/windowing/GameWindow'
 import { OverlayWindow } from '../../main/src/windowing/OverlayWindow'
@@ -116,6 +116,10 @@ export class FakeApp {
   get logFollowed () { return this.logWatcher?.actualPath === this.clientLogPath }
 
   get url () { return `http://127.0.0.1:${this.port}/index.html` }
+  // What the app gives its own windows before they load the page (main.ts).
+  get pageCookie () { return { ...appPageCookie(), url: `http://127.0.0.1:${this.port}`, sameSite: 'Strict' as const } }
+  // The tray's Open in Browser.
+  browserLink () { return browserLink() }
 
   // ---- the game ----
 
