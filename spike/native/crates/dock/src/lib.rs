@@ -11,7 +11,7 @@ use std::time::Duration;
 use woke_settings::help::Welcome;
 use woke_settings::dock::{BELOW_BUFFS, Edge, Entry, Gone, SIZES, State, Tab, drop_edge, move_pin, step_size};
 use woke_settings::Settings;
-use woke_net::prices::{book::PriceBook, search::{Group, Names}, units::{Rates, group_amount}};
+use woke_net::prices::{book::PriceBook, search::{Group, Names}, units::{PriceUnit, Rates, group_amount}};
 use woke_ui::art::{self, Set};
 use woke_ui::text_input::{Field, FieldEvent};
 use woke_ui::theme::*;
@@ -97,11 +97,15 @@ pub struct Dock {
     _names: Option<Task<()>>,
     priced: Vec<Group>,
     looks: Option<Looks>,
+    /// Settings' Panel size in percent; none: by the screen.
+    panel: Option<f32>,
     /// Where the buttons named for a new player are.
     marks: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
     /// The welcome card was up since the overlay opened: the names wait for the next time.
     carded: bool,
     labelled: bool,
+    /// Opened with Enter: no word about its key.
+    quiet: bool,
     undo: Option<(SharedString, Vec<Gone>)>,
     _undo: Option<Task<()>>,
     scroll: ScrollHandle,
@@ -144,6 +148,18 @@ fn tool_icon(art: Option<&str>, sign: &str, size: f32, sign_size: f32) -> AnyEle
     match art { Some(a) => picture_or(a, size, drawn), None => drawn() }
 }
 
+/// The player's unit for this game, as ui/price-unit.ts: PoE 2 falls back on its older pick.
+pub(crate) fn price_unit(s: &Settings) -> PriceUnit {
+    let woke = &s.value["woke"];
+    match woke["priceUnit"][if s.poe2() { "poe2" } else { "poe1" }].as_str() {
+        Some("chaos") => PriceUnit::Chaos,
+        Some("div") => PriceUnit::Divine,
+        Some("ex") => PriceUnit::Exalt,
+        _ if woke["poe2"]["smallUnit"] == "chaos" => PriceUnit::Chaos,
+        _ => PriceUnit::Exalt,
+    }
+}
+
 /// A price as `Rates` words it, with the coins' pictures: "45 c", "1 div / 12,000".
 pub(crate) fn price(text: &str, poe2: bool, z: f32) -> Div {
     let coin = |unit: &str| {
@@ -177,7 +193,7 @@ impl Dock {
         Dock {
             settings, rail: Rc::default(), cells: Rc::default(), popup: None, popup_size: Rc::default(), tip: None, over: false, drag: None, dragged: false,
             reshape: None, find, name, renaming: false, lit: None, lit_news: None, undo: None, _undo: None, scroll: ScrollHandle::new(), _fields: [on_find, on_name],
-            book: None, items: None, names: None, _names: None, priced: vec![], looks: None, marks: Rc::default(), carded: false, labelled: false,
+            book: None, items: None, names: None, _names: None, priced: vec![], looks: None, panel: None, marks: Rc::default(), carded: false, labelled: false, quiet: false,
         }
     }
 
@@ -222,7 +238,13 @@ impl Dock {
     pub fn page_looks(&mut self, v: &Value, cx: &mut Context<Self>) {
         let (Some(art), Some(size)) = (v["art"].as_str(), v["size"].as_i64()) else { return };
         let now = Some(Looks { poe2: art == "poe2", size });
-        if std::mem::replace(&mut self.looks, now) != now { cx.notify() }
+        let panel = v["panel"].as_f64().map(|p| p as f32);
+        if std::mem::replace(&mut self.looks, now) != now || std::mem::replace(&mut self.panel, panel) != panel { cx.notify() }
+    }
+    /// How big windows are drawn, as ui/scale.ts.
+    fn panel_zoom(&self, screen: Size<Pixels>) -> f32 {
+        let base = self.panel.unwrap_or_else(|| ((f32::from(screen.height) / 1080. * 20.).round() * 5.).clamp(70., 160.));
+        base * self.looks.map_or(1., |l| l.size as f32 / 100.) / 100.
     }
     fn search(&mut self, text: &str, cx: &mut Context<Self>) {
         (self.tip, self.dragged) = (None, false);
@@ -243,7 +265,7 @@ impl Dock {
         self.change(cx, |s| s.set_open(id, open));
         if !open { return cx.emit(DockEvent::Close { id, kind }) }
         cx.emit(DockEvent::Open { id, kind: kind.clone() });
-        cx.emit(DockEvent::Peek { id, kind });
+        if !self.quiet { cx.emit(DockEvent::Peek { id, kind }) }
         if !tab.icon_only { self.found_a_tool(cx) }
     }
     /// Puts a tool on the overlay if it isn't yet, and opens it.
@@ -522,7 +544,7 @@ impl Dock {
         // Boxes that centre it on the icon, whatever its size.
         let place = if flat {
             let x = t.at.center().x.max(px(100.)).min(screen.width - px(100.));
-            let out = px(18. + 36. * line as f32);
+            let out = px(18. + 30. * line as f32);
             let y = if rail.top() < screen.height / 2. { rail.bottom() + out } else { rail.top() - out };
             div().absolute().left(x - px(300.)).top(y - px(30.)).w(px(600.)).h(px(60.)).flex().items_center().justify_center()
         } else {
@@ -568,6 +590,6 @@ impl Render for Dock {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let screen = window.viewport_size();
         div().absolute().top_0().left_0().size_full().body(MD).text_color(FG)
-            .child(self.row(screen, cx)).children(self.tip_layer(screen)).children(self.welcome_layer(screen, cx)).children(self.popup_layer(screen, cx)).children(self.undo_layer(cx)).children(self.ghost()).children(self.ears(cx))
+            .child(self.row(screen, cx)).children(self.tip_layer(screen)).children(self.welcome_layer(screen, window, cx)).children(self.popup_layer(screen, cx)).children(self.undo_layer(cx)).children(self.ghost()).children(self.ears(cx))
     }
 }

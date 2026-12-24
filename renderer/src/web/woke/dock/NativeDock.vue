@@ -19,6 +19,7 @@ import { setAppHover } from '../ui/app-hover'
 import { tip as gameTip } from '../ui/tooltip/tooltip'
 import type { CardPicture } from './native-card'
 import { uiArt, WOKE_LOOKS } from '../ui/ui-art'
+import { uiScale } from '../ui/scale'
 import { clampUiSize, uiSize } from '../ui/ui-size'
 import { peekKey } from '../shared/key-peek'
 import { searchRequest } from '../search/widget'
@@ -163,7 +164,7 @@ onUnmounted(() => { pointAt(null); tips.disconnect() })
 
 const all = computed(() => JSON.stringify({
   // The toolbar's own pop-up over there picks them too.
-  look: { art: uiArt.value, size: uiSize.value },
+  look: { art: uiArt.value, size: uiSize.value, panel: uiScale.value },
   kept: kept.value,
   tip: tipOut.value,
   // The app keeps the pins; these are the ones from before it did.

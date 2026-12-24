@@ -27,7 +27,7 @@ use serde_json::{Value, json};
 use shelf::Message;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use woke_net::prices::{book::PriceBook, units::{PriceUnit, Rates}};
+use woke_net::prices::{book::PriceBook, units::Rates};
 use woke_settings::{Game, Settings};
 use zone::{Said, Zone};
 
@@ -86,7 +86,7 @@ impl World {
     pub fn poe2(&self) -> bool { self.facts.poe2 }
     pub fn rates(&self) -> Rates {
         let s = self.settings.borrow();
-        let pick = match s.value["woke"]["priceUnit"][if self.poe2() { "poe2" } else { "poe1" }].as_str() { Some("chaos") => PriceUnit::Chaos, Some("div") => PriceUnit::Divine, _ => PriceUnit::Exalt };
+        let pick = crate::price_unit(&s);
         self.prices.as_ref().map_or(Rates { pick, ..Default::default() }, |b| b.rates(pick))
     }
     pub fn change(&mut self, f: impl FnOnce(&mut Settings)) {

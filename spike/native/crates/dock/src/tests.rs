@@ -63,7 +63,7 @@ fn enter_opens_the_right_one(game: Game, cx: &mut TestAppContext) {
     o.settings.borrow_mut().set_open(id, false);
     o.find("loot filter");
     o.act(|d, _, cx| d.open_first(cx));
-    assert_eq!(o.said(), ["open woke-loot-filter", "peek woke-loot-filter"]);
+    assert_eq!(o.said(), ["open woke-loot-filter"], "Enter says nothing of its key");
     // Open already: Enter brings it up, it never shuts it.
     o.find("loot filter");
     o.act(|d, _, cx| d.open_first(cx));
@@ -124,6 +124,28 @@ fn looks_go_to_the_page(game: Game, cx: &mut TestAppContext) {
     o.act(|d, _, cx| d.set_looks(Looks { poe2: true, size: 160 }, cx));
     assert_eq!(o.said(), ["ui-size 160", "art poe2"]);
 }
+fn a_look_the_page_never_said(game: Game, cx: &mut TestAppContext) {
+    let mut o = Open::new(game, cx, |_| ());
+    // A theme picked before the page is up must not put its size back to 100.
+    let poe2 = game == Game::Poe1;
+    o.act(|d, _, cx| d.set_looks(Looks { poe2, size: 100 }, cx));
+    assert_eq!(o.said(), [if poe2 { "art poe2" } else { "art poe1" }]);
+}
+#[gpui::test]
+fn unsaid_poe1(cx: &mut TestAppContext) { a_look_the_page_never_said(Game::Poe1, cx) }
+#[gpui::test]
+fn unsaid_poe2(cx: &mut TestAppContext) { a_look_the_page_never_said(Game::Poe2, cx) }
+
+#[test]
+fn an_older_unit_still_counts() {
+    let mut s = Settings::new(Game::Poe2, Book::of(Game::Poe2).default.clone());
+    s.value["woke"]["priceUnit"] = Value::Null;
+    s.value["woke"]["poe2"] = json!({ "smallUnit": "chaos" });
+    assert_eq!(price_unit(&s), PriceUnit::Chaos);
+    s.value["woke"]["priceUnit"] = json!({ "poe2": "ex" });
+    assert_eq!(price_unit(&s), PriceUnit::Exalt);
+}
+
 #[gpui::test]
 fn looks_poe1(cx: &mut TestAppContext) { looks_go_to_the_page(Game::Poe1, cx) }
 #[gpui::test]

@@ -193,27 +193,29 @@ pub fn title_bar(window: &mut Window, set: Set, area: Bounds<Pixels>) {
 }
 
 /// The banner behind a window's title: `title` is the box round its capitals.
-pub fn crest(window: &mut Window, set: Set, title: Bounds<Pixels>) {
+pub fn crest(window: &mut Window, set: Set, title: Bounds<Pixels>) { crest_at(window, set, title, 1.) }
+/// The same in a window drawn `z` times as big.
+pub fn crest_at(window: &mut Window, set: Set, title: Bounds<Pixels>, z: f32) {
     // Each end's width, the ornament's least width, and how far up from the
     // title's middle the 60px banner starts.
-    let (cap, min, up) = if set == Set::Poe1 { (33., 52., 38.25) } else { (85., 73., 45.) };
+    let (cap, min, up) = if set == Set::Poe1 { (33. * z, 52. * z, 38.25 * z) } else { (85. * z, 73. * z, 45. * z) };
     let mid = title.center();
-    let inner = (f32::from(title.size.width) + 12.).max(min);
+    let inner = (f32::from(title.size.width) + 12. * z).max(min);
     let (x, y) = (f32::from(mid.x) - inner / 2. - cap, f32::from(mid.y) - up);
     let w = inner + 2. * cap;
     for (name, fx) in [("crest-fill-l", x + cap - 1.), ("crest-fill-r", x + w / 2.)] {
         if let Some(img) = set.get(name) {
-            part(window, &img, (3., 0., 2., 120.), rect(fx, y, inner / 2. + 1., 60.));
+            part(window, &img, (3., 0., 2., 120.), rect(fx, y, inner / 2. + 1., 60. * z));
         }
     }
     if let Some(img) = set.get("crest-centre") {
-        let cw = natural(&img).0 / 2.;
-        whole(window, &img, rect(f32::from(mid.x) - cw / 2., y, cw, 60.));
+        let cw = natural(&img).0 / 2. * z;
+        whole(window, &img, rect(f32::from(mid.x) - cw / 2., y, cw, 60. * z));
     }
     if let Some(img) = set.get("crest-left") {
-        whole(window, &img, rect(x, y, cap, 60.));
+        whole(window, &img, rect(x, y, cap, 60. * z));
     }
     if let Some(img) = set.get("crest-right") {
-        whole(window, &img, rect(x + w - cap, y, cap, 60.));
+        whole(window, &img, rect(x + w - cap, y, cap, 60. * z));
     }
 }

@@ -121,11 +121,15 @@ impl Dock {
 
     /// Every tool's look is the page's to keep: shown at once here, and told to it.
     pub(super) fn set_looks(&mut self, to: Looks, cx: &mut Context<Self>) {
-        let was = self.looks.replace(to);
-        if was.is_none_or(|w| w.poe2 != to.poe2) { cx.emit(DockEvent::Page(json!({ "id": "rail", "do": "art", "arg": if to.poe2 { "poe2" } else { "poe1" } }))) }
-        if was.is_none_or(|w| w.size != to.size) { cx.emit(DockEvent::Page(json!({ "id": "rail", "do": "ui-size", "arg": to.size.to_string() }))) }
+        // Only what was picked: the page may still have to say its own of the other.
+        let was = self.looks_now();
+        self.looks = Some(to);
+        if was.poe2 != to.poe2 { cx.emit(DockEvent::Page(json!({ "id": "rail", "do": "art", "arg": if to.poe2 { "poe2" } else { "poe1" } }))) }
+        if was.size != to.size { cx.emit(DockEvent::Page(json!({ "id": "rail", "do": "ui-size", "arg": to.size.to_string() }))) }
         cx.notify();
     }
+    /// Until the page has said: each game starts on its own art.
+    fn looks_now(&self) -> Looks { self.looks.unwrap_or(Looks { poe2: self.settings.borrow().poe2(), size: 100 }) }
     fn layout_menu(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let (flat, size) = { let s = self.settings.borrow(); (s.dock_flat(), s.dock_size()) };
         let head = |t: &'static str| div().flex().items_center().gap(px(6.)).px(px(8.)).pt(px(5.)).pb(px(3.)).text_size(SM).text_color(DIM).child(t);
@@ -134,8 +138,7 @@ impl Dock {
             .hover(|s| s.border_color(FRAME_HI).text_color(GOLD_HI)).child(t);
         let row = || div().flex().flex_none().gap(px(4.)).px(px(6.)).pb(px(5.));
         let rule = || div().h(px(1.)).mx(px(2.)).my(px(4.)).bg(LINE);
-        // Until the page has said: each game starts on its own art.
-        let looks = self.looks.unwrap_or(Looks { poe2: self.settings.borrow().poe2(), size: 100 });
+        let looks = self.looks_now();
         let me = cx.entity();
         let step = |sign: char, name: &'static str, by: i64| {
             let (to, me) = ((looks.size + by).clamp(UI_SIZES.0, UI_SIZES.1), me.clone());
