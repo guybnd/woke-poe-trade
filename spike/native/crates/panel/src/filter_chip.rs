@@ -28,7 +28,7 @@ impl Render for FilterChip {
         let pill = div().flex().flex_none().items_center().gap(px(4.)).h(px(18.)).px(px(6.)).rounded_full().whitespace_nowrap().num(XS);
         let chip = if v.mark == Mark::Small {
             pill.id("filter-chip").border_1().border_color(LINE_STRONG).text_color(WARN).bg(ca(0xe3b341, 0.12)).child(icon('\u{f422}', px(9.))).child("Small label in your filter").tooltip(tip(v.title.clone()))
-                .when(v.rule, |d| d.child(div().id("fix").flex().items_center().gap(px(3.)).px(px(6.)).rounded_full().bg(CHIP_ON).text_color(FG).cursor_pointer().hover(|s| s.bg(ACCENT).text_color(c(0))).child("Fix").child(icon('\u{f0d7}', px(9.))).tooltip(tip("Go to its rule")).on_click(opens)))
+                .when(v.rule, |d| d.child(div().id("fix").flex().items_center().gap(px(3.)).px(px(6.)).rounded_full().bg(CHIP_ON).text_color(FG).cursor_pointer().hover(|s| s.bg(ACCENT).text_color(c(0))).child("Fix").child(icon('\u{f0d7}', px(9.))).tooltip(tip("Go to its rule, or change it here")).on_click(opens)))
         } else {
             let shown = v.mark == Mark::Shown;
             pill.id("filter-chip").text_color(if v.mark == Mark::Dear { DOWN } else { DIM }).when(v.mark == Mark::Dear, |d| d.bg(ca(0xe0675a, 0.12))).child("Filter:").child(div().font_weight(gpui::FontWeight::BOLD).text_color(if shown { UP } else { DOWN }).child(if shown { "✓" } else { "✗" })).tooltip(tip(v.title.clone()))

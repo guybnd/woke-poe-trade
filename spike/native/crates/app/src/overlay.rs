@@ -898,9 +898,8 @@ impl Overlay {
     }
     /// The list beside a check, and what its clicks do.
     fn side(&self, about: About, card: bool, window: &mut Window, cx: &mut Context<Self>) -> (Entity<Side>, Subscription) {
-        let (folds, item) = (self.folds.clone(), about.item.clone());
+        let folds = self.folds.clone();
         let side = cx.new(|cx| Side::new(about, folds, card, cx));
-        self.tier_beside(&side, item, cx);
         let events = self.hear_side(&side, window, cx);
         (side, events)
     }
@@ -911,7 +910,6 @@ impl Overlay {
                 if let View::Check(p) = c.view.clone() { p.update(cx, |p, cx| p.pick_keystone(id, cx)) }
             },
             SideEvent::Open(url) => this.open_link(url, cx),
-            SideEvent::GoToRule(to) => if let Ok(to) = to.clone().downcast::<(woke_filter_ui::altf::Rule, Option<woke_loot::rows::Row>)>() { this.open_loot_at(Some((*to).clone()), w, cx) },
             SideEvent::Laid => cx.notify(),
             SideEvent::Unit(unit) => this.show_in(*unit, cx),
             SideEvent::Say(words) => if let Some(Open { shown: Shown::Window(Checked { view: View::Check(p), .. }), .. }) = &this.open { p.clone().update(cx, |p, cx| p.say(words.clone(), cx)) },
@@ -1079,10 +1077,8 @@ impl Overlay {
     fn side_of(&self, view: &View, cx: &mut Context<Self>) -> Option<Entity<Side>> {
         let View::Check(p) = view else { return None };
         let about = self.about(self.books.as_ref()?, &p.read(cx).item().clone())?;
-        let (folds, item) = (self.folds.clone(), about.item.clone());
-        let side = cx.new(|cx| Side::new(about, folds, false, cx));
-        self.tier_beside(&side, item, cx);
-        Some(side)
+        let folds = self.folds.clone();
+        Some(cx.new(|cx| Side::new(about, folds, false, cx)))
     }
     /// What the window and its list say.
     fn hear(&self, checked: &Checked, window: &mut Window, cx: &mut Context<Self>) -> Vec<Subscription> {

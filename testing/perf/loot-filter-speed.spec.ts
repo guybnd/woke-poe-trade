@@ -1,6 +1,6 @@
 // How long today's loot filter window takes for each thing you do: when the
 // screen shows it, when all it changes is done, and the longest the window
-// stood still. spike/native/crates/filter-ui/examples/speed.rs times the native
+// stood still. spike/native/crates/look/examples/filter_speed.rs times the native
 // one, with the same steps on the same prices.
 import fs from 'fs'
 import path from 'path'

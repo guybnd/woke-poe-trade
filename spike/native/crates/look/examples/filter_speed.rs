@@ -61,7 +61,6 @@ impl Run {
         let at = Instant::now();
         self.win.update(cx, |_, w, cx| go(w, cx)).unwrap();
         let handled = ms(at.elapsed());
-        eprintln!("handled {name} {handled:.0}");
         drawn(self.win, cx).await;
         let shown = ms(at.elapsed());
         let mut right = shown;
@@ -84,12 +83,10 @@ fn main() {
     woke_ui::art::set_fetch(move |url| std::fs::read(icons.join(url.split_once("poecdn.com/")?.1)).ok());
     woke_panel::item_tip::set_data_root(public.clone());
     gpui_platform::application().run(move |cx| {
-        eprintln!("started");
         woke_ui::init(assets.as_ref(), cx);
         let opening = cx.open_window(WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds(point(px(0.), px(0.)), size(px(SIZE.0), px(SIZE.1))))), ..Default::default() }, |_, cx| cx.new(|_| Stage(None)));
         cx.spawn(async move |cx| {
             let win = opening.await.unwrap();
-            eprintln!("window open");
             let stage = win.update(cx, |_, _, cx| cx.entity()).unwrap();
             let win: AnyWindowHandle = win.into();
             let gap = Rc::new(Cell::new(0.));
