@@ -51,11 +51,12 @@ export default ({ game, how, say, where, gets }) => {
     where(dock, words, 'dock'); where(seen, said)
     places = { ...dock, ...seen, ...words }
   }
-  let places = {}
+  let places = {}, front = true, /** Where the open overlay last saw the mouse. */ stood = ''
   const on = name => inside(mouse, places[name])
   /** A pin takes the mouse once it rested on it, or with the overlay open. */
   const held = () => inside(mouse, pinned()) && (!app.front || (rested && Date.now() - rested > 900))
   function moved (to) {
+    if (!app.front) { if (how === 'same-pixel' && String(to) === stood) return; stood = String(to) }
     const was = inside(mouse, pinned()), id = icons().find(i => inside(to, place(i)))
     mouse = to
     if (!inside(to, pinned())) { rested = 0; fading = false } else if (!was || !rested) rested = Date.now()
@@ -78,7 +79,8 @@ export default ({ game, how, say, where, gets }) => {
     } else if (app.front) gets('click')
   }
   const app = {
-    front: true,
+    get front () { return front },
+    set front (on) { front = on; if (!on && how === 'opens-blind') { open = null; setImmediate(tell) } },
     heard (what, rest) {
       const n = rest.split(' ').map(Number)
       if (['move', 'click', 'right', 'drag'].includes(what)) moved(n.slice(0, 2))

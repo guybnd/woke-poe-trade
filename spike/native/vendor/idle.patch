@@ -247,7 +247,7 @@ index 4ad4cc77b..29f244764 100644
  
      pub fn drain_events(&self) -> Vec<PlatformInput> {
 diff --git a/vendor/gpui_platform_windows/src/events.rs b/vendor/gpui_platform_windows/src/events.rs
-index b28715e32..8cd0a8b8c 100644
+index b28715e32..6ed657687 100644
 --- a/vendor/gpui_platform_windows/src/events.rs
 +++ b/vendor/gpui_platform_windows/src/events.rs
 @@ -31,6 +31,8 @@ pub(crate) const WM_GPUI_GPU_DEVICE_LOST: u32 = WM_GPUI_KEYBOARD_LAYOUT_CHANGED
@@ -272,7 +272,42 @@ index b28715e32..8cd0a8b8c 100644
              WM_GPUI_CURSOR_STYLE_CHANGED | WM_GPUI_FORCE_UPDATE_WINDOW => {
                  self.handle_gpui_events(handle, msg, wparam, lparam)
              }
-@@ -1287,11 +1291,28 @@ impl WindowsWindowInner {
+@@ -352,6 +356,9 @@ impl WindowsWindowInner {
+     }
+ 
+     fn handle_mouse_move_msg(&self, handle: HWND, lparam: LPARAM, wparam: WPARAM) -> Option<isize> {
++        // Back after it was elsewhere: heard also where it stood when it left. That place may
++        // hold something new by now.
++        let came = !self.state.hovered.get();
+         self.start_tracking_mouse(handle, TME_LEAVE);
+         self.restore_cursor_after_hide();
+ 
+@@ -377,7 +384,7 @@ impl WindowsWindowInner {
+         // repaints under the cursor (e.g. command palette opening). These are not
+         // real mouse movements and should not move the editor cursor or clobber
+         // selections. A real move always has a different position OR a button held.
+-        if pressed_button.is_none() && new_position == self.state.mouse_position.get() {
++        if !came && pressed_button.is_none() && new_position == self.state.mouse_position.get() {
+             return Some(1);
+         }
+         self.state.mouse_position.set(new_position);
+@@ -397,10 +404,14 @@ impl WindowsWindowInner {
+     }
+ 
+     fn handle_mouse_leave_msg(&self) -> Option<isize> {
+-        self.state.hovered.set(false);
++        let was = self.state.hovered.replace(false);
+         // The next window's `WM_SETCURSOR` picks its own cursor, so we just clear
+         // the flag for tight `is_cursor_visible()` semantics.
+         self.state.cursor_visible.store(true, Ordering::Relaxed);
++        // Told twice, it would draw everything again for nothing.
++        if !was {
++            return Some(0);
++        }
+         if let Some(mut callback) = self.state.callbacks.hovered_status_change.take() {
+             callback(false);
+             self.state
+@@ -1287,11 +1298,28 @@ impl WindowsWindowInner {
      ) -> Option<isize> {
          self.report_visibility();
          if wparam.0 == 1 {
@@ -301,7 +336,7 @@ index b28715e32..8cd0a8b8c 100644
      /// The vsync thread saw the window become presentable or stop being so.
      /// Cloaking, e.g. switching virtual desktops, sends the window no message
      /// of its own.
-@@ -1303,6 +1324,25 @@ impl WindowsWindowInner {
+@@ -1303,6 +1331,25 @@ impl WindowsWindowInner {
          Some(0)
      }
  
@@ -327,7 +362,7 @@ index b28715e32..8cd0a8b8c 100644
      // The window procedure can run while GPUI is updating this window (e.g.
      // `ShowWindow` from an action handler), so deliver observers after that
      // update completes, as activation does. The state is read at delivery so
-@@ -1362,11 +1402,14 @@ impl WindowsWindowInner {
+@@ -1362,11 +1409,14 @@ impl WindowsWindowInner {
          // between) is treated as a forced render so it both clears
          // `skip_draws` and bypasses the view cache.
          self.state.force_render_pending.set(true);
@@ -343,7 +378,7 @@ index b28715e32..8cd0a8b8c 100644
          None
      }
  
-@@ -1379,16 +1422,22 @@ impl WindowsWindowInner {
+@@ -1379,16 +1429,22 @@ impl WindowsWindowInner {
              }
              // Validate the region so a nested message pump doesn't keep
              // re-dispatching WM_PAINT for the still-invalid region in a busy

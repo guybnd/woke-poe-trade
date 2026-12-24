@@ -146,6 +146,35 @@ const play = [
     const got = await p.got()
     finds.check('the game got neither click', !got && await p.front(), got)
   }),
+  part('dock-while-playing/opened-again', 60, "Opened again, the overlay hears the mouse where it stood the last time, and one that is on an icon already: the card opens both times.", '', async (p, finds, game) => {
+    game.enter('map')
+    await p.overlay(true)
+    await mustCard(p, 'whats-new')
+    const open = icon(p, 'whats-new')
+    await p.overlay(false)
+    await away(p)
+    await p.overlay(true)
+    // To the very pixel it was on: a step beside it first would hide the fault.
+    const now = await needIcon(p, 'whats-new')
+    if (!near(now, open, 0)) throw new NotReached(`the icon isn't where it was: ${show(open)}, then ${show(now)}`)
+    finds.check('the mouse back on the same pixel opens the card', await card(p, 'whats-new'), await inTheWay(p))
+    await p.keep('same-pixel')
+
+    await p.overlay(false)
+    await away(p)
+    // The row moves as the overlay opens: a place that is on the icon before and after.
+    const both = cross(await needIcon(p, 'whats-new'), open)
+    if (both[2] < 4 || both[3] < 4) throw new NotReached('the icon has no place in common before and after the overlay opens')
+    await over(p, both)
+    finds.check('while you play its card opens', await p.wait(() => p.place('dock', 'card whats-new'), 3000))
+    await p.overlay(true)
+    // The card of before goes as it opens: this is the one after.
+    await sleep(700)
+    finds.check('with the mouse left on it the card is there after the overlay opened', await p.wait(() => p.place('dock', 'card whats-new'), 2500), await inTheWay(p))
+    await p.keep('left-on-it')
+    await p.overlay(false)
+    await away(p)
+  }, { covers: [] }),
   part('pins', 150, "A pinned card lets a quick click through to the game, takes the mouse after a rest, does its button, moves by its head and keeps one place for maps and one for hideouts, turns see-through and is unpinned.", '', async (p, finds, game, ctx, s) => {
     game.enter('map')
     await press(p, 'pin-card', await menu(p, 'whats-new'))

@@ -464,6 +464,8 @@ impl Play {
             }))
             .when(self.core.pins.has(id), |d| d.child(div().absolute().top(px(-5.)).left(px(-5.)).child(icon(glyph("fa-thumbtack"), XS).text_color(ACCENT))))
             .on_hover(cx.listener(move |this, on: &bool, _, cx| this.hover(Spot::Icon(id), *on, cx)))
+            // The mouse was on it before the overlay opened: that's no coming, so `on_hover` says nothing.
+            .on_mouse_move(cx.listener(move |this, _, _, cx| if this.core.active && !this.core.is_over(Spot::Icon(id)) { this.hover(Spot::Icon(id), true, cx) }))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.down(id, cx) }))
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| { cx.stop_propagation(); this.with(cx, |c| c.right(id)) }))
             .on_click(cx.listener(move |this, _, _, cx| this.up(id, cx)))
@@ -984,6 +986,35 @@ mod tests {
             assert!(inside(0) && inside(1) && word[2].as_f64().unwrap() == (40. * z as f64).round(), "{game:?}: {word} in {card}");
         }
     }
+    /// The overlay opens with the mouse already on an icon: its card opens as it does today, without leaving first.
+    fn opened_under_the_mouse(game: Game, cx: &mut TestAppContext) {
+        let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
+        let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
+        play.update(cx, |p, cx| { p.state(true, false, false, cx); p.from_page(json!({ "icons": [{ "id": "boss-runs", "title": "Boss runs", "show": true, "card": { "h": 200, "parts": [] } }] }), cx) });
+        for _ in 0..3 { cx.update(|w, _| w.refresh()); cx.run_until_parked() }
+        let icon = Spot::Icon("boss-runs");
+        let at = play.read_with(cx, |p, _| p.icons.borrow()["boss-runs"].center());
+        // While you play the game side says so, and the overlay's window is handed the move.
+        play.update(cx, |p, cx| p.mouse_over(&[icon.number()], cx));
+        cx.simulate_mouse_move(at, None, Modifiers::none());
+        play.update(cx, |p, cx| p.state(true, true, false, cx));
+        cx.run_until_parked();
+        assert!(!play.read_with(cx, |p, _| p.core.is_over(icon)), "{game:?}: opened, it knows of no mouse yet");
+        // The one it hears when it opened (platform.rs `opened`).
+        cx.simulate_mouse_move(at, None, Modifiers::none());
+        assert!(play.read_with(cx, |p, _| p.core.is_over(icon)), "{game:?}: the mouse on it is heard");
+        play.update(cx, |p, cx| p.with(cx, |c| { let later = c.world.now + 1000.; c.tick(later) }));
+        assert!(play.read_with(cx, |p, _| p.core.is_open("boss-runs")), "{game:?}: its card opens");
+        // More moves on it change nothing, and off it the card goes.
+        cx.simulate_mouse_move(at + point(px(2.), px(2.)), None, Modifiers::none());
+        assert!(play.read_with(cx, |p, _| p.core.is_open("boss-runs")));
+        cx.simulate_mouse_move(point(px(3.), px(3.)), None, Modifiers::none());
+        assert!(!play.read_with(cx, |p, _| p.core.is_over(icon)), "{game:?}: gone from it");
+    }
+    #[gpui::test]
+    fn the_overlay_opens_under_the_mouse_poe1(cx: &mut TestAppContext) { opened_under_the_mouse(Game::Poe1, cx) }
+    #[gpui::test]
+    fn the_overlay_opens_under_the_mouse_poe2(cx: &mut TestAppContext) { opened_under_the_mouse(Game::Poe2, cx) }
     fn in_a_card(game: Game, cx: &mut TestAppContext) {
         let settings = Rc::new(RefCell::new(Settings::new(game, Book::of(game).default.clone())));
         let (play, cx) = cx.add_window_view(|_, cx| Play::new(settings, 0., cx));
