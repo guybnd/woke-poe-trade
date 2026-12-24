@@ -23,16 +23,23 @@ set -euo pipefail
 cd "$(dirname "$0")"
 SLUG=guybnd/woke-poe-trade
 IMAGE=woke-runner
-# name, label, CPUs, memory. The big one takes the tests; the small one takes
-# the jobs that only decide or add up, so those never wait behind tests. One big
-# one: the machine's 30 GB are often nearly full of other projects' work.
+# name, label, CPUs, memory. The big ones take the tests; the small one takes
+# the jobs that only decide or add up, so those never wait behind tests. The
+# machine is shared with other projects' CI and work: a test job waits for room
+# in its slot pool (job-started.sh), so when the machine is idle these can use
+# all of it. The caps are only there so a runaway job dies, not the machine.
 RUNNERS=(
-  "woke-devbox-1 woke-devbox 0-7 6g"
-  "woke-devbox-small woke-devbox-small 8-9 1g"
+  "woke-devbox-1 woke-devbox 0-15 10g"
+  "woke-devbox-2 woke-devbox 0-15 10g"
+  "woke-devbox-small woke-devbox-small 0-15 1g"
 )
 # All of them together, whatever each is allowed.
 SLICE=wokerunner.slice
-SLICE_MAX=7G
+SLICE_MAX=16G
+# The machine's slot pool (see job-started.sh): its program and settings, and
+# what the machine writes for it, read-only; its state, which holds nothing but
+# who waits and who runs, writable. The machine never follows a link in there.
+POOL="-v /opt/slotpool:/opt/slotpool:ro -v /run/slotpool:/run/slotpool -v /run/slotpool-host:/run/slotpool-host:ro"
 # Their own docker network, apart from the machine's other containers.
 NET=woke-runner
 
@@ -78,15 +85,15 @@ slice () {
 # itself ends up with none of it, and no way to gain any.
 CAPS="--cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --cap-add KILL --security-opt no-new-privileges"
 
-# No docker socket and none of the host's folders. The memory cap has no swap on
-# top: a job over it dies, not the machine.
+# No docker socket and none of the host's folders but the slot pool's. The memory
+# cap has no swap on top: a job over it dies, not the machine.
 up () {
   local name=$1 label=$2 cpus=$3 mem=$4
   network
   sudo docker run -d --init --network $NET --name "$name" --hostname "$name" --restart unless-stopped \
     --cgroup-parent $SLICE --cpuset-cpus "$cpus" --cpu-shares 128 --memory "$mem" --memory-swap "$mem" --pids-limit 4096 --oom-score-adj 500 \
     $CAPS --shm-size 1g \
-    --stop-signal INT --stop-timeout 60 -v "$name:/runner" $IMAGE > /dev/null
+    --stop-signal INT --stop-timeout 60 $POOL -v "$name:/runner" $IMAGE > /dev/null
   say "$name up ($label, CPUs $cpus, $mem)"
 }
 
@@ -125,6 +132,15 @@ update () {
   for r in "${RUNNERS[@]}"; do
     read -r name label cpus mem <<< "$r"
     if has "$name"; then sudo docker rm "$name" > /dev/null; up "$name" "$label" "$cpus" "$mem"; checked "$name" "$mode"; fi
+  done
+  # Runners added to RUNNERS since the install.
+  for r in "${RUNNERS[@]}"; do
+    read -r name label cpus mem <<< "$r"
+    has "$name" && continue
+    gh api -X POST "repos/$SLUG/actions/runners/registration-token" --jq .token |
+      sudo docker run --rm -i --init --network $NET $CAPS -v "$name:/runner" $IMAGE register $SLUG "$name" "$label"
+    up "$name" "$label" "$cpus" "$mem"
+    checked "$name" "$mode"
   done
   gh variable set WOKE_DEVBOX -R $SLUG --body "$mode"
 }

@@ -24,24 +24,21 @@ fn login_file() -> PathBuf { paths::kept().join("login.bin") }
 /// Both windows share it, so the trade site is signed in too.
 fn data_folder() -> PathBuf { paths::kept().join("web") }
 
+/// The client's calls go with the kept login.
+pub fn give_login(client: &Client) {
+    if let Some(kept) = vault::load(&login_file()).and_then(Secret::new) { client.set_session(Some(&kept)) }
+}
 /// Forgets the login: the kept one, and all the browser window kept.
 pub fn sign_out() -> std::io::Result<()> {
     vault::forget(&login_file())?;
     match std::fs::remove_dir_all(data_folder()) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e), _ => Ok(()) }
 }
 
-/// The player's switches, as today's app starts: the browser ones off, the circle on. There is no
-/// settings screen yet: `settings.json` in the app's own folder has them.
-#[derive(Clone, Copy, serde::Deserialize)]
-#[serde(default, rename_all = "camelCase")]
+/// The player's switches (`Overlay::apply_settings` keeps them), as today's app starts: the browser off, the circle on.
+#[derive(Clone, Copy)]
 pub struct Settings { pub builtin_browser: bool, pub stash_reader: bool, /** The circle on the checked item. */ pub circle: bool }
 impl Default for Settings {
     fn default() -> Settings { Settings { builtin_browser: false, stash_reader: false, circle: true } }
-}
-impl Settings {
-    pub fn read() -> Settings {
-        std::fs::read(paths::kept().join("settings.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
-    }
 }
 
 struct Window { id: u64, browser: Browser }
@@ -72,7 +69,7 @@ impl Web {
         cx.spawn(async move |this, cx| while let Some((id, e)) = heard.next().await {
             if this.update(cx, |this: &mut Web, cx| this.heard(id, e, cx)).is_err() { break }
         }).detach();
-        Web { settings: Settings::read(), client: None, trade: None, login: None, signing_in: Arc::default(), asking: false, next: None, tell, count: 0 }
+        Web { settings: Settings::default(), client: None, trade: None, login: None, signing_in: Arc::default(), asking: false, next: None, tell, count: 0 }
     }
     /// What the panel draws by.
     pub fn for_panel(&self) -> woke_panel::Web {
@@ -81,7 +78,7 @@ impl Web {
 
     /// The game's client: from here on its calls go with the kept login.
     pub fn connected(&mut self, client: &Client) {
-        if let Some(kept) = vault::load(&login_file()).and_then(Secret::new) { client.set_session(Some(&kept)) }
+        give_login(client);
         self.client = Some(client.clone());
     }
     /// The game closed.
@@ -185,7 +182,7 @@ impl Web {
                     w.browser.focus();
                 }
             }
-            Event::Started { .. } | Event::Said(_) | Event::Link(_) => {}
+            Event::Started { .. } | Event::Said(_) | Event::Link(_) | Event::Lean | Event::Ending => {}
             Event::Login(value) => if is_login { self.try_login(id, value, cx) },
             Event::Failed(e) => cx.emit(WebEvent::Log(format!("browser window: {e}"))),
             Event::Closed { cleanly } => {

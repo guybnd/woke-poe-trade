@@ -1,5 +1,6 @@
 //! Loot prices as text (loot-game.ts): kept in chaos, read in chaos, exalts or divines.
 use woke_loot::js;
+pub use woke_net::prices::units::PriceUnit;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Label { C, Ex, Div }
@@ -18,6 +19,8 @@ pub struct Rates {
     pub poe2: bool,
     pub divine: Option<f64>,
     pub exalt: Option<f64>,
+    /// The unit you read prices in: exalts in PoE 2 unless you pick another.
+    pub pick: PriceUnit,
 }
 
 pub fn grouped(n: f64) -> String {
@@ -33,9 +36,10 @@ pub fn grouped(n: f64) -> String {
 impl Rates {
     pub fn label(&self, v: f64, name: Option<&str>) -> Label {
         let rounded = |n: f64| if n >= 10. { js::round(n) } else { js::fixed(n, 1) };
+        if self.pick == PriceUnit::Divine && self.divine.is_some_and(|d| d > 0.) { return Label::Div }
         if let Some(d) = self.divine.filter(|d| *d > 0. && v > 0. && name != Some("Divine Orb"))
             && rounded(v) >= rounded(d) && rounded(v / d) >= 1. { return Label::Div }
-        if self.poe2 && v < 1. && self.exalt.is_some_and(|e| e > 0.) { return Label::Ex }
+        if self.poe2 && self.exalt.is_some_and(|e| e > 0.) && (self.pick == PriceUnit::Exalt || self.pick == PriceUnit::Chaos && v < 1.) { return Label::Ex }
         Label::C
     }
     fn per(&self, l: Label) -> f64 {
@@ -82,7 +86,7 @@ mod tests {
     use super::*;
     #[test]
     fn units() {
-        let one = Rates { poe2: false, divine: Some(174.), exalt: None };
+        let one = Rates { poe2: false, divine: Some(174.), exalt: None, pick: PriceUnit::Exalt };
         assert_eq!(one.text(0.25, None), "0.25c");
         assert_eq!(one.text(1.54, None), "1.5c");
         assert_eq!(one.text(12.4, None), "12c");
@@ -92,8 +96,10 @@ mod tests {
         assert_eq!(one.divs(174. * 3.44), "3.4 div");
         assert_eq!(one.divs(174. * 12.), "12 div");
         assert_eq!(one.divs(50.), "50c");
-        let two = Rates { poe2: true, divine: Some(20.), exalt: Some(0.1) };
-        assert_eq!(two.text(0.5, None), "5 ex");
-        assert_eq!(two.ruler_text(2.5), "2.5c");
+        let two = Rates { poe2: true, divine: Some(20.), exalt: Some(0.1), pick: PriceUnit::Exalt };
+        assert_eq!((two.text(0.5, None), two.ruler_text(2.5), two.text(30., None)), ("5 ex".into(), "25ex".into(), "1.5 div".into()));
+        let chaos = Rates { pick: PriceUnit::Chaos, ..two };
+        assert_eq!((chaos.text(0.5, None), chaos.ruler_text(2.5)), ("5 ex".into(), "2.5c".into()));
+        assert_eq!(Rates { pick: PriceUnit::Divine, ..one }.text(1.74, None), "0.01 div");
     }
 }

@@ -1,6 +1,8 @@
-# Native spike
+# The native app
 
-Throwaway: the price check and the loot filter as a native Windows app in Rust, to compare with today's app. Never merges to master, never ships.
+Today's app in Rust, Windows only: price check, loot filter, dock and settings native, the other windows as today's pages in WebView2. Guy went for it on 24 December 2026. It lives on its own branch, not on master, and nothing is released without him.
+
+`start.cmd` starts a release build from this checkout as a player would.
 
 **Start with [STATUS.md](STATUS.md).** What the other tools need: [WINDOWS.md](WINDOWS.md).
 
@@ -25,8 +27,9 @@ Throwaway: the price check and the loot filter as a native Windows app in Rust, 
 | Left in our own process | 1.5 MB, once | the same |
 | All of it gone after closing | 274–376 ms, nothing killed by force | the same |
 
-- A program not built with MSVC needs `WebView2Loader.dll` beside it: `tools/webview2-loader.sh <program folder>` puts it there. Packaging must call it.
-- `settings.json` in the app's own folder has `builtinBrowser` and `stashReader`, both off until set. `app/src/web.rs` is its only reader.
+- A program not built with MSVC carries `WebView2Loader.dll` in itself (`crates/web/build.rs`): nothing to copy beside it.
+- Settings are in `apt-data/config.json` in the app's own folder, copied from today's app at the first start. `app/src/host.rs` is their one owner; `builtinBrowser` and `stashReader` come from there.
+- What breaks leaves a report in `crash-reports` there. A panic costs the part it was in (`vendor/README.md`); after a crash a second process starts the app again (`app/src/faults.rs`), unless it was started with a flag.
 
 Only written, never run:
 

@@ -3,12 +3,13 @@
 //! out the words; the rule is looked for off the window's thread.
 pub mod says;
 
-use crate::altf::{self, AREA, Found, Rule, Spot, Trail};
+use crate::altf::{self, Found, Rule, Spot, Trail};
 use crate::edit::set_item;
 use crate::footer::woke_reload::Reload;
 use crate::item_facts::item_facts;
 use crate::look::*;
 use crate::model::{Filter, FilterEvent};
+use crate::new_file;
 use crate::nav::{Focus, Gear, Loot, Nav, Tab};
 use crate::pages::PageCx;
 use crate::parts::bits::{empty, ghost, icon_button};
@@ -26,6 +27,7 @@ use woke_core::ParsedItem;
 use woke_loot::Str;
 use woke_loot::cats::Kind;
 use woke_loot::compose::Built;
+use woke_loot::doc::Doc;
 use woke_loot::edits::{self, Edit, What};
 use woke_loot::history::Part;
 use woke_loot::matcher::Facts;
@@ -56,12 +58,14 @@ const SEEN: &str = "hint-loot-filter-altf";
 pub struct ItemCard {
     p: PageCx,
     focus: FocusHandle,
-    reload: Option<Reload>,
     copy: Option<Copy>,
-    area: f64,
+    /// The area level you typed for this item; else the one you're in.
+    area: Option<f64>,
     found: Option<Arc<Found>>,
     /// The build and area level `found` is of, and the one being looked in.
-    of: Option<(Arc<Built>, f64)>,
+    of: Option<(Arc<Built>, f64, Option<Arc<Doc>>)>,
+    /// What the game does with it on the older version it still runs.
+    older: Option<String>,
     finding: Option<Task<()>>,
     /// The filter's settings when the facts below were worked out.
     stamp: Option<(u64, usize)>,
@@ -81,28 +85,31 @@ impl Focusable for ItemCard { fn focus_handle(&self, _: &App) -> FocusHandle { s
 
 impl ItemCard {
     pub fn new(filter: Entity<Filter>, reload: Option<Reload>, cx: &mut Context<Self>) -> ItemCard {
+        filter.update(cx, |f, _| f.reloads_with(reload));
         let popups = cx.new(|cx| Popups::new(&filter, cx));
         let nav = cx.new(|_| Nav::default());
         let subs = vec![
             cx.observe(&filter, |this, _, cx| { this.work(cx); cx.notify() }),
             cx.observe(&popups, |_, _, cx| cx.notify()),
-            cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| if let FilterEvent::Toast(t) = e { this.say(t.clone(), cx) }),
+            cx.subscribe(&filter, |this, _, e: &FilterEvent, cx| if let FilterEvent::Toast(t) | FilterEvent::Switched(t, _) = e { this.say(t.clone(), cx) }),
         ];
         ItemCard {
-            p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), reload, copy: None, area: AREA, found: None, of: None, finding: None, stamp: None, score: None, says: None,
+            p: PageCx { filter, popups, nav }, focus: cx.focus_handle(), copy: None, area: None, found: None, of: None, older: None, finding: None, stamp: None, score: None, says: None,
             trail: None, tour: 0, toast: None, toasts: 0, moved: Point::default(), grab: None, _subs: subs,
         }
     }
     /// Another item under the mouse.
     pub fn show(&mut self, text: String, parsed: Option<Arc<ParsedItem>>, cx: &mut Context<Self>) {
         self.copy = Some(Copy { text, parsed, facts: None });
-        (self.found, self.of, self.finding, self.stamp, self.trail, self.score, self.says, self.toast) = (None, None, None, None, None, None, None, None);
+        self.area = None;
+        (self.found, self.of, self.older, self.finding, self.stamp, self.trail, self.score, self.says, self.toast) = (None, None, None, None, None, None, None, None, None);
         self.p.popups.update(cx, |p, cx| if p.any() { p.close(cx) });
         self.work(cx);
         cx.notify();
     }
     /// Closes what is open over the card. False: nothing was.
     pub fn back_out(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.p.filter.read(cx).new_file_steps().is_some() { self.p.filter.update(cx, |f, cx| f.close_new_file(false, cx)); return true }
         let any = self.p.popups.read(cx).any();
         if any { self.p.popups.update(cx, |p, cx| p.close(cx)) }
         any
@@ -123,25 +130,33 @@ impl ItemCard {
     /// Works out what changed: called on a new item, an edit and a finished build.
     fn work(&mut self, cx: &mut Context<Self>) {
         let filter = self.p.filter.clone();
+        if self.copy.is_none() { return }
+        let old = filter.update(cx, |f, cx| f.older(cx));
+        if old.is_none() { self.older = None }
         let f = filter.read(cx);
         let (Some(copy), Some(c)) = (&mut self.copy, f.ctx()) else { return };
         let facts = copy.facts.get_or_insert_with(|| item_facts(&c, &copy.text, copy.parsed.as_deref()));
-        facts.area_level = Some(self.area);
+        let area = self.area.unwrap_or_else(|| f.area_level());
+        facts.area_level = Some(area);
         let now = f.settings_now();
         self.trail.get_or_insert_with(|| Trail::new(now.clone())).look(&now, |a, b| f.describe(a, b));
         if self.stamp != Some(f.stamp()) {
             self.stamp = Some(f.stamp());
             self.score = self.found.as_ref().filter(|x| x.scored()).and_then(|x| score_card::score(&c, &f.cfg.presets.weights, f.level(), facts, x.rule.as_ref()?, &f.mods_of(facts)));
-            self.says = self.found.as_ref().and_then(|x| says(f, facts, x, self.score.as_ref()));
+            self.says = self.found.as_ref().zip(says::View::of(f)).map(|(x, v)| says(&v, facts, x, self.score.as_ref()));
         }
         let Some(built) = f.built.clone() else { return };
-        if self.of.as_ref().is_some_and(|(b, area)| Arc::ptr_eq(b, &built) && *area == self.area) { return }
-        self.of = Some((built.clone(), self.area));
+        if self.of.as_ref().is_some_and(|(b, of, o)| Arc::ptr_eq(b, &built) && *of == area && o.as_ref().map(Arc::as_ptr) == old.as_ref().map(Arc::as_ptr)) { return }
+        self.of = Some((built.clone(), area, old.clone()));
         let (facts, prices) = (facts.clone(), f.currency().on);
-        let job = cx.background_spawn(async move { altf::find(&built, &facts, prices) });
+        let job = cx.background_spawn(async move {
+            let found = altf::find(&built, &facts, prices);
+            let older = old.and_then(|o| altf::in_older(&built, &o, &facts, found.row.as_ref()));
+            (found, older)
+        });
         self.finding = Some(cx.spawn(async move |this, cx| {
-            let found = job.await;
-            let _ = this.update(cx, |this, cx| { this.found = Some(Arc::new(found)); this.stamp = None; this.work(cx); cx.notify() });
+            let (found, older) = job.await;
+            let _ = this.update(cx, |this, cx| { (this.found, this.older) = (Some(Arc::new(found)), older); this.stamp = None; this.work(cx); cx.notify() });
         }));
     }
     fn facts(&self) -> Option<&Facts> { self.copy.as_ref()?.facts.as_ref() }
@@ -194,10 +209,7 @@ impl ItemCard {
         let r = found.rule.as_ref()?;
         Some((r.kind.clone(), r.tier.clone(), Some(r.signature.clone())))
     }
-    fn save(&mut self, cx: &mut Context<Self>) {
-        self.p.filter.update(cx, |f, cx| f.save(cx));
-        if let Some(r) = self.reload.clone() { let file = self.p.filter.read(cx).file(); r(&file, cx) }
-    }
+    fn save(&mut self, cx: &mut Context<Self>) { self.p.filter.update(cx, |f, cx| f.save(cx)) }
     fn step_back(&mut self, redo: bool, cx: &mut Context<Self>) {
         let Some(to) = self.trail.as_mut().and_then(|t| if redo { t.redo() } else { t.undo() }) else { return };
         self.p.filter.update(cx, |f, cx| f.restore(&to, cx));
@@ -238,6 +250,21 @@ impl ItemCard {
 
     // ---- drawing ----
 
+    /// The game uses another filter, or an older version of this one.
+    fn banner(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let f = self.p.filter.read(cx);
+        let (can, off) = (f.reload().is_some(), f.saving);
+        let reload = |words: &'static str, cx: &mut Context<Self>| crate::banner_button("banner-reload").child(words).on_click(cx.listener(|this, _, _, cx| this.p.filter.update(cx, |f, cx| f.reload_now(cx))));
+        let (text, act) = if let Some(name) = f.wrong_in_game() {
+            (format!("Your changes won't show in game: it's using \"{name}\", not your saved copy."), can.then(|| reload("Use mine in game", cx)))
+        } else {
+            let (is, old) = (self.older.as_ref()?, f.dirty());
+            let act = if old { Some(crate::banner_button("banner-save").child("Save").map(|d| if off { d.opacity(0.5) } else { d.on_click(cx.listener(|this, _, _, cx| this.save(cx))) })) } else { can.then(|| reload("Reload", cx)) };
+            (format!("Your game is still on an older version of this filter. There, this item {is}. {}", if old { "Save to bring it up to date." } else { "Reload it to use this one." }), act)
+        };
+        Some(crate::warning(text).children(act).into_any_element())
+    }
+
     fn cap(key: impl Into<SharedString>, lit: bool) -> gpui::Div {
         div().px(px(5.)).border_1().border_b_2().border_color(LINE_STRONG).rounded(px(2.)).num(XS).bold().when(!lit, |d| d.opacity(0.55)).child(key.into())
     }
@@ -250,8 +277,8 @@ impl ItemCard {
         let art = item_art(self.p.filter.read(cx), if own { title } else { facts.base_type.as_deref().unwrap_or(&facts.name) }, 40.);
         let me = cx.entity();
         let area = levels.then(|| {
-            let set = on(move |v: f64, _: &mut Window, cx: &mut App| me.update(cx, |this, cx| if (1. ..=86.).contains(&v) { this.area = v.round(); this.work(cx); cx.notify() }));
-            div().id("area").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(DIM).child("AL").child(number("area-level", self.area, set, window, cx)).tooltip(tip("Area level: AreaLevel conditions use it"))
+            let set = on(move |v: f64, _: &mut Window, cx: &mut App| me.update(cx, |this, cx| if (1. ..=86.).contains(&v) { this.area = Some(v.round()); this.work(cx); cx.notify() }));
+            div().id("area").flex().flex_none().items_center().gap(px(4.)).num(XS).text_color(DIM).child("AL").child(number("area-level", self.area.unwrap_or_else(|| self.p.filter.read(cx).area_level()), set, window, cx)).tooltip(tip("Area level: AreaLevel conditions use it"))
         });
         let go = self.go_words().map(|words| div().id("go").flex().flex_none().items_center().gap(px(6.)).px(px(10.)).py(px(4.)).border_1().border_color(c(0xe0b860)).rounded(px(2.)).num(SM).text_color(c(0xf3d48a)).bg(ca(0xe0b860, 0.16)).cursor_pointer().hover(|s| s.bg(ca(0xe0b860, 0.26)))
             .child(Self::cap("G", lit)).child("Go to rule ›").tooltip(tip(words)).on_click(cx.listener(|this, _, _, cx| this.go(cx))));
@@ -312,7 +339,7 @@ impl ItemCard {
         let left = match (&f.error, mine.len()) {
             (Some(e), _) => div().text_color(DOWN).truncate().child(e.clone()).into_any_element(),
             (None, 0) if f.dirty() => "Unsaved changes".into_any_element(),
-            (None, 0) => (if saved { "Saved" } else { "" }).into_any_element(),
+            (None, 0) => (if f.waits_for_reload() { "Saved, not in the game until you reload" } else if saved { "Saved" } else { "" }).into_any_element(),
             (None, n) => {
                 let list = mine.iter().rev().take(12).cloned().collect::<Vec<_>>().join("\n");
                 div().flex().child("Unsaved · ").child(div().id("changes").border_b_1().border_dashed().border_color(DIM).child(format!("{n} change{}", if n == 1 { "" } else { "s" })).tooltip(tip(list))).into_any_element()
@@ -323,7 +350,7 @@ impl ItemCard {
         let open = self.go_words().is_none().then(|| ghost("editor").child("Open editor").on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Open(None)))));
         div().flex().flex_none().items_center().gap(px(8.)).min_h(px(36.)).px(px(10.)).py(px(5.)).border_t_1().border_color(LINE).num(XS).text_color(DIM)
             .child(div().flex_1().min_w_0().child(left)).children(undo).children(open)
-            .child(button("save").border_color(ACCENT).text_color(GOLD_HI).when(off, |d| d.opacity(0.5)).child(if self.reload.is_some() { "Save + reload" } else { "Save" }).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl + S"))
+            .child(button("save").border_color(ACCENT).text_color(GOLD_HI).when(off, |d| d.opacity(0.5)).child(if f.reload().is_some() { "Save + reload" } else { "Save" }).child(div().pl(px(6.)).num(XS).opacity(0.7).child("Ctrl + S"))
                 .when(!off, |d| d.on_click(cx.listener(|this, _, _, cx| this.save(cx))))).into_any_element()
     }
 }
@@ -344,7 +371,7 @@ impl Render for ItemCard {
         };
         let toast = self.toast.as_ref().map(|t| div().absolute().bottom(px(56.)).left_0().right_0().flex().justify_center().child(
             div().max_w(px(400.)).px(px(12.)).py(px(7.)).bg(TIP_BG).border_1().border_color(ACCENT).rounded(px(3.)).num(SM).child(t.0.clone())));
-        let footer = self.footer(cx);
+        let (footer, banner, steps) = (self.footer(cx), self.banner(cx), new_file::steps(&self.p.filter, cx));
         let (me, held) = (cx.entity().downgrade(), self.grab);
         let follow = canvas(|_, _, _| (), move |_, _, window, _| {
             let Some((from, was)) = held else { return };
@@ -355,7 +382,7 @@ impl Render for ItemCard {
         div().id("item-card").track_focus(&self.focus).on_key_down(cx.listener(Self::key)).relative().left(self.moved.x).top(self.moved.y).w(px(WIDTH)).pt(px(40.)).px(px(11.)).pb(px(11.)).bg(PANEL_SOLID).border_1().border_color(c(0)).text_color(FG).num(MD).occlude()
             .when(dirty, |d| d.shadow(vec![shadow(0., 0., 0., 2., ACCENT, false), shadow(0., 0., 18., 0., ca(0xc8a565, 0.45), false)]))
             .child(canvas(|_, _, _| (), move |b, _, w, _| if let Some(stone) = set.get("stone") { let s = stone.size(0); art::tile(w, &stone, b, (s.width.0 as f32, s.height.0 as f32), (-37., -23.)) }).absolute().top_0().left_0().size_full())
-            .child(div().relative().flex().flex_col().bg(ca(0x0a0806, 0.55)).child(div().id("card-body").flex().flex_col().max_h(most).overflow_y_scroll().child(body)).child(footer))
+            .child(div().relative().flex().flex_col().bg(ca(0x0a0806, 0.55)).children(banner).child(div().id("card-body").flex().flex_col().max_h(most).overflow_y_scroll().child(body)).child(footer))
             .child(canvas(|_, _, _| (), move |b, _, w, _| {
                 if let Some(img) = set.get("frame") { art::frame(w, &img, b, 44., set.frame_width()) }
                 let bar = bounds(b.origin, size(b.size.width, px(40.)));
@@ -364,7 +391,7 @@ impl Render for ItemCard {
             }).absolute().top_0().left_0().size_full())
             .child(follow).child(div().id("title").absolute().top_0().left_0().right_0().h(px(40.)).cursor_move().on_mouse_down(MouseButton::Left, cx.listener(|this, e: &MouseDownEvent, _, cx| { this.grab = Some((e.position, this.moved)); cx.notify() })).flex().items_center().justify_center().label(LG).text_color(c(0xf3e2bd)).child(shaded("Filter rule for this item".into())))
             .child(div().id("close").absolute().top(px(7.)).right(px(if poe2 { 14. } else { 10. })).cursor_pointer().child(picture(if poe2 { "poe2-ui/close.png" } else { "poe-ui/close.png" }, 22.)).tooltip(tip("Close (Esc)")).on_click(cx.listener(|_, _, _, cx| cx.emit(CardEvent::Close))))
-            .children(toast).child(self.p.popups.clone())
+            .children(toast).children(steps.map(|s| div().absolute().top(px(44.)).left_0().right_0().flex().justify_center().child(s))).child(self.p.popups.clone())
     }
 }
 

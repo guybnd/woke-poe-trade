@@ -111,7 +111,7 @@ impl Rares {
         let at = self.pinned.unwrap_or(self.over).min(self.drops.len().saturating_sub(1));
         let rows: Vec<AnyElement> = self.order.iter().map(|i| self.drop_row(*i, *i == at, cx)).collect();
         div().id("gear-preview").absolute().top_0().right_0().bottom_0().w(px(352.)).occlude().flex().flex_col().gap(px(4.)).p(px(4.)).border_1().border_color(LINE).rounded(px(2.)).bg(vertical(c(0x2a261f), c(0x14120f))).shadow(vec![shadow(-10., 0., 24., 0., ca(0, 0.7), false)])
-            .child(head).when(!self.note.is_empty(), |d| d.child(div().num(XS).text_color(FAINT).child(self.note.clone()))).children(self.drops.get(at).map(|d| self.why(at, d)))
+            .child(head).when(!self.note.is_empty(), |d| d.child(div().num(XS).text_color(FAINT).child(self.note.clone()))).children(self.drops.get(at).map(|d| self.why(at, d, cx)))
             .child(div().id("drops").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().gap(px(2.)).children(rows)).into_any_element()
     }
     fn pick_source(&mut self, s: Source, cx: &mut Context<Self>) {
@@ -120,7 +120,10 @@ impl Rares {
         self.read_drops(cx);
     }
     /// The parts of its score, as whole points that add up.
-    fn why(&self, i: usize, d: &Drop) -> AnyElement {
+    fn why(&self, i: usize, d: &Drop, cx: &App) -> AnyElement {
+        let f = self.p.filter.read(cx);
+        let (poe2, c) = (f.poe2(), f.ctx());
+        let name = |k: Wk| c.as_ref().map_or_else(|| k.label(), |c| woke_loot::weights::score::label(c, k));
         let counted: Vec<Wk> = d.terms.iter().filter(|t| t.1).map(|t| t.0).collect();
         // Your extra score for the base counts with the marks.
         let own = (d.it.extra != 0.).then_some(d.it.extra);
@@ -129,9 +132,9 @@ impl Rares {
         let chips = d.terms.iter().enumerate().map(|(n, (k, counts))| {
             let (sign, ink) = gear::sign(*k);
             let p = counted.iter().position(|x| x == k).map_or_else(|| gear::points_of(&d.live, *k), |i| fit[i]);
-            let says = if *counts { k.label().to_string() } else { format!("{}: doesn't count here (only the biggest mark counts, and none on a corrupted or mirrored item)", k.label()) };
+            let says = if *counts { name(*k).to_string() } else { format!("{}: doesn't count here (only the biggest mark counts, and none on a corrupted or mirrored item)", name(*k)) };
             div().id(n).flex().flex_none().items_center().gap(px(4.)).px(px(5.)).border_1().border_color(LINE).rounded(px(2.)).bg(ca(0, 0.35)).num(XS).line_height(px(15.)).text_color(FG).whitespace_nowrap().when(!counts, |d| d.opacity(0.45).line_through())
-                .child(icon(sign, px(9.)).text_color(ink)).child(gear::chip_label(*k)).child(div().text_color(if p < 0. { NEG } else { GOLD_HI }).child(points_text(p))).tooltip(tip(says))
+                .child(icon(sign, px(9.)).text_color(ink)).child(gear::chip_label(*k, poe2)).child(div().text_color(if p < 0. { NEG } else { GOLD_HI }).child(points_text(p))).tooltip(tip(says))
         });
         let by = self.decided.as_ref().and_then(|x| x.by.get(i)).filter(|b| !b.is_empty()).cloned();
         // One height for all: the list under it never moves as the mouse goes over it.

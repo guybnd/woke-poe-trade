@@ -1,0 +1,191 @@
+//! When the scans look, what they say, and that they stop.
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+use woke_screen::apart::Helper;
+use woke_screen::{Game, Image, Input, Key, Ocr, Rect, Screen, picture};
+
+fn at(more: &str) -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../..").join(more) }
+fn load(file: &str) -> Image { picture::decode(&std::fs::read(at("testing/fixtures").join(file)).unwrap(), u64::MAX).unwrap() }
+fn combos() -> Image { load("screens/runeshape-combos-1080p.png") }
+fn blank() -> Image { Image { w: 1280, h: 720, data: vec![20; 1280 * 720 * 4].into() } }
+
+struct Fake { img: Mutex<Image>, mouse: Mutex<(i32, i32)>, active: Mutex<bool>, shots: AtomicUsize, parts: Mutex<Vec<Rect>>, rests: AtomicUsize }
+impl Game for Fake {
+    fn bounds(&self) -> Option<Rect> { let i = self.img.lock().unwrap(); Some(Rect { x: 0, y: 0, w: i.w, h: i.h }) }
+    fn active(&self) -> bool { *self.active.lock().unwrap() }
+    fn focused(&self) -> bool { self.active() }
+    fn shot(&self, part: Rect) -> Result<Image, String> { self.shots.fetch_add(1, Ordering::SeqCst); self.parts.lock().unwrap().push(part); Ok(self.img.lock().unwrap().crop(part)) }
+    fn cursor(&self) -> (i32, i32) { *self.mouse.lock().unwrap() }
+    fn rest(&self) { self.rests.fetch_add(1, Ordering::SeqCst); }
+}
+type Said = Arc<Mutex<Vec<(String, Value)>>>;
+struct Desk { game: Arc<Fake>, said: Said, screen: Screen, _one: MutexGuard<'static, ()> }
+
+/// One test at a time: they count this process's threads.
+static ONE: Mutex<()> = Mutex::new(());
+fn desk(img: Image, minute: u64) -> Desk { desk_with(img, minute, model().into()) }
+fn model() -> PathBuf { at("renderer/public/data/ocr/poe.traineddata") }
+fn desk_with(img: Image, minute: u64, reader: Ocr) -> Desk {
+    let one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let game = Arc::new(Fake { img: Mutex::new(img), mouse: Mutex::new((5, 5)), active: Mutex::new(true), shots: AtomicUsize::new(0), parts: Mutex::default(), rests: AtomicUsize::new(0) });
+    let said = Said::default();
+    let to = said.clone();
+    let emit = Arc::new(move |name: &str, v: Value| {
+        assert_eq!(name, "MAIN->CLIENT::woke-event");
+        to.lock().unwrap().push((v["topic"].as_str().unwrap().into(), v["data"].clone()));
+    });
+    let screen = Screen::with_minute(game.clone(), emit, reader, None, Duration::from_millis(minute));
+    Desk { game, said, screen, _one: one }
+}
+impl Desk {
+    fn ask(&self, op: &str, v: Value) -> Value { self.screen.answer(op, &v).expect("ours").unwrap() }
+    fn shots(&self) -> usize { self.game.shots.load(Ordering::SeqCst) }
+    fn count(&self, kind: &str) -> usize { self.said.lock().unwrap().iter().filter(|(_, d)| d["type"] == kind).count() }
+    fn show(&self, img: Image) { *self.game.img.lock().unwrap() = img }
+}
+#[track_caller]
+fn wait(what: &str, f: impl Fn() -> bool) {
+    let from = Instant::now();
+    while !f() { assert!(from.elapsed() < Duration::from_secs(20), "never: {what}"); std::thread::sleep(Duration::from_millis(5)) }
+}
+fn nap(ms: u64) { std::thread::sleep(Duration::from_millis(ms)) }
+/// Our own threads still running.
+#[cfg(target_os = "linux")]
+fn threads() -> usize {
+    std::fs::read_dir("/proc/self/task").unwrap().filter(|t| std::fs::read_to_string(t.as_ref().unwrap().path().join("comm")).is_ok_and(|n| n.starts_with("woke"))).count()
+}
+
+#[test]
+fn nothing_starts_by_itself() {
+    let d = desk(combos(), 60_000);
+    d.ask("ocr-check", json!({}));
+    d.ask("runeshape-scan-status", json!({}));
+    nap(700);
+    assert_eq!((d.shots(), d.screen.reader_loaded(), d.screen.listening(), d.said.lock().unwrap().len()), (0, false, false, 0));
+    #[cfg(target_os = "linux")]
+    assert_eq!(threads(), 0);
+    assert!(d.screen.answer("pob-list", &json!({})).is_none(), "not ours");
+}
+
+#[test]
+fn a_panel_is_read_once_and_cleared_when_it_goes() {
+    let d = desk(combos(), 60_000);
+    assert_eq!(d.ask("runeshape-scan-start", json!({})), json!({ "running": true }));
+    wait("a reading", || d.count("reading") == 1);
+    assert!(d.screen.listening());
+    // Still there: looked at, not read or told again.
+    let shots = d.shots();
+    wait("two more looks", || d.shots() >= shots + 2);
+    assert_eq!((d.count("reading"), d.count("clear")), (1, 0));
+    // Only its place was grabbed, the first look too.
+    let whole = |p: &Rect| p.w == 1920;
+    assert!(!d.game.parts.lock().unwrap().iter().any(whole));
+    d.show(blank());
+    wait("the marks go", || d.count("clear") == 1);
+    assert!(d.game.parts.lock().unwrap().iter().any(|p| p.w == 1280), "gone from its place: the whole window is looked at");
+    assert_eq!(d.game.rests.load(Ordering::SeqCst), 0);
+    d.ask("runeshape-scan-stop", json!({}));
+    assert_eq!(d.game.rests.load(Ordering::SeqCst), 1, "what grabs the screen is told to close");
+    nap(100);
+    let shots = d.shots();
+    nap(900);
+    assert_eq!((d.shots(), d.screen.listening()), (shots, false), "it still looks");
+    assert_eq!(d.ask("runeshape-scan-status", json!({}))["running"], false);
+}
+
+#[test]
+fn esc_clears_at_once_and_a_panel_still_there_is_read_again() {
+    let d = desk(combos(), 60_000);
+    d.ask("runeshape-scan-start", json!({}));
+    wait("a reading", || d.count("reading") == 1);
+    d.screen.input(Input::Key { key: Key::Esc, held: false });
+    assert_eq!(d.count("clear"), 1);
+    wait("it back", || d.count("reading") == 2);
+}
+
+#[test]
+fn a_single_look_ends_at_a_click() {
+    let d = desk(combos(), 60_000);
+    d.ask("runeshape-scan-start", json!({ "once": true }));
+    wait("a reading", || d.count("reading") == 1);
+    d.screen.input(Input::Down { button: 1, x: 50, y: 50 });
+    assert_eq!(d.ask("runeshape-scan-status", json!({}))["running"], false);
+}
+
+#[test]
+fn a_right_click_is_told_where() {
+    let d = desk(combos(), 60_000);
+    d.ask("runeshape-scan-start", json!({}));
+    let (w, h) = { let i = d.game.img.lock().unwrap(); (i.w, i.h) };
+    d.screen.input(Input::Down { button: 2, x: w / 2, y: h / 4 });
+    let said = d.said.lock().unwrap();
+    let click = said.iter().find(|(_, d)| d["type"] == "right-click").expect("told");
+    assert_eq!(click.0, "runeshape-scan");
+    assert!((click.1["at"]["x"].as_f64().unwrap() - 0.5).abs() < 0.01 && (click.1["at"]["y"].as_f64().unwrap() - 0.25).abs() < 0.01);
+}
+
+#[test]
+fn another_scan_takes_the_screen_and_gives_it_back() {
+    let d = desk(blank(), 60_000);
+    d.ask("runeshape-scan-start", json!({}));
+    d.ask("essence-scan-start", json!({}));
+    let paused = |op: &str| d.ask(op, json!({}))["paused"] == true;
+    assert!(paused("runeshape-scan-status") && !paused("essence-scan-status"));
+    d.ask("essence-scan-stop", json!({}));
+    wait("it goes on", || !paused("runeshape-scan-status"));
+}
+
+#[test]
+fn no_looks_with_the_game_in_the_background() {
+    let d = desk(combos(), 60_000);
+    *d.game.active.lock().unwrap() = false;
+    d.ask("runeshape-scan-start", json!({}));
+    nap(900);
+    assert_eq!(d.shots(), 0);
+    *d.game.active.lock().unwrap() = true;
+    wait("a reading", || d.count("reading") == 1);
+}
+
+#[test]
+fn it_stops_with_nothing_to_read_and_the_reader_is_freed() {
+    // A minute is 60 ms here: ten without a panel is over at once.
+    let d = desk(blank(), 60);
+    d.ask("runeshape-scan-start", json!({}));
+    wait("it stops", || d.ask("runeshape-scan-status", json!({}))["running"] == false);
+    assert!(d.said.lock().unwrap().iter().any(|(_, d)| d["message"].as_str().is_some_and(|m| m.contains("nothing to read"))));
+    wait("the reader is freed", || !d.screen.reader_loaded());
+}
+
+#[test]
+fn dropped_mid_scan_everything_stops() {
+    let d = desk(combos(), 60_000);
+    d.ask("runeshape-scan-start", json!({}));
+    d.ask("essence-scan-start", json!({}));
+    wait("looks", || d.shots() > 0);
+    let Desk { game, said, screen, _one } = d;
+    drop(screen);
+    // Every scan's thread holds the game until its last line.
+    assert_eq!(Arc::strong_count(&game), 1, "something still holds the game");
+    // Joined threads can stay listed for a moment on a busy PC.
+    #[cfg(target_os = "linux")]
+    wait("no threads", || threads() == 0);
+    let before = (game.shots.load(Ordering::SeqCst), said.lock().unwrap().len());
+    nap(900);
+    assert_eq!((game.shots.load(Ordering::SeqCst), said.lock().unwrap().len()), before);
+}
+
+#[test]
+fn a_scan_goes_on_when_its_reader_dies() {
+    let d = desk_with(combos(), 60_000, Ocr::from(model()).apart(Helper { program: env!("CARGO_BIN_EXE_woke-reader").into(), args: vec![] }));
+    d.ask("runeshape-scan-start", json!({}));
+    wait("a reading", || d.count("reading") == 1);
+    let id = d.screen.reader_process().unwrap().to_string();
+    let end = if cfg!(windows) { std::process::Command::new("taskkill").args(["/F", "/PID", &id]).status() } else { std::process::Command::new("kill").args(["-9", &id]).status() };
+    assert!(end.unwrap().success());
+    d.screen.input(Input::Key { key: Key::Esc, held: false });
+    wait("another reading", || d.count("reading") == 2);
+    assert_eq!(d.ask("runeshape-scan-status", json!({}))["running"], true);
+}

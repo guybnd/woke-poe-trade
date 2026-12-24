@@ -3,8 +3,12 @@
 use crate::cookies::Jar;
 
 /// The only sites the app talks to, as today's proxy allows them.
-pub const HOSTS: [&str; 7] =
-    [crate::art::HOST, "www.pathofexile.com", "ru.pathofexile.com", "pathofexile.tw", "poe.kakaogames.com", "poe.ninja", "api.poeplanner.com"];
+pub const HOSTS: [&str; 19] =
+    [crate::art::HOST, "www.pathofexile.com", "ru.pathofexile.com", "pathofexile.tw", "poe.kakaogames.com", "poe.ninja", "api.poeplanner.com",
+    // Game data, the latest version, and the labyrinth of the day.
+    "raw.githubusercontent.com", "api.github.com", "www.poelab.com", "poelab.com",
+    // Where a pasted build link leads (woke_pob::HOSTS).
+    "pobb.in", "pastebin.com", "pastebinp.com", "maxroll.gg", "api.pob.codes", "rentry.co", "poedb.tw", "poe2db.tw"];
 
 /// What a page's fetch() says when there is no answer at all.
 pub const FAILED: &str = "Failed to fetch";

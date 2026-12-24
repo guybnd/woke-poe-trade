@@ -9,7 +9,6 @@ use crate::paths;
 use futures::StreamExt;
 use futures::channel::mpsc;
 use gpui::*;
-use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -34,7 +33,7 @@ pub fn market_of(book: &PriceBook, chances: Option<&CardChances>, clusters: Opti
     if book.is_empty() { return out }
     let snap = if book.poe2 { woke_loot::ninja::snapshot2(book) } else {
         let none = CardChances::default();
-        woke_loot::ninja::snapshot(book, chances.unwrap_or(&none), priced(clusters, league), &day1(&paths::data()))
+        woke_loot::ninja::snapshot(book, chances.unwrap_or(&none), priced(clusters, league), &day1())
     };
     let now = ui::store::now();
     let game = if book.poe2 { LootGame::Poe2 } else { LootGame::Poe1 };
@@ -48,21 +47,24 @@ fn priced(clusters: Option<&Clusters>, league: &str) -> Vec<ClusterPrice> {
     clusters.and_then(|c| c.page(league)).and_then(|page| woke_loot::ninja::cluster_page(&page).ok()).unwrap_or_default()
 }
 /// Last league's first days, for what has no price yet.
-fn day1(public: &Path) -> Vec<Price> {
+fn day1() -> Vec<Price> {
     #[derive(serde::Deserialize)]
     struct Table { items: Vec<(Str, Str, Str, f64)> }
-    let file = public.join("../src/web/woke/loot-filter/day1-prices.json");
-    woke_loot::ranks::json::<Table>(&file).map(|t| t.items.into_iter().map(|(kind, name, variant, chaos)| Price { kind, name, variant, chaos, ..Price::default() }).collect()).unwrap_or_default()
+    let table = include_str!("../../../../../renderer/src/web/woke/loot-filter/day1-prices.json");
+    serde_json::from_str::<Table>(table).map(|t| t.items.into_iter().map(|(kind, name, variant, chaos)| Price { kind, name, variant, chaos, ..Price::default() }).collect()).unwrap_or_default()
 }
 
 pub fn editor(filter: Entity<Filter>, window: &mut Window, cx: &mut App) -> Entity<Editor> {
     cx.new(|cx| Editor::new(filter, IN_GAME.then(|| Rc::new(reload) as ui::Reload), window, cx))
 }
+/// The Alt+F card, with the editor's own reload.
+pub fn card(filter: Entity<Filter>, cx: &mut App) -> Entity<ui::ItemCard> { cx.new(|cx| ui::ItemCard::new(filter, IN_GAME.then(|| Rc::new(reload) as ui::Reload), cx)) }
 pub fn filter(game: Game, data: Option<Arc<GameData>>, cx: &mut App) -> Entity<Filter> {
     Filter::open(paths::data(), Disk::new(&paths::kept(), game_of(game)), game_of(game), data, Default::default(), cx)
 }
 /// Our filters lie in the app's own folder, where the game never looks: it has
-/// nothing to load, so its buttons stay hidden. True once they're in PoE's.
+/// nothing to load, so its buttons stay hidden. True once they're in PoE's
+/// (`Disk::for_game`), and the game's config is read into `Filter::game_uses`.
 pub const IN_GAME: bool = false;
 fn reload_line(file: &str) -> String { format!("/itemfilter {}", file.strip_suffix(".filter").unwrap_or(file)) }
 /// Types it in the game's chat, once a click.
@@ -103,7 +105,7 @@ pub fn run(args: &[String]) {
         }, move |w, cx| cx.new(|cx| {
             let filter = filter(game, books, cx);
             let editor = editor(filter, w, cx);
-            let events = cx.subscribe(&editor, |_, _, e, cx| match e { EditorEvent::Close => cx.quit() });
+            let events = cx.subscribe(&editor, |_, _, e, cx| if matches!(e, EditorEvent::Close) { cx.quit() });
             Alone { editor, _events: events }
         }));
         cx.spawn(async move |cx| {

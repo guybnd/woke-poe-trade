@@ -1,0 +1,461 @@
+//! What today's pages have for a main process in the native app: their files,
+//! settings and calls, all answered here or by the parts the app joins to it.
+//! No browser in this crate's core, so it runs in tests on any PC. README.md
+//! says how the app connects it.
+pub mod desk;
+#[path = "../../tools/src/docs.rs"]
+mod docs;
+pub mod hover;
+pub mod issue;
+mod lab;
+pub mod live_data;
+pub mod log;
+pub mod perf;
+pub mod reports;
+pub mod sites;
+pub mod time;
+mod updates;
+mod web;
+#[cfg(windows)]
+pub mod windows;
+
+use desk::Desk;
+use log::Log;
+use perf::Perf;
+use reports::Reports;
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Condvar, Mutex, RwLock};
+use std::time::Duration;
+use web::Fetch;
+use woke_net::client::{Asker, Trade};
+use woke_net::http::Request;
+
+/// The windows that open now: today's tests of each pass on this side.
+pub const READY: [&str; 13] = ["woke-regex-library", "woke-trade-searches", "woke-lab-gems", "woke-boss-runs", "woke-disenchant", "woke-soul-cores",
+    "woke-wickerman", "woke-scrying", "woke-challenges", "woke-map-mods", "woke-scarab-flip", "woke-watchers-eye", "woke-megalo"];
+
+/// A name no real site can have.
+pub const SITE: &str = "https://woke.invalid";
+const PROXIED: [&str; 3] = ["www.pathofexile.com", "poe.ninja", "api.poeplanner.com"];
+
+/// Words to the page. Called from any thread; the page may not be there.
+pub type Say = Arc<dyn Fn(String) + Send + Sync>;
+
+/// One of the page's requests, and its answer. The same shape as woke-web's.
+#[derive(Clone, Debug, Default)]
+pub struct Ask { pub method: String, /** With its query. */ pub path: String, /** Names in lower case. */ pub headers: Vec<(String, String)>, pub body: Vec<u8> }
+#[derive(Clone, Debug, Default)]
+pub struct Answer { pub status: u16, /** "name: value" lines. */ pub headers: Vec<String>, pub body: Vec<u8> }
+impl Answer {
+    fn new(status: u16, kind: &str, body: Vec<u8>) -> Answer { Answer { status, headers: vec![format!("content-type: {kind}")], body } }
+    fn json(status: u16, v: &Value) -> Answer { Answer::new(status, "application/json", v.to_string().into_bytes()) }
+    fn none(status: u16) -> Answer { Answer::new(status, "text/plain", vec![]) }
+}
+
+/// Another crate that answers some of the page's calls: game log, builds,
+/// screen reading, settings.
+pub trait Part: Send + Sync {
+    /// None: not one of its calls. Never on the window's thread; it may take long.
+    fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>>;
+    /// The same as JSON text, for a part whose long answers are text already.
+    fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> { self.answer(op, args).map(|r| r.map(|v| v.to_string())) }
+    /// A message with no answer ("CLIENT->MAIN::save-config"). True: it's seen
+    /// to, and the app isn't told. On the thread that heard it: be quick.
+    fn event(&self, _name: &str, _payload: &Value) -> bool { false }
+    /// `flush` waits for this too.
+    fn flush(&self, _within: Duration) -> bool { true }
+}
+
+pub struct Options {
+    /// Today's page, built.
+    pub page: PathBuf,
+    /// This app's own folder.
+    pub kept: PathBuf,
+    pub poe2: bool,
+    pub version: String,
+    /// The price check's own: trade calls of every window are counted together.
+    pub http: Option<woke_net::Client>,
+    pub desk: Arc<dyn Desk>,
+    /// What `/config` answers: `Setup::host_state`, or `config`.
+    pub config: Arc<dyn Fn() -> Value + Send + Sync>,
+    /// "Ask about crashes" in Settings.
+    pub ask_about_crashes: Box<dyn Fn() -> bool + Send + Sync>,
+    /// The app's own log, so its lines and the pages' are one. None: the pages' alone.
+    pub log: Option<Arc<Log>>,
+}
+/// `/config` without the settings crate. `contents`: the settings file's text.
+pub fn config(version: &str, contents: Option<&str>) -> Value { json!({ "version": version, "updater": updates::state(), "contents": contents, "configNotice": null }) }
+/// The updater's part of `/config`, for `Setup::host_state`.
+pub fn updater() -> Value { updates::state() }
+
+/// What the app does about the page's words.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Said {
+    Nothing,
+    /// It listens now.
+    Ready,
+    ToGame,
+    /// A card's button needs the whole overlay.
+    OpenOverlay,
+    Save { value: Value, text: String, temporary: bool, quiet: bool },
+    Flushed,
+    /// The tool windows on it, and where it draws at all, in real pixels; none while the mouse is held on it.
+    Showing { kinds: Vec<String>, spots: Option<Vec<[i32; 4]>> },
+    /// A window the app draws itself, asked for on the page.
+    OpenNative(String),
+    /// An item to price in the native price check, at a place in real pixels
+    /// from the page's corner. `item`: the page's own reading of it, for one
+    /// that has no game text of its own.
+    PriceCheck { clipboard: String, item: Value, at: [f64; 2], live: bool },
+    /// Types this in the stash's search box, with the game in front.
+    StashSearch(String),
+    /// Sends this in chat: at once, or after a pause in typing. Say
+    /// `chat_dropped` when the game didn't have the keyboard.
+    Chat { text: String, at_once: bool },
+    Quit,
+    /// Start the app again (an update, in today's app).
+    Restart,
+    /// The hotkeys and the few settings main acts on.
+    HostConfig(Value),
+    /// Give these to `Hover::zones`.
+    Zones(Value),
+    Site(sites::Site),
+    /// What the dock's icons show while you play, and their cards.
+    Dock(Value),
+}
+
+type Job = Box<dyn FnOnce() + Send>;
+#[derive(Default)]
+struct Busy { count: Mutex<usize>, idle: Condvar }
+
+pub struct Pages {
+    o: Options,
+    say: Say,
+    parts: RwLock<Vec<Arc<dyn Part>>>,
+    pub log: Arc<Log>,
+    pub reports: Arc<Reports>,
+    pub perf: Arc<Perf>,
+    live: live_data::LiveData,
+    fetch: Fetch,
+    lanes: Mutex<HashMap<&'static str, Sender<Job>>>,
+    busy: Arc<Busy>,
+    /// Calls nobody answered, once each.
+    missing: Mutex<Vec<String>>,
+}
+
+pub fn event(name: &str, payload: Value) -> String { json!({ "name": name, "payload": payload }).to_string() }
+
+/// Calls that save and read the same files keep their order.
+fn lane(op: &str) -> Option<&'static str> {
+    [("doc-", "docs"), ("sessions-", "sessions"), ("deck-", "decks"), ("trades-", "trades"), ("offer-", "offers"), ("death-", "deaths"), ("market-", "market"), ("setup-prefs", "prefs"), ("crash-", "reports")]
+        .into_iter().find(|(start, _)| op.starts_with(start)).map(|(_, lane)| lane)
+}
+
+impl Pages {
+    pub fn new(o: Options, say: Say) -> Arc<Pages> {
+        let log = o.log.clone().unwrap_or_else(|| Arc::new(Log::new(say.clone())));
+        let ask = std::sync::Arc::new(o.ask_about_crashes);
+        let reports = Arc::new(Reports::new(&o.kept, o.poe2, o.version.clone(), o.desk.clone(), log.clone(), Box::new(move || ask())));
+        let http = o.http.clone();
+        let fetch: Fetch = Arc::new(move |req| http.as_ref().ok_or("No connection".to_string())?.send(req));
+        let live = live_data::LiveData::new(&o.kept, fetch.clone());
+        let o = Options { ask_about_crashes: Box::new(|| true), ..o };
+        Arc::new(Pages { o, say, parts: RwLock::default(), log, reports, perf: Arc::default(), live, fetch, lanes: Mutex::default(), busy: Arc::default(), missing: Mutex::default() })
+    }
+    /// Its calls are asked before this crate's own.
+    pub fn join(&self, part: Arc<dyn Part>) { self.parts.write().unwrap_or_else(|e| e.into_inner()).push(part) }
+    fn parts(&self) -> Vec<Arc<dyn Part>> { self.parts.read().unwrap_or_else(|e| e.into_inner()).clone() }
+
+    /// The script the page starts with. `key` opens and closes the overlay;
+    /// `native`: the windows the app draws itself, by type.
+    pub fn script(&self, key: Option<&str>, native: &[&str]) -> String {
+        include_str!("shim.js").replacen("/*setup*/{ key: null, native: [] }", &json!({ "key": key, "native": native }).to_string(), 1)
+    }
+
+    // ---- requests ----
+
+    /// Answers one request. It may take its time: not on the window's thread.
+    pub fn ask(&self, ask: &Ask) -> Answer {
+        let path = ask.path.split(['?', '#']).next().unwrap_or("");
+        if path == "/config" { return Answer::json(200, &(self.o.config)()) }
+        if let Some(to) = ask.path.strip_prefix("/proxy/") { return self.pass_on(to, ask) }
+        if ask.method != "GET" { return Answer::none(405) }
+        match path.strip_prefix("/live-data/") {
+            Some(path) => file(self.live.root(), path),
+            None => file(&self.o.page, if path == "/" { "/index.html" } else { path }),
+        }
+    }
+
+    fn pass_on(&self, to: &str, ask: &Ask) -> Answer {
+        let (host, path) = to.split_at(to.find(['/', '?']).unwrap_or(to.len()));
+        if !PROXIED.contains(&host) { return Answer::none(403) }
+        let Some(http) = &self.o.http else { return Answer::none(503) };
+        let header = |name: &str| ask.headers.iter().find(|h| h.0.eq_ignore_ascii_case(name)).map(|h| h.1.as_str());
+        let mut req = match ask.method.as_str() {
+            "GET" => Request::get(host, path),
+            "POST" => Request::post(host, path, String::from_utf8_lossy(&ask.body).into()),
+            _ => return Answer::none(405),
+        };
+        for name in ["Accept", "Content-Type", "X-Requested-With"] {
+            if let Some(v) = header(name).filter(|v| !v.contains(['\r', '\n'])) { req = req.with(name, v) }
+        }
+        let bare = path.split('?').next().unwrap_or("");
+        let site = host == "www.pathofexile.com";
+        // The site travels to a hideout only for its own page.
+        if site && ask.method == "POST" && matches!(bare, "/api/trade/whisper" | "/api/trade2/whisper") {
+            req = req.with("Origin", format!("https://{host}")).with("Referer", format!("https://{host}/trade"));
+        }
+        let got = match Trade::of(bare).filter(|_| site) {
+            Some(trade) => http.pass(trade, &req, &asker(header("x-woke-trade"))),
+            None => http.send(&req),
+        };
+        let got = match got {
+            Ok(got) => got,
+            Err(e) => {
+                self.log.write(&format!("error [cors-proxy] {e} ({host})"));
+                return Answer::none(502);
+            }
+        };
+        // Its cookies stay here, its body is already unpacked, and it can't run as a page of ours.
+        let dropped = ["set-cookie", "content-encoding", "content-length", "transfer-encoding", "content-security-policy", "connection"];
+        let mut headers: Vec<String> = got.headers.iter().filter(|(k, _)| !dropped.contains(&k.to_ascii_lowercase().as_str())).map(|(k, v)| format!("{k}: {}", v.replace(['\r', '\n'], " "))).collect();
+        headers.push("content-security-policy: sandbox".into());
+        Answer { status: got.status, headers, body: got.body }
+    }
+
+    // ---- words ----
+
+    /// Reads one line from the page. Returns at once: a call's answer goes to
+    /// the page by itself, from another thread.
+    pub fn hear(self: &Arc<Self>, words: &str) -> Said {
+        if let Some(own) = words.strip_prefix('!') { return self.shim_said(&serde_json::from_str(own).unwrap_or_default()) }
+        let Ok(mut v) = serde_json::from_str::<Value>(words) else {
+            self.log.write("warn [server] Ignored a message it couldn't read.");
+            return Said::Nothing;
+        };
+        let p = v["payload"].take();
+        let name = v["name"].as_str().unwrap_or("");
+        if name == "CLIENT->MAIN::woke-request" {
+            self.request(p);
+            return Said::Nothing;
+        }
+        // Each hears it: a part may only look (the log's path in the host config).
+        let taken = self.parts().iter().fold(false, |t, part| part.event(name, &p) || t);
+        if taken { return Said::Nothing }
+        match name {
+            "CLIENT->MAIN::used-recently" => Said::Ready,
+            "OVERLAY->MAIN::focus-game" => Said::ToGame,
+            "OVERLAY->MAIN::woke-open-overlay" => Said::OpenOverlay,
+            "OVERLAY->MAIN::woke-hover-zones" => Said::Zones(p),
+            "OVERLAY->MAIN::woke-dock" => Said::Dock(p),
+            "CLIENT->MAIN::config-flushed" => Said::Flushed,
+            "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),
+            "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(|c| Some((serde_json::from_str(c).ok()?, c.to_string()))) {
+                Some((value, text)) => Said::Save { value, text, temporary: p["isTemporary"] == true, quiet: p["quiet"] == true },
+                None => Said::Nothing,
+            },
+            "CLIENT->MAIN::user-action" => {
+                let text = || p["text"].as_str().unwrap_or("").to_string();
+                match p["action"].as_str().unwrap_or("") {
+                    "stash-search" => Said::StashSearch(text()),
+                    "paste-in-chat" => Said::Chat { text: text(), at_once: p["immediate"] == true },
+                    "quit" => Said::Quit,
+                    "update-and-restart" => Said::Restart,
+                    _ => Said::Nothing,
+                }
+            }
+            _ => Said::Nothing,
+        }
+    }
+    fn shim_said(&self, v: &Value) -> Said {
+        if let Some(key) = v["panelKey"].as_str() {
+            (self.say)(event("MAIN->OVERLAY::woke-panel-key", json!({ "key": key })));
+            return Said::Nothing;
+        }
+        if v["line"] == true {
+            (self.say)(self.log.so_far());
+            return Said::Nothing;
+        }
+        if let Some(site) = v.get("site") { return sites::read(site).map_or(Said::Nothing, Said::Site) }
+        if let Some(kind) = v["open"].as_str() { return Said::OpenNative(kind.into()) }
+        if let Some(p) = v.get("priceCheck") {
+            let at = |k: &str| p["px"][k].as_f64().unwrap_or(0.);
+            return Said::PriceCheck { clipboard: p["clipboard"].as_str().unwrap_or("").into(), item: p["item"].clone(), at: [at("x"), at("y")], live: p["live"] == true };
+        }
+        let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
+        if v.get("shown").is_none() { return Said::Nothing }
+        Said::Showing {
+            kinds: list(&v["shown"]).iter().filter_map(|k| k.as_str().map(Into::into)).collect(),
+            spots: v["spots"].as_array().map(|s| s.iter().map(|r| std::array::from_fn(|i| r[i].as_i64().unwrap_or(0) as i32)).collect()),
+        }
+    }
+
+    fn request(self: &Arc<Self>, p: Value) {
+        *self.busy.count.lock().unwrap_or_else(|e| e.into_inner()) += 1;
+        /// Counted down also when the call panics.
+        struct Done(Arc<Busy>);
+        impl Drop for Done {
+            fn drop(&mut self) { *self.0.count.lock().unwrap_or_else(|e| e.into_inner()) -= 1; self.0.idle.notify_all(); }
+        }
+        let done = Done(self.busy.clone());
+        let this = self.clone();
+        let op = p["op"].as_str().unwrap_or("").to_string();
+        let lane = lane(&op);
+        let job: Job = Box::new(move || {
+            let _done = done;
+            let words = match this.answer(&op, &p["args"]) {
+                Ok(data) => format!(r#"{{"name":"MAIN->CLIENT::woke-response","payload":{{"id":{},"ok":true,"data":{data}}}}}"#, p["id"]),
+                Err(e) => event("MAIN->CLIENT::woke-response", json!({ "id": p["id"], "ok": false, "error": e })),
+            };
+            (this.say)(words);
+        });
+        let Some(lane) = lane else { std::thread::spawn(job); return };
+        let mut lanes = self.lanes.lock().unwrap_or_else(|e| e.into_inner());
+        let to = lanes.entry(lane).or_insert_with(|| {
+            let (to, jobs) = channel::<Job>();
+            let _ = std::thread::Builder::new().name(lane.into()).spawn(move || for job in jobs { let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)); });
+            to
+        });
+        let _ = to.send(job);
+    }
+
+    /// One call, answered as JSON text on this thread.
+    pub fn answer(&self, op: &str, args: &Value) -> Result<String, String> {
+        for part in self.parts() { if let Some(a) = part.answer_text(op, args) { return a } }
+        if let Some(a) = self.own(op, args) { return a.map(|v| v.to_string()) }
+        let mut missing = self.missing.lock().unwrap_or_else(|e| e.into_inner());
+        if !missing.iter().any(|m| m == op) {
+            missing.push(op.into());
+            self.log.write(&format!("warn [pages] Nobody answers {op}"));
+        }
+        Err(format!("Not in the native app yet: {op}"))
+    }
+    /// The calls nobody answered so far.
+    pub fn missing(&self) -> Vec<String> { self.missing.lock().unwrap_or_else(|e| e.into_inner()).clone() }
+
+    fn own(&self, op: &str, args: &Value) -> Option<Result<Value, String>> {
+        if let Some(a) = docs::answer(&self.o.kept, op, args).or_else(|| self.live.answer(op, args)).or_else(|| self.reports.answer(op, args)) { return Some(a) }
+        Some(Ok(match op {
+            "lab-layout-image" => return Some(lab::picture(&self.fetch, args["url"].as_str().unwrap_or("")).map(|p| json!(p))),
+            "update-check" => updates::check(&self.fetch, &self.o.version),
+            "rollback-state" | "rollback-start" | "rollback-cancel" | "rollback-undo-skip" => updates::rollback(&self.o.version),
+            "perf-stats" => self.perf.snapshot(),
+            "game-filter" => {
+                let files = self.parts().iter().find_map(|p| p.answer("game-files", &Value::Null)).and_then(Result::ok).unwrap_or_default();
+                game_filter(files["config"].as_str().and_then(|f| std::fs::read(f).ok()).map(|b| String::from_utf8_lossy(&b).into_owned()).as_deref())
+            }
+            // Until the crate that owns them is joined: what a page can start with.
+            "game" => json!({ "game": if self.o.poe2 { "poe2" } else { "poe1" }, "choice": "auto" }),
+            "draw-mode" => json!({ "gpu": true }),
+            "personal-flag" => json!({ "on": false, "forced": false, "unlocked": false, "signedIn": false }),
+            "hotkey-failures" => json!({ "failed": [] }),
+            "game-binds" => json!([]),
+            "path-stat" => {
+                let at = args["path"].as_str().map(str::trim).filter(|p| !p.is_empty()).and_then(|p| std::fs::metadata(p).ok());
+                let modified = at.as_ref().and_then(|m| m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs_f64() * 1000.);
+                json!({ "exists": at.is_some(), "isDir": at.is_some_and(|m| m.is_dir()), "modified": modified })
+            }
+            _ => return None,
+        }))
+    }
+
+    /// Waits for the answers under way, so quitting cuts no save short. False:
+    /// they took longer than this.
+    pub fn flush(&self, within: Duration) -> bool {
+        let until = std::time::Instant::now() + within;
+        let count = self.busy.count.lock().unwrap_or_else(|e| e.into_inner());
+        let (count, late) = self.busy.idle.wait_timeout_while(count, within, |n| *n > 0).unwrap_or_else(|e| e.into_inner());
+        drop(count);
+        self.parts().iter().fold(!late.timed_out(), |ok, p| p.flush(until.saturating_duration_since(std::time::Instant::now())) && ok)
+    }
+}
+
+/// The loot filter the game itself has selected, from its settings file, and
+/// whether it loaded: null when it doesn't say.
+fn game_filter(ini: Option<&str>) -> Value {
+    let mut section = "";
+    let (mut name, mut raw) = (None, None);
+    for l in ini.unwrap_or("").trim_start_matches('\u{feff}').lines().map(str::trim) {
+        if let Some(s) = l.strip_prefix('[').and_then(|s| s.strip_suffix(']')) { section = s; continue }
+        let Some((k, v)) = l.split_once('=').filter(|_| section == "UI") else { continue };
+        let v = v.trim().trim_matches('"');
+        match k.trim() { "item_filter" => name = Some(v).filter(|v| !v.is_empty()), "item_filter_loaded_successfully" => raw = Some(v), _ => {} }
+    }
+    // It may write the name with or without its ending, in another case.
+    let stem = |s: &str| { let s = s.to_lowercase(); s.strip_suffix(".filter").map(str::to_string).unwrap_or(s) };
+    let loaded = raw.map(|r| r == "true" || !r.is_empty() && name.is_some_and(|n| stem(n) == stem(r)));
+    json!({ "name": name, "loaded": loaded })
+}
+
+/// The page's X-Woke-Trade: "price-check;<item type>" or "other".
+fn asker(tag: Option<&str>) -> Asker {
+    let (tool, kind) = tag.unwrap_or("").split_once(';').unwrap_or((tag.unwrap_or(""), ""));
+    Asker { price_check: tool == "price-check", item: plain(kind).filter(|k| !k.is_empty()).map(|k| k.chars().take(60).collect()) }
+}
+/// "%20" and the like read; none when it isn't text.
+fn plain(path: &str) -> Option<String> {
+    let (mut bytes, mut rest) = (vec![], path.as_bytes());
+    while let Some((&b, more)) = rest.split_first() {
+        let hex = (b == b'%').then(|| more.get(..2)).flatten().and_then(|h| u8::from_str_radix(std::str::from_utf8(h).ok()?, 16).ok());
+        rest = if hex.is_some() { &more[2..] } else { more };
+        bytes.push(hex.unwrap_or(b));
+    }
+    String::from_utf8(bytes).ok()
+}
+/// A page's path as a file under `root`; none for one that leads out of it.
+fn under(root: &Path, path: &str) -> Option<PathBuf> {
+    let path = plain(path)?;
+    let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
+    if parts.iter().any(|p| p.contains(['\\', ':', '\0']) || p.chars().all(|c| c == '.')) { return None }
+    Some(parts.iter().fold(root.to_path_buf(), |f, p| f.join(p)))
+}
+fn file(root: &Path, path: &str) -> Answer {
+    let kind = match path.rsplit('.').next().unwrap_or("") {
+        "html" => "text/html; charset=utf-8", "js" => "text/javascript", "css" => "text/css", "json" => "application/json", "svg" => "image/svg+xml",
+        "png" => "image/png", "webp" => "image/webp", "jpg" => "image/jpeg", "ico" => "image/x-icon", "woff2" => "font/woff2", "woff" => "font/woff",
+        "wasm" => "application/wasm", "mp3" => "audio/mpeg", "ogg" => "audio/ogg", "wav" => "audio/wav",
+        _ => "application/octet-stream",
+    };
+    under(root, path).and_then(|f| std::fs::read(f).ok()).map_or_else(|| Answer::none(404), |body| Answer::new(200, kind, body))
+}
+
+/// Main's own messages, as the page expects them.
+pub mod tell {
+    use super::event;
+    use serde_json::{Value, json};
+    pub fn focus(overlay: bool, game: bool, by_key: bool) -> String { event("MAIN->OVERLAY::focus-change", json!({ "game": game, "overlay": overlay, "usingHotkey": by_key })) }
+    pub fn changed(contents: &str) -> String { event("MAIN->CLIENT::config-changed", json!({ "contents": contents })) }
+    /// Asks for the settings as the page has them; `Said::Flushed` follows the save.
+    pub fn flush() -> String { event("MAIN->CLIENT::config-flush", Value::Null) }
+    pub fn attached() -> String { event("MAIN->OVERLAY::overlay-attached", Value::Null) }
+    /// False hides everything the page shows over the game (a loading screen).
+    pub fn visible(on: bool) -> String { event("MAIN->OVERLAY::visibility", json!({ "isVisible": on })) }
+    /// A hotkey of type trigger-event, or a tool's own.
+    pub fn action(target: &str) -> String { event("MAIN->CLIENT::widget-action", json!({ "target": target })) }
+    /// A hotkey of type copy-item, with the item under the mouse. `at`: the
+    /// mouse in real pixels from the page's corner; `pressed_ms`: since the key.
+    pub fn item(target: &str, clipboard: &str, at: [f64; 2], focus: bool, pressed_ms: f64) -> String {
+        event("MAIN->CLIENT::item-text", json!({ "target": target, "clipboard": clipboard, "px": { "x": at[0], "y": at[1] }, "focusOverlay": focus, "pressedMs": pressed_ms }))
+    }
+    /// Nothing was under the mouse.
+    pub fn no_item(target: &str, at: [f64; 2]) -> String { event("MAIN->CLIENT::item-text-failed", json!({ "target": target, "px": { "x": at[0], "y": at[1] } })) }
+    pub fn chat_dropped(text: &str) -> String { event("MAIN->CLIENT::woke-event", json!({ "topic": "chat-dropped", "data": { "text": text } })) }
+    pub fn hide_exclusive() -> String { event("MAIN->OVERLAY::hide-exclusive-widget", Value::Null) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn the_games_own_filter() {
+        let of = |s: &str| game_filter(Some(s));
+        assert_eq!(of("\u{feff}[UI]\r\nitem_filter=Mine.filter\r\nitem_filter_loaded_successfully=mine\r\n"), json!({ "name": "Mine.filter", "loaded": true }));
+        assert_eq!(of("[UI]\nitem_filter=Mine\nitem_filter_loaded_successfully=true"), json!({ "name": "Mine", "loaded": true }));
+        assert_eq!(of("[UI]\nitem_filter=Mine\nitem_filter_loaded_successfully="), json!({ "name": "Mine", "loaded": false }));
+        assert_eq!(of("[DISPLAY]\nitem_filter=Mine"), json!({ "name": null, "loaded": null }));
+        assert_eq!(game_filter(None), json!({ "name": null, "loaded": null }));
+    }
+}

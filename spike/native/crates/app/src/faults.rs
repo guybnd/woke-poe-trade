@@ -1,0 +1,88 @@
+//! What happens when something breaks. A panic costs the part it was in
+//! (vendor/gpui/src/fault.rs) and leaves a report, once for each place. What
+//! ends the app is seen by the process that watches it, which starts it again.
+use crate::paths;
+use std::collections::HashSet;
+use std::process::Command;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+use woke_pages::log::Log;
+use woke_pages::reports::Reports;
+
+static LOG: OnceLock<Arc<Log>> = OnceLock::new();
+type Hears = Box<dyn Fn(String) + Send + Sync>;
+static HEARS: OnceLock<Hears> = OnceLock::new();
+
+/// The app's one log: its own lines and the pages'. Settings › Debug shows
+/// it, the last 60 lines go with a report, and `native-log.txt` keeps it.
+pub fn log() -> Arc<Log> { LOG.get_or_init(|| Arc::new(Log::new(Arc::new(|words| {
+    // The starter has the last of it for a crash report.
+    if woke_install::guard::join().is_some() && let Ok(v) = serde_json::from_str::<serde_json::Value>(&words) { woke_install::guard::log(v["payload"]["message"].as_str().unwrap_or("").trim_end()) }
+    if let Some(h) = HEARS.get() { h(words) }
+})))).clone() }
+/// The open pages: each new line goes there too.
+pub fn heard_by(pages: impl Fn(String) + Send + Sync + 'static) { let _ = HEARS.set(Box::new(pages)); }
+pub fn note(line: &str) {
+    // Something was put on the screen: the player is using it.
+    if line.starts_with("shown ") { crate::updates::used() }
+    log().write(&format!("info [app] {line}"))
+}
+/// Only for the one copy that runs: a second one would take its file away.
+pub fn keep_log() {
+    log().keep(paths::kept(), "native-log", format!("Woke PoE Trade (native) {}, started {}", crate::updates::version(), woke_pages::time::iso(woke_pages::time::now_ms())));
+}
+
+/// From here on a fault anywhere leaves a report. `args`: the app's own.
+pub fn report(args: &[String]) {
+    let reports = Reports::new(&paths::kept(), false, crate::updates::version(), Arc::new(woke_pages::desk::Windows), log(), Box::new(|| true));
+    if let Some(code) = after(args, AFTER_CRASH) { reports.broke("process-gone", "The app stopped by itself and was started again", &format!("Its last process ended with {code}.")) }
+    let (seen, usual) = (Mutex::new(HashSet::new()), std::panic::take_hook());
+    std::panic::set_hook(Box::new(move |info| {
+        let place = info.location().map_or(String::new(), |l| l.to_string());
+        // A part that can't be drawn fails again with every picture of it.
+        if !seen.lock().unwrap_or_else(|e| e.into_inner()).insert(place.clone()) { return }
+        reports.broke("main-error", &format!("Error in the app: {}", said(info)), &format!("{place}\n{}", std::backtrace::Backtrace::force_capture()));
+        usual(info);
+    }));
+}
+fn said(info: &std::panic::PanicHookInfo) -> String {
+    let p = info.payload();
+    p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_default()
+}
+
+/// The watched app's own flag, and the one that says how its last process ended.
+const WATCHED: &str = "--watched";
+const AFTER_CRASH: &str = "--after-crash";
+const MOST: usize = 3;
+const WITHIN: Duration = Duration::from_secs(300);
+
+fn after(args: &[String], flag: &str) -> Option<String> { args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned() }
+
+/// Windows' own codes for a fault (0xC0000005...), and Rust's for one in `main`.
+/// Task Manager's "End task" gives 1: that one is meant.
+fn crashed(code: i32) -> bool { code as u32 >= 0xC000_0000 || code == 101 }
+
+/// Runs the app as a second process and starts it again when it breaks. True:
+/// that is done, and this process has nothing left to do. Only for the app as a
+/// player starts it: a test or a measurement runs without the second process.
+pub fn watch(args: &[String]) -> bool {
+    let plain = args.iter().enumerate().all(|(i, a)| a == "--setup" || a == "--after" || i > 0 && args[i - 1] == "--after");
+    let Ok(exe) = std::env::current_exe() else { return false };
+    if !plain { return false }
+    let (mut args, mut ends): (Vec<String>, Vec<Instant>) = (args.to_vec(), vec![]);
+    loop {
+        let Ok(status) = Command::new(&exe).args(&args).arg(WATCHED).status() else { return !ends.is_empty() };
+        let Some(code) = status.code().filter(|c| crashed(*c)) else { return true };
+        ends.retain(|e| e.elapsed() < WITHIN);
+        ends.push(Instant::now());
+        if ends.len() > MOST { return true }
+        args = vec![AFTER_CRASH.into(), format!("{:#x}", code as u32)];
+    }
+}
+
+/// The arguments to start the app again with, as the player started it.
+pub fn plain(args: impl Iterator<Item = String>) -> Vec<String> {
+    let mut args: Vec<String> = args.filter(|a| a != WATCHED && a != "--setup").collect();
+    for flag in ["--after", AFTER_CRASH] { if let Some(at) = args.iter().position(|a| a == flag) { args.drain(at..(at + 2).min(args.len())); } }
+    args
+}

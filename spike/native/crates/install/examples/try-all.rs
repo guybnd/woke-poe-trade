@@ -160,7 +160,8 @@ mod it {
 
         // ---------- Crashes ----------
         pc.crash("fault", "native-crash", "0xC0000005 (a memory fault)", true);
-        pc.crash("overflow", "native-crash", "0xC00000FD (out of stack)", true);
+        // Wine ends the program itself then, with no word to anyone.
+        if in_wine() { println!("SKIP overflow: only on real Windows") } else { pc.crash("overflow", "native-crash", "0xC00000FD (out of stack)", true) }
         pc.crash("panic", "main-error", "a test of panics", false);
         pc.crash("abort", "native-crash", "0xC0000409", false);
         pc.crash("c-abort", "native-crash", "stopped itself", true);
@@ -326,6 +327,10 @@ mod it {
         std::process::exit(pc.bad.min(100) as i32);
     }
 
+    fn in_wine() -> bool {
+        use windows::Win32::System::LibraryLoader::*;
+        unsafe { GetModuleHandleW(windows::core::w!("ntdll.dll")).is_ok_and(|m| GetProcAddress(m, windows::core::s!("wine_get_version")).is_some()) }
+    }
     fn memory(id: u32) -> String {
         use windows::Win32::System::{ProcessStatus::*, Threading::*};
         unsafe {

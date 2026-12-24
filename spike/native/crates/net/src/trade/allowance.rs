@@ -41,7 +41,11 @@ pub struct Ledger { search: Option<Read>, fetch: Option<Read>, calls: VecDeque<C
 impl Ledger {
     /// One answer of the trade site. `status` 429 with no wait named locks for a minute.
     pub fn record(&mut self, kind: Kind, status: u16, headers: &Headers, now: f64) {
-        self.calls.push_back(Call { at: now, kind, about: self.about.clone() });
+        let about = self.about.clone();
+        self.record_for(&about, kind, status, headers, now);
+    }
+    pub fn record_for(&mut self, about: &str, kind: Kind, status: u16, headers: &Headers, now: f64) {
+        self.calls.push_back(Call { at: now, kind, about: about.into() });
         while self.calls.len() > MOST || self.calls.front().is_some_and(|c| now - c.at > KEEP_MS) { self.calls.pop_front(); }
         let old = if kind == Kind::Search { &mut self.search } else { &mut self.fetch };
         let mut blocked = old.as_ref().map(|o| o.blocked_until).filter(|b| *b > now).unwrap_or(0.);
