@@ -13,7 +13,7 @@ pub mod log;
 pub mod perf;
 pub mod reports;
 pub mod sites;
-mod time;
+pub mod time;
 mod updates;
 mod web;
 #[cfg(windows)]
@@ -83,6 +83,8 @@ pub struct Options {
     pub config: Arc<dyn Fn() -> Value + Send + Sync>,
     /// "Ask about crashes" in Settings.
     pub ask_about_crashes: Box<dyn Fn() -> bool + Send + Sync>,
+    /// The app's own log, so its lines and the pages' are one. None: the pages' alone.
+    pub log: Option<Arc<Log>>,
 }
 /// `/config` without the settings crate. `contents`: the settings file's text.
 pub fn config(version: &str, contents: Option<&str>) -> Value { json!({ "version": version, "updater": updates::state(), "contents": contents, "configNotice": null }) }
@@ -121,6 +123,8 @@ pub enum Said {
     /// Give these to `Hover::zones`.
     Zones(Value),
     Site(sites::Site),
+    /// What the dock's icons show while you play, and their cards.
+    Dock(Value),
 }
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -152,7 +156,7 @@ fn lane(op: &str) -> Option<&'static str> {
 
 impl Pages {
     pub fn new(o: Options, say: Say) -> Arc<Pages> {
-        let log = Arc::new(Log::new(say.clone()));
+        let log = o.log.clone().unwrap_or_else(|| Arc::new(Log::new(say.clone())));
         let ask = std::sync::Arc::new(o.ask_about_crashes);
         let reports = Arc::new(Reports::new(&o.kept, o.poe2, o.version.clone(), o.desk.clone(), log.clone(), Box::new(move || ask())));
         let http = o.http.clone();
@@ -246,6 +250,7 @@ impl Pages {
             "OVERLAY->MAIN::focus-game" => Said::ToGame,
             "OVERLAY->MAIN::woke-open-overlay" => Said::OpenOverlay,
             "OVERLAY->MAIN::woke-hover-zones" => Said::Zones(p),
+            "OVERLAY->MAIN::woke-dock" => Said::Dock(p),
             "CLIENT->MAIN::config-flushed" => Said::Flushed,
             "CLIENT->MAIN::update-host-config" => Said::HostConfig(p),
             "CLIENT->MAIN::save-config" => match p["contents"].as_str().and_then(|c| Some((serde_json::from_str(c).ok()?, c.to_string()))) {

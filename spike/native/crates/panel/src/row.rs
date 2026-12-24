@@ -124,6 +124,9 @@ impl Panel {
     }
 
     pub(crate) fn mod_row(&mut self, f: &StatFilter, faded: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        cx.part(self, window, |this, window, cx| this.mod_row_drawn(f, faded, window, cx))
+    }
+    fn mod_row_drawn(&mut self, f: &StatFilter, faded: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let id = f.id;
         let on = !f.disabled;
         let fact = self.facts.of(id);

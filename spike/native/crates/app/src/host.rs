@@ -3,9 +3,11 @@
 //! settings file. Nothing in here runs on the window's thread but `new`,
 //! `save` and `play`, and none of those waits for a file while you play.
 use crate::paths;
+use crate::sight::Sight;
 use futures::channel::mpsc::UnboundedSender;
 use serde_json::{Value, json};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::thread::ThreadId;
 use std::time::Duration;
@@ -29,6 +31,15 @@ pub enum Word {
     /// The app starts again, or ends.
     Restart,
     Quit,
+    /// Picked at the icon by the clock.
+    OpenSettings,
+    OpenSetup,
+    OpenFolder,
+    ResetKey,
+    /// The app's own switches changed (woke-app.json).
+    Prefs,
+    /// Areas entered, as the game's log has them, while you play.
+    Zones(Vec<String>),
     Log(String),
 }
 
@@ -51,7 +62,7 @@ pub struct Host {
 }
 /// What goes with the game that runs. Made when a page first asks.
 #[derive(Default)]
-struct Playing { poe2: bool, client: Option<Client>, desk: Option<Arc<Desk>> }
+struct Playing { poe2: bool, client: Option<Client>, desk: Option<Arc<Desk>>, sight: Option<Arc<Sight>> }
 /// One game's calls, and the settings its page starts with.
 pub struct Desk { pub pages: Arc<Pages>, contents: Arc<Mutex<String>>, background: Arc<Background>, parts: Vec<Arc<dyn Part>> }
 
@@ -72,9 +83,24 @@ impl Part for Builds {
 struct Log(Arc<Background>);
 impl Part for Log {
     fn answer(&self, op: &str, args: &Value) -> Option<Result<Value, String>> { self.0.answer(op, args) }
+    fn answer_text(&self, op: &str, args: &Value) -> Option<Result<String, String>> { self.0.answer_text(op, args) }
+    fn flush(&self, within: Duration) -> bool { self.0.flush(within) }
     fn event(&self, name: &str, payload: &Value) -> bool {
         if name == "CLIENT->MAIN::update-host-config" { self.0.config(payload) }
         false
+    }
+}
+
+/// The PoE 2 stash sync waits for a price check's calls, and counts them.
+struct Counted(Arc<Background>);
+impl woke_net::client::Watch for Counted {
+    fn started(&self) -> u64 { self.0.trade_started() }
+    fn ended(&self, token: u64, reply: Option<(woke_net::client::Trade, u16, &woke_net::http::Headers)>, price_check: bool, item: Option<&str>) {
+        use woke_background::{Tool, TradeKind};
+        use woke_net::client::Trade;
+        // The site counts bulk searches apart, and the card leaves them out, as today.
+        let kind = |t| match t { Trade::Search => TradeKind::Search, Trade::Fetch => TradeKind::Fetch, Trade::Exchange => TradeKind::Other };
+        self.0.trade_ended(token, reply.map(|(t, status, headers)| (kind(t), status, headers)), if price_check { Tool::PriceCheck } else { Tool::Other }, item)
     }
 }
 
@@ -92,7 +118,14 @@ impl woke_setup::Events for Events {
     fn log(&self, line: &str) { let _ = self.tell.unbounded_send(Word::Log(line.into())); }
 }
 impl woke_background::Events for Events {
-    fn send(&self, name: &str, payload: Value) { self.mouths.say(&woke_pages::event(name, payload)) }
+    fn send(&self, name: &str, payload: Value) {
+        if name == "MAIN->CLIENT::game-log" {
+            // Which area is entered, for the dock and the loot filter.
+            let zones: Vec<String> = payload["lines"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|l| l.contains("Generating level ") || l.contains("] : You have entered ")).map(Into::into).collect();
+            if !zones.is_empty() { let _ = self.tell.unbounded_send(Word::Zones(zones)); }
+        }
+        self.mouths.say(&woke_pages::event(name, payload))
+    }
 }
 
 /// What only the app can do for the settings and the setup window.
@@ -123,6 +156,10 @@ impl Host {
             // The overlay's own save: it knows.
             if std::thread::current().id() != ui { let _ = to.unbounded_send(Word::Settings(now.clone())); }
         });
+        let to = tell.clone();
+        setup.on_prefs(move |_| { let _ = to.unbounded_send(Word::Prefs); });
+        let open = mouths.clone();
+        crate::faults::heard_by(move |words| open.say(&words));
         if bring_over { today(&setup, &tell) }
         let host = Arc::new(Host { setup, mouths, tell, playing: Mutex::default(), window: Mutex::default(), ui });
         let _ = own.set(Arc::downgrade(&host));
@@ -143,7 +180,12 @@ impl Host {
     /// A game's window is there. `client`: the price check's own, so the trade
     /// calls of every window are counted together.
     pub fn play(&self, game: Game, client: Option<Client>) {
-        *lock(&self.playing) = Playing { poe2: game == Game::Poe2, client, desk: None };
+        let sight = {
+            let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
+            let mouths = self.mouths.clone();
+            Sight::new(Arc::new(move |name: &str, payload| mouths.say(&woke_pages::event(name, payload))), web)
+        };
+        *lock(&self.playing) = Playing { poe2: game == Game::Poe2, client, desk: None, sight: Some(sight) };
         let setup = self.setup.clone();
         let game = if game == Game::Poe2 { woke_setup::Game::Poe2 } else { woke_setup::Game::Poe1 };
         // The game's own keys, from its settings file.
@@ -151,27 +193,38 @@ impl Host {
             setup.playing(game);
             setup.read_game_config();
             setup.game_started();
+            // Once a run, as today: only the player can change it, and nothing here can be seen till then.
+            static WARNED: AtomicBool = AtomicBool::new(false);
+            if setup.game_config().is_exclusive_fullscreen() && !WARNED.swap(true, Relaxed) {
+                crate::tray::say("The overlay can't show over this game", "Path of Exile is in Fullscreen. Switch to Windowed Fullscreen in its Options, under Graphics.");
+            }
         });
     }
-    /// No page is open: nothing to follow the game's log for.
+    /// The browser is gone: nothing to follow the game's log for.
     pub fn rest(&self) {
         *lock(&self.mouths.tools) = None;
         if let Some(d) = &lock(&self.playing).desk { d.background.stop_log() }
     }
 
+    /// What reads the game's screen.
+    pub fn sight(&self) -> Option<Arc<Sight>> { lock(&self.playing).sight.clone() }
+
     fn desk(&self) -> Arc<Desk> {
         let mut now = lock(&self.playing);
         if let Some(d) = &now.desk { return d.clone() }
-        let made = Arc::new(self.make_desk(now.poe2, now.client.clone()));
+        let made = Arc::new(self.make_desk(now.poe2, now.client.clone(), now.sight.clone()));
         now.desk = Some(made.clone());
         made
     }
-    fn make_desk(&self, poe2: bool, client: Option<Client>) -> Desk {
+    fn make_desk(&self, poe2: bool, client: Option<Client>, sight: Option<Arc<Sight>>) -> Desk {
         let events: Arc<dyn woke_background::Events> = Arc::new(Events { mouths: self.mouths.clone(), tell: self.tell.clone(), host: Arc::default() });
         let background = Arc::new(Background::new(paths::kept(), if poe2 { woke_background::Game::Poe2 } else { woke_background::Game::Poe1 }, events));
+        background.start();
+        if let Some(c) = &client { c.watch(Arc::new(Counted(background.clone()))) }
         // Links to builds lead to other sites, and never with the login.
         let web = client.as_ref().and_then(|_| WinHttp::new(woke_net::client::USER_AGENT).ok()).map(|h| Arc::new(h) as Arc<dyn Transport>);
-        let parts: Vec<Arc<dyn Part>> = vec![Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone()))];
+        let mut parts: Vec<Arc<dyn Part>> = vec![Arc::new(Settings(self.setup.clone())), Arc::new(Builds(Pob::new(poe2, Arc::new(woke_pob::launch::Windows), web))), Arc::new(Log(background.clone()))];
+        if let Some(s) = sight { parts.push(s) }
         let mouths = self.mouths.clone();
         let contents: Arc<Mutex<String>> = Arc::default();
         let pages = self.pages(poe2, client, contents.clone(), &parts, move |words| if let Some(m) = &*lock(&mouths.tools) { m.say(words) });
@@ -184,7 +237,7 @@ impl Host {
         };
         let pages = Pages::new(woke_pages::Options {
             page: paths::page(), kept: paths::kept(), poe2, version: env!("CARGO_PKG_VERSION").into(), http: client, desk: Arc::new(woke_pages::desk::Windows),
-            config: Arc::new(config), ask_about_crashes: Box::new(move || prefs.prefs().crash_prompt),
+            config: Arc::new(config), ask_about_crashes: Box::new(move || prefs.prefs().crash_prompt), log: Some(crate::faults::log()),
         }, Arc::new(say));
         for p in parts { pages.join(p.clone()) }
         pages
