@@ -1,5 +1,5 @@
 // Stand-in for main/native/addon.ts: the hook addon becomes the fake game's
-// input. The app's own hook code (main/native/uiohook) runs on top, so hotkeys
+// input, and the clipboard watch hears what the fake game copies. The app's own hook code (main/native/uiohook) runs on top, so hotkeys
 // behave as in the app.
 import { game } from '../game'
 import type { HookAddon } from '../../../main/native/uiohook'
@@ -21,4 +21,8 @@ export const fakeHook = {
   emit (e: unknown) { listener?.(e as Parameters<OnEvent>[0]) }
 }
 
-export function loadAddon (_name: string) { return hook }
+const clipboardWatch = {
+  start (onChange: () => void) { game.onCopy = onChange; return true }
+}
+
+export function loadAddon (name: string) { return name === 'clipboard-watch' ? clipboardWatch : hook }

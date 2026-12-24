@@ -1,15 +1,16 @@
-# The two native addons
+# The native addons
 
-The overlay stands on two small C libraries. We keep their source, their
+The overlay stands on two small C libraries, and a third of our own. We keep their source, their
 binaries and our own TypeScript over them here, so the app can be built and
 fixed without anyone else's package.
 
 | Folder | What it does | C source from | Licence |
 | --- | --- | --- | --- |
 | `overlay-window/` | Finds the game's window, reports when it's in front, moves or closes, gives focus back to it, takes screenshots | [electron-overlay-window](https://github.com/SnosMe/electron-overlay-window) 4.1.0 (commit `22a4dd2`) | MIT |
+| `clipboard-watch/` | Says when something was copied, so a hotkey's item is read at once. Windows only; without it the app looks every 24 ms | ours | as the app |
 | `uiohook/` | The global keyboard and mouse hook, and key presses | [uiohook-napi](https://github.com/SnosMe/uiohook-napi) 1.5.5 (commit `44e0d86`), with [libuiohook](https://github.com/kwhat/libuiohook) commit `f259ff3` inside | MIT; libuiohook LGPL-3.0 |
 
-In each:
+In each (`clipboard-watch/` has no published package: all of it is ours):
 
 - `index.ts` (and `uiohook/keys.ts`): ours. Everything in the app imports these.
 - `source/`: the C source, `binding.gyp` and licence, byte for byte as published on npm. `uiohook/source/libuiohook.patch` is what uiohook-napi changed in libuiohook (already applied to the files beside it); libuiohook's licence texts and authors come from its own repository.
@@ -26,7 +27,7 @@ cd main
 node native/rebuild.mjs
 ```
 
-builds both from `source/` into `main/dist/native-rebuilt` and checks they load. It needs Python and the Visual Studio 2022 C++ build tools (on Linux gcc and a few X11 headers, see the script). The **Native addons** workflow does the same on GitHub for Windows and Linux: run it by hand from the Actions tab, or change a file here, and take the binaries from its artifacts.
+builds them from `source/` into `main/dist/native-rebuilt` and checks they load. It needs Python and the Visual Studio 2022 C++ build tools (on Linux gcc and a few X11 headers, see the script). The **Native addons** workflow does the same on GitHub for Windows and Linux: run it by hand from the Actions tab, or change a file here, and take the binaries from its artifacts.
 
 A build never gives the same bytes twice (the linker writes the time in), so a rebuilt file can't be compared with the shipped one by hash. To ship one: change the source, note the change at the end of this file, copy the new file over the one in `prebuilds/`, write `SHA256SUMS` again (from this folder: `sha256sum $(git ls-files '*/source/*' '*/prebuilds/*') > SHA256SUMS`), and try it over the real game: no test here covers the C side.
 
@@ -58,4 +59,4 @@ Input hook (`uiohook/source`):
 
 ## Our changes to the C source
 
-None yet.
+None yet in the two we took over.

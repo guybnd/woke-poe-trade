@@ -1,5 +1,5 @@
 // @ts-check
-// Builds both native addons from the C source in this folder, for the system it
+// Builds the native addons from the C source in this folder, for the system it
 // runs on, and checks they load. It never touches the binaries the app ships
 // (prebuilds/): the new ones go to a folder of their own.
 //
@@ -21,6 +21,8 @@ const out = path.resolve(process.argv[2] ?? path.join(HERE, '../dist/native-rebu
 const system = `${process.platform}-${process.arch}`
 
 const ADDONS = [
+  // Ours, and only for Windows.
+  { name: 'clipboard-watch', built: 'clipboard_watch.node', file: 'clipboard-watch.node', calls: ['start'], only: 'win32' },
   { name: 'overlay-window', built: 'overlay_window.node', file: 'electron-overlay-window.node', calls: ['activateOverlay', 'focusTarget', 'screenshot', 'start'] },
   { name: 'uiohook', built: 'uiohook_napi.node', file: 'uiohook-napi.node', calls: ['keyTap', 'start', 'stop'] }
 ]
@@ -32,7 +34,8 @@ const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file
 /** @param {string} file */
 const callsOf = (file) => execFileSync(process.execPath, ['-p', 'Object.keys(require(process.argv[1])).sort().join()', file], { encoding: 'utf8' }).trim()
 
-for (const { name, built, file, calls } of ADDONS) {
+for (const { name, built, file, calls, only } of ADDONS) {
+  if (only && only !== process.platform) continue
   const work = path.join(out, 'work', name)
   fs.rmSync(work, { recursive: true, force: true })
   fs.cpSync(path.join(HERE, name, 'source'), work, { recursive: true })
@@ -49,4 +52,18 @@ for (const { name, built, file, calls } of ADDONS) {
   console.info(`${name}: built and loads (${got})`)
   console.info(`  new     ${sha256(made)}  ${made}`)
   if (fs.existsSync(shipped)) console.info(`  shipped ${sha256(shipped)}  ${shipped}`)
+}
+
+// The clipboard watch hears a real copy, within the time the app would take to
+// look by itself. GitHub's machines only: it writes on the clipboard.
+if (process.platform === 'win32' && process.env.CI) {
+  const file = path.join(out, 'clipboard-watch/prebuilds', system, 'clipboard-watch.node')
+  const heard = execFileSync(process.execPath, ['-e', `
+    const { execFileSync } = require('child_process')
+    let heard = 0
+    if (!require(process.argv[1]).start(() => { heard++ })) throw new Error('It does not watch')
+    execFileSync('clip.exe', { input: 'Item Class: Rings' })
+    setTimeout(() => { console.log(heard) }, 100)`, file], { encoding: 'utf8', timeout: 30_000 }).trim()
+  if (!(Number(heard) > 0)) throw new Error('clipboard-watch: a copy went by unheard')
+  console.info(`clipboard-watch: heard a copy (${heard})`)
 }

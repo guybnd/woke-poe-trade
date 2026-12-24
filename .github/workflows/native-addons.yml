@@ -1,8 +1,8 @@
 name: Native addons
 
-# Builds the two native addons in main/native (the overlay window tracker and
-# the input hook) from their C source, for Windows (what ships) and Linux (the
-# smoke test), checks they load and keeps the binaries as artifacts. It proves
+# Builds the native addons in main/native (the overlay window tracker, the
+# input hook and the clipboard watch) from their C source, for Windows (what ships) and Linux (the
+# smoke test), checks they load, that a copy is heard, and keeps the binaries as artifacts. It proves
 # we can still build them. The app keeps shipping the files in
 # main/native/*/prebuilds: see main/native/README.md for replacing one.
 on:

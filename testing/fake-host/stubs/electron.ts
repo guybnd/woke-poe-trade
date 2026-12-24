@@ -52,7 +52,7 @@ export const screen = Object.assign(new EventEmitter(), {
 
 export const clipboard = {
   readText: () => game.clipboard,
-  writeText: (text: string) => { game.clipboard = text }
+  writeText: (text: string) => { game.copied(text) }
 }
 
 // Hotkeys the app registered, so a test can "press" one.

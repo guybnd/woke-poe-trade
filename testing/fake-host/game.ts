@@ -23,6 +23,13 @@ class FakeGame extends EventEmitter {
   cursor = { x: 960, y: 540 }
 
   clipboard = ''
+  // The app asked to hear of every copy, as Windows tells it.
+  onCopy: (() => void) | null = null
+  copied (text: string) {
+    this.clipboard = text
+    setImmediate(() => { this.onCopy?.() })
+  }
+
   // Everything the app typed into the game, in order.
   keyTaps: KeyTap[] = []
   // Chat lines sent with Enter (from /commands, trade whispers, ...).
@@ -62,7 +69,7 @@ class FakeGame extends EventEmitter {
     this.emit('key', { key, mods })
     if (key === 'C' && mods.includes('Ctrl')) {
       // The game copies the hovered item (nothing when nothing is hovered).
-      if (this.hoveredItem != null) this.clipboard = this.hoveredItem
+      if (this.hoveredItem != null) this.copied(this.hoveredItem)
     } else if (key === 'V' && mods.includes('Ctrl')) {
       this.pasteBuffer = this.clipboard
     } else if (key === 'F' && mods.includes('Ctrl')) {

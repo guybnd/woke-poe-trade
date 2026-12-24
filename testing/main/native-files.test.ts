@@ -1,5 +1,5 @@
-// main/native: the binaries and C source are the ones we took over, byte for
-// byte, and the installed app finds its addons where the build puts them.
+// main/native: the binaries and C source are the recorded ones (two addons as
+// we took them over, byte for byte), and the installed app finds its addons where the build puts them.
 import { describe, it, expect, vi } from 'vitest'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
@@ -21,7 +21,7 @@ const recorded = new Map(fs.readFileSync(path.join(NATIVE, 'SHA256SUMS'), 'utf8'
 
 describe('the native addons we keep', () => {
   it('are exactly the recorded files', () => {
-    const found = ['overlay-window', 'uiohook'].flatMap(addon => ['prebuilds', 'source'].flatMap(part =>
+    const found = ['clipboard-watch', 'overlay-window', 'uiohook'].flatMap(addon => ['prebuilds', 'source'].flatMap(part =>
       fs.readdirSync(path.join(NATIVE, addon, part), { recursive: true, withFileTypes: true })
         .filter(f => f.isFile())
         .map(f => slashes(path.relative(NATIVE, path.join(f.parentPath, f.name))))))
@@ -61,6 +61,7 @@ describe('the native addons we keep', () => {
   it.runIf(process.platform === 'win32' && process.arch === 'x64')('load, with the functions we call', () => {
     expect(slashes(addonFile('uiohook'))).toContain('main/native/uiohook/prebuilds/win32-x64/')
     expect(Object.keys(loadAddon<object>('overlay-window')).sort()).toEqual(['activateOverlay', 'focusTarget', 'screenshot', 'start'])
+    expect(Object.keys(loadAddon<object>('clipboard-watch'))).toEqual(['start'])
     expect(Object.keys(loadAddon<object>('uiohook')).sort()).toEqual(['keyTap', 'start', 'stop'])
   })
 })

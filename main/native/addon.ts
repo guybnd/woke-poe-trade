@@ -1,4 +1,4 @@
-// Finds and loads the two native addons kept in this folder: which file, for
+// Finds and loads the native addons kept in this folder: which file, for
 // this system, wherever the app runs from. See README.md.
 import fs from 'fs'
 import path from 'path'
@@ -12,6 +12,7 @@ const HOMES = [
 ]
 
 const FILES = {
+  'clipboard-watch': 'clipboard-watch.node',
   'overlay-window': 'electron-overlay-window.node',
   uiohook: 'uiohook-napi.node'
 }

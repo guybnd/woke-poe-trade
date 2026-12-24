@@ -43,7 +43,7 @@ files:
   - from: "../renderer/dist"
     to: "."
     filter: ["**/*", "!data/ru/**", "!data/ko/**", "!data/cmn-Hant/**"]
-  # Our two native addons (main/native): only the Windows binaries ship.
+  # Our native addons (main/native): only the Windows binaries ship.
   - from: "native"
     to: "native"
     filter: ["*/prebuilds/win32-x64/*.node"]

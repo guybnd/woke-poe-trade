@@ -1,8 +1,10 @@
 import { clipboard, Clipboard, NativeImage } from 'electron'
+import { watchClipboard } from '../../native/clipboard-watch'
 import type { Logger } from '../RemoteLogger'
 
-// woke: 48 → 24. The wait between PoE writing the item text and us noticing
-// it averages half this delay, so the price check opens ~12 ms sooner.
+// woke: Windows says when something was copied, and the item is read then.
+// This is for when it doesn't: without the addon, or with another program
+// still holding the clipboard at that moment.
 const POLL_DELAY = 24
 const POLL_LIMIT = 500
 
@@ -16,6 +18,8 @@ const RESTORE_AFTER = 250
 
 export class HostClipboard {
   private pollPromise?: Promise<string>
+  // Looks for the item now, while one is waited for.
+  private look?: () => void
   private elapsed = 0
   private shouldRestore = false
 
@@ -25,7 +29,11 @@ export class HostClipboard {
 
   constructor (
     private logger: Logger
-  ) {}
+  ) {
+    if (!watchClipboard(() => { this.look?.() })) {
+      this.logger.write(`info [ClipboardPoller] Looking for the item every ${POLL_DELAY} ms.`)
+    }
+  }
 
   updateOptions (restoreClipboard: boolean) {
     this.shouldRestore = restoreClipboard
@@ -58,33 +66,38 @@ export class HostClipboard {
     }
 
     this.pollPromise = new Promise((resolve, reject) => {
-      const poll = () => {
+      let timer: NodeJS.Timeout
+      const found = () => {
         const textAfter = clipboard.readText()
-
-        if (isPoeItem(textAfter)) {
-          if (this.shouldRestore) {
-            restore()
-          }
-          this.pollPromise = undefined
-          resolve(textAfter)
-        } else {
+        if (!isPoeItem(textAfter)) return false
+        clearTimeout(timer)
+        this.look = undefined
+        if (this.shouldRestore) {
+          restore()
+        }
+        this.pollPromise = undefined
+        resolve(textAfter)
+        return true
+      }
+      const poll = () => {
+        if (!found()) {
           this.elapsed += POLL_DELAY
           if (this.elapsed < POLL_LIMIT) {
-            setTimeout(poll, POLL_DELAY)
+            timer = setTimeout(poll, POLL_DELAY)
           } else {
+            this.look = undefined
             if (this.shouldRestore) {
               restore()
             }
             this.pollPromise = undefined
 
-            if (!isPoeItem(textAfter)) {
-              this.logger.write('warn [ClipboardPoller] No item text found.')
-            }
+            this.logger.write('warn [ClipboardPoller] No item text found.')
             reject(new Error('Reading clipboard timed out'))
           }
         }
       }
-      setTimeout(poll, POLL_DELAY)
+      timer = setTimeout(poll, POLL_DELAY)
+      this.look = found
     })
 
     return this.pollPromise
